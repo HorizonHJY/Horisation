@@ -3,6 +3,7 @@ import { api } from '../api'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import ExpenseForm from '../components/ExpenseForm'
 import MemberChips from '../components/MemberChips'
+import ExpenseDateGroups from '../components/ExpenseDateGroups'
 import { isImeEnter } from '../lib/enterSubmit'
 import {
   DndContext,
@@ -1058,8 +1059,7 @@ function ExpenseTab({ plan, showToast }) {
       {bill.expenses.length === 0 ? (
         <p className="text-muted small">还没有费用记录。</p>
       ) : (
-        <div className="d-flex flex-column gap-2">
-          {bill.expenses.map(e => {
+        <ExpenseDateGroups expenses={bill.expenses} renderRow={e => {
             const share = (parseFloat(e.amount) / (e.splitAmong.length || 1)).toFixed(2)
             return (
               <div key={e.id} className="card border-0 shadow-sm" style={{ borderRadius: 10 }}>
@@ -1088,8 +1088,7 @@ function ExpenseTab({ plan, showToast }) {
                 </div>
               </div>
             )
-          })}
-        </div>
+        }} />
       )}
 
       {txns.length > 0 && (

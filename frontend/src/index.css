@@ -6620,3 +6620,29 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .cat-chip__zh { font-size: .68rem; color: var(--text-muted); }
 .cat-chip.is-on .cat-chip__zh { color: inherit; opacity: .85; }
+
+/* Expenses folded by day: one header per date, newest open. */
+.exp-date-groups { display: flex; flex-direction: column; gap: 8px; }
+.exp-date-group {
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+.exp-date-group__head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  min-height: 44px;
+}
+.exp-date-group__date { font-size: .82rem; font-weight: 600; color: var(--text-primary); }
+.exp-date-group__meta { font-size: .72rem; color: var(--text-muted); }
+.exp-date-group__head i { margin-left: auto; font-size: .7rem; color: var(--text-muted); }
+.exp-date-group__body { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 10px; }
+.exp-date-group__body .card { margin: 0; }
