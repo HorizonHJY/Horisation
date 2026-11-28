@@ -333,6 +333,36 @@ function DayTable({ entries, onEdit, onDelete, onReorder, phone }) {
 }
 
 // ── Entry Form Modal ──────────────────────────────────────────────────────────
+const MINUTE_STEPS = ['00', '15', '30', '45']
+const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
+
+/* Native <input type="time"> ignores step="900" on iOS and still offers every
+   minute, so the hour/minute choices are explicit selects. */
+function TimeSelect({ value, onChange, label }) {
+  const parts = (value || '').split(':')
+  const hour = HOURS.includes(parts[0]) ? parts[0] : ''
+  const minute = MINUTE_STEPS.includes(parts[1]) ? parts[1] : ''
+  const set = (h, m) => {
+    if (!h) return onChange('')
+    onChange(`${h}:${m || '00'}`)
+  }
+  return (
+    <div className="d-flex align-items-center gap-1 flex-grow-1">
+      <select className="form-select form-select-sm" aria-label={`${label}小时`}
+        value={hour} onChange={e => set(e.target.value, minute)}>
+        <option value="">--</option>
+        {HOURS.map(h => <option key={h} value={h}>{h}</option>)}
+      </select>
+      <span className="text-muted">:</span>
+      <select className="form-select form-select-sm" aria-label={`${label}分钟`}
+        value={minute} onChange={e => set(hour, e.target.value)}>
+        <option value="">--</option>
+        {MINUTE_STEPS.map(m => <option key={m} value={m}>{m}</option>)}
+      </select>
+    </div>
+  )
+}
+
 function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
   const isEdit = !!entry
   const [form, setForm]     = useState(
@@ -397,9 +427,9 @@ function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
               <div className="mb-3">
                 <label className="form-label fw-medium small">时间</label>
                 <div className="d-flex align-items-center gap-2">
-                  <input type="time" step="900" className="form-control" aria-label="开始时间" value={form.time_start} onChange={e => set('time_start', e.target.value)} />
+                  <TimeSelect value={form.time_start} onChange={v => set('time_start', v)} label="开始时间" />
                   <span className="text-muted small">→</span>
-                  <input type="time" step="900" className="form-control" aria-label="结束时间" value={form.time_end} onChange={e => set('time_end', e.target.value)} />
+                  <TimeSelect value={form.time_end} onChange={v => set('time_end', v)} label="结束时间" />
                 </div>
               </div>
               {/* Address */}
