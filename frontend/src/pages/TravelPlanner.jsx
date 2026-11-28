@@ -32,6 +32,7 @@ const ENTRY_TYPES = [
   { value: 'attraction', label: '景点',   icon: 'fa-landmark',     color: '#3b82f6', bg: '#dbeafe' },
   { value: 'transport',  label: '交通',   icon: 'fa-car',          color: '#64748b', bg: '#f1f5f9' },
   { value: 'hotel',      label: '酒店',   icon: 'fa-hotel',        color: '#8b5cf6', bg: '#ede9fe' },
+  { value: 'bar',        label: '酒吧',   icon: 'fa-martini-glass', color: '#b45309', bg: '#fef3c7' },
   { value: 'leisure',    label: '休闲',   icon: 'fa-gamepad',      color: '#0891b2', bg: '#cffafe' },
   { value: 'other',      label: '其他',   icon: 'fa-circle',       color: '#94a3b8', bg: '#f8fafc' },
 ]
@@ -381,30 +382,24 @@ function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
                   stack into four lines on a phone */}
               <div className="mb-3">
                 <label className="form-label fw-medium small">类型</label>
-                <div className="tp-chips" role="radiogroup" aria-label="类型">
+                <select
+                  className="form-select"
+                  aria-label="类型"
+                  value={form.type}
+                  onChange={e => set('type', e.target.value)}
+                >
                   {ENTRY_TYPES.map(t => (
-                    <button
-                      key={t.value} type="button" className="btn btn-sm tp-chip"
-                      role="radio" aria-checked={form.type === t.value}
-                      style={form.type === t.value
-                        ? { background: t.color, color: '#fff', border: `1.5px solid ${t.color}` }
-                        : { background: t.bg, color: t.color, border: `1.5px solid ${t.bg}` }
-                      }
-                      onClick={() => set('type', t.value)}
-                    >
-                      <i className={`fas ${t.icon} me-1`} style={{ fontSize: '0.7rem' }} />
-                      {t.label}
-                    </button>
+                    <option key={t.value} value={t.value}>{t.label}</option>
                   ))}
-                </div>
+                </select>
               </div>
               {/* Time */}
               <div className="mb-3">
                 <label className="form-label fw-medium small">时间</label>
                 <div className="d-flex align-items-center gap-2">
-                  <input type="time" className="form-control" aria-label="开始时间" value={form.time_start} onChange={e => set('time_start', e.target.value)} />
+                  <input type="time" step="900" className="form-control" aria-label="开始时间" value={form.time_start} onChange={e => set('time_start', e.target.value)} />
                   <span className="text-muted small">→</span>
-                  <input type="time" className="form-control" aria-label="结束时间" value={form.time_end} onChange={e => set('time_end', e.target.value)} />
+                  <input type="time" step="900" className="form-control" aria-label="结束时间" value={form.time_end} onChange={e => set('time_end', e.target.value)} />
                 </div>
               </div>
               {/* Address */}
