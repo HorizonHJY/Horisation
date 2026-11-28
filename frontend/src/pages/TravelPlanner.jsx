@@ -339,6 +339,29 @@ const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
 
 /* Native <input type="time"> ignores step="900" on iOS and still offers every
    minute, so the hour/minute choices are explicit selects. */
+const DURATIONS = [30, 60, 90, 120, 180, 240, 480]
+
+function addMinutes(time, mins) {
+  if (!time) return ''
+  const [h, m] = time.split(':').map(Number)
+  const total = h * 60 + m + mins
+  return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+
+function minutesBetween(start, end) {
+  if (!start || !end) return 0
+  const [sh, sm] = start.split(':').map(Number)
+  const [eh, em] = end.split(':').map(Number)
+  let d = (eh * 60 + em) - (sh * 60 + sm)
+  if (d < 0) d += 24 * 60
+  return d
+}
+
+function fmtDuration(m) {
+  if (m % 60 === 0) return `${m / 60} 小时`
+  return `${m} 分钟`
+}
+
 function TimeSelect({ value, onChange, label }) {
   const parts = (value || '').split(':')
   const hour = HOURS.includes(parts[0]) ? parts[0] : ''
@@ -374,6 +397,13 @@ function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
   const [saving, setSaving] = useState(false)
 
   function set(k, v) { setForm(f => ({ ...f, [k]: v })) }
+  const duration = minutesBetween(form.time_start, form.time_end)
+  function setStart(v) {
+    setForm(f => ({ ...f, time_start: v, time_end: v && duration ? addMinutes(v, duration) : '' }))
+  }
+  function setDuration(mins) {
+    setForm(f => ({ ...f, time_end: f.time_start ? addMinutes(f.time_start, mins) : '' }))
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -427,11 +457,25 @@ function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
               {/* Time */}
               <div className="mb-3">
                 <label className="form-label fw-medium small">时间</label>
-                <div className="d-flex align-items-center gap-2">
-                  <TimeSelect value={form.time_start} onChange={v => set('time_start', v)} label="开始时间" />
-                  <span className="text-muted small">→</span>
-                  <TimeSelect value={form.time_end} onChange={v => set('time_end', v)} label="结束时间" />
+                <div className="d-flex align-items-center gap-2 flex-wrap">
+                  <TimeSelect value={form.time_start} onChange={setStart} label="开始时间" />
+                  <select
+                    className="form-select form-select-sm"
+                    aria-label="时长"
+                    style={{ maxWidth: 128 }}
+                    value={duration || ''}
+                    onChange={e => setDuration(Number(e.target.value))}
+                  >
+                    <option value="">时长</option>
+                    {DURATIONS.map(d => <option key={d} value={d}>{fmtDuration(d)}</option>)}
+                    {duration > 0 && !DURATIONS.includes(duration) && (
+                      <option value={duration}>{fmtDuration(duration)}</option>
+                    )}
+                  </select>
                 </div>
+                {form.time_start && form.time_end && (
+                  <div className="form-text">{form.time_start} – {form.time_end}</div>
+                )}
               </div>
               {/* Address */}
               <div className="mb-3">
