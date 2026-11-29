@@ -5205,10 +5205,10 @@ button.fr-chip:hover { filter: brightness(.96); }
   display: grid; grid-template-columns: 1fr auto 1fr;
   align-items: end; gap: 12px; margin-top: 16px;
 }
-.fx-converter__box { display: flex; flex-direction: column; gap: 4px; }
+.fx-converter__box { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .fx-converter__lab { font-size: .8rem; color: var(--text-muted); font-weight: 600; }
 .fx-converter__input {
-  display: flex; align-items: stretch;
+  display: flex; align-items: stretch; min-width: 0;
   background: var(--bg-page);
   border: 1px solid var(--border-medium);
   border-radius: var(--radius-md);
@@ -5360,6 +5360,13 @@ button.fr-chip:hover { filter: brightness(.96); }
   white-space: pre-wrap; color: var(--text-primary); margin: 0;
 }
 
+/* Bootstrap rows pull themselves outward with negative side margins so their
+   columns line up with an outer container's edge. Inside the app's padded
+   cards that same pull puts the row box 8px past the card on tablet widths,
+   which reads as text or inputs sticking out. Keep the gutter through the
+   column padding, drop the negative margins inside page content. */
+.main-content .row { margin-left: 0; margin-right: 0; }
+
 .fx-form { max-width: 640px; }
 .fx-form .form-label { font-weight: 600; font-size: .88rem; }
 .fx-form__dir {
@@ -5380,10 +5387,15 @@ button.fr-chip:hover { filter: brightness(.96); }
   border-color: var(--accent); background: var(--accent-soft);
 }
 
-@media (max-width: 640px) {
-  .fx-card        { padding: 16px; }
+/* The converter stacks before the viewport reaches phone width: with the
+   sidebar open, a tablet portrait leaves it roughly 560px, where three
+   columns squeeze the two number boxes past their card. */
+@media (max-width: 900px) {
   .fx-converter   { grid-template-columns: 1fr; }
   .fx-converter__sep { transform: rotate(90deg); padding-bottom: 0; }
+}
+@media (max-width: 640px) {
+  .fx-card        { padding: 16px; }
   .fx-grid        { grid-template-columns: 1fr; }
   .fx-detail__amount { font-size: 1.5rem; }
   .fx-form__dir   { grid-template-columns: 1fr; }
