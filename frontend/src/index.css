@@ -6636,8 +6636,14 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* Expenses folded by day: one header per date, newest open. */
 /* Spending by category: donut + legend. The donut answers the shape of the
    trip; the legend carries the exact numbers for whoever needs them. */
-.exp-pies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
-@media (max-width: 767.98px) { .exp-pies { grid-template-columns: 1fr; } }
+/* Two pies share a row only when each can still hold a legible legend.
+   auto-fit + minmax reads the available width (not the viewport), so an open
+   sidebar on a tablet portrait stacks them without a breakpoint guess. */
+.exp-pies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 12px; margin-bottom: 12px;
+}
 .exp-pie {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 14px;
   padding: 12px 14px;
@@ -6649,9 +6655,12 @@ button.fr-chip:hover { filter: brightness(.96); }
 .exp-pie__total { font-size: 18px; font-weight: 700; fill: var(--text-primary); }
 .exp-pie__label { font-size: 10px; fill: var(--text-muted); }
 .exp-pie__legend { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: grid; gap: 6px; }
-.exp-pie__legend li { display: grid; grid-template-columns: 10px 1fr auto auto; align-items: center; gap: 8px; font-size: .8rem; }
+.exp-pie__legend li {
+  display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto;
+  align-items: center; gap: 8px; font-size: .8rem; white-space: nowrap;
+}
 .exp-pie__dot { width: 8px; height: 8px; border-radius: 50%; }
-.exp-pie__key { color: var(--text-primary); }
+.exp-pie__key { color: var(--text-primary); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .exp-pie__amt { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .exp-pie__pct { color: var(--text-muted); font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
 @media (max-width: 479.98px) {
