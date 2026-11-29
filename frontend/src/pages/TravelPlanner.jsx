@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import ExpenseForm from '../components/ExpenseForm'
@@ -23,7 +24,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 
 // ── Entry type config ─────────────────────────────────────────────────────────
-const ENTRY_TYPES = [
+export const ENTRY_TYPES = [
   { value: 'breakfast',  label: '早饭',   icon: 'fa-coffee',       color: '#f59e0b', bg: '#fef3c7' },
   { value: 'brunch',     label: 'Brunch', icon: 'fa-egg',          color: '#f97316', bg: '#ffedd5' },
   { value: 'lunch',      label: '午饭',   icon: 'fa-utensils',     color: '#10b981', bg: '#d1fae5' },
@@ -37,7 +38,7 @@ const ENTRY_TYPES = [
   { value: 'leisure',    label: '休闲',   icon: 'fa-gamepad',      color: '#0891b2', bg: '#cffafe' },
   { value: 'other',      label: '其他',   icon: 'fa-circle',       color: '#94a3b8', bg: '#f8fafc' },
 ]
-const TYPE_MAP = Object.fromEntries(ENTRY_TYPES.map(t => [t.value, t]))
+export const TYPE_MAP = Object.fromEntries(ENTRY_TYPES.map(t => [t.value, t]))
 const EMPTY_ENTRY = { type: 'attraction', name: '', time_start: '', time_end: '', address: '', notes: '' }
 
 // Below this the itinerary is a card list; the table only works with room for
@@ -505,6 +506,7 @@ function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
 
 // ── Plan View ─────────────────────────────────────────────────────────────────
 function PlanView({ plan: initPlan, onBack, showToast }) {
+  const navigate = useNavigate()
   const [plan, setPlan]               = useState(initPlan)
   const [newMember, setNewMember]     = useState('')
   const [activeDay, setActiveDay]     = useState(1)
@@ -663,6 +665,10 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
               保存顺序…
             </span>
           )}
+          <button type="button" className="btn btn-sm btn-outline-secondary tp-ibtn"
+            onClick={() => navigate(`/t/${plan.id}/journal`)}>
+            <i className="fas fa-book-open me-1" aria-hidden="true" />手帐
+          </button>
           <CopyBadge planId={plan.id} />
         </div>
       </div>

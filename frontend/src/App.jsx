@@ -27,6 +27,7 @@ import Friends from './pages/Friends'
 import Groups from './pages/Groups'
 import UserProfile from './pages/UserProfile'
 import TravelPlanner from './pages/TravelPlanner'
+import TravelJournal from './pages/TravelJournal'
 import BillSplit from './pages/BillSplit'
 import Tasks from './pages/Tasks'
 import Tarot from './pages/Tarot'
@@ -531,6 +532,7 @@ export default function App() {
             <Route path="/u/:username"       element={<PrivateRoute><UserProfile /></PrivateRoute>} />
             <Route path="/travel"            element={<PrivateRoute><TravelPlanner /></PrivateRoute>} />
             <Route path="/t/:planId"          element={<PrivateRoute><TravelShareRedirect /></PrivateRoute>} />
+            <Route path="/t/:planId/journal"  element={<PrivateRoute><TravelJournal /></PrivateRoute>} />
             <Route path="/bill-split"        element={<PrivateRoute><FeatureRoute feature="billSplit"><BillSplit /></FeatureRoute></PrivateRoute>} />
             <Route path="/tarot/history"     element={<PrivateRoute><TarotHistory /></PrivateRoute>} />
             <Route path="/about"             element={<PrivateRoute><About /></PrivateRoute>} />
