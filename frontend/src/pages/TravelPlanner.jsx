@@ -710,24 +710,11 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
           </button>
         </div>
       )}
-      <div className="d-flex flex-wrap align-items-center gap-1 mb-2">
-        <span className="text-muted" style={{ fontSize: '.72rem' }}>可访问</span>
-        <MemberChips members={plan.members} showToast={showToast} />
-      </div>
-      {plan.is_owner && (
-        <div className="d-flex gap-2 mb-3" style={{ maxWidth: 320 }}>
-          <input className="form-control form-control-sm" placeholder="添加成员账号用户名"
-            value={newMember} onChange={e => setNewMember(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && !isImeEnter(e)) { e.preventDefault(); addMember() } }} />
-          <button className="btn btn-sm btn-outline-primary tp-ibtn" onClick={addMember}>添加</button>
-        </div>
-      )}
-
       {/* Plan / Expenses switch. A segmented control rather than a pill pair:
           the two panels below look nothing alike, and the switch should say
           which one you are in before you scroll. */}
       <div className="tp-switch" role="tablist" aria-label="行程或费用">
-        {[{ k: 'plan', label: '行程', icon: 'fa-route' }, { k: 'expenses', label: '费用', icon: 'fa-receipt' }].map(t => (
+        {[{ k: 'plan', label: '行程', icon: 'fa-route' }, { k: 'expenses', label: '费用', icon: 'fa-receipt' }, { k: 'members', label: '成员', icon: 'fa-users' }].map(t => (
           <button
             key={t.k}
             role="tab"
@@ -743,11 +730,28 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
       <div className="tp-context">
         {view === 'plan'
           ? <>共 {plan.num_days} 天 · {plan.entries.length} 个安排</>
-          : <>记一笔，自动算清谁该给谁</>}
+          : view === 'expenses'
+            ? <>记一笔，自动算清谁该给谁</>
+            : <>{plan.members?.length || 0} 人可以访问这趟行程</>}
       </div>
       <div className="tp-rule" />
 
-      {view === 'expenses' ? (
+      {view === 'members' ? (
+        <div>
+          <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <MemberChips members={plan.members} showToast={showToast} />
+          </div>
+          {plan.is_owner && (
+            <div className="d-flex gap-2 mb-3" style={{ maxWidth: 320 }}>
+              <input className="form-control form-control-sm" placeholder="添加成员账号用户名"
+                value={newMember} onChange={e => setNewMember(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter' && !isImeEnter(e)) { e.preventDefault(); addMember() } }} />
+              <button className="btn btn-sm btn-outline-primary tp-ibtn" onClick={addMember}>添加</button>
+            </div>
+          )}
+          <p className="text-muted small mb-0">被加入的账号会在自己的「我的行程」里看到这趟行程。</p>
+        </div>
+      ) : view === 'expenses' ? (
         <ExpenseTab plan={plan} showToast={showToast} />
       ) : (
       <>
