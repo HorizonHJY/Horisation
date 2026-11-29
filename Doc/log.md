@@ -2369,3 +2369,7 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 原因：`ParticipantsPanel` 内使用 `showToast`，但组件参数里没有解构它；React 抛 `showToast is not defined`，整棵树被卸载。
 - 修法：组件签名改为 `{ bill, onRefresh, showToast }`，调用处同时传 `showToast`。
 - 验证：834 与 390 下成员面板均正常渲染（body 文本 415 字符、4 个成员头像标签），截图存 `~/.openclaw/scratch/tablet-members/`。
+
+## 2026-11-28 账单成员收进 tab
+- 移除标题下方的「可访问 + 头像 + 管理」一行，成员只在「成员」tab 里展示，页面头部更干净。
+- 账单页结构现在是：标题 + 副标题（人数 · 笔数 · 分享码）→ 成员/账单/结算 tab → 内容。

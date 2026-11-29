@@ -537,16 +537,6 @@ export default function BillSplit() {
         </div>
       </div>
 
-      {/* One slim access row: avatars only, with a link to the members tab. */}
-      <div className="d-flex align-items-center gap-2 mb-3">
-        <span className="text-muted" style={{ fontSize: '.72rem' }}>可访问</span>
-        <MemberChips members={bill.members} showToast={showToast} compact />
-        <button type="button" className="btn btn-link btn-sm p-0 ms-auto text-decoration-none"
-          style={{ fontSize: '.75rem' }} onClick={() => setTab('participants')}>
-          管理
-        </button>
-      </div>
-
       {/* Tabs */}
       <div className="d-flex gap-1 mb-3 p-1 rounded-3" style={{ background: '#f1f5f9' }}>
         {tabs.map(t => (
