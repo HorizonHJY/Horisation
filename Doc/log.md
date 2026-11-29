@@ -2391,3 +2391,8 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 「成员」tab 增加「参与人 · 记账分摊」区块，复用 ParticipantPicker：可从好友里选，也可直接填一个名字。
 - 后端 `add_plan_participant`：如果填的名字与真实账号匹配（用户名或显示名，不区分大小写），自动写入 `travel_plan_members` 与账单成员，该账号的「我的行程」里就会出现这趟行程；不匹配则只作为分摊名字存在。
 - 验证：添加 `ben` 返回 `linked=ben`，ben 的 `/api/travel/my` 包含 DHD8MH；390 下成员 tab 显示参与人标签与选择器。
+
+## 2026-11-29 侧边栏 Tarot 重复
+- `frontend/src/nav.js` 的 For Fun 分组里 `/tarot` 写了两行完全相同的配置，侧边栏因此出现两个 Tarot。
+- 删掉重复的那一行；检查后 nav 的 19 个路由无其他重复。
+- 验证：390 与 1440 下 Tarot 链接各为 1 个。

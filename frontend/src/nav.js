@@ -68,7 +68,6 @@ export const NAV_SECTIONS = [
     key: 'fun', title: 'For Fun',
     items: [
       { to: '/tarot',             icon: Moon,     label: 'Tarot',         guest: true },
-      { to: '/tarot',             icon: Moon,     label: 'Tarot',         guest: true },
       { to: '/bazi',              icon: Sparkles, label: 'BaZi',          guest: true },
       { to: '/mbti',              icon: Brain,    label: 'MBTI',          guest: true },
       /* Pet is in closed beta — horizon only. Backend keeps the same gate in
