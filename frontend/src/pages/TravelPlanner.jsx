@@ -505,6 +505,27 @@ function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
 }
 
 // ── Plan View ─────────────────────────────────────────────────────────────────
+function PlanParticipants({ plan, showToast }) {
+  const [bill, setBill]     = useState(null)
+  const [friends, setFriends] = useState([])
+  useEffect(() => {
+    let alive = true
+    api.get(`/api/travel/plans/${plan.id}/bill`).then(d => { if (alive && d.ok) setBill(d.bill) })
+    api.get('/api/travel/friends').then(d => { if (alive && d.ok) setFriends(d.friends || []) })
+    return () => { alive = false }
+  }, [plan.id])
+  if (!bill) return <p className="text-muted small">参与人加载中…</p>
+  return (
+    <ParticipantPicker
+      planId={plan.id}
+      participants={bill.participants}
+      friends={friends}
+      onRefresh={(b) => setBill(b)}
+      showToast={showToast}
+    />
+  )
+}
+
 function PlanView({ plan: initPlan, onBack, showToast }) {
   const navigate = useNavigate()
   const [plan, setPlan]               = useState(initPlan)
@@ -749,7 +770,11 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
               <button className="btn btn-sm btn-outline-primary tp-ibtn" onClick={addMember}>添加</button>
             </div>
           )}
-          <p className="text-muted small mb-0">被加入的账号会在自己的「我的行程」里看到这趟行程。</p>
+          <div className="mt-3">
+            <div className="text-muted small mb-1">参与人 · 记账分摊</div>
+            <PlanParticipants plan={plan} showToast={showToast} />
+            <p className="text-muted small mb-0">可以选好友，也可以直接填一个名字；填的是真实账号时会同时加入这趟行程。</p>
+          </div>
         </div>
       ) : view === 'expenses' ? (
         <ExpenseTab plan={plan} showToast={showToast} />

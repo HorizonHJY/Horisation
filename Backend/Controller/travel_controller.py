@@ -220,7 +220,20 @@ def add_plan_participant(plan_id):
     if not name:
         return jsonify({'ok': False, 'error': 'Name is required.'}), 400
     bill_db.add_participant(bill['id'], name)
-    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill['id'])})
+    # A participant typed with a real account name should also see the trip in
+    # their own planner; a made-up name stays a name only.
+    from Backend.Controller.market_db import db_get_user
+    from sqlalchemy import text
+    linked = None
+    with travel_db.Session() as sess:
+        row = sess.execute(
+            text('select username from user where lower(username)=lower(:n) or lower(display_name)=lower(:n) limit 1'),
+            {'n': name}).fetchone()
+        linked = row[0] if row else None
+    if linked:
+        travel_db.add_plan_member(plan_id, linked)
+        bill_db.add_bill_member(bill['id'], linked)
+    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill['id']), 'linked': linked})
 
 
 @travel_bp.route('/plans/<plan_id>/bill/participants/<name>', methods=['DELETE'])
