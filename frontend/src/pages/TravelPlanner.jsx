@@ -338,12 +338,11 @@ function DayTable({ entries, onEdit, onDelete, onReorder, phone }) {
 }
 
 // ── Entry Form Modal ──────────────────────────────────────────────────────────
-const MINUTE_STEPS = ['00', '15', '30', '45']
-const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
-
-/* Native <input type="time"> ignores step="900" on iOS and still offers every
-   minute, so the hour/minute choices are explicit selects. */
-const DURATIONS = [30, 60, 90, 120, 180, 240, 480]
+/* iOS opens a scroll wheel for a native time field; a pair of <select>s
+   replaced it once to force 15-minute steps, but the wheel is what people
+   expect, and every minute is allowed. Duration is offered in half hours up
+   to 12 — a six-hour drive included. */
+const DURATIONS = Array.from({ length: 24 }, (_, i) => (i + 1) * 30)
 
 function addMinutes(time, mins) {
   if (!time) return ''
@@ -367,27 +366,15 @@ function fmtDuration(m) {
 }
 
 function TimeSelect({ value, onChange, label }) {
-  const parts = (value || '').split(':')
-  const hour = HOURS.includes(parts[0]) ? parts[0] : ''
-  const minute = MINUTE_STEPS.includes(parts[1]) ? parts[1] : ''
-  const set = (h, m) => {
-    if (!h) return onChange('')
-    onChange(`${h}:${m || '00'}`)
-  }
   return (
-    <div className="d-flex align-items-center gap-1 flex-grow-1">
-      <select className="form-select form-select-sm" aria-label={`${label}小时`}
-        value={hour} onChange={e => set(e.target.value, minute)}>
-        <option value="">--</option>
-        {HOURS.map(h => <option key={h} value={h}>{h}</option>)}
-      </select>
-      <span className="text-muted">:</span>
-      <select className="form-select form-select-sm" aria-label={`${label}分钟`}
-        value={minute} onChange={e => set(hour, e.target.value)}>
-        <option value="">--</option>
-        {MINUTE_STEPS.map(m => <option key={m} value={m}>{m}</option>)}
-      </select>
-    </div>
+    <input
+      type="time"
+      className="form-control form-control-sm flex-grow-1"
+      aria-label={label}
+      value={value || ''}
+      step="60"
+      onChange={e => onChange(e.target.value)}
+    />
   )
 }
 

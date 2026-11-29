@@ -6814,6 +6814,17 @@ button.fr-chip:hover { filter: brightness(.96); }
 .journal-day-block .journal-day { break-after: avoid; }
 .journal-body .journal-note { position: static; margin-top: 30px; }
 .journal-expenses { margin-top: 30px; padding-top: 16px; border-top: 2px solid rgba(26,26,26,.14); }
+/* Two compact pies inside the printable expense section: side by side even on
+   A4, with the chart above the legend so each column stays legible. */
+.journal-expenses__pies { margin: 10px 0 4px; }
+.journal-expenses .exp-pies { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.journal-expenses .exp-pie {
+  grid-template-columns: minmax(0, 1fr); justify-items: center;
+  padding: 10px; background: none; border: 1px solid rgba(26,26,26,.12);
+}
+.journal-expenses .exp-pie svg { width: 96px; height: 96px; }
+.journal-expenses .exp-pie__legend { width: 100%; }
+.journal-expenses .exp-pie__title { justify-self: start; }
 .journal-expense-group { margin-top: 12px; }
 .journal-expense-date {
   display: flex; justify-content: space-between; gap: 10px;
@@ -6850,5 +6861,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   .journal-day { break-after: avoid; }
   .journal-entry { break-inside: avoid; }
   .journal-expense-group { break-inside: avoid; }
-  .journal-entry__dot, .journal-cover__rule { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .journal-entry__dot, .journal-cover__rule,
+  .exp-pie svg *, .exp-pie__dot { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

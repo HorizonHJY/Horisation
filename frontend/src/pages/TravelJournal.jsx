@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { TYPE_MAP } from './TravelPlanner'
+import ExpensePie from '../components/ExpensePie'
 
 /* A printable travel journal: a cover, then one continuous flow of days and
    the trip's expenses. Days no longer start a new page each — a short day
@@ -133,6 +134,10 @@ export default function TravelJournal() {
               <span className="journal-day__num">费用</span>
               <span className="journal-day__count">{(bill.expenses || []).length} 笔 · ${spentTotal.toFixed(2)}</span>
             </header>
+            <div className="journal-expenses__pies">
+              <ExpensePie expenses={bill.expenses || []} by="category" title="按类别" />
+              <ExpensePie expenses={bill.expenses || []} by="paidBy" title="按付款人" />
+            </div>
             {expenseGroups.map(([date, rows]) => {
               const subtotal = rows.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0)
               return (
