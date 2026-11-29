@@ -1020,7 +1020,6 @@ function ParticipantPicker({ planId, participants, friends, onRefresh, showToast
 
 function ExpenseTab({ plan, showToast }) {
   const [bill, setBill]       = useState(null)
-  const [friends, setFriends] = useState([])
   const [loading, setLoading] = useState(true)
   const [adding, setAdding]   = useState(false)
   const [editing, setEditing] = useState(null)
@@ -1037,7 +1036,6 @@ function ExpenseTab({ plan, showToast }) {
       } else showToast(d.error || '费用加载失败', 'danger')
       setLoading(false)
     })
-    api.get('/api/travel/friends').then(d => { if (alive && d.ok) setFriends(d.friends) })
     return () => { alive = false }
   }, [plan.id])
 
@@ -1090,17 +1088,6 @@ function ExpenseTab({ plan, showToast }) {
 
   return (
     <div>
-      <div className="d-flex align-items-center flex-wrap gap-2 mb-2">
-        <span className="fw-semibold" style={{ fontSize: '.9rem' }}>参与人</span>
-      </div>
-      <ParticipantPicker
-        planId={plan.id}
-        participants={bill.participants}
-        friends={friends}
-        onRefresh={applyBill}
-        showToast={showToast}
-      />
-
       <div className="d-flex justify-content-between align-items-center mb-2">
         <span className="text-muted small">
           共 {bill.expenses.length} 笔 总计 <strong style={{ color: '#1a1a1a' }}>${total.toFixed(2)}</strong>
@@ -1240,8 +1227,8 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
   }
 
   return (
-    <div className="row g-3">
-      <div className="col-12 col-md-5">
+    <div className="d-flex flex-column gap-3">
+      <div>
         <div className="card shadow-sm h-100 border-0">
           <div className="card-body">
             <h6 className="fw-bold mb-3">
@@ -1289,7 +1276,7 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
         </div>
       </div>
 
-      <div className="col-12 col-md-7">
+      <div>
         <div className="card shadow-sm border-0 h-100">
           <div className="card-header bg-transparent fw-semibold border-0 pb-0">
             <i className="fas fa-suitcase text-primary me-2" />我的行程
