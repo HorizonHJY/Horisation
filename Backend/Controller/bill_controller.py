@@ -117,6 +117,9 @@ def add_expense(bill_id):
     paid_by    = data.get('paidBy', '').strip()
     split_among = data.get('splitAmong', [])
     spent_at    = _parse_spent_at(data.get('spentAt'))
+    category    = (data.get('category') or '').strip() or bill_db.DEFAULT_EXPENSE_CATEGORY
+    if category not in bill_db.EXPENSE_CATEGORIES:
+        category = bill_db.DEFAULT_EXPENSE_CATEGORY
     if not desc:
         return jsonify({'ok': False, 'error': 'Description is required.'}), 400
     try:
@@ -126,7 +129,7 @@ def add_expense(bill_id):
         return jsonify({'ok': False, 'error': 'Invalid amount.'}), 400
     if not paid_by or not split_among:
         return jsonify({'ok': False, 'error': 'paidBy and splitAmong are required.'}), 400
-    expense = bill_db.add_expense(bill_id, desc, amount, paid_by, split_among, spent_at)
+    expense = bill_db.add_expense(bill_id, desc, amount, paid_by, split_among, spent_at, category)
     if expense is None:
         return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
     return jsonify({'ok': True, 'expense': expense}), 201
@@ -141,6 +144,9 @@ def update_expense(bill_id, expense_id):
     paid_by     = data.get('paidBy', '').strip()
     split_among = data.get('splitAmong', [])
     spent_at    = _parse_spent_at(data.get('spentAt'))
+    category    = (data.get('category') or '').strip() or bill_db.DEFAULT_EXPENSE_CATEGORY
+    if category not in bill_db.EXPENSE_CATEGORIES:
+        category = bill_db.DEFAULT_EXPENSE_CATEGORY
     if not desc:
         return jsonify({'ok': False, 'error': 'Description is required.'}), 400
     try:
@@ -150,7 +156,7 @@ def update_expense(bill_id, expense_id):
         return jsonify({'ok': False, 'error': 'Invalid amount.'}), 400
     if not paid_by or not split_among:
         return jsonify({'ok': False, 'error': 'paidBy and splitAmong are required.'}), 400
-    expense = bill_db.update_expense(bill_id, expense_id, desc, amount, paid_by, split_among, spent_at)
+    expense = bill_db.update_expense(bill_id, expense_id, desc, amount, paid_by, split_among, spent_at, category)
     if expense is None:
         return jsonify({'ok': False, 'error': 'Expense not found.'}), 404
     return jsonify({'ok': True, 'expense': expense})

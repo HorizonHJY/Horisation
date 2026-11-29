@@ -63,6 +63,12 @@ class BillParticipant(Base):
     name    = Column(String(64), nullable=False)
 
 
+# One list, one source of truth. The client renders the chips; the server
+# coerces anything unknown back to 其他 so a stale tab cannot write a new one.
+EXPENSE_CATEGORIES = ['住宿', '餐饮', '食材', '交通', '门票', '娱乐', '购物', '其他']
+DEFAULT_EXPENSE_CATEGORY = '其他'
+
+
 class BillExpense(Base):
     __tablename__ = 'bill_expenses'
     id           = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -72,6 +78,7 @@ class BillExpense(Base):
     paid_by      = Column(String(64), nullable=False)
     split_among  = Column(Text,       nullable=False)  # JSON array
     spent_at     = Column(Date,        nullable=True)  # the day the money was spent
+    category     = Column(String(32),  nullable=True)  # see EXPENSE_CATEGORIES
     created_at   = Column(DateTime,   default=datetime.utcnow)
 
 
@@ -85,6 +92,12 @@ def init_bill_db():
             if 'spent_at' not in cols:
                 c.execute(text('ALTER TABLE bill_expenses ADD COLUMN spent_at DATE'))
                 c.commit()
+            if 'category' not in cols:
+                c.execute(text('ALTER TABLE bill_expenses ADD COLUMN category VARCHAR(32)'))
+                c.commit()
+            # Old rows predate categories; 其他 is the honest answer.
+            c.execute(text("UPDATE bill_expenses SET category = '其他' WHERE category IS NULL OR category = ''"))
+            c.commit()
             # Old rows get the day they were recorded; nobody has to re-enter them.
             c.execute(text("UPDATE bill_expenses SET spent_at = date(created_at) WHERE spent_at IS NULL"))
             c.commit()
@@ -124,6 +137,7 @@ def _expense_dict(e):
         'paidBy':      e.paid_by,
         'splitAmong':  json.loads(e.split_among),
         'spentAt':     e.spent_at.isoformat() if e.spent_at else None,
+        'category':    e.category or DEFAULT_EXPENSE_CATEGORY,
         'created_at':  e.created_at.isoformat() if e.created_at else None,
     }
 
@@ -321,7 +335,7 @@ def remove_participant(bill_id, name):
 
 # ── Expense helpers ───────────────────────────────────────────────────────────
 
-def add_expense(bill_id, desc, amount, paid_by, split_among, spent_at=None):
+def add_expense(bill_id, desc, amount, paid_by, split_among, spent_at=None, category=DEFAULT_EXPENSE_CATEGORY):
     with Session() as s:
         bill = s.get(Bill, bill_id.upper())
         if not bill:
@@ -333,6 +347,7 @@ def add_expense(bill_id, desc, amount, paid_by, split_among, spent_at=None):
             paid_by=paid_by,
             split_among=json.dumps(split_among),
             spent_at=spent_at,
+            category=category,
         )
         s.add(e)
         s.commit()
@@ -340,7 +355,7 @@ def add_expense(bill_id, desc, amount, paid_by, split_among, spent_at=None):
         return _expense_dict(e)
 
 
-def update_expense(bill_id, expense_id, desc, amount, paid_by, split_among, spent_at=None):
+def update_expense(bill_id, expense_id, desc, amount, paid_by, split_among, spent_at=None, category=DEFAULT_EXPENSE_CATEGORY):
     with Session() as s:
         e = s.query(BillExpense).filter_by(id=expense_id, bill_id=bill_id.upper()).first()
         if not e:
@@ -349,6 +364,7 @@ def update_expense(bill_id, expense_id, desc, amount, paid_by, split_among, spen
         e.amount = float(amount)
         e.paid_by = paid_by
         e.split_among = json.dumps(split_among)
+        e.category = category
         if spent_at is not None:
             e.spent_at = spent_at
         s.commit()

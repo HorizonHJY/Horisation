@@ -5,6 +5,8 @@ import Modal, { ConfirmDialog } from '../components/Modal'
 import ExpenseForm from '../components/ExpenseForm'
 import MemberChips from '../components/MemberChips'
 import ExpenseDateGroups from '../components/ExpenseDateGroups'
+import ExpensePie from '../components/ExpensePie'
+import { categoryColor } from '../lib/expenseCategories'
 import { isImeEnter } from '../lib/enterSubmit'
 import {
   DndContext,
@@ -505,7 +507,7 @@ function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
 }
 
 // ── Plan View ─────────────────────────────────────────────────────────────────
-function PlanParticipants({ plan, showToast }) {
+function PlanParticipants({ plan, showToast, onLinked }) {
   const [bill, setBill]     = useState(null)
   const [friends, setFriends] = useState([])
   useEffect(() => {
@@ -521,6 +523,7 @@ function PlanParticipants({ plan, showToast }) {
       participants={bill.participants}
       friends={friends}
       onRefresh={(b) => setBill(b)}
+      onLinked={onLinked}
       showToast={showToast}
     />
   )
@@ -529,7 +532,6 @@ function PlanParticipants({ plan, showToast }) {
 function PlanView({ plan: initPlan, onBack, showToast }) {
   const navigate = useNavigate()
   const [plan, setPlan]               = useState(initPlan)
-  const [newMember, setNewMember]     = useState('')
   const [activeDay, setActiveDay]     = useState(1)
   const [entryModal, setEntryModal]   = useState(null)
   const [editingName, setEditingName] = useState(false)
@@ -568,14 +570,6 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
     setSaving(false)
     if (d.ok) { setPlan(p => ({ ...p, name: nameInput.trim() })); setEditingName(false) }
     else showToast(d.error || '保存失败', 'danger')
-  }
-
-  async function addMember() {
-    const u = newMember.trim()
-    if (!u) return
-    const d = await api.post(`/api/travel/plans/${plan.id}/members`, { username: u })
-    if (d.ok) { setPlan(d.plan); setNewMember(''); showToast('已添加成员', 'success') }
-    else showToast(d.error || '添加失败', 'danger')
   }
 
   async function saveToMine() {
@@ -734,8 +728,8 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
       {/* Plan / Expenses switch. A segmented control rather than a pill pair:
           the two panels below look nothing alike, and the switch should say
           which one you are in before you scroll. */}
-      <div className="tp-switch" role="tablist" aria-label="行程或费用">
-        {[{ k: 'plan', label: '行程', icon: 'fa-route' }, { k: 'expenses', label: '费用', icon: 'fa-receipt' }, { k: 'members', label: '成员', icon: 'fa-users' }].map(t => (
+      <div className="tp-switch" role="tablist" aria-label="成员、行程或费用">
+        {[{ k: 'members', label: '成员', icon: 'fa-users' }, { k: 'plan', label: '行程', icon: 'fa-route' }, { k: 'expenses', label: '费用', icon: 'fa-receipt' }].map(t => (
           <button
             key={t.k}
             role="tab"
@@ -762,19 +756,10 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
           <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
             <MemberChips members={plan.members} showToast={showToast} />
           </div>
-          {plan.is_owner && (
-            <div className="d-flex gap-2 mb-3" style={{ maxWidth: 320 }}>
-              <input className="form-control form-control-sm" placeholder="添加成员账号用户名"
-                value={newMember} onChange={e => setNewMember(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && !isImeEnter(e)) { e.preventDefault(); addMember() } }} />
-              <button className="btn btn-sm btn-outline-primary tp-ibtn" onClick={addMember}>添加</button>
-            </div>
-          )}
-          <div className="mt-3">
-            <div className="text-muted small mb-1">参与人 · 记账分摊</div>
-            <PlanParticipants plan={plan} showToast={showToast} />
-            <p className="text-muted small mb-0">可以选好友，也可以直接填一个名字；填的是真实账号时会同时加入这趟行程。</p>
-          </div>
+          <div className="text-muted small mb-1">成员与参与人</div>
+          <PlanParticipants plan={plan} showToast={showToast}
+            onLinked={() => api.get(`/api/travel/plans/${plan.id}`).then(d => { if (d.ok) setPlan(d.plan) })} />
+          <p className="text-muted small mb-0">选好友或直接填一个名字。填的是真实账号时，TA 会同时成为这趟行程的成员；填的不是账号，就只参与记账分摊。</p>
         </div>
       ) : view === 'expenses' ? (
         <ExpenseTab plan={plan} showToast={showToast} />
@@ -938,7 +923,7 @@ function calcSettlement(participants, expenses) {
 /* Participant picker: a text input backed by a friend datalist. Typing a name
    that is not on the list still works — Horizon's call, because a trip is not
    only friends (妈妈, a colleague, a plus-one). */
-function ParticipantPicker({ planId, participants, friends, onRefresh, showToast }) {
+function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked, showToast }) {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
@@ -950,7 +935,11 @@ function ParticipantPicker({ planId, participants, friends, onRefresh, showToast
     setBusy(true)
     const d = await api.post(`/api/travel/plans/${planId}/bill/participants`, { name: n })
     setBusy(false)
-    if (d.ok) { setName(''); onRefresh(d.bill) }
+    if (d.ok) {
+      setName('')
+      onRefresh(d.bill)
+      if (d.linked && onLinked) onLinked()
+    }
     else showToast(d.error || '添加失败', 'danger')
   }
 
@@ -1088,6 +1077,7 @@ function ExpenseTab({ plan, showToast }) {
 
   return (
     <div>
+      <ExpensePie expenses={bill.expenses} />
       <div className="d-flex justify-content-between align-items-center mb-2">
         <span className="text-muted small">
           共 {bill.expenses.length} 笔 总计 <strong style={{ color: '#1a1a1a' }}>${total.toFixed(2)}</strong>
@@ -1132,6 +1122,10 @@ function ExpenseTab({ plan, showToast }) {
                 <div className="card-body py-2 px-3 d-flex align-items-start gap-3">
                   <div style={{ flex: 1 }}>
                     <strong style={{ fontSize: '.9rem' }}>{e.desc}</strong>
+                    <span className="badge ms-2 align-middle"
+                      style={{ background: `${categoryColor(e.category)}1a`, color: categoryColor(e.category), fontWeight: 500 }}>
+                      {e.category || '其他'}
+                    </span>
                     <div className="text-muted small mt-1">
                       {e.spentAt && <span className="me-2"><i className="fas fa-calendar me-1" />{e.spentAt}</span>}
                       <span className="me-2"><i className="fas fa-user me-1" />{e.paidBy} 付款</span>

@@ -6622,6 +6622,27 @@ button.fr-chip:hover { filter: brightness(.96); }
 .cat-chip.is-on .cat-chip__zh { color: inherit; opacity: .85; }
 
 /* Expenses folded by day: one header per date, newest open. */
+/* Spending by category: donut + legend. The donut answers the shape of the
+   trip; the legend carries the exact numbers for whoever needs them. */
+.exp-pie {
+  display: flex; align-items: center; gap: 18px;
+  padding: 12px 14px; margin-bottom: 14px;
+  background: var(--bg-surface); border: 1px solid var(--border-soft); border-radius: 12px;
+}
+.exp-pie svg { width: 132px; height: 132px; flex: none; }
+.exp-pie__total { font-size: 18px; font-weight: 700; fill: var(--text-primary); }
+.exp-pie__label { font-size: 10px; fill: var(--text-muted); }
+.exp-pie__legend { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: grid; gap: 6px; }
+.exp-pie__legend li { display: grid; grid-template-columns: 10px 1fr auto auto; align-items: center; gap: 8px; font-size: .8rem; }
+.exp-pie__dot { width: 8px; height: 8px; border-radius: 50%; }
+.exp-pie__key { color: var(--text-primary); }
+.exp-pie__amt { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.exp-pie__pct { color: var(--text-muted); font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
+@media (max-width: 479.98px) {
+  .exp-pie { flex-direction: column; align-items: stretch; }
+  .exp-pie svg { margin: 0 auto; }
+}
+
 .exp-date-groups { display: flex; flex-direction: column; gap: 8px; }
 .exp-date-group {
   border: 1px solid var(--border-soft);

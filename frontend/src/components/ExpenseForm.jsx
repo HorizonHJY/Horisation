@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { EXPENSE_CATEGORIES, DEFAULT_CATEGORY } from '../lib/expenseCategories'
 
 /* One expense form for both places that record money: the bill split page and
    a travel plan's expense tab. The parent owns the endpoint (they differ), so
@@ -16,9 +17,10 @@ export default function ExpenseForm({ participants, expense, onSubmit, onCancel 
     paidBy: expense.paidBy || participants[0] || '',
     splitAmong: [...(expense.splitAmong || participants)],
     spentAt: expense.spentAt || todayISO(),
+    category: expense.category || DEFAULT_CATEGORY,
   } : {
     desc: '', amount: '', paidBy: participants[0] || '', splitAmong: [...participants],
-    spentAt: todayISO(),
+    spentAt: todayISO(), category: DEFAULT_CATEGORY,
   })
   const [saving, setSaving] = useState(false)
   const [error, setError]   = useState('')
@@ -42,7 +44,7 @@ export default function ExpenseForm({ participants, expense, onSubmit, onCancel 
     setSaving(true)
     const res = await onSubmit({
       desc: form.desc.trim(), amount: amt, paidBy: form.paidBy, splitAmong: form.splitAmong,
-      spentAt: form.spentAt,
+      spentAt: form.spentAt, category: form.category,
     })
     setSaving(false)
     if (!res?.ok) setError(res?.error || '保存失败')
@@ -63,10 +65,18 @@ export default function ExpenseForm({ participants, expense, onSubmit, onCancel 
               value={form.amount} onChange={set('amount')} />
           </div>
         </div>
-        <div className="mb-2" style={{ maxWidth: 190 }}>
-          <label className="form-label small fw-semibold mb-1">日期</label>
-          <input className="form-control form-control-sm" type="date"
-            value={form.spentAt} onChange={set('spentAt')} />
+        <div className="row g-2 mb-2">
+          <div className="col-6" style={{ maxWidth: 190 }}>
+            <label className="form-label small fw-semibold mb-1">日期</label>
+            <input className="form-control form-control-sm" type="date"
+              value={form.spentAt} onChange={set('spentAt')} />
+          </div>
+          <div className="col-6" style={{ maxWidth: 190 }}>
+            <label className="form-label small fw-semibold mb-1">类别</label>
+            <select className="form-select form-select-sm" value={form.category} onChange={set('category')}>
+              {EXPENSE_CATEGORIES.map(c => <option key={c.key} value={c.key}>{c.key}</option>)}
+            </select>
+          </div>
         </div>
         <div className="mb-2">
           <label className="form-label small fw-semibold mb-1">付款人</label>
