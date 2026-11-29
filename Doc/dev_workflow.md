@@ -145,3 +145,60 @@ Claude runs **read-only tools only** by default in this setup — `npm` and `git
 are denied at the permission layer, so it cannot run the build or the diff. That
 is the reviewer's job: run `npm run build`, the screenshots, and the
 measurements yourself, and don't take its word for build status.
+
+
+---
+
+# 现在的交付流程（2026-11-29）
+
+这是 Horizon 和 agent 实际在跑的一套，按顺序执行。
+
+## 1. 接活先回话
+收到需求，先回「收到 + 我要做什么 + 需要点时间」，再开工。不要静默半小时。
+
+## 2. 先复用，再新写
+动手前找站内已有实现：组件、工具函数、接口、样式 token。
+- 能复用就复用，不新写第二套。
+- 新功能优先做成可复用的一层。
+- 被替代的旧代码从工程删掉；要留的移进 `_archive/`，README 记一行。
+
+## 3. 模型分工
+- 日常对话与判断：DeepSeek。
+- 写代码 / 复杂重构 / 难 bug：优先 `anthropic/claude-fable-5-1`。
+- fable 额度用完：换 Opus；再不行用 DeepSeek 直接做完。
+- 不重试已撞限的模型；不在同一轮里假装切换成功。
+- 汇报必须说清这一轮是谁写的（fable / Opus / DeepSeek），不冒充。
+- GPT 订阅通过 Codex CLI 的路线尚未接通；接通后同样遵守「撞限就降级」。
+
+## 4. 动手的约定
+- 后端 Flask + SQLAlchemy；加字段用启动时 `ALTER TABLE`，旧库只增不改。
+- 前端 React + Vite；样式进 `index.css`，不引新依赖。
+- 顺手更新文档：`Doc/log.md` 每次必更；路由/表变了更 `CLAUDE.md`；产品规则变了更 `PRODUCT.md`。
+
+## 5. 本地验证
+1. `git fetch`，确认 HEAD 等于 `origin/main`。
+2. 后端：`LOCAL_DEV=1`，端口 5100（macOS 占用 5000）。
+3. 前端：vite 5199；临时把 `vite.config.js` 的 proxy 指到 5100，**做完改回 5000**。
+4. 用 Playwright 在 390 / 834 / 1440 截图，自己用视觉检查一遍。
+5. `npm run build` 必须通过。
+
+## 6. 收尾上线
+1. 还原所有调试改动（proxy、端口、临时脚本）。
+2. 精确 `git add` 本次相关文件；不提交 `_shots`、`node_modules`、临时文件。
+3. commit 信息写「为什么」，不是「改了什么」。
+4. push `main`，触发 GitHub Actions 部署 EC2。
+5. 等 Actions 成功，并核对线上 bundle hash 与本地 `dist` 一致。
+
+## 7. 到生产环境实际看一眼
+Actions 绿了不等于用户能看到。
+- 用生产账号打开改动过的页面，确认行为。
+- 用户说「没看到」时，先分清三件事：是否已部署、是否是缓存、是否看错了页面。
+- 不要只用 Actions 状态回复「已上线」。
+
+## 8. 汇报格式
+- commit hash
+- 部署状态与 bundle 是否一致
+- 改了什么（短句、编号）
+- 验证结果（实测数字）
+- 截图
+- 模型说明（谁写的）

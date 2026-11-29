@@ -457,6 +457,10 @@ the entry point.
 
 ## Before Every Push — update the docs
 
+The end-to-end routine (model choice, local verification, deploy checks, report
+format) lives in `Doc/dev_workflow.md`, section 「现在的交付流程（2026-11-29）」.
+
+
 Every push to `main` ships, so the docs ship with it. Before `git push`, update
 whichever of these the change touched, and commit them in the same push:
 
