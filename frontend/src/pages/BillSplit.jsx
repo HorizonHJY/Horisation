@@ -67,7 +67,7 @@ function CurrencyBadge({ amount, positive }) {
 }
 
 // ── Participants panel ────────────────────────────────────────────────────────
-function ParticipantsPanel({ bill, onRefresh }) {
+function ParticipantsPanel({ bill, onRefresh, showToast }) {
   const [name, setName] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -559,7 +559,7 @@ export default function BillSplit() {
         ))}
       </div>
 
-      {tab === 'participants' && <ParticipantsPanel bill={bill} onRefresh={() => loadBill(bill.id)} />}
+      {tab === 'participants' && <ParticipantsPanel bill={bill} onRefresh={() => loadBill(bill.id)} showToast={showToast} />}
       {tab === 'expenses'     && <ExpensesPanel     bill={bill} onRefresh={() => loadBill(bill.id)} />}
       {tab === 'settlement'   && <SettlementPanel   bill={bill} />}
     </div>

@@ -2363,3 +2363,9 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 选时长自动算 `time_end`；改开始时间时按当前时长重算；下方显示 `HH:MM – HH:MM` 方便确认。
 - 编辑旧记录时，由起止时间反推时长；不在预设内的时长会作为临时选项出现。
 - 验证：09:00 + 2 小时 → 11:00；开始改为 10:00 → 12:00。
+
+## 2026-11-28 修复：账单「成员」标签白屏
+- 现象：进入账单后点「成员」整页空白（平板、手机都复现）。
+- 原因：`ParticipantsPanel` 内使用 `showToast`，但组件参数里没有解构它；React 抛 `showToast is not defined`，整棵树被卸载。
+- 修法：组件签名改为 `{ bill, onRefresh, showToast }`，调用处同时传 `showToast`。
+- 验证：834 与 390 下成员面板均正常渲染（body 文本 415 字符、4 个成员头像标签），截图存 `~/.openclaw/scratch/tablet-members/`。
