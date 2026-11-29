@@ -6647,6 +6647,34 @@ button.fr-chip:hover { filter: brightness(.96); }
   .exp-pie__legend { width: 100%; }
 }
 
+/* Settlement handshake: payer marks, receiver confirms, creator closes. */
+.settle {
+  border: 1px solid var(--border-soft); border-radius: 12px;
+  background: var(--bg-surface); overflow: hidden;
+}
+.settle__head { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid var(--border-soft); }
+.settle__title { font-weight: 600; font-size: .9rem; color: var(--text-primary); }
+.settle__meta { margin-left: auto; font-size: .75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.settle__closed { padding: 8px 14px; background: #f8fafc; color: #64748b; font-size: .78rem; border-bottom: 1px solid var(--border-soft); }
+.settle__rows { display: flex; flex-direction: column; }
+.settle__row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--border-soft); flex-wrap: wrap; }
+.settle__row:first-child { border-top: 0; }
+.settle__row.is-done { background: #fbfefc; }
+.settle__who { display: flex; align-items: center; gap: 6px; font-size: .85rem; min-width: 0; }
+.settle__from { color: #b91c1c; font-weight: 600; }
+.settle__to { color: #15803d; font-weight: 600; }
+.settle__arrow { font-size: .62rem; color: var(--text-muted); }
+.settle__amount { margin-left: auto; font-variant-numeric: tabular-nums; color: #2563eb; }
+.settle__act { display: flex; align-items: center; gap: 8px; }
+.settle__chip { font-size: .72rem; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #64748b; }
+.settle__chip.is-wait { background: #fef3c7; color: #92400e; }
+.settle__chip.is-ok { background: #dcfce7; color: #15803d; }
+.settle__close-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--border-soft); flex-wrap: wrap; }
+@media (max-width: 479.98px) {
+  .settle__amount { margin-left: 0; }
+  .settle__act { margin-left: auto; }
+}
+
 /* One folded section for the ledger: the trip's totals stay visible, the
    day-by-day rows wait until asked for. */
 .exp-detail {

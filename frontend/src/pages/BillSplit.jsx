@@ -4,6 +4,8 @@ import { isImeEnter } from '../lib/enterSubmit'
 import ExpenseForm from '../components/ExpenseForm'
 import MemberChips from '../components/MemberChips'
 import ExpenseDateGroups from '../components/ExpenseDateGroups'
+import ExpensePie from '../components/ExpensePie'
+import SettlementList from '../components/SettlementList'
 
 // ── Settlement algorithm ──────────────────────────────────────────────────────
 function calcSettlement(participants, expenses) {
@@ -96,14 +98,18 @@ function ParticipantsPanel({ bill, onRefresh, showToast }) {
           <MemberChips members={bill.members} showToast={showToast} />
         </div>
       </div>
-      <div className="d-flex gap-2 mb-3">
-        <input className="form-control form-control-sm" placeholder="添加成员姓名…"
-          value={name} onChange={e => setName(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && add()} style={{ maxWidth: 220 }} />
-        <button className="btn btn-sm btn-primary" onClick={add} disabled={loading}>
-          <i className="fas fa-plus me-1" />添加
-        </button>
-      </div>
+      {bill.closed_at ? (
+        <div className="alert alert-secondary py-2 small mb-3">账簿已关闭，成员不再变动。</div>
+      ) : (
+        <div className="d-flex gap-2 mb-3">
+          <input className="form-control form-control-sm" placeholder="添加成员姓名…"
+            value={name} onChange={e => setName(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && add()} style={{ maxWidth: 220 }} />
+          <button className="btn btn-sm btn-primary" onClick={add} disabled={loading}>
+            <i className="fas fa-plus me-1" />添加
+          </button>
+        </div>
+      )}
       {bill.participants.length === 0 ? (
         <p className="text-muted small">还没有成员，先添加几个人吧。</p>
       ) : (
@@ -113,8 +119,10 @@ function ParticipantsPanel({ bill, onRefresh, showToast }) {
               style={{ background: '#e2e8f0', color: '#334155', fontSize: '.85rem', padding: '6px 10px', borderRadius: 20 }}>
               <i className="fas fa-user" style={{ fontSize: '.7rem' }} />
               {p}
-              <button onClick={() => remove(p)} className="btn-close btn-close-sm ms-1"
-                style={{ fontSize: '.5rem', opacity: 0.5 }} />
+              {!bill.closed_at && (
+                <button onClick={() => remove(p)} className="btn-close btn-close-sm ms-1"
+                  style={{ fontSize: '.5rem', opacity: 0.5 }} />
+              )}
             </span>
           ))}
         </div>
@@ -137,6 +145,15 @@ function ExpensesPanel({ bill, onRefresh }) {
 
   return (
     <div>
+      <div className="exp-pies">
+        <ExpensePie expenses={bill.expenses} by="category" title="按类别" />
+        <ExpensePie expenses={bill.expenses} by="paidBy" title="按付款人" />
+      </div>
+      {bill.closed_at && (
+        <div className="alert alert-secondary py-2 small mb-3">
+          <i className="fas fa-lock me-1" />账簿已于 {String(bill.closed_at).slice(0, 10)} 关闭，不能再记账或改账。
+        </div>
+      )}
       {bill.participants.length < 2 && (
         <div className="alert alert-warning py-2 small mb-3">请先在"成员"标签里添加至少 2 位成员。</div>
       )}
@@ -144,7 +161,7 @@ function ExpensesPanel({ bill, onRefresh }) {
         <span className="text-muted small">
           共 {bill.expenses.length} 笔 总计 <strong style={{ color: '#1a1a1a' }}>${total.toFixed(2)}</strong>
         </span>
-        {bill.participants.length >= 2 && !adding && (
+        {!bill.closed_at && bill.participants.length >= 2 && !adding && (
           <button className="btn btn-sm btn-primary" onClick={() => { setEditing(null); setAdding(true) }}>
             <i className="fas fa-plus me-1" />记一笔
           </button>
@@ -186,16 +203,18 @@ function ExpensesPanel({ bill, onRefresh }) {
                   </div>
                   <div className="d-flex flex-column align-items-end">
                     <strong style={{ fontSize: '1rem', color: '#3b82f6' }}>${parseFloat(e.amount).toFixed(2)}</strong>
-                    <div className="d-flex align-items-center gap-2">
-                      <button className="btn btn-link btn-sm p-0 text-secondary" style={{ fontSize: '.75rem' }}
-                        onClick={() => { setAdding(false); setEditing(e) }} aria-label="编辑这笔">
-                        <i className="fas fa-pen" />
-                      </button>
-                      <button className="btn btn-link btn-sm p-0 text-danger" style={{ fontSize: '.75rem' }}
-                        onClick={() => deleteExpense(e.id)} aria-label="删除这笔">
-                        <i className="fas fa-trash" />
-                      </button>
-                    </div>
+                    {!bill.closed_at && (
+                      <div className="d-flex align-items-center gap-2">
+                        <button className="btn btn-link btn-sm p-0 text-secondary" style={{ fontSize: '.75rem' }}
+                          onClick={() => { setAdding(false); setEditing(e) }} aria-label="编辑这笔">
+                          <i className="fas fa-pen" />
+                        </button>
+                        <button className="btn btn-link btn-sm p-0 text-danger" style={{ fontSize: '.75rem' }}
+                          onClick={() => deleteExpense(e.id)} aria-label="删除这笔">
+                          <i className="fas fa-trash" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -207,7 +226,7 @@ function ExpensesPanel({ bill, onRefresh }) {
 }
 
 // ── Settlement panel ──────────────────────────────────────────────────────────
-function SettlementPanel({ bill }) {
+function SettlementPanel({ bill, onRefresh, showToast }) {
   const [showAll, setShowAll] = useState(false)
 
   if (bill.expenses.length === 0) {
@@ -262,27 +281,13 @@ function SettlementPanel({ bill }) {
       <h6 className="fw-semibold mb-2" style={{ fontSize: '.85rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '.06em' }}>
         最简结算方案（{txns.length} 笔转账）
       </h6>
-      {txns.length === 0 ? (
+      {txns.length === 0 && (
         <div className="alert alert-success py-2 small">
           <i className="fas fa-check-circle me-1" />大家已经平衡，无需转账！
         </div>
-      ) : (
-        <div className="d-flex flex-column gap-2">
-          {txns.map((t, i) => (
-            <div key={i} className="card border-0 shadow-sm" style={{ borderRadius: 10 }}>
-              <div className="card-body py-2 px-3 d-flex align-items-center gap-3">
-                <span className="badge rounded-pill bg-light text-secondary" style={{ fontSize: '.75rem', minWidth: 24 }}>{i + 1}</span>
-                <div style={{ flex: 1 }}>
-                  <strong style={{ color: '#ef4444' }}>{t.from}</strong>
-                  <span className="text-muted mx-2">→</span>
-                  <strong style={{ color: '#10b981' }}>{t.to}</strong>
-                </div>
-                <strong style={{ fontSize: '1.05rem', color: '#3b82f6' }}>${t.amount.toFixed(2)}</strong>
-              </div>
-            </div>
-          ))}
-        </div>
       )}
+      <SettlementList bill={bill} base={`/api/bill/bills/${bill.id}`}
+        onChanged={onRefresh} showToast={showToast} />
     </div>
   )
 }
@@ -551,7 +556,7 @@ export default function BillSplit() {
 
       {tab === 'participants' && <ParticipantsPanel bill={bill} onRefresh={() => loadBill(bill.id)} showToast={showToast} />}
       {tab === 'expenses'     && <ExpensesPanel     bill={bill} onRefresh={() => loadBill(bill.id)} />}
-      {tab === 'settlement'   && <SettlementPanel   bill={bill} />}
+      {tab === 'settlement'   && <SettlementPanel   bill={bill} onRefresh={() => loadBill(bill.id)} showToast={showToast} />}
     </div>
   )
 }

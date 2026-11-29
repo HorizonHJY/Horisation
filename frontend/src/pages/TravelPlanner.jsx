@@ -6,6 +6,7 @@ import ExpenseForm from '../components/ExpenseForm'
 import MemberChips from '../components/MemberChips'
 import ExpenseDateGroups from '../components/ExpenseDateGroups'
 import ExpensePie from '../components/ExpensePie'
+import SettlementList from '../components/SettlementList'
 import { categoryColor } from '../lib/expenseCategories'
 import { isImeEnter } from '../lib/enterSubmit'
 import {
@@ -517,6 +518,15 @@ function PlanParticipants({ plan, showToast, onLinked }) {
     return () => { alive = false }
   }, [plan.id])
   if (!bill) return <p className="text-muted small">参与人加载中…</p>
+  if (bill.closed_at) {
+    return (
+      <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+        {bill.participants.map(p => (
+          <span key={p} className="badge" style={{ background: '#eef2f7', color: '#334155', fontSize: '.8rem' }}>{p}</span>
+        ))}
+      </div>
+    )
+  }
   return (
     <ParticipantPicker
       planId={plan.id}
@@ -1074,7 +1084,6 @@ function ExpenseTab({ plan, showToast }) {
   if (!bill) return <p className="text-muted small">费用记录暂不可用。</p>
 
   const total = bill.expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0)
-  const txns  = calcSettlement(bill.participants, bill.expenses)
 
   return (
     <div>
@@ -1082,8 +1091,13 @@ function ExpenseTab({ plan, showToast }) {
         <ExpensePie expenses={bill.expenses} by="category" title="按类别" />
         <ExpensePie expenses={bill.expenses} by="paidBy" title="按付款人" />
       </div>
+      {bill.closed_at && (
+        <div className="alert alert-secondary py-2 small mb-3">
+          <i className="fas fa-lock me-1" />账簿已于 {String(bill.closed_at).slice(0, 10)} 关闭，不能再记账或改账。
+        </div>
+      )}
       <div className="d-flex justify-content-end mb-2">
-        {bill.participants.length >= 2 && !adding && (
+        {!bill.closed_at && bill.participants.length >= 2 && !adding && (
           <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>
             <i className="fas fa-plus me-1" />记一笔
           </button>
@@ -1143,16 +1157,18 @@ function ExpenseTab({ plan, showToast }) {
                   </div>
                   <div className="d-flex flex-column align-items-end">
                     <strong style={{ fontSize: '1rem', color: '#3b82f6' }}>${parseFloat(e.amount).toFixed(2)}</strong>
-                    <div className="d-flex align-items-center gap-2">
-                      <button className="btn btn-link btn-sm p-0 text-secondary tp-ibtn" style={{ fontSize: '.75rem' }}
-                        onClick={() => { setAdding(false); setEditing(e) }} aria-label="编辑这笔">
-                        <i className="fas fa-pen" />
-                      </button>
-                      <button className="btn btn-link btn-sm p-0 text-danger tp-ibtn" style={{ fontSize: '.75rem' }}
-                        onClick={() => deleteExpense(e.id)} aria-label="删除这笔">
-                        <i className="fas fa-trash" />
-                      </button>
-                    </div>
+                    {!bill.closed_at && (
+                      <div className="d-flex align-items-center gap-2">
+                        <button className="btn btn-link btn-sm p-0 text-secondary tp-ibtn" style={{ fontSize: '.75rem' }}
+                          onClick={() => { setAdding(false); setEditing(e) }} aria-label="编辑这笔">
+                          <i className="fas fa-pen" />
+                        </button>
+                        <button className="btn btn-link btn-sm p-0 text-danger tp-ibtn" style={{ fontSize: '.75rem' }}
+                          onClick={() => deleteExpense(e.id)} aria-label="删除这笔">
+                          <i className="fas fa-trash" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1162,21 +1178,10 @@ function ExpenseTab({ plan, showToast }) {
         ))}
       </section>
 
-      {txns.length > 0 && (
-        <div className="mt-4">
-          <div className="fw-semibold mb-2" style={{ fontSize: '.9rem' }}>结算方案</div>
-          <div className="d-flex flex-column gap-1">
-            {txns.map((t, i) => (
-              <div key={i} className="d-flex align-items-center gap-2 small">
-                <span className="badge" style={{ background: '#fee2e2', color: '#b91c1c' }}>{t.from}</span>
-                <i className="fas fa-arrow-right text-muted" style={{ fontSize: '.7rem' }} />
-                <span className="badge" style={{ background: '#dcfce7', color: '#15803d' }}>{t.to}</span>
-                <strong className="ms-auto">${t.amount.toFixed(2)}</strong>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <div className="mt-4">
+        <SettlementList bill={bill} base={`/api/travel/plans/${plan.id}`}
+          onChanged={applyBill} showToast={showToast} />
+      </div>
 
     </div>
   )

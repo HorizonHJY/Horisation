@@ -10,7 +10,7 @@ import json
 import random
 from datetime import datetime
 
-from sqlalchemy import Column, Date, Float, Integer, String, Text, DateTime, UniqueConstraint, event
+from sqlalchemy import Column, Date, Float, Integer, String, Text, DateTime, UniqueConstraint, event, text
 from sqlalchemy.orm import sessionmaker, declarative_base
 from sqlalchemy import create_engine
 
@@ -40,6 +40,9 @@ class Bill(Base):
     name       = Column(Text,       nullable=False)
     created_by = Column(String(64), nullable=False)
     created_at = Column(DateTime,   default=datetime.utcnow)
+    # A closed ledger is a receipt: no more expenses, no more transfers.
+    closed_at  = Column(DateTime,   nullable=True)
+    closed_by  = Column(String(64), nullable=True)
 
 
 class BillMember(Base):
@@ -82,6 +85,30 @@ class BillExpense(Base):
     created_at   = Column(DateTime,   default=datetime.utcnow)
 
 
+class BillSettlement(Base):
+    """One transfer in the minimal settlement, and how far it got.
+
+    pending   the payer said "sent"
+    confirmed the receiver said "got it"
+
+    Keyed by the pair, not by a snapshot id: if the expenses change, the pair's
+    amount no longer matches and the row is cleared, so an old confirmation can
+    never bless a new number."""
+    __tablename__ = 'bill_settlements'
+    id           = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    bill_id      = Column(String(10), nullable=False, index=True)
+    from_name    = Column(String(64), nullable=False)
+    to_name      = Column(String(64), nullable=False)
+    amount       = Column(Float,      nullable=False)
+    status       = Column(String(16), nullable=False, default='pending')
+    created_at   = Column(DateTime,   default=datetime.utcnow)
+    confirmed_at = Column(DateTime,   nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint('bill_id', 'from_name', 'to_name', name='uq_bill_settlement'),
+    )
+
+
 def init_bill_db():
     Base.metadata.create_all(engine)
     # Additive migration for databases created before spent_at existed.
@@ -94,6 +121,13 @@ def init_bill_db():
                 c.commit()
             if 'category' not in cols:
                 c.execute(text('ALTER TABLE bill_expenses ADD COLUMN category VARCHAR(32)'))
+                c.commit()
+            bill_cols = [r[1] for r in c.execute(text('PRAGMA table_info(bill_splits)')).fetchall()]
+            if 'closed_at' not in bill_cols:
+                c.execute(text('ALTER TABLE bill_splits ADD COLUMN closed_at DATETIME'))
+                c.commit()
+            if 'closed_by' not in bill_cols:
+                c.execute(text('ALTER TABLE bill_splits ADD COLUMN closed_by VARCHAR(64)'))
                 c.commit()
             # Old rows predate categories; 其他 is the honest answer.
             c.execute(text("UPDATE bill_expenses SET category = '其他' WHERE category IS NULL OR category = ''"))
@@ -150,6 +184,8 @@ def _bill_dict(b, participants=None, expenses=None):
         'created_at':   b.created_at.isoformat() if b.created_at else None,
         'participants': [p.name for p in (participants or [])],
         'expenses':     [_expense_dict(e) for e in (expenses or [])],
+        'closed_at':    b.closed_at.isoformat() if b.closed_at else None,
+        'closed_by':    b.closed_by,
     }
 
 
@@ -231,6 +267,7 @@ def get_bill(bill_id):
         )
         out = _bill_dict(bill, participants, expenses)
         out['members'] = bill_members(bill.id)
+        out['settlements'] = settlements_for(out)
         return out
 
 
@@ -251,6 +288,7 @@ def get_my_bills(username):
             expenses     = s.query(BillExpense).filter_by(bill_id=b.id).all()
             out = _bill_dict(b, participants, expenses)
             out['members'] = bill_members(b.id)
+            out['settlements'] = settlements_for(out)
             result.append(out)
         return result
 
@@ -380,3 +418,183 @@ def delete_expense(bill_id, expense_id):
         s.delete(e)
         s.commit()
         return True
+
+
+# ── Settlement state ──────────────────────────────────────────────────────────
+# The minimal transfer list is derived, never stored. Only "who said they paid"
+# and "who confirmed" are stored, keyed by the pair, and discarded whenever the
+# amount behind that pair changes.
+
+def compute_settlement(participants, expenses):
+    """Minimal transfer list, same algorithm as the client's calcSettlement."""
+    actual = set()
+    for e in expenses:
+        if e.get('paidBy'):
+            actual.add(e['paidBy'])
+        for p in e.get('splitAmong') or []:
+            actual.add(p)
+    active = [p for p in participants if p in actual]
+    net = {p: 0.0 for p in active}
+    for e in expenses:
+        amt = float(e.get('amount') or 0)
+        among = [p for p in (e.get('splitAmong') or []) if p in active]
+        if not among:
+            continue
+        share = amt / len(among)
+        paid_by = e.get('paidBy')
+        if paid_by in net:
+            net[paid_by] += amt
+        for p in among:
+            net[p] -= share
+    creditors = sorted([(n, round(b, 2)) for n, b in net.items() if b > 0.01],
+                       key=lambda x: -x[1])
+    debtors = sorted([(n, round(b, 2)) for n, b in net.items() if b < -0.01],
+                     key=lambda x: x[1])
+    txns = []
+    ci = di = 0
+    while ci < len(creditors) and di < len(debtors):
+        cname, cbal = creditors[ci]
+        dname, dbal = debtors[di]
+        transfer = min(cbal, -dbal)
+        txns.append({'from': dname, 'to': cname, 'amount': round(transfer, 2)})
+        cbal -= transfer
+        dbal += transfer
+        creditors[ci] = (cname, cbal)
+        debtors[di] = (dname, dbal)
+        if abs(cbal) < 0.01:
+            ci += 1
+        if abs(dbal) < 0.01:
+            di += 1
+    return txns
+
+
+def is_closed(bill_id):
+    with Session() as s:
+        bill = s.get(Bill, bill_id.upper())
+        return bool(bill and bill.closed_at)
+
+
+def _sync_rows(s, bill_dict):
+    """Drop stored rows that no longer describe the current transfer list."""
+    txns = compute_settlement(bill_dict['participants'], bill_dict['expenses'])
+    wanted = {(t['from'], t['to']): t['amount'] for t in txns}
+    rows = s.query(BillSettlement).filter_by(bill_id=bill_dict['id']).all()
+    changed = False
+    for r in rows:
+        amt = wanted.get((r.from_name, r.to_name))
+        if amt is None or abs((r.amount or 0) - amt) > 0.005:
+            s.delete(r)
+            changed = True
+    if changed:
+        s.commit()
+
+
+def settlements_for(bill_dict):
+    """Stored state joined to the current transfers; unmarked pairs read open."""
+    txns = compute_settlement(bill_dict['participants'], bill_dict['expenses'])
+    with Session() as s:
+        _sync_rows(s, bill_dict)
+        rows = s.query(BillSettlement).filter_by(bill_id=bill_dict['id']).all()
+    by_pair = {(r.from_name, r.to_name): r for r in rows}
+    out = []
+    for t in txns:
+        r = by_pair.get((t['from'], t['to']))
+        out.append({
+            'from': t['from'], 'to': t['to'], 'amount': t['amount'],
+            'status': (r.status if r else 'open'),
+            'confirmed_at': r.confirmed_at.isoformat() if r and r.confirmed_at else None,
+        })
+    return out
+
+
+def _user_for_name(name):
+    """The account behind a participant name, if one exists."""
+    with Session() as s:
+        row = s.execute(text(
+            "select username from user "
+            "where lower(username) = lower(:n) or lower(display_name) = lower(:n) limit 1"
+        ), {'n': name}).fetchone()
+    return row[0] if row else None
+
+
+def _may_act(actor, name, bill):
+    """A real account acts only for itself. Free-text names (妈妈, a colleague
+    with no account) fall to the ledger's creator, or nobody could ever move
+    them. The creator has no blanket power: a linked account must click."""
+    owner = _user_for_name(name)
+    if owner:
+        return owner == actor
+    return bill['created_by'] == actor
+
+
+def mark_settlement(bill, actor, from_name, to_name):
+    """Payer says the money left. Authorises before anything is stored."""
+    txns = compute_settlement(bill['participants'], bill['expenses'])
+    match = next((t for t in txns if t['from'] == from_name and t['to'] == to_name), None)
+    if not match:
+        return 'notx'
+    if not _may_act(actor, from_name, bill):
+        return 'forbidden'
+    with Session() as s:
+        row = (s.query(BillSettlement)
+               .filter_by(bill_id=bill['id'], from_name=from_name, to_name=to_name).first())
+        if row is None:
+            row = BillSettlement(bill_id=bill['id'], from_name=from_name,
+                                 to_name=to_name, amount=match['amount'], status='pending')
+            s.add(row)
+        else:
+            row.amount = match['amount']
+            row.status = 'pending'
+            row.confirmed_at = None
+        s.commit()
+    return 'ok'
+
+
+def confirm_settlement(bill, actor, from_name, to_name):
+    """Receiver says the money arrived. Only a pending row can be confirmed."""
+    if not _may_act(actor, to_name, bill):
+        return 'forbidden'
+    with Session() as s:
+        bill_row = s.get(Bill, bill['id'].upper())
+        if not bill_row or bill_row.closed_at:
+            return 'closed'
+        row = (s.query(BillSettlement)
+               .filter_by(bill_id=bill['id'], from_name=from_name, to_name=to_name).first())
+        if row is None or row.status != 'pending':
+            return 'notpending'
+        row.status = 'confirmed'
+        row.confirmed_at = datetime.utcnow()
+        s.commit()
+    return 'ok'
+
+
+def close_bill(bill_id, actor):
+    """One transaction: re-read, re-check every pair, then lock."""
+    with Session() as s:
+        bill = s.get(Bill, bill_id.upper())
+        if not bill or bill.closed_at or bill.created_by != actor:
+            return False
+        participants = [p.name for p in
+                        s.query(BillParticipant).filter_by(bill_id=bill.id).all()]
+        expenses = [_expense_dict(e) for e in
+                    s.query(BillExpense).filter_by(bill_id=bill.id).all()]
+        txns = compute_settlement(participants, expenses)
+        rows = {(r.from_name, r.to_name): r for r in
+                s.query(BillSettlement).filter_by(bill_id=bill.id).all()}
+        for t in txns:
+            r = rows.get((t['from'], t['to']))
+            if (r is None or r.status != 'confirmed'
+                    or abs((r.amount or 0) - t['amount']) > 0.005):
+                return False
+        bill.closed_at = datetime.utcnow()
+        bill.closed_by = actor
+        s.commit()
+    return True
+
+
+def _dict_for(bill, s):
+    participants = s.query(BillParticipant).filter_by(bill_id=bill.id).all()
+    expenses = (s.query(BillExpense).filter_by(bill_id=bill.id)
+                .order_by(BillExpense.created_at).all())
+    out = _bill_dict(bill, participants, expenses)
+    return out

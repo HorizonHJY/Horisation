@@ -93,6 +93,8 @@ def add_participant(bill_id):
     name = data.get('name', '').strip()
     if not name:
         return jsonify({'ok': False, 'error': 'Name is required.'}), 400
+    if bill_db.is_closed(bill_id):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
     ok = bill_db.add_participant(bill_id, name)
     if not ok:
         return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
@@ -102,6 +104,8 @@ def add_participant(bill_id):
 @bill_bp.route('/bills/<bill_id>/participants/<name>', methods=['DELETE'])
 @login_required
 def remove_participant(bill_id, name):
+    if bill_db.is_closed(bill_id):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
     bill_db.remove_participant(bill_id, name)
     return jsonify({'ok': True})
 
@@ -111,6 +115,8 @@ def remove_participant(bill_id, name):
 @bill_bp.route('/bills/<bill_id>/expenses', methods=['POST'])
 @login_required
 def add_expense(bill_id):
+    if bill_db.is_closed(bill_id):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
     data       = request.get_json() or {}
     desc       = data.get('desc', '').strip()
     amount     = data.get('amount')
@@ -138,6 +144,8 @@ def add_expense(bill_id):
 @bill_bp.route('/bills/<bill_id>/expenses/<expense_id>', methods=['PUT'])
 @login_required
 def update_expense(bill_id, expense_id):
+    if bill_db.is_closed(bill_id):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
     data        = request.get_json() or {}
     desc        = data.get('desc', '').strip()
     amount      = data.get('amount')
@@ -165,7 +173,72 @@ def update_expense(bill_id, expense_id):
 @bill_bp.route('/bills/<bill_id>/expenses/<expense_id>', methods=['DELETE'])
 @login_required
 def delete_expense(bill_id, expense_id):
+    if bill_db.is_closed(bill_id):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
     ok = bill_db.delete_expense(bill_id, expense_id)
     if not ok:
         return jsonify({'ok': False, 'error': 'Expense not found.'}), 404
     return jsonify({'ok': True})
+
+
+# ── Settlement state ──────────────────────────────────────────────────────────
+
+def _settlement_payload(bill_id):
+    bill = bill_db.get_bill(bill_id)
+    return jsonify({'ok': True, 'bill': bill})
+
+
+@bill_bp.route('/bills/<bill_id>/settlements/mark', methods=['POST'])
+@login_required
+def mark_settlement(bill_id):
+    """The payer says the money left. The receiver still has to confirm."""
+    bill = bill_db.get_bill(bill_id)
+    if not bill:
+        return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
+    if bill.get('closed_at'):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
+    data = request.get_json() or {}
+    from_name = (data.get('from') or '').strip()
+    to_name   = (data.get('to') or '').strip()
+    if not from_name or not to_name:
+        return jsonify({'ok': False, 'error': 'from and to are required.'}), 400
+    res = bill_db.mark_settlement(bill, request.current_user['username'], from_name, to_name)
+    if res == 'notx':
+        return jsonify({'ok': False, 'error': 'No such transfer in the current settlement.'}), 400
+    if res == 'forbidden':
+        return jsonify({'ok': False, 'error': 'Only the payer can mark this transfer.'}), 403
+    return _settlement_payload(bill_id)
+
+
+@bill_bp.route('/bills/<bill_id>/settlements/confirm', methods=['POST'])
+@login_required
+def confirm_settlement(bill_id):
+    """The receiver says the money arrived."""
+    bill = bill_db.get_bill(bill_id)
+    if not bill:
+        return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
+    if bill.get('closed_at'):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
+    data = request.get_json() or {}
+    from_name = (data.get('from') or '').strip()
+    to_name   = (data.get('to') or '').strip()
+    if not from_name or not to_name:
+        return jsonify({'ok': False, 'error': 'from and to are required.'}), 400
+    res = bill_db.confirm_settlement(bill, request.current_user['username'], from_name, to_name)
+    if res == 'forbidden':
+        return jsonify({'ok': False, 'error': 'Only the receiver can confirm this transfer.'}), 403
+    if res == 'closed':
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
+    if res == 'notpending':
+        return jsonify({'ok': False, 'error': 'Wait for the payer to mark this transfer first.'}), 409
+    return _settlement_payload(bill_id)
+
+
+@bill_bp.route('/bills/<bill_id>/close', methods=['POST'])
+@login_required
+def close_bill(bill_id):
+    """Lock the ledger once every transfer is confirmed."""
+    ok = bill_db.close_bill(bill_id, request.current_user['username'])
+    if not ok:
+        return jsonify({'ok': False, 'error': 'Only the creator can close, and only after every transfer is confirmed.'}), 409
+    return _settlement_payload(bill_id)

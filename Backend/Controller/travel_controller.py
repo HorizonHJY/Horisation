@@ -215,6 +215,8 @@ def add_plan_participant(plan_id):
     bill = _plan_bill(plan_id)
     if not bill:
         return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
+    if bill_db.is_closed(bill['id']):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
     data = request.get_json() or {}
     name = (data.get('name') or '').strip()
     if not name:
@@ -243,6 +245,8 @@ def remove_plan_participant(plan_id, name):
     bill = _plan_bill(plan_id)
     if not bill:
         return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
+    if bill_db.is_closed(bill['id']):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
     bill_db.remove_participant(bill['id'], name)
     return jsonify({'ok': True, 'bill': bill_db.get_bill(bill['id'])})
 
@@ -254,6 +258,8 @@ def add_plan_expense(plan_id):
     bill = _plan_bill(plan_id)
     if not bill:
         return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
+    if bill_db.is_closed(bill['id']):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
     data        = request.get_json() or {}
     desc        = (data.get('desc') or '').strip()
     paid_by     = (data.get('paidBy') or '').strip()
@@ -282,6 +288,8 @@ def update_plan_expense(plan_id, expense_id):
     bill = _plan_bill(plan_id)
     if not bill:
         return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
+    if bill_db.is_closed(bill['id']):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
     data        = request.get_json() or {}
     desc        = (data.get('desc') or '').strip()
     paid_by     = (data.get('paidBy') or '').strip()
@@ -312,6 +320,8 @@ def delete_plan_expense(plan_id, expense_id):
     bill = _plan_bill(plan_id)
     if not bill:
         return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
+    if bill_db.is_closed(bill['id']):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
     ok = bill_db.delete_expense(bill['id'], expense_id)
     if not ok:
         return jsonify({'ok': False, 'error': 'Expense not found.'}), 404
@@ -340,3 +350,63 @@ def plan_friend_options():
                 'display_name': u.get('display_name', u.get('username')),
             })
     return jsonify({'ok': True, 'friends': out})
+
+
+# ── Settlement state (travel plan's bill) ─────────────────────────────────────
+
+@travel_bp.route('/plans/<plan_id>/settlements/mark', methods=['POST'])
+@login_required
+def mark_plan_settlement(plan_id):
+    from Backend.Controller import bill_db
+    bill = _plan_bill(plan_id)
+    if not bill:
+        return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
+    if bill.get('closed_at'):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
+    data = request.get_json() or {}
+    from_name = (data.get('from') or '').strip()
+    to_name   = (data.get('to') or '').strip()
+    if not from_name or not to_name:
+        return jsonify({'ok': False, 'error': 'from and to are required.'}), 400
+    res = bill_db.mark_settlement(bill, request.current_user['username'], from_name, to_name)
+    if res == 'notx':
+        return jsonify({'ok': False, 'error': 'No such transfer in the current settlement.'}), 400
+    if res == 'forbidden':
+        return jsonify({'ok': False, 'error': 'Only the payer can mark this transfer.'}), 403
+    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill['id'])})
+
+
+@travel_bp.route('/plans/<plan_id>/settlements/confirm', methods=['POST'])
+@login_required
+def confirm_plan_settlement(plan_id):
+    from Backend.Controller import bill_db
+    bill = _plan_bill(plan_id)
+    if not bill:
+        return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
+    if bill.get('closed_at'):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
+    data = request.get_json() or {}
+    from_name = (data.get('from') or '').strip()
+    to_name   = (data.get('to') or '').strip()
+    if not from_name or not to_name:
+        return jsonify({'ok': False, 'error': 'from and to are required.'}), 400
+    res = bill_db.confirm_settlement(bill, request.current_user['username'], from_name, to_name)
+    if res == 'forbidden':
+        return jsonify({'ok': False, 'error': 'Only the receiver can confirm this transfer.'}), 403
+    if res == 'closed':
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
+    if res == 'notpending':
+        return jsonify({'ok': False, 'error': 'Wait for the payer to mark this transfer first.'}), 409
+    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill['id'])})
+
+
+@travel_bp.route('/plans/<plan_id>/close', methods=['POST'])
+@login_required
+def close_plan_bill(plan_id):
+    from Backend.Controller import bill_db
+    bill = _plan_bill(plan_id)
+    if not bill:
+        return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
+    if not bill_db.close_bill(bill['id'], request.current_user['username']):
+        return jsonify({'ok': False, 'error': 'Only the creator can close, and only after every transfer is confirmed.'}), 409
+    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill['id'])})
