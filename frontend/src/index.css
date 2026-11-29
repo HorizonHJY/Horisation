@@ -6624,12 +6624,16 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* Expenses folded by day: one header per date, newest open. */
 /* Spending by category: donut + legend. The donut answers the shape of the
    trip; the legend carries the exact numbers for whoever needs them. */
+.exp-pies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+@media (max-width: 767.98px) { .exp-pies { grid-template-columns: 1fr; } }
 .exp-pie {
-  display: flex; align-items: center; gap: 18px;
-  padding: 12px 14px; margin-bottom: 14px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 14px;
+  padding: 12px 14px;
   background: var(--bg-surface); border: 1px solid var(--border-soft); border-radius: 12px;
 }
-.exp-pie svg { width: 132px; height: 132px; flex: none; }
+.exp-pie__title { grid-column: 1 / -1; font-size: .8rem; font-weight: 600; color: var(--text-secondary); }
+.exp-pie__chart { display: flex; }
+.exp-pie svg { width: 118px; height: 118px; flex: none; }
 .exp-pie__total { font-size: 18px; font-weight: 700; fill: var(--text-primary); }
 .exp-pie__label { font-size: 10px; fill: var(--text-muted); }
 .exp-pie__legend { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: grid; gap: 6px; }
@@ -6639,9 +6643,24 @@ button.fr-chip:hover { filter: brightness(.96); }
 .exp-pie__amt { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .exp-pie__pct { color: var(--text-muted); font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
 @media (max-width: 479.98px) {
-  .exp-pie { flex-direction: column; align-items: stretch; }
-  .exp-pie svg { margin: 0 auto; }
+  .exp-pie { grid-template-columns: 1fr; justify-items: center; }
+  .exp-pie__legend { width: 100%; }
 }
+
+/* One folded section for the ledger: the trip's totals stay visible, the
+   day-by-day rows wait until asked for. */
+.exp-detail {
+  border: 1px solid var(--border-soft); border-radius: 12px;
+  background: var(--bg-surface); overflow: hidden;
+}
+.exp-detail__head {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 11px 14px; background: none; border: 0; text-align: left;
+}
+.exp-detail__title { font-weight: 600; font-size: .9rem; color: var(--text-primary); }
+.exp-detail__meta { margin-left: auto; color: var(--text-muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.exp-detail__head .fa-chevron-up, .exp-detail__head .fa-chevron-down { color: var(--text-muted); font-size: .72rem; }
+.exp-detail__body { padding: 0 12px 12px; }
 
 .exp-date-groups { display: flex; flex-direction: column; gap: 8px; }
 .exp-date-group {

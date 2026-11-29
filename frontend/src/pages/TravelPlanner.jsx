@@ -1014,6 +1014,7 @@ function ExpenseTab({ plan, showToast }) {
   const [editing, setEditing] = useState(null)
   const [form, setForm]       = useState({ desc: '', amount: '', paidBy: '', splitAmong: [] })
   const [saving, setSaving]   = useState(false)
+  const [showDetail, setShowDetail] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -1077,11 +1078,11 @@ function ExpenseTab({ plan, showToast }) {
 
   return (
     <div>
-      <ExpensePie expenses={bill.expenses} />
-      <div className="d-flex justify-content-between align-items-center mb-2">
-        <span className="text-muted small">
-          共 {bill.expenses.length} 笔 总计 <strong style={{ color: '#1a1a1a' }}>${total.toFixed(2)}</strong>
-        </span>
+      <div className="exp-pies">
+        <ExpensePie expenses={bill.expenses} by="category" title="按类别" />
+        <ExpensePie expenses={bill.expenses} by="paidBy" title="按付款人" />
+      </div>
+      <div className="d-flex justify-content-end mb-2">
         {bill.participants.length >= 2 && !adding && (
           <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>
             <i className="fas fa-plus me-1" />记一笔
@@ -1112,9 +1113,17 @@ function ExpenseTab({ plan, showToast }) {
           onCancel={() => setEditing(null)} />
       )}
 
-      {bill.expenses.length === 0 ? (
-        <p className="text-muted small">还没有费用记录。</p>
-      ) : (
+      <section className="exp-detail">
+        <button type="button" className="exp-detail__head" aria-expanded={showDetail}
+          onClick={() => setShowDetail(v => !v)}>
+          <span className="exp-detail__title">明细</span>
+          <span className="exp-detail__meta">共 {bill.expenses.length} 笔 · ${total.toFixed(2)}</span>
+          <i className={`fas fa-chevron-${showDetail ? 'up' : 'down'}`} aria-hidden="true" />
+        </button>
+        {showDetail && (bill.expenses.length === 0 ? (
+          <p className="text-muted small mb-0 px-1">还没有费用记录。</p>
+        ) : (
+        <div className="exp-detail__body">
         <ExpenseDateGroups expenses={bill.expenses} renderRow={e => {
             const share = (parseFloat(e.amount) / (e.splitAmong.length || 1)).toFixed(2)
             return (
@@ -1149,7 +1158,9 @@ function ExpenseTab({ plan, showToast }) {
               </div>
             )
         }} />
-      )}
+        </div>
+        ))}
+      </section>
 
       {txns.length > 0 && (
         <div className="mt-4">

@@ -20,3 +20,15 @@ const BY_KEY = new Map(EXPENSE_CATEGORIES.map(c => [c.key, c]))
 export function categoryColor(key) {
   return (BY_KEY.get(key) || BY_KEY.get(DEFAULT_CATEGORY)).color
 }
+
+/* Payer slices use their own palette: names are not categories, and a payer
+   list is short, so a fixed order of distinct hues reads better than mixing
+   the category colours into a second meaning. */
+export const PAYER_COLORS = [
+  '#6366f1', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6',
+  '#ec4899', '#14b8a6', '#94a3b8',
+]
+
+export function payerColor(i) {
+  return PAYER_COLORS[i % PAYER_COLORS.length]
+}
