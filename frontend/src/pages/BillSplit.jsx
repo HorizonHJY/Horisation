@@ -6,6 +6,7 @@ import MemberChips from '../components/MemberChips'
 import ExpenseDateGroups from '../components/ExpenseDateGroups'
 import ExpensePie from '../components/ExpensePie'
 import SettlementList from '../components/SettlementList'
+import Modal from '../components/Modal'
 
 // ── Settlement algorithm ──────────────────────────────────────────────────────
 function calcSettlement(participants, expenses) {
@@ -225,9 +226,74 @@ function ExpensesPanel({ bill, onRefresh }) {
   )
 }
 
+// ── Per-person breakdown ──────────────────────────────────────────────────────
+/* A balance is one number with two parts behind it: what this person paid and
+   what their share of the expenses comes to. Clicking a balance shows both,
+   expense by expense, so the number stops being a mystery. */
+function personBreakdown(bill, name) {
+  let paid = 0
+  let share = 0
+  const rows = []
+  for (const e of bill.expenses || []) {
+    const amt = parseFloat(e.amount) || 0
+    const among = e.splitAmong || []
+    const isPayer = e.paidBy === name
+    const inSplit = among.includes(name)
+    if (!isPayer && !inSplit) continue
+    const each = inSplit && among.length ? amt / among.length : 0
+    if (isPayer) paid += amt
+    if (inSplit) share += each
+    rows.push({
+      id: e.id, desc: e.desc, spentAt: e.spentAt, category: e.category,
+      amount: amt, isPayer, inSplit, each,
+    })
+  }
+  const r2 = (n) => Math.round(n * 100) / 100
+  return { paid: r2(paid), share: r2(share), net: r2(paid - share), rows }
+}
+
+function BalanceDetail({ bill, name, onClose }) {
+  if (!name) return null
+  const { paid, share, net, rows } = personBreakdown(bill, name)
+  return (
+    <Modal onClose={onClose} title={`${name} 的余额明细`}>
+      <div className="bal-detail">
+        <div className="bal-detail__sum">
+          <div><span>已付</span><strong>${paid.toFixed(2)}</strong></div>
+          <div><span>应分摊</span><strong>−${share.toFixed(2)}</strong></div>
+          <div className={net >= 0 ? 'is-credit' : 'is-debt'}>
+            <span>{net >= 0 ? '应收' : '应付'}</span>
+            <strong>${Math.abs(net).toFixed(2)}</strong>
+          </div>
+        </div>
+        <p className="bal-detail__note">余额 = 已付 − 应分摊。正数是别人该给你，负数是你要付给别人。</p>
+        {rows.length === 0 ? (
+          <p className="text-muted small mb-0">这个人还没有参与任何一笔账。</p>
+        ) : (
+          <div className="bal-detail__rows">
+            {rows.map(r => (
+              <div key={r.id} className="bal-detail__row">
+                <div className="bal-detail__main">
+                  <span className="bal-detail__desc">{r.desc}</span>
+                  {r.spentAt && <span className="bal-detail__date">{r.spentAt}</span>}
+                </div>
+                <div className="bal-detail__nums">
+                  {r.isPayer && <span className="is-pay">付 +${r.amount.toFixed(2)}</span>}
+                  {r.inSplit && <span className="is-share">摊 −${r.each.toFixed(2)}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
 // ── Settlement panel ──────────────────────────────────────────────────────────
 function SettlementPanel({ bill, onRefresh, showToast }) {
   const [showAll, setShowAll] = useState(false)
+  const [detailName, setDetailName] = useState(null)
 
   if (bill.expenses.length === 0) {
     return <p className="text-muted small">添加账单记录后才能计算结算方案。</p>
@@ -262,19 +328,24 @@ function SettlementPanel({ bill, onRefresh, showToast }) {
           查看全员
         </label>
       </div>
+      <p className="text-muted small mb-2" style={{ marginTop: -2 }}>
+        余额 = 已付 − 应分摊；点一张卡看这个人的明细。
+      </p>
       <div className="d-flex flex-wrap gap-2 mb-4">
         {displayParticipants.map(p => {
           const bal = Math.round(net[p] * 100) / 100
           const isInactive = !actualSet.has(p)
           return (
-            <div key={p} className="card border-0 shadow-sm text-center"
+            <button key={p} type="button" className="card border-0 shadow-sm text-center bal-card"
+              onClick={() => setDetailName(p)}
+              aria-label={`查看 ${p} 的余额明细`}
               style={{ borderRadius: 10, minWidth: 100, padding: '8px 14px', opacity: isInactive ? 0.4 : 1 }}>
               <div style={{ fontSize: '.8rem', color: '#64748b' }}>{p}</div>
               <CurrencyBadge amount={Math.abs(bal)} positive={bal >= 0} />
               <div style={{ fontSize: '.7rem', color: '#94a3b8' }}>
                 {isInactive ? '未参与' : Math.abs(bal) < 0.01 ? '已平衡' : bal > 0 ? '应收' : '应付'}
               </div>
-            </div>
+            </button>
           )
         })}
       </div>
@@ -288,6 +359,7 @@ function SettlementPanel({ bill, onRefresh, showToast }) {
       )}
       <SettlementList bill={bill} base={`/api/bill/bills/${bill.id}`}
         onChanged={onRefresh} showToast={showToast} />
+      <BalanceDetail bill={bill} name={detailName} onClose={() => setDetailName(null)} />
     </div>
   )
 }
