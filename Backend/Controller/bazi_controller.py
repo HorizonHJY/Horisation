@@ -264,6 +264,17 @@ def poll_followup(fid):
     return jsonify({'ok': True, 'followup': f.to_dict()})
 
 
+@bazi_bp.route('/readings/<rid>/followups', methods=['DELETE'])
+@login_required
+def clear_followups(rid):
+    """Hide this reader's questions on one chart. Rows stay for analysis."""
+    username, _ = _me()
+    if bazi_db.get(rid, username) is None:
+        return _bad('没有这张命盘。', 404)
+    n = bazi_db.clear_followups(rid, username)
+    return jsonify({'ok': True, 'deleted': n})
+
+
 @bazi_bp.route('/readings/<rid>', methods=['DELETE'])
 @login_required
 def delete_one(rid):

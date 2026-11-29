@@ -114,6 +114,8 @@ class BaziFollowup(Base):
     prompt_version = Column(String(40), nullable=True)
     created_at     = Column(DateTime, default=_utcnow)
     answered_at    = Column(DateTime, nullable=True)
+    # Hidden from the reader's chat; the row stays for analysis (soft delete).
+    deleted_at     = Column(DateTime, nullable=True)
 
     __table_args__ = (Index('idx_bazi_fu_reading', 'reading_id', 'created_at'),)
 
@@ -140,6 +142,9 @@ def init_bazi_db() -> None:
         for col in ('verify_json TEXT', 'deleted_at DATETIME'):
             if col.split()[0] not in cols:
                 c.execute(text(f'ALTER TABLE bazi_readings ADD COLUMN {col}'))
+        fu_cols = {row[1] for row in c.execute(text('PRAGMA table_info(bazi_followups)'))}
+        if 'deleted_at' not in fu_cols:
+            c.execute(text('ALTER TABLE bazi_followups ADD COLUMN deleted_at DATETIME'))
 
 
 # ── Readings ──────────────────────────────────────────────────────────
@@ -253,7 +258,8 @@ def hide_all(username: str) -> int:
 
 def followups(rid: str) -> list[BaziFollowup]:
     with Session() as s:
-        rows = (s.query(BaziFollowup).filter(BaziFollowup.reading_id == rid)
+        rows = (s.query(BaziFollowup)
+                 .filter(BaziFollowup.reading_id == rid, BaziFollowup.deleted_at.is_(None))
                  .order_by(BaziFollowup.created_at).all())
         for r in rows:
             s.expunge(r)
@@ -310,6 +316,18 @@ def answer(fid: str, *, text_: str, model: str, prompt_version: str) -> None:
         f.prompt_version = prompt_version
         f.answered_at = _utcnow()
         s.commit()
+
+
+def clear_followups(rid: str, username: str) -> int:
+    """Hide this reader's questions on one chart. Rows stay for analysis."""
+    with Session() as s:
+        n = (s.query(BaziFollowup)
+              .filter(BaziFollowup.reading_id == rid,
+                      BaziFollowup.username == username,
+                      BaziFollowup.deleted_at.is_(None))
+              .update({'deleted_at': _utcnow()}, synchronize_session=False))
+        s.commit()
+        return n
 
 
 def fail_followup(fid: str, error: dict) -> None:

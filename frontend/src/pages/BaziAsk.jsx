@@ -63,6 +63,14 @@ export default function BaziAsk() {
     } finally { setSending(false) }
   }
 
+  const clearChat = async () => {
+    if (!sel || !turns.length) return
+    if (!window.confirm('删除这张命盘的对话记录？删除后你看不到这些追问；网站会保留存档，用于分析和改进解读。')) return
+    const d = await api.delete('/api/bazi/readings/' + sel.id + '/followups')
+    if (d.ok) setTurns([])
+    else setError(d.error || '删除失败，再试一次。')
+  }
+
   const lastKey = turns.length + ':' + (turns[turns.length - 1]?.state || '')
   useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight }, [lastKey])
 
@@ -103,6 +111,14 @@ export default function BaziAsk() {
           </div>
 
           <div className='bza-chat'>
+            <div className='bza-chat__head'>
+              <span className='bza-chat__title'>追问</span>
+              {turns.length > 0 && (
+                <button type='button' className='bza-chat__clear' onClick={clearChat}>
+                  <i className='fas fa-trash-can me-1' aria-hidden='true' />删除对话记录
+                </button>
+              )}
+            </div>
             <div className='bza-chat__list' ref={listRef} aria-live='polite'>
               {turns.length === 0 && (
                 <p className='bza-chat__empty'>就这张命盘接着问。回答会参考你标的「准 / 不准」。</p>

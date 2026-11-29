@@ -4485,6 +4485,15 @@ button.fr-chip:hover { filter: brightness(.96); }
 .bza-ctx__meta { font-size: 0.82rem; color: var(--bza-ink-soft); margin-top: 4px; }
 .bza-ctx__verdict { font-size: 0.82rem; color: var(--bza-accent); margin-top: 2px; }
 
+.bza-chat__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.bza-chat__title { font-size: .78rem; letter-spacing: .08em; color: var(--bza-ink-soft); text-transform: uppercase; }
+.bza-chat__clear {
+  border: 0; background: none; padding: 4px 2px; cursor: pointer;
+  font-size: .78rem; color: #b91c1c;
+}
+.bza-chat__clear:hover { text-decoration: underline; }
+.bza-chat__clear:focus-visible { outline: 2px solid var(--bza-accent); outline-offset: 2px; border-radius: 4px; }
+
 .bza-chat { display: flex; flex-direction: column; }
 .bza-chat__list {
   display: flex;
