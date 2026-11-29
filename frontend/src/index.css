@@ -6800,16 +6800,46 @@ button.fr-chip:hover { filter: brightness(.96); }
 .journal-entry__icon { color: #6b9cdb; font-size: 8pt; margin-right: 6px; }
 .journal-entry__addr { font-size: 9pt; color: #5a5a5a; margin-top: 2px; }
 .journal-entry__notes { font-size: 9pt; color: #3a3a3a; margin-top: 3px; white-space: pre-wrap; }
+.journal-body { min-height: 0; }
+.journal-day-block + .journal-day-block { margin-top: 26px; }
+.journal-day-block .journal-day { break-after: avoid; }
+.journal-body .journal-note { position: static; margin-top: 30px; }
+.journal-expenses { margin-top: 30px; padding-top: 16px; border-top: 2px solid rgba(26,26,26,.14); }
+.journal-expense-group { margin-top: 12px; }
+.journal-expense-date {
+  display: flex; justify-content: space-between; gap: 10px;
+  font-size: 9pt; color: #5a5a5a; margin-bottom: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.journal-expense {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto 70px;
+  gap: 10px; align-items: baseline;
+  padding: 5px 0; border-bottom: 1px dotted rgba(26,26,26,.14);
+  font-size: 9.5pt;
+}
+.journal-expense__desc { overflow-wrap: anywhere; }
+.journal-expense__cat { font-size: 8pt; color: #6b9cdb; }
+.journal-expense__payer { font-size: 8.5pt; color: #5a5a5a; }
+.journal-expense__amt { text-align: right; font-variant-numeric: tabular-nums; }
 .journal-empty { color: #5a5a5a; font-size: 10pt; padding: 20px 0; }
 .journal-note { position: absolute; bottom: 18mm; left: 18mm; right: 18mm; border-top: 1px dashed rgba(26,26,26,.2); padding-top: 8px; font-size: 8.5pt; letter-spacing: .15em; color: #5a5a5a; }
 
 @media print {
-  @page { size: A4; margin: 0; }
-  body * { visibility: hidden; }
-  .journal, .journal * { visibility: visible; }
-  .journal { position: absolute; left: 0; top: 0; width: 210mm; padding: 0; background: none; }
-  .journal-toolbar { display: none !important; }
-  .journal-page { box-shadow: none; margin: 0; break-after: page; }
-  .journal-page:last-child { break-after: auto; }
+  /* Page margins belong to @page, so every printed page keeps them even when
+     one continuous day flow runs past page one. */
+  @page { size: A4; margin: 16mm 18mm; }
+  .sidebar, .topbar, .journal-toolbar { display: none !important; }
+  .main-content { margin-left: 0 !important; padding-top: 0 !important; min-height: 0 !important; }
+  .page-content { padding: 0 !important; }
+  .journal { background: none; padding: 0; min-height: 0; }
+  .journal-page {
+    width: auto; min-height: 0; margin: 0; padding: 0;
+    box-shadow: none; background: none; break-after: auto;
+  }
+  .journal-cover { height: calc(297mm - 32mm); break-after: page; }
+  .journal-body { break-before: page; }
+  .journal-day { break-after: avoid; }
+  .journal-entry { break-inside: avoid; }
+  .journal-expense-group { break-inside: avoid; }
   .journal-entry__dot, .journal-cover__rule { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

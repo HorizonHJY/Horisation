@@ -3,9 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { TYPE_MAP } from './TravelPlanner'
 
-/* A printable travel journal: one cover page, then one A4 page per day.
-   Text only — entries carry no photos yet. The layout is built for print;
-   the browser's "Save as PDF" produces the file. */
+/* A printable travel journal: a cover, then one continuous flow of days and
+   the trip's expenses. Days no longer start a new page each — a short day
+   should not cost a blank A4 sheet. Text only; the browser's "Save as PDF"
+   produces the file. */
 
 function entryOrder(a, b) {
   if (a.time_start && b.time_start) return a.time_start.localeCompare(b.time_start)
@@ -23,6 +24,7 @@ export default function TravelJournal() {
   const { planId } = useParams()
   const navigate = useNavigate()
   const [plan, setPlan] = useState(null)
+  const [bill, setBill] = useState(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -31,6 +33,9 @@ export default function TravelJournal() {
       if (!alive) return
       if (d.ok) setPlan(d.plan)
       else setError(d.error || '行程加载失败')
+    })
+    api.get(`/api/travel/plans/${planId}/bill`).then(d => {
+      if (alive && d.ok) setBill(d.bill)
     })
     return () => { alive = false }
   }, [planId])
@@ -42,6 +47,22 @@ export default function TravelJournal() {
       return { day, entries: plan.entries.filter(e => e.day_number === day).sort(entryOrder) }
     })
   }, [plan])
+
+  const expenseGroups = useMemo(() => {
+    const rows = [...((bill && bill.expenses) || [])]
+    rows.sort((a, b) => String(a.spentAt || '').localeCompare(String(b.spentAt || '')))
+    const map = new Map()
+    for (const e of rows) {
+      const key = e.spentAt || '未填日期'
+      if (!map.has(key)) map.set(key, [])
+      map.get(key).push(e)
+    }
+    return [...map.entries()]
+  }, [bill])
+
+  const spentTotal = useMemo(
+    () => ((bill && bill.expenses) || []).reduce((s, e) => s + (parseFloat(e.amount) || 0), 0),
+    [bill])
 
   if (error) return <div className="journal-error">{error}</div>
   if (!plan) return <div className="journal-error">加载中…</div>
@@ -70,40 +91,72 @@ export default function TravelJournal() {
         <div className="journal-cover__foot">Arch Bay · 圣路易斯</div>
       </section>
 
-      {days.map(({ day, entries }) => (
-        <section className="journal-page" key={day}>
-          <header className="journal-day">
-            <span className="journal-day__num">Day {day}</span>
-            <span className="journal-day__count">{entries.length} 项</span>
-          </header>
+      {/* Days and expenses share one continuous sheet. A day block may break
+          across pages; a single entry may not. */}
+      <section className="journal-page journal-body">
+        {days.map(({ day, entries }) => (
+          <div className="journal-day-block" key={day}>
+            <header className="journal-day">
+              <span className="journal-day__num">Day {day}</span>
+              <span className="journal-day__count">{entries.length} 项</span>
+            </header>
 
-          {entries.length === 0 ? (
-            <div className="journal-empty">这天还没有安排。</div>
-          ) : (
-            <div className="journal-timeline">
-              {entries.map(e => {
-                const t = TYPE_MAP[e.type] || TYPE_MAP.other
-                return (
-                  <div className="journal-entry" key={e.id}>
-                    <div className="journal-entry__time">{timeLabel(e)}</div>
-                    <div className="journal-entry__rail"><span className="journal-entry__dot" /></div>
-                    <div className="journal-entry__body">
-                      <div className="journal-entry__name">
-                        <i className={`fas ${t.icon} journal-entry__icon`} aria-hidden="true" />
-                        {e.name}
+            {entries.length === 0 ? (
+              <div className="journal-empty">这天还没有安排。</div>
+            ) : (
+              <div className="journal-timeline">
+                {entries.map(e => {
+                  const t = TYPE_MAP[e.type] || TYPE_MAP.other
+                  return (
+                    <div className="journal-entry" key={e.id}>
+                      <div className="journal-entry__time">{timeLabel(e)}</div>
+                      <div className="journal-entry__rail"><span className="journal-entry__dot" /></div>
+                      <div className="journal-entry__body">
+                        <div className="journal-entry__name">
+                          <i className={`fas ${t.icon} journal-entry__icon`} aria-hidden="true" />
+                          {e.name}
+                        </div>
+                        {e.address && <div className="journal-entry__addr">{e.address}</div>}
+                        {e.notes && <div className="journal-entry__notes">{e.notes}</div>}
                       </div>
-                      {e.address && <div className="journal-entry__addr">{e.address}</div>}
-                      {e.notes && <div className="journal-entry__notes">{e.notes}</div>}
                     </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        ))}
 
-          <footer className="journal-note">今日一句</footer>
-        </section>
-      ))}
+        {expenseGroups.length > 0 && (
+          <section className="journal-expenses">
+            <header className="journal-day">
+              <span className="journal-day__num">费用</span>
+              <span className="journal-day__count">{(bill.expenses || []).length} 笔 · ${spentTotal.toFixed(2)}</span>
+            </header>
+            {expenseGroups.map(([date, rows]) => {
+              const subtotal = rows.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0)
+              return (
+                <div className="journal-expense-group" key={date}>
+                  <div className="journal-expense-date">
+                    <span>{date}</span>
+                    <span>${subtotal.toFixed(2)}</span>
+                  </div>
+                  {rows.map(e => (
+                    <div className="journal-expense" key={e.id}>
+                      <span className="journal-expense__desc">{e.desc}</span>
+                      <span className="journal-expense__cat">{e.category || '其他'}</span>
+                      <span className="journal-expense__payer">{e.paidBy}</span>
+                      <strong className="journal-expense__amt">${(parseFloat(e.amount) || 0).toFixed(2)}</strong>
+                    </div>
+                  ))}
+                </div>
+              )
+            })}
+          </section>
+        )}
+
+        <footer className="journal-note">今日一句</footer>
+      </section>
     </div>
   )
 }
