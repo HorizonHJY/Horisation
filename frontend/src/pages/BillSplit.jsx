@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { api } from '../api'
+import { roundCents } from '../lib/roundCents'
 import { isImeEnter } from '../lib/enterSubmit'
 import ExpenseForm from '../components/ExpenseForm'
 import MemberChips from '../components/MemberChips'
@@ -25,15 +26,15 @@ function calcSettlement(participants, expenses) {
     const among = splitAmong.filter(p => active.includes(p))
     if (!among.length) return
     const share = amt / among.length
-    net[paidBy] = (net[paidBy] || 0) + amt
+    if (paidBy in net) net[paidBy] += amt
     among.forEach(p => { net[p] = (net[p] || 0) - share })
   })
   const creditors = []
   const debtors   = []
   Object.entries(net).forEach(([name, bal]) => {
-    const b = Math.round(bal * 100) / 100
-    if (b > 0.01)  creditors.push({ name, bal: b })
-    if (b < -0.01) debtors.push({ name, bal: b })
+    const b = roundCents(bal)
+    if (b > 0)  creditors.push({ name, bal: b })
+    if (b < 0) debtors.push({ name, bal: b })
   })
   creditors.sort((a, b) => b.bal - a.bal)
   debtors.sort((a, b) => a.bal - b.bal)
@@ -42,8 +43,8 @@ function calcSettlement(participants, expenses) {
   while (ci < creditors.length && di < debtors.length) {
     const c = creditors[ci], d = debtors[di]
     const transfer = Math.min(c.bal, -d.bal)
-    txns.push({ from: d.name, to: c.name, amount: Math.round(transfer * 100) / 100 })
-    c.bal -= transfer; d.bal += transfer
+    txns.push({ from: d.name, to: c.name, amount: roundCents(transfer) })
+    c.bal = roundCents(c.bal - transfer); d.bal = roundCents(d.bal + transfer)
     if (Math.abs(c.bal) < 0.01) ci++
     if (Math.abs(d.bal) < 0.01) di++
   }
@@ -64,7 +65,7 @@ function Toast({ msg, type }) {
 function CurrencyBadge({ amount, positive }) {
   return (
     <span style={{ fontFamily: 'monospace', color: positive ? '#10b981' : '#ef4444', fontWeight: 700 }}>
-      {positive ? '+' : ''}{Number(amount).toFixed(2)}
+      {positive ? '+' : ''}{roundCents(amount).toFixed(2)}
     </span>
   )
 }
@@ -190,7 +191,7 @@ function ExpensesPanel({ bill, onRefresh }) {
         <p className="text-muted small">还没有账单记录。</p>
       ) : (
         <ExpenseDateGroups expenses={bill.expenses} renderRow={e => {
-            const share = (parseFloat(e.amount) / (e.splitAmong.length || 1)).toFixed(2)
+            const share = roundCents(parseFloat(e.amount) / (e.splitAmong.length || 1)).toFixed(2)
             return (
               <div key={e.id} className="card border-0 shadow-sm" style={{ borderRadius: 10 }}>
                 <div className="card-body py-2 px-3 d-flex align-items-start gap-3">
@@ -248,8 +249,7 @@ function personBreakdown(bill, name) {
       amount: amt, isPayer, inSplit, each,
     })
   }
-  const r2 = (n) => Math.round(n * 100) / 100
-  return { paid: r2(paid), share: r2(share), net: r2(paid - share), rows }
+  return { paid: roundCents(paid), share: roundCents(share), net: roundCents(paid - share), rows }
 }
 
 function BalanceDetail({ bill, name, onClose }) {
@@ -257,7 +257,12 @@ function BalanceDetail({ bill, name, onClose }) {
   const { paid, share, net, rows } = personBreakdown(bill, name)
   return (
     <Modal onClose={onClose} title={`${name} 的余额明细`}>
-      <div className="bal-detail">
+      {({ titleId }) => <>
+      <div className="modal-header">
+        <h2 id={titleId} className="modal-title fs-5">{name} 的余额明细</h2>
+        <button type="button" className="btn ms-auto" onClick={onClose} aria-label="关闭">×</button>
+      </div>
+      <div className="modal-body bal-detail" style={{ maxHeight: '80vh', overflowY: 'auto' }}>
         <div className="bal-detail__sum">
           <div><span>已付</span><strong>${paid.toFixed(2)}</strong></div>
           <div><span>应分摊</span><strong>−${share.toFixed(2)}</strong></div>
@@ -278,14 +283,15 @@ function BalanceDetail({ bill, name, onClose }) {
                   {r.spentAt && <span className="bal-detail__date">{r.spentAt}</span>}
                 </div>
                 <div className="bal-detail__nums">
-                  {r.isPayer && <span className="is-pay">付 +${r.amount.toFixed(2)}</span>}
-                  {r.inSplit && <span className="is-share">摊 −${r.each.toFixed(2)}</span>}
+                  {r.isPayer && <span className="is-pay">付 +${roundCents(r.amount).toFixed(2)}</span>}
+                  {r.inSplit && <span className="is-share">摊 −${roundCents(r.each).toFixed(2)}</span>}
                 </div>
               </div>
             ))}
           </div>
         )}
       </div>
+      </>}
     </Modal>
   )
 }
@@ -299,7 +305,6 @@ function SettlementPanel({ bill, onRefresh, showToast }) {
     return <p className="text-muted small">添加账单记录后才能计算结算方案。</p>
   }
   const txns = calcSettlement(bill.participants, bill.expenses)
-  const net = {}
   // Derive actual participants the same way as calcSettlement
   const actualSet = new Set()
   bill.expenses.forEach(({ paidBy, splitAmong }) => {
@@ -307,15 +312,6 @@ function SettlementPanel({ bill, onRefresh, showToast }) {
     splitAmong.forEach(p => actualSet.add(p))
   })
   const displayParticipants = showAll ? bill.participants : bill.participants.filter(p => actualSet.has(p))
-  bill.participants.forEach(p => (net[p] = 0))
-  bill.expenses.forEach(({ paidBy, amount, splitAmong }) => {
-    const amt = parseFloat(amount) || 0
-    const among = splitAmong.filter(p => bill.participants.includes(p))
-    if (!among.length) return
-    const share = amt / among.length
-    net[paidBy] += amt
-    among.forEach(p => { net[p] -= share })
-  })
 
   return (
     <div>
@@ -333,7 +329,7 @@ function SettlementPanel({ bill, onRefresh, showToast }) {
       </p>
       <div className="d-flex flex-wrap gap-2 mb-4">
         {displayParticipants.map(p => {
-          const bal = Math.round(net[p] * 100) / 100
+          const { net: bal } = personBreakdown(bill, p)
           const isInactive = !actualSet.has(p)
           return (
             <button key={p} type="button" className="card border-0 shadow-sm text-center bal-card"

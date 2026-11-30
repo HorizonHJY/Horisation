@@ -295,8 +295,9 @@ def ask_screened(rid: str, username: str, question: str, reply: str, *, kind: st
 
 def get_followup(fid: str, username: str) -> BaziFollowup | None:
     with Session() as s:
-        f = s.get(BaziFollowup, fid)
-        if f is None or f.username != username:
+        f = (s.query(BaziFollowup)
+             .filter_by(id=fid, username=username, deleted_at=None).first())
+        if f is None:
             return None
         r = s.get(BaziReading, f.reading_id)
         if r is None or r.deleted_at is not None:

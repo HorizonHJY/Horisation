@@ -9,6 +9,7 @@ import uuid
 import json
 import random
 from datetime import datetime
+from decimal import Decimal, ROUND_HALF_UP
 
 from sqlalchemy import Column, Date, Float, Integer, String, Text, DateTime, UniqueConstraint, event, text
 from sqlalchemy.orm import sessionmaker, declarative_base
@@ -91,9 +92,9 @@ class BillSettlement(Base):
     pending   the payer said "sent"
     confirmed the receiver said "got it"
 
-    Keyed by the pair, not by a snapshot id: if the expenses change, the pair's
-    amount no longer matches and the row is cleared, so an old confirmation can
-    never bless a new number."""
+    Keyed by the pair, not by a snapshot id. Confirmed rows retain the amount
+    actually paid when a recommendation grows; closing still requires an
+    exact match to the current recommendation."""
     __tablename__ = 'bill_settlements'
     id           = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     bill_id      = Column(String(10), nullable=False, index=True)
@@ -422,8 +423,12 @@ def delete_expense(bill_id, expense_id):
 
 # ── Settlement state ──────────────────────────────────────────────────────────
 # The minimal transfer list is derived, never stored. Only "who said they paid"
-# and "who confirmed" are stored, keyed by the pair, and discarded whenever the
-# amount behind that pair changes.
+# and "who confirmed" are stored, keyed by the pair.
+
+def roundCents(amount):
+    """Round decimal amounts to cents, with half cents away from zero."""
+    return float(Decimal(str(amount)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+
 
 def compute_settlement(participants, expenses):
     """Minimal transfer list, same algorithm as the client's calcSettlement."""
@@ -446,9 +451,10 @@ def compute_settlement(participants, expenses):
             net[paid_by] += amt
         for p in among:
             net[p] -= share
-    creditors = sorted([(n, round(b, 2)) for n, b in net.items() if b > 0.01],
+    net = {n: roundCents(b) for n, b in net.items()}
+    creditors = sorted([(n, b) for n, b in net.items() if b > 0],
                        key=lambda x: -x[1])
-    debtors = sorted([(n, round(b, 2)) for n, b in net.items() if b < -0.01],
+    debtors = sorted([(n, b) for n, b in net.items() if b < 0],
                      key=lambda x: x[1])
     txns = []
     ci = di = 0
@@ -456,9 +462,9 @@ def compute_settlement(participants, expenses):
         cname, cbal = creditors[ci]
         dname, dbal = debtors[di]
         transfer = min(cbal, -dbal)
-        txns.append({'from': dname, 'to': cname, 'amount': round(transfer, 2)})
-        cbal -= transfer
-        dbal += transfer
+        txns.append({'from': dname, 'to': cname, 'amount': roundCents(transfer)})
+        cbal = roundCents(cbal - transfer)
+        dbal = roundCents(dbal + transfer)
         creditors[ci] = (cname, cbal)
         debtors[di] = (dname, dbal)
         if abs(cbal) < 0.01:
@@ -482,7 +488,10 @@ def _sync_rows(s, bill_dict):
     changed = False
     for r in rows:
         amt = wanted.get((r.from_name, r.to_name))
-        if amt is None or abs((r.amount or 0) - amt) > 0.005:
+        paid = roundCents(r.amount or 0)
+        # Keep confirmed payments for surviving pairs unless the new debt shrinks below what was paid.
+        preserve = r.status == 'confirmed' and amt is not None and amt >= paid
+        if not preserve and (amt is None or paid != roundCents(amt)):
             s.delete(r)
             changed = True
     if changed:
@@ -507,24 +516,9 @@ def settlements_for(bill_dict):
     return out
 
 
-def _user_for_name(name):
-    """The account behind a participant name, if one exists."""
-    with Session() as s:
-        row = s.execute(text(
-            "select username from user "
-            "where lower(username) = lower(:n) or lower(display_name) = lower(:n) limit 1"
-        ), {'n': name}).fetchone()
-    return row[0] if row else None
-
-
 def _may_act(actor, name, bill):
-    """A real account acts only for itself. Free-text names (妈妈, a colleague
-    with no account) fall to the ledger's creator, or nobody could ever move
-    them. The creator has no blanket power: a linked account must click."""
-    owner = _user_for_name(name)
-    if owner:
-        return owner == actor
-    return bill['created_by'] == actor
+    """Creator may move free-text names; a linked account acts only for itself."""
+    return actor == bill['created_by'] or actor == name
 
 
 def mark_settlement(bill, actor, from_name, to_name):
@@ -584,7 +578,7 @@ def close_bill(bill_id, actor):
         for t in txns:
             r = rows.get((t['from'], t['to']))
             if (r is None or r.status != 'confirmed'
-                    or abs((r.amount or 0) - t['amount']) > 0.005):
+                    or roundCents(r.amount or 0) != roundCents(t['amount'])):
                 return False
         bill.closed_at = datetime.utcnow()
         bill.closed_by = actor

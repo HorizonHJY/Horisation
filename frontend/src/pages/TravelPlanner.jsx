@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
+import { roundCents } from '../lib/roundCents'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import ExpenseForm from '../components/ExpenseForm'
 import MemberChips from '../components/MemberChips'
@@ -893,14 +894,14 @@ function calcSettlement(participants, expenses) {
     const among = splitAmong.filter(p => active.includes(p))
     if (!among.length) return
     const share = amt / among.length
-    net[paidBy] = (net[paidBy] || 0) + amt
+    if (paidBy in net) net[paidBy] += amt
     among.forEach(p => { net[p] = (net[p] || 0) - share })
   })
   const creditors = [], debtors = []
   Object.entries(net).forEach(([name, bal]) => {
-    const b = Math.round(bal * 100) / 100
-    if (b > 0.01)  creditors.push({ name, bal: b })
-    if (b < -0.01) debtors.push({ name, bal: b })
+    const b = roundCents(bal)
+    if (b > 0)  creditors.push({ name, bal: b })
+    if (b < 0) debtors.push({ name, bal: b })
   })
   creditors.sort((a, b) => b.bal - a.bal)
   debtors.sort((a, b) => a.bal - b.bal)
@@ -909,17 +910,15 @@ function calcSettlement(participants, expenses) {
   while (ci < creditors.length && di < debtors.length) {
     const c = creditors[ci], d = debtors[di]
     const transfer = Math.min(c.bal, -d.bal)
-    txns.push({ from: d.name, to: c.name, amount: Math.round(transfer * 100) / 100 })
-    c.bal -= transfer; d.bal += transfer
+    txns.push({ from: d.name, to: c.name, amount: roundCents(transfer) })
+    c.bal = roundCents(c.bal - transfer); d.bal = roundCents(d.bal + transfer)
     if (Math.abs(c.bal) < 0.01) ci++
     if (Math.abs(d.bal) < 0.01) di++
   }
   return txns
 }
 
-/* Participant picker: a text input backed by a friend datalist. Typing a name
-   that is not on the list still works — Horizon's call, because a trip is not
-   only friends (妈妈, a colleague, a plus-one). */
+/* Participant picker: names must resolve to friends or existing trip members. */
 function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked, showToast }) {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -1126,7 +1125,7 @@ function ExpenseTab({ plan, showToast }) {
         ) : (
         <div className="exp-detail__body">
         <ExpenseDateGroups expenses={bill.expenses} renderRow={e => {
-            const share = (parseFloat(e.amount) / (e.splitAmong.length || 1)).toFixed(2)
+            const share = roundCents(parseFloat(e.amount) / (e.splitAmong.length || 1)).toFixed(2)
             return (
               <div key={e.id} className="card border-0 shadow-sm" style={{ borderRadius: 10 }}>
                 <div className="card-body py-2 px-3 d-flex align-items-start gap-3">

@@ -134,7 +134,7 @@ export default function TravelJournal() {
               <span className="journal-day__num">费用</span>
               <span className="journal-day__count">{(bill.expenses || []).length} 笔 · ${spentTotal.toFixed(2)}</span>
             </header>
-            <div className="journal-expenses__pies">
+            <div className="journal-expenses__pies exp-pies">
               <ExpensePie expenses={bill.expenses || []} by="category" title="按类别" />
               <ExpensePie expenses={bill.expenses || []} by="paidBy" title="按付款人" />
             </div>

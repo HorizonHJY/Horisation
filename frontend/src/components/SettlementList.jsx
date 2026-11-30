@@ -18,21 +18,8 @@ export default function SettlementList({ bill, base, onChanged, showToast }) {
   const txns = bill.settlements || []
   const closed = !!bill.closed_at
   const isOwner = user?.username === bill.created_by
-  const myNames = [user?.username, user?.display_name]
-    .filter(Boolean)
-    .map(n => n.toLowerCase())
-  /* A real member acts only for itself. A free-text name has no account, so
-     the creator may move it — the backend applies the same rule. */
-  const memberNames = new Set((bill.members || [])
-    .flatMap(m => [m.username, m.display_name])
-    .filter(Boolean)
-    .map(n => n.toLowerCase()))
-  const mine = (name) => {
-    const n = String(name || '').toLowerCase()
-    if (myNames.includes(n)) return true
-    if (memberNames.has(n)) return false
-    return isOwner
-  }
+  // Match the backend's creator-or-self authorization, never display names.
+  const mine = (name) => isOwner || name === user?.username
 
   async function act(kind, t) {
     const key = `${kind}:${t.from}:${t.to}`

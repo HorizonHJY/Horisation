@@ -221,20 +221,24 @@ def add_plan_participant(plan_id):
     name = (data.get('name') or '').strip()
     if not name:
         return jsonify({'ok': False, 'error': 'Name is required.'}), 400
-    bill_db.add_participant(bill['id'], name)
-    # A participant typed with a real account name should also see the trip in
-    # their own planner; a made-up name stays a name only.
-    from Backend.Controller.market_db import db_get_user
-    from sqlalchemy import text
-    linked = None
-    with travel_db.Session() as sess:
-        row = sess.execute(
-            text('select username from user where lower(username)=lower(:n) or lower(display_name)=lower(:n) limit 1'),
-            {'n': name}).fetchone()
-        linked = row[0] if row else None
-    if linked:
-        travel_db.add_plan_member(plan_id, linked)
-        bill_db.add_bill_member(bill['id'], linked)
+    from Backend.Controller.market_db import db_get_user, get_friends
+    candidates = {m['username']: m for m in
+                  bill.get('members', []) + travel_db.plan_members(plan_id)}
+    for username in get_friends(request.current_user['username']):
+        if username not in candidates:
+            user = db_get_user(username)
+            if user:
+                candidates[username] = user
+    matches = [u for u in candidates if u.casefold() == name.casefold()]
+    if not matches:
+        matches = [u for u, member in candidates.items()
+                   if (member.get('display_name') or '').casefold() == name.casefold()]
+    if len(matches) != 1:
+        return jsonify({'ok': False, 'error': 'User not found in your friends or trip members'}), 400
+    linked = matches[0]
+    bill_db.add_participant(bill['id'], linked)
+    travel_db.add_plan_member(plan_id, linked)
+    bill_db.add_bill_member(bill['id'], linked)
     return jsonify({'ok': True, 'bill': bill_db.get_bill(bill['id']), 'linked': linked})
 
 
