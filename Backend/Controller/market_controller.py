@@ -562,6 +562,43 @@ def user_listings(username):
     return jsonify({'ok': True, 'listings': listings})
 
 
+@market_bp.route('/listings/<listing_id>/click', methods=['POST'])
+@login_optional
+def record_listing_click(listing_id):
+    data = request.get_json(silent=True)
+    source = data.get('source') if isinstance(data, dict) else None
+    username = request.current_user['username'] if request.current_user else None
+    counted = market_db.record_click(listing_id, username, source, request.remote_addr or '')
+    return jsonify({'ok': True, 'counted': counted})
+
+
+@market_bp.route('/listings/<listing_id>/funnel', methods=['GET'])
+@login_required
+def listing_funnel(listing_id):
+    """
+    - **impression**:rail 曝光,`COUNT(*) FROM rail_impressions WHERE listing_id=?`。Browse 列表滚过不算。
+    - **click**:详情页模态 mount 一次。登录 (user, listing, source) 10 分钟内一次,未登录 (ip, listing) 60 秒内一次。
+    - **contact**:在 listing 的买卖双方 DM 室里出现过 `[sys:interest]` 系统 bubble,其 payload 的 `listing_id` 等于该 listing。实现:`SELECT COUNT(DISTINCT username) FROM message WHERE content LIKE '[sys:interest]%' AND content LIKE '%"listing_id":"<id>"%'`。**Codex 先 grep 确认 message 内容真实 prefix 格式**。
+
+    Verified storage: private_chat_messages, sender (not message.username).
+    send_interest_route uses json.dumps with spaces; aggregation parses its JSON.
+    unique_clicks counts distinct non-null usernames. Rates are capped at 1.
+    """
+    listing = market_db.get_listing(listing_id)
+    if not listing:
+        return jsonify({'ok': False, 'error': 'Listing not found.'}), 404
+    user = request.current_user
+    if listing['seller_username'] != user['username'] and user.get('role') not in {'admin', 'horizon'}:
+        return jsonify({'ok': False, 'error': 'Forbidden.'}), 403
+    return jsonify({'ok': True, **market_db.get_funnel(listing_id)})
+
+
+@market_bp.route('/my/funnel', methods=['GET'])
+@login_required
+def my_funnels():
+    return jsonify({'ok': True, 'funnels': market_db.get_my_funnels(request.current_user['username'])})
+
+
 # ── Interest + Reserved (merged Message / I-want-this flow) ─────────────────
 # Reach-out and I-want-this were two buttons for the same intent. They are
 # now one: /interest posts a chat system bubble (seller sees the title and

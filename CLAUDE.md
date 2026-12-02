@@ -36,7 +36,7 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `Backend/Controller/notes_controller.py` | `/api/notes/*` — per-user notes |
 | `Backend/Controller/market_controller.py` | `/api/market/*` — marketplace listings |
 | `Backend/Controller/feedback_controller.py` | `/api/feedback/*` — message board |
-| `Backend/Controller/market_db.py` | SQLAlchemy models + helpers: User, UserSession, Listing, ListingImage, Category, Message, MessageLike, Memo, GameRoom, friends/groups tables, WantedListing (求购 posts: buyer posts, sellers DM, buyer marks fulfilled), **RailImpression** (one row per listing/day/slot shown on the home rail, `UNIQUE(listing_id, day, slot)` — only reason: rotate slot needs “最近 14 天上过首页多少天”, no analytics). Also owns the additive column migrations (`_migrate_columns`, `_migrate_category_labels`). TradeIntent retired 2026-10-29 — I-want-this merged into Message Seller, Reserved is a seller-controlled flag. |
+| `Backend/Controller/market_db.py` | SQLAlchemy models + helpers: User, UserSession, Listing, ListingImage, Category, Message, MessageLike, Memo, GameRoom, friends/groups tables, WantedListing (求购 posts: buyer posts, sellers DM, buyer marks fulfilled), **RailImpression** (one row per listing/day/slot shown on the home rail, `UNIQUE(listing_id, day, slot)` — only reason: rotate slot needs “最近 14 天上过首页多少天”, no analytics). ListingClick + listings.click_count track deduplicated detail opens; funnel contacts parse listing-specific private_chat_messages interest bubbles. Also owns the additive column migrations (`_migrate_columns`, `_migrate_category_labels`). TradeIntent retired 2026-10-29 — I-want-this merged into Message Seller, Reserved is a seller-controlled flag. |
 | `Backend/Controller/groups_controller.py` | `/api/groups/*` — 群组：建组/拉人/群聊（独立于好友） |
 | `Backend/Controller/friends_controller.py` | `/api/friends/*` — search, requests, private chat, contact-sharing approval, and `/conversations` (every DM room with last line + unread, **non-friends included** — the Chats list) |
 | `Backend/Controller/friends_socket.py` | **The app's only `connect`/`disconnect` handler** plus private chat and the push helpers. python-socketio keys handlers by event name, so a second `@socketio.on('connect')` anywhere would silently replace this one — put per-connection work here instead. |
@@ -209,6 +209,9 @@ All login required. Full CRUD + `/complete`, `/statistics`.
 | POST | `/listings/<id>/sold` | login | Mark as sold |
 | POST | `/listings/<id>/restore` | login | Restore sold → active |
 | GET | `/my` | login | Current user's listings |
+| POST | `/listings/<id>/click` | optional | `{source}` → `{ok, counted}`; authenticated user/listing/source 10 min, anonymous IP/listing 60 s; check + insert + counter update in one SQLite transaction |
+| GET | `/listings/<id>/funnel` | seller/admin/horizon | Rail impressions, clicks, unique/anonymous clicks, distinct interested buyers, CTR and contact rate (capped at 1) |
+| GET | `/my/funnel` | login | Batched funnel map for own active + sold listings; three grouped metric queries |
 | GET | `/wanted` | optional | Open wanted posts (reverse of listings — buyer posts, sellers reach out). Optional `?category=`. Guests can browse. |
 | POST | `/wanted` | login | Create a wanted post `{title, description, category, contact?, price_min?, price_max?, condition='any'|'new'|'used'}` |
 | GET | `/wanted/mine` | login | All your wanted posts (open / fulfilled / removed), newest first |

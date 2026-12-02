@@ -377,7 +377,7 @@ function EditModal({ listing, onClose, onSave, categories }) {
 
 // ── Listing Card ──────────────────────────────────────────────────────────────
 function ListingCard({
-  listing, currentUser, categoryLabel, isAdmin = false,
+  listing, currentUser, categoryLabel, isAdmin = false, funnel, showFunnel = false,
   onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onDetail,
   onReserve, onUnreserve,
 }) {
@@ -553,17 +553,34 @@ function ListingCard({
           </button>
         </div>
       )}
+      {showFunnel && <ListingFunnel funnel={funnel} />}
     </div>
   )
 }
 
 // ── Listing Detail Modal ──────────────────────────────────────────────────────
 function ListingDetailModal({
-  listing, currentUser, categoryLabel, shareUrl,
+  listing, currentUser, categoryLabel, shareUrl, clickedListings,
   onClose, onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onCopyLink,
   onReserve, onUnreserve,
 }) {
   const [imgIndex, setImgIndex] = useState(0)
+  const location = useLocation()
+  const clickedRef = useRef(null)
+  useEffect(() => {
+    if (!listing?.id || clickedRef.current === listing.id || clickedListings.current.has(listing.id)) return
+    clickedRef.current = listing.id
+    clickedListings.current.add(listing.id)
+    const params = new URLSearchParams(location.search)
+    let source = params.get('from') || ''
+    const whitelist = ['rail', 'category', 'search', 'profile', 'deep_link', 'other']
+    if (!whitelist.includes(source)) {
+      const ref = document.referrer || ''
+      source = !params.has('from') && ref && !ref.startsWith(window.location.origin + '/market')
+        ? 'deep_link' : 'other'
+    }
+    api.post(`/api/market/listings/${listing.id}/click`, { source })
+  }, [listing?.id])
   const isMine     = listing.seller_username === currentUser
   const isSold     = listing.status === 'sold'
   const isReserved = listing.status === 'reserved'
@@ -801,7 +818,15 @@ function ListingDetailModal({
 /* Read-only summary card. The old version reused ListingCard with every
    callback stubbed to () => {}, so it rendered a grid of buttons that looked
    live and did nothing. */
-function SellerListingCard({ listing, categoryLabel, onOpen }) {
+function ListingFunnel({ funnel }) {
+  return (
+    <div className="market-card__funnel">
+      {funnel ? `${funnel.impressions} 次浏览 · ${funnel.clicks} 次点开 · ${funnel.contacts} 次联系` : '—'}
+    </div>
+  )
+}
+
+function SellerListingCard({ listing, categoryLabel, onOpen, funnel }) {
   const firstImg = listing.images?.[0]?.url
   const cat = categoryLabel(listing.category)
   return (
@@ -835,11 +860,12 @@ function SellerListingCard({ listing, categoryLabel, onOpen }) {
       <div className="market-card__price mb-1">
         <PriceDisplay listing={listing} inlineDelivery />
       </div>
+      <ListingFunnel funnel={funnel} />
     </div>
   )
 }
 
-function SellerModal({ seller, listings, loading, categoryLabel, onClose, onReachOut, onOpenListing, onViewProfile }) {
+function SellerModal({ seller, listings, loading, funnels, categoryLabel, onClose, onReachOut, onOpenListing, onViewProfile }) {
   return (
     <Modal onClose={onClose} title={seller.display_name || seller.username} size="modal-lg">
       {({ titleId }) => (
@@ -887,6 +913,7 @@ function SellerModal({ seller, listings, loading, categoryLabel, onClose, onReac
                       <div className="col" key={l.id}>
                         <SellerListingCard
                           listing={l}
+                          funnel={funnels[l.id]}
                           categoryLabel={categoryLabel}
                           onOpen={() => onOpenListing(l.id)}
                         />
@@ -1402,6 +1429,14 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
+function detailSearchFor(tab, qs) {
+  const params = new URLSearchParams(qs)
+  const source = tab === 'mylistings' || tab === 'profile' ? 'profile'
+    : tab === 'browse' ? (params.get('q') ? 'search' : 'category') : 'other'
+  params.set('from', source)
+  return `?${params.toString()}`
+}
+
 export default function Market() {
   const { user }   = useAuth()
   const isAdmin    = user ? ['horizon', 'admin'].includes(user.role) : false
@@ -1423,6 +1458,9 @@ export default function Market() {
   const [categories, setCategories] = useState(FALLBACK_CATEGORIES)
   const [listings, setListings]     = useState([])
   const [myListings, setMy]         = useState([])
+  const [myFunnels, setMyFunnels]   = useState({})
+  // Survives closing/reopening the modal while this Market page stays mounted.
+  const clickedListings = useRef(new Set())
   const [loading, setLoading]       = useState(false)
   const [browseHasMore, setBrowseHasMore] = useState(false)
   const [browseLoadingMore, setBrowseLoadingMore] = useState(false)
@@ -1577,7 +1615,11 @@ export default function Market() {
 
   async function loadMine() {
     setLoading(true)
-    const d = await api.get('/api/market/my')
+    const [d, funnelData] = await Promise.all([
+      api.get('/api/market/my'),
+      api.get('/api/market/my/funnel'),
+    ])
+    setMyFunnels(funnelData.ok ? funnelData.funnels : {})
     if (d.ok) setMy(enrichWithIcon(d.listings, categories))
     else showToast(d.error || 'Could not load your listings.', 'danger')
     setLoading(false)
@@ -1649,7 +1691,7 @@ export default function Market() {
   }, [sellerUsername])
 
   // ── Navigation helpers ──────────────────────────────────────────────────────
-  const openDetail   = (id) => navigate(`/market/l/${id}${location.search}`)
+  const openDetail   = (id, context = tab) => navigate(`/market/l/${id}${detailSearchFor(context, location.search)}`)
   const openSeller   = (username) => navigate(`/market/u/${username}${location.search}`)
   const closeOverlay = () => navigate(`/market${location.search}`)
 
@@ -1941,6 +1983,7 @@ export default function Market() {
       {detailListing && (
         <ListingDetailModal
           listing={detailListing}
+          clickedListings={clickedListings}
           currentUser={user?.username}
           categoryLabel={categoryLabel}
           shareUrl={shareUrlFor(detailListing.id)}
@@ -1960,12 +2003,13 @@ export default function Market() {
       {sellerInfo && (
         <SellerModal
           seller={sellerInfo}
+          funnels={sellerInfo.username === user?.username ? myFunnels : {}}
           listings={sellerListings}
           loading={sellerLoading}
           categoryLabel={categoryLabel}
           onClose={closeOverlay}
           onReachOut={(listing) => handleReachOut(listing, sellerInfo.username)}
-          onOpenListing={openDetail}
+          onOpenListing={(id) => openDetail(id, 'profile')}
           onViewProfile={(username) => navigate(`/u/${username}`)}
         />
       )}
@@ -2236,6 +2280,8 @@ export default function Market() {
                         currentUser={user?.username}
                         categoryLabel={categoryLabel}
                         isAdmin={isAdmin}
+                        showFunnel={tab === 'mylistings'}
+                        funnel={myFunnels[l.id]}
                         onSold={handleSold}
                         onRestore={handleRestore}
                         onDelete={setPendingDelete}

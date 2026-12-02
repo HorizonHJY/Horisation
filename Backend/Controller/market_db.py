@@ -8,13 +8,14 @@ Designed for easy migration to PostgreSQL: swap the engine URL only.
 import os
 import json
 import uuid
+import hashlib
 import zoneinfo
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Optional, List
 
 from sqlalchemy import (
     create_engine, Column, String, Text, Float, Integer, DateTime, Date, ForeignKey, Boolean, text, func,
-    UniqueConstraint, or_, and_,
+    UniqueConstraint, or_, and_, case,
 )
 from sqlalchemy.orm import declarative_base, sessionmaker, relationship
 
@@ -81,6 +82,7 @@ class Listing(Base):
     delivery_fee     = Column(Float, nullable=True)
     status           = Column(String(20), nullable=False, default='active')  # active / sold / removed
     view_count       = Column(Integer,   nullable=False, default=0)
+    click_count      = Column(Integer,   nullable=False, default=0)
     created_at       = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     updated_at       = Column(DateTime, nullable=False,
                               default=lambda: datetime.now(timezone.utc),
@@ -179,6 +181,20 @@ class RailImpression(Base):
     )
 
 
+CLICK_SOURCES = {'rail', 'category', 'search', 'profile', 'deep_link', 'other'}
+
+
+class ListingClick(Base):
+    __tablename__ = 'listing_clicks'
+
+    id         = Column(Integer, primary_key=True, autoincrement=True)
+    listing_id = Column(String(36), nullable=False, index=True)
+    username   = Column(String(100), nullable=True, index=True)
+    source     = Column(String(20), nullable=False)
+    ip_hash    = Column(String(32), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+
+
 class Category(Base):
     __tablename__ = 'categories'
 
@@ -239,6 +255,7 @@ def _migrate_columns():
         "ALTER TABLE user ADD COLUMN address TEXT",
         "ALTER TABLE user ADD COLUMN postal_code TEXT",
         "ALTER TABLE listings ADD COLUMN view_count INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE listings ADD COLUMN click_count INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE categories ADD COLUMN icon TEXT NOT NULL DEFAULT 'fa-tag'",
         "ALTER TABLE categories ADD COLUMN label_zh TEXT",
         "ALTER TABLE messages ADD COLUMN reply_to_id TEXT",
@@ -610,6 +627,7 @@ def _listing_to_dict(listing: Listing, seller_user: 'User | None' = None) -> dic
         'contact':          listing.contact,
         'status':           listing.status,
         'view_count':       listing.view_count or 0,
+        'click_count':      listing.click_count or 0,
         'created_at':       listing.created_at.isoformat(),
         'updated_at':       listing.updated_at.isoformat(),
         'images':           [{'id': img.id, 'url': img.r2_url, 'order': img.display_order}
@@ -1075,6 +1093,98 @@ def increment_view_count(listing_id: str) -> None:
         if row:
             row.view_count = (row.view_count or 0) + 1
             s.commit()
+
+
+def _click_too_recent(s, listing_id, username, source, ip_hash, now):
+    query = s.query(ListingClick.id).filter(ListingClick.listing_id == listing_id)
+    if username is not None:
+        query = query.filter(ListingClick.username == username,
+                             ListingClick.source == source,
+                             ListingClick.created_at >= now - timedelta(minutes=10))
+    else:
+        query = query.filter(ListingClick.username.is_(None),
+                             ListingClick.ip_hash == ip_hash,
+                             ListingClick.created_at >= now - timedelta(seconds=60))
+    return query.first() is not None
+
+
+def record_click(listing_id, username=None, source='other', ip=''):
+    if not isinstance(source, str) or source not in CLICK_SOURCES:
+        source = 'other'
+    ip_hash = (hashlib.sha1((ip + '|' + listing_id).encode()).hexdigest()[:32]
+               if username is None else None)
+    with Session() as s:
+        # SQLite must serialize the check AND insert, not just the counter update.
+        s.execute(text('BEGIN IMMEDIATE'))
+        now = datetime.now(timezone.utc)
+        if not s.get(Listing, listing_id):
+            return False
+        if _click_too_recent(s, listing_id, username, source, ip_hash, now):
+            return False
+        s.add(ListingClick(listing_id=listing_id, username=username, source=source,
+                           ip_hash=ip_hash, created_at=now))
+        s.flush()
+        s.execute(text('UPDATE listings SET click_count = click_count + 1 WHERE id = :listing_id'),
+                  {'listing_id': listing_id})
+        s.commit()
+        return True
+
+
+def _get_funnels(s, listings):
+    ids = [listing.id for listing in listings]
+    if not ids:
+        return {}
+    impressions = dict(s.query(RailImpression.listing_id, func.count())
+                       .filter(RailImpression.listing_id.in_(ids))
+                       .group_by(RailImpression.listing_id).all())
+    clicks = {lid: (unique, anonymous) for lid, unique, anonymous in
+              s.query(ListingClick.listing_id,
+                      func.count(func.distinct(ListingClick.username)),
+                      func.count() - func.count(ListingClick.username))
+              .filter(ListingClick.listing_id.in_(ids))
+              .group_by(ListingClick.listing_id).all()}
+    # Actual bubbles live in private_chat_messages.sender, with spaced JSON.
+    # Parse JSON rather than LIKE so whitespace and malformed chat text are safe.
+    payload = func.substr(PrivateChatMessage.content, len('[sys:interest]') + 1)
+    contact_listing = func.json_extract(
+        case((func.json_valid(payload), payload), else_='{}'), '$.listing_id')
+    pair_room = case(
+        (PrivateChatMessage.sender < Listing.seller_username,
+         PrivateChatMessage.sender + ':' + Listing.seller_username),
+        else_=Listing.seller_username + ':' + PrivateChatMessage.sender)
+    contacts = dict(s.query(Listing.id, func.count(func.distinct(PrivateChatMessage.sender)))
+                    .join(PrivateChatMessage, contact_listing == Listing.id)
+                    .filter(Listing.id.in_(ids),
+                            PrivateChatMessage.content.startswith('[sys:interest]'),
+                            PrivateChatMessage.sender != Listing.seller_username,
+                            PrivateChatMessage.room_key == pair_room)
+                    .group_by(Listing.id).all())
+    funnels = {}
+    for listing in listings:
+        imp = impressions.get(listing.id, 0)
+        count = listing.click_count or 0
+        unique, anonymous = clicks.get(listing.id, (0, 0))
+        contact = contacts.get(listing.id, 0)
+        funnels[listing.id] = {
+            'listing_id': listing.id, 'impressions': imp, 'clicks': count,
+            'unique_clicks': unique, 'anon_clicks': anonymous, 'contacts': contact,
+            'ctr': round(min(count / imp, 1), 3) if imp else 0,
+            'contact_rate': round(min(contact / count, 1), 3) if count else 0,
+        }
+    return funnels
+
+
+def get_funnel(listing_id):
+    with Session() as s:
+        listing = s.get(Listing, listing_id)
+        return _get_funnels(s, [listing])[listing_id] if listing else None
+
+
+def get_my_funnels(username):
+    with Session() as s:
+        listings = s.query(Listing).filter(Listing.seller_username == username,
+                                           Listing.status.in_(['active', 'sold'])).all()
+        return _get_funnels(s, listings)
 
 
 def get_my_listings(username: str) -> list[dict]:

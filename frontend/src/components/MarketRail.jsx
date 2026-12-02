@@ -57,7 +57,7 @@ export default function MarketRail() {
         {items.map(l => (
           <Link
             key={l.id}
-            to={`/market/l/${l.id}`}
+            to={`/market/l/${l.id}?from=rail`}
             className="market-rail__card"
             aria-label={`${l.title} — ${money(l.price)}`}
           >

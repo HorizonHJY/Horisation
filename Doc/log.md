@@ -1,6 +1,14 @@
 # Horisation — Development Log
 
 
+## 2026-12-02 — Listings funnel: 曝光 → 点击 → 联系
+
+- 新增 `listing_clicks`、`listings.click_count`，迁移沿用 create_all + ALTER try/pass。登录 user/listing/source 10 分钟、游客 IP/listing 60 秒去重；BEGIN IMMEDIATE 内检查、写 click、原子更新计数，避免并发重复。
+- 新增 POST `/api/market/listings/<id>/click`、卖家/admin/horizon GET `/listings/<id>/funnel`、批量 GET `/my/funnel`。曝光只计 rail；联系按真实 `private_chat_messages.sender` 去重，解析 `[sys:interest]` 后的 JSON 并校验买卖双方房间（实际 json.dumps 有空格，不能用 plan 的紧凑 JSON LIKE）。比例按契约限制在 0–1。
+- Rail / Browse / 搜索 / 自己列表 / 卖家页明确 from 来源；详情 mount 异步上报，同一 Market 页面关闭再开同商品不重发。My Listings 保留现有 ListingCard 的操作按钮，新增独立漏斗行，Browse 不显示；SellerListingCard 也接受 funnel，缺数据显示 —。
+- 验收使用隔离临时 SQLite，禁止删除或写入真实 `_data/market.db`；两次 app 启动、旧表补列和重复迁移均成功。curl 同用户同来源两次 counted=true/false，smoke=4 曝光/1 点击/1 联系、CTR=0.25；非卖家 403、admin 200、缺 listing 404。8 并发仅 1 次计数；故障注入证明已 INSERT 的 click 与 UPDATE 一起回滚，updated_at 不改变。
+- `npm run build --prefix frontend` 成功（2040 modules，2.75s）；Chromium 实测 rail POST body、关开不重发、My Listings 数字匹配 API、403 显示 —、Browse 无统计行、pageerrors=[]，截图 1440/390。测试脚本与截图均在仓库外；未 commit/push。
+
 ## 0. Current Status
 Last Updated: 2026-11-19
 

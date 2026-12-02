@@ -6864,3 +6864,5 @@ button.fr-chip:hover { filter: brightness(.96); }
   .journal-entry__dot, .journal-cover__rule,
   .exp-pie svg *, .exp-pie__dot { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
+
+.market-card__funnel { font-size: var(--text-xs); color: var(--text-muted); margin-top: 4px; }
