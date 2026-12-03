@@ -9,6 +9,13 @@
 - 验收使用隔离临时 SQLite，禁止删除或写入真实 `_data/market.db`；两次 app 启动、旧表补列和重复迁移均成功。curl 同用户同来源两次 counted=true/false，smoke=4 曝光/1 点击/1 联系、CTR=0.25；非卖家 403、admin 200、缺 listing 404。8 并发仅 1 次计数；故障注入证明已 INSERT 的 click 与 UPDATE 一起回滚，updated_at 不改变。
 - `npm run build --prefix frontend` 成功（2040 modules，2.75s）；Chromium 实测 rail POST body、关开不重发、My Listings 数字匹配 API、403 显示 —、Browse 无统计行、pageerrors=[]，截图 1440/390。测试脚本与截图均在仓库外；未 commit/push。
 
+
+## 2026-12-02 Market 封面图加载占位
+- 症状：慢网络下封面图 <img> 未解码时按默认尺寸渲染，object-fit 未生效的瞬间会撑满 3:4 容器并把底部裁掉；刷新（缓存命中）即恢复。
+- 修复：新增 ListingCover 组件，图片解码前显示 spinner、解码后淡入、加载失败显示 fa-image 占位；替换 ListingCard 与 SellerListingCard 两处封面图。
+- CSS 增加 .market-card__img-loading 绝对定位居中占位。
+- 说明：Claude 本轮撞 5 小时额度上限（22:20 CT 重置），诊断+实现由 DeepSeek 完成，build 通过。
+
 ## 0. Current Status
 Last Updated: 2026-11-19
 

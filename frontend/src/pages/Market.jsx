@@ -376,6 +376,41 @@ function EditModal({ listing, onClose, onSave, categories }) {
 }
 
 // ── Listing Card ──────────────────────────────────────────────────────────────
+// Cover photo with a load placeholder: the image stays hidden until it has
+// actually decoded, so a slow first fetch shows a spinner instead of the
+// half-sized / mis-sized flash that a raw <img> leaves on dark cards.
+function ListingCover({ src, alt = '', sold = false }) {
+  const [status, setStatus] = useState('loading') // loading | ok | error
+  if (!src) return <i className="fas fa-image placeholder-icon" aria-hidden="true" />
+  return (
+    <>
+      {status !== 'ok' && (
+        <span className="market-card__img-loading" aria-hidden="true">
+          <i className={status === 'error' ? 'fas fa-image' : 'fas fa-spinner fa-spin'} />
+        </span>
+      )}
+      {status !== 'error' && (
+        <img
+          src={src}
+          alt={alt}
+          width="320"
+          height="320"
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setStatus('ok')}
+          onError={() => setStatus('error')}
+          style={{ visibility: status === 'ok' ? 'visible' : 'hidden' }}
+        />
+      )}
+      {sold && (
+        <span className="market-card__sold-overlay" aria-hidden="true">
+          <span className="market-card__sold-mark">Sold<span className="zh">已售出</span></span>
+        </span>
+      )}
+    </>
+  )
+}
+
 function ListingCard({
   listing, currentUser, categoryLabel, isAdmin = false, funnel, showFunnel = false,
   onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onDetail,
@@ -399,15 +434,7 @@ function ListingCard({
         aria-label={`Open listing: ${listing.title}${isSold ? ' — sold' : ''}`}
       >
         <span className={`market-card__img${isSold ? ' market-card__img--sold' : ''}`}>
-          {firstImg
-            ? <img src={firstImg} alt="" width="320" height="320" loading="lazy" />
-            : <i className="fas fa-image placeholder-icon" aria-hidden="true" />
-          }
-          {isSold && (
-            <span className="market-card__sold-overlay" aria-hidden="true">
-              <span className="market-card__sold-mark">Sold<span className="zh">已售出</span></span>
-            </span>
-          )}
+          <ListingCover src={firstImg} sold={isSold} />
         </span>
         <span className="market-card__title" title={listing.title}>{listing.title}</span>
       </button>
@@ -838,15 +865,7 @@ function SellerListingCard({ listing, categoryLabel, onOpen, funnel }) {
         aria-label={`Open listing: ${listing.title}${listing.status === 'sold' ? ' — sold' : ''}`}
       >
         <span className={`market-card__img${listing.status === 'sold' ? ' market-card__img--sold' : ''}`}>
-          {firstImg
-            ? <img src={firstImg} alt="" width="320" height="320" loading="lazy" />
-            : <i className="fas fa-image placeholder-icon" aria-hidden="true" />
-          }
-          {listing.status === 'sold' && (
-            <span className="market-card__sold-overlay" aria-hidden="true">
-              <span className="market-card__sold-mark">Sold<span className="zh">已售出</span></span>
-            </span>
-          )}
+          <ListingCover src={firstImg} sold={listing.status === 'sold'} />
         </span>
         <span className="market-card__title" title={listing.title}>{listing.title}</span>
       </button>
