@@ -24,7 +24,6 @@ import {
   Route,
   Receipt,
   Brain,
-  BookUser,
   Cat,
   VenetianMask,
 } from 'lucide-react'
@@ -39,9 +38,6 @@ export const NAV_SECTIONS = [
     key: 'main', title: 'Main',
     items: [
       { to: '/home',  icon: Home,     label: 'Home',  guest: true },
-      /* Personal profile page. Private until it opens up to every member;
-         Sidebar only renders it when the signed-in username matches. */
-      { to: '/about', icon: BookUser, label: 'About', ownerOnly: 'horizon' },
     ],
   },
   {

@@ -1,5 +1,10 @@
 # Horisation — Development Log
 
+## 2026-12-03 — About 页迁移到 profile.horizonyhj.com
+
+- About 页迁移到 profile.horizonyhj.com，删除站内路由、组件、导航项及专用 ownerOnly 筛选。Recent 自动通过导航表过滤失效入口，无需改动。
+- 保留其他页面及后端；按迁移方案不改 index.css。前端构建验证通过后仅本地提交，不 push，等待 Claude review。
+
 
 ## 2026-12-02 — Listings funnel: 曝光 → 点击 → 联系
 
@@ -17,7 +22,7 @@
 - 说明：Claude 本轮撞 5 小时额度上限（22:20 CT 重置），诊断+实现由 DeepSeek 完成，build 通过。
 
 ## 0. Current Status
-Last Updated: 2026-11-19
+Last Updated: 2026-12-03
 
 ### Current Working Version
 - **Completed**: 全站设计系统统一；邀请码系统；功能角色门控；好友/私信系统；SQLite 迁移；二手市集（配送选项 + Restore + 动态分类 + System Management + 价格拆分 + 响应式按钮 + 浏览量计数 + 分类图标 + 多选 filter + 两行 meta + 中文配送标签 + EditModal 修复 + 已售灰蒙版 Sold Out）；**留言板（Weibo 式线程回复 + 点赞 + 翻页）**；用户公开主页；**非好友直接私信**；**Market Reach Out 直接开 DM**；**Login 页 Safari 全面兼容修复**；**群组系统（独立建组 + 按用户名拉人 + 群聊，`/api/groups`）**；**品牌改名 Arch Bay（可见文案 'Horisation'→'Arch Bay'，提交 f0fc7f6）**；**市集意向成单流（trade_intents）**
