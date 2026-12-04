@@ -24,7 +24,7 @@ export default function UserProfile() {
   const [petNote, setPetNote]   = useState('')
 
   const [tab, setTab] = useState('reviews')
-  const [showListings, setShowListings] = useState(false)
+  const [showListings, setShowListings] = useState(true)
 
   // Reviews
   const [reviewsData, setReviewsData] = useState(null)     // {avg,count,reviews}
