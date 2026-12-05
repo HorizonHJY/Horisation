@@ -5,6 +5,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, usePa
 // lives. Per-browser rather than per-user, so the key is stable.
 const MARKET_SEEN_KEY = 'archbay.market.seen'
 import { api, setLoginRequiredHandler } from './api'
+import { setUnread as setPwaBadge } from './pwa/badgeClient'
 
 import Layout from './components/Layout'
 import HandLoader from './components/HandLoader'
@@ -247,6 +248,10 @@ function NotificationsProvider({ children }) {
   // What the sidebar shows: messages you have not read plus people waiting on
   // an answer from you. A pending request is as actionable as a message.
   const badgeTotal = total + friendRequests.length + contactRequests.length
+
+  // Mirror the in-app badge to the OS app icon when installed as a PWA.
+  // No-op in a browser tab on platforms that don't honor the Badging API.
+  useEffect(() => { setPwaBadge(badgeTotal) }, [badgeTotal])
 
   return (
     <NotificationsContext.Provider value={{
