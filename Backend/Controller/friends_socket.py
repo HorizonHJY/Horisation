@@ -11,9 +11,7 @@ from Backend.Controller.socketio_instance import (
 )
 from Backend.Controller.user_manager import user_manager
 from Backend.Controller import market_db
-
-# sid → username  (for quick lookup on incoming events)
-_online: dict = {}
+from Backend.Controller import online_registry
 
 
 @socketio.on('connect')
@@ -31,14 +29,14 @@ def _on_connect_friends():
         user = user_manager.validate_session(token)
         if user:
             username = user['username']
-            _online[request.sid] = username
+            online_registry.mark_online(request.sid, username)
             remember_connection(request.sid, user)
             join_room(f'user_{username}')
 
 
 @socketio.on('disconnect')
 def _on_disconnect_friends():
-    _online.pop(request.sid, None)
+    online_registry.mark_offline(request.sid)
     forget_connection(request.sid)
 
 
@@ -46,12 +44,12 @@ def _on_disconnect_friends():
 def on_get_online():
     """Return list of currently connected usernames to the requester."""
     from flask_socketio import emit
-    emit('online_list', {'online': list(set(_online.values()))})
+    emit('online_list', {'online': online_registry.online_users()})
 
 
 @socketio.on('chat_send')
 def on_chat_send(data):
-    sender  = _online.get(request.sid)
+    sender = online_registry.username_for_sid(request.sid)
     if not sender:
         return
     from flask_socketio import emit
@@ -81,33 +79,65 @@ def on_chat_send(data):
     socketio.emit('chat_message', sender_payload, room=f'user_{sender}')
     socketio.emit('chat_message', msg, room=f'user_{to_user}')
 
-    # Web Push: only when the recipient has no live socket here. In-tab
-    # users already get the message via the emit above; pushing again would
-    # just make the OS notification ring while they are reading the chat.
-    try:
-        recipient_online = any(u == to_user for u in _online.values())
-        if not recipient_online:
-            from Backend.Controller.push_controller import notify_push
-            preview = content if len(content) <= 80 else content[:77] + '...'
-            notify_push(to_user, {
-                'title': f'{sender} · Arch Bay',
-                'body':  preview,
-                'url':   f'/friends?with={sender}',
-                'tag':   f'chat-{sender}-{to_user}',
-            })
-    except Exception:
-        # Push is best-effort — a failure here must never stop the chat.
-        pass
+    # Web Push: only when the recipient has no live socket anywhere (any
+    # worker, via the shared online registry). Fire-and-forget so a slow
+    # push service can never block a chat send.
+    if not online_registry.is_online(to_user):
+        preview = content if len(content) <= 80 else content[:77] + '...'
+        _schedule_push(to_user, {
+            'title': f'{sender} · Arch Bay',
+            'body':  preview,
+            'url':   f'/friends?with={sender}',
+            'tag':   f'chat-{sender}-{to_user}',
+        })
 
 
 # ── Push helpers called from friends_controller ───────────────────────────────
 
+def _schedule_push(username: str, payload: dict) -> None:
+    """Fire-and-forget a Web Push on a background greenlet.
+
+    pywebpush is a synchronous `requests` call; running it inline from a
+    socket handler or an HTTP route couples chat latency to whatever the
+    slowest registered push endpoint feels like doing today. Hand it off to
+    socketio.start_background_task so the request path returns immediately.
+    """
+    def _run():
+        try:
+            from Backend.Controller.push_controller import notify_push
+            notify_push(username, payload)
+        except Exception:
+            pass
+    try:
+        socketio.start_background_task(_run)
+    except Exception:
+        _run()
+
+
+def _push_if_offline(to_user: str, payload: dict) -> None:
+    """Publish a Web Push only when the recipient has no live socket."""
+    if not online_registry.is_online(to_user):
+        _schedule_push(to_user, payload)
+
+
 def notify_friend_request(to_user: str, req_dict: dict) -> None:
     socketio.emit('friend_request_incoming', req_dict, room=f'user_{to_user}')
+    _push_if_offline(to_user, {
+        'title': f"{req_dict.get('from_user', 'Someone')} 想加你为好友",
+        'body':  (req_dict.get('message') or '发来了好友请求').strip(),
+        'url':   '/friends',
+        'tag':   f"friend-req-{req_dict.get('from_user', '')}-{to_user}",
+    })
 
 
 def notify_contact_request(to_user: str, req_dict: dict) -> None:
     socketio.emit('contact_request_incoming', req_dict, room=f'user_{to_user}')
+    _push_if_offline(to_user, {
+        'title': f"{req_dict.get('from_user', 'Someone')} 想交换联系方式",
+        'body':  '发来了联系方式请求',
+        'url':   '/friends',
+        'tag':   f"contact-req-{req_dict.get('from_user', '')}-{to_user}",
+    })
 
 
 def notify_contact_resolved(req_id: int, responder: str, requester: str, action: str) -> None:

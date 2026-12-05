@@ -634,18 +634,18 @@ def send_interest_route(listing_id):
     socketio.emit('chat_message', msg, room=f"user_{me}")
     socketio.emit('chat_message', msg, room=f"user_{listing['seller_username']}")
 
-    # Web Push to the seller — a buyer showing interest is exactly what the
-    # seller wants to know about even if they are not sitting on the app.
-    try:
-        from Backend.Controller.push_controller import notify_push
-        notify_push(listing['seller_username'], {
+    # Web Push to the seller only if they are not currently connected
+    # (shared across workers via online_registry). Fire-and-forget, so a
+    # slow push service can never block this HTTP response.
+    from Backend.Controller import online_registry
+    from Backend.Controller.friends_socket import _schedule_push
+    if not online_registry.is_online(listing['seller_username']):
+        _schedule_push(listing['seller_username'], {
             'title': f'{me} is interested',
             'body':  listing.get('title') or 'New message about your listing',
             'url':   f"/market/listings/{listing['id']}",
             'tag':   f"market-interest-{listing['id']}",
         })
-    except Exception:
-        pass
 
     return jsonify({'ok': True, 'message': msg,
                     'seller_username': listing['seller_username']}), 201

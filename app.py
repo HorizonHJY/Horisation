@@ -4,6 +4,17 @@ Horisation Flask Application
 API-only backend. All UI is served by the React SPA (frontend/dist/).
 """
 
+# ── eventlet monkey patch MUST run before any stdlib socket / ssl / requests ──
+# flask-socketio's eventlet async_mode does not guarantee the global patch.
+# Any outbound HTTP (pywebpush, requests, boto3) called from inside a
+# request/socket handler will otherwise block the whole worker. Keep this at
+# the very top of the file, above every other import. Local dev (LOCAL_DEV=1)
+# uses threading mode so we skip the patch to avoid import-order side effects.
+import os as _os
+if _os.environ.get('LOCAL_DEV') != '1':
+    import eventlet  # noqa: E402
+    eventlet.monkey_patch()
+
 import os
 import html
 import json
