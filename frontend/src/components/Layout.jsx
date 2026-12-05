@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Topbar from './Topbar'
+import PushPromptBanner from './PushPromptBanner'
 import useDragScroll from '../hooks/useDragScroll'
 
 /**
@@ -78,6 +79,7 @@ export default function Layout() {
       <Topbar onMenuClick={toggle} menuButtonVisible={!isDesktop || !open} />
       <div className="main-content">
         <div className="page-content">
+          <PushPromptBanner />
           <Outlet />
         </div>
       </div>

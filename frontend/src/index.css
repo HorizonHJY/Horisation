@@ -6955,6 +6955,54 @@ button.fr-chip:hover { filter: brightness(.96); }
 .hm-nav__new-btn:not(:disabled):hover { color: var(--accent); background: var(--border-soft); }
 .hm-nav__new-btn:disabled { opacity: .4; cursor: not-allowed; }
 
+/* ── Desktop-notifications prompt banner ─────────────────────────────── */
+/* Shown at the top of the signed-in app once, until the user acts on it.
+   The preview icon + pulsing badge ARE the explanation — the copy only
+   has to say what the badge represents, not what it looks like. */
+.push-prompt {
+  display: flex; align-items: center; gap: 14px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0,0,0,.04));
+}
+.push-prompt__preview {
+  position: relative; flex: 0 0 auto;
+  width: 44px; height: 44px;
+}
+.push-prompt__icon { display: block; }
+.push-prompt__badge {
+  position: absolute; top: -4px; right: -6px;
+  min-width: 20px; height: 20px; padding: 0 5px;
+  border-radius: 10px;
+  background: #dc2626; color: #fff;
+  font-size: .72rem; font-weight: 700; line-height: 20px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--bg-surface);
+  animation: push-prompt-pulse 2.4s ease-in-out infinite;
+}
+@keyframes push-prompt-pulse {
+  0%, 100% { transform: scale(1);    box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 0 rgba(220, 38, 38, .35); }
+  50%      { transform: scale(1.14); box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 7px rgba(220, 38, 38, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .push-prompt__badge { animation: none; }
+}
+.push-prompt__text { flex: 1; min-width: 0; }
+.push-prompt__text strong { display: block; color: var(--text-primary); font-size: .95rem; margin-bottom: 2px; }
+.push-prompt__hint { color: var(--text-muted); font-size: .8rem; line-height: 1.4; }
+.push-prompt__error { color: var(--danger, #b91c1c); font-size: .78rem; margin-top: 4px; }
+.push-prompt__actions { display: flex; gap: 8px; flex: 0 0 auto; }
+
+/* Phone: wrap so the actions stack cleanly instead of fighting the preview. */
+@media (max-width: 599.98px) {
+  .push-prompt { flex-wrap: wrap; }
+  .push-prompt__text { flex-basis: calc(100% - 60px); }
+  .push-prompt__actions { width: 100%; justify-content: flex-end; }
+}
+
 .hm-main { padding: 20px 24px; min-width: 0; }
 .hm-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .hm-head__title { font-family: var(--font-display, serif); font-size: 1.6rem; font-weight: 700; margin: 0; }
