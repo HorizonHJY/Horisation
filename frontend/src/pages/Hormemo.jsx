@@ -1,243 +1,284 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '../App'
 import { api } from '../api'
 import HandLoader from '../components/HandLoader'
 
 const TYPES     = ['general', 'todo', 'reminder', 'idea']
 const PRIORITIES = ['low', 'normal', 'high']
-const FILTERS   = ['active', 'completed', 'all']
 
-const PRIORITY_COLORS = { high: 'danger', normal: 'primary', low: 'secondary' }
-const TYPE_ICONS      = { general: 'fa-circle', todo: 'fa-check-square', reminder: 'fa-bell', idea: 'fa-lightbulb' }
+const PRIORITY_COLOR = { high: 'high', normal: 'normal', low: 'low' }
+const TYPE_ICON = { general: 'fa-circle', todo: 'fa-check-square', reminder: 'fa-bell', idea: 'fa-lightbulb' }
+
+// Left rail: the calendar views the backend already answers natively (today /
+// tomorrow / week / planned / inbox / completed), plus each user list.
+const SMART_VIEWS = [
+  { key: 'inbox',     icon: 'fa-inbox',       label: 'Inbox' },
+  { key: 'today',     icon: 'fa-sun',         label: 'Today' },
+  { key: 'tomorrow',  icon: 'fa-calendar-day',label: 'Tomorrow' },
+  { key: 'week',      icon: 'fa-calendar-week',label: 'This Week' },
+  { key: 'planned',   icon: 'fa-calendar',    label: 'Planned' },
+  { key: 'completed', icon: 'fa-check-circle',label: 'Completed' },
+]
+
+function fmtDue(d) {
+  if (!d) return null
+  const today = new Date(); today.setHours(0,0,0,0)
+  const todayISO = today.toISOString().slice(0,10)
+  if (d < todayISO) return { text: d.slice(5), overdue: true }
+  if (d === todayISO) return { text: 'Today', overdue: false }
+  const tmr = new Date(today); tmr.setDate(tmr.getDate()+1)
+  if (d === tmr.toISOString().slice(0,10)) return { text: 'Tomorrow', overdue: false }
+  return { text: d.slice(5), overdue: false }
+}
 
 export default function Hormemo() {
   const { user } = useAuth()
   const [memos, setMemos]     = useState([])
   const [stats, setStats]     = useState(null)
-  const [filter, setFilter]   = useState('active')
+  const [lists, setLists]     = useState([])
+  // view: one of SMART_VIEWS keys, or null when a project/list is selected
+  const [view, setView]       = useState('inbox')
+  const [listId, setListId]   = useState(null)   // null = not filtering by list
   const [loading, setLoading] = useState(true)
-  const [editing, setEditing] = useState(null)   // memo being edited
-  const [form, setForm]       = useState({ content: '', type: 'general', priority: 'normal' })
+  const [editing, setEditing] = useState(null)
+  const [form, setForm]       = useState({ content: '', type: 'todo', priority: 'normal' })
   const [adding, setAdding]   = useState(false)
   const [toast, setToast]     = useState(null)
 
   const showToast = (msg, type = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 2500)
+    setToast({ msg, type }); setTimeout(() => setToast(null), 2500)
   }
 
-  const loadMemos = async (status) => {
+  const loadMemos = async () => {
     setLoading(true)
-    const params = status && status !== 'all' ? `?status=${status}` : ''
-    const d = await api.get(`/api/memos/${params}`)
-    if (d.ok) setMemos(d.memos)
+    const params = new URLSearchParams()
+    if (listId !== null) params.set('list_id', listId)
+    else if (view) params.set('view', view)
+    const d = await api.get('/api/memos/?' + params.toString())
+    if (d.ok) setMemos(d.memos || [])
     setLoading(false)
   }
+  const loadStats = async () => { const d = await api.get('/api/memos/statistics'); if (d.ok) setStats(d.statistics) }
+  const loadLists = async () => { const d = await api.get('/api/memos/lists'); if (d.ok) setLists(d.lists || []) }
 
-  const loadStats = async () => {
-    const d = await api.get('/api/memos/statistics')
-    if (d.ok) setStats(d.statistics)
-  }
-
-  useEffect(() => { loadMemos(filter); loadStats() }, [filter])
+  useEffect(() => { loadMemos(); loadStats(); loadLists() }, [view, listId])
 
   const createMemo = async () => {
     if (!form.content.trim()) { showToast('Content is required.', 'danger'); return }
     setAdding(true)
-    const d = await api.post('/api/memos/', form)
-    if (d.ok) {
-      setForm({ content: '', type: 'general', priority: 'normal' })
-      showToast('Memo added!')
-      loadMemos(filter)
-      loadStats()
-    } else {
-      showToast(d.error, 'danger')
-    }
+    const payload = { content: form.content.trim(), type: form.type, priority: form.priority }
+    if (listId !== null) payload.list_id = listId
+    const d = await api.post('/api/memos/', payload)
+    if (d.ok) { setForm({ content: '', type: 'todo', priority: 'normal' }); showToast('Memo added!'); loadMemos(); loadStats() }
+    else showToast(d.error, 'danger')
     setAdding(false)
   }
-
-  const completeMemo = async (id) => {
-    await api.post(`/api/memos/${id}/complete`)
-    showToast('Marked as completed!')
-    loadMemos(filter)
-    loadStats()
+  const toggleComplete = async (m) => {
+    if (m.status === 'completed') { await api.put('/api/memos/'+m.id, { status: 'active' }) }
+    else await api.post('/api/memos/'+m.id+'/complete', {})
+    loadMemos(); loadStats()
   }
-
-  const deleteMemo = async (id) => {
-    await api.delete(`/api/memos/${id}`)
-    showToast('Memo deleted.')
-    loadMemos(filter)
-    loadStats()
-  }
-
+  const deleteMemo = async (id) => { await api.delete('/api/memos/'+id); showToast('Memo deleted.'); loadMemos(); loadStats() }
   const saveEdit = async () => {
     if (!editing) return
-    await api.put(`/api/memos/${editing.id}`, { content: editing.content, priority: editing.priority })
-    showToast('Memo updated.')
-    setEditing(null)
-    loadMemos(filter)
+    await api.put('/api/memos/'+editing.id, { content: editing.content, priority: editing.priority })
+    showToast('Memo updated.'); setEditing(null); loadMemos()
   }
+
+  const selectView = (v) => { setView(v); setListId(null) }
+  const selectList = (id) => { setListId(id); setView(null) }
+
+  const [newList, setNewList]           = useState('')
+  const [creatingList, setCreatingList] = useState(false)
+  const createList = async () => {
+    const name = newList.trim()
+    if (!name) return
+    setCreatingList(true)
+    const d = await api.post('/api/memos/lists', { name })
+    setCreatingList(false)
+    if (d.ok) {
+      setNewList('')
+      setLists(ls => [...ls, d.list])
+      selectList(d.list.id)
+    } else {
+      showToast(d.error || 'Could not create list', 'danger')
+    }
+  }
+  const renameList = async (l) => {
+    const name = (window.prompt('Rename list', l.name) || '').trim()
+    if (!name || name === l.name) return
+    const d = await api.put('/api/memos/lists/' + l.id, { name })
+    if (d.ok) setLists(ls => ls.map(x => x.id === l.id ? { ...x, name } : x))
+    else showToast(d.error || 'Could not rename', 'danger')
+  }
+  const removeList = async (l) => {
+    if (!window.confirm(`Delete list “${l.name}”? Its memos move to Inbox.`)) return
+    const d = await api.delete('/api/memos/lists/' + l.id)
+    if (d.ok) {
+      setLists(ls => ls.filter(x => x.id !== l.id))
+      if (listId === l.id) selectView('inbox')
+      loadMemos()
+    } else {
+      showToast(d.error || 'Could not delete', 'danger')
+    }
+  }
+
+  const heading = useMemo(() => {
+    if (listId !== null) { const l = lists.find(x => x.id === listId); return l?.name || 'List' }
+    const v = SMART_VIEWS.find(x => x.key === view); return v?.label || 'Memos'
+  }, [view, listId, lists])
+
+  const activeCount = stats?.status_stats?.active ?? 0
+  const doneCount   = stats?.status_stats?.completed ?? 0
 
   return (
     <>
-      {/* Toast */}
-      {toast && (
-        <div className={`alert alert-${toast.type} app-toast`} role="alert" aria-live="assertive">
-          {toast.msg}
-        </div>
-      )}
+      {toast && <div className={`alert alert-${toast.type} app-toast`} role="alert" aria-live="assertive">{toast.msg}</div>}
 
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <div>
-          <h4 className="fw-bold mb-0">{user?.display_name}'s Memo</h4>
-        </div>
-        <button className="btn btn-sm btn-outline-secondary" onClick={() => { loadMemos(filter); loadStats() }}>
-          <i className="fas fa-sync-alt me-1" aria-hidden="true" />Refresh
-        </button>
-      </div>
-
-      {/* Stats */}
-      {stats && (
-        <div className="row g-3 mb-4">
-          {[
-            ['Total',     stats.total_memos,                          'fa-clipboard',     'primary'],
-            ['Active',    stats.status_stats?.active ?? 0,            'fa-spinner',       'warning'],
-            ['Completed', stats.status_stats?.completed ?? 0,         'fa-check-circle',  'success'],
-            ['High Pri',  stats.priority_stats?.high ?? 0,            'fa-exclamation',   'danger'],
-          ].map(([label, val, icon, color]) => (
-            <div key={label} className="col-6 col-md-3">
-              <div className="stat-card">
-                <i className={`fas ${icon} text-${color} mb-1`} style={{ fontSize: '1.2rem' }} />
-                <div className="stat-number">{val}</div>
-                <div className="stat-label">{label}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="row g-4">
-        {/* Add memo — on a phone the list is more useful than the compose,
-            so the compose moves below. On md+ it goes back to the left. */}
-        <div className="col-12 col-md-4 order-last order-md-first">
-          <div className="card p-3">
-            <h6 className="fw-semibold mb-3">Add Memo</h6>
-            <textarea
-              className="form-control mb-2"
-              rows={3}
-              placeholder="What's on your mind?"
-              value={form.content}
-              onChange={e => setForm(f => ({ ...f, content: e.target.value }))}
-            />
-            <div className="row g-2 mb-3">
-              <div className="col-6">
-                <label className="form-label small text-muted mb-1" htmlFor="memo-type">Type</label>
-                <select id="memo-type" className="form-select form-select-sm" value={form.type}
-                        onChange={e => setForm(f => ({ ...f, type: e.target.value }))}>
-                  {TYPES.map(t => <option key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</option>)}
-                </select>
-              </div>
-              <div className="col-6">
-                <label className="form-label small text-muted mb-1" htmlFor="memo-pri">Priority</label>
-                <select id="memo-pri" className="form-select form-select-sm" value={form.priority}
-                        onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}>
-                  {PRIORITIES.map(p => <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>)}
-                </select>
-              </div>
-            </div>
-            <button className="btn btn-primary w-100" onClick={createMemo} disabled={adding}>
-              {adding ? <span className="spinner-border spinner-border-sm" /> : <><i className="fas fa-plus me-2" />Add</>}
+      <div className="hm-shell">
+        {/* ── Left rail ─────────────────────────────────────────── */}
+        <aside className="hm-rail" aria-label="Memo views">
+          <div className="hm-rail__brand">
+            <span className="hm-rail__title">Memo</span>
+            <button className="hm-rail__refresh" onClick={() => { loadMemos(); loadStats(); loadLists() }} aria-label="Refresh">
+              <i className="fas fa-sync-alt" />
             </button>
           </div>
-        </div>
 
-        {/* Memo list */}
-        <div className="col-12 col-md-8 order-first order-md-last">
-          {/* Filter tabs */}
-          <div className="d-flex gap-2 mb-3">
-            {FILTERS.map(f => (
-              <button
-                key={f}
-                className={`btn btn-sm ${filter === f ? 'btn-primary' : 'btn-outline-secondary'}`}
-                onClick={() => setFilter(f)}
-              >
-                {f.charAt(0).toUpperCase() + f.slice(1)}
-              </button>
-            ))}
+          <nav className="hm-nav">
+            <div className="hm-nav__group">
+              {SMART_VIEWS.map(v => (
+                <button key={v.key}
+                  className={`hm-nav__item ${view === v.key && listId === null ? 'is-active' : ''}`}
+                  onClick={() => selectView(v.key)}>
+                  <i className={`fas ${v.icon}`} aria-hidden="true" />
+                  <span>{v.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="hm-nav__group">
+              <div className="hm-nav__group-label">Projects</div>
+              {lists.map(l => (
+                <div key={l.id} className="hm-nav__row">
+                  <button
+                    className={`hm-nav__item hm-nav__item--project ${listId === l.id ? 'is-active' : ''}`}
+                    onClick={() => selectList(l.id)}>
+                    <span className="hm-nav__dot" style={{ background: l.color || 'var(--accent)' }} />
+                    <span>{l.name}</span>
+                  </button>
+                  <div className="hm-nav__row-acts">
+                    <button className="hm-nav__row-act" title="Rename" aria-label={`Rename ${l.name}`}
+                            onClick={() => renameList(l)}><i className="fas fa-pen" /></button>
+                    <button className="hm-nav__row-act" title="Delete" aria-label={`Delete ${l.name}`}
+                            onClick={() => removeList(l)}><i className="fas fa-trash" /></button>
+                  </div>
+                </div>
+              ))}
+              <form className="hm-nav__new" onSubmit={e => { e.preventDefault(); createList() }}>
+                <input
+                  className="hm-nav__new-input"
+                  value={newList}
+                  onChange={e => setNewList(e.target.value)}
+                  placeholder="New project…"
+                  aria-label="New project name" />
+                <button type="submit" className="hm-nav__new-btn"
+                        disabled={creatingList || !newList.trim()}
+                        aria-label="Create project">
+                  <i className="fas fa-plus" />
+                </button>
+              </form>
+            </div>
+          </nav>
+        </aside>
+
+        {/* ── Main pane ────────────────────────────────────────── */}
+        <section className="hm-main">
+          {/* Header + summary */}
+          <header className="hm-head">
+            <h1 className="hm-head__title">{heading}</h1>
+            <div className="hm-summary">
+              <span className="hm-summary__item"><strong>{activeCount}</strong> active</span>
+              <span className="hm-summary__item"><strong>{doneCount}</strong> done</span>
+            </div>
+          </header>
+
+          {/* Add row */}
+          <div className="hm-add">
+            <button className="hm-add__circle" onClick={createMemo} disabled={adding} aria-label="Add memo">
+              <i className="fas fa-plus" />
+            </button>
+            <input
+              className="hm-add__input"
+              value={form.content}
+              onChange={e => setForm(f => ({ ...f, content: e.target.value }))}
+              onKeyDown={e => { if (e.key === 'Enter') createMemo() }}
+              placeholder="Add a task…"
+            />
+            <select className="hm-add__sel" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} aria-label="Type">
+              {TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+            <select className="hm-add__sel" value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))} aria-label="Priority">
+              {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
+            </select>
           </div>
 
+          {/* List */}
           {loading ? (
             <div className="text-center p-5"><HandLoader /></div>
           ) : memos.length === 0 ? (
-            <div className="card text-center p-5 text-muted">
-              <i className="fas fa-inbox mb-2" style={{ fontSize: '2rem', opacity: .3 }} />
-              <div>No memos yet. Add one!</div>
+            <div className="hm-empty">
+              <i className="fas fa-inbox" />
+              <div>No memos here.</div>
             </div>
           ) : (
-            <div className="d-flex flex-column gap-2">
-              {memos.map(m => (
-                <div
-                  key={m.id}
-                  className={`card p-3 ${m.status === 'completed' ? 'opacity-65' : ''}`}
-                  style={{ borderLeft: `4px solid var(--bs-${PRIORITY_COLORS[m.priority] ?? 'secondary'})` }}
-                >
-                  {editing?.id === m.id ? (
-                    <>
-                      <textarea
-                        className="form-control form-control-sm mb-2"
-                        rows={2}
-                        value={editing.content}
-                        onChange={e => setEditing(ed => ({ ...ed, content: e.target.value }))}
-                      />
-                      <div className="d-flex gap-2 align-items-center">
-                        <select
-                          className="form-select form-select-sm w-auto"
-                          value={editing.priority}
-                          onChange={e => setEditing(ed => ({ ...ed, priority: e.target.value }))}
-                        >
+            <ul className="hm-list">
+              {memos.map(m => {
+                const due = fmtDue(m.due_date)
+                const done = m.status === 'completed'
+                return (
+                  <li key={m.id} className={`hm-task ${done ? 'is-done' : ''}`}>
+                    <button
+                      className={`hm-task__check ${done ? 'is-done' : ''}`}
+                      onClick={() => toggleComplete(m)}
+                      aria-label={done ? 'Mark active' : 'Complete'}>
+                      <i className="fas fa-check" />
+                    </button>
+
+                    {editing?.id === m.id ? (
+                      <div className="hm-task__edit">
+                        <input className="form-control form-control-sm" value={editing.content} onChange={e => setEditing(ed => ({ ...ed, content: e.target.value }))} />
+                        <select className="form-select form-select-sm" value={editing.priority} onChange={e => setEditing(ed => ({ ...ed, priority: e.target.value }))}>
                           {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
                         </select>
                         <button className="btn btn-success btn-sm" onClick={saveEdit}>Save</button>
                         <button className="btn btn-outline-secondary btn-sm" onClick={() => setEditing(null)}>Cancel</button>
                       </div>
-                    </>
-                  ) : (
-                    <div className="memo-row">
-                      <div className="memo-row__body">
-                        <div className="d-flex align-items-center gap-2 mb-1">
-                          <i className={`fas ${TYPE_ICONS[m.type] ?? 'fa-circle'} text-muted`} style={{ fontSize: '.75rem' }} />
-                          <span
-                            className={`badge bg-${PRIORITY_COLORS[m.priority]}-subtle text-${PRIORITY_COLORS[m.priority]}`}
-                            style={{ fontSize: '.65rem' }}
-                          >
-                            {m.priority}
+                    ) : (
+                      <>
+                        <span className="hm-task__content">{m.content}</span>
+                        <span className={`hm-task__type hm-task__type--${m.type}`}>{m.type}</span>
+                        {due && (
+                          <span className={`hm-task__due ${due.overdue ? 'is-overdue' : ''}`}>
+                            <i className="fas fa-calendar-alt" /> {due.text}
                           </span>
-                          <span className="text-muted" style={{ fontSize: '.72rem' }}>{m.type}</span>
-                        </div>
-                        <p className={`mb-0 ${m.status === 'completed' ? 'text-decoration-line-through text-muted' : ''}`}>
-                          {m.content}
-                        </p>
-                      </div>
-                      <div className="memo-row__acts">
-                        {m.status !== 'completed' && (
-                          <button className="btn btn-sm btn-outline-success memo-row__btn" title="Complete" onClick={() => completeMemo(m.id)}>
-                            <i className="fas fa-check" /><span className="memo-row__word d-none d-md-inline"> Done</span>
-                          </button>
                         )}
-                        <button className="btn btn-sm btn-outline-secondary memo-row__btn" title="Edit" onClick={() => setEditing({ ...m })}>
-                          <i className="fas fa-edit" /><span className="memo-row__word d-none d-md-inline"> Edit</span>
-                        </button>
-                        <button className="btn btn-sm btn-outline-danger memo-row__btn" title="Delete" onClick={() => deleteMemo(m.id)}>
-                          <i className="fas fa-trash" /><span className="memo-row__word d-none d-md-inline"> Delete</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+                        <div className="hm-task__actions">
+                          <button className="hm-task__act" onClick={() => setEditing({ ...m })} aria-label="Edit">
+                            <i className="fas fa-edit" />
+                          </button>
+                          <button className="hm-task__act" onClick={() => deleteMemo(m.id)} aria-label="Delete">
+                            <i className="fas fa-trash" />
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
           )}
-        </div>
+        </section>
       </div>
     </>
   )

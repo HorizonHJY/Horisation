@@ -6882,3 +6882,140 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 
 .market-card__funnel { font-size: var(--text-xs); color: var(--text-muted); margin-top: 4px; }
+
+
+/* ── Hormemo: Todoist-style two-pane ─────────────────────────────────── */
+.hm-shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 0;
+  min-height: 70vh;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.hm-rail {
+  border-right: 1px solid var(--border-soft);
+  padding: 16px 12px;
+  background: var(--bg-page, var(--bg-surface));
+}
+.hm-rail__brand { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 12px; }
+.hm-rail__title { font-family: var(--font-display, serif); font-weight: 700; font-size: 1.2rem; }
+.hm-rail__refresh { border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 4px; }
+.hm-rail__refresh:hover { color: var(--accent); }
+
+.hm-nav { display: flex; flex-direction: column; gap: 18px; }
+.hm-nav__group { display: flex; flex-direction: column; gap: 2px; }
+.hm-nav__group-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); padding: 0 8px 6px; }
+.hm-nav__item {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; text-align: left;
+  padding: 8px 10px; border: 0; border-radius: 8px;
+  background: none; color: var(--text-primary); font-size: .92rem; cursor: pointer;
+}
+.hm-nav__item i { width: 16px; text-align: center; color: var(--text-muted); font-size: .85rem; }
+.hm-nav__item:hover { background: var(--bg-subtle, var(--border-soft)); }
+.hm-nav__item.is-active { background: var(--accent-soft); color: var(--accent-solid, var(--accent)); font-weight: 600; }
+.hm-nav__item.is-active i { color: var(--accent-solid, var(--accent)); }
+.hm-nav__dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+
+/* Each project is a row (button + hover actions), not just a button, so the
+   rename/delete controls have a predictable hit target. */
+.hm-nav__row { position: relative; display: flex; align-items: center; }
+.hm-nav__row > .hm-nav__item--project { flex: 1; min-width: 0; padding-right: 48px; }
+.hm-nav__row-acts {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  display: flex; gap: 2px; opacity: 0; transition: opacity .15s;
+}
+.hm-nav__row:hover .hm-nav__row-acts,
+.hm-nav__row:focus-within .hm-nav__row-acts { opacity: 1; }
+.hm-nav__row-act {
+  border: 0; background: none; color: var(--text-muted); cursor: pointer;
+  padding: 4px 6px; border-radius: 6px; font-size: .75rem;
+}
+.hm-nav__row-act:hover { color: var(--text-primary); background: var(--border-soft); }
+
+.hm-nav__new { display: flex; gap: 6px; padding: 6px 4px 0; }
+.hm-nav__new-input {
+  flex: 1; min-width: 0;
+  border: 1px dashed var(--border-medium); background: transparent;
+  border-radius: 8px; padding: 6px 10px; color: var(--text-primary);
+  font-size: .85rem;
+}
+.hm-nav__new-input:focus {
+  outline: none; border-style: solid; border-color: var(--accent);
+  background: var(--bg-surface);
+}
+.hm-nav__new-btn {
+  border: 0; background: none; color: var(--text-muted); cursor: pointer;
+  padding: 4px 8px; border-radius: 6px; font-size: .85rem;
+}
+.hm-nav__new-btn:not(:disabled):hover { color: var(--accent); background: var(--border-soft); }
+.hm-nav__new-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+.hm-main { padding: 20px 24px; min-width: 0; }
+.hm-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.hm-head__title { font-family: var(--font-display, serif); font-size: 1.6rem; font-weight: 700; margin: 0; }
+.hm-summary { display: flex; gap: 16px; color: var(--text-muted); font-size: .85rem; }
+.hm-summary__item strong { color: var(--text-primary); }
+
+.hm-add { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.hm-add__circle {
+  width: 30px; height: 30px; border-radius: 50%; flex: 0 0 auto;
+  border: 0; background: var(--accent); color: #fff; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.hm-add__circle:disabled { opacity: .5; }
+.hm-add__input { flex: 1; min-width: 0; border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px 12px; background: var(--bg-surface); color: var(--text-primary); }
+.hm-add__input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.hm-add__sel { border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px 6px; background: var(--bg-surface); color: var(--text-primary); }
+
+.hm-list { list-style: none; margin: 0; padding: 0; }
+.hm-task {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 8px;
+}
+.hm-task:hover { background: var(--bg-subtle, var(--border-soft)); }
+.hm-task__check {
+  width: 22px; height: 22px; border-radius: 50%; flex: 0 0 auto;
+  border: 2px solid var(--border-medium); background: none; color: transparent;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: .7rem;
+}
+.hm-task__check:hover { border-color: var(--accent); }
+.hm-task__check.is-done { background: var(--accent); border-color: var(--accent); color: #fff; }
+.hm-task__content { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.hm-task.is-done .hm-task__content { text-decoration: line-through; color: var(--text-muted); }
+.hm-task__type { font-size: .68rem; text-transform: uppercase; color: var(--text-muted); padding: 2px 8px; border: 1px solid var(--border-soft); border-radius: 999px; flex: 0 0 auto; }
+.hm-task__due { font-size: .78rem; color: var(--text-muted); flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
+.hm-task__due.is-overdue { color: var(--danger, #b91c1c); }
+.hm-task__actions { display: flex; gap: 4px; flex: 0 0 auto; opacity: 0; transition: opacity .15s; }
+.hm-task:hover .hm-task__actions, .hm-task:focus-within .hm-task__actions { opacity: 1; }
+.hm-task__act { border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+.hm-task__act:hover { color: var(--text-primary); background: var(--border-soft); }
+.hm-task__edit { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.hm-task__edit input { flex: 1; min-width: 0; }
+
+.hm-empty { text-align: center; padding: 48px 0; color: var(--text-muted); }
+.hm-empty i { font-size: 2rem; opacity: .3; display: block; margin-bottom: 8px; }
+
+/* iPad / narrow-desktop: the 240px app sidebar + this page's rail leave the
+   list too narrow. Collapse to stacked (rail becomes a horizontal chip row). */
+@media (max-width: 1023.98px) {
+  .hm-shell { grid-template-columns: minmax(0, 1fr); }
+  .hm-rail { border-right: 0; border-bottom: 1px solid var(--border-soft); padding: 10px 12px; }
+  .hm-rail__brand { display: none; }
+  .hm-nav { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+  .hm-nav__group { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .hm-nav__group-label { width: 100%; padding: 0; }
+  .hm-nav__item { width: auto; padding: 6px 10px; border: 1px solid var(--border-soft); }
+  .hm-main { padding: 16px; }
+  .hm-task__actions { opacity: 1; }
+}
+
+@media (max-width: 600px) {
+  .hm-add { flex-wrap: wrap; }
+  .hm-add__sel { flex: 1; min-width: 0; }
+  .hm-task__type { display: none; }
+}
