@@ -31,16 +31,28 @@ export default function PushPromptBanner() {
   useEffect(() => {
     let alive = true
     async function check() {
-      if (!user) return
-      if (!pushSupported()) return
-      if (pushPermission() !== 'default') return         // already granted or denied
+      const why = (reason) => {
+        // eslint-disable-next-line no-console
+        if (typeof window !== 'undefined' && window.__ARCHBAY_PUSH_DEBUG) console.log('[push-banner] not showing:', reason)
+      }
+      if (!user) return why('no user')
+      if (!pushSupported()) return why('Push API unsupported')
+
+      // 'denied' is a dead end — the browser will refuse to reprompt from
+      // code, so the banner can't help. 'default' and 'granted' both mean
+      // we might be able to subscribe (granted can happen when the user
+      // disabled Arch Bay's subscription from Profile; the permission
+      // itself is still open, we just lost the PushSubscription).
+      if (pushPermission() === 'denied') return why('permission denied')
 
       const snoozedUntil = parseInt(localStorage.getItem(SNOOZE_KEY) || '0', 10)
-      if (snoozedUntil && Date.now() < snoozedUntil) return
+      if (snoozedUntil && Date.now() < snoozedUntil) {
+        return why(`snoozed until ${new Date(snoozedUntil).toLocaleString()}`)
+      }
 
       const sub = await currentSubscription()
       if (!alive) return
-      if (sub) return                                     // somehow already subscribed
+      if (sub) return why('already subscribed')
       setShown(true)
     }
     check()
