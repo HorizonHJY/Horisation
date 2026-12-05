@@ -103,10 +103,6 @@ export default function PushPromptBanner() {
 
       <div className="push-prompt__text">
         <strong>开启好友消息提醒</strong>
-        <div className="push-prompt__hint">
-          好友给你发消息时,Arch Bay 的图标上会出现一个像这样的小红点告诉你有未读,
-          不会弹出一个个通知气泡打扰你。
-        </div>
         {error && <div className="push-prompt__error">{error}</div>}
       </div>
 
