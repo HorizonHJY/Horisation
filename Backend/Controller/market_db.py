@@ -210,6 +210,9 @@ class Category(Base):
 
 
 class Memo(Base):
+    """A memo is a task. The name stayed for backward compatibility with
+    existing callers and the stored table; the data model is task-shaped.
+    """
     __tablename__ = 'memos'
 
     id           = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -219,12 +222,35 @@ class Memo(Base):
     priority     = Column(String(20), nullable=False, default='normal')
     status       = Column(String(20), nullable=False, default='active')
     tags         = Column(Text, nullable=False, default='[]')   # JSON list
+    # due_date is an ISO date string (YYYY-MM-DD). Kept as text so existing
+    # rows without a value remain readable; business layer normalises on write.
     due_date     = Column(String(50), nullable=True)
+    # Project / list the task belongs to. Null means "Inbox" (the default
+    # dumping ground, same idea as TickTick). list_id joins MemoList.id;
+    # list_name is a denormalised cache so the list view does not need a join
+    # on every read.
+    list_id      = Column(String(36), nullable=True, index=True)
+    list_name    = Column(String(120), nullable=True)
     completed_at = Column(DateTime, nullable=True)
     created_at   = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     updated_at   = Column(DateTime, nullable=False,
                           default=lambda: datetime.now(timezone.utc),
                           onupdate=lambda: datetime.now(timezone.utc))
+
+
+class MemoList(Base):
+    """A user-owned project that groups memos. Fixed time views (today,
+    tomorrow, planned, calendar, completed) live in the view layer, not
+    here; MemoList rows are the custom ones a user creates.
+    """
+    __tablename__ = 'memo_lists'
+
+    id         = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    username   = Column(String(100), nullable=False, index=True)
+    name       = Column(String(120), nullable=False)
+    color      = Column(String(16), nullable=False, default='#6b7280')  # hex tint
+    sort_order = Column(Integer,    nullable=False, default=0)
+    created_at = Column(DateTime,   nullable=False, default=lambda: datetime.now(timezone.utc))
 
 
 # ── Init ──────────────────────────────────────────────────────────────────────
@@ -265,6 +291,11 @@ def _migrate_columns():
 
         "ALTER TABLE user ADD COLUMN fx_qualified INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE user ADD COLUMN bio TEXT DEFAULT ''",
+
+        # Memo → Task upgrade. list_id/list_name slot each memo into a
+        # user-created project; null means Inbox (no list).
+        "ALTER TABLE memos ADD COLUMN list_id TEXT",
+        "ALTER TABLE memos ADD COLUMN list_name TEXT",
     ]
     with Session() as s:
         for stmt in stmts:
@@ -1427,6 +1458,8 @@ def _memo_to_dict(memo: Memo) -> dict:
         'status':       memo.status,
         'tags':         json.loads(memo.tags),
         'due_date':     memo.due_date,
+        'list_id':      memo.list_id,
+        'list_name':    memo.list_name,
         'completed_at': memo.completed_at.isoformat() if memo.completed_at else None,
         'created_at':   memo.created_at.isoformat(),
         'updated_at':   memo.updated_at.isoformat(),
@@ -1434,8 +1467,15 @@ def _memo_to_dict(memo: Memo) -> dict:
 
 
 def get_memos(username: str, status: str = None, memo_type: str = None,
-              priority: str = None, limit: int = 50, offset: int = 0) -> tuple:
-    """Return (list_of_dicts, total_count) for the user's memos."""
+              priority: str = None, view: str = None, list_id: str = None,
+              limit: int = 500, offset: int = 0) -> tuple:
+    """Return (list_of_dicts, total_count) for the user's memos.
+
+    view: one of {today, tomorrow, week, planned, inbox} — overrides the
+          loose status/priority filters with a calendar-based cut.
+    list_id: restrict to memos in that user list (null = "inbox").
+    """
+    from datetime import date as _date, timedelta as _td
     with Session() as s:
         q = s.query(Memo).filter_by(username=username)
         if status:
@@ -1444,15 +1484,47 @@ def get_memos(username: str, status: str = None, memo_type: str = None,
             q = q.filter_by(type=memo_type)
         if priority:
             q = q.filter_by(priority=priority)
-        q = q.order_by(Memo.created_at.desc())
+        if list_id is not None:
+            if list_id == '':
+                q = q.filter(Memo.list_id.is_(None))
+            else:
+                q = q.filter(Memo.list_id == list_id)
+        if view:
+            today = _date.today().isoformat()
+            tomorrow = (_date.today() + _td(days=1)).isoformat()
+            week_end = (_date.today() + _td(days=7)).isoformat()
+            if view == 'today':
+                q = q.filter(Memo.due_date <= today, Memo.status != 'completed')
+            elif view == 'tomorrow':
+                q = q.filter(Memo.due_date == tomorrow, Memo.status != 'completed')
+            elif view == 'week':
+                q = q.filter(Memo.due_date.isnot(None),
+                             Memo.due_date <= week_end,
+                             Memo.status != 'completed')
+            elif view == 'planned':
+                q = q.filter(Memo.due_date.isnot(None), Memo.status != 'completed')
+            elif view == 'completed':
+                q = q.filter_by(status='completed')
+            elif view == 'inbox':
+                q = q.filter(Memo.list_id.is_(None), Memo.status != 'completed')
+        q = q.order_by(Memo.due_date.asc().nullslast(), Memo.created_at.desc())
         total = q.count()
         rows  = q.offset(offset).limit(limit).all()
         return [_memo_to_dict(r) for r in rows], total
 
 
 def create_memo(username: str, content: str, memo_type: str = 'general',
-                priority: str = 'normal', tags: list = None, due_date: str = None) -> str:
+                priority: str = 'normal', tags: list = None,
+                due_date: str = None, list_id: str = None) -> str:
     """Insert a memo row and return its id."""
+    list_name = None
+    if list_id:
+        with Session() as s:
+            row = s.query(MemoList).filter_by(id=list_id, username=username).first()
+            if row:
+                list_name = row.name
+            else:
+                list_id = None  # unknown list id becomes Inbox rather than a dangling pointer
     memo = Memo(
         id=str(uuid.uuid4()),
         username=username,
@@ -1461,6 +1533,8 @@ def create_memo(username: str, content: str, memo_type: str = 'general',
         priority=priority,
         tags=json.dumps(tags or []),
         due_date=due_date,
+        list_id=list_id,
+        list_name=list_name,
     )
     with Session() as s:
         s.add(memo)
@@ -1475,7 +1549,7 @@ def get_memo_by_id(memo_id: str, username: str) -> Optional[dict]:
 
 
 def update_memo(memo_id: str, username: str, **fields) -> bool:
-    allowed = {'content', 'priority', 'tags', 'due_date', 'status'}
+    allowed = {'content', 'priority', 'tags', 'due_date', 'status', 'list_id'}
     with Session() as s:
         row = s.query(Memo).filter_by(id=memo_id, username=username).first()
         if not row:
@@ -1485,10 +1559,81 @@ def update_memo(memo_id: str, username: str, **fields) -> bool:
                 continue
             if key == 'tags':
                 val = json.dumps(val) if isinstance(val, list) else val
+            if key == 'list_id':
+                # Resolving list_id also updates the denormalised name.
+                if val:
+                    lst = s.query(MemoList).filter_by(id=val, username=username).first()
+                    if lst:
+                        row.list_name = lst.name
+                    else:
+                        val = None
+                        row.list_name = None
+                else:
+                    row.list_name = None
             setattr(row, key, val)
         if fields.get('status') == 'completed' and row.completed_at is None:
             row.completed_at = datetime.now(timezone.utc)
         row.updated_at = datetime.now(timezone.utc)
+        s.commit()
+        return True
+
+
+# ── MemoList helpers ───────────────────────────────────────────────────
+
+def _list_to_dict(lst: 'MemoList') -> dict:
+    return {
+        'id':         lst.id,
+        'name':       lst.name,
+        'color':      lst.color,
+        'sort_order': lst.sort_order,
+        'created_at': lst.created_at.isoformat() if lst.created_at else None,
+    }
+
+
+def get_memo_lists(username: str) -> list:
+    with Session() as s:
+        rows = (s.query(MemoList)
+                 .filter_by(username=username)
+                 .order_by(MemoList.sort_order.asc(), MemoList.created_at.asc())
+                 .all())
+        return [_list_to_dict(r) for r in rows]
+
+
+def create_memo_list(username: str, name: str, color: str = '#6b7280') -> dict:
+    lst = MemoList(id=str(uuid.uuid4()), username=username, name=name, color=color)
+    with Session() as s:
+        s.add(lst)
+        s.commit()
+        return _list_to_dict(lst)
+
+
+def update_memo_list(list_id: str, username: str, **fields) -> bool:
+    allowed = {'name', 'color', 'sort_order'}
+    with Session() as s:
+        row = s.query(MemoList).filter_by(id=list_id, username=username).first()
+        if not row:
+            return False
+        for key, val in fields.items():
+            if key in allowed:
+                setattr(row, key, val)
+        s.commit()
+        # Keep the denormalised list_name on memos in sync.
+        if 'name' in fields:
+            s.query(Memo).filter_by(username=username, list_id=list_id).update(
+                {'list_name': fields['name']}, synchronize_session=False)
+            s.commit()
+        return True
+
+
+def delete_memo_list(list_id: str, username: str) -> bool:
+    """Deleting a list unassigns its memos (they fall back to Inbox)."""
+    with Session() as s:
+        row = s.query(MemoList).filter_by(id=list_id, username=username).first()
+        if not row:
+            return False
+        s.query(Memo).filter_by(username=username, list_id=list_id).update(
+            {'list_id': None, 'list_name': None}, synchronize_session=False)
+        s.delete(row)
         s.commit()
         return True
 
