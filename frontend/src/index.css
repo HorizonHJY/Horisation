@@ -2720,7 +2720,10 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fr-empty--pane > p { font-size: 1.02rem; color: var(--text-secondary); }
 
 /* chat pane */
-.fr-ph { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border-medium); }
+/* flex-wrap + min-width:0 keep the chat header from dictating the pane's
+   min-content width, which used to overflow on narrower desktops and
+   cascade into the message column collapsing to a single-character column. */
+.fr-ph { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border-medium); min-width: 0; }
 .fr-ph__who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .fr-ph__who > b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fr-back { display: none; border: 0; color: var(--text-secondary); padding: 4px 8px; }
@@ -2759,8 +2762,12 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fr-compose__in::placeholder { color: var(--text-muted); }
 .fr-compose__hint { padding: 0 16px 10px; font-size: .7rem; color: var(--text-muted); }
 
-/* phone: one pane at a time */
-@media (max-width: 767px) {
+/* Single-pane mode: used by phones and by tablet portrait (iPad Pro 11"
+   and smaller). The docked 240px sidebar plus a 340px rail leaves no room
+   for a usable chat pane until ~1024px of viewport. In that range we show
+   one pane at a time and reveal the chat with the same .is-chat state the
+   phone uses. */
+@media (max-width: 1023.98px) {
   .fr-page { padding: .75rem .75rem 1rem; }
   .fr-shell { display: block; height: auto; min-height: 0; border: 0; box-shadow: none; background: transparent; border-radius: 0; }
   .fr-rail { border-right: 0; background: var(--bg-surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg); }
