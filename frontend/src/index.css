@@ -26,6 +26,9 @@
      in daylight — see Doc/mobile_ux_principles.md. */
   --text-xs:        0.75rem;
 
+  /* Brand — the arch & sun favicon color; shared by sidebar/login logos. */
+  --brand-arch:     #304E42;
+
   /* Borders */
   --border-soft:    rgba(26, 26, 26, 0.06);
   --border-medium:  rgba(26, 26, 26, 0.12);
@@ -184,6 +187,7 @@ h1, h2, h3, h4, h5, h6,
   border-bottom: 1px solid var(--border-soft);
   color: var(--text-primary);
 }
+.sidebar .logo svg { color: var(--brand-arch); }
 .sidebar .logo i { color: var(--accent); margin-right: 8px; }
 .sidebar-collapse {
   margin-left: auto;
