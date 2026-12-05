@@ -81,6 +81,24 @@ def on_chat_send(data):
     socketio.emit('chat_message', sender_payload, room=f'user_{sender}')
     socketio.emit('chat_message', msg, room=f'user_{to_user}')
 
+    # Web Push: only when the recipient has no live socket here. In-tab
+    # users already get the message via the emit above; pushing again would
+    # just make the OS notification ring while they are reading the chat.
+    try:
+        recipient_online = any(u == to_user for u in _online.values())
+        if not recipient_online:
+            from Backend.Controller.push_controller import notify_push
+            preview = content if len(content) <= 80 else content[:77] + '...'
+            notify_push(to_user, {
+                'title': f'{sender} · Arch Bay',
+                'body':  preview,
+                'url':   f'/friends?with={sender}',
+                'tag':   f'chat-{sender}-{to_user}',
+            })
+    except Exception:
+        # Push is best-effort — a failure here must never stop the chat.
+        pass
+
 
 # ── Push helpers called from friends_controller ───────────────────────────────
 

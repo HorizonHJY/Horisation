@@ -4,6 +4,7 @@ import { useAuth } from '../App'
 import { api } from '../api'
 import { validatePassword } from '../utils'
 import Cat from '../components/CatArt'
+import PushToggle from '../components/PushToggle'
 
 // Keep this list in sync with Backend/Controller/auth_controller.py :: AVATAR_PRESETS
 // and the SVG files in public/avatars/.
@@ -583,6 +584,9 @@ export default function Profile() {
             </button>
           </form>
         </div>
+
+        {/* Desktop push notifications toggle (hidden when unsupported). */}
+        <PushToggle />
 
         {/* Change password — collapsed */}
         <div className='card p-4'>

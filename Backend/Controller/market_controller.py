@@ -633,6 +633,20 @@ def send_interest_route(listing_id):
     from .socketio_instance import socketio
     socketio.emit('chat_message', msg, room=f"user_{me}")
     socketio.emit('chat_message', msg, room=f"user_{listing['seller_username']}")
+
+    # Web Push to the seller — a buyer showing interest is exactly what the
+    # seller wants to know about even if they are not sitting on the app.
+    try:
+        from Backend.Controller.push_controller import notify_push
+        notify_push(listing['seller_username'], {
+            'title': f'{me} is interested',
+            'body':  listing.get('title') or 'New message about your listing',
+            'url':   f"/market/listings/{listing['id']}",
+            'tag':   f"market-interest-{listing['id']}",
+        })
+    except Exception:
+        pass
+
     return jsonify({'ok': True, 'message': msg,
                     'seller_username': listing['seller_username']}), 201
 
