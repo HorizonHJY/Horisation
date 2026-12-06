@@ -1392,7 +1392,7 @@ export default function Friends() {
               {interestDraft && (
                 <div className="fr-draft" role="group" aria-label="Attached listing">
                   <button type="button" className="fr-draft__link"
-                          onClick={() => navigate(`/market/listings/${interestDraft.listingId}`)}
+                          onClick={() => navigate(`/market/l/${interestDraft.listingId}`)}
                           aria-label={`Open listing ${interestDraft.title}`}>
                     {interestDraft.imageUrl
                       ? <img src={interestDraft.imageUrl} alt="" className="fr-draft__img" onError={e => { e.currentTarget.style.display = 'none' }} />
