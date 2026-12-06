@@ -390,9 +390,23 @@ function EditModal({ listing, onClose, onSave, categories }) {
 // Cover photo with a load placeholder: the image stays hidden until it has
 // actually decoded, so a slow first fetch shows a spinner instead of the
 // half-sized / mis-sized flash that a raw <img> leaves on dark cards.
-function ListingCover({ src, alt = '', sold = false }) {
+// `mask` is 'sold' | 'paused' | null: both draw the same rotated stamp over
+// the cover; paused is grey, sold stays the dark wash + red badge.
+function ListingCover({ src, alt = '', sold = false, mask = null }) {
   const [status, setStatus] = useState('loading') // loading | ok | error
-  if (!src) return <i className="fas fa-image placeholder-icon" aria-hidden="true" />
+  const kind = mask || (sold ? 'sold' : null)
+  const stamp = kind === 'sold' ? (
+    <span className="market-card__sold-overlay" aria-hidden="true">
+      <span className="market-card__sold-mark">Sold<span className="zh">已售出</span></span>
+    </span>
+  ) : kind === 'paused' ? (
+    <span className="market-card__sold-overlay" aria-hidden="true">
+      <span className="market-card__sold-mark market-card__sold-mark--paused">Paused<span className="zh">已下架</span></span>
+    </span>
+  ) : null
+  // No photo: the placeholder icon still gets the stamp, otherwise a sold or
+  // paused listing without pictures looked exactly like a live one.
+  if (!src) return <><i className="fas fa-image placeholder-icon" aria-hidden="true" />{stamp}</>
   return (
     <>
       {status !== 'ok' && (
@@ -413,11 +427,7 @@ function ListingCover({ src, alt = '', sold = false }) {
           style={{ visibility: status === 'ok' ? 'visible' : 'hidden' }}
         />
       )}
-      {sold && (
-        <span className="market-card__sold-overlay" aria-hidden="true">
-          <span className="market-card__sold-mark">Sold<span className="zh">已售出</span></span>
-        </span>
-      )}
+      {stamp}
     </>
   )
 }
@@ -426,6 +436,10 @@ function ListingCard({
   listing, currentUser, categoryLabel, isAdmin = false, funnel, showFunnel = false,
   onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onDetail,
   onReserve, onUnreserve, onPause, onUnpause,
+  // Multi-select (My Listings only). While `selectable`, the whole card is
+  // one toggle and the owner action row is hidden so a tap can't land on
+  // Delete by accident.
+  selectable = false, selected = false, onToggleSelect,
 }) {
   const isMine     = listing.seller_username === currentUser
   const canModerate = isAdmin && !isMine
@@ -433,20 +447,43 @@ function ListingCard({
   const isSold     = listing.status === 'sold'
   const isReserved = listing.status === 'reserved'
   const isPaused   = listing.status === 'paused'
+  // The paused wash is the seller's own "this is parked" cue. Browse never
+  // shows paused rows and strangers only ever get the placeholder sheet, so
+  // gating on isMine keeps it to My Listings without a separate prop.
+  const pausedMask = isPaused && isMine
+  const mask       = isSold ? 'sold' : pausedMask ? 'paused' : null
   const cat        = categoryLabel(listing.category)
 
   return (
-    <div className="market-card">
+    <div
+      className={`market-card${selectable ? ' market-card--selectable' : ''}${selected ? ' market-card--selected' : ''}`}
+      aria-selected={selectable ? selected : undefined}
+    >
+      {selectable && (
+        <label className="market-card__check" onClick={e => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggleSelect?.(listing)}
+            aria-label={`${selected ? 'Deselect' : 'Select'} ${listing.title}`}
+          />
+          <span className="market-card__check-box" aria-hidden="true">
+            {selected && <i className="fas fa-check" />}
+          </span>
+        </label>
+      )}
       {/* Image and title are ONE focusable control. They used to be divs with
           onClick, which left the grid with no keyboard path into any listing. */}
       <button
         type="button"
         className="market-card__open"
-        onClick={onDetail}
-        aria-label={`Open listing: ${listing.title}${isSold ? ' — sold' : ''}`}
+        onClick={selectable ? () => onToggleSelect?.(listing) : onDetail}
+        aria-label={selectable
+          ? `${selected ? 'Deselect' : 'Select'} ${listing.title}`
+          : `Open listing: ${listing.title}${isSold ? ' — sold' : pausedMask ? ' — paused' : ''}`}
       >
-        <span className={`market-card__img${isSold ? ' market-card__img--sold' : ''}`}>
-          <ListingCover src={firstImg} sold={isSold} />
+        <span className={`market-card__img${isSold ? ' market-card__img--sold' : ''}${pausedMask ? ' market-card__img--paused' : ''}`}>
+          <ListingCover src={firstImg} mask={mask} />
         </span>
         <span className="market-card__title" title={listing.title}>{listing.title}</span>
       </button>
@@ -494,7 +531,8 @@ function ListingCard({
       <button
         type="button"
         className="market-card__seller"
-        onClick={() => onSellerClick(listing.seller_username)}
+        onClick={selectable ? () => onToggleSelect?.(listing) : () => onSellerClick(listing.seller_username)}
+        tabIndex={selectable ? -1 : undefined}
         aria-label={`View listings from ${listing.seller_display || listing.seller_username}`}
       >
         <SellerAvatar
@@ -520,7 +558,7 @@ function ListingCard({
       </button>
 
       {/* Owner actions */}
-      {isMine && (
+      {isMine && !selectable && (
         <div className="market-card__action">
           {!isSold && (
             <>
@@ -751,6 +789,21 @@ function ListingDetailModal({
                     }}>
                       <span className="market-card__sold-mark market-card__sold-mark--detail">
                         Sold<span className="zh">已售出</span>
+                      </span>
+                    </div>
+                  )}
+                  {/* Only the seller reaches this sheet for a paused item
+                      (others got the placeholder above), so the mask here is
+                      always the owner's own cue. Grey, not the sold wash. */}
+                  {isPaused && (
+                    <div aria-hidden="true" style={{
+                      position: 'absolute', inset: 0, borderRadius: 'var(--radius-md)',
+                      background: 'rgba(120, 128, 140, 0.42)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      pointerEvents: 'none',
+                    }}>
+                      <span className="market-card__sold-mark market-card__sold-mark--detail market-card__sold-mark--paused">
+                        Paused<span className="zh">已下架</span>
                       </span>
                     </div>
                   )}
@@ -1627,6 +1680,14 @@ export default function Market() {
   const [deleting, setDeleting]       = useState(false)
   const [soldPicker, setSoldPicker]   = useState(null)
   const [soldSaving, setSoldSaving]   = useState(false)
+  // My Listings multi-select. `selectMode` flips the grid into toggle-only
+  // cards; `selectedIds` is the live set; `bulkBusy` names the in-flight
+  // action so the bar can disable its buttons; `pendingBulkDelete` opens the
+  // same confirm dialog single delete uses.
+  const [selectMode, setSelectMode]   = useState(false)
+  const [selectedIds, setSelectedIds] = useState(() => new Set())
+  const [bulkBusy, setBulkBusy]       = useState(null)
+  const [pendingBulkDelete, setPendingBulkDelete] = useState(false)
   const [highlightId, setHighlightId] = useState(null)
   // Bumped after any mutation so an open detail overlay re-fetches its listing.
   const [refreshTick, setRefreshTick] = useState(0)
@@ -2081,6 +2142,80 @@ export default function Market() {
     } else showToast(d.error || 'Could not relist the listing.', 'danger')
   }
 
+  // ── Multi-select + bulk actions (My Listings) ───────────────────────────────
+  function exitSelectMode() {
+    setSelectMode(false)
+    setSelectedIds(new Set())
+    setPendingBulkDelete(false)
+  }
+
+  // Leaving My Listings (tab change, log-out) drops the selection: a stale
+  // set of ids from a previous visit must never drive a bulk delete.
+  useEffect(() => { if (tab !== 'mylistings') exitSelectMode() }, [tab])
+
+  function toggleSelected(listing) {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      if (next.has(listing.id)) next.delete(listing.id)
+      else next.add(listing.id)
+      return next
+    })
+  }
+
+  const selectedListings = useMemo(
+    () => myListings.filter(l => selectedIds.has(l.id)), [myListings, selectedIds])
+  // Which of the selection each action would actually touch; the bar greys a
+  // button out when its count is zero. Mirrors the server's rules (active ->
+  // paused, paused -> active, reserved and sold are skipped) so the user sees
+  // the outcome before the round trip, and the server still has the final say.
+  const bulkCounts = useMemo(() => ({
+    pause:   selectedListings.filter(l => l.status === 'active').length,
+    unpause: selectedListings.filter(l => l.status === 'paused').length,
+    delete:  selectedListings.length,
+  }), [selectedListings])
+
+  const STATUS_WORD = { reserved: 'reserved', sold: 'sold', paused: 'paused', active: 'active', not_found: 'not yours' }
+  function bulkSummary(verb, doneCount, skipped) {
+    const noun = doneCount === 1 ? 'listing' : 'listings'
+    let msg = `${verb} ${doneCount} ${noun}`
+    if (skipped.length) {
+      const byStatus = {}
+      skipped.forEach(s => { const k = STATUS_WORD[s.status] || 'other'; byStatus[k] = (byStatus[k] || 0) + 1 })
+      const parts = Object.entries(byStatus).map(([k, n]) => (n > 1 ? `${n} ${k}` : k))
+      msg += `, ${skipped.length} skipped (${parts.join(', ')})`
+    }
+    return msg + '.'
+  }
+
+  async function runBulk(action) {
+    const ids = [...selectedIds]
+    if (!ids.length || bulkBusy) return
+    setBulkBusy(action)
+    const d = await api.post('/api/market/listings/bulk', { action, ids })
+    setBulkBusy(null)
+    setPendingBulkDelete(false)
+    if (d.error && !Array.isArray(d.ok)) {
+      showToast(d.error || 'Bulk action failed.', 'danger')
+      return
+    }
+    const done    = Array.isArray(d.done) ? d.done : (Array.isArray(d.ok) ? d.ok : [])
+    const skipped = d.skipped || []
+    // Patch locally first so the grid reflects the result before the refetch.
+    if (action === 'delete') {
+      const gone = new Set(done)
+      setMy(prev => prev.filter(l => !gone.has(l.id)))
+      setListings(prev => prev.filter(l => !gone.has(l.id)))
+      if (listingId && gone.has(listingId)) navigate(`/market${location.search}`, { replace: true })
+    } else {
+      const rows = d.listings || done.map(id => ({ id, status: action === 'pause' ? 'paused' : 'active' }))
+      rows.forEach(patchListingLocal)
+    }
+    const verb = { pause: 'Paused', unpause: 'Relisted', delete: 'Deleted' }[action]
+    showToast(bulkSummary(verb, done.length, skipped), skipped.length && !done.length ? 'danger' : 'success')
+    exitSelectMode()
+    reloadAfterMutation()
+  }
+
   async function handleReachOut(listing, sellerName) {
     const username = sellerName ?? listing?.seller_username
     let chatPartner = friendsMap[username]
@@ -2224,6 +2359,19 @@ export default function Market() {
           busy={deleting}
           onConfirm={confirmDelete}
           onClose={() => setPendingDelete(null)}
+        />
+      )}
+
+      {pendingBulkDelete && (
+        <ConfirmDialog
+          title={`Delete ${selectedIds.size} ${selectedIds.size === 1 ? 'listing' : 'listings'}?`}
+          itemName={selectedListings.slice(0, 3).map(l => l.title).join(' · ')
+            + (selectedListings.length > 3 ? ` · +${selectedListings.length - 3} more` : '')}
+          message="These listings and their photos are removed for good. This cannot be undone."
+          confirmLabel={`Delete ${selectedIds.size}`}
+          busy={bulkBusy === 'delete'}
+          onConfirm={() => runBulk('delete')}
+          onClose={() => setPendingBulkDelete(false)}
         />
       )}
 
@@ -2418,7 +2566,23 @@ export default function Market() {
           )}
 
           {tab === 'mylistings' && myListings.length > 0 && (
-            <div className="d-flex justify-content-end gap-2 mb-3">
+            <div className="d-flex justify-content-end gap-2 mb-3 market-mine-toolbar">
+              {selectMode ? (
+                <>
+                  <button className="btn btn-outline-secondary btn-sm"
+                          onClick={() => setSelectedIds(new Set(myListings.map(l => l.id)))}
+                          disabled={selectedIds.size === myListings.length}>
+                    <i className="fas fa-check-double me-1" aria-hidden="true" />Select all
+                  </button>
+                  <button className="btn btn-outline-secondary btn-sm" onClick={exitSelectMode}>
+                    <i className="fas fa-times me-1" aria-hidden="true" />Cancel
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button className="btn btn-outline-secondary btn-sm" onClick={() => setSelectMode(true)}>
+                    <i className="fas fa-check-square me-1" aria-hidden="true" />Select
+                  </button>
               {/* The public page with everything you sell, as one link to paste
                   into a chat. Same page as the profile avatar leads to. */}
               <button className="btn btn-outline-secondary btn-sm"
@@ -2428,6 +2592,60 @@ export default function Market() {
               <button className="btn btn-outline-secondary btn-sm" onClick={() => setShowExport(true)}>
                 <i className="fas fa-image me-1" aria-hidden="true" />Export as image
               </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Bulk action bar: inline under the toolbar on desktop, pinned to
+              the bottom of the viewport on phones (CSS). Buttons grey out
+              when nothing in the selection qualifies; the note under them
+              says why reserved / sold rows will be skipped. */}
+          {tab === 'mylistings' && selectMode && (
+            <div className="market-bulk-bar" role="region" aria-label="Bulk actions">
+              <span className="market-bulk-bar__count tnum">
+                {selectedIds.size} selected
+              </span>
+              <div className="market-bulk-bar__btns">
+                <button type="button" className="btn btn-outline-secondary btn-sm"
+                        disabled={!bulkCounts.pause || !!bulkBusy}
+                        onClick={() => runBulk('pause')}
+                        title={bulkCounts.pause ? `Pause ${bulkCounts.pause} active` : 'Only active listings can be paused'}>
+                  {bulkBusy === 'pause'
+                    ? <i className="fas fa-spinner fa-spin me-1" aria-hidden="true" />
+                    : <i className="fas fa-eye-slash me-1" aria-hidden="true" />}
+                  Pause selected{bulkCounts.pause ? ` (${bulkCounts.pause})` : ''}
+                </button>
+                <button type="button" className="btn btn-outline-secondary btn-sm"
+                        disabled={!bulkCounts.unpause || !!bulkBusy}
+                        onClick={() => runBulk('unpause')}
+                        title={bulkCounts.unpause ? `Relist ${bulkCounts.unpause} paused` : 'Only paused listings can be relisted'}>
+                  {bulkBusy === 'unpause'
+                    ? <i className="fas fa-spinner fa-spin me-1" aria-hidden="true" />
+                    : <i className="fas fa-eye me-1" aria-hidden="true" />}
+                  Relist selected{bulkCounts.unpause ? ` (${bulkCounts.unpause})` : ''}
+                </button>
+                <button type="button" className="btn btn-outline-danger btn-sm"
+                        disabled={!bulkCounts.delete || !!bulkBusy}
+                        onClick={() => setPendingBulkDelete(true)}>
+                  <i className="fas fa-trash me-1" aria-hidden="true" />
+                  Delete selected{bulkCounts.delete ? ` (${bulkCounts.delete})` : ''}
+                </button>
+              </div>
+              {(() => {
+                const reserved = selectedListings.filter(l => l.status === 'reserved').length
+                const sold     = selectedListings.filter(l => l.status === 'sold').length
+                if (!reserved && !sold) return null
+                const bits = []
+                if (reserved) bits.push(`${reserved} reserved (unreserve first to pause)`)
+                if (sold)     bits.push(`${sold} sold (restore first)`)
+                return (
+                  <span className="market-bulk-bar__note">
+                    <i className="fas fa-info-circle me-1" aria-hidden="true" />
+                    Pause / relist will skip: {bits.join('; ')}.
+                  </span>
+                )
+              })()}
             </div>
           )}
 
@@ -2455,7 +2673,7 @@ export default function Market() {
               )}
             </div>
           ) : (
-            <div className="row row-cols-2 row-cols-sm-3 row-cols-lg-4 row-cols-xl-5 g-2">
+            <div className={`row row-cols-2 row-cols-sm-3 row-cols-lg-4 row-cols-xl-5 g-2${selectMode ? ' market-grid--selecting' : ''}`}>
               {displayList.map(l => {
                 const mineHere = l.seller_username === user?.username
                 return (
@@ -2486,6 +2704,9 @@ export default function Market() {
                         onUnreserve={mineHere ? unreserveListing : null}
                         onPause={mineHere ? pauseListing   : null}
                         onUnpause={mineHere ? unpauseListing : null}
+                        selectable={tab === 'mylistings' && selectMode}
+                        selected={selectedIds.has(l.id)}
+                        onToggleSelect={toggleSelected}
                       />
                     </div>
                   </div>

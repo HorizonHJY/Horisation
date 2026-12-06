@@ -454,16 +454,23 @@ def update_listing(listing_id):
 def delete_listing(listing_id):
     me       = request.current_user['username']
     is_admin = user_manager.check_permission(me, 'admin')
-    r2_keys  = market_db.delete_listing(listing_id, me, allow_any=is_admin)
+    ok, err, status = _delete_one(listing_id, me, allow_any=is_admin)
+    if not ok:
+        return jsonify({'ok': False, 'error': err}), status
+    return jsonify({'ok': True})
 
+
+def _delete_one(listing_id: str, me: str, allow_any: bool = False):
+    """Delete one listing and its R2 images. Returns (ok, error, http_status).
+    Shared by the single DELETE route and the bulk endpoint so the ownership
+    rule lives in one place."""
+    r2_keys = market_db.delete_listing(listing_id, me, allow_any=allow_any)
     if r2_keys is None:
-        return jsonify({'ok': False, 'error': 'Listing not found or permission denied.'}), 404
-
+        return False, 'Listing not found or permission denied.', 404
     # Remove images from R2 (best-effort)
     for key in r2_keys:
         r2_manager.delete_image(key)
-
-    return jsonify({'ok': True})
+    return True, None, 200
 
 
 # ── Mark as sold (seller only) ────────────────────────────────────────────────
@@ -591,32 +598,109 @@ def restore_listing(listing_id):
 # leave Browse and the public profile but stay in My Listings so the seller can
 # relist them later with one click.
 
+def _pause_one(listing_id: str, seller: str):
+    """active -> paused for the seller's own listing.
+    Returns (listing_or_None, error, http_status). Reserved is deliberately not
+    pausable: release the reservation first so the would-be buyer is told."""
+    listing = market_db.get_listing(listing_id)
+    if not listing or listing['seller_username'] != seller:
+        return None, 'Listing not found or permission denied.', 404
+    if listing['status'] != 'active':
+        return None, 'Only active listings can be paused.', 400
+    if not market_db.pause_listing(listing_id, seller):
+        return None, 'Could not pause the listing.', 400
+    return market_db.get_listing(listing_id), None, 200
+
+
+def _unpause_one(listing_id: str, seller: str):
+    """paused -> active for the seller's own listing.
+    Returns (listing_or_None, error, http_status)."""
+    listing = market_db.get_listing(listing_id)
+    if not listing or listing['seller_username'] != seller:
+        return None, 'Listing not found or permission denied.', 404
+    if listing['status'] != 'paused':
+        return None, 'Listing is not paused.', 400
+    if not market_db.unpause_listing(listing_id, seller):
+        return None, 'Could not relist the listing.', 400
+    return market_db.get_listing(listing_id), None, 200
+
+
 @market_bp.route('/listings/<listing_id>/pause', methods=['POST'])
 @login_required
 def pause_listing_route(listing_id):
-    seller  = request.current_user['username']
-    listing = market_db.get_listing(listing_id)
-    if not listing or listing['seller_username'] != seller:
-        return jsonify({'ok': False, 'error': 'Listing not found or permission denied.'}), 404
-    if listing['status'] != 'active':
-        return jsonify({'ok': False, 'error': 'Only active listings can be paused.'}), 400
-    if not market_db.pause_listing(listing_id, seller):
-        return jsonify({'ok': False, 'error': 'Could not pause the listing.'}), 400
-    return jsonify({'ok': True, 'listing': market_db.get_listing(listing_id)})
+    seller = request.current_user['username']
+    listing, err, status = _pause_one(listing_id, seller)
+    if err:
+        return jsonify({'ok': False, 'error': err}), status
+    return jsonify({'ok': True, 'listing': listing})
 
 
 @market_bp.route('/listings/<listing_id>/unpause', methods=['POST'])
 @login_required
 def unpause_listing_route(listing_id):
-    seller  = request.current_user['username']
-    listing = market_db.get_listing(listing_id)
-    if not listing or listing['seller_username'] != seller:
-        return jsonify({'ok': False, 'error': 'Listing not found or permission denied.'}), 404
-    if listing['status'] != 'paused':
-        return jsonify({'ok': False, 'error': 'Listing is not paused.'}), 400
-    if not market_db.unpause_listing(listing_id, seller):
-        return jsonify({'ok': False, 'error': 'Could not relist the listing.'}), 400
-    return jsonify({'ok': True, 'listing': market_db.get_listing(listing_id)})
+    seller = request.current_user['username']
+    listing, err, status = _unpause_one(listing_id, seller)
+    if err:
+        return jsonify({'ok': False, 'error': err}), status
+    return jsonify({'ok': True, 'listing': listing})
+
+
+# ── Bulk pause / relist / delete (seller only) ───────────────────────────────
+# One request for the My Listings multi-select. Each id goes through the SAME
+# per-item helper the single routes use, so the rules (own listing only,
+# reserved can't be paused, only paused can be relisted) cannot drift apart.
+# Items that fail are reported in `skipped` with the reason; the request as a
+# whole still succeeds unless the body itself is malformed.
+
+BULK_MAX_IDS = 100
+_BULK_ACTIONS = ('pause', 'unpause', 'delete')
+
+
+@market_bp.route('/listings/bulk', methods=['POST'])
+@login_required
+def bulk_listings_route():
+    me     = request.current_user['username']
+    body   = request.get_json(silent=True) or {}
+    action = body.get('action')
+    ids    = body.get('ids')
+    if action not in _BULK_ACTIONS:
+        return jsonify({'ok': False, 'error': f'action must be one of {", ".join(_BULK_ACTIONS)}.'}), 400
+    if not isinstance(ids, list) or not ids:
+        return jsonify({'ok': False, 'error': 'ids must be a non-empty list.'}), 400
+    if len(ids) > BULK_MAX_IDS:
+        return jsonify({'ok': False, 'error': f'At most {BULK_MAX_IDS} ids per request.'}), 400
+    if not all(isinstance(i, str) and i for i in ids):
+        return jsonify({'ok': False, 'error': 'ids must be strings.'}), 400
+
+    done, skipped, listings = [], [], []
+    seen = set()
+    for lid in ids:
+        if lid in seen:
+            continue
+        seen.add(lid)
+        if action == 'delete':
+            # Bulk delete is the seller's own shelf only — no admin override
+            # here, so a mis-click can't wipe somebody else's items.
+            ok, err, _ = _delete_one(lid, me, allow_any=False)
+            listing = None
+        else:
+            fn = _pause_one if action == 'pause' else _unpause_one
+            listing, err, _ = fn(lid, me)
+            ok = err is None
+        if ok:
+            done.append(lid)
+            if listing:
+                listings.append(listing)
+        else:
+            # `status` lets the client group the summary ("1 skipped (reserved)")
+            # without parsing the human-readable reason. Someone else's listing
+            # is reported as not_found, never as its real status.
+            row = market_db.get_listing(lid)
+            st  = row['status'] if row and row['seller_username'] == me else 'not_found'
+            skipped.append({'id': lid, 'reason': err, 'status': st})
+    # `ok` is the list of ids that went through (per the agreed contract);
+    # `done` is the same list under a name that can't be mistaken for a flag.
+    return jsonify({'ok': done, 'done': done, 'skipped': skipped, 'listings': listings})
 
 
 # ── My listings ───────────────────────────────────────────────────────────────

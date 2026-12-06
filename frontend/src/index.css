@@ -815,6 +815,113 @@ h1, h2, h3, h4, h5, h6,
 .market-card:has(.market-card__img--sold):hover .market-card__img { transform: none; }
 .market-card__img--sold img { filter: grayscale(1); opacity: 0.55; }
 
+/* ── Paused mask ──────────────────────────────────────────────────────────
+   Same stamp-over-cover structure as Sold, in grey: the item is parked, not
+   gone, so the wash is lighter and the photo keeps some colour. Only the
+   seller's own My Listings cards and their detail sheet get it — Browse never
+   lists paused rows and strangers see the placeholder sheet instead. */
+.market-card__img--paused::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(120, 128, 140, 0.42);
+  pointer-events: none;
+  z-index: 1;
+}
+.market-card__img--paused img { filter: grayscale(0.7); opacity: 0.7; }
+.market-card:has(.market-card__img--paused):hover .market-card__img { transform: none; }
+.market-card__sold-mark--paused {
+  color: #f3f5f8;
+  border-color: rgba(243, 245, 248, 0.9);
+  background: rgba(90, 98, 112, 0.55);
+  letter-spacing: 0.12em;
+}
+
+/* ── My Listings multi-select ───────────────────────────────────────────────
+   The checkbox sits over the cover's top-left corner; the whole card is one
+   toggle while selecting, so the owner action row is hidden (JSX) and the
+   card gets an accent outline when picked. */
+.market-card__check {
+  position: absolute;
+  top: 20px; left: 20px;
+  z-index: 3;
+  margin: 0;
+  cursor: pointer;
+  line-height: 0;
+}
+.market-card__check input {
+  position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0;
+}
+.market-card__check-box {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px;
+  border-radius: 7px;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  background: rgba(20, 22, 26, 0.38);
+  color: #fff;
+  font-size: 0.78rem;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.market-card--selected .market-card__check-box {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.market-card__check input:focus-visible + .market-card__check-box {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.market-card--selectable { cursor: pointer; }
+.market-card--selectable .market-card__open,
+.market-card--selectable .market-card__seller { cursor: pointer; }
+.market-card--selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-color: var(--accent);
+}
+
+/* Bulk action bar. Desktop: a quiet strip under the toolbar. Phone: pinned to
+   the bottom of the viewport so the buttons are under the thumb, and the grid
+   gets padding-bottom so the last row is never hidden behind it. */
+.market-bulk-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+.market-bulk-bar__count {
+  font-weight: 600;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.market-bulk-bar__btns { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.market-bulk-bar__note {
+  flex-basis: 100%;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+@media (max-width: 575.98px) {
+  .market-bulk-bar {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 1030;
+    margin: 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-bottom: none;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.14);
+  }
+  .market-bulk-bar__btns { margin-left: 0; width: 100%; }
+  .market-bulk-bar__btns .btn { flex: 1 1 auto; }
+  /* Bar with count + three wrapped buttons + the skip note runs ~190px;
+     leave room for all of it plus a breath. */
+  .market-grid--selecting { padding-bottom: 240px; }
+}
+
 .market-card__title {
   display: block; width: 100%; max-width: 100%;
   overflow: clip; white-space: nowrap; text-overflow: ellipsis;

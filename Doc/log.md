@@ -1,5 +1,12 @@
 # Horisation — Development Log
 
+## 2026-12-06 — Market: paused 蒙版 + My Listings 多选批量操作
+
+- **Paused 蒙版**：paused 商品在卖家自己的 My Listings 卡片和详情弹窗图片区覆盖灰色半透明蒙版 + 斜章 "Paused / 已下架"，结构复用 sold 的 `market-card__sold-overlay` / `sold-mark`（新增 `market-card__img--paused`、`sold-mark--paused`），颜色灰色区别于 sold 的深色。仅 `isPaused && isMine` 时出现（Browse 本来无 paused；他人直链只见占位页）。顺带修了无图商品不显示 sold / paused 章的问题（`ListingCover` 无 src 时也渲染章）。
+- **多选模式**：My Listings 工具栏 "Select" 进入；卡片左上角勾选框，点卡片切换选中（不开详情，隐藏卡片操作栏）；"Select all" / "Cancel"。批量操作条桌面在工具栏下方、手机固定底部（列表加 240px padding-bottom，390 宽实测不遮最后一行）：显示 N selected，"Pause selected (n)" 仅 active 可用、"Relist selected (n)" 仅 paused 可用、"Delete selected (n)" 二次确认（复用 `ConfirmDialog`）；选中 reserved / sold 时条下提示会被跳过及原因。完成后本地 patch + 重拉，toast 如 "Paused 3 listings, 2 skipped (reserved, sold)."，退出多选。切换 tab 清空选择。
+- **后端** `POST /api/market/listings/bulk` body `{action: pause|unpause|delete, ids}`，ids ≤ 100（超出 400），仅卖家本人；返回 `{ok: [ids], done: [ids], skipped: [{id, reason, status}], listings}`。单项 pause / unpause / delete 路由抽成 `_pause_one` / `_unpause_one` / `_delete_one`，bulk 逐个调用同一函数，规则（reserved 不可 pause、只有 paused 可 relist、非本人 404）只有一份。bulk delete 不带 admin override。
+- 验证：curl 混合 ids（2 active + reserved + sold + ann 的）→ ok 2 / skipped 3 带 status；101 个 ids → 400；非法 action → 400；未登录 → 401；ann 的商品 bulk delete 被 skip 且仍在。Playwright 桌面 1440 + 手机 390 跑完整流程（relist / select all → pause / delete 两条临时商品），截图 `Doc/fix-shots/20261206/F-*.png`。
+
 ## 2026-12-06 — Market/Chat: 聊天里一键「留给 TA」：Reserved 记住买家，Mark Sold 自动建 Deal
 - `listings` 加列 `reserved_for`（`_migrate_columns` 幂等 ALTER）；`set_listing_status` 只在 reserved 时写入，unreserve / restore 自动清空。
 - `PUT /listings/<id>/reserve` 接受可选 `{buyer}`：buyer 必须存在且不是卖家（否则 400）；无 buyer 时保持旧的纯 flag 行为。带 buyer 成功后往买卖双方聊天室写一条 `[sys:reserved]` 系统卡（listing id / title / price / thumb），socket 推两端，买家不在线则 Web Push；同一 (listing, buyer) 重复 reserve 不再发第二张卡。
