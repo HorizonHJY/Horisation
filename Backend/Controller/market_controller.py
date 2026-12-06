@@ -345,6 +345,15 @@ def home_rail():
 
 # ── Get single listing ────────────────────────────────────────────────────────
 
+def _redact_reserved_for(listing, me):
+    """Who a listing is held for is a fact between the seller and that
+    buyer. Everyone else keeps the reserved status but not the name."""
+    if listing and listing.get('reserved_for') and me not in (listing['seller_username'],
+                                                             listing['reserved_for']):
+        listing = {**listing, 'reserved_for': None}
+    return listing
+
+
 @market_bp.route('/listings/<listing_id>', methods=['GET'])
 @login_optional
 def get_listing(listing_id):
@@ -357,6 +366,8 @@ def get_listing(listing_id):
     listing = market_db.get_listing(listing_id)
     if not listing:
         return jsonify({'ok': False, 'error': 'Listing not found.'}), 404
+    listing = _redact_reserved_for(listing,
+                                   request.current_user['username'] if request.current_user else None)
     if listing['status'] == 'paused':
         # A paused listing is still linked from chat cards and share links.
         # The seller sees the full record; everyone else gets a stub that
@@ -461,15 +472,24 @@ def delete_listing(listing_id):
 @login_required
 def mark_sold(listing_id):
     """Mark a listing sold. Optional `buyer` in the JSON body opens a deal
-    so the two sides can rate each other; omit it to keep the old behaviour.
+    so the two sides can rate each other.
+
+    Buyer resolution: an explicit `buyer` string wins; an explicit
+    `buyer: null` means the seller chose to skip the deal; when the key is
+    absent and the listing was reserved for someone, that person is the
+    buyer and the deal opens without asking again.
     """
     seller = request.current_user['username']
+    before = market_db.get_listing(listing_id)
     ok     = market_db.mark_sold(listing_id, seller)
     if not ok:
         return jsonify({'ok': False, 'error': 'Listing not found or permission denied.'}), 404
 
     body = request.get_json(silent=True) or {}
-    buyer = (body.get('buyer') or '').strip() or None
+    if 'buyer' in body:
+        buyer = (body.get('buyer') or '').strip() or None
+    else:
+        buyer = (before or {}).get('reserved_for') or None
     deal = None
     if buyer and buyer != seller and market_db.db_get_user(buyer):
         deal = market_db.create_deal(listing_id, seller, buyer)
@@ -505,7 +525,18 @@ def list_candidate_buyers(listing_id):
     if listing['seller_username'] != me:
         return jsonify({'ok': False, 'error': 'Only the seller can view this.'}), 403
     buyers = market_db.get_candidate_buyers(me, listing_id)
-    return jsonify({'ok': True, 'buyers': buyers})
+    # The person the item is held for leads the list so the picker can
+    # preselect them even when they never DM'd about this exact listing.
+    held_for = listing.get('reserved_for')
+    if held_for and held_for != me:
+        buyers = [b for b in buyers if b['username'] != held_for]
+        u = market_db.db_get_user(held_for)
+        if u:
+            buyers.insert(0, {'username': held_for,
+                              'display_name': u.get('display_name') or held_for,
+                              'avatar_url': u.get('avatar_url'),
+                              'reason': 'reserved'})
+    return jsonify({'ok': True, 'buyers': buyers, 'reserved_for': held_for})
 
 
 @market_bp.route('/deals/<deal_id>/review', methods=['POST'])
@@ -700,7 +731,14 @@ def send_interest_route(listing_id):
 @market_bp.route('/listings/<listing_id>/reserve', methods=['PUT'])
 @login_required
 def reserve_listing_route(listing_id):
-    """Seller marks a listing reserved so other buyers see it is held."""
+    """Seller marks a listing reserved so other buyers see it is held.
+
+    Optional JSON body `{buyer: <username>}` names who it is held for
+    (the chat "Reserve for them" action). With a buyer the listing remembers
+    them for mark_sold, and a `[sys:reserved]` card lands in the pair's chat
+    so the buyer sees it where the conversation already is. Without a buyer
+    this is the plain flag it always was.
+    """
     me      = request.current_user['username']
     listing = market_db.get_listing(listing_id)
     if not listing:
@@ -709,7 +747,50 @@ def reserve_listing_route(listing_id):
         return jsonify({'ok': False, 'error': 'Only the seller can reserve.'}), 403
     if listing['status'] not in ('active', 'reserved'):
         return jsonify({'ok': False, 'error': 'Only active listings can be reserved.'}), 400
-    updated = market_db.set_listing_status(listing_id, 'reserved')
+
+    body  = request.get_json(silent=True) or {}
+    buyer = body.get('buyer')
+    buyer = buyer.strip() if isinstance(buyer, str) else None
+    if buyer:
+        if buyer == me:
+            return jsonify({'ok': False, 'error': "You can't reserve your own listing for yourself."}), 400
+        if not market_db.db_get_user(buyer):
+            return jsonify({'ok': False, 'error': 'That user does not exist.'}), 400
+    else:
+        # Plain re-reserve keeps whoever it was already held for.
+        buyer = listing.get('reserved_for') or None
+
+    already_for = listing.get('reserved_for') if listing['status'] == 'reserved' else None
+    updated = market_db.set_listing_status(listing_id, 'reserved', reserved_for=buyer)
+
+    # Tell the buyer in chat, once per (listing, buyer): re-saving the same
+    # hold must not spam the thread with a second card.
+    if buyer and buyer != already_for:
+        import json as _json
+        thumb = (listing.get('images') or [{}])[0].get('url')
+        payload = {
+            'listing_id': listing['id'],
+            'title':      listing['title'],
+            'price':      listing.get('price'),
+            'thumb':      thumb,
+            'buyer':      buyer,
+            'seller':     me,
+        }
+        content  = f"[sys:reserved]{_json.dumps(payload, ensure_ascii=False)}"
+        ua, ub   = market_db._friend_pair(me, buyer)
+        msg      = market_db.save_chat_message(f'{ua}:{ub}', me, content)
+        from .socketio_instance import socketio
+        socketio.emit('chat_message', msg, room=f'user_{me}')
+        socketio.emit('chat_message', msg, room=f'user_{buyer}')
+        from Backend.Controller import online_registry
+        from Backend.Controller.friends_socket import _schedule_push
+        if not online_registry.is_online(buyer):
+            _schedule_push(buyer, {
+                'title': f'{me} reserved "{listing["title"]}" for you',
+                'body':  'Open the chat to arrange pickup or delivery.',
+                'url':   f'/friends?with={me}',
+                'tag':   f"market-reserved-{listing['id']}",
+            })
     return jsonify({'ok': True, 'listing': updated})
 
 

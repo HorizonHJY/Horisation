@@ -37,6 +37,15 @@ const CONDITION_OPTIONS = [
 ]
 const CONDITION_BY_VALUE = Object.fromEntries(CONDITION_OPTIONS.map(o => [o.value, o]))
 
+// Badge copy for a reserved listing. The API only sends `reserved_for` to
+// the seller and to that buyer, so anyone else just sees "Reserved".
+function reservedLabel(listing, currentUser) {
+  const who = listing?.reserved_for
+  if (!who) return 'Reserved'
+  if (who === currentUser) return 'Reserved for you'
+  return `Reserved for @${who}`
+}
+
 const EMPTY_FORM = {
   title: '', description: '', price: '', original_price: '',
   category: 'clothing',
@@ -460,7 +469,7 @@ function ListingCard({
         {isPaused && <span className="market-card__paused-badge">Paused</span>}
         {isReserved && !isSold && (
           <span className="badge-pill badge-pill--warn">
-            Reserved
+            {reservedLabel(listing, currentUser)}
           </span>
         )}
         {listing.view_count > 0 && (
@@ -587,7 +596,7 @@ function ListingCard({
         <div className="market-card__action">
           {isReserved && (
             <span className="badge-pill badge-pill--warn badge-pill--block">
-              Reserved
+              {reservedLabel(listing, currentUser)}
             </span>
           )}
           <button
@@ -791,7 +800,7 @@ function ListingDetailModal({
                 {isSold && <span className="market-card__sold-badge">Sold</span>}
                 {isPaused && <span className="market-card__paused-badge">Paused</span>}
                 {isReserved && !isSold && (
-                  <span className="badge-pill badge-pill--warn">Reserved</span>
+                  <span className="badge-pill badge-pill--warn">{reservedLabel(listing, currentUser)}</span>
                 )}
               </div>
               {!isSold && <PriceDisplay listing={listing} large />}
@@ -927,7 +936,7 @@ function ListingDetailModal({
               <div style={{ display: 'flex', gap: 8, flex: 1, flexWrap: 'wrap' }}>
                 {isReserved && (
                   <span className="badge-pill badge-pill--warn" style={{ flex: 1, justifyContent: 'center' }}>
-                    Reserved
+                    {reservedLabel(listing, currentUser)}
                   </span>
                 )}
                 <button className="market-card__btn market-card__btn--reach" style={{ flex: 1 }}
@@ -977,7 +986,7 @@ function SellerListingCard({ listing, categoryLabel, onOpen, funnel }) {
         {listing.status === 'sold' && <span className="market-card__sold-badge">Sold</span>}
         {listing.status === 'paused' && <span className="market-card__paused-badge">Paused</span>}
         {listing.status === 'reserved' && (
-          <span className="badge-pill badge-pill--warn">Reserved</span>
+          <span className="badge-pill badge-pill--warn">{reservedLabel(listing, null)}</span>
         )}
       </div>
       <div className="market-card__price mb-1">
@@ -1057,8 +1066,10 @@ function SellerModal({ seller, listings, loading, funnels, categoryLabel, onClos
 // ── Buyer Picker Modal ─────────────────────────────────────────────
 /* Marking a listing sold opens this picker first. Picking a buyer starts a
    two-sided deal both parties can rate; skipping keeps the old one-tap feel. */
-function BuyerPickerModal({ candidates, busy, onPick, onSkip, onClose }) {
-  const [picked, setPicked] = useState(null)
+function BuyerPickerModal({ candidates, busy, onPick, onSkip, onClose, initial = null }) {
+  // Preselect the person the listing was reserved for; the seller can
+  // still tap someone else or skip.
+  const [picked, setPicked] = useState(initial)
   return (
     <Modal onClose={busy ? () => {} : onClose} title="Who bought it?">
       {({ titleId }) => (
@@ -1109,7 +1120,8 @@ function BuyerPickerModal({ candidates, busy, onPick, onSkip, onClose }) {
                         </span>
                         {c.reason && (
                           <span className="d-block small" style={{ color: 'var(--text-muted)' }}>
-                            {c.reason === 'chat' ? 'Asked about this listing' : 'Friend'}
+                            {c.reason === 'reserved' ? 'You reserved it for them'
+                              : c.reason === 'chat' ? 'Asked about this listing' : 'Friend'}
                           </span>
                         )}
                       </span>
@@ -1978,13 +1990,17 @@ export default function Market() {
     // Open the buyer picker first so the seller can start a rateable deal.
     const res = await api.get(`/api/market/listings/${id}/buyers`)
     const candidates = res.ok ? (res.buyers || []) : []
-    setSoldPicker({ listingId: id, candidates })
+    const local = [...myListings, ...listings].find(l => l.id === id)
+    const reservedFor = (res.ok && res.reserved_for) || local?.reserved_for || null
+    setSoldPicker({ listingId: id, candidates, reservedFor })
   }
 
   async function confirmSold(buyerUsername) {
     if (!soldPicker) return
     setSoldSaving(true)
-    const body = buyerUsername ? { buyer: buyerUsername } : {}
+    // Always name the buyer explicitly (null = skip). The backend falls back
+    // to reserved_for only when the key is absent, so Skip here really skips.
+    const body = { buyer: buyerUsername || null }
     const d = await api.post(`/api/market/listings/${soldPicker.listingId}/sold`, body)
     setSoldSaving(false)
     if (d.ok) {
@@ -2223,6 +2239,7 @@ export default function Market() {
       {soldPicker && (
         <BuyerPickerModal
           candidates={soldPicker.candidates}
+          initial={soldPicker.reservedFor}
           busy={soldSaving}
           onPick={confirmSold}
           onSkip={() => confirmSold(null)}

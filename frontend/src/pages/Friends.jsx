@@ -114,20 +114,155 @@ function parseImageMessage(text) {
   return m ? m[1] : null
 }
 
-// A buyer's expression of interest is posted as a server message with the
-// `[sys:interest]<json>` prefix. One system-bubble kind right now; new ones
-// land under the same prefix so renderers can switch on `kind`.
+// Server-authored system bubbles travel as `[sys:<kind>]<json>` in the
+// plain content column. Two kinds today:
+//   interest — a buyer tapped "Message seller" about a listing
+//   reserved — the seller held a listing for this buyer (chat "Reserve for them")
+const SYS_KINDS = ['interest', 'reserved']
 function parseSystemMessage(text) {
-  if (typeof text !== 'string' || !text.startsWith('[sys:interest]')) return null
+  if (typeof text !== 'string' || !text.startsWith('[sys:')) return null
+  const kind = SYS_KINDS.find(k => text.startsWith(`[sys:${k}]`))
+  if (!kind) return null
   try {
-    const data = JSON.parse(text.slice('[sys:interest]'.length))
+    const data = JSON.parse(text.slice(`[sys:${kind}]`.length))
     if (!data || typeof data !== 'object' || !data.listing_id) return null
-    return { kind: 'interest', data }
+    return { kind, data }
   } catch (_) { return null }
 }
 
-function renderMessageContent(content, isMe, navigate) {
+// Live listing state for the chat cards. Interest cards are a snapshot of
+// the moment the buyer tapped; the seller's buttons under it must reflect
+// what the listing is *now* (sold? paused? already held for someone else?).
+// One fetch per listing per page load, shared across every card for it, and
+// a reserve from one card updates all of them.
+const listingSnapshots = new Map()      // id -> { loading, listing }
+const snapshotListeners = new Set()
+function publishSnapshot(id, entry) {
+  listingSnapshots.set(id, entry)
+  snapshotListeners.forEach(fn => fn())
+}
+function useListingSnapshot(id) {
+  const [, bump] = useState(0)
+  useEffect(() => {
+    const fn = () => bump(n => n + 1)
+    snapshotListeners.add(fn)
+    return () => snapshotListeners.delete(fn)
+  }, [])
+  useEffect(() => {
+    if (!id || listingSnapshots.has(id)) return
+    publishSnapshot(id, { loading: true, listing: null })
+    api.get(`/api/market/listings/${encodeURIComponent(id)}?track=0`)
+      .then(d => publishSnapshot(id, { loading: false, listing: d.ok ? d.listing : null }))
+      .catch(() => publishSnapshot(id, { loading: false, listing: null }))
+  }, [id])
+  return listingSnapshots.get(id) || { loading: true, listing: null }
+}
+
+// Seller-side quick replies under a received interest card. Two taps cover
+// the two things a seller actually says back: "still here" and "it's yours".
+function InterestSellerActions({ listingId, me, partner, sendText, flash }) {
+  const { loading, listing } = useListingSnapshot(listingId)
+  const [busy, setBusy] = useState(false)
+  if (loading || !listing) return null
+  if (listing.seller_username !== me) return null   // not my item: nothing to offer
+
+  const btn = {
+    fontSize: '.74rem', padding: '3px 9px', borderRadius: 999, lineHeight: 1.3,
+    border: '1px solid var(--border-medium)', background: 'var(--surface-soft, transparent)',
+    color: 'var(--text-primary)', cursor: 'pointer',
+  }
+  const note = { fontSize: '.72rem', color: 'var(--text-muted)' }
+  const heldForPartner = listing.status === 'reserved' && listing.reserved_for === partner
+
+  let reason = null
+  if (listing.status === 'sold')   reason = 'Already sold'
+  else if (listing.status === 'paused') reason = 'Listing is paused'
+  else if (listing.status === 'reserved' && listing.reserved_for && !heldForPartner)
+    reason = `Reserved for @${listing.reserved_for}`
+  else if (listing.status !== 'active' && listing.status !== 'reserved') reason = 'Not available'
+
+  const reserve = async () => {
+    setBusy(true)
+    try {
+      const d = await api.put(`/api/market/listings/${encodeURIComponent(listingId)}/reserve`, { buyer: partner })
+      if (d.ok) publishSnapshot(listingId, { loading: false, listing: d.listing })
+      else flash(d.error || 'Could not reserve.', 'danger')
+    } catch (_) { flash('Could not reserve.', 'danger') }
+    setBusy(false)
+  }
+
+  return (
+    <div className="fr-interest-actions" role="group" aria-label="Reply to interest"
+         style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
+      {reason ? (
+        <span style={note}><i className="fas fa-lock me-1" aria-hidden="true" />{reason}</span>
+      ) : heldForPartner ? (
+        <button type="button" style={{ ...btn, cursor: 'default', opacity: .75,
+                                        background: 'var(--badge-good-bg)', borderColor: 'transparent',
+                                        color: 'var(--badge-good-fg)' }} disabled aria-disabled="true">
+          <i className="fas fa-lock me-1" aria-hidden="true" />Reserved for @{partner}
+        </button>
+      ) : (
+        <>
+          <button type="button" style={btn} disabled={busy}
+                  onClick={() => sendText('Still available!')}>
+            Still available ✅
+          </button>
+          <button type="button" style={btn} disabled={busy} onClick={reserve}>
+            {busy ? 'Reserving…' : 'Reserve for them 🔒'}
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+function renderMessageContent(content, isMe, navigate, ctx) {
   const sys = parseSystemMessage(content)
+  if (sys && sys.kind === 'reserved') {
+    const d = sys.data
+    const price = typeof d.price === 'number' ? `$${d.price.toFixed(2).replace(/\.00$/, '')}` : null
+    const href = `/market/l/${encodeURIComponent(d.listing_id)}`
+    const iAmBuyer = ctx?.me && d.buyer === ctx.me
+    const headline = iAmBuyer ? 'Reserved for you' : `You reserved this for @${d.buyer}`
+    return (
+      <a href={href} className="fr-reserved-card"
+         onClick={(e) => {
+           if (e.defaultPrevented || e.button !== 0) return
+           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+           e.preventDefault()
+           navigate(href)
+         }}
+         style={{ textDecoration: 'none', display: 'block', minWidth: 220 }}>
+        <div style={{
+          display: 'flex', gap: 10, alignItems: 'center',
+          background: 'var(--badge-good-bg)', border: '1px solid var(--badge-good-fg)',
+          borderRadius: 10, padding: '8px 10px',
+        }}>
+          {d.thumb
+            ? <img src={d.thumb} alt="" width={44} height={44}
+                   style={{ borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
+                   onError={e => { e.currentTarget.style.display = 'none' }} />
+            : <span aria-hidden="true" style={{ width: 44, height: 44, borderRadius: 8, flexShrink: 0,
+                                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                                                background: 'rgba(0,0,0,.06)', color: 'var(--badge-good-fg)' }}>
+                <i className="fas fa-lock" /></span>}
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '.68rem', textTransform: 'uppercase', letterSpacing: '.08em',
+                          color: 'var(--badge-good-fg)', fontWeight: 700, marginBottom: 2 }}>
+              <i className="fas fa-lock me-1" aria-hidden="true" />{headline}
+            </div>
+            <div style={{ fontWeight: 700, fontSize: '.9rem', color: 'var(--text-primary)', lineHeight: 1.3 }}>
+              {d.title}
+            </div>
+            <div style={{ fontSize: '.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
+              {price ? `${price} · ` : ''}Open listing →
+            </div>
+          </div>
+        </div>
+      </a>
+    )
+  }
   if (sys && sys.kind === 'interest') {
     const d = sys.data
     const price = typeof d.price === 'number' ? `$${d.price.toFixed(2).replace(/\.00$/, '')}` : null
@@ -140,6 +275,7 @@ function renderMessageContent(content, isMe, navigate) {
     // the normal left-click to the SPA navigator.
     const href = `/market/l/${encodeURIComponent(d.listing_id)}`
     return (
+      <>
       <a href={href}
          onClick={(e) => {
            if (e.defaultPrevented) return
@@ -164,7 +300,13 @@ function renderMessageContent(content, isMe, navigate) {
             <div style={{ fontSize: '.78rem', color: colors.sub, marginTop: 2 }}>{price}</div>
           )}
         </div>
-      </a>
+        </a>
+        {/* Only the receiving side (the seller) gets the quick replies. */}
+        {!isMe && ctx?.me && ctx?.partner && (
+          <InterestSellerActions listingId={d.listing_id} me={ctx.me} partner={ctx.partner}
+                                 sendText={ctx.sendText} flash={ctx.flash} />
+        )}
+      </>
     )
   }
   const imgUrl = parseImageMessage(content)
@@ -216,7 +358,7 @@ function previewText(content, isMine) {
   const sys  = parseSystemMessage(content)
   const img  = sys ? null : parseImageMessage(content)
   const join = sys || img ? null : parseJoinUrl(content)
-  const body = sys  ? `🛒 Interested in: ${sys.data.title}`
+  const body = sys  ? (sys.kind === 'reserved' ? `🔒 Reserved: ${sys.data.title}` : `🛒 Interested in: ${sys.data.title}`)
               : img  ? '📷 Photo'
               : join ? (join.type === 'travel' ? '旅行计划邀请' : '分账邀请')
               : content
@@ -768,6 +910,14 @@ export default function Friends() {
         : m))
     }, SEND_TIMEOUT_MS)
     pendingTimers.current.set(clientId, t)
+  }
+
+  // One-tap canned reply from a chat card: same path as typing it, so the
+  // pending bubble, echo swap and retry all behave the same.
+  const sendText = (text) => {
+    if (!activeChat || !text) return
+    const clientId = insertPending(activeChat, text)
+    emitChat(activeChat, text, clientId)
   }
 
   const insertPending = (chat, content) => {
@@ -1379,7 +1529,8 @@ export default function Friends() {
                     items.push(
                       <div key={m.id} className={`fr-msg${isMe ? ' is-me' : ''}${stateCls}`}
                            style={isCard ? { padding: '6px 8px' } : undefined}>
-                        {renderMessageContent(m.content, isMe, navigate)}
+                        {renderMessageContent(m.content, isMe, navigate,
+                          { me: user.username, partner: activeChat?.username, sendText, flash })}
                         <small>
                           {new Date(m.created_at).toLocaleTimeString('zh-CN', { ...CT, hour: '2-digit', minute: '2-digit' })}
                           {state === 'sending' && <> · <i className="fas fa-clock" aria-hidden="true" /> sending…</>}

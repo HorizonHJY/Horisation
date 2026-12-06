@@ -81,6 +81,11 @@ class Listing(Base):
     delivery_available = Column(Boolean, nullable=False, default=False)
     delivery_fee     = Column(Float, nullable=True)
     status           = Column(String(20), nullable=False, default='active')  # active / reserved / paused / sold / removed
+    # Who a reserved listing is held for. NULL = reserved with no named
+    # buyer (the old flag-only behaviour). Set from the chat "Reserve for
+    # them" action; cleared on unreserve / restore; read by mark_sold to
+    # open the deal without asking the seller again.
+    reserved_for     = Column(String(80), nullable=True)
     view_count       = Column(Integer,   nullable=False, default=0)
     click_count      = Column(Integer,   nullable=False, default=0)
     created_at       = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
@@ -296,6 +301,10 @@ def _migrate_columns():
         # user-created project; null means Inbox (no list).
         "ALTER TABLE memos ADD COLUMN list_id TEXT",
         "ALTER TABLE memos ADD COLUMN list_name TEXT",
+
+        # Reserved-for-a-buyer: the chat "Reserve for them" action records
+        # who the hold is for so mark_sold can open the deal automatically.
+        "ALTER TABLE listings ADD COLUMN reserved_for TEXT",
     ]
     with Session() as s:
         for stmt in stmts:
@@ -657,6 +666,7 @@ def _listing_to_dict(listing: Listing, seller_user: 'User | None' = None) -> dic
         'category':         listing.category,
         'contact':          listing.contact,
         'status':           listing.status,
+        'reserved_for':     getattr(listing, 'reserved_for', None) or None,
         'view_count':       listing.view_count or 0,
         'click_count':      listing.click_count or 0,
         'created_at':       listing.created_at.isoformat(),
@@ -1327,7 +1337,9 @@ def update_listing(listing_id: str, seller: str, **fields) -> bool:
 
 
 def mark_sold(listing_id: str, seller: str) -> bool:
-    """Mark a listing as sold. Returns False if not found or wrong seller."""
+    """Mark a listing as sold. Returns False if not found or wrong seller.
+    reserved_for is left on the row so the sold card can still say who it
+    went to; the deal row is the durable record of the buyer."""
     with Session() as s:
         row = s.query(Listing).filter_by(id=listing_id, seller_username=seller).first()
         if not row:
@@ -1344,8 +1356,9 @@ def restore_listing(listing_id: str, seller: str) -> bool:
         row = s.query(Listing).filter_by(id=listing_id, seller_username=seller, status='sold').first()
         if not row:
             return False
-        row.status     = 'active'
-        row.updated_at = datetime.now(timezone.utc)
+        row.status       = 'active'
+        row.reserved_for = None   # back on the shelf for everyone
+        row.updated_at   = datetime.now(timezone.utc)
         s.commit()
         return True
 
@@ -1377,16 +1390,22 @@ def unpause_listing(listing_id: str, seller: str) -> bool:
         return True
 
 
-def set_listing_status(listing_id: str, status: str) -> Optional[dict]:
+def set_listing_status(listing_id: str, status: str,
+                       reserved_for: Optional[str] = None) -> Optional[dict]:
     """Set a listing's status directly (reserve / unreserve). Returns the
     refreshed listing dict, or None when the row no longer exists.
+
+    `reserved_for` is stored only when status is 'reserved'; any other
+    status clears it so a released or relisted item is never still "held"
+    for someone in the data.
     """
     with Session() as s:
         row = s.query(Listing).filter_by(id=listing_id).first()
         if not row:
             return None
-        row.status     = status
-        row.updated_at = datetime.now(timezone.utc)
+        row.status       = status
+        row.reserved_for = (reserved_for or None) if status == 'reserved' else None
+        row.updated_at   = datetime.now(timezone.utc)
         s.commit()
         s.refresh(row)
         return _listing_to_dict(row)

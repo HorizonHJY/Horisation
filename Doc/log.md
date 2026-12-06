@@ -1,5 +1,14 @@
 # Horisation — Development Log
 
+## 2026-12-06 — Market/Chat: 聊天里一键「留给 TA」：Reserved 记住买家，Mark Sold 自动建 Deal
+- `listings` 加列 `reserved_for`（`_migrate_columns` 幂等 ALTER）；`set_listing_status` 只在 reserved 时写入，unreserve / restore 自动清空。
+- `PUT /listings/<id>/reserve` 接受可选 `{buyer}`：buyer 必须存在且不是卖家（否则 400）；无 buyer 时保持旧的纯 flag 行为。带 buyer 成功后往买卖双方聊天室写一条 `[sys:reserved]` 系统卡（listing id / title / price / thumb），socket 推两端，买家不在线则 Web Push；同一 (listing, buyer) 重复 reserve 不再发第二张卡。
+- `POST /listings/<id>/sold`：body 有 `buyer` 字符串 → 用它；`buyer: null` → 明确跳过；没有 `buyer` 键且 `reserved_for` 有值 → 自动以其为买家建 Deal 并走 `deal_review_pending`。`/buyers` 把 reserved_for 排第一（reason=reserved）。
+- 商品详情 `reserved_for` 只回给卖家本人和被预留的买家，其他人只见 reserved 状态。pause/reserved 互斥规则沿用 ab438c6。
+- Friends.jsx：卖家收到的 `[sys:interest]` 卡下加「Still available ✅」（发普通文本）和「Reserve for them 🔒」；按商品实时状态显示 sold / paused / 已留给别人的原因；成功后变为禁用的「Reserved for @buyer」。`[sys:reserved]` 渲染为绿色小卡（缩略图 + Reserved for you / You reserved this for @buyer + 打开商品）。
+- Market.jsx：Reserved 徽标显示 "for @buyer" / "for you"；Mark Sold 弹窗预选被预留的买家，Skip 显式传 `buyer: null`。
+- 验证：ann → ben 发 interest，ben 聊天里 Reserve → ann 收到绿卡 → My Listings 徽标 → Mark Sold 预填 ann → Deal 建出，ann 在 /u/ben 看到待评价；400 分支（自己 / 不存在用户）与 restore 清空 reserved_for 均通过。截图 Doc/fix-shots/20261206/E-1…E-7。
+
 ## 2026-12-06 — Market: 暂时下架 / 重新上架（pause / relist）
 
 - 新 `Listing.status = 'paused'`（字符串列，无迁移）。POST `/api/market/listings/<id>/pause`（active → paused）、`/unpause`（paused → active），只限卖家本人；非法状态转换 400，非本人 404（与 mark-sold 一致）。
