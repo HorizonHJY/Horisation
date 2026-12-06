@@ -1953,12 +1953,19 @@ export default function Market() {
     // still left a bubble behind — users complained about that.
     const openChatState = { openChat: chatPartner }
     if (listing?.id && user && listing.seller_username !== user.username) {
+      // Listing images arrive as [{id, url, order}, ...] from the API; the
+      // url property is what the <img> tag needs. Price formats like $10.00
+      // when known, no price fragment at all otherwise.
+      const priceFrag = listing.price != null
+        ? ` — $${Number(listing.price).toFixed(2)}`
+        : ''
       openChatState.interestDraft = {
         listingId:  listing.id,
         title:      listing.title,
         price:      listing.price,
-        imageUrl:   (listing.images && listing.images[0]) || listing.image_url || null,
+        imageUrl:   listing.images?.[0]?.url || listing.image_url || null,
         category:   listing.category,
+        prefill:    `I'm interested in: ${listing.title}${priceFrag}`,
       }
     }
     navigate('/friends', { state: openChatState })

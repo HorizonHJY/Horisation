@@ -616,8 +616,16 @@ export default function Friends() {
     // clear navigation state so back-navigation doesn't re-trigger
     window.history.replaceState({}, '')
     openChat(friend).then(() => {
-      if (initialMsg) setChatInput(initialMsg)
-      if (draft) setInterestDraft(draft)
+      if (draft) {
+        setInterestDraft(draft)
+        // Prefill the composer with the interest line so the buyer sees
+        // exactly what will be sent and can edit or wipe it before hitting
+        // Send. Backend sys:interest bubble still fires alongside.
+        if (draft.prefill) setChatInput(draft.prefill)
+        else if (initialMsg) setChatInput(initialMsg)
+      } else if (initialMsg) {
+        setChatInput(initialMsg)
+      }
     })
   }, [])
 
@@ -1383,18 +1391,22 @@ export default function Friends() {
 
               {interestDraft && (
                 <div className="fr-draft" role="group" aria-label="Attached listing">
-                  {interestDraft.imageUrl
-                    ? <img src={interestDraft.imageUrl} alt="" className="fr-draft__img" />
-                    : <div className="fr-draft__img fr-draft__img--placeholder" aria-hidden="true"><i className="fas fa-image" /></div>}
-                  <div className="fr-draft__body">
-                    <div className="fr-draft__title">{interestDraft.title}</div>
-                    {interestDraft.price != null && (
-                      <div className="fr-draft__price">${Number(interestDraft.price).toFixed(2)}</div>
-                    )}
-                  </div>
+                  <button type="button" className="fr-draft__link"
+                          onClick={() => navigate(`/market/listings/${interestDraft.listingId}`)}
+                          aria-label={`Open listing ${interestDraft.title}`}>
+                    {interestDraft.imageUrl
+                      ? <img src={interestDraft.imageUrl} alt="" className="fr-draft__img" onError={e => { e.currentTarget.style.display = 'none' }} />
+                      : <div className="fr-draft__img fr-draft__img--placeholder" aria-hidden="true"><i className="fas fa-image" /></div>}
+                    <div className="fr-draft__body">
+                      <div className="fr-draft__title">{interestDraft.title}</div>
+                      {interestDraft.price != null && (
+                        <div className="fr-draft__price">${Number(interestDraft.price).toFixed(2)}</div>
+                      )}
+                    </div>
+                  </button>
                   <button type="button" className="fr-draft__close"
-                          onClick={() => setInterestDraft(null)}
-                          aria-label="Remove attached listing" title="Remove">
+                          onClick={() => { setInterestDraft(null); setChatInput('') }}
+                          aria-label="Remove attached listing and clear message" title="Remove">
                     <i className="fas fa-times" aria-hidden="true" />
                   </button>
                 </div>
@@ -1407,13 +1419,13 @@ export default function Friends() {
                   style={{ display: 'none' }}
                   onChange={e => { const f = e.target.files?.[0]; if (f) sendImage(f) }}
                 />
-                <button type="button" className="btn btn-outline-secondary"
+                <button type="button" className="btn btn-outline-secondary fr-compose__plus"
                         onClick={() => chatFileRef.current?.click()}
                         disabled={uploadingImage}
                         aria-label="Attach image" title="Attach image">
                   {uploadingImage
                     ? <i className="fas fa-spinner fa-spin" aria-hidden="true" />
-                    : <i className="fas fa-image" aria-hidden="true" />}
+                    : <i className="fas fa-plus" aria-hidden="true" />}
                 </button>
                 <input
                   ref={inputRef}
