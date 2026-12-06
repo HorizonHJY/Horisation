@@ -939,7 +939,14 @@ h1, h2, h3, h4, h5, h6,
 }
 .market-card__meta {
   display: flex; align-items: center; justify-content: space-between;
+  /* Two-column cards are ~160px wide; a category plus a condition/status
+     badge and the view count cannot share one line. Wrap instead of
+     pushing the eye icon past the card border. */
+  flex-wrap: wrap;
+  row-gap: 4px;
+  min-width: 0;
 }
+.market-card__meta > * { min-width: 0; }
 .market-card__category {
   font-size: var(--text-xs); font-weight: 500;
   padding: 3px 10px;
@@ -947,6 +954,15 @@ h1, h2, h3, h4, h5, h6,
   color: var(--text-secondary);
   border-radius: 20px;
   border: none;
+  /* Keep the icon and label on one line; a narrow card truncates the
+     label instead of stacking the icon above it. */
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .market-card__sold-badge {
   font-size: var(--text-xs); font-weight: 600;
@@ -7404,7 +7420,7 @@ button.fr-chip:hover { filter: brightness(.96); }
    separate icon buttons. Keeps the composer quiet on phones. */
 .fr-plus-menu {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px 8px;
   padding: 14px 16px 10px;
   border-top: 1px solid var(--border-medium);
@@ -7434,4 +7450,24 @@ button.fr-chip:hover { filter: brightness(.96); }
   justify-content: center;
   font-size: 1.05rem;
   color: var(--text-primary);
+}
+
+
+/* ── Market filter rows on phones ────────────────────────────────────────
+   The category row scrolls; the delivery row wraps so no pill is clipped
+   at the right edge. Extra padding keeps the pill border from being cut
+   off by the scroll container. */
+.market-filter-scroll { padding: 4px 16px 6px 0; scrollbar-width: none; }
+.market-filter-scroll::-webkit-scrollbar { display: none; }
+.market-mine-toolbar { flex-wrap: wrap; }
+@media (max-width: 576px) {
+  .market-filter-chips--wrap { flex-wrap: wrap; width: auto !important; }
+  .market-filter-chips--wrap > * { flex: 0 0 auto; }
+}
+
+.market-card__category-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }

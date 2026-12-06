@@ -21,6 +21,9 @@ Last updated: 2026-10-19
 | Low | Read the first `ai_usage` rows | Key is on the server and real readings work (2026-09-20 evening). Worth one look at latency / tokens / cost after a few days of use, and at the first ratings. |
 | Medium | Horoscope (每日星座运势) | Shelved 2026-10-19 pending MBTI feedback. Plan: profile birthday → derived zodiac; home-page card below weather, collapsed by default; AI feature `horoscope`, cached per (zodiac, date). If users ask for it, revive. |
 | Medium | My Listings: keep sold items visible, export only active | Sold listings stay in My Listings (already the case, keep it); the image export (share sheet / poster) must include only `active` listings — exclude sold, paused, reserved. Requested 2026-12-06. |
+| Medium | Meetup in non-listing chats | The '+' panel Meetup needs a listing_id found from an interest/reserved card; direct friend chats cannot propose a meetup. Decide: allow null listing_id or let the user pick a listing. (Sonnet review 2026-12-06) |
+| Low | My Listings status chips on 390px | Five chips plus counts wrap to two rows and stack above the toolbar. Consider horizontal scroll or a compact select. (Sonnet review 2026-12-06) |
+| Low | PDF sold entries lack buyer | A sold PDF page shows seller/contact but not who bought it. Add the deal buyer when available. (Sonnet review 2026-12-06) |
 | Medium | Market 分享引导 + 联系方式提示 | 商品详情/我的商品加分享提示;发起 interest 时提示补充联系方式,聊天内可请求;不公开显示。见 `Doc/market-ux-feedback-2026-12-06.md`。 |
 | Medium | Market 聊天发图片 | 输入框旁加图片按钮,相机/相册,复用现有图片限制。见同一文档。 |
 | Medium | Market 约时间 + 到时推送 | 聊天提议时间,到点推送;iOS 日历/闹钟作为后续可选项,先补推送链路。 |

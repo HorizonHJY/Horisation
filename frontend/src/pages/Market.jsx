@@ -494,7 +494,7 @@ function ListingCard({
       <div className="market-card__meta">
         <span className="market-card__category">
           <i className={`fas ${listing.category_icon || 'fa-tag'} me-1`} aria-hidden="true" />
-          {cat.label}
+          <span className="market-card__category-label">{cat.label}</span>
         </span>
         {/* Non-new only, so the common case (全新) stays quiet. Buyers who
             filter by 新品 already know; buyers browsing the mixed grid need
@@ -848,7 +848,7 @@ function ListingDetailModal({
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 10, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span className="market-card__category">{cat.label}</span>
+                <span className="market-card__category"><span className="market-card__category-label">{cat.label}</span></span>
                 {/* Detail view shows condition for new and used both: the modal
                     is where someone decides to buy, so 全新 vs 使用半年 is as
                     load-bearing as price. */}
@@ -2677,7 +2677,7 @@ export default function Market() {
                 )}
               </div>
 
-              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }} className="mb-2">
+              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }} className="market-filter-scroll mb-2">
                 <div className="d-flex gap-2 align-items-center" style={{ width: 'max-content', paddingBottom: 2 }}
                      role="group" aria-label="Filter by category">
                   <span className="small me-1" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>Category</span>
@@ -2699,8 +2699,8 @@ export default function Market() {
                 </div>
               </div>
 
-              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-                <div className="d-flex gap-2 align-items-center" style={{ width: 'max-content', paddingBottom: 4 }}
+              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }} className="market-filter-scroll">
+                <div className="market-filter-chips market-filter-chips--wrap d-flex gap-2 align-items-center" style={{ width: 'max-content', paddingBottom: 4 }}
                      role="group" aria-label="Filter by delivery">
                   <span className="small me-1" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>Delivery</span>
                   {DELIVERY_OPTIONS.map(opt => {
