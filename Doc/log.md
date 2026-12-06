@@ -2509,3 +2509,13 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 行程条目时间改用原生 `<input type="time">`：iOS 上是滚轮选择器，不再用两个下拉框。
 - 时长选项补全为 30 分钟到 12 小时（每 30 分钟一档），6 小时车程可直接选。
 - 验证：添加项目弹窗只有 1 个原生时间输入，时长列表 25 项含「6 小时」；手帐 6 天 + 3 笔费用 PDF 仍为 3 页，两个饼图正常渲染。
+
+## 2026-12-06 Market 评审问题修复（Codex 执行，Fable 评审）
+- Sold 状态机收紧：只允许 active/reserved → sold，条件 UPDATE 保证并发只有一次成功；同一商品只保留一个 open deal，restore 时关闭 deal，已关闭 deal 不能再评价。
+- Paused/sold/removed 商品调 sold 返回 400；paused 商品不再累计点击，interest 接口只接受 active/reserved。
+- 聊天后端拒绝客户端发送以 `[sys:` 开头的内容，伪造系统卡片不再写入，也不再计入 funnel。
+- 创建与编辑共用 `_validate_listing_fields`：标题 ≤100 字、价格/原价/运费为有限非负数、分类校验；状态只能走专用接口。
+- 多选集合随列表刷新自动剔除已不存在的 id，切 tab 与批量删除后清空；批量计数改用当前列表对象。
+- Message Seller 不再预填重复文本，HTTP 返回的卡片按 id 合并，并加了重复发送保护。
+- paused 存根补上卖家显示名；已删除商品的人类深链接返回 SPA 占位页，爬虫仍 404。
+- 验证：临时库 5103 上复测 sold 两次（200/400）、restore、负价/超长标题/非数字价格（400）、paused → sold（400）、paused 存根含 Ben、深链 200 SPA / 爬虫 404；`npm run build` 通过。

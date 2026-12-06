@@ -1158,7 +1158,8 @@ def record_click(listing_id, username=None, source='other', ip=''):
         # SQLite must serialize the check AND insert, not just the counter update.
         s.execute(text('BEGIN IMMEDIATE'))
         now = datetime.now(timezone.utc)
-        if not s.get(Listing, listing_id):
+        listing = s.get(Listing, listing_id)
+        if not listing or listing.status not in ('active', 'reserved'):
             return False
         if _click_too_recent(s, listing_id, username, source, ip_hash, now):
             return False
@@ -1337,27 +1338,32 @@ def update_listing(listing_id: str, seller: str, **fields) -> bool:
 
 
 def mark_sold(listing_id: str, seller: str) -> bool:
-    """Mark a listing as sold. Returns False if not found or wrong seller.
+    """Mark an active/reserved listing sold; reject other states or sellers.
     reserved_for is left on the row so the sold card can still say who it
     went to; the deal row is the durable record of the buyer."""
     with Session() as s:
-        row = s.query(Listing).filter_by(id=listing_id, seller_username=seller).first()
-        if not row:
-            return False
-        row.status     = 'sold'
-        row.updated_at = datetime.now(timezone.utc)
+        # Conditional UPDATE makes concurrent/repeated transitions atomic.
+        changed = s.query(Listing).filter(
+            Listing.id == listing_id, Listing.seller_username == seller,
+            Listing.status.in_(('active', 'reserved')),
+        ).update({'status': 'sold', 'updated_at': datetime.now(timezone.utc)},
+                 synchronize_session=False)
         s.commit()
-        return True
+        return bool(changed)
 
 
 def restore_listing(listing_id: str, seller: str) -> bool:
     """Restore a sold listing back to active. Returns False if not found or wrong seller."""
     with Session() as s:
+        s.execute(text('BEGIN IMMEDIATE'))
         row = s.query(Listing).filter_by(id=listing_id, seller_username=seller, status='sold').first()
         if not row:
             return False
         row.status       = 'active'
         row.reserved_for = None   # back on the shelf for everyone
+        s.query(Deal).filter_by(listing_id=listing_id, status='open').update(
+            {'status': 'closed', 'closed_at': datetime.now(timezone.utc)},
+            synchronize_session=False)
         row.updated_at   = datetime.now(timezone.utc)
         s.commit()
         return True
@@ -2921,10 +2927,17 @@ def _review_to_dict(r: Review) -> dict:
 
 
 def create_deal(listing_id: str, seller: str, buyer: str) -> Optional[dict]:
-    """Create an open deal. Returns None if seller == buyer."""
+    """Return the listing's single open deal, only while it remains sold."""
     if not buyer or buyer == seller:
         return None
     with Session() as s:
+        s.execute(text('BEGIN IMMEDIATE'))
+        listing = s.get(Listing, listing_id)
+        if not listing or listing.status != 'sold' or listing.seller_username != seller:
+            return None
+        existing = s.query(Deal).filter_by(listing_id=listing_id, status='open').first()
+        if existing:
+            return _deal_to_dict(existing)
         d = Deal(id=str(uuid.uuid4()), listing_id=listing_id,
                  seller=seller, buyer=buyer, status='open')
         s.add(d)
@@ -2985,7 +2998,7 @@ def post_review(deal_id: str, from_user: str, rating: int,
     note = (note or '').strip()[:200]
     with Session() as s:
         d = s.query(Deal).filter_by(id=deal_id).first()
-        if not d:
+        if not d or d.status == 'closed':
             return None, 'not_found'
         if from_user not in (d.seller, d.buyer):
             return None, 'not_party'

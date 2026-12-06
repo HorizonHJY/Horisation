@@ -18,6 +18,50 @@ MAX_IMAGE_SIZE     = 5 * 1024 * 1024   # 5 MB
 MAX_IMAGES         = 3
 
 
+def _validate_listing_fields(data, *, partial=False):
+    """Normalize create/edit fields together; raise ValueError for bad input."""
+    import math
+    fields = {}
+    for key in ('title', 'description'):
+        if not partial or key in data:
+            value = data.get(key)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f'{key.capitalize()} is required.')
+            value = value.strip()
+            if key == 'title' and len(value) > 100:
+                raise ValueError('Title must be at most 100 characters.')
+            fields[key] = value
+    for key, label in (('price', 'Price'), ('original_price', 'Original price'),
+                       ('delivery_fee', 'Delivery fee')):
+        if key not in data and (partial or key != 'price'):
+            continue
+        raw = data.get(key)
+        if key != 'price' and (raw is None or raw == ''):
+            fields[key] = None
+            continue
+        try:
+            value = float(raw)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f'{label} must be a number.')
+        if isinstance(raw, bool) or not math.isfinite(value):
+            raise ValueError(f'{label} must be a finite number.')
+        if value < 0:
+            raise ValueError(f'{label} cannot be negative.')
+        fields[key] = value
+    if not partial or 'category' in data:
+        category = data.get('category', 'other')
+        if not isinstance(category, str) or not market_db.category_slug_valid(category.strip()):
+            raise ValueError('Invalid category.')
+        fields['category'] = category.strip()
+    if 'status' in data:
+        if data['status'] not in ('active', 'reserved', 'paused', 'sold', 'removed'):
+            raise ValueError('Invalid status.')
+        # Status changes must go through the dedicated transition endpoints.
+        if partial or data['status'] != 'active':
+            raise ValueError('Use the listing status action to change status.')
+    return fields
+
+
 def _validate_image(file):
     """Return error string or None if file is valid."""
     import os
@@ -139,24 +183,13 @@ def list_listings():
 def create_listing():
     seller = request.current_user['username']
 
-    title       = request.form.get('title', '').strip()
-    description = request.form.get('description', '').strip()
-    category    = request.form.get('category', 'other').strip()
-
     try:
-        price = float(request.form.get('price', ''))
-    except (ValueError, TypeError):
-        return jsonify({'ok': False, 'error': 'Price must be a number.'}), 400
-
-    original_price = None
-    raw_op = request.form.get('original_price', '').strip()
-    if raw_op:
-        try:
-            original_price = float(raw_op)
-            if original_price < 0:
-                original_price = None
-        except (ValueError, TypeError):
-            pass
+        fields = _validate_listing_fields(request.form)
+    except ValueError as exc:
+        return jsonify({'ok': False, 'error': str(exc)}), 400
+    title, description = fields['title'], fields['description']
+    category, price = fields['category'], fields['price']
+    original_price = fields.get('original_price')
 
     # New shape: two boolean fields chosen independently. Legacy clients
     # that still send delivery_type keep working because the server derives
@@ -174,24 +207,7 @@ def create_listing():
         delivery_available = delivery_type in ('delivery', 'both')
     if not pickup_available and not delivery_available:
         pickup_available = True
-    delivery_fee = None
-    raw_df = request.form.get('delivery_fee', '').strip()
-    if raw_df:
-        try:
-            delivery_fee = float(raw_df)
-            if delivery_fee < 0:
-                delivery_fee = None
-        except (ValueError, TypeError):
-            pass
-
-    if not title:
-        return jsonify({'ok': False, 'error': 'Title is required.'}), 400
-    if not description:
-        return jsonify({'ok': False, 'error': 'Description is required.'}), 400
-    if not market_db.category_slug_valid(category):
-        return jsonify({'ok': False, 'error': 'Invalid category.'}), 400
-    if price < 0:
-        return jsonify({'ok': False, 'error': 'Price cannot be negative.'}), 400
+    delivery_fee = fields.get('delivery_fee')
 
     files = request.files.getlist('images')
     if len(files) > MAX_IMAGES:
@@ -377,7 +393,8 @@ def get_listing(listing_id):
         me = request.current_user['username'] if request.current_user else None
         if me != listing['seller_username']:
             stub = {k: listing.get(k) for k in ('id', 'title', 'price', 'status',
-                                                 'seller_username', 'seller_display_name')}
+                                                 'seller_username')}
+            stub['seller_display_name'] = listing.get('seller_display')
             return jsonify({'ok': True, 'listing': stub})
         return jsonify({'ok': True, 'listing': listing})
     if request.args.get('track') != '0':
@@ -394,27 +411,10 @@ def update_listing(listing_id):
     seller = request.current_user['username']
     data   = request.get_json() or {}
 
-    fields = {}
-    if 'title'       in data: fields['title']       = str(data['title']).strip()
-    if 'description' in data: fields['description'] = str(data['description']).strip()
-    if 'category'    in data:
-        if not market_db.category_slug_valid(data['category']):
-            return jsonify({'ok': False, 'error': 'Invalid category.'}), 400
-        fields['category'] = data['category']
-    if 'price' in data:
-        try:
-            fields['price'] = float(data['price'])
-        except (ValueError, TypeError):
-            return jsonify({'ok': False, 'error': 'Price must be a number.'}), 400
-    if 'original_price' in data:
-        raw = data['original_price']
-        if raw == '' or raw is None:
-            fields['original_price'] = None
-        else:
-            try:
-                fields['original_price'] = float(raw)
-            except (ValueError, TypeError):
-                return jsonify({'ok': False, 'error': 'Original price must be a number.'}), 400
+    try:
+        fields = _validate_listing_fields(data, partial=True)
+    except ValueError as exc:
+        return jsonify({'ok': False, 'error': str(exc)}), 400
 
     if 'condition' in data:
         cond = str(data['condition']).strip()
@@ -429,15 +429,6 @@ def update_listing(listing_id):
         fields['pickup_available'] = bool(data['pickup_available'])
     if 'delivery_available' in data:
         fields['delivery_available'] = bool(data['delivery_available'])
-    if 'delivery_fee' in data:
-        raw = data['delivery_fee']
-        if raw == '' or raw is None:
-            fields['delivery_fee'] = None
-        else:
-            try:
-                fields['delivery_fee'] = float(raw)
-            except (ValueError, TypeError):
-                return jsonify({'ok': False, 'error': 'Delivery fee must be a number.'}), 400
 
     ok = market_db.update_listing(listing_id, seller, **fields)
     if not ok:
@@ -488,9 +479,11 @@ def mark_sold(listing_id):
     """
     seller = request.current_user['username']
     before = market_db.get_listing(listing_id)
-    ok     = market_db.mark_sold(listing_id, seller)
-    if not ok:
+    if not before or before['seller_username'] != seller:
         return jsonify({'ok': False, 'error': 'Listing not found or permission denied.'}), 404
+    ok = market_db.mark_sold(listing_id, seller)
+    if not ok:
+        return jsonify({'ok': False, 'error': 'Only active or reserved listings can be marked sold.'}), 400
 
     body = request.get_json(silent=True) or {}
     if 'buyer' in body:
@@ -774,7 +767,7 @@ def send_interest_route(listing_id):
     """
     me      = request.current_user['username']
     listing = market_db.get_listing(listing_id)
-    if not listing or listing['status'] == 'sold':
+    if not listing or listing['status'] not in ('active', 'reserved'):
         return jsonify({'ok': False, 'error': 'Listing is not available.'}), 400
     if listing['seller_username'] == me:
         return jsonify({'ok': False, 'error': 'That is your own listing.'}), 400

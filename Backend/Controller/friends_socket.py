@@ -62,6 +62,9 @@ def on_chat_send(data):
         if client_id:
             emit('chat_error', {'message': 'Message is empty.', 'client_id': client_id})
         return
+    if content.startswith('[sys:'):
+        emit('chat_error', {'message': 'System cards can only be sent by the server.', 'client_id': client_id})
+        return
     if len(content) > 1000:
         emit('chat_error', {'message': 'Message too long (max 1000 chars)', 'client_id': client_id})
         return

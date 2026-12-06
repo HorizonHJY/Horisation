@@ -216,6 +216,8 @@ def travel_share_card(plan_id: str):
 def market_share_card(listing_id: str):
     from Backend.Controller.market_db import get_listing
     listing = get_listing(listing_id)
+    if not listing and not _is_share_crawler():
+        return send_from_directory(STATIC_DIR, 'index.html')
     if not listing:
         body = (
             '<!doctype html><html lang="en"><head>'

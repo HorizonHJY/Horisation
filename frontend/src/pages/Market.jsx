@@ -669,7 +669,7 @@ function ListingDetailModal({
   const clickedRef = useRef(null)
   useEffect(() => {
     if (!listing?.id || clickedRef.current === listing.id || clickedListings.current.has(listing.id)) return
-    if (listing.status === 'paused') return   // a paused stub is not a click into the item
+    if (!['active', 'reserved'].includes(listing.status)) return
     clickedRef.current = listing.id
     clickedListings.current.add(listing.id)
     const params = new URLSearchParams(location.search)
@@ -692,7 +692,7 @@ function ListingDetailModal({
   // The server only sent title + price (no photos, description or contact),
   // so render a placeholder instead of the full sheet, and never a 404: the
   // link they were handed is still real, the item is just off the shelf.
-  if (isPaused && !isMine) {
+  if ((isPaused && !isMine) || listing.status === 'removed') {
     return (
       <Modal onClose={onClose} title={listing.title} size="modal-md">
         {({ titleId }) => (
@@ -706,14 +706,15 @@ function ListingDetailModal({
             </div>
             <div className="modal-body market-paused-placeholder">
               <i className="fas fa-eye-slash" aria-hidden="true" />
-              <div className="market-paused-placeholder__title">This listing is paused</div>
+              <div className="market-paused-placeholder__title">{isPaused ? 'This listing is paused' : 'This listing is no longer available'}</div>
               <div className="market-paused-placeholder__sub">
-                该商品已暂时下架。The seller has taken it off the shelf for now; it may come back later.
+                {isPaused ? 'The seller has taken it off the shelf for now; it may come back later.' : 'This item may have been removed.'}
+                {isPaused && <small className="zh d-block mt-2" lang="zh">该商品已暂时下架。</small>}
               </div>
-              <div className="d-flex align-items-center gap-2 mt-2" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
+              {isPaused && <div className="d-flex align-items-center gap-2 mt-2" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
                 <span className="market-card__paused-badge">Paused</span>
                 {listing.price != null && <PriceDisplay listing={listing} />}
-              </div>
+              </div>}
             </div>
             <div className="modal-footer" style={{ gap: 8 }}>
               <button className="market-card__btn" style={{ flex: 1 }} onClick={onClose}>
@@ -1824,7 +1825,11 @@ export default function Market() {
       api.get('/api/market/my/funnel'),
     ])
     setMyFunnels(funnelData.ok ? funnelData.funnels : {})
-    if (d.ok) setMy(enrichWithIcon(d.listings, categories))
+    if (d.ok) {
+      setMy(enrichWithIcon(d.listings, categories))
+      const currentIds = new Set(d.listings.map(l => l.id))
+      setSelectedIds(prev => new Set([...prev].filter(id => currentIds.has(id))))
+    }
     else showToast(d.error || 'Could not load your listings.', 'danger')
     setLoading(false)
   }
@@ -1851,8 +1856,10 @@ export default function Market() {
         setDetailListing(d.listing)
         setListings(prev => prev.map(l => l.id === listingId ? { ...l, view_count: d.listing.view_count } : l))
         setMy(prev => prev.map(l => l.id === listingId ? { ...l, view_count: d.listing.view_count } : l))
+      } else if (d.status === 404) {
+        setDetailListing({ id: listingId, title: 'Listing unavailable', status: 'removed' })
       } else {
-        showToast(d.error || 'That listing is no longer available.', 'danger')
+        showToast(d.error || 'Could not load this listing.', 'danger')
         navigate(`/market${location.search}`, { replace: true })
       }
     })()
@@ -2151,7 +2158,7 @@ export default function Market() {
 
   // Leaving My Listings (tab change, log-out) drops the selection: a stale
   // set of ids from a previous visit must never drive a bulk delete.
-  useEffect(() => { if (tab !== 'mylistings') exitSelectMode() }, [tab])
+  useEffect(() => { exitSelectMode() }, [tab])
 
   function toggleSelected(listing) {
     setSelectedIds(prev => {
@@ -2188,7 +2195,7 @@ export default function Market() {
   }
 
   async function runBulk(action) {
-    const ids = [...selectedIds]
+    const ids = selectedListings.map(l => l.id)
     if (!ids.length || bulkBusy) return
     setBulkBusy(action)
     const d = await api.post('/api/market/listings/bulk', { action, ids })
@@ -2202,6 +2209,7 @@ export default function Market() {
     const skipped = d.skipped || []
     // Patch locally first so the grid reflects the result before the refetch.
     if (action === 'delete') {
+      setSelectedIds(new Set())
       const gone = new Set(done)
       setMy(prev => prev.filter(l => !gone.has(l.id)))
       setListings(prev => prev.filter(l => !gone.has(l.id)))
@@ -2241,19 +2249,14 @@ export default function Market() {
     // still left a bubble behind — users complained about that.
     const openChatState = { openChat: chatPartner }
     if (listing?.id && user && listing.seller_username !== user.username) {
-      // Listing images arrive as [{id, url, order}, ...] from the API; the
-      // url property is what the <img> tag needs. Price formats like $10.00
-      // when known, no price fragment at all otherwise.
-      const priceFrag = listing.price != null
-        ? ` — $${Number(listing.price).toFixed(2)}`
-        : ''
+      // The draft card already carries the title and price; leave text optional.
       openChatState.interestDraft = {
         listingId:  listing.id,
         title:      listing.title,
         price:      listing.price,
         imageUrl:   listing.images?.[0]?.url || listing.image_url || null,
         category:   listing.category,
-        prefill:    `I'm interested in: ${listing.title}${priceFrag}`,
+        prefill:    '',
       }
     }
     navigate('/friends', { state: openChatState })
@@ -2364,11 +2367,11 @@ export default function Market() {
 
       {pendingBulkDelete && (
         <ConfirmDialog
-          title={`Delete ${selectedIds.size} ${selectedIds.size === 1 ? 'listing' : 'listings'}?`}
+          title={`Delete ${selectedListings.length} ${selectedListings.length === 1 ? 'listing' : 'listings'}?`}
           itemName={selectedListings.slice(0, 3).map(l => l.title).join(' · ')
             + (selectedListings.length > 3 ? ` · +${selectedListings.length - 3} more` : '')}
           message="These listings and their photos are removed for good. This cannot be undone."
-          confirmLabel={`Delete ${selectedIds.size}`}
+          confirmLabel={`Delete ${selectedListings.length}`}
           busy={bulkBusy === 'delete'}
           onConfirm={() => runBulk('delete')}
           onClose={() => setPendingBulkDelete(false)}
@@ -2571,7 +2574,7 @@ export default function Market() {
                 <>
                   <button className="btn btn-outline-secondary btn-sm"
                           onClick={() => setSelectedIds(new Set(myListings.map(l => l.id)))}
-                          disabled={selectedIds.size === myListings.length}>
+                          disabled={selectedListings.length === myListings.length}>
                     <i className="fas fa-check-double me-1" aria-hidden="true" />Select all
                   </button>
                   <button className="btn btn-outline-secondary btn-sm" onClick={exitSelectMode}>
@@ -2604,7 +2607,7 @@ export default function Market() {
           {tab === 'mylistings' && selectMode && (
             <div className="market-bulk-bar" role="region" aria-label="Bulk actions">
               <span className="market-bulk-bar__count tnum">
-                {selectedIds.size} selected
+                {selectedListings.length} selected
               </span>
               <div className="market-bulk-bar__btns">
                 <button type="button" className="btn btn-outline-secondary btn-sm"

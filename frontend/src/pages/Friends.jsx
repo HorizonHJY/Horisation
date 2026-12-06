@@ -517,6 +517,7 @@ export default function Friends() {
   // to the server when the user hits send — never on mount, so closing the
   // chat without sending leaves no trace.
   const [interestDraft, setInterestDraft] = useState(null)
+  const sendingInterest = useRef(false)
   const [onlineSet, setOnlineSet]     = useState(new Set())
   const [contactModal, setContactModal]   = useState(null)
   const [sharedContacts, setSharedContacts] = useState([])  // approved contact reqs where I am to_user
@@ -772,11 +773,8 @@ export default function Friends() {
     openChat(friend).then(() => {
       if (draft) {
         setInterestDraft(draft)
-        // Prefill the composer with the interest line so the buyer sees
-        // exactly what will be sent and can edit or wipe it before hitting
-        // Send. Backend sys:interest bubble still fires alongside.
-        if (draft.prefill) setChatInput(draft.prefill)
-        else if (initialMsg) setChatInput(initialMsg)
+        // The card is the message; buyers may add their own optional note.
+        setChatInput(initialMsg)
       } else if (initialMsg) {
         setChatInput(initialMsg)
       }
@@ -944,15 +942,22 @@ export default function Friends() {
 
     // If the user has an interest draft attached, post that first so the
     // interest bubble lands before any free-form note. The backend writes the
-    // sys:interest row as its own message and socket-emits it to both ends,
-    // so no client-side insertPending for it: let the socket echo add it.
+    // sys:interest row as its own message. Merge the HTTP response by id,
+    // so it appears even when the socket is disconnected.
     if (interestDraft) {
+      if (sendingInterest.current) return
+      sendingInterest.current = true
       try {
         const r = await api.post(`/api/market/listings/${interestDraft.listingId}/interest`)
         if (!r.ok) { flash(r.error || 'Could not send interest.', 'danger'); return }
+        if (r.message && activeChatRef.current?.username === activeChat.username) {
+          setChatHistory(h => h.some(m => m.id === r.message.id) ? h : [...h, r.message])
+        }
       } catch (e) {
         flash('Could not send interest.', 'danger')
         return
+      } finally {
+        sendingInterest.current = false
       }
       setInterestDraft(null)
     }
