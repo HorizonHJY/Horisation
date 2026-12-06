@@ -1441,7 +1441,7 @@ def respond_meetup(meetup_id):
 @login_required
 def meetup_ics(meetup_id):
     """Download an .ics file for an accepted meetup. Works on iOS."""
-    from datetime import datetime, timezone
+    from datetime import datetime, timezone, timedelta
     from flask import make_response
 
     me     = request.current_user['username']
@@ -1459,9 +1459,10 @@ def meetup_ics(meetup_id):
     summary = f"Meetup: {title} with {other}"
     desc    = f"Arch Bay meetup for listing: {title}\\nParticipants: {meetup['seller']} and {meetup['buyer']}"
 
-    at_str = meetup['at'].replace('Z', '').replace('T', '').replace(':', '').replace('-', '')
-    # 30-minute meetup by default.
-    start = datetime.fromisoformat(meetup['at'].replace('Z', '')) 
+    # Stored as naive UTC ISO ("YYYY-MM-DDTHH:MM:SS"). RFC 5545 needs the
+    # T separator; stripping it made the event unimportable.
+    start = datetime.fromisoformat(meetup['at'].replace('Z', ''))
+    at_str = start.strftime('%Y%m%dT%H%M%S')
     end   = start + timedelta(minutes=30)
     end_str = end.strftime('%Y%m%dT%H%M%SZ')
     now_str = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')

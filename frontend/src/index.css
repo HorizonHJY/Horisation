@@ -6457,7 +6457,10 @@ button.fr-chip:hover { filter: brightness(.96); }
   line-height: 1.55;
   color: #333333;
   margin: 0 0 4mm;
-  max-height: 30mm;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  -webkit-box-orient: vertical;
   overflow: hidden;
 }
 .pdf-item__meta {

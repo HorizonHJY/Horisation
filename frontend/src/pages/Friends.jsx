@@ -1905,18 +1905,8 @@ export default function Friends() {
                   </button>
                 </div>
               )}
-              <div className="fr-compose__hint" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <div className="fr-compose__hint">
                 <span>Enter to send</span>
-                {isFriend(activeChat.username) && contactStatusMap[activeChat.username] !== 'approved' && (
-                  <button
-                    type="button"
-                    className="fr-compose__hint-action"
-                    onClick={() => sendText('Could you share your phone or WeChat? It\'ll help us arrange the meetup 🙏')}
-                    title="Send a contact request message"
-                  >
-                    <i className="fas fa-id-card me-1" aria-hidden="true" />Ask for contact
-                  </button>
-                )}
               </div>
             </>
           )}

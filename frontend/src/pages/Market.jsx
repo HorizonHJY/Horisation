@@ -1318,7 +1318,6 @@ function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, g
                 <dl className="pdf-item__meta">
                   {seller && <div><dt>Seller</dt><dd>{seller}</dd></div>}
                   {l.contact && <div><dt>Contact</dt><dd>{l.contact}</dd></div>}
-                  {listed && <div><dt>Listed</dt><dd>{listed.toLocaleDateString('en-US')}</dd></div>}
                   <div><dt>Views</dt><dd>{l.view_count ?? 0}</dd></div>
                 </dl>
               </div>
