@@ -332,7 +332,7 @@ def get_history(username):
 # ── Chat image upload ─────────────────────────────────────────────────────────
 
 _CHAT_IMG_EXTS     = {'.jpg', '.jpeg', '.png', '.gif', '.webp'}
-_CHAT_IMG_MAX_SIZE = 8 * 1024 * 1024   # 8 MB
+_CHAT_IMG_MAX_SIZE = 5 * 1024 * 1024   # 5 MB – matches Market listing limit
 
 
 @friends_bp.route('/chat/upload', methods=['POST'])
@@ -356,7 +356,7 @@ def upload_chat_image():
     size = f.stream.tell()
     f.stream.seek(0)
     if size > _CHAT_IMG_MAX_SIZE:
-        return jsonify({'ok': False, 'error': 'Image exceeds 8 MB limit.'}), 400
+        return jsonify({'ok': False, 'error': 'Image exceeds 5 MB limit.'}), 400
     try:
         _, public_url = r2_manager.upload_image(f.stream, f.filename, prefix='chat')
     except Exception as e:

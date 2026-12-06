@@ -313,10 +313,19 @@ function renderMessageContent(content, isMe, navigate, ctx) {
   if (imgUrl) {
     return (
       <a href={imgUrl} target="_blank" rel="noopener noreferrer"
-         style={{ display: 'block', lineHeight: 0 }}>
+         style={{ display: 'block', lineHeight: 0 }}
+         title="Tap to open full size">
         <img src={imgUrl} alt="shared image" loading="lazy"
              style={{ maxWidth: 240, maxHeight: 240, borderRadius: 8,
-                      display: 'block', objectFit: 'cover' }} />
+                      display: 'block', objectFit: 'cover' }}
+             onError={e => {
+               const el = e.currentTarget
+               el.style.display = 'none'
+               const fb = document.createElement('span')
+               fb.textContent = '\u{1F5BC}️ Could not load image'
+               fb.style.cssText = 'font-size:.8rem;opacity:.6;display:block;padding:4px 0'
+               el.parentNode.insertBefore(fb, el.nextSibling)
+             }} />
       </a>
     )
   }
@@ -988,8 +997,8 @@ export default function Friends() {
     if (!/^image\//.test(file.type)) {
       flash('Only images can be attached.', 'danger'); return
     }
-    if (file.size > 8 * 1024 * 1024) {
-      flash('Image exceeds 8 MB limit.', 'danger'); return
+    if (file.size > 5 * 1024 * 1024) {
+      flash('Image exceeds 5 MB limit.', 'danger'); return
     }
     setUploadingImage(true)
     try {
