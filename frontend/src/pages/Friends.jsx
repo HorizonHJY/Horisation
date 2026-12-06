@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
+import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import HandLoader from '../components/HandLoader'
 import Modal, { ConfirmDialog } from '../components/Modal'
@@ -276,6 +277,57 @@ function ContactChip({ status, onView, onRequest }) {
   )
 }
 
+function FriendSuggestions({ onStatusChange }) {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [suggestions, setSuggestions] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setError('')
+    api.get('/api/friends/suggestions').then(d => {
+      if (!active) return
+      if (d.ok) setSuggestions(d.suggestions || [])
+      else setError(d.error || '推荐加载失败')
+      setLoading(false)
+    })
+    return () => { active = false }
+  }, [user?.username, retry])
+  return (
+    <section className="mb-3">
+      <h2 className="h6">推荐 · 你可能认识</h2>
+      {loading ? <p className="fr-sub">加载中…</p> : error ? (
+        <div>
+          <p className="small text-danger" role="alert">{error}</p>
+          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setRetry(n => n + 1)}>重试</button>
+        </div>
+      ) : suggestions.length === 0 ? <p className="fr-sub">暂无推荐，可以搜索用户名添加好友。</p> : (
+        <ul className="list-unstyled" role="list">
+          {suggestions.map(u => (
+            <li key={u.username} className="fr-row fr-row--stack">
+              <button type="button" className="fr-row__hit"
+                onClick={() => navigate('/u/' + encodeURIComponent(u.username))}
+                aria-label={'查看 ' + u.display_name + ' 的主页'}>
+                <Avatar display={u.display_name} avatar={u.avatar_url} size={40} />
+                <span className="fr-row__body">
+                  <span className="fr-row__name">{u.display_name}</span>
+                  <span className="fr-sub">{u.mutual_count} 位共同好友</span>
+                </span>
+              </button>
+              <span className="fr-row__acts">
+                <AddFriendButton username={u.username} onStatusChange={onStatusChange} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 export default function Friends() {
   const { user } = useAuth()
   const {
@@ -306,6 +358,11 @@ export default function Friends() {
   const [chatHasMore, setChatHasMore] = useState(false)
   const [chatLoadingOlder, setChatLoadingOlder] = useState(false)
   const [chatInput, setChatInput]     = useState('')
+  // Interest card attached to the next outgoing message. Set when the buyer
+  // reaches out from a listing; cleared when they send or cancel. Only sent
+  // to the server when the user hits send — never on mount, so closing the
+  // chat without sending leaves no trace.
+  const [interestDraft, setInterestDraft] = useState(null)
   const [onlineSet, setOnlineSet]     = useState(new Set())
   const [contactModal, setContactModal]   = useState(null)
   const [sharedContacts, setSharedContacts] = useState([])  // approved contact reqs where I am to_user
@@ -555,10 +612,12 @@ export default function Friends() {
     if (!state?.openChat) return
     const friend = state.openChat
     const initialMsg = state.initialMessage || ''
+    const draft      = state.interestDraft || null
     // clear navigation state so back-navigation doesn't re-trigger
     window.history.replaceState({}, '')
     openChat(friend).then(() => {
       if (initialMsg) setChatInput(initialMsg)
+      if (draft) setInterestDraft(draft)
     })
   }, [])
 
@@ -708,11 +767,30 @@ export default function Friends() {
     return clientId
   }
 
-  const sendMessage = () => {
-    if (!chatInput.trim() || !activeChat) return
-    const content  = chatInput.trim()
-    const clientId = insertPending(activeChat, content)
-    emitChat(activeChat, content, clientId)
+  const sendMessage = async () => {
+    if (!activeChat) return
+    const text = chatInput.trim()
+    if (!text && !interestDraft) return
+
+    // If the user has an interest draft attached, post that first so the
+    // interest bubble lands before any free-form note. The backend writes the
+    // sys:interest row as its own message and socket-emits it to both ends,
+    // so no client-side insertPending for it: let the socket echo add it.
+    if (interestDraft) {
+      try {
+        const r = await api.post(`/api/market/listings/${interestDraft.listingId}/interest`)
+        if (!r.ok) { flash(r.error || 'Could not send interest.', 'danger'); return }
+      } catch (e) {
+        flash('Could not send interest.', 'danger')
+        return
+      }
+      setInterestDraft(null)
+    }
+
+    if (text) {
+      const clientId = insertPending(activeChat, text)
+      emitChat(activeChat, text, clientId)
+    }
     setChatInput('')
   }
 
@@ -1123,6 +1201,10 @@ export default function Friends() {
           ) : (
             /* Add */
             <div className="fr-list">
+              <FriendSuggestions onStatusChange={(status, username) => {
+                if (status !== 'friend') setSentSet(s => new Set([...s, username]))
+                else loadFriends()
+              }} />
               <form className="d-flex gap-2 mb-3" onSubmit={async (e) => {
                 e.preventDefault()
                 if (searchQuery.trim().length < 2) return
@@ -1217,13 +1299,12 @@ export default function Friends() {
               </div>
 
               {!isFriend(activeChat.username) && (
-                <div className="fr-banner" role="status">
-                  <i className="fas fa-user-plus" aria-hidden="true" />
-                  <span>You're not friends yet. Messages still get through.
-                    <span className="label-zh">还不是好友，消息照样能发</span></span>
+                <div className="fr-banner fr-banner--slim" role="status">
                   {sentSet.has(activeChat.username)
                     ? <span className="fr-chip fr-chip--warn ms-auto"><i className="fas fa-clock" aria-hidden="true" />Request sent</span>
-                    : <button type="button" className="btn btn-sm fr-banner__btn ms-auto" onClick={() => sendRequest(activeChat.username)}>Add friend</button>}
+                    : <button type="button" className="btn btn-sm fr-banner__btn ms-auto" onClick={() => sendRequest(activeChat.username)}>
+                        <i className="fas fa-user-plus me-1" aria-hidden="true" />Add friend
+                      </button>}
                 </div>
               )}
 
@@ -1300,6 +1381,24 @@ export default function Friends() {
                 })()}
               </div>
 
+              {interestDraft && (
+                <div className="fr-draft" role="group" aria-label="Attached listing">
+                  {interestDraft.imageUrl
+                    ? <img src={interestDraft.imageUrl} alt="" className="fr-draft__img" />
+                    : <div className="fr-draft__img fr-draft__img--placeholder" aria-hidden="true"><i className="fas fa-image" /></div>}
+                  <div className="fr-draft__body">
+                    <div className="fr-draft__title">{interestDraft.title}</div>
+                    {interestDraft.price != null && (
+                      <div className="fr-draft__price">${Number(interestDraft.price).toFixed(2)}</div>
+                    )}
+                  </div>
+                  <button type="button" className="fr-draft__close"
+                          onClick={() => setInterestDraft(null)}
+                          aria-label="Remove attached listing" title="Remove">
+                    <i className="fas fa-times" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
               <div className="fr-compose">
                 <input
                   ref={chatFileRef}
@@ -1326,7 +1425,7 @@ export default function Friends() {
                   onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !isImeEnter(e)) { e.preventDefault(); sendMessage() } }}
                   maxLength={1000}
                 />
-                <button type="button" className="btn btn-primary" onClick={sendMessage} disabled={!chatInput.trim()}>
+                <button type="button" className="btn btn-primary" onClick={sendMessage} disabled={!chatInput.trim() && !interestDraft}>
                   <i className="fas fa-paper-plane" aria-hidden="true" /><span className="d-none d-sm-inline ms-1">Send</span>
                 </button>
               </div>

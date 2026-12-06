@@ -2724,6 +2724,9 @@ button.fr-chip:hover { filter: brightness(.96); }
    min-content width, which used to overflow on narrower desktops and
    cascade into the message column collapsing to a single-character column. */
 .fr-ph { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border-medium); min-width: 0; }
+/* Slim variant: when the "not friends yet" banner is only an Add button, no
+   instructional text needs its own row — left padding, right-aligned action. */
+.fr-banner--slim { padding: 6px 16px; border-bottom: 1px solid var(--border-soft); background: transparent; justify-content: flex-end; }
 .fr-ph__who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .fr-ph__who > b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fr-back { display: none; border: 0; color: var(--text-secondary); padding: 4px 8px; }
@@ -2754,6 +2757,36 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .fr-msg__retry:hover { opacity: 1; }
 .fr-msg > small { display: block; font-size: .65rem; opacity: .65; margin-top: 3px; text-align: right; font-variant-numeric: tabular-nums; }
+/* Interest draft: a listing attached to the next outgoing message, shown
+   above the composer so the user can preview or cancel. Not sent to the
+   server until the send button fires — closing the chat drops it silently. */
+.fr-draft {
+  display: flex; align-items: center; gap: 10px;
+  margin: 8px 16px 0;
+  padding: 8px 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+}
+.fr-draft__img {
+  width: 44px; height: 44px; flex: 0 0 auto;
+  border-radius: 6px; object-fit: cover;
+  background: var(--bg-surface);
+}
+.fr-draft__img--placeholder {
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-muted); font-size: 1.1rem;
+}
+.fr-draft__body { flex: 1; min-width: 0; }
+.fr-draft__title { font-size: .85rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-draft__price { font-size: .78rem; color: var(--text-muted); margin-top: 1px; }
+.fr-draft__close {
+  flex: 0 0 auto;
+  border: 0; background: none; color: var(--text-muted); cursor: pointer;
+  padding: 4px 8px; border-radius: 6px; font-size: .9rem;
+}
+.fr-draft__close:hover { color: var(--text-primary); background: var(--border-soft); }
+
 .fr-compose { display: flex; gap: 8px; padding: 12px 16px 4px; border-top: 1px solid var(--border-medium); }
 .fr-compose__in {
   flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--border-medium); border-radius: var(--radius-md);

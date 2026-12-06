@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo, useId } from 
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams, useLocation, Link } from 'react-router-dom'
 import { api } from '../api'
+import AddFriendButton from '../components/AddFriendButton'
 import { useAuth, useNotifications } from '../App'
 import HandLoader from '../components/HandLoader'
 import Modal, { ConfirmDialog } from '../components/Modal'
@@ -905,6 +906,7 @@ function SellerModal({ seller, listings, loading, funnels, categoryLabel, onClos
                   </button>
                 </div>
               </div>
+              <AddFriendButton key={seller.username} username={seller.username} />
               <button className="btn btn-sm btn-primary ms-2" onClick={() => onReachOut(null)}>
                 <i className="fas fa-comment-dots me-1" aria-hidden="true" />Message
               </button>
@@ -1943,15 +1945,23 @@ export default function Market() {
       }
     }
 
-    // When the buyer came from a specific listing, post a system interest
-    // bubble before opening the chat so the seller lands on a card that
-    // names the item instead of a bare "hi". Non-listing reach-outs
-    // (e.g. Wanted replies) still just open the chat.
+    // When the buyer came from a specific listing, hand the Friends page a
+    // draft reference to the item. Friends.jsx renders a card above the
+    // composer so the buyer can preview or cancel before anything is sent;
+    // the API call only happens when the user actually hits send. Previously
+    // this POSTed right here, so closing the chat without saying anything
+    // still left a bubble behind — users complained about that.
+    const openChatState = { openChat: chatPartner }
     if (listing?.id && user && listing.seller_username !== user.username) {
-      const r = await api.post(`/api/market/listings/${listing.id}/interest`)
-      if (!r.ok) showToast(r.error || 'Could not send interest.', 'danger')
+      openChatState.interestDraft = {
+        listingId:  listing.id,
+        title:      listing.title,
+        price:      listing.price,
+        imageUrl:   (listing.images && listing.images[0]) || listing.image_url || null,
+        category:   listing.category,
+      }
     }
-    navigate('/friends', { state: { openChat: chatPartner } })
+    navigate('/friends', { state: openChatState })
   }
 
   // ── Filters ─────────────────────────────────────────────────────────────────
