@@ -567,6 +567,9 @@ def post_deal_review(deal_id):
     # the loop is safe on retries.
     for rv in market_db.revealed_reviews_for_deal(deal_id):
         xp_db.award_review_xp(rv['to_user'], rv['rating'], rv['deal_id'])
+    # The author still earns their own +10 for writing the review. This is
+    # paid immediately, not at reveal: it is not a signal of the other side.
+    xp_db.award(me, 'review', deal_id)
     return jsonify({'ok': True, 'review': review}), 201
 
 

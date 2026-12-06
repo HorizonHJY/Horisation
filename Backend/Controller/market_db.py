@@ -3068,7 +3068,7 @@ def revealed_reviews_for_deal(deal_id: str) -> list[dict]:
 
 
 def _review_visible(r: Review, other_review: Optional[Review], now: datetime) -> bool:
-    """Blind review rule: if both sides rated OR older than 14 days, visible."""
+    """Blind review rule: if both sides rated OR older than REVIEW_BLIND_DAYS (7), visible."""
     if other_review is not None:
         return True
     created = r.created_at
