@@ -523,14 +523,18 @@ def reset_user_password(username):
 
 
 @auth_bp.route('/users/<username>/password', methods=['GET'])
-@admin_required
+@login_required
 def get_user_password(username):
-    """Owner-only: read a user's plaintext password for test-account switching.
+    """Horizon-only: read a user's plaintext password for test-account switching.
 
-    Passwords are stored in plaintext (see user_manager.authenticate_user), so
-    this returns the stored value as-is. Guarded by admin_required — only the
-    horizon/admin role reaches it; ordinary users get 403.
+    Passwords are stored in plaintext (see user_manager.authenticate_user).
+    Even admin is not allowed — only the root horizon role, so a sub-admin
+    cannot pull anyone's password. Double-checked here against g.user.role.
     """
+    viewer = request.current_user or {}
+    if viewer.get('role') != 'horizon':
+        return jsonify({'ok': False, 'error': 'Horizon role required',
+                        'code': 'HORIZON_REQUIRED'}), 403
     from Backend.Controller.market_db import db_get_user
     u = db_get_user(username)
     if not u:
