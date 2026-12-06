@@ -2788,7 +2788,7 @@ export default function Market() {
                         onUnreserve={mineHere ? unreserveListing : null}
                         onPause={mineHere ? pauseListing   : null}
                         onUnpause={mineHere ? unpauseListing : null}
-                        onShare={mineHere ? () => handleCopyLink(shareUrlFor(l.id)) : null}
+                        onShare={mineHere && l.status === 'active' ? () => handleCopyLink(shareUrlFor(l.id)) : null}
                         selectable={tab === 'mylistings' && selectMode}
                         selected={selectedIds.has(l.id)}
                         onToggleSelect={toggleSelected}
