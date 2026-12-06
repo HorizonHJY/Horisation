@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { api } from '../api'
+import AddFriendButton from '../components/AddFriendButton'
 import { useAuth } from '../App'
 import HandLoader from '../components/HandLoader'
 import { fmtDateJoin } from '../utils'
@@ -223,7 +224,8 @@ export default function UserProfile() {
             )}
           </div>
 
-          <div className="d-flex gap-2 flex-shrink-0">
+          <div className="d-flex gap-2 flex-wrap flex-shrink-0">
+            {!isMe && <AddFriendButton key={username} username={username} />}
             {isMe && (
               <button className="btn btn-outline-secondary btn-sm" onClick={() => navigate('/profile')}>
                 <i className="fas fa-pen me-1" />Edit

@@ -127,6 +127,14 @@ def get_friends():
     return jsonify({'ok': True, 'friends': result})
 
 
+@friends_bp.route('/suggestions', methods=['GET'])
+@login_required
+def get_suggestions():
+    # The viewer always comes from the session, never a query parameter.
+    me = request.current_user['username']
+    return jsonify({'ok': True, 'suggestions': market_db.get_friend_suggestions(me)})
+
+
 @friends_bp.route('/conversations', methods=['GET'])
 @login_required
 def get_conversations():

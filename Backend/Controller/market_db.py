@@ -15,7 +15,7 @@ from typing import Optional, List
 
 from sqlalchemy import (
     create_engine, Column, String, Text, Float, Integer, DateTime, Date, ForeignKey, Boolean, text, func,
-    UniqueConstraint, or_, and_, case,
+    UniqueConstraint, or_, and_, case, select, union_all,
 )
 from sqlalchemy.orm import declarative_base, sessionmaker, relationship
 
@@ -1976,6 +1976,40 @@ def get_friends(username: str) -> list:
             (Friendship.user_a == username) | (Friendship.user_b == username)
         ).all()
         return [r.user_b if r.user_a == username else r.user_a for r in rows]
+
+
+def get_friend_suggestions(username: str, limit: int = 10) -> list:
+    """Two-hop candidates; only public identity and a distinct mutual count.
+
+    Friendships are stored once per unordered pair. Normalize both directions
+    in SQL, and exclude pending requests in either direction before limiting.
+    """
+    edges = union_all(
+        select(Friendship.user_a.label('owner'), Friendship.user_b.label('peer')),
+        select(Friendship.user_b.label('owner'), Friendship.user_a.label('peer')),
+    ).subquery()
+    mine = select(edges.c.peer).where(edges.c.owner == username)
+    requested = select(case(
+        (FriendRequest.from_user == username, FriendRequest.to_user),
+        else_=FriendRequest.from_user,
+    )).where(
+        FriendRequest.status == 'pending',
+        or_(FriendRequest.from_user == username, FriendRequest.to_user == username),
+    )
+    mutual_count = func.count(func.distinct(edges.c.owner))
+    with Session() as s:
+        rows = s.query(User.username, User.display_name, User.avatar_url,
+                       mutual_count.label('mutual_count')).join(
+            edges, edges.c.peer == User.username,
+        ).filter(
+            edges.c.owner.in_(mine), User.username != username,
+            ~User.username.in_(mine), ~User.username.in_(requested),
+            User.is_active.is_(True),
+        ).group_by(User.username, User.display_name, User.avatar_url).order_by(
+            mutual_count.desc(), User.username.asc(),
+        ).limit(max(1, min(limit, 10))).all()
+        return [{'username': r.username, 'display_name': r.display_name or r.username,
+                 'avatar_url': r.avatar_url, 'mutual_count': r.mutual_count} for r in rows]
 
 
 def are_friends(a: str, b: str) -> bool:

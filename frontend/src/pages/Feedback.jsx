@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
+import AddFriendButton from '../components/AddFriendButton'
 import { useAuth } from '../App'
 
 const CT_ZONE = 'America/Chicago'
@@ -83,6 +84,7 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
             {m.display_name || m.username}
           </span>
         </div>
+        {!isMine && <AddFriendButton key={m.username} username={m.username} compact />}
         <span className="text-muted" style={{ fontSize: '.75rem', flexShrink: 0 }}>
           {timeAgo(m.created_at)}
         </span>
