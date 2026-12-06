@@ -517,6 +517,7 @@ export default function Friends() {
   // to the server when the user hits send — never on mount, so closing the
   // chat without sending leaves no trace.
   const [interestDraft, setInterestDraft] = useState(null)
+  const [contactPromptDismissed, setContactPromptDismissed] = useState(false)
   const sendingInterest = useRef(false)
   const [onlineSet, setOnlineSet]     = useState(new Set())
   const [contactModal, setContactModal]   = useState(null)
@@ -1557,6 +1558,27 @@ export default function Friends() {
                 })()}
               </div>
 
+              {interestDraft && !contactPromptDismissed && myContactEmpty() && (
+                <div className="fr-contact-hint" role="status">
+                  <i className="fas fa-id-card me-1" aria-hidden="true" />
+                  <span>Add your phone or WeChat so the seller can reach you.</span>
+                  <button
+                    type="button"
+                    className="fr-contact-hint__link"
+                    onClick={() => navigate('/profile#contact')}
+                  >
+                    Add now
+                  </button>
+                  <button
+                    type="button"
+                    className="fr-contact-hint__dismiss"
+                    aria-label="Dismiss"
+                    onClick={() => setContactPromptDismissed(true)}
+                  >
+                    <i className="fas fa-times" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
               {interestDraft && (
                 <div className="fr-draft" role="group" aria-label="Attached listing">
                   <button type="button" className="fr-draft__link"
@@ -1609,7 +1631,19 @@ export default function Friends() {
                   <i className="fas fa-paper-plane" aria-hidden="true" /><span className="d-none d-sm-inline ms-1">Send</span>
                 </button>
               </div>
-              <div className="fr-compose__hint">Enter to send</div>
+              <div className="fr-compose__hint" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span>Enter to send</span>
+                {isFriend(activeChat.username) && contactStatusMap[activeChat.username] !== 'approved' && (
+                  <button
+                    type="button"
+                    className="fr-compose__hint-action"
+                    onClick={() => sendText('Could you share your phone or WeChat? It\'ll help us arrange the meetup 🙏')}
+                    title="Send a contact request message"
+                  >
+                    <i className="fas fa-id-card me-1" aria-hidden="true" />Ask for contact
+                  </button>
+                )}
+              </div>
             </>
           )}
         </div>

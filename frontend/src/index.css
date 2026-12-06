@@ -2980,6 +2980,30 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .fr-compose__in::placeholder { color: var(--text-muted); }
 .fr-compose__hint { padding: 0 16px 10px; font-size: .7rem; color: var(--text-muted); }
+.fr-compose__hint-action {
+  font-size: .7rem; color: var(--accent-text); background: none; border: none;
+  cursor: pointer; padding: 0; white-space: nowrap;
+}
+.fr-compose__hint-action:hover { text-decoration: underline; }
+
+/* Buyer contact info nudge — shown above the composer when an interest draft
+   is attached and the buyer has no phone/WeChat on their profile. */
+.fr-contact-hint {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 7px 14px; font-size: .78rem; color: var(--text-secondary);
+  background: rgba(107,156,219,0.08); border-top: 1px solid var(--border-soft);
+}
+.fr-contact-hint__link {
+  font-size: .78rem; color: var(--accent-text); background: none; border: none;
+  cursor: pointer; padding: 0; white-space: nowrap; font-weight: 600;
+}
+.fr-contact-hint__link:hover { text-decoration: underline; }
+.fr-contact-hint__dismiss {
+  margin-left: auto; background: none; border: none; cursor: pointer;
+  color: var(--text-muted); padding: 2px 4px; font-size: .78rem;
+  display: flex; align-items: center;
+}
+.fr-contact-hint__dismiss:hover { color: var(--text-primary); }
 
 /* Single-pane mode: used by phones and by tablet portrait (iPad Pro 11"
    and smaller). The docked 240px sidebar plus a 340px rail leaves no room
