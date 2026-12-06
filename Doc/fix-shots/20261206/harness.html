@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Save-to-Photos harness</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background: #f7f5f0; color: #14161a; padding: 20px; margin: 0; }
+  h2 { margin: 24px 0 8px; font-size: 1rem; }
+  .card { background: #fff; border-radius: 10px; padding: 10px; border: 1px solid #ddd; max-width: 360px; margin-bottom: 20px; }
+  .hero { position: relative; }
+  .hero img { width: 100%; max-height: 320px; object-fit: contain; background: #f7f5f0; border-radius: 8px; border: 1px solid #e0ddd4; display: block; }
+  .market-detail__save-photo {
+    position: absolute; right: 10px; bottom: 10px;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 10px; border: 1px solid rgba(255,255,255,0.35); border-radius: 999px;
+    background: rgba(20,22,26,0.55); color: #fff; font-size: .78rem; line-height: 1; cursor: pointer;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .market-detail__save-photo:hover { background: rgba(20,22,26,0.72); }
+  .export-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 6px; background: #304E42; color: #fff;
+    border: none; font-size: .85rem; cursor: pointer;
+  }
+  .label { font-size: .75rem; color: #666; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+
+<h2>1. Product detail — standalone PWA mode</h2>
+<div class="label">Shows the overlay chip in the lower-right of the photo. Only visible when display-mode: standalone matches.</div>
+<div class="card">
+  <div class="hero">
+    <img src="https://picsum.photos/seed/archbay1/720/480" alt="Sample listing photo"/>
+    <button type="button" class="market-detail__save-photo" aria-label="Save this photo" title="Save to Photos">
+      <i aria-hidden="true">🖼️</i><span>Save to Photos</span>
+    </button>
+  </div>
+  <div style="padding: 8px 4px 4px;">Mid-century lamp · $45</div>
+</div>
+
+<h2>2. Product detail — regular browser (no chip)</h2>
+<div class="label">Overlay is absent; users can long-press / right-click as always.</div>
+<div class="card">
+  <div class="hero">
+    <img src="https://picsum.photos/seed/archbay2/720/480" alt="Sample listing photo"/>
+  </div>
+  <div style="padding: 8px 4px 4px;">Mid-century lamp · $45</div>
+</div>
+
+<h2>3. Export modal — standalone PWA label</h2>
+<button class="export-btn"><span>🖼️</span><span>Save to Photos</span></button>
+
+<h2>4. Export modal — desktop / regular browser label</h2>
+<button class="export-btn"><span>⬇️</span><span>Download</span></button>
+
+</body>
+</html>

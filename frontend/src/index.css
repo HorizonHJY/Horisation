@@ -977,6 +977,34 @@ h1, h2, h3, h4, h5, h6,
   background: rgba(230, 126, 34, 0.08);
 }
 
+/* PWA-only chip over the hero photo. The dark pill has enough contrast
+   against any uploaded photo; backdrop-blur softens busy backgrounds. */
+.market-detail__save-photo {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(20, 22, 26, 0.55);
+  color: #fff;
+  font-size: 0.78rem;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 2;
+}
+.market-detail__save-photo:hover,
+.market-detail__save-photo:focus-visible {
+  background: rgba(20, 22, 26, 0.72);
+  outline: none;
+}
+.market-detail__save-photo:active { transform: translateY(1px); }
+
 /* ═══════════════════════════════════════════════════════════
    Login inputs (preserved — used on Login page)
    ═══════════════════════════════════════════════════════════ */

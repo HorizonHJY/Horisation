@@ -7,6 +7,7 @@ import { useAuth, useNotifications } from '../App'
 import HandLoader from '../components/HandLoader'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import { fmtDateMed, fmtDateLong, fmtTimeHM } from '../utils'
+import { saveImage, isStandalone } from '../utils/saveImage'
 import MarketWanted from './MarketWanted'
 
 /* Interface language is English; Chinese rides along as an accent (PRODUCT.md).
@@ -590,9 +591,14 @@ function ListingCard({
 function ListingDetailModal({
   listing, currentUser, categoryLabel, shareUrl, clickedListings,
   onClose, onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onCopyLink,
-  onReserve, onUnreserve,
+  onReserve, onUnreserve, showToast,
 }) {
   const [imgIndex, setImgIndex] = useState(0)
+  // Only a PWA install needs the extra save affordance: on desktop and in a
+  // regular browser tab, long-press and right-click already work. Recompute
+  // on mount so Safari switching between standalone and in-app Safari View
+  // Controller shows the right label.
+  const standalone = useMemo(() => isStandalone(), [])
   const location = useLocation()
   const clickedRef = useRef(null)
   useEffect(() => {
@@ -649,6 +655,24 @@ function ListingDetailModal({
                       display: 'block',
                     }}
                   />
+                  {standalone && (
+                    <button
+                      type="button"
+                      className="market-detail__save-photo"
+                      aria-label="Save this photo"
+                      title="Save to Photos"
+                      onClick={() => saveImage({
+                        url: listing.images[imgIndex].url,
+                        filename: `${(listing.title || 'photo').replace(/[^a-z0-9-_ ]+/gi, '').trim() || 'photo'}-${imgIndex + 1}.jpg`,
+                        title: listing.title,
+                        text: listing.title,
+                        onError: showToast,
+                      })}
+                    >
+                      <i className="fas fa-image" aria-hidden="true" />
+                      <span>Save to Photos</span>
+                    </button>
+                  )}
                   {isSold && (
                     <div aria-hidden="true" style={{
                       position: 'absolute', inset: 0, borderRadius: 'var(--radius-md)',
@@ -1430,10 +1454,17 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
                 }
               </button>
             ) : rendered ? (
-              <a className="btn btn-primary btn-sm" href={rendered}
-                 download={`arch-bay-listings-${new Date().toISOString().slice(0, 10)}.png`}>
-                <i className="fas fa-download me-1" aria-hidden="true" />Download
-              </a>
+              <button type="button" className="btn btn-primary btn-sm"
+                onClick={() => saveImage({
+                  url: rendered,
+                  filename: `arch-bay-listings-${new Date().toISOString().slice(0, 10)}.png`,
+                  title: 'Arch Bay listings',
+                  text: `${categoryLabel} listings`,
+                  onError: showToast,
+                })}>
+                <i className={`fas ${isStandalone() ? 'fa-image' : 'fa-download'} me-1`} aria-hidden="true" />
+                {isStandalone() ? 'Save to Photos' : 'Download'}
+              </button>
             ) : (
               <button className="btn btn-primary btn-sm" onClick={handleRender} disabled={rendering || active.length === 0}>
                 {rendering
@@ -2033,6 +2064,7 @@ export default function Market() {
           onCopyLink={handleCopyLink}
           onReserve={reserveListing}
           onUnreserve={unreserveListing}
+          showToast={showToast}
         />
       )}
 
