@@ -357,6 +357,18 @@ def get_listing(listing_id):
     listing = market_db.get_listing(listing_id)
     if not listing:
         return jsonify({'ok': False, 'error': 'Listing not found.'}), 404
+    if listing['status'] == 'paused':
+        # A paused listing is still linked from chat cards and share links.
+        # The seller sees the full record; everyone else gets a stub that
+        # reveals nothing beyond what the shared card already showed
+        # (title, price) so the client can render a "paused" placeholder
+        # instead of a 404. No view is counted while paused.
+        me = request.current_user['username'] if request.current_user else None
+        if me != listing['seller_username']:
+            stub = {k: listing.get(k) for k in ('id', 'title', 'price', 'status',
+                                                 'seller_username', 'seller_display_name')}
+            return jsonify({'ok': True, 'listing': stub})
+        return jsonify({'ok': True, 'listing': listing})
     if request.args.get('track') != '0':
         market_db.increment_view_count(listing_id)
         listing['view_count'] += 1   # reflect the increment in this response
@@ -541,6 +553,39 @@ def restore_listing(listing_id):
         return jsonify({'ok': False, 'error': 'Listing not found, not sold, or permission denied.'}), 404
     listing = market_db.get_listing(listing_id)
     return jsonify({'ok': True, 'listing': listing})
+
+
+# ── Pause / relist (seller only) ─────────────────────────────────────────────
+# "Not selling this right now" without deleting or marking sold: paused rows
+# leave Browse and the public profile but stay in My Listings so the seller can
+# relist them later with one click.
+
+@market_bp.route('/listings/<listing_id>/pause', methods=['POST'])
+@login_required
+def pause_listing_route(listing_id):
+    seller  = request.current_user['username']
+    listing = market_db.get_listing(listing_id)
+    if not listing or listing['seller_username'] != seller:
+        return jsonify({'ok': False, 'error': 'Listing not found or permission denied.'}), 404
+    if listing['status'] != 'active':
+        return jsonify({'ok': False, 'error': 'Only active listings can be paused.'}), 400
+    if not market_db.pause_listing(listing_id, seller):
+        return jsonify({'ok': False, 'error': 'Could not pause the listing.'}), 400
+    return jsonify({'ok': True, 'listing': market_db.get_listing(listing_id)})
+
+
+@market_bp.route('/listings/<listing_id>/unpause', methods=['POST'])
+@login_required
+def unpause_listing_route(listing_id):
+    seller  = request.current_user['username']
+    listing = market_db.get_listing(listing_id)
+    if not listing or listing['seller_username'] != seller:
+        return jsonify({'ok': False, 'error': 'Listing not found or permission denied.'}), 404
+    if listing['status'] != 'paused':
+        return jsonify({'ok': False, 'error': 'Listing is not paused.'}), 400
+    if not market_db.unpause_listing(listing_id, seller):
+        return jsonify({'ok': False, 'error': 'Could not relist the listing.'}), 400
+    return jsonify({'ok': True, 'listing': market_db.get_listing(listing_id)})
 
 
 # ── My listings ───────────────────────────────────────────────────────────────

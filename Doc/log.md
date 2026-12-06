@@ -1,5 +1,13 @@
 # Horisation — Development Log
 
+## 2026-12-06 — Market: 暂时下架 / 重新上架（pause / relist）
+
+- 新 `Listing.status = 'paused'`（字符串列，无迁移）。POST `/api/market/listings/<id>/pause`（active → paused）、`/unpause`（paused → active），只限卖家本人；非法状态转换 400，非本人 404（与 mark-sold 一致）。
+- Browse 与公开 profile 本来只取 active，paused 自然不出现；My Listings 原本就查全部状态；funnel 批量查询加入 reserved / paused。
+- 聊天卡片与 `/market/l/<id>` 直链打开 paused 商品：卖家本人看完整记录；其他人（含游客）GET 只返回 id / title / price / status / seller 的 stub，前端渲染「This listing is paused · 该商品已暂时下架」占位，不 404、不计 view / click。分享爬虫 OG 保留标题和价格，描述改为 "This listing is paused for now."，不输出图片。
+- 前端：卖家操作栏 active 时显示 "Pause listing"（fa-eye-slash），paused 时只剩 "Relist"（fa-eye）/ Edit / Delete，Mark Reserved / Mark Sold 隐藏；reserved 状态不提供 pause（先 Unreserve）。My Listings / 详情 / 卖家弹窗卡片加灰色 "Paused" 角标（`market-card__paused-badge`，形状同 Sold）。操作后先本地 patch 再重新拉取。
+- 验证：ben 下架「料理机」→ ann Browse 无此项、直链见占位；ben 重新上架 → ann 刷新可见。截图 `Doc/fix-shots/20261206/D-*.png`。Headless Chromium 在登录后页面崩溃，截图用 headed 模式 + 上下文 API 登录、从 /market 进入。
+
 ## 2026-12-03 — About 页迁移到 profile.horizonyhj.com
 
 - About 页迁移到 profile.horizonyhj.com，删除站内路由、组件、导航项及专用 ownerOnly 筛选。Recent 自动通过导航表过滤失效入口，无需改动。

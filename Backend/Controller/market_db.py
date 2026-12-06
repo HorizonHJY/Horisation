@@ -80,7 +80,7 @@ class Listing(Base):
     pickup_available   = Column(Boolean, nullable=False, default=True)
     delivery_available = Column(Boolean, nullable=False, default=False)
     delivery_fee     = Column(Float, nullable=True)
-    status           = Column(String(20), nullable=False, default='active')  # active / sold / removed
+    status           = Column(String(20), nullable=False, default='active')  # active / reserved / paused / sold / removed
     view_count       = Column(Integer,   nullable=False, default=0)
     click_count      = Column(Integer,   nullable=False, default=0)
     created_at       = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
@@ -1214,7 +1214,7 @@ def get_funnel(listing_id):
 def get_my_funnels(username):
     with Session() as s:
         listings = s.query(Listing).filter(Listing.seller_username == username,
-                                           Listing.status.in_(['active', 'sold'])).all()
+                                           Listing.status.in_(['active', 'reserved', 'paused', 'sold'])).all()
         return _get_funnels(s, listings)
 
 
@@ -1342,6 +1342,33 @@ def restore_listing(listing_id: str, seller: str) -> bool:
     """Restore a sold listing back to active. Returns False if not found or wrong seller."""
     with Session() as s:
         row = s.query(Listing).filter_by(id=listing_id, seller_username=seller, status='sold').first()
+        if not row:
+            return False
+        row.status     = 'active'
+        row.updated_at = datetime.now(timezone.utc)
+        s.commit()
+        return True
+
+
+def pause_listing(listing_id: str, seller: str) -> bool:
+    """Temporarily take an active listing off Browse without selling or
+    deleting it (active -> paused). Returns False if not found, wrong
+    seller, or not currently active."""
+    with Session() as s:
+        row = s.query(Listing).filter_by(id=listing_id, seller_username=seller, status='active').first()
+        if not row:
+            return False
+        row.status     = 'paused'
+        row.updated_at = datetime.now(timezone.utc)
+        s.commit()
+        return True
+
+
+def unpause_listing(listing_id: str, seller: str) -> bool:
+    """Relist a paused listing (paused -> active). Returns False if not
+    found, wrong seller, or not currently paused."""
+    with Session() as s:
+        row = s.query(Listing).filter_by(id=listing_id, seller_username=seller, status='paused').first()
         if not row:
             return False
         row.status     = 'active'

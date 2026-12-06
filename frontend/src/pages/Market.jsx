@@ -416,13 +416,14 @@ function ListingCover({ src, alt = '', sold = false }) {
 function ListingCard({
   listing, currentUser, categoryLabel, isAdmin = false, funnel, showFunnel = false,
   onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onDetail,
-  onReserve, onUnreserve,
+  onReserve, onUnreserve, onPause, onUnpause,
 }) {
   const isMine     = listing.seller_username === currentUser
   const canModerate = isAdmin && !isMine
   const firstImg   = listing.images?.[0]?.url
   const isSold     = listing.status === 'sold'
   const isReserved = listing.status === 'reserved'
+  const isPaused   = listing.status === 'paused'
   const cat        = categoryLabel(listing.category)
 
   return (
@@ -456,6 +457,7 @@ function ListingCard({
           </span>
         )}
         {isSold && <span className="market-card__sold-badge">Sold</span>}
+        {isPaused && <span className="market-card__paused-badge">Paused</span>}
         {isReserved && !isSold && (
           <span className="badge-pill badge-pill--warn">
             Reserved
@@ -513,7 +515,9 @@ function ListingCard({
         <div className="market-card__action">
           {!isSold && (
             <>
-              {isReserved ? (
+              {/* Paused = "not selling right now": no reserve / sold from
+                  this state, only relist, edit, delete. */}
+              {!isPaused && (isReserved ? (
                 onUnreserve && (
                   <button className="market-card__btn" onClick={() => onUnreserve(listing)}>
                     <i className="fas fa-rotate-left" aria-hidden="true" />
@@ -527,10 +531,25 @@ function ListingCard({
                     Mark Reserved
                   </button>
                 )
+              ))}
+              {!isPaused && (
+                <button className="market-card__btn" onClick={() => onSold(listing.id)}>
+                  <i className="fas fa-check-circle" aria-hidden="true" />Mark Sold
+                </button>
               )}
-              <button className="market-card__btn" onClick={() => onSold(listing.id)}>
-                <i className="fas fa-check-circle" aria-hidden="true" />Mark Sold
-              </button>
+              {isPaused ? (
+                onUnpause && (
+                  <button className="market-card__btn" onClick={() => onUnpause(listing)}>
+                    <i className="fas fa-eye" aria-hidden="true" />Relist
+                  </button>
+                )
+              ) : (
+                onPause && !isReserved && (
+                  <button className="market-card__btn" onClick={() => onPause(listing)}>
+                    <i className="fas fa-eye-slash" aria-hidden="true" />Pause listing
+                  </button>
+                )
+              )}
               <button className="market-card__btn market-card__btn--edit" onClick={() => onEdit(listing)}>
                 <i className="fas fa-pen" aria-hidden="true" />Edit
               </button>
@@ -564,7 +583,7 @@ function ListingCard({
       )}
 
       {/* Buyer actions */}
-      {!isMine && !isSold && (
+      {!isMine && !isSold && !isPaused && (
         <div className="market-card__action">
           {isReserved && (
             <span className="badge-pill badge-pill--warn badge-pill--block">
@@ -591,7 +610,7 @@ function ListingCard({
 function ListingDetailModal({
   listing, currentUser, categoryLabel, shareUrl, clickedListings,
   onClose, onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onCopyLink,
-  onReserve, onUnreserve, showToast,
+  onReserve, onUnreserve, onPause, onUnpause, showToast,
 }) {
   const [imgIndex, setImgIndex] = useState(0)
   // Only a PWA install needs the extra save affordance: on desktop and in a
@@ -603,6 +622,7 @@ function ListingDetailModal({
   const clickedRef = useRef(null)
   useEffect(() => {
     if (!listing?.id || clickedRef.current === listing.id || clickedListings.current.has(listing.id)) return
+    if (listing.status === 'paused') return   // a paused stub is not a click into the item
     clickedRef.current = listing.id
     clickedListings.current.add(listing.id)
     const params = new URLSearchParams(location.search)
@@ -618,7 +638,47 @@ function ListingDetailModal({
   const isMine     = listing.seller_username === currentUser
   const isSold     = listing.status === 'sold'
   const isReserved = listing.status === 'reserved'
+  const isPaused   = listing.status === 'paused'
   const cat        = categoryLabel(listing.category)
+
+  // Someone else opened a paused listing from a chat card or a share link.
+  // The server only sent title + price (no photos, description or contact),
+  // so render a placeholder instead of the full sheet, and never a 404: the
+  // link they were handed is still real, the item is just off the shelf.
+  if (isPaused && !isMine) {
+    return (
+      <Modal onClose={onClose} title={listing.title} size="modal-md">
+        {({ titleId }) => (
+          <>
+            <div className="modal-header">
+              <h5 className="modal-title fw-semibold" id={titleId}
+                  style={{ fontSize: '1.15rem', fontFamily: 'var(--font-display)' }}>
+                {listing.title}
+              </h5>
+              <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+            </div>
+            <div className="modal-body market-paused-placeholder">
+              <i className="fas fa-eye-slash" aria-hidden="true" />
+              <div className="market-paused-placeholder__title">This listing is paused</div>
+              <div className="market-paused-placeholder__sub">
+                该商品已暂时下架。The seller has taken it off the shelf for now; it may come back later.
+              </div>
+              <div className="d-flex align-items-center gap-2 mt-2" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
+                <span className="market-card__paused-badge">Paused</span>
+                {listing.price != null && <PriceDisplay listing={listing} />}
+              </div>
+            </div>
+            <div className="modal-footer" style={{ gap: 8 }}>
+              <button className="market-card__btn" style={{ flex: 1 }} onClick={onClose}>
+                <i className="fas fa-store" aria-hidden="true" />Back to Arch Bay
+              </button>
+            </div>
+          </>
+        )}
+      </Modal>
+    )
+  }
+
   // Prefer the boolean columns; fall back to the legacy enum.
   const pickupOn   = typeof listing.pickup_available === 'boolean'
     ? listing.pickup_available
@@ -729,6 +789,7 @@ function ListingDetailModal({
                   </span>
                 )}
                 {isSold && <span className="market-card__sold-badge">Sold</span>}
+                {isPaused && <span className="market-card__paused-badge">Paused</span>}
                 {isReserved && !isSold && (
                   <span className="badge-pill badge-pill--warn">Reserved</span>
                 )}
@@ -807,7 +868,7 @@ function ListingDetailModal({
               <div style={{ display: 'flex', gap: 8, flex: 1, flexWrap: 'wrap' }}>
                 {!isSold && (
                   <>
-                    {isReserved ? (
+                    {!isPaused && (isReserved ? (
                       onUnreserve && (
                         <button className="market-card__btn" style={{ flex: 1 }}
                           onClick={() => { onUnreserve(listing); onClose() }}>
@@ -823,11 +884,28 @@ function ListingDetailModal({
                           Mark Reserved
                         </button>
                       )
+                    ))}
+                    {!isPaused && (
+                      <button className="market-card__btn" style={{ flex: 1 }}
+                        onClick={() => { onSold(listing.id); onClose() }}>
+                        <i className="fas fa-check-circle" aria-hidden="true" />Mark Sold
+                      </button>
                     )}
-                    <button className="market-card__btn" style={{ flex: 1 }}
-                      onClick={() => { onSold(listing.id); onClose() }}>
-                      <i className="fas fa-check-circle" aria-hidden="true" />Mark Sold
-                    </button>
+                    {isPaused ? (
+                      onUnpause && (
+                        <button className="market-card__btn" style={{ flex: 1 }}
+                          onClick={() => onUnpause(listing)}>
+                          <i className="fas fa-eye" aria-hidden="true" />Relist
+                        </button>
+                      )
+                    ) : (
+                      onPause && !isReserved && (
+                        <button className="market-card__btn" style={{ flex: 1 }}
+                          onClick={() => onPause(listing)}>
+                          <i className="fas fa-eye-slash" aria-hidden="true" />Pause listing
+                        </button>
+                      )
+                    )}
                     <button className="market-card__btn market-card__btn--edit" style={{ flex: 1 }}
                       onClick={() => { onEdit(listing); onClose() }}>
                       <i className="fas fa-pen" aria-hidden="true" />Edit
@@ -897,6 +975,7 @@ function SellerListingCard({ listing, categoryLabel, onOpen, funnel }) {
       <div className="market-card__meta">
         <span className="market-card__category">{cat.label}</span>
         {listing.status === 'sold' && <span className="market-card__sold-badge">Sold</span>}
+        {listing.status === 'paused' && <span className="market-card__paused-badge">Paused</span>}
         {listing.status === 'reserved' && (
           <span className="badge-pill badge-pill--warn">Reserved</span>
         )}
@@ -1959,6 +2038,33 @@ export default function Market() {
     else showToast(d.error || 'Could not unreserve.', 'danger')
   }
 
+  // ── Pause / relist (seller-controlled) ──────────────────────────────────────
+  // Patch the row in place first so the badge and buttons flip without a
+  // round trip, then re-fetch so counts and ordering catch up.
+  function patchListingLocal(updated) {
+    setListings(prev => prev.map(l => l.id === updated.id ? { ...l, ...updated } : l))
+    setMy(prev => prev.map(l => l.id === updated.id ? { ...l, ...updated } : l))
+    setDetailListing(prev => prev && prev.id === updated.id ? { ...prev, ...updated } : prev)
+  }
+
+  async function pauseListing(listing) {
+    const d = await api.post(`/api/market/listings/${listing.id}/pause`)
+    if (d.ok) {
+      patchListingLocal(d.listing || { id: listing.id, status: 'paused' })
+      showToast('Listing paused — hidden from Browse until you relist it.')
+      reloadAfterMutation()
+    } else showToast(d.error || 'Could not pause the listing.', 'danger')
+  }
+
+  async function unpauseListing(listing) {
+    const d = await api.post(`/api/market/listings/${listing.id}/unpause`)
+    if (d.ok) {
+      patchListingLocal(d.listing || { id: listing.id, status: 'active' })
+      showToast('Listing is live again.')
+      reloadAfterMutation()
+    } else showToast(d.error || 'Could not relist the listing.', 'danger')
+  }
+
   async function handleReachOut(listing, sellerName) {
     const username = sellerName ?? listing?.seller_username
     let chatPartner = friendsMap[username]
@@ -2064,6 +2170,8 @@ export default function Market() {
           onCopyLink={handleCopyLink}
           onReserve={reserveListing}
           onUnreserve={unreserveListing}
+          onPause={pauseListing}
+          onUnpause={unpauseListing}
           showToast={showToast}
         />
       )}
@@ -2359,6 +2467,8 @@ export default function Market() {
                         onDetail={() => openDetail(l.id)}
                         onReserve={mineHere ? reserveListing   : null}
                         onUnreserve={mineHere ? unreserveListing : null}
+                        onPause={mineHere ? pauseListing   : null}
+                        onUnpause={mineHere ? unpauseListing : null}
                       />
                     </div>
                   </div>

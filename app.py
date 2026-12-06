@@ -240,13 +240,17 @@ def market_share_card(listing_id: str):
         price_str = ''
     title_raw = (listing.get('title') or 'Listing').strip()
     title = f"{title_raw} · {price_str}" if price_str else title_raw
-    desc = (listing.get('description') or '').replace('\r', ' ').replace('\n', ' ').strip()
+    paused = listing.get('status') == 'paused'
+    desc = '' if paused else (listing.get('description') or '').replace('\r', ' ').replace('\n', ' ').strip()
     if len(desc) > 120:
         desc = desc[:120].rstrip() + '…'
     if not desc:
-        desc = f'For sale on Arch Bay{" — " + price_str if price_str else ""}.'
+        desc = ('This listing is paused for now.' if paused
+                else f'For sale on Arch Bay{" — " + price_str if price_str else ""}.')
 
-    images = listing.get('images') or []
+    # A paused listing keeps its title and price in the preview (already
+    # public via the shared card) but not the photo or description.
+    images = [] if paused else (listing.get('images') or [])
     image_url = images[0].get('url') if images else None
 
     page_url = f"{request.scheme}://{request.host}/market/l/{listing_id}"

@@ -848,6 +848,39 @@ h1, h2, h3, h4, h5, h6,
   color: var(--danger-text);
   border-radius: 20px;
 }
+/* Seller took it off the shelf for now: same shape as Sold, grey so it
+   reads as "parked", not "gone". */
+.market-card__paused-badge {
+  font-size: var(--text-xs); font-weight: 600;
+  padding: 3px 10px;
+  background: var(--badge-neutral-bg);
+  color: var(--badge-neutral-fg);
+  border-radius: 20px;
+  white-space: nowrap;
+}
+/* Placeholder shown to anyone but the seller who opens a paused listing. */
+.market-paused-placeholder {
+  text-align: center;
+  padding: 32px 20px 24px;
+  color: var(--text-secondary);
+}
+.market-paused-placeholder > .fas {
+  font-size: 2rem;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+.market-paused-placeholder__title {
+  font-weight: 600;
+  font-size: 1.05rem;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+.market-paused-placeholder__sub {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  max-width: 34ch;
+  margin: 0 auto;
+}
 
 /* One badge, three tones. Replaces five sets of hand-picked inline colours
    that each failed contrast on their own tinted background. */
