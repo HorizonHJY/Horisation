@@ -522,8 +522,24 @@ def reset_user_password(username):
     return jsonify({'ok': True, 'message': message})
 
 
+@auth_bp.route('/users/<username>/password', methods=['GET'])
+@admin_required
+def get_user_password(username):
+    """Owner-only: read a user's plaintext password for test-account switching.
+
+    Passwords are stored in plaintext (see user_manager.authenticate_user), so
+    this returns the stored value as-is. Guarded by admin_required — only the
+    horizon/admin role reaches it; ordinary users get 403.
+    """
+    from Backend.Controller.market_db import db_get_user
+    u = db_get_user(username)
+    if not u:
+        return jsonify({'ok': False, 'error': 'User not found'}), 404
+    return jsonify({'ok': True, 'username': u['username'], 'password': u.get('password', '')})
+
+
 @auth_bp.route('/users/<username>/public', methods=['GET'])
-@login_required
+@login_optional
 def get_user_public(username):
     """Return public-safe profile info for any user (no email / contact / password)."""
     from Backend.Controller.market_db import db_get_user
@@ -544,8 +560,9 @@ def get_user_public(username):
     # is only surfaced to the owner; other members must not even learn that a
     # cat exists.
     from Backend.Controller.pet_controller import PET_CLOSED_BETA
-    if not PET_CLOSED_BETA or request.current_user.get('role') == 'horizon':
-        pet = pet_db.public_card(username, request.current_user['username'])
+    viewer = request.current_user
+    if not PET_CLOSED_BETA or (viewer and viewer.get('role') == 'horizon'):
+        pet = pet_db.public_card(username, viewer['username'] if viewer else None)
         if pet:
             out['pet'] = pet
     return jsonify({'ok': True, 'user': out})
