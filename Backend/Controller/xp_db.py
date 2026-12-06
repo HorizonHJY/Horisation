@@ -15,7 +15,9 @@ reviews are on top):
   daily_sign   +5   ref = YYYY-MM-DD           once a day   (今日一签)
   listing      +10  ref = listing id           3 a day
   deal         +30  ref = listing id           once per item sold, both parties
-  review       +10  ref = deal id              once per deal, reviewer only
+  review       +10  ref = deal id              once per deal, reviewer only (leaving a review)
+  review_recv  +10/5/2  ref = deal id          reviewee; settled only once reviews are visible
+                         (both sides submitted, or 7-day blind window passed)
   wall         +2   ref = wall post id         3 a day
   streak7      +20  ref = YYYY-MM-DD           when the draw streak hits 7, 14, 21 …
   pet_care     +2   ref = YYYY-MM-DD:action    3 a day   (feed / play / brush the cat)
@@ -61,7 +63,7 @@ RULES = {
     'daily_sign': (5,  1),
     'listing':    (10, 3),
     'deal':       (30, None),
-    'review':     (10, None),
+    'review':     (10, None),    # reviewer gets +10 for leaving a review; see award_review_xp for reviewee XP
     'wall':       (2,  3),
     'streak7':    (20, None),
     'pet_care':   (2,  3),

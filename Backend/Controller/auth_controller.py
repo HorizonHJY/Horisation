@@ -580,10 +580,15 @@ def get_user_reviews(username):
     Public-safe: a guest viewing /u/<username> needs the star count and the
     visible reviews to render the header. Writing still goes through
     /api/market/deals/<id>/review and that stays login-gated."""
-    from Backend.Controller import market_db
+    from Backend.Controller import market_db, xp_db
     if not market_db.db_get_user(username):
         return jsonify({'ok': False, 'error': 'User not found'}), 404
     data = market_db.get_reviews_for_user(username)
+    # Lazy settlement: pay XP for any review that became visible since last
+    # submit (e.g. the blind window expired). award_review_xp is idempotent.
+    for rev in data['reviews']:
+        if not rev.get('hidden'):
+            xp_db.award_review_xp(username, rev['rating'], rev['deal_id'])
     return jsonify({'ok': True, **data})
 
 

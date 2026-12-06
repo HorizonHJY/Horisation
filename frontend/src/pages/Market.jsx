@@ -1641,7 +1641,7 @@ export default function Market() {
   const isAdmin    = user ? ['horizon', 'admin'].includes(user.role) : false
   const navigate   = useNavigate()
   const location   = useLocation()
-  const { clearMarketNew } = useNotifications() || {}
+  const { clearMarketNew, refreshPendingReviews: refreshPendingReviewsGlobal } = useNotifications() || {}
 
   // Entering /market in any state (browse, wanted, deep-link detail, etc.)
   // means the viewer has now seen what is new, so clear the sidebar dot and
@@ -1759,6 +1759,14 @@ export default function Market() {
     if (tab === 'mylistings') { loadMine(); loadPendingReviews() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab])
+
+  // On hard refresh with ?tab=mylistings, user is null on first render so
+  // loadPendingReviews returns early. Re-run once user is available.
+  useEffect(() => {
+    if (!user) return
+    if (tab === 'mylistings') loadPendingReviews()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user])
 
   useEffect(() => {
     const onVisible = () => {
@@ -2115,6 +2123,7 @@ export default function Market() {
     if (r.ok) {
       setReviewDeal(null)
       loadPendingReviews()
+      refreshPendingReviewsGlobal?.()
       showToast('Review submitted.')
       return true
     }
@@ -2127,6 +2136,7 @@ export default function Market() {
     if (r.ok) {
       setPendingRateFor(null)
       loadPendingReviews()
+      refreshPendingReviewsGlobal?.()
       showToast('Review submitted.')
       return true
     }
@@ -2478,7 +2488,7 @@ export default function Market() {
         {([
           { key: 'browse',     label: 'Browse' },
           { key: 'wanted',     label: 'Wanted' },
-          user && { key: 'mylistings', label: 'My Listings', badge: (pendingReviews.length + (reviewDeal ? 1 : 0)) || null },
+          user && { key: 'mylistings', label: 'My Listings', badge: (() => { const ids = new Set(pendingReviews.map(d => d.id)); if (reviewDeal && !ids.has(reviewDeal.id)) ids.add(reviewDeal.id); return ids.size || null })() },
           user && { key: 'create',     label: 'Post Item' },
         ].filter(Boolean)).map(t => (
           <label className="radio" key={t.key}>

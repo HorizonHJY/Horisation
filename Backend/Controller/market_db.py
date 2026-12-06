@@ -17,6 +17,7 @@ from sqlalchemy import (
     create_engine, Column, String, Text, Float, Integer, DateTime, Date, ForeignKey, Boolean, text, func,
     UniqueConstraint, or_, and_, case, select, union_all,
 )
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import declarative_base, sessionmaker, relationship
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -844,11 +845,17 @@ def _batch_rating_summary(usernames: list, s) -> dict:
         return {}
     deal_ids = list({r.deal_id for r in rows})
     counterparts = {}
+    deal_map = {}
     if deal_ids:
         for cp in s.query(Review).filter(Review.deal_id.in_(deal_ids)).all():
             counterparts.setdefault(cp.deal_id, []).append(cp)
+        for d in s.query(Deal).filter(Deal.id.in_(deal_ids)).all():
+            deal_map[d.id] = d
     agg = {}
     for r in rows:
+        # Skip reviews on closed deals (seller restored the listing).
+        if deal_map.get(r.deal_id) and deal_map[r.deal_id].status == 'closed':
+            continue
         cps = [c for c in counterparts.get(r.deal_id, []) if c.id != r.id]
         visible = _review_visible(r, cps[0] if cps else None, now)
         if not visible:
@@ -3016,9 +3023,33 @@ def post_review(deal_id: str, from_user: str, rating: int,
         if other_review:
             d.status = 'rated'
             d.closed_at = datetime.now(timezone.utc)
-        s.commit()
+        try:
+            s.commit()
+        except IntegrityError:
+            s.rollback()
+            return None, 'duplicate'
         s.refresh(r)
         return _review_to_dict(r), None
+
+
+def revealed_reviews_for_deal(deal_id: str) -> list[dict]:
+    """Reviews for this deal that are now visible (both sides submitted or blind
+    window passed). Used to settle XP after each submit without leaking ratings
+    during the blind window."""
+    now = datetime.now(timezone.utc)
+    with Session() as s:
+        reviews = s.query(Review).filter_by(deal_id=deal_id).all()
+        if not reviews:
+            return []
+        cp_map = {}
+        for r in reviews:
+            cps = [other for other in reviews if other.id != r.id]
+            cp_map[r.id] = cps[0] if cps else None
+        return [
+            {'to_user': r.to_user, 'rating': r.rating, 'deal_id': r.deal_id}
+            for r in reviews
+            if _review_visible(r, cp_map[r.id], now)
+        ]
 
 
 def _review_visible(r: Review, other_review: Optional[Review], now: datetime) -> bool:
@@ -3068,6 +3099,9 @@ def get_reviews_for_user(username: str) -> dict:
             visible = _review_visible(r, cp, now)
             au = author_users.get(r.from_user)
             deal = deals_map.get(r.deal_id)
+            # Reviews on a closed deal (seller restored the listing) are hidden.
+            if deal and deal.status == 'closed':
+                continue
             lst = listings_map.get(deal.listing_id) if deal else None
             base = {
                 'id':            r.id,

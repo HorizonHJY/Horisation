@@ -105,6 +105,31 @@ def test_native_tag_after_a_year():
     assert xp_db.hidden_tag_for('') is None
 
 
+def test_award_review_xp_first_true(db):
+    assert xp_db.award_review_xp('ann', 5, 'D1') is True
+    assert xp_db.get_xp('ann') == 10
+
+
+def test_award_review_xp_retry_false(db):
+    xp_db.award_review_xp('ann', 5, 'D1')
+    assert xp_db.award_review_xp('ann', 5, 'D1') is False
+    assert xp_db.get_xp('ann') == 10   # still 10, not 20
+
+
+def test_award_review_xp_low_rating_false(db):
+    assert xp_db.award_review_xp('ann', 2, 'D2') is False
+    assert xp_db.award_review_xp('ann', 1, 'D3') is False
+    assert xp_db.get_xp('ann') == 0
+
+
+def test_award_review_xp_total_matches_recompute(db):
+    xp_db.award_review_xp('ann', 5, 'D1')   # +10
+    xp_db.award_review_xp('ann', 4, 'D2')   # +5
+    xp_db.award_review_xp('ann', 3, 'D3')   # +2
+    xp_db.award_review_xp('ann', 2, 'D4')   # +0 (skipped)
+    assert xp_db.get_xp('ann') == xp_db.recompute('ann') == 17
+
+
 def test_recompute_matches_log(db):
     xp_db.award('ann', 'deal', 'D9')
     xp_db.award('ann', 'wall', 'W9')

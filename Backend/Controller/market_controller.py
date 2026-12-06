@@ -562,8 +562,11 @@ def post_deal_review(deal_id):
         return jsonify({'ok': False, 'error': 'Rating must be between 1 and 5.'}), 400
     if err == 'bad_tag':
         return jsonify({'ok': False, 'error': 'One of the tags is not allowed.'}), 400
-    # XP goes to the reviewee at the rated amount, not flat to the reviewer.
-    xp_db.award_review_xp(review['to_user'], rating, deal_id)
+    # Settle XP only for reviews that are now visible (both sides submitted or
+    # blind window passed). award_review_xp is idempotent via UNIQUE index so
+    # the loop is safe on retries.
+    for rv in market_db.revealed_reviews_for_deal(deal_id):
+        xp_db.award_review_xp(rv['to_user'], rv['rating'], rv['deal_id'])
     return jsonify({'ok': True, 'review': review}), 201
 
 
