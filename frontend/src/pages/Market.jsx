@@ -1753,6 +1753,8 @@ export default function Market() {
   const [listings, setListings]     = useState([])
   const [myListings, setMy]         = useState([])
   const [mineStatus, setMineStatus] = useState('all')
+  const [mineFilterOpen, setMineFilterOpen] = useState(false)
+  const mineSheetRef = useRef(null)
   const [myFunnels, setMyFunnels]   = useState({})
   // Survives closing/reopening the modal while this Market page stays mounted.
   const clickedListings = useRef(new Set())
@@ -2479,6 +2481,10 @@ export default function Market() {
   // paused, then sold. Within a group the newest listing wins. The status
   // chips below narrow the same list; counts always describe the full set.
   const MINE_STATUS_RANK = { active: 0, reserved: 1, paused: 2, sold: 3 }
+  const MINE_STATUS_LABELS = { all: 'All', active: 'Active', reserved: 'Reserved', paused: 'Paused', sold: 'Sold' }
+  useEffect(() => {
+    if (mineFilterOpen) mineSheetRef.current?.focus()
+  }, [mineFilterOpen])
   const mineVisible = useMemo(() => {
     const rows = mineStatus === 'all'
       ? myListings
@@ -2854,50 +2860,68 @@ export default function Market() {
           )}
 
           {tab === 'mylistings' && myListings.length > 0 && (
-            <div className="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Filter my listings by status">
-              {([['all', 'All'], ['active', 'Active'], ['reserved', 'Reserved'], ['paused', 'Paused'], ['sold', 'Sold']]).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`btn btn-sm ${mineStatus === key ? 'btn-primary' : 'btn-outline-secondary'}`}
-                  aria-pressed={mineStatus === key}
-                  onClick={() => setMineStatus(key)}
-                >
-                  {label} <span className="tnum">{mineCounts[key]}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {tab === 'mylistings' && myListings.length > 0 && (
-            <div className="d-flex justify-content-end gap-2 mb-3 market-mine-toolbar">
+            <div className="market-mine-bar mb-3">
               {selectMode ? (
                 <>
-                  <button className="btn btn-outline-secondary btn-sm"
+                  <button type="button" className="market-mine-bar__text-btn"
                           onClick={() => setSelectedIds(new Set(mineVisible.map(l => l.id)))}
                           disabled={selectedListings.length === mineVisible.length}>
                     <i className="fas fa-check-double me-1" aria-hidden="true" />Select all
                   </button>
-                  <button className="btn btn-outline-secondary btn-sm" onClick={exitSelectMode}>
+                  <button type="button" className="market-mine-bar__text-btn" onClick={exitSelectMode}>
                     <i className="fas fa-times me-1" aria-hidden="true" />Cancel
                   </button>
                 </>
               ) : (
                 <>
-                  <button className="btn btn-outline-secondary btn-sm" onClick={() => setSelectMode(true)}>
-                    <i className="fas fa-check-square me-1" aria-hidden="true" />Select
+                  <button type="button" className="market-mine-bar__filter"
+                          onClick={() => setMineFilterOpen(true)}
+                          aria-haspopup="dialog" aria-expanded={mineFilterOpen}>
+                    <i className="fas fa-sliders" aria-hidden="true" />
+                    <span>{MINE_STATUS_LABELS[mineStatus]}</span>
+                    <span className="market-mine-bar__count tnum">{mineCounts[mineStatus]}</span>
                   </button>
-              {/* The public page with everything you sell, as one link to paste
-                  into a chat. Same page as the profile avatar leads to. */}
-              <button className="btn btn-outline-secondary btn-sm"
-                      onClick={() => handleCopyLink(`${window.location.origin}/u/${user.username}`)}>
-                <i className="fas fa-link me-1" aria-hidden="true" />Copy my page link
-              </button>
-              <button className="btn btn-outline-secondary btn-sm" onClick={() => setShowExport(true)}>
-                <i className="fas fa-image me-1" aria-hidden="true" />Export as image
-              </button>
+                  <div className="market-mine-bar__actions">
+                    <button type="button" title="Select listings" aria-label="Select listings"
+                            onClick={() => setSelectMode(true)}>
+                      <i className="fas fa-check-square" aria-hidden="true" />
+                    </button>
+                    <button type="button" title="Copy my page link" aria-label="Copy my page link"
+                            onClick={() => handleCopyLink(`${window.location.origin}/u/${user.username}`)}>
+                      <i className="fas fa-link" aria-hidden="true" />
+                    </button>
+                    <button type="button" title="Export as image" aria-label="Export as image"
+                            onClick={() => setShowExport(true)}>
+                      <i className="fas fa-image" aria-hidden="true" />
+                    </button>
+                  </div>
                 </>
               )}
+            </div>
+          )}
+
+          {tab === 'mylistings' && mineFilterOpen && (
+            <div className="mine-filter-backdrop" role="presentation" onClick={() => setMineFilterOpen(false)}>
+              <div className="mine-filter-sheet" role="dialog" aria-modal="true" aria-label="Filter my listings"
+                   ref={mineSheetRef} tabIndex={-1}
+                   onClick={e => e.stopPropagation()}>
+                <div className="mine-filter-sheet__head">
+                  <span>Filter listings</span>
+                  <button type="button" aria-label="Close" onClick={() => setMineFilterOpen(false)}>
+                    <i className="fas fa-times" aria-hidden="true" />
+                  </button>
+                </div>
+                {([['all', 'All'], ['active', 'Active'], ['reserved', 'Reserved'], ['paused', 'Paused'], ['sold', 'Sold']]).map(([key, label]) => (
+                  <button key={key} type="button"
+                          className={`mine-filter-option ${mineStatus === key ? 'is-active' : ''}`}
+                          aria-pressed={mineStatus === key}
+                          onClick={() => { setMineStatus(key); setMineFilterOpen(false) }}>
+                    <span>{label}</span>
+                    <span className="tnum">{mineCounts[key]}</span>
+                    {mineStatus === key && <i className="fas fa-check" aria-hidden="true" />}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 

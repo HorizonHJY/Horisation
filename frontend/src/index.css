@@ -1034,9 +1034,11 @@ h1, h2, h3, h4, h5, h6,
   font-size: 0.83rem; color: var(--mc-muted);
   flex-grow: 1; line-height: 1.5;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  /* Reserve two lines so the price rows on neighbouring cards line up. */
+  min-height: 3em;
 }
 .market-card__divider {
   margin: 0; border: none;
@@ -1064,6 +1066,9 @@ h1, h2, h3, h4, h5, h6,
   color: var(--mc-font);
   line-height: 1;
   letter-spacing: -0.01em;
+  /* Price + struck original + pickup/delivery can take one or two lines;
+     reserve the taller case so both columns align. */
+  min-height: 2.6rem;
 }
 .market-card__action {
   display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.25rem;
@@ -7470,4 +7475,110 @@ button.fr-chip:hover { filter: brightness(.96); }
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
+}
+
+
+/* ── My Listings controls on phones ──────────────────────────────────────
+   Status chips scroll in one row instead of wrapping to two; the three
+   owner actions share one row as equal-width buttons. */
+.market-mine-filters {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 16px 6px 0;
+  scrollbar-width: none;
+}
+.market-mine-filters::-webkit-scrollbar { display: none; }
+.market-mine-filters .btn { flex: 0 0 auto; white-space: nowrap; }
+.market-mine-toolbar { flex-wrap: nowrap; }
+.market-mine-toolbar .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+@media (max-width: 576px) {
+  .market-card__title { font-size: 1rem; }
+  .market-card__desc { font-size: 0.8rem; }
+}
+
+
+/* ── My Listings compact control bar ─────────────────────────────────────
+   One row: a collapsed filter button on the left, three equal icon actions
+   on the right. The old chips row and text toolbar cost two extra rows on
+   a phone and pushed the first card halfway down the screen. */
+.market-mine-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.market-mine-bar__filter,
+.market-mine-bar__text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: .82rem;
+  font-weight: 600;
+}
+.market-mine-bar__text-btn { border-radius: 10px; }
+.market-mine-bar__count { color: var(--text-muted); font-weight: 500; }
+.market-mine-bar__actions { display: flex; gap: 6px; }
+.market-mine-bar__actions button {
+  width: 36px; height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  display: flex; align-items: center; justify-content: center;
+}
+.market-mine-bar__actions button:active { transform: translateY(1px); }
+
+.mine-filter-backdrop {
+  position: fixed; inset: 0;
+  z-index: 2500;
+  background: rgba(20, 20, 20, 0.32);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.mine-filter-sheet {
+  width: 100%; max-width: 440px;
+  background: var(--bg-surface);
+  border-radius: 18px 18px 0 0;
+  padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.2);
+}
+.mine-filter-sheet__head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-weight: 600; padding: 6px 2px 10px;
+}
+.mine-filter-sheet__head button {
+  width: 32px; height: 32px;
+  border: 0; background: transparent;
+  color: var(--text-primary);
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 8px;
+}
+.mine-filter-option {
+  width: 100%;
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 8px;
+  border: 0; border-top: 1px solid var(--border-soft);
+  background: transparent;
+  font-size: .92rem; color: var(--text-primary);
+}
+.mine-filter-option > span:first-child { flex: 1; text-align: left; }
+.mine-filter-option .tnum { color: var(--text-muted); }
+.mine-filter-option.is-active { color: var(--accent); font-weight: 600; }
+@media (min-width: 576px) {
+  .mine-filter-backdrop { align-items: center; }
+  .mine-filter-sheet { border-radius: 16px; }
 }
