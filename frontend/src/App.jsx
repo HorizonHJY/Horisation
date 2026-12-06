@@ -505,6 +505,13 @@ export default function App() {
           <Route path="/login"    element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
           <Route path="/register" element={<PublicOnlyRoute><Register /></PublicOnlyRoute>} />
 
+          {/* A public /u/:username must survive even for a stranger who has not
+             picked guest / sign-in yet; keep it outside PageRoute so there is
+             no bounce, and let it sit inside Layout for the nav shell. */}
+          <Route element={<Layout />}>
+            <Route path="/u/:username" element={<UserProfile />} />
+          </Route>
+
           <Route element={<PageRoute><Layout /></PageRoute>}>
             <Route index element={<Navigate to="/home" replace />} />
             {/* Public: a guest can see these; a signed-in user owns the extras */}
@@ -533,7 +540,6 @@ export default function App() {
             <Route path="/fun/undercover" element={<PrivateRoute><Undercover /></PrivateRoute>} />
             <Route path="/friends"           element={<PrivateRoute><Friends /></PrivateRoute>} />
             <Route path="/groups"            element={<PrivateRoute><Groups /></PrivateRoute>} />
-            <Route path="/u/:username"       element={<UserProfile />} />
             <Route path="/travel"            element={<PrivateRoute><TravelPlanner /></PrivateRoute>} />
             <Route path="/t/:planId"          element={<PrivateRoute><TravelShareRedirect /></PrivateRoute>} />
             <Route path="/t/:planId/journal"  element={<PrivateRoute><TravelJournal /></PrivateRoute>} />

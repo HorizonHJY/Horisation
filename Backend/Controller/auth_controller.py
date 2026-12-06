@@ -573,9 +573,13 @@ def get_user_public(username):
 
 
 @auth_bp.route('/users/<username>/reviews', methods=['GET'])
-@login_required
+@login_optional
 def get_user_reviews(username):
-    """Reviews (visible or blind-held) left on a user, with avg + count."""
+    """Reviews (visible or blind-held) left on a user, with avg + count.
+
+    Public-safe: a guest viewing /u/<username> needs the star count and the
+    visible reviews to render the header. Writing still goes through
+    /api/market/deals/<id>/review and that stays login-gated."""
     from Backend.Controller import market_db
     if not market_db.db_get_user(username):
         return jsonify({'ok': False, 'error': 'User not found'}), 404
@@ -584,7 +588,7 @@ def get_user_reviews(username):
 
 
 @auth_bp.route('/users/<username>/wall', methods=['GET'])
-@login_required
+@login_optional
 def get_user_wall(username):
     """Profile wall feed, newest first, paginated."""
     from Backend.Controller import market_db

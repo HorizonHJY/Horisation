@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useNavigate, Link, useLocation } from 'react-router-dom'
 import { api } from '../api'
 import AddFriendButton from '../components/AddFriendButton'
 import { useAuth } from '../App'
@@ -14,6 +14,8 @@ export default function UserProfile() {
   const { username }      = useParams()
   const { user: me }      = useAuth()
   const navigate          = useNavigate()
+  const location          = useLocation()
+  const isGuest           = !me
   const [profile, setProfile]   = useState(null)
   const [listings, setListings] = useState([])
   const [loading, setLoading]   = useState(true)
@@ -49,12 +51,19 @@ export default function UserProfile() {
   }, [username])
 
   const loadPending = useCallback(async () => {
+    // A guest has nothing to rate; skip the request so it never trips the
+    // sign-up prompt from the global 401 handler.
     if (!me) { setPendingDeals([]); return }
     const r = await api.get('/api/market/deals/pending')
     if (r.ok) {
       setPendingDeals((r.deals || []).filter(d => d.counterpart?.username === username))
     }
   }, [me, username])
+
+  const goSignIn = () => {
+    const next = encodeURIComponent(location.pathname + location.search)
+    navigate(`/login?next=${next}`)
+  }
 
   useEffect(() => {
     setLoading(true)
@@ -225,7 +234,7 @@ export default function UserProfile() {
           </div>
 
           <div className="d-flex gap-2 flex-wrap flex-shrink-0">
-            {!isMe && <AddFriendButton key={username} username={username} />}
+            {me && !isMe && <AddFriendButton key={username} username={username} />}
             {isMe && (
               <button className="btn btn-outline-secondary btn-sm" onClick={() => navigate('/profile')}>
                 <i className="fas fa-pen me-1" />Edit
@@ -237,6 +246,28 @@ export default function UserProfile() {
             </button>
           </div>
         </div>
+
+        {isGuest && (
+          <div
+            className="mt-3 d-flex align-items-center justify-content-between gap-2 flex-wrap"
+            style={{
+              background: '#fbf6ec', border: '1px solid #e3d8be',
+              borderRadius: 8, padding: '8px 12px',
+            }}
+          >
+            <span className="small text-muted">
+              <i className="fas fa-lock me-1" aria-hidden="true" />
+              Sign in to contact {profile.display_name} or write a review.
+            </span>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={goSignIn}
+            >
+              Sign in
+            </button>
+          </div>
+        )}
       </div>
 
       {/* ── The cat ───────────────────────────────────────────────── */}
@@ -413,6 +444,15 @@ export default function UserProfile() {
 
         {tab === 'wall' && (
           <div>
+            {isGuest && (
+              <div className="small text-muted mb-2">
+                <i className="fas fa-lock me-1" aria-hidden="true" />
+                <button type="button" className="btn btn-link btn-sm p-0 align-baseline" onClick={goSignIn}>
+                  Sign in
+                </button>
+                {' '}to leave a message.
+              </div>
+            )}
             {me && !isMe && (
               <form className="mb-3" onSubmit={submitWall}>
                 <textarea

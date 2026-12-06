@@ -556,8 +556,9 @@ def my_listings():
 # ── Active listings for a specific user ───────────────────────────────────────
 
 @market_bp.route('/user/<username>', methods=['GET'])
-@login_required
+@login_optional
 def user_listings(username):
+    """Active listings for a user. Public: /u/<username> renders for guests."""
     listings = market_db.get_active_listings_by_user(username)
     return jsonify({'ok': True, 'listings': listings})
 
