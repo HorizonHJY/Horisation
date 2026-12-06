@@ -440,6 +440,7 @@ function ListingCard({
   // one toggle and the owner action row is hidden so a tap can't land on
   // Delete by accident.
   selectable = false, selected = false, onToggleSelect,
+  onShare = null,
 }) {
   const isMine     = listing.seller_username === currentUser
   const canModerate = isAdmin && !isMine
@@ -605,6 +606,16 @@ function ListingCard({
           {isSold && (
             <button className="market-card__btn market-card__btn--restore" onClick={() => onRestore(listing.id)}>
               <i className="fas fa-undo" aria-hidden="true" />Restore
+            </button>
+          )}
+          {onShare && (
+            <button
+              className="market-card__btn"
+              onClick={onShare}
+              aria-label={`Copy share link for ${listing.title}`}
+              title="Share this listing"
+            >
+              <i className="fas fa-link" aria-hidden="true" />Share
             </button>
           )}
           <button
@@ -922,10 +933,13 @@ function ListingDetailModal({
 
           <div className="modal-footer" style={{ gap: 8 }}>
             {/* The whole point of a shared friend graph: hand someone the item. */}
-            <button className="market-card__btn" style={{ flex: '0 0 auto' }}
-              onClick={() => onCopyLink(shareUrl)}>
-              <i className="fas fa-link" aria-hidden="true" />Copy link
-            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', flex: '0 0 auto', gap: 2 }}>
+              <span style={{ fontSize: '.68rem', color: 'var(--text-muted)', lineHeight: 1.3 }}>Share this listing</span>
+              <button className="market-card__btn"
+                onClick={() => onCopyLink(shareUrl)}>
+                <i className="fas fa-link" aria-hidden="true" />Copy link
+              </button>
+            </div>
 
             {isMine ? (
               <div style={{ display: 'flex', gap: 8, flex: 1, flexWrap: 'wrap' }}>
@@ -1634,6 +1648,54 @@ function detailSearchFor(tab, qs) {
   return `?${params.toString()}`
 }
 
+// ── First-use Onboarding Guide ───────────────────────────────────────────────
+function OnboardingModal({ onClose }) {
+  const steps = [
+    { icon: 'fa-store',        title: 'Browse listings',    desc: 'Find items from people in your circle.' },
+    { icon: 'fa-comment-dots', title: 'Contact the seller',  desc: 'Tap "Message Seller" to chat and ask questions.' },
+    { icon: 'fa-handshake',    title: 'Meet up',             desc: 'Agree on a pickup spot or arrange delivery.' },
+  ]
+  return (
+    <Modal onClose={onClose} title="How Market works" size="modal-sm">
+      {({ titleId }) => (
+        <>
+          <div className="modal-header">
+            <h5 className="modal-title fw-semibold" id={titleId}>
+              <i className="fas fa-circle-info me-2" aria-hidden="true" />How Market works
+            </h5>
+            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+          </div>
+          <div className="modal-body py-3">
+            <ol className="list-unstyled mb-0" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              {steps.map((s, i) => (
+                <li key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                  <span style={{
+                    flexShrink: 0, width: 36, height: 36, borderRadius: '50%',
+                    background: 'rgba(107,156,219,0.12)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    color: 'var(--accent-text)', fontWeight: 700, fontSize: '.9rem',
+                  }}>
+                    {i + 1}
+                  </span>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '.95rem' }}>
+                      <i className={`fas ${s.icon} me-1`} aria-hidden="true" />{s.title}
+                    </div>
+                    <div style={{ fontSize: '.85rem', color: 'var(--text-secondary)', marginTop: 2 }}>{s.desc}</div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="modal-footer">
+            <button className="btn btn-primary w-100" onClick={onClose}>Got it, let's browse!</button>
+          </div>
+        </>
+      )}
+    </Modal>
+  )
+}
+
 export default function Market() {
   const { user }   = useAuth()
   const isAdmin    = user ? ['horizon', 'admin'].includes(user.role) : false
@@ -1692,6 +1754,16 @@ export default function Market() {
   const [highlightId, setHighlightId] = useState(null)
   // Bumped after any mutation so an open detail overlay re-fetches its listing.
   const [refreshTick, setRefreshTick] = useState(0)
+  const [showOnboarding, setShowOnboarding] = useState(false)
+
+  useEffect(() => {
+    if (!localStorage.getItem('market_onboarding_seen')) setShowOnboarding(true)
+  }, [])
+
+  const dismissOnboarding = () => {
+    localStorage.setItem('market_onboarding_seen', '1')
+    setShowOnboarding(false)
+  }
 
   const fileRef  = useRef()
   const titleRef = useRef()
@@ -2398,9 +2470,18 @@ export default function Market() {
         />
       )}
 
-      <div className="mb-4">
+      <div className="mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
         <h1 className="page-title mb-0">Market</h1>
+        <button
+          type="button"
+          className="btn btn-link btn-sm p-0"
+          style={{ color: 'var(--text-muted)', fontSize: '.82rem', textDecoration: 'none' }}
+          onClick={() => setShowOnboarding(true)}
+        >
+          <i className="fas fa-circle-info me-1" aria-hidden="true" />How it works
+        </button>
       </div>
+      {showOnboarding && <OnboardingModal onClose={dismissOnboarding} />}
 
       {!user && (
         <div
@@ -2707,6 +2788,7 @@ export default function Market() {
                         onUnreserve={mineHere ? unreserveListing : null}
                         onPause={mineHere ? pauseListing   : null}
                         onUnpause={mineHere ? unpauseListing : null}
+                        onShare={mineHere && l.status === 'active' ? () => handleCopyLink(shareUrlFor(l.id)) : null}
                         selectable={tab === 'mylistings' && selectMode}
                         selected={selectedIds.has(l.id)}
                         onToggleSelect={toggleSelected}
