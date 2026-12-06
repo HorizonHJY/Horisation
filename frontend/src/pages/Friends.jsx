@@ -126,7 +126,7 @@ function parseSystemMessage(text) {
   } catch (_) { return null }
 }
 
-function renderMessageContent(content, isMe) {
+function renderMessageContent(content, isMe, navigate) {
   const sys = parseSystemMessage(content)
   if (sys && sys.kind === 'interest') {
     const d = sys.data
@@ -134,8 +134,20 @@ function renderMessageContent(content, isMe) {
     const colors = isMe
       ? { bg: 'rgba(255,255,255,0.18)', border: 'rgba(255,255,255,0.35)', text: '#fff', sub: '#e8d9ff' }
       : { bg: 'var(--badge-interest-bg, #f3e8ff)', border: 'var(--badge-interest-fg, #a855f7)', text: 'var(--text-primary)', sub: 'var(--text-muted)' }
+    // The listing detail route is /market/l/<id>; the plain anchor used to
+    // point at /market/<id>, which falls through the router to /home. Keep
+    // it an <a> so middle-click and "open in new tab" still work, but hand
+    // the normal left-click to the SPA navigator.
+    const href = `/market/l/${encodeURIComponent(d.listing_id)}`
     return (
-      <a href={`/market/${encodeURIComponent(d.listing_id)}`}
+      <a href={href}
+         onClick={(e) => {
+           if (e.defaultPrevented) return
+           if (e.button !== 0) return
+           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+           e.preventDefault()
+           navigate(href)
+         }}
          style={{ textDecoration: 'none', display: 'block', minWidth: 220 }}>
         <div style={{
           background: colors.bg, border: `1px solid ${colors.border}`,
@@ -1367,7 +1379,7 @@ export default function Friends() {
                     items.push(
                       <div key={m.id} className={`fr-msg${isMe ? ' is-me' : ''}${stateCls}`}
                            style={isCard ? { padding: '6px 8px' } : undefined}>
-                        {renderMessageContent(m.content, isMe)}
+                        {renderMessageContent(m.content, isMe, navigate)}
                         <small>
                           {new Date(m.created_at).toLocaleTimeString('zh-CN', { ...CT, hour: '2-digit', minute: '2-digit' })}
                           {state === 'sending' && <> · <i className="fas fa-clock" aria-hidden="true" /> sending…</>}
