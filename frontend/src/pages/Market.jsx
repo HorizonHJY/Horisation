@@ -9,6 +9,7 @@ import Modal, { ConfirmDialog } from '../components/Modal'
 import { fmtDateMed, fmtDateLong, fmtTimeHM } from '../utils'
 import { saveImage, isStandalone } from '../utils/saveImage'
 import MarketWanted from './MarketWanted'
+import ReviewComposer from '../components/ReviewComposer'
 
 /* Interface language is English; Chinese rides along as an accent (PRODUCT.md).
    Categories carry the same pair from the database as `label` / `label_zh`. */
@@ -57,6 +58,7 @@ const EMPTY_FORM = {
 /* Prices come back as SQLite REALs, so price + delivery_fee can land on
    25.000000000000004. Money is always formatted, never printed raw. */
 const money = (n) => `$${(Number(n) || 0).toFixed(2)}`
+const REVIEW_TAGS = ['准时', '描述相符', '态度好', '包装仔细']
 
 /** English label with the Chinese accent beside it, when one exists. */
 function Label({ en, zh }) {
@@ -1681,6 +1683,9 @@ export default function Market() {
   const [deleting, setDeleting]       = useState(false)
   const [soldPicker, setSoldPicker]   = useState(null)
   const [soldSaving, setSoldSaving]   = useState(false)
+  const [reviewDeal,  setReviewDeal]  = useState(null)   // deal awaiting seller review right after mark sold
+  const [pendingReviews, setPendingReviews] = useState([])  // all deals pending our review
+  const [pendingRateFor, setPendingRateFor] = useState(null)  // pending deal being rated from the banner
   // My Listings multi-select. `selectMode` flips the grid into toggle-only
   // cards; `selectedIds` is the live set; `bulkBusy` names the in-flight
   // action so the bar can disable its buttons; `pendingBulkDelete` opens the
@@ -1751,7 +1756,7 @@ export default function Market() {
   // Filters are no longer wiped on every return to Browse — they live in the URL.
   useEffect(() => {
     if (tab === 'browse')     loadBrowse()
-    if (tab === 'mylistings') loadMine()
+    if (tab === 'mylistings') { loadMine(); loadPendingReviews() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab])
 
@@ -1832,6 +1837,12 @@ export default function Market() {
     }
     else showToast(d.error || 'Could not load your listings.', 'danger')
     setLoading(false)
+  }
+
+  async function loadPendingReviews() {
+    if (!user) return
+    const d = await api.get('/api/market/deals/pending')
+    if (d.ok) setPendingReviews(d.deals || [])
   }
 
   // After any listing mutation, re-fetch the current tab and whatever overlay is open.
@@ -2072,14 +2083,54 @@ export default function Market() {
     const d = await api.post(`/api/market/listings/${soldPicker.listingId}/sold`, body)
     setSoldSaving(false)
     if (d.ok) {
+      const deal = d.deal
       setSoldPicker(null)
-      showToast(d.deal
-        ? 'Deal started — both sides can leave a review.'
-        : 'Marked as sold.')
       reloadAfterMutation()
+      if (deal && buyerUsername) {
+        // Prompt the seller to review the buyer right now.
+        const buyerInfo = soldPicker.candidates?.find(c => c.username === buyerUsername)
+        const listing = [...myListings, ...listings].find(l => l.id === deal.listing_id)
+        setReviewDeal({
+          id: deal.id,
+          listing_title: listing?.title || null,
+          my_role: 'seller',
+          counterpart: {
+            username: buyerUsername,
+            display_name: buyerInfo?.display_name || buyerUsername,
+            avatar_url: buyerInfo?.avatar_url || null,
+          },
+        })
+        loadPendingReviews()
+      } else {
+        showToast('Marked as sold.')
+      }
     } else {
       showToast(d.error || 'Could not update the listing.', 'danger')
     }
+  }
+
+  async function submitMarketReview(payload) {
+    if (!reviewDeal) return 'No deal'
+    const r = await api.post(`/api/market/deals/${reviewDeal.id}/review`, payload)
+    if (r.ok) {
+      setReviewDeal(null)
+      loadPendingReviews()
+      showToast('Review submitted.')
+      return true
+    }
+    return r.error || 'Could not submit the review.'
+  }
+
+  async function submitPendingReview(payload) {
+    if (!pendingRateFor) return 'No deal'
+    const r = await api.post(`/api/market/deals/${pendingRateFor.id}/review`, payload)
+    if (r.ok) {
+      setPendingRateFor(null)
+      loadPendingReviews()
+      showToast('Review submitted.')
+      return true
+    }
+    return r.error || 'Could not submit the review.'
   }
 
   async function handleRestore(id) {
@@ -2427,7 +2478,7 @@ export default function Market() {
         {([
           { key: 'browse',     label: 'Browse' },
           { key: 'wanted',     label: 'Wanted' },
-          user && { key: 'mylistings', label: 'My Listings' },
+          user && { key: 'mylistings', label: 'My Listings', badge: (pendingReviews.length + (reviewDeal ? 1 : 0)) || null },
           user && { key: 'create',     label: 'Post Item' },
         ].filter(Boolean)).map(t => (
           <label className="radio" key={t.key}>
@@ -2437,7 +2488,10 @@ export default function Market() {
               checked={tab === t.key}
               onChange={() => setTab(t.key)}
             />
-            <span className="name">{t.label}</span>
+            <span className="name">
+              {t.label}
+              {t.badge ? <span className="badge rounded-pill ms-1" style={{ background: '#c0392b', color: '#fff', fontSize: '.7rem', verticalAlign: 'middle' }}>{t.badge}</span> : null}
+            </span>
           </label>
         ))}
       </div>
@@ -2564,6 +2618,55 @@ export default function Market() {
                     Clear all
                   </button>
                 </div>
+              )}
+            </div>
+          )}
+
+          {/* ── Seller review prompt: shown immediately after Mark Sold ─────── */}
+          {tab === 'mylistings' && reviewDeal && (
+            <div className="mb-3" style={{ border: '1px solid #d4c89a', borderRadius: 10, background: '#fdf8ec', padding: '1rem' }}>
+              <div className="fw-semibold small mb-2">
+                <i className="fas fa-star me-1" style={{ color: '#d6a73a' }} aria-hidden="true" />
+                Deal done — leave a review for {reviewDeal.counterpart?.display_name || reviewDeal.counterpart?.username}
+                {reviewDeal.listing_title && <span className="text-muted"> · {reviewDeal.listing_title}</span>}
+              </div>
+              <ReviewComposer
+                deal={reviewDeal}
+                tags={REVIEW_TAGS}
+                onCancel={() => setReviewDeal(null)}
+                onSubmit={submitMarketReview}
+              />
+            </div>
+          )}
+
+          {/* ── Pending reviews banner: buyer + seller deals awaiting review ── */}
+          {tab === 'mylistings' && !reviewDeal && pendingReviews.length > 0 && (
+            <div className="mb-3 p-3" style={{ background: '#fbf6ec', border: '1px solid #e3d8be', borderRadius: 10 }}>
+              <div className="fw-semibold small mb-2">
+                <i className="fas fa-pen-to-square me-1" aria-hidden="true" />
+                Pending {pendingReviews.length === 1 ? 'review' : 'reviews'}
+              </div>
+              {pendingRateFor ? (
+                <ReviewComposer
+                  deal={pendingRateFor}
+                  tags={REVIEW_TAGS}
+                  onCancel={() => setPendingRateFor(null)}
+                  onSubmit={submitPendingReview}
+                />
+              ) : (
+                pendingReviews.map(d => (
+                  <div key={d.id} className="d-flex align-items-center justify-content-between gap-2 py-1">
+                    <span className="small" style={{ minWidth: 0, flex: 1 }}>
+                      <i className="fas fa-box me-1 text-muted" aria-hidden="true" />
+                      {d.listing_title || d.listing_id}
+                      <span className="text-muted ms-1">· {d.my_role === 'seller' ? 'you sold' : 'you bought'} · {d.other_display || d.other}</span>
+                    </span>
+                    <button
+                      className="btn btn-primary btn-sm"
+                      onClick={() => setPendingRateFor(d)}
+                    >Review</button>
+                  </div>
+                ))
               )}
             </div>
           )}

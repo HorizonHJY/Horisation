@@ -562,7 +562,8 @@ def post_deal_review(deal_id):
         return jsonify({'ok': False, 'error': 'Rating must be between 1 and 5.'}), 400
     if err == 'bad_tag':
         return jsonify({'ok': False, 'error': 'One of the tags is not allowed.'}), 400
-    xp_db.award(me, 'review', deal_id)
+    # XP goes to the reviewee at the rated amount, not flat to the reviewer.
+    xp_db.award_review_xp(review['to_user'], rating, deal_id)
     return jsonify({'ok': True, 'review': review}), 201
 
 

@@ -2853,7 +2853,7 @@ def delete_fx_post(post_id: str, owner: str) -> bool:
 
 DEAL_STATUSES  = ('open', 'rated', 'closed')
 REVIEW_TAGS    = {'准时', '描述相符', '态度好', '包装仔细'}
-REVIEW_BLIND_DAYS = 14
+REVIEW_BLIND_DAYS = 7  # blind window: other party's review hidden until both submit or 7 days pass
 
 
 class Deal(Base):
@@ -3050,6 +3050,16 @@ def get_reviews_for_user(username: str) -> dict:
         # Resolve author display
         authors = list({r.from_user for r in rows})
         author_users = {u.username: u for u in s.query(User).filter(User.username.in_(authors)).all()} if authors else {}
+        # Resolve listing titles via deals
+        deals_map = {}
+        if deal_ids:
+            for d in s.query(Deal).filter(Deal.id.in_(deal_ids)).all():
+                deals_map[d.id] = d
+        listing_ids = list({d.listing_id for d in deals_map.values()})
+        listings_map = {}
+        if listing_ids:
+            for lst in s.query(Listing).filter(Listing.id.in_(listing_ids)).all():
+                listings_map[lst.id] = lst
         out = []
         total = 0
         count = 0
@@ -3057,14 +3067,17 @@ def get_reviews_for_user(username: str) -> dict:
             cp = counterparts.get(r.deal_id)
             visible = _review_visible(r, cp, now)
             au = author_users.get(r.from_user)
+            deal = deals_map.get(r.deal_id)
+            lst = listings_map.get(deal.listing_id) if deal else None
             base = {
-                'id':           r.id,
-                'deal_id':      r.deal_id,
-                'from_user':    r.from_user,
-                'from_display': (au.display_name if au else r.from_user) or r.from_user,
-                'from_avatar':  au.avatar_url if au else None,
-                'created_at':   r.created_at.isoformat() if r.created_at else None,
-                'hidden':       not visible,
+                'id':            r.id,
+                'deal_id':       r.deal_id,
+                'from_user':     r.from_user,
+                'from_display':  (au.display_name if au else r.from_user) or r.from_user,
+                'from_avatar':   au.avatar_url if au else None,
+                'listing_title': lst.title if lst else None,
+                'created_at':    r.created_at.isoformat() if r.created_at else None,
+                'hidden':        not visible,
             }
             if visible:
                 try:

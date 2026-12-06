@@ -297,3 +297,34 @@ def recompute(username: str) -> int:
             row.xp = int(total)
         s.commit()
         return int(total)
+
+
+# ── Review-received XP ───────────────────────────────────────────────────────
+# 5★→+10, 4★→+5, 3★→+2, 1-2★→0. XP goes to the reviewee, not the reviewer.
+# kind='review_recv', ref=deal_id. UNIQUE(username, kind, ref) prevents double
+# award if the route is retried after a network error.
+
+_REVIEW_XP = {5: 10, 4: 5, 3: 2}
+
+
+def award_review_xp(to_user: str, rating: int, deal_id: str) -> bool:
+    """Award XP to the reviewee for the review they received. Returns True if
+    points were added, False if already paid (idempotent) or rating 1-2."""
+    delta = _REVIEW_XP.get(int(rating or 0), 0)
+    if delta <= 0 or not to_user or not deal_id:
+        return False
+    ref = str(deal_id)[:64]
+    with Session() as s:
+        s.add(XPEvent(username=to_user, kind='review_recv', ref=ref, delta=delta))
+        try:
+            s.flush()
+        except IntegrityError:
+            s.rollback()
+            return False
+        row = s.get(UserXP, to_user)
+        if row is None:
+            s.add(UserXP(username=to_user, xp=delta))
+        else:
+            row.xp = int(row.xp or 0) + delta
+        s.commit()
+        return True
