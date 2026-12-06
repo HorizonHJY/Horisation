@@ -10,6 +10,7 @@ import { setUnread as setPwaBadge } from './pwa/badgeClient'
 import Layout from './components/Layout'
 import HandLoader from './components/HandLoader'
 import EnvRibbon from './components/EnvRibbon'
+import UpdatePrompt from './components/UpdatePrompt'
 import SocketProvider, { useSocket } from './components/SocketProvider'
 import { canAccess } from './features'
 import Login from './pages/Login'
@@ -497,6 +498,7 @@ function SignUpPrompt() {
 export default function App() {
   return (
     <BrowserRouter>
+      <UpdatePrompt />
       <ThemeProvider>
       <AuthProvider>
       <SignUpPrompt />

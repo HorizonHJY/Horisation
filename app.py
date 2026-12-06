@@ -302,7 +302,14 @@ def serve_react(path):
     asset_path = os.path.join(STATIC_DIR, path)
     if path and os.path.exists(asset_path) and os.path.isfile(asset_path):
         return send_from_directory(STATIC_DIR, path)
-    return send_from_directory(STATIC_DIR, 'index.html')
+    # The shell must never be cached: it names the hashed JS bundle, and a
+    # stale copy pins an installed PWA to an old build. Hashed assets keep
+    # their long cache; only index.html is revalidated on every load.
+    resp = send_from_directory(STATIC_DIR, 'index.html')
+    resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    resp.headers['Pragma'] = 'no-cache'
+    resp.headers['Expires'] = '0'
+    return resp
 
 # ── Error handlers ───────────────────────────────────────────────
 @app.errorhandler(413)

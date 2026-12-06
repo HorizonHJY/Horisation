@@ -1,0 +1,88 @@
+import { useEffect, useRef, useState } from 'react'
+
+/* PWA update prompt.
+   Home-screen PWAs can keep an old page alive for days. The service worker
+   does not cache the shell, but the HTTP cache and the standalone webview
+   still serve the old index.html. Compare the hashed entry script the page
+   is running with the one in a freshly fetched index.html; if they differ,
+   offer a refresh. The refresh clears caches and reloads once. */
+
+function currentAsset() {
+  const s = document.querySelector('script[type="module"][src*="/assets/"]')
+  const m = s?.src?.match(/\/assets\/index-[A-Za-z0-9_-]+\.js/)
+  return m ? m[0] : null
+}
+
+async function latestAsset() {
+  try {
+    const res = await fetch(`/index.html?ts=${Date.now()}`, { cache: 'no-store' })
+    if (!res.ok) return null
+    const html = await res.text()
+    const m = html.match(/\/assets\/index-[A-Za-z0-9_-]+\.js/)
+    return m ? m[0] : null
+  } catch {
+    return null
+  }
+}
+
+export default function UpdatePrompt() {
+  const [available, setAvailable] = useState(false)
+  const [dismissed, setDismissed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const current = useRef(null)
+
+  useEffect(() => {
+    const mine = currentAsset()
+    current.current = mine
+    if (!mine) return
+    let cancelled = false
+
+    const check = async () => {
+      const latest = await latestAsset()
+      if (!cancelled && latest && latest !== current.current) setAvailable(true)
+    }
+
+    check()
+    const timer = window.setInterval(check, 5 * 60 * 1000)
+    const onVisible = () => { if (document.visibilityState === 'visible') check() }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', check)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', check)
+    }
+  }, [])
+
+  async function refresh() {
+    setBusy(true)
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations()
+        await Promise.all(regs.map(r => r.update().catch(() => {})))
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys()
+        await Promise.all(keys.map(k => caches.delete(k)))
+      }
+    } finally {
+      window.location.reload()
+    }
+  }
+
+  if (!available || dismissed) return null
+
+  return (
+    <div className="app-update" role="status" aria-live="polite">
+      <i className="fas fa-arrows-rotate" aria-hidden="true" />
+      <span className="app-update__text">有新版本可用 · A new version is ready</span>
+      <button type="button" className="app-update__btn" onClick={refresh} disabled={busy}>
+        {busy ? '刷新中…' : 'Refresh'}
+      </button>
+      <button type="button" className="app-update__close" aria-label="Later" onClick={() => setDismissed(true)}>
+        <i className="fas fa-xmark" aria-hidden="true" />
+      </button>
+    </div>
+  )
+}

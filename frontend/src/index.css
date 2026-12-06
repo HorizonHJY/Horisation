@@ -7356,3 +7356,42 @@ button.fr-chip:hover { filter: brightness(.96); }
   .hm-add__sel { flex: 1; min-width: 0; }
   .hm-task__type { display: none; }
 }
+
+/* ── PWA update prompt ────────────────────────────────────────────────────
+   Shown when the loaded bundle differs from the index.html on the server.
+   Fixed under the safe-area on phones so it never covers the nav. */
+.app-update {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 9px 12px;
+  border-radius: 999px;
+  background: rgba(26, 26, 26, 0.94);
+  color: #fff;
+  font-size: .8rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+.app-update__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-update__btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 12px;
+  background: #6b9cdb;
+  color: #fff;
+  font-size: .78rem;
+  font-weight: 600;
+}
+.app-update__btn:disabled { opacity: .6; }
+.app-update__close {
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  padding: 2px 4px;
+  line-height: 1;
+}
