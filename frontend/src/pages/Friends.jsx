@@ -634,6 +634,7 @@ export default function Friends() {
   const toastTimer = useRef(null)
   // ─ Meetup state ─
   const [meetupPickerOpen, setMeetupPickerOpen] = useState(false)
+  const [chatMenuOpen, setChatMenuOpen] = useState(false)
   const [meetupAt, setMeetupAt] = useState('')          // ISO local string from datetime-local input
   const [meetupBusy, setMeetupBusy] = useState(false)
   const [upcomingMeetup, setUpcomingMeetup] = useState(null)
@@ -1025,6 +1026,24 @@ export default function Friends() {
     if (!activeChat || !text) return
     const clientId = insertPending(activeChat, text)
     emitChat(activeChat, text, clientId)
+  }
+
+  // The "+" menu shares what the profile already knows. Nothing is sent
+  // automatically: missing data prompts the user instead of leaking blanks.
+  const shareAddress = () => {
+    const addr = (user?.address || '').trim()
+    if (!addr) { flash('Add your address in Profile first.', 'danger'); return }
+    sendText(`📍 My address: ${addr}`)
+  }
+
+  const shareContact = () => {
+    const phone  = (user?.phone  || '').trim()
+    const wechat = (user?.wechat || '').trim()
+    if (!phone && !wechat) { flash('Add your phone or WeChat in Profile first.', 'danger'); return }
+    const parts = []
+    if (phone)  parts.push(`Phone ${phone}`)
+    if (wechat) parts.push(`WeChat ${wechat}`)
+    sendText(`📇 ${user?.display_name || user?.username || 'Me'}: ${parts.join(' · ')}`)
   }
 
   const onMeetupRespond = async (meetupId, action) => {
@@ -1834,17 +1853,13 @@ export default function Friends() {
                   onChange={e => { const f = e.target.files?.[0]; if (f) sendImage(f) }}
                 />
                 <button type="button" className="btn btn-outline-secondary fr-compose__plus"
-                        onClick={() => chatFileRef.current?.click()}
+                        onClick={() => setChatMenuOpen(o => !o)}
                         disabled={uploadingImage}
-                        aria-label="Attach image" title="Attach image">
+                        aria-label="More actions" aria-expanded={chatMenuOpen}
+                        title="More actions">
                   {uploadingImage
                     ? <i className="fas fa-spinner fa-spin" aria-hidden="true" />
-                    : <i className="fas fa-plus" aria-hidden="true" />}
-                </button>
-                <button type="button" className="btn btn-outline-secondary fr-compose__plus"
-                        onClick={openMeetupPicker}
-                        aria-label="Propose meetup time" title="Propose a meetup time">
-                  <i className="fas fa-calendar-plus" aria-hidden="true" />
+                    : <i className={`fas ${chatMenuOpen ? 'fa-xmark' : 'fa-plus'}`} aria-hidden="true" />}
                 </button>
                 <input
                   ref={inputRef}
@@ -1854,12 +1869,42 @@ export default function Friends() {
                   value={chatInput}
                   onChange={e => setChatInput(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !isImeEnter(e)) { e.preventDefault(); sendMessage() } }}
+                  onFocus={() => setChatMenuOpen(false)}
                   maxLength={1000}
                 />
                 <button type="button" className="btn btn-primary" onClick={sendMessage} disabled={!chatInput.trim() && !interestDraft}>
                   <i className="fas fa-paper-plane" aria-hidden="true" /><span className="d-none d-sm-inline ms-1">Send</span>
                 </button>
               </div>
+              {chatMenuOpen && (
+                <div className="fr-plus-menu" role="menu" aria-label="More actions">
+                  <button type="button" className="fr-plus-menu__item" role="menuitem"
+                          onClick={() => { setChatMenuOpen(false); chatFileRef.current?.click() }}>
+                    <span className="fr-plus-menu__icon"><i className="fas fa-image" aria-hidden="true" /></span>
+                    <span>Photos</span>
+                  </button>
+                  <button type="button" className="fr-plus-menu__item" role="menuitem"
+                          onClick={() => { setChatMenuOpen(false); openMeetupPicker() }}>
+                    <span className="fr-plus-menu__icon"><i className="fas fa-calendar-plus" aria-hidden="true" /></span>
+                    <span>Meetup</span>
+                  </button>
+                  <button type="button" className="fr-plus-menu__item" role="menuitem"
+                          onClick={() => { setChatMenuOpen(false); shareAddress() }}>
+                    <span className="fr-plus-menu__icon"><i className="fas fa-location-dot" aria-hidden="true" /></span>
+                    <span>Address</span>
+                  </button>
+                  <button type="button" className="fr-plus-menu__item" role="menuitem"
+                          onClick={() => { setChatMenuOpen(false); shareContact() }}>
+                    <span className="fr-plus-menu__icon"><i className="fas fa-id-card" aria-hidden="true" /></span>
+                    <span>My contact</span>
+                  </button>
+                  <button type="button" className="fr-plus-menu__item" role="menuitem"
+                          onClick={() => { setChatMenuOpen(false); sendText('Could you share your phone or WeChat? It\'ll help us arrange the meetup 🙏') }}>
+                    <span className="fr-plus-menu__icon"><i className="fas fa-address-card" aria-hidden="true" /></span>
+                    <span>Ask contact</span>
+                  </button>
+                </div>
+              )}
               <div className="fr-compose__hint" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span>Enter to send</span>
                 {isFriend(activeChat.username) && contactStatusMap[activeChat.username] !== 'approved' && (

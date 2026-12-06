@@ -7395,3 +7395,40 @@ button.fr-chip:hover { filter: brightness(.96); }
   padding: 2px 4px;
   line-height: 1;
 }
+
+/* ── Chat “+” panel (WeChat-style) ───────────────────────────────────────
+   One plus button opens a grid of attachment actions instead of a row of
+   separate icon buttons. Keeps the composer quiet on phones. */
+.fr-plus-menu {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 8px;
+  padding: 14px 16px 10px;
+  border-top: 1px solid var(--border-medium);
+  background: #f7f7f5;
+}
+.fr-plus-menu__item {
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  font-size: .72rem;
+  color: var(--text-secondary, #5a6270);
+  line-height: 1.2;
+}
+.fr-plus-menu__item:active { opacity: .75; }
+.fr-plus-menu__icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--border-medium);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  color: var(--text-primary);
+}
