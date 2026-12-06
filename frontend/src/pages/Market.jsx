@@ -1242,7 +1242,7 @@ const exportSrc = (url) => `${url}${url.includes('?') ? '&' : '?'}export=1`
 /* A4 picture-book PDF, built from the same filtered listing set as the PNG
    export. We do not pull in jsPDF — a vectored `.pdf-sheet` DOM plus
    `window.print() → Save as PDF` is zero-dependency and keeps text crisp. */
-const PDF_PER_PAGE = 6
+const PDF_PER_PAGE = 1
 
 function pdfConditionLabel(l) {
   const c = l.condition && CONDITION_BY_VALUE[l.condition]
@@ -1268,28 +1268,60 @@ function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, g
         )}
       </header>
 
-      <div className="pdf-grid">
+      <div className="pdf-list">
         {items.map((l) => {
           const cond = pdfConditionLabel(l)
           const catLabel = categoryLabel(l.category).label
           const seller = l.seller_display || l.seller_username || ''
+          const pickup = l.pickup_available ?? ['pickup', 'both'].includes(l.delivery_type)
+          const delivery = l.delivery_available ?? ['delivery', 'both'].includes(l.delivery_type)
+          const fee = (l.delivery_fee != null && l.delivery_fee > 0) ? money(l.delivery_fee) : null
+          const listed = l.created_at ? new Date(l.created_at) : null
           return (
-            <article key={l.id} className="pdf-cell">
-              <div className="pdf-cell__photo">
+            <article key={l.id} className="pdf-item">
+              <div className="pdf-item__photo">
                 {l.images?.[0]?.url
-                  /* No crossOrigin on the PDF path: Chrome prints the <img>
-                     directly, it doesn't need CORS, and setting crossOrigin
-                     would turn perfectly serveable R2 photos into onError. */
                   ? <img src={exportSrc(l.images[0].url)} alt="" />
-                  : <span className="pdf-cell__photo-empty" aria-hidden="true" />}
+                  : <span className="pdf-item__photo-empty" aria-hidden="true" />}
               </div>
-              <div className="pdf-cell__title" title={l.title}>{l.title}</div>
-              <div className="pdf-cell__price">{money(l.price)}</div>
-              <div className="pdf-cell__tags">
-                {cond && <span className="pdf-cell__tag">{cond}</span>}
-                <span className="pdf-cell__tag">{catLabel}</span>
+
+              <div className="pdf-item__body">
+                <div className="pdf-item__topline">
+                  <span className="pdf-item__status">{({
+                    sold: 'SOLD', reserved: 'RESERVED', paused: 'PAUSED',
+                  })[l.status] || 'LISTED'}</span>
+                  {listed && (
+                    <span className="pdf-item__date">
+                      {listed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                    </span>
+                  )}
+                </div>
+
+                <h2 className="pdf-item__title">{l.title}</h2>
+
+                <div className="pdf-item__price">
+                  {money(l.price)}
+                  {l.original_price && l.original_price > l.price && (
+                    <span className="pdf-item__was">{money(l.original_price)}</span>
+                  )}
+                </div>
+
+                <div className="pdf-item__tags">
+                  {cond && <span className="pdf-item__tag">{cond}</span>}
+                  <span className="pdf-item__tag">{catLabel}</span>
+                  {pickup && <span className="pdf-item__tag">Pickup</span>}
+                  {delivery && <span className="pdf-item__tag">Delivery{fee ? ` · ${fee}` : ''}</span>}
+                </div>
+
+                {l.description && <p className="pdf-item__desc">{l.description}</p>}
+
+                <dl className="pdf-item__meta">
+                  {seller && <div><dt>Seller</dt><dd>{seller}</dd></div>}
+                  {l.contact && <div><dt>Contact</dt><dd>{l.contact}</dd></div>}
+                  {listed && <div><dt>Listed</dt><dd>{listed.toLocaleDateString('en-US')}</dd></div>}
+                  <div><dt>Views</dt><dd>{l.view_count ?? 0}</dd></div>
+                </dl>
               </div>
-              {seller && <div className="pdf-cell__seller">{seller}</div>}
             </article>
           )
         })}
@@ -1312,6 +1344,9 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
   const [rendered, setRendered]   = useState(null)
   const [printing, setPrinting]   = useState(false)
   const active = listings.filter(l => l.status === 'active')
+  // PDF is a catalogue of the seller's history: include sold and paused rows
+  // with a status stamp. PNG stays active-only, matching the share surface.
+  const pdfItems = listings
   const now     = new Date()
   const stamp   = fmtDateLong(now)
   const timeStr = fmtTimeHM(now)
@@ -1319,9 +1354,9 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
 
   const pages = useMemo(() => {
     const out = []
-    for (let i = 0; i < active.length; i += PDF_PER_PAGE) out.push(active.slice(i, i + PDF_PER_PAGE))
+    for (let i = 0; i < pdfItems.length; i += PDF_PER_PAGE) out.push(pdfItems.slice(i, i + PDF_PER_PAGE))
     return out.length ? out : [[]]
-  }, [active])
+  }, [pdfItems])
 
   /* Print rules only live while this modal is open and PDF mode is live. The
      real printable DOM goes into a portal that is a direct <body> child, so
@@ -1438,9 +1473,9 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
                   A4 picture book. On the next screen choose <strong>Save as PDF</strong>
                   {' '}(on a phone: <strong>Share → Print</strong> → <strong>Save as PDF</strong>).
                 </p>
-                {active.length === 0 ? (
+                {pdfItems.length === 0 ? (
                   <div className="text-center py-4" style={{ color: 'var(--text-muted)' }}>
-                    No active listings to export.
+                    No listings to export.
                   </div>
                 ) : (
                   <>
@@ -1524,8 +1559,7 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
                 <img
                   src={rendered}
                   alt="Your listings, rendered for sharing"
-                  width="720" height="1000"
-                  style={{ maxWidth: '100%', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-md)' }}
+                  style={{ maxWidth: '100%', height: 'auto', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-md)' }}
                 />
                 <p className="small mt-2 mb-0" style={{ color: 'var(--text-muted)' }}>
                   On a phone, press and hold the image to save it.
@@ -1608,7 +1642,7 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
             <button className="btn btn-outline-secondary btn-sm" onClick={onClose}>Close</button>
             {format === 'pdf' ? (
               <button className="btn btn-primary btn-sm" onClick={handlePrint}
-                      disabled={printing || active.length === 0}>
+                      disabled={printing || pdfItems.length === 0}>
                 {printing
                   ? <><span className="spinner-border spinner-border-sm me-1" />Preparing…</>
                   : <><i className="fas fa-print me-1" aria-hidden="true" />Print / Save as PDF</>
