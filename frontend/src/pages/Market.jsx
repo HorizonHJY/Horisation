@@ -1782,6 +1782,7 @@ export default function Market() {
   const [reviewDeal,  setReviewDeal]  = useState(null)   // deal awaiting seller review right after mark sold
   const [pendingReviews, setPendingReviews] = useState([])  // all deals pending our review
   const [pendingRateFor, setPendingRateFor] = useState(null)  // pending deal being rated from the banner
+  const [upcomingMeetups, setUpcomingMeetups] = useState([])
   // My Listings multi-select. `selectMode` flips the grid into toggle-only
   // cards; `selectedIds` is the live set; `bulkBusy` names the in-flight
   // action so the bar can disable its buttons; `pendingBulkDelete` opens the
@@ -1862,7 +1863,7 @@ export default function Market() {
   // Filters are no longer wiped on every return to Browse — they live in the URL.
   useEffect(() => {
     if (tab === 'browse')     loadBrowse()
-    if (tab === 'mylistings') { loadMine(); loadPendingReviews() }
+    if (tab === 'mylistings') { loadMine(); loadPendingReviews(); loadUpcomingMeetups() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab])
 
@@ -1870,7 +1871,7 @@ export default function Market() {
   // loadPendingReviews returns early. Re-run once user is available.
   useEffect(() => {
     if (!user) return
-    if (tab === 'mylistings') loadPendingReviews()
+    if (tab === 'mylistings') { loadPendingReviews(); loadUpcomingMeetups() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
 
@@ -1957,6 +1958,12 @@ export default function Market() {
     if (!user) return
     const d = await api.get('/api/market/deals/pending')
     if (d.ok) setPendingReviews(d.deals || [])
+  }
+
+  async function loadUpcomingMeetups() {
+    if (!user) return
+    const d = await api.get('/api/market/meetup/upcoming')
+    if (d.ok) setUpcomingMeetups(d.meetups || [])
   }
 
   // After any listing mutation, re-fetch the current tab and whatever overlay is open.
@@ -2761,6 +2768,35 @@ export default function Market() {
                 onCancel={() => setReviewDeal(null)}
                 onSubmit={submitMarketReview}
               />
+            </div>
+          )}
+
+          {/* ── Upcoming meetup banner ── */}
+          {tab === 'mylistings' && upcomingMeetups.length > 0 && (
+            <div className="mb-3 p-3" style={{ background: '#edf7ee', border: '1px solid #6bbf74', borderRadius: 10 }}>
+              <div className="fw-semibold small mb-2">
+                <i className="fas fa-calendar-check me-1" aria-hidden="true" style={{ color: '#2d7a3a' }} />
+                Upcoming {upcomingMeetups.length === 1 ? 'meetup' : 'meetups'}
+              </div>
+              {upcomingMeetups.map(m => {
+                const fmtAt = (at) => {
+                  try { return new Date(at).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) } catch { return at }
+                }
+                const other = m.seller === user?.username ? m.buyer : m.seller
+                return (
+                  <div key={m.id} className="d-flex align-items-center justify-content-between gap-2 py-1">
+                    <span className="small" style={{ minWidth: 0, flex: 1 }}>
+                      <i className="fas fa-clock me-1 text-muted" aria-hidden="true" />
+                      {fmtAt(m.at)} · with @{other}
+                    </span>
+                    <a href={`/api/market/meetup/${m.id}.ics`}
+                       download
+                       className="btn btn-sm btn-outline-success">
+                      <i className="fas fa-calendar-plus me-1" aria-hidden="true" />Add to Calendar
+                    </a>
+                  </div>
+                )
+              })}
             </div>
           )}
 

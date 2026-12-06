@@ -118,14 +118,15 @@ function parseImageMessage(text) {
 // plain content column. Two kinds today:
 //   interest — a buyer tapped "Message seller" about a listing
 //   reserved — the seller held a listing for this buyer (chat "Reserve for them")
-const SYS_KINDS = ['interest', 'reserved']
+const SYS_KINDS = ['interest', 'reserved', 'meetup_update', 'meetup']
 function parseSystemMessage(text) {
   if (typeof text !== 'string' || !text.startsWith('[sys:')) return null
   const kind = SYS_KINDS.find(k => text.startsWith(`[sys:${k}]`))
   if (!kind) return null
   try {
     const data = JSON.parse(text.slice(`[sys:${kind}]`.length))
-    if (!data || typeof data !== 'object' || !data.listing_id) return null
+    if (!data || typeof data !== 'object') return null
+    if (kind !== 'meetup' && kind !== 'meetup_update' && !data.listing_id) return null
     return { kind, data }
   } catch (_) { return null }
 }
@@ -358,7 +359,95 @@ function renderMessageContent(content, isMe, navigate, ctx) {
       </a>
     )
   }
+  if (sys && (sys.kind === 'meetup' || sys.kind === 'meetup_update')) {
+    return (
+      <MeetupCard data={sys.data} me={ctx?.me} onRespond={ctx?.onMeetupRespond}
+                  flash={ctx?.flash} kind={sys.kind} />
+    )
+  }
   return renderContent(content, isMe)
+}
+
+// ── Meetup card ───────────────────────────────────────────────────────────────
+const CT_FMT = { timeZone: 'America/Chicago', month: 'short', day: 'numeric',
+                 hour: '2-digit', minute: '2-digit' }
+
+function MeetupCard({ data, me, onRespond, flash, kind }) {
+  const [busy, setBusy] = useState(false)
+  const iAmProposer = me && data.proposed_by === me
+  const iAmParticipant = me && (data.seller === me || data.buyer === me)
+  const status = data.status
+
+  const fmtAt = (at) => {
+    try { return new Date(at).toLocaleString('en-US', CT_FMT) } catch { return at }
+  }
+
+  const respond = async (action) => {
+    if (!onRespond) return
+    setBusy(true)
+    try { await onRespond(data.meetup_id, action) }
+    catch (_) { flash?.('Could not respond to meetup.', 'danger') }
+    finally { setBusy(false) }
+  }
+
+  const isUpdate = kind === 'meetup_update'
+  const statusColor = status === 'accepted' ? 'var(--badge-good-fg)'
+                    : status === 'declined' ? 'var(--badge-warn-fg, #c65d00)'
+                    : 'var(--text-muted)'
+
+  return (
+    <div style={{
+      borderRadius: 10, padding: '10px 12px', minWidth: 220,
+      background: 'var(--surface-soft, rgba(0,0,0,.04))',
+      border: '1px solid var(--border-medium)',
+    }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
+        <i className="fas fa-calendar-check" style={{ color: statusColor }} aria-hidden="true" />
+        <span style={{ fontWeight: 700, fontSize: '.88rem' }}>Meetup proposal</span>
+        {status !== 'pending' && (
+          <span style={{ fontSize: '.72rem', textTransform: 'uppercase', letterSpacing: '.06em',
+                         color: statusColor, marginLeft: 'auto', fontWeight: 700 }}>
+            {status}
+          </span>
+        )}
+      </div>
+      <div style={{ fontSize: '.82rem', marginBottom: 2 }}>
+        <i className="fas fa-clock me-1" style={{ opacity: .6 }} aria-hidden="true" />
+        {fmtAt(data.at)}
+      </div>
+      {data.title && (
+        <div style={{ fontSize: '.78rem', color: 'var(--text-muted)', marginBottom: 4 }}>
+          {data.title}
+        </div>
+      )}
+      {!isUpdate && !iAmProposer && status === 'pending' && iAmParticipant && (
+        <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+          <button type="button" disabled={busy}
+                  onClick={() => respond('accept')}
+                  style={{ flex: 1, fontSize: '.78rem', padding: '4px 0', borderRadius: 6,
+                           background: 'var(--badge-good-bg)', color: 'var(--badge-good-fg)',
+                           border: '1px solid var(--badge-good-fg)', cursor: 'pointer' }}>
+            <i className="fas fa-check me-1" aria-hidden="true" />Accept
+          </button>
+          <button type="button" disabled={busy}
+                  onClick={() => respond('decline')}
+                  style={{ flex: 1, fontSize: '.78rem', padding: '4px 0', borderRadius: 6,
+                           background: 'transparent', color: 'var(--text-muted)',
+                           border: '1px solid var(--border-medium)', cursor: 'pointer' }}>
+            <i className="fas fa-times me-1" aria-hidden="true" />Decline
+          </button>
+        </div>
+      )}
+      {status === 'accepted' && (
+        <a href={`/api/market/meetup/${data.meetup_id}.ics`}
+           style={{ display: 'block', marginTop: 8, fontSize: '.76rem',
+                    color: 'var(--accent-link, #6b9cdb)', textDecoration: 'none' }}
+           download>
+          <i className="fas fa-calendar-plus me-1" aria-hidden="true" />Add to Calendar
+        </a>
+      )}
+    </div>
+  )
 }
 
 // One line for the Chats list. A share card reads as what it is, not as a URL;
@@ -367,7 +456,9 @@ function previewText(content, isMine) {
   const sys  = parseSystemMessage(content)
   const img  = sys ? null : parseImageMessage(content)
   const join = sys || img ? null : parseJoinUrl(content)
-  const body = sys  ? (sys.kind === 'reserved' ? `🔒 Reserved: ${sys.data.title}` : `🛒 Interested in: ${sys.data.title}`)
+  const body = sys  ? (sys.kind === 'reserved' ? `🔒 Reserved: ${sys.data.title}`
+                    : sys.kind === 'meetup' || sys.kind === 'meetup_update' ? `📅 Meetup: ${sys.data.at ? sys.data.at.slice(0,16).replace('T',' ') : ''}`
+                    : `🛒 Interested in: ${sys.data.title}`)
               : img  ? '📷 Photo'
               : join ? (join.type === 'travel' ? '旅行计划邀请' : '分账邀请')
               : content
@@ -541,6 +632,11 @@ export default function Friends() {
   const [toast, setToast]             = useState(null)
   const [loading, setLoading]         = useState(false)
   const toastTimer = useRef(null)
+  // ─ Meetup state ─
+  const [meetupPickerOpen, setMeetupPickerOpen] = useState(false)
+  const [meetupAt, setMeetupAt] = useState('')          // ISO local string from datetime-local input
+  const [meetupBusy, setMeetupBusy] = useState(false)
+  const [upcomingMeetup, setUpcomingMeetup] = useState(null)
 
   const flash = useCallback((msg, type = 'success') => {
     if (toastTimer.current) clearTimeout(toastTimer.current)
@@ -706,6 +802,9 @@ export default function Friends() {
   // this page is the one on screen.
   useSocketEvent('friend_request_incoming', () => flash('New friend request!', 'info'))
   useSocketEvent('contact_request_incoming', () => flash('New contact request!', 'info'))
+  useSocketEvent('meetup_reminder', (d) => {
+    flash(`⏰ Meetup in ~15 min—${d.title || 'check your chat'}`, 'info')
+  })
 
   // Auto-scroll the message column, not the page — scrollIntoView on a
   // two-pane layout drags the whole document down and hides the header.
@@ -926,6 +1025,56 @@ export default function Friends() {
     if (!activeChat || !text) return
     const clientId = insertPending(activeChat, text)
     emitChat(activeChat, text, clientId)
+  }
+
+  const onMeetupRespond = async (meetupId, action) => {
+    const res = await api.post(`/api/market/meetup/${encodeURIComponent(meetupId)}/respond`, { action })
+    if (!res.ok) throw new Error(res.error || 'Failed')
+  }
+
+  // Default meetup time: now + 1 hour, truncated to the minute.
+  const defaultMeetupAt = () => {
+    const d = new Date(Date.now() + 60 * 60 * 1000)
+    d.setSeconds(0, 0)
+    return d.toISOString().slice(0, 16)  // yyyy-MM-ddTHH:mm
+  }
+
+  const openMeetupPicker = () => {
+    setMeetupAt(defaultMeetupAt())
+    setMeetupPickerOpen(true)
+  }
+
+  const proposeMeetup = async () => {
+    if (!activeChat || !meetupAt) return
+    // Determine listing_id: look for the most recent [sys:interest] or [sys:reserved] in the chat
+    // so we can associate the meetup with a listing. If there's none, we still allow it with null.
+    let listing_id = null
+    for (let i = chatHistory.length - 1; i >= 0; i--) {
+      const sys = parseSystemMessage(chatHistory[i].content)
+      if (sys && (sys.kind === 'interest' || sys.kind === 'reserved') && sys.data.listing_id) {
+        listing_id = sys.data.listing_id; break
+      }
+    }
+    if (!listing_id) {
+      flash('No listing found in this chat. Open a listing chat first.', 'danger')
+      return
+    }
+    setMeetupBusy(true)
+    try {
+      // Convert local datetime string to UTC ISO
+      const atUtc = new Date(meetupAt).toISOString()
+      const res = await api.post('/api/market/meetup', {
+        listing_id, at: atUtc, buyer: activeChat.username,
+      })
+      if (!res.ok) { flash(res.error || 'Could not propose meetup.', 'danger'); return }
+      // The server echoes the message via socket; no local insert needed.
+      setMeetupPickerOpen(false)
+      flash('Meetup proposed!', 'success')
+    } catch (_) {
+      flash('Could not propose meetup.', 'danger')
+    } finally {
+      setMeetupBusy(false)
+    }
   }
 
   const insertPending = (chat, content) => {
@@ -1217,6 +1366,37 @@ export default function Friends() {
               </div>
             </>
           )}
+        </Modal>
+      )}
+
+      {meetupPickerOpen && (
+        <Modal onClose={() => setMeetupPickerOpen(false)} title="Propose a meetup time" scrollable={false}>
+          <div className="modal-body">
+            <p style={{ fontSize: '.88rem', color: 'var(--text-muted)', marginBottom: 12 }}>
+              Pick a date and time for your face-to-face meetup. The other party will see it in chat and can accept or decline.
+            </p>
+            <label htmlFor="meetup-at-input" style={{ fontSize: '.82rem', fontWeight: 600, display: 'block', marginBottom: 4 }}>
+              Meetup time (your local time)
+            </label>
+            <input
+              id="meetup-at-input"
+              type="datetime-local"
+              className="form-control"
+              value={meetupAt}
+              min={new Date(Date.now() + 60000).toISOString().slice(0, 16)}
+              max={new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 16)}
+              onChange={e => setMeetupAt(e.target.value)}
+              style={{ marginBottom: 16 }}
+            />
+          </div>
+          <div className="modal-footer">
+            <button type="button" className="btn btn-outline-secondary"
+                    onClick={() => setMeetupPickerOpen(false)}>Cancel</button>
+            <button type="button" className="btn btn-primary" disabled={!meetupAt || meetupBusy}
+                    onClick={proposeMeetup}>
+              {meetupBusy ? 'Sending…' : 'Propose'}
+            </button>
+          </div>
         </Modal>
       )}
 
@@ -1514,6 +1694,41 @@ export default function Friends() {
                 )
               })()}
 
+              {/* Upcoming accepted meetup banner */}
+              {(() => {
+                const now = Date.now()
+                let banner = null
+                for (const m of chatHistory) {
+                  const sys = parseSystemMessage(m.content)
+                  if (sys && (sys.kind === 'meetup' || sys.kind === 'meetup_update') &&
+                      sys.data.status === 'accepted' && sys.data.at) {
+                    const t = new Date(sys.data.at).getTime()
+                    if (t > now && (!banner || t < new Date(banner.at).getTime())) banner = sys.data
+                  }
+                }
+                if (!banner) return null
+                const fmtBanner = (at) => {
+                  try { return new Date(at).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) } catch { return at }
+                }
+                return (
+                  <div style={{
+                    padding: '8px 12px', background: 'var(--badge-good-bg)', borderBottom: '1px solid var(--badge-good-fg)',
+                    display: 'flex', alignItems: 'center', gap: 8, fontSize: '.82rem',
+                  }} role="status" aria-live="polite">
+                    <i className="fas fa-calendar-check" style={{ color: 'var(--badge-good-fg)', flexShrink: 0 }} aria-hidden="true" />
+                    <span style={{ flex: 1 }}>
+                      <strong>Meetup:</strong> {fmtBanner(banner.at)}
+                      {banner.title ? ` · ${banner.title}` : ''}
+                    </span>
+                    <a href={`/api/market/meetup/${banner.meetup_id}.ics`}
+                       style={{ fontSize: '.76rem', color: 'var(--badge-good-fg)', textDecoration: 'none', flexShrink: 0 }}
+                       download>
+                      <i className="fas fa-calendar-plus me-1" aria-hidden="true" />Add to Calendar
+                    </a>
+                  </div>
+                )
+              })()}
+
               <div className="fr-msgs" ref={msgsRef} onScroll={onMsgsScroll}>
                 {chatHistory.length === 0 && (
                   <div className="fr-empty my-auto"><p>No messages yet. Say hello!</p></div>
@@ -1545,7 +1760,7 @@ export default function Friends() {
                       <div key={m.id} className={`fr-msg${isMe ? ' is-me' : ''}${stateCls}`}
                            style={isCard ? { padding: '6px 8px' } : undefined}>
                         {renderMessageContent(m.content, isMe, navigate,
-                          { me: user.username, partner: activeChat?.username, sendText, flash })}
+                          { me: user.username, partner: activeChat?.username, sendText, flash, onMeetupRespond })}
                         <small>
                           {new Date(m.created_at).toLocaleTimeString('zh-CN', { ...CT, hour: '2-digit', minute: '2-digit' })}
                           {state === 'sending' && <> · <i className="fas fa-clock" aria-hidden="true" /> sending…</>}
@@ -1625,6 +1840,11 @@ export default function Friends() {
                   {uploadingImage
                     ? <i className="fas fa-spinner fa-spin" aria-hidden="true" />
                     : <i className="fas fa-plus" aria-hidden="true" />}
+                </button>
+                <button type="button" className="btn btn-outline-secondary fr-compose__plus"
+                        onClick={openMeetupPicker}
+                        aria-label="Propose meetup time" title="Propose a meetup time">
+                  <i className="fas fa-calendar-plus" aria-hidden="true" />
                 </button>
                 <input
                   ref={inputRef}

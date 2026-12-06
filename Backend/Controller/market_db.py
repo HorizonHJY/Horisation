@@ -261,6 +261,21 @@ class MemoList(Base):
 
 # ── Init ──────────────────────────────────────────────────────────────────────
 
+class MarketMeetup(Base):
+    """Proposed face-to-face meeting between a buyer and a seller for a listing."""
+    __tablename__ = 'market_meetups'
+
+    id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    listing_id  = Column(String(36), nullable=False, index=True)
+    seller      = Column(String(100), nullable=False)
+    buyer       = Column(String(100), nullable=False)
+    proposed_by = Column(String(100), nullable=False)
+    at          = Column(DateTime, nullable=False)  # naive UTC
+    status      = Column(String(20), nullable=False, default='pending')  # pending/accepted/declined
+    notified_at = Column(DateTime, nullable=True)   # set once reminder fires; dedupe flag
+    created_at  = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
 def init_db():
     """Create tables if they don't exist. Called once at app startup."""
     Base.metadata.create_all(engine)
@@ -3238,4 +3253,109 @@ def delete_wall_post(profile_user: str, post_id: str, requester: str, is_admin: 
         row.deleted = True
         s.commit()
         return True
+
+
+# ── MarketMeetup helpers ─────────────────────────────────────────────────────
+
+def _meetup_to_dict(m: MarketMeetup) -> dict:
+    return {
+        'id':          m.id,
+        'listing_id':  m.listing_id,
+        'seller':      m.seller,
+        'buyer':       m.buyer,
+        'proposed_by': m.proposed_by,
+        'at':          m.at.isoformat() + 'Z',
+        'status':      m.status,
+        'notified_at': m.notified_at.isoformat() + 'Z' if m.notified_at else None,
+        'created_at':  m.created_at.isoformat() + 'Z',
+    }
+
+
+MAX_MEETUP_DAYS = 30
+
+
+def create_meetup(listing_id: str, seller: str, buyer: str,
+                  proposed_by: str, at_utc: datetime) -> dict:
+    """Persist a meetup proposal and return the dict."""
+    row = MarketMeetup(
+        listing_id=listing_id, seller=seller, buyer=buyer,
+        proposed_by=proposed_by, at=at_utc, status='pending',
+    )
+    with Session() as s:
+        s.add(row)
+        s.commit()
+        s.refresh(row)
+        return _meetup_to_dict(row)
+
+
+def get_meetup(meetup_id: str) -> Optional[dict]:
+    with Session() as s:
+        row = s.query(MarketMeetup).filter_by(id=meetup_id).first()
+        return _meetup_to_dict(row) if row else None
+
+
+def update_meetup_status(meetup_id: str, status: str) -> Optional[dict]:
+    with Session() as s:
+        row = s.query(MarketMeetup).filter_by(id=meetup_id).first()
+        if not row:
+            return None
+        row.status = status
+        s.commit()
+        s.refresh(row)
+        return _meetup_to_dict(row)
+
+
+def get_meetups_for_room(seller: str, buyer: str) -> list[dict]:
+    """All meetups (any status) for a seller-buyer pair, newest first."""
+    with Session() as s:
+        rows = (
+            s.query(MarketMeetup)
+             .filter(
+                 MarketMeetup.seller == seller,
+                 MarketMeetup.buyer == buyer,
+             )
+             .order_by(MarketMeetup.created_at.desc())
+             .limit(20).all()
+        )
+        return [_meetup_to_dict(r) for r in rows]
+
+
+def get_pending_meetup_reminders(now_utc: datetime) -> list[dict]:
+    """Accepted meetups whose time is ≤ now+15 min and have not been notified."""
+    cutoff = now_utc + timedelta(minutes=15)
+    with Session() as s:
+        rows = (
+            s.query(MarketMeetup)
+             .filter(
+                 MarketMeetup.status == 'accepted',
+                 MarketMeetup.at <= cutoff,
+                 MarketMeetup.notified_at == None,
+             ).all()
+        )
+        return [_meetup_to_dict(r) for r in rows]
+
+
+def mark_meetup_notified(meetup_id: str, now_utc: datetime) -> None:
+    with Session() as s:
+        row = s.query(MarketMeetup).filter_by(id=meetup_id).first()
+        if row and row.notified_at is None:
+            row.notified_at = now_utc
+            s.commit()
+
+
+def get_upcoming_meetups_for_user(username: str) -> list[dict]:
+    """Accepted meetups in the future for a user (as seller or buyer)."""
+    now = datetime.now(timezone.utc).replace(tzinfo=None)  # naive UTC to match stored column
+    with Session() as s:
+        rows = (
+            s.query(MarketMeetup)
+             .filter(
+                 MarketMeetup.status == 'accepted',
+                 MarketMeetup.at > now,
+                 or_(MarketMeetup.seller == username, MarketMeetup.buyer == username),
+             )
+             .order_by(MarketMeetup.at.asc())
+             .limit(5).all()
+        )
+        return [_meetup_to_dict(r) for r in rows]
 

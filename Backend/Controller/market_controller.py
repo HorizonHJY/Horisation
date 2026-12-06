@@ -1281,5 +1281,219 @@ def mark_sublet_taken_route(sublet_id):
 def reopen_sublet_route(sublet_id):
     me = request.current_user['username']
     if not market_db.reopen_sublet(sublet_id, me):
-        return jsonify({'ok': False, 'error': '转租信息不存在,或当前不是已转出状态。'}), 400
+        return jsonify({'ok': False, 'error': '转租信息不存在，或当前不是已转出状态。'}), 400
     return jsonify({'ok': True, 'item': market_db.get_sublet(sublet_id)})
+
+
+# ── Meetup proposal ───────────────────────────────────────────────────────────
+
+@market_bp.route('/meetup', methods=['POST'])
+@login_required
+def propose_meetup():
+    """Propose a meetup time for a listing chat. Emits [sys:meetup] to both parties."""
+    import json as _json
+    from datetime import datetime, timezone, timedelta
+
+    me   = request.current_user['username']
+    body = request.get_json(silent=True) or {}
+
+    listing_id = (body.get('listing_id') or '').strip()
+    at_str     = (body.get('at') or '').strip()
+    if not listing_id or not at_str:
+        return jsonify({'ok': False, 'error': 'listing_id and at are required.'}), 400
+
+    listing = market_db.get_listing(listing_id)
+    if not listing:
+        return jsonify({'ok': False, 'error': 'Listing not found.'}), 404
+
+    seller = listing['seller_username']
+    # Determine the buyer (the other party).
+    if me == seller:
+        buyer_username = (body.get('buyer') or '').strip()
+        if not buyer_username:
+            return jsonify({'ok': False, 'error': 'buyer is required when proposing as seller.'}), 400
+        if not market_db.db_get_user(buyer_username):
+            return jsonify({'ok': False, 'error': 'Buyer not found.'}), 400
+    else:
+        buyer_username = me
+
+    try:
+        at_dt = datetime.fromisoformat(at_str.replace('Z', '+00:00'))
+        if at_dt.tzinfo is not None:
+            at_utc = at_dt.astimezone(timezone.utc).replace(tzinfo=None)
+        else:
+            at_utc = at_dt
+    except (ValueError, TypeError):
+        return jsonify({'ok': False, 'error': 'at must be an ISO datetime.'}), 400
+
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+    if at_utc <= now_utc:
+        return jsonify({'ok': False, 'error': 'Meetup time must be in the future.'}), 400
+    if at_utc > now_utc + timedelta(days=market_db.MAX_MEETUP_DAYS):
+        return jsonify({'ok': False, 'error': f'Meetup must be within {market_db.MAX_MEETUP_DAYS} days.'}), 400
+
+    meetup = market_db.create_meetup(listing_id, seller, buyer_username, me, at_utc)
+
+    # Build the [sys:meetup] chat card and fan it out to both parties.
+    proposer_user = market_db.db_get_user(me)
+    payload = {
+        'meetup_id':  meetup['id'],
+        'listing_id': listing_id,
+        'title':      listing['title'],
+        'at':         meetup['at'],
+        'proposed_by': me,
+        'proposed_by_name': (proposer_user or {}).get('display_name') or me,
+        'seller': seller,
+        'buyer':  buyer_username,
+        'status': 'pending',
+    }
+    content = f"[sys:meetup]{_json.dumps(payload, ensure_ascii=False)}"
+    ua, ub   = market_db._friend_pair(seller, buyer_username)
+    room_key = f'{ua}:{ub}'
+    msg = market_db.save_chat_message(room_key, '__system__', content)
+
+    from .socketio_instance import socketio
+    socketio.emit('chat_message', msg, room=f'user_{seller}')
+    socketio.emit('chat_message', msg, room=f'user_{buyer_username}')
+
+    # Push to the other party if they are offline.
+    from Backend.Controller import online_registry
+    from Backend.Controller.friends_socket import _schedule_push
+    other = buyer_username if me == seller else seller
+    if not online_registry.is_online(other):
+        display = (proposer_user or {}).get('display_name') or me
+        _schedule_push(other, {
+            'title': f'{display} proposed a meetup',
+            'body':  listing['title'],
+            'url':   f'/friends?with={me}',
+            'tag':   f'meetup-propose-{meetup["id"]}',
+        })
+
+    return jsonify({'ok': True, 'meetup': meetup, 'message': msg}), 201
+
+
+@market_bp.route('/meetup/<meetup_id>/respond', methods=['POST'])
+@login_required
+def respond_meetup(meetup_id):
+    """Accept or decline a meetup proposal. Only the non-proposer can respond."""
+    import json as _json
+
+    me     = request.current_user['username']
+    body   = request.get_json(silent=True) or {}
+    action = (body.get('action') or '').strip()
+    if action not in ('accept', 'decline'):
+        return jsonify({'ok': False, 'error': 'action must be accept or decline.'}), 400
+
+    meetup = market_db.get_meetup(meetup_id)
+    if not meetup:
+        return jsonify({'ok': False, 'error': 'Meetup not found.'}), 404
+    if me not in (meetup['seller'], meetup['buyer']):
+        return jsonify({'ok': False, 'error': 'Not a participant.'}), 403
+    if me == meetup['proposed_by']:
+        return jsonify({'ok': False, 'error': 'Only the other party can respond.'}), 400
+    if meetup['status'] != 'pending':
+        return jsonify({'ok': False, 'error': 'Meetup is no longer pending.'}), 409
+
+    new_status = 'accepted' if action == 'accept' else 'declined'
+    updated = market_db.update_meetup_status(meetup_id, new_status)
+
+    # Emit a [sys:meetup_update] card so both clients reflect the new status.
+    listing = market_db.get_listing(meetup['listing_id'])
+    payload = {
+        'meetup_id':   meetup_id,
+        'listing_id':  meetup['listing_id'],
+        'title':       (listing or {}).get('title', ''),
+        'at':          meetup['at'],
+        'proposed_by': meetup['proposed_by'],
+        'seller':      meetup['seller'],
+        'buyer':       meetup['buyer'],
+        'status':      new_status,
+        'responder':   me,
+    }
+    content = f"[sys:meetup_update]{_json.dumps(payload, ensure_ascii=False)}"
+    ua, ub   = market_db._friend_pair(meetup['seller'], meetup['buyer'])
+    room_key = f'{ua}:{ub}'
+    msg = market_db.save_chat_message(room_key, '__system__', content)
+
+    from .socketio_instance import socketio
+    socketio.emit('chat_message', msg, room=f'user_{meetup["seller"]}')
+    socketio.emit('chat_message', msg, room=f'user_{meetup["buyer"]}')
+
+    # Push the proposer if offline.
+    from Backend.Controller import online_registry
+    from Backend.Controller.friends_socket import _schedule_push
+    other = meetup['proposed_by']
+    if not online_registry.is_online(other):
+        responder_user = market_db.db_get_user(me)
+        display = (responder_user or {}).get('display_name') or me
+        verb = 'accepted' if action == 'accept' else 'declined'
+        _schedule_push(other, {
+            'title': f'{display} {verb} the meetup',
+            'body':  (listing or {}).get('title', ''),
+            'url':   f'/friends?with={me}',
+            'tag':   f'meetup-respond-{meetup_id}',
+        })
+
+    return jsonify({'ok': True, 'meetup': updated})
+
+
+@market_bp.route('/meetup/<meetup_id>.ics', methods=['GET'])
+@login_required
+def meetup_ics(meetup_id):
+    """Download an .ics file for an accepted meetup. Works on iOS."""
+    from datetime import datetime, timezone
+    from flask import make_response
+
+    me     = request.current_user['username']
+    meetup = market_db.get_meetup(meetup_id)
+    if not meetup:
+        return jsonify({'ok': False, 'error': 'Meetup not found.'}), 404
+    if me not in (meetup['seller'], meetup['buyer']):
+        return jsonify({'ok': False, 'error': 'Not a participant.'}), 403
+    if meetup['status'] != 'accepted':
+        return jsonify({'ok': False, 'error': 'Meetup has not been accepted.'}), 400
+
+    listing = market_db.get_listing(meetup['listing_id']) or {}
+    title   = listing.get('title', 'Meetup')
+    other   = meetup['buyer'] if me == meetup['seller'] else meetup['seller']
+    summary = f"Meetup: {title} with {other}"
+    desc    = f"Arch Bay meetup for listing: {title}\\nParticipants: {meetup['seller']} and {meetup['buyer']}"
+
+    at_str = meetup['at'].replace('Z', '').replace('T', '').replace(':', '').replace('-', '')
+    # 30-minute meetup by default.
+    start = datetime.fromisoformat(meetup['at'].replace('Z', '')) 
+    end   = start + timedelta(minutes=30)
+    end_str = end.strftime('%Y%m%dT%H%M%SZ')
+    now_str = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+
+    ics = (
+        'BEGIN:VCALENDAR\r\n'
+        'VERSION:2.0\r\n'
+        'PRODID:-//Arch Bay//Meetup//EN\r\n'
+        'BEGIN:VEVENT\r\n'
+        f'UID:{meetup_id}@archbay\r\n'
+        f'DTSTAMP:{now_str}\r\n'
+        f'DTSTART:{at_str}Z\r\n'
+        f'DTEND:{end_str}\r\n'
+        f'SUMMARY:{summary}\r\n'
+        f'DESCRIPTION:{desc}\r\n'
+        'BEGIN:VALARM\r\n'
+        'TRIGGER:-PT30M\r\n'
+        'ACTION:DISPLAY\r\n'
+        'DESCRIPTION:Meetup reminder\r\n'
+        'END:VALARM\r\n'
+        'END:VEVENT\r\n'
+        'END:VCALENDAR\r\n'
+    )
+    resp = make_response(ics)
+    resp.headers['Content-Type'] = 'text/calendar; charset=utf-8'
+    resp.headers['Content-Disposition'] = f'attachment; filename="meetup-{meetup_id[:8]}.ics"'
+    return resp
+
+
+@market_bp.route('/meetup/upcoming', methods=['GET'])
+@login_required
+def upcoming_meetups():
+    """Upcoming accepted meetups for the current user."""
+    me = request.current_user['username']
+    return jsonify({'ok': True, 'meetups': market_db.get_upcoming_meetups_for_user(me)})
