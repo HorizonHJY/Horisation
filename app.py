@@ -123,6 +123,10 @@ if _local:
 else:
     socketio.init_app(app, message_queue='redis://', async_mode='eventlet', cors_allowed_origins='*')
 
+# Start background workers that need socketio (after init_app)
+from Backend.Controller.meetup_worker import start_meetup_worker
+start_meetup_worker()
+
 # Register API blueprints
 app.register_blueprint(auth_bp)
 app.register_blueprint(notes_bp)
