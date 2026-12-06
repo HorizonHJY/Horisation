@@ -15,7 +15,9 @@ reviews are on top):
   daily_sign   +5   ref = YYYY-MM-DD           once a day   (今日一签)
   listing      +10  ref = listing id           3 a day
   deal         +30  ref = listing id           once per item sold, both parties
-  review       +10  ref = deal id              once per deal, reviewer only
+  review       +10  ref = deal id              once per deal, reviewer only (leaving a review)
+  review_recv  +10/5/2  ref = deal id          reviewee; settled only once reviews are visible
+                         (both sides submitted, or 7-day blind window passed)
   wall         +2   ref = wall post id         3 a day
   streak7      +20  ref = YYYY-MM-DD           when the draw streak hits 7, 14, 21 …
   pet_care     +2   ref = YYYY-MM-DD:action    3 a day   (feed / play / brush the cat)
@@ -61,7 +63,7 @@ RULES = {
     'daily_sign': (5,  1),
     'listing':    (10, 3),
     'deal':       (30, None),
-    'review':     (10, None),
+    'review':     (10, None),    # reviewer gets +10 for leaving a review; see award_review_xp for reviewee XP
     'wall':       (2,  3),
     'streak7':    (20, None),
     'pet_care':   (2,  3),
@@ -297,3 +299,34 @@ def recompute(username: str) -> int:
             row.xp = int(total)
         s.commit()
         return int(total)
+
+
+# ── Review-received XP ───────────────────────────────────────────────────────
+# 5★→+10, 4★→+5, 3★→+2, 1-2★→0. XP goes to the reviewee, not the reviewer.
+# kind='review_recv', ref=deal_id. UNIQUE(username, kind, ref) prevents double
+# award if the route is retried after a network error.
+
+_REVIEW_XP = {5: 10, 4: 5, 3: 2}
+
+
+def award_review_xp(to_user: str, rating: int, deal_id: str) -> bool:
+    """Award XP to the reviewee for the review they received. Returns True if
+    points were added, False if already paid (idempotent) or rating 1-2."""
+    delta = _REVIEW_XP.get(int(rating or 0), 0)
+    if delta <= 0 or not to_user or not deal_id:
+        return False
+    ref = str(deal_id)[:64]
+    with Session() as s:
+        s.add(XPEvent(username=to_user, kind='review_recv', ref=ref, delta=delta))
+        try:
+            s.flush()
+        except IntegrityError:
+            s.rollback()
+            return False
+        row = s.get(UserXP, to_user)
+        if row is None:
+            s.add(UserXP(username=to_user, xp=delta))
+        else:
+            row.xp = int(row.xp or 0) + delta
+        s.commit()
+        return True

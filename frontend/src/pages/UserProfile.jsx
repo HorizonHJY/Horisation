@@ -509,7 +509,8 @@ function ReviewItem({ review }) {
         <div className="d-flex align-items-center justify-content-between">
           <span className="small text-muted">
             <i className="fas fa-eye-slash me-1" aria-hidden="true" />
-            已评价 · 双方评完或 14 天后公开
+            Review submitted — waiting for the other side
+            <span className="ms-1" style={{ opacity: .7 }}>· visible once both reviewed or after 7 days</span>
           </span>
           <span className="small text-muted">{fmtDateJoin(review.created_at)}</span>
         </div>
@@ -530,6 +531,11 @@ function ReviewItem({ review }) {
         </div>
         <span className="small text-muted">{fmtDateJoin(review.created_at)}</span>
       </div>
+      {review.listing_title && (
+        <div className="small text-muted mt-1">
+          <i className="fas fa-box me-1" aria-hidden="true" />{review.listing_title}
+        </div>
+      )}
       {tags.length > 0 && (
         <div className="d-flex gap-1 flex-wrap mt-1">
           {tags.map(t => (
