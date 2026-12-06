@@ -1753,6 +1753,7 @@ export default function Market() {
   const [categories, setCategories] = useState(FALLBACK_CATEGORIES)
   const [listings, setListings]     = useState([])
   const [myListings, setMy]         = useState([])
+  const [mineStatus, setMineStatus] = useState('all')
   const [myFunnels, setMyFunnels]   = useState({})
   // Survives closing/reopening the modal while this Market page stays mounted.
   const clickedListings = useRef(new Set())
@@ -2475,7 +2476,28 @@ export default function Market() {
   }
   const clearAllFilters = () => patchParams({ q: '', cat: '', del: '', new: '' })
 
-  const displayList = tab === 'mylistings' ? myListings : filteredBrowse
+  // My Listings default order: what is for sale first, then holds, then
+  // paused, then sold. Within a group the newest listing wins. The status
+  // chips below narrow the same list; counts always describe the full set.
+  const MINE_STATUS_RANK = { active: 0, reserved: 1, paused: 2, sold: 3 }
+  const mineVisible = useMemo(() => {
+    const rows = mineStatus === 'all'
+      ? myListings
+      : myListings.filter(l => l.status === mineStatus)
+    return [...rows].sort((a, b) => {
+      const ra = MINE_STATUS_RANK[a.status] ?? 9
+      const rb = MINE_STATUS_RANK[b.status] ?? 9
+      if (ra !== rb) return ra - rb
+      return new Date(b.created_at || 0) - new Date(a.created_at || 0)
+    })
+  }, [myListings, mineStatus])
+  const mineCounts = useMemo(() => {
+    const out = { all: myListings.length, active: 0, reserved: 0, paused: 0, sold: 0 }
+    for (const l of myListings) if (out[l.status] != null) out[l.status] += 1
+    return out
+  }, [myListings])
+
+  const displayList = tab === 'mylistings' ? mineVisible : filteredBrowse
 
   return (
     <div className="container-fluid py-4">
@@ -2833,12 +2855,28 @@ export default function Market() {
           )}
 
           {tab === 'mylistings' && myListings.length > 0 && (
+            <div className="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Filter my listings by status">
+              {([['all', 'All'], ['active', 'Active'], ['reserved', 'Reserved'], ['paused', 'Paused'], ['sold', 'Sold']]).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`btn btn-sm ${mineStatus === key ? 'btn-primary' : 'btn-outline-secondary'}`}
+                  aria-pressed={mineStatus === key}
+                  onClick={() => setMineStatus(key)}
+                >
+                  {label} <span className="tnum">{mineCounts[key]}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {tab === 'mylistings' && myListings.length > 0 && (
             <div className="d-flex justify-content-end gap-2 mb-3 market-mine-toolbar">
               {selectMode ? (
                 <>
                   <button className="btn btn-outline-secondary btn-sm"
-                          onClick={() => setSelectedIds(new Set(myListings.map(l => l.id)))}
-                          disabled={selectedListings.length === myListings.length}>
+                          onClick={() => setSelectedIds(new Set(mineVisible.map(l => l.id)))}
+                          disabled={selectedListings.length === mineVisible.length}>
                     <i className="fas fa-check-double me-1" aria-hidden="true" />Select all
                   </button>
                   <button className="btn btn-outline-secondary btn-sm" onClick={exitSelectMode}>
