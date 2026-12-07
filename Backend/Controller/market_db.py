@@ -3528,6 +3528,24 @@ def cancel_meetup(meetup_id: str) -> Optional[dict]:
         return _meetup_to_dict(row)
 
 
+def delete_history_meetups(ids: list[str], username: str) -> dict:
+    """Delete shared history rows only; keep authorization in the DELETE itself."""
+    done, skipped = [], []
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    with Session() as s:
+        for mid in dict.fromkeys(ids):
+            deleted = (s.query(MarketMeetup).filter(
+                MarketMeetup.id == mid,
+                or_(MarketMeetup.seller == username, MarketMeetup.buyer == username),
+                or_(MarketMeetup.status.in_(('cancelled', 'superseded', 'declined')),
+                    MarketMeetup.at < now),
+            ).delete(synchronize_session=False))
+            (done if deleted else skipped).append(mid)
+        s.commit()
+    # Missing, unauthorized and live rows are indistinguishable to the caller.
+    return {'ok': done, 'skipped': skipped}
+
+
 def get_meetups_for_user(username: str, limit: int = 200) -> list[dict]:
     """Every meetup where `username` is seller or buyer, for the Market agenda.
 

@@ -101,7 +101,7 @@ class MeetupLifecycleTest(unittest.TestCase):
         _lift('auth_controller.py', ['login_required'], scope)
         _lift('market_controller.py',
               ['_send_meetup_card', '_meetup_update_payload', '_push_other_party', '_ics_escape',
-               'propose_meetup', 'respond_meetup', 'cancel_meetup', 'meetup_ics', 'my_meetups'], scope)
+               'propose_meetup', 'respond_meetup', 'cancel_meetup', 'meetup_ics', 'my_meetups', 'delete_meetup_history'], scope)
         app = Flask(__name__)
         app.secret_key = 'test-only'
         app.register_blueprint(scope['market_bp'])
@@ -156,6 +156,53 @@ class MeetupLifecycleTest(unittest.TestCase):
         responder = 'seller' if proposer == 'buyer' else 'buyer'
         self.assertEqual(self.respond(responder, mid, 'accept').status_code, 200)
         return mid
+
+    # ── history deletion ─────────────────────────────────────────────────────
+    def test_history_delete_participants_and_status_rules(self):
+        for who in ('seller', 'buyer'):
+            for status in db.MEETUP_STATUSES:
+                for hours in (-2, 2):
+                    with self.subTest(who=who, status=status, hours=hours):
+                        row = db.create_meetup(self.listing_id, 'seller', 'buyer', 'buyer',
+                                               _utc(hours).replace(tzinfo=None))
+                        mid = row['id']
+                        db.update_meetup_status(mid, status)
+                        self.as_user(who)
+                        response = self.client.post('/api/market/meetups/delete', json={'ids': [mid]})
+                        self.assertEqual(response.status_code, 200)
+                        allowed = hours < 0 or status in ('cancelled', 'superseded', 'declined')
+                        self.assertEqual(response.get_json(), {'ok': [mid] if allowed else [],
+                                                              'skipped': [] if allowed else [mid]})
+                        self.assertEqual(db.get_meetup(mid) is None, allowed)
+
+    def test_history_delete_third_party_and_missing_are_skipped(self):
+        mid = db.create_meetup(self.listing_id, 'seller', 'buyer', 'buyer',
+                               _utc(-2).replace(tzinfo=None))['id']
+        self.as_user('stranger')
+        response = self.client.post('/api/market/meetups/delete', json={'ids': [mid, 'missing']})
+        self.assertEqual(response.get_json(), {'ok': [], 'skipped': [mid, 'missing']})
+        self.assertIsNotNone(db.get_meetup(mid))
+
+    def test_history_delete_mixed_batch_is_deduplicated_and_preserves_chat(self):
+        expired = self.accepted()
+        self.cancel('seller', expired)
+        live = self.propose('buyer', _utc(4)).get_json()['meetup']['id']
+        cards = self.cards()
+        self.as_user('seller')
+        response = self.client.post('/api/market/meetups/delete', json={'ids': [expired, live, expired]})
+        self.assertEqual(response.get_json(), {'ok': [expired], 'skipped': [live]})
+        self.assertEqual(self.cards(), cards)
+        self.assertNotIn(expired, [m['id'] for m in self.mine('buyer')])
+        self.assertEqual(db.get_meetup(live)['status'], 'pending')
+
+    def test_history_delete_requires_login_and_valid_ids(self):
+        self.as_user(None)
+        self.assertEqual(self.client.post('/api/market/meetups/delete', json={'ids': ['x']}).status_code, 401)
+        self.as_user('seller')
+        for body in (None, [], 'bad', {}, {'ids': []}, {'ids': 'x'}, {'ids': [1]},
+                     {'ids': ['']}, {'ids': [' ']}, {'ids': ['x'] * 201}):
+            with self.subTest(body=body):
+                self.assertEqual(self.client.post('/api/market/meetups/delete', json=body).status_code, 400)
 
     # ── supersede ────────────────────────────────────────────────────────────
     def test_second_proposal_supersedes_the_accepted_one(self):

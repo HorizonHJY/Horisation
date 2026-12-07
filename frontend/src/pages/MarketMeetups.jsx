@@ -13,8 +13,6 @@ import MeetupTimePicker, { fmtMeetupAt, MEETUP_STATUS_LABEL, MEETUP_STATUS_TONE 
  * server posts the matching [sys:meetup*] card into the chat.
  */
 
-const HISTORY_STATUSES = new Set(['declined', 'cancelled', 'superseded'])
-
 function groupMeetups(rows, nowMs) {
   const upcoming = [], pending = [], history = []
   for (const m of rows) {
@@ -35,7 +33,7 @@ function StatusChip({ status, past }) {
   return <span className={`badge-pill ${tone}`}>{past && status === 'accepted' ? 'Done' : past && status === 'pending' ? 'Expired' : label}</span>
 }
 
-function MeetupRow({ m, me, past, onOpenChat, onReschedule, onCancel, onRespond, busy }) {
+function MeetupRow({ m, me, past, onOpenChat, onReschedule, onCancel, onRespond, busy, selecting, selected, onSelect }) {
   const live = !past && (m.status === 'accepted' || m.status === 'pending')
   const iProposed = m.proposed_by === me
   const canAnswer = live && m.status === 'pending' && !iProposed
@@ -43,6 +41,13 @@ function MeetupRow({ m, me, past, onOpenChat, onReschedule, onCancel, onRespond,
     <li className={`meetup-row${live ? '' : ' is-muted'}`}>
       <div className="meetup-row__main">
         <div className="meetup-row__when">
+          {selecting && (
+            <label className="d-flex align-items-center gap-2" htmlFor={`meetup-select-${m.id}`}>
+              <input id={`meetup-select-${m.id}`} type="checkbox" className="form-check-input m-0"
+                     checked={selected} disabled={busy} onChange={() => onSelect(m.id)} />
+              <span className="visually-hidden">Select {m.listing_title || 'Listing'} with @{m.other_user} at {fmtMeetupAt(m.at)}</span>
+            </label>
+          )}
           <i className="fas fa-clock" aria-hidden="true" />
           <time dateTime={m.at}>{fmtMeetupAt(m.at)}</time>
           <span className="meetup-row__tz">Chicago</span>
@@ -101,6 +106,10 @@ export default function MarketMeetups({ user, showToast }) {
   const [reschedule, setReschedule] = useState(null)  // meetup row
   const [cancelTarget, setCancelTarget] = useState(null)
   const [cancelBusy, setCancelBusy] = useState(false)
+  const [selecting, setSelecting] = useState(false)
+  const [selectedIds, setSelectedIds] = useState([])
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
 
   const load = useCallback(async () => {
     const d = await api.get('/api/market/meetups/mine')
@@ -117,6 +126,22 @@ export default function MarketMeetups({ user, showToast }) {
 
   const groups = useMemo(() => groupMeetups(rows || [], Date.now()), [rows])
   const say = (msg, type) => showToast ? showToast(msg, type) : null
+  const selectedHistory = groups.history.filter(m => selectedIds.includes(m.id))
+  const toggleSelected = (id) => setSelectedIds(ids => ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id])
+  const cancelSelection = () => { setSelecting(false); setSelectedIds([]) }
+
+  const confirmDelete = async () => {
+    if (!deleteTarget?.length || deleteBusy) return
+    setDeleteBusy(true)
+    try {
+      const r = await api.post('/api/market/meetups/delete', { ids: deleteTarget })
+      if (!Array.isArray(r.ok)) { say(r.error || 'Could not delete history.', 'danger'); return }
+      say(`${r.ok.length} deleted.${r.skipped.length ? ` ${r.skipped.length} skipped (unavailable or no longer history).` : ''}`, r.skipped.length ? 'warning' : 'success')
+      setDeleteTarget(null)
+      cancelSelection()
+      await load()
+    } finally { setDeleteBusy(false) }
+  }
 
   const openChat = (m) => {
     const username = m.other_user
@@ -197,10 +222,39 @@ export default function MarketMeetups({ user, showToast }) {
             History <span className="meetup-agenda__count tnum">{groups.history.length}</span>
             <i className="fas fa-chevron-down meetup-agenda__chev" aria-hidden="true" />
           </summary>
+          <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+            {selecting ? (
+              <>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={deleteBusy}
+                        onClick={() => setSelectedIds(groups.history.map(m => m.id))}>Select all</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={deleteBusy}
+                        onClick={cancelSelection}>Cancel</button>
+                <button type="button" className="btn btn-sm btn-outline-danger" disabled={deleteBusy || !selectedHistory.length}
+                        onClick={() => setDeleteTarget(selectedHistory.map(m => m.id))}>
+                  Delete selected ({selectedHistory.length})
+                </button>
+              </>
+            ) : (
+              <button type="button" className="btn btn-sm btn-outline-secondary"
+                      onClick={() => setSelecting(true)}>Select</button>
+            )}
+          </div>
           <ul className="meetup-agenda__list">
-            {groups.history.map(m => <MeetupRow key={m.id} m={m} past {...rowProps} />)}
+            {groups.history.map(m => <MeetupRow key={m.id} m={m} past {...rowProps}
+              selecting={selecting} selected={selectedIds.includes(m.id)} onSelect={toggleSelected} busy={deleteBusy} />)}
           </ul>
         </details>
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title={`Delete ${deleteTarget.length} history meetup${deleteTarget.length === 1 ? '' : 's'}?`}
+          message="This permanently removes these meetup records for both participants. Chat messages stay. This cannot be undone."
+          confirmLabel="Delete selected"
+          busy={deleteBusy}
+          onConfirm={confirmDelete}
+          onClose={() => setDeleteTarget(null)}
+        />
       )}
 
       {reschedule && (

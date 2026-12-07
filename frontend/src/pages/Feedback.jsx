@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
+import ZodiacPill from '../components/ZodiacPill'
 
 const CT_ZONE = 'America/Chicago'
 const PER_PAGE = 5
@@ -152,10 +153,12 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
                 aria-label={`查看 ${m.display_name || m.username} 的主页`}>
           <UserAvatar displayName={m.display_name} avatarUrl={m.avatar_url} size={isReply ? 28 : 36} />
         </button>
-        <div className="flex-grow-1 overflow-hidden">
+        <div className="flex-grow-1 overflow-hidden d-flex align-items-center flex-wrap gap-1">
           <span className="fb-msg__name fw-semibold" style={{ fontSize: isReply ? '.88rem' : '1rem' }}>
             {m.display_name || m.username}
           </span>
+          {m.mbti_type && <span className="mbti-badge mbti-badge--sm" style={{ background: '#6d28d9' }}>{m.mbti_type}</span>}
+          <ZodiacPill zodiac={m.zodiac} small />
         </div>
         <span className="text-muted" style={{ fontSize: '.75rem', flexShrink: 0 }}>
           {timeAgo(m.created_at)}

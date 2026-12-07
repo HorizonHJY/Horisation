@@ -5,7 +5,8 @@ Message board — all logged-in users can post, reply, and like messages.
 
 from flask import Blueprint, request, jsonify
 from Backend.Controller.auth_controller import login_required, login_optional
-from Backend.Controller import market_db, xp_db
+from Backend.Controller import market_db, xp_db, mbti_db
+from Backend.Service.zodiac import zodiac_for
 from Backend.Controller.user_manager import user_manager
 
 # 老村民 起解锁配色 — 跳开硬编码 2，跟随 LEVELS 表在 xp_db 里的定义。
@@ -14,18 +15,31 @@ COLOR_MIN_LEVEL = 2
 feedback_bp = Blueprint('feedback', __name__, url_prefix='/api/feedback')
 
 
-def _build_avatar_map():
+def _build_author_map():
     users = user_manager._load_users()
-    return {u.get('username'): u.get('avatar_url') for u in users.values()}
+    return {u.get('username'): u for u in users.values()}
 
 
-def _enrich(messages, liked_set, avatar_map):
-    """Attach avatar_url and liked_by_me to a list of message dicts (in-place)."""
+def _enrich(messages, liked_set, author_map, badge_map=None):
+    """Whitelist public author fields; cache badge lookups across a whole page."""
+    if badge_map is None:
+        badge_map = {}
     for m in messages:
-        m['avatar_url'] = avatar_map.get(m['username'])
+        username = m['username']
+        author = author_map.get(username, {})
+        if username not in badge_map:
+            # The board is public even when viewed by the author or a friend.
+            mbti = mbti_db.latest_visible(username, viewer=None, is_friend=False)
+            badge_map[username] = {
+                'mbti_type': mbti['type'] if mbti else None,
+                'zodiac': zodiac_for(author.get('birthday')) if author.get('zodiac_visible', True) else None,
+            }
+        m.update(badge_map[username])
+        m['avatar_url'] = author.get('avatar_url')
         m['liked_by_me'] = m['id'] in liked_set
+        _enrich(m.get('top_replies', []), liked_set, author_map, badge_map)
         if m.get('reply_to'):
-            m['reply_to']['avatar_url'] = avatar_map.get(m['reply_to']['username'])
+            _enrich([m['reply_to']], liked_set, author_map, badge_map)
 
 
 @feedback_bp.route('/messages', methods=['GET'])
@@ -34,7 +48,7 @@ def get_messages():
     page   = max(1, int(request.args.get('page', 1)))
     result = market_db.get_messages(page=page, per_page=5)
     me         = request.current_user['username'] if request.current_user else None
-    avatar_map = _build_avatar_map()
+    author_map = _build_author_map()
 
     # Collect all ids to batch-check likes
     all_ids = []
@@ -43,10 +57,7 @@ def get_messages():
         all_ids.extend(r['id'] for r in m.get('top_replies', []))
     liked_set = market_db.get_liked_ids(me, all_ids) if me else set()
 
-    for m in result['messages']:
-        m['avatar_url']   = avatar_map.get(m['username'])
-        m['liked_by_me']  = m['id'] in liked_set
-        _enrich(m.get('top_replies', []), liked_set, avatar_map)
+    _enrich(result['messages'], liked_set, author_map)
 
     can_color = False
     if me:
@@ -89,8 +100,7 @@ def post_message():
         reply_to_id=reply_to_id,
         color_key=color_key,
     )
-    message['avatar_url']  = user.get('avatar_url')
-    message['liked_by_me'] = False
+    _enrich([message], set(), {user['username']: user})
     return jsonify({'ok': True, 'message': message}), 201
 
 
@@ -99,9 +109,9 @@ def post_message():
 def get_replies(message_id):
     replies    = market_db.get_replies(message_id)
     me         = request.current_user['username'] if request.current_user else None
-    avatar_map = _build_avatar_map()
+    author_map = _build_author_map()
     liked_set  = market_db.get_liked_ids(me, [r['id'] for r in replies]) if me else set()
-    _enrich(replies, liked_set, avatar_map)
+    _enrich(replies, liked_set, author_map)
     return jsonify({'ok': True, 'replies': replies})
 
 

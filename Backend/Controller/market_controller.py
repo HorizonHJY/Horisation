@@ -1577,3 +1577,14 @@ def my_meetups():
     """
     me = request.current_user['username']
     return jsonify({'ok': True, 'meetups': market_db.get_meetups_for_user(me)})
+
+
+@market_bp.route('/meetups/delete', methods=['POST'])
+@login_required
+def delete_meetup_history():
+    body = request.get_json(silent=True)
+    ids = body.get('ids') if isinstance(body, dict) else None
+    if (not isinstance(ids, list) or not ids or len(ids) > 200
+            or not all(isinstance(mid, str) and mid.strip() for mid in ids)):
+        return jsonify({'ok': False, 'error': 'ids must be a non-empty list of at most 200 strings.'}), 400
+    return jsonify(market_db.delete_history_meetups(ids, request.current_user['username']))

@@ -2744,7 +2744,7 @@ export default function Market() {
                     style={{ borderRadius: 20, whiteSpace: 'nowrap' }}
                   >
                     <i className="fas fa-bolt me-1" aria-hidden="true" />
-                    New
+                    Just listed
                   </button>
                 </div>
               </div>
