@@ -3,7 +3,9 @@
   overflow-x: auto;
   max-width: 100%;
   width: 100%;
+  scrollbar-width: none;
 }
+.profile-tabs.radio-inputs::-webkit-scrollbar { display: none; }
 .profile-tabs.radio-inputs .radio { position: relative; flex: 1 0 auto; }
 .profile-tabs.radio-inputs .radio input {
   display: block;
@@ -13,14 +15,96 @@
   clip-path: inset(50%);
   overflow: hidden;
 }
-.profile-tabs.radio-inputs .radio .name { min-height: 48px; padding-inline: 1rem; }
+.profile-tabs.radio-inputs .radio .name { min-height: 48px; padding-inline: 1rem; white-space: nowrap; }
 .profile-tabs.radio-inputs .radio input:checked + .name {
   text-decoration: underline;
   text-underline-offset: 5px;
 }
 .profile-tabs.radio-inputs .radio input:focus-visible + .name {
-  outline: 2px solid #294e75;
+  outline: 2px solid var(--focus-outline);
   outline-offset: -3px;
+}
+
+/* ── Contact: visibility + the two access lists ───────────────────────── */
+.contact-visibility {
+  padding-top: .5rem;
+  border-top: 1px solid var(--border-medium);
+}
+.contact-access {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+.contact-access__list {
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md);
+  padding: .75rem 1rem;
+  min-width: 0;
+}
+.contact-access__title {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-weight: 600;
+  margin-bottom: .5rem;
+}
+.contact-access__count {
+  font-size: .75rem;
+  font-weight: 600;
+  padding: 0 .5rem;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.contact-access__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .5rem 0;
+  min-height: 48px;
+}
+.contact-access__row + .contact-access__row { border-top: 1px solid var(--border-soft); }
+.contact-access__row .btn { flex-shrink: 0; }
+.contact-access__person {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-width: 0;
+}
+.contact-access__avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.contact-access__avatar--initial {
+  display: grid;
+  place-items: center;
+  background: var(--accent-solid);
+  color: #fff;
+  font-weight: 600;
+  font-size: .9rem;
+}
+.contact-access__name {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: .35rem;
+  align-items: baseline;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ── System settings ──────────────────────────────────────────────────── */
+.version-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
 }
 .profile-notification-switch {
   appearance: none;
@@ -45,6 +129,6 @@
 }
 .profile-notification-switch:checked { background: #295a81; border-color: #295a81; }
 .profile-notification-switch:checked::before { left: 1.375rem; }
-.profile-notification-switch:focus-visible { outline: 2px solid #294e75; outline-offset: 3px; }
+.profile-notification-switch:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 3px; }
 .profile-notification-switch:disabled { cursor: not-allowed; opacity: .6; }
 .profile-notification-label { min-height: 48px; }

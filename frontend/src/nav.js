@@ -36,10 +36,6 @@ import {
    it is not a security gate. */
 export const NAV_SECTIONS = [
   {
-    key: 'account', title: 'Account',
-    items: [{ to: '/profile', icon: Settings, label: 'Settings' }],
-  },
-  {
     key: 'main', title: 'Main',
     items: [
       { to: '/home',  icon: Home,     label: 'Home',  guest: true },
@@ -85,3 +81,8 @@ export const NAV_SECTIONS = [
     ],
   },
 ]
+
+/* Settings is not a section: the sidebar pins it in the footer under the
+   scrollable map, next to Log Out, so it is always one tap away. Signed-in
+   only; a guest has nothing to set. */
+export const SETTINGS_ITEM = { to: '/profile', icon: Settings, label: 'Settings' }

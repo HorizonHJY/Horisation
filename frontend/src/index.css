@@ -228,6 +228,14 @@ h1, h2, h3, h4, h5, h6,
   font-weight: 500;
 }
 .nav-item i { width: 16px; text-align: center; font-size: .9rem; opacity: .85; }
+/* The pinned footer (Settings, Log Out). .sidebar is a flex column and
+   .sidebar-nav takes the slack, so this stays put while the map scrolls. */
+.sidebar-footer {
+  flex-shrink: 0;
+  margin-top: auto;
+  padding: 8px 0 max(10px, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border-soft);
+}
 
 /* Topbar */
 .topbar {

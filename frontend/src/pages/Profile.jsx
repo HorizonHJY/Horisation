@@ -5,7 +5,23 @@ import { api } from '../api'
 import { validatePassword } from '../utils'
 import Cat from '../components/CatArt'
 import PushToggle from '../components/PushToggle'
+import { currentAsset, latestAsset, buildIdOf, refreshApp } from '../components/UpdatePrompt'
 import './Profile.css'
+
+// Injected by vite.config.js from package.json.
+const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'
+
+const TABS = [
+  { key: 'Account', label: 'Account' },
+  { key: 'Contact', label: 'Contact' },
+  { key: 'System',  label: 'System Settings' },
+]
+
+const VISIBILITY = [
+  ['public',   'Public',   'Anyone signed in can see your contact details.'],
+  ['selected', 'Selected', 'Only the friends you pick below.'],
+  ['private',  'Private',  'Nobody. Friends can still send a contact request.'],
+]
 
 // Keep this list in sync with Backend/Controller/auth_controller.py :: AVATAR_PRESETS
 // and the SVG files in public/avatars/.
@@ -79,6 +95,66 @@ function PetCard({ pet }) {
   )
 }
 
+/** Version + "Check for updates". Compares the entry script this page runs
+ *  with the one in a fresh index.html — the same test UpdatePrompt makes on
+ *  its own timer — but on demand, with the answer shown in place. */
+function AppVersionCard() {
+  const [state, setState] = useState('idle')   // idle | checking | latest | available | unknown
+  const [busy, setBusy] = useState(false)
+  const build = buildIdOf(currentAsset())
+
+  const check = async () => {
+    setState('checking')
+    const mine = currentAsset()
+    const latest = await latestAsset()
+    if (!mine || !latest) return setState('unknown')
+    setState(latest === mine ? 'latest' : 'available')
+  }
+
+  const refresh = async () => { setBusy(true); await refreshApp() }
+
+  return (
+    <section className='card p-4' aria-labelledby='version-title'>
+      <h6 id='version-title' className='fw-semibold mb-3'>App version</h6>
+      <div className='version-row'>
+        <div>
+          <div className='fw-medium'>Arch Bay {APP_VERSION}</div>
+          <div className='small text-muted'>{build ? `Build ${build}` : 'Development build'}</div>
+        </div>
+        {state === 'available' ? (
+          <button type='button' className='btn btn-primary' onClick={refresh} disabled={busy}>
+            {busy ? 'Refreshing…' : 'Refresh now'}
+          </button>
+        ) : (
+          <button type='button' className='btn btn-outline-secondary' onClick={check} disabled={state === 'checking'}>
+            {state === 'checking' ? 'Checking…' : 'Check for updates'}
+          </button>
+        )}
+      </div>
+      <div className='small mt-2' role='status'>
+        {state === 'latest'    && <span className='text-muted'>You are on the latest version.</span>}
+        {state === 'available' && <span>A new version is ready. Refresh to load it.</span>}
+        {state === 'unknown'   && <span className='text-muted'>Could not check right now. Try again later.</span>}
+      </div>
+    </section>
+  )
+}
+
+/** One person in the access lists: avatar (or initial), name, @handle. */
+function PersonChip({ person }) {
+  return (
+    <span className='contact-access__person'>
+      {person.avatar_url
+        ? <img src={person.avatar_url} alt='' width='32' height='32' className='contact-access__avatar' />
+        : <span className='contact-access__avatar contact-access__avatar--initial' aria-hidden='true'>{person.display_name?.[0]?.toUpperCase()}</span>}
+      <span className='contact-access__name'>
+        <span className='fw-medium'>{person.display_name}</span>
+        <span className='text-muted small'> @{person.username}{person.stale ? ' · no longer a friend' : ''}</span>
+      </span>
+    </span>
+  )
+}
+
 const ROLE_COLORS = {
   horizon: 'role-horizon', horizonadmin: 'role-horizonadmin',
   vip1: 'role-vip1', vip2: 'role-vip2', vip3: 'role-vip3', user: 'role-user',
@@ -87,7 +163,9 @@ const ROLE_COLORS = {
 export default function Profile() {
   const { user, login, logout } = useAuth()
 
-  const [tab, setTab] = useState('Contact')
+  // Account is the first tab; the Friends page links here with #contact.
+  const [tab, setTab] = useState(() =>
+    typeof window !== 'undefined' && window.location.hash === '#contact' ? 'Contact' : 'Account')
   const [settings, setSettings] = useState(null)
   const [settingsError, setSettingsError] = useState('')
   const [friends, setFriends] = useState([])
@@ -291,20 +369,39 @@ export default function Profile() {
     }
   }
 
-  const saveSettings = async (e, section) => {
+  // One save for the whole Contact tab: the fields, who may see them, and
+  // the allowed list. The server clears `allowed` unless visibility is
+  // 'selected'; sending [] in that case keeps the request honest about it.
+  const saveContact = async (e) => {
     e.preventDefault()
     setSavingSettings(true)
-    const payload = section === 'Contact' ? contactForm : {
-      ...privacy, allowed: privacy.contact_visibility === 'selected' ? privacy.allowed : [],
+    const payload = {
+      ...contactForm,
+      contact_visibility: privacy.contact_visibility,
+      allowed: privacy.contact_visibility === 'selected' ? privacy.allowed : [],
     }
     const d = await api.patch('/api/auth/me/settings', payload)
     setSavingSettings(false)
     if (!d.ok) return flash(d.error || 'Could not save settings.', 'danger')
     setSettings(d)
-    if (section === 'Privacy') setPrivacy({ contact_visibility: d.contact_visibility, allowed: d.allowed })
+    setPrivacy({ contact_visibility: d.contact_visibility, allowed: d.allowed })
     login({ ...user, ...Object.fromEntries(['phone', 'wechat', 'address', 'address2', 'postal_code', 'contact_visibility'].map(key => [key, d[key]])) })
-    flash(`${section} settings saved.`)
+    flash('Contact settings saved.')
   }
+
+  // Adding someone to the list only means anything under Selected, so the
+  // radio follows the click rather than leaving a list that does nothing.
+  const allowFriend = (username) => setPrivacy(p => ({
+    contact_visibility: 'selected',
+    allowed: p.allowed.includes(username) ? p.allowed : [...p.allowed, username],
+  }))
+  const revokeFriend = (username) => setPrivacy(p => ({ ...p, allowed: p.allowed.filter(v => v !== username) }))
+
+  const friendByName = Object.fromEntries(friends.map(f => [f.username, f]))
+  // Someone on the list who is no longer a friend still shows (by username)
+  // so the owner can remove them; the server would reject them on save.
+  const allowedPeople = privacy.allowed.map(u => friendByName[u] || { username: u, display_name: u, stale: true })
+  const withoutAccess = friends.filter(f => !privacy.allowed.includes(f.username))
 
   // ── Password ───────────────────────────────────────────────────────
   const savePassword = async (e) => {
@@ -566,11 +663,11 @@ export default function Profile() {
       </div>
 
       <div className='radio-inputs profile-tabs mb-4' role='radiogroup' aria-label='Settings sections'>
-        {['Contact', 'Privacy', 'Notifications', 'Account'].map(name => (
-          <label className='radio' key={name}>
-            <input type='radio' name='settings-tab' checked={tab === name}
-              onChange={e => { setTab(name); e.currentTarget.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }} />
-            <span className='name'>{name}</span>
+        {TABS.map(({ key, label }) => (
+          <label className='radio' key={key}>
+            <input type='radio' name='settings-tab' checked={tab === key}
+              onChange={e => { setTab(key); e.currentTarget.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }} />
+            <span className='name'>{label}</span>
           </label>
         ))}
       </div>
@@ -579,7 +676,7 @@ export default function Profile() {
         {tab === 'Contact' && (
           <section className='card p-4' ref={contactSectionRef} id='contact' aria-labelledby='contact-title'>
             <h6 id='contact-title' className='fw-semibold mb-3'>Contact</h6>
-            <form onSubmit={e => saveSettings(e, 'Contact')} aria-labelledby='contact-title' className='d-flex flex-column gap-3'>
+            <form onSubmit={saveContact} aria-labelledby='contact-title' className='d-flex flex-column gap-3'>
               <fieldset disabled={!settings || savingSettings} className='d-flex flex-column gap-3'>
                 <legend className='visually-hidden'>Contact details</legend>
                 {[
@@ -595,52 +692,78 @@ export default function Profile() {
                       className='form-control' value={contactForm[key]} onChange={e => setContactForm(f => ({ ...f, [key]: e.target.value }))} />
                   </div>
                 ))}
-                <button type='submit' className='btn btn-primary align-self-start'>{savingSettings ? 'Saving…' : 'Save contact'}</button>
-              </fieldset>
-            </form>
-          </section>
-        )}
-        {tab === 'Privacy' && (
-          <section className='card p-4' aria-labelledby='privacy-title'>
-            <h6 id='privacy-title' className='fw-semibold mb-3'>Privacy</h6>
-            <form onSubmit={e => saveSettings(e, 'Privacy')} aria-labelledby='privacy-title'>
-              <fieldset disabled={!settings || savingSettings}>
-                <legend className='fs-6'>Contact visibility</legend>
-                {[['public', 'Public'], ['selected', 'Selected people'], ['private', 'Private']].map(([value, label]) => (
-                  <div className='form-check mb-3' key={value}>
-                    <input id={`privacy-${value}`} className='form-check-input' type='radio' name='contact_visibility'
-                      value={value} checked={privacy.contact_visibility === value} onChange={() => setPrivacy(p => ({ ...p, contact_visibility: value }))} />
-                    <label htmlFor={`privacy-${value}`} className='form-check-label'>{label}</label>
+
+                <fieldset className='contact-visibility'>
+                  <legend className='fs-6 fw-semibold mb-2'>Who can see your contact</legend>
+                  {VISIBILITY.map(([value, label, hint]) => (
+                    <div className='form-check mb-2' key={value}>
+                      <input id={`privacy-${value}`} className='form-check-input' type='radio' name='contact_visibility'
+                        value={value} checked={privacy.contact_visibility === value}
+                        onChange={() => setPrivacy(p => ({ ...p, contact_visibility: value }))} />
+                      <label htmlFor={`privacy-${value}`} className='form-check-label'>
+                        {label} <span className='text-muted small'>· {hint}</span>
+                      </label>
+                    </div>
+                  ))}
+                  {settings?.audience_summary && (
+                    <p className='small text-muted mb-0' role='status'>Saved: {settings.audience_summary}</p>
+                  )}
+                </fieldset>
+
+                <div className='contact-access' aria-live='polite'>
+                  {friendsError && <p role='alert' className='text-danger mb-0'>{friendsError}</p>}
+                  {privacy.contact_visibility !== 'selected' && (
+                    <p className='small text-muted mb-0'>
+                      These lists apply under <strong>Selected</strong>. Adding a friend switches to it.
+                    </p>
+                  )}
+
+                  <div className='contact-access__list'>
+                    <h6 className='contact-access__title' id='allowed-title'>
+                      Can see your contact <span className='contact-access__count'>{allowedPeople.length}</span>
+                    </h6>
+                    {!allowedPeople.length && <p className='text-muted small mb-0'>No one yet.</p>}
+                    <ul className='list-unstyled mb-0' aria-labelledby='allowed-title'>
+                      {allowedPeople.map(p => (
+                        <li className='contact-access__row' key={p.username}>
+                          <PersonChip person={p} />
+                          <button type='button' className='btn btn-sm btn-outline-secondary' onClick={() => revokeFriend(p.username)}
+                            aria-label={`Remove ${p.display_name}`}>Remove</button>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                ))}
-                {privacy.contact_visibility === 'selected' && (
-                  <fieldset className='mb-3'>
-                    <legend className='fs-6'>Choose friends</legend>
-                    {friendsError && <p role='alert' className='text-danger'>{friendsError}</p>}
-                    {!friendsError && !friends.length && <p className='text-muted'>Add friends to choose who can see your contact info.</p>}
-                    {friends.map(friend => (
-                      <div className='form-check mb-2' key={friend.username}>
-                        <input type='checkbox' className='form-check-input' id={`viewer-${friend.username}`} name='allowed'
-                          checked={privacy.allowed.includes(friend.username)} onChange={e => setPrivacy(p => ({ ...p,
-                            allowed: e.target.checked ? [...p.allowed, friend.username] : p.allowed.filter(v => v !== friend.username),
-                          }))} />
-                        <label className='form-check-label' htmlFor={`viewer-${friend.username}`}>{friend.display_name} (@{friend.username})</label>
-                      </div>
-                    ))}
-                  </fieldset>
-                )}
-                <button type='submit' className='btn btn-primary' disabled={privacy.contact_visibility === 'selected' && !!friendsError}>
-                  {savingSettings ? 'Saving…' : 'Save privacy'}
+
+                  <div className='contact-access__list'>
+                    <h6 className='contact-access__title' id='without-title'>
+                      Friends without access <span className='contact-access__count'>{withoutAccess.length}</span>
+                    </h6>
+                    {!friendsError && !friends.length && <p className='text-muted small mb-0'>Add friends to choose who can see your contact.</p>}
+                    {!!friends.length && !withoutAccess.length && <p className='text-muted small mb-0'>Every friend is on the list.</p>}
+                    <ul className='list-unstyled mb-0' aria-labelledby='without-title'>
+                      {withoutAccess.map(p => (
+                        <li className='contact-access__row' key={p.username}>
+                          <PersonChip person={p} />
+                          <button type='button' className='btn btn-sm btn-outline-primary' onClick={() => allowFriend(p.username)}
+                            aria-label={`Add ${p.display_name}`}>Add</button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <button type='submit' className='btn btn-primary align-self-start'
+                  disabled={privacy.contact_visibility === 'selected' && !!friendsError}>
+                  {savingSettings ? 'Saving…' : 'Save contact'}
                 </button>
               </fieldset>
             </form>
-            <div className='mt-4' role='status'>
-              <h6>Who can see your contact info</h6>
-              <p className='mb-0'>{settings?.audience_summary || 'Loading…'}</p>
-            </div>
           </section>
         )}
-        {tab === 'Notifications' && <PushToggle />}
+        {tab === 'System' && <>
+          <PushToggle />
+          <AppVersionCard />
+        </>}
         {tab === 'Account' && <>
         {/* Account info */}
         <div className='card p-4'>

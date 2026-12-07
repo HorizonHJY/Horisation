@@ -2,7 +2,7 @@ import React, { forwardRef, useEffect, useState } from 'react'
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth, useNotifications } from '../App'
 import { canAccess } from '../features'
-import { NAV_SECTIONS } from '../nav'
+import { NAV_SECTIONS, SETTINGS_ITEM } from '../nav'
 import { readRecent, recordVisit, labelFor } from '../recent'
 
 export function ArchMark({ className, style }) {
@@ -32,6 +32,7 @@ const Sidebar = forwardRef(function Sidebar(
   const location = useLocation()
 
   const isAdmin   = user?.role_info?.permissions?.includes('admin')
+  const SettingsIcon = SETTINGS_ITEM.icon
 
   /* Recently visited — recorded on every route change, read on render. The
      event lets a mounted sidebar refresh when a poll-less navigation lands. */
@@ -162,12 +163,24 @@ const Sidebar = forwardRef(function Sidebar(
         )}
       </div>
 
-      <div className="nav-section" style={{ marginTop: 'auto' }}>
+      {/* Footer: pinned under the scrollable map. Settings sits here rather
+          than in a section so it never scrolls out of reach. */}
+      <div className="nav-section sidebar-footer">
         {user ? (
-          <button className="nav-item w-100 border-0 bg-transparent text-start" onClick={handleLogout}>
-            <i className="fas fa-sign-out-alt" />
-            <span>Log Out</span>
-          </button>
+          <>
+            <NavLink
+              to={SETTINGS_ITEM.to}
+              onClick={onClose}
+              className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+            >
+              <SettingsIcon size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>{SETTINGS_ITEM.label}</span>
+            </NavLink>
+            <button className="nav-item w-100 border-0 bg-transparent text-start" onClick={handleLogout}>
+              <i className="fas fa-sign-out-alt" />
+              <span>Log Out</span>
+            </button>
+          </>
         ) : (
           <>
             <NavLink

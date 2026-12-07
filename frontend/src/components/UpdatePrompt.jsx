@@ -7,13 +7,13 @@ import { useEffect, useRef, useState } from 'react'
    is running with the one in a freshly fetched index.html; if they differ,
    offer a refresh. The refresh clears caches and reloads once. */
 
-function currentAsset() {
+export function currentAsset() {
   const s = document.querySelector('script[type="module"][src*="/assets/"]')
   const m = s?.src?.match(/\/assets\/index-[A-Za-z0-9_-]+\.js/)
   return m ? m[0] : null
 }
 
-async function latestAsset() {
+export async function latestAsset() {
   try {
     const res = await fetch(`/index.html?ts=${Date.now()}`, { cache: 'no-store' })
     if (!res.ok) return null
@@ -22,6 +22,30 @@ async function latestAsset() {
     return m ? m[0] : null
   } catch {
     return null
+  }
+}
+
+/* The short build id inside an asset path: /assets/index-Ab12Cd.js → Ab12Cd.
+   Shown on Settings as the build, next to the package version. */
+export function buildIdOf(asset) {
+  const m = asset?.match(/index-([A-Za-z0-9_-]+)\.js$/)
+  return m ? m[1] : null
+}
+
+/* Drop the service worker's caches and reload once. Shared by the banner
+   and the Settings page so both refresh the same way. */
+export async function refreshApp() {
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations()
+      await Promise.all(regs.map(r => r.update().catch(() => {})))
+    }
+    if ('caches' in window) {
+      const keys = await caches.keys()
+      await Promise.all(keys.map(k => caches.delete(k)))
+    }
+  } finally {
+    window.location.reload()
   }
 }
 
@@ -57,18 +81,7 @@ export default function UpdatePrompt() {
 
   async function refresh() {
     setBusy(true)
-    try {
-      if ('serviceWorker' in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations()
-        await Promise.all(regs.map(r => r.update().catch(() => {})))
-      }
-      if ('caches' in window) {
-        const keys = await caches.keys()
-        await Promise.all(keys.map(k => caches.delete(k)))
-      }
-    } finally {
-      window.location.reload()
-    }
+    await refreshApp()
   }
 
   if (!available || dismissed) return null
