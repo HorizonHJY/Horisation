@@ -292,7 +292,10 @@ class MarketMeetup(Base):
     buyer       = Column(String(100), nullable=False)
     proposed_by = Column(String(100), nullable=False)
     at          = Column(DateTime, nullable=False)  # naive UTC
-    status      = Column(String(20), nullable=False, default='pending')  # pending/accepted/declined
+    # pending / accepted / declined / cancelled / superseded. Only the first
+    # two are "live"; a newer proposal for the same listing + pair marks the
+    # older live row superseded, either party may cancel a live row.
+    status      = Column(String(20), nullable=False, default='pending')
     notified_at = Column(DateTime, nullable=True)   # set once reminder fires; dedupe flag
     created_at  = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
 
@@ -3447,6 +3450,11 @@ def _meetup_to_dict(m: MarketMeetup) -> dict:
 
 MAX_MEETUP_DAYS = 30
 
+# A meetup still on the table: it can be accepted, rescheduled or cancelled.
+# declined / cancelled / superseded are terminal and never come back.
+MEETUP_LIVE_STATUSES = ('pending', 'accepted')
+MEETUP_STATUSES = ('pending', 'accepted', 'declined', 'cancelled', 'superseded')
+
 
 def create_meetup(listing_id: str, seller: str, buyer: str,
                   proposed_by: str, at_utc: datetime) -> dict:
@@ -3477,6 +3485,73 @@ def update_meetup_status(meetup_id: str, status: str) -> Optional[dict]:
         s.commit()
         s.refresh(row)
         return _meetup_to_dict(row)
+
+
+def supersede_live_meetups(listing_id: str, seller: str, buyer: str,
+                           exclude_id: Optional[str] = None,
+                           statuses: tuple = MEETUP_LIVE_STATUSES) -> list[dict]:
+    """Mark every live meetup for this listing + pair `superseded`.
+
+    Called before a new proposal is stored (and when a pending row is accepted
+    while an older accepted one still exists), so one pair never has two
+    meetups competing for the same listing. Returns the rows that changed,
+    already in their new state, so the caller can send one update card each.
+    """
+    with Session() as s:
+        q = (
+            s.query(MarketMeetup)
+             .filter(
+                 MarketMeetup.listing_id == listing_id,
+                 MarketMeetup.seller == seller,
+                 MarketMeetup.buyer == buyer,
+                 MarketMeetup.status.in_(statuses),
+             )
+        )
+        if exclude_id:
+            q = q.filter(MarketMeetup.id != exclude_id)
+        rows = q.all()
+        for r in rows:
+            r.status = 'superseded'
+        s.commit()
+        return [_meetup_to_dict(r) for r in rows]
+
+
+def cancel_meetup(meetup_id: str) -> Optional[dict]:
+    """pending/accepted -> cancelled. Returns None when the row is not live."""
+    with Session() as s:
+        row = s.query(MarketMeetup).filter_by(id=meetup_id).first()
+        if not row or row.status not in MEETUP_LIVE_STATUSES:
+            return None
+        row.status = 'cancelled'
+        s.commit()
+        s.refresh(row)
+        return _meetup_to_dict(row)
+
+
+def get_meetups_for_user(username: str, limit: int = 200) -> list[dict]:
+    """Every meetup where `username` is seller or buyer, for the Market agenda.
+
+    Each row carries `listing_title` and `other_user` so the page needs no
+    second request. Order: pending first, then by time, newest first; the
+    page regroups into Upcoming / Pending / History itself.
+    """
+    with Session() as s:
+        rows = (
+            s.query(MarketMeetup, Listing.title)
+             .outerjoin(Listing, Listing.id == MarketMeetup.listing_id)
+             .filter(or_(MarketMeetup.seller == username, MarketMeetup.buyer == username))
+             .order_by(MarketMeetup.at.desc())
+             .limit(limit).all()
+        )
+    out = []
+    for m, title in rows:
+        d = _meetup_to_dict(m)
+        d.pop('notified_at', None)
+        d['listing_title'] = title or ''
+        d['other_user']    = m.buyer if m.seller == username else m.seller
+        out.append(d)
+    out.sort(key=lambda d: d['status'] != 'pending')   # stable: keeps at-desc inside each group
+    return out
 
 
 def get_meetups_for_room(seller: str, buyer: str) -> list[dict]:

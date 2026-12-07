@@ -5,6 +5,7 @@ import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import HandLoader from '../components/HandLoader'
 import Modal, { ConfirmDialog } from '../components/Modal'
+import MeetupTimePicker, { fmtMeetupAt, MEETUP_STATUS_LABEL, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
 import { useAuth, useNotifications } from '../App'
 import { isImeEnter } from '../lib/enterSubmit'
 
@@ -368,6 +369,7 @@ function renderMessageContent(content, isMe, navigate, ctx) {
   if (sys && (sys.kind === 'meetup' || sys.kind === 'meetup_update')) {
     return (
       <MeetupCard data={sys.data} me={ctx?.me} onRespond={ctx?.onMeetupRespond}
+                  onCancel={ctx?.onMeetupCancel} onReschedule={ctx?.onMeetupReschedule}
                   flash={ctx?.flash} kind={sys.kind} meetupStatus={ctx?.meetupStatus} />
     )
   }
@@ -388,23 +390,22 @@ function renderMessageContent(content, isMe, navigate, ctx) {
 }
 
 // ── Meetup card ───────────────────────────────────────────────────────────────
-const CT_FMT = { timeZone: 'America/Chicago', month: 'short', day: 'numeric',
-                 hour: '2-digit', minute: '2-digit' }
-const fmtMeetupShort = (at) => {
-  try { return new Date(at).toLocaleString('en-US', CT_FMT) } catch { return at || '' }
+// Lifecycle: pending -> accepted | declined; pending/accepted -> cancelled
+// (either side) or superseded (a newer time replaced it). The original
+// [sys:meetup] JSON never changes; later [sys:meetup_update] cards carry the
+// real state and the page folds the latest one in as `meetupStatus`.
+const MEETUP_ACTION_BTN = {
+  flex: '1 1 auto', fontSize: '.78rem', padding: '4px 8px', borderRadius: 6, cursor: 'pointer',
+  background: 'transparent', color: 'var(--text-secondary)', border: '1px solid var(--border-medium)',
+  whiteSpace: 'nowrap',
 }
 
-function MeetupCard({ data, me, onRespond, flash, kind, meetupStatus }) {
+function MeetupCard({ data, me, onRespond, onCancel, onReschedule, flash, kind, meetupStatus }) {
   const [busy, setBusy] = useState(false)
   const iAmProposer = me && data.proposed_by === me
   const iAmParticipant = me && (data.seller === me || data.buyer === me)
-  // The original [sys:meetup] JSON never changes; a later update carries
-  // the real state. Prefer the folded status.
   const status = (meetupStatus && meetupStatus[data.meetup_id]) || data.status
-
-  const fmtAt = (at) => {
-    try { return new Date(at).toLocaleString('en-US', CT_FMT) } catch { return at }
-  }
+  const fmtAt = fmtMeetupAt
 
   const respond = async (action) => {
     if (!onRespond) return
@@ -415,9 +416,15 @@ function MeetupCard({ data, me, onRespond, flash, kind, meetupStatus }) {
   }
 
   const isUpdate = kind === 'meetup_update'
+  const isLive   = status === 'pending' || status === 'accepted'
   const statusColor = status === 'accepted' ? 'var(--badge-good-fg)'
                     : status === 'declined' ? 'var(--badge-warn-fg, #c65d00)'
                     : 'var(--text-muted)'
+  // Actions live on the proposal card only; an update card is a receipt.
+  const canAct = !isUpdate && iAmParticipant && isLive
+  const cancelLabel = status === 'pending' ? 'Cancel proposal' : 'Cancel meetup'
+  const showCancel  = canAct && (status === 'accepted' || iAmProposer) && !!onCancel
+  const showReschedule = canAct && status === 'accepted' && !!onReschedule
 
   return (
     <div style={{
@@ -428,11 +435,13 @@ function MeetupCard({ data, me, onRespond, flash, kind, meetupStatus }) {
     }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
         <i className="fas fa-calendar-check" style={{ color: statusColor }} aria-hidden="true" />
-        <span style={{ fontWeight: 700, fontSize: '.88rem' }}>Meetup proposal</span>
+        <span style={{ fontWeight: 700, fontSize: '.88rem' }}>
+          {isUpdate && data.replaced_by ? 'Meetup rescheduled' : 'Meetup proposal'}
+        </span>
         {status !== 'pending' && (
-          <span style={{ fontSize: '.72rem', textTransform: 'uppercase', letterSpacing: '.06em',
-                         color: statusColor, marginLeft: 'auto', fontWeight: 700 }}>
-            {status}
+          <span className={`badge-pill ${MEETUP_STATUS_TONE[status] || ''}`}
+                style={{ marginLeft: 'auto', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', fontSize: '.68rem' }}>
+            {MEETUP_STATUS_LABEL[status] || status}
           </span>
         )}
       </div>
@@ -470,6 +479,27 @@ function MeetupCard({ data, me, onRespond, flash, kind, meetupStatus }) {
            download>
           <i className="fas fa-calendar-plus me-1" aria-hidden="true" />Add to Calendar
         </a>
+      )}
+      {(showReschedule || showCancel) && (
+        <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+          {showReschedule && (
+            <button type="button" disabled={busy} style={MEETUP_ACTION_BTN}
+                    onClick={() => onReschedule(data)}>
+              <i className="fas fa-clock-rotate-left me-1" aria-hidden="true" />Propose new time
+            </button>
+          )}
+          {showCancel && (
+            <button type="button" disabled={busy} style={MEETUP_ACTION_BTN}
+                    onClick={() => onCancel({ ...data, status })}>
+              <i className="fas fa-ban me-1" aria-hidden="true" />{cancelLabel}
+            </button>
+          )}
+        </div>
+      )}
+      {isUpdate && status === 'cancelled' && data.responder && (
+        <div style={{ fontSize: '.74rem', color: 'var(--text-muted)', marginTop: 4 }}>
+          {data.responder === me ? 'You' : data.responder} {data.was === 'pending' ? 'withdrew the proposal' : 'cancelled the meetup'}.
+        </div>
       )}
     </div>
   )
@@ -613,7 +643,7 @@ function sysPreview(sys) {
   switch (sys.kind) {
     case 'reserved':               return `🔒 Reserved: ${sys.data.title}`
     case 'meetup':
-    case 'meetup_update':          return `📅 Meetup: ${fmtMeetupShort(sys.data.at)}`
+    case 'meetup_update':          return `📅 Meetup: ${fmtMeetupAt(sys.data.at)}`
     case 'contact':                return sys.data.scope === 'address' ? '📍 Address card' : '📇 Contact card'
     case 'contact_request':        return '📇 Contact request'
     case 'contact_request_update': return '📇 Contact request declined'
@@ -781,9 +811,9 @@ export default function Friends() {
   // ─ Meetup state ─
   const [meetupPickerOpen, setMeetupPickerOpen] = useState(false)
   const [chatMenuOpen, setChatMenuOpen] = useState(false)
-  const [meetupAt, setMeetupAt] = useState('')          // ISO local string from datetime-local input
-  const [meetupBusy, setMeetupBusy] = useState(false)
-  const [upcomingMeetup, setUpcomingMeetup] = useState(null)
+  // The accepted/pending card whose Cancel is awaiting confirmation.
+  const [meetupCancelTarget, setMeetupCancelTarget] = useState(null)
+  const [meetupCancelBusy, setMeetupCancelBusy] = useState(false)
 
   const flash = useCallback((msg, type = 'success') => {
     if (toastTimer.current) clearTimeout(toastTimer.current)
@@ -1347,55 +1377,51 @@ export default function Friends() {
     if (!res.ok) throw new Error(res.error || 'Failed')
   }
 
-  // Default meetup time: now + 1 hour, truncated to the minute.
-  // datetime-local expects local wall time; toISOString() is UTC and made
-  // the default six hours late in Chicago.
-  const toLocalInput = (d) => {
-    const p = (n) => String(n).padStart(2, '0')
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
-  }
-  const defaultMeetupAt = () => {
-    const d = new Date(Date.now() + 60 * 60 * 1000)
-    d.setSeconds(0, 0)
-    return toLocalInput(d)
-  }
-
-  const openMeetupPicker = () => {
-    setMeetupAt(defaultMeetupAt())
-    setMeetupPickerOpen(true)
+  // Either party may call off a live meetup; the card asks for a confirm
+  // first and the server posts the [sys:meetup_update] both chats fold in.
+  const confirmMeetupCancel = async () => {
+    const target = meetupCancelTarget
+    if (!target) return
+    setMeetupCancelBusy(true)
+    try {
+      const res = await api.post(`/api/market/meetup/${encodeURIComponent(target.meetup_id)}/cancel`, {})
+      if (!res.ok) { flash(res.error || 'Could not cancel meetup.', 'danger'); return }
+      flash(target.status === 'pending' ? 'Proposal withdrawn.' : 'Meetup cancelled.', 'success')
+      setMeetupCancelTarget(null)
+    } finally {
+      setMeetupCancelBusy(false)
+    }
   }
 
-  const proposeMeetup = async () => {
-    if (!activeChat || !meetupAt) return
-    // Determine listing_id: look for the most recent [sys:interest] or [sys:reserved] in the chat
-    // so we can associate the meetup with a listing. If there's none, we still allow it with null.
-    let listing_id = null
+  // "Propose new time" on an accepted card and the "+" menu both open the
+  // same picker (default now + 1 h). The server supersedes the old slot.
+  const openMeetupPicker = () => setMeetupPickerOpen(true)
+
+  // The listing this chat is about: the latest meetup card knows it, else
+  // the most recent [sys:interest] / [sys:reserved] bubble.
+  const chatListingId = () => {
     for (let i = chatHistory.length - 1; i >= 0; i--) {
       const sys = parseSystemMessage(chatHistory[i].content)
-      if (sys && (sys.kind === 'interest' || sys.kind === 'reserved') && sys.data.listing_id) {
-        listing_id = sys.data.listing_id; break
+      if (sys && ['meetup', 'meetup_update', 'interest', 'reserved'].includes(sys.kind) && sys.data.listing_id) {
+        return sys.data.listing_id
       }
     }
+    return null
+  }
+
+  // Returns false to keep the picker open on failure.
+  const proposeMeetup = async (atUtc) => {
+    if (!activeChat) return false
+    const listing_id = chatListingId()
     if (!listing_id) {
       flash('No listing found in this chat. Open a listing chat first.', 'danger')
-      return
+      return false
     }
-    setMeetupBusy(true)
-    try {
-      // Convert local datetime string to UTC ISO
-      const atUtc = new Date(meetupAt).toISOString()
-      const res = await api.post('/api/market/meetup', {
-        listing_id, at: atUtc, buyer: activeChat.username,
-      })
-      if (!res.ok) { flash(res.error || 'Could not propose meetup.', 'danger'); return }
-      // The server echoes the message via socket; no local insert needed.
-      setMeetupPickerOpen(false)
-      flash('Meetup proposed!', 'success')
-    } catch (_) {
-      flash('Could not propose meetup.', 'danger')
-    } finally {
-      setMeetupBusy(false)
-    }
+    const res = await api.post('/api/market/meetup', { listing_id, at: atUtc, buyer: activeChat.username })
+    if (!res.ok) { flash(res.error || 'Could not propose meetup.', 'danger'); return false }
+    // The server echoes the cards via socket; no local insert needed.
+    flash(res.superseded?.length ? 'New time proposed.' : 'Meetup proposed!', 'success')
+    return true
   }
 
   const insertPending = (chat, content) => {
@@ -1717,34 +1743,22 @@ export default function Friends() {
       )}
 
       {meetupPickerOpen && (
-        <Modal onClose={() => setMeetupPickerOpen(false)} title="Propose a meetup time" scrollable={false}>
-          <div className="modal-body">
-            <p style={{ fontSize: '.88rem', color: 'var(--text-muted)', marginBottom: 12 }}>
-              Pick a date and time for your face-to-face meetup. The other party will see it in chat and can accept or decline.
-            </p>
-            <label htmlFor="meetup-at-input" style={{ fontSize: '.82rem', fontWeight: 600, display: 'block', marginBottom: 4 }}>
-              Meetup time (your local time)
-            </label>
-            <input
-              id="meetup-at-input"
-              type="datetime-local"
-              className="form-control"
-              value={meetupAt}
-              min={toLocalInput(new Date(Date.now() + 60000))}
-              max={toLocalInput(new Date(Date.now() + 30 * 24 * 3600 * 1000))}
-              onChange={e => setMeetupAt(e.target.value)}
-              style={{ marginBottom: 16 }}
-            />
-          </div>
-          <div className="modal-footer">
-            <button type="button" className="btn btn-outline-secondary"
-                    onClick={() => setMeetupPickerOpen(false)}>Cancel</button>
-            <button type="button" className="btn btn-primary" disabled={!meetupAt || meetupBusy}
-                    onClick={proposeMeetup}>
-              {meetupBusy ? 'Sending…' : 'Propose'}
-            </button>
-          </div>
-        </Modal>
+        <MeetupTimePicker onSubmit={proposeMeetup} onClose={() => setMeetupPickerOpen(false)} />
+      )}
+
+      {meetupCancelTarget && (
+        <ConfirmDialog
+          title={meetupCancelTarget.status === 'pending' ? 'Withdraw this proposal?' : 'Cancel this meetup?'}
+          itemName={`${fmtMeetupAt(meetupCancelTarget.at)}${meetupCancelTarget.title ? ` · ${meetupCancelTarget.title}` : ''}`}
+          message={meetupCancelTarget.status === 'pending'
+            ? 'The other party will see the proposal as withdrawn.'
+            : 'Both of you will see it as cancelled and the reminder will not fire. You can propose a new time afterwards.'}
+          confirmLabel={meetupCancelTarget.status === 'pending' ? 'Withdraw' : 'Cancel meetup'}
+          cancelLabel="Keep"
+          busy={meetupCancelBusy}
+          onConfirm={confirmMeetupCancel}
+          onClose={() => setMeetupCancelTarget(null)}
+        />
       )}
 
       <div className="fr-head">
@@ -2039,20 +2053,24 @@ export default function Friends() {
 
               {/* Upcoming accepted meetup banner */}
               {(() => {
+                // The latest update per meetup wins: an accepted slot that was
+                // later cancelled or superseded must not stay in the banner.
                 const now = Date.now()
-                let banner = null
+                const latest = {}
                 for (const m of chatHistory) {
                   const sys = parseSystemMessage(m.content)
-                  if (sys && (sys.kind === 'meetup' || sys.kind === 'meetup_update') &&
-                      sys.data.status === 'accepted' && sys.data.at) {
-                    const t = new Date(sys.data.at).getTime()
-                    if (t > now && (!banner || t < new Date(banner.at).getTime())) banner = sys.data
+                  if (sys && (sys.kind === 'meetup' || sys.kind === 'meetup_update') && sys.data?.meetup_id) {
+                    latest[sys.data.meetup_id] = sys.data
                   }
                 }
-                if (!banner) return null
-                const fmtBanner = (at) => {
-                  try { return new Date(at).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) } catch { return at }
+                let banner = null
+                for (const d of Object.values(latest)) {
+                  if (d.status !== 'accepted' || !d.at) continue
+                  const t = new Date(d.at).getTime()
+                  if (t > now && (!banner || t < new Date(banner.at).getTime())) banner = d
                 }
+                if (!banner) return null
+                const fmtBanner = fmtMeetupAt
                 return (
                   <div style={{
                     padding: '8px 12px', background: 'var(--badge-good-bg)', borderBottom: '1px solid var(--badge-good-fg)',
@@ -2130,6 +2148,7 @@ export default function Friends() {
                            style={isCard ? { padding: 0 } : undefined}>
                         {renderMessageContent(m.content, isMe, navigate,
                           { me: user.username, partner: activeChat?.username, sendText, flash, onMeetupRespond, meetupStatus,
+                            onMeetupCancel: setMeetupCancelTarget, onMeetupReschedule: openMeetupPicker,
                             contactStatus, onContactRespond: respondContact })}
                         <small>
                           {new Date(m.created_at).toLocaleTimeString('zh-CN', { ...CT, hour: '2-digit', minute: '2-digit' })}

@@ -719,6 +719,21 @@ h1, h2, h3, h4, h5, h6,
   font-weight: 600;
   color: var(--text-primary);
 }
+/* Opt-in for rows with five or more tabs (Market): one scrolling line
+   instead of a 300px box the labels wrap and jam inside. Same recipe as
+   the Profile settings tabs. */
+.radio-inputs--scroll {
+  width: 100%; max-width: 100%;
+  flex-wrap: nowrap; overflow-x: auto;
+  scrollbar-width: none;
+}
+.radio-inputs--scroll::-webkit-scrollbar { display: none; }
+.radio-inputs--scroll .radio { flex: 1 0 auto; }
+.radio-inputs--scroll .radio .name { padding-inline: .55rem; font-size: 13px; white-space: nowrap; }
+@media (min-width: 720px) {
+  .radio-inputs--scroll { width: max-content; }
+  .radio-inputs--scroll .radio .name { padding-inline: 1rem; font-size: inherit; }
+}
 
 /* ═══════════════════════════════════════════════════════════
    Market card (softened)
@@ -7776,3 +7791,53 @@ button.fr-chip:hover { filter: brightness(.96); }
   padding: 0 0 0 4px; font-size: .68rem; line-height: 1; cursor: pointer;
 }
 .zodiac-pill__x:hover { opacity: 1; }
+
+/* ── Market → Meetup agenda ──────────────────────────────────────────────
+   Three groups (Upcoming / Pending / History) of one row shape. A row is
+   time + status on top, listing + other party below, actions on their own
+   line so a phone can wrap them without the row growing sideways. Colours
+   come from the tokens, so dark mode follows for free. */
+.meetup-agenda { max-width: 760px; }
+.meetup-agenda__group { margin-bottom: 20px; }
+.meetup-agenda__h {
+  display: flex; align-items: center; gap: 8px;
+  font-size: .82rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--text-secondary); margin: 0 0 8px;
+}
+.meetup-agenda__count { font-weight: 500; color: var(--text-muted); }
+.meetup-agenda__history > summary { cursor: pointer; list-style: none; user-select: none; }
+.meetup-agenda__history > summary::-webkit-details-marker { display: none; }
+.meetup-agenda__chev { margin-left: auto; font-size: .7rem; transition: transform .15s ease; }
+.meetup-agenda__history[open] .meetup-agenda__chev { transform: rotate(180deg); }
+.meetup-agenda__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.meetup-row {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+.meetup-row.is-muted { opacity: .72; }
+.meetup-row__main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.meetup-row__when { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; font-size: .92rem; }
+.meetup-row__when > i { color: var(--text-muted); font-size: .8rem; }
+.meetup-row__tz { font-size: .72rem; font-weight: 500; color: var(--text-muted); }
+.meetup-row__what { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .86rem; color: var(--text-secondary); min-width: 0; }
+.meetup-row__title { color: var(--text-primary); font-weight: 500; overflow-wrap: anywhere; }
+.meetup-row__note { color: var(--text-muted); font-size: .78rem; flex-basis: 100%; }
+.meetup-row__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.meetup-row__actions .btn { white-space: nowrap; }
+.meetup-agenda__empty {
+  text-align: center; padding: 48px 16px; color: var(--text-muted);
+  border: 1px dashed var(--border-medium); border-radius: var(--radius-lg);
+}
+.meetup-agenda__empty > i { font-size: 1.8rem; margin-bottom: 10px; display: block; opacity: .6; }
+.meetup-agenda__empty p { margin: 0; }
+.meetup-agenda__empty p:first-of-type { font-weight: 600; color: var(--text-secondary); }
+.meetup-agenda__hint { font-size: .82rem; margin-top: 6px !important; }
+@media (min-width: 720px) {
+  .meetup-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
+  .meetup-row__actions { justify-content: flex-end; flex-shrink: 0; max-width: 55%; }
+}

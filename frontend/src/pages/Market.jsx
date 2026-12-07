@@ -9,6 +9,7 @@ import Modal, { ConfirmDialog } from '../components/Modal'
 import { fmtDateMed, fmtDateLong, fmtTimeHM } from '../utils'
 import { saveImage, isStandalone } from '../utils/saveImage'
 import MarketWanted from './MarketWanted'
+import MarketMeetups from './MarketMeetups'
 import ReviewComposer from '../components/ReviewComposer'
 
 /* Interface language is English; Chinese rides along as an accent (PRODUCT.md).
@@ -1784,7 +1785,6 @@ export default function Market() {
   const [reviewDeal,  setReviewDeal]  = useState(null)   // deal awaiting seller review right after mark sold
   const [pendingReviews, setPendingReviews] = useState([])  // all deals pending our review
   const [pendingRateFor, setPendingRateFor] = useState(null)  // pending deal being rated from the banner
-  const [upcomingMeetups, setUpcomingMeetups] = useState([])
   // My Listings multi-select. `selectMode` flips the grid into toggle-only
   // cards; `selectedIds` is the live set; `bulkBusy` names the in-flight
   // action so the bar can disable its buttons; `pendingBulkDelete` opens the
@@ -1816,8 +1816,8 @@ export default function Market() {
   // A guest cannot own listings or create them, so a pasted ?tab=mylistings or
   // ?tab=create falls back to Browse rather than rendering a blank panel.
   const rawTab         = searchParams.get('tab') || 'browse'
-  // Wanted is public-browsable; mylistings / create are owner-only.
-  const tab            = (!user && (rawTab === 'mylistings' || rawTab === 'create')) ? 'browse' : rawTab
+  // Wanted is public-browsable; mylistings / create / meetup are owner-only.
+  const tab            = (!user && (rawTab === 'mylistings' || rawTab === 'create' || rawTab === 'meetup')) ? 'browse' : rawTab
   const searchQuery    = searchParams.get('q') || ''
   const categoryFilter = useMemo(
     () => new Set((searchParams.get('cat') || '').split(',').filter(Boolean)), [searchParams])
@@ -1865,7 +1865,7 @@ export default function Market() {
   // Filters are no longer wiped on every return to Browse — they live in the URL.
   useEffect(() => {
     if (tab === 'browse')     loadBrowse()
-    if (tab === 'mylistings') { loadMine(); loadPendingReviews(); loadUpcomingMeetups() }
+    if (tab === 'mylistings') { loadMine(); loadPendingReviews() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab])
 
@@ -1873,7 +1873,7 @@ export default function Market() {
   // loadPendingReviews returns early. Re-run once user is available.
   useEffect(() => {
     if (!user) return
-    if (tab === 'mylistings') { loadPendingReviews(); loadUpcomingMeetups() }
+    if (tab === 'mylistings') loadPendingReviews()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
 
@@ -1960,12 +1960,6 @@ export default function Market() {
     if (!user) return
     const d = await api.get('/api/market/deals/pending')
     if (d.ok) setPendingReviews(d.deals || [])
-  }
-
-  async function loadUpcomingMeetups() {
-    if (!user) return
-    const d = await api.get('/api/market/meetup/upcoming')
-    if (d.ok) setUpcomingMeetups(d.meetups || [])
   }
 
   // After any listing mutation, re-fetch the current tab and whatever overlay is open.
@@ -2633,12 +2627,13 @@ export default function Market() {
         </div>
       )}
 
-      <div className="radio-inputs mb-4">
+      <div className="radio-inputs radio-inputs--scroll mb-4">
         {([
           { key: 'browse',     label: 'Browse' },
           { key: 'wanted',     label: 'Wanted' },
-          user && { key: 'mylistings', label: 'My Listings', badge: (() => { const ids = new Set(pendingReviews.map(d => d.id)); if (reviewDeal && !ids.has(reviewDeal.id)) ids.add(reviewDeal.id); return ids.size || null })() },
           user && { key: 'create',     label: 'Post Item' },
+          user && { key: 'mylistings', label: 'My Listings', badge: (() => { const ids = new Set(pendingReviews.map(d => d.id)); if (reviewDeal && !ids.has(reviewDeal.id)) ids.add(reviewDeal.id); return ids.size || null })() },
+          user && { key: 'meetup',     label: 'Meetup' },
         ].filter(Boolean)).map(t => (
           <label className="radio" key={t.key}>
             <input
@@ -2657,6 +2652,10 @@ export default function Market() {
 
       {tab === 'wanted' && (
         <MarketWanted categories={categories} user={user} />
+      )}
+
+      {tab === 'meetup' && user && (
+        <MarketMeetups user={user} showToast={showToast} />
       )}
 
       {(tab === 'browse' || tab === 'mylistings') && (
@@ -2795,35 +2794,6 @@ export default function Market() {
                 onCancel={() => setReviewDeal(null)}
                 onSubmit={submitMarketReview}
               />
-            </div>
-          )}
-
-          {/* ── Upcoming meetup banner ── */}
-          {tab === 'mylistings' && upcomingMeetups.length > 0 && (
-            <div className="mb-3 p-3" style={{ background: '#edf7ee', border: '1px solid #6bbf74', borderRadius: 10 }}>
-              <div className="fw-semibold small mb-2">
-                <i className="fas fa-calendar-check me-1" aria-hidden="true" style={{ color: '#2d7a3a' }} />
-                Upcoming {upcomingMeetups.length === 1 ? 'meetup' : 'meetups'}
-              </div>
-              {upcomingMeetups.map(m => {
-                const fmtAt = (at) => {
-                  try { return new Date(at).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) } catch { return at }
-                }
-                const other = m.seller === user?.username ? m.buyer : m.seller
-                return (
-                  <div key={m.id} className="d-flex align-items-center justify-content-between gap-2 py-1">
-                    <span className="small" style={{ minWidth: 0, flex: 1 }}>
-                      <i className="fas fa-clock me-1 text-muted" aria-hidden="true" />
-                      {fmtAt(m.at)} · with @{other}
-                    </span>
-                    <a href={`/api/market/meetup/${m.id}.ics`}
-                       download
-                       className="btn btn-sm btn-outline-success">
-                      <i className="fas fa-calendar-plus me-1" aria-hidden="true" />Add to Calendar
-                    </a>
-                  </div>
-                )
-              })}
             </div>
           )}
 

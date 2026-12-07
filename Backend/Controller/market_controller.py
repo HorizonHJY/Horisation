@@ -1289,12 +1289,53 @@ def reopen_sublet_route(sublet_id):
 
 
 # ── Meetup proposal ───────────────────────────────────────────────────────────
+#
+# Lifecycle: pending -> accepted | declined; pending/accepted -> cancelled
+# (either party) or superseded (a newer proposal for the same listing + pair).
+# Every transition is a chat card: [sys:meetup] for a new time,
+# [sys:meetup_update] for a status change, each one saved to the room and
+# emitted to both parties so both chats fold the latest state in.
+
+def _send_meetup_card(kind: str, sender: str, seller: str, buyer: str, payload: dict) -> dict:
+    """Save a [sys:<kind>] card to the pair's room and emit it to both users."""
+    import json as _json
+    content = f"[sys:{kind}]{_json.dumps(payload, ensure_ascii=False)}"
+    ua, ub   = market_db._friend_pair(seller, buyer)
+    msg = market_db.save_chat_message(f'{ua}:{ub}', sender, content)
+    from .socketio_instance import socketio
+    socketio.emit('chat_message', msg, room=f'user_{seller}')
+    socketio.emit('chat_message', msg, room=f'user_{buyer}')
+    return msg
+
+
+def _meetup_update_payload(meetup: dict, status: str, actor: str, title: str, **extra) -> dict:
+    return {
+        'meetup_id':   meetup['id'],
+        'listing_id':  meetup['listing_id'],
+        'title':       title or '',
+        'at':          meetup['at'],
+        'proposed_by': meetup['proposed_by'],
+        'seller':      meetup['seller'],
+        'buyer':       meetup['buyer'],
+        'status':      status,
+        'responder':   actor,
+        **extra,
+    }
+
+
+def _push_other_party(me: str, other: str, title: str, body: str, tag: str) -> None:
+    """Web Push the other participant when they are not connected."""
+    from Backend.Controller import online_registry
+    from Backend.Controller.friends_socket import _schedule_push
+    if online_registry.is_online(other):
+        return
+    _schedule_push(other, {'title': title, 'body': body, 'url': f'/friends?with={me}', 'tag': tag})
+
 
 @market_bp.route('/meetup', methods=['POST'])
 @login_required
 def propose_meetup():
     """Propose a meetup time for a listing chat. Emits [sys:meetup] to both parties."""
-    import json as _json
     from datetime import datetime, timezone, timedelta
 
     me   = request.current_user['username']
@@ -1335,7 +1376,15 @@ def propose_meetup():
     if at_utc > now_utc + timedelta(days=market_db.MAX_MEETUP_DAYS):
         return jsonify({'ok': False, 'error': f'Meetup must be within {market_db.MAX_MEETUP_DAYS} days.'}), 400
 
+    # One live meetup per listing + pair: a new time replaces whatever was on
+    # the table (an accepted slot, or a pending one the other side never
+    # answered). The old row is kept as `superseded` for the agenda history.
+    superseded = market_db.supersede_live_meetups(listing_id, seller, buyer_username)
     meetup = market_db.create_meetup(listing_id, seller, buyer_username, me, at_utc)
+    for old in superseded:
+        _send_meetup_card('meetup_update', me, seller, buyer_username,
+                          _meetup_update_payload(old, 'superseded', me, listing['title'],
+                                                 replaced_by=meetup['id']))
 
     # Build the [sys:meetup] chat card and fan it out to both parties.
     proposer_user = market_db.db_get_user(me)
@@ -1350,37 +1399,22 @@ def propose_meetup():
         'buyer':  buyer_username,
         'status': 'pending',
     }
-    content = f"[sys:meetup]{_json.dumps(payload, ensure_ascii=False)}"
-    ua, ub   = market_db._friend_pair(seller, buyer_username)
-    room_key = f'{ua}:{ub}'
-    msg = market_db.save_chat_message(room_key, me, content)
+    if superseded:
+        payload['replaces'] = [o['id'] for o in superseded]
+    msg = _send_meetup_card('meetup', me, seller, buyer_username, payload)
 
-    from .socketio_instance import socketio
-    socketio.emit('chat_message', msg, room=f'user_{seller}')
-    socketio.emit('chat_message', msg, room=f'user_{buyer_username}')
+    other   = buyer_username if me == seller else seller
+    display = (proposer_user or {}).get('display_name') or me
+    verb    = 'proposed a new meetup time' if superseded else 'proposed a meetup'
+    _push_other_party(me, other, f'{display} {verb}', listing['title'], f'meetup-propose-{meetup["id"]}')
 
-    # Push to the other party if they are offline.
-    from Backend.Controller import online_registry
-    from Backend.Controller.friends_socket import _schedule_push
-    other = buyer_username if me == seller else seller
-    if not online_registry.is_online(other):
-        display = (proposer_user or {}).get('display_name') or me
-        _schedule_push(other, {
-            'title': f'{display} proposed a meetup',
-            'body':  listing['title'],
-            'url':   f'/friends?with={me}',
-            'tag':   f'meetup-propose-{meetup["id"]}',
-        })
-
-    return jsonify({'ok': True, 'meetup': meetup, 'message': msg}), 201
+    return jsonify({'ok': True, 'meetup': meetup, 'superseded': superseded, 'message': msg}), 201
 
 
 @market_bp.route('/meetup/<meetup_id>/respond', methods=['POST'])
 @login_required
 def respond_meetup(meetup_id):
     """Accept or decline a meetup proposal. Only the non-proposer can respond."""
-    import json as _json
-
     me     = request.current_user['username']
     body   = request.get_json(silent=True) or {}
     action = (body.get('action') or '').strip()
@@ -1398,44 +1432,65 @@ def respond_meetup(meetup_id):
         return jsonify({'ok': False, 'error': 'Meetup is no longer pending.'}), 409
 
     new_status = 'accepted' if action == 'accept' else 'declined'
+    listing = market_db.get_listing(meetup['listing_id'])
+    title   = (listing or {}).get('title', '')
+
+    # Accepting while an older accepted slot still stands: the newer time
+    # wins and the old one is retired, same as a fresh proposal would do.
+    if new_status == 'accepted':
+        for old in market_db.supersede_live_meetups(meetup['listing_id'], meetup['seller'], meetup['buyer'],
+                                                    exclude_id=meetup_id, statuses=('accepted',)):
+            _send_meetup_card('meetup_update', me, meetup['seller'], meetup['buyer'],
+                              _meetup_update_payload(old, 'superseded', me, title, replaced_by=meetup_id))
+
     updated = market_db.update_meetup_status(meetup_id, new_status)
 
     # Emit a [sys:meetup_update] card so both clients reflect the new status.
+    _send_meetup_card('meetup_update', me, meetup['seller'], meetup['buyer'],
+                      _meetup_update_payload(meetup, new_status, me, title))
+
+    responder_user = market_db.db_get_user(me)
+    display = (responder_user or {}).get('display_name') or me
+    verb = 'accepted' if action == 'accept' else 'declined'
+    _push_other_party(me, meetup['proposed_by'], f'{display} {verb} the meetup', title,
+                      f'meetup-respond-{meetup_id}')
+
+    return jsonify({'ok': True, 'meetup': updated})
+
+
+@market_bp.route('/meetup/<meetup_id>/cancel', methods=['POST'])
+@login_required
+def cancel_meetup(meetup_id):
+    """Either participant calls off a pending or accepted meetup.
+
+    The proposer withdrawing their own pending offer goes through here too.
+    A row that is already declined, cancelled or superseded answers 409: there
+    is nothing left to cancel, and the client should refresh its view.
+    """
+    me     = request.current_user['username']
+    meetup = market_db.get_meetup(meetup_id)
+    if not meetup:
+        return jsonify({'ok': False, 'error': 'Meetup not found.'}), 404
+    if me not in (meetup['seller'], meetup['buyer']):
+        return jsonify({'ok': False, 'error': 'Not a participant.'}), 403
+    if meetup['status'] not in market_db.MEETUP_LIVE_STATUSES:
+        return jsonify({'ok': False, 'error': f"Meetup is already {meetup['status']}."}), 409
+
+    was     = meetup['status']
+    updated = market_db.cancel_meetup(meetup_id)
+    if not updated:   # lost a race with another transition
+        return jsonify({'ok': False, 'error': 'Meetup is no longer active.'}), 409
+
     listing = market_db.get_listing(meetup['listing_id'])
-    payload = {
-        'meetup_id':   meetup_id,
-        'listing_id':  meetup['listing_id'],
-        'title':       (listing or {}).get('title', ''),
-        'at':          meetup['at'],
-        'proposed_by': meetup['proposed_by'],
-        'seller':      meetup['seller'],
-        'buyer':       meetup['buyer'],
-        'status':      new_status,
-        'responder':   me,
-    }
-    content = f"[sys:meetup_update]{_json.dumps(payload, ensure_ascii=False)}"
-    ua, ub   = market_db._friend_pair(meetup['seller'], meetup['buyer'])
-    room_key = f'{ua}:{ub}'
-    msg = market_db.save_chat_message(room_key, me, content)
+    title   = (listing or {}).get('title', '')
+    _send_meetup_card('meetup_update', me, meetup['seller'], meetup['buyer'],
+                      _meetup_update_payload(meetup, 'cancelled', me, title, was=was))
 
-    from .socketio_instance import socketio
-    socketio.emit('chat_message', msg, room=f'user_{meetup["seller"]}')
-    socketio.emit('chat_message', msg, room=f'user_{meetup["buyer"]}')
-
-    # Push the proposer if offline.
-    from Backend.Controller import online_registry
-    from Backend.Controller.friends_socket import _schedule_push
-    other = meetup['proposed_by']
-    if not online_registry.is_online(other):
-        responder_user = market_db.db_get_user(me)
-        display = (responder_user or {}).get('display_name') or me
-        verb = 'accepted' if action == 'accept' else 'declined'
-        _schedule_push(other, {
-            'title': f'{display} {verb} the meetup',
-            'body':  (listing or {}).get('title', ''),
-            'url':   f'/friends?with={me}',
-            'tag':   f'meetup-respond-{meetup_id}',
-        })
+    other = meetup['buyer'] if me == meetup['seller'] else meetup['seller']
+    actor = market_db.db_get_user(me)
+    display = (actor or {}).get('display_name') or me
+    verb = 'withdrew the meetup proposal' if was == 'pending' else 'cancelled the meetup'
+    _push_other_party(me, other, f'{display} {verb}', title, f'meetup-cancel-{meetup_id}')
 
     return jsonify({'ok': True, 'meetup': updated})
 
@@ -1510,3 +1565,15 @@ def upcoming_meetups():
     """Upcoming accepted meetups for the current user."""
     me = request.current_user['username']
     return jsonify({'ok': True, 'meetups': market_db.get_upcoming_meetups_for_user(me)})
+
+
+@market_bp.route('/meetups/mine', methods=['GET'])
+@login_required
+def my_meetups():
+    """Every meetup I am part of, any status, for the Market → Meetup agenda.
+
+    Rows carry listing_title and other_user; pending first, then newest time
+    first. Only the caller's own rows: the agenda is personal, not a feed.
+    """
+    me = request.current_user['username']
+    return jsonify({'ok': True, 'meetups': market_db.get_meetups_for_user(me)})
