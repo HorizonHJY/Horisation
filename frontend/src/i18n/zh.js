@@ -101,7 +101,11 @@ const zh = {
     "done": "完成",
     "areYouSure": "确定吗？",
     "dialog": "对话框",
-    "sending": "发送中…"
+    "sending": "发送中…",
+    "free": "免费",
+    "share": "分享",
+    "copyLink": "复制链接",
+    "message": "发消息"
   },
   "market": {
     "enum": {
@@ -174,6 +178,103 @@ const zh = {
       "pickerIntro": "选一个当面交易的日期和时间，对方会在聊天里看到，并可以接受或拒绝。",
       "propose": "提议",
       "timeLabel": "见面时间（你的本地时间）"
+    },
+    "card": {
+      "reservedForYou": "已为你预留",
+      "reservedFor": "已为 @{name} 预留",
+      "pickupAvailable": "可自提",
+      "freeDelivery": "免费配送",
+      "deliveryFee": "配送费 {fee}",
+      "deliveredFee": "含配送 · 运费 {fee}",
+      "includesDelivery": "含 {fee} 配送费",
+      "unreserve": "取消预留",
+      "markReserved": "标记预留",
+      "markSold": "标记已售",
+      "relist": "重新上架",
+      "pause": "暂时下架",
+      "restore": "恢复上架",
+      "messageSeller": "联系卖家",
+      "copyShare": "复制“{title}”的分享链接",
+      "deleteListing": "删除商品：{title}",
+      "adminDelete": "以管理员身份删除：{title}",
+      "messageAbout": "就“{title}”联系卖家",
+      "select": "选择 {title}",
+      "deselect": "取消选择 {title}",
+      "open": "打开商品：{title}{status}",
+      "sellerListings": "查看 {name} 的商品",
+      "views": "{n} 次浏览",
+      "reviews": "{n} 条评价"
+    },
+    "detail": {
+      "backToMarket": "返回集市",
+      "savePhoto": "保存到相册",
+      "shareListing": "分享此商品",
+      "photoAlt": "{title} — 第 {index} 张，共 {total} 张",
+      "showPhoto": "显示第 {index} 张图片",
+      "pausedTitle": "此商品已暂时下架",
+      "removedTitle": "此商品已不可用",
+      "pausedHint": "卖家已暂时下架此商品，之后可能会重新上架。",
+      "removedHint": "此商品可能已被删除。",
+      "savePhotoAria": "保存此图片",
+      "photos": "图片",
+      "posted": "发布于 {date}",
+      "unavailable": "商品不可用",
+      "linkCopied": "链接已复制，可以粘贴分享。"
+    },
+    "seller": {
+      "viewProfile": "查看主页 →",
+      "empty": "暂无在售商品。",
+      "activeListings": "{n} 件在售商品"
+    },
+    "funnel": {
+      "impressions": "{n} 次展示",
+      "clicks": "{n} 次点开",
+      "contacts": "{n} 次联系"
+    },
+    "browse": {
+      "stepBrowse": "浏览商品",
+      "stepBrowseHint": "发现身边朋友发布的好物。",
+      "stepContact": "联系卖家",
+      "stepContactHint": "点击“联系卖家”开始聊天，了解商品详情。",
+      "stepMeet": "见面交易",
+      "stepMeetHint": "商定自提地点或安排配送。",
+      "howTitle": "集市使用指南",
+      "startBrowsing": "知道了，开始逛逛！",
+      "howItWorks": "使用指南",
+      "guestBanner": "登录后即可买卖商品",
+      "tabs": {
+        "browse": "逛集市",
+        "wanted": "求购",
+        "post": "发布商品",
+        "myListings": "我的商品",
+        "meetup": "见面交易"
+      },
+      "searchLabel": "搜索商品",
+      "searchPlaceholder": "搜索商品…",
+      "clearSearch": "清空搜索",
+      "filterCategory": "按分类筛选",
+      "filterDelivery": "按交付方式筛选",
+      "category": "分类",
+      "delivery": "交付方式",
+      "justListed": "最新发布",
+      "removeFilter": "移除此筛选",
+      "clearAll": "清除全部",
+      "results": "{n} 个结果",
+      "loaded": "（已加载 {n} 件商品）",
+      "total": " · 共 {n} 件商品",
+      "loadMore": "加载更多",
+      "end": "已显示全部商品",
+      "loadFailed": "无法加载商品。",
+      "loadMoreFailed": "无法加载更多商品。",
+      "loadMineFailed": "无法加载你的商品。",
+      "loadDetailFailed": "无法加载此商品。"
+    },
+    "empty": {
+      "noMatches": "没有符合搜索条件的商品。",
+      "clearFilters": "清除筛选",
+      "postListing": "发布商品",
+      "mine": "你还没有发布商品。",
+      "browse": "暂时没有在售商品。"
     }
   }
 }
