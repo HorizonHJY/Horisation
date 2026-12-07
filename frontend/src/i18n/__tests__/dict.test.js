@@ -230,3 +230,43 @@ test('migrated PR-A files contain no bare English UI strings', () => {
   }
   assert.equal(problems.length, 0, `Hard-coded English in migrated files:\n  ${problems.join('\n  ')}`)
 })
+
+// PR-B only: PR-C publishing/export copy remains outside this migration.
+test('Market browse/card/detail/seller surfaces contain no bare English UI copy', () => {
+  const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8')
+  const sections = [
+    ['function PriceDisplay(', '// ── Seller Avatar'],
+    ['function ListingCard(', '// ── Buyer Picker Modal'],
+    ['function OnboardingModal(', 'export default function Market()'],
+    ['<h1 className="page-title', '{/* ── Seller review prompt'],
+    [') : displayList.length === 0 ? (', "{tab === 'create' && ("],
+  ]
+  const problems = []
+  for (const [start, end] of sections) {
+    const a = src.indexOf(start)
+    const b = src.indexOf(end, a)
+    assert.ok(a >= 0 && b > a, `Missing surface boundary: ${start}`)
+    // Bilingual sold/paused stamps are explicitly whitelisted artwork.
+    const surface = src.slice(a, b).replace(/(?:Sold|Paused)<span className="zh">[^<]+<\/span>/g, '')
+    problems.push(...findBareEnglish(surface).map(h => `${start}: ${h.text}`))
+    assert.ok(!surface.includes('toLocaleDateString('), 'Use the language formatter for dates')
+  }
+  assert.deepEqual(problems, [])
+  assert.ok(!src.includes('const money ='), 'All money callers use the shared formatter')
+})
+
+test('Market counts pluralize from the raw number while displaying localized numbers', () => {
+  for (const [key, noun] of [
+    ['market.browse.results', 'result'],
+    ['market.card.views', 'view'],
+    ['market.card.reviews', 'review'],
+    ['market.seller.activeListings', 'active listing'],
+    ['market.funnel.impressions', 'impression'],
+    ['market.funnel.clicks', 'click'],
+    ['market.funnel.contacts', 'contact'],
+  ]) {
+    assert.equal(translate('en', key, { count: 1, n: '1' }), `1 ${noun}`)
+    assert.equal(translate('en', key, { count: 1200, n: '1,200' }), `1,200 ${noun}s`)
+    assert.ok(translate('zh', key, { count: 1200, n: '1,200' }).includes('1,200'))
+  }
+})

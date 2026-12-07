@@ -1,0 +1,162 @@
+[
+  {
+    "text": "Market",
+    "color": "rgb(26, 26, 26)",
+    "background": [
+      247,
+      245,
+      240
+    ],
+    "ratio": 15.97
+  },
+  {
+    "text": "Browse",
+    "color": "rgb(26, 26, 26)",
+    "background": [
+      255,
+      255,
+      255
+    ],
+    "ratio": 17.4
+  },
+  {
+    "text": "Wanted",
+    "color": "rgb(85, 85, 85)",
+    "background": [
+      239,
+      234,
+      224
+    ],
+    "ratio": 6.22
+  },
+  {
+    "text": "Furniture",
+    "color": "rgb(85, 85, 85)",
+    "background": [
+      247,
+      245,
+      240
+    ],
+    "ratio": 6.84
+  },
+  {
+    "text": "Pickup",
+    "color": "rgb(85, 85, 85)",
+    "background": [
+      247,
+      245,
+      240
+    ],
+    "ratio": 6.84
+  },
+  {
+    "text": "Delivery",
+    "color": "rgb(85, 85, 85)",
+    "background": [
+      247,
+      245,
+      240
+    ],
+    "ratio": 6.84
+  },
+  {
+    "text": "Brand new",
+    "color": "rgb(85, 85, 85)",
+    "background": [
+      247,
+      245,
+      240
+    ],
+    "ratio": 6.84
+  },
+  {
+    "text": "Just listed",
+    "color": "rgb(85, 85, 85)",
+    "background": [
+      247,
+      245,
+      240
+    ],
+    "ratio": 6.84
+  },
+  {
+    "text": "Fixture",
+    "color": "rgb(26, 26, 26)",
+    "background": [
+      255,
+      255,
+      255
+    ],
+    "ratio": 17.4
+  },
+  {
+    "text": "Readability sample",
+    "color": "rgb(102, 102, 102)",
+    "background": [
+      255,
+      255,
+      255
+    ],
+    "ratio": 5.74
+  },
+  {
+    "text": "S",
+    "color": "rgb(255, 255, 255)",
+    "background": [
+      67,
+      115,
+      179
+    ],
+    "ratio": 4.84
+  },
+  {
+    "text": "seller4.8 · 1 reviewDec 7, 2026",
+    "color": "rgb(102, 102, 102)",
+    "background": [
+      255,
+      255,
+      255
+    ],
+    "ratio": 5.74
+  },
+  {
+    "text": "seller4.8 · 1 review",
+    "color": "rgb(26, 26, 26)",
+    "background": [
+      255,
+      255,
+      255
+    ],
+    "ratio": 17.4
+  },
+  {
+    "text": "4.8 · 1 review",
+    "color": "rgb(102, 102, 102)",
+    "background": [
+      255,
+      255,
+      255
+    ],
+    "ratio": 5.74
+  },
+  {
+    "text": "Dec 7, 2026",
+    "color": "rgb(102, 102, 102)",
+    "background": [
+      255,
+      255,
+      255
+    ],
+    "ratio": 5.74
+  },
+  {
+    "text": "Message seller",
+    "color": "rgb(30, 126, 60)",
+    "background": [
+      255,
+      255,
+      255
+    ],
+    "ratio": 5.12
+  }
+]

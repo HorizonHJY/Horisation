@@ -7,12 +7,12 @@ import AddFriendButton from '../components/AddFriendButton'
 import { useAuth, useNotifications } from '../App'
 import HandLoader from '../components/HandLoader'
 import Modal, { ConfirmDialog } from '../components/Modal'
-import { fmtDateMed, fmtDateLong, fmtTimeHM } from '../utils'
+import { fmtDateLong, fmtTimeHM } from '../utils'
 import { saveImage, isStandalone } from '../utils/saveImage'
 import MarketWanted from './MarketWanted'
 import MarketMeetups from './MarketMeetups'
 import ReviewComposer from '../components/ReviewComposer'
-import { useI18n } from '../i18n'
+import { useI18n, usePageTitle } from '../i18n'
 import {
   FALLBACK_CATEGORIES, CONDITION_CODES, DELIVERY_CODES, LISTING_STATUS_CODES, REVIEW_TAG_CODES,
   enumLabel, categoryName,
@@ -29,11 +29,11 @@ const DELIVERY_ICON = { pickup: 'fa-walking', delivery: 'fa-truck' }
 
 // Badge copy for a reserved listing. The API only sends `reserved_for` to
 // the seller and to that buyer, so anyone else just sees "Reserved".
-function reservedLabel(listing, currentUser) {
+function reservedLabel(t, listing, currentUser) {
   const who = listing?.reserved_for
-  if (!who) return 'Reserved'
-  if (who === currentUser) return 'Reserved for you'
-  return `Reserved for @${who}`
+  if (!who) return enumLabel(t, 'status', 'reserved')
+  if (who === currentUser) return t('market.card.reservedForYou')
+  return t('market.card.reservedFor', { name: who })
 }
 
 const EMPTY_FORM = {
@@ -43,10 +43,6 @@ const EMPTY_FORM = {
   pickup_available: true, delivery_available: false,
   delivery_fee: '',
 }
-
-/* Prices come back as SQLite REALs, so price + delivery_fee can land on
-   25.000000000000004. Money is always formatted, never printed raw. */
-const money = (n) => `$${(Number(n) || 0).toFixed(2)}`
 
 // ── Toast ─────────────────────────────────────────────────────────────────────
 function useToast() {
@@ -75,6 +71,7 @@ function Toast({ toast }) {
 
 // ── Price Display ────────────────────────────────────────────────────────────
 function PriceDisplay({ listing, large = false, inlineDelivery = false }) {
+  const { t, fmt } = useI18n()
   const { price, original_price, delivery_type, delivery_fee,
           pickup_available, delivery_available } = listing
   // The booleans are the truth; derive them from the legacy enum when the
@@ -100,7 +97,7 @@ function PriceDisplay({ listing, large = false, inlineDelivery = false }) {
 
   const Struck = () => hasOriginal ? (
     <span className="tnum" style={{ fontSize: smSz, color: 'var(--text-muted)', textDecoration: 'line-through' }}>
-      {money(original_price)}
+      {fmt.money(original_price)}
     </span>
   ) : null
 
@@ -114,23 +111,23 @@ function PriceDisplay({ listing, large = false, inlineDelivery = false }) {
     if (pickupOn) {
       glyphs.push(
         <i key="p" className="fas fa-walking"
-           aria-label="Pickup available" title="Pickup available"
+           aria-label={t('market.card.pickupAvailable')} title={t('market.card.pickupAvailable')}
            style={{ ...glyphStyle, marginLeft: glyphs.length ? 4 : 2 }} />
       )
     }
     if (deliveryOn) {
       glyphs.push(
         <i key="d" className="fas fa-truck"
-           aria-label={hasFee ? `Delivery ${money(delivery_fee)}` : 'Delivery free'}
-           title={hasFee ? `Delivery ${money(delivery_fee)}` : 'Delivery free'}
+           aria-label={hasFee ? t('market.card.deliveryFee', { fee: fmt.money(delivery_fee) }) : t('market.card.freeDelivery')}
+           title={hasFee ? t('market.card.deliveryFee', { fee: fmt.money(delivery_fee) }) : t('market.card.freeDelivery')}
            style={{ ...glyphStyle, marginLeft: glyphs.length ? 4 : 2 }} />
       )
     }
     let feeText = null
-    if (deliveryOn) feeText = hasFee ? `+${money(delivery_fee)}` : 'free'
+    if (deliveryOn) feeText = hasFee ? `+${fmt.money(delivery_fee)}` : t('common.free')
     return (
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
-        <span className="tnum" style={{ fontSize: bigSz, fontWeight: 600 }}>{money(price)}</span>
+      <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 6 }}>
+        <span className="tnum" style={{ fontSize: bigSz, fontWeight: 600 }}>{fmt.money(price)}</span>
         <Struck />
         {glyphs}
         {feeText && (
@@ -143,16 +140,16 @@ function PriceDisplay({ listing, large = false, inlineDelivery = false }) {
   if (showBoth) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: stackAlign, gap: 2 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
-          <span className="tnum" style={{ fontSize: bigSz, fontWeight: 600 }}>{money(price)}</span>
+        <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 5 }}>
+          <span className="tnum" style={{ fontSize: bigSz, fontWeight: 600 }}>{fmt.money(price)}</span>
           <Struck />
-          <span className="badge-pill">Pickup</span>
+          <span className="badge-pill">{enumLabel(t, 'delivery', 'pickup')}</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 5 }}>
           <span className="tnum" style={{ fontSize: large ? '1.1rem' : '.9rem', fontWeight: 600, color: 'var(--badge-info-fg)' }}>
-            {money(Number(price) + Number(delivery_fee))}
+            {fmt.money(Number(price) + Number(delivery_fee))}
           </span>
-          <span className="badge-pill badge-pill--info badge-pill--wrap">Delivered {money(delivery_fee)} fee</span>
+          <span className="badge-pill badge-pill--info badge-pill--wrap">{t('market.card.deliveredFee', { fee: fmt.money(delivery_fee) })}</span>
         </div>
       </div>
     )
@@ -161,30 +158,30 @@ function PriceDisplay({ listing, large = false, inlineDelivery = false }) {
   if (deliveryOnly) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: stackAlign, gap: 2 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 5 }}>
           <span className="tnum" style={{ fontSize: bigSz, fontWeight: 600, color: 'var(--badge-info-fg)' }}>
-            {money(Number(price) + Number(delivery_fee))}
+            {fmt.money(Number(price) + Number(delivery_fee))}
           </span>
           <Struck />
         </div>
-        <span className="badge-pill badge-pill--info badge-pill--wrap">Includes {money(delivery_fee)} delivery</span>
+        <span className="badge-pill badge-pill--info badge-pill--wrap">{t('market.card.includesDelivery', { fee: fmt.money(delivery_fee) })}</span>
       </div>
     )
   }
 
   if (freeDelivery) {
     return (
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-        <span className="tnum" style={{ fontSize: bigSz, fontWeight: 600 }}>{money(price)}</span>
+      <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 6 }}>
+        <span className="tnum" style={{ fontSize: bigSz, fontWeight: 600 }}>{fmt.money(price)}</span>
         <Struck />
-        <span className="badge-pill badge-pill--good">Free delivery</span>
+        <span className="badge-pill badge-pill--good">{t('market.card.freeDelivery')}</span>
       </div>
     )
   }
 
   return (
-    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-      <span className="tnum" style={{ fontSize: bigSz, fontWeight: 600 }}>{money(price)}</span>
+    <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 6 }}>
+      <span className="tnum" style={{ fontSize: bigSz, fontWeight: 600 }}>{fmt.money(price)}</span>
       <Struck />
     </div>
   )
@@ -430,7 +427,7 @@ function ListingCard({
   selectable = false, selected = false, onToggleSelect,
   onShare = null,
 }) {
-  const { t } = useI18n()
+  const { t, fmt } = useI18n()
   const isMine     = listing.seller_username === currentUser
   const canModerate = isAdmin && !isMine
   const firstImg   = listing.images?.[0]?.url
@@ -455,7 +452,7 @@ function ListingCard({
             type="checkbox"
             checked={selected}
             onChange={() => onToggleSelect?.(listing)}
-            aria-label={`${selected ? 'Deselect' : 'Select'} ${listing.title}`}
+            aria-label={t(selected ? 'market.card.deselect' : 'market.card.select', { title: listing.title })}
           />
           <span className="market-card__check-box" aria-hidden="true">
             {selected && <i className="fas fa-check" />}
@@ -469,8 +466,8 @@ function ListingCard({
         className="market-card__open"
         onClick={selectable ? () => onToggleSelect?.(listing) : onDetail}
         aria-label={selectable
-          ? `${selected ? 'Deselect' : 'Select'} ${listing.title}`
-          : `Open listing: ${listing.title}${isSold ? ' — sold' : pausedMask ? ' — paused' : ''}`}
+          ? t(selected ? 'market.card.deselect' : 'market.card.select', { title: listing.title })
+          : t('market.card.open', { title: listing.title, status: isSold || pausedMask ? ` — ${enumLabel(t, 'status', listing.status)}` : '' })}
       >
         <span className={`market-card__img${isSold ? ' market-card__img--sold' : ''}${pausedMask ? ' market-card__img--paused' : ''}`}>
           <ListingCover src={firstImg} mask={mask} />
@@ -483,8 +480,8 @@ function ListingCard({
           <i className={`fas ${listing.category_icon || 'fa-tag'} me-1`} aria-hidden="true" />
           <span className="market-card__category-label">{cat.label}</span>
         </span>
-        {/* Non-new only, so the common case (全新) stays quiet. Buyers who
-            filter by 新品 already know; buyers browsing the mixed grid need
+        {/* Non-new only, so the common case (brand new) stays quiet. Buyers who
+            filter by new arrivals already know; buyers browsing the mixed grid need
             the used-6m / 1y / 1y+ distinction, otherwise they can't tell. */}
         {listing.condition && listing.condition !== 'new' && CONDITION_CODES.includes(listing.condition) && (
           <span className="badge-pill">
@@ -492,18 +489,18 @@ function ListingCard({
             {enumLabel(t, 'condition', listing.condition)}
           </span>
         )}
-        {isSold && <span className="market-card__sold-badge">Sold</span>}
-        {isPaused && <span className="market-card__paused-badge">Paused</span>}
+        {isSold && <span className="market-card__sold-badge">{enumLabel(t, 'status', 'sold')}</span>}
+        {isPaused && <span className="market-card__paused-badge">{enumLabel(t, 'status', 'paused')}</span>}
         {isReserved && !isSold && (
           <span className="badge-pill badge-pill--warn">
-            {reservedLabel(listing, currentUser)}
+            {reservedLabel(t, listing, currentUser)}
           </span>
         )}
         {listing.view_count > 0 && (
           <span className="tnum" style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', whiteSpace: 'nowrap', marginLeft: 'auto' }}>
             <i className="fas fa-eye me-1" aria-hidden="true" />
-            {listing.view_count}
-            <span className="visually-hidden"> views</span>
+            <span aria-hidden="true">{fmt.number(listing.view_count)}</span>
+            <span className="visually-hidden">{t('market.card.views', { count: listing.view_count, n: fmt.number(listing.view_count) })}</span>
           </span>
         )}
       </div>
@@ -523,7 +520,7 @@ function ListingCard({
         className="market-card__seller"
         onClick={selectable ? () => onToggleSelect?.(listing) : () => onSellerClick(listing.seller_username)}
         tabIndex={selectable ? -1 : undefined}
-        aria-label={`View listings from ${listing.seller_display || listing.seller_username}`}
+        aria-label={t('market.card.sellerListings', { name: listing.seller_display || listing.seller_username })}
       >
         <SellerAvatar
           username={listing.seller_username}
@@ -535,14 +532,14 @@ function ListingCard({
           <span style={{ display: 'block', fontWeight: 600, fontSize: '.75rem', color: 'var(--mc-font)' }}>
             {listing.seller_display || listing.seller_username}
             {listing.seller_rating_count > 0 && (
-              <span className="ms-1" style={{ fontSize: '.68rem', color: '#8a7735', fontWeight: 500 }}>
+              <span className="ms-1" style={{ fontSize: '.68rem', color: 'var(--mc-muted)', fontWeight: 500 }}>
                 <i className="fas fa-star" style={{ color: '#d6a73a', marginRight: 2 }} aria-hidden="true" />
-                {listing.seller_avg_rating?.toFixed?.(1) ?? listing.seller_avg_rating} · {listing.seller_rating_count}条
+                {fmt.number(Number(Number(listing.seller_avg_rating).toFixed(1)))} · {t('market.card.reviews', { count: listing.seller_rating_count, n: fmt.number(listing.seller_rating_count) })}
               </span>
             )}
           </span>
           <span style={{ display: 'block', fontSize: '.68rem' }}>
-            {fmtDateMed(listing.created_at)}
+            {fmt.date(listing.created_at)}
           </span>
         </span>
       </button>
@@ -558,61 +555,61 @@ function ListingCard({
                 onUnreserve && (
                   <button className="market-card__btn" onClick={() => onUnreserve(listing)}>
                     <i className="fas fa-rotate-left" aria-hidden="true" />
-                    Unreserve
+                    {t('market.card.unreserve')}
                   </button>
                 )
               ) : (
                 onReserve && (
                   <button className="market-card__btn" onClick={() => onReserve(listing)}>
                     <i className="fas fa-hourglass-half" aria-hidden="true" />
-                    Mark Reserved
+                    {t('market.card.markReserved')}
                   </button>
                 )
               ))}
               {!isPaused && (
                 <button className="market-card__btn" onClick={() => onSold(listing.id)}>
-                  <i className="fas fa-check-circle" aria-hidden="true" />Mark Sold
+                  <i className="fas fa-check-circle" aria-hidden="true" />{t('market.card.markSold')}
                 </button>
               )}
               {isPaused ? (
                 onUnpause && (
                   <button className="market-card__btn" onClick={() => onUnpause(listing)}>
-                    <i className="fas fa-eye" aria-hidden="true" />Relist
+                    <i className="fas fa-eye" aria-hidden="true" />{t('market.card.relist')}
                   </button>
                 )
               ) : (
                 onPause && !isReserved && (
                   <button className="market-card__btn" onClick={() => onPause(listing)}>
-                    <i className="fas fa-eye-slash" aria-hidden="true" />Pause listing
+                    <i className="fas fa-eye-slash" aria-hidden="true" />{t('market.card.pause')}
                   </button>
                 )
               )}
               <button className="market-card__btn market-card__btn--edit" onClick={() => onEdit(listing)}>
-                <i className="fas fa-pen" aria-hidden="true" />Edit
+                <i className="fas fa-pen" aria-hidden="true" />{t('common.edit')}
               </button>
             </>
           )}
           {isSold && (
             <button className="market-card__btn market-card__btn--restore" onClick={() => onRestore(listing.id)}>
-              <i className="fas fa-undo" aria-hidden="true" />Restore
+              <i className="fas fa-undo" aria-hidden="true" />{t('market.card.restore')}
             </button>
           )}
           {onShare && (
             <button
               className="market-card__btn"
               onClick={onShare}
-              aria-label={`Copy share link for ${listing.title}`}
-              title="Share this listing"
+              aria-label={t('market.card.copyShare', { title: listing.title })}
+              title={t('market.detail.shareListing')}
             >
-              <i className="fas fa-share-nodes" aria-hidden="true" />Share
+              <i className="fas fa-share-nodes" aria-hidden="true" />{t('common.share')}
             </button>
           )}
           <button
             className="market-card__btn market-card__btn--danger"
             onClick={() => onDelete(listing)}
-            aria-label={`Delete listing: ${listing.title}`}
+            aria-label={t('market.card.deleteListing', { title: listing.title })}
           >
-            <i className="fas fa-trash" aria-hidden="true" />Delete
+            <i className="fas fa-trash" aria-hidden="true" />{t('common.delete')}
           </button>
         </div>
       )}
@@ -622,9 +619,9 @@ function ListingCard({
           <button
             className="market-card__btn market-card__btn--danger"
             onClick={() => onDelete(listing)}
-            aria-label={`Delete (as admin): ${listing.title}`}
+            aria-label={t('market.card.adminDelete', { title: listing.title })}
           >
-            <i className="fas fa-trash" aria-hidden="true" />Delete
+            <i className="fas fa-trash" aria-hidden="true" />{t('common.delete')}
           </button>
         </div>
       )}
@@ -634,17 +631,17 @@ function ListingCard({
         <div className="market-card__action">
           {isReserved && (
             <span className="badge-pill badge-pill--warn badge-pill--block">
-              {reservedLabel(listing, currentUser)}
+              {reservedLabel(t, listing, currentUser)}
             </span>
           )}
           <button
             className="market-card__btn market-card__btn--reach"
             style={{ flexBasis: '100%' }}
             onClick={() => onReachOut(listing)}
-            aria-label={`Message the seller about ${listing.title}`}
+            aria-label={t('market.card.messageAbout', { title: listing.title })}
           >
             <i className="fas fa-comment-dots" aria-hidden="true" />
-            Message Seller
+            {t('market.card.messageSeller')}
           </button>
         </div>
       )}
@@ -659,7 +656,7 @@ function ListingDetailModal({
   onClose, onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onCopyLink,
   onReserve, onUnreserve, onPause, onUnpause, showToast,
 }) {
-  const { t } = useI18n()
+  const { t, fmt } = useI18n()
   const [imgIndex, setImgIndex] = useState(0)
   // Only a PWA install needs the extra save affordance: on desktop and in a
   // regular browser tab, long-press and right-click already work. Recompute
@@ -695,31 +692,30 @@ function ListingDetailModal({
   // link they were handed is still real, the item is just off the shelf.
   if ((isPaused && !isMine) || listing.status === 'removed') {
     return (
-      <Modal onClose={onClose} title={listing.title} size="modal-md">
+      <Modal onClose={onClose} title={listing.title || t('market.detail.unavailable')} size="modal-md">
         {({ titleId }) => (
           <>
             <div className="modal-header">
               <h5 className="modal-title fw-semibold" id={titleId}
                   style={{ fontSize: '1.15rem', fontFamily: 'var(--font-display)' }}>
-                {listing.title}
+                {listing.title || t('market.detail.unavailable')}
               </h5>
-              <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+              <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
             </div>
             <div className="modal-body market-paused-placeholder">
               <i className="fas fa-eye-slash" aria-hidden="true" />
-              <div className="market-paused-placeholder__title">{isPaused ? 'This listing is paused' : 'This listing is no longer available'}</div>
+              <div className="market-paused-placeholder__title">{isPaused ? t('market.detail.pausedTitle') : t('market.detail.removedTitle')}</div>
               <div className="market-paused-placeholder__sub">
-                {isPaused ? 'The seller has taken it off the shelf for now; it may come back later.' : 'This item may have been removed.'}
-                {isPaused && <small className="zh d-block mt-2" lang="zh">该商品已暂时下架。</small>}
+                {isPaused ? t('market.detail.pausedHint') : t('market.detail.removedHint')}
               </div>
               {isPaused && <div className="d-flex align-items-center gap-2 mt-2" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
-                <span className="market-card__paused-badge">Paused</span>
+                <span className="market-card__paused-badge">{enumLabel(t, 'status', 'paused')}</span>
                 {listing.price != null && <PriceDisplay listing={listing} />}
               </div>}
             </div>
             <div className="modal-footer" style={{ gap: 8 }}>
               <button className="market-card__btn" style={{ flex: 1 }} onClick={onClose}>
-                <i className="fas fa-store" aria-hidden="true" />Back to Arch Bay
+                <i className="fas fa-store" aria-hidden="true" />{t('market.detail.backToMarket')}
               </button>
             </div>
           </>
@@ -738,15 +734,15 @@ function ListingDetailModal({
   const hasFee     = listing.delivery_fee != null && listing.delivery_fee > 0
 
   return (
-    <Modal onClose={onClose} title={listing.title} size="modal-lg">
+    <Modal onClose={onClose} title={listing.title || t('market.detail.unavailable')} size="modal-lg">
       {({ titleId }) => (
         <>
           <div className="modal-header">
             <h5 className="modal-title fw-semibold" id={titleId}
                 style={{ fontSize: '1.15rem', fontFamily: 'var(--font-display)' }}>
-              {listing.title}
+              {listing.title || t('market.detail.unavailable')}
             </h5>
-            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
           </div>
 
           <div className="modal-body">
@@ -755,7 +751,7 @@ function ListingDetailModal({
                 <div style={{ position: 'relative' }}>
                   <img
                     src={listing.images[imgIndex].url}
-                    alt={`${listing.title} — photo ${imgIndex + 1} of ${listing.images.length}`}
+                    alt={t('market.detail.photoAlt', { title: listing.title, index: fmt.number(imgIndex + 1), total: fmt.number(listing.images.length) })}
                     style={{
                       width: '100%', maxHeight: 380, objectFit: 'contain',
                       background: 'var(--bg-page)',
@@ -768,8 +764,8 @@ function ListingDetailModal({
                     <button
                       type="button"
                       className="market-detail__save-photo"
-                      aria-label="Save this photo"
-                      title="Save to Photos"
+                      aria-label={t('market.detail.savePhotoAria')}
+                      title={t('market.detail.savePhoto')}
                       onClick={() => saveImage({
                         url: listing.images[imgIndex].url,
                         filename: `${(listing.title || 'photo').replace(/[^a-z0-9-_ ]+/gi, '').trim() || 'photo'}-${imgIndex + 1}.jpg`,
@@ -779,7 +775,7 @@ function ListingDetailModal({
                       })}
                     >
                       <i className="fas fa-image" aria-hidden="true" />
-                      <span>Save to Photos</span>
+                      <span>{t('market.detail.savePhoto')}</span>
                     </button>
                   )}
                   {isSold && (
@@ -811,13 +807,13 @@ function ListingDetailModal({
                   )}
                 </div>
                 {listing.images.length > 1 && (
-                  <div style={{ display: 'flex', gap: 8, marginTop: 8 }} role="group" aria-label="Photos">
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }} role="group" aria-label={t('market.detail.photos')}>
                     {listing.images.map((img, i) => (
                       <button
                         key={img.id}
                         type="button"
                         onClick={() => setImgIndex(i)}
-                        aria-label={`Show photo ${i + 1}`}
+                        aria-label={t('market.detail.showPhoto', { index: fmt.number(i + 1) })}
                         aria-pressed={i === imgIndex}
                         style={{
                           padding: 0, lineHeight: 0, cursor: 'pointer',
@@ -838,7 +834,7 @@ function ListingDetailModal({
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span className="market-card__category"><span className="market-card__category-label">{cat.label}</span></span>
                 {/* Detail view shows condition for new and used both: the modal
-                    is where someone decides to buy, so 全新 vs 使用半年 is as
+                    is where someone decides to buy, so brand new vs used six months is as
                     load-bearing as price. */}
                 {CONDITION_CODES.includes(listing.condition) && (
                   <span
@@ -851,10 +847,10 @@ function ListingDetailModal({
                     {enumLabel(t, 'condition', listing.condition)}
                   </span>
                 )}
-                {isSold && <span className="market-card__sold-badge">Sold</span>}
-                {isPaused && <span className="market-card__paused-badge">Paused</span>}
+                {isSold && <span className="market-card__sold-badge">{enumLabel(t, 'status', 'sold')}</span>}
+                {isPaused && <span className="market-card__paused-badge">{enumLabel(t, 'status', 'paused')}</span>}
                 {isReserved && !isSold && (
-                  <span className="badge-pill badge-pill--warn">{reservedLabel(listing, currentUser)}</span>
+                  <span className="badge-pill badge-pill--warn">{reservedLabel(t, listing, currentUser)}</span>
                 )}
               </div>
               {!isSold && <PriceDisplay listing={listing} large />}
@@ -872,7 +868,7 @@ function ListingDetailModal({
                   <i className="fas fa-truck" aria-hidden="true" />
                   {enumLabel(t, 'delivery', 'delivery')}
                   <span className="tnum">
-                    {hasFee ? ` ${money(listing.delivery_fee)}` : ' free'}
+                    {' '}{hasFee ? fmt.money(listing.delivery_fee) : t('common.free')}
                   </span>
                 </span>
               )}
@@ -889,7 +885,7 @@ function ListingDetailModal({
             <button
               type="button"
               onClick={() => onSellerClick(listing.seller_username)}
-              aria-label={`View listings from ${listing.seller_display || listing.seller_username}`}
+              aria-label={t('market.card.sellerListings', { name: listing.seller_display || listing.seller_username })}
               style={{
                 display: 'flex', alignItems: 'center', gap: 10, width: '100%',
                 marginTop: 12, padding: '6px 0',
@@ -907,11 +903,11 @@ function ListingDetailModal({
                   {listing.seller_display || listing.seller_username}
                 </span>
                 <span style={{ display: 'block', fontSize: '.75rem', color: 'var(--text-muted)' }}>
-                  Posted {fmtDateMed(listing.created_at)}
+                  {t('market.detail.posted', { date: fmt.date(listing.created_at) })}
                   {listing.view_count > 0 && (
                     <span className="ms-2 tnum">
                       <i className="fas fa-eye me-1" aria-hidden="true" />
-                      {listing.view_count} view{listing.view_count !== 1 ? 's' : ''}
+                      {t('market.card.views', { count: listing.view_count, n: fmt.number(listing.view_count) })}
                     </span>
                   )}
                 </span>
@@ -923,10 +919,10 @@ function ListingDetailModal({
           <div className="modal-footer" style={{ gap: 8 }}>
             {/* The whole point of a shared friend graph: hand someone the item. */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', flex: '0 0 auto', gap: 2 }}>
-              <span style={{ fontSize: '.68rem', color: 'var(--text-muted)', lineHeight: 1.3 }}>Share this listing</span>
+              <span style={{ fontSize: '.68rem', color: 'var(--text-muted)', lineHeight: 1.3 }}>{t('market.detail.shareListing')}</span>
               <button className="market-card__btn"
                 onClick={() => onCopyLink(shareUrl)}>
-                <i className="fas fa-link" aria-hidden="true" />Copy link
+                <i className="fas fa-link" aria-hidden="true" />{t('common.copyLink')}
               </button>
             </div>
 
@@ -939,7 +935,7 @@ function ListingDetailModal({
                         <button className="market-card__btn" style={{ flex: 1 }}
                           onClick={() => { onUnreserve(listing); onClose() }}>
                           <i className="fas fa-rotate-left" aria-hidden="true" />
-                          Unreserve
+                          {t('market.card.unreserve')}
                         </button>
                       )
                     ) : (
@@ -947,59 +943,59 @@ function ListingDetailModal({
                         <button className="market-card__btn" style={{ flex: 1 }}
                           onClick={() => { onReserve(listing); onClose() }}>
                           <i className="fas fa-hourglass-half" aria-hidden="true" />
-                          Mark Reserved
+                          {t('market.card.markReserved')}
                         </button>
                       )
                     ))}
                     {!isPaused && (
                       <button className="market-card__btn" style={{ flex: 1 }}
                         onClick={() => { onSold(listing.id); onClose() }}>
-                        <i className="fas fa-check-circle" aria-hidden="true" />Mark Sold
+                        <i className="fas fa-check-circle" aria-hidden="true" />{t('market.card.markSold')}
                       </button>
                     )}
                     {isPaused ? (
                       onUnpause && (
                         <button className="market-card__btn" style={{ flex: 1 }}
                           onClick={() => onUnpause(listing)}>
-                          <i className="fas fa-eye" aria-hidden="true" />Relist
+                          <i className="fas fa-eye" aria-hidden="true" />{t('market.card.relist')}
                         </button>
                       )
                     ) : (
                       onPause && !isReserved && (
                         <button className="market-card__btn" style={{ flex: 1 }}
                           onClick={() => onPause(listing)}>
-                          <i className="fas fa-eye-slash" aria-hidden="true" />Pause listing
+                          <i className="fas fa-eye-slash" aria-hidden="true" />{t('market.card.pause')}
                         </button>
                       )
                     )}
                     <button className="market-card__btn market-card__btn--edit" style={{ flex: 1 }}
                       onClick={() => { onEdit(listing); onClose() }}>
-                      <i className="fas fa-pen" aria-hidden="true" />Edit
+                      <i className="fas fa-pen" aria-hidden="true" />{t('common.edit')}
                     </button>
                   </>
                 )}
                 {isSold && (
                   <button className="market-card__btn market-card__btn--restore" style={{ flex: 1 }}
                     onClick={() => { onRestore(listing.id); onClose() }}>
-                    <i className="fas fa-undo" aria-hidden="true" />Restore
+                    <i className="fas fa-undo" aria-hidden="true" />{t('market.card.restore')}
                   </button>
                 )}
                 <button className="market-card__btn market-card__btn--danger" style={{ flex: 1 }}
                   onClick={() => onDelete(listing)}>
-                  <i className="fas fa-trash" aria-hidden="true" />Delete
+                  <i className="fas fa-trash" aria-hidden="true" />{t('common.delete')}
                 </button>
               </div>
             ) : !isSold ? (
               <div style={{ display: 'flex', gap: 8, flex: 1, flexWrap: 'wrap' }}>
                 {isReserved && (
                   <span className="badge-pill badge-pill--warn" style={{ flex: 1, justifyContent: 'center' }}>
-                    {reservedLabel(listing, currentUser)}
+                    {reservedLabel(t, listing, currentUser)}
                   </span>
                 )}
                 <button className="market-card__btn market-card__btn--reach" style={{ flex: 1 }}
                   onClick={() => onReachOut(listing)}>
                   <i className="fas fa-comment-dots" aria-hidden="true" />
-                  Message Seller
+                  {t('market.card.messageSeller')}
                 </button>
               </div>
             ) : null}
@@ -1015,14 +1011,18 @@ function ListingDetailModal({
    callback stubbed to () => {}, so it rendered a grid of buttons that looked
    live and did nothing. */
 function ListingFunnel({ funnel }) {
+  const { t, fmt } = useI18n()
   return (
     <div className="market-card__funnel">
-      {funnel ? `${funnel.impressions} 次浏览 · ${funnel.clicks} 次点开 · ${funnel.contacts} 次联系` : '—'}
+      {funnel ? ['impressions', 'clicks', 'contacts'].map(metric =>
+        t(`market.funnel.${metric}`, { count: funnel[metric], n: fmt.number(funnel[metric]) })
+      ).join(' · ') : '—'}
     </div>
   )
 }
 
 function SellerListingCard({ listing, categoryLabel, onOpen, funnel }) {
+  const { t } = useI18n()
   const firstImg = listing.images?.[0]?.url
   const cat = categoryLabel(listing.category)
   return (
@@ -1031,7 +1031,7 @@ function SellerListingCard({ listing, categoryLabel, onOpen, funnel }) {
         type="button"
         className="market-card__open"
         onClick={onOpen}
-        aria-label={`Open listing: ${listing.title}${listing.status === 'sold' ? ' — sold' : ''}`}
+        aria-label={t('market.card.open', { title: listing.title, status: listing.status === 'sold' ? ` — ${enumLabel(t, 'status', 'sold')}` : '' })}
       >
         <span className={`market-card__img${listing.status === 'sold' ? ' market-card__img--sold' : ''}`}>
           <ListingCover src={firstImg} sold={listing.status === 'sold'} />
@@ -1040,10 +1040,10 @@ function SellerListingCard({ listing, categoryLabel, onOpen, funnel }) {
       </button>
       <div className="market-card__meta">
         <span className="market-card__category">{cat.label}</span>
-        {listing.status === 'sold' && <span className="market-card__sold-badge">Sold</span>}
-        {listing.status === 'paused' && <span className="market-card__paused-badge">Paused</span>}
+        {listing.status === 'sold' && <span className="market-card__sold-badge">{enumLabel(t, 'status', 'sold')}</span>}
+        {listing.status === 'paused' && <span className="market-card__paused-badge">{enumLabel(t, 'status', 'paused')}</span>}
         {listing.status === 'reserved' && (
-          <span className="badge-pill badge-pill--warn">{reservedLabel(listing, null)}</span>
+          <span className="badge-pill badge-pill--warn">{reservedLabel(t, listing, null)}</span>
         )}
       </div>
       <div className="market-card__price mb-1">
@@ -1055,6 +1055,7 @@ function SellerListingCard({ listing, categoryLabel, onOpen, funnel }) {
 }
 
 function SellerModal({ seller, listings, loading, funnels, categoryLabel, onClose, onReachOut, onOpenListing, onViewProfile }) {
+  const { t, fmt } = useI18n()
   return (
     <Modal onClose={onClose} title={seller.display_name || seller.username} size="modal-lg">
       {({ titleId }) => (
@@ -1071,16 +1072,16 @@ function SellerModal({ seller, listings, loading, funnels, categoryLabel, onClos
                     onClick={() => onViewProfile(seller.username)}
                     style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'var(--accent-text)', cursor: 'pointer' }}
                   >
-                    View Profile →
+                    {t('market.seller.viewProfile')}
                   </button>
                 </div>
               </div>
               <AddFriendButton key={seller.username} username={seller.username} />
               <button className="btn btn-sm btn-primary ms-2" onClick={() => onReachOut(null)}>
-                <i className="fas fa-comment-dots me-1" aria-hidden="true" />Message
+                <i className="fas fa-comment-dots me-1" aria-hidden="true" />{t('common.message')}
               </button>
             </div>
-            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
           </div>
 
           <div className="modal-body">
@@ -1090,12 +1091,12 @@ function SellerModal({ seller, listings, loading, funnels, categoryLabel, onClos
               <>
                 <p className="small mb-3" style={{ color: 'var(--text-muted)' }}>
                   <i className="fas fa-store me-1" aria-hidden="true" />
-                  {listings.length} active listing{listings.length !== 1 ? 's' : ''}
+                  {t('market.seller.activeListings', { count: listings.length, n: fmt.number(listings.length) })}
                 </p>
                 {listings.length === 0 ? (
                   <div className="text-center py-4" style={{ color: 'var(--text-muted)' }}>
                     <i className="fas fa-box-open fa-2x mb-2 d-block opacity-25" aria-hidden="true" />
-                    No active listings.
+                    {t('market.seller.empty')}
                   </div>
                 ) : (
                   <div className="row row-cols-2 row-cols-sm-3 g-2">
@@ -1237,7 +1238,7 @@ function pdfConditionLabel(t, l) {
 }
 
 function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, generatedTime, categoryLabel }) {
-  const { t } = useI18n()
+  const { t, fmt } = useI18n()
   const first = pageIndex === 0
   return (
     <div className="pdf-sheet" data-page={pageIndex + 1}>
@@ -1262,7 +1263,7 @@ function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, g
           const seller = l.seller_display || l.seller_username || ''
           const pickup = l.pickup_available ?? ['pickup', 'both'].includes(l.delivery_type)
           const delivery = l.delivery_available ?? ['delivery', 'both'].includes(l.delivery_type)
-          const fee = (l.delivery_fee != null && l.delivery_fee > 0) ? money(l.delivery_fee) : null
+          const fee = (l.delivery_fee != null && l.delivery_fee > 0) ? fmt.money(l.delivery_fee) : null
           const listed = l.created_at ? new Date(l.created_at) : null
           return (
             <article key={l.id} className="pdf-item">
@@ -1287,9 +1288,9 @@ function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, g
                 <h2 className="pdf-item__title">{l.title}</h2>
 
                 <div className="pdf-item__price">
-                  {money(l.price)}
+                  {fmt.money(l.price)}
                   {l.original_price && l.original_price > l.price && (
-                    <span className="pdf-item__was">{money(l.original_price)}</span>
+                    <span className="pdf-item__was">{fmt.money(l.original_price)}</span>
                   )}
                 </div>
 
@@ -1323,6 +1324,7 @@ function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, g
 }
 
 function ExportModal({ listings, categoryLabel, onClose, showToast }) {
+  const { fmt } = useI18n()
   const { withLoading } = useLoading()
   const exportRef = useRef(null)
   const sheetsRef = useRef(null)
@@ -1592,10 +1594,10 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
                           {l.title}
                         </div>
                         <div style={{ color: '#a5321f', fontWeight: 700, fontSize: 16 }}>
-                          {money(l.price)}
+                          {fmt.money(l.price)}
                           {l.original_price && l.original_price > l.price && (
                             <span style={{ color: '#666', textDecoration: 'line-through', fontWeight: 400, fontSize: 12, marginLeft: 6 }}>
-                              {money(l.original_price)}
+                              {fmt.money(l.original_price)}
                             </span>
                           )}
                         </div>
@@ -1608,7 +1610,7 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
                               const p = l.pickup_available   ?? ['pickup','both'].includes(l.delivery_type)
                               const d = l.delivery_available ?? ['delivery','both'].includes(l.delivery_type)
                               const fee = (l.delivery_fee != null && l.delivery_fee > 0)
-                                ? ` ${money(l.delivery_fee)}` : ''
+                                ? ` ${fmt.money(l.delivery_fee)}` : ''
                               const parts = []
                               if (p) parts.push('Pickup')
                               if (d) parts.push(`Delivery${fee || ' free'}`)
@@ -1675,20 +1677,21 @@ function detailSearchFor(tab, qs) {
 
 // ── First-use Onboarding Guide ───────────────────────────────────────────────
 function OnboardingModal({ onClose }) {
+  const { t, fmt } = useI18n()
   const steps = [
-    { icon: 'fa-store',        title: 'Browse listings',    desc: 'Find items from people in your circle.' },
-    { icon: 'fa-comment-dots', title: 'Contact the seller',  desc: 'Tap "Message Seller" to chat and ask questions.' },
-    { icon: 'fa-handshake',    title: 'Meet up',             desc: 'Agree on a pickup spot or arrange delivery.' },
+    { icon: 'fa-store',        title: t('market.browse.stepBrowse'),    desc: t('market.browse.stepBrowseHint') },
+    { icon: 'fa-comment-dots', title: t('market.browse.stepContact'),  desc: t('market.browse.stepContactHint') },
+    { icon: 'fa-handshake',    title: t('market.browse.stepMeet'),             desc: t('market.browse.stepMeetHint') },
   ]
   return (
-    <Modal onClose={onClose} title="How Market works" size="modal-sm">
+    <Modal onClose={onClose} title={t('market.browse.howTitle')} size="modal-sm">
       {({ titleId }) => (
         <>
           <div className="modal-header">
             <h5 className="modal-title fw-semibold" id={titleId}>
-              <i className="fas fa-circle-info me-2" aria-hidden="true" />How Market works
+              <i className="fas fa-circle-info me-2" aria-hidden="true" />{t('market.browse.howTitle')}
             </h5>
-            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
           </div>
           <div className="modal-body py-3">
             <ol className="list-unstyled mb-0" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -1700,7 +1703,7 @@ function OnboardingModal({ onClose }) {
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     color: 'var(--accent-text)', fontWeight: 700, fontSize: '.9rem',
                   }}>
-                    {i + 1}
+                    {fmt.number(i + 1)}
                   </span>
                   <div>
                     <div style={{ fontWeight: 600, fontSize: '.95rem' }}>
@@ -1713,7 +1716,7 @@ function OnboardingModal({ onClose }) {
             </ol>
           </div>
           <div className="modal-footer">
-            <button className="btn btn-primary w-100" onClick={onClose}>Got it, let's browse!</button>
+            <button className="btn btn-primary w-100" onClick={onClose}>{t('market.browse.startBrowsing')}</button>
           </div>
         </>
       )}
@@ -1722,7 +1725,8 @@ function OnboardingModal({ onClose }) {
 }
 
 export default function Market() {
-  const { t, lang } = useI18n()
+  usePageTitle('nav.market')
+  const { t, lang, fmt } = useI18n()
   const { withLoading } = useLoading()
   const { user }   = useAuth()
   const isAdmin    = user ? ['horizon', 'admin'].includes(user.role) : false
@@ -1909,7 +1913,7 @@ export default function Market() {
     }
     // A failed fetch used to fall through to "No listings yet. Be the first to
     // post!", making an outage look like an empty market.
-    else showToast(listRes.error || 'Could not load listings.', 'danger')
+    else showToast(t('market.browse.loadFailed'), 'danger')
 
     setLoading(false)
   }
@@ -1928,7 +1932,7 @@ export default function Market() {
       setBrowseHasMore(!!d.has_more)
       setBrowseTotal(typeof d.total === 'number' ? d.total : browseTotal)
     } else {
-      showToast(d.error || 'Could not load more listings.', 'danger')
+      showToast(t('market.browse.loadMoreFailed'), 'danger')
     }
     setBrowseLoadingMore(false)
   }
@@ -1945,7 +1949,7 @@ export default function Market() {
       const currentIds = new Set(d.listings.map(l => l.id))
       setSelectedIds(prev => new Set([...prev].filter(id => currentIds.has(id))))
     }
-    else showToast(d.error || 'Could not load your listings.', 'danger')
+    else showToast(t('market.browse.loadMineFailed'), 'danger')
     setLoading(false)
   }
 
@@ -1978,9 +1982,9 @@ export default function Market() {
         setListings(prev => prev.map(l => l.id === listingId ? { ...l, view_count: d.listing.view_count } : l))
         setMy(prev => prev.map(l => l.id === listingId ? { ...l, view_count: d.listing.view_count } : l))
       } else if (d.status === 404) {
-        setDetailListing({ id: listingId, title: 'Listing unavailable', status: 'removed' })
+        setDetailListing({ id: listingId, status: 'removed' })
       } else {
-        showToast(d.error || 'Could not load this listing.', 'danger')
+        showToast(t('market.browse.loadDetailFailed'), 'danger')
         navigate(`/market${location.search}`, { replace: true })
       }
     })()
@@ -2032,7 +2036,7 @@ export default function Market() {
   async function handleCopyLink(url) {
     try {
       await navigator.clipboard.writeText(url)
-      showToast('Link copied — paste it anywhere.')
+      showToast(t('market.detail.linkCopied'))
     } catch {
       showToast(url, 'info')
     }
@@ -2588,14 +2592,14 @@ export default function Market() {
       )}
 
       <div className="mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
-        <h1 className="page-title mb-0">Market</h1>
+        <h1 className="page-title mb-0">{t('nav.market')}</h1>
         <button
           type="button"
           className="btn btn-link btn-sm p-0"
           style={{ color: 'var(--text-muted)', fontSize: '.82rem', textDecoration: 'none' }}
           onClick={() => setShowOnboarding(true)}
         >
-          <i className="fas fa-circle-info me-1" aria-hidden="true" />How it works
+          <i className="fas fa-circle-info me-1" aria-hidden="true" />{t('market.browse.howItWorks')}
         </button>
       </div>
       {showOnboarding && <OnboardingModal onClose={dismissOnboarding} />}
@@ -2614,20 +2618,20 @@ export default function Market() {
           }}
           role="status"
         >
-          <span style={{ fontWeight: 500 }}>Sign in to buy or sell</span>
+          <span style={{ fontWeight: 500 }}>{t('market.browse.guestBanner')}</span>
           <Link to="/login" className="btn btn-outline-primary btn-sm" style={{ padding: '.2rem .75rem' }}>
-            Sign in
+            {t('auth.signIn')}
           </Link>
         </div>
       )}
 
       <div className="radio-inputs radio-inputs--scroll mb-4">
         {([
-          { key: 'browse',     label: 'Browse' },
-          { key: 'wanted',     label: 'Wanted' },
-          user && { key: 'create',     label: 'Post Item' },
-          user && { key: 'mylistings', label: 'My Listings', badge: (() => { const ids = new Set(pendingReviews.map(d => d.id)); if (reviewDeal && !ids.has(reviewDeal.id)) ids.add(reviewDeal.id); return ids.size || null })() },
-          user && { key: 'meetup',     label: 'Meetup' },
+          { key: 'browse',     label: t('market.browse.tabs.browse') },
+          { key: 'wanted',     label: t('market.browse.tabs.wanted') },
+          user && { key: 'create',     label: t('market.browse.tabs.post') },
+          user && { key: 'mylistings', label: t('market.browse.tabs.myListings'), badge: (() => { const ids = new Set(pendingReviews.map(d => d.id)); if (reviewDeal && !ids.has(reviewDeal.id)) ids.add(reviewDeal.id); return ids.size || null })() },
+          user && { key: 'meetup',     label: t('market.browse.tabs.meetup') },
         ].filter(Boolean)).map(t => (
           <label className="radio" key={t.key}>
             <input
@@ -2638,7 +2642,7 @@ export default function Market() {
             />
             <span className="name">
               {t.label}
-              {t.badge ? <span className="badge rounded-pill ms-1" style={{ background: '#c0392b', color: '#fff', fontSize: '.7rem', verticalAlign: 'middle' }}>{t.badge}</span> : null}
+              {t.badge ? <span className="badge rounded-pill ms-1" style={{ background: '#c0392b', color: '#fff', fontSize: '.7rem', verticalAlign: 'middle' }}>{fmt.number(t.badge)}</span> : null}
             </span>
           </label>
         ))}
@@ -2657,12 +2661,12 @@ export default function Market() {
           {tab === 'browse' && (
             <div className="mb-4">
               <div className="search mb-3">
-                <label className="visually-hidden" htmlFor="market-search">Search listings</label>
+                <label className="visually-hidden" htmlFor="market-search">{t('market.browse.searchLabel')}</label>
                 <input
                   id="market-search"
                   className="search__input"
                   type="search"
-                  placeholder="Search listings…"
+                  placeholder={t('market.browse.searchPlaceholder')}
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                 />
@@ -2670,16 +2674,16 @@ export default function Market() {
                   <i className="fas fa-search" aria-hidden="true" />
                 </span>
                 {searchQuery && (
-                  <button className="search__clear" onClick={() => setSearchQuery('')} aria-label="Clear search">
+                  <button className="search__clear" onClick={() => setSearchQuery('')} aria-label={t('market.browse.clearSearch')}>
                     <i className="fas fa-times" aria-hidden="true" />
                   </button>
                 )}
               </div>
 
               <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }} className="market-filter-scroll mb-2">
-                <div className="d-flex gap-2 align-items-center" style={{ width: 'max-content', paddingBottom: 2 }}
-                     role="group" aria-label="Filter by category">
-                  <span className="small me-1" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>Category</span>
+                <div className="d-flex gap-2 align-items-center" style={{ flexWrap: 'wrap', paddingBottom: 2 }}
+                     role="group" aria-label={t('market.browse.filterCategory')}>
+                  <span className="small me-1" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>{t('market.browse.category')}</span>
                   {categories.map(cat => {
                     const active = categoryFilter.has(cat.slug)
                     return (
@@ -2699,9 +2703,9 @@ export default function Market() {
               </div>
 
               <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }} className="market-filter-scroll">
-                <div className="market-filter-chips market-filter-chips--wrap d-flex gap-2 align-items-center" style={{ width: 'max-content', paddingBottom: 4 }}
-                     role="group" aria-label="Filter by delivery">
-                  <span className="small me-1" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>Delivery</span>
+                <div className="market-filter-chips market-filter-chips--wrap d-flex gap-2 align-items-center" style={{ flexWrap: 'wrap', paddingBottom: 4 }}
+                     role="group" aria-label={t('market.browse.filterDelivery')}>
+                  <span className="small me-1" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>{t('market.browse.delivery')}</span>
                   {DELIVERY_CODES.map(code => {
                     const active = deliveryFilter.has(code)
                     return (
@@ -2724,7 +2728,7 @@ export default function Market() {
                     style={{ borderRadius: 20, whiteSpace: 'nowrap' }}
                   >
                     <i className="fas fa-sparkles me-1" aria-hidden="true" />
-                    全新
+                    {enumLabel(t, 'condition', 'new')}
                   </button>
                   {/* 新品: items posted within 7 days of the single newest
                       listing on the page. A moving window instead of a
@@ -2738,7 +2742,7 @@ export default function Market() {
                     style={{ borderRadius: 20, whiteSpace: 'nowrap' }}
                   >
                     <i className="fas fa-bolt me-1" aria-hidden="true" />
-                    Just listed
+                    {t('market.browse.justListed')}
                   </button>
                 </div>
               </div>
@@ -2746,28 +2750,29 @@ export default function Market() {
               {hasActiveFilters && !loading && (
                 <div className="d-flex align-items-center gap-2 mt-2 flex-wrap">
                   <span className="small" style={{ color: 'var(--text-muted)' }}>
-                    {filteredBrowse.length} result{filteredBrowse.length !== 1 ? 's' : ''}
+                    {t('market.browse.results', { count: filteredBrowse.length, n: fmt.number(filteredBrowse.length) })}
                     {browseHasMore && listings.length > 0
-                      ? ` of ${listings.length} loaded${browseTotal != null ? ` · ${browseTotal} total` : ''}`
+                      ? t('market.browse.loaded', { count: listings.length, n: fmt.number(listings.length) }) +
+                        (browseTotal != null ? t('market.browse.total', { count: browseTotal, n: fmt.number(browseTotal) }) : '')
                       : ''}
                   </span>
                   {[...categoryFilter].map(slug => (
                     <button key={slug} className="badge-pill" style={{ border: 'none', cursor: 'pointer' }}
                             onClick={() => toggleIn(categoryFilter, slug, 'cat')}>
                       {categoryLabel(slug).label} <i className="fas fa-times" aria-hidden="true" />
-                      <span className="visually-hidden">Remove filter</span>
+                      <span className="visually-hidden">{t('market.browse.removeFilter')}</span>
                     </button>
                   ))}
                   {[...deliveryFilter].map(v => (
                     <button key={v} className="badge-pill badge-pill--info" style={{ border: 'none', cursor: 'pointer' }}
                             onClick={() => toggleIn(deliveryFilter, v, 'del')}>
                       {enumLabel(t, 'delivery', v)} <i className="fas fa-times" aria-hidden="true" />
-                      <span className="visually-hidden">Remove filter</span>
+                      <span className="visually-hidden">{t('market.browse.removeFilter')}</span>
                     </button>
                   ))}
                   <button className="btn btn-link btn-sm p-0" onClick={clearAllFilters}
                           style={{ color: 'var(--text-muted)' }}>
-                    Clear all
+                    {t('market.browse.clearAll')}
                   </button>
                 </div>
               )}
@@ -2951,18 +2956,18 @@ export default function Market() {
               <i className="fas fa-box-open fa-3x mb-3" aria-hidden="true" />
               {tab === 'browse' && hasActiveFilters ? (
                 <>
-                  <p>No listings match your search.</p>
+                  <p>{t('market.empty.noMatches')}</p>
                   <button className="btn btn-outline-secondary btn-sm" onClick={clearAllFilters}>
-                    Clear filters
+                    {t('market.empty.clearFilters')}
                   </button>
                 </>
               ) : (
                 <>
                   <p>{tab === 'mylistings'
-                    ? "You haven't posted anything yet."
-                    : 'Nothing up for grabs right now.'}</p>
+                    ? t('market.empty.mine')
+                    : t('market.empty.browse')}</p>
                   <button className="btn btn-primary" onClick={() => setTab('create')}>
-                    Post a Listing
+                    {t('market.empty.postListing')}
                   </button>
                 </>
               )}
@@ -3022,13 +3027,13 @@ export default function Market() {
                 <button type="button" className="btn btn-outline-secondary"
                         onClick={loadMoreBrowse} disabled={browseLoadingMore}>
                   {browseLoadingMore
-                    ? (<><i className="fas fa-spinner fa-spin me-2" aria-hidden="true" />Loading…</>)
-                    : (<>Load more{browseTotal != null ? ` · ${listings.length}/${browseTotal}` : ''}</>)}
+                    ? (<><i className="fas fa-spinner fa-spin me-2" aria-hidden="true" />{t('common.loading')}</>)
+                    : (<>{t('market.browse.loadMore')}{browseTotal != null ? ` · ${fmt.number(listings.length)}/${fmt.number(browseTotal)}` : ''}</>)}
                 </button>
               ) : (
                 listings.length > BROWSE_PAGE_SIZE && (
                   <span className="small" style={{ color: 'var(--text-muted)' }}>
-                    End of listings{browseTotal != null ? ` · ${browseTotal} total` : ''}
+                    {t('market.browse.end')}{browseTotal != null ? t('market.browse.total', { count: browseTotal, n: fmt.number(browseTotal) }) : ''}
                   </span>
                 )
               )}
