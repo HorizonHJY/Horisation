@@ -2529,3 +2529,11 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 测试：前端 11 项（en/zh 键集相等、占位符一致、缺失 key 失败、调用对账、CJK 棘轮 969）；后端 profile 16 项、xp 12 项通过；`npm run build` 通过；CI 在 build 前执行 `npm test`。
 - 页面正文（Market/Friends/Profile/Groups 等）本期未迁移，留待后续分期。
 - 热修：线上登录后空屏（`ReferenceError: t is not defined`）。根因是 `LangSwitch` 在 `canSwitch` 为真时使用 `t('shell.switchLanguage')` 但未从 `useI18n()` 解构 `t`；只有 horizon 能看到切换按钮，所以只有 horizon 页面崩。补上绑定后重新部署。
+
+## 2026-12-07 Market i18n PR-A：枚举、复数、评价标签 code 化
+- 新增 `i18n/dict.js` 复数选择（`Intl.PluralRules`，英文 one/other，中文单键）；`pick()` 与 `lib/marketEnums.js` 统一按语言取分类名。
+- 分类、成色、配送、商品状态、约见状态、求购成色、货架槽位、评价标签全部按 code 取文案；退役 `Label` 双行与 `.cat-chip__zh`，界面只显示当前语言。
+- 评价标签改存 `onTime / asDescribed / friendly / wellPacked`；写入兼容旧中文并归一，读取两处路径都映射，旧记录不丢。
+- 分类创建/修改要求 `label_zh`，缺失 400 `LABEL_ZH_REQUIRED`；后台表单同步前端校验。
+- CI：`scripts/i18n-budget.json` 改为按文件棘轮（default 0），已迁组件加英文裸串 lint；新增枚举完整性、复数、评价标签、分类校验测试。
+- 验证：前端 19 项、后端 52 项通过，build 通过；Market 页面正文留待 PR-B。
