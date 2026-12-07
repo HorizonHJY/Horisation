@@ -26,6 +26,8 @@
     "pages/Groups.jsx": 32,
     "pages/Home.jsx": 1,
     "pages/Market.jsx": 6,
+    "pages/MarketMeetups.jsx": 0,
+    "pages/MarketWanted.jsx": 0,
     "pages/Mbti.jsx": 24,
     "pages/Pet.jsx": 20,
     "pages/Profile.jsx": 11,

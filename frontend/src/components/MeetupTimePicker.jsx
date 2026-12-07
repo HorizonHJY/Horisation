@@ -27,8 +27,11 @@ export const defaultMeetupAt = (fromMs = Date.now()) => {
 const AT_FMT = new Intl.DateTimeFormat('en-US', {
   timeZone: APP_TZ, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
 })
-/** "Dec 8, 03:30 PM" in the circle's timezone (Chicago). */
-export const fmtMeetupAt = (at) => {
+/** The meetup instant in the circle's timezone (Chicago). With the
+ *  language formatter from useI18n() it reads "Dec 8, 15:30" in the chosen language;
+ *  without one (chat cards not yet migrated) it keeps "Dec 8, 03:30 PM". */
+export const fmtMeetupAt = (at, fmt) => {
+  if (fmt) return fmt.dayTime(at)
   try { return AT_FMT.format(new Date(at)) } catch { return at || '' }
 }
 

@@ -249,11 +249,11 @@ function EditModal({ listing, onClose, onSave, categories }) {
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (saving) return
-    if (!form.title.trim())       return setErr('Title is required.')
-    if (!form.description.trim()) return setErr('Description is required.')
-    if (!form.price || isNaN(form.price)) return setErr('Enter a valid price.')
+    if (!form.title.trim())       return setErr(t('market.form.errTitle'))
+    if (!form.description.trim()) return setErr(t('market.form.errDescription'))
+    if (!form.price || isNaN(form.price)) return setErr(t('market.form.errPrice'))
     if (!form.pickup_available && !form.delivery_available) {
-      return setErr('Pick at least one delivery option.')
+      return setErr(t('market.form.errDelivery'))
     }
     setSaving(true)
     await onSave(listing.id, {
@@ -271,41 +271,41 @@ function EditModal({ listing, onClose, onSave, categories }) {
   }
 
   return (
-    <Modal onClose={onClose} title="Edit Listing" scrollable={false}>
+    <Modal onClose={onClose} title={t('market.form.editTitle')} scrollable={false}>
       {({ titleId }) => (
         <form onSubmit={handleSubmit}>
           <div className="modal-header">
-            <h5 className="modal-title fw-semibold" id={titleId}>Edit Listing</h5>
-            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+            <h5 className="modal-title fw-semibold" id={titleId}>{t('market.form.editTitle')}</h5>
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
           </div>
           <div className="modal-body">
             {err && <div className="alert alert-danger py-2 small" role="alert">{err}</div>}
             <div className="mb-3">
-              <label className="form-label fw-medium" htmlFor="edit-title">Title</label>
+              <label className="form-label fw-medium" htmlFor="edit-title">{t('market.form.title')}</label>
               <input id="edit-title" className="form-control" maxLength={100} value={form.title}
                 onChange={e => setForm(f => ({ ...f, title: e.target.value }))} required />
             </div>
             <div className="mb-3">
-              <label className="form-label fw-medium" htmlFor="edit-desc">Description</label>
+              <label className="form-label fw-medium" htmlFor="edit-desc">{t('market.form.description')}</label>
               <textarea id="edit-desc" className="form-control" rows={3} value={form.description}
                 onChange={e => setForm(f => ({ ...f, description: e.target.value }))} required />
             </div>
             <div className="row g-2 mb-3">
               <div className="col-12 col-sm-6">
-                <label className="form-label fw-medium" htmlFor="edit-orig">Original Price ($)</label>
+                <label className="form-label fw-medium" htmlFor="edit-orig">{t('market.form.originalPrice')}</label>
                 <input id="edit-orig" type="number" className="form-control" min={0} step="0.01"
-                  placeholder="optional" value={form.original_price}
+                  placeholder={t('common.optional')} value={form.original_price}
                   onChange={e => setForm(f => ({ ...f, original_price: e.target.value }))} />
               </div>
               <div className="col-12 col-sm-6">
-                <label className="form-label fw-medium" htmlFor="edit-price">Selling Price ($)</label>
+                <label className="form-label fw-medium" htmlFor="edit-price">{t('market.form.sellingPrice')}</label>
                 <input id="edit-price" type="number" className="form-control" min={0} step="0.01"
                   value={form.price}
                   onChange={e => setForm(f => ({ ...f, price: e.target.value }))} required />
               </div>
             </div>
             <div className="mb-1">
-              <label className="form-label fw-medium" htmlFor="edit-cat">Category</label>
+              <label className="form-label fw-medium" htmlFor="edit-cat">{t('market.form.category')}</label>
               <select id="edit-cat" className="form-select" value={form.category}
                 onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
                 {categories.map(c => (
@@ -316,7 +316,7 @@ function EditModal({ listing, onClose, onSave, categories }) {
               </select>
             </div>
             <div className="mb-1 mt-3">
-              <label className="form-label fw-medium" htmlFor="edit-cond">Condition</label>
+              <label className="form-label fw-medium" htmlFor="edit-cond">{t('market.form.condition')}</label>
               <select id="edit-cond" className="form-select" value={form.condition}
                 onChange={e => setForm(f => ({ ...f, condition: e.target.value }))}>
                 {CONDITION_CODES.map(code => (
@@ -325,7 +325,7 @@ function EditModal({ listing, onClose, onSave, categories }) {
               </select>
             </div>
             <fieldset className="mt-3">
-              <legend className="form-label fw-medium">Delivery Options</legend>
+              <legend className="form-label fw-medium">{t('market.form.deliveryOptions')}</legend>
               <div className="d-flex gap-3 flex-wrap">
                 <div className="form-check" key="pickup">
                   <input className="form-check-input" type="checkbox"
@@ -350,7 +350,7 @@ function EditModal({ listing, onClose, onSave, categories }) {
               </div>
               {form.delivery_available && (
                 <div className="mt-2">
-                  <label className="form-label small" htmlFor="edit-fee">Delivery fee ($) — blank means free</label>
+                  <label className="form-label small" htmlFor="edit-fee">{t('market.form.deliveryFee')}</label>
                   <input id="edit-fee" type="number" className="form-control form-control-sm" min={0} step="0.01"
                     placeholder="0.00" value={form.delivery_fee}
                     onChange={e => setForm(f => ({ ...f, delivery_fee: e.target.value }))} />
@@ -359,10 +359,10 @@ function EditModal({ listing, onClose, onSave, categories }) {
             </fieldset>
           </div>
           <div className="modal-footer">
-            <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
+            <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
               {saving ? <span className="spinner-border spinner-border-sm me-1" /> : null}
-              Save Changes
+              {t('market.form.saveChanges')}
             </button>
           </div>
         </form>
@@ -1125,26 +1125,27 @@ function SellerModal({ seller, listings, loading, funnels, categoryLabel, onClos
 /* Marking a listing sold opens this picker first. Picking a buyer starts a
    two-sided deal both parties can rate; skipping keeps the old one-tap feel. */
 function BuyerPickerModal({ candidates, busy, onPick, onSkip, onClose, initial = null }) {
+  const { t } = useI18n()
   // Preselect the person the listing was reserved for; the seller can
   // still tap someone else or skip.
   const [picked, setPicked] = useState(initial)
   return (
-    <Modal onClose={busy ? () => {} : onClose} title="Who bought it?">
+    <Modal onClose={busy ? () => {} : onClose} title={t('market.mine.buyerTitle')}>
       {({ titleId }) => (
         <>
           <div className="modal-header">
             <h5 className="modal-title fw-semibold" id={titleId}>
-              <i className="fas fa-handshake me-2" aria-hidden="true" />Who bought it?
+              <i className="fas fa-handshake me-2" aria-hidden="true" />{t('market.mine.buyerTitle')}
             </h5>
-            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} disabled={busy} />
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} disabled={busy} />
           </div>
           <div className="modal-body">
             <p className="small mb-3" style={{ color: 'var(--text-muted)' }}>
-              Pick the buyer so you can both leave a review afterwards. You can skip this.
+              {t('market.mine.buyerIntro')}
             </p>
             {candidates.length === 0 && (
               <div className="text-center small py-3" style={{ color: 'var(--text-muted)' }}>
-                No recent chats to suggest. You can still mark it sold.
+                {t('market.mine.buyerNone')}
               </div>
             )}
             {candidates.length > 0 && (
@@ -1178,8 +1179,8 @@ function BuyerPickerModal({ candidates, busy, onPick, onSkip, onClose, initial =
                         </span>
                         {c.reason && (
                           <span className="d-block small" style={{ color: 'var(--text-muted)' }}>
-                            {c.reason === 'reserved' ? 'You reserved it for them'
-                              : c.reason === 'chat' ? 'Asked about this listing' : 'Friend'}
+                            {c.reason === 'reserved' ? t('market.mine.reasonReserved')
+                              : c.reason === 'chat' ? t('market.mine.reasonChat') : t('market.mine.reasonFriend')}
                           </span>
                         )}
                       </span>
@@ -1192,14 +1193,14 @@ function BuyerPickerModal({ candidates, busy, onPick, onSkip, onClose, initial =
           </div>
           <div className="modal-footer" style={{ gap: 8 }}>
             <button className="btn btn-outline-secondary" onClick={onSkip} disabled={busy}>
-              Skip
+              {t('common.skip')}
             </button>
             <button
               className="btn btn-primary"
               onClick={() => onPick(picked)}
               disabled={busy || !picked}
             >
-              {busy ? 'Saving…' : 'Confirm buyer'}
+              {busy ? t('common.saving') : t('market.mine.confirmBuyer')}
             </button>
           </div>
         </>
@@ -2065,17 +2066,17 @@ export default function Market() {
   // ── Create ──────────────────────────────────────────────────────────────────
   function validateForm() {
     const errs = {}
-    if (!form.title.trim())       errs.title = 'Give your item a title.'
-    if (!form.description.trim()) errs.description = 'Describe the condition so people know what to expect.'
+    if (!form.title.trim())       errs.title = t('market.form.errTitle')
+    if (!form.description.trim()) errs.description = t('market.form.errDescription')
     if (!form.price || isNaN(form.price) || Number(form.price) < 0) {
-      errs.price = 'Enter a price, using numbers only.'
+      errs.price = t('market.form.errPrice')
     } else if (form.original_price && Number(form.original_price) > 0 &&
                Number(form.original_price) <= Number(form.price)) {
       // Otherwise the strikethrough silently vanishes with no explanation.
-      errs.original_price = 'The original price should be higher than what you are asking.'
+      errs.original_price = t('market.form.errOriginalPrice')
     }
     if (!form.pickup_available && !form.delivery_available) {
-      errs.delivery = 'Pick at least one delivery option.'
+      errs.delivery = t('market.form.errDelivery')
     }
     return errs
   }
@@ -2088,7 +2089,7 @@ export default function Market() {
     if (autofilling) return
     const file = images[0]
     if (!file) {
-      setAutofillHint('Upload photos first.')
+      setAutofillHint(t('market.form.autofillNeedPhoto'))
       window.setTimeout(() => setAutofillHint(''), 4000)
       return
     }
@@ -2099,7 +2100,7 @@ export default function Market() {
       fd.append('image', file)
       const d = await api.upload('/api/market/autofill', fd)
       if (!d.ok) {
-        showToast(d.error || 'AI could not read this photo.', 'danger')
+        showToast(d.error || t('market.form.autofillFailed'), 'danger')
         return
       }
       const draft = d.draft || {}
@@ -2112,21 +2113,23 @@ export default function Market() {
         category:    draft.category    ? draft.category    : f.category,
       }))
       const parts = []
-      if (draft.title)       parts.push('title')
-      if (draft.description) parts.push('description')
-      if (draft.category)    parts.push('category')
+      if (draft.title)       parts.push(t('market.form.title'))
+      if (draft.description) parts.push(t('market.form.description'))
+      if (draft.category)    parts.push(t('market.form.category'))
       const low  = draft.price_hint_low
       const high = draft.price_hint_high
-      let msg = parts.length ? `AI filled: ${parts.join(', ')}.` : 'AI could not read this photo.'
+      let msg = parts.length
+        ? t('market.form.autofillFilled', { fields: parts.join(t('common.listSep')) })
+        : t('market.form.autofillFailed')
       if (low != null || high != null) {
         const range = (low != null && high != null && low !== high)
-          ? `$${low}–$${high}`
-          : `$${low ?? high}`
-        msg += ` Price hint ${range}.`
+          ? `${fmt.money(low)}–${fmt.money(high)}`
+          : fmt.money(low ?? high)
+        msg += t('market.form.priceHint', { range })
       }
       showToast(msg, parts.length ? 'success' : 'danger')
     } catch (_) {
-      showToast('Network blip — try again.', 'danger')
+      showToast(t('common.networkRetry'), 'danger')
     } finally {
       setAutofilling(false)
     }
@@ -2134,7 +2137,7 @@ export default function Market() {
 
   async function handleCreate(e) {
     e.preventDefault()
-    if (sub) return
+    if (submitting) return
     const errs = validateForm()
     setFieldErrors(errs)
 
@@ -2144,7 +2147,7 @@ export default function Market() {
       const first = errs.title ? titleRef : errs.description ? descRef : priceRef
       first.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       first.current?.focus({ preventScroll: true })
-      showToast('Check the highlighted field.', 'danger')
+      showToast(t('market.form.checkHighlighted'), 'danger')
       return
     }
 
@@ -2153,11 +2156,11 @@ export default function Market() {
     Object.entries(form).forEach(([k, v]) => fd.append(k, v))
     images.forEach(img => fd.append('images', img))
 
-    const d = await withLoading(api.upload('/api/market/listings', fd), { label: 'Posting listing…' })
+    const d = await withLoading(api.upload('/api/market/listings', fd), { label: t('market.form.postingLabel') })
     setSub(false)
 
     if (d.ok) {
-      showToast('Listing posted.')
+      showToast(t('market.form.posted'))
       setForm(EMPTY_FORM)
       setFieldErrors({})
       previews.forEach(url => URL.revokeObjectURL(url))
@@ -2169,7 +2172,7 @@ export default function Market() {
       setHighlightId(d.listing?.id || null)
       setTab('mylistings')
     } else {
-      showToast(d.error || 'Could not post the listing.', 'danger')
+      showToast(d.error || t('market.form.postFailed'), 'danger')
     }
   }
 
@@ -2217,49 +2220,49 @@ export default function Market() {
         })
         loadPendingReviews()
       } else {
-        showToast('Marked as sold.')
+        showToast(t('market.mine.markedSold'))
       }
     } else {
-      showToast(d.error || 'Could not update the listing.', 'danger')
+      showToast(d.error || t('market.mine.updateFailed'), 'danger')
     }
   }
 
   async function submitMarketReview(payload) {
-    if (!reviewDeal) return 'No deal'
+    if (!reviewDeal) return t('market.review.noDeal')
     const r = await api.post(`/api/market/deals/${reviewDeal.id}/review`, payload)
     if (r.ok) {
       setReviewDeal(null)
       loadPendingReviews()
       refreshPendingReviewsGlobal?.()
-      showToast('Review submitted.')
+      showToast(t('market.review.submitted'))
       return true
     }
-    return r.error || 'Could not submit the review.'
+    return r.error || t('market.review.submitFailed')
   }
 
   async function submitPendingReview(payload) {
-    if (!pendingRateFor) return 'No deal'
+    if (!pendingRateFor) return t('market.review.noDeal')
     const r = await api.post(`/api/market/deals/${pendingRateFor.id}/review`, payload)
     if (r.ok) {
       setPendingRateFor(null)
       loadPendingReviews()
       refreshPendingReviewsGlobal?.()
-      showToast('Review submitted.')
+      showToast(t('market.review.submitted'))
       return true
     }
-    return r.error || 'Could not submit the review.'
+    return r.error || t('market.review.submitFailed')
   }
 
   async function handleRestore(id) {
     const d = await api.post(`/api/market/listings/${id}/restore`)
-    if (d.ok) { showToast('Listing is active again.'); reloadAfterMutation() }
-    else showToast(d.error || 'Could not restore the listing.', 'danger')
+    if (d.ok) { showToast(t('market.mine.restored')); reloadAfterMutation() }
+    else showToast(d.error || t('market.mine.restoreFailed'), 'danger')
   }
 
   async function handleEditSave(id, fields) {
-    const d = await withLoading(api.put(`/api/market/listings/${id}`, fields), { label: 'Saving listing…' })
-    if (d.ok) { showToast('Listing updated.'); setEditListing(null); reloadAfterMutation() }
-    else showToast(d.error || 'Could not save your changes.', 'danger')
+    const d = await withLoading(api.put(`/api/market/listings/${id}`, fields), { label: t('market.form.savingLabel') })
+    if (d.ok) { showToast(t('market.form.updated')); setEditListing(null); reloadAfterMutation() }
+    else showToast(d.error || t('market.form.saveFailed'), 'danger')
   }
 
   async function confirmDelete() {
@@ -2269,25 +2272,25 @@ export default function Market() {
     setDeleting(false)
     setPendingDelete(null)
     if (d.ok) {
-      showToast('Listing deleted.')
+      showToast(t('market.mine.deleted'))
       if (listingId === pendingDelete.id) navigate(`/market${location.search}`, { replace: true })
       reloadAfterMutation()
     } else {
-      showToast(d.error || 'Could not delete the listing.', 'danger')
+      showToast(d.error || t('market.mine.deleteFailed'), 'danger')
     }
   }
 
   // ── Reserved toggle (seller-controlled) ─────────────────────────────────────
   async function reserveListing(listing) {
     const d = await api.put(`/api/market/listings/${listing.id}/reserve`)
-    if (d.ok) { showToast('Marked as reserved.'); reloadAfterMutation() }
-    else showToast(d.error || 'Could not reserve.', 'danger')
+    if (d.ok) { showToast(t('market.mine.reserved')); reloadAfterMutation() }
+    else showToast(d.error || t('market.mine.reserveFailed'), 'danger')
   }
 
   async function unreserveListing(listing) {
     const d = await api.put(`/api/market/listings/${listing.id}/unreserve`)
-    if (d.ok) { showToast('Reservation released.'); reloadAfterMutation() }
-    else showToast(d.error || 'Could not unreserve.', 'danger')
+    if (d.ok) { showToast(t('market.mine.unreserved')); reloadAfterMutation() }
+    else showToast(d.error || t('market.mine.unreserveFailed'), 'danger')
   }
 
   // ── Pause / relist (seller-controlled) ──────────────────────────────────────
@@ -2303,18 +2306,18 @@ export default function Market() {
     const d = await api.post(`/api/market/listings/${listing.id}/pause`)
     if (d.ok) {
       patchListingLocal(d.listing || { id: listing.id, status: 'paused' })
-      showToast('Listing paused — hidden from Browse until you relist it.')
+      showToast(t('market.mine.paused'))
       reloadAfterMutation()
-    } else showToast(d.error || 'Could not pause the listing.', 'danger')
+    } else showToast(d.error || t('market.mine.pauseFailed'), 'danger')
   }
 
   async function unpauseListing(listing) {
     const d = await api.post(`/api/market/listings/${listing.id}/unpause`)
     if (d.ok) {
       patchListingLocal(d.listing || { id: listing.id, status: 'active' })
-      showToast('Listing is live again.')
+      showToast(t('market.mine.relisted'))
       reloadAfterMutation()
-    } else showToast(d.error || 'Could not relist the listing.', 'danger')
+    } else showToast(d.error || t('market.mine.relistFailed'), 'danger')
   }
 
   // ── Multi-select + bulk actions (My Listings) ───────────────────────────────
@@ -2349,15 +2352,24 @@ export default function Market() {
     delete:  selectedListings.length,
   }), [selectedListings])
 
-  const STATUS_WORD = { reserved: 'reserved', sold: 'sold', paused: 'paused', active: 'active', not_found: 'not yours' }
-  function bulkSummary(verb, doneCount, skipped) {
-    const noun = doneCount === 1 ? 'listing' : 'listings'
-    let msg = `${verb} ${doneCount} ${noun}`
+  // Why a row was skipped, by the server's status word. Known listing
+  // statuses reuse the status enum; `not_found` means it is not ours.
+  function skipStatusLabel(status) {
+    if (status === 'not_found') return t('market.bulk.notYours')
+    if (LISTING_STATUS_CODES.includes(status) && status !== 'all') return enumLabel(t, 'status', status)
+    return t('market.bulk.other')
+  }
+  function bulkSummary(action, doneCount, skipped) {
+    const v = { count: doneCount, n: fmt.number(doneCount) }
+    let msg = action === 'pause'   ? t('market.bulk.paused', v)
+            : action === 'unpause' ? t('market.bulk.relisted', v)
+            :                        t('market.bulk.deleted', v)
     if (skipped.length) {
       const byStatus = {}
-      skipped.forEach(s => { const k = STATUS_WORD[s.status] || 'other'; byStatus[k] = (byStatus[k] || 0) + 1 })
-      const parts = Object.entries(byStatus).map(([k, n]) => (n > 1 ? `${n} ${k}` : k))
-      msg += `, ${skipped.length} skipped (${parts.join(', ')})`
+      skipped.forEach(s => { const k = s.status || 'other'; byStatus[k] = (byStatus[k] || 0) + 1 })
+      const parts = Object.entries(byStatus)
+        .map(([k, n]) => t('market.bulk.skipPart', { n: fmt.number(n), status: skipStatusLabel(k) }))
+      msg += t('market.bulk.skipped', { n: fmt.number(skipped.length), parts: parts.join(t('common.listSep')) })
     }
     return msg + '.'
   }
@@ -2366,12 +2378,12 @@ export default function Market() {
     const ids = selectedListings.map(l => l.id)
     if (!ids.length || bulkBusy) return
     setBulkBusy(action)
-    const label = { pause: 'Pausing listings…', unpause: 'Relisting listings…', delete: 'Deleting listings…' }[action]
+    const label = { pause: t('market.bulk.pausing'), unpause: t('market.bulk.relisting'), delete: t('market.bulk.deleting') }[action]
     const d = await withLoading(api.post('/api/market/listings/bulk', { action, ids }), { label })
     setBulkBusy(null)
     setPendingBulkDelete(false)
     if (d.error && !Array.isArray(d.ok)) {
-      showToast(d.error || 'Bulk action failed.', 'danger')
+      showToast(d.error || t('market.bulk.failed'), 'danger')
       return
     }
     const done    = Array.isArray(d.done) ? d.done : (Array.isArray(d.ok) ? d.ok : [])
@@ -2387,8 +2399,7 @@ export default function Market() {
       const rows = d.listings || done.map(id => ({ id, status: action === 'pause' ? 'paused' : 'active' }))
       rows.forEach(patchListingLocal)
     }
-    const verb = { pause: 'Paused', unpause: 'Relisted', delete: 'Deleted' }[action]
-    showToast(bulkSummary(verb, done.length, skipped), skipped.length && !done.length ? 'danger' : 'success')
+    showToast(bulkSummary(action, done.length, skipped), skipped.length && !done.length ? 'danger' : 'success')
     exitSelectMode()
     reloadAfterMutation()
   }
@@ -2548,10 +2559,10 @@ export default function Market() {
 
       {pendingDelete && (
         <ConfirmDialog
-          title="Delete this listing?"
+          title={t('market.mine.deleteTitle')}
           itemName={pendingDelete.title}
-          message="The listing and its photos are removed for good. This cannot be undone."
-          confirmLabel="Delete listing"
+          message={t('market.mine.deleteMessage')}
+          confirmLabel={t('market.mine.deleteConfirm')}
           busy={deleting}
           onConfirm={confirmDelete}
           onClose={() => setPendingDelete(null)}
@@ -2560,11 +2571,11 @@ export default function Market() {
 
       {pendingBulkDelete && (
         <ConfirmDialog
-          title={`Delete ${selectedListings.length} ${selectedListings.length === 1 ? 'listing' : 'listings'}?`}
+          title={t('market.bulk.deleteTitle', { count: selectedListings.length, n: fmt.number(selectedListings.length) })}
           itemName={selectedListings.slice(0, 3).map(l => l.title).join(' · ')
-            + (selectedListings.length > 3 ? ` · +${selectedListings.length - 3} more` : '')}
-          message="These listings and their photos are removed for good. This cannot be undone."
-          confirmLabel={`Delete ${selectedListings.length}`}
+            + (selectedListings.length > 3 ? t('market.bulk.more', { n: fmt.number(selectedListings.length - 3) }) : '')}
+          message={t('market.bulk.deleteMessage')}
+          confirmLabel={t('market.bulk.deleteConfirm', { n: fmt.number(selectedListings.length) })}
           busy={bulkBusy === 'delete'}
           onConfirm={() => runBulk('delete')}
           onClose={() => setPendingBulkDelete(false)}
@@ -2784,7 +2795,7 @@ export default function Market() {
             <div className="mb-3" style={{ border: '1px solid #d4c89a', borderRadius: 10, background: '#fdf8ec', padding: '1rem' }}>
               <div className="fw-semibold small mb-2">
                 <i className="fas fa-star me-1" style={{ color: '#d6a73a' }} aria-hidden="true" />
-                Deal done — leave a review for {reviewDeal.counterpart?.display_name || reviewDeal.counterpart?.username}
+                {t('market.review.dealDone', { name: reviewDeal.counterpart?.display_name || reviewDeal.counterpart?.username })}
                 {reviewDeal.listing_title && <span className="text-muted"> · {reviewDeal.listing_title}</span>}
               </div>
               <ReviewComposer
@@ -2801,7 +2812,7 @@ export default function Market() {
             <div className="mb-3 p-3" style={{ background: '#fbf6ec', border: '1px solid #e3d8be', borderRadius: 10 }}>
               <div className="fw-semibold small mb-2">
                 <i className="fas fa-pen-to-square me-1" aria-hidden="true" />
-                Pending {pendingReviews.length === 1 ? 'review' : 'reviews'}
+                {t('market.review.pendingTitle', { count: pendingReviews.length })}
               </div>
               {pendingRateFor ? (
                 <ReviewComposer
@@ -2816,12 +2827,12 @@ export default function Market() {
                     <span className="small" style={{ minWidth: 0, flex: 1 }}>
                       <i className="fas fa-box me-1 text-muted" aria-hidden="true" />
                       {d.listing_title || d.listing_id}
-                      <span className="text-muted ms-1">· {d.my_role === 'seller' ? 'you sold' : 'you bought'} · {d.other_display || d.other}</span>
+                      <span className="text-muted ms-1">· {d.my_role === 'seller' ? t('market.review.youSold') : t('market.review.youBought')} · {d.other_display || d.other}</span>
                     </span>
                     <button
                       className="btn btn-primary btn-sm"
                       onClick={() => setPendingRateFor(d)}
-                    >Review</button>
+                    >{t('market.review.review')}</button>
                   </div>
                 ))
               )}
@@ -2835,10 +2846,10 @@ export default function Market() {
                   <button type="button" className="market-mine-bar__text-btn"
                           onClick={() => setSelectedIds(new Set(mineVisible.map(l => l.id)))}
                           disabled={selectedListings.length === mineVisible.length}>
-                    <i className="fas fa-check-double me-1" aria-hidden="true" />Select all
+                    <i className="fas fa-check-double me-1" aria-hidden="true" />{t('common.selectAll')}
                   </button>
                   <button type="button" className="market-mine-bar__text-btn" onClick={exitSelectMode}>
-                    <i className="fas fa-times me-1" aria-hidden="true" />Cancel
+                    <i className="fas fa-times me-1" aria-hidden="true" />{t('common.cancel')}
                   </button>
                 </>
               ) : (
@@ -2848,23 +2859,23 @@ export default function Market() {
                           aria-haspopup="dialog" aria-expanded={mineFilterOpen}>
                     <i className="fas fa-sliders" aria-hidden="true" />
                     <span>{enumLabel(t, 'status', mineStatus)}</span>
-                    <span className="market-mine-bar__count tnum">{mineCounts[mineStatus]}</span>
+                    <span className="market-mine-bar__count tnum">{fmt.number(mineCounts[mineStatus])}</span>
                   </button>
                   <div className="market-mine-bar__actions">
-                    <button type="button" title="Select listings" aria-label="Select listings"
+                    <button type="button" title={t('market.mine.selectListings')} aria-label={t('market.mine.selectListings')}
                             onClick={() => setSelectMode(true)}>
                       <i className="fas fa-check-square" aria-hidden="true" />
-                      <span className="market-mine-bar__lbl">Select</span>
+                      <span className="market-mine-bar__lbl">{t('common.select')}</span>
                     </button>
-                    <button type="button" title="Share my page" aria-label="Share my page"
+                    <button type="button" title={t('market.mine.shareMyPage')} aria-label={t('market.mine.shareMyPage')}
                             onClick={() => handleCopyLink(`${window.location.origin}/u/${user.username}`)}>
                       <i className="fas fa-share-nodes" aria-hidden="true" />
-                      <span className="market-mine-bar__lbl">Share</span>
+                      <span className="market-mine-bar__lbl">{t('common.share')}</span>
                     </button>
-                    <button type="button" title="Export as image" aria-label="Export as image"
+                    <button type="button" title={t('market.mine.exportImage')} aria-label={t('market.mine.exportImage')}
                             onClick={() => setShowExport(true)}>
                       <i className="fas fa-download" aria-hidden="true" />
-                      <span className="market-mine-bar__lbl">Export</span>
+                      <span className="market-mine-bar__lbl">{t('market.mine.export')}</span>
                     </button>
                   </div>
                 </>
@@ -2874,12 +2885,12 @@ export default function Market() {
 
           {tab === 'mylistings' && mineFilterOpen && (
             <div className="mine-filter-backdrop" role="presentation" onClick={() => setMineFilterOpen(false)}>
-              <div className="mine-filter-sheet" role="dialog" aria-modal="true" aria-label="Filter my listings"
+              <div className="mine-filter-sheet" role="dialog" aria-modal="true" aria-label={t('market.mine.filterMy')}
                    ref={mineSheetRef} tabIndex={-1}
                    onClick={e => e.stopPropagation()}>
                 <div className="mine-filter-sheet__head">
-                  <span>Filter listings</span>
-                  <button type="button" aria-label="Close" onClick={() => setMineFilterOpen(false)}>
+                  <span>{t('market.mine.filterTitle')}</span>
+                  <button type="button" aria-label={t('common.close')} onClick={() => setMineFilterOpen(false)}>
                     <i className="fas fa-times" aria-hidden="true" />
                   </button>
                 </div>
@@ -2889,7 +2900,7 @@ export default function Market() {
                           aria-pressed={mineStatus === key}
                           onClick={() => { setMineStatus(key); setMineFilterOpen(false) }}>
                     <span>{enumLabel(t, 'status', key)}</span>
-                    <span className="tnum">{mineCounts[key]}</span>
+                    <span className="tnum">{fmt.number(mineCounts[key])}</span>
                     {mineStatus === key && <i className="fas fa-check" aria-hidden="true" />}
                   </button>
                 ))}
@@ -2902,34 +2913,34 @@ export default function Market() {
               when nothing in the selection qualifies; the note under them
               says why reserved / sold rows will be skipped. */}
           {tab === 'mylistings' && selectMode && (
-            <div className="market-bulk-bar" role="region" aria-label="Bulk actions">
+            <div className="market-bulk-bar" role="region" aria-label={t('market.bulk.aria')}>
               <span className="market-bulk-bar__count tnum">
-                {selectedListings.length} selected
+                {t('market.bulk.selected', { n: fmt.number(selectedListings.length) })}
               </span>
               <div className="market-bulk-bar__btns">
                 <button type="button" className="btn btn-outline-secondary btn-sm"
                         disabled={!bulkCounts.pause || !!bulkBusy}
                         onClick={() => runBulk('pause')}
-                        title={bulkCounts.pause ? `Pause ${bulkCounts.pause} active` : 'Only active listings can be paused'}>
+                        title={bulkCounts.pause ? t('market.bulk.pauseHint', { n: fmt.number(bulkCounts.pause) }) : t('market.bulk.onlyActive')}>
                   {bulkBusy === 'pause'
                     ? <i className="fas fa-spinner fa-spin me-1" aria-hidden="true" />
                     : <i className="fas fa-eye-slash me-1" aria-hidden="true" />}
-                  Pause selected{bulkCounts.pause ? ` (${bulkCounts.pause})` : ''}
+                  {t('market.bulk.pause')}{bulkCounts.pause ? ` (${fmt.number(bulkCounts.pause)})` : ''}
                 </button>
                 <button type="button" className="btn btn-outline-secondary btn-sm"
                         disabled={!bulkCounts.unpause || !!bulkBusy}
                         onClick={() => runBulk('unpause')}
-                        title={bulkCounts.unpause ? `Relist ${bulkCounts.unpause} paused` : 'Only paused listings can be relisted'}>
+                        title={bulkCounts.unpause ? t('market.bulk.relistHint', { n: fmt.number(bulkCounts.unpause) }) : t('market.bulk.onlyPaused')}>
                   {bulkBusy === 'unpause'
                     ? <i className="fas fa-spinner fa-spin me-1" aria-hidden="true" />
                     : <i className="fas fa-eye me-1" aria-hidden="true" />}
-                  Relist selected{bulkCounts.unpause ? ` (${bulkCounts.unpause})` : ''}
+                  {t('market.bulk.relist')}{bulkCounts.unpause ? ` (${fmt.number(bulkCounts.unpause)})` : ''}
                 </button>
                 <button type="button" className="btn btn-outline-danger btn-sm"
                         disabled={!bulkCounts.delete || !!bulkBusy}
                         onClick={() => setPendingBulkDelete(true)}>
                   <i className="fas fa-trash me-1" aria-hidden="true" />
-                  Delete selected{bulkCounts.delete ? ` (${bulkCounts.delete})` : ''}
+                  {t('market.bulk.delete')}{bulkCounts.delete ? ` (${fmt.number(bulkCounts.delete)})` : ''}
                 </button>
               </div>
               {(() => {
@@ -2937,12 +2948,12 @@ export default function Market() {
                 const sold     = selectedListings.filter(l => l.status === 'sold').length
                 if (!reserved && !sold) return null
                 const bits = []
-                if (reserved) bits.push(`${reserved} reserved (unreserve first to pause)`)
-                if (sold)     bits.push(`${sold} sold (restore first)`)
+                if (reserved) bits.push(t('market.bulk.skipReserved', { n: fmt.number(reserved) }))
+                if (sold)     bits.push(t('market.bulk.skipSold', { n: fmt.number(sold) }))
                 return (
                   <span className="market-bulk-bar__note">
                     <i className="fas fa-info-circle me-1" aria-hidden="true" />
-                    Pause / relist will skip: {bits.join('; ')}.
+                    {t('market.bulk.note', { bits: bits.join(t('market.bulk.noteSep')) })}
                   </span>
                 )
               })()}
@@ -3048,7 +3059,7 @@ export default function Market() {
             <div className="card">
               <div className="card-body p-4">
                 <h5 className="card-title mb-4 fw-semibold">
-                  <i className="fas fa-tag me-2 text-primary" aria-hidden="true" />Post a Listing
+                  <i className="fas fa-tag me-2 text-primary" aria-hidden="true" />{t('market.form.postTitle')}
                 </h5>
 
                 <form onSubmit={handleCreate} noValidate>
@@ -3060,7 +3071,7 @@ export default function Market() {
                     )}
                     <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
                       <label className="form-label fw-medium mb-0" htmlFor="new-title">
-                        Title <span className="text-danger" aria-hidden="true">*</span>
+                        {t('market.form.title')} <span className="text-danger" aria-hidden="true">*</span>
                       </label>
                       {/* Autofill reads the first uploaded photo. Stays enabled
                           without one so the click can explain what is missing. */}
@@ -3068,10 +3079,10 @@ export default function Market() {
                               className="btn btn-sm btn-outline-primary"
                               onClick={handleAutofill}
                               disabled={autofilling}
-                              title={images.length === 0 ? 'Upload a photo first, then this fills the form' : 'Fill title, description and category from the first photo'}>
+                              title={images.length === 0 ? t('market.form.autofillTitleNoPhoto') : t('market.form.autofillTitle')}>
                         {autofilling
-                          ? <><span className="spinner-border spinner-border-sm me-1" aria-hidden="true" />Reading…</>
-                          : <><i className="fas fa-wand-magic-sparkles me-1" aria-hidden="true" />Fill with AI</>}
+                          ? <><span className="spinner-border spinner-border-sm me-1" aria-hidden="true" />{t('market.form.autofillReading')}</>
+                          : <><i className="fas fa-wand-magic-sparkles me-1" aria-hidden="true" />{t('market.form.autofill')}</>}
                       </button>
                     </div>
                     <input
@@ -3083,7 +3094,7 @@ export default function Market() {
                       aria-required="true"
                       aria-invalid={fieldErrors.title ? 'true' : undefined}
                       aria-describedby={fieldErrors.title ? `${formErrId}-title` : undefined}
-                      placeholder="e.g. iPhone 13 128GB"
+                      placeholder={t('market.form.titlePlaceholder')}
                       value={form.title}
                       onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
                     />
@@ -3096,7 +3107,7 @@ export default function Market() {
 
                   <div className="mb-3">
                     <label className="form-label fw-medium" htmlFor="new-desc">
-                      Description <span className="text-danger" aria-hidden="true">*</span>
+                      {t('market.form.description')} <span className="text-danger" aria-hidden="true">*</span>
                     </label>
                     <textarea
                       id="new-desc"
@@ -3107,7 +3118,7 @@ export default function Market() {
                       aria-required="true"
                       aria-invalid={fieldErrors.description ? 'true' : undefined}
                       aria-describedby={fieldErrors.description ? `${formErrId}-desc` : undefined}
-                      placeholder="Condition, reason for selling, included accessories…"
+                      placeholder={t('market.form.descPlaceholder')}
                       value={form.description}
                       onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
                     />
@@ -3123,14 +3134,14 @@ export default function Market() {
                   <div className="row g-2 mb-3">
                     <div className="col-12 col-sm-6">
                       <label className="form-label fw-medium" htmlFor="new-orig">
-                        Original Price ($) <span style={{ color: 'var(--text-muted)' }} className="small">(optional)</span>
+                        {t('market.form.originalPrice')} <span style={{ color: 'var(--text-muted)' }} className="small">({t('common.optional')})</span>
                       </label>
                       <input
                         id="new-orig"
                         type="number" className="form-control" min={0} step="0.01"
                         aria-invalid={fieldErrors.original_price ? 'true' : undefined}
                         aria-describedby={fieldErrors.original_price ? `${formErrId}-orig` : undefined}
-                        placeholder="e.g. 500.00"
+                        placeholder={t('market.form.origPlaceholder')}
                         value={form.original_price}
                         onChange={e => setForm(f => ({ ...f, original_price: e.target.value }))}
                       />
@@ -3142,7 +3153,7 @@ export default function Market() {
                     </div>
                     <div className="col-12 col-sm-6">
                       <label className="form-label fw-medium" htmlFor="new-price">
-                        Selling Price ($) <span className="text-danger" aria-hidden="true">*</span>
+                        {t('market.form.sellingPrice')} <span className="text-danger" aria-hidden="true">*</span>
                       </label>
                       <input
                         id="new-price"
@@ -3165,8 +3176,8 @@ export default function Market() {
                   </div>
 
                   <div className="mb-3">
-                    <label className="form-label fw-medium">Category</label>
-                    <div className="cat-chips" role="radiogroup" aria-label="Category">
+                    <label className="form-label fw-medium" id={`${formErrId}-cat-label`}>{t('market.form.category')}</label>
+                    <div className="cat-chips" role="radiogroup" aria-labelledby={`${formErrId}-cat-label`}>
                       {categories.map(c => (
                         <button
                           key={c.slug}
@@ -3184,7 +3195,7 @@ export default function Market() {
                   </div>
 
                   <div className="mb-3">
-                    <label className="form-label fw-medium" htmlFor="new-cond">Condition</label>
+                    <label className="form-label fw-medium" htmlFor="new-cond">{t('market.form.condition')}</label>
                     <select id="new-cond" className="form-select" value={form.condition}
                       onChange={e => setForm(f => ({ ...f, condition: e.target.value }))}>
                       {CONDITION_CODES.map(code => (
@@ -3194,7 +3205,7 @@ export default function Market() {
                   </div>
 
                   <fieldset className="mb-3">
-                    <legend className="form-label fw-medium">Delivery Options</legend>
+                    <legend className="form-label fw-medium">{t('market.form.deliveryOptions')}</legend>
                     <div className="d-flex gap-3 flex-wrap">
                       <div className="form-check" key="pickup">
                         <input className="form-check-input" type="checkbox"
@@ -3224,7 +3235,7 @@ export default function Market() {
                     {form.delivery_available && (
                       <div className="mt-2">
                         <label className="form-label small" htmlFor="new-fee">
-                          Delivery fee ($) — leave blank if free
+                          {t('market.form.deliveryFee')}
                         </label>
                         <input id="new-fee" type="number" className="form-control" min={0} step="0.01"
                           placeholder="0.00"
@@ -3235,11 +3246,11 @@ export default function Market() {
                   </fieldset>
 
                   <div className="mb-4">
-                    <label className="form-label fw-medium" htmlFor="new-photos">Photos</label>
+                    <label className="form-label fw-medium" htmlFor="new-photos">{t('market.form.photos')}</label>
                     <p className="small mb-2" style={{ color: 'var(--text-muted)' }}>
-                      Up to 3 photos JPEG or PNG 5 MB each
-                      {images.length > 0 && images.length < 3 && ` — ${images.length} added, ${3 - images.length} to go`}
-                      {images.length >= 3 && ' — limit reached'}
+                      {t('market.form.photosHint')}
+                      {images.length > 0 && images.length < 3 && t('market.form.photosProgress', { added: fmt.number(images.length), left: fmt.number(3 - images.length) })}
+                      {images.length >= 3 && t('market.form.photosLimit')}
                     </p>
                     <input
                       id="new-photos"
@@ -3257,7 +3268,7 @@ export default function Market() {
                           <div key={src} className="position-relative">
                             <img
                               src={src}
-                              alt={`Selected photo ${i + 1}`}
+                              alt={t('market.form.photoAlt', { index: fmt.number(i + 1) })}
                               style={{ width: 90, height: 90, objectFit: 'cover', borderRadius: 'var(--radius-md)' }}
                             />
                             {/* Was ~18x16px sitting on the thumbnail corner. */}
@@ -3266,7 +3277,7 @@ export default function Market() {
                               className="btn btn-danger position-absolute d-flex align-items-center justify-content-center"
                               style={{ width: 30, height: 30, padding: 0, borderRadius: '50%', top: -10, right: -10 }}
                               onClick={() => removeImage(i)}
-                              aria-label={`Remove photo ${i + 1}`}
+                              aria-label={t('market.form.removePhoto', { index: fmt.number(i + 1) })}
                             >
                               <i className="fas fa-times" aria-hidden="true" />
                             </button>
@@ -3278,8 +3289,8 @@ export default function Market() {
 
                   <button type="submit" className="btn btn-primary w-100" disabled={submitting}>
                     {submitting
-                      ? <><span className="spinner-border spinner-border-sm me-2" />Posting…</>
-                      : <><i className="fas fa-paper-plane me-2" aria-hidden="true" />Post Listing</>
+                      ? <><span className="spinner-border spinner-border-sm me-2" />{t('market.form.posting')}</>
+                      : <><i className="fas fa-paper-plane me-2" aria-hidden="true" />{t('market.form.post')}</>
                     }
                   </button>
                 </form>

@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
-import { fmtDateMed } from '../utils'
 import { ConfirmDialog } from '../components/Modal'
 import { useI18n } from '../i18n'
 import { WANTED_CONDITION_CODES, enumLabel, categoryName } from '../lib/marketEnums'
@@ -17,24 +16,27 @@ import { WANTED_CONDITION_CODES, enumLabel, categoryName } from '../lib/marketEn
  *
  * Reach Out opens the Friends DM thread with the buyer — no trade_intent is
  * created (wanted posts don't reserve anything).
+ *
+ * Every UI string comes from market.wanted.* / common.*; the post's title,
+ * description and contact line are the buyer's own words and stay as typed.
  */
 
 // Condition codes; text comes from market.enum.wantedCondition.<code>.
 const conditionLabel = (t, code) =>
   enumLabel(t, 'wantedCondition', WANTED_CONDITION_CODES.includes(code) ? code : 'any')
 
-const SUB_TABS = (user) => [
-  { key: 'browse', label: 'Browse Wanted' },
-  user && { key: 'mine',   label: 'My Wanted' },
-  user && { key: 'create', label: 'Post Wanted' },
+const SUB_TABS = (user, t) => [
+  { key: 'browse', label: t('market.wanted.tabBrowse') },
+  user && { key: 'mine',   label: t('market.wanted.tabMine') },
+  user && { key: 'create', label: t('market.wanted.tabPost') },
 ].filter(Boolean)
 
-function priceRangeText(w) {
+function priceRangeText(w, t, fmt) {
   const lo = w.price_min, hi = w.price_max
-  if (lo == null && hi == null) return 'Open budget'
-  if (lo != null && hi != null) return `$${lo} – $${hi}`
-  if (lo != null) return `≥ $${lo}`
-  return `≤ $${hi}`
+  if (lo == null && hi == null) return t('market.wanted.openBudget')
+  if (lo != null && hi != null) return t('market.wanted.range', { lo: fmt.money(lo), hi: fmt.money(hi) })
+  if (lo != null) return t('market.wanted.atLeast', { lo: fmt.money(lo) })
+  return t('market.wanted.atMost', { hi: fmt.money(hi) })
 }
 
 function categoryLabel(categories, slug, lang, t) {
@@ -45,7 +47,7 @@ function categoryLabel(categories, slug, lang, t) {
 
 // ── Card ──────────────────────────────────────────────────────────
 function WantedCard({ w, categories, me, onReachOut, onFulfill, onReopen, onDelete }) {
-  const { t, lang } = useI18n()
+  const { t, lang, fmt } = useI18n()
   const cat = categoryLabel(categories, w.category, lang, t)
   const isMine = me && me === w.buyer
   const fulfilled = w.status === 'fulfilled'
@@ -61,10 +63,10 @@ function WantedCard({ w, categories, me, onReachOut, onFulfill, onReopen, onDele
       </header>
 
       <div className="wanted-card__meta">
-        <span className="wanted-card__price">{priceRangeText(w)}</span>
+        <span className="wanted-card__price">{priceRangeText(w, t, fmt)}</span>
         <span>{conditionLabel(t, w.condition)}</span>
         <Link to={`/u/${w.buyer}`} className="wanted-card__buyer">@{w.buyer}</Link>
-        <span className="text-muted small">{fmtDateMed(w.created_at)}</span>
+        <span className="text-muted small">{fmt.date(w.created_at)}</span>
       </div>
 
       <p className="wanted-card__desc">{w.description}</p>
@@ -76,28 +78,28 @@ function WantedCard({ w, categories, me, onReachOut, onFulfill, onReopen, onDele
       )}
 
       <footer className="wanted-card__foot">
-        {fulfilled && <span className="badge badge-success">Fulfilled</span>}
+        {fulfilled && <span className="badge badge-success">{t('market.wanted.fulfilled')}</span>}
         {!isMine && !fulfilled && me && (
           <button className="btn btn-primary btn-sm" onClick={() => onReachOut(w)}>
-            <i className="fas fa-paper-plane me-1" aria-hidden="true" />Reach Out
+            <i className="fas fa-paper-plane me-1" aria-hidden="true" />{t('market.wanted.reachOut')}
           </button>
         )}
         {!me && !fulfilled && (
-          <Link to="/login" className="btn btn-outline-primary btn-sm">Sign in to Reach Out</Link>
+          <Link to="/login" className="btn btn-outline-primary btn-sm">{t('market.wanted.signInReachOut')}</Link>
         )}
         {isMine && !fulfilled && (
           <>
             <button className="btn btn-outline-success btn-sm" onClick={() => onFulfill(w)}>
-              <i className="fas fa-check me-1" aria-hidden="true" />Mark found
+              <i className="fas fa-check me-1" aria-hidden="true" />{t('market.wanted.markFound')}
             </button>
             <button className="btn btn-outline-danger btn-sm" onClick={() => onDelete(w)}>
-              <i className="fas fa-trash me-1" aria-hidden="true" />Delete
+              <i className="fas fa-trash me-1" aria-hidden="true" />{t('common.delete')}
             </button>
           </>
         )}
         {isMine && fulfilled && (
           <button className="btn btn-outline-secondary btn-sm" onClick={() => onReopen(w)}>
-            <i className="fas fa-undo me-1" aria-hidden="true" />Reopen
+            <i className="fas fa-undo me-1" aria-hidden="true" />{t('market.wanted.reopen')}
           </button>
         )}
       </footer>
@@ -128,16 +130,16 @@ function WantedPostForm({ categories, initial, onSubmit, onCancel, busy }) {
   return (
     <form className="wanted-form" onSubmit={submit}>
       <div className="mb-3">
-        <label className="form-label">Title</label>
-        <input className="form-control" required maxLength={100}
+        <label className="form-label" htmlFor="wanted-title">{t('market.wanted.title')}</label>
+        <input id="wanted-title" className="form-control" required maxLength={100}
                value={f.title} onChange={set('title')}
-               placeholder="e.g. Used IKEA office chair" />
+               placeholder={t('market.wanted.titlePlaceholder')} />
       </div>
 
       <div className="row g-3">
         <div className="col-md-6">
-          <label className="form-label">Category</label>
-          <select className="form-select" value={f.category} onChange={set('category')}>
+          <label className="form-label" htmlFor="wanted-category">{t('market.wanted.category')}</label>
+          <select id="wanted-category" className="form-select" value={f.category} onChange={set('category')}>
             {categories.map(c => (
               <option key={c.slug} value={c.slug}>
                 {categoryName(c, lang, t)}
@@ -146,8 +148,8 @@ function WantedPostForm({ categories, initial, onSubmit, onCancel, busy }) {
           </select>
         </div>
         <div className="col-md-6">
-          <label className="form-label">Condition</label>
-          <select className="form-select" value={f.condition} onChange={set('condition')}>
+          <label className="form-label" htmlFor="wanted-condition">{t('market.wanted.condition')}</label>
+          <select id="wanted-condition" className="form-select" value={f.condition} onChange={set('condition')}>
             {WANTED_CONDITION_CODES.map(code => (
               <option key={code} value={code}>{conditionLabel(t, code)}</option>
             ))}
@@ -157,41 +159,43 @@ function WantedPostForm({ categories, initial, onSubmit, onCancel, busy }) {
 
       <div className="row g-3 mt-1">
         <div className="col-6">
-          <label className="form-label">Min $</label>
-          <input className="form-control" type="number" step="0.01" min="0"
+          <label className="form-label" htmlFor="wanted-min">{t('market.wanted.minPrice')}</label>
+          <input id="wanted-min" className="form-control" type="number" step="0.01" min="0"
                  value={f.price_min} onChange={set('price_min')}
-                 placeholder="optional" />
+                 placeholder={t('common.optional')} />
         </div>
         <div className="col-6">
-          <label className="form-label">Max $</label>
-          <input className="form-control" type="number" step="0.01" min="0"
+          <label className="form-label" htmlFor="wanted-max">{t('market.wanted.maxPrice')}</label>
+          <input id="wanted-max" className="form-control" type="number" step="0.01" min="0"
                  value={f.price_max} onChange={set('price_max')}
-                 placeholder="optional" />
+                 placeholder={t('common.optional')} />
         </div>
       </div>
 
       <div className="mb-3 mt-3">
-        <label className="form-label">Description</label>
-        <textarea className="form-control" rows={4} required
+        <label className="form-label" htmlFor="wanted-desc">{t('market.wanted.description')}</label>
+        <textarea id="wanted-desc" className="form-control" rows={4} required
                   value={f.description} onChange={set('description')}
-                  placeholder="Size, specs, any requirements. Where you'd pick it up." />
+                  placeholder={t('market.wanted.descPlaceholder')} />
       </div>
 
       <div className="mb-3">
-        <label className="form-label">Contact <small className="text-muted">(optional — DMs still work)</small></label>
-        <input className="form-control" maxLength={200}
+        <label className="form-label" htmlFor="wanted-contact">
+          {t('market.wanted.contact')} <small className="text-muted">{t('market.wanted.contactHint')}</small>
+        </label>
+        <input id="wanted-contact" className="form-control" maxLength={200}
                value={f.contact} onChange={set('contact')}
-               placeholder="WeChat / phone / anything you'd rather share here" />
+               placeholder={t('market.wanted.contactPlaceholder')} />
       </div>
 
       <div className="d-flex gap-2 justify-content-end">
         {onCancel && (
           <button type="button" className="btn btn-outline-secondary" onClick={onCancel} disabled={busy}>
-            Cancel
+            {t('common.cancel')}
           </button>
         )}
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? 'Posting…' : 'Post Wanted'}
+          {busy ? t('market.wanted.posting') : t('market.wanted.tabPost')}
         </button>
       </div>
     </form>
@@ -216,17 +220,17 @@ export default function MarketWanted({ categories, user }) {
     setLoading(true); setError('')
     const q = categoryFilter ? `?category=${encodeURIComponent(categoryFilter)}` : ''
     const d = await api.get(`/api/market/wanted${q}`)
-    if (d.ok) setItems(d.items || []); else setError(d.error || 'Failed to load')
+    if (d.ok) setItems(d.items || []); else setError(d.error || t('market.wanted.loadFailed'))
     setLoading(false)
-  }, [categoryFilter])
+  }, [categoryFilter, t])
 
   const loadMine = useCallback(async () => {
     if (!user) return
     setLoading(true); setError('')
     const d = await api.get('/api/market/wanted/mine')
-    if (d.ok) setMyItems(d.items || []); else setError(d.error || 'Failed to load')
+    if (d.ok) setMyItems(d.items || []); else setError(d.error || t('market.wanted.loadFailed'))
     setLoading(false)
-  }, [user])
+  }, [user, t])
 
   useEffect(() => {
     if (subTab === 'browse') loadBrowse()
@@ -235,9 +239,10 @@ export default function MarketWanted({ categories, user }) {
 
   const reachOut = (w) => {
     // Open the DM with the buyer, same mechanism Market's "Reach Out" uses.
-    // Message is in the user's own mouth: short, mentions the title, invites
-    // the buyer to continue in chat.
-    const initialMessage = `Hi! I saw you're looking for "${w.title}" — I might have one. Want to chat?`
+    // The opener is in the sender's own mouth, so it is written in the
+    // sender's UI language: short, mentions the title, invites the buyer to
+    // continue in chat.
+    const initialMessage = t('market.wanted.chatOpener', { title: w.title })
     const chatPartner = { username: w.buyer, display_name: w.buyer, avatar_url: null }
     navigate('/friends', { state: { openChat: chatPartner, initialMessage } })
   }
@@ -266,7 +271,7 @@ export default function MarketWanted({ categories, user }) {
   const submitNew = async (body) => {
     if (posting) return
     setPosting(true); setError('')
-    const d = await withLoading(api.post('/api/market/wanted', body), { label: 'Posting wanted…' })
+    const d = await withLoading(api.post('/api/market/wanted', body), { label: t('market.wanted.postingLabel') })
     setPosting(false)
     if (!d.ok) { setError(d.error); return }
     setSubTab('mine'); loadMine()
@@ -278,12 +283,12 @@ export default function MarketWanted({ categories, user }) {
   return (
     <div className="market-wanted">
       <div className="radio-inputs mb-4">
-        {SUB_TABS(user).map(t => (
-          <label className="radio" key={t.key}>
+        {SUB_TABS(user, t).map(tab => (
+          <label className="radio" key={tab.key}>
             <input type="radio" name="wanted-subtab"
-                   checked={subTab === t.key}
-                   onChange={() => setSubTab(t.key)} />
-            <span className="name">{t.label}</span>
+                   checked={subTab === tab.key}
+                   onChange={() => setSubTab(tab.key)} />
+            <span className="name">{tab.label}</span>
           </label>
         ))}
       </div>
@@ -293,11 +298,11 @@ export default function MarketWanted({ categories, user }) {
       {subTab === 'browse' && (
         <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }} className="mb-3">
           <div className="d-flex gap-2 align-items-center" style={{ width: 'max-content', paddingBottom: 2 }}
-               role="group" aria-label="Filter by category">
-            <span className="small me-1" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>Category</span>
+               role="group" aria-label={t('market.browse.filterCategory')}>
+            <span className="small me-1" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>{t('market.browse.category')}</span>
             <button onClick={() => setCategoryFilter('')} aria-pressed={!categoryFilter}
                     className={`btn btn-sm ${!categoryFilter ? 'btn-primary' : 'btn-outline-secondary'}`}
-                    style={{ borderRadius: 20, whiteSpace: 'nowrap' }}>All</button>
+                    style={{ borderRadius: 20, whiteSpace: 'nowrap' }}>{t('market.wanted.allCategories')}</button>
             {categories.map(cat => {
               const active = categoryFilter === cat.slug
               return (
@@ -324,12 +329,11 @@ export default function MarketWanted({ categories, user }) {
         <div className="empty-state py-5 text-center">
           <i className="fas fa-search fa-2x mb-3 text-muted" aria-hidden="true" />
           <p className="text-muted">
-            {subTab === 'mine' ? "You haven't posted anything you're looking for yet."
-                               : 'No one is looking for anything right now.'}
+            {subTab === 'mine' ? t('market.wanted.emptyMine') : t('market.wanted.emptyBrowse')}
           </p>
           {user && (
             <button className="btn btn-primary" onClick={() => setSubTab('create')}>
-              Post Wanted
+              {t('market.wanted.tabPost')}
             </button>
           )}
         </div>
@@ -345,10 +349,10 @@ export default function MarketWanted({ categories, user }) {
 
       {confirmDelete && (
         <ConfirmDialog
-          title="Delete this wanted post?"
+          title={t('market.wanted.deleteTitle')}
           itemName={confirmDelete.title}
-          message="This cannot be undone."
-          confirmLabel="Delete"
+          message={t('common.cannotUndo')}
+          confirmLabel={t('common.delete')}
           destructive
           onConfirm={doDelete}
           onClose={() => setConfirmDelete(null)}

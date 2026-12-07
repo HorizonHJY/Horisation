@@ -31,6 +31,16 @@ export function makeFmt(lang) {
       } catch { return String(iso) }
     },
 
+    /** Month, day and 24-hour time without the year ("Dec 8, 15:30"), in the language's own order. */
+    dayTime(iso) {
+      if (!iso) return ''
+      try {
+        return new Intl.DateTimeFormat(locale, {
+          month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TZ,
+        }).format(new Date(iso))
+      } catch { return String(iso) }
+    },
+
     number(n) {
       try { return new Intl.NumberFormat(locale).format(n) } catch { return String(n) }
     },
