@@ -400,8 +400,8 @@ def _migrate_group_columns():
             'kind': "VARCHAR(10) NOT NULL DEFAULT 'text'", 'deleted_at': 'DATETIME',
         },
     }
-    with engine.begin() as conn:
-        # SQLite's legacy transaction mode does not BEGIN for DDL.
+    with engine.connect() as conn:
+        # Begin once, before inspecting or changing the SQLite schema.
         if conn.dialect.name == 'sqlite':
             conn.exec_driver_sql('BEGIN IMMEDIATE')
         for table, columns in additions.items():
@@ -413,6 +413,13 @@ def _migrate_group_columns():
                 if name in ('visibility', 'join_policy'):
                     legacy = 'private' if name == 'visibility' else 'invite'
                     conn.execute(text(f'UPDATE groups SET {name} = :legacy'), {'legacy': legacy})
+
+        if conn.dialect.name == 'sqlite':
+            conn.execute(text(
+                'CREATE UNIQUE INDEX IF NOT EXISTS uq_group_join_requests_pending '
+                "ON group_join_requests (group_id, username) WHERE status = 'pending'"
+            ))
+        conn.commit()
 
 
 # slug -> (English label, Chinese accent). Also used to repair rows seeded

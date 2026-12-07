@@ -97,7 +97,7 @@ def group_detail(gid):
     _, err = _require_member(gid, me)
     if err:
         return err
-    g = market_db.get_group(gid)
+    g = market_db.get_group_preview(gid, me)
     members = market_db.get_group_members(gid)
     users = user_manager._load_users()
     for m in members:
@@ -285,7 +285,7 @@ def cover(gid):
             _delete_cover_object(key)
             raise
         _delete_cover_object(old_key)
-    return jsonify({'ok': True, 'group': market_db.get_group(gid)})
+    return jsonify({'ok': True, 'group': market_db.get_group_preview(gid, me)})
 
 
 @groups_bp.route('/<gid>/join', methods=['POST', 'DELETE'])
@@ -295,7 +295,11 @@ def join(gid):
     if request.method == 'DELETE':
         market_db.withdraw_group_request(gid, me)
         return jsonify({'ok': True, 'my_status': 'none'})
-    data = _body() if request.get_data() else {}
+    data = request.get_json(silent=True, force=True)
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        raise market_db.GroupError('JSON object required')
     result = market_db.join_group(gid, me, data.get('message', ''))
     if result['my_status'] == 'pending':
         g = market_db.get_group(gid)

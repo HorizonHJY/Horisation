@@ -11,6 +11,7 @@ from unittest.mock import Mock
 import pytest
 from flask import Blueprint, Flask, current_app, jsonify, request, session
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from Backend.Controller import market_db as db, r2_manager
@@ -21,7 +22,9 @@ def api(monkeypatch, tmp_path):
     engine = create_engine(f'sqlite:///{tmp_path / "groups.db"}')
     for model in (db.Group, db.GroupMember, db.GroupMessage, db.GroupJoinRequest):
         model.__table__.create(engine)
+    monkeypatch.setattr(db, 'engine', engine)
     monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
+    db._migrate_group_columns()
     users = {n: {'username': n, 'avatar_url': f'/{n}.png'} for n in ('owner', 'alice', 'bob', 'admin')}
     manager = SimpleNamespace(validate_session=users.get, _load_users=lambda: users,
         _find_user=lambda rows, name: (name, rows[name]) if name in rows else (None, None),
@@ -255,7 +258,10 @@ def test_cover_validation_replacement_delete_and_failure(api, monkeypatch):
     assert cover(name='bad.svg').status_code == 400
     assert cover(content=b'x'*(5*1024*1024+1)).status_code == 400
     upload.assert_not_called()
-    assert cover().status_code == 200
+    response = cover()
+    assert response.status_code == 200
+    assert 'cover_key' not in response.json['group']
+    assert response.json['group']['cover_url'] == 'https://cdn/one'
     assert upload.call_args.kwargs == {'prefix': 'groups'}
     assert db.get_group(gid)['cover_key'] == 'one'
     delete.assert_not_called()
@@ -264,7 +270,10 @@ def test_cover_validation_replacement_delete_and_failure(api, monkeypatch):
     assert cover().status_code == 502
     assert db.get_group(gid)['cover_key'] == 'two'
     assert call('DELETE', f'/{gid}/cover', user='alice').status_code == 403
-    assert call('DELETE', f'/{gid}/cover').status_code == 200
+    response = call('DELETE', f'/{gid}/cover')
+    assert response.status_code == 200
+    assert 'cover_key' not in response.json['group']
+    assert response.json['group']['cover_url'] is None
     delete.assert_called_with('two')
     assert db.get_group(gid)['cover_url'] is None
 
@@ -356,3 +365,55 @@ def test_legacy_migration_keeps_privacy_and_new_sql_defaults(monkeypatch, tmp_pa
 def test_free_category_can_include_punctuation_and_strips_nested_controls():
     assert db.validate_group_category('Chess: beginners') == 'Chess: beginners'
     assert db.validate_group_category('Bird&amp;#10;watching') == 'Birdwatching'
+
+
+@pytest.mark.parametrize('user', ['owner', 'alice'])
+def test_group_detail_hides_internal_cover_key(api, user):
+    call, _ = api
+    gid = create(api, visibility='private')
+    db.add_group_member(gid, 'alice', owner='owner')
+    db.set_group_cover(gid, 'owner', 'groups/internal.png', 'https://cdn/cover.png')
+    response = call('GET', f'/{gid}', user=user)
+    assert response.status_code == 200
+    group = response.json['group']
+    assert 'cover_key' not in group
+    assert group['cover_url'] == 'https://cdn/cover.png'
+    assert group['member_count'] == 2
+    assert {m['username'] for m in group['members']} == {'owner', 'alice'}
+
+
+@pytest.mark.parametrize('body', ['', '{}', '{"message":"Hello"}'])
+def test_join_accepts_optional_json_without_content_type(api, body):
+    call, _ = api
+    gid = create(api)
+    response = call('POST', f'/{gid}/join', user='alice', data=body)
+    assert response.status_code == 201
+    assert response.json['my_status'] == 'pending'
+    assert response.json['request']['message'] == ('Hello' if 'Hello' in body else '')
+
+
+@pytest.mark.parametrize('body', ['[]', '[1]', 'false', '0', '""', '"text"'])
+def test_join_rejects_non_object_json(api, body):
+    call, _ = api
+    gid = create(api)
+    response = call('POST', f'/{gid}/join', user='alice', data=body)
+    assert response.status_code == 400
+    assert response.json['error'] == 'JSON object required'
+    assert db.get_group_requests(gid, 'owner') == []
+
+
+def test_pending_request_unique_index_allows_history_and_is_idempotent(api):
+    gid = create(api)
+    db.join_group(gid, 'alice')
+    db._migrate_group_columns()
+    with pytest.raises(IntegrityError):
+        with db.Session.begin() as s:
+            s.add(db.GroupJoinRequest(group_id=gid, username='alice', status='pending'))
+    with db.Session.begin() as s:
+        for status in ('accepted', 'declined', 'cancelled', 'declined'):
+            s.add(db.GroupJoinRequest(group_id=gid, username='alice', status=status))
+        s.add(db.GroupJoinRequest(group_id=gid, username='bob', status='pending'))
+    db.withdraw_group_request(gid, 'alice')
+    assert db.join_group(gid, 'alice')['my_status'] == 'pending'
+    with db.Session() as s:
+        assert s.query(db.GroupJoinRequest).filter_by(group_id=gid, username='alice', status='pending').count() == 1
