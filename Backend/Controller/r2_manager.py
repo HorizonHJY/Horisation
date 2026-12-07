@@ -95,3 +95,21 @@ def delete_image(r2_key: str) -> bool:
         return True
     except ClientError:
         return False
+
+
+ALLOWED_EXTENSIONS = {'.jpg', '.jpeg', '.png'}
+MAX_IMAGE_SIZE = 5 * 1024 * 1024
+
+
+def validate_image(file):
+    """Return error string or None if file is valid."""
+    import os
+    ext = os.path.splitext(file.filename)[1].lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        return f"'{file.filename}' is not a JPEG or PNG."
+    file.seek(0, 2)
+    size = file.tell()
+    file.seek(0)
+    if size > MAX_IMAGE_SIZE:
+        return f"'{file.filename}' exceeds 5 MB limit."
+    return None

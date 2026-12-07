@@ -10,12 +10,17 @@ import json
 import uuid
 import hashlib
 import zoneinfo
+import re
+import unicodedata
+from html import unescape
+from html.parser import HTMLParser
+from contextlib import contextmanager
 from datetime import datetime, timezone, timedelta
 from typing import Optional, List
 
 from sqlalchemy import (
     create_engine, Column, String, Text, Float, Integer, DateTime, Date, ForeignKey, Boolean, text, func,
-    UniqueConstraint, or_, and_, case, select, union_all,
+    UniqueConstraint, or_, and_, case, select, union_all, inspect,
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import declarative_base, sessionmaker, relationship
@@ -304,6 +309,7 @@ def init_db():
     """Create tables if they don't exist. Called once at app startup."""
     Base.metadata.create_all(engine)
     _migrate_columns()
+    _migrate_group_columns()
     _migrate_from_json()
     _seed_categories()
     _migrate_category_labels()
@@ -378,6 +384,35 @@ def _migrate_columns():
             s.commit()
         except Exception:
             pass
+
+
+def _migrate_group_columns():
+    """Preserve v1 privacy once; SQL defaults apply public/request to new rows."""
+    additions = {
+        'groups': {
+            'description': 'TEXT', 'recruit': 'TEXT', 'category': 'VARCHAR(40)',
+            'cover_url': 'TEXT', 'cover_key': 'TEXT',
+            'visibility': "VARCHAR(10) NOT NULL DEFAULT 'public'",
+            'join_policy': "VARCHAR(10) NOT NULL DEFAULT 'request'",
+            'max_members': 'INTEGER', 'updated_at': 'DATETIME', 'archived_at': 'DATETIME',
+        },
+        'group_messages': {
+            'kind': "VARCHAR(10) NOT NULL DEFAULT 'text'", 'deleted_at': 'DATETIME',
+        },
+    }
+    with engine.begin() as conn:
+        # SQLite's legacy transaction mode does not BEGIN for DDL.
+        if conn.dialect.name == 'sqlite':
+            conn.exec_driver_sql('BEGIN IMMEDIATE')
+        for table, columns in additions.items():
+            existing = {c['name'] for c in inspect(conn).get_columns(table)}
+            for name, definition in columns.items():
+                if name in existing:
+                    continue
+                conn.execute(text(f'ALTER TABLE {table} ADD COLUMN {name} {definition}'))
+                if name in ('visibility', 'join_policy'):
+                    legacy = 'private' if name == 'visibility' else 'invite'
+                    conn.execute(text(f'UPDATE groups SET {name} = :legacy'), {'legacy': legacy})
 
 
 # slug -> (English label, Chinese accent). Also used to repair rows seeded
@@ -1861,6 +1896,17 @@ class Group(Base):
     owner      = Column(String(100), nullable=False, index=True)
     created_at = Column(DateTime,    nullable=False, default=lambda: datetime.now(timezone.utc))
 
+    description = Column(Text)
+    recruit = Column(Text)
+    category = Column(String(40))
+    cover_url = Column(Text)
+    cover_key = Column(Text)
+    visibility = Column(String(10), nullable=False, default='public', server_default='public')
+    join_policy = Column(String(10), nullable=False, default='request', server_default='request')
+    max_members = Column(Integer)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    archived_at = Column(DateTime)
+
 
 class GroupMember(Base):
     __tablename__ = 'group_members'
@@ -1880,6 +1926,22 @@ class GroupMessage(Base):
     sender     = Column(String(100),  nullable=False)
     content    = Column(Text,         nullable=False)
     created_at = Column(DateTime,     nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    kind = Column(String(10), nullable=False, default='text', server_default='text')
+    deleted_at = Column(DateTime)
+
+
+class GroupJoinRequest(Base):
+    __tablename__ = 'group_join_requests'
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    group_id = Column(String(36), ForeignKey('groups.id', ondelete='CASCADE'), nullable=False, index=True)
+    username = Column(String(100), nullable=False, index=True)
+    message = Column(String(200))
+    status = Column(String(10), nullable=False, default='pending')
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    decided_by = Column(String(100))
+    decided_at = Column(DateTime)
 
 
 # ── Friend / chat models ───────────────────────────────────────────────────────
@@ -1952,55 +2014,195 @@ class InviteCode(Base):
 
 # ── Group helpers ──────────────────────────────────────────────────────────────
 
-def _group_to_dict(g: Group) -> dict:
-    return {
-        'id':         g.id,
-        'name':       g.name,
-        'owner':      g.owner,
-        'created_at': g.created_at.isoformat(),
-    }
+class GroupError(ValueError):
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.status = status
 
 
-def _group_msg_to_dict(m: GroupMessage) -> dict:
-    return {
-        'id':         m.id,
-        'group_id':   m.group_id,
-        'sender':     m.sender,
-        'content':    m.content,
-        'created_at': m.created_at.isoformat(),
-    }
+class _GroupPlainText(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+
+    def handle_data(self, data):
+        self.parts.append(data)
 
 
-def create_group(name: str, owner: str) -> Optional[dict]:
-    """Create a group and add owner as its member. Returns group dict or None if name empty."""
-    if not name or not name.strip():
-        return None
-    gid = str(uuid.uuid4())
+def validate_group_category(value):
+    if not isinstance(value, str):
+        raise GroupError('category must be text (1-40 characters)')
+    # Bound work before HTML decoding and URL regexes, including lobby filters.
+    if len(value) > 1024:
+        raise GroupError('category input too long (max 1024 characters before sanitizing)')
+    value = ''.join(c for c in unescape(value) if not unicodedata.category(c).startswith('C'))
+    # Check before removing tags so a link cannot hide its URL in an attribute.
+    url_pattern = r'(?i)([a-z][a-z0-9+.-]*://|(?:https?|ftp|mailto|javascript|data):|www\.|//|\b[^\s<>/@]+\.[a-z]{2,}(?:\b|/)|\b\d{1,3}(?:\.\d{1,3}){3}\b)'
+    if re.search(url_pattern, value):
+        raise GroupError('category cannot contain URLs')
+    parser = _GroupPlainText()
+    parser.feed(value)
+    parser.close()
+    value = ''.join(c for c in ''.join(parser.parts) if not unicodedata.category(c).startswith('C'))
+    value = value.replace('<', '').replace('>', '').strip()
+    if re.search(url_pattern, value):
+        raise GroupError('category cannot contain URLs')
+    if not 1 <= len(value) <= 40:
+        raise GroupError('category must be 1-40 characters')
+    return value
+
+
+def validate_group_fields(data, *, creating=False):
+    if not isinstance(data, dict):
+        raise GroupError('JSON object required')
+    fields = {}
+    for key, limit in (('name', 50), ('description', 500), ('recruit', 200)):
+        if key not in data and not (creating and key == 'name'):
+            continue
+        value = data.get(key)
+        if not isinstance(value, str) or len(value.strip()) > limit or (key == 'name' and not value.strip()):
+            raise GroupError(f'{key} must be text (max {limit} characters)')
+        fields[key] = value.strip()
+    if 'category' in data:
+        fields['category'] = validate_group_category(data['category'])
+    for key, choices in (('visibility', ('public', 'private')), ('join_policy', ('open', 'request', 'invite'))):
+        if key in data:
+            if data[key] not in choices:
+                raise GroupError(f'Invalid {key}')
+            fields[key] = data[key]
+    if 'max_members' in data:
+        value = data['max_members']
+        if value is not None and (type(value) is not int or value < 1 or value > 2147483647):
+            raise GroupError('max_members must be a positive integer or null')
+        fields['max_members'] = value
+    return fields
+
+
+@contextmanager
+def _group_write():
+    """Serialize read/check/write on the deployed SQLite DB, across workers."""
     with Session() as s:
-        g = Group(id=gid, name=name.strip(), owner=owner)
+        if s.bind.dialect.name == 'sqlite':
+            s.execute(text('BEGIN IMMEDIATE'))
+        try:
+            yield s
+            s.commit()
+        except Exception:
+            s.rollback()
+            raise
+
+
+def _active_group(s, gid):
+    g = s.query(Group).filter_by(id=gid, archived_at=None).with_for_update().first()
+    if not g:
+        raise GroupError('Group not found', 404)
+    return g
+
+
+def _owner_group(s, gid, username):
+    g = _active_group(s, gid)
+    if g.owner != username:
+        raise GroupError('Only the owner can manage this group', 403)
+    return g
+
+
+def _member_count(s, gid):
+    return s.query(GroupMember).filter_by(group_id=gid).count()
+
+
+def _check_group_capacity(s, g):
+    if g.max_members is not None and _member_count(s, g.id) >= g.max_members:
+        raise GroupError('Group is full', 409)
+
+
+def _group_to_dict(g):
+    return {c.name: (getattr(g, c.name).isoformat() if isinstance(getattr(g, c.name), datetime)
+                     else getattr(g, c.name)) for c in Group.__table__.columns}
+
+
+def _group_card(s, g, username):
+    result = _group_to_dict(g)
+    result.pop('cover_key', None)
+    count = _member_count(s, g.id)
+    member = s.query(GroupMember).filter_by(group_id=g.id, username=username).first()
+    pending = s.query(GroupJoinRequest).filter_by(group_id=g.id, username=username, status='pending').first()
+    result.update(member_count=count, my_status=(
+        'member' if member else 'pending' if pending else
+        'full' if g.max_members is not None and count >= g.max_members else 'none'))
+    if g.owner == username:
+        result['pending_requests'] = s.query(GroupJoinRequest).filter_by(group_id=g.id, status='pending').count()
+    return result
+
+
+def _group_msg_to_dict(m):
+    return {'id': m.id, 'group_id': m.group_id, 'sender': m.sender,
+            'content': m.content if m.deleted_at is None else '', 'kind': m.kind,
+            'created_at': m.created_at.isoformat(),
+            'deleted_at': m.deleted_at.isoformat() if m.deleted_at else None}
+
+
+def _group_request_to_dict(r):
+    return {c.name: (getattr(r, c.name).isoformat() if isinstance(getattr(r, c.name), datetime)
+                     else getattr(r, c.name)) for c in GroupJoinRequest.__table__.columns}
+
+
+def create_group(name, owner, **settings):
+    fields = validate_group_fields(dict(settings, name=name), creating=True)
+    with _group_write() as s:
+        if s.query(Group).filter_by(owner=owner, archived_at=None).count() >= 5:
+            raise GroupError('You can own at most 5 active groups', 409)
+        g = Group(id=str(uuid.uuid4()), owner=owner, **fields)
         s.add(g)
-        s.add(GroupMember(id=str(uuid.uuid4()), group_id=gid, username=owner, role='owner'))
-        s.commit()
-        return _group_to_dict(g)
+        s.add(GroupMember(group_id=g.id, username=owner, role='owner'))
+        s.flush()
+        return _group_card(s, g, owner)
 
 
-def get_my_groups(username: str) -> list:
-    """All groups a user belongs to (as member or owner)."""
+def get_my_groups(username):
     with Session() as s:
-        rows = s.query(Group).join(GroupMember, GroupMember.group_id == Group.id) \
-                             .filter(GroupMember.username == username) \
-                             .order_by(Group.created_at.desc()).all()
-        return [_group_to_dict(g) for g in rows]
+        rows = s.query(Group).join(GroupMember, GroupMember.group_id == Group.id).filter(
+            GroupMember.username == username, Group.archived_at.is_(None)).order_by(Group.created_at.desc()).all()
+        return [_group_card(s, g, username) for g in rows]
 
 
-def get_group(gid: str) -> Optional[dict]:
+def get_group(gid):
     with Session() as s:
-        g = s.query(Group).filter_by(id=gid).first()
+        g = s.query(Group).filter_by(id=gid, archived_at=None).first()
         return _group_to_dict(g) if g else None
 
 
-def is_group_member(gid: str, username: str, role: str = None) -> bool:
-    """role='owner' restricts to owners only when provided."""
+def get_group_preview(gid, username):
+    with Session() as s:
+        g = _active_group(s, gid)
+        if g.visibility == 'private' and not s.query(GroupMember).filter_by(group_id=gid, username=username).first():
+            raise GroupError('Group not found', 404)
+        return _group_card(s, g, username)
+
+
+def get_group_lobby(username, category='', q='', page=1, *, admin=False):
+    with Session() as s:
+        query = s.query(Group)
+        if not admin:
+            query = query.filter_by(visibility='public', archived_at=None)
+        # shortcut: Python casefold keeps Unicode facets correct for this small community;
+        # move to an indexed normalized category column if lobby volume grows.
+        rows = query.order_by(Group.created_at.desc(), Group.id).all()
+        categories = {}
+        for g in reversed(rows):
+            if g.category:
+                categories.setdefault(g.category.casefold(), g.category)
+        if category:
+            rows = [g for g in rows if g.category and g.category.casefold() == category.casefold()]
+        if q:
+            rows = [g for g in rows if q.casefold() in ' '.join(
+                (g.name, g.description or '', g.recruit or '', g.category or '')).casefold()]
+        total = len(rows)
+        return {'groups': [_group_card(s, g, username) for g in rows[(page-1)*20:page*20]],
+                'categories': sorted(categories.values(), key=str.casefold),
+                'page': page, 'page_size': 20, 'total': total}
+
+
+def is_group_member(gid, username, role=None):
     with Session() as s:
         q = s.query(GroupMember).filter_by(group_id=gid, username=username)
         if role:
@@ -2008,75 +2210,173 @@ def is_group_member(gid: str, username: str, role: str = None) -> bool:
         return q.first() is not None
 
 
-def get_group_members(gid: str) -> list:
-    """Return list of {username, role, joined_at} for a group."""
+def get_group_members(gid):
     with Session() as s:
-        rows = s.query(GroupMember).filter_by(group_id=gid) \
-                                   .order_by(GroupMember.joined_at.asc()).all()
+        rows = s.query(GroupMember).filter_by(group_id=gid).order_by(GroupMember.joined_at.asc()).all()
         return [{'username': m.username, 'role': m.role, 'joined_at': m.joined_at.isoformat()} for m in rows]
 
 
-def add_group_member(gid: str, username: str) -> bool:
-    """Add a member. Returns False if already a member."""
-    with Session() as s:
+def _admit_group_member(s, g, username, decided_by):
+    _check_group_capacity(s, g)
+    s.add(GroupMember(group_id=g.id, username=username))
+    s.query(GroupJoinRequest).filter_by(group_id=g.id, username=username, status='pending').update(
+        {'status': 'accepted', 'decided_by': decided_by, 'decided_at': datetime.utcnow()})
+    s.add(GroupMessage(group_id=g.id, sender=username, content=f'{username} joined the group.', kind='system'))
+    g.updated_at = datetime.utcnow()
+
+
+def add_group_member(gid, username, owner=None):
+    with _group_write() as s:
+        g = _owner_group(s, gid, owner) if owner else _active_group(s, gid)
         if s.query(GroupMember).filter_by(group_id=gid, username=username).first():
             return False
-        s.add(GroupMember(id=str(uuid.uuid4()), group_id=gid, username=username, role='member'))
-        s.commit()
+        _admit_group_member(s, g, username, owner)
         return True
 
 
-def remove_group_member(gid: str, username: str) -> bool:
-    """Remove a member. Returns False if not found. Owner removal is blocked (must delete group)."""
-    with Session() as s:
+def remove_group_member(gid, username):
+    with _group_write() as s:
         row = s.query(GroupMember).filter_by(group_id=gid, username=username).first()
         if not row or row.role == 'owner':
             return False
         s.delete(row)
-        s.commit()
         return True
 
 
-def rename_group(gid: str, new_name: str) -> bool:
-    if not new_name or not new_name.strip():
-        return False
-    with Session() as s:
-        g = s.query(Group).filter_by(id=gid).first()
-        if not g:
-            return False
-        g.name = new_name.strip()
-        s.commit()
-        return True
+def update_group_settings(gid, owner, fields):
+    fields = validate_group_fields(fields)
+    with _group_write() as s:
+        g = _owner_group(s, gid, owner)
+        if fields.get('max_members') is not None and fields['max_members'] < _member_count(s, gid):
+            raise GroupError('max_members cannot be below current membership', 409)
+        for key, value in fields.items():
+            setattr(g, key, value)
+        g.updated_at = datetime.utcnow()
+        s.flush()
+        return _group_card(s, g, owner)
 
 
-def delete_group(gid: str) -> bool:
-    """Delete group + cascade members & messages."""
-    with Session() as s:
-        g = s.query(Group).filter_by(id=gid).first()
+def set_group_cover(gid, owner, key, url):
+    with _group_write() as s:
+        g = _owner_group(s, gid, owner)
+        old_key = g.cover_key
+        g.cover_key, g.cover_url = key, url
+        g.updated_at = datetime.utcnow()
+        return old_key
+
+
+def delete_group(gid):
+    with _group_write() as s:
+        g = s.get(Group, gid)
         if not g:
             return False
-        s.query(GroupMember).filter_by(group_id=gid).delete()
-        s.query(GroupMessage).filter_by(group_id=gid).delete()
+        for model in (GroupJoinRequest, GroupMember, GroupMessage):
+            s.query(model).filter_by(group_id=gid).delete()
         s.delete(g)
-        s.commit()
         return True
 
 
-def get_group_messages(gid: str) -> list:
-    with Session() as s:
-        rows = s.query(GroupMessage).filter_by(group_id=gid) \
-                                    .order_by(GroupMessage.created_at.asc()).all()
-        return [_group_msg_to_dict(m) for m in rows]
+def join_group(gid, username, message=''):
+    if not isinstance(message, str) or len(message.strip()) > 200:
+        raise GroupError('message must be text (max 200 characters)')
+    with _group_write() as s:
+        g = _active_group(s, gid)
+        if s.query(GroupMember).filter_by(group_id=gid, username=username).first():
+            return {'my_status': 'member'}
+        if g.visibility == 'private':
+            raise GroupError('Group not found', 404)
+        if g.join_policy == 'invite':
+            raise GroupError('This group is invite-only', 403)
+        _check_group_capacity(s, g)
+        requests = s.query(GroupJoinRequest).filter_by(group_id=gid, username=username)
+        if requests.filter_by(status='pending').first():
+            raise GroupError('A request is already pending', 409)
+        if requests.filter(GroupJoinRequest.status == 'declined',
+                           GroupJoinRequest.decided_at > datetime.utcnow() - timedelta(hours=24)).first():
+            raise GroupError('Please wait 24 hours after a declined request', 429)
+        if g.join_policy == 'open':
+            _admit_group_member(s, g, username, username)
+            return {'my_status': 'member'}
+        r = GroupJoinRequest(group_id=gid, username=username, message=message.strip())
+        s.add(r)
+        s.flush()
+        return {'my_status': 'pending', 'request': _group_request_to_dict(r)}
 
 
-def post_group_message(gid: str, sender: str, content: str) -> Optional[dict]:
-    if not content or not content.strip():
-        return None
+def withdraw_group_request(gid, username):
+    with _group_write() as s:
+        _active_group(s, gid)
+        r = s.query(GroupJoinRequest).filter_by(group_id=gid, username=username, status='pending').first()
+        if not r:
+            raise GroupError('Pending request not found', 404)
+        r.status, r.decided_by, r.decided_at = 'cancelled', username, datetime.utcnow()
+
+
+def get_group_requests(gid, owner):
     with Session() as s:
-        m = GroupMessage(id=str(uuid.uuid4()), group_id=gid, sender=sender, content=content.strip())
+        _owner_group(s, gid, owner)
+        return [_group_request_to_dict(r) for r in s.query(GroupJoinRequest).filter_by(
+            group_id=gid, status='pending').order_by(GroupJoinRequest.created_at).all()]
+
+
+def decide_group_request(gid, rid, owner, action):
+    if action not in ('accept', 'decline'):
+        raise GroupError('action must be accept or decline')
+    with _group_write() as s:
+        g = _owner_group(s, gid, owner)
+        r = s.query(GroupJoinRequest).filter_by(id=rid, group_id=gid, status='pending').first()
+        if not r:
+            raise GroupError('Pending request not found', 404)
+        if action == 'accept' and not s.query(GroupMember).filter_by(group_id=gid, username=r.username).first():
+            _admit_group_member(s, g, r.username, owner)
+        r.status = 'accepted' if action == 'accept' else 'declined'
+        r.decided_by, r.decided_at = owner, datetime.utcnow()
+        s.flush()
+        return _group_request_to_dict(r)
+
+
+def get_group_messages(gid, after=None):
+    with Session() as s:
+        query = s.query(GroupMessage).filter_by(group_id=gid)
+        if after:
+            cursor = query.filter_by(id=after).first()
+            if not cursor:
+                raise GroupError('Invalid message cursor')
+            query = query.filter(or_(GroupMessage.created_at > cursor.created_at,
+                and_(GroupMessage.created_at == cursor.created_at, GroupMessage.id > cursor.id)))
+        return [_group_msg_to_dict(m) for m in query.order_by(GroupMessage.created_at, GroupMessage.id).all()]
+
+
+def post_group_message(gid, sender, content):
+    with _group_write() as s:
+        _active_group(s, gid)
+        if not s.query(GroupMember).filter_by(group_id=gid, username=sender).first():
+            raise GroupError('Not a group member', 403)
+        m = GroupMessage(group_id=gid, sender=sender, content=content.strip())
         s.add(m)
-        s.commit()
+        s.flush()
         return _group_msg_to_dict(m)
+
+
+def delete_group_message(gid, mid, username, *, admin=False):
+    with _group_write() as s:
+        g = _active_group(s, gid)
+        member = s.query(GroupMember).filter_by(group_id=gid, username=username).first()
+        if not member and not admin:
+            raise GroupError('Group not found' if g.visibility == 'private' else 'Not a group member',
+                             404 if g.visibility == 'private' else 403)
+        m = s.query(GroupMessage).filter_by(id=mid, group_id=gid).first()
+        if not m:
+            raise GroupError('Message not found', 404)
+        if not admin and username != g.owner and (m.sender != username or m.kind == 'system'):
+            raise GroupError('Only the sender, owner or admin can delete this message', 403)
+        m.deleted_at = m.deleted_at or datetime.utcnow()
+
+
+def archive_group(gid, username, *, admin=False):
+    with _group_write() as s:
+        g = _active_group(s, gid) if admin else _owner_group(s, gid, username)
+        g.archived_at = g.updated_at = datetime.utcnow()
 
 
 def _friend_pair(a: str, b: str) -> tuple:
@@ -3625,4 +3925,3 @@ def get_upcoming_meetups_for_user(username: str) -> list[dict]:
              .limit(5).all()
         )
         return [_meetup_to_dict(r) for r in rows]
-
