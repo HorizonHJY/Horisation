@@ -2552,3 +2552,11 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 预算：`Market.jsx` 6（白名单印章/注释）、`MarketWanted.jsx` 0、`MarketMeetups.jsx` 0。
 - 验证：前端 23 项、后端 11 项通过；build 通过；390/1440 中英截图与对比度记录；Sonnet 独立审查 PASS。
 - 未做：导出面板与后端错误码（PR-D），`AddFriendButton`/`PushPromptBanner` 共享组件另计。
+
+## 2026-12-07 Market i18n PR-D：导出面板与错误码
+- 导出面板、PNG 图、A4 PDF 的标题/按钮/说明与日期跟随界面语言；渲染前等待 `document.fonts.ready`，PNG/PDF 字体栈补 `Noto Serif SC`，避免中文豆腐块。文件名规则不变。
+- Market 商品/求购/约见/评价/分类错误统一为 `{ok:false, code, error, params}`：新增机器可读 `code`，保留原 `error` 文案与 HTTP 状态；前端 `errText` 按 code → 服务端原文 → 具体兜底 → 通用兜底。
+- 分享文案里原有的硬编码分类英文一并修掉（属 i18n 修复，不是行为变更）。
+- 未编码 body 固定为 15 个文档化例外（Sublets + AI passthrough）。
+- 验证：前端 28 项、后端 35 项（含 10 个错误码测试与 AST 预算）通过；build 通过；16 张导出渲染截图；Sonnet 独立审查 PASS。
+- Market 四期完成；剩余共享组件 `AddFriendButton`/`PushPromptBanner` 与 Sublets 等页面另计。
