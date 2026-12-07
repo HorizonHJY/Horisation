@@ -3002,18 +3002,12 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-size: 1rem;
 }
 
-.fr-compose { display: flex; gap: 8px; padding: 12px 16px 4px; border-top: 1px solid var(--border-medium); }
+.fr-compose { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border-medium); }
 .fr-compose__in {
   flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--border-medium); border-radius: var(--radius-md);
   background: var(--bg-surface); color: var(--text-primary); font-size: .95rem;
 }
 .fr-compose__in::placeholder { color: var(--text-muted); }
-.fr-compose__hint { padding: 0 16px 10px; font-size: .7rem; color: var(--text-muted); }
-.fr-compose__hint-action {
-  font-size: .7rem; color: var(--accent-text); background: none; border: none;
-  cursor: pointer; padding: 0; white-space: nowrap;
-}
-.fr-compose__hint-action:hover { text-decoration: underline; }
 
 /* Buyer contact info nudge — shown above the composer when an interest draft
    is attached and the buyer has no phone/WeChat on their profile. */
@@ -3063,7 +3057,6 @@ button.fr-chip:hover { filter: brightness(.96); }
      "Not friends" are the only word for what that row offers. */
   .fr-chip--contact { display: none; }
   .fr-msg { max-width: 84%; }
-  .fr-compose__hint { display: none; }
   .fr-tab { font-size: .8rem; }
   .fr-menu { min-width: 230px; }
 }
@@ -7469,7 +7462,27 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 /* ── Chat “+” panel (WeChat-style) ───────────────────────────────────────
    One plus button opens a grid of attachment actions instead of a row of
-   separate icon buttons. Keeps the composer quiet on phones. */
+   separate icon buttons. Keeps the composer quiet on phones.
+
+   The panel sits below the composer in normal flow, so growing it pushes
+   the message column up rather than covering it. The wrapper animates its
+   single grid row from 0fr to 1fr — an auto-height transition without
+   measuring — and clips the panel while it is short, so the content rides
+   up with the wrapper's top edge (a slide-up) instead of fading in. The
+   grid item (__in) carries no padding or border of its own: a 0fr track
+   cannot squeeze those away, so with .fr-plus-menu as the item the closed
+   wrapper stayed 25px tall. */
+.fr-plus-wrap {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms ease-out;
+}
+.fr-plus-wrap.is-open { grid-template-rows: 1fr; }
+.fr-plus-wrap__in { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .fr-plus-wrap { transition: none; }
+}
 .fr-plus-menu {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

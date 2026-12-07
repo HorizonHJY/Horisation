@@ -1007,6 +1007,30 @@ export default function Friends() {
     if (stickToBottom.current) el.scrollTop = el.scrollHeight
   }, [chatHistory])
 
+  // The '+' panel opens below the composer and pushes the message column up
+  // by shrinking it. A scroll container that shrinks keeps its scrollTop, so
+  // the newest message would slide under the composer edge frame by frame.
+  // Re-pin to the bottom on every size change while the reader is already
+  // there — this also covers the keyboard rising and window resizes. The
+  // observer is attached whenever the message column mounts (chat opened).
+  useEffect(() => {
+    const el = msgsRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      if (stickToBottom.current) el.scrollTop = el.scrollHeight
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [activeChat?.username])
+
+  // Belt-and-braces for the panel transition: once the height animation
+  // settles, make sure the last message is fully visible.
+  const onPlusPanelSettled = (e) => {
+    if (e.target !== e.currentTarget) return
+    const el = msgsRef.current
+    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight
+  }
+
   const chatHasMoreRef    = useRef(false)
   const chatLoadingRef    = useRef(false)
   const activeChatForLoad = useRef(null)
@@ -2106,37 +2130,41 @@ export default function Friends() {
                   <i className="fas fa-paper-plane" aria-hidden="true" /><span className="d-none d-sm-inline ms-1">Send</span>
                 </button>
               </div>
-              {chatMenuOpen && (
-                <div className="fr-plus-menu" role="menu" aria-label="More actions">
-                  <button type="button" className="fr-plus-menu__item" role="menuitem"
-                          onClick={() => { setChatMenuOpen(false); chatFileRef.current?.click() }}>
-                    <span className="fr-plus-menu__icon"><i className="fas fa-image" aria-hidden="true" /></span>
-                    <span>Photos</span>
-                  </button>
-                  <button type="button" className="fr-plus-menu__item" role="menuitem"
-                          onClick={() => { setChatMenuOpen(false); openMeetupPicker() }}>
-                    <span className="fr-plus-menu__icon"><i className="fas fa-calendar-plus" aria-hidden="true" /></span>
-                    <span>Meetup</span>
-                  </button>
-                  <button type="button" className="fr-plus-menu__item" role="menuitem"
-                          onClick={() => { setChatMenuOpen(false); shareCard('address') }}>
-                    <span className="fr-plus-menu__icon"><i className="fas fa-location-dot" aria-hidden="true" /></span>
-                    <span>Address</span>
-                  </button>
-                  <button type="button" className="fr-plus-menu__item" role="menuitem"
-                          onClick={() => { setChatMenuOpen(false); shareCard('contact') }}>
-                    <span className="fr-plus-menu__icon"><i className="fas fa-id-card" aria-hidden="true" /></span>
-                    <span>My contact</span>
-                  </button>
-                  <button type="button" className="fr-plus-menu__item" role="menuitem"
-                          onClick={() => { setChatMenuOpen(false); askContact() }}>
-                    <span className="fr-plus-menu__icon"><i className="fas fa-address-card" aria-hidden="true" /></span>
-                    <span>Ask contact</span>
-                  </button>
+              {/* Always mounted so the height can animate both ways; inert +
+                  aria-hidden keep the hidden buttons out of tab order and AT. */}
+              <div className={`fr-plus-wrap${chatMenuOpen ? ' is-open' : ''}`}
+                   aria-hidden={!chatMenuOpen}
+                   inert={chatMenuOpen ? undefined : ''}
+                   onTransitionEnd={onPlusPanelSettled}>
+                <div className="fr-plus-wrap__in">
+                  <div className="fr-plus-menu" role="menu" aria-label="More actions">
+                    <button type="button" className="fr-plus-menu__item" role="menuitem"
+                            onClick={() => { setChatMenuOpen(false); chatFileRef.current?.click() }}>
+                      <span className="fr-plus-menu__icon"><i className="fas fa-image" aria-hidden="true" /></span>
+                      <span>Photos</span>
+                    </button>
+                    <button type="button" className="fr-plus-menu__item" role="menuitem"
+                            onClick={() => { setChatMenuOpen(false); openMeetupPicker() }}>
+                      <span className="fr-plus-menu__icon"><i className="fas fa-calendar-plus" aria-hidden="true" /></span>
+                      <span>Meetup</span>
+                    </button>
+                    <button type="button" className="fr-plus-menu__item" role="menuitem"
+                            onClick={() => { setChatMenuOpen(false); shareCard('address') }}>
+                      <span className="fr-plus-menu__icon"><i className="fas fa-location-dot" aria-hidden="true" /></span>
+                      <span>Address</span>
+                    </button>
+                    <button type="button" className="fr-plus-menu__item" role="menuitem"
+                            onClick={() => { setChatMenuOpen(false); shareCard('contact') }}>
+                      <span className="fr-plus-menu__icon"><i className="fas fa-id-card" aria-hidden="true" /></span>
+                      <span>My contact</span>
+                    </button>
+                    <button type="button" className="fr-plus-menu__item" role="menuitem"
+                            onClick={() => { setChatMenuOpen(false); askContact() }}>
+                      <span className="fr-plus-menu__icon"><i className="fas fa-address-card" aria-hidden="true" /></span>
+                      <span>Ask contact</span>
+                    </button>
+                  </div>
                 </div>
-              )}
-              <div className="fr-compose__hint">
-                <span>Enter to send</span>
               </div>
             </>
           )}
