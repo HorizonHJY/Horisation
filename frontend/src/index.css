@@ -6207,9 +6207,11 @@ button.fr-chip:hover { filter: brightness(.96); }
 [data-theme="dark"] .pet-visit__art { background: #efeae0; }   /* the cats are drawn for cream */
 
 /* ── Message Board colour palette ─────────────────────────────────
-   Author chooses one of eight keys; only the 3px left bar and the
-   name wear the colour. Body text, backgrounds, likes, meta stay
-   neutral. Dark theme carries the second column of POST_COLORS. */
+   Author chooses one of eight keys from a palette popover. The colour
+   is a tint on the card background plus the 3px left bar — never the
+   name: a coloured name read as "the author changed", so the name,
+   body, likes and meta stay on the text tokens. Dark theme carries the
+   second column of POST_COLORS and needs a stronger tint to show. */
 :root {
   --fb-color-default: #1a1a1a;
   --fb-color-blue:    #6b9cdb;
@@ -6219,6 +6221,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   --fb-color-rose:    #c06b7a;
   --fb-color-teal:    #3f8f8a;
   --fb-color-amber:   #c8892f;
+  --fb-tint: .11;
 }
 [data-theme="dark"] {
   --fb-color-default: #d7d7d7;
@@ -6229,21 +6232,39 @@ button.fr-chip:hover { filter: brightness(.96); }
   --fb-color-rose:    #d28e9a;
   --fb-color-teal:    #66aba6;
   --fb-color-amber:   #d6a357;
+  --fb-tint: .2;
 }
 
-/* Swatch row above the textarea. Horizontally scrolls on tiny
-   phones so eight circles never wrap or crush the input. */
-.fb-colors {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  margin-bottom: 10px;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  padding: 2px 0;
+/* The palette: one pill trigger (dot + colour name) above the textarea;
+   the swatches live in a small popover anchored under it. */
+.fb-palette { position: relative; display: inline-block; margin-bottom: 10px; }
+.fb-palette__trigger {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 36px; padding: 4px 12px 4px 8px;
+  border-radius: 999px; border: 1px solid var(--border-medium);
+  background: var(--bg-surface); color: var(--text-primary);
+  font-size: .82rem; cursor: pointer;
 }
-.fb-colors::-webkit-scrollbar { display: none; }
+.fb-palette__trigger:hover { background: var(--bg-subtle); }
+.fb-palette__trigger:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.fb-palette__trigger.is-locked { color: var(--text-muted); cursor: not-allowed; }
+.fb-palette__trigger.is-locked .fb-palette__dot { opacity: .45; }
+.fb-palette__dot {
+  width: 16px; height: 16px; border-radius: 50%; flex: 0 0 auto;
+  background: var(--fb-c); box-shadow: 0 0 0 1px var(--border-medium);
+}
+.fb-palette__trigger > i { font-size: .68rem; color: var(--text-muted); }
+.fb-palette__pop {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
+  padding: 10px; min-width: 232px;
+  background: var(--bg-surface); border: 1px solid var(--border-medium);
+  border-radius: var(--radius-md); box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+}
+.fb-palette__grid {
+  display: grid; grid-template-columns: repeat(4, var(--tap-min)); gap: 4px;
+  justify-content: start;
+}
+.fb-palette__hint { margin-top: 8px; font-size: .72rem; color: var(--text-muted); }
 
 .fb-color-swatch {
   position: relative;
@@ -6283,22 +6304,14 @@ button.fr-chip:hover { filter: brightness(.96); }
   pointer-events: none;
   text-shadow: 0 0 2px rgba(0,0,0,.35);
 }
-.fb-color-swatch.is-locked { cursor: not-allowed; }
-.fb-color-swatch.is-locked .fb-color-swatch__dot { opacity: .45; }
-.fb-color-swatch__lock {
-  position: absolute;
-  bottom: 4px; right: 4px;
-  font-size: .62rem;
-  color: var(--text-muted);
-  background: var(--bg-surface);
-  border-radius: 50%;
-  width: 14px; height: 14px;
-  display: inline-flex; align-items: center; justify-content: center;
-  pointer-events: none;
-}
 
-/* Top-level card: 3px left bar in the author's colour. */
-.fb-card { position: relative; }
+/* Top-level card (and the compose box, which previews the choice):
+   a translucent wash of the colour over the whole card, behind the
+   content, plus the 3px left bar. `isolation` keeps the z-index:-1
+   wash above the card's own background but under the text. The text
+   colour is pinned to the theme token: Bootstrap's .card sets its own
+   (light-theme) body colour, which is dark-on-dark once tinted. */
+.fb-card { position: relative; isolation: isolate; color: var(--text-primary); }
 .fb-card::before {
   content: "";
   position: absolute;
@@ -6307,10 +6320,25 @@ button.fr-chip:hover { filter: brightness(.96); }
   background: var(--fb-c);
   border-radius: 2px;
 }
+.fb-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--fb-c);
+  opacity: var(--fb-tint);
+  pointer-events: none;
+}
 .fb-card--default::before { background: var(--border-medium); }
+.fb-card--default::after  { display: none; }
+/* The compose box is its own stacking context (isolation), so its palette
+   popover would paint under the first message card below it. Lift the
+   whole box one step above the list. */
+.fb-card--compose { z-index: 1; }
 
-/* Each reply gets its own 3px bar inside the thread lane. */
-.fb-reply { position: relative; padding-left: 10px; }
+/* Each reply gets its own bar and wash inside the thread lane. */
+.fb-reply { position: relative; isolation: isolate; padding-left: 10px; border-radius: 8px; color: var(--text-primary); }
 .fb-reply::before {
   content: "";
   position: absolute;
@@ -6319,12 +6347,21 @@ button.fr-chip:hover { filter: brightness(.96); }
   background: var(--fb-c);
   border-radius: 2px;
 }
+.fb-reply::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--fb-c);
+  opacity: var(--fb-tint);
+  pointer-events: none;
+}
 .fb-reply--default::before { background: var(--border-soft); }
+.fb-reply--default::after  { display: none; }
 
-/* The author name wears the colour; default stays on the primary
-   text token so no-one notices Lv1 posts look different. */
-.fb-msg__name { color: var(--fb-c); }
-.fb-msg--default .fb-msg__name { color: var(--text-primary); }
+/* The author name never wears the colour. */
+.fb-msg__name { color: var(--text-primary); }
 
 /* ── Market PDF export ────────────────────────────────────────────────────
    A4 picture-book pages, rendered live in the Export dialog and then handed

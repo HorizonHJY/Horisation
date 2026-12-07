@@ -36,8 +36,82 @@ function UserAvatar({ displayName, avatarUrl, size = 36 }) {
 }
 
 // Each message's color is only ever a key — the real color values come from
-// the whitelist the server sends, so clients cannot invent shades.
+// the whitelist the server sends, so clients cannot invent shades. The key
+// tints the card background (see .fb-card in index.css); the author's name
+// and avatar never change with it.
 const colorStyle = (key) => ({ ['--fb-c']: `var(--fb-color-${key || 'default'})` })
+
+const LOCKED_HINT = '升到老村民（Lv2）解锁留言板配色'
+
+/* One trigger showing the chosen color; tapping it opens a small palette
+   anchored underneath. Outside click and Escape close it, and picking a
+   color closes it too. Locked (below Lv2) the trigger explains instead of
+   opening. The compose card behind it wears the chosen tint, so what you
+   see while typing is what the posted card will look like. */
+function ColorPicker({ colors, value, canColor, onChange, onLocked }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  const triggerRef = useRef(null)
+  const current = colors.find(c => c.key === value) || colors[0]
+
+  useEffect(() => {
+    if (!open) return
+    const onDoc = (e) => { if (!ref.current?.contains(e.target)) setOpen(false) }
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      triggerRef.current?.focus()
+    }
+    document.addEventListener('mousedown', onDoc)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDoc)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const pick = (key) => {
+    onChange(key)
+    setOpen(false)
+    triggerRef.current?.focus()
+  }
+
+  return (
+    <div className="fb-palette" ref={ref}>
+      <button type="button" ref={triggerRef}
+              className={'fb-palette__trigger' + (canColor ? '' : ' is-locked')}
+              aria-haspopup="dialog" aria-expanded={canColor ? open : undefined}
+              aria-label={canColor ? `Card color: ${current.label}` : LOCKED_HINT}
+              title={canColor ? `Card color: ${current.label}` : LOCKED_HINT}
+              style={colorStyle(current.key)}
+              onClick={() => (canColor ? setOpen(o => !o) : onLocked())}>
+        <span className="fb-palette__dot" aria-hidden="true" />
+        <span className="fb-palette__label">{current.label}</span>
+        <i className={'fas ' + (canColor ? (open ? 'fa-chevron-up' : 'fa-chevron-down') : 'fa-lock')} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="fb-palette__pop" role="dialog" aria-label="Choose card color">
+          <div className="fb-palette__grid" role="radiogroup" aria-label="Card color">
+            {colors.map(c => {
+              const active = c.key === value
+              return (
+                <button key={c.key} type="button" role="radio" aria-checked={active}
+                        aria-label={c.label} title={c.label}
+                        className={'fb-color-swatch' + (active ? ' is-active' : '')}
+                        style={colorStyle(c.key)}
+                        onClick={() => pick(c.key)}>
+                  <span className="fb-color-swatch__dot" aria-hidden="true" />
+                  {active && <i className="fas fa-check fb-color-swatch__check" aria-hidden="true" />}
+                </button>
+              )
+            })}
+          </div>
+          <div className="fb-palette__hint">Tints the card. Your name stays the same.</div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 function QuoteBlock({ replyTo }) {
   return (
@@ -363,8 +437,9 @@ export default function Feedback() {
         {total > 0 && <span className="badge bg-secondary ms-2" style={{ fontSize: '.75rem' }}>{total}</span>}
       </div>
 
-      {/* ── Post box ── */}
-      <div className="card p-3 mb-4 shadow-sm">
+      {/* ── Post box: wears the chosen tint, so this is the preview ── */}
+      <div className={'card fb-card fb-card--compose p-3 mb-4 shadow-sm fb-card--' + (canColor ? colorKey : 'default')}
+           style={colorStyle(canColor ? colorKey : 'default')}>
         {replyTo && (
           <div className="d-flex align-items-start gap-2 rounded px-3 py-2 mb-2"
             style={{ background: '#f0f4ff', borderLeft: '3px solid #6b9cdb', fontSize: '.85rem' }}>
@@ -379,44 +454,14 @@ export default function Feedback() {
           </div>
         )}
         <form onSubmit={submit}>
-          <div className="fb-colors" role="radiogroup" aria-label="Message color">
-            {colors.map(c => {
-              const active = canColor && colorKey === c.key
-              const title = canColor
-                ? c.label
-                : c.label + ' · 升到老村民（Lv2）解锁留言板配色'
-              return (
-                <button
-                  key={c.key}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  aria-disabled={!canColor}
-                  aria-label={title}
-                  title={title}
-                  className={'fb-color-swatch' + (active ? ' is-active' : '') + (canColor ? '' : ' is-locked')}
-                  style={colorStyle(c.key)}
-                  onClick={() => {
-                    if (!canColor) {
-                      flash('升到老村民（Lv2）解锁留言板配色', 'secondary')
-                      return
-                    }
-                    setColorKey(c.key)
-                  }}
-                >
-                  <span className="fb-color-swatch__dot" aria-hidden="true" />
-                  {active && <i className="fas fa-check fb-color-swatch__check" aria-hidden="true" />}
-                  {!canColor && <i className="fas fa-lock fb-color-swatch__lock" aria-hidden="true" />}
-                </button>
-              )
-            })}
-          </div>
+          <ColorPicker colors={colors} value={canColor ? colorKey : 'default'} canColor={canColor}
+                       onChange={setColorKey} onLocked={() => flash(LOCKED_HINT, 'secondary')} />
           <textarea ref={textareaRef}
             className="form-control border-0 mb-2" rows={3}
             placeholder={replyTo ? 'Reply to ' + replyTo.display_name + '…' : 'Leave a message…'}
             maxLength={500} value={content}
             onChange={e => setContent(e.target.value)}
-            style={{ resize: 'none', background: '#f8f9fa', borderRadius: 8 }} />
+            style={{ resize: 'none', background: 'var(--bg-surface)', borderRadius: 8 }} />
           <div className="d-flex justify-content-between align-items-center">
             <span className="text-muted small">{content.length} / 500</span>
             <button className="btn btn-primary btn-sm px-4"
