@@ -101,15 +101,23 @@ ALLOWED_EXTENSIONS = {'.jpg', '.jpeg', '.png'}
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
 
-def validate_image(file):
-    """Return error string or None if file is valid."""
+def check_image(file):
+    """Return (code, message, params) describing why `file` is unusable, or
+    None when it is fine. The code is what a bilingual client translates;
+    the message is the English text that has always been returned."""
     import os
     ext = os.path.splitext(file.filename)[1].lower()
     if ext not in ALLOWED_EXTENSIONS:
-        return f"'{file.filename}' is not a JPEG or PNG."
+        return 'IMAGE_TYPE', f"'{file.filename}' is not a JPEG or PNG.", {'name': file.filename}
     file.seek(0, 2)
     size = file.tell()
     file.seek(0)
     if size > MAX_IMAGE_SIZE:
-        return f"'{file.filename}' exceeds 5 MB limit."
+        return 'IMAGE_TOO_LARGE', f"'{file.filename}' exceeds 5 MB limit.", {'name': file.filename, 'max': 5}
     return None
+
+
+def validate_image(file):
+    """Return error string or None if file is valid."""
+    problem = check_image(file)
+    return problem[1] if problem else None

@@ -6476,7 +6476,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   line-height: 1.1;
 }
 .pdf-sheet__eyebrow {
-  font-family: 'Playfair Display', Georgia, serif;
+  font-family: 'Playfair Display', 'Noto Serif SC', Georgia, serif;
   font-size: 8pt;
   letter-spacing: 0.18em;
   color: #5a5a5a;
@@ -7091,7 +7091,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-weight: 600;
 }
 
-/* Expenses folded by day: one header per date, newest open. */
 /* Spending by category: donut + legend. The donut answers the shape of the
    trip; the legend carries the exact numbers for whoever needs them. */
 /* Two pies share a row only when each can still hold a legible legend.

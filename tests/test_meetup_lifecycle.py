@@ -100,7 +100,7 @@ class MeetupLifecycleTest(unittest.TestCase):
                      market_bp=Blueprint('test_market', __name__, url_prefix='/api/market'))
         _lift('auth_controller.py', ['login_required'], scope)
         _lift('market_controller.py',
-              ['_send_meetup_card', '_meetup_update_payload', '_push_other_party', '_ics_escape',
+              ['_err', '_send_meetup_card', '_meetup_update_payload', '_push_other_party', '_ics_escape',
                'propose_meetup', 'respond_meetup', 'cancel_meetup', 'meetup_ics', 'my_meetups', 'delete_meetup_history'], scope)
         app = Flask(__name__)
         app.secret_key = 'test-only'

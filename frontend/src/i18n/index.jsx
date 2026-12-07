@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { translate, pick } from './dict.js'
+import { translate, pick, errText } from './dict.js'
 import { makeFmt } from './fmt.js'
 import { getLang, setLangExternal, setDocLang, notifyLang } from './store.js'
 import { api } from '../api.js'
@@ -86,7 +86,7 @@ export function useI18n() {
 export const useLang = useI18n
 
 /** Re-exported so pages import one module for `t`, `fmt` and `pick`. */
-export { pick }
+export { pick, errText }
 
 /**
  * Set document.title from a dict key.

@@ -4,7 +4,7 @@ import { api } from '../api'
 import HandLoader from '../components/HandLoader'
 import { ConfirmDialog } from '../components/Modal'
 import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
-import { useI18n } from '../i18n'
+import { useI18n, errText } from '../i18n'
 
 /**
  * Market → Meetup: my meetup agenda. Every meetup where I am seller or buyer,
@@ -127,7 +127,7 @@ export default function MarketMeetups({ user, showToast }) {
   const load = useCallback(async () => {
     const d = await api.get('/api/market/meetups/mine')
     if (d.ok) { setRows(d.meetups || []); setError('') }
-    else { setRows([]); setError(d.error || t('market.meetups.loadFailed')) }
+    else { setRows([]); setError(errText(d, t, 'market.meetups.loadFailed')) }
   }, [t])
 
   useEffect(() => { if (me) load() }, [me, load])
@@ -148,7 +148,7 @@ export default function MarketMeetups({ user, showToast }) {
     setDeleteBusy(true)
     try {
       const r = await api.post('/api/market/meetups/delete', { ids: deleteTarget })
-      if (!Array.isArray(r.ok)) { say(r.error || t('market.meetups.deleteFailed'), 'danger'); return }
+      if (!Array.isArray(r.ok)) { say(errText(r, t, 'market.meetups.deleteFailed'), 'danger'); return }
       const skipped = r.skipped?.length || 0
       const msg = t('market.meetups.deleted', { count: r.ok.length, n: fmt.number(r.ok.length) })
         + (skipped ? t('market.meetups.skipped', { count: skipped, n: fmt.number(skipped) }) : '')
@@ -168,7 +168,7 @@ export default function MarketMeetups({ user, showToast }) {
     setBusyId(m.id)
     try {
       const r = await api.post(`/api/market/meetup/${encodeURIComponent(m.id)}/respond`, { action })
-      if (!r.ok) { say(r.error || t('market.meetups.respondFailed'), 'danger'); return }
+      if (!r.ok) { say(errText(r, t, 'market.meetups.respondFailed'), 'danger'); return }
       say(action === 'accept' ? t('market.meetups.accepted') : t('market.meetups.declined'), 'success')
       await load()
     } finally { setBusyId(null) }
@@ -179,7 +179,7 @@ export default function MarketMeetups({ user, showToast }) {
   const submitReschedule = async (atUtc) => {
     const m = reschedule
     const r = await api.post('/api/market/meetup', { listing_id: m.listing_id, at: atUtc, buyer: m.buyer })
-    if (!r.ok) { say(r.error || t('market.meetups.proposeFailed'), 'danger'); return false }
+    if (!r.ok) { say(errText(r, t, 'market.meetups.proposeFailed'), 'danger'); return false }
     say(t('market.meetups.proposed'), 'success')
     await load()
     return true
@@ -191,7 +191,7 @@ export default function MarketMeetups({ user, showToast }) {
     setCancelBusy(true)
     try {
       const r = await api.post(`/api/market/meetup/${encodeURIComponent(m.id)}/cancel`, {})
-      if (!r.ok) { say(r.error || t('market.meetups.cancelFailed'), 'danger'); return }
+      if (!r.ok) { say(errText(r, t, 'market.meetups.cancelFailed'), 'danger'); return }
       say(m.status === 'pending' ? t('market.meetups.withdrawn') : t('market.meetups.cancelled'), 'success')
       setCancelTarget(null)
       await load()
