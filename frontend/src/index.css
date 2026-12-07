@@ -6392,8 +6392,10 @@ button.fr-chip:hover { filter: brightness(.96); }
 .pdf-item__photo {
   width: 100%;
   height: 116mm;
-  background: #ffffff;
-  border: 1px solid rgba(26, 26, 26, 0.08);
+  /* Place the photo straight on the page: the old white card and border
+     showed as a white frame around every image. */
+  background: transparent;
+  border: 0;
   display: flex; align-items: center; justify-content: center;
   overflow: hidden;
   margin-bottom: 6mm;
@@ -7429,7 +7431,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   gap: 14px 8px;
   padding: 14px 16px 10px;
   border-top: 1px solid var(--border-medium);
-  background: #f7f7f5;
+  background: var(--bg-subtle);
 }
 .fr-plus-menu__item {
   border: 0;
@@ -7448,7 +7450,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   width: 46px;
   height: 46px;
   border-radius: 14px;
-  background: #fff;
+  background: var(--bg-surface);
   border: 1px solid var(--border-medium);
   display: flex;
   align-items: center;
@@ -7581,4 +7583,25 @@ button.fr-chip:hover { filter: brightness(.96); }
 @media (min-width: 576px) {
   .mine-filter-backdrop { align-items: center; }
   .mine-filter-sheet { border-radius: 16px; }
+}
+
+
+/* Meetup cards are content, not message bubbles: no bubble background or
+   border, and the card itself owns the surface. */
+.fr-msg--card { background: transparent; border: 0; box-shadow: none; padding: 0; }
+.fr-msg--card.is-me { background: transparent; }
+.fr-msg--card > small { color: var(--text-muted); }
+
+/* My Listings icon buttons: a short label under each icon so the icon
+   does not have to be guessed. */
+.market-mine-bar__actions button {
+  height: 46px;
+  flex-direction: column;
+  gap: 1px;
+}
+.market-mine-bar__lbl {
+  font-size: .56rem;
+  line-height: 1;
+  color: var(--text-muted);
+  white-space: nowrap;
 }

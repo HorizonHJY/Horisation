@@ -362,7 +362,7 @@ function renderMessageContent(content, isMe, navigate, ctx) {
   if (sys && (sys.kind === 'meetup' || sys.kind === 'meetup_update')) {
     return (
       <MeetupCard data={sys.data} me={ctx?.me} onRespond={ctx?.onMeetupRespond}
-                  flash={ctx?.flash} kind={sys.kind} />
+                  flash={ctx?.flash} kind={sys.kind} meetupStatus={ctx?.meetupStatus} />
     )
   }
   return renderContent(content, isMe)
@@ -371,12 +371,17 @@ function renderMessageContent(content, isMe, navigate, ctx) {
 // ── Meetup card ───────────────────────────────────────────────────────────────
 const CT_FMT = { timeZone: 'America/Chicago', month: 'short', day: 'numeric',
                  hour: '2-digit', minute: '2-digit' }
+const fmtMeetupShort = (at) => {
+  try { return new Date(at).toLocaleString('en-US', CT_FMT) } catch { return at || '' }
+}
 
-function MeetupCard({ data, me, onRespond, flash, kind }) {
+function MeetupCard({ data, me, onRespond, flash, kind, meetupStatus }) {
   const [busy, setBusy] = useState(false)
   const iAmProposer = me && data.proposed_by === me
   const iAmParticipant = me && (data.seller === me || data.buyer === me)
-  const status = data.status
+  // The original [sys:meetup] JSON never changes; a later update carries
+  // the real state. Prefer the folded status.
+  const status = (meetupStatus && meetupStatus[data.meetup_id]) || data.status
 
   const fmtAt = (at) => {
     try { return new Date(at).toLocaleString('en-US', CT_FMT) } catch { return at }
@@ -397,9 +402,10 @@ function MeetupCard({ data, me, onRespond, flash, kind }) {
 
   return (
     <div style={{
-      borderRadius: 10, padding: '10px 12px', minWidth: 220,
-      background: 'var(--surface-soft, rgba(0,0,0,.04))',
-      border: '1px solid var(--border-medium)',
+      borderRadius: 12, padding: '10px 12px', minWidth: 220,
+      background: 'var(--bg-surface)',
+      border: '1px solid var(--badge-good-fg, var(--accent))',
+      boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(0,0,0,.06))',
     }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
         <i className="fas fa-calendar-check" style={{ color: statusColor }} aria-hidden="true" />
@@ -457,7 +463,7 @@ function previewText(content, isMine) {
   const img  = sys ? null : parseImageMessage(content)
   const join = sys || img ? null : parseJoinUrl(content)
   const body = sys  ? (sys.kind === 'reserved' ? `🔒 Reserved: ${sys.data.title}`
-                    : sys.kind === 'meetup' || sys.kind === 'meetup_update' ? `📅 Meetup: ${sys.data.at ? sys.data.at.slice(0,16).replace('T',' ') : ''}`
+                    : sys.kind === 'meetup' || sys.kind === 'meetup_update' ? `📅 Meetup: ${fmtMeetupShort(sys.data.at)}`
                     : `🛒 Interested in: ${sys.data.title}`)
               : img  ? '📷 Photo'
               : join ? (join.type === 'travel' ? '旅行计划邀请' : '分账邀请')
@@ -1052,10 +1058,16 @@ export default function Friends() {
   }
 
   // Default meetup time: now + 1 hour, truncated to the minute.
+  // datetime-local expects local wall time; toISOString() is UTC and made
+  // the default six hours late in Chicago.
+  const toLocalInput = (d) => {
+    const p = (n) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+  }
   const defaultMeetupAt = () => {
     const d = new Date(Date.now() + 60 * 60 * 1000)
     d.setSeconds(0, 0)
-    return d.toISOString().slice(0, 16)  // yyyy-MM-ddTHH:mm
+    return toLocalInput(d)
   }
 
   const openMeetupPicker = () => {
@@ -1402,8 +1414,8 @@ export default function Friends() {
               type="datetime-local"
               className="form-control"
               value={meetupAt}
-              min={new Date(Date.now() + 60000).toISOString().slice(0, 16)}
-              max={new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().slice(0, 16)}
+              min={toLocalInput(new Date(Date.now() + 60000))}
+              max={toLocalInput(new Date(Date.now() + 30 * 24 * 3600 * 1000))}
               onChange={e => setMeetupAt(e.target.value)}
               style={{ marginBottom: 16 }}
             />
@@ -1761,6 +1773,15 @@ export default function Friends() {
                   <div className="fr-day" style={{opacity:.5}}>Start of conversation</div>
                 )}
                 {(() => {
+                  // A meetup update is a later message; the original card's JSON
+                  // stays 'pending'. Fold the latest status in before rendering.
+                  const meetupStatus = {}
+                  for (const mm of chatHistory) {
+                    const ss = parseSystemMessage(mm.content)
+                    if (ss && ss.kind === 'meetup_update' && ss.data?.meetup_id) {
+                      meetupStatus[ss.data.meetup_id] = ss.data.status
+                    }
+                  }
                   let lastDate = null
                   return chatHistory.flatMap(m => {
                     const isMe = m.sender === user.username
@@ -1770,16 +1791,17 @@ export default function Friends() {
                       lastDate = dateLabel
                       items.push(<div key={`sep-${m.id}`} className="fr-day">{dateLabel}</div>)
                     }
-                    const isCard = !!parseJoinUrl(m.content)
+                    const sysMsg = parseSystemMessage(m.content)
+                    const isCard = !!parseJoinUrl(m.content) || (sysMsg && (sysMsg.kind === 'meetup' || sysMsg.kind === 'meetup_update'))
                     const state  = m._state
                     const stateCls = state === 'sending' ? ' is-pending'
                                    : state === 'failed'  ? ' is-failed'
                                    : ''
                     items.push(
-                      <div key={m.id} className={`fr-msg${isMe ? ' is-me' : ''}${stateCls}`}
-                           style={isCard ? { padding: '6px 8px' } : undefined}>
+                      <div key={m.id} className={`fr-msg${isMe ? ' is-me' : ''}${stateCls}${isCard ? ' fr-msg--card' : ''}`}
+                           style={isCard ? { padding: 0 } : undefined}>
                         {renderMessageContent(m.content, isMe, navigate,
-                          { me: user.username, partner: activeChat?.username, sendText, flash, onMeetupRespond })}
+                          { me: user.username, partner: activeChat?.username, sendText, flash, onMeetupRespond, meetupStatus, })}
                         <small>
                           {new Date(m.created_at).toLocaleTimeString('zh-CN', { ...CT, hour: '2-digit', minute: '2-digit' })}
                           {state === 'sending' && <> · <i className="fas fa-clock" aria-hidden="true" /> sending…</>}

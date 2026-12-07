@@ -1353,7 +1353,7 @@ def propose_meetup():
     content = f"[sys:meetup]{_json.dumps(payload, ensure_ascii=False)}"
     ua, ub   = market_db._friend_pair(seller, buyer_username)
     room_key = f'{ua}:{ub}'
-    msg = market_db.save_chat_message(room_key, '__system__', content)
+    msg = market_db.save_chat_message(room_key, me, content)
 
     from .socketio_instance import socketio
     socketio.emit('chat_message', msg, room=f'user_{seller}')
@@ -1416,7 +1416,7 @@ def respond_meetup(meetup_id):
     content = f"[sys:meetup_update]{_json.dumps(payload, ensure_ascii=False)}"
     ua, ub   = market_db._friend_pair(meetup['seller'], meetup['buyer'])
     room_key = f'{ua}:{ub}'
-    msg = market_db.save_chat_message(room_key, '__system__', content)
+    msg = market_db.save_chat_message(room_key, me, content)
 
     from .socketio_instance import socketio
     socketio.emit('chat_message', msg, room=f'user_{meetup["seller"]}')
@@ -1438,6 +1438,15 @@ def respond_meetup(meetup_id):
         })
 
     return jsonify({'ok': True, 'meetup': updated})
+
+
+def _ics_escape(value: str) -> str:
+    """RFC 5545 text escaping: backslash, semicolon, comma, newline."""
+    return (str(value or '')
+            .replace('\\', '\\\\')
+            .replace(';', '\\;')
+            .replace(',', '\\,')
+            .replace('\n', '\\n'))
 
 
 @market_bp.route('/meetup/<meetup_id>.ics', methods=['GET'])
@@ -1479,8 +1488,8 @@ def meetup_ics(meetup_id):
         f'DTSTAMP:{now_str}\r\n'
         f'DTSTART:{at_str}Z\r\n'
         f'DTEND:{end_str}\r\n'
-        f'SUMMARY:{summary}\r\n'
-        f'DESCRIPTION:{desc}\r\n'
+        f'SUMMARY:{_ics_escape(summary)}\r\n'
+        f'DESCRIPTION:{_ics_escape(desc)}\r\n'
         'BEGIN:VALARM\r\n'
         'TRIGGER:-PT30M\r\n'
         'ACTION:DISPLAY\r\n'

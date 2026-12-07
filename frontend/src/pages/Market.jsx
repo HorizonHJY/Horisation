@@ -617,7 +617,7 @@ function ListingCard({
               aria-label={`Copy share link for ${listing.title}`}
               title="Share this listing"
             >
-              <i className="fas fa-link" aria-hidden="true" />Share
+              <i className="fas fa-share-nodes" aria-hidden="true" />Share
             </button>
           )}
           <button
@@ -2885,14 +2885,17 @@ export default function Market() {
                     <button type="button" title="Select listings" aria-label="Select listings"
                             onClick={() => setSelectMode(true)}>
                       <i className="fas fa-check-square" aria-hidden="true" />
+                      <span className="market-mine-bar__lbl">Select</span>
                     </button>
-                    <button type="button" title="Copy my page link" aria-label="Copy my page link"
+                    <button type="button" title="Share my page" aria-label="Share my page"
                             onClick={() => handleCopyLink(`${window.location.origin}/u/${user.username}`)}>
-                      <i className="fas fa-link" aria-hidden="true" />
+                      <i className="fas fa-share-nodes" aria-hidden="true" />
+                      <span className="market-mine-bar__lbl">Share</span>
                     </button>
                     <button type="button" title="Export as image" aria-label="Export as image"
                             onClick={() => setShowExport(true)}>
-                      <i className="fas fa-image" aria-hidden="true" />
+                      <i className="fas fa-download" aria-hidden="true" />
+                      <span className="market-mine-bar__lbl">Export</span>
                     </button>
                   </div>
                 </>
