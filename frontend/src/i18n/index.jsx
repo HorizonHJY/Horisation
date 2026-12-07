@@ -100,7 +100,7 @@ export function usePageTitle(titleKey) {
  * Menu items are always in their own language (CN/EN), never translated.
  */
 export function LangSwitch({ className = '' }) {
-  const { lang, setLang, canSwitch } = useI18n()
+  const { t, lang, setLang, canSwitch } = useI18n()
   const [open, setOpen] = useState(false)
 
   if (!canSwitch) return null

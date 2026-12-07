@@ -2528,3 +2528,4 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 壳层文案全部走 key：nav / Sidebar / Topbar / Layout / Login / Register / SignUpPrompt / FX 动作文案；六个等级补 `name_en`（… Village Elder / Village Head），公开资料返回 `level_name_en`。
 - 测试：前端 11 项（en/zh 键集相等、占位符一致、缺失 key 失败、调用对账、CJK 棘轮 969）；后端 profile 16 项、xp 12 项通过；`npm run build` 通过；CI 在 build 前执行 `npm test`。
 - 页面正文（Market/Friends/Profile/Groups 等）本期未迁移，留待后续分期。
+- 热修：线上登录后空屏（`ReferenceError: t is not defined`）。根因是 `LangSwitch` 在 `canSwitch` 为真时使用 `t('shell.switchLanguage')` 但未从 `useI18n()` 解构 `t`；只有 horizon 能看到切换按钮，所以只有 horizon 页面崩。补上绑定后重新部署。
