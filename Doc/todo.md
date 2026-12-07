@@ -155,3 +155,7 @@ according to the chosen language.
 > **Listing image re-upload** was listed here *and* under In Progress. It stays in In Progress:
 > the workaround (delete + re-post) also destroys the listing's view count and its URL, which
 > now matters because listings are shareable.
+
+## Market i18n PR-B (2026-12-07)
+- `pages/MarketMeetups.jsx:33` 的 `Done` / `Expired` 仍是硬编码英文，PR-B 迁页面正文时一并走字典（pre-existing）。
+- 测试隔离：`tests/test_xp.py` 与 `tests/test_profile_settings.py` 同进程运行会缺表，分别运行均通过；与本轮改动无关。
