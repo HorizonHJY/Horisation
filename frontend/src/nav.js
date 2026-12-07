@@ -36,50 +36,50 @@ import {
    it is not a security gate. */
 export const NAV_SECTIONS = [
   {
-    key: 'main', title: 'Main',
+    key: 'main', title: 'nav.main',
     items: [
-      { to: '/home',  icon: Home,     label: 'Home',  guest: true },
+      { to: '/home',  icon: Home,     label: 'nav.home',  guest: true },
     ],
   },
   {
-    key: 'community', title: 'Community',
+    key: 'community', title: 'nav.community',
     items: [
-      { to: '/market',   icon: Store,         label: 'Market',        guest: true },
-      { to: '/sublets',  icon: KeyRound,      label: 'Sublets',       guest: true },
-      { to: '/fx',       icon: Banknote,      label: 'FX',            guest: true },
-      { to: '/tasks',    icon: Megaphone,     label: 'Tasks',         guest: true },
-      { to: '/feedback', icon: MessageSquare, label: 'Message Board', guest: true },
-      { to: '/friends',  icon: UserRound,     label: 'Friends' },
-      { to: '/groups',   icon: Users,         label: 'Groups' },
+      { to: '/market',   icon: Store,         label: 'nav.market',        guest: true },
+      { to: '/sublets',  icon: KeyRound,      label: 'nav.sublets',       guest: true },
+      { to: '/fx',       icon: Banknote,      label: 'nav.fx',            guest: true },
+      { to: '/tasks',    icon: Megaphone,     label: 'nav.tasks',         guest: true },
+      { to: '/feedback', icon: MessageSquare, label: 'nav.messageBoard', guest: true },
+      { to: '/friends',  icon: UserRound,     label: 'nav.friends' },
+      { to: '/groups',   icon: Users,         label: 'nav.groups' },
     ],
   },
   /* For Fun sits above Game: the solo pages (tarot, BaZi, MBTI) are opened
      far more often than the multiplayer rooms, so they get the shorter reach. */
   {
-    key: 'fun', title: 'For Fun',
+    key: 'fun', title: 'nav.fun',
     items: [
-      { to: '/tarot',             icon: Moon,     label: 'Tarot',         guest: true },
-      { to: '/bazi',              icon: Sparkles, label: 'BaZi',          guest: true },
-      { to: '/mbti',              icon: Brain,    label: 'MBTI',          guest: true },
+      { to: '/tarot',             icon: Moon,     label: 'nav.tarot',         guest: true },
+      { to: '/bazi',              icon: Sparkles, label: 'nav.bazi',          guest: true },
+      { to: '/mbti',              icon: Brain,    label: 'nav.mbti',          guest: true },
       /* Pet is in closed beta — horizon only. Backend keeps the same gate in
          pet_controller.PET_CLOSED_BETA; drop this line to open the entry. */
-      { to: '/pet',               icon: Cat,      label: 'Pet',           roleOnly: 'horizon' },
+      { to: '/pet',               icon: Cat,      label: 'nav.pet',           roleOnly: 'horizon' },
     ],
   },
   {
-    key: 'game', title: 'Game',
+    key: 'game', title: 'nav.game',
     items: [
-      { to: '/fun/gomoku-online',  icon: Globe,  label: 'Online Gomoku', feature: 'onlineGomoku' },
-      { to: '/fun/truth-or-dare',  icon: Sparkles, label: 'Truth or Dare' },
-      { to: '/fun/undercover',     icon: VenetianMask, label: 'Who Is Undercover' },
+      { to: '/fun/gomoku-online',  icon: Globe,  label: 'nav.gomoku', feature: 'onlineGomoku' },
+      { to: '/fun/truth-or-dare',  icon: Sparkles, label: 'nav.truthOrDare' },
+      { to: '/fun/undercover',     icon: VenetianMask, label: 'nav.undercover' },
     ],
   },
   {
-    key: 'toolkit', title: 'Toolkit',
+    key: 'toolkit', title: 'nav.toolkit',
     items: [
-      { to: '/hormemo',    icon: ClipboardList, label: 'Memo' },
-      { to: '/travel',     icon: Route,         label: 'Travel Planner' },
-      { to: '/bill-split', icon: Receipt,       label: 'Bill Split',     feature: 'billSplit' },
+      { to: '/hormemo',    icon: ClipboardList, label: 'nav.memo' },
+      { to: '/travel',     icon: Route,         label: 'nav.travel' },
+      { to: '/bill-split', icon: Receipt,       label: 'nav.billSplit',     feature: 'billSplit' },
     ],
   },
 ]
@@ -87,4 +87,4 @@ export const NAV_SECTIONS = [
 /* Settings is not a section: the sidebar pins it in the footer under the
    scrollable map, next to Log Out, so it is always one tap away. Signed-in
    only; a guest has nothing to set. */
-export const SETTINGS_ITEM = { to: '/profile', icon: Settings, label: 'Settings' }
+export const SETTINGS_ITEM = { to: '/profile', icon: Settings, label: 'nav.settings' }

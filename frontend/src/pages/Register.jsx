@@ -4,6 +4,7 @@ import { useAuth } from '../App'
 import { api } from '../api'
 import FlowerCanvas from '../components/FlowerCanvas'
 import { validatePassword } from '../utils'
+import { useI18n, LangSwitch } from '../i18n'
 
 export default function Register() {
   const [form, setForm] = useState({
@@ -12,6 +13,7 @@ export default function Register() {
   const [error, setError]     = useState('')
   const [loading, setLoading] = useState(false)
   const { login }  = useAuth()
+  const { t } = useI18n()
   const navigate   = useNavigate()
   const location   = useLocation()
   // A shared link (bill, room, profile) is waiting in state.from; a plain
@@ -24,7 +26,7 @@ export default function Register() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
-    if (form.password !== form.confirm) return setError('Passwords do not match.')
+    if (form.password !== form.confirm) return setError(t('auth.passwordMismatch'))
     const pwErr = validatePassword(form.password)
     if (pwErr) return setError(pwErr)
     setLoading(true)
@@ -40,10 +42,10 @@ export default function Register() {
         const target = nextParam || (from ? `${from.pathname || ''}${from.search || ''}${from.hash || ''}` : '')
         navigate(target || '/home', { replace: true })
       } else {
-        setError(data.error || 'Registration failed.')
+        setError(data.error || t('auth.registrationFailed'))
       }
     } catch {
-      setError('Connection error. Please try again.')
+      setError(t('auth.connectionError'))
     } finally {
       setLoading(false)
     }
@@ -54,6 +56,9 @@ export default function Register() {
       {/* Fixed background canvas */}
       <div style={{ position: 'fixed', inset: 0, zIndex: 0 }}>
         <FlowerCanvas origin="right" />
+      </div>
+      <div style={{ position: 'fixed', top: '0.75rem', right: '1rem', zIndex: 10 }}>
+        <LangSwitch />
       </div>
 
       {/* Scrollable content */}
@@ -99,18 +104,18 @@ export default function Register() {
             boxShadow: '0 8px 32px rgba(0,0,0,0.10)',
             border: '1px solid rgba(255,255,255,0.65)',
           }}>
-            <h2 style={{ fontWeight: 700, marginBottom: 4, fontSize: '1.3rem', textAlign: 'center' }}>Create Account</h2>
+            <h2 style={{ fontWeight: 700, marginBottom: 4, fontSize: '1.3rem', textAlign: 'center' }}>{t('auth.createAccount')}</h2>
             <div style={{ marginBottom: '1.4rem' }} />
 
             {error && <div className="alert alert-danger py-2 small mb-3">{error}</div>}
 
             <form onSubmit={handleSubmit}>
               {[
-                { key: 'username',     label: 'Username',     type: 'text',     icon: 'fa-user',        placeholder: 'Choose a username' },
-                { key: 'display_name', label: 'Display Name', type: 'text',     icon: 'fa-id-badge',    placeholder: 'Your name (optional)' },
-                { key: 'password',     label: 'Password',     type: 'password', icon: 'fa-lock',        placeholder: 'Min 8 chars, A-Z, a-z, 0-9' },
-                { key: 'confirm',      label: 'Confirm',      type: 'password', icon: 'fa-lock',        placeholder: 'Confirm password' },
-                { key: 'invite_code',  label: 'Invite Code',  type: 'text',     icon: 'fa-ticket-alt',  placeholder: 'Enter invite code' },
+                { key: 'username',     label: t('auth.username'),    type: 'text',     icon: 'fa-user',        placeholder: t('auth.chooseUsername') },
+                { key: 'display_name', label: t('auth.displayName'), type: 'text',     icon: 'fa-id-badge',    placeholder: t('auth.optionalName') },
+                { key: 'password',     label: t('auth.password'),    type: 'password', icon: 'fa-lock',        placeholder: t('auth.passwordHint') },
+                { key: 'confirm',      label: t('auth.confirm'),     type: 'password', icon: 'fa-lock',        placeholder: t('auth.confirmPassword') },
+                { key: 'invite_code',  label: t('auth.inviteCode'),  type: 'text',     icon: 'fa-ticket-alt',  placeholder: t('auth.enterInviteCode') },
               ].map(({ key, label, type, icon, placeholder }) => (
                 <div className="mb-3" key={key}>
                   <label className="form-label fw-semibold" style={{ fontSize: '.875rem' }}>{label}</label>
@@ -135,13 +140,13 @@ export default function Register() {
                 style={{ height: 44, fontSize: '1rem' }}
                 disabled={loading}
               >
-                {loading ? <span className="spinner-border spinner-border-sm" /> : 'Create Account'}
+                {loading ? <span className="spinner-border spinner-border-sm" /> : t('auth.createAccount')}
               </button>
             </form>
 
             <p className="text-center mt-3 mb-0" style={{ fontSize: '.85rem', color: '#666' }}>
-              Already have an account?{' '}
-              <Link to="/login" style={{ color: '#6b9cdb', fontWeight: 600 }}>Sign in</Link>
+              {t('auth.haveAccount')}{' '}
+              <Link to="/login" style={{ color: '#6b9cdb', fontWeight: 600 }}>{t('auth.signIn')}</Link>
             </p>
           </div>
         </div>

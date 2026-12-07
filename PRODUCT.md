@@ -72,8 +72,8 @@ product surface for anyone else.
 Confirmed 2026-09-07: the marketplace uses a two-step trade flow rather than a bare
 active/sold toggle. A buyer expresses interest, the seller accepts (the listing becomes
 reserved and every other pending interest is auto-declined), and the buyer confirms receipt
-to complete the sale. Its interface strings follow the language rule below: English primary,
-Chinese accent.
+to complete the sale. Its interface strings follow the language rule below and exist in both
+English and Chinese.
 
 Confirmed 2026-09-07: exporting one's own listings as a shareable image, for posting outside the
 circle (e.g. WeChat Moments), is a real product need and not a leftover. It must work on iOS Safari,
@@ -153,9 +153,13 @@ pretending the market is busier than it is.
 - **Tagline in use:** "St. Louis private harbor."
 - **Type:** Playfair Display and Cinzel for display, Inter for body, Noto Serif SC for Chinese, all
   already committed in `index.html` and tokenized in `index.css`.
-- **Language:** English is the interface language. Chinese appears only as deliberate accent — subtitles
-  and atmosphere, as on the Home page — never as the primary carrier of meaning. Chinese that carries
-  meaning the English does not is a defect.
+- **Language:** The interface is fully bilingual, English and Simplified Chinese, switched by the
+  member (Topbar globe / Profile → System Settings) and remembered per account (`users.lang`).
+  Confirmed 2026-12-07, superseding the 2026-09-07 "English primary, Chinese accent" rule. In each
+  mode the other language does not appear as an accent; the only standing exceptions are the Home
+  atmosphere line (`常用功能 — 一键直达`), tarot card names shown with their Chinese name, and the
+  `SOLD 已售出` / `Paused 已下架` / `Taken 已转出` stamps. Meaning that exists in one language and
+  not the other is a defect in either direction. User-generated content is never translated.
 
 ## Evidence on Hand
 
@@ -181,7 +185,8 @@ pretending the market is busier than it is.
    Reach, however, is deliberately not sealed: a member may carry a listing outward as a shareable
    image to find a buyer beyond the circle. Outward sharing of one's own content is a confirmed
    product need; inward growth mechanics are still refused.
-5. **English interface, Chinese warmth.** Accent, never obligation.
+5. **Two languages, one interface.** Every member reads the whole site in the language they chose;
+   neither language is a decoration on the other.
 
 ## Accessibility & Inclusion
 

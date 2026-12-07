@@ -45,13 +45,14 @@ from Backend.Service.ai.service import BUSINESS_TZ, today_key
 
 # ── Level table (定稿) ───────────────────────────────────────────────────────
 # (level, name, xp needed to reach it). Ascending; the first row is 0.
+# (level, name_zh, name_en, xp)
 LEVELS = [
-    (1, '新村民',   0),
-    (2, '老村民',   100),
-    (3, '村民代表', 450),
-    (4, '村委委员', 1500),
-    (5, '村支书',   4000),
-    (6, '村长',     30000),
+    (1, '新村民',   'New Villager',   0),
+    (2, '老村民',   'Villager',        100),
+    (3, '村民代表', 'Village Rep',     450),
+    (4, '村委委员', 'Council Member',  1500),
+    (5, '村支书',   'Village Elder',   4000),
+    (6, '村长',     'Village Head',    30000),
 ]
 
 # The hidden tag: an account that has been around a full year.
@@ -119,7 +120,7 @@ def level_for(xp: int) -> dict:
     cur = LEVELS[0]
     nxt = None
     for i, row in enumerate(LEVELS):
-        if xp >= row[2]:
+        if xp >= row[3]:
             cur = row
             nxt = LEVELS[i + 1] if i + 1 < len(LEVELS) else None
         else:
@@ -127,16 +128,18 @@ def level_for(xp: int) -> dict:
     if nxt is None:
         progress = 1.0
     else:
-        span = nxt[2] - cur[2]
-        progress = (xp - cur[2]) / span if span > 0 else 1.0
+        span = nxt[3] - cur[3]
+        progress = (xp - cur[3]) / span if span > 0 else 1.0
         progress = max(0.0, min(1.0, progress))
     return {
         'xp':              xp,
         'level':           cur[0],
         'level_name':      cur[1],
-        'level_xp':        cur[2],
+        'level_name_en':   cur[2],
+        'level_xp':        cur[3],
         'next_level_name': nxt[1] if nxt else None,
-        'next_xp':         nxt[2] if nxt else None,
+        'next_level_name_en': nxt[2] if nxt else None,
+        'next_xp':         nxt[3] if nxt else None,
         'progress':        round(progress, 4),
     }
 

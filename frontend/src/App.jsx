@@ -14,6 +14,7 @@ import EnvRibbon from './components/EnvRibbon'
 import UpdatePrompt from './components/UpdatePrompt'
 import SocketProvider, { useSocket } from './components/SocketProvider'
 import { canAccess } from './features'
+import { LangProvider, useI18n } from './i18n'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Home from './pages/Home'
@@ -365,8 +366,10 @@ function AuthProvider({ children }) {
       guest, continueAsGuest,
       requireAuth, signUpPrompt, dismissSignUpPrompt,
     }}>
-      <EnvRibbon backendLocal={backendLocal} />
-      {children}
+      <LangProvider user={user} updateUser={setUser}>
+        <EnvRibbon backendLocal={backendLocal} />
+        {children}
+      </LangProvider>
     </AuthContext.Provider>
   )
 }
@@ -450,10 +453,10 @@ function SessionProviders({ children }) {
    it never leaves with navigation; the text names what the visitor was
    trying to do, so the ask reads like a next step rather than a wall. */
 function SignUpPrompt() {
+  const { t } = useI18n()
   const { signUpPrompt, dismissSignUpPrompt } = useAuth()
   const navigate = useNavigate()
   if (!signUpPrompt) return null
-  const action = signUpPrompt.action
   const expired = Boolean(signUpPrompt.expired)
   const go = (path) => { dismissSignUpPrompt(); navigate(path) }
   return (
@@ -470,26 +473,22 @@ function SignUpPrompt() {
         onClick={(e) => e.stopPropagation()}
       >
         <h3 id="guest-prompt-title" className="guest-prompt__title">
-          {expired ? '登录已过期' : 'Join Arch Bay'}
+          {expired ? t('auth.sessionExpired') : t('auth.join')}
         </h3>
         <p className="guest-prompt__body">
-          {expired
-            ? <>你的登录状态已失效，重新登录就能继续。</>
-            : action
-              ? <>加入账号后就能 <strong>{action}</strong>。注册只需要一个邀请码。</>
-              : <>这个功能要先注册账号才能用。邀请制,一分钟搞定。</>}
+          {expired ? t('auth.sessionExpiredBody') : t('auth.joinBody')}
         </p>
         <div className="guest-prompt__actions">
           {!expired && (
             <button type="button" className="btn btn-primary" onClick={() => go('/register')}>
-              注册
+              {t('auth.register')}
             </button>
           )}
           <button type="button" className="btn btn-outline-secondary" onClick={() => go('/login')}>
-            {expired ? '重新登录' : '已有账号,登录'}
+            {expired ? t('auth.signInAgain') : t('auth.haveAccountSignIn')}
           </button>
           <button type="button" className="btn btn-link" onClick={dismissSignUpPrompt}>
-            再看看
+            {t('auth.keepBrowsing')}
           </button>
         </div>
       </div>

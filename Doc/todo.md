@@ -83,8 +83,9 @@ toy, but the draw is the whole point, so put it behind an endpoint
 not inspectable or re-rollable from devtools. Reversed cards are half the
 readings; decide whether v1 includes them.
 
-**Interface language.** English primary with a Chinese accent, per PRODUCT.md —
-card names read `The Star 星星`, positions read `Past 过去`.
+**Interface language.** Fully bilingual per PRODUCT.md (2026-12-07). Card names keep the
+Chinese name beside the English (`The Star 星星`) in both modes; positions read `Past` or `过去`
+according to the chosen language.
 
 ## Feature Ideas
 
@@ -137,7 +138,7 @@ card names read `The Star 星星`, positions read `Past 过去`.
 
 | Item | Reason |
 |------|--------|
-| Full bilingual UI (every string in two languages) | Maintenance overhead too high |
+| ~~Full bilingual UI (every string in two languages)~~ | **Reversed 2026-12-07.** Full CN/EN switch confirmed by the owner; see `Doc/i18n-design.md` and `Doc/i18n-enterprise.md`. The 2026-09-07 note below is kept for history only. |
 
 > **Superseded 2026-09-07.** The old entry read "Chinese / bilingual UI — all users read English
 > fine", but the code had drifted the other way: `Market.jsx` alone carried ~2,168 Chinese
@@ -147,6 +148,9 @@ card names read `The Star 星星`, positions read `Past 过去`.
 > **English is the interface language; Chinese appears only as a deliberate accent** — a subtitle
 > or a smaller companion to an English label, never the only carrier of meaning. Full duplicate
 > translation of every string is still not wanted; that is what this row now means.
+
+> **Superseded again 2026-12-07.** The accent rule is withdrawn. The site is fully bilingual with a
+> remembered per-account preference; accents survive only on the three whitelisted items.
 
 > **Listing image re-upload** was listed here *and* under In Progress. It stays in In Progress:
 > the workaround (delete + re-post) also destroys the listing's view count and its URL, which

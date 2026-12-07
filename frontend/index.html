@@ -14,6 +14,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="theme-color" content="#F7F7F7" />
     <meta name="description" content="Arch Bay — campus marketplace, groups, and tools." />
+    <!-- First-frame lang: set html[lang] and data-lang before React mounts to avoid CJK reflow. -->
+    <script>(function(){try{var l=localStorage.getItem('archbay.lang');if(l==='en'||l==='zh'){document.documentElement.lang=l;document.documentElement.dataset.lang=l;}}catch(e){}})();</script>
     <meta property="og:site_name" content="Arch Bay" />
     <meta property="og:title" content="Arch Bay" />
     <meta property="og:description" content="Buy, sell, and connect on Arch Bay — your campus marketplace." />

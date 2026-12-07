@@ -1,0 +1,4 @@
+{
+  "cjkLinesBudget": 1046,
+  "note": "Phase 0+1 baseline. Ratchet down as strings migrate. Count: perl -CSD -lne 'print if /\\p{Han}/' frontend/src/**/*.{js,jsx} | grep -v i18n/ | wc -l"
+}
