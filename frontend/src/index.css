@@ -3046,7 +3046,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-size: 1rem;
 }
 
-.fr-compose { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border-medium); }
+.fr-compose { display: flex; gap: 8px; padding: 12px 16px; background: var(--bg-surface); border-top: 1px solid var(--border-medium); }
 .fr-compose__in {
   flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--border-medium); border-radius: var(--radius-md);
   background: var(--bg-surface); color: var(--text-primary); font-size: .95rem;
@@ -7764,3 +7764,9 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 .sidebar-close-mobile { display: grid; }
 .sidebar-close-mobile i { font-size: .95rem; }
+
+/* Contact sheets stay narrow on a phone instead of filling the screen. */
+.modal-dialog.contact-modal { max-width: 360px; }
+.modal-dialog.share-contact-modal { max-width: 380px; }
+.share-contact-option:last-child { border-bottom: 0 !important; }
+.fr-plus-wrap { border-top: 1px solid var(--border-soft); background: var(--bg-subtle); }

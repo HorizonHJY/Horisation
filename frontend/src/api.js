@@ -35,6 +35,15 @@ async function request(path, options = {}) {
     return failure('Network error — check your connection')
   }
 
+  // A deploy restarts the backend; nginx answers 503 with the maintenance
+  // page. Send the whole app there (works in a home-screen PWA too) instead
+  // of surfacing a bare "503" inside the current screen.
+  if (res.status === 503 && typeof window !== 'undefined'
+      && !window.location.pathname.endsWith('/maintenance.html')) {
+    window.location.assign('/maintenance.html?from=app')
+    return failure('Site is updating', 503)
+  }
+
   try {
     const body = await parseBody(res)
     if (!res.ok) {

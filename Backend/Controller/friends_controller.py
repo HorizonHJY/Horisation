@@ -243,10 +243,22 @@ def share_contact(username):
     if not market_db.db_get_user(username):
         return jsonify({'ok': False, 'error': 'User not found'}), 404
     body   = request.get_json(silent=True) or {}
-    scope  = body.get('scope', market_db.DEFAULT_CONTACT_CARD_SCOPE)
-    fields = market_db.CONTACT_CARD_SCOPES.get(scope) if isinstance(scope, str) else None
-    if not fields:
-        return jsonify({'ok': False, 'error': 'scope must be all, contact or address'}), 400
+    # A checked-field list wins over the legacy scope: the sender previews
+    # exactly what leaves the profile. Only the caller's own fields are read.
+    picked = body.get('fields')
+    if picked is not None:
+        allowed = {'phone', 'wechat', 'address', 'address2', 'postal_code'}
+        if not isinstance(picked, list) or not picked:
+            return jsonify({'ok': False, 'error': 'fields must be a non-empty list.'}), 400
+        fields = [f for f in picked if f in allowed]
+        if not fields:
+            return jsonify({'ok': False, 'error': 'No shareable field selected.'}), 400
+        scope = 'custom'
+    else:
+        scope  = body.get('scope', market_db.DEFAULT_CONTACT_CARD_SCOPE)
+        fields = market_db.CONTACT_CARD_SCOPES.get(scope) if isinstance(scope, str) else None
+        if not fields:
+            return jsonify({'ok': False, 'error': 'scope must be all, contact or address'}), 400
 
     payload = market_db.build_contact_card(me, fields)
     if not payload['fields']:
@@ -260,7 +272,7 @@ def share_contact(username):
     msg = send_system_card(me, username, 'contact', payload)
     _push_if_offline(username, {
         'title': f"{payload['owner_name']} · Arch Bay",
-        'body':  'shared their address' if scope == 'address' else 'shared their contact',
+        'body':  'shared their contact',
         'url':   f'/friends?with={me}',
         'tag':   f'chat-{me}-{username}',
     })

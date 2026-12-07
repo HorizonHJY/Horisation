@@ -764,6 +764,9 @@ export default function Friends() {
   const sendingInterest = useRef(false)
   const [onlineSet, setOnlineSet]     = useState(new Set())
   const [contactModal, setContactModal]   = useState(null)
+  const [shareOpen, setShareOpen]         = useState(false)
+  const [sharePick, setSharePick]         = useState([])
+  const [shareBusy, setShareBusy]         = useState(false)
   const [sharedContacts, setSharedContacts] = useState([])  // approved contact reqs where I am to_user
   // contactStatusMap: { [username]: 'pending' | 'approved' | 'declined' | 'hidden' }
   const [contactStatusMap, setContactStatusMap] = useState({})
@@ -1218,20 +1221,41 @@ export default function Friends() {
     setChatHistory(h => h.some(m => m.id === msg.id) ? h : [...h, msg])
   }
 
-  // Share my contact: one card with phone, WeChat and address, filled by the
-  // server from my own profile (scope all). Never typed by the client.
-  const shareContact = async () => {
-    if (!activeChat) return
-    const have = ['phone', 'wechat', 'address', 'address2', 'postal_code']
-      .some(k => (user?.[k] || '').trim())
-    if (!have) {
+  // Share my contact: the sender previews exactly which fields leave the
+  // profile. Nothing is sent until Send. Values come from the stored profile;
+  // the client never types a contact card.
+  const shareOptions = () => [
+    { key: 'phone',   label: 'Phone',   value: (user?.phone || '').trim(),  fields: ['phone'] },
+    { key: 'wechat',  label: 'WeChat',  value: (user?.wechat || '').trim(), fields: ['wechat'] },
+    { key: 'address', label: 'Address', value: [user?.address, user?.address2, user?.postal_code].filter(Boolean).join('  '),
+      fields: ['address', 'address2', 'postal_code'] },
+  ].filter(o => o.value)
+
+  const openSharePreview = () => {
+    const opts = shareOptions()
+    if (!opts.length) {
       flash('Add your phone, WeChat or address in Profile first.', 'danger')
       return
     }
-    const to = activeChat.username
-    const d = await api.post(`/api/friends/${encodeURIComponent(to)}/contact/share`, { scope: 'all' })
-    if (d.ok) mergeCard(to, d.card)
-    else flash(d.error || 'Could not share.', 'danger')
+    setSharePick(opts.map(o => o.key))
+    setShareOpen(true)
+  }
+
+  const sendShare = async () => {
+    if (!activeChat || !sharePick.length) return
+    const fields = shareOptions()
+      .filter(o => sharePick.includes(o.key))
+      .flatMap(o => o.fields)
+    if (!fields.length) return
+    setShareBusy(true)
+    try {
+      const to = activeChat.username
+      const d  = await api.post(`/api/friends/${encodeURIComponent(to)}/contact/share`, { fields })
+      if (d.ok) { mergeCard(to, d.card); setShareOpen(false) }
+      else flash(d.error || 'Could not share.', 'danger')
+    } finally {
+      setShareBusy(false)
+    }
   }
 
   // What this chat already knows about the partner's contact, read off the
@@ -1568,8 +1592,41 @@ export default function Friends() {
         <div className={`alert alert-${toast.type} app-toast`} role="alert" aria-live="assertive">{toast.msg}</div>
       )}
 
+      {shareOpen && (
+        <Modal onClose={() => setShareOpen(false)} title="Share my contact" className="share-contact-modal" scrollable={false}>
+          {({ titleId }) => (
+            <>
+              <div className="modal-header">
+                <h5 className="modal-title fw-semibold" id={titleId} style={{ fontSize: '1rem' }}>Share my contact</h5>
+                <button type="button" className="btn-close" aria-label="Close" onClick={() => setShareOpen(false)} />
+              </div>
+              <div className="modal-body px-3 py-2">
+                <p className="small text-muted mb-2">Choose what to send. Nothing leaves until you tap Send.</p>
+                {shareOptions().map(o => (
+                  <label key={o.key} className="share-contact-option d-flex align-items-center gap-2 py-2 border-bottom">
+                    <input type="checkbox" className="form-check-input mt-0"
+                           checked={sharePick.includes(o.key)}
+                           onChange={e => setSharePick(prev => e.target.checked ? [...prev, o.key] : prev.filter(k => k !== o.key))} />
+                    <span className="flex-grow-1 overflow-hidden">
+                      <span className="fw-semibold d-block">{o.label}</span>
+                      <span className="fr-sub d-block text-truncate">{o.value}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-outline-secondary" onClick={() => setShareOpen(false)}>Cancel</button>
+                <button type="button" className="btn btn-primary" disabled={!sharePick.length || shareBusy} onClick={sendShare}>
+                  {shareBusy ? 'Sending…' : 'Send'}
+                </button>
+              </div>
+            </>
+          )}
+        </Modal>
+      )}
+
       {contactModal && (
-        <Modal onClose={() => setContactModal(null)} title={`${contactModal.name}'s contact`} scrollable={false}>
+        <Modal onClose={() => setContactModal(null)} title={`${contactModal.name}'s contact`} className="contact-modal" scrollable={false}>
           {({ titleId }) => (
             <>
               <div className="modal-header">
@@ -2189,7 +2246,7 @@ export default function Friends() {
                       <span>Meetup</span>
                     </button>
                     <button type="button" className="fr-plus-menu__item" role="menuitem"
-                            onClick={() => { setChatMenuOpen(false); shareContact() }}>
+                            onClick={() => { setChatMenuOpen(false); openSharePreview() }}>
                       <span className="fr-plus-menu__icon"><i className="fas fa-id-card" aria-hidden="true" /></span>
                       <span>Share my contact</span>
                     </button>
