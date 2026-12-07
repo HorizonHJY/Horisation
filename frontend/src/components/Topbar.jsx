@@ -90,7 +90,6 @@ export default function Topbar({ onMenuClick, menuButtonVisible = true }) {
             )}
           </div>
           <ul className="dropdown-menu dropdown-menu-end">
-            <li><h6 className="dropdown-header">{user.role_info?.name}</h6></li>
             <li>
               <button className="dropdown-item" onClick={() => navigate('/profile')}>
                 <i className="fas fa-user me-2" />Profile
