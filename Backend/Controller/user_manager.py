@@ -277,6 +277,8 @@ class UserManager:
         (login + check-session). Includes contact fields so the Profile
         page can re-display phone / wechat / address / postal_code after save."""
         d = self._public_user_dict(u)
+        d['contact_visibility'] = u.get('contact_visibility') or 'private'
+        d['address2'] = u.get('address2') or ''
         d['contact_hidden'] = bool(u.get('contact_hidden', False))
         d['contact_info']   = u.get('contact_info', '') or ''
         d['wechat']         = u.get('wechat', '') or ''

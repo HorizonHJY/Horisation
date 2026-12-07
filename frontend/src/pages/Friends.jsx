@@ -674,6 +674,10 @@ export default function Friends() {
       cRes.requests.forEach(r => {
         if (!(r.to_user in map)) map[r.to_user] = r.status
       })
+      if (fRes.ok) fRes.friends.forEach(f => {
+        if (f.contact_access) map[f.username] = 'approved'
+        else if (map[f.username] === 'approved') delete map[f.username]
+      })
       setContactStatusMap(map)
     }
     if (sRes.ok) setSharedContacts(sRes.requests)
@@ -1205,7 +1209,7 @@ export default function Friends() {
     if (d.ok) setContactModal({
       name: person.display_name,
       phone: d.phone, wechat: d.wechat,
-      address: d.address, postal_code: d.postal_code,
+      address: d.address, address2: d.address2, postal_code: d.postal_code,
     })
     else flash(d.error, 'danger')
   }
@@ -1328,7 +1332,7 @@ export default function Friends() {
                   { icon: 'fas fa-phone',          label: 'Phone',   value: contactModal.phone },
                   { icon: 'fab fa-weixin',          label: 'WeChat',  value: contactModal.wechat },
                   { icon: 'fas fa-map-marker-alt',  label: 'Address',
-                    value: [contactModal.address, contactModal.postal_code].filter(Boolean).join('  ') },
+                    value: [contactModal.address, contactModal.address2, contactModal.postal_code].filter(Boolean).join('  ') },
                 ].filter(row => row.value).map(row => (
                   <div key={row.label} className="d-flex align-items-center gap-3 py-3 border-bottom">
                     <i className={row.icon} style={{ color: 'var(--accent-text)', width: 18, textAlign: 'center' }} aria-hidden="true" />

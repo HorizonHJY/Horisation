@@ -6,7 +6,7 @@ import {
 
 /**
  * A two-state switch for the user to enable or disable desktop push
- * notifications. Hidden on platforms that have no Push API at all. Written
+ * notifications. Disabled on platforms that have no Push API at all. Written
  * so permission is only asked after the user clicks — iOS/Safari require
  * the request to originate from a user gesture.
  */
@@ -14,7 +14,7 @@ export default function PushToggle() {
   const [supported, setSupported] = useState(false)
   const [perm, setPerm] = useState('default')
   const [enabled, setEnabled] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -23,15 +23,20 @@ export default function PushToggle() {
       const ok = pushSupported()
       if (!alive) return
       setSupported(ok)
-      if (!ok) return
+      if (!ok) { setBusy(false); return }
       setPerm(pushPermission())
-      const sub = await currentSubscription()
-      if (alive) setEnabled(!!sub)
+      try {
+        const sub = await currentSubscription()
+        if (alive) setEnabled(!!sub)
+      } catch {
+        if (alive) setError('Could not read notification settings.')
+      } finally {
+        if (alive) setBusy(false)
+      }
     })()
     return () => { alive = false }
   }, [])
 
-  if (!supported) return null
 
   async function toggle() {
     setError('')
@@ -39,7 +44,7 @@ export default function PushToggle() {
     try {
       if (enabled) {
         await disablePush()
-        setEnabled(false)
+        setEnabled(!!(await currentSubscription()))
       } else {
         await enablePush()
         setEnabled(true)
@@ -59,26 +64,16 @@ export default function PushToggle() {
     }
   }
 
-  const label = enabled ? 'Disable desktop notifications' : 'Enable desktop notifications'
-  const hint  = enabled
-    ? 'You will see an alert on this device when a new message arrives, even if the app is closed.'
-    : 'Get an alert and a red badge on the app icon when someone messages you.'
-
   return (
-    <div className='card border-0 shadow-sm p-4 mb-4'>
-      <h5 className='fw-bold mb-2'>Desktop notifications</h5>
-      <p className='text-muted small mb-3'>{hint}</p>
-      <button type='button' className='btn btn-outline-primary align-self-start'
-              onClick={toggle} disabled={busy || perm === 'denied'}>
-        {busy ? <span className='spinner-border spinner-border-sm me-2' /> : null}
-        {label}
-      </button>
-      {perm === 'denied' && (
-        <div className='small text-danger mt-2'>
-          Notifications are blocked in your browser settings. Allow them for this site, then come back.
-        </div>
-      )}
-      {error && <div className='small text-danger mt-2'>{error}</div>}
-    </div>
+    <section className='card p-4' aria-label='Notifications'>
+      <label className='profile-notification-label d-flex align-items-center justify-content-between gap-3' htmlFor='enable-notifications'>
+        <span className='fw-semibold'>Enable notifications</span>
+        <input id='enable-notifications' type='checkbox' role='switch' className='profile-notification-switch'
+          checked={enabled} onChange={toggle} disabled={busy || !supported || perm === 'denied'} />
+      </label>
+      {!supported && <div className='small text-muted mt-2'>Notifications are not supported in this browser.</div>}
+      {perm === 'denied' && <div className='small text-danger mt-2'>Allow notifications in your browser settings.</div>}
+      {error && <div role='alert' className='small text-danger mt-2'>{error}</div>}
+    </section>
   )
 }

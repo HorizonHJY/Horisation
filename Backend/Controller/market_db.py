@@ -43,6 +43,8 @@ class User(Base):
     avatar_url      = Column(String(500), nullable=True)
     contact_info    = Column(Text, nullable=True)   # legacy, kept for migration
     contact_hidden  = Column(Boolean, default=False)
+    contact_visibility = Column(String(16), nullable=False, default='private', server_default='private')
+    address2        = Column(String(200), nullable=False, default='', server_default='')
     wechat          = Column(String(200), nullable=True)
     phone           = Column(String(50),  nullable=True)
     address         = Column(Text, nullable=True)
@@ -50,6 +52,16 @@ class User(Base):
     fx_qualified    = Column(Boolean, nullable=False, default=False)
     bio             = Column(String(160), nullable=False, default='')
     created_at      = Column(DateTime, default=lambda: datetime.utcnow())
+
+
+class ContactVisibilityUser(Base):
+    __tablename__ = 'contact_visibility_users'
+    __table_args__ = (UniqueConstraint('owner_username', 'viewer_username'),)
+
+    id = Column(Integer, primary_key=True)
+    owner_username = Column(String(100), nullable=False, index=True)
+    viewer_username = Column(String(100), nullable=False, index=True)
+    created_at = Column(DateTime, default=lambda: datetime.utcnow())
 
 
 class UserSession(Base):
@@ -279,8 +291,8 @@ class MarketMeetup(Base):
 def init_db():
     """Create tables if they don't exist. Called once at app startup."""
     Base.metadata.create_all(engine)
-    _migrate_from_json()
     _migrate_columns()
+    _migrate_from_json()
     _seed_categories()
     _migrate_category_labels()
     _migrate_listing_categories()
@@ -297,6 +309,8 @@ def _migrate_columns():
         "ALTER TABLE listings ADD COLUMN condition TEXT NOT NULL DEFAULT 'new'",
         "ALTER TABLE friend_requests ADD COLUMN message TEXT",
         "ALTER TABLE user ADD COLUMN contact_hidden BOOLEAN DEFAULT 0",
+        "ALTER TABLE user ADD COLUMN contact_visibility VARCHAR(16) NOT NULL DEFAULT 'private'",
+        "ALTER TABLE user ADD COLUMN address2 VARCHAR(200) NOT NULL DEFAULT ''",
         "ALTER TABLE user ADD COLUMN wechat TEXT",
         "ALTER TABLE user ADD COLUMN phone TEXT",
         "ALTER TABLE user ADD COLUMN address TEXT",
@@ -538,6 +552,8 @@ def _user_to_dict(u: User) -> dict:
         'avatar_url':      u.avatar_url,
         'contact_info':    u.contact_info or '',
         'contact_hidden':  bool(u.contact_hidden),
+        'contact_visibility': u.contact_visibility or 'private',
+        'address2':        u.address2 or '',
         'wechat':          u.wechat or '',
         'phone':           u.phone or '',
         'address':         u.address or '',
@@ -584,7 +600,7 @@ def db_search_users(q: str) -> List[dict]:
 def db_update_user(username: str, **fields) -> bool:
     allowed = {'password', 'role', 'email', 'display_name',
                'is_active', 'avatar_url', 'contact_info', 'contact_hidden', 'wechat', 'phone',
-               'address', 'postal_code', 'fx_qualified', 'bio'}
+               'address', 'address2', 'postal_code', 'fx_qualified', 'bio'}
     with Session() as s:
         u = s.query(User).filter_by(username=username).first()
         if not u:
@@ -604,6 +620,70 @@ def db_delete_user(username: str) -> bool:
         s.delete(u)
         s.commit()
         return True
+
+
+CONTACT_FIELDS = {'phone': 50, 'wechat': 200, 'address': 200, 'address2': 200, 'postal_code': 20}
+
+
+def get_contact_settings(username: str) -> dict:
+    with Session() as s:
+        u = s.query(User).filter_by(username=username).one()
+        viewers = s.query(User).join(ContactVisibilityUser,
+            ContactVisibilityUser.viewer_username == User.username).filter(
+                ContactVisibilityUser.owner_username == username).order_by(User.username).all()
+        visibility = u.contact_visibility or 'private'
+        summary = 'Everyone' if visibility == 'public' else 'Only you'
+        if visibility == 'selected' and viewers:
+            summary = ', '.join(v.display_name or v.username for v in viewers)
+        return {
+            **{key: getattr(u, key) or '' for key in CONTACT_FIELDS},
+            'contact_visibility': visibility,
+            'allowed': [v.username for v in viewers],
+            'audience_summary': summary,
+        }
+
+
+def update_contact_settings(username: str, data: dict) -> dict:
+    if not isinstance(data, dict):
+        raise ValueError('Settings must be an object')
+    fields = {}
+    for key, limit in CONTACT_FIELDS.items():
+        if key in data:
+            if not isinstance(data[key], str) or len(data[key]) > limit:
+                raise ValueError(f'{key} must be text of at most {limit} characters')
+            fields[key] = data[key].strip()
+    visibility = data.get('contact_visibility')
+    if 'contact_visibility' in data and visibility not in ('public', 'selected', 'private'):
+        raise ValueError('Invalid contact visibility')
+    allowed = data.get('allowed')
+    if 'allowed' in data:
+        if not isinstance(allowed, list) or any(not isinstance(v, str) for v in allowed):
+            raise ValueError('allowed must be a list of usernames')
+        allowed = set(allowed) - {username}
+        friends = set(get_friends(username))
+        with Session() as s:
+            existing = {u for (u,) in s.query(User.username).filter(User.username.in_(allowed)).all()}
+        if not allowed <= friends & existing:
+            raise ValueError('Only existing friends can be selected')
+    with Session() as s:
+        u = s.query(User).filter_by(username=username).one()
+        for key, value in fields.items():
+            setattr(u, key, value)
+        if visibility is not None:
+            u.contact_visibility = visibility
+        if u.contact_visibility != 'selected':
+            allowed = set()
+        if allowed is not None:
+            s.query(ContactVisibilityUser).filter_by(owner_username=username).delete()
+            s.add_all(ContactVisibilityUser(owner_username=username, viewer_username=v) for v in allowed)
+            # Revoked approvals must not prevent a fresh contact request later.
+            if u.contact_visibility != 'public':
+                revoked = s.query(ContactRequest).filter_by(to_user=username, status='approved')
+                if allowed:
+                    revoked = revoked.filter(~ContactRequest.from_user.in_(allowed))
+                revoked.update({'status': 'declined'}, synchronize_session=False)
+        s.commit()
+    return get_contact_settings(username)
 
 
 # ── Session helpers ────────────────────────────────────────────────────────────
@@ -2099,6 +2179,14 @@ def remove_friend(a: str, b: str) -> bool:
         if not row:
             return False
         s.delete(row)
+        s.query(ContactVisibilityUser).filter(or_(
+            and_(ContactVisibilityUser.owner_username == a, ContactVisibilityUser.viewer_username == b),
+            and_(ContactVisibilityUser.owner_username == b, ContactVisibilityUser.viewer_username == a),
+        )).delete(synchronize_session=False)
+        s.query(ContactRequest).filter(or_(
+            and_(ContactRequest.from_user == a, ContactRequest.to_user == b),
+            and_(ContactRequest.from_user == b, ContactRequest.to_user == a),
+        ), ContactRequest.status.in_(['pending', 'approved'])).update({'status': 'declined'}, synchronize_session=False)
         s.commit()
         return True
 
@@ -2190,8 +2278,12 @@ def _contact_req_to_dict(r: ContactRequest) -> dict:
 
 
 def send_contact_request(from_user: str, to_user: str) -> Optional[dict]:
-    """Create a pending contact request. Returns None if duplicate pending/approved."""
+    """Create a pending request; legacy approvals cannot override visibility."""
+    can_read = has_contact_access(from_user, to_user)
     with Session() as s:
+        if not can_read:
+            s.query(ContactRequest).filter_by(from_user=from_user, to_user=to_user,
+                status='approved').update({'status': 'declined'})
         existing = s.query(ContactRequest).filter_by(
             from_user=from_user, to_user=to_user
         ).filter(ContactRequest.status.in_(['pending', 'approved'])).first()
@@ -2231,6 +2323,15 @@ def respond_contact_request(req_id: int, to_user: str, accept: bool) -> Optional
         req = s.query(ContactRequest).filter_by(id=req_id, to_user=to_user, status='pending').first()
         if not req:
             return None
+        if accept:
+            ua, ub = _friend_pair(req.from_user, to_user)
+            owner = s.query(User).filter_by(username=to_user).first()
+            if not owner or not s.query(Friendship).filter_by(user_a=ua, user_b=ub).first():
+                return None
+            if owner.contact_visibility == 'private':
+                owner.contact_visibility = 'selected'
+            if not s.query(ContactVisibilityUser).filter_by(owner_username=to_user, viewer_username=req.from_user).first():
+                s.add(ContactVisibilityUser(owner_username=to_user, viewer_username=req.from_user))
         req.status = 'approved' if accept else 'declined'
         requester = req.from_user
         s.commit()
@@ -2238,11 +2339,16 @@ def respond_contact_request(req_id: int, to_user: str, accept: bool) -> Optional
 
 
 def has_contact_access(from_user: str, to_user: str) -> bool:
-    """True if from_user's contact request to to_user was approved."""
+    """Single visibility gate for both public profiles and the Friends API."""
     with Session() as s:
-        return s.query(ContactRequest).filter_by(
-            from_user=from_user, to_user=to_user, status='approved'
-        ).first() is not None
+        owner = s.query(User).filter_by(username=to_user).first()
+        if not owner:
+            return False
+        if from_user == to_user or owner.contact_visibility == 'public':
+            return True
+        return bool(from_user and owner.contact_visibility == 'selected' and
+            s.query(ContactVisibilityUser).filter_by(
+                owner_username=to_user, viewer_username=from_user).first())
 
 
 def get_contact_requests_approved(username: str) -> list:
@@ -2250,7 +2356,7 @@ def get_contact_requests_approved(username: str) -> list:
     with Session() as s:
         rows = s.query(ContactRequest).filter_by(to_user=username, status='approved') \
                                       .order_by(ContactRequest.created_at.desc()).all()
-        return [_contact_req_to_dict(r) for r in rows]
+        return [_contact_req_to_dict(r) for r in rows if has_contact_access(r.from_user, username)]
 
 
 def revoke_contact_access(req_id: int, to_user: str) -> bool:
@@ -2259,7 +2365,11 @@ def revoke_contact_access(req_id: int, to_user: str) -> bool:
         req = s.query(ContactRequest).filter_by(id=req_id, to_user=to_user, status='approved').first()
         if not req:
             return False
+        owner = s.query(User).filter_by(username=to_user).one()
+        if owner.contact_visibility == 'public':
+            raise ValueError('Contact is public. Change visibility in Settings before revoking access.')
         req.status = 'declined'
+        s.query(ContactVisibilityUser).filter_by(owner_username=to_user, viewer_username=req.from_user).delete()
         s.commit()
         return True
 

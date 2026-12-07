@@ -5,6 +5,7 @@ import { api } from '../api'
 import { validatePassword } from '../utils'
 import Cat from '../components/CatArt'
 import PushToggle from '../components/PushToggle'
+import './Profile.css'
 
 // Keep this list in sync with Backend/Controller/auth_controller.py :: AVATAR_PRESETS
 // and the SVG files in public/avatars/.
@@ -86,9 +87,16 @@ const ROLE_COLORS = {
 export default function Profile() {
   const { user, login, logout } = useAuth()
 
+  const [tab, setTab] = useState('Contact')
+  const [settings, setSettings] = useState(null)
+  const [settingsError, setSettingsError] = useState('')
+  const [friends, setFriends] = useState([])
+  const [friendsError, setFriendsError] = useState('')
+  const [privacy, setPrivacy] = useState({ contact_visibility: 'private', allowed: [] })
+  const [savingSettings, setSavingSettings] = useState(false)
   const [nameForm, setNameForm]     = useState({ display_name: user?.display_name ?? '', email: user?.email ?? '', bio: user?.bio ?? '' })
   const [passForm, setPassForm]     = useState({ current_password: '', new_password: '', confirm: '' })
-  const [contactForm, setContactForm]     = useState({ phone: user?.phone ?? '', wechat: user?.wechat ?? '', address: user?.address ?? '', postal_code: user?.postal_code ?? '' })
+  const [contactForm, setContactForm]     = useState({ phone: user?.phone ?? '', wechat: user?.wechat ?? '', address: user?.address ?? '', address2: user?.address2 ?? '', postal_code: user?.postal_code ?? '' })
   const [savingName, setSavingName] = useState(false)
   const [savingPass, setSavingPass] = useState(false)
   const [showPass, setShowPass] = useState(false)
@@ -115,6 +123,23 @@ export default function Profile() {
     let cancelled = false
     api.get('/api/auth/xp').then(d => { if (!cancelled && d.ok) setXp(d) })
     api.get('/api/pet/me').then(d => { if (!cancelled && d.ok) setPet(d.pet || null) })
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    api.get('/api/auth/me/settings').then(d => {
+      if (cancelled) return
+      if (!d.ok) { setSettingsError(d.error || 'Could not load settings. Reload to retry.'); return }
+      setSettings(d)
+      setContactForm(Object.fromEntries(['phone', 'wechat', 'address', 'address2', 'postal_code'].map(key => [key, d[key] || ''])))
+      setPrivacy({ contact_visibility: d.contact_visibility, allowed: d.allowed })
+    })
+    api.get('/api/friends/list').then(d => {
+      if (cancelled) return
+      if (d.ok) setFriends(d.friends)
+      else setFriendsError(d.error || 'Could not load friends. Reload to retry.')
+    })
     return () => { cancelled = true }
   }, [])
 
@@ -147,7 +172,8 @@ export default function Profile() {
 
   const contactEmpty = !(contactForm.phone || '').trim() && !(contactForm.wechat || '').trim()
   const scrollToContact = () => {
-    contactSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setTab('Contact')
+    setTimeout(() => contactSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
     try { history.replaceState(null, '', '#contact') } catch { /* ignore */ }
   }
 
@@ -249,10 +275,6 @@ export default function Profile() {
     const d = await api.put('/api/auth/profile', {
       display_name: nameForm.display_name.trim(),
       email:        nameForm.email.trim(),
-      phone:        contactForm.phone,
-      wechat:       contactForm.wechat,
-      address:      contactForm.address,
-      postal_code:  contactForm.postal_code,
       bio:          bioTrimmed,
     })
     setSavingName(false)
@@ -262,15 +284,26 @@ export default function Profile() {
         ...user,
         display_name: nameForm.display_name.trim(),
         email:        nameForm.email.trim(),
-        phone:        contactForm.phone,
-        wechat:       contactForm.wechat,
-        address:      contactForm.address,
-        postal_code:  contactForm.postal_code,
         bio:          bioTrimmed,
       })
     } else {
       flash(d.error, 'danger')
     }
+  }
+
+  const saveSettings = async (e, section) => {
+    e.preventDefault()
+    setSavingSettings(true)
+    const payload = section === 'Contact' ? contactForm : {
+      ...privacy, allowed: privacy.contact_visibility === 'selected' ? privacy.allowed : [],
+    }
+    const d = await api.patch('/api/auth/me/settings', payload)
+    setSavingSettings(false)
+    if (!d.ok) return flash(d.error || 'Could not save settings.', 'danger')
+    setSettings(d)
+    if (section === 'Privacy') setPrivacy({ contact_visibility: d.contact_visibility, allowed: d.allowed })
+    login({ ...user, ...Object.fromEntries(['phone', 'wechat', 'address', 'address2', 'postal_code', 'contact_visibility'].map(key => [key, d[key]])) })
+    flash(`${section} settings saved.`)
   }
 
   // ── Password ───────────────────────────────────────────────────────
@@ -339,9 +372,9 @@ export default function Profile() {
 
   return (
     <>
-      <h4 className='fw-bold mb-4'>My Profile</h4>
+      <h4 className='fw-bold mb-4'>Settings</h4>
 
-      {msg && <div className={'alert alert-' + msg.type + ' py-2'}>{msg.text}</div>}
+      {msg && <div role='status' className={'alert alert-' + msg.type + ' py-2'}>{msg.text}</div>}
 
       {contactEmpty && (
         <div className='alert alert-warning d-flex align-items-center justify-content-between gap-3 py-2 mb-3'
@@ -365,7 +398,8 @@ export default function Profile() {
               ref={avatarBtnRef}
               type='button'
               className='profile-avatar profile-avatar--button'
-              title='Change avatar'
+              title={tab === 'Account' ? 'Change avatar' : 'Open Account to change avatar'}
+              disabled={tab !== 'Account'}
               onClick={() => setAvatarOpen(v => !v)}
               aria-expanded={avatarOpen}
               aria-haspopup='dialog'
@@ -378,9 +412,9 @@ export default function Profile() {
                   {user.display_name?.[0]?.toUpperCase()}
                 </div>
               )}
-              <span className='profile-avatar__overlay'>Change</span>
+              {tab === 'Account' && <span className='profile-avatar__overlay'>Change</span>}
             </button>
-            {avatarOpen && (
+            {tab === 'Account' && avatarOpen && (
               <div
                 ref={avatarPanelRef}
                 id='avatar-picker-panel'
@@ -515,7 +549,7 @@ export default function Profile() {
             </div>
           </div>
 
-          {avatarPreview && (
+          {tab === 'Account' && avatarPreview && (
             <div className='d-flex gap-2'>
               <button className='btn btn-sm btn-primary' onClick={uploadAvatar} disabled={uploadingAvatar}>
                 {uploadingAvatar ? <span className='spinner-border spinner-border-sm' /> : 'Save Avatar'}
@@ -531,44 +565,103 @@ export default function Profile() {
         {user?.role === 'horizon' && pet !== undefined && <PetCard pet={pet} />}
       </div>
 
-      {/* Forms — single column */}
+      <div className='radio-inputs profile-tabs mb-4' role='radiogroup' aria-label='Settings sections'>
+        {['Contact', 'Privacy', 'Notifications', 'Account'].map(name => (
+          <label className='radio' key={name}>
+            <input type='radio' name='settings-tab' checked={tab === name}
+              onChange={e => { setTab(name); e.currentTarget.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }} />
+            <span className='name'>{name}</span>
+          </label>
+        ))}
+      </div>
+      {settingsError && <div className='alert alert-danger' role='alert'>{settingsError}</div>}
       <div className='d-flex flex-column gap-4'>
-
+        {tab === 'Contact' && (
+          <section className='card p-4' ref={contactSectionRef} id='contact' aria-labelledby='contact-title'>
+            <h6 id='contact-title' className='fw-semibold mb-3'>Contact</h6>
+            <form onSubmit={e => saveSettings(e, 'Contact')} aria-labelledby='contact-title' className='d-flex flex-column gap-3'>
+              <fieldset disabled={!settings || savingSettings} className='d-flex flex-column gap-3'>
+                <legend className='visually-hidden'>Contact details</legend>
+                {[
+                  ['address', 'Address line 1', 'text', 'address-line1', 200],
+                  ['address2', 'Apartment (optional)', 'text', 'address-line2', 200],
+                  ['phone', 'Phone (optional)', 'tel', 'tel', 50],
+                  ['wechat', 'WeChat (optional)', 'text', 'off', 200],
+                  ['postal_code', 'Postal code (optional)', 'text', 'postal-code', 20],
+                ].map(([key, label, type, autoComplete, maxLength]) => (
+                  <div key={key}>
+                    <label htmlFor={`contact-${key}`} className='form-label fw-medium'>{label}</label>
+                    <input id={`contact-${key}`} name={key} type={type} autoComplete={autoComplete} maxLength={maxLength}
+                      className='form-control' value={contactForm[key]} onChange={e => setContactForm(f => ({ ...f, [key]: e.target.value }))} />
+                  </div>
+                ))}
+                <button type='submit' className='btn btn-primary align-self-start'>{savingSettings ? 'Saving…' : 'Save contact'}</button>
+              </fieldset>
+            </form>
+          </section>
+        )}
+        {tab === 'Privacy' && (
+          <section className='card p-4' aria-labelledby='privacy-title'>
+            <h6 id='privacy-title' className='fw-semibold mb-3'>Privacy</h6>
+            <form onSubmit={e => saveSettings(e, 'Privacy')} aria-labelledby='privacy-title'>
+              <fieldset disabled={!settings || savingSettings}>
+                <legend className='fs-6'>Contact visibility</legend>
+                {[['public', 'Public'], ['selected', 'Selected people'], ['private', 'Private']].map(([value, label]) => (
+                  <div className='form-check mb-3' key={value}>
+                    <input id={`privacy-${value}`} className='form-check-input' type='radio' name='contact_visibility'
+                      value={value} checked={privacy.contact_visibility === value} onChange={() => setPrivacy(p => ({ ...p, contact_visibility: value }))} />
+                    <label htmlFor={`privacy-${value}`} className='form-check-label'>{label}</label>
+                  </div>
+                ))}
+                {privacy.contact_visibility === 'selected' && (
+                  <fieldset className='mb-3'>
+                    <legend className='fs-6'>Choose friends</legend>
+                    {friendsError && <p role='alert' className='text-danger'>{friendsError}</p>}
+                    {!friendsError && !friends.length && <p className='text-muted'>Add friends to choose who can see your contact info.</p>}
+                    {friends.map(friend => (
+                      <div className='form-check mb-2' key={friend.username}>
+                        <input type='checkbox' className='form-check-input' id={`viewer-${friend.username}`} name='allowed'
+                          checked={privacy.allowed.includes(friend.username)} onChange={e => setPrivacy(p => ({ ...p,
+                            allowed: e.target.checked ? [...p.allowed, friend.username] : p.allowed.filter(v => v !== friend.username),
+                          }))} />
+                        <label className='form-check-label' htmlFor={`viewer-${friend.username}`}>{friend.display_name} (@{friend.username})</label>
+                      </div>
+                    ))}
+                  </fieldset>
+                )}
+                <button type='submit' className='btn btn-primary' disabled={privacy.contact_visibility === 'selected' && !!friendsError}>
+                  {savingSettings ? 'Saving…' : 'Save privacy'}
+                </button>
+              </fieldset>
+            </form>
+            <div className='mt-4' role='status'>
+              <h6>Who can see your contact info</h6>
+              <p className='mb-0'>{settings?.audience_summary || 'Loading…'}</p>
+            </div>
+          </section>
+        )}
+        {tab === 'Notifications' && <PushToggle />}
+        {tab === 'Account' && <>
         {/* Account info */}
-        <div className='card p-4' ref={contactSectionRef} id='contact'>
-          <h6 className='fw-semibold mb-3 text-muted'>Account Info</h6>
-          <form onSubmit={saveAccount} className='d-flex flex-column gap-3'>
+        <div className='card p-4'>
+          <h6 id='account-title' className='fw-semibold mb-3 text-muted'>Account Info</h6>
+          <button type='button' className='btn btn-outline-secondary align-self-start mb-3' onClick={() => { setAvatarOpen(true); avatarBtnRef.current?.focus(); avatarBtnRef.current?.scrollIntoView({ block: 'center' }) }}>Change avatar</button>
+          <form aria-labelledby='account-title' onSubmit={saveAccount} className='d-flex flex-column gap-3'>
             <div className='row g-3'>
               <div className='col-sm-6'>
-                <label className='form-label fw-medium'>Display Name</label>
-                <input type='text' className='form-control' value={nameForm.display_name} onChange={e => setNameForm(f => ({ ...f, display_name: e.target.value }))} required />
+                <label htmlFor='account-display_name' className='form-label fw-medium'>Display Name</label>
+                <input type='text' className='form-control' id='account-display_name' name='display_name' autoComplete='name' value={nameForm.display_name} onChange={e => setNameForm(f => ({ ...f, display_name: e.target.value }))} required />
               </div>
               <div className='col-sm-6'>
-                <label className='form-label fw-medium'>Email</label>
-                <input type='email' className='form-control' value={nameForm.email} onChange={e => setNameForm(f => ({ ...f, email: e.target.value }))} placeholder='email@example.com' />
-              </div>
-              <div className='col-sm-6'>
-                <label className='form-label fw-medium'>Phone</label>
-                <input type='text' className='form-control' placeholder='+86 138 0000 0000' value={contactForm.phone} onChange={e => setContactForm(f => ({ ...f, phone: e.target.value }))} maxLength={50} />
-              </div>
-              <div className='col-sm-6'>
-                <label className='form-label fw-medium'>WeChat ID</label>
-                <input type='text' className='form-control' placeholder='WeChat ID' value={contactForm.wechat} onChange={e => setContactForm(f => ({ ...f, wechat: e.target.value }))} maxLength={100} />
-              </div>
-              <div className='col-sm-8'>
-                <label className='form-label fw-medium'>Address</label>
-                <input type='text' className='form-control' placeholder='Street, City' value={contactForm.address} onChange={e => setContactForm(f => ({ ...f, address: e.target.value }))} maxLength={200} />
-              </div>
-              <div className='col-sm-4'>
-                <label className='form-label fw-medium'>Postal Code</label>
-                <input type='text' className='form-control' placeholder='000000' value={contactForm.postal_code} onChange={e => setContactForm(f => ({ ...f, postal_code: e.target.value }))} maxLength={20} />
+                <label htmlFor='account-email' className='form-label fw-medium'>Email</label>
+                <input type='email' className='form-control' id='account-email' name='email' autoComplete='email' value={nameForm.email} onChange={e => setNameForm(f => ({ ...f, email: e.target.value }))} placeholder='email@example.com' />
               </div>
               <div className='col-12'>
-                <label className='form-label fw-medium d-flex justify-content-between align-items-center'>
+                <label htmlFor='account-bio' className='form-label fw-medium d-flex justify-content-between align-items-center'>
                   <span>Bio</span>
                   <span className='text-muted small'>{(nameForm.bio ?? '').length}/120</span>
                 </label>
-                <textarea
+                <textarea id='account-bio' name='bio'
                   className='form-control'
                   rows={2}
                   maxLength={120}
@@ -585,9 +678,6 @@ export default function Profile() {
           </form>
         </div>
 
-        {/* Desktop push notifications toggle (hidden when unsupported). */}
-        <PushToggle />
-
         {/* Change password — collapsed */}
         <div className='card p-4'>
           <button type='button' className='btn btn-link p-0 text-decoration-none fw-semibold' onClick={() => setShowPass(v => !v)} aria-expanded={showPass}>
@@ -596,9 +686,12 @@ export default function Profile() {
           </button>
           {showPass && (
             <form onSubmit={savePassword} className='mt-3 d-flex flex-column gap-3'>
-              <input type='password' className='form-control' placeholder='Current password' value={passForm.current_password} onChange={e => setPassForm(f => ({ ...f, current_password: e.target.value }))} autoComplete='current-password' required />
-              <input type='password' className='form-control' placeholder='New password (min 8 chars, A-Z, a-z, 0-9)' value={passForm.new_password} onChange={e => setPassForm(f => ({ ...f, new_password: e.target.value }))} autoComplete='new-password' required />
-              <input type='password' className='form-control' placeholder='Confirm new password' value={passForm.confirm} onChange={e => setPassForm(f => ({ ...f, confirm: e.target.value }))} autoComplete='new-password' required />
+              <label htmlFor='password-current_password'>Current password</label>
+              <input id='password-current_password' name='current_password' type='password' className='form-control' value={passForm.current_password} onChange={e => setPassForm(f => ({ ...f, current_password: e.target.value }))} autoComplete='current-password' required />
+              <label htmlFor='password-new_password'>New password (min 8 chars, A-Z, a-z, 0-9)</label>
+              <input id='password-new_password' name='new_password' type='password' className='form-control' value={passForm.new_password} onChange={e => setPassForm(f => ({ ...f, new_password: e.target.value }))} autoComplete='new-password' required />
+              <label htmlFor='password-confirm'>Confirm new password</label>
+              <input id='password-confirm' name='confirm' type='password' className='form-control' value={passForm.confirm} onChange={e => setPassForm(f => ({ ...f, confirm: e.target.value }))} autoComplete='new-password' required />
               <button className='btn btn-primary align-self-start' disabled={savingPass}>
                 {savingPass ? <span className='spinner-border spinner-border-sm me-2' /> : null}
                 Change Password
@@ -607,6 +700,7 @@ export default function Profile() {
           )}
         </div>
 
+        </>}
       </div>
     </>
   )

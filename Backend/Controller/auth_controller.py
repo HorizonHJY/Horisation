@@ -542,10 +542,25 @@ def get_user_password(username):
     return jsonify({'ok': True, 'username': u['username'], 'password': u.get('password', '')})
 
 
+@auth_bp.route('/me/settings', methods=['GET', 'PATCH'])
+@login_required
+def contact_settings():
+    from .market_db import get_contact_settings, update_contact_settings
+    username = request.current_user['username']
+    if request.method == 'PATCH':
+        try:
+            settings = update_contact_settings(username, request.get_json(silent=True))
+        except ValueError as exc:
+            return jsonify({'ok': False, 'error': str(exc)}), 400
+    else:
+        settings = get_contact_settings(username)
+    return jsonify({'ok': True, **settings})
+
+
 @auth_bp.route('/users/<username>/public', methods=['GET'])
 @login_optional
 def get_user_public(username):
-    """Return public-safe profile info for any user (no email / contact / password)."""
+    """Return public identity and only contact details this viewer may read."""
     from Backend.Controller.market_db import db_get_user
     from Backend.Controller import xp_db, pet_db
     u = db_get_user(username)
@@ -565,6 +580,9 @@ def get_user_public(username):
     # cat exists.
     from Backend.Controller.pet_controller import PET_CLOSED_BETA
     viewer = request.current_user
+    from .market_db import has_contact_access, CONTACT_FIELDS
+    if has_contact_access(viewer['username'] if viewer else None, username):
+        out['contact'] = {key: u.get(key, '') or '' for key in CONTACT_FIELDS}
     if not PET_CLOSED_BETA or (viewer and viewer.get('role') == 'horizon'):
         pet = pet_db.public_card(username, viewer['username'] if viewer else None)
         if pet:

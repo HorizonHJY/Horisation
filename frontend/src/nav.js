@@ -10,6 +10,7 @@
 
 import {
   Home,
+  Settings,
   Store,
   KeyRound,
   Banknote,
@@ -34,6 +35,10 @@ import {
    also blocked at the route level, so this field only tightens the sidebar;
    it is not a security gate. */
 export const NAV_SECTIONS = [
+  {
+    key: 'account', title: 'Account',
+    items: [{ to: '/profile', icon: Settings, label: 'Settings' }],
+  },
   {
     key: 'main', title: 'Main',
     items: [

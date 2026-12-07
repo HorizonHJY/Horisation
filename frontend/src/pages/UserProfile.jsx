@@ -297,6 +297,18 @@ export default function UserProfile() {
         </div>
       )}
 
+      {profile.contact && (
+        <section className='card p-4 mb-4' aria-label='Contact'>
+          <h6 className='fw-semibold'>Contact</h6>
+          <dl className='mb-0' style={{ overflowWrap: 'anywhere' }}>
+            {[['phone', 'Phone'], ['wechat', 'WeChat'], ['address', 'Address'], ['address2', 'Apartment'], ['postal_code', 'Postal code']]
+              .filter(([key]) => profile.contact[key]).map(([key, label]) => (
+                <React.Fragment key={key}><dt>{label}</dt><dd>{profile.contact[key]}</dd></React.Fragment>
+              ))}
+          </dl>
+        </section>
+      )}
+
       {/* ── Listings ───────────────────────────────────────────────── */}
       <div className="d-flex align-items-center gap-2 mb-3">
         <h6

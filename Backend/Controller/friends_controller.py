@@ -123,7 +123,7 @@ def get_friends():
     for username in friends:
         _, u = user_manager._find_user(users, username)
         if u:
-            result.append(_enrich_user(u))
+            result.append({**_enrich_user(u), 'contact_access': market_db.has_contact_access(me, username)})
     return jsonify({'ok': True, 'friends': result})
 
 
@@ -172,8 +172,6 @@ def get_contact(username):
     u = market_db.db_get_user(username)
     if not u:
         return jsonify({'ok': False, 'error': 'User not found'}), 404
-    if u.get('contact_hidden'):
-        return jsonify({'ok': False, 'error': 'Contact is hidden'}), 403
     if not market_db.has_contact_access(me, username):
         return jsonify({'ok': False, 'error': 'No contact access. Send a contact request first.'}), 403
     return jsonify({
@@ -181,6 +179,7 @@ def get_contact(username):
         'phone':       u.get('phone', ''),
         'wechat':      u.get('wechat', ''),
         'address':     u.get('address', ''),
+        'address2':    u.get('address2', ''),
         'postal_code': u.get('postal_code', ''),
     })
 
@@ -195,8 +194,6 @@ def request_contact(username):
     _, u  = user_manager._find_user(users, username)
     if not u:
         return jsonify({'ok': False, 'error': 'User not found'}), 404
-    if u.get('contact_hidden'):
-        return jsonify({'ok': False, 'error': 'Contact is hidden'}), 400
     row = market_db.send_contact_request(me, username)
     if row is None:
         return jsonify({'ok': False, 'error': 'Request already sent or approved'}), 400
@@ -281,7 +278,10 @@ def respond_contact(req_id):
     me     = request.current_user['username']
     action = (request.get_json() or {}).get('action')
     if action == 'revoke':
-        ok = market_db.revoke_contact_access(req_id, me)
+        try:
+            ok = market_db.revoke_contact_access(req_id, me)
+        except ValueError as exc:
+            return jsonify({'ok': False, 'error': str(exc)}), 400
         if not ok:
             return jsonify({'ok': False, 'error': 'Request not found or not yours'}), 404
         return jsonify({'ok': True})
