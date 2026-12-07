@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api } from '../api'
+import { useLoading } from '../components/LoadingOverlay'
 import { validatePassword } from '../utils'
 import Cat from '../components/CatArt'
 import PushToggle from '../components/PushToggle'
@@ -177,6 +178,7 @@ const ROLE_COLORS = {
 }
 
 export default function Profile() {
+  const { withLoading } = useLoading()
   const { user, login, logout } = useAuth()
 
   // Account is the first tab; the Friends page links here with #contact.
@@ -379,16 +381,17 @@ export default function Profile() {
   // ── Display name + email ───────────────────────────────────────────
   const saveAccount = async (e) => {
     e.preventDefault()
+    if (savingName) return
     if (!nameForm.display_name.trim()) return flash('Display name cannot be empty.', 'danger')
     setSavingName(true)
     const bioTrimmed = (nameForm.bio ?? '').slice(0, 120)
-    const d = await api.put('/api/auth/profile', {
+    const d = await withLoading(api.put('/api/auth/profile', {
       display_name: nameForm.display_name.trim(),
       email:        nameForm.email.trim(),
       bio:          bioTrimmed,
       gender:       nameForm.gender ?? '',
       birthday:     (nameForm.birthday ?? '').trim(),   // '' clears it
-    })
+    }), { label: 'Saving account…' })
     setSavingName(false)
     if (d.ok) {
       flash('Account info saved.')
@@ -470,12 +473,13 @@ export default function Profile() {
   }
 
   const uploadAvatar = async () => {
+    if (uploadingAvatar) return
     const file = fileRef.current?.files[0]
     if (!file) return
     setUploadingAvatar(true)
     const fd = new FormData()
     fd.append('avatar', file)
-    const d = await api.upload('/api/auth/avatar', fd)
+    const d = await withLoading(api.upload('/api/auth/avatar', fd), { label: 'Uploading avatar…' })
     setUploadingAvatar(false)
     if (d.ok) {
       flash('Avatar updated.')

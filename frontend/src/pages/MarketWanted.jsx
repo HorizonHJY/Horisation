@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
+import { useLoading } from '../components/LoadingOverlay'
 import { fmtDateMed } from '../utils'
 import { ConfirmDialog } from '../components/Modal'
 
@@ -197,6 +198,7 @@ function WantedPostForm({ categories, initial, onSubmit, onCancel, busy }) {
 
 // ── Main panel ────────────────────────────────────────────────────
 export default function MarketWanted({ categories, user }) {
+  const { withLoading } = useLoading()
   const navigate = useNavigate()
   const [subTab, setSubTab] = useState('browse')
   const [loading, setLoading] = useState(true)
@@ -259,8 +261,9 @@ export default function MarketWanted({ categories, user }) {
   }
 
   const submitNew = async (body) => {
+    if (posting) return
     setPosting(true); setError('')
-    const d = await api.post('/api/market/wanted', body)
+    const d = await withLoading(api.post('/api/market/wanted', body), { label: 'Posting wanted…' })
     setPosting(false)
     if (!d.ok) { setError(d.error); return }
     setSubTab('mine'); loadMine()

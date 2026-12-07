@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { useLoading } from '../components/LoadingOverlay'
 import { useAuth } from '../App'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import HandLoader from '../components/HandLoader'
@@ -420,6 +421,7 @@ function SubletForm({ initial, onSubmit, onCancel, busy, existingImages = [] }) 
 
 // ── Page ─────────────────────────────────────────────────────────
 export default function Sublets() {
+  const { withLoading } = useLoading()
   const { user } = useAuth()
   const me = user?.username
 
@@ -460,8 +462,9 @@ export default function Sublets() {
   }, [subTab, loadBrowse, loadMine])
 
   const submitNew = async (fd) => {
+    if (posting) return
     setPosting(true); setError('')
-    const d = await api.upload('/api/market/sublets', fd)
+    const d = await withLoading(api.upload('/api/market/sublets', fd), { label: 'Posting sublet…' })
     setPosting(false)
     if (!d.ok) { setError(d.error || '发布失败'); return }
     setSubTab('mine'); loadMine()
@@ -596,6 +599,7 @@ export default function Sublets() {
 
 // Edit uses PUT + multipart; api.upload is POST, so do the fetch ourselves.
 function SubletEditForm({ sublet, onCancel, onSaved, onError }) {
+  const { withLoading } = useLoading()
   const [busy, setBusy] = useState(false)
   const initial = {
     apartment: sublet.apartment,
@@ -609,19 +613,22 @@ function SubletEditForm({ sublet, onCancel, onSaved, onError }) {
     contact: sublet.contact || '',
   }
   const submit = async (fd) => {
+    if (busy) return
     setBusy(true)
     try {
-      const res = await fetch(`/api/market/sublets/${sublet.id}`, {
-        method: 'PUT', credentials: 'include', body: fd,
-      })
-      const text = await res.text()
-      let body = {}
-      try { body = JSON.parse(text) } catch { /* ignore */ }
-      if (!res.ok || body.ok === false) {
-        onError(body.error || `HTTP ${res.status}`)
-        return
-      }
-      onSaved()
+      await withLoading((async () => {
+        const res = await fetch(`/api/market/sublets/${sublet.id}`, {
+          method: 'PUT', credentials: 'include', body: fd,
+        })
+        const text = await res.text()
+        let body = {}
+        try { body = JSON.parse(text) } catch { /* ignore */ }
+        if (!res.ok || body.ok === false) {
+          onError(body.error || `HTTP ${res.status}`)
+          return
+        }
+        onSaved()
+      })(), { label: 'Saving sublet…' })
     } catch (e) {
       onError('网络错误。')
     } finally {

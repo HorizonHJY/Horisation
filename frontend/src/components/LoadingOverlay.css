@@ -1,0 +1,41 @@
+.loading-provider { display: contents; }
+
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(20, 20, 20, .45);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  overscroll-behavior: contain;
+  touch-action: pinch-zoom;
+}
+
+.loading-overlay__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: min(100%, 280px);
+  padding: 28px 24px;
+  border: 1px solid var(--border-medium);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-md);
+  text-align: center;
+}
+
+.loading-overlay__animation {
+  display: grid;
+  place-items: center;
+  min-height: 50px;
+}
+
+.loading-overlay .newtons-cradle { --uib-color: var(--text-primary); }
+
+.loading-overlay__label { overflow-wrap: anywhere; }
+.loading-overlay__dots { font-size: 28px; letter-spacing: 8px; padding-left: 8px; }

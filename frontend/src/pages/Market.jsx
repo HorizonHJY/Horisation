@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo, useId } from 
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams, useSearchParams, useLocation, Link } from 'react-router-dom'
 import { api } from '../api'
+import { useLoading } from '../components/LoadingOverlay'
 import AddFriendButton from '../components/AddFriendButton'
 import { useAuth, useNotifications } from '../App'
 import HandLoader from '../components/HandLoader'
@@ -267,6 +268,7 @@ function EditModal({ listing, onClose, onSave, categories }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (saving) return
     if (!form.title.trim())       return setErr('Title is required.')
     if (!form.description.trim()) return setErr('Description is required.')
     if (!form.price || isNaN(form.price)) return setErr('Enter a valid price.')
@@ -1337,6 +1339,7 @@ function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, g
 }
 
 function ExportModal({ listings, categoryLabel, onClose, showToast }) {
+  const { withLoading } = useLoading()
   const exportRef = useRef(null)
   const sheetsRef = useRef(null)
   const [format, setFormat]       = useState('png')
@@ -1403,17 +1406,19 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
   }, [format])
 
   async function handleRender() {
-    if (!exportRef.current) return
+    if (!exportRef.current || rendering) return
     setRendering(true)
     try {
-      // Only loaded when someone actually exports — it used to be a top-level
-      // import paid for on every Market mount.
-      const { default: html2canvas } = await import('html2canvas')
-      await new Promise(r => setTimeout(r, 100))
-      const canvas = await html2canvas(exportRef.current, {
-        scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff',
-      })
-      setRendered(canvas.toDataURL('image/png'))
+      await withLoading((async () => {
+        // Only loaded when someone actually exports — it used to be a top-level
+        // import paid for on every Market mount.
+        const { default: html2canvas } = await import('html2canvas')
+        await new Promise(r => setTimeout(r, 100))
+        const canvas = await html2canvas(exportRef.current, {
+          scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff',
+        })
+        setRendered(canvas.toDataURL('image/png'))
+      })(), { label: 'Generating image…' })
     } catch (err) {
       showToast('Could not render the image. Some photos may be blocked from export.', 'danger')
     } finally {
@@ -1733,6 +1738,7 @@ function OnboardingModal({ onClose }) {
 }
 
 export default function Market() {
+  const { withLoading } = useLoading()
   const { user }   = useAuth()
   const isAdmin    = user ? ['horizon', 'admin'].includes(user.role) : false
   const navigate   = useNavigate()
@@ -2137,6 +2143,7 @@ export default function Market() {
 
   async function handleCreate(e) {
     e.preventDefault()
+    if (sub) return
     const errs = validateForm()
     setFieldErrors(errs)
 
@@ -2155,7 +2162,7 @@ export default function Market() {
     Object.entries(form).forEach(([k, v]) => fd.append(k, v))
     images.forEach(img => fd.append('images', img))
 
-    const d = await api.upload('/api/market/listings', fd)
+    const d = await withLoading(api.upload('/api/market/listings', fd), { label: 'Posting listing…' })
     setSub(false)
 
     if (d.ok) {
@@ -2259,7 +2266,7 @@ export default function Market() {
   }
 
   async function handleEditSave(id, fields) {
-    const d = await api.put(`/api/market/listings/${id}`, fields)
+    const d = await withLoading(api.put(`/api/market/listings/${id}`, fields), { label: 'Saving listing…' })
     if (d.ok) { showToast('Listing updated.'); setEditListing(null); reloadAfterMutation() }
     else showToast(d.error || 'Could not save your changes.', 'danger')
   }
@@ -2368,7 +2375,8 @@ export default function Market() {
     const ids = selectedListings.map(l => l.id)
     if (!ids.length || bulkBusy) return
     setBulkBusy(action)
-    const d = await api.post('/api/market/listings/bulk', { action, ids })
+    const label = { pause: 'Pausing listings…', unpause: 'Relisting listings…', delete: 'Deleting listings…' }[action]
+    const d = await withLoading(api.post('/api/market/listings/bulk', { action, ids }), { label })
     setBulkBusy(null)
     setPendingBulkDelete(false)
     if (d.error && !Array.isArray(d.ok)) {

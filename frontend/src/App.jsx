@@ -9,6 +9,7 @@ import { setUnread as setPwaBadge } from './pwa/badgeClient'
 
 import Layout from './components/Layout'
 import HandLoader from './components/HandLoader'
+import { LoadingProvider } from './components/LoadingOverlay'
 import EnvRibbon from './components/EnvRibbon'
 import UpdatePrompt from './components/UpdatePrompt'
 import SocketProvider, { useSocket } from './components/SocketProvider'
@@ -438,7 +439,9 @@ function SessionProviders({ children }) {
   const { user } = useAuth()
   return (
     <SocketProvider enabled={Boolean(user)}>
-      <NotificationsProvider>{children}</NotificationsProvider>
+      <LoadingProvider>
+        <NotificationsProvider>{children}</NotificationsProvider>
+      </LoadingProvider>
     </SocketProvider>
   )
 }

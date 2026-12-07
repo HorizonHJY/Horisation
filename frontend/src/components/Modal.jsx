@@ -17,29 +17,38 @@ const FOCUSABLE = [
 /** Lock the page behind the modal. Uses position:fixed rather than
  *  overflow:hidden because iOS Safari ignores the latter, then restores the
  *  exact scroll offset so closing never moves the reader. */
-function useScrollLock() {
-  useEffect(() => {
-    const y = window.scrollY
-    const { body } = document
-    const prev = {
-      position: body.style.position,
-      top: body.style.top,
-      width: body.style.width,
-      overflowY: body.style.overflowY,
-    }
-    body.style.position = 'fixed'
-    body.style.top = `-${y}px`
-    body.style.width = '100%'
-    body.style.overflowY = 'scroll'   // keep the scrollbar gutter, no layout jump
+let scrollLocks = 0
+let restoreScroll = null
 
-    return () => {
-      body.style.position = prev.position
-      body.style.top = prev.top
-      body.style.width = prev.width
-      body.style.overflowY = prev.overflowY
-      window.scrollTo(0, y)
+export function useScrollLock(enabled = true) {
+  useEffect(() => {
+    if (!enabled) return
+    if (scrollLocks++ === 0) {
+      const y = window.scrollY
+      const { body } = document
+      const prev = {
+        position: body.style.position,
+        top: body.style.top,
+        width: body.style.width,
+        overflowY: body.style.overflowY,
+      }
+      body.style.position = 'fixed'
+      body.style.top = `-${y}px`
+      body.style.width = '100%'
+      body.style.overflowY = 'scroll'
+      restoreScroll = () => {
+        Object.assign(body.style, prev)
+        window.scrollTo(0, y)
+      }
     }
-  }, [])
+    // Modals and the loading overlay can finish in either order.
+    return () => {
+      if (--scrollLocks === 0) {
+        restoreScroll?.()
+        restoreScroll = null
+      }
+    }
+  }, [enabled])
 }
 
 export default function Modal({

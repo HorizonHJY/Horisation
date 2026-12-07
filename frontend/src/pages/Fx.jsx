@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
+import { useLoading } from '../components/LoadingOverlay'
 import { useAuth } from '../App'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import HandLoader from '../components/HandLoader'
@@ -529,6 +530,7 @@ function FxApplyCard() {
 
 /* ── Page ──────────────────────────────────────────────────────── */
 export default function Fx() {
+  const { withLoading } = useLoading()
   const { user, requireAuth } = useAuth()
   const me = user?.username
   // Level 3 (村民代表) posts without the admin's stamp. Mirrors
@@ -594,9 +596,10 @@ export default function Fx() {
   }, [subTab, loadBrowse, loadMine])
 
   const submitNew = async (payload) => {
+    if (posting) return
     if (!requireAuth('发布换汇信息')) return
     setPosting(true); setError('')
-    const d = await api.post('/api/market/fx', payload)
+    const d = await withLoading(api.post('/api/market/fx', payload), { label: 'Posting exchange…' })
     setPosting(false)
     if (!d.ok) { setError(d.error || '发布失败'); return }
     setSubTab('mine'); loadMine()
