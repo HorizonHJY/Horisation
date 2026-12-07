@@ -24,7 +24,7 @@ const COLLAPSED_KEY = 'archbay.nav.collapsed'
 function readCollapsed() {
   try {
     const raw = localStorage.getItem(COLLAPSED_KEY)
-    const list = raw ? JSON.parse(raw) : []
+    const list = raw ? JSON.parse(raw) : ['game', 'fun']
     return new Set(Array.isArray(list) ? list.filter(k => typeof k === 'string') : [])
   } catch {
     return new Set()
@@ -117,6 +117,7 @@ const Sidebar = forwardRef(function Sidebar(
     NAV_SECTIONS.flatMap(s => s.items).find(i => i.to === path)
 
   const sections = NAV_SECTIONS
+    .filter(s => s.key !== 'main')
     .map(s => ({ ...s, items: s.items.filter(allowed) }))
     .filter(s => s.items.length > 0)
 
@@ -138,6 +139,12 @@ const Sidebar = forwardRef(function Sidebar(
   // folded Community still says something is waiting.
   const countFor = (to) => (to === '/friends' ? badgeTotal : to === '/market' ? marketNew : 0)
   const visibleRecent = recent.filter(p => { const it = navItemFor(p); return it && allowed(it) })
+  const homeItem = NAV_SECTIONS.flatMap(s => s.items).find(i => i.to === '/home')
+  const HomeIcon = homeItem?.icon
+  const recentItems = visibleRecent
+    .filter(p => p !== '/home' && p !== '/profile')
+    .slice(0, 3)
+    .map(path => ({ path, label: labelFor(path), item: navItemFor(path) }))
 
   function handleLogout() {
     logout()
@@ -159,6 +166,16 @@ const Sidebar = forwardRef(function Sidebar(
       <div className="logo">
         <ArchMark style={{ height: 40, width: 'auto' }} />
         <span className="brand-wordmark" style={{ fontSize: '1.25rem' }}>Arch Bay</span>
+        {!docked && isOpen && (
+          <button
+            type="button"
+            className="sidebar-collapse sidebar-close-mobile"
+            onClick={onClose}
+            aria-label="Close the menu"
+          >
+            <i className="fas fa-xmark" aria-hidden="true" />
+          </button>
+        )}
         {/* Desktop only: the way to close it lives on the thing being closed. */}
         {docked && (
           <button
@@ -174,6 +191,42 @@ const Sidebar = forwardRef(function Sidebar(
       </div>
 
       <div className="sidebar-nav">
+        <NavSection
+          id="recent"
+          title="Recent"
+          collapsed={collapsed.has('recent')}
+          onToggle={() => toggleSection('recent')}
+          hasActive={containsActive(['/home', ...recentItems.map(r => r.path)])}
+          count={0}
+        >
+          {homeItem && HomeIcon && (
+            <NavLink
+              to="/home"
+              onClick={onClose}
+              className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+            >
+              <HomeIcon size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>Home</span>
+            </NavLink>
+          )}
+          {recentItems.map(({ path, label, item }) => {
+            const Icon = item?.icon
+            return (
+              <NavLink
+                key={path}
+                to={path}
+                onClick={onClose}
+                className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+              >
+                {Icon
+                  ? <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                  : <i className="fas fa-clock-rotate-left" aria-hidden="true" />}
+                <span>{label}</span>
+              </NavLink>
+            )
+          })}
+        </NavSection>
+
         {sections.map(({ key, title, items }) => (
           <NavSection
             key={key}
@@ -228,31 +281,6 @@ const Sidebar = forwardRef(function Sidebar(
           </NavSection>
         )}
 
-        {visibleRecent.length > 0 && (
-          <NavSection
-            id="recent"
-            title="Recent"
-            collapsed={collapsed.has('recent')}
-            onToggle={() => toggleSection('recent')}
-            hasActive={false}
-            count={0}
-          >
-            {visibleRecent.map(p => {
-              const label = labelFor(p)
-              return (
-                <NavLink
-                  key={p}
-                  to={p}
-                  onClick={onClose}
-                  className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-                >
-                  <i className="fas fa-clock-rotate-left" aria-hidden="true" />
-                  <span>{label}</span>
-                </NavLink>
-              )
-            })}
-          </NavSection>
-        )}
       </div>
 
       {/* Footer: pinned under the scrollable map. Settings sits here rather
