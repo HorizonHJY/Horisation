@@ -78,6 +78,7 @@ export default function SystemManagement() {
   }
 
   async function handleSave(cat) {
+    if (!(cat.label_zh || '').trim()) { showToast('Chinese name is required.', 'warning'); return }
     setSaving(cat.slug)
     const d = await api.put(`/api/market/categories/${cat.slug}`, {
       label: cat.label, label_zh: cat.label_zh || '',
@@ -99,7 +100,7 @@ export default function SystemManagement() {
 
   async function handleAddNew() {
     const { slug, label, label_zh, order, active, icon } = newRow
-    if (!slug.trim() || !label.trim()) { showToast('Slug and label are required.', 'warning'); return }
+    if (!slug.trim() || !label.trim() || !(label_zh || '').trim()) { showToast('Slug, label and Chinese name are required.', 'warning'); return }
     const d = await api.post('/api/market/categories', {
       slug: slug.trim(), label: label.trim(), label_zh: (label_zh || '').trim(),
       order: Number(order), active, icon: icon || 'fa-tag',

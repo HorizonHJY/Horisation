@@ -3366,7 +3366,32 @@ def delete_fx_post(post_id: str, owner: str) -> bool:
 # 买卖双方互评 + 个人留言墙.
 
 DEAL_STATUSES  = ('open', 'rated', 'closed')
-REVIEW_TAGS    = {'准时', '描述相符', '态度好', '包装仔细'}
+# Review tags are language-neutral codes; the client renders them through its
+# dictionary. Rows written before 2026-12 hold the Chinese text, so writes
+# accept either form and every read maps the legacy text to its code. No
+# backfill: the mapping on read keeps old rows readable without touching them.
+REVIEW_TAGS    = {'onTime', 'asDescribed', 'friendly', 'wellPacked'}
+LEGACY_REVIEW_TAG_MAP = {
+    '准时':     'onTime',
+    '描述相符': 'asDescribed',
+    '态度好':   'friendly',
+    '包装仔细': 'wellPacked',
+}
+
+
+def normalize_review_tags(raw) -> list:
+    """JSON text or list -> list of tag codes. Legacy Chinese values map to
+    their code; anything else passes through unchanged (validation is the
+    caller's job). Malformed input yields []."""
+    tags = raw
+    if isinstance(raw, str):
+        try:
+            tags = json.loads(raw or '[]')
+        except (ValueError, TypeError):
+            return []
+    if not isinstance(tags, list):
+        return []
+    return [LEGACY_REVIEW_TAG_MAP.get(t, t) for t in tags]
 REVIEW_BLIND_DAYS = 7  # blind window: other party's review hidden until both submit or 7 days pass
 
 
@@ -3422,12 +3447,7 @@ def _deal_to_dict(d: Deal) -> dict:
 
 
 def _review_to_dict(r: Review) -> dict:
-    try:
-        tags = json.loads(r.tags or '[]')
-        if not isinstance(tags, list):
-            tags = []
-    except (ValueError, TypeError):
-        tags = []
+    tags = normalize_review_tags(r.tags)
     return {
         'id':         r.id,
         'deal_id':    r.deal_id,
@@ -3506,6 +3526,7 @@ def post_review(deal_id: str, from_user: str, rating: int,
     tags = tags or []
     if not isinstance(tags, list):
         return None, 'bad_tag'
+    tags = normalize_review_tags(tags)
     for t in tags:
         if t not in REVIEW_TAGS:
             return None, 'bad_tag'
@@ -3621,11 +3642,8 @@ def get_reviews_for_user(username: str) -> dict:
                 'hidden':        not visible,
             }
             if visible:
-                try:
-                    tags = json.loads(r.tags or '[]')
-                except (ValueError, TypeError):
-                    tags = []
-                base.update({'rating': r.rating, 'tags': tags, 'note': r.note or ''})
+                base.update({'rating': r.rating, 'tags': normalize_review_tags(r.tags),
+                             'note': r.note or ''})
                 total += r.rating
                 count += 1
             out.append(base)

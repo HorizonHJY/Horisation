@@ -1,65 +1,82 @@
-// Run with: node --test 'src/**/__tests__/*.test.js' (from frontend/)
-// All imports use plain ES module syntax — no bundler needed.
+// Run with: npm test (from frontend/) — plain ES modules, no bundler needed.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, resolve, dirname, extname } from 'node:path'
+import { join, resolve, dirname, extname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import en from '../en.js'
 import zh from '../zh.js'
-import { flatten, translate } from '../dict.js'
+import { flatten, translate, pick } from '../dict.js'
+import { ENUM_GROUPS, enumKey } from '../../lib/marketEnums.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
+const SRC_DIR   = resolve(__dirname, '../..')          // frontend/src/
+const I18N_DIR  = resolve(__dirname, '..')             // frontend/src/i18n/
+const BUDGET_PATH = resolve(SRC_DIR, '../../scripts/i18n-budget.json')
+const EXTS = new Set(['.js', '.jsx'])
 
-// ── 1. Key parity: en and zh must have exactly the same set of keys ──────────
-test('en and zh have identical key sets', () => {
-  const enKeys = Object.keys(flatten(en)).sort()
-  const zhKeys = Object.keys(flatten(zh)).sort()
+/** `key_one` / `key_other` (English plural forms) count as the base `key`,
+ *  which is what zh.js carries because Chinese has no plural forms. */
+const PLURAL_SUFFIX = /_(one|other)$/
+const baseKey = k => k.replace(PLURAL_SUFFIX, '')
 
-  const missing  = enKeys.filter(k => !zhKeys.includes(k))
-  const extra    = zhKeys.filter(k => !enKeys.includes(k))
+function normalizedKeys(flat) {
+  return [...new Set(Object.keys(flat).map(baseKey))].sort()
+}
 
-  assert.equal(
-    missing.length, 0,
-    `Keys in en but not zh:\n  ${missing.slice(0, 10).join('\n  ')}`,
-  )
-  assert.equal(
-    extra.length, 0,
-    `Keys in zh but not en:\n  ${extra.slice(0, 10).join('\n  ')}`,
-  )
+function walk(dir, visit) {
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry)
+    if (statSync(full).isDirectory()) walk(full, visit)
+    else if (EXTS.has(extname(entry))) visit(full)
+  }
+}
+
+// ── 1. Key parity (plural-normalized) ────────────────────────────────────────
+test('en and zh have identical key sets after plural normalization', () => {
+  const enKeys = normalizedKeys(flatten(en))
+  const zhKeys = normalizedKeys(flatten(zh))
+  const missing = enKeys.filter(k => !zhKeys.includes(k))
+  const extra   = zhKeys.filter(k => !enKeys.includes(k))
+  assert.equal(missing.length, 0, `Keys in en but not zh:\n  ${missing.slice(0, 10).join('\n  ')}`)
+  assert.equal(extra.length, 0, `Keys in zh but not en:\n  ${extra.slice(0, 10).join('\n  ')}`)
 })
 
-// ── 2. Placeholder parity: {var} sets must match for each key ────────────────
+test('every English plural key has both _one and _other', () => {
+  const enFlat = flatten(en)
+  const bad = Object.keys(enFlat)
+    .filter(k => PLURAL_SUFFIX.test(k))
+    .map(baseKey)
+    .filter((k, i, arr) => arr.indexOf(k) === i)
+    .filter(k => !(`${k}_one` in enFlat && `${k}_other` in enFlat))
+  assert.equal(bad.length, 0, `Incomplete plural sets in en: ${bad.join(', ')}`)
+})
+
+// ── 2. Placeholder parity: {var} sets must match for each (normalized) key ───
 test('en and zh have matching {var} placeholders per key', () => {
   const enFlat = flatten(en)
   const zhFlat = flatten(zh)
   const getVars = str => new Set((str.match(/\{(\w+)\}/g) || []).map(m => m.slice(1, -1)))
+  const zhFor = key => zhFlat[key] ?? zhFlat[baseKey(key)] ?? ''
 
   const mismatches = []
   for (const key of Object.keys(enFlat)) {
     const ev = getVars(enFlat[key] ?? '')
-    const zv = getVars(zhFlat[key] ?? '')
+    const zv = getVars(zhFor(key))
     const diff = [...ev].filter(v => !zv.has(v)).concat([...zv].filter(v => !ev.has(v)))
     if (diff.length) mismatches.push(`${key}: en={${[...ev]}} zh={${[...zv]}}`)
   }
-
-  assert.equal(
-    mismatches.length, 0,
-    `Placeholder mismatches:\n  ${mismatches.slice(0, 5).join('\n  ')}`,
-  )
+  assert.equal(mismatches.length, 0, `Placeholder mismatches:\n  ${mismatches.slice(0, 5).join('\n  ')}`)
 })
 
-// ── 3. Missing-key behaviour: returns the key name, never undefined ───────────
+// ── 3. Missing-key behaviour and interpolation ───────────────────────────────
 test('translate returns the key name for a missing key (prod/node fallback)', () => {
   const ghost = '__test__.ghost.key.does.not.exist'
   const result = translate('en', ghost)
-  // In Vite dev it returns ⟦key⟧; in Node / prod it returns the key itself.
-  assert.ok(typeof result === 'string' && result.length > 0,
-    'Missing key must return a non-empty string')
-  assert.ok(result.includes(ghost) || result === ghost,
-    `Expected result to contain the key; got: "${result}"`)
+  assert.ok(typeof result === 'string' && result.length > 0, 'Missing key must return a non-empty string')
+  assert.ok(result.includes(ghost) || result === ghost, `Expected result to contain the key; got: "${result}"`)
 })
 
 test('translate fills in {var} placeholders', () => {
@@ -67,84 +84,149 @@ test('translate fills in {var} placeholders', () => {
   assert.equal(translate('zh', 'shell.waiting', { count: 5 }), '5 条待处理')
 })
 
-// ── 4. Call reconciliation: every t('key') literal must be in the dict ─────────
-test('all t(\'key\') string literals in src resolve to dict keys', () => {
-  // __dirname = frontend/src/i18n/__tests__
-  const appSrc  = resolve(__dirname, '../..')   // frontend/src/
-  const i18nDir = resolve(__dirname, '..')      // frontend/src/i18n/
-  const EXTS    = new Set(['.js', '.jsx'])
-  // Variable-argument calls like t(label) or t(title) are non-string and
-  // therefore not matched by the string-literal regex — no extra whitelist needed.
-  const enFlat  = flatten(en)
-
-  const SKIP_DIRS = new Set([i18nDir])
-
-  function scanDir(dir) {
-    const missing = []
-    for (const entry of readdirSync(dir)) {
-      const full = join(dir, entry)
-      const st = statSync(full)
-      if (st.isDirectory()) {
-        if (SKIP_DIRS.has(full)) continue
-        missing.push(...scanDir(full))
-      } else if (EXTS.has(extname(entry))) {
-        const src = readFileSync(full, 'utf8')
-        // Match t('key') and t("key") — string literals only.
-        const matches = [...src.matchAll(/\bt\(\s*['"]([^'"\s][^'"]*)['"]\s*[,)]/g)]
-        for (const m of matches) {
-          const key = m[1]
-          if (!Object.prototype.hasOwnProperty.call(enFlat, key)) {
-            missing.push({ key, file: full })
-          }
-        }
-
-      }
-    }
-    return missing
-  }
-
-  const issues = scanDir(appSrc)
-  assert.equal(
-    issues.length, 0,
-    `Calls referencing unknown dict keys:\n  ${
-      issues.slice(0, 10).map(i => `${i.key}  (${i.file.replace(appSrc, 'src/')})`).join('\n  ')
-    }`,
-  )
+// ── 4. Plurals: Intl.PluralRules for English, base key for Chinese ───────────
+test('plural: English picks _one / _other via Intl.PluralRules', () => {
+  assert.equal(translate('en', 'market.review.star', { count: 1 }), '1 star')
+  assert.equal(translate('en', 'market.review.star', { count: 2 }), '2 stars')
+  assert.equal(translate('en', 'market.review.star', { count: 0 }), '0 stars')
 })
 
-// ── 5. CJK-line ratchet: source files outside i18n/ must not grow ────────────
-test('CJK line count in src does not exceed budget', () => {
-  const srcDir   = resolve(__dirname, '../../../')   // frontend/src/
-  const i18nDir  = resolve(__dirname, '../../')      // frontend/src/i18n/
-  const EXTS     = new Set(['.js', '.jsx'])
-  const BUDGET_PATH = resolve(__dirname, '../../../../../scripts/i18n-budget.json')
+test('plural: Chinese uses the base key regardless of count', () => {
+  assert.equal(translate('zh', 'market.review.star', { count: 1 }), '1 星')
+  assert.equal(translate('zh', 'market.review.star', { count: 5 }), '5 星')
+})
 
-  let budget = 99999
-  try {
-    budget = JSON.parse(readFileSync(BUDGET_PATH, 'utf8')).cjkLinesBudget
-  } catch { /* budget file absent → skip ratchet, run passes */ }
+test('plural: a count on a non-plural key is ordinary interpolation', () => {
+  assert.equal(translate('en', 'shell.waiting', { count: 1 }), '1 waiting')
+})
 
-  if (budget === 99999) return // no budget file → ratchet not yet configured
+// ── 5. pick(): one language from a server row ────────────────────────────────
+test('pick returns label_zh for zh and label for en, falling back to label', () => {
+  const row = { label: 'Clothing', label_zh: '衣服' }
+  assert.equal(pick(row, 'en'), 'Clothing')
+  assert.equal(pick(row, 'zh'), '衣服')
+  assert.equal(pick({ label: 'Decor', label_zh: '' }, 'zh'), 'Decor')
+  assert.equal(pick(null, 'zh'), '')
+})
 
-  function countCJK(dir) {
-    let n = 0
-    for (const entry of readdirSync(dir)) {
-      const full = join(dir, entry)
-      const st = statSync(full)
-      if (st.isDirectory()) {
-        if (full === i18nDir) continue  // skip the i18n dict files themselves
-        n += countCJK(full)
-      } else if (EXTS.has(extname(entry))) {
-        const lines = readFileSync(full, 'utf8').split('\n')
-        n += lines.filter(l => /\p{Script=Han}/u.test(l)).length
-      }
+// ── 6. Enum completeness: every code has text in both languages ──────────────
+test('every market enum code exists in en and zh', () => {
+  const enFlat = flatten(en)
+  const zhFlat = flatten(zh)
+  const missing = []
+  for (const [group, codes] of Object.entries(ENUM_GROUPS)) {
+    for (const code of codes) {
+      const key = enumKey(group, code)
+      if (!(key in enFlat)) missing.push(`en: ${key}`)
+      if (!(key in zhFlat)) missing.push(`zh: ${key}`)
     }
-    return n
   }
+  assert.equal(missing.length, 0, `Enum codes without dictionary text:\n  ${missing.join('\n  ')}`)
+})
 
-  const count = countCJK(srcDir)
-  assert.ok(
-    count <= budget,
-    `CJK lines (${count}) exceed budget (${budget}). Migrate strings or update scripts/i18n-budget.json.`,
-  )
+// ── 7. Call reconciliation: every t('key') literal must be in the dict ───────
+test('all t(\'key\') string literals in src resolve to dict keys', () => {
+  const enFlat = flatten(en)
+  const known = key => key in enFlat || `${key}_other` in enFlat
+  const missing = []
+  walk(SRC_DIR, full => {
+    if (full.startsWith(I18N_DIR)) return
+    const src = readFileSync(full, 'utf8')
+    for (const m of src.matchAll(/\bt\(\s*['"]([^'"\s][^'"]*)['"]\s*[,)]/g)) {
+      if (!known(m[1])) missing.push(`${m[1]}  (${relative(SRC_DIR, full)})`)
+    }
+  })
+  assert.equal(missing.length, 0, `Calls referencing unknown dict keys:\n  ${missing.slice(0, 10).join('\n  ')}`)
+})
+
+// ── 8. CJK ratchet, per file ─────────────────────────────────────────────────
+// scripts/i18n-budget.json: { default: N, files: { "pages/Foo.jsx": N } }.
+// A file not listed may hold at most `default` CJK lines; listed files may
+// not exceed their own number. Lower a number when you migrate strings.
+function cjkCounts() {
+  const counts = {}
+  walk(SRC_DIR, full => {
+    if (full.startsWith(I18N_DIR)) return
+    const n = readFileSync(full, 'utf8').split('\n').filter(l => /\p{Script=Han}/u.test(l)).length
+    if (n) counts[relative(SRC_DIR, full)] = n
+  })
+  return counts
+}
+
+test('CJK line count per file does not exceed scripts/i18n-budget.json', () => {
+  let budget
+  try { budget = JSON.parse(readFileSync(BUDGET_PATH, 'utf8')) } catch { return }   // no budget → not configured
+  assert.equal(typeof budget.default, 'number', 'budget needs a numeric "default"')
+  assert.equal(typeof budget.files, 'object', 'budget needs a "files" map')
+
+  const over = []
+  for (const [file, n] of Object.entries(cjkCounts())) {
+    const limit = Object.prototype.hasOwnProperty.call(budget.files, file) ? budget.files[file] : budget.default
+    if (n > limit) over.push(`${file}: ${n} > ${limit}`)
+  }
+  assert.equal(over.length, 0,
+    `CJK lines exceed budget. Migrate strings or raise the entry in scripts/i18n-budget.json:\n  ${over.join('\n  ')}`)
+})
+
+// ── 9. English bare-string lint (opt-in per file) ────────────────────────────
+// Files that are fully migrated must not grow hard-coded UI English. Only
+// literals are inspected: JSX text nodes, user-facing attributes, and
+// sentence-like string literals. Expressions ({user.name}) are never flagged,
+// so user content cannot trip this.
+const LINTED_FILES = [
+  'components/MarketRail.jsx',
+  'components/ReviewComposer.jsx',
+  'components/MeetupTimePicker.jsx',
+  'components/Modal.jsx',
+]
+const USER_FACING_ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'label']
+
+export function findBareEnglish(src) {
+  const hits = []
+  const code = src
+    .replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '))   // block comments → blanks, keep line numbers
+    .replace(/(^|[^:'"`])\/\/[^\n]*/g, (m, p) => p + ' '.repeat(m.length - p.length))
+  const lineOf = idx => code.slice(0, idx).split('\n').length
+
+  // JSX text between tags on one line: `>Some text<`. The `>` must close a
+  // tag (not an arrow `=>`), and braces mean an expression, not text.
+  for (const m of code.matchAll(/(?<=[\w"'}\]/)])>([^<>{}\n]*?)</g)) {
+    const text = m[1].trim()
+    if (/[A-Za-z]{2,}/.test(text)) hits.push({ line: lineOf(m.index), text })
+  }
+  // User-facing attribute with a string literal value.
+  const attrRe = new RegExp(`\\b(${USER_FACING_ATTRS.join('|')})=["']([^"']*[A-Za-z]{2,}[^"']*)["']`, 'g')
+  for (const m of code.matchAll(attrRe)) hits.push({ line: lineOf(m.index), text: `${m[1]}="${m[2]}"` })
+  // Sentence-like string literals: two or more words, or a word plus
+  // sentence punctuation. Identifiers, class names and keys don't match.
+  // Attribute values (`name="..."`) are covered by the rule above.
+  for (const m of code.matchAll(/(?<![\w-]=)(['"`])((?:(?!\1)[^\\\n]|\\.)*)\1/g)) {
+    const s = m[2]
+    if (/^[A-Z][a-z]+(?:\s+[A-Za-z][a-z']*)+[.…?!]?$/.test(s) || /^[A-Z][a-z]+[.…?!]$/.test(s)) {
+      hits.push({ line: lineOf(m.index), text: s })
+    }
+  }
+  return hits
+}
+
+test('bare-English lint catches text nodes, attributes and sentences', () => {
+  const fixture = [
+    'const x = <p>Hello there</p>',
+    'const y = <input placeholder="Type here" />',
+    "const z = busy ? 'Sending…' : label",
+    "const ok = <p>{t('common.cancel')}</p>",
+    "const cls = 'btn btn-primary'",
+    "if (e.key === 'Escape') return",
+  ].join('\n')
+  const hits = findBareEnglish(fixture).map(h => h.text)
+  assert.deepEqual(hits, ['Hello there', 'placeholder="Type here"', 'Sending…'])
+})
+
+test('migrated PR-A files contain no bare English UI strings', () => {
+  const problems = []
+  for (const rel of LINTED_FILES) {
+    const src = readFileSync(resolve(SRC_DIR, rel), 'utf8')
+    for (const h of findBareEnglish(src)) problems.push(`${rel}:${h.line}  ${h.text}`)
+  }
+  assert.equal(problems.length, 0, `Hard-coded English in migrated files:\n  ${problems.join('\n  ')}`)
 })

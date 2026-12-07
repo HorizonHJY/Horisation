@@ -199,8 +199,8 @@ All login required. Full CRUD + `/complete`, `/statistics`.
 |--------|-------|------|-------------|
 | GET | `/categories` | login | Active categories for forms (`slug`, `label`, `label_zh`, `order`, `active`, `icon`) |
 | GET | `/categories/all` | admin | All categories incl. inactive |
-| POST | `/categories` | admin | Create category (`label` = English, `label_zh` required (enforcement in i18n Phase 2)) |
-| PUT | `/categories/<slug>` | admin | Update label / label_zh / order / active / icon |
+| POST | `/categories` | admin | Create category (`label` = English, `label_zh` = Chinese; both required, 400 `LABEL_ZH_REQUIRED` otherwise) |
+| PUT | `/categories/<slug>` | admin | Update label / label_zh / order / active / icon (`label_zh` required, same 400) |
 | DELETE | `/categories/<slug>` | admin | Delete category |
 | GET | `/listings` | login | All active listings |
 | GET | `/rail` | optional | **Today's shelf** — three slots `hot` / `fresh` / `rotate` for the home rail. Chosen once per `(day, seed)`: hot = highest `view_count` (newer wins), fresh = newest `created_at` (not hot), rotate = fewest rail-days in last 14 → fewest views → `hash(day\|seed\|id)` tie-break (not hot/fresh). Only `rotate` depends on seed. 5-minute in-process cache; impression row written per slot per call (idempotent). Guest-readable. |

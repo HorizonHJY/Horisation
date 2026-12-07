@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useCallback, useId } from 'react'
+import { useI18n } from '../i18n'
 
 /**
  * Shared modal shell.
@@ -63,6 +64,7 @@ export default function Modal({
   contentStyle,
   children,
 }) {
+  const { t } = useI18n()
   const dialogRef = useRef(null)
   const restoreRef = useRef(null)
   const generatedId = useId()
@@ -123,7 +125,7 @@ export default function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
-        aria-label={title ? undefined : 'Dialog'}
+        aria-label={title ? undefined : t('common.dialog')}
         tabIndex={-1}
         className={`modal-dialog modal-dialog-centered ${size} ${scrollable ? 'modal-dialog-scrollable' : ''} ${className}`}
       >
@@ -143,23 +145,28 @@ export default function Modal({
  * destroyed, because the modal that launched it had already closed.
  */
 export function ConfirmDialog({
-  title = 'Are you sure?',
+  title: titleProp,
   message,
   itemName,
-  confirmLabel = 'Delete',
-  cancelLabel = 'Cancel',
+  confirmLabel: confirmProp,
+  cancelLabel: cancelProp,
   destructive = true,
   busy = false,
   onConfirm,
   onClose,
 }) {
+  const { t } = useI18n()
+  // Defaults resolve at render so they follow the current language.
+  const title        = titleProp   ?? t('common.areYouSure')
+  const confirmLabel = confirmProp ?? t('common.delete')
+  const cancelLabel  = cancelProp  ?? t('common.cancel')
   return (
     <Modal onClose={busy ? () => {} : onClose} title={title} scrollable={false} dismissOnBackdrop={!busy}>
       {({ titleId }) => (
         <>
           <div className="modal-header">
             <h5 className="modal-title fw-semibold" id={titleId} style={{ fontSize: '1rem' }}>{title}</h5>
-            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} disabled={busy} />
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} disabled={busy} />
           </div>
           <div className="modal-body">
             {itemName && (

@@ -8,8 +8,8 @@ import { fmtDateJoin } from '../utils'
 import ReviewComposer from '../components/ReviewComposer'
 import Cat from '../components/CatArt'
 import ZodiacPill from '../components/ZodiacPill'
-
-const REVIEW_TAGS = ['准时', '描述相符', '态度好', '包装仔细']
+import { useI18n } from '../i18n'
+import { REVIEW_TAG_CODES, reviewTagLabel } from '../lib/marketEnums'
 
 export default function UserProfile() {
   const { username }      = useParams()
@@ -432,7 +432,7 @@ export default function UserProfile() {
             {rateFor && (
               <ReviewComposer
                 deal={rateFor}
-                tags={REVIEW_TAGS}
+                tags={REVIEW_TAG_CODES}
                 onCancel={() => setRateFor(null)}
                 onSubmit={submitReview}
               />
@@ -516,6 +516,9 @@ export default function UserProfile() {
 }
 
 function ReviewItem({ review }) {
+  const { t } = useI18n()
+  // Codes from the server; rows written before the code migration may still
+  // arrive as Chinese text and reviewTagLabel maps those too.
   const tags = Array.isArray(review.tags) ? review.tags : []
   if (review.hidden) {
     return (
@@ -552,8 +555,8 @@ function ReviewItem({ review }) {
       )}
       {tags.length > 0 && (
         <div className="d-flex gap-1 flex-wrap mt-1">
-          {tags.map(t => (
-            <span key={t} className="badge text-bg-light border" style={{ fontWeight: 500 }}>{t}</span>
+          {tags.map(tag => (
+            <span key={tag} className="badge text-bg-light border" style={{ fontWeight: 500 }}>{reviewTagLabel(t, tag)}</span>
           ))}
         </div>
       )}

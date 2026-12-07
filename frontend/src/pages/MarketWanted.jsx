@@ -4,6 +4,8 @@ import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
 import { fmtDateMed } from '../utils'
 import { ConfirmDialog } from '../components/Modal'
+import { useI18n } from '../i18n'
+import { WANTED_CONDITION_CODES, enumLabel, categoryName } from '../lib/marketEnums'
 
 /**
  * Market → Wanted sub-panel.
@@ -17,11 +19,9 @@ import { ConfirmDialog } from '../components/Modal'
  * created (wanted posts don't reserve anything).
  */
 
-const CONDITIONS = [
-  { value: 'any',  label: 'Any condition', zh: '不限成色' },
-  { value: 'new',  label: 'New',           zh: '全新' },
-  { value: 'used', label: 'Used',          zh: '二手' },
-]
+// Condition codes; text comes from market.enum.wantedCondition.<code>.
+const conditionLabel = (t, code) =>
+  enumLabel(t, 'wantedCondition', WANTED_CONDITION_CODES.includes(code) ? code : 'any')
 
 const SUB_TABS = (user) => [
   { key: 'browse', label: 'Browse Wanted' },
@@ -37,15 +37,16 @@ function priceRangeText(w) {
   return `≤ $${hi}`
 }
 
-function categoryLabel(categories, slug) {
+function categoryLabel(categories, slug, lang, t) {
   const c = categories.find(c => c.slug === slug)
-  return c ? { label: c.label, zh: c.label_zh, icon: c.icon || 'fa-tag' }
-           : { label: slug, zh: null, icon: 'fa-tag' }
+  return c ? { name: categoryName(c, lang, t), icon: c.icon || 'fa-tag' }
+           : { name: slug, icon: 'fa-tag' }
 }
 
 // ── Card ──────────────────────────────────────────────────────────
 function WantedCard({ w, categories, me, onReachOut, onFulfill, onReopen, onDelete }) {
-  const cat = categoryLabel(categories, w.category)
+  const { t, lang } = useI18n()
+  const cat = categoryLabel(categories, w.category, lang, t)
   const isMine = me && me === w.buyer
   const fulfilled = w.status === 'fulfilled'
 
@@ -55,13 +56,13 @@ function WantedCard({ w, categories, me, onReachOut, onFulfill, onReopen, onDele
         <h3 className="wanted-card__title">{w.title}</h3>
         <span className="badge-pill">
           <i className={`fas ${cat.icon} me-1`} aria-hidden="true" />
-          {cat.label}{cat.zh && <small className="ms-1 text-muted">{cat.zh}</small>}
+          {cat.name}
         </span>
       </header>
 
       <div className="wanted-card__meta">
         <span className="wanted-card__price">{priceRangeText(w)}</span>
-        <span>{CONDITIONS.find(c => c.value === w.condition)?.label || 'Any condition'}</span>
+        <span>{conditionLabel(t, w.condition)}</span>
         <Link to={`/u/${w.buyer}`} className="wanted-card__buyer">@{w.buyer}</Link>
         <span className="text-muted small">{fmtDateMed(w.created_at)}</span>
       </div>
@@ -106,6 +107,7 @@ function WantedCard({ w, categories, me, onReachOut, onFulfill, onReopen, onDele
 
 // ── Post form ─────────────────────────────────────────────────────
 function WantedPostForm({ categories, initial, onSubmit, onCancel, busy }) {
+  const { t, lang } = useI18n()
   const [f, setF] = useState(initial || {
     title: '', description: '', category: categories[0]?.slug || 'other',
     contact: '', price_min: '', price_max: '', condition: 'any',
@@ -138,7 +140,7 @@ function WantedPostForm({ categories, initial, onSubmit, onCancel, busy }) {
           <select className="form-select" value={f.category} onChange={set('category')}>
             {categories.map(c => (
               <option key={c.slug} value={c.slug}>
-                {c.label}{c.label_zh ? ` ${c.label_zh}` : ''}
+                {categoryName(c, lang, t)}
               </option>
             ))}
           </select>
@@ -146,8 +148,8 @@ function WantedPostForm({ categories, initial, onSubmit, onCancel, busy }) {
         <div className="col-md-6">
           <label className="form-label">Condition</label>
           <select className="form-select" value={f.condition} onChange={set('condition')}>
-            {CONDITIONS.map(c => (
-              <option key={c.value} value={c.value}>{c.label}</option>
+            {WANTED_CONDITION_CODES.map(code => (
+              <option key={code} value={code}>{conditionLabel(t, code)}</option>
             ))}
           </select>
         </div>
@@ -198,6 +200,7 @@ function WantedPostForm({ categories, initial, onSubmit, onCancel, busy }) {
 
 // ── Main panel ────────────────────────────────────────────────────
 export default function MarketWanted({ categories, user }) {
+  const { t, lang } = useI18n()
   const { withLoading } = useLoading()
   const navigate = useNavigate()
   const [subTab, setSubTab] = useState('browse')
@@ -303,7 +306,7 @@ export default function MarketWanted({ categories, user }) {
                         aria-pressed={active}
                         className={`btn btn-sm ${active ? 'btn-primary' : 'btn-outline-secondary'}`}
                         style={{ borderRadius: 20, whiteSpace: 'nowrap' }}>
-                  <i className={`fas ${cat.icon || 'fa-tag'} me-1`} aria-hidden="true" />{cat.label}
+                  <i className={`fas ${cat.icon || 'fa-tag'} me-1`} aria-hidden="true" />{categoryName(cat, lang, t)}
                 </button>
               )
             })}
