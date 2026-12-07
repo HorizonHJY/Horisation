@@ -1,0 +1,480 @@
+{
+  "contrast": [
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "publish",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "publish-errors",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "mine",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "mine-filter",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "review",
+      "min": 2.22,
+      "low": [
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "edit",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "sold-picker",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "bulk",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "bulk-confirm",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "bulk-toast",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "wanted",
+      "min": 4.5,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "wanted-post",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "meetups",
+      "min": 4.53,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "meetups-cancel",
+      "min": 4.53,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "publish",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "publish-errors",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "mine",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "mine-filter",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "review",
+      "min": 2.22,
+      "low": [
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "edit",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "sold-picker",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "bulk",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "bulk-confirm",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "bulk-toast",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "wanted",
+      "min": 4.5,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "wanted-post",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "meetups",
+      "min": 4.53,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "meetups-cancel",
+      "min": 4.53,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "publish",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "publish-errors",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "mine",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "mine-filter",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "review",
+      "min": 2.22,
+      "low": [
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "edit",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "sold-picker",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "bulk",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "bulk-confirm",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "bulk-toast",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "wanted",
+      "min": 4.5,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "wanted-post",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "meetups",
+      "min": 4.53,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "meetups-cancel",
+      "min": 4.53,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "publish",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "publish-errors",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "mine",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "mine-filter",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "review",
+      "min": 2.22,
+      "low": [
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        },
+        {
+          "text": "★",
+          "ratio": 2.22
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "edit",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "sold-picker",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "bulk",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "bulk-confirm",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "bulk-toast",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "wanted",
+      "min": 4.5,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "wanted-post",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "meetups",
+      "min": 4.53,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "meetups-cancel",
+      "min": 4.53,
+      "low": []
+    }
+  ]
+}

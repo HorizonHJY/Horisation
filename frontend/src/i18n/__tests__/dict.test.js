@@ -178,6 +178,9 @@ const LINTED_FILES = [
   'components/ReviewComposer.jsx',
   'components/MeetupTimePicker.jsx',
   'components/Modal.jsx',
+  // PR-C: whole pages.
+  'pages/MarketWanted.jsx',
+  'pages/MarketMeetups.jsx',
 ]
 const USER_FACING_ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'label']
 
@@ -222,7 +225,7 @@ test('bare-English lint catches text nodes, attributes and sentences', () => {
   assert.deepEqual(hits, ['Hello there', 'placeholder="Type here"', 'Sending…'])
 })
 
-test('migrated PR-A files contain no bare English UI strings', () => {
+test('migrated PR-A/PR-C files contain no bare English UI strings', () => {
   const problems = []
   for (const rel of LINTED_FILES) {
     const src = readFileSync(resolve(SRC_DIR, rel), 'utf8')
@@ -231,7 +234,7 @@ test('migrated PR-A files contain no bare English UI strings', () => {
   assert.equal(problems.length, 0, `Hard-coded English in migrated files:\n  ${problems.join('\n  ')}`)
 })
 
-// PR-B only: PR-C publishing/export copy remains outside this migration.
+// PR-B: browse surfaces. Export (PR-D) stays outside this migration.
 test('Market browse/card/detail/seller surfaces contain no bare English UI copy', () => {
   const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8')
   const sections = [
@@ -253,6 +256,48 @@ test('Market browse/card/detail/seller surfaces contain no bare English UI copy'
   }
   assert.deepEqual(problems, [])
   assert.ok(!src.includes('const money ='), 'All money callers use the shared formatter')
+})
+
+// PR-C: publishing, editing, My Listings, bulk, reviews, confirm dialogs.
+// The export modal sits between the buyer picker and Market() and is skipped.
+test('Market publish/edit/mine/bulk/review surfaces contain no bare English UI copy', () => {
+  const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8')
+  const sections = [
+    ['function EditModal(', '// ── Listing Card'],
+    ['function BuyerPickerModal(', '// ── Export Modal'],
+    ['// ── Images ──', '// ── Filters ──'],
+    ['{editListing && (', '{showExport && ('],
+    ['{soldPicker && (', '<h1 className="page-title'],
+    ['{/* ── Seller review prompt', ') : displayList.length === 0 ? ('],
+    ["{tab === 'create' && (", '\n}\n'],
+  ]
+  const problems = []
+  for (const [start, end] of sections) {
+    const a = src.indexOf(start)
+    const b = src.indexOf(end, a)
+    assert.ok(a >= 0 && b > a, `Missing surface boundary: ${start}`)
+    const surface = src.slice(a, b)
+    problems.push(...findBareEnglish(surface).map(h => `${start}: ${h.text}`))
+    assert.ok(!surface.includes('toLocaleDateString('), 'Use the language formatter for dates')
+  }
+  assert.deepEqual(problems, [])
+})
+
+test('PR-C plural keys and the wanted chat opener resolve in both languages', () => {
+  assert.equal(translate('en', 'market.bulk.paused', { count: 1, n: '1' }), 'Paused 1 listing')
+  assert.equal(translate('en', 'market.bulk.deleted', { count: 3, n: '3' }), 'Deleted 3 listings')
+  assert.equal(translate('en', 'market.bulk.deleteTitle', { count: 2, n: '2' }), 'Delete 2 listings?')
+  assert.equal(translate('en', 'market.review.pendingTitle', { count: 1 }), 'Pending review')
+  assert.equal(translate('en', 'market.review.pendingTitle', { count: 2 }), 'Pending reviews')
+  assert.equal(translate('en', 'market.meetups.deleteTitle', { count: 1, n: '1' }), 'Delete 1 history meetup?')
+  assert.ok(translate('zh', 'market.bulk.paused', { count: 3, n: '3' }).includes('3'))
+  assert.ok(translate('zh', 'market.meetups.deleteTitle', { count: 2, n: '2' }).includes('2'))
+  // The prefilled DM is written in the sender's language and quotes the
+  // authored title untouched.
+  const title = 'IKEA 椅子 chair'
+  assert.ok(translate('en', 'market.wanted.chatOpener', { title }).includes(`"${title}"`))
+  assert.ok(translate('zh', 'market.wanted.chatOpener', { title }).includes(`“${title}”`))
+  assert.ok(!/[一-鿿]/.test(translate('en', 'market.wanted.chatOpener', { title: 'x' })))
 })
 
 test('Market counts pluralize from the raw number while displaying localized numbers', () => {
