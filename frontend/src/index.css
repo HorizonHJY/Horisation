@@ -7588,8 +7588,8 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 /* Meetup cards are content, not message bubbles: no bubble background or
    border, and the card itself owns the surface. */
-.fr-msg--card { background: transparent; border: 0; box-shadow: none; padding: 0; }
-.fr-msg--card.is-me { background: transparent; }
+.fr-msg--card { background: transparent; border: 0; box-shadow: none; padding: 0; color: var(--text-primary); }
+.fr-msg--card.is-me { background: transparent; color: var(--text-primary); }
 .fr-msg--card > small { color: var(--text-muted); }
 
 /* My Listings icon buttons: a short label under each icon so the icon
