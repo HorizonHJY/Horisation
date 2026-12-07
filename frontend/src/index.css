@@ -7770,3 +7770,9 @@ button.fr-chip:hover { filter: brightness(.96); }
 .modal-dialog.share-contact-modal { max-width: 380px; }
 .share-contact-option:last-child { border-bottom: 0 !important; }
 .fr-plus-wrap { border-top: 1px solid var(--border-soft); background: var(--bg-subtle); }
+
+.zodiac-pill__x {
+  border: 0; background: transparent; color: inherit; opacity: .6;
+  padding: 0 0 0 4px; font-size: .68rem; line-height: 1; cursor: pointer;
+}
+.zodiac-pill__x:hover { opacity: 1; }

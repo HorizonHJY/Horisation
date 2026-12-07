@@ -188,7 +188,7 @@ export default function Profile() {
   const [friendsError, setFriendsError] = useState('')
   const [privacy, setPrivacy] = useState({ contact_visibility: 'private', allowed: [] })
   const [savingSettings, setSavingSettings] = useState(false)
-  const [nameForm, setNameForm]     = useState({ display_name: user?.display_name ?? '', email: user?.email ?? '', bio: user?.bio ?? '', gender: user?.gender ?? '', birthday: user?.birthday ?? '', zodiac_visible: user?.zodiac_visible !== false })
+  const [nameForm, setNameForm]     = useState({ display_name: user?.display_name ?? '', email: user?.email ?? '', bio: user?.bio ?? '', gender: user?.gender ?? '', birthday: user?.birthday ?? '' })
   const [passForm, setPassForm]     = useState({ current_password: '', new_password: '', confirm: '' })
   const [contactForm, setContactForm]     = useState({ phone: user?.phone ?? '', wechat: user?.wechat ?? '', address: user?.address ?? '', address2: user?.address2 ?? '', postal_code: user?.postal_code ?? '' })
   const [savingName, setSavingName] = useState(false)
@@ -207,6 +207,7 @@ export default function Profile() {
   const [mbti, setMbti] = useState(null)
   const [mbtiState, setMbtiState] = useState('loading')  // loading | ok | empty | error
   const [savingWear, setSavingWear] = useState(false)
+  const [savingZodiac, setSavingZodiac] = useState(false)
   const [wearError, setWearError] = useState(null)
   const badgeBtnRef = useRef(null)
   const badgePanelRef = useRef(null)
@@ -334,6 +335,7 @@ export default function Profile() {
   // anyone pick that value, so only 'public' counts as worn. That also keeps
   // what the owner sees in step with what visitors actually get.
   const worn = !!mbti && mbti.visibility === 'public'
+  const zodiacWorn = !!user?.zodiac && user?.zodiac_visible !== false
 
   const toggleWear = async () => {
     if (!mbti || savingWear) return
@@ -351,6 +353,20 @@ export default function Profile() {
     }
     setBadgeOpen(false)
     flash(worn ? 'Badge removed.' : 'Badge is now public.', 'success')
+  }
+
+  // Zodiac is a badge like MBTI: wear it from + Badges, remove it with the
+  // small x on the pill. No separate checkbox under the birthday.
+  const toggleZodiac = async () => {
+    if (!user?.zodiac || savingZodiac) return
+    const next = !zodiacWorn
+    setSavingZodiac(true)
+    const d = await api.put('/api/auth/profile', { zodiac_visible: next })
+    setSavingZodiac(false)
+    if (!d.ok) { flash(d.error || 'Could not update the zodiac badge.', 'danger'); return }
+    login({ ...user, zodiac_visible: d.zodiac_visible !== false })
+    setBadgeOpen(false)
+    flash(next ? 'Zodiac badge is visible.' : 'Zodiac badge hidden.')
   }
 
   if (!user) return null
@@ -372,7 +388,6 @@ export default function Profile() {
       bio:          bioTrimmed,
       gender:       nameForm.gender ?? '',
       birthday:     (nameForm.birthday ?? '').trim(),   // '' clears it
-      zodiac_visible: nameForm.zodiac_visible !== false,
     })
     setSavingName(false)
     if (d.ok) {
@@ -385,7 +400,6 @@ export default function Profile() {
         gender:       d.gender ?? nameForm.gender ?? '',
         birthday:     d.birthday ?? '',
         zodiac:       d.zodiac ?? null,
-        zodiac_visible: d.zodiac_visible !== false,
       })
     } else {
       flash(d.error, 'danger')
@@ -604,10 +618,10 @@ export default function Profile() {
                   <i className='fas fa-xmark mbti-badge__x' aria-hidden='true' />
                 </button>
               )}
-              {user.zodiac && user.zodiac_visible !== false && <ZodiacPill zodiac={user.zodiac} />}
+              {user.zodiac && user.zodiac_visible !== false && <ZodiacPill zodiac={user.zodiac} onRemove={toggleZodiac} />}
               {/* No badge earned yet: a quiet note with the one way to get
                   one, instead of a picker that only says "nothing here". */}
-              {mbtiState === 'empty' ? (
+              {mbtiState === 'empty' && !user.zodiac ? (
                 <span className='badge-empty'>
                   No badges yet · <Link to='/mbti' className='badge-empty__link'>Take the MBTI test</Link>
                 </span>
@@ -635,6 +649,23 @@ export default function Profile() {
                       </div>
                     )}
 
+                    {user.zodiac && (
+                      <button
+                        type='button'
+                        role='menuitemcheckbox'
+                        aria-checked={zodiacWorn}
+                        className='badge-picker__item'
+                        disabled={savingZodiac}
+                        onClick={toggleZodiac}
+                      >
+                        <i className={'fas ' + (zodiacWorn ? 'fa-check-square text-primary' : 'fa-square text-muted')} />
+                        <span className={'zodiac-pill zodiac-pill--sm'}>
+                          <span className='zodiac-pill__sym' aria-hidden='true'>{user.zodiac.symbol}</span>{user.zodiac.name}
+                        </span>
+                        <span className='fw-medium'>Zodiac</span>
+                        <span className='badge-picker__state'>{savingZodiac ? 'Saving…' : zodiacWorn ? 'Wearing' : 'Wear'}</span>
+                      </button>
+                    )}
                     {mbtiState === 'ok' && mbti && (
                       <>
                         <div className='badge-picker__label'>Tap a tag to wear or remove it</div>
@@ -826,14 +857,6 @@ export default function Profile() {
                   autoComplete='bday' min='1900-01-01' max={todayISO()}
                   value={nameForm.birthday} onChange={e => setNameForm(f => ({ ...f, birthday: e.target.value }))} />
                 <div className='form-text'>Only your zodiac sign is shown on your profile, never the date.</div>
-                {nameForm.birthday && (
-                  <div className='form-check mt-2'>
-                    <input className='form-check-input' type='checkbox' id='account-zodiac-visible'
-                      checked={nameForm.zodiac_visible !== false}
-                      onChange={e => setNameForm(f => ({ ...f, zodiac_visible: e.target.checked }))} />
-                    <label className='form-check-label' htmlFor='account-zodiac-visible'>Show zodiac badge</label>
-                  </div>
-                )}
               </div>
             </div>
             <button className='btn btn-primary align-self-start' disabled={savingName}>
