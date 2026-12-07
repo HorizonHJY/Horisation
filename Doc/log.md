@@ -2544,3 +2544,11 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - `pages/Market.jsx` 汉字预算 13→6，仅剩售出/下架印章与两行注释。新增 scoped 英文裸串回归测试与计数复数测试。
 - 验证：前端 21 项、后端 11 项通过；build 通过；中英 × 390/1440 共 32 张截图，无横向溢出，最低对比度 4.84:1；Sonnet 独立审查 PASS。
 - 未迁：发布/编辑/我的商品/批量/评价/求购/约见/导出文案，留 PR-C 与 PR-D。
+
+## 2026-12-07 Market i18n PR-C：发布、我的商品、批量、评价、求购、约见
+- 发布/编辑表单、校验与 AI 填充提示、创建/更新/状态吐司、我的商品工具栏与筛选、批量栏/确认/汇总、买家选择、评价提示与横幅、删除确认全部走 `market.*`；复用 `common.*`。
+- `MarketWanted` 与 `MarketMeetups` 整页迁移；求购聊天开场句按发送者界面语言生成，商品标题原样插值。金额/日期走 `fmt`。
+- 修复既有 P1：发布提交守卫引用未定义的 `sub`（自加载动画提交 `34b9255` 起 Post Listing 会抛 ReferenceError），改为 `submitting`，两处按钮状态同步。
+- 预算：`Market.jsx` 6（白名单印章/注释）、`MarketWanted.jsx` 0、`MarketMeetups.jsx` 0。
+- 验证：前端 23 项、后端 11 项通过；build 通过；390/1440 中英截图与对比度记录；Sonnet 独立审查 PASS。
+- 未做：导出面板与后端错误码（PR-D），`AddFriendButton`/`PushPromptBanner` 共享组件另计。
