@@ -1,5 +1,6 @@
 import React, { forwardRef, useEffect, useState } from 'react'
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
+import { ChevronDown } from 'lucide-react'
 import { useAuth, useNotifications } from '../App'
 import { canAccess } from '../features'
 import { NAV_SECTIONS, SETTINGS_ITEM } from '../nav'
@@ -12,6 +13,59 @@ export function ArchMark({ className, style }) {
       <path d="M48 118 C48 92 112 92 112 118 Z" fill="currentColor"/>
       <ellipse cx="80" cy="120" rx="66" ry="6" fill="currentColor" opacity="0.15"/>
     </svg>
+  )
+}
+
+/* Which sections the viewer has folded shut. Every section starts open; the
+   set only ever holds keys the viewer collapsed, so a new section is open
+   by default on every device. */
+const COLLAPSED_KEY = 'archbay.nav.collapsed'
+
+function readCollapsed() {
+  try {
+    const raw = localStorage.getItem(COLLAPSED_KEY)
+    const list = raw ? JSON.parse(raw) : []
+    return new Set(Array.isArray(list) ? list.filter(k => typeof k === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function writeCollapsed(set) {
+  try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...set])) } catch { /* private mode */ }
+}
+
+/**
+ * One titled group of links. The title is the toggle; the body folds with a
+ * grid-row transition so no height has to be measured. Collapsed, the body
+ * is inert so Tab skips links nobody can see, and the title carries a dot
+ * for the current page and a count for anything waiting inside.
+ */
+function NavSection({ id, title, collapsed, onToggle, hasActive, count, children }) {
+  const bodyId = `nav-section-${id}`
+  return (
+    <div className={`nav-section${collapsed ? ' is-collapsed' : ''}`}>
+      <button
+        type="button"
+        className={`nav-title nav-title--toggle${collapsed && hasActive ? ' has-active' : ''}`}
+        onClick={onToggle}
+        aria-expanded={!collapsed}
+        aria-controls={bodyId}
+      >
+        <span className="nav-title__text">{title}</span>
+        {collapsed && count > 0 && (
+          <span className="nav-title__count" aria-label={`${count} waiting`}>{count > 99 ? '99+' : count}</span>
+        )}
+        <ChevronDown size={14} strokeWidth={2} className="nav-title__chev" aria-hidden="true" />
+      </button>
+      <div
+        id={bodyId}
+        className="nav-section__body"
+        {...(collapsed ? { inert: '' } : {})}
+      >
+        <div className="nav-section__inner">{children}</div>
+      </div>
+    </div>
   )
 }
 
@@ -66,6 +120,25 @@ const Sidebar = forwardRef(function Sidebar(
     .map(s => ({ ...s, items: s.items.filter(allowed) }))
     .filter(s => s.items.length > 0)
 
+  /* Folded sections, by key. Any section can fold; the set is per browser. */
+  const [collapsed, setCollapsed] = useState(() => readCollapsed())
+  const toggleSection = (key) => setCollapsed(prev => {
+    const next = new Set(prev)
+    if (next.has(key)) next.delete(key); else next.add(key)
+    writeCollapsed(next)
+    return next
+  })
+
+  // Is the page we are on inside this list of paths? Used to mark a folded
+  // section's title so the current page is never simply gone from the map.
+  const containsActive = (paths) =>
+    paths.some(p => location.pathname === p || location.pathname.startsWith(p + '/'))
+
+  // The red counts that sit on Friends and Market; summed per section so a
+  // folded Community still says something is waiting.
+  const countFor = (to) => (to === '/friends' ? badgeTotal : to === '/market' ? marketNew : 0)
+  const visibleRecent = recent.filter(p => { const it = navItemFor(p); return it && allowed(it) })
+
   function handleLogout() {
     logout()
     navigate('/login')
@@ -102,8 +175,15 @@ const Sidebar = forwardRef(function Sidebar(
 
       <div className="sidebar-nav">
         {sections.map(({ key, title, items }) => (
-          <div className="nav-section" key={key}>
-            <div className="nav-title">{title}</div>
+          <NavSection
+            key={key}
+            id={key}
+            title={title}
+            collapsed={collapsed.has(key)}
+            onToggle={() => toggleSection(key)}
+            hasActive={containsActive(items.map(i => i.to))}
+            count={items.reduce((n, i) => n + countFor(i.to), 0)}
+          >
             {items.map(({ to, icon: Icon, label }) => (
               <NavLink
                 key={label}
@@ -125,12 +205,18 @@ const Sidebar = forwardRef(function Sidebar(
                 )}
               </NavLink>
             ))}
-          </div>
+          </NavSection>
         ))}
 
         {isAdmin && (
-          <div className="nav-section">
-            <div className="nav-title">Admin</div>
+          <NavSection
+            id="admin"
+            title="Admin"
+            collapsed={collapsed.has('admin')}
+            onToggle={() => toggleSection('admin')}
+            hasActive={containsActive(['/admin'])}
+            count={0}
+          >
             <NavLink to="/admin" end onClick={onClose} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
               <i className="fas fa-users-cog" />
               <span>User Management</span>
@@ -139,13 +225,19 @@ const Sidebar = forwardRef(function Sidebar(
               <i className="fas fa-cogs" />
               <span>System</span>
             </NavLink>
-          </div>
+          </NavSection>
         )}
 
-        {recent.filter(p => { const it = navItemFor(p); return it && allowed(it) }).length > 0 && (
-          <div className="nav-section">
-            <div className="nav-title">Recent</div>
-            {recent.filter(p => { const it = navItemFor(p); return it && allowed(it) }).map(p => {
+        {visibleRecent.length > 0 && (
+          <NavSection
+            id="recent"
+            title="Recent"
+            collapsed={collapsed.has('recent')}
+            onToggle={() => toggleSection('recent')}
+            hasActive={false}
+            count={0}
+          >
+            {visibleRecent.map(p => {
               const label = labelFor(p)
               return (
                 <NavLink
@@ -159,7 +251,7 @@ const Sidebar = forwardRef(function Sidebar(
                 </NavLink>
               )
             })}
-          </div>
+          </NavSection>
         )}
       </div>
 

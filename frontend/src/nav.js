@@ -53,14 +53,8 @@ export const NAV_SECTIONS = [
       { to: '/groups',   icon: Users,         label: 'Groups' },
     ],
   },
-  {
-    key: 'game', title: 'Game',
-    items: [
-      { to: '/fun/gomoku-online',  icon: Globe,  label: 'Online Gomoku', feature: 'onlineGomoku' },
-      { to: '/fun/truth-or-dare',  icon: Sparkles, label: 'Truth or Dare' },
-      { to: '/fun/undercover',     icon: VenetianMask, label: 'Who Is Undercover' },
-    ],
-  },
+  /* For Fun sits above Game: the solo pages (tarot, BaZi, MBTI) are opened
+     far more often than the multiplayer rooms, so they get the shorter reach. */
   {
     key: 'fun', title: 'For Fun',
     items: [
@@ -70,6 +64,14 @@ export const NAV_SECTIONS = [
       /* Pet is in closed beta — horizon only. Backend keeps the same gate in
          pet_controller.PET_CLOSED_BETA; drop this line to open the entry. */
       { to: '/pet',               icon: Cat,      label: 'Pet',           roleOnly: 'horizon' },
+    ],
+  },
+  {
+    key: 'game', title: 'Game',
+    items: [
+      { to: '/fun/gomoku-online',  icon: Globe,  label: 'Online Gomoku', feature: 'onlineGomoku' },
+      { to: '/fun/truth-or-dare',  icon: Sparkles, label: 'Truth or Dare' },
+      { to: '/fun/undercover',     icon: VenetianMask, label: 'Who Is Undercover' },
     ],
   },
   {

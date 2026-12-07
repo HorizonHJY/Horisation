@@ -581,17 +581,24 @@ export default function Profile() {
                   <i className='fas fa-xmark mbti-badge__x' aria-hidden='true' />
                 </button>
               )}
+              {/* No badge earned yet: a quiet note with the one way to get
+                  one, instead of a picker that only says "nothing here". */}
+              {mbtiState === 'empty' ? (
+                <span className='badge-empty'>
+                  No badges yet · <Link to='/mbti' className='badge-empty__link'>Take the MBTI test</Link>
+                </span>
+              ) : (
               <div className='position-relative'>
                 <button
                   ref={badgeBtnRef}
                   type='button'
-                  className='btn btn-sm btn-outline-secondary'
+                  className='badge-add'
                   onClick={() => setBadgeOpen(v => !v)}
                   aria-expanded={badgeOpen}
                   aria-haspopup='menu'
                   aria-controls={badgeOpen ? 'badge-picker-menu' : undefined}
                 >
-                  <i className='fas fa-plus me-1' />Badges
+                  <i className='fas fa-plus badge-add__plus' aria-hidden='true' />Badges
                 </button>
                 {badgeOpen && (
                   <div className='badge-picker' id='badge-picker-menu' role='menu' aria-label='Badges' ref={badgePanelRef}>
@@ -601,13 +608,6 @@ export default function Profile() {
                       <div className='badge-picker__hint'>
                         Could not load badges.{' '}
                         <button type='button' className='badge-picker__link' onClick={loadMbti}>Retry</button>
-                      </div>
-                    )}
-
-                    {mbtiState === 'empty' && (
-                      <div className='badge-picker__hint'>
-                        No badges yet.{' '}
-                        <Link to='/mbti' className='badge-picker__link' onClick={() => setBadgeOpen(false)}>Take the MBTI test</Link>
                       </div>
                     )}
 
@@ -633,15 +633,6 @@ export default function Profile() {
                   </div>
                 )}
               </div>
-              {user.username && (
-                <Link
-                  to={`/u/${user.username}`}
-                  className='btn btn-sm btn-outline-secondary'
-                  title='Open your public profile'
-                >
-                  <i className='fas fa-arrow-up-right-from-square me-1' aria-hidden='true' />
-                  View public profile
-                </Link>
               )}
             </div>
           </div>

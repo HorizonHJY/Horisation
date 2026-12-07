@@ -207,6 +207,50 @@ h1, h2, h3, h4, h5, h6,
   font-size: .68rem; font-weight: 600;
   color: var(--text-muted);
 }
+/* The title doubles as the fold toggle. It keeps the quiet label look; the
+   chevron on the right is the only hint it does anything, and it turns to
+   point at the folded body. */
+.nav-title--toggle {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; min-height: 28px;
+  border: 0; background: transparent; text-align: left;
+  font-family: inherit; letter-spacing: inherit;
+  cursor: pointer; border-radius: 0;
+  transition: color .15s, background .15s;
+}
+.nav-title--toggle:hover { color: var(--text-primary); background: var(--sidebar-hover); }
+.nav-title--toggle:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: -2px; border-radius: var(--radius-sm); }
+.nav-title__text { flex: 1 1 auto; min-width: 0; }
+/* Folded with the current page inside: the title takes the accent so the
+   page is still findable on the map. */
+.nav-title--toggle.has-active { color: var(--accent-text); }
+.nav-title--toggle.has-active .nav-title__text::after {
+  content: ''; display: inline-block; width: 5px; height: 5px; margin-left: 6px;
+  border-radius: 50%; background: var(--accent); vertical-align: middle;
+}
+.nav-title__count {
+  flex: none; min-width: 18px; padding: 0 5px; border-radius: 999px;
+  background: var(--danger); color: #fff;
+  font-size: .62rem; font-weight: 600; line-height: 16px; text-align: center;
+  font-family: var(--font-body); letter-spacing: 0;
+}
+.nav-title__chev {
+  flex: none; opacity: .7;
+  transition: transform .2s cubic-bezier(.2, .8, .2, 1);
+}
+.nav-section.is-collapsed .nav-title__chev { transform: rotate(-90deg); }
+/* The fold. A 1fr→0fr grid row animates height without measuring it; the
+   inner wrapper clips so items slide under the title instead of squashing.
+   Browsers without fr-row transitions simply snap, which is still correct. */
+.nav-section__body {
+  display: grid; grid-template-rows: 1fr;
+  transition: grid-template-rows .2s cubic-bezier(.2, .8, .2, 1);
+}
+.nav-section.is-collapsed .nav-section__body { grid-template-rows: 0fr; }
+.nav-section__inner { min-height: 0; overflow: hidden; }
+/* Folded items fade a touch early so nothing half-cut lingers at the edge. */
+.nav-section__inner > * { transition: opacity .15s ease; }
+.nav-section.is-collapsed .nav-section__inner > * { opacity: 0; }
 .nav-item {
   display: flex; align-items: center; gap: 12px;
   padding: 9px 22px;
@@ -4990,6 +5034,30 @@ button.fr-chip:hover { filter: brightness(.96); }
   .profile-avatar__overlay { transition: none; }
 }
 
+/* "+ Badges": a chip-height pill (same 24px as the level pill above it), so
+   the row reads as one line of chips rather than a tag next to a button. */
+.badge-add {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 24px; padding: 0 10px; border-radius: 999px;
+  border: 1px dashed var(--border-medium);
+  background: transparent; color: var(--text-secondary);
+  font-family: var(--font-body); font-size: .74rem; font-weight: 500;
+  line-height: 1; white-space: nowrap; cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.badge-add:hover,
+.badge-add[aria-expanded="true"] {
+  background: var(--bg-subtle); color: var(--text-primary); border-color: var(--text-muted);
+}
+.badge-add:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
+.badge-add__plus { font-size: .62rem; opacity: .8; }
+/* Nothing earned yet: a note at the same height, with the one way to change that. */
+.badge-empty {
+  display: inline-flex; align-items: center; flex-wrap: wrap; min-height: 24px;
+  font-size: .74rem; color: var(--text-muted);
+}
+.badge-empty__link { color: var(--accent-text); margin-left: 4px; }
+
 /* Badge picker — dropdown of earned tags, shown from the + 标签 button */
 .badge-picker {
   position: absolute;
@@ -5918,21 +5986,25 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 
 /* ── 经验值 + 等级 (Profile header, public profile, daily card) ──────────
-   Cream, ink, powder blue and the serif — nothing new. The level pill is
-   quiet on purpose: a village title, not a game HUD. */
+   The level pill sits on the name line next to a bold display-name, so it
+   stays small and sans-serif: a 24px pill on a soft accent tint, the level
+   number in the accent and the title in body ink. A village title, not a
+   game HUD — and never the serif, which fought the heading beside it. */
 .xp-level {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 3px 10px; border-radius: 999px;
-  background: var(--bg-subtle); color: var(--text-primary);
-  border: 1px solid var(--border-medium);
-  font-family: var(--font-serif-cn); font-size: .82rem; font-weight: 600;
-  line-height: 1.3; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 24px; padding: 0 9px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--text-primary);
+  border: 1px solid transparent;
+  font-family: var(--font-body); font-size: .72rem; font-weight: 500;
+  line-height: 1; white-space: nowrap; vertical-align: middle;
 }
 .xp-level__lv {
-  font-family: var(--font-display); font-size: .72rem; font-weight: 700;
-  letter-spacing: .04em; color: var(--accent-text);
+  font-family: var(--font-body); font-size: inherit; font-weight: 700;
+  letter-spacing: .02em; color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
 }
-.xp-level--sm { font-size: .76rem; padding: 2px 8px; }
+.xp-level--sm { height: 22px; font-size: .7rem; padding: 0 8px; }
+[data-theme="dark"] .xp-level { background: rgba(107, 156, 219, 0.16); }
 .xp-native {
   display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
   background: var(--badge-warn-bg); color: var(--badge-warn-fg);
