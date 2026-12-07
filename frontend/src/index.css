@@ -4936,7 +4936,8 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 
 
-/* Profile avatar — click-to-change, with a hover hint */
+/* Profile avatar — click to open the picker (title/aria-label carry the hint;
+   the old "Change" overlay and the extra button said the same thing twice). */
 .profile-avatar {
   position: relative;
   display: inline-block;
@@ -5014,26 +5015,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   .avatar-picker__grid { grid-template-columns: repeat(5, 1fr); gap: 4px; }
   .avatar-picker__item img { width: 40px; height: 40px; }
 }
-.profile-avatar__overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(15, 20, 30, 0.52);
-  color: #fff;
-  font-size: 0.72rem;
-  font-weight: 600;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-.profile-avatar:hover .profile-avatar__overlay,
-.profile-avatar:focus-within .profile-avatar__overlay { opacity: 1; }
-
-@media (prefers-reduced-motion: reduce) {
-  .profile-avatar__overlay { transition: none; }
-}
-
 /* "+ Badges": a chip-height pill (same 24px as the level pill above it), so
    the row reads as one line of chips rather than a tag next to a button. */
 .badge-add {
@@ -6012,6 +5993,20 @@ button.fr-chip:hover { filter: brightness(.96); }
   line-height: 1.4; white-space: nowrap;
 }
 [data-theme="dark"] .xp-native { background: rgba(240, 196, 138, .16); color: var(--warning-text); }
+/* Zodiac — the same 24px sans-serif pill as the level badge, on the
+   interest tint so the two read as siblings without being twins. The symbol
+   is a glyph many fonts draw as an emoji; the inherited colour keeps it ink. */
+.zodiac-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 24px; padding: 0 9px; border-radius: 999px;
+  background: var(--badge-interest-bg); color: var(--badge-interest-fg);
+  border: 1px solid transparent;
+  font-family: var(--font-body); font-size: .72rem; font-weight: 500;
+  line-height: 1; white-space: nowrap; vertical-align: middle;
+}
+.zodiac-pill__sym { font-size: .9rem; line-height: 1; font-variant-emoji: text; }
+.zodiac-pill--sm { height: 22px; font-size: .7rem; padding: 0 8px; }
+.zodiac-pill--sm .zodiac-pill__sym { font-size: .82rem; }
 
 /* The progress block on My Profile */
 .xp-card { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-soft); }

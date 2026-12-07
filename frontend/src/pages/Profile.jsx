@@ -5,6 +5,7 @@ import { api } from '../api'
 import { validatePassword } from '../utils'
 import Cat from '../components/CatArt'
 import PushToggle from '../components/PushToggle'
+import ZodiacPill from '../components/ZodiacPill'
 import { currentAsset, latestAsset, buildIdOf, refreshApp } from '../components/UpdatePrompt'
 import './Profile.css'
 
@@ -16,6 +17,21 @@ const TABS = [
   { key: 'Contact', label: 'Contact' },
   { key: 'System',  label: 'System Settings' },
 ]
+
+// Keep in sync with Backend/Controller/market_db.py :: GENDERS.
+const GENDERS = [
+  ['',            'Not set'],
+  ['male',        'Male'],
+  ['female',      'Female'],
+  ['nonbinary',   'Non-binary'],
+  ['undisclosed', 'Prefer not to say'],
+]
+
+// Today as YYYY-MM-DD in local time, the upper bound of the birthday input.
+const todayISO = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 const VISIBILITY = [
   ['public',   'Public',   'Anyone signed in can see your contact details.'],
@@ -172,7 +188,7 @@ export default function Profile() {
   const [friendsError, setFriendsError] = useState('')
   const [privacy, setPrivacy] = useState({ contact_visibility: 'private', allowed: [] })
   const [savingSettings, setSavingSettings] = useState(false)
-  const [nameForm, setNameForm]     = useState({ display_name: user?.display_name ?? '', email: user?.email ?? '', bio: user?.bio ?? '' })
+  const [nameForm, setNameForm]     = useState({ display_name: user?.display_name ?? '', email: user?.email ?? '', bio: user?.bio ?? '', gender: user?.gender ?? '', birthday: user?.birthday ?? '' })
   const [passForm, setPassForm]     = useState({ current_password: '', new_password: '', confirm: '' })
   const [contactForm, setContactForm]     = useState({ phone: user?.phone ?? '', wechat: user?.wechat ?? '', address: user?.address ?? '', address2: user?.address2 ?? '', postal_code: user?.postal_code ?? '' })
   const [savingName, setSavingName] = useState(false)
@@ -354,6 +370,8 @@ export default function Profile() {
       display_name: nameForm.display_name.trim(),
       email:        nameForm.email.trim(),
       bio:          bioTrimmed,
+      gender:       nameForm.gender ?? '',
+      birthday:     (nameForm.birthday ?? '').trim(),   // '' clears it
     })
     setSavingName(false)
     if (d.ok) {
@@ -363,6 +381,9 @@ export default function Profile() {
         display_name: nameForm.display_name.trim(),
         email:        nameForm.email.trim(),
         bio:          bioTrimmed,
+        gender:       d.gender ?? nameForm.gender ?? '',
+        birthday:     d.birthday ?? '',
+        zodiac:       d.zodiac ?? null,
       })
     } else {
       flash(d.error, 'danger')
@@ -496,6 +517,7 @@ export default function Profile() {
               type='button'
               className='profile-avatar profile-avatar--button'
               title={tab === 'Account' ? 'Change avatar' : 'Open Account to change avatar'}
+              aria-label='Change avatar'
               disabled={tab !== 'Account'}
               onClick={() => setAvatarOpen(v => !v)}
               aria-expanded={avatarOpen}
@@ -509,7 +531,6 @@ export default function Profile() {
                   {user.display_name?.[0]?.toUpperCase()}
                 </div>
               )}
-              {tab === 'Account' && <span className='profile-avatar__overlay'>Change</span>}
             </button>
             {tab === 'Account' && avatarOpen && (
               <div
@@ -565,6 +586,7 @@ export default function Profile() {
               {xp?.hidden_tag && (
                 <span className='xp-native' title='注册满一年'>{xp.hidden_tag}</span>
               )}
+              <ZodiacPill zodiac={user.zodiac} />
             </div>
             <div className='d-flex align-items-center gap-2 flex-wrap'>
               {mbti && worn && (
@@ -759,7 +781,6 @@ export default function Profile() {
         {/* Account info */}
         <div className='card p-4'>
           <h6 id='account-title' className='fw-semibold mb-3 text-muted'>Account Info</h6>
-          <button type='button' className='btn btn-outline-secondary align-self-start mb-3' onClick={() => { setAvatarOpen(true); avatarBtnRef.current?.focus(); avatarBtnRef.current?.scrollIntoView({ block: 'center' }) }}>Change avatar</button>
           <form aria-labelledby='account-title' onSubmit={saveAccount} className='d-flex flex-column gap-3'>
             <div className='row g-3'>
               <div className='col-sm-6'>
@@ -783,6 +804,26 @@ export default function Profile() {
                   value={nameForm.bio}
                   onChange={e => setNameForm(f => ({ ...f, bio: e.target.value }))}
                 />
+              </div>
+              <div className='col-sm-6'>
+                <label htmlFor='account-gender' className='form-label fw-medium'>Gender</label>
+                <select id='account-gender' name='gender' className='form-select' autoComplete='sex'
+                  value={nameForm.gender} onChange={e => setNameForm(f => ({ ...f, gender: e.target.value }))}>
+                  {GENDERS.map(([value, label]) => <option key={value || 'unset'} value={value}>{label}</option>)}
+                </select>
+              </div>
+              <div className='col-sm-6'>
+                <label htmlFor='account-birthday' className='form-label fw-medium d-flex justify-content-between align-items-center'>
+                  <span>Birthday <span className='text-muted fw-normal'>(optional)</span></span>
+                  {nameForm.birthday && (
+                    <button type='button' className='btn btn-link btn-sm p-0 text-decoration-none'
+                      onClick={() => setNameForm(f => ({ ...f, birthday: '' }))}>Clear</button>
+                  )}
+                </label>
+                <input id='account-birthday' name='birthday' type='date' className='form-control'
+                  autoComplete='bday' min='1900-01-01' max={todayISO()}
+                  value={nameForm.birthday} onChange={e => setNameForm(f => ({ ...f, birthday: e.target.value }))} />
+                <div className='form-text'>Only your zodiac sign is shown on your profile, never the date.</div>
               </div>
             </div>
             <button className='btn btn-primary align-self-start' disabled={savingName}>

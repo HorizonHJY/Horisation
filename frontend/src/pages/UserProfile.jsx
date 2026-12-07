@@ -7,6 +7,7 @@ import HandLoader from '../components/HandLoader'
 import { fmtDateJoin } from '../utils'
 import ReviewComposer from '../components/ReviewComposer'
 import Cat from '../components/CatArt'
+import ZodiacPill from '../components/ZodiacPill'
 
 const REVIEW_TAGS = ['准时', '描述相符', '态度好', '包装仔细']
 
@@ -195,6 +196,7 @@ export default function UserProfile() {
               {profile.hidden_tag && (
                 <span className="xp-native" title="注册满一年">{profile.hidden_tag}</span>
               )}
+              <ZodiacPill zodiac={profile.zodiac} small />
               {mbti && (
                 <Link to="/mbti" className="mbti-badge mbti-badge--sm text-decoration-none"
                       title={mbti.type_card?.nick || mbti.type}>

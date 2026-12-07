@@ -405,20 +405,49 @@ def update_own_profile():
         bio = str(bio_raw).strip()
         if len(bio) > 120:
             return jsonify({'ok': False, 'error': 'Bio cannot exceed 120 characters.'}), 400
+    gender = data.get('gender')                  # None = don't update; '' = unset
+    if gender is not None:
+        from .market_db import GENDERS
+        if not isinstance(gender, str) or gender not in GENDERS:
+            return jsonify({'ok': False, 'error': 'Unknown gender option.'}), 400
+    birthday = data.get('birthday')              # None = don't update; '' = clear
+    if birthday is not None:
+        if not isinstance(birthday, str):
+            return jsonify({'ok': False, 'error': 'Birthday must be a date (YYYY-MM-DD).'}), 400
+        birthday = birthday.strip()
+        if birthday:
+            from datetime import date
+            try:
+                birthday = date.fromisoformat(birthday)
+            except ValueError:
+                return jsonify({'ok': False, 'error': 'Birthday must be a date (YYYY-MM-DD).'}), 400
+            if birthday > date.today():
+                return jsonify({'ok': False, 'error': 'Birthday cannot be in the future.'}), 400
+            if birthday.year < 1900:
+                return jsonify({'ok': False, 'error': 'Birthday must be after 1900.'}), 400
     if display_name is None and email is None and contact_info is None \
             and contact_hidden is None and wechat is None and phone is None \
-            and address is None and postal_code is None and bio is None:
+            and address is None and postal_code is None and bio is None \
+            and gender is None and birthday is None:
         return jsonify({'ok': False, 'error': 'Nothing to update'}), 400
     username = request.current_user['username']
     success, message = user_manager.update_user_profile(
         username, display_name=display_name, email=email,
         contact_info=contact_info, contact_hidden=contact_hidden,
         wechat=wechat, phone=phone, address=address, postal_code=postal_code,
-        bio=bio,
+        bio=bio, gender=gender, birthday=birthday,
     )
     if not success:
         return jsonify({'ok': False, 'error': message}), 400
-    return jsonify({'ok': True, 'message': message})
+    # Hand back what the header needs to update in place: the sign follows
+    # the birthday that was just saved (or disappears with it).
+    from Backend.Service.zodiac import zodiac_for
+    from Backend.Controller.market_db import db_get_user
+    saved = db_get_user(username) or {}
+    return jsonify({'ok': True, 'message': message,
+                    'gender': saved.get('gender', '') or '',
+                    'birthday': saved.get('birthday', '') or '',
+                    'zodiac': zodiac_for(saved.get('birthday'))})
 
 
 @auth_bp.route('/avatar', methods=['POST'])
@@ -574,6 +603,11 @@ def get_user_public(username):
         'bio':          u.get('bio', '') or '',
         **xp_db.public_summary(username, u.get('created_at')),
     }
+    # The sign is public; the birthday and gender behind it never are.
+    from Backend.Service.zodiac import zodiac_for
+    zodiac = zodiac_for(u.get('birthday'))
+    if zodiac:
+        out['zodiac'] = zodiac
     # The cat, if there is one. Absent key when there is none. While the pet
     # section is in closed beta (see pet_controller.PET_CLOSED_BETA) the field
     # is only surfaced to the owner; other members must not even learn that a

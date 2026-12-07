@@ -51,7 +51,15 @@ class User(Base):
     postal_code     = Column(String(20),  nullable=True)
     fx_qualified    = Column(Boolean, nullable=False, default=False)
     bio             = Column(String(160), nullable=False, default='')
+    # Account tab. gender is one of GENDERS ('' = unset); birthday is owner-only
+    # and only ever leaves the server as the derived zodiac sign.
+    gender          = Column(String(20), nullable=False, default='', server_default='')
+    birthday        = Column(Date, nullable=True)
     created_at      = Column(DateTime, default=lambda: datetime.utcnow())
+
+
+# Values the Account tab offers; '' means the person has not picked one.
+GENDERS = ('', 'male', 'female', 'nonbinary', 'undisclosed')
 
 
 class ContactVisibilityUser(Base):
@@ -326,6 +334,8 @@ def _migrate_columns():
 
         "ALTER TABLE user ADD COLUMN fx_qualified INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE user ADD COLUMN bio TEXT DEFAULT ''",
+        "ALTER TABLE user ADD COLUMN gender VARCHAR(20) NOT NULL DEFAULT ''",
+        "ALTER TABLE user ADD COLUMN birthday DATE",
 
         # Memo → Task upgrade. list_id/list_name slot each memo into a
         # user-created project; null means Inbox (no list).
@@ -560,6 +570,8 @@ def _user_to_dict(u: User) -> dict:
         'postal_code':     u.postal_code or '',
         'fx_qualified':    bool(u.fx_qualified),
         'bio':             u.bio or '',
+        'gender':          u.gender or '',
+        'birthday':        u.birthday.isoformat() if u.birthday else '',
         'created_at':      u.created_at.isoformat() if u.created_at else '',
     }
 
@@ -600,7 +612,8 @@ def db_search_users(q: str) -> List[dict]:
 def db_update_user(username: str, **fields) -> bool:
     allowed = {'password', 'role', 'email', 'display_name',
                'is_active', 'avatar_url', 'contact_info', 'contact_hidden', 'wechat', 'phone',
-               'address', 'address2', 'postal_code', 'fx_qualified', 'bio'}
+               'address', 'address2', 'postal_code', 'fx_qualified', 'bio',
+               'gender', 'birthday'}
     with Session() as s:
         u = s.query(User).filter_by(username=username).first()
         if not u:

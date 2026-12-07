@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
 from . import market_db
+from Backend.Service.zodiac import zodiac_for
 
 
 class UserManager:
@@ -220,7 +221,11 @@ class UserManager:
                             phone: str = None,
                             address: str = None,
                             postal_code: str = None,
-                            bio: str = None) -> Tuple[bool, str]:
+                            bio: str = None,
+                            gender: str = None,
+                            birthday=None) -> Tuple[bool, str]:
+        """None means "leave as is" for every field. `birthday` takes a
+        `date`, or '' to clear it; the controller has already validated."""
         fields = {}
         if display_name is not None:
             fields['display_name'] = display_name
@@ -242,6 +247,10 @@ class UserManager:
             fields['postal_code'] = postal_code
         if bio is not None:
             fields['bio'] = bio
+        if gender is not None:
+            fields['gender'] = gender
+        if birthday is not None:
+            fields['birthday'] = birthday or None
         if not market_db.db_update_user(username, **fields):
             return False, "User not found"
         return True, f"User {username} profile updated"
@@ -285,6 +294,11 @@ class UserManager:
         d['phone']          = u.get('phone', '') or ''
         d['address']        = u.get('address', '') or ''
         d['postal_code']    = u.get('postal_code', '') or ''
+        # Gender and the exact birthday are for the owner only; everyone
+        # else gets at most the zodiac sign (see auth_controller.get_user_public).
+        d['gender']         = u.get('gender', '') or ''
+        d['birthday']       = u.get('birthday', '') or ''
+        d['zodiac']         = zodiac_for(d['birthday'])
         return d
 
 
