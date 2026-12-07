@@ -3,6 +3,8 @@ friends_socket.py
 Socket.IO events: personal notification rooms, real-time chat, online presence.
 """
 
+import json
+
 from flask import session, request
 from flask_socketio import join_room
 
@@ -121,6 +123,25 @@ def _push_if_offline(to_user: str, payload: dict) -> None:
     """Publish a Web Push only when the recipient has no live socket."""
     if not online_registry.is_online(to_user):
         _schedule_push(to_user, payload)
+
+
+def send_system_card(sender: str, to_user: str, kind: str, payload: dict) -> dict:
+    """Write a server-authored `[sys:<kind>]` card into the pair's room and
+    fan it out to both sides.
+
+    This is the one way a `[sys:` message is produced on the friends side —
+    `chat_send` refuses the prefix from clients, so a card in the history is
+    always something the server decided to say. Returns the saved message so
+    the HTTP caller can hand it back and the author's client can show it
+    even when its socket is down.
+    """
+    content  = f'[sys:{kind}]{json.dumps(payload, ensure_ascii=False)}'
+    ua, ub   = market_db._friend_pair(sender, to_user)
+    msg      = market_db.save_chat_message(f'{ua}:{ub}', sender, content)
+    socketio.emit('chat_message', msg, room=f'user_{sender}')
+    if to_user != sender:
+        socketio.emit('chat_message', msg, room=f'user_{to_user}')
+    return msg
 
 
 def notify_friend_request(to_user: str, req_dict: dict) -> None:

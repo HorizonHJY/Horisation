@@ -2374,6 +2374,50 @@ def revoke_contact_access(req_id: int, to_user: str) -> bool:
         return True
 
 
+# ── Contact cards ──────────────────────────────────────────────────────────────
+# A phone number or address never travels through the chat as typed text.
+# What lands in the room is a server-authored `[sys:contact]` card built here
+# from the owner's *stored* profile, so the card can only ever say what the
+# owner's own profile says — never what a client claims. chat_send refuses
+# the `[sys:` prefix from clients; this module and friends_socket are the only
+# writers.
+
+# The "+" menu offers two shares: the ways to reach me, and where I live.
+# Each is its own scope so sharing an address never drags the phone along.
+CONTACT_CARD_SCOPES = {
+    'contact': ('phone', 'wechat'),
+    'address': ('address', 'address2', 'postal_code'),
+}
+
+
+def build_contact_card(owner: str, fields=None, request_id: Optional[int] = None) -> dict:
+    """Payload for a `[sys:contact]` card: the owner's non-empty contact fields.
+
+    `fields` narrows the card to a subset of CONTACT_FIELDS (default: all of
+    them, which is what an approved contact request reveals — the same set
+    the /contact endpoint returns). Unknown names raise rather than being
+    skipped, so a typo can never silently widen or narrow a share. Empty
+    values are dropped; the caller decides whether a card with nothing in it
+    is still worth sending (an approval is — the requester learns the answer).
+    """
+    u = db_get_user(owner)
+    if not u:
+        raise ValueError('User not found')
+    wanted = tuple(CONTACT_FIELDS) if fields is None else tuple(fields)
+    unknown = set(wanted) - set(CONTACT_FIELDS)
+    if unknown:
+        raise ValueError('Unknown contact field: ' + ', '.join(sorted(unknown)))
+    payload = {
+        'owner':      owner,
+        'owner_name': u.get('display_name') or owner,
+        'fields':     {key: u[key].strip() for key in CONTACT_FIELDS
+                       if key in wanted and (u.get(key) or '').strip()},
+    }
+    if request_id is not None:
+        payload['request_id'] = request_id
+    return payload
+
+
 # ── Chat read / unread helpers ─────────────────────────────────────────────────
 
 def mark_chat_read(username: str, room_key: str) -> None:

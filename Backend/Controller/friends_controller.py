@@ -187,7 +187,16 @@ def get_contact(username):
 @friends_bp.route('/<username>/contact/request', methods=['POST'])
 @login_required
 def request_contact(username):
+    """Ask a friend to show me their contact details.
+
+    Besides the pending row and the notification, a `[sys:contact_request]`
+    card lands in our chat so the question is answerable where the
+    conversation is: the friend gets Accept / Deny on the card itself, and
+    the answer folds back into the same card on both sides.
+    """
     me = request.current_user['username']
+    if username == me:
+        return jsonify({'ok': False, 'error': 'That is you'}), 400
     if not market_db.are_friends(me, username):
         return jsonify({'ok': False, 'error': 'Not friends'}), 403
     users = user_manager._load_users()
@@ -198,9 +207,61 @@ def request_contact(username):
     if row is None:
         return jsonify({'ok': False, 'error': 'Request already sent or approved'}), 400
 
-    from .friends_socket import notify_contact_request
-    notify_contact_request(username, _with_sender_identity([dict(row)])[0])
-    return jsonify({'ok': True, 'request': row}), 201
+    from .friends_socket import notify_contact_request, send_system_card
+    req = _with_sender_identity([dict(row)])[0]
+    notify_contact_request(username, req)
+    msg = send_system_card(me, username, 'contact_request', {
+        'request_id': row['id'],
+        'from_user':  me,
+        'from_name':  req['from_display'],
+        'to_user':    username,
+        'status':     'pending',
+    })
+    return jsonify({'ok': True, 'request': row, 'card': msg}), 201
+
+
+@friends_bp.route('/<username>/contact/share', methods=['POST'])
+@login_required
+def share_contact(username):
+    """Put MY contact into the chat with <username> as a `[sys:contact]` card.
+
+    The body names a scope — `contact` (phone, WeChat) or `address` — and the
+    server fills the card from the caller's own profile. Nothing the client
+    sends is written into the card: whoever is logged in can only ever share
+    themselves, and only the scope they picked. Works for any chat partner,
+    friend or not (a buyer sharing a pick-up address is the common case).
+
+    A share is a message, not a grant: the partner's "View contact" access is
+    unchanged, and their pending request (if any) stays pending for an
+    explicit Accept, which reveals everything the profile has.
+    """
+    me = request.current_user['username']
+    if username == me:
+        return jsonify({'ok': False, 'error': 'That is you'}), 400
+    if not market_db.db_get_user(username):
+        return jsonify({'ok': False, 'error': 'User not found'}), 404
+    body   = request.get_json(silent=True) or {}
+    scope  = body.get('scope', 'contact')
+    fields = market_db.CONTACT_CARD_SCOPES.get(scope) if isinstance(scope, str) else None
+    if not fields:
+        return jsonify({'ok': False, 'error': 'scope must be contact or address'}), 400
+
+    payload = market_db.build_contact_card(me, fields)
+    if not payload['fields']:
+        hint = 'Add your address in Profile first.' if scope == 'address' \
+               else 'Add your phone or WeChat in Profile first.'
+        return jsonify({'ok': False, 'error': hint, 'code': 'NO_CONTACT'}), 400
+    payload['scope'] = scope
+
+    from .friends_socket import send_system_card, _push_if_offline
+    msg = send_system_card(me, username, 'contact', payload)
+    _push_if_offline(username, {
+        'title': f"{payload['owner_name']} · Arch Bay",
+        'body':  'shared their address' if scope == 'address' else 'shared their contact',
+        'url':   f'/friends?with={me}',
+        'tag':   f'chat-{me}-{username}',
+    })
+    return jsonify({'ok': True, 'card': msg}), 201
 
 
 @friends_bp.route('/contact/requests', methods=['GET'])
@@ -291,10 +352,34 @@ def respond_contact(req_id):
     if not requester:
         return jsonify({'ok': False, 'error': 'Request not found or not yours'}), 404
 
-    from .friends_socket import notify_contact_resolved
+    from .friends_socket import notify_contact_resolved, send_system_card, _push_if_offline
     notify_contact_resolved(req_id, me, requester, action)
 
     resp = {'ok': True}
+    # The answer goes into the chat as a card, so the requester sees it where
+    # they asked. Accept hands over the contact card itself (the approval
+    # already granted access, so this reveals exactly what /contact would);
+    # decline is a small update that folds the request card to "declined".
+    # The saved row rides back as `card` — `message` is the human warning
+    # below, and a string there must never be mistaken for a chat row.
+    if action == 'approve':
+        card = market_db.build_contact_card(me, request_id=req_id)
+        resp['card'] = send_system_card(me, requester, 'contact', card)
+        _push_if_offline(requester, {
+            'title': f"{card['owner_name']} · Arch Bay",
+            'body':  'shared their contact with you',
+            'url':   f'/friends?with={me}',
+            'tag':   f'chat-{me}-{requester}',
+        })
+    else:
+        responder = market_db.db_get_user(me) or {}
+        resp['card'] = send_system_card(me, requester, 'contact_request_update', {
+            'request_id':     req_id,
+            'status':         'declined',
+            'responder':      me,
+            'responder_name': responder.get('display_name') or me,
+            'requester':      requester,
+        })
     # Share gets through but both sides have nothing to reveal: tell the caller
     # so the UI can nudge instead of silently claiming success. Decline never
     # leaks contact state, so skip the check there.

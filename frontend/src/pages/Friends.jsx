@@ -115,10 +115,16 @@ function parseImageMessage(text) {
 }
 
 // Server-authored system bubbles travel as `[sys:<kind>]<json>` in the
-// plain content column. Two kinds today:
-//   interest — a buyer tapped "Message seller" about a listing
-//   reserved — the seller held a listing for this buyer (chat "Reserve for them")
-const SYS_KINDS = ['interest', 'reserved', 'meetup_update', 'meetup']
+// plain content column. The server refuses the prefix from clients, so a
+// card in the history is always something the server decided to say.
+//   interest               — a buyer tapped "Message seller" about a listing
+//   reserved               — the seller held a listing for this buyer
+//   meetup / meetup_update — a proposed time and its answer
+//   contact_request        — "may I see your contact?" with Accept / Deny
+//   contact                — the owner's stored contact fields (a share, or an Accept)
+//   contact_request_update — a Deny, folded back into the request card
+const SYS_KINDS = ['interest', 'reserved', 'meetup_update', 'meetup',
+                   'contact_request_update', 'contact_request', 'contact']
 function parseSystemMessage(text) {
   if (typeof text !== 'string' || !text.startsWith('[sys:')) return null
   const kind = SYS_KINDS.find(k => text.startsWith(`[sys:${k}]`))
@@ -126,7 +132,7 @@ function parseSystemMessage(text) {
   try {
     const data = JSON.parse(text.slice(`[sys:${kind}]`.length))
     if (!data || typeof data !== 'object') return null
-    if (kind !== 'meetup' && kind !== 'meetup_update' && !data.listing_id) return null
+    if ((kind === 'interest' || kind === 'reserved') && !data.listing_id) return null
     return { kind, data }
   } catch (_) { return null }
 }
@@ -365,6 +371,19 @@ function renderMessageContent(content, isMe, navigate, ctx) {
                   flash={ctx?.flash} kind={sys.kind} meetupStatus={ctx?.meetupStatus} />
     )
   }
+  if (sys && sys.kind === 'contact') {
+    return <ContactCard data={sys.data} me={ctx?.me} flash={ctx?.flash} />
+  }
+  if (sys && sys.kind === 'contact_request') {
+    return (
+      <ContactRequestCard data={sys.data} me={ctx?.me}
+                          status={ctx?.contactStatus?.[sys.data.request_id]}
+                          onRespond={ctx?.onContactRespond} />
+    )
+  }
+  if (sys && sys.kind === 'contact_request_update') {
+    return <ContactDeclinedLine data={sys.data} me={ctx?.me} />
+  }
   return renderContent(content, isMe)
 }
 
@@ -456,15 +475,154 @@ function MeetupCard({ data, me, onRespond, flash, kind, meetupStatus }) {
   )
 }
 
+// ── Contact cards ─────────────────────────────────────────────────────────────
+// A phone number or address never travels through the chat as typed text.
+// The server builds a [sys:contact] card from the owner's *stored* profile
+// (the "+" menu share, or an accepted request); [sys:contact_request] is the
+// Accept / Deny ask and [sys:contact_request_update] folds a Deny into it.
+const CONTACT_CARD_STYLE = {
+  borderRadius: 12, padding: '10px 12px', minWidth: 220, maxWidth: 320,
+  background: 'var(--bg-surface)', border: '1px solid var(--border-medium)',
+  boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(0,0,0,.06))', color: 'var(--text-primary)',
+}
+const contactRows = (fields) => {
+  const f = fields || {}
+  const rows = []
+  if (f.phone)  rows.push({ icon: 'fas fa-phone',  label: 'Phone',  value: f.phone,
+                            href: `tel:${String(f.phone).replace(/[^\d+]/g, '')}` })
+  if (f.wechat) rows.push({ icon: 'fab fa-weixin', label: 'WeChat', value: f.wechat })
+  const addr = [f.address, f.address2, f.postal_code].filter(Boolean).join('  ')
+  if (addr) rows.push({ icon: 'fas fa-location-dot', label: 'Address', value: addr })
+  return rows
+}
+
+function ContactCard({ data, me, flash }) {
+  const mine = data.owner === me
+  const rows = contactRows(data.fields)
+  const what = data.scope === 'address' ? 'address' : 'contact'
+  const who  = data.owner_name || data.owner
+  const copy = async (value) => {
+    try { await navigator.clipboard.writeText(value); flash?.('Copied.', 'success') }
+    catch (_) { flash?.('Could not copy.', 'danger') }
+  }
+  return (
+    <div style={CONTACT_CARD_STYLE}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: rows.length ? 8 : 4 }}>
+        <i className="fas fa-id-card" style={{ color: 'var(--badge-good-fg)' }} aria-hidden="true" />
+        <span style={{ fontWeight: 700, fontSize: '.88rem' }}>
+          {mine ? `You shared your ${what}` : `${who} shared their ${what}`}
+        </span>
+      </div>
+      {rows.length === 0 && (
+        <div style={{ fontSize: '.8rem', color: 'var(--text-muted)' }}>
+          {mine ? 'Nothing on file yet — add a phone or WeChat in Profile.' : 'Nothing on file yet.'}
+        </div>
+      )}
+      {rows.map(r => (
+        <div key={r.label} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: '.84rem', padding: '3px 0' }}>
+          <i className={r.icon} style={{ width: 16, textAlign: 'center', color: 'var(--text-muted)', flexShrink: 0 }} aria-hidden="true" />
+          <span style={{ color: 'var(--text-muted)', flexShrink: 0 }}>{r.label}</span>
+          {r.href
+            ? <a href={r.href} style={{ color: 'var(--text-primary)', fontWeight: 600, wordBreak: 'break-all' }}>{r.value}</a>
+            : <span style={{ fontWeight: 600, wordBreak: 'break-all' }}>{r.value}</span>}
+          <button type="button" onClick={() => copy(r.value)} aria-label={`Copy ${r.label}`} title="Copy"
+                  style={{ marginLeft: 'auto', border: 0, background: 'none', color: 'var(--text-muted)',
+                           padding: '2px 4px', cursor: 'pointer', flexShrink: 0 }}>
+            <i className="far fa-copy" aria-hidden="true" />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ContactRequestCard({ data, me, status, onRespond }) {
+  const [busy, setBusy] = useState(false)
+  const iAmAsked = data.to_user === me
+  // The request JSON stays 'pending'; the answer arrives as a later card and
+  // is folded in by the caller. Prefer the folded status.
+  const st  = status || data.status || 'pending'
+  const who = data.from_name || data.from_user
+  const respond = async (action) => {
+    if (!onRespond) return
+    setBusy(true)
+    try { await onRespond(data.request_id, action, data.from_user) }
+    finally { setBusy(false) }
+  }
+  const stateColor = st === 'accepted' ? 'var(--badge-good-fg)'
+                   : st === 'declined' ? 'var(--badge-warn-fg, #c65d00)'
+                   : 'var(--text-muted)'
+  return (
+    <div style={CONTACT_CARD_STYLE}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}>
+        <i className="fas fa-address-card" style={{ color: stateColor }} aria-hidden="true" />
+        <span style={{ fontWeight: 700, fontSize: '.88rem' }}>Contact request</span>
+        {st !== 'pending' && (
+          <span style={{ marginLeft: 'auto', fontSize: '.72rem', textTransform: 'uppercase', letterSpacing: '.06em',
+                         color: stateColor, fontWeight: 700 }}>
+            {st === 'accepted' ? 'Accepted' : 'Declined'}
+          </span>
+        )}
+      </div>
+      <div style={{ fontSize: '.82rem', color: 'var(--text-muted)' }}>
+        {iAmAsked
+          ? <><strong style={{ color: 'var(--text-primary)' }}>{who}</strong> asked to see your phone, WeChat and address.</>
+          : 'You asked to see their phone, WeChat and address.'}
+      </div>
+      {st === 'pending' && iAmAsked && (
+        <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+          <button type="button" disabled={busy} onClick={() => respond('approve')}
+                  style={{ flex: 1, fontSize: '.78rem', padding: '4px 0', borderRadius: 6,
+                           background: 'var(--badge-good-bg)', color: 'var(--badge-good-fg)',
+                           border: '1px solid var(--badge-good-fg)', cursor: 'pointer' }}>
+            <i className="fas fa-check me-1" aria-hidden="true" />Accept
+          </button>
+          <button type="button" disabled={busy} onClick={() => respond('decline')}
+                  style={{ flex: 1, fontSize: '.78rem', padding: '4px 0', borderRadius: 6,
+                           background: 'transparent', color: 'var(--text-muted)',
+                           border: '1px solid var(--border-medium)', cursor: 'pointer' }}>
+            <i className="fas fa-times me-1" aria-hidden="true" />Deny
+          </button>
+        </div>
+      )}
+      {st === 'pending' && !iAmAsked && (
+        <div style={{ fontSize: '.76rem', color: 'var(--text-muted)', marginTop: 6 }}>
+          <i className="fas fa-clock me-1" aria-hidden="true" />Waiting for their answer
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ContactDeclinedLine({ data, me }) {
+  const mine = data.responder === me
+  const who  = data.responder_name || data.responder
+  return (
+    <div style={{ fontSize: '.78rem', color: 'var(--text-muted)', padding: '4px 8px' }}>
+      <i className="fas fa-ban me-1" aria-hidden="true" />
+      {mine ? 'You declined to share your contact.' : `${who} declined to share their contact.`}
+    </div>
+  )
+}
+
 // One line for the Chats list. A share card reads as what it is, not as a URL;
 // an image reads as a photo rather than its raw url.
+function sysPreview(sys) {
+  switch (sys.kind) {
+    case 'reserved':               return `🔒 Reserved: ${sys.data.title}`
+    case 'meetup':
+    case 'meetup_update':          return `📅 Meetup: ${fmtMeetupShort(sys.data.at)}`
+    case 'contact':                return sys.data.scope === 'address' ? '📍 Address card' : '📇 Contact card'
+    case 'contact_request':        return '📇 Contact request'
+    case 'contact_request_update': return '📇 Contact request declined'
+    default:                       return `🛒 Interested in: ${sys.data.title}`
+  }
+}
 function previewText(content, isMine) {
   const sys  = parseSystemMessage(content)
   const img  = sys ? null : parseImageMessage(content)
   const join = sys || img ? null : parseJoinUrl(content)
-  const body = sys  ? (sys.kind === 'reserved' ? `🔒 Reserved: ${sys.data.title}`
-                    : sys.kind === 'meetup' || sys.kind === 'meetup_update' ? `📅 Meetup: ${fmtMeetupShort(sys.data.at)}`
-                    : `🛒 Interested in: ${sys.data.title}`)
+  const body = sys  ? sysPreview(sys)
               : img  ? '📷 Photo'
               : join ? (join.type === 'travel' ? '旅行计划邀请' : '分账邀请')
               : content
@@ -792,6 +950,15 @@ export default function Friends() {
       }
       flash(message, 'danger')
     }
+    // A contact request I sent was answered: flip the chip for that person.
+    // One I answered (here or in another tab): refresh who can see my contact.
+    const onContactResolved = ({ action, responder, requester }) => {
+      if (requester === user.username) {
+        setContactStatusMap(prev => ({ ...prev, [responder]: action === 'approve' ? 'approved' : 'declined' }))
+      } else {
+        api.get('/api/friends/contact/shared').then(d => { if (d.ok) setSharedContacts(d.requests) })
+      }
+    }
 
     if (socket.connected) askOnline()
     socket.on('connect', askOnline)
@@ -799,6 +966,7 @@ export default function Friends() {
     socket.on('friend_accepted', onAccepted)
     socket.on('chat_message', onChatMessage)
     socket.on('chat_error', onChatError)
+    socket.on('contact_request_resolved', onContactResolved)
 
     return () => {
       socket.off('connect', askOnline)
@@ -806,6 +974,7 @@ export default function Friends() {
       socket.off('friend_accepted', onAccepted)
       socket.off('chat_message', onChatMessage)
       socket.off('chat_error', onChatError)
+      socket.off('contact_request_resolved', onContactResolved)
     }
   }, [socket, user.username])
 
@@ -1038,22 +1207,45 @@ export default function Friends() {
     emitChat(activeChat, text, clientId)
   }
 
-  // The "+" menu shares what the profile already knows. Nothing is sent
-  // automatically: missing data prompts the user instead of leaking blanks.
-  const shareAddress = () => {
-    const addr = (user?.address || '').trim()
-    if (!addr) { flash('Add your address in Profile first.', 'danger'); return }
-    sendText(`📍 My address: ${addr}`)
+  // A server-authored card merged into the open conversation by id. The
+  // socket echo carries the same id, so whichever arrives second is dropped.
+  const mergeCard = (withUser, msg) => {
+    if (!msg || typeof msg !== 'object' || !msg.id || activeChatRef.current?.username !== withUser) return
+    stickToBottom.current = true
+    setChatHistory(h => h.some(m => m.id === msg.id) ? h : [...h, msg])
   }
 
-  const shareContact = () => {
-    const phone  = (user?.phone  || '').trim()
-    const wechat = (user?.wechat || '').trim()
-    if (!phone && !wechat) { flash('Add your phone or WeChat in Profile first.', 'danger'); return }
-    const parts = []
-    if (phone)  parts.push(`Phone ${phone}`)
-    if (wechat) parts.push(`WeChat ${wechat}`)
-    sendText(`📇 ${user?.display_name || user?.username || 'Me'}: ${parts.join(' · ')}`)
+  // The "+" menu shares what the profile already knows — as a [sys:contact]
+  // card the server fills from my stored fields, never as typed text. The
+  // profile check here is only a friendlier error; the server checks too.
+  const shareCard = async (scope) => {
+    if (!activeChat) return
+    const have = scope === 'address'
+      ? (user?.address || '').trim()
+      : (user?.phone || '').trim() || (user?.wechat || '').trim()
+    if (!have) {
+      flash(scope === 'address' ? 'Add your address in Profile first.' : 'Add your phone or WeChat in Profile first.', 'danger')
+      return
+    }
+    const to = activeChat.username
+    const d  = await api.post(`/api/friends/${encodeURIComponent(to)}/contact/share`, { scope })
+    if (d.ok) mergeCard(to, d.card)
+    else flash(d.error || 'Could not share.', 'danger')
+  }
+
+  // "Ask contact": with a friend it is a real request card (Accept / Deny);
+  // contact requests are a friends feature, so with anyone else the ask is a
+  // plain question. Already-answered states short-circuit to what they mean.
+  const askContact = () => {
+    if (!activeChat) return
+    if (!isFriend(activeChat.username)) {
+      sendText('Could you share your phone or WeChat? It\'ll help us arrange the meetup 🙏')
+      return
+    }
+    const st = contactStatusMap[activeChat.username]
+    if (st === 'approved') { showContact(activeChat); return }
+    if (st === 'pending')  { flash('Already asked — waiting for their answer.', 'info'); return }
+    requestContact(activeChat.username)
   }
 
   const onMeetupRespond = async (meetupId, action) => {
@@ -1226,6 +1418,7 @@ export default function Friends() {
     const d = await api.post(`/api/friends/${username}/contact/request`)
     if (d.ok) {
       setContactStatusMap(prev => ({ ...prev, [username]: 'pending' }))
+      mergeCard(username, d.card)
       flash('Contact request sent!')
     } else {
       if (d.error === 'Contact is hidden') setContactStatusMap(prev => ({ ...prev, [username]: 'hidden' }))
@@ -1250,6 +1443,7 @@ export default function Friends() {
         const req = contactReqs.find(r => r.id === reqId)
         if (req) setSharedContacts(prev => [...prev, req])
       }
+      mergeCard(fromUser, d.card)
       dismissContactRequest(reqId)
       if (action === 'approve' && d.no_contact) {
         flash(d.message || 'Shared, but neither of you has a phone or WeChat on file yet.', 'warning')
@@ -1779,11 +1973,19 @@ export default function Friends() {
                 {(() => {
                   // A meetup update is a later message; the original card's JSON
                   // stays 'pending'. Fold the latest status in before rendering.
+                  // Same for a contact request: an Accept arrives as the
+                  // contact card itself, a Deny as a small update.
                   const meetupStatus = {}
+                  const contactStatus = {}
                   for (const mm of chatHistory) {
                     const ss = parseSystemMessage(mm.content)
-                    if (ss && ss.kind === 'meetup_update' && ss.data?.meetup_id) {
+                    if (!ss) continue
+                    if (ss.kind === 'meetup_update' && ss.data?.meetup_id) {
                       meetupStatus[ss.data.meetup_id] = ss.data.status
+                    } else if (ss.kind === 'contact_request_update' && ss.data?.request_id) {
+                      contactStatus[ss.data.request_id] = ss.data.status
+                    } else if (ss.kind === 'contact' && ss.data?.request_id) {
+                      contactStatus[ss.data.request_id] = 'accepted'
                     }
                   }
                   let lastDate = null
@@ -1796,7 +1998,8 @@ export default function Friends() {
                       items.push(<div key={`sep-${m.id}`} className="fr-day">{dateLabel}</div>)
                     }
                     const sysMsg = parseSystemMessage(m.content)
-                    const isCard = !!parseJoinUrl(m.content) || (sysMsg && (sysMsg.kind === 'meetup' || sysMsg.kind === 'meetup_update'))
+                    const isCard = !!parseJoinUrl(m.content) ||
+                      (sysMsg && ['meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update'].includes(sysMsg.kind))
                     const state  = m._state
                     const stateCls = state === 'sending' ? ' is-pending'
                                    : state === 'failed'  ? ' is-failed'
@@ -1805,7 +2008,8 @@ export default function Friends() {
                       <div key={m.id} className={`fr-msg${isMe ? ' is-me' : ''}${stateCls}${isCard ? ' fr-msg--card' : ''}`}
                            style={isCard ? { padding: 0 } : undefined}>
                         {renderMessageContent(m.content, isMe, navigate,
-                          { me: user.username, partner: activeChat?.username, sendText, flash, onMeetupRespond, meetupStatus, })}
+                          { me: user.username, partner: activeChat?.username, sendText, flash, onMeetupRespond, meetupStatus,
+                            contactStatus, onContactRespond: respondContact })}
                         <small>
                           {new Date(m.created_at).toLocaleTimeString('zh-CN', { ...CT, hour: '2-digit', minute: '2-digit' })}
                           {state === 'sending' && <> · <i className="fas fa-clock" aria-hidden="true" /> sending…</>}
@@ -1915,17 +2119,17 @@ export default function Friends() {
                     <span>Meetup</span>
                   </button>
                   <button type="button" className="fr-plus-menu__item" role="menuitem"
-                          onClick={() => { setChatMenuOpen(false); shareAddress() }}>
+                          onClick={() => { setChatMenuOpen(false); shareCard('address') }}>
                     <span className="fr-plus-menu__icon"><i className="fas fa-location-dot" aria-hidden="true" /></span>
                     <span>Address</span>
                   </button>
                   <button type="button" className="fr-plus-menu__item" role="menuitem"
-                          onClick={() => { setChatMenuOpen(false); shareContact() }}>
+                          onClick={() => { setChatMenuOpen(false); shareCard('contact') }}>
                     <span className="fr-plus-menu__icon"><i className="fas fa-id-card" aria-hidden="true" /></span>
                     <span>My contact</span>
                   </button>
                   <button type="button" className="fr-plus-menu__item" role="menuitem"
-                          onClick={() => { setChatMenuOpen(false); sendText('Could you share your phone or WeChat? It\'ll help us arrange the meetup 🙏') }}>
+                          onClick={() => { setChatMenuOpen(false); askContact() }}>
                     <span className="fr-plus-menu__icon"><i className="fas fa-address-card" aria-hidden="true" /></span>
                     <span>Ask contact</span>
                   </button>
