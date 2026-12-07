@@ -1,6 +1,8 @@
 import React, { useState } from 'react'
 import Modal from './Modal'
 import { APP_TZ } from '../utils'
+import { useI18n } from '../i18n'
+import { enumLabel } from '../lib/marketEnums'
 
 /**
  * One meetup time picker for the whole app: the chat "+" menu, the accepted
@@ -30,10 +32,9 @@ export const fmtMeetupAt = (at) => {
   try { return AT_FMT.format(new Date(at)) } catch { return at || '' }
 }
 
-export const MEETUP_STATUS_LABEL = {
-  pending: 'Pending', accepted: 'Accepted', declined: 'Declined',
-  cancelled: 'Cancelled', superseded: 'Superseded',
-}
+/** Status chip text by code from market.enum.meetupStatus.<code>; an
+ *  unknown code (newer server) renders as itself. */
+export const meetupStatusLabel = (t, status) => enumLabel(t, 'meetupStatus', status)
 /** badge-pill tone per status; the same chip in chat cards and the agenda. */
 export const MEETUP_STATUS_TONE = {
   pending: 'badge-pill--warn', accepted: 'badge-pill--good',
@@ -41,13 +42,17 @@ export const MEETUP_STATUS_TONE = {
 }
 
 export default function MeetupTimePicker({
-  title = 'Propose a meetup time',
-  intro = 'Pick a date and time for your face-to-face meetup. The other party will see it in chat and can accept or decline.',
-  confirmLabel = 'Propose',
+  title: titleProp,
+  intro: introProp,
+  confirmLabel: confirmProp,
   maxDays = 30,
   onSubmit,          // (atUtcIso) => Promise; the picker closes itself on resolve
   onClose,
 }) {
+  const { t } = useI18n()
+  const title        = titleProp   ?? t('market.meetup.pickerTitle')
+  const intro        = introProp   ?? t('market.meetup.pickerIntro')
+  const confirmLabel = confirmProp ?? t('market.meetup.propose')
   const [at, setAt]     = useState(defaultMeetupAt)
   const [busy, setBusy] = useState(false)
 
@@ -67,7 +72,7 @@ export default function MeetupTimePicker({
       <div className="modal-body">
         <p style={{ fontSize: '.88rem', color: 'var(--text-muted)', marginBottom: 12 }}>{intro}</p>
         <label htmlFor="meetup-at-input" style={{ fontSize: '.82rem', fontWeight: 600, display: 'block', marginBottom: 4 }}>
-          Meetup time (your local time)
+          {t('market.meetup.timeLabel')}
         </label>
         <input
           id="meetup-at-input"
@@ -81,9 +86,9 @@ export default function MeetupTimePicker({
         />
       </div>
       <div className="modal-footer">
-        <button type="button" className="btn btn-outline-secondary" onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="button" className="btn btn-outline-secondary" onClick={onClose} disabled={busy}>{t('common.cancel')}</button>
         <button type="button" className="btn btn-primary" disabled={!at || busy} onClick={submit}>
-          {busy ? 'Sending…' : confirmLabel}
+          {busy ? t('common.sending') : confirmLabel}
         </button>
       </div>
     </Modal>

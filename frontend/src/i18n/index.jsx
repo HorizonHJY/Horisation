@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { translate } from './dict.js'
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { translate, pick } from './dict.js'
 import { makeFmt } from './fmt.js'
 import { getLang, setLangExternal, setDocLang, notifyLang } from './store.js'
 import { api } from '../api.js'
@@ -64,8 +64,10 @@ export function LangProvider({ user, updateUser, children }) {
     }
   }
 
-  const t = (key, vars) => translate(lang, key, vars)
-  const fmt = makeFmt(lang)
+  // Stable per language so pages can list `t` in hook deps without
+  // re-running on every render.
+  const t = useCallback((key, vars) => translate(lang, key, vars), [lang])
+  const fmt = useMemo(() => makeFmt(lang), [lang])
 
   return (
     <LangCtx.Provider value={{ lang, setLang, t, fmt, canSwitch }}>
@@ -82,6 +84,9 @@ export function useI18n() {
 
 /** Alias kept for internal use. */
 export const useLang = useI18n
+
+/** Re-exported so pages import one module for `t`, `fmt` and `pick`. */
+export { pick }
 
 /**
  * Set document.title from a dict key.

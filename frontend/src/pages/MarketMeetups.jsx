@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import HandLoader from '../components/HandLoader'
 import { ConfirmDialog } from '../components/Modal'
-import MeetupTimePicker, { fmtMeetupAt, MEETUP_STATUS_LABEL, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
+import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
+import { useI18n } from '../i18n'
 
 /**
  * Market → Meetup: my meetup agenda. Every meetup where I am seller or buyer,
@@ -28,7 +29,8 @@ function groupMeetups(rows, nowMs) {
 }
 
 function StatusChip({ status, past }) {
-  const label = MEETUP_STATUS_LABEL[status] || status
+  const { t } = useI18n()
+  const label = meetupStatusLabel(t, status)
   const tone  = past && (status === 'accepted' || status === 'pending') ? 'badge-pill--muted' : (MEETUP_STATUS_TONE[status] || '')
   return <span className={`badge-pill ${tone}`}>{past && status === 'accepted' ? 'Done' : past && status === 'pending' ? 'Expired' : label}</span>
 }

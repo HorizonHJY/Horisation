@@ -87,6 +87,94 @@ const zh = {
   },
   "fx": {
     "postAction": "发布换汇信息"
+  },
+  "common": {
+    "close": "关闭",
+    "cancel": "取消",
+    "delete": "删除",
+    "save": "保存",
+    "edit": "编辑",
+    "loading": "加载中…",
+    "selectAll": "全选",
+    "cannotUndo": "此操作无法撤销。",
+    "back": "返回",
+    "done": "完成",
+    "areYouSure": "确定吗？",
+    "dialog": "对话框",
+    "sending": "发送中…"
+  },
+  "market": {
+    "enum": {
+      "category": {
+        "clothing": "衣服",
+        "furniture": "家具",
+        "kitchen": "厨具",
+        "electronics": "电子产品",
+        "beauty": "美妆"
+      },
+      "condition": {
+        "new": "全新",
+        "used_6m": "使用半年",
+        "used_1y": "使用一年",
+        "used_1y_plus": "使用一年以上"
+      },
+      "delivery": {
+        "pickup": "自提",
+        "delivery": "配送"
+      },
+      "status": {
+        "all": "全部",
+        "active": "在售",
+        "reserved": "已预留",
+        "paused": "已下架",
+        "sold": "已售出"
+      },
+      "meetupStatus": {
+        "pending": "待确认",
+        "accepted": "已接受",
+        "declined": "已拒绝",
+        "cancelled": "已取消",
+        "superseded": "已被新提议替代"
+      },
+      "wantedCondition": {
+        "any": "不限成色",
+        "new": "全新",
+        "used": "二手"
+      },
+      "railSlot": {
+        "hot": "热门",
+        "fresh": "上新",
+        "rotate": "轮换"
+      },
+      "reviewTag": {
+        "onTime": "准时",
+        "asDescribed": "描述相符",
+        "friendly": "态度好",
+        "wellPacked": "包装仔细"
+      }
+    },
+    "rail": {
+      "title": "今日摊位",
+      "sub": "每天换一批",
+      "shuffle": "换一批",
+      "shuffleAria": "换一批轮换商品",
+      "all": "全部"
+    },
+    "review": {
+      "title": "给 {name} 评价",
+      "forListing": "（{title}）",
+      "star": "{count} 星",
+      "notePlaceholder": "可选：简单描述一下这次交易…",
+      "submit": "提交评价",
+      "submitting": "提交中…",
+      "submitFailed": "提交失败。"
+    },
+    "meetup": {
+      "pickerTitle": "提议见面时间",
+      "pickerIntro": "选一个当面交易的日期和时间，对方会在聊天里看到，并可以接受或拒绝。",
+      "propose": "提议",
+      "timeLabel": "见面时间（你的本地时间）"
+    }
   }
 }
 export default zh

@@ -1,16 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { useI18n } from '../i18n'
+import { RAIL_SLOT_CODES, enumLabel } from '../lib/marketEnums'
 
 const money = (n) => `$${(Number(n) || 0).toFixed(2)}`
 
-const SLOT_LABEL = {
-  hot:    '热门',
-  fresh:  '上新',
-  rotate: '轮换',
-}
-
 export default function MarketRail() {
+  const { t } = useI18n()
   const [items, setItems]   = useState(null)   // null = loading, [] = empty, [...] = loaded
   const [seed,  setSeed]    = useState(0)
 
@@ -32,23 +29,23 @@ export default function MarketRail() {
   if (!items || items.length === 0) return null
 
   return (
-    <section className="market-rail" aria-label="Today's shelf">
+    <section className="market-rail" aria-label={t('market.rail.title')}>
       <div className="market-rail__head">
         <div>
-          <h5 className="market-rail__title">Today's shelf</h5>
-          <p className="market-rail__sub">今日摊位</p>
+          <h5 className="market-rail__title">{t('market.rail.title')}</h5>
+          <p className="market-rail__sub">{t('market.rail.sub')}</p>
         </div>
         <div className="market-rail__actions">
           <button
             type="button"
             className="market-rail__shuffle"
             onClick={() => setSeed(s => s + 1)}
-            aria-label="Shuffle rotate slot"
+            aria-label={t('market.rail.shuffleAria')}
           >
-            换一批
+            {t('market.rail.shuffle')}
           </button>
           <Link to="/market" className="market-rail__all">
-            全部 <i className="fas fa-arrow-right" aria-hidden="true" />
+            {t('market.rail.all')} <i className="fas fa-arrow-right" aria-hidden="true" />
           </Link>
         </div>
       </div>
@@ -67,9 +64,9 @@ export default function MarketRail() {
                 alt=""
                 loading="lazy"
               />
-              {SLOT_LABEL[l.slot] && (
+              {RAIL_SLOT_CODES.includes(l.slot) && (
                 <span className={`market-rail__slot market-rail__slot--${l.slot}`}>
-                  {SLOT_LABEL[l.slot]}
+                  {enumLabel(t, 'railSlot', l.slot)}
                 </span>
               )}
             </div>

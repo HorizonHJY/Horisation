@@ -90,6 +90,12 @@ def create_category():
     icon     = data.get('icon', 'fa-tag').strip() or 'fa-tag'
     if not slug or not label:
         return jsonify({'ok': False, 'error': 'slug and label are required.'}), 400
+    # Both languages are required so a Chinese-mode member never sees an
+    # English-only category. Rows created before this rule keep working:
+    # the client falls back to `label` when `label_zh` is empty.
+    if not label_zh:
+        return jsonify({'ok': False, 'code': 'LABEL_ZH_REQUIRED',
+                        'error': 'label_zh (Chinese name) is required.'}), 400
     cat = market_db.upsert_category(slug, label, order, active, icon, label_zh)
     return jsonify({'ok': True, 'category': cat}), 201
 
@@ -105,6 +111,9 @@ def update_category(slug):
     icon     = data.get('icon', 'fa-tag').strip() or 'fa-tag'
     if not label:
         return jsonify({'ok': False, 'error': 'label is required.'}), 400
+    if not label_zh:
+        return jsonify({'ok': False, 'code': 'LABEL_ZH_REQUIRED',
+                        'error': 'label_zh (Chinese name) is required.'}), 400
     cat = market_db.upsert_category(slug, label, order, active, icon, label_zh)
     return jsonify({'ok': True, 'category': cat})
 

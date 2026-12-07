@@ -3,6 +3,8 @@ import zh from './zh.js'
 
 const DICTS = { en, zh }
 const _flat = {}
+const PLURAL_LOCALE = { en: 'en-US', zh: 'zh-CN' }
+const _rules = {}
 
 /** Flatten nested dict to 'a.b.c' → value. */
 export function flatten(obj, prefix = '') {
@@ -30,16 +32,39 @@ function interpolate(str, vars) {
 }
 
 /**
+ * Plural form for `key` in `lang`, or undefined when the dictionary has no
+ * `key_one` / `key_other` entry. Chinese has no plural forms: zh.js keeps the
+ * base key and this returns undefined so the normal lookup runs.
+ */
+function pluralKey(lang, key, flat, count) {
+  if (!Object.prototype.hasOwnProperty.call(flat, `${key}_other`)) return undefined
+  const n = Number(count)
+  if (!Number.isFinite(n)) return `${key}_other`
+  try {
+    if (!_rules[lang]) _rules[lang] = new Intl.PluralRules(PLURAL_LOCALE[lang] || lang)
+    const form = _rules[lang].select(n)
+    const k = `${key}_${form}`
+    return Object.prototype.hasOwnProperty.call(flat, k) ? k : `${key}_other`
+  } catch {
+    return `${key}_other`
+  }
+}
+
+/**
  * translate(lang, key, vars?) → string
+ * Plural: when vars.count is set and the dictionary has key_one/key_other,
+ * Intl.PluralRules picks the form; a dictionary with only the base key
+ * (Chinese) uses it directly.
  * Missing key: dev → ⟦key⟧ + console.error; prod → en fallback, then key name.
  * import.meta.env?.DEV is safe in both Vite (true) and plain Node (undefined).
  */
 export function translate(lang, key, vars) {
   const flat = getFlat(lang)
-  let str = flat[key]
+  const hasCount = vars != null && vars.count !== undefined
+  let str = hasCount ? flat[pluralKey(lang, key, flat, vars.count) ?? key] : flat[key]
   if (str === undefined) {
     const enFlat = getFlat('en')
-    str = enFlat[key]
+    str = hasCount ? enFlat[pluralKey('en', key, enFlat, vars.count) ?? key] : enFlat[key]
     if (str === undefined) {
       // eslint-disable-next-line no-undef
       if (import.meta.env?.DEV) {
@@ -54,6 +79,21 @@ export function translate(lang, key, vars) {
     }
   }
   return interpolate(str, vars)
+}
+
+/**
+ * pick(obj, lang, field?) — one language from a server row that carries
+ * `field` (English) and `field_zh`. Falls back to the English value, then ''.
+ * User-generated content never goes through here; only server enums.
+ */
+export function pick(obj, lang, field = 'label') {
+  if (!obj) return ''
+  const base = obj[field]
+  if (lang === 'zh') {
+    const zh = obj[`${field}_zh`]
+    if (zh) return zh
+  }
+  return base == null ? '' : String(base)
 }
 
 /**

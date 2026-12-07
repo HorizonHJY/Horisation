@@ -12,33 +12,20 @@ import { saveImage, isStandalone } from '../utils/saveImage'
 import MarketWanted from './MarketWanted'
 import MarketMeetups from './MarketMeetups'
 import ReviewComposer from '../components/ReviewComposer'
+import { useI18n } from '../i18n'
+import {
+  FALLBACK_CATEGORIES, CONDITION_CODES, DELIVERY_CODES, LISTING_STATUS_CODES, REVIEW_TAG_CODES,
+  enumLabel, categoryName,
+} from '../lib/marketEnums'
 
-/* Interface language is English; Chinese rides along as an accent (PRODUCT.md).
-   Categories carry the same pair from the database as `label` / `label_zh`. */
-const FALLBACK_CATEGORIES = [
-  { slug: 'clothing',    label: 'Clothing',    label_zh: '衣服',     icon: 'fa-tshirt' },
-  { slug: 'furniture',   label: 'Furniture',   label_zh: '家具',     icon: 'fa-couch' },
-  { slug: 'kitchen',     label: 'Kitchen',     label_zh: '厨具',     icon: 'fa-utensils' },
-  { slug: 'electronics', label: 'Electronics', label_zh: '电子产品', icon: 'fa-laptop' },
-  { slug: 'beauty',      label: 'Beauty',      label_zh: '美妆',     icon: 'fa-spa' },
-]
+/* Enums are codes; their text lives at market.enum.<group>.<code> and shows
+   one language at a time (PRODUCT.md, 2026-12-07). Server categories carry
+   `label` / `label_zh` and go through categoryName(). */
 
 // Two independent delivery attributes, not three mutually-exclusive modes.
 // `both` is derived from "pickup is true AND delivery is true", not stored
 // as its own option — that keeps the UI and filter language honest.
-const DELIVERY_OPTIONS = [
-  { value: 'pickup',   label: 'Pickup',   label_zh: '自提', icon: 'fa-walking' },
-  { value: 'delivery', label: 'Delivery', label_zh: '配送', icon: 'fa-truck'   },
-]
-const DELIVERY_BY_VALUE = Object.fromEntries(DELIVERY_OPTIONS.map(o => [o.value, o]))
-
-const CONDITION_OPTIONS = [
-  { value: 'new',         label: '全新',           label_en: 'Brand new' },
-  { value: 'used_6m',     label: '使用半年',       label_en: 'Used ~6 months' },
-  { value: 'used_1y',     label: '使用一年',       label_en: 'Used ~1 year' },
-  { value: 'used_1y_plus',label: '使用一年以上',   label_en: 'Used 1 year+' },
-]
-const CONDITION_BY_VALUE = Object.fromEntries(CONDITION_OPTIONS.map(o => [o.value, o]))
+const DELIVERY_ICON = { pickup: 'fa-walking', delivery: 'fa-truck' }
 
 // Badge copy for a reserved listing. The API only sends `reserved_for` to
 // the seller and to that buyer, so anyone else just sees "Reserved".
@@ -60,12 +47,6 @@ const EMPTY_FORM = {
 /* Prices come back as SQLite REALs, so price + delivery_fee can land on
    25.000000000000004. Money is always formatted, never printed raw. */
 const money = (n) => `$${(Number(n) || 0).toFixed(2)}`
-const REVIEW_TAGS = ['准时', '描述相符', '态度好', '包装仔细']
-
-/** English label with the Chinese accent beside it, when one exists. */
-function Label({ en, zh }) {
-  return <>{en}{zh ? <span className="label-zh">{zh}</span> : null}</>
-}
 
 // ── Toast ─────────────────────────────────────────────────────────────────────
 function useToast() {
@@ -236,18 +217,20 @@ function SellerAvatar({ username, displayName, avatarUrl, size = 28 }) {
 
 // ── Delivery badge ────────────────────────────────────────────────────────────
 function DeliveryBadge({ type }) {
-  const opt = DELIVERY_BY_VALUE[type] || DELIVERY_BY_VALUE.pickup
-  const tone = type === 'pickup' ? '' : ' badge-pill--info'
+  const { t } = useI18n()
+  const code = DELIVERY_CODES.includes(type) ? type : 'pickup'
+  const tone = code === 'pickup' ? '' : ' badge-pill--info'
   return (
     <span className={`badge-pill badge-pill--wrap${tone}`}>
-      <i className={`fas ${opt.icon}`} aria-hidden="true" />
-      <Label en={opt.label} zh={opt.label_zh} />
+      <i className={`fas ${DELIVERY_ICON[code]}`} aria-hidden="true" />
+      {enumLabel(t, 'delivery', code)}
     </span>
   )
 }
 
 // ── Edit Modal ────────────────────────────────────────────────────────────────
 function EditModal({ listing, onClose, onSave, categories }) {
+  const { t, lang } = useI18n()
   const [form, setForm] = useState({
     title:          listing.title,
     description:    listing.description,
@@ -330,7 +313,7 @@ function EditModal({ listing, onClose, onSave, categories }) {
                 onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
                 {categories.map(c => (
                   <option key={c.slug} value={c.slug}>
-                    {c.label}{c.label_zh ? ` ${c.label_zh}` : ''}
+                    {categoryName(c, lang, t)}
                   </option>
                 ))}
               </select>
@@ -339,8 +322,8 @@ function EditModal({ listing, onClose, onSave, categories }) {
               <label className="form-label fw-medium" htmlFor="edit-cond">Condition</label>
               <select id="edit-cond" className="form-select" value={form.condition}
                 onChange={e => setForm(f => ({ ...f, condition: e.target.value }))}>
-                {CONDITION_OPTIONS.map(o => (
-                  <option key={o.value} value={o.value}>{o.label} · {o.label_en}</option>
+                {CONDITION_CODES.map(code => (
+                  <option key={code} value={code}>{enumLabel(t, 'condition', code)}</option>
                 ))}
               </select>
             </div>
@@ -354,7 +337,7 @@ function EditModal({ listing, onClose, onSave, categories }) {
                     onChange={() => setForm(f => ({ ...f, pickup_available: !f.pickup_available }))} />
                   <label className="form-check-label small" htmlFor="edit-dt-pickup">
                     <i className="fas fa-walking me-1" aria-hidden="true" />
-                    <Label en="Pickup" zh="自提" />
+                    {enumLabel(t, 'delivery', 'pickup')}
                   </label>
                 </div>
                 <div className="form-check" key="delivery">
@@ -364,7 +347,7 @@ function EditModal({ listing, onClose, onSave, categories }) {
                     onChange={() => setForm(f => ({ ...f, delivery_available: !f.delivery_available }))} />
                   <label className="form-check-label small" htmlFor="edit-dt-delivery">
                     <i className="fas fa-truck me-1" aria-hidden="true" />
-                    <Label en="Delivery" zh="配送" />
+                    {enumLabel(t, 'delivery', 'delivery')}
                   </label>
                 </div>
               </div>
@@ -447,6 +430,7 @@ function ListingCard({
   selectable = false, selected = false, onToggleSelect,
   onShare = null,
 }) {
+  const { t } = useI18n()
   const isMine     = listing.seller_username === currentUser
   const canModerate = isAdmin && !isMine
   const firstImg   = listing.images?.[0]?.url
@@ -502,10 +486,10 @@ function ListingCard({
         {/* Non-new only, so the common case (全新) stays quiet. Buyers who
             filter by 新品 already know; buyers browsing the mixed grid need
             the used-6m / 1y / 1y+ distinction, otherwise they can't tell. */}
-        {listing.condition && listing.condition !== 'new' && CONDITION_BY_VALUE[listing.condition] && (
-          <span className="badge-pill" title={CONDITION_BY_VALUE[listing.condition].label_en}>
+        {listing.condition && listing.condition !== 'new' && CONDITION_CODES.includes(listing.condition) && (
+          <span className="badge-pill">
             <i className="fas fa-clock" aria-hidden="true" />
-            {CONDITION_BY_VALUE[listing.condition].label}
+            {enumLabel(t, 'condition', listing.condition)}
           </span>
         )}
         {isSold && <span className="market-card__sold-badge">Sold</span>}
@@ -675,6 +659,7 @@ function ListingDetailModal({
   onClose, onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onCopyLink,
   onReserve, onUnreserve, onPause, onUnpause, showToast,
 }) {
+  const { t } = useI18n()
   const [imgIndex, setImgIndex] = useState(0)
   // Only a PWA install needs the extra save affordance: on desktop and in a
   // regular browser tab, long-press and right-click already work. Recompute
@@ -855,16 +840,15 @@ function ListingDetailModal({
                 {/* Detail view shows condition for new and used both: the modal
                     is where someone decides to buy, so 全新 vs 使用半年 is as
                     load-bearing as price. */}
-                {CONDITION_BY_VALUE[listing.condition] && (
+                {CONDITION_CODES.includes(listing.condition) && (
                   <span
                     className={`badge-pill ${listing.condition === 'new' ? 'badge-pill--good' : ''}`}
-                    title={CONDITION_BY_VALUE[listing.condition].label_en}
                   >
                     <i
                       className={`fas ${listing.condition === 'new' ? 'fa-certificate' : 'fa-clock'}`}
                       aria-hidden="true"
                     />
-                    {CONDITION_BY_VALUE[listing.condition].label}
+                    {enumLabel(t, 'condition', listing.condition)}
                   </span>
                 )}
                 {isSold && <span className="market-card__sold-badge">Sold</span>}
@@ -880,13 +864,13 @@ function ListingDetailModal({
               {pickupOn && (
                 <span className="badge-pill badge-pill--wrap">
                   <i className="fas fa-walking" aria-hidden="true" />
-                  <Label en="Pickup" zh="自提" />
+                  {enumLabel(t, 'delivery', 'pickup')}
                 </span>
               )}
               {deliveryOn && (
                 <span className="badge-pill badge-pill--wrap badge-pill--info">
                   <i className="fas fa-truck" aria-hidden="true" />
-                  <Label en="Delivery" zh="配送" />
+                  {enumLabel(t, 'delivery', 'delivery')}
                   <span className="tnum">
                     {hasFee ? ` ${money(listing.delivery_fee)}` : ' free'}
                   </span>
@@ -1247,13 +1231,13 @@ const exportSrc = (url) => `${url}${url.includes('?') ? '&' : '?'}export=1`
    `window.print() → Save as PDF` is zero-dependency and keeps text crisp. */
 const PDF_PER_PAGE = 1
 
-function pdfConditionLabel(l) {
-  const c = l.condition && CONDITION_BY_VALUE[l.condition]
-  if (!c) return null
-  return c.label_en || c.label
+function pdfConditionLabel(t, l) {
+  if (!l.condition || !CONDITION_CODES.includes(l.condition)) return null
+  return enumLabel(t, 'condition', l.condition)
 }
 
 function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, generatedTime, categoryLabel }) {
+  const { t } = useI18n()
   const first = pageIndex === 0
   return (
     <div className="pdf-sheet" data-page={pageIndex + 1}>
@@ -1273,7 +1257,7 @@ function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, g
 
       <div className="pdf-list">
         {items.map((l) => {
-          const cond = pdfConditionLabel(l)
+          const cond = pdfConditionLabel(t, l)
           const catLabel = categoryLabel(l.category).label
           const seller = l.seller_display || l.seller_username || ''
           const pickup = l.pickup_available ?? ['pickup', 'both'].includes(l.delivery_type)
@@ -1738,6 +1722,7 @@ function OnboardingModal({ onClose }) {
 }
 
 export default function Market() {
+  const { t, lang } = useI18n()
   const { withLoading } = useLoading()
   const { user }   = useAuth()
   const isAdmin    = user ? ['horizon', 'admin'].includes(user.role) : false
@@ -1849,10 +1834,12 @@ export default function Market() {
   const tabRef = useRef(tab)
   useEffect(() => { tabRef.current = tab }, [tab])
 
+  // `label` is the one-language display name for the current `lang`;
+  // a slug the server no longer knows shows as itself.
   const categoryLabel = useCallback((slug) => {
     const c = categories.find(x => x.slug === slug)
-    return c || { slug, label: slug, label_zh: '', icon: 'fa-tag' }
-  }, [categories])
+    return c ? { ...c, label: categoryName(c, lang, t) } : { slug, label: slug, icon: 'fa-tag' }
+  }, [categories, lang, t])
 
   // ── Categories ──────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -2483,7 +2470,6 @@ export default function Market() {
   // paused, then sold. Within a group the newest listing wins. The status
   // chips below narrow the same list; counts always describe the full set.
   const MINE_STATUS_RANK = { active: 0, reserved: 1, paused: 2, sold: 3 }
-  const MINE_STATUS_LABELS = { all: 'All', active: 'Active', reserved: 'Reserved', paused: 'Paused', sold: 'Sold' }
   useEffect(() => {
     if (mineFilterOpen) mineSheetRef.current?.focus()
   }, [mineFilterOpen])
@@ -2705,7 +2691,7 @@ export default function Market() {
                         style={{ borderRadius: 20, whiteSpace: 'nowrap' }}
                       >
                         <i className={`fas ${cat.icon || 'fa-tag'} me-1`} aria-hidden="true" />
-                        <Label en={cat.label} zh={cat.label_zh} />
+                        {categoryName(cat, lang, t)}
                       </button>
                     )
                   })}
@@ -2716,18 +2702,18 @@ export default function Market() {
                 <div className="market-filter-chips market-filter-chips--wrap d-flex gap-2 align-items-center" style={{ width: 'max-content', paddingBottom: 4 }}
                      role="group" aria-label="Filter by delivery">
                   <span className="small me-1" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>Delivery</span>
-                  {DELIVERY_OPTIONS.map(opt => {
-                    const active = deliveryFilter.has(opt.value)
+                  {DELIVERY_CODES.map(code => {
+                    const active = deliveryFilter.has(code)
                     return (
                       <button
-                        key={opt.value}
-                        onClick={() => toggleIn(deliveryFilter, opt.value, 'del')}
+                        key={code}
+                        onClick={() => toggleIn(deliveryFilter, code, 'del')}
                         aria-pressed={active}
                         className={`btn btn-sm ${active ? 'btn-primary' : 'btn-outline-secondary'}`}
                         style={{ borderRadius: 20, whiteSpace: 'nowrap' }}
                       >
-                        <i className={`fas ${opt.icon} me-1`} aria-hidden="true" />
-                        <Label en={opt.label} zh={opt.label_zh} />
+                        <i className={`fas ${DELIVERY_ICON[code]} me-1`} aria-hidden="true" />
+                        {enumLabel(t, 'delivery', code)}
                       </button>
                     )
                   })}
@@ -2775,7 +2761,7 @@ export default function Market() {
                   {[...deliveryFilter].map(v => (
                     <button key={v} className="badge-pill badge-pill--info" style={{ border: 'none', cursor: 'pointer' }}
                             onClick={() => toggleIn(deliveryFilter, v, 'del')}>
-                      {(DELIVERY_BY_VALUE[v] || {}).label} <i className="fas fa-times" aria-hidden="true" />
+                      {enumLabel(t, 'delivery', v)} <i className="fas fa-times" aria-hidden="true" />
                       <span className="visually-hidden">Remove filter</span>
                     </button>
                   ))}
@@ -2798,7 +2784,7 @@ export default function Market() {
               </div>
               <ReviewComposer
                 deal={reviewDeal}
-                tags={REVIEW_TAGS}
+                tags={REVIEW_TAG_CODES}
                 onCancel={() => setReviewDeal(null)}
                 onSubmit={submitMarketReview}
               />
@@ -2815,7 +2801,7 @@ export default function Market() {
               {pendingRateFor ? (
                 <ReviewComposer
                   deal={pendingRateFor}
-                  tags={REVIEW_TAGS}
+                  tags={REVIEW_TAG_CODES}
                   onCancel={() => setPendingRateFor(null)}
                   onSubmit={submitPendingReview}
                 />
@@ -2856,7 +2842,7 @@ export default function Market() {
                           onClick={() => setMineFilterOpen(true)}
                           aria-haspopup="dialog" aria-expanded={mineFilterOpen}>
                     <i className="fas fa-sliders" aria-hidden="true" />
-                    <span>{MINE_STATUS_LABELS[mineStatus]}</span>
+                    <span>{enumLabel(t, 'status', mineStatus)}</span>
                     <span className="market-mine-bar__count tnum">{mineCounts[mineStatus]}</span>
                   </button>
                   <div className="market-mine-bar__actions">
@@ -2892,12 +2878,12 @@ export default function Market() {
                     <i className="fas fa-times" aria-hidden="true" />
                   </button>
                 </div>
-                {([['all', 'All'], ['active', 'Active'], ['reserved', 'Reserved'], ['paused', 'Paused'], ['sold', 'Sold']]).map(([key, label]) => (
+                {LISTING_STATUS_CODES.map(key => (
                   <button key={key} type="button"
                           className={`mine-filter-option ${mineStatus === key ? 'is-active' : ''}`}
                           aria-pressed={mineStatus === key}
                           onClick={() => { setMineStatus(key); setMineFilterOpen(false) }}>
-                    <span>{label}</span>
+                    <span>{enumLabel(t, 'status', key)}</span>
                     <span className="tnum">{mineCounts[key]}</span>
                     {mineStatus === key && <i className="fas fa-check" aria-hidden="true" />}
                   </button>
@@ -3186,8 +3172,7 @@ export default function Market() {
                           onClick={() => setForm(f => ({ ...f, category: c.slug }))}
                         >
                           <i className={`fas ${c.icon || 'fa-tag'}`} aria-hidden="true" />
-                          {c.label}
-                          {c.label_zh && <span className="cat-chip__zh">{c.label_zh}</span>}
+                          {categoryName(c, lang, t)}
                         </button>
                       ))}
                     </div>
@@ -3197,8 +3182,8 @@ export default function Market() {
                     <label className="form-label fw-medium" htmlFor="new-cond">Condition</label>
                     <select id="new-cond" className="form-select" value={form.condition}
                       onChange={e => setForm(f => ({ ...f, condition: e.target.value }))}>
-                      {CONDITION_OPTIONS.map(o => (
-                        <option key={o.value} value={o.value}>{o.label} · {o.label_en}</option>
+                      {CONDITION_CODES.map(code => (
+                        <option key={code} value={code}>{enumLabel(t, 'condition', code)}</option>
                       ))}
                     </select>
                   </div>
@@ -3213,7 +3198,7 @@ export default function Market() {
                           onChange={() => setForm(f => ({ ...f, pickup_available: !f.pickup_available }))} />
                         <label className="form-check-label" htmlFor="dt-pickup">
                           <i className="fas fa-walking me-1" aria-hidden="true" />
-                          <Label en="Pickup" zh="自提" />
+                          {enumLabel(t, 'delivery', 'pickup')}
                         </label>
                       </div>
                       <div className="form-check" key="delivery">
@@ -3227,7 +3212,7 @@ export default function Market() {
                           })} />
                         <label className="form-check-label" htmlFor="dt-delivery">
                           <i className="fas fa-truck me-1" aria-hidden="true" />
-                          <Label en="Delivery" zh="配送" />
+                          {enumLabel(t, 'delivery', 'delivery')}
                         </label>
                       </div>
                     </div>

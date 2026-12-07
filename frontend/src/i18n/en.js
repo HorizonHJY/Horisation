@@ -86,6 +86,95 @@ const en = {
   },
   "fx": {
     "postAction": "post an exchange listing"
+  },
+  "common": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "save": "Save",
+    "edit": "Edit",
+    "loading": "Loading…",
+    "selectAll": "Select all",
+    "cannotUndo": "This cannot be undone.",
+    "back": "Back",
+    "done": "Done",
+    "areYouSure": "Are you sure?",
+    "dialog": "Dialog",
+    "sending": "Sending…"
+  },
+  "market": {
+    "enum": {
+      "category": {
+        "clothing": "Clothing",
+        "furniture": "Furniture",
+        "kitchen": "Kitchen",
+        "electronics": "Electronics",
+        "beauty": "Beauty"
+      },
+      "condition": {
+        "new": "Brand new",
+        "used_6m": "Used ~6 months",
+        "used_1y": "Used ~1 year",
+        "used_1y_plus": "Used 1 year+"
+      },
+      "delivery": {
+        "pickup": "Pickup",
+        "delivery": "Delivery"
+      },
+      "status": {
+        "all": "All",
+        "active": "Active",
+        "reserved": "Reserved",
+        "paused": "Paused",
+        "sold": "Sold"
+      },
+      "meetupStatus": {
+        "pending": "Pending",
+        "accepted": "Accepted",
+        "declined": "Declined",
+        "cancelled": "Cancelled",
+        "superseded": "Superseded"
+      },
+      "wantedCondition": {
+        "any": "Any condition",
+        "new": "New",
+        "used": "Used"
+      },
+      "railSlot": {
+        "hot": "Hot",
+        "fresh": "New",
+        "rotate": "Pick"
+      },
+      "reviewTag": {
+        "onTime": "On time",
+        "asDescribed": "As described",
+        "friendly": "Friendly",
+        "wellPacked": "Well packed"
+      }
+    },
+    "rail": {
+      "title": "Today's shelf",
+      "sub": "A fresh pick every day",
+      "shuffle": "Shuffle",
+      "shuffleAria": "Shuffle the rotating picks",
+      "all": "All"
+    },
+    "review": {
+      "title": "Review {name}",
+      "forListing": "({title})",
+      "star_one": "{count} star",
+      "star_other": "{count} stars",
+      "notePlaceholder": "Optional: a few words about this trade…",
+      "submit": "Submit review",
+      "submitting": "Submitting…",
+      "submitFailed": "Could not submit."
+    },
+    "meetup": {
+      "pickerTitle": "Propose a meetup time",
+      "pickerIntro": "Pick a date and time for your face-to-face meetup. The other party will see it in chat and can accept or decline.",
+      "propose": "Propose",
+      "timeLabel": "Meetup time (your local time)"
+    }
   }
 }
 export default en

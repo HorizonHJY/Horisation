@@ -5,7 +5,8 @@ import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import HandLoader from '../components/HandLoader'
 import Modal, { ConfirmDialog } from '../components/Modal'
-import MeetupTimePicker, { fmtMeetupAt, MEETUP_STATUS_LABEL, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
+import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
+import { useI18n } from '../i18n'
 import { useAuth, useNotifications } from '../App'
 import { isImeEnter } from '../lib/enterSubmit'
 
@@ -401,6 +402,7 @@ const MEETUP_ACTION_BTN = {
 }
 
 function MeetupCard({ data, me, onRespond, onCancel, onReschedule, flash, kind, meetupStatus }) {
+  const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const iAmProposer = me && data.proposed_by === me
   const iAmParticipant = me && (data.seller === me || data.buyer === me)
@@ -441,7 +443,7 @@ function MeetupCard({ data, me, onRespond, onCancel, onReschedule, flash, kind, 
         {status !== 'pending' && (
           <span className={`badge-pill ${MEETUP_STATUS_TONE[status] || ''}`}
                 style={{ marginLeft: 'auto', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em', fontSize: '.68rem' }}>
-            {MEETUP_STATUS_LABEL[status] || status}
+            {meetupStatusLabel(t, status)}
           </span>
         )}
       </div>
