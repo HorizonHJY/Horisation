@@ -478,8 +478,10 @@ function MeetupCard({ data, me, onRespond, flash, kind, meetupStatus }) {
 // ── Contact cards ─────────────────────────────────────────────────────────────
 // A phone number or address never travels through the chat as typed text.
 // The server builds a [sys:contact] card from the owner's *stored* profile
-// (the "+" menu share, or an accepted request); [sys:contact_request] is the
-// Accept / Deny ask and [sys:contact_request_update] folds a Deny into it.
+// (the "+" menu "Share my contact" — one card with phone, WeChat, address
+// and postal code, scope `all` — or an accepted request);
+// [sys:contact_request] is the Accept / Deny ask and
+// [sys:contact_request_update] folds a Deny into it.
 const CONTACT_CARD_STYLE = {
   borderRadius: 12, padding: '10px 12px', minWidth: 220, maxWidth: 320,
   background: 'var(--bg-surface)', border: '1px solid var(--border-medium)',
@@ -521,7 +523,7 @@ function ContactCard({ data, me, flash }) {
       {rows.map(r => (
         <div key={r.label} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: '.84rem', padding: '3px 0' }}>
           <i className={r.icon} style={{ width: 16, textAlign: 'center', color: 'var(--text-muted)', flexShrink: 0 }} aria-hidden="true" />
-          <span style={{ color: 'var(--text-muted)', flexShrink: 0 }}>{r.label}</span>
+          <span style={{ color: 'var(--text-muted)', flexShrink: 0, whiteSpace: 'nowrap' }}>{r.label}</span>
           {r.href
             ? <a href={r.href} style={{ color: 'var(--text-primary)', fontWeight: 600, wordBreak: 'break-all' }}>{r.value}</a>
             : <span style={{ fontWeight: 600, wordBreak: 'break-all' }}>{r.value}</span>}
@@ -1239,36 +1241,105 @@ export default function Friends() {
     setChatHistory(h => h.some(m => m.id === msg.id) ? h : [...h, msg])
   }
 
-  // The "+" menu shares what the profile already knows — as a [sys:contact]
-  // card the server fills from my stored fields, never as typed text. The
+  // "Share my contact" sends ONE [sys:contact] card with everything the
+  // profile has — phone, WeChat, address lines, postal code — filled by the
+  // server from my stored fields (scope `all`), never from typed text. The
   // profile check here is only a friendlier error; the server checks too.
-  const shareCard = async (scope) => {
+  const shareContact = async () => {
     if (!activeChat) return
-    const have = scope === 'address'
-      ? (user?.address || '').trim()
-      : (user?.phone || '').trim() || (user?.wechat || '').trim()
+    const have = ['phone', 'wechat', 'address', 'address2', 'postal_code']
+      .some(k => (user?.[k] || '').trim())
     if (!have) {
-      flash(scope === 'address' ? 'Add your address in Profile first.' : 'Add your phone or WeChat in Profile first.', 'danger')
+      flash('Add your phone, WeChat or address in Profile first.', 'danger')
       return
     }
     const to = activeChat.username
-    const d  = await api.post(`/api/friends/${encodeURIComponent(to)}/contact/share`, { scope })
+    const d  = await api.post(`/api/friends/${encodeURIComponent(to)}/contact/share`, { scope: 'all' })
     if (d.ok) mergeCard(to, d.card)
     else flash(d.error || 'Could not share.', 'danger')
   }
 
-  // "Ask contact": with a friend it is a real request card (Accept / Deny);
-  // contact requests are a friends feature, so with anyone else the ask is a
-  // plain question. Already-answered states short-circuit to what they mean.
+  // What this chat already knows about the partner's contact, read off the
+  // loaded history. The latest [sys:contact] card they sent wins; a request
+  // of mine counts as pending until a contact card or a declined update
+  // answers it. Both drive "Ask contact" and the bar above the messages.
+  const partnerContactState = (() => {
+    const partner = activeChat?.username
+    const me      = user?.username
+    if (!partner) return { card: null, pendingRequest: null }
+    const answered = new Set()
+    let card = null, pendingRequest = null
+    for (const m of chatHistory) {
+      const sys = parseSystemMessage(m.content)
+      if (!sys) continue
+      if (sys.kind === 'contact' && sys.data?.owner === partner) card = m
+      if (sys.kind === 'contact' && sys.data?.request_id) answered.add(sys.data.request_id)
+      if (sys.kind === 'contact_request_update' && sys.data?.request_id) answered.add(sys.data.request_id)
+    }
+    for (let i = chatHistory.length - 1; i >= 0; i--) {
+      const sys = parseSystemMessage(chatHistory[i].content)
+      if (sys?.kind === 'contact_request' && sys.data?.from_user === me && !answered.has(sys.data.request_id)) {
+        pendingRequest = chatHistory[i]; break
+      }
+    }
+    return { card, pendingRequest }
+  })()
+
+  // Scroll a message into view and pulse it, so "open that card" lands the
+  // reader on the card rather than only on a sheet.
+  const [highlightId, setHighlightId] = useState(null)
+  const highlightTimer = useRef(null)
+  useEffect(() => () => { if (highlightTimer.current) clearTimeout(highlightTimer.current) }, [])
+  const scrollToMessage = (msgId) => {
+    const el = document.getElementById(`fr-msg-${msgId}`)
+    if (!el) return false
+    stickToBottom.current = false
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    setHighlightId(msgId)
+    if (highlightTimer.current) clearTimeout(highlightTimer.current)
+    highlightTimer.current = setTimeout(() => setHighlightId(null), 1800)
+    return true
+  }
+
+  // Open the partner's contact as a sheet. A card in the chat is the source
+  // of truth when there is one (it is server-authored and already here);
+  // otherwise an approved request lets us fetch it.
+  const openPartnerContact = async ({ scroll = true } = {}) => {
+    if (!activeChat) return
+    const { card } = partnerContactState
+    if (card) {
+      const sys = parseSystemMessage(card.content)
+      if (scroll) scrollToMessage(card.id)
+      setContactModal({
+        name: sys.data.owner_name || activeChat.display_name,
+        ...(sys.data.fields || {}),
+        shared_at: card.created_at,
+      })
+      return
+    }
+    if (contactStatusMap[activeChat.username] === 'approved') { showContact(activeChat); return }
+    flash('No contact from them yet.', 'info')
+  }
+
+  // "Ask contact" is context-aware. If they already shared a card, open it;
+  // if my request is pending, show that card instead of asking again; if
+  // access is approved, open the contact. Only with nothing in hand does it
+  // send a [sys:contact_request] (friends) or a plain question (anyone else).
   const askContact = () => {
     if (!activeChat) return
+    const { card, pendingRequest } = partnerContactState
+    if (card) { openPartnerContact(); return }
+    const st = contactStatusMap[activeChat.username]
+    if (pendingRequest || st === 'pending') {
+      if (pendingRequest) scrollToMessage(pendingRequest.id)
+      flash('Already asked — waiting for their answer.', 'info')
+      return
+    }
+    if (st === 'approved') { showContact(activeChat); return }
     if (!isFriend(activeChat.username)) {
       sendText('Could you share your phone or WeChat? It\'ll help us arrange the meetup 🙏')
       return
     }
-    const st = contactStatusMap[activeChat.username]
-    if (st === 'approved') { showContact(activeChat); return }
-    if (st === 'pending')  { flash('Already asked — waiting for their answer.', 'info'); return }
     requestContact(activeChat.username)
   }
 
@@ -1491,7 +1562,8 @@ export default function Friends() {
       if (st === 'approved') items.push({ label: 'View contact', icon: 'fa-id-card', onClick: () => showContact(p) })
       else if (st === 'pending') items.push({ section: 'Contact requested waiting' })
       else if (st === 'hidden') items.push({ section: 'Contact hidden' })
-      else items.push({ label: 'Request contact', icon: 'fa-address-card', onClick: () => requestContact(p.username) })
+      else items.push({ label: 'Request contact', icon: 'fa-address-card',
+                        onClick: () => inChat ? askContact() : requestContact(p.username) })
       if (sharedReq) {
         items.push({ section: 'Sharing' })
         items.push({ label: `Stop sharing my contact with ${p.display_name}`, icon: 'fa-eye-slash',
@@ -1546,6 +1618,12 @@ export default function Friends() {
                 <button type="button" className="btn-close" aria-label="Close" onClick={() => setContactModal(null)} />
               </div>
               <div className="modal-body px-3 py-2">
+                {contactModal.shared_at && (
+                  <div className="fr-sub pt-2">
+                    <i className="fas fa-id-card me-1" aria-hidden="true" />
+                    Shared in this chat · {cstDateLabel(contactModal.shared_at)}
+                  </div>
+                )}
                 {[
                   { icon: 'fas fa-phone',          label: 'Phone',   value: contactModal.phone },
                   { icon: 'fab fa-weixin',          label: 'WeChat',  value: contactModal.wechat },
@@ -1903,7 +1981,7 @@ export default function Friends() {
                 </div>
                 {isFriend(activeChat.username) && (
                   <ContactChip status={contactStatusMap[activeChat.username]}
-                               onView={() => showContact(activeChat)} onRequest={() => requestContact(activeChat.username)} />
+                               onView={() => showContact(activeChat)} onRequest={askContact} />
                 )}
                 <RowMenu label={`More for ${activeChat.display_name}`} items={personMenu(activeChat, { inChat: true })} />
                 {/* Desktop-only close: on phone the pane IS the screen so the
@@ -1982,6 +2060,28 @@ export default function Friends() {
                 )
               })()}
 
+              {/* Compact "contact available" bar: only when the partner's contact
+                  is in hand (a card they sent, or approved access). Sits above
+                  the list in normal flow so it never covers a message, and is
+                  not rendered at all otherwise. */}
+              {(partnerContactState.card || contactStatusMap[activeChat.username] === 'approved') && (() => {
+                const sys  = partnerContactState.card ? parseSystemMessage(partnerContactState.card.content) : null
+                const rows = sys ? contactRows(sys.data.fields) : []
+                const what = rows.length ? rows.map(r => r.label).join(' · ') : 'View details'
+                return (
+                  <button type="button" className="fr-contact-bar"
+                          onClick={() => openPartnerContact()}
+                          aria-label={`${activeChat.display_name}'s contact is available. Open contact card`}>
+                    <i className="fas fa-id-card" aria-hidden="true" />
+                    <span className="fr-contact-bar__text">
+                      <span className="fr-contact-bar__name"><strong>{activeChat.display_name}</strong>’s contact</span>
+                      <span className="fr-contact-bar__what">{what}</span>
+                    </span>
+                    <span className="fr-contact-bar__cta">View<i className="fas fa-chevron-right" aria-hidden="true" /></span>
+                  </button>
+                )
+              })()}
+
               <div className="fr-msgs" ref={msgsRef} onScroll={onMsgsScroll}>
                 {chatHistory.length === 0 && (
                   <div className="fr-empty my-auto"><p>No messages yet. Say hello!</p></div>
@@ -2029,7 +2129,8 @@ export default function Friends() {
                                    : state === 'failed'  ? ' is-failed'
                                    : ''
                     items.push(
-                      <div key={m.id} className={`fr-msg${isMe ? ' is-me' : ''}${stateCls}${isCard ? ' fr-msg--card' : ''}`}
+                      <div key={m.id} id={`fr-msg-${m.id}`}
+                           className={`fr-msg${isMe ? ' is-me' : ''}${stateCls}${isCard ? ' fr-msg--card' : ''}${highlightId === m.id ? ' is-flash' : ''}`}
                            style={isCard ? { padding: 0 } : undefined}>
                         {renderMessageContent(m.content, isMe, navigate,
                           { me: user.username, partner: activeChat?.username, sendText, flash, onMeetupRespond, meetupStatus,
@@ -2149,19 +2250,14 @@ export default function Friends() {
                       <span>Meetup</span>
                     </button>
                     <button type="button" className="fr-plus-menu__item" role="menuitem"
-                            onClick={() => { setChatMenuOpen(false); shareCard('address') }}>
-                      <span className="fr-plus-menu__icon"><i className="fas fa-location-dot" aria-hidden="true" /></span>
-                      <span>Address</span>
-                    </button>
-                    <button type="button" className="fr-plus-menu__item" role="menuitem"
-                            onClick={() => { setChatMenuOpen(false); shareCard('contact') }}>
+                            onClick={() => { setChatMenuOpen(false); shareContact() }}>
                       <span className="fr-plus-menu__icon"><i className="fas fa-id-card" aria-hidden="true" /></span>
-                      <span>My contact</span>
+                      <span>Share my contact</span>
                     </button>
                     <button type="button" className="fr-plus-menu__item" role="menuitem"
                             onClick={() => { setChatMenuOpen(false); askContact() }}>
                       <span className="fr-plus-menu__icon"><i className="fas fa-address-card" aria-hidden="true" /></span>
-                      <span>Ask contact</span>
+                      <span>{partnerContactState.card || contactStatusMap[activeChat.username] === 'approved' ? 'Their contact' : 'Ask contact'}</span>
                     </button>
                   </div>
                 </div>

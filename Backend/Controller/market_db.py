@@ -2382,12 +2382,16 @@ def revoke_contact_access(req_id: int, to_user: str) -> bool:
 # the `[sys:` prefix from clients; this module and friends_socket are the only
 # writers.
 
-# The "+" menu offers two shares: the ways to reach me, and where I live.
-# Each is its own scope so sharing an address never drags the phone along.
+# The "+" menu has one share — "Share my contact" — which sends everything
+# the profile has in a single card (scope `all`, the default). The narrower
+# `contact` (ways to reach me) and `address` (where I live) scopes stay valid
+# for callers that want to send one without the other.
 CONTACT_CARD_SCOPES = {
+    'all':     ('phone', 'wechat', 'address', 'address2', 'postal_code'),
     'contact': ('phone', 'wechat'),
     'address': ('address', 'address2', 'postal_code'),
 }
+DEFAULT_CONTACT_CARD_SCOPE = 'all'
 
 
 def build_contact_card(owner: str, fields=None, request_id: Optional[int] = None) -> dict:

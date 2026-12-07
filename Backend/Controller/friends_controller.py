@@ -225,11 +225,13 @@ def request_contact(username):
 def share_contact(username):
     """Put MY contact into the chat with <username> as a `[sys:contact]` card.
 
-    The body names a scope — `contact` (phone, WeChat) or `address` — and the
-    server fills the card from the caller's own profile. Nothing the client
-    sends is written into the card: whoever is logged in can only ever share
-    themselves, and only the scope they picked. Works for any chat partner,
-    friend or not (a buyer sharing a pick-up address is the common case).
+    The body may name a scope — `all` (default: phone, WeChat, address lines
+    and postal code, whatever is on file), `contact` (phone, WeChat) or
+    `address` — and the server fills the card from the caller's own profile.
+    Nothing the client sends is written into the card: whoever is logged in
+    can only ever share themselves, and only the scope they picked. Works for
+    any chat partner, friend or not (a buyer sharing a pick-up address is the
+    common case).
 
     A share is a message, not a grant: the partner's "View contact" access is
     unchanged, and their pending request (if any) stays pending for an
@@ -241,14 +243,15 @@ def share_contact(username):
     if not market_db.db_get_user(username):
         return jsonify({'ok': False, 'error': 'User not found'}), 404
     body   = request.get_json(silent=True) or {}
-    scope  = body.get('scope', 'contact')
+    scope  = body.get('scope', market_db.DEFAULT_CONTACT_CARD_SCOPE)
     fields = market_db.CONTACT_CARD_SCOPES.get(scope) if isinstance(scope, str) else None
     if not fields:
-        return jsonify({'ok': False, 'error': 'scope must be contact or address'}), 400
+        return jsonify({'ok': False, 'error': 'scope must be all, contact or address'}), 400
 
     payload = market_db.build_contact_card(me, fields)
     if not payload['fields']:
         hint = 'Add your address in Profile first.' if scope == 'address' \
+               else 'Add your phone, WeChat or address in Profile first.' if scope == 'all' \
                else 'Add your phone or WeChat in Profile first.'
         return jsonify({'ok': False, 'error': hint, 'code': 'NO_CONTACT'}), 400
     payload['scope'] = scope

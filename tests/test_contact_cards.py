@@ -122,9 +122,10 @@ class ContactCardsTest(unittest.TestCase):
             if username:
                 s['session_token'] = username
 
-    def share(self, me, to, scope):
+    def share(self, me, to, scope=None):
         self.as_user(me)
-        return self.client.post(f'/api/friends/{to}/contact/share', json={'scope': scope})
+        body = {} if scope is None else {'scope': scope}
+        return self.client.post(f'/api/friends/{to}/contact/share', json=body)
 
     def contact_status(self, viewer, owner):
         self.as_user(viewer)
@@ -173,6 +174,37 @@ class ContactCardsTest(unittest.TestCase):
         self.assertEqual(r.status_code, 201)
         self.assertEqual(self.sock.cards[-1]['payload']['fields'],
                          {'address': '123 Test St', 'address2': 'Apt 4', 'postal_code': '00123'})
+
+    def test_share_my_contact_is_one_combined_card(self):
+        # The "+" menu's single "Share my contact" sends everything on file in
+        # ONE card: phone, WeChat, address lines and postal code. `all` is the
+        # default scope, so a body with no scope means the same thing.
+        self.assertEqual(db.CONTACT_CARD_SCOPES['all'], ('phone', 'wechat', 'address', 'address2', 'postal_code'))
+        for scope in ('all', None):
+            r = self.share('owner', 'friend', scope)
+            self.assertEqual(r.status_code, 201, scope)
+            card = self.sock.cards[-1]
+            self.assertEqual((card['sender'], card['to_user'], card['kind']), ('owner', 'friend', 'contact'))
+            self.assertEqual(card['payload']['owner'], 'owner')
+            self.assertEqual(card['payload']['fields'], self.contact)
+            self.assertEqual(card['payload']['scope'], 'all')
+            self.assertNotIn('request_id', card['payload'])
+        # Two shares, two cards — each one a single message, not one per field.
+        self.assertEqual(len(self.history('owner', 'friend')), 2)
+        self.assertTrue(all(c.startswith('[sys:contact]') for c in self.history('owner', 'friend')))
+        # The card says whatever the owner has, nothing more: a phone-only
+        # profile yields a phone-only card.
+        self.assertEqual(self.share('friend', 'owner', 'all').status_code, 201)
+        self.assertEqual(self.sock.cards[-1]['payload']['fields'], {'phone': '555-0200'})
+        # Nothing on file at all: no card, a hint that names every option.
+        r = self.share('stranger', 'owner', 'all')
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.get_json()['code'], 'NO_CONTACT')
+        self.assertIn('address', r.get_json()['error'])
+        self.assertEqual(len(self.sock.cards), 3)
+        # Still a message, never a grant.
+        self.assertFalse(db.has_contact_access('friend', 'owner'))
+        self.assertEqual(self.contact_status('friend', 'owner'), 403)
 
     def test_share_never_leaks_someone_else_and_never_grants_access(self):
         # A stranger "sharing" with the owner shares the stranger (who has nothing) — never the owner.
@@ -268,6 +300,27 @@ class ContactCardsTest(unittest.TestCase):
         self.assertEqual(self.contact_status('friend', 'owner'), 403)
         # Declined: the friend may ask again later.
         self.assertEqual(self.request(), req_id + 1)
+
+    def test_ask_again_while_pending_or_approved_sends_no_second_card(self):
+        # The client opens the existing card instead of asking twice; should it
+        # still call the endpoint, the server refuses and writes nothing.
+        req_id = self.request()
+        self.as_user('friend')
+        r = self.client.post('/api/friends/owner/contact/request')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('already', r.get_json()['error'].lower())
+        self.assertEqual([c['kind'] for c in self.sock.cards], ['contact_request'])
+        self.assertEqual(len(self.history('friend', 'owner')), 1)
+        self.assertEqual([x['id'] for x in db.get_contact_requests_sent('friend')], [req_id])
+        # Approved: the answer is already in the chat as the contact card;
+        # asking again adds nothing.
+        self.as_user('owner')
+        self.assertEqual(self.client.put(f'/api/friends/contact/requests/{req_id}', json={'action': 'approve'}).status_code, 200)
+        self.as_user('friend')
+        self.assertEqual(self.client.post('/api/friends/owner/contact/request').status_code, 400)
+        self.assertEqual([c['kind'] for c in self.sock.cards], ['contact_request', 'contact'])
+        self.assertEqual(len(self.history('friend', 'owner')), 2)
+        self.assertEqual(len(db.get_contact_requests_sent('friend')), 1)
 
     def test_only_the_asked_person_can_answer(self):
         req_id = self.request()
