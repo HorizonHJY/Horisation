@@ -16,6 +16,32 @@ market_bp = Blueprint('market', __name__, url_prefix='/api/market')
 MAX_IMAGES         = 3
 
 
+def _err(code, message, http_status=400, **params):
+    """One shape for every failed response: `code` is the machine-readable
+    key a bilingual client translates (errors.<code> in the frontend
+    dictionary), `error` stays the English sentence older clients print, and
+    `params` carries whatever the translated sentence interpolates."""
+    body = {'ok': False, 'code': code, 'error': message}
+    if params:
+        body['params'] = params
+    return jsonify(body), http_status
+
+
+class _FieldError(ValueError):
+    """A validation failure that knows its error code. str() is still the
+    English sentence so existing callers that only read the message work."""
+    def __init__(self, code, message, **params):
+        super().__init__(message)
+        self.code = code
+        self.params = params
+
+
+def _field_err(exc):
+    """Response for a ValueError raised by _validate_listing_fields."""
+    code = getattr(exc, 'code', 'INVALID_FIELDS')
+    return _err(code, str(exc), 400, **getattr(exc, 'params', {}))
+
+
 def _validate_listing_fields(data, *, partial=False):
     """Normalize create/edit fields together; raise ValueError for bad input."""
     import math
@@ -24,10 +50,10 @@ def _validate_listing_fields(data, *, partial=False):
         if not partial or key in data:
             value = data.get(key)
             if not isinstance(value, str) or not value.strip():
-                raise ValueError(f'{key.capitalize()} is required.')
+                raise _FieldError(f'{key.upper()}_REQUIRED', f'{key.capitalize()} is required.')
             value = value.strip()
             if key == 'title' and len(value) > 100:
-                raise ValueError('Title must be at most 100 characters.')
+                raise _FieldError('TITLE_TOO_LONG', 'Title must be at most 100 characters.', max=100)
             fields[key] = value
     for key, label in (('price', 'Price'), ('original_price', 'Original price'),
                        ('delivery_fee', 'Delivery fee')):
@@ -37,30 +63,32 @@ def _validate_listing_fields(data, *, partial=False):
         if key != 'price' and (raw is None or raw == ''):
             fields[key] = None
             continue
+        code = f'{key.upper()}_INVALID'
         try:
             value = float(raw)
         except (TypeError, ValueError, OverflowError):
-            raise ValueError(f'{label} must be a number.')
+            raise _FieldError(code, f'{label} must be a number.')
         if isinstance(raw, bool) or not math.isfinite(value):
-            raise ValueError(f'{label} must be a finite number.')
+            raise _FieldError(code, f'{label} must be a finite number.')
         if value < 0:
-            raise ValueError(f'{label} cannot be negative.')
+            raise _FieldError(code, f'{label} cannot be negative.')
         fields[key] = value
     if not partial or 'category' in data:
         category = data.get('category', 'other')
         if not isinstance(category, str) or not market_db.category_slug_valid(category.strip()):
-            raise ValueError('Invalid category.')
+            raise _FieldError('INVALID_CATEGORY', 'Invalid category.')
         fields['category'] = category.strip()
     if 'status' in data:
         if data['status'] not in ('active', 'reserved', 'paused', 'sold', 'removed'):
-            raise ValueError('Invalid status.')
+            raise _FieldError('INVALID_STATUS', 'Invalid status.')
         # Status changes must go through the dedicated transition endpoints.
         if partial or data['status'] != 'active':
-            raise ValueError('Use the listing status action to change status.')
+            raise _FieldError('STATUS_VIA_ACTION', 'Use the listing status action to change status.')
     return fields
 
 
-_validate_image = r2_manager.validate_image
+_validate_image = r2_manager.validate_image   # sublets still read the bare message
+_check_image    = r2_manager.check_image
 
 # ── Categories ───────────────────────────────────────────────────────────────
 
@@ -89,13 +117,12 @@ def create_category():
     active   = bool(data.get('active', True))
     icon     = data.get('icon', 'fa-tag').strip() or 'fa-tag'
     if not slug or not label:
-        return jsonify({'ok': False, 'error': 'slug and label are required.'}), 400
+        return _err('SLUG_LABEL_REQUIRED', 'slug and label are required.')
     # Both languages are required so a Chinese-mode member never sees an
     # English-only category. Rows created before this rule keep working:
     # the client falls back to `label` when `label_zh` is empty.
     if not label_zh:
-        return jsonify({'ok': False, 'code': 'LABEL_ZH_REQUIRED',
-                        'error': 'label_zh (Chinese name) is required.'}), 400
+        return _err('LABEL_ZH_REQUIRED', 'label_zh (Chinese name) is required.')
     cat = market_db.upsert_category(slug, label, order, active, icon, label_zh)
     return jsonify({'ok': True, 'category': cat}), 201
 
@@ -110,10 +137,9 @@ def update_category(slug):
     active   = bool(data.get('active', True))
     icon     = data.get('icon', 'fa-tag').strip() or 'fa-tag'
     if not label:
-        return jsonify({'ok': False, 'error': 'label is required.'}), 400
+        return _err('LABEL_REQUIRED', 'label is required.')
     if not label_zh:
-        return jsonify({'ok': False, 'code': 'LABEL_ZH_REQUIRED',
-                        'error': 'label_zh (Chinese name) is required.'}), 400
+        return _err('LABEL_ZH_REQUIRED', 'label_zh (Chinese name) is required.')
     cat = market_db.upsert_category(slug, label, order, active, icon, label_zh)
     return jsonify({'ok': True, 'category': cat})
 
@@ -123,7 +149,7 @@ def update_category(slug):
 def delete_category_route(slug):
     ok = market_db.delete_category(slug)
     if not ok:
-        return jsonify({'ok': False, 'error': 'Category not found.'}), 404
+        return _err('CATEGORY_NOT_FOUND', 'Category not found.', 404)
     return jsonify({'ok': True})
 
 
@@ -181,7 +207,7 @@ def create_listing():
     try:
         fields = _validate_listing_fields(request.form)
     except ValueError as exc:
-        return jsonify({'ok': False, 'error': str(exc)}), 400
+        return _field_err(exc)
     title, description = fields['title'], fields['description']
     category, price = fields['category'], fields['price']
     original_price = fields.get('original_price')
@@ -206,14 +232,15 @@ def create_listing():
 
     files = request.files.getlist('images')
     if len(files) > MAX_IMAGES:
-        return jsonify({'ok': False, 'error': f'Maximum {MAX_IMAGES} images allowed.'}), 400
+        return _err('TOO_MANY_IMAGES', f'Maximum {MAX_IMAGES} images allowed.', max=MAX_IMAGES)
 
     # Validate all images before uploading anything
     for f in files:
         if f and f.filename:
-            err = _validate_image(f)
-            if err:
-                return jsonify({'ok': False, 'error': err}), 400
+            problem = _check_image(f)
+            if problem:
+                code, message, params = problem
+                return _err(code, message, 400, **params)
 
     # Create listing row
     condition = request.form.get('condition', 'new').strip()
@@ -243,7 +270,7 @@ def create_listing():
         for key in uploaded_keys:
             r2_manager.delete_image(key)
         market_db.delete_listing(listing_id, seller)
-        return jsonify({'ok': False, 'error': f'Image upload failed: {str(e)}'}), 500
+        return _err('IMAGE_UPLOAD_FAILED', f'Image upload failed: {str(e)}', 500)
 
     listing = market_db.get_listing(listing_id)
 
@@ -376,7 +403,7 @@ def get_listing(listing_id):
     """
     listing = market_db.get_listing(listing_id)
     if not listing:
-        return jsonify({'ok': False, 'error': 'Listing not found.'}), 404
+        return _err('LISTING_NOT_FOUND', 'Listing not found.', 404)
     listing = _redact_reserved_for(listing,
                                    request.current_user['username'] if request.current_user else None)
     if listing['status'] == 'paused':
@@ -409,12 +436,12 @@ def update_listing(listing_id):
     try:
         fields = _validate_listing_fields(data, partial=True)
     except ValueError as exc:
-        return jsonify({'ok': False, 'error': str(exc)}), 400
+        return _field_err(exc)
 
     if 'condition' in data:
         cond = str(data['condition']).strip()
         if cond not in ('new', 'used_6m', 'used_1y', 'used_1y_plus'):
-            return jsonify({'ok': False, 'error': 'Invalid condition.'}), 400
+            return _err('INVALID_CONDITION', 'Invalid condition.')
         fields['condition'] = cond
     if 'delivery_type' in data:
         dt = str(data['delivery_type']).strip()
@@ -427,7 +454,7 @@ def update_listing(listing_id):
 
     ok = market_db.update_listing(listing_id, seller, **fields)
     if not ok:
-        return jsonify({'ok': False, 'error': 'Listing not found or permission denied.'}), 404
+        return _err('LISTING_NOT_FOUND', 'Listing not found or permission denied.', 404)
 
     listing = market_db.get_listing(listing_id)
     return jsonify({'ok': True, 'listing': listing})
@@ -440,23 +467,23 @@ def update_listing(listing_id):
 def delete_listing(listing_id):
     me       = request.current_user['username']
     is_admin = user_manager.check_permission(me, 'admin')
-    ok, err, status = _delete_one(listing_id, me, allow_any=is_admin)
+    ok, err, status, code = _delete_one(listing_id, me, allow_any=is_admin)
     if not ok:
-        return jsonify({'ok': False, 'error': err}), status
+        return _err(code, err, status)
     return jsonify({'ok': True})
 
 
 def _delete_one(listing_id: str, me: str, allow_any: bool = False):
-    """Delete one listing and its R2 images. Returns (ok, error, http_status).
+    """Delete one listing and its R2 images. Returns (ok, error, http_status, code).
     Shared by the single DELETE route and the bulk endpoint so the ownership
     rule lives in one place."""
     r2_keys = market_db.delete_listing(listing_id, me, allow_any=allow_any)
     if r2_keys is None:
-        return False, 'Listing not found or permission denied.', 404
+        return False, 'Listing not found or permission denied.', 404, 'LISTING_NOT_FOUND'
     # Remove images from R2 (best-effort)
     for key in r2_keys:
         r2_manager.delete_image(key)
-    return True, None, 200
+    return True, None, 200, None
 
 
 # ── Mark as sold (seller only) ────────────────────────────────────────────────
@@ -475,10 +502,10 @@ def mark_sold(listing_id):
     seller = request.current_user['username']
     before = market_db.get_listing(listing_id)
     if not before or before['seller_username'] != seller:
-        return jsonify({'ok': False, 'error': 'Listing not found or permission denied.'}), 404
+        return _err('LISTING_NOT_FOUND', 'Listing not found or permission denied.', 404)
     ok = market_db.mark_sold(listing_id, seller)
     if not ok:
-        return jsonify({'ok': False, 'error': 'Only active or reserved listings can be marked sold.'}), 400
+        return _err('SOLD_NOT_ALLOWED', 'Only active or reserved listings can be marked sold.')
 
     body = request.get_json(silent=True) or {}
     if 'buyer' in body:
@@ -516,9 +543,9 @@ def list_candidate_buyers(listing_id):
     me = request.current_user['username']
     listing = market_db.get_listing(listing_id)
     if not listing:
-        return jsonify({'ok': False, 'error': 'Listing not found.'}), 404
+        return _err('LISTING_NOT_FOUND', 'Listing not found.', 404)
     if listing['seller_username'] != me:
-        return jsonify({'ok': False, 'error': 'Only the seller can view this.'}), 403
+        return _err('SELLER_ONLY', 'Only the seller can view this.', 403)
     buyers = market_db.get_candidate_buyers(me, listing_id)
     # The person the item is held for leads the list so the picker can
     # preselect them even when they never DM'd about this exact listing.
@@ -543,20 +570,20 @@ def post_deal_review(deal_id):
     try:
         rating = int(body.get('rating'))
     except (TypeError, ValueError):
-        return jsonify({'ok': False, 'error': 'rating must be an integer 1–5.'}), 400
+        return _err('RATING_INVALID', 'rating must be an integer 1–5.')
     tags = body.get('tags') or []
     note = body.get('note') or ''
     review, err = market_db.post_review(deal_id, me, rating, tags, note)
     if err == 'not_found':
-        return jsonify({'ok': False, 'error': 'Deal not found.'}), 404
+        return _err('DEAL_NOT_FOUND', 'Deal not found.', 404)
     if err == 'not_party':
-        return jsonify({'ok': False, 'error': 'Only the buyer or seller can review.'}), 403
+        return _err('NOT_DEAL_PARTY', 'Only the buyer or seller can review.', 403)
     if err == 'duplicate':
-        return jsonify({'ok': False, 'error': 'You have already reviewed this deal.'}), 409
+        return _err('ALREADY_REVIEWED', 'You have already reviewed this deal.', 409)
     if err == 'bad_rating':
-        return jsonify({'ok': False, 'error': 'Rating must be between 1 and 5.'}), 400
+        return _err('RATING_RANGE', 'Rating must be between 1 and 5.')
     if err == 'bad_tag':
-        return jsonify({'ok': False, 'error': 'One of the tags is not allowed.'}), 400
+        return _err('BAD_TAG', 'One of the tags is not allowed.')
     # Settle XP only for reviews that are now visible (both sides submitted or
     # blind window passed). award_review_xp is idempotent via UNIQUE index so
     # the loop is safe on retries.
@@ -583,7 +610,7 @@ def restore_listing(listing_id):
     seller = request.current_user['username']
     ok     = market_db.restore_listing(listing_id, seller)
     if not ok:
-        return jsonify({'ok': False, 'error': 'Listing not found, not sold, or permission denied.'}), 404
+        return _err('RESTORE_NOT_ALLOWED', 'Listing not found, not sold, or permission denied.', 404)
     listing = market_db.get_listing(listing_id)
     return jsonify({'ok': True, 'listing': listing})
 
@@ -595,38 +622,39 @@ def restore_listing(listing_id):
 
 def _pause_one(listing_id: str, seller: str):
     """active -> paused for the seller's own listing.
-    Returns (listing_or_None, error, http_status). Reserved is deliberately not
-    pausable: release the reservation first so the would-be buyer is told."""
+    Returns (listing_or_None, error, http_status, code). Reserved is
+    deliberately not pausable: release the reservation first so the would-be
+    buyer is told."""
     listing = market_db.get_listing(listing_id)
     if not listing or listing['seller_username'] != seller:
-        return None, 'Listing not found or permission denied.', 404
+        return None, 'Listing not found or permission denied.', 404, 'LISTING_NOT_FOUND'
     if listing['status'] != 'active':
-        return None, 'Only active listings can be paused.', 400
+        return None, 'Only active listings can be paused.', 400, 'PAUSE_NOT_ALLOWED'
     if not market_db.pause_listing(listing_id, seller):
-        return None, 'Could not pause the listing.', 400
-    return market_db.get_listing(listing_id), None, 200
+        return None, 'Could not pause the listing.', 400, 'PAUSE_FAILED'
+    return market_db.get_listing(listing_id), None, 200, None
 
 
 def _unpause_one(listing_id: str, seller: str):
     """paused -> active for the seller's own listing.
-    Returns (listing_or_None, error, http_status)."""
+    Returns (listing_or_None, error, http_status, code)."""
     listing = market_db.get_listing(listing_id)
     if not listing or listing['seller_username'] != seller:
-        return None, 'Listing not found or permission denied.', 404
+        return None, 'Listing not found or permission denied.', 404, 'LISTING_NOT_FOUND'
     if listing['status'] != 'paused':
-        return None, 'Listing is not paused.', 400
+        return None, 'Listing is not paused.', 400, 'NOT_PAUSED'
     if not market_db.unpause_listing(listing_id, seller):
-        return None, 'Could not relist the listing.', 400
-    return market_db.get_listing(listing_id), None, 200
+        return None, 'Could not relist the listing.', 400, 'RELIST_FAILED'
+    return market_db.get_listing(listing_id), None, 200, None
 
 
 @market_bp.route('/listings/<listing_id>/pause', methods=['POST'])
 @login_required
 def pause_listing_route(listing_id):
     seller = request.current_user['username']
-    listing, err, status = _pause_one(listing_id, seller)
+    listing, err, status, code = _pause_one(listing_id, seller)
     if err:
-        return jsonify({'ok': False, 'error': err}), status
+        return _err(code, err, status)
     return jsonify({'ok': True, 'listing': listing})
 
 
@@ -634,9 +662,9 @@ def pause_listing_route(listing_id):
 @login_required
 def unpause_listing_route(listing_id):
     seller = request.current_user['username']
-    listing, err, status = _unpause_one(listing_id, seller)
+    listing, err, status, code = _unpause_one(listing_id, seller)
     if err:
-        return jsonify({'ok': False, 'error': err}), status
+        return _err(code, err, status)
     return jsonify({'ok': True, 'listing': listing})
 
 
@@ -659,13 +687,14 @@ def bulk_listings_route():
     action = body.get('action')
     ids    = body.get('ids')
     if action not in _BULK_ACTIONS:
-        return jsonify({'ok': False, 'error': f'action must be one of {", ".join(_BULK_ACTIONS)}.'}), 400
+        return _err('BULK_ACTION_INVALID', f'action must be one of {", ".join(_BULK_ACTIONS)}.',
+                    actions=', '.join(_BULK_ACTIONS))
     if not isinstance(ids, list) or not ids:
-        return jsonify({'ok': False, 'error': 'ids must be a non-empty list.'}), 400
+        return _err('BULK_IDS_REQUIRED', 'ids must be a non-empty list.')
     if len(ids) > BULK_MAX_IDS:
-        return jsonify({'ok': False, 'error': f'At most {BULK_MAX_IDS} ids per request.'}), 400
+        return _err('BULK_TOO_MANY', f'At most {BULK_MAX_IDS} ids per request.', max=BULK_MAX_IDS)
     if not all(isinstance(i, str) and i for i in ids):
-        return jsonify({'ok': False, 'error': 'ids must be strings.'}), 400
+        return _err('BULK_IDS_TYPE', 'ids must be strings.')
 
     done, skipped, listings = [], [], []
     seen = set()
@@ -676,11 +705,11 @@ def bulk_listings_route():
         if action == 'delete':
             # Bulk delete is the seller's own shelf only — no admin override
             # here, so a mis-click can't wipe somebody else's items.
-            ok, err, _ = _delete_one(lid, me, allow_any=False)
+            ok, err, _, code = _delete_one(lid, me, allow_any=False)
             listing = None
         else:
             fn = _pause_one if action == 'pause' else _unpause_one
-            listing, err, _ = fn(lid, me)
+            listing, err, _, code = fn(lid, me)
             ok = err is None
         if ok:
             done.append(lid)
@@ -692,7 +721,7 @@ def bulk_listings_route():
             # is reported as not_found, never as its real status.
             row = market_db.get_listing(lid)
             st  = row['status'] if row and row['seller_username'] == me else 'not_found'
-            skipped.append({'id': lid, 'reason': err, 'status': st})
+            skipped.append({'id': lid, 'reason': err, 'status': st, 'code': code})
     # `ok` is the list of ids that went through (per the agreed contract);
     # `done` is the same list under a name that can't be mistaken for a flag.
     return jsonify({'ok': done, 'done': done, 'skipped': skipped, 'listings': listings})
@@ -742,10 +771,10 @@ def listing_funnel(listing_id):
     """
     listing = market_db.get_listing(listing_id)
     if not listing:
-        return jsonify({'ok': False, 'error': 'Listing not found.'}), 404
+        return _err('LISTING_NOT_FOUND', 'Listing not found.', 404)
     user = request.current_user
     if listing['seller_username'] != user['username'] and user.get('role') not in {'admin', 'horizon'}:
-        return jsonify({'ok': False, 'error': 'Forbidden.'}), 403
+        return _err('FORBIDDEN', 'Forbidden.', 403)
     return jsonify({'ok': True, **market_db.get_funnel(listing_id)})
 
 
@@ -770,9 +799,9 @@ def send_interest_route(listing_id):
     me      = request.current_user['username']
     listing = market_db.get_listing(listing_id)
     if not listing or listing['status'] not in ('active', 'reserved'):
-        return jsonify({'ok': False, 'error': 'Listing is not available.'}), 400
+        return _err('LISTING_UNAVAILABLE', 'Listing is not available.')
     if listing['seller_username'] == me:
-        return jsonify({'ok': False, 'error': 'That is your own listing.'}), 400
+        return _err('OWN_LISTING', 'That is your own listing.')
 
     import json as _json
     payload = {
@@ -821,20 +850,20 @@ def reserve_listing_route(listing_id):
     me      = request.current_user['username']
     listing = market_db.get_listing(listing_id)
     if not listing:
-        return jsonify({'ok': False, 'error': 'Listing not found.'}), 404
+        return _err('LISTING_NOT_FOUND', 'Listing not found.', 404)
     if listing['seller_username'] != me:
-        return jsonify({'ok': False, 'error': 'Only the seller can reserve.'}), 403
+        return _err('SELLER_ONLY', 'Only the seller can reserve.', 403)
     if listing['status'] not in ('active', 'reserved'):
-        return jsonify({'ok': False, 'error': 'Only active listings can be reserved.'}), 400
+        return _err('RESERVE_NOT_ALLOWED', 'Only active listings can be reserved.')
 
     body  = request.get_json(silent=True) or {}
     buyer = body.get('buyer')
     buyer = buyer.strip() if isinstance(buyer, str) else None
     if buyer:
         if buyer == me:
-            return jsonify({'ok': False, 'error': "You can't reserve your own listing for yourself."}), 400
+            return _err('RESERVE_SELF', "You can't reserve your own listing for yourself.")
         if not market_db.db_get_user(buyer):
-            return jsonify({'ok': False, 'error': 'That user does not exist.'}), 400
+            return _err('USER_NOT_FOUND', 'That user does not exist.')
     else:
         # Plain re-reserve keeps whoever it was already held for.
         buyer = listing.get('reserved_for') or None
@@ -880,11 +909,11 @@ def unreserve_listing_route(listing_id):
     me      = request.current_user['username']
     listing = market_db.get_listing(listing_id)
     if not listing:
-        return jsonify({'ok': False, 'error': 'Listing not found.'}), 404
+        return _err('LISTING_NOT_FOUND', 'Listing not found.', 404)
     if listing['seller_username'] != me:
-        return jsonify({'ok': False, 'error': 'Only the seller can unreserve.'}), 403
+        return _err('SELLER_ONLY', 'Only the seller can unreserve.', 403)
     if listing['status'] != 'reserved':
-        return jsonify({'ok': False, 'error': 'Listing is not reserved.'}), 400
+        return _err('NOT_RESERVED', 'Listing is not reserved.')
     updated = market_db.set_listing_status(listing_id, 'active')
     return jsonify({'ok': True, 'listing': updated})
 
@@ -906,8 +935,8 @@ def _parse_price(raw):
         return None
 
 
-def _parse_wanted_body(body: dict) -> tuple[dict, str | None]:
-    """Return (clean_fields, error_msg). error_msg is None on success."""
+def _parse_wanted_body(body: dict) -> tuple[dict, str | None, str | None]:
+    """Return (clean_fields, error_msg, error_code). Both are None on success."""
     title       = (body.get('title') or '').strip()
     description = (body.get('description') or '').strip()
     category    = (body.get('category') or 'other').strip()
@@ -915,24 +944,24 @@ def _parse_wanted_body(body: dict) -> tuple[dict, str | None]:
     condition   = (body.get('condition') or 'any').strip()
 
     if not title:
-        return {}, 'Title is required.'
+        return {}, 'Title is required.', 'TITLE_REQUIRED'
     if not description:
-        return {}, 'Description is required.'
+        return {}, 'Description is required.', 'DESCRIPTION_REQUIRED'
     if not market_db.category_slug_valid(category):
-        return {}, 'Invalid category.'
+        return {}, 'Invalid category.', 'INVALID_CATEGORY'
     if condition not in ('any', 'new', 'used'):
         condition = 'any'
 
     price_min = _parse_price(body.get('price_min'))
     price_max = _parse_price(body.get('price_max'))
     if price_min is not None and price_max is not None and price_min > price_max:
-        return {}, 'Minimum price cannot exceed maximum.'
+        return {}, 'Minimum price cannot exceed maximum.', 'PRICE_RANGE'
 
     return {
         'title': title[:100], 'description': description, 'category': category,
         'contact': contact[:200], 'price_min': price_min, 'price_max': price_max,
         'condition': condition,
-    }, None
+    }, None, None
 
 
 @market_bp.route('/wanted', methods=['GET'])
@@ -949,9 +978,9 @@ def list_wanted():
 def create_wanted():
     """Buyer posts a wanted item."""
     body = request.get_json(silent=True) or {}
-    fields, err = _parse_wanted_body(body)
+    fields, err, code = _parse_wanted_body(body)
     if err:
-        return jsonify({'ok': False, 'error': err}), 400
+        return _err(code, err)
     me = request.current_user['username']
     wid = market_db.create_wanted(buyer=me, **fields)
     return jsonify({'ok': True, 'item': market_db.get_wanted(wid)}), 201
@@ -970,7 +999,7 @@ def my_wanted():
 def get_wanted(wanted_id):
     item = market_db.get_wanted(wanted_id)
     if not item:
-        return jsonify({'ok': False, 'error': 'Wanted post not found.'}), 404
+        return _err('WANTED_NOT_FOUND', 'Wanted post not found.', 404)
     return jsonify({'ok': True, 'item': item})
 
 
@@ -978,12 +1007,12 @@ def get_wanted(wanted_id):
 @login_required
 def update_wanted(wanted_id):
     body = request.get_json(silent=True) or {}
-    fields, err = _parse_wanted_body(body)
+    fields, err, code = _parse_wanted_body(body)
     if err:
-        return jsonify({'ok': False, 'error': err}), 400
+        return _err(code, err)
     me = request.current_user['username']
     if not market_db.update_wanted(wanted_id, me, **fields):
-        return jsonify({'ok': False, 'error': 'Not yours, or no longer exists.'}), 404
+        return _err('WANTED_NOT_FOUND', 'Not yours, or no longer exists.', 404)
     return jsonify({'ok': True, 'item': market_db.get_wanted(wanted_id)})
 
 
@@ -993,7 +1022,7 @@ def mark_wanted_fulfilled(wanted_id):
     """Buyer found what they wanted. Post falls out of the open feed."""
     me = request.current_user['username']
     if not market_db.fulfill_wanted(wanted_id, me):
-        return jsonify({'ok': False, 'error': 'Not yours, or already fulfilled.'}), 400
+        return _err('WANTED_NOT_OPEN', 'Not yours, or already fulfilled.')
     return jsonify({'ok': True, 'item': market_db.get_wanted(wanted_id)})
 
 
@@ -1003,7 +1032,7 @@ def reopen_wanted_route(wanted_id):
     """Undo a fulfill — put the wanted post back in the open feed."""
     me = request.current_user['username']
     if not market_db.reopen_wanted(wanted_id, me):
-        return jsonify({'ok': False, 'error': 'Not yours, or not fulfilled.'}), 400
+        return _err('WANTED_NOT_FULFILLED', 'Not yours, or not fulfilled.')
     return jsonify({'ok': True, 'item': market_db.get_wanted(wanted_id)})
 
 
@@ -1012,7 +1041,7 @@ def reopen_wanted_route(wanted_id):
 def delete_wanted(wanted_id):
     me = request.current_user['username']
     if not market_db.delete_wanted(wanted_id, me):
-        return jsonify({'ok': False, 'error': 'Not yours, or no longer exists.'}), 404
+        return _err('WANTED_NOT_FOUND', 'Not yours, or no longer exists.', 404)
     return jsonify({'ok': True})
 
 
@@ -1039,16 +1068,16 @@ def autofill_listing_route():
 
     file = request.files.get('image')
     if not file:
-        return jsonify({'ok': False, 'error': 'Attach an image first.'}), 400
+        return _err('IMAGE_REQUIRED', 'Attach an image first.')
 
     ext = os.path.splitext(file.filename or '')[1].lower()
     if ext not in {'.jpg', '.jpeg', '.png', '.webp'}:
-        return jsonify({'ok': False, 'error': 'JPEG, PNG or WEBP only.'}), 400
+        return _err('AUTOFILL_IMAGE_TYPE', 'JPEG, PNG or WEBP only.')
     file.seek(0, 2)
     size = file.tell()
     file.seek(0)
     if size > _AUTOFILL_MAX_IMAGE_BYTES:
-        return jsonify({'ok': False, 'error': 'Image exceeds 5 MB limit.'}), 400
+        return _err('IMAGE_TOO_LARGE', 'Image exceeds 5 MB limit.', name=file.filename or '', max=5)
 
     raw = file.read()
     mime = 'image/png' if ext == '.png' else ('image/webp' if ext == '.webp' else 'image/jpeg')
@@ -1074,7 +1103,7 @@ def autofill_listing_route():
     # Parse worked: draft is in result.data. If not (schema drift), surface
     # raw text so the seller can at least see what the model said.
     if result.data and result.data.get('error') == 'not_a_product':
-        return jsonify({'ok': False, 'error': 'This photo does not look like a product.'}), 400
+        return _err('NOT_A_PRODUCT', 'This photo does not look like a product.')
 
     return jsonify({'ok': True, 'draft': result.data or {}, 'raw': result.text})
 
@@ -1339,20 +1368,20 @@ def propose_meetup():
     listing_id = (body.get('listing_id') or '').strip()
     at_str     = (body.get('at') or '').strip()
     if not listing_id or not at_str:
-        return jsonify({'ok': False, 'error': 'listing_id and at are required.'}), 400
+        return _err('MEETUP_FIELDS_REQUIRED', 'listing_id and at are required.')
 
     listing = market_db.get_listing(listing_id)
     if not listing:
-        return jsonify({'ok': False, 'error': 'Listing not found.'}), 404
+        return _err('LISTING_NOT_FOUND', 'Listing not found.', 404)
 
     seller = listing['seller_username']
     # Determine the buyer (the other party).
     if me == seller:
         buyer_username = (body.get('buyer') or '').strip()
         if not buyer_username:
-            return jsonify({'ok': False, 'error': 'buyer is required when proposing as seller.'}), 400
+            return _err('MEETUP_BUYER_REQUIRED', 'buyer is required when proposing as seller.')
         if not market_db.db_get_user(buyer_username):
-            return jsonify({'ok': False, 'error': 'Buyer not found.'}), 400
+            return _err('BUYER_NOT_FOUND', 'Buyer not found.')
     else:
         buyer_username = me
 
@@ -1363,13 +1392,14 @@ def propose_meetup():
         else:
             at_utc = at_dt
     except (ValueError, TypeError):
-        return jsonify({'ok': False, 'error': 'at must be an ISO datetime.'}), 400
+        return _err('MEETUP_TIME_INVALID', 'at must be an ISO datetime.')
 
     now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
     if at_utc <= now_utc:
-        return jsonify({'ok': False, 'error': 'Meetup time must be in the future.'}), 400
+        return _err('MEETUP_TIME_PAST', 'Meetup time must be in the future.')
     if at_utc > now_utc + timedelta(days=market_db.MAX_MEETUP_DAYS):
-        return jsonify({'ok': False, 'error': f'Meetup must be within {market_db.MAX_MEETUP_DAYS} days.'}), 400
+        return _err('MEETUP_TOO_FAR', f'Meetup must be within {market_db.MAX_MEETUP_DAYS} days.',
+                    days=market_db.MAX_MEETUP_DAYS)
 
     # One live meetup per listing + pair: a new time replaces whatever was on
     # the table (an accepted slot, or a pending one the other side never
@@ -1414,17 +1444,17 @@ def respond_meetup(meetup_id):
     body   = request.get_json(silent=True) or {}
     action = (body.get('action') or '').strip()
     if action not in ('accept', 'decline'):
-        return jsonify({'ok': False, 'error': 'action must be accept or decline.'}), 400
+        return _err('MEETUP_ACTION_INVALID', 'action must be accept or decline.')
 
     meetup = market_db.get_meetup(meetup_id)
     if not meetup:
-        return jsonify({'ok': False, 'error': 'Meetup not found.'}), 404
+        return _err('MEETUP_NOT_FOUND', 'Meetup not found.', 404)
     if me not in (meetup['seller'], meetup['buyer']):
-        return jsonify({'ok': False, 'error': 'Not a participant.'}), 403
+        return _err('NOT_PARTICIPANT', 'Not a participant.', 403)
     if me == meetup['proposed_by']:
-        return jsonify({'ok': False, 'error': 'Only the other party can respond.'}), 400
+        return _err('MEETUP_SELF_RESPOND', 'Only the other party can respond.')
     if meetup['status'] != 'pending':
-        return jsonify({'ok': False, 'error': 'Meetup is no longer pending.'}), 409
+        return _err('MEETUP_NOT_PENDING', 'Meetup is no longer pending.', 409)
 
     new_status = 'accepted' if action == 'accept' else 'declined'
     listing = market_db.get_listing(meetup['listing_id'])
@@ -1465,16 +1495,16 @@ def cancel_meetup(meetup_id):
     me     = request.current_user['username']
     meetup = market_db.get_meetup(meetup_id)
     if not meetup:
-        return jsonify({'ok': False, 'error': 'Meetup not found.'}), 404
+        return _err('MEETUP_NOT_FOUND', 'Meetup not found.', 404)
     if me not in (meetup['seller'], meetup['buyer']):
-        return jsonify({'ok': False, 'error': 'Not a participant.'}), 403
+        return _err('NOT_PARTICIPANT', 'Not a participant.', 403)
     if meetup['status'] not in market_db.MEETUP_LIVE_STATUSES:
-        return jsonify({'ok': False, 'error': f"Meetup is already {meetup['status']}."}), 409
+        return _err('MEETUP_ALREADY', f"Meetup is already {meetup['status']}.", 409, status=meetup['status'])
 
     was     = meetup['status']
     updated = market_db.cancel_meetup(meetup_id)
     if not updated:   # lost a race with another transition
-        return jsonify({'ok': False, 'error': 'Meetup is no longer active.'}), 409
+        return _err('MEETUP_NOT_ACTIVE', 'Meetup is no longer active.', 409)
 
     listing = market_db.get_listing(meetup['listing_id'])
     title   = (listing or {}).get('title', '')
@@ -1509,11 +1539,11 @@ def meetup_ics(meetup_id):
     me     = request.current_user['username']
     meetup = market_db.get_meetup(meetup_id)
     if not meetup:
-        return jsonify({'ok': False, 'error': 'Meetup not found.'}), 404
+        return _err('MEETUP_NOT_FOUND', 'Meetup not found.', 404)
     if me not in (meetup['seller'], meetup['buyer']):
-        return jsonify({'ok': False, 'error': 'Not a participant.'}), 403
+        return _err('NOT_PARTICIPANT', 'Not a participant.', 403)
     if meetup['status'] != 'accepted':
-        return jsonify({'ok': False, 'error': 'Meetup has not been accepted.'}), 400
+        return _err('MEETUP_NOT_ACCEPTED', 'Meetup has not been accepted.')
 
     listing = market_db.get_listing(meetup['listing_id']) or {}
     title   = listing.get('title', 'Meetup')
@@ -1581,5 +1611,5 @@ def delete_meetup_history():
     ids = body.get('ids') if isinstance(body, dict) else None
     if (not isinstance(ids, list) or not ids or len(ids) > 200
             or not all(isinstance(mid, str) and mid.strip() for mid in ids)):
-        return jsonify({'ok': False, 'error': 'ids must be a non-empty list of at most 200 strings.'}), 400
+        return _err('MEETUP_IDS_INVALID', 'ids must be a non-empty list of at most 200 strings.', max=200)
     return jsonify(market_db.delete_history_meetups(ids, request.current_user['username']))

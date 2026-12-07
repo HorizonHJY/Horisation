@@ -195,6 +195,8 @@ bash ~/deploy.sh       # calls scripts/deploy.sh in the project
 All login required. Full CRUD + `/complete`, `/statistics`.
 
 ### Market `/api/market/`
+Failed responses from the category, listing, review, wanted and meetup routes are `{ok: false, code, error, params?}`: `code` is a stable machine-readable key the client translates (`errors.<code>` in `frontend/src/i18n`), `error` stays the English sentence for older clients, `params` carries values the sentence interpolates (`max`, `days`, `name`, `status`). Bulk `skipped` rows carry the same `code`. Sublet routes and the AI autofill passthrough (`error_kind`) are not coded yet; `tests/test_market_error_codes.py` lists them as the only exceptions.
+
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
 | GET | `/categories` | login | Active categories for forms (`slug`, `label`, `label_zh`, `order`, `active`, `icon`) |

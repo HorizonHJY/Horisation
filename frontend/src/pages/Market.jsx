@@ -7,12 +7,11 @@ import AddFriendButton from '../components/AddFriendButton'
 import { useAuth, useNotifications } from '../App'
 import HandLoader from '../components/HandLoader'
 import Modal, { ConfirmDialog } from '../components/Modal'
-import { fmtDateLong, fmtTimeHM } from '../utils'
 import { saveImage, isStandalone } from '../utils/saveImage'
 import MarketWanted from './MarketWanted'
 import MarketMeetups from './MarketMeetups'
 import ReviewComposer from '../components/ReviewComposer'
-import { useI18n, usePageTitle } from '../i18n'
+import { useI18n, usePageTitle, errText } from '../i18n'
 import {
   FALLBACK_CATEGORIES, CONDITION_CODES, DELIVERY_CODES, LISTING_STATUS_CODES, REVIEW_TAG_CODES,
   enumLabel, categoryName,
@@ -1233,6 +1232,25 @@ const exportSrc = (url) => `${url}${url.includes('?') ? '&' : '?'}export=1`
    `window.print() → Save as PDF` is zero-dependency and keeps text crisp. */
 const PDF_PER_PAGE = 1
 
+const EXPORT_STATUS_KEY = {
+  sold:     'market.export.status.sold',
+  reserved: 'market.export.status.reserved',
+  paused:   'market.export.status.paused',
+}
+
+/* Export output is rendered from web fonts. If html2canvas or the print
+   dialog runs before Noto Serif SC has arrived, Chinese paints as tofu, so
+   both paths wait for the font set first. Noto Serif SC ships as lazy
+   unicode-range subsets; fonts.load() with the sheet's own text pulls in
+   exactly the subsets its characters need, then fonts.ready settles the
+   rest. Browsers without the API just continue. */
+async function fontsReady(sample = '') {
+  try {
+    if (sample) await document.fonts?.load('16px "Noto Serif SC"', sample)
+    await document.fonts?.ready
+  } catch { /* best effort */ }
+}
+
 function pdfConditionLabel(t, l) {
   if (!l.condition || !CONDITION_CODES.includes(l.condition)) return null
   return enumLabel(t, 'condition', l.condition)
@@ -1248,7 +1266,7 @@ function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, g
           <div className="pdf-sheet__head-row">
             <div>
               <div className="pdf-sheet__wordmark">Arch Bay</div>
-              <div className="pdf-sheet__eyebrow">MARKET · {filterLabel}</div>
+              <div className="pdf-sheet__eyebrow">{t('market.export.eyebrow', { filter: filterLabel })}</div>
             </div>
             <div className="pdf-sheet__stamp">{generatedStamp}</div>
           </div>
@@ -1265,7 +1283,6 @@ function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, g
           const pickup = l.pickup_available ?? ['pickup', 'both'].includes(l.delivery_type)
           const delivery = l.delivery_available ?? ['delivery', 'both'].includes(l.delivery_type)
           const fee = (l.delivery_fee != null && l.delivery_fee > 0) ? fmt.money(l.delivery_fee) : null
-          const listed = l.created_at ? new Date(l.created_at) : null
           return (
             <article key={l.id} className="pdf-item">
               <div className="pdf-item__photo">
@@ -1276,13 +1293,11 @@ function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, g
 
               <div className="pdf-item__body">
                 <div className="pdf-item__topline">
-                  <span className="pdf-item__status">{({
-                    sold: 'SOLD', reserved: 'RESERVED', paused: 'PAUSED',
-                  })[l.status] || 'LISTED'}</span>
-                  {listed && (
-                    <span className="pdf-item__date">
-                      {listed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                    </span>
+                  <span className="pdf-item__status">
+                    {t(EXPORT_STATUS_KEY[l.status] || 'market.export.status.active')}
+                  </span>
+                  {l.created_at && (
+                    <span className="pdf-item__date">{fmt.date(l.created_at)}</span>
                   )}
                 </div>
 
@@ -1298,16 +1313,20 @@ function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, g
                 <div className="pdf-item__tags">
                   {cond && <span className="pdf-item__tag">{cond}</span>}
                   <span className="pdf-item__tag">{catLabel}</span>
-                  {pickup && <span className="pdf-item__tag">Pickup</span>}
-                  {delivery && <span className="pdf-item__tag">Delivery{fee ? ` · ${fee}` : ''}</span>}
+                  {pickup && <span className="pdf-item__tag">{t('market.export.pickup')}</span>}
+                  {delivery && (
+                    <span className="pdf-item__tag">
+                      {fee ? t('market.export.deliveryFee', { fee }) : t('market.export.delivery')}
+                    </span>
+                  )}
                 </div>
 
                 {l.description && <p className="pdf-item__desc">{l.description}</p>}
 
                 <dl className="pdf-item__meta">
-                  {seller && <div><dt>Seller</dt><dd>{seller}</dd></div>}
-                  {l.contact && <div><dt>Contact</dt><dd>{l.contact}</dd></div>}
-                  <div><dt>Views</dt><dd>{l.view_count ?? 0}</dd></div>
+                  {seller && <div><dt>{t('market.export.seller')}</dt><dd>{seller}</dd></div>}
+                  {l.contact && <div><dt>{t('market.export.contact')}</dt><dd>{l.contact}</dd></div>}
+                  <div><dt>{t('market.export.views')}</dt><dd>{fmt.number(l.view_count ?? 0)}</dd></div>
                 </dl>
               </div>
             </article>
@@ -1317,7 +1336,7 @@ function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, g
 
       <footer className="pdf-sheet__foot">
         <span>horizonyhj.com</span>
-        <span>Page {pageIndex + 1} of {totalPages}</span>
+        <span>{t('market.export.page', { page: pageIndex + 1, total: totalPages })}</span>
         <span>{generatedStamp} · {generatedTime}</span>
       </footer>
     </div>
@@ -1325,7 +1344,7 @@ function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, g
 }
 
 function ExportModal({ listings, categoryLabel, onClose, showToast }) {
-  const { fmt } = useI18n()
+  const { t, fmt } = useI18n()
   const { withLoading } = useLoading()
   const exportRef = useRef(null)
   const sheetsRef = useRef(null)
@@ -1338,9 +1357,9 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
   // with a status stamp. PNG stays active-only, matching the share surface.
   const pdfItems = listings
   const now     = new Date()
-  const stamp   = fmtDateLong(now)
-  const timeStr = fmtTimeHM(now)
-  const filterLabel = 'My listings'
+  const stamp   = fmt.date(now, 'long')
+  const timeStr = fmt.time(now)
+  const filterLabel = t('market.export.filterMine')
 
   const pages = useMemo(() => {
     const out = []
@@ -1400,14 +1419,15 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
         // Only loaded when someone actually exports — it used to be a top-level
         // import paid for on every Market mount.
         const { default: html2canvas } = await import('html2canvas')
+        await fontsReady(exportRef.current.innerText)
         await new Promise(r => setTimeout(r, 100))
         const canvas = await html2canvas(exportRef.current, {
           scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff',
         })
         setRendered(canvas.toDataURL('image/png'))
-      })(), { label: 'Generating image…' })
+      })(), { label: t('market.export.generating') })
     } catch (err) {
-      showToast('Could not render the image. Some photos may be blocked from export.', 'danger')
+      showToast(t('market.export.renderFailed'), 'danger')
     } finally {
       setRendering(false)
     }
@@ -1423,10 +1443,11 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
          decoding and the pages go to the printer with gaps. */
       const imgs = Array.from(root.querySelectorAll('img'))
       await Promise.all(imgs.map(i => i.decode().catch(() => null)))
+      await fontsReady(root.innerText)
       await new Promise(r => setTimeout(r, 60))
       window.print()
     } catch (err) {
-      showToast('Could not open the print dialog.', 'danger')
+      showToast(t('market.export.printFailed'), 'danger')
     } finally {
       setPrinting(false)
     }
@@ -1435,18 +1456,18 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
   const previewScale = 0.42
 
   return (
-    <Modal onClose={onClose} title="Export listings">
+    <Modal onClose={onClose} title={t('market.export.title')}>
       {({ titleId }) => (
         <>
           <div className="modal-header">
             <h6 className="modal-title fw-semibold" id={titleId}>
-              <i className="fas fa-image me-2" aria-hidden="true" />Export listings
+              <i className="fas fa-image me-2" aria-hidden="true" />{t('market.export.title')}
             </h6>
-            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
           </div>
 
           <div className="modal-body">
-            <div className="btn-group btn-group-sm mb-3" role="group" aria-label="Export format">
+            <div className="btn-group btn-group-sm mb-3" role="group" aria-label={t('market.export.format')}>
               <button type="button"
                       className={`btn ${format === 'png' ? 'btn-primary' : 'btn-outline-secondary'}`}
                       onClick={() => setFormat('png')}>
@@ -1462,12 +1483,13 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
             {format === 'pdf' ? (
               <>
                 <p className="small mb-2" style={{ color: 'var(--text-muted)' }}>
-                  A4 picture book. On the next screen choose <strong>Save as PDF</strong>
-                  {' '}(on a phone: <strong>Share → Print</strong> → <strong>Save as PDF</strong>).
+                  {t('market.export.pdfHint')} <strong>{t('market.export.saveAsPdf')}</strong>
+                  {' '}({t('market.export.onPhone')} <strong>{t('market.export.sharePrint')}</strong>
+                  {' → '}<strong>{t('market.export.saveAsPdf')}</strong>).
                 </p>
                 {pdfItems.length === 0 ? (
                   <div className="text-center py-4" style={{ color: 'var(--text-muted)' }}>
-                    No listings to export.
+                    {t('market.export.none')}
                   </div>
                 ) : (
                   <>
@@ -1550,11 +1572,11 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
               <div className="text-center">
                 <img
                   src={rendered}
-                  alt="Your listings, rendered for sharing"
+                  alt={t('market.export.renderedAlt')}
                   style={{ maxWidth: '100%', height: 'auto', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-md)' }}
                 />
                 <p className="small mt-2 mb-0" style={{ color: 'var(--text-muted)' }}>
-                  On a phone, press and hold the image to save it.
+                  {t('market.export.holdToSave')}
                 </p>
               </div>
             ) : (
@@ -1563,7 +1585,7 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
                 <div ref={exportRef} style={{
                   width: 420, padding: '20px 24px', background: '#fff',
                   borderRadius: 8, margin: '0 auto', color: '#1a1a1a',
-                  fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+                  fontFamily: 'Inter, "Noto Serif SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
                 }}>
                   <div style={{ textAlign: 'center', marginBottom: 16, paddingBottom: 12, borderBottom: '1px solid #d8d3c8' }}>
                     <div style={{ fontSize: 22, fontWeight: 700, fontFamily: 'Playfair Display, Georgia, serif', letterSpacing: '-0.01em' }}>
@@ -1574,7 +1596,7 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
 
                   {active.length === 0 ? (
                     <div style={{ textAlign: 'center', padding: '40px 0', color: '#666', fontSize: 14 }}>
-                      No active listings yet.
+                      {t('market.export.noneActive')}
                     </div>
                   ) : active.map((l, i) => (
                     <div key={l.id} style={{
@@ -1611,11 +1633,11 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
                               const p = l.pickup_available   ?? ['pickup','both'].includes(l.delivery_type)
                               const d = l.delivery_available ?? ['delivery','both'].includes(l.delivery_type)
                               const fee = (l.delivery_fee != null && l.delivery_fee > 0)
-                                ? ` ${fmt.money(l.delivery_fee)}` : ''
+                                ? fmt.money(l.delivery_fee) : ''
                               const parts = []
-                              if (p) parts.push('Pickup')
-                              if (d) parts.push(`Delivery${fee || ' free'}`)
-                              return parts.join(' · ') || 'Pickup'
+                              if (p) parts.push(t('market.export.pickup'))
+                              if (d) parts.push(fee ? t('market.export.deliveryFeeShort', { fee }) : t('market.export.deliveryFree'))
+                              return parts.join(' · ') || t('market.export.pickup')
                             })()}
                           </span>
                         </div>
@@ -1631,13 +1653,13 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
           </div>
 
           <div className="modal-footer">
-            <button className="btn btn-outline-secondary btn-sm" onClick={onClose}>Close</button>
+            <button className="btn btn-outline-secondary btn-sm" onClick={onClose}>{t('common.close')}</button>
             {format === 'pdf' ? (
               <button className="btn btn-primary btn-sm" onClick={handlePrint}
                       disabled={printing || pdfItems.length === 0}>
                 {printing
-                  ? <><span className="spinner-border spinner-border-sm me-1" />Preparing…</>
-                  : <><i className="fas fa-print me-1" aria-hidden="true" />Print / Save as PDF</>
+                  ? <><span className="spinner-border spinner-border-sm me-1" />{t('market.export.preparing')}</>
+                  : <><i className="fas fa-print me-1" aria-hidden="true" />{t('market.export.print')}</>
                 }
               </button>
             ) : rendered ? (
@@ -1645,18 +1667,18 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
                 onClick={() => saveImage({
                   url: rendered,
                   filename: `arch-bay-listings-${new Date().toISOString().slice(0, 10)}.png`,
-                  title: 'Arch Bay listings',
-                  text: `${categoryLabel} listings`,
+                  title: t('market.export.shareTitle'),
+                  text: t('market.export.shareText'),
                   onError: showToast,
                 })}>
                 <i className={`fas ${isStandalone() ? 'fa-image' : 'fa-download'} me-1`} aria-hidden="true" />
-                {isStandalone() ? 'Save to Photos' : 'Download'}
+                {isStandalone() ? t('market.export.saveToPhotos') : t('market.export.download')}
               </button>
             ) : (
               <button className="btn btn-primary btn-sm" onClick={handleRender} disabled={rendering || active.length === 0}>
                 {rendering
-                  ? <><span className="spinner-border spinner-border-sm me-1" />Rendering…</>
-                  : <><i className="fas fa-wand-magic-sparkles me-1" aria-hidden="true" />Create image</>
+                  ? <><span className="spinner-border spinner-border-sm me-1" />{t('market.export.rendering')}</>
+                  : <><i className="fas fa-wand-magic-sparkles me-1" aria-hidden="true" />{t('market.export.create')}</>
                 }
               </button>
             )}
@@ -2100,7 +2122,7 @@ export default function Market() {
       fd.append('image', file)
       const d = await api.upload('/api/market/autofill', fd)
       if (!d.ok) {
-        showToast(d.error || t('market.form.autofillFailed'), 'danger')
+        showToast(errText(d, t, 'market.form.autofillFailed'), 'danger')
         return
       }
       const draft = d.draft || {}
@@ -2172,7 +2194,7 @@ export default function Market() {
       setHighlightId(d.listing?.id || null)
       setTab('mylistings')
     } else {
-      showToast(d.error || t('market.form.postFailed'), 'danger')
+      showToast(errText(d, t, 'market.form.postFailed'), 'danger')
     }
   }
 
@@ -2223,7 +2245,7 @@ export default function Market() {
         showToast(t('market.mine.markedSold'))
       }
     } else {
-      showToast(d.error || t('market.mine.updateFailed'), 'danger')
+      showToast(errText(d, t, 'market.mine.updateFailed'), 'danger')
     }
   }
 
@@ -2237,7 +2259,7 @@ export default function Market() {
       showToast(t('market.review.submitted'))
       return true
     }
-    return r.error || t('market.review.submitFailed')
+    return errText(r, t, 'market.review.submitFailed')
   }
 
   async function submitPendingReview(payload) {
@@ -2250,19 +2272,19 @@ export default function Market() {
       showToast(t('market.review.submitted'))
       return true
     }
-    return r.error || t('market.review.submitFailed')
+    return errText(r, t, 'market.review.submitFailed')
   }
 
   async function handleRestore(id) {
     const d = await api.post(`/api/market/listings/${id}/restore`)
     if (d.ok) { showToast(t('market.mine.restored')); reloadAfterMutation() }
-    else showToast(d.error || t('market.mine.restoreFailed'), 'danger')
+    else showToast(errText(d, t, 'market.mine.restoreFailed'), 'danger')
   }
 
   async function handleEditSave(id, fields) {
     const d = await withLoading(api.put(`/api/market/listings/${id}`, fields), { label: t('market.form.savingLabel') })
     if (d.ok) { showToast(t('market.form.updated')); setEditListing(null); reloadAfterMutation() }
-    else showToast(d.error || t('market.form.saveFailed'), 'danger')
+    else showToast(errText(d, t, 'market.form.saveFailed'), 'danger')
   }
 
   async function confirmDelete() {
@@ -2276,7 +2298,7 @@ export default function Market() {
       if (listingId === pendingDelete.id) navigate(`/market${location.search}`, { replace: true })
       reloadAfterMutation()
     } else {
-      showToast(d.error || t('market.mine.deleteFailed'), 'danger')
+      showToast(errText(d, t, 'market.mine.deleteFailed'), 'danger')
     }
   }
 
@@ -2284,13 +2306,13 @@ export default function Market() {
   async function reserveListing(listing) {
     const d = await api.put(`/api/market/listings/${listing.id}/reserve`)
     if (d.ok) { showToast(t('market.mine.reserved')); reloadAfterMutation() }
-    else showToast(d.error || t('market.mine.reserveFailed'), 'danger')
+    else showToast(errText(d, t, 'market.mine.reserveFailed'), 'danger')
   }
 
   async function unreserveListing(listing) {
     const d = await api.put(`/api/market/listings/${listing.id}/unreserve`)
     if (d.ok) { showToast(t('market.mine.unreserved')); reloadAfterMutation() }
-    else showToast(d.error || t('market.mine.unreserveFailed'), 'danger')
+    else showToast(errText(d, t, 'market.mine.unreserveFailed'), 'danger')
   }
 
   // ── Pause / relist (seller-controlled) ──────────────────────────────────────
@@ -2308,7 +2330,7 @@ export default function Market() {
       patchListingLocal(d.listing || { id: listing.id, status: 'paused' })
       showToast(t('market.mine.paused'))
       reloadAfterMutation()
-    } else showToast(d.error || t('market.mine.pauseFailed'), 'danger')
+    } else showToast(errText(d, t, 'market.mine.pauseFailed'), 'danger')
   }
 
   async function unpauseListing(listing) {
@@ -2317,7 +2339,7 @@ export default function Market() {
       patchListingLocal(d.listing || { id: listing.id, status: 'active' })
       showToast(t('market.mine.relisted'))
       reloadAfterMutation()
-    } else showToast(d.error || t('market.mine.relistFailed'), 'danger')
+    } else showToast(errText(d, t, 'market.mine.relistFailed'), 'danger')
   }
 
   // ── Multi-select + bulk actions (My Listings) ───────────────────────────────
@@ -2383,7 +2405,7 @@ export default function Market() {
     setBulkBusy(null)
     setPendingBulkDelete(false)
     if (d.error && !Array.isArray(d.ok)) {
-      showToast(d.error || t('market.bulk.failed'), 'danger')
+      showToast(errText(d, t, 'market.bulk.failed'), 'danger')
       return
     }
     const done    = Array.isArray(d.done) ? d.done : (Array.isArray(d.ok) ? d.ok : [])

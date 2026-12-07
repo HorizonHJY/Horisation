@@ -127,7 +127,7 @@ class CategoryLabelZhTest(_DbCase):
                      user_manager=manager, market_db=db,
                      market_bp=Blueprint('test_market', __name__, url_prefix='/api/market'))
         _lift('auth_controller.py', ['login_required', 'admin_required'], scope)
-        _lift('market_controller.py', ['create_category', 'update_category', 'list_all_categories'], scope)
+        _lift('market_controller.py', ['_err', 'create_category', 'update_category', 'list_all_categories'], scope)
         app = Flask(__name__)
         app.secret_key = 'test-only'
         app.register_blueprint(scope['market_bp'])

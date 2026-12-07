@@ -1,0 +1,203 @@
+{
+  "checks": [
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "export-png",
+      "scroll": 390,
+      "overflow": [
+        "DIV",
+        "DIV",
+        "DIV",
+        "DIV",
+        "DIV"
+      ],
+      "title": "Market — Arch Bay",
+      "modalText": "PNG PDF Arch Bay December 7, 2026 Desk lamp 台灯 l1 $12.00$30.00 FurniturePickup · Delivery $3.00 Warm light, works fine. 九成新。",
+      "fonts": {
+        "notoLoaded": false,
+        "loadedFaces": [
+          "Inter",
+          "Noto Serif SC",
+          "Playfair Display",
+          "Font Awesome 6 Free"
+        ]
+      }
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "export-rendered",
+      "scroll": 390,
+      "overflow": [
+        "radio",
+        "name"
+      ],
+      "title": "Market — Arch Bay",
+      "modalText": "PNG PDF On a phone, press and hold the image to save it."
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "export-pdf",
+      "scroll": 390,
+      "overflow": [
+        "DIV",
+        "pdf-preview-root",
+        "pdf-sheet",
+        "pdf-sheet",
+        "pdf-sheet"
+      ],
+      "title": "Market — Arch Bay",
+      "modalText": "PNG PDF A4 picture book. On the next screen choose Save as PDF (on a phone: Share → Print → Save as PDF). Arch Bay MARKET · MY LISTINGS December 7, 2026 LISTED NOV 28, 2026 Desk lamp 台灯 l1 $12.00$30.00 Used ~6 months Furniture Pickup Delivery · $3.00 Warm light, works fine. 九成新。 Seller Me 我 Contact WeChat: me_x Views 1,234 horizonyhj.com Page 1 of 4 December 7, 2026 · 15:09 PAUSED NOV 30, 2026 Ric",
+      "sheetText": "Arch Bay MARKET · MY LISTINGS December 7, 2026 LISTED NOV 28, 2026 Desk lamp 台灯 l1 $12.00$30.00 Used ~6 months Furniture Pickup Delivery · $3.00 Warm light, works fine. 九成新。 Seller Me 我 Contact WeChat: me_x Views 1,234 horizonyhj.com Page 1 of 4 December 7, 2026 · 15:09 || PAUSED NOV 30, 2026 Rice cooker 电饭煲 $12.00$30.00 Used ~6 months Furniture Pickup Delivery Warm light, works fine. 九成新。 Seller Me 我 Contact WeChat: me_x Views 1,234 horizonyhj.com Page 2 of 4 December 7, 2026 · 15:09 || RESERVED NOV 28, 2026 Winter coat $12.00$30.00 Used ~6 months Furniture Delivery · $3.00 Warm light, works fine. 九成新。 Seller Me 我 Contact WeChat: me_x Views 1,234 horizonyhj.com Page 3 of 4 December 7, 2026 · 15:09 || SOLD OCT 5, 2026 Monitor 27\" $12.00$30.00 Used ~6 months Furniture Pickup Warm light, works fine. 九成新。 Seller Me 我 Contact WeChat: me_x Views 1,234 horizonyhj.com Page 4 of 4 December 7, 2026 · 15:09"
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "_errors",
+      "errors": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "export-png",
+      "scroll": 1440,
+      "overflow": [],
+      "title": "Market — Arch Bay",
+      "modalText": "PNG PDF Arch Bay December 7, 2026 Desk lamp 台灯 l1 $12.00$30.00 FurniturePickup · Delivery $3.00 Warm light, works fine. 九成新。",
+      "fonts": {
+        "notoLoaded": false,
+        "loadedFaces": [
+          "Inter",
+          "Noto Serif SC",
+          "Playfair Display",
+          "Font Awesome 6 Free"
+        ]
+      }
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "export-rendered",
+      "scroll": 1440,
+      "overflow": [],
+      "title": "Market — Arch Bay",
+      "modalText": "PNG PDF On a phone, press and hold the image to save it."
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "export-pdf",
+      "scroll": 1440,
+      "overflow": [],
+      "title": "Market — Arch Bay",
+      "modalText": "PNG PDF A4 picture book. On the next screen choose Save as PDF (on a phone: Share → Print → Save as PDF). Arch Bay MARKET · MY LISTINGS December 7, 2026 LISTED NOV 28, 2026 Desk lamp 台灯 l1 $12.00$30.00 Used ~6 months Furniture Pickup Delivery · $3.00 Warm light, works fine. 九成新。 Seller Me 我 Contact WeChat: me_x Views 1,234 horizonyhj.com Page 1 of 4 December 7, 2026 · 15:09 PAUSED NOV 30, 2026 Ric",
+      "sheetText": "Arch Bay MARKET · MY LISTINGS December 7, 2026 LISTED NOV 28, 2026 Desk lamp 台灯 l1 $12.00$30.00 Used ~6 months Furniture Pickup Delivery · $3.00 Warm light, works fine. 九成新。 Seller Me 我 Contact WeChat: me_x Views 1,234 horizonyhj.com Page 1 of 4 December 7, 2026 · 15:09 || PAUSED NOV 30, 2026 Rice cooker 电饭煲 $12.00$30.00 Used ~6 months Furniture Pickup Delivery Warm light, works fine. 九成新。 Seller Me 我 Contact WeChat: me_x Views 1,234 horizonyhj.com Page 2 of 4 December 7, 2026 · 15:09 || RESERVED NOV 28, 2026 Winter coat $12.00$30.00 Used ~6 months Furniture Delivery · $3.00 Warm light, works fine. 九成新。 Seller Me 我 Contact WeChat: me_x Views 1,234 horizonyhj.com Page 3 of 4 December 7, 2026 · 15:09 || SOLD OCT 5, 2026 Monitor 27\" $12.00$30.00 Used ~6 months Furniture Pickup Warm light, works fine. 九成新。 Seller Me 我 Contact WeChat: me_x Views 1,234 horizonyhj.com Page 4 of 4 December 7, 2026 · 15:09"
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "_errors",
+      "errors": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "export-png",
+      "scroll": 390,
+      "overflow": [
+        "DIV",
+        "DIV",
+        "DIV",
+        "DIV",
+        "DIV"
+      ],
+      "title": "集市 — Arch Bay",
+      "modalText": "PNG PDF Arch Bay 2026年12月7日 Desk lamp 台灯 l1 $12.00$30.00 家具自提 · 配送 $3.00 Warm light, works fine. 九成新。",
+      "fonts": {
+        "notoLoaded": false,
+        "loadedFaces": [
+          "Inter",
+          "Noto Serif SC",
+          "Playfair Display",
+          "Font Awesome 6 Free"
+        ]
+      }
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "export-rendered",
+      "scroll": 390,
+      "overflow": [],
+      "title": "集市 — Arch Bay",
+      "modalText": "PNG PDF 手机上长按图片即可保存。"
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "export-pdf",
+      "scroll": 390,
+      "overflow": [
+        "DIV",
+        "pdf-preview-root",
+        "pdf-sheet",
+        "pdf-sheet",
+        "pdf-sheet"
+      ],
+      "title": "集市 — Arch Bay",
+      "modalText": "PNG PDF A4 画册。下一屏选择 存储为 PDF (手机上： 分享 → 打印 → 存储为 PDF). Arch Bay 集市 · 我的商品 2026年12月7日 在售 2026年11月28日 Desk lamp 台灯 l1 $12.00$30.00 使用半年 家具 自提 配送 · $3.00 Warm light, works fine. 九成新。 卖家 Me 我 联系方式 WeChat: me_x 浏览 1,234 horizonyhj.com 第 1 页，共 4 页 2026年12月7日 · 15:09 已下架 2026年11月30日 Rice cooker 电饭煲 $12.00$30.00 使用半年 家具 自提 配送 Warm light, works fine. 九成新。 卖家 Me 我 联系方式 WeChat: me_x 浏览 1,234 horizonyhj.com 第 ",
+      "sheetText": "Arch Bay 集市 · 我的商品 2026年12月7日 在售 2026年11月28日 Desk lamp 台灯 l1 $12.00$30.00 使用半年 家具 自提 配送 · $3.00 Warm light, works fine. 九成新。 卖家 Me 我 联系方式 WeChat: me_x 浏览 1,234 horizonyhj.com 第 1 页，共 4 页 2026年12月7日 · 15:09 || 已下架 2026年11月30日 Rice cooker 电饭煲 $12.00$30.00 使用半年 家具 自提 配送 Warm light, works fine. 九成新。 卖家 Me 我 联系方式 WeChat: me_x 浏览 1,234 horizonyhj.com 第 2 页，共 4 页 2026年12月7日 · 15:09 || 已预留 2026年11月28日 Winter coat $12.00$30.00 使用半年 家具 配送 · $3.00 Warm light, works fine. 九成新。 卖家 Me 我 联系方式 WeChat: me_x 浏览 1,234 horizonyhj.com 第 3 页，共 4 页 2026年12月7日 · 15:09 || 已售出 2026年10月5日 Monitor 27\" $12.00$30.00 使用半年 家具 自提 Warm light, works fine. 九成新。 卖家 Me 我 联系方式 WeChat: me_x 浏览 1,234 horizonyhj.com 第 4 页，共 4 页 2026年12月7日 · 15:09"
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "_errors",
+      "errors": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "export-png",
+      "scroll": 1440,
+      "overflow": [],
+      "title": "集市 — Arch Bay",
+      "modalText": "PNG PDF Arch Bay 2026年12月7日 Desk lamp 台灯 l1 $12.00$30.00 家具自提 · 配送 $3.00 Warm light, works fine. 九成新。",
+      "fonts": {
+        "notoLoaded": false,
+        "loadedFaces": [
+          "Inter",
+          "Noto Serif SC",
+          "Playfair Display",
+          "Font Awesome 6 Free"
+        ]
+      }
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "export-rendered",
+      "scroll": 1440,
+      "overflow": [],
+      "title": "集市 — Arch Bay",
+      "modalText": "PNG PDF 手机上长按图片即可保存。"
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "export-pdf",
+      "scroll": 1440,
+      "overflow": [],
+      "title": "集市 — Arch Bay",
+      "modalText": "PNG PDF A4 画册。下一屏选择 存储为 PDF (手机上： 分享 → 打印 → 存储为 PDF). Arch Bay 集市 · 我的商品 2026年12月7日 在售 2026年11月28日 Desk lamp 台灯 l1 $12.00$30.00 使用半年 家具 自提 配送 · $3.00 Warm light, works fine. 九成新。 卖家 Me 我 联系方式 WeChat: me_x 浏览 1,234 horizonyhj.com 第 1 页，共 4 页 2026年12月7日 · 15:09 已下架 2026年11月30日 Rice cooker 电饭煲 $12.00$30.00 使用半年 家具 自提 配送 Warm light, works fine. 九成新。 卖家 Me 我 联系方式 WeChat: me_x 浏览 1,234 horizonyhj.com 第 ",
+      "sheetText": "Arch Bay 集市 · 我的商品 2026年12月7日 在售 2026年11月28日 Desk lamp 台灯 l1 $12.00$30.00 使用半年 家具 自提 配送 · $3.00 Warm light, works fine. 九成新。 卖家 Me 我 联系方式 WeChat: me_x 浏览 1,234 horizonyhj.com 第 1 页，共 4 页 2026年12月7日 · 15:09 || 已下架 2026年11月30日 Rice cooker 电饭煲 $12.00$30.00 使用半年 家具 自提 配送 Warm light, works fine. 九成新。 卖家 Me 我 联系方式 WeChat: me_x 浏览 1,234 horizonyhj.com 第 2 页，共 4 页 2026年12月7日 · 15:09 || 已预留 2026年11月28日 Winter coat $12.00$30.00 使用半年 家具 配送 · $3.00 Warm light, works fine. 九成新。 卖家 Me 我 联系方式 WeChat: me_x 浏览 1,234 horizonyhj.com 第 3 页，共 4 页 2026年12月7日 · 15:09 || 已售出 2026年10月5日 Monitor 27\" $12.00$30.00 使用半年 家具 自提 Warm light, works fine. 九成新。 卖家 Me 我 联系方式 WeChat: me_x 浏览 1,234 horizonyhj.com 第 4 页，共 4 页 2026年12月7日 · 15:09"
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "_errors",
+      "errors": []
+    }
+  ]
+}

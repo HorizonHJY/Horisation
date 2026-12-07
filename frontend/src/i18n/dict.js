@@ -97,14 +97,16 @@ export function pick(obj, lang, field = 'label') {
 }
 
 /**
- * errText(d, t) — pick translated error from a response body.
- * Uses d.code if present, falls back to d.error (English server string).
+ * errText(d, t, fallbackKey?) — the sentence to show for a failed response.
+ * Order: a translated errors.<code> when the server sent a known code, then
+ * the server's own English `error` text, then `fallbackKey` (a dictionary
+ * key, errors.GENERIC by default) so a body with neither still reads well.
  */
-export function errText(d, t) {
-  if (d?.code && typeof t === 'function') {
+export function errText(d, t, fallbackKey = 'errors.GENERIC') {
+  if (typeof t !== 'function') return d?.error || 'An error occurred.'
+  if (d?.code) {
     const key = `errors.${d.code}`
-    const flat = getFlat('en')
-    if (flat[key] !== undefined) return t(key, d.params)
+    if (getFlat('en')[key] !== undefined) return t(key, d.params)
   }
-  return d?.error || 'An error occurred.'
+  return d?.error || t(fallbackKey)
 }

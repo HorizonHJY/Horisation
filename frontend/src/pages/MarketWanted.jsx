@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
 import { ConfirmDialog } from '../components/Modal'
-import { useI18n } from '../i18n'
+import { useI18n, errText } from '../i18n'
 import { WANTED_CONDITION_CODES, enumLabel, categoryName } from '../lib/marketEnums'
 
 /**
@@ -220,7 +220,7 @@ export default function MarketWanted({ categories, user }) {
     setLoading(true); setError('')
     const q = categoryFilter ? `?category=${encodeURIComponent(categoryFilter)}` : ''
     const d = await api.get(`/api/market/wanted${q}`)
-    if (d.ok) setItems(d.items || []); else setError(d.error || t('market.wanted.loadFailed'))
+    if (d.ok) setItems(d.items || []); else setError(errText(d, t, 'market.wanted.loadFailed'))
     setLoading(false)
   }, [categoryFilter, t])
 
@@ -228,7 +228,7 @@ export default function MarketWanted({ categories, user }) {
     if (!user) return
     setLoading(true); setError('')
     const d = await api.get('/api/market/wanted/mine')
-    if (d.ok) setMyItems(d.items || []); else setError(d.error || t('market.wanted.loadFailed'))
+    if (d.ok) setMyItems(d.items || []); else setError(errText(d, t, 'market.wanted.loadFailed'))
     setLoading(false)
   }, [user, t])
 
@@ -249,13 +249,13 @@ export default function MarketWanted({ categories, user }) {
 
   const fulfill = async (w) => {
     const d = await api.post(`/api/market/wanted/${w.id}/fulfilled`)
-    if (!d.ok) { setError(d.error); return }
+    if (!d.ok) { setError(errText(d, t)); return }
     loadMine(); if (subTab === 'browse') loadBrowse()
   }
 
   const reopen = async (w) => {
     const d = await api.post(`/api/market/wanted/${w.id}/reopen`)
-    if (!d.ok) { setError(d.error); return }
+    if (!d.ok) { setError(errText(d, t)); return }
     loadMine(); if (subTab === 'browse') loadBrowse()
   }
 
@@ -264,7 +264,7 @@ export default function MarketWanted({ categories, user }) {
     const w = confirmDelete; setConfirmDelete(null)
     if (!w) return
     const d = await api.delete(`/api/market/wanted/${w.id}`)
-    if (!d.ok) { setError(d.error); return }
+    if (!d.ok) { setError(errText(d, t)); return }
     loadMine(); if (subTab === 'browse') loadBrowse()
   }
 
@@ -273,7 +273,7 @@ export default function MarketWanted({ categories, user }) {
     setPosting(true); setError('')
     const d = await withLoading(api.post('/api/market/wanted', body), { label: t('market.wanted.postingLabel') })
     setPosting(false)
-    if (!d.ok) { setError(d.error); return }
+    if (!d.ok) { setError(errText(d, t)); return }
     setSubTab('mine'); loadMine()
   }
 

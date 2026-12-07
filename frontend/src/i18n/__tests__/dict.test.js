@@ -8,13 +8,14 @@ import { fileURLToPath } from 'node:url'
 
 import en from '../en.js'
 import zh from '../zh.js'
-import { flatten, translate, pick } from '../dict.js'
+import { flatten, translate, pick, errText } from '../dict.js'
 import { ENUM_GROUPS, enumKey } from '../../lib/marketEnums.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SRC_DIR   = resolve(__dirname, '../..')          // frontend/src/
 const I18N_DIR  = resolve(__dirname, '..')             // frontend/src/i18n/
 const BUDGET_PATH = resolve(SRC_DIR, '../../scripts/i18n-budget.json')
+const BACKEND_DIR = resolve(SRC_DIR, '../../Backend/Controller')
 const EXTS = new Set(['.js', '.jsx'])
 
 /** `key_one` / `key_other` (English plural forms) count as the base `key`,
@@ -259,7 +260,8 @@ test('Market browse/card/detail/seller surfaces contain no bare English UI copy'
 })
 
 // PR-C: publishing, editing, My Listings, bulk, reviews, confirm dialogs.
-// The export modal sits between the buyer picker and Market() and is skipped.
+// The export modal sits between the buyer picker and Market() and has its
+// own PR-D test below.
 test('Market publish/edit/mine/bulk/review surfaces contain no bare English UI copy', () => {
   const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8')
   const sections = [
@@ -281,6 +283,85 @@ test('Market publish/edit/mine/bulk/review surfaces contain no bare English UI c
     assert.ok(!surface.includes('toLocaleDateString('), 'Use the language formatter for dates')
   }
   assert.deepEqual(problems, [])
+})
+
+// PR-D: the export panel, the PNG sheet and the A4 PDF sheets. Only the
+// wordmark, the domain line and the PNG/PDF format names stay literal.
+test('Market export panel and PDF/PNG sheets contain no bare English UI copy', () => {
+  const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8')
+  const a = src.indexOf('// ── Export Modal')
+  const b = src.indexOf('// ── Main Component', a)
+  assert.ok(a >= 0 && b > a, 'Missing export surface boundary')
+  const surface = src.slice(a, b)
+  const problems = findBareEnglish(surface).map(h => h.text)
+    .filter(s => !['Arch Bay', 'horizonyhj.com'].includes(s))
+  assert.deepEqual(problems, [])
+  assert.ok(!src.includes('toLocaleDateString('), 'Export dates go through fmt, not a fixed en-US locale')
+  assert.ok(!src.includes('fmtDateLong') && !src.includes('fmtTimeHM'), 'Export stamp uses the language formatter')
+  assert.ok(surface.includes('document.fonts'), 'Export waits for web fonts so Chinese does not render as tofu')
+  assert.ok(surface.includes('"Noto Serif SC"'), 'PNG sheet font stack carries a CJK face')
+})
+
+test('export keys resolve with localized dates and labels', () => {
+  assert.equal(translate('en', 'market.export.page', { page: 2, total: 3 }), 'Page 2 of 3')
+  assert.equal(translate('zh', 'market.export.page', { page: 2, total: 3 }), '第 2 页，共 3 页')
+  assert.equal(translate('en', 'market.export.eyebrow', { filter: 'My listings' }), 'MARKET · My listings')
+  assert.ok(translate('zh', 'market.export.eyebrow', { filter: '我的商品' }).includes('我的商品'))
+  for (const status of ['active', 'sold', 'reserved', 'paused']) {
+    assert.ok(translate('zh', `market.export.status.${status}`).length > 0)
+    assert.ok(!/[一-鿿]/.test(translate('en', `market.export.status.${status}`)))
+  }
+})
+
+// ── 10. Error codes: every code the Market backend emits has text in both
+// languages, and every errors.* key is emitted by some backend file (no dead
+// translations). Codes built from a field name at runtime are listed here.
+const DYNAMIC_CODES = ['TITLE_REQUIRED', 'DESCRIPTION_REQUIRED', 'PRICE_INVALID',
+                       'ORIGINAL_PRICE_INVALID', 'DELIVERY_FEE_INVALID']
+// Keys the backend emits outside the Market controller or the client makes
+// itself; they are not expected in the Market scan.
+const FOREIGN_CODES = ['GENERIC', 'LOGIN_REQUIRED', 'INVALID_SESSION']
+
+function backendErrorCodes() {
+  const codes = new Set(DYNAMIC_CODES)
+  for (const file of ['market_controller.py', 'r2_manager.py']) {
+    const src = readFileSync(resolve(BACKEND_DIR, file), 'utf8')
+    for (const m of src.matchAll(/_err\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
+    for (const m of src.matchAll(/_FieldError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
+    for (const m of src.matchAll(/'code':\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
+    for (const m of src.matchAll(/return\s+'([A-Z][A-Z_]+)',\s*f?["']/g)) codes.add(m[1])
+    for (const m of src.matchAll(/getattr\(exc, 'code', '([A-Z][A-Z_]+)'\)/g)) codes.add(m[1])
+    // Helpers that hand the code back as the last element of a tuple.
+    for (const m of src.matchAll(/^\s*return\b[^\n]*,\s*'([A-Z][A-Z_]+)'\s*$/gm)) codes.add(m[1])
+  }
+  return codes
+}
+
+test('every Market backend error code has en and zh text', () => {
+  const enFlat = flatten(en), zhFlat = flatten(zh)
+  const missing = []
+  for (const code of backendErrorCodes()) {
+    if (!(`errors.${code}` in enFlat)) missing.push(`en: ${code}`)
+    if (!(`errors.${code}` in zhFlat)) missing.push(`zh: ${code}`)
+  }
+  assert.deepEqual(missing, [])
+})
+
+test('every errors.* key is emitted by the backend (no dead translations)', () => {
+  const emitted = backendErrorCodes()
+  const dead = Object.keys(en.errors).filter(k => !emitted.has(k) && !FOREIGN_CODES.includes(k))
+  assert.deepEqual(dead, [])
+})
+
+test('errText prefers a known code, then the server text, then the fallback key', () => {
+  const tz = (key, vars) => translate('zh', key, vars)
+  assert.equal(errText({ ok: false, code: 'LISTING_NOT_FOUND', error: 'Listing not found.' }, tz),
+               translate('zh', 'errors.LISTING_NOT_FOUND'))
+  assert.equal(errText({ code: 'TITLE_TOO_LONG', error: 'x', params: { max: 100 } }, tz), '标题最多 100 个字符。')
+  assert.equal(errText({ code: 'NOT_A_CODE_WE_KNOW', error: 'Server said so.' }, tz), 'Server said so.')
+  assert.equal(errText({ ok: false }, tz, 'market.mine.pauseFailed'), translate('zh', 'market.mine.pauseFailed'))
+  assert.equal(errText({}, tz), translate('zh', 'errors.GENERIC'))
+  assert.equal(errText({ error: 'plain' }), 'plain')
 })
 
 test('PR-C plural keys and the wanted chat opener resolve in both languages', () => {

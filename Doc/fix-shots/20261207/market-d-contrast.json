@@ -1,0 +1,476 @@
+{
+  "contrast": [
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "export-png",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "export-rendered",
+      "min": 5.66,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "name": "export-pdf",
+      "min": 4.08,
+      "low": [
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        },
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        },
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        },
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        },
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        },
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        },
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        },
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        }
+      ]
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "export-png",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "export-rendered",
+      "min": 5.74,
+      "low": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "name": "export-pdf",
+      "min": 4.08,
+      "low": [
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        },
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        },
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        },
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        },
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        },
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        },
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        },
+        {
+          "text": "Seller",
+          "ratio": 4.08
+        },
+        {
+          "text": "Contact",
+          "ratio": 4.08
+        },
+        {
+          "text": "Views",
+          "ratio": 4.08
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "export-png",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "export-rendered",
+      "min": 5.74,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "name": "export-pdf",
+      "min": 4.08,
+      "low": [
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        },
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        },
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        },
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        },
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        },
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        },
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        },
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        }
+      ]
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "export-png",
+      "min": 4.84,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "export-rendered",
+      "min": 5.74,
+      "low": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "name": "export-pdf",
+      "min": 4.08,
+      "low": [
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        },
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        },
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        },
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        },
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        },
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        },
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        },
+        {
+          "text": "卖家",
+          "ratio": 4.08
+        },
+        {
+          "text": "联系方式",
+          "ratio": 4.08
+        },
+        {
+          "text": "浏览",
+          "ratio": 4.08
+        }
+      ]
+    }
+  ]
+}
