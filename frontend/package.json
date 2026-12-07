@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test 'src/**/__tests__/*.test.js'"
+    "test": "node --test src/lib/__tests__/enterSubmit.test.js src/i18n/__tests__/dict.test.js"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
