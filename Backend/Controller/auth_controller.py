@@ -425,17 +425,20 @@ def update_own_profile():
                 return jsonify({'ok': False, 'error': 'Birthday cannot be in the future.'}), 400
             if birthday.year < 1900:
                 return jsonify({'ok': False, 'error': 'Birthday must be after 1900.'}), 400
+    zodiac_visible = data.get('zodiac_visible')  # None = don't update
+    if zodiac_visible is not None and not isinstance(zodiac_visible, bool):
+        return jsonify({'ok': False, 'error': 'zodiac_visible must be a boolean.'}), 400
     if display_name is None and email is None and contact_info is None \
             and contact_hidden is None and wechat is None and phone is None \
             and address is None and postal_code is None and bio is None \
-            and gender is None and birthday is None:
+            and gender is None and birthday is None and zodiac_visible is None:
         return jsonify({'ok': False, 'error': 'Nothing to update'}), 400
     username = request.current_user['username']
     success, message = user_manager.update_user_profile(
         username, display_name=display_name, email=email,
         contact_info=contact_info, contact_hidden=contact_hidden,
         wechat=wechat, phone=phone, address=address, postal_code=postal_code,
-        bio=bio, gender=gender, birthday=birthday,
+        bio=bio, gender=gender, birthday=birthday, zodiac_visible=zodiac_visible,
     )
     if not success:
         return jsonify({'ok': False, 'error': message}), 400
@@ -447,7 +450,8 @@ def update_own_profile():
     return jsonify({'ok': True, 'message': message,
                     'gender': saved.get('gender', '') or '',
                     'birthday': saved.get('birthday', '') or '',
-                    'zodiac': zodiac_for(saved.get('birthday'))})
+                    'zodiac': zodiac_for(saved.get('birthday')),
+                    'zodiac_visible': bool(saved.get('zodiac_visible', True))})
 
 
 @auth_bp.route('/avatar', methods=['POST'])
@@ -606,7 +610,7 @@ def get_user_public(username):
     # The sign is public; the birthday and gender behind it never are.
     from Backend.Service.zodiac import zodiac_for
     zodiac = zodiac_for(u.get('birthday'))
-    if zodiac:
+    if zodiac and u.get('zodiac_visible', True):
         out['zodiac'] = zodiac
     # The cat, if there is one. Absent key when there is none. While the pet
     # section is in closed beta (see pet_controller.PET_CLOSED_BETA) the field

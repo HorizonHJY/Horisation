@@ -196,13 +196,13 @@ export default function UserProfile() {
               {profile.hidden_tag && (
                 <span className="xp-native" title="注册满一年">{profile.hidden_tag}</span>
               )}
-              <ZodiacPill zodiac={profile.zodiac} small />
               {mbti && (
                 <Link to="/mbti" className="mbti-badge mbti-badge--sm text-decoration-none"
                       title={mbti.type_card?.nick || mbti.type}>
                   {mbti.type}
                 </Link>
               )}
+              {profile.zodiac && <ZodiacPill zodiac={profile.zodiac} small />}
               {rating && (
                 <span
                   className="badge rounded-pill"

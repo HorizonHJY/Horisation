@@ -188,7 +188,7 @@ export default function Profile() {
   const [friendsError, setFriendsError] = useState('')
   const [privacy, setPrivacy] = useState({ contact_visibility: 'private', allowed: [] })
   const [savingSettings, setSavingSettings] = useState(false)
-  const [nameForm, setNameForm]     = useState({ display_name: user?.display_name ?? '', email: user?.email ?? '', bio: user?.bio ?? '', gender: user?.gender ?? '', birthday: user?.birthday ?? '' })
+  const [nameForm, setNameForm]     = useState({ display_name: user?.display_name ?? '', email: user?.email ?? '', bio: user?.bio ?? '', gender: user?.gender ?? '', birthday: user?.birthday ?? '', zodiac_visible: user?.zodiac_visible !== false })
   const [passForm, setPassForm]     = useState({ current_password: '', new_password: '', confirm: '' })
   const [contactForm, setContactForm]     = useState({ phone: user?.phone ?? '', wechat: user?.wechat ?? '', address: user?.address ?? '', address2: user?.address2 ?? '', postal_code: user?.postal_code ?? '' })
   const [savingName, setSavingName] = useState(false)
@@ -372,6 +372,7 @@ export default function Profile() {
       bio:          bioTrimmed,
       gender:       nameForm.gender ?? '',
       birthday:     (nameForm.birthday ?? '').trim(),   // '' clears it
+      zodiac_visible: nameForm.zodiac_visible !== false,
     })
     setSavingName(false)
     if (d.ok) {
@@ -384,6 +385,7 @@ export default function Profile() {
         gender:       d.gender ?? nameForm.gender ?? '',
         birthday:     d.birthday ?? '',
         zodiac:       d.zodiac ?? null,
+        zodiac_visible: d.zodiac_visible !== false,
       })
     } else {
       flash(d.error, 'danger')
@@ -586,7 +588,6 @@ export default function Profile() {
               {xp?.hidden_tag && (
                 <span className='xp-native' title='注册满一年'>{xp.hidden_tag}</span>
               )}
-              <ZodiacPill zodiac={user.zodiac} />
             </div>
             <div className='d-flex align-items-center gap-2 flex-wrap'>
               {mbti && worn && (
@@ -603,6 +604,7 @@ export default function Profile() {
                   <i className='fas fa-xmark mbti-badge__x' aria-hidden='true' />
                 </button>
               )}
+              {user.zodiac && user.zodiac_visible !== false && <ZodiacPill zodiac={user.zodiac} />}
               {/* No badge earned yet: a quiet note with the one way to get
                   one, instead of a picker that only says "nothing here". */}
               {mbtiState === 'empty' ? (
@@ -824,6 +826,14 @@ export default function Profile() {
                   autoComplete='bday' min='1900-01-01' max={todayISO()}
                   value={nameForm.birthday} onChange={e => setNameForm(f => ({ ...f, birthday: e.target.value }))} />
                 <div className='form-text'>Only your zodiac sign is shown on your profile, never the date.</div>
+                {nameForm.birthday && (
+                  <div className='form-check mt-2'>
+                    <input className='form-check-input' type='checkbox' id='account-zodiac-visible'
+                      checked={nameForm.zodiac_visible !== false}
+                      onChange={e => setNameForm(f => ({ ...f, zodiac_visible: e.target.checked }))} />
+                    <label className='form-check-label' htmlFor='account-zodiac-visible'>Show zodiac badge</label>
+                  </div>
+                )}
               </div>
             </div>
             <button className='btn btn-primary align-self-start' disabled={savingName}>

@@ -7552,8 +7552,8 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .fr-plus-menu {
   display: grid;
-  /* Four actions: Photos, Meetup, Share my contact, Ask contact. */
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Four actions: Photos, Meetup, Share my contact, Their contact. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px 8px;
   padding: 14px 16px 10px;
   border-top: 1px solid var(--border-medium);

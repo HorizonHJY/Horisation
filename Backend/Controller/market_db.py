@@ -55,6 +55,7 @@ class User(Base):
     # and only ever leaves the server as the derived zodiac sign.
     gender          = Column(String(20), nullable=False, default='', server_default='')
     birthday        = Column(Date, nullable=True)
+    zodiac_visible  = Column(Boolean, nullable=False, default=True, server_default='1')
     created_at      = Column(DateTime, default=lambda: datetime.utcnow())
 
 
@@ -336,6 +337,7 @@ def _migrate_columns():
         "ALTER TABLE user ADD COLUMN bio TEXT DEFAULT ''",
         "ALTER TABLE user ADD COLUMN gender VARCHAR(20) NOT NULL DEFAULT ''",
         "ALTER TABLE user ADD COLUMN birthday DATE",
+        "ALTER TABLE user ADD COLUMN zodiac_visible INTEGER NOT NULL DEFAULT 1",
 
         # Memo → Task upgrade. list_id/list_name slot each memo into a
         # user-created project; null means Inbox (no list).
@@ -572,6 +574,7 @@ def _user_to_dict(u: User) -> dict:
         'bio':             u.bio or '',
         'gender':          u.gender or '',
         'birthday':        u.birthday.isoformat() if u.birthday else '',
+        'zodiac_visible':  bool(u.zodiac_visible),
         'created_at':      u.created_at.isoformat() if u.created_at else '',
     }
 
@@ -613,7 +616,7 @@ def db_update_user(username: str, **fields) -> bool:
     allowed = {'password', 'role', 'email', 'display_name',
                'is_active', 'avatar_url', 'contact_info', 'contact_hidden', 'wechat', 'phone',
                'address', 'address2', 'postal_code', 'fx_qualified', 'bio',
-               'gender', 'birthday'}
+               'gender', 'birthday', 'zodiac_visible'}
     with Session() as s:
         u = s.query(User).filter_by(username=username).first()
         if not u:

@@ -223,7 +223,8 @@ class UserManager:
                             postal_code: str = None,
                             bio: str = None,
                             gender: str = None,
-                            birthday=None) -> Tuple[bool, str]:
+                            birthday=None,
+                            zodiac_visible: bool = None) -> Tuple[bool, str]:
         """None means "leave as is" for every field. `birthday` takes a
         `date`, or '' to clear it; the controller has already validated."""
         fields = {}
@@ -251,6 +252,8 @@ class UserManager:
             fields['gender'] = gender
         if birthday is not None:
             fields['birthday'] = birthday or None
+        if zodiac_visible is not None:
+            fields['zodiac_visible'] = bool(zodiac_visible)
         if not market_db.db_update_user(username, **fields):
             return False, "User not found"
         return True, f"User {username} profile updated"
@@ -299,6 +302,7 @@ class UserManager:
         d['gender']         = u.get('gender', '') or ''
         d['birthday']       = u.get('birthday', '') or ''
         d['zodiac']         = zodiac_for(d['birthday'])
+        d['zodiac_visible'] = bool(u.get('zodiac_visible', True))
         return d
 
 

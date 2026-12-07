@@ -1218,6 +1218,22 @@ export default function Friends() {
     setChatHistory(h => h.some(m => m.id === msg.id) ? h : [...h, msg])
   }
 
+  // Share my contact: one card with phone, WeChat and address, filled by the
+  // server from my own profile (scope all). Never typed by the client.
+  const shareContact = async () => {
+    if (!activeChat) return
+    const have = ['phone', 'wechat', 'address', 'address2', 'postal_code']
+      .some(k => (user?.[k] || '').trim())
+    if (!have) {
+      flash('Add your phone, WeChat or address in Profile first.', 'danger')
+      return
+    }
+    const to = activeChat.username
+    const d = await api.post(`/api/friends/${encodeURIComponent(to)}/contact/share`, { scope: 'all' })
+    if (d.ok) mergeCard(to, d.card)
+    else flash(d.error || 'Could not share.', 'danger')
+  }
+
   // What this chat already knows about the partner's contact, read off the
   // loaded history. The latest [sys:contact] card they sent wins; a request
   // of mine counts as pending until a contact card or a declined update
@@ -2171,6 +2187,11 @@ export default function Friends() {
                             onClick={() => { setChatMenuOpen(false); openMeetupPicker() }}>
                       <span className="fr-plus-menu__icon"><i className="fas fa-calendar-plus" aria-hidden="true" /></span>
                       <span>Meetup</span>
+                    </button>
+                    <button type="button" className="fr-plus-menu__item" role="menuitem"
+                            onClick={() => { setChatMenuOpen(false); shareContact() }}>
+                      <span className="fr-plus-menu__icon"><i className="fas fa-id-card" aria-hidden="true" /></span>
+                      <span>Share my contact</span>
                     </button>
                     <button type="button" className="fr-plus-menu__item" role="menuitem"
                             onClick={() => { setChatMenuOpen(false); askContact() }}>
