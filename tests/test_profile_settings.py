@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from flask import Blueprint, Flask, jsonify, request, session
+from flask import Blueprint, Flask, current_app, jsonify, request, session
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
@@ -38,19 +38,20 @@ class ProfileSettingsTest(unittest.TestCase):
         db.update_contact_settings('owner', self.contact)
         manager = SimpleNamespace(validate_session=lambda token: db.db_get_user(token))
         scope = dict(__name__='Backend.Controller.settings_test_routes', __package__='Backend.Controller',
-                     wraps=wraps, session=session, request=request, jsonify=jsonify,
+                     wraps=wraps, session=session, request=request, jsonify=jsonify, current_app=current_app,
                      user_manager=manager, market_db=db,
                      auth_bp=Blueprint('test_auth', __name__, url_prefix='/api/auth'),
                      friends_bp=Blueprint('test_friends', __name__, url_prefix='/api/friends'))
         root = Path(__file__).resolve().parents[1] / 'Backend' / 'Controller'
         for filename, names in [
-            ('auth_controller.py', ['login_required', 'login_optional', 'contact_settings', 'get_user_public']),
+            ('auth_controller.py', ['login_required', 'login_optional', 'contact_settings', 'get_user_public', 'login', 'check_session']),
             ('friends_controller.py', ['get_contact']),
         ]:
             tree = ast.parse((root / filename).read_text())
             for name in names:
                 node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == name)
                 exec(compile(ast.Module(body=[node], type_ignores=[]), filename, 'exec'), scope)
+        self.route_scope = scope
         app = Flask(__name__)
         app.secret_key = 'test-only'
         app.register_blueprint(scope['auth_bp'])
@@ -83,6 +84,106 @@ class ProfileSettingsTest(unittest.TestCase):
     def save(self, data):
         self.as_user('owner')
         return self.client.patch('/api/auth/me/settings', json=data)
+
+    def test_language_defaults_for_orm_and_raw_inserts(self):
+        self.assertEqual(db.db_get_user('owner')['lang'], '')
+        self.as_user('owner')
+        self.assertEqual(self.client.get('/api/auth/me/settings').get_json()['lang'], '')
+        with self.engine.begin() as connection:
+            connection.execute(text(
+                "INSERT INTO user (username, password, role, fx_qualified, bio) "
+                "VALUES ('raw-user', 'secret-password', 'user', 0, '')"
+            ))
+        self.assertEqual(db.db_get_user('raw-user')['lang'], '')
+
+    def test_language_roundtrip_preserves_contacts_and_approvals(self):
+        for visibility in ('private', 'selected', 'public'):
+            with self.subTest(visibility=visibility):
+                self.save({'contact_visibility': visibility, 'allowed': ['friend']})
+                # Include a legacy approval under private visibility: changing
+                # language must not silently revoke it or rewrite the audience.
+                with self.sessions() as s:
+                    s.query(db.ContactRequest).delete()
+                    s.add(db.ContactRequest(from_user='friend', to_user='owner', status='approved'))
+                    s.commit()
+                before = db.get_contact_settings('owner')
+                for lang in ('zh', 'en'):
+                    response = self.save({'lang': lang})
+                    self.assertEqual(response.status_code, 200)
+                    expected = {**before, 'lang': lang}
+                    self.assertEqual(response.get_json(), {'ok': True, **expected})
+                    self.assertEqual(self.client.get('/api/auth/me/settings').get_json(),
+                                     {'ok': True, **expected})
+                    self.assertEqual(db.db_get_user('owner')['lang'], lang)
+                    with self.sessions() as s:
+                        self.assertEqual(s.query(db.ContactRequest).one().status, 'approved')
+
+    def test_language_validation_is_atomic(self):
+        self.save({'lang': 'zh', 'contact_visibility': 'selected', 'allowed': ['friend']})
+        before = db.get_contact_settings('owner')
+        # '' is now valid (means 'unset'); other invalid values must still be rejected
+        for lang in ('fr', 'EN', 'zh-CN', ' en ', None, 1, True, [], {}):
+            with self.subTest(lang=lang):
+                response = self.save({'lang': lang, 'phone': 'changed', 'contact_visibility': 'private'})
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(db.get_contact_settings('owner'), before)
+        for payload in ({'lang': 'en', 'phone': None},
+                        {'lang': 'en', 'contact_visibility': 'invalid'},
+                        {'lang': 'en', 'allowed': ['stranger']}):
+            with self.subTest(payload=payload):
+                self.assertEqual(self.save(payload).status_code, 400)
+                self.assertEqual(db.get_contact_settings('owner'), before)
+        # '' is now valid (unset/no-preference)
+        self.assertEqual(self.save({'lang': ''}).status_code, 200)
+        self.assertEqual(db.db_get_user('owner')['lang'], '')
+        self.assertEqual(self.save({'phone': 'changed'}).status_code, 200)
+        self.assertEqual(db.db_get_user('owner')['lang'], '')
+
+    def test_language_settings_deny_anonymous_access(self):
+        self.as_user(None)
+        self.assertEqual(self.client.get('/api/auth/me/settings').status_code, 401)
+        self.assertEqual(self.client.patch('/api/auth/me/settings', json={'lang': 'zh'}).status_code, 401)
+        self.assertEqual(db.db_get_user('owner')['lang'], '')
+
+    def test_language_login_and_self_serialization(self):
+        # Load the real manager without running its module-level default-user
+        # bootstrap; all auth and serialization methods still use the test DB.
+        root = Path(__file__).resolve().parents[1] / 'Backend' / 'Controller'
+        tree = ast.parse((root / 'user_manager.py').read_text())
+        tree.body = [node for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom, ast.ClassDef))]
+        scope = {'__name__': 'Backend.Controller.language_test_manager', '__package__': 'Backend.Controller'}
+        exec(compile(tree, 'user_manager.py', 'exec'), scope)
+        manager = scope['UserManager'].__new__(scope['UserManager'])
+        self.route_scope['user_manager'] = manager
+        for lang in ('en', 'zh'):
+            db.update_contact_settings('owner', {'lang': lang})
+            response = self.client.post('/api/auth/login', json={
+                'username': 'owner', 'password': 'secret-password',
+            })
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.get_json()['user']['lang'], lang)
+            response = self.client.get('/api/auth/check-session')
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.get_json()['logged_in'])
+            self.assertEqual(response.get_json()['user']['lang'], lang)
+            self.assertNotIn('password', response.get_json()['user'])
+
+    def test_language_migration_existing_row_twice(self):
+        with self.engine.begin() as connection:
+            connection.execute(text('ALTER TABLE user DROP COLUMN lang'))
+        db._migrate_columns()
+        self.assertEqual(db.db_get_user('owner')['lang'], '')
+        self.assertEqual(db.db_get_user('owner')['phone'], self.contact['phone'])
+        db.update_contact_settings('owner', {'lang': 'zh'})
+        db._migrate_columns()
+        self.assertEqual(db.db_get_user('owner')['lang'], 'zh')
+        self.assertEqual(db.db_get_user('friend')['lang'], '')
+        self.assertEqual(db.db_create_user('new-after-migration', 'secret-password', 'user')['lang'], '')
+        with self.engine.connect() as connection:
+            columns = connection.execute(text('PRAGMA table_info(user)')).mappings().all()
+        lang = next(column for column in columns if column['name'] == 'lang')
+        self.assertEqual(lang['notnull'], 1)
+        self.assertEqual(lang['dflt_value'], "''")
 
     def test_owner_private_guest_and_stranger(self):
         self.assertEqual(self.public('owner')['contact'], self.contact)

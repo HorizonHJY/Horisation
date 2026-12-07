@@ -12,6 +12,7 @@ const VIP_AND_ABOVE = ['horizon', 'admin', 'svip', 'vip']
    read it to find that out. Open features simply carry no flag: see Market,
    Tasks, Message Board, Friends, Groups, and since 2026-09-20 Travel Planner. */
 export const FEATURES = {
+  langSwitch:    ['horizon'],
   darkMode:      ['horizon'],
   onlineGomoku:  ['horizon', 'admin', 'svip'],
   billSplit:     VIP_AND_ABOVE,

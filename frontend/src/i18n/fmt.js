@@ -1,0 +1,54 @@
+const LOCALES = { en: 'en-US', zh: 'zh-CN' }
+const TZ = 'America/Chicago'
+
+export function makeFmt(lang) {
+  const locale = LOCALES[lang] || 'en-US'
+
+  return {
+    date(iso, style = 'medium') {
+      if (!iso) return ''
+      try {
+        return new Intl.DateTimeFormat(locale, { dateStyle: style, timeZone: TZ })
+          .format(new Date(iso))
+      } catch { return String(iso) }
+    },
+
+    time(iso) {
+      if (!iso) return ''
+      try {
+        return new Intl.DateTimeFormat(locale, {
+          hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TZ,
+        }).format(new Date(iso))
+      } catch { return String(iso) }
+    },
+
+    datetime(iso, dateStyle = 'medium') {
+      if (!iso) return ''
+      try {
+        return new Intl.DateTimeFormat(locale, {
+          dateStyle, timeStyle: 'short', hour12: false, timeZone: TZ,
+        }).format(new Date(iso))
+      } catch { return String(iso) }
+    },
+
+    number(n) {
+      try { return new Intl.NumberFormat(locale).format(n) } catch { return String(n) }
+    },
+
+    /** Always $12.00 regardless of language. */
+    money(n) {
+      return `$${Number(n).toFixed(2)}`
+    },
+
+    relative(ms) {
+      try {
+        const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+        const s = ms / 1000
+        if (Math.abs(s) < 60) return rtf.format(Math.round(s), 'second')
+        if (Math.abs(s) < 3600) return rtf.format(Math.round(s / 60), 'minute')
+        if (Math.abs(s) < 86400) return rtf.format(Math.round(s / 3600), 'hour')
+        return rtf.format(Math.round(s / 86400), 'day')
+      } catch { return '' }
+    },
+  }
+}

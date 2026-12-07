@@ -5,6 +5,7 @@ import { useAuth, useNotifications } from '../App'
 import { canAccess } from '../features'
 import { NAV_SECTIONS, SETTINGS_ITEM } from '../nav'
 import { readRecent, recordVisit, labelFor } from '../recent'
+import { useI18n } from '../i18n'
 
 export function ArchMark({ className, style }) {
   return (
@@ -79,6 +80,7 @@ const Sidebar = forwardRef(function Sidebar(
   ref,
 ) {
   const { user, logout } = useAuth()
+  const { t } = useI18n()
   // Messages you have not read plus people waiting on an answer from you.
   // `marketNew` is independent of that total: it only tints the Market item.
   const { badgeTotal, marketNew } = useNotifications()
@@ -157,7 +159,7 @@ const Sidebar = forwardRef(function Sidebar(
       ref={ref}
       className={`sidebar d-flex flex-column${isOpen ? ' sidebar-open' : ''}`}
       style={{ height: '100vh' }}
-      aria-label="Navigation"
+      aria-label={t('shell.navigation')}
       // Off-screen on a desktop, its links must not be in the tab order —
       // or Tab walks through a menu nobody can see. React 18 wants the
       // attribute as an empty string, not a boolean.
@@ -171,7 +173,7 @@ const Sidebar = forwardRef(function Sidebar(
             type="button"
             className="sidebar-collapse sidebar-close-mobile"
             onClick={onClose}
-            aria-label="Close the menu"
+            aria-label={t('shell.closeMenu')}
           >
             <i className="fas fa-xmark" aria-hidden="true" />
           </button>
@@ -182,8 +184,8 @@ const Sidebar = forwardRef(function Sidebar(
             type="button"
             className="sidebar-collapse"
             onClick={onCollapse}
-            aria-label="Close the menu"
-            title="Close  [ "
+            aria-label={t('shell.closeMenu')}
+            title={t('shell.closeShortcut')}
           >
             <i className="fas fa-angles-left" aria-hidden="true" />
           </button>
@@ -193,7 +195,7 @@ const Sidebar = forwardRef(function Sidebar(
       <div className="sidebar-nav">
         <NavSection
           id="recent"
-          title="Recent"
+          title={t('nav.recent')}
           collapsed={collapsed.has('recent')}
           onToggle={() => toggleSection('recent')}
           hasActive={containsActive(['/home', ...recentItems.map(r => r.path)])}
@@ -206,7 +208,7 @@ const Sidebar = forwardRef(function Sidebar(
               className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
             >
               <HomeIcon size={16} strokeWidth={1.75} aria-hidden="true" />
-              <span>Home</span>
+              <span>{t('nav.home')}</span>
             </NavLink>
           )}
           {recentItems.map(({ path, label, item }) => {
@@ -221,7 +223,7 @@ const Sidebar = forwardRef(function Sidebar(
                 {Icon
                   ? <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
                   : <i className="fas fa-clock-rotate-left" aria-hidden="true" />}
-                <span>{label}</span>
+                <span>{t(label)}</span>
               </NavLink>
             )
           })}
@@ -231,7 +233,7 @@ const Sidebar = forwardRef(function Sidebar(
           <NavSection
             key={key}
             id={key}
-            title={title}
+            title={t(title)}
             collapsed={collapsed.has(key)}
             onToggle={() => toggleSection(key)}
             hasActive={containsActive(items.map(i => i.to))}
@@ -245,7 +247,7 @@ const Sidebar = forwardRef(function Sidebar(
                 className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
               >
                 <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span>{label}</span>
+                <span>{t(label)}</span>
                 {to === '/friends' && badgeTotal > 0 && (
                   <span className="badge bg-danger ms-auto" style={{ fontSize: '.65rem', minWidth: 18 }}>
                     {badgeTotal > 99 ? '99+' : badgeTotal}
@@ -264,7 +266,7 @@ const Sidebar = forwardRef(function Sidebar(
         {isAdmin && (
           <NavSection
             id="admin"
-            title="Admin"
+            title={t('nav.admin')}
             collapsed={collapsed.has('admin')}
             onToggle={() => toggleSection('admin')}
             hasActive={containsActive(['/admin'])}
@@ -272,11 +274,11 @@ const Sidebar = forwardRef(function Sidebar(
           >
             <NavLink to="/admin" end onClick={onClose} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
               <i className="fas fa-users-cog" />
-              <span>User Management</span>
+              <span>{t('nav.userManagement')}</span>
             </NavLink>
             <NavLink to="/admin/system" onClick={onClose} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
               <i className="fas fa-cogs" />
-              <span>System</span>
+              <span>{t('nav.system')}</span>
             </NavLink>
           </NavSection>
         )}
@@ -294,11 +296,11 @@ const Sidebar = forwardRef(function Sidebar(
               className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
             >
               <SettingsIcon size={16} strokeWidth={1.75} aria-hidden="true" />
-              <span>{SETTINGS_ITEM.label}</span>
+              <span>{t(SETTINGS_ITEM.label)}</span>
             </NavLink>
             <button className="nav-item w-100 border-0 bg-transparent text-start" onClick={handleLogout}>
               <i className="fas fa-sign-out-alt" />
-              <span>Log Out</span>
+              <span>{t('shell.logout')}</span>
             </button>
           </>
         ) : (
@@ -309,7 +311,7 @@ const Sidebar = forwardRef(function Sidebar(
               className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
             >
               <i className="fas fa-sign-in-alt" />
-              <span>Sign In</span>
+              <span>{t('auth.signIn')}</span>
             </NavLink>
             <NavLink
               to="/register"
@@ -317,7 +319,7 @@ const Sidebar = forwardRef(function Sidebar(
               className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
             >
               <i className="fas fa-user-plus" />
-              <span>Register</span>
+              <span>{t('auth.register')}</span>
             </NavLink>
           </>
         )}

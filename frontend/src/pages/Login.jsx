@@ -3,12 +3,14 @@ import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api } from '../api'
 import FlowerCanvas from '../components/FlowerCanvas'
+import { useI18n, LangSwitch } from '../i18n'
 
 export default function Login() {
   const [form, setForm] = useState({ username: '', password: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const { login, continueAsGuest } = useAuth()
+  const { t } = useI18n()
   const navigate = useNavigate()
   const location = useLocation()
   // A shared link (a bill, a room, a profile) puts the destination here before
@@ -35,10 +37,10 @@ export default function Login() {
         login(data.user)
         goAfterAuth()
       } else {
-        setError(data.error || 'Invalid username or password')
+        setError(data.error || t('auth.invalidCredentials'))
       }
     } catch {
-      setError('Connection error. Please try again.')
+      setError(t('auth.connectionError'))
     } finally {
       setLoading(false)
     }
@@ -47,6 +49,9 @@ export default function Login() {
   return (
     /* Outer shell - fixed fullscreen background */
     <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#f5f4f0' }}>
+      <div style={{ position: 'absolute', top: '0.75rem', right: '1rem', zIndex: 10 }}>
+        <LangSwitch />
+      </div>
 
       {/* Canvas background - behind everything */}
       <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 0, pointerEvents: 'none' }}>
@@ -113,9 +118,9 @@ export default function Login() {
               boxShadow: '0 8px 32px rgba(0,0,0,0.10)',
               border: '1px solid rgba(255,255,255,0.65)',
             }}>
-              <h2 style={{ fontWeight: 700, marginBottom: 4, fontSize: '1.3rem', textAlign: 'center' }}>Welcome back</h2>
+              <h2 style={{ fontWeight: 700, marginBottom: 4, fontSize: '1.3rem', textAlign: 'center' }}>{t('auth.welcome')}</h2>
               <p style={{ color: '#666', marginBottom: '1.4rem', fontSize: '.875rem', textAlign: 'center' }}>
-                Sign in to your account
+                {t('auth.signInAccount')}
               </p>
 
               {error && (
@@ -124,12 +129,12 @@ export default function Login() {
 
               <form onSubmit={handleSubmit}>
                 <div className="mb-3">
-                  <label className="form-label fw-semibold" style={{ fontSize: '.875rem' }}>Username</label>
+                  <label className="form-label fw-semibold" style={{ fontSize: '.875rem' }}>{t('auth.username')}</label>
                   <div className="login-group">
                     <i className="fas fa-user login-icon" />
                     <input
                       className="login-input"
-                      placeholder="Enter username"
+                      placeholder={t('auth.enterUsername')}
                       value={form.username}
                       onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
                       autoComplete="username"
@@ -139,13 +144,13 @@ export default function Login() {
                   </div>
                 </div>
                 <div className="mb-4">
-                  <label className="form-label fw-semibold" style={{ fontSize: '.875rem' }}>Password</label>
+                  <label className="form-label fw-semibold" style={{ fontSize: '.875rem' }}>{t('auth.password')}</label>
                   <div className="login-group">
                     <i className="fas fa-lock login-icon" />
                     <input
                       type="password"
                       className="login-input"
-                      placeholder="Enter password"
+                      placeholder={t('auth.enterPassword')}
                       value={form.password}
                       onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
                       autoComplete="current-password"
@@ -159,18 +164,18 @@ export default function Login() {
                   style={{ height: 44, fontSize: '1rem' }}
                   disabled={loading}
                 >
-                  {loading ? <span className="spinner-border spinner-border-sm" /> : 'Sign In'}
+                  {loading ? <span className="spinner-border spinner-border-sm" /> : t('auth.signIn')}
                 </button>
               </form>
 
               <p className="text-center mt-3 mb-0" style={{ fontSize: '.85rem', color: '#666' }}>
-                New here?{' '}
-                <Link to="/register" style={{ color: '#6b9cdb', fontWeight: 600 }}>Register with invite code</Link>
+                {t('auth.newHere')}{' '}
+                <Link to="/register" style={{ color: '#6b9cdb', fontWeight: 600 }}>{t('auth.registerInvite')}</Link>
               </p>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '1rem 0 0.75rem', color: '#aaa', fontSize: '.75rem' }}>
                 <span style={{ flex: 1, height: 1, background: '#e2e2e2' }} />
-                <span>or</span>
+                <span>{t('auth.or')}</span>
                 <span style={{ flex: 1, height: 1, background: '#e2e2e2' }} />
               </div>
 
@@ -180,7 +185,7 @@ export default function Login() {
                 className="btn btn-outline-secondary w-100"
                 style={{ height: 44, fontSize: '.95rem' }}
               >
-                Continue as guest
+                {t('auth.guest')}
               </button>
             </div>
           </div>

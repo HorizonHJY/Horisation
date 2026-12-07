@@ -199,7 +199,7 @@ All login required. Full CRUD + `/complete`, `/statistics`.
 |--------|-------|------|-------------|
 | GET | `/categories` | login | Active categories for forms (`slug`, `label`, `label_zh`, `order`, `active`, `icon`) |
 | GET | `/categories/all` | admin | All categories incl. inactive |
-| POST | `/categories` | admin | Create category (`label` = English, optional `label_zh`) |
+| POST | `/categories` | admin | Create category (`label` = English, `label_zh` required (enforcement in i18n Phase 2)) |
 | PUT | `/categories/<slug>` | admin | Update label / label_zh / order / active / icon |
 | DELETE | `/categories/<slug>` | admin | Delete category |
 | GET | `/listings` | login | All active listings |
