@@ -476,7 +476,11 @@ function SignUpPrompt() {
           {expired ? t('auth.sessionExpired') : t('auth.join')}
         </h3>
         <p className="guest-prompt__body">
-          {expired ? t('auth.sessionExpiredBody') : t('auth.joinBody')}
+          {expired
+            ? t('auth.sessionExpiredBody')
+            : signUpPrompt.action
+              ? t('auth.joinBodyAction', { action: signUpPrompt.action })
+              : t('auth.joinBody')}
         </p>
         <div className="guest-prompt__actions">
           {!expired && (

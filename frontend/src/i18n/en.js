@@ -41,7 +41,8 @@ const en = {
     "publicProfile": "Public profile",
     "logout": "Log Out",
     "language": "Language",
-    "saveFailed": "Language could not be saved. Please try again."
+    "saveFailed": "Language could not be saved. Please try again.",
+    "switchLanguage": "Switch language"
   },
   "auth": {
     "register": "Register",
@@ -74,6 +75,7 @@ const en = {
     "join": "Join Arch Bay",
     "sessionExpiredBody": "Your session has expired. Sign in again to continue.",
     "joinBody": "Create an account to use this feature. All you need is an invite code.",
+    "joinBodyAction": "To {action}, create an account. All you need is an invite code.",
     "signInAgain": "Sign in again",
     "haveAccountSignIn": "Already a member? Sign in",
     "keepBrowsing": "Keep browsing",
@@ -81,6 +83,9 @@ const en = {
     "passwordUpper": "Must contain at least one uppercase letter.",
     "passwordLower": "Must contain at least one lowercase letter.",
     "passwordNumber": "Must contain at least one number."
+  },
+  "fx": {
+    "postAction": "post an exchange listing"
   }
 }
 export default en

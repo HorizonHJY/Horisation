@@ -234,9 +234,10 @@ def public_summary(username: str, created_at=None) -> dict:
     """What a public profile gets: level, name, hidden tag. No xp number."""
     lv = level_for(get_xp(username))
     return {
-        'level':      lv['level'],
-        'level_name': lv['level_name'],
-        'hidden_tag': hidden_tag_for(created_at),
+        'level':         lv['level'],
+        'level_name':    lv['level_name'],
+        'level_name_en': lv['level_name_en'],
+        'hidden_tag':    hidden_tag_for(created_at),
     }
 
 

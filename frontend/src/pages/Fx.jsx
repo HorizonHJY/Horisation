@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
 import { useAuth } from '../App'
+import { useI18n } from '../i18n'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import HandLoader from '../components/HandLoader'
 
@@ -532,6 +533,7 @@ function FxApplyCard() {
 export default function Fx() {
   const { withLoading } = useLoading()
   const { user, requireAuth } = useAuth()
+  const { t } = useI18n()
   const me = user?.username
   // Level 3 (村民代表) posts without the admin's stamp. Mirrors
   // FX_POST_MIN_LEVEL in fx_controller.py; the server is the one that decides.
@@ -597,7 +599,7 @@ export default function Fx() {
 
   const submitNew = async (payload) => {
     if (posting) return
-    if (!requireAuth('发布换汇信息')) return
+    if (!requireAuth(t('fx.postAction'))) return
     setPosting(true); setError('')
     const d = await withLoading(api.post('/api/market/fx', payload), { label: 'Posting exchange…' })
     setPosting(false)

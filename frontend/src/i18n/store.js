@@ -23,6 +23,12 @@ export function setLangExternal(lang) {
   try {
     document.cookie = `${CNAME}=${lang}; Path=/; Max-Age=31536000; SameSite=Lax; Secure`
   } catch { /* non-browser */ }
+  setDocLang(lang)
+}
+
+/** Update only document attributes — no localStorage or cookie. */
+export function setDocLang(lang) {
+  if (!VALID.has(lang)) return
   try {
     document.documentElement.lang = lang
     document.documentElement.dataset.lang = lang

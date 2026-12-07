@@ -67,7 +67,52 @@ test('translate fills in {var} placeholders', () => {
   assert.equal(translate('zh', 'shell.waiting', { count: 5 }), '5 条待处理')
 })
 
-// ── 4. CJK-line ratchet: source files outside i18n/ must not grow ────────────
+// ── 4. Call reconciliation: every t('key') literal must be in the dict ─────────
+test('all t(\'key\') string literals in src resolve to dict keys', () => {
+  // __dirname = frontend/src/i18n/__tests__
+  const appSrc  = resolve(__dirname, '../..')   // frontend/src/
+  const i18nDir = resolve(__dirname, '..')      // frontend/src/i18n/
+  const EXTS    = new Set(['.js', '.jsx'])
+  // Variable-argument calls like t(label) or t(title) are non-string and
+  // therefore not matched by the string-literal regex — no extra whitelist needed.
+  const enFlat  = flatten(en)
+
+  const SKIP_DIRS = new Set([i18nDir])
+
+  function scanDir(dir) {
+    const missing = []
+    for (const entry of readdirSync(dir)) {
+      const full = join(dir, entry)
+      const st = statSync(full)
+      if (st.isDirectory()) {
+        if (SKIP_DIRS.has(full)) continue
+        missing.push(...scanDir(full))
+      } else if (EXTS.has(extname(entry))) {
+        const src = readFileSync(full, 'utf8')
+        // Match t('key') and t("key") — string literals only.
+        const matches = [...src.matchAll(/\bt\(\s*['"]([^'"\s][^'"]*)['"]\s*[,)]/g)]
+        for (const m of matches) {
+          const key = m[1]
+          if (!Object.prototype.hasOwnProperty.call(enFlat, key)) {
+            missing.push({ key, file: full })
+          }
+        }
+
+      }
+    }
+    return missing
+  }
+
+  const issues = scanDir(appSrc)
+  assert.equal(
+    issues.length, 0,
+    `Calls referencing unknown dict keys:\n  ${
+      issues.slice(0, 10).map(i => `${i.key}  (${i.file.replace(appSrc, 'src/')})`).join('\n  ')
+    }`,
+  )
+})
+
+// ── 5. CJK-line ratchet: source files outside i18n/ must not grow ────────────
 test('CJK line count in src does not exceed budget', () => {
   const srcDir   = resolve(__dirname, '../../../')   // frontend/src/
   const i18nDir  = resolve(__dirname, '../../')      // frontend/src/i18n/

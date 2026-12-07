@@ -43,7 +43,7 @@ class User(Base):
     password        = Column(String(255), nullable=False)
     role            = Column(String(50),  nullable=False, default='user')
     email           = Column(String(200), default='')
-    lang            = Column(String(2), nullable=False, default='en', server_default='en')
+    lang            = Column(String(2), nullable=False, default='', server_default='')
     display_name    = Column(String(100), default='')
     is_active       = Column(Boolean, default=True)
     avatar_url      = Column(String(500), nullable=True)
@@ -327,7 +327,7 @@ def _migrate_columns():
         "ALTER TABLE listings ADD COLUMN delivery_available INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE listings ADD COLUMN condition TEXT NOT NULL DEFAULT 'new'",
         "ALTER TABLE friend_requests ADD COLUMN message TEXT",
-        "ALTER TABLE user ADD COLUMN lang VARCHAR(2) NOT NULL DEFAULT 'en'",
+        "ALTER TABLE user ADD COLUMN lang VARCHAR(2) NOT NULL DEFAULT ''",
         "ALTER TABLE user ADD COLUMN contact_hidden BOOLEAN DEFAULT 0",
         "ALTER TABLE user ADD COLUMN contact_visibility VARCHAR(16) NOT NULL DEFAULT 'private'",
         "ALTER TABLE user ADD COLUMN address2 VARCHAR(200) NOT NULL DEFAULT ''",
@@ -713,8 +713,8 @@ def update_contact_settings(username: str, data: dict) -> dict:
         raise ValueError('Settings must be an object')
     fields = {}
     if 'lang' in data:
-        if data['lang'] not in ('en', 'zh'):
-            raise ValueError('lang must be en or zh')
+        if data['lang'] not in ('en', 'zh', ''):
+            raise ValueError('lang must be en, zh, or empty string (unset)')
         fields['lang'] = data['lang']
     for key, limit in CONTACT_FIELDS.items():
         if key in data:

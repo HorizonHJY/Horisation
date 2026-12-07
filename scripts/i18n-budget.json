@@ -1,4 +1,4 @@
 {
-  "cjkLinesBudget": 1046,
-  "note": "Phase 0+1 baseline. Ratchet down as strings migrate. Count: perl -CSD -lne 'print if /\\p{Han}/' frontend/src/**/*.{js,jsx} | grep -v i18n/ | wc -l"
+  "cjkLinesBudget": 969,
+  "note": "Phase 0+1 baseline. Ratchet down as strings migrate. Count (matches test logic): node -e \"const{readFileSync:r,readdirSync:d,statSync:s}=require('fs');const{join:j,extname:e}=require('path');function c(dir,skip){let n=0;for(const f of d(dir)){const p=j(dir,f);if(s(p).isDirectory()){if(p!==skip)n+=c(p,skip)}else if(new Set(['.js','.jsx']).has(e(f)))n+=r(p,'utf8').split('\\\\n').filter(l=>/\\\\p{Script=Han}/u.test(l)).length}return n}console.log(c('frontend/src','frontend/src/i18n'));\""
 }

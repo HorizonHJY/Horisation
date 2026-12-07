@@ -42,7 +42,8 @@ const zh = {
     "publicProfile": "公开资料",
     "logout": "退出登录",
     "language": "语言",
-    "saveFailed": "语言保存失败，请重试。"
+    "saveFailed": "语言保存失败，请重试。",
+    "switchLanguage": "切换语言"
   },
   "auth": {
     "register": "注册",
@@ -75,6 +76,7 @@ const zh = {
     "join": "加入 Arch Bay",
     "sessionExpiredBody": "你的登录状态已失效，重新登录就能继续。",
     "joinBody": "注册账号后即可使用此功能，只需要一个邀请码。",
+    "joinBodyAction": "要{action}，请先创建账号，只需要一个邀请码。",
     "signInAgain": "重新登录",
     "haveAccountSignIn": "已有账号，登录",
     "keepBrowsing": "再看看",
@@ -82,6 +84,9 @@ const zh = {
     "passwordUpper": "密码必须包含至少一个大写字母。",
     "passwordLower": "密码必须包含至少一个小写字母。",
     "passwordNumber": "密码必须包含至少一个数字。"
+  },
+  "fx": {
+    "postAction": "发布换汇信息"
   }
 }
 export default zh

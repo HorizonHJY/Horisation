@@ -86,15 +86,15 @@ class ProfileSettingsTest(unittest.TestCase):
         return self.client.patch('/api/auth/me/settings', json=data)
 
     def test_language_defaults_for_orm_and_raw_inserts(self):
-        self.assertEqual(db.db_get_user('owner')['lang'], 'en')
+        self.assertEqual(db.db_get_user('owner')['lang'], '')
         self.as_user('owner')
-        self.assertEqual(self.client.get('/api/auth/me/settings').get_json()['lang'], 'en')
+        self.assertEqual(self.client.get('/api/auth/me/settings').get_json()['lang'], '')
         with self.engine.begin() as connection:
             connection.execute(text(
                 "INSERT INTO user (username, password, role, fx_qualified, bio) "
                 "VALUES ('raw-user', 'secret-password', 'user', 0, '')"
             ))
-        self.assertEqual(db.db_get_user('raw-user')['lang'], 'en')
+        self.assertEqual(db.db_get_user('raw-user')['lang'], '')
 
     def test_language_roundtrip_preserves_contacts_and_approvals(self):
         for visibility in ('private', 'selected', 'public'):
@@ -121,7 +121,8 @@ class ProfileSettingsTest(unittest.TestCase):
     def test_language_validation_is_atomic(self):
         self.save({'lang': 'zh', 'contact_visibility': 'selected', 'allowed': ['friend']})
         before = db.get_contact_settings('owner')
-        for lang in ('fr', '', 'EN', 'zh-CN', ' en ', None, 1, True, [], {}):
+        # '' is now valid (means 'unset'); other invalid values must still be rejected
+        for lang in ('fr', 'EN', 'zh-CN', ' en ', None, 1, True, [], {}):
             with self.subTest(lang=lang):
                 response = self.save({'lang': lang, 'phone': 'changed', 'contact_visibility': 'private'})
                 self.assertEqual(response.status_code, 400)
@@ -132,14 +133,17 @@ class ProfileSettingsTest(unittest.TestCase):
             with self.subTest(payload=payload):
                 self.assertEqual(self.save(payload).status_code, 400)
                 self.assertEqual(db.get_contact_settings('owner'), before)
+        # '' is now valid (unset/no-preference)
+        self.assertEqual(self.save({'lang': ''}).status_code, 200)
+        self.assertEqual(db.db_get_user('owner')['lang'], '')
         self.assertEqual(self.save({'phone': 'changed'}).status_code, 200)
-        self.assertEqual(db.db_get_user('owner')['lang'], 'zh')
+        self.assertEqual(db.db_get_user('owner')['lang'], '')
 
     def test_language_settings_deny_anonymous_access(self):
         self.as_user(None)
         self.assertEqual(self.client.get('/api/auth/me/settings').status_code, 401)
         self.assertEqual(self.client.patch('/api/auth/me/settings', json={'lang': 'zh'}).status_code, 401)
-        self.assertEqual(db.db_get_user('owner')['lang'], 'en')
+        self.assertEqual(db.db_get_user('owner')['lang'], '')
 
     def test_language_login_and_self_serialization(self):
         # Load the real manager without running its module-level default-user
@@ -168,18 +172,18 @@ class ProfileSettingsTest(unittest.TestCase):
         with self.engine.begin() as connection:
             connection.execute(text('ALTER TABLE user DROP COLUMN lang'))
         db._migrate_columns()
-        self.assertEqual(db.db_get_user('owner')['lang'], 'en')
+        self.assertEqual(db.db_get_user('owner')['lang'], '')
         self.assertEqual(db.db_get_user('owner')['phone'], self.contact['phone'])
         db.update_contact_settings('owner', {'lang': 'zh'})
         db._migrate_columns()
         self.assertEqual(db.db_get_user('owner')['lang'], 'zh')
-        self.assertEqual(db.db_get_user('friend')['lang'], 'en')
-        self.assertEqual(db.db_create_user('new-after-migration', 'secret-password', 'user')['lang'], 'en')
+        self.assertEqual(db.db_get_user('friend')['lang'], '')
+        self.assertEqual(db.db_create_user('new-after-migration', 'secret-password', 'user')['lang'], '')
         with self.engine.connect() as connection:
             columns = connection.execute(text('PRAGMA table_info(user)')).mappings().all()
         lang = next(column for column in columns if column['name'] == 'lang')
         self.assertEqual(lang['notnull'], 1)
-        self.assertEqual(lang['dflt_value'], "'en'")
+        self.assertEqual(lang['dflt_value'], "''")
 
     def test_owner_private_guest_and_stranger(self):
         self.assertEqual(self.public('owner')['contact'], self.contact)

@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { translate } from './dict.js'
 import { makeFmt } from './fmt.js'
-import { getLang, setLangExternal, notifyLang } from './store.js'
+import { getLang, setLangExternal, setDocLang, notifyLang } from './store.js'
 import { api } from '../api.js'
 import { canAccess } from '../features.js'
 
@@ -40,10 +40,15 @@ export function LangProvider({ user, updateUser, children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.username, user?.lang, canSwitch])
 
-  // Keep document attributes in sync.
+  // Keep document attributes in sync; only persist to storage when the user
+  // can switch (non-switchable sessions must not overwrite another user's pref).
   useEffect(() => {
-    setLangExternal(lang)
-  }, [lang])
+    if (canSwitch) {
+      setLangExternal(lang)
+    } else {
+      setDocLang(lang)
+    }
+  }, [lang, canSwitch])
 
   const setLang = (newLang) => {
     if (!canSwitch || (newLang !== 'en' && newLang !== 'zh')) return
@@ -110,7 +115,7 @@ export function LangSwitch({ className = '' }) {
         onClick={() => setOpen(o => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Switch language"
+        aria-label={t('shell.switchLanguage')}
         style={{ padding: '.25rem .5rem', color: 'inherit', textDecoration: 'none', lineHeight: 1 }}
       >
         <i className="fas fa-globe" style={{ fontSize: '1rem' }} aria-hidden="true" />
@@ -127,9 +132,10 @@ export function LangSwitch({ className = '' }) {
             role="menu"
             style={{ zIndex: 1000, minWidth: '8rem' }}
           >
-            <li role="menuitem">
+            <li>
               <button
                 type="button"
+                role="menuitemradio"
                 className={`dropdown-item${lang === 'zh' ? ' active' : ''}`}
                 onClick={() => choose('zh')}
                 aria-checked={lang === 'zh'}
@@ -137,9 +143,10 @@ export function LangSwitch({ className = '' }) {
                 {lang === 'zh' && <i className="fas fa-check me-2" aria-hidden="true" />}中文
               </button>
             </li>
-            <li role="menuitem">
+            <li>
               <button
                 type="button"
+                role="menuitemradio"
                 className={`dropdown-item${lang === 'en' ? ' active' : ''}`}
                 onClick={() => choose('en')}
                 aria-checked={lang === 'en'}
