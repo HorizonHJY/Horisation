@@ -2519,3 +2519,12 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - Message Seller 不再预填重复文本，HTTP 返回的卡片按 id 合并，并加了重复发送保护。
 - paused 存根补上卖家显示名；已删除商品的人类深链接返回 SPA 占位页，爬虫仍 404。
 - 验证：临时库 5103 上复测 sold 两次（200/400）、restore、负价/超长标题/非数字价格（400）、paused → sold（400）、paused 存根含 Ben、深链 200 SPA / 爬虫 404；`npm run build` 通过。
+
+## 2026-12-07 i18n Phase 0+1：CN/EN 基础设施与壳层迁移
+- 推翻 PRODUCT.md / Doc/todo.md / CLAUDE.md 的「英文为主、中文仅点缀」规则（企划 §12 逐行 diff），界面语言改为用户可选。
+- 新增 `users.lang`（默认 `''` = 未设置，只接受 en/zh/''），幂等迁移、序列化、登录/会话返回；PATCH 原子校验。
+- 前端新增 `i18n/`：LangProvider、useI18n、t()、en/zh 字典、格式化、伪语言；优先级 `users.lang > localStorage archbay.lang > 浏览器 > en`；首帧由 index.html 内联脚本设置 `html[lang]`，避免闪烁。
+- Topbar 地球图标切换 + Login/Register 切换；灰度 `features.langSwitch = ['horizon']`，非 horizon 强制英文且不持久化本地偏好（登出不会覆写）。
+- 壳层文案全部走 key：nav / Sidebar / Topbar / Layout / Login / Register / SignUpPrompt / FX 动作文案；六个等级补 `name_en`（… Village Elder / Village Head），公开资料返回 `level_name_en`。
+- 测试：前端 11 项（en/zh 键集相等、占位符一致、缺失 key 失败、调用对账、CJK 棘轮 969）；后端 profile 16 项、xp 12 项通过；`npm run build` 通过；CI 在 build 前执行 `npm test`。
+- 页面正文（Market/Friends/Profile/Groups 等）本期未迁移，留待后续分期。
