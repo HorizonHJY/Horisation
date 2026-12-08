@@ -1,5 +1,12 @@
 # Horisation — Development Log
 
+## 2026-12-08 — db_audit.py 加固：修 CTE DML 旁路 / WAL 快照 / 复合 FK 覆盖
+
+- **为什么**：两轮独立 review 发现 `scripts/db_audit.py` 的 `--explain` 仍有 P1 旁路（`WITH x AS (SELECT 1) DELETE FROM t` 因只看前缀正则而被接受），以及 `.backup` 快照保留 WAL 期刊模式时在 Python 3.9 / SQLite 3.51 下 `mode=ro` 会报 `unable to open database file`；P2 复合 FK 的覆盖检查只看单列前缀，会把分散的单列索引误判为覆盖。审计工具是 db 评审的证据链，这些洞必须堵。
+- **改动**：`_validate_readonly` 丢掉前缀正则，直接在 ro 连接上 `EXPLAIN <sql>`：驱动自身拦住多语句（`ProgrammingError`），再扫 VDBE opcode——发现 `Insert/Delete/Clear/IdxInsert/IdxDelete/OpenWrite/CreateTable/DropTable/VUpdate/Vacuum/RenameTable` 等写 opcode，或 `Transaction.p2 != 0` 的写事务一律拒掉，报 `only read-only SELECT statements are allowed`。`_open_ro` 增加 `mode=ro&immutable=1` 回退（仅用于私有快照；并用 `SELECT 1` 强制触发真正的文件打开以便区分失败类型）。`_compute_flags` 新增 `_index_prefixes`：把每个 FK 按 `id` 分组、按 `seq` 排序，必须有一条索引（或 PK 列序）的最左前缀与 FK 列元组完全一致才算覆盖，杜绝复合 FK 被单列索引伪覆盖。
+- **测试**：`tests/test_db_audit.py` 新增 CTE DELETE/INSERT/UPDATE 参数化拒绝、字符串字面量里分号可接受（`SELECT ';' AS semi, ...`）、非 SQLite 文件退出非零、WAL 数据库直接打开、`monkeypatch` 让主 URI 抛 OperationalError 验证走 `immutable=1` 回退、复合 FK 必须整前缀匹配（`child_bad(a,b)` 被标记，`child_good(a,b)` 被覆盖）；保留原字节恒等的只读校验。`/opt/homebrew/bin/python3.11 -m pytest tests/test_db_audit.py -q` → **17 passed in 0.43s**。未改 `release.json`，未 push。
+- **已知限制**：opcode 白/黑名单依赖 SQLite 稳定的 VDBE 命名，若未来版本改名需要同步；`immutable=1` 的注释已明确「仅适用于调用方可保证无并发写入的私有快照」。
+
 ## 2026-12-08 — Sublets 升级为 Housing / 房源：同一个 Feed 支持转租与房东直租
 
 - **为什么**：当前 /sublets 只收租客转租，房东直租无处安放；业务上两类房源早该在同一个 Feed 里浏览。保持 URL /sublets 和所有 `/api/market/sublets*` 路径不变以兼容旧客户端，只在 schema 和 UI 层扩展。
