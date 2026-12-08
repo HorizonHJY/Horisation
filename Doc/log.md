@@ -2644,3 +2644,10 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 修 Opus P1：tab 循环变量改名不再遮蔽 i18n `t`；Clear all 覆盖 `q/cat/cond/del/new`；Condition 与 Just listed 都有可移除 chip。
 - 验证：前端 46 项、build 通过；独立 Opus review 的 P1 已修；Sonnet 审查 PASS，无 P1/P2。
 - 仍待收口：MarketRail 的 money/图片防御、详情点击依赖、UserProfile 剩余 i18n（P2，另开 PR）。
+
+## 2026-12-08 今日一签支持追问
+- 新增 `tarot_daily_followups` 与 `POST /api/tarot/daily/ask`、`GET /api/tarot/daily/followups[/<fid>]`：登录后按本地日期隔离，每人每天 3 问，复用现有 AI screen/quota/后台生成；feature `tarot_daily_ask`。
+- Home `DailyCard` 下挂 inline ReadingChat：两个起手问题、输入框、剩余次数、3/3 禁用、游客登录提示；问答轮询与重复提交保护。
+- DailyCard 与 ReadingChat 的 UI 文案全部迁到 en/zh key；CJK 预算 DailyCard 7、ReadingChat 0，未上调。
+- 验证：后端 11 项新测试（auth、3/天、day 作用域、跨用户、screen 计数、校验）、前端 46 项、build 通过；390/1440 中英截图；独立 Sonnet 审查 PASS。
+- P2 记录：3/天 count+insert 非原子，极端并发下可能多 1 条；后续用事务/序列约束收口。
