@@ -23,6 +23,13 @@ export function dateOf(iso) {
   return `${y}-${m}-${day}`
 }
 
+/** True when the current release is a non-empty version string that differs
+ *  from what the user last dismissed. Pure: safe to call during render. */
+export function isNewRelease(currentVersion, seenVersion) {
+  if (typeof currentVersion !== 'string' || currentVersion === '') return false
+  return currentVersion !== seenVersion
+}
+
 /** Sort releases newest first by released_at, with version desc as a
  *  deterministic tie-break — mirrors the backend ordering. Pure: does not
  *  mutate the input. */

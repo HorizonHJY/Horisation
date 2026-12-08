@@ -6,6 +6,15 @@
 - **改动**：`_validate_readonly` 丢掉前缀正则，直接在 ro 连接上 `EXPLAIN <sql>`：驱动自身拦住多语句（`ProgrammingError`），再扫 VDBE opcode——发现 `Insert/Delete/Clear/IdxInsert/IdxDelete/OpenWrite/CreateTable/DropTable/VUpdate/Vacuum/RenameTable` 等写 opcode，或 `Transaction.p2 != 0` 的写事务一律拒掉，报 `only read-only SELECT statements are allowed`。`_open_ro` 增加 `mode=ro&immutable=1` 回退（仅用于私有快照；并用 `SELECT 1` 强制触发真正的文件打开以便区分失败类型）。`_compute_flags` 新增 `_index_prefixes`：把每个 FK 按 `id` 分组、按 `seq` 排序，必须有一条索引（或 PK 列序）的最左前缀与 FK 列元组完全一致才算覆盖，杜绝复合 FK 被单列索引伪覆盖。
 - **测试**：`tests/test_db_audit.py` 新增 CTE DELETE/INSERT/UPDATE 参数化拒绝、字符串字面量里分号可接受（`SELECT ';' AS semi, ...`）、非 SQLite 文件退出非零、WAL 数据库直接打开、`monkeypatch` 让主 URI 抛 OperationalError 验证走 `immutable=1` 回退、复合 FK 必须整前缀匹配（`child_bad(a,b)` 被标记，`child_good(a,b)` 被覆盖）；保留原字节恒等的只读校验。`/opt/homebrew/bin/python3.11 -m pytest tests/test_db_audit.py -q` → **17 passed in 0.43s**。未改 `release.json`，未 push。
 - **已知限制**：opcode 白/黑名单依赖 SQLite 稳定的 VDBE 命名，若未来版本改名需要同步；`immutable=1` 的注释已明确「仅适用于调用方可保证无并发写入的私有快照」。
+## 2026-12-08 — Home 新增用户侧 What's new 卡片：按 `/api/version` 与本地已读版本自动展开
+
+- **为什么**：发布记录早已通过 `/api/version` 和 `/api/version/history` 在 System 管理页展示，但普通用户发不到升级后到底改了什么；需要在首页主动告诉他们。只做前端，不改版本接口也不碰 release.json，保持后端零风险。
+- **纯函数**：`frontend/src/lib/release.js` 新增 `isNewRelease(currentVersion, seenVersion)`——当前版本非空且与本地已读的不一致才算有新东西；`release.test.js` 覆盖首次访问（null/undefined/空串）、同版本、新版本、空当前版本五种情况，和既有 `summaryOf` / `dateOf` / `sortReleasesDesc` 一样维持纯函数无网络。
+- **组件**：新增 `components/ReleaseNotes.jsx`，登录用户专用；挂载后拉 `/api/version`，和 `localStorage['archbay.release.seen']` 比对，只有不同才渲染卡片。卡片沿用 `card` + `--accent` 左边强调条，显示 `t('releaseNotes.title', {version})` 标题、`dateOf(released_at)`、`summaryOf(current, lang)` 摘要（按当前 UI 语言，会回退到另一种），以及两枚按钮：`What changed` 按需打开 `Modal` 并懒加载 `/api/version/history?limit=5`、`Got it` 写入 seen 后隐藏。右上角 `btn-close` 带 `aria-label`，模态框标题/关闭都有 aria，历史用 `ul/li`。网络失败一律 `return null`，不炸首页。按钮 `minHeight:44`、Modal 已有的 scroll lock / focus trap / Esc 继承，移动 390 不横溢。
+- **接入**：`pages/Home.jsx` 在 `WeatherCard` 后、`DailyCard` 前渲染 `<ReleaseNotes />`，游客不触发；`pages/SystemManagement.jsx` 的 ReleasesSection 在当前版本摘要下方多一行灰色 italic 小字（info 图标 + `t('system.version.whatsNewHint')`），告诉管理员这段摘要就是用户看到的内容，不改原有数据展示。
+- **i18n**：en/zh 同步新增 `releaseNotes.{title,body,viewAll,dismiss,dismissAria,historyTitle,empty,close,closeAria}` 与 `system.version.whatsNewHint`，`title` 用 `{version}` 占位，占位符 parity 测试通过。`ReleaseNotes.jsx` 未列入 `i18n-budget.json`，默认预算 0 CJK；SystemManagement.jsx 的 CJK 行数未变（文案走字典）。
+- **测试 / 构建**：`cd /tmp/hz-whatsnew/frontend && npm test` → `pass 59 / fail 0`（字典 parity、占位符、CJK 预算、`t('key')` 字面量全部通过；新增的 `isNewRelease` 5 条断言全绿）；`npm run build` 通过（2.72s）。未改接口、未加依赖、未改 release.json。
+- **P2**：卡片左边条用 `var(--accent, #d97706)`，如果主题 token 未定义会退到默认 amber；`/api/version` 本身 TTL 很低但响应 >1s 时首页会有短暂空白（因为卡片在 fetch 完成前不渲染）；历史列表写死 `limit=5`，后续若想「查看全部」可以指向 System 页。
 
 ## 2026-12-08 — Sublets 升级为 Housing / 房源：同一个 Feed 支持转租与房东直租
 
