@@ -311,11 +311,87 @@ def init_db():
     Base.metadata.create_all(engine)
     _migrate_columns()
     _migrate_group_columns()
+    _migrate_sublets_housing()
     _migrate_from_json()
     _seed_categories()
     _migrate_category_labels()
     _migrate_listing_categories()
     _migrate_group_categories()
+
+
+def _migrate_sublets_housing():
+    """Add housing columns to the sublets table and relax end_date to NULL.
+
+    SQLite cannot alter an existing column's NOT NULL constraint, so when
+    the live schema still has end_date NOT NULL the whole table is rebuilt
+    inside one transaction: create sublets_new with the target schema, copy
+    every column across, drop the old table, rename. Image rows reference
+    the id (unchanged), so the relationship survives. Idempotent — a fresh
+    database created from the model already matches the target shape and
+    the rebuild branch is skipped.
+    """
+    with engine.connect() as conn:
+        # Match _migrate_columns(): take the write lock before any reflection
+        # query so the table cannot change between inspect() and the rebuild.
+        if conn.dialect.name == 'sqlite':
+            conn.exec_driver_sql('BEGIN IMMEDIATE')
+
+        cols = {c['name']: c for c in inspect(conn).get_columns('sublets')}
+        if not cols:
+            conn.commit()
+            return  # table not yet created (first boot handles it via create_all)
+
+        # Idempotent column adds for pre-existing tables.
+        if 'listing_type' not in cols:
+            conn.execute(text(
+                "ALTER TABLE sublets ADD COLUMN listing_type VARCHAR(20) NOT NULL DEFAULT 'sublet'"
+            ))
+        if 'lease_months' not in cols:
+            conn.execute(text(
+                "ALTER TABLE sublets ADD COLUMN lease_months INTEGER"
+            ))
+
+        # Re-read after adds, then decide whether to rebuild for end_date NULL.
+        cols = {c['name']: c for c in inspect(conn).get_columns('sublets')}
+        end_col = cols.get('end_date')
+        needs_rebuild = bool(end_col and end_col.get('nullable') is False)
+
+        if needs_rebuild:
+            # Full-table copy preserves rows and IDs; image rows join by id.
+            conn.execute(text(
+                "CREATE TABLE sublets_new ("
+                "id VARCHAR(36) NOT NULL PRIMARY KEY,"
+                "owner_username VARCHAR(100) NOT NULL,"
+                "listing_type VARCHAR(20) NOT NULL DEFAULT 'sublet',"
+                "apartment VARCHAR(100) NOT NULL,"
+                "rent FLOAT NOT NULL,"
+                "start_date DATE NOT NULL,"
+                "end_date DATE,"
+                "lease_months INTEGER,"
+                "layout VARCHAR(20) NOT NULL DEFAULT 'other',"
+                "area VARCHAR(100) NOT NULL DEFAULT '',"
+                "furnished VARCHAR(20) NOT NULL DEFAULT 'no',"
+                "description TEXT NOT NULL DEFAULT '',"
+                "contact VARCHAR(200) NOT NULL DEFAULT '',"
+                "status VARCHAR(20) NOT NULL DEFAULT 'open',"
+                "created_at DATETIME NOT NULL,"
+                "updated_at DATETIME NOT NULL"
+                ")"
+            ))
+            conn.execute(text(
+                "INSERT INTO sublets_new (id, owner_username, listing_type, apartment, rent, "
+                "start_date, end_date, lease_months, layout, area, furnished, description, "
+                "contact, status, created_at, updated_at) "
+                "SELECT id, owner_username, "
+                "COALESCE(listing_type, 'sublet'), "
+                "apartment, rent, start_date, end_date, lease_months, layout, area, furnished, "
+                "description, contact, status, created_at, updated_at FROM sublets"
+            ))
+            conn.execute(text('DROP TABLE sublets'))
+            conn.execute(text('ALTER TABLE sublets_new RENAME TO sublets'))
+            conn.execute(text('CREATE INDEX ix_sublets_owner_username ON sublets (owner_username)'))
+
+        conn.commit()
 
 
 def _migrate_columns():
@@ -3079,6 +3155,11 @@ def delete_wanted(wanted_id: str, buyer: str) -> bool:
 SUBLET_LAYOUTS  = ('studio', '1b1b', '2b1b', '2b2b', '3b2b', '3b3b', '4b2b', 'other')
 SUBLET_FURNISHED = ('yes', 'no', 'partial')
 SUBLET_STATUSES  = ('open', 'taken', 'removed')
+# Housing listing types. 'sublet' is a tenant transfer with a fixed end date;
+# 'landlord' is a direct rental that may be open-ended with an optional lease
+# term. Legacy rows and unknown values read as 'sublet'.
+HOUSING_LISTING_TYPES = ('sublet', 'landlord')
+LEASE_MONTHS_MIN, LEASE_MONTHS_MAX = 1, 60
 
 
 class Sublet(Base):
@@ -3086,10 +3167,16 @@ class Sublet(Base):
 
     id              = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     owner_username  = Column(String(100), nullable=False, index=True)
+    # 'sublet' (tenant transfer, end_date required) or 'landlord'
+    # (direct rental, end_date may be NULL, optional lease_months).
+    listing_type    = Column(String(20),   nullable=False, default='sublet', server_default='sublet')
     apartment       = Column(String(100), nullable=False)
     rent            = Column(Float,        nullable=False)
     start_date      = Column(Date,         nullable=False)
-    end_date        = Column(Date,         nullable=False)
+    # Landlord listings may be open-ended; sublets must have a value.
+    end_date        = Column(Date,         nullable=True)
+    # Optional lease length in months for landlord listings; NULL otherwise.
+    lease_months    = Column(Integer,      nullable=True)
     layout          = Column(String(20),   nullable=False, default='other')
     area            = Column(String(100),  nullable=False, default='')
     furnished       = Column(String(20),   nullable=False, default='no')  # yes / no / partial
@@ -3119,15 +3206,18 @@ class SubletImage(Base):
 
 
 def _sublet_to_dict(row: Sublet, owner_user: 'User | None' = None) -> dict:
+    listing_type = row.listing_type if row.listing_type in HOUSING_LISTING_TYPES else 'sublet'
     return {
         'id':              row.id,
         'owner_username':  row.owner_username,
         'owner_display':   (owner_user.display_name or row.owner_username) if owner_user else row.owner_username,
         'owner_avatar':    owner_user.avatar_url if owner_user else None,
+        'listing_type':    listing_type,
         'apartment':       row.apartment,
         'rent':            row.rent,
         'start_date':      row.start_date.isoformat() if row.start_date else None,
         'end_date':        row.end_date.isoformat()   if row.end_date   else None,
+        'lease_months':    row.lease_months,
         'layout':          row.layout,
         'area':            row.area or '',
         'furnished':       row.furnished,
@@ -3148,21 +3238,40 @@ def _enrich_sublets(rows: list, s) -> list[dict]:
 
 
 def create_sublet(owner: str, apartment: str, rent: float,
-                  start_date, end_date,
+                  start_date, end_date=None,
                   layout: str = 'other', area: str = '',
                   furnished: str = 'no', description: str = '',
-                  contact: str = '') -> str:
+                  contact: str = '',
+                  listing_type: str = 'sublet',
+                  lease_months: 'int | None' = None) -> str:
+    if listing_type not in HOUSING_LISTING_TYPES:
+        raise ValueError('BAD_LISTING_TYPE')
     if layout not in SUBLET_LAYOUTS:
         layout = 'other'
     if furnished not in SUBLET_FURNISHED:
         furnished = 'no'
+    # Sublets must have an end_date on/after start_date; landlord may be open.
+    if listing_type == 'sublet':
+        if end_date is None:
+            raise ValueError('END_DATE_REQUIRED')
+        if start_date is not None and end_date < start_date:
+            raise ValueError('END_BEFORE_START')
+        lease_months = None
+    else:
+        if end_date is not None and start_date is not None and end_date < start_date:
+            raise ValueError('END_BEFORE_START')
+        if lease_months is not None and not (LEASE_MONTHS_MIN <= int(lease_months) <= LEASE_MONTHS_MAX):
+            raise ValueError('BAD_LEASE_MONTHS')
+        lease_months = int(lease_months) if lease_months is not None else None
     row = Sublet(
         id=str(uuid.uuid4()),
         owner_username=owner,
+        listing_type=listing_type,
         apartment=apartment,
         rent=rent,
         start_date=start_date,
         end_date=end_date,
+        lease_months=lease_months,
         layout=layout,
         area=area or '',
         furnished=furnished,
@@ -3190,13 +3299,17 @@ def get_sublet(sublet_id: str) -> Optional[dict]:
 
 
 def list_sublets() -> list[dict]:
-    """Public feed: open posts whose end_date has not already passed."""
+    """Public feed: open posts that haven't expired.
+
+    Sublet rows with a passed end_date are hidden. Landlord rows and any
+    row without an end_date are always shown while status == 'open'.
+    """
     from datetime import date as _date
     today = _date.today()
     with Session() as s:
         rows = (s.query(Sublet)
                  .filter(Sublet.status == 'open')
-                 .filter(Sublet.end_date >= today)
+                 .filter(or_(Sublet.end_date == None, Sublet.end_date >= today))  # noqa: E711
                  .order_by(Sublet.created_at.desc()).all())
         return _enrich_sublets(rows, s)
 
@@ -3213,7 +3326,10 @@ def list_my_sublets(owner: str) -> list[dict]:
 
 def update_sublet(sublet_id: str, owner: str, **fields) -> bool:
     allowed = {'apartment', 'rent', 'start_date', 'end_date',
-               'layout', 'area', 'furnished', 'description', 'contact'}
+               'layout', 'area', 'furnished', 'description', 'contact',
+               'listing_type', 'lease_months'}
+    if 'listing_type' in fields and fields['listing_type'] not in HOUSING_LISTING_TYPES:
+        raise ValueError('BAD_LISTING_TYPE')
     with Session() as s:
         row = s.query(Sublet).filter_by(id=sublet_id, owner_username=owner).first()
         if not row or row.status == 'removed':
@@ -3221,6 +3337,18 @@ def update_sublet(sublet_id: str, owner: str, **fields) -> bool:
         for k, v in fields.items():
             if k in allowed:
                 setattr(row, k, v)
+        # Keep post-update invariants consistent.
+        if row.listing_type == 'sublet':
+            row.lease_months = None
+            if row.end_date is None:
+                raise ValueError('END_DATE_REQUIRED')
+            if row.start_date is not None and row.end_date < row.start_date:
+                raise ValueError('END_BEFORE_START')
+        else:
+            if row.end_date is not None and row.start_date is not None and row.end_date < row.start_date:
+                raise ValueError('END_BEFORE_START')
+            if row.lease_months is not None and not (LEASE_MONTHS_MIN <= int(row.lease_months) <= LEASE_MONTHS_MAX):
+                raise ValueError('BAD_LEASE_MONTHS')
         row.updated_at = datetime.now(timezone.utc)
         s.commit(); return True
 

@@ -2,7 +2,7 @@ const en = {
   "nav": {
     "home": "Home",
     "market": "Market",
-    "sublets": "Sublets",
+    "sublets": "Housing",
     "fx": "FX",
     "tasks": "Tasks",
     "messageBoard": "Message Board",
@@ -730,13 +730,19 @@ const en = {
     }
   },
   "sublets": {
-    "title": "Sublets",
-    "subtitle": "Short-term sublets: apartment, rent, dates, layout, area, furnishing and a description.",
+    "title": "Housing",
+    "subtitle": "Sublets and landlord rentals: apartment, rent, dates, layout, area, furnishing and a description.",
     "tabs": {
       "browse": "Browse",
-      "mine": "My Sublets",
+      "mine": "My Listings",
       "post": "Post"
     },
+    "types": {
+      "sublet": "Sublet",
+      "landlord": "Landlord",
+      "all": "All"
+    },
+    "longTerm": "Long-term",
     "layout": {
       "studio": "Studio",
       "1b1b": "1 Bed 1 Bath",
@@ -764,12 +770,16 @@ const en = {
       "photoAlt": "{name} — photo {index} of {total}",
       "photos": "Photos",
       "showPhoto": "Show photo {index}",
+      "availableFrom": "Available from",
       "start": "Start date",
       "end": "End date",
       "layout": "Layout",
       "area": "Area",
       "furnished": "Furnishing",
       "status": "Status",
+      "type": "Type",
+      "leaseMonths": "Lease term",
+      "leaseMonthsValue": "{months} months",
       "contact": "Contact: {contact}",
       "markTaken": "Mark as taken",
       "reopen": "Reopen",
@@ -777,6 +787,9 @@ const en = {
       "signInContact": "Sign in to contact"
     },
     "form": {
+      "typeLabel": "Listing type",
+      "typeSublet": "Sublet",
+      "typeLandlord": "Landlord",
       "apartment": "Apartment",
       "apartmentPlaceholder": "e.g. Icon Chicago",
       "rent": "Monthly rent ($)",
@@ -785,6 +798,10 @@ const en = {
       "areaPlaceholder": "e.g. Loop / Midtown",
       "start": "Start date",
       "end": "End date",
+      "availableFrom": "Available from",
+      "leaseMonths": "Lease term (months)",
+      "leaseMonthsHint": "(optional, 1–60)",
+      "leaseMonthsPlaceholder": "12",
       "layout": "Layout",
       "furnished": "Furnishing",
       "description": "Description",
@@ -802,18 +819,19 @@ const en = {
       "errStart": "Pick a start date.",
       "errEnd": "Pick an end date.",
       "errRange": "The end date cannot be before the start date.",
+      "errLeaseMonths": "Lease term must be an integer between 1 and 60.",
       "errImages": "Up to {max} photos."
     },
-    "loadFailed": "Could not load sublets.",
-    "postFailed": "Could not post the sublet.",
-    "postingLabel": "Posting sublet…",
-    "savingLabel": "Saving sublet…",
-    "editTitle": "Edit sublet",
-    "deleteTitle": "Delete this sublet?",
+    "loadFailed": "Could not load listings.",
+    "postFailed": "Could not post the listing.",
+    "postingLabel": "Posting listing…",
+    "savingLabel": "Saving listing…",
+    "editTitle": "Edit listing",
+    "deleteTitle": "Delete this listing?",
     "empty": {
-      "mine": "You haven't posted any sublets yet.",
-      "browse": "No sublets available right now.",
-      "post": "Post a sublet",
+      "mine": "You haven't posted any listings yet.",
+      "browse": "No listings available right now.",
+      "post": "Post a listing",
       "signInPost": "Sign in to post"
     }
   },

@@ -3,7 +3,7 @@ const zh = {
   "nav": {
     "home": "首页",
     "market": "集市",
-    "sublets": "转租",
+    "sublets": "房源",
     "fx": "换汇",
     "tasks": "任务",
     "messageBoard": "留言板",
@@ -729,13 +729,19 @@ const zh = {
     }
   },
   "sublets": {
-    "title": "转租",
-    "subtitle": "短期转租：公寓名称、租金、起止日期、房型、区域、家具、描述。",
+    "title": "房源",
+    "subtitle": "转租与房东直租：公寓名称、租金、日期、房型、区域、家具、描述。",
     "tabs": {
       "browse": "浏览",
-      "mine": "我的转租",
+      "mine": "我的房源",
       "post": "发布"
     },
+    "types": {
+      "sublet": "转租",
+      "landlord": "房东直租",
+      "all": "全部"
+    },
+    "longTerm": "长期",
     "layout": {
       "studio": "开间",
       "1b1b": "一室一卫",
@@ -763,12 +769,16 @@ const zh = {
       "photoAlt": "{name} — 第 {index}/{total} 张照片",
       "photos": "照片",
       "showPhoto": "查看第 {index} 张照片",
+      "availableFrom": "可入住日",
       "start": "开始日期",
       "end": "结束日期",
       "layout": "房型",
       "area": "区域",
       "furnished": "家具",
       "status": "状态",
+      "type": "类型",
+      "leaseMonths": "租期",
+      "leaseMonthsValue": "{months} 个月",
       "contact": "联系方式：{contact}",
       "markTaken": "标记已转出",
       "reopen": "重新开放",
@@ -776,6 +786,9 @@ const zh = {
       "signInContact": "登录后联系"
     },
     "form": {
+      "typeLabel": "房源类型",
+      "typeSublet": "转租",
+      "typeLandlord": "房东直租",
       "apartment": "公寓名称",
       "apartmentPlaceholder": "例如 Icon Chicago / 某某公寓",
       "rent": "月租金额 ($)",
@@ -784,6 +797,10 @@ const zh = {
       "areaPlaceholder": "例如 Loop / 中城",
       "start": "开始日期",
       "end": "结束日期",
+      "availableFrom": "可入住日",
+      "leaseMonths": "租期（月数）",
+      "leaseMonthsHint": "（可选，1–60）",
+      "leaseMonthsPlaceholder": "12",
       "layout": "房型",
       "furnished": "家具",
       "description": "描述",
@@ -801,18 +818,19 @@ const zh = {
       "errStart": "请选择开始日期。",
       "errEnd": "请选择结束日期。",
       "errRange": "结束日期不能早于开始日期。",
+      "errLeaseMonths": "租期应为 1–60 之间的整数。",
       "errImages": "最多上传 {max} 张图片。"
     },
-    "loadFailed": "无法加载转租信息。",
+    "loadFailed": "无法加载房源信息。",
     "postFailed": "发布失败。",
-    "postingLabel": "正在发布转租…",
-    "savingLabel": "正在保存转租…",
-    "editTitle": "编辑转租",
-    "deleteTitle": "删除这条转租？",
+    "postingLabel": "正在发布房源…",
+    "savingLabel": "正在保存房源…",
+    "editTitle": "编辑房源",
+    "deleteTitle": "删除这条房源？",
     "empty": {
-      "mine": "你还没有发布任何转租。",
-      "browse": "暂无可转的房源。",
-      "post": "发布转租",
+      "mine": "你还没有发布任何房源。",
+      "browse": "暂无可用的房源。",
+      "post": "发布房源",
       "signInPost": "登录后发布"
     }
   },

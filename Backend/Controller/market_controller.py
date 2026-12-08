@@ -1163,6 +1163,8 @@ def autofill_listing_route():
 
 _SUBLET_LAYOUTS   = {'studio', '1b1b', '2b1b', '2b2b', '3b2b', '3b3b', '4b2b', 'other'}
 _SUBLET_FURNISHED = {'yes', 'no', 'partial'}
+_HOUSING_TYPES    = {'sublet', 'landlord'}
+_LEASE_MONTHS_MIN, _LEASE_MONTHS_MAX = 1, 60
 
 
 def _parse_sublet_date(raw):
@@ -1191,6 +1193,12 @@ def _parse_sublet_form(form, files):
     contact     = (form.get('contact') or '').strip()
     layout      = (form.get('layout') or 'other').strip()
     furnished   = (form.get('furnished') or 'no').strip()
+    # Default to 'sublet' so legacy clients that don't send the field keep
+    # working exactly as before.
+    listing_type = (form.get('listing_type') or 'sublet').strip()
+
+    if listing_type not in _HOUSING_TYPES:
+        return {}, '房源类型不合法。'
 
     if not apartment:
         return {}, '公寓名称不能为空。'
@@ -1208,10 +1216,25 @@ def _parse_sublet_form(form, files):
     end_date   = _parse_sublet_date(form.get('end_date'))
     if not start_date:
         return {}, '请填写合法的开始日期。'
-    if not end_date:
-        return {}, '请填写合法的结束日期。'
-    if start_date > end_date:
-        return {}, '结束日期不能早于开始日期。'
+    if listing_type == 'sublet':
+        if not end_date:
+            return {}, '请填写合法的结束日期。'
+        if start_date > end_date:
+            return {}, '结束日期不能早于开始日期。'
+    else:
+        if end_date is not None and start_date > end_date:
+            return {}, '结束日期不能早于开始日期。'
+
+    # Optional lease_months applies to landlord listings; sublets ignore it.
+    lease_months = None
+    raw_months = (form.get('lease_months') or '').strip()
+    if raw_months and listing_type == 'landlord':
+        try:
+            lease_months = int(raw_months)
+        except (TypeError, ValueError):
+            return {}, '租期月数必须是整数。'
+        if not (_LEASE_MONTHS_MIN <= lease_months <= _LEASE_MONTHS_MAX):
+            return {}, f'租期月数应在 {_LEASE_MONTHS_MIN}-{_LEASE_MONTHS_MAX} 之间。'
 
     if layout not in _SUBLET_LAYOUTS:
         return {}, '房型值不合法。'
@@ -1222,10 +1245,12 @@ def _parse_sublet_form(form, files):
         return {}, f'最多只能上传 {MAX_IMAGES} 张图片。'
 
     return {
+        'listing_type': listing_type,
         'apartment':   apartment[:80],
         'rent':        rent,
         'start_date':  start_date,
         'end_date':    end_date,
+        'lease_months': lease_months,
         'layout':      layout,
         'area':        area[:100],
         'furnished':   furnished,
@@ -1272,7 +1297,10 @@ def create_sublet_route():
             if v_err:
                 return jsonify({'ok': False, 'error': v_err}), 400
 
-    sublet_id = market_db.create_sublet(owner=me, **fields)
+    try:
+        sublet_id = market_db.create_sublet(owner=me, **fields)
+    except ValueError as exc:
+        return jsonify({'ok': False, 'error': f'发布失败。({exc.args[0]})'}), 400
 
     uploaded_keys = []
     try:
@@ -1316,7 +1344,11 @@ def update_sublet_route(sublet_id):
         if v_err:
             return jsonify({'ok': False, 'error': v_err}), 400
 
-    if not market_db.update_sublet(sublet_id, me, **fields):
+    try:
+        ok = market_db.update_sublet(sublet_id, me, **fields)
+    except ValueError as exc:
+        return jsonify({'ok': False, 'error': f'编辑失败。({exc.args[0]})'}), 400
+    if not ok:
         return jsonify({'ok': False, 'error': '编辑失败。'}), 400
 
     if new_files:

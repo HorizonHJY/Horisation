@@ -19,15 +19,18 @@ import { useI18n, usePageTitle } from '../i18n'
 
 const LAYOUT_CODES    = ['studio', '1b1b', '2b1b', '2b2b', '3b2b', '3b3b', '4b2b', 'other']
 const FURNISHED_CODES = ['yes', 'no', 'partial']
+const LISTING_TYPES   = ['sublet', 'landlord']
 
 const layoutLabel    = (t, code) => t(`sublets.layout.${LAYOUT_CODES.includes(code) ? code : 'other'}`)
 const furnishedLabel = (t, code) => t(`sublets.furnished.${FURNISHED_CODES.includes(code) ? code : 'no'}`)
+const typeLabel      = (t, code) => t(`sublets.types.${LISTING_TYPES.includes(code) ? code : 'sublet'}`)
 
 /** Date-only strings (YYYY-MM-DD) are pinned to UTC noon so the Chicago
  *  formatter never slides them back a day. */
 const dayISO = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || '') ? `${s}T12:00:00Z` : s)
 
 const EMPTY_FORM = {
+  listing_type: 'sublet', lease_months: '',
   apartment: '', rent: '', start_date: '', end_date: '',
   layout: '1b1b', area: '', furnished: 'no',
   description: '', contact: '',
@@ -68,6 +71,10 @@ function SubletCard({ s, me, onOpen }) {
   const { t, fmt } = useI18n()
   const firstImg = s.images?.[0]?.url
   const isTaken  = s.status === 'taken'
+  const listingType = LISTING_TYPES.includes(s.listing_type) ? s.listing_type : 'sublet'
+  const dateText = s.end_date
+    ? t('sublets.dateRange', { start: fmt.date(dayISO(s.start_date)), end: fmt.date(dayISO(s.end_date)) })
+    : `${fmt.date(dayISO(s.start_date))} · ${t('sublets.longTerm')}`
 
   return (
     <button
@@ -93,9 +100,10 @@ function SubletCard({ s, me, onOpen }) {
         <span className="sl-card__price">{fmt.money(s.rent)}<small>{t('sublets.perMonth')}</small></span>
         <span className="sl-card__dates">
           <i className="fas fa-calendar-days" aria-hidden="true" />
-          {t('sublets.dateRange', { start: fmt.date(dayISO(s.start_date)), end: fmt.date(dayISO(s.end_date)) })}
+          {dateText}
         </span>
         <span className="sl-card__meta">
+          <span className="sl-pill sl-pill--type">{typeLabel(t, listingType)}</span>
           <span className="sl-pill">{layoutLabel(t, s.layout)}</span>
           {s.area && <span className="sl-pill">{s.area}</span>}
           <span className="sl-pill sl-pill--soft">{furnishedLabel(t, s.furnished)}</span>
@@ -111,6 +119,8 @@ function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen,
   const [imgIndex, setImgIndex] = useState(0)
   const isMine  = me && me === sublet.owner_username
   const isTaken = sublet.status === 'taken'
+  const listingType = LISTING_TYPES.includes(sublet.listing_type) ? sublet.listing_type : 'sublet'
+  const hasEnd = Boolean(sublet.end_date)
 
   return (
     <Modal onClose={onClose} title={sublet.apartment} size="modal-lg">
@@ -166,8 +176,21 @@ function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen,
             </div>
 
             <div className="sl-detail__grid">
-              <div><strong>{t('sublets.detail.start')}</strong><span>{fmt.date(dayISO(sublet.start_date))}</span></div>
-              <div><strong>{t('sublets.detail.end')}</strong><span>{fmt.date(dayISO(sublet.end_date))}</span></div>
+              <div><strong>{t('sublets.detail.type')}</strong><span>{typeLabel(t, listingType)}</span></div>
+              <div>
+                <strong>{listingType === 'landlord' ? t('sublets.detail.availableFrom') : t('sublets.detail.start')}</strong>
+                <span>{fmt.date(dayISO(sublet.start_date))}</span>
+              </div>
+              <div>
+                <strong>{t('sublets.detail.end')}</strong>
+                <span>{hasEnd ? fmt.date(dayISO(sublet.end_date)) : t('sublets.longTerm')}</span>
+              </div>
+              {listingType === 'landlord' && sublet.lease_months != null && (
+                <div>
+                  <strong>{t('sublets.detail.leaseMonths')}</strong>
+                  <span>{t('sublets.detail.leaseMonthsValue', { months: sublet.lease_months })}</span>
+                </div>
+              )}
               <div><strong>{t('sublets.detail.layout')}</strong><span>{layoutLabel(t, sublet.layout)}</span></div>
               <div><strong>{t('sublets.detail.area')}</strong><span>{sublet.area || '—'}</span></div>
               <div><strong>{t('sublets.detail.furnished')}</strong><span>{furnishedLabel(t, sublet.furnished)}</span></div>
@@ -288,15 +311,25 @@ function SubletForm({ initial, onSubmit, onCancel, busy, existingImages = [] }) 
     const rentNum = Number(f.rent)
     if (!f.rent || isNaN(rentNum) || rentNum <= 0) return setErr({ key: 'sublets.form.errRent' })
     if (!f.start_date) return setErr({ key: 'sublets.form.errStart' })
-    if (!f.end_date)   return setErr({ key: 'sublets.form.errEnd' })
-    if (f.start_date > f.end_date) return setErr({ key: 'sublets.form.errRange' })
+    const isSublet = f.listing_type === 'sublet'
+    if (isSublet && !f.end_date)   return setErr({ key: 'sublets.form.errEnd' })
+    if (isSublet && f.start_date > f.end_date) return setErr({ key: 'sublets.form.errRange' })
+    let leaseMonths = ''
+    if (!isSublet && f.lease_months) {
+      const n = Number(f.lease_months)
+      if (!Number.isInteger(n) || n < 1 || n > 60) return setErr({ key: 'sublets.form.errLeaseMonths' })
+      leaseMonths = String(n)
+    }
     if ((existingImages.length + images.length) > MAX_IMAGES) return setErr({ key: 'sublets.form.errImages', vars: { max: MAX_IMAGES } })
 
     const fd = new FormData()
+    fd.append('listing_type', f.listing_type)
+    if (!isSublet && leaseMonths) fd.append('lease_months', leaseMonths)
     fd.append('apartment', f.apartment.trim())
     fd.append('rent', String(rentNum))
     fd.append('start_date', f.start_date)
-    fd.append('end_date', f.end_date)
+    // Sublets require end_date; landlord may leave it blank for open-ended.
+    if (isSublet || f.end_date) fd.append('end_date', f.end_date)
     fd.append('layout', f.layout)
     fd.append('area', f.area.trim())
     fd.append('furnished', f.furnished)
@@ -311,6 +344,22 @@ function SubletForm({ initial, onSubmit, onCancel, busy, existingImages = [] }) 
   return (
     <form className="sl-form" onSubmit={submit}>
       {err && <div className="alert alert-danger py-2 small" role="alert">{t(err.key, err.vars)}</div>}
+
+      <div className="mb-3">
+        <label className="form-label d-block">{t('sublets.form.typeLabel')}</label>
+        <div className="btn-group" role="group" aria-label={t('sublets.form.typeLabel')}>
+          {LISTING_TYPES.map(code => (
+            <button key={code} type="button"
+                    className={`btn btn-sm ${f.listing_type === code ? 'btn-primary' : 'btn-outline-primary'}`}
+                    aria-pressed={f.listing_type === code}
+                    onClick={() => setF(p => ({ ...p, listing_type: code,
+                                               end_date: code === 'landlord' ? '' : p.end_date,
+                                               lease_months: code === 'landlord' ? p.lease_months : '' }))}>
+              {t(`sublets.form.type${code === 'sublet' ? 'Sublet' : 'Landlord'}`)}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="mb-3">
         <label className="form-label">{t('sublets.form.apartment')}</label>
@@ -334,16 +383,31 @@ function SubletForm({ initial, onSubmit, onCancel, busy, existingImages = [] }) 
 
       <div className="row g-3 mt-1">
         <div className="col-6">
-          <label className="form-label">{t('sublets.form.start')}</label>
+          <label className="form-label">
+            {f.listing_type === 'landlord' ? t('sublets.form.availableFrom') : t('sublets.form.start')}
+          </label>
           <input className="form-control" type="date" required
                  min={today}
                  value={f.start_date} onChange={set('start_date')} />
         </div>
         <div className="col-6">
-          <label className="form-label">{t('sublets.form.end')}</label>
-          <input className="form-control" type="date" required
-                 min={f.start_date || today}
-                 value={f.end_date} onChange={set('end_date')} />
+          {f.listing_type === 'sublet' ? (
+            <>
+              <label className="form-label">{t('sublets.form.end')}</label>
+              <input className="form-control" type="date" required
+                     min={f.start_date || today}
+                     value={f.end_date} onChange={set('end_date')} />
+            </>
+          ) : (
+            <>
+              <label className="form-label">
+                {t('sublets.form.leaseMonths')} <small className="text-muted">{t('sublets.form.leaseMonthsHint')}</small>
+              </label>
+              <input className="form-control" type="number" min="1" max="60" step="1"
+                     value={f.lease_months} onChange={set('lease_months')}
+                     placeholder={t('sublets.form.leaseMonthsPlaceholder')} />
+            </>
+          )}
         </div>
       </div>
 
@@ -428,6 +492,7 @@ export default function Sublets() {
   ].filter(Boolean), [user, t])
 
   const [subTab, setSubTab] = useState('browse')
+  const [typeFilter, setTypeFilter] = useState('all')
   const [loading, setLoading] = useState(true)
   const [items, setItems] = useState([])
   const [myItems, setMyItems] = useState([])
@@ -490,7 +555,10 @@ export default function Sublets() {
     loadMine()
   }
 
-  const list = subTab === 'mine' ? myItems : items
+  const rawList = subTab === 'mine' ? myItems : items
+  const list = typeFilter === 'all'
+    ? rawList
+    : rawList.filter(x => (LISTING_TYPES.includes(x.listing_type) ? x.listing_type : 'sublet') === typeFilter)
 
   return (
     <div className="sl-page container py-4">
@@ -509,6 +577,20 @@ export default function Sublets() {
           </label>
         ))}
       </div>
+
+      {subTab !== 'create' && (
+        <div className="sl-type-filter mb-3" role="tablist" aria-label={t('sublets.form.typeLabel')}>
+          {['all', ...LISTING_TYPES].map(code => (
+            <button key={code} type="button"
+                    className={`btn btn-sm ${typeFilter === code ? 'btn-primary' : 'btn-outline-primary'}`}
+                    style={{ marginRight: 6 }}
+                    aria-pressed={typeFilter === code}
+                    onClick={() => setTypeFilter(code)}>
+              {t(`sublets.types.${code}`)}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
 
@@ -597,6 +679,8 @@ function SubletEditForm({ sublet, onCancel, onSaved, onError }) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const initial = {
+    listing_type: LISTING_TYPES.includes(sublet.listing_type) ? sublet.listing_type : 'sublet',
+    lease_months: sublet.lease_months != null ? String(sublet.lease_months) : '',
     apartment: sublet.apartment,
     rent: String(sublet.rent),
     start_date: sublet.start_date || '',
