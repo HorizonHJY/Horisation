@@ -2671,3 +2671,11 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 用户内容（消息、名字、群描述）保持原文；Friends/Groups/AddFriendButton 的 CJK 预算降为 0，bare-English lint 覆盖两页。
 - 验证：前端 50 项、build 通过；390/1440 zh/en 八张截图；语言切换无刷新；独立 Sonnet 审查 PASS，无 P1/P2。
 - 分支已合并 main（含 Home i18n、塔罗每日、Market 筛选），无 namespace 回归。
+
+## 2026-12-08 Market P2 收口
+- MarketRail 改用 `fmt.money`、aria 走字典、`images?.[0]?.url` 空值保护。
+- 详情点击埋点加入 `location.search` 依赖，source 解析后再做重复守卫，每个 listing 每条来源只发一次。
+- ProfileListingDetail 增加 paused 提示/印章/徽标，优先级 sold > paused > reserved > forSale；删除未使用的 `EMPTY_TEXT`。
+- UserProfile 剩余 UI 全部走 `profile.*`/`common.*`，CJK 预算 17→0 并加入 bare-English lint；DailyCard 用 `useId()` 避免同页 id 冲突。
+- 验证：前端 50 项、build 通过；16 张 390/1440 中英截图；Sonnet 审查 PASS。
+- P2 记录：宠物按钮旧双语 span/死键、留言墙 guest 整句按钮语义、ProfileListingDetail statusKey 可读性；后续小清理。
