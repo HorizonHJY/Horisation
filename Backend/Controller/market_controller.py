@@ -5,11 +5,12 @@ All routes require login. Images are uploaded to Cloudflare R2.
 Listing metadata is stored in SQLite via market_db.py.
 """
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, Response
 
 from Backend.Controller.auth_controller import login_required, login_optional, admin_required
 from Backend.Controller import market_db, r2_manager, xp_db
 from Backend.Controller.user_manager import user_manager
+from Backend.Service import export_card
 
 market_bp = Blueprint('market', __name__, url_prefix='/api/market')
 
@@ -737,14 +738,56 @@ def my_listings():
     return jsonify({'ok': True, 'listings': listings})
 
 
-# ── Active listings for a specific user ───────────────────────────────────────
+# ── Share card: the current user's active listings as one PNG ─────────────────
+
+@market_bp.route('/export-card.png', methods=['GET'])
+@login_required
+def export_card_png():
+    """The seller's active listings drawn into one shareable PNG (840 px wide).
+
+    `?lang=zh|en` picks the wording; the default is the user's saved
+    language, then English. Paused, reserved, sold and removed rows never
+    appear: the card goes to strangers. 400 when there is nothing active.
+    The finished PNG is cached for 60 s per user + language + listing
+    revision (see export_card.cache_key), so Download then Share does not
+    draw twice.
+    """
+    me = request.current_user
+    lang = request.args.get('lang') or me.get('lang') or 'en'
+    if lang not in ('zh', 'en'):
+        lang = 'en'
+    active = [l for l in market_db.get_my_listings(me['username']) if l['status'] == 'active']
+    if not active:
+        return _err('NO_ACTIVE_LISTINGS', 'No active listings to export.', 400)
+    categories = {c['slug']: c for c in market_db.get_categories(active_only=False)}
+    png = export_card.export_card_png(active, me['username'], lang, categories)
+    return Response(png, mimetype='image/png', headers={
+        'Cache-Control': 'private, no-store',
+        'Content-Disposition': 'inline; filename="arch-bay-listings.png"',
+    })
+
+
+# ── Listings on a user's public page ──────────────────────────────────────────
 
 @market_bp.route('/user/<username>', methods=['GET'])
 @login_optional
 def user_listings(username):
-    """Active listings for a user. Public: /u/<username> renders for guests."""
-    listings = market_db.get_active_listings_by_user(username)
-    return jsonify({'ok': True, 'listings': listings})
+    """Listings for /u/<username>, which renders for guests too.
+
+    Returns active, reserved and sold rows (active/reserved first, sold last,
+    newest first within each group); paused and removed are never listed.
+    Sold rows are a track record, not an offer, so their contact text is
+    withheld; who a reserved item is held for is redacted unless the viewer
+    is the seller or that buyer.
+    """
+    me = request.current_user['username'] if request.current_user else None
+    out = []
+    for l in market_db.get_profile_listings_by_user(username):
+        l = _redact_reserved_for(l, me)
+        if l['status'] == 'sold' and me != l['seller_username']:
+            l = {**l, 'contact': ''}
+        out.append(l)
+    return jsonify({'ok': True, 'listings': out})
 
 
 @market_bp.route('/listings/<listing_id>/click', methods=['POST'])

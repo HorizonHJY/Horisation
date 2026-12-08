@@ -1,0 +1,175 @@
+{
+  "checks": [
+    {
+      "ctx": "export en@390 share=true",
+      "png": {
+        "width": 840,
+        "height": 768,
+        "bytes": 94414
+      }
+    },
+    {
+      "ctx": "export en@390 share=true",
+      "buttons": [
+        "Close",
+        "Save / Share image"
+      ],
+      "ok": true
+    },
+    {
+      "ctx": "profile en@390",
+      "stampWidth": 65,
+      "coverWidth": 125
+    },
+    {
+      "ctx": "profile en@390",
+      "rows": [
+        "active:Desk lamp 台灯 with a very",
+        "reserved:Reserved coat 大衣",
+        "active:Bookshelf 书架",
+        "sold:Sold chair 椅子",
+        "sold:Old monitor 旧显示器"
+      ],
+      "ok": true
+    },
+    {
+      "ctx": "export en@1440 share=false",
+      "png": {
+        "width": 840,
+        "height": 768,
+        "bytes": 94414
+      }
+    },
+    {
+      "ctx": "export en@1440 share=false",
+      "buttons": [
+        "Close",
+        "Download image"
+      ],
+      "ok": true
+    },
+    {
+      "ctx": "export en@1440 share=true",
+      "png": {
+        "width": 840,
+        "height": 768,
+        "bytes": 94414
+      }
+    },
+    {
+      "ctx": "export en@1440 share=true",
+      "buttons": [
+        "Close",
+        "Download image",
+        "Save / Share image"
+      ],
+      "ok": true
+    },
+    {
+      "ctx": "profile en@1440",
+      "stampWidth": 148,
+      "coverWidth": 147
+    },
+    {
+      "ctx": "profile en@1440",
+      "rows": [
+        "active:Desk lamp 台灯 with a very",
+        "reserved:Reserved coat 大衣",
+        "active:Bookshelf 书架",
+        "sold:Sold chair 椅子",
+        "sold:Old monitor 旧显示器"
+      ],
+      "ok": true
+    },
+    {
+      "ctx": "export zh@390 share=true",
+      "png": {
+        "width": 840,
+        "height": 729,
+        "bytes": 94239
+      }
+    },
+    {
+      "ctx": "export zh@390 share=true",
+      "buttons": [
+        "关闭",
+        "保存 / 分享图片"
+      ],
+      "ok": true
+    },
+    {
+      "ctx": "profile zh@390",
+      "stampWidth": 65,
+      "coverWidth": 125
+    },
+    {
+      "ctx": "profile zh@390",
+      "rows": [
+        "active:Desk lamp 台灯 with a very",
+        "reserved:Reserved coat 大衣",
+        "active:Bookshelf 书架",
+        "sold:Sold chair 椅子",
+        "sold:Old monitor 旧显示器"
+      ],
+      "ok": true
+    },
+    {
+      "ctx": "export zh@1440 share=false",
+      "png": {
+        "width": 840,
+        "height": 729,
+        "bytes": 94239
+      }
+    },
+    {
+      "ctx": "export zh@1440 share=false",
+      "buttons": [
+        "关闭",
+        "下载图片"
+      ],
+      "ok": true
+    },
+    {
+      "ctx": "export zh@1440 share=true",
+      "png": {
+        "width": 840,
+        "height": 729,
+        "bytes": 94239
+      }
+    },
+    {
+      "ctx": "export zh@1440 share=true",
+      "buttons": [
+        "关闭",
+        "下载图片",
+        "保存 / 分享图片"
+      ],
+      "ok": true
+    },
+    {
+      "ctx": "profile zh@1440",
+      "stampWidth": 148,
+      "coverWidth": 147
+    },
+    {
+      "ctx": "profile zh@1440",
+      "rows": [
+        "active:Desk lamp 台灯 with a very",
+        "reserved:Reserved coat 大衣",
+        "active:Bookshelf 书架",
+        "sold:Sold chair 椅子",
+        "sold:Old monitor 旧显示器"
+      ],
+      "ok": true
+    },
+    {
+      "ctx": "export cancel",
+      "overlayReleaseMs": 808
+    },
+    {
+      "ctx": "profile api guest",
+      "ok": true
+    }
+  ],
+  "problems": []
+}

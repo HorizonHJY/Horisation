@@ -8,6 +8,7 @@ import { fmtDateJoin } from '../utils'
 import ReviewComposer from '../components/ReviewComposer'
 import Cat from '../components/CatArt'
 import ZodiacPill from '../components/ZodiacPill'
+import ProfileListings from '../components/ProfileListings'
 import { useI18n } from '../i18n'
 import { REVIEW_TAG_CODES, reviewTagLabel } from '../lib/marketEnums'
 
@@ -317,7 +318,7 @@ export default function UserProfile() {
           className="fw-semibold text-muted text-uppercase mb-0"
           style={{ fontSize: '.75rem', letterSpacing: '.08em' }}
         >
-          Active Listings
+          Listings
         </h6>
         <span className="badge text-bg-secondary" style={{ fontSize: '.7rem' }}>
           {listings.length}
@@ -333,55 +334,9 @@ export default function UserProfile() {
         </button>
       </div>
 
-      {showListings && (
-      listings.length === 0 ? (
-        <div className="text-center text-muted py-4">
-          <i className="fas fa-store-slash fa-2x mb-2 d-block" style={{ opacity: 0.2 }} />
-          <p className="mb-0 small">
-            {isMe ? 'You have no active listings — head to Market to post one!' : 'No active listings.'}
-          </p>
-        </div>
-      ) : (
-        <div className="row row-cols-2 row-cols-sm-3 row-cols-lg-4 row-cols-xl-5 g-2">
-          {listings.map(l => {
-            const firstImg    = l.images?.[0]?.url
-            const hasOriginal = l.original_price && l.original_price > l.price
-            return (
-              <div className="col" key={l.id}>
-                <div className="market-card h-100">
-                  <div className="market-card__img">
-                    {firstImg
-                      ? <img src={firstImg} alt={l.title} />
-                      : <i className="fas fa-image placeholder-icon" />
-                    }
-                  </div>
-                  <div className="market-card__title" title={l.title}>{l.title}</div>
-                  <div className="market-card__meta">
-                    <span className="market-card__category">{l.category}</span>
-                  </div>
-                  <p className="market-card__desc">{l.description}</p>
-                  <hr className="market-card__divider" />
-                  <div className="market-card__footer">
-                    <div />
-                    <div className="market-card__price">
-                      <span>¥{l.price}</span>
-                      {hasOriginal && (
-                        <span style={{
-                          fontSize: '.75rem', color: '#999',
-                          textDecoration: 'line-through', marginLeft: 6,
-                        }}>
-                          ¥{l.original_price}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )
-      )}
+      {/* Active + reserved first, sold last (server order); sold cards wear
+          the Market Sold mask. Paused and removed never arrive. */}
+      {showListings && <ProfileListings listings={listings} isMe={isMe} />}
 
       {/* ── Reviews + Wall ─────────────────────────────────────────── */}
       <div className="card p-3 mt-4">

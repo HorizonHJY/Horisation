@@ -1407,11 +1407,20 @@ def get_my_listings(username: str) -> list[dict]:
         return _enrich_listings(rows, s)
 
 
-def get_active_listings_by_user(username: str) -> list[dict]:
-    """Active (non-sold) listings for a given seller."""
+# What a seller's public page shows. Paused is the seller parking an item and
+# removed is gone; neither belongs on a page a stranger reads. Sold stays so
+# the page doubles as a track record, under a Sold mask.
+PROFILE_STATUSES = ('active', 'reserved', 'sold')
+
+
+def get_profile_listings_by_user(username: str) -> list[dict]:
+    """Listings for a seller's public page: active and reserved first, sold
+    last, newest first within each group. Never paused or removed."""
     with Session() as s:
-        rows = s.query(Listing).filter_by(seller_username=username, status='active')\
-                               .order_by(Listing.created_at.desc()).all()
+        rows = s.query(Listing)\
+                .filter(Listing.seller_username == username, Listing.status.in_(PROFILE_STATUSES))\
+                .order_by(case((Listing.status == 'sold', 1), else_=0), Listing.created_at.desc())\
+                .all()
         return _enrich_listings(rows, s)
 
 

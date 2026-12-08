@@ -1,42 +1,52 @@
-# Market export (PNG-only) checks
+# Market export (server PNG) + public profile checks
 
-Run Vite with `npm run dev -- --host 127.0.0.1 --port 5187`, then:
+The share card is drawn by Flask (`GET /api/market/export-card.png`,
+`Backend/Service/export_card.py`), so these checks run against a real stack,
+not a mocked API. macOS holds port 5000 for AirPlay, so Flask goes on 5100
+and Vite proxies there through `tests/vite.check.config.js`.
 
 ```sh
+# 1. sample photos for the seeded listings (any static server)
+python3 -m http.server 5199 --bind 127.0.0.1 --directory /path/with/lamp,chair,desk,shelf.jpg
+# 2. seed users + listings into _data/market.db, then Flask on 5100
+LOCAL_DEV=1 python3 frontend/tests/seed-export-check.py http://127.0.0.1:5199
+LOCAL_DEV=1 python3 -c "from app import app, socketio; socketio.run(app, host='127.0.0.1', port=5100, allow_unsafe_werkzeug=True)"
+# 3. Vite proxying /api to 5100
+cd frontend && API_PORT=5100 npx vite --config tests/vite.check.config.js --host 127.0.0.1 --port 5187
+# 4. the checks
 PLAYWRIGHT_MODULE=/absolute/path/to/playwright-core/index.mjs \
 CHROME_PATH=/absolute/path/to/chromium \
 SHOT_DIR=../Doc/fix-shots/YYYYMMDD \
-node tests/export-png.mjs
+node tests/export-server-check.mjs
 ```
 
-Covers the Export dialog in en + zh at 390 + 1440 with `navigator.canShare`
-forced false and true. The dialog has no PNG/PDF toggle, no PDF sheet DOM,
-no Print and no Generate again. The card lists active listings only (sold,
-paused and reserved rows are checked to be absent), shows
-`horizonyhj.com/u/<username>` under the Arch Bay wordmark, carries no seller
-name, view count or date, draws only the first photo (object-fit cover) with
-a `+N` badge when the listing has more, and uses the agreed delivery wording
-(`可自提 · 配送费 {fee}` / `可免费配送`, `Pickup · Delivery {fee}` /
-`Free delivery`). The raster is 2× (840 px for the 420 px card) at both
-widths. Footer is one row (same top edge, no overflow): at 390 only the
-green Save / Share image; at 1440 with file share an outline Download image
-beside the green Save / Share; at 1440 without file share a green Download
-image. Download buttons must produce real PNG bytes and never reach
-`navigator.share`; Save / Share on the phone reaches it exactly once with a
-PNG, or falls back to a download when the phone cannot share files. The
-My Listings share-link toast must render inline (`.app-toast--inline`,
-`position: static`) as the element right after the tab bar, inside the
-content box. Failure paths: a `document.fonts.load` that never resolves
-clears the loading overlay in ~3.5 s with the image still produced; a stuck
-html2canvas (photo request never answered, limits shrunk via the dev-only
-`window.__exportLimits`) ends in the in-dialog "took too long" error with the
-overlay cleared and the dialog usable; closing mid-generation releases the
-overlay at once and shows nothing afterwards. Writes `export-png-*.png` and
-`export-png-checks.json` to `SHOT_DIR`. The real iOS share sheet is not
-reachable headlessly; the loading overlay sits above the dialog, so the
-cancel check dispatches the close event directly (what unmounting does).
-`(pointer: coarse)` is part of the mobile query but is not emulated here;
-the 390 viewport exercises the `max-width: 640px` half.
+The seed creates `seller` / `seller-pass` with two active listings (one with
+three photos, one with none), one reserved (held for `viewer`), two sold and
+one paused; `viewer` / `viewer-pass` and `nobody` have nothing listed.
+
+Export, en + zh at 390 + 1440, `navigator.canShare` forced false and true:
+Create image requests `/api/market/export-card.png?lang=<dialog lang>` with
+the session cookie and gets `image/png`, 840 px wide; the dialog shows it
+from a `blob:` URL; the pending copy names the active count; the footer is
+one row (390: green Save / Share only; 1440 with file share: outline Download
++ green Save / Share; 1440 without: green Download); Download yields real PNG
+bytes named `arch-bay-listings-YYYY-MM-DD.png`, never reaches
+`navigator.share`, and the preview survives it; Save / Share on the phone
+reaches the share sheet once with a PNG; closing mid-fetch (the close
+button's event, fired directly because the loading overlay sits above the
+dialog) releases the overlay at once with no error; a guest gets 401. The PNGs themselves are
+written as `export-server-card-<lang>-<w>.png` for eyeballing (active rows
+only, +N badge, placeholder tile, wrapped CJK/Latin with ellipsis).
+
+Profile `/u/seller` at 390 + 1440: cards in server order (active, reserved,
+active, sold, sold), paused absent, sold cards wear `.market-card__img--sold`
++ the white rotated Sold stamp + the Sold badge, no contact text on any card,
+heading "Listings", `/u/nobody` shows "No listings yet.". The guest API
+response withholds `contact` on sold rows and `reserved_for` everywhere.
+
+Writes `export-server-*.png`, `profile-sold-*.png` and
+`export-server-checks.json` to `SHOT_DIR`. The old html2canvas-era script is
+in `_archive/frontend-tests/export-png.mjs`.
 
 # Loading overlay checks
 

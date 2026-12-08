@@ -285,21 +285,26 @@ test('Market publish/edit/mine/bulk/review surfaces contain no bare English UI c
   assert.deepEqual(problems, [])
 })
 
-// PR-D: the export panel, the PNG sheet and the A4 PDF sheets. Only the
-// wordmark, the domain line and the PNG/PDF format names stay literal.
-test('Market export panel and PNG card contain no bare English UI copy', () => {
+// PR-D: the export panel. The card itself is drawn on the server
+// (Backend/Service/export_card.py); the dialog only fetches and saves it.
+test('Market export panel contains no bare English UI copy and fetches the server card', () => {
   const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8')
   const a = src.indexOf('// ── Export Modal')
   const b = src.indexOf('// ── Main Component', a)
   assert.ok(a >= 0 && b > a, 'Missing export surface boundary')
   const surface = src.slice(a, b)
   const problems = findBareEnglish(surface).map(h => h.text)
-    .filter(s => !['Arch Bay', 'horizonyhj.com'].includes(s))
   assert.deepEqual(problems, [])
   assert.ok(!src.includes('toLocaleDateString('), 'Export dates go through fmt, not a fixed en-US locale')
   assert.ok(!src.includes('fmtDateLong') && !src.includes('fmtTimeHM'), 'Export stamp uses the language formatter')
-  assert.ok(surface.includes('document.fonts'), 'Export waits for web fonts so Chinese does not render as tofu')
-  assert.ok(surface.includes('"Noto Serif SC"'), 'PNG sheet font stack carries a CJK face')
+  assert.ok(surface.includes('/api/market/export-card.png?lang='), 'The card comes from the server, in the dialog language')
+  assert.ok(surface.includes("credentials: 'include'") && surface.includes('AbortController'), 'Fetched with the session cookie and cancellable')
+  for (const token of ['html2canvas', 'document.fonts', 'exportSrc', 'useCORS']) {
+    assert.ok(!surface.includes(token), `Export dialog still carries the browser rasteriser: ${token}`)
+  }
+  assert.equal(translate('en', 'market.export.willInclude', { count: 1, n: '1' }), '1 active listing will be on the card.')
+  assert.equal(translate('en', 'market.export.willInclude', { count: 3, n: '3' }), '3 active listings will be on the card.')
+  assert.ok(translate('zh', 'market.export.willInclude', { count: 3, n: '3' }).includes('3'))
 })
 
 test('export delivery wording is the agreed phrasing in both languages', () => {
@@ -316,11 +321,12 @@ test('export is PNG-only: no PDF keys, no PDF/print code, no jspdf dependency', 
   const pdfKeys = Object.keys(flatEn).filter(k => k.startsWith('market.export.') && /pdf|print|page|eyebrow|regenerate|status\./i.test(k))
   assert.deepEqual(pdfKeys, [])
   const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8')
-  for (const token of ['jspdf', 'PdfSheet', 'window.print', '@media print', 'pdf-print-portal', 'A4_MM', 'regenerate']) {
+  for (const token of ['jspdf', 'PdfSheet', 'window.print', '@media print', 'pdf-print-portal', 'A4_MM', 'regenerate', 'html2canvas']) {
     assert.ok(!src.includes(token), `Market.jsx still carries ${token}`)
   }
   const pkg = JSON.parse(readFileSync(resolve(SRC_DIR, '../package.json'), 'utf8'))
   assert.ok(!pkg.dependencies?.jspdf && !pkg.devDependencies?.jspdf, 'jspdf is still a dependency')
+  assert.ok(!pkg.dependencies?.html2canvas && !pkg.devDependencies?.html2canvas, 'html2canvas is still a dependency')
   const css = readFileSync(resolve(SRC_DIR, 'index.css'), 'utf8')
   assert.ok(!/\.pdf-(sheet|item|list)/.test(css), 'dead .pdf-* rules left in index.css')
 })
