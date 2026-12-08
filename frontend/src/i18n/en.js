@@ -1245,7 +1245,23 @@ const en = {
       "petIt": "Pet it",
       "petItZh": "Pet it",
       "failed": "Could not pet it.",
-      "xpDelta": "+{delta} XP"
+      "xpDelta": "+{delta} XP",
+      "adoptHint": "Adopt a kitten — pet it every day."
+    },
+    "account": {
+      "bioPlaceholder": "Write a one-liner about yourself"
+    },
+    "xp": {
+      "suffix": "XP",
+      "title": "{xp} XP",
+      "maxLevel": "Max level",
+      "nextLevel": "Next · {name} · {xp}",
+      "distanceAria": "{gap} XP to {name}",
+      "maxHint": "Max level · the highest title in the village",
+      "gapHintPrefix": "",
+      "gapHintSuffix": " XP to the next level",
+      "streak_one": "🔥 {n}-day check-in streak",
+      "streak_other": "🔥 {n}-day check-in streak"
     },
     "contact": {
       "title": "Contact",
