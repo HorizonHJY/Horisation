@@ -185,9 +185,10 @@ measurements yourself, and don't take its word for build status.
 ## 6. 收尾上线
 1. 还原所有调试改动（proxy、端口、临时脚本）。
 2. 精确 `git add` 本次相关文件；不提交 `_shots`、`node_modules`、临时文件。
-3. commit 信息写「为什么」，不是「改了什么」。
-4. push `main`，触发 GitHub Actions 部署 EC2。
-5. 等 Actions 成功，并核对线上 bundle hash 与本地 `dist` 一致。
+3. Commit 前跑版本 bump：`node scripts/release.mjs --zh "一句话" --en "one line"`，它把 `release.json` 的两位小版本号 +1、写入当前 HEAD 的 git_sha 和 UTC 时间，并打印要追到 commit message 里的 `Release: 1.0.XX`；docs-only / 不带产品改动的提交在注解末尾加 `[no-release]`，不跑 bump。`release.json` 是当前版本的唯一底床，部署脚本在服务重启成功后会把它写进 `app_releases` 表（失败的部署不写）。
+4. commit 信息写「为什么」，不是「改了什么」。
+5. push `main`，触发 GitHub Actions 部署 EC2。
+6. 等 Actions 成功，并核对线上 bundle hash 与本地 `dist` 一致；System 页 Version 区应该跟着到新版本。
 
 ## 7. 到生产环境实际看一眼
 Actions 绿了不等于用户能看到。

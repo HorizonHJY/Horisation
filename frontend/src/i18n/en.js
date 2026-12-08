@@ -872,6 +872,16 @@ const en = {
     "later": "Later",
     "permissionDenied": "Notifications are blocked. Allow them in your browser settings, or retry from Profile."
   },
+  "system": {
+    "version": {
+      "heading": "Version",
+      "current": "Current version",
+      "history": "Release history",
+      "loading": "Loading version history…",
+      "empty": "No releases recorded yet.",
+      "loadError": "Could not load version history."
+    }
+  },
   "common": {
     "close": "Close",
     "cancel": "Cancel",

@@ -1,0 +1,8 @@
+{
+  "version": "1.0.10",
+  "display": "1.0.10",
+  "git_sha": "9ce1b8d",
+  "released_at": "2026-12-08T22:15:26Z",
+  "summary_zh": "首页、Groups v2、Market/Wanted 筛选、塔罗与 MBTI 等页面完成双语整合，筛选抽屉与 chip 在 390/1440 两端统一。",
+  "summary_en": "Full bilingual pass across Home, Groups v2, Market/Wanted filters, tarot and MBTI; one unified filter sheet with chips works cleanly at 390 and 1440."
+}
