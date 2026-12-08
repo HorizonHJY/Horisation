@@ -2692,3 +2692,9 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 群主/成员/申请人/消息发送者全部只渲染 display name，空值回退「成员/Member」；内部操作仍用 username，界面/aria/title 不露账号。
 - Archive 文案改为「隐藏群，成员和消息保留，非删除」；归档逻辑仍只写 `archived_at`。
 - 验证：群后端 44 项、前端 50 项、build 通过；Sonnet 审查 PASS；静态截图待 live 补验。
+
+## 2026-12-08 MBTI badge 按四组配色
+- 新增 `frontend/src/lib/mbti.js`：16 型映射到 NT 分析家（紫）、NF 外交家（绿）、SJ 守护者（蓝）、SP 探险家（黄）。
+- CSS 增加 `mbti-badge--*` 与 `mbti-chip--*` 修饰符；黄色用深色文字，XL 阴影/focus 按组处理。
+- 全部使用点接入 helper：MBTI 结果/已有/匹配、Profile worn+picker、UserProfile、Friends PeerMbtiChip、Feedback（移除硬编码紫色）。
+- 验证：前端 54 项（含 16 型映射测试）、build 通过；Sonnet 审查 PASS，无 P1/P2；静态截图待 live 补验。
