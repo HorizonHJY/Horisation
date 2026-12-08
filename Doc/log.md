@@ -2567,3 +2567,11 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 生成期间锁定关闭按钮与背景关闭，避免卸载后误报失败；生成失败有明确 toast；文件名沿用 `arch-bay-listings-YYYY-MM-DD.pdf`。
 - 测试：前端 28 项、build 通过；`export-share.mjs` 覆盖中英 × 390/1440，PNG/PDF 结果块、绿色按钮、PDF 字节与下载分支；jspdf 独立 chunk 390.51 kB，主包 +1 kB gzip。
 - 限制：真实 iOS 分享面板需一次用户点击，headless 无法验证；上线后需在手机上点一次确认。
+
+## 2026-12-07 导出移动端卡死修复与桌面下载
+- 导出等待全部加超时：字体 load/ready 与每张图片 decode 2.5s best-effort；html2canvas 每页 30s、整体 90s、图片 5s；超时显示明确提示并释放 loading，不再无限等待。
+- 手机 ≤640px 渲染倍率降到 1.5，桌面保持 2；A4 比例不变，单页画布远低于 iOS 上限。
+- 关闭改为取消：关闭或卸载立即释放 loading、不弹错误；移除上一轮的关闭锁定。
+- 桌面按 `navigator.canShare` 能力显示独立「下载 PDF / 下载图片」，不再只显示分享；移动端分享与下载并存，下载按钮永不触发分享面板。
+- 验证：前端 28 项、build 通过；`export-share-fix.mjs` 覆盖字体卡住 3.5s 解除、html2canvas 卡住 2.1–2.5s 报错、取消 26ms 释放、桌面/移动能力分支；真机 iOS 分享面板仍需手动确认。
+- P2 记录：React 18 下 unmounted setState 无害；分享能力探测与真实文件在极端机型可能不一致，行为会回退下载。
