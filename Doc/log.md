@@ -2705,3 +2705,8 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - `scripts/deploy.sh` 在服务成功启动后调用 `record_release.py` 写库；失败部署不记录；`scripts/release.mjs` 负责 bump 与写摘要，流程写入 `Doc/dev_workflow.md`。
 - 回填 9 条均来自 `Doc/log.md`；无真实 SHA 的历史条目不再展示占位哈希；1.0.99 会 rollover 到 1.1.00。
 - 验证：后端 8 项、前端 58 项、build 通过；Sonnet 审查 PASS（2 个 P2 已修）。
+
+## 2026-12-08 版本启动自愈
+- 根因：`init_release_db()` 只回填 1.0.01–1.0.09，不读当前 `release.json`；部署钩子漏跑时线上版本停在 1.0.09。
+- 现在应用启动会读取 `release.json`，缺当前版本就补写；部署钩子保留，双保险且幂等。
+- 测试：release 8 项通过；部署后 `/api/version` 应为 1.0.10。
