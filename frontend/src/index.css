@@ -1422,6 +1422,17 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
     text-align: center;
   }
 }
+/* Market variant: in the page flow directly under the tab bar, so feedback
+   shows inside the content box instead of over the avatar/menu corner. The
+   double class outranks the phone rule above. */
+.app-toast.app-toast--inline {
+  position: static;
+  top: auto; right: auto; left: auto; bottom: auto;
+  max-width: none;
+  margin: -.5rem 0 1rem;
+  box-shadow: none;
+  text-align: left;
+}
 
 /* ═══════════════════════════════════════════════════════════
    Under development page
@@ -6438,13 +6449,10 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* The author name never wears the colour. */
 .fb-msg__name { color: var(--text-primary); }
 
-/* ── Market PDF export ────────────────────────────────────────────────────
-   A4 picture-book pages, rendered live in the Export dialog and then handed
-   to window.print() for a Save-as-PDF. All sizes are in mm/pt so the page
-   on screen and on paper are the same page. The dialog scales the sheet
-   down with transform(); the @media print block in ExportModal strips that
-   transform and promotes the sheet to the printed page. "Generate PDF"
-   rasterises the same sheets into a jsPDF file for the phone share sheet. */
+/* ── Market PNG export ────────────────────────────────────────────────────
+   The share card is a 420px box drawn with inline styles in ExportModal and
+   rasterised at 2× by html2canvas; these rules only dress the dialog
+   around it (result block, inline error, one-row footer). */
 
 /* "Image ready" / "PDF ready" block in the Export dialog. Text stays on the
    surface tokens so it reads in both themes; only the icon and the tint carry
@@ -6469,202 +6477,16 @@ button.fr-chip:hover { filter: brightness(.96); }
 .export-ready__title { font-weight: 600; font-size: .95rem; }
 .export-ready__hint  { font-size: .85rem; color: var(--text-secondary); margin-top: 2px; }
 
-.pdf-sheet {
-  width: 210mm;
-  height: 297mm;
-  box-sizing: border-box;
-  padding: 18mm;
-  margin: 0 0 8mm 0;
-  background: #fbf9f4;
-  color: #1a1a1a;
-  font-family: 'Noto Serif SC', 'Playfair Display', Georgia, serif;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 2px 20px rgba(0, 0, 0, 0.12);
-  overflow: hidden;
-  color-adjust: exact;
-  -webkit-print-color-adjust: exact;
-  print-color-adjust: exact;
-}
+/* Errors from the export job show inside the dialog: the page toast sits
+   under the Market tab bar, behind the dialog backdrop. */
+.export-error { margin-bottom: 12px; font-size: .9rem; }
 
-.pdf-sheet__head { margin-bottom: 6mm; }
-.pdf-sheet__head-row {
-  display: flex; justify-content: space-between; align-items: baseline;
-  padding-bottom: 5mm;
-  border-bottom: 1px solid rgba(26, 26, 26, 0.08);
-}
-.pdf-sheet__wordmark {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: 22pt;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.1;
-}
-.pdf-sheet__eyebrow {
-  font-family: 'Playfair Display', 'Noto Serif SC', Georgia, serif;
-  font-size: 8pt;
-  letter-spacing: 0.18em;
-  color: #5a5a5a;
-  text-transform: uppercase;
-  margin-top: 1.5mm;
-}
-.pdf-sheet__stamp {
-  font-size: 9pt;
-  color: #5a5a5a;
-}
-.pdf-sheet__rule-only {
-  height: 1px;
-  background: rgba(26, 26, 26, 0.08);
-  margin-bottom: 4mm;
-}
-
-.pdf-list {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 8mm;
-  min-height: 0;
-}
-
-.pdf-item {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.pdf-item__photo {
-  width: 100%;
-  height: 116mm;
-  /* Place the photo straight on the page: the old white card and border
-     showed as a white frame around every image. */
-  background: transparent;
-  border: 0;
-  display: flex; align-items: center; justify-content: center;
-  overflow: hidden;
-  margin-bottom: 6mm;
-  flex-shrink: 0;
-}
-.pdf-item__photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
-.pdf-item__photo-empty {
-  display: block;
-  width: 55%;
-  height: 55%;
-  background: repeating-linear-gradient(
-    45deg,
-    rgba(26, 26, 26, 0.04),
-    rgba(26, 26, 26, 0.04) 4mm,
-    transparent 4mm,
-    transparent 8mm
-  );
-}
-
-.pdf-item__body {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.pdf-item__topline {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 8pt;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #7a7a7a;
-  margin-bottom: 2.5mm;
-}
-.pdf-item__status {
-  border: 1px solid rgba(26, 26, 26, 0.16);
-  padding: 0.5mm 2mm;
-  border-radius: 1mm;
-}
-.pdf-item__title {
-  font-family: 'Playfair Display', 'Noto Serif SC', Georgia, serif;
-  font-size: 20pt;
-  font-weight: 600;
-  line-height: 1.2;
-  margin: 0 0 2.5mm;
-}
-.pdf-item__price {
-  font-family: 'Playfair Display', Georgia, serif;
-  font-size: 23pt;
-  color: #6b9cdb;
-  font-weight: 500;
-  line-height: 1.1;
-  margin-bottom: 3mm;
-}
-.pdf-item__was {
-  font-size: 11pt;
-  color: #8a8a8a;
-  text-decoration: line-through;
-  font-weight: 400;
-  margin-left: 4mm;
-}
-.pdf-item__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2mm;
-  margin-bottom: 4mm;
-}
-.pdf-item__tag {
-  font-size: 8.5pt;
-  color: #4a4a4a;
-  border: 1px solid rgba(26, 26, 26, 0.14);
-  padding: 0.6mm 2.4mm;
-  border-radius: 1mm;
-}
-.pdf-item__desc {
-  font-size: 10pt;
-  line-height: 1.55;
-  color: #333333;
-  margin: 0 0 4mm;
-  display: -webkit-box;
-  -webkit-line-clamp: 6;
-  line-clamp: 6;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.pdf-item__meta {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.5mm 8mm;
-  margin: auto 0 0;
-  font-size: 8.5pt;
-}
-.pdf-item__meta div {
-  display: flex;
-  gap: 2mm;
-  min-width: 0;
-}
-.pdf-item__meta dt {
-  color: #7a7a7a;
-  min-width: 15mm;
-  margin: 0;
-}
-.pdf-item__meta dd {
-  margin: 0;
-  color: #1a1a1a;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pdf-sheet__foot {
-  display: flex;
-  justify-content: space-between;
-  gap: 4mm;
-  margin-top: 5mm;
-  padding-top: 2mm;
-  border-top: 1px solid rgba(26, 26, 26, 0.08);
-  font-size: 8pt;
-  color: #5a5a5a;
+/* Footer stays one row on a 343px dialog: Close, Download, Save / Share. */
+.export-footer { flex-wrap: nowrap; }
+.export-footer .btn { white-space: nowrap; }
+@media (max-width: 400px) {
+  .export-footer { padding-left: .5rem; padding-right: .5rem; }
+  .export-footer .btn-sm { padding-left: .5rem; padding-right: .5rem; }
 }
 
 /* ── Truth or Dare ──────────────────────────────────────────────────────── */

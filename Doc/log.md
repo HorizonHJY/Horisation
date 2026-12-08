@@ -2575,3 +2575,12 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 桌面按 `navigator.canShare` 能力显示独立「下载 PDF / 下载图片」，不再只显示分享；移动端分享与下载并存，下载按钮永不触发分享面板。
 - 验证：前端 28 项、build 通过；`export-share-fix.mjs` 覆盖字体卡住 3.5s 解除、html2canvas 卡住 2.1–2.5s 报错、取消 26ms 释放、桌面/移动能力分支；真机 iOS 分享面板仍需手动确认。
 - P2 记录：React 18 下 unmounted setState 无害；分享能力探测与真实文件在极端机型可能不一致，行为会回退下载。
+
+## 2026-12-07 导出改为仅 PNG（去掉 PDF）
+- 移除 PDF 全部代码：格式切换、A4 `PdfSheet`/打印 portal/`@media print` 注入、`jspdf` 依赖与 `.pdf-*` 样式；只保留 420px 卡片 + html2canvas 2× 渲染（手机不再降到 1.5×，卡片远小于 A4，无需）。
+- 卡片内容：仅在售商品；去掉卖家名、浏览数、日期、生成日期；头部「Arch Bay」下显示 `horizonyhj.com/u/<username>`（Market 传 `username`）。保留标题、价格/原价、分类、成色、配送、描述。多图只画第一张（cover），右下角 `+N` 徽标提示还有更多照片。
+- 配送文案：中文「可自提」「可免费配送」「配送费 {fee}」、英文「Pickup」「Free delivery」「Delivery {fee}」，以「 · 」连接。
+- 按钮：页脚单行不换行。手机（≤640px 或粗指针）只给绿色「保存 / 分享图片」（iOS 锚点下载不可靠）；桌面能分享文件时为「下载图片」描边 + 绿色「保存 / 分享图片」，否则只给绿色「下载图片」。去掉「重新生成」。
+- 绿色 toast 从右上角固定位移到 Market 内容区页签下方（`app-toast--inline`，仅 Market）。导出失败/超时改为在弹窗内显示错误块，因为页面 toast 现在位于弹窗遮罩之后。
+- 验证：前端 29 项、build 通过（无 jspdf chunk）；`tests/export-png.mjs` 19 组检查全部通过，中英 × 390/1440 × 可否分享：仅在售、主页链接、+1 徽标、配送文案、840px 栅格、按钮矩阵、桌面下载为真实 PNG 且不触发分享、手机分享调用恰好 1 次、toast 内联位置、字体卡住/超时/取消路径；截图 `Doc/fix-shots/20261207/export-png-*`。
+- 限制：`pointer: coarse` 分支未在 headless 模拟（390 宽度覆盖 max-width 分支）；真机 iOS 分享面板仍需手动点一次确认。

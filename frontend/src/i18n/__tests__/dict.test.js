@@ -287,7 +287,7 @@ test('Market publish/edit/mine/bulk/review surfaces contain no bare English UI c
 
 // PR-D: the export panel, the PNG sheet and the A4 PDF sheets. Only the
 // wordmark, the domain line and the PNG/PDF format names stay literal.
-test('Market export panel and PDF/PNG sheets contain no bare English UI copy', () => {
+test('Market export panel and PNG card contain no bare English UI copy', () => {
   const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8')
   const a = src.indexOf('// ── Export Modal')
   const b = src.indexOf('// ── Main Component', a)
@@ -302,15 +302,27 @@ test('Market export panel and PDF/PNG sheets contain no bare English UI copy', (
   assert.ok(surface.includes('"Noto Serif SC"'), 'PNG sheet font stack carries a CJK face')
 })
 
-test('export keys resolve with localized dates and labels', () => {
-  assert.equal(translate('en', 'market.export.page', { page: 2, total: 3 }), 'Page 2 of 3')
-  assert.equal(translate('zh', 'market.export.page', { page: 2, total: 3 }), '第 2 页，共 3 页')
-  assert.equal(translate('en', 'market.export.eyebrow', { filter: 'My listings' }), 'MARKET · My listings')
-  assert.ok(translate('zh', 'market.export.eyebrow', { filter: '我的商品' }).includes('我的商品'))
-  for (const status of ['active', 'sold', 'reserved', 'paused']) {
-    assert.ok(translate('zh', `market.export.status.${status}`).length > 0)
-    assert.ok(!/[一-鿿]/.test(translate('en', `market.export.status.${status}`)))
+test('export delivery wording is the agreed phrasing in both languages', () => {
+  assert.equal(translate('zh', 'market.export.pickup'), '可自提')
+  assert.equal(translate('zh', 'market.export.deliveryFree'), '可免费配送')
+  assert.equal(translate('zh', 'market.export.deliveryFee', { fee: '$3' }), '配送费 $3')
+  assert.equal(translate('en', 'market.export.pickup'), 'Pickup')
+  assert.equal(translate('en', 'market.export.deliveryFree'), 'Free delivery')
+  assert.equal(translate('en', 'market.export.deliveryFee', { fee: '$3' }), 'Delivery $3')
+})
+
+test('export is PNG-only: no PDF keys, no PDF/print code, no jspdf dependency', () => {
+  const flatEn = flatten(en)
+  const pdfKeys = Object.keys(flatEn).filter(k => k.startsWith('market.export.') && /pdf|print|page|eyebrow|regenerate|status\./i.test(k))
+  assert.deepEqual(pdfKeys, [])
+  const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8')
+  for (const token of ['jspdf', 'PdfSheet', 'window.print', '@media print', 'pdf-print-portal', 'A4_MM', 'regenerate']) {
+    assert.ok(!src.includes(token), `Market.jsx still carries ${token}`)
   }
+  const pkg = JSON.parse(readFileSync(resolve(SRC_DIR, '../package.json'), 'utf8'))
+  assert.ok(!pkg.dependencies?.jspdf && !pkg.devDependencies?.jspdf, 'jspdf is still a dependency')
+  const css = readFileSync(resolve(SRC_DIR, 'index.css'), 'utf8')
+  assert.ok(!/\.pdf-(sheet|item|list)/.test(css), 'dead .pdf-* rules left in index.css')
 })
 
 // ── 10. Error codes: every code the Market backend emits has text in both

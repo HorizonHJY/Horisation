@@ -1,4 +1,4 @@
-# Market export share checks
+# Market export (PNG-only) checks
 
 Run Vite with `npm run dev -- --host 127.0.0.1 --port 5187`, then:
 
@@ -6,36 +6,37 @@ Run Vite with `npm run dev -- --host 127.0.0.1 --port 5187`, then:
 PLAYWRIGHT_MODULE=/absolute/path/to/playwright-core/index.mjs \
 CHROME_PATH=/absolute/path/to/chromium \
 SHOT_DIR=../Doc/fix-shots/YYYYMMDD \
-node tests/export-share.mjs
+node tests/export-png.mjs
 ```
 
-Covers the Export dialog in en + zh at 390 + 1440: Create image → "Image
-ready" block + green Save / Share image → file handed to `navigator.share`
-(390, mocked) or downloaded (1440); Generate again; PDF tab → Generate PDF →
-"PDF ready" block + green Share / Save PDF with Print kept as the secondary
-button; the PDF bytes are checked for page count, A4 aspect and a non-blank
-page 1 that contains the photo; a cancelled share (AbortError) must not
-toast. Writes `export-share-*.png` and `export-share-checks.json` to
-`SHOT_DIR`. The real iOS share sheet is not reachable headlessly.
-
-# Market export fix checks
-
-Same server; `node tests/export-share-fix.mjs` with the same variables.
-
-Covers the share/download capability matrix (`navigator.canShare` forced
-false and true, 390 + 1440, en + zh): without file share the green button is
-Download image / Download PDF; with it the green button shares and an outline
-Download sits next to it. The explicit Download buttons are checked to
-produce a real download and never call `navigator.share`. Also: the phone
-raster is 1.5× and desktop 2×; a `document.fonts.load` that never resolves
-clears the loading overlay in ~3.5 s with the image still produced and no
-toast; a stuck html2canvas (photo request never answered, limits shrunk via
-the dev-only `window.__exportLimits`) ends in the "took too long" toast with
-the overlay cleared and the dialog usable; closing the dialog mid-generation
-releases the overlay at once and never toasts. Writes `export-fix-*.png` and
-`export-fix-checks.json` to `SHOT_DIR`. The loading overlay sits above the
-dialog, so the close button cannot be reached by pointer while it shows; the
+Covers the Export dialog in en + zh at 390 + 1440 with `navigator.canShare`
+forced false and true. The dialog has no PNG/PDF toggle, no PDF sheet DOM,
+no Print and no Generate again. The card lists active listings only (sold,
+paused and reserved rows are checked to be absent), shows
+`horizonyhj.com/u/<username>` under the Arch Bay wordmark, carries no seller
+name, view count or date, draws only the first photo (object-fit cover) with
+a `+N` badge when the listing has more, and uses the agreed delivery wording
+(`可自提 · 配送费 {fee}` / `可免费配送`, `Pickup · Delivery {fee}` /
+`Free delivery`). The raster is 2× (840 px for the 420 px card) at both
+widths. Footer is one row (same top edge, no overflow): at 390 only the
+green Save / Share image; at 1440 with file share an outline Download image
+beside the green Save / Share; at 1440 without file share a green Download
+image. Download buttons must produce real PNG bytes and never reach
+`navigator.share`; Save / Share on the phone reaches it exactly once with a
+PNG, or falls back to a download when the phone cannot share files. The
+My Listings share-link toast must render inline (`.app-toast--inline`,
+`position: static`) as the element right after the tab bar, inside the
+content box. Failure paths: a `document.fonts.load` that never resolves
+clears the loading overlay in ~3.5 s with the image still produced; a stuck
+html2canvas (photo request never answered, limits shrunk via the dev-only
+`window.__exportLimits`) ends in the in-dialog "took too long" error with the
+overlay cleared and the dialog usable; closing mid-generation releases the
+overlay at once and shows nothing afterwards. Writes `export-png-*.png` and
+`export-png-checks.json` to `SHOT_DIR`. The real iOS share sheet is not
+reachable headlessly; the loading overlay sits above the dialog, so the
 cancel check dispatches the close event directly (what unmounting does).
+`(pointer: coarse)` is part of the mobile query but is not emulated here;
+the 390 viewport exercises the `max-width: 640px` half.
 
 # Loading overlay checks
 
