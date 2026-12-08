@@ -329,7 +329,16 @@ const en = {
       "addCalendar": "Add to Calendar",
       "proposeNew": "Propose new time",
       "withdrew": "{who} withdrew the proposal.",
-      "cancelled": "{who} cancelled the meetup."
+      "cancelled": "{who} cancelled the meetup.",
+      "youLabel": "You"
+    },
+    "meetupCancel": {
+      "withdrawTitle": "Withdraw this proposal?",
+      "cancelTitle": "Cancel this meetup?",
+      "withdrawBody": "The other party will see the proposal as withdrawn.",
+      "cancelBody": "Both of you will see it as cancelled and the reminder will not fire. You can propose a new time afterwards.",
+      "withdrawConfirm": "Withdraw",
+      "keep": "Keep"
     },
     "contact": {
       "phone": "Phone",
@@ -374,10 +383,20 @@ const en = {
       "interested": "🛒 Interested in: {title}",
       "photo": "📷 Photo"
     },
+    "pageTitle": "Friends",
     "unfriend": {
       "title": "Remove friend?",
       "message": "{name} will no longer see you as a friend. Your messages stay.",
       "confirm": "Remove"
+    },
+    "meetupCancel": {
+      "withdrawTitle": "Withdraw this proposal?",
+      "cancelTitle": "Cancel this meetup?",
+      "withdrawBody": "The other party will see the proposal as withdrawn.",
+      "cancelBody": "Both of you will see it as cancelled and the reminder will not fire. You can propose a new time afterwards.",
+      "withdrawConfirm": "Withdraw",
+      "cancelConfirm": "Cancel meetup",
+      "keep": "Keep"
     },
     "toast": {
       "acceptedYou": "{name} accepted your friend request!",

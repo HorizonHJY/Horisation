@@ -329,7 +329,16 @@ const zh = {
       "addCalendar": "加入日历",
       "proposeNew": "提议新时间",
       "withdrew": "{who} 撤回了提议。",
-      "cancelled": "{who} 取消了见面。"
+      "cancelled": "{who} 取消了见面。",
+      "youLabel": "你"
+    },
+    "meetupCancel": {
+      "withdrawTitle": "撤回这条提议？",
+      "cancelTitle": "取消这次见面？",
+      "withdrawBody": "对方会看到提议已撤回。",
+      "cancelBody": "两人都会看到见面已取消，提醒也不会触发。之后可以再提议新时间。",
+      "withdrawConfirm": "撤回",
+      "keep": "保留"
     },
     "contact": {
       "phone": "电话",
@@ -374,10 +383,20 @@ const zh = {
       "interested": "🛒 感兴趣：{title}",
       "photo": "📷 照片"
     },
+    "pageTitle": "好友",
     "unfriend": {
       "title": "删除好友？",
       "message": "{name} 将不再是你的好友，聊天记录会保留。",
       "confirm": "删除"
+    },
+    "meetupCancel": {
+      "withdrawTitle": "撤回该约见提议？",
+      "cancelTitle": "取消这次约见？",
+      "withdrawBody": "对方将看到提议已被撤回。",
+      "cancelBody": "双方均会看到已取消，提醒也不再发送。之后可以重新约时间。",
+      "withdrawConfirm": "撤回",
+      "cancelConfirm": "取消约见",
+      "keep": "保留"
     },
     "toast": {
       "acceptedYou": "{name} 接受了你的好友请求！",

@@ -187,6 +187,8 @@ const LINTED_FILES = [
   'pages/Fx.jsx',
   'pages/Tasks.jsx',
   'pages/Feedback.jsx',
+  'pages/Friends.jsx',
+  'pages/Groups.jsx',
   // Home i18n: Home page and its widgets.
   'pages/Home.jsx',
   'components/PushPromptBanner.jsx',
