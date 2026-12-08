@@ -9,6 +9,7 @@ import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } 
 import { useI18n } from '../i18n'
 import { useAuth, useNotifications } from '../App'
 import { isImeEnter } from '../lib/enterSubmit'
+import { mbtiChipClass } from '../lib/mbti'
 
 /**
  * Friends — really the messages page.
@@ -55,7 +56,7 @@ function PeerMbtiChip({ username }) {
   }, [username])
   if (!m) return null
   return (
-    <span className="mbti-chip" title={m.type_card?.nick || m.type}>{m.type}</span>
+    <span className={`mbti-chip ${mbtiChipClass(m.type)}`} title={m.type_card?.nick || m.type}>{m.type}</span>
   )
 }
 
