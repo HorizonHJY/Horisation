@@ -447,27 +447,31 @@ function ReleasesSection() {
         </span>
         <i className={`fas ${open ? 'fa-chevron-up' : 'fa-chevron-down'} ms-2`} aria-hidden="true" />
       </button>
-      {!open ? null : history.length === 0 ? (
-        <div className="text-muted small" data-testid="version-empty">
-          {t('system.version.empty')}
+      {!open ? null : (
+        <div id="version-history">
+          {history.length === 0 ? (
+            <div className="text-muted small" data-testid="version-empty">
+              {t('system.version.empty')}
+            </div>
+          ) : (
+            <ul className="list-unstyled mb-0" data-testid="version-history">
+              {history.map(r => (
+                <li key={r.version} className="py-2 border-top">
+                  <div className="d-flex flex-wrap align-items-baseline gap-2">
+                    <span className="fw-semibold font-monospace">v{r.version}</span>
+                    <span className="small text-muted">{dateOf(r.released_at)}</span>
+                    {r.git_sha ? (
+                      <code className="small text-muted">#{r.git_sha}</code>
+                    ) : null}
+                  </div>
+                  {summaryOf(r, lang) ? (
+                    <div className="small mt-1">{summaryOf(r, lang)}</div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-      ) : (
-        <ul id="version-history" className="list-unstyled mb-0" data-testid="version-history">
-          {history.map(r => (
-            <li key={r.version} className="py-2 border-top">
-              <div className="d-flex flex-wrap align-items-baseline gap-2">
-                <span className="fw-semibold font-monospace">v{r.version}</span>
-                <span className="small text-muted">{dateOf(r.released_at)}</span>
-                {r.git_sha ? (
-                  <code className="small text-muted">#{r.git_sha}</code>
-                ) : null}
-              </div>
-              {summaryOf(r, lang) ? (
-                <div className="small mt-1">{summaryOf(r, lang)}</div>
-              ) : null}
-            </li>
-          ))}
-        </ul>
       )}
     </>
   )
