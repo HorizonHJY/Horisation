@@ -49,19 +49,20 @@ export default function MarketRail() {
       </div>
 
       <div className="market-rail__track">
-        {items.map(l => (
+        {items.map(l => {
+          const firstImg = l.images?.[0]?.url
+          return (
           <Link
             key={l.id}
             to={`/market/l/${l.id}?from=rail`}
             className="market-rail__card"
-            aria-label={`${l.title} — ${fmt.money(l.price)}`}
+            aria-label={t('market.rail.cardAria', { title: l.title, price: fmt.money(l.price) })}
           >
             <div className="market-rail__thumb">
-              <img
-                src={l.images[0].url}
-                alt=""
-                loading="lazy"
-              />
+              {firstImg
+                ? <img src={firstImg} alt="" loading="lazy" />
+                : <i className="fas fa-image placeholder-icon" aria-hidden="true" />
+              }
               {RAIL_SLOT_CODES.includes(l.slot) && (
                 <span className={`market-rail__slot market-rail__slot--${l.slot}`}>
                   {enumLabel(t, 'railSlot', l.slot)}
@@ -76,7 +77,7 @@ export default function MarketRail() {
               </div>
             </div>
           </Link>
-        ))}
+        )})}
       </div>
     </section>
   )

@@ -19,7 +19,7 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true, include: [] },
 })
 after(() => vite.close())
-const { default: ProfileListings, EMPTY_TEXT } = await vite.ssrLoadModule('/src/components/ProfileListings.jsx')
+const { default: ProfileListings } = await vite.ssrLoadModule('/src/components/ProfileListings.jsx')
 // The component reads `t` and `fmt` from the language provider; a guest
 // (no user) renders English, which is what the public profile shows.
 const { LangProvider } = await vite.ssrLoadModule('/src/i18n/index.jsx')
@@ -62,8 +62,7 @@ test('order is the server order and the empty state reads "No listings yet."', (
   assert.ok(html.indexOf('Item new') < html.indexOf('Item old') && html.indexOf('Item old') < html.indexOf('Item older'))
   const empty = render({ listings: [] })
   assert.ok(empty.includes('data-profile-empty'))
-  assert.ok(empty.includes(EMPTY_TEXT))
-  assert.equal(EMPTY_TEXT, 'No listings yet.')
+  assert.ok(empty.includes('No listings yet.'))
   assert.ok(render({ listings: [], isMe: true }).includes('No listings yet'))
   assert.ok(render({ listings: [], emptyText: 'Nothing sold yet.' }).includes('Nothing sold yet.'))
 })

@@ -193,6 +193,8 @@ const LINTED_FILES = [
   'pages/Home.jsx',
   'components/PushPromptBanner.jsx',
   'components/WeatherCard.jsx',
+  // Profile page (Market P2 cleanup).
+  'pages/UserProfile.jsx',
 ]
 const USER_FACING_ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'label']
 

@@ -117,14 +117,14 @@ export default function UserProfile() {
       loadPending()
       return true
     }
-    return r.error || 'Could not submit the review.'
+    return r.error || t('market.review.submitFailed')
   }
 
   async function submitWall(e) {
     e.preventDefault()
     setWallErr('')
     const content = wallDraft.trim()
-    if (!content) { setWallErr('内容不能为空。'); return }
+    if (!content) { setWallErr(t('profile.wall.errEmpty')); return }
     setWallSaving(true)
     const r = await api.post(`/api/auth/users/${username}/wall`, { content })
     setWallSaving(false)
@@ -132,7 +132,7 @@ export default function UserProfile() {
       setDraft('')
       loadWall()
     } else {
-      setWallErr(r.error || 'Could not post.')
+      setWallErr(r.error || t('profile.wall.errPost'))
     }
   }
 
@@ -147,9 +147,9 @@ export default function UserProfile() {
     setPetNote('')
     const r = await api.post('/api/pet/pet', { username })
     setPetting(false)
-    if (!r.ok) { setPetNote(r.error || 'Could not pet it.'); return }
+    if (!r.ok) { setPetNote(r.error || t('profile.pet.failed')); return }
     setPet(r.pet)
-    if (r.applied) setPetNote(r.xp_added ? `+${r.xp_delta} 经验` : '')
+    if (r.applied) setPetNote(r.xp_added ? t('profile.pet.xpDelta', { delta: r.xp_delta }) : '')
   }
 
   if (loading) return <HandLoader fullPage />
@@ -157,9 +157,9 @@ export default function UserProfile() {
   if (notFound) return (
     <div className="container-fluid py-5 text-center text-muted">
       <i className="fas fa-user-slash fa-3x mb-3 d-block" style={{ opacity: 0.25 }} />
-      <p>User not found.</p>
+      <p>{t('profile.notFound')}</p>
       <button className="btn btn-outline-secondary btn-sm" onClick={() => navigate(-1)}>
-        <i className="fas fa-arrow-left me-1" />Go Back
+        <i className="fas fa-arrow-left me-1" aria-hidden="true" />{t('profile.goBack')}
       </button>
     </div>
   )
@@ -202,12 +202,12 @@ export default function UserProfile() {
             <div className="d-flex align-items-center gap-2 flex-wrap">
               <h5 className="mb-0 fw-bold">{profile.display_name}</h5>
               {profile.level_name && (
-                <span className="xp-level xp-level--sm" title={`等级 ${profile.level}`}>
+                <span className="xp-level xp-level--sm" title={t('profile.levelTitle', { level: profile.level })}>
                   <span className="xp-level__lv">Lv.{profile.level}</span>{profile.level_name}
                 </span>
               )}
               {profile.hidden_tag && (
-                <span className="xp-native" title="注册满一年">{profile.hidden_tag}</span>
+                <span className="xp-native" title={t('profile.nativeTitle')}>{profile.hidden_tag}</span>
               )}
               {mbti && (
                 <Link to="/mbti" className="mbti-badge mbti-badge--sm text-decoration-none"
@@ -223,10 +223,10 @@ export default function UserProfile() {
                     background: '#f5efe3', color: '#6b5a2a',
                     border: '1px solid #e3d8be', fontWeight: 600,
                   }}
-                  title="Marketplace reviews"
+                  title={t('profile.marketReviewsTitle')}
                 >
                   <i className="fas fa-star me-1" style={{ color: '#d6a73a' }} aria-hidden="true" />
-                  {rating.avg} · {rating.count}条
+                  {rating.avg} · {t('profile.ratingCount', { count: rating.count })}
                 </span>
               )}
             </div>
@@ -252,12 +252,12 @@ export default function UserProfile() {
             {me && !isMe && <AddFriendButton key={username} username={username} />}
             {isMe && (
               <button className="btn btn-outline-secondary btn-sm" onClick={() => navigate('/profile')}>
-                <i className="fas fa-pen me-1" />Edit
+                <i className="fas fa-pen me-1" aria-hidden="true" />{t('profile.editProfile')}
               </button>
             )}
             <button className="btn btn-outline-secondary btn-sm" onClick={copyLink}>
-              <i className={`fas ${copied ? 'fa-check' : 'fa-link'} me-1`} />
-              {copied ? 'Copied!' : 'Copy Link'}
+              <i className={`fas ${copied ? 'fa-check' : 'fa-link'} me-1`} aria-hidden="true" />
+              {copied ? t('profile.linkCopied') : t('profile.copyLink')}
             </button>
           </div>
         </div>
@@ -272,14 +272,14 @@ export default function UserProfile() {
           >
             <span className="small text-muted">
               <i className="fas fa-lock me-1" aria-hidden="true" />
-              Sign in to contact {profile.display_name} or write a review.
+              {t('profile.signInPrompt', { name: profile.display_name })}
             </span>
             <button
               type="button"
               className="btn btn-primary btn-sm"
               onClick={goSignIn}
             >
-              Sign in
+              {t('profile.signIn')}
             </button>
           </div>
         )}
@@ -305,20 +305,19 @@ export default function UserProfile() {
               onClick={touchPet}
             >
               <i className="fas fa-hand" aria-hidden="true" />
-              <span>{pet.touched_today ? 'Petted today' : 'Pet it'}</span>
-              <span className="pet-touch__zh">{pet.touched_today ? '今天摸过了' : '摸一下'}</span>
+              <span>{pet.touched_today ? t('profile.pet.pettedToday') : t('profile.pet.petIt')}</span>
             </button>
           )}
         </div>
       )}
 
       {profile.contact && (
-        <section className='card p-4 mb-4' aria-label='Contact'>
-          <h6 className='fw-semibold'>Contact</h6>
+        <section className='card p-4 mb-4' aria-label={t('profile.contact.title')}>
+          <h6 className='fw-semibold'>{t('profile.contact.title')}</h6>
           <dl className='mb-0' style={{ overflowWrap: 'anywhere' }}>
-            {[['phone', 'Phone'], ['wechat', 'WeChat'], ['address', 'Address'], ['address2', 'Apartment'], ['postal_code', 'Postal code']]
-              .filter(([key]) => profile.contact[key]).map(([key, label]) => (
-                <React.Fragment key={key}><dt>{label}</dt><dd>{profile.contact[key]}</dd></React.Fragment>
+            {[['phone', 'profile.contact.phone'], ['wechat', 'profile.contact.wechat'], ['address', 'profile.contact.address'], ['address2', 'profile.contact.apartment'], ['postal_code', 'profile.contact.postalCode']]
+              .filter(([key]) => profile.contact[key]).map(([key, labelKey]) => (
+                <React.Fragment key={key}><dt>{t(labelKey)}</dt><dd>{profile.contact[key]}</dd></React.Fragment>
               ))}
           </dl>
         </section>
@@ -382,14 +381,14 @@ export default function UserProfile() {
             onClick={() => setTab('reviews')}
           >
             <i className="fas fa-star me-1" aria-hidden="true" />
-            Reviews{rating ? ` · ${rating.count}` : ''}
+            {rating ? t('profile.tabs.reviewsWithCount', { count: rating.count }) : t('profile.tabs.reviews')}
           </button>
           <button
             className={`btn ${tab === 'wall' ? 'btn-primary' : 'btn-outline-secondary'}`}
             onClick={() => setTab('wall')}
           >
             <i className="fas fa-comment-dots me-1" aria-hidden="true" />
-            留言墙{wall.length ? ` · ${wall.length}` : ''}
+            {wall.length ? t('profile.tabs.wallWithCount', { count: wall.length }) : t('profile.tabs.wall')}
           </button>
         </div>
 
@@ -401,7 +400,7 @@ export default function UserProfile() {
               }}>
                 <div className="fw-semibold small mb-2">
                   <i className="fas fa-pen-to-square me-1" aria-hidden="true" />
-                  有待评价的交易
+                  {t('profile.reviews.pendingHead')}
                 </div>
                 {pendingDeals.map(d => (
                   <div key={d.id} className="d-flex align-items-center justify-content-between gap-2 py-1">
@@ -413,7 +412,7 @@ export default function UserProfile() {
                       className="btn btn-primary btn-sm"
                       onClick={() => setRateFor(d)}
                     >
-                      去评价
+                      {t('profile.reviews.rateCta')}
                     </button>
                   </div>
                 ))}
@@ -431,13 +430,12 @@ export default function UserProfile() {
 
             {!reviewsData || reviewsData.count === 0 ? (
               <div className="text-center text-muted py-3 small">
-                暂无评价。
+                {t('profile.reviews.empty')}
               </div>
             ) : (
               <div className="d-flex flex-column gap-2">
                 <div className="small text-muted">
-                  平均 <strong style={{ color: 'var(--text-primary)' }}>{rating.avg}</strong>
-                  &nbsp;·&nbsp;共 {rating.count} 条
+                  {t('profile.reviews.summary', { avg: rating.avg, count: rating.count })}
                 </div>
                 {reviewsData.reviews.map(r => (
                   <ReviewItem key={r.id} review={r} />
@@ -453,9 +451,8 @@ export default function UserProfile() {
               <div className="small text-muted mb-2">
                 <i className="fas fa-lock me-1" aria-hidden="true" />
                 <button type="button" className="btn btn-link btn-sm p-0 align-baseline" onClick={goSignIn}>
-                  Sign in
+                  {t('profile.wall.guest')}
                 </button>
-                {' '}to leave a message.
               </div>
             )}
             {me && !isMe && (
@@ -464,7 +461,7 @@ export default function UserProfile() {
                   className="form-control"
                   rows={2}
                   maxLength={200}
-                  placeholder={`给 ${profile.display_name} 留个言…`}
+                  placeholder={t('profile.wall.placeholder', { name: profile.display_name })}
                   value={wallDraft}
                   onChange={e => setDraft(e.target.value)}
                 />
@@ -472,20 +469,20 @@ export default function UserProfile() {
                   <span className="small text-muted">{wallDraft.length}/200</span>
                   {wallErr && <span className="small text-danger flex-grow-1 text-center">{wallErr}</span>}
                   <button className="btn btn-primary btn-sm" disabled={wallSaving || !wallDraft.trim()}>
-                    {wallSaving ? '发送中…' : '留言'}
+                    {wallSaving ? t('profile.wall.sending') : t('profile.wall.post')}
                   </button>
                 </div>
               </form>
             )}
             {isMe && (
               <div className="small text-muted mb-2">
-                这是你自己的留言墙,别人可以在这里给你留言。
+                {t('profile.wall.mine')}
               </div>
             )}
 
             {wall.length === 0 ? (
               <div className="text-center text-muted py-3 small">
-                还没人留言,成为第一个吧。
+                {t('profile.wall.empty')}
               </div>
             ) : (
               <div className="d-flex flex-column gap-2">
@@ -517,8 +514,8 @@ function ReviewItem({ review }) {
         <div className="d-flex align-items-center justify-content-between">
           <span className="small text-muted">
             <i className="fas fa-eye-slash me-1" aria-hidden="true" />
-            Review submitted — waiting for the other side
-            <span className="ms-1" style={{ opacity: .7 }}>· visible once both reviewed or after 7 days</span>
+            {t('profile.reviews.hiddenHead')}
+            <span className="ms-1" style={{ opacity: .7 }}>· {t('profile.reviews.hiddenHint')}</span>
           </span>
           <span className="small text-muted">{fmtDateJoin(review.created_at)}</span>
         </div>
@@ -556,6 +553,21 @@ function ReviewItem({ review }) {
   )
 }
 
+function WallDeleteButton({ onDelete }) {
+  const { t } = useI18n()
+  const label = t('profile.wall.deleteAria')
+  return (
+    <button
+      className="btn btn-link btn-sm p-0 text-danger"
+      onClick={onDelete}
+      aria-label={label}
+      title={label}
+    >
+      <i className="fas fa-trash" aria-hidden="true" />
+    </button>
+  )
+}
+
 function WallItem({ post, canDelete, onDelete }) {
   return (
     <div className="p-2 rounded d-flex gap-2" style={{ background: '#fff', border: '1px solid var(--border-soft, #e8e2d4)' }}>
@@ -575,14 +587,7 @@ function WallItem({ post, canDelete, onDelete }) {
           <div className="d-flex align-items-center gap-2">
             <span className="small text-muted">{fmtDateJoin(post.created_at)}</span>
             {canDelete && (
-              <button
-                className="btn btn-link btn-sm p-0 text-danger"
-                onClick={onDelete}
-                aria-label="Delete"
-                title="Delete"
-              >
-                <i className="fas fa-trash" aria-hidden="true" />
-              </button>
+              <WallDeleteButton onDelete={onDelete} />
             )}
           </div>
         </div>

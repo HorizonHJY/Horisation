@@ -38,7 +38,8 @@ export default function ProfileListingDetail({ listing: seed, categoryLabel = (s
   const images     = listing.images || []
   const sold       = listing.status === 'sold'
   const reserved   = listing.status === 'reserved'
-  const statusKey  = sold ? 'sold' : reserved ? 'reserved' : 'forSale'
+  const paused     = listing.status === 'paused'
+  const statusKey  = sold ? 'sold' : reserved ? 'reserved' : paused ? 'paused' : 'forSale'
   const hasOriginal = listing.original_price && listing.original_price > listing.price
   const pickupOn   = typeof listing.pickup_available === 'boolean'
     ? listing.pickup_available
@@ -81,6 +82,13 @@ export default function ProfileListingDetail({ listing: seed, categoryLabel = (s
               <div className="small text-muted mb-2" role="status">{t('profile.detail.loading')}</div>
             )}
 
+            {paused && (
+              <div className="alert alert-secondary py-2 small mb-3" role="status" data-profile-paused>
+                <i className="fas fa-eye-slash me-1" aria-hidden="true" />
+                <span className="fw-semibold me-1">{t('profile.detail.paused')}</span>
+                <span className="text-muted">{t('profile.detail.pausedHint')}</span>
+              </div>
+            )}
             {images.length > 0 && (
               <div className="mb-3">
                 <div style={{ position: 'relative' }}>
@@ -104,6 +112,18 @@ export default function ProfileListingDetail({ listing: seed, categoryLabel = (s
                     }}>
                       <span className="market-card__sold-mark market-card__sold-mark--detail">
                         Sold<span className="zh">已售出</span>
+                      </span>
+                    </div>
+                  )}
+                  {paused && (
+                    <div aria-hidden="true" style={{
+                      position: 'absolute', inset: 0, borderRadius: 'var(--radius-md)',
+                      background: 'rgba(120, 128, 140, 0.42)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      pointerEvents: 'none',
+                    }}>
+                      <span className="market-card__sold-mark market-card__sold-mark--detail market-card__sold-mark--paused">
+                        Paused<span className="zh">已下架</span>
                       </span>
                     </div>
                   )}
@@ -144,8 +164,9 @@ export default function ProfileListingDetail({ listing: seed, categoryLabel = (s
                   </span>
                 )}
                 {sold && <span className="market-card__sold-badge" data-profile-status>{t('profile.detail.sold')}</span>}
-                {reserved && <span className="badge-pill badge-pill--warn" data-profile-status>{t('profile.detail.reserved')}</span>}
-                {!sold && !reserved && <span className="badge-pill badge-pill--good" data-profile-status>{t('profile.detail.forSale')}</span>}
+                {paused && <span className="market-card__paused-badge" data-profile-status>{t('profile.detail.paused')}</span>}
+                {reserved && !paused && <span className="badge-pill badge-pill--warn" data-profile-status>{t('profile.detail.reserved')}</span>}
+                {!sold && !reserved && !paused && <span className="badge-pill badge-pill--good" data-profile-status>{t('profile.detail.forSale')}</span>}
               </div>
               <div className="market-card__price" style={{ textAlign: 'right' }}>
                 <span className="tnum" style={{ fontSize: '1.5rem', fontWeight: 700 }}>{fmt.money(listing.price)}</span>

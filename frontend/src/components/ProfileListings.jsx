@@ -12,7 +12,6 @@ import { useI18n } from '../i18n'
    Image + title are one button (`.market-card__open`, the Market pattern) so
    the grid has a keyboard path into every item; `onOpen(listing)` receives
    the row and the page opens the read-only detail. */
-export const EMPTY_TEXT = 'No listings yet.'
 
 export default function ProfileListings({
   listings = [],
