@@ -87,6 +87,51 @@ const en = {
   "fx": {
     "postAction": "post an exchange listing"
   },
+  "home": {
+    "friend": "friend",
+    "quickAccess": {
+      "title": "Quick Access",
+      "subtitle": "Everyday tools, one tap away"
+    },
+    "features": {
+      "market": {
+        "title": "Market",
+        "descMember": "Browse and post second-hand listings.",
+        "descGuest": "Browse second-hand listings."
+      },
+      "messageBoard": {
+        "title": "Message Board",
+        "descMember": "Chat and share with everyone.",
+        "descGuest": "Read the latest from the community."
+      },
+      "tarot": {
+        "title": "Tarot",
+        "descMember": "Draw three cards and ask a question.",
+        "descGuest": "See the deck and how a reading works."
+      }
+    }
+  },
+  "weather": {
+    "loading": "Loading weather…",
+    "unavailable": "Weather unavailable right now.",
+    "feelsLike": "Feels like {f}°F / {c}°C",
+    "tomorrow": "Tomorrow",
+    "high": "H",
+    "low": "L",
+    "trendShow": "See 30-day trend",
+    "trendHide": "Hide 30-day trend",
+    "trendLoading": "Loading chart…",
+    "greetingMorning": "Good morning, {name}",
+    "greetingAfternoon": "Good afternoon, {name}",
+    "greetingEvening": "Good evening, {name}"
+  },
+  "push": {
+    "bannerAria": "Enable notifications",
+    "title": "Turn on message alerts from friends",
+    "enable": "Enable",
+    "later": "Later",
+    "permissionDenied": "Notifications are blocked. Allow them in your browser settings, or retry from Profile."
+  },
   "common": {
     "close": "Close",
     "cancel": "Cancel",

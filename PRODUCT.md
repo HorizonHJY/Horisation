@@ -156,10 +156,15 @@ pretending the market is busier than it is.
 - **Language:** The interface is fully bilingual, English and Simplified Chinese, switched by the
   member (Topbar globe / Profile → System Settings) and remembered per account (`users.lang`).
   Confirmed 2026-12-07, superseding the 2026-09-07 "English primary, Chinese accent" rule. In each
-  mode the other language does not appear as an accent; the only standing exceptions are the Home
-  atmosphere line (`常用功能 — 一键直达`), tarot card names shown with their Chinese name, and the
-  `SOLD 已售出` / `Paused 已下架` / `Taken 已转出` stamps. Meaning that exists in one language and
-  not the other is a defect in either direction. User-generated content is never translated.
+  mode the other language does not appear as an accent; the only standing exceptions are tarot
+  card names shown with their Chinese name and the `SOLD 已售出` / `Paused 已下架` /
+  `Taken 已转出` stamps. Meaning that exists in one language and not the other is a defect in
+  either direction. User-generated content is never translated.
+- **Frontend i18n requirement (durable).** Every new or changed user-facing page or component must
+  read its UI copy through `t()` from the shared dictionary (`frontend/src/i18n/en.js` and
+  `zh.js`), and must switch between English and Chinese at 390 and 1440 without a reload. Lower
+  the per-file entry in `scripts/i18n-budget.json` as strings are migrated and never raise one
+  without a documented reason. Acceptance checklist: `Doc/frontend-i18n-requirements.md`.
 
 ## Evidence on Hand
 

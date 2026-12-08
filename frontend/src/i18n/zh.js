@@ -88,6 +88,51 @@ const zh = {
   "fx": {
     "postAction": "发布换汇信息"
   },
+  "home": {
+    "friend": "朋友",
+    "quickAccess": {
+      "title": "常用功能",
+      "subtitle": "常用功能 — 一键直达"
+    },
+    "features": {
+      "market": {
+        "title": "市场",
+        "descMember": "浏览并发布二手挂单。",
+        "descGuest": "浏览二手挂单。"
+      },
+      "messageBoard": {
+        "title": "留言板",
+        "descMember": "与大家聊天、分享。",
+        "descGuest": "看看社区的最新动态。"
+      },
+      "tarot": {
+        "title": "塔罗",
+        "descMember": "抽三张牌，问一个问题。",
+        "descGuest": "看看牌面和一次解读是怎么回事。"
+      }
+    }
+  },
+  "weather": {
+    "loading": "天气加载中…",
+    "unavailable": "暂时无法获取天气。",
+    "feelsLike": "体感 {f}°F / {c}°C",
+    "tomorrow": "明天",
+    "high": "高",
+    "low": "低",
+    "trendShow": "查看 30 天趋势",
+    "trendHide": "收起 30 天趋势",
+    "trendLoading": "图表加载中…",
+    "greetingMorning": "{name}，早上好",
+    "greetingAfternoon": "{name}，下午好",
+    "greetingEvening": "{name}，晚上好"
+  },
+  "push": {
+    "bannerAria": "开启通知",
+    "title": "开启好友消息提醒",
+    "enable": "开启",
+    "later": "稍后",
+    "permissionDenied": "已拒绝通知权限。想开启请到浏览器设置里允许，或从 Profile 页重试。"
+  },
   "common": {
     "close": "关闭",
     "cancel": "取消",
