@@ -2,7 +2,18 @@
 """Read-only SQLite audit tool.
 
 Inspect a SQLite database file without ever writing to it.
-Stdlib only. Opens the database with sqlite3 URI mode=ro.
+
+Opening strategy:
+  1. Try ``file:<abs>?mode=ro`` which is strictly read-only but still
+     requires SQLite to be able to update the ``-wal``/``-shm`` sidecar
+     files for a WAL-mode database.
+  2. If that fails (for example a ``.backup`` snapshot that retains WAL
+     journal mode but lives in a directory where SQLite cannot touch the
+     sidecars), fall back to ``file:<abs>?mode=ro&immutable=1``. The
+     snapshot is a private copy for the reviewer, so promising SQLite
+     the bytes will not change is safe.
+
+Stdlib only.
 """
 
 from __future__ import annotations
@@ -10,7 +21,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sqlite3
 import sys
 from typing import Any
@@ -19,17 +29,61 @@ from typing import Any
 SCHEMA_SKIP_PREFIX = "sqlite_"
 BIG_TABLE_THRESHOLD = 100_000
 
+# EXPLAIN opcodes that mutate storage. The write-mode Transaction opcode
+# (p2 != 0) is checked separately so that ``DELETE FROM t`` with no WHERE
+# (which SQLite optimises into ``Clear``) is still rejected.
+_WRITE_OPCODES = frozenset(
+    {
+        "Insert",
+        "InsertInt",
+        "IdxInsert",
+        "Delete",
+        "IdxDelete",
+        "Update",
+        "VUpdate",
+        "OpenWrite",
+        "CreateBtree",
+        "CreateTable",
+        "CreateIndex",
+        "Destroy",
+        "DropTable",
+        "DropIndex",
+        "DropTrigger",
+        "DropView",
+        "Clear",
+        "ResetSorter",
+        "RenameTable",
+        "VRename",
+    }
+)
+
+
+def _try_open(uri: str) -> sqlite3.Connection:
+    """Open the URI and force an actual file open via a trivial query."""
+    conn = sqlite3.connect(uri, uri=True)
+    # ``sqlite3.connect`` is lazy on some builds; this forces the open so
+    # a WAL/permission problem surfaces here and can be retried.
+    conn.execute("SELECT 1").fetchone()
+    return conn
+
 
 def _open_ro(db_path: str) -> sqlite3.Connection:
-    """Open the database strictly read-only via URI."""
+    """Open the database strictly read-only, with an immutable fallback."""
     abs_path = os.path.abspath(db_path)
     if not os.path.isfile(abs_path):
         raise FileNotFoundError(f"database file not found: {abs_path}")
-    uri = f"file:{abs_path}?mode=ro"
+    primary_uri = f"file:{abs_path}?mode=ro"
     try:
-        conn = sqlite3.connect(uri, uri=True)
-    except sqlite3.OperationalError as exc:
-        raise RuntimeError(f"cannot open database read-only: {exc}") from exc
+        conn = _try_open(primary_uri)
+    except sqlite3.OperationalError as exc_first:
+        fallback_uri = f"file:{abs_path}?mode=ro&immutable=1"
+        try:
+            conn = _try_open(fallback_uri)
+        except sqlite3.OperationalError as exc_second:
+            raise RuntimeError(
+                "cannot open database read-only "
+                f"(mode=ro: {exc_first}; immutable fallback: {exc_second})"
+            ) from exc_second
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -159,6 +213,20 @@ def _collect_tables(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     return tables
 
 
+def _index_prefixes(table: dict[str, Any]) -> list[list[str]]:
+    """Return the ordered leftmost-column lists for every covering source
+    (declared indexes plus the PRIMARY KEY column order)."""
+    prefixes: list[list[str]] = []
+    for idx in table["indexes"]:
+        if idx["columns"]:
+            prefixes.append(list(idx["columns"]))
+    pk_cols = [c for c in table["columns"] if c["pk"] and c["pk"] > 0]
+    if pk_cols:
+        pk_cols_sorted = sorted(pk_cols, key=lambda c: c["pk"])
+        prefixes.append([c["name"] for c in pk_cols_sorted])
+    return prefixes
+
+
 def _compute_flags(tables: list[dict[str, Any]]) -> dict[str, Any]:
     missing_pk: list[str] = []
     big_tables: list[dict[str, Any]] = []
@@ -176,17 +244,26 @@ def _compute_flags(tables: list[dict[str, Any]]) -> dict[str, Any]:
         if t["row_count"] == 0:
             empty_tables.append(name)
 
-        # Foreign-key columns whose leftmost index column does not match.
-        index_leftmost = {idx["columns"][0] for idx in t["indexes"] if idx["columns"]}
-        # Also treat a single-column PK as covering.
-        pk_single = [c["name"] for c in t["columns"] if c["pk"] == 1]
-        if len(pk_single) == 1:
-            index_leftmost.add(pk_single[0])
+        # Group FK columns by FK id to handle composite foreign keys.
+        fks_by_id: dict[int, list[dict[str, Any]]] = {}
         for fk in t["foreign_keys"]:
-            col = fk["from"]
-            if col not in index_leftmost:
+            fks_by_id.setdefault(int(fk["id"]), []).append(fk)
+
+        prefixes = _index_prefixes(t)
+        for fk_id in sorted(fks_by_id):
+            parts = sorted(fks_by_id[fk_id], key=lambda f: int(f["seq"]))
+            fk_tuple = [p["from"] for p in parts]
+            covered = any(
+                len(pref) >= len(fk_tuple) and pref[: len(fk_tuple)] == fk_tuple
+                for pref in prefixes
+            )
+            if not covered:
                 fk_no_index.append(
-                    {"table": name, "column": col, "to_table": fk["to_table"]}
+                    {
+                        "table": name,
+                        "columns": fk_tuple,
+                        "to_table": parts[0]["to_table"],
+                    }
                 )
 
         # Duplicate index definitions within the same table.
@@ -220,30 +297,57 @@ def _top_tables(tables: list[dict[str, Any]], n: int) -> list[dict[str, Any]]:
 
 # --- EXPLAIN mode -----------------------------------------------------------
 
-# A single SELECT or WITH statement; reject semicolon-separated or other kinds.
-_SELECT_RE = re.compile(r"^\s*(select|with)\b", re.IGNORECASE)
 
+def _validate_readonly(conn: sqlite3.Connection, sql: str) -> list[sqlite3.Row]:
+    """Compile ``sql`` with EXPLAIN on a mode=ro connection and reject any
+    statement that is not a single read-only statement.
 
-def _validate_select(sql: str) -> None:
-    stripped = sql.strip().rstrip(";").strip()
+    Relying on ``conn.execute`` enforces the single-statement rule
+    (ProgrammingError on multiple statements) without a fragile regex, so
+    semicolons inside string literals are not confused for separators.
+    Inspecting the EXPLAIN opcodes closes CTE-prefixed DML
+    (``WITH x AS (SELECT 1) DELETE FROM t``) that the mode=ro connection
+    would still compile successfully.
+    """
+    stripped = sql.strip()
     if not stripped:
         raise ValueError("empty SQL")
-    if ";" in stripped:
-        raise ValueError("multiple statements are not allowed")
-    if not _SELECT_RE.match(stripped):
-        raise ValueError("only SELECT or WITH statements are allowed")
+    try:
+        cur = conn.execute("EXPLAIN " + stripped)
+        rows = cur.fetchall()
+    except sqlite3.ProgrammingError as exc:
+        raise ValueError(f"only a single statement is allowed: {exc}") from exc
+    except sqlite3.Warning as exc:  # legacy error class on some builds
+        raise ValueError(f"only a single statement is allowed: {exc}") from exc
+    except sqlite3.OperationalError as exc:
+        raise ValueError(f"SQL could not be prepared read-only: {exc}") from exc
+
+    for row in rows:
+        opcode = row["opcode"] if "opcode" in row.keys() else row[1]
+        if opcode in _WRITE_OPCODES:
+            raise ValueError(
+                f"only read-only statements are allowed (write opcode: {opcode})"
+            )
+        if opcode == "Transaction":
+            p2 = row["p2"] if "p2" in row.keys() else row[3]
+            if int(p2) != 0:
+                raise ValueError(
+                    "only read-only statements are allowed (write transaction)"
+                )
+    return rows
 
 
 def _explain_plan(conn: sqlite3.Connection, sql: str) -> list[dict[str, Any]]:
-    _validate_select(sql)
-    rows = conn.execute("EXPLAIN QUERY PLAN " + sql).fetchall()
+    _validate_readonly(conn, sql)
+    rows = conn.execute("EXPLAIN QUERY PLAN " + sql.strip()).fetchall()
     out = []
     for r in rows:
+        keys = r.keys()
         out.append(
             {
                 "id": r["id"],
                 "parent": r["parent"],
-                "notused": r["notused"] if "notused" in r.keys() else None,
+                "notused": r["notused"] if "notused" in keys else None,
                 "detail": r["detail"],
             }
         )
@@ -327,8 +431,9 @@ def render_markdown(report: dict[str, Any]) -> str:
     if flags["foreign_keys_without_index"]:
         lines.append("- Foreign-key columns without a covering index:")
         for item in flags["foreign_keys_without_index"]:
+            cols = ", ".join(item["columns"])
             lines.append(
-                f"  - `{item['table']}.{item['column']}` -> `{item['to_table']}`"
+                f"  - `{item['table']}`({cols}) -> `{item['to_table']}`"
             )
     else:
         lines.append("- Foreign-key columns without a covering index: none")
@@ -443,7 +548,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--explain",
         dest="explain_sql",
-        help="run EXPLAIN QUERY PLAN for a single SELECT/WITH statement",
+        help="run EXPLAIN QUERY PLAN for a single read-only statement",
     )
     parser.add_argument(
         "--top",
