@@ -2619,3 +2619,11 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - **后端**：`market_controller.get_listing` 对 sold 商品向非卖家（含游客）清空 `contact`，与主页列表 `user_listings` 同一策略；`tests/test_profile_listings.py` 新增 detail 的游客 / 其他用户 / 买家 / 卖家用例与 `track=0` 不计数用例。
 - 验证：`pytest tests/test_profile_listings.py tests/test_market_i18n.py` 17 项通过；`npm test` 32 项通过（ProfileListings 测试改为包 `LangProvider` 渲染，新增 open 按钮 / `$` 价格 / 无 `¥` 断言）；`npm run build` 通过。`frontend/tests/nav-profile-check.mjs` 真实 Flask 5100 + Vite 5187 栈 13 组检查通过（中英 × 390/1440）：Market 页侧栏「集市」只出现 1 次且为 active、最近访问首项 Home、上一页 Friends 在列、离开 Market 后它回到最近访问；admin 快捷链接把 Invite Codes 滚入视野、重复 code 409 → 弹窗仍开且显示「Invite code already exists」、code 去空格后发送、新 code 创建后弹窗关闭无残留遮罩、表格刷新、区块在视野、重开表单已清空；主页两个分组标题与计数 3/2、状态序列、无收起按钮、无 `¥`、游客点卡片 200 打开详情（标题/价格/原价划线/分类/成色/自提+配送 $5.00/描述/卖家/状态）、无联系方式与会员操作、URL 不变、缩略图切换主图、Esc 关闭、sold 详情 `contact` 为空且带斜章、reserved 详情不含预留对象。截图 `Doc/fix-shots/20261207/nav-fix-*`、`invite-fix-*`、`profile-detail-*`，结果 `nav-profile-checks.json`。
 - 未复现：用户报告的邀请码创建失败在本地与生产 API 都正常；最可能是错误提示被弹窗遮住或手机上 Create 按钮不可达，两者都已加固。Sonnet 代码审查本轮未跑（Codex 缺席、Fable 直接实现），交由主会话决定是否补审。
+
+## 2026-12-07 导航去重、Invite 反馈、公开主页分区与游客详情
+- Sidebar: 当前页（含子路径）只在渲染时从「最近访问」过滤，localStorage 原样保留；离开页面后仍会回到 Recent。Home 仍固定，最多 3 条，hasActive 用过滤后的列表。
+- Invite Codes: 服务器/本地错误显示在弹窗内，弹窗不关闭；代码 trim；`modal-dialog-scrollable` 适配手机；成功后用 Bootstrap 实例或 dismiss 回退关闭，重置表单、await 刷新列表并滚动到区域；horizon 顶部加快捷入口。API 未改。
+- 公开主页: Listings（active+reserved）与 Sold 两个始终展开的分区，各带数量；卡片可点开只读详情，游客无需登录；详情含图廊、标题、价格、分类、成色、配送、描述、卖家、状态；无联系方式/会员操作。
+- 后端: 已售详情对非卖家（含游客）清空 contact；`?track=0` 不增加浏览量。
+- 验证: 前端 32 项、后端 17 项目标测试、build 通过；浏览器 13 项；独立 Sonnet 审查 PASS。
+- Invite 创建失败未能复现（生产 UI 实测可创建，测试码已删）；本次针对手机弹窗可见性和错误反馈做了加固。
