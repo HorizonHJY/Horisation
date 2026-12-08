@@ -1,21 +1,50 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { api } from '../api'
+import { useAuth } from '../App'
+import { useI18n, usePageTitle } from '../i18n'
 import { isImeEnter } from '../lib/enterSubmit'
-import { useI18n } from '../i18n'
+import Modal, { ConfirmDialog } from '../components/Modal'
+import { useLoading } from '../components/LoadingOverlay'
 import './Groups.css'
 
-// ── Small shared bits ────────────────────────────────────────────────────────
+const VISIBILITY_CODES = ['public', 'private']
+const POLICY_CODES = ['open', 'request', 'invite']
+const MAX_COVER_MB = 5
+const MAX_COVER_BYTES = MAX_COVER_MB * 1024 * 1024
+const MESSAGE_POLL_MS = 3000
+
 function Avatar({ display, avatar, size = 38 }) {
   if (avatar) return (
-    <img src={avatar} alt={display}
+    <img src={avatar} alt="" loading="lazy"
       style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
   )
   return (
-    <div style={{
+    <div aria-hidden="true" style={{
       width: size, height: size, borderRadius: '50%', background: '#6b9cdb', color: '#fff',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontWeight: 700, fontSize: size * 0.4, flexShrink: 0,
     }}>{display?.[0]?.toUpperCase() || '?'}</div>
+  )
+}
+
+function useToast() {
+  const [toast, setToast] = useState(null)
+  const timer = useRef(null)
+  const show = useCallback((msg, type = 'success') => {
+    if (timer.current) clearTimeout(timer.current)
+    setToast({ msg, type })
+    timer.current = setTimeout(() => setToast(null), 4000)
+  }, [])
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  return [toast, show]
+}
+
+function Toast({ toast }) {
+  if (!toast) return null
+  return (
+    <div className={`alert alert-${toast.type} gr-toast`} role="alert" aria-live="assertive">
+      {toast.msg}
+    </div>
   )
 }
 
@@ -34,286 +63,918 @@ function dateLabel(iso, t, fmt) {
   return fmt.date(iso, 'long')
 }
 
-// ── Main page ────────────────────────────────────────────────────────────────
-export default function Groups() {
+function visibilityLabel(t, code) {
+  return t(`groups.visibility.${VISIBILITY_CODES.includes(code) ? code : 'public'}`)
+}
+function policyLabel(t, code) {
+  return t(`groups.policy.${POLICY_CODES.includes(code) ? code : 'request'}`)
+}
+
+function MemberCountBadge({ g, t, fmt }) {
+  const count = g.member_count ?? 0
+  if (g.max_members) {
+    return <span>{t('groups.memberCountMax', { n: fmt.number(count), max: fmt.number(g.max_members) })}</span>
+  }
+  return <span>{t('groups.memberCount', { count, n: fmt.number(count) })}</span>
+}
+
+function errText(d, t, fallbackKey) {
+  if (d && typeof d.error === 'string' && d.error) return d.error
+  return t(fallbackKey)
+}
+
+// ── Group card for lobby and mine ───────────────────────────────────────────
+function GroupCard({ g, onOpen }) {
   const { t, fmt } = useI18n()
-  const [groups, setGroups] = useState([])
-  const [active, setActive] = useState(null)          // group detail object
+  const cover = g.cover_url
+  const status = g.my_status
+  return (
+    <button type="button" className="gr-card" onClick={() => onOpen(g)}
+            aria-label={t('groups.card.openAria', { name: g.name })}>
+      <span className="gr-card__img">
+        {cover
+          ? <img src={cover} alt="" loading="lazy" />
+          : <i className="fas fa-users gr-card__ph" aria-hidden="true" />
+        }
+        {status === 'member' && <span className="gr-card__chip gr-card__chip--on">{t('groups.status.member')}</span>}
+        {status === 'pending' && <span className="gr-card__chip gr-card__chip--pending">{t('groups.status.pending')}</span>}
+        {status === 'full' && <span className="gr-card__chip gr-card__chip--full">{t('groups.status.full')}</span>}
+      </span>
+      <span className="gr-card__body">
+        <span className="gr-card__title" title={g.name}>{g.name}</span>
+        <span className="gr-card__cat">
+          <i className="fas fa-tag" aria-hidden="true" /> {g.category || t('groups.card.noCategory')}
+        </span>
+        <span className="gr-card__desc">{g.description || t('groups.card.noDescription')}</span>
+        <span className="gr-card__meta">
+          <span className="gr-pill"><i className="fas fa-user-group" aria-hidden="true" />
+            <MemberCountBadge g={g} t={t} fmt={fmt} />
+          </span>
+          <span className={`gr-pill gr-pill--${g.visibility}`}>{visibilityLabel(t, g.visibility)}</span>
+          <span className={`gr-pill gr-pill--${g.join_policy}`}>{policyLabel(t, g.join_policy)}</span>
+        </span>
+      </span>
+    </button>
+  )
+}
+
+// ── Create / edit form ──────────────────────────────────────────────────────
+function GroupForm({ initial, suggestions = [], busy, submitLabel, savingLabel, onSubmit, onCancel }) {
+  const { t } = useI18n()
+  const [f, setF] = useState(() => ({
+    name:        initial?.name        || '',
+    description: initial?.description || '',
+    category:    initial?.category    || '',
+    recruit:     initial?.recruit     || '',
+    visibility:  initial?.visibility  || 'public',
+    join_policy: initial?.join_policy || 'request',
+    max_members: initial?.max_members ? String(initial.max_members) : '',
+  }))
+  const [coverFile, setCoverFile] = useState(null)
+  const [coverPreview, setCoverPreview] = useState(initial?.cover_url || '')
+  const [removeExistingCover, setRemoveExistingCover] = useState(false)
+  const [err, setErr] = useState('')
+  const fileRef = useRef(null)
+
+  const set = (k) => (e) => {
+    const v = e?.target?.type === 'checkbox' ? e.target.checked : e?.target?.value ?? e
+    setF(prev => ({ ...prev, [k]: v }))
+  }
+
+  const pickCover = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!['image/jpeg', 'image/png'].includes(file.type)) {
+      setErr(t('groups.form.coverWrongType'))
+      e.target.value = ''
+      return
+    }
+    if (file.size > MAX_COVER_BYTES) {
+      setErr(t('groups.form.coverTooLarge', { mb: MAX_COVER_MB }))
+      e.target.value = ''
+      return
+    }
+    setErr('')
+    setCoverFile(file)
+    setRemoveExistingCover(false)
+    const reader = new FileReader()
+    reader.onload = () => setCoverPreview(String(reader.result || ''))
+    reader.readAsDataURL(file)
+  }
+
+  const clearCover = () => {
+    setCoverFile(null)
+    setCoverPreview('')
+    setRemoveExistingCover(true)
+    if (fileRef.current) fileRef.current.value = ''
+  }
+
+  const submit = (e) => {
+    e.preventDefault()
+    if (busy) return
+    const name = f.name.trim()
+    if (!name) { setErr(t('groups.form.nameHint')); return }
+    const max = f.max_members === '' ? null : Number(f.max_members)
+    if (max !== null && (!Number.isInteger(max) || max < 1)) {
+      setErr(t('groups.form.maxMembersHint')); return
+    }
+    setErr('')
+    onSubmit({
+      fields: {
+        name,
+        description: f.description.trim(),
+        category:    f.category.trim(),
+        recruit:     f.recruit.trim(),
+        visibility:  f.visibility,
+        join_policy: f.join_policy,
+        max_members: max,
+      },
+      coverFile,
+      removeExistingCover,
+    })
+  }
+
+  return (
+    <form className="gr-form" onSubmit={submit} noValidate>
+      {err && <div className="alert alert-danger py-2 small" role="alert">{err}</div>}
+
+      <div className="gr-form__row">
+        <label className="gr-form__label" htmlFor="gr-name">{t('groups.form.name')}</label>
+        <input id="gr-name" className="form-control" required maxLength={50}
+               value={f.name} onChange={set('name')}
+               placeholder={t('groups.namePlaceholder')} />
+        <small className="gr-form__hint">{t('groups.form.nameHint')}</small>
+      </div>
+
+      <div className="gr-form__row">
+        <label className="gr-form__label" htmlFor="gr-category">{t('groups.form.category')}</label>
+        <input id="gr-category" className="form-control" maxLength={40}
+               value={f.category} onChange={set('category')}
+               list="gr-category-suggestions"
+               placeholder={t('groups.form.categoryPlaceholder')} />
+        {suggestions.length > 0 && (
+          <datalist id="gr-category-suggestions">
+            {suggestions.map(c => <option key={c} value={c} />)}
+          </datalist>
+        )}
+        <small className="gr-form__hint">{t('groups.form.categoryHint')}</small>
+      </div>
+
+      <div className="gr-form__row">
+        <label className="gr-form__label" htmlFor="gr-desc">{t('groups.form.description')}</label>
+        <textarea id="gr-desc" className="form-control" rows={3} maxLength={500}
+                  value={f.description} onChange={set('description')}
+                  placeholder={t('groups.form.descPlaceholder')} />
+        <small className="gr-form__hint">{t('groups.form.descHint')}</small>
+      </div>
+
+      <div className="gr-form__row">
+        <label className="gr-form__label" htmlFor="gr-recruit">{t('groups.form.recruit')}</label>
+        <textarea id="gr-recruit" className="form-control" rows={2} maxLength={200}
+                  value={f.recruit} onChange={set('recruit')}
+                  placeholder={t('groups.form.recruitPlaceholder')} />
+        <small className="gr-form__hint">{t('groups.form.recruitHint')}</small>
+      </div>
+
+      <div className="gr-form__row">
+        <label className="gr-form__label">{t('groups.form.cover')}</label>
+        <div className="gr-form__cover">
+          <div className="gr-form__cover-preview">
+            {coverPreview
+              ? <img src={coverPreview} alt="" />
+              : <i className="fas fa-image" aria-hidden="true" />
+            }
+          </div>
+          <div className="gr-form__cover-controls">
+            <input ref={fileRef} type="file" accept="image/jpeg,image/png"
+                   onChange={pickCover} className="form-control form-control-sm" />
+            {coverPreview && (
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={clearCover}>
+                {t('groups.form.removeCover')}
+              </button>
+            )}
+          </div>
+        </div>
+        <small className="gr-form__hint">{t('groups.form.coverHint', { mb: MAX_COVER_MB })}</small>
+      </div>
+
+      <div className="gr-form__grid">
+        <div className="gr-form__row">
+          <label className="gr-form__label" htmlFor="gr-visibility">{t('groups.form.visibility')}</label>
+          <select id="gr-visibility" className="form-select"
+                  value={f.visibility} onChange={set('visibility')}>
+            {VISIBILITY_CODES.map(code => (
+              <option key={code} value={code}>{visibilityLabel(t, code)}</option>
+            ))}
+          </select>
+          <small className="gr-form__hint">{t(`groups.visibility.${f.visibility}Hint`)}</small>
+        </div>
+        <div className="gr-form__row">
+          <label className="gr-form__label" htmlFor="gr-policy">{t('groups.form.joinPolicy')}</label>
+          <select id="gr-policy" className="form-select"
+                  value={f.join_policy} onChange={set('join_policy')}>
+            {POLICY_CODES.map(code => (
+              <option key={code} value={code}>{policyLabel(t, code)}</option>
+            ))}
+          </select>
+          <small className="gr-form__hint">{t(`groups.policy.${f.join_policy}Hint`)}</small>
+        </div>
+        <div className="gr-form__row">
+          <label className="gr-form__label" htmlFor="gr-max">{t('groups.form.maxMembers')}</label>
+          <input id="gr-max" className="form-control" type="number" min="1" step="1"
+                 value={f.max_members} onChange={set('max_members')}
+                 placeholder={t('groups.form.maxMembersPlaceholder')} />
+          <small className="gr-form__hint">{t('groups.form.maxMembersHint')}</small>
+        </div>
+      </div>
+
+      <div className="gr-form__actions">
+        {onCancel && (
+          <button type="button" className="btn btn-outline-secondary" onClick={onCancel} disabled={busy}>
+            {t('common.cancel')}
+          </button>
+        )}
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {busy ? savingLabel : submitLabel}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+// ── Join panel for non-members ──────────────────────────────────────────────
+function JoinPanel({ group, onJoined, onRequested, onError }) {
+  const { t } = useI18n()
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const status = group.my_status
+  const policy = group.join_policy
+
+  if (status === 'pending') {
+    return (
+      <div className="gr-join gr-join--pending">
+        <i className="fas fa-hourglass-half" aria-hidden="true" />
+        <span>{t('groups.join.pending')}</span>
+        <button type="button" className="btn btn-sm btn-outline-secondary"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true)
+                  const d = await api.delete(`/api/groups/${group.id}/join`)
+                  setBusy(false)
+                  if (d.ok) onJoined?.('withdrawn')
+                  else onError?.(errText(d, t, 'groups.actionFailed'))
+                }}>
+          {t('groups.join.withdraw')}
+        </button>
+      </div>
+    )
+  }
+
+  if (policy === 'invite') {
+    return <div className="gr-join gr-join--muted">{t('groups.join.inviteOnly')}</div>
+  }
+  if (status === 'full') {
+    return <div className="gr-join gr-join--muted">{t('groups.join.full')}</div>
+  }
+
+  const doJoin = async () => {
+    setBusy(true)
+    const d = await api.post(`/api/groups/${group.id}/join`, { message: message.trim() })
+    setBusy(false)
+    if (!d.ok) { onError?.(errText(d, t, 'groups.actionFailed')); return }
+    if (d.my_status === 'member') onJoined?.('joined')
+    else onRequested?.()
+  }
+
+  if (policy === 'open') {
+    return (
+      <div className="gr-join">
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={doJoin}>
+          <i className="fas fa-plus" aria-hidden="true" /> {t('groups.join.joinNow')}
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="gr-join gr-join--form">
+      <label className="gr-form__label" htmlFor="gr-req-msg">{t('groups.join.messageLabel')}</label>
+      <textarea id="gr-req-msg" className="form-control" rows={2} maxLength={200}
+                value={message} onChange={e => setMessage(e.target.value)}
+                placeholder={t('groups.join.messagePlaceholder')} />
+      <div className="gr-form__actions">
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={doJoin}>
+          {busy ? t('groups.join.sendingRequest') : t('groups.join.sendRequest')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ── Group room (detail + chat) ──────────────────────────────────────────────
+function GroupRoom({ group, me, onBack, onChanged, showToast }) {
+  const { t, fmt } = useI18n()
+  const { withLoading } = useLoading()
+  const [detail, setDetail] = useState(group)
   const [messages, setMessages] = useState([])
-  const [loading, setLoading] = useState(true)
-
-  const [showCreate, setShowCreate] = useState(false)
-  const [newName, setNewName] = useState('')
-  const [showAdd, setShowAdd] = useState(false)
-  const [searchQ, setSearchQ] = useState('')
-  const [searchRes, setSearchRes] = useState([])
-  const [showRename, setShowRename] = useState(false)
-  const [renName, setRenName] = useState('')
-
   const [draft, setDraft] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [showMembers, setShowMembers] = useState(false)
+  const [showRequests, setShowRequests] = useState(false)
+  const [requests, setRequests] = useState([])
+  const [confirmArchive, setConfirmArchive] = useState(false)
+  const [confirmKick, setConfirmKick] = useState(null)
+  const [confirmLeave, setConfirmLeave] = useState(false)
   const msgEndRef = useRef(null)
-  const me = useRef(null)
-  try { me.current = me.current || JSON.parse(localStorage.getItem('horisation_user') || 'null')?.username } catch {}
+  const isMember = detail.my_status === 'member' || detail.owner === me
+  const isOwner  = me && detail.owner === me
 
-  const loadGroups = useCallback(async () => {
-    const r = await api.get('/api/groups')
-    if (r.ok) setGroups(r.groups || [])
-  }, [])
-
-  const loadDetail = useCallback(async (gid) => {
-    const r = await api.get(`/api/groups/${gid}`)
-    if (r.ok) { setActive(r.group); return r.group }
+  const refreshDetail = useCallback(async () => {
+    if (!detail.id) return null
+    if (isMember) {
+      const r = await api.get(`/api/groups/${detail.id}`)
+      if (r.ok) { setDetail(r.group); return r.group }
+      return null
+    }
+    const r = await api.get(`/api/groups/${detail.id}/preview`)
+    if (r.ok) { setDetail(prev => ({ ...prev, ...r.group })); return r.group }
     return null
-  }, [])
+  }, [detail.id, isMember])
 
-  const loadMessages = useCallback(async (gid) => {
-    const r = await api.get(`/api/groups/${gid}/messages`)
+  const loadMessages = useCallback(async () => {
+    if (!isMember) return
+    const r = await api.get(`/api/groups/${detail.id}/messages`)
     if (r.ok) setMessages(r.messages || [])
-  }, [])
+  }, [detail.id, isMember])
+
+  useEffect(() => { loadMessages() }, [loadMessages])
 
   useEffect(() => {
-    (async () => {
-      await loadGroups()
-      setLoading(false)
-    })()
-  }, [loadGroups])
-
-  const openGroup = async (g) => {
-    const detail = await loadDetail(g.id)
-    if (detail) { setActive(detail); await loadMessages(detail.id) }
-  }
-
-  useEffect(() => {
-    if (!active) return
-    const timer = setInterval(() => loadMessages(active.id), 3000)
+    if (!isMember) return
+    const timer = setInterval(loadMessages, MESSAGE_POLL_MS)
     return () => clearInterval(timer)
-  }, [active, loadMessages])
+  }, [isMember, loadMessages])
 
-  useEffect(() => { msgEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages, active])
+  useEffect(() => { msgEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages.length])
 
-  const createGroup = async () => {
-    const r = await api.post('/api/groups', { name: newName.trim() })
-    if (!r.ok) { alert(r.error || t('groups.createFailed')); return }
-    setShowCreate(false); setNewName('')
-    await loadGroups()
-    await openGroup(r.group)
-  }
+  const loadRequests = useCallback(async () => {
+    if (!isOwner) return
+    const r = await api.get(`/api/groups/${detail.id}/requests`)
+    if (r.ok) setRequests(r.requests || [])
+  }, [detail.id, isOwner])
+
+  useEffect(() => { if (showRequests) loadRequests() }, [showRequests, loadRequests])
 
   const sendMsg = async () => {
     const content = draft.trim()
-    if (!content || !active) return
-    const r = await api.post(`/api/groups/${active.id}/messages`, { content })
-    if (r.ok) { setDraft(''); await loadMessages(active.id) }
-    else alert(r.error || t('groups.actionFailed'))
+    if (!content) return
+    const r = await api.post(`/api/groups/${detail.id}/messages`, { content })
+    if (r.ok) { setDraft(''); loadMessages() }
+    else showToast(errText(r, t, 'groups.actionFailed'), 'danger')
   }
 
-  const searchUsers = async (q) => {
-    const r = await api.get(`/api/friends/users?q=${encodeURIComponent(q)}`)
-    setSearchRes(r.users || [])
+  const applyEdit = async ({ fields, coverFile, removeExistingCover }) => {
+    const d = await withLoading((async () => {
+      const r = await api.put(`/api/groups/${detail.id}`, fields)
+      if (!r.ok) return r
+      if (coverFile) {
+        const fd = new FormData()
+        fd.append('cover', coverFile)
+        const c = await api.upload(`/api/groups/${detail.id}/cover`, fd)
+        if (!c.ok) return c
+      } else if (removeExistingCover && detail.cover_url) {
+        const c = await api.delete(`/api/groups/${detail.id}/cover`)
+        if (!c.ok) return c
+      }
+      return r
+    })(), { label: t('groups.form.savingEdit') })
+
+    if (!d.ok) { showToast(errText(d, t, 'groups.actionFailed'), 'danger'); return }
+    setEditing(false)
+    const fresh = await refreshDetail()
+    showToast(t('groups.toast.saved'))
+    onChanged?.(fresh || detail)
   }
 
-  const addMember = async (username) => {
-    const r = await api.post(`/api/groups/${active.id}/members`, { username })
-    if (r.ok) { setShowAdd(false); setSearchQ(''); setSearchRes([]); await loadDetail(active.id) }
-    else alert(r.error || t('groups.actionFailed'))
+  const archive = async () => {
+    setConfirmArchive(false)
+    const d = await api.post(`/api/groups/${detail.id}/archive`)
+    if (!d.ok) { showToast(errText(d, t, 'groups.actionFailed'), 'danger'); return }
+    showToast(t('groups.toast.archived'))
+    onChanged?.(null)
+    onBack?.()
   }
 
-  const renameGroup = async () => {
-    const r = await api.put(`/api/groups/${active.id}`, { name: renName.trim() })
-    if (r.ok) { setShowRename(false); await loadDetail(active.id); await loadGroups() }
-    else alert(r.error || t('groups.actionFailed'))
+  const leave = async () => {
+    setConfirmLeave(false)
+    const d = await api.delete(`/api/groups/${detail.id}/members/${me}`)
+    if (!d.ok) { showToast(errText(d, t, 'groups.actionFailed'), 'danger'); return }
+    showToast(t('groups.toast.left'))
+    onChanged?.(null)
+    onBack?.()
   }
 
-  const removeMember = async (username) => {
-    const r = await api.delete(`/api/groups/${active.id}/members/${username}`)
-    if (r.ok) { await loadDetail(active.id); await loadGroups() }
-    else alert(r.error || t('groups.actionFailed'))
+  const kick = async () => {
+    const victim = confirmKick
+    setConfirmKick(null)
+    if (!victim) return
+    const d = await api.delete(`/api/groups/${detail.id}/members/${victim.username}`)
+    if (!d.ok) { showToast(errText(d, t, 'groups.actionFailed'), 'danger'); return }
+    showToast(t('groups.toast.memberRemoved'))
+    refreshDetail()
   }
 
-  const deleteGroup = async () => {
-    if (!confirm(t('groups.disbandConfirm', { name: active.name }))) return
-    const r = await api.delete(`/api/groups/${active.id}`)
-    if (r.ok) { setActive(null); setMessages([]); await loadGroups() }
-    else alert(r.error || t('groups.actionFailed'))
+  const decideRequest = async (rid, action) => {
+    const d = await api.post(`/api/groups/${detail.id}/requests/${rid}`, { action })
+    if (!d.ok) { showToast(errText(d, t, 'groups.actionFailed'), 'danger'); return }
+    showToast(t(action === 'accept' ? 'groups.toast.requestAccepted' : 'groups.toast.requestDeclined'))
+    loadRequests()
+    refreshDetail()
   }
 
-  const isOwner = active && me.current && active.owner === me.current
+  const pendingCount = detail.pending_requests || 0
 
   return (
-    <div className="groups-page">
-      {/* ── Left: group list ── */}
-      <div className="groups-list">
-        <div className="groups-list-header">
-          <h2>{t('groups.title')}</h2>
-          <button className="btn btn-primary btn-sm" onClick={() => setShowCreate(true)}>
-            <i className="fas fa-plus" /> {t('groups.new')}
-          </button>
-        </div>
-        {loading ? <div className="groups-empty">{t('groups.loading')}</div> : groups.length === 0 ? (
-          <div className="groups-empty">{t('groups.empty')}</div>
-        ) : (
-          groups.map(g => (
-            <div key={g.id}
-              className={`group-item${active?.id === g.id ? ' active' : ''}`}
-              onClick={() => openGroup(g)}>
-              <Avatar display={g.name} size={38} />
-              <div className="group-item-info">
-                <div className="group-item-name">{g.name}</div>
-                <div className="group-item-meta">{t('groups.memberCount', { count: g.member_count, n: fmt.number(g.member_count) })}</div>
-              </div>
-            </div>
-          ))
-        )}
+    <div className="gr-room">
+      <div className="gr-room__back">
+        <button type="button" className="btn btn-link gr-room__back-btn" onClick={onBack}>
+          <i className="fas fa-arrow-left" aria-hidden="true" /> {t('groups.room.back')}
+        </button>
       </div>
 
-      {/* ── Right: chat ── */}
-      <div className="groups-chat">
-        {!active ? (
-          <div className="groups-empty groups-chat-empty">{t('groups.pickEmpty')}</div>
-        ) : (
+      <header className="gr-room__hero">
+        {detail.cover_url
+          ? <img src={detail.cover_url} alt={t('groups.room.coverAlt', { name: detail.name })} className="gr-room__cover" />
+          : <div className="gr-room__cover gr-room__cover--ph" aria-hidden="true">
+              <i className="fas fa-users" />
+            </div>}
+        <div className="gr-room__hero-body">
+          <div className="gr-room__badges">
+            <span className={`gr-pill gr-pill--${detail.visibility}`}>{visibilityLabel(t, detail.visibility)}</span>
+            <span className={`gr-pill gr-pill--${detail.join_policy}`}>{policyLabel(t, detail.join_policy)}</span>
+            {detail.category && <span className="gr-pill"><i className="fas fa-tag" aria-hidden="true" /> {detail.category}</span>}
+          </div>
+          <h2 className="gr-room__title">{detail.name}</h2>
+          <div className="gr-room__owner">
+            <span>{t('groups.room.ownerLabel')}: {detail.owner}</span>
+            <span>·</span>
+            <button type="button" className="btn btn-link gr-room__members-btn" onClick={() => setShowMembers(true)}>
+              <MemberCountBadge g={detail} t={t} fmt={fmt} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {(detail.description || detail.recruit) && (
+        <div className="gr-room__about">
+          {detail.description && (
+            <div>
+              <div className="gr-room__about-h">{t('groups.room.description')}</div>
+              <div className="gr-room__about-b">{detail.description}</div>
+            </div>
+          )}
+          {detail.recruit && (
+            <div>
+              <div className="gr-room__about-h">{t('groups.room.recruit')}</div>
+              <div className="gr-room__about-b">{detail.recruit}</div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="gr-room__actions">
+        {isMember && !isOwner && (
+          <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => setConfirmLeave(true)}>
+            <i className="fas fa-sign-out-alt" aria-hidden="true" /> {t('groups.leave')}
+          </button>
+        )}
+        {isOwner && (
           <>
-            <div className="groups-chat-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <Avatar display={active.name} size={36} />
-                <div>
-                  <div className="groups-chat-title">{active.name}</div>
-                  <div className="groups-chat-meta">
-                    {t('groups.ownerLine', {
-                      owner: active.owner,
-                      people: t('groups.peopleCount', { count: active.member_count, n: fmt.number(active.member_count) }),
-                    })}
-                  </div>
-                </div>
-              </div>
-              <div className="groups-chat-actions d-flex gap-2">
-                <button className="btn btn-sm btn-outline-secondary" onClick={() => setShowAdd(true)}>
-                  <i className="fas fa-user-plus" /> {t('groups.addMembers')}
-                </button>
-                {isOwner && (
-                  <>
-                    <button className="btn btn-sm btn-outline-secondary" onClick={() => { setRenName(active.name); setShowRename(true) }}>
-                      <i className="fas fa-pen" /> {t('groups.rename')}
-                    </button>
-                    <button className="btn btn-sm btn-outline-danger" onClick={deleteGroup} title={t('groups.disband')} aria-label={t('groups.disband')}>
-                      <i className="fas fa-trash" />
-                    </button>
-                  </>
-                )}
-                {!isOwner && (
-                  <button className="btn btn-sm btn-outline-danger" onClick={() => removeMember(me.current)}>
-                    <i className="fas fa-sign-out-alt" /> {t('groups.leave')}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="groups-chat-members">
-              {active.members?.map(m => (
-                <span key={m.username} className="group-member-chip">
-                  <Avatar display={m.display_name || m.username} avatar={m.avatar_url} size={20} />
-                  {m.username}{m.role === 'owner' ? ' 👑' : ''}
-                  {isOwner && m.role !== 'owner' && (
-                    <button className="group-kick" title={t('groups.kick')} aria-label={t('groups.kick')}
-                            onClick={() => removeMember(m.username)}>×</button>
-                  )}
-                </span>
-              ))}
-            </div>
-
-            <div className="groups-msgs">
-              {messages.length === 0 ? (
-                <div className="groups-empty">{t('groups.noMessages')}</div>
-              ) : messages.map((m, i) => {
-                const prev = messages[i - 1]
-                const isMe = me.current && m.sender === me.current
-                const showDate = !prev || dateLabel(prev.created_at, t, fmt) !== dateLabel(m.created_at, t, fmt)
-                const showHeader = !prev || prev.sender !== m.sender
-                return (
-                  <div key={m.id}>
-                    {showDate && <div className="group-date-divider">{dateLabel(m.created_at, t, fmt)}</div>}
-                    <div className={`group-msg${isMe ? ' mine' : ''}`}>
-                      {!isMe && showHeader && (
-                        <div className="group-msg-avatar"><Avatar display={m.sender_display || m.sender} avatar={m.sender_avatar} size={34} /></div>
-                      )}
-                      <div className="group-msg-body">
-                        {!isMe && showHeader && <div className="group-msg-sender">{m.sender_display || m.sender}</div>}
-                        <div className="group-msg-bubble">{m.content}</div>
-                      </div>
-                      {isMe && <div className="group-msg-time me-time">{fmt.time(m.created_at)}</div>}
-                      {!isMe && <div className="group-msg-time"><button className="btn-link-time" onClick={() => setDraft(`@${m.sender} `)}>{t('groups.reply')}</button></div>}
-                    </div>
-                  </div>
-                )
-              })}
-              <div ref={msgEndRef} />
-            </div>
-
-            <div className="groups-input">
-              <input
-                value={draft}
-                onChange={e => setDraft(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !isImeEnter(e)) { e.preventDefault(); sendMsg() } }}
-                placeholder={t('groups.placeholder')} maxLength={1000} aria-label={t('groups.inputAria')} />
-              <button className="btn btn-primary" onClick={sendMsg} aria-label={t('groups.sendAria')}>
-                <i className="fas fa-paper-plane" aria-hidden="true" />
-              </button>
-            </div>
+            <button type="button" className="btn btn-outline-primary btn-sm" onClick={() => setEditing(true)}>
+              <i className="fas fa-pen" aria-hidden="true" /> {t('groups.room.editSettings')}
+            </button>
+            <button type="button" className="btn btn-outline-primary btn-sm" onClick={() => setShowRequests(true)}>
+              <i className="fas fa-envelope" aria-hidden="true" /> {t('groups.room.requests')}
+              {pendingCount > 0 && <span className="gr-badge">{pendingCount}</span>}
+            </button>
+            <button type="button" className="btn btn-outline-danger btn-sm" onClick={() => setConfirmArchive(true)}>
+              <i className="fas fa-box-archive" aria-hidden="true" /> {t('groups.room.archive')}
+            </button>
           </>
         )}
       </div>
 
-      {/* ── Create modal ── */}
-      {showCreate && (
-        <div className="groups-modal-backdrop" onClick={() => setShowCreate(false)}>
-          <div className="groups-modal" onClick={e => e.stopPropagation()}>
-            <h3>{t('groups.createTitle')}</h3>
-            <input autoFocus value={newName} maxLength={50} onChange={e => setNewName(e.target.value)}
-              placeholder={t('groups.namePlaceholder')} className="form-control mb-2" />
-            <div className="d-flex justify-content-end gap-2">
-              <button className="btn btn-secondary" onClick={() => setShowCreate(false)}>{t('groups.cancel')}</button>
-              <button className="btn btn-primary" disabled={!newName.trim()} onClick={createGroup}>{t('groups.create')}</button>
-            </div>
-          </div>
-        </div>
+      {!isMember && (
+        <JoinPanel
+          group={detail}
+          onJoined={async (kind) => {
+            await refreshDetail()
+            if (kind === 'joined') showToast(t('groups.toast.joined'))
+            if (kind === 'withdrawn') showToast(t('groups.toast.withdrawn'))
+            onChanged?.(detail)
+          }}
+          onRequested={async () => {
+            await refreshDetail()
+            showToast(t('groups.toast.requested'))
+            onChanged?.(detail)
+          }}
+          onError={(msg) => showToast(msg, 'danger')}
+        />
       )}
 
-      {/* ── Add member modal ── */}
-      {showAdd && (
-        <div className="groups-modal-backdrop" onClick={() => setShowAdd(false)}>
-          <div className="groups-modal" onClick={e => e.stopPropagation()}>
-            <h3>{t('groups.addTitle')}</h3>
-            <input autoFocus value={searchQ} onChange={e => { setSearchQ(e.target.value); if (e.target.value.trim().length >= 2) searchUsers(e.target.value.trim()) }}
-              placeholder={t('groups.searchPlaceholder')} className="form-control mb-2" />
-            <div className="groups-search-res">
-              {searchQ.trim().length < 2 ? <div className="groups-empty">{t('groups.typeToSearch')}</div> :
-                searchRes.length === 0 ? <div className="groups-empty">{t('groups.noMatches')}</div> :
-                searchRes.map(u => (
-                  <div key={u.username} className="group-search-item">
-                    <Avatar display={u.display_name} avatar={u.avatar_url} size={32} />
-                    <div className="group-search-info">
-                      <div>{u.display_name}</div>
-                      <div className="group-search-username">@{u.username}</div>
+      {isMember && (
+        <section className="gr-chat">
+          <div className="gr-chat__members">
+            {(detail.members || []).slice(0, 12).map(m => (
+              <span key={m.username} className="gr-member-chip">
+                <Avatar display={m.display_name || m.username} avatar={m.avatar_url} size={20} />
+                <span className="gr-member-chip__name">{m.display_name || m.username}</span>
+                {m.role === 'owner' && <span className="gr-member-chip__crown" aria-hidden="true">👑</span>}
+              </span>
+            ))}
+            {(detail.members || []).length > 12 && (
+              <button type="button" className="btn btn-link btn-sm" onClick={() => setShowMembers(true)}>
+                {t('groups.room.viewMembers')}
+              </button>
+            )}
+          </div>
+
+          <div className="gr-chat__msgs">
+            {messages.length === 0 ? (
+              <div className="gr-empty">{t('groups.noMessages')}</div>
+            ) : messages.map((m, i) => {
+              const prev = messages[i - 1]
+              const isMe = me && m.sender === me
+              const showDate = !prev || dateLabel(prev.created_at, t, fmt) !== dateLabel(m.created_at, t, fmt)
+              const showHeader = !prev || prev.sender !== m.sender
+              return (
+                <div key={m.id}>
+                  {showDate && <div className="gr-date">{dateLabel(m.created_at, t, fmt)}</div>}
+                  <div className={`gr-msg${isMe ? ' gr-msg--mine' : ''}`}>
+                    {!isMe && showHeader && (
+                      <div className="gr-msg__avatar">
+                        <Avatar display={m.sender_display || m.sender} avatar={m.sender_avatar} size={34} />
+                      </div>
+                    )}
+                    <div className="gr-msg__body">
+                      {!isMe && showHeader && <div className="gr-msg__sender">{m.sender_display || m.sender}</div>}
+                      <div className="gr-msg__bubble">{m.content}</div>
                     </div>
-                    <button className="btn btn-sm btn-primary" onClick={() => addMember(u.username)}>{t('groups.addBtn')}</button>
+                    {isMe && <div className="gr-msg__time gr-msg__time--me">{fmt.time(m.created_at)}</div>}
+                    {!isMe && (
+                      <div className="gr-msg__time">
+                        <button type="button" className="gr-msg__reply"
+                                onClick={() => setDraft(`@${m.sender} `)}>
+                          {t('groups.reply')}
+                        </button>
+                      </div>
+                    )}
                   </div>
-                ))}
-            </div>
+                </div>
+              )
+            })}
+            <div ref={msgEndRef} />
+          </div>
+
+          <div className="gr-chat__input">
+            <input
+              value={draft}
+              onChange={e => setDraft(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !isImeEnter(e)) { e.preventDefault(); sendMsg() } }}
+              placeholder={t('groups.placeholder')} maxLength={1000}
+              aria-label={t('groups.inputAria')} />
+            <button type="button" className="btn btn-primary" onClick={sendMsg}
+                    aria-label={t('groups.sendAria')}>
+              <i className="fas fa-paper-plane" aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+      )}
+
+      {editing && (
+        <Modal onClose={() => setEditing(false)} title={t('groups.room.editTitle')} size="modal-lg">
+          {({ titleId }) => (
+            <>
+              <div className="modal-header">
+                <h5 className="modal-title fw-semibold" id={titleId}>{t('groups.room.editTitle')}</h5>
+                <button type="button" className="btn-close"
+                        aria-label={t('common.close')}
+                        onClick={() => setEditing(false)} />
+              </div>
+              <div className="modal-body">
+                <GroupForm
+                  initial={detail}
+                  busy={false}
+                  submitLabel={t('groups.form.saveEdit')}
+                  savingLabel={t('groups.form.savingEdit')}
+                  onSubmit={applyEdit}
+                  onCancel={() => setEditing(false)}
+                />
+              </div>
+            </>
+          )}
+        </Modal>
+      )}
+
+      {showMembers && (
+        <Modal onClose={() => setShowMembers(false)} title={t('groups.room.members')}>
+          {({ titleId }) => (
+            <>
+              <div className="modal-header">
+                <h5 className="modal-title fw-semibold" id={titleId}>{t('groups.room.members')}</h5>
+                <button type="button" className="btn-close"
+                        aria-label={t('common.close')}
+                        onClick={() => setShowMembers(false)} />
+              </div>
+              <div className="modal-body">
+                <ul className="gr-member-list">
+                  {(detail.members || []).map(m => (
+                    <li key={m.username} className="gr-member-row">
+                      <Avatar display={m.display_name || m.username} avatar={m.avatar_url} size={32} />
+                      <div className="gr-member-row__meta">
+                        <div className="gr-member-row__name">
+                          {m.display_name || m.username}
+                          {m.role === 'owner' && (
+                            <span className="gr-member-row__owner">{t('groups.status.ownerBadge')}</span>
+                          )}
+                        </div>
+                        <div className="gr-member-row__sub">@{m.username} · {t('groups.room.joinedAt', { date: fmt.date(m.joined_at) })}</div>
+                      </div>
+                      {isOwner && m.role !== 'owner' && (
+                        <button type="button" className="btn btn-sm btn-outline-danger"
+                                onClick={() => setConfirmKick(m)}>
+                          <i className="fas fa-user-minus" aria-hidden="true" /> {t('groups.kick')}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </>
+          )}
+        </Modal>
+      )}
+
+      {showRequests && isOwner && (
+        <Modal onClose={() => setShowRequests(false)} title={t('groups.room.requests')}>
+          {({ titleId }) => (
+            <>
+              <div className="modal-header">
+                <h5 className="modal-title fw-semibold" id={titleId}>{t('groups.room.requests')}</h5>
+                <button type="button" className="btn-close"
+                        aria-label={t('common.close')}
+                        onClick={() => setShowRequests(false)} />
+              </div>
+              <div className="modal-body">
+                {requests.length === 0 ? (
+                  <div className="gr-empty">{t('groups.room.noPending')}</div>
+                ) : (
+                  <ul className="gr-req-list">
+                    {requests.map(r => (
+                      <li key={r.id} className="gr-req-row">
+                        <Avatar display={r.display_name || r.username} avatar={r.avatar_url} size={34} />
+                        <div className="gr-req-row__body">
+                          <div className="gr-req-row__name">{r.display_name || r.username}</div>
+                          <div className="gr-req-row__sub">@{r.username}</div>
+                          {r.message && <div className="gr-req-row__msg">{r.message}</div>}
+                        </div>
+                        <div className="gr-req-row__actions">
+                          <button type="button" className="btn btn-sm btn-primary"
+                                  onClick={() => decideRequest(r.id, 'accept')}>
+                            {t('groups.room.accept')}
+                          </button>
+                          <button type="button" className="btn btn-sm btn-outline-secondary"
+                                  onClick={() => decideRequest(r.id, 'decline')}>
+                            {t('groups.room.decline')}
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </>
+          )}
+        </Modal>
+      )}
+
+      {confirmArchive && (
+        <ConfirmDialog
+          title={t('groups.room.archiveTitle')}
+          itemName={detail.name}
+          message={t('groups.room.archiveConfirm')}
+          confirmLabel={t('groups.room.archive')}
+          destructive
+          onConfirm={archive}
+          onClose={() => setConfirmArchive(false)}
+        />
+      )}
+      {confirmLeave && (
+        <ConfirmDialog
+          title={t('groups.leave')}
+          itemName={detail.name}
+          message={t('common.cannotUndo')}
+          confirmLabel={t('groups.leave')}
+          destructive
+          onConfirm={leave}
+          onClose={() => setConfirmLeave(false)}
+        />
+      )}
+      {confirmKick && (
+        <ConfirmDialog
+          title={t('groups.room.kickTitle')}
+          itemName={confirmKick.display_name || confirmKick.username}
+          message={t('groups.room.kickConfirm', { name: confirmKick.display_name || confirmKick.username })}
+          confirmLabel={t('groups.kick')}
+          destructive
+          onConfirm={kick}
+          onClose={() => setConfirmKick(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+// ── Root page ───────────────────────────────────────────────────────────────
+export default function Groups() {
+  const { t } = useI18n()
+  const { user } = useAuth()
+  const { withLoading } = useLoading()
+  usePageTitle('nav.groups')
+  const me = user?.username || null
+
+  const [tab, setTab] = useState('discover')
+  const [lobby, setLobby] = useState({ groups: [], categories: [] })
+  const [mine, setMine] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [category, setCategory] = useState('')
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [active, setActive] = useState(null)
+  const [creating, setCreating] = useState(false)
+  const [toast, showToast] = useToast()
+
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearch(search.trim()), 250)
+    return () => clearTimeout(id)
+  }, [search])
+
+  const loadLobby = useCallback(async () => {
+    setLoading(true); setError('')
+    const params = new URLSearchParams()
+    if (category) params.set('category', category)
+    if (debouncedSearch) params.set('q', debouncedSearch)
+    const q = params.toString()
+    const d = await api.get(`/api/groups/lobby${q ? `?${q}` : ''}`)
+    if (d.ok) setLobby({ groups: d.groups || [], categories: d.categories || [] })
+    else setError(errText(d, t, 'groups.loadFailed'))
+    setLoading(false)
+  }, [category, debouncedSearch, t])
+
+  const loadMine = useCallback(async () => {
+    if (!user) { setMine([]); return }
+    setLoading(true); setError('')
+    const d = await api.get('/api/groups')
+    if (d.ok) setMine(d.groups || [])
+    else setError(errText(d, t, 'groups.loadFailed'))
+    setLoading(false)
+  }, [user, t])
+
+  useEffect(() => {
+    if (active) return
+    if (tab === 'discover') loadLobby()
+    else if (tab === 'mine') loadMine()
+    else setLoading(false)
+  }, [tab, active, loadLobby, loadMine])
+
+  const openGroup = async (g) => {
+    const d = await api.get(g.my_status === 'member' ? `/api/groups/${g.id}` : `/api/groups/${g.id}/preview`)
+    if (d.ok) setActive(d.group)
+    else showToast(errText(d, t, 'groups.actionFailed'), 'danger')
+  }
+
+  const createGroup = async ({ fields, coverFile }) => {
+    if (creating) return
+    setCreating(true)
+    const d = await withLoading((async () => {
+      const r = await api.post('/api/groups', fields)
+      if (!r.ok) return r
+      if (coverFile) {
+        const fd = new FormData()
+        fd.append('cover', coverFile)
+        const c = await api.upload(`/api/groups/${r.group.id}/cover`, fd)
+        if (!c.ok) return c
+        r.group = c.group || r.group
+      }
+      return r
+    })(), { label: t('groups.form.submitting') })
+    setCreating(false)
+    if (!d.ok) { showToast(errText(d, t, 'groups.createFailed'), 'danger'); return }
+    showToast(t('groups.toast.created'))
+    setTab('mine')
+    await loadMine()
+    setActive(d.group)
+  }
+
+  const TABS = useMemo(() => [
+    { key: 'discover', label: t('groups.tab.discover') },
+    user && { key: 'mine',     label: t('groups.tab.mine') },
+    user && { key: 'create',   label: t('groups.tab.create') },
+  ].filter(Boolean), [t, user])
+
+  if (active) {
+    return (
+      <div className="gr-page container py-4">
+        <Toast toast={toast} />
+        <GroupRoom
+          group={active}
+          me={me}
+          showToast={showToast}
+          onBack={() => { setActive(null); if (tab === 'mine') loadMine(); else if (tab === 'discover') loadLobby() }}
+          onChanged={(g) => {
+            if (!g) return
+            setActive(g)
+          }}
+        />
+      </div>
+    )
+  }
+
+  const list = tab === 'mine' ? mine : lobby.groups
+
+  return (
+    <div className="gr-page container py-4">
+      <Toast toast={toast} />
+      <header className="gr-header">
+        <div>
+          <h2 className="gr-title">{t('groups.title')}</h2>
+          <p className="gr-sub text-muted">{t('groups.subtitle')}</p>
+        </div>
+      </header>
+
+      <div className="radio-inputs mb-3">
+        {TABS.map(x => (
+          <label className="radio" key={x.key}>
+            <input type="radio" name="gr-tab"
+                   checked={tab === x.key}
+                   onChange={() => setTab(x.key)} />
+            <span className="name">{x.label}</span>
+          </label>
+        ))}
+      </div>
+
+      {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
+
+      {tab === 'discover' && (
+        <div className="gr-filters">
+          <input className="form-control gr-search" type="search"
+                 value={search} onChange={e => setSearch(e.target.value)}
+                 placeholder={t('groups.discover.searchPlaceholder')}
+                 aria-label={t('groups.discover.searchAria')} />
+          <div className="gr-cats">
+            <button type="button"
+                    className={`gr-cat${!category ? ' gr-cat--on' : ''}`}
+                    onClick={() => setCategory('')}>
+              {t('groups.discover.allCategories')}
+            </button>
+            {lobby.categories.map(c => (
+              <button type="button" key={c}
+                      className={`gr-cat${category === c ? ' gr-cat--on' : ''}`}
+                      onClick={() => setCategory(c)}>
+                {c}
+              </button>
+            ))}
           </div>
         </div>
       )}
 
-      {/* ── Rename modal ── */}
-      {showRename && (
-        <div className="groups-modal-backdrop" onClick={() => setShowRename(false)}>
-          <div className="groups-modal" onClick={e => e.stopPropagation()}>
-            <h3>{t('groups.renameTitle')}</h3>
-            <input autoFocus value={renName} maxLength={50} onChange={e => setRenName(e.target.value)}
-              className="form-control mb-2" />
-            <div className="d-flex justify-content-end gap-2">
-              <button className="btn btn-secondary" onClick={() => setShowRename(false)}>{t('groups.cancel')}</button>
-              <button className="btn btn-primary" disabled={!renName.trim()} onClick={renameGroup}>{t('groups.save')}</button>
-            </div>
-          </div>
+      {tab === 'create' ? (
+        <GroupForm
+          suggestions={lobby.categories}
+          busy={creating}
+          submitLabel={t('groups.form.submit')}
+          savingLabel={t('groups.form.submitting')}
+          onSubmit={createGroup}
+          onCancel={() => setTab('discover')}
+        />
+      ) : loading ? (
+        <div className="gr-empty">{t('groups.loading')}</div>
+      ) : list.length === 0 ? (
+        <div className="gr-empty gr-empty--state">
+          <i className="fas fa-user-group" aria-hidden="true" />
+          <p>{t(tab === 'mine' ? 'groups.mine.empty'
+               : debouncedSearch || category ? 'groups.discover.noResults'
+               : 'groups.discover.empty')}</p>
+          {tab === 'mine' && user && (
+            <button type="button" className="btn btn-outline-primary" onClick={() => setTab('discover')}>
+              {t('groups.mine.browse')}
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="gr-grid">
+          {list.map(g => <GroupCard key={g.id} g={g} onOpen={openGroup} />)}
         </div>
       )}
     </div>
