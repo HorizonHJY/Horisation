@@ -897,19 +897,8 @@ const en = {
       "history": "Release history",
       "loading": "Loading version history…",
       "empty": "No releases recorded yet.",
-      "loadError": "Could not load version history.",
-      "whatsNewHint": "The summary above is what signed-in users see in What’s new."
+      "loadError": "Could not load version history."
     }
-  },
-  "releaseNotes": {
-    "title": "What’s new in v{version}",
-    "viewAll": "What changed",
-    "dismiss": "Got it",
-    "dismissAria": "Dismiss What’s new",
-    "historyTitle": "Recent releases",
-    "empty": "No release notes yet.",
-    "close": "Close",
-    "closeAria": "Close release history"
   },
   "common": {
     "close": "Close",
