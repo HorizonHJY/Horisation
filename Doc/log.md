@@ -1,5 +1,18 @@
 # Horisation — Development Log
 
+## 2026-12-08 — Sublets 升级为 Housing / 房源：同一个 Feed 支持转租与房东直租
+
+- **为什么**：当前 /sublets 只收租客转租，房东直租无处安放；业务上两类房源早该在同一个 Feed 里浏览。保持 URL /sublets 和所有 `/api/market/sublets*` 路径不变以兼容旧客户端，只在 schema 和 UI 层扩展。
+- **后端**：`Sublet` 表新增 `listing_type VARCHAR(20) NOT NULL DEFAULT 'sublet'`（`sublet` / `landlord`）和可空 `lease_months INTEGER`；`end_date` 改为可空以支持长期直租。SQLite 无法 ALTER 已有列的 NOT NULL，在 `_migrate_sublets_housing()` 里幂等地先 ADD 两列，再通过 PRAGMA table_info 检查 end_date；若仍为 NOT NULL 则在一个事务里建 `sublets_new` 、全量复制、DROP、RENAME，图片表 `sublet_images.sublet_id` 引用 id，关系不变。新数据库由 `create_all()` 直接得到目标 shape，跳过重建分支。
+- **校验**：`create_sublet` / `update_sublet` 对 `listing_type` 白名单校验，不合法抛 `BAD_LISTING_TYPE`；sublet 必须有 end_date 且 end_date >= start_date（`END_DATE_REQUIRED` / `END_BEFORE_START`）；landlord 允许 end_date 为空，可选 `lease_months` 范围 1–60（`BAD_LEASE_MONTHS`），sublet 类型自动清零 lease_months。`list_sublets` 用 `or_(end_date IS NULL, end_date >= today)` 替换原的硬滤条件，开放的 landlord 行始终可见，过期 sublet 行仍然自动下沉。路由 `_parse_sublet_form` 支持新字段，默认 `listing_type='sublet'` 保证旧调用者行为不变。`test_market_error_codes` 的未编码沉贫预算为这两条新校验响应 +2。
+- **前端**：Sublets.jsx 文案改为 Housing / 房源（tab、空态、nav 标签、开头文案），路由与组件名不动。表单增加 Sublet / Landlord 按钮组；切换至 landlord 时，右列由「结束日期」换为「租期（月数）」，左列标签换为「可入住日」且 end_date 非必填；提交时自动带上 `listing_type` / `lease_months`。浏览区新增 All / Sublets / Landlord 过滤芯片（客户端过滤，和 MarketFilterSheet 风格一致）；卡片额外多一个类型 pill，开放式 landlord 的日期显示为「<start> · Long-term」；detail 网格新增类型与可选租期行。
+- **i18n**：`sublets.*` 扩充 `types`、`longTerm`、`detail.type/availableFrom/leaseMonths`、`form.typeLabel/typeSublet/typeLandlord/leaseMonths*/errLeaseMonths`两语同步；tab 里 `nav.sublets` 改为 Housing / 房源。文案全部走 `t()`，Sublets.jsx 仍在 `scripts/i18n-budget.json` 的 0 CJK 行预算内。
+- **测试 / 构建**：
+  - 新增 `tests/test_housing.py`：模型层验证旧行默认 sublet、两类创建/更新校验、`list_sublets` 昒露 landlord NULL end、过期 sublet 自动隐藏；迁移层验证 pre-housing 表成功重建、行和图片都保留、重跑幂等。共 12 条、全部通过：`cd /tmp/hz-housing && /opt/homebrew/bin/python3.11 -m pytest tests/test_housing.py -q` → `12 passed`。
+  - 注释没引入回归：跟baseline 对比（排除 bazi/pet/tarot_daily_ask/tarot_pick/travel_bill 的采集期间错误），failure diff 仅为 12 条新增测试（基线失败 26 → 我失败 14，其余 14 条在 base 中已以相同名字失败，与本次改动无关）。
+  - 前端：`cd frontend && npm test` → `pass 58 / fail 0`，包含字典 parity、CJK 预算、字段占位符一致性、所有 `t('key')` 字面量都能匹配。`npm run build` 成功（2.66s）。
+- **风险 / P2**：生产库里 0 条 sublet 且表未曾调整，重建分支其实不会触发。沉贫预算被推到 17，这条路径在之前的 market i18n 迁移计划里就是「后期专门迁移 sublets 模块」，现在 housing 上线后再做统一的电脑尽量改小。前端的 Type 过滤是客户端（`rawList.filter`），列表引入分页时要挤到 server 端。长期 landlord 记录因为 end_date=NULL 永远不会被当作过期打别，以后要上「向务关闭列表」或当天活跃心跳时要单独考虑。
+
 ## 2026-12-08 — Market / Wanted：筛选统一成一个「筛选」按钮 + 抽屉，全新移出交付组
 
 - **为什么**：Browse 两排横排 / 横滚的 chip，Wanted 另一排横滚，样式不一致、手机上挤；「全新 / New」排在交付方式那一组里，语义不对。按 Facebook Marketplace / eBay / Craigslist 的通用做法改：列表上只有一个 **Filters (n)** 按钮（与搜索框同一行），已应用的条件在搜索框下方成 chip，点 × 单独移除、Clear all 清空；选择在单独的抽屉里完成。
