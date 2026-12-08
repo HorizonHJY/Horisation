@@ -6450,8 +6450,8 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fb-msg__name { color: var(--text-primary); }
 
 /* ── Market PNG export ────────────────────────────────────────────────────
-   The share card is a 420px box drawn with inline styles in ExportModal and
-   rasterised at 2× by html2canvas; these rules only dress the dialog
+   The share card is drawn on the server (GET /api/market/export-card.png,
+   Backend/Service/export_card.py); these rules only dress the dialog
    around it (result block, inline error, one-row footer). */
 
 /* "Image ready" / "PDF ready" block in the Export dialog. Text stays on the

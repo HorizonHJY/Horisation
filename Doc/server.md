@@ -178,13 +178,22 @@ Renewed by hand 2026-09-12. Current certificate: `notBefore Sep 12 15:27 2026`,
 `notAfter Dec 11 15:27 2026`. If the timer is not fixed, **it goes down again on
 2026-12-11**.
 
-## R2 bucket CORS — required for "Export as image"
+## R2 bucket CORS — no longer needed by "Export as image" (kept for history)
 
-Market's export renders listings to a canvas with html2canvas (`useCORS: true`).
-Drawing a cross-origin image onto a canvas needs the image server to send
-`Access-Control-Allow-Origin`; a plain `<img>` does not, which is why the Market
-page showed photos while the export showed grey boxes (2026-09-20). The R2 public
-bucket (`pub-a99b72ec….r2.dev`) ships with **no** CORS policy.
+Since 2026-12-07 the Market share card is drawn on the server
+(`GET /api/market/export-card.png`, `Backend/Service/export_card.py`, Pillow):
+Flask fetches the R2 photos itself with `requests` (5 s each, thread pool), so
+the browser never draws a cross-origin image onto a canvas and the CORS policy
+below is not on the export path any more. The server needs outbound HTTPS to
+the R2 public hostname and `Pillow` from `requirements.txt` (deploy.sh runs
+`pip install -r requirements.txt`).
+
+Before that, the export rendered listings to a canvas with html2canvas
+(`useCORS: true`). Drawing a cross-origin image onto a canvas needs the image
+server to send `Access-Control-Allow-Origin`; a plain `<img>` does not, which is
+why the Market page showed photos while the export showed grey boxes
+(2026-09-20). The R2 public bucket (`pub-a99b72ec….r2.dev`) ships with **no**
+CORS policy; the one below was added then and is harmless to keep.
 
 Set in Cloudflare → R2 → bucket → Settings → CORS Policy:
 

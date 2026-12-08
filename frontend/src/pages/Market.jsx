@@ -1214,19 +1214,12 @@ function BuyerPickerModal({ candidates, busy, onPick, onSkip, onClose, initial =
    product need (PRODUCT.md, 2026-09-07). It has to work on iOS Safari, where
    a scripted click on a data: URL silently does nothing — so the rendered
    image is always shown in-page and can be saved by long-press. */
-/* The photo URL as the export must request it.
-
-   html2canvas can only draw a cross-origin image that was loaded with CORS, and
-   R2 now answers CORS requests correctly — but the Market page has already
-   loaded every one of these URLs as a plain <img>, and Chrome caches that
-   response (no Origin sent, so no Access-Control-Allow-Origin in it) under the
-   bare URL. A CORS request for the same URL is served from that entry and
-   fails: "No 'Access-Control-Allow-Origin' header is present". Reproduced
-   2026-09-20; it is why every thumbnail exported as a grey box.
-
-   A query string the page never uses gives the export its own cache entry,
-   fetched with CORS from the start. R2 ignores the parameter. */
-const exportSrc = (url) => `${url}${url.includes('?') ? '&' : '?'}export=1`
+/* The card is drawn on the server (GET /api/market/export-card.png, see
+   Backend/Service/export_card.py). The browser used to rasterise an in-page
+   card with a canvas library, which needed a CORS dance for every R2 photo, a
+   Google Fonts wait for Chinese glyphs and a canvas that stalled on phone
+   networks. Now the dialog fetches one PNG with the session cookie and
+   shows it; everything else here is about saving it on this device. */
 
 // Local calendar date for the file name: an evening export in Chicago is
 // already tomorrow in UTC.
@@ -1250,14 +1243,12 @@ function ExportReady({ title, hint }) {
 }
 
 /* Every await in the export flow has a ceiling. On a phone network one
-   stalled request — a Google Fonts subset, a photo decode, an html2canvas
-   image fetch — used to park the user on the loading overlay forever, with
-   the close button locked. Fonts and decodes are best-effort (continue
-   without them); a render or the whole job that overruns is a failure the
-   user gets told about. `image` is html2canvas's own imageTimeout. */
-const EXPORT_LIMITS = { fonts: 2500, decode: 2500, sheet: 30000, total: 90000, image: 5000 }
+   stalled request used to park the user on the loading overlay forever,
+   with the close button locked. `fetch` is the server round trip (the server
+   itself gives each photo 5 s); `total` caps the whole job. */
+const EXPORT_LIMITS = { fetch: 30000, total: 90000 }
 // Dev only: tests shrink the limits to reach the timeout path without a
-// 90-second wait. Vite drops this branch from production builds.
+// 30-second wait. Vite drops this branch from production builds.
 const exportLimits = () => (import.meta.env?.DEV && typeof window !== 'undefined' && window.__exportLimits)
   ? { ...EXPORT_LIMITS, ...window.__exportLimits }
   : EXPORT_LIMITS
@@ -1279,33 +1270,28 @@ function withTimeout(promise, ms, label) {
   return Promise.race([Promise.resolve(promise), limit]).finally(() => clearTimeout(timer))
 }
 
-/* Best-effort decode of every photo in `root`: resolves once each image is
-   paint-ready, or after `ms` for one that never gets there. A photo that
-   missed the cut renders as whatever the browser has; it does not hang. */
-function decodeImages(root, ms) {
-  const imgs = Array.from(root.querySelectorAll('img'))
-  return Promise.all(imgs.map(i => withTimeout(i.decode(), ms, 'image decode').catch(() => null)))
-}
-
-/* The card is rendered from web fonts. If html2canvas runs before Noto Serif
-   SC has arrived, Chinese paints as tofu, so the render waits for the font
-   set first. Noto Serif SC ships as lazy unicode-range subsets; fonts.load()
-   with the card's own text pulls in exactly the subsets its characters need,
-   then fonts.ready settles the rest. Browsers without the API just continue,
-   and so does a browser whose font request has stalled: tofu beats a frozen
-   dialog. */
-async function fontsReady(sample = '', ms = EXPORT_LIMITS.fonts) {
+/* Fetch the server-drawn card as a Blob. `signal` is the dialog's abort
+   handle (close cancels the request); the time limit aborts the same
+   controller and is reported as ExportTimeout so the dialog can say "took
+   too long" instead of the generic failure. */
+async function fetchExportCard(lang, controller, ms) {
+  let timedOut = false
+  const timer = setTimeout(() => { timedOut = true; controller.abort() }, ms)
   try {
-    if (sample && document.fonts?.load) {
-      await withTimeout(document.fonts.load('16px "Noto Serif SC"', sample), ms, 'fonts.load')
-    }
-    if (document.fonts?.ready) await withTimeout(document.fonts.ready, ms, 'fonts.ready')
-  } catch { /* best effort */ }
+    const res = await fetch(`/api/market/export-card.png?lang=${encodeURIComponent(lang)}`, {
+      credentials: 'include', signal: controller.signal, cache: 'no-store',
+    })
+    if (!res.ok) throw new Error(`export-card ${res.status}`)
+    const blob = await res.blob()
+    if (!blob.type.startsWith('image/')) throw new Error(`export-card ${blob.type || 'no type'}`)
+    return blob
+  } catch (err) {
+    if (timedOut) throw new ExportTimeout('export-card', ms)
+    throw err
+  } finally {
+    clearTimeout(timer)
+  }
 }
-
-/* 2× raster of the 420px card: ~840px wide, sharp in a chat thread and still
-   a small canvas on a phone. The heavy case was the A4 PDF, which is gone. */
-const EXPORT_SCALE = 2
 
 /* Can this browser hand a PNG to the system share sheet? The probe is a real
    (empty) File because canShare() looks at the type and returns false for
@@ -1354,111 +1340,48 @@ function useMobileExport() {
   return mobile
 }
 
-/* One active listing on the share card. No seller name, views or dates: the
-   card goes outside the circle, where those are noise at best. */
-function ExportCardItem({ listing: l, last, categoryLabel }) {
-  const { t, fmt } = useI18n()
-  const cond = l.condition && CONDITION_CODES.includes(l.condition) ? enumLabel(t, 'condition', l.condition) : null
-  const pickup   = l.pickup_available   ?? ['pickup', 'both'].includes(l.delivery_type)
-  const delivery = l.delivery_available ?? ['delivery', 'both'].includes(l.delivery_type)
-  const fee = (l.delivery_fee != null && l.delivery_fee > 0) ? fmt.money(l.delivery_fee) : ''
-  const parts = []
-  if (pickup) parts.push(t('market.export.pickup'))
-  if (delivery) parts.push(fee ? t('market.export.deliveryFee', { fee }) : t('market.export.deliveryFree'))
-  const deliveryText = parts.join(' · ') || t('market.export.pickup')
-  const photos = Array.isArray(l.images) ? l.images.length : 0
-  const tag = { background: '#eef1f5', borderRadius: 8, padding: '1px 6px', whiteSpace: 'nowrap' }
-  return (
-    <div data-export-item={l.id} style={{
-      display: 'flex', gap: 12, padding: '12px 0',
-      borderBottom: last ? 'none' : '1px solid #ece8e0',
-    }}>
-      <div style={{
-        position: 'relative', width: 88, height: 88, borderRadius: 6, overflow: 'hidden', flexShrink: 0,
-        background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
-        {/* crossOrigin: the first load of ?export=1 must be a CORS request, or
-            Chrome caches it without the ACAO header and html2canvas gets a
-            grey box — see exportSrc. */}
-        {l.images?.[0]?.url
-          ? <img src={exportSrc(l.images[0].url)} crossOrigin="anonymous" alt=""
-                 style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }} />
-          : <i className="fas fa-image" style={{ fontSize: 24, opacity: 0.3 }} aria-hidden="true" />
-        }
-        {/* Only the first photo is drawn; the badge says more exist. */}
-        {photos > 1 && (
-          <span data-export-more style={{
-            position: 'absolute', right: 4, bottom: 4, padding: '1px 6px', borderRadius: 999,
-            background: 'rgba(26, 26, 26, 0.72)', color: '#fff', fontSize: 10, fontWeight: 600, lineHeight: '14px',
-          }}>
-            {`+${photos - 1}`}
-          </span>
-        )}
-      </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-          {l.title}
-        </div>
-        <div style={{ color: '#a5321f', fontWeight: 700, fontSize: 16 }}>
-          {fmt.money(l.price)}
-          {l.original_price && l.original_price > l.price && (
-            <span style={{ color: '#666', textDecoration: 'line-through', fontWeight: 400, fontSize: 12, marginLeft: 6 }}>
-              {fmt.money(l.original_price)}
-            </span>
-          )}
-        </div>
-        <div style={{ fontSize: 11, color: '#5a6270', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-          <span style={tag}>{categoryLabel(l.category).label}</span>
-          {cond && <span style={tag}>{cond}</span>}
-          <span data-export-delivery style={tag}>{deliveryText}</span>
-        </div>
-        {l.description && (
-          <div style={{ fontSize: 11, color: '#666', marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {l.description}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function ExportModal({ listings, username, categoryLabel, onClose }) {
-  const { t } = useI18n()
+function ExportModal({ listings, onClose }) {
+  const { t, lang, fmt } = useI18n()
   const { withLoading } = useLoading()
-  const exportRef = useRef(null)
   const [rendering, setRendering] = useState(false)
+  /* { blob, url }: the PNG and an object URL for the preview. The URL lives
+     as long as the dialog; downloads mint their own so forceDownload's late
+     revoke never blanks the preview. */
   const [rendered, setRendered]   = useState(null)
   /* Failures show inside the dialog. The page toast now sits under the tab
      bar, behind this dialog's backdrop, where nobody mid-export would see it. */
   const [error, setError]         = useState(null)
   const mobile = useMobileExport()
-  /* Closing the dialog cancels whatever is generating: the job keeps running
-     in the background but every await re-checks this flag and bails out
-     silently, and the loading overlay is released right away through
-     cancelSignal(). This replaces the locked close button, which trapped
-     the user whenever a phone network stalled the export. */
+  /* Closing the dialog cancels whatever is generating: the request is
+     aborted, every await re-checks this flag and bails out silently, and the
+     loading overlay is released right away through cancelSignal(). This
+     replaces the locked close button, which trapped the user whenever a
+     phone network stalled the export. */
   const cancelledRef = useRef(false)
+  const abortRef = useRef(null)
   const cancelWaitersRef = useRef([])
   const cancelSignal = () => new Promise(resolve => { cancelWaitersRef.current.push(resolve) })
   const cancelExport = useCallback(() => {
     cancelledRef.current = true
+    abortRef.current?.abort()
     cancelWaitersRef.current.splice(0).forEach(resolve => resolve())
   }, [])
   useEffect(() => {
     cancelledRef.current = false
     return cancelExport   // unmount by any route (tab change, navigation) cancels too
   }, [cancelExport])
+  useEffect(() => () => { if (rendered?.url) URL.revokeObjectURL(rendered.url) }, [rendered])
   const handleClose = () => { cancelExport(); onClose() }
   const shareable = useMemo(() => canShareFiles('image/png'), [])
-  // Only what is for sale right now goes on a card meant for strangers.
-  const active = listings.filter(l => l.status === 'active')
-  const profileUrl = username ? `horizonyhj.com/u/${encodeURIComponent(username)}` : ''
+  // Only what is for sale right now goes on a card meant for strangers; the
+  // server applies the same filter, this count is for the button and copy.
+  const activeCount = listings.filter(l => l.status === 'active').length
 
   /* Run the export job under the loading overlay. The overlay is released by
      whichever comes first: the job finishing, the total time limit, or the
      user closing the dialog. A cancelled job never reports; a timed-out one
      says so instead of the generic failure, because the fix is different
-     (wait for better signal, not "some photos are blocked"). */
+     (wait for better signal, not "try again"). */
   async function runExport(job, { label, failKey }) {
     const limits = exportLimits()
     try {
@@ -1474,26 +1397,20 @@ function ExportModal({ listings, username, categoryLabel, onClose }) {
   }
 
   async function handleRender() {
-    const root = exportRef.current
-    if (!root || rendering) return
+    if (rendering) return
     setRendering(true)
     setError(null)
     try {
       await runExport(async (limits) => {
-        // Only loaded when someone actually exports — it used to be a top-level
-        // import paid for on every Market mount.
-        const { default: html2canvas } = await import('html2canvas')
-        if (cancelledRef.current) return
-        await decodeImages(root, limits.decode)
-        await fontsReady(root.innerText, limits.fonts)
-        await new Promise(r => setTimeout(r, 100))
-        if (cancelledRef.current || !root.isConnected) return
-        const canvas = await withTimeout(html2canvas(root, {
-          scale: EXPORT_SCALE, useCORS: true, logging: false, backgroundColor: '#ffffff',
-          imageTimeout: limits.image,
-        }), limits.sheet, 'html2canvas')
-        if (cancelledRef.current) return
-        setRendered(canvas.toDataURL('image/png'))
+        const controller = new AbortController()
+        abortRef.current = controller
+        try {
+          const blob = await fetchExportCard(lang, controller, limits.fetch)
+          if (cancelledRef.current) return
+          setRendered({ blob, url: URL.createObjectURL(blob) })
+        } finally {
+          abortRef.current = null
+        }
       }, { label: t('market.export.generating'), failKey: 'market.export.renderFailed' })
     } finally {
       setRendering(false)
@@ -1504,7 +1421,7 @@ function ExportModal({ listings, username, categoryLabel, onClose }) {
   function handleDownloadImage() {
     if (!rendered) return
     try {
-      forceDownload(rendered, pngName())
+      forceDownload(URL.createObjectURL(rendered.blob), pngName())
     } catch {
       setError(t('market.export.saveFailed'))
     }
@@ -1514,7 +1431,7 @@ function ExportModal({ listings, username, categoryLabel, onClose }) {
   function handleSaveShare() {
     if (!rendered) return
     return saveImage({
-      url: rendered,
+      url: rendered.url,
       filename: pngName(),
       title: t('market.export.shareTitle'),
       text: t('market.export.shareText'),
@@ -1543,8 +1460,9 @@ function ExportModal({ listings, username, categoryLabel, onClose }) {
               <div className="text-center">
                 <ExportReady title={t('market.export.imageReady')} hint={t(readyHint)} />
                 <img
-                  src={rendered}
+                  src={rendered.url}
                   alt={t('market.export.renderedAlt')}
+                  data-export-rendered
                   style={{ maxWidth: '100%', height: 'auto', border: '1px solid var(--border-soft)', borderRadius: 'var(--radius-md)' }}
                 />
                 {mobile && (
@@ -1554,32 +1472,11 @@ function ExportModal({ listings, username, categoryLabel, onClose }) {
                 )}
               </div>
             ) : (
-              /* Preview scales down instead of overflowing a ~343px dialog. */
-              <div style={{ overflowX: 'auto' }}>
-                <div ref={exportRef} data-export-card style={{
-                  width: 420, padding: '20px 24px', background: '#fff',
-                  borderRadius: 8, margin: '0 auto', color: '#1a1a1a',
-                  fontFamily: 'Inter, "Noto Serif SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-                }}>
-                  <div style={{ textAlign: 'center', marginBottom: 16, paddingBottom: 12, borderBottom: '1px solid #d8d3c8' }}>
-                    <div style={{ fontSize: 22, fontWeight: 700, fontFamily: 'Playfair Display, Georgia, serif', letterSpacing: '-0.01em' }}>
-                      Arch Bay
-                    </div>
-                    {profileUrl && (
-                      <div data-export-profile style={{ fontSize: 12, color: '#666', marginTop: 4, letterSpacing: '0.01em' }}>
-                        {profileUrl}
-                      </div>
-                    )}
-                  </div>
-
-                  {active.length === 0 ? (
-                    <div style={{ textAlign: 'center', padding: '40px 0', color: '#666', fontSize: 14 }}>
-                      {t('market.export.noneActive')}
-                    </div>
-                  ) : active.map((l, i) => (
-                    <ExportCardItem key={l.id} listing={l} last={i === active.length - 1} categoryLabel={categoryLabel} />
-                  ))}
-                </div>
+              <div className="text-center py-4" style={{ color: 'var(--text-secondary)', fontSize: '.9rem' }} data-export-pending>
+                <i className="fas fa-image fa-2x mb-2 d-block" style={{ opacity: 0.25 }} aria-hidden="true" />
+                {activeCount === 0
+                  ? t('market.export.noneActive')
+                  : t('market.export.willInclude', { count: activeCount, n: fmt.number(activeCount) })}
               </div>
             )}
           </div>
@@ -1609,7 +1506,7 @@ function ExportModal({ listings, username, categoryLabel, onClose }) {
                 )}
               </>
             ) : (
-              <button type="button" className="btn btn-primary btn-sm" onClick={handleRender} disabled={rendering || active.length === 0}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleRender} disabled={rendering || activeCount === 0}>
                 {rendering
                   ? <><span className="spinner-border spinner-border-sm me-1" />{t('market.export.rendering')}</>
                   : <><i className="fas fa-wand-magic-sparkles me-1" aria-hidden="true" />{t('market.export.create')}</>
@@ -2540,8 +2437,6 @@ export default function Market() {
       {showExport && (
         <ExportModal
           listings={myListings}
-          username={user?.username}
-          categoryLabel={categoryLabel}
           onClose={() => setShowExport(false)}
         />
       )}

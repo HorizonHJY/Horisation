@@ -9,3 +9,4 @@
 
 ## 记录
 
+- 2026-12-07 / `frontend/tests/export-png.mjs` / `frontend/tests/export-server-check.mjs` / 导出图改为后端 Pillow 生成（`GET /api/market/export-card.png`），浏览器端 html2canvas 路径及其测试废弃。
