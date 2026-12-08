@@ -2603,3 +2603,11 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 归档：`frontend/tests/export-png.mjs` → `_archive/frontend-tests/`；新浏览器检查 `frontend/tests/export-server-check.mjs`（真实 Flask+Vite，`seed-export-check.py` 造数据，`vite.check.config.js` 代理到 5100）。
 - 验证：`pytest tests/test_export_card.py tests/test_profile_listings.py`（401 / image/png 840px / 仅 active / lang 默认与非法回退 / 400 / 缓存 key 与 60s TTL / 换行省略 / 占位图与 +N / 配送文案 / 主页状态集与顺序 / sold contact 与 reserved_for 遮蔽）16 项通过，market i18n/error 测试照旧通过；`npm test` 31 项通过；`npm run build` 通过（不再有 html2canvas chunk）；`export-server-check.mjs` 真实栈 22 组检查全部通过（中英 × 390/1440 × 可否分享：接口 lang 参数、image/png 840px、blob 预览、生成前计数文案、按钮矩阵单行、下载为真 PNG 且不碰 share、预览在下载后仍在、手机 share 一次、关闭中断 0.8s 释放遮罩、游客 401；主页顺序 active/reserved/active/sold/sold、paused 不出现、sold 蒙版+白字斜章+徽标、卡片无联系方式、空态文案、游客 API 不含 sold contact 与 reserved_for）。截图 `Doc/fix-shots/20261207/export-server-*.png`、`profile-sold-*.png`。注意：Playwright 的 headless shell 在本应用同一标签页第二次导航必崩（完整 Chromium 正常），检查脚本因此对空态另开标签页。
 - 未改：公开主页卡片原有的 `¥` 价格符号（站内其它处为 `$`）保留，不在本次范围；`tests/test_travel_bill.py` 的 7 个失败依赖本机 `_data/market.db` 用户数据，与本次改动无关。
+
+## 2026-12-07 导出改后端生成，公开主页显示已售
+- 新增 `GET /api/market/export-card.png`（登录）：Pillow 以 840px 绘制当前用户的上架商品分享卡，含主页链接、配送措辞、+N 多图角标；不含卖家、浏览量、日期；60 秒按用户+语言+商品版本缓存。
+- 字体使用 OFL 的 Noto Serif CJK SC 子集（4.5MB，GB2312+拉丁+标点，emoji/astral 剥离）；Pillow 加入 requirements，部署脚本自动安装。
+- 前端导出改为 fetch 成品 PNG：预览、下载、系统分享；桌面下载+分享，手机只分享；移除 html2canvas、PDF 与重新生成；取消/超时/错误在对话框内。
+- 公开主页 `/u/<username>`：返回 active、reserved、sold，隐藏 paused/removed；在售/预留在前、已售在后；已售对非卖家清空联系方式，预留对象脱敏。
+- 验证：前端 31 项、后端 16 项目标测试、build 通过；浏览器 22 场景；独立 Sonnet 审查 PASS，P2（缓存 miss 并发重复渲染）接受。
+- 已知：稀有非 GB2312 汉字可能显示方框；公开主页价格仍用旧 ¥ 符号（既有问题）。
