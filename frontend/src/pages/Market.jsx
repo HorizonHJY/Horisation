@@ -1263,17 +1263,94 @@ const EXPORT_STATUS_KEY = {
   paused:   'market.export.status.paused',
 }
 
+/* Every await in the export flow has a ceiling. On a phone network one
+   stalled request — a Google Fonts subset, a photo decode, an html2canvas
+   image fetch — used to park the user on the loading overlay forever, with
+   the close button locked. Fonts and decodes are best-effort (continue
+   without them); a sheet or the whole job that overruns is a failure the
+   user gets told about. `image` is html2canvas's own imageTimeout. */
+const EXPORT_LIMITS = { fonts: 2500, decode: 2500, sheet: 30000, total: 90000, image: 5000 }
+// Dev only: tests shrink the limits to reach the timeout path without a
+// 90-second wait. Vite drops this branch from production builds.
+const exportLimits = () => (import.meta.env?.DEV && typeof window !== 'undefined' && window.__exportLimits)
+  ? { ...EXPORT_LIMITS, ...window.__exportLimits }
+  : EXPORT_LIMITS
+
+class ExportTimeout extends Error {
+  constructor(label, ms) {
+    super(`${label} timed out after ${ms}ms`)
+    this.name = 'ExportTimeout'
+  }
+}
+
+/* Resolve/reject with `promise`, or reject with ExportTimeout after `ms`.
+   The timer is cleared either way so a finished job leaves nothing pending. */
+function withTimeout(promise, ms, label) {
+  let timer
+  const limit = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new ExportTimeout(label, ms)), ms)
+  })
+  return Promise.race([Promise.resolve(promise), limit]).finally(() => clearTimeout(timer))
+}
+
+/* Best-effort decode of every photo in `root`: resolves once each image is
+   paint-ready, or after `ms` for one that never gets there. A photo that
+   missed the cut renders as whatever the browser has; it does not hang. */
+function decodeImages(root, ms) {
+  const imgs = Array.from(root.querySelectorAll('img'))
+  return Promise.all(imgs.map(i => withTimeout(i.decode(), ms, 'image decode').catch(() => null)))
+}
+
 /* Export output is rendered from web fonts. If html2canvas or the print
    dialog runs before Noto Serif SC has arrived, Chinese paints as tofu, so
    both paths wait for the font set first. Noto Serif SC ships as lazy
    unicode-range subsets; fonts.load() with the sheet's own text pulls in
    exactly the subsets its characters need, then fonts.ready settles the
-   rest. Browsers without the API just continue. */
-async function fontsReady(sample = '') {
+   rest. Browsers without the API just continue, and so does a browser whose
+   font request has stalled: tofu beats a frozen dialog. */
+async function fontsReady(sample = '', ms = EXPORT_LIMITS.fonts) {
   try {
-    if (sample) await document.fonts?.load('16px "Noto Serif SC"', sample)
-    await document.fonts?.ready
+    if (sample && document.fonts?.load) {
+      await withTimeout(document.fonts.load('16px "Noto Serif SC"', sample), ms, 'fonts.load')
+    }
+    if (document.fonts?.ready) await withTimeout(document.fonts.ready, ms, 'fonts.ready')
   } catch { /* best effort */ }
+}
+
+/* Phones get a 1.5× raster: a 2× A4 sheet is ~1700×2400 px per page, and on
+   a mid-range phone html2canvas spends tens of seconds on that while the
+   user stares at the overlay. 1.5× still prints sharp at A4. */
+const exportScale = () => (typeof window !== 'undefined'
+  && window.matchMedia?.('(max-width: 640px)').matches) ? 1.5 : 2
+
+/* Can this browser hand a file of `type` to the system share sheet? The
+   probe is a real (empty) File because canShare() looks at the type and
+   returns false for data it would refuse — a bare {files: []} tells us
+   nothing. Desktop browsers mostly say no, and then the dialog shows a
+   plain Download button instead of a Share button that silently downloads. */
+function canShareFiles(type) {
+  try {
+    if (typeof navigator === 'undefined') return false
+    if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return false
+    const ext = type === 'application/pdf' ? 'pdf' : 'png'
+    return navigator.canShare({ files: [new File([''], `probe.${ext}`, { type })] }) === true
+  } catch {
+    return false
+  }
+}
+
+/* Plain anchor download — never the share sheet. Object URLs are revoked
+   late because Safari aborts a download whose URL is revoked synchronously
+   after click. */
+function forceDownload(href, filename) {
+  const a = document.createElement('a')
+  a.href = href
+  a.download = filename
+  a.rel = 'noopener'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  if (href.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(href), 10_000)
 }
 
 function pdfConditionLabel(t, l) {
@@ -1382,6 +1459,27 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
   const [printing, setPrinting]   = useState(false)
   const [creatingPdf, setCreatingPdf] = useState(false)
   const [pdfFile, setPdfFile]     = useState(null)
+  /* Closing the dialog cancels whatever is generating: the job keeps running
+     in the background but every await re-checks this flag and bails out
+     silently, and the loading overlay is released right away through
+     cancelSignal(). This replaces the locked close button, which trapped
+     the user whenever a phone network stalled the export. */
+  const cancelledRef = useRef(false)
+  const cancelWaitersRef = useRef([])
+  const cancelSignal = () => new Promise(resolve => { cancelWaitersRef.current.push(resolve) })
+  const cancelExport = useCallback(() => {
+    cancelledRef.current = true
+    cancelWaitersRef.current.splice(0).forEach(resolve => resolve())
+  }, [])
+  useEffect(() => {
+    cancelledRef.current = false
+    return cancelExport   // unmount by any route (tab change, navigation) cancels too
+  }, [cancelExport])
+  const handleClose = () => { cancelExport(); onClose() }
+  const shareable = useMemo(() => ({
+    pdf: canShareFiles('application/pdf'),
+    png: canShareFiles('image/png'),
+  }), [])
   const active = listings.filter(l => l.status === 'active')
   // PDF is a catalogue of the seller's history: include sold and paused rows
   // with a status stamp. PNG stays active-only, matching the share surface.
@@ -1441,23 +1539,46 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
     return () => { style.remove() }
   }, [format])
 
+  /* Run one export job under the loading overlay. The overlay is released by
+     whichever comes first: the job finishing, the total time limit, or the
+     user closing the dialog. A cancelled job never toasts; a timed-out one
+     says so instead of the generic failure, because the fix is different
+     (wait for better signal, not "some photos are blocked"). */
+  async function runExport(job, { label, failKey }) {
+    const limits = exportLimits()
+    try {
+      await withLoading(
+        Promise.race([withTimeout(job(limits), limits.total, 'export'), cancelSignal()]),
+        { label },
+      )
+    } catch (err) {
+      if (cancelledRef.current) return
+      const key = err instanceof ExportTimeout ? 'market.export.exportTimedOut' : failKey
+      showToast(t(key), 'danger')
+    }
+  }
+
   async function handleRender() {
-    if (!exportRef.current || rendering) return
+    const root = exportRef.current
+    if (!root || rendering) return
     setRendering(true)
     try {
-      await withLoading((async () => {
+      await runExport(async (limits) => {
         // Only loaded when someone actually exports — it used to be a top-level
         // import paid for on every Market mount.
         const { default: html2canvas } = await import('html2canvas')
-        await fontsReady(exportRef.current.innerText)
+        if (cancelledRef.current) return
+        await decodeImages(root, limits.decode)
+        await fontsReady(root.innerText, limits.fonts)
         await new Promise(r => setTimeout(r, 100))
-        const canvas = await html2canvas(exportRef.current, {
-          scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff',
-        })
+        if (cancelledRef.current || !root.isConnected) return
+        const canvas = await withTimeout(html2canvas(root, {
+          scale: exportScale(), useCORS: true, logging: false, backgroundColor: '#ffffff',
+          imageTimeout: limits.image,
+        }), limits.sheet, 'html2canvas')
+        if (cancelledRef.current) return
         setRendered(canvas.toDataURL('image/png'))
-      })(), { label: t('market.export.generating') })
-    } catch (err) {
-      showToast(t('market.export.renderFailed'), 'danger')
+      }, { label: t('market.export.generating'), failKey: 'market.export.renderFailed' })
     } finally {
       setRendering(false)
     }
@@ -1473,32 +1594,35 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
     if (!root || creatingPdf || pdfItems.length === 0) return
     setCreatingPdf(true)
     try {
-      await withLoading((async () => {
+      await runExport(async (limits) => {
         const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
           import('html2canvas'),
           import('jspdf'),
         ])
-        const imgs = Array.from(root.querySelectorAll('img'))
-        await Promise.all(imgs.map(i => i.decode().catch(() => null)))
-        await fontsReady(root.innerText)
+        if (cancelledRef.current) return
+        await decodeImages(root, limits.decode)
+        await fontsReady(root.innerText, limits.fonts)
         await new Promise(r => setTimeout(r, 100))
+        if (cancelledRef.current) return
         const sheets = Array.from(root.querySelectorAll('.pdf-sheet'))
         const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true })
+        const scale = exportScale()
         for (let i = 0; i < sheets.length; i++) {
           // The portal unmounts if the dialog closes or the tab flips mid-run;
           // html2canvas paints a detached node blank instead of throwing.
+          if (cancelledRef.current) return
           if (!sheets[i].isConnected) throw new Error('export sheet unmounted')
-          const canvas = await html2canvas(sheets[i], {
-            scale: 2, useCORS: true, logging: false, backgroundColor: '#fbf9f4',
-          })
+          const canvas = await withTimeout(html2canvas(sheets[i], {
+            scale, useCORS: true, logging: false, backgroundColor: '#fbf9f4',
+            imageTimeout: limits.image,
+          }), limits.sheet, `html2canvas sheet ${i + 1}`)
+          if (cancelledRef.current) return
           if (i > 0) doc.addPage()
           doc.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, A4_MM.w, A4_MM.h)
         }
         const blob = doc.output('blob')
         setPdfFile(new File([blob], `arch-bay-listings-${isoDay()}.pdf`, { type: 'application/pdf' }))
-      })(), { label: t('market.export.creatingPdf') })
-    } catch (err) {
-      showToast(t('market.export.pdfFailed'), 'danger')
+      }, { label: t('market.export.creatingPdf'), failKey: 'market.export.pdfFailed' })
     } finally {
       setCreatingPdf(false)
     }
@@ -1525,20 +1649,25 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
         // Share refused for another reason; the download below still works.
       }
     }
-    const url = URL.createObjectURL(pdfFile)
+    handleDownloadPdf()
+  }
+
+  function handleDownloadPdf() {
+    if (!pdfFile) return
     try {
-      const a = document.createElement('a')
-      a.href = url
-      a.download = pdfFile.name
-      a.rel = 'noopener'
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
+      forceDownload(URL.createObjectURL(pdfFile), pdfFile.name)
     } catch (err) {
       showToast(t('market.export.pdfFailed'), 'danger')
-    } finally {
-      // Safari aborts a download whose URL is revoked synchronously after click.
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    }
+  }
+
+  const pngName = () => `arch-bay-listings-${isoDay()}.png`
+  function handleDownloadImage() {
+    if (!rendered) return
+    try {
+      forceDownload(rendered, pngName())
+    } catch (err) {
+      showToast(t('market.export.renderFailed'), 'danger')
     }
   }
 
@@ -1565,15 +1694,14 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
   const previewScale = 0.42
 
   return (
-    <Modal onClose={() => { if (!creatingPdf && !rendering) onClose() }} title={t('market.export.title')}>
+    <Modal onClose={handleClose} title={t('market.export.title')}>
       {({ titleId }) => (
         <>
           <div className="modal-header">
             <h6 className="modal-title fw-semibold" id={titleId}>
               <i className="fas fa-image me-2" aria-hidden="true" />{t('market.export.title')}
             </h6>
-            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose}
-                    disabled={creatingPdf || rendering} />
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={handleClose} />
           </div>
 
           <div className="modal-body">
@@ -1593,7 +1721,8 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
             {format === 'pdf' ? (
               <>
                 {pdfFile ? (
-                  <ExportReady title={t('market.export.pdfReady')} hint={t('market.export.pdfReadyHint')} />
+                  <ExportReady title={t('market.export.pdfReady')}
+                               hint={t(shareable.pdf ? 'market.export.pdfReadyHint' : 'market.export.pdfReadyHintDownload')} />
                 ) : (
                   <p className="small mb-2" style={{ color: 'var(--text-muted)' }}>
                     {t('market.export.pdfHint')}{' '}
@@ -1686,7 +1815,8 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
               </>
             ) : rendered ? (
               <div className="text-center">
-                <ExportReady title={t('market.export.imageReady')} hint={t('market.export.imageReadyHint')} />
+                <ExportReady title={t('market.export.imageReady')}
+                             hint={t(shareable.png ? 'market.export.imageReadyHint' : 'market.export.imageReadyHintDownload')} />
                 <img
                   src={rendered}
                   alt={t('market.export.renderedAlt')}
@@ -1770,7 +1900,7 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
           </div>
 
           <div className="modal-footer">
-            <button className="btn btn-outline-secondary btn-sm" onClick={onClose}>{t('common.close')}</button>
+            <button className="btn btn-outline-secondary btn-sm" onClick={handleClose}>{t('common.close')}</button>
             {format === 'pdf' ? (
               <>
                 <button type="button" className="btn btn-outline-secondary btn-sm" onClick={handlePrint}
@@ -1781,13 +1911,29 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
                   }
                 </button>
                 {pdfFile ? (
+                  /* The green button is the one action that fits this device:
+                     the share sheet where files can be shared, a plain
+                     download everywhere else. Download stays available as an
+                     outline button next to Share so nobody has to guess what
+                     the share sheet will do with the file. */
                   <>
                     <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setPdfFile(null)}>
                       <i className="fas fa-rotate-right me-1" aria-hidden="true" />{t('market.export.regenerate')}
                     </button>
-                    <button type="button" className="btn btn-success btn-sm" onClick={handleSharePdf}>
-                      <i className="fas fa-share-nodes me-1" aria-hidden="true" />{t('market.export.shareSavePdf')}
-                    </button>
+                    {shareable.pdf ? (
+                      <>
+                        <button type="button" className="btn btn-outline-secondary btn-sm" onClick={handleDownloadPdf}>
+                          <i className="fas fa-download me-1" aria-hidden="true" />{t('market.export.downloadPdf')}
+                        </button>
+                        <button type="button" className="btn btn-success btn-sm" onClick={handleSharePdf}>
+                          <i className="fas fa-share-nodes me-1" aria-hidden="true" />{t('market.export.shareSavePdf')}
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className="btn btn-success btn-sm" onClick={handleDownloadPdf}>
+                        <i className="fas fa-download me-1" aria-hidden="true" />{t('market.export.downloadPdf')}
+                      </button>
+                    )}
                   </>
                 ) : (
                   <button type="button" className="btn btn-primary btn-sm" onClick={handleCreatePdf}
@@ -1804,17 +1950,28 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
                 <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setRendered(null)}>
                   <i className="fas fa-rotate-right me-1" aria-hidden="true" />{t('market.export.regenerate')}
                 </button>
-                <button type="button" className="btn btn-success btn-sm"
-                  onClick={() => saveImage({
-                    url: rendered,
-                    filename: `arch-bay-listings-${isoDay()}.png`,
-                    title: t('market.export.shareTitle'),
-                    text: t('market.export.shareText'),
-                    onError: showToast,
-                  })}>
-                  <i className={`fas ${isStandalone() ? 'fa-image' : 'fa-share-nodes'} me-1`} aria-hidden="true" />
-                  {t('market.export.saveShareImage')}
-                </button>
+                {shareable.png ? (
+                  <>
+                    <button type="button" className="btn btn-outline-secondary btn-sm" onClick={handleDownloadImage}>
+                      <i className="fas fa-download me-1" aria-hidden="true" />{t('market.export.downloadImage')}
+                    </button>
+                    <button type="button" className="btn btn-success btn-sm"
+                      onClick={() => saveImage({
+                        url: rendered,
+                        filename: pngName(),
+                        title: t('market.export.shareTitle'),
+                        text: t('market.export.shareText'),
+                        onError: showToast,
+                      })}>
+                      <i className={`fas ${isStandalone() ? 'fa-image' : 'fa-share-nodes'} me-1`} aria-hidden="true" />
+                      {t('market.export.saveShareImage')}
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="btn btn-success btn-sm" onClick={handleDownloadImage}>
+                    <i className="fas fa-download me-1" aria-hidden="true" />{t('market.export.downloadImage')}
+                  </button>
+                )}
               </>
             ) : (
               <button className="btn btn-primary btn-sm" onClick={handleRender} disabled={rendering || active.length === 0}>

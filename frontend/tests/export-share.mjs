@@ -40,11 +40,14 @@ const myListings = [
   listing('l3', { status: 'reserved', reserved_for: 'ann', title: 'Winter coat', pickup_available: false }),
   listing('l4', { status: 'sold', title: 'Monitor 27"', delivery_available: false, created_at: '2026-10-05T18:00:00Z' }),
 ]
+// The green button is Share where the browser can share files (390, mocked)
+// and Download where it cannot (1440): see export-share-fix.mjs for the
+// capability matrix itself.
 const T = {
-  en: { exportBtn: 'Export as image', create: 'Create image', imageReady: 'Image ready', saveShare: 'Save / Share image', again: 'Generate again',
-        createPdf: 'Generate PDF', pdfReady: 'PDF ready', sharePdf: 'Share / Save PDF', print: 'Print / Save as PDF', close: 'Close' },
-  zh: { exportBtn: '导出为图片', create: '生成图片', imageReady: '图片已生成', saveShare: '保存 / 分享图片', again: '重新生成',
-        createPdf: '生成 PDF', pdfReady: 'PDF 已生成', sharePdf: '分享 / 保存 PDF', print: '打印 / 存储为 PDF', close: '关闭' },
+  en: { exportBtn: 'Export as image', create: 'Create image', imageReady: 'Image ready', saveShare: 'Save / Share image', downloadImage: 'Download image', again: 'Generate again',
+        createPdf: 'Generate PDF', pdfReady: 'PDF ready', sharePdf: 'Share / Save PDF', downloadPdf: 'Download PDF', print: 'Print / Save as PDF', close: 'Close' },
+  zh: { exportBtn: '导出为图片', create: '生成图片', imageReady: '图片已生成', saveShare: '保存 / 分享图片', downloadImage: '下载图片', again: '重新生成',
+        createPdf: '生成 PDF', pdfReady: 'PDF 已生成', sharePdf: '分享 / 保存 PDF', downloadPdf: '下载 PDF', print: '打印 / 存储为 PDF', close: '关闭' },
 }
 const GREEN = 'rgb(30, 126, 60)'   // --success
 const d0 = new Date()
@@ -186,7 +189,7 @@ for (const lang of ['en', 'zh']) for (const width of [390, 1440]) {
   await page.getByRole('button', { name: tt.create }).click()
   await readyBlock(tt.imageReady)
   await page.locator('.modal-body img[src^="data:image/png"]').waitFor()
-  const saveBtn = await greenButton(tt.saveShare)
+  const saveBtn = await greenButton(mockShare ? tt.saveShare : tt.downloadImage)
   const againBtn = page.getByRole('button', { name: tt.again })
   if (await againBtn.count() !== 1) fail(ctx, 'no Generate again button')
   const pngContrast = await contrast('png-ready')
@@ -221,7 +224,7 @@ for (const lang of ['en', 'zh']) for (const width of [390, 1440]) {
   await snap('pdf-before')
   await page.getByRole('button', { name: tt.createPdf }).click()
   await readyBlock(tt.pdfReady)
-  const shareBtn = await greenButton(tt.sharePdf)
+  const shareBtn = await greenButton(mockShare ? tt.sharePdf : tt.downloadPdf)
   const printAfter = page.getByRole('button', { name: tt.print })
   if (await printAfter.count() !== 1 || !(await printAfter.evaluate(e => e.classList.contains('btn-outline-secondary')))) fail(ctx, 'print is not kept as secondary after generation')
   const pdfContrast = await contrast('pdf-ready')
