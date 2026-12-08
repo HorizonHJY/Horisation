@@ -2560,3 +2560,10 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 未编码 body 固定为 15 个文档化例外（Sublets + AI passthrough）。
 - 验证：前端 28 项、后端 35 项（含 10 个错误码测试与 AST 预算）通过；build 通过；16 张导出渲染截图；Sonnet 独立审查 PASS。
 - Market 四期完成；剩余共享组件 `AddFriendButton`/`PushPromptBanner` 与 Sublets 等页面另计。
+
+## 2026-12-07 导出结果提示与手机端 PDF 分享
+- PNG 生成完成后在预览下方显示结果块，主按钮改为绿色「保存 / 分享图片」，明确提示点它保存到相册或分享；保留「重新生成」。
+- PDF 改为在浏览器内生成真实文件（`jspdf` 按需加载；每个 A4 页由 `html2canvas` 渲染为 JPEG 后打包），生成后显示绿色「分享 / 保存 PDF」，优先调系统分享面板，不支持时回退下载；原「打印 / 存储为 PDF」保留为矢量备选。
+- 生成期间锁定关闭按钮与背景关闭，避免卸载后误报失败；生成失败有明确 toast；文件名沿用 `arch-bay-listings-YYYY-MM-DD.pdf`。
+- 测试：前端 28 项、build 通过；`export-share.mjs` 覆盖中英 × 390/1440，PNG/PDF 结果块、绿色按钮、PDF 字节与下载分支；jspdf 独立 chunk 390.51 kB，主包 +1 kB gzip。
+- 限制：真实 iOS 分享面板需一次用户点击，headless 无法验证；上线后需在手机上点一次确认。
