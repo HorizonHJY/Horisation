@@ -19,15 +19,18 @@ import { useI18n, usePageTitle } from '../i18n'
 
 const LAYOUT_CODES    = ['studio', '1b1b', '2b1b', '2b2b', '3b2b', '3b3b', '4b2b', 'other']
 const FURNISHED_CODES = ['yes', 'no', 'partial']
+const LISTING_TYPES   = ['sublet', 'landlord']
 
 const layoutLabel    = (t, code) => t(`sublets.layout.${LAYOUT_CODES.includes(code) ? code : 'other'}`)
 const furnishedLabel = (t, code) => t(`sublets.furnished.${FURNISHED_CODES.includes(code) ? code : 'no'}`)
+const typeLabel      = (t, code) => t(`sublets.types.${LISTING_TYPES.includes(code) ? code : 'sublet'}`)
 
 /** Date-only strings (YYYY-MM-DD) are pinned to UTC noon so the Chicago
  *  formatter never slides them back a day. */
 const dayISO = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || '') ? `${s}T12:00:00Z` : s)
 
 const EMPTY_FORM = {
+  listing_type: 'sublet', lease_months: '',
   apartment: '', rent: '', start_date: '', end_date: '',
   layout: '1b1b', area: '', furnished: 'no',
   description: '', contact: '',
@@ -350,7 +353,7 @@ function SubletForm({ initial, onSubmit, onCancel, busy, existingImages = [] }) 
                     className={`btn btn-sm ${f.listing_type === code ? 'btn-primary' : 'btn-outline-primary'}`}
                     aria-pressed={f.listing_type === code}
                     onClick={() => setF(p => ({ ...p, listing_type: code,
-                                               end_date: code === 'landlord' ? p.end_date : p.end_date,
+                                               end_date: code === 'landlord' ? '' : p.end_date,
                                                lease_months: code === 'landlord' ? p.lease_months : '' }))}>
               {t(`sublets.form.type${code === 'sublet' ? 'Sublet' : 'Landlord'}`)}
             </button>

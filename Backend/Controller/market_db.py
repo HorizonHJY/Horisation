@@ -331,12 +331,15 @@ def _migrate_sublets_housing():
     the rebuild branch is skipped.
     """
     with engine.connect() as conn:
-        cols = {c['name']: c for c in inspect(conn).get_columns('sublets')}
-        if not cols:
-            return  # table not yet created (first boot handles it via create_all)
-
+        # Match _migrate_columns(): take the write lock before any reflection
+        # query so the table cannot change between inspect() and the rebuild.
         if conn.dialect.name == 'sqlite':
             conn.exec_driver_sql('BEGIN IMMEDIATE')
+
+        cols = {c['name']: c for c in inspect(conn).get_columns('sublets')}
+        if not cols:
+            conn.commit()
+            return  # table not yet created (first boot handles it via create_all)
 
         # Idempotent column adds for pre-existing tables.
         if 'listing_type' not in cols:
