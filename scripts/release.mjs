@@ -50,8 +50,11 @@ function bumpPatch(version) {
   const m = /^(\d+)\.(\d+)\.(\d{1,3})$/.exec(version || '')
   if (!m) throw new Error(`Cannot parse version "${version}". Expect MAJOR.MINOR.PATCH`)
   const [, maj, min, pat] = m
-  const next = (parseInt(pat, 10) + 1).toString().padStart(2, '0')
-  return `${maj}.${min}.${next}`
+  const nextN = parseInt(pat, 10) + 1
+  // Two-digit patch. Rolling past 99 must not create a three-digit segment;
+  // 1.0.99 → 1.1.00 keeps the agreed 1.0.XX shape.
+  if (nextN > 99) return `${maj}.${parseInt(min, 10) + 1}.00`
+  return `${maj}.${min}.${nextN.toString().padStart(2, '0')}`
 }
 
 function headSha() {

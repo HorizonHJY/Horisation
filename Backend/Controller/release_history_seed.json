@@ -8,49 +8,49 @@
   },
   {
     "version": "1.0.02",
-    "git_sha": "6329f5d",
+    "git_sha": "",
     "released_at": "2026-11-18T00:00:00Z",
     "summary_zh": "中文/日文/韩文输入法回车确认候选字时不再把半截拼音发出去,七处输入框统一走 isImeEnter 兜底。",
     "summary_en": "IME Enter no longer sends a half-typed Pinyin/Kana as a message; seven inputs share one isImeEnter helper with a Safari keyCode 229 fallback."
   },
   {
     "version": "1.0.03",
-    "git_sha": "8b1f2c0",
+    "git_sha": "",
     "released_at": "2026-11-18T12:00:00Z",
     "summary_zh": "Market 的 My Listings 支持把当前列表导出为 A4 PDF 画册,苹果产品书调子的版式,一页十二到十六条。",
     "summary_en": "Market can export the current My Listings as an A4 PDF catalog, Apple-productbook style, 12–16 items per page via the browser's print pipeline."
   },
   {
     "version": "1.0.04",
-    "git_sha": "c7a19e4",
+    "git_sha": "",
     "released_at": "2026-11-19T00:00:00Z",
     "summary_zh": "首页「今日摄位」三槽轮换:热门/上新/轮换每天各占一槽,冷货优先翻出,「换一批」只动轮换位。",
     "summary_en": "Home 'Today's shelf' rotates three deterministic slots daily — hot, fresh, rotate — so cold listings surface instead of the same three sticking for weeks."
   },
   {
     "version": "1.0.05",
-    "git_sha": "d2e3f1a",
+    "git_sha": "",
     "released_at": "2026-12-02T00:00:00Z",
     "summary_zh": "Market 封面图加载前显示 spinner,解码失败回退占位图,解决慢网络下 3:4 容器被撑爆的瞬间。",
     "summary_en": "Market cover images show a spinner until decoded and a placeholder on failure, fixing the brief layout break on slow networks."
   },
   {
     "version": "1.0.06",
-    "git_sha": "e4f5a2b",
+    "git_sha": "",
     "released_at": "2026-12-02T12:00:00Z",
     "summary_zh": "商品漏斗统计:每件商品记曝光→点击→联系三段,卖家和管理员可查 CTR 与联系率。",
     "summary_en": "Listings funnel records impressions → clicks → contacts per item; sellers and admins can read CTR and contact rate from the new endpoints."
   },
   {
     "version": "1.0.07",
-    "git_sha": "f8a9b3c",
+    "git_sha": "",
     "released_at": "2026-12-03T00:00:00Z",
     "summary_zh": "About 页搬到 profile.horizonyhj.com,站内删掉对应路由、组件和导航项,Recent 自动过滤失效入口。",
     "summary_en": "About moved out to profile.horizonyhj.com; its route, component and nav entry are removed and Recent drops the dead link automatically."
   },
   {
     "version": "1.0.08",
-    "git_sha": "a3b4c5d",
+    "git_sha": "",
     "released_at": "2026-12-06T00:00:00Z",
     "summary_zh": "聊天里一键「留给 TA」:Reserved 记住具体买家,Mark Sold 自动用它开 Deal,无需再手挑。",
     "summary_en": "Chat gained a one-tap 'Reserve for them': the listing remembers the buyer, and Mark Sold opens the deal with that buyer prefilled."
