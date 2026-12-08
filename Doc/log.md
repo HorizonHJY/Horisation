@@ -2584,3 +2584,11 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 绿色 toast 从右上角固定位移到 Market 内容区页签下方（`app-toast--inline`，仅 Market）。导出失败/超时改为在弹窗内显示错误块，因为页面 toast 现在位于弹窗遮罩之后。
 - 验证：前端 29 项、build 通过（无 jspdf chunk）；`tests/export-png.mjs` 19 组检查全部通过，中英 × 390/1440 × 可否分享：仅在售、主页链接、+1 徽标、配送文案、840px 栅格、按钮矩阵、桌面下载为真实 PNG 且不触发分享、手机分享调用恰好 1 次、toast 内联位置、字体卡住/超时/取消路径；截图 `Doc/fix-shots/20261207/export-png-*`。
 - 限制：`pointer: coarse` 分支未在 headless 模拟（390 宽度覆盖 max-width 分支）；真机 iOS 分享面板仍需手动点一次确认。
+
+## 2026-12-07 Market 导出改为 PNG-only 并重做分享卡
+- 移除 PDF：格式切换、PdfSheet/打印门户、打印 CSS、PDF 状态与文案、`jspdf` 依赖全部删除；构建不再产生 PDF chunk，只保留按需加载的 html2canvas。
+- 只导出上架中的商品；卡片去掉卖家、浏览量、上架日期，顶部加 `horizonyhj.com/u/<username>` 公开主页链接。
+- 配送文案改为「可自提 / 可免费配送 / 配送费 $5」；多图显示首图 + `+N` 角标，图片 object-fit cover 不变形。
+- 底部按钮单行：桌面显示「下载图片」+「保存/分享图片」（无分享能力时仅下载）；手机只保留「保存/分享图片」；移除「重新生成」。
+- 绿色提示移到 Market 标签栏下方内联显示，不再遮挡头像/菜单；导出失败提示显示在对话框内；字体/图片/渲染超时与取消逻辑保留。
+- 验证：前端 29 项、build 通过；`export-png.mjs` 19 项浏览器检查；独立 Sonnet 审查 PASS，P2（URL 编码）已修；真机 iOS 分享面板仍需一次手动确认。
