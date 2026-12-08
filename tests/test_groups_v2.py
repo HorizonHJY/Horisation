@@ -68,7 +68,7 @@ def test_defaults_auth_limits_and_settings(api):
     call, _ = api
     assert call('GET', user=None).status_code == 401
     assert call('POST', json=[]).status_code == 400
-    gid = create(api, category='Bird watching')
+    gid = create(api, category='sports')
     group = call('GET', f'/{gid}/preview', user='alice').json['group']
     assert (group['visibility'], group['join_policy'], group['member_count'], group['my_status']) == ('public', 'request', 1, 'none')
     assert call('PUT', f'/{gid}', user='alice', json={'name': 'no'}).status_code == 403
@@ -84,54 +84,49 @@ def test_defaults_auth_limits_and_settings(api):
 
 
 @pytest.mark.parametrize('category', ['  ', 'x'*41, 17, None, 'https://example.com', 'www.example.com',
-    'example.org', 'HTTPS:\x00//example.com', '<a href="https://x.test">Walking</a>', 'https:&#47;&#47;x.test', 'java<b>script</b>:alert(1)'])
+    'bird_watching', 'Walking', '', '<b>sports</b>', '运动健身'])
 def test_category_rejects_invalid(api, category):
     assert api[0]('POST', json={'name': 'Club', 'category': category}).status_code == 400
 
 
-def test_category_sanitization_unicode_dedupe_and_discovery(api):
+def test_category_curated_list_is_served_and_filters_the_lobby(api):
     call, _ = api
-    gid = create(api, category=' \x00<b>Straße</b>\n ')
-    create(api, category='STRASSE', name='Second')
-    create(api, category='陶艺 &amp; pottery', name='Pottery')
-    create(api, category='Secret category', visibility='private')
-    archived = create(api, category='Archived category')
+    gid = create(api, category='sports')
+    create(api, category='SPORTS', name='Second')
+    create(api, category='food', name='Pottery')
+    create(api, category='tech', name='Secret', visibility='private')
+    archived = create(api, category='travel')
     call('POST', f'/{archived}/archive')
-    result = call('GET', '/lobby?category=strasse', user='alice').json
+    result = call('GET', '/lobby?category=sports', user='alice').json
     assert result['total'] == 2
     assert len(result['groups']) == 2
-    assert result['categories'] == ['Straße', '陶艺 & pottery']
+    slugs = [c['slug'] for c in result['categories']]
+    assert slugs == ['sports', 'study', 'music', 'food', 'travel',
+                     'tech', 'career', 'local', 'wellness', 'other']
+    assert {'slug', 'label', 'label_zh'} <= set(result['categories'][0])
     assert call('GET', '/categories', user='alice').json['categories'] == result['categories']
     assert call('GET', '/lobby?q=pottery', user='alice').json['total'] == 1
     assert call('GET', '/lobby?page=2', user='alice').json['groups'] == []
     assert call('GET', '/lobby?page=no').status_code == 400
     assert call('GET', '/lobby?page=0').status_code == 400
-    assert call('GET', f'/{gid}/preview', user='alice').json['group']['category'] == 'Straße'
+    assert call('GET', f'/{gid}/preview', user='alice').json['group']['category'] == 'sports'
 
 
-def test_category_work_is_bounded_before_regex(api, monkeypatch):
+def test_category_filter_rejects_unknown_slug_without_regex_work(api):
     call, _ = api
-    gid = create(api)
-    # This input provokes quadratic backtracking unless rejected before regex work.
-    oversized = 'a-' * 500000
-    with monkeypatch.context() as patch:
-        search = Mock(side_effect=AssertionError('Oversized input reached URL regex'))
-        patch.setattr(db, 're', SimpleNamespace(search=search))
-        assert call('POST', json={'name': 'Club', 'category': oversized}).status_code == 400
-        assert call('PUT', f'/{gid}', json={'category': oversized}).status_code == 400
-        assert call('GET', '/lobby', query_string={'category': oversized}).status_code == 400
-        search.assert_not_called()
+    create(api)
+    assert call('GET', '/lobby', query_string={'category': 'bird_watching'}).status_code == 400
     assert call('GET', '/lobby', query_string={'q': 'x' * 201}).status_code == 400
 
 
-def test_create_and_update_sanitize_category_once(api):
+def test_category_slug_is_lowercased_and_persisted(api):
     call, _ = api
-    value = '&amp;amp;lt;x'
-    gid = create(api, category=value, owner='alice')
-    before = db.get_group(gid)
-    response = call('PUT', f'/{gid}', json={'category': value})
-    assert response.json['group']['category'] == before['category']
-    assert before['owner'] == 'owner'
+    gid = create(api, category='SPORTS', owner='alice')
+    stored = db.get_group(gid)
+    assert stored['category'] == 'sports'
+    assert stored['owner'] == 'owner'
+    response = call('PUT', f'/{gid}', json={'category': 'Food'})
+    assert response.json['group']['category'] == 'food'
 
 
 @pytest.mark.parametrize('policy,status,my_status', [('open', 201, 'member'), ('request', 201, 'pending'), ('invite', 403, None)])
@@ -312,7 +307,7 @@ def test_cover_db_failure_cleans_new_upload_and_keeps_old(api, monkeypatch):
 def test_lobby_pagination_has_no_gaps_or_duplicates(api):
     call, _ = api
     for index in range(23):
-        db.create_group(f'Club {index}', f'owner-{index}', category='Walking')
+        db.create_group(f'Club {index}', f'owner-{index}', category='sports')
     first = call('GET', '/lobby', user='alice').json
     second = call('GET', '/lobby?page=2', user='alice').json
     assert first['total'] == second['total'] == 23
@@ -362,9 +357,36 @@ def test_legacy_migration_keeps_privacy_and_new_sql_defaults(monkeypatch, tmp_pa
     engine.dispose()
 
 
-def test_free_category_can_include_punctuation_and_strips_nested_controls():
-    assert db.validate_group_category('Chess: beginners') == 'Chess: beginners'
-    assert db.validate_group_category('Bird&amp;#10;watching') == 'Birdwatching'
+def test_curated_slugs_only_pass_validation():
+    assert db.validate_group_category('sports') == 'sports'
+    assert db.validate_group_category('SPORTS') == 'sports'
+    assert db.validate_group_category('  other  ') == 'other'
+    for bad in ('Chess: beginners', 'Birdwatching', '运动健身', 'sports2'):
+        with pytest.raises(db.GroupError):
+            db.validate_group_category(bad)
+
+
+def test_migration_rewrites_legacy_categories_to_other(monkeypatch, tmp_path):
+    engine = create_engine(f'sqlite:///{tmp_path / "legacy.db"}')
+    for model in (db.Group, db.GroupMember, db.GroupMessage, db.GroupJoinRequest):
+        model.__table__.create(engine)
+    monkeypatch.setattr(db, 'engine', engine)
+    monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO groups (id, name, owner, created_at, category, visibility, join_policy) "
+                          "VALUES ('g1', 'A', 'u', CURRENT_TIMESTAMP, 'Bird watching', 'public', 'open'),"
+                          "       ('g2', 'B', 'u', CURRENT_TIMESTAMP, 'sports', 'public', 'open'),"
+                          "       ('g3', 'C', 'u', CURRENT_TIMESTAMP, NULL, 'public', 'open'),"
+                          "       ('g4', 'D', 'u', CURRENT_TIMESTAMP, 'SPORTS', 'public', 'open')"))
+    db._migrate_group_categories()
+    with db.Session() as s:
+        rows = {r.id: r.category for r in s.query(db.Group).all()}
+    assert rows == {'g1': 'other', 'g2': 'sports', 'g3': 'other', 'g4': 'sports'}
+    db._migrate_group_categories()
+    with db.Session() as s:
+        rows2 = {r.id: r.category for r in s.query(db.Group).all()}
+    assert rows2 == rows
+    engine.dispose()
 
 
 @pytest.mark.parametrize('user', ['owner', 'alice'])

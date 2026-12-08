@@ -494,6 +494,19 @@ const zh = {
       "noCategory": "未分类",
       "noDescription": "还没有简介。"
     },
+    "neutralLabel": "成员",
+    "category": {
+      "sports":   "运动健身",
+      "study":    "学习交流",
+      "music":    "音乐艺术",
+      "food":     "美食",
+      "travel":   "旅行户外",
+      "tech":     "科技游戏",
+      "career":   "职业发展",
+      "local":    "同城生活",
+      "wellness": "健康生活",
+      "other":    "其他"
+    },
     "visibility": {
       "label": "可见性",
       "public": "公开",
@@ -524,7 +537,7 @@ const zh = {
       "descHint": "最多 500 字。",
       "category": "分类",
       "categoryPlaceholder": "比如徒步、美食、学习",
-      "categoryHint": "一个用来筛选的标签。",
+      "categoryHint": "选一个最接近的分类，其他人通过它筛选。",
       "recruit": "想找谁",
       "recruitPlaceholder": "想找怎样的人加入？有什么群规？",
       "recruitHint": "最多 200 字。",
@@ -561,7 +574,7 @@ const zh = {
       "decline": "拒绝",
       "editSettings": "编辑设置",
       "archive": "归档群",
-      "archiveConfirm": "归档这个群？成员将无法再进入。",
+      "archiveConfirm": "这个群会被隐藏，成员和聊天记录都会保留，所以这不是删除，管理员视图里还能找到它。",
       "archiveTitle": "归档群组",
       "kickConfirm": "将 {name} 移出群组？",
       "kickTitle": "移出成员",
