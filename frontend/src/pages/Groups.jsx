@@ -646,7 +646,7 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
                     {!isMe && (
                       <div className="gr-msg__time">
                         <button type="button" className="gr-msg__reply"
-                                onClick={() => setDraft(`@${senderLabel} `)}>
+                                onClick={() => setDraft(`@${m.sender} `)}>
                           {t('groups.reply')}
                         </button>
                       </div>
