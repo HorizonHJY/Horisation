@@ -18,6 +18,25 @@ page 1 that contains the photo; a cancelled share (AbortError) must not
 toast. Writes `export-share-*.png` and `export-share-checks.json` to
 `SHOT_DIR`. The real iOS share sheet is not reachable headlessly.
 
+# Market export fix checks
+
+Same server; `node tests/export-share-fix.mjs` with the same variables.
+
+Covers the share/download capability matrix (`navigator.canShare` forced
+false and true, 390 + 1440, en + zh): without file share the green button is
+Download image / Download PDF; with it the green button shares and an outline
+Download sits next to it. The explicit Download buttons are checked to
+produce a real download and never call `navigator.share`. Also: the phone
+raster is 1.5× and desktop 2×; a `document.fonts.load` that never resolves
+clears the loading overlay in ~3.5 s with the image still produced and no
+toast; a stuck html2canvas (photo request never answered, limits shrunk via
+the dev-only `window.__exportLimits`) ends in the "took too long" toast with
+the overlay cleared and the dialog usable; closing the dialog mid-generation
+releases the overlay at once and never toasts. Writes `export-fix-*.png` and
+`export-fix-checks.json` to `SHOT_DIR`. The loading overlay sits above the
+dialog, so the close button cannot be reached by pointer while it shows; the
+cancel check dispatches the close event directly (what unmounting does).
+
 # Loading overlay checks
 
 Run Vite with `npm run dev -- --host 127.0.0.1 --port 5181`, then:

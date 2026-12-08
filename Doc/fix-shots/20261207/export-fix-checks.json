@@ -1,0 +1,348 @@
+{
+  "base": "http://127.0.0.1:5187",
+  "checks": [
+    {
+      "lang": "en",
+      "width": 390,
+      "share": false,
+      "pngButtons": [
+        "[outline] Close",
+        "[outline] Generate again",
+        "[green] Download image"
+      ],
+      "pngHint": "Click the green button to download the image.",
+      "pngDownload": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "bytes": 32454
+      },
+      "pdfButtons": [
+        "[outline] Close",
+        "[outline] Print / Save as PDF",
+        "[outline] Generate again",
+        "[green] Download PDF"
+      ],
+      "pdfHint": "Click the green button to download the PDF.",
+      "pdfDownload": {
+        "name": "arch-bay-listings-2026-12-07.pdf",
+        "bytes": 141257
+      },
+      "pngPixelWidth": null,
+      "errors": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "share": true,
+      "pngButtons": [
+        "[outline] Close",
+        "[outline] Generate again",
+        "[outline] Download image",
+        "[green] Save / Share image"
+      ],
+      "pngHint": "Tap the green button to save it to Photos or share it.",
+      "pngDownload": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "bytes": 32454
+      },
+      "pngShare": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "type": "image/png",
+        "size": 32454
+      },
+      "pdfButtons": [
+        "[outline] Close",
+        "[outline] Print / Save as PDF",
+        "[outline] Generate again",
+        "[outline] Download PDF",
+        "[green] Share / Save PDF"
+      ],
+      "pdfHint": "Tap the green button to share the PDF or save it to Files.",
+      "pdfDownload": {
+        "name": "arch-bay-listings-2026-12-07.pdf",
+        "bytes": 141257
+      },
+      "pdfShare": {
+        "name": "arch-bay-listings-2026-12-07.pdf",
+        "type": "application/pdf",
+        "size": 141257
+      },
+      "pngPixelWidth": null,
+      "errors": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "share": false,
+      "pngButtons": [
+        "[outline] Close",
+        "[outline] Generate again",
+        "[green] Download image"
+      ],
+      "pngHint": "Click the green button to download the image.",
+      "pngDownload": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "bytes": 46845
+      },
+      "pdfButtons": [
+        "[outline] Close",
+        "[outline] Print / Save as PDF",
+        "[outline] Generate again",
+        "[green] Download PDF"
+      ],
+      "pdfHint": "Click the green button to download the PDF.",
+      "pdfDownload": {
+        "name": "arch-bay-listings-2026-12-07.pdf",
+        "bytes": 203120
+      },
+      "pngPixelWidth": null,
+      "errors": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "share": true,
+      "pngButtons": [
+        "[outline] Close",
+        "[outline] Generate again",
+        "[outline] Download image",
+        "[green] Save / Share image"
+      ],
+      "pngHint": "Tap the green button to save it to Photos or share it.",
+      "pngDownload": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "bytes": 46845
+      },
+      "pngShare": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "type": "image/png",
+        "size": 46845
+      },
+      "pdfButtons": [
+        "[outline] Close",
+        "[outline] Print / Save as PDF",
+        "[outline] Generate again",
+        "[outline] Download PDF",
+        "[green] Share / Save PDF"
+      ],
+      "pdfHint": "Tap the green button to share the PDF or save it to Files.",
+      "pdfDownload": {
+        "name": "arch-bay-listings-2026-12-07.pdf",
+        "bytes": 203120
+      },
+      "pdfShare": {
+        "name": "arch-bay-listings-2026-12-07.pdf",
+        "type": "application/pdf",
+        "size": 203120
+      },
+      "pngPixelWidth": null,
+      "errors": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "share": false,
+      "pngButtons": [
+        "[outline] 关闭",
+        "[outline] 重新生成",
+        "[green] 下载图片"
+      ],
+      "pngHint": "点击绿色按钮即可下载图片。",
+      "pngDownload": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "bytes": 31824
+      },
+      "pdfButtons": [
+        "[outline] 关闭",
+        "[outline] 打印 / 存储为 PDF",
+        "[outline] 重新生成",
+        "[green] 下载 PDF"
+      ],
+      "pdfHint": "点击绿色按钮即可下载 PDF。",
+      "pdfDownload": {
+        "name": "arch-bay-listings-2026-12-07.pdf",
+        "bytes": 137105
+      },
+      "pngPixelWidth": null,
+      "errors": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "share": true,
+      "pngButtons": [
+        "[outline] 关闭",
+        "[outline] 重新生成",
+        "[outline] 下载图片",
+        "[green] 保存 / 分享图片"
+      ],
+      "pngHint": "点击绿色按钮即可保存到相册或分享。",
+      "pngDownload": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "bytes": 31824
+      },
+      "pngShare": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "type": "image/png",
+        "size": 31824
+      },
+      "pdfButtons": [
+        "[outline] 关闭",
+        "[outline] 打印 / 存储为 PDF",
+        "[outline] 重新生成",
+        "[outline] 下载 PDF",
+        "[green] 分享 / 保存 PDF"
+      ],
+      "pdfHint": "点击绿色按钮即可分享 PDF 或保存到文件。",
+      "pdfDownload": {
+        "name": "arch-bay-listings-2026-12-07.pdf",
+        "bytes": 137105
+      },
+      "pdfShare": {
+        "name": "arch-bay-listings-2026-12-07.pdf",
+        "type": "application/pdf",
+        "size": 137105
+      },
+      "pngPixelWidth": null,
+      "errors": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "share": false,
+      "pngButtons": [
+        "[outline] 关闭",
+        "[outline] 重新生成",
+        "[green] 下载图片"
+      ],
+      "pngHint": "点击绿色按钮即可下载图片。",
+      "pngDownload": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "bytes": 45756
+      },
+      "pdfButtons": [
+        "[outline] 关闭",
+        "[outline] 打印 / 存储为 PDF",
+        "[outline] 重新生成",
+        "[green] 下载 PDF"
+      ],
+      "pdfHint": "点击绿色按钮即可下载 PDF。",
+      "pdfDownload": {
+        "name": "arch-bay-listings-2026-12-07.pdf",
+        "bytes": 197661
+      },
+      "pngPixelWidth": null,
+      "errors": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "share": true,
+      "pngButtons": [
+        "[outline] 关闭",
+        "[outline] 重新生成",
+        "[outline] 下载图片",
+        "[green] 保存 / 分享图片"
+      ],
+      "pngHint": "点击绿色按钮即可保存到相册或分享。",
+      "pngDownload": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "bytes": 45756
+      },
+      "pngShare": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "type": "image/png",
+        "size": 45756
+      },
+      "pdfButtons": [
+        "[outline] 关闭",
+        "[outline] 打印 / 存储为 PDF",
+        "[outline] 重新生成",
+        "[outline] 下载 PDF",
+        "[green] 分享 / 保存 PDF"
+      ],
+      "pdfHint": "点击绿色按钮即可分享 PDF 或保存到文件。",
+      "pdfDownload": {
+        "name": "arch-bay-listings-2026-12-07.pdf",
+        "bytes": 197661
+      },
+      "pdfShare": {
+        "name": "arch-bay-listings-2026-12-07.pdf",
+        "type": "application/pdf",
+        "size": 197661
+      },
+      "pngPixelWidth": null,
+      "errors": []
+    },
+    {
+      "scale": {
+        "390": 630,
+        "1440": 840
+      }
+    },
+    {
+      "scenario": "fonts-stall",
+      "width": 390,
+      "overlayMs": 3530,
+      "imageReady": true,
+      "toasts": [],
+      "errors": []
+    },
+    {
+      "scenario": "fonts-stall",
+      "width": 1440,
+      "overlayMs": 3533,
+      "imageReady": true,
+      "toasts": [],
+      "errors": []
+    },
+    {
+      "scenario": "timeout-sheet",
+      "lang": "en",
+      "width": 1440,
+      "overlayMs": 2098,
+      "toasts": [
+        "Export took too long and was stopped. Check your connection and try again."
+      ],
+      "errors": []
+    },
+    {
+      "scenario": "timeout-sheet",
+      "lang": "zh",
+      "width": 390,
+      "overlayMs": 2109,
+      "toasts": [
+        "导出耗时过长，已停止。请检查网络后重试。"
+      ],
+      "errors": []
+    },
+    {
+      "scenario": "timeout-total",
+      "lang": "en",
+      "width": 1440,
+      "overlayMs": 2512,
+      "toasts": [
+        "Export took too long and was stopped. Check your connection and try again."
+      ],
+      "errors": []
+    },
+    {
+      "scenario": "timeout-total",
+      "lang": "zh",
+      "width": 390,
+      "overlayMs": 2116,
+      "toasts": [
+        "导出耗时过长，已停止。请检查网络后重试。"
+      ],
+      "errors": []
+    },
+    {
+      "scenario": "cancel",
+      "closeDisabledDuring": false,
+      "closeClickableThroughOverlay": false,
+      "overlayReleaseMs": 26,
+      "toasts": [],
+      "errors": []
+    }
+  ],
+  "problems": []
+}
