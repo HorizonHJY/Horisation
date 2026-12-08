@@ -173,10 +173,13 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
           </span>
           {m.mbti_type && <span className={`mbti-badge mbti-badge--sm ${mbtiBadgeClass(m.mbti_type)}`}>{m.mbti_type}</span>}
           <ZodiacPill zodiac={m.zodiac} small />
+          {/* Time stays in the meta row and wraps before the badges do; on a
+              narrow phone the date drops to its own right-aligned line instead
+              of pushing the zodiac pill under the name. */}
+          <span className="text-muted fb-msg__time" style={{ fontSize: '.75rem', marginLeft: 'auto', flexShrink: 0 }}>
+            {timeAgo(m.created_at, fmt)}
+          </span>
         </div>
-        <span className="text-muted" style={{ fontSize: '.75rem', flexShrink: 0 }}>
-          {timeAgo(m.created_at, fmt)}
-        </span>
       </div>
 
       <p className="mb-1 ms-1" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6, fontSize: isReply ? '.9rem' : '1rem' }}>
