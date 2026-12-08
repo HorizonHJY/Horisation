@@ -1,8 +1,8 @@
 {
-  "version": "1.0.13",
-  "display": "1.0.13",
-  "git_sha": "cca27b4",
-  "released_at": "2026-12-08T23:29:13Z",
-  "summary_zh": "修复留言板作者行星座 badge 在手机端被日期挤到下一行；日期现在空间不足时单独换行。",
-  "summary_en": "Fix the message board zodiac badge wrapping under the author name on phones; the date now wraps to its own right-aligned line when space is tight."
+  "version": "1.0.14",
+  "display": "1.0.14",
+  "git_sha": "3d6da00",
+  "released_at": "2026-12-08T23:37:49Z",
+  "summary_zh": "更新日志从首页移到 System → App Version，默认收起，点击展开查看历史；首页不再弹更新通知。",
+  "summary_en": "Moved release notes from Home into System → App Version as a collapsed history that expands on click; Home no longer shows an update notice."
 }
