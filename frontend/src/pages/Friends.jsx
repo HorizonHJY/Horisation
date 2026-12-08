@@ -61,30 +61,29 @@ function PeerMbtiChip({ username }) {
 // ── Time helpers (St. Louis) ───────────────────────────────────────────────────
 const CT = { timeZone: 'America/Chicago' }
 
-function cstDateLabel(isoStr) {
-  const d = new Date(isoStr)
-  const dStr = d.toLocaleDateString('zh-CN', CT)
-  const now = new Date()
-  const nowStr = now.toLocaleDateString('zh-CN', CT)
-  const yest = new Date(now); yest.setDate(yest.getDate() - 1)
-  const yStr = yest.toLocaleDateString('zh-CN', CT)
-  if (dStr === nowStr) return '今天'
-  if (dStr === yStr) return '昨天'
-  return d.toLocaleDateString('zh-CN', { ...CT, month: 'long', day: 'numeric' })
+function isSameCtDay(a, b) {
+  return a.toLocaleDateString('en-US', CT) === b.toLocaleDateString('en-US', CT)
 }
 
-// The time column of the Chats list: today → "21:14", yesterday → "Yesterday", else "Sep 14".
-function listTime(isoStr) {
+// Day separators inside the open chat: today / yesterday / month-day.
+function cstDateLabel(isoStr, t, fmt) {
+  const d = new Date(isoStr)
+  const now = new Date()
+  if (isSameCtDay(d, now)) return t('friends.today')
+  const yest = new Date(now); yest.setDate(yest.getDate() - 1)
+  if (isSameCtDay(d, yest)) return t('friends.yesterday')
+  return fmt.date(isoStr, 'long')
+}
+
+// Time column of the Chats list: today → short time, yesterday → "Yesterday", else short date.
+function listTime(isoStr, t, fmt) {
   if (!isoStr) return ''
   const d = new Date(isoStr)
-  const dStr = d.toLocaleDateString('en-US', CT)
   const now = new Date()
-  if (dStr === now.toLocaleDateString('en-US', CT)) {
-    return d.toLocaleTimeString('en-GB', { ...CT, hour: '2-digit', minute: '2-digit' })
-  }
+  if (isSameCtDay(d, now)) return fmt.time(isoStr)
   const yest = new Date(now); yest.setDate(yest.getDate() - 1)
-  if (dStr === yest.toLocaleDateString('en-US', CT)) return 'Yesterday'
-  return d.toLocaleDateString('en-US', { ...CT, month: 'short', day: 'numeric' })
+  if (isSameCtDay(d, yest)) return t('friends.yesterday')
+  return fmt.monthDay(isoStr)
 }
 
 // ── Message rendering ──────────────────────────────────────────────────────────
@@ -341,6 +340,8 @@ function renderMessageContent(content, isMe, navigate, ctx) {
   const join = parseJoinUrl(content)
   if (join) {
     const isTravel = join.type === 'travel'
+    const label = ctx?.t ? ctx.t(isTravel ? 'friends.card.travelInvite' : 'friends.card.billInvite') : (isTravel ? 'Travel plan invite' : 'Bill split invite')
+    const joinHint = ctx?.t ? ctx.t('friends.card.tapToJoin') : 'Tap to join →'
     return (
       <a href={join.url} style={{ textDecoration: 'none', display: 'block', minWidth: 200 }}>
         <div style={{
@@ -353,14 +354,14 @@ function renderMessageContent(content, isMe, navigate, ctx) {
                style={{ color: isMe ? '#fff' : 'var(--badge-info-fg)', fontSize: '1.2rem', flexShrink: 0 }} aria-hidden="true" />
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 700, fontSize: '.85rem', color: isMe ? '#fff' : 'var(--text-primary)' }}>
-                {isTravel ? '旅行计划邀请' : '分账邀请'}
+                {label}
               </div>
               <div style={{ fontSize: '.72rem', opacity: 0.65, fontFamily: 'monospace', letterSpacing: '.08em' }}>
                 {join.code}
               </div>
             </div>
             <span style={{ fontSize: '.72rem', color: isMe ? '#d4eaff' : 'var(--badge-info-fg)', flexShrink: 0 }}>
-              点击加入 →
+              {joinHint}
             </span>
           </div>
         </div>
@@ -629,38 +630,39 @@ function ContactRequestCard({ data, me, status, onRespond }) {
 }
 
 function ContactDeclinedLine({ data, me }) {
+  const { t } = useI18n()
   const mine = data.responder === me
   const who  = data.responder_name || data.responder
   return (
     <div style={{ fontSize: '.78rem', color: 'var(--text-muted)', padding: '4px 8px' }}>
       <i className="fas fa-ban me-1" aria-hidden="true" />
-      {mine ? 'You declined to share your contact.' : `${who} declined to share their contact.`}
+      {mine ? t('friends.contact.youDeclined') : t('friends.contact.theyDeclined', { who })}
     </div>
   )
 }
 
 // One line for the Chats list. A share card reads as what it is, not as a URL;
 // an image reads as a photo rather than its raw url.
-function sysPreview(sys) {
+function sysPreview(sys, t) {
   switch (sys.kind) {
-    case 'reserved':               return `🔒 Reserved: ${sys.data.title}`
+    case 'reserved':               return t('friends.preview.reserved', { title: sys.data.title })
     case 'meetup':
-    case 'meetup_update':          return `📅 Meetup: ${fmtMeetupAt(sys.data.at)}`
-    case 'contact':                return sys.data.scope === 'address' ? '📍 Address card' : '📇 Contact card'
-    case 'contact_request':        return '📇 Contact request'
-    case 'contact_request_update': return '📇 Contact request declined'
-    default:                       return `🛒 Interested in: ${sys.data.title}`
+    case 'meetup_update':          return t('friends.preview.meetup', { time: fmtMeetupAt(sys.data.at) })
+    case 'contact':                return sys.data.scope === 'address' ? t('friends.preview.addressCard') : t('friends.preview.contactCard')
+    case 'contact_request':        return t('friends.preview.contactRequest')
+    case 'contact_request_update': return t('friends.preview.contactDeclined')
+    default:                       return t('friends.preview.interested', { title: sys.data.title })
   }
 }
-function previewText(content, isMine) {
+function previewText(content, isMine, t) {
   const sys  = parseSystemMessage(content)
   const img  = sys ? null : parseImageMessage(content)
   const join = sys || img ? null : parseJoinUrl(content)
-  const body = sys  ? sysPreview(sys)
-              : img  ? '📷 Photo'
-              : join ? (join.type === 'travel' ? '旅行计划邀请' : '分账邀请')
+  const body = sys  ? sysPreview(sys, t)
+              : img  ? t('friends.preview.photo')
+              : join ? t(join.type === 'travel' ? 'friends.card.travelInvite' : 'friends.card.billInvite')
               : content
-  return (isMine ? 'You: ' : '') + body
+  return (isMine ? t('friends.youPrefix') : '') + body
 }
 
 // ── "···" menu ─────────────────────────────────────────────────────────────────
@@ -709,6 +711,7 @@ function RowMenu({ label, items, align = 'right' }) {
 function FriendSuggestions({ onStatusChange }) {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const { t, fmt } = useI18n()
   const [suggestions, setSuggestions] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -720,30 +723,30 @@ function FriendSuggestions({ onStatusChange }) {
     api.get('/api/friends/suggestions').then(d => {
       if (!active) return
       if (d.ok) setSuggestions(d.suggestions || [])
-      else setError(d.error || '推荐加载失败')
+      else setError(d.error || t('friends.suggest.loadFailed'))
       setLoading(false)
     })
     return () => { active = false }
-  }, [user?.username, retry])
+  }, [user?.username, retry, t])
   return (
     <section className="mb-3">
-      <h2 className="h6">推荐 · 你可能认识</h2>
-      {loading ? <p className="fr-sub">加载中…</p> : error ? (
+      <h2 className="h6">{t('friends.suggest.title')}</h2>
+      {loading ? <p className="fr-sub">{t('common.loading')}</p> : error ? (
         <div>
           <p className="small text-danger" role="alert">{error}</p>
-          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setRetry(n => n + 1)}>重试</button>
+          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setRetry(n => n + 1)}>{t('friends.suggest.retry')}</button>
         </div>
-      ) : suggestions.length === 0 ? <p className="fr-sub">暂无推荐，可以搜索用户名添加好友。</p> : (
+      ) : suggestions.length === 0 ? <p className="fr-sub">{t('friends.suggest.empty')}</p> : (
         <ul className="list-unstyled" role="list">
           {suggestions.map(u => (
             <li key={u.username} className="fr-row fr-row--stack">
               <button type="button" className="fr-row__hit"
                 onClick={() => navigate('/u/' + encodeURIComponent(u.username))}
-                aria-label={'查看 ' + u.display_name + ' 的主页'}>
+                aria-label={t('friends.suggest.viewProfile', { name: u.display_name })}>
                 <Avatar display={u.display_name} avatar={u.avatar_url} size={40} />
                 <span className="fr-row__body">
                   <span className="fr-row__name">{u.display_name}</span>
-                  <span className="fr-sub">{u.mutual_count} 位共同好友</span>
+                  <span className="fr-sub">{t('friends.suggest.mutual', { count: u.mutual_count, n: fmt.number(u.mutual_count) })}</span>
                 </span>
               </button>
               <span className="fr-row__acts">
@@ -759,6 +762,7 @@ function FriendSuggestions({ onStatusChange }) {
 
 export default function Friends() {
   const { user } = useAuth()
+  const { t, fmt } = useI18n()
   const {
     unreadMap, clearUnread,
     friendRequests: pending, contactRequests: contactReqs,
@@ -1665,7 +1669,7 @@ export default function Friends() {
                 {contactModal.shared_at && (
                   <div className="fr-sub pt-2">
                     <i className="fas fa-id-card me-1" aria-hidden="true" />
-                    Shared in this chat · {cstDateLabel(contactModal.shared_at)}
+                    {t('friends.contact.sharedInChat', { date: cstDateLabel(contactModal.shared_at, t, fmt) })}
                   </div>
                 )}
                 {[
@@ -1811,9 +1815,9 @@ export default function Friends() {
                         <span className="fr-conv__body">
                           <span className="fr-conv__top">
                             <span className="fr-conv__name">{c.display_name}</span>
-                            <span className="fr-conv__time">{listTime(c.last_at)}</span>
+                            <span className="fr-conv__time">{listTime(c.last_at, t, fmt)}</span>
                           </span>
-                          <span className="fr-conv__last">{previewText(c.last_content, c.last_sender === user.username)}</span>
+                          <span className="fr-conv__last">{previewText(c.last_content, c.last_sender === user.username, t)}</span>
                           {!c.is_friend && (
                             <span className="fr-chip fr-chip--warn fr-chip--xs">
                               <i className="fas fa-user-plus" aria-hidden="true" />Not friends
@@ -1991,8 +1995,7 @@ export default function Friends() {
           {!activeChat ? (
             <div className="fr-empty fr-empty--pane">
               <i className="fas fa-comment-dots" aria-hidden="true" />
-              <p>Select a conversation to start chatting</p>
-              <p className="fr-sub">选一个对话开始聊天</p>
+              <p>{t('friends.pane.pick')}</p>
             </div>
           ) : (
             <>
@@ -2041,8 +2044,7 @@ export default function Friends() {
                 return (
                   <div className="fr-banner" role="status">
                     <i className="fas fa-address-card" aria-hidden="true" />
-                    <span><strong>{activeChat.display_name}</strong> asked to see your contact details
-                      <span className="label-zh">想看你的联系方式</span></span>
+                    <span><strong>{activeChat.display_name}</strong> {t('friends.pane.askedContactBanner')}</span>
                     <span className="d-flex gap-2 ms-auto flex-shrink-0">
                       <button type="button" className="btn btn-sm btn-primary"
                               onClick={() => respondContact(req.id, 'approve', req.from_user)}>Share</button>
@@ -2131,7 +2133,7 @@ export default function Friends() {
                   let lastDate = null
                   return chatHistory.flatMap(m => {
                     const isMe = m.sender === user.username
-                    const dateLabel = cstDateLabel(m.created_at)
+                    const dateLabel = cstDateLabel(m.created_at, t, fmt)
                     const items = []
                     if (dateLabel !== lastDate) {
                       lastDate = dateLabel
