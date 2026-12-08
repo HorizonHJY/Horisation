@@ -1,0 +1,326 @@
+{
+  "base": "http://127.0.0.1:5187",
+  "checks": [
+    {
+      "lang": "en",
+      "width": 390,
+      "share": false,
+      "cardText": "Arch Bay horizonyhj.com/u/me +1 Desk lamp 台灯 l1 $12.00$30.00 Furniture Used ~6 months Pickup · Delivery $3.00 Warm light, works fine. 九成新。 Bookshelf 书架 $12.00 Furniture Brand new Free delivery Warm light, works fine. 九成新。",
+      "delivery": [
+        "Pickup · Delivery $3.00",
+        "Free delivery"
+      ],
+      "rasterWidth": 840,
+      "readyTitle": "Image ready",
+      "readyHint": "Tap the green button to save it to Photos or share it.",
+      "buttons": [
+        "[outline] Close",
+        "[green] Save / Share image"
+      ],
+      "fallbackDownload": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "bytes": 81656
+      },
+      "errors": []
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "share": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "type": "image/png",
+        "size": 81656
+      },
+      "cardText": "Arch Bay horizonyhj.com/u/me +1 Desk lamp 台灯 l1 $12.00$30.00 Furniture Used ~6 months Pickup · Delivery $3.00 Warm light, works fine. 九成新。 Bookshelf 书架 $12.00 Furniture Brand new Free delivery Warm light, works fine. 九成新。",
+      "delivery": [
+        "Pickup · Delivery $3.00",
+        "Free delivery"
+      ],
+      "rasterWidth": 840,
+      "readyTitle": "Image ready",
+      "readyHint": "Tap the green button to save it to Photos or share it.",
+      "buttons": [
+        "[outline] Close",
+        "[green] Save / Share image"
+      ],
+      "errors": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "share": false,
+      "cardText": "Arch Bay horizonyhj.com/u/me +1 Desk lamp 台灯 l1 $12.00$30.00 Furniture Used ~6 months Pickup · Delivery $3.00 Warm light, works fine. 九成新。 Bookshelf 书架 $12.00 Furniture Brand new Free delivery Warm light, works fine. 九成新。",
+      "delivery": [
+        "Pickup · Delivery $3.00",
+        "Free delivery"
+      ],
+      "rasterWidth": 840,
+      "readyTitle": "Image ready",
+      "readyHint": "Click the green button to download the image.",
+      "buttons": [
+        "[outline] Close",
+        "[green] Download image"
+      ],
+      "download": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "bytes": 81656
+      },
+      "errors": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "share": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "type": "image/png",
+        "size": 81656
+      },
+      "cardText": "Arch Bay horizonyhj.com/u/me +1 Desk lamp 台灯 l1 $12.00$30.00 Furniture Used ~6 months Pickup · Delivery $3.00 Warm light, works fine. 九成新。 Bookshelf 书架 $12.00 Furniture Brand new Free delivery Warm light, works fine. 九成新。",
+      "delivery": [
+        "Pickup · Delivery $3.00",
+        "Free delivery"
+      ],
+      "rasterWidth": 840,
+      "readyTitle": "Image ready",
+      "readyHint": "Tap the green button to save it to Photos or share it.",
+      "buttons": [
+        "[outline] Close",
+        "[outline] Download image",
+        "[green] Save / Share image"
+      ],
+      "download": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "bytes": 81656
+      },
+      "errors": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "share": false,
+      "cardText": "Arch Bay horizonyhj.com/u/me +1 Desk lamp 台灯 l1 $12.00$30.00 家具 使用半年 可自提 · 配送费 $3.00 Warm light, works fine. 九成新。 Bookshelf 书架 $12.00 家具 全新 可免费配送 Warm light, works fine. 九成新。",
+      "delivery": [
+        "可自提 · 配送费 $3.00",
+        "可免费配送"
+      ],
+      "rasterWidth": 840,
+      "readyTitle": "图片已生成",
+      "readyHint": "点击绿色按钮即可保存到相册或分享。",
+      "buttons": [
+        "[outline] 关闭",
+        "[green] 保存 / 分享图片"
+      ],
+      "fallbackDownload": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "bytes": 80215
+      },
+      "errors": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "share": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "type": "image/png",
+        "size": 80215
+      },
+      "cardText": "Arch Bay horizonyhj.com/u/me +1 Desk lamp 台灯 l1 $12.00$30.00 家具 使用半年 可自提 · 配送费 $3.00 Warm light, works fine. 九成新。 Bookshelf 书架 $12.00 家具 全新 可免费配送 Warm light, works fine. 九成新。",
+      "delivery": [
+        "可自提 · 配送费 $3.00",
+        "可免费配送"
+      ],
+      "rasterWidth": 840,
+      "readyTitle": "图片已生成",
+      "readyHint": "点击绿色按钮即可保存到相册或分享。",
+      "buttons": [
+        "[outline] 关闭",
+        "[green] 保存 / 分享图片"
+      ],
+      "errors": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "share": false,
+      "cardText": "Arch Bay horizonyhj.com/u/me +1 Desk lamp 台灯 l1 $12.00$30.00 家具 使用半年 可自提 · 配送费 $3.00 Warm light, works fine. 九成新。 Bookshelf 书架 $12.00 家具 全新 可免费配送 Warm light, works fine. 九成新。",
+      "delivery": [
+        "可自提 · 配送费 $3.00",
+        "可免费配送"
+      ],
+      "rasterWidth": 840,
+      "readyTitle": "图片已生成",
+      "readyHint": "点击绿色按钮即可下载图片。",
+      "buttons": [
+        "[outline] 关闭",
+        "[green] 下载图片"
+      ],
+      "download": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "bytes": 80215
+      },
+      "errors": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "share": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "type": "image/png",
+        "size": 80215
+      },
+      "cardText": "Arch Bay horizonyhj.com/u/me +1 Desk lamp 台灯 l1 $12.00$30.00 家具 使用半年 可自提 · 配送费 $3.00 Warm light, works fine. 九成新。 Bookshelf 书架 $12.00 家具 全新 可免费配送 Warm light, works fine. 九成新。",
+      "delivery": [
+        "可自提 · 配送费 $3.00",
+        "可免费配送"
+      ],
+      "rasterWidth": 840,
+      "readyTitle": "图片已生成",
+      "readyHint": "点击绿色按钮即可保存到相册或分享。",
+      "buttons": [
+        "[outline] 关闭",
+        "[outline] 下载图片",
+        "[green] 保存 / 分享图片"
+      ],
+      "download": {
+        "name": "arch-bay-listings-2026-12-07.png",
+        "bytes": 80215
+      },
+      "errors": []
+    },
+    {
+      "scenario": "toast",
+      "lang": "en",
+      "width": 390,
+      "text": "Link copied — paste it anywhere.",
+      "inline": true,
+      "success": true,
+      "position": "static",
+      "top": 362.15625,
+      "bottom": 411.203125,
+      "left": 30,
+      "right": 360,
+      "tabsBottom": 346.15625,
+      "boxLeft": 18,
+      "boxRight": 372,
+      "nextIsTabs": true,
+      "errors": []
+    },
+    {
+      "scenario": "toast",
+      "lang": "en",
+      "width": 1440,
+      "text": "Link copied — paste it anywhere.",
+      "inline": true,
+      "success": true,
+      "position": "static",
+      "top": 327.015625,
+      "bottom": 376.0625,
+      "left": 48,
+      "right": 1392,
+      "tabsBottom": 311.015625,
+      "boxLeft": 36,
+      "boxRight": 1404,
+      "nextIsTabs": true,
+      "errors": []
+    },
+    {
+      "scenario": "toast",
+      "lang": "zh",
+      "width": 390,
+      "text": "链接已复制，可以粘贴分享。",
+      "inline": true,
+      "success": true,
+      "position": "static",
+      "top": 362.15625,
+      "bottom": 411.203125,
+      "left": 30,
+      "right": 360,
+      "tabsBottom": 346.15625,
+      "boxLeft": 18,
+      "boxRight": 372,
+      "nextIsTabs": true,
+      "errors": []
+    },
+    {
+      "scenario": "toast",
+      "lang": "zh",
+      "width": 1440,
+      "text": "链接已复制，可以粘贴分享。",
+      "inline": true,
+      "success": true,
+      "position": "static",
+      "top": 327.015625,
+      "bottom": 376.0625,
+      "left": 48,
+      "right": 1392,
+      "tabsBottom": 311.015625,
+      "boxLeft": 36,
+      "boxRight": 1404,
+      "nextIsTabs": true,
+      "errors": []
+    },
+    {
+      "scenario": "fonts-stall",
+      "width": 390,
+      "overlayMs": 3517,
+      "imageReady": true,
+      "errorsShown": [],
+      "errors": []
+    },
+    {
+      "scenario": "fonts-stall",
+      "width": 1440,
+      "overlayMs": 3021,
+      "imageReady": true,
+      "errorsShown": [],
+      "errors": []
+    },
+    {
+      "scenario": "timeout-sheet",
+      "lang": "en",
+      "width": 1440,
+      "overlayMs": 2509,
+      "shown": [
+        "Export took too long and was stopped. Check your connection and try again."
+      ],
+      "errors": []
+    },
+    {
+      "scenario": "timeout-sheet",
+      "lang": "zh",
+      "width": 390,
+      "overlayMs": 2109,
+      "shown": [
+        "导出耗时过长，已停止。请检查网络后重试。"
+      ],
+      "errors": []
+    },
+    {
+      "scenario": "timeout-total",
+      "lang": "en",
+      "width": 1440,
+      "overlayMs": 2521,
+      "shown": [
+        "Export took too long and was stopped. Check your connection and try again."
+      ],
+      "errors": []
+    },
+    {
+      "scenario": "timeout-total",
+      "lang": "zh",
+      "width": 390,
+      "overlayMs": 2135,
+      "shown": [
+        "导出耗时过长，已停止。请检查网络后重试。"
+      ],
+      "errors": []
+    },
+    {
+      "scenario": "cancel",
+      "overlayReleaseMs": 807,
+      "toasts": [],
+      "errors": []
+    }
+  ],
+  "problems": []
+}
