@@ -1,5 +1,11 @@
 # Horisation — Development Log
 
+## 2026-12-08 — 发布记录改入系统信息（移除首页 What's new 卡片）
+
+- **为什么**：首页 What's new 卡片占用登录后用户第一屏注意力，且实际用户对版本摘要兴趣有限；但发布记录仍要留着，供想看的用户主动查阅。方案是把入口整体搬到 System → App Version 下，和当前版本信息同页呈现，默认收起，点标题行展开。前端改动，不触碰版本 API 和 `release.json`。
+- **改动**：`pages/Home.jsx` 拿掉 `ReleaseNotes` 的导入与渲染，Home 不再拉版本；`components/ReleaseNotes.jsx` 已无引用，删除。`lib/release.js` 去掉 `isNewRelease`（仅 ReleaseNotes 用过），保留 `summaryOf / dateOf / sortReleasesDesc`，对应 `lib/__tests__/release.test.js` 的 isNewRelease 用例一并删掉。`pages/SystemManagement.jsx` 的 ReleasesSection 把 history 标题行换成 `button[aria-expanded][aria-controls="version-history"]`，带 `fa-chevron-down/up` 和条目计数，默认 `useState(false)` 收起，展开才渲染 `<ul id="version-history">`；原条目 markup 不动。同时去掉 `whatsNewHint` 的提示行。`i18n/en.js`、`i18n/zh.js` 同步删除 `releaseNotes.*` 和 `system.version.whatsNewHint`，`system.version.history` 保留，两边键集对齐。
+- **测试**：`cd frontend && npm test` → **58 pass / 0 fail**；`npm run build` 成功，无 CJK 回归。
+
 ## 2026-12-08 — 留言板星座 badge 错行修复
 
 - **为什么**：390px 下作者行的日期是不可收缩的右侧 sibling，作者 meta 只剩约 99px，星座 pill 被挤到名字下一行。

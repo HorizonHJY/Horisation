@@ -367,6 +367,7 @@ function ReleasesSection() {
   const [history, setHistory]   = useState([])
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState(null)
+  const [open, setOpen]         = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -431,23 +432,27 @@ function ReleasesSection() {
         {current && summaryOf(current, lang) ? (
           <div className="mt-1 small">{summaryOf(current, lang)}</div>
         ) : null}
-        {current && summaryOf(current, lang) ? (
-          <div className="text-muted" style={{ fontSize: '.75rem', marginTop: 4, fontStyle: 'italic' }}>
-            <i className="fas fa-info-circle me-1" aria-hidden="true" />
-            {t('system.version.whatsNewHint')}
-          </div>
-        ) : null}
       </div>
 
-      <div className="small text-muted mb-2">
-        {t('system.version.history')}
-      </div>
-      {history.length === 0 ? (
+      <button
+        type="button"
+        className="btn btn-link p-0 text-decoration-none d-flex align-items-center justify-content-between w-100 small text-muted mb-2"
+        aria-expanded={open}
+        aria-controls="version-history"
+        onClick={() => setOpen(v => !v)}
+      >
+        <span>
+          {t('system.version.history')}
+          {history.length > 0 ? <span className="ms-1">({history.length})</span> : null}
+        </span>
+        <i className={`fas ${open ? 'fa-chevron-up' : 'fa-chevron-down'} ms-2`} aria-hidden="true" />
+      </button>
+      {!open ? null : history.length === 0 ? (
         <div className="text-muted small" data-testid="version-empty">
           {t('system.version.empty')}
         </div>
       ) : (
-        <ul className="list-unstyled mb-0" data-testid="version-history">
+        <ul id="version-history" className="list-unstyled mb-0" data-testid="version-history">
           {history.map(r => (
             <li key={r.version} className="py-2 border-top">
               <div className="d-flex flex-wrap align-items-baseline gap-2">

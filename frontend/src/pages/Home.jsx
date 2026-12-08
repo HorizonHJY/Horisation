@@ -5,7 +5,6 @@ import { useI18n } from '../i18n'
 import WeatherCard from '../components/WeatherCard'
 import DailyCard from '../components/DailyCard'
 import MarketRail from '../components/MarketRail'
-import ReleaseNotes from '../components/ReleaseNotes'
 
 // The flower canvas belongs to the sign-in screens. Home is a working
 // dashboard and reads better without a decorative layer behind it, so the
@@ -28,8 +27,6 @@ export default function Home() {
   return (
     <div>
       <WeatherCard name={user?.display_name || t('home.friend')} />
-
-      {user && <ReleaseNotes />}
 
       {user && <DailyCard />}
 
