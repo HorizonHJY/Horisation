@@ -143,8 +143,14 @@ const Sidebar = forwardRef(function Sidebar(
   const visibleRecent = recent.filter(p => { const it = navItemFor(p); return it && allowed(it) })
   const homeItem = NAV_SECTIONS.flatMap(s => s.items).find(i => i.to === '/home')
   const HomeIcon = homeItem?.icon
+  // The page you are on is not a place you "recently visited": it already
+  // sits highlighted in its own section, and showing it twice read as a
+  // duplicate (Market appeared under Recent and under Community at once).
+  // Dropping it here, not from storage, means it comes back the moment
+  // you leave. Home is pinned above the list, so it is never a duplicate.
+  const isCurrent = (p) => location.pathname === p || location.pathname.startsWith(p + '/')
   const recentItems = visibleRecent
-    .filter(p => p !== '/home' && p !== '/profile')
+    .filter(p => p !== '/home' && p !== '/profile' && !isCurrent(p))
     .slice(0, 3)
     .map(path => ({ path, label: labelFor(path), item: navItemFor(path) }))
 

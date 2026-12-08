@@ -520,6 +520,31 @@ const en = {
       "browse": "Nothing up for grabs right now."
     }
   },
+  "profile": {
+    "listings": "Listings",
+    "sold": "Sold",
+    "empty": "No listings yet.",
+    "emptyMine": "No listings yet — head to Market to post one!",
+    "noSold": "Nothing sold yet.",
+    "openListing": "Open listing: {title}",
+    "detail": {
+      "status": "Status",
+      "forSale": "For sale",
+      "reserved": "Reserved",
+      "sold": "Sold",
+      "price": "Price",
+      "originalPrice": "Original price",
+      "category": "Category",
+      "condition": "Condition",
+      "delivery": "Delivery",
+      "description": "Description",
+      "seller": "Seller",
+      "loading": "Loading listing…",
+      "loadFailed": "Could not load this listing.",
+      "retry": "Try again",
+      "viewSeller": "View seller profile"
+    }
+  },
   "errors": {
     "GENERIC": "Something went wrong. Please try again.",
     "LOGIN_REQUIRED": "Please sign in first.",

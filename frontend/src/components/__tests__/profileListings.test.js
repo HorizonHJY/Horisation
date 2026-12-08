@@ -20,12 +20,17 @@ const vite = await createServer({
 })
 after(() => vite.close())
 const { default: ProfileListings, EMPTY_TEXT } = await vite.ssrLoadModule('/src/components/ProfileListings.jsx')
+// The component reads `t` and `fmt` from the language provider; a guest
+// (no user) renders English, which is what the public profile shows.
+const { LangProvider } = await vite.ssrLoadModule('/src/i18n/index.jsx')
 
 const row = (id, status, over = {}) => ({
   id, status, title: `Item ${id}`, description: 'd', price: 10, original_price: null, category: 'furniture',
   images: [{ url: `https://photos.test/${id}.jpg` }], contact: 'wechat: x', ...over,
 })
-const render = props => renderToStaticMarkup(React.createElement(ProfileListings, props))
+const render = props => renderToStaticMarkup(
+  React.createElement(LangProvider, { user: null }, React.createElement(ProfileListings, props)),
+)
 
 test('a sold listing renders with the Sold mask, stamp and badge', () => {
   const html = render({ listings: [row('a', 'active'), row('s', 'sold'), row('r', 'reserved')] })
@@ -43,6 +48,15 @@ test('a sold listing renders with the Sold mask, stamp and badge', () => {
   assert.ok(!html.includes('wechat: x'), 'contact text is never rendered on a profile card')
 })
 
+test('image + title are one button that opens the listing; price goes through fmt.money', () => {
+  const html = render({ listings: [row('p', 'active', { price: 12.5, original_price: 30 })] })
+  assert.ok(html.includes('<button type="button" class="market-card__open"'), 'card has the Market open control')
+  assert.ok(html.includes('aria-label="Open listing: Item p"'))
+  assert.ok(html.includes('$12.50') && html.includes('$30.00'), 'price and original price in dollars')
+  assert.ok(!html.includes('¥'), 'no hard-coded yen sign')
+  assert.ok(html.includes('text-decoration:line-through'), 'original price struck through')
+})
+
 test('order is the server order and the empty state reads "No listings yet."', () => {
   const html = render({ listings: [row('new', 'active'), row('old', 'sold'), row('older', 'sold')] })
   assert.ok(html.indexOf('Item new') < html.indexOf('Item old') && html.indexOf('Item old') < html.indexOf('Item older'))
@@ -51,4 +65,5 @@ test('order is the server order and the empty state reads "No listings yet."', (
   assert.ok(empty.includes(EMPTY_TEXT))
   assert.equal(EMPTY_TEXT, 'No listings yet.')
   assert.ok(render({ listings: [], isMe: true }).includes('No listings yet'))
+  assert.ok(render({ listings: [], emptyText: 'Nothing sold yet.' }).includes('Nothing sold yet.'))
 })

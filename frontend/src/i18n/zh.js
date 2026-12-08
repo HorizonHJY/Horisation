@@ -502,6 +502,31 @@ const zh = {
       "browse": "暂时没有在售商品。"
     }
   },
+  "profile": {
+    "listings": "在售商品",
+    "sold": "已售出",
+    "empty": "还没有商品。",
+    "emptyMine": "还没有商品，去集市发一件吧！",
+    "noSold": "还没有售出记录。",
+    "openListing": "查看商品：{title}",
+    "detail": {
+      "status": "状态",
+      "forSale": "在售",
+      "reserved": "已预留",
+      "sold": "已售出",
+      "price": "价格",
+      "originalPrice": "原价",
+      "category": "分类",
+      "condition": "成色",
+      "delivery": "配送",
+      "description": "描述",
+      "seller": "卖家",
+      "loading": "正在加载商品…",
+      "loadFailed": "无法加载此商品。",
+      "retry": "重试",
+      "viewSeller": "查看卖家主页"
+    }
+  },
   "errors": {
     "GENERIC": "出了点问题，请重试。",
     "LOGIN_REQUIRED": "请先登录。",

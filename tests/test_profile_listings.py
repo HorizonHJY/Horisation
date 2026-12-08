@@ -6,6 +6,10 @@ GET /api/market/user/<username> — the listings on a public profile page:
 - active/reserved come first (newest first), sold last (newest first);
 - sold rows lose their contact text for anyone but the seller; who a
   reserved item is held for is only shown to the seller and that buyer.
+
+GET /api/market/listings/<id> (the detail a profile card opens) applies the
+same sold-contact policy, so a guest cannot read from the detail what the
+list withheld.
 """
 import ast
 from datetime import datetime, timedelta, timezone
@@ -60,7 +64,8 @@ class ProfileListingsTest(unittest.TestCase):
                      user_manager=manager, market_db=db,
                      market_bp=Blueprint('test_market', __name__, url_prefix='/api/market'))
         _lift('auth_controller.py', ['login_optional'], scope)
-        _lift('market_controller.py', ['_redact_reserved_for', 'user_listings'], scope)
+        scope['_err'] = lambda code, msg, status=400: (jsonify({'ok': False, 'code': code, 'error': msg}), status)
+        _lift('market_controller.py', ['_redact_reserved_for', 'user_listings', 'get_listing'], scope)
         app = Flask(__name__)
         app.secret_key = 'test-only'
         app.register_blueprint(scope['market_bp'])
@@ -96,6 +101,27 @@ class ProfileListingsTest(unittest.TestCase):
         self.login('seller')
         by_id = {l['id']: l for l in self.rows()}
         self.assertEqual(by_id['sold_old']['contact'], 'wechat: seller')
+
+    def detail(self, listing_id):
+        r = self.client.get(f'/api/market/listings/{listing_id}?track=0')
+        self.assertEqual(r.status_code, 200)
+        return r.get_json()['listing']
+
+    def test_detail_hides_sold_contact_from_everyone_but_the_seller(self):
+        # Guest: sold contact withheld, active contact still shown.
+        self.assertEqual(self.detail('sold_new')['contact'], '')
+        self.assertEqual(self.detail('active_new')['contact'], 'wechat: seller')
+        self.login('other')
+        self.assertEqual(self.detail('sold_old')['contact'], '')
+        self.login('buyer')
+        self.assertEqual(self.detail('sold_old')['contact'], '')
+        self.login('seller')
+        self.assertEqual(self.detail('sold_old')['contact'], 'wechat: seller')
+        self.assertEqual(self.detail('sold_old')['status'], 'sold')
+
+    def test_detail_track_zero_does_not_count_a_view(self):
+        before = self.detail('active_new')['view_count']
+        self.assertEqual(self.detail('active_new')['view_count'], before)
 
     def test_reserved_for_is_redacted_except_for_seller_and_buyer(self):
         self.assertIsNone(next(l for l in self.rows() if l['id'] == 'reserved')['reserved_for'])   # guest

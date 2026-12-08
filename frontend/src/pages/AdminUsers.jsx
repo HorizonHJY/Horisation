@@ -64,6 +64,10 @@ export default function AdminUsers() {
   const [codesLoading, setCodesLoading] = useState(false)
   const [codeForm, setCodeForm]     = useState({ ...EMPTY_CODE_FORM, valid_from: todayStr(), valid_to: plusDaysStr(30) })
   const [creatingCode, setCreatingCode] = useState(false)
+  // Shown INSIDE the invite modal. The page flash sits behind the Bootstrap
+  // modal backdrop, so a server rejection (duplicate code, bad dates) used to
+  // look like the Create button did nothing.
+  const [codeErr, setCodeErr]       = useState(null)
 
   // Password reveal cache (horizon only): { username: password }
   const [revealed, setRevealed] = useState({})
@@ -84,23 +88,51 @@ export default function AdminUsers() {
 
   const loadCodes = () => {
     setCodesLoading(true)
-    api.get('/api/auth/invite-codes')
+    return api.get('/api/auth/invite-codes')
        .then(d => { if (d.ok) setCodes(d.codes) })
        .finally(() => setCodesLoading(false))
   }
 
+  // Close a Bootstrap modal by id through its JS instance (the way the
+  // backdrop and body class get cleaned up), falling back to the dismiss
+  // button when the bundle is not on window.
+  const hideBsModal = (id) => {
+    const el = document.getElementById(id)
+    if (!el) return
+    const Bs = window.bootstrap?.Modal
+    if (Bs?.getOrCreateInstance) { Bs.getOrCreateInstance(el).hide(); return }
+    el.querySelector('[data-bs-dismiss="modal"]')?.click()
+  }
+
+  const scrollToCodes = () =>
+    document.getElementById('invite-codes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+  const resetCodeForm = () => {
+    setCodeForm({ ...EMPTY_CODE_FORM, valid_from: todayStr(), valid_to: plusDaysStr(30) })
+    setCodeErr(null)
+  }
+
   const createCode = async (e) => {
     e.preventDefault()
+    // Validate here and say so inside the modal: the browser's own "required"
+    // bubble is easy to miss on a phone under a scrolled dialog.
+    const code = codeForm.code.trim()
+    if (!code) { setCodeErr('Enter a code.'); return }
+    if (!codeForm.valid_from || !codeForm.valid_to) { setCodeErr('Both dates are required.'); return }
+    if (codeForm.valid_to < codeForm.valid_from) { setCodeErr('Valid To must be on or after Valid From.'); return }
+    setCodeErr(null)
     setCreatingCode(true)
-    const d = await api.post('/api/auth/invite-codes', codeForm)
+    const d = await api.post('/api/auth/invite-codes', { ...codeForm, code })
     setCreatingCode(false)
     if (d.ok) {
+      hideBsModal('codeModal')
+      resetCodeForm()
       flash('Invite code created.')
-      setCodeForm({ ...EMPTY_CODE_FORM, valid_from: todayStr(), valid_to: plusDaysStr(30) })
-      document.getElementById('codeModal').querySelector('[data-bs-dismiss="modal"]').click()
-      loadCodes()
+      await loadCodes()
+      scrollToCodes()
     } else {
-      flash(d.error, 'danger')
+      // Keep the modal open so the message is read where the mistake was made.
+      setCodeErr(d.error || 'Could not create the invite code.')
     }
   }
 
@@ -259,11 +291,21 @@ export default function AdminUsers() {
 
   return (
     <>
-      <div className="d-flex justify-content-between align-items-center mb-4">
+      <div className="d-flex justify-content-between align-items-center mb-4 gap-2 flex-wrap">
         <h4 className="fw-bold mb-0">User Management</h4>
-        <button className="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createModal">
-          <i className="fas fa-plus me-1" />Add User
-        </button>
+        <div className="d-flex gap-2">
+          {/* The Invite Codes section sits under a long user table; this
+              link is how horizon gets there without scrolling past everyone. */}
+          {isHorizon && (
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={scrollToCodes}
+                    data-invite-quick-link>
+              <i className="fas fa-ticket-alt me-1" />Invite Codes
+            </button>
+          )}
+          <button className="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createModal">
+            <i className="fas fa-plus me-1" />Add User
+          </button>
+        </div>
       </div>
 
       {msg && (
@@ -494,12 +536,13 @@ export default function AdminUsers() {
 
       {/* ── Invite Codes Section (horizon only) ── */}
       {isHorizon && (
-        <div className="mt-5">
+        <div className="mt-5" id="invite-codes" style={{ scrollMarginTop: 72 }}>
           <div className="d-flex justify-content-between align-items-center mb-3">
             <h5 className="fw-bold mb-0">
               <i className="fas fa-ticket-alt me-2 text-primary" />Invite Codes
             </h5>
-            <button className="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#codeModal">
+            <button className="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#codeModal"
+                    onClick={() => setCodeErr(null)}>
               <i className="fas fa-plus me-1" />New Code
             </button>
           </div>
@@ -667,23 +710,35 @@ export default function AdminUsers() {
         </div>
       </div>
       {/* ── New Invite Code Modal ── */}
-      <div className="modal fade" id="codeModal" tabIndex="-1">
-        <div className="modal-dialog">
+      <div className="modal fade" id="codeModal" tabIndex="-1" aria-labelledby="codeModalTitle">
+        {/* Scrollable so the footer (Create) stays reachable on a phone when the
+            keyboard or the date pickers take the height. */}
+        <div className="modal-dialog modal-dialog-scrollable">
           <div className="modal-content">
-            <form onSubmit={createCode}>
+            <form onSubmit={createCode} noValidate>
               <div className="modal-header">
-                <h5 className="modal-title">New Invite Code</h5>
-                <button type="button" className="btn-close" data-bs-dismiss="modal" />
+                <h5 className="modal-title" id="codeModalTitle">New Invite Code</h5>
+                <button type="button" className="btn-close" data-bs-dismiss="modal" aria-label="Close" />
               </div>
               <div className="modal-body">
+                {codeErr && (
+                  <div className="alert alert-danger py-2 small mb-3" role="alert" data-code-error>
+                    {codeErr}
+                  </div>
+                )}
                 <div className="mb-3">
-                  <label className="form-label">Code</label>
+                  <label className="form-label" htmlFor="codeModalCode">Code</label>
                   <input
+                    id="codeModalCode"
                     type="text"
                     className="form-control"
                     placeholder="e.g. summer2025"
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
                     value={codeForm.code}
-                    onChange={e => setCodeForm(f => ({ ...f, code: e.target.value }))}
+                    onChange={e => { setCodeErr(null); setCodeForm(f => ({ ...f, code: e.target.value })) }}
+                    onBlur={e => setCodeForm(f => ({ ...f, code: e.target.value.trim() }))}
                     required
                   />
                 </div>
@@ -711,7 +766,7 @@ export default function AdminUsers() {
                 </div>
               </div>
               <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" className="btn btn-secondary" data-bs-dismiss="modal" onClick={resetCodeForm}>Cancel</button>
                 <button type="submit" className="btn btn-primary" disabled={creatingCode}>
                   {creatingCode ? <span className="spinner-border spinner-border-sm" /> : 'Create'}
                 </button>
