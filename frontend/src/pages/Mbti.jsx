@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
 import HandLoader from '../components/HandLoader'
+import { mbtiBadgeClass } from '../lib/mbti'
 
 /**
  * /mbti — the MBTI test. Bilingual: 中文 / English, toggled on the page and
@@ -50,7 +51,7 @@ function Intro({ existing, onStart, lang }) {
         <div className='mbti-existing'>
           <p className='small text-muted mb-1'>{t(lang, '你上次测试结果', 'Your last result')}</p>
           <div className='d-flex align-items-center gap-3'>
-            <div className='mbti-badge mbti-badge--lg'>{existing.type}</div>
+            <div className={'mbti-badge mbti-badge--lg ' + mbtiBadgeClass(existing.type)}>{existing.type}</div>
             <div>
               <strong>{lang === 'en' ? existing.type_card?.nick_en : existing.type_card?.nick}</strong>
               <div className='small text-muted'>{lang === 'en' ? existing.type_card?.tag_en : existing.type_card?.tag}</div>
@@ -160,7 +161,7 @@ function Result({ data, onRetake, lang }) {
     <section className='mbti-result'>
       <div className='mbti-result__head'>
         <img src={'/mbti/' + r.type.toLowerCase() + '.png'} alt={r.type} className='mbti-char' />
-        <div className='mbti-badge mbti-badge--xl'>{r.type}</div>
+        <div className={'mbti-badge mbti-badge--xl ' + mbtiBadgeClass(r.type)}>{r.type}</div>
         <div className='mbti-result__name'>
           <h2 className='mbti-h mb-0'>{en ? card?.nick_en : card?.nick}</h2>
           <div className='mbti-result__tag'>{en ? card?.tag_en : card?.tag}</div>
@@ -191,7 +192,7 @@ function Result({ data, onRetake, lang }) {
         <h4 className='mbti-sub'>{t(lang, '常见搭配', 'Common matches')}</h4>
         <div className='d-flex gap-2 flex-wrap'>
           {card?.match.map(type => (
-            <span key={type} className='mbti-badge mbti-badge--sm'>{type}</span>
+            <span key={type} className={'mbti-badge mbti-badge--sm ' + mbtiBadgeClass(type)}>{type}</span>
           ))}
         </div>
       </div>

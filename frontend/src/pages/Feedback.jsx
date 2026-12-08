@@ -4,6 +4,7 @@ import { api } from '../api'
 import { useAuth } from '../App'
 import ZodiacPill from '../components/ZodiacPill'
 import { useI18n, usePageTitle } from '../i18n'
+import { mbtiBadgeClass } from '../lib/mbti'
 
 /* Message Board.
    Every UI string comes from board.* / common.*. A message's text, the
@@ -170,7 +171,7 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
           <span className="fb-msg__name fw-semibold" style={{ fontSize: isReply ? '.88rem' : '1rem' }}>
             {m.display_name || m.username}
           </span>
-          {m.mbti_type && <span className="mbti-badge mbti-badge--sm" style={{ background: '#6d28d9' }}>{m.mbti_type}</span>}
+          {m.mbti_type && <span className={`mbti-badge mbti-badge--sm ${mbtiBadgeClass(m.mbti_type)}`}>{m.mbti_type}</span>}
           <ZodiacPill zodiac={m.zodiac} small />
         </div>
         <span className="text-muted" style={{ fontSize: '.75rem', flexShrink: 0 }}>

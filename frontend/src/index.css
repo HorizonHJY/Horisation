@@ -4492,6 +4492,21 @@ button.fr-chip:hover { filter: brightness(.96); }
 .mbti-badge--xl { font-size: 2.2rem; padding: 18px 26px; border-radius: 14px;
                   box-shadow: 0 6px 20px rgba(99, 102, 241, .25); }
 
+/* MBTI group colours — purple/green/blue/yellow come from the type, not
+   the surface. Mapping lives in src/lib/mbti.js so one place decides
+   which letters get which colour. */
+.mbti-badge--analyst  { background: linear-gradient(135deg, #6d28d9, #8b5cf6); color: #fff; }
+.mbti-badge--diplomat { background: linear-gradient(135deg, #059669, #10b981); color: #fff; }
+.mbti-badge--sentinel { background: linear-gradient(135deg, #1d4ed8, #3b82f6); color: #fff; }
+/* Yellow only reads cleanly with dark text. */
+.mbti-badge--explorer { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #1f2937; }
+.mbti-badge--xl.mbti-badge--analyst  { box-shadow: 0 6px 20px rgba(139, 92, 246, .3); }
+.mbti-badge--xl.mbti-badge--diplomat { box-shadow: 0 6px 20px rgba(16, 185, 129, .3); }
+.mbti-badge--xl.mbti-badge--sentinel { box-shadow: 0 6px 20px rgba(59, 130, 246, .3); }
+.mbti-badge--xl.mbti-badge--explorer { box-shadow: 0 6px 20px rgba(251, 191, 36, .35); }
+/* Default focus ring is white, which vanishes on yellow. */
+.mbti-badge--button.mbti-badge--explorer:focus-visible { outline-color: #111; }
+
 /* Intro */
 .mbti-intro { background: var(--bg-elevated, #fff); border: 1px solid var(--border, #e5e7eb);
               border-radius: 10px; padding: 24px; }
@@ -4565,6 +4580,10 @@ button.fr-chip:hover { filter: brightness(.96); }
   color: #fff; font-size: .62rem; font-weight: 700; letter-spacing: .04em;
   line-height: 1.3; margin-left: 4px; vertical-align: middle;
 }
+.mbti-chip--analyst  { background: linear-gradient(135deg, #6d28d9, #8b5cf6); color: #fff; }
+.mbti-chip--diplomat { background: linear-gradient(135deg, #059669, #10b981); color: #fff; }
+.mbti-chip--sentinel { background: linear-gradient(135deg, #1d4ed8, #3b82f6); color: #fff; }
+.mbti-chip--explorer { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #1f2937; }
 
 @media (max-width: 640px) {
   .mbti-two { grid-template-columns: 1fr; }

@@ -8,6 +8,7 @@ import { validatePassword } from '../utils'
 import Cat from '../components/CatArt'
 import PushToggle from '../components/PushToggle'
 import ZodiacPill from '../components/ZodiacPill'
+import { mbtiBadgeClass } from '../lib/mbti'
 import { currentAsset, latestAsset, buildIdOf, refreshApp } from '../components/UpdatePrompt'
 import './Profile.css'
 
@@ -625,7 +626,7 @@ export default function Profile() {
               {mbti && worn && (
                 <button
                   type='button'
-                  className='mbti-badge mbti-badge--sm mbti-badge--button'
+                  className={'mbti-badge mbti-badge--sm mbti-badge--button ' + mbtiBadgeClass(mbti.type)}
                   title={mbti.type_card?.nick ? `${mbti.type_card.nick} · click to remove` : 'Click to remove'}
                   aria-label={`Remove ${mbti.type} badge`}
                   aria-pressed='true'
@@ -696,7 +697,7 @@ export default function Profile() {
                           onClick={toggleWear}
                         >
                           <i className={'fas ' + (worn ? 'fa-check-square text-primary' : 'fa-square text-muted')} />
-                          <span className='mbti-badge mbti-badge--sm'>{mbti.type}</span>
+                          <span className={'mbti-badge mbti-badge--sm ' + mbtiBadgeClass(mbti.type)}>{mbti.type}</span>
                           <span className='fw-medium'>{mbti.type_card?.nick || mbti.type}</span>
                           <span className='badge-picker__state'>{savingWear ? 'Saving…' : worn ? 'Wearing' : 'Wear'}</span>
                         </button>
