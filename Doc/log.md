@@ -2665,3 +2665,9 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - `PRODUCT.md`、`CLAUDE.md` 写入长期规则，新增 `Doc/frontend-i18n-requirements.md` 验收清单：新页面/组件必须走 t()、双语言 390/1440 无刷新验证、CJK 棘轮、lint、error code。
 - CJK 预算：Home 1→0、PushPromptBanner 4→0；WeatherCard 无新增硬编码。
 - 验证：前端 46 项、build 通过；390/1440 中英截图；Sonnet 审查 PASS；P2（测试断言、天气英文）已修。
+
+## 2026-12-08 Community 子页全量双语
+- Sublets、FX、Tasks、Message Board、Friends、Groups 全部 UI 走字典；Friends 剩余 118 条裸英文全部接线，Groups 的成员/人数复数、日期、确认框完成。
+- 用户内容（消息、名字、群描述）保持原文；Friends/Groups/AddFriendButton 的 CJK 预算降为 0，bare-English lint 覆盖两页。
+- 验证：前端 50 项、build 通过；390/1440 zh/en 八张截图；语言切换无刷新；独立 Sonnet 审查 PASS，无 P1/P2。
+- 分支已合并 main（含 Home i18n、塔罗每日、Market 筛选），无 namespace 回归。
