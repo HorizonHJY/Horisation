@@ -54,9 +54,44 @@ class AppRelease(Base):
 
 
 def init_release_db() -> None:
-    """Create the table and seed the backfill rows exactly once per version."""
+    """Create the table, seed the backfill rows, then make sure the version
+    currently declared in release.json exists. The deploy hook normally writes
+    it first; this startup pass is the safety net when that hook is skipped."""
     Base.metadata.create_all(engine)
     _seed_backfill()
+    _ensure_current_release()
+
+
+def _ensure_current_release() -> None:
+    """Insert/refresh the release.json row on boot.
+
+    A deploy can succeed while `record_release.py` is skipped or fails; without
+    this the API would keep showing the previous version. The row is keyed by
+    version, so the deploy hook and boot path are idempotent together."""
+    path = os.path.join(BASE_DIR, 'release.json')
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return
+    version = (data.get('version') or '').strip()
+    if not version:
+        return
+    try:
+        released_at = _parse_iso(data.get('released_at'))
+    except Exception:
+        released_at = None
+    try:
+        record_release(
+            version=version,
+            git_sha=data.get('git_sha'),
+            summary_zh=data.get('summary_zh') or '',
+            summary_en=data.get('summary_en') or '',
+            released_at=released_at,
+            created_by='startup',
+        )
+    except Exception as exc:  # never take the app down for version history
+        print(f'[release] startup record failed: {exc}', flush=True)
 
 
 def _seed_backfill() -> None:
