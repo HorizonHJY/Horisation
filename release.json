@@ -1,8 +1,8 @@
 {
-  "version": "1.0.14",
-  "display": "1.0.14",
-  "git_sha": "3d6da00",
-  "released_at": "2026-12-08T23:37:49Z",
-  "summary_zh": "更新日志从首页移到 System → App Version，默认收起，点击展开查看历史；首页不再弹更新通知。",
-  "summary_en": "Moved release notes from Home into System → App Version as a collapsed history that expands on click; Home no longer shows an update notice."
+  "version": "1.0.15",
+  "display": "1.0.15",
+  "git_sha": "4cfccea",
+  "released_at": "2026-12-08T23:52:56Z",
+  "summary_zh": "System 页把版本卡移到顶部，更新日志更容易找到；默认收起，点击展开历史。",
+  "summary_en": "Moved the version card to the top of System Management so the release log is easy to find; collapsed by default, expands on click."
 }
