@@ -814,7 +814,8 @@ const en = {
       "sub": "A fresh pick every day",
       "shuffle": "Shuffle",
       "shuffleAria": "Shuffle the rotating picks",
-      "all": "All"
+      "all": "All",
+      "cardAria": "{title} — {price}"
     },
     "review": {
       "title": "Review {name}",
@@ -1227,11 +1228,65 @@ const en = {
     "emptyMine": "No listings yet — head to Market to post one!",
     "noSold": "Nothing sold yet.",
     "openListing": "Open listing: {title}",
+    "notFound": "User not found.",
+    "goBack": "Go back",
+    "editProfile": "Edit",
+    "copyLink": "Copy link",
+    "linkCopied": "Copied!",
+    "marketReviewsTitle": "Marketplace reviews",
+    "levelTitle": "Level {level}",
+    "nativeTitle": "Registered for over a year",
+    "ratingCount": "{count}",
+    "signInPrompt": "Sign in to contact {name} or write a review.",
+    "signIn": "Sign in",
+    "pet": {
+      "pettedToday": "Petted today",
+      "pettedTodayZh": "Petted today",
+      "petIt": "Pet it",
+      "petItZh": "Pet it",
+      "failed": "Could not pet it.",
+      "xpDelta": "+{delta} XP"
+    },
+    "contact": {
+      "title": "Contact",
+      "phone": "Phone",
+      "wechat": "WeChat",
+      "address": "Address",
+      "apartment": "Apartment",
+      "postalCode": "Postal code"
+    },
+    "tabs": {
+      "reviews": "Reviews",
+      "reviewsWithCount": "Reviews · {count}",
+      "wall": "Wall",
+      "wallWithCount": "Wall · {count}"
+    },
+    "reviews": {
+      "pendingHead": "Trades waiting for your review",
+      "rateCta": "Rate",
+      "empty": "No reviews yet.",
+      "summary": "Average {avg} · {count} total",
+      "hiddenHead": "Review submitted — waiting for the other side",
+      "hiddenHint": "visible once both reviewed or after 7 days"
+    },
+    "wall": {
+      "guest": "Sign in to leave a message.",
+      "mine": "This is your own wall — others can leave messages here.",
+      "placeholder": "Leave a message for {name}…",
+      "post": "Post",
+      "sending": "Sending…",
+      "empty": "No messages yet — be the first.",
+      "errEmpty": "Message cannot be empty.",
+      "errPost": "Could not post.",
+      "deleteAria": "Delete message"
+    },
     "detail": {
       "status": "Status",
       "forSale": "For sale",
       "reserved": "Reserved",
       "sold": "Sold",
+      "paused": "Paused",
+      "pausedHint": "The seller has taken this off the shelf for now; it may come back later.",
       "price": "Price",
       "originalPrice": "Original price",
       "category": "Category",

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useI18n } from '../i18n'
@@ -267,7 +267,9 @@ export default function DailyCard() {
  *  is only mounted when `open` is true, so starter chips, messages and the
  *  textarea stay out of the DOM until the reader asks for them. */
 function DailyChatDisclosure({ open, onToggle, label, countLine, toggleAria, busy = false, children }) {
-  const panelId = 'daily-chat-panel'
+  // useId so two DailyCards on the same screen cannot both own `#daily-chat-panel`
+  // (which would break aria-controls for the second disclosure).
+  const panelId = useId()
   const locked = open && busy
   return (
     <div className="daily-chat" style={{ marginTop: 14 }}>

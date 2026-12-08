@@ -813,7 +813,8 @@ const zh = {
       "sub": "每天换一批",
       "shuffle": "换一批",
       "shuffleAria": "换一批轮换商品",
-      "all": "全部"
+      "all": "全部",
+      "cardAria": "{title} — {price}"
     },
     "review": {
       "title": "给 {name} 评价",
@@ -1206,11 +1207,65 @@ const zh = {
     "emptyMine": "还没有商品，去集市发一件吧！",
     "noSold": "还没有售出记录。",
     "openListing": "查看商品：{title}",
+    "notFound": "用户不存在。",
+    "goBack": "返回",
+    "editProfile": "编辑",
+    "copyLink": "复制链接",
+    "linkCopied": "已复制！",
+    "marketReviewsTitle": "集市评价",
+    "levelTitle": "等级 {level}",
+    "nativeTitle": "注册满一年",
+    "ratingCount": "{count}条",
+    "signInPrompt": "登录后可联系 {name} 或发表评价。",
+    "signIn": "登录",
+    "pet": {
+      "pettedToday": "今天摸过了",
+      "pettedTodayZh": "今天摸过了",
+      "petIt": "摸一下",
+      "petItZh": "摸一下",
+      "failed": "无法摸摸它。",
+      "xpDelta": "+{delta} 经验"
+    },
+    "contact": {
+      "title": "联系方式",
+      "phone": "电话",
+      "wechat": "微信",
+      "address": "地址",
+      "apartment": "门牌号",
+      "postalCode": "邮编"
+    },
+    "tabs": {
+      "reviews": "评价",
+      "reviewsWithCount": "评价 · {count}",
+      "wall": "留言墙",
+      "wallWithCount": "留言墙 · {count}"
+    },
+    "reviews": {
+      "pendingHead": "有待评价的交易",
+      "rateCta": "去评价",
+      "empty": "暂无评价。",
+      "summary": "平均 {avg} · 共 {count} 条",
+      "hiddenHead": "评价已提交 — 等待对方评价",
+      "hiddenHint": "双方均评价或 7 天后公开"
+    },
+    "wall": {
+      "guest": "登录后可以留言。",
+      "mine": "这是你自己的留言墙，别人可以在这里给你留言。",
+      "placeholder": "给 {name} 留个言…",
+      "post": "留言",
+      "sending": "发送中…",
+      "empty": "还没人留言，成为第一个吧。",
+      "errEmpty": "内容不能为空。",
+      "errPost": "发送失败。",
+      "deleteAria": "删除留言"
+    },
     "detail": {
       "status": "状态",
       "forSale": "在售",
       "reserved": "已预留",
       "sold": "已售出",
+      "paused": "已下架",
+      "pausedHint": "卖家暂时下架了此商品，稍后或重新上架。",
       "price": "价格",
       "originalPrice": "原价",
       "category": "分类",

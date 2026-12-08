@@ -663,11 +663,13 @@ function ListingDetailModal({
   const standalone = useMemo(() => isStandalone(), [])
   const location = useLocation()
   const clickedRef = useRef(null)
+  // location.search is in the deps so a `?from=` that lands after the
+  // modal opens (navigate() + setDetailListing can commit in different
+  // ticks) still picks up the correct source. The per-listing guard below
+  // keeps this to one POST per listing even if the effect re-runs.
   useEffect(() => {
     if (!listing?.id || clickedRef.current === listing.id || clickedListings.current.has(listing.id)) return
     if (!['active', 'reserved'].includes(listing.status)) return
-    clickedRef.current = listing.id
-    clickedListings.current.add(listing.id)
     const params = new URLSearchParams(location.search)
     let source = params.get('from') || ''
     const whitelist = ['rail', 'category', 'search', 'profile', 'deep_link', 'other']
@@ -676,8 +678,10 @@ function ListingDetailModal({
       source = !params.has('from') && ref && !ref.startsWith(window.location.origin + '/market')
         ? 'deep_link' : 'other'
     }
+    clickedRef.current = listing.id
+    clickedListings.current.add(listing.id)
     api.post(`/api/market/listings/${listing.id}/click`, { source })
-  }, [listing?.id])
+  }, [listing?.id, location.search])   // eslint-disable-line react-hooks/exhaustive-deps
   const isMine     = listing.seller_username === currentUser
   const isSold     = listing.status === 'sold'
   const isReserved = listing.status === 'reserved'
