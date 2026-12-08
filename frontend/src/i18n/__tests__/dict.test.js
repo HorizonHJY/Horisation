@@ -182,6 +182,8 @@ const LINTED_FILES = [
   // PR-C: whole pages.
   'pages/MarketWanted.jsx',
   'pages/MarketMeetups.jsx',
+  // Community pages.
+  'pages/Sublets.jsx',
 ]
 const USER_FACING_ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'label']
 
@@ -397,6 +399,26 @@ test('PR-C plural keys and the wanted chat opener resolve in both languages', ()
   assert.ok(translate('en', 'market.wanted.chatOpener', { title }).includes(`"${title}"`))
   assert.ok(translate('zh', 'market.wanted.chatOpener', { title }).includes(`“${title}”`))
   assert.ok(!/[一-鿿]/.test(translate('en', 'market.wanted.chatOpener', { title: 'x' })))
+})
+
+// ── Community pages ──────────────────────────────────────────────────────────
+test('Sublets: layout and furnishing codes resolve in both languages, user text stays verbatim', () => {
+  for (const code of ['studio', '1b1b', '2b1b', '2b2b', '3b2b', '3b3b', '4b2b', 'other']) {
+    assert.ok(translate('en', `sublets.layout.${code}`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `sublets.layout.${code}`)))
+  }
+  for (const code of ['yes', 'no', 'partial']) {
+    assert.ok(translate('en', `sublets.furnished.${code}`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `sublets.furnished.${code}`)))
+  }
+  const name = 'Icon 公寓 3B'
+  assert.equal(translate('en', 'sublets.card.open', { name }), `Open sublet: ${name}`)
+  assert.ok(translate('zh', 'sublets.card.openTaken', { name }).includes(name))
+  assert.equal(translate('en', 'sublets.form.errImages', { max: 3 }), 'Up to 3 photos.')
+  assert.ok(translate('zh', 'sublets.form.errApartmentLong', { max: 80 }).includes('80'))
+  const src = readFileSync(resolve(SRC_DIR, 'pages/Sublets.jsx'), 'utf8')
+  assert.ok(!src.includes('fmtDateMed'), 'Sublet dates go through the language formatter')
+  assert.ok(!/zh:\s*'/.test(src), 'No inline Chinese labels on layout/furnishing codes')
 })
 
 test('Market counts pluralize from the raw number while displaying localized numbers', () => {

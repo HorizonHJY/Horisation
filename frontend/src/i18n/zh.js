@@ -88,6 +88,94 @@ const zh = {
   "fx": {
     "postAction": "发布换汇信息"
   },
+  "sublets": {
+    "title": "转租",
+    "subtitle": "短期转租：公寓名称、租金、起止日期、房型、区域、家具、描述。",
+    "tabs": {
+      "browse": "浏览",
+      "mine": "我的转租",
+      "post": "发布"
+    },
+    "layout": {
+      "studio": "开间",
+      "1b1b": "一室一卫",
+      "2b1b": "两室一卫",
+      "2b2b": "两室两卫",
+      "3b2b": "三室两卫",
+      "3b3b": "三室三卫",
+      "4b2b": "四室及以上",
+      "other": "其他"
+    },
+    "furnished": {
+      "yes": "带家具",
+      "no": "不带家具",
+      "partial": "部分家具"
+    },
+    "taken": "已转出",
+    "open": "可转",
+    "perMonth": "/月",
+    "dateRange": "{start} – {end}",
+    "card": {
+      "open": "查看转租：{name}",
+      "openTaken": "查看转租：{name}（已转出）"
+    },
+    "detail": {
+      "photoAlt": "{name} — 第 {index}/{total} 张照片",
+      "photos": "照片",
+      "showPhoto": "查看第 {index} 张照片",
+      "start": "开始日期",
+      "end": "结束日期",
+      "layout": "房型",
+      "area": "区域",
+      "furnished": "家具",
+      "status": "状态",
+      "contact": "联系方式：{contact}",
+      "markTaken": "标记已转出",
+      "reopen": "重新开放",
+      "useContact": "请使用上方联系方式联系发布者。",
+      "signInContact": "登录后联系"
+    },
+    "form": {
+      "apartment": "公寓名称",
+      "apartmentPlaceholder": "例如 Icon Chicago / 某某公寓",
+      "rent": "月租金额 ($)",
+      "rentPlaceholder": "1500",
+      "area": "区域",
+      "areaPlaceholder": "例如 Loop / 中城",
+      "start": "开始日期",
+      "end": "结束日期",
+      "layout": "房型",
+      "furnished": "家具",
+      "description": "描述",
+      "descPlaceholder": "户型、配套、楼层、是否离地铁等，任何潜在租客要知道的信息。",
+      "contact": "联系方式",
+      "contactHint": "（微信/电话，可选）",
+      "contactPlaceholder": "留一个方便联系的方式",
+      "photos": "图片",
+      "photosHint": "（最多 {max} 张）",
+      "uploaded": "已上传",
+      "removeImage": "移除第 {index} 张图片",
+      "errApartment": "请填写公寓名称。",
+      "errApartmentLong": "公寓名称不能超过 {max} 个字。",
+      "errRent": "请填写一个大于 0 的月租金额。",
+      "errStart": "请选择开始日期。",
+      "errEnd": "请选择结束日期。",
+      "errRange": "结束日期不能早于开始日期。",
+      "errImages": "最多上传 {max} 张图片。"
+    },
+    "loadFailed": "无法加载转租信息。",
+    "postFailed": "发布失败。",
+    "postingLabel": "正在发布转租…",
+    "savingLabel": "正在保存转租…",
+    "editTitle": "编辑转租",
+    "deleteTitle": "删除这条转租？",
+    "empty": {
+      "mine": "你还没有发布任何转租。",
+      "browse": "暂无可转的房源。",
+      "post": "发布转租",
+      "signInPost": "登录后发布"
+    }
+  },
   "common": {
     "close": "关闭",
     "cancel": "取消",

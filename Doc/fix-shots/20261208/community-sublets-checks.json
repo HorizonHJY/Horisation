@@ -1,0 +1,141 @@
+{
+  "checks": [
+    {
+      "lang": "zh",
+      "width": 390,
+      "scene": "browse",
+      "file": "community-sublets-browse-zh-390.png",
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "scene": "detail",
+      "file": "community-sublets-detail-zh-390.png",
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "scene": "post-errors",
+      "file": "community-sublets-post-errors-zh-390.png",
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "scene": "switch-to-en",
+      "changed": true,
+      "ok": true,
+      "patched": true,
+      "reloaded": false,
+      "navigations": 1
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "scene": "browse",
+      "file": "community-sublets-browse-zh-1440.png",
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "scene": "detail",
+      "file": "community-sublets-detail-zh-1440.png",
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "scene": "post-errors",
+      "file": "community-sublets-post-errors-zh-1440.png",
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "scene": "switch-to-en",
+      "changed": true,
+      "ok": true,
+      "patched": true,
+      "reloaded": false,
+      "navigations": 1
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "scene": "browse",
+      "file": "community-sublets-browse-en-390.png",
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "scene": "detail",
+      "file": "community-sublets-detail-en-390.png",
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "scene": "post-errors",
+      "file": "community-sublets-post-errors-en-390.png",
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "scene": "switch-to-zh",
+      "changed": true,
+      "ok": true,
+      "patched": true,
+      "reloaded": false,
+      "navigations": 1
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "scene": "browse",
+      "file": "community-sublets-browse-en-1440.png",
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "scene": "detail",
+      "file": "community-sublets-detail-en-1440.png",
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "scene": "post-errors",
+      "file": "community-sublets-post-errors-en-1440.png",
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "scene": "switch-to-zh",
+      "changed": true,
+      "ok": true,
+      "patched": true,
+      "reloaded": false,
+      "navigations": 1
+    }
+  ],
+  "problems": []
+}

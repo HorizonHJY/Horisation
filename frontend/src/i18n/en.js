@@ -87,6 +87,94 @@ const en = {
   "fx": {
     "postAction": "post an exchange listing"
   },
+  "sublets": {
+    "title": "Sublets",
+    "subtitle": "Short-term sublets: apartment, rent, dates, layout, area, furnishing and a description.",
+    "tabs": {
+      "browse": "Browse",
+      "mine": "My Sublets",
+      "post": "Post"
+    },
+    "layout": {
+      "studio": "Studio",
+      "1b1b": "1 Bed 1 Bath",
+      "2b1b": "2 Bed 1 Bath",
+      "2b2b": "2 Bed 2 Bath",
+      "3b2b": "3 Bed 2 Bath",
+      "3b3b": "3 Bed 3 Bath",
+      "4b2b": "4+ Bed",
+      "other": "Other"
+    },
+    "furnished": {
+      "yes": "Furnished",
+      "no": "Unfurnished",
+      "partial": "Partly furnished"
+    },
+    "taken": "Taken",
+    "open": "Available",
+    "perMonth": "/mo",
+    "dateRange": "{start} – {end}",
+    "card": {
+      "open": "Open sublet: {name}",
+      "openTaken": "Open sublet: {name} — taken"
+    },
+    "detail": {
+      "photoAlt": "{name} — photo {index} of {total}",
+      "photos": "Photos",
+      "showPhoto": "Show photo {index}",
+      "start": "Start date",
+      "end": "End date",
+      "layout": "Layout",
+      "area": "Area",
+      "furnished": "Furnishing",
+      "status": "Status",
+      "contact": "Contact: {contact}",
+      "markTaken": "Mark as taken",
+      "reopen": "Reopen",
+      "useContact": "Use the contact above to reach the poster.",
+      "signInContact": "Sign in to contact"
+    },
+    "form": {
+      "apartment": "Apartment",
+      "apartmentPlaceholder": "e.g. Icon Chicago",
+      "rent": "Monthly rent ($)",
+      "rentPlaceholder": "1500",
+      "area": "Area",
+      "areaPlaceholder": "e.g. Loop / Midtown",
+      "start": "Start date",
+      "end": "End date",
+      "layout": "Layout",
+      "furnished": "Furnishing",
+      "description": "Description",
+      "descPlaceholder": "Layout, amenities, floor, distance to transit — anything a tenant should know.",
+      "contact": "Contact",
+      "contactHint": "(WeChat / phone, optional)",
+      "contactPlaceholder": "Leave an easy way to reach you",
+      "photos": "Photos",
+      "photosHint": "(up to {max})",
+      "uploaded": "Uploaded",
+      "removeImage": "Remove image {index}",
+      "errApartment": "Enter the apartment name.",
+      "errApartmentLong": "The apartment name must be at most {max} characters.",
+      "errRent": "Enter a monthly rent greater than 0.",
+      "errStart": "Pick a start date.",
+      "errEnd": "Pick an end date.",
+      "errRange": "The end date cannot be before the start date.",
+      "errImages": "Up to {max} photos."
+    },
+    "loadFailed": "Could not load sublets.",
+    "postFailed": "Could not post the sublet.",
+    "postingLabel": "Posting sublet…",
+    "savingLabel": "Saving sublet…",
+    "editTitle": "Edit sublet",
+    "deleteTitle": "Delete this sublet?",
+    "empty": {
+      "mine": "You haven't posted any sublets yet.",
+      "browse": "No sublets available right now.",
+      "post": "Post a sublet",
+      "signInPost": "Sign in to post"
+    }
+  },
   "common": {
     "close": "Close",
     "cancel": "Cancel",
