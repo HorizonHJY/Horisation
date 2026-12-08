@@ -2698,3 +2698,10 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - CSS 增加 `mbti-badge--*` 与 `mbti-chip--*` 修饰符；黄色用深色文字，XL 阴影/focus 按组处理。
 - 全部使用点接入 helper：MBTI 结果/已有/匹配、Profile worn+picker、UserProfile、Friends PeerMbtiChip、Feedback（移除硬编码紫色）。
 - 验证：前端 54 项（含 16 型映射测试）、build 通过；Sonnet 审查 PASS，无 P1/P2；静态截图待 live 补验。
+
+## 2026-12-08 版本历史系统
+- 版本格式 `1.0.XX`（两位 patch）；当前 1.0.10，回填 1.0.01–1.0.09，下一步 1.0.11。
+- 新增 `release.json`、`app_releases` 表、`GET /api/version` 与 `/api/version/history`；System 页面显示当前版本 + 双语历史。
+- `scripts/deploy.sh` 在服务成功启动后调用 `record_release.py` 写库；失败部署不记录；`scripts/release.mjs` 负责 bump 与写摘要，流程写入 `Doc/dev_workflow.md`。
+- 回填 9 条均来自 `Doc/log.md`；无真实 SHA 的历史条目不再展示占位哈希；1.0.99 会 rollover 到 1.1.00。
+- 验证：后端 8 项、前端 58 项、build 通过；Sonnet 审查 PASS（2 个 P2 已修）。
