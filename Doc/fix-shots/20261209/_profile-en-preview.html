@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="{{LANG_PLACEHOLDER}}">
+<head>
+<meta charset="utf-8">
+<title>Profile EN i18n preview — {{LANG_PLACEHOLDER}}</title>
+<style>
+:root {
+  --bg: #f7f5f0;
+  --bg-surface: #ffffff;
+  --bg-subtle: #efeae0;
+  --text-primary: #1a1a1a;
+  --text-secondary: #555555;
+  --text-muted: #666666;
+  --border-soft: rgba(26, 26, 26, 0.06);
+  --border-medium: rgba(26, 26, 26, 0.12);
+  --accent: #6b9cdb;
+  --accent-soft: rgba(107, 156, 219, 0.10);
+  --accent-text: #4373b3;
+  --accent-solid: #4373b3;
+  --success: #1e7e3c;
+  --badge-warn-bg: #fdf0dd;
+  --badge-warn-fg: #8a5200;
+  --font-display: 'Playfair Display', 'Noto Serif SC', Georgia, serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Serif SC', sans-serif;
+  --font-serif-cn: 'Noto Serif SC', 'Playfair Display', serif;
+}
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text-primary); font-family: var(--font-body); }
+.wrap { padding: 24px; display: flex; flex-direction: column; gap: 16px; max-width: 980px; }
+.card { background: var(--bg-surface); border-radius: 16px; padding: 24px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.avatar { width: 80px; height: 80px; border-radius: 50%; background: #6b9cdb; color: #fff;
+  display: grid; place-items: center; font-size: 2rem; font-weight: 700; }
+.name { font-size: 1.1rem; font-weight: 700; margin: 0; }
+.name-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.xp-level {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 24px; padding: 0 9px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--text-primary);
+  font-family: var(--font-body); font-size: .72rem; font-weight: 500;
+  line-height: 1; white-space: nowrap;
+}
+.xp-level__lv { font-weight: 700; letter-spacing: .02em; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.xp-native {
+  display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
+  background: var(--badge-warn-bg); color: var(--badge-warn-fg);
+  font-family: var(--font-serif-cn); font-size: .74rem; font-weight: 600; white-space: nowrap;
+}
+.mbti-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 22px; padding: 0 9px; border-radius: 999px;
+  background: #ece6f5; color: #553a84;
+  font-size: .72rem; font-weight: 600;
+}
+.xp-card { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-soft); }
+.xp-card__row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  font-size: .84rem; color: var(--text-muted);
+}
+.xp-card__total { font-family: var(--font-display); font-weight: 700; color: var(--text-primary); }
+.xp-bar {
+  position: relative; height: 8px; margin: 8px 0 6px; border-radius: 999px;
+  background: var(--bg-subtle); overflow: hidden;
+}
+.xp-bar__fill {
+  position: absolute; inset: 0 auto 0 0; border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--accent-solid));
+}
+.xp-card__hint { font-size: .82rem; color: var(--text-secondary); font-family: var(--font-serif-cn); }
+.xp-card__hint strong { color: var(--text-primary); font-weight: 600; }
+.pet-card { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px;
+  border: 1px solid var(--border-medium); border-radius: 12px; text-decoration: none; color: inherit; }
+.pet-card__name { font-weight: 600; }
+.pet-card__line { color: var(--text-muted); font-size: .85rem; margin-left: 10px; }
+.label { font-size: .78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; margin: 12px 0 4px; }
+.sample + .sample { margin-top: 20px; border-top: 1px dashed var(--border-medium); padding-top: 20px; }
+h2 { font-size: 1rem; margin: 0 0 10px; color: var(--text-secondary); }
+.sub { font-size: .8rem; color: var(--text-muted); margin-top: -6px; margin-bottom: 14px; }
+.bio-input { width: 100%; padding: 8px 12px; border: 1px solid var(--border-medium); border-radius: 8px; font-family: inherit; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2>Profile — {{LANG_PLACEHOLDER}}</h2>
+  <div class="sub">{{BODY_SUB}}</div>
+
+  <div class="card">
+    <div class="sample">
+      <div class="label">Mid-level (gap)</div>
+      <div class="header">
+        <div class="avatar">H</div>
+        <div style="flex:1 1 auto;">
+          <div class="name-line">
+            <h3 class="name">Horizon</h3>
+            <span class="xp-level" title="{{LEVEL_TITLE_MID}}"><span class="xp-level__lv">Lv.3</span>{{LEVEL_NAME_MID}}</span>
+            <span class="xp-native" title="{{NATIVE_TITLE}}">{{NATIVE_TAG}}</span>
+            <span class="mbti-badge">INTJ</span>
+          </div>
+        </div>
+      </div>
+      <div class="xp-card">
+        <div class="xp-card__row">
+          <span><span class="xp-card__total">1,240</span> {{SUFFIX}}</span>
+          <span>{{NEXT_LINE}}</span>
+        </div>
+        <div class="xp-bar" role="progressbar" aria-label="{{DIST_ARIA}}"><div class="xp-bar__fill" style="width:62%"></div></div>
+        <div class="xp-card__hint">{{GAP_PREFIX}}<strong>760</strong>{{GAP_SUFFIX}} · {{STREAK_HINT}}</div>
+      </div>
+      <a class="pet-card" href="#">
+        <span>🐱</span>
+        <span class="pet-card__name">Adopt a cat</span>
+        <span class="pet-card__line">{{PET_HINT}}</span>
+      </a>
+    </div>
+
+    <div class="sample">
+      <div class="label">Max level</div>
+      <div class="header">
+        <div class="avatar">H</div>
+        <div style="flex:1 1 auto;">
+          <div class="name-line">
+            <h3 class="name">Horizon</h3>
+            <span class="xp-level" title="{{LEVEL_TITLE_MAX}}"><span class="xp-level__lv">Lv.9</span>{{LEVEL_NAME_MAX}}</span>
+            <span class="xp-native" title="{{NATIVE_TITLE}}">{{NATIVE_TAG}}</span>
+          </div>
+        </div>
+      </div>
+      <div class="xp-card">
+        <div class="xp-card__row">
+          <span><span class="xp-card__total">99,999</span> {{SUFFIX}}</span>
+          <span>{{MAX_LEVEL_TEXT}}</span>
+        </div>
+        <div class="xp-bar" role="progressbar" aria-label="{{MAX_LEVEL_TEXT}}"><div class="xp-bar__fill" style="width:100%; background: var(--success);"></div></div>
+        <div class="xp-card__hint">{{MAX_HINT}}</div>
+      </div>
+    </div>
+
+    <div class="sample">
+      <div class="label">Bio placeholder</div>
+      <input class="bio-input" placeholder="{{BIO_PLACEHOLDER}}" />
+    </div>
+  </div>
+</div>
+</body>
+</html>

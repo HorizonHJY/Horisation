@@ -1224,7 +1224,22 @@ const zh = {
       "petIt": "摸一下",
       "petItZh": "摸一下",
       "failed": "无法摸摸它。",
-      "xpDelta": "+{delta} 经验"
+      "xpDelta": "+{delta} 经验",
+      "adoptHint": "领养一只电子猫，每天喲一喲"
+    },
+    "account": {
+      "bioPlaceholder": "写一句话介绍自己"
+    },
+    "xp": {
+      "suffix": "经验",
+      "title": "{xp} 经验",
+      "maxLevel": "已满级",
+      "nextLevel": "下一级 · {name} · {xp}",
+      "distanceAria": "距离 {name} 还差 {gap} 经验",
+      "maxHint": "已满级 · 村里最高的称号了",
+      "gapHintPrefix": "距离下一级还差 ",
+      "gapHintSuffix": " 经验",
+      "streak": "🔥 连续签到 {n} 天"
     },
     "contact": {
       "title": "联系方式",

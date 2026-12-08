@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
+import { useI18n } from '../i18n'
 import { validatePassword } from '../utils'
 import Cat from '../components/CatArt'
 import PushToggle from '../components/PushToggle'
@@ -55,31 +56,42 @@ const AVATAR_PRESETS = [
   { id: 'star',  label: 'Star' },
 ]
 
-/** The level bar under the profile header: total, a bar, and the gap to the
- *  next title. 满级 just says so — there is no bar to fill. */
+function pickLevelName(xp, lang, which = 'current') {
+  const en = which === 'next' ? xp.next_level_name_en : xp.level_name_en
+  const zh = which === 'next' ? xp.next_level_name    : xp.level_name
+  return lang === 'en' ? (en || zh || '') : (zh || en || '')
+}
+
+/** The level bar under the profile header: total XP, a bar, and the gap to
+ *  the next title. At max level the bar is full and there is no gap line. */
 function XpProgress({ xp }) {
+  const { t, lang, fmt } = useI18n()
   const full = xp.next_xp == null
   const pct  = Math.round((full ? 1 : xp.progress) * 100)
   const gap  = full ? 0 : Math.max(0, xp.next_xp - xp.xp)
+  const nextName = pickLevelName(xp, lang, 'next')
+  const xpNum  = fmt.number(xp.xp)
+  const gapNum = fmt.number(gap)
+  const nextXpNum = full ? '' : fmt.number(xp.next_xp)
   return (
     <div className='xp-card'>
       <div className='xp-card__row'>
-        <span><span className='xp-card__total'>{xp.xp}</span> 经验</span>
-        <span>{full ? '已满级' : `下一级 · ${xp.next_level_name} · ${xp.next_xp}`}</span>
+        <span><span className='xp-card__total'>{xpNum}</span> {t('profile.xp.suffix')}</span>
+        <span>{full ? t('profile.xp.maxLevel') : t('profile.xp.nextLevel', { name: nextName, xp: nextXpNum })}</span>
       </div>
       <div
         className={'xp-bar' + (full ? ' xp-bar--full' : '')}
         role='progressbar'
         aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
-        aria-label={full ? '已满级' : `距离 ${xp.next_level_name} 还差 ${gap} 经验`}
+        aria-label={full ? t('profile.xp.maxLevel') : t('profile.xp.distanceAria', { name: nextName, gap: gapNum })}
       >
         <div className='xp-bar__fill' style={{ width: `${pct}%` }} />
       </div>
       <div className='xp-card__hint'>
         {full
-          ? <>已满级 · 村里最高的称号了</>
-          : <>距离下一级还差 <strong>{gap}</strong> 经验</>}
-        {xp.streak_days > 0 && <> · 🔥 连续签到 {xp.streak_days} 天</>}
+          ? <>{t('profile.xp.maxHint')}</>
+          : <>{t('profile.xp.gapHintPrefix')}<strong>{gapNum}</strong>{t('profile.xp.gapHintSuffix')}</>}
+        {xp.streak_days > 0 && <> · {t('profile.xp.streak', { count: xp.streak_days, n: fmt.number(xp.streak_days) })}</>}
       </div>
     </div>
   )
@@ -88,13 +100,14 @@ function XpProgress({ xp }) {
 /** The cat on My Profile: a small card that opens /pet. Without a cat it is
  *  the invitation to adopt one. */
 function PetCard({ pet }) {
+  const { t } = useI18n()
   if (!pet) {
     return (
       <Link to='/pet' className='pet-card pet-card--empty'>
         <span className='pet-card__art'><Cat breed='orange' stage='kitten' size={56} title='A kitten' /></span>
         <span className='pet-card__body'>
           <span className='pet-card__name'>Adopt a cat</span>
-          <span className='pet-card__line'>领养一只电子猫，每天喲一喲</span>
+          <span className='pet-card__line'>{t('profile.pet.adoptHint')}</span>
         </span>
         <i className='fas fa-chevron-right pet-card__chev' aria-hidden='true' />
       </Link>
@@ -180,6 +193,7 @@ const ROLE_COLORS = {
 export default function Profile() {
   const { withLoading } = useLoading()
   const { user, login, logout } = useAuth()
+  const { t, lang, fmt } = useI18n()
 
   // Account is the first tab; the Friends page links here with #contact.
   const [tab, setTab] = useState(() =>
@@ -599,12 +613,12 @@ export default function Profile() {
             <div className='d-flex align-items-center gap-2 flex-wrap mb-1'>
               <h5 className='fw-bold mb-0'>{user.display_name}</h5>
               {xp && (
-                <span className='xp-level' title={`${xp.xp} 经验`}>
-                  <span className='xp-level__lv'>Lv.{xp.level}</span>{xp.level_name}
+                <span className='xp-level' title={t('profile.xp.title', { xp: fmt.number(xp.xp) })}>
+                  <span className='xp-level__lv'>Lv.{xp.level}</span>{pickLevelName(xp, lang, 'current')}
                 </span>
               )}
               {xp?.hidden_tag && (
-                <span className='xp-native' title='注册满一年'>{xp.hidden_tag}</span>
+                <span className='xp-native' title={t('profile.nativeTitle')}>{xp.hidden_tag}</span>
               )}
             </div>
             <div className='d-flex align-items-center gap-2 flex-wrap'>
@@ -837,7 +851,7 @@ export default function Profile() {
                   className='form-control'
                   rows={2}
                   maxLength={120}
-                  placeholder='写一句话介绍自己'
+                  placeholder={t('profile.account.bioPlaceholder')}
                   value={nameForm.bio}
                   onChange={e => setNameForm(f => ({ ...f, bio: e.target.value }))}
                 />
