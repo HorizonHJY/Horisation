@@ -2685,3 +2685,10 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - Groups v2：Discover/My groups/Create 三页签，群卡含封面/分类/简介/成员/可见性/加入方式；建群含封面、简介、招募、分类、join_policy、max_members；群房间含成员、申请审批、踢人、编辑、归档、退出、聊天轮询。API 路径/字段与后端一致，无后端改动。
 - 验证：前端 50 项、build 通过；两组 Sonnet 审查 PASS；Groups 12 张静态截图（live 待部署后验）。
 - P2 记录：Groups 单条消息删除入口未做（旧版也没有）、封面类型客户端仅 JPG/PNG 而服务端还收 GIF/WebP、建群后封面上传失败会留下无封面群（需提示）、静态截图不能替代 live 布局验收。
+
+## 2026-12-08 Groups 预设分类与仅显示 display name
+- 群分类固定为 10 个 slug（运动健身/学习交流/音乐艺术/美食/旅行户外/科技游戏/职业发展/同城生活/健康生活/其他），后端校验只收 slug，`/api/groups/categories` 返回双语标签；旧自由文本在启动迁移中归一为 `other`，不删行、幂等、记录日志。
+- 群前端改为下拉选择与双语标签；lobby 分类筛选同步。
+- 群主/成员/申请人/消息发送者全部只渲染 display name，空值回退「成员/Member」；内部操作仍用 username，界面/aria/title 不露账号。
+- Archive 文案改为「隐藏群，成员和消息保留，非删除」；归档逻辑仍只写 `archived_at`。
+- 验证：群后端 44 项、前端 50 项、build 通过；Sonnet 审查 PASS；静态截图待 live 补验。
