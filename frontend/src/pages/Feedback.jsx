@@ -173,10 +173,11 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
           </span>
           {m.mbti_type && <span className={`mbti-badge mbti-badge--sm ${mbtiBadgeClass(m.mbti_type)}`}>{m.mbti_type}</span>}
           <ZodiacPill zodiac={m.zodiac} small />
+          {/* margin-left:auto right-aligns the date; it wraps before the badges do. */}
+          <span className="text-muted" style={{ fontSize: '.75rem', marginLeft: 'auto', flexShrink: 0 }}>
+            {timeAgo(m.created_at, fmt)}
+          </span>
         </div>
-        <span className="text-muted" style={{ fontSize: '.75rem', flexShrink: 0 }}>
-          {timeAgo(m.created_at, fmt)}
-        </span>
       </div>
 
       <p className="mb-1 ms-1" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6, fontSize: isReply ? '.9rem' : '1rem' }}>

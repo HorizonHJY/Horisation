@@ -1,5 +1,11 @@
 # Horisation — Development Log
 
+## 2026-12-08 — 留言板星座 badge 错行修复
+
+- **为什么**：390px 下作者行的日期是不可收缩的右侧 sibling，作者 meta 只剩约 99px，星座 pill 被挤到名字下一行。
+- **改动**：日期移入作者 meta 的 flex 行，用 `margin-left:auto` 右对齐；空间不足时只让日期换行，名字/MBTI/星座保持同一行。1440 布局不变。
+- **测试 / 审查**：前端 59 项、build 通过；Sonnet review **PASS WITH P2**，已修注释长度和未使用 class。
+
 ## 2026-12-08 — db_audit.py 加固：修 CTE DML 旁路 / WAL 快照 / 复合 FK 覆盖
 
 - **为什么**：两轮独立 review 发现 `scripts/db_audit.py` 的 `--explain` 仍有 P1 旁路（`WITH x AS (SELECT 1) DELETE FROM t` 因只看前缀正则而被接受），以及 `.backup` 快照保留 WAL 期刊模式时在 Python 3.9 / SQLite 3.51 下 `mode=ro` 会报 `unable to open database file`；P2 复合 FK 的覆盖检查只看单列前缀，会把分散的单列索引误判为覆盖。审计工具是 db 评审的证据链，这些洞必须堵。
