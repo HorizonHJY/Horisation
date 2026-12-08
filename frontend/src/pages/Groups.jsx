@@ -9,6 +9,7 @@ import './Groups.css'
 
 const VISIBILITY_CODES = ['public', 'private']
 const POLICY_CODES = ['open', 'request', 'invite']
+const DEFAULT_CATEGORY = 'other'
 const MAX_COVER_MB = 5
 const MAX_COVER_BYTES = MAX_COVER_MB * 1024 * 1024
 const MESSAGE_POLL_MS = 3000
@@ -70,6 +71,17 @@ function policyLabel(t, code) {
   return t(`groups.policy.${POLICY_CODES.includes(code) ? code : 'request'}`)
 }
 
+function categoryLabel(categories, slug, lang) {
+  const found = categories.find(c => c.slug === slug)
+  if (!found) return null
+  return (lang === 'zh' && found.label_zh) || found.label
+}
+
+function displayNameOr(name, fallback) {
+  const text = typeof name === 'string' ? name.trim() : ''
+  return text || fallback
+}
+
 function MemberCountBadge({ g, t, fmt }) {
   const count = g.member_count ?? 0
   if (g.max_members) {
@@ -84,10 +96,11 @@ function errText(d, t, fallbackKey) {
 }
 
 // ── Group card for lobby and mine ───────────────────────────────────────────
-function GroupCard({ g, onOpen }) {
-  const { t, fmt } = useI18n()
+function GroupCard({ g, categories = [], onOpen }) {
+  const { t, fmt, lang } = useI18n()
   const cover = g.cover_url
   const status = g.my_status
+  const catLabel = categoryLabel(categories, g.category, lang) || t('groups.card.noCategory')
   return (
     <button type="button" className="gr-card" onClick={() => onOpen(g)}
             aria-label={t('groups.card.openAria', { name: g.name })}>
@@ -103,7 +116,7 @@ function GroupCard({ g, onOpen }) {
       <span className="gr-card__body">
         <span className="gr-card__title" title={g.name}>{g.name}</span>
         <span className="gr-card__cat">
-          <i className="fas fa-tag" aria-hidden="true" /> {g.category || t('groups.card.noCategory')}
+          <i className="fas fa-tag" aria-hidden="true" /> {catLabel}
         </span>
         <span className="gr-card__desc">{g.description || t('groups.card.noDescription')}</span>
         <span className="gr-card__meta">
@@ -119,12 +132,14 @@ function GroupCard({ g, onOpen }) {
 }
 
 // ── Create / edit form ──────────────────────────────────────────────────────
-function GroupForm({ initial, suggestions = [], busy, submitLabel, savingLabel, onSubmit, onCancel }) {
-  const { t } = useI18n()
+function GroupForm({ initial, categories = [], busy, submitLabel, savingLabel, onSubmit, onCancel }) {
+  const { t, lang } = useI18n()
+  const initialCategory = categories.some(c => c.slug === initial?.category)
+    ? initial.category : (initial?.category ? DEFAULT_CATEGORY : (categories[0]?.slug || DEFAULT_CATEGORY))
   const [f, setF] = useState(() => ({
     name:        initial?.name        || '',
     description: initial?.description || '',
-    category:    initial?.category    || '',
+    category:    initialCategory,
     recruit:     initial?.recruit     || '',
     visibility:  initial?.visibility  || 'public',
     join_policy: initial?.join_policy || 'request',
@@ -183,7 +198,7 @@ function GroupForm({ initial, suggestions = [], busy, submitLabel, savingLabel, 
       fields: {
         name,
         description: f.description.trim(),
-        category:    f.category.trim(),
+        category:    f.category,
         recruit:     f.recruit.trim(),
         visibility:  f.visibility,
         join_policy: f.join_policy,
@@ -208,15 +223,14 @@ function GroupForm({ initial, suggestions = [], busy, submitLabel, savingLabel, 
 
       <div className="gr-form__row">
         <label className="gr-form__label" htmlFor="gr-category">{t('groups.form.category')}</label>
-        <input id="gr-category" className="form-control" maxLength={40}
-               value={f.category} onChange={set('category')}
-               list="gr-category-suggestions"
-               placeholder={t('groups.form.categoryPlaceholder')} />
-        {suggestions.length > 0 && (
-          <datalist id="gr-category-suggestions">
-            {suggestions.map(c => <option key={c} value={c} />)}
-          </datalist>
-        )}
+        <select id="gr-category" className="form-select"
+                value={f.category} onChange={set('category')}>
+          {categories.map(c => (
+            <option key={c.slug} value={c.slug}>
+              {(lang === 'zh' && c.label_zh) || c.label}
+            </option>
+          ))}
+        </select>
         <small className="gr-form__hint">{t('groups.form.categoryHint')}</small>
       </div>
 
@@ -372,8 +386,8 @@ function JoinPanel({ group, onJoined, onRequested, onError }) {
 }
 
 // ── Group room (detail + chat) ──────────────────────────────────────────────
-function GroupRoom({ group, me, onBack, onChanged, showToast }) {
-  const { t, fmt } = useI18n()
+function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast }) {
+  const { t, fmt, lang } = useI18n()
   const { withLoading } = useLoading()
   const [detail, setDetail] = useState(group)
   const [messages, setMessages] = useState([])
@@ -512,11 +526,15 @@ function GroupRoom({ group, me, onBack, onChanged, showToast }) {
           <div className="gr-room__badges">
             <span className={`gr-pill gr-pill--${detail.visibility}`}>{visibilityLabel(t, detail.visibility)}</span>
             <span className={`gr-pill gr-pill--${detail.join_policy}`}>{policyLabel(t, detail.join_policy)}</span>
-            {detail.category && <span className="gr-pill"><i className="fas fa-tag" aria-hidden="true" /> {detail.category}</span>}
+            {detail.category && (
+              <span className="gr-pill"><i className="fas fa-tag" aria-hidden="true" />
+                {' '}{categoryLabel(categories, detail.category, lang) || t('groups.card.noCategory')}
+              </span>
+            )}
           </div>
           <h2 className="gr-room__title">{detail.name}</h2>
           <div className="gr-room__owner">
-            <span>{t('groups.room.ownerLabel')}: {detail.owner}</span>
+            <span>{t('groups.room.ownerLabel')}: {displayNameOr(detail.owner_display, t('groups.neutralLabel'))}</span>
             <span>·</span>
             <button type="button" className="btn btn-link gr-room__members-btn" onClick={() => setShowMembers(true)}>
               <MemberCountBadge g={detail} t={t} fmt={fmt} />
@@ -585,13 +603,16 @@ function GroupRoom({ group, me, onBack, onChanged, showToast }) {
       {isMember && (
         <section className="gr-chat">
           <div className="gr-chat__members">
-            {(detail.members || []).slice(0, 12).map(m => (
-              <span key={m.username} className="gr-member-chip">
-                <Avatar display={m.display_name || m.username} avatar={m.avatar_url} size={20} />
-                <span className="gr-member-chip__name">{m.display_name || m.username}</span>
-                {m.role === 'owner' && <span className="gr-member-chip__crown" aria-hidden="true">👑</span>}
-              </span>
-            ))}
+            {(detail.members || []).slice(0, 12).map(m => {
+              const name = displayNameOr(m.display_name, t('groups.neutralLabel'))
+              return (
+                <span key={m.username} className="gr-member-chip">
+                  <Avatar display={name} avatar={m.avatar_url} size={20} />
+                  <span className="gr-member-chip__name">{name}</span>
+                  {m.role === 'owner' && <span className="gr-member-chip__crown" aria-hidden="true">👑</span>}
+                </span>
+              )
+            })}
             {(detail.members || []).length > 12 && (
               <button type="button" className="btn btn-link btn-sm" onClick={() => setShowMembers(true)}>
                 {t('groups.room.viewMembers')}
@@ -607,17 +628,18 @@ function GroupRoom({ group, me, onBack, onChanged, showToast }) {
               const isMe = me && m.sender === me
               const showDate = !prev || dateLabel(prev.created_at, t, fmt) !== dateLabel(m.created_at, t, fmt)
               const showHeader = !prev || prev.sender !== m.sender
+              const senderLabel = displayNameOr(m.sender_display, t('groups.neutralLabel'))
               return (
                 <div key={m.id}>
                   {showDate && <div className="gr-date">{dateLabel(m.created_at, t, fmt)}</div>}
                   <div className={`gr-msg${isMe ? ' gr-msg--mine' : ''}`}>
                     {!isMe && showHeader && (
                       <div className="gr-msg__avatar">
-                        <Avatar display={m.sender_display || m.sender} avatar={m.sender_avatar} size={34} />
+                        <Avatar display={senderLabel} avatar={m.sender_avatar} size={34} />
                       </div>
                     )}
                     <div className="gr-msg__body">
-                      {!isMe && showHeader && <div className="gr-msg__sender">{m.sender_display || m.sender}</div>}
+                      {!isMe && showHeader && <div className="gr-msg__sender">{senderLabel}</div>}
                       <div className="gr-msg__bubble">{m.content}</div>
                     </div>
                     {isMe && <div className="gr-msg__time gr-msg__time--me">{fmt.time(m.created_at)}</div>}
@@ -664,6 +686,7 @@ function GroupRoom({ group, me, onBack, onChanged, showToast }) {
               <div className="modal-body">
                 <GroupForm
                   initial={detail}
+                  categories={categories}
                   busy={false}
                   submitLabel={t('groups.form.saveEdit')}
                   savingLabel={t('groups.form.savingEdit')}
@@ -688,26 +711,29 @@ function GroupRoom({ group, me, onBack, onChanged, showToast }) {
               </div>
               <div className="modal-body">
                 <ul className="gr-member-list">
-                  {(detail.members || []).map(m => (
-                    <li key={m.username} className="gr-member-row">
-                      <Avatar display={m.display_name || m.username} avatar={m.avatar_url} size={32} />
-                      <div className="gr-member-row__meta">
-                        <div className="gr-member-row__name">
-                          {m.display_name || m.username}
-                          {m.role === 'owner' && (
-                            <span className="gr-member-row__owner">{t('groups.status.ownerBadge')}</span>
-                          )}
+                  {(detail.members || []).map(m => {
+                    const name = displayNameOr(m.display_name, t('groups.neutralLabel'))
+                    return (
+                      <li key={m.username} className="gr-member-row">
+                        <Avatar display={name} avatar={m.avatar_url} size={32} />
+                        <div className="gr-member-row__meta">
+                          <div className="gr-member-row__name">
+                            {name}
+                            {m.role === 'owner' && (
+                              <span className="gr-member-row__owner">{t('groups.status.ownerBadge')}</span>
+                            )}
+                          </div>
+                          <div className="gr-member-row__sub">{t('groups.room.joinedAt', { date: fmt.date(m.joined_at) })}</div>
                         </div>
-                        <div className="gr-member-row__sub">@{m.username} · {t('groups.room.joinedAt', { date: fmt.date(m.joined_at) })}</div>
-                      </div>
-                      {isOwner && m.role !== 'owner' && (
-                        <button type="button" className="btn btn-sm btn-outline-danger"
-                                onClick={() => setConfirmKick(m)}>
-                          <i className="fas fa-user-minus" aria-hidden="true" /> {t('groups.kick')}
-                        </button>
-                      )}
-                    </li>
-                  ))}
+                        {isOwner && m.role !== 'owner' && (
+                          <button type="button" className="btn btn-sm btn-outline-danger"
+                                  onClick={() => setConfirmKick({ ...m, display_label: name })}>
+                            <i className="fas fa-user-minus" aria-hidden="true" /> {t('groups.kick')}
+                          </button>
+                        )}
+                      </li>
+                    )
+                  })}
                 </ul>
               </div>
             </>
@@ -730,12 +756,13 @@ function GroupRoom({ group, me, onBack, onChanged, showToast }) {
                   <div className="gr-empty">{t('groups.room.noPending')}</div>
                 ) : (
                   <ul className="gr-req-list">
-                    {requests.map(r => (
+                    {requests.map(r => {
+                      const name = displayNameOr(r.display_name, t('groups.neutralLabel'))
+                      return (
                       <li key={r.id} className="gr-req-row">
-                        <Avatar display={r.display_name || r.username} avatar={r.avatar_url} size={34} />
+                        <Avatar display={name} avatar={r.avatar_url} size={34} />
                         <div className="gr-req-row__body">
-                          <div className="gr-req-row__name">{r.display_name || r.username}</div>
-                          <div className="gr-req-row__sub">@{r.username}</div>
+                          <div className="gr-req-row__name">{name}</div>
                           {r.message && <div className="gr-req-row__msg">{r.message}</div>}
                         </div>
                         <div className="gr-req-row__actions">
@@ -749,7 +776,7 @@ function GroupRoom({ group, me, onBack, onChanged, showToast }) {
                           </button>
                         </div>
                       </li>
-                    ))}
+                    )})}
                   </ul>
                 )}
               </div>
@@ -764,7 +791,6 @@ function GroupRoom({ group, me, onBack, onChanged, showToast }) {
           itemName={detail.name}
           message={t('groups.room.archiveConfirm')}
           confirmLabel={t('groups.room.archive')}
-          destructive
           onConfirm={archive}
           onClose={() => setConfirmArchive(false)}
         />
@@ -780,24 +806,27 @@ function GroupRoom({ group, me, onBack, onChanged, showToast }) {
           onClose={() => setConfirmLeave(false)}
         />
       )}
-      {confirmKick && (
-        <ConfirmDialog
-          title={t('groups.room.kickTitle')}
-          itemName={confirmKick.display_name || confirmKick.username}
-          message={t('groups.room.kickConfirm', { name: confirmKick.display_name || confirmKick.username })}
-          confirmLabel={t('groups.kick')}
-          destructive
-          onConfirm={kick}
-          onClose={() => setConfirmKick(null)}
-        />
-      )}
+      {confirmKick && (() => {
+        const kickName = displayNameOr(confirmKick.display_label || confirmKick.display_name, t('groups.neutralLabel'))
+        return (
+          <ConfirmDialog
+            title={t('groups.room.kickTitle')}
+            itemName={kickName}
+            message={t('groups.room.kickConfirm', { name: kickName })}
+            confirmLabel={t('groups.kick')}
+            destructive
+            onConfirm={kick}
+            onClose={() => setConfirmKick(null)}
+          />
+        )
+      })()}
     </div>
   )
 }
 
 // ── Root page ───────────────────────────────────────────────────────────────
 export default function Groups() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { user } = useAuth()
   const { withLoading } = useLoading()
   usePageTitle('nav.groups')
@@ -805,6 +834,7 @@ export default function Groups() {
 
   const [tab, setTab] = useState('discover')
   const [lobby, setLobby] = useState({ groups: [], categories: [] })
+  const [categoryList, setCategoryList] = useState([])
   const [mine, setMine] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -827,10 +857,20 @@ export default function Groups() {
     if (debouncedSearch) params.set('q', debouncedSearch)
     const q = params.toString()
     const d = await api.get(`/api/groups/lobby${q ? `?${q}` : ''}`)
-    if (d.ok) setLobby({ groups: d.groups || [], categories: d.categories || [] })
-    else setError(errText(d, t, 'groups.loadFailed'))
+    if (d.ok) {
+      setLobby({ groups: d.groups || [], categories: d.categories || [] })
+      if (Array.isArray(d.categories) && d.categories.length) setCategoryList(d.categories)
+    } else setError(errText(d, t, 'groups.loadFailed'))
     setLoading(false)
   }, [category, debouncedSearch, t])
+
+  useEffect(() => {
+    let cancelled = false
+    api.get('/api/groups/categories').then(d => {
+      if (!cancelled && d.ok && Array.isArray(d.categories)) setCategoryList(d.categories)
+    })
+    return () => { cancelled = true }
+  }, [])
 
   const loadMine = useCallback(async () => {
     if (!user) { setMine([]); return }
@@ -890,6 +930,7 @@ export default function Groups() {
         <GroupRoom
           group={active}
           me={me}
+          categories={categoryList}
           showToast={showToast}
           onBack={() => { setActive(null); if (tab === 'mine') loadMine(); else if (tab === 'discover') loadLobby() }}
           onChanged={(g) => {
@@ -938,11 +979,11 @@ export default function Groups() {
                     onClick={() => setCategory('')}>
               {t('groups.discover.allCategories')}
             </button>
-            {lobby.categories.map(c => (
-              <button type="button" key={c}
-                      className={`gr-cat${category === c ? ' gr-cat--on' : ''}`}
-                      onClick={() => setCategory(c)}>
-                {c}
+            {categoryList.map(c => (
+              <button type="button" key={c.slug}
+                      className={`gr-cat${category === c.slug ? ' gr-cat--on' : ''}`}
+                      onClick={() => setCategory(c.slug)}>
+                {(lang === 'zh' && c.label_zh) || c.label}
               </button>
             ))}
           </div>
@@ -951,7 +992,7 @@ export default function Groups() {
 
       {tab === 'create' ? (
         <GroupForm
-          suggestions={lobby.categories}
+          categories={categoryList}
           busy={creating}
           submitLabel={t('groups.form.submit')}
           savingLabel={t('groups.form.submitting')}
@@ -974,7 +1015,7 @@ export default function Groups() {
         </div>
       ) : (
         <div className="gr-grid">
-          {list.map(g => <GroupCard key={g.id} g={g} onOpen={openGroup} />)}
+          {list.map(g => <GroupCard key={g.id} g={g} categories={categoryList} onOpen={openGroup} />)}
         </div>
       )}
     </div>

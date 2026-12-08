@@ -315,6 +315,7 @@ def init_db():
     _seed_categories()
     _migrate_category_labels()
     _migrate_listing_categories()
+    _migrate_group_categories()
 
 
 def _migrate_columns():
@@ -2044,36 +2045,63 @@ class GroupError(ValueError):
         self.status = status
 
 
-class _GroupPlainText(HTMLParser):
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.parts = []
-
-    def handle_data(self, data):
-        self.parts.append(data)
+# Curated group categories. Free-text categories are rejected so the lobby
+# filter and the group card always agree, and the UI can show a localized
+# label per language without reading whatever an owner typed in.
+GROUP_CATEGORIES = [
+    {'slug': 'sports',   'label': 'Sports & Fitness',    'label_zh': '运动健身'},
+    {'slug': 'study',    'label': 'Study & Learning',    'label_zh': '学习交流'},
+    {'slug': 'music',    'label': 'Music & Arts',        'label_zh': '音乐艺术'},
+    {'slug': 'food',     'label': 'Food & Dining',       'label_zh': '美食'},
+    {'slug': 'travel',   'label': 'Travel & Outdoors',   'label_zh': '旅行户外'},
+    {'slug': 'tech',     'label': 'Tech & Gaming',       'label_zh': '科技游戏'},
+    {'slug': 'career',   'label': 'Career & Business',   'label_zh': '职业发展'},
+    {'slug': 'local',    'label': 'Local & Community',   'label_zh': '同城生活'},
+    {'slug': 'wellness', 'label': 'Health & Wellness',   'label_zh': '健康生活'},
+    {'slug': 'other',    'label': 'Other',               'label_zh': '其他'},
+]
+GROUP_CATEGORY_SLUGS = {c['slug'] for c in GROUP_CATEGORIES}
 
 
 def validate_group_category(value):
     if not isinstance(value, str):
-        raise GroupError('category must be text (1-40 characters)')
-    # Bound work before HTML decoding and URL regexes, including lobby filters.
-    if len(value) > 1024:
-        raise GroupError('category input too long (max 1024 characters before sanitizing)')
-    value = ''.join(c for c in unescape(value) if not unicodedata.category(c).startswith('C'))
-    # Check before removing tags so a link cannot hide its URL in an attribute.
-    url_pattern = r'(?i)([a-z][a-z0-9+.-]*://|(?:https?|ftp|mailto|javascript|data):|www\.|//|\b[^\s<>/@]+\.[a-z]{2,}(?:\b|/)|\b\d{1,3}(?:\.\d{1,3}){3}\b)'
-    if re.search(url_pattern, value):
-        raise GroupError('category cannot contain URLs')
-    parser = _GroupPlainText()
-    parser.feed(value)
-    parser.close()
-    value = ''.join(c for c in ''.join(parser.parts) if not unicodedata.category(c).startswith('C'))
-    value = value.replace('<', '').replace('>', '').strip()
-    if re.search(url_pattern, value):
-        raise GroupError('category cannot contain URLs')
-    if not 1 <= len(value) <= 40:
-        raise GroupError('category must be 1-40 characters')
-    return value
+        raise GroupError('category must be one of the predefined slugs')
+    slug = value.strip().lower()
+    if slug not in GROUP_CATEGORY_SLUGS:
+        raise GroupError('category must be one of the predefined slugs')
+    return slug
+
+
+def _migrate_group_categories():
+    """Normalize existing rows against the curated slug list.
+
+    Three-way rewrite: a lowercased slug that is in the list is kept as that
+    slug (so legacy 'SPORTS' becomes 'sports' instead of being thrown away);
+    anything else, plus NULL, becomes 'other'. Idempotent: a row already on
+    the correct slug is left alone. Data is never deleted; the before/after
+    counts are logged so an operator can audit the one-off rewrite.
+    """
+    try:
+        with Session() as s:
+            legacy = s.query(Group).filter(
+                (Group.category.is_(None)) | (~Group.category.in_(GROUP_CATEGORY_SLUGS))
+            ).all()
+            if not legacy:
+                return
+            before = {}
+            for row in legacy:
+                before[row.category] = before.get(row.category, 0) + 1
+                normalized = (row.category or '').strip().lower()
+                row.category = normalized if normalized in GROUP_CATEGORY_SLUGS else 'other'
+            s.commit()
+            import logging
+            logging.getLogger(__name__).info(
+                'Group category migration: rewrote %d rows (prior values: %s)',
+                sum(before.values()), before,
+            )
+    except Exception:
+        import logging
+        logging.getLogger(__name__).warning('Group category migration failed', exc_info=True)
 
 
 def validate_group_fields(data, *, creating=False):
@@ -2208,21 +2236,15 @@ def get_group_lobby(username, category='', q='', page=1, *, admin=False):
         query = s.query(Group)
         if not admin:
             query = query.filter_by(visibility='public', archived_at=None)
-        # shortcut: Python casefold keeps Unicode facets correct for this small community;
-        # move to an indexed normalized category column if lobby volume grows.
         rows = query.order_by(Group.created_at.desc(), Group.id).all()
-        categories = {}
-        for g in reversed(rows):
-            if g.category:
-                categories.setdefault(g.category.casefold(), g.category)
         if category:
-            rows = [g for g in rows if g.category and g.category.casefold() == category.casefold()]
+            rows = [g for g in rows if g.category == category]
         if q:
             rows = [g for g in rows if q.casefold() in ' '.join(
                 (g.name, g.description or '', g.recruit or '', g.category or '')).casefold()]
         total = len(rows)
         return {'groups': [_group_card(s, g, username) for g in rows[(page-1)*20:page*20]],
-                'categories': sorted(categories.values(), key=str.casefold),
+                'categories': [dict(c) for c in GROUP_CATEGORIES],
                 'page': page, 'page_size': 20, 'total': total}
 
 

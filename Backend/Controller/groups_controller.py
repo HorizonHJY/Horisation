@@ -55,9 +55,29 @@ def _delete_cover_object(key):
 def _enrich_user(u: dict) -> dict:
     return {
         'username':     u.get('username'),
-        'display_name': u.get('display_name', u.get('username')),
+        'display_name': (u.get('display_name') or '').strip(),
         'avatar_url':   u.get('avatar_url'),
     }
+
+
+def _display_name_only(u):
+    """Return the stored display_name verbatim (empty string stays empty).
+
+    Never falls back to the username: the UI shows a localized neutral label
+    when this is empty so a username never leaks into a public card or chat.
+    """
+    if not u:
+        return ''
+    return (u.get('display_name') or '').strip()
+
+
+def _attach_owner_display(groups):
+    """Add an owner_display field to each group dict in-place."""
+    users = user_manager._load_users()
+    for g in groups:
+        _, u = user_manager._find_user(users, g.get('owner'))
+        g['owner_display'] = _display_name_only(u)
+    return groups
 
 
 def _require_member(gid: str, username: str):
@@ -76,6 +96,7 @@ def _require_member(gid: str, username: str):
 def my_groups():
     me = request.current_user['username']
     groups = market_db.get_my_groups(me)
+    _attach_owner_display(groups)
     return jsonify({'ok': True, 'groups': groups})
 
 
@@ -87,6 +108,7 @@ def create_group():
     name = data.pop('name', None)
     data.pop('owner', None)  # Ownership always comes from the authenticated session.
     g = market_db.create_group(name=name, owner=me, **data)
+    _attach_owner_display([g])
     return jsonify({'ok': True, 'group': g}), 201
 
 
@@ -102,14 +124,11 @@ def group_detail(gid):
     users = user_manager._load_users()
     for m in members:
         _, u = user_manager._find_user(users, m['username'])
-        if u:
-            m['display_name'] = u.get('display_name', u.get('username'))
-            m['avatar_url']   = u.get('avatar_url')
-        else:
-            m['display_name'] = m['username']
-            m['avatar_url']   = None
+        m['display_name'] = _display_name_only(u)
+        m['avatar_url']   = u.get('avatar_url') if u else None
     g['members'] = members
     g['member_count'] = len(members)
+    _attach_owner_display([g])
     return jsonify({'ok': True, 'group': g})
 
 
@@ -119,6 +138,7 @@ def update_group(gid):
     me = request.current_user['username']
     _require_owner(gid, me)
     g = market_db.update_group_settings(gid, me, _body())
+    _attach_owner_display([g])
     return jsonify({'ok': True, 'group': g})
 
 
@@ -198,7 +218,7 @@ def get_messages(gid):
     users = user_manager._load_users()
     for m in msgs:
         _, u = user_manager._find_user(users, m['sender'])
-        m['sender_display'] = u.get('display_name', m['sender']) if u else m['sender']
+        m['sender_display'] = _display_name_only(u)
         m['sender_avatar']  = u.get('avatar_url') if u else None
     return jsonify({'ok': True, 'messages': msgs})
 
@@ -241,21 +261,23 @@ def _lobby_result(*, admin=False):
     q = request.args.get('q', '').strip()
     if len(q) > 200:
         raise market_db.GroupError('q must be at most 200 characters')
-    return market_db.get_group_lobby(request.current_user['username'], category=category,
+    result = market_db.get_group_lobby(request.current_user['username'], category=category,
         q=q, page=page, admin=admin)
+    _attach_owner_display(result.get('groups', []))
+    return result
 
 
 @groups_bp.route('/categories', methods=['GET'])
 @login_required
 def categories():
-    result = market_db.get_group_lobby(request.current_user['username'])
-    return jsonify({'ok': True, 'categories': result['categories']})
+    return jsonify({'ok': True, 'categories': [dict(c) for c in market_db.GROUP_CATEGORIES]})
 
 
 @groups_bp.route('/<gid>/preview', methods=['GET'])
 @login_required
 def preview(gid):
     g = market_db.get_group_preview(gid, request.current_user['username'])
+    _attach_owner_display([g])
     return jsonify({'ok': True, 'group': g})
 
 

@@ -494,6 +494,19 @@ const en = {
       "noCategory": "Uncategorised",
       "noDescription": "No description yet."
     },
+    "neutralLabel": "Member",
+    "category": {
+      "sports":   "Sports & Fitness",
+      "study":    "Study & Learning",
+      "music":    "Music & Arts",
+      "food":     "Food & Dining",
+      "travel":   "Travel & Outdoors",
+      "tech":     "Tech & Gaming",
+      "career":   "Career & Business",
+      "local":    "Local & Community",
+      "wellness": "Health & Wellness",
+      "other":    "Other"
+    },
     "visibility": {
       "label": "Visibility",
       "public": "Public",
@@ -524,7 +537,7 @@ const en = {
       "descHint": "Up to 500 characters.",
       "category": "Category",
       "categoryPlaceholder": "e.g. Hiking, Cooking, Study",
-      "categoryHint": "One label people can filter by.",
+      "categoryHint": "Pick the closest category — people filter the lobby by it.",
       "recruit": "Who you are looking for",
       "recruitPlaceholder": "Who should join? Any rules?",
       "recruitHint": "Up to 200 characters.",
@@ -561,7 +574,7 @@ const en = {
       "decline": "Decline",
       "editSettings": "Edit settings",
       "archive": "Archive group",
-      "archiveConfirm": "Archive this group? Members will lose access.",
+      "archiveConfirm": "The group will be hidden from everyone. Members and messages are kept, so this is not a delete — you can still open it from the admin view later.",
       "archiveTitle": "Archive group",
       "kickConfirm": "Remove {name} from the group?",
       "kickTitle": "Remove member",
