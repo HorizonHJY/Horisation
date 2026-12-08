@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { useAuth } from '../App'
+import { useI18n } from '../i18n'
+
+// Every label comes from friends.addBtn.*; the username is user content.
 
 // Share only in-flight reads, scoped to the viewer; never retain another
 // account's relationship snapshot. Repeated authors on the board share reads.
@@ -13,7 +16,7 @@ function loadRelationships(viewer) {
       api.get('/api/friends/requests/sent'),
       api.get('/api/friends/requests/pending'),
     ]).then(([friends, sent, incoming]) => {
-      if (!friends.ok || !sent.ok || !incoming.ok) throw new Error('好友状态加载失败，请重试')
+      if (!friends.ok || !sent.ok || !incoming.ok) throw new Error('friends.addBtn.loadFailed')
       const states = new Map()
       for (const r of sent.requests || []) if (r.status === 'pending') states.set(r.to_user, 'sent')
       for (const r of incoming.requests || []) states.set(r.from_user, 'incoming')
@@ -27,8 +30,10 @@ function loadRelationships(viewer) {
 export default function AddFriendButton({ username, compact = false,
   className = 'btn btn-sm btn-outline-primary', onStatusChange, showToast }) {
   const { user } = useAuth()
+  const { t } = useI18n()
   const viewer = user?.username
   const [state, setState] = useState('loading')
+  // A dictionary key, translated at render so a language switch updates it.
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const busy = useRef(false)
@@ -69,21 +74,20 @@ export default function AddFriendButton({ username, compact = false,
         setState(next)
         changes.dispatchEvent(new CustomEvent('change', { detail: { viewer, username, state: next } }))
         onStatusChange?.(next, username)
-        showToast?.(next === 'friend' ? '已是好友' : '好友请求待处理', 'success')
+        showToast?.(t(next === 'friend' ? 'friends.addBtn.toastFriend' : 'friends.addBtn.toastPending'), 'success')
       } else {
         setState('available')
-        setError(d.error || '发送失败，请重试')
+        setError(d.error ? { text: d.error } : 'friends.addBtn.sendFailed')
       }
     } catch {
       setState('available')
-      setError('发送失败，请重试')
+      setError('friends.addBtn.sendFailed')
     } finally { busy.current = false }
   }
 
   if (!viewer || !username || viewer === username) return null
-  const labels = { loading: '加载中', sending: '发送中', available: '加好友',
-    sent: '已发送', friend: '已是好友', incoming: '待你确认', pending: '请求待处理', error: '重试' }
-  const label = labels[state]
+  const label = t(`friends.addBtn.${state}`)
+  const errorText = !error ? '' : typeof error === 'string' ? t(error) : error.text
   return (
     <span className="d-inline-flex flex-wrap align-items-center gap-1">
       <button type="button" className={className} onClick={addFriend}
@@ -94,7 +98,7 @@ export default function AddFriendButton({ username, compact = false,
         <i className={'fas ' + (state === 'friend' ? 'fa-user-check' : ['sent', 'incoming', 'pending'].includes(state) ? 'fa-clock' : 'fa-user-plus')} aria-hidden="true" />
         {!compact && <span className="ms-1">{label}</span>}
       </button>
-      {error && <span className="small text-danger" role="alert">{error}</span>}
+      {errorText && <span className="small text-danger" role="alert">{errorText}</span>}
     </span>
   )
 }

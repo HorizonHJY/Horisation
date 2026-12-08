@@ -5,31 +5,27 @@ import { useLoading } from '../components/LoadingOverlay'
 import { useAuth } from '../App'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import HandLoader from '../components/HandLoader'
-import { fmtDateMed } from '../utils'
+import { useI18n, usePageTitle } from '../i18n'
 
 /* Sublets — short-term apartment rentals.
    Three sub-tabs: Browse / My Sublets / Post.
    Images use the Market upload pipeline (multipart, max 3).
-   The public feed hides any post whose end_date has passed. */
+   The public feed hides any post whose end_date has passed.
 
-const LAYOUTS = [
-  { value: 'studio', label: 'Studio',          zh: '开间' },
-  { value: '1b1b',   label: '1 Bed 1 Bath',    zh: '一室一卫' },
-  { value: '2b1b',   label: '2 Bed 1 Bath',    zh: '两室一卫' },
-  { value: '2b2b',   label: '2 Bed 2 Bath',    zh: '两室两卫' },
-  { value: '3b2b',   label: '3 Bed 2 Bath',    zh: '三室两卫' },
-  { value: '3b3b',   label: '3 Bed 3 Bath',    zh: '三室三卫' },
-  { value: '4b2b',   label: '4+ Bed',          zh: '四室及以上' },
-  { value: 'other',  label: 'Other',           zh: '其他' },
-]
-const LAYOUT_BY = Object.fromEntries(LAYOUTS.map(o => [o.value, o]))
+   Every UI string comes from sublets.* / common.*. The apartment name, area,
+   description and contact line are the poster's own words and stay as typed.
+   Layout and furnishing are server codes; their text lives under
+   sublets.layout.<code> / sublets.furnished.<code>. */
 
-const FURNISHED = [
-  { value: 'yes',     label: 'Furnished',     zh: '带家具' },
-  { value: 'no',      label: 'Unfurnished',   zh: '不带家具' },
-  { value: 'partial', label: 'Partial',       zh: '部分家具' },
-]
-const FURNISHED_BY = Object.fromEntries(FURNISHED.map(o => [o.value, o]))
+const LAYOUT_CODES    = ['studio', '1b1b', '2b1b', '2b2b', '3b2b', '3b3b', '4b2b', 'other']
+const FURNISHED_CODES = ['yes', 'no', 'partial']
+
+const layoutLabel    = (t, code) => t(`sublets.layout.${LAYOUT_CODES.includes(code) ? code : 'other'}`)
+const furnishedLabel = (t, code) => t(`sublets.furnished.${FURNISHED_CODES.includes(code) ? code : 'no'}`)
+
+/** Date-only strings (YYYY-MM-DD) are pinned to UTC noon so the Chicago
+ *  formatter never slides them back a day. */
+const dayISO = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || '') ? `${s}T12:00:00Z` : s)
 
 const EMPTY_FORM = {
   apartment: '', rent: '', start_date: '', end_date: '',
@@ -48,8 +44,6 @@ function todayISO() {
   const day = String(d.getDate()).padStart(2, '0')
   return `${y}-${m}-${day}`
 }
-
-const money = (n) => `$${(Number(n) || 0).toFixed(2)}`
 
 function OwnerAvatar({ username, displayName, avatarUrl, size = 28 }) {
   const style = { width: size, height: size, borderRadius: '50%', flexShrink: 0 }
@@ -71,17 +65,16 @@ function OwnerAvatar({ username, displayName, avatarUrl, size = 28 }) {
 
 // ── Card ─────────────────────────────────────────────────────────
 function SubletCard({ s, me, onOpen }) {
+  const { t, fmt } = useI18n()
   const firstImg = s.images?.[0]?.url
   const isTaken  = s.status === 'taken'
-  const layout   = LAYOUT_BY[s.layout] || LAYOUT_BY.other
-  const furn     = FURNISHED_BY[s.furnished] || FURNISHED_BY.no
 
   return (
     <button
       type="button"
       className={`sl-card${isTaken ? ' sl-card--taken' : ''}`}
       onClick={() => onOpen(s)}
-      aria-label={`Open sublet: ${s.apartment}${isTaken ? ' — taken' : ''}`}
+      aria-label={t(isTaken ? 'sublets.card.openTaken' : 'sublets.card.open', { name: s.apartment })}
     >
       <span className="sl-card__img">
         {firstImg
@@ -90,22 +83,22 @@ function SubletCard({ s, me, onOpen }) {
         }
         {isTaken && (
           <span className="sl-card__overlay" aria-hidden="true">
-            <span className="sl-card__stamp">Taken<span className="zh">已转出</span></span>
+            <span className="sl-card__stamp">{t('sublets.taken')}</span>
           </span>
         )}
       </span>
 
       <span className="sl-card__body">
         <span className="sl-card__title" title={s.apartment}>{s.apartment}</span>
-        <span className="sl-card__price">{money(s.rent)}<small>/mo</small></span>
+        <span className="sl-card__price">{fmt.money(s.rent)}<small>{t('sublets.perMonth')}</small></span>
         <span className="sl-card__dates">
           <i className="fas fa-calendar-days" aria-hidden="true" />
-          {fmtDateMed(s.start_date)} – {fmtDateMed(s.end_date)}
+          {t('sublets.dateRange', { start: fmt.date(dayISO(s.start_date)), end: fmt.date(dayISO(s.end_date)) })}
         </span>
         <span className="sl-card__meta">
-          <span className="sl-pill">{layout.label}</span>
+          <span className="sl-pill">{layoutLabel(t, s.layout)}</span>
           {s.area && <span className="sl-pill">{s.area}</span>}
-          <span className="sl-pill sl-pill--soft">{furn.label}</span>
+          <span className="sl-pill sl-pill--soft">{furnishedLabel(t, s.furnished)}</span>
         </span>
       </span>
     </button>
@@ -114,11 +107,10 @@ function SubletCard({ s, me, onOpen }) {
 
 // ── Detail modal ─────────────────────────────────────────────────
 function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen, onDelete }) {
+  const { t, fmt } = useI18n()
   const [imgIndex, setImgIndex] = useState(0)
   const isMine  = me && me === sublet.owner_username
   const isTaken = sublet.status === 'taken'
-  const layout  = LAYOUT_BY[sublet.layout] || LAYOUT_BY.other
-  const furn    = FURNISHED_BY[sublet.furnished] || FURNISHED_BY.no
 
   return (
     <Modal onClose={onClose} title={sublet.apartment} size="modal-lg">
@@ -128,7 +120,7 @@ function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen,
             <h5 className="modal-title fw-semibold" id={titleId}>
               {sublet.apartment}
             </h5>
-            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
           </div>
 
           <div className="modal-body">
@@ -137,7 +129,7 @@ function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen,
                 <div style={{ position: 'relative' }}>
                   <img
                     src={sublet.images[imgIndex].url}
-                    alt={`${sublet.apartment} — photo ${imgIndex + 1} of ${sublet.images.length}`}
+                    alt={t('sublets.detail.photoAlt', { name: sublet.apartment, index: imgIndex + 1, total: sublet.images.length })}
                     style={{
                       width: '100%', maxHeight: 380, objectFit: 'contain',
                       background: 'var(--bg-page)', borderRadius: 'var(--radius-md)',
@@ -146,14 +138,14 @@ function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen,
                   />
                 </div>
                 {sublet.images.length > 1 && (
-                  <div style={{ display: 'flex', gap: 8, marginTop: 8 }} role="group" aria-label="Photos">
+                  <div style={{ display: 'flex', gap: 8, marginTop: 8 }} role="group" aria-label={t('sublets.detail.photos')}>
                     {sublet.images.map((img, i) => (
                       <button
                         key={img.id}
                         type="button"
                         onClick={() => setImgIndex(i)}
                         aria-pressed={i === imgIndex}
-                        aria-label={`Show photo ${i + 1}`}
+                        aria-label={t('sublets.detail.showPhoto', { index: i + 1 })}
                         style={{
                           padding: 0, lineHeight: 0, cursor: 'pointer', background: 'none',
                           border: i === imgIndex ? '2px solid var(--accent)' : '1px solid var(--border-medium)',
@@ -169,17 +161,17 @@ function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen,
             )}
 
             <div className="sl-detail__row">
-              <span className="sl-detail__price">{money(sublet.rent)}<small>/mo</small></span>
-              {isTaken && <span className="sl-pill sl-pill--warn">Taken 已转出</span>}
+              <span className="sl-detail__price">{fmt.money(sublet.rent)}<small>{t('sublets.perMonth')}</small></span>
+              {isTaken && <span className="sl-pill sl-pill--warn">{t('sublets.taken')}</span>}
             </div>
 
             <div className="sl-detail__grid">
-              <div><strong>开始日期</strong><span>{fmtDateMed(sublet.start_date)}</span></div>
-              <div><strong>结束日期</strong><span>{fmtDateMed(sublet.end_date)}</span></div>
-              <div><strong>房型</strong><span>{layout.label} · {layout.zh}</span></div>
-              <div><strong>区域</strong><span>{sublet.area || '—'}</span></div>
-              <div><strong>家具</strong><span>{furn.label} · {furn.zh}</span></div>
-              <div><strong>状态</strong><span>{sublet.status === 'open' ? '可转' : '已转出'}</span></div>
+              <div><strong>{t('sublets.detail.start')}</strong><span>{fmt.date(dayISO(sublet.start_date))}</span></div>
+              <div><strong>{t('sublets.detail.end')}</strong><span>{fmt.date(dayISO(sublet.end_date))}</span></div>
+              <div><strong>{t('sublets.detail.layout')}</strong><span>{layoutLabel(t, sublet.layout)}</span></div>
+              <div><strong>{t('sublets.detail.area')}</strong><span>{sublet.area || '—'}</span></div>
+              <div><strong>{t('sublets.detail.furnished')}</strong><span>{furnishedLabel(t, sublet.furnished)}</span></div>
+              <div><strong>{t('sublets.detail.status')}</strong><span>{t(sublet.status === 'open' ? 'sublets.open' : 'sublets.taken')}</span></div>
             </div>
 
             {sublet.description && (
@@ -208,7 +200,7 @@ function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen,
             {sublet.contact && (
               <p className="small mt-2 mb-0" style={{ color: 'var(--text-muted)' }}>
                 <i className="fas fa-phone me-1" aria-hidden="true" />
-                联系方式: {sublet.contact}
+                {t('sublets.detail.contact', { contact: sublet.contact })}
               </p>
             )}
           </div>
@@ -219,31 +211,31 @@ function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen,
                 {!isTaken && (
                   <>
                     <button className="btn btn-outline-primary btn-sm" onClick={() => { onEdit(sublet); onClose() }}>
-                      <i className="fas fa-pen me-1" aria-hidden="true" />编辑
+                      <i className="fas fa-pen me-1" aria-hidden="true" />{t('common.edit')}
                     </button>
                     <button className="btn btn-outline-success btn-sm" onClick={() => { onMarkTaken(sublet); onClose() }}>
-                      <i className="fas fa-check me-1" aria-hidden="true" />标记已转出
+                      <i className="fas fa-check me-1" aria-hidden="true" />{t('sublets.detail.markTaken')}
                     </button>
                   </>
                 )}
                 {isTaken && (
                   <button className="btn btn-outline-secondary btn-sm" onClick={() => { onReopen(sublet); onClose() }}>
-                    <i className="fas fa-rotate-left me-1" aria-hidden="true" />重新开放
+                    <i className="fas fa-rotate-left me-1" aria-hidden="true" />{t('sublets.detail.reopen')}
                   </button>
                 )}
                 <button className="btn btn-outline-danger btn-sm" onClick={() => { onDelete(sublet) }}>
-                  <i className="fas fa-trash me-1" aria-hidden="true" />删除
+                  <i className="fas fa-trash me-1" aria-hidden="true" />{t('common.delete')}
                 </button>
               </>
             ) : (
               !isTaken && me && sublet.contact && (
                 <span className="small" style={{ color: 'var(--text-muted)' }}>
-                  使用上方联系方式联系发布者
+                  {t('sublets.detail.useContact')}
                 </span>
               )
             )}
             {!me && (
-              <Link to="/login" className="btn btn-sm btn-primary">登录后联系</Link>
+              <Link to="/login" className="btn btn-sm btn-primary">{t('sublets.detail.signInContact')}</Link>
             )}
           </div>
         </>
@@ -254,10 +246,12 @@ function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen,
 
 // ── Post / Edit form ─────────────────────────────────────────────
 function SubletForm({ initial, onSubmit, onCancel, busy, existingImages = [] }) {
+  const { t } = useI18n()
   const [f, setF] = useState(initial || EMPTY_FORM)
   const [images, setImages]     = useState([])
   const [previews, setPreviews] = useState([])
-  const [err, setErr] = useState('')
+  // Kept as a dictionary key + vars so a language switch re-translates it.
+  const [err, setErr] = useState(null)
   const fileRef = useRef()
 
   const set = k => e => setF(p => ({ ...p, [k]: e.target.value }))
@@ -288,15 +282,15 @@ function SubletForm({ initial, onSubmit, onCancel, busy, existingImages = [] }) 
 
   const submit = (e) => {
     e.preventDefault()
-    setErr('')
-    if (!f.apartment.trim()) return setErr('请填写公寓名称。')
-    if (f.apartment.trim().length > 80) return setErr('公寓名称不能超过 80 个字。')
+    setErr(null)
+    if (!f.apartment.trim()) return setErr({ key: 'sublets.form.errApartment' })
+    if (f.apartment.trim().length > 80) return setErr({ key: 'sublets.form.errApartmentLong', vars: { max: 80 } })
     const rentNum = Number(f.rent)
-    if (!f.rent || isNaN(rentNum) || rentNum <= 0) return setErr('请填写一个大于 0 的月租金额。')
-    if (!f.start_date) return setErr('请选择开始日期。')
-    if (!f.end_date)   return setErr('请选择结束日期。')
-    if (f.start_date > f.end_date) return setErr('结束日期不能早于开始日期。')
-    if ((existingImages.length + images.length) > MAX_IMAGES) return setErr(`最多上传 ${MAX_IMAGES} 张图片。`)
+    if (!f.rent || isNaN(rentNum) || rentNum <= 0) return setErr({ key: 'sublets.form.errRent' })
+    if (!f.start_date) return setErr({ key: 'sublets.form.errStart' })
+    if (!f.end_date)   return setErr({ key: 'sublets.form.errEnd' })
+    if (f.start_date > f.end_date) return setErr({ key: 'sublets.form.errRange' })
+    if ((existingImages.length + images.length) > MAX_IMAGES) return setErr({ key: 'sublets.form.errImages', vars: { max: MAX_IMAGES } })
 
     const fd = new FormData()
     fd.append('apartment', f.apartment.trim())
@@ -316,37 +310,37 @@ function SubletForm({ initial, onSubmit, onCancel, busy, existingImages = [] }) 
 
   return (
     <form className="sl-form" onSubmit={submit}>
-      {err && <div className="alert alert-danger py-2 small" role="alert">{err}</div>}
+      {err && <div className="alert alert-danger py-2 small" role="alert">{t(err.key, err.vars)}</div>}
 
       <div className="mb-3">
-        <label className="form-label">公寓名称</label>
+        <label className="form-label">{t('sublets.form.apartment')}</label>
         <input className="form-control" required maxLength={80}
                value={f.apartment} onChange={set('apartment')}
-               placeholder="e.g. Icon Chicago / 某某公寓" />
+               placeholder={t('sublets.form.apartmentPlaceholder')} />
       </div>
 
       <div className="row g-3">
         <div className="col-6">
-          <label className="form-label">月租金额 ($)</label>
+          <label className="form-label">{t('sublets.form.rent')}</label>
           <input className="form-control" type="number" min="0" step="1" required
-                 value={f.rent} onChange={set('rent')} placeholder="1500" />
+                 value={f.rent} onChange={set('rent')} placeholder={t('sublets.form.rentPlaceholder')} />
         </div>
         <div className="col-6">
-          <label className="form-label">区域</label>
+          <label className="form-label">{t('sublets.form.area')}</label>
           <input className="form-control" maxLength={100}
-                 value={f.area} onChange={set('area')} placeholder="e.g. Loop / 中城" />
+                 value={f.area} onChange={set('area')} placeholder={t('sublets.form.areaPlaceholder')} />
         </div>
       </div>
 
       <div className="row g-3 mt-1">
         <div className="col-6">
-          <label className="form-label">开始日期</label>
+          <label className="form-label">{t('sublets.form.start')}</label>
           <input className="form-control" type="date" required
                  min={today}
                  value={f.start_date} onChange={set('start_date')} />
         </div>
         <div className="col-6">
-          <label className="form-label">结束日期</label>
+          <label className="form-label">{t('sublets.form.end')}</label>
           <input className="form-control" type="date" required
                  min={f.start_date || today}
                  value={f.end_date} onChange={set('end_date')} />
@@ -355,34 +349,34 @@ function SubletForm({ initial, onSubmit, onCancel, busy, existingImages = [] }) 
 
       <div className="row g-3 mt-1">
         <div className="col-6">
-          <label className="form-label">房型</label>
+          <label className="form-label">{t('sublets.form.layout')}</label>
           <select className="form-select" value={f.layout} onChange={set('layout')}>
-            {LAYOUTS.map(o => <option key={o.value} value={o.value}>{o.label} · {o.zh}</option>)}
+            {LAYOUT_CODES.map(code => <option key={code} value={code}>{layoutLabel(t, code)}</option>)}
           </select>
         </div>
         <div className="col-6">
-          <label className="form-label">家具</label>
+          <label className="form-label">{t('sublets.form.furnished')}</label>
           <select className="form-select" value={f.furnished} onChange={set('furnished')}>
-            {FURNISHED.map(o => <option key={o.value} value={o.value}>{o.label} · {o.zh}</option>)}
+            {FURNISHED_CODES.map(code => <option key={code} value={code}>{furnishedLabel(t, code)}</option>)}
           </select>
         </div>
       </div>
 
       <div className="mb-3 mt-3">
-        <label className="form-label">描述</label>
+        <label className="form-label">{t('sublets.form.description')}</label>
         <textarea className="form-control" rows={4}
                   value={f.description} onChange={set('description')}
-                  placeholder="户型/配套/楼层/是否离地铁等,任何潜在租客要知道的信息。" />
+                  placeholder={t('sublets.form.descPlaceholder')} />
       </div>
 
       <div className="mb-3">
-        <label className="form-label">联系方式 <small className="text-muted">(微信/电话,可选)</small></label>
+        <label className="form-label">{t('sublets.form.contact')} <small className="text-muted">{t('sublets.form.contactHint')}</small></label>
         <input className="form-control" maxLength={200}
-               value={f.contact} onChange={set('contact')} placeholder="留一个方便联系的方式" />
+               value={f.contact} onChange={set('contact')} placeholder={t('sublets.form.contactPlaceholder')} />
       </div>
 
       <div className="mb-3">
-        <label className="form-label">图片 <small className="text-muted">(最多 {MAX_IMAGES} 张)</small></label>
+        <label className="form-label">{t('sublets.form.photos')} <small className="text-muted">{t('sublets.form.photosHint', { max: MAX_IMAGES })}</small></label>
         <input ref={fileRef} type="file" accept="image/jpeg,image/png"
                multiple onChange={handleFileChange} className="form-control"
                disabled={(existingImages.length + images.length) >= MAX_IMAGES} />
@@ -391,14 +385,14 @@ function SubletForm({ initial, onSubmit, onCancel, busy, existingImages = [] }) 
             {existingImages.map(img => (
               <div key={img.id} className="sl-form__preview">
                 <img src={img.url} alt="" />
-                <span className="sl-form__exist">已上传</span>
+                <span className="sl-form__exist">{t('sublets.form.uploaded')}</span>
               </div>
             ))}
             {previews.map((src, i) => (
               <div key={i} className="sl-form__preview">
                 <img src={src} alt="" />
                 <button type="button" className="sl-form__remove"
-                        onClick={() => removeImage(i)} aria-label="Remove image">×</button>
+                        onClick={() => removeImage(i)} aria-label={t('sublets.form.removeImage', { index: i + 1 })}>×</button>
               </div>
             ))}
           </div>
@@ -408,11 +402,11 @@ function SubletForm({ initial, onSubmit, onCancel, busy, existingImages = [] }) 
       <div className="d-flex gap-2 justify-content-end">
         {onCancel && (
           <button type="button" className="btn btn-outline-secondary" onClick={onCancel} disabled={busy}>
-            取消
+            {t('common.cancel')}
           </button>
         )}
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? '保存中…' : '保存'}
+          {busy ? t('common.saving') : t('common.save')}
         </button>
       </div>
     </form>
@@ -423,13 +417,15 @@ function SubletForm({ initial, onSubmit, onCancel, busy, existingImages = [] }) 
 export default function Sublets() {
   const { withLoading } = useLoading()
   const { user } = useAuth()
+  const { t } = useI18n()
+  usePageTitle('nav.sublets')
   const me = user?.username
 
   const SUB_TABS = useMemo(() => [
-    { key: 'browse', label: 'Browse' },
-    user && { key: 'mine',   label: 'My Sublets' },
-    user && { key: 'create', label: 'Post' },
-  ].filter(Boolean), [user])
+    { key: 'browse', label: t('sublets.tabs.browse') },
+    user && { key: 'mine',   label: t('sublets.tabs.mine') },
+    user && { key: 'create', label: t('sublets.tabs.post') },
+  ].filter(Boolean), [user, t])
 
   const [subTab, setSubTab] = useState('browse')
   const [loading, setLoading] = useState(true)
@@ -444,17 +440,17 @@ export default function Sublets() {
   const loadBrowse = useCallback(async () => {
     setLoading(true); setError('')
     const d = await api.get('/api/market/sublets')
-    if (d.ok) setItems(d.items || []); else setError(d.error || '加载失败')
+    if (d.ok) setItems(d.items || []); else setError(d.error || t('sublets.loadFailed'))
     setLoading(false)
-  }, [])
+  }, [t])
 
   const loadMine = useCallback(async () => {
     if (!user) return
     setLoading(true); setError('')
     const d = await api.get('/api/market/sublets/mine')
-    if (d.ok) setMyItems(d.items || []); else setError(d.error || '加载失败')
+    if (d.ok) setMyItems(d.items || []); else setError(d.error || t('sublets.loadFailed'))
     setLoading(false)
-  }, [user])
+  }, [user, t])
 
   useEffect(() => {
     if (subTab === 'browse') loadBrowse()
@@ -464,9 +460,9 @@ export default function Sublets() {
   const submitNew = async (fd) => {
     if (posting) return
     setPosting(true); setError('')
-    const d = await withLoading(api.upload('/api/market/sublets', fd), { label: 'Posting sublet…' })
+    const d = await withLoading(api.upload('/api/market/sublets', fd), { label: t('sublets.postingLabel') })
     setPosting(false)
-    if (!d.ok) { setError(d.error || '发布失败'); return }
+    if (!d.ok) { setError(d.error || t('sublets.postFailed')); return }
     setSubTab('mine'); loadMine()
   }
 
@@ -499,10 +495,8 @@ export default function Sublets() {
   return (
     <div className="sl-page container py-4">
       <header className="sl-header mb-3">
-        <h2 className="sl-title">Sublets <small className="text-muted">转租</small></h2>
-        <p className="sl-sub text-muted">
-          短期转租:公寓名称、租金、起止日期、房型、区域、家具、描述。
-        </p>
+        <h2 className="sl-title">{t('sublets.title')}</h2>
+        <p className="sl-sub text-muted">{t('sublets.subtitle')}</p>
       </header>
 
       <div className="radio-inputs mb-4">
@@ -530,15 +524,15 @@ export default function Sublets() {
         <div className="sl-empty text-center py-5">
           <i className="fas fa-building fa-2x mb-3 text-muted" aria-hidden="true" />
           <p className="text-muted mb-3">
-            {subTab === 'mine' ? '你还没有发布任何转租。' : '暂无可转的房源。'}
+            {t(subTab === 'mine' ? 'sublets.empty.mine' : 'sublets.empty.browse')}
           </p>
           {user && (
             <button className="btn btn-primary" onClick={() => setSubTab('create')}>
-              发布转租
+              {t('sublets.empty.post')}
             </button>
           )}
           {!user && (
-            <Link to="/login" className="btn btn-primary">登录后发布</Link>
+            <Link to="/login" className="btn btn-primary">{t('sublets.empty.signInPost')}</Link>
           )}
         </div>
       ) : (
@@ -562,12 +556,12 @@ export default function Sublets() {
       )}
 
       {editing && (
-        <Modal onClose={() => setEditing(null)} title="编辑转租" size="modal-lg">
+        <Modal onClose={() => setEditing(null)} title={t('sublets.editTitle')} size="modal-lg">
           {({ titleId }) => (
             <>
               <div className="modal-header">
-                <h5 className="modal-title fw-semibold" id={titleId}>编辑转租</h5>
-                <button type="button" className="btn-close" aria-label="Close" onClick={() => setEditing(null)} />
+                <h5 className="modal-title fw-semibold" id={titleId}>{t('sublets.editTitle')}</h5>
+                <button type="button" className="btn-close" aria-label={t('common.close')} onClick={() => setEditing(null)} />
               </div>
               <div className="modal-body">
                 <SubletEditForm
@@ -584,10 +578,10 @@ export default function Sublets() {
 
       {confirmDelete && (
         <ConfirmDialog
-          title="删除这条转租?"
+          title={t('sublets.deleteTitle')}
           itemName={confirmDelete.apartment}
-          message="删除后无法恢复。"
-          confirmLabel="删除"
+          message={t('common.cannotUndo')}
+          confirmLabel={t('common.delete')}
           destructive
           onConfirm={doDelete}
           onClose={() => setConfirmDelete(null)}
@@ -600,6 +594,7 @@ export default function Sublets() {
 // Edit uses PUT + multipart; api.upload is POST, so do the fetch ourselves.
 function SubletEditForm({ sublet, onCancel, onSaved, onError }) {
   const { withLoading } = useLoading()
+  const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const initial = {
     apartment: sublet.apartment,
@@ -628,9 +623,9 @@ function SubletEditForm({ sublet, onCancel, onSaved, onError }) {
           return
         }
         onSaved()
-      })(), { label: 'Saving sublet…' })
+      })(), { label: t('sublets.savingLabel') })
     } catch (e) {
-      onError('网络错误。')
+      onError(t('common.networkRetry'))
     } finally {
       setBusy(false)
     }

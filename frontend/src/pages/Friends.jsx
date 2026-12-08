@@ -29,13 +29,14 @@ import { isImeEnter } from '../lib/enterSubmit'
  */
 
 function Avatar({ display, avatar, size = 40, online = false }) {
+  const { t } = useI18n()
   const inner = avatar
     ? <img src={avatar} alt="" style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover' }} />
     : <div className="fr-av__fallback" style={{ width: size, height: size, fontSize: size * 0.4 }}>{display?.[0]?.toUpperCase() || '?'}</div>
   return (
     <span className="fr-av" style={{ width: size, height: size }}>
       {inner}
-      {online && <span className="fr-av__dot" aria-label="online" />}
+      {online && <span className="fr-av__dot" aria-label={t('friends.online')} />}
     </span>
   )
 }
@@ -61,30 +62,29 @@ function PeerMbtiChip({ username }) {
 // ── Time helpers (St. Louis) ───────────────────────────────────────────────────
 const CT = { timeZone: 'America/Chicago' }
 
-function cstDateLabel(isoStr) {
-  const d = new Date(isoStr)
-  const dStr = d.toLocaleDateString('zh-CN', CT)
-  const now = new Date()
-  const nowStr = now.toLocaleDateString('zh-CN', CT)
-  const yest = new Date(now); yest.setDate(yest.getDate() - 1)
-  const yStr = yest.toLocaleDateString('zh-CN', CT)
-  if (dStr === nowStr) return '今天'
-  if (dStr === yStr) return '昨天'
-  return d.toLocaleDateString('zh-CN', { ...CT, month: 'long', day: 'numeric' })
+function isSameCtDay(a, b) {
+  return a.toLocaleDateString('en-US', CT) === b.toLocaleDateString('en-US', CT)
 }
 
-// The time column of the Chats list: today → "21:14", yesterday → "Yesterday", else "Sep 14".
-function listTime(isoStr) {
+// Day separators inside the open chat: today / yesterday / month-day.
+function cstDateLabel(isoStr, t, fmt) {
+  const d = new Date(isoStr)
+  const now = new Date()
+  if (isSameCtDay(d, now)) return t('friends.today')
+  const yest = new Date(now); yest.setDate(yest.getDate() - 1)
+  if (isSameCtDay(d, yest)) return t('friends.yesterday')
+  return fmt.date(isoStr, 'long')
+}
+
+// Time column of the Chats list: today → short time, yesterday → "Yesterday", else short date.
+function listTime(isoStr, t, fmt) {
   if (!isoStr) return ''
   const d = new Date(isoStr)
-  const dStr = d.toLocaleDateString('en-US', CT)
   const now = new Date()
-  if (dStr === now.toLocaleDateString('en-US', CT)) {
-    return d.toLocaleTimeString('en-GB', { ...CT, hour: '2-digit', minute: '2-digit' })
-  }
+  if (isSameCtDay(d, now)) return fmt.time(isoStr)
   const yest = new Date(now); yest.setDate(yest.getDate() - 1)
-  if (dStr === yest.toLocaleDateString('en-US', CT)) return 'Yesterday'
-  return d.toLocaleDateString('en-US', { ...CT, month: 'short', day: 'numeric' })
+  if (isSameCtDay(d, yest)) return t('friends.yesterday')
+  return fmt.monthDay(isoStr)
 }
 
 // ── Message rendering ──────────────────────────────────────────────────────────
@@ -170,6 +170,7 @@ function useListingSnapshot(id) {
 // Seller-side quick replies under a received interest card. Two taps cover
 // the two things a seller actually says back: "still here" and "it's yours".
 function InterestSellerActions({ listingId, me, partner, sendText, flash }) {
+  const { t } = useI18n()
   const { loading, listing } = useListingSnapshot(listingId)
   const [busy, setBusy] = useState(false)
   if (loading || !listing) return null
@@ -184,24 +185,24 @@ function InterestSellerActions({ listingId, me, partner, sendText, flash }) {
   const heldForPartner = listing.status === 'reserved' && listing.reserved_for === partner
 
   let reason = null
-  if (listing.status === 'sold')   reason = 'Already sold'
-  else if (listing.status === 'paused') reason = 'Listing is paused'
+  if (listing.status === 'sold')   reason = t('friends.card.alreadySold')
+  else if (listing.status === 'paused') reason = t('friends.card.paused')
   else if (listing.status === 'reserved' && listing.reserved_for && !heldForPartner)
-    reason = `Reserved for @${listing.reserved_for}`
-  else if (listing.status !== 'active' && listing.status !== 'reserved') reason = 'Not available'
+    reason = t('friends.card.reservedFor', { name: listing.reserved_for })
+  else if (listing.status !== 'active' && listing.status !== 'reserved') reason = t('friends.card.notAvailable')
 
   const reserve = async () => {
     setBusy(true)
     try {
       const d = await api.put(`/api/market/listings/${encodeURIComponent(listingId)}/reserve`, { buyer: partner })
       if (d.ok) publishSnapshot(listingId, { loading: false, listing: d.listing })
-      else flash(d.error || 'Could not reserve.', 'danger')
-    } catch (_) { flash('Could not reserve.', 'danger') }
+      else flash(d.error || t('friends.card.reserveFailed'), 'danger')
+    } catch (_) { flash(t('friends.card.reserveFailed'), 'danger') }
     setBusy(false)
   }
 
   return (
-    <div className="fr-interest-actions" role="group" aria-label="Reply to interest"
+    <div className="fr-interest-actions" role="group" aria-label={t('friends.card.replyToInterest')}
          style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
       {reason ? (
         <span style={note}><i className="fas fa-lock me-1" aria-hidden="true" />{reason}</span>
@@ -209,16 +210,16 @@ function InterestSellerActions({ listingId, me, partner, sendText, flash }) {
         <button type="button" style={{ ...btn, cursor: 'default', opacity: .75,
                                         background: 'var(--badge-good-bg)', borderColor: 'transparent',
                                         color: 'var(--badge-good-fg)' }} disabled aria-disabled="true">
-          <i className="fas fa-lock me-1" aria-hidden="true" />Reserved for @{partner}
+          <i className="fas fa-lock me-1" aria-hidden="true" />{t('friends.card.reservedFor', { name: partner })}
         </button>
       ) : (
         <>
           <button type="button" style={btn} disabled={busy}
-                  onClick={() => sendText('Still available!')}>
-            Still available ✅
+                  onClick={() => sendText(t('friends.card.stillAvailableMsg'))}>
+            {t('friends.card.stillAvailable')}
           </button>
           <button type="button" style={btn} disabled={busy} onClick={reserve}>
-            {busy ? 'Reserving…' : 'Reserve for them 🔒'}
+            {busy ? t('friends.card.reserving') : t('friends.card.reserveForThem')}
           </button>
         </>
       )}
@@ -233,7 +234,9 @@ function renderMessageContent(content, isMe, navigate, ctx) {
     const price = typeof d.price === 'number' ? `$${d.price.toFixed(2).replace(/\.00$/, '')}` : null
     const href = `/market/l/${encodeURIComponent(d.listing_id)}`
     const iAmBuyer = ctx?.me && d.buyer === ctx.me
-    const headline = iAmBuyer ? 'Reserved for you' : `You reserved this for @${d.buyer}`
+    const headline = iAmBuyer
+      ? ctx.t('friends.card.reservedForYou')
+      : ctx.t('friends.card.youReservedFor', { name: d.buyer })
     return (
       <a href={href} className="fr-reserved-card"
          onClick={(e) => {
@@ -265,7 +268,7 @@ function renderMessageContent(content, isMe, navigate, ctx) {
               {d.title}
             </div>
             <div style={{ fontSize: '.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
-              {price ? `${price} · ` : ''}Open listing →
+              {price ? `${price} · ` : ''}{ctx.t('friends.card.openListing')}
             </div>
           </div>
         </div>
@@ -300,7 +303,7 @@ function renderMessageContent(content, isMe, navigate, ctx) {
         }}>
           <div style={{ fontSize: '.68rem', textTransform: 'uppercase', letterSpacing: '.08em',
                         color: colors.sub, marginBottom: 2 }}>
-            Interested in
+            {ctx.t('friends.card.interestedIn')}
           </div>
           <div style={{ fontWeight: 700, fontSize: '.9rem', color: colors.text, lineHeight: 1.3 }}>
             {d.title}
@@ -320,18 +323,21 @@ function renderMessageContent(content, isMe, navigate, ctx) {
   }
   const imgUrl = parseImageMessage(content)
   if (imgUrl) {
+    const imgTitle = ctx.t('friends.card.openFull')
+    const imgAlt = ctx.t('friends.card.sharedImage')
+    const imgFailed = ctx.t('friends.card.imageFailed')
     return (
       <a href={imgUrl} target="_blank" rel="noopener noreferrer"
          style={{ display: 'block', lineHeight: 0 }}
-         title="Tap to open full size">
-        <img src={imgUrl} alt="shared image" loading="lazy"
+         title={imgTitle}>
+        <img src={imgUrl} alt={imgAlt} loading="lazy"
              style={{ maxWidth: 240, maxHeight: 240, borderRadius: 8,
                       display: 'block', objectFit: 'cover' }}
              onError={e => {
                const el = e.currentTarget
                el.style.display = 'none'
                const fb = document.createElement('span')
-               fb.textContent = '\u{1F5BC}️ Could not load image'
+               fb.textContent = imgFailed
                fb.style.cssText = 'font-size:.8rem;opacity:.6;display:block;padding:4px 0'
                el.parentNode.insertBefore(fb, el.nextSibling)
              }} />
@@ -341,6 +347,8 @@ function renderMessageContent(content, isMe, navigate, ctx) {
   const join = parseJoinUrl(content)
   if (join) {
     const isTravel = join.type === 'travel'
+    const label = ctx.t(isTravel ? 'friends.card.travelInvite' : 'friends.card.billInvite')
+    const joinHint = ctx.t('friends.card.tapToJoin')
     return (
       <a href={join.url} style={{ textDecoration: 'none', display: 'block', minWidth: 200 }}>
         <div style={{
@@ -353,14 +361,14 @@ function renderMessageContent(content, isMe, navigate, ctx) {
                style={{ color: isMe ? '#fff' : 'var(--badge-info-fg)', fontSize: '1.2rem', flexShrink: 0 }} aria-hidden="true" />
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 700, fontSize: '.85rem', color: isMe ? '#fff' : 'var(--text-primary)' }}>
-                {isTravel ? '旅行计划邀请' : '分账邀请'}
+                {label}
               </div>
               <div style={{ fontSize: '.72rem', opacity: 0.65, fontFamily: 'monospace', letterSpacing: '.08em' }}>
                 {join.code}
               </div>
             </div>
             <span style={{ fontSize: '.72rem', color: isMe ? '#d4eaff' : 'var(--badge-info-fg)', flexShrink: 0 }}>
-              点击加入 →
+              {joinHint}
             </span>
           </div>
         </div>
@@ -413,7 +421,7 @@ function MeetupCard({ data, me, onRespond, onCancel, onReschedule, flash, kind, 
     if (!onRespond) return
     setBusy(true)
     try { await onRespond(data.meetup_id, action) }
-    catch (_) { flash?.('Could not respond to meetup.', 'danger') }
+    catch (_) { flash?.(t('friends.meetupCard.respondFailed'), 'danger') }
     finally { setBusy(false) }
   }
 
@@ -424,7 +432,7 @@ function MeetupCard({ data, me, onRespond, onCancel, onReschedule, flash, kind, 
                     : 'var(--text-muted)'
   // Actions live on the proposal card only; an update card is a receipt.
   const canAct = !isUpdate && iAmParticipant && isLive
-  const cancelLabel = status === 'pending' ? 'Cancel proposal' : 'Cancel meetup'
+  const cancelLabel = status === 'pending' ? t('friends.meetupCard.cancelProposal') : t('friends.meetupCard.cancelMeetup')
   const showCancel  = canAct && (status === 'accepted' || iAmProposer) && !!onCancel
   const showReschedule = canAct && status === 'accepted' && !!onReschedule
 
@@ -438,7 +446,7 @@ function MeetupCard({ data, me, onRespond, onCancel, onReschedule, flash, kind, 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
         <i className="fas fa-calendar-check" style={{ color: statusColor }} aria-hidden="true" />
         <span style={{ fontWeight: 700, fontSize: '.88rem' }}>
-          {isUpdate && data.replaced_by ? 'Meetup rescheduled' : 'Meetup proposal'}
+          {isUpdate && data.replaced_by ? t('friends.meetupCard.rescheduled') : t('friends.meetupCard.proposal')}
         </span>
         {status !== 'pending' && (
           <span className={`badge-pill ${MEETUP_STATUS_TONE[status] || ''}`}
@@ -463,14 +471,14 @@ function MeetupCard({ data, me, onRespond, onCancel, onReschedule, flash, kind, 
                   style={{ flex: 1, fontSize: '.78rem', padding: '4px 0', borderRadius: 6,
                            background: 'var(--badge-good-bg)', color: 'var(--badge-good-fg)',
                            border: '1px solid var(--badge-good-fg)', cursor: 'pointer' }}>
-            <i className="fas fa-check me-1" aria-hidden="true" />Accept
+            <i className="fas fa-check me-1" aria-hidden="true" />{t('friends.meetupCard.accept')}
           </button>
           <button type="button" disabled={busy}
                   onClick={() => respond('decline')}
                   style={{ flex: 1, fontSize: '.78rem', padding: '4px 0', borderRadius: 6,
                            background: 'transparent', color: 'var(--text-muted)',
                            border: '1px solid var(--border-medium)', cursor: 'pointer' }}>
-            <i className="fas fa-times me-1" aria-hidden="true" />Decline
+            <i className="fas fa-times me-1" aria-hidden="true" />{t('friends.meetupCard.decline')}
           </button>
         </div>
       )}
@@ -479,7 +487,7 @@ function MeetupCard({ data, me, onRespond, onCancel, onReschedule, flash, kind, 
            style={{ display: 'block', marginTop: 8, fontSize: '.76rem',
                     color: 'var(--accent-link, #6b9cdb)', textDecoration: 'none' }}
            download>
-          <i className="fas fa-calendar-plus me-1" aria-hidden="true" />Add to Calendar
+          <i className="fas fa-calendar-plus me-1" aria-hidden="true" />{t('friends.meetupCard.addCalendar')}
         </a>
       )}
       {(showReschedule || showCancel) && (
@@ -487,7 +495,7 @@ function MeetupCard({ data, me, onRespond, onCancel, onReschedule, flash, kind, 
           {showReschedule && (
             <button type="button" disabled={busy} style={MEETUP_ACTION_BTN}
                     onClick={() => onReschedule(data)}>
-              <i className="fas fa-clock-rotate-left me-1" aria-hidden="true" />Propose new time
+              <i className="fas fa-clock-rotate-left me-1" aria-hidden="true" />{t('friends.meetupCard.proposeNew')}
             </button>
           )}
           {showCancel && (
@@ -500,7 +508,9 @@ function MeetupCard({ data, me, onRespond, onCancel, onReschedule, flash, kind, 
       )}
       {isUpdate && status === 'cancelled' && data.responder && (
         <div style={{ fontSize: '.74rem', color: 'var(--text-muted)', marginTop: 4 }}>
-          {data.responder === me ? 'You' : data.responder} {data.was === 'pending' ? 'withdrew the proposal' : 'cancelled the meetup'}.
+          {data.was === 'pending'
+            ? t('friends.meetupCard.withdrew', { who: data.responder === me ? t('friends.you') : data.responder })
+            : t('friends.meetupCard.cancelled', { who: data.responder === me ? t('friends.you') : data.responder })}
         </div>
       )}
     </div>
@@ -519,37 +529,41 @@ const CONTACT_CARD_STYLE = {
   background: 'var(--bg-surface)', border: '1px solid var(--border-medium)',
   boxShadow: 'var(--shadow-sm, 0 1px 3px rgba(0,0,0,.06))', color: 'var(--text-primary)',
 }
-const contactRows = (fields) => {
+const contactRows = (fields, t) => {
   const f = fields || {}
   const rows = []
-  if (f.phone)  rows.push({ icon: 'fas fa-phone',  label: 'Phone',  value: f.phone,
+  if (f.phone)  rows.push({ icon: 'fas fa-phone',  label: t('friends.contact.phone'),  value: f.phone,
                             href: `tel:${String(f.phone).replace(/[^\d+]/g, '')}` })
-  if (f.wechat) rows.push({ icon: 'fab fa-weixin', label: 'WeChat', value: f.wechat })
+  if (f.wechat) rows.push({ icon: 'fab fa-weixin', label: t('friends.contact.wechat'), value: f.wechat })
   const addr = [f.address, f.address2, f.postal_code].filter(Boolean).join('  ')
-  if (addr) rows.push({ icon: 'fas fa-location-dot', label: 'Address', value: addr })
+  if (addr) rows.push({ icon: 'fas fa-location-dot', label: t('friends.contact.address'), value: addr })
   return rows
 }
 
 function ContactCard({ data, me, flash }) {
+  const { t } = useI18n()
   const mine = data.owner === me
-  const rows = contactRows(data.fields)
-  const what = data.scope === 'address' ? 'address' : 'contact'
+  const rows = contactRows(data.fields, t)
+  const isAddress = data.scope === 'address'
   const who  = data.owner_name || data.owner
+  const headline = mine
+    ? (isAddress ? t('friends.contact.youSharedAddress') : t('friends.contact.youSharedContact'))
+    : (isAddress ? t('friends.contact.theySharedAddress', { who }) : t('friends.contact.theySharedContact', { who }))
   const copy = async (value) => {
-    try { await navigator.clipboard.writeText(value); flash?.('Copied.', 'success') }
-    catch (_) { flash?.('Could not copy.', 'danger') }
+    try { await navigator.clipboard.writeText(value); flash?.(t('friends.contact.copied'), 'success') }
+    catch (_) { flash?.(t('friends.contact.copyFailed'), 'danger') }
   }
   return (
     <div style={CONTACT_CARD_STYLE}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: rows.length ? 8 : 4 }}>
         <i className="fas fa-id-card" style={{ color: 'var(--badge-good-fg)' }} aria-hidden="true" />
         <span style={{ fontWeight: 700, fontSize: '.88rem' }}>
-          {mine ? `You shared your ${what}` : `${who} shared their ${what}`}
+          {headline}
         </span>
       </div>
       {rows.length === 0 && (
         <div style={{ fontSize: '.8rem', color: 'var(--text-muted)' }}>
-          {mine ? 'Nothing on file yet — add a phone or WeChat in Profile.' : 'Nothing on file yet.'}
+          {mine ? t('friends.contact.nothingMine') : t('friends.contact.nothingTheirs')}
         </div>
       )}
       {rows.map(r => (
@@ -559,7 +573,7 @@ function ContactCard({ data, me, flash }) {
           {r.href
             ? <a href={r.href} style={{ color: 'var(--text-primary)', fontWeight: 600, wordBreak: 'break-all' }}>{r.value}</a>
             : <span style={{ fontWeight: 600, wordBreak: 'break-all' }}>{r.value}</span>}
-          <button type="button" onClick={() => copy(r.value)} aria-label={`Copy ${r.label}`} title="Copy"
+          <button type="button" onClick={() => copy(r.value)} aria-label={t('friends.contact.copyField', { label: r.label })} title={t('friends.contact.copy')}
                   style={{ marginLeft: 'auto', border: 0, background: 'none', color: 'var(--text-muted)',
                            padding: '2px 4px', cursor: 'pointer', flexShrink: 0 }}>
             <i className="far fa-copy" aria-hidden="true" />
@@ -571,6 +585,7 @@ function ContactCard({ data, me, flash }) {
 }
 
 function ContactRequestCard({ data, me, status, onRespond }) {
+  const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const iAmAsked = data.to_user === me
   // The request JSON stays 'pending'; the answer arrives as a later card and
@@ -590,18 +605,18 @@ function ContactRequestCard({ data, me, status, onRespond }) {
     <div style={CONTACT_CARD_STYLE}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}>
         <i className="fas fa-address-card" style={{ color: stateColor }} aria-hidden="true" />
-        <span style={{ fontWeight: 700, fontSize: '.88rem' }}>Contact request</span>
+        <span style={{ fontWeight: 700, fontSize: '.88rem' }}>{t('friends.contact.request')}</span>
         {st !== 'pending' && (
           <span style={{ marginLeft: 'auto', fontSize: '.72rem', textTransform: 'uppercase', letterSpacing: '.06em',
                          color: stateColor, fontWeight: 700 }}>
-            {st === 'accepted' ? 'Accepted' : 'Declined'}
+            {st === 'accepted' ? t('friends.contact.accepted') : t('friends.contact.declined')}
           </span>
         )}
       </div>
       <div style={{ fontSize: '.82rem', color: 'var(--text-muted)' }}>
         {iAmAsked
-          ? <><strong style={{ color: 'var(--text-primary)' }}>{who}</strong> asked to see your phone, WeChat and address.</>
-          : 'You asked to see their phone, WeChat and address.'}
+          ? <><strong style={{ color: 'var(--text-primary)' }}>{who}</strong> {t('friends.contact.askedYou')}</>
+          : t('friends.contact.youAsked')}
       </div>
       {st === 'pending' && iAmAsked && (
         <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
@@ -609,19 +624,19 @@ function ContactRequestCard({ data, me, status, onRespond }) {
                   style={{ flex: 1, fontSize: '.78rem', padding: '4px 0', borderRadius: 6,
                            background: 'var(--badge-good-bg)', color: 'var(--badge-good-fg)',
                            border: '1px solid var(--badge-good-fg)', cursor: 'pointer' }}>
-            <i className="fas fa-check me-1" aria-hidden="true" />Accept
+            <i className="fas fa-check me-1" aria-hidden="true" />{t('friends.meetupCard.accept')}
           </button>
           <button type="button" disabled={busy} onClick={() => respond('decline')}
                   style={{ flex: 1, fontSize: '.78rem', padding: '4px 0', borderRadius: 6,
                            background: 'transparent', color: 'var(--text-muted)',
                            border: '1px solid var(--border-medium)', cursor: 'pointer' }}>
-            <i className="fas fa-times me-1" aria-hidden="true" />Deny
+            <i className="fas fa-times me-1" aria-hidden="true" />{t('friends.contact.deny')}
           </button>
         </div>
       )}
       {st === 'pending' && !iAmAsked && (
         <div style={{ fontSize: '.76rem', color: 'var(--text-muted)', marginTop: 6 }}>
-          <i className="fas fa-clock me-1" aria-hidden="true" />Waiting for their answer
+          <i className="fas fa-clock me-1" aria-hidden="true" />{t('friends.contact.waiting')}
         </div>
       )}
     </div>
@@ -629,38 +644,39 @@ function ContactRequestCard({ data, me, status, onRespond }) {
 }
 
 function ContactDeclinedLine({ data, me }) {
+  const { t } = useI18n()
   const mine = data.responder === me
   const who  = data.responder_name || data.responder
   return (
     <div style={{ fontSize: '.78rem', color: 'var(--text-muted)', padding: '4px 8px' }}>
       <i className="fas fa-ban me-1" aria-hidden="true" />
-      {mine ? 'You declined to share your contact.' : `${who} declined to share their contact.`}
+      {mine ? t('friends.contact.youDeclined') : t('friends.contact.theyDeclined', { who })}
     </div>
   )
 }
 
 // One line for the Chats list. A share card reads as what it is, not as a URL;
 // an image reads as a photo rather than its raw url.
-function sysPreview(sys) {
+function sysPreview(sys, t) {
   switch (sys.kind) {
-    case 'reserved':               return `🔒 Reserved: ${sys.data.title}`
+    case 'reserved':               return t('friends.preview.reserved', { title: sys.data.title })
     case 'meetup':
-    case 'meetup_update':          return `📅 Meetup: ${fmtMeetupAt(sys.data.at)}`
-    case 'contact':                return sys.data.scope === 'address' ? '📍 Address card' : '📇 Contact card'
-    case 'contact_request':        return '📇 Contact request'
-    case 'contact_request_update': return '📇 Contact request declined'
-    default:                       return `🛒 Interested in: ${sys.data.title}`
+    case 'meetup_update':          return t('friends.preview.meetup', { time: fmtMeetupAt(sys.data.at) })
+    case 'contact':                return sys.data.scope === 'address' ? t('friends.preview.addressCard') : t('friends.preview.contactCard')
+    case 'contact_request':        return t('friends.preview.contactRequest')
+    case 'contact_request_update': return t('friends.preview.contactDeclined')
+    default:                       return t('friends.preview.interested', { title: sys.data.title })
   }
 }
-function previewText(content, isMine) {
+function previewText(content, isMine, t) {
   const sys  = parseSystemMessage(content)
   const img  = sys ? null : parseImageMessage(content)
   const join = sys || img ? null : parseJoinUrl(content)
-  const body = sys  ? sysPreview(sys)
-              : img  ? '📷 Photo'
-              : join ? (join.type === 'travel' ? '旅行计划邀请' : '分账邀请')
+  const body = sys  ? sysPreview(sys, t)
+              : img  ? t('friends.preview.photo')
+              : join ? t(join.type === 'travel' ? 'friends.card.travelInvite' : 'friends.card.billInvite')
               : content
-  return (isMine ? 'You: ' : '') + body
+  return (isMine ? t('friends.youPrefix') : '') + body
 }
 
 // ── "···" menu ─────────────────────────────────────────────────────────────────
@@ -709,6 +725,7 @@ function RowMenu({ label, items, align = 'right' }) {
 function FriendSuggestions({ onStatusChange }) {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const { t, fmt } = useI18n()
   const [suggestions, setSuggestions] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -720,30 +737,30 @@ function FriendSuggestions({ onStatusChange }) {
     api.get('/api/friends/suggestions').then(d => {
       if (!active) return
       if (d.ok) setSuggestions(d.suggestions || [])
-      else setError(d.error || '推荐加载失败')
+      else setError(d.error || t('friends.suggest.loadFailed'))
       setLoading(false)
     })
     return () => { active = false }
-  }, [user?.username, retry])
+  }, [user?.username, retry, t])
   return (
     <section className="mb-3">
-      <h2 className="h6">推荐 · 你可能认识</h2>
-      {loading ? <p className="fr-sub">加载中…</p> : error ? (
+      <h2 className="h6">{t('friends.suggest.title')}</h2>
+      {loading ? <p className="fr-sub">{t('common.loading')}</p> : error ? (
         <div>
           <p className="small text-danger" role="alert">{error}</p>
-          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setRetry(n => n + 1)}>重试</button>
+          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setRetry(n => n + 1)}>{t('friends.suggest.retry')}</button>
         </div>
-      ) : suggestions.length === 0 ? <p className="fr-sub">暂无推荐，可以搜索用户名添加好友。</p> : (
+      ) : suggestions.length === 0 ? <p className="fr-sub">{t('friends.suggest.empty')}</p> : (
         <ul className="list-unstyled" role="list">
           {suggestions.map(u => (
             <li key={u.username} className="fr-row fr-row--stack">
               <button type="button" className="fr-row__hit"
                 onClick={() => navigate('/u/' + encodeURIComponent(u.username))}
-                aria-label={'查看 ' + u.display_name + ' 的主页'}>
+                aria-label={t('friends.suggest.viewProfile', { name: u.display_name })}>
                 <Avatar display={u.display_name} avatar={u.avatar_url} size={40} />
                 <span className="fr-row__body">
                   <span className="fr-row__name">{u.display_name}</span>
-                  <span className="fr-sub">{u.mutual_count} 位共同好友</span>
+                  <span className="fr-sub">{t('friends.suggest.mutual', { count: u.mutual_count, n: fmt.number(u.mutual_count) })}</span>
                 </span>
               </button>
               <span className="fr-row__acts">
@@ -759,6 +776,7 @@ function FriendSuggestions({ onStatusChange }) {
 
 export default function Friends() {
   const { user } = useAuth()
+  const { t, fmt } = useI18n()
   const {
     unreadMap, clearUnread,
     friendRequests: pending, contactRequests: contactReqs,
@@ -916,7 +934,7 @@ export default function Friends() {
     const askOnline  = () => socket.emit('friends_get_online')
     const onOnline   = ({ online }) => setOnlineSet(new Set(online))
     const onAccepted = ({ from_user }) => {
-      flash(`${from_user} accepted your friend request!`, 'success')
+      flash(t('friends.toast.acceptedYou', { name: from_user }), 'success')
       loadFriends(); loadConversations()
     }
     const onChatMessage = (msg) => {
@@ -994,10 +1012,10 @@ export default function Friends() {
 
   // Toast the requests that NotificationsProvider received, but only while
   // this page is the one on screen.
-  useSocketEvent('friend_request_incoming', () => flash('New friend request!', 'info'))
-  useSocketEvent('contact_request_incoming', () => flash('New contact request!', 'info'))
+  useSocketEvent('friend_request_incoming', () => flash(t('friends.toast.newFriendRequest'), 'info'))
+  useSocketEvent('contact_request_incoming', () => flash(t('friends.toast.newContactRequest'), 'info'))
   useSocketEvent('meetup_reminder', (d) => {
-    flash(`⏰ Meetup in ~15 min—${d.title || 'check your chat'}`, 'info')
+    flash(t('friends.toast.meetupSoon', { title: d.title || t('friends.toast.checkChat') }), 'info')
   })
 
   // Auto-scroll the message column, not the page — scrollIntoView on a
@@ -1111,7 +1129,7 @@ export default function Friends() {
   // ── Actions ─────────────────────────────────────────────────────────────────
   const sendRequest = async (toUser) => {
     const d = await api.post('/api/friends/requests', { to_user: toUser })
-    if (d.ok) { setSentSet(s => new Set([...s, toUser])); flash('Friend request sent!') }
+    if (d.ok) { setSentSet(s => new Set([...s, toUser])); flash(t('friends.toast.requestSent')) }
     else flash(d.error, 'danger')
   }
 
@@ -1119,7 +1137,7 @@ export default function Friends() {
     const d = await api.put(`/api/friends/requests/${reqId}`, { action })
     if (d.ok) {
       dismissFriendRequest(reqId)
-      if (action === 'accept') { flash('Friend added!'); loadFriends(); loadConversations() }
+      if (action === 'accept') { flash(t('friends.toast.friendAdded')); loadFriends(); loadConversations() }
     } else flash(d.error, 'danger')
   }
 
@@ -1130,7 +1148,7 @@ export default function Friends() {
     if (d.ok) {
       setFriends(prev => prev.filter(f => f.username !== username))
       setConversations(prev => prev.map(c => c.username === username ? { ...c, is_friend: false } : c))
-      flash('Removed from friends.')
+      flash(t('friends.toast.removed'))
     } else flash(d.error, 'danger')
   }
 
@@ -1228,13 +1246,13 @@ export default function Friends() {
     try {
       socket?.emit('chat_send', { to_user: chat.username, content, client_id: clientId })
     } catch (_) { /* handled by watchdog */ }
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       pendingTimers.current.delete(clientId)
       setChatHistory(h => h.map(m => m._client_id === clientId && m._state === 'sending'
-        ? { ...m, _state: 'failed', _error: 'Could not reach server. Tap to retry.' }
+        ? { ...m, _state: 'failed', _error: t('friends.toast.unreachable') }
         : m))
     }, SEND_TIMEOUT_MS)
-    pendingTimers.current.set(clientId, t)
+    pendingTimers.current.set(clientId, timer)
   }
 
   // One-tap canned reply from a chat card: same path as typing it, so the
@@ -1257,16 +1275,16 @@ export default function Friends() {
   // profile. Nothing is sent until Send. Values come from the stored profile;
   // the client never types a contact card.
   const shareOptions = () => [
-    { key: 'phone',   label: 'Phone',   value: (user?.phone || '').trim(),  fields: ['phone'] },
-    { key: 'wechat',  label: 'WeChat',  value: (user?.wechat || '').trim(), fields: ['wechat'] },
-    { key: 'address', label: 'Address', value: [user?.address, user?.address2, user?.postal_code].filter(Boolean).join('  '),
+    { key: 'phone',   label: t('friends.contact.phone'),   value: (user?.phone || '').trim(),  fields: ['phone'] },
+    { key: 'wechat',  label: t('friends.contact.wechat'),  value: (user?.wechat || '').trim(), fields: ['wechat'] },
+    { key: 'address', label: t('friends.contact.address'), value: [user?.address, user?.address2, user?.postal_code].filter(Boolean).join('  '),
       fields: ['address', 'address2', 'postal_code'] },
   ].filter(o => o.value)
 
   const openSharePreview = () => {
     const opts = shareOptions()
     if (!opts.length) {
-      flash('Add your phone, WeChat or address in Profile first.', 'danger')
+      flash(t('friends.toast.addContactFirst'), 'danger')
       return
     }
     setSharePick(opts.map(o => o.key))
@@ -1284,7 +1302,7 @@ export default function Friends() {
       const to = activeChat.username
       const d  = await api.post(`/api/friends/${encodeURIComponent(to)}/contact/share`, { fields })
       if (d.ok) { mergeCard(to, d.card); setShareOpen(false) }
-      else flash(d.error || 'Could not share.', 'danger')
+      else flash(d.error || t('friends.toast.shareFailed'), 'danger')
     } finally {
       setShareBusy(false)
     }
@@ -1349,7 +1367,7 @@ export default function Friends() {
       return
     }
     if (contactStatusMap[activeChat.username] === 'approved') { showContact(activeChat); return }
-    flash('No contact from them yet.', 'info')
+    flash(t('friends.toast.noContactYet'), 'info')
   }
 
   // "Ask contact" is context-aware. If they already shared a card, open it;
@@ -1363,12 +1381,12 @@ export default function Friends() {
     const st = contactStatusMap[activeChat.username]
     if (pendingRequest || st === 'pending') {
       if (pendingRequest) scrollToMessage(pendingRequest.id)
-      flash('Already asked — waiting for their answer.', 'info')
+      flash(t('friends.toast.alreadyAsked'), 'info')
       return
     }
     if (st === 'approved') { showContact(activeChat); return }
     if (!isFriend(activeChat.username)) {
-      sendText('Could you share your phone or WeChat? It\'ll help us arrange the meetup 🙏')
+      sendText(t('friends.toast.askContactMsg'))
       return
     }
     requestContact(activeChat.username)
@@ -1387,8 +1405,8 @@ export default function Friends() {
     setMeetupCancelBusy(true)
     try {
       const res = await api.post(`/api/market/meetup/${encodeURIComponent(target.meetup_id)}/cancel`, {})
-      if (!res.ok) { flash(res.error || 'Could not cancel meetup.', 'danger'); return }
-      flash(target.status === 'pending' ? 'Proposal withdrawn.' : 'Meetup cancelled.', 'success')
+      if (!res.ok) { flash(res.error || t('friends.toast.cancelMeetupFailed'), 'danger'); return }
+      flash(target.status === 'pending' ? t('friends.toast.proposalWithdrawn') : t('friends.toast.meetupCancelled'), 'success')
       setMeetupCancelTarget(null)
     } finally {
       setMeetupCancelBusy(false)
@@ -1416,13 +1434,13 @@ export default function Friends() {
     if (!activeChat) return false
     const listing_id = chatListingId()
     if (!listing_id) {
-      flash('No listing found in this chat. Open a listing chat first.', 'danger')
+      flash(t('friends.toast.noListing'), 'danger')
       return false
     }
     const res = await api.post('/api/market/meetup', { listing_id, at: atUtc, buyer: activeChat.username })
-    if (!res.ok) { flash(res.error || 'Could not propose meetup.', 'danger'); return false }
+    if (!res.ok) { flash(res.error || t('friends.toast.proposeFailed'), 'danger'); return false }
     // The server echoes the cards via socket; no local insert needed.
-    flash(res.superseded?.length ? 'New time proposed.' : 'Meetup proposed!', 'success')
+    flash(res.superseded?.length ? t('friends.toast.newTimeProposed') : t('friends.toast.meetupProposed'), 'success')
     return true
   }
 
@@ -1457,12 +1475,12 @@ export default function Friends() {
       sendingInterest.current = true
       try {
         const r = await api.post(`/api/market/listings/${interestDraft.listingId}/interest`)
-        if (!r.ok) { flash(r.error || 'Could not send interest.', 'danger'); return }
+        if (!r.ok) { flash(r.error || t('friends.toast.interestFailed'), 'danger'); return }
         if (r.message && activeChatRef.current?.username === activeChat.username) {
           setChatHistory(h => h.some(m => m.id === r.message.id) ? h : [...h, r.message])
         }
       } catch (e) {
-        flash('Could not send interest.', 'danger')
+        flash(t('friends.toast.interestFailed'), 'danger')
         return
       } finally {
         sendingInterest.current = false
@@ -1494,10 +1512,10 @@ export default function Friends() {
   const sendImage = async (file) => {
     if (!file || !activeChat) return
     if (!/^image\//.test(file.type)) {
-      flash('Only images can be attached.', 'danger'); return
+      flash(t('friends.toast.imagesOnly'), 'danger'); return
     }
     if (file.size > 5 * 1024 * 1024) {
-      flash('Image exceeds 5 MB limit.', 'danger'); return
+      flash(t('friends.toast.imageTooLarge'), 'danger'); return
     }
     setUploadingImage(true)
     try {
@@ -1505,13 +1523,13 @@ export default function Friends() {
       form.append('image', file)
       const r = await fetch('/api/friends/chat/upload', { method: 'POST', body: form, credentials: 'include' })
       const d = await r.json()
-      if (!d.ok) { flash(d.error || 'Upload failed.', 'danger'); return }
+      if (!d.ok) { flash(d.error || t('friends.toast.uploadFailed'), 'danger'); return }
       // Treat an image like a text message: optimistic bubble + watchdog.
       const content  = `[img]${d.url}`
       const clientId = insertPending(activeChat, content)
       emitChat(activeChat, content, clientId)
     } catch (e) {
-      flash('Upload failed.', 'danger')
+      flash(t('friends.toast.uploadFailed'), 'danger')
     } finally {
       setUploadingImage(false)
       if (chatFileRef.current) chatFileRef.current.value = ''
@@ -1541,9 +1559,9 @@ export default function Friends() {
     if (d.ok) {
       setContactStatusMap(prev => ({ ...prev, [username]: 'pending' }))
       mergeCard(username, d.card)
-      flash('Contact request sent!')
+      flash(t('friends.toast.contactRequestSent'))
     } else {
-      if (d.error === 'Contact is hidden') setContactStatusMap(prev => ({ ...prev, [username]: 'hidden' }))
+      if (/^contact is hidden$/i.test(d.error || '')) setContactStatusMap(prev => ({ ...prev, [username]: 'hidden' }))
       flash(d.error, 'danger')
     }
   }
@@ -1568,22 +1586,22 @@ export default function Friends() {
       mergeCard(fromUser, d.card)
       dismissContactRequest(reqId)
       if (action === 'approve' && d.no_contact) {
-        flash(d.message || 'Shared, but neither of you has a phone or WeChat on file yet.', 'warning')
+        flash(d.message || t('friends.toast.sharedNoContact'), 'warning')
       } else {
-        flash(action === 'approve' ? 'Contact shared!' : 'Request declined.')
+        flash(action === 'approve' ? t('friends.toast.contactShared') : t('friends.toast.requestDeclined'))
       }
     } else flash(d.error, 'danger')
   }
 
   // The "···" for one person, shared by the Friends row and the chat header.
   const personMenu = (p, { inChat = false } = {}) => {
-    const items = inChat ? [] : [{ label: 'Open chat', icon: 'fa-comment-dots', onClick: () => openChat(p) }]
-    items.push({ label: 'View profile', icon: 'fa-user', onClick: () => navigate(`/u/${p.username}`) })
+    const items = inChat ? [] : [{ label: t('friends.menu.openChat'), icon: 'fa-comment-dots', onClick: () => openChat(p) }]
+    items.push({ label: t('friends.menu.viewProfile'), icon: 'fa-user', onClick: () => navigate(`/u/${p.username}`) })
     if (isFriend(p.username)) {
-      items.push({ label: 'Remove friend', icon: 'fa-user-minus', danger: true,
+      items.push({ label: t('friends.menu.removeFriend'), icon: 'fa-user-minus', danger: true,
                    onClick: () => setConfirmUnfriend(p) })
     } else if (!sentSet.has(p.username)) {
-      items.push({ label: 'Add friend', icon: 'fa-user-plus', onClick: () => sendRequest(p.username) })
+      items.push({ label: t('friends.menu.addFriend'), icon: 'fa-user-plus', onClick: () => sendRequest(p.username) })
     }
     return items
   }
@@ -1621,15 +1639,15 @@ export default function Friends() {
       )}
 
       {shareOpen && (
-        <Modal onClose={() => setShareOpen(false)} title="Share my contact" className="share-contact-modal" scrollable={false}>
+        <Modal onClose={() => setShareOpen(false)} title={t('friends.contact.shareTitle')} className="share-contact-modal" scrollable={false}>
           {({ titleId }) => (
             <>
               <div className="modal-header">
-                <h5 className="modal-title fw-semibold" id={titleId} style={{ fontSize: '1rem' }}>Share my contact</h5>
-                <button type="button" className="btn-close" aria-label="Close" onClick={() => setShareOpen(false)} />
+                <h5 className="modal-title fw-semibold" id={titleId} style={{ fontSize: '1rem' }}>{t('friends.contact.shareTitle')}</h5>
+                <button type="button" className="btn-close" aria-label={t('friends.pane.close')} onClick={() => setShareOpen(false)} />
               </div>
               <div className="modal-body px-3 py-2">
-                <p className="small text-muted mb-2">Choose what to send. Nothing leaves until you tap Send.</p>
+                <p className="small text-muted mb-2">{t('friends.contact.shareIntro')}</p>
                 {shareOptions().map(o => (
                   <label key={o.key} className="share-contact-option d-flex align-items-center gap-2 py-2 border-bottom">
                     <input type="checkbox" className="form-check-input mt-0"
@@ -1643,9 +1661,9 @@ export default function Friends() {
                 ))}
               </div>
               <div className="modal-footer">
-                <button type="button" className="btn btn-outline-secondary" onClick={() => setShareOpen(false)}>Cancel</button>
+                <button type="button" className="btn btn-outline-secondary" onClick={() => setShareOpen(false)}>{t('common.cancel')}</button>
                 <button type="button" className="btn btn-primary" disabled={!sharePick.length || shareBusy} onClick={sendShare}>
-                  {shareBusy ? 'Sending…' : 'Send'}
+                  {shareBusy ? t('friends.addBtn.sending') : t('friends.contact.send')}
                 </button>
               </div>
             </>
@@ -1654,24 +1672,24 @@ export default function Friends() {
       )}
 
       {contactModal && (
-        <Modal onClose={() => setContactModal(null)} title={`${contactModal.name}'s contact`} className="contact-modal" scrollable={false}>
+        <Modal onClose={() => setContactModal(null)} title={t('friends.contact.ofName', { name: contactModal.name })} className="contact-modal" scrollable={false}>
           {({ titleId }) => (
             <>
               <div className="modal-header">
-                <h5 className="modal-title fw-semibold" id={titleId} style={{ fontSize: '1rem' }}>{contactModal.name}'s contact</h5>
-                <button type="button" className="btn-close" aria-label="Close" onClick={() => setContactModal(null)} />
+                <h5 className="modal-title fw-semibold" id={titleId} style={{ fontSize: '1rem' }}>{t('friends.contact.ofName', { name: contactModal.name })}</h5>
+                <button type="button" className="btn-close" aria-label={t('friends.pane.close')} onClick={() => setContactModal(null)} />
               </div>
               <div className="modal-body px-3 py-2">
                 {contactModal.shared_at && (
                   <div className="fr-sub pt-2">
                     <i className="fas fa-id-card me-1" aria-hidden="true" />
-                    Shared in this chat · {cstDateLabel(contactModal.shared_at)}
+                    {t('friends.contact.sharedInChat', { date: cstDateLabel(contactModal.shared_at, t, fmt) })}
                   </div>
                 )}
                 {[
-                  { icon: 'fas fa-phone',          label: 'Phone',   value: contactModal.phone },
-                  { icon: 'fab fa-weixin',          label: 'WeChat',  value: contactModal.wechat },
-                  { icon: 'fas fa-map-marker-alt',  label: 'Address',
+                  { icon: 'fas fa-phone',          label: t('friends.contact.phone'),   value: contactModal.phone },
+                  { icon: 'fab fa-weixin',          label: t('friends.contact.wechat'),  value: contactModal.wechat },
+                  { icon: 'fas fa-map-marker-alt',  label: t('friends.contact.address'),
                     value: [contactModal.address, contactModal.address2, contactModal.postal_code].filter(Boolean).join('  ') },
                 ].filter(row => row.value).map(row => (
                   <div key={row.label} className="d-flex align-items-center gap-3 py-3 border-bottom">
@@ -1681,8 +1699,8 @@ export default function Friends() {
                       <div className="fw-semibold text-truncate">{row.value}</div>
                     </div>
                     <button type="button" className="btn btn-sm btn-outline-secondary flex-shrink-0"
-                            aria-label={`Copy ${row.label}`}
-                            onClick={() => { navigator.clipboard.writeText(row.value); flash('Copied!') }}>
+                            aria-label={t('friends.contact.copyField', { label: row.label })}
+                            onClick={() => { navigator.clipboard.writeText(row.value); flash(t('friends.toast.copied')) }}>
                       <i className="fas fa-copy" aria-hidden="true" />
                     </button>
                   </div>
@@ -1695,25 +1713,25 @@ export default function Friends() {
 
       {confirmUnfriend && (
         <ConfirmDialog
-          title="Remove friend?"
-          message={`${confirmUnfriend.display_name} will no longer see you as a friend. Your messages stay.`}
-          confirmLabel="Remove"
+          title={t('friends.unfriend.title')}
+          message={t('friends.unfriend.message', { name: confirmUnfriend.display_name })}
+          confirmLabel={t('friends.unfriend.confirm')}
           onConfirm={unfriend}
           onClose={() => setConfirmUnfriend(null)}
         />
       )}
 
       {approvePrompt && (
-        <Modal onClose={() => setApprovePrompt(null)} title="Add your contact first?" scrollable={false}>
+        <Modal onClose={() => setApprovePrompt(null)} title={t('friends.contact.addFirstTitle')} scrollable={false}>
           {({ titleId }) => (
             <>
               <div className="modal-header">
-                <h5 className="modal-title fw-semibold" id={titleId} style={{ fontSize: '1rem' }}>Add your contact first?</h5>
-                <button type="button" className="btn-close" aria-label="Close" onClick={() => setApprovePrompt(null)} />
+                <h5 className="modal-title fw-semibold" id={titleId} style={{ fontSize: '1rem' }}>{t('friends.contact.addFirstTitle')}</h5>
+                <button type="button" className="btn-close" aria-label={t('friends.pane.close')} onClick={() => setApprovePrompt(null)} />
               </div>
               <div className="modal-body">
                 <p className="mb-0" style={{ color: 'var(--text-secondary)', fontSize: '.9rem' }}>
-                  Add a WeChat ID or phone number first — otherwise they still cannot reach you after you approve.
+                  {t('friends.contact.addFirstBody')}
                 </p>
               </div>
               <div className="modal-footer">
@@ -1726,7 +1744,7 @@ export default function Friends() {
                     respondContact(p.reqId, 'approve', p.fromUser, { skipPrompt: true })
                   }}
                 >
-                  Share anyway
+                  {t('friends.contact.shareAnyway')}
                 </button>
                 <button
                   type="button"
@@ -1736,7 +1754,7 @@ export default function Friends() {
                     navigate('/profile#contact')
                   }}
                 >
-                  Add contact
+                  {t('friends.contact.addContact')}
                 </button>
               </div>
             </>
@@ -1750,13 +1768,13 @@ export default function Friends() {
 
       {meetupCancelTarget && (
         <ConfirmDialog
-          title={meetupCancelTarget.status === 'pending' ? 'Withdraw this proposal?' : 'Cancel this meetup?'}
+          title={meetupCancelTarget.status === 'pending' ? t('friends.meetupCancel.withdrawTitle') : t('friends.meetupCancel.cancelTitle')}
           itemName={`${fmtMeetupAt(meetupCancelTarget.at)}${meetupCancelTarget.title ? ` · ${meetupCancelTarget.title}` : ''}`}
           message={meetupCancelTarget.status === 'pending'
-            ? 'The other party will see the proposal as withdrawn.'
-            : 'Both of you will see it as cancelled and the reminder will not fire. You can propose a new time afterwards.'}
-          confirmLabel={meetupCancelTarget.status === 'pending' ? 'Withdraw' : 'Cancel meetup'}
-          cancelLabel="Keep"
+            ? t('friends.meetupCancel.withdrawBody')
+            : t('friends.meetupCancel.cancelBody')}
+          confirmLabel={meetupCancelTarget.status === 'pending' ? t('friends.meetupCancel.withdrawConfirm') : t('friends.meetupCard.cancelMeetup')}
+          cancelLabel={t('friends.meetupCancel.keep')}
           busy={meetupCancelBusy}
           onConfirm={confirmMeetupCancel}
           onClose={() => setMeetupCancelTarget(null)}
@@ -1765,21 +1783,21 @@ export default function Friends() {
 
       <div className="fr-head">
         <i className="fas fa-user-friends" aria-hidden="true" />
-        <h1 className="fr-title">Friends</h1>
+        <h1 className="fr-title">{t('nav.friends')}</h1>
       </div>
 
       <div className={`fr-shell${activeChat ? ' is-chat' : ''}`}>
         {/* ── Left rail ─────────────────────────────────────────────────────── */}
         <div className="fr-rail">
-          <div className="fr-tabs" role="tablist" aria-label="Friends sections">
+          <div className="fr-tabs" role="tablist" aria-label={t('friends.tabs.aria')}>
             {[
-              { key: 'chats',    label: 'Chats',    count: totalUnread },
-              { key: 'requests', label: 'Requests', count: requestCount },
-              { key: 'add',      label: 'Add' },
-            ].map(t => (
-              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key}
-                      className="fr-tab" onClick={() => setTab(t.key)}>
-                {t.label}{t.count > 0 && <span className="fr-tab__dot">{t.count > 99 ? '99+' : t.count}</span>}
+              { key: 'chats',    label: t('friends.tabs.chats'),    count: totalUnread },
+              { key: 'requests', label: t('friends.tabs.requests'), count: requestCount },
+              { key: 'add',      label: t('friends.tabs.add') },
+            ].map(tabItem => (
+              <button key={tabItem.key} type="button" role="tab" aria-selected={tab === tabItem.key}
+                      className="fr-tab" onClick={() => setTab(tabItem.key)}>
+                {tabItem.label}{tabItem.count > 0 && <span className="fr-tab__dot">{tabItem.count > 99 ? '99+' : tabItem.count}</span>}
               </button>
             ))}
           </div>
@@ -1790,15 +1808,15 @@ export default function Friends() {
           ) : tab === 'chats' ? (
             <>
               {conversations.length > 4 && (
-                <input className="fr-search" placeholder="Search people" aria-label="Search people"
+                <input className="fr-search" placeholder={t('friends.chats.searchPeople')} aria-label={t('friends.chats.searchPeople')}
                        value={chatFilter} onChange={e => setChatFilter(e.target.value)} />
               )}
               <div className="fr-list" role="list">
                 {peopleEmpty ? (
                   <div className="fr-empty">
                     <i className="fas fa-comment-dots" aria-hidden="true" />
-                    <p>No conversations yet.</p>
-                    <p className="fr-sub">Open a friend and say hello, or wait for someone to Reach Out on Market.</p>
+                    <p>{t('friends.chats.empty')}</p>
+                    <p className="fr-sub">{t('friends.chats.emptyHint')}</p>
                   </div>
                 ) : (
                   <>
@@ -1811,12 +1829,12 @@ export default function Friends() {
                         <span className="fr-conv__body">
                           <span className="fr-conv__top">
                             <span className="fr-conv__name">{c.display_name}</span>
-                            <span className="fr-conv__time">{listTime(c.last_at)}</span>
+                            <span className="fr-conv__time">{listTime(c.last_at, t, fmt)}</span>
                           </span>
-                          <span className="fr-conv__last">{previewText(c.last_content, c.last_sender === user.username)}</span>
+                          <span className="fr-conv__last">{previewText(c.last_content, c.last_sender === user.username, t)}</span>
                           {!c.is_friend && (
                             <span className="fr-chip fr-chip--warn fr-chip--xs">
-                              <i className="fas fa-user-plus" aria-hidden="true" />Not friends
+                              <i className="fas fa-user-plus" aria-hidden="true" />{t('friends.chats.notFriends')}
                             </span>
                           )}
                         </span>
@@ -1826,7 +1844,7 @@ export default function Friends() {
                     {sortedFriendsNoChat.length > 0 && (
                       <>
                         {sortedConvos.length > 0 && (
-                          <div className="fr-sec">Friends · no messages yet</div>
+                          <div className="fr-sec">{t('friends.chats.noMessagesSection')}</div>
                         )}
                         {sortedFriendsNoChat.map(f => (
                           <button key={f.username} type="button" role="listitem"
@@ -1839,7 +1857,7 @@ export default function Friends() {
                                 <span className="fr-conv__name">{f.display_name}</span>
                               </span>
                               <span className="fr-conv__last" style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                                Say hello
+                                {t('friends.chats.sayHello')}
                               </span>
                             </span>
                           </button>
@@ -1856,25 +1874,25 @@ export default function Friends() {
               {pending.length === 0 && contactReqs.length === 0 && sharedContacts.length === 0 ? (
                 <div className="fr-empty">
                   <i className="fas fa-bell" aria-hidden="true" />
-                  <p>Nothing waiting on you.</p>
+                  <p>{t('friends.requests.empty')}</p>
                 </div>
               ) : (
                 <>
                   {pending.length > 0 && (
                     <>
-                      <div className="fr-sec">Friend requests</div>
+                      <div className="fr-sec">{t('friends.requests.friendRequests')}</div>
                       {pending.map(r => (
                         <div key={r.id} className="fr-row fr-row--stack">
                           <span className="fr-row__hit fr-row__hit--static">
                             <Avatar display={r.from_display || r.from_user} avatar={r.from_avatar} size={44} />
                             <span className="fr-row__body">
                               <span className="fr-row__name">{r.from_display || r.from_user}</span>
-                              <span className="fr-sub">{r.message || 'wants to be friends'}</span>
+                              <span className="fr-sub">{r.message || t('friends.requests.wantsToBeFriends')}</span>
                             </span>
                           </span>
                           <span className="fr-row__acts">
-                            <button type="button" className="btn btn-sm btn-primary" onClick={() => respond(r.id, 'accept')}>Accept</button>
-                            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => respond(r.id, 'reject')}>Decline</button>
+                            <button type="button" className="btn btn-sm btn-primary" onClick={() => respond(r.id, 'accept')}>{t('friends.requests.accept')}</button>
+                            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => respond(r.id, 'reject')}>{t('friends.requests.decline')}</button>
                           </span>
                         </div>
                       ))}
@@ -1882,19 +1900,19 @@ export default function Friends() {
                   )}
                   {contactReqs.length > 0 && (
                     <>
-                      <div className="fr-sec">Wants to see your contact</div>
+                      <div className="fr-sec">{t('friends.requests.contactSection')}</div>
                       {contactReqs.map(r => (
                         <div key={r.id} className="fr-row fr-row--stack">
                           <span className="fr-row__hit fr-row__hit--static">
                             <Avatar display={r.from_display || r.from_user} avatar={r.from_avatar} size={44} />
                             <span className="fr-row__body">
                               <span className="fr-row__name">{r.from_display || r.from_user}</span>
-                              <span className="fr-sub">asked to see your phone, WeChat, address</span>
+                              <span className="fr-sub">{t('friends.requests.askedContact')}</span>
                             </span>
                           </span>
                           <span className="fr-row__acts">
-                            <button type="button" className="btn btn-sm btn-primary" onClick={() => respondContact(r.id, 'approve', r.from_user)}>Share</button>
-                            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => respondContact(r.id, 'decline', r.from_user)}>Not now</button>
+                            <button type="button" className="btn btn-sm btn-primary" onClick={() => respondContact(r.id, 'approve', r.from_user)}>{t('friends.requests.share')}</button>
+                            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => respondContact(r.id, 'decline', r.from_user)}>{t('friends.requests.notNow')}</button>
                           </span>
                         </div>
                       ))}
@@ -1902,20 +1920,20 @@ export default function Friends() {
                   )}
                   {sharedContacts.length > 0 && (
                     <>
-                      <div className="fr-sec">People who can see your contact</div>
+                      <div className="fr-sec">{t('friends.requests.sharedSection')}</div>
                       {sharedContacts.map(r => (
                         <div key={r.id} className="fr-row fr-row--stack">
                           <span className="fr-row__hit fr-row__hit--static">
                             <Avatar display={r.from_display || r.from_user} avatar={r.from_avatar} size={44} />
                             <span className="fr-row__body">
                               <span className="fr-row__name">{r.from_display || r.from_user}</span>
-                              <span className="fr-sub">can see your contact details</span>
+                              <span className="fr-sub">{t('friends.requests.canSee')}</span>
                             </span>
                           </span>
                           <span className="fr-row__acts">
                             <button type="button" className="btn btn-sm btn-outline-secondary"
                                     onClick={() => revokeContact(r.id, r.from_display || r.from_user)}>
-                              <i className="fas fa-eye-slash me-1" aria-hidden="true" />Stop sharing
+                              <i className="fas fa-eye-slash me-1" aria-hidden="true" />{t('friends.requests.stopSharing')}
                             </button>
                           </span>
                         </div>
@@ -1941,16 +1959,16 @@ export default function Friends() {
                 if (d.ok) setSearchResults(d.users)
                 setSearching(false)
               }}>
-                <input className="fr-search mb-0" placeholder="Search by username or name" aria-label="Search people"
+                <input className="fr-search mb-0" placeholder={t('friends.add.searchPlaceholder')} aria-label={t('friends.chats.searchPeople')}
                        value={searchQuery} onChange={e => setSearchQuery(e.target.value)} minLength={2} />
-                <button className="btn btn-primary flex-shrink-0" type="submit" disabled={searching} aria-label="Search">
+                <button className="btn btn-primary flex-shrink-0" type="submit" disabled={searching} aria-label={t('friends.add.search')}>
                   {searching ? <span className="spinner-border spinner-border-sm" /> : <i className="fas fa-search" aria-hidden="true" />}
                 </button>
               </form>
               {searchResults.length === 0 && !searching && (
                 <div className="fr-empty">
                   <i className="fas fa-user-plus" aria-hidden="true" />
-                  <p>{searchQuery.length >= 2 ? 'No one by that name.' : 'Type at least 2 characters.'}</p>
+                  <p>{searchQuery.length >= 2 ? t('friends.add.noOne') : t('friends.add.typeMore')}</p>
                 </div>
               )}
               {searchResults.map(u => {
@@ -1959,7 +1977,7 @@ export default function Friends() {
                 return (
                   <div key={u.username} className="fr-row">
                     <button type="button" className="fr-row__hit" onClick={() => openChat(u)}
-                            aria-label={`Open chat with ${u.display_name}`}>
+                            aria-label={t('friends.add.openChatWith', { name: u.display_name })}>
                       <Avatar display={u.display_name} avatar={u.avatar_url} size={44} />
                       <span className="fr-row__body">
                         <span className="fr-row__name">{u.display_name}</span>
@@ -1968,14 +1986,14 @@ export default function Friends() {
                     </button>
                     <span className="fr-row__acts">
                       {friend
-                        ? <span className="fr-chip fr-chip--good"><i className="fas fa-check" aria-hidden="true" />Friends</span>
+                        ? <span className="fr-chip fr-chip--good"><i className="fas fa-check" aria-hidden="true" />{t('friends.add.friends')}</span>
                         : waiting
-                          ? <span className="fr-chip fr-chip--warn"><i className="fas fa-clock" aria-hidden="true" />Request sent</span>
+                          ? <span className="fr-chip fr-chip--warn"><i className="fas fa-clock" aria-hidden="true" />{t('friends.add.requestSent')}</span>
                           : <button type="button" className="fr-chip fr-chip--info" onClick={() => sendRequest(u.username)}>
-                              <i className="fas fa-user-plus" aria-hidden="true" />Add friend
+                              <i className="fas fa-user-plus" aria-hidden="true" />{t('friends.add.addFriend')}
                             </button>}
                       <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => openChat(u)}
-                              aria-label={`Message ${u.display_name}`}>
+                              aria-label={t('friends.add.message', { name: u.display_name })}>
                         <i className="fas fa-comment-dots" aria-hidden="true" />
                       </button>
                     </span>
@@ -1991,13 +2009,12 @@ export default function Friends() {
           {!activeChat ? (
             <div className="fr-empty fr-empty--pane">
               <i className="fas fa-comment-dots" aria-hidden="true" />
-              <p>Select a conversation to start chatting</p>
-              <p className="fr-sub">选一个对话开始聊天</p>
+              <p>{t('friends.pane.pick')}</p>
             </div>
           ) : (
             <>
               <div className="fr-ph">
-                <button type="button" className="btn btn-sm fr-back" onClick={closeChat} aria-label="Back to chats">
+                <button type="button" className="btn btn-sm fr-back" onClick={closeChat} aria-label={t('friends.pane.back')}>
                   <i className="fas fa-arrow-left" aria-hidden="true" />
                 </button>
                 <Avatar display={activeChat.display_name} avatar={activeChat.avatar_url} size={36} online={onlineSet.has(activeChat.username)} />
@@ -2007,17 +2024,17 @@ export default function Friends() {
                     <PeerMbtiChip username={activeChat.username} />
                   </span>
                   <span className="fr-sub">
-                    {onlineSet.has(activeChat.username) ? 'online' : 'offline'}
-                    {!isFriend(activeChat.username) && ' · not a friend'}
+                    {onlineSet.has(activeChat.username) ? t('friends.online') : t('friends.offline')}
+                    {!isFriend(activeChat.username) && t('friends.notAFriend')}
                   </span>
                 </div>
-                <RowMenu label={`More for ${activeChat.display_name}`} items={personMenu(activeChat, { inChat: true })} />
+                <RowMenu label={t('friends.menu.moreFor', { name: activeChat.display_name })} items={personMenu(activeChat, { inChat: true })} />
                 {/* Desktop-only close: on phone the pane IS the screen so the
                     back arrow (.fr-back above) stands in; here, the chat is
                     one of two panes, Esc closes it as well. */}
                 <button type="button" className="btn btn-sm fr-close"
-                        onClick={closeChat} aria-label="Close chat"
-                        title="Close chat (Esc)">
+                        onClick={closeChat} aria-label={t('friends.pane.close')}
+                        title={t('friends.pane.closeHint')}>
                   <i className="fas fa-times" aria-hidden="true" />
                 </button>
               </div>
@@ -2025,9 +2042,9 @@ export default function Friends() {
               {!isFriend(activeChat.username) && (
                 <div className="fr-banner fr-banner--slim" role="status">
                   {sentSet.has(activeChat.username)
-                    ? <span className="fr-chip fr-chip--warn ms-auto"><i className="fas fa-clock" aria-hidden="true" />Request sent</span>
+                    ? <span className="fr-chip fr-chip--warn ms-auto"><i className="fas fa-clock" aria-hidden="true" />{t('friends.add.requestSent')}</span>
                     : <button type="button" className="btn btn-sm fr-banner__btn ms-auto" onClick={() => sendRequest(activeChat.username)}>
-                        <i className="fas fa-user-plus me-1" aria-hidden="true" />Add friend
+                        <i className="fas fa-user-plus me-1" aria-hidden="true" />{t('friends.add.addFriend')}
                       </button>}
                 </div>
               )}
@@ -2041,13 +2058,12 @@ export default function Friends() {
                 return (
                   <div className="fr-banner" role="status">
                     <i className="fas fa-address-card" aria-hidden="true" />
-                    <span><strong>{activeChat.display_name}</strong> asked to see your contact details
-                      <span className="label-zh">想看你的联系方式</span></span>
+                    <span><strong>{activeChat.display_name}</strong> {t('friends.pane.askedContactBanner')}</span>
                     <span className="d-flex gap-2 ms-auto flex-shrink-0">
                       <button type="button" className="btn btn-sm btn-primary"
-                              onClick={() => respondContact(req.id, 'approve', req.from_user)}>Share</button>
+                              onClick={() => respondContact(req.id, 'approve', req.from_user)}>{t('friends.requests.share')}</button>
                       <button type="button" className="btn btn-sm fr-banner__btn"
-                              onClick={() => respondContact(req.id, 'decline', req.from_user)}>Not now</button>
+                              onClick={() => respondContact(req.id, 'decline', req.from_user)}>{t('friends.requests.notNow')}</button>
                     </span>
                   </div>
                 )
@@ -2068,8 +2084,8 @@ export default function Friends() {
                 let banner = null
                 for (const d of Object.values(latest)) {
                   if (d.status !== 'accepted' || !d.at) continue
-                  const t = new Date(d.at).getTime()
-                  if (t > now && (!banner || t < new Date(banner.at).getTime())) banner = d
+                  const tt = new Date(d.at).getTime()
+                  if (tt > now && (!banner || tt < new Date(banner.at).getTime())) banner = d
                 }
                 if (!banner) return null
                 const fmtBanner = fmtMeetupAt
@@ -2080,13 +2096,13 @@ export default function Friends() {
                   }} role="status" aria-live="polite">
                     <i className="fas fa-calendar-check" style={{ color: 'var(--badge-good-fg)', flexShrink: 0 }} aria-hidden="true" />
                     <span style={{ flex: 1 }}>
-                      <strong>Meetup:</strong> {fmtBanner(banner.at)}
+                      <strong>{t('friends.pane.meetup')}</strong> {fmtBanner(banner.at)}
                       {banner.title ? ` · ${banner.title}` : ''}
                     </span>
                     <a href={`/api/market/meetup/${banner.meetup_id}.ics`}
                        style={{ fontSize: '.76rem', color: 'var(--badge-good-fg)', textDecoration: 'none', flexShrink: 0 }}
                        download>
-                      <i className="fas fa-calendar-plus me-1" aria-hidden="true" />Add to Calendar
+                      <i className="fas fa-calendar-plus me-1" aria-hidden="true" />{t('friends.pane.addCalendar')}
                     </a>
                   </div>
                 )
@@ -2100,15 +2116,15 @@ export default function Friends() {
 
               <div className="fr-msgs" ref={msgsRef} onScroll={onMsgsScroll}>
                 {chatHistory.length === 0 && (
-                  <div className="fr-empty my-auto"><p>No messages yet. Say hello!</p></div>
+                  <div className="fr-empty my-auto"><p>{t('friends.pane.noMessages')}</p></div>
                 )}
                 {chatHistory.length > 0 && (chatHasMore || chatLoadingOlder) && (
                   <div className="fr-day" aria-live="polite">
-                    {chatLoadingOlder ? 'Loading earlier messages…' : 'Scroll up for earlier messages'}
+                    {chatLoadingOlder ? t('friends.pane.loadingEarlier') : t('friends.pane.scrollForEarlier')}
                   </div>
                 )}
                 {chatHistory.length > 0 && !chatHasMore && !chatLoadingOlder && (
-                  <div className="fr-day" style={{opacity:.5}}>Start of conversation</div>
+                  <div className="fr-day" style={{opacity:.5}}>{t('friends.pane.start')}</div>
                 )}
                 {(() => {
                   // A meetup update is a later message; the original card's JSON
@@ -2131,7 +2147,7 @@ export default function Friends() {
                   let lastDate = null
                   return chatHistory.flatMap(m => {
                     const isMe = m.sender === user.username
-                    const dateLabel = cstDateLabel(m.created_at)
+                    const dateLabel = cstDateLabel(m.created_at, t, fmt)
                     const items = []
                     if (dateLabel !== lastDate) {
                       lastDate = dateLabel
@@ -2153,15 +2169,15 @@ export default function Friends() {
                             onMeetupCancel: setMeetupCancelTarget, onMeetupReschedule: openMeetupPicker,
                             contactStatus, onContactRespond: respondContact })}
                         <small>
-                          {new Date(m.created_at).toLocaleTimeString('zh-CN', { ...CT, hour: '2-digit', minute: '2-digit' })}
-                          {state === 'sending' && <> · <i className="fas fa-clock" aria-hidden="true" /> sending…</>}
+                          {fmt.time(m.created_at)}
+                          {state === 'sending' && <> · <i className="fas fa-clock" aria-hidden="true" /> {t('friends.pane.sending')}</>}
                           {state === 'failed'  && (
                             <>
                               {' · '}
                               <button type="button" className="fr-msg__retry"
                                       onClick={() => retryMessage(m)}
-                                      aria-label="Retry send">
-                                <i className="fas fa-rotate-right" aria-hidden="true" /> Failed · tap to retry
+                                      aria-label={t('friends.pane.retry')}>
+                                <i className="fas fa-rotate-right" aria-hidden="true" /> {t('friends.pane.failedRetry')}
                               </button>
                             </>
                           )}
@@ -2176,18 +2192,18 @@ export default function Friends() {
               {interestDraft && !contactPromptDismissed && myContactEmpty() && (
                 <div className="fr-contact-hint" role="status">
                   <i className="fas fa-id-card me-1" aria-hidden="true" />
-                  <span>Add your phone or WeChat so the seller can reach you.</span>
+                  <span>{t('friends.pane.contactHint')}</span>
                   <button
                     type="button"
                     className="fr-contact-hint__link"
                     onClick={() => navigate('/profile#contact')}
                   >
-                    Add now
+                    {t('friends.pane.addNow')}
                   </button>
                   <button
                     type="button"
                     className="fr-contact-hint__dismiss"
-                    aria-label="Dismiss"
+                    aria-label={t('friends.pane.dismiss')}
                     onClick={() => setContactPromptDismissed(true)}
                   >
                     <i className="fas fa-times" aria-hidden="true" />
@@ -2195,10 +2211,10 @@ export default function Friends() {
                 </div>
               )}
               {interestDraft && (
-                <div className="fr-draft" role="group" aria-label="Attached listing">
+                <div className="fr-draft" role="group" aria-label={t('friends.pane.attached')}>
                   <button type="button" className="fr-draft__link"
                           onClick={() => navigate(`/market/l/${interestDraft.listingId}`)}
-                          aria-label={`Open listing ${interestDraft.title}`}>
+                          aria-label={t('friends.pane.openListing', { title: interestDraft.title })}>
                     {interestDraft.imageUrl
                       ? <img src={interestDraft.imageUrl} alt="" className="fr-draft__img" onError={e => { e.currentTarget.style.display = 'none' }} />
                       : <div className="fr-draft__img fr-draft__img--placeholder" aria-hidden="true"><i className="fas fa-image" /></div>}
@@ -2211,7 +2227,7 @@ export default function Friends() {
                   </button>
                   <button type="button" className="fr-draft__close"
                           onClick={() => { setInterestDraft(null); setChatInput('') }}
-                          aria-label="Remove attached listing and clear message" title="Remove">
+                          aria-label={t('friends.pane.removeAttached')} title={t('friends.pane.remove')}>
                     <i className="fas fa-times" aria-hidden="true" />
                   </button>
                 </div>
@@ -2227,8 +2243,8 @@ export default function Friends() {
                 <button type="button" className="btn btn-outline-secondary fr-compose__plus"
                         onClick={() => setChatMenuOpen(o => !o)}
                         disabled={uploadingImage}
-                        aria-label="More actions" aria-expanded={chatMenuOpen}
-                        title="More actions">
+                        aria-label={t('friends.pane.moreActions')} aria-expanded={chatMenuOpen}
+                        title={t('friends.pane.moreActions')}>
                   {uploadingImage
                     ? <i className="fas fa-spinner fa-spin" aria-hidden="true" />
                     : <i className={`fas ${chatMenuOpen ? 'fa-xmark' : 'fa-plus'}`} aria-hidden="true" />}
@@ -2236,8 +2252,8 @@ export default function Friends() {
                 <input
                   ref={inputRef}
                   className="fr-compose__in"
-                  placeholder="Type a message…"
-                  aria-label={`Message ${activeChat.display_name}`}
+                  placeholder={t('friends.pane.placeholder')}
+                  aria-label={t('friends.pane.messageTo', { name: activeChat.display_name })}
                   value={chatInput}
                   onChange={e => setChatInput(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !isImeEnter(e)) { e.preventDefault(); sendMessage() } }}
@@ -2245,7 +2261,7 @@ export default function Friends() {
                   maxLength={1000}
                 />
                 <button type="button" className="btn btn-primary" onClick={sendMessage} disabled={!chatInput.trim() && !interestDraft}>
-                  <i className="fas fa-paper-plane" aria-hidden="true" /><span className="d-none d-sm-inline ms-1">Send</span>
+                  <i className="fas fa-paper-plane" aria-hidden="true" /><span className="d-none d-sm-inline ms-1">{t('friends.pane.send')}</span>
                 </button>
               </div>
               {/* Always mounted so the height can animate both ways; inert +
@@ -2255,26 +2271,26 @@ export default function Friends() {
                    inert={chatMenuOpen ? undefined : ''}
                    onTransitionEnd={onPlusPanelSettled}>
                 <div className="fr-plus-wrap__in">
-                  <div className="fr-plus-menu" role="menu" aria-label="More actions">
+                  <div className="fr-plus-menu" role="menu" aria-label={t('friends.pane.moreActions')}>
                     <button type="button" className="fr-plus-menu__item" role="menuitem"
                             onClick={() => { setChatMenuOpen(false); chatFileRef.current?.click() }}>
                       <span className="fr-plus-menu__icon"><i className="fas fa-image" aria-hidden="true" /></span>
-                      <span>Photos</span>
+                      <span>{t('friends.pane.photos')}</span>
                     </button>
                     <button type="button" className="fr-plus-menu__item" role="menuitem"
                             onClick={() => { setChatMenuOpen(false); openMeetupPicker() }}>
                       <span className="fr-plus-menu__icon"><i className="fas fa-calendar-plus" aria-hidden="true" /></span>
-                      <span>Meetup</span>
+                      <span>{t('friends.pane.meetupAction')}</span>
                     </button>
                     <button type="button" className="fr-plus-menu__item" role="menuitem"
                             onClick={() => { setChatMenuOpen(false); openSharePreview() }}>
                       <span className="fr-plus-menu__icon"><i className="fas fa-id-card" aria-hidden="true" /></span>
-                      <span>Share my contact</span>
+                      <span>{t('friends.pane.shareContact')}</span>
                     </button>
                     <button type="button" className="fr-plus-menu__item" role="menuitem"
                             onClick={() => { setChatMenuOpen(false); askContact() }}>
                       <span className="fr-plus-menu__icon"><i className="fas fa-address-card" aria-hidden="true" /></span>
-                      <span>{partnerContactState.card || contactStatusMap[activeChat.username] === 'approved' ? 'Their contact' : 'Ask contact'}</span>
+                      <span>{partnerContactState.card || contactStatusMap[activeChat.username] === 'approved' ? t('friends.pane.theirContact') : t('friends.pane.askContact')}</span>
                     </button>
                   </div>
                 </div>

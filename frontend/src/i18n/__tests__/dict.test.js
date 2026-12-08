@@ -182,6 +182,13 @@ const LINTED_FILES = [
   // PR-C: whole pages.
   'pages/MarketWanted.jsx',
   'pages/MarketMeetups.jsx',
+  // Community pages.
+  'pages/Sublets.jsx',
+  'pages/Fx.jsx',
+  'pages/Tasks.jsx',
+  'pages/Feedback.jsx',
+  'pages/Friends.jsx',
+  'pages/Groups.jsx',
   // Home i18n: Home page and its widgets.
   'pages/Home.jsx',
   'components/PushPromptBanner.jsx',
@@ -401,6 +408,74 @@ test('PR-C plural keys and the wanted chat opener resolve in both languages', ()
   assert.ok(translate('en', 'market.wanted.chatOpener', { title }).includes(`"${title}"`))
   assert.ok(translate('zh', 'market.wanted.chatOpener', { title }).includes(`“${title}”`))
   assert.ok(!/[一-鿿]/.test(translate('en', 'market.wanted.chatOpener', { title: 'x' })))
+})
+
+// ── Community pages ──────────────────────────────────────────────────────────
+test('Sublets: layout and furnishing codes resolve in both languages, user text stays verbatim', () => {
+  for (const code of ['studio', '1b1b', '2b1b', '2b2b', '3b2b', '3b3b', '4b2b', 'other']) {
+    assert.ok(translate('en', `sublets.layout.${code}`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `sublets.layout.${code}`)))
+  }
+  for (const code of ['yes', 'no', 'partial']) {
+    assert.ok(translate('en', `sublets.furnished.${code}`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `sublets.furnished.${code}`)))
+  }
+  const name = 'Icon 公寓 3B'
+  assert.equal(translate('en', 'sublets.card.open', { name }), `Open sublet: ${name}`)
+  assert.ok(translate('zh', 'sublets.card.openTaken', { name }).includes(name))
+  assert.equal(translate('en', 'sublets.form.errImages', { max: 3 }), 'Up to 3 photos.')
+  assert.ok(translate('zh', 'sublets.form.errApartmentLong', { max: 80 }).includes('80'))
+  const src = readFileSync(resolve(SRC_DIR, 'pages/Sublets.jsx'), 'utf8')
+  assert.ok(!src.includes('fmtDateMed'), 'Sublet dates go through the language formatter')
+  assert.ok(!/zh:\s*'/.test(src), 'No inline Chinese labels on layout/furnishing codes')
+})
+
+test('FX: direction and method codes resolve in both languages; dates go through fmt', () => {
+  for (const code of ['usd_to_cny', 'cny_to_usd']) {
+    assert.ok(translate('en', `fx.direction.${code}.label`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `fx.direction.${code}.label`)))
+    assert.equal(translate('en', `fx.direction.${code}.short`), translate('zh', `fx.direction.${code}.short`))
+  }
+  for (const code of ['cash', 'transfer', 'either']) {
+    assert.ok(translate('en', `fx.method.${code}`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `fx.method.${code}`)))
+  }
+  assert.equal(translate('en', 'fx.form.amount', { currency: 'CNY' }), 'Amount (CNY)')
+  assert.ok(translate('zh', 'fx.form.errNote', { max: 200 }).includes('200'))
+  const src = readFileSync(resolve(SRC_DIR, 'pages/Fx.jsx'), 'utf8')
+  assert.ok(!src.includes("toLocaleString('zh-CN'"), 'FX timestamps use the language formatter')
+  assert.ok(!src.includes('fmtWhen'), 'The fixed-locale time helper is gone')
+})
+
+test('Tasks: category and status codes resolve in both languages; dates go through fmt', () => {
+  for (const slug of ['grocery', 'airport', 'delivery', 'pet', 'moving', 'tech_support', 'tutoring', 'other']) {
+    assert.ok(translate('en', `tasks.category.${slug}`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `tasks.category.${slug}`)))
+  }
+  for (const code of ['open', 'in_progress', 'completed', 'cancelled']) {
+    assert.ok(translate('en', `tasks.status.${code}`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `tasks.status.${code}`)))
+  }
+  const title = 'Costco 代购'
+  assert.equal(translate('en', 'tasks.card.editAria', { title }), `Edit task: ${title}`)
+  assert.ok(translate('zh', 'tasks.card.deleteAria', { title }).includes(title))
+  const src = readFileSync(resolve(SRC_DIR, 'pages/Tasks.jsx'), 'utf8')
+  assert.ok(!src.includes('fmtDateMed'), 'Task dates go through the language formatter')
+  assert.ok(!/label:\s*'/.test(src), 'No inline labels on category/status codes')
+})
+
+test('Message Board: colour keys resolve in both languages and reply counts pluralize', () => {
+  for (const key of ['default', 'blue', 'green', 'clay', 'plum', 'rose', 'teal', 'amber']) {
+    assert.ok(translate('en', `board.color.${key}`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `board.color.${key}`)))
+  }
+  assert.equal(translate('en', 'board.viewMore', { count: 1, n: 1 }), 'View 1 more reply')
+  assert.equal(translate('en', 'board.viewMore', { count: 3, n: 3 }), 'View 3 more replies')
+  assert.ok(translate('zh', 'board.viewMore', { count: 3, n: 3 }).includes('3'))
+  const name = '小明 Ming'
+  assert.equal(translate('en', 'board.replyPlaceholder', { name }), `Reply to ${name}…`)
+  const src = readFileSync(resolve(SRC_DIR, 'pages/Feedback.jsx'), 'utf8')
+  assert.ok(!src.includes("toLocaleDateString('en-US'"), 'Board timestamps use the language formatter')
 })
 
 test('Market counts pluralize from the raw number while displaying localized numbers', () => {

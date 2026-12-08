@@ -3,27 +3,26 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
 import { useAuth } from '../App'
-import { useI18n } from '../i18n'
+import { useI18n, usePageTitle } from '../i18n'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import HandLoader from '../components/HandLoader'
 
-/* FX — 换汇 info board + live USD↔CNY rate.
+/* FX — currency-exchange info board + live USD↔CNY rate.
    The platform does not broker trades — every page surface carries a
    disclaimer. Backend endpoints: /api/fx/{rate,history} and
-   /api/market/fx/* for the posts. */
+   /api/market/fx/* for the posts.
 
-const DIRECTIONS = [
-  { value: 'usd_to_cny', label: '我用美元换人民币', short: 'USD → CNY' },
-  { value: 'cny_to_usd', label: '我用人民币换美元', short: 'CNY → USD' },
-]
-const DIR_BY = Object.fromEntries(DIRECTIONS.map(o => [o.value, o]))
+   Every UI string comes from fx.* / common.*. Direction and method are
+   server codes resolved through fx.direction.<code> / fx.method.<code>;
+   a post's area and note are the poster's own words and stay as typed. */
 
-const METHODS = [
-  { value: 'cash',     label: '当面现金' },
-  { value: 'transfer', label: '转账' },
-  { value: 'either',   label: '都可以' },
-]
-const METHOD_BY = Object.fromEntries(METHODS.map(o => [o.value, o]))
+const DIRECTION_CODES = ['usd_to_cny', 'cny_to_usd']
+const METHOD_CODES    = ['cash', 'transfer', 'either']
+
+const dirCode    = (code) => (DIRECTION_CODES.includes(code) ? code : 'usd_to_cny')
+const dirLabel   = (t, code) => t(`fx.direction.${dirCode(code)}.label`)
+const dirShort   = (t, code) => t(`fx.direction.${dirCode(code)}.short`)
+const methodLabel = (t, code) => t(`fx.method.${METHOD_CODES.includes(code) ? code : 'either'}`)
 
 const EMPTY_FORM = {
   direction: 'usd_to_cny', amount: '', rate: '',
@@ -38,14 +37,9 @@ const fmtMoney = (n, currency) => {
 
 const fmtRate = (r) => (r == null || isNaN(Number(r))) ? '—' : Number(r).toFixed(4)
 
-const fmtWhen = (iso) => {
-  if (!iso) return ''
-  try {
-    const d = new Date(iso)
-    return d.toLocaleString('zh-CN', { timeZone: 'America/Chicago',
-      month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
-  } catch { return iso }
-}
+// ISO currency codes shown next to the inputs; the same in every language.
+const USD = 'USD'
+const CNY = 'CNY'
 
 /* Owner avatar — same shape as Sublets. */
 function OwnerAvatar({ username, displayName, avatarUrl, size = 28 }) {
@@ -63,6 +57,7 @@ function OwnerAvatar({ username, displayName, avatarUrl, size = 28 }) {
 
 /* ── Rate card + converter ──────────────────────────────────────── */
 function RateCard({ rate, history, loading, onRefresh }) {
+  const { t, fmt } = useI18n()
   const [side, setSide] = useState('usd')      // which input the user drives
   const [usd, setUsd]   = useState('100')
   const [cny, setCny]   = useState('')
@@ -94,57 +89,57 @@ function RateCard({ rate, history, loading, onRefresh }) {
   }
 
   return (
-    <section className="fx-card" aria-label="USD to CNY rate">
+    <section className="fx-card" aria-label={t('fx.rate.aria')}>
       <header className="fx-card__head">
         <div>
-          <div className="fx-card__label">美元 → 人民币</div>
+          <div className="fx-card__label">{t('fx.rate.label')}</div>
           <div className="fx-card__rate">
             {current ? current.toFixed(4) : (loading ? '…' : '—')}
-            <small className="fx-card__unit"> CNY / USD</small>
+            <small className="fx-card__unit"> {t('fx.rate.unit')}</small>
           </div>
           <div className="fx-card__meta">
             {rate?.ok ? (
               <>
-                数据源:Frankfurter / 欧洲央行
-                {rate.date && <> · 牌价日期 {rate.date}</>}
-                {rate.updated_at && <> · 拉取时间 {fmtWhen(rate.updated_at)}</>}
-                {stale && <span className="fx-card__stale"> · 暂用缓存值</span>}
+                {t('fx.rate.source')}
+                {rate.date && <> · {t('fx.rate.quoteDate', { date: rate.date })}</>}
+                {rate.updated_at && <> · {t('fx.rate.fetchedAt', { time: fmt.dayTime(rate.updated_at) })}</>}
+                {stale && <span className="fx-card__stale"> · {t('fx.rate.stale')}</span>}
               </>
-            ) : (loading ? '加载中…' : '实时汇率暂不可用,请稍后再试。')}
+            ) : (loading ? t('common.loading') : t('fx.rate.unavailable'))}
           </div>
         </div>
         <button
           type="button"
           className="btn btn-outline-secondary btn-sm fx-card__refresh"
           onClick={onRefresh} disabled={loading}
-          aria-label="刷新汇率"
+          aria-label={t('fx.rate.refreshAria')}
         >
-          <i className="fas fa-rotate" aria-hidden="true" /> 刷新
+          <i className="fas fa-rotate" aria-hidden="true" /> {t('fx.rate.refresh')}
         </button>
       </header>
 
-      <div className="fx-converter" role="group" aria-label="双向换算器">
+      <div className="fx-converter" role="group" aria-label={t('fx.converter.aria')}>
         <div className="fx-converter__box">
-          <label className="fx-converter__lab" htmlFor="fx-usd">美元</label>
+          <label className="fx-converter__lab" htmlFor="fx-usd">{t('fx.converter.usd')}</label>
           <div className="fx-converter__input">
             <span className="fx-converter__sym">$</span>
             <input id="fx-usd" type="number" inputMode="decimal" min="0"
                    value={usd} onChange={e => onUsd(e.target.value)}
                    placeholder="0.00" disabled={!current} />
-            <span className="fx-converter__cur">USD</span>
+            <span className="fx-converter__cur">{USD}</span>
           </div>
         </div>
         <div className="fx-converter__sep" aria-hidden="true">
           <i className="fas fa-right-left" />
         </div>
         <div className="fx-converter__box">
-          <label className="fx-converter__lab" htmlFor="fx-cny">人民币</label>
+          <label className="fx-converter__lab" htmlFor="fx-cny">{t('fx.converter.cny')}</label>
           <div className="fx-converter__input">
             <span className="fx-converter__sym">¥</span>
             <input id="fx-cny" type="number" inputMode="decimal" min="0"
                    value={cny} onChange={e => onCny(e.target.value)}
                    placeholder="0.00" disabled={!current} />
-            <span className="fx-converter__cur">CNY</span>
+            <span className="fx-converter__cur">{CNY}</span>
           </div>
         </div>
       </div>
@@ -159,10 +154,11 @@ function RateCard({ rate, history, loading, onRefresh }) {
    when rates jitter by a few basis points. The SVG uses preserveAspectRatio
    via width:100% so it fits any container down to ~300px wide. */
 function TrendSpark({ points, loading }) {
+  const { t } = useI18n()
   if (!points || points.length < 2) {
     return (
       <div className="fx-spark fx-spark--empty" aria-hidden="true">
-        {loading ? '走势加载中…' : '暂无走势数据'}
+        {loading ? t('fx.spark.loading') : t('fx.spark.empty')}
       </div>
     )
   }
@@ -203,12 +199,12 @@ function TrendSpark({ points, loading }) {
   const strokeC = trendUp ? 'var(--fx-up, #d26e5a)' : 'var(--fx-down, #4f8f5b)'
 
   return (
-    <div className="fx-spark" aria-label="近 7 天 USD→CNY 走势">
+    <div className="fx-spark" aria-label={t('fx.spark.aria')}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-hidden="true"
            style={{ width: '100%', height: 'auto', display: 'block' }}>
         {/* Unit label, top-right */}
         <text x={W - PAD_R} y="10" textAnchor="end"
-              fontSize="9" fill="currentColor" opacity="0.55">CNY / USD</text>
+              fontSize="9" fill="currentColor" opacity="0.55">{t('fx.rate.unit')}</text>
 
         {/* Grid + Y ticks */}
         {ticks.map((t) => {
@@ -235,8 +231,8 @@ function TrendSpark({ points, loading }) {
         ))}
       </svg>
       <div className="fx-spark__legend">
-        <span>{first.date}:{first.rate.toFixed(4)}</span>
-        <span>{last.date}:{last.rate.toFixed(4)}</span>
+        <span>{t('fx.spark.point', { date: first.date, rate: first.rate.toFixed(4) })}</span>
+        <span>{t('fx.spark.point', { date: last.date, rate: last.rate.toFixed(4) })}</span>
       </div>
     </div>
   )
@@ -244,11 +240,12 @@ function TrendSpark({ points, loading }) {
 
 /* ── Disclaimer ────────────────────────────────────────────────── */
 function Disclaimer({ compact = false }) {
+  const { t } = useI18n()
   if (compact) {
     return (
       <p className="fx-disclaimer fx-disclaimer--compact small">
         <i className="fas fa-triangle-exclamation" aria-hidden="true" />
-        {' '}发布即表示你已知晓本平台不参与交易,仅提供信息发布。
+        {' '}{t('fx.disclaimer.compact')}
       </p>
     )
   }
@@ -256,8 +253,8 @@ function Disclaimer({ compact = false }) {
     <div className="fx-disclaimer" role="note">
       <i className="fas fa-triangle-exclamation" aria-hidden="true" />
       <div>
-        <strong>本平台只提供信息发布,不参与任何换汇交易,也不担保对方身份与资金安全。</strong>
-        {' '}请自行核实对方身份,风险自担。
+        <strong>{t('fx.disclaimer.strong')}</strong>
+        {' '}{t('fx.disclaimer.rest')}
       </div>
     </div>
   )
@@ -265,8 +262,7 @@ function Disclaimer({ compact = false }) {
 
 /* ── Post card ─────────────────────────────────────────────────── */
 function FxCard({ p, onOpen }) {
-  const dir  = DIR_BY[p.direction] || DIRECTIONS[0]
-  const meth = METHOD_BY[p.method] || METHODS[2]
+  const { t, fmt } = useI18n()
   const amountCurrency = p.direction === 'usd_to_cny' ? 'USD' : 'CNY'
   const isDone = p.status === 'done'
   return (
@@ -274,20 +270,20 @@ function FxCard({ p, onOpen }) {
       type="button"
       className={`fx-post${isDone ? ' fx-post--done' : ''}`}
       onClick={() => onOpen(p)}
-      aria-label={`打开换汇帖:${dir.label} ${fmtMoney(p.amount, amountCurrency)}`}
+      aria-label={t('fx.card.open', { direction: dirLabel(t, p.direction), amount: fmtMoney(p.amount, amountCurrency) })}
     >
       <span className="fx-post__dir">
         <i className={`fas ${p.direction === 'usd_to_cny' ? 'fa-arrow-right' : 'fa-arrow-left'}`} aria-hidden="true" />
-        {dir.short}
+        {dirShort(t, p.direction)}
       </span>
       <span className="fx-post__amount">{fmtMoney(p.amount, amountCurrency)}</span>
       <span className="fx-post__rate">
-        {p.rate != null ? <>汇率 <strong>{fmtRate(p.rate)}</strong></> : <em>按实时汇率</em>}
+        {p.rate != null ? <>{t('fx.card.rate')} <strong>{fmtRate(p.rate)}</strong></> : <em>{t('fx.liveRate')}</em>}
       </span>
       <span className="fx-post__meta">
-        <span className="fx-pill">{meth.label}</span>
+        <span className="fx-pill">{methodLabel(t, p.method)}</span>
         {p.area && <span className="fx-pill fx-pill--soft">{p.area}</span>}
-        {isDone && <span className="fx-pill fx-pill--warn">已完成</span>}
+        {isDone && <span className="fx-pill fx-pill--warn">{t('fx.done')}</span>}
       </span>
       <span className="fx-post__foot">
         <OwnerAvatar
@@ -297,7 +293,7 @@ function FxCard({ p, onOpen }) {
           size={22}
         />
         <span className="fx-post__name">{p.owner_display || p.owner_username}</span>
-        <span className="fx-post__time">{fmtWhen(p.created_at)}</span>
+        <span className="fx-post__time">{fmt.dayTime(p.created_at)}</span>
       </span>
     </button>
   )
@@ -306,8 +302,7 @@ function FxCard({ p, onOpen }) {
 /* ── Detail modal ──────────────────────────────────────────────── */
 function FxDetailModal({ post, me, onClose, onEdit, onDone, onReopen, onDelete }) {
   const navigate = useNavigate()
-  const dir  = DIR_BY[post.direction] || DIRECTIONS[0]
-  const meth = METHOD_BY[post.method] || METHODS[2]
+  const { t, fmt } = useI18n()
   const amountCurrency = post.direction === 'usd_to_cny' ? 'USD' : 'CNY'
   const isMine = me && me === post.owner_username
   const isDone = post.status === 'done'
@@ -316,26 +311,26 @@ function FxDetailModal({ post, me, onClose, onEdit, onDone, onReopen, onDelete }
     navigate('/friends', { state: { openChat: post.owner_username } })
   }
   return (
-    <Modal onClose={onClose} title="换汇详情" size="modal-lg">
+    <Modal onClose={onClose} title={t('fx.detail.title')} size="modal-lg">
       {({ titleId }) => (
         <>
           <div className="modal-header">
-            <h5 className="modal-title fw-semibold" id={titleId}>换汇详情</h5>
-            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+            <h5 className="modal-title fw-semibold" id={titleId}>{t('fx.detail.title')}</h5>
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
           </div>
           <div className="modal-body">
             <div className="fx-detail__head">
-              <span className="fx-detail__dir">{dir.label}</span>
+              <span className="fx-detail__dir">{dirLabel(t, post.direction)}</span>
               <span className="fx-detail__amount">{fmtMoney(post.amount, amountCurrency)}</span>
-              {isDone && <span className="fx-pill fx-pill--warn">已完成</span>}
+              {isDone && <span className="fx-pill fx-pill--warn">{t('fx.done')}</span>}
             </div>
             <div className="fx-detail__grid">
-              <div><strong>方向</strong><span>{dir.short}</span></div>
-              <div><strong>金额</strong><span>{fmtMoney(post.amount, amountCurrency)}</span></div>
-              <div><strong>期望汇率</strong><span>{post.rate != null ? fmtRate(post.rate) : '按实时汇率'}</span></div>
-              <div><strong>方式</strong><span>{meth.label}</span></div>
-              <div><strong>区域</strong><span>{post.area || '—'}</span></div>
-              <div><strong>发布时间</strong><span>{fmtWhen(post.created_at)}</span></div>
+              <div><strong>{t('fx.detail.direction')}</strong><span>{dirShort(t, post.direction)}</span></div>
+              <div><strong>{t('fx.detail.amount')}</strong><span>{fmtMoney(post.amount, amountCurrency)}</span></div>
+              <div><strong>{t('fx.detail.rate')}</strong><span>{post.rate != null ? fmtRate(post.rate) : t('fx.liveRate')}</span></div>
+              <div><strong>{t('fx.detail.method')}</strong><span>{methodLabel(t, post.method)}</span></div>
+              <div><strong>{t('fx.detail.area')}</strong><span>{post.area || '—'}</span></div>
+              <div><strong>{t('fx.detail.postedAt')}</strong><span>{fmt.dayTime(post.created_at)}</span></div>
             </div>
             {post.note && (
               <>
@@ -359,7 +354,7 @@ function FxDetailModal({ post, me, onClose, onEdit, onDone, onReopen, onDelete }
             </div>
             <p className="fx-disclaimer fx-disclaimer--inline small mt-3">
               <i className="fas fa-circle-info" aria-hidden="true" />
-              {' '}平台不参与交易,也不担保对方身份。请自行核实,风险自担。
+              {' '}{t('fx.disclaimer.inline')}
             </p>
           </div>
           <div className="modal-footer" style={{ gap: 8 }}>
@@ -369,31 +364,31 @@ function FxDetailModal({ post, me, onClose, onEdit, onDone, onReopen, onDelete }
                   <>
                     <button className="btn btn-outline-primary btn-sm"
                             onClick={() => { onEdit(post); onClose() }}>
-                      <i className="fas fa-pen me-1" aria-hidden="true" />编辑
+                      <i className="fas fa-pen me-1" aria-hidden="true" />{t('common.edit')}
                     </button>
                     <button className="btn btn-outline-success btn-sm"
                             onClick={() => { onDone(post); onClose() }}>
-                      <i className="fas fa-check me-1" aria-hidden="true" />标记完成
+                      <i className="fas fa-check me-1" aria-hidden="true" />{t('fx.detail.markDone')}
                     </button>
                   </>
                 )}
                 {isDone && (
                   <button className="btn btn-outline-secondary btn-sm"
                           onClick={() => { onReopen(post); onClose() }}>
-                    <i className="fas fa-rotate-left me-1" aria-hidden="true" />重新开放
+                    <i className="fas fa-rotate-left me-1" aria-hidden="true" />{t('fx.detail.reopen')}
                   </button>
                 )}
                 <button className="btn btn-outline-danger btn-sm" onClick={() => onDelete(post)}>
-                  <i className="fas fa-trash me-1" aria-hidden="true" />删除
+                  <i className="fas fa-trash me-1" aria-hidden="true" />{t('common.delete')}
                 </button>
               </>
             ) : (
               me ? (
                 <button className="btn btn-primary btn-sm" onClick={dm}>
-                  <i className="fas fa-message me-1" aria-hidden="true" />私信发布者
+                  <i className="fas fa-message me-1" aria-hidden="true" />{t('fx.detail.dm')}
                 </button>
               ) : (
-                <Link to="/login" className="btn btn-sm btn-primary">登录后私信</Link>
+                <Link to="/login" className="btn btn-sm btn-primary">{t('fx.detail.signInDm')}</Link>
               )
             )}
           </div>
@@ -405,19 +400,21 @@ function FxDetailModal({ post, me, onClose, onEdit, onDone, onReopen, onDelete }
 
 /* ── Post / Edit form ──────────────────────────────────────────── */
 function FxForm({ initial, onSubmit, onCancel, busy }) {
+  const { t } = useI18n()
   const [f, setF] = useState(initial || EMPTY_FORM)
-  const [err, setErr] = useState('')
+  // Dictionary key + vars so a language switch re-translates the message.
+  const [err, setErr] = useState(null)
   const set = (k) => (e) => setF(p => ({ ...p, [k]: e.target.value }))
 
   const submit = (e) => {
-    e.preventDefault(); setErr('')
+    e.preventDefault(); setErr(null)
     const amount = Number(f.amount)
-    if (!(amount > 0)) return setErr('金额必须大于 0。')
+    if (!(amount > 0)) return setErr({ key: 'fx.form.errAmount' })
     if (f.rate !== '' && f.rate != null) {
       const r = Number(f.rate)
-      if (!(r > 0)) return setErr('汇率必须大于 0,留空表示按实时汇率。')
+      if (!(r > 0)) return setErr({ key: 'fx.form.errRate' })
     }
-    if ((f.note || '').length > 200) return setErr('备注不能超过 200 字。')
+    if ((f.note || '').length > 200) return setErr({ key: 'fx.form.errNote', vars: { max: 200 } })
 
     onSubmit({
       direction: f.direction,
@@ -434,65 +431,65 @@ function FxForm({ initial, onSubmit, onCancel, busy }) {
 
   return (
     <form className="fx-form" onSubmit={submit}>
-      {err && <div className="alert alert-danger py-2 small" role="alert">{err}</div>}
+      {err && <div className="alert alert-danger py-2 small" role="alert">{t(err.key, err.vars)}</div>}
       <div className="mb-3">
-        <label className="form-label">方向</label>
+        <label className="form-label">{t('fx.form.direction')}</label>
         <div className="fx-form__dir">
-          {DIRECTIONS.map(d => (
-            <label className={`fx-form__dirbtn${f.direction === d.value ? ' is-active' : ''}`} key={d.value}>
-              <input type="radio" name="fx-dir" value={d.value}
-                     checked={f.direction === d.value}
-                     onChange={() => setF(p => ({ ...p, direction: d.value }))} />
-              <span>{d.label}</span>
-              <small>{d.short}</small>
+          {DIRECTION_CODES.map(code => (
+            <label className={`fx-form__dirbtn${f.direction === code ? ' is-active' : ''}`} key={code}>
+              <input type="radio" name="fx-dir" value={code}
+                     checked={f.direction === code}
+                     onChange={() => setF(p => ({ ...p, direction: code }))} />
+              <span>{dirLabel(t, code)}</span>
+              <small>{dirShort(t, code)}</small>
             </label>
           ))}
         </div>
       </div>
       <div className="row g-3">
         <div className="col-6">
-          <label className="form-label">金额 ({amountCurrency})</label>
+          <label className="form-label">{t('fx.form.amount', { currency: amountCurrency })}</label>
           <div className="fx-converter__input">
             <span className="fx-converter__sym">{amountSym}</span>
             <input className="form-control" type="number" min="0" step="0.01" required
-                   value={f.amount} onChange={set('amount')} placeholder="1000" />
+                   value={f.amount} onChange={set('amount')} placeholder={t('fx.form.amountPlaceholder')} />
             <span className="fx-converter__cur">{amountCurrency}</span>
           </div>
         </div>
         <div className="col-6">
-          <label className="form-label">期望汇率 <small className="text-muted">(留空=按实时)</small></label>
+          <label className="form-label">{t('fx.form.rate')} <small className="text-muted">{t('fx.form.rateHint')}</small></label>
           <input className="form-control" type="number" min="0" step="0.0001"
-                 value={f.rate} onChange={set('rate')} placeholder="7.1000" />
+                 value={f.rate} onChange={set('rate')} placeholder={t('fx.form.ratePlaceholder')} />
         </div>
       </div>
       <div className="row g-3 mt-1">
         <div className="col-6">
-          <label className="form-label">方式</label>
+          <label className="form-label">{t('fx.form.method')}</label>
           <select className="form-select" value={f.method} onChange={set('method')}>
-            {METHODS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+            {METHOD_CODES.map(code => <option key={code} value={code}>{methodLabel(t, code)}</option>)}
           </select>
         </div>
         <div className="col-6">
-          <label className="form-label">区域 <small className="text-muted">(可选)</small></label>
+          <label className="form-label">{t('fx.form.area')} <small className="text-muted">{t('fx.form.optionalHint')}</small></label>
           <input className="form-control" maxLength={100}
-                 value={f.area} onChange={set('area')} placeholder="e.g. Chicago / Loop" />
+                 value={f.area} onChange={set('area')} placeholder={t('fx.form.areaPlaceholder')} />
         </div>
       </div>
       <div className="mb-3 mt-3">
-        <label className="form-label">备注 <small className="text-muted">(≤ 200 字,可选)</small></label>
+        <label className="form-label">{t('fx.form.note')} <small className="text-muted">{t('fx.form.noteHint', { max: 200 })}</small></label>
         <textarea className="form-control" rows={3} maxLength={200}
                   value={f.note} onChange={set('note')}
-                  placeholder="时间、首选付款方式、能走多少等……" />
+                  placeholder={t('fx.form.notePlaceholder')} />
       </div>
       <Disclaimer compact />
       <div className="d-flex gap-2 justify-content-end mt-3">
         {onCancel && (
           <button type="button" className="btn btn-outline-secondary" onClick={onCancel} disabled={busy}>
-            取消
+            {t('common.cancel')}
           </button>
         )}
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? '保存中…' : '发布'}
+          {busy ? t('common.saving') : t('fx.form.submit')}
         </button>
       </div>
     </form>
@@ -502,6 +499,7 @@ function FxForm({ initial, onSubmit, onCancel, busy }) {
 /* ── Apply card (shown to signed-in users without FX qualification) ── */
 function FxApplyCard() {
   const navigate = useNavigate()
+  const { t } = useI18n()
   const apply = () => {
     try {
       navigate('/friends', { state: { openChat: 'horizon' } })
@@ -514,15 +512,14 @@ function FxApplyCard() {
       <div className="mb-3" aria-hidden="true">
         <i className="fas fa-user-shield fa-2x text-muted" />
       </div>
-      <h5 className="fw-semibold mb-2">发布换汇需要资质</h5>
+      <h5 className="fw-semibold mb-2">{t('fx.apply.title')}</h5>
       <p className="text-muted mb-3" style={{ maxWidth: 480, margin: '0 auto' }}>
-        平台需要确认你是可信用户,避免诈骗。获得资质后,你就可以在这里发布换汇帖。
-        等级升到「村民代表」(Lv.3) 的村民也自动获得资格。
+        {t('fx.apply.body')}
       </p>
       <div>
         <button type="button" className="btn btn-primary" onClick={apply}>
           <i className="fas fa-paper-plane me-1" aria-hidden="true" />
-          联系管理员申请
+          {t('fx.apply.contactAdmin')}
         </button>
       </div>
     </div>
@@ -534,8 +531,9 @@ export default function Fx() {
   const { withLoading } = useLoading()
   const { user, requireAuth } = useAuth()
   const { t } = useI18n()
+  usePageTitle('nav.fx')
   const me = user?.username
-  // Level 3 (村民代表) posts without the admin's stamp. Mirrors
+  // Level 3 posts without the admin's stamp. Mirrors
   // FX_POST_MIN_LEVEL in fx_controller.py; the server is the one that decides.
   const [level, setLevel] = useState(0)
   useEffect(() => {
@@ -549,10 +547,10 @@ export default function Fx() {
   ))
 
   const SUB_TABS = useMemo(() => [
-    { key: 'browse', label: 'Browse' },
-    user && canPost && { key: 'mine',   label: 'My Posts' },
-    user && { key: 'create', label: 'Post' },
-  ].filter(Boolean), [user, canPost])
+    { key: 'browse', label: t('fx.tabs.browse') },
+    user && canPost && { key: 'mine',   label: t('fx.tabs.mine') },
+    user && { key: 'create', label: t('fx.tabs.post') },
+  ].filter(Boolean), [user, canPost, t])
 
   const [subTab, setSubTab]       = useState('browse')
   const [rate, setRate]           = useState(null)
@@ -579,17 +577,17 @@ export default function Fx() {
   const loadBrowse = useCallback(async () => {
     setLoading(true); setError('')
     const d = await api.get('/api/market/fx')
-    if (d.ok) setItems(d.items || []); else setError(d.error || '加载失败')
+    if (d.ok) setItems(d.items || []); else setError(d.error || t('fx.loadFailed'))
     setLoading(false)
-  }, [])
+  }, [t])
 
   const loadMine = useCallback(async () => {
     if (!user) return
     setLoading(true); setError('')
     const d = await api.get('/api/market/fx/mine')
-    if (d.ok) setMyItems(d.items || []); else setError(d.error || '加载失败')
+    if (d.ok) setMyItems(d.items || []); else setError(d.error || t('fx.loadFailed'))
     setLoading(false)
-  }, [user])
+  }, [user, t])
 
   useEffect(() => { loadRate() }, [loadRate])
   useEffect(() => {
@@ -601,9 +599,9 @@ export default function Fx() {
     if (posting) return
     if (!requireAuth(t('fx.postAction'))) return
     setPosting(true); setError('')
-    const d = await withLoading(api.post('/api/market/fx', payload), { label: 'Posting exchange…' })
+    const d = await withLoading(api.post('/api/market/fx', payload), { label: t('fx.postingLabel') })
     setPosting(false)
-    if (!d.ok) { setError(d.error || '发布失败'); return }
+    if (!d.ok) { setError(d.error || t('fx.postFailed')); return }
     setSubTab('mine'); loadMine()
   }
 
@@ -612,7 +610,7 @@ export default function Fx() {
     setPosting(true); setError('')
     const d = await api.put(`/api/market/fx/${editing.id}`, payload)
     setPosting(false)
-    if (!d.ok) { setError(d.error || '保存失败'); return }
+    if (!d.ok) { setError(d.error || t('fx.saveFailed')); return }
     setEditing(null); loadMine(); if (subTab === 'browse') loadBrowse()
   }
 
@@ -640,10 +638,8 @@ export default function Fx() {
   return (
     <div className="fx-page container py-4">
       <header className="fx-header mb-3">
-        <h2 className="fx-title">FX <small className="text-muted">换汇</small></h2>
-        <p className="fx-sub text-muted">
-          实时汇率 + 换汇信息板。发布你的换汇意向,直接私信联系对方。
-        </p>
+        <h2 className="fx-title">{t('fx.title')}</h2>
+        <p className="fx-sub text-muted">{t('fx.subtitle')}</p>
       </header>
 
       <RateCard rate={rate} history={history} loading={rateLoading} onRefresh={loadRate} />
@@ -651,12 +647,12 @@ export default function Fx() {
       <Disclaimer />
 
       <div className="radio-inputs my-4">
-        {SUB_TABS.map(t => (
-          <label className="radio" key={t.key}>
+        {SUB_TABS.map(tab => (
+          <label className="radio" key={tab.key}>
             <input type="radio" name="fx-subtab"
-                   checked={subTab === t.key}
-                   onChange={() => setSubTab(t.key)} />
-            <span className="name">{t.label}</span>
+                   checked={subTab === tab.key}
+                   onChange={() => setSubTab(tab.key)} />
+            <span className="name">{tab.label}</span>
           </label>
         ))}
       </div>
@@ -675,14 +671,14 @@ export default function Fx() {
         <div className="fx-empty text-center py-5">
           <i className="fas fa-money-bill-transfer fa-2x mb-3 text-muted" aria-hidden="true" />
           <p className="text-muted mb-3">
-            {subTab === 'mine' ? '你还没有发布任何换汇信息。' : '暂无换汇帖。'}
+            {t(subTab === 'mine' ? 'fx.empty.mine' : 'fx.empty.browse')}
           </p>
           {user && (
             <button className="btn btn-primary" onClick={() => setSubTab('create')}>
-              发布换汇
+              {t('fx.empty.post')}
             </button>
           )}
-          {!user && <Link to="/login" className="btn btn-primary">登录后发布</Link>}
+          {!user && <Link to="/login" className="btn btn-primary">{t('fx.empty.signInPost')}</Link>}
         </div>
       ) : (
         <div className="fx-grid">
@@ -700,12 +696,12 @@ export default function Fx() {
       )}
 
       {editing && (
-        <Modal onClose={() => setEditing(null)} title="编辑换汇" size="modal-lg">
+        <Modal onClose={() => setEditing(null)} title={t('fx.editTitle')} size="modal-lg">
           {({ titleId }) => (
             <>
               <div className="modal-header">
-                <h5 className="modal-title fw-semibold" id={titleId}>编辑换汇</h5>
-                <button type="button" className="btn-close" aria-label="Close" onClick={() => setEditing(null)} />
+                <h5 className="modal-title fw-semibold" id={titleId}>{t('fx.editTitle')}</h5>
+                <button type="button" className="btn-close" aria-label={t('common.close')} onClick={() => setEditing(null)} />
               </div>
               <div className="modal-body">
                 <FxForm
@@ -728,10 +724,10 @@ export default function Fx() {
 
       {confirmDel && (
         <ConfirmDialog
-          title="删除这条换汇?"
-          itemName={`${DIR_BY[confirmDel.direction]?.short || ''} ${fmtMoney(confirmDel.amount, confirmDel.direction === 'usd_to_cny' ? 'USD' : 'CNY')}`}
-          message="删除后无法恢复。"
-          confirmLabel="删除"
+          title={t('fx.deleteTitle')}
+          itemName={`${dirShort(t, confirmDel.direction)} ${fmtMoney(confirmDel.amount, confirmDel.direction === 'usd_to_cny' ? 'USD' : 'CNY')}`}
+          message={t('common.cannotUndo')}
+          confirmLabel={t('common.delete')}
           destructive
           onConfirm={doDelete}
           onClose={() => setConfirmDel(null)}

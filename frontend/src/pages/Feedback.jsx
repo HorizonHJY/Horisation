@@ -3,17 +3,26 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
 import ZodiacPill from '../components/ZodiacPill'
+import { useI18n, usePageTitle } from '../i18n'
 
-const CT_ZONE = 'America/Chicago'
+/* Message Board.
+   Every UI string comes from board.* / common.*. A message's text, the
+   author's display name and MBTI type are user content and stay as typed.
+   Card colours are server keys (market_db.POST_COLORS); their names live
+   under board.color.<key> and the page resolves them by key, falling back
+   to the server's label for a key the dictionary does not know yet. */
+
 const PER_PAGE = 5
 
-function timeAgo(isoStr) {
-  const diff = Math.floor((Date.now() - new Date(isoStr)) / 1000)
-  if (diff < 60)    return 'just now'
-  if (diff < 3600)  return `${Math.floor(diff / 60)}m ago`
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
-  return new Date(isoStr).toLocaleDateString('en-US', { timeZone: CT_ZONE })
+/** Within a day: a relative phrase in the reader's language; older: the date. */
+function timeAgo(isoStr, fmt) {
+  const ms = Date.now() - new Date(isoStr)
+  if (ms < 86400 * 1000) return fmt.relative(-ms)
+  return fmt.date(isoStr)
 }
+
+const COLOR_KEYS = ['default', 'blue', 'green', 'clay', 'plum', 'rose', 'teal', 'amber']
+const colorName = (t, c) => (COLOR_KEYS.includes(c?.key) ? t(`board.color.${c.key}`) : (c?.label || c?.key || ''))
 
 function UserAvatar({ displayName, avatarUrl, size = 36 }) {
   if (avatarUrl) {
@@ -41,18 +50,19 @@ function UserAvatar({ displayName, avatarUrl, size = 36 }) {
 // and avatar never change with it.
 const colorStyle = (key) => ({ ['--fb-c']: `var(--fb-color-${key || 'default'})` })
 
-const LOCKED_HINT = '升到老村民（Lv2）解锁留言板配色'
-
 /* One trigger showing the chosen color; tapping it opens a small palette
    anchored underneath. Outside click and Escape close it, and picking a
    color closes it too. Locked (below Lv2) the trigger explains instead of
    opening. The compose card behind it wears the chosen tint, so what you
    see while typing is what the posted card will look like. */
 function ColorPicker({ colors, value, canColor, onChange, onLocked }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   const triggerRef = useRef(null)
   const current = colors.find(c => c.key === value) || colors[0]
+  const currentName = colorName(t, current)
+  const lockedHint = t('board.colorLocked')
 
   useEffect(() => {
     if (!open) return
@@ -81,22 +91,22 @@ function ColorPicker({ colors, value, canColor, onChange, onLocked }) {
       <button type="button" ref={triggerRef}
               className={'fb-palette__trigger' + (canColor ? '' : ' is-locked')}
               aria-haspopup="dialog" aria-expanded={canColor ? open : undefined}
-              aria-label={canColor ? `Card color: ${current.label}` : LOCKED_HINT}
-              title={canColor ? `Card color: ${current.label}` : LOCKED_HINT}
+              aria-label={canColor ? t('board.cardColor', { name: currentName }) : lockedHint}
+              title={canColor ? t('board.cardColor', { name: currentName }) : lockedHint}
               style={colorStyle(current.key)}
               onClick={() => (canColor ? setOpen(o => !o) : onLocked())}>
         <span className="fb-palette__dot" aria-hidden="true" />
-        <span className="fb-palette__label">{current.label}</span>
+        <span className="fb-palette__label">{currentName}</span>
         <i className={'fas ' + (canColor ? (open ? 'fa-chevron-up' : 'fa-chevron-down') : 'fa-lock')} aria-hidden="true" />
       </button>
       {open && (
-        <div className="fb-palette__pop" role="dialog" aria-label="Choose card color">
-          <div className="fb-palette__grid" role="radiogroup" aria-label="Card color">
+        <div className="fb-palette__pop" role="dialog" aria-label={t('board.chooseColor')}>
+          <div className="fb-palette__grid" role="radiogroup" aria-label={t('board.cardColorLabel')}>
             {colors.map(c => {
               const active = c.key === value
               return (
                 <button key={c.key} type="button" role="radio" aria-checked={active}
-                        aria-label={c.label} title={c.label}
+                        aria-label={colorName(t, c)} title={colorName(t, c)}
                         className={'fb-color-swatch' + (active ? ' is-active' : '')}
                         style={colorStyle(c.key)}
                         onClick={() => pick(c.key)}>
@@ -106,7 +116,7 @@ function ColorPicker({ colors, value, canColor, onChange, onLocked }) {
               )
             })}
           </div>
-          <div className="fb-palette__hint">Tints the card. Your name stays the same.</div>
+          <div className="fb-palette__hint">{t('board.colorHint')}</div>
         </div>
       )}
     </div>
@@ -130,17 +140,20 @@ function QuoteBlock({ replyTo }) {
 }
 
 function LikeBtn({ liked, count, onClick }) {
+  const { t } = useI18n()
   return (
-    <button className="btn btn-sm btn-link p-0 d-flex align-items-center gap-1"
+    <button type="button" className="btn btn-sm btn-link p-0 d-flex align-items-center gap-1"
       style={{ color: liked ? '#0d6efd' : '#6c757d', fontSize: '.82rem', textDecoration: 'none' }}
+      aria-pressed={liked} aria-label={t(liked ? 'board.unlike' : 'board.like')}
       onClick={onClick}>
-      <i className={liked ? 'fas fa-thumbs-up' : 'far fa-thumbs-up'} />
+      <i className={liked ? 'fas fa-thumbs-up' : 'far fa-thumbs-up'} aria-hidden="true" />
       {count > 0 && <span>{count}</span>}
     </button>
   )
 }
 
 function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply, onDelete, navigate }) {
+  const { t, fmt } = useI18n()
   const isMine = m.username === currentUser
   const ck = m.color_key || 'default'
   return (
@@ -150,7 +163,7 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
       <div className="d-flex align-items-center gap-2 mb-1">
         <button type="button" className="btn p-0 border-0 bg-transparent" style={{ cursor: 'pointer' }}
                 onClick={() => navigate('/u/' + m.username)}
-                aria-label={`查看 ${m.display_name || m.username} 的主页`}>
+                aria-label={t('board.viewProfile', { name: m.display_name || m.username })}>
           <UserAvatar displayName={m.display_name} avatarUrl={m.avatar_url} size={isReply ? 28 : 36} />
         </button>
         <div className="flex-grow-1 overflow-hidden d-flex align-items-center flex-wrap gap-1">
@@ -161,7 +174,7 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
           <ZodiacPill zodiac={m.zodiac} small />
         </div>
         <span className="text-muted" style={{ fontSize: '.75rem', flexShrink: 0 }}>
-          {timeAgo(m.created_at)}
+          {timeAgo(m.created_at, fmt)}
         </span>
       </div>
 
@@ -171,16 +184,17 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
 
       <div className="d-flex align-items-center gap-3 ms-1">
         <LikeBtn liked={m.liked_by_me} count={m.like_count} onClick={() => onLike(m.id, topLevelId)} />
-        <button className="btn btn-sm btn-link p-0 text-muted"
+        <button type="button" className="btn btn-sm btn-link p-0 text-muted"
           style={{ fontSize: '.82rem', textDecoration: 'none' }}
           onClick={() => onReply(m, topLevelId)}>
-          <i className="fas fa-reply me-1" />Reply
+          <i className="fas fa-reply me-1" aria-hidden="true" />{t('board.reply')}
         </button>
         {(isMine || isAdmin) && (
-          <button className="btn btn-sm btn-link p-0 text-danger"
+          <button type="button" className="btn btn-sm btn-link p-0 text-danger"
             style={{ fontSize: '.82rem', textDecoration: 'none' }}
+            aria-label={t('board.deleteMessage')} title={t('board.deleteMessage')}
             onClick={() => onDelete(m.id, topLevelId)}>
-            <i className="fas fa-trash-alt" />
+            <i className="fas fa-trash-alt" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -191,6 +205,8 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
 export default function Feedback() {
   const { user }               = useAuth()
   const navigate               = useNavigate()
+  const { t }                  = useI18n()
+  usePageTitle('nav.messageBoard')
   const textareaRef            = useRef()
   const [messages, setMsgs]    = useState([])
   const [page, setPage]        = useState(1)
@@ -201,7 +217,7 @@ export default function Feedback() {
   const [posting, setPosting]  = useState(false)
   const [pendingDel, setPending] = useState(null)
   const [toast, setToast]      = useState(null)
-  const [colors, setColors]    = useState([{ key: 'default', label: '墨色' }])
+  const [colors, setColors]    = useState([{ key: 'default' }])
   const [canColor, setCanColor] = useState(false)
   const [colorKey, setColorKey] = useState('default')
 
@@ -393,23 +409,25 @@ export default function Feedback() {
   function Pagination() {
     if (totalPages <= 1) return null
     return (
-      <div className="d-flex justify-content-center align-items-center gap-2 mt-4">
-        <button className="btn btn-sm btn-outline-secondary" disabled={page <= 1}
-          onClick={() => load(page - 1)}>
-          <i className="fas fa-chevron-left" />
+      <nav className="d-flex justify-content-center align-items-center gap-2 mt-4" aria-label={t('board.pagination')}>
+        <button type="button" className="btn btn-sm btn-outline-secondary" disabled={page <= 1}
+          aria-label={t('board.prevPage')} onClick={() => load(page - 1)}>
+          <i className="fas fa-chevron-left" aria-hidden="true" />
         </button>
         {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-          <button key={p}
+          <button key={p} type="button"
             className={'btn btn-sm ' + (p === page ? 'btn-primary' : 'btn-outline-secondary')}
+            aria-current={p === page ? 'page' : undefined}
+            aria-label={t('board.pageN', { n: p })}
             onClick={() => load(p)}>
             {p}
           </button>
         ))}
-        <button className="btn btn-sm btn-outline-secondary" disabled={page >= totalPages}
-          onClick={() => load(page + 1)}>
-          <i className="fas fa-chevron-right" />
+        <button type="button" className="btn btn-sm btn-outline-secondary" disabled={page >= totalPages}
+          aria-label={t('board.nextPage')} onClick={() => load(page + 1)}>
+          <i className="fas fa-chevron-right" aria-hidden="true" />
         </button>
-      </div>
+      </nav>
     )
   }
 
@@ -420,22 +438,22 @@ export default function Feedback() {
 
       {toast && (
         <div className={'alert alert-' + toast.type + ' position-fixed top-0 end-0 m-3'}
-          style={{ zIndex: 9999 }}>{toast.msg}</div>
+          style={{ zIndex: 9999 }} role="status">{toast.msg}</div>
       )}
 
       {pendingDel && (
         <div className="alert alert-dark d-flex align-items-center gap-3 position-fixed bottom-0 start-50 translate-middle-x mb-4"
-          style={{ zIndex: 9999, minWidth: 280, boxShadow: '0 4px 16px rgba(0,0,0,.2)' }}>
-          <i className="fas fa-trash-alt" />
-          <span className="flex-grow-1">Message deleted</span>
-          <button className="btn btn-sm btn-outline-light fw-semibold" onClick={undoDelete}>Undo</button>
+          style={{ zIndex: 9999, minWidth: 280, boxShadow: '0 4px 16px rgba(0,0,0,.2)' }} role="status">
+          <i className="fas fa-trash-alt" aria-hidden="true" />
+          <span className="flex-grow-1">{t('board.deleted')}</span>
+          <button type="button" className="btn btn-sm btn-outline-light fw-semibold" onClick={undoDelete}>{t('board.undo')}</button>
         </div>
       )}
 
       <div className="d-flex align-items-center mb-4">
-        <i className="fas fa-comments fa-lg me-2 text-primary" />
-        <h4 className="mb-0 fw-bold">Message Board</h4>
-        {total > 0 && <span className="badge bg-secondary ms-2" style={{ fontSize: '.75rem' }}>{total}</span>}
+        <i className="fas fa-comments fa-lg me-2 text-primary" aria-hidden="true" />
+        <h4 className="mb-0 fw-bold">{t('board.title')}</h4>
+        {total > 0 && <span className="badge bg-secondary ms-2" style={{ fontSize: '.75rem' }} aria-label={t('board.total', { n: total })}>{total}</span>}
       </div>
 
       {/* ── Post box: wears the chosen tint, so this is the preview ── */}
@@ -445,31 +463,32 @@ export default function Feedback() {
           <div className="d-flex align-items-start gap-2 rounded px-3 py-2 mb-2"
             style={{ background: '#f0f4ff', borderLeft: '3px solid #6b9cdb', fontSize: '.85rem' }}>
             <div className="flex-grow-1 overflow-hidden">
-              <span className="fw-semibold text-primary">{'↩ Replying to ' + replyTo.display_name}</span>
+              <span className="fw-semibold text-primary">{t('board.replyingTo', { name: replyTo.display_name })}</span>
               <p className="mb-0 text-muted text-truncate">{replyTo.content}</p>
             </div>
-            <button className="btn btn-sm btn-link text-muted p-0 flex-shrink-0"
-              onClick={() => setReplyTo(null)} title="Cancel reply" aria-label="Cancel reply">
+            <button type="button" className="btn btn-sm btn-link text-muted p-0 flex-shrink-0"
+              onClick={() => setReplyTo(null)} title={t('board.cancelReply')} aria-label={t('board.cancelReply')}>
               <i className="fas fa-times" aria-hidden="true" />
             </button>
           </div>
         )}
         <form onSubmit={submit}>
           <ColorPicker colors={colors} value={canColor ? colorKey : 'default'} canColor={canColor}
-                       onChange={setColorKey} onLocked={() => flash(LOCKED_HINT, 'secondary')} />
+                       onChange={setColorKey} onLocked={() => flash(t('board.colorLocked'), 'secondary')} />
           <textarea ref={textareaRef}
             className="form-control border-0 mb-2" rows={3}
-            placeholder={replyTo ? 'Reply to ' + replyTo.display_name + '…' : 'Leave a message…'}
+            placeholder={replyTo ? t('board.replyPlaceholder', { name: replyTo.display_name }) : t('board.placeholder')}
+            aria-label={replyTo ? t('board.replyPlaceholder', { name: replyTo.display_name }) : t('board.placeholder')}
             maxLength={500} value={content}
             onChange={e => setContent(e.target.value)}
             style={{ resize: 'none', background: 'var(--bg-surface)', borderRadius: 8 }} />
           <div className="d-flex justify-content-between align-items-center">
-            <span className="text-muted small">{content.length} / 500</span>
+            <span className="text-muted small">{t('board.counter', { n: content.length, max: 500 })}</span>
             <button className="btn btn-primary btn-sm px-4"
               disabled={posting || !content.trim()}>
               {posting
-                ? <span className="spinner-border spinner-border-sm" />
-                : <span><i className={'fas ' + (replyTo ? 'fa-reply' : 'fa-paper-plane') + ' me-1'} />{replyTo ? 'Reply' : 'Post'}</span>
+                ? <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+                : <span><i className={'fas ' + (replyTo ? 'fa-reply' : 'fa-paper-plane') + ' me-1'} aria-hidden="true" />{t(replyTo ? 'board.reply' : 'board.post')}</span>
               }
             </button>
           </div>
@@ -479,8 +498,8 @@ export default function Feedback() {
       {/* ── Message list ── */}
       {messages.length === 0 ? (
         <div className="text-center text-muted py-5">
-          <i className="fas fa-comment-slash fa-3x mb-3" />
-          <p>No messages yet. Be the first to say something!</p>
+          <i className="fas fa-comment-slash fa-3x mb-3" aria-hidden="true" />
+          <p>{t('board.empty')}</p>
         </div>
       ) : (
         <div className="d-flex flex-column gap-3">
@@ -513,24 +532,24 @@ export default function Feedback() {
 
                     {isLoading && (
                       <div className="text-center py-2 text-muted small">
-                        <span className="spinner-border spinner-border-sm me-1" />Loading…
+                        <span className="spinner-border spinner-border-sm me-1" aria-hidden="true" />{t('common.loading')}
                       </div>
                     )}
 
                     {showMore && (
-                      <button className="btn btn-link btn-sm p-0 mt-1 text-muted"
+                      <button type="button" className="btn btn-link btn-sm p-0 mt-1 text-muted"
                         style={{ fontSize: '.82rem', textDecoration: 'none' }}
                         onClick={() => toggleExpand(m.id)}>
-                        <i className="fas fa-chevron-down me-1" />
-                        View {m.reply_count - 2} more {m.reply_count - 2 === 1 ? 'reply' : 'replies'}
+                        <i className="fas fa-chevron-down me-1" aria-hidden="true" />
+                        {t('board.viewMore', { count: m.reply_count - 2, n: m.reply_count - 2 })}
                       </button>
                     )}
 
                     {showCollapse && (
-                      <button className="btn btn-link btn-sm p-0 mt-1 text-muted"
+                      <button type="button" className="btn btn-link btn-sm p-0 mt-1 text-muted"
                         style={{ fontSize: '.82rem', textDecoration: 'none' }}
                         onClick={() => toggleExpand(m.id)}>
-                        <i className="fas fa-chevron-up me-1" />Collapse replies
+                        <i className="fas fa-chevron-up me-1" aria-hidden="true" />{t('board.collapse')}
                       </button>
                     )}
                   </div>

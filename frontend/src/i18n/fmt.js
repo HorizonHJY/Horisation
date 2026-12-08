@@ -31,6 +31,15 @@ export function makeFmt(lang) {
       } catch { return String(iso) }
     },
 
+    /** Month and day without the year ("Dec 8" / "12月8日"); chat day separators and list dates. */
+    monthDay(iso) {
+      if (!iso) return ''
+      try {
+        return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: TZ })
+          .format(new Date(iso))
+      } catch { return String(iso) }
+    },
+
     /** Weekday + month + day without the year ("Mon, Dec 8" / "12月8日周一"). */
     weekdayDate(iso) {
       if (!iso) return ''
