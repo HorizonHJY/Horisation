@@ -188,6 +188,45 @@ const zh = {
       "signInPost": "登录后发布"
     }
   },
+  "board": {
+    "title": "留言板",
+    "total": "共 {n} 条留言",
+    "colorLocked": "升到老村民（Lv2）解锁留言板配色",
+    "cardColor": "卡片颜色：{name}",
+    "chooseColor": "选择卡片颜色",
+    "cardColorLabel": "卡片颜色",
+    "colorHint": "只改卡片底色，名字不变。",
+    "color": {
+      "default": "墨色",
+      "blue": "海蓝",
+      "green": "松绿",
+      "clay": "陶土",
+      "plum": "梅紫",
+      "rose": "玫瑰",
+      "teal": "青灰",
+      "amber": "芥黄"
+    },
+    "like": "点赞",
+    "unlike": "取消点赞",
+    "reply": "回复",
+    "post": "发布",
+    "deleteMessage": "删除留言",
+    "viewProfile": "查看 {name} 的主页",
+    "deleted": "留言已删除",
+    "undo": "撤销",
+    "replyingTo": "↩ 回复 {name}",
+    "cancelReply": "取消回复",
+    "replyPlaceholder": "回复 {name}…",
+    "placeholder": "留下一条留言…",
+    "counter": "{n} / {max}",
+    "empty": "还没有留言，来说点什么吧！",
+    "viewMore": "查看另外 {n} 条回复",
+    "collapse": "收起回复",
+    "pagination": "分页",
+    "prevPage": "上一页",
+    "nextPage": "下一页",
+    "pageN": "第 {n} 页"
+  },
   "tasks": {
     "tabs": {
       "browse": "浏览任务",

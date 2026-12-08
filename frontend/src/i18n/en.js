@@ -187,6 +187,46 @@ const en = {
       "signInPost": "Sign in to post"
     }
   },
+  "board": {
+    "title": "Message Board",
+    "total": "{n} messages",
+    "colorLocked": "Reach Lv2 to unlock card colours",
+    "cardColor": "Card color: {name}",
+    "chooseColor": "Choose card color",
+    "cardColorLabel": "Card color",
+    "colorHint": "Tints the card. Your name stays the same.",
+    "color": {
+      "default": "Ink",
+      "blue": "Sea blue",
+      "green": "Pine",
+      "clay": "Clay",
+      "plum": "Plum",
+      "rose": "Rose",
+      "teal": "Teal",
+      "amber": "Mustard"
+    },
+    "like": "Like",
+    "unlike": "Unlike",
+    "reply": "Reply",
+    "post": "Post",
+    "deleteMessage": "Delete message",
+    "viewProfile": "View {name}'s profile",
+    "deleted": "Message deleted",
+    "undo": "Undo",
+    "replyingTo": "↩ Replying to {name}",
+    "cancelReply": "Cancel reply",
+    "replyPlaceholder": "Reply to {name}…",
+    "placeholder": "Leave a message…",
+    "counter": "{n} / {max}",
+    "empty": "No messages yet. Be the first to say something!",
+    "viewMore_one": "View {n} more reply",
+    "viewMore_other": "View {n} more replies",
+    "collapse": "Collapse replies",
+    "pagination": "Pages",
+    "prevPage": "Previous page",
+    "nextPage": "Next page",
+    "pageN": "Page {n}"
+  },
   "tasks": {
     "tabs": {
       "browse": "Browse Tasks",

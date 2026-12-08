@@ -1,0 +1,109 @@
+{
+  "checks": [
+    {
+      "lang": "zh",
+      "width": 390,
+      "scene": "list",
+      "file": "community-board-list-zh-390.png",
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "scene": "reply-palette",
+      "file": "community-board-reply-palette-zh-390.png",
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "scene": "switch-to-en",
+      "changed": true,
+      "ok": true,
+      "patched": true,
+      "reloaded": false,
+      "navigations": 1
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "scene": "list",
+      "file": "community-board-list-zh-1440.png",
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "scene": "reply-palette",
+      "file": "community-board-reply-palette-zh-1440.png",
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "scene": "switch-to-en",
+      "changed": true,
+      "ok": true,
+      "patched": true,
+      "reloaded": false,
+      "navigations": 1
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "scene": "list",
+      "file": "community-board-list-en-390.png",
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "scene": "reply-palette",
+      "file": "community-board-reply-palette-en-390.png",
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    {
+      "lang": "en",
+      "width": 390,
+      "scene": "switch-to-zh",
+      "changed": true,
+      "ok": true,
+      "patched": true,
+      "reloaded": false,
+      "navigations": 1
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "scene": "list",
+      "file": "community-board-list-en-1440.png",
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "scene": "reply-palette",
+      "file": "community-board-reply-palette-en-1440.png",
+      "scrollWidth": 1440,
+      "clientWidth": 1440
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "scene": "switch-to-zh",
+      "changed": true,
+      "ok": true,
+      "patched": true,
+      "reloaded": false,
+      "navigations": 1
+    }
+  ],
+  "problems": []
+}

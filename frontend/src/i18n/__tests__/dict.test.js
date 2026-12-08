@@ -186,6 +186,7 @@ const LINTED_FILES = [
   'pages/Sublets.jsx',
   'pages/Fx.jsx',
   'pages/Tasks.jsx',
+  'pages/Feedback.jsx',
 ]
 const USER_FACING_ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'label']
 
@@ -455,6 +456,20 @@ test('Tasks: category and status codes resolve in both languages; dates go throu
   const src = readFileSync(resolve(SRC_DIR, 'pages/Tasks.jsx'), 'utf8')
   assert.ok(!src.includes('fmtDateMed'), 'Task dates go through the language formatter')
   assert.ok(!/label:\s*'/.test(src), 'No inline labels on category/status codes')
+})
+
+test('Message Board: colour keys resolve in both languages and reply counts pluralize', () => {
+  for (const key of ['default', 'blue', 'green', 'clay', 'plum', 'rose', 'teal', 'amber']) {
+    assert.ok(translate('en', `board.color.${key}`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `board.color.${key}`)))
+  }
+  assert.equal(translate('en', 'board.viewMore', { count: 1, n: 1 }), 'View 1 more reply')
+  assert.equal(translate('en', 'board.viewMore', { count: 3, n: 3 }), 'View 3 more replies')
+  assert.ok(translate('zh', 'board.viewMore', { count: 3, n: 3 }).includes('3'))
+  const name = '小明 Ming'
+  assert.equal(translate('en', 'board.replyPlaceholder', { name }), `Reply to ${name}…`)
+  const src = readFileSync(resolve(SRC_DIR, 'pages/Feedback.jsx'), 'utf8')
+  assert.ok(!src.includes("toLocaleDateString('en-US'"), 'Board timestamps use the language formatter')
 })
 
 test('Market counts pluralize from the raw number while displaying localized numbers', () => {
