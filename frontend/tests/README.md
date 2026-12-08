@@ -100,3 +100,31 @@ and individual Market status/review/delete operations are deferred: they are
 not in this job's section 2 call-site list. Add them in a separately scoped pass.
 The deterministic timer checks resume real time before subsequent rendering
 checks; screenshots use mocked APIs, not production writes.
+
+# Sidebar Recent, invite codes, profile groups + guest detail checks
+
+Same stack as the export checks (seed, Flask 5100, Vite 5187). The admin
+part also wants a long user table (20+ rows) so the quick-link scroll can
+be proven, and signs in as `horizon` / `horizon` (the local default admin).
+
+```sh
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright-core/index.mjs \
+CHROME_PATH=/absolute/path/to/chromium \
+SHOT_DIR=../Doc/fix-shots/YYYYMMDD \
+node tests/nav-profile-check.mjs
+```
+
+Sidebar (en + zh, 390 + 1440, signed in): on Market the Market label is in
+the sidebar exactly once and active, Home is first under Recent, the page
+visited before is listed, Market returns to Recent after leaving. Admin
+(390 + 1440): the Invite Codes quick link scrolls the section into view; a
+duplicate code gets 409 and the modal stays open with the server message
+inside; the code is trimmed before sending; a good create closes the modal
+(no backdrop left), refreshes the table, scrolls to it and resets the form.
+Profile (`/u/seller`, guest en + viewer en/zh, 390 + 1440): Listings 3 /
+Sold 2 with the right statuses, no collapse toggle, no `¥`; a card opens
+the read-only detail via `?track=0` with gallery, prices, category,
+condition, delivery, description, seller and status; no contact text, no
+member-only buttons, no redirect; sold detail withholds contact. Creates
+and deletes its own `chk-*` invite codes. Writes `nav-fix-*`,
+`invite-fix-*`, `profile-detail-*` and `nav-profile-checks.json`.

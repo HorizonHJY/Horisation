@@ -1,0 +1,125 @@
+{
+  "base": "http://127.0.0.1:5187",
+  "checks": [
+    {
+      "ctx": "guest api",
+      "soldContact": "",
+      "viewCount": 0
+    },
+    {
+      "ctx": "nav en@390",
+      "recent": [
+        "Home",
+        "Friends"
+      ],
+      "recentAfter": [
+        "Home",
+        "Market"
+      ],
+      "marketCount": 1
+    },
+    {
+      "ctx": "nav zh@390",
+      "recent": [
+        "首页",
+        "好友"
+      ],
+      "recentAfter": [
+        "首页",
+        "集市"
+      ],
+      "marketCount": 1
+    },
+    {
+      "ctx": "invite @390",
+      "dupeStatus": 409,
+      "errText": "Invite code already exists",
+      "created": "chk-new-390-mxe8mro1"
+    },
+    {
+      "ctx": "profile guest en@390",
+      "counts": [
+        "3",
+        "2"
+      ],
+      "detailStatus": 200,
+      "soldContact": ""
+    },
+    {
+      "ctx": "profile viewer en@390",
+      "counts": [
+        "3",
+        "2"
+      ],
+      "detailStatus": 200,
+      "soldContact": ""
+    },
+    {
+      "ctx": "profile viewer zh@390",
+      "counts": [
+        "3",
+        "2"
+      ],
+      "detailStatus": 200,
+      "soldContact": ""
+    },
+    {
+      "ctx": "nav en@1440",
+      "recent": [
+        "Home",
+        "Friends"
+      ],
+      "recentAfter": [
+        "Home",
+        "Market"
+      ],
+      "marketCount": 1
+    },
+    {
+      "ctx": "nav zh@1440",
+      "recent": [
+        "首页",
+        "好友"
+      ],
+      "recentAfter": [
+        "首页",
+        "集市"
+      ],
+      "marketCount": 1
+    },
+    {
+      "ctx": "invite @1440",
+      "dupeStatus": 409,
+      "errText": "Invite code already exists",
+      "created": "chk-new-1440-mxe8n172"
+    },
+    {
+      "ctx": "profile guest en@1440",
+      "counts": [
+        "3",
+        "2"
+      ],
+      "detailStatus": 200,
+      "soldContact": ""
+    },
+    {
+      "ctx": "profile viewer en@1440",
+      "counts": [
+        "3",
+        "2"
+      ],
+      "detailStatus": 200,
+      "soldContact": ""
+    },
+    {
+      "ctx": "profile viewer zh@1440",
+      "counts": [
+        "3",
+        "2"
+      ],
+      "detailStatus": 200,
+      "soldContact": ""
+    }
+  ],
+  "problems": []
+}

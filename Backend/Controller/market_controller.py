@@ -405,15 +405,20 @@ def get_listing(listing_id):
     listing = market_db.get_listing(listing_id)
     if not listing:
         return _err('LISTING_NOT_FOUND', 'Listing not found.', 404)
-    listing = _redact_reserved_for(listing,
-                                   request.current_user['username'] if request.current_user else None)
+    me = request.current_user['username'] if request.current_user else None
+    listing = _redact_reserved_for(listing, me)
+    # A sold listing is a track record, not an offer: nobody but the seller
+    # needs the contact text any more. Same policy as the profile list
+    # (user_listings), so a card opened from /u/<name> cannot leak what the
+    # list already withheld. Guests included.
+    if listing['status'] == 'sold' and me != listing['seller_username']:
+        listing = {**listing, 'contact': ''}
     if listing['status'] == 'paused':
         # A paused listing is still linked from chat cards and share links.
         # The seller sees the full record; everyone else gets a stub that
         # reveals nothing beyond what the shared card already showed
         # (title, price) so the client can render a "paused" placeholder
         # instead of a 404. No view is counted while paused.
-        me = request.current_user['username'] if request.current_user else None
         if me != listing['seller_username']:
             stub = {k: listing.get(k) for k in ('id', 'title', 'price', 'status',
                                                  'seller_username')}

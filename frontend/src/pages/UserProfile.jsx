@@ -9,14 +9,16 @@ import ReviewComposer from '../components/ReviewComposer'
 import Cat from '../components/CatArt'
 import ZodiacPill from '../components/ZodiacPill'
 import ProfileListings from '../components/ProfileListings'
+import ProfileListingDetail from '../components/ProfileListingDetail'
 import { useI18n } from '../i18n'
-import { REVIEW_TAG_CODES, reviewTagLabel } from '../lib/marketEnums'
+import { REVIEW_TAG_CODES, reviewTagLabel, categoryName, FALLBACK_CATEGORIES } from '../lib/marketEnums'
 
 export default function UserProfile() {
   const { username }      = useParams()
   const { user: me }      = useAuth()
   const navigate          = useNavigate()
   const location          = useLocation()
+  const { t, lang }       = useI18n()
   const isGuest           = !me
   const [profile, setProfile]   = useState(null)
   const [listings, setListings] = useState([])
@@ -29,7 +31,13 @@ export default function UserProfile() {
   const [petNote, setPetNote]   = useState('')
 
   const [tab, setTab] = useState('reviews')
-  const [showListings, setShowListings] = useState(true)
+  // Read-only detail for the card someone tapped (guests included).
+  const [openListing, setOpenListing] = useState(null)
+  const [categories, setCategories]   = useState(FALLBACK_CATEGORIES)
+  const categoryLabel = useCallback((slug) => {
+    const cat = categories.find(c => c.slug === slug)
+    return cat ? categoryName(cat, lang, t) : (slug || '')
+  }, [categories, lang, t])
 
   // Reviews
   const [reviewsData, setReviewsData] = useState(null)     // {avg,count,reviews}
@@ -76,7 +84,9 @@ export default function UserProfile() {
       safe(api.get(`/api/auth/users/${username}/public`)),
       safe(api.get(`/api/market/user/${username}`)),
       safe(api.get(`/api/mbti/user/${username}`)),
-    ]).then(([u, l, m]) => {
+      safe(api.get('/api/market/categories')),
+    ]).then(([u, l, m, c]) => {
+      if (c && c.ok && Array.isArray(c.categories) && c.categories.length) setCategories(c.categories)
       if (!u || !u.ok || !u.user) { setNotFound(true); setLoading(false); return }
       setProfile(u.user)
       // Pet is in closed beta; the server already withholds the field from
@@ -155,6 +165,8 @@ export default function UserProfile() {
   )
 
   const isMe   = me?.username === username
+  const openListings = listings.filter(l => l.status !== 'sold')
+  const soldListings = listings.filter(l => l.status === 'sold')
   const rating = reviewsData && reviewsData.count > 0
     ? { avg: reviewsData.avg.toFixed(1), count: reviewsData.count }
     : null
@@ -312,31 +324,55 @@ export default function UserProfile() {
         </section>
       )}
 
-      {/* ── Listings ───────────────────────────────────────────────── */}
-      <div className="d-flex align-items-center gap-2 mb-3">
-        <h6
-          className="fw-semibold text-muted text-uppercase mb-0"
-          style={{ fontSize: '.75rem', letterSpacing: '.08em' }}
-        >
-          Listings
-        </h6>
-        <span className="badge text-bg-secondary" style={{ fontSize: '.7rem' }}>
-          {listings.length}
-        </span>
-        <button
-          type="button"
-          className="btn btn-link btn-sm p-0 ms-auto text-decoration-none"
-          style={{ fontSize: '.78rem' }}
-          onClick={() => setShowListings(v => !v)}
-        >
-          {showListings ? '收起' : '展开'}
-          <i className={`fas fa-chevron-${showListings ? 'up' : 'down'} ms-1`} style={{ fontSize: '.65rem' }} />
-        </button>
-      </div>
+      {/* ── Listings (active + reserved) and Sold ───────────────────────
+          Two always-open groups rather than one grid: an offer and a track
+          record are different things to a visitor, and a Sold heading with
+          its own count says "this person has actually traded" at a glance.
+          The server sends active/reserved first and sold last; paused and
+          removed never arrive. Sold cards keep the Market Sold mask. */}
+      <section aria-labelledby="profile-listings-h" data-profile-section="listings">
+        <div className="d-flex align-items-center gap-2 mb-3">
+          <h6
+            id="profile-listings-h"
+            className="fw-semibold text-muted text-uppercase mb-0"
+            style={{ fontSize: '.75rem', letterSpacing: '.08em' }}
+          >
+            {t('profile.listings')}
+          </h6>
+          <span className="badge text-bg-secondary tnum" style={{ fontSize: '.7rem' }} data-profile-count>
+            {openListings.length}
+          </span>
+        </div>
+        <ProfileListings listings={openListings} isMe={isMe} onOpen={setOpenListing} categoryLabel={categoryLabel} />
+      </section>
 
-      {/* Active + reserved first, sold last (server order); sold cards wear
-          the Market Sold mask. Paused and removed never arrive. */}
-      {showListings && <ProfileListings listings={listings} isMe={isMe} />}
+      <section aria-labelledby="profile-sold-h" className="mt-4" data-profile-section="sold">
+        <div className="d-flex align-items-center gap-2 mb-3">
+          <h6
+            id="profile-sold-h"
+            className="fw-semibold text-muted text-uppercase mb-0"
+            style={{ fontSize: '.75rem', letterSpacing: '.08em' }}
+          >
+            {t('profile.sold')}
+          </h6>
+          <span className="badge text-bg-secondary tnum" style={{ fontSize: '.7rem' }} data-profile-count>
+            {soldListings.length}
+          </span>
+        </div>
+        {soldListings.length > 0 ? (
+          <ProfileListings listings={soldListings} isMe={isMe} onOpen={setOpenListing} categoryLabel={categoryLabel} />
+        ) : (
+          <div className="text-muted small py-2" data-profile-empty="sold">{t('profile.noSold')}</div>
+        )}
+      </section>
+
+      {openListing && (
+        <ProfileListingDetail
+          listing={openListing}
+          categoryLabel={categoryLabel}
+          onClose={() => setOpenListing(null)}
+        />
+      )}
 
       {/* ── Reviews + Wall ─────────────────────────────────────────── */}
       <div className="card p-3 mt-4">
