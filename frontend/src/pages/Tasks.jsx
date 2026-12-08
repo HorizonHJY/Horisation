@@ -3,35 +3,47 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
 import HandLoader from '../components/HandLoader'
-import { fmtDateMed } from '../utils'
+import { useI18n, usePageTitle } from '../i18n'
 
-/* ═══════════════════════════════════════════════════════════════════
-   Task/Bounty categories with icons and colors
-   ═══════════════════════════════════════════════════════════════════ */
+/* Tasks — the bounty board.
+   Every UI string comes from tasks.* / common.*. Category and status are
+   codes shared with the server; their text lives under tasks.category.<slug>
+   and tasks.status.<code>. A task's title, description and location are the
+   poster's own words and stay as typed. */
+
+/* Category codes with their icon and colour; the label comes from the
+   dictionary by slug. */
 const TASK_CATEGORIES = [
-  { slug: 'grocery',      label: '逛超市',   icon: 'fa-shopping-basket',  color: '#27ae60' },
-  { slug: 'airport',      label: '接送机',   icon: 'fa-plane-departure',  color: '#2d7dd2' },
-  { slug: 'delivery',     label: '跑腿代取',  icon: 'fa-box',              color: '#e67e22' },
-  { slug: 'pet',          label: '遛狗/宠物',  icon: 'fa-paw',             color: '#8e44ad' },
-  { slug: 'moving',       label: '搬家搬运',  icon: 'fa-truck-moving',     color: '#c0392b' },
-  { slug: 'tech_support', label: '技术支援',  icon: 'fa-wrench',           color: '#2c3e50' },
-  { slug: 'tutoring',     label: '辅导/教学',  icon: 'fa-chalkboard-teacher', color: '#16a085' },
-  { slug: 'other',        label: '其他',      icon: 'fa-ellipsis-h',       color: '#7f8c8d' },
+  { slug: 'grocery',      icon: 'fa-shopping-basket',    color: '#27ae60' },
+  { slug: 'airport',      icon: 'fa-plane-departure',    color: '#2d7dd2' },
+  { slug: 'delivery',     icon: 'fa-box',                color: '#e67e22' },
+  { slug: 'pet',          icon: 'fa-paw',                color: '#8e44ad' },
+  { slug: 'moving',       icon: 'fa-truck-moving',       color: '#c0392b' },
+  { slug: 'tech_support', icon: 'fa-wrench',             color: '#2c3e50' },
+  { slug: 'tutoring',     icon: 'fa-chalkboard-teacher', color: '#16a085' },
+  { slug: 'other',        icon: 'fa-ellipsis-h',         color: '#7f8c8d' },
 ]
 
 const CATEGORY_MAP = Object.fromEntries(TASK_CATEGORIES.map(c => [c.slug, c]))
+const categoryLabel = (t, slug) => t(`tasks.category.${CATEGORY_MAP[slug] ? slug : 'other'}`)
 
 const EMPTY_FORM = {
   title: '', description: '', category: 'grocery',
   bounty: '', location: '', due_date: '',
 }
 
+const STATUS_CODES = ['open', 'in_progress', 'completed', 'cancelled']
 const STATUS_CONFIG = {
-  open:         { label: 'Open',    color: 'var(--success-text)', bg: 'rgba(39,174,96,0.08)' },
-  in_progress:  { label: '进行中',   color: 'var(--warning-text)', bg: 'rgba(230,126,34,0.08)' },
-  completed:    { label: '已完成',   color: 'var(--text-muted)', bg: 'rgba(127,140,141,0.08)' },
-  cancelled:    { label: '已取消',   color: 'var(--danger-text)', bg: 'rgba(192,57,43,0.08)' },
+  open:         { color: 'var(--success-text)', bg: 'rgba(39,174,96,0.08)' },
+  in_progress:  { color: 'var(--warning-text)', bg: 'rgba(230,126,34,0.08)' },
+  completed:    { color: 'var(--text-muted)',   bg: 'rgba(127,140,141,0.08)' },
+  cancelled:    { color: 'var(--danger-text)',  bg: 'rgba(192,57,43,0.08)' },
 }
+const statusLabel = (t, code) => t(`tasks.status.${STATUS_CODES.includes(code) ? code : 'open'}`)
+
+/** Date-only strings (YYYY-MM-DD) are pinned to UTC noon so the Chicago
+ *  formatter never slides them back a day. */
+const dayISO = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || '') ? `${s}T12:00:00Z` : s)
 
 
 /* ── Toast ──────────────────────────────────────────────────────────── */
@@ -47,6 +59,7 @@ function useToast() {
 
 /* ── Category Badge ────────────────────────────────────────────────── */
 function CategoryBadge({ slug, style }) {
+  const { t } = useI18n()
   const cat = CATEGORY_MAP[slug] || CATEGORY_MAP.other
   return (
     <span style={{
@@ -57,8 +70,8 @@ function CategoryBadge({ slug, style }) {
       color: cat.color,
       ...style,
     }}>
-      <i className={`fas ${cat.icon}`} style={{ fontSize: '.65rem' }} />
-      {cat.label}
+      <i className={`fas ${cat.icon}`} style={{ fontSize: '.65rem' }} aria-hidden="true" />
+      {categoryLabel(t, slug)}
     </span>
   )
 }
@@ -88,6 +101,7 @@ function PosterAvatar({ username, displayName, avatarUrl, size = 28, onClick }) 
 
 /* ── Task Card ──────────────────────────────────────────────────────── */
 function TaskCard({ task, currentUser, onEdit, onDelete, onInProgress, onComplete, onPosterClick }) {
+  const { t, fmt } = useI18n()
   const isMine = task.poster_username === currentUser
   const cat    = CATEGORY_MAP[task.category] || CATEGORY_MAP.other
   const statusCfg = STATUS_CONFIG[task.status] || STATUS_CONFIG.open
@@ -102,7 +116,7 @@ function TaskCard({ task, currentUser, onEdit, onDelete, onInProgress, onComplet
         background: statusCfg.bg, color: statusCfg.color,
         zIndex: 2,
       }}>
-        {statusCfg.label}
+        {statusLabel(t, task.status)}
       </span>
 
       {/* Icon header */}
@@ -117,7 +131,7 @@ function TaskCard({ task, currentUser, onEdit, onDelete, onInProgress, onComplet
       }}>
         <i className={`fas ${cat.icon}`} style={{
           fontSize: '2.8rem', color: `${cat.color}40`,
-        }} />
+        }} aria-hidden="true" />
       </div>
 
       {/* Title */}
@@ -146,10 +160,10 @@ function TaskCard({ task, currentUser, onEdit, onDelete, onInProgress, onComplet
       {(task.location || task.due_date) && (
         <div style={{ fontSize: '.7rem', color: 'var(--text-muted)', display: 'flex', gap: 12, marginBottom: 4 }}>
           {task.location && (
-            <span><i className="fas fa-map-marker-alt me-1" />{task.location}</span>
+            <span><i className="fas fa-map-marker-alt me-1" aria-hidden="true" />{task.location}</span>
           )}
           {task.due_date && (
-            <span><i className="far fa-calendar-alt me-1" />{task.due_date}</span>
+            <span><i className="far fa-calendar-alt me-1" aria-hidden="true" />{t('tasks.card.due', { date: fmt.date(dayISO(task.due_date)) })}</span>
           )}
         </div>
       )}
@@ -171,7 +185,7 @@ function TaskCard({ task, currentUser, onEdit, onDelete, onInProgress, onComplet
           {task.poster_display || task.poster_username}
         </span>
         <span style={{ fontSize: '.65rem', color: 'var(--text-muted)', marginLeft: 'auto' }}>
-          {fmtDateMed(task.created_at)}
+          {fmt.date(task.created_at)}
         </span>
       </div>
 
@@ -180,13 +194,13 @@ function TaskCard({ task, currentUser, onEdit, onDelete, onInProgress, onComplet
         {isMine && task.status === 'open' && (
           <>
             <button className="market-card__btn" onClick={() => onInProgress(task.id)}>
-              <i className="fas fa-play" />开始
+              <i className="fas fa-play" aria-hidden="true" />{t('tasks.card.start')}
             </button>
-            <button className="market-card__btn market-card__btn--edit" onClick={() => onEdit(task)}>
-              <i className="fas fa-pen" />
+            <button className="market-card__btn market-card__btn--edit" onClick={() => onEdit(task)} aria-label={t('tasks.card.editAria', { title: task.title })}>
+              <i className="fas fa-pen" aria-hidden="true" />
             </button>
-            <button className="market-card__btn market-card__btn--danger" onClick={() => onDelete(task.id)}>
-              <i className="fas fa-trash" />
+            <button className="market-card__btn market-card__btn--danger" onClick={() => onDelete(task.id)} aria-label={t('tasks.card.deleteAria', { title: task.title })}>
+              <i className="fas fa-trash" aria-hidden="true" />
             </button>
           </>
         )}
@@ -194,16 +208,16 @@ function TaskCard({ task, currentUser, onEdit, onDelete, onInProgress, onComplet
           <>
             <button className="market-card__btn" style={{ color: 'var(--success-text)', borderColor: 'rgba(39,174,96,0.3)' }}
               onClick={() => onComplete(task.id)}>
-              <i className="fas fa-check-circle" />完成
+              <i className="fas fa-check-circle" aria-hidden="true" />{t('tasks.card.complete')}
             </button>
-            <button className="market-card__btn market-card__btn--danger" onClick={() => onDelete(task.id)}>
-              <i className="fas fa-trash" />
+            <button className="market-card__btn market-card__btn--danger" onClick={() => onDelete(task.id)} aria-label={t('tasks.card.deleteAria', { title: task.title })}>
+              <i className="fas fa-trash" aria-hidden="true" />
             </button>
           </>
         )}
         {isMine && task.status === 'completed' && (
           <span style={{ fontSize: '.7rem', color: 'var(--text-muted)', padding: '4px 0' }}>
-            <i className="fas fa-check-circle me-1" style={{ color: '#27ae60' }} />已结束
+            <i className="fas fa-check-circle me-1" style={{ color: '#27ae60' }} aria-hidden="true" />{t('tasks.card.closed')}
           </span>
         )}
       </div>
@@ -214,6 +228,7 @@ function TaskCard({ task, currentUser, onEdit, onDelete, onInProgress, onComplet
 
 /* ── Edit/Detail Modal ──────────────────────────────────────────────── */
 function TaskEditModal({ task, onClose, onSave, categories }) {
+  const { t } = useI18n()
   const [form, setForm] = useState({
     title:       task.title,
     description: task.description,
@@ -223,14 +238,15 @@ function TaskEditModal({ task, onClose, onSave, categories }) {
     due_date:    task.due_date || '',
   })
   const [saving, setSaving] = useState(false)
-  const [err, setErr]       = useState('')
+  // Dictionary key so a language switch re-translates the message.
+  const [err, setErr]       = useState(null)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.title.trim())       return setErr('Title is required.')
-    if (!form.description.trim()) return setErr('Description is required.')
+    if (!form.title.trim())       return setErr('tasks.form.errTitle')
+    if (!form.description.trim()) return setErr('tasks.form.errDescription')
     if (!form.bounty || isNaN(form.bounty) || Number(form.bounty) < 0)
-      return setErr('Enter a valid bounty.')
+      return setErr('tasks.form.errBounty')
 
     setSaving(true)
     await onSave(task.id, {
@@ -251,38 +267,38 @@ function TaskEditModal({ task, onClose, onSave, categories }) {
           <form onSubmit={handleSubmit}>
             <div className="modal-header">
               <h5 className="modal-title fw-semibold">
-                <i className="fas fa-edit me-2" style={{ color: '#e67e22' }} />Edit Task
+                <i className="fas fa-edit me-2" style={{ color: '#e67e22' }} aria-hidden="true" />{t('tasks.edit.title')}
               </h5>
-              <button type="button" className="btn-close" onClick={onClose} />
+              <button type="button" className="btn-close" onClick={onClose} aria-label={t('common.close')} />
             </div>
             <div className="modal-body">
-              {err && <div className="alert alert-danger py-2 small">{err}</div>}
+              {err && <div className="alert alert-danger py-2 small" role="alert">{t(err)}</div>}
 
               <div className="mb-3">
-                <label className="form-label fw-medium">Title</label>
+                <label className="form-label fw-medium">{t('tasks.form.title')}</label>
                 <input className="form-control" maxLength={200} value={form.title}
                   onChange={e => setForm(f => ({ ...f, title: e.target.value }))} required />
               </div>
 
               <div className="mb-3">
-                <label className="form-label fw-medium">Description</label>
+                <label className="form-label fw-medium">{t('tasks.form.description')}</label>
                 <textarea className="form-control" rows={3} value={form.description}
                   onChange={e => setForm(f => ({ ...f, description: e.target.value }))} required />
               </div>
 
               <div className="row mb-3">
                 <div className="col">
-                  <label className="form-label fw-medium">Category</label>
+                  <label className="form-label fw-medium">{t('tasks.form.category')}</label>
                   <select className="form-select" value={form.category}
                     onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
                     {categories.map(c => (
-                      <option key={c.slug} value={c.slug}>{c.label}</option>
+                      <option key={c.slug} value={c.slug}>{categoryLabel(t, c.slug)}</option>
                     ))}
                   </select>
                 </div>
                 <div className="col">
                   <label className="form-label fw-medium">
-                    悬赏金额
+                    {t('tasks.form.bounty')}
                   </label>
                   <input type="number" className="form-control" min={0} step="0.01"
                     value={form.bounty}
@@ -292,13 +308,13 @@ function TaskEditModal({ task, onClose, onSave, categories }) {
 
               <div className="row mb-3">
                 <div className="col">
-                  <label className="form-label fw-medium">地点 (Location)</label>
-                  <input className="form-control" placeholder="e.g. Delmar Loop"
+                  <label className="form-label fw-medium">{t('tasks.form.location')}</label>
+                  <input className="form-control" placeholder={t('tasks.form.locationPlaceholder')}
                     value={form.location}
                     onChange={e => setForm(f => ({ ...f, location: e.target.value }))} />
                 </div>
                 <div className="col">
-                  <label className="form-label fw-medium">截止日期 (Due date)</label>
+                  <label className="form-label fw-medium">{t('tasks.form.dueDate')}</label>
                   <input type="date" className="form-control"
                     value={form.due_date}
                     onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} />
@@ -306,10 +322,10 @@ function TaskEditModal({ task, onClose, onSave, categories }) {
               </div>
             </div>
             <div className="modal-footer">
-              <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
+              <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
               <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? <span className="spinner-border spinner-border-sm me-1" /> : null}
-                Save
+                {saving ? <span className="spinner-border spinner-border-sm me-1" aria-hidden="true" /> : null}
+                {t('common.save')}
               </button>
             </div>
           </form>
@@ -322,17 +338,19 @@ function TaskEditModal({ task, onClose, onSave, categories }) {
 
 /* ── Create Form ────────────────────────────────────────────────────── */
 function TaskCreateForm({ categories, onSubmit, submitting }) {
+  const { t } = useI18n()
   const [form, setForm] = useState(EMPTY_FORM)
-  const [err, setErr]   = useState('')
+  // Dictionary key so a language switch re-translates the message.
+  const [err, setErr]   = useState(null)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setErr('')
-    if (!form.title.trim())       return setErr('请填写标题')
-    if (!form.description.trim()) return setErr('请填写描述')
+    setErr(null)
+    if (!form.title.trim())       return setErr('tasks.form.errTitle')
+    if (!form.description.trim()) return setErr('tasks.form.errDescription')
     if (!form.bounty || isNaN(form.bounty) || Number(form.bounty) < 0)
-      return setErr('请输入有效的悬赏金额')
-    if (Number(form.bounty) === 0 && !window.confirm('悬赏金额为 $0？确定要发布免费任务吗？'))
+      return setErr('tasks.form.errBounty')
+    if (Number(form.bounty) === 0 && !window.confirm(t('tasks.form.confirmFree')))
       return
 
     const ok = await onSubmit({
@@ -356,14 +374,14 @@ function TaskCreateForm({ categories, onSubmit, submitting }) {
         <div className="card shadow-sm">
           <div className="card-body p-4">
             <h5 className="card-title mb-3 fw-semibold">
-              <i className="fas fa-bullhorn me-2" style={{ color: '#e67e22' }} />发布悬赏
+              <i className="fas fa-bullhorn me-2" style={{ color: '#e67e22' }} aria-hidden="true" />{t('tasks.create.title')}
             </h5>
 
             <form onSubmit={handleSubmit}>
-              {err && <div className="alert alert-danger py-2 small">{err}</div>}
+              {err && <div className="alert alert-danger py-2 small" role="alert">{t(err)}</div>}
 
               <div className="mb-3">
-                <label className="form-label fw-medium">任务分类</label>
+                <label className="form-label fw-medium">{t('tasks.form.categoryPick')}</label>
                 <div className="d-flex gap-2 flex-wrap">
                   {categories.map(c => {
                     const active = form.category === c.slug
@@ -384,8 +402,8 @@ function TaskCreateForm({ categories, onSubmit, submitting }) {
                           transition: 'all .15s',
                         }}
                       >
-                        <i className={`fas ${c.icon}`} />
-                        {c.label}
+                        <i className={`fas ${c.icon}`} aria-hidden="true" />
+                        {categoryLabel(t, c.slug)}
                       </button>
                     )
                   })}
@@ -394,12 +412,12 @@ function TaskCreateForm({ categories, onSubmit, submitting }) {
 
               <div className="mb-3">
                 <label className="form-label fw-medium">
-                  标题 <span className="text-danger">*</span>
+                  {t('tasks.form.title')} <span className="text-danger">*</span>
                 </label>
                 <input
                   className="form-control"
                   maxLength={200}
-                  placeholder="e.g. 明早去Costco帮我带些水果"
+                  placeholder={t('tasks.form.titlePlaceholder')}
                   value={form.title}
                   onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
                 />
@@ -407,12 +425,12 @@ function TaskCreateForm({ categories, onSubmit, submitting }) {
 
               <div className="mb-3">
                 <label className="form-label fw-medium">
-                  描述 <span className="text-danger">*</span>
+                  {t('tasks.form.description')} <span className="text-danger">*</span>
                 </label>
                 <textarea
                   className="form-control"
                   rows={3}
-                  placeholder="详细说明需要做什么、有什么要求…"
+                  placeholder={t('tasks.form.descPlaceholder')}
                   value={form.description}
                   onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
                 />
@@ -421,7 +439,7 @@ function TaskCreateForm({ categories, onSubmit, submitting }) {
               <div className="row mb-3">
                 <div className="col-md-4">
                   <label className="form-label fw-medium">
-                    <i className="fas fa-dollar-sign me-1" />悬赏金额 <span className="text-danger">*</span>
+                    <i className="fas fa-dollar-sign me-1" aria-hidden="true" />{t('tasks.form.bounty')} <span className="text-danger">*</span>
                   </label>
                   <input
                     type="number"
@@ -435,18 +453,18 @@ function TaskCreateForm({ categories, onSubmit, submitting }) {
                 </div>
                 <div className="col-md-4">
                   <label className="form-label fw-medium">
-                    <i className="fas fa-map-marker-alt me-1" />地点
+                    <i className="fas fa-map-marker-alt me-1" aria-hidden="true" />{t('tasks.form.location')}
                   </label>
                   <input
                     className="form-control"
-                    placeholder="e.g. Delmar Loop"
+                    placeholder={t('tasks.form.locationPlaceholder')}
                     value={form.location}
                     onChange={e => setForm(f => ({ ...f, location: e.target.value }))}
                   />
                 </div>
                 <div className="col-md-4">
                   <label className="form-label fw-medium">
-                    <i className="far fa-calendar-alt me-1" />截止日期
+                    <i className="far fa-calendar-alt me-1" aria-hidden="true" />{t('tasks.form.dueDate')}
                   </label>
                   <input
                     type="date"
@@ -463,8 +481,8 @@ function TaskCreateForm({ categories, onSubmit, submitting }) {
                 disabled={submitting}
               >
                 {submitting
-                  ? <><span className="spinner-border spinner-border-sm me-2" />发布中…</>
-                  : <><i className="fas fa-paper-plane me-2" />发布悬赏</>
+                  ? <><span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />{t('tasks.create.posting')}</>
+                  : <><i className="fas fa-paper-plane me-2" aria-hidden="true" />{t('tasks.create.submit')}</>
                 }
               </button>
             </form>
@@ -482,6 +500,8 @@ function TaskCreateForm({ categories, onSubmit, submitting }) {
 export default function Tasks() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const { t } = useI18n()
+  usePageTitle('nav.tasks')
 
   const [tab, setTab] = useState('browse')
   const [tasks, setTasks] = useState([])
@@ -539,18 +559,18 @@ export default function Tasks() {
     const d = await api.post('/api/market/tasks/', data)
     setSubmitting(false)
     if (d.ok) {
-      showToast('悬赏发布成功！🎉')
+      showToast(t('tasks.toast.posted'))
       setTab('browse')
       return true
     }
-    showToast(d.error || '发布失败', 'danger')
+    showToast(d.error || t('tasks.toast.postFailed'), 'danger')
     return false
   }
 
   async function handleEditSave(taskId, data) {
     const d = await api.put(`/api/market/tasks/${taskId}`, data)
     if (d.ok) {
-      showToast('任务已更新')
+      showToast(t('tasks.toast.updated'))
       setEditTask(null)
       loadBrowse()
       loadMine()
@@ -562,7 +582,7 @@ export default function Tasks() {
   async function handleInProgress(taskId) {
     const d = await api.post(`/api/market/tasks/${taskId}/in-progress`)
     if (d.ok) {
-      showToast('状态已更新')
+      showToast(t('tasks.toast.statusUpdated'))
       loadBrowse()
       loadMine()
     } else {
@@ -571,10 +591,10 @@ export default function Tasks() {
   }
 
   async function handleComplete(taskId) {
-    if (!window.confirm('确认此任务已完成？（悬赏将被视为已支付）')) return
+    if (!window.confirm(t('tasks.confirm.complete'))) return
     const d = await api.post(`/api/market/tasks/${taskId}/complete`)
     if (d.ok) {
-      showToast('任务已完成！✅')
+      showToast(t('tasks.toast.completed'))
       loadBrowse()
       loadMine()
     } else {
@@ -583,10 +603,10 @@ export default function Tasks() {
   }
 
   async function handleDelete(taskId) {
-    if (!window.confirm('确定删除此任务？')) return
+    if (!window.confirm(t('tasks.confirm.delete'))) return
     const d = await api.delete(`/api/market/tasks/${taskId}`)
     if (d.ok) {
-      showToast('任务已删除')
+      showToast(t('tasks.toast.deleted'))
       loadBrowse()
       loadMine()
     } else {
@@ -602,12 +622,12 @@ export default function Tasks() {
   }
 
   // Filter tasks
-  const filteredTasks = tasks.filter(t => {
-    const matchCat = !categoryFilter || t.category === categoryFilter
+  const filteredTasks = tasks.filter(task => {
+    const matchCat = !categoryFilter || task.category === categoryFilter
     const q = searchQuery.trim().toLowerCase()
     const matchSearch = !q ||
-      t.title.toLowerCase().includes(q) ||
-      t.description.toLowerCase().includes(q)
+      task.title.toLowerCase().includes(q) ||
+      task.description.toLowerCase().includes(q)
     return matchCat && matchSearch
   })
 
@@ -618,7 +638,7 @@ export default function Tasks() {
       {/* Toast */}
       {toast && (
         <div className={`alert alert-${toast.type} alert-dismissible position-fixed top-0 end-0 m-3`}
-             style={{ zIndex: 9999 }}>
+             style={{ zIndex: 9999 }} role="status">
           {toast.msg}
         </div>
       )}
@@ -636,18 +656,18 @@ export default function Tasks() {
       {/* Tabs */}
       <div className="radio-inputs mb-4">
         {[
-          { key: 'browse', label: 'Browse Tasks' },
-          { key: 'my',     label: 'My Tasks' },
-          { key: 'create', label: 'Post Task' },
-        ].map(t => (
-          <label className="radio" key={t.key}>
+          { key: 'browse', label: t('tasks.tabs.browse') },
+          { key: 'my',     label: t('tasks.tabs.mine') },
+          { key: 'create', label: t('tasks.tabs.post') },
+        ].map(item => (
+          <label className="radio" key={item.key}>
             <input
               type="radio"
               name="task-tab"
-              checked={tab === t.key}
-              onChange={() => setTab(t.key)}
+              checked={tab === item.key}
+              onChange={() => setTab(item.key)}
             />
-            <span className="name">{t.label}</span>
+            <span className="name">{item.label}</span>
           </label>
         ))}
       </div>
@@ -661,16 +681,17 @@ export default function Tasks() {
               <div className="search mb-3">
                 <input
                   className="search__input"
-                  placeholder="搜索任务…"
+                  placeholder={t('tasks.searchPlaceholder')}
+                  aria-label={t('tasks.searchLabel')}
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                 />
-                <button className="search__button">
-                  <i className="fas fa-search" />
+                <button className="search__button" type="button" aria-label={t('tasks.searchLabel')}>
+                  <i className="fas fa-search" aria-hidden="true" />
                 </button>
                 {searchQuery && (
-                  <button className="search__clear" onClick={() => setSearchQuery('')}>
-                    <i className="fas fa-times" />
+                  <button className="search__clear" type="button" onClick={() => setSearchQuery('')} aria-label={t('tasks.clearSearch')}>
+                    <i className="fas fa-times" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -678,27 +699,31 @@ export default function Tasks() {
               {/* Category pills */}
               <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
                 <div className="d-flex gap-2 align-items-center" style={{ width: 'max-content', paddingBottom: 2 }}>
-                  <span className="text-muted small me-1" style={{ whiteSpace: 'nowrap' }}>分类</span>
+                  <span className="text-muted small me-1" style={{ whiteSpace: 'nowrap' }}>{t('tasks.filter.category')}</span>
                   <button
+                    type="button"
                     onClick={() => setCategoryFilter('')}
                     className={`btn btn-sm ${!categoryFilter ? 'btn-primary' : 'btn-outline-secondary'}`}
                     style={{ borderRadius: 20, whiteSpace: 'nowrap' }}
+                    aria-pressed={!categoryFilter}
                   >
-                    全部
+                    {t('tasks.filter.all')}
                   </button>
                   {categories.map(c => {
                     const active = categoryFilter === c.slug
                     return (
                       <button
                         key={c.slug}
+                        type="button"
                         onClick={() => setCategoryFilter(active ? '' : c.slug)}
                         className={`btn btn-sm ${active ? 'btn-primary' : 'btn-outline-secondary'}`}
                         style={{
                           borderRadius: 20, whiteSpace: 'nowrap',
                           ...(active ? {} : { borderColor: `${c.color}40`, color: c.color }),
                         }}
+                        aria-pressed={active}
                       >
-                        <i className={`fas ${c.icon} me-1`} />{c.label}
+                        <i className={`fas ${c.icon} me-1`} aria-hidden="true" />{categoryLabel(t, c.slug)}
                       </button>
                     )
                   })}
@@ -711,20 +736,20 @@ export default function Tasks() {
             <div className="text-center py-5"><HandLoader /></div>
           ) : activeTasks.length === 0 ? (
             <div className="text-center py-5 text-muted">
-              <i className="fas fa-tasks fa-3x mb-3" />
+              <i className="fas fa-tasks fa-3x mb-3" aria-hidden="true" />
               {tab === 'browse' && (searchQuery || categoryFilter) ? (
                 <>
-                  <p>没有找到匹配的任务。</p>
-                  <button className="btn btn-outline-secondary btn-sm" onClick={() => { setSearchQuery(''); setCategoryFilter('') }}>
-                    Clear filters
+                  <p>{t('tasks.empty.noMatches')}</p>
+                  <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => { setSearchQuery(''); setCategoryFilter('') }}>
+                    {t('tasks.empty.clearFilters')}
                   </button>
                 </>
               ) : (
                 <>
-                  <p>{tab === 'my' ? '你还没有发布过任务。' : '还没有人发布任务。抢先发一个？'}</p>
+                  <p>{t(tab === 'my' ? 'tasks.empty.mine' : 'tasks.empty.browse')}</p>
                   {tab === 'my' && (
-                    <button className="btn btn-primary" onClick={() => setTab('create')}>
-                      <i className="fas fa-plus me-1" />发布悬赏
+                    <button type="button" className="btn btn-primary" onClick={() => setTab('create')}>
+                      <i className="fas fa-plus me-1" aria-hidden="true" />{t('tasks.create.submit')}
                     </button>
                   )}
                 </>
@@ -732,10 +757,10 @@ export default function Tasks() {
             </div>
           ) : (
             <div className="row row-cols-2 row-cols-sm-3 row-cols-lg-4 row-cols-xl-5 g-2">
-              {activeTasks.map(t => (
-                <div className="col" key={t.id}>
+              {activeTasks.map(task => (
+                <div className="col" key={task.id}>
                   <TaskCard
-                    task={t}
+                    task={task}
                     currentUser={user.username}
                     onEdit={setEditTask}
                     onDelete={handleDelete}

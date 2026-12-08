@@ -187,6 +187,86 @@ const en = {
       "signInPost": "Sign in to post"
     }
   },
+  "tasks": {
+    "tabs": {
+      "browse": "Browse Tasks",
+      "mine": "My Tasks",
+      "post": "Post Task"
+    },
+    "category": {
+      "grocery": "Grocery run",
+      "airport": "Airport ride",
+      "delivery": "Errand / pickup",
+      "pet": "Dog walking / pets",
+      "moving": "Moving help",
+      "tech_support": "Tech support",
+      "tutoring": "Tutoring",
+      "other": "Other"
+    },
+    "status": {
+      "open": "Open",
+      "in_progress": "In progress",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "searchPlaceholder": "Search tasks…",
+    "searchLabel": "Search tasks",
+    "clearSearch": "Clear search",
+    "filter": {
+      "category": "Category",
+      "all": "All"
+    },
+    "card": {
+      "due": "Due {date}",
+      "start": "Start",
+      "complete": "Complete",
+      "closed": "Closed",
+      "editAria": "Edit task: {title}",
+      "deleteAria": "Delete task: {title}"
+    },
+    "edit": {
+      "title": "Edit Task"
+    },
+    "create": {
+      "title": "Post a bounty",
+      "posting": "Posting…",
+      "submit": "Post bounty"
+    },
+    "form": {
+      "title": "Title",
+      "titlePlaceholder": "e.g. Grab some fruit for me at Costco tomorrow morning",
+      "description": "Description",
+      "descPlaceholder": "What needs doing, any requirements…",
+      "category": "Category",
+      "categoryPick": "Task category",
+      "bounty": "Bounty ($)",
+      "location": "Location",
+      "locationPlaceholder": "e.g. Delmar Loop",
+      "dueDate": "Due date",
+      "errTitle": "Give the task a title.",
+      "errDescription": "Describe the task.",
+      "errBounty": "Enter a valid bounty.",
+      "confirmFree": "The bounty is $0. Post it as a free task?"
+    },
+    "confirm": {
+      "complete": "Mark this task as completed? The bounty counts as paid.",
+      "delete": "Delete this task?"
+    },
+    "toast": {
+      "posted": "Bounty posted! 🎉",
+      "postFailed": "Could not post the task.",
+      "updated": "Task updated.",
+      "statusUpdated": "Status updated.",
+      "completed": "Task completed! ✅",
+      "deleted": "Task deleted."
+    },
+    "empty": {
+      "noMatches": "No tasks match your search.",
+      "clearFilters": "Clear filters",
+      "mine": "You haven't posted any tasks yet.",
+      "browse": "No tasks yet. Be the first to post one?"
+    }
+  },
   "sublets": {
     "title": "Sublets",
     "subtitle": "Short-term sublets: apartment, rent, dates, layout, area, furnishing and a description.",

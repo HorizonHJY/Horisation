@@ -185,6 +185,7 @@ const LINTED_FILES = [
   // Community pages.
   'pages/Sublets.jsx',
   'pages/Fx.jsx',
+  'pages/Tasks.jsx',
 ]
 const USER_FACING_ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'label']
 
@@ -437,6 +438,23 @@ test('FX: direction and method codes resolve in both languages; dates go through
   const src = readFileSync(resolve(SRC_DIR, 'pages/Fx.jsx'), 'utf8')
   assert.ok(!src.includes("toLocaleString('zh-CN'"), 'FX timestamps use the language formatter')
   assert.ok(!src.includes('fmtWhen'), 'The fixed-locale time helper is gone')
+})
+
+test('Tasks: category and status codes resolve in both languages; dates go through fmt', () => {
+  for (const slug of ['grocery', 'airport', 'delivery', 'pet', 'moving', 'tech_support', 'tutoring', 'other']) {
+    assert.ok(translate('en', `tasks.category.${slug}`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `tasks.category.${slug}`)))
+  }
+  for (const code of ['open', 'in_progress', 'completed', 'cancelled']) {
+    assert.ok(translate('en', `tasks.status.${code}`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `tasks.status.${code}`)))
+  }
+  const title = 'Costco 代购'
+  assert.equal(translate('en', 'tasks.card.editAria', { title }), `Edit task: ${title}`)
+  assert.ok(translate('zh', 'tasks.card.deleteAria', { title }).includes(title))
+  const src = readFileSync(resolve(SRC_DIR, 'pages/Tasks.jsx'), 'utf8')
+  assert.ok(!src.includes('fmtDateMed'), 'Task dates go through the language formatter')
+  assert.ok(!/label:\s*'/.test(src), 'No inline labels on category/status codes')
 })
 
 test('Market counts pluralize from the raw number while displaying localized numbers', () => {

@@ -188,6 +188,86 @@ const zh = {
       "signInPost": "登录后发布"
     }
   },
+  "tasks": {
+    "tabs": {
+      "browse": "浏览任务",
+      "mine": "我的任务",
+      "post": "发布任务"
+    },
+    "category": {
+      "grocery": "逛超市",
+      "airport": "接送机",
+      "delivery": "跑腿代取",
+      "pet": "遛狗/宠物",
+      "moving": "搬家搬运",
+      "tech_support": "技术支援",
+      "tutoring": "辅导/教学",
+      "other": "其他"
+    },
+    "status": {
+      "open": "待接单",
+      "in_progress": "进行中",
+      "completed": "已完成",
+      "cancelled": "已取消"
+    },
+    "searchPlaceholder": "搜索任务…",
+    "searchLabel": "搜索任务",
+    "clearSearch": "清除搜索",
+    "filter": {
+      "category": "分类",
+      "all": "全部"
+    },
+    "card": {
+      "due": "截止 {date}",
+      "start": "开始",
+      "complete": "完成",
+      "closed": "已结束",
+      "editAria": "编辑任务：{title}",
+      "deleteAria": "删除任务：{title}"
+    },
+    "edit": {
+      "title": "编辑任务"
+    },
+    "create": {
+      "title": "发布悬赏",
+      "posting": "发布中…",
+      "submit": "发布悬赏"
+    },
+    "form": {
+      "title": "标题",
+      "titlePlaceholder": "例如：明早去 Costco 帮我带些水果",
+      "description": "描述",
+      "descPlaceholder": "详细说明需要做什么、有什么要求…",
+      "category": "分类",
+      "categoryPick": "任务分类",
+      "bounty": "悬赏金额 ($)",
+      "location": "地点",
+      "locationPlaceholder": "例如 Delmar Loop",
+      "dueDate": "截止日期",
+      "errTitle": "请填写标题。",
+      "errDescription": "请填写描述。",
+      "errBounty": "请输入有效的悬赏金额。",
+      "confirmFree": "悬赏金额为 $0？确定要发布免费任务吗？"
+    },
+    "confirm": {
+      "complete": "确认此任务已完成？（悬赏将被视为已支付）",
+      "delete": "确定删除此任务？"
+    },
+    "toast": {
+      "posted": "悬赏发布成功！🎉",
+      "postFailed": "发布失败。",
+      "updated": "任务已更新。",
+      "statusUpdated": "状态已更新。",
+      "completed": "任务已完成！✅",
+      "deleted": "任务已删除。"
+    },
+    "empty": {
+      "noMatches": "没有找到匹配的任务。",
+      "clearFilters": "清除筛选",
+      "mine": "你还没有发布过任务。",
+      "browse": "还没有人发布任务。抢先发一个？"
+    }
+  },
   "sublets": {
     "title": "转租",
     "subtitle": "短期转租：公寓名称、租金、起止日期、房型、区域、家具、描述。",
