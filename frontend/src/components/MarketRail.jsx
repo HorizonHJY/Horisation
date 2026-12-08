@@ -4,10 +4,8 @@ import { api } from '../api'
 import { useI18n } from '../i18n'
 import { RAIL_SLOT_CODES, enumLabel } from '../lib/marketEnums'
 
-const money = (n) => `$${(Number(n) || 0).toFixed(2)}`
-
 export default function MarketRail() {
-  const { t } = useI18n()
+  const { t, fmt } = useI18n()
   const [items, setItems]   = useState(null)   // null = loading, [] = empty, [...] = loaded
   const [seed,  setSeed]    = useState(0)
 
@@ -56,7 +54,7 @@ export default function MarketRail() {
             key={l.id}
             to={`/market/l/${l.id}?from=rail`}
             className="market-rail__card"
-            aria-label={`${l.title} — ${money(l.price)}`}
+            aria-label={`${l.title} — ${fmt.money(l.price)}`}
           >
             <div className="market-rail__thumb">
               <img
@@ -71,7 +69,7 @@ export default function MarketRail() {
               )}
             </div>
             <div className="market-rail__body">
-              <div className="market-rail__price tnum">{money(l.price)}</div>
+              <div className="market-rail__price tnum">{fmt.money(l.price)}</div>
               <div className="market-rail__name" title={l.title}>{l.title}</div>
               <div className="market-rail__seller">
                 {l.seller_display || l.seller_username}

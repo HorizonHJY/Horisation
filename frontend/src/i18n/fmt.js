@@ -31,6 +31,16 @@ export function makeFmt(lang) {
       } catch { return String(iso) }
     },
 
+    /** Weekday + month + day without the year ("Mon, Dec 8" / "12月8日周一"). */
+    weekdayDate(iso) {
+      if (!iso) return ''
+      try {
+        return new Intl.DateTimeFormat(locale, {
+          weekday: 'short', month: 'short', day: 'numeric', timeZone: TZ,
+        }).format(new Date(iso))
+      } catch { return String(iso) }
+    },
+
     /** Month, day and 24-hour time without the year ("Dec 8, 15:30"), in the language's own order. */
     dayTime(iso) {
       if (!iso) return ''

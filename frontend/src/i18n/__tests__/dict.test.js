@@ -182,6 +182,10 @@ const LINTED_FILES = [
   // PR-C: whole pages.
   'pages/MarketWanted.jsx',
   'pages/MarketMeetups.jsx',
+  // Home i18n: Home page and its widgets.
+  'pages/Home.jsx',
+  'components/PushPromptBanner.jsx',
+  'components/WeatherCard.jsx',
 ]
 const USER_FACING_ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'label']
 
