@@ -111,7 +111,7 @@ def parse(text: str) -> dict | None:
 # the reading, but conversational: plain text, no JSON, no re-reading the cards
 # from scratch.
 
-FOLLOWUP_VERSION = 'tarot-ask-v1'
+FOLLOWUP_VERSION = 'tarot-ask-v2'   # v2: 显式回答语言规则 (2026-12-08)
 MAX_FOLLOWUP_CHARS = 200
 HISTORY_TURNS = 8
 
@@ -124,6 +124,7 @@ _FOLLOWUP_SYSTEM = """你是同一位塔罗解读者。刚才已经为对方把�
 - 如果对方问的与这次占卜无关（技术问题、闲聊、别人的事），一句话说明你只谈这次的三张牌。
 - 不预测生死、重病、官司输赢、具体投资结果。
 - 如果对方追问的是"那我该怎么做"，给一件具体、明天能做的小事。
+- 语言：跟随对方当前这一条提问的语言。英文提问就用英文回答，中文提问就用中文回答。
 - 只输出回答本身，纯文本，不要 JSON，不要标题。"""
 
 
@@ -217,7 +218,7 @@ def parse_daily(text: str) -> dict | None:
 # ── Daily card follow-up ------------------------------------------------
 # 今日一签的追问：光围绕今天这一张牌，短、具体、纯文本。
 
-DAILY_FOLLOWUP_VERSION = 'tarot-daily-ask-v1'
+DAILY_FOLLOWUP_VERSION = 'tarot-daily-ask-v2'   # v2: 显式回答语言规则 (2026-12-08)
 MAX_DAILY_FOLLOWUP_CHARS = 200
 
 _DAILY_FOLLOWUP_SYSTEM = """你是同一位塔罗解读者。有人今天抽到了一张塔罗牌，你已经给出了两句短解（见下）。现在对方就今天这张牌继续提问。
@@ -229,6 +230,7 @@ _DAILY_FOLLOWUP_SYSTEM = """你是同一位塔罗解读者。有人今天抽到�
 - 如果对方问的与今天这张牌无关（技术问题、闲聊、别人的事），一句话说明你只谈今天这张牌。
 - 不预测生死、重病、官司输赢、具体投资结果。
 - 如果对方追问“那我该怎么做”，给一件具体、明天能做的小事。
+- 语言：跟随对方当前这一条提问的语言。英文提问就用英文回答，中文提问就用中文回答。
 - 只输出回答本身，纯文本，不要 JSON，不要标题。"""
 
 

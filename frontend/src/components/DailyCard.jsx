@@ -28,6 +28,10 @@ export default function DailyCard() {
   const [turns, setTurns] = useState([])
   const [remaining, setRemaining] = useState(DAILY_FOLLOWUP_LIMIT)
   const [turnsLoaded, setTurnsLoaded] = useState(false)
+  // Always start collapsed — the follow-up block was dominating the card;
+  // Horizon wants the daily reading to breathe and the chat to be opt-in on
+  // every page load.
+  const [chatOpen, setChatOpen] = useState(false)
   const timers = useRef({})
   const chatBusy = turns.some(t => t.state === 'pending')
 
@@ -216,11 +220,31 @@ export default function DailyCard() {
 
         {streak && <StreakRow streak={streak} t={t} />}
 
-        {/* Inline follow-up chat. Reuses ReadingChat so the Enter-to-send,
-            IME-safe submit and send-button behaviour match the rest of the
-            readers. Starters are translated strings; the reader may edit
-            before sending. */}
-        <div className="daily-chat" style={{ marginTop: 14 }}>
+        {/* Inline follow-up chat, collapsed by default. The disclosure row
+            shows title + remaining count; the ReadingChat (starter chips,
+            input, messages) only renders once the reader opens it, so the
+            daily card is compact on the home feed. */}
+        <DailyChatDisclosure
+          open={chatOpen}
+          // Block the collapse while a question is still being answered so
+          // the pending state stays visible and the reader is not left
+          // wondering whether the reply is lost.
+          busy={chatBusy}
+          onToggle={() => {
+            if (chatOpen && chatBusy) return
+            setChatOpen(v => !v)
+          }}
+          label={t('tarot.daily.chatCollapsedLabel')}
+          countLine={exhausted
+            ? t('tarot.daily.chatCollapsedExhausted')
+            : t('tarot.daily.chatCollapsedCount', {
+                remaining: Math.max(0, remaining),
+                limit: DAILY_FOLLOWUP_LIMIT,
+              })}
+          toggleAria={chatOpen
+            ? t('tarot.daily.chatToggleCollapse')
+            : t('tarot.daily.chatToggleExpand')}
+        >
           <ReadingChat
             inline
             title={t('tarot.daily.chatTitle')}
@@ -232,8 +256,72 @@ export default function DailyCard() {
             placeholder={exhausted ? t('tarot.daily.placeholderExhausted') : t('tarot.daily.placeholder')}
             footnote={limitLine}
           />
-        </div>
+        </DailyChatDisclosure>
       </div>
+    </div>
+  )
+}
+
+
+/** The compact disclosure row shown under the card. The ReadingChat body
+ *  is only mounted when `open` is true, so starter chips, messages and the
+ *  textarea stay out of the DOM until the reader asks for them. */
+function DailyChatDisclosure({ open, onToggle, label, countLine, toggleAria, busy = false, children }) {
+  const panelId = 'daily-chat-panel'
+  const locked = open && busy
+  return (
+    <div className="daily-chat" style={{ marginTop: 14 }}>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={toggleAria}
+        aria-disabled={locked || undefined}
+        style={{
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          padding: '10px 12px',
+          background: 'var(--bg-subtle, rgba(139,95,191,0.06))',
+          border: '1px solid var(--border-soft)',
+          borderRadius: 10,
+          cursor: locked ? 'not-allowed' : 'pointer',
+          color: 'var(--text-primary)',
+          textAlign: 'left',
+          fontFamily: "'Noto Serif SC', serif",
+          opacity: locked ? 0.75 : 1,
+        }}
+      >
+        <i
+          className="fas fa-comment-dots"
+          aria-hidden="true"
+          style={{ color: '#8b5fbf', fontSize: '.9rem' }}
+        />
+        <span style={{ fontWeight: 600, fontSize: '.92rem', flex: '1 1 auto', minWidth: 0 }}>
+          {label}
+        </span>
+        <span
+          style={{
+            fontSize: '.78rem',
+            color: 'var(--text-muted)',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {countLine}
+        </span>
+        <i
+          className={open ? 'fas fa-chevron-up' : 'fas fa-chevron-down'}
+          aria-hidden="true"
+          style={{ color: 'var(--text-muted)', fontSize: '.78rem' }}
+        />
+      </button>
+      {open && (
+        <div id={panelId} style={{ marginTop: 10 }}>
+          {children}
+        </div>
+      )}
     </div>
   )
 }
