@@ -1,18 +1,40 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { useI18n } from '../i18n'
+import ReadingChat from './ReadingChat'
 
 /**
  * Today's one card — a single card the server picked for this user today,
  * with two short sentences, linking into the full three-card spread.
  *
- * Deliberately quiet on failure: if the request errors (not signed in, API
- * down, AI off), the component renders nothing. The home page should still
- * work without it.
+ * Under the card, an inline follow-up chat: three questions per day, same
+ * screen/quota/background path as the bazi follow-up. The daily card itself
+ * is already gated behind login, so a guest never sees the chat — the whole
+ * card returns null on auth/API/AI failure, and the home page still works.
+ *
+ * All UI copy comes from the i18n dictionary. Card names and the AI reading
+ * body stay in the language the server chose.
  */
+
+const DAILY_FOLLOWUP_LIMIT = 3
+
 export default function DailyCard() {
+  const { t } = useI18n()
   const [state, setState] = useState({ loading: true, daily: null, error: false })
   const [streak, setStreak] = useState(null)   // {streak_days, week} once /api/auth/xp answers
+
+  // Inline follow-up chat state.
+  const [turns, setTurns] = useState([])
+  const [remaining, setRemaining] = useState(DAILY_FOLLOWUP_LIMIT)
+  const [turnsLoaded, setTurnsLoaded] = useState(false)
+  const timers = useRef({})
+  const chatBusy = turns.some(t => t.state === 'pending')
+
+  const starters = useMemo(
+    () => [t('tarot.daily.starter1'), t('tarot.daily.starter2')],
+    [t],
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -31,13 +53,56 @@ export default function DailyCard() {
     return () => { cancelled = true }
   }, [])
 
+  // Poll one pending follow-up until it lands or times out.
+  const watchTurn = useCallback((fid, started = Date.now()) => {
+    clearTimeout(timers.current[fid])
+    timers.current[fid] = setTimeout(async () => {
+      const d = await api.get(`/api/tarot/daily/followups/${fid}`)
+      if (!d || !d.ok) return
+      setTurns(prev => prev.map(t => (t.id === fid ? d.followup : t)))
+      if (d.followup.state === 'pending' && Date.now() - started < 4 * 60 * 1000) watchTurn(fid, started)
+    }, 2500)
+  }, [])
+
+  useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), [])
+
+  // Once the daily card is in hand, pull any follow-ups already asked today.
+  useEffect(() => {
+    if (!state.daily || turnsLoaded) return undefined
+    let alive = true
+    api.get('/api/tarot/daily/followups').then(d => {
+      if (!alive || !d || !d.ok) return
+      setTurns(d.followups || [])
+      setTurnsLoaded(true)
+      if (d.quota) setRemaining(d.quota.remaining ?? Math.max(0, DAILY_FOLLOWUP_LIMIT - (d.followups?.length || 0)))
+      ;(d.followups || []).filter(f => f.state === 'pending').forEach(f => watchTurn(f.id))
+    })
+    return () => { alive = false }
+  }, [state.daily, turnsLoaded, watchTurn])
+
+  const sendQuestion = async (question) => {
+    const d = await api.post('/api/tarot/daily/ask', { question })
+    if (!d.ok) {
+      if (d.quota) setRemaining(d.quota.remaining ?? 0)
+      throw new Error(d.error || t('tarot.daily.sendError'))
+    }
+    setTurns(prev => [...prev, d.followup])
+    if (d.quota) setRemaining(d.quota.remaining ?? Math.max(0, remaining - 1))
+    if (d.followup.state === 'pending') watchTurn(d.followup.id)
+  }
+
   if (state.error) return null                    // never block the home page
   if (state.loading) return <DailyCardSkeleton />
   if (!state.daily) return null
 
   const { card, upright, text } = state.daily
   const nameZh = card.name_zh || ''
-  const orient = upright ? '正位' : '逆位'
+  const orient = upright ? t('tarot.daily.upright') : t('tarot.daily.reversed')
+
+  const exhausted = remaining <= 0 && !chatBusy
+  const limitLine = exhausted
+    ? t('tarot.daily.exhausted')
+    : t('tarot.daily.remaining', { remaining: Math.max(0, remaining), limit: DAILY_FOLLOWUP_LIMIT })
 
   return (
     <div
@@ -62,14 +127,14 @@ export default function DailyCard() {
             letterSpacing: '.02em',
             color: 'var(--text-primary)',
           }}>
-            Today's Card
+            {t('tarot.daily.titleEn')}
           </span>
           <span style={{
             fontFamily: "'Noto Serif SC', serif",
             fontStyle: 'italic',
             fontSize: '.82rem',
           }}>
-            今日一签
+            {t('tarot.daily.titleZh')}
           </span>
         </div>
 
@@ -143,30 +208,51 @@ export default function DailyCard() {
                   fontWeight: 500,
                 }}
               >
-                体验完整功能 →
+                {t('tarot.daily.fullCta')}
               </Link>
             </div>
           </div>
         </div>
 
-        {streak && <StreakRow streak={streak} />}
+        {streak && <StreakRow streak={streak} t={t} />}
+
+        {/* Inline follow-up chat. Reuses ReadingChat so the Enter-to-send,
+            IME-safe submit and send-button behaviour match the rest of the
+            readers. Starters are translated strings; the reader may edit
+            before sending. */}
+        <div className="daily-chat" style={{ marginTop: 14 }}>
+          <ReadingChat
+            inline
+            title={t('tarot.daily.chatTitle')}
+            subtitle={t('tarot.daily.chatSubtitle')}
+            turns={turns}
+            onSend={sendQuestion}
+            busy={chatBusy || exhausted}
+            starterQuestions={exhausted ? [] : starters}
+            placeholder={exhausted ? t('tarot.daily.placeholderExhausted') : t('tarot.daily.placeholder')}
+            footnote={limitLine}
+          />
+        </div>
       </div>
     </div>
   )
 }
 
 
-/** 🔥 连续 N 天 + the last seven days as dots (today rightmost). A person
- *  with no streak gets an invitation instead of a zero. */
-function StreakRow({ streak }) {
+/** N-day drawing streak + the last seven days as dots (today rightmost).
+ *  Someone with no streak gets an invitation instead of a zero. */
+function StreakRow({ streak, t }) {
   const days = streak.streak_days || 0
   const week = streak.week || []
   const last = week.length - 1
+  const aria = days > 0
+    ? t('tarot.daily.streakAria', { days })
+    : t('tarot.daily.streakAriaEmpty')
   return (
-    <div className="xp-streak" aria-label={days > 0 ? `连续签到 ${days} 天` : '还没有连续记录'}>
+    <div className="xp-streak" aria-label={aria}>
       {days > 0
-        ? <span className="xp-streak__label">🔥 连续 {days} 天</span>
-        : <span>今天抽一张，开始记录</span>}
+        ? <span className="xp-streak__label">{t('tarot.daily.streakLabel', { days })}</span>
+        : <span>{t('tarot.daily.streakEmpty')}</span>}
       <span className="xp-streak__dots" aria-hidden="true">
         {week.map((d, i) => (
           <span

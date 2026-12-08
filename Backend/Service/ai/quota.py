@@ -52,6 +52,13 @@ LIMITS: dict[str, dict[str, int | None]] = {
         'admin':   None,
         'horizon': None,
     },
+    # Three follow-up questions on today's card. Enough for a conversation,
+    # too few to turn the home page into a free-form chat window.
+    'tarot_daily_ask': {
+        '*':       3,
+        'admin':   None,
+        'horizon': None,
+    },
 }
 
 # feature → ok calls per site per rolling 24h. The safety net, not a product
@@ -64,6 +71,7 @@ GLOBAL_DAILY_CAP: dict[str, int] = {
     'bazi_compat_ask': 300,
     'listing_autofill': 200,
     'tarot_daily': 500,
+    'tarot_daily_ask': 500,
 }
 
 

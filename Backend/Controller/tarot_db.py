@@ -322,3 +322,111 @@ def set_daily(username: str, day: str, *, card_id: str, card_name: str,
         s.refresh(r)
         s.expunge(r)
         return r
+
+
+# ── Daily card follow-up questions ───────────────────────────────────────────
+# A daily card is one small thing; a question about it is another. One row per
+# question, scoped to the business day so the per-day limit is a cheap COUNT.
+
+class TarotDailyFollowup(Base):
+    __tablename__ = 'tarot_daily_followups'
+    id             = Column(String(36), primary_key=True)
+    username       = Column(String(64), nullable=False)
+    day            = Column(String(10), nullable=False)      # YYYY-MM-DD, America/Chicago
+    question       = Column(Text, nullable=False)
+    status         = Column(String(16), nullable=True)       # NULL | 'pending' | 'error'
+    started_at     = Column(DateTime, nullable=True)
+    error_json     = Column(Text, nullable=True)
+    answer         = Column(Text, nullable=True)
+    model          = Column(String(80), nullable=True)
+    prompt_version = Column(String(40), nullable=True)
+    created_at     = Column(DateTime, default=_utcnow)
+    answered_at    = Column(DateTime, nullable=True)
+
+    __table_args__ = (Index('idx_tarot_daily_fu_user_day', 'username', 'day', 'created_at'),)
+
+    def to_dict(self) -> dict:
+        return {
+            'id': self.id,
+            'question': self.question,
+            'answer': self.answer,
+            'state': _state(self),
+            'error': json.loads(self.error_json) if self.status == 'error' and self.error_json else None,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'day': self.day,
+        }
+
+
+def list_daily_followups(username: str, day: str) -> list[TarotDailyFollowup]:
+    with Session() as s:
+        rows = (s.query(TarotDailyFollowup)
+                 .filter(TarotDailyFollowup.username == username, TarotDailyFollowup.day == day)
+                 .order_by(TarotDailyFollowup.created_at).all())
+        for r in rows:
+            s.expunge(r)
+        return rows
+
+
+def count_daily_followups(username: str, day: str) -> int:
+    with Session() as s:
+        return (s.query(TarotDailyFollowup)
+                 .filter(TarotDailyFollowup.username == username, TarotDailyFollowup.day == day)
+                 .count())
+
+
+def ask_daily(username: str, day: str, question: str) -> TarotDailyFollowup:
+    fid = uuid.uuid4().hex
+    with Session() as s:
+        f = TarotDailyFollowup(id=fid, username=username, day=day, question=question,
+                               status='pending', started_at=_utcnow())
+        s.add(f)
+        s.commit()
+        s.refresh(f)
+        s.expunge(f)
+        return f
+
+
+def ask_daily_screened(username: str, day: str, question: str, reply: str, *, kind: str) -> TarotDailyFollowup:
+    """A question answered by the scope screen, not the model — recorded all
+    the same so the data shows what people ask on the daily card."""
+    now = _utcnow()
+    with Session() as s:
+        f = TarotDailyFollowup(id=uuid.uuid4().hex, username=username, day=day, question=question,
+                               answer=reply, model=f'screen:{kind}', started_at=now, answered_at=now)
+        s.add(f)
+        s.commit()
+        s.refresh(f)
+        s.expunge(f)
+        return f
+
+
+def get_daily_followup(fid: str, username: str) -> TarotDailyFollowup | None:
+    with Session() as s:
+        f = s.get(TarotDailyFollowup, fid)
+        if f is None or f.username != username:
+            return None
+        s.expunge(f)
+        return f
+
+
+def answer_daily(fid: str, *, text_: str, model: str, prompt_version: str) -> None:
+    with Session() as s:
+        f = s.get(TarotDailyFollowup, fid)
+        if f is None:
+            return
+        f.status = None
+        f.answer = text_
+        f.model = model
+        f.prompt_version = prompt_version
+        f.answered_at = _utcnow()
+        s.commit()
+
+
+def fail_daily_followup(fid: str, error: dict) -> None:
+    with Session() as s:
+        f = s.get(TarotDailyFollowup, fid)
+        if f is None:
+            return
+        f.status = 'error'
+        f.error_json = json.dumps(error, ensure_ascii=False)
+        s.commit()

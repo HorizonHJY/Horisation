@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { isImeEnter } from '../lib/enterSubmit'
+import { useI18n } from '../i18n'
 
 /**
  * The questions, kept off the reading.
@@ -17,10 +18,13 @@ import { isImeEnter } from '../lib/enterSubmit'
 const MAX_Q = 300
 
 export default function ReadingChat({
-  open, onClose, title = '追问', subtitle, turns = [],
-  onSend, busy = false, placeholder = '接着问…', footnote,
+  open, onClose, title, subtitle, turns = [],
+  onSend, busy = false, placeholder, footnote,
   inline = false, starterQuestions = [],
 }) {
+  const { t } = useI18n()
+  const resolvedTitle = title ?? t('readingChat.defaultTitle')
+  const resolvedPlaceholder = placeholder ?? t('readingChat.defaultPlaceholder')
   const [q, setQ] = useState('')
   const [err, setErr] = useState('')
   const sending = useRef(false)
@@ -66,7 +70,7 @@ export default function ReadingChat({
       await onSend(question)
       setQ('')
     } catch (e2) {
-      setErr(e2?.message || '没有发出去，再试一次。')
+      setErr(e2?.message || t('readingChat.sendError'))
     } finally {
       sending.current = false
     }
@@ -77,23 +81,21 @@ export default function ReadingChat({
       <div className="rc__list" ref={listRef} aria-live="polite">
         {turns.length === 0 && (
           <p className="rc__empty">
-            {inline
-              ? '还没有追问。想到什么直接问，回答会参考你标的「准 / 不准」。'
-              : '想问什么都可以。回答会参考你标的「准 / 不准」。'}
+            {inline ? t('readingChat.emptyInline') : t('readingChat.emptyDrawer')}
           </p>
         )}
-        {turns.map(t => (
-          <div className="rc__turn" key={t.id}>
-            <p className="rc__q">{t.question}</p>
-            {t.state === 'done' && <p className="rc__a">{t.answer}</p>}
-            {t.state === 'pending' && (
+        {turns.map(turn => (
+          <div className="rc__turn" key={turn.id}>
+            <p className="rc__q">{turn.question}</p>
+            {turn.state === 'done' && <p className="rc__a">{turn.answer}</p>}
+            {turn.state === 'pending' && (
               <p className="rc__a rc__a--wait">
                 <span className="rc__dots" aria-hidden="true"><i /><i /><i /></span>
-                正在看…
+                {t('readingChat.loading')}
               </p>
             )}
-            {t.state === 'error' && (
-              <p className="rc__a rc__a--err">{t.error?.error || '没有答上来，换个说法再问一次。'}</p>
+            {turn.state === 'error' && (
+              <p className="rc__a rc__a--err">{turn.error?.error || t('readingChat.answerError')}</p>
             )}
           </div>
         ))}
@@ -101,7 +103,7 @@ export default function ReadingChat({
 
       <form className="rc__form" onSubmit={send}>
         {starterQuestions.length > 0 && (
-          <div className="rc__starters" aria-label="起手问题">
+          <div className="rc__starters" aria-label={t('readingChat.startersAria')}>
             {starterQuestions.map((s, i) => (
               <button
                 key={i}
@@ -125,15 +127,15 @@ export default function ReadingChat({
           maxLength={MAX_Q}
           value={q}
           onChange={e => setQ(e.target.value)}
-          placeholder={placeholder}
-          aria-label="你的问题"
+          placeholder={resolvedPlaceholder}
+          aria-label={t('readingChat.inputAria')}
           disabled={busy}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !isImeEnter(e)) send(e) }}
         />
         <div className="rc__row">
           <span className="rc__hint">{q.length}/{MAX_Q}</span>
           <button type="submit" className="rc__send" disabled={busy || !q.trim()}>
-            {busy ? '作答中…' : '发送'}
+            {busy ? t('readingChat.sendingLabel') : t('readingChat.send')}
           </button>
         </div>
         {err && <p className="rc__a--err" role="alert">{err}</p>}
@@ -144,7 +146,7 @@ export default function ReadingChat({
 
   if (inline) {
     return (
-      <section className="rc rc--inline" aria-label={title}>
+      <section className="rc rc--inline" aria-label={resolvedTitle}>
         {(title || subtitle) && (
           <header className="rc__head rc__head--inline">
             <div>
@@ -159,15 +161,15 @@ export default function ReadingChat({
   }
 
   return (
-    <div className="rc" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" className="rc__scrim" aria-label="关闭" onClick={onClose} />
+    <div className="rc" role="dialog" aria-modal="true" aria-label={resolvedTitle}>
+      <button type="button" className="rc__scrim" aria-label={t('readingChat.closeAria')} onClick={onClose} />
       <section className="rc__panel">
         <header className="rc__head">
           <div>
-            <h2 className="rc__title">{title}</h2>
+            <h2 className="rc__title">{resolvedTitle}</h2>
             {subtitle && <p className="rc__subtitle">{subtitle}</p>}
           </div>
-          <button type="button" className="rc__close" onClick={onClose} aria-label="关闭">
+          <button type="button" className="rc__close" onClick={onClose} aria-label={t('readingChat.closeAria')}>
             <i className="fas fa-xmark" aria-hidden="true" />
           </button>
         </header>

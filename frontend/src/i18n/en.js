@@ -532,6 +532,42 @@ const en = {
       "browse": "Nothing up for grabs right now."
     }
   },
+  "readingChat": {
+    "defaultTitle": "Follow-up",
+    "defaultPlaceholder": "Keep asking…",
+    "sendError": "Could not send. Please try again.",
+    "emptyInline": "No follow-ups yet. Ask anything; answers use the Match / Miss tags you leave.",
+    "emptyDrawer": "Ask anything. Answers use the Match / Miss tags you leave.",
+    "loading": "Reading…",
+    "sendingLabel": "Sending…",
+    "send": "Send",
+    "answerError": "Could not get an answer. Please rephrase and try again.",
+    "startersAria": "Starter questions",
+    "inputAria": "Your question",
+    "closeAria": "Close"
+  },
+  "tarot": {
+    "daily": {
+      "titleEn": "Today's Card",
+      "titleZh": "Today's Card",
+      "upright": "Upright",
+      "reversed": "Reversed",
+      "fullCta": "Open the full reader →",
+      "streakLabel": "🔥 {days}-day streak",
+      "streakEmpty": "Draw one today to start a streak",
+      "streakAria": "{days}-day drawing streak",
+      "streakAriaEmpty": "No drawing streak yet",
+      "chatTitle": "Ask about today's card",
+      "chatSubtitle": "Keep it about this card (3 per day)",
+      "placeholder": "Ask about today's card…",
+      "placeholderExhausted": "You've used today's 3 questions. Come back tomorrow.",
+      "remaining": "{remaining} of {limit} questions left today.",
+      "exhausted": "You've used all 3 follow-ups for today. Come back tomorrow.",
+      "sendError": "Could not send. Please try again.",
+      "starter1": "What is this card reminding me of today?",
+      "starter2": "Should I take the lead or wait today?"
+    }
+  },
   "profile": {
     "listings": "Listings",
     "sold": "Sold",

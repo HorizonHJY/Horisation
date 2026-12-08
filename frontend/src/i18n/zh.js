@@ -513,6 +513,42 @@ const zh = {
       "browse": "暂时没有在售商品。"
     }
   },
+  "readingChat": {
+    "defaultTitle": "追问",
+    "defaultPlaceholder": "接着问…",
+    "sendError": "没有发出去，再试一次。",
+    "emptyInline": "还没有追问。想到什么直接问，回答会参考你标的「准 / 不准」。",
+    "emptyDrawer": "想问什么都可以。回答会参考你标的「准 / 不准」。",
+    "loading": "正在看…",
+    "sendingLabel": "作答中…",
+    "send": "发送",
+    "answerError": "没有答上来，换个说法再问一次。",
+    "startersAria": "起手问题",
+    "inputAria": "你的问题",
+    "closeAria": "关闭"
+  },
+  "tarot": {
+    "daily": {
+      "titleEn": "Today's Card",
+      "titleZh": "今日一签",
+      "upright": "正位",
+      "reversed": "逆位",
+      "fullCta": "体验完整功能 →",
+      "streakLabel": "🔥 连续 {days} 天",
+      "streakEmpty": "今天抽一张，开始记录",
+      "streakAria": "连续签到 {days} 天",
+      "streakAriaEmpty": "还没有连续记录",
+      "chatTitle": "追问今日一签",
+      "chatSubtitle": "就今天这张牌继续问（每天 3 条）",
+      "placeholder": "接着问今天这张牌…",
+      "placeholderExhausted": "今天的追问已用完，明天再来",
+      "remaining": "今天还可以追问 {remaining} 次 / 共 {limit} 次。",
+      "exhausted": "今天的 3 次追问已用完，明天再来。",
+      "sendError": "没有发出去，再试一次。",
+      "starter1": "这张牌今天在提醒我什么？",
+      "starter2": "今天该主动还是等？"
+    }
+  },
   "profile": {
     "listings": "在售商品",
     "sold": "已售出",
