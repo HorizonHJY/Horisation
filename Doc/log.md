@@ -2651,3 +2651,10 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - DailyCard 与 ReadingChat 的 UI 文案全部迁到 en/zh key；CJK 预算 DailyCard 7、ReadingChat 0，未上调。
 - 验证：后端 11 项新测试（auth、3/天、day 作用域、跨用户、screen 计数、校验）、前端 46 项、build 通过；390/1440 中英截图；独立 Sonnet 审查 PASS。
 - P2 记录：3/天 count+insert 非原子，极端并发下可能多 1 条；后续用事务/序列约束收口。
+
+## 2026-12-08 塔罗回答跟随提问语言，追问默认收起
+- 新增 `scope.md` 的「语言」节，并由 `scope.prompt_block()` 注入到塔罗/八字的四类提示词；三张牌追问和今日一签追问的 system prompt 也加了显式规则：英文提问用英文回答，中文提问用中文回答；无问题时中文。
+- 追问 prompt 版本升至 v2；语言规则测试 6 项通过。
+- Home 今日一签的追问区改为默认收起：一行 disclosure（标题 + 剩余次数 + aria-expanded），只有展开才挂载 ReadingChat；忙碌时不可收起，保留配额/游客/轮询行为。
+- DailyCard 新增 en/zh key，CJK 预算未上调；前端 46 项、build 通过；独立 Sonnet 审查 PASS。
+- P2 记录：`panelId` 目前是固定字符串，同页多实例会有重复 id，后续改 `useId()`。
