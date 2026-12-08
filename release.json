@@ -1,8 +1,8 @@
 {
-  "version": "1.0.10",
-  "display": "1.0.10",
-  "git_sha": "9ce1b8d",
-  "released_at": "2026-12-08T22:15:26Z",
-  "summary_zh": "首页、Groups v2、Market/Wanted 筛选、塔罗与 MBTI 等页面完成双语整合，筛选抽屉与 chip 在 390/1440 两端统一。",
-  "summary_en": "Full bilingual pass across Home, Groups v2, Market/Wanted filters, tarot and MBTI; one unified filter sheet with chips works cleanly at 390 and 1440."
+  "version": "1.0.11",
+  "display": "1.0.11",
+  "git_sha": "f972086",
+  "released_at": "2026-12-08T22:55:10Z",
+  "summary_zh": "转租区升级为房源：支持租客转租与房东直租，新增类型筛选、长期出租和可选租期。",
+  "summary_en": "Housing feed now supports tenant sublets and landlord direct rentals, with type filters, long-term listings and an optional lease term."
 }
