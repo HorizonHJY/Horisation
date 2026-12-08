@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../App'
+import { useI18n } from '../i18n/index.jsx'
+import { summaryOf, dateOf, sortReleasesDesc } from '../lib/release.js'
 import { api } from '../api'
 
 // Predefined icon options for category picker
@@ -335,7 +337,128 @@ export default function SystemManagement() {
           <DatabaseSection />
         </div>
       </div>
+
+      {/* ── Version history ── */}
+      <div className="card shadow-sm mt-4" data-testid="version-section">
+        <div className="card-header py-2">
+          <SystemVersionHeading />
+        </div>
+        <div className="card-body">
+          <ReleasesSection />
+        </div>
+      </div>
     </div>
+  )
+}
+
+function SystemVersionHeading() {
+  const { t } = useI18n()
+  return (
+    <span className="fw-semibold">
+      <i className="fas fa-code-branch me-2 text-primary" />
+      <span>{t('system.version.heading')}</span>
+    </span>
+  )
+}
+
+function ReleasesSection() {
+  const { lang, t } = useI18n()
+  const [current, setCurrent]   = useState(null)
+  const [history, setHistory]   = useState([])
+  const [loading, setLoading]   = useState(true)
+  const [error, setError]       = useState(null)
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      setLoading(true); setError(null)
+      try {
+        const [cur, hist] = await Promise.all([
+          api.get('/api/version'),
+          api.get('/api/version/history?limit=50'),
+        ])
+        if (cancelled) return
+        if (cur?.ok) setCurrent(cur.release)
+        if (hist?.ok) setHistory(sortReleasesDesc(hist.releases || []))
+        if (!cur?.ok || !hist?.ok) setError(hist?.error || cur?.error || t('system.version.loadError'))
+      } catch (e) {
+        if (!cancelled) setError(t('system.version.loadError'))
+      }
+      if (!cancelled) setLoading(false)
+    }
+    load()
+    return () => { cancelled = true }
+  }, [])
+
+  if (loading) {
+    return (
+      <div className="text-muted small" data-testid="version-loading">
+        <span className="spinner-border spinner-border-sm me-1" />
+        {t('system.version.loading')}
+      </div>
+    )
+  }
+  if (error) {
+    return (
+      <div className="text-muted small" data-testid="version-error">
+        <i className="fas fa-exclamation-triangle text-warning me-1" />
+        {error}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <div className="mb-3" data-testid="version-current">
+        <div className="small text-muted mb-1">
+          {t('system.version.current')}
+        </div>
+        {current ? (
+          <div className="d-flex flex-wrap align-items-baseline gap-2">
+            <span className="fs-5 fw-bold" data-testid="version-current-value">
+              v{current.version}
+            </span>
+            <span className="small text-muted">
+              {dateOf(current.released_at)}
+            </span>
+            {current.git_sha ? (
+              <code className="small text-muted">#{current.git_sha}</code>
+            ) : null}
+          </div>
+        ) : (
+          <div className="text-muted small">—</div>
+        )}
+        {current && summaryOf(current, lang) ? (
+          <div className="mt-1 small">{summaryOf(current, lang)}</div>
+        ) : null}
+      </div>
+
+      <div className="small text-muted mb-2">
+        {t('system.version.history')}
+      </div>
+      {history.length === 0 ? (
+        <div className="text-muted small" data-testid="version-empty">
+          {t('system.version.empty')}
+        </div>
+      ) : (
+        <ul className="list-unstyled mb-0" data-testid="version-history">
+          {history.map(r => (
+            <li key={r.version} className="py-2 border-top">
+              <div className="d-flex flex-wrap align-items-baseline gap-2">
+                <span className="fw-semibold font-monospace">v{r.version}</span>
+                <span className="small text-muted">{dateOf(r.released_at)}</span>
+                {r.git_sha ? (
+                  <code className="small text-muted">#{r.git_sha}</code>
+                ) : null}
+              </div>
+              {summaryOf(r, lang) ? (
+                <div className="small mt-1">{summaryOf(r, lang)}</div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   )
 }
 

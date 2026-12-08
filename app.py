@@ -93,6 +93,9 @@ from Backend.Controller.uc_controller import uc_bp
 from Backend.Controller.push_controller import push_bp, init_push_db
 init_push_db()
 
+from Backend.Controller.release_db import init_release_db
+init_release_db()
+
 # Paths
 BASE_DIR   = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, 'frontend', 'dist')
@@ -151,6 +154,9 @@ app.register_blueprint(pet_bp)
 app.register_blueprint(tod_bp)
 app.register_blueprint(uc_bp)
 app.register_blueprint(push_bp)
+
+from Backend.Controller.release_controller import release_bp
+app.register_blueprint(release_bp)
 
 # Import user manager for session validation
 from Backend.Controller.user_manager import user_manager

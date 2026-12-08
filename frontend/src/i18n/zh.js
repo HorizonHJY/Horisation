@@ -871,6 +871,16 @@ const zh = {
     "later": "稍后",
     "permissionDenied": "已拒绝通知权限。想开启请到浏览器设置里允许，或从 Profile 页重试。"
   },
+  "system": {
+    "version": {
+      "heading": "版本",
+      "current": "当前版本",
+      "history": "历史版本",
+      "loading": "正在加载版本历史…",
+      "empty": "暂无发布记录。",
+      "loadError": "版本历史加载失败。"
+    }
+  },
   "common": {
     "close": "关闭",
     "cancel": "取消",

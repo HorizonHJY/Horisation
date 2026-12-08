@@ -53,6 +53,18 @@ echo "[5/5] Restarting service..."
 sudo systemctl restart "$SERVICE"
 sleep 2
 sudo systemctl status "$SERVICE" --no-pager -l
+
+# Record this release in app_releases only after systemctl reports active.
+# A failed restart exits before this line thanks to `set -e` on systemctl
+# status, so a row in the table always matches a service that came up.
+if sudo systemctl is-active --quiet "$SERVICE"; then
+  echo "      Recording release in app_releases..."
+  "$VENV/bin/python" "$PROJECT_DIR/scripts/record_release.py" || \
+    echo "      WARNING: record_release.py failed; version history not updated."
+else
+  echo "      Service not active; skipping release recording."
+fi
+
 echo "=============================="
 echo " Deploy complete!"
 echo "=============================="
