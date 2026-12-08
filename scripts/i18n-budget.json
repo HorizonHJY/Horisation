@@ -10,7 +10,7 @@
     "components/ProfileListingDetail.jsx": 1,
     "components/ProfileListings.jsx": 1,
     "components/PushPromptBanner.jsx": 4,
-    "components/ReadingChat.jsx": 12,
+    "components/ReadingChat.jsx": 0,
     "components/ReadingFeedback.jsx": 14,
     "components/SettlementList.jsx": 26,
     "components/TarotReading.jsx": 19,

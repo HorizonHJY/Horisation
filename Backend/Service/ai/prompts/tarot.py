@@ -212,3 +212,60 @@ def parse_daily(text: str) -> dict | None:
     if not isinstance(t, str) or not t.strip():
         return None
     return {'text': t.strip()}
+
+
+# ── Daily card follow-up ------------------------------------------------
+# 今日一签的追问：光围绕今天这一张牌，短、具体、纯文本。
+
+DAILY_FOLLOWUP_VERSION = 'tarot-daily-ask-v1'
+MAX_DAILY_FOLLOWUP_CHARS = 200
+
+_DAILY_FOLLOWUP_SYSTEM = """你是同一位塔罗解读者。有人今天抽到了一张塔罗牌，你已经给出了两句短解（见下）。现在对方就今天这张牌继续提问。
+
+回答规则：
+- 两到四句，直接回答问题。先给结论，再说这张牌为什么指向它。
+- 可以引用刚才的短解，但不要整段复述。
+- 不预言。不说“你会”“一定”“必然”。用“这张牌在提示”“此刻更像是”。
+- 如果对方问的与今天这张牌无关（技术问题、闲聊、别人的事），一句话说明你只谈今天这张牌。
+- 不预测生死、重病、官司输赢、具体投资结果。
+- 如果对方追问“那我该怎么做”，给一件具体、明天能做的小事。
+- 只输出回答本身，纯文本，不要 JSON，不要标题。"""
+
+
+def _daily_context(card: dict, upright: bool, daily_text: str | None) -> str:
+    orient = '正位' if upright else '逆位'
+    lines = [
+        f"今日牌：{card.get('name', '')}（{card.get('name_zh', '') or ''}） · {orient}",
+        f"关键词：{card.get('keywords_zh') or card.get('keywords', '')}",
+    ]
+    desc = (card.get('description') or '').strip()
+    if desc:
+        head = '. '.join(desc.split('. ')[:2]).strip()
+        lines.append(f"Waite（原料，勿照抄）：{head}")
+    text_ = (daily_text or '').strip()
+    if text_:
+        lines += ['', f"你刚才写的两句短解：\n{text_}"]
+    return '\n'.join(lines)
+
+
+def build_daily_followup(payload: dict) -> list[dict]:
+    """payload: card, upright, daily_text, history, question.
+
+    `card` has the same shape as a static deck row (id, name, name_zh,
+    keywords, keywords_zh, description); `history` is prior (question, answer)
+    pairs for the same card today."""
+    context = _daily_context(payload['card'], bool(payload['upright']), payload.get('daily_text'))
+    messages = [
+        {'role': 'system', 'content': _DAILY_FOLLOWUP_SYSTEM + prompt_block() + lessons('tarot')},
+        {'role': 'user', 'content': context + '\n\n（以上是背景。接下来是对方的提问。）'},
+        {'role': 'assistant', 'content': '好，你问。'},
+    ]
+    for q, a in (payload.get('history') or [])[-HISTORY_TURNS:]:
+        messages += [{'role': 'user', 'content': q}, {'role': 'assistant', 'content': a}]
+    messages.append({'role': 'user', 'content': payload['question']})
+    return messages
+
+
+def parse_daily_followup(text: str) -> dict | None:
+    t = (text or '').strip()
+    return {'answer': t} if t else None

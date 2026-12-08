@@ -107,6 +107,18 @@ FEATURES: dict[str, Feature] = {
         temperature=0.7,
         read_timeout=20,
     ),
+    # A follow-up question about today's daily card: short plain-text answer,
+    # one card of context, bounded to three a day in quota.py.
+    'tarot_daily_ask': Feature(
+        name='tarot_daily_ask',
+        prompt_version=tarot_prompt.DAILY_FOLLOWUP_VERSION,
+        build=tarot_prompt.build_daily_followup,
+        parse=tarot_prompt.parse_daily_followup,
+        json_mode=False,
+        max_tokens=600,
+        temperature=0.7,
+        read_timeout=40,
+    ),
     'bazi_compat_ask': Feature(
         name='bazi_compat_ask',
         prompt_version=compat_prompt.FOLLOWUP_VERSION,
