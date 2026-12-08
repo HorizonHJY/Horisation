@@ -50,14 +50,22 @@ export default function ReleaseNotes() {
 
   function openHistory() {
     setShowHistory(true)
-    if (history !== null) return
+  }
+
+  useEffect(() => {
+    if (!showHistory || history !== null) return undefined
+    let cancelled = false
     setHistoryLoading(true)
     api.get('/api/version/history?limit=5').then(res => {
-      if (res?.ok) setHistory(sortReleasesDesc(res.releases || []))
-      else setHistory([])
-    }).catch(() => setHistory([]))
-      .finally(() => setHistoryLoading(false))
-  }
+      if (cancelled) return
+      setHistory(res?.ok ? sortReleasesDesc(res.releases || []) : [])
+    }).catch(() => {
+      if (!cancelled) setHistory([])
+    }).finally(() => {
+      if (!cancelled) setHistoryLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [showHistory, history])
 
   if (!visible || !current) return null
 
@@ -121,6 +129,7 @@ export default function ReleaseNotes() {
             <button
               type="button"
               className="btn-close"
+              style={{ minHeight: 44, minWidth: 44 }}
               aria-label={t('releaseNotes.dismissAria')}
               onClick={dismiss}
             />
@@ -139,6 +148,7 @@ export default function ReleaseNotes() {
                 <button
                   type="button"
                   className="btn-close"
+                  style={{ minHeight: 44, minWidth: 44 }}
                   aria-label={t('releaseNotes.closeAria')}
                   onClick={() => setShowHistory(false)}
                 />

@@ -903,7 +903,6 @@ const en = {
   },
   "releaseNotes": {
     "title": "What’s new in v{version}",
-    "body": "Summary",
     "viewAll": "What changed",
     "dismiss": "Got it",
     "dismissAria": "Dismiss What’s new",

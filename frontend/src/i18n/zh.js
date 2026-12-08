@@ -902,7 +902,6 @@ const zh = {
   },
   "releaseNotes": {
     "title": "v{version} 新功能",
-    "body": "本次更新",
     "viewAll": "查看更新",
     "dismiss": "知道了",
     "dismissAria": "关闭新功能提示",
