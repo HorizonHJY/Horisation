@@ -2636,3 +2636,11 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 后端: 已售详情对非卖家（含游客）清空 contact；`?track=0` 不增加浏览量。
 - 验证: 前端 32 项、后端 17 项目标测试、build 通过；浏览器 13 项；独立 Sonnet 审查 PASS。
 - Invite 创建失败未能复现（生产 UI 实测可创建，测试码已删）；本次针对手机弹窗可见性和错误反馈做了加固。
+
+## 2026-12-08 Market/求购统一筛选面板
+- 搜索栏旁新增「筛选」按钮，打开独立面板：手机底部全屏 sheet、桌面居中对话框；分区 Category / Condition / Delivery / Quick（Just listed）；底部 Apply / Reset，关闭丢弃草稿。
+- 顶部只保留已选条件 chips，可一键移除；不再使用横向滚动筛选条，也不再把所有条件展开在页面里。
+- 「全新/New」移入 Condition，配送区只保留 Pickup/Delivery；Wanted 也接入同一套筛选组件（分类 + 成色），子标签保留。
+- 修 Opus P1：tab 循环变量改名不再遮蔽 i18n `t`；Clear all 覆盖 `q/cat/cond/del/new`；Condition 与 Just listed 都有可移除 chip。
+- 验证：前端 46 项、build 通过；独立 Opus review 的 P1 已修；Sonnet 审查 PASS，无 P1/P2。
+- 仍待收口：MarketRail 的 money/图片防御、详情点击依赖、UserProfile 剩余 i18n（P2，另开 PR）。
