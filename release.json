@@ -1,8 +1,8 @@
 {
-  "version": "1.0.11",
-  "display": "1.0.11",
-  "git_sha": "f972086",
-  "released_at": "2026-12-08T22:55:10Z",
-  "summary_zh": "转租区升级为房源：支持租客转租与房东直租，新增类型筛选、长期出租和可选租期。",
-  "summary_en": "Housing feed now supports tenant sublets and landlord direct rentals, with type filters, long-term listings and an optional lease term."
+  "version": "1.0.12",
+  "display": "1.0.12",
+  "git_sha": "74a32d4",
+  "released_at": "2026-12-08T23:18:22Z",
+  "summary_zh": "首页新增 What's new 公告，按版本展示中英更新摘要并可记住已读；后台新增只读数据库审计工具，数据库评审接入需求与迁移流程。",
+  "summary_en": "Home now shows a dismissible What's new card with bilingual release notes per version; adds a read-only SQLite audit tool wired into schema and migration review."
 }
