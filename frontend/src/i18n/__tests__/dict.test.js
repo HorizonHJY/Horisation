@@ -184,6 +184,7 @@ const LINTED_FILES = [
   'pages/MarketMeetups.jsx',
   // Community pages.
   'pages/Sublets.jsx',
+  'pages/Fx.jsx',
 ]
 const USER_FACING_ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'label']
 
@@ -419,6 +420,23 @@ test('Sublets: layout and furnishing codes resolve in both languages, user text 
   const src = readFileSync(resolve(SRC_DIR, 'pages/Sublets.jsx'), 'utf8')
   assert.ok(!src.includes('fmtDateMed'), 'Sublet dates go through the language formatter')
   assert.ok(!/zh:\s*'/.test(src), 'No inline Chinese labels on layout/furnishing codes')
+})
+
+test('FX: direction and method codes resolve in both languages; dates go through fmt', () => {
+  for (const code of ['usd_to_cny', 'cny_to_usd']) {
+    assert.ok(translate('en', `fx.direction.${code}.label`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `fx.direction.${code}.label`)))
+    assert.equal(translate('en', `fx.direction.${code}.short`), translate('zh', `fx.direction.${code}.short`))
+  }
+  for (const code of ['cash', 'transfer', 'either']) {
+    assert.ok(translate('en', `fx.method.${code}`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `fx.method.${code}`)))
+  }
+  assert.equal(translate('en', 'fx.form.amount', { currency: 'CNY' }), 'Amount (CNY)')
+  assert.ok(translate('zh', 'fx.form.errNote', { max: 200 }).includes('200'))
+  const src = readFileSync(resolve(SRC_DIR, 'pages/Fx.jsx'), 'utf8')
+  assert.ok(!src.includes("toLocaleString('zh-CN'"), 'FX timestamps use the language formatter')
+  assert.ok(!src.includes('fmtWhen'), 'The fixed-locale time helper is gone')
 })
 
 test('Market counts pluralize from the raw number while displaying localized numbers', () => {

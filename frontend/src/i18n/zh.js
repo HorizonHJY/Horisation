@@ -86,7 +86,107 @@ const zh = {
     "passwordNumber": "密码必须包含至少一个数字。"
   },
   "fx": {
-    "postAction": "发布换汇信息"
+    "postAction": "发布换汇信息",
+    "title": "换汇",
+    "subtitle": "实时汇率 + 换汇信息板。发布你的换汇意向，直接私信联系对方。",
+    "tabs": {
+      "browse": "浏览",
+      "mine": "我的发布",
+      "post": "发布"
+    },
+    "direction": {
+      "usd_to_cny": { "label": "我用美元换人民币", "short": "USD → CNY" },
+      "cny_to_usd": { "label": "我用人民币换美元", "short": "CNY → USD" }
+    },
+    "method": {
+      "cash": "当面现金",
+      "transfer": "转账",
+      "either": "都可以"
+    },
+    "done": "已完成",
+    "liveRate": "按实时汇率",
+    "rate": {
+      "aria": "美元对人民币汇率",
+      "label": "美元 → 人民币",
+      "unit": "CNY / USD",
+      "source": "数据源：Frankfurter / 欧洲央行",
+      "quoteDate": "牌价日期 {date}",
+      "fetchedAt": "拉取时间 {time}",
+      "stale": "暂用缓存值",
+      "unavailable": "实时汇率暂不可用，请稍后再试。",
+      "refresh": "刷新",
+      "refreshAria": "刷新汇率"
+    },
+    "converter": {
+      "aria": "双向换算器",
+      "usd": "美元",
+      "cny": "人民币"
+    },
+    "spark": {
+      "loading": "走势加载中…",
+      "empty": "暂无走势数据",
+      "aria": "近 7 天美元对人民币走势",
+      "point": "{date}：{rate}"
+    },
+    "disclaimer": {
+      "strong": "本平台只提供信息发布，不参与任何换汇交易，也不担保对方身份与资金安全。",
+      "rest": "请自行核实对方身份，风险自担。",
+      "compact": "发布即表示你已知晓本平台不参与交易，仅提供信息发布。",
+      "inline": "平台不参与交易，也不担保对方身份。请自行核实，风险自担。"
+    },
+    "card": {
+      "open": "打开换汇帖：{direction} {amount}",
+      "rate": "汇率"
+    },
+    "detail": {
+      "title": "换汇详情",
+      "direction": "方向",
+      "amount": "金额",
+      "rate": "期望汇率",
+      "method": "方式",
+      "area": "区域",
+      "postedAt": "发布时间",
+      "markDone": "标记完成",
+      "reopen": "重新开放",
+      "dm": "私信发布者",
+      "signInDm": "登录后私信"
+    },
+    "form": {
+      "direction": "方向",
+      "amount": "金额 ({currency})",
+      "amountPlaceholder": "1000",
+      "rate": "期望汇率",
+      "rateHint": "（留空 = 按实时）",
+      "ratePlaceholder": "7.1000",
+      "method": "方式",
+      "area": "区域",
+      "optionalHint": "（可选）",
+      "areaPlaceholder": "例如 Chicago / Loop",
+      "note": "备注",
+      "noteHint": "（最多 {max} 字，可选）",
+      "notePlaceholder": "时间、首选付款方式、能走多少等……",
+      "submit": "发布",
+      "errAmount": "金额必须大于 0。",
+      "errRate": "汇率必须大于 0，留空表示按实时汇率。",
+      "errNote": "备注不能超过 {max} 字。"
+    },
+    "apply": {
+      "title": "发布换汇需要资质",
+      "body": "平台需要确认你是可信用户，避免诈骗。获得资质后，你就可以在这里发布换汇帖。等级升到「村民代表」(Lv.3) 的村民也自动获得资格。",
+      "contactAdmin": "联系管理员申请"
+    },
+    "loadFailed": "无法加载换汇信息。",
+    "postFailed": "发布失败。",
+    "saveFailed": "保存失败。",
+    "postingLabel": "正在发布换汇…",
+    "editTitle": "编辑换汇",
+    "deleteTitle": "删除这条换汇？",
+    "empty": {
+      "mine": "你还没有发布任何换汇信息。",
+      "browse": "暂无换汇帖。",
+      "post": "发布换汇",
+      "signInPost": "登录后发布"
+    }
   },
   "sublets": {
     "title": "转租",

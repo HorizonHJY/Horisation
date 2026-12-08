@@ -85,7 +85,107 @@ const en = {
     "passwordNumber": "Must contain at least one number."
   },
   "fx": {
-    "postAction": "post an exchange listing"
+    "postAction": "post an exchange listing",
+    "title": "FX",
+    "subtitle": "Live exchange rate plus a board for exchange offers. Post what you want to swap and DM the other side directly.",
+    "tabs": {
+      "browse": "Browse",
+      "mine": "My Posts",
+      "post": "Post"
+    },
+    "direction": {
+      "usd_to_cny": { "label": "I have USD, want CNY", "short": "USD → CNY" },
+      "cny_to_usd": { "label": "I have CNY, want USD", "short": "CNY → USD" }
+    },
+    "method": {
+      "cash": "Cash in person",
+      "transfer": "Bank transfer",
+      "either": "Either"
+    },
+    "done": "Done",
+    "liveRate": "At the live rate",
+    "rate": {
+      "aria": "USD to CNY rate",
+      "label": "USD → CNY",
+      "unit": "CNY / USD",
+      "source": "Source: Frankfurter / European Central Bank",
+      "quoteDate": "Quote date {date}",
+      "fetchedAt": "Fetched {time}",
+      "stale": "Showing a cached value",
+      "unavailable": "The live rate is unavailable right now. Please try again later.",
+      "refresh": "Refresh",
+      "refreshAria": "Refresh the rate"
+    },
+    "converter": {
+      "aria": "Two-way converter",
+      "usd": "US dollars",
+      "cny": "Chinese yuan"
+    },
+    "spark": {
+      "loading": "Loading trend…",
+      "empty": "No trend data yet",
+      "aria": "USD to CNY over the last 7 days",
+      "point": "{date}: {rate}"
+    },
+    "disclaimer": {
+      "strong": "This site only hosts the listing. It takes no part in any exchange and does not vouch for the other party's identity or funds.",
+      "rest": "Verify who you are dealing with. You trade at your own risk.",
+      "compact": "By posting you confirm you know this site is not a party to the exchange and only hosts the listing.",
+      "inline": "This site is not a party to the exchange and does not vouch for the other party. Verify them yourself; you trade at your own risk."
+    },
+    "card": {
+      "open": "Open exchange post: {direction} {amount}",
+      "rate": "Rate"
+    },
+    "detail": {
+      "title": "Exchange details",
+      "direction": "Direction",
+      "amount": "Amount",
+      "rate": "Asking rate",
+      "method": "Method",
+      "area": "Area",
+      "postedAt": "Posted",
+      "markDone": "Mark as done",
+      "reopen": "Reopen",
+      "dm": "Message the poster",
+      "signInDm": "Sign in to message"
+    },
+    "form": {
+      "direction": "Direction",
+      "amount": "Amount ({currency})",
+      "amountPlaceholder": "1000",
+      "rate": "Asking rate",
+      "rateHint": "(blank = live rate)",
+      "ratePlaceholder": "7.1000",
+      "method": "Method",
+      "area": "Area",
+      "optionalHint": "(optional)",
+      "areaPlaceholder": "e.g. Chicago / Loop",
+      "note": "Note",
+      "noteHint": "(up to {max} characters, optional)",
+      "notePlaceholder": "Timing, preferred payment method, how much you can do…",
+      "submit": "Post",
+      "errAmount": "The amount must be greater than 0.",
+      "errRate": "The rate must be greater than 0. Leave it blank to use the live rate.",
+      "errNote": "The note must be at most {max} characters."
+    },
+    "apply": {
+      "title": "Posting exchanges needs approval",
+      "body": "To keep scams out, the site has to know you are a trusted member first. Once approved you can post exchange offers here. Members who reach Lv.3 qualify automatically.",
+      "contactAdmin": "Ask the admin"
+    },
+    "loadFailed": "Could not load exchange posts.",
+    "postFailed": "Could not post.",
+    "saveFailed": "Could not save.",
+    "postingLabel": "Posting exchange…",
+    "editTitle": "Edit exchange post",
+    "deleteTitle": "Delete this exchange post?",
+    "empty": {
+      "mine": "You haven't posted any exchange offers yet.",
+      "browse": "No exchange posts right now.",
+      "post": "Post an exchange",
+      "signInPost": "Sign in to post"
+    }
   },
   "sublets": {
     "title": "Sublets",
