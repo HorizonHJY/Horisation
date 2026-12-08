@@ -1228,9 +1228,34 @@ function BuyerPickerModal({ candidates, busy, onPick, onSkip, onClose, initial =
 const exportSrc = (url) => `${url}${url.includes('?') ? '&' : '?'}export=1`
 
 /* A4 picture-book PDF, built from the same filtered listing set as the PNG
-   export. We do not pull in jsPDF — a vectored `.pdf-sheet` DOM plus
-   `window.print() → Save as PDF` is zero-dependency and keeps text crisp. */
+   export. The `.pdf-sheet` DOM is the single source: `window.print()` keeps
+   it as crisp vector text for desktop, and "Generate PDF" rasterises each
+   sheet with html2canvas into a jsPDF file so a phone can hand the PDF to the
+   share sheet directly — iOS has no "Save as PDF" in print preview that
+   people find, and that was the whole complaint. jsPDF is only imported
+   inside that flow, never on Market mount. */
 const PDF_PER_PAGE = 1
+const A4_MM = { w: 210, h: 297 }
+// Local calendar date for the file name: an evening export in Chicago is
+// already tomorrow in UTC.
+const isoDay = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/* Shown once an export artefact exists. The old panel just swapped the footer
+   button label, and nobody noticed the image still had to be saved. */
+function ExportReady({ title, hint }) {
+  return (
+    <div className="export-ready" role="status">
+      <i className="fas fa-circle-check export-ready__icon" aria-hidden="true" />
+      <div>
+        <div className="export-ready__title">{title}</div>
+        <div className="export-ready__hint">{hint}</div>
+      </div>
+    </div>
+  )
+}
 
 const EXPORT_STATUS_KEY = {
   sold:     'market.export.status.sold',
@@ -1286,8 +1311,11 @@ function PdfSheet({ items, pageIndex, totalPages, filterLabel, generatedStamp, g
           return (
             <article key={l.id} className="pdf-item">
               <div className="pdf-item__photo">
+                {/* crossOrigin: the first load of ?export=1 must be a CORS
+                    request, or Chrome caches it without the ACAO header and
+                    html2canvas (Generate PDF) gets a grey box — see exportSrc. */}
                 {l.images?.[0]?.url
-                  ? <img src={exportSrc(l.images[0].url)} alt="" />
+                  ? <img src={exportSrc(l.images[0].url)} crossOrigin="anonymous" alt="" />
                   : <span className="pdf-item__photo-empty" aria-hidden="true" />}
               </div>
 
@@ -1352,6 +1380,8 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
   const [rendering, setRendering] = useState(false)
   const [rendered, setRendered]   = useState(null)
   const [printing, setPrinting]   = useState(false)
+  const [creatingPdf, setCreatingPdf] = useState(false)
+  const [pdfFile, setPdfFile]     = useState(null)
   const active = listings.filter(l => l.status === 'active')
   // PDF is a catalogue of the seller's history: include sold and paused rows
   // with a status stamp. PNG stays active-only, matching the share surface.
@@ -1433,6 +1463,85 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
     }
   }
 
+  /* Rasterise every full-size sheet in the print portal and pack them into one
+     A4 PDF. The sheets are exactly 210×297mm with overflow hidden, so each
+     canvas maps 1:1 onto a page. JPEG rather than PNG: a photo-heavy A4 at
+     scale 2 is ~3 MB as PNG and ~300 KB as JPEG, and the share sheet copies
+     the file around. */
+  async function handleCreatePdf() {
+    const root = sheetsRef.current
+    if (!root || creatingPdf || pdfItems.length === 0) return
+    setCreatingPdf(true)
+    try {
+      await withLoading((async () => {
+        const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+          import('html2canvas'),
+          import('jspdf'),
+        ])
+        const imgs = Array.from(root.querySelectorAll('img'))
+        await Promise.all(imgs.map(i => i.decode().catch(() => null)))
+        await fontsReady(root.innerText)
+        await new Promise(r => setTimeout(r, 100))
+        const sheets = Array.from(root.querySelectorAll('.pdf-sheet'))
+        const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true })
+        for (let i = 0; i < sheets.length; i++) {
+          // The portal unmounts if the dialog closes or the tab flips mid-run;
+          // html2canvas paints a detached node blank instead of throwing.
+          if (!sheets[i].isConnected) throw new Error('export sheet unmounted')
+          const canvas = await html2canvas(sheets[i], {
+            scale: 2, useCORS: true, logging: false, backgroundColor: '#fbf9f4',
+          })
+          if (i > 0) doc.addPage()
+          doc.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, A4_MM.w, A4_MM.h)
+        }
+        const blob = doc.output('blob')
+        setPdfFile(new File([blob], `arch-bay-listings-${isoDay()}.pdf`, { type: 'application/pdf' }))
+      })(), { label: t('market.export.creatingPdf') })
+    } catch (err) {
+      showToast(t('market.export.pdfFailed'), 'danger')
+    } finally {
+      setCreatingPdf(false)
+    }
+  }
+
+  /* Must run inside the tap handler: iOS only opens the share sheet from a
+     user gesture, which is why generation and sharing are two buttons. */
+  async function handleSharePdf() {
+    if (!pdfFile) return
+    const canShare = typeof navigator !== 'undefined'
+      && typeof navigator.share === 'function'
+      && typeof navigator.canShare === 'function'
+      && navigator.canShare({ files: [pdfFile] })
+    if (canShare) {
+      try {
+        await navigator.share({
+          files: [pdfFile],
+          title: t('market.export.shareTitle'),
+          text: t('market.export.shareText'),
+        })
+        return
+      } catch (err) {
+        if (err?.name === 'AbortError') return   // dismissed the sheet
+        // Share refused for another reason; the download below still works.
+      }
+    }
+    const url = URL.createObjectURL(pdfFile)
+    try {
+      const a = document.createElement('a')
+      a.href = url
+      a.download = pdfFile.name
+      a.rel = 'noopener'
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+    } catch (err) {
+      showToast(t('market.export.pdfFailed'), 'danger')
+    } finally {
+      // Safari aborts a download whose URL is revoked synchronously after click.
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    }
+  }
+
   async function handlePrint() {
     const root = sheetsRef.current
     if (!root || active.length === 0) return
@@ -1482,11 +1591,17 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
 
             {format === 'pdf' ? (
               <>
-                <p className="small mb-2" style={{ color: 'var(--text-muted)' }}>
-                  {t('market.export.pdfHint')} <strong>{t('market.export.saveAsPdf')}</strong>
-                  {' '}({t('market.export.onPhone')} <strong>{t('market.export.sharePrint')}</strong>
-                  {' → '}<strong>{t('market.export.saveAsPdf')}</strong>).
-                </p>
+                {pdfFile ? (
+                  <ExportReady title={t('market.export.pdfReady')} hint={t('market.export.pdfReadyHint')} />
+                ) : (
+                  <p className="small mb-2" style={{ color: 'var(--text-muted)' }}>
+                    {t('market.export.pdfHint')}{' '}
+                    {t('market.export.printHint')} <strong>{t('market.export.print')}</strong>
+                    {' → '}<strong>{t('market.export.saveAsPdf')}</strong>
+                    {' '}({t('market.export.onPhone')} <strong>{t('market.export.sharePrint')}</strong>
+                    {' → '}<strong>{t('market.export.saveAsPdf')}</strong>).
+                  </p>
+                )}
                 {pdfItems.length === 0 ? (
                   <div className="text-center py-4" style={{ color: 'var(--text-muted)' }}>
                     {t('market.export.none')}
@@ -1570,6 +1685,7 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
               </>
             ) : rendered ? (
               <div className="text-center">
+                <ExportReady title={t('market.export.imageReady')} hint={t('market.export.imageReadyHint')} />
                 <img
                   src={rendered}
                   alt={t('market.export.renderedAlt')}
@@ -1655,25 +1771,45 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
           <div className="modal-footer">
             <button className="btn btn-outline-secondary btn-sm" onClick={onClose}>{t('common.close')}</button>
             {format === 'pdf' ? (
-              <button className="btn btn-primary btn-sm" onClick={handlePrint}
-                      disabled={printing || pdfItems.length === 0}>
-                {printing
-                  ? <><span className="spinner-border spinner-border-sm me-1" />{t('market.export.preparing')}</>
-                  : <><i className="fas fa-print me-1" aria-hidden="true" />{t('market.export.print')}</>
-                }
-              </button>
+              <>
+                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={handlePrint}
+                        disabled={printing || creatingPdf || pdfItems.length === 0}>
+                  {printing
+                    ? <><span className="spinner-border spinner-border-sm me-1" />{t('market.export.preparing')}</>
+                    : <><i className="fas fa-print me-1" aria-hidden="true" />{t('market.export.print')}</>
+                  }
+                </button>
+                {pdfFile ? (
+                  <button type="button" className="btn btn-success btn-sm" onClick={handleSharePdf}>
+                    <i className="fas fa-share-nodes me-1" aria-hidden="true" />{t('market.export.shareSavePdf')}
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-primary btn-sm" onClick={handleCreatePdf}
+                          disabled={creatingPdf || printing || pdfItems.length === 0}>
+                    {creatingPdf
+                      ? <><span className="spinner-border spinner-border-sm me-1" />{t('market.export.creatingPdf')}</>
+                      : <><i className="fas fa-file-pdf me-1" aria-hidden="true" />{t('market.export.createPdf')}</>
+                    }
+                  </button>
+                )}
+              </>
             ) : rendered ? (
-              <button type="button" className="btn btn-primary btn-sm"
-                onClick={() => saveImage({
-                  url: rendered,
-                  filename: `arch-bay-listings-${new Date().toISOString().slice(0, 10)}.png`,
-                  title: t('market.export.shareTitle'),
-                  text: t('market.export.shareText'),
-                  onError: showToast,
-                })}>
-                <i className={`fas ${isStandalone() ? 'fa-image' : 'fa-download'} me-1`} aria-hidden="true" />
-                {isStandalone() ? t('market.export.saveToPhotos') : t('market.export.download')}
-              </button>
+              <>
+                <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setRendered(null)}>
+                  <i className="fas fa-rotate-right me-1" aria-hidden="true" />{t('market.export.regenerate')}
+                </button>
+                <button type="button" className="btn btn-success btn-sm"
+                  onClick={() => saveImage({
+                    url: rendered,
+                    filename: `arch-bay-listings-${isoDay()}.png`,
+                    title: t('market.export.shareTitle'),
+                    text: t('market.export.shareText'),
+                    onError: showToast,
+                  })}>
+                  <i className={`fas ${isStandalone() ? 'fa-image' : 'fa-share-nodes'} me-1`} aria-hidden="true" />
+                  {t('market.export.saveShareImage')}
+                </button>
+              </>
             ) : (
               <button className="btn btn-primary btn-sm" onClick={handleRender} disabled={rendering || active.length === 0}>
                 {rendering

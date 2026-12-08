@@ -1,3 +1,23 @@
+# Market export share checks
+
+Run Vite with `npm run dev -- --host 127.0.0.1 --port 5187`, then:
+
+```sh
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright-core/index.mjs \
+CHROME_PATH=/absolute/path/to/chromium \
+SHOT_DIR=../Doc/fix-shots/YYYYMMDD \
+node tests/export-share.mjs
+```
+
+Covers the Export dialog in en + zh at 390 + 1440: Create image → "Image
+ready" block + green Save / Share image → file handed to `navigator.share`
+(390, mocked) or downloaded (1440); Generate again; PDF tab → Generate PDF →
+"PDF ready" block + green Share / Save PDF with Print kept as the secondary
+button; the PDF bytes are checked for page count, A4 aspect and a non-blank
+page 1 that contains the photo; a cancelled share (AbortError) must not
+toast. Writes `export-share-*.png` and `export-share-checks.json` to
+`SHOT_DIR`. The real iOS share sheet is not reachable headlessly.
+
 # Loading overlay checks
 
 Run Vite with `npm run dev -- --host 127.0.0.1 --port 5181`, then:

@@ -1,0 +1,169 @@
+{
+  "base": "http://127.0.0.1:5187",
+  "checks": [
+    {
+      "lang": "en",
+      "width": 390,
+      "sheets": 4,
+      "png": {
+        "via": "share",
+        "file": {
+          "name": "arch-bay-listings-2026-12-07.png",
+          "type": "image/png",
+          "size": 46833
+        }
+      },
+      "pdf": {
+        "via": "share",
+        "file": {
+          "name": "arch-bay-listings-2026-12-07.pdf",
+          "type": "application/pdf"
+        },
+        "bytes": 390808,
+        "pages": 4,
+        "jpegs": 4,
+        "page1": {
+          "w": 1588,
+          "h": 2246,
+          "darkPct": 0.5,
+          "photoPct": 6.3
+        }
+      },
+      "contrast": {
+        "png": {
+          "min": 5.12,
+          "n": 6
+        },
+        "pdf": {
+          "min": 5.12,
+          "n": 5
+        },
+        "dark": null
+      },
+      "errors": []
+    },
+    {
+      "lang": "en",
+      "width": 1440,
+      "sheets": 4,
+      "png": {
+        "via": "download",
+        "file": {
+          "name": "arch-bay-listings-2026-12-07.png",
+          "size": 46833
+        }
+      },
+      "pdf": {
+        "via": "download",
+        "file": {
+          "name": "arch-bay-listings-2026-12-07.pdf"
+        },
+        "bytes": 390808,
+        "pages": 4,
+        "jpegs": 4,
+        "page1": {
+          "w": 1588,
+          "h": 2246,
+          "darkPct": 0.5,
+          "photoPct": 6.3
+        }
+      },
+      "contrast": {
+        "png": {
+          "min": 5.12,
+          "n": 6
+        },
+        "pdf": {
+          "min": 5.12,
+          "n": 5
+        },
+        "dark": null
+      },
+      "errors": []
+    },
+    {
+      "lang": "zh",
+      "width": 390,
+      "sheets": 4,
+      "png": {
+        "via": "share",
+        "file": {
+          "name": "arch-bay-listings-2026-12-07.png",
+          "type": "image/png",
+          "size": 45741
+        }
+      },
+      "pdf": {
+        "via": "share",
+        "file": {
+          "name": "arch-bay-listings-2026-12-07.pdf",
+          "type": "application/pdf"
+        },
+        "bytes": 380197,
+        "pages": 4,
+        "jpegs": 4,
+        "page1": {
+          "w": 1588,
+          "h": 2246,
+          "darkPct": 0.4,
+          "photoPct": 6.3
+        }
+      },
+      "contrast": {
+        "png": {
+          "min": 5.12,
+          "n": 6
+        },
+        "pdf": {
+          "min": 5.12,
+          "n": 5
+        },
+        "dark": {
+          "min": 5.87,
+          "n": 5
+        }
+      },
+      "errors": []
+    },
+    {
+      "lang": "zh",
+      "width": 1440,
+      "sheets": 4,
+      "png": {
+        "via": "download",
+        "file": {
+          "name": "arch-bay-listings-2026-12-07.png",
+          "size": 45741
+        }
+      },
+      "pdf": {
+        "via": "download",
+        "file": {
+          "name": "arch-bay-listings-2026-12-07.pdf"
+        },
+        "bytes": 380197,
+        "pages": 4,
+        "jpegs": 4,
+        "page1": {
+          "w": 1588,
+          "h": 2246,
+          "darkPct": 0.4,
+          "photoPct": 6.3
+        }
+      },
+      "contrast": {
+        "png": {
+          "min": 5.12,
+          "n": 6
+        },
+        "pdf": {
+          "min": 5.12,
+          "n": 5
+        },
+        "dark": null
+      },
+      "errors": []
+    }
+  ],
+  "problems": []
+}

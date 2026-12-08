@@ -6443,7 +6443,32 @@ button.fr-chip:hover { filter: brightness(.96); }
    to window.print() for a Save-as-PDF. All sizes are in mm/pt so the page
    on screen and on paper are the same page. The dialog scales the sheet
    down with transform(); the @media print block in ExportModal strips that
-   transform and promotes the sheet to the printed page. */
+   transform and promotes the sheet to the printed page. "Generate PDF"
+   rasterises the same sheets into a jsPDF file for the phone share sheet. */
+
+/* "Image ready" / "PDF ready" block in the Export dialog. Text stays on the
+   surface tokens so it reads in both themes; only the icon and the tint carry
+   the success colour. */
+.export-ready {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background: rgba(30, 126, 60, .10);
+  border: 1px solid rgba(30, 126, 60, .35);
+  color: var(--text-primary);
+}
+[data-theme="dark"] .export-ready {
+  background: rgba(127, 212, 163, .12);
+  border-color: rgba(127, 212, 163, .4);
+}
+.export-ready__icon  { color: var(--success-text); font-size: 1.25rem; line-height: 1.3; }
+.export-ready__title { font-weight: 600; font-size: .95rem; }
+.export-ready__hint  { font-size: .85rem; color: var(--text-secondary); margin-top: 2px; }
+
 .pdf-sheet {
   width: 210mm;
   height: 297mm;
