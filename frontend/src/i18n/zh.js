@@ -124,7 +124,17 @@ const zh = {
     "trendLoading": "图表加载中…",
     "greetingMorning": "{name}，早上好",
     "greetingAfternoon": "{name}，下午好",
-    "greetingEvening": "{name}，晚上好"
+    "greetingEvening": "{name}，晚上好",
+    "condition": {
+      "clear": "晴",
+      "mostlyClear": "大部晴朗",
+      "partlyCloudy": "局部多云",
+      "overcast": "阴",
+      "fog": "雾",
+      "rain": "雨",
+      "snow": "雪",
+      "thunderstorm": "雷雨"
+    }
   },
   "push": {
     "bannerAria": "开启通知",

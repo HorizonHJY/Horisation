@@ -40,7 +40,7 @@ async function mock(context) {
 }
 
 const checks = {
-  zh: ['Horizon', '常用功能', '市场', '留言板', '塔罗', '今天', '体感'],
+  zh: ['Horizon', '常用功能', '市场', '留言板', '塔罗', '12月', '体感'],
   en: ['Horizon', 'Quick Access', 'Market', 'Message Board', 'Tarot', 'Feels like'],
 }
 

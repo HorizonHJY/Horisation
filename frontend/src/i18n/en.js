@@ -123,7 +123,17 @@ const en = {
     "trendLoading": "Loading chart…",
     "greetingMorning": "Good morning, {name}",
     "greetingAfternoon": "Good afternoon, {name}",
-    "greetingEvening": "Good evening, {name}"
+    "greetingEvening": "Good evening, {name}",
+    "condition": {
+      "clear": "Clear",
+      "mostlyClear": "Mostly clear",
+      "partlyCloudy": "Partly cloudy",
+      "overcast": "Overcast",
+      "fog": "Fog",
+      "rain": "Rain",
+      "snow": "Snow",
+      "thunderstorm": "Thunderstorm"
+    }
   },
   "push": {
     "bannerAria": "Enable notifications",

@@ -309,6 +309,22 @@ function isNightNow(sunrise, sunset) {
 
 export default function WeatherCard({ name }) {
   const { t, fmt } = useI18n()
+  // The weather API returns English condition labels. Map the common WMO
+  // families to dictionary keys so a zh switch does not leave "Partly cloudy"
+  // in the middle of Chinese copy; unknown labels fall back to the raw value.
+  const conditionLabel = (label) => {
+    if (!label) return ''
+    const s = label.toLowerCase()
+    if (s.includes('thunder')) return t('weather.condition.thunderstorm')
+    if (s.includes('snow')) return t('weather.condition.snow')
+    if (s.includes('rain') || s.includes('drizzle')) return t('weather.condition.rain')
+    if (s.includes('fog')) return t('weather.condition.fog')
+    if (s.includes('overcast')) return t('weather.condition.overcast')
+    if (s.includes('partly')) return t('weather.condition.partlyCloudy')
+    if (s.includes('mostly clear')) return t('weather.condition.mostlyClear')
+    if (s.includes('clear')) return t('weather.condition.clear')
+    return label
+  }
   const [weather, setWeather] = useState(null)
   const [failed, setFailed]   = useState(false)
   const [showChart, setShowChart] = useState(false)
@@ -363,7 +379,7 @@ export default function WeatherCard({ name }) {
             <>
               <div className="wc-temp-row">
                 <span className="wc-temp-big">{weather.temp_f}°<span className="wc-unit">F</span></span>
-                <span className="wc-label">{weather.label}</span>
+                <span className="wc-label">{conditionLabel(weather.label)}</span>
               </div>
               <div className="wc-feels">
                 {t('weather.feelsLike', { f: weather.feels_like_f, c: weather.feels_like_c })}
@@ -371,7 +387,7 @@ export default function WeatherCard({ name }) {
               {weather.tomorrow && (
                 <div className="wc-tomorrow">
                   <span className="wc-tomorrow-pill">{t('weather.tomorrow')}</span>
-                  <span className="wc-tomorrow-label">{weather.tomorrow.label}</span>
+                  <span className="wc-tomorrow-label">{conditionLabel(weather.tomorrow.label)}</span>
                   <span className="wc-tomorrow-temp">
                     <span className="wc-hi">{t('weather.high')}</span> {weather.tomorrow.high_f}°
                     {weather.tomorrow.low_f != null && (

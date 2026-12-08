@@ -2658,3 +2658,10 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - Home 今日一签的追问区改为默认收起：一行 disclosure（标题 + 剩余次数 + aria-expanded），只有展开才挂载 ReadingChat；忙碌时不可收起，保留配额/游客/轮询行为。
 - DailyCard 新增 en/zh key，CJK 预算未上调；前端 46 项、build 通过；独立 Sonnet 审查 PASS。
 - P2 记录：`panelId` 目前是固定字符串，同页多实例会有重复 id，后续改 `useId()`。
+
+## 2026-12-08 Home 全量双语与前端 i18n 规则
+- Home、WeatherCard、PushPromptBanner、MarketRail 全部改走字典；新增 `home.*`、`weather.*`、`push.*`；天气描述按 WMO 家族映射为晴/多云/阴/雾/雨/雪/雷雨，未知值回退原文。
+- `fmt.weekdayDate` 统一日期；问候语在客户端按当前时间计算，语言切换无需刷新。
+- `PRODUCT.md`、`CLAUDE.md` 写入长期规则，新增 `Doc/frontend-i18n-requirements.md` 验收清单：新页面/组件必须走 t()、双语言 390/1440 无刷新验证、CJK 棘轮、lint、error code。
+- CJK 预算：Home 1→0、PushPromptBanner 4→0；WeatherCard 无新增硬编码。
+- 验证：前端 46 项、build 通过；390/1440 中英截图；Sonnet 审查 PASS；P2（测试断言、天气英文）已修。
