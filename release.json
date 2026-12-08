@@ -1,8 +1,8 @@
 {
-  "version": "1.0.12",
-  "display": "1.0.12",
-  "git_sha": "74a32d4",
-  "released_at": "2026-12-08T23:18:22Z",
-  "summary_zh": "首页新增 What's new 公告，按版本展示中英更新摘要并可记住已读；后台新增只读数据库审计工具，数据库评审接入需求与迁移流程。",
-  "summary_en": "Home now shows a dismissible What's new card with bilingual release notes per version; adds a read-only SQLite audit tool wired into schema and migration review."
+  "version": "1.0.13",
+  "display": "1.0.13",
+  "git_sha": "cca27b4",
+  "released_at": "2026-12-08T23:29:13Z",
+  "summary_zh": "修复留言板作者行星座 badge 在手机端被日期挤到下一行；日期现在空间不足时单独换行。",
+  "summary_en": "Fix the message board zodiac badge wrapping under the author name on phones; the date now wraps to its own right-aligned line when space is tight."
 }
