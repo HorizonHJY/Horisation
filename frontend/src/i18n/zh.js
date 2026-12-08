@@ -896,8 +896,20 @@ const zh = {
       "history": "历史版本",
       "loading": "正在加载版本历史…",
       "empty": "暂无发布记录。",
-      "loadError": "版本历史加载失败。"
+      "loadError": "版本历史加载失败。",
+      "whatsNewHint": "上方的摘要会展示在用户首页的「新功能」卡片里。"
     }
+  },
+  "releaseNotes": {
+    "title": "v{version} 新功能",
+    "body": "本次更新",
+    "viewAll": "查看更新",
+    "dismiss": "知道了",
+    "dismissAria": "关闭新功能提示",
+    "historyTitle": "最近的更新",
+    "empty": "暂无更新记录。",
+    "close": "关闭",
+    "closeAria": "关闭更新历史"
   },
   "common": {
     "close": "关闭",

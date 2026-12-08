@@ -431,6 +431,12 @@ function ReleasesSection() {
         {current && summaryOf(current, lang) ? (
           <div className="mt-1 small">{summaryOf(current, lang)}</div>
         ) : null}
+        {current && summaryOf(current, lang) ? (
+          <div className="text-muted" style={{ fontSize: '.75rem', marginTop: 4, fontStyle: 'italic' }}>
+            <i className="fas fa-info-circle me-1" aria-hidden="true" />
+            {t('system.version.whatsNewHint')}
+          </div>
+        ) : null}
       </div>
 
       <div className="small text-muted mb-2">
