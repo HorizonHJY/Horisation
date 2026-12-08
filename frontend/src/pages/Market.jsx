@@ -1565,14 +1565,15 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
   const previewScale = 0.42
 
   return (
-    <Modal onClose={onClose} title={t('market.export.title')}>
+    <Modal onClose={() => { if (!creatingPdf && !rendering) onClose() }} title={t('market.export.title')}>
       {({ titleId }) => (
         <>
           <div className="modal-header">
             <h6 className="modal-title fw-semibold" id={titleId}>
               <i className="fas fa-image me-2" aria-hidden="true" />{t('market.export.title')}
             </h6>
-            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose}
+                    disabled={creatingPdf || rendering} />
           </div>
 
           <div className="modal-body">
@@ -1780,9 +1781,14 @@ function ExportModal({ listings, categoryLabel, onClose, showToast }) {
                   }
                 </button>
                 {pdfFile ? (
-                  <button type="button" className="btn btn-success btn-sm" onClick={handleSharePdf}>
-                    <i className="fas fa-share-nodes me-1" aria-hidden="true" />{t('market.export.shareSavePdf')}
-                  </button>
+                  <>
+                    <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setPdfFile(null)}>
+                      <i className="fas fa-rotate-right me-1" aria-hidden="true" />{t('market.export.regenerate')}
+                    </button>
+                    <button type="button" className="btn btn-success btn-sm" onClick={handleSharePdf}>
+                      <i className="fas fa-share-nodes me-1" aria-hidden="true" />{t('market.export.shareSavePdf')}
+                    </button>
+                  </>
                 ) : (
                   <button type="button" className="btn btn-primary btn-sm" onClick={handleCreatePdf}
                           disabled={creatingPdf || printing || pdfItems.length === 0}>
