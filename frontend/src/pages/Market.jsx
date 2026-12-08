@@ -10,20 +10,18 @@ import { saveImage, isStandalone } from '../utils/saveImage'
 import MarketWanted from './MarketWanted'
 import MarketMeetups from './MarketMeetups'
 import ReviewComposer from '../components/ReviewComposer'
+import FilterSheet, { FilterTrigger, FilterChips } from '../components/FilterSheet'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import {
   FALLBACK_CATEGORIES, CONDITION_CODES, DELIVERY_CODES, LISTING_STATUS_CODES, REVIEW_TAG_CODES,
   enumLabel, categoryName,
 } from '../lib/marketEnums'
+import { DELIVERY_ICON, marketBrowseSchema, listingMatches, justListedCutoff } from '../lib/marketFilters'
+import { fromParams, toParams, countActive } from '../lib/filterState'
 
 /* Enums are codes; their text lives at market.enum.<group>.<code> and shows
    one language at a time (PRODUCT.md, 2026-12-07). Server categories carry
    `label` / `label_zh` and go through categoryName(). */
-
-// Two independent delivery attributes, not three mutually-exclusive modes.
-// `both` is derived from "pickup is true AND delivery is true", not stored
-// as its own option — that keeps the UI and filter language honest.
-const DELIVERY_ICON = { pickup: 'fa-walking', delivery: 'fa-truck' }
 
 // Badge copy for a reserved listing. The API only sends `reserved_for` to
 // the seller and to that buyer, so anyone else just sees "Reserved".
@@ -1605,6 +1603,7 @@ export default function Market() {
   const [mineStatus, setMineStatus] = useState('all')
   const [mineFilterOpen, setMineFilterOpen] = useState(false)
   const mineSheetRef = useRef(null)
+  const [filterOpen, setFilterOpen] = useState(false)
   const [myFunnels, setMyFunnels]   = useState({})
   // Survives closing/reopening the modal while this Market page stays mounted.
   const clickedListings = useRef(new Set())
@@ -1668,12 +1667,12 @@ export default function Market() {
   // Wanted is public-browsable; mylistings / create / meetup are owner-only.
   const tab            = (!user && (rawTab === 'mylistings' || rawTab === 'create' || rawTab === 'meetup')) ? 'browse' : rawTab
   const searchQuery    = searchParams.get('q') || ''
-  const categoryFilter = useMemo(
-    () => new Set((searchParams.get('cat') || '').split(',').filter(Boolean)), [searchParams])
-  const deliveryFilter = useMemo(
-    () => new Set((searchParams.get('del') || '').split(',').filter(Boolean)), [searchParams])
-  const newOnly        = searchParams.get('new') === '1'
-  const newConditionOnly = searchParams.get('cond') === 'new'
+  // Browse filters: one schema (category / condition / delivery / just
+  // listed) read from and written to the query string. `cond=new` is now
+  // one member of a list, so old links still mean "brand new only".
+  const filterSchema = useMemo(() => marketBrowseSchema({ t, lang, categories }), [t, lang, categories])
+  const filters = useMemo(() => fromParams(filterSchema, k => searchParams.get(k)), [filterSchema, searchParams])
+  const filterCount = countActive(filterSchema, filters)
 
   const patchParams = useCallback((patch, opts = {}) => {
     setSearchParams(prev => {
@@ -1686,11 +1685,14 @@ export default function Market() {
     }, { replace: opts.replace ?? true })
   }, [setSearchParams])
 
-  const setTab = useCallback((t) => patchParams({ tab: t === 'browse' ? '' : t }, { replace: false }), [patchParams])
+  const setTab = useCallback((key) => patchParams({ tab: key === 'browse' ? '' : key }, { replace: false }), [patchParams])
   const setSearchQuery = useCallback((q) => patchParams({ q }), [patchParams])
 
   const tabRef = useRef(tab)
   useEffect(() => { tabRef.current = tab }, [tab])
+  // An open filter sheet belongs to Browse; leaving the tab closes it so it
+  // does not pop back up when the reader returns.
+  useEffect(() => { setFilterOpen(false) }, [tab])
 
   // `label` is the one-language display name for the current `lang`;
   // a slug the server no longer knows shows as itself.
@@ -2297,42 +2299,17 @@ export default function Market() {
 
   // ── Filters ─────────────────────────────────────────────────────────────────
   const browseListing = listings.filter(l => l.seller_username !== user?.username)
-  // 新品 window: 7 days back from the single most recent listing in the
-  // current browse set, not a fixed 7-day clock. Sparse periods (nobody
-  // posts for a month) still return a non-empty list because the window
-  // moves with the content. Empty set → no cutoff.
-  const newestAt = browseListing.reduce((max, l) => {
-    const t = l.created_at ? new Date(l.created_at).getTime() : 0
-    return t > max ? t : max
-  }, 0)
-  const newCutoff = newestAt ? newestAt - 7 * 24 * 60 * 60 * 1000 : 0
-  const matchesNew = (l) => !newOnly
-    || (l.created_at && new Date(l.created_at).getTime() >= newCutoff)
-  const filteredBrowse = browseListing.filter(l => {
-    const q = searchQuery.trim().toLowerCase()
-    const matchesSearch = !q ||
-      l.title.toLowerCase().includes(q) ||
-      l.description.toLowerCase().includes(q)
-    const matchesCategory = categoryFilter.size === 0 || categoryFilter.has(l.category)
-    // Attribute match, not enum match. A listing with pickup+delivery passes
-    // either the Pickup chip or the Delivery chip. If both chips are active,
-    // the buyer is asking for listings that offer either option, so OR holds.
-    const matchesDelivery = deliveryFilter.size === 0
-      || (deliveryFilter.has('pickup')   && (l.pickup_available
-                                            ?? ['pickup','both'].includes(l.delivery_type)))
-      || (deliveryFilter.has('delivery') && (l.delivery_available
-                                            ?? ['delivery','both'].includes(l.delivery_type)))
-    const matchesCondition = !newConditionOnly || (l.condition || 'new') === 'new'
-    return matchesSearch && matchesCategory && matchesDelivery && matchesCondition && matchesNew(l)
-  })
-  const hasActiveFilters = Boolean(searchQuery) || categoryFilter.size > 0 || deliveryFilter.size > 0 || newOnly || newConditionOnly
+  // "Just listed" is a moving window (7 days back from the newest listing
+  // in the set), so a quiet month still returns something. Empty set → 0.
+  const newCutoff = justListedCutoff(browseListing)
+  const browseCountFor = (f) => browseListing.filter(l => listingMatches(l, f, { query: searchQuery, newCutoff })).length
+  const filteredBrowse = browseListing.filter(l => listingMatches(l, filters, { query: searchQuery, newCutoff }))
+  const hasActiveFilters = Boolean(searchQuery) || filterCount > 0
 
-  const toggleIn = (set, key, param) => {
-    const next = new Set(set)
-    next.has(key) ? next.delete(key) : next.add(key)
-    patchParams({ [param]: [...next].join(',') })
-  }
-  const clearAllFilters = () => patchParams({ q: '', cat: '', del: '', new: '' })
+  // Apply = write the whole value back to the URL; sections at their default
+  // drop their param, so a clean page has a clean address.
+  const applyFilters = (next) => patchParams(toParams(filterSchema, next))
+  const clearAllFilters = () => patchParams({ q: '', ...toParams(filterSchema, {}) })
 
   // My Listings default order: what is for sale first, then holds, then
   // paused, then sold. Within a group the newest listing wins. The status
@@ -2493,17 +2470,17 @@ export default function Market() {
           user && { key: 'create',     label: t('market.browse.tabs.post') },
           user && { key: 'mylistings', label: t('market.browse.tabs.myListings'), badge: (() => { const ids = new Set(pendingReviews.map(d => d.id)); if (reviewDeal && !ids.has(reviewDeal.id)) ids.add(reviewDeal.id); return ids.size || null })() },
           user && { key: 'meetup',     label: t('market.browse.tabs.meetup') },
-        ].filter(Boolean)).map(t => (
-          <label className="radio" key={t.key}>
+        ].filter(Boolean)).map(opt => (
+          <label className="radio" key={opt.key}>
             <input
               type="radio"
               name="market-tab"
-              checked={tab === t.key}
-              onChange={() => setTab(t.key)}
+              checked={tab === opt.key}
+              onChange={() => setTab(opt.key)}
             />
             <span className="name">
-              {t.label}
-              {t.badge ? <span className="badge rounded-pill ms-1" style={{ background: '#c0392b', color: '#fff', fontSize: '.7rem', verticalAlign: 'middle' }}>{fmt.number(t.badge)}</span> : null}
+              {opt.label}
+              {opt.badge ? <span className="badge rounded-pill ms-1" style={{ background: '#c0392b', color: '#fff', fontSize: '.7rem', verticalAlign: 'middle' }}>{fmt.number(opt.badge)}</span> : null}
             </span>
           </label>
         ))}
@@ -2525,121 +2502,56 @@ export default function Market() {
         <>
           {tab === 'browse' && (
             <div className="mb-4">
-              <div className="search mb-3">
-                <label className="visually-hidden" htmlFor="market-search">{t('market.browse.searchLabel')}</label>
-                <input
-                  id="market-search"
-                  className="search__input"
-                  type="search"
-                  placeholder={t('market.browse.searchPlaceholder')}
-                  value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)}
-                />
-                <span className="search__button" aria-hidden="true">
-                  <i className="fas fa-search" aria-hidden="true" />
-                </span>
-                {searchQuery && (
-                  <button className="search__clear" onClick={() => setSearchQuery('')} aria-label={t('market.browse.clearSearch')}>
-                    <i className="fas fa-times" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-
-              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }} className="market-filter-scroll mb-2">
-                <div className="d-flex gap-2 align-items-center" style={{ flexWrap: 'wrap', paddingBottom: 2 }}
-                     role="group" aria-label={t('market.browse.filterCategory')}>
-                  <span className="small me-1" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>{t('market.browse.category')}</span>
-                  {categories.map(cat => {
-                    const active = categoryFilter.has(cat.slug)
-                    return (
-                      <button
-                        key={cat.slug}
-                        onClick={() => toggleIn(categoryFilter, cat.slug, 'cat')}
-                        aria-pressed={active}
-                        className={`btn btn-sm ${active ? 'btn-primary' : 'btn-outline-secondary'}`}
-                        style={{ borderRadius: 20, whiteSpace: 'nowrap' }}
-                      >
-                        <i className={`fas ${cat.icon || 'fa-tag'} me-1`} aria-hidden="true" />
-                        {categoryName(cat, lang, t)}
-                      </button>
-                    )
-                  })}
+              {/* Search and one Filters button on a single row; what is
+                  applied shows as removable chips underneath. Choosing
+                  happens in FilterSheet, never in an inline bar. */}
+              <div className="market-toolbar mb-3">
+                <div className="search market-toolbar__search">
+                  <label className="visually-hidden" htmlFor="market-search">{t('market.browse.searchLabel')}</label>
+                  <input
+                    id="market-search"
+                    className="search__input"
+                    type="search"
+                    placeholder={t('market.browse.searchPlaceholder')}
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                  />
+                  <span className="search__button" aria-hidden="true">
+                    <i className="fas fa-search" aria-hidden="true" />
+                  </span>
+                  {searchQuery && (
+                    <button className="search__clear" onClick={() => setSearchQuery('')} aria-label={t('market.browse.clearSearch')}>
+                      <i className="fas fa-times" aria-hidden="true" />
+                    </button>
+                  )}
                 </div>
-              </div>
-
-              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }} className="market-filter-scroll">
-                <div className="market-filter-chips market-filter-chips--wrap d-flex gap-2 align-items-center" style={{ flexWrap: 'wrap', paddingBottom: 4 }}
-                     role="group" aria-label={t('market.browse.filterDelivery')}>
-                  <span className="small me-1" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>{t('market.browse.delivery')}</span>
-                  {DELIVERY_CODES.map(code => {
-                    const active = deliveryFilter.has(code)
-                    return (
-                      <button
-                        key={code}
-                        onClick={() => toggleIn(deliveryFilter, code, 'del')}
-                        aria-pressed={active}
-                        className={`btn btn-sm ${active ? 'btn-primary' : 'btn-outline-secondary'}`}
-                        style={{ borderRadius: 20, whiteSpace: 'nowrap' }}
-                      >
-                        <i className={`fas ${DELIVERY_ICON[code]} me-1`} aria-hidden="true" />
-                        {enumLabel(t, 'delivery', code)}
-                      </button>
-                    )
-                  })}
-                  <button
-                    onClick={() => patchParams({ cond: newConditionOnly ? '' : 'new' })}
-                    aria-pressed={newConditionOnly}
-                    className={`btn btn-sm ${newConditionOnly ? 'btn-primary' : 'btn-outline-secondary'}`}
-                    style={{ borderRadius: 20, whiteSpace: 'nowrap' }}
-                  >
-                    <i className="fas fa-sparkles me-1" aria-hidden="true" />
-                    {enumLabel(t, 'condition', 'new')}
-                  </button>
-                  {/* 新品: items posted within 7 days of the single newest
-                      listing on the page. A moving window instead of a
-                      fixed one, so a sparse site still returns something
-                      when the chip is pressed. */}
-                  <span className="small ms-2 me-1" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>·</span>
-                  <button
-                    onClick={() => patchParams({ new: newOnly ? '' : '1' })}
-                    aria-pressed={newOnly}
-                    className={`btn btn-sm ${newOnly ? 'btn-primary' : 'btn-outline-secondary'}`}
-                    style={{ borderRadius: 20, whiteSpace: 'nowrap' }}
-                  >
-                    <i className="fas fa-bolt me-1" aria-hidden="true" />
-                    {t('market.browse.justListed')}
-                  </button>
-                </div>
+                <FilterTrigger schema={filterSchema} value={filters} open={filterOpen} onClick={() => setFilterOpen(true)} />
               </div>
 
               {hasActiveFilters && !loading && (
-                <div className="d-flex align-items-center gap-2 mt-2 flex-wrap">
-                  <span className="small" style={{ color: 'var(--text-muted)' }}>
-                    {t('market.browse.results', { count: filteredBrowse.length, n: fmt.number(filteredBrowse.length) })}
-                    {browseHasMore && listings.length > 0
-                      ? t('market.browse.loaded', { count: listings.length, n: fmt.number(listings.length) }) +
-                        (browseTotal != null ? t('market.browse.total', { count: browseTotal, n: fmt.number(browseTotal) }) : '')
-                      : ''}
-                  </span>
-                  {[...categoryFilter].map(slug => (
-                    <button key={slug} className="badge-pill" style={{ border: 'none', cursor: 'pointer' }}
-                            onClick={() => toggleIn(categoryFilter, slug, 'cat')}>
-                      {categoryLabel(slug).label} <i className="fas fa-times" aria-hidden="true" />
-                      <span className="visually-hidden">{t('market.browse.removeFilter')}</span>
-                    </button>
-                  ))}
-                  {[...deliveryFilter].map(v => (
-                    <button key={v} className="badge-pill badge-pill--info" style={{ border: 'none', cursor: 'pointer' }}
-                            onClick={() => toggleIn(deliveryFilter, v, 'del')}>
-                      {enumLabel(t, 'delivery', v)} <i className="fas fa-times" aria-hidden="true" />
-                      <span className="visually-hidden">{t('market.browse.removeFilter')}</span>
-                    </button>
-                  ))}
-                  <button className="btn btn-link btn-sm p-0" onClick={clearAllFilters}
-                          style={{ color: 'var(--text-muted)' }}>
-                    {t('market.browse.clearAll')}
-                  </button>
-                </div>
+                <FilterChips
+                  schema={filterSchema}
+                  value={filters}
+                  onChange={applyFilters}
+                  summary={
+                    t('market.browse.results', { count: filteredBrowse.length, n: fmt.number(filteredBrowse.length) })
+                    + (browseHasMore && listings.length > 0
+                      ? t('market.browse.loaded', { count: listings.length, n: fmt.number(listings.length) })
+                        + (browseTotal != null ? t('market.browse.total', { count: browseTotal, n: fmt.number(browseTotal) }) : '')
+                      : '')
+                  }
+                />
+              )}
+
+              {filterOpen && (
+                <FilterSheet
+                  title={t('market.filters.title')}
+                  schema={filterSchema}
+                  value={filters}
+                  onApply={applyFilters}
+                  onClose={() => setFilterOpen(false)}
+                  previewCount={browseCountFor}
+                />
               )}
             </div>
           )}
