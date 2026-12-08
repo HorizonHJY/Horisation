@@ -2679,3 +2679,9 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - UserProfile 剩余 UI 全部走 `profile.*`/`common.*`，CJK 预算 17→0 并加入 bare-English lint；DailyCard 用 `useId()` 避免同页 id 冲突。
 - 验证：前端 50 项、build 通过；16 张 390/1440 中英截图；Sonnet 审查 PASS。
 - P2 记录：宠物按钮旧双语 span/死键、留言墙 guest 整句按钮语义、ProfileListingDetail statusKey 可读性；后续小清理。
+
+## 2026-12-08 Profile EN XP 与 Groups v2 前端
+- Profile：用 `level_name_en` / `next_level_name_en` 跟随语言，XP/满级/下一级/差距/连续签到/宠物/简介占位全部走 `profile.*`；Profile.jsx CJK 17→0。
+- Groups v2：Discover/My groups/Create 三页签，群卡含封面/分类/简介/成员/可见性/加入方式；建群含封面、简介、招募、分类、join_policy、max_members；群房间含成员、申请审批、踢人、编辑、归档、退出、聊天轮询。API 路径/字段与后端一致，无后端改动。
+- 验证：前端 50 项、build 通过；两组 Sonnet 审查 PASS；Groups 12 张静态截图（live 待部署后验）。
+- P2 记录：Groups 单条消息删除入口未做（旧版也没有）、封面类型客户端仅 JPG/PNG 而服务端还收 GIF/WebP、建群后封面上传失败会留下无封面群（需提示）、静态截图不能替代 live 布局验收。
