@@ -1452,7 +1452,7 @@ function ExportModal({ listings, username, categoryLabel, onClose }) {
   const shareable = useMemo(() => canShareFiles('image/png'), [])
   // Only what is for sale right now goes on a card meant for strangers.
   const active = listings.filter(l => l.status === 'active')
-  const profileUrl = username ? `horizonyhj.com/u/${username}` : ''
+  const profileUrl = username ? `horizonyhj.com/u/${encodeURIComponent(username)}` : ''
 
   /* Run the export job under the loading overlay. The overlay is released by
      whichever comes first: the job finishing, the total time limit, or the
