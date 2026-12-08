@@ -126,6 +126,16 @@ export default function SystemManagement() {
         <h4 className="mb-0 fw-bold">System Management</h4>
       </div>
 
+      {/* ── Version history ── */}
+      <div className="card shadow-sm mb-4" data-testid="version-section">
+        <div className="card-header py-2">
+          <SystemVersionHeading />
+        </div>
+        <div className="card-body">
+          <ReleasesSection />
+        </div>
+      </div>
+
       {/* ── Categories ── */}
       <div className="card shadow-sm">
         <div className="card-header d-flex align-items-center justify-content-between py-2">
@@ -335,16 +345,6 @@ export default function SystemManagement() {
         </div>
         <div className="card-body">
           <DatabaseSection />
-        </div>
-      </div>
-
-      {/* ── Version history ── */}
-      <div className="card shadow-sm mt-4" data-testid="version-section">
-        <div className="card-header py-2">
-          <SystemVersionHeading />
-        </div>
-        <div className="card-body">
-          <ReleasesSection />
         </div>
       </div>
     </div>
