@@ -39,7 +39,7 @@ from Backend.Controller.auth_controller import login_required, login_optional
 from Backend.Controller import tarot_db, xp_db
 from Backend.Controller.socketio_instance import socketio
 from Backend.Service.ai import ai, today_key
-from Backend.Service.ai.prompts.tarot import MAX_FOLLOWUP_CHARS, MAX_QUESTION_CHARS
+from Backend.Service.ai.prompts.tarot import MAX_DAILY_FOLLOWUP_CHARS, MAX_FOLLOWUP_CHARS, MAX_QUESTION_CHARS
 from Backend.Service.ai import scope
 
 log = logging.getLogger(__name__)
@@ -308,6 +308,139 @@ def daily():
     )
     xp_db.award_daily_sign(username, day)
     return jsonify({'ok': True, 'cached': False, 'daily': _daily_payload(row, by_id)})
+
+
+# ── Daily card follow-ups ────────────────────────────────────────────
+# Let the home page become a short conversation about the day's card.
+# Three questions per user per business day, same screen/quota/background
+# path as the bazi follow-up.
+
+DAILY_FOLLOWUP_LIMIT = 3
+_DAY = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+
+
+def _run_daily_followup(fid: str, username: str, role: str | None, payload: dict) -> None:
+    try:
+        result = ai.run(
+            feature='tarot_daily_ask', user=username, role=role,
+            quota_key=f'user:{username}:tarot_daily_ask:{today_key()}',
+            payload=payload,
+        )
+    except Exception:
+        log.exception('tarot daily follow-up %s crashed', fid)
+        tarot_db.fail_daily_followup(fid, {'kind': 'crash',
+                                           'error': '没有答上来，请换个说法再问一次。'})
+        return
+    if result.ok:
+        tarot_db.answer_daily(fid, text_=result.data['answer'], model=result.usage.model,
+                              prompt_version=result.prompt_version)
+    else:
+        tarot_db.fail_daily_followup(fid, {'kind': result.error_kind,
+                                           'error': result.error or '没有答上来，请换个说法再问一次。'})
+
+
+@tarot_bp.route('/daily/ask', methods=['POST'])
+@login_required
+def daily_ask():
+    """Body: { question }. A question about today's daily card.
+    Answered in the background; poll GET /daily/followups/<id>.
+    Three questions per user per local day."""
+    q = _CONTROL.sub('', str((request.get_json(silent=True) or {}).get('question') or '')).strip()
+    if not q:
+        return jsonify({'ok': False, 'error': '请写下你的问题。'}), 400
+    if len(q) > MAX_DAILY_FOLLOWUP_CHARS:
+        return jsonify({'ok': False, 'error': f'问题太长了（最多 {MAX_DAILY_FOLLOWUP_CHARS} 字）。'}), 400
+
+    username, role = _me()
+    day = today_key()
+
+    daily_row = tarot_db.get_daily(username, day)
+    if daily_row is None:
+        return jsonify({'ok': False, 'error': '请先抽今天的日签。',
+                        'error_kind': 'no_daily'}), 409
+
+    used = tarot_db.count_daily_followups(username, day)
+    if used >= DAILY_FOLLOWUP_LIMIT:
+        return jsonify({
+            'ok': False,
+            'error': '今天的追问次数用完了，明天再来。',
+            'error_kind': 'daily_followup_limit',
+            'quota': {'used': used, 'limit': DAILY_FOLLOWUP_LIMIT, 'remaining': 0, 'reset_at': day},
+        }), 429
+
+    # Out of scope or unlawful: answered here, before the model — kept as a
+    # turn so the reader sees why, and still counts against the daily limit.
+    screened = scope.screen(q)
+    if screened:
+        f = tarot_db.ask_daily_screened(username, day, q, screened[1], kind=screened[0])
+        return jsonify({'ok': True, 'followup': f.to_dict(),
+                        'quota': _daily_quota(username, day)})
+
+    deck = _deck()
+    by_id = {c['id']: c for c in deck}
+    static = by_id.get(daily_row.card_id) or {}
+    card = {
+        'id': daily_row.card_id, 'name': daily_row.card_name,
+        'name_zh': static.get('name_zh'),
+        'keywords_zh': static.get('keywords_zh'),
+        'keywords': static.get('keywords'),
+        'description': static.get('description'),
+    }
+    history = [(f.question, f.answer) for f in tarot_db.list_daily_followups(username, day) if f.answer]
+    payload = {
+        'card': card,
+        'upright': bool(daily_row.upright),
+        'daily_text': daily_row.text,
+        'history': history,
+        'question': q,
+    }
+    f = tarot_db.ask_daily(username, day, q)
+    socketio.start_background_task(_run_daily_followup, f.id, username, role, payload)
+    return jsonify({'ok': True, 'followup': f.to_dict(),
+                    'quota': _daily_quota(username, day)})
+
+
+def _daily_quota(username: str, day: str) -> dict:
+    used = tarot_db.count_daily_followups(username, day)
+    return {
+        'used': used,
+        'limit': DAILY_FOLLOWUP_LIMIT,
+        'remaining': max(0, DAILY_FOLLOWUP_LIMIT - used),
+        'reset_at': day,
+    }
+
+
+@tarot_bp.route('/daily/followups', methods=['GET'])
+@login_required
+def daily_followups():
+    """Today's follow-ups for the current user. Optional ?day=YYYY-MM-DD.
+    Never exposes another user's rows."""
+    username, _ = _me()
+    day = (request.args.get('day') or '').strip() or today_key()
+    if not _DAY.match(day):
+        day = today_key()
+    rows = tarot_db.list_daily_followups(username, day)
+    return jsonify({
+        'ok': True,
+        'day': day,
+        'followups': [f.to_dict() for f in rows],
+        'quota': {
+            'used': len(rows),
+            'limit': DAILY_FOLLOWUP_LIMIT,
+            'remaining': max(0, DAILY_FOLLOWUP_LIMIT - len(rows)),
+            'reset_at': day,
+        },
+    })
+
+
+@tarot_bp.route('/daily/followups/<fid>', methods=['GET'])
+@login_required
+def poll_daily_followup(fid):
+    username, _ = _me()
+    f = tarot_db.get_daily_followup(fid, username)
+    if f is None:
+        return jsonify({'ok': False, 'error': '没有这条提问。'}), 404
+    return jsonify({'ok': True, 'followup': f.to_dict()})
 
 
 @tarot_bp.route('/readings/<rid>/rating', methods=['POST'])

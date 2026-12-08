@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react'
+import { useI18n } from '../i18n'
 
 // Plotly is ~130 kB, so the 30-day chart is still lazy — nothing renders
 // unless the user opens it.
@@ -13,7 +14,7 @@ const WeatherChart = lazy(() => import('./WeatherChart'))
 function SceneSun() {
   // Sun with slowly rotating rays and a soft breathing halo.
   return (
-    <svg viewBox="0 0 240 160" className="wc-svg" role="img" aria-label="Sunny">
+    <svg viewBox="0 0 240 160" className="wc-svg" aria-hidden="true">
       <defs>
         <radialGradient id="wc-sun-halo" cx="50%" cy="50%" r="50%">
           <stop offset="0%"   stopColor="#ffd98a" stopOpacity="0.55" />
@@ -56,7 +57,7 @@ function Star({ cx, cy, r, delay }) {
 function SceneMoon() {
   // Crescent moon with soft halo, plus a handful of twinkling stars.
   return (
-    <svg viewBox="0 0 240 160" className="wc-svg wc-night" role="img" aria-label="Clear night">
+    <svg viewBox="0 0 240 160" className="wc-svg wc-night" aria-hidden="true">
       <defs>
         <radialGradient id="wc-moon-halo" cx="50%" cy="50%" r="50%">
           <stop offset="0%"   stopColor="#dce4ff" stopOpacity="0.55" />
@@ -97,7 +98,7 @@ function Cloud({ x, y, scale = 1, opacity = 1, className = '', night = false }) 
 function SceneCloudSun() {
   // Sun peeks out behind a drifting cloud.
   return (
-    <svg viewBox="0 0 240 160" className="wc-svg" role="img" aria-label="Partly cloudy">
+    <svg viewBox="0 0 240 160" className="wc-svg" aria-hidden="true">
       <defs>
         <radialGradient id="wc-sun-halo-2" cx="50%" cy="50%" r="50%">
           <stop offset="0%"   stopColor="#ffd98a" stopOpacity="0.5" />
@@ -124,7 +125,7 @@ function SceneCloudMoon() {
   // Night version of partly-cloudy: moon tucked behind a drifting cloud,
   // plus two small stars so the sky is not empty.
   return (
-    <svg viewBox="0 0 240 160" className="wc-svg wc-night" role="img" aria-label="Partly cloudy night">
+    <svg viewBox="0 0 240 160" className="wc-svg wc-night" aria-hidden="true">
       <defs>
         <radialGradient id="wc-moon-halo-2" cx="50%" cy="50%" r="50%">
           <stop offset="0%"   stopColor="#dce4ff" stopOpacity="0.45" />
@@ -149,7 +150,7 @@ function SceneCloudMoon() {
 function SceneCloud({ night = false }) {
   // Two layers drifting at different speeds.
   return (
-    <svg viewBox="0 0 240 160" className={`wc-svg${night ? ' wc-night' : ''}`} role="img" aria-label="Cloudy">
+    <svg viewBox="0 0 240 160" className={`wc-svg${night ? ' wc-night' : ''}`} aria-hidden="true">
       <g className="wc-drift-slow"><Cloud x={60}  y={46} scale={1.35} night={night} /></g>
       <g className="wc-drift-fast"><Cloud x={20}  y={90} scale={0.95} opacity={0.85} night={night} /></g>
       <g className="wc-drift-mid" ><Cloud x={130} y={100} scale={1.1}  opacity={0.9}  night={night} /></g>
@@ -178,7 +179,7 @@ function Raindrops({ heavy = false }) {
 
 function SceneRain({ heavy = false, night = false }) {
   return (
-    <svg viewBox="0 0 240 160" className={`wc-svg${night ? ' wc-night' : ''}`} role="img" aria-label={heavy ? 'Heavy rain' : 'Rain'}>
+    <svg viewBox="0 0 240 160" className={`wc-svg${night ? ' wc-night' : ''}`} aria-hidden="true">
       <g className="wc-drift-slow"><Cloud x={70} y={34} scale={1.4} night={night} /></g>
       <g className="wc-drift-mid" ><Cloud x={20} y={56} scale={0.95} opacity={0.85} night={night} /></g>
       <Raindrops heavy={heavy} />
@@ -189,7 +190,7 @@ function SceneRain({ heavy = false, night = false }) {
 function SceneSnow({ night = false }) {
   const flakes = 14
   return (
-    <svg viewBox="0 0 240 160" className={`wc-svg${night ? ' wc-night' : ''}`} role="img" aria-label="Snow">
+    <svg viewBox="0 0 240 160" className={`wc-svg${night ? ' wc-night' : ''}`} aria-hidden="true">
       <g className="wc-drift-slow"><Cloud x={70} y={34} scale={1.4} night={night} /></g>
       <g className="wc-drift-mid" ><Cloud x={20} y={56} scale={0.95} opacity={0.85} night={night} /></g>
       <g className="wc-snow">
@@ -210,7 +211,7 @@ function SceneSnow({ night = false }) {
 
 function SceneBolt({ night = false }) {
   return (
-    <svg viewBox="0 0 240 160" className={`wc-svg${night ? ' wc-night' : ''}`} role="img" aria-label="Thunderstorm">
+    <svg viewBox="0 0 240 160" className={`wc-svg${night ? ' wc-night' : ''}`} aria-hidden="true">
       <g className="wc-drift-slow"><Cloud x={60} y={30} scale={1.45} night={night} /></g>
       <g className="wc-drift-mid" ><Cloud x={15} y={54} scale={0.95} opacity={0.85} night={night} /></g>
       <Raindrops />
@@ -223,7 +224,7 @@ function SceneBolt({ night = false }) {
 
 function SceneFog({ night = false }) {
   return (
-    <svg viewBox="0 0 240 160" className={`wc-svg${night ? ' wc-night' : ''}`} role="img" aria-label="Fog">
+    <svg viewBox="0 0 240 160" className={`wc-svg${night ? ' wc-night' : ''}`} aria-hidden="true">
       <g className="wc-drift-slow"><Cloud x={60} y={28} scale={1.2} opacity={0.6} night={night} /></g>
       <g className="wc-fog">
         {[60, 82, 104, 126].map((y, i) => (
@@ -265,18 +266,16 @@ function WeatherScene({ icon, night }) {
   }
 }
 
-function todayLabel() {
-  return new Date().toLocaleDateString('en-US',
-    { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Chicago' })
+function chicagoHour() {
+  return Number(new Date().toLocaleString('en-US',
+    { timeZone: 'America/Chicago', hour: 'numeric', hour12: false }))
 }
 
-function fallbackGreeting(name) {
-  const chicagoHour = Number(new Date().toLocaleString('en-US',
-    { timeZone: 'America/Chicago', hour: 'numeric', hour12: false }))
-  const greet = chicagoHour < 12 ? 'Good morning'
-               : chicagoHour < 18 ? 'Good afternoon'
-               : 'Good evening'
-  return `${greet}, ${name}`
+function greetingKey() {
+  const h = chicagoHour()
+  if (h < 12) return 'weather.greetingMorning'
+  if (h < 18) return 'weather.greetingAfternoon'
+  return 'weather.greetingEvening'
 }
 
 // Night detection — prefer the backend's sunrise/sunset (ISO wall-clock in
@@ -309,6 +308,23 @@ function isNightNow(sunrise, sunset) {
 }
 
 export default function WeatherCard({ name }) {
+  const { t, fmt } = useI18n()
+  // The weather API returns English condition labels. Map the common WMO
+  // families to dictionary keys so a zh switch does not leave "Partly cloudy"
+  // in the middle of Chinese copy; unknown labels fall back to the raw value.
+  const conditionLabel = (label) => {
+    if (!label) return ''
+    const s = label.toLowerCase()
+    if (s.includes('thunder')) return t('weather.condition.thunderstorm')
+    if (s.includes('snow')) return t('weather.condition.snow')
+    if (s.includes('rain') || s.includes('drizzle')) return t('weather.condition.rain')
+    if (s.includes('fog')) return t('weather.condition.fog')
+    if (s.includes('overcast')) return t('weather.condition.overcast')
+    if (s.includes('partly')) return t('weather.condition.partlyCloudy')
+    if (s.includes('mostly clear')) return t('weather.condition.mostlyClear')
+    if (s.includes('clear')) return t('weather.condition.clear')
+    return label
+  }
   const [weather, setWeather] = useState(null)
   const [failed, setFailed]   = useState(false)
   const [showChart, setShowChart] = useState(false)
@@ -331,9 +347,11 @@ export default function WeatherCard({ name }) {
   }, [fetchWeather])
 
   const hasData  = !!weather && weather.temp_f != null
-  const greeting = hasData ? weather.greeting.replace('{name}', name)
-                           : fallbackGreeting(name)
-  const date     = todayLabel()
+  // Always compute the greeting on the client so language switches pick it
+  // up without reloading. The backend still returns one, but we don't rely
+  // on its locale.
+  const greeting = t(greetingKey(), { name })
+  const date     = fmt.weekdayDate(new Date().toISOString())
   const icon     = hasData ? weather.icon : 'fa-cloud-sun'
   const night    = isNightNow(weather?.sunrise, weather?.sunset)
 
@@ -361,19 +379,19 @@ export default function WeatherCard({ name }) {
             <>
               <div className="wc-temp-row">
                 <span className="wc-temp-big">{weather.temp_f}°<span className="wc-unit">F</span></span>
-                <span className="wc-label">{weather.label}</span>
+                <span className="wc-label">{conditionLabel(weather.label)}</span>
               </div>
               <div className="wc-feels">
-                Feels like {weather.feels_like_f}°F / {weather.feels_like_c}°C
+                {t('weather.feelsLike', { f: weather.feels_like_f, c: weather.feels_like_c })}
               </div>
               {weather.tomorrow && (
                 <div className="wc-tomorrow">
-                  <span className="wc-tomorrow-pill">Tomorrow</span>
-                  <span className="wc-tomorrow-label">{weather.tomorrow.label}</span>
+                  <span className="wc-tomorrow-pill">{t('weather.tomorrow')}</span>
+                  <span className="wc-tomorrow-label">{conditionLabel(weather.tomorrow.label)}</span>
                   <span className="wc-tomorrow-temp">
-                    <span className="wc-hi">H</span> {weather.tomorrow.high_f}°
+                    <span className="wc-hi">{t('weather.high')}</span> {weather.tomorrow.high_f}°
                     {weather.tomorrow.low_f != null && (
-                      <>  <span className="wc-lo">L</span> {weather.tomorrow.low_f}°</>
+                      <>  <span className="wc-lo">{t('weather.low')}</span> {weather.tomorrow.low_f}°</>
                     )}
                   </span>
                 </div>
@@ -381,7 +399,7 @@ export default function WeatherCard({ name }) {
             </>
           ) : (
             <div className="wc-placeholder">
-              {failed ? 'Weather unavailable right now.' : 'Loading weather…'}
+              {failed ? t('weather.unavailable') : t('weather.loading')}
             </div>
           )}
         </div>
@@ -390,11 +408,11 @@ export default function WeatherCard({ name }) {
       <button type="button" className="wg-trend-toggle wc-trend-toggle"
               onClick={() => setShowChart(v => !v)}
               aria-expanded={showChart}>
-        {showChart ? 'Hide 30-day trend' : 'See 30-day trend'}
+        {showChart ? t('weather.trendHide') : t('weather.trendShow')}
         <span className="wg-trend-caret" aria-hidden="true">{showChart ? '⌃' : '⌄'}</span>
       </button>
       {showChart && (
-        <Suspense fallback={<div className="small text-muted py-3">Loading chart…</div>}>
+        <Suspense fallback={<div className="small text-muted py-3">{t('weather.trendLoading')}</div>}>
           <WeatherChart />
         </Suspense>
       )}

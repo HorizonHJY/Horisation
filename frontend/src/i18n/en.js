@@ -621,6 +621,61 @@ const en = {
       "signInPost": "Sign in to post"
     }
   },
+  "home": {
+    "friend": "friend",
+    "quickAccess": {
+      "title": "Quick Access",
+      "subtitle": "Everyday tools, one tap away"
+    },
+    "features": {
+      "market": {
+        "title": "Market",
+        "descMember": "Browse and post second-hand listings.",
+        "descGuest": "Browse second-hand listings."
+      },
+      "messageBoard": {
+        "title": "Message Board",
+        "descMember": "Chat and share with everyone.",
+        "descGuest": "Read the latest from the community."
+      },
+      "tarot": {
+        "title": "Tarot",
+        "descMember": "Draw three cards and ask a question.",
+        "descGuest": "See the deck and how a reading works."
+      }
+    }
+  },
+  "weather": {
+    "loading": "Loading weather…",
+    "unavailable": "Weather unavailable right now.",
+    "feelsLike": "Feels like {f}°F / {c}°C",
+    "tomorrow": "Tomorrow",
+    "high": "H",
+    "low": "L",
+    "trendShow": "See 30-day trend",
+    "trendHide": "Hide 30-day trend",
+    "trendLoading": "Loading chart…",
+    "greetingMorning": "Good morning, {name}",
+    "greetingAfternoon": "Good afternoon, {name}",
+    "greetingEvening": "Good evening, {name}",
+    "condition": {
+      "clear": "Clear",
+      "mostlyClear": "Mostly clear",
+      "partlyCloudy": "Partly cloudy",
+      "overcast": "Overcast",
+      "fog": "Fog",
+      "rain": "Rain",
+      "snow": "Snow",
+      "thunderstorm": "Thunderstorm"
+    }
+  },
+  "push": {
+    "bannerAria": "Enable notifications",
+    "title": "Turn on message alerts from friends",
+    "enable": "Enable",
+    "later": "Later",
+    "permissionDenied": "Notifications are blocked. Allow them in your browser settings, or retry from Profile."
+  },
   "common": {
     "close": "Close",
     "cancel": "Cancel",
@@ -858,9 +913,10 @@ const en = {
       "posting": "Posting…",
       "postingLabel": "Posting wanted…",
       "loadFailed": "Could not load wanted posts.",
-      "allCategories": "All",
+      "allCategories": "All categories",
       "emptyMine": "You haven't posted anything you're looking for yet.",
       "emptyBrowse": "No one is looking for anything right now.",
+      "emptyFiltered": "No wanted posts match these filters.",
       "deleteTitle": "Delete this wanted post?",
       "chatOpener": "Hi! I saw you're looking for \"{title}\" — I might have one. Want to chat?"
     },
@@ -1002,12 +1058,9 @@ const en = {
       "searchLabel": "Search listings",
       "searchPlaceholder": "Search listings…",
       "clearSearch": "Clear search",
-      "filterCategory": "Filter by category",
-      "filterDelivery": "Filter by delivery",
       "category": "Category",
       "delivery": "Delivery",
       "justListed": "Just listed",
-      "removeFilter": "Remove filter",
       "clearAll": "Clear all",
       "results_one": "{n} result",
       "results_other": "{n} results",
@@ -1021,6 +1074,20 @@ const en = {
       "loadMoreFailed": "Could not load more listings.",
       "loadMineFailed": "Could not load your listings.",
       "loadDetailFailed": "Could not load this listing."
+    },
+    "filters": {
+      "title": "Filters",
+      "button": "Filters",
+      "activeCount": "Filters, {n} active",
+      "applied": "Active filters",
+      "remove": "Remove filter: {label}",
+      "condition": "Condition",
+      "quick": "Quick filters",
+      "justListedHint": "Posted within a week of the newest listing",
+      "reset": "Reset",
+      "apply": "Apply",
+      "showResults_one": "Show {n} result",
+      "showResults_other": "Show {n} results"
     },
     "export": {
       "title": "Export listings",
@@ -1052,6 +1119,47 @@ const en = {
       "postListing": "Post a Listing",
       "mine": "You haven't posted anything yet.",
       "browse": "Nothing up for grabs right now."
+    }
+  },
+  "readingChat": {
+    "defaultTitle": "Follow-up",
+    "defaultPlaceholder": "Keep asking…",
+    "sendError": "Could not send. Please try again.",
+    "emptyInline": "No follow-ups yet. Ask anything; answers use the Match / Miss tags you leave.",
+    "emptyDrawer": "Ask anything. Answers use the Match / Miss tags you leave.",
+    "loading": "Reading…",
+    "sendingLabel": "Sending…",
+    "send": "Send",
+    "answerError": "Could not get an answer. Please rephrase and try again.",
+    "startersAria": "Starter questions",
+    "inputAria": "Your question",
+    "closeAria": "Close"
+  },
+  "tarot": {
+    "daily": {
+      "titleEn": "Today's Card",
+      "titleZh": "Today's Card",
+      "upright": "Upright",
+      "reversed": "Reversed",
+      "fullCta": "Open the full reader →",
+      "streakLabel": "🔥 {days}-day streak",
+      "streakEmpty": "Draw one today to start a streak",
+      "streakAria": "{days}-day drawing streak",
+      "streakAriaEmpty": "No drawing streak yet",
+      "chatTitle": "Ask about today's card",
+      "chatSubtitle": "Keep it about this card (3 per day)",
+      "chatCollapsedLabel": "Ask about today's card",
+      "chatCollapsedCount": "{remaining} left",
+      "chatCollapsedExhausted": "All 3 questions used",
+      "chatToggleExpand": "Open follow-up",
+      "chatToggleCollapse": "Close follow-up",
+      "placeholder": "Ask about today's card…",
+      "placeholderExhausted": "You've used today's 3 questions. Come back tomorrow.",
+      "remaining": "{remaining} of {limit} questions left today.",
+      "exhausted": "You've used all 3 follow-ups for today. Come back tomorrow.",
+      "sendError": "Could not send. Please try again.",
+      "starter1": "What is this card reminding me of today?",
+      "starter2": "Should I take the lead or wait today?"
     }
   },
   "profile": {

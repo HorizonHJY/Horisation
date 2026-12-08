@@ -1,10 +1,13 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
 import { ConfirmDialog } from '../components/Modal'
+import FilterSheet, { FilterTrigger, FilterChips } from '../components/FilterSheet'
 import { useI18n, errText } from '../i18n'
 import { WANTED_CONDITION_CODES, enumLabel, categoryName } from '../lib/marketEnums'
+import { wantedBrowseSchema, wantedMatches } from '../lib/marketFilters'
+import { emptyValue, countActive } from '../lib/filterState'
 
 /**
  * Market → Wanted sub-panel.
@@ -16,6 +19,10 @@ import { WANTED_CONDITION_CODES, enumLabel, categoryName } from '../lib/marketEn
  *
  * Reach Out opens the Friends DM thread with the buyer — no trade_intent is
  * created (wanted posts don't reserve anything).
+ *
+ * Browse filters (category, wanted condition) use the shared FilterSheet:
+ * one Filters button plus chips, the same surface Market Browse has. The
+ * server filters by category; the condition is applied here.
  *
  * Every UI string comes from market.wanted.* / common.*; the post's title,
  * description and contact line are the buyer's own words and stay as typed.
@@ -213,8 +220,12 @@ export default function MarketWanted({ categories, user }) {
   const [myItems, setMyItems] = useState([])
   const [error, setError] = useState('')
   const [posting, setPosting] = useState(false)
-  const [categoryFilter, setCategoryFilter] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(null)
+  const filterSchema = useMemo(() => wantedBrowseSchema({ t, lang, categories }), [t, lang, categories])
+  const [filters, setFilters] = useState(() => emptyValue(filterSchema))
+  const [filterOpen, setFilterOpen] = useState(false)
+  const filterCount = countActive(filterSchema, filters)
+  const categoryFilter = filters.category
 
   const loadBrowse = useCallback(async () => {
     setLoading(true); setError('')
@@ -277,7 +288,8 @@ export default function MarketWanted({ categories, user }) {
     setSubTab('mine'); loadMine()
   }
 
-  const list = subTab === 'mine' ? myItems : items
+  const browseVisible = useMemo(() => items.filter(w => wantedMatches(w, filters)), [items, filters])
+  const list = subTab === 'mine' ? myItems : browseVisible
   const me = user?.username
 
   return (
@@ -296,27 +308,20 @@ export default function MarketWanted({ categories, user }) {
       {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
 
       {subTab === 'browse' && (
-        <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }} className="mb-3">
-          <div className="d-flex gap-2 align-items-center" style={{ width: 'max-content', paddingBottom: 2 }}
-               role="group" aria-label={t('market.browse.filterCategory')}>
-            <span className="small me-1" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>{t('market.browse.category')}</span>
-            <button onClick={() => setCategoryFilter('')} aria-pressed={!categoryFilter}
-                    className={`btn btn-sm ${!categoryFilter ? 'btn-primary' : 'btn-outline-secondary'}`}
-                    style={{ borderRadius: 20, whiteSpace: 'nowrap' }}>{t('market.wanted.allCategories')}</button>
-            {categories.map(cat => {
-              const active = categoryFilter === cat.slug
-              return (
-                <button key={cat.slug}
-                        onClick={() => setCategoryFilter(active ? '' : cat.slug)}
-                        aria-pressed={active}
-                        className={`btn btn-sm ${active ? 'btn-primary' : 'btn-outline-secondary'}`}
-                        style={{ borderRadius: 20, whiteSpace: 'nowrap' }}>
-                  <i className={`fas ${cat.icon || 'fa-tag'} me-1`} aria-hidden="true" />{categoryName(cat, lang, t)}
-                </button>
-              )
-            })}
-          </div>
+        <div className="market-toolbar mb-3">
+          <FilterTrigger schema={filterSchema} value={filters} open={filterOpen} onClick={() => setFilterOpen(true)} />
+          <FilterChips schema={filterSchema} value={filters} onChange={setFilters} className="market-toolbar__chips" />
         </div>
+      )}
+
+      {filterOpen && (
+        <FilterSheet
+          title={t('market.filters.title')}
+          schema={filterSchema}
+          value={filters}
+          onApply={setFilters}
+          onClose={() => setFilterOpen(false)}
+        />
       )}
 
       {subTab === 'create' ? (
@@ -329,9 +334,15 @@ export default function MarketWanted({ categories, user }) {
         <div className="empty-state py-5 text-center">
           <i className="fas fa-search fa-2x mb-3 text-muted" aria-hidden="true" />
           <p className="text-muted">
-            {subTab === 'mine' ? t('market.wanted.emptyMine') : t('market.wanted.emptyBrowse')}
+            {subTab === 'mine' ? t('market.wanted.emptyMine')
+              : filterCount > 0 ? t('market.wanted.emptyFiltered')
+              : t('market.wanted.emptyBrowse')}
           </p>
-          {user && (
+          {subTab === 'browse' && filterCount > 0 ? (
+            <button className="btn btn-outline-secondary btn-sm" onClick={() => setFilters(emptyValue(filterSchema))}>
+              {t('market.empty.clearFilters')}
+            </button>
+          ) : user && (
             <button className="btn btn-primary" onClick={() => setSubTab('create')}>
               {t('market.wanted.tabPost')}
             </button>

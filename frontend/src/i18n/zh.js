@@ -620,6 +620,61 @@ const zh = {
       "signInPost": "登录后发布"
     }
   },
+  "home": {
+    "friend": "朋友",
+    "quickAccess": {
+      "title": "常用功能",
+      "subtitle": "常用功能 — 一键直达"
+    },
+    "features": {
+      "market": {
+        "title": "市场",
+        "descMember": "浏览并发布二手挂单。",
+        "descGuest": "浏览二手挂单。"
+      },
+      "messageBoard": {
+        "title": "留言板",
+        "descMember": "与大家聊天、分享。",
+        "descGuest": "看看社区的最新动态。"
+      },
+      "tarot": {
+        "title": "塔罗",
+        "descMember": "抽三张牌，问一个问题。",
+        "descGuest": "看看牌面和一次解读是怎么回事。"
+      }
+    }
+  },
+  "weather": {
+    "loading": "天气加载中…",
+    "unavailable": "暂时无法获取天气。",
+    "feelsLike": "体感 {f}°F / {c}°C",
+    "tomorrow": "明天",
+    "high": "高",
+    "low": "低",
+    "trendShow": "查看 30 天趋势",
+    "trendHide": "收起 30 天趋势",
+    "trendLoading": "图表加载中…",
+    "greetingMorning": "{name}，早上好",
+    "greetingAfternoon": "{name}，下午好",
+    "greetingEvening": "{name}，晚上好",
+    "condition": {
+      "clear": "晴",
+      "mostlyClear": "大部晴朗",
+      "partlyCloudy": "局部多云",
+      "overcast": "阴",
+      "fog": "雾",
+      "rain": "雨",
+      "snow": "雪",
+      "thunderstorm": "雷雨"
+    }
+  },
+  "push": {
+    "bannerAria": "开启通知",
+    "title": "开启好友消息提醒",
+    "enable": "开启",
+    "later": "稍后",
+    "permissionDenied": "已拒绝通知权限。想开启请到浏览器设置里允许，或从 Profile 页重试。"
+  },
   "common": {
     "close": "关闭",
     "cancel": "取消",
@@ -851,9 +906,10 @@ const zh = {
       "posting": "发布中…",
       "postingLabel": "正在发布求购…",
       "loadFailed": "无法加载求购信息。",
-      "allCategories": "全部",
+      "allCategories": "全部分类",
       "emptyMine": "你还没有发布过求购。",
       "emptyBrowse": "目前没有人在求购。",
+      "emptyFiltered": "没有符合筛选条件的求购。",
       "deleteTitle": "删除这条求购？",
       "chatOpener": "你好！看到你在求购“{title}”，我这里可能有，要聊聊吗？"
     },
@@ -986,12 +1042,9 @@ const zh = {
       "searchLabel": "搜索商品",
       "searchPlaceholder": "搜索商品…",
       "clearSearch": "清空搜索",
-      "filterCategory": "按分类筛选",
-      "filterDelivery": "按交付方式筛选",
       "category": "分类",
       "delivery": "交付方式",
       "justListed": "最新发布",
-      "removeFilter": "移除此筛选",
       "clearAll": "清除全部",
       "results": "{n} 个结果",
       "loaded": "（已加载 {n} 件商品）",
@@ -1002,6 +1055,19 @@ const zh = {
       "loadMoreFailed": "无法加载更多商品。",
       "loadMineFailed": "无法加载你的商品。",
       "loadDetailFailed": "无法加载此商品。"
+    },
+    "filters": {
+      "title": "筛选",
+      "button": "筛选",
+      "activeCount": "筛选，{n} 项生效",
+      "applied": "当前筛选",
+      "remove": "移除筛选：{label}",
+      "condition": "成色",
+      "quick": "快捷筛选",
+      "justListedHint": "最新一件商品上架一周内发布的",
+      "reset": "重置",
+      "apply": "应用",
+      "showResults": "显示 {n} 个结果"
     },
     "export": {
       "title": "导出商品",
@@ -1032,6 +1098,47 @@ const zh = {
       "postListing": "发布商品",
       "mine": "你还没有发布商品。",
       "browse": "暂时没有在售商品。"
+    }
+  },
+  "readingChat": {
+    "defaultTitle": "追问",
+    "defaultPlaceholder": "接着问…",
+    "sendError": "没有发出去，再试一次。",
+    "emptyInline": "还没有追问。想到什么直接问，回答会参考你标的「准 / 不准」。",
+    "emptyDrawer": "想问什么都可以。回答会参考你标的「准 / 不准」。",
+    "loading": "正在看…",
+    "sendingLabel": "作答中…",
+    "send": "发送",
+    "answerError": "没有答上来，换个说法再问一次。",
+    "startersAria": "起手问题",
+    "inputAria": "你的问题",
+    "closeAria": "关闭"
+  },
+  "tarot": {
+    "daily": {
+      "titleEn": "Today's Card",
+      "titleZh": "今日一签",
+      "upright": "正位",
+      "reversed": "逆位",
+      "fullCta": "体验完整功能 →",
+      "streakLabel": "🔥 连续 {days} 天",
+      "streakEmpty": "今天抽一张，开始记录",
+      "streakAria": "连续签到 {days} 天",
+      "streakAriaEmpty": "还没有连续记录",
+      "chatTitle": "追问今日一签",
+      "chatSubtitle": "就今天这张牌继续问（每天 3 条）",
+      "chatCollapsedLabel": "追问今日一签",
+      "chatCollapsedCount": "还可问 {remaining} 次",
+      "chatCollapsedExhausted": "今日 3 次已用完",
+      "chatToggleExpand": "展开追问",
+      "chatToggleCollapse": "收起追问",
+      "placeholder": "接着问今天这张牌…",
+      "placeholderExhausted": "今天的追问已用完，明天再来",
+      "remaining": "今天还可以追问 {remaining} 次 / 共 {limit} 次。",
+      "exhausted": "今天的 3 次追问已用完，明天再来。",
+      "sendError": "没有发出去，再试一次。",
+      "starter1": "这张牌今天在提醒我什么？",
+      "starter2": "今天该主动还是等？"
     }
   },
   "profile": {

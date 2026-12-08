@@ -1,0 +1,93 @@
+{
+  "checks": [
+    {
+      "ctx": "browse en@390",
+      "layout": {
+        "scrollW": 390,
+        "vw": 390,
+        "wide": [],
+        "sideScroll": [],
+        "oldBars": 0,
+        "triggers": 1
+      },
+      "badgeRatio": 4.84,
+      "pressedRatio": 4.84,
+      "deepChips": [
+        "Furniture",
+        "Brand new",
+        "Just listed"
+      ]
+    },
+    {
+      "ctx": "wanted en@390",
+      "cards0": 3
+    },
+    {
+      "ctx": "browse en@1440",
+      "layout": {
+        "scrollW": 1440,
+        "vw": 1440,
+        "wide": [],
+        "sideScroll": [],
+        "oldBars": 0,
+        "triggers": 1
+      },
+      "badgeRatio": 4.84,
+      "pressedRatio": 4.84,
+      "deepChips": [
+        "Furniture",
+        "Brand new",
+        "Just listed"
+      ]
+    },
+    {
+      "ctx": "wanted en@1440",
+      "cards0": 3
+    },
+    {
+      "ctx": "browse zh@390",
+      "layout": {
+        "scrollW": 390,
+        "vw": 390,
+        "wide": [],
+        "sideScroll": [],
+        "oldBars": 0,
+        "triggers": 1
+      },
+      "badgeRatio": 4.84,
+      "pressedRatio": 4.84,
+      "deepChips": [
+        "家具",
+        "全新",
+        "最新发布"
+      ]
+    },
+    {
+      "ctx": "wanted zh@390",
+      "cards0": 3
+    },
+    {
+      "ctx": "browse zh@1440",
+      "layout": {
+        "scrollW": 1440,
+        "vw": 1440,
+        "wide": [],
+        "sideScroll": [],
+        "oldBars": 0,
+        "triggers": 1
+      },
+      "badgeRatio": 4.84,
+      "pressedRatio": 4.84,
+      "deepChips": [
+        "家具",
+        "全新",
+        "最新发布"
+      ]
+    },
+    {
+      "ctx": "wanted zh@1440",
+      "cards0": 3
+    }
+  ],
+  "problems": []
+}

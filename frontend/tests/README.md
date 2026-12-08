@@ -101,6 +101,39 @@ not in this job's section 2 call-site list. Add them in a separately scoped pass
 The deterministic timer checks resume real time before subsequent rendering
 checks; screenshots use mocked APIs, not production writes.
 
+# Market / Wanted filter sheet checks
+
+Same stack (Flask 5100, Vite 5187), its own seed. The worktree's `_data/`
+is gitignored, so a fresh checkout gets a fresh database; never point this
+at the production file.
+
+```sh
+LOCAL_DEV=1 python3 frontend/tests/seed-filter-check.py
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright-core/index.mjs \
+CHROME_PATH=/absolute/path/to/chromium \
+SHOT_DIR=../Doc/fix-shots/YYYYMMDD \
+node tests/filter-ux-check.mjs
+```
+
+The seed creates `filterseller` with six active listings over the four
+conditions, both delivery attributes and four categories (one older than
+the just-listed window) and `filterbuyer` (role horizon, for zh) with three
+open Wanted posts (any / new / used). Signed in as `filterbuyer`, en + zh,
+390 + 1440: one Filters button on the search row and no inline or
+horizontal-scroll filter bar; the sheet is a dialog (focus inside, Tab
+wraps, Escape closes) with Category / Condition / Delivery / Quick in that
+order and Brand new under Condition only; on 390 it is full height with
+Apply in view. Picking then Escape changes nothing (URL, chips, grid);
+picking Brand new + Pickup then Apply gives `?cond=new&del=pickup`, two
+chips, Filters (2) and exactly the two matching cards; a chip's × drops one
+param; Reset + Apply yields a clean URL; `?cond=new&cat=furniture&new=1`
+hydrates three chips and one card. Pressed pill and count badge contrast
+≥ 4.5:1. Wanted keeps its sub-tabs, offers two radio groups, filters to the
+one used post, shows the filtered empty state with Clear filters. Writes
+`filter-ux-browse-*`, `filter-ux-sheet-*`, `filter-ux-applied-*`,
+`filter-ux-wanted-*`, `filter-ux-wanted-sheet-*`, `filter-ux-wanted-empty-*`
+and `filter-ux-checks.json`.
+
 # Sidebar Recent, invite codes, profile groups + guest detail checks
 
 Same stack as the export checks (seed, Flask 5100, Vite 5187). The admin

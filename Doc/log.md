@@ -1,5 +1,14 @@
 # Horisation — Development Log
 
+## 2026-12-08 — Market / Wanted：筛选统一成一个「筛选」按钮 + 抽屉，全新移出交付组
+
+- **为什么**：Browse 两排横排 / 横滚的 chip，Wanted 另一排横滚，样式不一致、手机上挤；「全新 / New」排在交付方式那一组里，语义不对。按 Facebook Marketplace / eBay / Craigslist 的通用做法改：列表上只有一个 **Filters (n)** 按钮（与搜索框同一行），已应用的条件在搜索框下方成 chip，点 × 单独移除、Clear all 清空；选择在单独的抽屉里完成。
+- **新组件** `components/FilterSheet.jsx`（`FilterSheet` / `FilterTrigger` / `FilterChips`），基于共用 `Modal`（focus trap、Esc、aria-modal、滚动锁）：手机全高底部 sheet（body 滚动、footer 固定），桌面居中对话框，所有 section 展开可见。**Draft 语义**：打开时复制已应用值，Apply 才写回（Market 写 URL，Wanted 写 state），Reset 清空草稿（不自动提交，eBay 的做法），Esc / 背景 / × 丢弃草稿。计数排除默认值，每个选中的码算 1，与 chip 数一致。Apply 按钮在 Browse 里显示草稿的结果数（“Show 3 results”）。
+- **Schema** 在 `lib/marketFilters.js`：Browse = 分类（多选，`cat`）/ 成色（多选 new / used_6m / used_1y / used_1y_plus，`cond`，旧链接 `cond=new` 仍有效）/ 交付（pickup / delivery，`del`）/ 快捷（Just listed，`new=1`）；Wanted = 分类（单选，服务端过滴）+ 求购成色（any / new / used，客户端精确匹配），子 tab 不动。纯函数草稿逻辑在 `lib/filterState.js`。交付 OR 语义、搜索、“最新发布 = 最新一件往前 7 天”的活动窗口、结果数 / 空态文案都不变。没有后端改动。Market 没有排序，所以没有排序 section。
+- **清理**：删了 `.market-filter-scroll` / `.market-filter-chips--wrap` 和早已无人引用的 `.market-mine-filters` / `.market-mine-toolbar`；字典删 `browse.filterCategory` / `filterDelivery` / `removeFilter`，新增 `market.filters.*`、`wanted.emptyFiltered`（筛选后为空的文案 + Clear filters），Wanted 的“All”改为“All categories / 全部分类”。Market.jsx CJK 预算 6 → 4。Wanted 的筛选仍在 state 里，不入 URL（与以前一致）。
+- **验证**：`npm test` 46 项（新增 `lib/__tests__/marketFilters.test.js` 9 项：schema 里 new 只在 condition、draft 不动 applied、reset 归默认、计数排除默认、URL 往返含旧链接、过滴谓词；`components/__tests__/filterSheet.test.js` 5 项 SSR 渲染：section 顺序、New 在 Condition 不在 Delivery、pressed 状态、计数、chips 可移除）；`npm run build` 通过。Playwright `tests/filter-ux-check.mjs`（本地 Flask 5100 + Vite 5187，`tests/seed-filter-check.py` 种 6 件商品 + 3 条求购）en/zh × 390/1440：无横滚容器、页面不横向溢出；抽屉 focus 进入、Tab 不外溢、Esc 丢弃草稿（URL / chips / 网格不变）；Apply 后 `?cond=new&del=pickup`、两个 chip、Filters (2)、网格只剩匹配的 2 件；chip × 移除一项；Reset + Apply 回到干净 URL；深链 `?cond=new&cat=furniture&new=1` 还原 3 个 chip；选中 pill 与计数徽标对比度 ≥ 4.5；Wanted 子 tab 在、两组 radio、按 used 过滴到 1 条、不匹配分类显示筛选空态 + Clear filters。截图 `Doc/fix-shots/20261208/filter-ux-*.png`。
+- **Review**（Claude Sonnet，隔离审 diff）：APPROVE，无 P1。P2-1 切 tab 时关掉打开的筛选抽屉 — 已修（`useEffect(() => setFilterOpen(false), [tab])`）。P2-2 `FilterSheet` 里 fieldset/legend 之外又给内层 group 加 `aria-labelledby` 属重复标注 — 保留：radiogroup / group 本身需要可访问名称，legend 只命名 fieldset。P2-4 `justListedCutoff(browseListing)` 和 `browseCountFor` 每次 render 都扫一遍列表 — 记录，列表只有百条量级，`browseListing` 本身也未 memo，暂不动。P2-3 zh 的 `market.filters.showResults` 是单一形式而 en 是 `_one/_other` — 这正是本仓库的约定（中文无复数，`dict.test.js` 把 `_one/_other` 归一化到基键，`results` / `views` 等既有键同样写法），不改。另一轮 Opus 审查的两个 P1 也在本次处理：(1) Market tab 列表 `.map(t => …)` 和 `setTab(t)` 遮蔽了 i18n 的 `t`，改名为 `opt` / `key`；(2) Clear all 漏清 `cond`、筛选 pill 只有分类 / 交付 — 新结构里 `clearAllFilters` 通过 `toParams(schema, {})` 清掉每个 section 的参数，`FilterChips` 由 `activeChips` 逐 section 生成，成色和最新发布都有 chip（单元测试 + Playwright 深链用例覆盖）。
+
 ## 2026-12-06 — Market: paused 蒙版 + My Listings 多选批量操作
 
 - **Paused 蒙版**：paused 商品在卖家自己的 My Listings 卡片和详情弹窗图片区覆盖灰色半透明蒙版 + 斜章 "Paused / 已下架"，结构复用 sold 的 `market-card__sold-overlay` / `sold-mark`（新增 `market-card__img--paused`、`sold-mark--paused`），颜色灰色区别于 sold 的深色。仅 `isPaused && isMine` 时出现（Browse 本来无 paused；他人直链只见占位页）。顺带修了无图商品不显示 sold / paused 章的问题（`ListingCover` 无 src 时也渲染章）。
@@ -2627,3 +2636,32 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 后端: 已售详情对非卖家（含游客）清空 contact；`?track=0` 不增加浏览量。
 - 验证: 前端 32 项、后端 17 项目标测试、build 通过；浏览器 13 项；独立 Sonnet 审查 PASS。
 - Invite 创建失败未能复现（生产 UI 实测可创建，测试码已删）；本次针对手机弹窗可见性和错误反馈做了加固。
+
+## 2026-12-08 Market/求购统一筛选面板
+- 搜索栏旁新增「筛选」按钮，打开独立面板：手机底部全屏 sheet、桌面居中对话框；分区 Category / Condition / Delivery / Quick（Just listed）；底部 Apply / Reset，关闭丢弃草稿。
+- 顶部只保留已选条件 chips，可一键移除；不再使用横向滚动筛选条，也不再把所有条件展开在页面里。
+- 「全新/New」移入 Condition，配送区只保留 Pickup/Delivery；Wanted 也接入同一套筛选组件（分类 + 成色），子标签保留。
+- 修 Opus P1：tab 循环变量改名不再遮蔽 i18n `t`；Clear all 覆盖 `q/cat/cond/del/new`；Condition 与 Just listed 都有可移除 chip。
+- 验证：前端 46 项、build 通过；独立 Opus review 的 P1 已修；Sonnet 审查 PASS，无 P1/P2。
+- 仍待收口：MarketRail 的 money/图片防御、详情点击依赖、UserProfile 剩余 i18n（P2，另开 PR）。
+
+## 2026-12-08 今日一签支持追问
+- 新增 `tarot_daily_followups` 与 `POST /api/tarot/daily/ask`、`GET /api/tarot/daily/followups[/<fid>]`：登录后按本地日期隔离，每人每天 3 问，复用现有 AI screen/quota/后台生成；feature `tarot_daily_ask`。
+- Home `DailyCard` 下挂 inline ReadingChat：两个起手问题、输入框、剩余次数、3/3 禁用、游客登录提示；问答轮询与重复提交保护。
+- DailyCard 与 ReadingChat 的 UI 文案全部迁到 en/zh key；CJK 预算 DailyCard 7、ReadingChat 0，未上调。
+- 验证：后端 11 项新测试（auth、3/天、day 作用域、跨用户、screen 计数、校验）、前端 46 项、build 通过；390/1440 中英截图；独立 Sonnet 审查 PASS。
+- P2 记录：3/天 count+insert 非原子，极端并发下可能多 1 条；后续用事务/序列约束收口。
+
+## 2026-12-08 塔罗回答跟随提问语言，追问默认收起
+- 新增 `scope.md` 的「语言」节，并由 `scope.prompt_block()` 注入到塔罗/八字的四类提示词；三张牌追问和今日一签追问的 system prompt 也加了显式规则：英文提问用英文回答，中文提问用中文回答；无问题时中文。
+- 追问 prompt 版本升至 v2；语言规则测试 6 项通过。
+- Home 今日一签的追问区改为默认收起：一行 disclosure（标题 + 剩余次数 + aria-expanded），只有展开才挂载 ReadingChat；忙碌时不可收起，保留配额/游客/轮询行为。
+- DailyCard 新增 en/zh key，CJK 预算未上调；前端 46 项、build 通过；独立 Sonnet 审查 PASS。
+- P2 记录：`panelId` 目前是固定字符串，同页多实例会有重复 id，后续改 `useId()`。
+
+## 2026-12-08 Home 全量双语与前端 i18n 规则
+- Home、WeatherCard、PushPromptBanner、MarketRail 全部改走字典；新增 `home.*`、`weather.*`、`push.*`；天气描述按 WMO 家族映射为晴/多云/阴/雾/雨/雪/雷雨，未知值回退原文。
+- `fmt.weekdayDate` 统一日期；问候语在客户端按当前时间计算，语言切换无需刷新。
+- `PRODUCT.md`、`CLAUDE.md` 写入长期规则，新增 `Doc/frontend-i18n-requirements.md` 验收清单：新页面/组件必须走 t()、双语言 390/1440 无刷新验证、CJK 棘轮、lint、error code。
+- CJK 预算：Home 1→0、PushPromptBanner 4→0；WeatherCard 无新增硬编码。
+- 验证：前端 46 项、build 通过；390/1440 中英截图；Sonnet 审查 PASS；P2（测试断言、天气英文）已修。

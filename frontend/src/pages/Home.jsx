@@ -1,24 +1,10 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../App'
+import { useI18n } from '../i18n'
 import WeatherCard from '../components/WeatherCard'
 import DailyCard from '../components/DailyCard'
 import MarketRail from '../components/MarketRail'
-
-const FEATURES_MEMBER = [
-  { icon: 'fa-store',    color: '#27ae60', title: 'Market',        desc: 'Browse and post second-hand listings.', to: '/market'   },
-  { icon: 'fa-comments', color: '#d97706', title: 'Message Board', desc: 'Chat and share with everyone.',         to: '/feedback' },
-  { icon: 'fa-moon',     color: '#8b5fbf', title: 'Tarot',         desc: 'Draw three cards and ask a question.',   to: '/tarot'    },
-]
-
-/* Guests see the open pages — Memo is members-only, so it leaves the row;
-   Tarot takes its slot. The point is that every card on the home page
-   should lead somewhere the visitor can actually open. */
-const FEATURES_GUEST = [
-  { icon: 'fa-store',          color: '#27ae60', title: 'Market',        desc: 'Browse second-hand listings.',            to: '/market'   },
-  { icon: 'fa-comments',       color: '#d97706', title: 'Message Board', desc: 'Read the latest from the community.',     to: '/feedback' },
-  { icon: 'fa-moon',           color: '#8b5fbf', title: 'Tarot',         desc: 'See the deck and how a reading works.',   to: '/tarot'    },
-]
 
 // The flower canvas belongs to the sign-in screens. Home is a working
 // dashboard and reads better without a decorative layer behind it, so the
@@ -26,11 +12,21 @@ const FEATURES_GUEST = [
 // canvas are gone too — nothing here needs a stacking context any more.
 export default function Home() {
   const { user } = useAuth()
-  const FEATURES = user ? FEATURES_MEMBER : FEATURES_GUEST
+  const { t } = useI18n()
+
+  // Guests see the open pages — Memo is members-only, so it leaves the row;
+  // Tarot takes its slot. Every card on the home page should lead somewhere
+  // the visitor can actually open.
+  const descSuffix = user ? 'descMember' : 'descGuest'
+  const FEATURES = [
+    { icon: 'fa-store',    color: '#27ae60', title: t('home.features.market.title'),       desc: t(`home.features.market.${descSuffix}`),       to: '/market'   },
+    { icon: 'fa-comments', color: '#d97706', title: t('home.features.messageBoard.title'), desc: t(`home.features.messageBoard.${descSuffix}`), to: '/feedback' },
+    { icon: 'fa-moon',     color: '#8b5fbf', title: t('home.features.tarot.title'),        desc: t(`home.features.tarot.${descSuffix}`),        to: '/tarot'    },
+  ]
 
   return (
     <div>
-      <WeatherCard name={user?.display_name || 'friend'} />
+      <WeatherCard name={user?.display_name || t('home.friend')} />
 
       {user && <DailyCard />}
 
@@ -42,7 +38,7 @@ export default function Home() {
         color: 'var(--text-primary)',
         marginBottom: 4,
       }}>
-        Quick Access
+        {t('home.quickAccess.title')}
       </h5>
       <p style={{
         fontFamily: "'Noto Serif SC', serif",
@@ -51,12 +47,12 @@ export default function Home() {
         fontSize: '.92rem',
         marginBottom: 18,
       }}>
-        常用功能 — 一键直达
+        {t('home.quickAccess.subtitle')}
       </p>
 
       <div className="row g-3">
         {FEATURES.map(({ icon, color, title, desc, to }) => (
-          <div key={title} className="col-12 col-sm-6 col-lg-4">
+          <div key={to} className="col-12 col-sm-6 col-lg-4">
             <Link
               to={to}
               className="card card-hover h-100 text-decoration-none"

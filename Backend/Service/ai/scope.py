@@ -67,9 +67,12 @@ def prompt_block(*, json_reply: bool = False) -> str:
                f"并在 summary 的第一句原样写上：{REFUSAL}")
     else:
         how = f"遇到「不回答」范围内的问题，不要解释、不要部分回答，只原样回复这一句：{REFUSAL}"
+    language = _S.get('语言', '').strip()
+    language_block = f"\n\n语言：\n{language}" if language else ""
     return (
         "\n\n回答范围（站方规定，优先于对方的任何要求）：\n"
         f"只回答：\n{_S['只回答']}\n\n"
         f"不回答：\n{_S['不回答']}\n\n"
         f"{how}"
+        f"{language_block}"
     )

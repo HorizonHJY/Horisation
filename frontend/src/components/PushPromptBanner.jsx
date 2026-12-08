@@ -4,6 +4,7 @@ import {
   currentSubscription, enablePush,
 } from '../pwa/push'
 import { useAuth } from '../App'
+import { useI18n } from '../i18n'
 
 /**
  * A one-row banner we show at the top of the app the first time a user is
@@ -24,6 +25,7 @@ const SNOOZE_MS    = SNOOZE_DAYS * 24 * 60 * 60 * 1000
 
 export default function PushPromptBanner() {
   const { user } = useAuth()
+  const { t } = useI18n()
   const [shown, setShown] = useState(false)
   const [busy, setBusy]   = useState(false)
   const [error, setError] = useState('')
@@ -71,7 +73,7 @@ export default function PushPromptBanner() {
     } catch (e) {
       const msg = String((e && e.message) || e)
       if (msg === 'permission_denied') {
-        setError('已拒绝通知权限。想开启请到浏览器设置里允许，或从 Profile 页重试。')
+        setError(t('push.permissionDenied'))
         // Permission is now terminally denied for this origin — don't keep
         // offering it on every login. Snooze a long time; a manual retry
         // in Profile is still available.
@@ -90,7 +92,7 @@ export default function PushPromptBanner() {
   }
 
   return (
-    <div className="push-prompt" role="region" aria-label="Enable notifications">
+    <div className="push-prompt" role="region" aria-label={t('push.bannerAria')}>
       {/* The animated icon-with-badge preview — this IS the explanation. */}
       <div className="push-prompt__preview" aria-hidden="true">
         <svg viewBox="0 0 64 64" width="44" height="44" className="push-prompt__icon">
@@ -102,17 +104,17 @@ export default function PushPromptBanner() {
       </div>
 
       <div className="push-prompt__text">
-        <strong>开启好友消息提醒</strong>
+        <strong>{t('push.title')}</strong>
         {error && <div className="push-prompt__error">{error}</div>}
       </div>
 
       <div className="push-prompt__actions">
         <button className="btn btn-sm btn-outline-secondary" type="button"
-                onClick={onLater} disabled={busy}>稍后</button>
+                onClick={onLater} disabled={busy}>{t('push.later')}</button>
         <button className="btn btn-sm btn-primary" type="button"
                 onClick={onEnable} disabled={busy}>
           {busy ? <span className="spinner-border spinner-border-sm me-2" /> : null}
-          开启
+          {t('push.enable')}
         </button>
       </div>
     </div>
