@@ -13,6 +13,12 @@
 - **测试**：`cd frontend && npm test` → **72 pass / 0 fail**（新增 `lib/__tests__/myListings.test.js` 14 项：分组顺序、最新/最早在组内互为逆序、sold 永不越过 active、未知状态与缺失日期的兜底、不改入参数组、纯日期无时间、跨午夜不漂移；已登记进 `package.json` 的 test 脚本）。`npm run build` 通过。
 - **窄屏验证**：headless Chrome 量真实 DOM + 构建后 CSS，390 与 1440、中英文各一遍 → 工具栏单行高 46px、`flex-wrap: nowrap`、各元素矩形零重叠、actions 完整在视口内（390 下 en：状态胶囊 12→139、排序胶囊 147→225、actions 258→378）；排序按钮点击区 78×36（中文 58×36）。对比度：浅色标签 17.4:1、图标 5.74:1，深色 11.87:1 / 6.73:1，且与既有筛选胶囊用的是同一组前景/背景变量。图标 `fa-arrow-down-wide-short` / `fa-arrow-up-short-wide` 已确认存在于项目加载的 Font Awesome 6.4.0。
 - **未改**：`release.json`、其他页面、`i18n/fmt.js`、后端。
+## 2026-12-09 — 聊天「+」面板改为向上展开 + 取消 Enter 发送
+
+- **为什么**：「+」面板原来挂在 composer 下方，展开时内容从消息列表一侧往下掉，观感是「向下弹出」，而不是从 + 按钮长出来；另外 Enter 直接发送，经常把没写完的消息发出去，用户要求只有发送按钮能发。
+- **改动**：`pages/Friends.jsx` 把 `.fr-plus-wrap` 整块移到 `.fr-compose` 之前（纯位置移动，菜单项、socket、消息渲染都没动），composer 仍钉在底部，面板展开时挤压 `.fr-msgs`，消息列表被顶上去。`index.css` 的 `.fr-plus-wrap` 保留 `grid-template-rows: 0fr → 1fr` 的免测量高度过渡（220ms ease-out），`__in` 改为 `display:grid; align-content:end` 并补上 `--bg-subtle` 底色，让内容被从上方裁切、贴着底边向上露出；菜单本身再加 `opacity 0→1 / translateY(10px)→0`。顺带删掉文件末尾那条重复的 `.fr-plus-wrap { border-top; background }`——它让关闭状态仍留 1px 发丝线，移到 composer 上方后会和 composer 的上边框叠成双线。`prefers-reduced-motion` 下三个过渡全部关闭，直接到位。输入框去掉 `onKeyDown`，Enter 不再发送；`isImeEnter` 在 Friends 已无引用，删掉该 import（helper 本身被 Groups/BaziAsk 等仍在用，保留）。
+- **测试**：`cd frontend && npm test` → **58 pass / 0 fail**；`npm run build` 成功。动画用 headless Chrome 截图验证：390 与 1440 下关闭态 `wrapH=0`、消息列表与 composer 之间无缝隙；展开态 `wrapH=91`，面板位于消息列表与 composer 之间，`transitionend` 正常触发（底部消息回弹可见）；中间帧可见内容贴底边向上露出；再次关闭回到 0；`--force-prefers-reduced-motion` 下 40ms 即为 91（无过渡）。
+- **已知限制（P2）**：需求里「Enter 插入换行」在当前 composer 做不到——它是单行 `<input>`，且消息气泡没有 `white-space: pre-wrap`。本次只去掉 Enter 发送（Enter/Shift+Enter 均无动作，输入框不在任何 form 内，不会误触发提交）。要真正支持换行需要把 composer 换成 textarea 并让气泡保留换行，涉及消息渲染，超出本次范围。
 
 ## 2026-12-08 — 好友聊天白屏修复
 
