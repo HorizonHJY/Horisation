@@ -1,8 +1,8 @@
 {
-  "version": "1.0.19",
-  "display": "1.0.19",
-  "git_sha": "f9d8f2e",
-  "released_at": "2026-12-09T16:39:28Z",
-  "summary_zh": "手机首页把市集摊位提到每日卡之后，横向滑动展示；导航分组改为找乐子/聚会小游戏/实用小工具。",
-  "summary_en": "On phones the Market rail now sits right after the daily card as a horizontal snap strip; nav groups renamed to Fun / Party Games / Utilities."
+  "version": "1.0.20",
+  "display": "1.0.20",
+  "git_sha": "e4840fd",
+  "released_at": "2026-12-09T17:12:41Z",
+  "summary_zh": "首页新增会员投票：horizon 可发起一个问题 + 3 个固定选项 + 其他，用户一人一票，自定义选项可被投票，投完折叠看结果。",
+  "summary_en": "Home now has member polls: horizon creates a question with three fixed options plus Other; one vote per user, custom options are votable, and the card collapses to results after voting."
 }
