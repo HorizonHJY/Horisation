@@ -3144,6 +3144,14 @@ button.fr-chip:hover { filter: brightness(.96); }
   .fr-page.is-chat .fr-head { display: none; }
   .fr-shell.is-chat .fr-pane {
     display: flex;
+    /* Pinned to the viewport directly under the topbar, not laid out in the
+       page: when iOS Safari raises the keyboard it scrolls the document to
+       reveal the focused input, and an in-flow pane rode along with it,
+       taking the back arrow and the topbar out of frame. A fixed pane has
+       nothing to ride on — the page behind it is locked by useScrollLock in
+       Friends.jsx — so only its height changes. Below the topbar (99) and
+       the sidebar drawer (200); above nothing else on this page. */
+    position: fixed; top: var(--topbar-h); left: 0; right: 0; z-index: 10;
     /* Lift the pane by the keyboard height so the compose stays above
        the on-screen keyboard on iOS Safari, where dvh does not shrink. */
     height: calc(100vh - var(--topbar-h) - var(--kbh, 0px));

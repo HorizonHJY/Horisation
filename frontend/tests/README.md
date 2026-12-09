@@ -207,3 +207,28 @@ pane bottom versus 34px under the replayed 1.0.24 rule; the '+' panel ends at
 the same 8px line; the new-message pill stays above the composer; nothing
 overflows. Inset 0 (Android) stays at 0px; 1440 is identical with or without
 the inset.
+
+# Friend chat iPhone keyboard check
+
+Same mocked stack (Vite 5193 with `tests/vite.chatpill.config.js`).
+
+```sh
+npx vite --config tests/vite.chatpill.config.js --host 127.0.0.1 --port 5193
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright-core/index.mjs \
+CHROME_PATH=/absolute/path/to/chromium \
+node tests/chat-keyboard-check.mjs
+```
+
+Headless Chromium has no on-screen keyboard, so the keyboard is simulated
+the way Friends.jsx publishes it (`--kbh: 300px` on `<html>`) and the iOS
+"reveal the focused input" scroll with `window.scrollTo(0, 200)` plus a real
+`focus()` on the composer and the photo file input. 390 light/dark (34px
+bottom inset through CDP): the open pane is `position: fixed` at
+`top: var(--topbar-h)`, the body is locked (`useScrollLock`), `scrollY`
+stays 0 and the back arrow does not move with the keyboard down or up; with
+the keyboard up the pane is 484px tall (844 − 60 − 300), the composer ends
+8px above the keyboard line, messages scroll internally, the '+' panel and
+the new-message pill stay inside the visible band; keyboard down restores
+60–844; closing the chat releases the lock. 1440: pane `relative`, body not
+locked, composer bottom 888 and panel 91px as before; resizing across the
+breakpoint with a chat open engages and releases the lock.

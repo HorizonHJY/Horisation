@@ -4,7 +4,7 @@ import { api } from '../api'
 import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import HandLoader from '../components/HandLoader'
-import Modal, { ConfirmDialog } from '../components/Modal'
+import Modal, { ConfirmDialog, useScrollLock } from '../components/Modal'
 import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
 import { useI18n } from '../i18n'
 import { useAuth, useNotifications } from '../App'
@@ -27,6 +27,10 @@ import { mbtiChipClass } from '../lib/mbti'
  * old row had five unlabelled icons, two of them the same eye meaning
  * opposite things.
  */
+
+// Single-pane breakpoint; must match the `@media (max-width: 1023.98px)`
+// block in index.css that turns an open chat into a fixed full-screen pane.
+const SINGLE_PANE = '(max-width: 1023.98px)'
 
 function Avatar({ display, avatar, size = 40, online = false }) {
   const { t } = useI18n()
@@ -1267,6 +1271,23 @@ export default function Friends() {
     pendingTimers.current.clear()
   }, [])
 
+  // Single-pane mode (phone / tablet portrait, the same breakpoint as the
+  // .is-chat rules in index.css). An open chat there is a fixed pane under
+  // the topbar, and the page behind it is locked the way a modal locks it:
+  // iOS Safari scrolls the document to reveal a focused input, which used
+  // to carry the pane, its back arrow and the topbar off the screen. With
+  // the body fixed there is nothing to scroll; closing the chat puts the
+  // Chats list back where it was.
+  const [singlePane, setSinglePane] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(SINGLE_PANE).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(SINGLE_PANE)
+    const apply = () => setSinglePane(mq.matches)
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
+  }, [])
+  useScrollLock(!!activeChat && singlePane)
+
   // iOS Safari does not shrink layout viewport when the keyboard rises, so
   // the compose would hide under the keyboard. visualViewport reports the
   // visible area; the diff is the keyboard height we lift the chat pane by.
@@ -1279,6 +1300,12 @@ export default function Friends() {
       document.documentElement.style.setProperty('--kbh', `${kbh}px`)
       if (kbh > 0 && stickToBottom.current && msgsRef.current) {
         msgsRef.current.scrollTop = msgsRef.current.scrollHeight
+      }
+      // Belt and braces for the keyboard: should iOS still nudge the
+      // document while a chat fills the screen, put it back at the top so
+      // the fixed pane and topbar line up with the visual viewport again.
+      if (kbh > 0 && activeChatRef.current && window.matchMedia(SINGLE_PANE).matches && (window.scrollY > 0 || vv.offsetTop > 0)) {
+        window.scrollTo(0, 0)
       }
     }
     apply()
