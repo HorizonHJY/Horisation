@@ -61,7 +61,9 @@ jobs:
       # reads the user table from _data/market.db. The file is gitignored,
       # so create an empty schema first; nothing from production is loaded.
       - name: Initialize SQLite schema
-        run: python -c "from Backend.Controller.market_db import init_db; init_db()"
+        run: |
+          mkdir -p _data
+          python -c "from Backend.Controller.market_db import init_db; init_db()"
 
       - name: Run backend tests
         run: python -m pytest tests -q -p no:cacheprovider

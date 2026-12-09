@@ -12,6 +12,7 @@ on:
       - '**.md'
       - 'Doc/**'
       - '.impeccable/**'
+      - '.github/**'
       - 'LICENSE'
 
 jobs:
