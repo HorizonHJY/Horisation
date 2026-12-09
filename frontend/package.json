@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/lib/__tests__/enterSubmit.test.js src/lib/__tests__/marketFilters.test.js src/lib/__tests__/myListings.test.js src/lib/__tests__/mbti.test.js src/lib/__tests__/release.test.js src/i18n/__tests__/dict.test.js src/components/__tests__/profileListings.test.js src/components/__tests__/filterSheet.test.js"
+    "test": "node --test src/lib/__tests__/appUpdate.test.js src/lib/__tests__/enterSubmit.test.js src/lib/__tests__/marketFilters.test.js src/lib/__tests__/myListings.test.js src/lib/__tests__/mbti.test.js src/lib/__tests__/release.test.js src/i18n/__tests__/dict.test.js src/components/__tests__/profileListings.test.js src/components/__tests__/filterSheet.test.js"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

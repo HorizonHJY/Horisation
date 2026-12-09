@@ -2846,3 +2846,13 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 前端 EditModal 新增图片区：现有图缩略图带 × 删除（内联二次确认），「添加图片」选择后先预览、点「上传 N 张」提交，满 3 张禁用；每次增删后用返回的 listing 同步编辑框、网格与详情（`applyEditedListing`），不触发整页重拉。错误走 `errText` 在弹窗内显示。发布流程与其他页面未动。i18n 新增 `market.form.photos*` 与 `errors.NO_IMAGES` / `errors.IMAGE_NOT_FOUND` 中英各一份。
 - 测试：新增 `tests/test_listing_images.py` 13 项（卖家追加并保持 id/浏览量、他人 404、上限按已有图计数且上传前拒绝、空请求/类型/大小、上传中途失败与 DB 失败后的 R2 清理、事务内二次上限、删除成功/他人/缺失/他人商品的图片、R2 删除失败仍 200、未登录 401）；后端全量 312 passed；前端 72 项、build 通过；390/1440 中英编辑框走查（删除 → 预览 → 上传）无控制台错误，页面宽度无溢出，截图 `Doc/fix-shots/20261209/listing-photos-*.png`。
 - 未改 `release.json`。
+
+## 2026-12-09 PWA 新版本自动刷新
+- 问题：手机装的 PWA 部署后仍跑旧构建，必须完全退出重开才更新。原 `UpdatePrompt` 只在检测到新构建时弹横幅，而且探测本身不可靠：探的是 `/index.html`，这个路径走 `app.py` 的静态文件分支，拿不到 shell 路由上显式的 `no-cache, no-store, must-revalidate`，代理和 webview 可以按哈希资源的长缓存一直给旧副本；就算检测到了，`refreshApp` 只调 `window.location.reload()`，standalone webview 往往仍从 HTTP 缓存里取同一个 URL 的旧 index。
+- 改为自动刷新：新增 `frontend/src/lib/appUpdate.js`，把纯逻辑从组件里拆出来（`assetFromHtml` / `buildIdOf` / `isNewBuild` / `decideUpdateAction` / `isEditable` / `hasDraft` / `isTypingInto` / `shellProbeUrl` / `bustedHref` / `nextHref`），浏览器侧只剩薄封装。探测改成 `/?shell=<ts>`（唯一 query + `cache: 'no-store'`），走的是服务端已经加了 no-store 的 shell 路由；检测到差异时再 `getRegistration()?.update()` 拿最新 sw.js。
+- 刷新动作：清掉所有 Cache API 条目 → 唤醒 worker → `location.replace` 到同一页面，只在 query 上换 `_v=<新构建 id>`。路径、原有 query、hash 全部保留，新 query 等于新 URL，webview 无法用 HTTP 缓存回答；`_v` 用 `searchParams.set`，重复刷新不会越叠越长。**不** unregister service worker：它只管推送和角标、不缓存任何 fetch，注销只会丢通知，换不来任何东西，push/badge 行为与 sw.js 均未改动，也没有给 shell 加 fetch 缓存。
+- 防循环：`sessionStorage` 的 `archbay.pendingBuild` 记下这次刷新的目标构建。同一个构建只自动刷一次——刷完还是旧构建（服务端/CDN 仍发旧 index）就只留横幅让用户自己决定，不再跳转；刷新确实落到目标构建时清掉标记，所以下一次部署照样能自动刷。
+- 不打断打字：焦点在文本框并不算「正在输入」——页面会自动聚焦第一个输入框，空的登录框如果能一直推迟更新，就等于把这个 bug 原样留着。只有 10 秒内有过 keydown，或者框里有没发出去的文字，才推迟到下一次 visibilitychange / focus 再刷。检测频率 60 秒一次，外加 visibilitychange 与 focus。
+- 横幅仍在，作为自动刷新没生效时的兜底；关闭按钮改成按构建记忆，出更新的构建会重新提示。Settings 的版本卡片未改，`UpdatePrompt` 继续 re-export 它用的四个函数。
+- 测试：新增 `src/lib/__tests__/appUpdate.test.js` 11 项（探测失败不算新版本、防循环矩阵、自动聚焦空框不推迟、`_v` 不叠加、重试同构建仍换 URL 等），前端 `npm test` 83 项通过、`npm run build` 通过。新增 `frontend/tests/pwa-refresh-check.mjs`：真实 Vite 构建产物起静态服务，只拦 shell 探测返回假构建 id、document 继续发真构建（即最坏情况：刷了也追不上的更新），每个场景独立 context，用 `page.on('load')` 数真实文档加载而不是路由跳转。5 组 32 项全过——可见且空闲只刷一次且路径/query 保留、缓存清空、标记写入、之后只出横幅不再跳；打字时不刷且文字完好、离开输入框后刷一次；聚焦空框照刷；无更新不刷不弹；连续两次部署各自动刷一次、落地后标记释放。截图 `Doc/fix-shots/20261209/pwa-refresh-{banner,typing}-390.png`。
+- 未在真机安装的 PWA 上验证：本地只能模拟 standalone webview 的缓存行为，无法真正验证 iOS 主屏应用的 HTTP 缓存策略；上线后请在手机上确认一次。未改 `release.json`，未动其他页面。
