@@ -17,6 +17,7 @@ import {
   enumLabel, categoryName,
 } from '../lib/marketEnums'
 import { DELIVERY_ICON, marketBrowseSchema, listingMatches, justListedCutoff } from '../lib/marketFilters'
+import { MINE_SORT_DEFAULT, filterMyListings, sortMyListings, listingDateOnly } from '../lib/myListings'
 import { fromParams, toParams, countActive } from '../lib/filterState'
 
 /* Enums are codes; their text lives at market.enum.<group>.<code> and shows
@@ -417,6 +418,9 @@ function ListingCover({ src, alt = '', sold = false, mask = null }) {
 
 function ListingCard({
   listing, currentUser, categoryLabel, isAdmin = false, funnel, showFunnel = false,
+  // My Listings only: the owner scans his own grid by day, so the date is a
+  // bare calendar day (2026-12-08). Browse keeps the reader's locale date.
+  dateOnly = false,
   onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onDetail,
   onReserve, onUnreserve, onPause, onUnpause,
   // Multi-select (My Listings only). While `selectable`, the whole card is
@@ -537,7 +541,7 @@ function ListingCard({
             )}
           </span>
           <span style={{ display: 'block', fontSize: '.68rem' }}>
-            {fmt.date(listing.created_at)}
+            {dateOnly ? listingDateOnly(listing.created_at) : fmt.date(listing.created_at)}
           </span>
         </span>
       </button>
@@ -650,7 +654,7 @@ function ListingCard({
 
 // ── Listing Detail Modal ──────────────────────────────────────────────────────
 function ListingDetailModal({
-  listing, currentUser, categoryLabel, shareUrl, clickedListings,
+  listing, currentUser, categoryLabel, shareUrl, clickedListings, dateOnly = false,
   onClose, onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onCopyLink,
   onReserve, onUnreserve, onPause, onUnpause, showToast,
 }) {
@@ -905,7 +909,9 @@ function ListingDetailModal({
                   {listing.seller_display || listing.seller_username}
                 </span>
                 <span style={{ display: 'block', fontSize: '.75rem', color: 'var(--text-muted)' }}>
-                  {t('market.detail.posted', { date: fmt.date(listing.created_at) })}
+                  {t('market.detail.posted', {
+                    date: dateOnly ? listingDateOnly(listing.created_at) : fmt.date(listing.created_at),
+                  })}
                   {listing.view_count > 0 && (
                     <span className="ms-2 tnum">
                       <i className="fas fa-eye me-1" aria-hidden="true" />
@@ -1605,6 +1611,9 @@ export default function Market() {
   const [listings, setListings]     = useState([])
   const [myListings, setMy]         = useState([])
   const [mineStatus, setMineStatus] = useState('all')
+  // Date order inside each status group. Deliberately not persisted: the
+  // owner comes back to "what is new", not to last week's choice.
+  const [mineSort, setMineSort]     = useState(MINE_SORT_DEFAULT)
   const [mineFilterOpen, setMineFilterOpen] = useState(false)
   const mineSheetRef = useRef(null)
   const [filterOpen, setFilterOpen] = useState(false)
@@ -2316,23 +2325,18 @@ export default function Market() {
   const clearAllFilters = () => patchParams({ q: '', ...toParams(filterSchema, {}) })
 
   // My Listings default order: what is for sale first, then holds, then
-  // paused, then sold. Within a group the newest listing wins. The status
-  // chips below narrow the same list; counts always describe the full set.
-  const MINE_STATUS_RANK = { active: 0, reserved: 1, paused: 2, sold: 3 }
+  // paused, then sold, then removed. Within a group the sort control picks
+  // newest or oldest first; the grouping never flips. The status chips below
+  // narrow the same list; counts always describe the full set.
+  // Order and date rules live in lib/myListings.js so node:test can prove them.
   useEffect(() => {
     if (mineFilterOpen) mineSheetRef.current?.focus()
   }, [mineFilterOpen])
-  const mineVisible = useMemo(() => {
-    const rows = mineStatus === 'all'
-      ? myListings
-      : myListings.filter(l => l.status === mineStatus)
-    return [...rows].sort((a, b) => {
-      const ra = MINE_STATUS_RANK[a.status] ?? 9
-      const rb = MINE_STATUS_RANK[b.status] ?? 9
-      if (ra !== rb) return ra - rb
-      return new Date(b.created_at || 0) - new Date(a.created_at || 0)
-    })
-  }, [myListings, mineStatus])
+  const mineVisible = useMemo(
+    () => sortMyListings(filterMyListings(myListings, mineStatus), mineSort),
+    [myListings, mineStatus, mineSort],
+  )
+  const mineSortKey = mineSort === 'oldest' ? 'market.mine.sortOldest' : 'market.mine.sortNewest'
   const mineCounts = useMemo(() => {
     const out = { all: myListings.length, active: 0, reserved: 0, paused: 0, sold: 0 }
     for (const l of myListings) if (out[l.status] != null) out[l.status] += 1
@@ -2351,6 +2355,7 @@ export default function Market() {
           currentUser={user?.username}
           categoryLabel={categoryLabel}
           shareUrl={shareUrlFor(detailListing.id)}
+          dateOnly={tab === 'mylistings'}
           onClose={closeOverlay}
           onSold={handleSold}
           onRestore={handleRestore}
@@ -2624,13 +2629,29 @@ export default function Market() {
                 </>
               ) : (
                 <>
-                  <button type="button" className="market-mine-bar__filter"
-                          onClick={() => setMineFilterOpen(true)}
-                          aria-haspopup="dialog" aria-expanded={mineFilterOpen}>
-                    <i className="fas fa-sliders" aria-hidden="true" />
-                    <span>{enumLabel(t, 'status', mineStatus)}</span>
-                    <span className="market-mine-bar__count tnum">{fmt.number(mineCounts[mineStatus])}</span>
-                  </button>
+                  {/* Status and sort share one row that pans rather than
+                      wraps, so a long label can never push the actions onto
+                      a second line on a phone. */}
+                  <div className="market-mine-bar__group">
+                    <button type="button" className="market-mine-bar__filter"
+                            onClick={() => setMineFilterOpen(true)}
+                            aria-haspopup="dialog" aria-expanded={mineFilterOpen}>
+                      <i className="fas fa-sliders" aria-hidden="true" />
+                      <span>{enumLabel(t, 'status', mineStatus)}</span>
+                      <span className="market-mine-bar__count tnum">{fmt.number(mineCounts[mineStatus])}</span>
+                    </button>
+                    {/* One button, not a Newest | Oldest segmented pair: two
+                        segments are 140px and overflow the 390px row. This
+                        names the order in force; the arrow shows its direction. */}
+                    <button type="button" className="market-mine-bar__sort"
+                            onClick={() => setMineSort(mineSort === 'newest' ? 'oldest' : 'newest')}
+                            title={t('market.mine.sortLabel')}
+                            aria-label={t('market.mine.sortToggle', { order: t(mineSortKey) })}>
+                      <i className={`fas ${mineSort === 'oldest' ? 'fa-arrow-up-short-wide' : 'fa-arrow-down-wide-short'}`}
+                         aria-hidden="true" />
+                      <span>{t(mineSortKey)}</span>
+                    </button>
+                  </div>
                   <div className="market-mine-bar__actions">
                     <button type="button" title={t('market.mine.selectListings')} aria-label={t('market.mine.selectListings')}
                             onClick={() => setSelectMode(true)}>
@@ -2773,6 +2794,7 @@ export default function Market() {
                         categoryLabel={categoryLabel}
                         isAdmin={isAdmin}
                         showFunnel={tab === 'mylistings'}
+                        dateOnly={tab === 'mylistings'}
                         funnel={myFunnels[l.id]}
                         onSold={handleSold}
                         onRestore={handleRestore}
