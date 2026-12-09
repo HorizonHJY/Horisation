@@ -3153,9 +3153,10 @@ button.fr-chip:hover { filter: brightness(.96); }
        the sidebar drawer (200); above nothing else on this page. */
     position: fixed; top: var(--topbar-h); left: 0; right: 0; z-index: 10;
     /* Lift the pane by the keyboard height so the compose stays above
-       the on-screen keyboard on iOS Safari, where dvh does not shrink. */
+       the on-screen keyboard on iOS Safari. Do not also use dvh here:
+       on iOS 15.4+ dvh can shrink for the keyboard, which would subtract
+       the same height twice and open a gap above the keyboard. */
     height: calc(100vh - var(--topbar-h) - var(--kbh, 0px));
-    height: calc(100dvh - var(--topbar-h) - var(--kbh, 0px));
     min-height: 320px;
     /* Keep the composer and + panel off the iPhone home-indicator curve, but
        only by a sliver: the full inset (~34px) lifted the composer too far.
