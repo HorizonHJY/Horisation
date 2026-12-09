@@ -2809,3 +2809,12 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 新增 `frontend/tests/home-rail-placement-check.mjs`：mock 接口后在 390/1440 量摊位与每日卡/常用功能的相对位置、scroll-snap、可见卡数、页面横向溢出、价格/卖家可见、控制台错误，并输出 6 张截图到 `Doc/fix-shots/20261209/`。
 - 验证：前端 72 项、build 通过；390 下摊位位于天气卡之后、常用功能之前，可见 1.61 张，snap `x mandatory`，document 宽 390 无溢出；1440 下摊位在三张功能卡之后、三列网格；控制台无错误。
 - P2 记录：`.market-rail__track` 的 `margin: 0 -4px` 让轨道比内容区宽 8px（基线已如此，只吃进容器内边距，不造成页面溢出）；601–991px 区间保持桌面顺序，需求未约定。
+
+## 2026-12-09 后端测试接入 CI
+- 新增 `.github/workflows/backend-tests.yml`：push 与 pull_request 触发（忽略 `**.md`、`Doc/**`、`frontend/**`），Ubuntu + Python 3.11，安装 `requirements.txt` 与 pytest，`LOCAL_DEV=1`，先执行 `market_db.init_db()` 建一个空的临时 SQLite 库（多个 Controller 在 import 时就会读 user 表），再跑 `pytest tests -q`。与 `deploy.yml` 完全分开，不改部署触发条件，不碰任何 secret。
+- 修复四处只在本地过、CI 必挂的测试夹具，均为夹具问题，非业务 bug：
+  - `test_pet`：路由测试用的是 `user` 角色，而 `PET_CLOSED_BETA=True` 会在 handler 之前 403；夹具里把闸门关掉，测试只验路由与 XP 记账。
+  - `test_travel_bill`：`bill_members` 用裸 SQL join `user` 表，临时库里没有该表；夹具补建 `market_db.User` 表。另外加参与者现在要求是好友或行程成员（a298474 之后），夹具原本把好友 stub 成空列表；改为 alice/bob 互为好友并 stub `db_get_user`。
+  - `test_profile_settings` / `test_zodiac_profile`：用 `patch.dict(sys.modules)` 替换 `xp_db`/`pet_db`/`pet_controller`，但 `from Backend.Controller import xp_db` 先读包属性，只有属性不存在时才回落到 `sys.modules`；只要同一进程里先跑过 `test_pet`/`test_xp`（真模块已被导入），stub 就被绕过，去查真库里不存在的 `user_xp` 表而 500。现在同时 patch `Backend.Controller` 包属性（`create=True`）。单文件跑和全量跑行为一致。
+- 验证：本地 Python 3.11 venv，`LOCAL_DEV=1 python -m pytest tests -q`，284 passed / 0 failed / 0 skipped（97 subtests）；按文件逆序跑、`TZ=UTC` 跑均 284 passed。workflow 用 PyYAML 与 Ruby YAML 各解析一遍通过，结构检查（每个 step 恰有 uses 或 run）通过。未新增任何 skip/xfail。
+- 未改 `release.json`；版本随下一次发布一起 bump。

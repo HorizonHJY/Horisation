@@ -33,6 +33,10 @@ def client(db, monkeypatch):
     users = {'tok-a': {'username': 'a', 'role': 'user'}, 'tok-b': {'username': 'b', 'role': 'user'}}
     monkeypatch.setattr(auth_controller.user_manager, 'validate_session', users.get)
     monkeypatch.setattr(pet_db, 'today_key', lambda: '2026-11-11')
+    # These tests cover the routes and the XP bookkeeping, not the closed
+    # beta gate; with the gate on, every 'user' role gets a 403 before the
+    # handler runs.
+    monkeypatch.setattr(pet_controller, 'PET_CLOSED_BETA', False)
     app = Flask(__name__)
     app.secret_key = 'test'
     app.register_blueprint(pet_controller.pet_bp)

@@ -1,0 +1,64 @@
+name: Backend Tests
+
+# Runs the Flask/pytest suite on every push and pull request. Deploy to EC2
+# (deploy.yml) only runs the frontend tests, so without this a backend
+# regression could reach production. This workflow never deploys and never
+# touches secrets: the database is a throwaway SQLite file created on the
+# runner.
+on:
+  push:
+    paths-ignore:
+      - '**.md'
+      - 'Doc/**'
+      - 'frontend/**'
+      - '.impeccable/**'
+      - 'LICENSE'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'Doc/**'
+      - 'frontend/**'
+      - '.impeccable/**'
+      - 'LICENSE'
+
+# A newer push to the same branch supersedes a run still in flight.
+concurrency:
+  group: backend-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pytest:
+    name: pytest (Python 3.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      # app.py skips the eventlet monkey-patch and the production-only
+      # session settings under LOCAL_DEV=1, the same as scripts/dev.sh.
+      LOCAL_DEV: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+
+      # Several controllers build their UserManager at import time, which
+      # reads the user table from _data/market.db. The file is gitignored,
+      # so create an empty schema first; nothing from production is loaded.
+      - name: Initialize SQLite schema
+        run: python -c "from Backend.Controller.market_db import init_db; init_db()"
+
+      - name: Run backend tests
+        run: python -m pytest tests -q -p no:cacheprovider

@@ -75,13 +75,22 @@ class AccountFieldsTest(unittest.TestCase):
         self.client = app.test_client()
         self.manager = manager
         # Unrelated public XP/pet cards are not under test.
-        self.modules = patch.dict(sys.modules, {
-            'Backend.Controller.xp_db': SimpleNamespace(public_summary=lambda *args: {}),
-            'Backend.Controller.pet_db': SimpleNamespace(public_card=lambda *args: None),
-            'Backend.Controller.pet_controller': SimpleNamespace(PET_CLOSED_BETA=True),
-        })
+        stubs = {
+            'xp_db': SimpleNamespace(public_summary=lambda *args: {}),
+            'pet_db': SimpleNamespace(public_card=lambda *args: None),
+            'pet_controller': SimpleNamespace(PET_CLOSED_BETA=True),
+        }
+        self.modules = patch.dict(sys.modules, {f'Backend.Controller.{k}': v for k, v in stubs.items()})
         self.modules.start()
         self.addCleanup(self.modules.stop)
+        # Same reason as test_profile_settings: `from Backend.Controller import
+        # xp_db` resolves through the package attribute when the real module
+        # was imported earlier in the run, so the attribute is stubbed too.
+        import Backend.Controller as controller_pkg
+        for name, stub in stubs.items():
+            attr = patch.object(controller_pkg, name, stub, create=True)
+            attr.start()
+            self.addCleanup(attr.stop)
 
     def as_user(self, username):
         with self.client.session_transaction() as s:
