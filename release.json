@@ -1,8 +1,8 @@
 {
-  "version": "1.0.18",
-  "display": "1.0.18",
-  "git_sha": "a56b084",
-  "released_at": "2026-12-09T12:50:29Z",
-  "summary_zh": "My Listings 默认按状态分组并按日期排序，日期只显示日期，新增最新/最早切换；聊天 + 面板改为向上展开，Enter 不再发送。",
-  "summary_en": "My Listings now groups by status and sorts by date with a newest/oldest toggle and date-only timestamps; the chat + panel expands upward and Enter no longer sends."
+  "version": "1.0.19",
+  "display": "1.0.19",
+  "git_sha": "f9d8f2e",
+  "released_at": "2026-12-09T16:39:28Z",
+  "summary_zh": "手机首页把市集摊位提到每日卡之后，横向滑动展示；导航分组改为找乐子/聚会小游戏/实用小工具。",
+  "summary_en": "On phones the Market rail now sits right after the daily card as a horizontal snap strip; nav groups renamed to Fun / Party Games / Utilities."
 }
