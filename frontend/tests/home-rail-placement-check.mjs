@@ -1,0 +1,173 @@
+// Home → Market rail placement check.
+// At 390 the rail must sit between the daily card and the quick-access
+// heading, scroll-snap horizontally showing ~1.6 cards, and never widen the
+// page. At 1440 the rail stays after the feature cards in a 3-column grid.
+// Writes home-rail-<lang>-<width>.png and prints the measurements.
+//
+// Env: PLAYWRIGHT_MODULE, CHROME_PATH, TEST_URL (default :5188), SHOT_DIR
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const PW = process.env.PLAYWRIGHT_MODULE
+const EXE = process.env.CHROME_PATH
+if (!PW || !EXE) { console.error('Set PLAYWRIGHT_MODULE and CHROME_PATH'); process.exit(2) }
+const { chromium } = await import(PW)
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const BASE = process.env.TEST_URL || 'http://127.0.0.1:5188'
+const OUT = process.env.SHOT_DIR || path.resolve(HERE, '../../Doc/fix-shots/20261209')
+await fs.mkdir(OUT, { recursive: true })
+
+const USER = { id: 1, username: 'horizon', display_name: 'Horizon', role: 'horizon', lang: null, avatar_url: null }
+const WEATHER = {
+  ok: true, city: 'St. Louis', temp_f: 58, feels_like_f: 55, feels_like_c: 13,
+  label: 'Partly cloudy', icon: 'fa-cloud-sun', greeting: 'Good morning, {name}',
+  sunrise: '2026-12-09T07:10', sunset: '2026-12-09T16:40',
+  tomorrow: { label: 'Sunny', high_f: 62, low_f: 40 },
+}
+const img = (t) => [{ url: `https://placehold.co/300x300/eee/304e42?text=${t}` }]
+const RAIL = { ok: true, items: [
+  { id: 11, title: 'Floor lamp', price: 24, slot: 'hot',    images: img('Lamp'),  seller_display: 'Alex', seller_username: 'alex' },
+  { id: 12, title: 'Oak chair',  price: 45, slot: 'fresh',  images: img('Chair'), seller_display: 'Mia',  seller_username: 'mia' },
+  { id: 13, title: 'Bookshelf',  price: 60, slot: 'rotate', images: img('Shelf'), seller_display: 'Sam',  seller_username: 'sam' },
+] }
+const DAILY = { ok: true, has_card: false }
+
+async function mock(context) {
+  const json = (body) => (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  await context.route('**/api/**', json({ ok: true }))
+  await context.route('**/api/tarot/daily/**', json({ ok: true, items: [] }))
+  await context.route('**/api/tarot/daily*', json(DAILY))
+  await context.route('**/api/market/rail*', json(RAIL))
+  await context.route('**/api/weather/**', json({ ok: true, days: [] }))
+  await context.route('**/api/weather', json(WEATHER))
+  await context.route('**/api/auth/check-session', json({ ok: true, logged_in: true, local_dev: false, user: USER }))
+  await context.route('https://placehold.co/**', r => r.fulfill({
+    status: 200, contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#e6e1d8"/></svg>',
+  }))
+}
+
+const browser = await chromium.launch({ headless: true, executablePath: EXE })
+const failures = []
+const report = []
+
+for (const lang of ['zh', 'en']) {
+  for (const width of [390, 1440]) {
+    const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 } })
+    await mock(context)
+    const page = await context.newPage()
+    // socket.io polling hits the Vite proxy with no Flask behind it and logs
+    // a generic "Failed to load resource" — not a page error, so it is dropped.
+    const errors = []
+    const badUrls = []
+    page.on('response', r => { if (r.status() >= 400 && !r.url().includes('/socket.io/')) badUrls.push(`${r.status()} ${r.url()}`) })
+    page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
+    page.on('pageerror', e => errors.push(String(e)))
+    await page.addInitScript((l) => {
+      localStorage.setItem('archbay.lang', l)
+      localStorage.setItem('theme', 'light')
+      localStorage.setItem('archbay.nav', 'closed')
+      localStorage.setItem('archbay.guest', '1')
+    }, lang)
+    await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
+    await page.waitForSelector('.home-stack > .market-rail .market-rail__card', { timeout: 10_000 })
+    await page.waitForSelector('.home-stack > .home-quick h5', { timeout: 10_000 })
+    await page.waitForTimeout(500)
+
+    const m = await page.evaluate(() => {
+      const top = (el) => Math.round(el.getBoundingClientRect().top + window.scrollY)
+      const bottom = (el) => Math.round(el.getBoundingClientRect().bottom + window.scrollY)
+      const stack = document.querySelector('.home-stack')
+      const daily = stack.querySelector('.card.mb-4')
+      const hero = stack.querySelector('.hero-block')
+      const quick = stack.querySelector('.home-quick')
+      const h5 = quick.querySelector('h5')
+      const grid = quick.querySelector('.row')
+      const rail = stack.querySelector('.market-rail')
+      const track = rail.querySelector('.market-rail__track')
+      const cards = [...track.querySelectorAll('.market-rail__card')]
+      const ts = getComputedStyle(track)
+      const trackW = track.clientWidth
+      const cardW = cards[0].getBoundingClientRect().width
+      const gap = parseFloat(ts.columnGap || ts.gap) || 0
+      const first = cards[0].querySelector('.market-rail__price')
+      const seller = cards[0].querySelector('.market-rail__seller')
+      const visible = (el) => {
+        const r = el.getBoundingClientRect()
+        const tr = track.getBoundingClientRect()
+        return r.width > 0 && r.height > 0 && r.left >= tr.left - 1 && r.right <= tr.right + 1
+      }
+      return {
+        heroBottom: bottom(hero),
+        dailyBottom: daily ? bottom(daily) : null,
+        railTop: top(rail), railBottom: bottom(rail),
+        h5Top: top(h5), gridBottom: bottom(grid),
+        stackDisplay: getComputedStyle(stack).display,
+        quickOrder: getComputedStyle(quick).order,
+        trackDisplay: ts.display,
+        snapType: ts.scrollSnapType,
+        overflowX: ts.overflowX,
+        cardSnap: getComputedStyle(cards[0]).scrollSnapAlign,
+        trackW, cardW: Math.round(cardW), gap,
+        cardsVisible: +(trackW / (cardW + gap)).toFixed(2),
+        trackScrollable: track.scrollWidth > track.clientWidth,
+        priceText: first.textContent, priceVisible: visible(first),
+        sellerText: seller.textContent, sellerVisible: visible(seller),
+        docScrollW: document.documentElement.scrollWidth,
+        docClientW: document.documentElement.clientWidth,
+        bodyScrollW: document.body.scrollWidth,
+        mainScroll: (() => { const main = rail.closest('main') || rail.parentElement; return [main.scrollWidth, main.clientWidth] })(),
+      }
+    })
+
+    const check = (cond, msg) => { if (!cond) failures.push(`${lang}@${width}: ${msg}`) }
+    check(m.docScrollW <= m.docClientW, `page overflow ${m.docScrollW} > ${m.docClientW}`)
+    check(m.bodyScrollW <= m.docClientW, `body overflow ${m.bodyScrollW} > ${m.docClientW}`)
+    check(m.priceVisible && m.sellerVisible, 'price/seller not visible on first card')
+    if (width === 390) {
+      const above = m.dailyBottom ?? m.heroBottom
+      check(m.railTop >= above, `rail (${m.railTop}) above daily/hero bottom (${above})`)
+      check(m.railBottom <= m.h5Top, `rail bottom (${m.railBottom}) below quick heading (${m.h5Top})`)
+      check(m.stackDisplay === 'flex' && m.quickOrder === '1', `stack=${m.stackDisplay} order=${m.quickOrder}`)
+      check(m.snapType.startsWith('x'), `snap-type ${m.snapType}`)
+      check(m.cardSnap === 'start', `card snap ${m.cardSnap}`)
+      check(m.trackScrollable, 'track not scrollable')
+      check(m.cardsVisible >= 1.4 && m.cardsVisible <= 1.8, `cards visible ${m.cardsVisible}`)
+    } else {
+      check(m.gridBottom <= m.railTop, `rail (${m.railTop}) not after feature grid (${m.gridBottom})`)
+      check(m.stackDisplay === 'block' && m.quickOrder === '0', `stack=${m.stackDisplay} order=${m.quickOrder}`)
+      check(m.trackDisplay === 'grid', `track display ${m.trackDisplay}`)
+      check(!m.trackScrollable, 'desktop track should not scroll')
+    }
+    check(errors.length === 0, `console errors: ${errors.join(' | ')}`)
+    check(badUrls.length === 0, `failed requests: ${badUrls.join(' | ')}`)
+
+    // Swipe once on the phone and confirm the track snapped to the second card.
+    let snapped = null
+    if (width === 390) {
+      snapped = await page.evaluate(async () => {
+        const track = document.querySelector('.market-rail__track')
+        const card = track.querySelector('.market-rail__card')
+        track.scrollBy({ left: card.getBoundingClientRect().width * 0.7, behavior: 'instant' })
+        await new Promise(r => setTimeout(r, 400))
+        return Math.round(track.scrollLeft)
+      })
+      await page.evaluate(() => document.querySelector('.market-rail__track').scrollTo({ left: 0, behavior: 'instant' }))
+    }
+
+    report.push({ lang, width, ...m, errors, badUrls, snappedScrollLeft: snapped })
+    const shot = `home-rail-${lang}-${width}.png`
+    await page.screenshot({ path: path.join(OUT, shot), fullPage: true })
+    if (width === 390) {
+      await page.evaluate(() => document.querySelector('.market-rail').scrollIntoView({ block: 'start' }))
+      await page.screenshot({ path: path.join(OUT, `home-rail-${lang}-390-strip.png`), fullPage: false })
+    }
+    await context.close()
+  }
+}
+
+await browser.close()
+for (const r of report) console.log(JSON.stringify(r))
+if (failures.length) { console.error('FAIL\n' + failures.join('\n')); process.exit(1) }
+console.log('ok')

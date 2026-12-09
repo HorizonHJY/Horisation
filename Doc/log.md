@@ -2789,3 +2789,11 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 根因：`init_release_db()` 只回填 1.0.01–1.0.09，不读当前 `release.json`；部署钩子漏跑时线上版本停在 1.0.09。
 - 现在应用启动会读取 `release.json`，缺当前版本就补写；部署钩子保留，双保险且幂等。
 - 测试：release 8 项通过；部署后 `/api/version` 应为 1.0.10。
+
+## 2026-12-09 首页摊位手机前置 + 导航分组改名
+- Home 只保留一套 DOM 顺序（天气 → 每日 → 常用功能 → 摊位）；常用功能标题/副标题/三张卡包进 `.home-quick`，外层 `.home-stack`。≤600px 时 `.home-stack` 变 flex 列，`.home-quick` 用 `order: 1` 排到摊位之后，摊位紧跟每日卡；≥601px 仍是块级流，桌面顺序不变。无重复渲染，MarketRail 的加载/空态/`?from=rail` 来源一律未动。
+- 摊位手机端断点从 640 对齐到 600，卡片 68% → 60%，可见约 1.6 张，加 `scroll-padding-left` 让首卡对齐；摊位顶部外边距改为底部外边距，摊位缺席时常用功能与上方卡片间距和旧版一致。
+- 导航分组仅改文案：中文 趣玩→找乐子、游戏→聚会小游戏、工具→实用小工具；英文 For Fun→Fun、Game→Party Games、Toolkit→Utilities。路由与页面标题未动。
+- 新增 `frontend/tests/home-rail-placement-check.mjs`：mock 接口后在 390/1440 量摊位与每日卡/常用功能的相对位置、scroll-snap、可见卡数、页面横向溢出、价格/卖家可见、控制台错误，并输出 6 张截图到 `Doc/fix-shots/20261209/`。
+- 验证：前端 72 项、build 通过；390 下摊位位于天气卡之后、常用功能之前，可见 1.61 张，snap `x mandatory`，document 宽 390 无溢出；1440 下摊位在三张功能卡之后、三列网格；控制台无错误。
+- P2 记录：`.market-rail__track` 的 `margin: 0 -4px` 让轨道比内容区宽 8px（基线已如此，只吃进容器内边距，不造成页面溢出）；601–991px 区间保持桌面顺序，需求未约定。
