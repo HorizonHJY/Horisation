@@ -1,5 +1,18 @@
 # Horisation — Development Log
 
+## 2026-12-09 — 密码改为哈希存储、移除明文查看、数据库下载收紧到 horizon、SECRET_KEY 不再写死
+
+- **为什么**：`user` 表里的 `password` 一直是明文，`GET /api/auth/users/<username>/password` 还能让 horizon 把别人的明文读出来（AdminUsers 上有一个钥匙按钮，顺手复制到剪贴板）。只要数据库被导出一次，所有人的密码就全泄了——而整库 ZIP 下载 `GET /api/auth/download-db` 当时对**任何** admin 都开放。`app.py` 里的 `SECRET_KEY = 'horisation-secret-key-2024'` 是硬编码并进了 git，知道这串字符的人可以自己签一个 session cookie 冒充任何账号。四个问题互相放大，所以一次做掉。
+- **哈希**：用 Flask 自带的 `werkzeug.security`（已是依赖，没加新包）。`UserManager` 上新增两个 staticmethod：`hash_password()`（`generate_password_hash`，默认 scrypt，输出 162 字符）和 `is_password_hashed()`（前缀为 `scrypt:` / `pbkdf2:` 即视为哈希）。两个辅助函数**放在类里而不是模块级**，因为 `tests/test_profile_settings.py` 是按 AST 加载 `user_manager.py` 的，只保留 import 和 class 节点，模块级函数会被过滤掉导致登录 500。`create_user` / `reset_user_password` / 默认用户初始化（horizon、fanfan0315）全部写哈希；启动日志不再打印 `horizon/horizon` 这类账号密码对。
+- **懒迁移**：`authenticate_user` 看到哈希就走 `check_password_hash`；看到旧的明文值则用 `secrets.compare_digest` 比一次，**对上就立刻把该行换成哈希再放行**，所以每个老用户在下一次正常登录时自动完成迁移，不需要重置密码、不需要通知任何人。明文对不上则直接失败且不改库。比较走 **bytes**（`stored.encode('utf-8')`）：`compare_digest` 对非 ASCII 的 str 会抛 `TypeError`，而旧密码和用户输入都可能带中文，不转 bytes 的话登录会 500。无需改表结构：`password` 列是 `String(255)`，scrypt 的 162 字符放得下（测试里断言了这一点）。
+- **移除明文查看**：`GET /api/auth/users/<username>/password` 保留路由但改为固定返回 **410** `PASSWORD_REVEAL_REMOVED`，响应体里不再有 `password` 字段（保留路由是为了让旧缓存的前端拿到明确答案，而不是看起来像路由挂了）。前端 `AdminUsers.jsx` 删掉 `revealed` 状态、`revealPassword()`、列表里的钥匙按钮和 ··· 菜单里的「Show password」。要用别人的账号测试，改走已有的 `PUT /api/auth/users/<username>/password` 重置密码。
+- **下载收紧**：`GET /api/auth/download-db` 在 `@admin_required` 之后再查 `role == 'horizon'`，否则 403 `HORIZON_REQUIRED`；`SystemManagement.jsx` 的 `DatabaseSection` 判断从 `isAdmin` 改为 `isHorizon`，非 horizon 不渲染按钮而是显示一行受限说明。后端那道检查才是真正的闸，前端只是不给无效操作。`db-info`（只列文件名和大小）仍是 admin，未改。
+- **SECRET_KEY**：`app.py` 新增 `_load_secret_key()`——优先读环境变量 `SECRET_KEY`；没有就读 `_data/secret_key`，文件不存在时用 `secrets.token_bytes(32)` 生成并以 `os.open(..., 0o600)` 创建（一开始就是 0600，不会有一瞬间是全局可读）。`_data/secret_key` 已加进 `.gitignore`，不入库。
+  - **⚠️ 部署注意**：签名密钥从硬编码值换成新密钥，所有现存的 session cookie 一次性失效，**全部用户需要重新登录一次**。这是一次性的，之后密钥持久化在 `_data/secret_key`，重启不会再踢人。要在多台机器间共享会话，就改为显式设置环境变量 `SECRET_KEY`。
+- **测试**：新增 `tests/test_auth.py` 15 项全过（创建/重置写入的是哈希且 ≤255 字符、默认用户已哈希、哈希登录成功、错密码与空密码失败、未知用户失败、旧明文登录成功并迁移成哈希且第二次仍可登录、旧明文错密码失败且不迁移、非 ASCII 密码不报错（错的中文猜测失败、对的中文明文成功并迁移）、停用账号不能登录、reveal 对 horizon 和 admin 都返回 410 且响应里没有密码也没有哈希、未登录仍是 401、download-db 对 admin 403 `HORIZON_REQUIRED` / 普通用户 403 / 游客 401 / horizon 不被拒）。`tests/test_polls.py` 12 项不受影响。全量 `pytest tests` 的失败集合与 base `cb0e928` **逐行一致**（21 项为既有失败：test_travel_bill、test_zodiac_profile、test_pet 等，与本次无关），没有引入新失败。前端 `npm test` 72 pass / 0 fail，`npm run build` 通过。
+- **未改**：`release.json`、数据库表结构、`_validate_password` 的密码强度规则、其他页面。
+- **P2**：`market_db._user_to_dict()` 仍然把 `password` 字段（现在是哈希）带进 user dict，`db_search_users()` 直接返回它；目前唯一的调用方 `friends_controller._enrich_user()` 只白名单取三个字段，所以没有外泄，但这个字段迟早应该从序列化里摘掉。另外整库 ZIP 下载里仍然包含 `market.db`，哈希之后风险可接受，但它依然是一次性拿走全部私信和联系方式的入口，后续可以考虑改成按表导出。
+
 ## 2026-12-09 — 首页功能投票（Home polls）
 
 - **为什么**：Horizon 想让成员直接在首页投票决定下一个功能。规则已在 2026-12-09 确认：只有登录用户可见；只有 `horizon` 角色能建/关/删；同一时间只有一个进行中的投票；每个投票 = 问题 + 3 个固定选项 + 「其他」；每人一票不可改；自定义选项（1–80 字）即是提交者的一票，且成为大家可投的选项；投前看不到票数，投后卡片折叠为摘要，点开看结果；horizon 始终可见票数；已关闭的投票保留结果、不再接受投票；已发布的投票不能编辑。

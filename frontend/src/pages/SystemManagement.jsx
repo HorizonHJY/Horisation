@@ -706,7 +706,9 @@ function DatabaseSection() {
   const [infoLoading, setInfoLoading] = useState(true)
   const [dbError, setDbError] = useState(null)
 
-  const isAdmin = user?.role_info?.permissions?.includes('admin')
+  // A full database dump is horizon-only, so the button is hidden from an
+  // ordinary admin. The backend check in /api/auth/download-db is the real gate.
+  const isHorizon = user?.role === 'horizon'
 
   useEffect(() => {
     loadDbInfo()
@@ -736,7 +738,7 @@ function DatabaseSection() {
   }
 
   function handleDownload() {
-    if (!isAdmin) return
+    if (!isHorizon) return
     setDownloading(true)
 
     // Use an iframe trick to trigger the file download without leaving the page
@@ -788,9 +790,15 @@ function DatabaseSection() {
         </div>
 
         <div className="col-12 col-md-5 text-md-end">
+          {!isHorizon ? (
+            <span className="small text-muted">
+              <i className="fas fa-lock me-1" aria-hidden="true" />
+              Database download is restricted to the horizon account.
+            </span>
+          ) : (
           <button
             className="btn btn-success"
-            disabled={!isAdmin || downloading}
+            disabled={downloading}
             onClick={handleDownload}
           >
             {downloading ? (
@@ -805,6 +813,7 @@ function DatabaseSection() {
               </>
             )}
           </button>
+          )}
         </div>
       </div>
     </>

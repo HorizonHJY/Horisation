@@ -69,9 +69,6 @@ export default function AdminUsers() {
   // look like the Create button did nothing.
   const [codeErr, setCodeErr]       = useState(null)
 
-  // Password reveal cache (horizon only): { username: password }
-  const [revealed, setRevealed] = useState({})
-
   const isAdmin   = user?.role_info?.permissions?.includes('admin')
   const isHorizon = user?.username === 'horizon'
 
@@ -174,32 +171,6 @@ export default function AdminUsers() {
     const d = await api.delete(`/api/auth/users/${username}`)
     if (d.ok) { flash(`${username} deleted.`); load() }
     else flash(d.error, 'danger')
-  }
-
-  // ── Reveal password (horizon only) ────────────────────────────────
-  // The server rejects anyone but horizon, but the button is only rendered
-  // for horizon so the ordinary admin never sees an action that will 403.
-  // Keep the stored value in state so the key button can show/hide; copy to
-  // clipboard right away so the usual flow (switch to another test account)
-  // is a single click.
-  const revealPassword = async (username) => {
-    if (revealed[username]) {
-      setRevealed(r => {
-        const n = { ...r }; delete n[username]; return n
-      })
-      return
-    }
-    const d = await api.get(`/api/auth/users/${username}/password`)
-    if (!d.ok) { flash(d.error || 'Could not fetch password.', 'danger'); return }
-    setRevealed(r => ({ ...r, [username]: d.password }))
-    // 15 s is enough time to paste it into another window without burying
-    // the horizon operator in a sticky banner.
-    try {
-      await navigator.clipboard.writeText(d.password)
-      flash(`Password for @${username} copied: ${d.password}`, 'success', 15000)
-    } catch (_) {
-      flash(`Password for @${username}: ${d.password}`, 'success', 15000)
-    }
   }
 
   // ── Create ────────────────────────────────────────────────────────
@@ -442,20 +413,6 @@ export default function AdminUsers() {
                         </button>
                       )
                     })()}
-                    {/* Reveal password (horizon only): shows the stored
-                        plaintext so I can copy-paste into Login as someone
-                        else for testing. Clicking again hides it. */}
-                    {isHorizon && (
-                      <button
-                        type="button"
-                        className="ulist__btn"
-                        onClick={() => revealPassword(u.username)}
-                        aria-label={`${revealed[u.username] ? 'Hide' : 'Show'} password for ${u.username}`}
-                        title={revealed[u.username] ? `Hide password (currently: ${revealed[u.username]})` : 'Show password'}
-                      >
-                        <i className={`fas ${revealed[u.username] ? 'fa-eye-slash' : 'fa-key'}`} aria-hidden="true" />
-                      </button>
-                    )}
                     {/* Delete (hide for root admin) — the slot stays so columns line up */}
                     {u.username !== 'horizon' ? (
                       <button
@@ -504,14 +461,6 @@ export default function AdminUsers() {
                           <button type="button" className="dropdown-item" onClick={() => toggleFx(u.username, !u.fx_qualified)}>
                             <i className="fas fa-money-bill-transfer me-2" aria-hidden="true" />
                             {u.fx_qualified ? 'Revoke FX posting' : 'Grant FX posting'}
-                          </button>
-                        </li>
-                      )}
-                      {isHorizon && (
-                        <li>
-                          <button type="button" className="dropdown-item" onClick={() => revealPassword(u.username)}>
-                            <i className={`fas ${revealed[u.username] ? 'fa-eye-slash' : 'fa-key'} me-2`} aria-hidden="true" />
-                            {revealed[u.username] ? 'Hide password' : 'Show password'}
                           </button>
                         </li>
                       )}

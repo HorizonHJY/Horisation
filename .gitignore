@@ -28,6 +28,8 @@ Thumbs.db
 
 # Keys / secrets
 Key/
+# Flask session signing key, generated on first start (see app.py)
+_data/secret_key
 _data/market.db-shm
 _data/market.db-wal
 

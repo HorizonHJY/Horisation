@@ -1,0 +1,205 @@
+"""Password hashing, the removed password-reveal route, and the horizon-only
+database download.
+
+Run:  /opt/homebrew/bin/python3.11 -m pytest tests/test_auth.py -q
+The database is a temp SQLite file; the session check is faked.
+"""
+
+import os
+import sys
+
+import pytest
+from flask import Flask
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from Backend.Controller import auth_controller, market_db  # noqa: E402
+from Backend.Controller.user_manager import UserManager  # noqa: E402
+
+
+USERS = {
+    'tok-h': {'username': 'horizon', 'role': 'horizon'},
+    'tok-admin': {'username': 'boss', 'role': 'admin'},
+    'tok-user': {'username': 'alice', 'role': 'user'},
+}
+
+GOOD_PW = 'Str0ngPassword'
+NEW_PW = 'An0therPassword'
+
+
+@pytest.fixture
+def db(tmp_path, monkeypatch):
+    engine = create_engine(f'sqlite:///{tmp_path}/t.db', connect_args={'check_same_thread': False})
+    market_db.Base.metadata.create_all(engine)
+    monkeypatch.setattr(market_db, 'engine', engine)
+    monkeypatch.setattr(market_db, 'Session', sessionmaker(bind=engine))
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def manager(db):
+    """A UserManager that talks to the temp DB. __init__ seeds horizon and
+    fanfan0315, which is exactly what production does."""
+    return UserManager(data_dir=str(db.url.database).rsplit('/', 1)[0])
+
+
+@pytest.fixture
+def client(db, monkeypatch):
+    monkeypatch.setattr(auth_controller.user_manager, 'validate_session', USERS.get)
+    app = Flask(__name__)
+    app.secret_key = 'test'
+    app.register_blueprint(auth_controller.auth_bp)
+    c = app.test_client()
+
+    def as_user(tok):
+        with c.session_transaction() as s:
+            s['session_token'] = tok
+    c.as_user = as_user
+    return c
+
+
+def _stored(username):
+    return (market_db.db_get_user(username) or {}).get('password')
+
+
+# ── Hashing on write ─────────────────────────────────────────────────────────
+
+def test_create_user_stores_a_hash_not_the_password(manager):
+    ok, _ = manager.create_user('alice', GOOD_PW, 'user')
+    assert ok
+    stored = _stored('alice')
+    assert stored != GOOD_PW
+    assert UserManager.is_password_hashed(stored)
+    # scrypt output must fit the existing String(255) password column.
+    assert len(stored) <= 255
+
+
+def test_default_seed_users_are_hashed(manager):
+    for name in ('horizon', 'fanfan0315'):
+        assert UserManager.is_password_hashed(_stored(name)), name
+
+
+def test_reset_password_stores_a_hash(manager):
+    manager.create_user('alice', GOOD_PW, 'user')
+    ok, _ = manager.reset_user_password('alice', NEW_PW)
+    assert ok
+    stored = _stored('alice')
+    assert stored != NEW_PW
+    assert UserManager.is_password_hashed(stored)
+    assert manager.authenticate_user('alice', NEW_PW)[0]
+    assert not manager.authenticate_user('alice', GOOD_PW)[0]
+
+
+# ── Authentication ───────────────────────────────────────────────────────────
+
+def test_hashed_login_succeeds_and_wrong_password_fails(manager):
+    manager.create_user('alice', GOOD_PW, 'user')
+    ok, info = manager.authenticate_user('alice', GOOD_PW)
+    assert ok and info['username'] == 'alice'
+    assert manager.authenticate_user('alice', GOOD_PW + 'x') == (False, None)
+    assert manager.authenticate_user('alice', '') == (False, None)
+    assert manager.authenticate_user('nobody', GOOD_PW) == (False, None)
+
+
+def test_legacy_plaintext_login_succeeds_and_migrates_to_a_hash(manager):
+    # A row written before hashing: plaintext straight into the column.
+    market_db.db_create_user('legacy', 'oldsecret', 'user', '', 'Legacy')
+    assert _stored('legacy') == 'oldsecret'
+
+    ok, info = manager.authenticate_user('legacy', 'oldsecret')
+    assert ok and info['username'] == 'legacy'
+
+    migrated = _stored('legacy')
+    assert migrated != 'oldsecret'
+    assert UserManager.is_password_hashed(migrated)
+    # Still works on the next login, now through the hash path.
+    assert manager.authenticate_user('legacy', 'oldsecret')[0]
+    assert _stored('legacy') == migrated
+
+
+def test_legacy_plaintext_wrong_password_fails_and_does_not_migrate(manager):
+    market_db.db_create_user('legacy', 'oldsecret', 'user', '', 'Legacy')
+    assert manager.authenticate_user('legacy', 'guess') == (False, None)
+    assert _stored('legacy') == 'oldsecret'
+
+
+def test_legacy_plaintext_tolerates_a_non_ascii_attempt(manager):
+    # compare_digest raises TypeError on non-ASCII str, so the comparison runs
+    # on bytes. A wrong non-ASCII guess must fail, not blow up.
+    market_db.db_create_user('legacy', 'oldsecret', 'user', '', 'Legacy')
+    assert manager.authenticate_user('legacy', '密码') == (False, None)
+    assert _stored('legacy') == 'oldsecret'
+
+    market_db.db_create_user('cn', '密码密码', 'user', '', 'CN')
+    assert manager.authenticate_user('cn', '密码密码')[0]
+    assert UserManager.is_password_hashed(_stored('cn'))
+
+
+def test_inactive_user_cannot_log_in(manager):
+    manager.create_user('alice', GOOD_PW, 'user')
+    manager.deactivate_user('alice')
+    assert manager.authenticate_user('alice', GOOD_PW) == (False, None)
+
+
+# ── The reveal route is gone ──────────────────────────────────────────────────
+
+def test_password_reveal_returns_410_without_a_password(client, manager):
+    manager.create_user('alice', GOOD_PW, 'user')
+    client.as_user('tok-h')
+    r = client.get('/api/auth/users/alice/password')
+    assert r.status_code == 410
+    body = r.get_json()
+    assert body['ok'] is False
+    assert 'password' not in body
+    assert GOOD_PW not in r.get_data(as_text=True)
+    assert _stored('alice') not in r.get_data(as_text=True)
+
+
+def test_password_reveal_is_gone_for_admin_too(client, manager):
+    manager.create_user('alice', GOOD_PW, 'user')
+    client.as_user('tok-admin')
+    r = client.get('/api/auth/users/alice/password')
+    assert r.status_code == 410
+    assert 'password' not in r.get_json()
+
+
+def test_password_reveal_still_needs_a_login(client):
+    r = client.get('/api/auth/users/alice/password')
+    assert r.status_code == 401
+
+
+# ── download-db is horizon-only ──────────────────────────────────────────────
+
+def test_download_db_rejects_a_non_horizon_admin(client, manager):
+    manager.create_user('boss', GOOD_PW, 'admin')
+    client.as_user('tok-admin')
+    r = client.get('/api/auth/download-db')
+    assert r.status_code == 403
+    assert r.get_json()['code'] == 'HORIZON_REQUIRED'
+
+
+def test_download_db_rejects_an_ordinary_user(client, manager):
+    manager.create_user('alice', GOOD_PW, 'user')
+    client.as_user('tok-user')
+    r = client.get('/api/auth/download-db')
+    # admin_required rejects before the role check gets a turn.
+    assert r.status_code == 403
+
+
+def test_download_db_rejects_a_guest(client):
+    r = client.get('/api/auth/download-db')
+    assert r.status_code == 401
+
+
+def test_download_db_allows_horizon(client, manager, tmp_path, monkeypatch):
+    client.as_user('tok-h')
+    r = client.get('/api/auth/download-db')
+    # The zip is built from the repo's real _data dir; either it is there and
+    # we get an archive, or it is missing and we get the explicit 500. What
+    # must not happen is a 403 for horizon.
+    assert r.status_code in (200, 500)
+    if r.status_code == 200:
+        assert r.mimetype == 'application/zip'
