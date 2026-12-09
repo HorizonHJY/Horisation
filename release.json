@@ -1,8 +1,8 @@
 {
-  "version": "1.0.16",
-  "display": "1.0.16",
-  "git_sha": "9468b32",
-  "released_at": "2026-12-09T00:24:34Z",
-  "summary_zh": "Market 的「见面交易」改为「预约时间」，更准确表达这是安排见面；评价和交易记录文案不变。",
-  "summary_en": "Renamed the Market meetup tab and guide step to Schedule, so it reads as arranging a time rather than completing a trade; review and trade-record wording is unchanged."
+  "version": "1.0.17",
+  "display": "1.0.17",
+  "git_sha": "6f4815d",
+  "released_at": "2026-12-09T01:04:16Z",
+  "summary_zh": "修复进入好友聊天白屏：聊天卡片渲染缺少 i18n 函数导致崩溃。",
+  "summary_en": "Fix the friend chat white screen: message card rendering was missing the i18n function and crashed."
 }
