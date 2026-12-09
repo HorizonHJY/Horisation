@@ -15,6 +15,7 @@
   --bg-page:        #f7f5f0;
   --bg-surface:     #ffffff;          /* card / sidebar / topbar */
   --bg-subtle:      #efeae0;          /* hover / muted block */
+  --chat-bg:        var(--bg-subtle);  /* message column — must differ from --bg and --bg-surface */
 
   /* Text — every value here clears WCAG AA (4.5:1) on --bg-surface,
      --bg-page and --bg-subtle, so muted text is never below the floor. */
@@ -1605,7 +1606,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   --bg:             #0f172a;
   --bg-page:        #0f172a;
   --bg-surface:     #1e293b;
-  --bg-subtle:      #2d3f56;
+  --bg-subtle:      #2d3f56;          /* --chat-bg follows it: the column is a lighter slate, bubbles sit darker on it */
   --text-primary:   #e2e8f0;
   --text-secondary: #c8d3e1;
   --text-muted:     #a3b1c6;   /* 4.94:1 on subtle — #94a3b8 was 4.19 */
@@ -3007,8 +3008,11 @@ button.fr-chip:hover { filter: brightness(.96); }
   border-bottom: 1px solid var(--border-soft);
 }
 .fr-banner__btn { background: var(--bg-surface); color: var(--badge-warn-fg); border: 1px solid transparent; white-space: nowrap; }
-.fr-msgs { flex: 1; min-height: 0; overflow: auto; padding: 16px; background: var(--bg); display: flex; flex-direction: column; gap: 8px; }
-.fr-day { align-self: center; font-size: .7rem; color: var(--text-muted); background: var(--bg-subtle); padding: 2px 10px; border-radius: 999px; margin: 4px 0; user-select: none; }
+/* The column is its own surface (--chat-bg), never the page colour: on a
+   phone the pane fills the screen, and a field the same tone as the page
+   around it read as a card lost on the page rather than a conversation. */
+.fr-msgs { flex: 1; min-height: 0; overflow: auto; padding: 16px; background: var(--chat-bg); display: flex; flex-direction: column; gap: 8px; }
+.fr-day { align-self: center; font-size: .7rem; color: var(--text-muted); background: var(--bg-surface); border: 1px solid var(--border-soft); padding: 2px 10px; border-radius: 999px; margin: 4px 0; user-select: none; }
 .fr-msg {
   max-width: 68%; padding: 8px 12px; border-radius: 14px 14px 14px 4px;
   background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-soft);
@@ -3131,14 +3135,21 @@ button.fr-chip:hover { filter: brightness(.96); }
   .fr-rail { border-right: 0; background: var(--bg-surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg); }
   .fr-pane { display: none; }
   .fr-shell.is-chat .fr-rail { display: none; }
+  /* An open chat IS the screen here, not a card on the page: the page title
+     and both layers of page padding go, and the pane takes everything under
+     the topbar. The pane is framed by its own header and composer; only the
+     top edge needs a line, the other three sit on the viewport edge. */
+  .page-content:has(.fr-page.is-chat) { padding: 0; }
+  .fr-page.is-chat { padding: 0; max-width: none; }
+  .fr-page.is-chat .fr-head { display: none; }
   .fr-shell.is-chat .fr-pane {
     display: flex;
     /* Lift the pane by the keyboard height so the compose stays above
        the on-screen keyboard on iOS Safari, where dvh does not shrink. */
-    height: calc(100vh - var(--topbar-h) - 5.5rem - var(--kbh, 0px));
-    height: calc(100dvh - var(--topbar-h) - 5.5rem - var(--kbh, 0px));
+    height: calc(100vh - var(--topbar-h) - var(--kbh, 0px));
+    height: calc(100dvh - var(--topbar-h) - var(--kbh, 0px));
     min-height: 320px;
-    background: var(--bg-surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg); overflow: hidden;
+    background: var(--bg-surface); border: 0; border-top: 1px solid var(--border-medium); border-radius: 0; overflow: hidden;
   }
   .fr-back { display: inline-flex; }
   /* Phone uses the back arrow; the desktop X would duplicate it. */
@@ -7532,15 +7543,17 @@ button.fr-chip:hover { filter: brightness(.96); }
    One plus button opens a grid of attachment actions instead of a row of
    separate icon buttons. Keeps the composer quiet on phones.
 
-   The panel sits directly above the composer in normal flow, so growing it
-   pushes the message column up rather than covering it. The wrapper animates
-   its single grid row from 0fr to 1fr — an auto-height transition without
-   measuring — and clips the panel while it is short. The clipped box keeps
-   its content bottom-aligned (align-content: end), so the actions are
-   revealed upward out of the '+' button instead of dropping down from the
-   message list. The grid item (__in) carries no padding or border of its
-   own: a 0fr track cannot squeeze those away, so with .fr-plus-menu as the
-   item the closed wrapper stayed 25px tall. */
+   The panel sits below the composer in normal flow, as the last child of
+   the pane. The pane's height is fixed, so growing the panel shrinks the
+   message column and the composer rides up together with the panel — the
+   whole bottom block lifts, the way WeChat does it — instead of the composer
+   staying pinned while something unfolds above it. The wrapper animates its
+   single grid row from 0fr to 1fr — an auto-height transition without
+   measuring — and clips the panel while it is short; the content is pinned
+   to the wrapper's top edge, so it slides up with the composer rather than
+   being uncovered from below. The grid item (__in) carries no padding or
+   border of its own: a 0fr track cannot squeeze those away, so with
+   .fr-plus-menu as the item the closed wrapper stayed 25px tall. */
 .fr-plus-wrap {
   flex: 0 0 auto;
   display: grid;
@@ -7551,23 +7564,20 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fr-plus-wrap__in {
   min-height: 0;
   overflow: hidden;
-  display: grid;
-  align-content: end;
-  /* Fills the growing strip while the menu is still fading in, so the page
-     background never flashes between the messages and the composer. */
+  /* Fills the growing strip while the menu is still fading in, so the pane
+     surface never flashes between the composer and the menu. */
   background: var(--bg-subtle);
 }
-/* The menu itself fades and lifts the last few pixels so the reveal does not
-   end abruptly; it is clipped by __in, so the lift cannot overlap messages. */
+/* The menu fades in over the slide so the reveal does not start abruptly;
+   it is clipped by __in, so it can never overlap the composer. */
 .fr-plus-wrap .fr-plus-menu {
   opacity: 0;
-  transform: translateY(10px);
-  transition: opacity 180ms ease-out, transform 220ms ease-out;
+  transition: opacity 180ms ease-out;
 }
-.fr-plus-wrap.is-open .fr-plus-menu { opacity: 1; transform: none; }
+.fr-plus-wrap.is-open .fr-plus-menu { opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   .fr-plus-wrap { transition: none; }
-  .fr-plus-wrap .fr-plus-menu { transition: none; transform: none; opacity: 1; }
+  .fr-plus-wrap .fr-plus-menu { transition: none; opacity: 1; }
 }
 .fr-plus-menu {
   display: grid;

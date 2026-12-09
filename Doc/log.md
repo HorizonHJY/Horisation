@@ -2846,3 +2846,11 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 前端 EditModal 新增图片区：现有图缩略图带 × 删除（内联二次确认），「添加图片」选择后先预览、点「上传 N 张」提交，满 3 张禁用；每次增删后用返回的 listing 同步编辑框、网格与详情（`applyEditedListing`），不触发整页重拉。错误走 `errText` 在弹窗内显示。发布流程与其他页面未动。i18n 新增 `market.form.photos*` 与 `errors.NO_IMAGES` / `errors.IMAGE_NOT_FOUND` 中英各一份。
 - 测试：新增 `tests/test_listing_images.py` 13 项（卖家追加并保持 id/浏览量、他人 404、上限按已有图计数且上传前拒绝、空请求/类型/大小、上传中途失败与 DB 失败后的 R2 清理、事务内二次上限、删除成功/他人/缺失/他人商品的图片、R2 删除失败仍 200、未登录 401）；后端全量 312 passed；前端 72 项、build 通过；390/1440 中英编辑框走查（删除 → 预览 → 上传）无控制台错误，页面宽度无溢出，截图 `Doc/fix-shots/20261209/listing-photos-*.png`。
 - 未改 `release.json`。
+
+## 2026-12-09 聊天「+」面板回到 composer 下方 + 聊天区独立底色
+- 「+」面板：恢复 `.fr-plus-wrap` 位于 `.fr-compose` 之后（pane 的最后一个子元素）。pane 高度固定，面板从 0fr 长到 1fr 时消息列收缩，composer 随面板一起上移，而不是 composer 钉在底部、面板在上方展开。去掉了 `align-content: end` 与菜单的 translateY，让菜单内容跟着 wrapper 顶边往上滑；保留 220ms 高度过渡、180ms 淡入、`prefers-reduced-motion` 下无过渡，以及 `aria-expanded` / `aria-hidden` / `inert` / `onTransitionEnd` 重新贴底的逻辑。消息渲染与 socket 逻辑未动。
+- 聊天底色：新增 token `--chat-bg`（跟随 `--bg-subtle`：浅色 #efeae0、深色 #2d3f56），`.fr-msgs` 改用它，不再与页面 `--bg` 同色；`.fr-day` 日期胶囊改为 `--bg-surface` + 细边框，避免与新底色融在一起。
+- 手机/单栏（≤1023px）打开对话时整屏化：`.fr-page.is-chat` 把 `.fr-head` 隐藏、`.page-content` 与 `.fr-page` 内边距归零（`:has()`），pane 高度为 `100dvh - topbar - --kbh`，去圆角、只留顶部 1px 边线。桌面双栏布局、页面内边距与 shell 不变。
+- 新增 `frontend/tests/chat-composer-ui-check.mjs`（复用 fake socket 的 vite 配置），在 390/1440 × light/dark、含联系方式卡片的对话里量：DOM 顺序 compose→wrap；关闭时面板高 0、inert、菜单项不可聚焦、composer 贴 pane 底；打开后 composer 上移量 = 面板高度（390：773→668，面板 105；1440：816→726，面板 91），面板紧贴 composer 下方并止于 pane 底，消息列等量收缩且仍贴底，`aria-expanded=true`、inert 移除、菜单项可聚焦；过渡中途菜单顶边与 wrapper 顶边同位；关闭复位；reduced-motion 下 30ms 内即到位。底色：消息列与页面、pane 均不同色（浅 239,234,224 vs 页 247,245,240；深 45,63,86 vs 页 15,23,42），对方气泡/自己气泡/日期胶囊/卡片时间文字对比度 ≥4.5（最低 4.79）。390 下标题隐藏、两层内边距为 0、pane 占满 0–390 × 60–844、页面不滚动、无横向溢出。截图 `Doc/fix-shots/20261209/chat-ui-{light,dark}-{390,1440}-{closed,open}.png`。
+- 验证：前端 72 项、build 通过；新检查 4 组通过，控制台无错误；原 `chat-new-pill-check.mjs` 4 组复跑通过。
+- P2 记录：`:has()` 不支持的旧浏览器会退回原来的页面内边距（仍可用，只是不整屏）；768–1023px 平板竖屏同样整屏化，需求未单独约定；桌面端「+」菜单四个按钮仍平铺整个 pane 宽度（基线如此）。
