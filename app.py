@@ -96,6 +96,9 @@ init_push_db()
 from Backend.Controller.release_db import init_release_db
 init_release_db()
 
+from Backend.Controller.poll_db import init_poll_db
+init_poll_db()
+
 # Paths
 BASE_DIR   = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, 'frontend', 'dist')
@@ -157,6 +160,10 @@ app.register_blueprint(push_bp)
 
 from Backend.Controller.release_controller import release_bp
 app.register_blueprint(release_bp)
+
+from Backend.Controller.poll_controller import polls_bp, admin_polls_bp
+app.register_blueprint(polls_bp)
+app.register_blueprint(admin_polls_bp)
 
 # Import user manager for session validation
 from Backend.Controller.user_manager import user_manager

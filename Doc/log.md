@@ -1,5 +1,17 @@
 # Horisation — Development Log
 
+## 2026-12-09 — 首页功能投票（Home polls）
+
+- **为什么**：Horizon 想让成员直接在首页投票决定下一个功能。规则已在 2026-12-09 确认：只有登录用户可见；只有 `horizon` 角色能建/关/删；同一时间只有一个进行中的投票；每个投票 = 问题 + 3 个固定选项 + 「其他」；每人一票不可改；自定义选项（1–80 字）即是提交者的一票，且成为大家可投的选项；投前看不到票数，投后卡片折叠为摘要，点开看结果；horizon 始终可见票数；已关闭的投票保留结果、不再接受投票；已发布的投票不能编辑。
+- **后端**：新增 `Backend/Controller/poll_db.py`（`polls` / `poll_options` / `poll_votes` 三张表，沿用 market.db + SQLAlchemy 模式）与 `poll_controller.py`（`polls_bp` + `admin_polls_bp`），在根目录 `app.py` 注册 `init_poll_db()` 和两个蓝图。规则全部在 `poll_db` 的单个事务里执行；`UNIQUE(poll_id, username)` 保证一人一票，两个 SQLite 部分唯一索引（`uq_poll_custom_per_user`：每人每投票一个自定义选项；`uq_poll_single_active`：只有一个 active）做最后一道闸。用户名只从 session 取，请求体里的 `username` 被忽略。错误返回 `{ok:false, code, error}`，前端用 `errors.<code>` 翻译。
+  - `GET /api/polls/current` → `{ok, poll|null}`；`poll` 含 `id, question, status, created_at, closed_at, options[{id, text, is_custom, is_mine, votes?}], total_votes, my_vote, my_custom_submitted, counts_visible`。`votes` 只在已投或 horizon 时存在。
+  - `POST /api/polls/<id>/vote` body `{option_id}` 或 `{text}` → 更新后的 `poll`；拒绝：`POLL_CLOSED`、`ALREADY_VOTED`、`OPTION_NOT_FOUND`、`CUSTOM_REQUIRED` / `CUSTOM_TOO_LONG`、`CUSTOM_ALREADY_SUBMITTED`、`CUSTOM_DUPLICATE_TEXT`、`VOTE_CHOICE_REQUIRED`。
+  - horizon：`GET /api/admin/polls`（全部，active 在前，带票数）、`POST /api/admin/polls` `{question, options:[3]}`（第二个 active → 409 `POLL_ALREADY_ACTIVE`）、`POST /api/admin/polls/<id>/close`、`DELETE /api/admin/polls/<id>`（连同选项和票一起删）。非 horizon → 403 `HORIZON_REQUIRED`。
+- **前端**：新增 `components/PollCard.jsx`，在 Home 的 DailyCard 之后、MarketRail 之前渲染（仅登录用户）；未投时展开（3 个固定选项 + 成员提交的选项 + 「其他」输入），投后折叠为「问题 + 我的选择 + 总票数」，「查看结果」展开带比例条的列表。没有进行中的投票或接口失败时不渲染，不影响首页。`pages/SystemManagement.jsx` 新增 `PollsSection`（仅 horizon 可见）：新建表单（问题 + 3 选项，有 active 时按钮禁用）、列表（状态、总票、每项票数、成员选项标记）、关闭/删除（删除走 `ConfirmDialog`）。样式在 `index.css` 新增 `.poll-*` 一段，全部用现有设计变量，按钮最小 44px 高。
+- **i18n**：`polls.*`、`system.polls.*` 与新增的 `errors.*` 同步进 en.js / zh.js；PollCard 加入 `dict.test.js` 的裸英文 lint 名单；死翻译检查的扫描范围扩到 `poll_controller.py` / `poll_db.py`（识别 `PollError('CODE'` 与动态拼出的 `_REQUIRED` / `_TOO_LONG`）。新 JSX 零 CJK，budget 未改。
+- **测试**：`tests/test_polls.py` 12 项全过（horizon 门禁、登录门禁、建投票校验、第二个 active 被拒、投前无票数/投后有/horizon 始终有、一人一票、未知选项与跨投票选项被拒、自定义选项计票且可被他人投、自定义长度/重复、关闭后拒票保结果、删除连带选项与票）；`test_release.py` / `test_market_error_codes.py` 不受影响。前端 `npm test` 72 pass / 0 fail，`npm run build` 通过。headless Chrome 在 390 与 1440、中英文下走完「选项 → 其他输入 → 投票 → 折叠 → 展开结果」，卡片内无元素超出视口。
+- **未改**：`release.json`、其他页面。`tests/test_pet.py::test_routes_pay_xp_once` 在 base 就已失败（PET_CLOSED_BETA 下普通用户 403），与本次无关。
+
 ## 2026-12-09 — My Listings 更好扫读：状态分组排序、日期顺序开关、纯日期、390px 工具栏不换行
 
 - **为什么**：My Listings 的网格此前只有一个状态筛选胶囊，卖家想「先看在售、再看新上架」只能靠状态筛选来回切，且没有办法按日期反向看最早的货。日期用 locale medium（`Dec 8, 2026` / `2026年12月8日`），扫一列时比纯 `2026-12-08` 难对齐。工具栏再加一个控件又有 390px 挤行的风险，所以顺序、日期、窄屏布局一次做掉。

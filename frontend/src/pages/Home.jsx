@@ -4,6 +4,7 @@ import { useAuth } from '../App'
 import { useI18n } from '../i18n'
 import WeatherCard from '../components/WeatherCard'
 import DailyCard from '../components/DailyCard'
+import PollCard from '../components/PollCard'
 import MarketRail from '../components/MarketRail'
 
 // The flower canvas belongs to the sign-in screens. Home is a working
@@ -34,6 +35,8 @@ export default function Home() {
       <WeatherCard name={user?.display_name || t('home.friend')} />
 
       {user && <DailyCard />}
+
+      {user && <PollCard />}
 
       <div className="home-quick">
       <h5 style={{
