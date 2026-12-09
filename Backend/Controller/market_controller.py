@@ -466,6 +466,65 @@ def update_listing(listing_id):
     return jsonify({'ok': True, 'listing': listing})
 
 
+# ── Listing photos (seller only) ──────────────────────────────────────────────
+# Photos used to be fixed at creation: changing one meant delete + repost,
+# which lost the listing id, its share link and its view count. These two
+# routes edit the photo set in place and leave the listing row alone.
+
+@market_bp.route('/listings/<listing_id>/images', methods=['POST'])
+@login_required
+def add_listing_images(listing_id):
+    seller = request.current_user['username']
+    files = [f for f in request.files.getlist('images') if f and f.filename]
+    if not files:
+        return _err('NO_IMAGES', 'Attach at least one photo.')
+
+    # Ownership and room first, then every file, before anything is uploaded.
+    room = market_db.listing_image_room(listing_id, seller, MAX_IMAGES)
+    if room is None:
+        return _err('LISTING_NOT_FOUND', 'Listing not found or permission denied.', 404)
+    if len(files) > room:
+        return _err('TOO_MANY_IMAGES', f'Maximum {MAX_IMAGES} images allowed.', max=MAX_IMAGES)
+    for f in files:
+        problem = _check_image(f)
+        if problem:
+            code, message, params = problem
+            return _err(code, message, 400, **params)
+
+    uploaded = []
+    try:
+        for f in files:
+            r2_key, r2_url = r2_manager.upload_image(f.stream, f.filename)
+            uploaded.append((r2_url, r2_key))
+        market_db.append_listing_images(listing_id, seller, uploaded, MAX_IMAGES)
+    except Exception as exc:
+        # Whatever failed, the bucket must not keep photos no row points at.
+        for _url, key in uploaded:
+            r2_manager.delete_image(key)
+        if isinstance(exc, LookupError):
+            return _err('LISTING_NOT_FOUND', 'Listing not found or permission denied.', 404)
+        if isinstance(exc, ValueError):
+            return _err('TOO_MANY_IMAGES', f'Maximum {MAX_IMAGES} images allowed.', max=MAX_IMAGES)
+        return _err('IMAGE_UPLOAD_FAILED', f'Image upload failed: {exc}', 500)
+
+    return jsonify({'ok': True, 'listing': market_db.get_listing(listing_id)})
+
+
+@market_bp.route('/listings/<listing_id>/images/<image_id>', methods=['DELETE'])
+@login_required
+def delete_listing_image(listing_id, image_id):
+    seller = request.current_user['username']
+    if market_db.listing_image_room(listing_id, seller, MAX_IMAGES) is None:
+        return _err('LISTING_NOT_FOUND', 'Listing not found or permission denied.', 404)
+    r2_key = market_db.remove_listing_image(listing_id, image_id, seller)
+    if r2_key is None:
+        return _err('IMAGE_NOT_FOUND', 'Photo not found on this listing.', 404)
+    # Best-effort, like listing delete: the row is gone either way and an
+    # orphaned object costs less than a photo the seller cannot remove.
+    r2_manager.delete_image(r2_key)
+    return jsonify({'ok': True, 'listing': market_db.get_listing(listing_id)})
+
+
 # ── Delete listing (seller only) ──────────────────────────────────────────────
 
 @market_bp.route('/listings/<listing_id>', methods=['DELETE'])

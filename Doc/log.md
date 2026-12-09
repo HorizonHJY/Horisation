@@ -2839,3 +2839,10 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 新增 `frontend/tests/chat-new-pill-check.mjs` + `tests/vite.chatpill.config.js` + `tests/fake-socket-io.js`：mock 接口、用别名替换 `socket.io-client`，在 390/1440 × zh/en 打开含联系方式卡片的对话，依次验证：打开即在底部无胶囊；在底部时来消息自动跟随；上滑后收两条 scrollTop 不动、胶囊计 2、高 44、位于消息列内且在 composer 之上、在视口内、页面无横向溢出；点击到底并消失；自己发一条并收到回显后再上滑收一条计数恰为 1；切换对话后胶囊消失。截图 `Doc/fix-shots/20261209/chat-pill-*.png`。
 - 验证：前端 72 项、build 通过；浏览器检查 4 组全部通过，控制台无错误。
 - P2 记录：390 下若「开启好友消息提醒」横幅在页面顶部，聊天面板高度仍按无横幅计算，整个面板（含 composer 与胶囊）会被推到首屏之下，需要页面滚动才能看到——基线已如此，非本次改动引入，检查脚本里先把横幅 snooze 掉。
+## 2026-12-09 ModuleShell 抽取 + 商品图片原地增删
+- 新增 `frontend/src/components/ModuleShell.jsx`：`useToast(duration)`、`Toast`、`TabBar`（radio-inputs 页签，支持 badge 与横向滚动）、`SearchBox`，以及默认导出的 `ModuleShell`（页签 → toast → 内容）。Market.jsx 与 Tasks.jsx 删除各自的私有副本，改走同一份；类名与 DOM 不变，index.css 无改动，文案全部由页面传入已翻译的字符串。Tasks 的 toast 时长保持 2.8 s；顺带修掉两处漂移：Tasks 的 toast 不清旧计时器、放大镜是个无动作的可聚焦按钮，现在与 Market 一致（装饰性 span + 可见隐藏 label）。
+- 验证：mock 接口下 390/1440 截图对比（Market 浏览 / 我的商品、Tasks 浏览），Tasks 逐像素一致，Market 仅推送横幅的动画图标区域有差异；截图在 `Doc/fix-shots/20261209/module-shell-*.png`。
+- 商品图片编辑：此前换图只能删帖重发，丢失商品 id、分享链接和浏览量。新增 `POST /api/market/listings/<id>/images`（multipart，卖家，追加到 3 张上限）与 `DELETE /api/market/listings/<id>/images/<image_id>`（卖家，先删表行，再尽力删 R2 对象）。追加流程：先校验归属、剩余额度、类型/大小，再上传 R2，最后在一个事务里写行并二次校验上限；任一步失败即删除已上传对象。`market_db` 新增 `listing_image_room` / `append_listing_images` / `remove_listing_image`，商品行只更新 `updated_at`。
+- 前端 EditModal 新增图片区：现有图缩略图带 × 删除（内联二次确认），「添加图片」选择后先预览、点「上传 N 张」提交，满 3 张禁用；每次增删后用返回的 listing 同步编辑框、网格与详情（`applyEditedListing`），不触发整页重拉。错误走 `errText` 在弹窗内显示。发布流程与其他页面未动。i18n 新增 `market.form.photos*` 与 `errors.NO_IMAGES` / `errors.IMAGE_NOT_FOUND` 中英各一份。
+- 测试：新增 `tests/test_listing_images.py` 13 项（卖家追加并保持 id/浏览量、他人 404、上限按已有图计数且上传前拒绝、空请求/类型/大小、上传中途失败与 DB 失败后的 R2 清理、事务内二次上限、删除成功/他人/缺失/他人商品的图片、R2 删除失败仍 200、未登录 401）；后端全量 312 passed；前端 72 项、build 通过；390/1440 中英编辑框走查（删除 → 预览 → 上传）无控制台错误，页面宽度无溢出，截图 `Doc/fix-shots/20261209/listing-photos-*.png`。
+- 未改 `release.json`。

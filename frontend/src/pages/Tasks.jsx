@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
 import HandLoader from '../components/HandLoader'
+import ModuleShell, { useToast, SearchBox } from '../components/ModuleShell'
 import { useI18n, usePageTitle } from '../i18n'
 
 /* Tasks — the bounty board.
@@ -44,17 +45,6 @@ const statusLabel = (t, code) => t(`tasks.status.${STATUS_CODES.includes(code) ?
 /** Date-only strings (YYYY-MM-DD) are pinned to UTC noon so the Chicago
  *  formatter never slides them back a day. */
 const dayISO = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || '') ? `${s}T12:00:00Z` : s)
-
-
-/* ── Toast ──────────────────────────────────────────────────────────── */
-function useToast() {
-  const [toast, setToast] = useState(null)
-  const show = (msg, type = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 2800)
-  }
-  return [toast, show]
-}
 
 
 /* ── Category Badge ────────────────────────────────────────────────── */
@@ -510,7 +500,8 @@ export default function Tasks() {
   const [submitting, setSubmitting] = useState(false)
   const [categoryFilter, setCategoryFilter] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
-  const [toast, showToast] = useToast()
+  // Shorter than Market's 4 s: a task toast is one short line.
+  const [toast, showToast] = useToast(2800)
   const [editTask, setEditTask] = useState(null)
   const [friendsMap, setFriendsMap] = useState({})
   const tabRef = useRef(tab)
@@ -635,14 +626,6 @@ export default function Tasks() {
 
   return (
     <>
-      {/* Toast */}
-      {toast && (
-        <div className={`alert alert-${toast.type} alert-dismissible position-fixed top-0 end-0 m-3`}
-             style={{ zIndex: 9999 }} role="status">
-          {toast.msg}
-        </div>
-      )}
-
       {/* Edit modal */}
       {editTask && (
         <TaskEditModal
@@ -653,48 +636,32 @@ export default function Tasks() {
         />
       )}
 
-      {/* Tabs */}
-      <div className="radio-inputs mb-4">
-        {[
+      <ModuleShell
+        tabName="task-tab"
+        tabs={[
           { key: 'browse', label: t('tasks.tabs.browse') },
           { key: 'my',     label: t('tasks.tabs.mine') },
           { key: 'create', label: t('tasks.tabs.post') },
-        ].map(item => (
-          <label className="radio" key={item.key}>
-            <input
-              type="radio"
-              name="task-tab"
-              checked={tab === item.key}
-              onChange={() => setTab(item.key)}
-            />
-            <span className="name">{item.label}</span>
-          </label>
-        ))}
-      </div>
+        ]}
+        tab={tab}
+        onTab={setTab}
+        toast={toast}
+      >
 
       {/* ── Browse / My Tasks ── */}
       {(tab === 'browse' || tab === 'my') && (
         <>
           {tab === 'browse' && (
             <div className="mb-4">
-              {/* Search */}
-              <div className="search mb-3">
-                <input
-                  className="search__input"
-                  placeholder={t('tasks.searchPlaceholder')}
-                  aria-label={t('tasks.searchLabel')}
-                  value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)}
-                />
-                <button className="search__button" type="button" aria-label={t('tasks.searchLabel')}>
-                  <i className="fas fa-search" aria-hidden="true" />
-                </button>
-                {searchQuery && (
-                  <button className="search__clear" type="button" onClick={() => setSearchQuery('')} aria-label={t('tasks.clearSearch')}>
-                    <i className="fas fa-times" aria-hidden="true" />
-                  </button>
-                )}
-              </div>
+              <SearchBox
+                id="tasks-search"
+                className="mb-3"
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder={t('tasks.searchPlaceholder')}
+                label={t('tasks.searchLabel')}
+                clearLabel={t('tasks.clearSearch')}
+              />
 
               {/* Category pills */}
               <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
@@ -783,6 +750,7 @@ export default function Tasks() {
           submitting={submitting}
         />
       )}
+      </ModuleShell>
     </>
   )
 }

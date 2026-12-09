@@ -213,6 +213,8 @@ Failed responses from the category, listing, review, wanted and meetup routes ar
 | POST | `/listings` | login | Create listing (multipart, up to 3 images) |
 | GET | `/listings/<id>` | login | Single listing. Increments `view_count` unless `?track=0` |
 | PUT | `/listings/<id>` | login | Edit (seller only) |
+| POST | `/listings/<id>/images` | login | Append photos (multipart `images`, seller only) up to the 3-photo total; validated and refused before anything reaches R2, R2 objects dropped if the DB step fails. Returns the listing; id, share URL and `view_count` untouched. |
+| DELETE | `/listings/<id>/images/<image_id>` | login | Remove one photo (seller only): DB row first, R2 object best-effort. 404 `IMAGE_NOT_FOUND` when the photo is not on this listing. |
 | DELETE | `/listings/<id>` | login | Delete + R2 cleanup (seller only) |
 | POST | `/listings/<id>/sold` | login | Mark as sold |
 | POST | `/listings/<id>/restore` | login | Restore sold → active |

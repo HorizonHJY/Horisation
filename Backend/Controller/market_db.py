@@ -1562,6 +1562,61 @@ def add_image(listing_id: str, r2_url: str, r2_key: str, order: int) -> str:
         return img.id
 
 
+def listing_image_room(listing_id: str, seller: str, max_images: int) -> Optional[int]:
+    """How many more photos `seller`'s listing can take, or None when the
+    listing is not theirs. The pre-flight for an append: the caller refuses
+    before anything reaches R2."""
+    with Session() as s:
+        row = s.query(Listing).filter_by(id=listing_id, seller_username=seller).first()
+        if not row:
+            return None
+        return max(0, max_images - len(row.images))
+
+
+def append_listing_images(listing_id: str, seller: str, uploads: list, max_images: int) -> list:
+    """Attach already-uploaded photos to the seller's listing, after any it
+    has, in one transaction. `uploads` is [(r2_url, r2_key), ...]. Returns the
+    new image ids. Raises LookupError when the listing is not theirs and
+    ValueError when the total would pass `max_images` (both re-checked here,
+    so two concurrent appends cannot overshoot). The caller deletes the R2
+    objects when this raises."""
+    with Session() as s:
+        row = s.query(Listing).filter_by(id=listing_id, seller_username=seller).first()
+        if not row:
+            raise LookupError(listing_id)
+        if len(row.images) + len(uploads) > max_images:
+            raise ValueError('too many images')
+        start = max((img.display_order for img in row.images), default=-1) + 1
+        ids = []
+        for i, (r2_url, r2_key) in enumerate(uploads):
+            img = ListingImage(id=str(uuid.uuid4()), listing_id=listing_id,
+                               r2_url=r2_url, r2_key=r2_key, display_order=start + i)
+            s.add(img)
+            ids.append(img.id)
+        row.updated_at = datetime.now(timezone.utc)
+        s.commit()
+        return ids
+
+
+def remove_listing_image(listing_id: str, image_id: str, seller: str) -> Optional[str]:
+    """Delete one photo row from the seller's listing. Returns its r2_key so
+    the caller can drop the object, or None when the listing is not theirs or
+    the image is not on it. The listing row itself (id, view_count) is not
+    touched beyond updated_at."""
+    with Session() as s:
+        row = s.query(Listing).filter_by(id=listing_id, seller_username=seller).first()
+        if not row:
+            return None
+        img = next((i for i in row.images if i.id == image_id), None)
+        if img is None:
+            return None
+        r2_key = img.r2_key
+        s.delete(img)
+        row.updated_at = datetime.now(timezone.utc)
+        s.commit()
+        return r2_key
+
+
 def update_listing(listing_id: str, seller: str, **fields) -> bool:
     """Update allowed text fields. Returns False if not found or wrong seller."""
     allowed = {'title', 'description', 'price', 'original_price', 'category', 'condition',

@@ -11,6 +11,7 @@ import MarketWanted from './MarketWanted'
 import MarketMeetups from './MarketMeetups'
 import ReviewComposer from '../components/ReviewComposer'
 import FilterSheet, { FilterTrigger, FilterChips } from '../components/FilterSheet'
+import ModuleShell, { useToast, SearchBox } from '../components/ModuleShell'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import {
   FALLBACK_CATEGORIES, CONDITION_CODES, DELIVERY_CODES, LISTING_STATUS_CODES, REVIEW_TAG_CODES,
@@ -39,33 +40,6 @@ const EMPTY_FORM = {
   condition: 'new',
   pickup_available: true, delivery_available: false,
   delivery_fee: '',
-}
-
-// ── Toast ─────────────────────────────────────────────────────────────────────
-function useToast() {
-  const [toast, setToast] = useState(null)
-  const timer = useRef(null)
-
-  const show = useCallback((msg, type = 'success') => {
-    // Without clearing, a second toast inherits the first one's expiry.
-    if (timer.current) clearTimeout(timer.current)
-    setToast({ msg, type })
-    timer.current = setTimeout(() => setToast(null), 4000)
-  }, [])
-
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
-  return [toast, show]
-}
-
-/* `inline` parks the toast in the page flow (Market puts it right under the
-   tab bar) instead of fixed over the avatar and menu in the top-right. */
-function Toast({ toast, inline = false }) {
-  if (!toast) return null
-  return (
-    <div className={`alert alert-${toast.type} app-toast${inline ? ' app-toast--inline' : ''}`} role="alert" aria-live="assertive">
-      {toast.msg}
-    </div>
-  )
 }
 
 // ── Price Display ────────────────────────────────────────────────────────────
@@ -225,7 +199,7 @@ function DeliveryBadge({ type }) {
 }
 
 // ── Edit Modal ────────────────────────────────────────────────────────────────
-function EditModal({ listing, onClose, onSave, categories }) {
+function EditModal({ listing, onClose, onSave, onAddImages, onRemoveImage, categories }) {
   const { t, lang } = useI18n()
   const [form, setForm] = useState({
     title:          listing.title,
@@ -356,6 +330,11 @@ function EditModal({ listing, onClose, onSave, categories }) {
                 </div>
               )}
             </fieldset>
+            <EditPhotos
+              listing={listing}
+              onAdd={files => onAddImages(listing.id, files)}
+              onRemove={imageId => onRemoveImage(listing.id, imageId)}
+            />
           </div>
           <div className="modal-footer">
             <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
@@ -367,6 +346,155 @@ function EditModal({ listing, onClose, onSave, categories }) {
         </form>
       )}
     </Modal>
+  )
+}
+
+/* Photo editing inside EditModal. Photos save on their own, not with the
+   form: each add / remove is one request against the listing's image set,
+   so the listing keeps its id, share link and view count (the old way was
+   delete + repost). New picks are previewed first and go up on Upload;
+   removing asks once, inline, because the object is gone for good. */
+const EDIT_MAX_PHOTOS = 3
+function EditPhotos({ listing, onAdd, onRemove }) {
+  const { t, fmt } = useI18n()
+  const inputId = useId()
+  const current = listing.images || []
+  const [pending, setPending] = useState([])        // [{ file, url }]
+  const [uploading, setUploading] = useState(false)
+  const [confirmId, setConfirmId] = useState(null)  // image awaiting the Remove answer
+  const [removing, setRemoving] = useState(null)
+  const [err, setErr] = useState('')
+  const room = Math.max(0, EDIT_MAX_PHOTOS - current.length - pending.length)
+  const busy = uploading || removing !== null
+
+  const pendingRef = useRef(pending)
+  useEffect(() => { pendingRef.current = pending }, [pending])
+  useEffect(() => () => { pendingRef.current.forEach(p => URL.revokeObjectURL(p.url)) }, [])
+
+  function pick(e) {
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (!files.length) return
+    setErr(files.length > room ? t('errors.TOO_MANY_IMAGES', { max: EDIT_MAX_PHOTOS }) : '')
+    setPending(prev => [...prev, ...files.slice(0, room).map(file => ({ file, url: URL.createObjectURL(file) }))])
+  }
+
+  function discard(idx) {
+    setPending(prev => {
+      URL.revokeObjectURL(prev[idx].url)
+      return prev.filter((_, i) => i !== idx)
+    })
+  }
+
+  async function upload() {
+    if (!pending.length || busy) return
+    setUploading(true)
+    setErr('')
+    const d = await onAdd(pending.map(p => p.file))
+    setUploading(false)
+    if (d.ok) {
+      pending.forEach(p => URL.revokeObjectURL(p.url))
+      setPending([])
+    } else {
+      setErr(errText(d, t, 'market.form.photosAddFailed'))
+    }
+  }
+
+  async function remove(imageId) {
+    if (busy) return
+    setRemoving(imageId)
+    setErr('')
+    const d = await onRemove(imageId)
+    setRemoving(null)
+    setConfirmId(null)
+    if (!d.ok) setErr(errText(d, t, 'market.form.photoRemoveFailed'))
+  }
+
+  const thumb = { width: 72, height: 72, objectFit: 'cover', borderRadius: 'var(--radius-md)', display: 'block' }
+  const corner = { width: 26, height: 26, padding: 0, borderRadius: '50%', top: -8, right: -8, lineHeight: 1 }
+
+  return (
+    <div className="mt-3" data-edit-photos>
+      <div className="form-label fw-medium mb-0">{t('market.form.photos')}</div>
+      <p className="small mb-2" style={{ color: 'var(--text-muted)' }}>{t('market.form.photosEditHint')}</p>
+      {err && <div className="alert alert-danger py-2 small" role="alert">{err}</div>}
+
+      {current.length === 0 && pending.length === 0 && (
+        <p className="small mb-2" style={{ color: 'var(--text-muted)' }}>{t('market.form.photosNone')}</p>
+      )}
+      <div className="d-flex gap-3 flex-wrap" style={{ padding: '8px 8px 0 0' }}>
+        {current.map((img, i) => (
+          <div key={img.id} className="position-relative">
+            <img src={img.url} alt={t('market.form.currentPhotoAlt', { index: fmt.number(i + 1) })} style={thumb} />
+            {removing === img.id ? (
+              <span className="position-absolute d-flex align-items-center justify-content-center"
+                    style={{ inset: 0, background: 'rgba(255,255,255,.6)', borderRadius: 'var(--radius-md)' }} aria-hidden="true">
+                <span className="spinner-border spinner-border-sm" />
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-danger position-absolute d-flex align-items-center justify-content-center"
+                style={corner}
+                disabled={busy}
+                aria-pressed={confirmId === img.id}
+                onClick={() => setConfirmId(confirmId === img.id ? null : img.id)}
+                aria-label={t('market.form.removePhoto', { index: fmt.number(i + 1) })}
+              >
+                <i className="fas fa-times" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        ))}
+        {pending.map((p, i) => (
+          <div key={p.url} className="position-relative">
+            <img src={p.url} alt={t('market.form.pendingPhotoAlt', { index: fmt.number(i + 1) })}
+                 style={{ ...thumb, outline: '2px dashed var(--border-medium)', outlineOffset: 2, opacity: uploading ? .6 : 1 }} />
+            <button
+              type="button"
+              className="btn btn-secondary position-absolute d-flex align-items-center justify-content-center"
+              style={corner}
+              disabled={busy}
+              onClick={() => discard(i)}
+              aria-label={t('market.form.discardPhoto', { index: fmt.number(i + 1) })}
+            >
+              <i className="fas fa-times" aria-hidden="true" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {confirmId && current.some(img => img.id === confirmId) && (
+        <div className="d-flex align-items-center gap-2 flex-wrap mt-2 small" role="group">
+          <span>{t('market.form.removePhotoAsk')}</span>
+          <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => remove(confirmId)}>
+            {t('market.form.removePhotoYes')}
+          </button>
+          <button type="button" className="btn btn-sm btn-outline-secondary" disabled={busy} onClick={() => setConfirmId(null)}>
+            {t('market.form.removePhotoNo')}
+          </button>
+        </div>
+      )}
+
+      <div className="d-flex align-items-center gap-2 flex-wrap mt-2">
+        <input id={inputId} type="file" className="visually-hidden" accept=".jpg,.jpeg,.png" multiple
+               disabled={busy || room === 0} onChange={pick} />
+        <label htmlFor={inputId} className={`btn btn-sm btn-outline-secondary mb-0${busy || room === 0 ? ' disabled' : ''}`}
+               aria-disabled={busy || room === 0 ? 'true' : undefined}>
+          <i className="fas fa-plus me-1" aria-hidden="true" />{t('market.form.addPhotos')}
+        </label>
+        {pending.length > 0 && (
+          <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={upload}>
+            {uploading
+              ? <><span className="spinner-border spinner-border-sm me-1" aria-hidden="true" />{t('market.form.uploadingPhotos')}</>
+              : <><i className="fas fa-upload me-1" aria-hidden="true" />{t('market.form.uploadPhotos', { n: fmt.number(pending.length) })}</>}
+          </button>
+        )}
+        <span className="small" style={{ color: 'var(--text-muted)' }}>
+          {room > 0 ? t('market.form.photosRoom', { left: fmt.number(room) }) : t('market.form.photosFull')}
+        </span>
+      </div>
+    </div>
   )
 }
 
@@ -2133,6 +2261,29 @@ export default function Market() {
     else showToast(errText(d, t, 'market.form.saveFailed'), 'danger')
   }
 
+  // Photo edits return the whole listing; patch it into the grid, the open
+  // detail and the modal's own prop so every surface shows the new set at
+  // once. No refetch: the row itself (id, views, status) did not change.
+  function applyEditedListing(updated) {
+    const row = enrichWithIcon([updated], categories)[0]
+    patchListingLocal(row)
+    setEditListing(prev => prev && prev.id === row.id ? { ...prev, ...row } : prev)
+  }
+
+  async function handleAddImages(id, files) {
+    const fd = new FormData()
+    files.forEach(f => fd.append('images', f))
+    const d = await api.upload(`/api/market/listings/${id}/images`, fd)
+    if (d.ok && d.listing) { applyEditedListing(d.listing); showToast(t('market.form.photosAdded')) }
+    return d
+  }
+
+  async function handleRemoveImage(id, imageId) {
+    const d = await api.delete(`/api/market/listings/${id}/images/${imageId}`)
+    if (d.ok && d.listing) { applyEditedListing(d.listing); showToast(t('market.form.photoRemoved')) }
+    return d
+  }
+
   async function confirmDelete() {
     if (!pendingDelete) return
     setDeleting(true)
@@ -2391,6 +2542,8 @@ export default function Market() {
           listing={editListing}
           onClose={() => setEditListing(null)}
           onSave={handleEditSave}
+          onAddImages={handleAddImages}
+          onRemoveImage={handleRemoveImage}
           categories={categories}
         />
       )}
@@ -2472,32 +2625,24 @@ export default function Market() {
         </div>
       )}
 
-      <div className="radio-inputs radio-inputs--scroll mb-4">
-        {([
+      {/* Feedback lands where the eye already is: under the tabs, inside the
+          content box, not fixed over the avatar/menu corner (inlineToast). */}
+      <ModuleShell
+        tabName="market-tab"
+        scrollTabs
+        tabs={[
           { key: 'browse',     label: t('market.browse.tabs.browse') },
           { key: 'wanted',     label: t('market.browse.tabs.wanted') },
           user && { key: 'create',     label: t('market.browse.tabs.post') },
           user && { key: 'mylistings', label: t('market.browse.tabs.myListings'), badge: (() => { const ids = new Set(pendingReviews.map(d => d.id)); if (reviewDeal && !ids.has(reviewDeal.id)) ids.add(reviewDeal.id); return ids.size || null })() },
           user && { key: 'meetup',     label: t('market.browse.tabs.meetup') },
-        ].filter(Boolean)).map(opt => (
-          <label className="radio" key={opt.key}>
-            <input
-              type="radio"
-              name="market-tab"
-              checked={tab === opt.key}
-              onChange={() => setTab(opt.key)}
-            />
-            <span className="name">
-              {opt.label}
-              {opt.badge ? <span className="badge rounded-pill ms-1" style={{ background: '#c0392b', color: '#fff', fontSize: '.7rem', verticalAlign: 'middle' }}>{fmt.number(opt.badge)}</span> : null}
-            </span>
-          </label>
-        ))}
-      </div>
-
-      {/* Feedback lands where the eye already is: under the tabs, inside the
-          content box, not fixed over the avatar/menu corner. */}
-      <Toast toast={toast} inline />
+        ].filter(Boolean)}
+        tab={tab}
+        onTab={setTab}
+        toast={toast}
+        inlineToast
+        assertiveToast
+      >
 
       {tab === 'wanted' && (
         <MarketWanted categories={categories} user={user} />
@@ -2515,25 +2660,15 @@ export default function Market() {
                   applied shows as removable chips underneath. Choosing
                   happens in FilterSheet, never in an inline bar. */}
               <div className="market-toolbar mb-3">
-                <div className="search market-toolbar__search">
-                  <label className="visually-hidden" htmlFor="market-search">{t('market.browse.searchLabel')}</label>
-                  <input
-                    id="market-search"
-                    className="search__input"
-                    type="search"
-                    placeholder={t('market.browse.searchPlaceholder')}
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                  />
-                  <span className="search__button" aria-hidden="true">
-                    <i className="fas fa-search" aria-hidden="true" />
-                  </span>
-                  {searchQuery && (
-                    <button className="search__clear" onClick={() => setSearchQuery('')} aria-label={t('market.browse.clearSearch')}>
-                      <i className="fas fa-times" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
+                <SearchBox
+                  id="market-search"
+                  className="market-toolbar__search"
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  placeholder={t('market.browse.searchPlaceholder')}
+                  label={t('market.browse.searchLabel')}
+                  clearLabel={t('market.browse.clearSearch')}
+                />
                 <FilterTrigger schema={filterSchema} value={filters} open={filterOpen} onClick={() => setFilterOpen(true)} />
               </div>
 
@@ -3091,6 +3226,7 @@ export default function Market() {
           </div>
         </div>
       )}
+      </ModuleShell>
     </div>
   )
 }
