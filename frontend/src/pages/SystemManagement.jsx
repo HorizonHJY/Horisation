@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../App'
-import { useI18n } from '../i18n/index.jsx'
+import { useI18n, errText } from '../i18n/index.jsx'
 import { summaryOf, dateOf, sortReleasesDesc } from '../lib/release.js'
 import { api } from '../api'
+import { ConfirmDialog } from '../components/Modal'
 
 // Predefined icon options for category picker
 const ICON_OPTIONS = [
@@ -53,6 +54,7 @@ function Toast({ toast }) {
 }
 
 export default function SystemManagement() {
+  const { user } = useAuth()
   const [categories, setCategories]   = useState([])
   const [loading, setLoading]         = useState(true)
   const [saving, setSaving]           = useState(null)
@@ -135,6 +137,9 @@ export default function SystemManagement() {
           <ReleasesSection />
         </div>
       </div>
+
+      {/* ── Feature voting (horizon only) ── */}
+      {user?.role === 'horizon' && <PollsSection showToast={showToast} />}
 
       {/* ── Categories ── */}
       <div className="card shadow-sm">
@@ -474,6 +479,222 @@ function ReleasesSection() {
         </div>
       )}
     </>
+  )
+}
+
+/** Feature voting admin: create the one active poll, close it, delete any,
+ *  read every poll with counts. Horizon only — the parent gates the render
+ *  and the server gates the routes. */
+function PollsSection({ showToast }) {
+  const { t, fmt } = useI18n()
+  const [polls, setPolls]       = useState(null)      // null = loading
+  const [error, setError]       = useState(null)
+  const [creating, setCreating] = useState(false)
+  const [form, setForm]         = useState({ question: '', options: ['', '', ''] })
+  const [busy, setBusy]         = useState(null)      // 'create' | poll id
+  const [confirmId, setConfirmId] = useState(null)
+
+  async function load() {
+    setError(null)
+    const d = await api.get('/api/admin/polls')
+    if (d.ok) setPolls(d.polls || [])
+    else { setPolls([]); setError(errText(d, t, 'system.polls.loadError')) }
+  }
+  useEffect(() => { load() }, [])
+
+  const hasActive = (polls || []).some(p => p.status === 'active')
+  const canSubmit = form.question.trim() && form.options.every(o => o.trim())
+
+  async function create(e) {
+    e.preventDefault()
+    if (busy || !canSubmit) return
+    setBusy('create')
+    const d = await api.post('/api/admin/polls', {
+      question: form.question.trim(),
+      options: form.options.map(o => o.trim()),
+    })
+    setBusy(null)
+    if (d.ok) {
+      showToast(t('system.polls.created'))
+      setForm({ question: '', options: ['', '', ''] })
+      setCreating(false)
+      load()
+    } else {
+      showToast(errText(d, t), 'danger')
+    }
+  }
+
+  async function close(id) {
+    if (busy) return
+    setBusy(id)
+    const d = await api.post(`/api/admin/polls/${id}/close`)
+    setBusy(null)
+    if (d.ok) { showToast(t('system.polls.closedToast')); load() }
+    else showToast(errText(d, t), 'danger')
+  }
+
+  async function remove() {
+    const id = confirmId
+    if (!id || busy) return
+    setBusy(id)
+    const d = await api.delete(`/api/admin/polls/${id}`)
+    setBusy(null)
+    setConfirmId(null)
+    if (d.ok) { showToast(t('system.polls.deleted')); load() }
+    else showToast(errText(d, t), 'danger')
+  }
+
+  return (
+    <div className="card shadow-sm mb-4" data-testid="polls-section">
+      <div className="card-header d-flex align-items-center justify-content-between py-2">
+        <span className="fw-semibold">
+          <i className="fas fa-check-to-slot me-2 text-primary" aria-hidden="true" />
+          {t('system.polls.heading')}
+        </span>
+        <button
+          type="button"
+          className="btn btn-sm btn-primary"
+          disabled={!creating && hasActive}
+          title={!creating && hasActive ? t('system.polls.activeBlocked') : undefined}
+          onClick={() => setCreating(v => !v)}
+        >
+          <i className={`fas ${creating ? 'fa-times' : 'fa-plus'} me-1`} aria-hidden="true" />
+          {creating ? t('system.polls.cancel') : t('system.polls.newPoll')}
+        </button>
+      </div>
+
+      {creating && (
+        <form className="p-3 border-bottom bg-light" onSubmit={create}>
+          <div className="row g-2">
+            <div className="col-12">
+              <label className="form-label small fw-medium mb-1" htmlFor="poll-q">
+                {t('system.polls.question')} <span className="text-danger">*</span>
+              </label>
+              <input
+                id="poll-q"
+                className="form-control form-control-sm"
+                maxLength={200}
+                placeholder={t('system.polls.questionPlaceholder')}
+                value={form.question}
+                onChange={e => setForm(f => ({ ...f, question: e.target.value }))}
+              />
+            </div>
+            {form.options.map((o, i) => (
+              <div className="col-12 col-sm-4" key={i}>
+                <label className="form-label small fw-medium mb-1" htmlFor={`poll-o${i}`}>
+                  {t('system.polls.option', { n: i + 1 })} <span className="text-danger">*</span>
+                </label>
+                <input
+                  id={`poll-o${i}`}
+                  className="form-control form-control-sm"
+                  maxLength={120}
+                  placeholder={t('system.polls.optionPlaceholder')}
+                  value={o}
+                  onChange={e => setForm(f => {
+                    const options = [...f.options]; options[i] = e.target.value
+                    return { ...f, options }
+                  })}
+                />
+              </div>
+            ))}
+            <div className="col-12 d-flex justify-content-end">
+              <button type="submit" className="btn btn-sm btn-success" disabled={!canSubmit || busy === 'create'}>
+                <i className="fas fa-check me-1" aria-hidden="true" />
+                {busy === 'create' ? t('system.polls.creating') : t('system.polls.create')}
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      <div className="card-body p-0">
+        {polls === null ? (
+          <div className="text-muted small p-3">
+            <span className="spinner-border spinner-border-sm me-1" />
+            {t('system.polls.loading')}
+          </div>
+        ) : error ? (
+          <div className="text-muted small p-3">
+            <i className="fas fa-exclamation-triangle text-warning me-1" aria-hidden="true" />
+            {error}
+          </div>
+        ) : polls.length === 0 ? (
+          <div className="text-muted small p-3">{t('system.polls.empty')}</div>
+        ) : (
+          <ul className="list-unstyled mb-0">
+            {polls.map(p => (
+              <li key={p.id} className="p-3 border-bottom">
+                <div className="d-flex flex-wrap align-items-start justify-content-between gap-2">
+                  <div className="min-w-0" style={{ flex: '1 1 240px' }}>
+                    <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                      <span className={`badge ${p.status === 'active' ? 'bg-success' : 'bg-secondary'}`}>
+                        {p.status === 'active' ? t('system.polls.active') : t('system.polls.closed')}
+                      </span>
+                      <span className="small text-muted">{t('system.polls.totalVotes', { count: p.total_votes })}</span>
+                    </div>
+                    <div className="fw-semibold" style={{ overflowWrap: 'anywhere' }}>{p.question}</div>
+                    <div className="small text-muted">
+                      {t('system.polls.createdAt', { date: fmt.datetime(p.created_at) })}
+                      {p.closed_at ? ` · ${t('system.polls.closedAt', { date: fmt.datetime(p.closed_at) })}` : ''}
+                    </div>
+                  </div>
+                  <div className="d-flex gap-1 flex-shrink-0">
+                    {p.status === 'active' && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary"
+                        disabled={busy === p.id}
+                        onClick={() => close(p.id)}
+                      >
+                        {busy === p.id ? t('system.polls.closing') : t('system.polls.close')}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-danger"
+                      disabled={busy === p.id}
+                      onClick={() => setConfirmId(p.id)}
+                    >
+                      <i className="fas fa-trash me-1" aria-hidden="true" />
+                      {t('system.polls.delete')}
+                    </button>
+                  </div>
+                </div>
+                <ul className="list-unstyled mb-0 mt-2 small">
+                  {p.options.map(o => (
+                    <li key={o.id} className="d-flex justify-content-between gap-2 py-1">
+                      <span className="min-w-0" style={{ overflowWrap: 'anywhere' }}>
+                        {o.text}
+                        {o.is_custom && (
+                          <span className="badge bg-light text-muted border ms-2">{t('system.polls.custom')}</span>
+                        )}
+                      </span>
+                      <span className="text-muted flex-shrink-0">{t('system.polls.totalVotes', { count: o.votes })}</span>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="card-footer text-muted small">
+        <i className="fas fa-info-circle me-1" aria-hidden="true" />
+        {t('system.polls.footer')}
+      </div>
+
+      {confirmId && (
+        <ConfirmDialog
+          title={t('system.polls.deleteTitle')}
+          message={t('system.polls.deleteMessage')}
+          confirmLabel={t('system.polls.delete')}
+          busy={busy === confirmId}
+          onConfirm={remove}
+          onClose={() => setConfirmId(null)}
+        />
+      )}
+    </div>
   )
 }
 

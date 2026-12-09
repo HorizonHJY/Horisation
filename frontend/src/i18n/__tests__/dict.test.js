@@ -193,6 +193,7 @@ const LINTED_FILES = [
   'pages/Home.jsx',
   'components/PushPromptBanner.jsx',
   'components/WeatherCard.jsx',
+  'components/PollCard.jsx',
   // Profile page (Market P2 cleanup).
   'pages/UserProfile.jsx',
 ]
@@ -348,16 +349,20 @@ test('export is PNG-only: no PDF keys, no PDF/print code, no jspdf dependency', 
 // languages, and every errors.* key is emitted by some backend file (no dead
 // translations). Codes built from a field name at runtime are listed here.
 const DYNAMIC_CODES = ['TITLE_REQUIRED', 'DESCRIPTION_REQUIRED', 'PRICE_INVALID',
-                       'ORIGINAL_PRICE_INVALID', 'DELIVERY_FEE_INVALID']
+                       'ORIGINAL_PRICE_INVALID', 'DELIVERY_FEE_INVALID',
+                       // poll_db._clean_text builds `<field>_REQUIRED` / `<field>_TOO_LONG`.
+                       'QUESTION_REQUIRED', 'QUESTION_TOO_LONG', 'OPTION_REQUIRED',
+                       'OPTION_TOO_LONG', 'CUSTOM_REQUIRED', 'CUSTOM_TOO_LONG']
 // Keys the backend emits outside the Market controller or the client makes
 // itself; they are not expected in the Market scan.
 const FOREIGN_CODES = ['GENERIC', 'LOGIN_REQUIRED', 'INVALID_SESSION']
 
 function backendErrorCodes() {
   const codes = new Set(DYNAMIC_CODES)
-  for (const file of ['market_controller.py', 'r2_manager.py']) {
+  for (const file of ['market_controller.py', 'r2_manager.py', 'poll_controller.py', 'poll_db.py']) {
     const src = readFileSync(resolve(BACKEND_DIR, file), 'utf8')
     for (const m of src.matchAll(/_err\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
+    for (const m of src.matchAll(/PollError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/_FieldError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/'code':\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/return\s+'([A-Z][A-Z_]+)',\s*f?["']/g)) codes.add(m[1])
