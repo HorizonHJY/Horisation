@@ -6,7 +6,7 @@ Last updated: 2026-12-09
 
 ## 2026-12-09 status snapshot
 
-- **Live:** 1.0.21.
+- **Live:** 1.0.22.
 - **Recently shipped:** Housing/landlord feed (1.0.11); release log in System → App Version (1.0.14) and version card at the top of System (1.0.15); message-board zodiac badge wrap fix (1.0.13); friend-chat white-screen fix (1.0.17); My Listings status/date order plus chat `+` panel (1.0.18); mobile Market rail and nav group labels (1.0.19); Home feature polls (1.0.20); password hashing + backend CI + certificate renewal/sentinel (1.0.21).
 - **Verified:** PWA works on Horizon's device; zodiac badge optional visibility is already implemented (`zodiac_visible` + Profile toggle).
 - **Not doing:** super-admin wearable label; Meetup in non-listing chats (shelved 2026-12-09 by Horizon).
@@ -18,19 +18,14 @@ Last updated: 2026-12-09
 
 | Priority | Item | Notes |
 |----------|------|-------|
-| Medium | Chat history stops at 100 messages | `get_chat_history` returns the last 100 and the pane has no "load earlier". Fine for 11 people today; add a cursor (`before=<id>`) and a "Load earlier" row at the top of `.fr-msgs` when a thread grows past that. Also worth a "↓ new messages" pill when a message arrives while the reader is scrolled up (the pane stops auto-following at that point on purpose). |
 | High | Login 401 has no visible feedback? | During the 2026-09-07 session a user entered a wrong password 5 times and reported "nothing happens". Verify `Login.jsx` surfaces the 401; same defect class as the Market posting flow. |
 | Medium | Tarot P1: history page | `GET /api/tarot/readings` already serves it; the page is not written. v1 deck + spread (09-08); v2 choose your own three (09-09); v3 tap to look closer (09-10); v4 Start-first copy, reveal-as-you-pick, Chinese names + keywords (09-12); v5 AI reading + rating (09-20). Still open: reversed cards, other spreads (Celtic Cross), Chinese rendering of Waite's long text (only keywords are bilingual). |
 
-| Medium | Apply the Market fixes to `Tasks.jsx` | Tasks carries a byte-identical `useToast`, `.search` block, `radio-inputs` header and toast markup, and has already drifted in language and labelling. Extract a shared `ModuleShell` so they cannot drift again. |
 | Medium | Register page tagline overlaps the form at ≤600px | The rule hiding `.login-tagline` is `@media (max-width:1024px) and (min-width:601px)`, so 375px falls outside it |
-| Medium | Listing image re-upload in Edit | When editing a listing, allow replacing/removing images; requires R2 delete + multipart PUT |
 | Low | `side-tab` detector findings | `Hormemo.jsx:181` is a true positive by rule definition (4px coloured left border on a card) though the colour encodes memo priority. `Feedback.jsx:40/344` judged false positives — blockquote left rules on reply quotes. Decide: fix, ignore, or leave. |
 | Low | Read the first `ai_usage` rows | Key is on the server and real readings work (2026-09-20 evening). Worth one look at latency / tokens / cost after a few days of use, and at the first ratings. |
 | Medium | Horoscope (每日星座运势) | Shelved 2026-10-19 pending MBTI feedback. Plan: profile birthday → derived zodiac; home-page card below weather, collapsed by default; AI feature `horoscope`, cached per (zodiac, date). If users ask for it, revive. |
-| Medium | My Listings: keep sold items visible, export only active | Sold listings stay in My Listings (already the case, keep it); the image export (share sheet / poster) must include only `active` listings — exclude sold, paused, reserved. Requested 2026-12-06. |
 | Shelved | Meetup in non-listing chats | Horizon decided 2026-12-09 not to build this. Direct friend chats keep the normal composer without Meetup. |
-| Low | PDF sold entries lack buyer | A sold PDF page shows seller/contact but not who bought it. Add the deal buyer when available. (Sonnet review 2026-12-06) |
 | Medium | Market 分享引导 + 联系方式提示 | 商品详情/我的商品加分享提示;发起 interest 时提示补充联系方式,聊天内可请求;不公开显示。见 `Doc/market-ux-feedback-2026-12-06.md`。 |
 | Medium | Market 聊天发图片 | 输入框旁加图片按钮,相机/相册,复用现有图片限制。见同一文档。 |
 | Medium | Market 约时间 + 到时推送 | 聊天提议时间,到点推送;iOS 日历/闹钟作为后续可选项,先补推送链路。 |
