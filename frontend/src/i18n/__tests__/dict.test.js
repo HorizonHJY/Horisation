@@ -179,6 +179,7 @@ const LINTED_FILES = [
   'components/ReviewComposer.jsx',
   'components/MeetupTimePicker.jsx',
   'components/Modal.jsx',
+  'components/ModuleShell.jsx',
   // PR-C: whole pages.
   'pages/MarketWanted.jsx',
   'pages/MarketMeetups.jsx',

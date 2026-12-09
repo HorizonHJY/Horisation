@@ -11,6 +11,7 @@ import MarketWanted from './MarketWanted'
 import MarketMeetups from './MarketMeetups'
 import ReviewComposer from '../components/ReviewComposer'
 import FilterSheet, { FilterTrigger, FilterChips } from '../components/FilterSheet'
+import ModuleShell, { useToast, SearchBox } from '../components/ModuleShell'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import {
   FALLBACK_CATEGORIES, CONDITION_CODES, DELIVERY_CODES, LISTING_STATUS_CODES, REVIEW_TAG_CODES,
@@ -39,33 +40,6 @@ const EMPTY_FORM = {
   condition: 'new',
   pickup_available: true, delivery_available: false,
   delivery_fee: '',
-}
-
-// ── Toast ─────────────────────────────────────────────────────────────────────
-function useToast() {
-  const [toast, setToast] = useState(null)
-  const timer = useRef(null)
-
-  const show = useCallback((msg, type = 'success') => {
-    // Without clearing, a second toast inherits the first one's expiry.
-    if (timer.current) clearTimeout(timer.current)
-    setToast({ msg, type })
-    timer.current = setTimeout(() => setToast(null), 4000)
-  }, [])
-
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
-  return [toast, show]
-}
-
-/* `inline` parks the toast in the page flow (Market puts it right under the
-   tab bar) instead of fixed over the avatar and menu in the top-right. */
-function Toast({ toast, inline = false }) {
-  if (!toast) return null
-  return (
-    <div className={`alert alert-${toast.type} app-toast${inline ? ' app-toast--inline' : ''}`} role="alert" aria-live="assertive">
-      {toast.msg}
-    </div>
-  )
 }
 
 // ── Price Display ────────────────────────────────────────────────────────────
@@ -2472,32 +2446,23 @@ export default function Market() {
         </div>
       )}
 
-      <div className="radio-inputs radio-inputs--scroll mb-4">
-        {([
+      {/* Feedback lands where the eye already is: under the tabs, inside the
+          content box, not fixed over the avatar/menu corner (inlineToast). */}
+      <ModuleShell
+        tabName="market-tab"
+        scrollTabs
+        tabs={[
           { key: 'browse',     label: t('market.browse.tabs.browse') },
           { key: 'wanted',     label: t('market.browse.tabs.wanted') },
           user && { key: 'create',     label: t('market.browse.tabs.post') },
           user && { key: 'mylistings', label: t('market.browse.tabs.myListings'), badge: (() => { const ids = new Set(pendingReviews.map(d => d.id)); if (reviewDeal && !ids.has(reviewDeal.id)) ids.add(reviewDeal.id); return ids.size || null })() },
           user && { key: 'meetup',     label: t('market.browse.tabs.meetup') },
-        ].filter(Boolean)).map(opt => (
-          <label className="radio" key={opt.key}>
-            <input
-              type="radio"
-              name="market-tab"
-              checked={tab === opt.key}
-              onChange={() => setTab(opt.key)}
-            />
-            <span className="name">
-              {opt.label}
-              {opt.badge ? <span className="badge rounded-pill ms-1" style={{ background: '#c0392b', color: '#fff', fontSize: '.7rem', verticalAlign: 'middle' }}>{fmt.number(opt.badge)}</span> : null}
-            </span>
-          </label>
-        ))}
-      </div>
-
-      {/* Feedback lands where the eye already is: under the tabs, inside the
-          content box, not fixed over the avatar/menu corner. */}
-      <Toast toast={toast} inline />
+        ].filter(Boolean)}
+        tab={tab}
+        onTab={setTab}
+        toast={toast}
+        inlineToast
+      >
 
       {tab === 'wanted' && (
         <MarketWanted categories={categories} user={user} />
@@ -2515,25 +2480,15 @@ export default function Market() {
                   applied shows as removable chips underneath. Choosing
                   happens in FilterSheet, never in an inline bar. */}
               <div className="market-toolbar mb-3">
-                <div className="search market-toolbar__search">
-                  <label className="visually-hidden" htmlFor="market-search">{t('market.browse.searchLabel')}</label>
-                  <input
-                    id="market-search"
-                    className="search__input"
-                    type="search"
-                    placeholder={t('market.browse.searchPlaceholder')}
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                  />
-                  <span className="search__button" aria-hidden="true">
-                    <i className="fas fa-search" aria-hidden="true" />
-                  </span>
-                  {searchQuery && (
-                    <button className="search__clear" onClick={() => setSearchQuery('')} aria-label={t('market.browse.clearSearch')}>
-                      <i className="fas fa-times" aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
+                <SearchBox
+                  id="market-search"
+                  className="market-toolbar__search"
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  placeholder={t('market.browse.searchPlaceholder')}
+                  label={t('market.browse.searchLabel')}
+                  clearLabel={t('market.browse.clearSearch')}
+                />
                 <FilterTrigger schema={filterSchema} value={filters} open={filterOpen} onClick={() => setFilterOpen(true)} />
               </div>
 
@@ -3091,6 +3046,7 @@ export default function Market() {
           </div>
         </div>
       )}
+      </ModuleShell>
     </div>
   )
 }
