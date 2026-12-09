@@ -22,6 +22,9 @@ on:
       - 'LICENSE'
 
 # A newer push to the same branch supersedes a run still in flight.
+permissions:
+  contents: read
+
 concurrency:
   group: backend-tests-${{ github.ref }}
   cancel-in-progress: true

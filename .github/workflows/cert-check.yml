@@ -11,6 +11,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Check origin certificate and certbot timer
         uses: appleboy/ssh-action@v1.2.2
