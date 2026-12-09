@@ -1251,7 +1251,7 @@ const zh = {
       "stepBrowseHint": "发现身边朋友发布的好物。",
       "stepContact": "联系卖家",
       "stepContactHint": "点击“联系卖家”开始聊天，了解商品详情。",
-      "stepMeet": "见面交易",
+      "stepMeet": "预约时间",
       "stepMeetHint": "商定自提地点或安排配送。",
       "howTitle": "集市使用指南",
       "startBrowsing": "知道了，开始逛逛！",
@@ -1262,7 +1262,7 @@ const zh = {
         "wanted": "求购",
         "post": "发布商品",
         "myListings": "我的商品",
-        "meetup": "见面交易"
+        "meetup": "预约时间"
       },
       "searchLabel": "搜索商品",
       "searchPlaceholder": "搜索商品…",
