@@ -1,5 +1,12 @@
 # Horisation — Development Log
 
+## 2026-12-09 — 聊天「+」面板改为向上展开 + 取消 Enter 发送
+
+- **为什么**：「+」面板原来挂在 composer 下方，展开时内容从消息列表一侧往下掉，观感是「向下弹出」，而不是从 + 按钮长出来；另外 Enter 直接发送，经常把没写完的消息发出去，用户要求只有发送按钮能发。
+- **改动**：`pages/Friends.jsx` 把 `.fr-plus-wrap` 整块移到 `.fr-compose` 之前（纯位置移动，菜单项、socket、消息渲染都没动），composer 仍钉在底部，面板展开时挤压 `.fr-msgs`，消息列表被顶上去。`index.css` 的 `.fr-plus-wrap` 保留 `grid-template-rows: 0fr → 1fr` 的免测量高度过渡（220ms ease-out），`__in` 改为 `display:grid; align-content:end` 并补上 `--bg-subtle` 底色，让内容被从上方裁切、贴着底边向上露出；菜单本身再加 `opacity 0→1 / translateY(10px)→0`。顺带删掉文件末尾那条重复的 `.fr-plus-wrap { border-top; background }`——它让关闭状态仍留 1px 发丝线，移到 composer 上方后会和 composer 的上边框叠成双线。`prefers-reduced-motion` 下三个过渡全部关闭，直接到位。输入框去掉 `onKeyDown`，Enter 不再发送；`isImeEnter` 在 Friends 已无引用，删掉该 import（helper 本身被 Groups/BaziAsk 等仍在用，保留）。
+- **测试**：`cd frontend && npm test` → **58 pass / 0 fail**；`npm run build` 成功。动画用 headless Chrome 截图验证：390 与 1440 下关闭态 `wrapH=0`、消息列表与 composer 之间无缝隙；展开态 `wrapH=91`，面板位于消息列表与 composer 之间，`transitionend` 正常触发（底部消息回弹可见）；中间帧可见内容贴底边向上露出；再次关闭回到 0；`--force-prefers-reduced-motion` 下 40ms 即为 91（无过渡）。
+- **已知限制（P2）**：需求里「Enter 插入换行」在当前 composer 做不到——它是单行 `<input>`，且消息气泡没有 `white-space: pre-wrap`。本次只去掉 Enter 发送（Enter/Shift+Enter 均无动作，输入框不在任何 form 内，不会误触发提交）。要真正支持换行需要把 composer 换成 textarea 并让气泡保留换行，涉及消息渲染，超出本次范围。
+
 ## 2026-12-08 — 好友聊天白屏修复
 
 - **为什么**：进入有卡片消息的会话时，`renderMessageContent` 的 ctx 对象没有 `t`，卡片调用 `ctx.t()` 抛 `TypeError`，React 根节点被卸载，手机端白屏。

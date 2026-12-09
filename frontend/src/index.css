@@ -7409,24 +7409,42 @@ button.fr-chip:hover { filter: brightness(.96); }
    One plus button opens a grid of attachment actions instead of a row of
    separate icon buttons. Keeps the composer quiet on phones.
 
-   The panel sits below the composer in normal flow, so growing it pushes
-   the message column up rather than covering it. The wrapper animates its
-   single grid row from 0fr to 1fr — an auto-height transition without
-   measuring — and clips the panel while it is short, so the content rides
-   up with the wrapper's top edge (a slide-up) instead of fading in. The
-   grid item (__in) carries no padding or border of its own: a 0fr track
-   cannot squeeze those away, so with .fr-plus-menu as the item the closed
-   wrapper stayed 25px tall. */
+   The panel sits directly above the composer in normal flow, so growing it
+   pushes the message column up rather than covering it. The wrapper animates
+   its single grid row from 0fr to 1fr — an auto-height transition without
+   measuring — and clips the panel while it is short. The clipped box keeps
+   its content bottom-aligned (align-content: end), so the actions are
+   revealed upward out of the '+' button instead of dropping down from the
+   message list. The grid item (__in) carries no padding or border of its
+   own: a 0fr track cannot squeeze those away, so with .fr-plus-menu as the
+   item the closed wrapper stayed 25px tall. */
 .fr-plus-wrap {
   flex: 0 0 auto;
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 200ms ease-out;
+  transition: grid-template-rows 220ms ease-out;
 }
 .fr-plus-wrap.is-open { grid-template-rows: 1fr; }
-.fr-plus-wrap__in { min-height: 0; overflow: hidden; }
+.fr-plus-wrap__in {
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  align-content: end;
+  /* Fills the growing strip while the menu is still fading in, so the page
+     background never flashes between the messages and the composer. */
+  background: var(--bg-subtle);
+}
+/* The menu itself fades and lifts the last few pixels so the reveal does not
+   end abruptly; it is clipped by __in, so the lift cannot overlap messages. */
+.fr-plus-wrap .fr-plus-menu {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 180ms ease-out, transform 220ms ease-out;
+}
+.fr-plus-wrap.is-open .fr-plus-menu { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .fr-plus-wrap { transition: none; }
+  .fr-plus-wrap .fr-plus-menu { transition: none; transform: none; opacity: 1; }
 }
 .fr-plus-menu {
   display: grid;
@@ -7734,7 +7752,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 .modal-dialog.contact-modal { max-width: 360px; }
 .modal-dialog.share-contact-modal { max-width: 380px; }
 .share-contact-option:last-child { border-bottom: 0 !important; }
-.fr-plus-wrap { border-top: 1px solid var(--border-soft); background: var(--bg-subtle); }
 
 .zodiac-pill__x {
   border: 0; background: transparent; color: inherit; opacity: .6;

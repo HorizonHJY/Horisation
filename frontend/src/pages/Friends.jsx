@@ -8,7 +8,6 @@ import Modal, { ConfirmDialog } from '../components/Modal'
 import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
 import { useI18n } from '../i18n'
 import { useAuth, useNotifications } from '../App'
-import { isImeEnter } from '../lib/enterSubmit'
 import { mbtiChipClass } from '../lib/mbti'
 
 /**
@@ -1040,7 +1039,7 @@ export default function Friends() {
     if (stickToBottom.current) el.scrollTop = el.scrollHeight
   }, [chatHistory])
 
-  // The '+' panel opens below the composer and pushes the message column up
+  // The '+' panel opens above the composer and pushes the message column up
   // by shrinking it. A scroll container that shrinks keeps its scrollTop, so
   // the newest message would slide under the composer edge frame by frame.
   // Re-pin to the bottom on every size change while the reader is already
@@ -2233,40 +2232,11 @@ export default function Friends() {
                   </button>
                 </div>
               )}
-              <div className="fr-compose">
-                <input
-                  ref={chatFileRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/gif,image/webp"
-                  style={{ display: 'none' }}
-                  onChange={e => { const f = e.target.files?.[0]; if (f) sendImage(f) }}
-                />
-                <button type="button" className="btn btn-outline-secondary fr-compose__plus"
-                        onClick={() => setChatMenuOpen(o => !o)}
-                        disabled={uploadingImage}
-                        aria-label={t('friends.pane.moreActions')} aria-expanded={chatMenuOpen}
-                        title={t('friends.pane.moreActions')}>
-                  {uploadingImage
-                    ? <i className="fas fa-spinner fa-spin" aria-hidden="true" />
-                    : <i className={`fas ${chatMenuOpen ? 'fa-xmark' : 'fa-plus'}`} aria-hidden="true" />}
-                </button>
-                <input
-                  ref={inputRef}
-                  className="fr-compose__in"
-                  placeholder={t('friends.pane.placeholder')}
-                  aria-label={t('friends.pane.messageTo', { name: activeChat.display_name })}
-                  value={chatInput}
-                  onChange={e => setChatInput(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !isImeEnter(e)) { e.preventDefault(); sendMessage() } }}
-                  onFocus={() => setChatMenuOpen(false)}
-                  maxLength={1000}
-                />
-                <button type="button" className="btn btn-primary" onClick={sendMessage} disabled={!chatInput.trim() && !interestDraft}>
-                  <i className="fas fa-paper-plane" aria-hidden="true" /><span className="d-none d-sm-inline ms-1">{t('friends.pane.send')}</span>
-                </button>
-              </div>
-              {/* Always mounted so the height can animate both ways; inert +
-                  aria-hidden keep the hidden buttons out of tab order and AT. */}
+              {/* The panel sits above the composer so it grows upward out of
+                  the '+' button and shrinks the message column instead of
+                  covering it. Always mounted so the height can animate both
+                  ways; inert + aria-hidden keep the hidden buttons out of tab
+                  order and AT while it is closed. */}
               <div className={`fr-plus-wrap${chatMenuOpen ? ' is-open' : ''}`}
                    aria-hidden={!chatMenuOpen}
                    inert={chatMenuOpen ? undefined : ''}
@@ -2295,6 +2265,37 @@ export default function Friends() {
                     </button>
                   </div>
                 </div>
+              </div>
+              <div className="fr-compose">
+                <input
+                  ref={chatFileRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  style={{ display: 'none' }}
+                  onChange={e => { const f = e.target.files?.[0]; if (f) sendImage(f) }}
+                />
+                <button type="button" className="btn btn-outline-secondary fr-compose__plus"
+                        onClick={() => setChatMenuOpen(o => !o)}
+                        disabled={uploadingImage}
+                        aria-label={t('friends.pane.moreActions')} aria-expanded={chatMenuOpen}
+                        title={t('friends.pane.moreActions')}>
+                  {uploadingImage
+                    ? <i className="fas fa-spinner fa-spin" aria-hidden="true" />
+                    : <i className={`fas ${chatMenuOpen ? 'fa-xmark' : 'fa-plus'}`} aria-hidden="true" />}
+                </button>
+                <input
+                  ref={inputRef}
+                  className="fr-compose__in"
+                  placeholder={t('friends.pane.placeholder')}
+                  aria-label={t('friends.pane.messageTo', { name: activeChat.display_name })}
+                  value={chatInput}
+                  onChange={e => setChatInput(e.target.value)}
+                  onFocus={() => setChatMenuOpen(false)}
+                  maxLength={1000}
+                />
+                <button type="button" className="btn btn-primary" onClick={sendMessage} disabled={!chatInput.trim() && !interestDraft}>
+                  <i className="fas fa-paper-plane" aria-hidden="true" /><span className="d-none d-sm-inline ms-1">{t('friends.pane.send')}</span>
+                </button>
               </div>
             </>
           )}
