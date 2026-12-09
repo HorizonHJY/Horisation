@@ -1,8 +1,8 @@
 {
-  "version": "1.0.23",
-  "display": "1.0.23",
-  "git_sha": "8b711f6",
-  "released_at": "2026-12-09T22:05:35Z",
-  "summary_zh": "聊天 + 面板改为输入框与面板一起上移，移动端聊天全屏并强化背景；PWA 检测到新构建自动刷新一次，保留横幅兜底。",
-  "summary_en": "Chat + panel now moves the composer with it; mobile chat is full-screen with a distinct surface; PWA auto-refreshes once when a new build is detected, with the banner as fallback."
+  "version": "1.0.24",
+  "display": "1.0.24",
+  "git_sha": "d751780",
+  "released_at": "2026-12-09T23:05:00Z",
+  "summary_zh": "修复 iPhone 聊天底部被 Home Indicator 遮挡；会话过期后“重新登录”先清旧登录态再进登录页。",
+  "summary_en": "Fix the iPhone chat bottom being covered by the home indicator; expired-session re-login now clears the stale user before opening the login page."
 }
