@@ -2166,7 +2166,7 @@ export default function Friends() {
                            className={`fr-msg${isMe ? ' is-me' : ''}${stateCls}${isCard ? ' fr-msg--card' : ''}${highlightId === m.id ? ' is-flash' : ''}`}
                            style={isCard ? { padding: 0 } : undefined}>
                         {renderMessageContent(m.content, isMe, navigate,
-                          { me: user.username, partner: activeChat?.username, sendText, flash, onMeetupRespond, meetupStatus,
+                          { t, me: user.username, partner: activeChat?.username, sendText, flash, onMeetupRespond, meetupStatus,
                             onMeetupCancel: setMeetupCancelTarget, onMeetupReschedule: openMeetupPicker,
                             contactStatus, onContactRespond: respondContact })}
                         <small>
