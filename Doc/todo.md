@@ -18,7 +18,6 @@ Last updated: 2026-12-09
 
 | Priority | Item | Notes |
 |----------|------|-------|
-| High | Rotate exposed passwords | 2026-12-09: `_data/users.json.migrated` was tracked in the public repo with plaintext passwords for `horizon`, `fanfan0315`, `April`, `zwy`, and `kabi`. The file is removed from the current tree and ignored, but it remains in git history. Rotate all five passwords and decide whether to purge the blob. |
 | Medium | Chat history stops at 100 messages | `get_chat_history` returns the last 100 and the pane has no "load earlier". Fine for 11 people today; add a cursor (`before=<id>`) and a "Load earlier" row at the top of `.fr-msgs` when a thread grows past that. Also worth a "↓ new messages" pill when a message arrives while the reader is scrolled up (the pane stops auto-following at that point on purpose). |
 | High | Login 401 has no visible feedback? | During the 2026-09-07 session a user entered a wrong password 5 times and reported "nothing happens". Verify `Login.jsx` surfaces the 401; same defect class as the Market posting flow. |
 | Medium | Tarot P1: history page | `GET /api/tarot/readings` already serves it; the page is not written. v1 deck + spread (09-08); v2 choose your own three (09-09); v3 tap to look closer (09-10); v4 Start-first copy, reveal-as-you-pick, Chinese names + keywords (09-12); v5 AI reading + rating (09-20). Still open: reversed cards, other spreads (Celtic Cross), Chinese rendering of Waite's long text (only keywords are bilingual). |
