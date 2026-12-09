@@ -10,12 +10,33 @@ import secrets
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
+from werkzeug.security import check_password_hash, generate_password_hash
+
 from . import market_db
 from Backend.Service.zodiac import zodiac_for
 
 
 class UserManager:
     """用户管理类"""
+
+    # Prefixes written by werkzeug.security.generate_password_hash. Anything
+    # that does not start with one of these is a legacy plaintext row from
+    # before hashing, and is migrated on the owner's next successful login.
+    # These live on the class, not at module level, because tests load this
+    # file by AST and keep only imports and class definitions.
+    HASH_PREFIXES = ('scrypt:', 'pbkdf2:')
+
+    @staticmethod
+    def is_password_hashed(stored) -> bool:
+        """True when `stored` is a werkzeug password hash rather than plaintext."""
+        return isinstance(stored, str) and stored.startswith(UserManager.HASH_PREFIXES)
+
+    @staticmethod
+    def hash_password(password: str) -> str:
+        """Hash a password for storage. scrypt output is ~162 chars, which fits
+        the existing User.password String(255) column, so no schema change is
+        needed."""
+        return generate_password_hash(password)
 
     # 用户权限等级定义 (Horizon > Admin > SVIP > VIP > USER)
     USER_ROLES = {
@@ -62,16 +83,16 @@ class UserManager:
         """Ensure default admin users exist in DB."""
         if not market_db.db_get_user('horizon'):
             market_db.db_create_user(
-                'horizon', 'horizon', 'horizon',
+                'horizon', self.hash_password('horizon'), 'horizon',
                 'horizon@horisation.com', 'Horizon Administrator'
             )
-            print("✅ Created admin user: horizon/horizon")
+            print("✅ Created admin user: horizon")
         if not market_db.db_get_user('fanfan0315'):
             market_db.db_create_user(
-                'fanfan0315', 'yyf', 'vip',
+                'fanfan0315', self.hash_password('yyf'), 'vip',
                 'fanfan0315@horisation.com', 'Fanfan0315'
             )
-            print("✅ Created user: fanfan0315/yyf")
+            print("✅ Created user: fanfan0315")
 
     # ── Compatibility shims (used by friends_controller.py) ───────────────────
 
@@ -95,7 +116,8 @@ class UserManager:
             return False, f"Invalid role: {role}"
         if market_db.db_get_user(username):
             return False, "Username already exists"
-        market_db.db_create_user(username, password, role, email, display_name or username)
+        market_db.db_create_user(username, self.hash_password(password), role,
+                                 email, display_name or username)
         return True, f"User {username} created successfully"
 
     def authenticate_user(self, username: str, password: str) -> Tuple[bool, Optional[Dict]]:
@@ -104,7 +126,18 @@ class UserManager:
             return False, None
         if not u.get('is_active', True):
             return False, None
-        if u.get('password') == password:
+        stored = u.get('password') or ''
+        if self.is_password_hashed(stored):
+            if check_password_hash(stored, password):
+                return True, self._self_user_dict(u)
+            return False, None
+        # Legacy plaintext row: accept the match once, then replace the stored
+        # value with a hash so the plaintext never survives a second login.
+        # Compared as bytes: compare_digest rejects non-ASCII str, and a legacy
+        # password is allowed to contain anything the user typed.
+        if stored and secrets.compare_digest(stored.encode('utf-8'),
+                                             (password or '').encode('utf-8')):
+            market_db.db_update_user(username, password=self.hash_password(password))
             return True, self._self_user_dict(u)
         return False, None
 
@@ -261,7 +294,7 @@ class UserManager:
     def reset_user_password(self, username: str, new_password: str) -> Tuple[bool, str]:
         if len(new_password) < 6:
             return False, "Password must be at least 6 characters"
-        if not market_db.db_update_user(username, password=new_password):
+        if not market_db.db_update_user(username, password=self.hash_password(new_password)):
             return False, "User not found"
         return True, f"Password for {username} has been reset"
 

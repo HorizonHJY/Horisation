@@ -18,6 +18,7 @@ if _os.environ.get('LOCAL_DEV') != '1':
 import os
 import html
 import json
+import secrets
 from flask import Flask, g, session, send_from_directory, jsonify, request, Response
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -106,11 +107,51 @@ UPLOAD_DIR = os.path.join(BASE_DIR, '_uploads')
 
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
+
+def _load_secret_key():
+    """Session signing key: SECRET_KEY from the environment, else a persistent
+    random key in _data/secret_key (0600, never committed).
+
+    The file is generated on first start. Losing or rotating it invalidates
+    every signed session cookie, so everyone has to log in again once.
+    """
+    env_key = os.environ.get('SECRET_KEY')
+    if env_key:
+        return env_key
+    data_dir = os.path.join(BASE_DIR, '_data')
+    os.makedirs(data_dir, exist_ok=True)
+    key_path = os.path.join(data_dir, 'secret_key')
+    try:
+        with open(key_path, 'rb') as f:
+            key = f.read()
+        if key:
+            try:
+                os.chmod(key_path, 0o600)
+            except OSError:
+                # Not ours to tighten (e.g. mounted read-only); the key is
+                # still usable, and refusing to start would be worse.
+                pass
+            return key
+    except FileNotFoundError:
+        pass
+    key = secrets.token_bytes(32)
+    # Claim the file exclusively so concurrent gunicorn workers cannot each
+    # generate a different key; the loser re-reads the winner's file.
+    try:
+        fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        with open(key_path, 'rb') as f:
+            return f.read()
+    with os.fdopen(fd, 'wb') as f:
+        f.write(key)
+    return key
+
+
 # Flask app
 app = Flask(__name__, static_folder=None)
 app.config['MAX_CONTENT_LENGTH']      = 100 * 1024 * 1024
 app.config['UPLOAD_FOLDER']           = UPLOAD_DIR
-app.config['SECRET_KEY']              = 'horisation-secret-key-2024'
+app.config['SECRET_KEY']              = _load_secret_key()
 _local = os.environ.get('LOCAL_DEV') == '1'
 # Surfaced to the client so the UI can mark itself as a local instance. Local
 # and production both answer on localhost during development, and telling them

@@ -558,21 +558,15 @@ def reset_user_password(username):
 @auth_bp.route('/users/<username>/password', methods=['GET'])
 @login_required
 def get_user_password(username):
-    """Horizon-only: read a user's plaintext password for test-account switching.
+    """Gone. Passwords are stored as hashes, so there is nothing to reveal.
 
-    Passwords are stored in plaintext (see user_manager.authenticate_user).
-    Even admin is not allowed — only the root horizon role, so a sub-admin
-    cannot pull anyone's password. Double-checked here against g.user.role.
+    The route is kept so an old cached frontend gets a clear answer instead of
+    a 404 that looks like a routing bug. To use someone's account for testing,
+    reset their password through PUT /users/<username>/password.
     """
-    viewer = request.current_user or {}
-    if viewer.get('role') != 'horizon':
-        return jsonify({'ok': False, 'error': 'Horizon role required',
-                        'code': 'HORIZON_REQUIRED'}), 403
-    from Backend.Controller.market_db import db_get_user
-    u = db_get_user(username)
-    if not u:
-        return jsonify({'ok': False, 'error': 'User not found'}), 404
-    return jsonify({'ok': True, 'username': u['username'], 'password': u.get('password', '')})
+    return jsonify({'ok': False,
+                    'error': 'Passwords are stored hashed and can no longer be read.',
+                    'code': 'PASSWORD_REVEAL_REMOVED'}), 410
 
 
 @auth_bp.route('/me/settings', methods=['GET', 'PATCH'])
@@ -773,7 +767,16 @@ def db_info():
 @auth_bp.route('/download-db', methods=['GET'])
 @admin_required
 def download_db():
-    """Download all database files as a zip archive."""
+    """Download all database files as a zip archive (horizon only).
+
+    A full database dump is the widest read there is, so an ordinary admin is
+    not enough: only the root horizon role. The frontend hides the button for
+    everyone else, but this check is the one that matters.
+    """
+    viewer = request.current_user or {}
+    if viewer.get('role') != 'horizon':
+        return jsonify({'ok': False, 'error': 'Horizon role required',
+                        'code': 'HORIZON_REQUIRED'}), 403
     try:
         base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         data_dir = os.path.join(base_dir, '_data')
