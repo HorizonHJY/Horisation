@@ -3144,17 +3144,25 @@ button.fr-chip:hover { filter: brightness(.96); }
   .fr-page.is-chat .fr-head { display: none; }
   .fr-shell.is-chat .fr-pane {
     display: flex;
+    /* Pinned to the viewport directly under the topbar, not laid out in the
+       page: when iOS Safari raises the keyboard it scrolls the document to
+       reveal the focused input, and an in-flow pane rode along with it,
+       taking the back arrow and the topbar out of frame. A fixed pane has
+       nothing to ride on — the page behind it is locked by useScrollLock in
+       Friends.jsx — so only its height changes. Below the topbar (99) and
+       the sidebar drawer (200); above nothing else on this page. */
+    position: fixed; top: var(--topbar-h); left: 0; right: 0; z-index: 10;
     /* Lift the pane by the keyboard height so the compose stays above
-       the on-screen keyboard on iOS Safari, where dvh does not shrink. */
+       the on-screen keyboard on iOS Safari. Do not also use dvh here:
+       on iOS 15.4+ dvh can shrink for the keyboard, which would subtract
+       the same height twice and open a gap above the keyboard. */
     height: calc(100vh - var(--topbar-h) - var(--kbh, 0px));
-    height: calc(100dvh - var(--topbar-h) - var(--kbh, 0px));
     min-height: 320px;
-    /* Keep the composer and + panel off the iPhone home-indicator curve, but
-       only by a sliver: the full inset (~34px) lifted the composer too far.
-       Clamped to 8px on notch phones; 0 where there is no inset. */
-    padding-bottom: min(8px, env(safe-area-inset-bottom, 0px));
+    /* The gap above the keyboard is owned by .fr-compose below, not by the
+       pane: stacking both left 20px between the input and the keyboard. */
     background: var(--bg-surface); border: 0; border-top: 1px solid var(--border-medium); border-radius: 0; overflow: hidden;
   }
+  .fr-shell.is-chat .fr-compose { padding-bottom: 8px; }
   .fr-back { display: inline-flex; }
   /* Phone uses the back arrow; the desktop X would duplicate it. */
   .fr-close { display: none; }
