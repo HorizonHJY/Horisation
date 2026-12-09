@@ -1,8 +1,8 @@
 {
-  "version": "1.0.20",
-  "display": "1.0.20",
-  "git_sha": "e4840fd",
-  "released_at": "2026-12-09T17:12:41Z",
-  "summary_zh": "首页新增会员投票：horizon 可发起一个问题 + 3 个固定选项 + 其他，用户一人一票，自定义选项可被投票，投完折叠看结果。",
-  "summary_en": "Home now has member polls: horizon creates a question with three fixed options plus Other; one vote per user, custom options are votable, and the card collapses to results after voting."
+  "version": "1.0.21",
+  "display": "1.0.21",
+  "git_sha": "c53467c",
+  "released_at": "2026-12-09T20:09:00Z",
+  "summary_zh": "安全硬化：密码改为哈希并懒迁移、移除明文密码接口、SECRET_KEY 持久化、数据库下载仅 horizon；后端 pytest 进 CI；新增证书到期哨兵。",
+  "summary_en": "Security hardening: hashed passwords with lazy migration, plaintext password reveal removed, persistent SECRET_KEY, horizon-only DB download; backend pytest in CI; certificate expiry sentinel."
 }
