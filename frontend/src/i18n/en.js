@@ -1267,7 +1267,7 @@ const en = {
       "stepBrowseHint": "Find items from people in your circle.",
       "stepContact": "Contact the seller",
       "stepContactHint": "Tap \"Message Seller\" to chat and ask questions.",
-      "stepMeet": "Meet up",
+      "stepMeet": "Schedule a time",
       "stepMeetHint": "Agree on a pickup spot or arrange delivery.",
       "howTitle": "How Market works",
       "startBrowsing": "Got it, let's browse!",
@@ -1278,7 +1278,7 @@ const en = {
         "wanted": "Wanted",
         "post": "Post Item",
         "myListings": "My Listings",
-        "meetup": "Meetup"
+        "meetup": "Schedule"
       },
       "searchLabel": "Search listings",
       "searchPlaceholder": "Search listings…",
