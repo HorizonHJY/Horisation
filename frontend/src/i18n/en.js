@@ -276,6 +276,8 @@ const en = {
       "loadingEarlier": "Loading earlier messages…",
       "scrollForEarlier": "Scroll up for earlier messages",
       "start": "Start of conversation",
+      "newBelow_one": "{count} new message",
+      "newBelow_other": "{count} new messages",
       "sending": "sending…",
       "retry": "Retry send",
       "failedRetry": "Failed · tap to retry",

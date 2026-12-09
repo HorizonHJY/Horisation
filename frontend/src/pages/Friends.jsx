@@ -1025,19 +1025,64 @@ export default function Friends() {
   // month should not be yanked down by every incoming line.
   const stickToBottom = useRef(true)
   const preservedHeight = useRef(null)   // scrollHeight before an older page is prepended
+  // While the reader is scrolled up, partner messages that land below the
+  // fold are counted into a "↓ n new messages" pill instead of moving the
+  // list. `seenTail` is the newest message the reader has actually been
+  // shown at the bottom; everything after it from the partner is unseen.
+  // Matched by client id as well as id, because the author's echo swaps a
+  // pending bubble's temp id for the server one (and keeps the client id
+  // under `client_id`). The tail's index is kept as a floor so a tail that
+  // vanished from the list can never make the whole history count as new.
+  const [newBelow, setNewBelow] = useState(0)
+  const seenTail = useRef(null)            // { msg, len }
+  const prevHistoryLen = useRef(0)
+  const clientIdOf = (m) => m._client_id || m.client_id
+  const sameMsg = (a, b) => !!a && !!b && ((clientIdOf(a) && clientIdOf(a) === clientIdOf(b)) || a.id === b.id)
+  const markTailSeen = (history) => {
+    seenTail.current = { msg: history[history.length - 1] || null, len: history.length }
+    setNewBelow(0)
+  }
   useEffect(() => {
     const el = msgsRef.current
     if (!el) return
     // Loading older messages prepends rows: keep the viewport anchored to
     // the message the reader was already looking at instead of yanking them
     // further up by the newly inserted height.
+    const prevLen = prevHistoryLen.current
+    prevHistoryLen.current = chatHistory.length
     if (preservedHeight.current != null) {
       el.scrollTop = el.scrollHeight - preservedHeight.current
       preservedHeight.current = null
+      // Older rows went in above the tail: shift its index floor with them.
+      if (seenTail.current) seenTail.current.len += chatHistory.length - prevLen
       return
     }
-    if (stickToBottom.current) el.scrollTop = el.scrollHeight
+    if (stickToBottom.current) {
+      el.scrollTop = el.scrollHeight
+      markTailSeen(chatHistory)
+      return
+    }
+    const tail = seenTail.current || { msg: null, len: 0 }
+    let unseen = 0
+    for (let i = chatHistory.length - 1; i >= 0; i--) {
+      const m = chatHistory[i]
+      if (i < tail.len || sameMsg(m, tail.msg)) break
+      if (m.sender !== user.username) unseen++
+    }
+    setNewBelow(unseen)
   }, [chatHistory])
+
+  // The pill: jump to the newest message and go back to following the
+  // conversation. Clearing the count here means the pill is gone before the
+  // (smooth) scroll settles, instead of flickering through onMsgsScroll.
+  const jumpToNewest = () => {
+    const el = msgsRef.current
+    if (!el) return
+    stickToBottom.current = true
+    markTailSeen(chatHistory)
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollTo({ top: el.scrollHeight, behavior: reduce ? 'auto' : 'smooth' })
+  }
 
   // The '+' panel opens above the composer and pushes the message column up
   // by shrinking it. A scroll container that shrinks keeps its scrollTop, so
@@ -1103,6 +1148,8 @@ export default function Friends() {
     const el = msgsRef.current
     if (!el) return
     stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    // Reaching the bottom by hand counts as having read everything.
+    if (stickToBottom.current && newBelow) markTailSeen(chatHistory)
     if (el.scrollTop < 60) loadOlder()
   }
 
@@ -1168,6 +1215,8 @@ export default function Friends() {
     setChatLoadingOlder(false)
     stickToBottom.current = true
     preservedHeight.current = null
+    seenTail.current = null          // the pill count belongs to one conversation too
+    setNewBelow(0)
     setChatInput('')                 // a draft belongs to one conversation
     clearUnread(person.username)
     setConversations(prev => prev.map(c => c.username === person.username ? { ...c, unread: 0 } : c))
@@ -1191,6 +1240,8 @@ export default function Friends() {
     setChatHistory([])
     setChatHasMore(false)
     setChatLoadingOlder(false)
+    seenTail.current = null
+    setNewBelow(0)
   }
 
   // Escape closes the open chat without touching the message compose: when
@@ -2187,6 +2238,19 @@ export default function Friends() {
                     return items
                   })
                 })()}
+                {/* Sticky last child: floats above the composer edge while the
+                    reader is scrolled up. The live region is always in the DOM
+                    (a region inserted together with its text is often not read
+                    out); empty it has no height and cancels the list gap, so the
+                    layout is exactly as before. */}
+                <div className="fr-newpill" role="status" aria-live="polite">
+                  {newBelow > 0 && (
+                    <button type="button" className="fr-newpill__btn" onClick={jumpToNewest}>
+                      <i className="fas fa-arrow-down" aria-hidden="true" />
+                      {t('friends.pane.newBelow', { count: newBelow })}
+                    </button>
+                  )}
+                </div>
               </div>
 
               {interestDraft && !contactPromptDismissed && myContactEmpty() && (

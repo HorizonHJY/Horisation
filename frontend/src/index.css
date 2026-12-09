@@ -3024,6 +3024,28 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .fr-msg__retry:hover { opacity: 1; }
 .fr-msg > small { display: block; font-size: .65rem; opacity: .65; margin-top: 3px; text-align: right; font-variant-numeric: tabular-nums; }
+/* "↓ n new messages" — last child of .fr-msgs. Sticky to the scrollport's
+   bottom edge, so it floats over the list while the reader is scrolled up
+   and never leaves the message column (the composer sits below the column,
+   so the two cannot overlap). margin-top cancels the column gap: the empty
+   live region costs no height. Phone: 44px tall for the thumb. */
+.fr-newpill {
+  position: sticky; bottom: 4px; z-index: 2;
+  align-self: center; display: flex; justify-content: center;
+  margin-top: -8px; pointer-events: none;
+}
+.fr-newpill__btn {
+  pointer-events: auto;
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 18px; border-radius: 999px;
+  border: 1px solid transparent; cursor: pointer;
+  background: var(--accent-solid); color: #fff;
+  font-size: .85rem; font-weight: 600; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
+}
+.fr-newpill__btn:hover { background: var(--accent-solid-hover); }
+.fr-newpill__btn > i { font-size: .8rem; }
 /* Interest draft: a listing attached to the next outgoing message, shown
    above the composer so the user can preview, click through to the item, or
    cancel. Not sent until the send button fires. */
