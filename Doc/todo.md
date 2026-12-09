@@ -6,8 +6,8 @@ Last updated: 2026-12-09
 
 ## 2026-12-09 status snapshot
 
-- **Live:** 1.0.20.
-- **Recently shipped:** Housing/landlord feed (1.0.11); release log in System → App Version (1.0.14) and version card at the top of System (1.0.15); message-board zodiac badge wrap fix (1.0.13); friend-chat white-screen fix (1.0.17); My Listings status/date order plus chat `+` panel (1.0.18); mobile Market rail and nav group labels (1.0.19); Home feature polls (1.0.20).
+- **Live:** 1.0.21.
+- **Recently shipped:** Housing/landlord feed (1.0.11); release log in System → App Version (1.0.14) and version card at the top of System (1.0.15); message-board zodiac badge wrap fix (1.0.13); friend-chat white-screen fix (1.0.17); My Listings status/date order plus chat `+` panel (1.0.18); mobile Market rail and nav group labels (1.0.19); Home feature polls (1.0.20); password hashing + backend CI + certificate renewal/sentinel (1.0.21).
 - **Verified:** PWA works on Horizon's device; zodiac badge optional visibility is already implemented (`zodiac_visible` + Profile toggle).
 - **Not doing:** super-admin wearable label; Meetup in non-listing chats (shelved 2026-12-09 by Horizon).
 - **Open decisions:** Codex OAuth expires 2026-12-10; exact model ids for “Opus 5.5 / Sonnet 5.5 / GPT-6.2 Sol” are not in the Gateway yet.
@@ -18,8 +18,7 @@ Last updated: 2026-12-09
 
 | Priority | Item | Notes |
 |----------|------|-------|
-| High | Certificate auto-renewal is broken | Expired 2026-09-11 and took the site down (526) for ~3h; renewed by hand. Find out why `certbot.timer` stopped (cause never established; port 80 does answer, with a 301 — read `journalctl -u certbot`, see `Doc/server.md`) and fix it before ~2026-12-10, or add an expiry check to `scripts/deploy.sh` so a deploy warns inside 14 days. |
-| High | Password hashing (bcrypt) | Currently stored plaintext. Anyone with `market.db` — including via the admin "Download DB" button — has every user's password in the clear. Also move `SECRET_KEY` out of `app.py`. |
+| High | Rotate exposed passwords | 2026-12-09: `_data/users.json.migrated` was tracked in the public repo with plaintext passwords for `horizon`, `fanfan0315`, `April`, `zwy`, and `kabi`. The file is removed from the current tree and ignored, but it remains in git history. Rotate all five passwords and decide whether to purge the blob. |
 | Medium | Chat history stops at 100 messages | `get_chat_history` returns the last 100 and the pane has no "load earlier". Fine for 11 people today; add a cursor (`before=<id>`) and a "Load earlier" row at the top of `.fr-msgs` when a thread grows past that. Also worth a "↓ new messages" pill when a message arrives while the reader is scrolled up (the pane stops auto-following at that point on purpose). |
 | High | Login 401 has no visible feedback? | During the 2026-09-07 session a user entered a wrong password 5 times and reported "nothing happens". Verify `Login.jsx` surfaces the 401; same defect class as the Market posting flow. |
 | Medium | Tarot P1: history page | `GET /api/tarot/readings` already serves it; the page is not written. v1 deck + spread (09-08); v2 choose your own three (09-09); v3 tap to look closer (09-10); v4 Start-first copy, reveal-as-you-pick, Chinese names + keywords (09-12); v5 AI reading + rating (09-20). Still open: reversed cards, other spreads (Celtic Cross), Chinese rendering of Waite's long text (only keywords are bilingual). |
