@@ -3158,12 +3158,11 @@ button.fr-chip:hover { filter: brightness(.96); }
        the same height twice and open a gap above the keyboard. */
     height: calc(100vh - var(--topbar-h) - var(--kbh, 0px));
     min-height: 320px;
-    /* Keep the composer and + panel off the iPhone home-indicator curve, but
-       only by a sliver: the full inset (~34px) lifted the composer too far.
-       Clamped to 8px on notch phones; 0 where there is no inset. */
-    padding-bottom: min(8px, env(safe-area-inset-bottom, 0px));
+    /* The gap above the keyboard is owned by .fr-compose below, not by the
+       pane: stacking both left 20px between the input and the keyboard. */
     background: var(--bg-surface); border: 0; border-top: 1px solid var(--border-medium); border-radius: 0; overflow: hidden;
   }
+  .fr-shell.is-chat .fr-compose { padding-bottom: 8px; }
   .fr-back { display: inline-flex; }
   /* Phone uses the back arrow; the desktop X would duplicate it. */
   .fr-close { display: none; }
