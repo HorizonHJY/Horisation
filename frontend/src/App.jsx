@@ -454,11 +454,18 @@ function SessionProviders({ children }) {
    trying to do, so the ask reads like a next step rather than a wall. */
 function SignUpPrompt() {
   const { t } = useI18n()
-  const { signUpPrompt, dismissSignUpPrompt } = useAuth()
+  const { signUpPrompt, dismissSignUpPrompt, logout } = useAuth()
   const navigate = useNavigate()
   if (!signUpPrompt) return null
   const expired = Boolean(signUpPrompt.expired)
-  const go = (path) => { dismissSignUpPrompt(); navigate(path) }
+  // An expired session still has the old `user` in memory. Clearing it before
+  // navigating is what lets PublicOnlyRoute actually render /login instead of
+  // bouncing straight back to /home.
+  const go = (path) => {
+    dismissSignUpPrompt()
+    if (expired) logout()
+    navigate(path)
+  }
   return (
     <div
       className="guest-prompt-backdrop"
