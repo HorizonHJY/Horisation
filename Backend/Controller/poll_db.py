@@ -124,11 +124,14 @@ def _serialize(s, poll: Poll, viewer: Optional[str], *, show_counts: bool) -> di
                 .filter(PollOption.poll_id == poll.id)
                 .order_by(PollOption.sort_order.asc(), PollOption.created_at.asc())
                 .all())
-    counts = dict(s.query(PollVote.option_id, func.count(PollVote.id))
-                   .filter(PollVote.poll_id == poll.id)
-                   .group_by(PollVote.option_id)
-                   .all())
-    total = sum(counts.values())
+    counts = {}
+    total = 0
+    if show_counts:
+        counts = dict(s.query(PollVote.option_id, func.count(PollVote.id))
+                       .filter(PollVote.poll_id == poll.id)
+                       .group_by(PollVote.option_id)
+                       .all())
+        total = sum(counts.values())
     my_vote = None
     my_custom = False
     if viewer:
@@ -156,7 +159,7 @@ def _serialize(s, poll: Poll, viewer: Optional[str], *, show_counts: bool) -> di
         'created_at': _iso(poll.created_at),
         'closed_at': _iso(poll.closed_at),
         'options': [opt(o) for o in options],
-        'total_votes': int(total),
+        'total_votes': int(total) if show_counts else 0,
         'my_vote': my_vote,
         'my_custom_submitted': my_custom,
         'counts_visible': bool(show_counts),

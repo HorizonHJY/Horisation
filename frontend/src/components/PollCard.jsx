@@ -45,19 +45,27 @@ export default function PollCard() {
     const body = choice === 'other' ? { text: custom.trim() } : { option_id: choice }
     if (choice === 'other' && !body.text) { setError(t('errors.CUSTOM_REQUIRED')); return }
     setBusy(true); setError('')
-    const d = await api.post(`/api/polls/${poll.id}/vote`, body)
-    setBusy(false)
-    if (d && d.ok && d.poll) {
-      setPoll(d.poll)
-      setOpen(false)
-      return
+    try {
+      const d = await api.post(`/api/polls/${poll.id}/vote`, body)
+      if (d && d.ok && d.poll) {
+        setPoll(d.poll)
+        setOpen(false)
+        return
+      }
+      // A closed or vanished poll: refresh so the card reflects the server.
+      if (d && (d.code === 'POLL_CLOSED' || d.code === 'POLL_NOT_FOUND' || d.code === 'ALREADY_VOTED')) {
+        const cur = await api.get('/api/polls/current')
+        const next = cur && cur.ok ? cur.poll : null
+        if (next) setPoll(next)
+        setError(errText(d, t, 'polls.errorGeneric'))
+        return
+      }
+      setError(errText(d, t, 'polls.errorGeneric'))
+    } catch (_) {
+      setError(t('polls.errorGeneric'))
+    } finally {
+      setBusy(false)
     }
-    // A closed or vanished poll: refresh so the card reflects the server.
-    if (d && (d.code === 'POLL_CLOSED' || d.code === 'POLL_NOT_FOUND' || d.code === 'ALREADY_VOTED')) {
-      const cur = await api.get('/api/polls/current')
-      setPoll(cur && cur.ok && cur.poll ? cur.poll : null)
-    }
-    setError(errText(d, t, 'polls.errorGeneric'))
   }
 
   return (
