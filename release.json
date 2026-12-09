@@ -1,8 +1,8 @@
 {
-  "version": "1.0.17",
-  "display": "1.0.17",
-  "git_sha": "6f4815d",
-  "released_at": "2026-12-09T01:04:16Z",
-  "summary_zh": "修复进入好友聊天白屏：聊天卡片渲染缺少 i18n 函数导致崩溃。",
-  "summary_en": "Fix the friend chat white screen: message card rendering was missing the i18n function and crashed."
+  "version": "1.0.18",
+  "display": "1.0.18",
+  "git_sha": "a56b084",
+  "released_at": "2026-12-09T12:50:29Z",
+  "summary_zh": "My Listings 默认按状态分组并按日期排序，日期只显示日期，新增最新/最早切换；聊天 + 面板改为向上展开，Enter 不再发送。",
+  "summary_en": "My Listings now groups by status and sorts by date with a newest/oldest toggle and date-only timestamps; the chat + panel expands upward and Enter no longer sends."
 }
