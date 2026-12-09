@@ -2338,7 +2338,7 @@ export default function Market() {
   )
   const mineSortKey = mineSort === 'oldest' ? 'market.mine.sortOldest' : 'market.mine.sortNewest'
   const mineCounts = useMemo(() => {
-    const out = { all: myListings.length, active: 0, reserved: 0, paused: 0, sold: 0 }
+    const out = { all: myListings.length, active: 0, reserved: 0, paused: 0, sold: 0, removed: 0 }
     for (const l of myListings) if (out[l.status] != null) out[l.status] += 1
     return out
   }, [myListings])

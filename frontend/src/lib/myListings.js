@@ -53,6 +53,8 @@ export function sortMyListings(rows, sort = MINE_SORT_DEFAULT) {
 
 const PLAIN_DATE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]|$)/
 const HAS_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i
+// App display timezone. Keep this the single source until a shared locale
+// constant exists elsewhere; all date-only formatting for listings uses it.
 const APP_TZ = 'America/Chicago'
 
 /**
