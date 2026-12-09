@@ -1,6 +1,16 @@
 # Horisation — To-Do List
 
-Last updated: 2026-10-19
+Last updated: 2026-12-09
+
+---
+
+## 2026-12-09 status snapshot
+
+- **Live:** 1.0.18.
+- **Recently shipped:** Housing/landlord feed (1.0.11); release log in System → App Version (1.0.14) and version card at the top of System (1.0.15); message-board zodiac badge wrap fix (1.0.13); friend-chat white-screen fix (1.0.17); My Listings status/date order plus chat `+` panel (1.0.18).
+- **Verified:** PWA works on Horizon's device; zodiac badge optional visibility is already implemented (`zodiac_visible` + Profile toggle).
+- **Not doing:** super-admin wearable label; Meetup in non-listing chats (shelved 2026-12-09 by Horizon).
+- **Open decisions:** Codex OAuth expires 2026-12-10; exact model ids for “Opus 5.5 / Sonnet 5.5 / GPT-6.2 Sol” are not in the Gateway yet.
 
 ---
 
@@ -21,8 +31,7 @@ Last updated: 2026-10-19
 | Low | Read the first `ai_usage` rows | Key is on the server and real readings work (2026-09-20 evening). Worth one look at latency / tokens / cost after a few days of use, and at the first ratings. |
 | Medium | Horoscope (每日星座运势) | Shelved 2026-10-19 pending MBTI feedback. Plan: profile birthday → derived zodiac; home-page card below weather, collapsed by default; AI feature `horoscope`, cached per (zodiac, date). If users ask for it, revive. |
 | Medium | My Listings: keep sold items visible, export only active | Sold listings stay in My Listings (already the case, keep it); the image export (share sheet / poster) must include only `active` listings — exclude sold, paused, reserved. Requested 2026-12-06. |
-| Medium | Meetup in non-listing chats | The '+' panel Meetup needs a listing_id found from an interest/reserved card; direct friend chats cannot propose a meetup. Decide: allow null listing_id or let the user pick a listing. (Sonnet review 2026-12-06) |
-| Low | My Listings status chips on 390px | Five chips plus counts wrap to two rows and stack above the toolbar. Consider horizontal scroll or a compact select. (Sonnet review 2026-12-06) |
+| Shelved | Meetup in non-listing chats | Horizon decided 2026-12-09 not to build this. Direct friend chats keep the normal composer without Meetup. |
 | Low | PDF sold entries lack buyer | A sold PDF page shows seller/contact but not who bought it. Add the deal buyer when available. (Sonnet review 2026-12-06) |
 | Medium | Market 分享引导 + 联系方式提示 | 商品详情/我的商品加分享提示;发起 interest 时提示补充联系方式,聊天内可请求;不公开显示。见 `Doc/market-ux-feedback-2026-12-06.md`。 |
 | Medium | Market 聊天发图片 | 输入框旁加图片按钮,相机/相册,复用现有图片限制。见同一文档。 |
