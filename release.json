@@ -1,8 +1,8 @@
 {
-  "version": "1.0.22",
-  "display": "1.0.22",
-  "git_sha": "aaec5bc",
-  "released_at": "2026-12-09T21:19:04Z",
-  "summary_zh": "聊天新增“↓ 新消息”胶囊；Market/Tasks 共用 ModuleShell；商品编辑支持直接增删图片，保留链接和浏览数。",
-  "summary_en": "Chat adds a new-message pill; Market/Tasks share ModuleShell; listing edit can add/remove photos while keeping the URL and view count."
+  "version": "1.0.23",
+  "display": "1.0.23",
+  "git_sha": "8b711f6",
+  "released_at": "2026-12-09T22:05:35Z",
+  "summary_zh": "聊天 + 面板改为输入框与面板一起上移，移动端聊天全屏并强化背景；PWA 检测到新构建自动刷新一次，保留横幅兜底。",
+  "summary_en": "Chat + panel now moves the composer with it; mobile chat is full-screen with a distinct surface; PWA auto-refreshes once when a new build is detected, with the banner as fallback."
 }
