@@ -3149,8 +3149,10 @@ button.fr-chip:hover { filter: brightness(.96); }
     height: calc(100vh - var(--topbar-h) - var(--kbh, 0px));
     height: calc(100dvh - var(--topbar-h) - var(--kbh, 0px));
     min-height: 320px;
-    /* Keep the composer and + panel above the iPhone home-indicator curve. */
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    /* Keep the composer and + panel off the iPhone home-indicator curve, but
+       only by a sliver: the full inset (~34px) lifted the composer too far.
+       Clamped to 8px on notch phones; 0 where there is no inset. */
+    padding-bottom: min(8px, env(safe-area-inset-bottom, 0px));
     background: var(--bg-surface); border: 0; border-top: 1px solid var(--border-medium); border-radius: 0; overflow: hidden;
   }
   .fr-back { display: inline-flex; }

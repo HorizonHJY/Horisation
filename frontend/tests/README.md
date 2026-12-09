@@ -186,3 +186,24 @@ the next focus change after the field is left. Focused but empty: reloads
 anyway. Nothing new: no reload, no banner, no query added. Chained: a reload
 that lands releases the guard, so the next deployment refreshes too. Writes
 `pwa-refresh-banner-390.png` and `pwa-refresh-typing-390.png`.
+
+# Friend chat iPhone safe-area check
+
+Same mocked stack as the composer / pill checks (Vite 5193 with
+`tests/vite.chatpill.config.js`).
+
+```sh
+npx vite --config tests/vite.chatpill.config.js --host 127.0.0.1 --port 5193
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright-core/index.mjs \
+CHROME_PATH=/absolute/path/to/chromium \
+node tests/chat-safearea-check.mjs
+```
+
+Headless Chromium has no notch, so the script sets a 34px bottom inset through
+CDP `Emulation.setSafeAreaInsetsOverride` and proves it took with a probe whose
+height is `env(safe-area-inset-bottom)`. 390 light/dark: the open pane's
+padding-bottom is 8px (`min(8px, env(...))`), the composer sits 8px above the
+pane bottom versus 34px under the replayed 1.0.24 rule; the '+' panel ends at
+the same 8px line; the new-message pill stays above the composer; nothing
+overflows. Inset 0 (Android) stays at 0px; 1440 is identical with or without
+the inset.

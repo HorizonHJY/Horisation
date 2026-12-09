@@ -2863,3 +2863,10 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
 - 横幅仍在，作为自动刷新没生效时的兜底；关闭按钮改成按构建记忆，出更新的构建会重新提示。Settings 的版本卡片未改，`UpdatePrompt` 继续 re-export 它用的四个函数。
 - 测试：新增 `src/lib/__tests__/appUpdate.test.js` 11 项（探测失败不算新版本、防循环矩阵、自动聚焦空框不推迟、`_v` 不叠加、重试同构建仍换 URL 等），前端 `npm test` 83 项通过、`npm run build` 通过。新增 `frontend/tests/pwa-refresh-check.mjs`：真实 Vite 构建产物起静态服务，只拦 shell 探测返回假构建 id、document 继续发真构建（即最坏情况：刷了也追不上的更新），每个场景独立 context，用 `page.on('load')` 数真实文档加载而不是路由跳转。5 组 32 项全过——可见且空闲只刷一次且路径/query 保留、缓存清空、标记写入、之后只出横幅不再跳；打字时不刷且文字完好、离开输入框后刷一次；聚焦空框照刷；无更新不刷不弹；连续两次部署各自动刷一次、落地后标记释放。截图 `Doc/fix-shots/20261209/pwa-refresh-{banner,typing}-390.png`。
 - 未在真机安装的 PWA 上验证：本地只能模拟 standalone webview 的缓存行为，无法真正验证 iOS 主屏应用的 HTTP 缓存策略；上线后请在手机上确认一次。未改 `release.json`，未动其他页面。
+
+## 2026-12-09 iPhone 聊天底部安全区抬升收窄到 8px
+- 问题：1.0.24 给手机端打开的聊天 pane 加了 `padding-bottom: env(safe-area-inset-bottom, 0px)`，iPhone 上这个值约 34px，整个 composer 被顶得太高。Horizon 要求只留 5–10px。
+- 改法：仅改这一条声明为 `padding-bottom: min(8px, env(safe-area-inset-bottom, 0px))`。有刘海/Home 指示条的 iPhone 上取 8px；Android 与无 inset 的设备 env() 为 0，结果仍是 0；该规则在 ≤1023px 媒体查询内，桌面不受影响。`viewport-fit=cover`、「+」面板顺序、聊天底色、PWA 刷新与其他 padding 均未动。
+- 验证：新增 `frontend/tests/chat-safearea-check.mjs`（复用 fake socket 的 vite 配置）。无头 Chromium 没有刘海，env() 只会落到 0 的回退值，脚本通过 CDP `Emulation.setSafeAreaInsetsOverride` 把 bottom inset 设为 34px，并用一个高度为 env() 的探针元素证明模拟生效（读到 34），被测样式表是真实的 index.css，没有替换 CSS。390 × light/dark 各跑三组：inset 0（Android 基准）、inset 34 + 回放 1.0.24 规则（改前）、inset 34 + 当前规则（改后）。结果：pane 的 computed `padding-bottom` 改前 34px、改后 8px；composer 底边相对基准 844 改前抬到 810（抬 34px），改后抬到 836（抬 8px）；「+」面板打开时 composer 仍恰好上移面板高度 105px，面板止于 836 不出视口；上滑收两条消息后胶囊位于消息列内、composer 之上、视口之内；页面无横向溢出、不纵向滚动；控制台无错误。1440 × inset 34：padding-bottom 0px、composer 底边 888，与 inset 0 完全一致。截图 `Doc/fix-shots/20261209/chat-safearea-{light,dark}-390-{closed,open,pill}.png`、`chat-safearea-light-1440-*.png`。
+- 回归：原 `chat-composer-ui-check.mjs` 4 组、`chat-new-pill-check.mjs` 4 组复跑通过；前端 `npm test` 83 项通过、`npm run build` 通过。
+- 未在真机验证：CDP 模拟的是 Chromium 的 env() 解析，iOS Safari 的实际 inset 值随机型变化（iPhone X 系列至 15 为 34px），但 `min()` 保证任何 ≥8px 的 inset 都只抬 8px；上线后请在手机上看一眼。未改 `release.json`。
