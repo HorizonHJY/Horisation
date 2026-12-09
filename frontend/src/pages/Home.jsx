@@ -24,12 +24,18 @@ export default function Home() {
     { icon: 'fa-moon',     color: '#8b5fbf', title: t('home.features.tarot.title'),        desc: t(`home.features.tarot.${descSuffix}`),        to: '/tarot'    },
   ]
 
+  // One DOM order for every width: weather, daily, quick access, rail. Below
+  // 600px the stylesheet turns `.home-stack` into a flex column and pushes
+  // `.home-quick` after the rail with `order`, so the shelf sits right under
+  // the daily card on a phone instead of two screens down. Nothing renders
+  // twice and MarketRail keeps its own loading/empty handling.
   return (
-    <div>
+    <div className="home-stack">
       <WeatherCard name={user?.display_name || t('home.friend')} />
 
       {user && <DailyCard />}
 
+      <div className="home-quick">
       <h5 style={{
         fontFamily: "'Playfair Display', serif",
         fontWeight: 700,
@@ -83,6 +89,7 @@ export default function Home() {
             </Link>
           </div>
         ))}
+      </div>
       </div>
 
       <MarketRail />

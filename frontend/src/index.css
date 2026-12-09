@@ -5912,12 +5912,16 @@ button.fr-chip:hover { filter: brightness(.96); }
   white-space: nowrap;
 }
 
-@media (max-width: 640px) {
+/* Phone (<=600px): the strip shows about 1.6 cards so the second card peeks
+   in and invites a swipe; the track scrolls on its own and never widens the
+   page. Same breakpoint as the Home reorder below so both flip together. */
+@media (max-width: 600px) {
   .market-rail__track {
     display: flex;
     grid-template-columns: none;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
+    scroll-padding-left: 4px;
     gap: 12px;
     padding-bottom: 6px;
     margin: 0 -4px;
@@ -5925,10 +5929,22 @@ button.fr-chip:hover { filter: brightness(.96); }
     -webkit-overflow-scrolling: touch;
   }
   .market-rail__card {
-    flex: 0 0 68%;
-    max-width: 68%;
+    flex: 0 0 60%;
+    max-width: 60%;
     scroll-snap-align: start;
   }
+}
+
+/* Home stack order. Desktop keeps block flow: weather, daily, quick access,
+   rail. On a phone the rail would land two or three screens down, so the
+   stack becomes a flex column and `.home-quick` is pushed after the rail
+   with `order` — one DOM order, no duplicate render. The rail drops its
+   top margin (the card above already carries 24–28px) and takes a bottom
+   margin instead, so a missing rail leaves the old spacing untouched. */
+@media (max-width: 600px) {
+  .home-stack { display: flex; flex-direction: column; }
+  .home-stack > .home-quick { order: 1; }
+  .home-stack > .market-rail { margin-top: 0; margin-bottom: 28px; }
 }
 
 /* ═══════════════════════════════════════════════════════════
