@@ -1,8 +1,8 @@
 {
-  "version": "1.0.21",
-  "display": "1.0.21",
-  "git_sha": "c53467c",
-  "released_at": "2026-12-09T20:09:00Z",
-  "summary_zh": "安全硬化：密码改为哈希并懒迁移、移除明文密码接口、SECRET_KEY 持久化、数据库下载仅 horizon；后端 pytest 进 CI；新增证书到期哨兵。",
-  "summary_en": "Security hardening: hashed passwords with lazy migration, plaintext password reveal removed, persistent SECRET_KEY, horizon-only DB download; backend pytest in CI; certificate expiry sentinel."
+  "version": "1.0.22",
+  "display": "1.0.22",
+  "git_sha": "aaec5bc",
+  "released_at": "2026-12-09T21:19:04Z",
+  "summary_zh": "聊天新增“↓ 新消息”胶囊；Market/Tasks 共用 ModuleShell；商品编辑支持直接增删图片，保留链接和浏览数。",
+  "summary_en": "Chat adds a new-message pill; Market/Tasks share ModuleShell; listing edit can add/remove photos while keeping the URL and view count."
 }
