@@ -276,6 +276,7 @@ const zh = {
       "loadingEarlier": "正在加载更早的消息…",
       "scrollForEarlier": "上滑查看更早的消息",
       "start": "对话开始",
+      "newBelow": "{count} 条新消息",
       "sending": "发送中…",
       "retry": "重新发送",
       "failedRetry": "发送失败 · 点击重试",

@@ -2831,3 +2831,11 @@ push 完前一次的设计系统改造后，服务器跑 `bash ~/deploy.sh` 时�
   - `test_profile_settings` / `test_zodiac_profile`：用 `patch.dict(sys.modules)` 替换 `xp_db`/`pet_db`/`pet_controller`，但 `from Backend.Controller import xp_db` 先读包属性，只有属性不存在时才回落到 `sys.modules`；只要同一进程里先跑过 `test_pet`/`test_xp`（真模块已被导入），stub 就被绕过，去查真库里不存在的 `user_xp` 表而 500。现在同时 patch `Backend.Controller` 包属性（`create=True`）。单文件跑和全量跑行为一致。
 - 验证：本地 Python 3.11 venv，`LOCAL_DEV=1 python -m pytest tests -q`，284 passed / 0 failed / 0 skipped（97 subtests）；按文件逆序跑、`TZ=UTC` 跑均 284 passed。workflow 用 PyYAML 与 Ruby YAML 各解析一遍通过，结构检查（每个 step 恰有 uses 或 run）通过。未新增任何 skip/xfail。
 - 未改 `release.json`；版本随下一次发布一起 bump。
+
+## 2026-12-09 好友聊天「↓ n 条新消息」胶囊
+- 读者上滑看旧消息时，对方的新消息不再把列表强行拉到底部；消息列表底部出现一个胶囊「↓ {n} 条新消息 / {n} new messages」，点一下平滑滚到最新一条并清零。已经在底部时保持原有的自动跟随；切换对话、关闭对话时计数归零。
+- 实现：复用 `Friends.jsx` 原有的 `stickToBottom` / `onMsgsScroll` / `[chatHistory]` 滚动 effect，只新增 `newBelow` 计数与 `seenTail`（读者最后一次停在底部时看到的末尾消息，按 `client_id` 与 `id` 双重匹配，另带索引下限，避免自己发送的消息被服务器回显换 id 后把整段历史当成未读）；未改消息渲染与 socket 逻辑。胶囊是 `.fr-msgs` 的最后一个子元素，`position: sticky; bottom: 4px`，只在消息列内浮动，与下方 composer 不重叠；live region (`role=status aria-live=polite`) 常驻 DOM，空时高度 0 并抵消列表 gap，布局与之前完全一致。44px 触控高度，`prefers-reduced-motion` 下直接跳转。
+- 文案：`friends.pane.newBelow_one/_other`（en）、`friends.pane.newBelow`（zh），走 `{count}` 复数；Friends.jsx CJK 预算仍为 0。
+- 新增 `frontend/tests/chat-new-pill-check.mjs` + `tests/vite.chatpill.config.js` + `tests/fake-socket-io.js`：mock 接口、用别名替换 `socket.io-client`，在 390/1440 × zh/en 打开含联系方式卡片的对话，依次验证：打开即在底部无胶囊；在底部时来消息自动跟随；上滑后收两条 scrollTop 不动、胶囊计 2、高 44、位于消息列内且在 composer 之上、在视口内、页面无横向溢出；点击到底并消失；自己发一条并收到回显后再上滑收一条计数恰为 1；切换对话后胶囊消失。截图 `Doc/fix-shots/20261209/chat-pill-*.png`。
+- 验证：前端 72 项、build 通过；浏览器检查 4 组全部通过，控制台无错误。
+- P2 记录：390 下若「开启好友消息提醒」横幅在页面顶部，聊天面板高度仍按无横幅计算，整个面板（含 composer 与胶囊）会被推到首屏之下，需要页面滚动才能看到——基线已如此，非本次改动引入，检查脚本里先把横幅 snooze 掉。
