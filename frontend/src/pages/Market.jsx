@@ -367,7 +367,9 @@ function EditPhotos({ listing, onAdd, onRemove }) {
   const room = Math.max(0, EDIT_MAX_PHOTOS - current.length - pending.length)
   const busy = uploading || removing !== null
 
-  useEffect(() => () => { pending.forEach(p => URL.revokeObjectURL(p.url)) }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  const pendingRef = useRef(pending)
+  useEffect(() => { pendingRef.current = pending }, [pending])
+  useEffect(() => () => { pendingRef.current.forEach(p => URL.revokeObjectURL(p.url)) }, [])
 
   function pick(e) {
     const files = Array.from(e.target.files || [])
@@ -2639,6 +2641,7 @@ export default function Market() {
         onTab={setTab}
         toast={toast}
         inlineToast
+        assertiveToast
       >
 
       {tab === 'wanted' && (

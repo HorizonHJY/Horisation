@@ -28,10 +28,10 @@ export function useToast(duration = 4000) {
 
 /* `inline` parks the toast in the page flow (Market puts it right under the
    tab bar) instead of fixed over the avatar and menu in the top-right. */
-export function Toast({ toast, inline = false }) {
+export function Toast({ toast, inline = false, assertive = false }) {
   if (!toast) return null
   return (
-    <div className={`alert alert-${toast.type} app-toast${inline ? ' app-toast--inline' : ''}`} role="alert" aria-live="assertive">
+    <div className={`alert alert-${toast.type} app-toast${inline ? ' app-toast--inline' : ''}`} role={assertive ? 'alert' : 'status'} aria-live={assertive ? 'assertive' : 'polite'}>
       {toast.msg}
     </div>
   )
@@ -97,13 +97,13 @@ export function SearchBox({ id, value, onChange, placeholder, label, clearLabel,
  *  tabs, where the eye already is; a fixed toast does not care about order. */
 export default function ModuleShell({
   tabs, tabName, tab, onTab, scrollTabs = false, tabsClassName,
-  toast = null, inlineToast = false,
+  toast = null, inlineToast = false, assertiveToast = false,
   children,
 }) {
   return (
     <>
       <TabBar name={tabName} tabs={tabs} value={tab} onChange={onTab} scroll={scrollTabs} className={tabsClassName} />
-      <Toast toast={toast} inline={inlineToast} />
+      <Toast toast={toast} inline={inlineToast} assertive={assertiveToast} />
       {children}
     </>
   )
