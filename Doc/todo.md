@@ -6,8 +6,8 @@ Last updated: 2026-12-09
 
 ## 2026-12-09 status snapshot
 
-- **Live:** 1.0.19.
-- **Recently shipped:** Housing/landlord feed (1.0.11); release log in System → App Version (1.0.14) and version card at the top of System (1.0.15); message-board zodiac badge wrap fix (1.0.13); friend-chat white-screen fix (1.0.17); My Listings status/date order plus chat `+` panel (1.0.18); mobile Market rail and nav group labels (1.0.19).
+- **Live:** 1.0.20.
+- **Recently shipped:** Housing/landlord feed (1.0.11); release log in System → App Version (1.0.14) and version card at the top of System (1.0.15); message-board zodiac badge wrap fix (1.0.13); friend-chat white-screen fix (1.0.17); My Listings status/date order plus chat `+` panel (1.0.18); mobile Market rail and nav group labels (1.0.19); Home feature polls (1.0.20).
 - **Verified:** PWA works on Horizon's device; zodiac badge optional visibility is already implemented (`zodiac_visible` + Profile toggle).
 - **Not doing:** super-admin wearable label; Meetup in non-listing chats (shelved 2026-12-09 by Horizon).
 - **Open decisions:** Codex OAuth expires 2026-12-10; exact model ids for “Opus 5.5 / Sonnet 5.5 / GPT-6.2 Sol” are not in the Gateway yet.
@@ -18,7 +18,6 @@ Last updated: 2026-12-09
 
 | Priority | Item | Notes |
 |----------|------|-------|
-| Medium | Feature voting (home poll) | Requirements review sent 2026-12-09; waiting for Horizon to confirm role, one active poll, custom-option vote, results visibility, and lifecycle. Do not build until approved. |
 | High | Certificate auto-renewal is broken | Expired 2026-09-11 and took the site down (526) for ~3h; renewed by hand. Find out why `certbot.timer` stopped (cause never established; port 80 does answer, with a 301 — read `journalctl -u certbot`, see `Doc/server.md`) and fix it before ~2026-12-10, or add an expiry check to `scripts/deploy.sh` so a deploy warns inside 14 days. |
 | High | Password hashing (bcrypt) | Currently stored plaintext. Anyone with `market.db` — including via the admin "Download DB" button — has every user's password in the clear. Also move `SECRET_KEY` out of `app.py`. |
 | Medium | Chat history stops at 100 messages | `get_chat_history` returns the last 100 and the pane has no "load earlier". Fine for 11 people today; add a cursor (`before=<id>`) and a "Load earlier" row at the top of `.fr-msgs` when a thread grows past that. Also worth a "↓ new messages" pill when a message arrives while the reader is scrolled up (the pane stops auto-following at that point on purpose). |
