@@ -14,7 +14,7 @@ from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from Backend.Controller import auth_controller, bill_db, travel_db, travel_controller   # noqa: E402
+from Backend.Controller import auth_controller, bill_db, market_db, travel_db, travel_controller   # noqa: E402
 
 
 @pytest.fixture
@@ -29,11 +29,22 @@ def client(tmp_path, monkeypatch):
 
     travel_db.init_travel_db()
     bill_db.init_bill_db()
+    # bill_members / plan members read display names with a raw join on the
+    # user table, which lives in market_db; give the temp file that table
+    # too (empty is fine: the code falls back to the username).
+    market_db.User.__table__.create(engine)
 
     users = {'tok-a': {'username': 'alice', 'role': 'user'},
              'tok-b': {'username': 'bob', 'role': 'user'}}
     monkeypatch.setattr(auth_controller.user_manager, 'validate_session', users.get)
-    monkeypatch.setattr('Backend.Controller.market_db.get_friends', lambda me: [])
+    # Adding a participant links a real account: the name must be a friend or
+    # an existing trip member. alice and bob are friends here; nobody else
+    # exists, so a stray name is still rejected.
+    accounts = {u['username']: {'username': u['username'], 'display_name': u['username'].title()}
+                for u in users.values()}
+    monkeypatch.setattr('Backend.Controller.market_db.get_friends',
+                        lambda me: [u for u in accounts if u != me])
+    monkeypatch.setattr('Backend.Controller.market_db.db_get_user', accounts.get)
 
     app = Flask(__name__)
     app.secret_key = 'test'

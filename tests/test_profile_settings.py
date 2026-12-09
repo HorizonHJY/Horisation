@@ -58,13 +58,24 @@ class ProfileSettingsTest(unittest.TestCase):
         app.register_blueprint(scope['friends_bp'])
         self.client = app.test_client()
         # Unrelated public XP/pet cards are not under test.
-        self.modules = patch.dict(sys.modules, {
-            'Backend.Controller.xp_db': SimpleNamespace(public_summary=lambda *args: {}),
-            'Backend.Controller.pet_db': SimpleNamespace(public_card=lambda *args: None),
-            'Backend.Controller.pet_controller': SimpleNamespace(PET_CLOSED_BETA=True),
-        })
+        stubs = {
+            'xp_db': SimpleNamespace(public_summary=lambda *args: {}),
+            'pet_db': SimpleNamespace(public_card=lambda *args: None),
+            'pet_controller': SimpleNamespace(PET_CLOSED_BETA=True),
+        }
+        self.modules = patch.dict(sys.modules, {f'Backend.Controller.{k}': v for k, v in stubs.items()})
         self.modules.start()
         self.addCleanup(self.modules.stop)
+        # `from Backend.Controller import xp_db` reads the package attribute
+        # first and only falls back to sys.modules when it is missing. When an
+        # earlier test file (test_pet, test_xp) already imported the real
+        # module, the attribute exists and the sys.modules stub is bypassed,
+        # so patch the attribute as well. create=True handles the fresh case.
+        import Backend.Controller as controller_pkg
+        for name, stub in stubs.items():
+            attr = patch.object(controller_pkg, name, stub, create=True)
+            attr.start()
+            self.addCleanup(attr.stop)
 
     def as_user(self, username):
         with self.client.session_transaction() as s:

@@ -1,0 +1,30 @@
+name: Certificate check
+
+on:
+  schedule:
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check origin certificate and certbot timer
+        uses: appleboy/ssh-action@v1.2.2
+        with:
+          host: 34.201.2.158
+          username: ec2-user
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -e
+            end=$(echo | openssl s_client -connect 127.0.0.1:443 -servername horizonyhj.com 2>/dev/null | openssl x509 -noout -enddate | cut -d= -f2)
+            end_epoch=$(date -d "$end" +%s)
+            now_epoch=$(date +%s)
+            days=$(( (end_epoch - now_epoch) / 86400 ))
+            echo "Origin certificate expires in ${days} days (${end})"
+            systemctl is-enabled certbot-renew.timer
+            test "$days" -ge 14
