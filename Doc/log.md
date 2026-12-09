@@ -1,5 +1,19 @@
 # Horisation — Development Log
 
+## 2026-12-09 — My Listings 更好扫读：状态分组排序、日期顺序开关、纯日期、390px 工具栏不换行
+
+- **为什么**：My Listings 的网格此前只有一个状态筛选胶囊，卖家想「先看在售、再看新上架」只能靠状态筛选来回切，且没有办法按日期反向看最早的货。日期用 locale medium（`Dec 8, 2026` / `2026年12月8日`），扫一列时比纯 `2026-12-08` 难对齐。工具栏再加一个控件又有 390px 挤行的风险，所以顺序、日期、窄屏布局一次做掉。
+- **改动**：
+  - 新增 `frontend/src/lib/myListings.js`（纯 ES 模块，无 React）承载三条规则：`MINE_STATUS_RANK` 把分组定为 active → reserved → paused → sold → removed，未知状态排在全部已知状态之后（原来写死在 `Market.jsx` 里的 rank 没有 `removed`，靠 `?? 9` 兜底）；`sortMyListings(rows, sort)` 先比分组再比 `created_at`，`oldest` 只翻日期方向、不翻分组，时间相同时用 id 做稳定兜底；`filterMyListings(rows, status)` 收口状态筛选；`listingDateOnly(value)` 输出纯日期。
+  - `Market.jsx` 的 `mineVisible` 改为 `sortMyListings(filterMyListings(...))`，删掉页面内的 rank 常量和内联 sort；多选、状态筛选、计数逻辑不变（计数仍描述全集）。
+  - 工具栏在状态胶囊右侧加一个 `market-mine-bar__sort` 日期顺序按钮：显示当前顺序（最新 / 最早）+ 方向箭头，点击反序，`MINE_SORT_DEFAULT = 'newest'`，**不做持久化**（刷新回到最新优先）。没做 `最新 | 最早` 双段控件，因为双段 140px 在 390px 行里会溢出。
+  - 日期：`ListingCard` / `ListingDetailModal` 新增 `dateOnly` prop，仅 `tab === 'mylistings'` 传 true，走 `listingDateOnly` 显示 `2026-12-08`；Browse / Wanted / 卖家主页仍走 `fmt.date`，未改 `i18n/fmt.js`。后端 `created_at.isoformat()` 是无时区字符串，所以按「写的是哪天就是哪天」取日期，不再做时区换算以免跨午夜差一天；带 Z/偏移的值才按 America/Chicago 换算。
+  - 390px：`.market-mine-bar` 显式 `flex-wrap: nowrap`，状态+排序两个胶囊放进新的 `.market-mine-bar__group`（`overflow-x: auto`、隐藏滚动条、`padding/margin` 互消给 focus ring 留位），actions 固定不收缩。实测两个胶囊只用掉 240px 中的 232px，本来就不换行；这个容器是为更长的标签/翻译兜底。
+  - i18n：`market.mine.sortLabel / sortToggle / sortNewest / sortOldest` 四个键同步进 en.js 与 zh.js（`sortToggle` 带 `{order}` 占位符，两边一致）；新增 JSX 全部走字典，Market.jsx 的 CJK 行数未增加，budget 仍为 4。
+- **测试**：`cd frontend && npm test` → **72 pass / 0 fail**（新增 `lib/__tests__/myListings.test.js` 14 项：分组顺序、最新/最早在组内互为逆序、sold 永不越过 active、未知状态与缺失日期的兜底、不改入参数组、纯日期无时间、跨午夜不漂移；已登记进 `package.json` 的 test 脚本）。`npm run build` 通过。
+- **窄屏验证**：headless Chrome 量真实 DOM + 构建后 CSS，390 与 1440、中英文各一遍 → 工具栏单行高 46px、`flex-wrap: nowrap`、各元素矩形零重叠、actions 完整在视口内（390 下 en：状态胶囊 12→139、排序胶囊 147→225、actions 258→378）；排序按钮点击区 78×36（中文 58×36）。对比度：浅色标签 17.4:1、图标 5.74:1，深色 11.87:1 / 6.73:1，且与既有筛选胶囊用的是同一组前景/背景变量。图标 `fa-arrow-down-wide-short` / `fa-arrow-up-short-wide` 已确认存在于项目加载的 Font Awesome 6.4.0。
+- **未改**：`release.json`、其他页面、`i18n/fmt.js`、后端。
+
 ## 2026-12-08 — 好友聊天白屏修复
 
 - **为什么**：进入有卡片消息的会话时，`renderMessageContent` 的 ctx 对象没有 `t`，卡片调用 `ctx.t()` 抛 `TypeError`，React 根节点被卸载，手机端白屏。

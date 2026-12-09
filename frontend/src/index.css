@@ -7609,7 +7609,49 @@ button.fr-chip:hover { filter: brightness(.96); }
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: nowrap;
 }
+/* Status + sort controls. Both pills fit beside the three actions at 390px
+   (measured: 240px of room, 232px used), and this group is what keeps that
+   true: a longer status or sort label pans sideways instead of wrapping to a
+   second row or squashing the pills into each other. */
+.market-mine-bar__group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  /* Room for the focus ring the overflow would otherwise clip. */
+  padding: 3px 1px;
+  margin: -3px -1px;
+}
+.market-mine-bar__group::-webkit-scrollbar { display: none; }
+.market-mine-bar__group > * { flex: 0 0 auto; }
+.market-mine-bar__actions { flex: 0 0 auto; }
+
+/* Newest / Oldest in one pill: it names the order in force and reverses on
+   tap. Two segments read better but do not fit beside the status pill and
+   the three actions on a 390px row. */
+.market-mine-bar__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: .82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.market-mine-bar__sort > i { color: var(--text-muted); font-size: .78rem; }
+.market-mine-bar__sort:active { transform: translateY(1px); }
 .market-mine-bar__filter,
 .market-mine-bar__text-btn {
   display: inline-flex;
