@@ -46,3 +46,5 @@ _data/market.db-wal
 /package-lock.json
 frontend/dist.new/
 frontend/dist.old/
+
+_data/users.json.migrated

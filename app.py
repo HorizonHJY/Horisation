@@ -135,8 +135,13 @@ def _load_secret_key():
     except FileNotFoundError:
         pass
     key = secrets.token_bytes(32)
-    # Create with 0600 from the start so the key is never briefly world-readable.
-    fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    # Claim the file exclusively so concurrent gunicorn workers cannot each
+    # generate a different key; the loser re-reads the winner's file.
+    try:
+        fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        with open(key_path, 'rb') as f:
+            return f.read()
     with os.fdopen(fd, 'wb') as f:
         f.write(key)
     return key
