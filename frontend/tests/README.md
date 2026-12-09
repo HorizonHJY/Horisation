@@ -161,3 +161,28 @@ condition, delivery, description, seller and status; no contact text, no
 member-only buttons, no redirect; sold detail withholds contact. Creates
 and deletes its own `chk-*` invite codes. Writes `nav-fix-*`,
 `invite-fix-*`, `profile-detail-*` and `nav-profile-checks.json`.
+
+# PWA auto-refresh check
+
+Needs `npm run build` first; serves `dist` on its own port (5191) with no
+Flask or Vite behind it. The shell probe (`/?shell=<ts>`) is intercepted to
+report an invented build id, while the document keeps serving the real one,
+so the worst case is covered: an update the reload can never reach.
+
+```sh
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright-core/index.mjs \
+CHROME_PATH=/absolute/path/to/chromium \
+SHOT_DIR=../Doc/fix-shots/YYYYMMDD \
+node tests/pwa-refresh-check.mjs
+```
+
+Five scenarios, each in a fresh context so `sessionStorage`, the Cache API
+and the service worker cannot leak between them. Document loads are counted
+with `page.on('load')`; a client-side router navigation is not a reload.
+Visible and idle: exactly one reload, same path and query plus `_v=<build>`,
+Cache API emptied, guard written, then banner only and no second reload.
+Typing: no reload, the typed text survives, banner shown, reload happens on
+the next focus change after the field is left. Focused but empty: reloads
+anyway. Nothing new: no reload, no banner, no query added. Chained: a reload
+that lands releases the guard, so the next deployment refreshes too. Writes
+`pwa-refresh-banner-390.png` and `pwa-refresh-typing-390.png`.

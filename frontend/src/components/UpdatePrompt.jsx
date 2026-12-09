@@ -1,79 +1,77 @@
 import { useEffect, useRef, useState } from 'react'
+import {
+  CHECK_INTERVAL_MS, buildIdOf, clearPending, currentAsset, decideUpdateAction,
+  isTypingInto, latestAsset, markPending, readPending, refreshApp, syncServiceWorker,
+} from '../lib/appUpdate'
 
 /* PWA update prompt.
-   Home-screen PWAs can keep an old page alive for days. The service worker
-   does not cache the shell, but the HTTP cache and the standalone webview
-   still serve the old index.html. Compare the hashed entry script the page
-   is running with the one in a freshly fetched index.html; if they differ,
-   offer a refresh. The refresh clears caches and reloads once. */
+   Checks every minute, and on every visibility/focus change, whether the
+   deployed entry script still matches the one this document is running. On a
+   mismatch it refreshes by itself — once per build, guarded by
+   sessionStorage — so the installed app never needs a full quit. The banner
+   stays as the fallback for when the automatic refresh did not take. */
 
-export function currentAsset() {
-  const s = document.querySelector('script[type="module"][src*="/assets/"]')
-  const m = s?.src?.match(/\/assets\/index-[A-Za-z0-9_-]+\.js/)
-  return m ? m[0] : null
-}
-
-export async function latestAsset() {
-  try {
-    const res = await fetch(`/index.html?ts=${Date.now()}`, { cache: 'no-store' })
-    if (!res.ok) return null
-    const html = await res.text()
-    const m = html.match(/\/assets\/index-[A-Za-z0-9_-]+\.js/)
-    return m ? m[0] : null
-  } catch {
-    return null
-  }
-}
-
-/* The short build id inside an asset path: /assets/index-Ab12Cd.js → Ab12Cd.
-   Shown on Settings as the build, next to the package version. */
-export function buildIdOf(asset) {
-  const m = asset?.match(/index-([A-Za-z0-9_-]+)\.js$/)
-  return m ? m[1] : null
-}
-
-/* Drop the service worker's caches and reload once. Shared by the banner
-   and the Settings page so both refresh the same way. */
-export async function refreshApp() {
-  try {
-    if ('serviceWorker' in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations()
-      await Promise.all(regs.map(r => r.update().catch(() => {})))
-    }
-    if ('caches' in window) {
-      const keys = await caches.keys()
-      await Promise.all(keys.map(k => caches.delete(k)))
-    }
-  } finally {
-    window.location.reload()
-  }
-}
+/* Re-exported for the Settings page's version card, which runs the same
+   check on demand. */
+export { currentAsset, latestAsset, buildIdOf, refreshApp }
 
 export default function UpdatePrompt() {
-  const [available, setAvailable] = useState(false)
-  const [dismissed, setDismissed] = useState(false)
+  const [latest, setLatest] = useState(null)
+  const [dismissedFor, setDismissedFor] = useState(null)
   const [busy, setBusy] = useState(false)
-  const current = useRef(null)
+  const mine = useRef(null)
 
   useEffect(() => {
-    const mine = currentAsset()
-    current.current = mine
-    if (!mine) return
+    const asset = currentAsset()
+    mine.current = asset
+    // Dev server: the entry is /src/main.jsx, there is nothing to compare.
+    if (!asset) return
+
+    // We are running the build a previous reload was aiming at, so that
+    // reload worked; release the guard for the next deployment.
+    if (readPending() === asset) clearPending()
+
     let cancelled = false
+    let reloading = false
+    let lastKeyAt = 0
+    const onKey = () => { lastKeyAt = Date.now() }
+    window.addEventListener('keydown', onKey, { capture: true, passive: true })
 
     const check = async () => {
-      const latest = await latestAsset()
-      if (!cancelled && latest && latest !== current.current) setAvailable(true)
+      if (cancelled || reloading) return
+      const found = await latestAsset()
+      if (cancelled || !found) return
+      if (found === mine.current) { setLatest(null); return }
+
+      // A new build is live: make sure the newest worker is picked up too.
+      await syncServiceWorker()
+      if (cancelled || reloading) return
+
+      const action = decideUpdateAction({
+        current: mine.current,
+        latest: found,
+        pending: readPending(),
+        visible: document.visibilityState === 'visible',
+        typing: isTypingInto(document.activeElement, { lastKeyAt }),
+      })
+      if (action === 'none') return
+      setLatest(found)
+      if (action !== 'reload') return   // hold / banner: wait for the user or the next focus
+
+      reloading = true
+      markPending(found)
+      await refreshApp(found)
     }
 
     check()
-    const timer = window.setInterval(check, 5 * 60 * 1000)
+    const timer = window.setInterval(check, CHECK_INTERVAL_MS)
     const onVisible = () => { if (document.visibilityState === 'visible') check() }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', check)
     return () => {
       cancelled = true
       window.clearInterval(timer)
+      window.removeEventListener('keydown', onKey, { capture: true })
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', check)
     }
@@ -81,10 +79,11 @@ export default function UpdatePrompt() {
 
   async function refresh() {
     setBusy(true)
-    await refreshApp()
+    if (latest) markPending(latest)
+    await refreshApp(latest)
   }
 
-  if (!available || dismissed) return null
+  if (!latest || dismissedFor === latest) return null
 
   return (
     <div className="app-update" role="status" aria-live="polite">
@@ -93,7 +92,7 @@ export default function UpdatePrompt() {
       <button type="button" className="app-update__btn" onClick={refresh} disabled={busy}>
         {busy ? '刷新中…' : 'Refresh'}
       </button>
-      <button type="button" className="app-update__close" aria-label="Later" onClick={() => setDismissed(true)}>
+      <button type="button" className="app-update__close" aria-label="Later" onClick={() => setDismissedFor(latest)}>
         <i className="fas fa-xmark" aria-hidden="true" />
       </button>
     </div>
