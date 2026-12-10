@@ -4,6 +4,17 @@ import { useI18n } from '../i18n'
 import { EMPTY_REPEAT, ISO_WEEKDAYS, MAX_DAYS, isoWeekday, readRepeat } from '../lib/memoRepeat'
 import { localISO } from '../lib/memoGroups'
 
+// Module-scope so re-renders (typing in the N box) do not remount the radio
+// row and drop focus.
+function Option({ id, choice, setChoice, children }) {
+  return (
+    <label className={`hm-repeat__opt ${choice === id ? 'is-on' : ''}`}>
+      <input type="radio" name="hm-repeat" value={id} checked={choice === id} onChange={() => setChoice(id)} />
+      <span>{children}</span>
+    </label>
+  )
+}
+
 /**
  * Repeat picker for a memo, Apple-Calendar style: does not repeat / every
  * day / every N days / weekly on chosen weekdays. The only place a repeat
@@ -39,12 +50,7 @@ export default function RepeatModal({ value, dueDate, onSave, onClose }) {
   }
   const onKeyDown = (e) => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); save() } }
 
-  const Option = ({ id, children }) => (
-    <label className={`hm-repeat__opt ${choice === id ? 'is-on' : ''}`}>
-      <input type="radio" name="hm-repeat" value={id} checked={choice === id} onChange={() => setChoice(id)} />
-      <span>{children}</span>
-    </label>
-  )
+  const opt = { choice, setChoice }
 
   return (
     <Modal onClose={onClose} title={t('memo.repeat.title')} scrollable={false} className="hm-repeat-modal">
@@ -55,9 +61,9 @@ export default function RepeatModal({ value, dueDate, onSave, onClose }) {
             <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
           </div>
           <div className="modal-body hm-repeat">
-            <Option id="none">{t('memo.repeat.none')}</Option>
-            <Option id="daily">{t('memo.repeat.daily')}</Option>
-            <Option id="everyN">
+            <Option id="none" {...opt}>{t('memo.repeat.none')}</Option>
+            <Option id="daily" {...opt}>{t('memo.repeat.daily')}</Option>
+            <Option id="everyN" {...opt}>
               {t('memo.repeat.everyNDays')}
               {choice === 'everyN' && (
                 <input
@@ -70,7 +76,7 @@ export default function RepeatModal({ value, dueDate, onSave, onClose }) {
                 />
               )}
             </Option>
-            <Option id="weekdays">{t('memo.repeat.weekly')}</Option>
+            <Option id="weekdays" {...opt}>{t('memo.repeat.weekly')}</Option>
             {choice === 'weekdays' && (
               <div className="hm-repeat__days" role="group" aria-label={t('memo.repeat.weekly')}>
                 {ISO_WEEKDAYS.map(d => (

@@ -2124,8 +2124,10 @@ def complete_memo(memo_id: str, username: str) -> tuple:
     A repeating memo that is still active also gets its next occurrence
     inserted in the same transaction: the completed row stays as history and
     a fresh row copies everything but the due date, which advances by the
-    rule (always >= Chicago today). Completing an already-completed row is a
-    no-op that creates nothing, so a double tap never spawns two successors.
+    rule (always >= Chicago today). The status flip is a conditional UPDATE
+    (... WHERE status != 'completed'); the successor is inserted only when
+    that matched one row, so two concurrent or repeated completes of the same
+    memo produce exactly one successor.
     """
     with Session() as s:
         row = s.query(Memo).filter_by(id=memo_id, username=username).first()
@@ -2134,6 +2136,14 @@ def complete_memo(memo_id: str, username: str) -> tuple:
         if row.status == 'completed':
             return True, None
         now = datetime.now(timezone.utc)
+        flipped = (s.query(Memo)
+                    .filter(Memo.id == memo_id, Memo.username == username, Memo.status != 'completed')
+                    .update({'status': 'completed', 'completed_at': now, 'updated_at': now},
+                            synchronize_session=False))
+        if flipped != 1:
+            # Someone else completed it between our read and the update.
+            s.commit()
+            return True, None
         nxt = None
         if row.repeat_kind in ('days', 'weekdays') and row.due_date:
             try:
@@ -2162,9 +2172,6 @@ def complete_memo(memo_id: str, username: str) -> tuple:
                     updated_at=now,
                 )
                 s.add(nxt)
-        row.status       = 'completed'
-        row.completed_at = now
-        row.updated_at   = now
         s.commit()
         return True, (_memo_to_dict(nxt) if nxt is not None else None)
 

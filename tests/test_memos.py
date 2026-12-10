@@ -53,7 +53,9 @@ def client(engine, monkeypatch):
 
 
 def _iso(days):
-    return (date.today() + timedelta(days=days)).isoformat()
+    # Relative to the server's own notion of today (America/Chicago), so these
+    # tests cannot fail on a UTC host between 18:00 and 24:00 Chicago time.
+    return (db._chicago_today() + timedelta(days=days)).isoformat()
 
 
 def _create(client, **payload):
@@ -507,6 +509,47 @@ def test_complete_is_idempotent(client, today):
     second = _complete(client, mid)
     assert second['next_memo'] is None
     assert client.get('/api/memos/?status=active').get_json()['total_count'] == 1
+
+
+def test_complete_twice_at_db_level_creates_one_successor(engine, today):
+    today(date(2026, 12, 10))
+    mid = db.create_memo('a', 'daily', due_date=THU, repeat_kind='days', repeat_interval=1)
+    found1, next1 = db.complete_memo(mid, 'a')
+    found2, next2 = db.complete_memo(mid, 'a')
+    assert found1 and next1 and next1['due_date'] == '2026-12-11'
+    assert found2 and next2 is None
+    rows, total = db.get_memos('a')
+    assert total == 2
+    assert sorted(r['status'] for r in rows) == ['active', 'completed']
+
+
+def test_complete_skips_successor_when_row_flips_underneath(engine, today, monkeypatch):
+    """Another request completes the row between our read and our UPDATE: the
+    conditional UPDATE matches nothing, so no successor is inserted."""
+    from datetime import datetime as real_datetime
+    today(date(2026, 12, 10))
+    mid = db.create_memo('a', 'daily', due_date=THU, repeat_kind='days', repeat_interval=1)
+
+    fired = []
+
+    class Clock:
+        # complete_memo reads `datetime.now()` right after loading the row and
+        # right before the UPDATE; flip the row on a second connection there.
+        # Fires once (column defaults call datetime.now too) and uses raw SQL
+        # so no ORM default re-enters this hook.
+        @staticmethod
+        def now(tz=None):
+            if not fired:
+                fired.append(True)
+                with engine.begin() as conn:
+                    conn.execute(text("UPDATE memos SET status = 'completed' WHERE id = :id"), {'id': mid})
+            return real_datetime.now(tz)
+
+    monkeypatch.setattr(db, 'datetime', Clock)
+    found, nxt = db.complete_memo(mid, 'a')
+    assert found and nxt is None
+    assert db.get_memos('a')[1] == 1
+    assert db.get_memo_by_id(mid, 'a')['status'] == 'completed'
 
 
 def test_uncomplete_keeps_the_generated_next_row(client, today):
