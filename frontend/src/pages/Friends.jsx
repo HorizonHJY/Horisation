@@ -1298,6 +1298,10 @@ export default function Friends() {
     const apply = () => {
       const kbh = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
       document.documentElement.style.setProperty('--kbh', `${kbh}px`)
+      // The fixed chat pane must follow the *visible* viewport, not 100vh:
+      // iOS 100vh includes the browser chrome, which pushed the composer
+      // below the visible bottom when the keyboard was closed.
+      document.documentElement.style.setProperty('--vvh', `${vv.height}px`)
       if (kbh > 0 && stickToBottom.current && msgsRef.current) {
         msgsRef.current.scrollTop = msgsRef.current.scrollHeight
       }
@@ -1315,6 +1319,7 @@ export default function Friends() {
       vv.removeEventListener('resize', apply)
       vv.removeEventListener('scroll', apply)
       document.documentElement.style.removeProperty('--kbh')
+      document.documentElement.style.removeProperty('--vvh')
     }
   }, [])
 
