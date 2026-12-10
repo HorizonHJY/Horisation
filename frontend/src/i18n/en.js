@@ -306,6 +306,7 @@ const en = {
     "card": {
       "reservedForYou": "Reserved for you",
       "youReservedFor": "You reserved this for @{name}",
+      "youReserved": "You reserved this item",
       "openListing": "Open listing →",
       "interestedIn": "Interested in",
       "openFull": "Tap to open full size",

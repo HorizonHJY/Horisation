@@ -31,7 +31,8 @@ function reservedLabel(t, listing, currentUser) {
   const who = listing?.reserved_for
   if (!who) return enumLabel(t, 'status', 'reserved')
   if (who === currentUser) return t('market.card.reservedForYou')
-  return t('market.card.reservedFor', { name: who })
+  // Never render the buyer's account name; use the neutral reserved label.
+  return enumLabel(t, 'status', 'reserved')
 }
 
 const EMPTY_FORM = {

@@ -305,6 +305,7 @@ const zh = {
     "card": {
       "reservedForYou": "为你预留",
       "youReservedFor": "你为 @{name} 预留了这件",
+      "youReserved": "你已为买家预留这件",
       "openListing": "打开商品 →",
       "interestedIn": "感兴趣",
       "openFull": "点击查看原图",

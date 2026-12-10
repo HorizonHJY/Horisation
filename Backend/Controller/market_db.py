@@ -3760,11 +3760,11 @@ def get_pending_deals_for(username: str) -> list[dict]:
             out.append({
                 **_deal_to_dict(d),
                 'other':         other,
-                'other_display': (other_user.display_name if other_user else other) or other,
+                'other_display': (other_user.display_name or '') if other_user else None,
                 'other_avatar':  other_user.avatar_url if other_user else None,
                 'counterpart':   {
                     'username':     other,
-                    'display_name': (other_user.display_name if other_user else other) or other,
+                    'display_name': (other_user.display_name or '') if other_user else None,
                     'avatar_url':   other_user.avatar_url if other_user else None,
                 },
                 'my_role':       'seller' if d.seller == username else 'buyer',
@@ -4163,7 +4163,7 @@ def get_meetups_for_user(username: str, limit: int = 200) -> list[dict]:
         u = people.get(other)
         d['listing_title'] = title or ''
         d['other_user']    = other
-        d['other_display'] = (u.display_name or other) if u else other
+        d['other_display'] = (u.display_name or '') if u else None
         d['other_avatar']  = u.avatar_url if u else None
         out.append(d)
     out.sort(key=lambda d: d['status'] != 'pending')   # stable: keeps at-desc inside each group

@@ -386,7 +386,7 @@ class MeetupLifecycleTest(unittest.TestCase):
         header must show the real person: display name + avatar come with
         the row, `other_user` stays the bare username (the room key)."""
         db.db_update_user('seller', display_name='Horizon 🌅', avatar_url='/avatars/seller.png')
-        db.db_update_user('buyer', display_name='')              # falls back to the username
+        db.db_update_user('buyer', display_name='')              # no display name → blank, never the username
         acc = self.accepted(_utc(3))
         other = self.propose('seller', _utc(4), buyer='stranger').get_json()['meetup']['id']
 
@@ -397,7 +397,7 @@ class MeetupLifecycleTest(unittest.TestCase):
 
         seller_rows = {r['id']: r for r in self.mine('seller')}
         self.assertEqual(seller_rows[acc]['other_user'], 'buyer')
-        self.assertEqual(seller_rows[acc]['other_display'], 'buyer', 'empty display name falls back to the username')
+        self.assertEqual(seller_rows[acc]['other_display'], '', 'an empty display name must never fall back to the account name')
         self.assertIsNone(seller_rows[acc]['other_avatar'])
         self.assertEqual(seller_rows[other]['other_user'], 'stranger')
         self.assertEqual(seller_rows[other]['other_display'], 'Stranger')
