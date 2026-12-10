@@ -138,7 +138,7 @@ export default function Undercover() {
           <div className="uc-foot">
             {isHost
               ? <button className="uc-btn uc-btn--primary" onClick={start} disabled={!enough}>
-                  {enough ? t('games.undercover.start') : t('games.undercover.needMore', { n: room.min_players - room.players.length })}
+                  {enough ? t('games.undercover.start') : t('games.undercover.needMore', { n: room.min_players - room.players.length, count: room.min_players - room.players.length })}
                 </button>
               : <p className="uc-wait">{t('games.undercover.waitingHost')}</p>}
           </div>
