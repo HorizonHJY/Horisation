@@ -1271,28 +1271,6 @@ export default function Friends() {
     pendingTimers.current.clear()
   }, [])
 
-  // iOS Safari scrolls the document to reveal the focused composer. The chat
-  // already fills the viewport, so that scroll is a second lift. Pin the
-  // document at 0 while a conversation is open; .fr-msgs scrolls internally.
-  useEffect(() => {
-    if (!activeChat) return
-    const vv = window.visualViewport
-    const pin = () => {
-      if (window.scrollY !== 0 || (vv?.offsetTop || 0) !== 0) {
-        window.scrollTo(0, 0)
-      }
-    }
-    pin()
-    window.addEventListener('scroll', pin, { passive: true })
-    vv?.addEventListener('scroll', pin)
-    vv?.addEventListener('resize', pin)
-    return () => {
-      window.removeEventListener('scroll', pin)
-      vv?.removeEventListener('scroll', pin)
-      vv?.removeEventListener('resize', pin)
-    }
-  }, [activeChat])
-
   const emitChat = (chat, content, clientId) => {
     // A failed emit (socket not connected) leaves the pending bubble
     // without an echo — the watchdog flips it to failed after the timeout.

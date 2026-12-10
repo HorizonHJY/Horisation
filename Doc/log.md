@@ -1,5 +1,14 @@
 # Horisation — Development Log
 
+## 2026-12-10 — 预约历史打开聊天显示账号 ID + 撤掉 1.0.33 的 document 滚动钉住
+
+- **现象**：Market → 预约时间 → 历史记录里点「打开聊天」，聊天顶栏显示的是一串像账号 ID 的名字、没有头像，看起来像进了一个陌生人的房间。
+- **根因**：数据没问题——线上 `market_meetups.seller/buyer` 存的就是用户名（horizon、zwy 等），房间也是对的。问题在 `MarketMeetups.jsx` 的 `openChat` 自己拼了一个合成对象 `{ username, display_name: username, avatar_url: null }` 传给 Friends：用户名被当成了显示名、头像写死 null。Friends 的自动打开路径直接把这个对象 `setActiveChat`，顶栏渲染 `activeChat.display_name` / `activeChat.avatar_url`，于是正确的房间顶着一个光秃秃的账号名。`/api/market/meetups/mine` 的每行只带 `other_user`（用户名），前端没有显示名可用。
+- **改法**：后端 `get_meetups_for_user` 在同一个 session 里把所有对方用户名收成集合、一次 `User.username.in_(...)` 查出来（批量，无 N+1），每行新增 `other_display`（空显示名回退到用户名）和 `other_avatar`，`other_user` 仍是用户名（它是房间 key，不能动）。前端 `openChat` 改为传 `username: m.other_user`、`display_name: m.other_display || m.other_user`、`avatar_url: m.other_avatar || null`。Friends 的自动打开路径未改：仍按 `username` 读 `/api/friends/<username>/history`，打开的是原来那间房，不会新建用户或房间。
+- **撤回 1.0.33**：`Friends.jsx` 里对话打开时监听 window / visualViewport 的 scroll、resize 并强制 `scrollTo(0,0)` 的 effect 整段删除。Horizon 判断这不是正确的修法；其他布局与 CSS 未动。
+- **测试**：`tests/test_meetup_lifecycle.py` 原 agenda 测试的字段清单加入 `other_display`/`other_avatar`；新增 `test_agenda_rows_carry_the_other_party_display_and_avatar`——买家视角对方是 seller，`other_display` = 设置的显示名、`other_avatar` = 设置的头像；卖家视角 buyer 显示名清空后回退到用户名、头像为 None，stranger 用默认显示名；并断言两个不同对手方只开一次 `Session`（用户查询与预约查询共用一个 session）。后端 `pytest tests -q` 344 项通过（基线 343 + 1）；前端 `npm test` 83 通过 / 0 失败，`npm run build` 通过。
+- **P2 记录**：预约行里 `with: {name}`、改期/取消确认框仍显示 `other_user`（用户名），可以顺手换成 `other_display`，本次按范围只改了打开聊天的目标；首轮 `pytest` 曾在 `test_auth` / `test_bazi` 收集阶段报一次 sqlite `OperationalError`（随后两次全量运行均通过，基线也通过），疑似与并行运行的进程争用磁盘用户库有关，未复现。未改 `release.json`。
+
 ## 2026-12-10 — 备忘录：截止时间（时分）
 
 - **后端**：`Memo` 新增可空列 `due_time VARCHAR(5)`（`HH:MM`），`due_date` 仍是 `YYYY-MM-DD` 字符串不动——today / tomorrow / week / planned 视图照旧拿它与日期字符串比较，所以带时间的备忘不会从「今天」里掉出来。新增 `_migrate_memo_due_time()`（`init_db` 里调）：`BEGIN IMMEDIATE` + `PRAGMA table_info(memos)`，缺列才 `ALTER TABLE ADD COLUMN`，表不存在或列已在都是 no-op。`memos_controller` 的 POST / PUT 接受可选 `due_time`：`null` / `''` 清空（存 NULL），否则必须正好是 24 小时制 `HH:MM`（00:00–23:59），其他形状（`24:00`、`9:30`、`15:30:00`、数字…）返 400 `BAD_DUE_TIME`；PUT 不带 `due_time` 键则不动原值。memo dict 多一个 `due_time` 字段。列表排序由 `due_date, created_at desc` 改为 `due_date, due_time(nulls last), created_at desc`，同一天内按时间排、没时间的在后；视图过滤条件一字未改。

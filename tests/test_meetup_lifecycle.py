@@ -369,7 +369,8 @@ class MeetupLifecycleTest(unittest.TestCase):
         self.assertEqual(by_id[canc]['status'], 'cancelled')
         self.assertEqual(by_id[acc]['status'], 'superseded')
         self.assertNotIn('notified_at', by_id[acc])
-        for key in ('id', 'listing_id', 'listing_title', 'seller', 'buyer', 'other_user', 'proposed_by', 'at', 'status', 'created_at'):
+        for key in ('id', 'listing_id', 'listing_title', 'seller', 'buyer', 'other_user', 'other_display', 'other_avatar',
+                    'proposed_by', 'at', 'status', 'created_at'):
             self.assertIn(key, by_id[pend])
 
         # The seller sees the stranger's row too, and the other party flips.
@@ -379,6 +380,33 @@ class MeetupLifecycleTest(unittest.TestCase):
         self.assertEqual(seller_rows[pend]['other_user'], 'buyer')
         # The stranger sees exactly one.
         self.assertEqual([r['id'] for r in self.mine('stranger')], [other])
+
+    def test_agenda_rows_carry_the_other_party_display_and_avatar(self):
+        """Market → 预约时间 → chat opens the room keyed by username, but the
+        header must show the real person: display name + avatar come with
+        the row, `other_user` stays the bare username (the room key)."""
+        db.db_update_user('seller', display_name='Horizon 🌅', avatar_url='/avatars/seller.png')
+        db.db_update_user('buyer', display_name='')              # falls back to the username
+        acc = self.accepted(_utc(3))
+        other = self.propose('seller', _utc(4), buyer='stranger').get_json()['meetup']['id']
+
+        buyer_rows = {r['id']: r for r in self.mine('buyer')}
+        self.assertEqual(buyer_rows[acc]['other_user'], 'seller')
+        self.assertEqual(buyer_rows[acc]['other_display'], 'Horizon 🌅')
+        self.assertEqual(buyer_rows[acc]['other_avatar'], '/avatars/seller.png')
+
+        seller_rows = {r['id']: r for r in self.mine('seller')}
+        self.assertEqual(seller_rows[acc]['other_user'], 'buyer')
+        self.assertEqual(seller_rows[acc]['other_display'], 'buyer', 'empty display name falls back to the username')
+        self.assertIsNone(seller_rows[acc]['other_avatar'])
+        self.assertEqual(seller_rows[other]['other_user'], 'stranger')
+        self.assertEqual(seller_rows[other]['other_display'], 'Stranger')
+        self.assertIsNone(seller_rows[other]['other_avatar'])
+
+        # Two rows with two different counterparts: one user lookup, not one per row.
+        with patch.object(db, 'Session', wraps=self.sessions) as sessions:
+            db.get_meetups_for_user('seller')
+        self.assertEqual(sessions.call_count, 1, 'the user lookup must share the meetup query session')
 
 
 if __name__ == '__main__':
