@@ -1,8 +1,8 @@
 {
-  "version": "1.0.32",
-  "display": "1.0.32",
-  "git_sha": "0dcda9a",
-  "released_at": "2026-12-10T15:44:51Z",
-  "summary_zh": "移除聊天页自定义键盘高度和额外 pane/composer 间距，回到普通文档流，让 iOS 原生处理键盘。",
-  "summary_en": "Remove the custom chat keyboard sizing and extra pane/composer padding; return to normal document flow and let iOS handle the keyboard."
+  "version": "1.0.33",
+  "display": "1.0.33",
+  "git_sha": "9397d8c",
+  "released_at": "2026-12-10T15:49:00Z",
+  "summary_zh": "聊天打开时把 document 滚动钉在 0，阻止 iOS 聚焦输入框时额外上滚；未新增布局 padding。",
+  "summary_en": "Pin the document at 0 while a chat is open so iOS focus does not scroll the page a second time; no extra layout padding."
 }
