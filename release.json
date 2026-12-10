@@ -1,8 +1,8 @@
 {
-  "version": "1.0.31",
-  "display": "1.0.31",
-  "git_sha": "8b3503f",
-  "released_at": "2026-12-10T13:41:04Z",
-  "summary_zh": "备忘录支持可选截止时间 HH:MM，同日按时间排序；今天/明天等日期视图过滤保持不变。",
-  "summary_en": "Memos now support an optional HH:MM due time, sorted within the same day; Today/Tomorrow date-view filters are unchanged."
+  "version": "1.0.32",
+  "display": "1.0.32",
+  "git_sha": "0dcda9a",
+  "released_at": "2026-12-10T15:44:51Z",
+  "summary_zh": "移除聊天页自定义键盘高度和额外 pane/composer 间距，回到普通文档流，让 iOS 原生处理键盘。",
+  "summary_en": "Remove the custom chat keyboard sizing and extra pane/composer padding; return to normal document flow and let iOS handle the keyboard."
 }
