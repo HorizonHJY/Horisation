@@ -8029,8 +8029,15 @@ button.fr-chip:hover { filter: brightness(.96); }
    removes the white slab above it. `--topbar-h` collapses to the notch so
    the chat header still clears the status bar; desktop is untouched. */
 @media (max-width: 1023px) {
-  body:has(.fr-compose:focus-within) { --topbar-h: env(safe-area-inset-top, 0px); }
-  body:has(.fr-compose:focus-within) .topbar { display: none; }
+  /* The attachment panel is a sibling of the composer, so hold the mode
+     while it is open too; otherwise tapping a menu item flashes the topbar
+     back for one frame. */
+  body:has(.fr-compose:focus-within),
+  body:has(.fr-plus-wrap.is-open) { --topbar-h: env(safe-area-inset-top, 0px); }
+  body:has(.fr-compose:focus-within) .topbar,
+  body:has(.fr-plus-wrap.is-open) .topbar { display: none; }
   body:has(.fr-compose:focus-within) .sidebar,
-  body:has(.fr-compose:focus-within) .sidebar-overlay { display: none; }
+  body:has(.fr-compose:focus-within) .sidebar-overlay,
+  body:has(.fr-plus-wrap.is-open) .sidebar,
+  body:has(.fr-plus-wrap.is-open) .sidebar-overlay { display: none; }
 }
