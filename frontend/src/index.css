@@ -7581,17 +7581,16 @@ button.fr-chip:hover { filter: brightness(.96); }
    One plus button opens a grid of attachment actions instead of a row of
    separate icon buttons. Keeps the composer quiet on phones.
 
-   The panel sits below the composer in normal flow, as the last child of
-   the pane. The pane's height is fixed, so growing the panel shrinks the
-   message column and the composer rides up together with the panel — the
-   whole bottom block lifts, the way WeChat does it — instead of the composer
-   staying pinned while something unfolds above it. The wrapper animates its
-   single grid row from 0fr to 1fr — an auto-height transition without
-   measuring — and clips the panel while it is short; the content is pinned
-   to the wrapper's top edge, so it slides up with the composer rather than
-   being uncovered from below. The grid item (__in) carries no padding or
-   border of its own: a 0fr track cannot squeeze those away, so with
-   .fr-plus-menu as the item the closed wrapper stayed 25px tall. */
+   The panel is the composer's previous sibling in normal flow. The pane's
+   height is fixed, so growing the panel shrinks the message column and the
+   composer stays pinned at the bottom — the actions come out of the + button
+   upward instead of shoving the input up the screen. The wrapper animates
+   its single grid row from 0fr to 1fr — an auto-height transition without
+   measuring — and clips the panel while it is short; the content is
+   bottom-aligned in the wrapper and lifts 10px on open, so the reveal starts
+   at the composer edge. The grid item (__in) carries no padding or border of
+   its own: a 0fr track cannot squeeze those away, so with .fr-plus-menu as
+   the item the closed wrapper stayed 25px tall. */
 .fr-plus-wrap {
   flex: 0 0 auto;
   display: grid;
