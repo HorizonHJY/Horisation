@@ -1,3 +1,10 @@
+## 2026-12-10 — 1.0.35 首页货架轮换 + 全站只用显示名
+
+- **货架轮换**（`market_db.pick_rail_items`，不改 schema/路由/响应）：`recent_ids` 拆成 `recent_hot_ids` / `recent_fresh_ids`，各自只看本槽位近三天曝光；hot 排序加 `days_on_rail // 3` 降权；fresh 先取「14 天内新品且三天内没上过 fresh」，取不到再取最后一次 fresh 最早（从未上过优先）。19 件商品、7 天模拟：hot 无相邻重复，fresh 从连续 7 天同一件变为三天内不重复。新增 `tests/test_market_rail.py` 11 项。
+- **显示名审计**：按「任何可见处不得出现账号名」逐面检查。`MarketMeetups.jsx` 5 处、`Market.jsx` 预约/待评价/卖家弹窗/买家选择、`ReviewComposer`、`MarketRail`、`MarketWanted`、`Fx`、`Sublets`、`Profile` 访问名单、`MemberChips`、`Feedback` aria、`TravelPlanner` 好友选择器，全部改为 `display_name || t('common.member')`；`reserved_for` 标签改为中性的「已预留」，不再拼 `@名字`；`youReservedFor` 改为不点名的 `youReserved`。后端 `seller_display` / `owner_display` / `buyer_display` 不再回退用户名，用户行缺失或昵称为空时返回 `''`/`null`；`Wanted` 新增 `buyer_display`/`buyer_avatar`（一次 IN 查询）。username 只保留为路由、房间键、内部比较和头像请求参数。
+- **评审**：Sonnet 首轮 BLOCK（待评价行、评价表单仍回退 username），修复后 PASS WITH P2；另两条 P2 已按评审给出的写法修掉（`PersonChip` 走 i18n；`TravelPlanner` 去重键仍用唯一值，仅显示用中性标签）。管理后台 `AdminUsers` 仍显示账号名，属管理操作所需，作为明确边界保留。
+- **验证**：后端 359 passed + 97 subtests；前端 83/0；`npm run build` 通过。部署 run `48593103238` success，Backend Tests `48593103192` success；`/api/version` = **1.0.35 / 21eacd7**，history 35 条。页面 390/1440 未做登录态截图（`/market` 未登录跳登录页），仅由测试与代码审计覆盖。
+
 # Horisation — Development Log
 
 ## 2026-12-10 — 预约历史打开聊天显示账号 ID + 撤掉 1.0.33 的 document 滚动钉住
