@@ -219,16 +219,47 @@ CHROME_PATH=/absolute/path/to/chromium \
 node tests/chat-keyboard-check.mjs
 ```
 
-Headless Chromium has no on-screen keyboard, so the keyboard is simulated
-the way Friends.jsx publishes it (`--kbh: 300px` on `<html>`) and the iOS
-"reveal the focused input" scroll with `window.scrollTo(0, 200)` plus a real
-`focus()` on the composer and the photo file input. 390 light/dark (34px
-bottom inset through CDP): the open pane is `position: fixed` at
-`top: var(--topbar-h)`, the body is locked (`useScrollLock`), `scrollY`
-stays 0 and the back arrow does not move with the keyboard down or up; with
-the keyboard up the pane is 484px tall (844 − 60 − 300), the composer ends
-8px above the keyboard line, messages scroll internally, the '+' panel and
-the new-message pill stay inside the visible band; keyboard down restores
-60–844; closing the chat releases the lock. 1440: pane `relative`, body not
-locked, composer bottom 888 and panel 91px as before; resizing across the
-breakpoint with a chat open engages and releases the lock.
+One number sizes the phone chat pane: `visualViewport.height`, published by
+Friends.jsx as `--vvh` (pane height = `--vvh` − topbar). Headless Chromium
+has no on-screen keyboard, so the keyboard is simulated at the source: an
+init script overrides `VisualViewport.prototype.height` / `offsetTop` /
+`scale` and the check dispatches a real `resize` / `scroll` event on
+`window.visualViewport`, so the Friends.jsx listener publishes `--vvh`
+itself. The iOS "reveal the focused input" scroll is simulated with
+`window.scrollTo(0, 200)`, a real `focus()` on the composer and the photo
+file input, and a 100px visual-viewport pan. 390 light/dark (34px bottom
+inset through CDP): `--vvh` is 844px, no `--kbh` exists, the open pane is
+`position: fixed` at `top: var(--topbar-h)`, the body is locked
+(`useScrollLock`), `scrollY` stays 0 and the topbar / back arrow / header
+avatar do not move with the keyboard down or up; with the keyboard up
+(height 544) the pane is 484px tall (544 − 60), the composer ends on the
+keyboard line with its input 8px above it, messages scroll internally, a
+pan triggers exactly one `scrollTo(0, 0)` and a pinch-zoomed pan none, the
+'+' panel and the new-message pill stay inside the visible band; keyboard
+down restores 60–844; closing the chat releases the lock. 1440: pane
+`relative`, body not locked, composer bottom 888 and panel 91px as before,
+and a 600px `--vvh` leaves the desktop pane height alone; resizing across
+the breakpoint with a chat open engages and releases the lock.
+
+# Loading overlay centring check
+
+Main Vite server (`npm run dev -- --host 127.0.0.1 --port 5181`), fixture
+`tests/loading-overlay.html`.
+
+```sh
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs \
+CHROME_PATH=/absolute/path/to/chromium \
+node tests/loading-overlay-center.mjs
+```
+
+The overlay sizes itself from `visualViewport` (inline top/left/width/height;
+`inset: 0` is only the fallback) and pads by the safe-area insets. CDP
+supplies iPhone insets (top 47 / bottom 34) and the same init-script
+override as the keyboard check supplies the visual viewport. 390 light/dark:
+overlay 0–844 and the card centred at (195, 428.5), the centre of the safe
+band; keyboard up (544): overlay 0–544, card centred at y 278.5 and above
+the keyboard; a 100px pan moves the overlay to 100–644; the default
+animation is the three-dot pulse, every dot stays inside the animation box
+across sampled frames, contrast ≥ 4.5, focus / role / aria-live / aria-busy
+unchanged. Reduced motion shows the static dots. 1440: card centred at
+(720, 450) with 24px padding all round.
