@@ -857,11 +857,12 @@ export default function Friends() {
     const vv = window.visualViewport
     if (!vv) return
     const root = document.documentElement
+    const phoneQuery = window.matchMedia('(max-width: 1023.98px)')
     let raf = 0
     const sync = () => {
       raf = 0
-      const phone = window.matchMedia('(max-width: 1023.98px)').matches
-      const open = phone && window.innerHeight - vv.height > 100
+      const zoomed = Math.abs((vv.scale || 1) - 1) > 0.01
+      const open = phoneQuery.matches && !zoomed && window.innerHeight - vv.height > 100
       document.body.classList.toggle('kb-open', open)
       if (open) {
         root.style.setProperty('--vv-top', `${Math.round(vv.offsetTop)}px`)

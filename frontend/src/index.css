@@ -8028,7 +8028,7 @@ button.fr-chip:hover { filter: brightness(.96); }
    keyboard opens. Hiding them gives the conversation the full height and
    removes the white slab above it. `--topbar-h` collapses to the notch so
    the chat header still clears the status bar; desktop is untouched. */
-@media (max-width: 1023px) {
+@media (max-width: 1023.98px) {
   /* The attachment panel is a sibling of the composer, so hold the mode
      while it is open too; otherwise tapping a menu item flashes the topbar
      back for one frame. */
@@ -8052,7 +8052,7 @@ button.fr-chip:hover { filter: brightness(.96); }
     position: fixed; left: 0; right: 0;
     top: var(--vv-top, 0px);
     height: var(--vv-h, 100dvh);
-    z-index: 90;
+    z-index: 100;
   }
   body.kb-open .fr-ph { padding-top: env(safe-area-inset-top, 0px); }
 }
