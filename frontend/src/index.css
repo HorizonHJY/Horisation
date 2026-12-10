@@ -8061,6 +8061,7 @@ button.fr-chip:hover { filter: brightness(.96); }
    back keeps the 350:600 card ratio and the front is the usual card image,
    upright or reversed. */
 .tarot-flip { display: block; perspective: 900px; }
+.tarot-flip:focus-visible { outline: 2px solid #8b5fbf; outline-offset: 3px; }
 .tarot-flip__inner {
   position: relative; display: block; width: 100%; height: 100%;
   transform-style: preserve-3d;

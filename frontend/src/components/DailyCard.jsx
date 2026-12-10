@@ -161,8 +161,9 @@ export default function DailyCard() {
             type="button"
             className={`tarot-flip${revealed ? ' is-revealed' : ''}`}
             onClick={reveal}
-            aria-pressed={revealed}
+            aria-pressed={revealed ? undefined : false}
             aria-label={revealed ? undefined : t('tarot.daily.revealAria')}
+            tabIndex={revealed ? -1 : 0}
             style={{
               flex: '0 0 auto',
               width: 'clamp(76px, 22vw, 108px)',
@@ -178,7 +179,7 @@ export default function DailyCard() {
               <span className="tarot-flip__face tarot-flip__back" aria-hidden="true">
                 <span className="tarot-flip__moon">☾</span>
               </span>
-              <span className="tarot-flip__face tarot-flip__front" aria-hidden={!revealed}>
+              <span className="tarot-flip__face tarot-flip__front" aria-hidden={revealed ? undefined : true}>
                 {card.img && (
                   <img
                     src={`/tarot/${card.img}`}
