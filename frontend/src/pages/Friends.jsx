@@ -1272,29 +1272,19 @@ export default function Friends() {
   }, [])
 
   // Single-pane mode (phone / tablet portrait, the same breakpoint as the
-  // .is-chat rules in index.css). An open chat there is a fixed pane under
-  // the topbar, and the page behind it is locked the way a modal locks it:
-  // iOS Safari scrolls the document to reveal a focused input, which used
-  // to carry the pane, its back arrow and the topbar off the screen. With
-  // the body fixed there is nothing to scroll; closing the chat puts the
-  // Chats list back where it was.
+  // .is-chat rules in index.css). The open chat stays in normal flow and the
+  // pane shrinks by the keyboard height; fixed positioning pushed the
+  // composer to the top on a real iPhone, so it is deliberately not used.
 
-  // One number sizes the phone chat pane: the height of the visible
-  // viewport, published as --vvh and consumed by .fr-shell.is-chat .fr-pane
-  // (height = --vvh - topbar). iOS already takes the on-screen keyboard and
-  // the browser chrome out of visualViewport.height, so nothing else may
-  // subtract the keyboard again: no separate keyboard height, no dvh.
+  // Publish the keyboard height as --kbh; the pane height subtracts it once.
+  // visualViewport.height already excludes the keyboard and browser chrome.
   useEffect(() => {
     const vv = window.visualViewport
     if (!vv) return
-    let lastHeight = vv.height
     const apply = () => {
-      document.documentElement.style.setProperty('--vvh', `${vv.height}px`)
-      // The visible area got shorter (keyboard rose, chrome came back): a
-      // reader who was at the latest message stays there.
-      const shrank = vv.height < lastHeight - 1
-      lastHeight = vv.height
-      if (shrank && stickToBottom.current && msgsRef.current) {
+      const kbh = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
+      document.documentElement.style.setProperty('--kbh', `${kbh}px`)
+      if (kbh > 0 && stickToBottom.current && msgsRef.current) {
         msgsRef.current.scrollTop = msgsRef.current.scrollHeight
       }
     }
@@ -1304,7 +1294,7 @@ export default function Friends() {
     return () => {
       vv.removeEventListener('resize', apply)
       vv.removeEventListener('scroll', apply)
-      document.documentElement.style.removeProperty('--vvh')
+      document.documentElement.style.removeProperty('--kbh')
     }
   }, [])
 
