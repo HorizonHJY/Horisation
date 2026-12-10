@@ -3156,7 +3156,7 @@ button.fr-chip:hover { filter: brightness(.96); }
        the on-screen keyboard on iOS Safari. Do not also use dvh here:
        on iOS 15.4+ dvh can shrink for the keyboard, which would subtract
        the same height twice and open a gap above the keyboard. */
-    height: calc(100vh - var(--topbar-h) - var(--kbh, 0px));
+    height: calc(var(--vvh, 100dvh) - var(--topbar-h));
     min-height: 320px;
     /* The gap above the keyboard is owned by .fr-compose below, not by the
        pane: stacking both left 20px between the input and the keyboard. */
