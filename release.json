@@ -1,8 +1,8 @@
 {
-  "version": "1.0.41",
-  "display": "1.0.41",
-  "git_sha": "2e5f1a6",
-  "released_at": "2026-12-10T20:13:43Z",
-  "summary_zh": "「+」面板改回在输入框上方展开：输入框钉在底部不再上移，消息区变矮，面板从加号向上露出。",
-  "summary_en": "The attachment panel grows above the composer again: the input stays pinned at the bottom, the message column shrinks, and the actions reveal upward from the plus button."
+  "version": "1.0.42",
+  "display": "1.0.42",
+  "git_sha": "43007d9",
+  "released_at": "2026-12-10T21:42:21Z",
+  "summary_zh": "全站中英翻译补齐：新增 en 947 / zh 932 个键，覆盖 Profile、旅行、八字、账单、游戏、宠物、管理后台等页面；修正 Undercover 英文复数键。",
+  "summary_en": "Complete EN/ZH translation coverage: +947 en / +932 zh keys across profile, travel, bazi, bills, games, pets and admin pages; fixes the Undercover English plural lookup."
 }
