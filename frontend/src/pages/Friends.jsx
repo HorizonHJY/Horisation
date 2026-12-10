@@ -859,6 +859,7 @@ export default function Friends() {
     const root = document.documentElement
     const phoneQuery = window.matchMedia('(max-width: 1023.98px)')
     let raf = 0
+    let scrollRaf = 0
     let wasOpen = false
     const sync = () => {
       raf = 0
@@ -875,7 +876,11 @@ export default function Friends() {
         // composer.
         root.style.removeProperty('--vv-top')
         root.style.removeProperty('--vv-h')
-        requestAnimationFrame(() => { if (window.scrollY) window.scrollTo(0, 0) })
+        if (scrollRaf) cancelAnimationFrame(scrollRaf)
+        scrollRaf = requestAnimationFrame(() => {
+          scrollRaf = 0
+          if (window.scrollY && !document.body.classList.contains('kb-open')) window.scrollTo(0, 0)
+        })
       }
       wasOpen = open
     }
@@ -886,6 +891,7 @@ export default function Friends() {
     sync()
     return () => {
       if (raf) cancelAnimationFrame(raf)
+      if (scrollRaf) cancelAnimationFrame(scrollRaf)
       vv.removeEventListener('resize', schedule)
       vv.removeEventListener('scroll', schedule)
       window.removeEventListener('orientationchange', schedule)
