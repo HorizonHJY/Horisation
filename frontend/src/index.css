@@ -7602,20 +7602,23 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fr-plus-wrap__in {
   min-height: 0;
   overflow: hidden;
+  display: grid;
+  align-content: end;
   /* Fills the growing strip while the menu is still fading in, so the pane
-     surface never flashes between the composer and the menu. */
+     surface never flashes between the messages and the composer. */
   background: var(--bg-subtle);
 }
 /* The menu fades in over the slide so the reveal does not start abruptly;
    it is clipped by __in, so it can never overlap the composer. */
 .fr-plus-wrap .fr-plus-menu {
   opacity: 0;
-  transition: opacity 180ms ease-out;
+  transform: translateY(10px);
+  transition: opacity 180ms ease-out, transform 220ms ease-out;
 }
-.fr-plus-wrap.is-open .fr-plus-menu { opacity: 1; }
+.fr-plus-wrap.is-open .fr-plus-menu { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .fr-plus-wrap { transition: none; }
-  .fr-plus-wrap .fr-plus-menu { transition: none; opacity: 1; }
+  .fr-plus-wrap .fr-plus-menu { transition: none; transform: none; opacity: 1; }
 }
 .fr-plus-menu {
   display: grid;

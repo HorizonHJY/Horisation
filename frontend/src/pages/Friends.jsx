@@ -2331,6 +2331,41 @@ export default function Friends() {
                   </button>
                 </div>
               )}
+              {/* The panel sits directly above the composer: growing it shrinks the
+                  message column, so the composer stays pinned at the bottom and
+                  the actions reveal upward out of the + button instead of
+                  shoving the input up the screen. Always mounted so the height
+                  can animate both ways; inert + aria-hidden keep the hidden
+                  buttons out of tab order and AT while it is closed. */}
+              <div className={`fr-plus-wrap${chatMenuOpen ? ' is-open' : ''}`}
+                   aria-hidden={!chatMenuOpen}
+                   inert={chatMenuOpen ? undefined : ''}
+                   onTransitionEnd={onPlusPanelSettled}>
+                <div className="fr-plus-wrap__in">
+                  <div className="fr-plus-menu" role="menu" aria-label={t('friends.pane.moreActions')}>
+                    <button type="button" className="fr-plus-menu__item" role="menuitem"
+                            onClick={() => { setChatMenuOpen(false); chatFileRef.current?.click() }}>
+                      <span className="fr-plus-menu__icon"><i className="fas fa-image" aria-hidden="true" /></span>
+                      <span>{t('friends.pane.photos')}</span>
+                    </button>
+                    <button type="button" className="fr-plus-menu__item" role="menuitem"
+                            onClick={() => { setChatMenuOpen(false); openMeetupPicker() }}>
+                      <span className="fr-plus-menu__icon"><i className="fas fa-calendar-plus" aria-hidden="true" /></span>
+                      <span>{t('friends.pane.meetupAction')}</span>
+                    </button>
+                    <button type="button" className="fr-plus-menu__item" role="menuitem"
+                            onClick={() => { setChatMenuOpen(false); openSharePreview() }}>
+                      <span className="fr-plus-menu__icon"><i className="fas fa-id-card" aria-hidden="true" /></span>
+                      <span>{t('friends.pane.shareContact')}</span>
+                    </button>
+                    <button type="button" className="fr-plus-menu__item" role="menuitem"
+                            onClick={() => { setChatMenuOpen(false); askContact() }}>
+                      <span className="fr-plus-menu__icon"><i className="fas fa-address-card" aria-hidden="true" /></span>
+                      <span>{partnerContactState.card || contactStatusMap[activeChat.username] === 'approved' ? t('friends.pane.theirContact') : t('friends.pane.askContact')}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
               <div className="fr-compose">
                 <input
                   ref={chatFileRef}
@@ -2361,41 +2396,6 @@ export default function Friends() {
                 <button type="button" className="btn btn-primary" onClick={sendMessage} disabled={!chatInput.trim() && !interestDraft}>
                   <i className="fas fa-paper-plane" aria-hidden="true" /><span className="d-none d-sm-inline ms-1">{t('friends.pane.send')}</span>
                 </button>
-              </div>
-              {/* The panel sits below the composer (WeChat-style): growing it
-                  shrinks the message column, so the composer rides up together
-                  with the panel instead of staying pinned while something
-                  unfolds above it. Always mounted so the height can animate
-                  both ways; inert + aria-hidden keep the hidden buttons out of
-                  tab order and AT while it is closed. */}
-              <div className={`fr-plus-wrap${chatMenuOpen ? ' is-open' : ''}`}
-                   aria-hidden={!chatMenuOpen}
-                   inert={chatMenuOpen ? undefined : ''}
-                   onTransitionEnd={onPlusPanelSettled}>
-                <div className="fr-plus-wrap__in">
-                  <div className="fr-plus-menu" role="menu" aria-label={t('friends.pane.moreActions')}>
-                    <button type="button" className="fr-plus-menu__item" role="menuitem"
-                            onClick={() => { setChatMenuOpen(false); chatFileRef.current?.click() }}>
-                      <span className="fr-plus-menu__icon"><i className="fas fa-image" aria-hidden="true" /></span>
-                      <span>{t('friends.pane.photos')}</span>
-                    </button>
-                    <button type="button" className="fr-plus-menu__item" role="menuitem"
-                            onClick={() => { setChatMenuOpen(false); openMeetupPicker() }}>
-                      <span className="fr-plus-menu__icon"><i className="fas fa-calendar-plus" aria-hidden="true" /></span>
-                      <span>{t('friends.pane.meetupAction')}</span>
-                    </button>
-                    <button type="button" className="fr-plus-menu__item" role="menuitem"
-                            onClick={() => { setChatMenuOpen(false); openSharePreview() }}>
-                      <span className="fr-plus-menu__icon"><i className="fas fa-id-card" aria-hidden="true" /></span>
-                      <span>{t('friends.pane.shareContact')}</span>
-                    </button>
-                    <button type="button" className="fr-plus-menu__item" role="menuitem"
-                            onClick={() => { setChatMenuOpen(false); askContact() }}>
-                      <span className="fr-plus-menu__icon"><i className="fas fa-address-card" aria-hidden="true" /></span>
-                      <span>{partnerContactState.card || contactStatusMap[activeChat.username] === 'approved' ? t('friends.pane.theirContact') : t('friends.pane.askContact')}</span>
-                    </button>
-                  </div>
-                </div>
               </div>
             </>
           )}
