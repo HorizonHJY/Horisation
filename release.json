@@ -1,8 +1,8 @@
 {
-  "version": "1.0.28",
-  "display": "1.0.28",
-  "git_sha": "4e0fd93",
-  "released_at": "2026-12-10T03:19:36Z",
-  "summary_zh": "手机聊天键盘只按 visualViewport 计一次；loading 遮罩居中；备忘改为备忘录，支持截止日期，左右布局对齐。",
-  "summary_en": "Count the iPhone keyboard once via visualViewport; center the loading overlay; rename Memo to 备忘录 with a due date and aligned rail/list layout."
+  "version": "1.0.29",
+  "display": "1.0.29",
+  "git_sha": "f645b8d",
+  "released_at": "2026-12-10T03:33:56Z",
+  "summary_zh": "移除聊天页 body scroll lock 和 scrollTo 兜底，fixed 聊天面板不再被页面偏移推上去；保留 visualViewport 高度。",
+  "summary_en": "Remove the chat body scroll lock and scrollTo rescue so the fixed pane is no longer shifted by the page; keep visualViewport height."
 }
