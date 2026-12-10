@@ -4,7 +4,7 @@ import { api } from '../api'
 import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import HandLoader from '../components/HandLoader'
-import Modal, { ConfirmDialog, useScrollLock } from '../components/Modal'
+import Modal, { ConfirmDialog } from '../components/Modal'
 import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
 import { useI18n } from '../i18n'
 import { useAuth, useNotifications } from '../App'
@@ -1278,15 +1278,6 @@ export default function Friends() {
   // to carry the pane, its back arrow and the topbar off the screen. With
   // the body fixed there is nothing to scroll; closing the chat puts the
   // Chats list back where it was.
-  const [singlePane, setSinglePane] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia(SINGLE_PANE).matches)
-  useEffect(() => {
-    const mq = window.matchMedia(SINGLE_PANE)
-    const apply = () => setSinglePane(mq.matches)
-    mq.addEventListener('change', apply)
-    return () => mq.removeEventListener('change', apply)
-  }, [])
-  useScrollLock(!!activeChat && singlePane)
 
   // One number sizes the phone chat pane: the height of the visible
   // viewport, published as --vvh and consumed by .fr-shell.is-chat .fr-pane
@@ -1305,17 +1296,6 @@ export default function Friends() {
       lastHeight = vv.height
       if (shrank && stickToBottom.current && msgsRef.current) {
         msgsRef.current.scrollTop = msgsRef.current.scrollHeight
-      }
-      // Fixed elements are laid out against the layout viewport. Should iOS
-      // pan the visual viewport to reveal the focused input even though the
-      // page behind the pane is locked, the topbar and pane would slide off
-      // the top by that pan while the pane is already sized for the
-      // keyboard — that is the double lift. Snap the pan back so the box we
-      // size is the box the user sees. A pinch-zoomed viewport pans on
-      // purpose and is left alone.
-      if (activeChatRef.current && window.matchMedia(SINGLE_PANE).matches
-          && vv.scale <= 1.01 && (vv.offsetTop > 0 || window.scrollY > 0)) {
-        window.scrollTo(0, 0)
       }
     }
     apply()
