@@ -1,8 +1,8 @@
 {
-  "version": "1.0.30",
-  "display": "1.0.30",
-  "git_sha": "2455972",
-  "released_at": "2026-12-10T04:17:45Z",
-  "summary_zh": "回退聊天页 fixed pane，恢复 1.0.25 的 in-flow 布局；输入框重新可见，键盘高度只减一次，composer 间距 8px。",
-  "summary_en": "Revert the fixed chat pane to the 1.0.25 in-flow layout; the composer is visible again, keyboard height is subtracted once, with an 8px gap."
+  "version": "1.0.31",
+  "display": "1.0.31",
+  "git_sha": "8b3503f",
+  "released_at": "2026-12-10T13:41:04Z",
+  "summary_zh": "备忘录支持可选截止时间 HH:MM，同日按时间排序；今天/明天等日期视图过滤保持不变。",
+  "summary_en": "Memos now support an optional HH:MM due time, sorted within the same day; Today/Tomorrow date-view filters are unchanged."
 }
