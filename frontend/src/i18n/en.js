@@ -46,7 +46,8 @@ const en = {
   },
   "memo": {
     "views": "Memo views",
-    "due": "Due date"
+    "due": "Due date",
+    "dueTime": "Due time"
   },
   "auth": {
     "register": "Register",

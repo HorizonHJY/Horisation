@@ -7470,6 +7470,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .hm-add__sel { min-height: 38px; border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px 6px; background: var(--bg-surface); color: var(--text-primary); font: inherit; }
 .hm-add__sel:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
 .hm-add__due { min-width: 132px; }
+.hm-add__time { min-width: 96px; }
 
 .hm-list { list-style: none; margin: 0; padding: 0; }
 .hm-task { grid-template-columns: var(--hm-mark) minmax(0, 1fr) auto auto; }
@@ -7501,6 +7502,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .hm-task__edit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .hm-task__edit-meta .form-select { width: auto; min-width: 96px; }
 .hm-task__edit-due { width: 140px; }
+.hm-task__edit-time { width: 104px; }
 
 .hm-empty { text-align: center; padding: 48px 0; color: var(--text-muted); }
 .hm-empty i { font-size: 2rem; opacity: .3; display: block; margin-bottom: 8px; }
@@ -7522,12 +7524,12 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 @media (max-width: 600px) {
   /* Phone: the text input keeps the whole first line; type + priority share
-     the second, the due date the third — all starting under the text input,
-     none narrower than half the column. */
+     the second, due date + due time the third — all starting under the text
+     input, none narrower than half the column. */
   .hm-add { grid-template-columns: var(--hm-mark) minmax(0, 1fr); }
   .hm-add__meta { grid-column: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .hm-add__sel { min-width: 0; width: 100%; }
-  .hm-add__due { grid-column: 1 / -1; }
+  .hm-task__edit-due, .hm-task__edit-time { flex: 1 1 120px; width: auto; }
   /* Task: the text gets the full column; the due date drops under it so a
      long title is not squeezed between the check and the actions. */
   .hm-task { grid-template-columns: var(--hm-mark) minmax(0, 1fr) auto; }

@@ -47,7 +47,8 @@ const zh = {
   },
   "memo": {
     "views": "备忘录视图",
-    "due": "截止日期"
+    "due": "截止日期",
+    "dueTime": "截止时间"
   },
   "auth": {
     "register": "注册",
