@@ -1271,33 +1271,6 @@ export default function Friends() {
     pendingTimers.current.clear()
   }, [])
 
-  // Single-pane mode (phone / tablet portrait, the same breakpoint as the
-  // .is-chat rules in index.css). The open chat stays in normal flow and the
-  // pane shrinks by the keyboard height; fixed positioning pushed the
-  // composer to the top on a real iPhone, so it is deliberately not used.
-
-  // Publish the keyboard height as --kbh; the pane height subtracts it once.
-  // visualViewport.height already excludes the keyboard and browser chrome.
-  useEffect(() => {
-    const vv = window.visualViewport
-    if (!vv) return
-    const apply = () => {
-      const kbh = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
-      document.documentElement.style.setProperty('--kbh', `${kbh}px`)
-      if (kbh > 0 && stickToBottom.current && msgsRef.current) {
-        msgsRef.current.scrollTop = msgsRef.current.scrollHeight
-      }
-    }
-    apply()
-    vv.addEventListener('resize', apply)
-    vv.addEventListener('scroll', apply)
-    return () => {
-      vv.removeEventListener('resize', apply)
-      vv.removeEventListener('scroll', apply)
-      document.documentElement.style.removeProperty('--kbh')
-    }
-  }, [])
-
   const emitChat = (chat, content, clientId) => {
     // A failed emit (socket not connected) leaves the pending bubble
     // without an echo — the watchdog flips it to failed after the timeout.
