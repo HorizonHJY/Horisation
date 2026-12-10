@@ -160,8 +160,14 @@ export default function MarketMeetups({ user, showToast }) {
   }
 
   const openChat = (m) => {
-    const username = m.other_user
-    navigate('/friends', { state: { openChat: { username, display_name: username, avatar_url: null } } })
+    // Friends keys the room by `username` and renders the header from
+    // `display_name` / `avatar_url`; the agenda rows carry the real ones so
+    // the header never falls back to the bare account id.
+    navigate('/friends', { state: { openChat: {
+      username:     m.other_user,
+      display_name: m.other_display || m.other_user,
+      avatar_url:   m.other_avatar || null,
+    } } })
   }
 
   const respond = async (m, action) => {

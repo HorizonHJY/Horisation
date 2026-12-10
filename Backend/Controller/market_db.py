@@ -4122,9 +4122,11 @@ def delete_history_meetups(ids: list[str], username: str) -> dict:
 def get_meetups_for_user(username: str, limit: int = 200) -> list[dict]:
     """Every meetup where `username` is seller or buyer, for the Market agenda.
 
-    Each row carries `listing_title` and `other_user` so the page needs no
-    second request. Order: pending first, then by time, newest first; the
-    page regroups into Upcoming / Pending / History itself.
+    Each row carries `listing_title` and `other_user` (the other party's
+    username, which is the chat room key) plus `other_display` /
+    `other_avatar` so the page can open the right room with the right header
+    and needs no second request. Order: pending first, then by time, newest
+    first; the page regroups into Upcoming / Pending / History itself.
     """
     with Session() as s:
         rows = (
@@ -4134,12 +4136,18 @@ def get_meetups_for_user(username: str, limit: int = 200) -> list[dict]:
              .order_by(MarketMeetup.at.desc())
              .limit(limit).all()
         )
+        others = {m.buyer if m.seller == username else m.seller for m, _t in rows}
+        people = {u.username: u for u in s.query(User).filter(User.username.in_(others)).all()} if others else {}
     out = []
     for m, title in rows:
         d = _meetup_to_dict(m)
         d.pop('notified_at', None)
+        other = m.buyer if m.seller == username else m.seller
+        u = people.get(other)
         d['listing_title'] = title or ''
-        d['other_user']    = m.buyer if m.seller == username else m.seller
+        d['other_user']    = other
+        d['other_display'] = (u.display_name or other) if u else other
+        d['other_avatar']  = u.avatar_url if u else None
         out.append(d)
     out.sort(key=lambda d: d['status'] != 'pending')   # stable: keeps at-desc inside each group
     return out
