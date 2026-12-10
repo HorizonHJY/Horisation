@@ -1,8 +1,8 @@
 {
-  "version": "1.0.40",
-  "display": "1.0.40",
-  "git_sha": "d565b20",
-  "released_at": "2026-12-10T19:47:45Z",
-  "summary_zh": "每日塔罗改成先扣牌：用户点击卡面或「翻开」后才显示牌名、正逆位和解读；当天翻开后保持，次日重新扣下。",
-  "summary_en": "The daily tarot card now starts face down and shows its name, orientation and reading only after a tap on the card or the Turn over button; the reveal is remembered for the day and resets tomorrow."
+  "version": "1.0.41",
+  "display": "1.0.41",
+  "git_sha": "2e5f1a6",
+  "released_at": "2026-12-10T20:13:43Z",
+  "summary_zh": "「+」面板改回在输入框上方展开：输入框钉在底部不再上移，消息区变矮，面板从加号向上露出。",
+  "summary_en": "The attachment panel grows above the composer again: the input stays pinned at the bottom, the message column shrinks, and the actions reveal upward from the plus button."
 }
