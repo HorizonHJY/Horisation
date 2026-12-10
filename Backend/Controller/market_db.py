@@ -916,7 +916,7 @@ def _listing_to_dict(listing: Listing, seller_user: 'User | None' = None) -> dic
     return {
         'id':               listing.id,
         'seller_username':  listing.seller_username,
-        'seller_display':   (seller_user.display_name or listing.seller_username) if seller_user else listing.seller_username,
+        'seller_display':   ((seller_user.display_name or '') if seller_user else None),
         'seller_avatar':    seller_user.avatar_url if seller_user else None,
         'title':            listing.title,
         'condition':        getattr(listing, 'condition', None) or 'new',
@@ -3165,10 +3165,26 @@ def create_wanted(buyer: str, title: str, description: str, category: str,
         s.add(w); s.commit(); return w.id
 
 
+def _wanted_dicts_with_buyer(s, rows):
+    """Attach the buyer's display name and avatar to each wanted dict in one
+    query. `buyer` stays the username (route key); it is never the label."""
+    names = {w.buyer_username for w in rows}
+    users = ({u.username: u for u in s.query(User).filter(User.username.in_(names)).all()}
+             if names else {})
+    out = []
+    for w in rows:
+        d = _wanted_to_dict(w)
+        u = users.get(w.buyer_username)
+        d['buyer_display'] = (u.display_name or '') if u else None
+        d['buyer_avatar'] = u.avatar_url if u else None
+        out.append(d)
+    return out
+
+
 def get_wanted(wanted_id: str) -> Optional[dict]:
     with Session() as s:
         w = s.query(WantedListing).filter_by(id=wanted_id).first()
-        return _wanted_to_dict(w) if w else None
+        return _wanted_dicts_with_buyer(s, [w])[0] if w else None
 
 
 def _wanted_visible(s, now: datetime):
@@ -3186,7 +3202,7 @@ def list_wanted(category: str = None) -> list[dict]:
         if category:
             q = q.filter(WantedListing.category == category)
         rows = q.order_by(WantedListing.created_at.desc()).all()
-        return [_wanted_to_dict(w) for w in rows]
+        return _wanted_dicts_with_buyer(s, rows)
 
 
 def list_my_wanted(buyer: str) -> list[dict]:
@@ -3195,7 +3211,7 @@ def list_my_wanted(buyer: str) -> list[dict]:
         rows = (s.query(WantedListing)
                  .filter_by(buyer_username=buyer)
                  .order_by(WantedListing.created_at.desc()).all())
-        return [_wanted_to_dict(w) for w in rows]
+        return _wanted_dicts_with_buyer(s, rows)
 
 
 def update_wanted(wanted_id: str, buyer: str, **fields) -> bool:
@@ -3308,7 +3324,7 @@ def _sublet_to_dict(row: Sublet, owner_user: 'User | None' = None) -> dict:
     return {
         'id':              row.id,
         'owner_username':  row.owner_username,
-        'owner_display':   (owner_user.display_name or row.owner_username) if owner_user else row.owner_username,
+        'owner_display':   ((owner_user.display_name or '') if owner_user else None),
         'owner_avatar':    owner_user.avatar_url if owner_user else None,
         'listing_type':    listing_type,
         'apartment':       row.apartment,
@@ -3514,7 +3530,7 @@ def _fx_to_dict(row: 'FxPost', owner_user: 'User | None' = None) -> dict:
     return {
         'id':              row.id,
         'owner_username':  row.owner_username,
-        'owner_display':   (owner_user.display_name or row.owner_username) if owner_user else row.owner_username,
+        'owner_display':   ((owner_user.display_name or '') if owner_user else None),
         'owner_avatar':    owner_user.avatar_url if owner_user else None,
         'direction':       row.direction,
         'amount':          row.amount,

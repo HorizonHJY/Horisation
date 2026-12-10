@@ -73,7 +73,7 @@ export default function MarketRail() {
               <div className="market-rail__price tnum">{fmt.money(l.price)}</div>
               <div className="market-rail__name" title={l.title}>{l.title}</div>
               <div className="market-rail__seller">
-                {l.seller_display || l.seller_username}
+                {l.seller_display || t('common.member')}
               </div>
             </div>
           </Link>

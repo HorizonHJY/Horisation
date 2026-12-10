@@ -977,7 +977,7 @@ function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked,
         {open && (() => {
           const q = name.trim()
           const options = friends.filter(f => {
-            const dn = f.display_name || f.username
+            const dn = f.display_name || t('common.member')
             if (participants.includes(dn) || participants.includes(f.username)) return false
             return !q || dn.includes(q) || (f.username || '').includes(q)
           })
@@ -986,7 +986,7 @@ function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked,
               {options.length === 0
                 ? <div className="tp-picker__empty">{q ? '没有匹配的好友' : '还没有好友'}</div>
                 : options.map(f => {
-                    const dn = f.display_name || f.username
+                    const dn = f.display_name || t('common.member')
                     return (
                       <button key={f.username} type="button" role="option" className="tp-picker__opt"
                         onMouseDown={e => e.preventDefault()}

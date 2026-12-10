@@ -164,12 +164,12 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
       <div className="d-flex align-items-center gap-2 mb-1">
         <button type="button" className="btn p-0 border-0 bg-transparent" style={{ cursor: 'pointer' }}
                 onClick={() => navigate('/u/' + m.username)}
-                aria-label={t('board.viewProfile', { name: m.display_name || m.username })}>
+                aria-label={t('board.viewProfile', { name: m.display_name || t('common.member') })}>
           <UserAvatar displayName={m.display_name} avatarUrl={m.avatar_url} size={isReply ? 28 : 36} />
         </button>
         <div className="flex-grow-1 overflow-hidden d-flex align-items-center flex-wrap gap-1">
           <span className="fb-msg__name fw-semibold" style={{ fontSize: isReply ? '.88rem' : '1rem' }}>
-            {m.display_name || m.username}
+            {m.display_name || t('common.member')}
           </span>
           {m.mbti_type && <span className={`mbti-badge mbti-badge--sm ${mbtiBadgeClass(m.mbti_type)}`}>{m.mbti_type}</span>}
           <ZodiacPill zodiac={m.zodiac} small />

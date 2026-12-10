@@ -179,8 +179,8 @@ function PersonChip({ person }) {
         ? <img src={person.avatar_url} alt='' width='32' height='32' className='contact-access__avatar' />
         : <span className='contact-access__avatar contact-access__avatar--initial' aria-hidden='true'>{person.display_name?.[0]?.toUpperCase()}</span>}
       <span className='contact-access__name'>
-        <span className='fw-medium'>{person.display_name}</span>
-        <span className='text-muted small'> @{person.username}{person.stale ? ' · no longer a friend' : ''}</span>
+        <span className='fw-medium'>{person.display_name || 'Member'}</span>
+        {person.stale && <span className='text-muted small'> · no longer a friend</span>}
       </span>
     </span>
   )

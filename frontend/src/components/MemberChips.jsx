@@ -2,11 +2,13 @@ import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import AddFriendButton from './AddFriendButton'
 import { useAuth } from '../App'
+import { useI18n } from '../i18n'
 
 /* The access list on a bill or a trip: avatar, name, a link to the profile,
    and a one-tap friend request when the two are not connected yet. */
 export default function MemberChips({ members, showToast, compact = false }) {
   const { user } = useAuth()
+  const { t } = useI18n()
   const navigate = useNavigate()
   return (
     <div className="member-chips">
@@ -19,7 +21,7 @@ export default function MemberChips({ members, showToast, compact = false }) {
               title="查看主页">
               <img className="member-chip__avatar" src={m.avatar_url || '/avatars/fox.svg'} alt="" />
               {!compact && (
-                <span>{m.display_name || m.username}{m.is_owner ? ' · 创建者' : ''}</span>
+                <span>{m.display_name || t('common.member')}{m.is_owner ? ' · 创建者' : ''}</span>
               )}
             </button>
             {!m.is_owner && !isMe && (
