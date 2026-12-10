@@ -1,8 +1,8 @@
 {
-  "version": "1.0.26",
-  "display": "1.0.26",
-  "git_sha": "d90b08a",
-  "released_at": "2026-12-09T23:48:39Z",
-  "summary_zh": "修复 iPhone 键盘弹出时顶栏/返回键被页面推走：聊天 pane 固定在 topbar 下并锁页面滚动，输入框到键盘间距收到 8px。",
-  "summary_en": "Fix the iPhone keyboard pushing the topbar/back button away: pin the chat pane under the topbar, lock page scroll, and tighten the composer-to-keyboard gap to 8px."
+  "version": "1.0.27",
+  "display": "1.0.27",
+  "git_sha": "9914b0e",
+  "released_at": "2026-12-10T00:55:00Z",
+  "summary_zh": "修复 iPhone 聊天输入框被推到视口下方：聊天 pane 高度改用 visualViewport.height，不再依赖 100vh。",
+  "summary_en": "Fix the iPhone chat composer being pushed below the visible viewport: the fixed chat pane now uses visualViewport.height instead of 100vh."
 }
