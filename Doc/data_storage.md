@@ -141,13 +141,20 @@ both write endpoints accept an optional `label_zh`.
 | id | TEXT (UUID) | PK |
 | username | TEXT | Indexed |
 | content | TEXT | Memo body |
-| type | TEXT | general / todo / reminder / idea |
+| type | TEXT | Fixed enum `market_db.MEMO_TYPES`: general / study / fitness / work / errand / bill / health / social / idea / reminder. Unknown values are rejected with 400 `BAD_TYPE`; the retired `todo` was folded into `general` by `_migrate_memo_repeat` |
 | priority | TEXT | low / normal / high |
 | status | TEXT | active / completed |
 | tags | TEXT | JSON array |
-| due_date | TEXT | Optional date string |
+| due_date | TEXT | Optional `YYYY-MM-DD` (400 `BAD_DUE_DATE` otherwise). The today / tomorrow / week views compare it to the **America/Chicago** calendar date |
+| due_time | TEXT | Optional `HH:MM` wall-clock time, copied verbatim to the next occurrence of a repeating memo |
+| list_id / list_name | TEXT | Project the memo belongs to (`memo_lists.id`) + denormalised name; NULL = Inbox |
+| repeat_kind | TEXT | `none` (default) / `days` / `weekdays` — Apple-Calendar style repeat |
+| repeat_interval | INTEGER | `days`: every N days (1–365, N=1 is daily); `weekdays`: every N weeks (1–52, UI exposes 1). Normalised to 1 when `repeat_kind='none'` |
+| repeat_days | TEXT | `weekdays` only: sorted ISO weekdays as a comma string (`1,3,5`, 1=Mon … 7=Sun); NULL for other kinds. Returned to clients as a JSON list |
 | completed_at | DATETIME | Set when status → completed |
 | created_at / updated_at | DATETIME | UTC |
+
+Completing a repeating memo (`POST /api/memos/<id>/complete`) marks the row completed and, in the same transaction, inserts the next occurrence (same content / type / priority / tags / list / due_time / repeat_*; `due_date` advanced by `Backend/Service/recurrence.advance_due`, always ≥ Chicago today). Completing an already-completed row creates nothing.
 
 ---
 

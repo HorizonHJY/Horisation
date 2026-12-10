@@ -32,7 +32,8 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `Backend/Controller/auth_controller.py` | `/api/auth/*` — login, logout, session, user CRUD |
 | `Backend/Controller/user_manager.py` | JSON-based user/session storage, role checks |
 | `Backend/Controller/csvcontroller.py` | `/api/csv/*` — upload, preview, summary |
-| `Backend/Controller/memos_controller.py` | `/api/memos/*` — per-user memo CRUD |
+| `Backend/Controller/memos_controller.py` | `/api/memos/*` — per-user memo CRUD; validates `type` (`MEMO_TYPES`), `due_date`, and the repeat fields; `/complete` returns `next_memo` |
+| `Backend/Service/recurrence.py` | Pure date maths for repeating memos: `normalize_repeat` (validation → error codes) and `advance_due` (every N days / weekday set, anchored on the due date, floored at Chicago today). No Flask, no DB; table-driven tests in `tests/test_recurrence.py`. |
 | `Backend/Controller/notes_controller.py` | `/api/notes/*` — per-user notes |
 | `Backend/Controller/market_controller.py` | `/api/market/*` — marketplace listings |
 | `Backend/Controller/feedback_controller.py` | `/api/feedback/*` — message board |

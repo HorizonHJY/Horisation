@@ -60,6 +60,17 @@ export function makeFmt(lang) {
       } catch { return String(iso) }
     },
 
+    /** Short weekday name for an ISO weekday 1 (Mon) … 7 (Sun): "Mon" / "周一".
+     *  Anchored on a known Monday at UTC noon so no time zone can shift the day. */
+    weekdayShort(isoDay) {
+      const n = Number(isoDay)
+      if (!(n >= 1 && n <= 7)) return ''
+      try {
+        return new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' })
+          .format(new Date(Date.UTC(2024, 0, n, 12)))   // 2024-01-01 is a Monday
+      } catch { return String(n) }
+    },
+
     number(n) {
       try { return new Intl.NumberFormat(locale).format(n) } catch { return String(n) }
     },

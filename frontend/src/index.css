@@ -7333,6 +7333,24 @@ button.fr-chip:hover { filter: brightness(.96); }
    on the same line, and the brand sits level with the page heading. Rows in
    both panes inset their content by --hm-inset so the icons line up too. */
 .hm-shell { --hm-inset: 10px; --hm-mark: 24px; --hm-gap: 12px; }
+/* Priority colour tokens, used by the check ring, the High / Low chips and
+   the priority <select>. Text colours clear 4.5:1 on the surface and on the
+   row hover background in both themes (light: 6.9 / 5.6 on #efeae0; dark:
+   5.4 / 5.9 on #2d3f56). Normal rides on the neutral border so only the
+   two deliberate priorities carry colour. */
+:root {
+  --prio-high:   #b42318;
+  --prio-normal: var(--border-medium);
+  --prio-low:    #175e9e;
+  --prio-high-soft: rgba(180, 35, 24, 0.10);
+  --prio-low-soft:  rgba(23, 94, 158, 0.10);
+}
+[data-theme="dark"] {
+  --prio-high:   #f6a39a;
+  --prio-low:    #8ec5f5;
+  --prio-high-soft: rgba(246, 163, 154, 0.14);
+  --prio-low-soft:  rgba(142, 197, 245, 0.14);
+}
 .hm-rail {
   border-right: 1px solid var(--border-soft);
   padding: 20px 12px;
@@ -7340,8 +7358,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .hm-rail__brand { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 0 var(--hm-inset); margin-bottom: 12px; }
 .hm-rail__title { font-family: var(--font-display, serif); font-weight: 700; font-size: 1.2rem; }
-.hm-rail__refresh { border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 4px; }
-.hm-rail__refresh:hover { color: var(--accent); }
 
 .hm-nav { display: flex; flex-direction: column; gap: 18px; }
 .hm-nav__group { display: flex; flex-direction: column; gap: 2px; }
@@ -7391,6 +7407,8 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .hm-nav__new-btn:not(:disabled):hover { color: var(--accent); background: var(--border-soft); }
 .hm-nav__new-btn:disabled { opacity: .4; cursor: not-allowed; }
+/* "+ Project" chip: the stacked layout's entry to the same action (opens a modal). */
+.hm-nav__add { display: none; color: var(--text-muted); }
 
 /* ── Desktop-notifications prompt banner ─────────────────────────────── */
 /* Shown at the top of the signed-in app once, until the user acts on it.
@@ -7442,9 +7460,19 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 .hm-main { padding: 20px 24px; min-width: 0; }
 .hm-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; padding: 0 var(--hm-inset); margin-bottom: 12px; }
-.hm-head__title { font-family: var(--font-display, serif); font-size: 1.6rem; font-weight: 700; margin: 0; }
+.hm-head__title { font-family: var(--font-display, serif); font-size: 1.6rem; font-weight: 700; margin: 0; min-width: 0; }
+.hm-head__tools { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
 .hm-summary { display: flex; gap: 16px; color: var(--text-muted); font-size: .85rem; white-space: nowrap; }
 .hm-summary__item strong { color: var(--text-primary); }
+/* Type filter: the one filter entry point, stacked on the current view. */
+.hm-type-filter {
+  min-height: 32px; border: 1px solid var(--border-soft); border-radius: 999px; padding: 4px 28px 4px 12px;
+  background: var(--bg-surface); color: var(--text-muted); font: inherit; font-size: .82rem; max-width: 160px;
+}
+.hm-type-filter.is-set { color: var(--accent-solid, var(--accent)); border-color: var(--accent); font-weight: 600; }
+.hm-type-filter:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+.hm-head__clear { border: 0; background: none; color: var(--text-muted); font-size: .82rem; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+.hm-head__clear:hover { color: var(--text-primary); background: var(--border-soft); }
 
 /* The add row and every task row are the same grid: a 24px mark (plus circle
    / check circle), the text column, then trailing controls. Same padding,
@@ -7467,8 +7495,71 @@ button.fr-chip:hover { filter: brightness(.96); }
 .hm-add__meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .hm-add__sel { min-height: 38px; border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px 6px; background: var(--bg-surface); color: var(--text-primary); font: inherit; }
 .hm-add__sel:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
-.hm-add__due { min-width: 132px; }
 .hm-add__time { min-width: 96px; }
+/* Priority <select> carries its colour so the choice is visible before the row exists. */
+.hm-prio-sel--high { color: var(--prio-high); border-color: var(--prio-high); }
+.hm-prio-sel--low  { color: var(--prio-low);  border-color: var(--prio-low); }
+
+/* Chips: Due and Repeat. Same height as the selects beside them; the small
+   variant matches Bootstrap's .form-control-sm in the edit row. A set value
+   turns the chip accent-coloured; an overdue due date turns it red. */
+.hm-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 38px; max-width: 100%;
+  border: 1px solid var(--border-soft); border-radius: 8px; padding: 6px 10px;
+  background: var(--bg-surface); color: var(--text-muted); font: inherit; font-size: .88rem; cursor: pointer;
+  white-space: nowrap;
+}
+.hm-chip i { font-size: .8rem; }
+.hm-chip__text { overflow: hidden; text-overflow: ellipsis; }
+.hm-chip:hover { border-color: var(--border-medium); color: var(--text-primary); }
+.hm-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.hm-chip.is-set { color: var(--accent-solid, var(--accent)); border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.hm-chip.is-overdue { color: var(--danger-text, var(--danger)); border-color: var(--danger, #c0392b); background: transparent; }
+.hm-chip--sm { min-height: 31px; padding: 3px 9px; font-size: .82rem; border-radius: 6px; }
+.hm-due { position: relative; display: flex; max-width: 100%; }
+/* In the add row the chips stretch to the selects' height so their tops line up. */
+.hm-add__meta > .hm-due, .hm-add__meta > .hm-chip { align-self: stretch; }
+.hm-add__meta > .hm-due > .hm-chip { flex: 1; }
+.hm-pop {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 30;
+  display: flex; flex-direction: column; gap: 8px; width: 232px; max-width: calc(100vw - 32px);
+  padding: 10px; border: 1px solid var(--border-soft); border-radius: 10px;
+  background: var(--bg-surface); box-shadow: 0 10px 30px rgba(0, 0, 0, .14);
+}
+.hm-pop__date { min-height: 36px; width: 100%; border: 1px solid var(--border-soft); border-radius: 8px; padding: 6px 8px; background: var(--bg-surface); color: var(--text-primary); font: inherit; }
+.hm-pop__row { display: flex; gap: 6px; }
+.hm-pop__btn {
+  flex: 1; min-height: 32px; border: 1px solid var(--border-soft); border-radius: 6px; padding: 4px 6px;
+  background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: .82rem; cursor: pointer;
+}
+.hm-pop__btn:hover { background: var(--bg-subtle, var(--border-soft)); }
+.hm-pop__btn--clear { color: var(--text-muted); }
+.hm-pop__btn:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Repeat modal body */
+.hm-repeat { display: flex; flex-direction: column; gap: 6px; }
+.hm-repeat__opt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border-soft); border-radius: 8px; cursor: pointer; margin: 0; }
+.hm-repeat__opt.is-on { border-color: var(--accent); background: var(--accent-soft); }
+.hm-repeat__opt > span { display: inline-flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.hm-repeat__n { width: 84px; display: inline-block; }
+.hm-repeat__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 2px 0 4px; }
+.hm-repeat__day {
+  min-height: 36px; border: 1px solid var(--border-soft); border-radius: 8px; padding: 0 2px;
+  background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: .8rem; cursor: pointer;
+}
+.hm-repeat__day.is-on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.hm-repeat__err { margin: 0; color: var(--danger-text, var(--danger)); font-size: .82rem; }
+.hm-repeat__hint { margin: 4px 0 0; color: var(--text-muted); font-size: .8rem; }
+
+/* Date sections (inbox / planned / week / project views). */
+.hm-group + .hm-group { margin-top: 10px; }
+.hm-group-h {
+  display: flex; align-items: baseline; gap: 8px; margin: 0; padding: 10px var(--hm-inset) 4px;
+  font-family: inherit; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted);
+}
+.hm-group-h__n { font-weight: 500; opacity: .8; }
+.hm-group-h--overdue { color: var(--danger-text, var(--danger)); }
+.hm-group-h--today { color: var(--accent-solid, var(--accent)); }
 
 .hm-list { list-style: none; margin: 0; padding: 0; }
 .hm-task { grid-template-columns: var(--hm-mark) minmax(0, 1fr) auto auto; }
@@ -7479,12 +7570,21 @@ button.fr-chip:hover { filter: brightness(.96); }
   display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: .7rem;
 }
 .hm-task__check:hover { border-color: var(--accent); }
+/* Priority colours the ring; done rows keep the accent fill. */
+.hm-task--high .hm-task__check { border-color: var(--prio-high); }
+.hm-task--low  .hm-task__check { border-color: var(--prio-low); }
+.hm-task--high .hm-task__check:hover, .hm-task--low .hm-task__check:hover { border-width: 3px; }
 .hm-task__check.is-done { background: var(--accent); border-color: var(--accent); color: #fff; }
 .hm-task__content { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
 .hm-task.is-done .hm-task__content { text-decoration: line-through; color: var(--text-muted); }
 .hm-task__meta { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .hm-task__meta:empty { display: none; }
-.hm-task__type { font-size: .68rem; text-transform: uppercase; color: var(--text-muted); padding: 2px 8px; border: 1px solid var(--border-soft); border-radius: 999px; flex: 0 0 auto; }
+.hm-task__type { display: inline-flex; align-items: center; gap: 5px; font-size: .68rem; text-transform: uppercase; color: var(--text-muted); padding: 2px 8px; border: 1px solid var(--border-soft); border-radius: 999px; flex: 0 0 auto; }
+.hm-task__type i { font-size: .7rem; }
+.hm-task__prio { font-size: .68rem; font-weight: 700; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; flex: 0 0 auto; }
+.hm-task__prio--high { color: var(--prio-high); background: var(--prio-high-soft); }
+.hm-task__prio--low  { color: var(--prio-low);  background: var(--prio-low-soft); }
+.hm-task__repeat { color: var(--text-muted); font-size: .75rem; flex: 0 0 auto; }
 .hm-task__due { font-size: .78rem; color: var(--text-muted); flex: 0 0 auto; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .hm-task__due.is-overdue { color: var(--danger, #b91c1c); }
 .hm-task__actions { display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
@@ -7499,7 +7599,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 .hm-task__edit-text { flex: 1 1 200px; min-width: 0; }
 .hm-task__edit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .hm-task__edit-meta .form-select { width: auto; min-width: 96px; }
-.hm-task__edit-due { width: 140px; }
 .hm-task__edit-time { width: 104px; }
 
 .hm-empty { text-align: center; padding: 48px 0; color: var(--text-muted); }
@@ -7516,6 +7615,8 @@ button.fr-chip:hover { filter: brightness(.96); }
   .hm-nav__group { flex-direction: row; flex-wrap: wrap; gap: 6px; }
   .hm-nav__group-label { width: 100%; padding: 0; }
   .hm-nav__item { width: auto; padding: 6px 10px; border: 1px solid var(--border-soft); }
+  .hm-nav__new { display: none; }
+  .hm-nav__add { display: inline-flex; }
   .hm-main { padding: 16px; }
   .hm-task__actions { opacity: 1; }
 }
@@ -7527,14 +7628,20 @@ button.fr-chip:hover { filter: brightness(.96); }
   .hm-add { grid-template-columns: var(--hm-mark) minmax(0, 1fr); }
   .hm-add__meta { grid-column: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .hm-add__sel { min-width: 0; width: 100%; }
-  .hm-task__edit-due, .hm-task__edit-time { flex: 1 1 120px; width: auto; }
-  /* Task: the text gets the full column; the due date drops under it so a
+  /* Due chip + time share the third line; the repeat chip takes the fourth. */
+  .hm-add__meta .hm-due, .hm-add__meta .hm-chip { width: 100%; }
+  .hm-add__meta .hm-repeat-chip { grid-column: 1 / -1; }
+  .hm-task__edit-time { flex: 1 1 120px; width: auto; }
+  .hm-head { flex-wrap: wrap; }
+  .hm-head__tools { width: 100%; justify-content: space-between; }
+  /* Task: the text gets the full column; the meta row drops under it so a
      long title is not squeezed between the check and the actions. */
   .hm-task { grid-template-columns: var(--hm-mark) minmax(0, 1fr) auto; }
   .hm-task__meta { grid-column: 2; grid-row: 2; }
-  .hm-task__meta:not(:has(.hm-task__due)) { display: none; }
   .hm-task__actions { grid-column: 3; grid-row: 1; }
-  .hm-task__type { display: none; }
+  /* Type chip shrinks to its icon; the label stays in title / aria-label. */
+  .hm-task__type { padding: 2px 6px; }
+  .hm-task__type-text { display: none; }
   .hm-task__edit-text { flex-basis: 100%; }
 }
 
