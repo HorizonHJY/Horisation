@@ -1,8 +1,8 @@
 {
-  "version": "1.0.38",
-  "display": "1.0.38",
-  "git_sha": "07a0450",
-  "released_at": "2026-12-10T17:39:06Z",
-  "summary_zh": "手机聊天输入时把面板钉到 visualViewport 的可视矩形：头部不再被切、输入框贴着键盘，页面锁定防平移；收起键盘与旋转自动复位，桌面与平板横屏不变。",
-  "summary_en": "Pin the phone chat pane to the visualViewport rectangle while typing: the chat header stays visible and the composer sits on the keyboard, with the document locked against panning. Restores on dismiss and rotation; desktop and tablet landscape unchanged."
+  "version": "1.0.39",
+  "display": "1.0.39",
+  "git_sha": "b0865f8",
+  "released_at": "2026-12-10T18:30:08Z",
+  "summary_zh": "键盘关闭后清掉聊天面板的固定定位并把页面滚回顶部，修掉输入框下方残留的 60px 背景带；再次打开键盘时不会误滚，桌面与平板不变。",
+  "summary_en": "On keyboard close, clear the pinned chat pane and scroll the page back to the top, removing the 60px background strip below the composer; re-opening the keyboard no longer triggers a stray scroll. Desktop and tablet unchanged."
 }
