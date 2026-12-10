@@ -846,6 +846,45 @@ export default function Friends() {
   }, [])
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
 
+  // ── Phone keyboard: follow the visual viewport ───────────────────────────
+  // iOS never resizes the layout viewport for the keyboard (the
+  // interactive-widget hint in index.html is ignored there), so a 100dvh pane
+  // keeps full height and Safari pans the page to reveal the composer: the
+  // chat header leaves the screen and a gap opens above the keyboard. While
+  // the keyboard is open on a phone, pin the pane to the visible rectangle
+  // and lock the document so the pan cannot show anything behind it.
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const root = document.documentElement
+    const phoneQuery = window.matchMedia('(max-width: 1023.98px)')
+    let raf = 0
+    const sync = () => {
+      raf = 0
+      const zoomed = Math.abs((vv.scale || 1) - 1) > 0.01
+      const open = phoneQuery.matches && !zoomed && window.innerHeight - vv.height > 100
+      document.body.classList.toggle('kb-open', open)
+      if (open) {
+        root.style.setProperty('--vv-top', `${Math.round(vv.offsetTop)}px`)
+        root.style.setProperty('--vv-h', `${Math.round(vv.height)}px`)
+      }
+    }
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(sync) }
+    vv.addEventListener('resize', schedule)
+    vv.addEventListener('scroll', schedule)
+    window.addEventListener('orientationchange', schedule)
+    sync()
+    return () => {
+      if (raf) cancelAnimationFrame(raf)
+      vv.removeEventListener('resize', schedule)
+      vv.removeEventListener('scroll', schedule)
+      window.removeEventListener('orientationchange', schedule)
+      document.body.classList.remove('kb-open')
+      root.style.removeProperty('--vv-top')
+      root.style.removeProperty('--vv-h')
+    }
+  }, [])
+
   const friendSet = new Set(friends.map(f => f.username))
   const isFriend  = (username) => friendSet.has(username)
 
