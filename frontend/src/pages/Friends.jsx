@@ -859,6 +859,8 @@ export default function Friends() {
     const root = document.documentElement
     const phoneQuery = window.matchMedia('(max-width: 1023.98px)')
     let raf = 0
+    let scrollRaf = 0
+    let wasOpen = false
     const sync = () => {
       raf = 0
       const zoomed = Math.abs((vv.scale || 1) - 1) > 0.01
@@ -867,7 +869,20 @@ export default function Friends() {
       if (open) {
         root.style.setProperty('--vv-top', `${Math.round(vv.offsetTop)}px`)
         root.style.setProperty('--vv-h', `${Math.round(vv.height)}px`)
+      } else if (wasOpen) {
+        // Keyboard just closed: drop the pinned state and undo the pan iOS
+        // left behind. Without this the document stays scrolled by exactly
+        // the topbar height and a background-coloured strip shows below the
+        // composer.
+        root.style.removeProperty('--vv-top')
+        root.style.removeProperty('--vv-h')
+        if (scrollRaf) cancelAnimationFrame(scrollRaf)
+        scrollRaf = requestAnimationFrame(() => {
+          scrollRaf = 0
+          if (window.scrollY && !document.body.classList.contains('kb-open')) window.scrollTo(0, 0)
+        })
       }
+      wasOpen = open
     }
     const schedule = () => { if (!raf) raf = requestAnimationFrame(sync) }
     vv.addEventListener('resize', schedule)
@@ -876,6 +891,7 @@ export default function Friends() {
     sync()
     return () => {
       if (raf) cancelAnimationFrame(raf)
+      if (scrollRaf) cancelAnimationFrame(scrollRaf)
       vv.removeEventListener('resize', schedule)
       vv.removeEventListener('scroll', schedule)
       window.removeEventListener('orientationchange', schedule)
