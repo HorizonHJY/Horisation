@@ -56,7 +56,7 @@ function MeetupRow({ m, me, past, onOpenChat, onReschedule, onCancel, onRespond,
               <input id={`meetup-select-${m.id}`} type="checkbox" className="form-check-input m-0"
                      checked={selected} disabled={busy} onChange={() => onSelect(m.id)} />
               <span className="visually-hidden">
-                {t('market.meetups.selectRow', { title: m.listing_title || t('market.meetups.listing'), name: m.other_user, time: when })}
+                {t('market.meetups.selectRow', { title: m.listing_title || t('market.meetups.listing'), name: m.other_display || t('common.member'), time: when })}
               </span>
             </label>
           )}
@@ -67,7 +67,7 @@ function MeetupRow({ m, me, past, onOpenChat, onReschedule, onCancel, onRespond,
         </div>
         <div className="meetup-row__what">
           <span className="meetup-row__title">{m.listing_title || t('market.meetups.listingRemoved')}</span>
-          <span className="meetup-row__with">{t('market.meetups.with', { name: m.other_user })}</span>
+          <span className="meetup-row__with">{t('market.meetups.with', { name: m.other_display || t('common.member') })}</span>
           {m.status === 'pending' && live && (
             <span className="meetup-row__note">{iProposed ? t('market.meetups.waitingTheirs') : t('market.meetups.waitingYours')}</span>
           )}
@@ -160,12 +160,12 @@ export default function MarketMeetups({ user, showToast }) {
   }
 
   const openChat = (m) => {
-    // Friends keys the room by `username` and renders the header from
-    // `display_name` / `avatar_url`; the agenda rows carry the real ones so
-    // the header never falls back to the bare account id.
+    // Friends keys the room by `username` (never shown) and renders the
+    // header from `display_name` / `avatar_url`. Account ids are never shown
+    // to people, so a missing display name falls back to a neutral label.
     navigate('/friends', { state: { openChat: {
       username:     m.other_user,
-      display_name: m.other_display || m.other_user,
+      display_name: m.other_display || t('common.member'),
       avatar_url:   m.other_avatar || null,
     } } })
   }
@@ -284,7 +284,7 @@ export default function MarketMeetups({ user, showToast }) {
       {reschedule && (
         <MeetupTimePicker
           title={t('market.meetups.rescheduleTitle')}
-          intro={t('market.meetups.rescheduleIntro', { title: reschedule.listing_title || t('market.meetups.thisListing'), name: reschedule.other_user })}
+          intro={t('market.meetups.rescheduleIntro', { title: reschedule.listing_title || t('market.meetups.thisListing'), name: reschedule.other_display || t('common.member') })}
           confirmLabel={t('market.meetups.rescheduleConfirm')}
           onSubmit={submitReschedule}
           onClose={() => setReschedule(null)}
@@ -296,8 +296,8 @@ export default function MarketMeetups({ user, showToast }) {
           title={cancelTarget.status === 'pending' ? t('market.meetups.withdrawTitle') : t('market.meetups.cancelTitle')}
           itemName={`${fmtMeetupAt(cancelTarget.at, fmt)} · ${cancelTarget.listing_title || t('market.meetups.listing')}`}
           message={cancelTarget.status === 'pending'
-            ? t('market.meetups.withdrawMessage', { name: cancelTarget.other_user })
-            : t('market.meetups.cancelMessage', { name: cancelTarget.other_user })}
+            ? t('market.meetups.withdrawMessage', { name: cancelTarget.other_display || t('common.member') })
+            : t('market.meetups.cancelMessage', { name: cancelTarget.other_display || t('common.member') })}
           confirmLabel={cancelTarget.status === 'pending' ? t('market.meetups.withdraw') : t('market.meetups.cancelConfirm')}
           cancelLabel={t('market.meetups.keep')}
           busy={cancelBusy}

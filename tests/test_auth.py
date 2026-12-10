@@ -203,3 +203,39 @@ def test_download_db_allows_horizon(client, manager, tmp_path, monkeypatch):
     assert r.status_code in (200, 500)
     if r.status_code == 200:
         assert r.mimetype == 'application/zip'
+
+
+# ── Display names: an account id must never be what people see ──────────────
+# Every creation path stores display_name = display_name or username, so the
+# UI can rely on display_name without ever falling back to the username.
+
+def test_create_user_without_display_name_uses_the_username(manager):
+    manager.create_user('alice', GOOD_PW, 'user')
+    assert market_db.db_get_user('alice')['display_name'] == 'alice'
+
+
+def test_admin_register_defaults_display_name_to_username(client, manager):
+    manager.create_user('boss', GOOD_PW, 'admin')
+    client.as_user('tok-admin')
+    r = client.post('/api/auth/register', json={'username': 'newbie', 'password': GOOD_PW,
+                                                'display_name': '   '})
+    assert r.status_code == 200, r.get_json()
+    assert market_db.db_get_user('newbie')['display_name'] == 'newbie'
+
+
+def test_admin_register_keeps_a_given_display_name(client, manager):
+    manager.create_user('boss', GOOD_PW, 'admin')
+    client.as_user('tok-admin')
+    r = client.post('/api/auth/register', json={'username': 'newbie', 'password': GOOD_PW,
+                                                'display_name': 'New Bee'})
+    assert r.status_code == 200, r.get_json()
+    assert market_db.db_get_user('newbie')['display_name'] == 'New Bee'
+
+
+def test_signup_defaults_display_name_to_username(client, monkeypatch):
+    monkeypatch.setattr(market_db, 'validate_invite_code', lambda code: True)
+    r = client.post('/api/auth/signup', json={'username': 'joiner', 'password': GOOD_PW,
+                                              'invite_code': 'any'})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()['user']['display_name'] == 'joiner'
+    assert market_db.db_get_user('joiner')['display_name'] == 'joiner'
