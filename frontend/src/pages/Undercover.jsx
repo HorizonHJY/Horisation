@@ -1,13 +1,17 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { api } from '../api'
 import { useAuth } from '../App'
+import { useI18n } from '../i18n'
 
 /* Who is the Undercover — v1: a room, a deal, a reveal.
    Everyone joins, the host starts, each person flips their own card.
-   Voting and elimination are deliberately not here yet. */
+   Voting and elimination are deliberately not here yet.
+   Copy lives under games.undercover.*; the room code, player names and the
+   secret words come from the server. */
 
 export default function Undercover() {
   const { user } = useAuth()
+  const { t } = useI18n()
   const [room, setRoom]       = useState(null)
   const [code, setCode]       = useState('')
   const [loading, setLoading] = useState(false)
@@ -18,8 +22,8 @@ export default function Undercover() {
 
   useEffect(() => {
     if (!toast) return
-    const t = setTimeout(() => setToast(null), 2600)
-    return () => clearTimeout(t)
+    const id = setTimeout(() => setToast(null), 2600)
+    return () => clearTimeout(id)
   }, [toast])
 
   const load = useCallback(async (roomCode) => {
@@ -32,37 +36,37 @@ export default function Undercover() {
   // actions, and v1 has no socket channel for this.
   useEffect(() => {
     if (!room?.code) return
-    const t = setInterval(() => load(room.code), 3000)
-    return () => clearInterval(t)
+    const id = setInterval(() => load(room.code), 3000)
+    return () => clearInterval(id)
   }, [room?.code, load])
 
   const create = async () => {
     setLoading(true)
     const d = await api.post('/api/undercover/rooms', {})
     setLoading(false)
-    if (!d.ok) return flash(d.error || '创建失败')
+    if (!d.ok) return flash(d.error || t('games.undercover.createFailed'))
     setRoom(d.room); setFlipped(false)
   }
 
   const join = async () => {
     const c = code.trim().toUpperCase()
-    if (!c) return flash('请输入房间码')
+    if (!c) return flash(t('games.undercover.needCode'))
     setLoading(true)
     const d = await api.post(`/api/undercover/rooms/${c}/join`, {})
     setLoading(false)
-    if (!d.ok) return flash(d.error || '加入失败')
+    if (!d.ok) return flash(d.error || t('games.undercover.joinFailed'))
     setRoom(d.room); setFlipped(false)
   }
 
   const start = async () => {
     const d = await api.post(`/api/undercover/rooms/${room.code}/start`, {})
-    if (!d.ok) return flash(d.error || '开始失败')
+    if (!d.ok) return flash(d.error || t('games.undercover.startFailed'))
     setRoom(d.room); setFlipped(false)
   }
 
   const reveal = async () => {
     const d = await api.post(`/api/undercover/rooms/${room.code}/reveal`, {})
-    if (!d.ok) return flash(d.error || '揭晓失败')
+    if (!d.ok) return flash(d.error || t('games.undercover.revealFailed'))
     setRoom(d.room)
   }
 
@@ -75,25 +79,25 @@ export default function Undercover() {
     return (
       <div className="uc-page">
         <header className="uc-head">
-          <div className="uc-kicker">WHO IS THE UNDERCOVER</div>
-          <h1 className="uc-title">谁是卧底</h1>
+          <div className="uc-kicker">{t('games.undercover.kicker')}</div>
+          <h1 className="uc-title">{t('games.undercover.title')}</h1>
         </header>
         <div className="uc-lobby">
           <div className="uc-lobby__card">
-            <h3>创建房间</h3>
-            <p>拉朋友进来，3 人起。</p>
+            <h3>{t('games.undercover.createTitle')}</h3>
+            <p>{t('games.undercover.createHint')}</p>
             <button className="uc-btn uc-btn--primary" onClick={create} disabled={loading}>
-              创建房间
+              {t('games.undercover.createBtn')}
             </button>
           </div>
           <div className="uc-lobby__card">
-            <h3>加入房间</h3>
-            <p>输入房主给你的 6 位房间码。</p>
+            <h3>{t('games.undercover.joinTitle')}</h3>
+            <p>{t('games.undercover.joinHint')}</p>
             <input className="uc-input" value={code} maxLength={8}
                    onChange={e => setCode(e.target.value.toUpperCase())}
-                   placeholder="例如 K7M2QX" />
+                   placeholder={t('games.undercover.joinPlaceholder')} />
             <button className="uc-btn" onClick={join} disabled={loading || !code.trim()}>
-              加入
+              {t('games.undercover.joinBtn')}
             </button>
           </div>
         </div>
@@ -109,13 +113,13 @@ export default function Undercover() {
   return (
     <div className="uc-page">
       <header className="uc-head">
-        <button className="uc-back" onClick={leave}>← 离开房间</button>
-        <div className="uc-kicker">WHO IS THE UNDERCOVER</div>
-        <h1 className="uc-title">谁是卧底</h1>
+        <button className="uc-back" onClick={leave}>{`← ${t('games.undercover.leaveRoom')}`}</button>
+        <div className="uc-kicker">{t('games.undercover.kicker')}</div>
+        <h1 className="uc-title">{t('games.undercover.title')}</h1>
         <div className="uc-code">
-          房间码 <strong>{room.code}</strong>
-          <button className="uc-mini" onClick={() => navigator.clipboard?.writeText(room.code).then(() => flash('已复制'))}>
-            复制
+          {t('games.undercover.roomCode')} <strong>{room.code}</strong>
+          <button className="uc-mini" onClick={() => navigator.clipboard?.writeText(room.code).then(() => flash(t('games.undercover.copied')))}>
+            {t('games.undercover.copy')}
           </button>
         </div>
       </header>
@@ -126,17 +130,17 @@ export default function Undercover() {
             {room.players.map(p => (
               <div className="uc-player" key={p.username}>
                 <span className="uc-player__dot" />
-                <span>{p.display_name}{p.username === user?.username ? '（你）' : ''}</span>
-                {p.is_host && <span className="uc-tag">房主</span>}
+                <span>{p.display_name}{p.username === user?.username ? t('games.you') : ''}</span>
+                {p.is_host && <span className="uc-tag">{t('games.undercover.hostTag')}</span>}
               </div>
             ))}
           </div>
           <div className="uc-foot">
             {isHost
               ? <button className="uc-btn uc-btn--primary" onClick={start} disabled={!enough}>
-                  {enough ? '开始游戏' : `还差 ${room.min_players - room.players.length} 人`}
+                  {enough ? t('games.undercover.start') : t('games.undercover.needMore', { n: room.min_players - room.players.length })}
                 </button>
-              : <p className="uc-wait">等待房主开始……</p>}
+              : <p className="uc-wait">{t('games.undercover.waitingHost')}</p>}
           </div>
         </>
       )}
@@ -146,13 +150,13 @@ export default function Undercover() {
           <div className={'uc-card' + (flipped ? ' is-flipped' : '')}>
             <button className="uc-card__inner" onClick={() => setFlipped(true)} disabled={flipped}>
               <span className="uc-card__back">
-                <span className="uc-card__mark">词</span>
-                <span>点击查看你的词</span>
+                <span className="uc-card__mark">{t('games.undercover.wordMark')}</span>
+                <span>{t('games.undercover.tapToSee')}</span>
               </span>
               <span className="uc-card__front">
-                <span className="uc-card__label">你的词</span>
+                <span className="uc-card__label">{t('games.undercover.yourWord')}</span>
                 <span className="uc-card__word">{mine?.word || '—'}</span>
-                <span className="uc-card__hint">别让别人看到</span>
+                <span className="uc-card__hint">{t('games.undercover.dontShow')}</span>
               </span>
             </button>
           </div>
@@ -160,22 +164,22 @@ export default function Undercover() {
           <div className="uc-players uc-players--compact">
             {room.players.map(p => (
               <span className="uc-chip" key={p.username}>
-                {p.display_name}{p.username === user?.username ? '（你）' : ''}
+                {p.display_name}{p.username === user?.username ? t('games.you') : ''}
               </span>
             ))}
           </div>
 
           {room.status === 'playing' && isHost && (
             <div className="uc-foot">
-              <button className="uc-btn" onClick={reveal}>揭晓答案</button>
+              <button className="uc-btn" onClick={reveal}>{t('games.undercover.reveal')}</button>
             </div>
           )}
 
           {room.status === 'revealed' && room.reveal && (
             <div className="uc-reveal">
-              <div><span>平民词</span><strong>{room.reveal.civilian_word}</strong></div>
-              <div><span>卧底词</span><strong>{room.reveal.undercover_word}</strong></div>
-              <div><span>卧底</span><strong>{room.reveal.undercover}</strong></div>
+              <div><span>{t('games.undercover.civilianWord')}</span><strong>{room.reveal.civilian_word}</strong></div>
+              <div><span>{t('games.undercover.undercoverWord')}</span><strong>{room.reveal.undercover_word}</strong></div>
+              <div><span>{t('games.undercover.undercoverPlayer')}</span><strong>{room.reveal.undercover}</strong></div>
             </div>
           )}
         </>

@@ -28,7 +28,7 @@ export default function Register() {
     setError('')
     if (form.password !== form.confirm) return setError(t('auth.passwordMismatch'))
     const pwErr = validatePassword(form.password)
-    if (pwErr) return setError(pwErr)
+    if (pwErr) return setError(t(pwErr))
     setLoading(true)
     try {
       const data = await api.post('/api/auth/signup', {

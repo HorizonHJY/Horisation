@@ -3,6 +3,7 @@ import { api } from '../api'
 import HandLoader from '../components/HandLoader'
 import Cat from '../components/CatArt'
 import CatLive from '../components/CatLive'
+import { useI18n } from '../i18n'
 
 /**
  * /pet — the virtual cat.
@@ -14,39 +15,27 @@ import CatLive from '../components/CatLive'
  * on read — so a reload is always the truth.
  */
 
-// Mirrors Backend/Controller/pet_db.py :: BREEDS. The server validates.
-const BREEDS = [
-  { slug: 'blue',    zh: '蓝猫',   en: 'British Blue' },
-  { slug: 'calico',  zh: '三花',   en: 'Calico' },
-  { slug: 'golden',  zh: '金渐层', en: 'Golden Shaded' },
-  { slug: 'silver',  zh: '银渐层', en: 'Silver Shaded' },
-  { slug: 'orange',  zh: '橘猫',   en: 'Orange Tabby' },
-  { slug: 'tuxedo',  zh: '奶牛猫', en: 'Tuxedo' },
-  { slug: 'black',   zh: '黑猫',   en: 'Black Cat' },
-  { slug: 'tabby',   zh: '狸花',   en: 'Li Hua' },
-  { slug: 'ragdoll', zh: '布偶',   en: 'Ragdoll' },
-  { slug: 'siamese', zh: '暹罗',   en: 'Siamese' },
-]
+// Breed slugs mirror Backend/Controller/pet_db.py :: BREEDS; the server
+// validates. The visible name comes from the dictionary (pet.breed.<slug>).
+const BREEDS = ['blue', 'calico', 'golden', 'silver', 'orange', 'tuxedo', 'black', 'tabby', 'ragdoll', 'siamese']
 const MAX_NAME = 12
 
-const METERS = [
-  { key: 'hunger', en: 'Full',  zh: '饱食' },
-  { key: 'mood',   en: 'Mood',  zh: '心情' },
-  { key: 'bond',   en: 'Bond',  zh: '亲密' },
-]
+const METERS = ['hunger', 'mood', 'bond']
 const ACTIONS = [
-  { key: 'feed',  en: 'Feed',  zh: '喂食', icon: 'fa-bowl-food' },
-  { key: 'play',  en: 'Play',  zh: '陪玩', icon: 'fa-feather' },
-  { key: 'brush', en: 'Brush', zh: '梳毛', icon: 'fa-brush' },
+  { key: 'feed',  icon: 'fa-bowl-food' },
+  { key: 'play',  icon: 'fa-feather' },
+  { key: 'brush', icon: 'fa-brush' },
 ]
 
-export function stageLabel(pet) {
+/** The server sends the life stage in both languages; show the current one. */
+export function stageLabel(pet, lang) {
   if (!pet) return ''
-  return `${pet.stage_en} · ${pet.stage_zh}`
+  return (lang === 'zh' ? pet.stage_zh : pet.stage_en) || pet.stage_en || ''
 }
 
 // ── Adoption ───────────────────────────────────────────────────────────────
 function Adopt({ onAdopted }) {
+  const { t } = useI18n()
   const [breed, setBreed] = useState(null)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
@@ -58,40 +47,39 @@ function Adopt({ onAdopted }) {
   const submit = async (e) => {
     e.preventDefault()
     setErr('')
-    if (!breed) { setErr('Pick a breed first.'); return }
+    if (!breed) { setErr(t('pet.pickBreedFirst')); return }
     const n = name.trim()
-    if (!n) { setErr('Give it a name.'); nameRef.current?.focus(); return }
+    if (!n) { setErr(t('pet.giveName')); nameRef.current?.focus(); return }
     setBusy(true)
     const d = await api.post('/api/pet/adopt', { breed, name: n })
     setBusy(false)
-    if (!d.ok) { setErr(d.error || 'Could not adopt.'); return }
+    if (!d.ok) { setErr(d.error || t('pet.adoptFailed')); return }
     onAdopted(d.pet)
   }
 
   return (
     <section className="pet-adopt" aria-labelledby="pet-adopt-title">
-      <h2 id="pet-adopt-title" className="pet-h">Adopt a cat <span className="pet-h__zh">领养一只猫</span></h2>
-      <p className="pet-lead">One cat each. Pick the breed now; it stays. The name you can change later.</p>
+      <h2 id="pet-adopt-title" className="pet-h">{t('pet.adoptTitle')}</h2>
+      <p className="pet-lead">{t('pet.adoptLead')}</p>
 
-      <div className="pet-breeds" role="radiogroup" aria-label="Breed">
-        {BREEDS.map(b => (
+      <div className="pet-breeds" role="radiogroup" aria-label={t('pet.breedGroup')}>
+        {BREEDS.map(slug => (
           <button
-            key={b.slug}
+            key={slug}
             type="button"
             role="radio"
-            aria-checked={breed === b.slug}
-            className={'pet-breed' + (breed === b.slug ? ' is-picked' : '')}
-            onClick={() => pick(b.slug)}
+            aria-checked={breed === slug}
+            className={'pet-breed' + (breed === slug ? ' is-picked' : '')}
+            onClick={() => pick(slug)}
           >
-            <span className="pet-breed__art"><Cat breed={b.slug} stage="kitten" size={88} title={b.en} /></span>
-            <span className="pet-breed__en">{b.en}</span>
-            <span className="pet-breed__zh">{b.zh}</span>
+            <span className="pet-breed__art"><Cat breed={slug} stage="kitten" size={88} title={t(`pet.breed.${slug}`)} /></span>
+            <span className="pet-breed__en">{t(`pet.breed.${slug}`)}</span>
           </button>
         ))}
       </div>
 
       <form className="pet-adopt__form" onSubmit={submit}>
-        <label className="pet-adopt__label" htmlFor="pet-name">Name</label>
+        <label className="pet-adopt__label" htmlFor="pet-name">{t('pet.nameLabel')}</label>
         <div className="pet-adopt__row">
           <input
             id="pet-name"
@@ -99,12 +87,12 @@ function Adopt({ onAdopted }) {
             className="form-control pet-adopt__input"
             value={name}
             maxLength={MAX_NAME}
-            placeholder="起个名字"
+            placeholder={t('pet.namePlaceholder')}
             autoComplete="off"
             onChange={e => { setName(e.target.value); setErr('') }}
           />
           <button type="submit" className="btn btn-primary pet-adopt__btn" disabled={busy}>
-            {busy ? <span className="spinner-border spinner-border-sm" /> : 'Adopt'}
+            {busy ? <span className="spinner-border spinner-border-sm" /> : t('pet.adopt')}
           </button>
         </div>
         <div className="pet-adopt__meta">
@@ -117,12 +105,12 @@ function Adopt({ onAdopted }) {
 }
 
 // ── The cat ────────────────────────────────────────────────────────────────
-function Meter({ label, zh, value }) {
+function Meter({ label, value }) {
   const v = Math.max(0, Math.min(100, Number(value) || 0))
   return (
     <div className="pet-meter">
       <div className="pet-meter__row">
-        <span className="pet-meter__label">{label} <span className="pet-meter__zh">{zh}</span></span>
+        <span className="pet-meter__label">{label}</span>
         <span className="pet-meter__num tnum">{v}</span>
       </div>
       <div className="pet-meter__bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={v} aria-label={label}>
@@ -133,6 +121,7 @@ function Meter({ label, zh, value }) {
 }
 
 function Home({ pet, setPet }) {
+  const { t, lang } = useI18n()
   const [busy, setBusy] = useState(null)       // action key while saving
   const [toast, setToast] = useState(null)
   const [editing, setEditing] = useState(false)
@@ -156,19 +145,19 @@ function Home({ pet, setPet }) {
     setBusy(action)
     const d = await api.post('/api/pet/care', { action })
     setBusy(null)
-    if (!d.ok) { flash(d.error || 'Could not do that.'); return }
+    if (!d.ok) { flash(d.error || t('pet.careFailed')); return }
     setPet(d.pet)
-    if (d.applied) flash(d.xp_added ? `+${d.xp_delta} 经验` : 'Done')
+    if (d.applied) flash(d.xp_added ? t('pet.xpAdded', { n: d.xp_delta }) : t('common.done'))
   }
 
   const startEdit = () => { setDraft(pet.name); setNameErr(''); setEditing(true); setTimeout(() => editRef.current?.focus(), 0) }
   const saveName = async (e) => {
     e.preventDefault()
     const n = draft.trim()
-    if (!n) { setNameErr('Name cannot be empty.'); return }
+    if (!n) { setNameErr(t('pet.nameEmpty')); return }
     if (n === pet.name) { setEditing(false); return }
     const d = await api.patch('/api/pet/me', { name: n })
-    if (!d.ok) { setNameErr(d.error || 'Could not rename.'); return }
+    if (!d.ok) { setNameErr(d.error || t('pet.renameFailed')); return }
     setPet(d.pet)
     setEditing(false)
   }
@@ -189,31 +178,31 @@ function Home({ pet, setPet }) {
               className="form-control pet-title__input"
               value={draft}
               maxLength={MAX_NAME}
-              aria-label="Cat name"
+              aria-label={t('pet.catName')}
               onChange={e => { setDraft(e.target.value); setNameErr('') }}
               onKeyDown={e => { if (e.key === 'Escape') setEditing(false) }}
             />
-            <button type="submit" className="btn btn-primary btn-sm">Save</button>
-            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setEditing(false)}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm">{t('common.save')}</button>
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setEditing(false)}>{t('common.cancel')}</button>
           </form>
         ) : (
           <h2 id="pet-name-title" className="pet-title__name">
             {pet.name}
-            <button type="button" className="pet-title__pencil" onClick={startEdit} aria-label="Rename" title="Rename">
+            <button type="button" className="pet-title__pencil" onClick={startEdit} aria-label={t('pet.rename')} title={t('pet.rename')}>
               <i className="fas fa-pen" aria-hidden="true" />
             </button>
           </h2>
         )}
         {nameErr && <div className="pet-error" role="alert">{nameErr}</div>}
         <div className="pet-title__meta">
-          <span className="pet-pill">{stageLabel(pet)}</span>
-          <span className="pet-title__breed">{pet.breed_en} · {pet.breed_zh}</span>
+          <span className="pet-pill">{stageLabel(pet, lang)}</span>
+          <span className="pet-title__breed">{t(`pet.breed.${pet.breed}`)}</span>
         </div>
         <p className="pet-line">{pet.line}</p>
       </div>
 
       <div className="pet-meters">
-        {METERS.map(m => <Meter key={m.key} label={m.en} zh={m.zh} value={pet[m.key]} />)}
+        {METERS.map(k => <Meter key={k} label={t(`pet.meter.${k}`)} value={pet[k]} />)}
       </div>
 
       <div className="pet-actions">
@@ -229,13 +218,13 @@ function Home({ pet, setPet }) {
               onClick={() => care(a.key)}
             >
               <i className={'fas ' + a.icon} aria-hidden="true" />
-              <span className="pet-action__en">{a.en}</span>
-              <span className="pet-action__zh">{done ? '今天已完成' : a.zh}</span>
+              <span className="pet-action__en">{t(`pet.action.${a.key}`)}</span>
+              {done && <span className="pet-action__zh">{t('pet.doneToday')}</span>}
             </button>
           )
         })}
       </div>
-      {allDone && <p className="pet-done">All three done today. Come back tomorrow.</p>}
+      {allDone && <p className="pet-done">{t('pet.allDone')}</p>}
 
       {toast && <div className="pet-toast" role="status" aria-live="polite">{toast}</div>}
     </section>
@@ -243,6 +232,7 @@ function Home({ pet, setPet }) {
 }
 
 export default function Pet() {
+  const { t } = useI18n()
   const [pet, setPet] = useState(null)
   const [state, setState] = useState('loading')   // loading | ok | error
 
@@ -261,7 +251,7 @@ export default function Pet() {
 
   return (
     <div className="pet-page">
-      {state === 'error' && <div className="alert alert-danger py-2">Could not load your cat. Try again later.</div>}
+      {state === 'error' && <div className="alert alert-danger py-2">{t('pet.loadFailed')}</div>}
       {state === 'ok' && (pet ? <Home pet={pet} setPet={setPet} /> : <Adopt onAdopted={setPet} />)}
     </div>
   )

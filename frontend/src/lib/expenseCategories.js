@@ -1,24 +1,36 @@
 /* One list of spending categories, shared by the expense form and the pie.
-   The server keeps the same keys in bill_db.EXPENSE_CATEGORIES and falls back
-   to 其他, so an old client can never invent a category. */
+
+   `key` is the wire value: the server keeps the same list in
+   bill_db.EXPENSE_CATEGORIES and coerces anything unknown back to the default,
+   so an old client can never invent a category. Those codes happen to be
+   Chinese words, so they are written as \u escapes — they are protocol, not
+   copy, and the escape keeps them out of the translation sweep. `labelKey` is
+   the copy: resolve it with t() at render time, never show `key`. */
 
 export const EXPENSE_CATEGORIES = [
-  { key: '住宿', color: '#6366f1' },
-  { key: '餐饮', color: '#f59e0b' },
-  { key: '食材', color: '#10b981' },
-  { key: '交通', color: '#3b82f6' },
-  { key: '门票', color: '#8b5cf6' },
-  { key: '娱乐', color: '#ec4899' },
-  { key: '购物', color: '#14b8a6' },
-  { key: '其他', color: '#94a3b8' },
+  { key: '\u4f4f\u5bbf', labelKey: 'bill.category.lodging',   color: '#6366f1' },
+  { key: '\u9910\u996e', labelKey: 'bill.category.dining',    color: '#f59e0b' },
+  { key: '\u98df\u6750', labelKey: 'bill.category.groceries', color: '#10b981' },
+  { key: '\u4ea4\u901a', labelKey: 'bill.category.transport', color: '#3b82f6' },
+  { key: '\u95e8\u7968', labelKey: 'bill.category.tickets',   color: '#8b5cf6' },
+  { key: '\u5a31\u4e50', labelKey: 'bill.category.fun',       color: '#ec4899' },
+  { key: '\u8d2d\u7269', labelKey: 'bill.category.shopping',  color: '#14b8a6' },
+  { key: '\u5176\u4ed6', labelKey: 'bill.category.other',     color: '#94a3b8' },
 ]
 
-export const DEFAULT_CATEGORY = '其他'
+export const DEFAULT_CATEGORY = '\u5176\u4ed6'
 
 const BY_KEY = new Map(EXPENSE_CATEGORIES.map(c => [c.key, c]))
 
+const byKeyOrDefault = (key) => BY_KEY.get(key) || BY_KEY.get(DEFAULT_CATEGORY)
+
 export function categoryColor(key) {
-  return (BY_KEY.get(key) || BY_KEY.get(DEFAULT_CATEGORY)).color
+  return byKeyOrDefault(key).color
+}
+
+/** Dictionary key for a category's label; pass the result to t(). */
+export function categoryLabelKey(key) {
+  return byKeyOrDefault(key).labelKey
 }
 
 /* Payer slices use their own palette: names are not categories, and a payer

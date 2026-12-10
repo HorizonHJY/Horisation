@@ -4,19 +4,18 @@ import { api } from '../api'
 import { useAuth } from '../App'
 import HandLoader from '../components/HandLoader'
 import { mbtiBadgeClass } from '../lib/mbti'
+import { useI18n } from '../i18n'
 
 /**
- * /mbti — the MBTI test. Bilingual: 中文 / English, toggled on the page and
- * defaulted from the browser language, so an English-speaking friend lands
- * on English without touching anything.
+ * /mbti — the MBTI test. All copy comes from mbti.* / common.*; the question
+ * statements and the type card (nickname, tag, description, strengths, blind
+ * spots) are sent by the server in both languages and picked by `lang`.
  *
  * Three states:
  *   - 'intro'   : pick 20 or 60 questions (or review an existing result)
  *   - 'quiz'    : one statement + two choices at a time
  *   - 'result'  : four letters + nickname + description + match + redo
  */
-
-const t = (lang, zh, en) => (lang === 'en' ? en : zh)
 
 function dimRow(label, left, leftN, right, rightN) {
   const total = leftN + rightN
@@ -38,18 +37,15 @@ function dimRow(label, left, leftN, right, rightN) {
 }
 
 // ── Intro ─────────────────────────────────────────────────────────
-function Intro({ existing, onStart, lang }) {
+function Intro({ existing, onStart }) {
+  const { t, lang } = useI18n()
   return (
     <section className='mbti-intro'>
-      <h2 className='mbti-h'>{t(lang, 'MBTI 性格测试', 'MBTI Personality Test')}</h2>
-      <p className='text-muted'>
-        {t(lang,
-          '由 20 道或 60 道题组成,结果是四个字母(例:INFP)。玩玩就好,不是心理学诊断。',
-          'Twenty or sixty questions, scored to four letters (e.g. INFP). Just for fun — not a diagnosis.')}
-      </p>
+      <h2 className='mbti-h'>{t('mbti.title')}</h2>
+      <p className='text-muted'>{t('mbti.lead')}</p>
       {existing && (
         <div className='mbti-existing'>
-          <p className='small text-muted mb-1'>{t(lang, '你上次测试结果', 'Your last result')}</p>
+          <p className='small text-muted mb-1'>{t('mbti.lastResult')}</p>
           <div className='d-flex align-items-center gap-3'>
             <div className={'mbti-badge mbti-badge--lg ' + mbtiBadgeClass(existing.type)}>{existing.type}</div>
             <div>
@@ -64,25 +60,25 @@ function Intro({ existing, onStart, lang }) {
           <div className='col-md-6'>
             <button className='mbti-mode__card' onClick={() => onStart('short')}>
               <div className='mbti-mode__num'>20</div>
-              <div className='mbti-mode__name'>{t(lang, '快速版', 'Quick')}</div>
-              <div className='mbti-mode__hint'>{t(lang, '大概 3 分钟 结果 70% 相似', 'About 3 min ~70% match')}</div>
+              <div className='mbti-mode__name'>{t('mbti.quick')}</div>
+              <div className='mbti-mode__hint'>{t('mbti.quickHint')}</div>
             </button>
           </div>
           <div className='col-md-6'>
             <button className='mbti-mode__card' onClick={() => onStart('full')}>
               <div className='mbti-mode__num'>60</div>
-              <div className='mbti-mode__name'>{t(lang, '标准版', 'Standard')}</div>
-              <div className='mbti-mode__hint'>{t(lang, '大概 10 分钟 接近 16personalities', 'About 10 min close to 16personalities')}</div>
+              <div className='mbti-mode__name'>{t('mbti.standard')}</div>
+              <div className='mbti-mode__hint'>{t('mbti.standardHint')}</div>
             </button>
           </div>
         </div>
       </div>
 
       <div className='mbti-chart mt-4'>
-        <h3 className='mbti-sub'>{t(lang, '16 种类型一览', 'The 16 types at a glance')}</h3>
+        <h3 className='mbti-sub'>{t('mbti.chartTitle')}</h3>
         <img
           src='/mbti-types.jpg'
-          alt={t(lang, '16 种 MBTI 类型总览', 'Overview of the 16 MBTI types')}
+          alt={t('mbti.chartAlt')}
           className='mbti-chart__img'
           loading='lazy'
         />
@@ -92,7 +88,8 @@ function Intro({ existing, onStart, lang }) {
 }
 
 // ── Quiz ──────────────────────────────────────────────────────────
-function Quiz({ questions, mode, onDone, onCancel, lang }) {
+function Quiz({ questions, mode, onDone, onCancel }) {
+  const { t, lang } = useI18n()
   const [i, setI] = useState(0)
   const [answers, setAnswers] = useState([])
   const [submitting, setSubmitting] = useState(false)
@@ -111,7 +108,7 @@ function Quiz({ questions, mode, onDone, onCancel, lang }) {
     setSubmitting(true)
     const d = await api.post('/api/mbti/submit', { mode, answers: next })
     setSubmitting(false)
-    if (!d.ok) { alert(d.error || t(lang, '提交失败,请再试一次', 'Could not submit — try again')); return }
+    if (!d.ok) { alert(d.error || t('mbti.submitFailed')); return }
     onDone(d)
   }
 
@@ -124,7 +121,7 @@ function Quiz({ questions, mode, onDone, onCancel, lang }) {
       <div className='mbti-progress'>
         <div className='mbti-progress__bar' style={{ width: pct + '%' }} />
         <div className='mbti-progress__label small text-muted'>
-          {t(lang, '题目', 'Question')} {i + 1} / {total}
+          {t('mbti.progress', { n: i + 1, total })}
         </div>
       </div>
 
@@ -140,10 +137,10 @@ function Quiz({ questions, mode, onDone, onCancel, lang }) {
 
       <div className='mbti-quiz__foot d-flex gap-2 mt-3'>
         <button className='btn btn-outline-secondary btn-sm' onClick={back} disabled={i === 0}>
-          <i className='fas fa-arrow-left me-1' /> {t(lang, '上一题', 'Back')}
+          <i className='fas fa-arrow-left me-1' /> {t('mbti.back')}
         </button>
         <button className='btn btn-link btn-sm text-muted' onClick={onCancel}>
-          {t(lang, '放弃本次测试', 'Quit test')}
+          {t('mbti.quit')}
         </button>
       </div>
     </section>
@@ -151,11 +148,12 @@ function Quiz({ questions, mode, onDone, onCancel, lang }) {
 }
 
 // ── Result ────────────────────────────────────────────────────────
-function Result({ data, onRetake, lang }) {
+function Result({ data, onRetake }) {
+  const { t, lang } = useI18n()
   const r = data.result, card = data.type_card
   const c = r.counts
 
-  const en = lang === 'en'
+  const en = lang !== 'zh'
 
   return (
     <section className='mbti-result'>
@@ -179,17 +177,17 @@ function Result({ data, onRetake, lang }) {
 
       <div className='mbti-two'>
         <div className='mbti-two__col'>
-          <h4 className='mbti-sub'>{t(lang, '优势', 'Strengths')}</h4>
+          <h4 className='mbti-sub'>{t('mbti.strengths')}</h4>
           <ul className='mbti-list'>{(en ? card?.strengths_en : card?.strengths || []).map((x, i) => <li key={i}>{x}</li>)}</ul>
         </div>
         <div className='mbti-two__col'>
-          <h4 className='mbti-sub'>{t(lang, '盲点', 'Blind spots')}</h4>
+          <h4 className='mbti-sub'>{t('mbti.blindSpots')}</h4>
           <ul className='mbti-list mbti-list--muted'>{(en ? card?.blind_en : card?.blind || []).map((x, i) => <li key={i}>{x}</li>)}</ul>
         </div>
       </div>
 
       <div className='mbti-match'>
-        <h4 className='mbti-sub'>{t(lang, '常见搭配', 'Common matches')}</h4>
+        <h4 className='mbti-sub'>{t('mbti.matches')}</h4>
         <div className='d-flex gap-2 flex-wrap'>
           {card?.match.map(type => (
             <span key={type} className={'mbti-badge mbti-badge--sm ' + mbtiBadgeClass(type)}>{type}</span>
@@ -198,8 +196,8 @@ function Result({ data, onRetake, lang }) {
       </div>
 
       <div className='d-flex gap-2 mt-3'>
-        <button className='btn btn-primary' onClick={onRetake}>{t(lang, '重新测试', 'Retake')}</button>
-        <Link to='/profile' className='btn btn-outline-secondary'>{t(lang, '去 profile 看看', 'View profile')}</Link>
+        <button className='btn btn-primary' onClick={onRetake}>{t('mbti.retake')}</button>
+        <Link to='/profile' className='btn btn-outline-secondary'>{t('mbti.viewProfile')}</Link>
       </div>
     </section>
   )
@@ -208,13 +206,13 @@ function Result({ data, onRetake, lang }) {
 // ── Page ──────────────────────────────────────────────────────────
 export default function Mbti() {
   const { user } = useAuth()
+  const { t } = useI18n()
   const [stage, setStage]       = useState('intro')
   const [loading, setLoading]   = useState(true)
   const [existing, setExisting] = useState(null)
   const [questions, setQuestions] = useState([])
   const [mode, setMode]         = useState('short')
   const [resultData, setResultData] = useState(null)
-  const [lang, setLang]         = useState(() => (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en')
 
   const loadMe = useCallback(async () => {
     if (!user) { setLoading(false); return }
@@ -250,9 +248,9 @@ export default function Mbti() {
     return (
       <div className='mbti-page'>
         <div className='mbti-page__inner'>
-          <h1 className='mbti-h'>MBTI 性格测试</h1>
-          <p className='text-muted'>{t(lang, '请先登录,好把结果存到你的 profile。', 'Sign in to save your result to your profile.')}</p>
-          <Link to='/login' className='btn btn-primary'>{t(lang, '去登录', 'Sign in')}</Link>
+          <h1 className='mbti-h'>{t('mbti.title')}</h1>
+          <p className='text-muted'>{t('mbti.signInPrompt')}</p>
+          <Link to='/login' className='btn btn-primary'>{t('mbti.signIn')}</Link>
         </div>
       </div>
     )
@@ -264,16 +262,11 @@ export default function Mbti() {
     <div className='mbti-page'>
       <div className='mbti-page__inner'>
         <div className='d-flex justify-content-between align-items-center mb-2'>
-          <h1 className='mbti-h mbti-h--title'>MBTI<span className='mbti-h__sub'>16 Personalities</span></h1>
-          <div className='lang-toggle' data-lang={lang} role='tablist' aria-label={t(lang, '语言', 'Language')}>
-            <span className='lang-toggle__thumb' aria-hidden='true' />
-            <button type='button' role='tab' aria-selected={lang === 'zh'} className={lang === 'zh' ? 'is-on' : ''} onClick={() => setLang('zh')}>中文</button>
-            <button type='button' role='tab' aria-selected={lang === 'en'} className={lang === 'en' ? 'is-on' : ''} onClick={() => setLang('en')}>English</button>
-          </div>
+          <h1 className='mbti-h mbti-h--title'>{t('mbti.brand')}<span className='mbti-h__sub'>{t('mbti.brandSub')}</span></h1>
         </div>
-        {stage === 'intro'  && <Intro existing={existing} onStart={start} lang={lang} />}
-        {stage === 'quiz'   && <Quiz questions={questions} mode={mode} onDone={finish} onCancel={() => setStage('intro')} lang={lang} />}
-        {stage === 'result' && resultData && <Result data={resultData} onRetake={retake} lang={lang} />}
+        {stage === 'intro'  && <Intro existing={existing} onStart={start} />}
+        {stage === 'quiz'   && <Quiz questions={questions} mode={mode} onDone={finish} onCancel={() => setStage('intro')} />}
+        {stage === 'result' && resultData && <Result data={resultData} onRetake={retake} />}
       </div>
     </div>
   )

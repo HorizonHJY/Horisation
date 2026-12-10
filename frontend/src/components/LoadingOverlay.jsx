@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useLayoutEffe
 import { createPortal } from 'react-dom'
 import { useScrollLock } from './Modal'
 import './LoadingOverlay.css'
+import { useI18n } from '../i18n'
 
 const LoadingContext = createContext(null)
 
@@ -38,6 +39,7 @@ function useVisibleViewport() {
 }
 
 export default function LoadingOverlay({ visible = true, label, animation = <PulseDots /> }) {
+  const { t } = useI18n()
   useScrollLock(visible)
   const card = useRef(null)
   const box = useVisibleViewport()
@@ -70,7 +72,7 @@ export default function LoadingOverlay({ visible = true, label, animation = <Pul
         <div className="loading-overlay__animation" aria-hidden="true">
           {reducedMotion ? <span className="loading-overlay__dots">•••</span> : animation}
         </div>
-        <span className={label ? 'loading-overlay__label' : 'visually-hidden'}>{label || 'Loading…'}</span>
+        <span className={label ? 'loading-overlay__label' : 'visually-hidden'}>{label || t('common.loading')}</span>
       </div>
     </div>,
     document.body,

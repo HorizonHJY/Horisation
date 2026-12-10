@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { useI18n, pick } from '../i18n'
 import HandLoader from '../components/HandLoader'
 import Modal from '../components/Modal'
 import TarotReading from '../components/TarotReading'
@@ -95,6 +96,8 @@ const OPEN_MS = 460
  */
 function Inspector({ entry, index, count, fromRect, onClose, onStep, reducedMotion }) {
   const { position, card } = entry
+  const { t, lang } = useI18n()
+  const cardName = pick(card, lang, 'name')
   const [flipped, setFlipped] = useState(false)
   const cardRef = useRef(null)
   const surfaceRef = useRef(null)
@@ -213,7 +216,7 @@ function Inspector({ entry, index, count, fromRect, onClose, onStep, reducedMoti
   return (
     <Modal
       onClose={onClose}
-      title={card.name}
+      title={cardName}
       scrollable={false}
       backdropClassName="tarot-inspect__backdrop"
       className="tarot-inspect__dialog"
@@ -244,7 +247,7 @@ function Inspector({ entry, index, count, fromRect, onClose, onStep, reducedMoti
                 <div className="tarot-inspect__turn">
                   <div ref={surfaceRef} className="tarot-inspect__surface is-settling">
                     <div className="tarot-inspect__face tarot-inspect__face--front">
-                      <img src={`/tarot/${card.img}`} alt={card.name} draggable="false" />
+                      <img src={`/tarot/${card.img}`} alt={cardName} draggable="false" />
                       <span className="tarot-inspect__sheen" aria-hidden="true" />
                     </div>
                     <div className="tarot-inspect__face tarot-inspect__face--back" />
@@ -256,20 +259,25 @@ function Inspector({ entry, index, count, fromRect, onClose, onStep, reducedMoti
 
           <div className="tarot-inspect__panel">
             <p className="tarot-inspect__pos">
-              {position.label}<span className="label-zh">{position.label_zh}</span>
+              {pick(position, lang)}
             </p>
             <h2 className="tarot-inspect__name" id={titleId}>
-              {card.name}
-              {card.name_zh && <span className="tarot-inspect__name-zh">{card.name_zh}</span>}
+              {cardName}
             </h2>
             <p className="tarot-inspect__meta">
-              {card.arcana === 'major' ? 'Major Arcana 大阿卡纳' : 'Minor Arcana 小阿卡纳'}
-              {' '}Upright 正位
+              {card.arcana === 'major' ? t('tarot.inspect.majorArcana') : t('tarot.inspect.minorArcana')}
+              {' '}{t('tarot.daily.upright')}
             </p>
 
+            {/* The Chinese keywords are the conventional upright reading written
+                for this deck; the English is Waite's own 1911 text. They are two
+                readings of the card, not one translated, so the page shows the
+                one in the reader's language. Waite's long description has no
+                Chinese counterpart and is shown either way. */}
             <div className="tarot-inspect__text">
-              {card.keywords_zh && <p className="tarot-inspect__keywords-zh">{card.keywords_zh}</p>}
-              {card.keywords && <p className="tarot-inspect__keywords">{card.keywords}</p>}
+              {lang === 'zh'
+                ? card.keywords_zh && <p className="tarot-inspect__keywords-zh">{card.keywords_zh}</p>
+                : card.keywords && <p className="tarot-inspect__keywords">{card.keywords}</p>}
               {card.description && <p className="tarot-inspect__desc">{card.description}</p>}
             </div>
 
@@ -281,7 +289,7 @@ function Inspector({ entry, index, count, fromRect, onClose, onStep, reducedMoti
                 disabled={count < 2}
               >
                 <i className="fas fa-chevron-left" aria-hidden="true" />
-                <span className="visually-hidden">Previous card</span>
+                <span className="visually-hidden">{t('tarot.inspect.prevCard')}</span>
               </button>
               <span className="tarot-inspect__count">{index + 1} / {count}</span>
               <button
@@ -291,7 +299,7 @@ function Inspector({ entry, index, count, fromRect, onClose, onStep, reducedMoti
                 disabled={count < 2}
               >
                 <i className="fas fa-chevron-right" aria-hidden="true" />
-                <span className="visually-hidden">Next card</span>
+                <span className="visually-hidden">{t('tarot.inspect.nextCard')}</span>
               </button>
 
               <button
@@ -301,11 +309,11 @@ function Inspector({ entry, index, count, fromRect, onClose, onStep, reducedMoti
                 aria-pressed={flipped}
               >
                 <i className="fas fa-sync-alt" aria-hidden="true" />
-                {flipped ? 'Show the face 看正面' : 'Turn it over 翻面'}
+                {flipped ? t('tarot.inspect.showFace') : t('tarot.inspect.turnOver')}
               </button>
               <button type="button" className="tarot-inspect__btn tarot-inspect__btn--wide" onClick={onClose}>
                 <i className="fas fa-xmark" aria-hidden="true" />
-                Close 关闭
+                {t('common.close')}
               </button>
             </div>
           </div>
@@ -316,6 +324,7 @@ function Inspector({ entry, index, count, fromRect, onClose, onStep, reducedMoti
 }
 
 export default function Tarot() {
+  const { t, lang } = useI18n()
   const [deck, setDeck] = useState([])
   const [positions, setPositions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -360,11 +369,11 @@ export default function Tarot() {
         setRemaining(d.cards || [])
         setPositions(d.positions || [])
       } else {
-        setError(d.error || 'Could not load the deck.')
+        setError(d.error || t('tarot.page.deckLoadFailed'))
       }
       setLoading(false)
     })
-  }, [])
+  }, [t])
 
   // ── Row count follows the viewport ──────────────────────────
   useEffect(() => {
@@ -420,7 +429,7 @@ export default function Tarot() {
     // Fetched while the riffle plays, so the request has nowhere to show.
     const d = await api.post('/api/tarot/draw')
     if (!d.ok) {
-      setError(d.error || 'The cards would not come.')
+      setError(d.error || t('tarot.page.drawFailed'))
       setPhase('ready')
       return
     }
@@ -429,7 +438,7 @@ export default function Tarot() {
 
     const wait = reducedMotion ? 0 : RIFFLE_MS + deck.length * RIFFLE_STAGGER_MS
     timers.current.push(setTimeout(() => setPhase('choosing'), wait))
-  }, [phase, deck, reducedMotion, clearTimers])
+  }, [phase, deck, reducedMotion, clearTimers, t])
 
   // ── Picking a card ──────────────────────────────────────────
   /* Each card turns over the moment it lands — you see what you took before
@@ -442,7 +451,7 @@ export default function Tarot() {
     const d = await picksRef.current[slotIndex]
     if (!d?.ok) {
       clearTimers()
-      setError(d?.error || 'The card would not turn over. Shuffle again.')
+      setError(d?.error || t('tarot.page.pickFailed'))
       setFlight(null)
       setPhase('ready')
       return
@@ -457,7 +466,7 @@ export default function Tarot() {
       setRevealedCount(slotIndex + 1)
       if (slotIndex === POSITION_COUNT - 1) setPhase('done')
     }, settle))
-  }, [reducedMotion, clearTimers])
+  }, [reducedMotion, clearTimers, t])
 
   const pick = useCallback((card, el) => {
     // One card in the air at a time, or two fast clicks would both aim at the
@@ -632,19 +641,21 @@ export default function Tarot() {
     // The whole instruction is here, above the button, so that by the time
     // you reach "Start" you have already done the part that matters.
     ready: {
-      lead: 'Close your eyes. Hold your question, and say it to yourself three times.',
-      sub: '闭上眼，心中想着你的问题，默念三次，然后点击下方的 Start 开始。',
+      lead: t('tarot.page.readyLead'),
+      sub: t('tarot.page.readySub'),
     },
-    shuffling: { lead: 'Shuffling.', sub: '洗牌中。' },
+    shuffling: { lead: t('tarot.page.shufflingLead'), sub: '' },
     choosing: {
-      lead: chosen === 0 ? 'Now take three.' : `${POSITION_COUNT - chosen} to go.`,
+      lead: chosen === 0
+        ? t('tarot.page.takeThree')
+        : t('tarot.page.toGo', { n: POSITION_COUNT - chosen }),
       sub: nextPosition
-        ? `下一张是「${nextPosition.label_zh}」 ${nextPosition.label}`
+        ? t('tarot.page.nextIs', { pos: pick(nextPosition, lang) })
         : '',
     },
     // The cards are worth looking at properly, and nothing else on the page
     // says so — the slot is small enough to read as finished.
-    done: { lead: 'Your three cards.', sub: 'Tap one to look closer 点开任意一张细看' },
+    done: { lead: t('tarot.page.doneLead'), sub: t('tarot.page.doneSub') },
   }[phase]
 
   return (
@@ -652,11 +663,11 @@ export default function Tarot() {
       <div className="tarot__inner">
         <div className="tarot__head">
           <div>
-            <h1 className="tarot__title">Tarot</h1>
-            <p className="tarot__subtitle">三张牌 — 过去 现在 未来</p>
+            <h1 className="tarot__title">{t('tarot.page.title')}</h1>
+            <p className="tarot__subtitle">{t('tarot.page.subtitle')}</p>
           </div>
           <Link to="/tarot/history" className="tarot__head-link">
-            <i className="fas fa-clock-rotate-left" aria-hidden="true" /> History 历史
+            <i className="fas fa-clock-rotate-left" aria-hidden="true" /> {t('tarot.page.history')}
           </Link>
         </div>
 
@@ -684,7 +695,7 @@ export default function Tarot() {
           }}
           role={phase === 'choosing' ? 'group' : undefined}
           aria-label={phase === 'choosing'
-            ? `The shuffled deck, ${remaining.length} cards face down. Arrow keys to move along it, Enter to take a card.`
+            ? t('tarot.page.deckAria', { n: remaining.length })
             : undefined}
           onKeyDown={onDeckKeyDown}
         >
@@ -714,7 +725,7 @@ export default function Tarot() {
                     }}
                     tabIndex={phase === 'choosing' && seat.flat === focusSeatIndex ? 0 : -1}
                     disabled={phase !== 'choosing'}
-                    aria-label={`Take card ${i + 1} of row ${r + 1}`}
+                    aria-label={t('tarot.page.takeCardAria', { i: i + 1, r: r + 1 })}
                     onMouseEnter={(e) => partNeighbours(e.currentTarget.parentElement, seat.flat, true)}
                     onMouseLeave={(e) => partNeighbours(e.currentTarget.parentElement, seat.flat, false)}
                     onFocus={() => setFocusSeatIndex(seat.flat)}
@@ -748,7 +759,10 @@ export default function Tarot() {
                   ref={el => { slotRefs.current[i] = el }}
                   {...(revealed ? {
                     type: 'button',
-                    'aria-label': `Look closer at ${card.card.name} — ${pos.label}`,
+                    'aria-label': t('tarot.page.lookCloserAria', {
+                      name: pick(card.card, lang, 'name'),
+                      pos: pick(pos, lang),
+                    }),
                     onClick: (e) => inspect(i, e.currentTarget),
                   } : {})}
                 >
@@ -758,20 +772,20 @@ export default function Tarot() {
                     <div className="tarot__flipper">
                       <div className="tarot__face tarot__face--back" />
                       <div className="tarot__face tarot__face--front">
-                        <img src={`/tarot/${card.card.img}`} alt={revealed ? card.card.name : ''} draggable="false" />
+                        <img
+                          src={`/tarot/${card.card.img}`}
+                          alt={revealed ? pick(card.card, lang, 'name') : ''}
+                          draggable="false"
+                        />
                       </div>
                     </div>
                   )}
                 </Frame>
                 <div className="tarot__slot-label">
-                  {pos.label}
-                  <span className="label-zh">{pos.label_zh}</span>
+                  {pick(pos, lang)}
                 </div>
                 <div className="tarot__card-name">
-                  {revealed && card ? card.card.name : ''}
-                  {revealed && card?.card.name_zh && (
-                    <span className="tarot__card-name-zh">{card.card.name_zh}</span>
-                  )}
+                  {revealed && card ? pick(card.card, lang, 'name') : ''}
                 </div>
               </div>
             )
@@ -784,7 +798,7 @@ export default function Tarot() {
                reading — but someone who changed their mind after one card
                should not have to reload the page to start over. */
             <button type="button" className="tarot__btn tarot__btn--quiet" onClick={shuffle}>
-              Start over 重来
+              {t('tarot.page.startOver')}
             </button>
           ) : (
             <button
@@ -793,9 +807,9 @@ export default function Tarot() {
               onClick={shuffle}
               disabled={phase === 'shuffling'}
             >
-              {phase === 'shuffling' ? 'Shuffling… 洗牌中'
-                : phase === 'ready' ? 'Start 开始'
-                  : 'Ask again 再来一次'}
+              {phase === 'shuffling' ? t('tarot.page.shufflingBtn')
+                : phase === 'ready' ? t('tarot.page.start')
+                  : t('tarot.page.askAgain')}
             </button>
           )}
         </div>
@@ -812,18 +826,19 @@ export default function Tarot() {
             >
               <div className="tarot__entry-head">
                 <span className="tarot__entry-pos">
-                  {position.label}<span className="label-zh">{position.label_zh}</span>
+                  {pick(position, lang)}
                 </span>
                 <span className="tarot__entry-name">
-                  {card.name}
-                  {card.name_zh && <span className="tarot__entry-name-zh">{card.name_zh}</span>}
+                  {pick(card, lang, 'name')}
                 </span>
               </div>
               {/* The Chinese line is the conventional upright keywords, written
                   for this deck; the English is Waite's own 1911 text. They are
-                  two readings of the card, not one translated. */}
-              {card.keywords_zh && <p className="tarot__entry-keywords-zh mb-0">{card.keywords_zh}</p>}
-              {card.keywords && <p className="tarot__entry-keywords mb-0">{card.keywords}</p>}
+                  two readings of the card, not one translated, so each reader
+                  gets the one in their language. */}
+              {lang === 'zh'
+                ? card.keywords_zh && <p className="tarot__entry-keywords-zh mb-0">{card.keywords_zh}</p>
+                : card.keywords && <p className="tarot__entry-keywords mb-0">{card.keywords}</p>}
               {card.description && <p className="tarot__entry-desc mb-0">{card.description}</p>}
             </div>
           ))}
@@ -835,8 +850,8 @@ export default function Tarot() {
         )}
 
         <p className="tarot__footnote">
-          Rider–Waite–Smith deck, public domain in the US card text from
-          A. E. Waite, <em>The Pictorial Key to the Tarot</em> (1911)
+          {t('tarot.page.footnote')}{' '}
+          <em>{t('tarot.page.footnoteWork')}</em>{' '}(1911)
         </p>
       </div>
 

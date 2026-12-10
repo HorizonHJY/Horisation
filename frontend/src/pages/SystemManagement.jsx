@@ -5,29 +5,31 @@ import { summaryOf, dateOf, sortReleasesDesc } from '../lib/release.js'
 import { api } from '../api'
 import { ConfirmDialog } from '../components/Modal'
 
-// Predefined icon options for category picker
+// Predefined icon options for category picker. The label is a dictionary key
+// so the picker reads in the active language.
 const ICON_OPTIONS = [
-  { value: 'fa-tag',          label: 'Default (Tag)' },
-  { value: 'fa-tshirt',       label: 'Clothing / 衣服' },
-  { value: 'fa-couch',        label: 'Furniture / 家具' },
-  { value: 'fa-utensils',     label: 'Kitchen / 厨具' },
-  { value: 'fa-laptop',       label: 'Electronics' },
-  { value: 'fa-spa',          label: 'Beauty / 美妆' },
-  { value: 'fa-book',         label: 'Books' },
-  { value: 'fa-box',          label: 'Other / 其他' },
-  { value: 'fa-home',         label: 'Home Goods / 生活用品' },
-  { value: 'fa-baby',         label: 'Baby & Kids / 母婴' },
-  { value: 'fa-dumbbell',     label: 'Sports / 运动' },
-  { value: 'fa-car',          label: 'Automotive / 汽车' },
-  { value: 'fa-camera',       label: 'Camera / 摄影' },
-  { value: 'fa-gamepad',      label: 'Gaming / 游戏' },
-  { value: 'fa-paw',          label: 'Pets / 宠物' },
-  { value: 'fa-tools',        label: 'Tools / 工具' },
-  { value: 'fa-graduation-cap', label: 'Education / 教育' },
-  { value: 'fa-music',        label: 'Music / 音乐' },
+  { value: 'fa-tag',            labelKey: 'system.icons.default' },
+  { value: 'fa-tshirt',         labelKey: 'system.icons.clothing' },
+  { value: 'fa-couch',          labelKey: 'system.icons.furniture' },
+  { value: 'fa-utensils',       labelKey: 'system.icons.kitchen' },
+  { value: 'fa-laptop',         labelKey: 'system.icons.electronics' },
+  { value: 'fa-spa',            labelKey: 'system.icons.beauty' },
+  { value: 'fa-book',           labelKey: 'system.icons.books' },
+  { value: 'fa-box',            labelKey: 'system.icons.other' },
+  { value: 'fa-home',           labelKey: 'system.icons.homeGoods' },
+  { value: 'fa-baby',           labelKey: 'system.icons.babyKids' },
+  { value: 'fa-dumbbell',       labelKey: 'system.icons.sports' },
+  { value: 'fa-car',            labelKey: 'system.icons.automotive' },
+  { value: 'fa-camera',         labelKey: 'system.icons.camera' },
+  { value: 'fa-gamepad',        labelKey: 'system.icons.gaming' },
+  { value: 'fa-paw',            labelKey: 'system.icons.pets' },
+  { value: 'fa-tools',          labelKey: 'system.icons.tools' },
+  { value: 'fa-graduation-cap', labelKey: 'system.icons.education' },
+  { value: 'fa-music',          labelKey: 'system.icons.music' },
 ]
 
 function IconSelect({ value, onChange, id }) {
+  const { t } = useI18n()
   return (
     <select
       className="form-select form-select-sm"
@@ -37,7 +39,7 @@ function IconSelect({ value, onChange, id }) {
     >
       {ICON_OPTIONS.map(opt => (
         <option key={opt.value} value={opt.value}>
-          {opt.label}
+          {t(opt.labelKey)}
         </option>
       ))}
     </select>
@@ -55,6 +57,7 @@ function Toast({ toast }) {
 
 export default function SystemManagement() {
   const { user } = useAuth()
+  const { t } = useI18n()
   const [categories, setCategories]   = useState([])
   const [loading, setLoading]         = useState(true)
   const [saving, setSaving]           = useState(null)
@@ -82,40 +85,40 @@ export default function SystemManagement() {
   }
 
   async function handleSave(cat) {
-    if (!(cat.label_zh || '').trim()) { showToast('Chinese name is required.', 'warning'); return }
+    if (!(cat.label_zh || '').trim()) { showToast(t('errors.LABEL_ZH_REQUIRED'), 'warning'); return }
     setSaving(cat.slug)
     const d = await api.put(`/api/market/categories/${cat.slug}`, {
       label: cat.label, label_zh: cat.label_zh || '',
       order: Number(cat.order), active: cat.active, icon: cat.icon || 'fa-tag',
     })
     setSaving(null)
-    if (d.ok) showToast(`"${cat.label}" saved.`)
-    else showToast(d.error || 'Save failed.', 'danger')
+    if (d.ok) showToast(t('system.categories.saved', { name: cat.label }))
+    else showToast(errText(d, t, 'system.categories.saveFailed'), 'danger')
   }
 
   async function handleDelete(cat) {
-    if (!window.confirm(`Delete category "${cat.label}" (${cat.slug})? Existing listings with this category will keep the slug but it won't appear in filters.`)) return
+    if (!window.confirm(t('system.categories.confirmDelete', { name: cat.label, slug: cat.slug }))) return
     setDeleting(cat.slug)
     const d = await api.delete(`/api/market/categories/${cat.slug}`)
     setDeleting(null)
-    if (d.ok) { showToast(`"${cat.label}" deleted.`); loadCategories() }
-    else showToast(d.error || 'Delete failed.', 'danger')
+    if (d.ok) { showToast(t('system.categories.deleted', { name: cat.label })); loadCategories() }
+    else showToast(errText(d, t, 'system.categories.deleteFailed'), 'danger')
   }
 
   async function handleAddNew() {
     const { slug, label, label_zh, order, active, icon } = newRow
-    if (!slug.trim() || !label.trim() || !(label_zh || '').trim()) { showToast('Slug, label and Chinese name are required.', 'warning'); return }
+    if (!slug.trim() || !label.trim() || !(label_zh || '').trim()) { showToast(t('system.categories.allRequired'), 'warning'); return }
     const d = await api.post('/api/market/categories', {
       slug: slug.trim(), label: label.trim(), label_zh: (label_zh || '').trim(),
       order: Number(order), active, icon: icon || 'fa-tag',
     })
     if (d.ok) {
-      showToast(`Category "${label}" created.`)
+      showToast(t('system.categories.created', { name: label }))
       setNewRow({ slug: '', label: '', label_zh: '', order: 0, active: true, icon: 'fa-tag' })
       setAddingNew(false)
       loadCategories()
     } else {
-      showToast(d.error || 'Create failed.', 'danger')
+      showToast(errText(d, t, 'system.categories.createFailed'), 'danger')
     }
   }
 
@@ -125,7 +128,7 @@ export default function SystemManagement() {
 
       <div className="d-flex align-items-center mb-4">
         <i className="fas fa-cogs fa-lg me-2 text-primary" />
-        <h4 className="mb-0 fw-bold">System Management</h4>
+        <h4 className="mb-0 fw-bold">{t('system.heading')}</h4>
       </div>
 
       {/* ── Version history ── */}
@@ -145,14 +148,14 @@ export default function SystemManagement() {
       <div className="card shadow-sm">
         <div className="card-header d-flex align-items-center justify-content-between py-2">
           <span className="fw-semibold">
-            <i className="fas fa-tags me-2 text-primary" />Market Categories
+            <i className="fas fa-tags me-2 text-primary" />{t('system.categories.heading')}
           </span>
           <button
             className="btn btn-sm btn-primary"
             onClick={() => setAddingNew(v => !v)}
           >
             <i className={`fas ${addingNew ? 'fa-times' : 'fa-plus'} me-1`} />
-            {addingNew ? 'Cancel' : 'Add Category'}
+            {addingNew ? t('common.cancel') : t('system.categories.add')}
           </button>
         </div>
 
@@ -162,34 +165,34 @@ export default function SystemManagement() {
             <div className="p-3 border-bottom bg-light">
               <div className="row g-2 align-items-end">
                 <div className="col-12 col-sm-3">
-                  <label className="form-label small fw-medium mb-1">Slug <span className="text-danger">*</span></label>
+                  <label className="form-label small fw-medium mb-1">{t('system.categories.slug')} <span className="text-danger">*</span></label>
                   <input
                     className="form-control form-control-sm font-monospace"
-                    placeholder="e.g. sports"
+                    placeholder={t('system.categories.slugPlaceholder')}
                     value={newRow.slug}
                     onChange={e => setNewRow(r => ({ ...r, slug: e.target.value.toLowerCase().replace(/\s/g, '_') }))}
                   />
                 </div>
                 <div className="col-12 col-sm-2">
-                  <label className="form-label small fw-medium mb-1">Label (EN) <span className="text-danger">*</span></label>
+                  <label className="form-label small fw-medium mb-1">{t('system.categories.labelEn')} <span className="text-danger">*</span></label>
                   <input
                     className="form-control form-control-sm"
-                    placeholder="Sports"
+                    placeholder={t('system.categories.labelEnPlaceholder')}
                     value={newRow.label}
                     onChange={e => setNewRow(r => ({ ...r, label: e.target.value }))}
                   />
                 </div>
                 <div className="col-12 col-sm-2">
-                  <label className="form-label small fw-medium mb-1">中文 <span className="text-muted">(optional)</span></label>
+                  <label className="form-label small fw-medium mb-1">{t('system.categories.labelZh')} <span className="text-muted">({t('common.optional')})</span></label>
                   <input
                     className="form-control form-control-sm"
-                    placeholder="运动"
+                    placeholder={t('system.categories.labelZhPlaceholder')}
                     value={newRow.label_zh}
                     onChange={e => setNewRow(r => ({ ...r, label_zh: e.target.value }))}
                   />
                 </div>
                 <div className="col-12 col-sm-3">
-                  <label className="form-label small fw-medium mb-1">Icon</label>
+                  <label className="form-label small fw-medium mb-1">{t('system.categories.icon')}</label>
                   <div className="d-flex align-items-center gap-2">
                     <i className={`fas ${newRow.icon || 'fa-tag'} text-muted`} style={{ width: 16, textAlign: 'center' }} />
                     <div className="flex-grow-1">
@@ -202,7 +205,7 @@ export default function SystemManagement() {
                   </div>
                 </div>
                 <div className="col-4 col-sm-1">
-                  <label className="form-label small fw-medium mb-1">Order</label>
+                  <label className="form-label small fw-medium mb-1">{t('system.categories.order')}</label>
                   <input
                     type="number" className="form-control form-control-sm"
                     value={newRow.order}
@@ -217,12 +220,12 @@ export default function SystemManagement() {
                       onChange={e => setNewRow(r => ({ ...r, active: e.target.checked }))}
                       id="new-active"
                     />
-                    <label className="form-check-label small" htmlFor="new-active">Active</label>
+                    <label className="form-check-label small" htmlFor="new-active">{t('system.categories.active')}</label>
                   </div>
                 </div>
                 <div className="col-4 col-sm-1">
                   <button className="btn btn-sm btn-success w-100" onClick={handleAddNew}>
-                    <i className="fas fa-check me-1" />Save
+                    <i className="fas fa-check me-1" />{t('common.save')}
                   </button>
                 </div>
               </div>
@@ -230,19 +233,19 @@ export default function SystemManagement() {
           )}
 
           {loading ? (
-            <div className="text-center py-5 text-muted">Loading…</div>
+            <div className="text-center py-5 text-muted">{t('common.loading')}</div>
           ) : (
             <div className="table-responsive">
               <table className="table table-hover mb-0" style={{ fontSize: '.85rem' }}>
                 <thead className="table-light">
                   <tr>
                     <th style={{ width: 36 }}></th>
-                    <th style={{ width: 120 }}>Slug</th>
-                    <th style={{ minWidth: 110 }}>Label (EN)</th>
-                    <th style={{ minWidth: 100 }}>中文</th>
-                    <th style={{ minWidth: 160 }}>Icon</th>
-                    <th style={{ width: 72 }}>Order</th>
-                    <th style={{ width: 72 }}>Active</th>
+                    <th style={{ width: 120 }}>{t('system.categories.slug')}</th>
+                    <th style={{ minWidth: 110 }}>{t('system.categories.labelEn')}</th>
+                    <th style={{ minWidth: 100 }}>{t('system.categories.labelZh')}</th>
+                    <th style={{ minWidth: 160 }}>{t('system.categories.icon')}</th>
+                    <th style={{ width: 72 }}>{t('system.categories.order')}</th>
+                    <th style={{ width: 72 }}>{t('system.categories.active')}</th>
                     <th style={{ width: 96 }}></th>
                   </tr>
                 </thead>
@@ -258,7 +261,7 @@ export default function SystemManagement() {
                       <td className="align-middle">
                         <input
                           className="form-control form-control-sm"
-                          aria-label={`English label for ${cat.slug}`}
+                          aria-label={t('system.categories.labelEnFor', { slug: cat.slug })}
                           value={cat.label}
                           onChange={e => updateLocal(cat.slug, 'label', e.target.value)}
                         />
@@ -266,7 +269,7 @@ export default function SystemManagement() {
                       <td className="align-middle">
                         <input
                           className="form-control form-control-sm"
-                          aria-label={`Chinese label for ${cat.slug}`}
+                          aria-label={t('system.categories.labelZhFor', { slug: cat.slug })}
                           placeholder="—"
                           value={cat.label_zh || ''}
                           onChange={e => updateLocal(cat.slug, 'label_zh', e.target.value)}
@@ -309,7 +312,7 @@ export default function SystemManagement() {
                           >
                             {saving === cat.slug
                               ? <span className="spinner-border spinner-border-sm" />
-                              : <><i className="fas fa-save me-1" />Save</>
+                              : <><i className="fas fa-save me-1" />{t('common.save')}</>
                             }
                           </button>
                           <button
@@ -335,9 +338,7 @@ export default function SystemManagement() {
 
         <div className="card-footer text-muted small">
           <i className="fas fa-info-circle me-1" />
-          Inactive categories are hidden from the Market form but preserved on existing listings.
-          Slug cannot be changed after creation. The English label is what the interface shows;
-          the Chinese label rides along beneath it as an accent and may be left blank.
+          {t('system.categories.footer')}
         </div>
       </div>
 
@@ -345,7 +346,7 @@ export default function SystemManagement() {
       <div className="card shadow-sm mt-4">
         <div className="card-header py-2">
           <span className="fw-semibold">
-            <i className="fas fa-database me-2 text-success" />Database Management
+            <i className="fas fa-database me-2 text-success" />{t('system.db.heading')}
           </span>
         </div>
         <div className="card-body">
@@ -698,8 +699,13 @@ function PollsSection({ showToast }) {
   )
 }
 
+// The hidden download frame needs an accessible name; it is a technical
+// identifier, not copy, so it stays out of the dictionary.
+const DL_FRAME_TITLE = 'db-download'
+
 function DatabaseSection() {
   const { user } = useAuth()
+  const { t } = useI18n()
   const iframeRef = useRef(null)
   const [downloading, setDownloading] = useState(false)
   const [dbInfo, setDbInfo] = useState(null)
@@ -722,10 +728,10 @@ function DatabaseSection() {
       if (d.ok) {
         setDbInfo(d)
       } else {
-        setDbError(d.error || 'Failed to load DB info')
+        setDbError(errText(d, t, 'system.db.infoFailed'))
       }
     } catch (e) {
-      setDbError('Network error')
+      setDbError(t('common.networkRetry'))
     }
     setInfoLoading(false)
   }
@@ -753,20 +759,19 @@ function DatabaseSection() {
   return (
     <>
       {/* Hidden iframe for download trigger */}
-      <iframe ref={iframeRef} style={{ display: 'none' }} title="db-download" />
+      <iframe ref={iframeRef} style={{ display: 'none' }} title={DL_FRAME_TITLE} />
 
       <div className="row g-3 align-items-end">
         <div className="col-12 col-md-7">
           <p className="mb-1">
             <i className="fas fa-info-circle me-1 text-muted" />
-            Download a snapshot of all server database files (.db, .sqlite) as a ZIP archive.
-            Use with tools like DB Browser for SQLite or TablePlus to inspect data locally.
+            {t('system.db.intro')}
           </p>
 
           {infoLoading ? (
             <div className="text-muted small">
               <span className="spinner-border spinner-border-sm me-1" />
-              Loading DB info…
+              {t('system.db.loading')}
             </div>
           ) : dbError ? (
             <div className="text-muted small">
@@ -783,7 +788,7 @@ function DatabaseSection() {
                   </span>
                 ))
               ) : (
-                <span>No database files found</span>
+                <span>{t('system.db.noFiles')}</span>
               )}
             </div>
           ) : null}
@@ -793,7 +798,7 @@ function DatabaseSection() {
           {!isHorizon ? (
             <span className="small text-muted">
               <i className="fas fa-lock me-1" aria-hidden="true" />
-              Database download is restricted to the horizon account.
+              {t('system.db.restricted')}
             </span>
           ) : (
           <button
@@ -804,12 +809,12 @@ function DatabaseSection() {
             {downloading ? (
               <>
                 <span className="spinner-border spinner-border-sm me-1" />
-                Downloading…
+                {t('system.db.downloading')}
               </>
             ) : (
               <>
                 <i className="fas fa-download me-1" />
-                Download All DB Files
+                {t('system.db.download')}
               </>
             )}
           </button>

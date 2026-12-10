@@ -3,6 +3,7 @@ import {
   CHECK_INTERVAL_MS, buildIdOf, clearPending, currentAsset, decideUpdateAction,
   isTypingInto, latestAsset, markPending, readPending, refreshApp, syncServiceWorker,
 } from '../lib/appUpdate'
+import { translate } from '../i18n/dict.js'
 
 /* PWA update prompt.
    Checks every minute, and on every visibility/focus change, whether the
@@ -10,6 +11,10 @@ import {
    mismatch it refreshes by itself — once per build, guarded by
    sessionStorage — so the installed app never needs a full quit. The banner
    stays as the fallback for when the automatic refresh did not take. */
+
+/* This banner mounts above every provider so it works even when sign-in
+   fails, so it reads the language from <html lang> instead of the hook. */
+const docLang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'zh') ? 'zh' : 'en'
 
 /* Re-exported for the Settings page's version card, which runs the same
    check on demand. */
@@ -85,14 +90,15 @@ export default function UpdatePrompt() {
 
   if (!latest || dismissedFor === latest) return null
 
+  const t = key => translate(docLang(), key)
   return (
     <div className="app-update" role="status" aria-live="polite">
       <i className="fas fa-arrows-rotate" aria-hidden="true" />
-      <span className="app-update__text">有新版本可用 · A new version is ready</span>
+      <span className="app-update__text">{t('shell.updateReady')}</span>
       <button type="button" className="app-update__btn" onClick={refresh} disabled={busy}>
-        {busy ? '刷新中…' : 'Refresh'}
+        {busy ? t('shell.refreshing') : t('shell.refresh')}
       </button>
-      <button type="button" className="app-update__close" aria-label="Later" onClick={() => setDismissedFor(latest)}>
+      <button type="button" className="app-update__close" aria-label={t('shell.later')} onClick={() => setDismissedFor(latest)}>
         <i className="fas fa-xmark" aria-hidden="true" />
       </button>
     </div>

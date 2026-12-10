@@ -8,8 +8,9 @@ import MemberChips from '../components/MemberChips'
 import ExpenseDateGroups from '../components/ExpenseDateGroups'
 import ExpensePie from '../components/ExpensePie'
 import SettlementList from '../components/SettlementList'
-import { categoryColor } from '../lib/expenseCategories'
+import { categoryColor, categoryLabelKey } from '../lib/expenseCategories'
 import { isImeEnter } from '../lib/enterSubmit'
+import { useI18n } from '../i18n/index.jsx'
 import {
   DndContext,
   closestCenter,
@@ -28,19 +29,21 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 
 // ── Entry type config ─────────────────────────────────────────────────────────
+// `labelKey` is resolved with t() at render time, so a language switch
+// relabels the chips without rebuilding this table.
 export const ENTRY_TYPES = [
-  { value: 'breakfast',  label: '早饭',   icon: 'fa-coffee',       color: '#f59e0b', bg: '#fef3c7' },
-  { value: 'brunch',     label: 'Brunch', icon: 'fa-egg',          color: '#f97316', bg: '#ffedd5' },
-  { value: 'lunch',      label: '午饭',   icon: 'fa-utensils',     color: '#10b981', bg: '#d1fae5' },
-  { value: 'dinner',     label: '晚饭',   icon: 'fa-moon',         color: '#6366f1', bg: '#ede9fe' },
-  { value: 'hiking',     label: 'Hiking', icon: 'fa-hiking',       color: '#059669', bg: '#ecfdf5' },
-  { value: 'shopping',   label: '逛街',   icon: 'fa-shopping-bag', color: '#ec4899', bg: '#fce7f3' },
-  { value: 'attraction', label: '景点',   icon: 'fa-landmark',     color: '#3b82f6', bg: '#dbeafe' },
-  { value: 'transport',  label: '交通',   icon: 'fa-car',          color: '#64748b', bg: '#f1f5f9' },
-  { value: 'hotel',      label: '酒店',   icon: 'fa-hotel',        color: '#8b5cf6', bg: '#ede9fe' },
-  { value: 'bar',        label: '酒吧',   icon: 'fa-martini-glass', color: '#b45309', bg: '#fef3c7' },
-  { value: 'leisure',    label: '休闲',   icon: 'fa-gamepad',      color: '#0891b2', bg: '#cffafe' },
-  { value: 'other',      label: '其他',   icon: 'fa-circle',       color: '#94a3b8', bg: '#f8fafc' },
+  { value: 'breakfast',  labelKey: 'travel.type.breakfast',  icon: 'fa-coffee',       color: '#f59e0b', bg: '#fef3c7' },
+  { value: 'brunch',     labelKey: 'travel.type.brunch',     icon: 'fa-egg',          color: '#f97316', bg: '#ffedd5' },
+  { value: 'lunch',      labelKey: 'travel.type.lunch',      icon: 'fa-utensils',     color: '#10b981', bg: '#d1fae5' },
+  { value: 'dinner',     labelKey: 'travel.type.dinner',     icon: 'fa-moon',         color: '#6366f1', bg: '#ede9fe' },
+  { value: 'hiking',     labelKey: 'travel.type.hiking',     icon: 'fa-hiking',       color: '#059669', bg: '#ecfdf5' },
+  { value: 'shopping',   labelKey: 'travel.type.shopping',   icon: 'fa-shopping-bag', color: '#ec4899', bg: '#fce7f3' },
+  { value: 'attraction', labelKey: 'travel.type.attraction', icon: 'fa-landmark',     color: '#3b82f6', bg: '#dbeafe' },
+  { value: 'transport',  labelKey: 'travel.type.transport',  icon: 'fa-car',          color: '#64748b', bg: '#f1f5f9' },
+  { value: 'hotel',      labelKey: 'travel.type.hotel',      icon: 'fa-hotel',        color: '#8b5cf6', bg: '#ede9fe' },
+  { value: 'bar',        labelKey: 'travel.type.bar',        icon: 'fa-martini-glass', color: '#b45309', bg: '#fef3c7' },
+  { value: 'leisure',    labelKey: 'travel.type.leisure',    icon: 'fa-gamepad',      color: '#0891b2', bg: '#cffafe' },
+  { value: 'other',      labelKey: 'travel.type.other',      icon: 'fa-circle',       color: '#94a3b8', bg: '#f8fafc' },
 ]
 export const TYPE_MAP = Object.fromEntries(ENTRY_TYPES.map(t => [t.value, t]))
 const EMPTY_ENTRY = { type: 'attraction', name: '', time_start: '', time_end: '', address: '', notes: '' }
@@ -76,19 +79,21 @@ function Toast({ toast }) {
 }
 
 function TypeBadge({ type }) {
-  const t = TYPE_MAP[type] || TYPE_MAP['other']
+  const { t } = useI18n()
+  const ty = TYPE_MAP[type] || TYPE_MAP['other']
   return (
     <span
       className="badge rounded-pill d-inline-flex align-items-center gap-1"
-      style={{ background: t.bg, color: t.color, fontWeight: 600, fontSize: '0.75rem', padding: '4px 8px' }}
+      style={{ background: ty.bg, color: ty.color, fontWeight: 600, fontSize: '0.75rem', padding: '4px 8px' }}
     >
-      <i className={`fas ${t.icon}`} style={{ fontSize: '0.65rem' }} />
-      {t.label}
+      <i className={`fas ${ty.icon}`} style={{ fontSize: '0.65rem' }} />
+      {t(ty.labelKey)}
     </span>
   )
 }
 
 function CopyBadge({ planId }) {
+  const { t } = useI18n()
   const [copied, setCopied] = useState(false)
   function copy() {
     const url = window.location.origin + '/t/' + planId
@@ -102,13 +107,13 @@ function CopyBadge({ planId }) {
       onClick={copy}
       className="badge bg-secondary user-select-none tp-ibtn"
       style={{ cursor: 'pointer', fontSize: '0.85rem', letterSpacing: 2, padding: '5px 10px' }}
-      title="复制分享链接"
+      title={t('travel.copyShareLink')}
       role="button"
       tabIndex={0}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); copy() } }}
     >
       <i className={`fas ${copied ? 'fa-check' : 'fa-share-alt'} me-1`} style={{ fontSize: '0.7rem' }} />
-      {copied ? '已复制链接' : planId}
+      {copied ? t('travel.linkCopied') : planId}
     </span>
   )
 }
@@ -129,6 +134,7 @@ function useEntrySortable(entry) {
 
 // ── Sortable table row ────────────────────────────────────────────────────────
 function SortableRow({ entry, onEdit, onDelete }) {
+  const { t } = useI18n()
   const { attributes, listeners, setNodeRef, isDragging, style: rowStyle } = useEntrySortable(entry)
 
   return (
@@ -146,8 +152,8 @@ function SortableRow({ entry, onEdit, onDelete }) {
             borderRadius: 4,
             touchAction: 'none',   // required for mobile
           }}
-          title="拖拽排序"
-          aria-label="拖拽排序"
+          title={t('travel.dragToReorder')}
+          aria-label={t('travel.dragToReorder')}
         >
           <i className="fas fa-grip-vertical" style={{ fontSize: '0.8rem' }} />
         </span>
@@ -195,13 +201,13 @@ function SortableRow({ entry, onEdit, onDelete }) {
             className="btn btn-xs btn-outline-secondary tp-ibtn"
             style={{ fontSize: '.72rem', padding: '2px 7px' }}
             onClick={() => onEdit(entry)}
-            aria-label="编辑"
+            aria-label={t('common.edit')}
           ><i className="fas fa-pen" /></button>
           <button
             className="btn btn-xs btn-outline-danger tp-ibtn"
             style={{ fontSize: '.72rem', padding: '2px 7px' }}
             onClick={() => onDelete(entry)}
-            aria-label="删除"
+            aria-label={t('common.delete')}
           ><i className="fas fa-trash" /></button>
         </div>
       </td>
@@ -214,8 +220,9 @@ function SortableRow({ entry, onEdit, onDelete }) {
 // you need while standing on the street. The card shows both, and the address
 // opens Google Maps.
 function SortableCard({ entry, onEdit, onDelete }) {
+  const { t } = useI18n()
   const { attributes, listeners, setNodeRef, isDragging, style } = useEntrySortable(entry)
-  const t = TYPE_MAP[entry.type] || TYPE_MAP['other']
+  const ty = TYPE_MAP[entry.type] || TYPE_MAP['other']
 
   return (
     <li ref={setNodeRef} style={style} className="tp-card">
@@ -223,17 +230,17 @@ function SortableCard({ entry, onEdit, onDelete }) {
         <span className="tp-card__time">
           {entry.time_start
             ? <>{entry.time_start}{entry.time_end && <span className="tp-card__time-end">– {entry.time_end}</span>}</>
-            : <span style={{ opacity: 0.45 }}>未定时间</span>}
+            : <span style={{ opacity: 0.45 }}>{t('travel.noTime')}</span>}
         </span>
         <TypeBadge type={entry.type} />
       </div>
-      <div className="tp-card__name" style={{ borderLeftColor: t.color }}>{entry.name}</div>
+      <div className="tp-card__name" style={{ borderLeftColor: ty.color }}>{entry.name}</div>
       {entry.address && (
         <a
           className="tp-card__addr"
           href={mapsUrl(entry.address)}
           target="_blank" rel="noopener noreferrer"
-          title="在 Google Maps 打开"
+          title={t('travel.openInMaps')}
         >
           <i className="fas fa-map-marker-alt" />
           <span>{entry.address}</span>
@@ -241,21 +248,21 @@ function SortableCard({ entry, onEdit, onDelete }) {
       )}
       {entry.notes && <div className="tp-card__notes">{entry.notes}</div>}
       <div className="tp-card__acts">
-        <button type="button" className="btn btn-outline-secondary tp-ibtn tp-card__btn" onClick={() => onEdit(entry)} aria-label="编辑">
-          <i className="fas fa-pen" /><span>编辑</span>
+        <button type="button" className="btn btn-outline-secondary tp-ibtn tp-card__btn" onClick={() => onEdit(entry)} aria-label={t('common.edit')}>
+          <i className="fas fa-pen" /><span>{t('common.edit')}</span>
         </button>
-        <button type="button" className="btn btn-outline-danger tp-ibtn tp-card__btn" onClick={() => onDelete(entry)} aria-label="删除">
-          <i className="fas fa-trash" /><span>删除</span>
+        <button type="button" className="btn btn-outline-danger tp-ibtn tp-card__btn" onClick={() => onDelete(entry)} aria-label={t('common.delete')}>
+          <i className="fas fa-trash" /><span>{t('common.delete')}</span>
         </button>
         <span
           {...attributes}
           {...listeners}
           className="btn btn-outline-secondary tp-ibtn tp-card__btn tp-card__drag"
           style={{ cursor: isDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
-          title="拖拽排序"
-          aria-label="拖拽排序"
+          title={t('travel.dragToReorder')}
+          aria-label={t('travel.dragToReorder')}
         >
-          <i className="fas fa-grip-vertical" /><span>拖拽</span>
+          <i className="fas fa-grip-vertical" /><span>{t('travel.drag')}</span>
         </span>
       </div>
     </li>
@@ -264,6 +271,7 @@ function SortableCard({ entry, onEdit, onDelete }) {
 
 // ── Day Table with DnD ────────────────────────────────────────────────────────
 function DayTable({ entries, onEdit, onDelete, onReorder, phone }) {
+  const { t } = useI18n()
   const sensors = useSensors(
     useSensor(PointerSensor, {
       // Require 5px movement before drag starts — prevents accidental drags on click
@@ -285,7 +293,7 @@ function DayTable({ entries, onEdit, onDelete, onReorder, phone }) {
     return (
       <div className="text-center py-5 text-muted">
         <i className="fas fa-map-marked-alt fa-2x mb-2 d-block" style={{ opacity: 0.2 }} />
-        <span className="small">这天还没有安排，点击下方添加第一个项目</span>
+        <span className="small">{t('travel.day.empty')}</span>
       </div>
     )
   }
@@ -312,11 +320,11 @@ function DayTable({ entries, onEdit, onDelete, onReorder, phone }) {
           <thead className="table-light">
             <tr>
               <th style={{ width: 28 }}></th>
-              <th style={{ width: 100 }}>时间</th>
-              <th style={{ width: 90 }}>类型</th>
-              <th style={{ minWidth: 130 }}>名称</th>
-              <th style={{ minWidth: 150 }} className="d-none d-md-table-cell">地址</th>
-              <th style={{ minWidth: 150 }} className="d-none d-lg-table-cell">备注</th>
+              <th style={{ width: 100 }}>{t('travel.col.time')}</th>
+              <th style={{ width: 90 }}>{t('travel.col.type')}</th>
+              <th style={{ minWidth: 130 }}>{t('travel.col.name')}</th>
+              <th style={{ minWidth: 150 }} className="d-none d-md-table-cell">{t('travel.col.address')}</th>
+              <th style={{ minWidth: 150 }} className="d-none d-lg-table-cell">{t('travel.col.notes')}</th>
               <th style={{ width: 72 }}></th>
             </tr>
           </thead>
@@ -361,9 +369,13 @@ function minutesBetween(start, end) {
   return d
 }
 
-function fmtDuration(m) {
-  if (m % 60 === 0) return `${m / 60} 小时`
-  return `${m} 分钟`
+// Not a component, so the caller hands it `t`.
+function fmtDuration(m, t) {
+  if (m % 60 === 0) {
+    const h = m / 60
+    return t('travel.hours', { count: h, n: h })
+  }
+  return t('travel.minutes', { count: m, n: m })
 }
 
 function TimeSelect({ value, onChange, label }) {
@@ -380,6 +392,7 @@ function TimeSelect({ value, onChange, label }) {
 }
 
 function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
+  const { t } = useI18n()
   const isEdit = !!entry
   const [form, setForm]     = useState(
     isEdit
@@ -399,7 +412,7 @@ function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!form.name.trim()) { showToast('名称不能为空', 'danger'); return }
+    if (!form.name.trim()) { showToast(t('travel.entry.nameRequired'), 'danger'); return }
     setSaving(true)
     const payload = { ...form, day_number: dayNumber, name: form.name.trim() }
     const d = isEdit
@@ -407,61 +420,63 @@ function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
       : await api.post(`/api/travel/plans/${planId}/entries`, payload)
     setSaving(false)
     if (d.ok) { onSaved(d.entry); onClose() }
-    else showToast(d.error || '保存失败', 'danger')
+    else showToast(d.error || t('travel.saveFailed'), 'danger')
   }
 
+  const modalTitle = isEdit ? t('travel.entry.editTitle') : t('travel.entry.addTitle')
+
   return (
-    <Modal onClose={onClose} title={isEdit ? '编辑项目' : '添加项目'} className="tp-modal">
+    <Modal onClose={onClose} title={modalTitle} className="tp-modal">
       {({ titleId }) => (
         <form onSubmit={handleSubmit} className="tp-modal__form">
           <div className="modal-header">
             <h5 className="modal-title fw-bold" id={titleId}>
               <i className="fas fa-map-marker-alt me-2 text-primary" />
-              {isEdit ? '编辑项目' : '添加项目'}
+              {modalTitle}
             </h5>
-            <button type="button" className="btn-close" aria-label="关闭" onClick={onClose} />
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
           </div>
           <div className="modal-body">
               {/* Name */}
               <div className="mb-3">
-                <label className="form-label fw-medium small" htmlFor="tp-entry-name">名称 <span className="text-danger">*</span></label>
+                <label className="form-label fw-medium small" htmlFor="tp-entry-name">{t('travel.col.name')} <span className="text-danger">*</span></label>
                 <input
                   id="tp-entry-name" className="form-control" autoFocus
-                  placeholder="如：秋叶原 / 寿司小仓 / 新干线"
+                  placeholder={t('travel.entry.namePlaceholder')}
                   value={form.name} onChange={e => set('name', e.target.value)}
                 />
               </div>
               {/* Type: one row that scrolls sideways, so ten chips never
                   stack into four lines on a phone */}
               <div className="mb-3">
-                <label className="form-label fw-medium small">类型</label>
+                <label className="form-label fw-medium small">{t('travel.col.type')}</label>
                 <select
                   className="form-select"
-                  aria-label="类型"
+                  aria-label={t('travel.col.type')}
                   value={form.type}
                   onChange={e => set('type', e.target.value)}
                 >
-                  {ENTRY_TYPES.map(t => (
-                    <option key={t.value} value={t.value}>{t.label}</option>
+                  {ENTRY_TYPES.map(ty => (
+                    <option key={ty.value} value={ty.value}>{t(ty.labelKey)}</option>
                   ))}
                 </select>
               </div>
               {/* Time */}
               <div className="mb-3">
-                <label className="form-label fw-medium small">时间</label>
+                <label className="form-label fw-medium small">{t('travel.col.time')}</label>
                 <div className="d-flex align-items-center gap-2 flex-wrap">
-                  <TimeSelect value={form.time_start} onChange={setStart} label="开始时间" />
+                  <TimeSelect value={form.time_start} onChange={setStart} label={t('travel.entry.startTime')} />
                   <select
                     className="form-select form-select-sm"
-                    aria-label="时长"
+                    aria-label={t('travel.entry.duration')}
                     style={{ maxWidth: 128 }}
                     value={duration || ''}
                     onChange={e => setDuration(Number(e.target.value))}
                   >
-                    <option value="">时长</option>
-                    {DURATIONS.map(d => <option key={d} value={d}>{fmtDuration(d)}</option>)}
+                    <option value="">{t('travel.entry.duration')}</option>
+                    {DURATIONS.map(d => <option key={d} value={d}>{fmtDuration(d, t)}</option>)}
                     {duration > 0 && !DURATIONS.includes(duration) && (
-                      <option value={duration}>{fmtDuration(duration)}</option>
+                      <option value={duration}>{fmtDuration(duration, t)}</option>
                     )}
                   </select>
                 </div>
@@ -471,21 +486,21 @@ function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
               </div>
               {/* Address */}
               <div className="mb-3">
-                <label className="form-label fw-medium small" htmlFor="tp-entry-addr">地址</label>
-                <input id="tp-entry-addr" className="form-control" placeholder="详细地址或地标" value={form.address} onChange={e => set('address', e.target.value)} />
+                <label className="form-label fw-medium small" htmlFor="tp-entry-addr">{t('travel.col.address')}</label>
+                <input id="tp-entry-addr" className="form-control" placeholder={t('travel.entry.addressPlaceholder')} value={form.address} onChange={e => set('address', e.target.value)} />
               </div>
               {/* Notes */}
               <div className="mb-1">
-                <label className="form-label fw-medium small" htmlFor="tp-entry-notes">备注</label>
-                <textarea id="tp-entry-notes" className="form-control" rows={2} placeholder="注意事项、预约信息、推荐菜品…" value={form.notes} onChange={e => set('notes', e.target.value)} />
+                <label className="form-label fw-medium small" htmlFor="tp-entry-notes">{t('travel.col.notes')}</label>
+                <textarea id="tp-entry-notes" className="form-control" rows={2} placeholder={t('travel.entry.notesPlaceholder')} value={form.notes} onChange={e => set('notes', e.target.value)} />
               </div>
           </div>
           <div className="modal-footer tp-modal__footer">
-            <button type="button" className="btn btn-outline-secondary" onClick={onClose}>取消</button>
+            <button type="button" className="btn btn-outline-secondary" onClick={onClose}>{t('common.cancel')}</button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
               {saving
-                ? <><span className="spinner-border spinner-border-sm me-1" />保存中…</>
-                : <><i className="fas fa-check me-1" />{isEdit ? '保存修改' : '添加'}</>
+                ? <><span className="spinner-border spinner-border-sm me-1" />{t('common.saving')}</>
+                : <><i className="fas fa-check me-1" />{isEdit ? t('travel.entry.saveChanges') : t('travel.entry.add')}</>
               }
             </button>
           </div>
@@ -497,6 +512,7 @@ function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
 
 // ── Plan View ─────────────────────────────────────────────────────────────────
 function PlanParticipants({ plan, showToast, onLinked }) {
+  const { t } = useI18n()
   const [bill, setBill]     = useState(null)
   const [friends, setFriends] = useState([])
   useEffect(() => {
@@ -505,7 +521,7 @@ function PlanParticipants({ plan, showToast, onLinked }) {
     api.get('/api/travel/friends').then(d => { if (alive && d.ok) setFriends(d.friends || []) })
     return () => { alive = false }
   }, [plan.id])
-  if (!bill) return <p className="text-muted small">参与人加载中…</p>
+  if (!bill) return <p className="text-muted small">{t('travel.participants.loading')}</p>
   if (bill.closed_at) {
     return (
       <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
@@ -528,6 +544,7 @@ function PlanParticipants({ plan, showToast, onLinked }) {
 }
 
 function PlanView({ plan: initPlan, onBack, showToast }) {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [plan, setPlan]               = useState(initPlan)
   const [activeDay, setActiveDay]     = useState(1)
@@ -567,38 +584,38 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
     const d = await api.put(`/api/travel/plans/${plan.id}`, { name: nameInput.trim() })
     setSaving(false)
     if (d.ok) { setPlan(p => ({ ...p, name: nameInput.trim() })); setEditingName(false) }
-    else showToast(d.error || '保存失败', 'danger')
+    else showToast(d.error || t('travel.saveFailed'), 'danger')
   }
 
   async function saveToMine() {
     const d = await api.post(`/api/travel/plans/${plan.id}/save`, {})
-    if (d.ok) { setPlan(p => ({ ...p, saved: true })); showToast('已保存到我的行程', 'success') }
-    else showToast(d.error || '保存失败', 'danger')
+    if (d.ok) { setPlan(p => ({ ...p, saved: true })); showToast(t('travel.savedToMine'), 'success') }
+    else showToast(d.error || t('travel.saveFailed'), 'danger')
   }
 
   async function addDay() {
     const newNum = plan.num_days + 1
     const d = await api.put(`/api/travel/plans/${plan.id}`, { num_days: newNum })
     if (d.ok) { setPlan(d.plan); setActiveDay(newNum) }
-    else showToast(d.error || '添加失败', 'danger')
+    else showToast(d.error || t('travel.addFailed'), 'danger')
   }
 
   async function removeDay(day) {
     if (plan.num_days <= 1) {
-      showToast('至少保留一天', 'warning')
+      showToast(t('travel.keepOneDay'), 'warning')
       return
     }
     setConfirmBusy(true)
-    // 删除该天所有条目
+    // Delete every entry on that day first.
     const toDelete = plan.entries.filter(e => e.day_number === day)
     for (const entry of toDelete) {
       await api.delete(`/api/travel/plans/${plan.id}/entries/${entry.id}`)
     }
-    // 更新天数
+    // Then shrink the trip by one day.
     const newNum = plan.num_days - 1
     const d = await api.put(`/api/travel/plans/${plan.id}`, { num_days: newNum })
     if (d.ok) {
-      // 把后面天的条目往前挪一天
+      // Shift the entries of later days up by one.
       for (const e of plan.entries) {
         if (e.day_number > day) {
           await api.put(`/api/travel/plans/${plan.id}/entries/${e.id}`, { day_number: e.day_number - 1 })
@@ -607,9 +624,9 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
       setPlan(d.plan)
       if (activeDay > newNum) setActiveDay(newNum)
       else if (activeDay === day && activeDay > 1) setActiveDay(activeDay - 1)
-      showToast('已删除第 ' + day + ' 天', 'success')
+      showToast(t('travel.dayDeleted', { n: day }), 'success')
     } else {
-      showToast('删除失败', 'danger')
+      showToast(t('travel.deleteFailed'), 'danger')
     }
     setConfirmBusy(false)
     setConfirm(null)
@@ -625,7 +642,7 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
           : [...p.entries, entry],
       }
     })
-    showToast(entryModal?.editing ? '已更新' : '已添加', 'success')
+    showToast(entryModal?.editing ? t('travel.updated') : t('travel.added'), 'success')
   }
 
   async function deleteEntry(entryId) {
@@ -635,9 +652,9 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
     setConfirm(null)
     if (d.ok) {
       setPlan(p => ({ ...p, entries: p.entries.filter(e => e.id !== entryId) }))
-      showToast('已删除', 'success')
+      showToast(t('travel.deleted'), 'success')
     } else {
-      showToast(d.error || '删除失败', 'danger')
+      showToast(d.error || t('travel.deleteFailed'), 'danger')
     }
   }
 
@@ -660,7 +677,7 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
     const orders = updated.map(e => ({ id: e.id, display_order: e.display_order }))
     const d = await api.put(`/api/travel/plans/${plan.id}/entries/reorder`, { orders })
     setReordering(false)
-    if (!d.ok) showToast('顺序保存失败', 'danger')
+    if (!d.ok) showToast(t('travel.reorderFailed'), 'danger')
   }
 
   return (
@@ -669,18 +686,18 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
           title never pushes the share code off a phone screen */}
       <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
         <button className="btn btn-sm btn-outline-secondary tp-ibtn" onClick={onBack}>
-          <i className="fas fa-arrow-left me-1" />我的行程
+          <i className="fas fa-arrow-left me-1" />{t('travel.myPlans')}
         </button>
         <div className="d-flex align-items-center gap-2">
           {reordering && (
             <span className="text-muted small">
               <span className="spinner-border spinner-border-sm me-1" style={{ width: 10, height: 10 }} />
-              保存顺序…
+              {t('travel.savingOrder')}
             </span>
           )}
           <button type="button" className="btn btn-sm btn-outline-secondary tp-ibtn"
             onClick={() => navigate(`/t/${plan.id}/journal`)}>
-            <i className="fas fa-book-open me-1" aria-hidden="true" />手帐
+            <i className="fas fa-book-open me-1" aria-hidden="true" />{t('travel.openJournal')}
           </button>
           <CopyBadge planId={plan.id} />
         </div>
@@ -693,14 +710,14 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
               style={{ maxWidth: 260, fontSize: '1.1rem' }}
               value={nameInput}
               autoFocus
-              aria-label="行程名称"
+              aria-label={t('travel.planName')}
               onChange={e => setNameInput(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && !isImeEnter(e)) saveName(); if (e.key === 'Escape') setEditingName(false) }}
             />
-            <button className="btn btn-sm btn-primary tp-ibtn" onClick={saveName} disabled={saving} aria-label="保存名称">
+            <button className="btn btn-sm btn-primary tp-ibtn" onClick={saveName} disabled={saving} aria-label={t('travel.saveName')}>
               {saving ? <span className="spinner-border spinner-border-sm" /> : <i className="fas fa-check" />}
             </button>
-            <button className="btn btn-sm btn-outline-secondary tp-ibtn" onClick={() => setEditingName(false)} aria-label="取消">
+            <button className="btn btn-sm btn-outline-secondary tp-ibtn" onClick={() => setEditingName(false)} aria-label={t('common.cancel')}>
               <i className="fas fa-times" />
             </button>
           </div>
@@ -709,7 +726,7 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
             className="mb-0 fw-bold d-flex align-items-center gap-1 min-w-0"
             style={{ cursor: 'pointer', overflowWrap: 'anywhere' }}
             onClick={() => setEditingName(true)}
-            title="点击编辑行程名称"
+            title={t('travel.editNameHint')}
           >
             {plan.name}
             <i className="fas fa-pen text-muted ms-1" style={{ fontSize: '0.7rem', opacity: 0.5 }} />
@@ -719,33 +736,33 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
       {plan.is_owner === false && !plan.saved && (
         <div className="mb-3">
           <button className="btn btn-sm btn-primary tp-ibtn" onClick={saveToMine}>
-            <i className="fas fa-download me-1" />保存到我的行程
+            <i className="fas fa-download me-1" />{t('travel.saveToMine')}
           </button>
         </div>
       )}
       {/* Plan / Expenses switch. A segmented control rather than a pill pair:
           the two panels below look nothing alike, and the switch should say
           which one you are in before you scroll. */}
-      <div className="tp-switch" role="tablist" aria-label="成员、行程或费用">
-        {[{ k: 'members', label: '成员', icon: 'fa-users' }, { k: 'plan', label: '行程', icon: 'fa-route' }, { k: 'expenses', label: '费用', icon: 'fa-receipt' }].map(t => (
+      <div className="tp-switch" role="tablist" aria-label={t('travel.tabsLabel')}>
+        {[{ k: 'members', labelKey: 'travel.tab.members', icon: 'fa-users' }, { k: 'plan', labelKey: 'travel.tab.plan', icon: 'fa-route' }, { k: 'expenses', labelKey: 'travel.tab.expenses', icon: 'fa-receipt' }].map(tab => (
           <button
-            key={t.k}
+            key={tab.k}
             role="tab"
-            aria-selected={view === t.k}
-            className={`tp-switch__btn${view === t.k ? ' is-on' : ''}`}
-            onClick={() => setView(t.k)}
+            aria-selected={view === tab.k}
+            className={`tp-switch__btn${view === tab.k ? ' is-on' : ''}`}
+            onClick={() => setView(tab.k)}
           >
-            <i className={`fas ${t.icon}`} aria-hidden="true" />
-            {t.label}
+            <i className={`fas ${tab.icon}`} aria-hidden="true" />
+            {t(tab.labelKey)}
           </button>
         ))}
       </div>
       <div className="tp-context">
         {view === 'plan'
-          ? <>共 {plan.num_days} 天 · {plan.entries.length} 个安排</>
+          ? <>{t('travel.days', { count: plan.num_days, n: plan.num_days })}{t('common.listSep')}{t('travel.ctx.entries', { count: plan.entries.length, n: plan.entries.length })}</>
           : view === 'expenses'
-            ? <>记一笔，自动算清谁该给谁</>
-            : <>{plan.members?.length || 0} 人可以访问这趟行程</>}
+            ? <>{t('travel.ctx.expenses')}</>
+            : <>{t('travel.ctx.members', { count: plan.members?.length || 0, n: plan.members?.length || 0 })}</>}
       </div>
       <div className="tp-rule" />
 
@@ -754,10 +771,10 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
           <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
             <MemberChips members={plan.members} showToast={showToast} />
           </div>
-          <div className="text-muted small mb-1">成员与参与人</div>
+          <div className="text-muted small mb-1">{t('travel.membersAndParticipants')}</div>
           <PlanParticipants plan={plan} showToast={showToast}
             onLinked={() => api.get(`/api/travel/plans/${plan.id}`).then(d => { if (d.ok) setPlan(d.plan) })} />
-          <p className="text-muted small mb-0">选好友或直接填一个名字。填的是真实账号时，TA 会同时成为这趟行程的成员；填的不是账号，就只参与记账分摊。</p>
+          <p className="text-muted small mb-0">{t('travel.membersHint')}</p>
         </div>
       ) : view === 'expenses' ? (
         <ExpenseTab plan={plan} showToast={showToast} />
@@ -778,7 +795,7 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
               onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveDay(d) } }}
               style={{ minWidth: 72, paddingRight: plan.num_days > 1 ? '22px' : undefined }}
             >
-              Day {d}
+              {t('travel.dayN', { n: d })}
               {count > 0 && (
                 <span
                   className="badge ms-1"
@@ -796,7 +813,7 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
           )
         })}
         {plan.num_days < 30 && (
-          <button className="btn btn-sm btn-outline-primary tp-ibtn" onClick={addDay} title="添加一天" aria-label="添加一天">
+          <button className="btn btn-sm btn-outline-primary tp-ibtn" onClick={addDay} title={t('travel.addDay')} aria-label={t('travel.addDay')}>
             <i className="fas fa-plus" />
           </button>
         )}
@@ -821,14 +838,14 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
             className="btn btn-sm btn-outline-primary tp-day-btn"
             onClick={() => setEntryModal({ editing: null })}
           >
-            <i className="fas fa-plus me-1" aria-hidden="true" />添加项目
+            <i className="fas fa-plus me-1" aria-hidden="true" />{t('travel.addEntry')}
           </button>
           {plan.num_days > 1 && (
             <button
               className="btn btn-sm btn-outline-danger tp-day-btn"
               onClick={() => setConfirm({ kind: 'day', day: activeDay, count: dayEntries.length })}
             >
-              <i className="fas fa-trash me-1" aria-hidden="true" />删除这一天
+              <i className="fas fa-trash me-1" aria-hidden="true" />{t('travel.deleteDay')}
             </button>
           )}
         </div>
@@ -847,11 +864,11 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
 
       {confirm?.kind === 'entry' && (
         <ConfirmDialog
-          title="删除这个项目？"
+          title={t('travel.confirm.entryTitle')}
           itemName={confirm.entry.name}
-          message="删除后无法恢复。"
-          confirmLabel="删除"
-          cancelLabel="取消"
+          message={t('common.cannotUndo')}
+          confirmLabel={t('common.delete')}
+          cancelLabel={t('common.cancel')}
           busy={confirmBusy}
           onConfirm={() => deleteEntry(confirm.entry.id)}
           onClose={() => setConfirm(null)}
@@ -859,13 +876,13 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
       )}
       {confirm?.kind === 'day' && (
         <ConfirmDialog
-          title={`删除 Day ${confirm.day}？`}
-          itemName={`Day ${confirm.day}`}
+          title={t('travel.confirm.dayTitle', { n: confirm.day })}
+          itemName={t('travel.dayN', { n: confirm.day })}
           message={confirm.count > 0
-            ? `这一天的 ${confirm.count} 个项目会一起删除，后面的天数往前挪一天。`
-            : '后面的天数会往前挪一天。'}
-          confirmLabel="删除这一天"
-          cancelLabel="取消"
+            ? t('travel.confirm.dayMsg', { count: confirm.count, n: confirm.count })
+            : t('travel.confirm.dayMsgEmpty')}
+          confirmLabel={t('travel.deleteDay')}
+          cancelLabel={t('common.cancel')}
           busy={confirmBusy}
           onConfirm={() => removeDay(confirm.day)}
           onClose={() => setConfirm(null)}
@@ -920,6 +937,7 @@ function calcSettlement(participants, expenses) {
 
 /* Participant picker: names must resolve to friends or existing trip members. */
 function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked, showToast }) {
+  const { t } = useI18n()
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(false)
@@ -927,7 +945,7 @@ function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked,
   async function add() {
     const n = name.trim()
     if (!n) return
-    if (participants.includes(n)) { showToast('这个名字已在列表中', 'warning'); return }
+    if (participants.includes(n)) { showToast(t('travel.participants.duplicate'), 'warning'); return }
     setBusy(true)
     const d = await api.post(`/api/travel/plans/${planId}/bill/participants`, { name: n })
     setBusy(false)
@@ -936,13 +954,13 @@ function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked,
       onRefresh(d.bill)
       if (d.linked && onLinked) onLinked()
     }
-    else showToast(d.error || '添加失败', 'danger')
+    else showToast(d.error || t('travel.addFailed'), 'danger')
   }
 
   async function remove(p) {
     const d = await api.delete(`/api/travel/plans/${planId}/bill/participants/${encodeURIComponent(p)}`)
     if (d.ok) onRefresh(d.bill)
-    else showToast(d.error || '删除失败', 'danger')
+    else showToast(d.error || t('travel.deleteFailed'), 'danger')
   }
 
   return (
@@ -952,7 +970,7 @@ function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked,
           style={{ background: '#eef2f7', color: '#334155', fontWeight: 500, fontSize: '.8rem', padding: '.4em .6em' }}>
           {p}
           <button className="btn btn-link btn-sm p-0 text-danger tp-ibtn" style={{ lineHeight: 1 }}
-            onClick={() => remove(p)} title={`移除 ${p}`} aria-label={`移除 ${p}`}>
+            onClick={() => remove(p)} title={t('travel.participants.remove', { name: p })} aria-label={t('travel.participants.remove', { name: p })}>
             <i className="fas fa-times" style={{ fontSize: '.6rem' }} />
           </button>
         </span>
@@ -960,7 +978,7 @@ function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked,
       <div className="tp-picker input-group input-group-sm" style={{ maxWidth: 240 }}>
         <input
           className="form-control"
-          placeholder="输入名字，或选好友"
+          placeholder={t('travel.participants.placeholder')}
           value={name}
           autoComplete="off"
           onFocus={() => setOpen(true)}
@@ -968,10 +986,10 @@ function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked,
           onKeyDown={e => { if (e.key === 'Enter' && !isImeEnter(e)) { e.preventDefault(); add(); setOpen(false) } }}
         />
         <button className="btn btn-outline-secondary tp-ibtn" type="button"
-          onClick={() => setOpen(o => !o)} aria-label="选择好友">
+          onClick={() => setOpen(o => !o)} aria-label={t('travel.participants.pickFriend')}>
           <i className={`fas fa-chevron-${open ? 'up' : 'down'}`} style={{ fontSize: '.7rem' }} />
         </button>
-        <button className="btn btn-outline-primary tp-ibtn" onClick={add} disabled={busy} aria-label="添加参与人">
+        <button className="btn btn-outline-primary tp-ibtn" onClick={add} disabled={busy} aria-label={t('travel.participants.add')}>
           <i className="fas fa-plus" />
         </button>
         {open && (() => {
@@ -982,9 +1000,9 @@ function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked,
             return !q || dedupKey.includes(q) || (f.username || '').includes(q)
           })
           return (
-            <div className="tp-picker__panel" role="listbox" aria-label="好友">
+            <div className="tp-picker__panel" role="listbox" aria-label={t('travel.participants.friends')}>
               {options.length === 0
-                ? <div className="tp-picker__empty">{q ? '没有匹配的好友' : '还没有好友'}</div>
+                ? <div className="tp-picker__empty">{q ? t('travel.participants.noMatch') : t('travel.participants.noFriends')}</div>
                 : options.map(f => {
                     const dn = f.display_name || t('common.member')
                     return (
@@ -1004,6 +1022,7 @@ function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked,
 }
 
 function ExpenseTab({ plan, showToast }) {
+  const { t, fmt } = useI18n()
   const [bill, setBill]       = useState(null)
   const [loading, setLoading] = useState(true)
   const [adding, setAdding]   = useState(false)
@@ -1019,7 +1038,7 @@ function ExpenseTab({ plan, showToast }) {
       if (d.ok) {
         setBill(d.bill)
         setForm(f => ({ ...f, paidBy: d.bill.participants[0] || '', splitAmong: [...d.bill.participants] }))
-      } else showToast(d.error || '费用加载失败', 'danger')
+      } else showToast(d.error || t('travel.exp.loadFailed'), 'danger')
       setLoading(false)
     })
     return () => { alive = false }
@@ -1042,11 +1061,11 @@ function ExpenseTab({ plan, showToast }) {
   }
 
   async function submit() {
-    if (!form.desc.trim()) { showToast('请填写描述', 'danger'); return }
+    if (!form.desc.trim()) { showToast(t('travel.exp.descRequired'), 'danger'); return }
     const amt = parseFloat(form.amount)
-    if (!amt || amt <= 0) { showToast('请填写有效金额', 'danger'); return }
-    if (!form.paidBy) { showToast('请选择付款人', 'danger'); return }
-    if (!form.splitAmong.length) { showToast('请至少选择一位分摊人', 'danger'); return }
+    if (!amt || amt <= 0) { showToast(t('travel.exp.amountRequired'), 'danger'); return }
+    if (!form.paidBy) { showToast(t('travel.exp.payerRequired'), 'danger'); return }
+    if (!form.splitAmong.length) { showToast(t('travel.exp.splitRequired'), 'danger'); return }
     setSaving(true)
     const d = await api.post(`/api/travel/plans/${plan.id}/bill/expenses`, {
       desc: form.desc.trim(), amount: amt, paidBy: form.paidBy, splitAmong: form.splitAmong,
@@ -1056,49 +1075,49 @@ function ExpenseTab({ plan, showToast }) {
       applyBill(d.bill)
       setForm(f => ({ ...f, desc: '', amount: '' }))
       setAdding(false)
-      showToast('已记录', 'success')
-    } else showToast(d.error || '添加失败', 'danger')
+      showToast(t('travel.exp.recorded'), 'success')
+    } else showToast(d.error || t('travel.addFailed'), 'danger')
   }
 
   async function deleteExpense(id) {
     const d = await api.delete(`/api/travel/plans/${plan.id}/bill/expenses/${id}`)
     if (d.ok) applyBill(d.bill)
-    else showToast(d.error || '删除失败', 'danger')
+    else showToast(d.error || t('travel.deleteFailed'), 'danger')
   }
 
-  if (loading) return <p className="text-muted small">加载中…</p>
-  if (!bill) return <p className="text-muted small">费用记录暂不可用。</p>
+  if (loading) return <p className="text-muted small">{t('common.loading')}</p>
+  if (!bill) return <p className="text-muted small">{t('travel.exp.unavailable')}</p>
 
   const total = bill.expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0)
 
   return (
     <div>
       <div className="exp-pies">
-        <ExpensePie expenses={bill.expenses} by="category" title="按类别" />
-        <ExpensePie expenses={bill.expenses} by="paidBy" title="按付款人" />
+        <ExpensePie expenses={bill.expenses} by="category" title={t('travel.exp.byCategory')} />
+        <ExpensePie expenses={bill.expenses} by="paidBy" title={t('travel.exp.byPayer')} />
       </div>
       {bill.closed_at && (
         <div className="alert alert-secondary py-2 small mb-3">
-          <i className="fas fa-lock me-1" />账簿已于 {String(bill.closed_at).slice(0, 10)} 关闭，不能再记账或改账。
+          <i className="fas fa-lock me-1" />{t('travel.exp.closed', { date: fmt.date(bill.closed_at) })}
         </div>
       )}
       <div className="d-flex justify-content-end mb-2">
         {!bill.closed_at && bill.participants.length >= 2 && !adding && (
           <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>
-            <i className="fas fa-plus me-1" />记一笔
+            <i className="fas fa-plus me-1" />{t('travel.exp.addOne')}
           </button>
         )}
       </div>
 
       {bill.participants.length < 2 && (
-        <div className="alert alert-warning py-2 small mb-3">先添加至少 2 位参与人，才能记账。</div>
+        <div className="alert alert-warning py-2 small mb-3">{t('travel.exp.needTwo')}</div>
       )}
 
       {adding && (
         <ExpenseForm participants={bill.participants}
           onSubmit={async (payload) => {
             const d = await api.post(`/api/travel/plans/${plan.id}/bill/expenses`, payload)
-            if (d.ok) { applyBill(d.bill); setAdding(false); showToast('已记录', 'success') }
+            if (d.ok) { applyBill(d.bill); setAdding(false); showToast(t('travel.exp.recorded'), 'success') }
             return d
           }}
           onCancel={() => setAdding(false)} />
@@ -1107,7 +1126,7 @@ function ExpenseTab({ plan, showToast }) {
         <ExpenseForm key={editing.id} participants={bill.participants} expense={editing}
           onSubmit={async (payload) => {
             const d = await api.put(`/api/travel/plans/${plan.id}/bill/expenses/${editing.id}`, payload)
-            if (d.ok) { applyBill(d.bill); setEditing(null); showToast('已更新', 'success') }
+            if (d.ok) { applyBill(d.bill); setEditing(null); showToast(t('travel.updated'), 'success') }
             return d
           }}
           onCancel={() => setEditing(null)} />
@@ -1116,16 +1135,16 @@ function ExpenseTab({ plan, showToast }) {
       <section className="exp-detail">
         <button type="button" className="exp-detail__head" aria-expanded={showDetail}
           onClick={() => setShowDetail(v => !v)}>
-          <span className="exp-detail__title">明细</span>
-          <span className="exp-detail__meta">共 {bill.expenses.length} 笔 · ${total.toFixed(2)}</span>
+          <span className="exp-detail__title">{t('travel.exp.detail')}</span>
+          <span className="exp-detail__meta">{t('travel.exp.meta', { count: bill.expenses.length, n: bill.expenses.length, total: fmt.money(total) })}</span>
           <i className={`fas fa-chevron-${showDetail ? 'up' : 'down'}`} aria-hidden="true" />
         </button>
         {showDetail && (bill.expenses.length === 0 ? (
-          <p className="text-muted small mb-0 px-1">还没有费用记录。</p>
+          <p className="text-muted small mb-0 px-1">{t('travel.exp.none')}</p>
         ) : (
         <div className="exp-detail__body">
         <ExpenseDateGroups expenses={bill.expenses} renderRow={e => {
-            const share = roundCents(parseFloat(e.amount) / (e.splitAmong.length || 1)).toFixed(2)
+            const share = fmt.money(roundCents(parseFloat(e.amount) / (e.splitAmong.length || 1)))
             return (
               <div key={e.id} className="card border-0 shadow-sm" style={{ borderRadius: 10 }}>
                 <div className="card-body py-2 px-3 d-flex align-items-start gap-3">
@@ -1133,24 +1152,24 @@ function ExpenseTab({ plan, showToast }) {
                     <strong style={{ fontSize: '.9rem' }}>{e.desc}</strong>
                     <span className="badge ms-2 align-middle"
                       style={{ background: `${categoryColor(e.category)}1a`, color: categoryColor(e.category), fontWeight: 500 }}>
-                      {e.category || '其他'}
+                      {t(categoryLabelKey(e.category))}
                     </span>
                     <div className="text-muted small mt-1">
-                      {e.spentAt && <span className="me-2"><i className="fas fa-calendar me-1" />{e.spentAt}</span>}
-                      <span className="me-2"><i className="fas fa-user me-1" />{e.paidBy} 付款</span>
-                      <span><i className="fas fa-users me-1" />{e.splitAmong.join('、')} 分摊（每人 ${share}）</span>
+                      {e.spentAt && <span className="me-2"><i className="fas fa-calendar me-1" />{fmt.date(e.spentAt)}</span>}
+                      <span className="me-2"><i className="fas fa-user me-1" />{t('travel.exp.paidBy', { name: e.paidBy })}</span>
+                      <span><i className="fas fa-users me-1" />{t('travel.exp.splitAmong', { names: e.splitAmong.join(t('common.listSep')), share })}</span>
                     </div>
                   </div>
                   <div className="d-flex flex-column align-items-end">
-                    <strong style={{ fontSize: '1rem', color: '#3b82f6' }}>${parseFloat(e.amount).toFixed(2)}</strong>
+                    <strong style={{ fontSize: '1rem', color: '#3b82f6' }}>{fmt.money(parseFloat(e.amount))}</strong>
                     {!bill.closed_at && (
                       <div className="d-flex align-items-center gap-2">
                         <button className="btn btn-link btn-sm p-0 text-secondary tp-ibtn" style={{ fontSize: '.75rem' }}
-                          onClick={() => { setAdding(false); setEditing(e) }} aria-label="编辑这笔">
+                          onClick={() => { setAdding(false); setEditing(e) }} aria-label={t('travel.exp.editThis')}>
                           <i className="fas fa-pen" />
                         </button>
                         <button className="btn btn-link btn-sm p-0 text-danger tp-ibtn" style={{ fontSize: '.75rem' }}
-                          onClick={() => deleteExpense(e.id)} aria-label="删除这笔">
+                          onClick={() => deleteExpense(e.id)} aria-label={t('travel.exp.deleteThis')}>
                           <i className="fas fa-trash" />
                         </button>
                       </div>
@@ -1175,6 +1194,7 @@ function ExpenseTab({ plan, showToast }) {
 
 // ── Home (landing) ────────────────────────────────────────────────────────────
 function PlanHome({ onOpenPlan, openingId, showToast }) {
+  const { t } = useI18n()
   const [myPlans, setMyPlans]         = useState([])
   const [loadingMy, setLoadingMy]     = useState(true)
   const [creating, setCreating]       = useState(false)
@@ -1199,14 +1219,14 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
     const d = await api.post('/api/travel/plans', { name: newName.trim() })
     setCreating(false)
     if (d.ok) onOpenPlan(d.plan)
-    else showToast(d.error || '创建失败', 'danger')
+    else showToast(d.error || t('travel.createFailed'), 'danger')
   }
 
   async function handleLoad(e) {
     e.preventDefault()
     const id = loadId.trim().toUpperCase()
     if (!id) return
-    onOpenPlan({ id }, '找不到该行程 ID，请检查后重试')
+    onOpenPlan({ id }, t('travel.notFound'))
   }
 
   async function deletePlan(plan) {
@@ -1216,9 +1236,9 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
     setConfirmPlan(null)
     if (d.ok) {
       setMyPlans(prev => prev.filter(p => p.id !== plan.id))
-      showToast('已删除', 'success')
+      showToast(t('travel.deleted'), 'success')
     } else {
-      showToast(d.error || '删除失败', 'danger')
+      showToast(d.error || t('travel.deleteFailed'), 'danger')
     }
   }
 
@@ -1228,37 +1248,37 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
         <div className="card shadow-sm h-100 border-0">
           <div className="card-body">
             <h6 className="fw-bold mb-3">
-              <i className="fas fa-plus-circle text-primary me-2" />创建新行程
+              <i className="fas fa-plus-circle text-primary me-2" />{t('travel.home.createTitle')}
             </h6>
             {showCreate ? (
               <form onSubmit={handleCreate} className="d-flex flex-column gap-2">
                 <input
                   className="form-control" autoFocus
-                  placeholder="行程名称，如：日本9天"
+                  placeholder={t('travel.home.namePlaceholder')}
                   value={newName} onChange={e => setNewName(e.target.value)}
                 />
                 <div className="d-flex gap-2">
                   <button className="btn btn-primary flex-grow-1" type="submit" disabled={creating}>
-                    {creating ? <span className="spinner-border spinner-border-sm" /> : <><i className="fas fa-map me-1" />创建</>}
+                    {creating ? <span className="spinner-border spinner-border-sm" /> : <><i className="fas fa-map me-1" />{t('travel.home.create')}</>}
                   </button>
-                  <button className="btn btn-outline-secondary" type="button" onClick={() => { setShowCreate(false); setNewName('') }}>取消</button>
+                  <button className="btn btn-outline-secondary" type="button" onClick={() => { setShowCreate(false); setNewName('') }}>{t('common.cancel')}</button>
                 </div>
               </form>
             ) : (
               <button className="btn btn-primary w-100" onClick={() => setShowCreate(true)}>
-                <i className="fas fa-plus me-2" />新建行程
+                <i className="fas fa-plus me-2" />{t('travel.home.newPlan')}
               </button>
             )}
 
             <hr />
 
             <h6 className="fw-bold mb-3">
-              <i className="fas fa-share-alt text-success me-2" />加载共享行程
+              <i className="fas fa-share-alt text-success me-2" />{t('travel.home.loadShared')}
             </h6>
             <form onSubmit={handleLoad} className="d-flex gap-2">
               <input
                 className="form-control font-monospace text-uppercase"
-                placeholder="输入行程 ID（如 ABC123）"
+                placeholder={t('travel.home.idPlaceholder')}
                 value={loadId}
                 onChange={e => setLoadId(e.target.value.toUpperCase())}
                 maxLength={8}
@@ -1275,7 +1295,7 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
       <div>
         <div className="card shadow-sm border-0 h-100">
           <div className="card-header bg-transparent fw-semibold border-0 pb-0">
-            <i className="fas fa-suitcase text-primary me-2" />我的行程
+            <i className="fas fa-suitcase text-primary me-2" />{t('travel.myPlans')}
           </div>
           <div className="card-body pt-2 p-0">
             {loadingMy ? (
@@ -1283,7 +1303,7 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
             ) : myPlans.length === 0 ? (
               <div className="text-center py-5 text-muted small">
                 <i className="fas fa-plane fa-2x mb-2 d-block" style={{ opacity: 0.2 }} />
-                还没有行程，创建你的第一个旅行计划吧
+                {t('travel.home.empty')}
               </div>
             ) : (
               <div className="list-group list-group-flush">
@@ -1298,16 +1318,16 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
                     <div className="flex-grow-1 min-w-0" style={{ minWidth: 0 }}>
                       <div className="fw-medium text-truncate">{p.name}</div>
                       <div className="text-muted small d-flex align-items-center gap-2">
-                        <span><i className="fas fa-calendar-alt me-1" style={{ opacity: 0.4 }} />{p.num_days} 天</span>
+                        <span><i className="fas fa-calendar-alt me-1" style={{ opacity: 0.4 }} />{t('travel.days', { count: p.num_days, n: p.num_days })}</span>
                         <span><i className="fas fa-key me-1" style={{ opacity: 0.4 }} /><code style={{ fontSize: '0.7rem', letterSpacing: 1 }}>{p.id}</code></span>
                       </div>
                     </div>
-                    {openingId === p.id && <span className="spinner-border spinner-border-sm text-muted flex-shrink-0" aria-label="打开中" />}
+                    {openingId === p.id && <span className="spinner-border spinner-border-sm text-muted flex-shrink-0" aria-label={t('travel.opening')} />}
                     <button
                       className="btn btn-xs btn-outline-danger flex-shrink-0 tp-ibtn"
                       style={{ fontSize: '.7rem', padding: '2px 7px' }}
                       onClick={e => { e.stopPropagation(); setConfirmPlan(p) }}
-                      aria-label={`删除行程 ${p.name}`}
+                      aria-label={t('travel.home.deletePlanAria', { name: p.name })}
                     ><i className="fas fa-trash" /></button>
                   </div>
                 ))}
@@ -1319,11 +1339,11 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
 
       {confirmPlan && (
         <ConfirmDialog
-          title="删除这个行程？"
+          title={t('travel.confirm.planTitle')}
           itemName={confirmPlan.name}
-          message="行程里的每一天、每个项目和费用记录都会一起删除，无法恢复。"
-          confirmLabel="删除行程"
-          cancelLabel="取消"
+          message={t('travel.confirm.planMsg')}
+          confirmLabel={t('travel.confirm.planBtn')}
+          cancelLabel={t('common.cancel')}
           busy={deleting}
           onConfirm={() => deletePlan(confirmPlan)}
           onClose={() => setConfirmPlan(null)}
@@ -1335,6 +1355,7 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function TravelPlanner() {
+  const { t } = useI18n()
   const [view, setView]   = useState('home')
   const [plan, setPlan]   = useState(null)
   const [toast, setToast] = useState(null)
@@ -1347,7 +1368,7 @@ export default function TravelPlanner() {
     toastTimer.current = setTimeout(() => setToast(null), 2600)
   }
 
-  function openPlan(p, notFoundMsg = '加载失败') {
+  function openPlan(p, notFoundMsg = t('travel.loadFailed')) {
     // Always fetch from API — my-plans list returns entries:[] regardless of real data
     setOpeningId(p.id)
     api.get(`/api/travel/plans/${p.id}`).then(d => {
@@ -1372,7 +1393,7 @@ export default function TravelPlanner() {
       <Toast toast={toast} />
       <div className="d-flex align-items-center mb-4">
         <i className="fas fa-route fa-lg me-2 text-primary" />
-        <h4 className="mb-0 fw-bold">旅行规划</h4>
+        <h4 className="mb-0 fw-bold">{t('nav.travel')}</h4>
       </div>
       {view === 'home' && <PlanHome onOpenPlan={openPlan} openingId={openingId} showToast={showToast} />}
       {view === 'plan' && plan && (

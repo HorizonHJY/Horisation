@@ -1,20 +1,23 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { api } from '../api'
 import HandLoader from '../components/HandLoader'
+import { useI18n } from '../i18n'
+import { translate } from '../i18n/dict.js'
 
 /* Truth or Dare — pick a level, get two face-down cards, flip left for a
    truth or right for a dare. A flip records the draw server-side; only a
    drawn prompt can be rated, and the first rating pays +2 XP (capped 5/day
-   by xp_db). */
+   by xp_db). Prompt text comes from the server; every other string is a
+   games.truthOrDare.* key. Level and tag values are codes, not copy. */
 
-const LEVELS = [
-  { key: 'ice',    label: '简单' },
-  { key: 'normal', label: '普通' },
-  { key: 'adult',  label: '困难' },
-  { key: 'random', label: '随机' },
-]
+const LEVELS = ['ice', 'normal', 'adult', 'random']
 
-const TAGS = ['太普通', '有点尴尬', '很好玩']
+/* A rating tag is both a chip on screen and a value in tod_db, where ratings
+   are tallied per tag. The label is translated, but the stored value stays
+   the Chinese wording the table already holds, whatever the UI language, so
+   a language switch cannot split one tag into two tallies. */
+const TAG_CODES = ['plain', 'awkward', 'fun']
+const tagWire = (code) => translate('zh', `games.truthOrDare.tag.${code}`)
 
 function pickOne(pool, used, kind) {
   const free = pool.filter(p => p.kind === kind && !used.has(p.id))
@@ -24,6 +27,7 @@ function pickOne(pool, used, kind) {
 }
 
 export default function TruthOrDare() {
+  const { t } = useI18n()
   const [level, setLevel]       = useState(null)
   const [pool, setPool]         = useState([])
   const [myRatings, setMyRatings] = useState({})
@@ -41,15 +45,15 @@ export default function TruthOrDare() {
   useEffect(() => () => clearInterval(tickRef.current), [])
   useEffect(() => {
     if (!toast) return
-    const t = setTimeout(() => setToast(null), 2600)
-    return () => clearTimeout(t)
+    const id = setTimeout(() => setToast(null), 2600)
+    return () => clearTimeout(id)
   }, [toast])
 
   const deal = (src) => {
     const u = new Set()
-    const t = pickOne(src, u, 'truth'); if (t) u.add(t.id)
+    const truth = pickOne(src, u, 'truth'); if (truth) u.add(truth.id)
     const d = pickOne(src, u, 'dare');  if (d) u.add(d.id)
-    setCards({ truth: t, dare: d })
+    setCards({ truth, dare: d })
     setFlipped({ truth: false, dare: false })
     setUsed(u)
     setRatingFor(null); setStars(0); setTags([]); setLeft(null)
@@ -61,7 +65,7 @@ export default function TruthOrDare() {
     const q = key === 'random' ? 'random' : key
     const d = await api.get(`/api/tod/prompts?level=${q}`)
     setLoading(false)
-    if (!d.ok) { setToast(d.error || '加载失败'); return }
+    if (!d.ok) { setToast(d.error || t('games.truthOrDare.loadFailed')); return }
     setPool(d.prompts || [])
     setMyRatings(d.my_ratings || {})
     deal(d.prompts || [])
@@ -91,7 +95,7 @@ export default function TruthOrDare() {
 
   const swap = (kind) => {
     const next = pickOne(pool, used, kind)
-    if (!next) { setToast('这一档的题都用过一轮了'); return }
+    if (!next) { setToast(t('games.truthOrDare.noneLeft')); return }
     setCards(c => ({ ...c, [kind]: next }))
     setFlipped(f => ({ ...f, [kind]: false }))
     setUsed(u => new Set([...u, next.id]))
@@ -109,23 +113,23 @@ export default function TruthOrDare() {
     if (!ratingFor || !stars) return
     const prompt = cards[ratingFor]
     const d = await api.post('/api/tod/rate', { prompt_id: prompt.id, rating: stars, tags })
-    if (!d.ok) { setToast(d.error || '评分失败'); return }
+    if (!d.ok) { setToast(d.error || t('games.truthOrDare.rateFailed')); return }
     setMyRatings(m => ({ ...m, [prompt.id]: stars }))
     setRatingFor(null)
-    setToast(d.xp_awarded ? '已记录 · +2 经验' : '已更新评分')
+    setToast(t(d.xp_awarded ? 'games.truthOrDare.recorded' : 'games.truthOrDare.ratingUpdated'))
   }
 
   if (!level) {
     return (
       <div className="tod-page">
         <header className="tod-head">
-          <div className="tod-kicker">TRUTH OR DARE</div>
-          <h1 className="tod-title">真心话 · 大冒险</h1>
+          <div className="tod-kicker">{t('games.truthOrDare.kicker')}</div>
+          <h1 className="tod-title">{t('games.truthOrDare.title')}</h1>
         </header>
         <div className="tod-levels">
-          {LEVELS.map(l => (
-            <button key={l.key} className="tod-level" onClick={() => chooseLevel(l.key)}>
-              <span className="tod-level__name">{l.label}</span>
+          {LEVELS.map(key => (
+            <button key={key} className="tod-level" onClick={() => chooseLevel(key)}>
+              <span className="tod-level__name">{t(`games.truthOrDare.level.${key}`)}</span>
             </button>
           ))}
         </div>
@@ -139,10 +143,10 @@ export default function TruthOrDare() {
     <div className="tod-page">
       <header className="tod-head">
         <button className="tod-back" onClick={() => { setLevel(null); clearInterval(tickRef.current) }}>
-          ← 换一档
+          {`← ${t('games.truthOrDare.changeLevel')}`}
         </button>
-        <div className="tod-kicker">TRUTH OR DARE</div>
-        <h1 className="tod-title">{LEVELS.find(l => l.key === level)?.label}</h1>
+        <div className="tod-kicker">{t('games.truthOrDare.kicker')}</div>
+        <h1 className="tod-title">{t(`games.truthOrDare.level.${level}`)}</h1>
       </header>
 
       <div className="tod-table">
@@ -153,18 +157,18 @@ export default function TruthOrDare() {
             <div className={'tod-card' + (isFlipped ? ' is-flipped' : '') + (kind === 'dare' ? ' tod-card--dare' : '')}
                  key={kind}>
               <button className="tod-card__inner" onClick={() => flip(kind)} disabled={!p}
-                      aria-label={kind === 'truth' ? '翻真心话' : '翻大冒险'}>
+                      aria-label={t(kind === 'truth' ? 'games.truthOrDare.flipTruth' : 'games.truthOrDare.flipDare')}>
                 <span className="tod-card__face tod-card__back">
-                  <span className="tod-card__mark">{kind === 'truth' ? '真' : '冒'}</span>
-                  <span className="tod-card__label">{kind === 'truth' ? '真心话' : '大冒险'}</span>
-                  <span className="tod-card__tap">点击翻牌</span>
+                  <span className="tod-card__mark">{t(kind === 'truth' ? 'games.truthOrDare.truthMark' : 'games.truthOrDare.dareMark')}</span>
+                  <span className="tod-card__label">{t(`games.truthOrDare.${kind}`)}</span>
+                  <span className="tod-card__tap">{t('games.truthOrDare.tapToFlip')}</span>
                 </span>
                 <span className="tod-card__face tod-card__front">
-                  <span className="tod-card__kind">{kind === 'truth' ? '真心话' : '大冒险'}</span>
+                  <span className="tod-card__kind">{t(`games.truthOrDare.${kind}`)}</span>
                   <span className="tod-card__text">{p?.text}</span>
                   {kind === 'dare' && left !== null && (
                     <span className={'tod-timer' + (left === 0 ? ' is-done' : '')}>
-                      {left === 0 ? '时间到' : `${left}s`}
+                      {left === 0 ? t('games.truthOrDare.timeUp') : t('games.truthOrDare.seconds', { n: left })}
                     </span>
                   )}
                 </span>
@@ -172,30 +176,33 @@ export default function TruthOrDare() {
 
               {isFlipped && (
                 <div className="tod-card__actions">
-                  <button className="tod-mini" onClick={() => swap(kind)}>换一张</button>
-                  <button className="tod-mini tod-mini--done" onClick={() => openRating(kind)}>完成</button>
+                  <button className="tod-mini" onClick={() => swap(kind)}>{t('games.truthOrDare.swap')}</button>
+                  <button className="tod-mini tod-mini--done" onClick={() => openRating(kind)}>{t('common.done')}</button>
                 </div>
               )}
 
               {ratingFor === kind && (
                 <div className="tod-rate">
-                  <div className="tod-rate__q">这条怎么样？</div>
+                  <div className="tod-rate__q">{t('games.truthOrDare.rateQ')}</div>
                   <div className="tod-rate__stars">
                     {[1, 2, 3, 4, 5].map(n => (
                       <button key={n} className={'tod-star' + (n <= stars ? ' is-on' : '')}
-                              onClick={() => setStars(n)} aria-label={`${n} 星`}>★</button>
+                              onClick={() => setStars(n)} aria-label={t('games.truthOrDare.starLabel', { count: n, n })}>★</button>
                     ))}
                   </div>
                   <div className="tod-rate__tags">
-                    {TAGS.map(t => (
-                      <button key={t}
-                              className={'tod-tag' + (tags.includes(t) ? ' is-on' : '')}
-                              onClick={() => setTags(v => v.includes(t) ? v.filter(x => x !== t) : [...v, t])}>
-                        {t}
+                    {TAG_CODES.map(code => {
+                      const value = tagWire(code)
+                      return (
+                      <button key={code}
+                              className={'tod-tag' + (tags.includes(value) ? ' is-on' : '')}
+                              onClick={() => setTags(v => v.includes(value) ? v.filter(x => x !== value) : [...v, value])}>
+                        {t(`games.truthOrDare.tag.${code}`)}
                       </button>
-                    ))}
+                      )
+                    })}
                   </div>
-                  <button className="tod-submit" disabled={!stars} onClick={submitRating}>提交</button>
+                  <button className="tod-submit" disabled={!stars} onClick={submitRating}>{t('games.truthOrDare.submit')}</button>
                 </div>
               )}
             </div>
@@ -204,8 +211,8 @@ export default function TruthOrDare() {
       </div>
 
       <div className="tod-foot">
-        <button className="tod-reset" onClick={() => deal(pool)}>重新发牌</button>
-        <span className="tod-count">本局已用 {used.size} 条</span>
+        <button className="tod-reset" onClick={() => deal(pool)}>{t('games.truthOrDare.redeal')}</button>
+        <span className="tod-count">{t('games.truthOrDare.usedCount', { n: used.size })}</span>
       </div>
 
       {toast && <div className="tod-toast">{toast}</div>}

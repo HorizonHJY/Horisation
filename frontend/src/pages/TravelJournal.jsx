@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { TYPE_MAP } from './TravelPlanner'
 import ExpensePie from '../components/ExpensePie'
+import { categoryLabelKey } from '../lib/expenseCategories'
+import { useI18n } from '../i18n/index.jsx'
 
 /* A printable travel journal: a cover, then one continuous flow of days and
    the trip's expenses. Days no longer start a new page each — a short day
@@ -22,6 +24,7 @@ function timeLabel(e) {
 }
 
 export default function TravelJournal() {
+  const { t, fmt } = useI18n()
   const { planId } = useParams()
   const navigate = useNavigate()
   const [plan, setPlan] = useState(null)
@@ -33,7 +36,7 @@ export default function TravelJournal() {
     api.get(`/api/travel/plans/${planId}`).then(d => {
       if (!alive) return
       if (d.ok) setPlan(d.plan)
-      else setError(d.error || '行程加载失败')
+      else setError(d.error || t('travel.journal.loadFailed'))
     })
     api.get(`/api/travel/plans/${planId}/bill`).then(d => {
       if (alive && d.ok) setBill(d.bill)
@@ -53,8 +56,10 @@ export default function TravelJournal() {
     const rows = [...((bill && bill.expenses) || [])]
     rows.sort((a, b) => String(a.spentAt || '').localeCompare(String(b.spentAt || '')))
     const map = new Map()
+    // Key on the raw date; the empty key renders as "no date" at display time
+    // so the group label follows the language.
     for (const e of rows) {
-      const key = e.spentAt || '未填日期'
+      const key = e.spentAt || ''
       if (!map.has(key)) map.set(key, [])
       map.get(key).push(e)
     }
@@ -66,7 +71,7 @@ export default function TravelJournal() {
     [bill])
 
   if (error) return <div className="journal-error">{error}</div>
-  if (!plan) return <div className="journal-error">加载中…</div>
+  if (!plan) return <div className="journal-error">{t('common.loading')}</div>
 
   const people = (plan.members || []).map(m => m.display_name).filter(Boolean)
 
@@ -74,22 +79,22 @@ export default function TravelJournal() {
     <div className="journal">
       <div className="journal-toolbar">
         <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => navigate(-1)}>
-          <i className="fas fa-arrow-left me-1" />返回行程
+          <i className="fas fa-arrow-left me-1" />{t('travel.journal.back')}
         </button>
         <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
-          <i className="fas fa-file-pdf me-1" />打印 / 存为 PDF
+          <i className="fas fa-file-pdf me-1" />{t('travel.journal.print')}
         </button>
       </div>
 
       {/* Cover */}
       <section className="journal-page journal-cover">
-        <div className="journal-cover__kicker">TRAVEL JOURNAL</div>
+        <div className="journal-cover__kicker">{t('travel.journal.kicker')}</div>
         <h1 className="journal-cover__title">{plan.name}</h1>
         <div className="journal-cover__rule" />
         <div className="journal-cover__meta">
-          {plan.num_days} 天{people.length ? ` · ${people.join(' · ')}` : ''}
+          {t('travel.days', { count: plan.num_days, n: plan.num_days })}{people.length ? ` · ${people.join(' · ')}` : ''}
         </div>
-        <div className="journal-cover__foot">Arch Bay · 圣路易斯</div>
+        <div className="journal-cover__foot">{t('travel.journal.foot')}</div>
       </section>
 
       {/* Days and expenses share one continuous sheet. A day block may break
@@ -98,23 +103,23 @@ export default function TravelJournal() {
         {days.map(({ day, entries }) => (
           <div className="journal-day-block" key={day}>
             <header className="journal-day">
-              <span className="journal-day__num">Day {day}</span>
-              <span className="journal-day__count">{entries.length} 项</span>
+              <span className="journal-day__num">{t('travel.dayN', { n: day })}</span>
+              <span className="journal-day__count">{t('travel.journal.items', { count: entries.length, n: entries.length })}</span>
             </header>
 
             {entries.length === 0 ? (
-              <div className="journal-empty">这天还没有安排。</div>
+              <div className="journal-empty">{t('travel.journal.dayEmpty')}</div>
             ) : (
               <div className="journal-timeline">
                 {entries.map(e => {
-                  const t = TYPE_MAP[e.type] || TYPE_MAP.other
+                  const ty = TYPE_MAP[e.type] || TYPE_MAP.other
                   return (
                     <div className="journal-entry" key={e.id}>
                       <div className="journal-entry__time">{timeLabel(e)}</div>
                       <div className="journal-entry__rail"><span className="journal-entry__dot" /></div>
                       <div className="journal-entry__body">
                         <div className="journal-entry__name">
-                          <i className={`fas ${t.icon} journal-entry__icon`} aria-hidden="true" />
+                          <i className={`fas ${ty.icon} journal-entry__icon`} aria-hidden="true" />
                           {e.name}
                         </div>
                         {e.address && <div className="journal-entry__addr">{e.address}</div>}
@@ -131,27 +136,27 @@ export default function TravelJournal() {
         {expenseGroups.length > 0 && (
           <section className="journal-expenses">
             <header className="journal-day">
-              <span className="journal-day__num">费用</span>
-              <span className="journal-day__count">{(bill.expenses || []).length} 笔 · ${spentTotal.toFixed(2)}</span>
+              <span className="journal-day__num">{t('travel.tab.expenses')}</span>
+              <span className="journal-day__count">{t('travel.journal.expMeta', { count: (bill.expenses || []).length, n: (bill.expenses || []).length, total: fmt.money(spentTotal) })}</span>
             </header>
             <div className="journal-expenses__pies exp-pies">
-              <ExpensePie expenses={bill.expenses || []} by="category" title="按类别" />
-              <ExpensePie expenses={bill.expenses || []} by="paidBy" title="按付款人" />
+              <ExpensePie expenses={bill.expenses || []} by="category" title={t('travel.exp.byCategory')} />
+              <ExpensePie expenses={bill.expenses || []} by="paidBy" title={t('travel.exp.byPayer')} />
             </div>
             {expenseGroups.map(([date, rows]) => {
               const subtotal = rows.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0)
               return (
                 <div className="journal-expense-group" key={date}>
                   <div className="journal-expense-date">
-                    <span>{date}</span>
-                    <span>${subtotal.toFixed(2)}</span>
+                    <span>{date ? fmt.date(date) : t('travel.journal.noDate')}</span>
+                    <span>{fmt.money(subtotal)}</span>
                   </div>
                   {rows.map(e => (
                     <div className="journal-expense" key={e.id}>
                       <span className="journal-expense__desc">{e.desc}</span>
-                      <span className="journal-expense__cat">{e.category || '其他'}</span>
+                      <span className="journal-expense__cat">{t(categoryLabelKey(e.category))}</span>
                       <span className="journal-expense__payer">{e.paidBy}</span>
-                      <strong className="journal-expense__amt">${(parseFloat(e.amount) || 0).toFixed(2)}</strong>
+                      <strong className="journal-expense__amt">{fmt.money(parseFloat(e.amount) || 0)}</strong>
                     </div>
                   ))}
                 </div>
@@ -160,7 +165,7 @@ export default function TravelJournal() {
           </section>
         )}
 
-        <footer className="journal-note">今日一句</footer>
+        <footer className="journal-note">{t('travel.journal.note')}</footer>
       </section>
     </div>
   )

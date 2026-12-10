@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
+import { useI18n } from '../i18n/index.jsx'
 import HandLoader from '../components/HandLoader'
 import { isImeEnter } from '../lib/enterSubmit'
 
@@ -7,6 +8,7 @@ const POLL_GIVE_UP_MS = 4 * 60 * 1000
 const MAX_Q = 300
 
 export default function BaziAsk() {
+  const { t } = useI18n()
   const [items, setItems] = useState(null)   // read charts, newest first
   const [sel, setSel] = useState(null)        // the chosen chart one-liner
   const [turns, setTurns] = useState([])
@@ -28,7 +30,7 @@ export default function BaziAsk() {
 
   const openChart = async (h) => {
     const d = await api.get('/api/bazi/readings/' + h.id)
-    if (!d.item) { setError(d.error); return }
+    if (!d.item) { setError(d.error || t('bazi.qa.loadError')); return }
     setSel(h)
     setTurns(d.item.followups || [])
     ;(d.item.followups || []).filter(f => f.state === 'pending').forEach(f => watch(f.id))
@@ -40,13 +42,13 @@ export default function BaziAsk() {
         const read = (d.items || []).filter(h => h.state === 'done')
         setItems(read)
         if (read.length) openChart(read[0])
-      } else setError(d.error || '没有读到你的命盘。')
+      } else setError(d.error || t('bazi.qa.loadError'))
     })
     return () => Object.values(timers.current).forEach(clearTimeout)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const busy = turns.some(t => t.state === 'pending')
+  const busy = turns.some(t2 => t2.state === 'pending')
 
   const send = async (e) => {
     e.preventDefault()
@@ -56,7 +58,7 @@ export default function BaziAsk() {
     setError('')
     try {
       const d = await api.post('/api/bazi/readings/' + sel.id + '/ask', { question })
-      if (!d.ok) { setError(d.error); return }
+      if (!d.ok) { setError(d.error || t('readingChat.sendError')); return }
       setQ('')
       setTurns(prev => [...prev, d.followup])
       watch(d.followup.id)
@@ -65,10 +67,10 @@ export default function BaziAsk() {
 
   const clearChat = async () => {
     if (!sel || !turns.length) return
-    if (!window.confirm('删除这张命盘的对话记录？删除后你看不到这些追问；网站会保留存档，用于分析和改进解读。')) return
+    if (!window.confirm(t('bazi.qa.confirmClear'))) return
     const d = await api.delete('/api/bazi/readings/' + sel.id + '/followups')
     if (d.ok) setTurns([])
-    else setError(d.error || '删除失败，再试一次。')
+    else setError(d.error || t('bazi.qa.clearError'))
   }
 
   const lastKey = turns.length + ':' + (turns[turns.length - 1]?.state || '')
@@ -77,7 +79,7 @@ export default function BaziAsk() {
   if (items === null) return <div className='text-center py-5'><HandLoader /></div>
 
   if (items.length === 0) {
-    return <p className='bz-fine'>还没有解读过的命盘。先去「算盘」排一盘、请先生解读，再回来这里接着问。</p>
+    return <p className='bz-fine'>{t('bazi.qa.empty')}</p>
   }
 
   const birthDate = (s) => (s || '').slice(0, 10)
@@ -86,7 +88,7 @@ export default function BaziAsk() {
     <div className='bza'>
       {error && <div className='bz-alert' role='alert'>{error}</div>}
 
-      <div className='bza-chips' role='tablist' aria-label='选择要提问的命盘'>
+      <div className='bza-chips' role='tablist' aria-label={t('bazi.qa.chipsAria')}>
         {items.map(h => (
           <button
             key={h.id}
@@ -112,23 +114,23 @@ export default function BaziAsk() {
 
           <div className='bza-chat'>
             <div className='bza-chat__head'>
-              <span className='bza-chat__title'>追问</span>
+              <span className='bza-chat__title'>{t('readingChat.defaultTitle')}</span>
               {turns.length > 0 && (
                 <button type='button' className='bza-chat__clear' onClick={clearChat}>
-                  <i className='fas fa-trash-can me-1' aria-hidden='true' />删除对话记录
+                  <i className='fas fa-trash-can me-1' aria-hidden='true' />{t('bazi.qa.clear')}
                 </button>
               )}
             </div>
             <div className='bza-chat__list' ref={listRef} aria-live='polite'>
               {turns.length === 0 && (
-                <p className='bza-chat__empty'>就这张命盘接着问。回答会参考你标的「准 / 不准」。</p>
+                <p className='bza-chat__empty'>{t('bazi.qa.emptyChat')}</p>
               )}
-              {turns.map(t => (
-                <div className='bza-turn' key={t.id}>
-                  <p className='bza-turn__q'>{t.question}</p>
-                  {t.state === 'done' && <p className='bza-turn__a'>{t.answer}</p>}
-                  {t.state === 'pending' && <p className='bza-turn__a bza-turn__a--wait'>正在看…</p>}
-                  {t.state === 'error' && <p className='bza-turn__a bza-turn__a--err'>{t.error?.error || '没有答上来，换个说法再问一次。'}</p>}
+              {turns.map(turn => (
+                <div className='bza-turn' key={turn.id}>
+                  <p className='bza-turn__q'>{turn.question}</p>
+                  {turn.state === 'done' && <p className='bza-turn__a'>{turn.answer}</p>}
+                  {turn.state === 'pending' && <p className='bza-turn__a bza-turn__a--wait'>{t('readingChat.loading')}</p>}
+                  {turn.state === 'error' && <p className='bza-turn__a bza-turn__a--err'>{turn.error?.error || t('readingChat.answerError')}</p>}
                 </div>
               ))}
             </div>
@@ -140,14 +142,14 @@ export default function BaziAsk() {
                 maxLength={MAX_Q}
                 value={q}
                 onChange={e => setQ(e.target.value)}
-                placeholder='就这张命盘接着问…'
-                aria-label='你的问题'
+                placeholder={t('bazi.qa.placeholder')}
+                aria-label={t('readingChat.inputAria')}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !isImeEnter(e)) send(e) }}
               />
               <div className='bza-chat__row'>
                 <span className='bza-chat__hint'>{q.length}/{MAX_Q}</span>
                 <button type='submit' className='bza-chat__send' disabled={busy || sending || !q.trim()}>
-                  {busy || sending ? '作答中…' : '发送'}
+                  {busy || sending ? t('readingChat.sendingLabel') : t('readingChat.send')}
                 </button>
               </div>
             </form>

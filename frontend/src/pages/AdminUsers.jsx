@@ -3,6 +3,7 @@ import { useAuth } from '../App'
 import { useNavigate } from 'react-router-dom'
 import HandLoader from '../components/HandLoader'
 import { api } from '../api'
+import { useI18n, errText } from '../i18n/index.jsx'
 import { validatePassword } from '../utils'
 
 const ROLES = ['horizon', 'admin', 'svip', 'vip', 'user']
@@ -11,23 +12,17 @@ const ROLE_COLORS = {
   svip: 'role-vip1', vip: 'role-vip2', user: 'role-user',
 }
 
-// User list columns: [class suffix, header icon, accessible name]. The header
-// is icons only; the name is what a screen reader announces.
+// User list columns: [class suffix, header icon, accessible-name key]. The
+// header is icons only; the name is what a screen reader announces.
 const ULIST_COLS = [
-  ['who',     'fa-user',          'Name'],
-  ['handle',  'fa-at',            'Username'],
-  ['email',   'fa-envelope',      'Email'],
-  ['role',    'fa-shield-halved', 'Role'],
-  ['status',  'fa-circle-check',  'Status'],
-  ['date',    'fa-calendar',      'Joined'],
-  ['actions', 'fa-sliders',       'Actions'],
+  ['who',     'fa-user',          'admin.col.who'],
+  ['handle',  'fa-at',            'admin.col.handle'],
+  ['email',   'fa-envelope',      'admin.col.email'],
+  ['role',    'fa-shield-halved', 'admin.col.role'],
+  ['status',  'fa-circle-check',  'admin.col.status'],
+  ['date',    'fa-calendar',      'admin.col.date'],
+  ['actions', 'fa-sliders',       'admin.col.actions'],
 ]
-
-// created_at arrives as a naive ISO string ("2025-03-14T09:21:33.1"); show the day.
-function fmtDate(iso) {
-  const d = new Date(iso)
-  return isNaN(d) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-}
 
 const EMPTY_NEW       = { username: '', password: '', role: 'user', email: '', display_name: '' }
 const EMPTY_CODE_FORM = { code: '', valid_from: '', valid_to: '' }
@@ -43,6 +38,7 @@ function plusDaysStr(n) {
 export default function AdminUsers() {
   const { user } = useAuth()
   const navigate  = useNavigate()
+  const { t, fmt } = useI18n()
 
   const [users, setUsers]     = useState([])
   const [loading, setLoading] = useState(true)
@@ -114,9 +110,9 @@ export default function AdminUsers() {
     // Validate here and say so inside the modal: the browser's own "required"
     // bubble is easy to miss on a phone under a scrolled dialog.
     const code = codeForm.code.trim()
-    if (!code) { setCodeErr('Enter a code.'); return }
-    if (!codeForm.valid_from || !codeForm.valid_to) { setCodeErr('Both dates are required.'); return }
-    if (codeForm.valid_to < codeForm.valid_from) { setCodeErr('Valid To must be on or after Valid From.'); return }
+    if (!code) { setCodeErr(t('admin.codes.enterCode')); return }
+    if (!codeForm.valid_from || !codeForm.valid_to) { setCodeErr(t('admin.codes.datesRequired')); return }
+    if (codeForm.valid_to < codeForm.valid_from) { setCodeErr(t('admin.codes.dateOrder')); return }
     setCodeErr(null)
     setCreatingCode(true)
     const d = await api.post('/api/auth/invite-codes', { ...codeForm, code })
@@ -124,20 +120,20 @@ export default function AdminUsers() {
     if (d.ok) {
       hideBsModal('codeModal')
       resetCodeForm()
-      flash('Invite code created.')
+      flash(t('admin.codes.created'))
       await loadCodes()
       scrollToCodes()
     } else {
       // Keep the modal open so the message is read where the mistake was made.
-      setCodeErr(d.error || 'Could not create the invite code.')
+      setCodeErr(errText(d, t, 'admin.codes.createFailed'))
     }
   }
 
   const deleteCode = async (id) => {
-    if (!window.confirm('Delete this invite code?')) return
+    if (!window.confirm(t('admin.codes.confirmDelete'))) return
     const d = await api.delete(`/api/auth/invite-codes/${id}`)
-    if (d.ok) { flash('Invite code deleted.'); loadCodes() }
-    else flash(d.error, 'danger')
+    if (d.ok) { flash(t('admin.codes.deleted')); loadCodes() }
+    else flash(errText(d, t), 'danger')
   }
 
   const flash = (text, type = 'success', ms = 3000) => {
@@ -148,45 +144,45 @@ export default function AdminUsers() {
   // ── Role ──────────────────────────────────────────────────────────
   const updateRole = async (username, role) => {
     const d = await api.put(`/api/auth/users/${username}/role`, { role })
-    if (d.ok) { flash(`${username} role updated.`); load() }
-    else flash(d.error, 'danger')
+    if (d.ok) { flash(t('admin.roleUpdated', { name: username })); load() }
+    else flash(errText(d, t), 'danger')
   }
 
   // ── Activate / Deactivate ─────────────────────────────────────────
   const toggleStatus = async (username, is_active) => {
     const d = await api.put(`/api/auth/users/${username}/status`, { is_active })
     if (d.ok) load()
-    else flash(d.error, 'danger')
+    else flash(errText(d, t), 'danger')
   }
 
   // ── Delete ────────────────────────────────────────────────────────
   const toggleFx = async (username, qualified) => {
     const d = await api.put(`/api/auth/users/${username}/fx`, { qualified })
-    if (d.ok) { flash(`${username} FX ${qualified ? 'qualified' : 'revoked'}.`); load() }
-    else flash(d.error, 'danger')
+    if (d.ok) { flash(t(qualified ? 'admin.fxQualified' : 'admin.fxRevoked', { name: username })); load() }
+    else flash(errText(d, t), 'danger')
   }
 
   const deleteUser = async (username) => {
-    if (!window.confirm(`Delete user "${username}"? This cannot be undone.`)) return
+    if (!window.confirm(t('admin.confirmDeleteUser', { name: username }))) return
     const d = await api.delete(`/api/auth/users/${username}`)
-    if (d.ok) { flash(`${username} deleted.`); load() }
-    else flash(d.error, 'danger')
+    if (d.ok) { flash(t('admin.userDeleted', { name: username })); load() }
+    else flash(errText(d, t), 'danger')
   }
 
   // ── Create ────────────────────────────────────────────────────────
   const createUser = async (e) => {
     e.preventDefault()
     const pwErr = validatePassword(newUser.password)
-    if (pwErr) { flash(pwErr, 'danger'); return }
+    if (pwErr) { flash(t(pwErr), 'danger'); return }
     setCreating(true)
     const d = await api.post('/api/auth/register', newUser)
     if (d.ok) {
-      flash('User created.')
+      flash(t('admin.create.created'))
       setNewUser(EMPTY_NEW)
       document.getElementById('createModal').querySelector('[data-bs-dismiss="modal"]').click()
       load()
     } else {
-      flash(d.error, 'danger')
+      flash(errText(d, t), 'danger')
     }
     setCreating(false)
   }
@@ -208,12 +204,12 @@ export default function AdminUsers() {
     // flash() sits behind the Bootstrap modal z-index, so earlier failures
     // rendered invisibly => "Save changes does nothing".
     if (!editForm.display_name.trim()) {
-      setEditErr('Display name cannot be empty.')
+      setEditErr(t('admin.edit.nameRequired'))
       return
     }
     const emailVal = editForm.email.trim()
     if (emailVal && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
-      setEditErr('Please enter a valid email address (or leave it blank).')
+      setEditErr(t('admin.edit.badEmail'))
       return
     }
     setSaving(true)
@@ -231,17 +227,17 @@ export default function AdminUsers() {
         display_name: editForm.display_name.trim(),
         email:        emailVal,
       })
-      if (!d.ok) { setEditErr(d.error || 'Could not update profile.'); ok = false }
+      if (!d.ok) { setEditErr(errText(d, t, 'admin.edit.profileFailed')); ok = false }
     }
 
     // Reset password (only if filled in)
     if (ok && editForm.password) {
       const pwErr = validatePassword(editForm.password)
-      if (pwErr) { setEditErr(pwErr); setSaving(false); return }
+      if (pwErr) { setEditErr(t(pwErr)); setSaving(false); return }
       const d = await api.put(`/api/auth/users/${username}/password`, {
         password: editForm.password,
       })
-      if (!d.ok) { setEditErr(d.error || 'Could not reset password.'); ok = false }
+      if (!d.ok) { setEditErr(errText(d, t, 'admin.edit.passwordFailed')); ok = false }
     }
 
     setSaving(false)
@@ -250,7 +246,7 @@ export default function AdminUsers() {
       setEditForm({ display_name: '', email: '', password: '' })
       setEditTarget(null)
       setEditErr(null)
-      flash(`${username} updated.`)
+      flash(t('admin.userUpdated', { name: username }))
       load()
     }
   }
@@ -263,18 +259,18 @@ export default function AdminUsers() {
   return (
     <>
       <div className="d-flex justify-content-between align-items-center mb-4 gap-2 flex-wrap">
-        <h4 className="fw-bold mb-0">User Management</h4>
+        <h4 className="fw-bold mb-0">{t('nav.userManagement')}</h4>
         <div className="d-flex gap-2">
           {/* The Invite Codes section sits under a long user table; this
               link is how horizon gets there without scrolling past everyone. */}
           {isHorizon && (
             <button type="button" className="btn btn-outline-secondary btn-sm" onClick={scrollToCodes}
                     data-invite-quick-link>
-              <i className="fas fa-ticket-alt me-1" />Invite Codes
+              <i className="fas fa-ticket-alt me-1" />{t('admin.inviteCodesLink')}
             </button>
           )}
           <button className="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createModal">
-            <i className="fas fa-plus me-1" />Add User
+            <i className="fas fa-plus me-1" />{t('admin.addUser')}
           </button>
         </div>
       </div>
@@ -289,15 +285,15 @@ export default function AdminUsers() {
       {/* Stats */}
       <div className="row g-3 mb-4">
         {[
-          ['Total Users', users.length,                                                             'fa-users',      'primary'],
-          ['Active',      users.filter(u => u.is_active).length,                                    'fa-user-check', 'success'],
-          ['Admins',      users.filter(u => ['horizon','admin'].includes(u.role)).length,     'fa-user-shield','warning'],
-        ].map(([label, val, icon, color]) => (
-          <div key={label} className="col-4">
+          ['admin.stats.total',  users.length,                                                      'fa-users',      'primary'],
+          ['admin.stats.active', users.filter(u => u.is_active).length,                             'fa-user-check', 'success'],
+          ['admin.stats.admins', users.filter(u => ['horizon','admin'].includes(u.role)).length,    'fa-user-shield','warning'],
+        ].map(([labelKey, val, icon, color]) => (
+          <div key={labelKey} className="col-4">
             <div className="stat-card">
               <i className={`fas ${icon} text-${color} mb-2`} style={{ fontSize: '1.4rem' }} />
               <div className="stat-number">{val}</div>
-              <div className="stat-label">{label}</div>
+              <div className="stat-label">{t(labelKey)}</div>
             </div>
           </div>
         ))}
@@ -307,7 +303,7 @@ export default function AdminUsers() {
       <div className="mb-3">
         <input
           className="form-control"
-          placeholder="Search users…"
+          placeholder={t('admin.searchPlaceholder')}
           value={search}
           onChange={e => setSearch(e.target.value)}
         />
@@ -320,10 +316,10 @@ export default function AdminUsers() {
         {loading ? (
           <div className="text-center p-5"><HandLoader /></div>
         ) : (
-          <div className="ulist__table" role="table" aria-label="Users">
+          <div className="ulist__table" role="table" aria-label={t('admin.usersTable')}>
             <div className="ulist__head" role="row" style={{ '--i': 0 }}>
-              {ULIST_COLS.map(([key, icon, label]) => (
-                <span key={key} className={`ulist__th ulist__${key}`} role="columnheader" aria-label={label} title={label}>
+              {ULIST_COLS.map(([key, icon, labelKey]) => (
+                <span key={key} className={`ulist__th ulist__${key}`} role="columnheader" aria-label={t(labelKey)} title={t(labelKey)}>
                   <i className={`fas ${icon}`} aria-hidden="true" />
                 </span>
               ))}
@@ -343,7 +339,7 @@ export default function AdminUsers() {
                 <div className="ulist__handle" role="cell">@{u.username}</div>
 
                 <div className="ulist__email" role="cell">
-                  {u.email || <span className="ulist__none" aria-label="No email">—</span>}
+                  {u.email || <span className="ulist__none" aria-label={t('admin.noEmail')}>—</span>}
                 </div>
 
                 <div className="ulist__role" role="cell">
@@ -351,11 +347,11 @@ export default function AdminUsers() {
                   <span className={`ulist__pill role-badge ${ROLE_COLORS[u.role] ?? 'role-user'}`}>
                     <select
                       className="ulist__select"
-                      aria-label={`Role for ${u.username}`}
+                      aria-label={t('admin.roleFor', { name: u.username })}
                       value={u.role}
                       onChange={e => updateRole(u.username, e.target.value)}
                     >
-                      {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                      {ROLES.map(r => <option key={r} value={r}>{t(`admin.role.${r}`)}</option>)}
                     </select>
                     <i className="fas fa-chevron-down" aria-hidden="true" />
                   </span>
@@ -363,12 +359,12 @@ export default function AdminUsers() {
 
                 <div className="ulist__status" role="cell">
                   <span className="ulist__dot" aria-hidden="true" />
-                  <span className="ulist__status-text">{u.is_active ? 'Active' : 'Inactive'}</span>
+                  <span className="ulist__status-text">{u.is_active ? t('admin.statusActive') : t('admin.statusInactive')}</span>
                 </div>
 
                 <div className="ulist__date tnum" role="cell">
                   {u.created_at
-                    ? <time dateTime={u.created_at} title={u.created_at}>{fmtDate(u.created_at)}</time>
+                    ? <time dateTime={u.created_at} title={u.created_at}>{fmt.date(u.created_at)}</time>
                     : <span className="ulist__none">—</span>}
                 </div>
 
@@ -381,8 +377,8 @@ export default function AdminUsers() {
                       data-bs-toggle="modal"
                       data-bs-target="#editModal"
                       onClick={() => openEdit(u)}
-                      aria-label={`Edit ${u.username}`}
-                      title="Edit"
+                      aria-label={t('admin.editUser', { name: u.username })}
+                      title={t('common.edit')}
                     >
                       <i className="fas fa-pen" aria-hidden="true" />
                     </button>
@@ -390,8 +386,8 @@ export default function AdminUsers() {
                       type="button"
                       className={`ulist__btn ${u.is_active ? 'ulist__btn--warn' : 'ulist__btn--ok'}`}
                       onClick={() => toggleStatus(u.username, !u.is_active)}
-                      aria-label={`${u.is_active ? 'Deactivate' : 'Activate'} ${u.username}`}
-                      title={u.is_active ? 'Deactivate' : 'Activate'}
+                      aria-label={t(u.is_active ? 'admin.deactivateUser' : 'admin.activateUser', { name: u.username })}
+                      title={u.is_active ? t('admin.deactivate') : t('admin.activate')}
                     >
                       <i className={`fas ${u.is_active ? 'fa-user-slash' : 'fa-user-check'}`} aria-hidden="true" />
                     </button>
@@ -404,10 +400,10 @@ export default function AdminUsers() {
                           className={`ulist__btn ${qualified ? 'ulist__btn--ok' : ''}`}
                           onClick={() => !builtIn && toggleFx(u.username, !u.fx_qualified)}
                           disabled={builtIn}
-                          aria-label={`${qualified ? 'Revoke' : 'Grant'} FX posting for ${u.username}`}
+                          aria-label={t(qualified ? 'admin.fxRevokeFor' : 'admin.fxGrantFor', { name: u.username })}
                           title={builtIn
-                            ? 'FX posting always on (admin/horizon)'
-                            : (u.fx_qualified ? 'Revoke FX posting' : 'Grant FX posting')}
+                            ? t('admin.fxAlwaysOn')
+                            : (u.fx_qualified ? t('admin.fxRevoke') : t('admin.fxGrant'))}
                         >
                           <i className="fas fa-money-bill-transfer" aria-hidden="true" />
                         </button>
@@ -419,8 +415,8 @@ export default function AdminUsers() {
                         type="button"
                         className="ulist__btn ulist__btn--danger"
                         onClick={() => deleteUser(u.username)}
-                        aria-label={`Delete ${u.username}`}
-                        title="Delete"
+                        aria-label={t('admin.deleteUser', { name: u.username })}
+                        title={t('common.delete')}
                       >
                         <i className="fas fa-trash" aria-hidden="true" />
                       </button>
@@ -434,7 +430,7 @@ export default function AdminUsers() {
                       className="ulist__btn"
                       data-bs-toggle="dropdown"
                       aria-expanded="false"
-                      aria-label={`Actions for ${u.username}`}
+                      aria-label={t('admin.actionsFor', { name: u.username })}
                     >
                       <i className="fas fa-ellipsis" aria-hidden="true" />
                     </button>
@@ -447,27 +443,27 @@ export default function AdminUsers() {
                           data-bs-target="#editModal"
                           onClick={() => openEdit(u)}
                         >
-                          <i className="fas fa-pen me-2" aria-hidden="true" />Edit
+                          <i className="fas fa-pen me-2" aria-hidden="true" />{t('common.edit')}
                         </button>
                       </li>
                       <li>
                         <button type="button" className="dropdown-item" onClick={() => toggleStatus(u.username, !u.is_active)}>
                           <i className={`fas ${u.is_active ? 'fa-user-slash' : 'fa-user-check'} me-2`} aria-hidden="true" />
-                          {u.is_active ? 'Deactivate' : 'Activate'}
+                          {u.is_active ? t('admin.deactivate') : t('admin.activate')}
                         </button>
                       </li>
                       {u.role !== 'horizon' && u.role !== 'admin' && (
                         <li>
                           <button type="button" className="dropdown-item" onClick={() => toggleFx(u.username, !u.fx_qualified)}>
                             <i className="fas fa-money-bill-transfer me-2" aria-hidden="true" />
-                            {u.fx_qualified ? 'Revoke FX posting' : 'Grant FX posting'}
+                            {u.fx_qualified ? t('admin.fxRevoke') : t('admin.fxGrant')}
                           </button>
                         </li>
                       )}
                       {u.username !== 'horizon' && (
                         <li>
                           <button type="button" className="dropdown-item text-danger" onClick={() => deleteUser(u.username)}>
-                            <i className="fas fa-trash me-2" aria-hidden="true" />Delete
+                            <i className="fas fa-trash me-2" aria-hidden="true" />{t('common.delete')}
                           </button>
                         </li>
                       )}
@@ -479,7 +475,7 @@ export default function AdminUsers() {
           </div>
         )}
         {!loading && filtered.length === 0 && (
-          <div className="text-center py-4 text-muted small">No users match.</div>
+          <div className="text-center py-4 text-muted small">{t('admin.noMatch')}</div>
         )}
       </div>
 
@@ -488,11 +484,11 @@ export default function AdminUsers() {
         <div className="mt-5" id="invite-codes" style={{ scrollMarginTop: 72 }}>
           <div className="d-flex justify-content-between align-items-center mb-3">
             <h5 className="fw-bold mb-0">
-              <i className="fas fa-ticket-alt me-2 text-primary" />Invite Codes
+              <i className="fas fa-ticket-alt me-2 text-primary" />{t('admin.codes.heading')}
             </h5>
             <button className="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#codeModal"
                     onClick={() => setCodeErr(null)}>
-              <i className="fas fa-plus me-1" />New Code
+              <i className="fas fa-plus me-1" />{t('admin.codes.new')}
             </button>
           </div>
 
@@ -500,16 +496,16 @@ export default function AdminUsers() {
             {codesLoading ? (
               <div className="text-center p-4"><HandLoader /></div>
             ) : codes.length === 0 ? (
-              <div className="text-center py-4 text-muted small">No invite codes yet.</div>
+              <div className="text-center py-4 text-muted small">{t('admin.codes.empty')}</div>
             ) : (
               <div className="table-responsive">
                 <table className="table table-sm mb-0">
                   <thead className="table-light">
                     <tr>
-                      <th>Code</th>
-                      <th>Valid From</th>
-                      <th>Valid To</th>
-                      <th>Status</th>
+                      <th>{t('admin.codes.code')}</th>
+                      <th>{t('admin.codes.validFrom')}</th>
+                      <th>{t('admin.codes.validTo')}</th>
+                      <th>{t('admin.codes.status')}</th>
                       <th></th>
                     </tr>
                   </thead>
@@ -525,10 +521,10 @@ export default function AdminUsers() {
                           <td>{c.valid_to}</td>
                           <td>
                             {live
-                              ? <span className="badge bg-success">Active</span>
+                              ? <span className="badge bg-success">{t('admin.codes.statusActive')}</span>
                               : past
-                              ? <span className="badge bg-secondary">Expired</span>
-                              : <span className="badge bg-warning text-dark">Upcoming</span>
+                              ? <span className="badge bg-secondary">{t('admin.codes.statusExpired')}</span>
+                              : <span className="badge bg-warning text-dark">{t('admin.codes.statusUpcoming')}</span>
                             }
                           </td>
                           <td className="text-end">
@@ -556,22 +552,22 @@ export default function AdminUsers() {
           <div className="modal-content">
             <form onSubmit={createUser}>
               <div className="modal-header">
-                <h5 className="modal-title">Add New User</h5>
+                <h5 className="modal-title">{t('admin.create.title')}</h5>
                 <button type="button" className="btn-close" data-bs-dismiss="modal" />
               </div>
               <div className="modal-body">
                 {[
-                  ['Username',     'username',     'text',     'Username'],
-                  ['Password',     'password',     'password', 'Min 6 characters'],
-                  ['Display Name', 'display_name', 'text',     'Display name'],
-                  ['Email',        'email',        'email',    'Email (optional)'],
-                ].map(([label, key, type, placeholder]) => (
+                  ['auth.username',    'username',     'text',     'admin.create.usernamePlaceholder'],
+                  ['auth.password',    'password',     'password', 'auth.passwordHint'],
+                  ['auth.displayName', 'display_name', 'text',     'admin.create.displayNamePlaceholder'],
+                  ['admin.col.email',  'email',        'email',    'admin.create.emailPlaceholder'],
+                ].map(([labelKey, key, type, placeholderKey]) => (
                   <div className="mb-3" key={key}>
-                    <label className="form-label">{label}</label>
+                    <label className="form-label">{t(labelKey)}</label>
                     <input
                       type={type}
                       className="form-control"
-                      placeholder={placeholder}
+                      placeholder={t(placeholderKey)}
                       value={newUser[key]}
                       onChange={e => setNewUser(u => ({ ...u, [key]: e.target.value }))}
                       required={key !== 'email'}
@@ -579,20 +575,20 @@ export default function AdminUsers() {
                   </div>
                 ))}
                 <div className="mb-3">
-                  <label className="form-label">Role</label>
+                  <label className="form-label">{t('admin.col.role')}</label>
                   <select
                     className="form-select"
                     value={newUser.role}
                     onChange={e => setNewUser(u => ({ ...u, role: e.target.value }))}
                   >
-                    {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                    {ROLES.map(r => <option key={r} value={r}>{t(`admin.role.${r}`)}</option>)}
                   </select>
                 </div>
               </div>
               <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" className="btn btn-secondary" data-bs-dismiss="modal">{t('common.cancel')}</button>
                 <button type="submit" className="btn btn-primary" disabled={creating}>
-                  {creating ? <span className="spinner-border spinner-border-sm" /> : 'Create User'}
+                  {creating ? <span className="spinner-border spinner-border-sm" /> : t('admin.create.submit')}
                 </button>
               </div>
             </form>
@@ -607,7 +603,7 @@ export default function AdminUsers() {
             <form onSubmit={saveEdit} noValidate>
               <div className="modal-header">
                 <h5 className="modal-title">
-                  Edit User — <span className="text-muted fw-normal">@{editTarget?.username}</span>
+                  {t('admin.edit.title')} — <span className="text-muted fw-normal">@{editTarget?.username}</span>
                 </h5>
                 <button type="button" className="btn-close" data-bs-dismiss="modal" />
               </div>
@@ -616,7 +612,7 @@ export default function AdminUsers() {
                   <div className="alert alert-danger py-2">{editErr}</div>
                 )}
                 <div className="mb-3">
-                  <label className="form-label">Display Name</label>
+                  <label className="form-label">{t('auth.displayName')}</label>
                   <input
                     type="text"
                     className="form-control"
@@ -626,7 +622,7 @@ export default function AdminUsers() {
                   />
                 </div>
                 <div className="mb-3">
-                  <label className="form-label">Email</label>
+                  <label className="form-label">{t('admin.col.email')}</label>
                   <input
                     type="email"
                     className="form-control"
@@ -636,12 +632,12 @@ export default function AdminUsers() {
                 </div>
                 <div className="mb-3">
                   <label className="form-label">
-                    New Password <span className="text-muted fw-normal">(leave blank to keep current)</span>
+                    {t('admin.edit.newPassword')} <span className="text-muted fw-normal">{t('admin.edit.keepBlank')}</span>
                   </label>
                   <input
                     type="password"
                     className="form-control"
-                    placeholder="Min 6 characters"
+                    placeholder={t('auth.passwordHint')}
                     autoComplete="new-password"
                     value={editForm.password}
                     onChange={e => setEditForm(f => ({ ...f, password: e.target.value }))}
@@ -649,9 +645,9 @@ export default function AdminUsers() {
                 </div>
               </div>
               <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" className="btn btn-secondary" data-bs-dismiss="modal">{t('common.cancel')}</button>
                 <button type="submit" className="btn btn-primary" disabled={saving}>
-                  {saving ? <span className="spinner-border spinner-border-sm" /> : 'Save Changes'}
+                  {saving ? <span className="spinner-border spinner-border-sm" /> : t('admin.edit.save')}
                 </button>
               </div>
             </form>
@@ -666,8 +662,8 @@ export default function AdminUsers() {
           <div className="modal-content">
             <form onSubmit={createCode} noValidate>
               <div className="modal-header">
-                <h5 className="modal-title" id="codeModalTitle">New Invite Code</h5>
-                <button type="button" className="btn-close" data-bs-dismiss="modal" aria-label="Close" />
+                <h5 className="modal-title" id="codeModalTitle">{t('admin.codes.newTitle')}</h5>
+                <button type="button" className="btn-close" data-bs-dismiss="modal" aria-label={t('common.close')} />
               </div>
               <div className="modal-body">
                 {codeErr && (
@@ -676,12 +672,12 @@ export default function AdminUsers() {
                   </div>
                 )}
                 <div className="mb-3">
-                  <label className="form-label" htmlFor="codeModalCode">Code</label>
+                  <label className="form-label" htmlFor="codeModalCode">{t('admin.codes.code')}</label>
                   <input
                     id="codeModalCode"
                     type="text"
                     className="form-control"
-                    placeholder="e.g. summer2025"
+                    placeholder={t('admin.codes.codePlaceholder')}
                     autoComplete="off"
                     autoCapitalize="off"
                     spellCheck={false}
@@ -693,7 +689,7 @@ export default function AdminUsers() {
                 </div>
                 <div className="row g-2">
                   <div className="col-6">
-                    <label className="form-label">Valid From</label>
+                    <label className="form-label">{t('admin.codes.validFrom')}</label>
                     <input
                       type="date"
                       className="form-control"
@@ -703,7 +699,7 @@ export default function AdminUsers() {
                     />
                   </div>
                   <div className="col-6">
-                    <label className="form-label">Valid To</label>
+                    <label className="form-label">{t('admin.codes.validTo')}</label>
                     <input
                       type="date"
                       className="form-control"
@@ -715,9 +711,9 @@ export default function AdminUsers() {
                 </div>
               </div>
               <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" data-bs-dismiss="modal" onClick={resetCodeForm}>Cancel</button>
+                <button type="button" className="btn btn-secondary" data-bs-dismiss="modal" onClick={resetCodeForm}>{t('common.cancel')}</button>
                 <button type="submit" className="btn btn-primary" disabled={creatingCode}>
-                  {creatingCode ? <span className="spinner-border spinner-border-sm" /> : 'Create'}
+                  {creatingCode ? <span className="spinner-border spinner-border-sm" /> : t('admin.codes.create')}
                 </button>
               </div>
             </form>
