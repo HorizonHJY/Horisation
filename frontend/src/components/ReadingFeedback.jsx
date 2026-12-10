@@ -1,20 +1,36 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api'
+import { useI18n } from '../i18n'
+import { translate } from '../i18n/dict.js'
 
 /**
  * Was it right?
  *
- * One tap for 准, one tap plus a reason for 不准. The reason chips are what
+ * One tap for "right", one tap plus a reason for "not right". The chips are what
  * steer the next reading (Backend/Service/ai/feedback.py reads the tallies);
  * the free-text note stays in the table for the owner, and never reaches a
  * prompt — a note can name someone's family, job or illness, and the lesson is
  * shown to the model while it writes for a different person.
  */
 
-const REASONS = ['太笼统', '时间点对不上', '和我的情况不符', '语气不喜欢', '别的']
+/* The reason a reader picks is both a chip on screen and a value in the
+   feedback table, where Backend/Service/ai/feedback.py tallies it and quotes
+   it verbatim into a Chinese system prompt. So the label is translated and
+   the stored value is always the Chinese one, whatever the UI language:
+   switching language must not split one complaint into two tallies, and old
+   rows must keep matching new ones. */
+const REASON_KEYS = [
+  'tarot.feedback.reason.vague',
+  'tarot.feedback.reason.timing',
+  'tarot.feedback.reason.mismatch',
+  'tarot.feedback.reason.tone',
+  'tarot.feedback.reason.other',
+]
+const wireValue = (key) => translate('zh', key)
 const MAX_NOTE = 200
 
 export default function ReadingFeedback({ feature, readingId, initial = null }) {
+  const { t } = useI18n()
   const [verdict, setVerdict] = useState(initial?.verdict || null)
   const [reasons, setReasons] = useState(initial?.reasons || [])
   const [note, setNote] = useState(initial?.note || '')
@@ -56,7 +72,7 @@ export default function ReadingFeedback({ feature, readingId, initial = null }) 
       setVerdict(nextVerdict)
       setSaved(true)
     } else {
-      setErr(d.error || '没有存上，再试一次。')
+      setErr(d.error || t('tarot.feedback.saveFailed'))
     }
   }
 
@@ -66,13 +82,13 @@ export default function ReadingFeedback({ feature, readingId, initial = null }) 
 
   function pickNo() {
     setVerdict('down')
-    setSaved(false)   // the chips are the answer; nothing is stored until 提交
+    setSaved(false)   // the chips are the answer; nothing is stored until submit
   }
 
   return (
-    <section className="rf" aria-label="这次说得准吗">
+    <section className="rf" aria-label={t('tarot.feedback.ask')}>
       <div className="rf__ask">
-        <span className="rf__label">这次说得准吗？</span>
+        <span className="rf__label">{t('tarot.feedback.ask')}</span>
         <div className="rf__verdict">
           <button
             type="button"
@@ -81,7 +97,7 @@ export default function ReadingFeedback({ feature, readingId, initial = null }) 
             disabled={busy}
             onClick={() => save('up', [], note)}
           >
-            <i className="fas fa-check" aria-hidden="true" /> 准
+            <i className="fas fa-check" aria-hidden="true" /> {t('tarot.feedback.yes')}
           </button>
           <button
             type="button"
@@ -90,26 +106,29 @@ export default function ReadingFeedback({ feature, readingId, initial = null }) 
             disabled={busy}
             onClick={pickNo}
           >
-            <i className="fas fa-xmark" aria-hidden="true" /> 不准
+            <i className="fas fa-xmark" aria-hidden="true" /> {t('tarot.feedback.no')}
           </button>
         </div>
       </div>
 
       {verdict === 'down' && (
         <div className="rf__why">
-          <p className="rf__why-label">哪里不准？可以多选，也可以不选。</p>
+          <p className="rf__why-label">{t('tarot.feedback.whyLabel')}</p>
           <div className="rf__chips">
-            {REASONS.map(r => (
-              <button
-                key={r}
-                type="button"
-                className={'rf__chip' + (reasons.includes(r) ? ' is-on' : '')}
-                aria-pressed={reasons.includes(r)}
-                onClick={() => toggleReason(r)}
-              >
-                {r}
-              </button>
-            ))}
+            {REASON_KEYS.map(key => {
+              const value = wireValue(key)
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className={'rf__chip' + (reasons.includes(value) ? ' is-on' : '')}
+                  aria-pressed={reasons.includes(value)}
+                  onClick={() => toggleReason(value)}
+                >
+                  {t(key)}
+                </button>
+              )
+            })}
           </div>
           <input
             type="text"
@@ -117,8 +136,8 @@ export default function ReadingFeedback({ feature, readingId, initial = null }) 
             maxLength={MAX_NOTE}
             value={note}
             onChange={e => setNote(e.target.value)}
-            placeholder="想说得具体一点，可以不填"
-            aria-label="补充说明，可选"
+            placeholder={t('tarot.feedback.notePlaceholder')}
+            aria-label={t('tarot.feedback.noteAria')}
           />
           <div className="rf__row">
             <span className="rf__hint">{note.length}/{MAX_NOTE}</span>
@@ -128,7 +147,7 @@ export default function ReadingFeedback({ feature, readingId, initial = null }) 
               onClick={() => save('down')}
               disabled={busy}
             >
-              {busy ? '保存中…' : saved ? '更新' : '提交'}
+              {busy ? t('common.saving') : saved ? t('tarot.feedback.update') : t('tarot.feedback.submit')}
             </button>
           </div>
         </div>
@@ -136,8 +155,8 @@ export default function ReadingFeedback({ feature, readingId, initial = null }) 
 
       {saved && verdict && (
         <p className="rf__done" role="status">
-          记下了。<span className="rf__done-zh">
-            {verdict === 'down' ? '下几次解读会避开这些问题。' : '谢谢。'}
+          {t('tarot.feedback.doneTitle')}<span className="rf__done-zh">
+            {verdict === 'down' ? t('tarot.feedback.doneDown') : t('tarot.feedback.doneUp')}
           </span>
         </p>
       )}

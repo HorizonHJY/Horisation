@@ -18,10 +18,10 @@ export default function MemberChips({ members, showToast, compact = false }) {
           <span key={m.username} className="member-chip">
             <button type="button" className="member-chip__main"
               onClick={() => navigate(`/u/${encodeURIComponent(m.username)}`)}
-              title="查看主页">
+              title={t('bill.member.viewProfile')}>
               <img className="member-chip__avatar" src={m.avatar_url || '/avatars/fox.svg'} alt="" />
               {!compact && (
-                <span>{m.display_name || t('common.member')}{m.is_owner ? ' · 创建者' : ''}</span>
+                <span>{m.display_name || t('common.member')}{m.is_owner ? ` · ${t('bill.member.owner')}` : ''}</span>
               )}
             </button>
             {!m.is_owner && !isMe && (

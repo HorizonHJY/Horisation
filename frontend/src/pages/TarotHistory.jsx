@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { useI18n, pick } from '../i18n'
 import ReadingFeedback from '../components/ReadingFeedback'
 import HandLoader from '../components/HandLoader'
 
@@ -17,18 +18,16 @@ const PAGE = 20
 const KEYS = ['past', 'present', 'future']
 
 /** read_at is naive UTC from the server; mark it so before formatting. */
-function when(iso) {
+function when(iso, fmt) {
   if (!iso) return ''
-  const d = new Date(iso.endsWith('Z') ? iso : `${iso}Z`)
-  return d.toLocaleString(undefined, {
-    year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-  })
+  return fmt.datetime(iso.endsWith('Z') ? iso : `${iso}Z`)
 }
 
 function Stars({ value }) {
-  if (!value) return <span className="tarot-hist__unrated">Not rated 未评分</span>
+  const { t } = useI18n()
+  if (!value) return <span className="tarot-hist__unrated">{t('tarot.hist.notRated')}</span>
   return (
-    <span className="tarot-hist__stars" aria-label={`Rated ${value} of 5`}>
+    <span className="tarot-hist__stars" aria-label={t('tarot.hist.ratedAria', { n: value })}>
       {[1, 2, 3, 4, 5].map(n => (
         <i key={n} className={`fas fa-star${n <= value ? ' is-on' : ''}`} aria-hidden="true" />
       ))}
@@ -37,6 +36,7 @@ function Stars({ value }) {
 }
 
 function RateRow({ id, value, onChange }) {
+  const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [hover, setHover] = useState(0)
@@ -46,13 +46,13 @@ function RateRow({ id, value, onChange }) {
     setBusy(true); setErr('')
     const d = await api.post(`/api/tarot/readings/${id}/rating`, { rating: n })
     setBusy(false)
-    if (!d.ok) { setErr(d.error || 'Could not save rating.'); return }
+    if (!d.ok) { setErr(d.error || t('tarot.hist.rateFailed')); return }
     onChange(n)
   }
 
   return (
     <div className="tarot-hist__rate">
-      <span className="tarot-hist__rate-label">Rate this reading<span className="label-zh">重新评分</span></span>
+      <span className="tarot-hist__rate-label">{t('tarot.hist.rateLabel')}</span>
       <span className="tarot-hist__rate-stars" onMouseLeave={() => setHover(0)}>
         {[1, 2, 3, 4, 5].map(n => {
           const on = hover ? n <= hover : n <= (value || 0)
@@ -66,7 +66,7 @@ function RateRow({ id, value, onChange }) {
               onFocus={() => setHover(n)}
               onBlur={() => setHover(0)}
               disabled={busy}
-              aria-label={`给 ${n} 分`}
+              aria-label={t('tarot.hist.rateStarAria', { n })}
             >
               <i className="fas fa-star" aria-hidden="true" />
             </button>
@@ -79,6 +79,7 @@ function RateRow({ id, value, onChange }) {
 }
 
 function Row({ item: initial }) {
+  const { t, lang, fmt } = useI18n()
   const [item, setItem] = useState(initial)
   const r = item.reading
   const spread = item.spread || []
@@ -95,15 +96,15 @@ function Row({ item: initial }) {
         </div>
         <div className="tarot-hist__meta">
           <div className="tarot-hist__top">
-            <time dateTime={item.read_at}>{when(item.read_at)}</time>
+            <time dateTime={item.read_at}>{when(item.read_at, fmt)}</time>
             <Stars value={item.rating} />
           </div>
           <div className="tarot-hist__names">
-            {spread.map(e => e.card.name_zh || e.card.name).join(' ')}
+            {spread.map(e => pick(e.card, lang, 'name')).join(' ')}
           </div>
           {teaser && (
             <p className="tarot-hist__teaser">
-              {item.question && <span className="tarot-read__q-label">You asked</span>}
+              {item.question && <span className="tarot-read__q-label">{t('tarot.read.youAsked')}</span>}
               {teaser}
             </p>
           )}
@@ -122,8 +123,8 @@ function Row({ item: initial }) {
                 return (
                   <div className="tarot-read__pos" key={key}>
                     <div className="tarot-read__pos-label">
-                      {p.label}<span className="label-zh">{p.label_zh}</span>
-                      {card && <span className="tarot-hist__pos-card"> {card.name_zh || card.name}</span>}
+                      {pick(p, lang)}
+                      {card && <span className="tarot-hist__pos-card"> {pick(card, lang, 'name')}</span>}
                     </div>
                     <p className="mb-0">{r[key]}</p>
                   </div>
@@ -132,7 +133,7 @@ function Row({ item: initial }) {
             </div>
             {r.next_step && (
               <div className="tarot-read__next">
-                <div className="tarot-read__pos-label">One small thing<span className="label-zh">当时建议的一件小事</span></div>
+                <div className="tarot-read__pos-label">{t('tarot.hist.oneSmallThing')}</div>
                 <p className="mb-0">{r.next_step}</p>
               </div>
             )}
@@ -151,6 +152,7 @@ function Row({ item: initial }) {
 }
 
 export default function TarotHistory() {
+  const { t } = useI18n()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [more, setMore] = useState(false)
@@ -162,11 +164,11 @@ export default function TarotHistory() {
     if (before) q.set('before', before)
     const d = await api.get(`/api/tarot/readings?${q}`)
     setLoading(false)
-    if (!d.ok) { setError(d.error || 'Could not load your readings.'); return }
+    if (!d.ok) { setError(d.error || t('tarot.hist.loadFailed')); return }
     setItems(prev => (before ? [...prev, ...d.readings] : d.readings))
     // A full page might have more behind it; a short one is the end.
     setMore(d.readings.length === PAGE)
-  }, [])
+  }, [t])
 
   useEffect(() => { load() }, [load])
 
@@ -175,11 +177,11 @@ export default function TarotHistory() {
       <div className="tarot__inner tarot-hist">
         <div className="tarot__head">
           <div>
-            <h1 className="tarot__title">History</h1>
-            <p className="tarot__subtitle">历史牌阵 — 你解读过的每一次</p>
+            <h1 className="tarot__title">{t('tarot.hist.title')}</h1>
+            <p className="tarot__subtitle">{t('tarot.hist.subtitle')}</p>
           </div>
           <Link to="/tarot" className="tarot__head-link">
-            <i className="fas fa-arrow-left" aria-hidden="true" /> New reading 抽新牌
+            <i className="fas fa-arrow-left" aria-hidden="true" /> {t('tarot.hist.newReading')}
           </Link>
         </div>
 
@@ -187,9 +189,8 @@ export default function TarotHistory() {
 
         {!loading && !error && items.length === 0 && (
           <div className="tarot-hist__empty">
-            <p>No readings yet. A spread shows up here once you ask for its reading.</p>
-            <p className="label-zh">还没有记录。抽完三张牌、点了「解读」之后，这里就会出现。</p>
-            <Link to="/tarot" className="tarot__btn">Start 开始</Link>
+            <p>{t('tarot.hist.empty')}</p>
+            <Link to="/tarot" className="tarot__btn">{t('tarot.page.start')}</Link>
           </div>
         )}
 
@@ -206,7 +207,7 @@ export default function TarotHistory() {
               className="tarot__btn tarot__btn--quiet"
               onClick={() => load(items[items.length - 1]?.read_at)}
             >
-              Older 更早的
+              {t('tarot.hist.older')}
             </button>
           </div>
         )}

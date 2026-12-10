@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useAuth } from '../../App'
 import { useSocket } from '../../components/SocketProvider'
+import { useI18n } from '../../i18n'
 
 const SIZE = 15
 
@@ -44,6 +45,7 @@ function StoneIndicator({ color }) {
 export default function OnlineGomoku() {
   const { user } = useAuth()
   const { socket } = useSocket()
+  const { t } = useI18n()
 
   const [view, setView]         = useState('lobby')
   const [rooms, setRooms]       = useState([])
@@ -70,7 +72,7 @@ export default function OnlineGomoku() {
     const onDissolved = () => {
       setRoom(null)
       setView('lobby')
-      flash('The room was closed by the host.', 'warning')
+      flash(t('games.gomoku.online.roomClosed'), 'warning')
     }
     const onError = ({ message }) => flash(message)
 
@@ -89,7 +91,7 @@ export default function OnlineGomoku() {
       socket.off('game_dissolved', onDissolved)
       socket.off('game_error', onError)
     }
-  }, [socket])
+  }, [socket, t])
 
   useEffect(() => {
     const onUnload = () => {
@@ -107,8 +109,10 @@ export default function OnlineGomoku() {
   const isMyTurn = room?.status === 'playing' && room?.current_turn === user.username
 
   // ── Actions ───────────────────────────────────────────────────────
+  const defaultRoomName = () => t('games.gomoku.online.defaultRoomName', { name: user.display_name })
+
   const createRoom = () => {
-    const name = roomName.trim() || `${user.display_name}'s Game`
+    const name = roomName.trim() || defaultRoomName()
     socket?.emit('game_create', { name })
     setCreating(false)
     setRoomName('')
@@ -144,10 +148,10 @@ export default function OnlineGomoku() {
       <div className="d-flex align-items-center justify-content-between mb-4">
         <div className="d-flex align-items-center gap-2">
           <i className="fas fa-chess-board fa-lg text-primary" />
-          <h4 className="mb-0 fw-bold">Online Gomoku</h4>
+          <h4 className="mb-0 fw-bold">{t('games.gomoku.online.title')}</h4>
         </div>
         <button className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>
-          <i className="fas fa-plus me-1" />Create Room
+          <i className="fas fa-plus me-1" />{t('games.gomoku.online.createRoom')}
         </button>
       </div>
 
@@ -156,15 +160,15 @@ export default function OnlineGomoku() {
           <div className="d-flex gap-2">
             <input
               className="form-control form-control-sm"
-              placeholder={`${user.display_name}'s Game`}
+              placeholder={defaultRoomName()}
               value={roomName}
               maxLength={50}
               autoFocus
               onChange={e => setRoomName(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && createRoom()}
             />
-            <button className="btn btn-primary btn-sm px-3" onClick={createRoom}>Create</button>
-            <button className="btn btn-outline-secondary btn-sm" onClick={() => setCreating(false)}>Cancel</button>
+            <button className="btn btn-primary btn-sm px-3" onClick={createRoom}>{t('games.gomoku.online.create')}</button>
+            <button className="btn btn-outline-secondary btn-sm" onClick={() => setCreating(false)}>{t('common.cancel')}</button>
           </div>
         </div>
       )}
@@ -172,7 +176,7 @@ export default function OnlineGomoku() {
       {rooms.length === 0 ? (
         <div className="text-center text-muted py-5">
           <i className="fas fa-chess-board fa-3x mb-3 d-block" />
-          <p>No rooms yet — create one to start!</p>
+          <p>{t('games.gomoku.online.noRooms')}</p>
         </div>
       ) : (
         <div className="d-flex flex-column gap-2">
@@ -184,27 +188,29 @@ export default function OnlineGomoku() {
                   <div>
                     <span className="fw-semibold">{r.name}</span>
                     <div className="text-muted small">
-                      {r.host_display}
-                      {r.player2_display ? ` vs ${r.player2_display}` : ' — waiting for opponent'}
+                      {r.host_display}{' '}
+                      {r.player2_display
+                        ? t('games.gomoku.online.versus', { name: r.player2_display })
+                        : t('games.gomoku.online.waitingOpponentShort')}
                     </div>
                   </div>
                 </div>
                 <div className="d-flex align-items-center gap-2">
                   <span className={`badge ${r.status === 'waiting' ? 'bg-success' : 'bg-warning text-dark'}`}>
-                    {r.status === 'waiting' ? 'Waiting' : 'Playing'}
+                    {t(r.status === 'waiting' ? 'games.gomoku.online.statusWaiting' : 'games.gomoku.online.statusPlaying')}
                   </span>
                   {r.status === 'waiting' && r.host !== user.username && (
                     <button className="btn btn-primary btn-sm" onClick={() => joinRoom(r.id, 'player')}>
-                      Join
+                      {t('games.gomoku.online.join')}
                     </button>
                   )}
                   {r.host === user.username && (
                     <button className="btn btn-outline-primary btn-sm" onClick={() => joinRoom(r.id, 'spectator')}>
-                      Re-enter
+                      {t('games.gomoku.online.reEnter')}
                     </button>
                   )}
                   <button className="btn btn-outline-secondary btn-sm" onClick={() => joinRoom(r.id, 'spectator')}>
-                    <i className="fas fa-eye me-1" />Watch
+                    <i className="fas fa-eye me-1" />{t('games.gomoku.online.watch')}
                   </button>
                 </div>
               </div>
@@ -237,11 +243,11 @@ export default function OnlineGomoku() {
       <div className="d-flex align-items-center gap-3 mb-3 flex-wrap">
         <button className="btn btn-outline-secondary btn-sm" onClick={leaveRoom}>
           <i className="fas fa-arrow-left me-1" />
-          {myRole === 'spectator' ? 'Stop watching' : 'Leave room'}
+          {t(myRole === 'spectator' ? 'games.gomoku.online.stopWatching' : 'games.gomoku.online.leaveRoom')}
         </button>
         <span className="fw-semibold">{room?.name}</span>
         {myRole === 'spectator' && (
-          <span className="badge bg-secondary"><i className="fas fa-eye me-1" />Spectating</span>
+          <span className="badge bg-secondary"><i className="fas fa-eye me-1" />{t('games.gomoku.online.spectating')}</span>
         )}
       </div>
 
@@ -266,7 +272,9 @@ export default function OnlineGomoku() {
               className="gomoku-cell"
               role="button"
               tabIndex={isMyTurn && cell === null ? 0 : -1}
-              aria-label={`Row ${Math.floor(i / SIZE) + 1}, column ${(i % SIZE) + 1}${cell ? `, ${cell}` : ', empty'}`}
+              aria-label={cell
+                ? t('games.gomoku.cellTaken', { row: Math.floor(i / SIZE) + 1, col: (i % SIZE) + 1, stone: t(`games.gomoku.${cell}`) })
+                : t('games.gomoku.cellEmpty', { row: Math.floor(i / SIZE) + 1, col: (i % SIZE) + 1 })}
               aria-disabled={!isMyTurn || cell !== null}
               onClick={() => makeMove(i)}
               onKeyDown={e => {
@@ -305,11 +313,11 @@ export default function OnlineGomoku() {
                           <div className="d-flex align-items-center gap-1">
                             <StoneIndicator color={color} />
                             <span className={`text-truncate ${isMe ? 'fw-bold' : ''}`}>
-                              {display}{isMe && ' (You)'}
+                              {display}{isMe ? t('games.you') : ''}
                             </span>
                           </div>
-                          {isTurn  && <small className="text-primary fw-semibold">Your turn</small>}
-                          {isWinner && <small className="text-success fw-semibold">🎉 Winner!</small>}
+                          {isTurn  && <small className="text-primary fw-semibold">{t('games.gomoku.online.yourTurn')}</small>}
+                          {isWinner && <small className="text-success fw-semibold">{t('games.gomoku.online.winner')}</small>}
                         </div>
                       </>
                     ) : (
@@ -323,7 +331,7 @@ export default function OnlineGomoku() {
                         </div>
                         <div>
                           <StoneIndicator color={color} />
-                          <span className="text-muted fst-italic small ms-1">Waiting…</span>
+                          <span className="text-muted fst-italic small ms-1">{t('games.gomoku.online.emptySlot')}</span>
                         </div>
                       </>
                     )}
@@ -337,26 +345,28 @@ export default function OnlineGomoku() {
           {finished && (
             <div className="alert alert-success py-2 mb-3 text-center">
               <strong>
-                {room?.winner === user.username ? '🎉 You win!' : `${winnerDisplay} wins!`}
+                {room?.winner === user.username
+                  ? t('games.gomoku.online.youWin')
+                  : t('games.gomoku.online.winsName', { name: winnerDisplay })}
               </strong>
             </div>
           )}
 
           {room?.status === 'waiting' && (
             <div className="text-muted small mb-3 text-center">
-              <i className="fas fa-clock me-1" />Waiting for opponent to join…
+              <i className="fas fa-clock me-1" />{t('games.gomoku.online.waitingJoin')}
             </div>
           )}
 
           <div className="d-flex flex-column gap-2">
             {myRole === 'host' && room?.player2 && !finished && (
               <button className="btn btn-outline-warning btn-sm" onClick={kick}>
-                <i className="fas fa-user-minus me-1" />Kick Player
+                <i className="fas fa-user-minus me-1" />{t('games.gomoku.online.kick')}
               </button>
             )}
             {myRole === 'host' && finished && (
               <button className="btn btn-primary btn-sm" onClick={rematch}>
-                <i className="fas fa-redo me-1" />Rematch
+                <i className="fas fa-redo me-1" />{t('games.gomoku.online.rematch')}
               </button>
             )}
           </div>

@@ -1,12 +1,13 @@
 /**
- * Returns an error string if the password fails requirements, or null if valid.
- * Requirements: 8+ chars, uppercase, lowercase, digit.
+ * Returns a dictionary key (auth.password*) naming the failed requirement, or
+ * null if valid. Callers show it with t(key) so the message follows the
+ * language. Requirements: 8+ chars, uppercase, lowercase, digit.
  */
 export function validatePassword(pw) {
-  if (pw.length < 8)        return 'Password must be at least 8 characters.'
-  if (!/[A-Z]/.test(pw))    return 'Must contain at least one uppercase letter.'
-  if (!/[a-z]/.test(pw))    return 'Must contain at least one lowercase letter.'
-  if (!/\d/.test(pw))       return 'Must contain at least one number.'
+  if (pw.length < 8)        return 'auth.passwordLength'
+  if (!/[A-Z]/.test(pw))    return 'auth.passwordUpper'
+  if (!/[a-z]/.test(pw))    return 'auth.passwordLower'
+  if (!/\d/.test(pw))       return 'auth.passwordNumber'
   return null
 }
 

@@ -3,6 +3,7 @@ import {
   pushSupported, pushPermission,
   currentSubscription, enablePush, disablePush,
 } from '../pwa/push'
+import { useI18n } from '../i18n'
 
 /**
  * A two-state switch for the user to enable or disable desktop push
@@ -11,6 +12,7 @@ import {
  * the request to originate from a user gesture.
  */
 export default function PushToggle() {
+  const { t } = useI18n()
   const [supported, setSupported] = useState(false)
   const [perm, setPerm] = useState('default')
   const [enabled, setEnabled] = useState(false)
@@ -29,7 +31,7 @@ export default function PushToggle() {
         const sub = await currentSubscription()
         if (alive) setEnabled(!!sub)
       } catch {
-        if (alive) setError('Could not read notification settings.')
+        if (alive) setError(t('push.readFailed'))
       } finally {
         if (alive) setBusy(false)
       }
@@ -53,11 +55,11 @@ export default function PushToggle() {
     } catch (e) {
       const msg = String((e && e.message) || e)
       if (msg === 'permission_denied') {
-        setError('Permission denied. Enable notifications in your browser settings, then try again.')
+        setError(t('push.denied'))
       } else if (msg === 'not_configured') {
-        setError('Push is not configured on the server yet.')
+        setError(t('push.notConfigured'))
       } else {
-        setError('Could not change the subscription. ' + msg)
+        setError(t('push.changeFailed', { msg }))
       }
     } finally {
       setBusy(false)
@@ -65,14 +67,14 @@ export default function PushToggle() {
   }
 
   return (
-    <section className='card p-4' aria-label='Notifications'>
+    <section className='card p-4' aria-label={t('push.sectionAria')}>
       <label className='profile-notification-label d-flex align-items-center justify-content-between gap-3' htmlFor='enable-notifications'>
-        <span className='fw-semibold'>Enable notifications</span>
+        <span className='fw-semibold'>{t('push.toggle')}</span>
         <input id='enable-notifications' type='checkbox' role='switch' className='profile-notification-switch'
           checked={enabled} onChange={toggle} disabled={busy || !supported || perm === 'denied'} />
       </label>
-      {!supported && <div className='small text-muted mt-2'>Notifications are not supported in this browser.</div>}
-      {perm === 'denied' && <div className='small text-danger mt-2'>Allow notifications in your browser settings.</div>}
+      {!supported && <div className='small text-muted mt-2'>{t('push.unsupported')}</div>}
+      {perm === 'denied' && <div className='small text-danger mt-2'>{t('push.allowInSettings')}</div>}
       {error && <div role='alert' className='small text-danger mt-2'>{error}</div>}
     </section>
   )

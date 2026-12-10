@@ -1,4 +1,11 @@
+import { translate } from './i18n/dict.js'
+
 const BASE = ''  // same origin; Vite dev proxy handles /api → Flask
+
+// This module is not a component, so it reads the language LangProvider
+// writes to <html lang> and translates the few client-made error texts.
+const docLang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'zh') ? 'zh' : 'en'
+const msg = key => translate(docLang(), key)
 
 // Normalize the response body. Never throws on HTTP/network problems so every
 // caller can rely on the `data.ok` contract. Only malformed-catastrophe is kept.
@@ -10,7 +17,7 @@ async function parseBody(res) {
 
 // Build a conventional result: on failure always carry .ok=false + readable .error
 function failure(message, status, extra = {}) {
-  const out = { ok: false, error: message || 'Request failed', ...extra }
+  const out = { ok: false, error: message || msg('api.requestFailed'), ...extra }
   if (status) out.status = status
   return out
 }
@@ -32,7 +39,7 @@ async function request(path, options = {}) {
     })
   } catch {
     // Network down / connection refused — resolve so callers can show UI error.
-    return failure('Network error — check your connection')
+    return failure(msg('api.networkError'))
   }
 
   // A deploy restarts the backend; nginx answers 503 with the maintenance
@@ -41,7 +48,7 @@ async function request(path, options = {}) {
   if (res.status === 503 && typeof window !== 'undefined'
       && !window.location.pathname.endsWith('/maintenance.html')) {
     window.location.assign('/maintenance.html?from=app')
-    return failure('Site is updating', 503)
+    return failure(msg('api.updating'), 503)
   }
 
   try {
@@ -76,7 +83,7 @@ export const api = {
     try {
       res = await fetch(BASE + path, { method: 'POST', credentials: 'include', body: formData })
     } catch {
-      return failure('Network error — check your connection')
+      return failure(msg('api.networkError'))
     }
     try {
       const body = await parseBody(res)

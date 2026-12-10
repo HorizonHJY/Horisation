@@ -16,18 +16,18 @@ import './Profile.css'
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'
 
 const TABS = [
-  { key: 'Account', label: 'Account' },
-  { key: 'Contact', label: 'Contact' },
-  { key: 'System',  label: 'System Settings' },
+  { key: 'Account', labelKey: 'profile.tabs.account' },
+  { key: 'Contact', labelKey: 'profile.tabs.contact' },
+  { key: 'System',  labelKey: 'profile.tabs.system' },
 ]
 
 // Keep in sync with Backend/Controller/market_db.py :: GENDERS.
 const GENDERS = [
-  ['',            'Not set'],
-  ['male',        'Male'],
-  ['female',      'Female'],
-  ['nonbinary',   'Non-binary'],
-  ['undisclosed', 'Prefer not to say'],
+  ['',            'profile.gender.notSet'],
+  ['male',        'profile.gender.male'],
+  ['female',      'profile.gender.female'],
+  ['nonbinary',   'profile.gender.nonbinary'],
+  ['undisclosed', 'profile.gender.undisclosed'],
 ]
 
 // Today as YYYY-MM-DD in local time, the upper bound of the birthday input.
@@ -37,25 +37,15 @@ const todayISO = () => {
 }
 
 const VISIBILITY = [
-  ['public',   'Public',   'Anyone signed in can see your contact details.'],
-  ['selected', 'Selected', 'Only the friends you pick below.'],
-  ['private',  'Private',  'Nobody. Friends can still send a contact request.'],
+  ['public',   'profile.visibility.public',   'profile.visibility.publicHint'],
+  ['selected', 'profile.visibility.selected', 'profile.visibility.selectedHint'],
+  ['private',  'profile.visibility.private',  'profile.visibility.privateHint'],
 ]
 
 // Keep this list in sync with Backend/Controller/auth_controller.py :: AVATAR_PRESETS
 // and the SVG files in public/avatars/.
-const AVATAR_PRESETS = [
-  { id: 'fox',   label: 'Fox' },
-  { id: 'cat',   label: 'Cat' },
-  { id: 'bear',  label: 'Bear' },
-  { id: 'bunny', label: 'Bunny' },
-  { id: 'owl',   label: 'Owl' },
-  { id: 'fish',  label: 'Fish' },
-  { id: 'leaf',  label: 'Leaf' },
-  { id: 'moon',  label: 'Moon' },
-  { id: 'bloom', label: 'Bloom' },
-  { id: 'star',  label: 'Star' },
-]
+const AVATAR_PRESETS = ['fox', 'cat', 'bear', 'bunny', 'owl', 'fish', 'leaf', 'moon', 'bloom', 'star']
+  .map(id => ({ id, labelKey: `profile.avatar.${id}` }))
 
 function pickLevelName(xp, lang, which = 'current') {
   const en = which === 'next' ? xp.next_level_name_en : xp.level_name_en
@@ -101,13 +91,13 @@ function XpProgress({ xp }) {
 /** The cat on My Profile: a small card that opens /pet. Without a cat it is
  *  the invitation to adopt one. */
 function PetCard({ pet }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   if (!pet) {
     return (
       <Link to='/pet' className='pet-card pet-card--empty'>
-        <span className='pet-card__art'><Cat breed='orange' stage='kitten' size={56} title='A kitten' /></span>
+        <span className='pet-card__art'><Cat breed='orange' stage='kitten' size={56} title={t('profile.pet.kittenTitle')} /></span>
         <span className='pet-card__body'>
-          <span className='pet-card__name'>Adopt a cat</span>
+          <span className='pet-card__name'>{t('profile.pet.adopt')}</span>
           <span className='pet-card__line'>{t('profile.pet.adoptHint')}</span>
         </span>
         <i className='fas fa-chevron-right pet-card__chev' aria-hidden='true' />
@@ -118,7 +108,7 @@ function PetCard({ pet }) {
     <Link to='/pet' className='pet-card'>
       <span className='pet-card__art'><Cat breed={pet.breed} stage={pet.stage} size={56} title={pet.name} /></span>
       <span className='pet-card__body'>
-        <span className='pet-card__name'>{pet.name} <span className='pet-pill pet-pill--sm'>{pet.stage_en} · {pet.stage_zh}</span></span>
+        <span className='pet-card__name'>{pet.name} <span className='pet-pill pet-pill--sm'>{lang === 'zh' ? (pet.stage_zh || pet.stage_en) : (pet.stage_en || pet.stage_zh)}</span></span>
         <span className='pet-card__line'>{pet.line}</span>
       </span>
       <i className='fas fa-chevron-right pet-card__chev' aria-hidden='true' />
@@ -130,6 +120,7 @@ function PetCard({ pet }) {
  *  with the one in a fresh index.html — the same test UpdatePrompt makes on
  *  its own timer — but on demand, with the answer shown in place. */
 function AppVersionCard() {
+  const { t } = useI18n()
   const [state, setState] = useState('idle')   // idle | checking | latest | available | unknown
   const [busy, setBusy] = useState(false)
   const build = buildIdOf(currentAsset())
@@ -146,26 +137,26 @@ function AppVersionCard() {
 
   return (
     <section className='card p-4' aria-labelledby='version-title'>
-      <h6 id='version-title' className='fw-semibold mb-3'>App version</h6>
+      <h6 id='version-title' className='fw-semibold mb-3'>{t('profile.version.title')}</h6>
       <div className='version-row'>
         <div>
           <div className='fw-medium'>Arch Bay {APP_VERSION}</div>
-          <div className='small text-muted'>{build ? `Build ${build}` : 'Development build'}</div>
+          <div className='small text-muted'>{build ? t('profile.version.build', { build }) : t('profile.version.devBuild')}</div>
         </div>
         {state === 'available' ? (
           <button type='button' className='btn btn-primary' onClick={refresh} disabled={busy}>
-            {busy ? 'Refreshing…' : 'Refresh now'}
+            {busy ? t('profile.version.refreshing') : t('profile.version.refreshNow')}
           </button>
         ) : (
           <button type='button' className='btn btn-outline-secondary' onClick={check} disabled={state === 'checking'}>
-            {state === 'checking' ? 'Checking…' : 'Check for updates'}
+            {state === 'checking' ? t('profile.version.checking') : t('profile.version.check')}
           </button>
         )}
       </div>
       <div className='small mt-2' role='status'>
-        {state === 'latest'    && <span className='text-muted'>You are on the latest version.</span>}
-        {state === 'available' && <span>A new version is ready. Refresh to load it.</span>}
-        {state === 'unknown'   && <span className='text-muted'>Could not check right now. Try again later.</span>}
+        {state === 'latest'    && <span className='text-muted'>{t('profile.version.latest')}</span>}
+        {state === 'available' && <span>{t('profile.version.available')}</span>}
+        {state === 'unknown'   && <span className='text-muted'>{t('profile.version.unknown')}</span>}
       </div>
     </section>
   )
@@ -181,7 +172,7 @@ function PersonChip({ person }) {
         : <span className='contact-access__avatar contact-access__avatar--initial' aria-hidden='true'>{person.display_name?.[0]?.toUpperCase()}</span>}
       <span className='contact-access__name'>
         <span className='fw-medium'>{person.display_name || t('common.member')}</span>
-        {person.stale && <span className='text-muted small'> · no longer a friend</span>}
+        {person.stale && <span className='text-muted small'> · {t('profile.contact.noLongerFriend')}</span>}
       </span>
     </span>
   )
@@ -243,7 +234,7 @@ export default function Profile() {
     let cancelled = false
     api.get('/api/auth/me/settings').then(d => {
       if (cancelled) return
-      if (!d.ok) { setSettingsError(d.error || 'Could not load settings. Reload to retry.'); return }
+      if (!d.ok) { setSettingsError(d.error || t('profile.loadSettingsFailed')); return }
       setSettings(d)
       setContactForm(Object.fromEntries(['phone', 'wechat', 'address', 'address2', 'postal_code'].map(key => [key, d[key] || ''])))
       setPrivacy({ contact_visibility: d.contact_visibility, allowed: d.allowed })
@@ -251,7 +242,7 @@ export default function Profile() {
     api.get('/api/friends/list').then(d => {
       if (cancelled) return
       if (d.ok) setFriends(d.friends)
-      else setFriendsError(d.error || 'Could not load friends. Reload to retry.')
+      else setFriendsError(d.error || t('profile.loadFriendsFailed'))
     })
     return () => { cancelled = true }
   }, [])
@@ -366,11 +357,11 @@ export default function Profile() {
     setSavingWear(false)
     if (!d.ok) {
       setMbti(prev => ({ ...prev, visibility: previous }))  // roll back
-      setWearError(d.error || 'Could not save. Try again.')
+      setWearError(d.error || t('profile.badges.saveFailed'))
       return
     }
     setBadgeOpen(false)
-    flash(worn ? 'Badge removed.' : 'Badge is now public.', 'success')
+    flash(worn ? t('profile.badges.removed') : t('profile.badges.nowPublic'), 'success')
   }
 
   // Zodiac is a badge like MBTI: wear it from + Badges, remove it with the
@@ -381,10 +372,10 @@ export default function Profile() {
     setSavingZodiac(true)
     const d = await api.put('/api/auth/profile', { zodiac_visible: next })
     setSavingZodiac(false)
-    if (!d.ok) { flash(d.error || 'Could not update the zodiac badge.', 'danger'); return }
+    if (!d.ok) { flash(d.error || t('profile.badges.zodiacFailed'), 'danger'); return }
     login({ ...user, zodiac_visible: d.zodiac_visible !== false })
     setBadgeOpen(false)
-    flash(next ? 'Zodiac badge is visible.' : 'Zodiac badge hidden.')
+    flash(next ? t('profile.badges.zodiacVisible') : t('profile.badges.zodiacHidden'))
   }
 
   if (!user) return null
@@ -398,7 +389,7 @@ export default function Profile() {
   const saveAccount = async (e) => {
     e.preventDefault()
     if (savingName) return
-    if (!nameForm.display_name.trim()) return flash('Display name cannot be empty.', 'danger')
+    if (!nameForm.display_name.trim()) return flash(t('profile.account.nameRequired'), 'danger')
     setSavingName(true)
     const bioTrimmed = (nameForm.bio ?? '').slice(0, 120)
     const d = await withLoading(api.put('/api/auth/profile', {
@@ -407,10 +398,10 @@ export default function Profile() {
       bio:          bioTrimmed,
       gender:       nameForm.gender ?? '',
       birthday:     (nameForm.birthday ?? '').trim(),   // '' clears it
-    }), { label: 'Saving account…' })
+    }), { label: t('profile.account.saving') })
     setSavingName(false)
     if (d.ok) {
-      flash('Account info saved.')
+      flash(t('profile.account.saved'))
       login({
         ...user,
         display_name: nameForm.display_name.trim(),
@@ -438,11 +429,11 @@ export default function Profile() {
     }
     const d = await api.patch('/api/auth/me/settings', payload)
     setSavingSettings(false)
-    if (!d.ok) return flash(d.error || 'Could not save settings.', 'danger')
+    if (!d.ok) return flash(d.error || t('profile.contact.saveFailed'), 'danger')
     setSettings(d)
     setPrivacy({ contact_visibility: d.contact_visibility, allowed: d.allowed })
     login({ ...user, ...Object.fromEntries(['phone', 'wechat', 'address', 'address2', 'postal_code', 'contact_visibility'].map(key => [key, d[key]])) })
-    flash('Contact settings saved.')
+    flash(t('profile.contact.savedToast'))
   }
 
   // Adding someone to the list only means anything under Selected, so the
@@ -463,9 +454,9 @@ export default function Profile() {
   const savePassword = async (e) => {
     e.preventDefault()
     if (passForm.new_password !== passForm.confirm)
-      return flash('New passwords do not match.', 'danger')
+      return flash(t('profile.password.mismatch'), 'danger')
     const pwErr = validatePassword(passForm.new_password)
-    if (pwErr) return flash(pwErr, 'danger')
+    if (pwErr) return flash(t(pwErr), 'danger')
     setSavingPass(true)
     const d = await api.put('/api/auth/password', {
       current_password: passForm.current_password,
@@ -473,7 +464,7 @@ export default function Profile() {
     })
     setSavingPass(false)
     if (d.ok) {
-      flash('Password changed. Logging you out…')
+      flash(t('profile.password.changed'))
       setTimeout(() => logout(), 1500)
     } else {
       flash(d.error, 'danger')
@@ -495,10 +486,10 @@ export default function Profile() {
     setUploadingAvatar(true)
     const fd = new FormData()
     fd.append('avatar', file)
-    const d = await withLoading(api.upload('/api/auth/avatar', fd), { label: 'Uploading avatar…' })
+    const d = await withLoading(api.upload('/api/auth/avatar', fd), { label: t('profile.avatar.uploading') })
     setUploadingAvatar(false)
     if (d.ok) {
-      flash('Avatar updated.')
+      flash(t('profile.avatar.updated'))
       login({ ...user, avatar_url: d.avatar_url })
       setAvatarPreview(null)
       fileRef.current.value = ''
@@ -513,12 +504,12 @@ export default function Profile() {
     const d = await api.put('/api/auth/avatar/preset', { preset })
     setSavingPreset(null)
     if (d.ok) {
-      flash('Avatar updated.')
+      flash(t('profile.avatar.updated'))
       login({ ...user, avatar_url: d.avatar_url })
       setAvatarOpen(false)
       avatarBtnRef.current?.focus()
     } else {
-      flash(d.error || 'Could not save avatar.', 'danger')
+      flash(d.error || t('profile.avatar.saveFailed'), 'danger')
     }
   }
 
@@ -526,7 +517,7 @@ export default function Profile() {
 
   return (
     <>
-      <h4 className='fw-bold mb-4'>Settings</h4>
+      <h4 className='fw-bold mb-4'>{t('profile.settingsTitle')}</h4>
 
       {msg && <div role='status' className={'alert alert-' + msg.type + ' py-2'}>{msg.text}</div>}
 
@@ -535,10 +526,10 @@ export default function Profile() {
              role='status' id='missing-contact-banner'>
           <span>
             <i className='fas fa-address-card me-2' aria-hidden='true' />
-            Add a WeChat ID or phone number so friends can reach you after you approve a contact request.
+            {t('profile.contact.missingBanner')}
           </span>
           <button type='button' className='btn btn-sm btn-primary flex-shrink-0' onClick={scrollToContact}>
-            Add now
+            {t('profile.contact.addNow')}
           </button>
         </div>
       )}
@@ -552,8 +543,8 @@ export default function Profile() {
               ref={avatarBtnRef}
               type='button'
               className='profile-avatar profile-avatar--button'
-              title={tab === 'Account' ? 'Change avatar' : 'Open Account to change avatar'}
-              aria-label='Change avatar'
+              title={tab === 'Account' ? t('profile.avatar.change') : t('profile.avatar.openAccount')}
+              aria-label={t('profile.avatar.change')}
               disabled={tab !== 'Account'}
               onClick={() => setAvatarOpen(v => !v)}
               aria-expanded={avatarOpen}
@@ -561,7 +552,7 @@ export default function Profile() {
               aria-controls={avatarOpen ? 'avatar-picker-panel' : undefined}
             >
               {currentAvatar ? (
-                <img src={currentAvatar} alt='avatar' style={{ width: 80, height: 80, objectFit: 'cover' }} />
+                <img src={currentAvatar} alt={t('profile.avatar.alt')} style={{ width: 80, height: 80, objectFit: 'cover' }} />
               ) : (
                 <div className='d-flex align-items-center justify-content-center' style={{ width: 80, height: 80, background: '#6b9cdb', color: '#fff', fontSize: '2rem', fontWeight: 700 }}>
                   {user.display_name?.[0]?.toUpperCase()}
@@ -574,9 +565,9 @@ export default function Profile() {
                 id='avatar-picker-panel'
                 className='avatar-picker'
                 role='dialog'
-                aria-label='Pick an avatar'
+                aria-label={t('profile.avatar.pick')}
               >
-                <div className='avatar-picker__label'>Pick one</div>
+                <div className='avatar-picker__label'>{t('profile.avatar.pickOne')}</div>
                 <div className='avatar-picker__grid'>
                   {AVATAR_PRESETS.map(p => {
                     const url = `/avatars/${p.id}.svg`
@@ -590,8 +581,8 @@ export default function Profile() {
                         onClick={() => pickPreset(p.id)}
                         disabled={!!savingPreset}
                         aria-pressed={isCurrent}
-                        aria-label={p.label + (isCurrent ? ' (current)' : '')}
-                        title={p.label}
+                        aria-label={isCurrent ? t('profile.avatar.current', { name: t(p.labelKey) }) : t(p.labelKey)}
+                        title={t(p.labelKey)}
                       >
                         <img src={url} alt='' width='48' height='48' />
                         {isSaving && <span className='avatar-picker__saving'>…</span>}
@@ -605,7 +596,7 @@ export default function Profile() {
                   className='btn btn-sm btn-outline-secondary w-100'
                   onClick={() => { setAvatarOpen(false); fileRef.current?.click() }}
                 >
-                  <i className='fas fa-upload me-2' aria-hidden='true' />Upload photo
+                  <i className='fas fa-upload me-2' aria-hidden='true' />{t('profile.avatar.upload')}
                 </button>
               </div>
             )}
@@ -628,8 +619,8 @@ export default function Profile() {
                 <button
                   type='button'
                   className={'mbti-badge mbti-badge--sm mbti-badge--button ' + mbtiBadgeClass(mbti.type)}
-                  title={mbti.type_card?.nick ? `${mbti.type_card.nick} · click to remove` : 'Click to remove'}
-                  aria-label={`Remove ${mbti.type} badge`}
+                  title={mbti.type_card?.nick ? t('profile.badges.nickClickToRemove', { nick: mbti.type_card.nick }) : t('profile.badges.clickToRemove')}
+                  aria-label={t('profile.badges.removeAria', { type: mbti.type })}
                   aria-pressed='true'
                   disabled={savingWear}
                   onClick={toggleWear}
@@ -643,7 +634,7 @@ export default function Profile() {
                   one, instead of a picker that only says "nothing here". */}
               {mbtiState === 'empty' && !user.zodiac ? (
                 <span className='badge-empty'>
-                  No badges yet · <Link to='/mbti' className='badge-empty__link'>Take the MBTI test</Link>
+                  {t('profile.badges.noneYet')} <Link to='/mbti' className='badge-empty__link'>{t('profile.badges.takeMbti')}</Link>
                 </span>
               ) : (
               <div className='position-relative'>
@@ -656,16 +647,16 @@ export default function Profile() {
                   aria-haspopup='menu'
                   aria-controls={badgeOpen ? 'badge-picker-menu' : undefined}
                 >
-                  <i className='fas fa-plus badge-add__plus' aria-hidden='true' />Badges
+                  <i className='fas fa-plus badge-add__plus' aria-hidden='true' />{t('profile.badges.add')}
                 </button>
                 {badgeOpen && (
-                  <div className='badge-picker' id='badge-picker-menu' role='menu' aria-label='Badges' ref={badgePanelRef}>
-                    {mbtiState === 'loading' && <div className='badge-picker__hint'>Loading…</div>}
+                  <div className='badge-picker' id='badge-picker-menu' role='menu' aria-label={t('profile.badges.menuAria')} ref={badgePanelRef}>
+                    {mbtiState === 'loading' && <div className='badge-picker__hint'>{t('common.loading')}</div>}
 
                     {mbtiState === 'error' && (
                       <div className='badge-picker__hint'>
-                        Could not load badges.{' '}
-                        <button type='button' className='badge-picker__link' onClick={loadMbti}>Retry</button>
+                        {t('profile.badges.loadFailed')}{' '}
+                        <button type='button' className='badge-picker__link' onClick={loadMbti}>{t('profile.badges.retry')}</button>
                       </div>
                     )}
 
@@ -680,15 +671,15 @@ export default function Profile() {
                       >
                         <i className={'fas ' + (zodiacWorn ? 'fa-check-square text-primary' : 'fa-square text-muted')} />
                         <span className={'zodiac-pill zodiac-pill--sm'}>
-                          <span className='zodiac-pill__sym' aria-hidden='true'>{user.zodiac.symbol}</span>{user.zodiac.name}
+                          <span className='zodiac-pill__sym' aria-hidden='true'>{user.zodiac.symbol}</span>{lang === 'zh' ? (user.zodiac.name_zh || user.zodiac.name) : user.zodiac.name}
                         </span>
-                        <span className='fw-medium'>Zodiac</span>
-                        <span className='badge-picker__state'>{savingZodiac ? 'Saving…' : zodiacWorn ? 'Wearing' : 'Wear'}</span>
+                        <span className='fw-medium'>{t('profile.badges.zodiac')}</span>
+                        <span className='badge-picker__state'>{savingZodiac ? t('common.saving') : zodiacWorn ? t('profile.badges.wearing') : t('profile.badges.wear')}</span>
                       </button>
                     )}
                     {mbtiState === 'ok' && mbti && (
                       <>
-                        <div className='badge-picker__label'>Tap a tag to wear or remove it</div>
+                        <div className='badge-picker__label'>{t('profile.badges.tapHint')}</div>
                         <button
                           type='button'
                           role='menuitemcheckbox'
@@ -700,7 +691,7 @@ export default function Profile() {
                           <i className={'fas ' + (worn ? 'fa-check-square text-primary' : 'fa-square text-muted')} />
                           <span className={'mbti-badge mbti-badge--sm ' + mbtiBadgeClass(mbti.type)}>{mbti.type}</span>
                           <span className='fw-medium'>{mbti.type_card?.nick || mbti.type}</span>
-                          <span className='badge-picker__state'>{savingWear ? 'Saving…' : worn ? 'Wearing' : 'Wear'}</span>
+                          <span className='badge-picker__state'>{savingWear ? t('common.saving') : worn ? t('profile.badges.wearing') : t('profile.badges.wear')}</span>
                         </button>
                         {wearError && <div className='badge-picker__error' role='alert'>{wearError}</div>}
                       </>
@@ -715,10 +706,10 @@ export default function Profile() {
           {tab === 'Account' && avatarPreview && (
             <div className='d-flex gap-2'>
               <button className='btn btn-sm btn-primary' onClick={uploadAvatar} disabled={uploadingAvatar}>
-                {uploadingAvatar ? <span className='spinner-border spinner-border-sm' /> : 'Save Avatar'}
+                {uploadingAvatar ? <span className='spinner-border spinner-border-sm' /> : t('profile.avatar.save')}
               </button>
               <button className='btn btn-sm btn-outline-secondary' onClick={() => { setAvatarPreview(null); fileRef.current.value = '' }}>
-                Cancel
+                {t('common.cancel')}
               </button>
             </div>
           )}
@@ -728,12 +719,12 @@ export default function Profile() {
         {user?.role === 'horizon' && pet !== undefined && <PetCard pet={pet} />}
       </div>
 
-      <div className='radio-inputs profile-tabs mb-4' role='radiogroup' aria-label='Settings sections'>
-        {TABS.map(({ key, label }) => (
+      <div className='radio-inputs profile-tabs mb-4' role='radiogroup' aria-label={t('profile.sectionsAria')}>
+        {TABS.map(({ key, labelKey }) => (
           <label className='radio' key={key}>
             <input type='radio' name='settings-tab' checked={tab === key}
               onChange={e => { setTab(key); e.currentTarget.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }} />
-            <span className='name'>{label}</span>
+            <span className='name'>{t(labelKey)}</span>
           </label>
         ))}
       </div>
@@ -741,38 +732,38 @@ export default function Profile() {
       <div className='d-flex flex-column gap-4'>
         {tab === 'Contact' && (
           <section className='card p-4' ref={contactSectionRef} id='contact' aria-labelledby='contact-title'>
-            <h6 id='contact-title' className='fw-semibold mb-3'>Contact</h6>
+            <h6 id='contact-title' className='fw-semibold mb-3'>{t('profile.contact.title')}</h6>
             <form onSubmit={saveContact} aria-labelledby='contact-title' className='d-flex flex-column gap-3'>
               <fieldset disabled={!settings || savingSettings} className='d-flex flex-column gap-3'>
-                <legend className='visually-hidden'>Contact details</legend>
+                <legend className='visually-hidden'>{t('profile.contact.details')}</legend>
                 {[
-                  ['address', 'Address line 1', 'text', 'address-line1', 200],
-                  ['address2', 'Apartment (optional)', 'text', 'address-line2', 200],
-                  ['phone', 'Phone (optional)', 'tel', 'tel', 50],
-                  ['wechat', 'WeChat (optional)', 'text', 'off', 200],
-                  ['postal_code', 'Postal code (optional)', 'text', 'postal-code', 20],
-                ].map(([key, label, type, autoComplete, maxLength]) => (
+                  ['address', 'profile.contact.addressLine1', 'text', 'address-line1', 200],
+                  ['address2', 'profile.contact.apartmentOptional', 'text', 'address-line2', 200],
+                  ['phone', 'profile.contact.phoneOptional', 'tel', 'tel', 50],
+                  ['wechat', 'profile.contact.wechatOptional', 'text', 'off', 200],
+                  ['postal_code', 'profile.contact.postalOptional', 'text', 'postal-code', 20],
+                ].map(([key, labelKey, type, autoComplete, maxLength]) => (
                   <div key={key}>
-                    <label htmlFor={`contact-${key}`} className='form-label fw-medium'>{label}</label>
+                    <label htmlFor={`contact-${key}`} className='form-label fw-medium'>{t(labelKey)}</label>
                     <input id={`contact-${key}`} name={key} type={type} autoComplete={autoComplete} maxLength={maxLength}
                       className='form-control' value={contactForm[key]} onChange={e => setContactForm(f => ({ ...f, [key]: e.target.value }))} />
                   </div>
                 ))}
 
                 <fieldset className='contact-visibility'>
-                  <legend className='fs-6 fw-semibold mb-2'>Who can see your contact</legend>
-                  {VISIBILITY.map(([value, label, hint]) => (
+                  <legend className='fs-6 fw-semibold mb-2'>{t('profile.contact.whoCanSee')}</legend>
+                  {VISIBILITY.map(([value, labelKey, hintKey]) => (
                     <div className='form-check mb-2' key={value}>
                       <input id={`privacy-${value}`} className='form-check-input' type='radio' name='contact_visibility'
                         value={value} checked={privacy.contact_visibility === value}
                         onChange={() => setPrivacy(p => ({ ...p, contact_visibility: value }))} />
                       <label htmlFor={`privacy-${value}`} className='form-check-label'>
-                        {label} <span className='text-muted small'>· {hint}</span>
+                        {t(labelKey)} <span className='text-muted small'>· {t(hintKey)}</span>
                       </label>
                     </div>
                   ))}
                   {settings?.audience_summary && (
-                    <p className='small text-muted mb-0' role='status'>Saved: {settings.audience_summary}</p>
+                    <p className='small text-muted mb-0' role='status'>{t('profile.contact.savedSummary', { summary: settings.audience_summary })}</p>
                   )}
                 </fieldset>
 
@@ -780,21 +771,21 @@ export default function Profile() {
                   {friendsError && <p role='alert' className='text-danger mb-0'>{friendsError}</p>}
                   {privacy.contact_visibility !== 'selected' && (
                     <p className='small text-muted mb-0'>
-                      These lists apply under <strong>Selected</strong>. Adding a friend switches to it.
+                      {t('profile.contact.listsApplyBefore')}<strong>{t('profile.visibility.selected')}</strong>{t('profile.contact.listsApplyAfter')}
                     </p>
                   )}
 
                   <div className='contact-access__list'>
                     <h6 className='contact-access__title' id='allowed-title'>
-                      Can see your contact <span className='contact-access__count'>{allowedPeople.length}</span>
+                      {t('profile.contact.canSee')} <span className='contact-access__count'>{allowedPeople.length}</span>
                     </h6>
-                    {!allowedPeople.length && <p className='text-muted small mb-0'>No one yet.</p>}
+                    {!allowedPeople.length && <p className='text-muted small mb-0'>{t('profile.contact.noOne')}</p>}
                     <ul className='list-unstyled mb-0' aria-labelledby='allowed-title'>
                       {allowedPeople.map(p => (
                         <li className='contact-access__row' key={p.username}>
                           <PersonChip person={p} />
                           <button type='button' className='btn btn-sm btn-outline-secondary' onClick={() => revokeFriend(p.username)}
-                            aria-label={`Remove ${p.display_name}`}>Remove</button>
+                            aria-label={t('profile.contact.removeAria', { name: p.display_name })}>{t('profile.contact.remove')}</button>
                         </li>
                       ))}
                     </ul>
@@ -802,16 +793,16 @@ export default function Profile() {
 
                   <div className='contact-access__list'>
                     <h6 className='contact-access__title' id='without-title'>
-                      Friends without access <span className='contact-access__count'>{withoutAccess.length}</span>
+                      {t('profile.contact.withoutAccess')} <span className='contact-access__count'>{withoutAccess.length}</span>
                     </h6>
-                    {!friendsError && !friends.length && <p className='text-muted small mb-0'>Add friends to choose who can see your contact.</p>}
-                    {!!friends.length && !withoutAccess.length && <p className='text-muted small mb-0'>Every friend is on the list.</p>}
+                    {!friendsError && !friends.length && <p className='text-muted small mb-0'>{t('profile.contact.addFriendsHint')}</p>}
+                    {!!friends.length && !withoutAccess.length && <p className='text-muted small mb-0'>{t('profile.contact.allListed')}</p>}
                     <ul className='list-unstyled mb-0' aria-labelledby='without-title'>
                       {withoutAccess.map(p => (
                         <li className='contact-access__row' key={p.username}>
                           <PersonChip person={p} />
                           <button type='button' className='btn btn-sm btn-outline-primary' onClick={() => allowFriend(p.username)}
-                            aria-label={`Add ${p.display_name}`}>Add</button>
+                            aria-label={t('profile.contact.addAria', { name: p.display_name })}>{t('profile.contact.add')}</button>
                         </li>
                       ))}
                     </ul>
@@ -820,7 +811,7 @@ export default function Profile() {
 
                 <button type='submit' className='btn btn-primary align-self-start'
                   disabled={privacy.contact_visibility === 'selected' && !!friendsError}>
-                  {savingSettings ? 'Saving…' : 'Save contact'}
+                  {savingSettings ? t('common.saving') : t('profile.contact.saveContact')}
                 </button>
               </fieldset>
             </form>
@@ -833,20 +824,20 @@ export default function Profile() {
         {tab === 'Account' && <>
         {/* Account info */}
         <div className='card p-4'>
-          <h6 id='account-title' className='fw-semibold mb-3 text-muted'>Account Info</h6>
+          <h6 id='account-title' className='fw-semibold mb-3 text-muted'>{t('profile.account.title')}</h6>
           <form aria-labelledby='account-title' onSubmit={saveAccount} className='d-flex flex-column gap-3'>
             <div className='row g-3'>
               <div className='col-sm-6'>
-                <label htmlFor='account-display_name' className='form-label fw-medium'>Display Name</label>
+                <label htmlFor='account-display_name' className='form-label fw-medium'>{t('profile.account.displayName')}</label>
                 <input type='text' className='form-control' id='account-display_name' name='display_name' autoComplete='name' value={nameForm.display_name} onChange={e => setNameForm(f => ({ ...f, display_name: e.target.value }))} required />
               </div>
               <div className='col-sm-6'>
-                <label htmlFor='account-email' className='form-label fw-medium'>Email</label>
-                <input type='email' className='form-control' id='account-email' name='email' autoComplete='email' value={nameForm.email} onChange={e => setNameForm(f => ({ ...f, email: e.target.value }))} placeholder='email@example.com' />
+                <label htmlFor='account-email' className='form-label fw-medium'>{t('profile.account.email')}</label>
+                <input type='email' className='form-control' id='account-email' name='email' autoComplete='email' value={nameForm.email} onChange={e => setNameForm(f => ({ ...f, email: e.target.value }))} placeholder={t('profile.account.emailPlaceholder')} />
               </div>
               <div className='col-12'>
                 <label htmlFor='account-bio' className='form-label fw-medium d-flex justify-content-between align-items-center'>
-                  <span>Bio</span>
+                  <span>{t('profile.account.bio')}</span>
                   <span className='text-muted small'>{(nameForm.bio ?? '').length}/120</span>
                 </label>
                 <textarea id='account-bio' name='bio'
@@ -859,29 +850,29 @@ export default function Profile() {
                 />
               </div>
               <div className='col-sm-6'>
-                <label htmlFor='account-gender' className='form-label fw-medium'>Gender</label>
+                <label htmlFor='account-gender' className='form-label fw-medium'>{t('profile.account.gender')}</label>
                 <select id='account-gender' name='gender' className='form-select' autoComplete='sex'
                   value={nameForm.gender} onChange={e => setNameForm(f => ({ ...f, gender: e.target.value }))}>
-                  {GENDERS.map(([value, label]) => <option key={value || 'unset'} value={value}>{label}</option>)}
+                  {GENDERS.map(([value, labelKey]) => <option key={value || 'unset'} value={value}>{t(labelKey)}</option>)}
                 </select>
               </div>
               <div className='col-sm-6'>
                 <label htmlFor='account-birthday' className='form-label fw-medium d-flex justify-content-between align-items-center'>
-                  <span>Birthday <span className='text-muted fw-normal'>(optional)</span></span>
+                  <span>{t('profile.account.birthday')} <span className='text-muted fw-normal'>({t('common.optional')})</span></span>
                   {nameForm.birthday && (
                     <button type='button' className='btn btn-link btn-sm p-0 text-decoration-none'
-                      onClick={() => setNameForm(f => ({ ...f, birthday: '' }))}>Clear</button>
+                      onClick={() => setNameForm(f => ({ ...f, birthday: '' }))}>{t('profile.account.clear')}</button>
                   )}
                 </label>
                 <input id='account-birthday' name='birthday' type='date' className='form-control'
                   autoComplete='bday' min='1900-01-01' max={todayISO()}
                   value={nameForm.birthday} onChange={e => setNameForm(f => ({ ...f, birthday: e.target.value }))} />
-                <div className='form-text'>Only your zodiac sign is shown on your profile, never the date.</div>
+                <div className='form-text'>{t('profile.account.zodiacOnly')}</div>
               </div>
             </div>
             <button className='btn btn-primary align-self-start' disabled={savingName}>
               {savingName ? <span className='spinner-border spinner-border-sm me-2' /> : null}
-              Save Changes
+              {t('profile.account.saveChanges')}
             </button>
           </form>
         </div>
@@ -889,20 +880,20 @@ export default function Profile() {
         {/* Change password — collapsed */}
         <div className='card p-4'>
           <button type='button' className='btn btn-link p-0 text-decoration-none fw-semibold' onClick={() => setShowPass(v => !v)} aria-expanded={showPass}>
-            <i className='fas fa-lock me-2' />Change Password
+            <i className='fas fa-lock me-2' />{t('profile.password.title')}
             <i className={'fas fa-chevron-' + (showPass ? 'up' : 'down') + ' ms-2'} />
           </button>
           {showPass && (
             <form onSubmit={savePassword} className='mt-3 d-flex flex-column gap-3'>
-              <label htmlFor='password-current_password'>Current password</label>
+              <label htmlFor='password-current_password'>{t('profile.password.current')}</label>
               <input id='password-current_password' name='current_password' type='password' className='form-control' value={passForm.current_password} onChange={e => setPassForm(f => ({ ...f, current_password: e.target.value }))} autoComplete='current-password' required />
-              <label htmlFor='password-new_password'>New password (min 8 chars, A-Z, a-z, 0-9)</label>
+              <label htmlFor='password-new_password'>{t('profile.password.new')}</label>
               <input id='password-new_password' name='new_password' type='password' className='form-control' value={passForm.new_password} onChange={e => setPassForm(f => ({ ...f, new_password: e.target.value }))} autoComplete='new-password' required />
-              <label htmlFor='password-confirm'>Confirm new password</label>
+              <label htmlFor='password-confirm'>{t('profile.password.confirm')}</label>
               <input id='password-confirm' name='confirm' type='password' className='form-control' value={passForm.confirm} onChange={e => setPassForm(f => ({ ...f, confirm: e.target.value }))} autoComplete='new-password' required />
               <button className='btn btn-primary align-self-start' disabled={savingPass}>
                 {savingPass ? <span className='spinner-border spinner-border-sm me-2' /> : null}
-                Change Password
+                {t('profile.password.title')}
               </button>
             </form>
           )}

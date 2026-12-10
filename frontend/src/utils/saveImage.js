@@ -13,6 +13,12 @@
  * is already the native, familiar flow.
  */
 
+import { translate } from '../i18n/dict.js'
+
+// Not a component: read the language LangProvider writes to <html lang>.
+const docLang = () => (typeof document !== 'undefined' && document.documentElement.lang === 'zh') ? 'zh' : 'en'
+const msg = key => translate(docLang(), key)
+
 export function isStandalone() {
   if (typeof window === 'undefined') return false
   return (
@@ -46,7 +52,7 @@ function fallbackAnchorDownload(url, filename) {
  */
 export async function saveImage({ url, filename, title, text, onError } = {}) {
   if (!url) {
-    onError?.('No image to save.', 'danger')
+    onError?.(msg('common.saveImageNoImage'), 'danger')
     return 'cancelled'
   }
   const safeName = filename || `image-${Date.now()}.jpg`
@@ -82,7 +88,7 @@ export async function saveImage({ url, filename, title, text, onError } = {}) {
     fallbackAnchorDownload(url, safeName)
     return 'downloaded'
   } catch {
-    onError?.('Could not save the image. Try long-pressing it instead.', 'danger')
+    onError?.(msg('common.saveImageFailed'), 'danger')
     return 'cancelled'
   }
 }

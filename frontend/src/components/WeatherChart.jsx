@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import createPlotlyComponent from 'react-plotly.js/factory'
 import Plotly from 'plotly.js-basic-dist'
+import { useI18n } from '../i18n'
 
 /**
  * 30-day rolling temperature chart for the home page.
@@ -18,20 +19,20 @@ const MUTED = '#94a3b8'
 
 const UNIT_KEY = 'archbay.weather.unit'
 
-// WMO weather code → symbol + short Chinese label.
+// WMO weather code → symbol + dictionary key for the short label.
 function wmoInfo(code) {
   const c = Number(code)
-  if (c === 0) return { sym: '☀️', label: '晴' }
-  if (c === 1) return { sym: '⛅', label: '多云' }
-  if (c === 2 || c === 3) return { sym: '☁️', label: '阴' }
-  if (c === 45 || c === 48) return { sym: '🌫️', label: '雾' }
-  if (c >= 51 && c <= 57) return { sym: '🌦️', label: '小雨' }
-  if (c >= 61 && c <= 67) return { sym: '🌧️', label: '雨' }
-  if (c >= 71 && c <= 77) return { sym: '❄️', label: '雪' }
-  if (c >= 80 && c <= 82) return { sym: '🌧️', label: '阵雨' }
-  if (c === 85 || c === 86) return { sym: '🌨️', label: '雪' }
-  if (c >= 95 && c <= 99) return { sym: '⛈️', label: '雷阵雨' }
-  return { sym: '·', label: '—' }
+  if (c === 0) return { sym: '☀️', key: 'weather.condition.clear' }
+  if (c === 1) return { sym: '⛅', key: 'weather.condition.mostlyClear' }
+  if (c === 2 || c === 3) return { sym: '☁️', key: 'weather.condition.overcast' }
+  if (c === 45 || c === 48) return { sym: '🌫️', key: 'weather.condition.fog' }
+  if (c >= 51 && c <= 57) return { sym: '🌦️', key: 'weather.condition.drizzle' }
+  if (c >= 61 && c <= 67) return { sym: '🌧️', key: 'weather.condition.rain' }
+  if (c >= 71 && c <= 77) return { sym: '❄️', key: 'weather.condition.snow' }
+  if (c >= 80 && c <= 82) return { sym: '🌧️', key: 'weather.condition.showers' }
+  if (c === 85 || c === 86) return { sym: '🌨️', key: 'weather.condition.snow' }
+  if (c >= 95 && c <= 99) return { sym: '⛈️', key: 'weather.condition.thunderstorm' }
+  return { sym: '·', key: null }
 }
 
 function readUnit() {
@@ -42,6 +43,7 @@ function readUnit() {
 }
 
 export default function WeatherChart() {
+  const { t } = useI18n()
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
   const [unit, setUnit] = useState(readUnit)
@@ -51,8 +53,8 @@ export default function WeatherChart() {
   useEffect(() => {
     fetch('/api/weather/history', { credentials: 'include' })
       .then(r => r.json())
-      .then(d => d.ok ? setData(d) : setErr(d.error || 'Failed to load'))
-      .catch(e => setErr(String(e)))
+      .then(d => d.ok ? setData(d) : setErr(d.error || 'failed'))
+      .catch(() => setErr('failed'))
   }, [])
 
   useEffect(() => {
@@ -70,8 +72,8 @@ export default function WeatherChart() {
     return () => ro.disconnect()
   }, [])
 
-  if (err) return <div className="small text-muted py-3">天气图加载失败。</div>
-  if (!data) return <div className="small text-muted py-3">Loading chart…</div>
+  if (err) return <div className="small text-muted py-3">{t('weather.chartFailed')}</div>
+  if (!data) return <div className="small text-muted py-3">{t('weather.trendLoading')}</div>
 
   const pts = data.points || []
   const dates = pts.map(p => p.date)
@@ -81,8 +83,11 @@ export default function WeatherChart() {
   const suffix = useC ? '°C' : '°F'
 
   // Tooltip text with both units.
-  const hiText = pts.map(p => `${p.hi_c}°C / ${p.hi_f}°F${p.is_forecast ? ' (forecast)' : ''}`)
-  const loText = pts.map(p => `${p.lo_c}°C / ${p.lo_f}°F${p.is_forecast ? ' (forecast)' : ''}`)
+  const fcst = ' ' + t('weather.forecastTag')
+  const hiText = pts.map(p => `${p.hi_c}°C / ${p.hi_f}°F${p.is_forecast ? fcst : ''}`)
+  const loText = pts.map(p => `${p.lo_c}°C / ${p.lo_f}°F${p.is_forecast ? fcst : ''}`)
+  const highLabel = t('weather.legendHigh')
+  const lowLabel = t('weather.legendLow')
 
   // Forecast portion gets dashed line; history is solid. Plotly can't dash
   // part of a single trace, so split: solid history + dashed forecast, with
@@ -93,15 +98,15 @@ export default function WeatherChart() {
   const traces = [
     { // History HIGH
       x: dates.slice(0, splitAt), y: hi.slice(0, splitAt), text: hiText.slice(0, splitAt),
-      name: 'High', type: 'scatter', mode: 'lines+markers',
+      name: highLabel, type: 'scatter', mode: 'lines+markers',
       line: { color: RED, width: 2 }, marker: { size: 5, color: RED },
-      hovertemplate: '%{x}<br>High: %{text}<extra></extra>',
+      hovertemplate: `%{x}<br>${highLabel}: %{text}<extra></extra>`,
     },
     { // History LOW
       x: dates.slice(0, splitAt), y: lo.slice(0, splitAt), text: loText.slice(0, splitAt),
-      name: 'Low', type: 'scatter', mode: 'lines+markers',
+      name: lowLabel, type: 'scatter', mode: 'lines+markers',
       line: { color: BLUE, width: 2 }, marker: { size: 5, color: BLUE },
-      hovertemplate: '%{x}<br>Low: %{text}<extra></extra>',
+      hovertemplate: `%{x}<br>${lowLabel}: %{text}<extra></extra>`,
     },
   ]
 
@@ -111,17 +116,17 @@ export default function WeatherChart() {
     traces.push(
       { // Forecast HIGH
         x: dates.slice(fStart), y: hi.slice(fStart), text: hiText.slice(fStart),
-        name: 'High (fcst)', type: 'scatter', mode: 'lines+markers',
+        name: highLabel, type: 'scatter', mode: 'lines+markers',
         line: { color: RED, width: 2, dash: 'dot' }, marker: { size: 5, color: RED, symbol: 'diamond' },
         showlegend: false,
-        hovertemplate: '%{x}<br>High: %{text}<extra></extra>',
+        hovertemplate: `%{x}<br>${highLabel}: %{text}<extra></extra>`,
       },
       { // Forecast LOW
         x: dates.slice(fStart), y: lo.slice(fStart), text: loText.slice(fStart),
-        name: 'Low (fcst)', type: 'scatter', mode: 'lines+markers',
+        name: lowLabel, type: 'scatter', mode: 'lines+markers',
         line: { color: BLUE, width: 2, dash: 'dot' }, marker: { size: 5, color: BLUE, symbol: 'diamond' },
         showlegend: false,
-        hovertemplate: '%{x}<br>Low: %{text}<extra></extra>',
+        hovertemplate: `%{x}<br>${lowLabel}: %{text}<extra></extra>`,
       },
     )
   }
@@ -136,7 +141,7 @@ export default function WeatherChart() {
     plot_bgcolor:  'rgba(0,0,0,0)',
     paper_bgcolor: 'rgba(0,0,0,0)',
     xaxis: {
-      type: 'date', tickformat: '%b %-d',
+      type: 'date', tickformat: t('weather.tickFormat'),
       gridcolor: 'rgba(0,0,0,.05)', zeroline: false,
       tickfont: { size: 11, color: MUTED },
     },
@@ -153,7 +158,7 @@ export default function WeatherChart() {
     }] : [],
     annotations: todayIdx >= 0 ? [{
       x: dates[todayIdx], y: 1, xref: 'x', yref: 'paper',
-      text: 'today', showarrow: false, font: { size: 10, color: MUTED },
+      text: t('weather.today'), showarrow: false, font: { size: 10, color: MUTED },
       yshift: 10,
     }] : [],
   }
@@ -167,7 +172,7 @@ export default function WeatherChart() {
   return (
     <div ref={wrapRef} className="weather-chart">
       <div className="weather-chart-head">
-        <div className="weather-unit-toggle" role="group" aria-label="Temperature unit">
+        <div className="weather-unit-toggle" role="group" aria-label={t('weather.unitAria')}>
           <button type="button"
                   className={`weather-unit-btn${useC ? ' is-active' : ''}`}
                   aria-pressed={useC}
@@ -180,10 +185,11 @@ export default function WeatherChart() {
       </div>
       <Plot data={traces} layout={layout} config={config} useResizeHandler
             style={{ width: '100%', height: 260 }} />
-      <div className="weather-strip" aria-label="每日天气" style={{ marginLeft: 36, marginRight: 12 }}>
+      <div className="weather-strip" aria-label={t('weather.dailyAria')} style={{ marginLeft: 36, marginRight: 12 }}>
         {pts.map((p, i) => {
           const info = wmoInfo(p.wmo)
-          const tip = `${p.date} ${info.label}${p.is_forecast ? '（预报）' : ''}`
+          const label = info.key ? t(info.key) : '—'
+          const tip = `${p.date} ${label}${p.is_forecast ? fcst : ''}`
           const cls = [
             'weather-strip-cell',
             p.is_today ? 'is-today' : '',

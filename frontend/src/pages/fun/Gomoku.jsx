@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react'
+import { useI18n } from '../../i18n'
 
 const SIZE = 15  // 15×15 board
 
@@ -37,6 +38,7 @@ function getWinningCells(board, row, col, player) {
 }
 
 export default function Gomoku() {
+  const { t } = useI18n()
   const [board, setBoard]       = useState(createBoard)
   const [current, setCurrent]   = useState('black')
   const [winner, setWinner]     = useState(null)
@@ -44,6 +46,8 @@ export default function Gomoku() {
   const [history, setHistory]   = useState([])  // move count
 
   const isWinCell = (r, c) => winCells.some(([wr, wc]) => wr === r && wc === c)
+  // 'black' / 'white' are board values; the visible name comes from the dictionary.
+  const stoneName = (color) => t(`games.gomoku.${color}`)
 
   const handleClick = useCallback((row, col) => {
     if (winner || board[row][col]) return
@@ -80,8 +84,8 @@ export default function Gomoku() {
 
   return (
     <div className="d-flex flex-column align-items-center">
-      <h4 className="fw-bold mb-1">Gomoku</h4>
-      <p className="text-muted mb-3 text-center">Five in a Row — local 2-player</p>
+      <h4 className="fw-bold mb-1">{t('games.gomoku.title')}</h4>
+      <p className="text-muted mb-3 text-center">{t('games.gomoku.subtitle')}</p>
 
       {/* Status bar */}
       {winner ? (
@@ -90,12 +94,12 @@ export default function Gomoku() {
             className="gomoku-stone rounded-circle flex-shrink-0"
             style={{ width: 24, height: 24, background: winner === 'black' ? '#000' : '#fff', border: '2px solid #ccc' }}
           />
-          <strong>{winner.charAt(0).toUpperCase() + winner.slice(1)} wins! 🎉</strong>
-          <button className="btn btn-success btn-sm ms-2" onClick={reset}>Play again</button>
+          <strong>{t('games.gomoku.winsStone', { stone: stoneName(winner) })}</strong>
+          <button className="btn btn-success btn-sm ms-2" onClick={reset}>{t('games.gomoku.playAgain')}</button>
         </div>
       ) : (
         <div className="d-flex align-items-center gap-3 mb-3">
-          <span className="text-muted small">Current turn:</span>
+          <span className="text-muted small">{t('games.gomoku.currentTurn')}</span>
           <div className="d-flex align-items-center gap-2">
             <div
               className="rounded-circle"
@@ -108,9 +112,9 @@ export default function Gomoku() {
                 boxShadow: '1px 1px 3px rgba(0,0,0,.3)'
               }}
             />
-            <strong>{current.charAt(0).toUpperCase() + current.slice(1)}</strong>
+            <strong>{stoneName(current)}</strong>
           </div>
-          <span className="text-muted small">Move #{history.length + 1}</span>
+          <span className="text-muted small">{t('games.gomoku.moveNo', { n: history.length + 1 })}</span>
         </div>
       )}
 
@@ -126,7 +130,9 @@ export default function Gomoku() {
               className="gomoku-cell"
               role="button"
               tabIndex={!winner && !cell ? 0 : -1}
-              aria-label={`Row ${r + 1}, column ${c + 1}${cell ? `, ${cell}` : ', empty'}`}
+              aria-label={cell
+                ? t('games.gomoku.cellTaken', { row: r + 1, col: c + 1, stone: stoneName(cell) })
+                : t('games.gomoku.cellEmpty', { row: r + 1, col: c + 1 })}
               aria-disabled={!!winner || !!cell}
               onClick={() => handleClick(r, c)}
               onKeyDown={e => {
@@ -144,17 +150,21 @@ export default function Gomoku() {
       {/* Controls */}
       <div className="d-flex gap-2">
         <button className="btn btn-outline-secondary btn-sm" onClick={undo} disabled={!history.length || !!winner}>
-          <i className="fas fa-undo me-1" />Undo
+          <i className="fas fa-undo me-1" />{t('games.gomoku.undo')}
         </button>
         <button className="btn btn-outline-danger btn-sm" onClick={reset}>
-          <i className="fas fa-redo me-1" />Reset
+          <i className="fas fa-redo me-1" />{t('games.gomoku.reset')}
         </button>
       </div>
 
       {/* Move log */}
       {history.length > 0 && (
         <div className="mt-3 text-muted small text-center">
-          Last move: {history[history.length-1].player} at ({history[history.length-1].row + 1}, {history[history.length-1].col + 1})
+          {t('games.gomoku.lastMove', {
+            stone: stoneName(history[history.length - 1].player),
+            row: history[history.length - 1].row + 1,
+            col: history[history.length - 1].col + 1,
+          })}
         </div>
       )}
     </div>
