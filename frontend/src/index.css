@@ -8021,3 +8021,16 @@ button.fr-chip:hover { filter: brightness(.96); }
   .meetup-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; }
   .meetup-row__actions { justify-content: flex-end; flex-shrink: 0; max-width: 55%; }
 }
+
+/* ═══ Phone chat: focus mode ══════════════════════════════════
+   While the composer has focus the global topbar and the sidebar have no
+   job, and they are exactly the pieces iOS pushes off-screen when the
+   keyboard opens. Hiding them gives the conversation the full height and
+   removes the white slab above it. `--topbar-h` collapses to the notch so
+   the chat header still clears the status bar; desktop is untouched. */
+@media (max-width: 1023px) {
+  body:has(.fr-compose:focus-within) { --topbar-h: env(safe-area-inset-top, 0px); }
+  body:has(.fr-compose:focus-within) .topbar { display: none; }
+  body:has(.fr-compose:focus-within) .sidebar,
+  body:has(.fr-compose:focus-within) .sidebar-overlay { display: none; }
+}
