@@ -8056,3 +8056,34 @@ button.fr-chip:hover { filter: brightness(.96); }
   }
   body.kb-open .fr-ph { padding-top: env(safe-area-inset-top, 0px); }
 }
+
+/* Today's tarot card starts face down; tapping flips it to the draw. The
+   back keeps the 350:600 card ratio and the front is the usual card image,
+   upright or reversed. */
+.tarot-flip { display: block; perspective: 900px; }
+.tarot-flip:focus-visible { outline: 2px solid #8b5fbf; outline-offset: 3px; }
+.tarot-flip__inner {
+  position: relative; display: block; width: 100%; height: 100%;
+  transform-style: preserve-3d;
+  transition: transform .55s cubic-bezier(.2,.7,.2,1);
+}
+.tarot-flip.is-revealed .tarot-flip__inner { transform: rotateY(180deg); }
+.tarot-flip__face {
+  position: absolute; inset: 0; border-radius: 8px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+}
+.tarot-flip__back {
+  background: radial-gradient(circle at 50% 28%, #4b3c63, #241d2f 72%);
+  border: 1px solid #5b4a77;
+  box-shadow: 0 4px 14px rgba(26, 26, 26, .14);
+}
+.tarot-flip__back::after {
+  content: ''; position: absolute; inset: 6px; border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, .18);
+}
+.tarot-flip__moon { font-size: 1.9rem; color: #e8ddff; opacity: .9; }
+.tarot-flip__front { transform: rotateY(180deg); background: #2b2434; }
+@media (prefers-reduced-motion: reduce) {
+  .tarot-flip__inner { transition: none; }
+}
