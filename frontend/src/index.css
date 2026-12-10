@@ -7581,17 +7581,16 @@ button.fr-chip:hover { filter: brightness(.96); }
    One plus button opens a grid of attachment actions instead of a row of
    separate icon buttons. Keeps the composer quiet on phones.
 
-   The panel sits below the composer in normal flow, as the last child of
-   the pane. The pane's height is fixed, so growing the panel shrinks the
-   message column and the composer rides up together with the panel — the
-   whole bottom block lifts, the way WeChat does it — instead of the composer
-   staying pinned while something unfolds above it. The wrapper animates its
-   single grid row from 0fr to 1fr — an auto-height transition without
-   measuring — and clips the panel while it is short; the content is pinned
-   to the wrapper's top edge, so it slides up with the composer rather than
-   being uncovered from below. The grid item (__in) carries no padding or
-   border of its own: a 0fr track cannot squeeze those away, so with
-   .fr-plus-menu as the item the closed wrapper stayed 25px tall. */
+   The panel is the composer's previous sibling in normal flow. The pane's
+   height is fixed, so growing the panel shrinks the message column and the
+   composer stays pinned at the bottom — the actions come out of the + button
+   upward instead of shoving the input up the screen. The wrapper animates
+   its single grid row from 0fr to 1fr — an auto-height transition without
+   measuring — and clips the panel while it is short; the content is
+   bottom-aligned in the wrapper and lifts 10px on open, so the reveal starts
+   at the composer edge. The grid item (__in) carries no padding or border of
+   its own: a 0fr track cannot squeeze those away, so with .fr-plus-menu as
+   the item the closed wrapper stayed 25px tall. */
 .fr-plus-wrap {
   flex: 0 0 auto;
   display: grid;
@@ -7602,20 +7601,23 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fr-plus-wrap__in {
   min-height: 0;
   overflow: hidden;
+  display: grid;
+  align-content: end;
   /* Fills the growing strip while the menu is still fading in, so the pane
-     surface never flashes between the composer and the menu. */
+     surface never flashes between the messages and the composer. */
   background: var(--bg-subtle);
 }
 /* The menu fades in over the slide so the reveal does not start abruptly;
    it is clipped by __in, so it can never overlap the composer. */
 .fr-plus-wrap .fr-plus-menu {
   opacity: 0;
-  transition: opacity 180ms ease-out;
+  transform: translateY(10px);
+  transition: opacity 180ms ease-out, transform 220ms ease-out;
 }
-.fr-plus-wrap.is-open .fr-plus-menu { opacity: 1; }
+.fr-plus-wrap.is-open .fr-plus-menu { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .fr-plus-wrap { transition: none; }
-  .fr-plus-wrap .fr-plus-menu { transition: none; opacity: 1; }
+  .fr-plus-wrap .fr-plus-menu { transition: none; transform: none; opacity: 1; }
 }
 .fr-plus-menu {
   display: grid;
