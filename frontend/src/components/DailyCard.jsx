@@ -19,9 +19,23 @@ import ReadingChat from './ReadingChat'
 
 const DAILY_FOLLOWUP_LIMIT = 3
 
+// Once a reader turns today's card over it stays over for the rest of the
+// local day; tomorrow is a fresh draw and starts face down again.
+function revealKey() {
+  const d = new Date()
+  return `tarot-daily-revealed-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+}
+
 export default function DailyCard() {
   const { t } = useI18n()
   const [state, setState] = useState({ loading: true, daily: null, error: false })
+  const [revealed, setRevealed] = useState(() => {
+    try { return localStorage.getItem(revealKey()) === '1' } catch { return false }
+  })
+  const reveal = () => {
+    setRevealed(true)
+    try { localStorage.setItem(revealKey(), '1') } catch { /* private mode */ }
+  }
   const [streak, setStreak] = useState(null)   // {streak_days, week} once /api/auth/xp answers
 
   // Inline follow-up chat state.
@@ -143,81 +157,137 @@ export default function DailyCard() {
         </div>
 
         <div className="d-flex gap-3 gap-sm-4 align-items-stretch">
-          <div
+          <button
+            type="button"
+            className={`tarot-flip${revealed ? ' is-revealed' : ''}`}
+            onClick={reveal}
+            aria-pressed={revealed}
+            aria-label={revealed ? undefined : t('tarot.daily.revealAria')}
             style={{
               flex: '0 0 auto',
               width: 'clamp(76px, 22vw, 108px)',
               aspectRatio: '350 / 600',
+              padding: 0,
+              border: 0,
+              background: 'transparent',
               borderRadius: 8,
-              overflow: 'hidden',
-              background: '#2b2434',
-              boxShadow: '0 4px 14px rgba(26,26,26,0.14)',
+              cursor: revealed ? 'default' : 'pointer',
             }}
           >
-            {card.img && (
-              <img
-                src={`/tarot/${card.img}`}
-                alt={card.name}
-                draggable="false"
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover',
-                  display: 'block',
-                  transform: upright ? 'none' : 'rotate(180deg)',
-                }}
-              />
-            )}
-          </div>
+            <span className="tarot-flip__inner">
+              <span className="tarot-flip__face tarot-flip__back" aria-hidden="true">
+                <span className="tarot-flip__moon">☾</span>
+              </span>
+              <span className="tarot-flip__face tarot-flip__front" aria-hidden={!revealed}>
+                {card.img && (
+                  <img
+                    src={`/tarot/${card.img}`}
+                    alt={card.name}
+                    draggable="false"
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      display: 'block',
+                      transform: upright ? 'none' : 'rotate(180deg)',
+                    }}
+                  />
+                )}
+              </span>
+            </span>
+          </button>
 
           <div className="d-flex flex-column" style={{ flex: '1 1 auto', minWidth: 0 }}>
-            <div style={{
-              fontFamily: "'Playfair Display', serif",
-              fontWeight: 700,
-              fontSize: 'clamp(1rem, 3.6vw, 1.15rem)',
-              color: 'var(--text-primary)',
-              lineHeight: 1.25,
-              marginBottom: 2,
-            }}>
-              {card.name}
-            </div>
-            <div style={{
-              fontFamily: "'Noto Serif SC', serif",
-              fontSize: '.85rem',
-              color: 'var(--text-muted)',
-              marginBottom: 10,
-            }}>
-              {nameZh ? `${nameZh} · ` : ''}{orient}
-            </div>
-
-            <p style={{
-              fontFamily: "'Noto Serif SC', serif",
-              fontSize: 'clamp(.88rem, 3.4vw, .95rem)',
-              lineHeight: 1.7,
-              color: 'var(--text-secondary, var(--text-primary))',
-              margin: 0,
-              flex: '1 1 auto',
-            }}>
-              {text}
-            </p>
-
-            <div style={{ marginTop: 12 }}>
-              <Link
-                to="/tarot"
-                style={{
+            {!revealed ? (
+              <>
+                <div style={{
+                  fontFamily: "'Playfair Display', serif",
+                  fontWeight: 700,
+                  fontSize: 'clamp(1rem, 3.6vw, 1.15rem)',
+                  color: 'var(--text-primary)',
+                  lineHeight: 1.25,
+                  marginBottom: 2,
+                }}>
+                  {t('tarot.daily.hiddenTitle')}
+                </div>
+                <p style={{
                   fontFamily: "'Noto Serif SC', serif",
-                  fontSize: '.86rem',
-                  color: '#8b5fbf',
-                  textDecoration: 'none',
-                  fontWeight: 500,
-                }}
-              >
-                {t('tarot.daily.fullCta')}
-              </Link>
-            </div>
+                  fontSize: 'clamp(.88rem, 3.4vw, .95rem)',
+                  lineHeight: 1.7,
+                  color: 'var(--text-secondary, var(--text-primary))',
+                  margin: '4px 0 12px',
+                }}>
+                  {t('tarot.daily.hiddenHint')}
+                </p>
+                <button
+                  type="button"
+                  onClick={reveal}
+                  className="btn btn-sm align-self-start"
+                  style={{
+                    fontFamily: "'Noto Serif SC', serif",
+                    fontSize: '.86rem',
+                    color: '#fff',
+                    background: '#8b5fbf',
+                    border: 0,
+                    borderRadius: 999,
+                    padding: '5px 16px',
+                  }}
+                >
+                  {t('tarot.daily.revealCta')}
+                </button>
+              </>
+            ) : (
+              <>
+                <div style={{
+                  fontFamily: "'Playfair Display', serif",
+                  fontWeight: 700,
+                  fontSize: 'clamp(1rem, 3.6vw, 1.15rem)',
+                  color: 'var(--text-primary)',
+                  lineHeight: 1.25,
+                  marginBottom: 2,
+                }}>
+                  {card.name}
+                </div>
+                <div style={{
+                  fontFamily: "'Noto Serif SC', serif",
+                  fontSize: '.85rem',
+                  color: 'var(--text-muted)',
+                  marginBottom: 10,
+                }}>
+                  {nameZh ? `${nameZh} · ` : ''}{orient}
+                </div>
+
+                <p style={{
+                  fontFamily: "'Noto Serif SC', serif",
+                  fontSize: 'clamp(.88rem, 3.4vw, .95rem)',
+                  lineHeight: 1.7,
+                  color: 'var(--text-secondary, var(--text-primary))',
+                  margin: 0,
+                  flex: '1 1 auto',
+                }}>
+                  {text}
+                </p>
+
+                <div style={{ marginTop: 12 }}>
+                  <Link
+                    to="/tarot"
+                    style={{
+                      fontFamily: "'Noto Serif SC', serif",
+                      fontSize: '.86rem',
+                      color: '#8b5fbf',
+                      textDecoration: 'none',
+                      fontWeight: 500,
+                    }}
+                  >
+                    {t('tarot.daily.fullCta')}
+                  </Link>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
+        {revealed && (<>
         {streak && <StreakRow streak={streak} t={t} />}
 
         {/* Inline follow-up chat, collapsed by default. The disclosure row
@@ -257,6 +327,7 @@ export default function DailyCard() {
             footnote={limitLine}
           />
         </DailyChatDisclosure>
+        </>)}
       </div>
     </div>
   )
