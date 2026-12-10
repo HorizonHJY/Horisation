@@ -3144,24 +3144,12 @@ button.fr-chip:hover { filter: brightness(.96); }
   .fr-page.is-chat .fr-head { display: none; }
   .fr-shell.is-chat .fr-pane {
     display: flex;
-    /* Pinned to the viewport directly under the topbar, not laid out in the
-       page: when iOS Safari raises the keyboard it scrolls the document to
-       reveal the focused input, and an in-flow pane rode along with it,
-       taking the back arrow and the topbar out of frame. A fixed pane has
-       nothing to ride on — the page behind it is locked by useScrollLock in
-       Friends.jsx — so only its height changes. Below the topbar (99) and
-       the sidebar drawer (200); above nothing else on this page. */
-    position: fixed; top: var(--topbar-h); left: 0; right: 0; z-index: 10;
-    /* The pane ends where the visible viewport ends. --vvh is
-       visualViewport.height, published by Friends.jsx; iOS has already
-       removed the on-screen keyboard and the browser chrome from it, so the
-       keyboard is counted exactly once here. Do not subtract a keyboard
-       height or use dvh on top of it: either would take the keyboard off
-       twice and open a gap above it. 100dvh is only the pre-JS fallback. */
-    height: calc(var(--vvh, 100dvh) - var(--topbar-h));
+    /* In-flow pane, as in 1.0.25: fixed positioning moved the composer to the
+       top on a real iPhone. The pane shrinks by the keyboard height; the
+       composer keeps an 8px gap via .fr-compose below. */
+    height: calc(100vh - var(--topbar-h) - var(--kbh, 0px));
+    height: calc(100dvh - var(--topbar-h) - var(--kbh, 0px));
     min-height: 320px;
-    /* The 8px gap between the input and the keyboard is owned by .fr-compose
-       below, not by the pane: stacking both left 20px. */
     background: var(--bg-surface); border: 0; border-top: 1px solid var(--border-medium); border-radius: 0; overflow: hidden;
   }
   .fr-shell.is-chat .fr-compose { padding-bottom: 8px; }
