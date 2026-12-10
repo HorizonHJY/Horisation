@@ -72,7 +72,7 @@ function WantedCard({ w, categories, me, onReachOut, onFulfill, onReopen, onDele
       <div className="wanted-card__meta">
         <span className="wanted-card__price">{priceRangeText(w, t, fmt)}</span>
         <span>{conditionLabel(t, w.condition)}</span>
-        <Link to={`/u/${w.buyer}`} className="wanted-card__buyer">@{w.buyer}</Link>
+        <Link to={`/u/${w.buyer}`} className="wanted-card__buyer">{w.buyer_display || t('common.member')}</Link>
         <span className="text-muted small">{fmt.date(w.created_at)}</span>
       </div>
 
@@ -254,7 +254,7 @@ export default function MarketWanted({ categories, user }) {
     // sender's UI language: short, mentions the title, invites the buyer to
     // continue in chat.
     const initialMessage = t('market.wanted.chatOpener', { title: w.title })
-    const chatPartner = { username: w.buyer, display_name: w.buyer, avatar_url: null }
+    const chatPartner = { username: w.buyer, display_name: w.buyer_display || t('common.member'), avatar_url: w.buyer_avatar || null }
     navigate('/friends', { state: { openChat: chatPartner, initialMessage } })
   }
 

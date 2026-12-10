@@ -31,7 +31,8 @@ export default function ReviewComposer({ deal, tags, onCancel, onSubmit }) {
     if (res !== true) setErr(typeof res === 'string' ? res : t('market.review.submitFailed'))
   }
 
-  const counterpart = deal.counterpart?.display_name || deal.counterpart?.username
+  // Never fall back to the account name; show the neutral member label.
+  const counterpart = deal.counterpart?.display_name || t('common.member')
 
   return (
     <form

@@ -292,7 +292,7 @@ function FxCard({ p, onOpen }) {
           avatarUrl={p.owner_avatar}
           size={22}
         />
-        <span className="fx-post__name">{p.owner_display || p.owner_username}</span>
+        <span className="fx-post__name">{p.owner_display || t('common.member')}</span>
         <span className="fx-post__time">{fmt.dayTime(p.created_at)}</span>
       </span>
     </button>
@@ -346,9 +346,9 @@ function FxDetailModal({ post, me, onClose, onEdit, onDone, onReopen, onDelete }
                 avatarUrl={post.owner_avatar} size={34}
               />
               <div>
-                <div style={{ fontWeight: 600 }}>{post.owner_display || post.owner_username}</div>
+                <div style={{ fontWeight: 600 }}>{post.owner_display || t('common.member')}</div>
                 <Link to={`/u/${post.owner_username}`} style={{ fontSize: '.8rem' }}>
-                  @{post.owner_username}
+                  {t('friends.menu.viewProfile')}
                 </Link>
               </div>
             </div>

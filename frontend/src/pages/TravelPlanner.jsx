@@ -977,16 +977,16 @@ function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked,
         {open && (() => {
           const q = name.trim()
           const options = friends.filter(f => {
-            const dn = f.display_name || f.username
-            if (participants.includes(dn) || participants.includes(f.username)) return false
-            return !q || dn.includes(q) || (f.username || '').includes(q)
+            const dedupKey = f.display_name || f.username   // unique per friend
+            if (participants.includes(dedupKey) || participants.includes(f.username)) return false
+            return !q || dedupKey.includes(q) || (f.username || '').includes(q)
           })
           return (
             <div className="tp-picker__panel" role="listbox" aria-label="好友">
               {options.length === 0
                 ? <div className="tp-picker__empty">{q ? '没有匹配的好友' : '还没有好友'}</div>
                 : options.map(f => {
-                    const dn = f.display_name || f.username
+                    const dn = f.display_name || t('common.member')
                     return (
                       <button key={f.username} type="button" role="option" className="tp-picker__opt"
                         onMouseDown={e => e.preventDefault()}

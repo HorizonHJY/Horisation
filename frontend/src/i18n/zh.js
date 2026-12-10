@@ -305,6 +305,7 @@ const zh = {
     "card": {
       "reservedForYou": "为你预留",
       "youReservedFor": "你为 @{name} 预留了这件",
+      "youReserved": "你已为买家预留这件",
       "openListing": "打开商品 →",
       "interestedIn": "感兴趣",
       "openFull": "点击查看原图",
@@ -959,7 +960,8 @@ const zh = {
     "saving": "保存中…",
     "optional": "选填",
     "listSep": "、",
-    "networkRetry": "网络开小差了，请重试。"
+    "networkRetry": "网络开小差了，请重试。",
+    "member": "成员"
   },
   "market": {
     "enum": {
@@ -1203,8 +1205,8 @@ const zh = {
       "listing": "商品",
       "listingRemoved": "商品已删除",
       "thisListing": "这件商品",
-      "selectRow": "选择 {time} 与 @{name} 关于 {title} 的见面",
-      "with": "与 @{name}",
+      "selectRow": "选择 {time} 与 {name} 关于 {title} 的见面",
+      "with": "与 {name}",
       "waitingTheirs": "等待对方回复",
       "waitingYours": "等待你的回复",
       "accept": "接受",
@@ -1237,12 +1239,12 @@ const zh = {
       "deleteMessage": "这会为双方永久删除这些见面记录，聊天消息会保留。此操作无法撤销。",
       "deleteConfirm": "删除所选",
       "rescheduleTitle": "提议新时间",
-      "rescheduleIntro": "与 @{name} 关于“{title}”的新时间。发送后当前时间会被替换，对方在聊天中接受新时间。",
+      "rescheduleIntro": "与 {name} 关于“{title}”的新时间。发送后当前时间会被替换，对方在聊天中接受新时间。",
       "rescheduleConfirm": "提议新时间",
       "withdrawTitle": "撤回这个提议？",
       "cancelTitle": "取消这次见面？",
-      "withdrawMessage": "@{name} 会看到提议已撤回。",
-      "cancelMessage": "@{name} 会看到见面已取消，提醒也不会再发送。之后你可以再提议新时间。",
+      "withdrawMessage": "{name} 会看到提议已撤回。",
+      "cancelMessage": "{name} 会看到见面已取消，提醒也不会再发送。之后你可以再提议新时间。",
       "cancelConfirm": "取消见面",
       "keep": "保留"
     },

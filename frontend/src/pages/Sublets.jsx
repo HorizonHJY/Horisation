@@ -213,9 +213,9 @@ function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen,
                 size={34}
               />
               <div>
-                <div style={{ fontWeight: 600 }}>{sublet.owner_display || sublet.owner_username}</div>
+                <div style={{ fontWeight: 600 }}>{sublet.owner_display || t('common.member')}</div>
                 <Link to={`/u/${sublet.owner_username}`} style={{ fontSize: '.8rem' }}>
-                  @{sublet.owner_username}
+                  {t('friends.menu.viewProfile')}
                 </Link>
               </div>
             </div>

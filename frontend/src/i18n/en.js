@@ -306,6 +306,7 @@ const en = {
     "card": {
       "reservedForYou": "Reserved for you",
       "youReservedFor": "You reserved this for @{name}",
+      "youReserved": "You reserved this item",
       "openListing": "Open listing →",
       "interestedIn": "Interested in",
       "openFull": "Tap to open full size",
@@ -961,7 +962,8 @@ const en = {
     "saving": "Saving…",
     "optional": "optional",
     "listSep": ", ",
-    "networkRetry": "Network blip — try again."
+    "networkRetry": "Network blip — try again.",
+    "member": "Member"
   },
   "market": {
     "enum": {
@@ -1211,8 +1213,8 @@ const en = {
       "listing": "Listing",
       "listingRemoved": "Listing removed",
       "thisListing": "this listing",
-      "selectRow": "Select {title} with @{name} at {time}",
-      "with": "with @{name}",
+      "selectRow": "Select {title} with {name} at {time}",
+      "with": "with {name}",
       "waitingTheirs": "Waiting for their answer",
       "waitingYours": "Waiting for your answer",
       "accept": "Accept",
@@ -1248,12 +1250,12 @@ const en = {
       "deleteMessage": "This permanently removes these meetup records for both participants. Chat messages stay. This cannot be undone.",
       "deleteConfirm": "Delete selected",
       "rescheduleTitle": "Propose a new time",
-      "rescheduleIntro": "New time for “{title}” with @{name}. The current slot is replaced once you send; they accept the new one in chat.",
+      "rescheduleIntro": "New time for “{title}” with {name}. The current slot is replaced once you send; they accept the new one in chat.",
       "rescheduleConfirm": "Propose new time",
       "withdrawTitle": "Withdraw this proposal?",
       "cancelTitle": "Cancel this meetup?",
-      "withdrawMessage": "@{name} will see the proposal as withdrawn.",
-      "cancelMessage": "@{name} will see it as cancelled and the reminder will not fire. You can propose a new time afterwards.",
+      "withdrawMessage": "{name} will see the proposal as withdrawn.",
+      "cancelMessage": "{name} will see it as cancelled and the reminder will not fire. You can propose a new time afterwards.",
       "cancelConfirm": "Cancel meetup",
       "keep": "Keep"
     },

@@ -48,7 +48,7 @@ export default function ProfileListingDetail({ listing: seed, categoryLabel = (s
     ? listing.delivery_available
     : ['delivery', 'both'].includes(listing.delivery_type)
   const hasFee     = listing.delivery_fee != null && listing.delivery_fee > 0
-  const sellerName = listing.seller_display || listing.seller_display_name || listing.seller_username
+  const sellerName = listing.seller_display || listing.seller_display_name || t('common.member')
 
   const row = (label, value) => (
     <div className="d-flex gap-3 py-1" style={{ fontSize: '.9rem' }} key={label}>

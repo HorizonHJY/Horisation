@@ -31,7 +31,8 @@ function reservedLabel(t, listing, currentUser) {
   const who = listing?.reserved_for
   if (!who) return enumLabel(t, 'status', 'reserved')
   if (who === currentUser) return t('market.card.reservedForYou')
-  return t('market.card.reservedFor', { name: who })
+  // Never render the buyer's account name; use the neutral reserved label.
+  return enumLabel(t, 'status', 'reserved')
 }
 
 const EMPTY_FORM = {
@@ -650,7 +651,7 @@ function ListingCard({
         className="market-card__seller"
         onClick={selectable ? () => onToggleSelect?.(listing) : () => onSellerClick(listing.seller_username)}
         tabIndex={selectable ? -1 : undefined}
-        aria-label={t('market.card.sellerListings', { name: listing.seller_display || listing.seller_username })}
+        aria-label={t('market.card.sellerListings', { name: listing.seller_display || t('common.member') })}
       >
         <SellerAvatar
           username={listing.seller_username}
@@ -660,7 +661,7 @@ function ListingCard({
         />
         <span>
           <span style={{ display: 'block', fontWeight: 600, fontSize: '.75rem', color: 'var(--mc-font)' }}>
-            {listing.seller_display || listing.seller_username}
+            {listing.seller_display || t('common.member')}
             {listing.seller_rating_count > 0 && (
               <span className="ms-1" style={{ fontSize: '.68rem', color: 'var(--mc-muted)', fontWeight: 500 }}>
                 <i className="fas fa-star" style={{ color: '#d6a73a', marginRight: 2 }} aria-hidden="true" />
@@ -1019,7 +1020,7 @@ function ListingDetailModal({
             <button
               type="button"
               onClick={() => onSellerClick(listing.seller_username)}
-              aria-label={t('market.card.sellerListings', { name: listing.seller_display || listing.seller_username })}
+              aria-label={t('market.card.sellerListings', { name: listing.seller_display || t('common.member') })}
               style={{
                 display: 'flex', alignItems: 'center', gap: 10, width: '100%',
                 marginTop: 12, padding: '6px 0',
@@ -1034,7 +1035,7 @@ function ListingDetailModal({
               />
               <span>
                 <span style={{ display: 'block', fontWeight: 600, fontSize: '.9rem', color: 'var(--text-primary)' }}>
-                  {listing.seller_display || listing.seller_username}
+                  {listing.seller_display || t('common.member')}
                 </span>
                 <span style={{ display: 'block', fontSize: '.75rem', color: 'var(--text-muted)' }}>
                   {t('market.detail.posted', {
@@ -1193,16 +1194,15 @@ function SellerListingCard({ listing, categoryLabel, onOpen, funnel }) {
 function SellerModal({ seller, listings, loading, funnels, categoryLabel, onClose, onReachOut, onOpenListing, onViewProfile }) {
   const { t, fmt } = useI18n()
   return (
-    <Modal onClose={onClose} title={seller.display_name || seller.username} size="modal-lg">
+    <Modal onClose={onClose} title={seller.display_name || t('common.member')} size="modal-lg">
       {({ titleId }) => (
         <>
           <div className="modal-header">
             <div className="d-flex align-items-center gap-3 flex-wrap">
               <SellerAvatar username={seller.username} displayName={seller.display_name} avatarUrl={seller.avatar_url} size={44} />
               <div>
-                <div className="fw-bold" id={titleId}>{seller.display_name || seller.username}</div>
+                <div className="fw-bold" id={titleId}>{seller.display_name || t('common.member')}</div>
                 <div className="small" style={{ color: 'var(--text-muted)' }}>
-                  @{seller.username}{' '}
                   <button
                     type="button"
                     onClick={() => onViewProfile(seller.username)}
@@ -1311,7 +1311,7 @@ function BuyerPickerModal({ candidates, busy, onPick, onSkip, onClose, initial =
                       }
                       <span className="flex-grow-1">
                         <span className="d-block fw-semibold" style={{ fontSize: '.95rem' }}>
-                          {c.display_name || c.username}
+                          {c.display_name || t('common.member')}
                         </span>
                         {c.reason && (
                           <span className="d-block small" style={{ color: 'var(--text-muted)' }}>
@@ -2430,7 +2430,7 @@ export default function Market() {
       if (listing && listing.seller_display) {
         chatPartner = {
           username,
-          display_name: listing.seller_display || username,
+          display_name: listing.seller_display || t('common.member'),
           avatar_url:   listing.seller_avatar  || null,
         }
       } else if (sellerInfo && sellerInfo.username === username) {
@@ -2737,7 +2737,7 @@ export default function Market() {
                     <span className="small" style={{ minWidth: 0, flex: 1 }}>
                       <i className="fas fa-box me-1 text-muted" aria-hidden="true" />
                       {d.listing_title || d.listing_id}
-                      <span className="text-muted ms-1">· {d.my_role === 'seller' ? t('market.review.youSold') : t('market.review.youBought')} · {d.other_display || d.other}</span>
+                      <span className="text-muted ms-1">· {d.my_role === 'seller' ? t('market.review.youSold') : t('market.review.youBought')} · {d.other_display || t('common.member')}</span>
                     </span>
                     <button
                       className="btn btn-primary btn-sm"

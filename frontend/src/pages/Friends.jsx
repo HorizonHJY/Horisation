@@ -192,7 +192,7 @@ function InterestSellerActions({ listingId, me, partner, sendText, flash }) {
   if (listing.status === 'sold')   reason = t('friends.card.alreadySold')
   else if (listing.status === 'paused') reason = t('friends.card.paused')
   else if (listing.status === 'reserved' && listing.reserved_for && !heldForPartner)
-    reason = t('friends.card.reservedFor', { name: listing.reserved_for })
+    reason = t('market.enum.status.reserved')
   else if (listing.status !== 'active' && listing.status !== 'reserved') reason = t('friends.card.notAvailable')
 
   const reserve = async () => {
@@ -214,7 +214,7 @@ function InterestSellerActions({ listingId, me, partner, sendText, flash }) {
         <button type="button" style={{ ...btn, cursor: 'default', opacity: .75,
                                         background: 'var(--badge-good-bg)', borderColor: 'transparent',
                                         color: 'var(--badge-good-fg)' }} disabled aria-disabled="true">
-          <i className="fas fa-lock me-1" aria-hidden="true" />{t('friends.card.reservedFor', { name: partner })}
+          <i className="fas fa-lock me-1" aria-hidden="true" />{t('market.enum.status.reserved')}
         </button>
       ) : (
         <>
@@ -240,7 +240,7 @@ function renderMessageContent(content, isMe, navigate, ctx) {
     const iAmBuyer = ctx?.me && d.buyer === ctx.me
     const headline = iAmBuyer
       ? ctx.t('friends.card.reservedForYou')
-      : ctx.t('friends.card.youReservedFor', { name: d.buyer })
+      : ctx.t('friends.card.youReserved')
     return (
       <a href={href} className="fr-reserved-card"
          onClick={(e) => {

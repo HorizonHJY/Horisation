@@ -916,7 +916,7 @@ def _listing_to_dict(listing: Listing, seller_user: 'User | None' = None) -> dic
     return {
         'id':               listing.id,
         'seller_username':  listing.seller_username,
-        'seller_display':   (seller_user.display_name or listing.seller_username) if seller_user else listing.seller_username,
+        'seller_display':   ((seller_user.display_name or '') if seller_user else None),
         'seller_avatar':    seller_user.avatar_url if seller_user else None,
         'title':            listing.title,
         'condition':        getattr(listing, 'condition', None) or 'new',
@@ -1258,20 +1258,31 @@ def pick_rail_items(day: str, seed: int = 0) -> list[dict]:
                               .all())
         days_on_rail = {lid: int(c or 0) for lid, c in impressions_rows}
 
-        # Shelf days in the last three days (today included). A listing that
-        # already had a turn stays out of `hot` so the same item cannot hold
-        # the top slot for a week.
+        # No-repeat windows are per slot (last three days, today included).
+        # Counting impressions from every slot here was the bug: with ~19
+        # active listings and 3 slots a day, every candidate had been on the
+        # rail within 3 days, the exclusion became a no-op and `hot` fell back
+        # to raw view_count — the same item for days. A listing that held `hot`
+        # recently stays out of `hot`; a listing that held `fresh` recently
+        # stays out of `fresh`; one slot's history never shadows the other.
         try:
             recent_cutoff = (datetime.strptime(day, '%Y-%m-%d') - timedelta(days=2)).strftime('%Y-%m-%d')
         except ValueError:
             recent_cutoff = day
-        recent_ids = {lid for (lid,) in s.query(RailImpression.listing_id)
-                      .filter(RailImpression.day >= recent_cutoff)
-                      .distinct().all()}
+        recent_hot_ids = {lid for (lid,) in s.query(RailImpression.listing_id)
+                          .filter(RailImpression.day >= recent_cutoff,
+                                  RailImpression.slot == 'hot')
+                          .distinct().all()}
+        recent_fresh_ids = {lid for (lid,) in s.query(RailImpression.listing_id)
+                            .filter(RailImpression.day >= recent_cutoff,
+                                    RailImpression.slot == 'fresh')
+                            .distinct().all()}
 
-        # When a listing was last on the shelf, for the no-repeat fallbacks.
-        last_shown = {lid: d for lid, d in
+        # When a listing last held `fresh`, for the fresh fallback: never-shown
+        # first, then the oldest appearance.
+        last_fresh = {lid: d for lid, d in
                       s.query(RailImpression.listing_id, func.max(RailImpression.day))
+                      .filter(RailImpression.slot == 'fresh')
                       .group_by(RailImpression.listing_id).all()}
 
         def _hash_tiebreak(listing_id: str) -> int:
@@ -1281,13 +1292,17 @@ def pick_rail_items(day: str, seed: int = 0) -> list[dict]:
         picked: list[tuple[str, Listing]] = []
         used_ids: set[str] = set()
 
-        # hot: highest view_count among listings that have not held the shelf
-        # in the last three days; newer wins on tie. When every candidate was
-        # just shown, fall back to the least recently shown, then views.
+        # hot: skip anything that held `hot` in the last three days, then
+        # push listings that have been on the rail often (any slot, last 14
+        # days) behind the less-shown ones in tiers of three shelf days, so a
+        # popular item with a day or two on the shelf still beats an unseen
+        # dud, but one that has been up for a week yields. Views and newness
+        # break ties inside a tier.
         hot_sorted = sorted(
             candidates,
             key=lambda r: (
-                1 if r.id in recent_ids else 0,
+                1 if r.id in recent_hot_ids else 0,
+                days_on_rail.get(r.id, 0) // 3,
                 -(r.view_count or 0),
                 -(r.created_at.timestamp() if r.created_at else 0.0),
             ),
@@ -1296,8 +1311,10 @@ def pick_rail_items(day: str, seed: int = 0) -> list[dict]:
             picked.append(('hot', hot_sorted[0]))
             used_ids.add(hot_sorted[0].id)
 
-        # fresh: a genuinely new listing (14 days), else the newest one that
-        # has never been on the shelf, else the least recently shown.
+        # fresh: the newest listing from the last 14 days that did not hold
+        # `fresh` in the last three days. When none is left, the listing whose
+        # last `fresh` appearance is oldest (never shown sorts first), newest
+        # on tie. Hot history is deliberately not consulted.
         try:
             fresh_cutoff = (datetime.strptime(day, '%Y-%m-%d') - timedelta(days=13)).date()
         except ValueError:
@@ -1305,15 +1322,15 @@ def pick_rail_items(day: str, seed: int = 0) -> list[dict]:
 
         remaining = [r for r in candidates if r.id not in used_ids]
         new_enough = [r for r in remaining
-                      if fresh_cutoff and r.created_at and r.created_at.date() >= fresh_cutoff]
+                      if fresh_cutoff and r.created_at and r.created_at.date() >= fresh_cutoff
+                      and r.id not in recent_fresh_ids]
         if new_enough:
             fresh_pool = new_enough
             fresh_key = lambda r: -(r.created_at.timestamp() if r.created_at else 0.0)
         else:
-            never_shown = [r for r in remaining if r.id not in last_shown]
-            fresh_pool = never_shown or remaining
+            fresh_pool = remaining
             fresh_key = lambda r: (
-                last_shown.get(r.id) or '',
+                last_fresh.get(r.id) or '',
                 -(r.created_at.timestamp() if r.created_at else 0.0),
             )
         fresh_sorted = sorted(fresh_pool, key=fresh_key)
@@ -3148,10 +3165,26 @@ def create_wanted(buyer: str, title: str, description: str, category: str,
         s.add(w); s.commit(); return w.id
 
 
+def _wanted_dicts_with_buyer(s, rows):
+    """Attach the buyer's display name and avatar to each wanted dict in one
+    query. `buyer` stays the username (route key); it is never the label."""
+    names = {w.buyer_username for w in rows}
+    users = ({u.username: u for u in s.query(User).filter(User.username.in_(names)).all()}
+             if names else {})
+    out = []
+    for w in rows:
+        d = _wanted_to_dict(w)
+        u = users.get(w.buyer_username)
+        d['buyer_display'] = (u.display_name or '') if u else None
+        d['buyer_avatar'] = u.avatar_url if u else None
+        out.append(d)
+    return out
+
+
 def get_wanted(wanted_id: str) -> Optional[dict]:
     with Session() as s:
         w = s.query(WantedListing).filter_by(id=wanted_id).first()
-        return _wanted_to_dict(w) if w else None
+        return _wanted_dicts_with_buyer(s, [w])[0] if w else None
 
 
 def _wanted_visible(s, now: datetime):
@@ -3169,7 +3202,7 @@ def list_wanted(category: str = None) -> list[dict]:
         if category:
             q = q.filter(WantedListing.category == category)
         rows = q.order_by(WantedListing.created_at.desc()).all()
-        return [_wanted_to_dict(w) for w in rows]
+        return _wanted_dicts_with_buyer(s, rows)
 
 
 def list_my_wanted(buyer: str) -> list[dict]:
@@ -3178,7 +3211,7 @@ def list_my_wanted(buyer: str) -> list[dict]:
         rows = (s.query(WantedListing)
                  .filter_by(buyer_username=buyer)
                  .order_by(WantedListing.created_at.desc()).all())
-        return [_wanted_to_dict(w) for w in rows]
+        return _wanted_dicts_with_buyer(s, rows)
 
 
 def update_wanted(wanted_id: str, buyer: str, **fields) -> bool:
@@ -3291,7 +3324,7 @@ def _sublet_to_dict(row: Sublet, owner_user: 'User | None' = None) -> dict:
     return {
         'id':              row.id,
         'owner_username':  row.owner_username,
-        'owner_display':   (owner_user.display_name or row.owner_username) if owner_user else row.owner_username,
+        'owner_display':   ((owner_user.display_name or '') if owner_user else None),
         'owner_avatar':    owner_user.avatar_url if owner_user else None,
         'listing_type':    listing_type,
         'apartment':       row.apartment,
@@ -3497,7 +3530,7 @@ def _fx_to_dict(row: 'FxPost', owner_user: 'User | None' = None) -> dict:
     return {
         'id':              row.id,
         'owner_username':  row.owner_username,
-        'owner_display':   (owner_user.display_name or row.owner_username) if owner_user else row.owner_username,
+        'owner_display':   ((owner_user.display_name or '') if owner_user else None),
         'owner_avatar':    owner_user.avatar_url if owner_user else None,
         'direction':       row.direction,
         'amount':          row.amount,
@@ -3743,11 +3776,11 @@ def get_pending_deals_for(username: str) -> list[dict]:
             out.append({
                 **_deal_to_dict(d),
                 'other':         other,
-                'other_display': (other_user.display_name if other_user else other) or other,
+                'other_display': (other_user.display_name or '') if other_user else None,
                 'other_avatar':  other_user.avatar_url if other_user else None,
                 'counterpart':   {
                     'username':     other,
-                    'display_name': (other_user.display_name if other_user else other) or other,
+                    'display_name': (other_user.display_name or '') if other_user else None,
                     'avatar_url':   other_user.avatar_url if other_user else None,
                 },
                 'my_role':       'seller' if d.seller == username else 'buyer',
@@ -4146,7 +4179,7 @@ def get_meetups_for_user(username: str, limit: int = 200) -> list[dict]:
         u = people.get(other)
         d['listing_title'] = title or ''
         d['other_user']    = other
-        d['other_display'] = (u.display_name or other) if u else other
+        d['other_display'] = (u.display_name or '') if u else None
         d['other_avatar']  = u.avatar_url if u else None
         out.append(d)
     out.sort(key=lambda d: d['status'] != 'pending')   # stable: keeps at-desc inside each group
