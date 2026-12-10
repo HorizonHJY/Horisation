@@ -258,6 +258,9 @@ class Memo(Base):
     # due_date is an ISO date string (YYYY-MM-DD). Kept as text so existing
     # rows without a value remain readable; business layer normalises on write.
     due_date     = Column(String(50), nullable=True)
+    # Optional time of day, 'HH:MM' (24h). Kept in its own column so the
+    # today / tomorrow / week views keep comparing due_date to YYYY-MM-DD.
+    due_time     = Column(String(5), nullable=True)
     # Project / list the task belongs to. Null means "Inbox" (the default
     # dumping ground, same idea as TickTick). list_id joins MemoList.id;
     # list_name is a denormalised cache so the list view does not need a join
@@ -310,6 +313,7 @@ def init_db():
     """Create tables if they don't exist. Called once at app startup."""
     Base.metadata.create_all(engine)
     _migrate_columns()
+    _migrate_memo_due_time()
     _migrate_group_columns()
     _migrate_sublets_housing()
     _migrate_from_json()
@@ -463,6 +467,24 @@ def _migrate_columns():
             s.commit()
         except Exception:
             pass
+
+
+def _migrate_memo_due_time():
+    """Add memos.due_time (optional 'HH:MM') to a pre-existing table.
+
+    Idempotent: PRAGMA table_info first, ALTER TABLE only when the column
+    is missing. A fresh database already has it via create_all.
+    """
+    with engine.connect() as conn:
+        if conn.dialect.name == 'sqlite':
+            conn.exec_driver_sql('BEGIN IMMEDIATE')
+            rows = conn.exec_driver_sql('PRAGMA table_info(memos)').fetchall()
+            existing = {r[1] for r in rows}
+        else:
+            existing = {c['name'] for c in inspect(conn).get_columns('memos')}
+        if existing and 'due_time' not in existing:
+            conn.execute(text('ALTER TABLE memos ADD COLUMN due_time VARCHAR(5)'))
+        conn.commit()
 
 
 def _migrate_group_columns():
@@ -1822,6 +1844,7 @@ def _memo_to_dict(memo: Memo) -> dict:
         'status':       memo.status,
         'tags':         json.loads(memo.tags),
         'due_date':     memo.due_date,
+        'due_time':     memo.due_time,
         'list_id':      memo.list_id,
         'list_name':    memo.list_name,
         'completed_at': memo.completed_at.isoformat() if memo.completed_at else None,
@@ -1871,7 +1894,8 @@ def get_memos(username: str, status: str = None, memo_type: str = None,
                 q = q.filter_by(status='completed')
             elif view == 'inbox':
                 q = q.filter(Memo.list_id.is_(None), Memo.status != 'completed')
-        q = q.order_by(Memo.due_date.asc().nullslast(), Memo.created_at.desc())
+        q = q.order_by(Memo.due_date.asc().nullslast(), Memo.due_time.asc().nullslast(),
+                       Memo.created_at.desc())
         total = q.count()
         rows  = q.offset(offset).limit(limit).all()
         return [_memo_to_dict(r) for r in rows], total
@@ -1879,7 +1903,8 @@ def get_memos(username: str, status: str = None, memo_type: str = None,
 
 def create_memo(username: str, content: str, memo_type: str = 'general',
                 priority: str = 'normal', tags: list = None,
-                due_date: str = None, list_id: str = None) -> str:
+                due_date: str = None, list_id: str = None,
+                due_time: str = None) -> str:
     """Insert a memo row and return its id."""
     list_name = None
     if list_id:
@@ -1897,6 +1922,7 @@ def create_memo(username: str, content: str, memo_type: str = 'general',
         priority=priority,
         tags=json.dumps(tags or []),
         due_date=due_date,
+        due_time=due_time,
         list_id=list_id,
         list_name=list_name,
     )
@@ -1913,7 +1939,7 @@ def get_memo_by_id(memo_id: str, username: str) -> Optional[dict]:
 
 
 def update_memo(memo_id: str, username: str, **fields) -> bool:
-    allowed = {'content', 'priority', 'tags', 'due_date', 'status', 'list_id'}
+    allowed = {'content', 'priority', 'tags', 'due_date', 'due_time', 'status', 'list_id'}
     with Session() as s:
         row = s.query(Memo).filter_by(id=memo_id, username=username).first()
         if not row:

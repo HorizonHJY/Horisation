@@ -27,20 +27,25 @@ const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
 
 // due_date is a date, not a datetime: the backend's today / tomorrow / week
 // views compare the stored string against YYYY-MM-DD, so a value with a time
-// part would sort after today and fall out of those views.
-function fmtDue(d) {
+// part would sort after today and fall out of those views. The optional time
+// of day lives in its own field (due_time, 'HH:MM') and is only appended to
+// the label; `full` is the complete value for the title attribute.
+function fmtDue(d, time) {
   if (!d) return null
   const day = String(d).slice(0, 10)
+  const hm = time ? String(time).slice(0, 5) : ''
+  const withTime = (text) => (hm ? `${text} ${hm}` : text)
+  const full = withTime(day)
   const today = new Date()
   const todayISO = localISO(today)
   const tmr = new Date(today); tmr.setDate(tmr.getDate() + 1)
-  if (day < todayISO) return { text: day.slice(5), overdue: true }
-  if (day === todayISO) return { text: 'Today', overdue: false }
-  if (day === localISO(tmr)) return { text: 'Tomorrow', overdue: false }
-  return { text: day.slice(5), overdue: false }
+  if (day < todayISO) return { text: withTime(day.slice(5)), full, overdue: true }
+  if (day === todayISO) return { text: withTime('Today'), full, overdue: false }
+  if (day === localISO(tmr)) return { text: withTime('Tomorrow'), full, overdue: false }
+  return { text: withTime(day.slice(5)), full, overdue: false }
 }
 
-const EMPTY_FORM = { content: '', type: 'todo', priority: 'normal', due_date: '' }
+const EMPTY_FORM = { content: '', type: 'todo', priority: 'normal', due_date: '', due_time: '' }
 
 export default function Hormemo() {
   const { user } = useAuth()
@@ -81,6 +86,7 @@ export default function Hormemo() {
     setAdding(true)
     const payload = { content: form.content.trim(), type: form.type, priority: form.priority }
     if (form.due_date) payload.due_date = form.due_date
+    if (form.due_time) payload.due_time = form.due_time
     if (listId !== null) payload.list_id = listId
     const d = await api.post('/api/memos/', payload)
     if (d.ok) { setForm(EMPTY_FORM); showToast('Memo added!'); loadMemos(); loadStats() }
@@ -95,7 +101,10 @@ export default function Hormemo() {
   const deleteMemo = async (id) => { await api.delete('/api/memos/'+id); showToast('Memo deleted.'); loadMemos(); loadStats() }
   const saveEdit = async () => {
     if (!editing) return
-    await api.put('/api/memos/'+editing.id, { content: editing.content, priority: editing.priority, due_date: editing.due_date || null })
+    await api.put('/api/memos/'+editing.id, {
+      content: editing.content, priority: editing.priority,
+      due_date: editing.due_date || null, due_time: editing.due_time || null,
+    })
     showToast('Memo updated.'); setEditing(null); loadMemos()
   }
 
@@ -244,6 +253,14 @@ export default function Hormemo() {
                 aria-label={t('memo.due')}
                 title={t('memo.due')}
               />
+              <input
+                type="time"
+                className="hm-add__sel hm-add__time"
+                value={form.due_time}
+                onChange={e => setForm(f => ({ ...f, due_time: e.target.value }))}
+                aria-label={t('memo.dueTime')}
+                title={t('memo.dueTime')}
+              />
             </div>
           </div>
 
@@ -258,7 +275,7 @@ export default function Hormemo() {
           ) : (
             <ul className="hm-list">
               {memos.map(m => {
-                const due = fmtDue(m.due_date)
+                const due = fmtDue(m.due_date, m.due_time)
                 const done = m.status === 'completed'
                 return (
                   <li key={m.id} className={`hm-task ${done ? 'is-done' : ''}`}>
@@ -284,6 +301,14 @@ export default function Hormemo() {
                             aria-label={t('memo.due')}
                             title={t('memo.due')}
                           />
+                          <input
+                            type="time"
+                            className="form-control form-control-sm hm-task__edit-time"
+                            value={editing.due_time || ''}
+                            onChange={e => setEditing(ed => ({ ...ed, due_time: e.target.value }))}
+                            aria-label={t('memo.dueTime')}
+                            title={t('memo.dueTime')}
+                          />
                           <button className="btn btn-success btn-sm" onClick={saveEdit}>Save</button>
                           <button className="btn btn-outline-secondary btn-sm" onClick={() => setEditing(null)}>Cancel</button>
                         </div>
@@ -294,7 +319,7 @@ export default function Hormemo() {
                         <div className="hm-task__meta">
                           <span className={`hm-task__type hm-task__type--${m.type}`}>{m.type}</span>
                           {due && (
-                            <span className={`hm-task__due ${due.overdue ? 'is-overdue' : ''}`} title={String(m.due_date).slice(0, 10)}>
+                            <span className={`hm-task__due ${due.overdue ? 'is-overdue' : ''}`} title={due.full}>
                               <i className="fas fa-calendar-alt" aria-hidden="true" /> {due.text}
                             </span>
                           )}

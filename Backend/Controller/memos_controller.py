@@ -3,6 +3,8 @@ memos_controller.py
 Hormemo — per-user memos stored in SQLite (market.db via market_db.py).
 """
 
+import re
+
 from flask import Blueprint, request, jsonify
 from .auth_controller import login_required
 from .market_db import (
@@ -12,6 +14,27 @@ from .market_db import (
 )
 
 memos_bp = Blueprint('memos', __name__, url_prefix='/api/memos')
+
+_DUE_TIME = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
+
+
+def _clean_due_time(value):
+    """Return (ok, normalised) for a due_time payload.
+
+    None / '' clear the time (stored as NULL). Anything else must be exactly
+    'HH:MM' in 24h form; the frontend's <input type="time"> emits that, so a
+    different shape means a hand-made request and is rejected.
+    """
+    if value is None:
+        return True, None
+    if not isinstance(value, str):
+        return False, None
+    value = value.strip()
+    if value == '':
+        return True, None
+    if not _DUE_TIME.match(value):
+        return False, None
+    return True, value
 
 
 @memos_bp.route('/', methods=['GET'])
@@ -41,6 +64,9 @@ def create_memo_route():
     content = data.get('content', '').strip()
     if not content:
         return jsonify({'ok': False, 'error': 'Content is required'}), 400
+    ok, due_time = _clean_due_time(data.get('due_time'))
+    if not ok:
+        return jsonify({'ok': False, 'error': 'due_time must be HH:MM', 'code': 'BAD_DUE_TIME'}), 400
 
     memo_id = create_memo(
         username=username,
@@ -49,6 +75,7 @@ def create_memo_route():
         priority=data.get('priority', 'normal'),
         tags=data.get('tags', []),
         due_date=data.get('due_date'),
+        due_time=due_time,
         list_id=data.get('list_id'),
     )
     return jsonify({'ok': True, 'message': 'Memo created successfully', 'memo_id': memo_id})
@@ -78,6 +105,11 @@ def update_memo_route(memo_id):
     username = request.current_user['username']
     data     = request.get_json() or {}
     fields   = {k: data[k] for k in ('content', 'priority', 'tags', 'due_date', 'status', 'list_id') if k in data}
+    if 'due_time' in data:
+        ok, due_time = _clean_due_time(data['due_time'])
+        if not ok:
+            return jsonify({'ok': False, 'error': 'due_time must be HH:MM', 'code': 'BAD_DUE_TIME'}), 400
+        fields['due_time'] = due_time
     if not update_memo(memo_id, username, **fields):
         return jsonify({'ok': False, 'error': 'Memo not found'}), 404
     return jsonify({'ok': True, 'message': 'Memo updated successfully'})
