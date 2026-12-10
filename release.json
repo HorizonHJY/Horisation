@@ -1,8 +1,8 @@
 {
-  "version": "1.0.35",
-  "display": "1.0.35",
-  "git_sha": "21eacd7",
-  "released_at": "2026-12-10T16:28:06Z",
-  "summary_zh": "首页 hot/fresh 每日轮换：按槽位分别去重，hot 按曝光天数降权，fresh 优先久未上过位的房源；全站用户可见处只显示 display name，username 仅作路由与房间键。",
-  "summary_en": "Home rail rotates hot/fresh daily with per-slot dedup and a days-shown penalty for hot; all visible labels use display names only, usernames stay route and room keys."
+  "version": "1.0.36",
+  "display": "1.0.36",
+  "git_sha": "17a4482",
+  "released_at": "2026-12-10T16:37:51Z",
+  "summary_zh": "viewport 增加 interactive-widget=resizes-content：键盘弹起时缩小布局视口而不是把页面往上推，顶栏留在顶部；Safari 18+ 与 Android Chrome 生效，旧浏览器忽略。",
+  "summary_en": "Add interactive-widget=resizes-content to the viewport meta: the on-screen keyboard shrinks the layout viewport instead of panning the page, keeping the topbar in place. Works on Safari 18+ and Android Chrome; older browsers ignore it."
 }
