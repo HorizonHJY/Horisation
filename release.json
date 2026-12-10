@@ -1,8 +1,8 @@
 {
-  "version": "1.0.34",
-  "display": "1.0.34",
-  "git_sha": "375a815",
-  "released_at": "2026-12-10T16:02:28Z",
-  "summary_zh": "撤掉聊天 scroll pin；预约时间历史打开聊天改用真实显示名和头像，房间仍按 username。",
-  "summary_en": "Remove the chat scroll pin; meetup-history chat now uses the real display name/avatar while the room key remains the username."
+  "version": "1.0.35",
+  "display": "1.0.35",
+  "git_sha": "21eacd7",
+  "released_at": "2026-12-10T16:28:06Z",
+  "summary_zh": "首页 hot/fresh 每日轮换：按槽位分别去重，hot 按曝光天数降权，fresh 优先久未上过位的房源；全站用户可见处只显示 display name，username 仅作路由与房间键。",
+  "summary_en": "Home rail rotates hot/fresh daily with per-slot dedup and a days-shown penalty for hot; all visible labels use display names only, usernames stay route and room keys."
 }
