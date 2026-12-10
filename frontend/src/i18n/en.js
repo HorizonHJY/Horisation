@@ -44,6 +44,10 @@ const en = {
     "saveFailed": "Language could not be saved. Please try again.",
     "switchLanguage": "Switch language"
   },
+  "memo": {
+    "views": "Memo views",
+    "due": "Due date"
+  },
   "auth": {
     "register": "Register",
     "signIn": "Sign In",

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { useAuth } from '../App'
 import { api } from '../api'
+import { useI18n, usePageTitle } from '../i18n'
 import HandLoader from '../components/HandLoader'
 
 const TYPES     = ['general', 'todo', 'reminder', 'idea']
@@ -20,19 +21,31 @@ const SMART_VIEWS = [
   { key: 'completed', icon: 'fa-check-circle',label: 'Completed' },
 ]
 
+// Local calendar date as YYYY-MM-DD. toISOString() is UTC and after 18:00
+// Chicago time it already names tomorrow, which mislabelled every due date.
+const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+// due_date is a date, not a datetime: the backend's today / tomorrow / week
+// views compare the stored string against YYYY-MM-DD, so a value with a time
+// part would sort after today and fall out of those views.
 function fmtDue(d) {
   if (!d) return null
-  const today = new Date(); today.setHours(0,0,0,0)
-  const todayISO = today.toISOString().slice(0,10)
-  if (d < todayISO) return { text: d.slice(5), overdue: true }
-  if (d === todayISO) return { text: 'Today', overdue: false }
-  const tmr = new Date(today); tmr.setDate(tmr.getDate()+1)
-  if (d === tmr.toISOString().slice(0,10)) return { text: 'Tomorrow', overdue: false }
-  return { text: d.slice(5), overdue: false }
+  const day = String(d).slice(0, 10)
+  const today = new Date()
+  const todayISO = localISO(today)
+  const tmr = new Date(today); tmr.setDate(tmr.getDate() + 1)
+  if (day < todayISO) return { text: day.slice(5), overdue: true }
+  if (day === todayISO) return { text: 'Today', overdue: false }
+  if (day === localISO(tmr)) return { text: 'Tomorrow', overdue: false }
+  return { text: day.slice(5), overdue: false }
 }
+
+const EMPTY_FORM = { content: '', type: 'todo', priority: 'normal', due_date: '' }
 
 export default function Hormemo() {
   const { user } = useAuth()
+  const { t } = useI18n()
+  usePageTitle('nav.memo')
   const [memos, setMemos]     = useState([])
   const [stats, setStats]     = useState(null)
   const [lists, setLists]     = useState([])
@@ -41,7 +54,7 @@ export default function Hormemo() {
   const [listId, setListId]   = useState(null)   // null = not filtering by list
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState(null)
-  const [form, setForm]       = useState({ content: '', type: 'todo', priority: 'normal' })
+  const [form, setForm]       = useState(EMPTY_FORM)
   const [adding, setAdding]   = useState(false)
   const [toast, setToast]     = useState(null)
 
@@ -67,9 +80,10 @@ export default function Hormemo() {
     if (!form.content.trim()) { showToast('Content is required.', 'danger'); return }
     setAdding(true)
     const payload = { content: form.content.trim(), type: form.type, priority: form.priority }
+    if (form.due_date) payload.due_date = form.due_date
     if (listId !== null) payload.list_id = listId
     const d = await api.post('/api/memos/', payload)
-    if (d.ok) { setForm({ content: '', type: 'todo', priority: 'normal' }); showToast('Memo added!'); loadMemos(); loadStats() }
+    if (d.ok) { setForm(EMPTY_FORM); showToast('Memo added!'); loadMemos(); loadStats() }
     else showToast(d.error, 'danger')
     setAdding(false)
   }
@@ -81,7 +95,7 @@ export default function Hormemo() {
   const deleteMemo = async (id) => { await api.delete('/api/memos/'+id); showToast('Memo deleted.'); loadMemos(); loadStats() }
   const saveEdit = async () => {
     if (!editing) return
-    await api.put('/api/memos/'+editing.id, { content: editing.content, priority: editing.priority })
+    await api.put('/api/memos/'+editing.id, { content: editing.content, priority: editing.priority, due_date: editing.due_date || null })
     showToast('Memo updated.'); setEditing(null); loadMemos()
   }
 
@@ -137,9 +151,9 @@ export default function Hormemo() {
 
       <div className="hm-shell">
         {/* ── Left rail ─────────────────────────────────────────── */}
-        <aside className="hm-rail" aria-label="Memo views">
+        <aside className="hm-rail" aria-label={t('memo.views')}>
           <div className="hm-rail__brand">
-            <span className="hm-rail__title">Memo</span>
+            <span className="hm-rail__title">{t('nav.memo')}</span>
             <button className="hm-rail__refresh" onClick={() => { loadMemos(); loadStats(); loadLists() }} aria-label="Refresh">
               <i className="fas fa-sync-alt" />
             </button>
@@ -215,12 +229,22 @@ export default function Hormemo() {
               onKeyDown={e => { if (e.key === 'Enter') createMemo() }}
               placeholder="Add a task…"
             />
-            <select className="hm-add__sel" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} aria-label="Type">
-              {TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-            </select>
-            <select className="hm-add__sel" value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))} aria-label="Priority">
-              {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
-            </select>
+            <div className="hm-add__meta">
+              <select className="hm-add__sel" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} aria-label="Type">
+                {TYPES.map(ty => <option key={ty} value={ty}>{ty}</option>)}
+              </select>
+              <select className="hm-add__sel" value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))} aria-label="Priority">
+                {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+              <input
+                type="date"
+                className="hm-add__sel hm-add__due"
+                value={form.due_date}
+                onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))}
+                aria-label={t('memo.due')}
+                title={t('memo.due')}
+              />
+            </div>
           </div>
 
           {/* List */}
@@ -247,22 +271,34 @@ export default function Hormemo() {
 
                     {editing?.id === m.id ? (
                       <div className="hm-task__edit">
-                        <input className="form-control form-control-sm" value={editing.content} onChange={e => setEditing(ed => ({ ...ed, content: e.target.value }))} />
-                        <select className="form-select form-select-sm" value={editing.priority} onChange={e => setEditing(ed => ({ ...ed, priority: e.target.value }))}>
-                          {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
-                        </select>
-                        <button className="btn btn-success btn-sm" onClick={saveEdit}>Save</button>
-                        <button className="btn btn-outline-secondary btn-sm" onClick={() => setEditing(null)}>Cancel</button>
+                        <input className="form-control form-control-sm hm-task__edit-text" value={editing.content} onChange={e => setEditing(ed => ({ ...ed, content: e.target.value }))} />
+                        <div className="hm-task__edit-meta">
+                          <select className="form-select form-select-sm" value={editing.priority} onChange={e => setEditing(ed => ({ ...ed, priority: e.target.value }))} aria-label="Priority">
+                            {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
+                          </select>
+                          <input
+                            type="date"
+                            className="form-control form-control-sm hm-task__edit-due"
+                            value={editing.due_date ? String(editing.due_date).slice(0, 10) : ''}
+                            onChange={e => setEditing(ed => ({ ...ed, due_date: e.target.value }))}
+                            aria-label={t('memo.due')}
+                            title={t('memo.due')}
+                          />
+                          <button className="btn btn-success btn-sm" onClick={saveEdit}>Save</button>
+                          <button className="btn btn-outline-secondary btn-sm" onClick={() => setEditing(null)}>Cancel</button>
+                        </div>
                       </div>
                     ) : (
                       <>
                         <span className="hm-task__content">{m.content}</span>
-                        <span className={`hm-task__type hm-task__type--${m.type}`}>{m.type}</span>
-                        {due && (
-                          <span className={`hm-task__due ${due.overdue ? 'is-overdue' : ''}`}>
-                            <i className="fas fa-calendar-alt" /> {due.text}
-                          </span>
-                        )}
+                        <div className="hm-task__meta">
+                          <span className={`hm-task__type hm-task__type--${m.type}`}>{m.type}</span>
+                          {due && (
+                            <span className={`hm-task__due ${due.overdue ? 'is-overdue' : ''}`} title={String(m.due_date).slice(0, 10)}>
+                              <i className="fas fa-calendar-alt" aria-hidden="true" /> {due.text}
+                            </span>
+                          )}
+                        </div>
                         <div className="hm-task__actions">
                           <button className="hm-task__act" onClick={() => setEditing({ ...m })} aria-label="Edit">
                             <i className="fas fa-edit" />

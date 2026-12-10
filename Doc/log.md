@@ -1,5 +1,14 @@
 # Horisation — Development Log
 
+## 2026-12-09 — 备忘录：改名、截止日期输入、左栏与列表对齐
+
+- **改名**：中文 `nav.memo` 由「备忘」改为「备忘录」。页面左栏品牌与 `document.title` 原来是写死的英文 “Memo”，现在走 `t('nav.memo')` + `usePageTitle('nav.memo')`，中文显示「备忘录 — Arch Bay」，英文仍为 Memo；左栏 `aria-label` 改为新增的 `memo.views`（备忘录视图 / Memo views）。侧边栏菜单本就渲染 `nav.memo`，随字典一起改。页面其余英文文案（Inbox / Today / Add a task…）未动，整页 i18n 迁移不在本次范围。
+- **截止日期**：新增行与编辑行各加一个 `type="date"` 输入（`aria-label`/`title` 走新增的 `memo.due`：截止日期 / Due date）。新增时只在选了日期才把 `due_date` 放进 POST；编辑时 PUT 带 `due_date`，清空即发 `null`，后端 `update_memo` 原样写入。**只做到日期，不含时间**：`market_db.get_memos` 的 today / tomorrow / week / planned 视图是拿 `due_date` 字符串直接与 `YYYY-MM-DD` 比较（`<= today`、`== tomorrow`、`<= week_end`），存成 `YYYY-MM-DDTHH:MM` 会让「今天 15:00」排在 `today` 之后而从今天/明天视图里消失；要支持时间需要新列或改后端比较，记入 P2。任务行继续用 `fmtDue` 显示（逾期红色 MM-DD / Today / Tomorrow / MM-DD），并把完整日期放在 `title` 上。顺手修掉 `fmtDue` 用 `toISOString()`（UTC）算「今天」的问题——芝加哥晚上 18:00 之后每个截止日都会错一天，现在用本地日期。
+- **对齐**：左栏与主区共用一套纵向节奏（顶距 20px、品牌/标题行 40px、下距 12px），新增行与任务行改为同一个 grid（`24px` 圆点列 / `minmax(0,1fr)` 文字列 / 尾部控件列，同一 `padding: 6px 10px`、同一 12px 列间距），标题行也内缩 10px。编辑行里 Bootstrap `.form-select` 的 `width:100%` 之前把文字输入挤到 29px，现在选框 `width:auto`、文字框 `flex: 1 1 200px`。手机（≤600px）：文字输入独占第一行，类型/优先级平分第二行，日期第三行，都对齐在文字输入下方；任务行的截止日期落到文字下一行，长标题不再被夹在圆点和操作按钮之间。堆叠布局下 rail 内边距改为 16px、行内缩归零，让芯片、标题、圆点都从同一条线起。
+- **测量**（`frontend/tests/memo-ui-check.mjs`，mock 接口，zh，`STRICT=1`）：1440 — 左栏品牌顶 199 = 标题行顶 199，第一个视图项顶 251 = 新增行顶 251（改前 239 vs 247.8）；标题 x / 加号 x / 勾选圈 x 均为 311（改前 301 / 301 / 311）；新增输入 x = 任务文字 x = 347（改前 339 vs 343）；编辑行文字框 615px（改前 29px），日期框 140px。390 — 芯片 x / 标题 x / 加号 x / 勾选圈 x 均为 35（改前 31 / 35 / 35 / 45）；新增输入 x = 任务文字 x = 71，宽 284px（改前 97px），日期框 284px；编辑行文字框 284px（改前 29px）；任务文字列 216px（改前 144px）。两个宽度下 document 与 `.hm-main` 均无横向溢出，编辑控件全部落在 `.hm-main` 内，控制台无错误。截图 `Doc/fix-shots/20261209/memo-ui-{before,after}-{390,1440}-{list,add,edit,empty}.png`（长文本、已完成、逾期/今天/明天、空状态、新增/编辑行已填日期）。
+- **验证**：前端 `npm test` 83 项通过、`npm run build` 通过。未改后端、未改 `release.json`。
+- **P2 记录**：截止时间（时分）需要后端新列或把视图比较改成按日期截断；新增行的 Enter 提交没有走 `isImeEnter` 门控（基线如此，中文拼音确认候选时可能误提交）；页面其余文案仍是写死英文；`.hm-task__meta:not(:has(.hm-task__due))` 在不支持 `:has()` 的旧浏览器上只多出 6px 行高。
+
 ## 2026-12-09 — 密码改为哈希存储、移除明文查看、数据库下载收紧到 horizon、SECRET_KEY 不再写死
 
 - **为什么**：`user` 表里的 `password` 一直是明文，`GET /api/auth/users/<username>/password` 还能让 horizon 把别人的明文读出来（AdminUsers 上有一个钥匙按钮，顺手复制到剪贴板）。只要数据库被导出一次，所有人的密码就全泄了——而整库 ZIP 下载 `GET /api/auth/download-db` 当时对**任何** admin 都开放。`app.py` 里的 `SECRET_KEY = 'horisation-secret-key-2024'` 是硬编码并进了 git，知道这串字符的人可以自己签一个 session cookie 冒充任何账号。四个问题互相放大，所以一次做掉。
