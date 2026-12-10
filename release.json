@@ -1,8 +1,8 @@
 {
-  "version": "1.0.39",
-  "display": "1.0.39",
-  "git_sha": "b0865f8",
-  "released_at": "2026-12-10T18:30:08Z",
-  "summary_zh": "键盘关闭后清掉聊天面板的固定定位并把页面滚回顶部，修掉输入框下方残留的 60px 背景带；再次打开键盘时不会误滚，桌面与平板不变。",
-  "summary_en": "On keyboard close, clear the pinned chat pane and scroll the page back to the top, removing the 60px background strip below the composer; re-opening the keyboard no longer triggers a stray scroll. Desktop and tablet unchanged."
+  "version": "1.0.40",
+  "display": "1.0.40",
+  "git_sha": "d565b20",
+  "released_at": "2026-12-10T19:47:45Z",
+  "summary_zh": "每日塔罗改成先扣牌：用户点击卡面或「翻开」后才显示牌名、正逆位和解读；当天翻开后保持，次日重新扣下。",
+  "summary_en": "The daily tarot card now starts face down and shows its name, orientation and reading only after a tap on the card or the Turn over button; the reveal is remembered for the day and resets tomorrow."
 }
