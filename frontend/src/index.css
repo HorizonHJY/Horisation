@@ -8041,3 +8041,18 @@ button.fr-chip:hover { filter: brightness(.96); }
   body:has(.fr-plus-wrap.is-open) .sidebar,
   body:has(.fr-plus-wrap.is-open) .sidebar-overlay { display: none; }
 }
+
+/* While the phone keyboard is open the pane is pinned to the visible
+   rectangle (set from visualViewport by Friends.jsx) and the document is
+   locked, so the page cannot pan the chat header off-screen. The 100dvh
+   rule above stays as the no-JS fallback. */
+@media (max-width: 1023.98px) {
+  body.kb-open { overflow: hidden; overscroll-behavior: none; }
+  body.kb-open .fr-shell.is-chat .fr-pane {
+    position: fixed; left: 0; right: 0;
+    top: var(--vv-top, 0px);
+    height: var(--vv-h, 100dvh);
+    z-index: 90;
+  }
+  body.kb-open .fr-ph { padding-top: env(safe-area-inset-top, 0px); }
+}
