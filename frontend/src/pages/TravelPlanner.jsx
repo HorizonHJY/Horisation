@@ -977,9 +977,9 @@ function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked,
         {open && (() => {
           const q = name.trim()
           const options = friends.filter(f => {
-            const dn = f.display_name || t('common.member')
-            if (participants.includes(dn) || participants.includes(f.username)) return false
-            return !q || dn.includes(q) || (f.username || '').includes(q)
+            const dedupKey = f.display_name || f.username   // unique per friend
+            if (participants.includes(dedupKey) || participants.includes(f.username)) return false
+            return !q || dedupKey.includes(q) || (f.username || '').includes(q)
           })
           return (
             <div className="tp-picker__panel" role="listbox" aria-label="好友">
