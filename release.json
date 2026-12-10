@@ -1,8 +1,8 @@
 {
-  "version": "1.0.36",
-  "display": "1.0.36",
-  "git_sha": "17a4482",
-  "released_at": "2026-12-10T16:37:51Z",
-  "summary_zh": "viewport 增加 interactive-widget=resizes-content：键盘弹起时缩小布局视口而不是把页面往上推，顶栏留在顶部；Safari 18+ 与 Android Chrome 生效，旧浏览器忽略。",
-  "summary_en": "Add interactive-widget=resizes-content to the viewport meta: the on-screen keyboard shrinks the layout viewport instead of panning the page, keeping the topbar in place. Works on Safari 18+ and Android Chrome; older browsers ignore it."
+  "version": "1.0.37",
+  "display": "1.0.37",
+  "git_sha": "c364856",
+  "released_at": "2026-12-10T16:51:37Z",
+  "summary_zh": "手机宽度下输入框聚焦时隐藏全局顶栏和侧边栏，聊天面板占满除刘海外的全高；+ 面板打开期间保持同一状态，桌面与平板横屏不变。",
+  "summary_en": "On phone widths the global topbar and sidebar hide while the composer is focused, letting the chat fill the screen below the notch; the attachment panel holds the same state. Desktop and tablet landscape unchanged."
 }
