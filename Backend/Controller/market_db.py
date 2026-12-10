@@ -15,7 +15,7 @@ import unicodedata
 from html import unescape
 from html.parser import HTMLParser
 from contextlib import contextmanager
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone, timedelta, date as _date_cls
 from typing import Optional, List
 
 from sqlalchemy import (
@@ -24,6 +24,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import declarative_base, sessionmaker, relationship
+
+from Backend.Service.recurrence import advance_due, parse_days
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DB_PATH  = os.path.join(BASE_DIR, '_data', 'market.db')
@@ -242,6 +244,23 @@ class Category(Base):
     icon     = Column(String(50),  nullable=False, default='fa-tag')
 
 
+# Fixed memo types (slug -> Font Awesome icon). The slug is what the `type`
+# column stores; labels live in the frontend dictionary. `todo` was folded
+# into `general` by _migrate_memo_repeat, so it is not in this list.
+MEMO_TYPES = {
+    'general':  'fa-circle',
+    'study':    'fa-book',
+    'fitness':  'fa-dumbbell',
+    'work':     'fa-briefcase',
+    'errand':   'fa-shopping-bag',
+    'bill':     'fa-file-invoice-dollar',
+    'health':   'fa-heartbeat',
+    'social':   'fa-user-friends',
+    'idea':     'fa-lightbulb',
+    'reminder': 'fa-bell',
+}
+
+
 class Memo(Base):
     """A memo is a task. The name stayed for backward compatibility with
     existing callers and the stored table; the data model is task-shaped.
@@ -267,6 +286,14 @@ class Memo(Base):
     # on every read.
     list_id      = Column(String(36), nullable=True, index=True)
     list_name    = Column(String(120), nullable=True)
+    # Repeat (Apple-Calendar style). kind: none | days | weekdays.
+    # interval: every N days (days) or every N weeks (weekdays).
+    # days: ISO weekdays as a sorted comma string ('1,3,5'), weekdays only.
+    # Completing a repeating memo marks this row done and inserts the next
+    # occurrence (see complete_memo / Backend/Service/recurrence.py).
+    repeat_kind     = Column(String(10), nullable=False, default='none', server_default='none')
+    repeat_interval = Column(Integer, nullable=False, default=1, server_default='1')
+    repeat_days     = Column(String(13), nullable=True)
     completed_at = Column(DateTime, nullable=True)
     created_at   = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     updated_at   = Column(DateTime, nullable=False,
@@ -314,6 +341,7 @@ def init_db():
     Base.metadata.create_all(engine)
     _migrate_columns()
     _migrate_memo_due_time()
+    _migrate_memo_repeat()
     _migrate_group_columns()
     _migrate_sublets_housing()
     _migrate_from_json()
@@ -484,6 +512,37 @@ def _migrate_memo_due_time():
             existing = {c['name'] for c in inspect(conn).get_columns('memos')}
         if existing and 'due_time' not in existing:
             conn.execute(text('ALTER TABLE memos ADD COLUMN due_time VARCHAR(5)'))
+        conn.commit()
+
+
+_MEMO_REPEAT_COLUMNS = (
+    ('repeat_kind',     "VARCHAR(10) NOT NULL DEFAULT 'none'"),
+    ('repeat_interval', 'INTEGER NOT NULL DEFAULT 1'),
+    ('repeat_days',     'VARCHAR(13)'),
+)
+
+
+def _migrate_memo_repeat():
+    """Add the memos.repeat_* columns and fold the retired `todo` type into
+    `general`.
+
+    Idempotent: each ALTER TABLE runs only when its column is missing (PRAGMA
+    table_info on SQLite, the inspector elsewhere); the UPDATE matches zero
+    rows on every run after the first. A fresh database already has the
+    columns via create_all and no `todo` rows, so the whole thing is a no-op.
+    """
+    with engine.connect() as conn:
+        if conn.dialect.name == 'sqlite':
+            conn.exec_driver_sql('BEGIN IMMEDIATE')
+            rows = conn.exec_driver_sql('PRAGMA table_info(memos)').fetchall()
+            existing = {r[1] for r in rows}
+        else:
+            existing = {c['name'] for c in inspect(conn).get_columns('memos')}
+        if existing:
+            for name, ddl in _MEMO_REPEAT_COLUMNS:
+                if name not in existing:
+                    conn.execute(text(f'ALTER TABLE memos ADD COLUMN {name} {ddl}'))
+            conn.execute(text("UPDATE memos SET type = 'general' WHERE type = 'todo'"))
         conn.commit()
 
 
@@ -1864,6 +1923,9 @@ def _memo_to_dict(memo: Memo) -> dict:
         'due_time':     memo.due_time,
         'list_id':      memo.list_id,
         'list_name':    memo.list_name,
+        'repeat_kind':     memo.repeat_kind or 'none',
+        'repeat_interval': memo.repeat_interval or 1,
+        'repeat_days':     parse_days(memo.repeat_days) if memo.repeat_kind == 'weekdays' else None,
         'completed_at': memo.completed_at.isoformat() if memo.completed_at else None,
         'created_at':   memo.created_at.isoformat(),
         'updated_at':   memo.updated_at.isoformat(),
@@ -1878,8 +1940,12 @@ def get_memos(username: str, status: str = None, memo_type: str = None,
     view: one of {today, tomorrow, week, planned, inbox} — overrides the
           loose status/priority filters with a calendar-based cut.
     list_id: restrict to memos in that user list (null = "inbox").
+
+    "Today" is the America/Chicago calendar date, matching the frontend's
+    local-date labels; the server runs on UTC, where the day flips at 18:00
+    or 19:00 Chicago time.
     """
-    from datetime import date as _date, timedelta as _td
+    from datetime import timedelta as _td
     with Session() as s:
         q = s.query(Memo).filter_by(username=username)
         if status:
@@ -1894,9 +1960,10 @@ def get_memos(username: str, status: str = None, memo_type: str = None,
             else:
                 q = q.filter(Memo.list_id == list_id)
         if view:
-            today = _date.today().isoformat()
-            tomorrow = (_date.today() + _td(days=1)).isoformat()
-            week_end = (_date.today() + _td(days=7)).isoformat()
+            ct_today = _chicago_today()
+            today = ct_today.isoformat()
+            tomorrow = (ct_today + _td(days=1)).isoformat()
+            week_end = (ct_today + _td(days=7)).isoformat()
             if view == 'today':
                 q = q.filter(Memo.due_date <= today, Memo.status != 'completed')
             elif view == 'tomorrow':
@@ -1921,8 +1988,10 @@ def get_memos(username: str, status: str = None, memo_type: str = None,
 def create_memo(username: str, content: str, memo_type: str = 'general',
                 priority: str = 'normal', tags: list = None,
                 due_date: str = None, list_id: str = None,
-                due_time: str = None) -> str:
-    """Insert a memo row and return its id."""
+                due_time: str = None, repeat_kind: str = 'none',
+                repeat_interval: int = 1, repeat_days: str = None) -> str:
+    """Insert a memo row and return its id. Repeat fields arrive already
+    validated and normalised (Backend.Service.recurrence.normalize_repeat)."""
     list_name = None
     if list_id:
         with Session() as s:
@@ -1942,6 +2011,9 @@ def create_memo(username: str, content: str, memo_type: str = 'general',
         due_time=due_time,
         list_id=list_id,
         list_name=list_name,
+        repeat_kind=repeat_kind or 'none',
+        repeat_interval=repeat_interval or 1,
+        repeat_days=repeat_days,
     )
     with Session() as s:
         s.add(memo)
@@ -1956,7 +2028,8 @@ def get_memo_by_id(memo_id: str, username: str) -> Optional[dict]:
 
 
 def update_memo(memo_id: str, username: str, **fields) -> bool:
-    allowed = {'content', 'priority', 'tags', 'due_date', 'due_time', 'status', 'list_id'}
+    allowed = {'content', 'type', 'priority', 'tags', 'due_date', 'due_time', 'status', 'list_id',
+               'repeat_kind', 'repeat_interval', 'repeat_days'}
     with Session() as s:
         row = s.query(Memo).filter_by(id=memo_id, username=username).first()
         if not row:
@@ -2045,16 +2118,62 @@ def delete_memo_list(list_id: str, username: str) -> bool:
         return True
 
 
-def complete_memo(memo_id: str, username: str) -> bool:
+def complete_memo(memo_id: str, username: str) -> tuple:
+    """Mark a memo completed. Returns (found, next_memo_dict_or_None).
+
+    A repeating memo that is still active also gets its next occurrence
+    inserted in the same transaction: the completed row stays as history and
+    a fresh row copies everything but the due date, which advances by the
+    rule (always >= Chicago today). The status flip is a conditional UPDATE
+    (... WHERE status != 'completed'); the successor is inserted only when
+    that matched one row, so two concurrent or repeated completes of the same
+    memo produce exactly one successor.
+    """
     with Session() as s:
         row = s.query(Memo).filter_by(id=memo_id, username=username).first()
         if not row:
-            return False
-        row.status       = 'completed'
-        row.completed_at = datetime.now(timezone.utc)
-        row.updated_at   = datetime.now(timezone.utc)
+            return False, None
+        if row.status == 'completed':
+            return True, None
+        now = datetime.now(timezone.utc)
+        flipped = (s.query(Memo)
+                    .filter(Memo.id == memo_id, Memo.username == username, Memo.status != 'completed')
+                    .update({'status': 'completed', 'completed_at': now, 'updated_at': now},
+                            synchronize_session=False))
+        if flipped != 1:
+            # Someone else completed it between our read and the update.
+            s.commit()
+            return True, None
+        nxt = None
+        if row.repeat_kind in ('days', 'weekdays') and row.due_date:
+            try:
+                due = _date_cls.fromisoformat(str(row.due_date)[:10])
+            except ValueError:
+                due = None
+            if due is not None:
+                next_due = advance_due(due, row.repeat_kind, row.repeat_interval or 1,
+                                       parse_days(row.repeat_days) or [], _chicago_today())
+                nxt = Memo(
+                    id=str(uuid.uuid4()),
+                    username=row.username,
+                    content=row.content,
+                    type=row.type,
+                    priority=row.priority,
+                    status='active',
+                    tags=row.tags,
+                    due_date=next_due.isoformat(),
+                    due_time=row.due_time,
+                    list_id=row.list_id,
+                    list_name=row.list_name,
+                    repeat_kind=row.repeat_kind,
+                    repeat_interval=row.repeat_interval,
+                    repeat_days=row.repeat_days,
+                    created_at=now,
+                    updated_at=now,
+                )
+                s.add(nxt)
         s.commit()
-        return True
+        return True, (_memo_to_dict(nxt) if nxt is not None else None)
 
 
 def delete_memo(memo_id: str, username: str) -> bool:
@@ -2741,6 +2860,16 @@ def listing_status(listing_id: str) -> Optional[str]:
 
 # America/Chicago timezone helper (uses zoneinfo — Python 3.9+ built-in)
 _CT_TZ = zoneinfo.ZoneInfo('America/Chicago')
+
+
+def _utc_now() -> datetime:
+    """Current UTC time; a seam so tests can pin the clock."""
+    return datetime.now(timezone.utc)
+
+
+def _chicago_today():
+    """Today's calendar date in America/Chicago (what the memo views call today)."""
+    return _utc_now().astimezone(_CT_TZ).date()
 
 def _fmt_ct(dt: datetime) -> str:
     """Return an ISO-8601 str with America/Chicago offset.

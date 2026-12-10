@@ -1,13 +1,15 @@
-// Memo (备忘录) page layout check — 390 + 1440, zh, mocked API.
-// Measures how the left rail, the heading, the add row and the task rows line
-// up, that the add/edit rows carry due-date + due-time controls, that a memo
-// with due_time shows "MM-DD HH:MM" in its row, and that nothing overflows
-// the page at either width. Writes screenshots for the list (long
-// text + completed + overdue/today/tomorrow due), the edit row, and the empty
-// state. PREFIX names the files (memo-ui-before-* / memo-ui-after-*).
+// Memo (备忘录) page layout check — 390 + 1440, zh + en, mocked API.
+// Covers the v2 release: due chip (visible label, today/tomorrow/clear
+// shortcuts), repeat chip + summary, priority colour on the check ring plus
+// High / Low chips (three distinct colours, text contrast >= 4.5:1 in light
+// and dark), type chip (icon-only at 390, icon + text at 1440, title set),
+// type filter (request carries type=), date sections in Inbox but not in
+// Today, the ConfirmDialog on delete, no Refresh button, Enter / Esc in the
+// edit row, and that nothing overflows the page at either width. STRICT=1
+// also fails on the alignment checks (rail / heading / add row / task rows).
 //
 // Env: PLAYWRIGHT_MODULE, CHROME_PATH, TEST_URL (default :5195), SHOT_DIR,
-//      PREFIX (default memo-ui), STRICT=1 to fail on the alignment checks
+//      PREFIX (default memo-v2), STRICT=1
 //   npx vite --host 127.0.0.1 --port 5195
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -16,11 +18,12 @@ import { fileURLToPath } from 'node:url'
 const PW = process.env.PLAYWRIGHT_MODULE
 const EXE = process.env.CHROME_PATH
 if (!PW || !EXE) { console.error('Set PLAYWRIGHT_MODULE and CHROME_PATH'); process.exit(2) }
-const { chromium } = await import(PW)
+const pwMod = await import(PW)
+const chromium = pwMod.chromium ?? pwMod.default?.chromium
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const BASE = process.env.TEST_URL || 'http://127.0.0.1:5195'
 const OUT = process.env.SHOT_DIR || path.resolve(HERE, '../../Doc/fix-shots/20261210')
-const PREFIX = process.env.PREFIX || 'memo-ui'
+const PREFIX = process.env.PREFIX || 'memo-v2'
 const STRICT = process.env.STRICT === '1'
 await fs.mkdir(OUT, { recursive: true })
 
@@ -29,30 +32,44 @@ const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(
 const shift = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return localISO(d) }
 const ts = new Date().toISOString()
 const memo = (id, content, extra = {}) => ({
-  id, content, type: 'todo', priority: 'normal', status: 'active', tags: [], due_date: null, due_time: null,
-  list_id: null, list_name: null, completed_at: null, created_at: ts, updated_at: ts, ...extra,
+  id, content, type: 'general', priority: 'normal', status: 'active', tags: [], due_date: null, due_time: null,
+  list_id: null, list_name: null, repeat_kind: 'none', repeat_interval: 1, repeat_days: null,
+  completed_at: null, created_at: ts, updated_at: ts, ...extra,
 })
+// Sections expected in Inbox: overdue (m1), today (m2, m6), tomorrow (m3), later (m7), no date (m4, m5).
 const MEMOS = [
-  memo('m1', '交房租', { due_date: shift(-2), due_time: '09:00', priority: 'high' }),
-  memo('m2', '给妈妈打电话', { due_date: shift(0), due_time: '15:30', type: 'reminder' }),
-  memo('m3', '去 Schnucks 买牛奶、鸡蛋、面包、香蕉、酸奶、咖啡豆，顺便看看有没有打折的洗衣液和厨房纸巾，再帮室友带一瓶酱油', { due_date: shift(1), due_time: '18:45' }),
+  memo('m1', '交房租', { due_date: shift(-2), due_time: '09:00', priority: 'high', type: 'bill' }),
+  memo('m2', '健身 45 分钟', { due_date: shift(0), type: 'fitness', repeat_kind: 'weekdays', repeat_interval: 1, repeat_days: [1, 3, 5] }),
+  memo('m3', '去 Schnucks 买牛奶、鸡蛋、面包、香蕉、酸奶、咖啡豆，顺便看看有没有打折的洗衣液和厨房纸巾，再帮室友带一瓶酱油', { due_date: shift(1), due_time: '18:45', type: 'errand', priority: 'low' }),
   memo('m4', 'Read the Vite 6 migration guide and note anything that touches the dev proxy or the build output path', { type: 'idea' }),
-  memo('m5', '续签 lease', { due_date: shift(-5), status: 'completed', completed_at: ts }),
+  memo('m5', '续签 lease', { type: 'work', status: 'completed', completed_at: ts }),
+  memo('m6', '浇花', { due_date: shift(0), type: 'reminder', repeat_kind: 'days', repeat_interval: 2 }),
+  memo('m7', '复习 Flask 蓝图', { due_date: shift(20), type: 'study' }),
 ]
 const LISTS = [{ id: 'l1', name: 'Apartment', color: '#d97706', sort_order: 0, created_at: ts }]
+const TEXT = {
+  zh: { due: '截止', today: '今天', weekly: '每周一、周三、周五', every2: '每 2 天', completed: '已完成', inbox: '收件箱', high: '高', low: '低', typeStudy: '学习', filterAll: '全部类型' },
+  en: { due: 'Due', today: 'Today', weekly: 'Weekly: Mon, Wed, Fri', every2: 'Every 2 days', completed: 'Completed', inbox: 'Inbox', high: 'High', low: 'Low', typeStudy: 'Study', filterAll: 'All types' },
+}
 
-async function mock(context) {
+async function mock(context, lang) {
   const json = (body) => (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   await context.route('**/api/**', json({ ok: true }))
-  await context.route('**/api/auth/check-session', json({ ok: true, logged_in: true, local_dev: false, user: USER }))
+  // The server-side language wins over localStorage, so the mocked user carries the run's language.
+  await context.route('**/api/auth/check-session', json({ ok: true, logged_in: true, local_dev: false, user: { ...USER, lang } }))
   await context.route('**/api/friends/notifications', json({ ok: true, unread: { total: 0, by_friend: {} }, friend_requests: [], contact_requests: [] }))
-  await context.route('**/api/memos/statistics', json({ ok: true, statistics: { status_stats: { active: 4, completed: 1 } } }))
   await context.route('**/api/memos/lists', json({ ok: true, lists: LISTS }))
   await context.route('**/api/memos/?**', (r) => {
     if (r.request().method() !== 'GET') return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, memo_id: 'new' }) })
-    const empty = r.request().url().includes('view=completed')
-    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, memos: empty ? [] : MEMOS, total_count: empty ? 0 : MEMOS.length }) })
+    const url = r.request().url()
+    let rows = MEMOS
+    if (url.includes('view=completed')) rows = []
+    else if (url.includes('view=today')) rows = MEMOS.filter(m => m.due_date && m.due_date <= shift(0) && m.status !== 'completed')
+    if (/[?&]type=/.test(url)) { const ty = new URL(url).searchParams.get('type'); rows = rows.filter(m => m.type === ty) }
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, memos: rows, total_count: rows.length }) })
   })
+  // Registered last so it beats the generic memos route above ('?**' also matches 'm6/complete').
+  await context.route('**/api/memos/m*/complete', json({ ok: true, next_memo: { ...MEMOS[5], id: 'next', due_date: shift(2) } }))
 }
 
 const browser = await chromium.launch({ headless: true, executablePath: EXE })
@@ -60,73 +77,108 @@ const failures = []
 const report = []
 const near = (a, b, tol = 1.5) => Math.abs(a - b) <= tol
 
-for (const width of [390, 1440]) {
-  const tag = `zh@${width}`
+// Contrast helpers run in the page: text colour vs the first opaque ancestor background.
+const CONTRAST_FN = `
+  const parse = (c) => { const m = c.match(/[\\d.]+/g).map(Number); return { r: m[0], g: m[1], b: m[2], a: m.length > 3 ? m[3] : 1 } }
+  const lum = ({ r, g, b }) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+  const blend = (fg, bg) => ({ r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a), a: 1 })
+  const bgOf = (el) => { let bg = { r: 255, g: 255, b: 255, a: 1 }; const chain = []; for (let n = el; n; n = n.parentElement) chain.push(n); for (const n of chain.reverse()) { const c = parse(getComputedStyle(n).backgroundColor); if (c.a > 0) bg = blend(c, bg) } return bg }
+  const ratio = (el) => { const fg = parse(getComputedStyle(el).color); const bg = bgOf(el); const c = blend(fg, bg); const [l1, l2] = [lum(c), lum(bg)].sort((a, b) => b - a); return +((l1 + 0.05) / (l2 + 0.05)).toFixed(2) }
+`
+
+async function run({ lang, width, theme }) {
+  const tag = `${lang}/${theme}@${width}`
+  const T = TEXT[lang]
   const check = (cond, msg) => { if (!cond) failures.push(`${tag}: ${msg}`) }
   const soft = (cond, msg) => { if (!cond) (STRICT ? failures : report).push(STRICT ? `${tag}: ${msg}` : { tag, align: msg }) }
   const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, hasTouch: width === 390 })
-  await mock(context)
+  await mock(context, lang)
   const page = await context.newPage()
   const errors = []
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
   page.on('pageerror', e => errors.push(String(e)))
-  await page.addInitScript(() => {
-    localStorage.setItem('archbay.lang', 'zh')
-    localStorage.setItem('theme', 'light')
+  await page.addInitScript(({ lang, theme }) => {
+    localStorage.setItem('archbay.lang', lang)
+    localStorage.setItem('theme', theme)
     localStorage.setItem('archbay.nav', 'closed')
-  })
+  }, { lang, theme })
   await page.goto(`${BASE}/hormemo`, { waitUntil: 'networkidle' })
   await page.waitForSelector('.hm-task', { timeout: 10_000 })
   await page.waitForTimeout(300)
 
-  const measure = () => page.evaluate(() => {
+  const measure = () => page.evaluate((CONTRAST_FN) => {
+    // Module code is strict, so declarations inside eval() stay local; build the helper instead.
+    const { ratio } = new Function(CONTRAST_FN + '; return { ratio }')()
     const box = (sel, root = document) => { const el = root.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { x: +r.left.toFixed(1), y: +(r.top + window.scrollY).toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1), r: +r.right.toFixed(1) } }
     const main = document.querySelector('.hm-main')
     const mr = main.getBoundingClientRect()
     const tasks = [...document.querySelectorAll('.hm-task')]
     const overflowing = [...document.querySelectorAll('.hm-main *')].filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.right > mr.right + 0.5 || r.left < mr.left - 0.5) }).map(el => el.className.toString().split(' ')[0]).slice(0, 8)
+    const ring = (sel) => getComputedStyle(document.querySelector(sel)).borderColor
+    const prioHigh = document.querySelector('.hm-task__prio--high'), prioLow = document.querySelector('.hm-task__prio--low')
+    const typeText = document.querySelector('.hm-task__type .hm-task__type-text')
     return {
+      theme: document.documentElement.getAttribute('data-theme'),
       title: document.title,
       railTitle: document.querySelector('.hm-rail__title')?.textContent ?? null,
-      railAria: document.querySelector('.hm-rail')?.getAttribute('aria-label') ?? null,
-      shellCols: getComputedStyle(document.querySelector('.hm-shell')).gridTemplateColumns,
+      refreshBtn: !!document.querySelector('.hm-rail__refresh'),
       rail: box('.hm-rail'), railBrand: box('.hm-rail__brand'), navFirst: box('.hm-nav__item'),
       main: { x: +mr.left.toFixed(1), r: +mr.right.toFixed(1) },
       head: box('.hm-head'), headTitle: box('.hm-head__title'),
       add: box('.hm-add'), addCircle: box('.hm-add__circle'), addInput: box('.hm-add__input'),
-      addDue: box('.hm-add input[type="date"]'), addTime: box('.hm-add input[type="time"]'), addSel: box('.hm-add select'),
+      dueChip: box('.hm-add .hm-due-chip'), dueChipText: document.querySelector('.hm-add .hm-due-chip')?.textContent.trim() ?? null,
+      repeatChip: box('.hm-add .hm-repeat-chip'), repeatChipText: document.querySelector('.hm-add .hm-repeat-chip')?.textContent.trim() ?? null,
+      addTime: box('.hm-add input[type="time"]'),
+      typeOptions: [...document.querySelectorAll('.hm-add__type option')].map(o => o.value),
+      filterOptions: [...document.querySelectorAll('.hm-type-filter option')].map(o => o.textContent),
       task: box('.hm-task'), check: box('.hm-task__check'), content: box('.hm-task__content'),
-      due: box('.hm-task__due'), dueTexts: [...document.querySelectorAll('.hm-task__due')].map(e => e.textContent.trim()),
-      dueTitles: [...document.querySelectorAll('.hm-task__due')].map(e => e.getAttribute('title')),
-      addLabels: [...document.querySelectorAll('.hm-add input[type="date"], .hm-add input[type="time"]')].map(e => e.getAttribute('aria-label')),
-      doneRow: box('.hm-task.is-done'), taskCount: tasks.length,
+      dueTexts: [...document.querySelectorAll('.hm-task__due')].map(e => e.textContent.trim()),
+      groups: [...document.querySelectorAll('.hm-group-h')].map(e => e.textContent.trim()),
+      groupCounts: [...document.querySelectorAll('.hm-group')].map(g => g.querySelectorAll('.hm-task').length),
+      repeatTitles: [...document.querySelectorAll('.hm-task__repeat')].map(e => e.getAttribute('title')),
+      rings: { high: ring('.hm-task--high .hm-task__check'), normal: ring('.hm-task--normal .hm-task__check'), low: ring('.hm-task--low .hm-task__check') },
+      prioChips: { high: prioHigh?.textContent.trim(), low: prioLow?.textContent.trim(), highContrast: prioHigh ? ratio(prioHigh) : null, lowContrast: prioLow ? ratio(prioLow) : null },
+      typeTitles: [...document.querySelectorAll('.hm-task__type')].map(e => e.getAttribute('title')),
+      typeTextVisible: typeText ? getComputedStyle(typeText).display !== 'none' : null,
+      typeChipW: box('.hm-task__type')?.w,
+      taskCount: tasks.length,
       docScrollW: document.documentElement.scrollWidth, docClientW: document.documentElement.clientWidth,
       mainScrollW: main.scrollWidth, mainClientW: main.clientWidth,
       overflowing,
     }
-  })
+  }, CONTRAST_FN)
 
   const m = await measure()
+  check(m.theme === theme, `data-theme is ${m.theme}`)
   check(m.docScrollW <= m.docClientW, `page overflows: ${m.docScrollW} > ${m.docClientW}`)
   check(m.mainScrollW <= m.mainClientW, `.hm-main overflows: ${m.mainScrollW} > ${m.mainClientW}`)
   check(m.overflowing.length === 0, `elements outside .hm-main: ${m.overflowing.join(', ')}`)
-  check(m.taskCount === 5, `expected 5 tasks, got ${m.taskCount}`)
-  // Rename + due control + alignment (soft unless STRICT so the baseline run still reports).
-  soft(m.railTitle === '备忘录', `rail brand is "${m.railTitle}"`)
-  soft(/^备忘录/.test(m.title), `document.title is "${m.title}"`)
-  soft(!!m.addDue, 'add row has no due-date input')
-  soft(m.addDue && m.addDue.w >= 120, `add due input is ${m.addDue?.w}px wide`)
-  check(!!m.addTime, 'add row has no due-time input')
+  check(m.taskCount === MEMOS.length, `expected ${MEMOS.length} tasks, got ${m.taskCount}`)
+  check(!m.refreshBtn, 'rail still has the Refresh button')
+  // Due chip visible with its label when unset; repeat chip beside it; time input still there.
+  check(m.dueChip && m.dueChip.w >= 60 && m.dueChip.h >= 36, `due chip box ${JSON.stringify(m.dueChip)}`)
+  check(m.dueChipText === T.due, `due chip says "${m.dueChipText}"`)
+  check(m.repeatChip && m.repeatChip.h >= 36, `repeat chip box ${JSON.stringify(m.repeatChip)}`)
   check(m.addTime && m.addTime.w >= 90, `add time input is ${m.addTime?.w}px wide`)
-  check(m.addTime && m.addTime.h >= 36, `add time input is ${m.addTime?.h}px tall`)
-  check(m.addDue && m.addTime && near(m.addDue.y, m.addTime.y), `date y ${m.addDue?.y} vs time y ${m.addTime?.y}`)
-  check(m.addLabels[1] === '截止时间', `time aria-label is "${m.addLabels[1]}"`)
-  // Row label: overdue "MM-DD 09:00", today "Today 15:30", tomorrow "Tomorrow 18:45"; title carries the full value.
-  check(/ 09:00$/.test(m.dueTexts[0]), `overdue row label is "${m.dueTexts[0]}"`)
-  check(m.dueTexts[1] === 'Today 15:30', `today row label is "${m.dueTexts[1]}"`)
-  check(m.dueTexts[2] === 'Tomorrow 18:45', `tomorrow row label is "${m.dueTexts[2]}"`)
-  check(m.dueTitles[1] === `${shift(0)} 15:30`, `today row title is "${m.dueTitles[1]}"`)
-  check(/^\d{4}-\d{2}-\d{2}$/.test(m.dueTitles[3] || ''), `untimed row title is "${m.dueTitles[3]}"`)
+  check(near(m.dueChip.y, m.addTime.y), `due chip y ${m.dueChip.y} vs time y ${m.addTime.y}`)
+  check(m.typeOptions.length === 10 && m.typeOptions[0] === 'general' && m.typeOptions.includes('study') && m.typeOptions.includes('bill'), `type options ${m.typeOptions.join(',')}`)
+  check(m.filterOptions[0] === T.filterAll && m.filterOptions.length === 11, `filter options ${m.filterOptions.slice(0, 3).join('|')} (${m.filterOptions.length})`)
+  // Inbox sections: overdue / today / tomorrow / later / no date (no "week" bucket in the mock).
+  check(m.groups.length === 5, `inbox sections: ${m.groups.join(' | ')}`)
+  check(JSON.stringify(m.groupCounts) === JSON.stringify([1, 2, 1, 1, 2]), `section sizes ${JSON.stringify(m.groupCounts)}`)
+  // Repeat summaries on the rows (title of the repeat icon).
+  check(m.repeatTitles.includes(T.weekly), `weekday summary missing: ${m.repeatTitles.join(' | ')}`)
+  check(m.repeatTitles.includes(T.every2), `every-2-days summary missing: ${m.repeatTitles.join(' | ')}`)
+  check(m.repeatChipText.length > 0, 'repeat chip has no text')
+  // Priority: three distinct ring colours; High / Low chips readable.
+  check(new Set(Object.values(m.rings)).size === 3, `ring colours not distinct: ${JSON.stringify(m.rings)}`)
+  check(m.prioChips.high === T.high && m.prioChips.low === T.low, `priority chips ${JSON.stringify(m.prioChips)}`)
+  check(m.prioChips.highContrast >= 4.5, `High chip contrast ${m.prioChips.highContrast}`)
+  check(m.prioChips.lowContrast >= 4.5, `Low chip contrast ${m.prioChips.lowContrast}`)
+  // Type chip: title always; text hidden at 390, visible at 1440.
+  check(m.typeTitles.every(Boolean), 'a type chip has no title')
+  check(m.typeTextVisible === (width === 1440), `type text visible=${m.typeTextVisible} at ${width}`)
+  // Alignment (soft unless STRICT).
   soft(m.addInput.w >= 160, `add text input is ${m.addInput.w}px wide`)
   soft(near(m.addInput.x, m.content.x), `add input x ${m.addInput.x} vs task content x ${m.content.x}`)
   soft(near(m.addCircle.x, m.check.x), `add circle x ${m.addCircle.x} vs check x ${m.check.x}`)
@@ -137,97 +189,134 @@ for (const width of [390, 1440]) {
   } else {
     soft(near(m.navFirst.x, m.headTitle.x), `first chip x ${m.navFirst.x} vs heading x ${m.headTitle.x}`)
   }
-  await page.screenshot({ path: path.join(OUT, `${PREFIX}-${width}-list.png`), fullPage: true })
+  await page.screenshot({ path: path.join(OUT, `${PREFIX}-${lang}-${theme}-${width}-list.png`), fullPage: true })
 
-  // Add row: type text + set a due date, screenshot the filled controls.
+  if (theme === 'dark') { report.push({ tag, ...m, errors }); check(errors.length === 0, `console errors: ${errors.join(' | ')}`); await context.close(); return }
+
+  // Due chip: open the popover, pick Today; the chip relabels and the POST carries today's date.
+  await page.click('.hm-add .hm-due-chip')
+  await page.waitForSelector('.hm-add .hm-pop', { timeout: 3_000 })
+  const popInside = await page.evaluate(() => { const p = document.querySelector('.hm-pop').getBoundingClientRect(); return p.left >= 0 && p.right <= document.documentElement.clientWidth })
+  check(popInside, 'due popover leaves the viewport')
+  const popBtns = await page.$$eval('.hm-pop__btn', els => els.map(e => e.textContent.trim()))
+  check(popBtns.length === 3, `popover shortcuts: ${popBtns.join(',')}`)
+  await page.screenshot({ path: path.join(OUT, `${PREFIX}-${lang}-${theme}-${width}-due.png`), fullPage: false })
+  await page.click('.hm-pop__btn:nth-child(1)')
+  await page.waitForSelector('.hm-add .hm-pop', { state: 'detached', timeout: 3_000 })
+  const chipAfter = await page.$eval('.hm-add .hm-due-chip', e => e.textContent.trim())
+  check(chipAfter === T.today, `due chip after Today says "${chipAfter}"`)
   await page.fill('.hm-add__input', '明天下午三点交电费')
-  if (m.addDue) await page.fill('.hm-add input[type="date"]', shift(1))
   await page.fill('.hm-add input[type="time"]', '15:00')
-  // The POST carries due_time only when set; capture the body the page sends.
   const posted = page.waitForRequest(r => r.method() === 'POST' && /\/api\/memos\/?(\?|$)/.test(r.url()))
   const reloadA = page.waitForResponse(r => r.request().method() === 'GET' && /\/api\/memos\/\?/.test(r.url()))
-  await page.click('.hm-add__circle')
+  await page.focus('.hm-add__input')
+  await page.keyboard.press('Enter')   // Enter in the add input submits
   const body = (await posted).postDataJSON()
-  check(body.due_date === shift(1) && body.due_time === '15:00', `POST body ${JSON.stringify(body)}`)
-  // createMemo resets the form after the POST resolves; wait for that reset
-  // (the list reload follows it) before typing again, or the reset eats the text.
+  check(body.due_date === shift(0) && body.due_time === '15:00' && body.repeat_kind === 'none' && body.type === 'general', `POST body ${JSON.stringify(body)}`)
   await reloadA
   await page.waitForFunction(() => document.querySelector('.hm-add__input')?.value === '')
-  await page.fill('.hm-add__input', '明天下午三点交电费')
-  await page.fill('.hm-add input[type="date"]', shift(1))
-  await page.fill('.hm-add input[type="time"]', '15:00')
-  await page.screenshot({ path: path.join(OUT, `${PREFIX}-${width}-add.png`), fullPage: false })
-  // Clearing both and posting again: neither key is present.
-  await page.fill('.hm-add input[type="date"]', '')
-  await page.fill('.hm-add input[type="time"]', '')
+  const focused = await page.evaluate(() => document.activeElement?.className)
+  check(/hm-add__input/.test(focused || ''), `focus after add is on "${focused}"`)
+
+  // Repeat chip opens the modal; weekly + Mon/Wed/Fri; summary shows on the chip and the next POST carries it.
+  await page.click('.hm-add .hm-repeat-chip')
+  await page.waitForSelector('.hm-repeat-modal', { timeout: 3_000 })
+  const dayBtns = await page.$$eval('.hm-repeat__day', els => els.length)
+  check(dayBtns === 0, 'weekday toggles shown before Weekly is picked')
+  await page.click('.hm-repeat__opt:nth-child(4)')
+  await page.waitForSelector('.hm-repeat__day', { timeout: 3_000 })
+  const preTicked = await page.$$eval('.hm-repeat__day.is-on', els => els.length)
+  check(preTicked === 1, `weekday pre-ticked count ${preTicked}`)
+  for (const d of [1, 3, 5]) { const on = await page.$eval(`.hm-repeat__day:nth-child(${d})`, e => e.classList.contains('is-on')); if (!on) await page.click(`.hm-repeat__day:nth-child(${d})`) }
+  await page.screenshot({ path: path.join(OUT, `${PREFIX}-${lang}-${theme}-${width}-repeat.png`), fullPage: false })
+  await page.click('.hm-repeat-modal .btn-primary')
+  await page.waitForSelector('.hm-repeat-modal', { state: 'detached', timeout: 3_000 })
+  const repeatChipText = await page.$eval('.hm-add .hm-repeat-chip', e => e.textContent.trim())
+  check(repeatChipText.includes(lang === 'zh' ? '周一' : 'Mon'), `repeat chip after save: "${repeatChipText}"`)
+  await page.fill('.hm-add__input', '每周三次')
   const posted2 = page.waitForRequest(r => r.method() === 'POST' && /\/api\/memos\/?(\?|$)/.test(r.url()))
-  const reloadB = page.waitForResponse(r => r.request().method() === 'GET' && /\/api\/memos\/\?/.test(r.url()))
   await page.click('.hm-add__circle')
   const body2 = (await posted2).postDataJSON()
-  check(!('due_date' in body2) && !('due_time' in body2), `POST body without due ${JSON.stringify(body2)}`)
-  await reloadB
+  check(body2.repeat_kind === 'weekdays' && Array.isArray(body2.repeat_days) && body2.repeat_days.includes(1) && body2.repeat_days.includes(3) && body2.repeat_days.includes(5) && body2.due_date, `POST body with repeat ${JSON.stringify(body2)}`)
+  await page.waitForFunction(() => document.querySelector('.hm-add__input')?.value === '')
   await page.waitForSelector('.hm-task', { timeout: 10_000 })
-  await page.waitForTimeout(300)
 
-  // Edit row on the long task.
-  await page.click('.hm-task:nth-child(3) .hm-task__act[aria-label]')
+  // Type filter: picking a type sends type= and the heading shows Clear.
+  const filtered = page.waitForRequest(r => r.method() === 'GET' && /\/api\/memos\/\?.*type=study/.test(r.url()))
+  await page.selectOption('.hm-type-filter', 'study')
+  await filtered
+  await page.waitForSelector('.hm-head__clear', { timeout: 3_000 })
+  await page.waitForFunction(() => document.querySelectorAll('.hm-task').length === 1)
+  await page.click('.hm-head__clear')
+  await page.waitForFunction((n) => document.querySelectorAll('.hm-task').length === n, MEMOS.length)
+
+  // Edit row: Esc cancels, Enter saves with the repeat fields; focus returns to the edit button.
+  await page.click('#hm-edit-m3')
   await page.waitForSelector('.hm-task__edit', { timeout: 5_000 })
   const e = await page.evaluate(() => {
     const mr = document.querySelector('.hm-main').getBoundingClientRect()
     const edit = document.querySelector('.hm-task__edit')
     const ctrls = [...edit.querySelectorAll('input, select, button')].map(el => { const r = el.getBoundingClientRect(); return { tag: el.tagName.toLowerCase(), type: el.type, w: +r.width.toFixed(1), h: +r.height.toFixed(1), l: +r.left.toFixed(1), r: +r.right.toFixed(1) } })
-    const text = edit.querySelector('input:not([type="date"])')
     return {
-      hasDue: !!edit.querySelector('input[type="date"]'),
-      hasTime: !!edit.querySelector('input[type="time"]'),
-      timeVal: edit.querySelector('input[type="time"]')?.value ?? null,
-      timeW: +(edit.querySelector('input[type="time"]')?.getBoundingClientRect().width ?? 0).toFixed(1),
-      ctrls, textW: text ? +text.getBoundingClientRect().width.toFixed(1) : null,
-      inside: ctrls.every(c => c.l >= mr.left - 0.5 && c.r <= mr.right + 0.5),
-      minH: Math.min(...ctrls.map(c => c.h)),
+      hasDueChip: !!edit.querySelector('.hm-due-chip'), hasRepeatChip: !!edit.querySelector('.hm-repeat-chip'),
+      hasType: !!edit.querySelector('select'), timeVal: edit.querySelector('input[type="time"]')?.value ?? null,
+      inside: ctrls.every(c => c.l >= mr.left - 0.5 && c.r <= mr.right + 0.5), minH: Math.min(...ctrls.map(c => c.h)),
       docScrollW: document.documentElement.scrollWidth, docClientW: document.documentElement.clientWidth,
     }
   })
   check(e.inside, 'edit controls leave .hm-main')
   check(e.docScrollW <= e.docClientW, `page overflows while editing: ${e.docScrollW} > ${e.docClientW}`)
-  soft(e.hasDue, 'edit row has no due-date input')
-  check(e.hasTime, 'edit row has no due-time input')
+  check(e.hasDueChip && e.hasRepeatChip && e.hasType, `edit row controls ${JSON.stringify(e)}`)
   check(e.timeVal === '18:45', `edit time input preloaded with "${e.timeVal}"`)
-  check(e.timeW >= 90, `edit time input is ${e.timeW}px wide`)
-  soft(e.textW >= 160, `edit text input is ${e.textW}px wide`)
   soft(e.minH >= 30, `smallest edit control is ${e.minH}px tall`)
-  await page.screenshot({ path: path.join(OUT, `${PREFIX}-${width}-edit.png`), fullPage: false })
-  // Change the time and save: PUT carries the new HH:MM. Then clear it: PUT carries null.
+  await page.screenshot({ path: path.join(OUT, `${PREFIX}-${lang}-${theme}-${width}-edit.png`), fullPage: false })
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.hm-task__edit', { state: 'detached', timeout: 3_000 })
+  const focusedAfterEsc = await page.evaluate(() => document.activeElement?.id)
+  check(focusedAfterEsc === 'hm-edit-m3', `focus after Esc is on "${focusedAfterEsc}"`)
+  await page.click('#hm-edit-m3')
+  await page.waitForSelector('.hm-task__edit', { timeout: 5_000 })
   await page.fill('.hm-task__edit input[type="time"]', '08:15')
   const put1 = page.waitForRequest(r => r.method() === 'PUT' && /\/api\/memos\/m3/.test(r.url()))
-  await page.click('.hm-task__edit .btn-success')
-  const reload1 = page.waitForResponse(r => r.request().method() === 'GET' && /\/api\/memos\/\?/.test(r.url()))
+  await page.focus('.hm-task__edit-text')
+  await page.keyboard.press('Enter')
   const putBody = (await put1).postDataJSON()
-  check(putBody.due_time === '08:15' && putBody.due_date === shift(1), `PUT body ${JSON.stringify(putBody)}`)
-  // saveEdit closes the row and reloads the list; wait for that GET so the
-  // reopen below is not undone by the pending setEditing(null).
-  await reload1
+  check(putBody.due_time === '08:15' && putBody.due_date === shift(1) && putBody.repeat_kind === 'none' && putBody.type === 'errand' && putBody.priority === 'low', `PUT body ${JSON.stringify(putBody)}`)
   await page.waitForSelector('.hm-task__edit', { state: 'detached', timeout: 10_000 })
-  await page.waitForSelector('.hm-task', { timeout: 10_000 })
-  await page.waitForTimeout(300)
-  await page.click('.hm-task:nth-child(3) .hm-task__act[aria-label="Edit"]')
-  await page.waitForSelector('.hm-task__edit', { timeout: 5_000 })
-  await page.fill('.hm-task__edit input[type="time"]', '')
-  const put2 = page.waitForRequest(r => r.method() === 'PUT' && /\/api\/memos\/m3/.test(r.url()))
-  await page.click('.hm-task__edit .btn-success')
-  const putBody2 = (await put2).postDataJSON()
-  check(putBody2.due_time === null, `PUT body after clearing ${JSON.stringify(putBody2)}`)
-  await page.waitForSelector('.hm-task', { timeout: 10_000 })
 
-  // Empty state: the Completed view returns nothing in the mock.
-  await page.click('.hm-nav__item:has-text("Completed")')
+  // Delete opens the ConfirmDialog (no window.confirm); cancel keeps the row.
+  await page.click('.hm-task:has(#hm-edit-m1) .hm-task__act:last-child')
+  await page.waitForSelector('.modal [role="dialog"]', { timeout: 3_000 })
+  const dlg = await page.$eval('.modal .modal-body', e => e.textContent)
+  check(dlg.includes('交房租'), `confirm dialog names the memo: "${dlg.trim().slice(0, 40)}"`)
+  await page.screenshot({ path: path.join(OUT, `${PREFIX}-${lang}-${theme}-${width}-confirm.png`), fullPage: false })
+  await page.click('.modal .btn-secondary')
+  await page.waitForSelector('.modal', { state: 'detached', timeout: 3_000 })
+  check((await page.$$('.hm-task')).length === MEMOS.length, 'cancelling the confirm removed a row')
+
+  // Complete a repeating row: toast names the next date.
+  await page.waitForSelector('.app-toast', { state: 'detached', timeout: 5_000 })
+  await page.click('.hm-task:has(#hm-edit-m6) .hm-task__check')
+  await page.waitForSelector('.app-toast', { timeout: 3_000 })
+  const toast = await page.$eval('.app-toast', e => e.textContent.trim())
+  check(toast.includes(shift(2).slice(5)), `complete toast "${toast}"`)
+
+  // Today view: no sections. Completed view: empty state copy.
+  await page.click(`.hm-nav__item:has-text("${T.today}")`)
+  await page.waitForFunction(() => document.querySelectorAll('.hm-task').length === 3)
+  const todayGroups = await page.$$eval('.hm-group-h', els => els.length)
+  check(todayGroups === 0, `today view has ${todayGroups} section headers`)
+  await page.click(`.hm-nav__item:has-text("${T.completed}")`)
   await page.waitForSelector('.hm-empty', { timeout: 5_000 })
-  await page.screenshot({ path: path.join(OUT, `${PREFIX}-${width}-empty.png`), fullPage: false })
+  await page.screenshot({ path: path.join(OUT, `${PREFIX}-${lang}-${theme}-${width}-empty.png`), fullPage: false })
 
   check(errors.length === 0, `console errors: ${errors.join(' | ')}`)
   report.push({ tag, ...m, edit: e, errors })
   await context.close()
 }
+
+for (const lang of ['zh', 'en']) for (const width of [390, 1440]) await run({ lang, width, theme: 'light' })
+await run({ lang: 'zh', width: 1440, theme: 'dark' })
 
 await browser.close()
 for (const r of report) console.log(JSON.stringify(r))
