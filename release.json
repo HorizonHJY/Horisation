@@ -1,8 +1,8 @@
 {
-  "version": "1.0.33",
-  "display": "1.0.33",
-  "git_sha": "9397d8c",
-  "released_at": "2026-12-10T15:49:00Z",
-  "summary_zh": "聊天打开时把 document 滚动钉在 0，阻止 iOS 聚焦输入框时额外上滚；未新增布局 padding。",
-  "summary_en": "Pin the document at 0 while a chat is open so iOS focus does not scroll the page a second time; no extra layout padding."
+  "version": "1.0.34",
+  "display": "1.0.34",
+  "git_sha": "375a815",
+  "released_at": "2026-12-10T16:02:28Z",
+  "summary_zh": "撤掉聊天 scroll pin；预约时间历史打开聊天改用真实显示名和头像，房间仍按 username。",
+  "summary_en": "Remove the chat scroll pin; meetup-history chat now uses the real display name/avatar while the room key remains the username."
 }
