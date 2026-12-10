@@ -16,7 +16,7 @@ const zh = {
     "gomoku": "在线五子棋",
     "truthOrDare": "真心话大冒险",
     "undercover": "谁是卧底",
-    "memo": "备忘",
+    "memo": "备忘录",
     "travel": "旅行计划",
     "billSplit": "分账",
     "settings": "设置",
@@ -44,6 +44,10 @@ const zh = {
     "language": "语言",
     "saveFailed": "语言保存失败，请重试。",
     "switchLanguage": "切换语言"
+  },
+  "memo": {
+    "views": "备忘录视图",
+    "due": "截止日期"
   },
   "auth": {
     "register": "注册",

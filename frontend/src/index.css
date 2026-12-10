@@ -7340,12 +7340,17 @@ button.fr-chip:hover { filter: brightness(.96); }
   overflow: hidden;
 }
 
+/* Rail and main share one vertical rhythm: 20px top padding, a 40px brand /
+   heading row, 12px below it. The first rail item and the add row then start
+   on the same line, and the brand sits level with the page heading. Rows in
+   both panes inset their content by --hm-inset so the icons line up too. */
+.hm-shell { --hm-inset: 10px; --hm-mark: 24px; --hm-gap: 12px; }
 .hm-rail {
   border-right: 1px solid var(--border-soft);
-  padding: 16px 12px;
+  padding: 20px 12px;
   background: var(--bg-page, var(--bg-surface));
 }
-.hm-rail__brand { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 12px; }
+.hm-rail__brand { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 0 var(--hm-inset); margin-bottom: 12px; }
 .hm-rail__title { font-family: var(--font-display, serif); font-weight: 700; font-size: 1.2rem; }
 .hm-rail__refresh { border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 4px; }
 .hm-rail__refresh:hover { color: var(--accent); }
@@ -7448,46 +7453,64 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 
 .hm-main { padding: 20px 24px; min-width: 0; }
-.hm-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.hm-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; padding: 0 var(--hm-inset); margin-bottom: 12px; }
 .hm-head__title { font-family: var(--font-display, serif); font-size: 1.6rem; font-weight: 700; margin: 0; }
-.hm-summary { display: flex; gap: 16px; color: var(--text-muted); font-size: .85rem; }
+.hm-summary { display: flex; gap: 16px; color: var(--text-muted); font-size: .85rem; white-space: nowrap; }
 .hm-summary__item strong { color: var(--text-primary); }
 
-.hm-add { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+/* The add row and every task row are the same grid: a 24px mark (plus circle
+   / check circle), the text column, then trailing controls. Same padding,
+   same gap, so the text input and the task text share one left edge. */
+.hm-add, .hm-task {
+  display: grid;
+  grid-template-columns: var(--hm-mark) minmax(0, 1fr) auto;
+  column-gap: var(--hm-gap); row-gap: 6px; align-items: center;
+  padding: 6px var(--hm-inset); border-radius: 8px;
+}
+.hm-add { margin-bottom: 8px; }
 .hm-add__circle {
-  width: 30px; height: 30px; border-radius: 50%; flex: 0 0 auto;
-  border: 0; background: var(--accent); color: #fff; cursor: pointer;
+  width: var(--hm-mark); height: var(--hm-mark); border-radius: 50%;
+  border: 0; background: var(--accent); color: #fff; cursor: pointer; font-size: .75rem;
   display: flex; align-items: center; justify-content: center;
 }
 .hm-add__circle:disabled { opacity: .5; }
-.hm-add__input { flex: 1; min-width: 0; border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px 12px; background: var(--bg-surface); color: var(--text-primary); }
+.hm-add__input { min-width: 0; min-height: 38px; border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px 12px; background: var(--bg-surface); color: var(--text-primary); }
 .hm-add__input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
-.hm-add__sel { border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px 6px; background: var(--bg-surface); color: var(--text-primary); }
+.hm-add__meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hm-add__sel { min-height: 38px; border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px 6px; background: var(--bg-surface); color: var(--text-primary); font: inherit; }
+.hm-add__sel:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.hm-add__due { min-width: 132px; }
 
 .hm-list { list-style: none; margin: 0; padding: 0; }
-.hm-task {
-  display: flex; align-items: center; gap: 10px;
-  padding: 8px 10px; border-radius: 8px;
-}
+.hm-task { grid-template-columns: var(--hm-mark) minmax(0, 1fr) auto auto; }
 .hm-task:hover { background: var(--bg-subtle, var(--border-soft)); }
 .hm-task__check {
-  width: 22px; height: 22px; border-radius: 50%; flex: 0 0 auto;
+  width: var(--hm-mark); height: var(--hm-mark); border-radius: 50%;
   border: 2px solid var(--border-medium); background: none; color: transparent;
   display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: .7rem;
 }
 .hm-task__check:hover { border-color: var(--accent); }
 .hm-task__check.is-done { background: var(--accent); border-color: var(--accent); color: #fff; }
-.hm-task__content { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.hm-task__content { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
 .hm-task.is-done .hm-task__content { text-decoration: line-through; color: var(--text-muted); }
+.hm-task__meta { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.hm-task__meta:empty { display: none; }
 .hm-task__type { font-size: .68rem; text-transform: uppercase; color: var(--text-muted); padding: 2px 8px; border: 1px solid var(--border-soft); border-radius: 999px; flex: 0 0 auto; }
-.hm-task__due { font-size: .78rem; color: var(--text-muted); flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
+.hm-task__due { font-size: .78rem; color: var(--text-muted); flex: 0 0 auto; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .hm-task__due.is-overdue { color: var(--danger, #b91c1c); }
-.hm-task__actions { display: flex; gap: 4px; flex: 0 0 auto; opacity: 0; transition: opacity .15s; }
+.hm-task__actions { display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
 .hm-task:hover .hm-task__actions, .hm-task:focus-within .hm-task__actions { opacity: 1; }
 .hm-task__act { border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 4px 6px; border-radius: 6px; }
 .hm-task__act:hover { color: var(--text-primary); background: var(--border-soft); }
-.hm-task__edit { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
-.hm-task__edit input { flex: 1; min-width: 0; }
+/* Editing replaces the text + trailing columns with one flex row that wraps:
+   the text box keeps at least 200px, the priority / due / buttons sit after
+   it or drop to a second line. Bootstrap's .form-select is width:100%, which
+   previously squeezed the text input to ~30px; it is auto-width here. */
+.hm-task__edit { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.hm-task__edit-text { flex: 1 1 200px; min-width: 0; }
+.hm-task__edit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hm-task__edit-meta .form-select { width: auto; min-width: 96px; }
+.hm-task__edit-due { width: 140px; }
 
 .hm-empty { text-align: center; padding: 48px 0; color: var(--text-muted); }
 .hm-empty i { font-size: 2rem; opacity: .3; display: block; margin-bottom: 8px; }
@@ -7495,8 +7518,9 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* iPad / narrow-desktop: the 240px app sidebar + this page's rail leave the
    list too narrow. Collapse to stacked (rail becomes a horizontal chip row). */
 @media (max-width: 1023.98px) {
-  .hm-shell { grid-template-columns: minmax(0, 1fr); }
-  .hm-rail { border-right: 0; border-bottom: 1px solid var(--border-soft); padding: 10px 12px; }
+  .hm-shell { grid-template-columns: minmax(0, 1fr); --hm-inset: 0px; }
+  /* Stacked: the chips, the heading and the row marks all start 16px in. */
+  .hm-rail { border-right: 0; border-bottom: 1px solid var(--border-soft); padding: 12px 16px; }
   .hm-rail__brand { display: none; }
   .hm-nav { flex-direction: row; flex-wrap: wrap; gap: 8px; }
   .hm-nav__group { flex-direction: row; flex-wrap: wrap; gap: 6px; }
@@ -7507,9 +7531,21 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 
 @media (max-width: 600px) {
-  .hm-add { flex-wrap: wrap; }
-  .hm-add__sel { flex: 1; min-width: 0; }
+  /* Phone: the text input keeps the whole first line; type + priority share
+     the second, the due date the third — all starting under the text input,
+     none narrower than half the column. */
+  .hm-add { grid-template-columns: var(--hm-mark) minmax(0, 1fr); }
+  .hm-add__meta { grid-column: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .hm-add__sel { min-width: 0; width: 100%; }
+  .hm-add__due { grid-column: 1 / -1; }
+  /* Task: the text gets the full column; the due date drops under it so a
+     long title is not squeezed between the check and the actions. */
+  .hm-task { grid-template-columns: var(--hm-mark) minmax(0, 1fr) auto; }
+  .hm-task__meta { grid-column: 2; grid-row: 2; }
+  .hm-task__meta:not(:has(.hm-task__due)) { display: none; }
+  .hm-task__actions { grid-column: 3; grid-row: 1; }
   .hm-task__type { display: none; }
+  .hm-task__edit-text { flex-basis: 100%; }
 }
 
 /* ── PWA update prompt ────────────────────────────────────────────────────
