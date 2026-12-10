@@ -3152,14 +3152,16 @@ button.fr-chip:hover { filter: brightness(.96); }
        Friends.jsx — so only its height changes. Below the topbar (99) and
        the sidebar drawer (200); above nothing else on this page. */
     position: fixed; top: var(--topbar-h); left: 0; right: 0; z-index: 10;
-    /* Lift the pane by the keyboard height so the compose stays above
-       the on-screen keyboard on iOS Safari. Do not also use dvh here:
-       on iOS 15.4+ dvh can shrink for the keyboard, which would subtract
-       the same height twice and open a gap above the keyboard. */
+    /* The pane ends where the visible viewport ends. --vvh is
+       visualViewport.height, published by Friends.jsx; iOS has already
+       removed the on-screen keyboard and the browser chrome from it, so the
+       keyboard is counted exactly once here. Do not subtract a keyboard
+       height or use dvh on top of it: either would take the keyboard off
+       twice and open a gap above it. 100dvh is only the pre-JS fallback. */
     height: calc(var(--vvh, 100dvh) - var(--topbar-h));
     min-height: 320px;
-    /* The gap above the keyboard is owned by .fr-compose below, not by the
-       pane: stacking both left 20px between the input and the keyboard. */
+    /* The 8px gap between the input and the keyboard is owned by .fr-compose
+       below, not by the pane: stacking both left 20px. */
     background: var(--bg-surface); border: 0; border-top: 1px solid var(--border-medium); border-radius: 0; overflow: hidden;
   }
   .fr-shell.is-chat .fr-compose { padding-bottom: 8px; }

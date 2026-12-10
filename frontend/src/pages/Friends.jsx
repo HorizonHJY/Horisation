@@ -1288,27 +1288,33 @@ export default function Friends() {
   }, [])
   useScrollLock(!!activeChat && singlePane)
 
-  // iOS Safari does not shrink layout viewport when the keyboard rises, so
-  // the compose would hide under the keyboard. visualViewport reports the
-  // visible area; the diff is the keyboard height we lift the chat pane by.
-  // Published as a CSS variable (--kbh) consumed by .fr-shell.is-chat.
+  // One number sizes the phone chat pane: the height of the visible
+  // viewport, published as --vvh and consumed by .fr-shell.is-chat .fr-pane
+  // (height = --vvh - topbar). iOS already takes the on-screen keyboard and
+  // the browser chrome out of visualViewport.height, so nothing else may
+  // subtract the keyboard again: no separate keyboard height, no dvh.
   useEffect(() => {
     const vv = window.visualViewport
     if (!vv) return
+    let lastHeight = vv.height
     const apply = () => {
-      const kbh = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
-      document.documentElement.style.setProperty('--kbh', `${kbh}px`)
-      // The fixed chat pane must follow the *visible* viewport, not 100vh:
-      // iOS 100vh includes the browser chrome, which pushed the composer
-      // below the visible bottom when the keyboard was closed.
       document.documentElement.style.setProperty('--vvh', `${vv.height}px`)
-      if (kbh > 0 && stickToBottom.current && msgsRef.current) {
+      // The visible area got shorter (keyboard rose, chrome came back): a
+      // reader who was at the latest message stays there.
+      const shrank = vv.height < lastHeight - 1
+      lastHeight = vv.height
+      if (shrank && stickToBottom.current && msgsRef.current) {
         msgsRef.current.scrollTop = msgsRef.current.scrollHeight
       }
-      // Belt and braces for the keyboard: should iOS still nudge the
-      // document while a chat fills the screen, put it back at the top so
-      // the fixed pane and topbar line up with the visual viewport again.
-      if (kbh > 0 && activeChatRef.current && window.matchMedia(SINGLE_PANE).matches && (window.scrollY > 0 || vv.offsetTop > 0)) {
+      // Fixed elements are laid out against the layout viewport. Should iOS
+      // pan the visual viewport to reveal the focused input even though the
+      // page behind the pane is locked, the topbar and pane would slide off
+      // the top by that pan while the pane is already sized for the
+      // keyboard — that is the double lift. Snap the pan back so the box we
+      // size is the box the user sees. A pinch-zoomed viewport pans on
+      // purpose and is left alone.
+      if (activeChatRef.current && window.matchMedia(SINGLE_PANE).matches
+          && vv.scale <= 1.01 && (vv.offsetTop > 0 || window.scrollY > 0)) {
         window.scrollTo(0, 0)
       }
     }
@@ -1318,7 +1324,6 @@ export default function Friends() {
     return () => {
       vv.removeEventListener('resize', apply)
       vv.removeEventListener('scroll', apply)
-      document.documentElement.style.removeProperty('--kbh')
       document.documentElement.style.removeProperty('--vvh')
     }
   }, [])

@@ -1,12 +1,22 @@
 .loading-provider { display: contents; }
 
+/* Covers the visible viewport: LoadingOverlay.jsx sets top/left/width/height
+   from visualViewport inline (keyboard, iOS chrome and pinch-zoom all shrink
+   or shift the visible box without touching the layout viewport that
+   `inset: 0` would cover). `inset: 0` is only the fallback without
+   visualViewport. The padding keeps the card inside the device safe area, so
+   the centre is the centre of what the notch and home indicator leave. */
 .loading-overlay {
   position: fixed;
   inset: 0;
   z-index: 3000;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding:
+    max(24px, env(safe-area-inset-top, 0px))
+    max(24px, env(safe-area-inset-right, 0px))
+    max(24px, env(safe-area-inset-bottom, 0px))
+    max(24px, env(safe-area-inset-left, 0px));
   background: rgba(20, 20, 20, .45);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
@@ -32,9 +42,35 @@
 .loading-overlay__animation {
   display: grid;
   place-items: center;
+  width: 100%;
   min-height: 50px;
 }
 
+/* Default animation: three dots breathing in turn. Everything stays inside
+   its own box and the row is symmetric, so the card looks centred at any
+   frame — the swinging cradle threw one dot 40px outside the row. */
+.loading-overlay__pulse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 50px;
+}
+.loading-overlay__pulse > span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: loading-overlay-pulse 1.2s ease-in-out infinite;
+}
+.loading-overlay__pulse > span:nth-child(2) { animation-delay: .16s; }
+.loading-overlay__pulse > span:nth-child(3) { animation-delay: .32s; }
+@keyframes loading-overlay-pulse {
+  0%, 70%, 100% { transform: scale(.6); opacity: .35; }
+  35% { transform: scale(1); opacity: 1; }
+}
+
+/* A caller-supplied HandLoader still takes the card's text colour. */
 .loading-overlay .newtons-cradle { --uib-color: var(--text-primary); }
 
 .loading-overlay__label { overflow-wrap: anywhere; }

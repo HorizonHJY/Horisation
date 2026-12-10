@@ -1,14 +1,46 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import HandLoader from './HandLoader'
 import { useScrollLock } from './Modal'
 import './LoadingOverlay.css'
 
 const LoadingContext = createContext(null)
 
-export default function LoadingOverlay({ visible = true, label, animation = <HandLoader /> }) {
+// Three dots breathing in turn: symmetric, so the card reads as centred at
+// any instant. Reduced motion swaps it for the static dots below.
+function PulseDots() {
+  return (
+    <span className="loading-overlay__pulse">
+      <span /><span /><span />
+    </span>
+  )
+}
+
+// The box the user can actually see. A fixed `inset: 0` element covers the
+// layout viewport, which on iOS keeps the on-screen keyboard and the browser
+// chrome inside it and shifts while pinch-zoomed, so a card centred there is
+// not centred on screen. visualViewport is the visible box; its offset is
+// measured from the layout viewport, which is what `fixed` positions against.
+function useVisibleViewport() {
+  const [box, setBox] = useState(null)
+  useLayoutEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return undefined
+    const apply = () => setBox({ top: vv.offsetTop, left: vv.offsetLeft, width: vv.width, height: vv.height })
+    apply()
+    vv.addEventListener('resize', apply)
+    vv.addEventListener('scroll', apply)
+    return () => {
+      vv.removeEventListener('resize', apply)
+      vv.removeEventListener('scroll', apply)
+    }
+  }, [])
+  return box
+}
+
+export default function LoadingOverlay({ visible = true, label, animation = <PulseDots /> }) {
   useScrollLock(visible)
   const card = useRef(null)
+  const box = useVisibleViewport()
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 
   useEffect(() => {
@@ -33,7 +65,7 @@ export default function LoadingOverlay({ visible = true, label, animation = <Han
 
   if (!visible) return null
   return createPortal(
-    <div className="loading-overlay">
+    <div className="loading-overlay" style={box || undefined}>
       <div ref={card} tabIndex={-1} className="loading-overlay__card" role="status" aria-live="polite" aria-atomic="true">
         <div className="loading-overlay__animation" aria-hidden="true">
           {reducedMotion ? <span className="loading-overlay__dots">•••</span> : animation}

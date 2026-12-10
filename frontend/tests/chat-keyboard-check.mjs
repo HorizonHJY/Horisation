@@ -2,36 +2,39 @@
 // Mocked API; socket.io-client is replaced by tests/fake-socket-io.js via
 // tests/vite.chatpill.config.js (same harness as chat-safearea-check.mjs).
 //
-// The bug: focusing the composer (or the photo file input) made iOS Safari
-// scroll the document to reveal the input, and the chat pane — laid out in
-// the page under the fixed topbar — rode along with it, taking the back
-// arrow and the topbar out of frame. Now the open pane is position:fixed
-// under the topbar and the page behind it is locked (useScrollLock, the same
-// lock Modal uses), so the only thing the keyboard can change is the pane's
-// height through --kbh.
+// One number sizes the phone chat pane: visualViewport.height, published by
+// Friends.jsx as --vvh on <html>; the pane is `position: fixed` under the
+// topbar with height --vvh − topbar and the page behind it is locked
+// (useScrollLock). iOS already takes the keyboard out of
+// visualViewport.height, so the keyboard must be counted exactly once: no
+// --kbh, no dvh on top of --vvh.
 //
-// Headless Chromium has no on-screen keyboard. The keyboard is simulated the
-// way Friends.jsx publishes it — `--kbh: 300px` on <html> — and the iOS
-// "reveal the input" scroll is simulated with window.scrollTo(0, 200) and
-// with a real focus() on the composer and on the file input.
+// Headless Chromium has no on-screen keyboard. The keyboard is simulated at
+// the source: `VisualViewport.prototype.height` (and offsetTop / scale) are
+// overridden through an init script and a real `resize` / `scroll` event is
+// dispatched on window.visualViewport, so the Friends.jsx listener does the
+// publishing, exactly as on a phone. The iOS "reveal the focused input"
+// scroll is simulated with window.scrollTo(0, 200), a real focus() on the
+// composer and on the file input, and a visual-viewport pan (offsetTop 100).
 //
 //  390 (iPhone 13 emulation, 34px bottom inset through CDP), light + dark:
-//   - open chat: pane is fixed, top == --topbar-h (60), bottom == 844,
-//     body is position:fixed, the document cannot scroll;
-//   - window.scrollTo(0, 200): scrollY stays 0, back arrow and pane top do
-//     not move;
-//   - --kbh: 300px: pane height 844 − 60 − 300 = 484, pane top still 60,
-//     back arrow unchanged, composer bottom ≤ 844 − 300 (above the keyboard),
-//     scrollTo(0, 200) and focus() on the composer / file input still leave
-//     scrollY at 0, the message list scrolls internally;
+//   - open chat: --vvh 844px, pane fixed 60–844, body locked, --kbh absent;
+//   - window.scrollTo(0, 200): scrollY stays 0, back arrow / pane top fixed;
+//   - keyboard up (visualViewport.height 544): --vvh 544px, pane 60–544
+//     (height 484), topbar 0–60 and back arrow unchanged, composer bottom
+//     544 with its input ending 8px above the keyboard line, scrollTo /
+//     focus() still leave scrollY at 0, messages scroll internally;
+//   - visual-viewport pan of 100px with the keyboard up: Friends.jsx calls
+//     window.scrollTo(0, 0) once; the same pan at pinch scale 2 is left alone;
 //   - '+' panel open with the keyboard up: composer rises by the panel
-//     height, panel ends at the pane bottom minus the 8px safe-area clamp;
+//     height, panel ends at the pane bottom (544);
 //   - "↓ n new messages" pill with the keyboard up: inside the message
-//     column, above the composer, inside the visible area;
-//   - keyboard down (--kbh removed): pane back to 60–844;
+//     column, above the composer, inside the visible band;
+//   - keyboard down (height 844 again): pane back to 60–844;
 //   - close chat: body lock released, Chats list visible.
 //  1440 light: pane is position:relative (desktop untouched), body not
-//   locked, composer bottom 888 / '+' panel 91px as before this change.
+//   locked, composer bottom 888 / '+' panel 91px; a smaller --vvh on desktop
+//   does not change the pane height.
 //  Resize 1440 → 390 with the chat open: lock engages; 390 → 1440: released.
 //
 // Env: PLAYWRIGHT_MODULE, CHROME_PATH, TEST_URL (default :5193), SHOT_DIR
@@ -50,9 +53,9 @@ const OUT = process.env.SHOT_DIR || path.resolve(HERE, '../../Doc/fix-shots/2026
 await fs.mkdir(OUT, { recursive: true })
 
 const TOPBAR = 60
-const KBH = 300
+const KB_VVH = 544 // visualViewport.height with a 300px keyboard on an 844px screen
 const IPHONE_INSET = 34
-const SAFE = 8 // min(8px, env(safe-area-inset-bottom)) in index.css
+const GAP = 8 // .fr-shell.is-chat .fr-compose padding-bottom
 
 const ME = 'horizon'
 const USER = { id: 1, username: ME, display_name: 'Horizon', role: 'horizon', lang: null, avatar_url: null }
@@ -95,6 +98,18 @@ async function openPage({ theme, width, height, inset }) {
     localStorage.setItem('theme', th)
     localStorage.setItem('archbay.nav', 'closed')
     localStorage.setItem('archbay.push_prompt.snoozed_until', String(Date.now() + 864e5))
+    // Keyboard simulation at the source: window.__vv overrides what the
+    // page reads from visualViewport; the real values apply otherwise.
+    const proto = window.VisualViewport && window.VisualViewport.prototype
+    if (proto) {
+      for (const key of ['height', 'offsetTop', 'scale']) {
+        const real = Object.getOwnPropertyDescriptor(proto, key).get
+        Object.defineProperty(proto, key, { configurable: true, get() { return window.__vv && window.__vv[key] != null ? window.__vv[key] : real.call(this) } })
+      }
+    }
+    window.__scrollToCalls = []
+    const realScrollTo = window.scrollTo.bind(window)
+    window.scrollTo = (...args) => { window.__scrollToCalls.push(args); return realScrollTo(...args) }
   }, theme)
   const cdp = await context.newCDPSession(page)
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, topMax: 0, left: 0, leftMax: 0, right: 0, rightMax: 0, bottom: inset, bottomMax: inset } })
@@ -113,19 +128,23 @@ const state = (page) => page.evaluate(() => {
   const q = (s) => document.querySelector(s)
   const r = (n) => n ? n.getBoundingClientRect().toJSON() : null
   const pane = q('.fr-pane'), compose = q('.fr-compose'), wrap = q('.fr-plus-wrap'), msgs = q('.fr-msgs'), pill = q('.fr-newpill__btn')
-  const back = q('.fr-back'), topbar = q('.topbar'), input = q('.fr-compose__in')
+  const back = q('.fr-back'), topbar = q('.topbar'), input = q('.fr-compose__in'), avatar = q('.fr-ph .fr-av')
   const cs = pane ? getComputedStyle(pane) : null
+  const root = getComputedStyle(document.documentElement)
   return {
     scrollY: window.scrollY,
     bodyPos: document.body.style.position || '',
-    panePos: cs ? cs.position : null, paneZ: cs ? cs.zIndex : null, panePad: cs ? cs.paddingBottom : null,
-    pane: r(pane), compose: r(compose), wrap: r(wrap), msgs: r(msgs), pill: r(pill), back: r(back), topbar: r(topbar), input: r(input),
+    panePos: cs ? cs.position : null, paneZ: cs ? cs.zIndex : null,
+    composePad: compose ? getComputedStyle(compose).paddingBottom : null,
+    pane: r(pane), compose: r(compose), wrap: r(wrap), msgs: r(msgs), pill: r(pill), back: r(back), topbar: r(topbar), input: r(input), avatar: r(avatar),
     backVisible: !!back && back.getClientRects().length > 0,
     pillVisible: !!pill && pill.getClientRects().length > 0,
     msgsScrollTop: msgs ? msgs.scrollTop : null,
     msgsScrollable: msgs ? msgs.scrollHeight > msgs.clientHeight + 1 : null,
     gap: msgs ? Math.round(msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight) : null,
-    kbh: getComputedStyle(document.documentElement).getPropertyValue('--kbh').trim(),
+    vvh: root.getPropertyValue('--vvh').trim(),
+    kbh: root.getPropertyValue('--kbh').trim(),
+    scrollToCalls: window.__scrollToCalls.length,
     docW: document.documentElement.scrollWidth, clientW: document.documentElement.clientWidth,
     docH: document.documentElement.scrollHeight, clientH: document.documentElement.clientHeight,
     activeEl: document.activeElement ? (document.activeElement.className || document.activeElement.tagName) : null,
@@ -133,7 +152,12 @@ const state = (page) => page.evaluate(() => {
 })
 
 const tryScroll = (page) => page.evaluate(() => { window.scrollTo(0, 200); document.documentElement.scrollTop = 200; document.body.scrollTop = 200; return window.scrollY })
-const setKbh = (page, px) => page.evaluate((px) => { if (px) document.documentElement.style.setProperty('--kbh', `${px}px`); else document.documentElement.style.removeProperty('--kbh') }, px)
+// Keyboard / pan simulation: set the override, then fire the event the way
+// the browser would (resize for a height change, scroll for a pan).
+const setViewport = (page, vv, event) => page.evaluate(([vv, event]) => {
+  window.__vv = vv
+  window.visualViewport.dispatchEvent(new Event(event))
+}, [vv, event])
 
 // ── phone ────────────────────────────────────────────────────────────────────
 async function phone(theme) {
@@ -147,6 +171,8 @@ async function phone(theme) {
 
   await openChat(page)
   const base = await state(page)
+  check(base.vvh === `${height}px`, `--vvh ${base.vvh} with the keyboard down, wanted ${height}px`)
+  check(base.kbh === '', `--kbh is still published (${base.kbh})`)
   check(base.panePos === 'fixed', `pane position ${base.panePos}, wanted fixed`)
   check(Number(base.paneZ) < 99, `pane z-index ${base.paneZ} not below the topbar (99)`)
   check(near(base.pane.top, TOPBAR, 0.5), `pane top ${base.pane.top}, wanted ${TOPBAR}`)
@@ -155,8 +181,9 @@ async function phone(theme) {
   check(near(base.topbar.top, 0, 0.5) && near(base.topbar.bottom, TOPBAR, 0.5), `topbar ${base.topbar.top}–${base.topbar.bottom}`)
   check(base.backVisible && base.back.top >= TOPBAR, `back arrow not visible under the topbar (${JSON.stringify(base.back)})`)
   check(base.bodyPos === 'fixed', `body not locked while the chat is open (position "${base.bodyPos}")`)
-  check(base.panePad === `${SAFE}px`, `pane padding-bottom ${base.panePad}, wanted ${SAFE}px (safe-area clamp)`)
-  check(near(base.compose.bottom, height - SAFE, 1), `composer bottom ${base.compose.bottom}, wanted ${height - SAFE}`)
+  check(base.composePad === `${GAP}px`, `composer padding-bottom ${base.composePad}, wanted ${GAP}px`)
+  check(near(base.compose.bottom, height, 0.5), `composer bottom ${base.compose.bottom}, wanted ${height}`)
+  check(near(base.input.bottom, height - GAP, 1), `input bottom ${base.input.bottom}, wanted ${height - GAP}`)
   check(base.docW <= base.clientW, `horizontal overflow ${base.docW} > ${base.clientW}`)
   check(base.activeEl === 'fr-compose__in', `composer not focused after opening (${base.activeEl})`)
   check(base.scrollY === 0, `scrollY ${base.scrollY} right after opening`)
@@ -170,8 +197,9 @@ async function phone(theme) {
   check(near(afterScroll.pane.top, TOPBAR, 0.5), `pane top moved on scroll (${afterScroll.pane.top})`)
   await page.screenshot({ path: path.join(OUT, `chat-keyboard-${theme}-390-down.png`) })
 
-  // Keyboard up: --kbh 300px, then the iOS scroll + real focus on both inputs.
-  await setKbh(page, KBH)
+  // Keyboard up: visualViewport.height 544, then the iOS scroll + real focus on both inputs.
+  const callsBeforeKeyboard = afterScroll.scrollToCalls
+  await setViewport(page, { height: KB_VVH }, 'resize')
   await page.waitForTimeout(150)
   await page.focus('.fr-compose__in')
   await page.evaluate(() => document.querySelector('.fr-compose__in').scrollIntoView({ block: 'center' }))
@@ -179,16 +207,19 @@ async function phone(theme) {
   await page.evaluate(() => { const f = document.querySelector('.fr-compose input[type="file"]'); f.style.display = ''; f.focus(); f.style.display = 'none' })
   await page.waitForTimeout(150)
   const up = await state(page)
-  check(up.kbh === `${KBH}px`, `--kbh not applied (${up.kbh})`)
+  check(up.vvh === `${KB_VVH}px`, `--vvh not published from visualViewport (${up.vvh})`)
+  check(up.kbh === '', `--kbh published with the keyboard up (${up.kbh})`)
   check(y2 === 0 && up.scrollY === 0, `document scrolled with the keyboard up (scrollY ${up.scrollY})`)
   check(near(up.pane.top, TOPBAR, 0.5), `pane top ${up.pane.top} with the keyboard up, wanted ${TOPBAR}`)
-  check(near(up.pane.height, height - TOPBAR - KBH, 0.5), `pane height ${up.pane.height}, wanted ${height - TOPBAR - KBH}`)
-  check(near(up.pane.bottom, height - KBH, 0.5), `pane bottom ${up.pane.bottom}, wanted ${height - KBH}`)
+  check(near(up.pane.height, KB_VVH - TOPBAR, 0.5), `pane height ${up.pane.height}, wanted ${KB_VVH - TOPBAR}`)
+  check(near(up.pane.bottom, KB_VVH, 0.5), `pane bottom ${up.pane.bottom}, wanted ${KB_VVH}`)
   check(near(up.back.top, base.back.top, 0.5) && near(up.back.left, base.back.left, 0.5), `back arrow moved with the keyboard (${base.back.top} → ${up.back.top})`)
-  check(near(up.topbar.top, 0, 0.5), `topbar moved with the keyboard (${up.topbar.top})`)
-  check(up.compose.bottom <= height - KBH + 0.5, `composer bottom ${up.compose.bottom} under the keyboard line ${height - KBH}`)
-  check(near(up.compose.bottom, height - KBH - SAFE, 1), `composer bottom ${up.compose.bottom}, wanted ${height - KBH - SAFE}`)
-  check(up.input.top >= TOPBAR && up.input.bottom <= height - KBH, `composer input not inside the visible band (${up.input.top}–${up.input.bottom})`)
+  check(near(up.topbar.top, 0, 0.5) && near(up.topbar.bottom, TOPBAR, 0.5), `topbar moved with the keyboard (${up.topbar.top}–${up.topbar.bottom})`)
+  check(!!base.avatar && !!up.avatar, 'header avatar (.fr-ph .fr-av) not found')
+  if (base.avatar && up.avatar) check(near(up.avatar.top, base.avatar.top, 0.5) && near(up.avatar.left, base.avatar.left, 0.5), `header avatar moved with the keyboard (${base.avatar.top} → ${up.avatar.top})`)
+  check(near(up.compose.bottom, KB_VVH, 0.5), `composer bottom ${up.compose.bottom}, wanted the keyboard line ${KB_VVH}`)
+  check(near(up.input.bottom, KB_VVH - GAP, 1), `input bottom ${up.input.bottom}, wanted ${KB_VVH - GAP} (8px above the keyboard)`)
+  check(up.input.top >= TOPBAR, `composer input above the pane (${up.input.top})`)
   check(up.msgsScrollable, 'message list not scrollable with the keyboard up')
   check(up.gap <= 2, `message list not pinned to the bottom after the keyboard rose (gap ${up.gap})`)
   check(up.docW <= up.clientW, `horizontal overflow with the keyboard up ${up.docW} > ${up.clientW}`)
@@ -201,6 +232,23 @@ async function phone(theme) {
   await page.waitForTimeout(100)
   await page.screenshot({ path: path.join(OUT, `chat-keyboard-${theme}-390-up.png`) })
 
+  // iOS pans the visual viewport to reveal the input: Friends.jsx snaps it
+  // back once (scrollTo(0, 0)); a pinch-zoomed pan is the user's and stays.
+  const callsBeforePan = (await state(page)).scrollToCalls
+  await setViewport(page, { height: KB_VVH, offsetTop: 100 }, 'scroll')
+  await page.waitForTimeout(100)
+  const panned = await page.evaluate(() => window.__scrollToCalls.slice())
+  const snapCalls = panned.slice(callsBeforePan).filter(a => a[0] === 0 && a[1] === 0)
+  check(snapCalls.length === 1, `expected one scrollTo(0, 0) after a 100px visual-viewport pan, got ${snapCalls.length} (${JSON.stringify(panned.slice(callsBeforePan))})`)
+  await setViewport(page, { height: KB_VVH, offsetTop: 100, scale: 2 }, 'scroll')
+  await page.waitForTimeout(100)
+  const zoomed = await page.evaluate(() => window.__scrollToCalls.length)
+  check(zoomed === panned.length, `scrollTo called ${zoomed - panned.length}× for a pinch-zoomed pan; should be left alone`)
+  await setViewport(page, { height: KB_VVH }, 'scroll')
+  await page.waitForTimeout(100)
+  const afterPan = await state(page)
+  check(afterPan.vvh === `${KB_VVH}px` && near(afterPan.pane.bottom, KB_VVH, 0.5), `pane changed by the pan simulation (${afterPan.vvh}, bottom ${afterPan.pane.bottom})`)
+
   // '+' panel with the keyboard up.
   await page.click('.fr-compose__plus')
   await page.waitForTimeout(600)
@@ -208,7 +256,7 @@ async function phone(theme) {
   check(open.wrap.height > 60, `open panel height ${open.wrap.height}`)
   check(near(open.compose.top, up.compose.top - open.wrap.height, 2), `composer did not move up by the panel height (${up.compose.top} → ${open.compose.top}, panel ${open.wrap.height})`)
   check(near(open.wrap.top, open.compose.bottom, 1), `panel not directly below composer (${open.wrap.top} vs ${open.compose.bottom})`)
-  check(near(open.wrap.bottom, height - KBH - SAFE, 1), `panel bottom ${open.wrap.bottom}, wanted ${height - KBH - SAFE}`)
+  check(near(open.wrap.bottom, KB_VVH, 1), `panel bottom ${open.wrap.bottom}, wanted ${KB_VVH}`)
   check(near(open.pane.top, TOPBAR, 0.5) && open.scrollY === 0, 'pane moved when the + panel opened')
   check(open.gap <= 2, `list not re-pinned after opening the panel (gap ${open.gap})`)
   await page.screenshot({ path: path.join(OUT, `chat-keyboard-${theme}-390-plus.png`) })
@@ -228,7 +276,7 @@ async function phone(theme) {
   if (withPill.pill) {
     check(withPill.pill.bottom <= withPill.msgs.bottom + 0.5, `pill ${withPill.pill.bottom} leaves the message column ${withPill.msgs.bottom}`)
     check(withPill.pill.bottom <= withPill.compose.top + 0.5, `pill ${withPill.pill.bottom} overlaps the composer ${withPill.compose.top}`)
-    check(withPill.pill.bottom <= height - KBH && withPill.pill.top >= TOPBAR, `pill outside the visible band (${withPill.pill.top}–${withPill.pill.bottom})`)
+    check(withPill.pill.bottom <= KB_VVH && withPill.pill.top >= TOPBAR, `pill outside the visible band (${withPill.pill.top}–${withPill.pill.bottom})`)
   }
   check(withPill.scrollY === 0, `document scrolled when messages arrived (${withPill.scrollY})`)
   await page.screenshot({ path: path.join(OUT, `chat-keyboard-${theme}-390-pill.png`) })
@@ -236,10 +284,12 @@ async function phone(theme) {
   await page.waitForTimeout(500)
 
   // Keyboard down again.
-  await setKbh(page, 0)
+  await setViewport(page, null, 'resize')
   await page.waitForTimeout(150)
   const down = await state(page)
+  check(down.vvh === `${height}px`, `--vvh ${down.vvh} after the keyboard went down`)
   check(near(down.pane.top, TOPBAR, 0.5) && near(down.pane.bottom, height, 0.5), `pane did not return to 60–844 after the keyboard went down (${down.pane.top}–${down.pane.bottom})`)
+  check(near(down.compose.bottom, height, 0.5), `composer bottom ${down.compose.bottom} after the keyboard went down`)
   check(down.scrollY === 0 && down.bodyPos === 'fixed', 'lock lost or document scrolled after the keyboard went down')
 
   // Close the chat: lock released, list back.
@@ -251,14 +301,15 @@ async function phone(theme) {
   check(closed.pane === 'none', `pane still displayed after closing (${closed.pane})`)
 
   check(errors.length === 0, `console: ${errors.join(' | ')}`)
+  const rect = (r) => r && { top: +r.top.toFixed(1), bottom: +r.bottom.toFixed(1), left: +r.left.toFixed(1), right: +r.right.toFixed(1), height: +r.height.toFixed(1) }
   report.push({
-    tag, panePos: base.panePos, paneZ: base.paneZ, bodyLocked: base.bodyPos === 'fixed',
-    paneTop: base.pane.top, paneBottomDown: base.pane.bottom, backTopDown: Math.round(base.back.top * 10) / 10, backTopUp: Math.round(up.back.top * 10) / 10,
-    scrollYAfterScrollTo_down: afterScroll.scrollY, scrollYAfterScrollTo_up: up.scrollY,
-    paneHeightUp: up.pane.height, paneBottomUp: up.pane.bottom, composeBottomDown: Math.round(base.compose.bottom), composeBottomUp: Math.round(up.compose.bottom),
-    panelHeight: Math.round(open.wrap.height), panelBottomUp: Math.round(open.wrap.bottom), composeTopUpOpen: Math.round(open.compose.top),
-    pillBottom: withPill.pill ? Math.round(withPill.pill.bottom) : null, msgsBottomUp: Math.round(withPill.msgs.bottom),
-    bodyAfterClose: closed.bodyPos, errors: errors.length,
+    tag, panePos: base.panePos, paneZ: base.paneZ, bodyLocked: base.bodyPos === 'fixed', kbhPublished: base.kbh !== '' || up.kbh !== '',
+    keyboardDown: { vvh: base.vvh, scrollY: base.scrollY, pane: rect(base.pane), topbar: rect(base.topbar), back: rect(base.back), avatar: rect(base.avatar), compose: rect(base.compose), input: rect(base.input), scrollYAfterScrollTo: afterScroll.scrollY },
+    keyboardUp: { vvh: up.vvh, scrollY: up.scrollY, pane: rect(up.pane), topbar: rect(up.topbar), back: rect(up.back), avatar: rect(up.avatar), compose: rect(up.compose), input: rect(up.input), msgs: rect(up.msgs), scrollYAfterScrollTo: up.scrollY, snapBackCallsOnPan: snapCalls.length, callsOnZoomedPan: zoomed - panned.length },
+    plusPanel: { height: Math.round(open.wrap.height), bottom: Math.round(open.wrap.bottom), composeTop: Math.round(open.compose.top) },
+    pill: withPill.pill ? { bottom: Math.round(withPill.pill.bottom), msgsBottom: Math.round(withPill.msgs.bottom) } : null,
+    keyboardDownAgain: { vvh: down.vvh, pane: rect(down.pane), compose: rect(down.compose) },
+    bodyAfterClose: closed.bodyPos, errors: errors.length, scrollToCallsBeforeKeyboard: callsBeforeKeyboard,
   })
   await context.close()
 }
@@ -273,14 +324,15 @@ async function desktop() {
   const base = await state(page)
   check(base.panePos === 'relative', `desktop pane position ${base.panePos}, wanted relative`)
   check(base.bodyPos === '', `desktop body locked (${base.bodyPos})`)
-  check(base.panePad === '0px', `desktop pane padding-bottom ${base.panePad}`)
   check(!base.backVisible, 'back arrow visible on desktop')
   check(near(base.compose.bottom, 888, 1), `desktop composer bottom ${base.compose.bottom}, was 888 before this change`)
-  await setKbh(page, KBH) // a stray --kbh on desktop must not move anything either
+  await setViewport(page, { height: 600 }, 'resize') // a shorter visual viewport on desktop must not move anything either
   await page.waitForTimeout(100)
-  const withKbh = await state(page)
-  check(near(withKbh.pane.height, base.pane.height, 0.5), `desktop pane height changed with --kbh (${base.pane.height} → ${withKbh.pane.height})`)
-  await setKbh(page, 0)
+  const withVvh = await state(page)
+  check(withVvh.vvh === '600px', `--vvh not published on desktop (${withVvh.vvh})`)
+  check(near(withVvh.pane.height, base.pane.height, 0.5), `desktop pane height changed with --vvh (${base.pane.height} → ${withVvh.pane.height})`)
+  check(withVvh.scrollToCalls === base.scrollToCalls, 'desktop called scrollTo on a visual viewport change')
+  await setViewport(page, null, 'resize')
   await page.click('.fr-compose__plus')
   await page.waitForTimeout(600)
   const open = await state(page)
@@ -303,7 +355,7 @@ async function desktop() {
   check(near(wide.compose.bottom, 888, 1), `desktop composer bottom ${wide.compose.bottom} after resizing back`)
 
   check(errors.length === 0, `console: ${errors.join(' | ')}`)
-  report.push({ tag, panePos: base.panePos, bodyLocked: base.bodyPos === 'fixed', panePad: base.panePad, composeBottom: Math.round(base.compose.bottom), paneHeight: base.pane.height, paneHeightWithStrayKbh: withKbh.pane.height, panelHeight: Math.round(open.wrap.height), afterResize390: { panePos: narrow.panePos, body: narrow.bodyPos }, afterResize1440: { panePos: wide.panePos, body: wide.bodyPos }, errors: errors.length })
+  report.push({ tag, panePos: base.panePos, bodyLocked: base.bodyPos === 'fixed', composeBottom: Math.round(base.compose.bottom), paneHeight: base.pane.height, paneHeightWithVvh600: withVvh.pane.height, panelHeight: Math.round(open.wrap.height), afterResize390: { panePos: narrow.panePos, body: narrow.bodyPos }, afterResize1440: { panePos: wide.panePos, body: wide.bodyPos }, errors: errors.length })
   await context.close()
 }
 
