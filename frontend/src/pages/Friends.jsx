@@ -9,6 +9,7 @@ import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } 
 import { useI18n } from '../i18n'
 import { useAuth, useNotifications } from '../App'
 import { mbtiChipClass } from '../lib/mbti'
+import { isImeEnter } from '../lib/enterSubmit'
 
 /**
  * Friends — really the messages page.
@@ -2390,6 +2391,11 @@ export default function Friends() {
                   aria-label={t('friends.pane.messageTo', { name: activeChat.display_name })}
                   value={chatInput}
                   onChange={e => setChatInput(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key !== 'Enter' || isImeEnter(e)) return
+                    e.preventDefault()
+                    sendMessage()
+                  }}
                   onFocus={() => setChatMenuOpen(false)}
                   maxLength={1000}
                 />
