@@ -5,6 +5,13 @@
 - **改法**（化简，而不是再叠一层）：输入框在单栏模式下 16px；手机/竖屏平板打开对话时面板改为 `position: fixed`（顶栏下到屏幕底），`html/body` 在 `.is-chat` 时 `overflow: hidden`，不再依赖 100vh/100dvh；删掉 1.0.37 的聚焦模式整段 CSS；键盘打开时仍按 visualViewport 钉住（`kb-open`，盖住顶栏，对话头留出刘海）；打开对话只在有精确指针（桌面）时自动聚焦；切换对话时把残留的 window 滚动归零；顶栏加 `--safe-top`（`env(safe-area-inset-top)`）内边距，`--topbar-h` 随之加上刘海高度——浏览器和桌面里为 0，无变化。输入栏底部加 home indicator 安全区。
 - **验证**：Playwright（Chromium 模拟 iPhone 14 Pro Max 430×740，mock 接口）：进入对话 document 430×740 无横向/纵向溢出，`window.scrollTo(0,200)` 后 scrollY 仍为 0；输入框 16px；模拟 59px 刘海时顶栏 0–119、对话头 120–189；模拟键盘（`kb-open`，可视高 560）时对话头在顶、输入栏底边 = 560。`npm test` 93/93，`npm run build` 通过。**没有在真机上验证**——Chromium 模拟不了 iOS 键盘、聚焦放大和 PWA 状态栏，需要 Horizon 在 iPhone 主屏幕 App 上确认。
 
+## 2026-12-11 — 文档：证书说明改正 + todo.md 对照 1.0.44 代码逐项核对
+
+- **server.md**：证书一节原写「2026-12-11 到期、timer 不修就会再挂」。现状：证书已续，到期 2027-03-09，`certbot-renew.timer` enabled（每日 Certificate check workflow 2026-12-11 的运行结果）。改为指向 `cert-check.yml` 的运行日志看当前到期日，文件里不再写死日期；这次是 timer 还是手动续的没有记录，原文照实写明。
+- **todo.md**：快照从 1.0.35 更新到 1.0.44，补上 1.0.36–1.0.44 的发布内容。逐项对照代码（基线 `e5840b8`）后移入 Recently Done：登录错误提示、注册页 tagline（类已不存在）、塔罗历史页、Market 分享引导 + 联系方式提示、聊天发图、约时间 + 推送、双向盲评 + XP、首次三步指引、发布后增删照片、Web Push。仍开放：iPhone 键盘/安全区与 PWA 自动刷新的真机验证（布局在 1.0.36–1.0.41 又改过）、读 `ai_usage`、塔罗剩余项、星座运势、星标投票（首页投票 1.0.20 已上，星标 backlog 未做）。Market i18n PR-B 两条遗留均已关闭（`test_xp` + `test_profile_settings` 同进程 28 passed）。
+- **未核实**：Codex OAuth（原记 2026-12-10 到期）是否续上、Gateway 模型 id——代码里查不到，留作开放项。
+- 纯文档改动，`deploy.yml` 的 `paths-ignore` 不会触发重启。
+
 ## 2026-12-10 — 备忘录 v2：截止芯片 + 循环 + 优先级颜色 + 类型扩展 + 分节（Release N / Workstream A）
 
 - **范围**：`briefings/memo-places-plan.md` 第 2 节工作流 A 与 3.1；不含好去处、生日。作者 Fable 5.1（实现），基线 `ae04a63`（1.0.42）。

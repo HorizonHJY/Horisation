@@ -1,16 +1,19 @@
 # Horisation — To-Do List
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
 ---
 
-## 2026-12-09 status snapshot
+## 2026-12-11 status snapshot
 
-- **Live:** 1.0.35.
-- **Recently shipped:** Housing/landlord feed (1.0.11); release log in System → App Version (1.0.14) and version card at the top of System (1.0.15); message-board zodiac badge wrap fix (1.0.13); friend-chat white-screen fix (1.0.17); My Listings status/date order plus chat `+` panel (1.0.18); mobile Market rail and nav group labels (1.0.19); Home feature polls (1.0.20); password hashing + backend CI + certificate renewal/sentinel (1.0.21); chat composer/mobile surface + PWA auto-refresh (1.0.23); iPhone chat safe area + expired-session re-login (1.0.24); safe-area lift clamped to 8px (1.0.25); mobile chat pinned under topbar and composer gap 8px (1.0.26); chat pane height sourced from visualViewport (1.0.27); single visualViewport keyboard count, centered loading, 备忘录 rename/due-date/alignment (1.0.28); chat body lock removed (1.0.29); fixed pane reverted to 1.0.25 in-flow layout (1.0.30); memo due time HH:MM (1.0.31); all custom chat keyboard sizing/padding removed (1.0.32); scroll pin removed and meetup-history chat target fixed (1.0.34); home rail hot/fresh rotation and display-name-only UI across market, FX, sublets and people chips (1.0.35).
-- **Verified:** PWA works on Horizon's device; zodiac badge optional visibility is already implemented (`zodiac_visible` + Profile toggle).
+- **Live:** 1.0.44 (`release.json`, released 2026-12-11).
+- **Shipped since the 1.0.35 snapshot:** on-screen keyboard resizes the layout viewport (1.0.36); phone chat focus mode, topbar/sidebar hidden while the composer has focus (1.0.37); chat pane pinned to the visual viewport while the keyboard is open (1.0.38); pane and pan reset after the keyboard closes (1.0.39); daily tarot card starts face down and flips on tap (1.0.40); chat attachment panel grows above the composer (1.0.41); EN/ZH sweep of every remaining page and component (1.0.42); memo v2 — due/repeat chips, repeating memos, priority colours, ten memo types, date sections (2026-12-10, after 1.0.42); friend chat sends on Enter again with the IME guard, phone return key labelled send (1.0.44).
+- **Earlier (to 1.0.35):** Housing/landlord feed (1.0.11); release log + version card in System (1.0.14–1.0.15); Home feature polls (1.0.20); password hashing + backend CI + certificate sentinel (1.0.21); the 1.0.23–1.0.34 chat keyboard/safe-area iterations; memo due time (1.0.31); home rail hot/fresh rotation and display-name-only UI (1.0.35).
+- **Verified:** PWA works on Horizon's device; zodiac badge optional visibility is implemented (`zodiac_visible` + Profile toggle); origin certificate renewed, valid to 2027-03-09 (daily Certificate check workflow, see `Doc/server.md`).
 - **Not doing:** super-admin wearable label; Meetup in non-listing chats (shelved 2026-12-09 by Horizon).
-- **Open decisions:** Codex OAuth expires 2026-12-10; exact model ids for “Opus 5.5 / Sonnet 5.5 / GPT-6.2 Sol” are not in the Gateway yet.
+- **Open decisions:** the Codex OAuth noted as expiring 2026-12-10 has passed that date; whether it was renewed is not recorded here. Exact model ids for "Opus 5.5 / Sonnet 5.5 / GPT-6.2 Sol" in the Gateway: not re-checked.
+
+Items below were checked against the code on 2026-12-11 (base `e5840b8`, 1.0.44). Anything the code now does moved to *Recently Done*.
 
 ---
 
@@ -18,21 +21,13 @@ Last updated: 2026-12-10
 
 | Priority | Item | Notes |
 |----------|------|-------|
-| Medium | Verify iPhone chat safe area and keyboard | 1.0.30 reverts to the 1.0.25 in-flow chat layout; verify the composer is visible above the keyboard and the topbar/back button stay fixed on a notch iPhone. |
-| Medium | Verify PWA auto-refresh on installed devices | 1.0.23 auto-refreshes once per new build in browser simulation; confirm on iOS Safari home-screen and Android Chrome home-screen. |
-| High | Login 401 has no visible feedback? | During the 2026-09-07 session a user entered a wrong password 5 times and reported "nothing happens". Verify `Login.jsx` surfaces the 401; same defect class as the Market posting flow. |
-| Medium | Tarot P1: history page | `GET /api/tarot/readings` already serves it; the page is not written. v1 deck + spread (09-08); v2 choose your own three (09-09); v3 tap to look closer (09-10); v4 Start-first copy, reveal-as-you-pick, Chinese names + keywords (09-12); v5 AI reading + rating (09-20). Still open: reversed cards, other spreads (Celtic Cross), Chinese rendering of Waite's long text (only keywords are bilingual). |
-
-| Medium | Register page tagline overlaps the form at ≤600px | The rule hiding `.login-tagline` is `@media (max-width:1024px) and (min-width:601px)`, so 375px falls outside it |
-| Low | Read the first `ai_usage` rows | Key is on the server and real readings work (2026-09-20 evening). Worth one look at latency / tokens / cost after a few days of use, and at the first ratings. |
-| Medium | Horoscope (每日星座运势) | Shelved 2026-10-19 pending MBTI feedback. Plan: profile birthday → derived zodiac; home-page card below weather, collapsed by default; AI feature `horoscope`, cached per (zodiac, date). If users ask for it, revive. |
+| Medium | Verify iPhone chat keyboard and safe area on a device | The layout changed again after this row was written: 1.0.36 lets the keyboard resize the viewport, 1.0.37 hides the topbar while composing, 1.0.38–1.0.39 pin the pane to the visual viewport and reset it on close, 1.0.41 moved the attachment panel above the composer. Needs a check on a notch iPhone: composer above the keyboard, back button reachable, nothing left scrolled after the keyboard closes. |
+| Medium | Verify PWA auto-refresh on installed devices | 1.0.23 auto-refreshes once per new build in browser simulation; confirm on iOS Safari home-screen and Android Chrome home-screen. Cannot be checked from the code. |
+| Low | Read the first `ai_usage` rows | Needs the production database, not the code. One look at latency / tokens / cost and at the first ratings and 准/不准 verdicts. |
+| Low | Tarot: what is still open | History page shipped (`/tarot/history`). Still not built: other spreads (Celtic Cross); Chinese for Waite's long text (the deck has `name_zh` + `keywords_zh` only). Reversed cards stay out by the owner's call. |
+| Medium | Horoscope (每日星座运势) | Shelved 2026-10-19 pending MBTI feedback; nothing in the code yet. Plan: profile birthday → derived zodiac; home-page card below weather, collapsed by default; AI feature `horoscope`, cached per (zodiac, date). |
+| Low | Feature voting: star backlog | The Home feature poll shipped in 1.0.20 (`poll_controller.py`: one active poll, three options + one custom answer, horizon posts). The bigger idea — a standing backlog anyone can star, flipping to "building" at 50 stars — is not built and stays shelved (2026-10-19). |
 | Shelved | Meetup in non-listing chats | Horizon decided 2026-12-09 not to build this. Direct friend chats keep the normal composer without Meetup. |
-| Medium | Market 分享引导 + 联系方式提示 | 商品详情/我的商品加分享提示;发起 interest 时提示补充联系方式,聊天内可请求;不公开显示。见 `Doc/market-ux-feedback-2026-12-06.md`。 |
-| Medium | Market 聊天发图片 | 输入框旁加图片按钮,相机/相册,复用现有图片限制。见同一文档。 |
-| Medium | Market 约时间 + 到时推送 | 聊天提议时间,到点推送;iOS 日历/闹钟作为后续可选项,先补推送链路。 |
-| Medium | Market 双向评价 + 盲评 + XP | 双方都写完后互相可见;5★+10、4★+5、3★+2;一个 Deal 每人一次。 |
-| Low | Market 首次使用三步指引 | 浏览 → 联系 → 约时间,只显示一次,profile 可重开。 |
-| Medium | Feature voting (「待开发投票」) | Shelved 2026-10-19 (Horizon). Home-page backlog list, admin posts items, every user can star-vote one per item, maybe a one-line reason; at 50 stars it flips to "building" and the dev gets notified. Likely needs an admin-side proposal queue first. Revisit after MBTI ships. |
 
 ---
 
@@ -94,14 +89,23 @@ according to the chosen language.
 
 | Item | Notes |
 |------|-------|
-| Avalon board game | Social deduction game |
-| More games | Expand "For Fun" section |
-| Push notifications | Browser push for new messages / friend requests |
+| Avalon board game | Social deduction game; nothing in the code yet. |
+| More games | Expand "For Fun". Since added: Who Is the Undercover (`/fun/undercover`), Truth or Dare (`/fun/truth-or-dare`), alongside Gomoku and online Gomoku. |
 
 ## Recently Done
 
 | Item | Date | Notes |
 |------|------|-------|
+| Web push notifications | before 2026-12-11 | `push_controller.py` (VAPID, `web_push_subscription`); offline users get a push for chat messages, friend and contact requests, and the 15-minute meetup reminder. Was under Feature Ideas. |
+| Login shows a wrong-password error | before 2026-12-11 | `Login.jsx` renders the server's error (or `auth.invalidCredentials`) in an alert on any failed login. Was the "Login 401 has no visible feedback?" row. |
+| Register tagline overlap at ≤600px | before 2026-12-11 | `.login-tagline` no longer exists in `index.css` or `Register.jsx`; the element that overlapped is gone. |
+| Tarot history page | before 2026-12-11 | `/tarot/history` (`TarotHistory.jsx`), 20 per page, each row opens to the full reading. |
+| Market 分享引导 + 联系方式提示 | before 2026-12-11 | Share buttons on the listing card/detail and *Share my page* on My Listings; when you send interest without contact info, the chat shows `friends.pane.contactHint` linking to Profile. |
+| Market 聊天发图片 | before 2026-12-11 | `POST /api/friends/chat/upload` to R2, messages travel as `[img]<url>`, rendered as photos in chat and previews. |
+| Market 约时间 + 到时推送 | before 2026-12-11 | Meetups (`market_meetups`, Market → Meetup agenda, `.ics`), and `meetup_worker.py` sends a socket event plus web push 15 minutes before an accepted time. |
+| Market 双向评价 + 盲评 + XP | before 2026-12-11 | Reviews are held blind until both sides submit or 7 days pass; reviewee gets 5★ +10 / 4★ +5 / 3★ +2 (`review_recv`), reviewer +10, once per deal. |
+| Market 首次使用三步指引 | before 2026-12-11 | `OnboardingModal` in `Market.jsx` (browse → contact → meet), shown once via `localStorage['market_onboarding_seen']`, reopened from a button on the Market page (not from Profile as first planned). |
+| Listing photos can be added or removed after posting | before 2026-12-11 | `POST /listings/<id>/images` and `DELETE /listings/<id>/images/<image_id>`; id, URL and view count are kept. |
 | Friends 页重做（Teams 式两栏，Chats 默认） | 2026-09-21 | 桌面左栏 Chats / Friends / Requests / Add + 右栏对话，手机一次一栏。Chats 列出所有会话含非好友（新 `GET /api/friends/conversations`，修了非好友私信无处可点的 bug）。好友行五个图标 → 一个文字 chip（View contact / Request contact / Requested · waiting / Contact hidden）+ `···` 整句菜单；眼睛图标没了。删好友走 ConfirmDialog。 |
 | 首页天气：华氏 + 摄氏，顺手修了单位错标 | 2026-09-20 | Open-Meteo 默认回摄氏度，后端没传 `temperature_unit`，前端却写 °F——"27°F Overcast" 其实是 27°C。现在后端两种单位都算好返回（key 里带单位），首页显示 `78°F / 26°C`。 |
 | Travel Planner 对全员开放 | 2026-09-20 | 同塔罗牌的做法：删 `features.js` 的 `travelPlanner`、路由的 `FeatureRoute`、侧边栏条目的 `feature`。后端 `/api/travel/*` 本来就只查登录和所有权，没有角色门。Bill Split 仍是 vip+。 |
@@ -155,10 +159,6 @@ according to the chosen language.
 > **Superseded again 2026-12-07.** The accent rule is withdrawn. The site is fully bilingual with a
 > remembered per-account preference; accents survive only on the three whitelisted items.
 
-> **Listing image re-upload** was listed here *and* under In Progress. It stays in In Progress:
-> the workaround (delete + re-post) also destroys the listing's view count and its URL, which
-> now matters because listings are shareable.
-
-## Market i18n PR-B (2026-12-07)
-- `pages/MarketMeetups.jsx:33` 的 `Done` / `Expired` 仍是硬编码英文，PR-B 迁页面正文时一并走字典（pre-existing）。
-- 测试隔离：`tests/test_xp.py` 与 `tests/test_profile_settings.py` 同进程运行会缺表，分别运行均通过；与本轮改动无关。
+## Market i18n PR-B (2026-12-07) — both items closed
+- `MarketMeetups.jsx` `Done` / `Expired` now go through `t('common.done')` / `t('market.meetups.expired')`.
+- `tests/test_xp.py` and `tests/test_profile_settings.py` pass when run together in one process (28 passed, checked 2026-12-11).

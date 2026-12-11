@@ -174,9 +174,14 @@ follows that redirect, so it can still succeed as long as 443 serves
 `journalctl -u certbot` rather than assuming; the cause of the August 2026 silent failure
 was never established.
 
-Renewed by hand 2026-09-12. Current certificate: `notBefore Sep 12 15:27 2026`,
-`notAfter Dec 11 15:27 2026`. If the timer is not fixed, **it goes down again on
-2026-12-11**.
+Renewed by hand 2026-09-12 (`notAfter Dec 11 15:27 2026`). It has been renewed again
+since (a 90-day certificate ending 2027-03-09 was issued around 2026-12-09; whether the
+timer or a hand renewal did it is not recorded), and the 2026-12-11 run of the daily
+**Certificate check** workflow (`.github/workflows/cert-check.yml`, 09:00 UTC, SSHes
+to the box) reported the origin certificate valid until **2027-03-09** with
+`certbot-renew.timer` enabled. That workflow fails when fewer than 14 days are left
+or the timer is not enabled, so its run log is the place to read the current expiry;
+this file does not track the date any more.
 
 ## R2 bucket CORS — no longer needed by "Export as image" (kept for history)
 
