@@ -1,3 +1,10 @@
+## 2026-12-11 — iPhone PWA 聊天：打字时对话头被推走、输入框与键盘之间的白边
+
+- **现象**（PR 9 上线后 Horizon 真机截图）：进入和发送后都正常；键盘打开时顶栏和对话头被推出屏幕，输入栏和键盘之间还有一条白边。
+- **根因**：① `Friends.jsx` 判断键盘用 `innerHeight - visualViewport.height > 100`，真机上从没成立——`kb-open` 没有加上，面板没被钉到可视区域，iOS 照旧平移整页。② 输入栏底部的 home indicator 安全区（约 34px）在键盘打开时仍在，就是那条白边。
+- **改法**：键盘判断改为「输入栏有焦点」且（可视高度比未打字时记下的高度小 100 以上，或 `visualViewport.offsetTop > 0` 即页面被平移）；`focusin/focusout` 后在 100/300/600ms 再检查一次，跟上键盘动画。`.fr-compose:focus-within` 时底部内边距回到 12px。
+- **验证**：Playwright 模拟 iPhone，伪造 innerHeight 与 visualViewport 同时缩到 420、offsetTop 120：`kb-open` 生效，面板 = 可视区域（120–540），对话头在顶、输入栏底边 = 540；失焦恢复后面板回到顶栏下方。`npm run build` 通过。**真机仍需 Horizon 确认。**
+
 ## 2026-12-11 — 登录输错密码：每次都有可见反馈 + 错误码走翻译
 
 - **复现**（本地 Flask + Playwright，390/1440）：第一次输错**会**显示「Invalid username or password」——todo.md 那条（2026-09-07）的主体已经不成立。剩下两处：① 第 2～5 次输错时，提交先清空错误再画回一模一样的框，密码也不清空，看上去就是「点了没反应」；② `Login.jsx` 用 `data.error || t(...)`，服务器的英文句子永远盖过翻译，切到中文也是英文（目前未登录页固定英文，切换开放后才会露出来）。

@@ -3171,6 +3171,9 @@ button.fr-chip:hover { filter: brightness(.96); }
   }
   /* Home indicator clearance while the keyboard is closed. */
   .fr-shell.is-chat .fr-compose { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  /* Typing: the keyboard covers the home indicator, so that 34px would only
+     be a white band between the input and the keyboard. */
+  .fr-shell.is-chat .fr-compose:focus-within { padding-bottom: 12px; }
   /* iOS zooms the whole page when a focused field's text is under 16px, and
      never zooms back. That zoom was what pushed the bubbles off the right
      edge, and it switched off the keyboard handling in Friends.jsx (which
