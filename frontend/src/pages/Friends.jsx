@@ -863,10 +863,19 @@ export default function Friends() {
     let raf = 0
     let scrollRaf = 0
     let wasOpen = false
+    // Full height with no keyboard, remembered while nothing is being typed.
+    // On a real iPhone PWA (2026-12-11 screenshots) the old test,
+    // innerHeight - vv.height > 100, evidently never fired: the pane was not
+    // pinned and iOS panned the chat header off the top. Compare against this
+    // remembered height instead, and treat any pan (offsetTop) as a keyboard.
+    let baseH = Math.max(window.innerHeight, root.clientHeight, vv.height)
     const sync = () => {
       raf = 0
       const zoomed = Math.abs((vv.scale || 1) - 1) > 0.01
-      const open = phoneQuery.matches && !zoomed && window.innerHeight - vv.height > 100
+      const composing = !!document.activeElement?.closest?.('.fr-compose')
+      if (!composing) baseH = Math.max(window.innerHeight, root.clientHeight, vv.height)
+      const keyboard = baseH - vv.height > 100 || vv.offsetTop > 1
+      const open = phoneQuery.matches && !zoomed && composing && keyboard
       document.body.classList.toggle('kb-open', open)
       if (open) {
         root.style.setProperty('--vv-top', `${Math.round(vv.offsetTop)}px`)
@@ -890,6 +899,16 @@ export default function Friends() {
     vv.addEventListener('resize', schedule)
     vv.addEventListener('scroll', schedule)
     window.addEventListener('orientationchange', schedule)
+    // The keyboard animates in after focus; re-check across it so a resize
+    // event that lands before the focus is recorded is not the last word.
+    let focusTimers = []
+    const onFocusChange = () => {
+      schedule()
+      focusTimers.forEach(clearTimeout)
+      focusTimers = [100, 300, 600].map(ms => setTimeout(schedule, ms))
+    }
+    document.addEventListener('focusin', onFocusChange)
+    document.addEventListener('focusout', onFocusChange)
     sync()
     return () => {
       if (raf) cancelAnimationFrame(raf)
@@ -897,6 +916,9 @@ export default function Friends() {
       vv.removeEventListener('resize', schedule)
       vv.removeEventListener('scroll', schedule)
       window.removeEventListener('orientationchange', schedule)
+      document.removeEventListener('focusin', onFocusChange)
+      document.removeEventListener('focusout', onFocusChange)
+      focusTimers.forEach(clearTimeout)
       document.body.classList.remove('kb-open')
       root.style.removeProperty('--vv-top')
       root.style.removeProperty('--vv-h')
