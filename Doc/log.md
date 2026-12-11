@@ -6,6 +6,13 @@
 - **测试**：`tests/test_auth.py` +12（各错误码、未知用户与错密码同形、500 不带异常文本、成功仍返回 user）；后端 `pytest tests` **492 passed + 97 subtests**。前端新 `lib/__tests__/loginError.test.js`（入 `npm test`），**97/97**；`npm run build` 通过。浏览器 390：连输 3 次错密码，第 1 次「Invalid username or password」，第 2、3 次多出「Attempt 2/3 failed…」，密码框清空并获得焦点。
 - todo.md 的条目由文档线程（PR 7）处理，本次不改。
 
+## 2026-12-11 — 文档：证书说明改正 + todo.md 对照 1.0.44 代码逐项核对
+
+- **server.md**：证书一节原写「2026-12-11 到期、timer 不修就会再挂」。现状：证书已续，到期 2027-03-09，`certbot-renew.timer` enabled（每日 Certificate check workflow 2026-12-11 的运行结果）。改为指向 `cert-check.yml` 的运行日志看当前到期日，文件里不再写死日期；这次是 timer 还是手动续的没有记录，原文照实写明。
+- **todo.md**：快照从 1.0.35 更新到 1.0.44，补上 1.0.36–1.0.44 的发布内容。逐项对照代码（基线 `e5840b8`）后移入 Recently Done：登录错误提示、注册页 tagline（类已不存在）、塔罗历史页、Market 分享引导 + 联系方式提示、聊天发图、约时间 + 推送、双向盲评 + XP、首次三步指引、发布后增删照片、Web Push。仍开放：iPhone 键盘/安全区与 PWA 自动刷新的真机验证（布局在 1.0.36–1.0.41 又改过）、读 `ai_usage`、塔罗剩余项、星座运势、星标投票（首页投票 1.0.20 已上，星标 backlog 未做）。Market i18n PR-B 两条遗留均已关闭（`test_xp` + `test_profile_settings` 同进程 28 passed）。
+- **未核实**：Codex OAuth（原记 2026-12-10 到期）是否续上、Gateway 模型 id——代码里查不到，留作开放项。
+- 纯文档改动，`deploy.yml` 的 `paths-ignore` 不会触发重启。
+
 ## 2026-12-10 — 备忘录 v2：截止芯片 + 循环 + 优先级颜色 + 类型扩展 + 分节（Release N / Workstream A）
 
 - **范围**：`briefings/memo-places-plan.md` 第 2 节工作流 A 与 3.1；不含好去处、生日。作者 Fable 5.1（实现），基线 `ae04a63`（1.0.42）。
