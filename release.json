@@ -1,8 +1,8 @@
 {
-  "version": "1.0.44",
-  "display": "1.0.44",
-  "git_sha": "239e3bf",
-  "released_at": "2026-12-11T16:15:38Z",
-  "summary_zh": "好友聊天恢复回车发送：中文输入法选词回车不会误发，手机回车键标注为发送。",
-  "summary_en": "Friend chat sends on Enter again, guarded against IME candidate confirmation; the phone return key is labelled send."
+  "version": "1.0.45",
+  "display": "1.0.45",
+  "git_sha": "82ebf64",
+  "released_at": "2026-12-11T18:16:54Z",
+  "summary_zh": "合并 PR #11：iPhone PWA 聊天键盘固定、去掉聚焦缩放，登录错误提示可见并支持中英。",
+  "summary_en": "Merge PR #11: fixed iPhone PWA chat pane while typing, removed focus zoom, and made login errors visible and translated."
 }
