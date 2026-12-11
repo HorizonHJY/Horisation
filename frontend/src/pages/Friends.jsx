@@ -2398,6 +2398,7 @@ export default function Friends() {
                   }}
                   onFocus={() => setChatMenuOpen(false)}
                   maxLength={1000}
+                  enterKeyHint="send"
                 />
                 <button type="button" className="btn btn-primary" onClick={sendMessage} disabled={!chatInput.trim() && !interestDraft}>
                   <i className="fas fa-paper-plane" aria-hidden="true" /><span className="d-none d-sm-inline ms-1">{t('friends.pane.send')}</span>
