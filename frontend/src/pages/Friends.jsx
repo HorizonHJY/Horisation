@@ -849,11 +849,12 @@ export default function Friends() {
 
   // ── Phone keyboard: follow the visual viewport ───────────────────────────
   // iOS never resizes the layout viewport for the keyboard (the
-  // interactive-widget hint in index.html is ignored there), so a 100dvh pane
-  // keeps full height and Safari pans the page to reveal the composer: the
-  // chat header leaves the screen and a gap opens above the keyboard. While
-  // the keyboard is open on a phone, pin the pane to the visible rectangle
-  // and lock the document so the pan cannot show anything behind it.
+  // interactive-widget hint in index.html is ignored there), so the fixed
+  // pane keeps full height and Safari pans the page to reveal the composer:
+  // the chat header leaves the screen and a gap opens above the keyboard.
+  // While the keyboard is open on a phone, pin the pane to the visible
+  // rectangle. This stands down while the page is zoomed, which is why the
+  // composer must stay at 16px (index.css): iOS zooms on focus below that.
   useEffect(() => {
     const vv = window.visualViewport
     if (!vv) return
@@ -901,6 +902,15 @@ export default function Friends() {
       root.style.removeProperty('--vv-h')
     }
   }, [])
+
+  // Opening a chat on a phone: the pane is fixed to the screen, so any scroll
+  // the page kept from the list (or from an earlier keyboard pan) would only
+  // show as page background under the composer. Start from the top.
+  const activeChatUser = activeChat?.username
+  useEffect(() => {
+    if (!activeChatUser) return
+    if (window.matchMedia('(max-width: 1023.98px)').matches && window.scrollY) window.scrollTo(0, 0)
+  }, [activeChatUser])
 
   const friendSet = new Set(friends.map(f => f.username))
   const isFriend  = (username) => friendSet.has(username)
@@ -1288,7 +1298,12 @@ export default function Friends() {
     }
     // preventScroll: a plain focus() scrolls every overflow-hidden ancestor
     // to reveal the input, which drags the shell's content out of frame.
-    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }))
+    // Only with a real pointer: on a phone a programmatic focus raises no
+    // keyboard on iOS but still leaves the field focused, and iOS then treats
+    // the next tap as a re-focus (scroll, zoom) of a field it never showed.
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }))
+    }
     return person
   }
 
