@@ -83,23 +83,34 @@ def admin_required(f):
 
 @auth_bp.route('/login', methods=['POST'])
 def login():
-    """用户登录"""
-    try:
-        data = request.get_json()
-        if not data:
-            return jsonify({'ok': False, 'error': 'Invalid JSON data'}), 400
+    """用户登录
 
-        username = data.get('username', '').strip()
-        password = data.get('password', '')
+    Every failure carries a stable `code` the login page translates
+    (`auth.errors.<code>`), so a wrong password reads in the user's language
+    rather than as this English sentence. A wrong password and an unknown or
+    disabled account share INVALID_CREDENTIALS on purpose: telling them apart
+    would let anyone probe which usernames exist.
+    """
+    try:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({'ok': False, 'code': 'INVALID_JSON', 'error': 'Invalid JSON data'}), 400
+
+        username = str(data.get('username') or '').strip()
+        password = data.get('password') or ''
+        if not isinstance(password, str):
+            password = ''
 
         if not username or not password:
-            return jsonify({'ok': False, 'error': 'Username and password required'}), 400
+            return jsonify({'ok': False, 'code': 'CREDENTIALS_REQUIRED',
+                            'error': 'Username and password required'}), 400
 
         # 认证用户
         success, user_info = user_manager.authenticate_user(username, password)
 
         if not success:
-            return jsonify({'ok': False, 'error': 'Invalid username or password'}), 401
+            return jsonify({'ok': False, 'code': 'INVALID_CREDENTIALS',
+                            'error': 'Invalid username or password'}), 401
 
         # 创建会话
         session_token = user_manager.create_session(username)
@@ -112,8 +123,10 @@ def login():
             'session_token': session_token
         })
 
-    except Exception as e:
-        return jsonify({'ok': False, 'error': f'Login failed: {str(e)}'}), 500
+    except Exception:
+        # The exception text can name tables and paths; keep it in the log.
+        current_app.logger.exception('login failed')
+        return jsonify({'ok': False, 'code': 'LOGIN_FAILED', 'error': 'Login failed'}), 500
 
 @auth_bp.route('/logout', methods=['POST'])
 @login_required
