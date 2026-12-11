@@ -1259,6 +1259,16 @@ h1, h2, h3, h4, h5, h6,
   background-color: rgba(5, 6, 15, 0.04);
   box-shadow: none;
 }
+/* Login failure: a short shake so a repeat wrong password visibly lands. */
+.login-error { animation: login-error-shake .32s ease-in-out; }
+.login-error__hint { margin-top: .2rem; opacity: .85; font-size: .8rem; }
+@keyframes login-error-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+@media (prefers-reduced-motion: reduce) { .login-error { animation: none; } }
+.login-input[aria-invalid="true"] { border-color: rgba(192, 57, 43, 0.55); }
 .login-icon {
   position: absolute;
   left: 0.9rem;

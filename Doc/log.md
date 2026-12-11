@@ -1,3 +1,11 @@
+## 2026-12-11 — 登录输错密码：每次都有可见反馈 + 错误码走翻译
+
+- **复现**（本地 Flask + Playwright，390/1440）：第一次输错**会**显示「Invalid username or password」——todo.md 那条（2026-09-07）的主体已经不成立。剩下两处：① 第 2～5 次输错时，提交先清空错误再画回一模一样的框，密码也不清空，看上去就是「点了没反应」；② `Login.jsx` 用 `data.error || t(...)`，服务器的英文句子永远盖过翻译，切到中文也是英文（目前未登录页固定英文，切换开放后才会露出来）。
+- **后端**（`auth_controller.login`）：失败都带 `code`：`INVALID_CREDENTIALS` 401（错密码、无此用户、停用账号同一个码，不泄露用户名是否存在）、`CREDENTIALS_REQUIRED` 400、`INVALID_JSON` 400、`LOGIN_FAILED` 500。500 不再把异常文本回给客户端（写日志）。`get_json(silent=True)`，非字符串密码按空处理。
+- **前端**：新 `lib/loginError.js`（code → i18n key，无 code 时按状态回退，无状态 = 连接失败）。`Login.jsx` 存 key 不存文本；错误框移到登录按钮正上方（手机键盘弹起时卡片顶部不可见）、`role="alert"`、每次失败以 `key` 重挂载 → 轻微抖动（尊重 `prefers-reduced-motion`）并重新播报；第 2 次起加一行「第 N 次尝试失败，请检查大小写锁定和输入法。」；清空并重新聚焦密码框，`aria-invalid` 红框。新文案 `auth.credentialsRequired / loginFailed / attemptCount`（en + zh）。
+- **测试**：`tests/test_auth.py` +12（各错误码、未知用户与错密码同形、500 不带异常文本、成功仍返回 user）；后端 `pytest tests` **492 passed + 97 subtests**。前端新 `lib/__tests__/loginError.test.js`（入 `npm test`），**97/97**；`npm run build` 通过。浏览器 390：连输 3 次错密码，第 1 次「Invalid username or password」，第 2、3 次多出「Attempt 2/3 failed…」，密码框清空并获得焦点。
+- todo.md 的条目由文档线程（PR 7）处理，本次不改。
+
 ## 2026-12-10 — 备忘录 v2：截止芯片 + 循环 + 优先级颜色 + 类型扩展 + 分节（Release N / Workstream A）
 
 - **范围**：`briefings/memo-places-plan.md` 第 2 节工作流 A 与 3.1；不含好去处、生日。作者 Fable 5.1（实现），基线 `ae04a63`（1.0.42）。

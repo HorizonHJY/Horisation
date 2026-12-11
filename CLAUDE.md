@@ -173,7 +173,7 @@ bash ~/deploy.sh       # calls scripts/deploy.sh in the project
 ### Auth `/api/auth/`
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
-| POST | `/login` | Public | Login |
+| POST | `/login` | Public | Login. Failures carry `code`: `INVALID_CREDENTIALS` 401 (wrong password, unknown and disabled accounts alike), `CREDENTIALS_REQUIRED` / `INVALID_JSON` 400, `LOGIN_FAILED` 500; `frontend/src/lib/loginError.js` maps them to `auth.*` keys |
 | POST | `/logout` | login | Logout |
 | GET | `/check-session` | Public | Check session |
 | GET | `/profile` | login | Get own profile |

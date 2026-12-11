@@ -1,14 +1,20 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api } from '../api'
 import FlowerCanvas from '../components/FlowerCanvas'
 import { useI18n, LangSwitch } from '../i18n'
+import { loginErrorKey } from '../lib/loginError'
 
 export default function Login() {
   const [form, setForm] = useState({ username: '', password: '' })
-  const [error, setError] = useState('')
+  // The error is a key, not text, so switching language re-renders it.
+  // `failures` counts wrong tries: each one must look different from the
+  // last, or a repeat reads as "nothing happens" (todo.md, 2026-09-07).
+  const [errorKey, setErrorKey] = useState('')
+  const [failures, setFailures] = useState(0)
   const [loading, setLoading] = useState(false)
+  const passwordRef = useRef(null)
   const { login, continueAsGuest } = useAuth()
   const { t } = useI18n()
   const navigate = useNavigate()
@@ -29,7 +35,8 @@ export default function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setError('')
+    // The old message stays up while the request runs; clearing it first made
+    // a second wrong try flash the same box back, which looked like nothing.
     setLoading(true)
     try {
       const data = await api.post('/api/auth/login', form)
@@ -37,10 +44,16 @@ export default function Login() {
         login(data.user)
         goAfterAuth()
       } else {
-        setError(data.error || t('auth.invalidCredentials'))
+        const key = loginErrorKey(data)
+        setErrorKey(key)
+        if (key === 'auth.invalidCredentials') {
+          setFailures(n => n + 1)
+          setForm(f => ({ ...f, password: '' }))
+          requestAnimationFrame(() => passwordRef.current?.focus())
+        }
       }
     } catch {
-      setError(t('auth.connectionError'))
+      setErrorKey('auth.connectionError')
     } finally {
       setLoading(false)
     }
@@ -123,10 +136,6 @@ export default function Login() {
                 {t('auth.signInAccount')}
               </p>
 
-              {error && (
-                <div className="alert alert-danger py-2 small mb-3">{error}</div>
-              )}
-
               <form onSubmit={handleSubmit}>
                 <div className="mb-3">
                   <label className="form-label fw-semibold" style={{ fontSize: '.875rem' }}>{t('auth.username')}</label>
@@ -143,7 +152,7 @@ export default function Login() {
                     />
                   </div>
                 </div>
-                <div className="mb-4">
+                <div className={errorKey ? 'mb-3' : 'mb-4'}>
                   <label className="form-label fw-semibold" style={{ fontSize: '.875rem' }}>{t('auth.password')}</label>
                   <div className="login-group">
                     <i className="fas fa-lock login-icon" />
@@ -154,10 +163,30 @@ export default function Login() {
                       value={form.password}
                       onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
                       autoComplete="current-password"
+                      ref={passwordRef}
+                      aria-invalid={errorKey === 'auth.invalidCredentials' || undefined}
+                      aria-describedby={errorKey ? 'login-error' : undefined}
                       required
                     />
                   </div>
                 </div>
+                {/* Next to the button, not above the form: on a phone with the
+                    keyboard up, the top of the card is off screen. The key
+                    remounts the box on every failure so it replays its shake
+                    and screen readers announce it again. */}
+                {errorKey && (
+                  <div
+                    key={failures}
+                    id="login-error"
+                    role="alert"
+                    className="alert alert-danger py-2 small mb-3 login-error"
+                  >
+                    <div>{t(errorKey)}</div>
+                    {errorKey === 'auth.invalidCredentials' && failures >= 2 && (
+                      <div className="login-error__hint">{t('auth.attemptCount', { n: failures })}</div>
+                    )}
+                  </div>
+                )}
                 <button
                   type="submit"
                   className="btn btn-primary w-100"
