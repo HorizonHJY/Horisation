@@ -7,7 +7,11 @@
 :root {
   /* Layout */
   --sidebar-w:      240px;
-  --topbar-h:       60px;
+  /* The installed iPhone app draws under the status bar (viewport-fit=cover),
+     so the bar grows by the notch and pads its content below it. 0 in a
+     browser tab and on desktop, where nothing changes. */
+  --safe-top:       env(safe-area-inset-top, 0px);
+  --topbar-h:       calc(60px + var(--safe-top));
   --nav-slide:      .28s cubic-bezier(.2, .8, .2, 1);   /* desktop sidebar open/close */
 
   /* Surfaces */
@@ -289,7 +293,7 @@ h1, h2, h3, h4, h5, h6,
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-soft);
   display: flex; align-items: center;
-  padding: 0 28px 0 20px; z-index: 99;
+  padding: var(--safe-top) 28px 0 20px; z-index: 99;
   overflow: visible;
 }
 .user-avatar {
@@ -3152,15 +3156,27 @@ button.fr-chip:hover { filter: brightness(.96); }
   .page-content:has(.fr-page.is-chat) { padding: 0; }
   .fr-page.is-chat { padding: 0; max-width: none; }
   .fr-page.is-chat .fr-head { display: none; }
+  /* An open chat is fixed to the screen under the topbar, and the document
+     behind it cannot scroll. Every earlier in-flow version (1.0.23-1.0.39)
+     left a page that iOS could pan or keep scrolled: the chat header slid
+     under the status bar and a strip of page background showed below the
+     composer. Nothing here depends on 100vh/100dvh. */
+  html:has(.fr-page.is-chat), body:has(.fr-page.is-chat) { overflow: hidden; overscroll-behavior: none; }
   .fr-shell.is-chat .fr-pane {
     display: flex;
-    /* Plain document flow: no custom keyboard height, no extra pane padding.
-       iOS moves the focused input itself; the pane is just the visible height
-       under the fixed topbar. */
-    height: calc(100dvh - var(--topbar-h));
-    min-height: 320px;
+    position: fixed; left: 0; right: 0; bottom: 0;
+    top: var(--topbar-h);
+    z-index: 50;
     background: var(--bg-surface); border: 0; border-top: 1px solid var(--border-medium); border-radius: 0; overflow: hidden;
   }
+  /* Home indicator clearance while the keyboard is closed. */
+  .fr-shell.is-chat .fr-compose { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  /* iOS zooms the whole page when a focused field's text is under 16px, and
+     never zooms back. That zoom was what pushed the bubbles off the right
+     edge, and it switched off the keyboard handling in Friends.jsx (which
+     stands down while the page is zoomed), so the gap above the keyboard and
+     the lost header followed from it. */
+  .fr-compose__in { font-size: 16px; }
   .fr-back { display: inline-flex; }
   /* Phone uses the back arrow; the desktop X would duplicate it. */
   .fr-close { display: none; }
@@ -8141,39 +8157,19 @@ button.fr-chip:hover { filter: brightness(.96); }
   .meetup-row__actions { justify-content: flex-end; flex-shrink: 0; max-width: 55%; }
 }
 
-/* ═══ Phone chat: focus mode ══════════════════════════════════
-   While the composer has focus the global topbar and the sidebar have no
-   job, and they are exactly the pieces iOS pushes off-screen when the
-   keyboard opens. Hiding them gives the conversation the full height and
-   removes the white slab above it. `--topbar-h` collapses to the notch so
-   the chat header still clears the status bar; desktop is untouched. */
-@media (max-width: 1023.98px) {
-  /* The attachment panel is a sibling of the composer, so hold the mode
-     while it is open too; otherwise tapping a menu item flashes the topbar
-     back for one frame. */
-  body:has(.fr-compose:focus-within),
-  body:has(.fr-plus-wrap.is-open) { --topbar-h: env(safe-area-inset-top, 0px); }
-  body:has(.fr-compose:focus-within) .topbar,
-  body:has(.fr-plus-wrap.is-open) .topbar { display: none; }
-  body:has(.fr-compose:focus-within) .sidebar,
-  body:has(.fr-compose:focus-within) .sidebar-overlay,
-  body:has(.fr-plus-wrap.is-open) .sidebar,
-  body:has(.fr-plus-wrap.is-open) .sidebar-overlay { display: none; }
-}
-
 /* While the phone keyboard is open the pane is pinned to the visible
    rectangle (set from visualViewport by Friends.jsx) and the document is
-   locked, so the page cannot pan the chat header off-screen. The 100dvh
-   rule above stays as the no-JS fallback. */
+   locked, so the page cannot pan the chat header off-screen. Without JS the
+   fixed pane above still holds; only the keyboard tracking is lost. */
 @media (max-width: 1023.98px) {
-  body.kb-open { overflow: hidden; overscroll-behavior: none; }
   body.kb-open .fr-shell.is-chat .fr-pane {
-    position: fixed; left: 0; right: 0;
     top: var(--vv-top, 0px);
-    height: var(--vv-h, 100dvh);
-    z-index: 100;
+    bottom: auto;
+    height: var(--vv-h, 100%);
+    z-index: 100;            /* over the topbar (99) while it covers the screen */
   }
-  body.kb-open .fr-ph { padding-top: env(safe-area-inset-top, 0px); }
+  body.kb-open .fr-ph { padding-top: calc(12px + var(--safe-top)); }
+  body.kb-open .fr-shell.is-chat .fr-compose { padding-bottom: 12px; }
 }
 
 /* Today's tarot card starts face down; tapping flips it to the draw. The
