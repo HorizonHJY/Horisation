@@ -239,3 +239,61 @@ def test_signup_defaults_display_name_to_username(client, monkeypatch):
     assert r.status_code == 200, r.get_json()
     assert r.get_json()['user']['display_name'] == 'joiner'
     assert market_db.db_get_user('joiner')['display_name'] == 'joiner'
+
+
+# ── /login error codes (the login page translates these) ────────────────────
+
+def test_login_wrong_password_answers_401_with_a_code(client, manager):
+    manager.create_user('alice', GOOD_PW, 'user')
+    r = client.post('/api/auth/login', json={'username': 'alice', 'password': 'nope'})
+    assert r.status_code == 401
+    assert r.get_json() == {'ok': False, 'code': 'INVALID_CREDENTIALS',
+                            'error': 'Invalid username or password'}
+
+
+def test_login_unknown_user_looks_the_same_as_a_wrong_password(client, manager):
+    r = client.post('/api/auth/login', json={'username': 'ghost', 'password': 'nope'})
+    assert r.status_code == 401
+    assert r.get_json()['code'] == 'INVALID_CREDENTIALS'
+
+
+@pytest.mark.parametrize('body', [
+    {'username': 'alice', 'password': ''},
+    {'username': '   ', 'password': 'x'},
+    {'username': 'alice'},
+    {'username': None, 'password': None},
+    {'username': 'alice', 'password': 123},
+])
+def test_login_missing_fields_answer_400_credentials_required(client, body):
+    r = client.post('/api/auth/login', json=body)
+    assert r.status_code == 400
+    assert r.get_json()['code'] == 'CREDENTIALS_REQUIRED'
+
+
+@pytest.mark.parametrize('kwargs', [
+    {'data': 'not json', 'content_type': 'application/json'},
+    {'json': ['alice', 'pw']},
+])
+def test_login_bad_body_answers_400_invalid_json(client, kwargs):
+    r = client.post('/api/auth/login', **kwargs)
+    assert r.status_code == 400
+    assert r.get_json()['code'] == 'INVALID_JSON'
+
+
+def test_login_server_error_hides_the_exception_text(client, monkeypatch):
+    def boom(*_a, **_k):
+        raise RuntimeError('no such table: users at /secret/path')
+    monkeypatch.setattr(auth_controller.user_manager, 'authenticate_user', boom)
+    r = client.post('/api/auth/login', json={'username': 'alice', 'password': 'x'})
+    assert r.status_code == 500
+    body = r.get_json()
+    assert body['code'] == 'LOGIN_FAILED'
+    assert 'secret' not in body['error'] and 'table' not in body['error']
+
+
+def test_login_success_still_returns_the_user(client, manager):
+    manager.create_user('alice', GOOD_PW, 'user')
+    r = client.post('/api/auth/login', json={'username': 'alice', 'password': GOOD_PW})
+    assert r.status_code == 200
+    body = r.get_json()
+    assert body['ok'] is True and body['user']['username'] == 'alice'
