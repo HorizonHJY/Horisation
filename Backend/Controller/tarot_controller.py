@@ -236,6 +236,7 @@ def _daily_payload(row, by_id: dict) -> dict:
         'upright': bool(row.upright),
         'text': row.text,
         'source': row.source,
+        'revealed': row.revealed_at is not None,
     }
 
 
@@ -308,6 +309,29 @@ def daily():
     )
     xp_db.award_daily_sign(username, day)
     return jsonify({'ok': True, 'cached': False, 'daily': _daily_payload(row, by_id)})
+
+
+@tarot_bp.route('/daily/reveal', methods=['POST'])
+@login_required
+def daily_reveal():
+    """Turn today's card face up for this person on every device.
+
+    The state is on the server so the phone, the laptop and the home-screen
+    app agree; other open tabs hear it over the socket and flip at once.
+    404 before /daily has drawn today's card.
+    """
+    username, _role = _me()
+    day = today_key()
+    row = tarot_db.reveal_daily(username, day)
+    if row is None:
+        return jsonify({'ok': False, 'code': 'DAILY_NOT_DRAWN',
+                        'error': "Today's card has not been drawn yet"}), 404
+    try:
+        socketio.emit('tarot_daily_revealed', {'day': day}, room=f'user_{username}')
+    except Exception:
+        log.exception('tarot daily reveal push %s/%s failed', username, day)
+    by_id = {c['id']: c for c in _deck()}
+    return jsonify({'ok': True, 'daily': _daily_payload(row, by_id)})
 
 
 # ── Daily card follow-ups ────────────────────────────────────────────

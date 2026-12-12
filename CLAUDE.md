@@ -303,6 +303,7 @@ naming every role is a gate that does nothing.
 | POST | `/pick` | Body `{reading_id, seat}`; `seat` is the card's index in `/deck` order (0–77), i.e. its place in the fan. Returns the card the server shuffled into that seat, in the next empty position (past → present → future), plus `done`. 409 for a seat already taken, a fourth card, or a lost race (the write is compare-and-swap on `spread_json`). |
 | POST | `/reading` | Body `{reading_id, question?}`. The AI reads the spread **the server drew** — nothing about the cards travels up. 404 if the id is not yours; 409 until all three cards are picked. Idempotent: an already-read spread returns the stored reading without a model call or a quota charge. Errors carry `error_kind`, `retryable` and (for quota) `quota`; status 429 quota, 503 global cap / disabled / no key, 502 model failure. |
 | POST | `/readings/<id>/rating` | `{rating: 1–5, note?}` — how well it fit. Only after a reading exists. Overwritable. |
+| POST | `/daily/reveal` | Turn today's daily card face up (`tarot_daily.revealed_at`, idempotent; 404 `DAILY_NOT_DRAWN` before `/daily`). Pushes `tarot_daily_revealed` to `user_<username>` so the person's other open devices flip too. `GET /daily` carries `revealed`. |
 | GET | `/readings` | Own interpreted readings, newest first (`limit` ≤ 50, `before` ISO cursor = last row's `read_at`). Used by `/tarot/history`. |
 
 Upright only — the deck file carries no reversed meanings.

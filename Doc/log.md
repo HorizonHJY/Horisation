@@ -1,3 +1,11 @@
+## 2026-12-12 — 首页今日一签：翻牌状态三端同步
+
+- **现象**（Horizon）：塔罗牌的翻牌没有三端同步——手机上翻开了今日一签，电脑和 iPhone 主屏幕 App 上还是背面。
+- **根因**：`DailyCard.jsx` 把「已翻开」存在 `localStorage`（键按设备本地日期），每台设备、每个浏览器各一份，服务器不知道。牌本身（`tarot_daily`）一直是服务器按人按天定的，只有正反面没同步。
+- **改法**：`tarot_daily` 加 `revealed_at`（`init_tarot_db` 里 ALTER 补列）；新 `POST /api/tarot/daily/reveal`（幂等，保留第一次翻开的时间；当天还没抽牌 404 `DAILY_NOT_DRAWN`），并向 `user_<username>` 推 `tarot_daily_revealed`；`GET /daily` 的 `daily` 多一个 `revealed`。前端删掉 localStorage 逻辑：载入时按 `revealed` 显示正反面，点牌先翻再记到服务器；开着的其他设备收到 socket 事件立刻翻，PWA 从后台切回时（`visibilitychange`）再问一次服务器兜底。日界线改为跟服务器同一个芝加哥日。今天已在某台设备翻过的人，上线后需要再翻一次（旧状态只在那台设备的浏览器里）。
+- **验证**：新 `tests/test_tarot_daily_reveal.py`（6 条：登录、未抽牌 404、A 设备翻开后 B 设备读到 revealed + 推送、幂等、按人隔离、旧表补列）；`pytest tests` **498 passed + 97 subtests**；`vite build` 通过。本地 Flask + Playwright：1440 和 390 两个会话同账号打开首页，都是背面；390 上点牌，1440 不刷新 1.5 秒内翻开；再开一个新会话直接是正面。
+- 三张牌（`/tarot`）的抽牌本来就存在服务器（`tarot_readings`），这次没动。
+
 ## 2026-12-12 — 聊天加号面板改到输入框下方（微信式）
 
 - **现象**：Horizon 问「点击加号弹窗往上面弹是怎么回事」。这是 1.0.41 的设计：面板放在输入框上方、向上展开。
