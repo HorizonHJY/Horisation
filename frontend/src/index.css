@@ -3174,6 +3174,10 @@ button.fr-chip:hover { filter: brightness(.96); }
   /* Typing: the keyboard covers the home indicator, so that 34px would only
      be a white band between the input and the keyboard. */
   .fr-shell.is-chat .fr-compose:focus-within { padding-bottom: 12px; }
+  /* Panel open: it is the bottom edge now, so it takes the home-indicator
+     clearance and the composer goes back to its plain padding. */
+  .fr-shell.is-chat .fr-compose:has(+ .fr-plus-wrap.is-open) { padding-bottom: 12px; }
+  .fr-shell.is-chat .fr-plus-menu { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
   /* iOS zooms the whole page when a focused field's text is under 16px, and
      never zooms back. That zoom was what pushed the bubbles off the right
      edge, and it switched off the keyboard handling in Friends.jsx (which
@@ -7728,15 +7732,15 @@ button.fr-chip:hover { filter: brightness(.96); }
    One plus button opens a grid of attachment actions instead of a row of
    separate icon buttons. Keeps the composer quiet on phones.
 
-   The panel is the composer's previous sibling in normal flow. The pane's
-   height is fixed, so growing the panel shrinks the message column and the
-   composer stays pinned at the bottom — the actions come out of the + button
-   upward instead of shoving the input up the screen. The wrapper animates
-   its single grid row from 0fr to 1fr — an auto-height transition without
-   measuring — and clips the panel while it is short; the content is
-   bottom-aligned in the wrapper and lifts 10px on open, so the reveal starts
-   at the composer edge. The grid item (__in) carries no padding or border of
-   its own: a 0fr track cannot squeeze those away, so with .fr-plus-menu as
+   The panel is the composer's next sibling, in the keyboard's place (the
+   WeChat layout, chosen 2026-12-12; 1.0.41 had it above the composer). The
+   pane's height is fixed, so growing the panel lifts the composer and
+   shrinks the message column. The wrapper animates its single grid row from
+   0fr to 1fr — an auto-height transition without measuring — and clips the
+   panel while it is short; the content is top-aligned and drops 10px into
+   place, so the reveal starts at the composer edge. The grid item (__in)
+   carries no padding or border of its own: a 0fr track cannot squeeze those
+   away, so with .fr-plus-menu as
    the item the closed wrapper stayed 25px tall. */
 .fr-plus-wrap {
   flex: 0 0 auto;
@@ -7749,7 +7753,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   min-height: 0;
   overflow: hidden;
   display: grid;
-  align-content: end;
+  align-content: start;
   /* Fills the growing strip while the menu is still fading in, so the pane
      surface never flashes between the messages and the composer. */
   background: var(--bg-subtle);
@@ -7758,7 +7762,7 @@ button.fr-chip:hover { filter: brightness(.96); }
    it is clipped by __in, so it can never overlap the composer. */
 .fr-plus-wrap .fr-plus-menu {
   opacity: 0;
-  transform: translateY(10px);
+  transform: translateY(-10px);
   transition: opacity 180ms ease-out, transform 220ms ease-out;
 }
 .fr-plus-wrap.is-open .fr-plus-menu { opacity: 1; transform: none; }
