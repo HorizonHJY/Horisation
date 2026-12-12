@@ -206,6 +206,9 @@ from Backend.Controller.poll_controller import polls_bp, admin_polls_bp
 app.register_blueprint(polls_bp)
 app.register_blueprint(admin_polls_bp)
 
+from Backend.Controller.activity_controller import activity_bp
+app.register_blueprint(activity_bp)
+
 # Import user manager for session validation
 from Backend.Controller.user_manager import user_manager
 

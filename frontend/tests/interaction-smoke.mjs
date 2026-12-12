@@ -11,9 +11,15 @@
 //         component that throws on render; /feedback must show the
 //         ErrorBoundary fallback with a title, Reload button and error id, log
 //         to console.error, and send no POST while REPORT_CLIENT_ERRORS is off.
+//  daily  the home-page daily card with POST /api/tarot/daily/reveal mocked to
+//         500: the card must turn face up at once (the flip never waits on the
+//         server), exactly one POST goes out, a second click sends none, and
+//         the unsent flip is parked in localStorage under the signed-in
+//         person's key so a reload (server still says face down) re-sends it
+//         once and shows the card face up.
 //
 //   npm run test:interaction
-//   PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/interaction-smoke.mjs [--only tarot,chat,boundary]
+//   PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/interaction-smoke.mjs [--only tarot,chat,boundary,daily]
 import {
   DECK, ME, POSITIONS, VIEWPORTS, collectErrors, ensureServer, json, launchBrowser,
   loadPlaywright, mockApi, printTable, quietInit, sleep,
@@ -197,11 +203,86 @@ const boundary = async ({ page, context, check, errs }) => {
   return `fallback "${title}", ${idText}`
 }
 
+const DAILY_DAY = new Date().toISOString().slice(0, 10)
+const daily = async ({ page, context, check, errs }) => {
+  const card = DECK[0]
+  const posts = []
+  await context.route('**/api/tarot/daily', json({
+    ok: true, cached: true,
+    daily: { day: DAILY_DAY, card: { id: card.id, name: card.name, name_zh: card.name_zh, img: card.img, arcana: card.arcana },
+             upright: true, text: 'smoke: a short line for today.', source: 'fallback', revealed: false },
+  }))
+  await context.route('**/api/tarot/daily/followups', json({ ok: true, day: DAILY_DAY, followups: [], quota: { used: 0, limit: 3, remaining: 3 } }))
+  await context.route('**/api/auth/xp', json({ ok: true, xp: 0, level: 1, streak_days: 1, week: [] }))
+  await context.route('**/api/tarot/daily/reveal', (route) => {
+    posts.push(route.request().method())
+    route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'smoke: reveal down' }) })
+  })
+
+  await page.goto(server.base + '/home', { waitUntil: 'networkidle' })
+  await page.waitForSelector('.tarot-flip:not(.is-revealed)', { timeout: 15_000 })
+
+  // Click and time the class change inside the page, so the Playwright
+  // round trip is not part of the number. The flip is a synchronous React
+  // state change; the POST is fire-and-forget behind it.
+  const flipMs = await page.evaluate(() => new Promise((resolve) => {
+    const btn = document.querySelector('.tarot-flip')
+    const t0 = performance.now()
+    const tick = () => {
+      if (btn.classList.contains('is-revealed')) return resolve(performance.now() - t0)
+      if (performance.now() - t0 > 2000) return resolve(Infinity)
+      requestAnimationFrame(tick)
+    }
+    btn.click()
+    tick()
+  }))
+  check(flipMs <= 150, `card turned after ${Math.round(flipMs)}ms (limit 150ms)`)
+  await page.waitForFunction(() => document.querySelector('.tarot-flip__front img'), null, { timeout: 3_000 })
+  await sleep(400)                                     // let the failed POST settle
+  check(posts.length === 1, `${posts.length} POST(s) after the first flip`)
+  check(posts.every(m => m === 'POST'), `reveal methods: ${posts.join(',')}`)
+  check(await page.locator('.tarot-flip.is-revealed').count() === 1, 'card not face up after the failed POST')
+
+  // A second click on the face-up card is a no-op: no flip back, no POST.
+  await page.locator('.tarot-flip').evaluate(el => el.click())
+  await sleep(400)
+  check(posts.length === 1, `${posts.length} POST(s) after the second click`)
+  check(await page.locator('.tarot-flip.is-revealed').count() === 1, 'card flipped back on second click')
+
+  // The unsent flip is parked under this person's key for this card today.
+  const pending = await page.evaluate(() => localStorage.getItem('archbay.dailyReveal.pending'))
+  check(pending === `${ME}:${DAILY_DAY}:${card.id}`, `pending marker ${JSON.stringify(pending)}`)
+
+  // Next visit (a second tab in the same context shares the origin's
+  // localStorage; a reload while a routed request is still in flight trips
+  // an interception assertion in playwright-core, so a new page it is): the
+  // server still says face down, the marker says this person flipped this
+  // card today, so the card opens face up and the reveal is re-sent exactly
+  // once (and fails again, so the marker stays).
+  await page.close()
+  const again = await context.newPage()
+  const errs2 = collectErrors(again)
+  await quietInit(again)
+  await again.goto(server.base + '/home', { waitUntil: 'networkidle' })
+  await again.waitForSelector('.tarot-flip.is-revealed', { timeout: 15_000 })
+  await sleep(400)
+  check(posts.length === 2, `${posts.length} POST(s) after the next visit (expected the one re-send)`)
+  check(await again.evaluate(() => localStorage.getItem('archbay.dailyReveal.pending')) === pending, 'pending marker dropped although the re-send failed')
+  await again.close()
+
+  const pageerrors = [...errs.pageerrors, ...errs2.pageerrors]
+  const consoleErrors = [...errs.consoleErrors, ...errs2.consoleErrors]
+  check(pageerrors.length === 0, `pageerror: ${pageerrors[0]?.split('\n')[0]}`)
+  check(consoleErrors.length === 0, `console: ${consoleErrors[0]?.slice(0, 160)}`)
+  return `flip ${Math.round(flipMs)}ms, ${posts.length} POSTs incl. re-send`
+}
+
 try {
   for (const width of [390, 1440]) {
     await scenario('tarot', width, tarot)
     await scenario('chat', width, chat)
     await scenario('boundary', width, boundary)
+    await scenario('daily', width, daily)
   }
 } finally {
   await browser.close()

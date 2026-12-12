@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { useAuth } from '../App'
 import { useI18n } from '../i18n'
+import { pendingKey, readPending, writePending, clearPending, resolveRevealed } from '../lib/dailyReveal'
 import ReadingChat from './ReadingChat'
 import { useSocketEvent } from './SocketProvider'
 
@@ -22,15 +24,38 @@ const DAILY_FOLLOWUP_LIMIT = 3
 
 export default function DailyCard() {
   const { t } = useI18n()
+  const { user } = useAuth()
+  const username = user?.username || ''
   const [state, setState] = useState({ loading: true, daily: null, error: false })
   // Face up or down lives on the server (tarot_daily.revealed_at), so the
   // phone, the laptop and the home-screen app all show the same side. Once
   // turned over it stays over for the rest of the day; tomorrow is a new row.
+  // localStorage keeps only a flip the server has not confirmed yet (offline,
+  // or the POST failed), keyed by person + day + card so a shared browser
+  // cannot carry one account's flip into another's; lib/dailyReveal.js
+  // decides who wins on load.
   const [revealed, setRevealed] = useState(false)
+  const storage = typeof window !== 'undefined' ? window.localStorage : null
+  const revealSent = useRef(false)
+  // Fire-and-forget: the animation never waits on this. Sent once per flip;
+  // a failure leaves the pending marker so the next load re-sends it.
+  const sendReveal = useCallback(() => {
+    if (revealSent.current) return
+    revealSent.current = true
+    Promise.resolve(api.post('/api/tarot/daily/reveal')).then((r) => {
+      if (r && r.ok) clearPending(storage)
+      else revealSent.current = false
+    }).catch(() => { revealSent.current = false })
+  }, [storage])
+  const markRevealedByServer = useCallback(() => {
+    setRevealed(true)
+    clearPending(storage)
+  }, [storage])
   const reveal = () => {
     if (revealed) return
     setRevealed(true)   // turn now; the server call only records it
-    api.post('/api/tarot/daily/reveal')
+    writePending(storage, pendingKey({ username, day: state.daily?.day, card: state.daily?.card?.id }))
+    sendReveal()
   }
   const [streak, setStreak] = useState(null)   // {streak_days, week} once /api/auth/xp answers
 
@@ -56,7 +81,14 @@ export default function DailyCard() {
       if (cancelled) return
       if (res && res.ok && res.daily) {
         setState({ loading: false, daily: res.daily, error: false })
-        if (res.daily.revealed) setRevealed(true)
+        const side = resolveRevealed({
+          server: typeof res.daily.revealed === 'boolean' ? res.daily.revealed : null,
+          local: readPending(storage),
+          key: pendingKey({ username, day: res.daily.day, card: res.daily.card?.id }),
+        })
+        if (side.revealed) setRevealed(true)
+        if (!side.keepLocal) clearPending(storage)
+        if (side.resync) sendReveal()
         // After the draw, so today's dot is already lit and today's +5 is in.
         api.get('/api/auth/xp').then((x) => {
           if (!cancelled && x && x.ok) setStreak({ streak_days: x.streak_days, week: x.week || [] })
@@ -72,19 +104,19 @@ export default function DailyCard() {
   // at once; a phone app coming back from the background re-asks, in case the
   // socket slept through it.
   useSocketEvent('tarot_daily_revealed', (d) => {
-    if (!d || !state.daily || d.day === state.daily.day) setRevealed(true)
+    if (!d || !state.daily || d.day === state.daily.day) markRevealedByServer()
   })
   useEffect(() => {
     if (revealed || !state.daily) return undefined
     const recheck = () => {
       if (document.visibilityState !== 'visible') return
       api.get('/api/tarot/daily').then((res) => {
-        if (res && res.ok && res.daily && res.daily.revealed) setRevealed(true)
+        if (res && res.ok && res.daily && res.daily.revealed) markRevealedByServer()
       })
     }
     document.addEventListener('visibilitychange', recheck)
     return () => document.removeEventListener('visibilitychange', recheck)
-  }, [revealed, state.daily])
+  }, [revealed, state.daily, markRevealedByServer])
 
   // Poll one pending follow-up until it lands or times out.
   const watchTurn = useCallback((fid, started = Date.now()) => {

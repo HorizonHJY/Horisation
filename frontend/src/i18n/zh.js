@@ -1034,6 +1034,21 @@ const zh = {
       "empty": "暂无发布记录。",
       "loadError": "版本历史加载失败。"
     },
+    "activity": {
+      "heading": "活跃度",
+      "loading": "正在加载活跃度…",
+      "loadError": "活跃度加载失败。",
+      "refresh": "刷新",
+      "todayDraws": "今日抽牌",
+      "todayReveals": "今日翻牌",
+      "revealRate": "{days} 天翻牌率",
+      "revealRateDetail": "{draws} 张中翻开 {reveals} 张",
+      "noDraws": "还没有人抽牌",
+      "recent": "最近在线",
+      "recentEmpty": "还没有人来过。",
+      "onlineNow": "当前在线",
+      "footer": "「最近在线」每人每分钟最多记录一次，只在这里显示。牌主第一次在任意设备上翻开，就算翻牌。"
+    },
     "polls": {
       "heading": "功能投票",
       "newPoll": "新建投票",
