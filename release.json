@@ -1,8 +1,8 @@
 {
-  "version": "1.0.46",
-  "display": "1.0.46",
-  "git_sha": "7a0efde",
-  "released_at": "2026-12-12T13:42:30Z",
-  "summary_zh": "补测试闭环：路由 DOM 冒烟、i18n 命名遮蔽检查、ErrorBoundary、塔罗/聊天交互冒烟、部署 sha 校验。",
-  "summary_en": "Closed-loop test gates: route DOM smoke, i18n shadow lint, ErrorBoundary, tarot/chat interaction smoke, deploy sha check."
+  "version": "1.0.47",
+  "display": "1.0.47",
+  "git_sha": "988bed8",
+  "released_at": "2026-12-12T13:56:11Z",
+  "summary_zh": "活跃度：记录最近在线（每人每分钟最多一次），管理员活跃度卡片（在线、今日抽牌/翻牌、翻牌率），日签翻牌状态以服务器为准、本地仅做离线兜底。",
+  "summary_en": "Activity tracking: last-seen (once a minute per person), admin activity card (recent online, today draws/turns, turn rate), daily card reveal state server-first with a local offline fallback."
 }
