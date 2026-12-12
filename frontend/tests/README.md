@@ -1,3 +1,62 @@
+# Closed-loop gates (run before every ship)
+
+Four checks that need no Flask and no account: a mocked session (`horizon`,
+with `role_info.permissions: ['admin']` so every guard opens) and the fake
+`socket.io-client` from `tests/vite.chatpill.config.js`. The two browser
+gates start Vite themselves on 5197 (`SMOKE_PORT` overrides; `TEST_URL`
+points them at a server you already run) and share `tests/smoke-lib.mjs`.
+
+```sh
+npm test                 # unit tests + the i18n shadow lint
+npm run test:shadow      # tests/i18n-shadow-check.mjs alone
+PLAYWRIGHT_MODULE=/abs/path/to/playwright-core/index.mjs \
+CHROME_PATH=/abs/path/to/chromium \
+npm run test:routes      # tests/route-smoke.mjs
+npm run test:interaction # tests/interaction-smoke.mjs
+npm run test:gates       # all three in a row
+node ../scripts/check-deploy.mjs --url https://<host> --sha $(git rev-parse HEAD) --wait 120
+```
+
+`PLAYWRIGHT_MODULE` may be omitted when `playwright-core` or `playwright`
+resolves from `frontend/`; `CHROME_PATH` may be omitted when Playwright has
+its own browser download. Playwright is not a dependency of the app.
+
+**Route smoke** parses every `<Route path>` in `src/App.jsx` (params filled
+from its `PARAMS` table; a param with no sample is printed under SKIPPED,
+never dropped) and loads each at 390 and 1440. Pass = zero `pageerror`, zero
+`console.error` (a `Failed to load resource` line is counted in its own
+`res404` column, not as a failure) and a non-empty `#root`. `/login` and
+`/register` run logged out, because they are `PublicOnlyRoute`. Prints a
+PASS/FAIL table, exits 1 on any FAIL. `--only /tarot,/home` narrows it.
+
+**Interaction smoke** at 390 and 1440: tarot (Start, take three cards,
+three labelled entries, no error: the path the `pick` shadow broke); chat
+(open the Mia conversation with its contact card, type and send, echo swaps
+the pending bubble, open and close the + panel); boundary (the dev server's
+`src/pages/Feedback.jsx` is swapped for a component that throws, so
+`/feedback` must show the ErrorBoundary fallback with title, Reload button
+and error id, log to `console.error`, and send no POST while
+`REPORT_CLIENT_ERRORS` is off). `--only tarot,chat,boundary` narrows it.
+
+**i18n shadow lint** (`node`, no deps; also part of `npm test`): any file
+that imports a name from `…/i18n` and declares a `const/let/var/function/
+class` or destructured local of the same name fails. It first proves itself
+on `tests/fixtures/i18n-shadow/Bad.jsx` (the Tarot `pick` regression shape
+plus a renamed import) and `Good.jsx`, then scans `src/`. Comments and
+strings are blanked before matching; function parameters are out of scope.
+
+**ErrorBoundary** (`src/components/ErrorBoundary.jsx`, wrapped around
+`<App />` in `main.jsx`): readable fallback (dict keys `errorBoundary.*`),
+Reload, an error id of the form `<time36>-<4 chars>`, `console.error` with
+that id. The POST to `/api/client-errors` is written but behind
+`REPORT_CLIENT_ERRORS = false` because Flask has no such route yet; flip the
+constant when the endpoint lands (payload shape is in `report()`).
+
+**check-deploy** (`scripts/check-deploy.mjs`): fetches `<url>/api/version`,
+compares `release.git_sha` with `--sha` on the shorter length (≥ 7), exits
+0 on match, 1 on mismatch, 2 on usage or network error; `--wait N` polls
+every `--interval` seconds (default 5) through a backend restart.
+
 # Market export (server PNG) + public profile checks
 
 The share card is drawn by Flask (`GET /api/market/export-card.png`,

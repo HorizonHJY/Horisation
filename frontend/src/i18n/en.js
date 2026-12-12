@@ -153,6 +153,12 @@ const en = {
       "filtered": "No memos of this type here."
     }
   },
+  "errorBoundary": {
+    "title": "Something went wrong",
+    "body": "This page hit an error and could not be drawn. Reloading usually fixes it.",
+    "reload": "Reload",
+    "id": "Error id"
+  },
   "auth": {
     "register": "Register",
     "signIn": "Sign In",

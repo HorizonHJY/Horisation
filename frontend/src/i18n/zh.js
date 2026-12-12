@@ -154,6 +154,12 @@ const zh = {
       "filtered": "这里没有这个类型的备忘。"
     }
   },
+  "errorBoundary": {
+    "title": "页面出错了",
+    "body": "这个页面遇到了错误，无法显示。刷新一般就能恢复。",
+    "reload": "刷新",
+    "id": "错误编号"
+  },
   "auth": {
     "register": "注册",
     "signIn": "登录",
