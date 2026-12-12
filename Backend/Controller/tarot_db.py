@@ -80,6 +80,9 @@ def init_tarot_db() -> None:
         cols = {row[1] for row in c.execute(text('PRAGMA table_info(tarot_readings)'))}
         if 'deck_order_json' not in cols:
             c.execute(text('ALTER TABLE tarot_readings ADD COLUMN deck_order_json TEXT'))
+        daily_cols = {row[1] for row in c.execute(text('PRAGMA table_info(tarot_daily)'))}
+        if 'revealed_at' not in daily_cols:
+            c.execute(text('ALTER TABLE tarot_daily ADD COLUMN revealed_at DATETIME'))
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -273,6 +276,10 @@ class TarotDaily(Base):
     text       = Column(Text,       nullable=False)
     source     = Column(String(16), nullable=False, default='ai')  # ai | fallback
     created_at = Column(DateTime,   default=_utcnow)
+    # When the reader turned the card face up. Kept here, not in the browser,
+    # so a card turned over on the phone is already face up on the laptop and
+    # the home-screen app (it used to live in localStorage, one per device).
+    revealed_at = Column(DateTime,  nullable=True)
 
     __table_args__ = (
         UniqueConstraint('username', 'day', name='uq_tarot_daily_user_day'),
@@ -287,6 +294,7 @@ class TarotDaily(Base):
             'upright': bool(self.upright),
             'text': self.text,
             'source': self.source,
+            'revealed': self.revealed_at is not None,
         }
 
 
@@ -320,6 +328,23 @@ def set_daily(username: str, day: str, *, card_id: str, card_name: str,
             s.expunge(r)
             return r
         s.refresh(r)
+        s.expunge(r)
+        return r
+
+
+def reveal_daily(username: str, day: str) -> TarotDaily | None:
+    """Mark today's card face up. Idempotent: the first reveal's time stays.
+    None when the person has no card for that day yet."""
+    with Session() as s:
+        r = (s.query(TarotDaily)
+              .filter(TarotDaily.username == username, TarotDaily.day == day)
+              .first())
+        if r is None:
+            return None
+        if r.revealed_at is None:
+            r.revealed_at = _utcnow()
+            s.commit()
+            s.refresh(r)
         s.expunge(r)
         return r
 
