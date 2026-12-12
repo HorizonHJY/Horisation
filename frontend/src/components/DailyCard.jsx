@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { useAuth } from '../App'
 import { useI18n } from '../i18n'
-import { readPending, writePending, clearPending, resolveRevealed } from '../lib/dailyReveal'
+import { pendingKey, readPending, writePending, clearPending, resolveRevealed } from '../lib/dailyReveal'
 import ReadingChat from './ReadingChat'
 import { useSocketEvent } from './SocketProvider'
 
@@ -23,12 +24,16 @@ const DAILY_FOLLOWUP_LIMIT = 3
 
 export default function DailyCard() {
   const { t } = useI18n()
+  const { user } = useAuth()
+  const username = user?.username || ''
   const [state, setState] = useState({ loading: true, daily: null, error: false })
   // Face up or down lives on the server (tarot_daily.revealed_at), so the
   // phone, the laptop and the home-screen app all show the same side. Once
   // turned over it stays over for the rest of the day; tomorrow is a new row.
   // localStorage keeps only a flip the server has not confirmed yet (offline,
-  // or the POST failed); lib/dailyReveal.js decides who wins on load.
+  // or the POST failed), keyed by person + day + card so a shared browser
+  // cannot carry one account's flip into another's; lib/dailyReveal.js
+  // decides who wins on load.
   const [revealed, setRevealed] = useState(false)
   const storage = typeof window !== 'undefined' ? window.localStorage : null
   const revealSent = useRef(false)
@@ -49,7 +54,7 @@ export default function DailyCard() {
   const reveal = () => {
     if (revealed) return
     setRevealed(true)   // turn now; the server call only records it
-    writePending(storage, state.daily && state.daily.day)
+    writePending(storage, pendingKey({ username, day: state.daily?.day, card: state.daily?.card?.id }))
     sendReveal()
   }
   const [streak, setStreak] = useState(null)   // {streak_days, week} once /api/auth/xp answers
@@ -79,7 +84,7 @@ export default function DailyCard() {
         const side = resolveRevealed({
           server: typeof res.daily.revealed === 'boolean' ? res.daily.revealed : null,
           local: readPending(storage),
-          day: res.daily.day,
+          key: pendingKey({ username, day: res.daily.day, card: res.daily.card?.id }),
         })
         if (side.revealed) setRevealed(true)
         if (!side.keepLocal) clearPending(storage)

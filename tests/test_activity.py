@@ -151,6 +151,29 @@ def test_login_required_touches_last_seen(client):
     assert _seen('alice') is not None
 
 
+def test_login_optional_touches_last_seen_only_when_signed_in(client):
+    # /users/<name>/public is login_optional: a guest leaves no trace, a
+    # signed-in viewer is recorded (the viewer, not the profile's owner).
+    client.as_user(None)
+    assert client.get('/api/auth/users/boss/public').status_code == 200
+    assert _seen('alice') is None and _seen('boss') is None
+    client.as_user('tok-user')
+    assert client.get('/api/auth/users/boss/public').status_code == 200
+    assert _seen('alice') is not None
+    assert _seen('boss') is None
+
+
+def test_last_seen_round_trips_through_the_orm(db):
+    """The raw UPDATE binds text; the ORM must read it back as a datetime
+    that equals what was written, or ordering and the throttle drift."""
+    t0 = 1_700_000_000.25
+    activity.touch_last_seen('alice', now_ts=t0)
+    with market_db.Session() as s:
+        seen = s.query(market_db.User.last_seen_at).filter_by(username='alice').scalar()
+    assert isinstance(seen, datetime)
+    assert seen == datetime.fromtimestamp(t0, timezone.utc).replace(tzinfo=None)
+
+
 # ── Admin endpoint ───────────────────────────────────────────────────────────
 
 def test_activity_requires_admin(client):

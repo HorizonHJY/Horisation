@@ -785,24 +785,27 @@ function ActivitySection() {
           </div>
         ) : (
           <>
-            <div className="row g-2 mb-3" data-testid="activity-stats">
-              <div className="col-4">
+            {/* Each stat is a column with the label pushed up and the number
+                at the bottom, so a label that wraps at 390 (the rate one does)
+                does not drop its number below the other two. */}
+            <div className="row g-2 mb-1" data-testid="activity-stats">
+              <div className="col-4 d-flex flex-column justify-content-end">
                 <div className="small text-muted">{t('system.activity.todayDraws')}</div>
-                <div className="fs-5 fw-bold">{fmt.number(data.today?.draws ?? 0)}</div>
+                <div className="fs-5 fw-bold" data-testid="activity-stat-draws">{fmt.number(data.today?.draws ?? 0)}</div>
               </div>
-              <div className="col-4">
+              <div className="col-4 d-flex flex-column justify-content-end">
                 <div className="small text-muted">{t('system.activity.todayReveals')}</div>
-                <div className="fs-5 fw-bold">{fmt.number(data.today?.reveals ?? 0)}</div>
+                <div className="fs-5 fw-bold" data-testid="activity-stat-reveals">{fmt.number(data.today?.reveals ?? 0)}</div>
               </div>
-              <div className="col-4">
+              <div className="col-4 d-flex flex-column justify-content-end">
                 <div className="small text-muted">{t('system.activity.revealRate', { days: rate?.days ?? 7 })}</div>
-                <div className="fs-5 fw-bold">{rateText}</div>
-                <div className="small text-muted">
-                  {rate && rate.draws > 0
-                    ? t('system.activity.revealRateDetail', { reveals: rate.reveals, draws: rate.draws })
-                    : t('system.activity.noDraws')}
-                </div>
+                <div className="fs-5 fw-bold" data-testid="activity-stat-rate">{rateText}</div>
               </div>
+            </div>
+            <div className="small text-muted mb-3">
+              {rate && rate.draws > 0
+                ? t('system.activity.revealRateDetail', { reveals: rate.reveals, draws: rate.draws })
+                : t('system.activity.noDraws')}
             </div>
 
             <div className="small text-muted mb-1">{t('system.activity.recent')}</div>

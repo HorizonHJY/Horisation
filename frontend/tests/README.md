@@ -34,7 +34,10 @@ logged out, because they are `PublicOnlyRoute`. A load timeout gets one
 retry and says so in the detail column; a second miss fails. Prints a
 PASS/FAIL table, exits 1 on any FAIL. `--only /tarot,/home` narrows it.
 
-**Interaction smoke** at 390 and 1440: tarot (Start, take three cards,
+**Interaction smoke** at 390 and 1440: daily (home-page daily card with the
+reveal POST mocked to 500: flips within 150 ms, exactly one POST, a second
+click sends none, the unsent flip is parked under the person's key and
+re-sent once on reload); tarot (Start, take three cards,
 three labelled entries, no error: the path the `pick` shadow broke); chat
 (open the Mia conversation with its contact card, type and send, echo swaps
 the pending bubble, open and close the + panel); boundary (the dev server's

@@ -864,12 +864,18 @@ def db_touch_last_seen(username: str, now: datetime, cutoff: datetime) -> int:
     """Set last_seen_at = now unless it was already written after `cutoff`.
     Returns the number of rows changed (0 or 1). The WHERE clause is the
     cross-worker throttle: two processes within the same minute still write
-    at most once, whatever their in-memory gates believe."""
+    at most once, whatever their in-memory gates believe.
+
+    Bound as text in the exact layout SQLAlchemy's SQLite DateTime type
+    writes ('YYYY-MM-DD HH:MM:SS.ffffff'), so the comparison against rows
+    the ORM wrote is a plain string compare and nothing here leans on the
+    sqlite3 datetime adapter that Python 3.12 deprecated."""
+    fmt = '%Y-%m-%d %H:%M:%S.%f'
     with Session() as s:
         n = s.execute(text(
             'UPDATE user SET last_seen_at = :now WHERE username = :u '
             'AND (last_seen_at IS NULL OR last_seen_at < :cutoff)'
-        ), {'now': now, 'u': username, 'cutoff': cutoff}).rowcount
+        ), {'now': now.strftime(fmt), 'u': username, 'cutoff': cutoff.strftime(fmt)}).rowcount
         s.commit()
         return n
 
