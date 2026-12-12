@@ -483,6 +483,9 @@ function ReleasesSection() {
   )
 }
 
+/** Duration choices offered when creating a poll, in hours (server: 1–720). */
+const POLL_DURATIONS = [1, 6, 12, 24, 72, 168, 336]
+
 /** Feature voting admin: create the one active poll, close it, delete any,
  *  read every poll with counts. Horizon only — the parent gates the render
  *  and the server gates the routes. */
@@ -491,7 +494,7 @@ function PollsSection({ showToast }) {
   const [polls, setPolls]       = useState(null)      // null = loading
   const [error, setError]       = useState(null)
   const [creating, setCreating] = useState(false)
-  const [form, setForm]         = useState({ question: '', options: ['', '', ''] })
+  const [form, setForm]         = useState({ question: '', options: ['', '', ''], hours: 168 })
   const [busy, setBusy]         = useState(null)      // 'create' | poll id
   const [confirmId, setConfirmId] = useState(null)
 
@@ -513,11 +516,12 @@ function PollsSection({ showToast }) {
     const d = await api.post('/api/admin/polls', {
       question: form.question.trim(),
       options: form.options.map(o => o.trim()),
+      duration_hours: Number(form.hours),
     })
     setBusy(null)
     if (d.ok) {
       showToast(t('system.polls.created'))
-      setForm({ question: '', options: ['', '', ''] })
+      setForm({ question: '', options: ['', '', ''], hours: 168 })
       setCreating(false)
       load()
     } else {
@@ -598,7 +602,26 @@ function PollsSection({ showToast }) {
                 />
               </div>
             ))}
-            <div className="col-12 d-flex justify-content-end">
+            <div className="col-12 col-sm-4">
+              <label className="form-label small fw-medium mb-1" htmlFor="poll-dur">
+                {t('system.polls.duration')}
+              </label>
+              <select
+                id="poll-dur"
+                className="form-select form-select-sm"
+                value={form.hours}
+                onChange={e => setForm(f => ({ ...f, hours: Number(e.target.value) }))}
+              >
+                {POLL_DURATIONS.map(h => (
+                  <option key={h} value={h}>
+                    {h % 24 === 0
+                      ? t('system.polls.days', { n: h / 24, count: h / 24 })
+                      : t('system.polls.hours', { n: h, count: h })}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="col-12 col-sm-8 d-flex justify-content-end align-items-end">
               <button type="submit" className="btn btn-sm btn-success" disabled={!canSubmit || busy === 'create'}>
                 <i className="fas fa-check me-1" aria-hidden="true" />
                 {busy === 'create' ? t('system.polls.creating') : t('system.polls.create')}
@@ -636,7 +659,9 @@ function PollsSection({ showToast }) {
                     <div className="fw-semibold" style={{ overflowWrap: 'anywhere' }}>{p.question}</div>
                     <div className="small text-muted">
                       {t('system.polls.createdAt', { date: fmt.datetime(p.created_at) })}
-                      {p.closed_at ? ` · ${t('system.polls.closedAt', { date: fmt.datetime(p.closed_at) })}` : ''}
+                      {p.closed_at
+                        ? ` · ${t('system.polls.closedAt', { date: fmt.datetime(p.closed_at) })}`
+                        : p.ends_at ? ` · ${t('system.polls.endsAt', { date: fmt.datetime(p.ends_at) })}` : ''}
                     </div>
                   </div>
                   <div className="d-flex gap-1 flex-shrink-0">

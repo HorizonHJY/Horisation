@@ -284,3 +284,86 @@ def test_delete_removes_options_and_votes(client):
     assert client.get('/api/admin/polls').get_json()['polls'] == []
     # a new poll can be created right away
     _create(client)
+
+
+# ── Deadline + anonymity (2026-12-12) ────────────────────────────────────────
+
+def _age(db, poll_id, hours):
+    """Move a poll's deadline `hours` into the past (negative = future)."""
+    from datetime import timedelta
+    with poll_db.Session() as s:
+        p = s.get(poll_db.Poll, poll_id)
+        p.ends_at = poll_db._utcnow() - timedelta(hours=hours)
+        s.commit()
+
+
+def test_default_duration_is_one_week(client):
+    p = _create(client)
+    assert p['anonymous'] is True
+    assert p['ends_at'] and 7 * 86400 - 60 <= p['remaining_seconds'] <= 7 * 86400
+
+
+def test_duration_hours_is_used_and_validated(client):
+    client.as_user('tok-h')
+    for bad in (0, 721, -3, 1.5, 'abc', True):
+        r = client.post('/api/admin/polls', json={'question': 'Q', 'options': ['a', 'b', 'c'],
+                                                  'duration_hours': bad})
+        assert r.status_code == 400 and r.get_json()['code'] == 'DURATION_INVALID', bad
+    r = client.post('/api/admin/polls', json={'question': 'Q', 'options': ['a', 'b', 'c'],
+                                              'duration_hours': 6})
+    assert r.status_code == 201
+    assert 6 * 3600 - 60 <= r.get_json()['poll']['remaining_seconds'] <= 6 * 3600
+
+
+def test_expired_poll_closes_itself(client, db):
+    p = _create(client)
+    client.as_user('tok-a')
+    client.post(f"/api/polls/{p['id']}/vote", json={'option_id': p['options'][0]['id']})
+    _age(db, p['id'], 1)
+    client.as_user('tok-c')
+    assert client.get('/api/polls/current').get_json()['poll'] is None
+    r = client.post(f"/api/polls/{p['id']}/vote", json={'option_id': p['options'][0]['id']})
+    assert r.status_code == 409 and r.get_json()['code'] == 'POLL_CLOSED'
+    client.as_user('tok-h')
+    listed = client.get('/api/admin/polls').get_json()['polls'][0]
+    assert listed['status'] == 'closed' and listed['total_votes'] == 1
+    assert listed['closed_at'] == listed['ends_at'] and listed['remaining_seconds'] is None
+    # The slot is free again: a new poll can be created without closing by hand.
+    assert _create(client, question='Next?')['status'] == 'active'
+
+
+def test_vote_after_deadline_is_refused_even_without_a_read(client, db):
+    p = _create(client)
+    _age(db, p['id'], 0.01)
+    client.as_user('tok-a')
+    r = client.post(f"/api/polls/{p['id']}/vote", json={'option_id': p['options'][1]['id']})
+    assert r.status_code == 409 and r.get_json()['code'] == 'POLL_CLOSED'
+
+
+def test_votes_are_anonymous_even_to_horizon(client):
+    p = _create(client)
+    client.as_user('tok-a')
+    client.post(f"/api/polls/{p['id']}/vote", json={'text': 'Maps'})
+    client.as_user('tok-h')
+    body = str(client.get('/api/admin/polls').get_json()) + str(client.get('/api/polls/current').get_json())
+    assert "'a'" not in body and 'tok-a' not in body
+    assert 'username' not in body and 'created_by' not in body
+
+
+def test_migration_adds_column_and_gives_live_poll_a_week(tmp_path, monkeypatch):
+    from sqlalchemy import text as sql
+    engine = create_engine(f'sqlite:///{tmp_path}/old.db')
+    with engine.begin() as c:
+        c.execute(sql("CREATE TABLE polls (id VARCHAR(36) PRIMARY KEY, question VARCHAR(200) NOT NULL,"
+                      " status VARCHAR(16) NOT NULL, created_by VARCHAR(64) NOT NULL,"
+                      " created_at DATETIME NOT NULL, closed_at DATETIME)"))
+        c.execute(sql("INSERT INTO polls VALUES ('p1','Q','active','horizon','2026-12-09 00:00:00',NULL)"))
+        c.execute(sql("INSERT INTO polls VALUES ('p0','Q','closed','horizon','2026-12-01 00:00:00','2026-12-02 00:00:00')"))
+    monkeypatch.setattr(poll_db, 'engine', engine)
+    monkeypatch.setattr(poll_db, 'Session', sessionmaker(bind=engine))
+    poll_db.init_poll_db()
+    poll_db.init_poll_db()   # idempotent
+    live = poll_db.get_current('x')
+    assert live['id'] == 'p1' and 7 * 86400 - 60 <= live['remaining_seconds'] <= 7 * 86400
+    with engine.connect() as c:
+        assert c.execute(sql("SELECT ends_at FROM polls WHERE id='p0'")).scalar() is None
