@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useI18n } from '../i18n'
 import ReadingChat from './ReadingChat'
+import { useSocketEvent } from './SocketProvider'
 
 /**
  * Today's one card — a single card the server picked for this user today,
@@ -19,22 +20,17 @@ import ReadingChat from './ReadingChat'
 
 const DAILY_FOLLOWUP_LIMIT = 3
 
-// Once a reader turns today's card over it stays over for the rest of the
-// local day; tomorrow is a fresh draw and starts face down again.
-function revealKey() {
-  const d = new Date()
-  return `tarot-daily-revealed-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
-}
-
 export default function DailyCard() {
   const { t } = useI18n()
   const [state, setState] = useState({ loading: true, daily: null, error: false })
-  const [revealed, setRevealed] = useState(() => {
-    try { return localStorage.getItem(revealKey()) === '1' } catch { return false }
-  })
+  // Face up or down lives on the server (tarot_daily.revealed_at), so the
+  // phone, the laptop and the home-screen app all show the same side. Once
+  // turned over it stays over for the rest of the day; tomorrow is a new row.
+  const [revealed, setRevealed] = useState(false)
   const reveal = () => {
-    setRevealed(true)
-    try { localStorage.setItem(revealKey(), '1') } catch { /* private mode */ }
+    if (revealed) return
+    setRevealed(true)   // turn now; the server call only records it
+    api.post('/api/tarot/daily/reveal')
   }
   const [streak, setStreak] = useState(null)   // {streak_days, week} once /api/auth/xp answers
 
@@ -60,6 +56,7 @@ export default function DailyCard() {
       if (cancelled) return
       if (res && res.ok && res.daily) {
         setState({ loading: false, daily: res.daily, error: false })
+        if (res.daily.revealed) setRevealed(true)
         // After the draw, so today's dot is already lit and today's +5 is in.
         api.get('/api/auth/xp').then((x) => {
           if (!cancelled && x && x.ok) setStreak({ streak_days: x.streak_days, week: x.week || [] })
@@ -70,6 +67,24 @@ export default function DailyCard() {
     })
     return () => { cancelled = true }
   }, [])
+
+  // Turned over on another device while this one is open: the socket says so
+  // at once; a phone app coming back from the background re-asks, in case the
+  // socket slept through it.
+  useSocketEvent('tarot_daily_revealed', (d) => {
+    if (!d || !state.daily || d.day === state.daily.day) setRevealed(true)
+  })
+  useEffect(() => {
+    if (revealed || !state.daily) return undefined
+    const recheck = () => {
+      if (document.visibilityState !== 'visible') return
+      api.get('/api/tarot/daily').then((res) => {
+        if (res && res.ok && res.daily && res.daily.revealed) setRevealed(true)
+      })
+    }
+    document.addEventListener('visibilitychange', recheck)
+    return () => document.removeEventListener('visibilitychange', recheck)
+  }, [revealed, state.daily])
 
   // Poll one pending follow-up until it lands or times out.
   const watchTurn = useCallback((fid, started = Date.now()) => {
