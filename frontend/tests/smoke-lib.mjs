@@ -110,6 +110,13 @@ export async function mockApi(context, { loggedIn = true, user = USER } = {}) {
     ? { ok: true, logged_in: true, local_dev: false, user }
     : { ok: true, logged_in: false, local_dev: false }))
   await context.route('**/api/friends/notifications', json({ ok: true, unread: { total: 0, by_friend: {} }, friend_requests: [], contact_requests: [] }))
+  // A seller / profile other than the mocked user, so /u/:username and
+  // /market/u/:sellerUsername render the other-person view instead of
+  // redirecting to the viewer's own tab.
+  await context.route('**/api/auth/users/*/public', json((route) => {
+    const username = decodeURIComponent(route.request().url().split('/api/auth/users/')[1].split('/')[0])
+    return { ok: true, user: { username, display_name: username[0].toUpperCase() + username.slice(1), avatar_url: null, role: 'user', bio: '' } }
+  }))
   await context.route('**/api/tarot/deck', json({ ok: true, count: DECK.length, cards: DECK, positions: POSITIONS }))
   await context.route('**/api/version', json({ ok: true, release: { version: '0.0.0-smoke', git_sha: 'smoke', released_at: new Date().toISOString(), summary_en: '', summary_zh: '' } }))
   await context.route('**/api/version/history*', json({ ok: true, releases: [] }))

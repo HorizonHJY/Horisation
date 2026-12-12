@@ -10,8 +10,8 @@
 //   node tests/i18n-shadow-check.mjs <dir>...   # scan these directories instead
 //
 // Exit 1 on any shadow (or if the fixture self-test does not catch the Bad
-// fixture), 0 when clean. Detects: import { a, b as c } from '…/i18n' (any
-// relative path ending in i18n or i18n/index[.jsx]) against const/let/var/
+// fixture), 0 when clean. Detects: import { a, b as c } from '…/i18n' or any
+// file under it ('…/i18n/dict.js', '…/i18n/index.jsx') against const/let/var/
 // function/class declarations and destructuring patterns of the same name.
 // Function parameters are out of scope (a different, narrower bug class).
 import { readdirSync, readFileSync, statSync } from 'node:fs'
@@ -22,7 +22,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const SRC = path.resolve(HERE, '../src')
 const FIXTURES = path.join(HERE, 'fixtures/i18n-shadow')
 
-const I18N_PATH = /^(\.{1,2}\/)+(?:.*\/)?i18n(?:\/index(?:\.jsx?)?)?$/
+// Any relative import that enters the i18n directory: `../i18n`, `./i18n`,
+// `../../i18n/index.jsx`, `../i18n/dict.js` (where api.js and five
+// components take `translate` from), `../i18n/fmt.js`, …
+const I18N_PATH = /^\.{1,2}\/(?:.*\/)?i18n(?:\/.*)?$/
 
 export function* sources(dir) {
   for (const name of readdirSync(dir)) {
@@ -132,9 +135,11 @@ function report(hits, root) {
 function selfTest() {
   const bad = shadowsIn(path.join(FIXTURES, 'Bad.jsx'))
   const good = shadowsIn(path.join(FIXTURES, 'Good.jsx'))
-  // Bad.jsx must trip on the plain `pick` shadow and on the renamed import
-  // (`errText as errorText`) shadowed through destructuring; Good.jsx is clean.
-  const ok = bad.some(h => h.name === 'pick') && bad.some(h => h.name === 'errorText') && good.length === 0
+  // Bad.jsx must trip on the plain `pick` shadow, on the renamed import
+  // (`errText as errorText`) shadowed through destructuring, and on
+  // `translate` imported from ../i18n/dict.js; Good.jsx is clean.
+  const names = new Set(bad.map(h => h.name))
+  const ok = names.has('pick') && names.has('errorText') && names.has('translate') && good.length === 0
   console.log(`self-test: Bad.jsx → ${bad.map(h => h.name).join(', ') || 'nothing'}; Good.jsx → ${good.length ? good.map(h => h.name).join(', ') : 'clean'}  ${ok ? 'OK' : 'FAILED'}`)
   if (!ok) report([...bad, ...good], HERE)
   return ok

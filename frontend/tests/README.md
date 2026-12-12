@@ -23,10 +23,15 @@ its own browser download. Playwright is not a dependency of the app.
 
 **Route smoke** parses every `<Route path>` in `src/App.jsx` (params filled
 from its `PARAMS` table; a param with no sample is printed under SKIPPED,
-never dropped) and loads each at 390 and 1440. Pass = zero `pageerror`, zero
-`console.error` (a `Failed to load resource` line is counted in its own
-`res404` column, not as a failure) and a non-empty `#root`. `/login` and
-`/register` run logged out, because they are `PublicOnlyRoute`. Prints a
+never dropped) and loads each at 390 and 1440. Pass = the page landed on
+the requested path (only `/`, `/t/:planId` and `*` are allowed to redirect,
+to the destinations in `REDIRECTS`), zero `pageerror`, zero `console.error`
+(a `Failed to load resource` line is counted in its own `res404` column, not
+as a failure) and a non-empty `#root`. The sample seller / profile is `mia`,
+not the mocked viewer, so `/market/u/:seller` renders the seller overlay
+instead of bouncing to the own-listings tab. `/login` and `/register` run
+logged out, because they are `PublicOnlyRoute`. A load timeout gets one
+retry and says so in the detail column; a second miss fails. Prints a
 PASS/FAIL table, exits 1 on any FAIL. `--only /tarot,/home` narrows it.
 
 **Interaction smoke** at 390 and 1440: tarot (Start, take three cards,
@@ -38,11 +43,13 @@ the pending bubble, open and close the + panel); boundary (the dev server's
 and error id, log to `console.error`, and send no POST while
 `REPORT_CLIENT_ERRORS` is off). `--only tarot,chat,boundary` narrows it.
 
-**i18n shadow lint** (`node`, no deps; also part of `npm test`): any file
-that imports a name from `…/i18n` and declares a `const/let/var/function/
-class` or destructured local of the same name fails. It first proves itself
-on `tests/fixtures/i18n-shadow/Bad.jsx` (the Tarot `pick` regression shape
-plus a renamed import) and `Good.jsx`, then scans `src/`. Comments and
+**i18n shadow lint** (`node`, no deps; also part of `npm test`, replacing
+the old `pickShadow.test.js`): any file that imports a name from `…/i18n`
+or a file under it (`…/i18n/dict.js`, where `translate` comes from) and
+declares a `const/let/var/function/class` or destructured local of the same
+name fails. It first proves itself on `tests/fixtures/i18n-shadow/Bad.jsx`
+(the Tarot `pick` regression shape, a renamed import, a `translate` from
+`dict.js`) and `Good.jsx`, then scans `src/`. Comments and
 strings are blanked before matching; function parameters are out of scope.
 
 **ErrorBoundary** (`src/components/ErrorBoundary.jsx`, wrapped around
@@ -55,7 +62,9 @@ constant when the endpoint lands (payload shape is in `report()`).
 **check-deploy** (`scripts/check-deploy.mjs`): fetches `<url>/api/version`,
 compares `release.git_sha` with `--sha` on the shorter length (≥ 7), exits
 0 on match, 1 on mismatch, 2 on usage or network error; `--wait N` polls
-every `--interval` seconds (default 5) through a backend restart.
+every `--interval` seconds (default 5) through a backend restart. Both must
+be non-negative numbers (else exit 2), and a wait during which `/api/version`
+never answered is exit 2, not 1.
 
 # Market export (server PNG) + public profile checks
 

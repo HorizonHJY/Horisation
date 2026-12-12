@@ -3,7 +3,9 @@
 // the sha that was pushed. Fetches <url>/api/version, compares
 // release.git_sha with the expected sha, exits 0 on match, 1 on mismatch,
 // 2 on usage / network error. With --wait the check polls until the sha
-// appears or the time runs out, which covers the backend restart window.
+// appears or the time runs out, which covers the backend restart window;
+// if the endpoint never answered during the wait, that is exit 2 (unknown),
+// not 1 (known mismatch).
 //
 //   node scripts/check-deploy.mjs --url https://archbay.example --sha $(git rev-parse HEAD)
 //   node scripts/check-deploy.mjs --url https://… --sha abc1234 --wait 120
@@ -17,13 +19,22 @@ function parseArgs(argv) {
     const a = argv[i]
     if (a === '--url') out.url = argv[++i]
     else if (a === '--sha') out.sha = argv[++i]
-    else if (a === '--wait') out.wait = Number(argv[++i])
-    else if (a === '--interval') out.interval = Number(argv[++i])
+    else if (a === '--wait') out.wait = numberArg(a, argv[++i])
+    else if (a === '--interval') out.interval = numberArg(a, argv[++i])
     else if (a === '-h' || a === '--help') { usage(); process.exit(0) }
     else if (!a.startsWith('-') && !out.sha) out.sha = a
     else { console.error(`Unknown argument: ${a}`); usage(); process.exit(2) }
   }
   return out
+}
+
+function numberArg(flag, raw) {
+  const n = Number(raw)
+  if (raw === undefined || raw === '' || !Number.isFinite(n) || n < 0) {
+    console.error(`${flag} needs a non-negative number of seconds, got "${raw ?? ''}"`)
+    process.exit(2)
+  }
+  return n
 }
 
 function usage() {
@@ -55,9 +66,11 @@ if (isMain) {
 
   const deadline = Date.now() + args.wait * 1000
   let last = null
+  let answered = false   // did /api/version ever respond during the wait?
   for (;;) {
     try {
       const { url, release } = await fetchVersion(args.url)
+      answered = true
       const live = release?.git_sha || ''
       last = `live ${live || '(none)'} v${release?.version ?? '?'} from ${url}`
       if (shaMatches(live, args.sha)) {
@@ -66,10 +79,13 @@ if (isMain) {
       }
     } catch (e) {
       last = `fetch failed: ${e.message}`
-      if (!args.wait) { console.error(`deploy check error: ${last}`); process.exit(2) }
     }
     if (Date.now() >= deadline) break
     await new Promise(r => setTimeout(r, Math.max(1, args.interval) * 1000))
+  }
+  if (!answered) {
+    console.error(`deploy check error: ${last}`)
+    process.exit(2)
   }
   console.error(`deploy MISMATCH: expected ${args.sha}; ${last}`)
   process.exit(1)
