@@ -21,11 +21,21 @@ Rules the code keeps, by decision (Horizon, 2026-12-09):
   - counts are hidden until the viewer has voted; horizon always sees them.
   - a closed poll keeps its results and takes no more votes.
 
+Added 2026-12-12 (Horizon):
+  - every poll has a deadline, `ends_at`. Horizon picks the duration when
+    creating it (`duration_hours`, 1–720, default 168 = one week). Once the
+    deadline passes the poll is closed on the next read or vote — no
+    scheduler; `closed_at` is set to the deadline, not to the read time.
+  - the poll that was live when the column arrived got one week from the
+    migration.
+  - voting is anonymous: who voted for what never leaves this module, not
+    even to horizon. `poll_votes.username` exists only to keep one vote each.
+
 Everything lives in the shared market.db file like the other modules.
 """
 import os
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from sqlalchemy import (Boolean, Column, DateTime, ForeignKey, Index, Integer,
@@ -55,6 +65,10 @@ QUESTION_MAX       = 200
 FIXED_OPTION_MAX   = 120
 CUSTOM_OPTION_MAX  = 80
 
+DURATION_MIN_HOURS     = 1
+DURATION_MAX_HOURS     = 720          # 30 days
+DURATION_DEFAULT_HOURS = 168          # one week
+
 
 class Poll(Base):
     __tablename__ = 'polls'
@@ -65,6 +79,7 @@ class Poll(Base):
     created_by = Column(String(64), nullable=False)
     created_at = Column(DateTime, nullable=False, default=_utcnow)
     closed_at  = Column(DateTime, nullable=True)
+    ends_at    = Column(DateTime, nullable=True)
 
 
 class PollOption(Base):
@@ -102,6 +117,45 @@ Index('uq_poll_single_active', Poll.status,
 
 def init_poll_db() -> None:
     Base.metadata.create_all(engine)
+    _migrate_ends_at()
+
+
+def _migrate_ends_at() -> None:
+    """Additive: add `polls.ends_at` and give a live poll without one a
+    week from now. Idempotent — a second run finds the column and no NULLs."""
+    with engine.begin() as conn:
+        cols = {r[1] for r in conn.execute(text('PRAGMA table_info(polls)'))}
+        if 'ends_at' not in cols:
+            conn.execute(text('ALTER TABLE polls ADD COLUMN ends_at DATETIME'))
+        conn.execute(
+            text("UPDATE polls SET ends_at = :t WHERE status = 'active' AND ends_at IS NULL"),
+            {'t': _utcnow() + timedelta(hours=DURATION_DEFAULT_HOURS)})
+
+
+def _expire_due(s) -> None:
+    """Close every active poll whose deadline has passed. Called at the top
+    of each read and write, so the deadline holds without a scheduler."""
+    now = _utcnow()
+    rows = (s.query(Poll)
+             .filter(Poll.status == STATUS_ACTIVE, Poll.ends_at.isnot(None), Poll.ends_at <= now)
+             .all())
+    for p in rows:
+        p.status = STATUS_CLOSED
+        p.closed_at = p.ends_at
+    if rows:
+        s.commit()
+
+
+def _clean_duration(value) -> int:
+    if value is None:
+        return DURATION_DEFAULT_HOURS
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value):
+        raise PollError('DURATION_INVALID', 'Duration must be a whole number of hours.')
+    hours = int(value)
+    if not DURATION_MIN_HOURS <= hours <= DURATION_MAX_HOURS:
+        raise PollError('DURATION_INVALID',
+                        f'Duration must be {DURATION_MIN_HOURS}–{DURATION_MAX_HOURS} hours.')
+    return hours
 
 
 class PollError(Exception):
@@ -152,12 +206,20 @@ def _serialize(s, poll: Poll, viewer: Optional[str], *, show_counts: bool) -> di
             d['votes'] = int(counts.get(o.id, 0))
         return d
 
+    remaining = None
+    if poll.status == STATUS_ACTIVE and poll.ends_at:
+        remaining = max(0, int((poll.ends_at - _utcnow()).total_seconds()))
     return {
         'id': poll.id,
         'question': poll.question,
         'status': poll.status,
+        'anonymous': True,
         'created_at': _iso(poll.created_at),
         'closed_at': _iso(poll.closed_at),
+        'ends_at': _iso(poll.ends_at),
+        # Seconds left by the server's clock; the countdown runs from this,
+        # so a phone with a wrong clock still shows the right time.
+        'remaining_seconds': remaining,
         'options': [opt(o) for o in options],
         'total_votes': int(total) if show_counts else 0,
         'my_vote': my_vote,
@@ -179,6 +241,7 @@ def _poll_view(s, poll: Poll, viewer: Optional[str], is_admin: bool) -> dict:
 def get_current(viewer: str, is_admin: bool = False) -> Optional[dict]:
     """The active poll as the viewer should see it, or None."""
     with Session() as s:
+        _expire_due(s)
         poll = s.query(Poll).filter(Poll.status == STATUS_ACTIVE).order_by(Poll.created_at.desc()).first()
         if not poll:
             return None
@@ -187,6 +250,7 @@ def get_current(viewer: str, is_admin: bool = False) -> Optional[dict]:
 
 def get_poll(poll_id: str, viewer: str, is_admin: bool = False) -> Optional[dict]:
     with Session() as s:
+        _expire_due(s)
         poll = s.get(Poll, poll_id)
         if not poll:
             return None
@@ -197,6 +261,7 @@ def list_polls(viewer: str, limit: int = 100) -> list[dict]:
     """Admin listing: every poll, active first, newest first, counts always on."""
     limit = max(1, min(int(limit or 100), 500))
     with Session() as s:
+        _expire_due(s)
         rows = (s.query(Poll)
                  .order_by((Poll.status == STATUS_ACTIVE).desc(), Poll.created_at.desc())
                  .limit(limit)
@@ -215,9 +280,11 @@ def _clean_text(value, max_len: int, *, code: str) -> str:
     return text_
 
 
-def create_poll(question: str, options, created_by: str) -> dict:
-    """Create the one active poll with exactly three fixed options."""
+def create_poll(question: str, options, created_by: str, duration_hours=None) -> dict:
+    """Create the one active poll with exactly three fixed options, open for
+    `duration_hours` (default one week)."""
     q = _clean_text(question, QUESTION_MAX, code='QUESTION')
+    hours = _clean_duration(duration_hours)
     if not isinstance(options, (list, tuple)) or len(options) != FIXED_OPTION_COUNT:
         raise PollError('OPTIONS_COUNT', f'Exactly {FIXED_OPTION_COUNT} options are required.')
     cleaned = [_clean_text(o, FIXED_OPTION_MAX, code='OPTION') for o in options]
@@ -225,9 +292,12 @@ def create_poll(question: str, options, created_by: str) -> dict:
         raise PollError('OPTIONS_DUPLICATE', 'Options must be different from each other.')
 
     with Session() as s:
+        _expire_due(s)
         if s.query(Poll.id).filter(Poll.status == STATUS_ACTIVE).first():
             raise PollError('POLL_ALREADY_ACTIVE', 'Close the active poll before creating another.', 409)
-        poll = Poll(question=q, status=STATUS_ACTIVE, created_by=created_by)
+        now = _utcnow()
+        poll = Poll(question=q, status=STATUS_ACTIVE, created_by=created_by,
+                    created_at=now, ends_at=now + timedelta(hours=hours))
         s.add(poll)
         s.flush()
         for i, txt in enumerate(cleaned):
@@ -242,6 +312,7 @@ def create_poll(question: str, options, created_by: str) -> dict:
 
 def close_poll(poll_id: str, viewer: str) -> dict:
     with Session() as s:
+        _expire_due(s)
         poll = s.get(Poll, poll_id)
         if not poll:
             raise PollError('POLL_NOT_FOUND', 'Poll not found.', 404)
@@ -277,6 +348,7 @@ def vote(poll_id: str, username: str, *, option_id: Optional[str] = None,
         raise PollError('VOTE_CHOICE_REQUIRED', 'Choose an option or write your own.')
 
     with Session() as s:
+        _expire_due(s)
         poll = s.get(Poll, poll_id)
         if not poll:
             raise PollError('POLL_NOT_FOUND', 'Poll not found.', 404)

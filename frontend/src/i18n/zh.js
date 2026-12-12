@@ -1057,7 +1057,11 @@ const zh = {
       "deleted": "投票已删除。",
       "createdAt": "创建于 {date}",
       "closedAt": "关闭于 {date}",
-      "footer": "同一时间只有一个进行中的投票。已发布的投票不能修改；请先关闭再新建。"
+      "endsAt": "截止 {date}",
+      "duration": "持续时间",
+      "hours": "{n} 小时",
+      "days": "{n} 天",
+      "footer": "同一时间只有一个进行中的投票。已发布的投票不能修改；请先关闭再新建。到截止时间自动结束，投票是匿名的，这里也看不到谁投了什么。"
     },
     "heading": "系统管理",
     "icons": {
@@ -2009,6 +2013,7 @@ const zh = {
     "POLL_CLOSED": "这个投票已结束。",
     "POLL_NOT_ACTIVE": "这个投票已经关闭了。",
     "POLL_ALREADY_ACTIVE": "先关闭当前进行中的投票，再新建。",
+    "DURATION_INVALID": "持续时间要在 1 小时到 30 天之间。",
     "ALREADY_VOTED": "你已经投过票了。",
     "OPTION_NOT_FOUND": "这个选项不属于本次投票。",
     "VOTE_CHOICE_REQUIRED": "请选择一个选项，或写下你的想法。",
@@ -2024,6 +2029,9 @@ const zh = {
     "OPTIONS_DUPLICATE": "选项之间不能重复。"
   },
   "polls": {
+    "anonymous": "匿名投票",
+    "endsIn": "剩余 {time}",
+    "ended": "投票已结束",
     "title": "功能投票",
     "subtitle": "你的选择决定我们接下来做什么",
     "other": "其他",
@@ -2040,7 +2048,7 @@ const zh = {
     "resultsAria": "投票结果",
     "optionsAria": "投票选项",
     "votes": "{count} 票",
-    "oneVote": "每人一票，投后不能更改。",
+    "oneVote": "每人一票，投后不能更改。投票匿名，谁也看不到你选了什么。",
     "errorGeneric": "投票没有提交成功，请再试一次。"
   },
   "bill": {

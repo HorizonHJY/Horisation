@@ -1059,7 +1059,13 @@ const en = {
       "deleted": "Poll deleted.",
       "createdAt": "Created {date}",
       "closedAt": "Closed {date}",
-      "footer": "One poll is active at a time. A published poll cannot be edited; close it and create a new one."
+      "endsAt": "Ends {date}",
+      "duration": "Duration",
+      "hours_one": "{n} hour",
+      "hours_other": "{n} hours",
+      "days_one": "{n} day",
+      "days_other": "{n} days",
+      "footer": "One poll is active at a time. A published poll cannot be edited; close it and create a new one. A poll ends by itself at its deadline. Voting is anonymous; not even this page shows who picked what."
     },
     "heading": "System Management",
     "icons": {
@@ -2029,6 +2035,7 @@ const en = {
     "MEETUP_IDS_INVALID": "Select between 1 and {max} meetups.",
     "HORIZON_REQUIRED": "Only Horizon can do that.",
     "POLL_NOT_FOUND": "This poll no longer exists.",
+    "DURATION_INVALID": "Duration must be between 1 hour and 30 days.",
     "POLL_CLOSED": "This poll is closed.",
     "POLL_NOT_ACTIVE": "This poll is already closed.",
     "POLL_ALREADY_ACTIVE": "Close the active poll before creating another.",
@@ -2047,6 +2054,9 @@ const en = {
     "OPTIONS_DUPLICATE": "Options must be different from each other."
   },
   "polls": {
+    "anonymous": "Anonymous",
+    "endsIn": "Ends in {time}",
+    "ended": "Voting has ended",
     "title": "Feature voting",
     "subtitle": "Your pick shapes what we build next",
     "other": "Other",
@@ -2065,7 +2075,7 @@ const en = {
     "optionsAria": "Poll options",
     "votes_one": "{count} vote",
     "votes_other": "{count} votes",
-    "oneVote": "One vote per person. It cannot be changed.",
+    "oneVote": "One vote per person. It cannot be changed. Votes are anonymous: no one can see what you picked.",
     "errorGeneric": "Could not record your vote. Please try again."
   },
   "bill": {

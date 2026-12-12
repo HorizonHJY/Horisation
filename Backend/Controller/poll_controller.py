@@ -8,7 +8,7 @@ option, hidden counts) lives in poll_db inside one transaction.
   POST   /api/polls/<id>/vote             {option_id} | {text}
 
   GET    /api/admin/polls                 every poll with counts   (horizon)
-  POST   /api/admin/polls                 {question, options:[3]}  (horizon)
+  POST   /api/admin/polls                 {question, options:[3], duration_hours?}  (horizon)
   POST   /api/admin/polls/<id>/close                               (horizon)
   DELETE /api/admin/polls/<id>                                     (horizon)
 
@@ -93,7 +93,8 @@ def admin_list():
 def admin_create():
     data = request.get_json(silent=True) or {}
     try:
-        poll = poll_db.create_poll(data.get('question'), data.get('options'), _me())
+        poll = poll_db.create_poll(data.get('question'), data.get('options'), _me(),
+                                   duration_hours=data.get('duration_hours'))
     except PollError as exc:
         return _fail(exc)
     return jsonify({'ok': True, 'poll': poll}), 201
