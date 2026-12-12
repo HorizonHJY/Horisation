@@ -1036,6 +1036,21 @@ const en = {
       "empty": "No releases recorded yet.",
       "loadError": "Could not load version history."
     },
+    "activity": {
+      "heading": "Activity",
+      "loading": "Loading activity…",
+      "loadError": "Could not load activity.",
+      "refresh": "Refresh",
+      "todayDraws": "Drawn today",
+      "todayReveals": "Turned today",
+      "revealRate": "Turn rate, {days} days",
+      "revealRateDetail": "{reveals} of {draws} cards",
+      "noDraws": "No cards drawn yet",
+      "recent": "Recently online",
+      "recentEmpty": "Nobody has been here yet.",
+      "onlineNow": "Online now",
+      "footer": "Last seen is recorded at most once a minute per person and is shown only here. A card counts as turned the first time its owner flips it, on any device."
+    },
     "polls": {
       "heading": "Feature voting",
       "newPoll": "New poll",

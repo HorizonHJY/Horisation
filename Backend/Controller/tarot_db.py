@@ -15,7 +15,7 @@ never get one are data too — how many people drew and did not ask.
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text, UniqueConstraint, create_engine, event, Index, text
 from sqlalchemy.exc import IntegrityError
@@ -83,6 +83,9 @@ def init_tarot_db() -> None:
         daily_cols = {row[1] for row in c.execute(text('PRAGMA table_info(tarot_daily)'))}
         if 'revealed_at' not in daily_cols:
             c.execute(text('ALTER TABLE tarot_daily ADD COLUMN revealed_at DATETIME'))
+        # The admin activity card groups by day; the existing (username, day)
+        # index does not serve a day-only range scan.
+        c.execute(text('CREATE INDEX IF NOT EXISTS idx_tarot_daily_day ON tarot_daily(day)'))
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -347,6 +350,43 @@ def reveal_daily(username: str, day: str) -> TarotDaily | None:
             s.refresh(r)
         s.expunge(r)
         return r
+
+
+def daily_stats(today: str, days: int = 7) -> dict:
+    """Draws and reveals per business day for the admin activity card.
+
+    `today` is a YYYY-MM-DD business-day key (the controller owns the
+    timezone). Returns today's counts plus the last `days` days as a series
+    (missing days are zero rows, so the chart has a bar per day) and the
+    reveal rate over that window. Counts only; no usernames."""
+    days = max(1, int(days))
+    since = (date.fromisoformat(today) - timedelta(days=days - 1)).isoformat()
+    with Session() as s:
+        rows = s.execute(text(
+            'SELECT day, COUNT(*) AS draws, '
+            'SUM(CASE WHEN revealed_at IS NOT NULL THEN 1 ELSE 0 END) AS reveals '
+            'FROM tarot_daily WHERE day >= :since AND day <= :today '
+            'GROUP BY day ORDER BY day'
+        ), {'since': since, 'today': today}).fetchall()
+    by_day = {r[0]: (int(r[1]), int(r[2] or 0)) for r in rows}
+    series = []
+    d = date.fromisoformat(since)
+    end = date.fromisoformat(today)
+    while d <= end:
+        draws, reveals = by_day.get(d.isoformat(), (0, 0))
+        series.append({'day': d.isoformat(), 'draws': draws, 'reveals': reveals})
+        d += timedelta(days=1)
+    draws = sum(x['draws'] for x in series)
+    reveals = sum(x['reveals'] for x in series)
+    t_draws, t_reveals = by_day.get(today, (0, 0))
+    return {
+        'today': {'day': today, 'draws': t_draws, 'reveals': t_reveals},
+        'window': {
+            'days': days, 'since': since, 'draws': draws, 'reveals': reveals,
+            'rate': (reveals / draws) if draws else None,
+            'series': series,
+        },
+    }
 
 
 # ── Daily card follow-up questions ───────────────────────────────────────────

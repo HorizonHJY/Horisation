@@ -65,6 +65,10 @@ class User(Base):
     birthday        = Column(Date, nullable=True)
     zodiac_visible  = Column(Boolean, nullable=False, default=True, server_default='1')
     created_at      = Column(DateTime, default=lambda: datetime.utcnow())
+    # Last authenticated request, naive UTC, written at most once a minute
+    # (Backend/Service/activity.py). Admin-only: it is deliberately left out
+    # of _user_to_dict so no profile, list or self payload can carry it.
+    last_seen_at    = Column(DateTime, nullable=True)
 
 
 # Values the Account tab offers; '' means the person has not picked one.
@@ -467,6 +471,9 @@ def _migrate_columns():
         # Reserved-for-a-buyer: the chat "Reserve for them" action records
         # who the hold is for so mark_sold can open the deal automatically.
         "ALTER TABLE listings ADD COLUMN reserved_for TEXT",
+
+        # Activity: when the person last made an authenticated request.
+        "ALTER TABLE user ADD COLUMN last_seen_at DATETIME",
     ]
     with Session() as s:
         for stmt in stmts:
@@ -475,6 +482,10 @@ def _migrate_columns():
                 s.commit()
             except Exception:
                 pass  # column already exists
+        # The admin activity card orders by this column; IF NOT EXISTS keeps
+        # the statement idempotent on every boot.
+        s.execute(text('CREATE INDEX IF NOT EXISTS idx_user_last_seen ON user(last_seen_at)'))
+        s.commit()
 
     # One-shot backfill: translate the legacy delivery_type enum into the
     # pickup/delivery boolean pair for every row where the booleans still
@@ -842,6 +853,39 @@ def db_delete_user(username: str) -> bool:
         s.delete(u)
         s.commit()
         return True
+
+
+# ── Activity (last seen) ──────────────────────────────────────────────────────
+# Read and written only through these two helpers so the column never rides
+# along in _user_to_dict. Callers: Backend/Service/activity.py (write) and
+# activity_controller (admin read).
+
+def db_touch_last_seen(username: str, now: datetime, cutoff: datetime) -> int:
+    """Set last_seen_at = now unless it was already written after `cutoff`.
+    Returns the number of rows changed (0 or 1). The WHERE clause is the
+    cross-worker throttle: two processes within the same minute still write
+    at most once, whatever their in-memory gates believe."""
+    with Session() as s:
+        n = s.execute(text(
+            'UPDATE user SET last_seen_at = :now WHERE username = :u '
+            'AND (last_seen_at IS NULL OR last_seen_at < :cutoff)'
+        ), {'now': now, 'u': username, 'cutoff': cutoff}).rowcount
+        s.commit()
+        return n
+
+
+def db_recent_online(limit: int = 10) -> List[dict]:
+    """Most recently seen people, newest first. Only identity and the time."""
+    with Session() as s:
+        rows = (s.query(User.username, User.display_name, User.last_seen_at)
+                 .filter(User.last_seen_at.isnot(None))
+                 .order_by(User.last_seen_at.desc())
+                 .limit(limit).all())
+        return [{
+            'username': username,
+            'display_name': display_name or username,
+            'last_seen_at': seen.isoformat(timespec='seconds') + 'Z',
+        } for username, display_name, seen in rows]
 
 
 CONTACT_FIELDS = {'phone': 50, 'wechat': 200, 'address': 200, 'address2': 200, 'postal_code': 20}

@@ -44,6 +44,11 @@ def login_required(f):
 
         # 将用户信息添加到request中
         request.current_user = user_info
+        # Last-seen bookkeeping (once a minute per person; never raises).
+        # Imported here, not at module level: several tests compile this
+        # decorator on its own from the AST, so its body must be self-contained.
+        from Backend.Service.activity import touch_last_seen
+        touch_last_seen(user_info.get('username'))
         return f(*args, **kwargs)
 
     return decorated_function
@@ -63,6 +68,8 @@ def login_optional(f):
             user_info = user_manager.validate_session(session_token)
             if user_info:
                 request.current_user = user_info
+                from Backend.Service.activity import touch_last_seen   # see login_required
+                touch_last_seen(user_info.get('username'))
             else:
                 session.pop('session_token', None)
         return f(*args, **kwargs)

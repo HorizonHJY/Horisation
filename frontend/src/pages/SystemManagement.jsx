@@ -141,6 +141,9 @@ export default function SystemManagement() {
         </div>
       </div>
 
+      {/* ── Activity (admin + horizon; the server gates the route) ── */}
+      {(user?.role === 'admin' || user?.role === 'horizon') && <ActivitySection />}
+
       {/* ── Feature voting (horizon only) ── */}
       {user?.role === 'horizon' && <PollsSection showToast={showToast} />}
 
@@ -720,6 +723,124 @@ function PollsSection({ showToast }) {
           onClose={() => setConfirmId(null)}
         />
       )}
+    </div>
+  )
+}
+
+/** Someone seen within this many ms counts as online now. */
+const ONLINE_WINDOW_MS = 5 * 60 * 1000
+
+/** Who has been around and whether the daily card gets turned: the recent
+ *  people by last authenticated request, today's draws vs turns and the
+ *  7-day turn rate, all from GET /api/admin/activity. The only place
+ *  `last_seen_at` is ever shown; the parent gates the render by role and the
+ *  server gates the route with admin_required. */
+function ActivitySection() {
+  const { t, fmt } = useI18n()
+  const [data, setData]       = useState(null)      // null = loading
+  const [error, setError]     = useState(null)
+  const [busy, setBusy]       = useState(false)
+
+  async function load() {
+    setBusy(true); setError(null)
+    const d = await api.get('/api/admin/activity?limit=10&days=7')
+    if (d.ok) setData(d)
+    else { setData(d => d || {}); setError(errText(d, t, 'system.activity.loadError')) }
+    setBusy(false)
+  }
+  useEffect(() => { load() }, [])
+
+  const now = Date.now()
+  const rate = data?.reveal_rate
+  const rateText = rate && rate.rate != null ? `${fmt.number(Math.round(rate.rate * 100))}%` : '—'
+
+  return (
+    <div className="card shadow-sm mb-4" data-testid="activity-section">
+      <div className="card-header d-flex align-items-center justify-content-between py-2">
+        <span className="fw-semibold">
+          <i className="fas fa-chart-line me-2 text-primary" aria-hidden="true" />
+          {t('system.activity.heading')}
+        </span>
+        <button
+          type="button"
+          className="btn btn-sm btn-outline-secondary"
+          disabled={busy}
+          onClick={load}
+          aria-label={t('system.activity.refresh')}
+        >
+          <i className={`fas fa-sync-alt${busy ? ' fa-spin' : ''}`} aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="card-body">
+        {data === null ? (
+          <div className="text-muted small" data-testid="activity-loading">
+            <span className="spinner-border spinner-border-sm me-1" />
+            {t('system.activity.loading')}
+          </div>
+        ) : error ? (
+          <div className="text-muted small" data-testid="activity-error">
+            <i className="fas fa-exclamation-triangle text-warning me-1" aria-hidden="true" />
+            {error}
+          </div>
+        ) : (
+          <>
+            <div className="row g-2 mb-3" data-testid="activity-stats">
+              <div className="col-4">
+                <div className="small text-muted">{t('system.activity.todayDraws')}</div>
+                <div className="fs-5 fw-bold">{fmt.number(data.today?.draws ?? 0)}</div>
+              </div>
+              <div className="col-4">
+                <div className="small text-muted">{t('system.activity.todayReveals')}</div>
+                <div className="fs-5 fw-bold">{fmt.number(data.today?.reveals ?? 0)}</div>
+              </div>
+              <div className="col-4">
+                <div className="small text-muted">{t('system.activity.revealRate', { days: rate?.days ?? 7 })}</div>
+                <div className="fs-5 fw-bold">{rateText}</div>
+                <div className="small text-muted">
+                  {rate && rate.draws > 0
+                    ? t('system.activity.revealRateDetail', { reveals: rate.reveals, draws: rate.draws })
+                    : t('system.activity.noDraws')}
+                </div>
+              </div>
+            </div>
+
+            <div className="small text-muted mb-1">{t('system.activity.recent')}</div>
+            {!data.online || data.online.length === 0 ? (
+              <div className="text-muted small" data-testid="activity-empty">{t('system.activity.recentEmpty')}</div>
+            ) : (
+              <ul className="list-unstyled mb-0" data-testid="activity-online">
+                {data.online.map(u => {
+                  const seen = Date.parse(u.last_seen_at)
+                  const isNow = Number.isFinite(seen) && now - seen < ONLINE_WINDOW_MS
+                  return (
+                    <li key={u.username} className="d-flex align-items-center gap-2 py-1 border-top small">
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          width: 8, height: 8, borderRadius: '50%', flex: '0 0 auto',
+                          background: isNow ? 'var(--bs-success, #198754)' : 'var(--border-soft, #ccc)',
+                        }}
+                      />
+                      <span className="fw-semibold text-truncate" style={{ minWidth: 0 }}>{u.display_name}</span>
+                      <span className="text-muted text-truncate" style={{ minWidth: 0 }}>@{u.username}</span>
+                      <span className="ms-auto text-muted text-nowrap" title={fmt.datetime(u.last_seen_at)}>
+                        {isNow ? t('system.activity.onlineNow')
+                          : Number.isFinite(seen) ? fmt.relative(seen - now) : fmt.datetime(u.last_seen_at)}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="card-footer text-muted small">
+        <i className="fas fa-info-circle me-1" aria-hidden="true" />
+        {t('system.activity.footer')}
+      </div>
     </div>
   )
 }
