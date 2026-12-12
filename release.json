@@ -1,8 +1,8 @@
 {
   "version": "1.0.47",
   "display": "1.0.47",
-  "git_sha": "988bed8",
-  "released_at": "2026-12-12T13:56:11Z",
+  "git_sha": "1e31433",
+  "released_at": "2026-12-12T14:14:04Z",
   "summary_zh": "活跃度：记录最近在线（每人每分钟最多一次），管理员活跃度卡片（在线、今日抽牌/翻牌、翻牌率），日签翻牌状态以服务器为准、本地仅做离线兜底。",
   "summary_en": "Activity tracking: last-seen (once a minute per person), admin activity card (recent online, today draws/turns, turn rate), daily card reveal state server-first with a local offline fallback."
 }
