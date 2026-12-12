@@ -468,7 +468,7 @@ export default function Tarot() {
     }, settle))
   }, [reducedMotion, clearTimers, t])
 
-  const pick = useCallback((card, el) => {
+  const takeCard = useCallback((card, el) => {
     // One card in the air at a time, or two fast clicks would both aim at the
     // same slot and the second would overwrite the first.
     if (phase !== 'choosing' || flight) return
@@ -601,8 +601,8 @@ export default function Tarot() {
       if (d < bestD) { bestD = d; best = el }
     }
     const card = row.find(c => String(c.id) === best.dataset.cardId)
-    if (card) pick(card, best)
-  }, [phase, pick])
+    if (card) takeCard(card, best)
+  }, [phase, takeCard])
 
   /* Neighbours part around the card under the cursor. Six writes of one custom
      property, and the base transform reads it — no layout, no re-render. */
@@ -729,7 +729,7 @@ export default function Tarot() {
                     onMouseEnter={(e) => partNeighbours(e.currentTarget.parentElement, seat.flat, true)}
                     onMouseLeave={(e) => partNeighbours(e.currentTarget.parentElement, seat.flat, false)}
                     onFocus={() => setFocusSeatIndex(seat.flat)}
-                    onClick={(e) => pick(card, e.currentTarget)}
+                    onClick={(e) => takeCard(card, e.currentTarget)}
                   />
                 )
               })}

@@ -1,3 +1,10 @@
+## 2026-12-12 — 塔罗三张牌：点「开始」后白屏
+
+- **现象**（Horizon）：塔罗页点开始后整页白屏。
+- **根因**：`Tarot.jsx` 里取牌的回调叫 `pick`，和 i18n 导出的取语言字段的 `pick` 同名，把它遮住了。洗完牌进入选牌阶段，提示行 `pick(nextPosition, lang)` 实际调用的是取牌函数：拿 `'en'`/`'zh'` 当 DOM 元素调 `getBoundingClientRect` 抛错，React 卸载整页（同时还发出两次 400 的 `/pick`）。12-10 的 i18n 大扫除（`48b6661`）引入，和今晚的 PR 12/13/14 无关。
+- **改法**：取牌回调改名 `takeCard`（4 处）。新 `src/i18n/__tests__/pickShadow.test.js`（入 `npm test`）：任何导入 i18n `pick` 的文件都不得再声明自己的 `pick`。
+- **验证**：本地 Flask + Playwright，修复前 390 点开始即 `TypeError: … getBoundingClientRect is not a function`、页面空白；修复后 390 与 1440 各走完开始 → 洗牌 → 取三张，三张都翻开、无页面错误。新测试修复前失败、修复后通过；`npm test` 100/100；`vite build` 通过。
+
 ## 2026-12-12 — 首页投票：匿名标注 + 截止倒计时 + 投后收起
 
 - **需求**（Horizon）：标注匿名投票；发起投票时选持续时间；首页显示时分秒倒计时；当前这个投票给一周；投完票后收起状态不再显示「你投了：…」和票数，展开才看到。
