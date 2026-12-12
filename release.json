@@ -1,8 +1,8 @@
 {
-  "version": "1.0.45",
-  "display": "1.0.45",
-  "git_sha": "82ebf64",
-  "released_at": "2026-12-11T18:16:54Z",
-  "summary_zh": "合并 PR #11：iPhone PWA 聊天键盘固定、去掉聚焦缩放，登录错误提示可见并支持中英。",
-  "summary_en": "Merge PR #11: fixed iPhone PWA chat pane while typing, removed focus zoom, and made login errors visible and translated."
+  "version": "1.0.46",
+  "display": "1.0.46",
+  "git_sha": "7a0efde",
+  "released_at": "2026-12-12T13:42:30Z",
+  "summary_zh": "补测试闭环：路由 DOM 冒烟、i18n 命名遮蔽检查、ErrorBoundary、塔罗/聊天交互冒烟、部署 sha 校验。",
+  "summary_en": "Closed-loop test gates: route DOM smoke, i18n shadow lint, ErrorBoundary, tarot/chat interaction smoke, deploy sha check."
 }
