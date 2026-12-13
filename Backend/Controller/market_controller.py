@@ -10,7 +10,7 @@ from flask import Blueprint, request, jsonify, Response
 from Backend.Controller.auth_controller import login_required, login_optional, admin_required
 from Backend.Controller import market_db, r2_manager, xp_db
 from Backend.Controller.user_manager import user_manager
-from Backend.Service import export_card
+from Backend.Service import export_card, export_collection
 
 market_bp = Blueprint('market', __name__, url_prefix='/api/market')
 
@@ -828,6 +828,37 @@ def export_card_png():
     return Response(png, mimetype='image/png', headers={
         'Cache-Control': 'private, no-store',
         'Content-Disposition': 'inline; filename="arch-bay-listings.png"',
+    })
+
+
+# ── Admin: one display board per category, zipped ─────────────────────────────
+
+@market_bp.route('/admin/export-collection', methods=['GET'])
+@login_required
+def export_collection_zip():
+    """Horizon only: every active listing, grouped by category, drawn as one
+    1080 px promotion board per non-empty category (export_collection.py) and
+    returned as a ZIP of `<slug>.png`, named `market-<YYYY-MM-DD>.zip`.
+
+    `?lang=zh|en` picks the category wording as on the share card. 403 for
+    any other role (admin included), 400 when nothing is active. Boards show
+    photo, title and price only: no seller, views or listing dates.
+    """
+    me = request.current_user
+    if me.get('role') != 'horizon':
+        return _err('HORIZON_REQUIRED', 'Horizon role required.', 403)
+    lang = request.args.get('lang') or me.get('lang') or 'en'
+    if lang not in ('zh', 'en'):
+        lang = 'en'
+    active = [l for l in market_db.get_all_listings(status='active') if l['status'] == 'active']
+    if not active:
+        return _err('NO_ACTIVE_LISTINGS', 'No active listings to export.', 400)
+    categories = {c['slug']: c for c in market_db.get_categories(active_only=False)}
+    today = _chicago_today()
+    boards = export_collection.export_boards(active, lang, categories, date=today)
+    return Response(export_collection.build_zip(boards), mimetype='application/zip', headers={
+        'Cache-Control': 'private, no-store',
+        'Content-Disposition': f'attachment; filename="market-{today}.zip"',
     })
 
 

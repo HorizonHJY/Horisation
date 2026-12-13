@@ -197,25 +197,27 @@ def _fetch_bytes(url: str) -> bytes:
     return r.content
 
 
-def fetch_thumbnail(url: str) -> Image.Image | None:
-    """Cover-cropped THUMB×THUMB RGB image for `url`, or None when the fetch
+def fetch_thumbnail(url: str, size: int = THUMB) -> Image.Image | None:
+    """Cover-cropped size×size RGB image for `url`, or None when the fetch
     or decode fails (the caller draws a placeholder). Successes are cached
-    by URL; R2 object names are unique per upload so a URL never changes
-    content."""
+    by URL + size; R2 object names are unique per upload so a URL never
+    changes content. `size` defaults to the share card's thumbnail; the
+    category boards (export_collection) ask for a larger tile."""
+    key = url if size == THUMB else f'{url}|{size}'
     with _thumb_lock:
-        img = _thumb_cache.get(url)
+        img = _thumb_cache.get(key)
         if img is not None:
-            _thumb_cache.move_to_end(url)
+            _thumb_cache.move_to_end(key)
             return img
     try:
         raw = _fetch_bytes(url)
         with Image.open(io.BytesIO(raw)) as src:
             src = ImageOps.exif_transpose(src)
-            img = ImageOps.fit(src.convert('RGB'), (THUMB, THUMB), Image.Resampling.LANCZOS)
+            img = ImageOps.fit(src.convert('RGB'), (size, size), Image.Resampling.LANCZOS)
     except Exception:
         return None
     with _thumb_lock:
-        _thumb_cache[url] = img
+        _thumb_cache[key] = img
         while len(_thumb_cache) > THUMB_CACHE_MAX:
             _thumb_cache.popitem(last=False)
     return img
@@ -235,11 +237,11 @@ def _rounded_paste(canvas: Image.Image, img: Image.Image, xy, radius: int):
     canvas.paste(img, xy, mask)
 
 
-def _placeholder() -> Image.Image:
-    """Grey tile with a simple picture glyph: frame, sun, two hills."""
-    img = Image.new('RGB', (THUMB, THUMB), THUMB_BG)
+def _placeholder(size: int = THUMB) -> Image.Image:
+    """Grey size×size tile with a simple picture glyph: frame, sun, two hills."""
+    img = Image.new('RGB', (size, size), THUMB_BG)
     d = ImageDraw.Draw(img)
-    s = THUMB
+    s = size
     fx0, fy0, fx1, fy1 = s * 0.30, s * 0.34, s * 0.70, s * 0.66
     d.rounded_rectangle((fx0, fy0, fx1, fy1), radius=s * 0.03, outline=PLACEHOLDER_INK, width=max(2, s // 60))
     r = s * 0.035
