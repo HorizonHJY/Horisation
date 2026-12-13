@@ -1,4 +1,5 @@
 import { translate } from './i18n/dict.js'
+import { MAINTENANCE_PATH, isMaintenanceResponse, maintenanceHref } from './lib/maintenance.js'
 
 const BASE = ''  // same origin; Vite dev proxy handles /api → Flask
 
@@ -44,10 +45,14 @@ async function request(path, options = {}) {
 
   // A deploy restarts the backend; nginx answers 503 with the maintenance
   // page. Send the whole app there (works in a home-screen PWA too) instead
-  // of surfacing a bare "503" inside the current screen.
-  if (res.status === 503 && typeof window !== 'undefined'
-      && !window.location.pathname.endsWith('/maintenance.html')) {
-    window.location.assign('/maintenance.html?from=app')
+  // of surfacing a bare "503" inside the current screen. Flask's own 503s
+  // (AI cap / disabled, push not configured) are JSON and stay ordinary
+  // errors — they used to bounce people to the maintenance page too.
+  if (typeof window !== 'undefined'
+      && isMaintenanceResponse(res.status, res.headers.get('content-type'))
+      && !window.location.pathname.endsWith(MAINTENANCE_PATH)) {
+    const { pathname, search, hash } = window.location
+    window.location.assign(maintenanceHref(pathname, search, hash))
     return failure(msg('api.updating'), 503)
   }
 

@@ -1,3 +1,14 @@
+## 2026-12-13 — 部署后停在维护页，网站恢复了也回不去
+
+- **现象**（Horizon，截图）：一个标签停在 `/maintenance.html?from=app`，倒数、「立即重试」都点了，另一个窗口里 `/home` 早已正常。
+- **根因**：部署重启后端那几秒，nginx 对 `/api/*` 回 503（维护页）。`api.js` 见到 503 就把整个 App 跳到 `/maintenance.html?from=app`。维护页（只在服务器上，不在仓库）的自动重试和「立即重试」都是 `location.reload()`，重新加载的是维护页自己。这是个静态文件，永远加载成功，所以网站恢复后也永远回不去，只能手动改地址。另外 Flask 自己的 503（塔罗/八字 AI 达到全站上限、关闭或没配 key，推送没配 VAPID）也会触发同一个跳转，把人踢到维护页。
+- **改法**：
+  - `frontend/public/maintenance.html` 进仓库（随构建进 `dist/`），样式照旧。重试先请求 `/?shell=<ts>`，拿到真正的 index.html（含 `/assets/index-`）才离开：URL 是维护页时回到 `next`，nginx 在原地址显示维护页时重新加载原地址。没恢复就留在页面上，每 5 秒再试，不会跳进 502。
+  - 新 `src/lib/maintenance.js`：`isMaintenanceResponse`（只认非 JSON 的 503）、`safeNext`（只允许同源路径，不接受 `//host` 或维护页本身）、`maintenanceHref`（带上 `next`）。`api.js` 改用它们。单测 `maintenance.test.js` 已加入 `npm test`。
+- **服务器要做一次**：nginx 的维护页要改成服务 `frontend/dist/maintenance.html`，见 `Doc/server.md`「Maintenance page」。不改的话，`/maintenance.html` 仍然是服务器上的旧文件。
+- **验证**：本地模拟 nginx（停机时一律回 503 维护页）+ Playwright。旧页面在 `?from=app` 上，网站恢复 23 秒后仍停在维护页；新页面在恢复后 5 秒内回到 `next`（`/market?cat=books`）。停机时点「立即重试」留在维护页，恢复后再点就回去。nginx 原地显示维护页（URL `/friends`）时，恢复后 App 正常加载。`npm test` 110/110，`vite build` 通过。
+- **之前那次（12-11）对刷新按钮的排查**：线上缓存头正常，Chromium 下没复现。这次截图说明 Horizon 遇到的「点了没用」就是维护页这个问题。
+
 ## 2026-12-12 — 塔罗三张牌：点「开始」后白屏
 
 - **现象**（Horizon）：塔罗页点开始后整页白屏。
