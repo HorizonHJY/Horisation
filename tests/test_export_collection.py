@@ -148,8 +148,7 @@ class RouteCase(unittest.TestCase):
         sold = db.create_listing('seller', 'Shelf', 'Oak', 40.0, 'books', 'dm')
         db.mark_sold(sold, 'seller')          # books has nothing active → no board
         self.login()
-        with patch.object(ec, 'render_boards', wraps=ec.render_boards) as render, \
-             patch.object(ec, 'fetch_tile', _tile):
+        with patch.object(ec, '_render_boards', wraps=ec._render_boards) as render:
             r = self.client.get('/api/market/admin/export-collection?lang=en')
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.mimetype, 'application/zip')
@@ -226,11 +225,53 @@ class RendererTest(unittest.TestCase):
             release.wait(5)
             return _tile(url)
         try:
-            with patch.object(ec, 'FETCH_DEADLINE', 0.2):
-                thumbs = ec._fetch_all(['https://r2.test/slow.jpg'], slow, deadline=0.2)
+            thumbs, pending = ec._fetch_all(['https://r2.test/slow.jpg', 'https://r2.test/broken.jpg'],
+                                            lambda u: slow(u) if 'slow' in u else _tile(u), deadline=0.2)
         finally:
             release.set()
-        self.assertEqual(thumbs, {'https://r2.test/slow.jpg': None})
+        self.assertEqual(thumbs, {'https://r2.test/slow.jpg': None, 'https://r2.test/broken.jpg': None})
+        self.assertEqual(pending, 1, 'a failed fetch is not pending; a slow one is')
+
+    def test_patching_fetch_tile_is_honoured(self):
+        # render_boards resolves the fetcher at call time, so the route tests'
+        # patch.object(ec, 'fetch_tile', ...) really replaces the network call.
+        seen = []
+
+        def spy(url):
+            seen.append(url)
+            return _tile(url)
+        with patch.object(ec, 'fetch_tile', spy):
+            ec.render_boards([_listing(1)], 'en', CATS, date='2026-12-13')
+        self.assertEqual(seen, ['https://r2.test/1.jpg'])
+
+    def test_board_shows_title_and_price_and_nothing_personal(self):
+        rows = [_listing(1, title='Walnut desk lamp 台灯', price=12.5, seller_username='mia', seller_display='Mia Chen',
+                         view_count=99, click_count=7, created_at='2026-11-02T10:00:00', updated_at='2026-12-07T00:00:00',
+                         description='Warm light, barely used', contact='wechat: mia123', condition='used_6m'),
+                _listing(2, title='Oak shelf', price=40, seller_username='bob', seller_display='Bob')]
+        plan = ec.board_plan('furniture', rows, 'en', CATS, '2026-12-13')
+        texts = ec.plan_strings(plan)
+        joined = ' '.join(texts)
+        self.assertEqual(plan['label'], 'Furniture')
+        self.assertEqual([t['price'] for t in plan['tiles']], ['$12.50', '$40.00'])
+        self.assertEqual(plan['tiles'][0]['title'], ['Walnut desk lamp 台灯'])
+        self.assertIn('horizonyhj.com', texts)
+        self.assertIn('2026-12-13', texts)
+        for forbidden in ('mia', 'Mia Chen', 'bob', 'Bob', '99', '7', '2026-11-02', '2026-12-07',
+                          'Warm light', 'wechat', 'used_6m', 'Used'):
+            self.assertNotRegex(joined, rf'\b{forbidden}\b', forbidden)
+        # And the drawing really follows the plan: the price sits in red ink
+        # under the first tile, the title in black ink above it.
+        png = ec.render_board('furniture', rows, 'en', CATS, {}, '2026-12-13')
+        img = Image.open(io.BytesIO(png)).convert('RGB')
+        self.assertEqual(img.height, plan['height'])
+        top = ec.PAD_TOP + ec.HEADER_H
+        price_band = range(top + ec.TILE + 14 + ec.TITLE_LINES * ec.TITLE_LH + 8, top + ec.CARD_H)
+        title_band = range(top + ec.TILE + 14, top + ec.TILE + 14 + ec.TITLE_LH)
+        ink = lambda band: {img.getpixel((x, y)) for y in band for x in range(ec.PAD_X, ec.PAD_X + ec.TILE)}
+        self.assertIn(export_card.PRICE, ink(price_band), 'price drawn in the price colour')
+        self.assertIn(export_card.INK, ink(title_band), 'title drawn in ink')
+        self.assertNotIn(export_card.PRICE, ink(title_band))
 
     def test_header_and_footer_wording(self):
         # Labels are language-picked and the footer carries the site + date;
@@ -281,11 +322,11 @@ class CacheTest(unittest.TestCase):
         clock = [1000.0]
         calls = []
 
-        def fake_render(listings, lang, categories=None, *, date=None):
+        def fake_render(listings, lang, categories, fetch, date):
             calls.append((lang, [l['id'] for l in listings]))
-            return {'furniture': b'png-' + lang.encode()}
+            return {'furniture': b'png-' + lang.encode()}, True
         now = lambda: clock[0]
-        with patch.object(ec, 'render_boards', side_effect=fake_render):
+        with patch.object(ec, '_render_boards', side_effect=fake_render):
             a = ec.export_boards([_listing(1)], 'zh', {}, date='d', now=now)
             b = ec.export_boards([_listing(1)], 'zh', {}, date='d', now=now)
             c = ec.export_boards([_listing(1)], 'en', {}, date='d', now=now)
@@ -299,6 +340,15 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(d, {'furniture': b'png-zh'})
         self.assertEqual(calls, [('zh', ['l1']), ('en', ['l1']), ('zh', ['l1', 'l2']), ('zh', ['l1'])],
                          'one render per key until the 60 s TTL lapses')
+
+    def test_export_with_a_timed_out_photo_is_not_cached(self):
+        results = iter([({'furniture': b'partial'}, False), ({'furniture': b'full'}, True), ({'furniture': b'again'}, True)])
+        with patch.object(ec, '_render_boards', side_effect=lambda *a: next(results)) as render:
+            a = ec.export_boards([_listing(1)], 'zh', {}, date='d', now=lambda: 0.0)
+            b = ec.export_boards([_listing(1)], 'zh', {}, date='d', now=lambda: 1.0)
+            c = ec.export_boards([_listing(1)], 'zh', {}, date='d', now=lambda: 2.0)
+        self.assertEqual((a, b, c), ({'furniture': b'partial'}, {'furniture': b'full'}, {'furniture': b'full'}))
+        self.assertEqual(render.call_count, 2, 'the partial export was served once and not cached; the full one was')
 
 
 if __name__ == '__main__':

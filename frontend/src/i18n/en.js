@@ -1314,7 +1314,6 @@ const en = {
       "shareMyPage": "Share my page",
       "export": "Export",
       "exportImage": "Export as image",
-      "boards": "Boards",
       "exportBoards": "Export display boards",
       "boardsDownloaded": "Display boards downloaded.",
       "boardsFailed": "Could not export the display boards.",

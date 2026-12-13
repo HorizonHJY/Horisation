@@ -7946,6 +7946,9 @@ button.fr-chip:hover { filter: brightness(.96); }
    One row: a collapsed filter button on the left, three equal icon actions
    on the right. The old chips row and text toolbar cost two extra rows on
    a phone and pushed the first card halfway down the screen. */
+/* Horizon's category-boards export, in the Market title row. */
+.market-boards-btn { font-size: .78rem; padding: .2rem .6rem; white-space: nowrap; }
+
 .market-mine-bar {
   display: flex;
   align-items: center;

@@ -14,7 +14,8 @@ thumbnail cache, the placeholder tile, the palette.
 
 Public API:
     group_by_category(listings, categories) -> OrderedDict[slug, [listing]]
-    render_boards(listings, lang, categories, *, fetch=..., date=...) -> {slug: png bytes}
+    board_plan(slug, listings, lang, categories, date) -> every string a board shows
+    render_boards(listings, lang, categories, *, fetch=None, date=...) -> {slug: png bytes}
     export_boards(listings, lang, categories, *, date=...) -> same, cached 60 s
     build_zip(boards) -> bytes                      entries `<slug>.png`
     cache_key(lang, listings, date) -> str
@@ -110,17 +111,21 @@ def file_slug(slug) -> str:
 fetch_tile = partial(export_card.fetch_thumbnail, size=TILE)
 
 
-def _fetch_all(urls: list[str], fetch, deadline: float = FETCH_DEADLINE) -> dict[str, Image.Image | None]:
+def _fetch_all(urls: list[str], fetch, deadline: float | None = None) -> tuple[dict[str, Image.Image | None], int]:
     """Fetch every URL on the pool and stop waiting at `deadline`: a photo
     still in flight is drawn as a placeholder this time (its thread finishes
     and fills export_card's thumbnail cache for the next click), so twenty
-    listings behind a slow bucket cannot hold the request past ~10 s."""
+    listings behind a slow bucket cannot hold the request past ~10 s.
+    Returns (url -> image or None, number of photos still pending at the
+    deadline); the caller does not cache an export with pending photos."""
     urls = list(dict.fromkeys(u for u in urls if u))
     if not urls:
-        return {}
+        return {}, 0
+    deadline = FETCH_DEADLINE if deadline is None else deadline
     futures = {u: _pool.submit(fetch, u) for u in urls}
     wait(list(futures.values()), timeout=deadline)
     out: dict[str, Image.Image | None] = {}
+    pending = 0
     for u, f in futures.items():
         img = None
         if f.done():
@@ -128,8 +133,10 @@ def _fetch_all(urls: list[str], fetch, deadline: float = FETCH_DEADLINE) -> dict
                 img = f.result()
             except Exception:
                 img = None
+        else:
+            pending += 1
         out[u] = img
-    return out
+    return out, pending
 
 
 def _cover_url(l: dict) -> str | None:
@@ -154,77 +161,107 @@ def _board_height(count: int) -> int:
     return PAD_TOP + HEADER_H + rows * CARD_H + (rows - 1) * ROW_GAP + FOOTER_H + PAD_BOTTOM
 
 
+def board_plan(slug: str, listings: list[dict], lang: str, categories: dict | None, date: str) -> dict:
+    """Every string the board will show, measured and wrapped, before any
+    pixel is drawn. render_board draws exactly this, so a test can assert what
+    is on a board (title, price) and what is not (seller, dates, views)
+    without reading pixels."""
+    lang = 'zh' if lang == 'zh' else 'en'
+    label = clean_text(category_label(slug, categories or {}, lang)) or file_slug(slug)
+    f_label, f_mark, f_title = _font(F_LABEL), _font(F_MARK), _font(F_TITLE)
+    mark = 'Arch Bay'
+    lx = PAD_X + ICON + 18
+    label_w = int(WIDTH - PAD_X - f_mark.getlength(mark) - 24 - lx)
+    label_line = wrap_text(label, f_label, label_w, 1)
+    tiles = []
+    for idx, l in enumerate(listings):
+        row, col = divmod(idx, COLS)
+        tiles.append({
+            'x': PAD_X + col * (TILE + GAP_X),
+            'row': row,
+            'url': _cover_url(l),
+            'title': wrap_text(l.get('title'), f_title, TILE, TITLE_LINES),
+            'price': money(l.get('price') or 0),
+        })
+    return {
+        'label': label_line[0] if label_line else label,
+        'monogram': _monogram(label),
+        'color': _badge_color(slug),
+        'mark': mark,
+        'tiles': tiles,
+        'site': SITE,
+        'date': clean_text(date),
+        'height': _board_height(len(listings)),
+    }
+
+
+def plan_strings(plan: dict) -> list[str]:
+    """Flat list of every text the plan draws."""
+    out = [plan['label'], plan['monogram'], plan['mark'], plan['site'], plan['date']]
+    for tile in plan['tiles']:
+        out.extend(tile['title'])
+        out.append(tile['price'])
+    return out
+
+
 def render_board(slug: str, listings: list[dict], lang: str, categories: dict | None,
                  thumbs: dict[str, Image.Image | None], date: str) -> bytes:
     """One category's board as PNG bytes. `thumbs` maps cover URL to a
     TILE×TILE image or None (placeholder)."""
-    lang = 'zh' if lang == 'zh' else 'en'
-    label = clean_text(category_label(slug, categories or {}, lang)) or file_slug(slug)
-    height = _board_height(len(listings))
-    img = Image.new('RGB', (WIDTH, height), WHITE)
+    plan = board_plan(slug, listings, lang, categories, date)
+    img = Image.new('RGB', (WIDTH, plan['height']), WHITE)
     d = ImageDraw.Draw(img, 'RGBA')
     f_label, f_mark, f_title, f_price, f_foot = _font(F_LABEL), _font(F_MARK), _font(F_TITLE), _font(F_PRICE), _font(F_FOOT)
 
     # Header: category badge + label on the left, wordmark on the right.
     y = PAD_TOP
-    color = _badge_color(slug)
-    d.ellipse((PAD_X, y, PAD_X + ICON, y + ICON), fill=color)
-    d.text((PAD_X + ICON / 2, y + ICON / 2), _monogram(label), font=_font(int(ICON * 0.5)), fill=WHITE,
+    d.ellipse((PAD_X, y, PAD_X + ICON, y + ICON), fill=plan['color'])
+    d.text((PAD_X + ICON / 2, y + ICON / 2), plan['monogram'], font=_font(int(ICON * 0.5)), fill=WHITE,
            anchor='mm', stroke_width=1, stroke_fill=WHITE)
-    lx = PAD_X + ICON + 18
-    mark = 'Arch Bay'
-    mark_w = f_mark.getlength(mark)
-    label_w = WIDTH - PAD_X - mark_w - 24 - lx
-    label_line = wrap_text(label, f_label, int(label_w), 1)
-    d.text((lx, y + ICON / 2), label_line[0] if label_line else label, font=f_label, fill=INK, anchor='lm',
+    d.text((PAD_X + ICON + 18, y + ICON / 2), plan['label'], font=f_label, fill=INK, anchor='lm',
            stroke_width=1, stroke_fill=INK)
-    d.text((WIDTH - PAD_X, y + ICON / 2), mark, font=f_mark, fill=MUTED, anchor='rm')
+    d.text((WIDTH - PAD_X, y + ICON / 2), plan['mark'], font=f_mark, fill=MUTED, anchor='rm')
     y += ICON + 28
     d.line((PAD_X, y, WIDTH - PAD_X, y), fill=HEADER_RULE, width=2)
     y += 2 + 32
 
     # Grid.
     placeholder = None
-    for idx, l in enumerate(listings):
-        row, col = divmod(idx, COLS)
-        x = PAD_X + col * (TILE + GAP_X)
-        top = y + row * (CARD_H + ROW_GAP)
-        url = _cover_url(l)
-        tile = thumbs.get(url) if url else None
-        if tile is None:
+    for tile in plan['tiles']:
+        x, top = tile['x'], y + tile['row'] * (CARD_H + ROW_GAP)
+        photo = thumbs.get(tile['url']) if tile['url'] else None
+        if photo is None:
             placeholder = placeholder or _placeholder(TILE)
-            tile = placeholder
-        _rounded_paste(img, tile, (x, top), TILE_RADIUS)
+            photo = placeholder
+        _rounded_paste(img, photo, (x, top), TILE_RADIUS)
         d.rounded_rectangle((x, top, x + TILE - 1, top + TILE - 1), TILE_RADIUS, outline=RULE, width=1)
         ty = top + TILE + 14
-        for line in wrap_text(l.get('title'), f_title, TILE, TITLE_LINES):
+        for line in tile['title']:
             d.text((x, ty), line, font=f_title, fill=INK)
             ty += TITLE_LH
         py = top + TILE + 14 + TITLE_LINES * TITLE_LH + 8
-        d.text((x, py), money(l.get('price') or 0), font=f_price, fill=PRICE, stroke_width=1, stroke_fill=PRICE)
+        d.text((x, py), tile['price'], font=f_price, fill=PRICE, stroke_width=1, stroke_fill=PRICE)
 
     # Footer: site left, date right.
-    fy = height - PAD_BOTTOM - FOOTER_H + 28
+    fy = plan['height'] - PAD_BOTTOM - FOOTER_H + 28
     d.line((PAD_X, fy, WIDTH - PAD_X, fy), fill=RULE, width=2)
     fy += 2 + 16
-    d.text((PAD_X, fy), SITE, font=f_foot, fill=MUTED)
-    d.text((WIDTH - PAD_X, fy), clean_text(date), font=f_foot, fill=MUTED, anchor='ra')
+    d.text((PAD_X, fy), plan['site'], font=f_foot, fill=MUTED)
+    d.text((WIDTH - PAD_X, fy), plan['date'], font=f_foot, fill=MUTED, anchor='ra')
 
     out = io.BytesIO()
     img.save(out, format='PNG', optimize=True)
     return out.getvalue()
 
 
-def render_boards(listings: list[dict], lang: str = 'en', categories: dict | None = None, *,
-                  fetch=fetch_tile, date: str | None = None) -> 'OrderedDict[str, bytes]':
-    """All boards for `listings`: {file slug: PNG bytes}, in category order.
-    Photos for every board are fetched in one pass under one deadline.
-    `fetch(url) -> Image | None` is injectable so tests never touch the
-    network."""
-    date = date or _date.today().isoformat()
+def _render_boards(listings: list[dict], lang: str, categories: dict | None, fetch, date: str
+                   ) -> tuple['OrderedDict[str, bytes]', bool]:
+    """(boards, complete). `complete` is False when a photo was still in
+    flight at the deadline and drew as a placeholder."""
+    fetch = fetch or fetch_tile            # resolved now, so a test's patch of fetch_tile is seen
     groups = group_by_category(listings, categories)
     urls = [_cover_url(l) for ls in groups.values() for l in ls]
-    thumbs = _fetch_all([u for u in urls if u], fetch)
+    thumbs, pending = _fetch_all([u for u in urls if u], fetch)
     boards: 'OrderedDict[str, bytes]' = OrderedDict()
     for slug, ls in groups.items():
         stem = file_slug(slug)
@@ -233,7 +270,16 @@ def render_boards(listings: list[dict], lang: str = 'en', categories: dict | Non
             stem = f'{file_slug(slug)}-{n}'
             n += 1
         boards[stem] = render_board(slug, ls, lang, categories, thumbs, date)
-    return boards
+    return boards, pending == 0
+
+
+def render_boards(listings: list[dict], lang: str = 'en', categories: dict | None = None, *,
+                  fetch=None, date: str | None = None) -> 'OrderedDict[str, bytes]':
+    """All boards for `listings`: {file slug: PNG bytes}, in category order.
+    Photos for every board are fetched in one pass under one deadline.
+    `fetch(url) -> Image | None` is injectable so tests never touch the
+    network; None means the module's fetch_tile."""
+    return _render_boards(listings, lang, categories, fetch, date or _date.today().isoformat())[0]
 
 
 def build_zip(boards: dict[str, bytes]) -> bytes:
@@ -261,7 +307,9 @@ def cache_key(lang: str, listings: list[dict], date: str = '') -> str:
 def export_boards(listings: list[dict], lang: str, categories: dict | None = None, *,
                   date: str | None = None, now=time.monotonic) -> 'OrderedDict[str, bytes]':
     """render_boards behind a 60-second memory cache, so a double click does
-    not fetch twenty photos and draw every board twice."""
+    not fetch twenty photos and draw every board twice. An export in which a
+    photo missed the deadline is returned but not cached: by the next click
+    that photo is in the thumbnail cache, and the boards should show it."""
     date = date or _date.today().isoformat()
     key = cache_key(lang, listings, date)
     t = now()
@@ -271,7 +319,8 @@ def export_boards(listings: list[dict], lang: str, categories: dict | None = Non
         hit = _cache.get(key)
         if hit:
             return hit[1]
-    boards = render_boards(listings, lang, categories, date=date)
-    with _cache_lock:
-        _cache[key] = (t + PNG_TTL, boards)
+    boards, complete = _render_boards(listings, lang, categories, None, date)
+    if complete:
+        with _cache_lock:
+            _cache[key] = (t + PNG_TTL, boards)
     return boards

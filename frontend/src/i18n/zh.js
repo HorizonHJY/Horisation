@@ -1308,7 +1308,6 @@ const zh = {
       "shareMyPage": "分享我的主页",
       "export": "导出",
       "exportImage": "导出为图片",
-      "boards": "陈列图",
       "exportBoards": "导出陈列图",
       "boardsDownloaded": "陈列图已下载。",
       "boardsFailed": "无法导出陈列图。",

@@ -1798,6 +1798,9 @@ export default function Market() {
         return
       }
       const blob = await res.blob()
+      // A 200 that is not a ZIP (a proxy's HTML page, a JSON body) must not
+      // be saved as market-<date>.zip.
+      if (blob.type !== 'application/zip') throw new Error(`export-collection ${blob.type || 'no type'}`)
       const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1]
       forceDownload(URL.createObjectURL(blob), name || `market-${isoDay()}.zip`)
       showToast(t('market.mine.boardsDownloaded'))
@@ -2627,14 +2630,28 @@ export default function Market() {
 
       <div className="mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
         <h1 className="page-title mb-0">{t('nav.market')}</h1>
-        <button
-          type="button"
-          className="btn btn-link btn-sm p-0"
-          style={{ color: 'var(--text-muted)', fontSize: '.82rem', textDecoration: 'none' }}
-          onClick={() => setShowOnboarding(true)}
-        >
-          <i className="fas fa-circle-info me-1" aria-hidden="true" />{t('market.browse.howItWorks')}
-        </button>
+        <div className="d-flex align-items-center gap-3">
+          {/* Horizon's whole-market export lives in the title row, not the
+              My Listings bar: that bar only renders when the viewer owns a
+              listing, and this export has nothing to do with own listings. */}
+          {isHorizon && (
+            <button type="button" className="btn btn-outline-secondary btn-sm market-boards-btn"
+                    data-export-boards
+                    onClick={exportBoards} disabled={exportingBoards} aria-busy={exportingBoards}
+                    title={t('market.mine.exportBoards')}>
+              <i className={`fas ${exportingBoards ? 'fa-spinner fa-spin' : 'fa-images'} me-1`} aria-hidden="true" />
+              {t('market.mine.exportBoards')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-link btn-sm p-0"
+            style={{ color: 'var(--text-muted)', fontSize: '.82rem', textDecoration: 'none' }}
+            onClick={() => setShowOnboarding(true)}
+          >
+            <i className="fas fa-circle-info me-1" aria-hidden="true" />{t('market.browse.howItWorks')}
+          </button>
+        </div>
       </div>
       {showOnboarding && <OnboardingModal onClose={dismissOnboarding} />}
 
@@ -2837,13 +2854,6 @@ export default function Market() {
                       <i className="fas fa-download" aria-hidden="true" />
                       <span className="market-mine-bar__lbl">{t('market.mine.export')}</span>
                     </button>
-                    {isHorizon && (
-                      <button type="button" title={t('market.mine.exportBoards')} aria-label={t('market.mine.exportBoards')}
-                              onClick={exportBoards} disabled={exportingBoards} aria-busy={exportingBoards}>
-                        <i className={`fas ${exportingBoards ? 'fa-spinner fa-spin' : 'fa-images'}`} aria-hidden="true" />
-                        <span className="market-mine-bar__lbl">{t('market.mine.boards')}</span>
-                      </button>
-                    )}
                   </div>
                 </>
               )}
