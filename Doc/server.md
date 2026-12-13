@@ -91,6 +91,26 @@ sudo systemctl restart nginx    # 完全重启
 
 ---
 
+### Maintenance page
+
+During a deploy's restart, nginx answers with `frontend/dist/maintenance.html` (in the repo since 2026-12-13 as
+`frontend/public/maintenance.html`). The page asks `/?shell=<ts>` every 5 s and leaves once the real index.html
+comes back: to `?next=` when the URL is the page itself (the app sends people to `/maintenance.html?from=app&next=…`
+on nginx's HTML 503), otherwise it reloads the URL it was shown at. Point nginx at the built copy, so a deploy
+updates it too:
+
+```nginx
+    error_page 502 503 504 =503 /maintenance.html;
+    location = /maintenance.html {
+        root /home/ec2-user/Horisation/frontend/dist;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+    }
+```
+
+Check the live block with `sudo grep -n -A4 maintenance /etc/nginx/conf.d/horizonyhj.com.conf`, edit it,
+then `sudo nginx -t && sudo systemctl reload nginx`. Until then nginx keeps serving its own old copy, whose
+retry only reloads itself.
+
 ## Gunicorn (systemd)
 
 Service file: `/etc/systemd/system/horisation.service`

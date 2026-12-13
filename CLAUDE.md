@@ -71,6 +71,7 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 |------|---------|
 | `frontend/src/App.jsx` | Router, AuthContext (incl. guest mode + `requireAuth`), ThemeContext, UnreadContext, PrivateRoute / PageRoute / FeatureRoute, the global `SignUpPrompt` |
 | `frontend/src/api.js` | Fetch wrapper (`credentials: include`). Never throws; every result has `ok`. On a non-2xx response the **whole error body rides along** (`retryable`, `error_kind`, `quota`…), not just `error`. |
+| `frontend/src/lib/maintenance.js` + `frontend/public/maintenance.html` | **Deploy maintenance page.** `api.js` sends the app to `/maintenance.html?from=app&next=<path>` only on nginx's HTML 503 (`isMaintenanceResponse`); Flask's JSON 503s (AI cap / disabled, push not configured) stay ordinary errors. The page polls `/?shell=` every 5 s and returns to `next` (`safeNext`: same-origin paths only) once the real index.html answers. nginx must serve the `dist/` copy, see `Doc/server.md`. |
 | `frontend/src/features.js` | Per-role feature flags (`canAccess`) — the frontend half of role gating |
 | `frontend/src/nav.js` | **The site map, in one place**: `NAV_SECTIONS`, which the sidebar renders. Add a page here. Icons are **Lucide React components** (`import { Home, Store, … } from 'lucide-react'`), passed as the `icon` field. The sidebar renders them as `<Icon size={16} strokeWidth={1.75} />`. |
 | `frontend/src/index.css` | Global design system: tokens, focus ring, badge pairs, market card, dark theme |

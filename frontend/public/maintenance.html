@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Arch Bay · 正在更新</title>
+<!--
+  Shown while a deploy restarts the backend. Two ways to land here:
+  1. nginx answers 503 with this file at the URL the person asked for
+     (error_page): reloading that URL is the right retry.
+  2. The app saw nginx's 503 and went to /maintenance.html?from=app&next=…
+     (src/lib/maintenance.js). Reloading would only reload this page, so the
+     retry goes to `next` instead. Before 2026-12-13 it reloaded, and the page
+     stayed here after the site was back.
+  Either way it first asks for the app shell and leaves only when that
+  answers with the real index.html, so it never bounces into a 502.
+  Self-contained on purpose: the backend may be down while it runs.
+-->
+<style>
+  :root { color-scheme: light dark; --bg:#fbf9f4; --fg:#1a1a1a; --muted:#5a6270; --accent:#6b9cdb; --line:rgba(26,26,26,.12); }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141414; --fg:#f2f2f2; --muted:#a8b0ba; --line:rgba(255,255,255,.14); } }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+  }
+  .card { width: 100%; max-width: 420px; text-align: center; }
+  .mark { font-family: "Playfair Display", Georgia, serif; font-size: 28px; font-weight: 700; letter-spacing: -.01em; }
+  .eyebrow { margin-top: 6px; font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+  .spinner {
+    width: 34px; height: 34px; margin: 34px auto 22px;
+    border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+  h1 { font-size: 20px; margin: 0 0 10px; font-weight: 600; }
+  p { margin: 0 auto 8px; font-size: 14px; line-height: 1.6; color: var(--muted); max-width: 340px; }
+  .count { margin-top: 18px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  button {
+    margin-top: 22px; min-width: 140px; height: 42px; padding: 0 22px;
+    border: 0; border-radius: 999px; background: var(--accent); color: #fff;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .6; cursor: default; }
+  .foot { margin-top: 28px; font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+  <main class="card" role="status" aria-live="polite">
+    <div class="mark">Arch Bay</div>
+    <div class="eyebrow">Site update</div>
+    <div class="spinner" aria-hidden="true"></div>
+    <h1>正在更新，很快就回来</h1>
+    <p>We are deploying a new version. Your data is safe; this page will retry automatically.</p>
+    <p class="count" id="count">5 秒后自动重试</p>
+    <button type="button" id="retry">立即重试 · Retry now</button>
+    <div class="foot">horizonyhj.com</div>
+  </main>
+<script>
+  (function () {
+    var EVERY = 5;
+    var PAGE = '/maintenance.html';
+    var count = document.getElementById('count');
+    var button = document.getElementById('retry');
+    var left = EVERY;
+    var busy = false;
+
+    /* Same rule as safeNext() in src/lib/maintenance.js. */
+    function safeNext(raw) {
+      if (typeof raw !== 'string' || raw.charAt(0) !== '/' || raw.slice(0, 2) === '//' || raw.slice(0, 2) === '/\\') return '/';
+      if (raw.split('?')[0].slice(-PAGE.length) === PAGE) return '/';
+      return raw;
+    }
+
+    function target() {
+      // Served in place by nginx: the URL is the page the person wanted.
+      if (location.pathname.slice(-PAGE.length) !== PAGE) return location.href;
+      var next = null;
+      try { next = new URLSearchParams(location.search).get('next'); } catch (e) { next = null; }
+      return safeNext(next || '/');
+    }
+
+    /* Up means the real index.html, not this page answered with 503. */
+    function siteIsUp() {
+      if (!window.fetch) return Promise.resolve(true);
+      return fetch('/?shell=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' })
+        .then(function (res) {
+          if (!res.ok) return false;
+          return res.text().then(function (html) { return html.indexOf('/assets/index-') !== -1; });
+        })
+        .catch(function () { return false; });
+    }
+
+    function tryNow() {
+      if (busy) return;
+      busy = true;
+      button.disabled = true;
+      count.textContent = '正在重试…';
+      siteIsUp().then(function (up) {
+        if (up) { location.replace(target()); return; }
+        busy = false;
+        button.disabled = false;
+        left = EVERY;
+        count.textContent = '还在更新，' + left + ' 秒后再试';
+      });
+    }
+
+    button.addEventListener('click', tryNow);
+    setInterval(function () {
+      if (busy) return;
+      left -= 1;
+      if (left <= 0) { tryNow(); return; }
+      count.textContent = left + ' 秒后自动重试';
+    }, 1000);
+  })();
+</script>
+</body>
+</html>
