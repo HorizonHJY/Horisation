@@ -75,7 +75,7 @@ BADGE_COLORS = [
 ]
 
 FETCH_WORKERS = 8
-FETCH_DEADLINE = 8.0       # seconds the whole photo pass may take before placeholders fill in
+FETCH_DEADLINE = 30.0      # seconds the whole photo pass may take before placeholders fill in
 PNG_TTL = 60               # seconds a finished export is served from memory
 
 _pool = ThreadPoolExecutor(max_workers=FETCH_WORKERS, thread_name_prefix='export-boards')
