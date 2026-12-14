@@ -1,8 +1,8 @@
 {
-  "version": "1.0.48",
-  "display": "1.0.48",
-  "git_sha": "47e1098",
-  "released_at": "2026-12-13T17:35:57Z",
-  "summary_zh": "Market 新增一键导出陈列图：按类别生成 PNG 合集并打包 ZIP，仅 horizon 可用，含图片、标题、价格，不露卖家信息。",
-  "summary_en": "One-click market export: per-category PNG boards zipped for download, horizon only; images, titles and prices, no seller details."
+  "version": "1.0.49",
+  "display": "1.0.49",
+  "git_sha": "7411a8c",
+  "released_at": "2026-12-14T16:36:34Z",
+  "summary_zh": "修 Market 导出陈列图缺类别图片：全量抓图超时导致后段类别全占位，改为 JPEG 草稿比例解码（每张 0.5s→0.1s）并把抓图截止从 8s 提到 30s。",
+  "summary_en": "Fix missing category boards in the market export: raise the photo deadline to 30s and decode JPEGs at draft scale so a cold 36-photo pass finishes well inside it."
 }
