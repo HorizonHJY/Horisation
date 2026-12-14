@@ -212,6 +212,11 @@ def fetch_thumbnail(url: str, size: int = THUMB) -> Image.Image | None:
     try:
         raw = _fetch_bytes(url)
         with Image.open(io.BytesIO(raw)) as src:
+            # Decode straight to a reduced JPEG scale: a 12-24 MP phone photo
+            # takes 0.5 s at full size, 0.1 s at 2x the tile, with the same
+            # 312 px result. Cold 36-photo exports then finish inside the
+            # photo deadline instead of leaving the last categories blank.
+            src.draft('RGB', (size * 2, size * 2))
             src = ImageOps.exif_transpose(src)
             img = ImageOps.fit(src.convert('RGB'), (size, size), Image.Resampling.LANCZOS)
     except Exception:
