@@ -1,8 +1,8 @@
 {
-  "version": "1.0.50",
-  "display": "1.0.50",
-  "git_sha": "c3119b5",
-  "released_at": "2026-12-15T01:15:54Z",
-  "summary_zh": "Market：horizon 角色可编辑任意在售商品（含分类、标题、价格、图片），不再只能下架；卡片与详情页对 horizon 显示编辑/删除。",
-  "summary_en": "Market: the horizon role can edit any listing including category, title, price and photos, not just take it down; cards and detail show Edit/Delete for horizon."
+  "version": "1.0.51",
+  "display": "1.0.51",
+  "git_sha": "b0e92e8",
+  "released_at": "2026-12-15T01:22:13Z",
+  "summary_zh": "Market：horizon 在别人的商品卡片上只显示一个编辑和一个删除（之前有两个删除）；补上 horizon 编辑任意商品的后端测试。",
+  "summary_en": "Market: horizon now sees one Edit and one Delete on other people's listing cards (there were two Deletes); backend tests for horizon editing any listing."
 }
