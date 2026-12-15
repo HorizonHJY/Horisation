@@ -1710,18 +1710,21 @@ def add_image(listing_id: str, r2_url: str, r2_key: str, order: int) -> str:
         return img.id
 
 
-def listing_image_room(listing_id: str, seller: str, max_images: int) -> Optional[int]:
+def listing_image_room(listing_id: str, seller: str, max_images: int, allow_any: bool = False) -> Optional[int]:
     """How many more photos `seller`'s listing can take, or None when the
     listing is not theirs. The pre-flight for an append: the caller refuses
     before anything reaches R2."""
     with Session() as s:
-        row = s.query(Listing).filter_by(id=listing_id, seller_username=seller).first()
+        q = s.query(Listing).filter_by(id=listing_id)
+        if not allow_any:
+            q = q.filter_by(seller_username=seller)
+        row = q.first()
         if not row:
             return None
         return max(0, max_images - len(row.images))
 
 
-def append_listing_images(listing_id: str, seller: str, uploads: list, max_images: int) -> list:
+def append_listing_images(listing_id: str, seller: str, uploads: list, max_images: int, allow_any: bool = False) -> list:
     """Attach already-uploaded photos to the seller's listing, after any it
     has, in one transaction. `uploads` is [(r2_url, r2_key), ...]. Returns the
     new image ids. Raises LookupError when the listing is not theirs and
@@ -1729,7 +1732,10 @@ def append_listing_images(listing_id: str, seller: str, uploads: list, max_image
     so two concurrent appends cannot overshoot). The caller deletes the R2
     objects when this raises."""
     with Session() as s:
-        row = s.query(Listing).filter_by(id=listing_id, seller_username=seller).first()
+        q = s.query(Listing).filter_by(id=listing_id)
+        if not allow_any:
+            q = q.filter_by(seller_username=seller)
+        row = q.first()
         if not row:
             raise LookupError(listing_id)
         if len(row.images) + len(uploads) > max_images:
@@ -1746,13 +1752,16 @@ def append_listing_images(listing_id: str, seller: str, uploads: list, max_image
         return ids
 
 
-def remove_listing_image(listing_id: str, image_id: str, seller: str) -> Optional[str]:
+def remove_listing_image(listing_id: str, image_id: str, seller: str, allow_any: bool = False) -> Optional[str]:
     """Delete one photo row from the seller's listing. Returns its r2_key so
     the caller can drop the object, or None when the listing is not theirs or
     the image is not on it. The listing row itself (id, view_count) is not
     touched beyond updated_at."""
     with Session() as s:
-        row = s.query(Listing).filter_by(id=listing_id, seller_username=seller).first()
+        q = s.query(Listing).filter_by(id=listing_id)
+        if not allow_any:
+            q = q.filter_by(seller_username=seller)
+        row = q.first()
         if not row:
             return None
         img = next((i for i in row.images if i.id == image_id), None)
@@ -1765,13 +1774,17 @@ def remove_listing_image(listing_id: str, image_id: str, seller: str) -> Optiona
         return r2_key
 
 
-def update_listing(listing_id: str, seller: str, **fields) -> bool:
-    """Update allowed text fields. Returns False if not found or wrong seller."""
+def update_listing(listing_id: str, seller: str, allow_any: bool = False, **fields) -> bool:
+    """Update allowed text fields. Returns False if not found or wrong seller.
+    `allow_any` lets the horizon role edit any listing (moderation)."""
     allowed = {'title', 'description', 'price', 'original_price', 'category', 'condition',
                'contact', 'delivery_type', 'delivery_fee',
                'pickup_available', 'delivery_available'}
     with Session() as s:
-        row = s.query(Listing).filter_by(id=listing_id, seller_username=seller).first()
+        q = s.query(Listing).filter_by(id=listing_id)
+        if not allow_any:
+            q = q.filter_by(seller_username=seller)
+        row = q.first()
         if not row:
             return False
         for key, val in fields.items():

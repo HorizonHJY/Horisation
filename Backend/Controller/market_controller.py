@@ -437,6 +437,7 @@ def get_listing(listing_id):
 @login_required
 def update_listing(listing_id):
     seller = request.current_user['username']
+    allow_any = request.current_user.get('role') == 'horizon'
     data   = request.get_json() or {}
 
     try:
@@ -458,7 +459,7 @@ def update_listing(listing_id):
     if 'delivery_available' in data:
         fields['delivery_available'] = bool(data['delivery_available'])
 
-    ok = market_db.update_listing(listing_id, seller, **fields)
+    ok = market_db.update_listing(listing_id, seller, allow_any=allow_any, **fields)
     if not ok:
         return _err('LISTING_NOT_FOUND', 'Listing not found or permission denied.', 404)
 
@@ -475,12 +476,13 @@ def update_listing(listing_id):
 @login_required
 def add_listing_images(listing_id):
     seller = request.current_user['username']
+    allow_any = request.current_user.get('role') == 'horizon'
     files = [f for f in request.files.getlist('images') if f and f.filename]
     if not files:
         return _err('NO_IMAGES', 'Attach at least one photo.')
 
     # Ownership and room first, then every file, before anything is uploaded.
-    room = market_db.listing_image_room(listing_id, seller, MAX_IMAGES)
+    room = market_db.listing_image_room(listing_id, seller, MAX_IMAGES, allow_any=allow_any)
     if room is None:
         return _err('LISTING_NOT_FOUND', 'Listing not found or permission denied.', 404)
     if len(files) > room:
@@ -496,7 +498,7 @@ def add_listing_images(listing_id):
         for f in files:
             r2_key, r2_url = r2_manager.upload_image(f.stream, f.filename)
             uploaded.append((r2_url, r2_key))
-        market_db.append_listing_images(listing_id, seller, uploaded, MAX_IMAGES)
+        market_db.append_listing_images(listing_id, seller, uploaded, MAX_IMAGES, allow_any=allow_any)
     except Exception as exc:
         # Whatever failed, the bucket must not keep photos no row points at.
         for _url, key in uploaded:
@@ -514,9 +516,10 @@ def add_listing_images(listing_id):
 @login_required
 def delete_listing_image(listing_id, image_id):
     seller = request.current_user['username']
-    if market_db.listing_image_room(listing_id, seller, MAX_IMAGES) is None:
+    allow_any = request.current_user.get('role') == 'horizon'
+    if market_db.listing_image_room(listing_id, seller, MAX_IMAGES, allow_any=allow_any) is None:
         return _err('LISTING_NOT_FOUND', 'Listing not found or permission denied.', 404)
-    r2_key = market_db.remove_listing_image(listing_id, image_id, seller)
+    r2_key = market_db.remove_listing_image(listing_id, image_id, seller, allow_any=allow_any)
     if r2_key is None:
         return _err('IMAGE_NOT_FOUND', 'Photo not found on this listing.', 404)
     # Best-effort, like listing delete: the row is gone either way and an
