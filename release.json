@@ -1,8 +1,8 @@
 {
-  "version": "1.0.51",
-  "display": "1.0.51",
-  "git_sha": "b0e92e8",
-  "released_at": "2026-12-15T01:22:13Z",
-  "summary_zh": "Market：horizon 在别人的商品卡片上只显示一个编辑和一个删除（之前有两个删除）；补上 horizon 编辑任意商品的后端测试。",
-  "summary_en": "Market: horizon now sees one Edit and one Delete on other people's listing cards (there were two Deletes); backend tests for horizon editing any listing."
+  "version": "1.0.52",
+  "display": "1.0.52",
+  "git_sha": "4845c51",
+  "released_at": "2026-12-15T22:39:09Z",
+  "summary_zh": "修留言板时间显示成「in 4 hours」：SQLite 的 UTC 时间被当成本地时间解析，导致消息看起来在未来；现按 UTC 解析并把未来值归零。",
+  "summary_en": "Fix message-board 'in 4 hours': offset-less SQLite timestamps were parsed as local time; now parsed as UTC with future values clamped."
 }
