@@ -197,9 +197,9 @@ class ListingImagesTest(unittest.TestCase):
         # before the rows were written. The DB step refuses and R2 is cleaned.
         self.as_user('seller')
         real = db.append_listing_images
-        def crowded(listing_id, seller, uploads, max_images):
+        def crowded(listing_id, seller, uploads, max_images, allow_any=False):
             self.seed_images(2)
-            return real(listing_id, seller, uploads, max_images)
+            return real(listing_id, seller, uploads, max_images, allow_any=allow_any)
         with patch.object(db, 'append_listing_images', side_effect=crowded):
             self.assertCoded(self.post_images('a.jpg', 'b.jpg'), 400, 'TOO_MANY_IMAGES')
         self.assertEqual(sorted(self.r2.deletes), sorted(self.r2.uploads))

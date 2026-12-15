@@ -546,7 +546,7 @@ function ListingCover({ src, alt = '', sold = false, mask = null }) {
 }
 
 function ListingCard({
-  listing, currentUser, categoryLabel, isAdmin = false, funnel, showFunnel = false,
+  listing, currentUser, categoryLabel, isAdmin = false, isHorizon = false, funnel, showFunnel = false,
   // My Listings only: the owner scans his own grid by day, so the date is a
   // bare calendar day (2026-12-08). Browse keeps the reader's locale date.
   dateOnly = false,
@@ -757,6 +757,18 @@ function ListingCard({
         </div>
       )}
 
+      {/* Horizon moderation: edit any listing (e.g. a wrong category) */}
+      {isHorizon && !isMine && !selectable && (
+        <div className="market-card__action">
+          <button className="market-card__btn market-card__btn--edit" onClick={() => onEdit(listing)}>
+            <i className="fas fa-pen" aria-hidden="true" />{t('common.edit')}
+          </button>
+          <button className="market-card__btn market-card__btn--delete" onClick={() => onDelete(listing)}>
+            <i className="fas fa-trash" aria-hidden="true" />{t('common.delete')}
+          </button>
+        </div>
+      )}
+
       {/* Buyer actions */}
       {!isMine && !isSold && !isPaused && (
         <div className="market-card__action">
@@ -783,7 +795,7 @@ function ListingCard({
 
 // ── Listing Detail Modal ──────────────────────────────────────────────────────
 function ListingDetailModal({
-  listing, currentUser, categoryLabel, shareUrl, clickedListings, dateOnly = false,
+  listing, currentUser, categoryLabel, shareUrl, clickedListings, dateOnly = false, isHorizon = false,
   onClose, onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onCopyLink,
   onReserve, onUnreserve, onPause, onUnpause, showToast,
 }) {
@@ -1063,6 +1075,13 @@ function ListingDetailModal({
               </button>
             </div>
 
+            {isHorizon && !isMine && (
+              <div style={{ display: 'flex', gap: 8, flex: 1, flexWrap: 'wrap' }}>
+                <button className="market-card__btn" onClick={() => { onEdit(listing); onClose() }}>
+                  <i className="fas fa-pen" aria-hidden="true" />{t('common.edit')}
+                </button>
+              </div>
+            )}
             {isMine ? (
               <div style={{ display: 'flex', gap: 8, flex: 1, flexWrap: 'wrap' }}>
                 {!isSold && (
@@ -2539,6 +2558,7 @@ export default function Market() {
       {detailListing && (
         <ListingDetailModal
           listing={detailListing}
+          isHorizon={isHorizon}
           clickedListings={clickedListings}
           currentUser={user?.username}
           categoryLabel={categoryLabel}
@@ -2979,6 +2999,7 @@ export default function Market() {
                         currentUser={user?.username}
                         categoryLabel={categoryLabel}
                         isAdmin={isAdmin}
+                        isHorizon={isHorizon}
                         showFunnel={tab === 'mylistings'}
                         dateOnly={tab === 'mylistings'}
                         funnel={myFunnels[l.id]}
