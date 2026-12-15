@@ -745,25 +745,21 @@ function ListingCard({
         </div>
       )}
 
+      {/* Moderation on someone else's listing: admin and horizon can delete;
+          horizon can also edit it (e.g. fix a wrong category). One row, so
+          horizon never sees two Delete buttons. */}
       {canModerate && (
         <div className="market-card__action">
+          {isHorizon && (
+            <button className="market-card__btn market-card__btn--edit" onClick={() => onEdit(listing)}>
+              <i className="fas fa-pen" aria-hidden="true" />{t('common.edit')}
+            </button>
+          )}
           <button
             className="market-card__btn market-card__btn--danger"
             onClick={() => onDelete(listing)}
             aria-label={t('market.card.adminDelete', { title: listing.title })}
           >
-            <i className="fas fa-trash" aria-hidden="true" />{t('common.delete')}
-          </button>
-        </div>
-      )}
-
-      {/* Horizon moderation: edit any listing (e.g. a wrong category) */}
-      {isHorizon && !isMine && !selectable && (
-        <div className="market-card__action">
-          <button className="market-card__btn market-card__btn--edit" onClick={() => onEdit(listing)}>
-            <i className="fas fa-pen" aria-hidden="true" />{t('common.edit')}
-          </button>
-          <button className="market-card__btn market-card__btn--delete" onClick={() => onDelete(listing)}>
             <i className="fas fa-trash" aria-hidden="true" />{t('common.delete')}
           </button>
         </div>
