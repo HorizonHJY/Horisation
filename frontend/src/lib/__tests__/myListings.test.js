@@ -114,10 +114,12 @@ test('listing date is the calendar day only, with no clock time', () => {
   }
 })
 
-test('an unzoned timestamp keeps its written date instead of drifting a day', () => {
-  // 00:30 and 23:30 on the same written day must both stay on that day.
-  assert.equal(listingDateOnly('2026-12-08T00:30:00'), '2026-12-08')
+test('an unzoned timestamp is UTC and renders the Chicago calendar day', () => {
+  // 00:30 UTC is still the previous evening in America/Chicago; 23:30 UTC is
+  // that afternoon. Both use the shared UTC parser, not the written date.
+  assert.equal(listingDateOnly('2026-12-08T00:30:00'), '2026-12-07')
   assert.equal(listingDateOnly('2026-12-08T23:30:00'), '2026-12-08')
+  assert.equal(listingDateOnly('2026-12-08'), '2026-12-08')
 })
 
 test('a zoned timestamp is converted to the app timezone', () => {
