@@ -1,8 +1,8 @@
 {
-  "version": "1.0.55",
-  "display": "1.0.55",
-  "git_sha": "7f83ba2",
-  "released_at": "2026-12-17T17:31:23Z",
-  "summary_zh": "全站时间显示统一按 UTC 解析：fmt.js 新增 parseTs，带时区的字符串保持原样、纯日期按 UTC 正午处理；修复留言板、群组、旅行、市场等页面时间快 6 小时和跨日问题。",
-  "summary_en": "Global timestamp fix: fmt.js parseTs treats naive server timestamps as UTC, leaves zoned strings untouched and date-only values at UTC noon; fixes the 6-hour skew and off-by-one day across board, groups, travel and market."
+  "version": "1.0.56",
+  "display": "1.0.56",
+  "git_sha": "588bbfe",
+  "released_at": "2026-12-17T17:53:06Z",
+  "summary_zh": "修我的上架列表日期：纯日期短路已删除，不带时区的时间统一按 UTC 再转芝加哥日期，跨午夜不再显示错一天。",
+  "summary_en": "Fix My Listings dates: removed the plain-date short-circuit so naive timestamps use the shared UTC parser and show the Chicago day."
 }
