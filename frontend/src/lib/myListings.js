@@ -1,3 +1,5 @@
+import { parseTs } from '../i18n/fmt.js'
+
 // Market → My Listings: status grouping, date-order choice, and the
 // date-only stamp the owner's own cards use.
 //
@@ -19,7 +21,7 @@ export const MINE_SORT_DEFAULT = 'newest'
 
 const timeOf = (listing) => {
   if (!listing?.created_at) return 0
-  const ms = new Date(listing.created_at).getTime()
+  const ms = parseTs(listing.created_at).getTime()
   return Number.isNaN(ms) ? 0 : ms
 }
 
@@ -69,7 +71,7 @@ export function listingDateOnly(value) {
   const s = String(value).trim()
   const plain = PLAIN_DATE.exec(s)
   if (plain && !HAS_ZONE.test(s)) return `${plain[1]}-${plain[2]}-${plain[3]}`
-  const d = new Date(s)
+  const d = parseTs(s)
   if (Number.isNaN(d.getTime())) return s
   try {
     return new Intl.DateTimeFormat('en-CA', {

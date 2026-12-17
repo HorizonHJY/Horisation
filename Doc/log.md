@@ -1,3 +1,21 @@
+## 2026-12-17 — UTC 纯日期 P1 复核与回归补充（本地，未部署）
+
+- **版本核对**：收到「YYYY-MM-DD 在 Chicago 显示前一天」的 P1 后核对 `85bb9d4`：`fmt.js` 已有 `DATE_ONLY` 分支，将纯日期解析为 UTC 中午；六个日期时间 formatter 均调用 `parseTs`，无绕过路径。该描述不适用于当前分支，不重复修改已正确的运行时代码。
+- **补充回归**：中英文分别核对全部六个 formatter 的 `2025-04-07`、春季 DST 当天 `2025-03-09`、`2025-04-07T00:00:00Z`。纯日期保持 Apr 7 / Mar 9，UTC 午夜带 Z 的真实时刻仍显示 Chicago 前一天。移除测试文件强制覆盖 TZ 的语句，确保外部 UTC / Chicago 两次全量运行确实使用各自主机时区；独立子进程比较也覆盖新增输入。
+- **验证**：UTC / America/Chicago 下 `npm test` 各 148/148，fmt 专项 33 项；`npm run build` 通过（既有大 chunk 提示）；后端 `pytest tests -q -p no:cacheprovider`：565 passed + 102 subtests。
+- **页面验收**：`npm run test:gates` 全过：platform 4/4、routes 62/62（无 skip）、interaction 8/8。390/1440 专项：Travel Journal 同时显示 Mar 9, 2025 / Apr 7, 2025；Feedback 过去时间、Groups 今日/昨日、Friends `-06:00` 时间及顺序保持正确，无 pageerror/console error。专项产物 `/tmp/hz-utc-followup-smoke/`，日志 `/tmp/hz-utc-followup-*.log`。
+- **独立评审**：Opus 5 APPROVE，无 P1（run `e2973369-f95d-40cf-923f-9568bad01ffe`，独立可见评审会话）。独立确认 P1 描述对应旧版本；UTC 中午字符串构造与本次 ISO 输入的 `Date.UTC(y, m-1, d, 12)` 等价。UTC / Chicago / Tokyo 三时区各 148/148；删除 noon 分支的临时副本变异测试得到 6 fail / 27 pass，证明回归可被捕获。P2：新增测试内联 en/zh 期望值与既有常量表风格不同，仅风格建议，本次不扩展。
+- **交付边界**：仅测试与本日志变更；不 push、不部署、不 bump release，原计划保留边界不变。
+
+## 2026-12-17 — 1.0.54：统一 UTC 时间戳解析（待合并，未部署）
+
+- **根因**：服务器无时区的 UTC 时间戳被 `new Date` 当作设备本地时间；纯日期被当作 UTC 零点，在芝加哥显示成前一天。
+- **改法**：`i18n/fmt.js` 导出 `parseTs`；无时区 T/空格形式按 UTC，已有 Z/偏移保持原意，纯日期固定 UTC 中午；六个日期时间 formatter 显式处理 NaN。Feedback、Groups、Friends、myListings、marketFilters、utils 的计划内原始解析点改用它；保留 Friends 的 `-06:00` 行为。后端和计划排除的文件未改。
+- **验证**：CI 同款空数据库初始化后 `pytest tests -q -p no:cacheprovider`：565 passed + 102 subtests；Chicago `npm test`：142/142；UTC 启动的新 fmt 测试：27/27（另以独立 UTC/Chicago 子进程核对输出相同）；`npm run build` 通过；`npm run test:gates`：platform 4/4、routes 62/62（无 skip）、interaction 8/8。Friends 390/1440 专项：`-06:00` 列表 21:00/20:45、气泡 21:00、Today/Yesterday，无页面/控制台错误；截图 `/tmp/hz-utc-smoke/`；额外 390/1440 页面断言：Feedback 显示「2 hours ago」、Groups 在芝加哥 21:30 显示 Yesterday/Today 且 21:00 不偏移、Travel Journal 纯日期支出显示 Dec 17, 2026。
+- **计划保留的 P2**：Groups 的 `sameDay` 仍用设备本地日历（非芝加哥设备的今天/昨天判断不在本次范围）；My Listings 的 `PLAIN_DATE` 短路仍保留无时区时间戳的书面日期，本次不改变它的既有语义。
+- **评审**：Opus 5 独立只读评审通过（Horizon 已书面指定模型；run `2b8b1e93-6e1c-4663-8386-e5eadc48d59c`），无 P1，无需 P1 修复；评审独立复跑前端 142 项通过。P2 记录：utils 的 formatter 对 null/NaN 无保护（服务端 created_at 非空）；非 ISO 日期字符串不走 UTC 中午保护；字符串形式 epoch 不支持（数字形式支持）；HAS_ZONE 正则在 myListings 中有等价副本。均为当前不可达或批准范围外，本次不扩展。
+- **交付边界**：仅本地提交，未 push、未部署，线上版本未验证；release.json 按现有脚本约定记录 bump 时 HEAD `63aaec4`，不是本次内容提交 SHA，合并发布时需遵守实际部署 SHA 验证门禁。
+
 ## 2026-12-13 — 部署后停在维护页，网站恢复了也回不去
 
 - **现象**（Horizon，截图）：一个标签停在 `/maintenance.html?from=app`，倒数、「立即重试」都点了，另一个窗口里 `/home` 早已正常。
@@ -272,7 +290,7 @@
 - 说明：Claude 本轮撞 5 小时额度上限（22:20 CT 重置），诊断+实现由 DeepSeek 完成，build 通过。
 
 ## 0. Current Status
-Last Updated: 2026-12-03
+Last Updated: 2026-12-17
 
 ### Current Working Version
 - **Completed**: 全站设计系统统一；邀请码系统；功能角色门控；好友/私信系统；SQLite 迁移；二手市集（配送选项 + Restore + 动态分类 + System Management + 价格拆分 + 响应式按钮 + 浏览量计数 + 分类图标 + 多选 filter + 两行 meta + 中文配送标签 + EditModal 修复 + 已售灰蒙版 Sold Out）；**留言板（Weibo 式线程回复 + 点赞 + 翻页）**；用户公开主页；**非好友直接私信**；**Market Reach Out 直接开 DM**；**Login 页 Safari 全面兼容修复**；**群组系统（独立建组 + 按用户名拉人 + 群聊，`/api/groups`）**；**品牌改名 Arch Bay（可见文案 'Horisation'→'Arch Bay'，提交 f0fc7f6）**；**市集意向成单流（trade_intents）**

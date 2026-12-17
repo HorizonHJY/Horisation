@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { api } from '../api'
 import { useAuth } from '../App'
 import { useI18n, usePageTitle } from '../i18n'
+import { parseTs } from '../i18n/fmt'
 import { isImeEnter } from '../lib/enterSubmit'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import { useLoading } from '../components/LoadingOverlay'
@@ -56,7 +57,7 @@ function sameDay(a, b) {
 }
 
 function dateLabel(iso, t, fmt) {
-  const d = new Date(iso)
+  const d = parseTs(iso)
   const now = new Date()
   if (sameDay(d, now)) return t('groups.today')
   const yest = new Date(now); yest.setDate(yest.getDate() - 1)

@@ -4,6 +4,7 @@ import { api } from '../api'
 import { useAuth } from '../App'
 import ZodiacPill from '../components/ZodiacPill'
 import { useI18n, usePageTitle } from '../i18n'
+import { parseTs } from '../i18n/fmt'
 import { mbtiBadgeClass } from '../lib/mbti'
 
 /* Message Board.
@@ -16,16 +17,6 @@ import { mbtiBadgeClass } from '../lib/mbti'
 const PER_PAGE = 5
 
 /** Within a day: a relative phrase in the reader's language; older: the date. */
-// Naive timestamps from SQLite are UTC. `new Date('2026-12-15T22:37:00')`
-// reads them as local time (UTC-6 in Chicago), so a message from two hours
-// ago looked four hours in the future and fmt.relative said "in 4 hours".
-function parseTs(isoStr) {
-  if (!isoStr) return NaN
-  const s = String(isoStr)
-  if (/[zZ]$|[+-]\d\d:?\d\d$/.test(s)) return new Date(s)
-  return new Date(s.replace(' ', 'T') + 'Z')
-}
-
 function timeAgo(isoStr, fmt) {
   const ms = Date.now() - parseTs(isoStr)
   if (Math.abs(ms) < 86400 * 1000) return fmt.relative(-Math.max(0, ms))
@@ -390,7 +381,7 @@ export default function Feedback() {
     if (!topLevelId) {
       setMsgs(prev => {
         const next = [...prev, msg]
-        next.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+        next.sort((a, b) => parseTs(b.created_at) - parseTs(a.created_at))
         return next
       })
       setTotal(t => t + 1)
@@ -398,7 +389,7 @@ export default function Feedback() {
       setMsgs(prev => prev.map(m => {
         if (m.id !== topLevelId) return m
         const next = [...m.top_replies, msg]
-        next.sort((a, b) => (b.like_count - a.like_count) || new Date(a.created_at) - new Date(b.created_at))
+        next.sort((a, b) => (b.like_count - a.like_count) || parseTs(a.created_at) - parseTs(b.created_at))
         return { ...m, reply_count: m.reply_count + 1, top_replies: next.slice(0, 2) }
       }))
     }
