@@ -1,8 +1,8 @@
 {
-  "version": "1.0.52",
-  "display": "1.0.52",
-  "git_sha": "4845c51",
-  "released_at": "2026-12-15T22:39:09Z",
-  "summary_zh": "修留言板时间显示成「in 4 hours」：SQLite 的 UTC 时间被当成本地时间解析，导致消息看起来在未来；现按 UTC 解析并把未来值归零。",
-  "summary_en": "Fix message-board 'in 4 hours': offset-less SQLite timestamps were parsed as local time; now parsed as UTC with future values clamped."
+  "version": "1.0.53",
+  "display": "1.0.53",
+  "git_sha": "8f8d8b5",
+  "released_at": "2026-12-17T06:26:51Z",
+  "summary_zh": "iOS 第 1 阶段 PR 1：会话 30 天滑动续期，停用账号或管理员重置密码立即撤销全部会话；新增原生 App 平台开关，App 内隐藏管理入口与 CSV 工作台并关闭网页推送 UI。",
+  "summary_en": "iOS Phase 1 PR 1: 30-day sliding sessions with instant revocation on deactivate or admin password reset; native-app platform flag hides admin, the CSV workbench and web-push UI inside the App."
 }
