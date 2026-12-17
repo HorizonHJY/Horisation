@@ -1,0 +1,96 @@
+import { test, after, afterEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { isNativeApp } from '../platform.js'
+
+const originalWindow = globalThis.window
+afterEach(() => {
+  if (originalWindow === undefined) delete globalThis.window
+  else globalThis.window = originalWindow
+})
+
+test('no window and ordinary browsers default to web', () => {
+  delete globalThis.window
+  assert.equal(isNativeApp(), false)
+  globalThis.window = {}
+  assert.equal(isNativeApp(), false)
+  window.Capacitor = {}
+  assert.equal(isNativeApp(), false)
+})
+
+test('only an explicit native platform result enables the App flag', () => {
+  globalThis.window = { Capacitor: { isNativePlatform: () => true } }
+  assert.equal(isNativeApp(), true)
+  window.Capacitor.isNativePlatform = () => false
+  assert.equal(isNativeApp(), false)
+  window.Capacitor.isNativePlatform = () => 'true'
+  assert.equal(isNativeApp(), false)
+})
+
+// Use the same Vite SSR rendering pattern as the component regression tests.
+const { createServer } = await import('vite')
+const { default: React } = await import('react')
+const { renderToStaticMarkup } = await import('react-dom/server')
+const { StaticRouter } = await import('react-router-dom/server.js')
+const { fileURLToPath } = await import('node:url')
+const root = fileURLToPath(new URL('../../../', import.meta.url))
+const vite = await createServer({
+  root, configFile: `${root}/vite.config.js`, appType: 'custom', logLevel: 'error',
+  server: { middlewareMode: true, hmr: false, watch: null },
+  optimizeDeps: { noDiscovery: true, include: [] },
+})
+after(() => vite.close())
+const { default: Sidebar } = await vite.ssrLoadModule('/src/components/Sidebar.jsx')
+const { default: PushToggle } = await vite.ssrLoadModule('/src/components/PushToggle.jsx')
+const { AuthContext, NotificationsContext } = await vite.ssrLoadModule('/src/App.jsx')
+const { LangProvider } = await vite.ssrLoadModule('/src/i18n/index.jsx')
+const { registerServiceWorker } = await vite.ssrLoadModule('/src/pwa/badgeClient.js')
+const user = { username: 'horizon', role: 'horizon', role_info: { permissions: ['admin'] } }
+const render = (Component) => renderToStaticMarkup(
+  React.createElement(StaticRouter, { location: '/home' },
+    React.createElement(AuthContext.Provider, { value: { user } },
+      React.createElement(NotificationsContext.Provider, { value: { badgeTotal: 0, marketNew: 0 } },
+        React.createElement(LangProvider, { user: null }, React.createElement(Component)),
+      ),
+    ),
+  ),
+)
+
+test('native hides both admin links without hiding member navigation', () => {
+  globalThis.window = {}
+  const browser = render(Sidebar)
+  assert.ok(browser.includes('href="/admin"'))
+  assert.ok(browser.includes('href="/admin/system"'))
+  window.Capacitor = { isNativePlatform: () => true }
+  const native = render(Sidebar)
+  assert.ok(!native.includes('href="/admin'))
+  for (const path of ['/home', '/market', '/friends', '/profile']) {
+    assert.ok(native.includes(`href="${path}"`), `${path} stays visible`)
+  }
+})
+
+test('native hides the web push toggle; browsers keep it', () => {
+  globalThis.window = {}
+  assert.ok(render(PushToggle).includes('id="enable-notifications"'))
+  window.Capacitor = { isNativePlatform: () => true }
+  assert.equal(render(PushToggle), '')
+})
+
+test('native never registers the web service worker; browsers still register it', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const calls = []
+  const registration = { scope: '/' }
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {
+    serviceWorker: { register: async (...args) => { calls.push(args); return registration } },
+  } })
+  try {
+    globalThis.window = { Capacitor: { isNativePlatform: () => true } }
+    assert.equal(await registerServiceWorker(), null)
+    assert.deepEqual(calls, [])
+    window.Capacitor.isNativePlatform = () => false
+    assert.equal(await registerServiceWorker(), registration)
+    assert.deepEqual(calls, [['/sw.js', { scope: '/' }]])
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, 'navigator', descriptor)
+    else delete globalThis.navigator
+  }
+})

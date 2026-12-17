@@ -7,6 +7,7 @@ The database is a temp SQLite file; the session check is faked.
 
 import os
 import sys
+from datetime import datetime, timedelta
 
 import pytest
 from flask import Flask
@@ -297,3 +298,205 @@ def test_login_success_still_returns_the_user(client, manager):
     assert r.status_code == 200
     body = r.get_json()
     assert body['ok'] is True and body['user']['username'] == 'alice'
+
+
+# ── Persistent, sliding sessions ─────────────────────────────────────────────
+
+@pytest.fixture
+def session_clock(monkeypatch):
+    from Backend.Controller import user_manager as module
+
+    class Clock(datetime):
+        now = datetime(2026, 12, 16, 12)
+
+        @classmethod
+        def utcnow(cls):
+            return cls.now
+
+    monkeypatch.setattr(module, 'datetime', Clock)
+    return Clock
+
+
+def test_session_defaults_to_30_days(manager, session_clock):
+    token = manager.create_session('horizon')
+    assert market_db.db_get_session(token)['expires_at'] == session_clock.now + timedelta(days=30)
+
+
+def test_session_ttl_can_be_configured(db, monkeypatch, session_clock):
+    monkeypatch.setenv('SESSION_TTL_DAYS', '45')
+    manager = UserManager(data_dir=str(db.url.database).rsplit('/', 1)[0])
+    token = manager.create_session('horizon')
+    assert market_db.db_get_session(token)['expires_at'] == session_clock.now + timedelta(days=45)
+    session_clock.now += timedelta(hours=25)
+    assert manager.validate_session(token)['username'] == 'horizon'
+    assert market_db.db_get_session(token)['expires_at'] == session_clock.now + timedelta(days=45)
+
+
+@pytest.mark.parametrize('value', ['', '30d', '1.5', '0', '-1', '1000000000'])
+def test_invalid_session_ttl_fails_during_startup(tmp_path, monkeypatch, value):
+    monkeypatch.setenv('SESSION_TTL_DAYS', value)
+    data_dir = tmp_path / 'not-created'
+    with pytest.raises(ValueError, match='SESSION_TTL_DAYS must be a positive integer'):
+        UserManager(data_dir=str(data_dir))
+    assert not data_dir.exists()
+
+
+def test_session_ttl_is_loaded_once_at_startup(manager, monkeypatch, session_clock):
+    monkeypatch.setenv('SESSION_TTL_DAYS', 'invalid-after-startup')
+    token = manager.create_session('horizon')
+    session_clock.now += timedelta(hours=25)
+    assert manager.validate_session(token)['username'] == 'horizon'
+    assert market_db.db_get_session(token)['expires_at'] == session_clock.now + timedelta(days=30)
+
+
+def test_deactivation_revokes_all_sessions_even_after_reactivation(manager):
+    manager.create_user('alice', GOOD_PW, 'user')
+    tokens = [manager.create_session('alice') for _ in range(2)]
+    unaffected = manager.create_session('horizon')
+    assert manager.deactivate_user('alice')[0]
+    for token in tokens:
+        assert manager.validate_session(token) is None
+        assert market_db.db_get_session(token) is None
+    assert manager.activate_user('alice')[0]
+    assert all(manager.validate_session(token) is None for token in tokens)
+    assert manager.validate_session(unaffected)['username'] == 'horizon'
+
+
+def test_inactive_user_legacy_session_is_deleted_without_renewal(manager, session_clock, monkeypatch):
+    manager.create_user('alice', GOOD_PW, 'user')
+    token = manager.create_session('alice')
+    # Simulate an older ban/direct DB update that left a live session behind.
+    market_db.db_update_user('alice', is_active=False)
+    session_clock.now += timedelta(hours=25)
+
+    def unexpected_renewal(*args):
+        pytest.fail('An inactive user must never renew a session')
+
+    monkeypatch.setattr(market_db, 'db_renew_session', unexpected_renewal)
+    assert manager.validate_session(token) is None
+    assert market_db.db_get_session(token) is None
+
+
+def test_admin_password_reset_revokes_all_old_sessions(real_session_client, manager):
+    manager.create_user('alice', GOOD_PW, 'user')
+    tokens = [manager.create_session('alice') for _ in range(2)]
+    client = real_session_client
+    login = client.post('/api/auth/login', json={'username': 'horizon', 'password': 'horizon'})
+    response = client.put('/api/auth/users/alice/password', json={'password': NEW_PW})
+    assert response.status_code == 200
+    for token in tokens:
+        assert manager.validate_session(token) is None
+        assert market_db.db_get_session(token) is None
+    assert manager.validate_session(login.get_json()['session_token'])['username'] == 'horizon'
+    assert manager.authenticate_user('alice', NEW_PW)[0]
+    assert not manager.authenticate_user('alice', GOOD_PW)[0]
+    assert manager.validate_session(manager.create_session('alice'))['username'] == 'alice'
+
+
+def test_session_renews_after_a_day_but_not_on_every_request(manager, session_clock, monkeypatch):
+    token = manager.create_session('horizon')
+    original = market_db.db_get_session(token)['expires_at']
+    renewals = []
+    renew = market_db.db_renew_session
+
+    def tracked(*args):
+        renewals.append(args)
+        return renew(*args)
+
+    monkeypatch.setattr(market_db, 'db_renew_session', tracked)
+    session_clock.now += timedelta(hours=24)
+    assert manager.validate_session(token)['username'] == 'horizon'
+    assert market_db.db_get_session(token)['expires_at'] == original
+    assert renewals == []
+    session_clock.now += timedelta(hours=1)
+    assert manager.validate_session(token)['username'] == 'horizon'
+    renewed = market_db.db_get_session(token)['expires_at']
+    assert renewed == session_clock.now + timedelta(days=30)
+    assert renewed > original
+    assert len(renewals) == 1
+    session_clock.now += timedelta(hours=23)
+    assert manager.validate_session(token)['username'] == 'horizon'
+    assert market_db.db_get_session(token)['expires_at'] == renewed
+    assert len(renewals) == 1
+
+
+def test_stale_concurrent_renewal_cannot_overwrite_new_expiry(manager, session_clock):
+    token = manager.create_session('horizon')
+    session_clock.now += timedelta(hours=25)
+    expires_at = session_clock.now + timedelta(days=30)
+    cutoff = expires_at - timedelta(days=1)
+    market_db.db_renew_session(token, expires_at, cutoff)
+    market_db.db_renew_session(token, expires_at - timedelta(seconds=1), cutoff)
+    assert market_db.db_get_session(token)['expires_at'] == expires_at
+
+
+@pytest.mark.parametrize('age', [timedelta(days=30), timedelta(days=31)])
+def test_expired_session_is_rejected_and_deleted(manager, session_clock, age):
+    token = manager.create_session('horizon')
+    session_clock.now += age
+    assert manager.validate_session(token) is None
+    assert market_db.db_get_session(token) is None
+
+
+def test_logout_invalidates_session_and_renewal_does_not_recreate_it(manager, session_clock):
+    token = manager.create_session('horizon')
+    assert manager.logout_user(token)
+    market_db.db_renew_session(token, session_clock.now + timedelta(days=30),
+                              session_clock.now + timedelta(days=29))
+    assert manager.validate_session(token) is None
+    assert market_db.db_get_session(token) is None
+    assert not manager.logout_user(token)
+
+
+@pytest.fixture
+def real_session_client(manager, monkeypatch):
+    monkeypatch.setattr(auth_controller, 'user_manager', manager)
+    app = Flask(__name__)
+    app.secret_key = 'test'
+    app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
+    app.register_blueprint(auth_controller.auth_bp)
+    return app.test_client()
+
+
+def test_login_sets_a_persistent_cookie_and_authenticated_request_renews(
+        real_session_client, session_clock):
+    client = real_session_client
+    response = client.post('/api/auth/login', json={'username': 'horizon', 'password': 'horizon'})
+    assert response.status_code == 200
+    assert 'Expires=' in response.headers['Set-Cookie']
+    token = response.get_json()['session_token']
+    with client.session_transaction() as s:
+        assert s.permanent
+    session_clock.now += timedelta(hours=25)
+    response = client.get('/api/auth/profile')
+    assert response.status_code == 200
+    assert 'Expires=' in response.headers['Set-Cookie']
+    assert market_db.db_get_session(token)['expires_at'] == session_clock.now + timedelta(days=30)
+    response = client.post('/api/auth/logout')
+    assert response.status_code == 200
+    assert market_db.db_get_session(token) is None
+    with client.session_transaction() as s:
+        assert 'session_token' not in s
+    assert client.get('/api/auth/profile').status_code == 401
+
+
+def test_signup_sets_a_persistent_cookie(real_session_client, monkeypatch):
+    monkeypatch.setattr(market_db, 'validate_invite_code', lambda code: True)
+    response = real_session_client.post('/api/auth/signup', json={
+        'username': 'new-session-user', 'password': GOOD_PW, 'invite_code': 'any',
+    })
+    assert response.status_code == 200
+    assert 'Expires=' in response.headers['Set-Cookie']
+    with real_session_client.session_transaction() as s:
+        assert s.permanent
+        assert market_db.db_get_session(s['session_token'])
+
+
+def test_authenticated_request_rejects_expired_cookie_session(real_session_client, session_clock):
+    response = real_session_client.post('/api/auth/login', json={'username': 'horizon', 'password': 'horizon'})
+    token = response.get_json()['session_token']
+    session_clock.now += timedelta(days=31)
+    response = real_session_client.get('/api/auth/profile')
+    assert response.status_code == 401
+    assert response.get_json()['code'] == 'INVALID_SESSION'
+    assert market_db.db_get_session(token) is None

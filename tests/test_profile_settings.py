@@ -8,6 +8,7 @@ from functools import wraps
 from pathlib import Path
 import sys
 from types import SimpleNamespace
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -164,7 +165,8 @@ class ProfileSettingsTest(unittest.TestCase):
         tree.body = [node for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom, ast.ClassDef))]
         scope = {'__name__': 'Backend.Controller.language_test_manager', '__package__': 'Backend.Controller'}
         exec(compile(tree, 'user_manager.py', 'exec'), scope)
-        manager = scope['UserManager'].__new__(scope['UserManager'])
+        with TemporaryDirectory() as data_dir, patch.object(scope['UserManager'], '_ensure_default_users'):
+            manager = scope['UserManager'](data_dir=data_dir)
         self.route_scope['user_manager'] = manager
         for lang in ('en', 'zh'):
             db.update_contact_settings('owner', {'lang': lang})

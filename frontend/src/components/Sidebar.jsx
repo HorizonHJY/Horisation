@@ -3,6 +3,7 @@ import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { useAuth, useNotifications } from '../App'
 import { canAccess } from '../features'
+import { isNativeApp } from '../lib/platform'
 import { NAV_SECTIONS, SETTINGS_ITEM } from '../nav'
 import { readRecent, recordVisit, labelFor } from '../recent'
 import { useI18n } from '../i18n'
@@ -87,7 +88,7 @@ const Sidebar = forwardRef(function Sidebar(
   const navigate = useNavigate()
   const location = useLocation()
 
-  const isAdmin   = user?.role_info?.permissions?.includes('admin')
+  const isAdmin   = !isNativeApp() && user?.role_info?.permissions?.includes('admin')
   const SettingsIcon = SETTINGS_ITEM.icon
 
   /* Recently visited — recorded on every route change, read on render. The

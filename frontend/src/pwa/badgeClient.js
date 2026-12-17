@@ -2,7 +2,10 @@
 // Pages call setUnread(n) when they know the new count; the SW sets the
 // OS-level app badge. Falls back to a no-op where PWA isn't supported.
 
+import { isNativeApp } from '../lib/platform'
+
 export async function registerServiceWorker() {
+  if (isNativeApp()) return null;
   if (!('serviceWorker' in navigator)) return null;
   try {
     const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });

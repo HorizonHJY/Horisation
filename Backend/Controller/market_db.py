@@ -984,6 +984,16 @@ def db_get_session(token: str) -> Optional[dict]:
         }
 
 
+def db_renew_session(token: str, expires_at: datetime, renew_before: datetime) -> None:
+    """Conditional update keeps concurrent workers from renewing twice a day."""
+    with Session() as s:
+        s.query(UserSession).filter(
+            UserSession.token == token,
+            UserSession.expires_at < renew_before,
+        ).update({'expires_at': expires_at}, synchronize_session=False)
+        s.commit()
+
+
 def db_delete_session(token: str) -> None:
     with Session() as s:
         sess = s.query(UserSession).filter_by(token=token).first()
