@@ -1,8 +1,8 @@
 {
-  "version": "1.0.54",
-  "display": "1.0.54",
-  "git_sha": "63aaec4",
-  "released_at": "2026-12-17T17:09:03Z",
-  "summary_zh": "统一将服务器无时区时间戳按 UTC 解析，保留已有时区偏移；纯日期固定在 UTC 中午，修正芝加哥时间与日期显示，并保持好友聊天时间不变。",
-  "summary_en": "Parse naive server timestamps as UTC while preserving existing offsets; pin date-only values to UTC noon to correct Chicago time and date displays without shifting Friends chat."
+  "version": "1.0.55",
+  "display": "1.0.55",
+  "git_sha": "7f83ba2",
+  "released_at": "2026-12-17T17:31:23Z",
+  "summary_zh": "全站时间显示统一按 UTC 解析：fmt.js 新增 parseTs，带时区的字符串保持原样、纯日期按 UTC 正午处理；修复留言板、群组、旅行、市场等页面时间快 6 小时和跨日问题。",
+  "summary_en": "Global timestamp fix: fmt.js parseTs treats naive server timestamps as UTC, leaves zoned strings untouched and date-only values at UTC noon; fixes the 6-hour skew and off-by-one day across board, groups, travel and market."
 }
