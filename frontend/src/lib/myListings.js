@@ -53,8 +53,6 @@ export function sortMyListings(rows, sort = MINE_SORT_DEFAULT) {
   })
 }
 
-const PLAIN_DATE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]|$)/
-const HAS_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i
 // App display timezone. Keep this the single source until a shared locale
 // constant exists elsewhere; all date-only formatting for listings uses it.
 const APP_TZ = 'America/Chicago'
@@ -69,8 +67,9 @@ const APP_TZ = 'America/Chicago'
 export function listingDateOnly(value) {
   if (!value) return ''
   const s = String(value).trim()
-  const plain = PLAIN_DATE.exec(s)
-  if (plain && !HAS_ZONE.test(s)) return `${plain[1]}-${plain[2]}-${plain[3]}`
+  // Unzoned timestamps are UTC (same rule as fmt.js): the old PLAIN_DATE
+  // short-circuit returned the written date and put 03:00 UTC on the wrong
+  // Chicago day. Date-only values already resolve to noon UTC in parseTs.
   const d = parseTs(s)
   if (Number.isNaN(d.getTime())) return s
   try {
