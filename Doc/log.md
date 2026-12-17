@@ -1,3 +1,12 @@
+## 2026-12-17 — UTC 纯日期 P1 复核与回归补充（本地，未部署）
+
+- **版本核对**：收到「YYYY-MM-DD 在 Chicago 显示前一天」的 P1 后核对 `85bb9d4`：`fmt.js` 已有 `DATE_ONLY` 分支，将纯日期解析为 UTC 中午；六个日期时间 formatter 均调用 `parseTs`，无绕过路径。该描述不适用于当前分支，不重复修改已正确的运行时代码。
+- **补充回归**：中英文分别核对全部六个 formatter 的 `2025-04-07`、春季 DST 当天 `2025-03-09`、`2025-04-07T00:00:00Z`。纯日期保持 Apr 7 / Mar 9，UTC 午夜带 Z 的真实时刻仍显示 Chicago 前一天。移除测试文件强制覆盖 TZ 的语句，确保外部 UTC / Chicago 两次全量运行确实使用各自主机时区；独立子进程比较也覆盖新增输入。
+- **验证**：UTC / America/Chicago 下 `npm test` 各 148/148，fmt 专项 33 项；`npm run build` 通过（既有大 chunk 提示）；后端 `pytest tests -q -p no:cacheprovider`：565 passed + 102 subtests。
+- **页面验收**：`npm run test:gates` 全过：platform 4/4、routes 62/62（无 skip）、interaction 8/8。390/1440 专项：Travel Journal 同时显示 Mar 9, 2025 / Apr 7, 2025；Feedback 过去时间、Groups 今日/昨日、Friends `-06:00` 时间及顺序保持正确，无 pageerror/console error。专项产物 `/tmp/hz-utc-followup-smoke/`，日志 `/tmp/hz-utc-followup-*.log`。
+- **独立评审**：Opus 5 APPROVE，无 P1（run `e2973369-f95d-40cf-923f-9568bad01ffe`，独立可见评审会话）。独立确认 P1 描述对应旧版本；UTC 中午字符串构造与本次 ISO 输入的 `Date.UTC(y, m-1, d, 12)` 等价。UTC / Chicago / Tokyo 三时区各 148/148；删除 noon 分支的临时副本变异测试得到 6 fail / 27 pass，证明回归可被捕获。P2：新增测试内联 en/zh 期望值与既有常量表风格不同，仅风格建议，本次不扩展。
+- **交付边界**：仅测试与本日志变更；不 push、不部署、不 bump release，原计划保留边界不变。
+
 ## 2026-12-17 — 1.0.54：统一 UTC 时间戳解析（待合并，未部署）
 
 - **根因**：服务器无时区的 UTC 时间戳被 `new Date` 当作设备本地时间；纯日期被当作 UTC 零点，在芝加哥显示成前一天。

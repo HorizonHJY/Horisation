@@ -1,5 +1,3 @@
-process.env.TZ = 'America/Chicago'
-
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -37,6 +35,28 @@ for (const lang of ['en', 'zh']) {
   test(`${lang}: date-only keeps its entered calendar day in Chicago`, () => {
     assert.equal(parseTs('2026-12-17').toISOString(), '2026-12-17T12:00:00.000Z')
     assert.deepEqual(METHODS.map(method => fmt[method]('2026-12-17')), DATE_ONLY[lang])
+  })
+
+  test(`${lang}: April 7 date-only stays April 7 in all six formatters`, () => {
+    assert.equal(parseTs('2025-04-07').getTime(), Date.UTC(2025, 3, 7, 12))
+    assert.deepEqual(METHODS.map(method => fmt[method]('2025-04-07')), lang === 'en'
+      ? ['Apr 7, 2025', '07:00', 'Apr 7, 2025, 07:00', 'Apr 7', 'Mon, Apr 7', 'Apr 7, 07:00']
+      : ['2025年4月7日', '07:00', '2025年4月7日 07:00', '4月7日', '4月7日周一', '4月7日 07:00'])
+  })
+
+  test(`${lang}: spring-forward date-only stays March 9 at Chicago daylight time`, () => {
+    assert.equal(parseTs('2025-03-09').getTime(), Date.UTC(2025, 2, 9, 12))
+    assert.deepEqual(METHODS.map(method => fmt[method]('2025-03-09')), lang === 'en'
+      ? ['Mar 9, 2025', '07:00', 'Mar 9, 2025, 07:00', 'Mar 9', 'Sun, Mar 9', 'Mar 9, 07:00']
+      : ['2025年3月9日', '07:00', '2025年3月9日 07:00', '3月9日', '3月9日周日', '3月9日 07:00'])
+  })
+
+  test(`${lang}: zoned UTC midnight remains an instant, not a noon calendar date`, () => {
+    const iso = '2025-04-07T00:00:00Z'
+    assert.equal(parseTs(iso).getTime(), Date.UTC(2025, 3, 7))
+    assert.deepEqual(METHODS.map(method => fmt[method](iso)), lang === 'en'
+      ? ['Apr 6, 2025', '19:00', 'Apr 6, 2025, 19:00', 'Apr 6', 'Sun, Apr 6', 'Apr 6, 19:00']
+      : ['2025年4月6日', '19:00', '2025年4月6日 19:00', '4月6日', '4月6日周日', '4月6日 19:00'])
   })
 
   test(`${lang}: July observes Chicago daylight saving time`, () => {
@@ -78,7 +98,7 @@ test('parseTs returns an invalid Date for empty or unparseable input', () => {
 test('formatting is identical in fresh Chicago and UTC host processes', () => {
   const script = `
     import { makeFmt, parseTs } from ${JSON.stringify(new URL('../fmt.js', import.meta.url).href)}
-    const values = ${JSON.stringify([...SHAPES.map(([, iso]) => iso), '2026-12-17', '2026-07-01T03:00:00'])}
+    const values = ${JSON.stringify([...SHAPES.map(([, iso]) => iso), '2026-12-17', '2026-07-01T03:00:00', '2025-04-07', '2025-03-09', '2025-04-07T00:00:00Z'])}
     console.log(JSON.stringify(['en', 'zh'].map(lang => {
       const fmt = makeFmt(lang)
       return values.map(iso => [parseTs(iso).getTime(), ...${JSON.stringify(METHODS)}.map(method => fmt[method](iso))])
