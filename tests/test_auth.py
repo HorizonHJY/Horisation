@@ -332,6 +332,67 @@ def test_session_ttl_can_be_configured(db, monkeypatch, session_clock):
     assert market_db.db_get_session(token)['expires_at'] == session_clock.now + timedelta(days=45)
 
 
+@pytest.mark.parametrize('value', ['', '30d', '1.5', '0', '-1', '1000000000'])
+def test_invalid_session_ttl_fails_during_startup(tmp_path, monkeypatch, value):
+    monkeypatch.setenv('SESSION_TTL_DAYS', value)
+    data_dir = tmp_path / 'not-created'
+    with pytest.raises(ValueError, match='SESSION_TTL_DAYS must be a positive integer'):
+        UserManager(data_dir=str(data_dir))
+    assert not data_dir.exists()
+
+
+def test_session_ttl_is_loaded_once_at_startup(manager, monkeypatch, session_clock):
+    monkeypatch.setenv('SESSION_TTL_DAYS', 'invalid-after-startup')
+    token = manager.create_session('horizon')
+    session_clock.now += timedelta(hours=25)
+    assert manager.validate_session(token)['username'] == 'horizon'
+    assert market_db.db_get_session(token)['expires_at'] == session_clock.now + timedelta(days=30)
+
+
+def test_deactivation_revokes_all_sessions_even_after_reactivation(manager):
+    manager.create_user('alice', GOOD_PW, 'user')
+    tokens = [manager.create_session('alice') for _ in range(2)]
+    unaffected = manager.create_session('horizon')
+    assert manager.deactivate_user('alice')[0]
+    for token in tokens:
+        assert manager.validate_session(token) is None
+        assert market_db.db_get_session(token) is None
+    assert manager.activate_user('alice')[0]
+    assert all(manager.validate_session(token) is None for token in tokens)
+    assert manager.validate_session(unaffected)['username'] == 'horizon'
+
+
+def test_inactive_user_legacy_session_is_deleted_without_renewal(manager, session_clock, monkeypatch):
+    manager.create_user('alice', GOOD_PW, 'user')
+    token = manager.create_session('alice')
+    # Simulate an older ban/direct DB update that left a live session behind.
+    market_db.db_update_user('alice', is_active=False)
+    session_clock.now += timedelta(hours=25)
+
+    def unexpected_renewal(*args):
+        pytest.fail('An inactive user must never renew a session')
+
+    monkeypatch.setattr(market_db, 'db_renew_session', unexpected_renewal)
+    assert manager.validate_session(token) is None
+    assert market_db.db_get_session(token) is None
+
+
+def test_admin_password_reset_revokes_all_old_sessions(real_session_client, manager):
+    manager.create_user('alice', GOOD_PW, 'user')
+    tokens = [manager.create_session('alice') for _ in range(2)]
+    client = real_session_client
+    login = client.post('/api/auth/login', json={'username': 'horizon', 'password': 'horizon'})
+    response = client.put('/api/auth/users/alice/password', json={'password': NEW_PW})
+    assert response.status_code == 200
+    for token in tokens:
+        assert manager.validate_session(token) is None
+        assert market_db.db_get_session(token) is None
+    assert manager.validate_session(login.get_json()['session_token'])['username'] == 'horizon'
+    assert manager.authenticate_user('alice', NEW_PW)[0]
+    assert not manager.authenticate_user('alice', GOOD_PW)[0]
+    assert manager.validate_session(manager.create_session('alice'))['username'] == 'alice'
+
+
 def test_session_renews_after_a_day_but_not_on_every_request(manager, session_clock, monkeypatch):
     token = manager.create_session('horizon')
     original = market_db.db_get_session(token)['expires_at']

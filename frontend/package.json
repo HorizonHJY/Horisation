@@ -12,7 +12,7 @@
     "test:shadow": "node tests/i18n-shadow-check.mjs",
     "test:routes": "node tests/route-smoke.mjs",
     "test:interaction": "node tests/interaction-smoke.mjs",
-    "test:gates": "npm run test:shadow && npm run test:routes && npm run test:interaction",
+    "test:gates": "npm run test:shadow && npm run test:platform && npm run test:routes && npm run test:interaction",
     "check:deploy": "node ../scripts/check-deploy.mjs"
   },
   "dependencies": {

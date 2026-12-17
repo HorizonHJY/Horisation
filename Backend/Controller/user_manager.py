@@ -73,6 +73,13 @@ class UserManager:
     }
 
     def __init__(self, data_dir: str = "_data"):
+        try:
+            ttl_days = int(os.environ.get('SESSION_TTL_DAYS', '30'))
+            if ttl_days <= 0:
+                raise ValueError
+            self.session_ttl = timedelta(days=ttl_days)
+        except (ValueError, OverflowError) as exc:
+            raise ValueError('SESSION_TTL_DAYS must be a positive integer within timedelta range') from exc
         self.data_dir  = data_dir
         self.notes_dir = os.path.join(data_dir, "notes")
         os.makedirs(data_dir, exist_ok=True)
@@ -141,10 +148,6 @@ class UserManager:
             return True, self._self_user_dict(u)
         return False, None
 
-    @property
-    def session_ttl(self) -> timedelta:
-        return timedelta(days=int(os.environ.get('SESSION_TTL_DAYS', '30')))
-
     def create_session(self, username: str) -> str:
         token = secrets.token_urlsafe(32)
         market_db.db_cleanup_sessions()
@@ -168,6 +171,9 @@ class UserManager:
             return None
         u = market_db.db_get_user(sess['username'])
         if u:
+            if not u['is_active']:
+                market_db.db_delete_session(session_token)
+                return None
             renew_before = now + self.session_ttl - timedelta(days=1)
             if expires_at < renew_before:
                 market_db.db_renew_session(session_token, now + self.session_ttl, renew_before)
@@ -247,6 +253,7 @@ class UserManager:
     def deactivate_user(self, username: str) -> Tuple[bool, str]:
         if not market_db.db_update_user(username, is_active=False):
             return False, "User not found"
+        market_db.db_delete_user_sessions(username)
         return True, f"User {username} deactivated"
 
     def activate_user(self, username: str) -> Tuple[bool, str]:
@@ -304,6 +311,7 @@ class UserManager:
             return False, "Password must be at least 6 characters"
         if not market_db.db_update_user(username, password=self.hash_password(new_password)):
             return False, "User not found"
+        market_db.db_delete_user_sessions(username)
         return True, f"Password for {username} has been reset"
 
     def delete_user(self, username: str) -> Tuple[bool, str]:
