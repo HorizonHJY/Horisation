@@ -1,3 +1,5 @@
+import { parseTs } from '../i18n/fmt.js'
+
 // The two filter schemas the Market page family hands to FilterSheet, plus
 // the Browse predicate. Pure (no React), so the tests can prove where each
 // option sits: `new` is a condition, never a delivery option.
@@ -70,7 +72,7 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 export function justListedCutoff(listings) {
   let newest = 0
   for (const l of listings) {
-    const ts = l.created_at ? new Date(l.created_at).getTime() : 0
+    const ts = l.created_at ? parseTs(l.created_at).getTime() : 0
     if (ts > newest) newest = ts
   }
   return newest ? newest - WEEK_MS : 0
@@ -92,7 +94,7 @@ export function listingMatches(l, filters, { query = '', newCutoff = 0 } = {}) {
     const deliveryOn = l.delivery_available ?? ['delivery', 'both'].includes(l.delivery_type)
     if (!((dels.includes('pickup') && pickupOn) || (dels.includes('delivery') && deliveryOn))) return false
   }
-  if (filters.justListed && !(l.created_at && new Date(l.created_at).getTime() >= newCutoff)) return false
+  if (filters.justListed && !(l.created_at && parseTs(l.created_at).getTime() >= newCutoff)) return false
   return true
 }
 

@@ -7,6 +7,7 @@ import HandLoader from '../components/HandLoader'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
 import { useI18n } from '../i18n'
+import { parseTs } from '../i18n/fmt'
 import { useAuth, useNotifications } from '../App'
 import { mbtiChipClass } from '../lib/mbti'
 import { isImeEnter } from '../lib/enterSubmit'
@@ -73,7 +74,7 @@ function isSameCtDay(a, b) {
 
 // Day separators inside the open chat: today / yesterday / month-day.
 function cstDateLabel(isoStr, t, fmt) {
-  const d = new Date(isoStr)
+  const d = parseTs(isoStr)
   const now = new Date()
   if (isSameCtDay(d, now)) return t('friends.today')
   const yest = new Date(now); yest.setDate(yest.getDate() - 1)
@@ -84,7 +85,7 @@ function cstDateLabel(isoStr, t, fmt) {
 // Time column of the Chats list: today → short time, yesterday → "Yesterday", else short date.
 function listTime(isoStr, t, fmt) {
   if (!isoStr) return ''
-  const d = new Date(isoStr)
+  const d = parseTs(isoStr)
   const now = new Date()
   if (isSameCtDay(d, now)) return fmt.time(isoStr)
   const yest = new Date(now); yest.setDate(yest.getDate() - 1)
@@ -1750,7 +1751,7 @@ export default function Friends() {
     .filter(f => !chatFilter ||
       `${f.display_name} ${f.username}`.toLowerCase().includes(chatFilter.toLowerCase()))
   const sortedConvos   = visibleConvos.toSorted(
-    (a, b) => new Date(b.last_at || 0) - new Date(a.last_at || 0))
+    (a, b) => parseTs(b.last_at || 0) - parseTs(a.last_at || 0))
   const sortedFriendsNoChat = friendsNoChat.sort(
     (a, b) => (a.display_name || a.username).localeCompare(b.display_name || b.username))
   const peopleEmpty = sortedConvos.length === 0 && sortedFriendsNoChat.length === 0

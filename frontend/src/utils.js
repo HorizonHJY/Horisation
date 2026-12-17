@@ -1,3 +1,5 @@
+import { parseTs } from './i18n/fmt.js'
+
 /**
  * Returns a dictionary key (auth.password*) naming the failed requirement, or
  * null if valid. Callers show it with t(key) so the message follows the
@@ -24,8 +26,8 @@ const DATE_JOIN = new Intl.DateTimeFormat('en-US', { timeZone: CT_TZ, month: 'lo
 const DATE_LONG = new Intl.DateTimeFormat('en-US', { timeZone: CT_TZ, year: 'numeric', month: 'long', day: 'numeric' })
 const TIME_HM   = new Intl.DateTimeFormat('en-GB', { timeZone: CT_TZ, hour: '2-digit', minute: '2-digit', hour12: false })
 
-export const fmtDateMed  = (iso) => DATE_MED.format(new Date(iso))
-export const fmtDateYmd  = (iso) => DATE_YMD.format(new Date(iso))
-export const fmtDateJoin = (iso) => DATE_JOIN.format(new Date(iso))
-export const fmtDateLong = (iso) => DATE_LONG.format(new Date(iso))
-export const fmtTimeHM   = (iso) => TIME_HM.format(new Date(iso))
+export const fmtDateMed  = (iso) => DATE_MED.format(parseTs(iso))
+export const fmtDateYmd  = (iso) => DATE_YMD.format(parseTs(iso))
+export const fmtDateJoin = (iso) => DATE_JOIN.format(parseTs(iso))
+export const fmtDateLong = (iso) => DATE_LONG.format(parseTs(iso))
+export const fmtTimeHM   = (iso) => TIME_HM.format(parseTs(iso))

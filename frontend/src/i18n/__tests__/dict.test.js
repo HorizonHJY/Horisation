@@ -522,6 +522,8 @@ test('Message Board: colour keys resolve in both languages and reply counts plur
   assert.equal(translate('en', 'board.replyPlaceholder', { name }), `Reply to ${name}…`)
   const src = readFileSync(resolve(SRC_DIR, 'pages/Feedback.jsx'), 'utf8')
   assert.ok(!src.includes("toLocaleDateString('en-US'"), 'Board timestamps use the language formatter')
+  assert.match(src, /import\s*\{\s*parseTs\s*\}\s*from\s*['"]\.\.\/i18n\/fmt['"]/, 'Board uses the shared timestamp parser')
+  assert.ok(!src.includes('function parseTs'), 'Board has no local timestamp parser')
 })
 
 test('Market counts pluralize from the raw number while displaying localized numbers', () => {
