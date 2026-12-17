@@ -5,6 +5,7 @@ import {
 } from '../pwa/push'
 import { useAuth } from '../App'
 import { useI18n } from '../i18n'
+import { isNativeApp } from '../lib/platform'
 
 /**
  * A one-row banner we show at the top of the app the first time a user is
@@ -31,6 +32,7 @@ export default function PushPromptBanner() {
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (isNativeApp()) return
     let alive = true
     async function check() {
       const why = (reason) => {
@@ -61,7 +63,7 @@ export default function PushPromptBanner() {
     return () => { alive = false }
   }, [user])
 
-  if (!shown) return null
+  if (isNativeApp() || !shown) return null
 
   async function onEnable() {
     setError('')

@@ -121,6 +121,7 @@ def login():
 
         # 创建会话
         session_token = user_manager.create_session(username)
+        session.permanent = True
         session['session_token'] = session_token
 
         return jsonify({
@@ -213,6 +214,7 @@ def signup():
 
     # Auto-login
     session_token = user_manager.create_session(username)
+    session.permanent = True
     session['session_token'] = session_token
     _, user_info = user_manager.authenticate_user(username, password)
     return jsonify({'ok': True, 'user': user_info})

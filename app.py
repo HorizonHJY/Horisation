@@ -19,6 +19,7 @@ import os
 import html
 import json
 import secrets
+from datetime import timedelta
 from flask import Flask, g, session, send_from_directory, jsonify, request, Response
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -160,6 +161,7 @@ app.config['LOCAL_DEV']               = _local
 app.config['SESSION_COOKIE_SECURE']   = not _local
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
 
 # Trust one layer of reverse proxy (Nginx / Cloudflare)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)

@@ -14,6 +14,7 @@ import EnvRibbon from './components/EnvRibbon'
 import UpdatePrompt from './components/UpdatePrompt'
 import SocketProvider, { useSocket } from './components/SocketProvider'
 import { canAccess } from './features'
+import { isNativeApp } from './lib/platform'
 import { LangProvider, useI18n } from './i18n'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -413,6 +414,10 @@ function PublicOnlyRoute({ children }) {
   return children
 }
 
+function WebOnlyRoute({ children }) {
+  return isNativeApp() ? <Navigate to="/home" replace /> : children
+}
+
 function FeatureRoute({ feature, children }) {
   const allowed = useFeature(feature)
   if (!allowed) return <Navigate to="/home" replace />
@@ -548,8 +553,8 @@ export default function App() {
             {/* Members only: these use the real auth guard */}
             <Route path="/hormemo"           element={<PrivateRoute><Hormemo /></PrivateRoute>} />
             <Route path="/profile"           element={<PrivateRoute><Profile /></PrivateRoute>} />
-            <Route path="/admin"             element={<PrivateRoute><AdminUsers /></PrivateRoute>} />
-            <Route path="/admin/system"      element={<PrivateRoute><SystemManagement /></PrivateRoute>} />
+            <Route path="/admin"             element={<WebOnlyRoute><PrivateRoute><AdminUsers /></PrivateRoute></WebOnlyRoute>} />
+            <Route path="/admin/system"      element={<WebOnlyRoute><PrivateRoute><SystemManagement /></PrivateRoute></WebOnlyRoute>} />
             <Route path="/fun/gomoku-online" element={<PrivateRoute><FeatureRoute feature="onlineGomoku"><OnlineGomoku /></FeatureRoute></PrivateRoute>} />
             <Route path="/fun/truth-or-dare" element={<PrivateRoute><TruthOrDare /></PrivateRoute>} />
             <Route path="/fun/undercover" element={<PrivateRoute><Undercover /></PrivateRoute>} />

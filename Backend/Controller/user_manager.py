@@ -141,10 +141,14 @@ class UserManager:
             return True, self._self_user_dict(u)
         return False, None
 
+    @property
+    def session_ttl(self) -> timedelta:
+        return timedelta(days=int(os.environ.get('SESSION_TTL_DAYS', '30')))
+
     def create_session(self, username: str) -> str:
         token = secrets.token_urlsafe(32)
         market_db.db_cleanup_sessions()
-        expires_at = datetime.utcnow() + timedelta(hours=24)
+        expires_at = datetime.utcnow() + self.session_ttl
         market_db.db_create_session(token, username, expires_at)
         return token
 
@@ -158,11 +162,15 @@ class UserManager:
         # Compare as naive UTC datetimes
         if expires_at.tzinfo is not None:
             expires_at = expires_at.replace(tzinfo=None)
-        if datetime.utcnow() > expires_at:
+        now = datetime.utcnow()
+        if now >= expires_at:
             market_db.db_delete_session(session_token)
             return None
         u = market_db.db_get_user(sess['username'])
         if u:
+            renew_before = now + self.session_ttl - timedelta(days=1)
+            if expires_at < renew_before:
+                market_db.db_renew_session(session_token, now + self.session_ttl, renew_before)
             return self._self_user_dict(u)
         return None
 

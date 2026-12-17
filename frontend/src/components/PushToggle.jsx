@@ -4,6 +4,7 @@ import {
   currentSubscription, enablePush, disablePush,
 } from '../pwa/push'
 import { useI18n } from '../i18n'
+import { isNativeApp } from '../lib/platform'
 
 /**
  * A two-state switch for the user to enable or disable desktop push
@@ -20,6 +21,7 @@ export default function PushToggle() {
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (isNativeApp()) return
     let alive = true
     ;(async () => {
       const ok = pushSupported()
@@ -65,6 +67,8 @@ export default function PushToggle() {
       setBusy(false)
     }
   }
+
+  if (isNativeApp()) return null
 
   return (
     <section className='card p-4' aria-label={t('push.sectionAria')}>
