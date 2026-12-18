@@ -160,7 +160,8 @@ def delete_group(gid):
 @login_required
 def add_member(gid):
     me       = request.current_user['username']
-    if not market_db.get_group(gid):
+    group = market_db.get_group(gid)
+    if not group:
         return jsonify({'ok': False, 'error': 'Group not found'}), 404
     if not market_db.is_group_member(gid, me, role='owner'):
         return jsonify({'ok': False, 'error': 'Only the owner can add members'}), 403
@@ -181,6 +182,30 @@ def add_member(gid):
 
     if not market_db.add_group_member(gid, username, owner=me):
         return jsonify({'ok': False, 'error': 'Already a member'}), 400
+    _notify(username, 'group_added', {'gid': gid, 'name': group['name']})
+    try:
+        from . import online_registry
+        from .socketio_instance import socketio
+        if not online_registry.is_online(username):
+            _, inviter = user_manager._find_user(users, me)
+            payload = {
+                'title': group['name'],
+                'body': f"{_display_name_only(inviter) or 'A member'} added you to a group.",
+                'url': f'/groups?g={gid}',
+                'tag': f'group-{gid}',
+            }
+            logger = current_app.logger
+
+            def _push():
+                try:
+                    from .push_controller import notify_push
+                    notify_push(username, payload)
+                except Exception:
+                    logger.warning('Group push delivery failed', exc_info=True)
+
+            socketio.start_background_task(_push)
+    except Exception:
+        current_app.logger.warning('Group push scheduling failed', exc_info=True)
     return jsonify({'ok': True, 'member': _enrich_user(u)}), 201
 
 

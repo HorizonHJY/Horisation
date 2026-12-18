@@ -1,5 +1,6 @@
 """Groups API and migrations use isolated SQLite databases, never the app DB."""
 import ast
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from functools import wraps
@@ -14,7 +15,11 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
+from Backend import Controller
 from Backend.Controller import market_db as db, r2_manager
+
+online_registry = SimpleNamespace(is_online=Mock())
+socketio = SimpleNamespace(emit=Mock(), start_background_task=Mock())
 
 
 @pytest.fixture
@@ -40,7 +45,13 @@ def api(monkeypatch, tmp_path):
     tree = ast.parse((root / 'groups_controller.py').read_text())
     tree.body = [node for node in tree.body if not isinstance(node, (ast.Import, ast.ImportFrom))]
     exec(compile(tree, 'groups_controller.py', 'exec'), scope)
-    notify = Mock()
+    monkeypatch.setitem(sys.modules, 'Backend.Controller.socketio_instance', SimpleNamespace(socketio=socketio))
+    monkeypatch.setitem(sys.modules, 'Backend.Controller.online_registry', online_registry)
+    monkeypatch.setattr(Controller, 'online_registry', online_registry, raising=False)
+    monkeypatch.setattr(socketio, 'emit', Mock())
+    monkeypatch.setattr(socketio, 'start_background_task', Mock())
+    monkeypatch.setattr(online_registry, 'is_online', Mock(return_value=True))
+    notify = Mock(wraps=scope['_notify'])
     scope['_notify'] = notify
     app = Flask(__name__)
     app.secret_key = 'test-only'
@@ -53,6 +64,7 @@ def api(monkeypatch, tmp_path):
             if user:
                 sess['session_token'] = user
         return client.open('/api/groups' + path, method=method, **kwargs)
+    call.users = users
     yield call, notify
     engine.dispose()
 
@@ -62,6 +74,70 @@ def create(api, **fields):
     response = call('POST', json={'name': 'Walking club', **fields})
     assert response.status_code == 201, response.json
     return response.json['group']['id']
+
+
+@pytest.mark.parametrize('online', [False, True])
+@pytest.mark.parametrize('display_name', ['Trail Guide', '   '])
+def test_invite_notifies_invitee_and_pushes_only_offline(api, monkeypatch, online, display_name):
+    call, notify = api
+    gid = create(api)
+    notify_push = Mock()
+    monkeypatch.setitem(sys.modules, 'Backend.Controller.push_controller', SimpleNamespace(notify_push=notify_push))
+    monkeypatch.setattr(online_registry, 'is_online', Mock(return_value=online))
+    tasks = []
+    monkeypatch.setattr(socketio, 'start_background_task', lambda task: tasks.append(task))
+    call.users['owner']['display_name'] = display_name
+
+    result = call('POST', f'/{gid}/members', json={'username': 'alice'})
+    assert result.status_code == 201
+    assert set(result.json) == {'ok', 'member'}
+    assert result.json['member']['username'] == 'alice'
+    assert db.is_group_member(gid, 'alice')
+    notify.assert_called_once_with('alice', 'group_added', {'gid': gid, 'name': 'Walking club'})
+    socketio.emit.assert_called_once_with('group_added', {'gid': gid, 'name': 'Walking club'}, room='user_alice')
+    online_registry.is_online.assert_called_once_with('alice')
+    notify_push.assert_not_called()
+    assert len(tasks) == (0 if online else 1)
+    for task in tasks:
+        task()
+    if not online:
+        invitee, payload = notify_push.call_args.args
+        assert invitee == 'alice'
+        assert payload == {
+            'title': 'Walking club',
+            'body': f"{display_name.strip() or 'A member'} added you to a group.",
+            'url': f'/groups?g={gid}', 'tag': f'group-{gid}',
+        }
+        assert all(username not in str(payload) for username in ('owner', 'alice', 'bob'))
+
+
+def test_invite_rejects_nonowner_and_existing_member_without_notifications(api):
+    call, notify = api
+    gid = create(api)
+    assert call('POST', f'/{gid}/members', user='bob', json={'username': 'alice'}).status_code == 403
+    assert not db.is_group_member(gid, 'alice')
+    notify.assert_not_called()
+    assert call('POST', f'/{gid}/members', json={'username': 'alice'}).status_code == 201
+    notify.reset_mock()
+    assert call('POST', f'/{gid}/members', json={'username': 'alice'}).status_code == 400
+    notify.assert_not_called()
+    socketio.start_background_task.assert_not_called()
+
+
+@pytest.mark.parametrize('failure', ['registry', 'schedule', 'push', 'socket'])
+def test_invite_notification_failures_do_not_undo_membership(api, monkeypatch, failure):
+    call, _ = api
+    gid = create(api)
+    monkeypatch.setattr(online_registry, 'is_online', Mock(return_value=False,
+        side_effect=RuntimeError('unavailable') if failure == 'registry' else None))
+    monkeypatch.setitem(sys.modules, 'Backend.Controller.push_controller',
+        SimpleNamespace(notify_push=Mock(side_effect=RuntimeError('unavailable'))))
+    monkeypatch.setattr(socketio, 'start_background_task',
+        Mock(side_effect=RuntimeError('unavailable')) if failure == 'schedule' else lambda task: task())
+    if failure == 'socket':
+        monkeypatch.setattr(socketio, 'emit', Mock(side_effect=RuntimeError('unavailable')))
+    assert call('POST', f'/{gid}/members', json={'username': 'alice'}).status_code == 201
+    assert db.is_group_member(gid, 'alice')
 
 
 def test_defaults_auth_limits_and_settings(api):
