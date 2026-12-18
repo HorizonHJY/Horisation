@@ -1,8 +1,8 @@
 {
-  "version": "1.0.56",
-  "display": "1.0.56",
-  "git_sha": "588bbfe",
-  "released_at": "2026-12-17T17:53:06Z",
-  "summary_zh": "修我的上架列表日期：纯日期短路已删除，不带时区的时间统一按 UTC 再转芝加哥日期，跨午夜不再显示错一天。",
-  "summary_en": "Fix My Listings dates: removed the plain-date short-circuit so naive timestamps use the shared UTC parser and show the Chicago day."
+  "version": "1.0.57",
+  "display": "1.0.57",
+  "git_sha": "8af6e78",
+  "released_at": "2026-12-18T02:11:21Z",
+  "summary_zh": "Market 议价：商品新增「可议价」字段；买家可出价（不高于挂牌价 2 倍、72 小时过期），卖家在聊天卡片接受或拒绝；接受即按出价预留并自动拒绝其他待处理报价。",
+  "summary_en": "Market offers: listings gain a negotiable flag; buyers can make an offer (up to 2x list price, 72h expiry) that the seller accepts or declines from a chat card; accepting reserves the listing at that price and declines other pending offers."
 }
