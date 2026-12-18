@@ -27,6 +27,9 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from Backend.Controller.market_db import init_db
 init_db()
 
+from Backend.Controller.moderation_db import init_moderation_db
+init_moderation_db()
+
 from Backend.Controller.travel_db import init_travel_db
 init_travel_db()
 
