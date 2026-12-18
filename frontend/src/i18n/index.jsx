@@ -3,13 +3,12 @@ import { translate, pick, errText } from './dict.js'
 import { makeFmt } from './fmt.js'
 import { getLang, setLangExternal, setDocLang, notifyLang } from './store.js'
 import { api } from '../api.js'
-import { canAccess } from '../features.js'
 
 const LangCtx = createContext(null)
 
 export function LangProvider({ user, updateUser, children }) {
-  // Only horizon can switch; everyone else is pinned to 'en'.
-  const canSwitch = canAccess(user?.role, 'langSwitch')
+  // Language switching is open to everyone, guests included.
+  const canSwitch = true
   const [lang, setLangState] = useState(() => canSwitch ? getLang() : 'en')
 
   // Track previous username to detect login/logout transitions.
@@ -121,9 +120,13 @@ export function LangSwitch({ className = '' }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t('shell.switchLanguage')}
+        title={t('shell.switchLanguage')}
         style={{ padding: '.25rem .5rem', color: 'inherit', textDecoration: 'none', lineHeight: 1 }}
       >
         <i className="fas fa-globe" style={{ fontSize: '1rem' }} aria-hidden="true" />
+        <span style={{ fontSize: '.74rem', marginLeft: '.3rem' }} aria-hidden="true">
+          {lang === 'zh' ? '中文' : 'EN'}
+        </span>
       </button>
       {open && (
         <>
