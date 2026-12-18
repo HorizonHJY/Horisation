@@ -394,13 +394,14 @@ const FOREIGN_CODES = ['GENERIC', 'LOGIN_REQUIRED', 'INVALID_SESSION']
 
 function backendErrorCodes() {
   const codes = new Set(DYNAMIC_CODES)
-  for (const file of ['market_controller.py', 'r2_manager.py', 'poll_controller.py', 'poll_db.py', 'memos_controller.py',
+  for (const file of ['market_controller.py', 'market_db.py', 'r2_manager.py', 'poll_controller.py', 'poll_db.py', 'memos_controller.py',
                       '../Service/recurrence.py']) {
     const src = readFileSync(resolve(BACKEND_DIR, file), 'utf8')
     for (const m of src.matchAll(/_err\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/_bad\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     // recurrence.normalize_repeat hands the code back as (code, None).
     for (const m of src.matchAll(/return\s+'([A-Z][A-Z_]+)',\s*None/g)) codes.add(m[1])
+    for (const m of src.matchAll(/OfferError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/PollError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/_FieldError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/'code':\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])

@@ -136,7 +136,7 @@ class _RouteCase(unittest.TestCase):
         _lift('auth_controller.py', ['login_required', 'login_optional'], self.scope)
         _lift('market_controller.py', ['_err', '_FieldError', '_field_err', '_validate_listing_fields',
                                        '_parse_price', '_parse_wanted_body', '_delete_one',
-                                       '_pause_one', '_unpause_one'] + self.ROUTES, self.scope)
+                                       '_pause_one', '_unpause_one', '_close_listing_offers'] + self.ROUTES, self.scope)
         app = Flask(__name__)
         app.secret_key = 'test-only'
         app.register_blueprint(self.scope['market_bp'])
@@ -155,6 +155,31 @@ class _RouteCase(unittest.TestCase):
         if error_contains:
             self.assertIn(error_contains, body['error'])
         return body
+
+
+class OfferRouteCodesTest(_RouteCase):
+    ROUTES = ['_send_meetup_card', '_send_market_card', '_offer_payload', '_notify_offer_update',
+              '_push_other_party', 'propose_offer', 'respond_offer']
+
+    def setUp(self):
+        super().setUp()
+        self.lid = db.create_listing('seller', 'Desk lamp', '', 12, 'furniture', 'dm')
+        self.as_user('buyer')
+
+    def test_offer_codes_and_interpolation_params_reach_wire(self):
+        url = f'/api/market/listings/{self.lid}/offers'
+        self.assertCoded(self.client.post(url, json={'amount': 10}), 403, 'NOT_NEGOTIABLE')
+        db.update_listing(self.lid, 'seller', negotiable=True)
+        body = self.assertCoded(self.client.post(url, json={'amount': 24.01}), 400, 'OFFER_TOO_HIGH')
+        self.assertEqual(body['params'], {'max': 24})
+        created = self.client.post(url, json={'amount': 10})
+        self.assertEqual(created.status_code, 201, created.get_json())
+        oid = created.get_json()['offer']['id']
+        self.as_user('seller')
+        response = f'/api/market/offers/{oid}/respond'
+        self.assertEqual(self.client.post(response, json={'action': 'decline'}).status_code, 200)
+        body = self.assertCoded(self.client.post(response, json={'action': 'accept'}), 409, 'OFFER_NOT_PENDING')
+        self.assertEqual(body['params'], {'status': 'declined'})
 
 
 class ListingRouteCodesTest(_RouteCase):

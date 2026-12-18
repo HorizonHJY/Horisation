@@ -227,3 +227,5 @@ until the owner says otherwise.
 ## 谁是卧底（2026-11-27）
 - 3 人起，房主开局；每人一张私有词卡，一名卧底拿相近但不同的词。
 - v1 只到发牌与揭晓；投票与淘汰后续再加。
+
+Confirmed 2026-12-17: negotiable listings take price offers; accept reserves for that buyer at that price. Fixed price is the default; Mark sold remains separate.

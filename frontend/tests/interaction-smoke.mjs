@@ -20,10 +20,19 @@
 //
 //   npm run test:interaction
 //   PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/interaction-smoke.mjs [--only tarot,chat,boundary,daily]
+import { mkdirSync } from 'node:fs'
+import path from 'node:path'
+import en from '../src/i18n/en.js'
+import zh from '../src/i18n/zh.js'
+import { mockOffers } from './offer-fixtures.mjs'
 import {
-  DECK, ME, POSITIONS, VIEWPORTS, collectErrors, ensureServer, json, launchBrowser,
+  FRONTEND, DECK, ME, POSITIONS, VIEWPORTS, collectErrors, ensureServer, json, launchBrowser,
   loadPlaywright, mockApi, printTable, quietInit, sleep,
 } from './smoke-lib.mjs'
+
+const SHOTS = path.resolve(FRONTEND, '../Doc/fix-shots/20261217')
+mkdirSync(SHOTS, { recursive: true })
+const DICTS = { en, zh }
 
 const only = (() => {
   const i = process.argv.indexOf('--only')
@@ -73,24 +82,35 @@ const server = await ensureServer()
 const browser = await launchBrowser(chromium)
 const rows = []
 
-async function scenario(name, width, fn) {
+async function scenario(name, width, fn, lang = 'en') {
   if (only && !only.has(name)) return
   const context = await browser.newContext({ viewport: VIEWPORTS[width] })
   await mockApi(context)
   const page = await context.newPage()
+  page.setDefaultTimeout(10_000)
   const errs = collectErrors(page)
-  await quietInit(page)
+  await quietInit(page, lang)
   const problems = []
   const check = (cond, msg) => { if (!cond) problems.push(msg) }
   let detail = ''
   try {
-    detail = (await fn({ page, context, check, errs })) || ''
+    detail = (await fn({ page, context, check, errs, lang, dict: DICTS[lang],
+      shot: name => page.screenshot({ path: path.join(SHOTS, `${name}-${lang}-${width}.png`), fullPage: true }),
+    })) || ''
+    if (name.startsWith('offers-')) {
+      check(errs.pageerrors.length === 0, `pageerror: ${errs.pageerrors[0]?.split('\n')[0]}`)
+      check(errs.consoleErrors.length === 0, `console: ${errs.consoleErrors[0]?.slice(0, 160)}`)
+      check(await page.locator('#root').innerText() !== '', '#root blank')
+    }
   } catch (e) {
     problems.push(`threw: ${String(e.message || e).split('\n')[0].slice(0, 200)}`)
     // A timed-out wait is usually the symptom; the page error is the cause.
     if (errs.pageerrors.length) problems.push(`pageerror: ${errs.pageerrors[0].split('\n')[0].slice(0, 160)}`)
   }
-  rows.push({ scenario: name, width, result: problems.length ? 'FAIL' : 'PASS', detail: problems.join(' | ') || detail })
+  if (name.startsWith('offers-') && problems.length) {
+    await page.screenshot({ path: path.join(SHOTS, `${name}-failure-${lang}-${width}.png`), fullPage: true }).catch(() => {})
+  }
+  rows.push({ scenario: name, width, lang, result: problems.length ? 'FAIL' : 'PASS', detail: problems.join(' | ') || detail })
   await context.close()
 }
 
@@ -172,6 +192,101 @@ const chat = async ({ page, context, check, errs }) => {
   check(errs.pageerrors.length === 0, `pageerror: ${errs.pageerrors[0]?.split('\n')[0]}`)
   check(errs.consoleErrors.length === 0, `console: ${errs.consoleErrors[0]?.slice(0, 160)}`)
   return `sent + echoed, panel ${items} items`
+}
+
+// Offers run in both languages at each viewport, against stateful API fixtures.
+const offersMarket = async ({ page, context, check, dict, shot }) => {
+  const { listing, posts } = await mockOffers(context)
+  await page.goto(server.base + '/market/l/1', { waitUntil: 'networkidle' })
+  const make = page.getByRole('button', { name: dict.market.offer.make, exact: true })
+  await make.waitFor({ timeout: 10_000 })
+  check(await page.getByRole('button', { name: dict.market.card.messageSeller, exact: true }).isVisible(), 'Message seller missing beside Make an offer')
+  await shot('offers-detail-buyer')
+  await make.click()
+  const sheet = page.getByRole('dialog').last()
+  const amount = sheet.locator('input[name="amount"]')
+  await amount.waitFor()
+  const send = sheet.getByRole('button', { name: dict.market.offer.send, exact: true })
+  check(await amount.getAttribute('inputmode') === 'decimal', 'amount lacks decimal keypad hint')
+  await amount.fill(String(listing.price))
+  check(await send.isDisabled(), 'Send enabled at the list price')
+  check(await sheet.locator('.field-error').innerText() === dict.errors.OFFER_EQUALS_PRICE, 'equal-price hint missing or untranslated')
+  for (const invalid of ['0', '-1', '200.01', '80.001']) {
+    await amount.fill(invalid)
+    check(await send.isDisabled(), `Send enabled for invalid amount ${invalid}`)
+  }
+  await amount.fill('80')
+  await sheet.locator('textarea[name="message"]').fill('Can collect tomorrow')
+  check(await send.isEnabled(), 'valid offer cannot be sent')
+  await shot('offers-sheet')
+  await send.click()
+  await page.waitForURL('**/friends*', { timeout: 10_000 })
+  check(posts.length === 1 && posts[0].amount === 80 && posts[0].message === 'Can collect tomorrow', `expected one offer POST: ${JSON.stringify(posts)}`)
+  return 'bounds + hint; one valid POST; lands in chat'
+}
+
+const offersChatSeller = async ({ page, context, check, dict, shot }) => {
+  const { offer, posts } = await mockOffers(context, { owner: true })
+  await page.goto(server.base + '/friends', { waitUntil: 'networkidle' })
+  await page.locator('.fr-conv').filter({ hasText: 'Mia' }).click()
+  const card = page.locator('.offer-card:not(.offer-card--update)').first()
+  await card.waitFor()
+  const accept = card.getByRole('button', { name: dict.market.offer.accept, exact: true })
+  check(await accept.isVisible(), 'seller Accept missing')
+  check(await card.getByRole('button', { name: dict.market.offer.decline, exact: true }).isVisible(), 'seller Decline missing')
+  check(!(await page.locator('.fr-msgs').innerText()).includes('[sys:offer]'), 'raw offer JSON in chat')
+  check(!(await card.innerText()).includes(ME), 'seller username leaked into card')
+  await shot('offers-chat-seller')
+  await accept.click()
+  await page.waitForFunction(() => ![...document.querySelectorAll('.offer-card button')].length)
+  check(posts.length === 1 && posts[0].action === 'accept', `expected one accept POST: ${JSON.stringify(posts)}`)
+  // The server broadcasts its persisted answer card to both participants.
+  await page.evaluate(update => window.__hzFakeSocket.receive('chat_message', update), {
+    id: 503, sender: ME, room_key: [ME, 'mia'].sort().join(':'),
+    content: '[sys:offer_update]' + JSON.stringify({ ...offer, status: 'accepted' }), created_at: new Date().toISOString(),
+  })
+  await page.locator('.offer-card--update').waitFor()
+  check(!(await page.locator('.fr-msgs').innerText()).includes('[sys:offer_update]'), 'raw update JSON in chat')
+  await shot('offers-chat-seller-accepted')
+  return 'Accept / Decline render; accept POST; update folds'
+}
+
+const offersChatBuyer = async ({ page, context, check, dict, shot }) => {
+  await mockOffers(context, { status: 'accepted' })
+  await page.goto(server.base + '/friends', { waitUntil: 'networkidle' })
+  await page.locator('.fr-conv').filter({ hasText: 'Mia' }).click()
+  const card = page.locator('.offer-card:not(.offer-card--update)').first()
+  await card.waitFor()
+  await page.locator('.offer-card--update').waitFor()
+  check(await card.getByRole('button').count() === 0, 'accepted buyer card still actionable')
+  const text = await card.innerText()
+  check(text.includes(dict.friends.card.offerReservedForYou.split('{amount}')[0]), 'buyer reservation confirmation missing')
+  check(!text.includes('[sys:') && !text.includes(ME), 'raw data or username in buyer card')
+  await shot('offers-chat-buyer-accepted')
+  return 'accepted buyer confirmation + folded update'
+}
+
+const offersOwner = async ({ page, context, check, dict, shot }) => {
+  await mockOffers(context, { owner: true })
+  await page.goto(server.base + '/market?tab=create', { waitUntil: 'networkidle' })
+  const fixed = page.getByRole('radio', { name: dict.market.enum.negotiable.no, exact: true })
+  const negotiable = page.getByRole('radio', { name: dict.market.enum.negotiable.yes, exact: true })
+  await fixed.waitFor()
+  check(await fixed.isChecked(), 'new listings do not default to Fixed price')
+  await negotiable.check()
+  check(await negotiable.isChecked() && !(await fixed.isChecked()), 'price-mode radios not exclusive')
+  await shot('offers-create-price-mode')
+  await page.goto(server.base + '/market?tab=mylistings', { waitUntil: 'networkidle' })
+  const badge = page.locator('.market-card__meta button.badge-pill--warn').first()
+  await badge.waitFor()
+  check((await badge.innerText()).includes('1'), 'owner pending-offer count missing')
+  await shot('offers-my-listings-badge')
+  await badge.click()
+  const dialog = page.getByRole('dialog').last()
+  await dialog.getByRole('button', { name: dict.market.offer.accept, exact: true }).waitFor()
+  check(await dialog.getByText('Mia', { exact: true }).count() > 0, 'owner strip lacks buyer display name')
+  await shot('offers-detail-owner')
+  return 'create radio default/toggle; My Listings badge opens seller offer strip'
 }
 
 const boundary = async ({ page, context, check, errs }) => {
@@ -283,13 +398,19 @@ try {
     await scenario('chat', width, chat)
     await scenario('boundary', width, boundary)
     await scenario('daily', width, daily)
+    for (const lang of ['en', 'zh']) {
+      await scenario('offers-market', width, offersMarket, lang)
+      await scenario('offers-chat-seller', width, offersChatSeller, lang)
+      await scenario('offers-chat-buyer', width, offersChatBuyer, lang)
+      await scenario('offers-owner', width, offersOwner, lang)
+    }
   }
 } finally {
   await browser.close()
   await server.stop()
 }
 
-printTable(rows, ['scenario', 'width', 'result', 'detail'])
+printTable(rows, ['scenario', 'width', 'lang', 'result', 'detail'])
 const failed = rows.filter(r => r.result === 'FAIL')
 console.log(`\n${rows.length - failed.length}/${rows.length} passed`)
 process.exit(failed.length ? 1 : 0)

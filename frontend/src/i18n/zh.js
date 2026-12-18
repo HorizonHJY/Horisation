@@ -442,7 +442,13 @@ const zh = {
       "stillAvailableMsg": "还在！",
       "stillAvailable": "还在 ✅",
       "reserving": "预留中…",
-      "reserveForThem": "为 TA 预留 🔒"
+      "reserveForThem": "为 TA 预留 🔒",
+      "offer": "出价 · {amount}",
+      "offerUpdate": "出价 {amount} · {status}",
+      "offerReservedForYou": "已按 {amount} 为你预留",
+      "offerYouAccepted": "你已接受 {amount} 的出价",
+      "offerExpiresAt": "{time} 过期",
+      "offerActionFailed": "无法更新出价。"
     },
     "meetupCard": {
       "respondFailed": "无法回应见面邀请。",
@@ -508,7 +514,8 @@ const zh = {
       "contactRequest": "📇 联系方式请求",
       "contactDeclined": "📇 联系方式请求已拒绝",
       "interested": "🛒 感兴趣：{title}",
-      "photo": "📷 照片"
+      "photo": "📷 照片",
+      "offer": "出价：{amount} · {title}"
     },
     "pageTitle": "好友",
     "unfriend": {
@@ -1216,6 +1223,10 @@ const zh = {
         "asDescribed": "描述相符",
         "friendly": "态度好",
         "wellPacked": "包装仔细"
+      },
+      "negotiable": {
+        "yes": "可议价",
+        "no": "不议价"
       }
     },
     "rail": {
@@ -1301,7 +1312,9 @@ const zh = {
       "savingLabel": "正在保存商品…",
       "saveChanges": "保存修改",
       "updated": "商品已更新。",
-      "saveFailed": "无法保存修改。"
+      "saveFailed": "无法保存修改。",
+      "priceMode": "价格方式",
+      "priceModeHint": "买家可以出价，由你接受或拒绝。"
     },
     "mine": {
       "selectListings": "选择商品",
@@ -1486,7 +1499,8 @@ const zh = {
       "open": "打开商品：{title}{status}",
       "sellerListings": "查看 {name} 的商品",
       "views": "{n} 次浏览",
-      "reviews": "{n} 条评价"
+      "reviews": "{n} 条评价",
+      "reservedForYouAt": "已为你预留 · {amount}"
     },
     "detail": {
       "backToMarket": "返回集市",
@@ -1591,6 +1605,46 @@ const zh = {
       "postListing": "发布商品",
       "mine": "你还没有发布商品。",
       "browse": "暂时没有在售商品。"
+    },
+    "offer": {
+      "make": "出个价",
+      "pending": "出价待回复 · {amount}",
+      "pendingStatus": "待回复",
+      "sheetTitle": "出个价",
+      "amount": "你的出价",
+      "message": "留言",
+      "messageCount": "{n} / 200 字",
+      "listPrice": "标价 {amount}",
+      "delta": "比标价低 {pct}%",
+      "deltaBelow": "比标价低 {pct}%",
+      "deltaAbove": "比标价高 {pct}%",
+      "send": "发送出价",
+      "sent": "出价已发送。",
+      "withdraw": "撤回",
+      "withdrawn": "已撤回",
+      "accept": "接受",
+      "decline": "拒绝",
+      "accepted": "已接受",
+      "declined": "已拒绝",
+      "expired": "已过期",
+      "superseded": "已被新出价替代",
+      "expiresIn": "{time}过期",
+      "count_one": "{n} 个出价",
+      "count_other": "{n} 个出价",
+      "highest": "最高 {amount}",
+      "yoursTitle": "你的出价",
+      "closedReason": {
+        "other_accepted": "卖家已接受另一个出价。",
+        "listing_fixed": "商品已改为不议价。",
+        "listing_unavailable": "商品已不可交易。",
+        "seller": "卖家拒绝了这个出价。"
+      },
+      "switchTitle": "更换预留买家？",
+      "switchBody": "商品目前为 {name} 预留。接受此出价后，将改为为这位买家预留。",
+      "switchConfirm": "接受并更换",
+      "heldFor": "目前为 {name} 预留",
+      "actionFailed": "无法更新出价。",
+      "loadFailed": "无法加载出价。"
     }
   },
   "readingChat": {
@@ -2050,7 +2104,20 @@ const zh = {
     "OPTIONS_COUNT": "需要恰好 3 个选项。",
     "OPTION_REQUIRED": "每个选项都要有内容。",
     "OPTION_TOO_LONG": "选项最多 120 个字符。",
-    "OPTIONS_DUPLICATE": "选项之间不能重复。"
+    "OPTIONS_DUPLICATE": "选项之间不能重复。",
+    "NOT_NEGOTIABLE": "此商品不议价。",
+    "OFFER_AMOUNT_INVALID": "请输入大于零的价格。",
+    "OFFER_AMOUNT_PRECISION": "价格最多保留两位小数。",
+    "OFFER_EQUALS_PRICE": "这就是标价，直接联系卖家即可。",
+    "OFFER_TOO_HIGH": "出价不能超过 {max}。",
+    "OFFER_MESSAGE_TOO_LONG": "留言不能超过 200 个字符。",
+    "OFFER_NOT_PENDING": "此出价已不再等待回复，状态已刷新。",
+    "OFFER_EXPIRED": "此出价已过期。",
+    "OFFER_SELLER_ONLY": "只有卖家可以回复此出价。",
+    "OFFER_NOT_PARTICIPANT": "你不是此出价的参与者。",
+    "OFFER_RATE_LIMITED": "每件商品每天最多出价 5 次，请稍后再试。",
+    "INVALID_ACTION": "请选择接受或拒绝。",
+    "OFFER_NOT_FOUND": "未找到此出价。"
   },
   "polls": {
     "anonymous": "匿名投票",

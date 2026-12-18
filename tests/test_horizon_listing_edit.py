@@ -79,7 +79,7 @@ class HorizonListingEditTest(unittest.TestCase):
                           market_bp=Blueprint('test_market', __name__, url_prefix='/api/market'))
         _lift('auth_controller.py', ['login_required'], self.scope)
         _lift('market_controller.py', ['_err', '_FieldError', '_field_err', '_validate_listing_fields',
-                                       'update_listing', 'add_listing_images', 'delete_listing_image'],
+                                       '_close_listing_offers', 'update_listing', 'add_listing_images', 'delete_listing_image'],
               self.scope)
         app = Flask(__name__)
         app.secret_key = 'test-only'
@@ -117,6 +117,19 @@ class HorizonListingEditTest(unittest.TestCase):
         self.as_user('seller')
         self.assertEqual(self.put(category='furniture').status_code, 200)
         self.assertEqual(self.row()['category'], 'furniture')
+
+    def test_owner_and_horizon_can_round_trip_negotiable(self):
+        self.assertIs(self.row()['negotiable'], False)
+        for who in ('seller', 'boss'):
+            with self.subTest(who=who):
+                self.as_user(who)
+                for negotiable in (True, False):
+                    resp = self.put(negotiable=negotiable)
+                    self.assertEqual(resp.status_code, 200, resp.get_json())
+                    self.assertIs(resp.get_json()['listing']['negotiable'], negotiable)
+                    self.assertIs(self.row()['negotiable'], negotiable)
+                    self.assertEqual(self.row()['seller_username'], 'seller')
+                    self.assertEqual(self.row()['view_count'], 7)
 
     def test_everyone_else_is_refused_and_nothing_changes(self):
         for who in ('mod', 'vipper', 'other'):

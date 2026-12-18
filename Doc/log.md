@@ -1,3 +1,11 @@
+## 2026-12-17 — Market offers（本地实现，未推送／部署）
+
+- **范围**：默认固定价、可选议价；72 小时报价、金额校验与 5 次/24h 限额；原子接受并预留、竞争报价关闭；聊天卡片／推送、卖家报价条与计数、买家 Browse 报价追踪；中英文同步。接受不等于售出。
+- **验证**：后端 592 passed + 140 subtests；前端 152/152、i18n shadow clean；生产构建通过；完整路由 68/68（0 skip，零页面／控制台错误）、完整交互 24/24。中英 × 390/1440 截图及合成数据库审计见 `Doc/fix-shots/20261217/`，完整记录见 `Doc/market-offers-verification.md`。
+- **评审**：Fable 5.1 专项数据库审查 PASS WITH P2；独立可见代码复审 PASS（run `1a05af09-c918-475a-8ab1-fe99ce03811b`）。初审 P1「第三方可读协商价」已在详情／个人主页共享脱敏函数修复并覆盖访客／陌生人回归；一并修正卡片第三方用户名、预留显示名、管理员关闭报价的发件人及推送金额精度。
+- **保留 P2**：读时过期清理竞争 SQLite 写锁、预留价格／显示名逐行查询、冗余前缀索引、计划内未用 helper／翻译键与旧卡片 wrapper、原有 390 宽卖家操作栏重叠；详见验证报告。不扩大本次实现范围。
+- **交付边界**：分支 `feat/market-offers`，基于 `1aadfea`，本条与功能同一提交（`feat(market): let buyers negotiate without changing the list price`）。仅 commit，不 push／部署。1.0.57 为候选元数据，SHA／日期仍继承旧 release；iPhone PWA 数字键盘与 Send 位置待 Horizon 真机确认。部署前需 SQLite backup API 一致性备份，前后端一起发布，并重新盖实际部署 SHA／日期戳。
+
 ## 2026-12-17 — UTC 纯日期 P1 复核与回归补充（本地，未部署）
 
 - **版本核对**：收到「YYYY-MM-DD 在 Chicago 显示前一天」的 P1 后核对 `85bb9d4`：`fmt.js` 已有 `DATE_ONLY` 分支，将纯日期解析为 UTC 中午；六个日期时间 formatter 均调用 `parseTs`，无绕过路径。该描述不适用于当前分支，不重复修改已正确的运行时代码。
