@@ -69,6 +69,10 @@ class User(Base):
     # (Backend/Service/activity.py). Admin-only: it is deliberately left out
     # of _user_to_dict so no profile, list or self payload can carry it.
     last_seen_at    = Column(DateTime, nullable=True)
+    deleted_at      = Column(DateTime, nullable=True)
+    terms_accepted_at = Column(DateTime, nullable=True)
+    ai_consent_at   = Column(DateTime, nullable=True)
+    suspended_until = Column(DateTime, nullable=True)
 
 
 # Values the Account tab offers; '' means the person has not picked one.
@@ -495,6 +499,12 @@ def _migrate_columns():
 
         # Activity: when the person last made an authenticated request.
         "ALTER TABLE user ADD COLUMN last_seen_at DATETIME",
+
+        # iOS Phase 1: tombstone, legal consent, and moderation state.
+        "ALTER TABLE user ADD COLUMN deleted_at DATETIME",
+        "ALTER TABLE user ADD COLUMN terms_accepted_at DATETIME",
+        "ALTER TABLE user ADD COLUMN ai_consent_at DATETIME",
+        "ALTER TABLE user ADD COLUMN suspended_until DATETIME",
     ]
     with Session() as s:
         for stmt in stmts:
