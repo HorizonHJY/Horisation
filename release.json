@@ -1,8 +1,8 @@
 {
-  "version": "1.0.57",
-  "display": "1.0.57",
-  "git_sha": "8af6e78",
-  "released_at": "2026-12-18T02:11:21Z",
-  "summary_zh": "Market 议价：商品新增「可议价」字段；买家可出价（不高于挂牌价 2 倍、72 小时过期），卖家在聊天卡片接受或拒绝；接受即按出价预留并自动拒绝其他待处理报价。",
-  "summary_en": "Market offers: listings gain a negotiable flag; buyers can make an offer (up to 2x list price, 72h expiry) that the seller accepts or declines from a chat card; accepting reserves the listing at that price and declines other pending offers."
+  "version": "1.0.58",
+  "display": "1.0.58",
+  "git_sha": "3aa39a7",
+  "released_at": "2026-12-18T13:56:53Z",
+  "summary_zh": "语言切换放开给所有用户，地球图标旁显示中文/EN；可议价商品在浏览卡片上直接有「出价」按钮，并显示待处理出价。",
+  "summary_en": "Language switching is now available to everyone with a 中文/EN label next to the globe; negotiable listings get a Make offer button on the Browse card, showing any pending offer."
 }
