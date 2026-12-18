@@ -85,6 +85,8 @@ def _validate_listing_fields(data, *, partial=False):
         # Status changes must go through the dedicated transition endpoints.
         if partial or data['status'] != 'active':
             raise _FieldError('STATUS_VIA_ACTION', 'Use the listing status action to change status.')
+    if 'negotiable' in data:
+        fields['negotiable'] = bool(data['negotiable'])
     return fields
 
 
@@ -255,6 +257,7 @@ def create_listing():
         delivery_available=delivery_available,
         delivery_fee=delivery_fee,
         condition=condition,
+        negotiable=request.form.get('negotiable') in _truthy,
     )
     xp_db.award(seller, 'listing', listing_id)
 
@@ -389,7 +392,9 @@ def _redact_reserved_for(listing, me):
     buyer. Everyone else keeps the reserved status but not the name."""
     if listing and listing.get('reserved_for') and me not in (listing['seller_username'],
                                                              listing['reserved_for']):
-        listing = {**listing, 'reserved_for': None}
+        listing = {**listing, 'reserved_for': None, 'agreed_price': None}
+    elif listing and listing.get('reserved_for'):
+        listing = {**listing, 'reserved_for_display': market_db.db_display_name(listing['reserved_for'])}
     return listing
 
 
@@ -464,6 +469,8 @@ def update_listing(listing_id):
         return _err('LISTING_NOT_FOUND', 'Listing not found or permission denied.', 404)
 
     listing = market_db.get_listing(listing_id)
+    if fields.get('negotiable') is False:
+        _close_listing_offers(listing_id, seller, 'listing_fixed', listing)
     return jsonify({'ok': True, 'listing': listing})
 
 
@@ -545,9 +552,11 @@ def _delete_one(listing_id: str, me: str, allow_any: bool = False):
     """Delete one listing and its R2 images. Returns (ok, error, http_status, code).
     Shared by the single DELETE route and the bulk endpoint so the ownership
     rule lives in one place."""
+    listing = market_db.get_listing(listing_id)
     r2_keys = market_db.delete_listing(listing_id, me, allow_any=allow_any)
     if r2_keys is None:
         return False, 'Listing not found or permission denied.', 404, 'LISTING_NOT_FOUND'
+    _close_listing_offers(listing_id, me, 'listing_unavailable', listing)
     # Remove images from R2 (best-effort)
     for key in r2_keys:
         r2_manager.delete_image(key)
@@ -575,6 +584,7 @@ def mark_sold(listing_id):
     if not ok:
         return _err('SOLD_NOT_ALLOWED', 'Only active or reserved listings can be marked sold.')
 
+    _close_listing_offers(listing_id, seller, 'listing_unavailable', before)
     body = request.get_json(silent=True) or {}
     if 'buyer' in body:
         buyer = (body.get('buyer') or '').strip() or None
@@ -700,6 +710,7 @@ def _pause_one(listing_id: str, seller: str):
         return None, 'Only active listings can be paused.', 400, 'PAUSE_NOT_ALLOWED'
     if not market_db.pause_listing(listing_id, seller):
         return None, 'Could not pause the listing.', 400, 'PAUSE_FAILED'
+    _close_listing_offers(listing_id, seller, 'listing_unavailable', listing)
     return market_db.get_listing(listing_id), None, 200, None
 
 
@@ -967,7 +978,7 @@ def send_interest_route(listing_id):
     from Backend.Controller.friends_socket import _schedule_push
     if not online_registry.is_online(listing['seller_username']):
         _schedule_push(listing['seller_username'], {
-            'title': f'{me} is interested',
+            'title': f"{market_db.db_display_name(me) or 'Someone'} is interested",
             'body':  listing.get('title') or 'New message about your listing',
             'url':   f"/market/listings/{listing['id']}",
             'tag':   f"market-interest-{listing['id']}",
@@ -1035,7 +1046,7 @@ def reserve_listing_route(listing_id):
         from Backend.Controller.friends_socket import _schedule_push
         if not online_registry.is_online(buyer):
             _schedule_push(buyer, {
-                'title': f'{me} reserved "{listing["title"]}" for you',
+                'title': f"{market_db.db_display_name(me) or 'Someone'} reserved \"{listing['title']}\" for you",
                 'body':  'Open the chat to arrange pickup or delivery.',
                 'url':   f'/friends?with={me}',
                 'tag':   f"market-reserved-{listing['id']}",
@@ -1786,3 +1797,114 @@ def delete_meetup_history():
             or not all(isinstance(mid, str) and mid.strip() for mid in ids)):
         return _err('MEETUP_IDS_INVALID', 'ids must be a non-empty list of at most 200 strings.', max=200)
     return jsonify(market_db.delete_history_meetups(ids, request.current_user['username']))
+
+
+# ── Price offers ─────────────────────────────────────────────────────────────
+def _send_market_card(kind, sender, seller, buyer, payload):
+    # Keep the meetup name for the existing AST test harness for one release.
+    return _send_meetup_card(kind, sender, seller, buyer, payload)
+
+
+def _offer_payload(offer, listing=None):
+    listing = listing or market_db.get_listing(offer['listing_id']) or {}
+    return {**offer, 'offer_id': offer['id'], 'title': listing.get('title') or '',
+            'listing_status': listing.get('status') or 'removed',
+            'seller_display': market_db.db_display_name(offer['seller']),
+            'buyer_display': market_db.db_display_name(offer['buyer'])}
+
+
+def _notify_offer_update(offer, actor, listing=None):
+    payload = _offer_payload(offer, listing)
+    msg = _send_market_card('offer_update', actor, offer['seller'], offer['buyer'], payload)
+    name = market_db.db_display_name(actor) or 'Someone'
+    status = offer['status']
+    if status == 'superseded':
+        return msg
+    if status == 'withdrawn':
+        other, title, tag = offer['seller'], f'{name} withdrew their offer', f"offer-withdraw-{offer['id']}"
+    elif offer.get('decline_reason') in ('listing_fixed', 'listing_unavailable', 'other_accepted'):
+        other, title, tag = offer['buyer'], f"Your offer on {payload['title']} is closed", f"offer-respond-{offer['id']}"
+    else:
+        other, title, tag = offer['buyer'], f'{name} {status} your offer', f"offer-respond-{offer['id']}"
+    # System closures still open the seller's conversation even for admin edits.
+    sender = offer['buyer'] if status == 'withdrawn' else offer['seller']
+    _push_other_party(sender, other, title, f"{payload['title']} · {offer['amount']:.2f}", tag)
+    return msg
+
+
+def _close_listing_offers(listing_id, actor, reason, listing=None):
+    for offer in market_db.decline_pending_offers(listing_id, reason):
+        _notify_offer_update(offer, offer['seller'], listing)
+
+
+@market_bp.route('/listings/<listing_id>/offers', methods=['POST'])
+@login_required
+def propose_offer(listing_id):
+    me = request.current_user['username']
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return _err('OFFER_AMOUNT_INVALID', 'Enter a positive amount.')
+    try:
+        offer = market_db.create_offer(listing_id, None, me, data.get('amount'), data.get('message'))
+    except market_db.OfferError as exc:
+        return _err(exc.code, str(exc), exc.http_status, **exc.params)
+    superseded = offer.pop('superseded', [])
+    for old in superseded:
+        _notify_offer_update(old, me)
+    payload = _offer_payload(offer)
+    msg = _send_market_card('offer', me, offer['seller'], me, payload)
+    name = market_db.db_display_name(me) or 'Someone'
+    _push_other_party(me, offer['seller'], f"{name} offered {offer['amount']:.2f}", payload['title'], f"offer-{offer['id']}")
+    return jsonify({'ok': True, 'offer': offer, 'message': msg}), 201
+
+
+@market_bp.route('/offers/<offer_id>/respond', methods=['POST'])
+@login_required
+def respond_offer(offer_id):
+    me = request.current_user['username']
+    data = request.get_json(silent=True) or {}
+    action = data.get('action') if isinstance(data, dict) else None
+    if action not in ('accept', 'decline'):
+        return _err('INVALID_ACTION', 'Action must be accept or decline.')
+    try:
+        if action == 'accept':
+            offer, listing, declined = market_db.accept_offer(offer_id, me)
+        else:
+            offer = market_db.set_offer_status(offer_id, 'declined', 'seller', actor=me)
+            listing, declined = market_db.get_listing(offer['listing_id']), []
+    except market_db.OfferError as exc:
+        return _err(exc.code, str(exc), exc.http_status, **exc.params)
+    _notify_offer_update(offer, me, listing)
+    for other in declined:
+        _notify_offer_update(other, me, listing)
+    return jsonify({'ok': True, 'offer': offer, 'listing': listing, 'declined': [o['id'] for o in declined]})
+
+
+@market_bp.route('/offers/<offer_id>/withdraw', methods=['POST'])
+@login_required
+def withdraw_offer(offer_id):
+    me = request.current_user['username']
+    try:
+        offer = market_db.set_offer_status(offer_id, 'withdrawn', actor=me)
+    except market_db.OfferError as exc:
+        return _err(exc.code, str(exc), exc.http_status, **exc.params)
+    _notify_offer_update(offer, me)
+    return jsonify({'ok': True, 'offer': offer})
+
+
+@market_bp.route('/offers/mine', methods=['GET'])
+@login_required
+def my_offers():
+    return jsonify({'ok': True, 'offers': market_db.get_offers_for_user(
+        request.current_user['username'], request.args.get('role', 'all'))})
+
+
+@market_bp.route('/listings/<listing_id>/offers', methods=['GET'])
+@login_required
+def listing_offers(listing_id):
+    listing = market_db.get_listing(listing_id)
+    if not listing:
+        return _err('LISTING_NOT_FOUND', 'Listing not found.', 404)
+    if listing['seller_username'] != request.current_user['username']:
+        return _err('SELLER_ONLY', 'Only the seller can view these offers.', 403)
+    return jsonify({'ok': True, 'offers': market_db.get_offers_for_listing(listing_id)})

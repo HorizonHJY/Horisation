@@ -10,6 +10,9 @@ import { saveImage, isStandalone } from '../utils/saveImage'
 import MarketWanted from './MarketWanted'
 import MarketMeetups from './MarketMeetups'
 import ReviewComposer from '../components/ReviewComposer'
+import OfferSheet from '../components/OfferSheet'
+import { groupOffers } from '../lib/offers'
+import { parseTs } from '../i18n/fmt'
 import FilterSheet, { FilterTrigger, FilterChips } from '../components/FilterSheet'
 import ModuleShell, { useToast, SearchBox } from '../components/ModuleShell'
 import { useI18n, usePageTitle, errText } from '../i18n'
@@ -27,10 +30,12 @@ import { fromParams, toParams, countActive } from '../lib/filterState'
 
 // Badge copy for a reserved listing. The API only sends `reserved_for` to
 // the seller and to that buyer, so anyone else just sees "Reserved".
-function reservedLabel(t, listing, currentUser) {
+function reservedLabel(t, listing, currentUser, fmt) {
   const who = listing?.reserved_for
   if (!who) return enumLabel(t, 'status', 'reserved')
-  if (who === currentUser) return t('market.card.reservedForYou')
+  if (who === currentUser) return Number.isFinite(listing.agreed_price)
+    ? t('market.card.reservedForYouAt', { amount: fmt.money(listing.agreed_price) })
+    : t('market.card.reservedForYou')
   // Never render the buyer's account name; use the neutral reserved label.
   return enumLabel(t, 'status', 'reserved')
 }
@@ -38,9 +43,29 @@ function reservedLabel(t, listing, currentUser) {
 const EMPTY_FORM = {
   title: '', description: '', price: '', original_price: '',
   category: 'clothing',
-  condition: 'new',
+  condition: 'new', negotiable: false,
   pickup_available: true, delivery_available: false,
   delivery_fee: '',
+}
+
+function PriceModeControl({ value, onChange }) {
+  const { t } = useI18n()
+  const id = useId()
+  return (
+    <fieldset className="mt-3 mb-3">
+      <legend className="form-label fw-medium">{t('market.form.priceMode')}</legend>
+      <div className="d-flex gap-3 flex-wrap">
+        {[false, true].map(flag => (
+          <div className="form-check mb-0 py-2 ps-4 pe-3 border rounded" key={String(flag)}>
+            <input type="radio" className="form-check-input" id={`${id}-${flag}`} name={`negotiable-${id}`}
+              value={String(flag)} checked={value === flag} onChange={() => onChange(flag)} />
+            <label className="form-check-label" htmlFor={`${id}-${flag}`}>{enumLabel(t, 'negotiable', flag ? 'yes' : 'no')}</label>
+          </div>
+        ))}
+      </div>
+      <p className="small mb-0 mt-1" style={{ color: 'var(--text-secondary)' }}>{t('market.form.priceModeHint')}</p>
+    </fieldset>
+  )
 }
 
 // ── Price Display ────────────────────────────────────────────────────────────
@@ -209,6 +234,7 @@ function EditModal({ listing, onClose, onSave, onAddImages, onRemoveImage, categ
     original_price: listing.original_price != null ? String(listing.original_price) : '',
     category:       listing.category,
     condition:      listing.condition || 'new',
+    negotiable:     Boolean(listing.negotiable),
     pickup_available: typeof listing.pickup_available === 'boolean'
       ? listing.pickup_available
       : ['pickup', 'both'].includes(listing.delivery_type),
@@ -237,6 +263,7 @@ function EditModal({ listing, onClose, onSave, onAddImages, onRemoveImage, categ
       original_price: form.original_price !== '' ? Number(form.original_price) : '',
       category:       form.category,
       condition:      form.condition,
+      negotiable:     form.negotiable,
       pickup_available:   form.pickup_available,
       delivery_available: form.delivery_available,
       delivery_fee:   form.delivery_fee !== '' ? Number(form.delivery_fee) : null,
@@ -298,6 +325,7 @@ function EditModal({ listing, onClose, onSave, onAddImages, onRemoveImage, categ
                 ))}
               </select>
             </div>
+            <PriceModeControl value={form.negotiable} onChange={negotiable => setForm(f => ({ ...f, negotiable }))} />
             <fieldset className="mt-3">
               <legend className="form-label fw-medium">{t('market.form.deliveryOptions')}</legend>
               <div className="d-flex gap-3 flex-wrap">
@@ -620,11 +648,20 @@ function ListingCard({
             {enumLabel(t, 'condition', listing.condition)}
           </span>
         )}
+        {listing.negotiable && (
+          <span className="badge-pill badge-pill--info"><i className="fas fa-comments-dollar" aria-hidden="true" />{enumLabel(t, 'negotiable', 'yes')}</span>
+        )}
+        {isMine && listing.pending_offer_count > 0 && (
+          <button type="button" className="badge-pill badge-pill--warn"
+            onClick={selectable ? () => onToggleSelect?.(listing) : onDetail}>
+            {t('market.offer.count', { count: listing.pending_offer_count, n: fmt.number(listing.pending_offer_count) })}
+          </button>
+        )}
         {isSold && <span className="market-card__sold-badge">{enumLabel(t, 'status', 'sold')}</span>}
         {isPaused && <span className="market-card__paused-badge">{enumLabel(t, 'status', 'paused')}</span>}
         {isReserved && !isSold && (
           <span className="badge-pill badge-pill--warn">
-            {reservedLabel(t, listing, currentUser)}
+            {reservedLabel(t, listing, currentUser, fmt)}
           </span>
         )}
         {listing.view_count > 0 && (
@@ -770,7 +807,7 @@ function ListingCard({
         <div className="market-card__action">
           {isReserved && (
             <span className="badge-pill badge-pill--warn badge-pill--block">
-              {reservedLabel(t, listing, currentUser)}
+              {reservedLabel(t, listing, currentUser, fmt)}
             </span>
           )}
           <button
@@ -789,11 +826,99 @@ function ListingCard({
   )
 }
 
+function SellerOfferStrip({ listing, now, onResponded, showToast }) {
+  const { t, fmt } = useI18n()
+  const [offers, setOffers] = useState([])
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(null)
+  const busyRef = useRef(false)
+  const [confirmOffer, setConfirmOffer] = useState(null)
+  const [reload, setReload] = useState(0)
+  const pending = groupOffers(offers, now).pending
+  const heldFor = listing.reserved_for_display
+    || offers.find(o => o.buyer === listing.reserved_for)?.other_display
+    || t('common.member')
+
+  useEffect(() => {
+    let cancelled = false
+    setError('')
+    api.get(`/api/market/listings/${listing.id}/offers`).then(d => {
+      if (cancelled) return
+      if (d.ok) setOffers(d.offers || [])
+      else setError(errText(d, t, 'market.offer.loadFailed'))
+    })
+    return () => { cancelled = true }
+  }, [listing.id, listing.status, listing.negotiable, reload, t])
+
+  async function respond(offer, action) {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(offer.id)
+    const d = await api.post(`/api/market/offers/${offer.id}/respond`, { action })
+    busyRef.current = false
+    setBusy(null)
+    setConfirmOffer(null)
+    setReload(n => n + 1)
+    if (d.ok) showToast(t(action === 'accept' ? 'market.offer.accepted' : 'market.offer.declined'))
+    else showToast(errText(d, t, 'market.offer.actionFailed'), 'danger')
+    if (d.ok) setOffers(rows => rows.map(row => row.id === offer.id
+      ? { ...row, status: action === 'accept' ? 'accepted' : 'declined' }
+      : action === 'accept' && row.status === 'pending' ? { ...row, status: 'declined' } : row))
+    onResponded(d.ok ? { ...listing, ...d.listing, pending_offer_count: action === 'accept' ? 0 : Math.max(0, pending.length - 1) } : null)
+  }
+
+  if (!pending.length && !error) return null
+  return (
+    <section className="mt-3" aria-label={t('market.offer.count', { count: pending.length, n: fmt.number(pending.length) })}>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      {pending.length > 0 && <>
+        <p className="small fw-semibold mb-2">
+          {t('market.offer.count', { count: pending.length, n: fmt.number(pending.length) })}
+          {' · '}{t('market.offer.highest', { amount: fmt.money(Math.max(...pending.map(o => o.amount))) })}
+        </p>
+        {listing.status === 'reserved' && <p className="small mb-2" style={{ color: 'var(--text-secondary)' }}>{t('market.offer.heldFor', { name: heldFor })}</p>}
+        <ul className="meetup-agenda__list">
+          {pending.map(offer => (
+            <li className="meetup-row" key={offer.id}>
+              <div className="meetup-row__main">
+                <div className="meetup-row__when">
+                  <SellerAvatar displayName={offer.other_display || t('common.member')} avatarUrl={offer.other_avatar} size={26} />
+                  <span>{offer.other_display || t('common.member')}</span>
+                  <strong className="tnum">{fmt.money(offer.amount)}</strong>
+                </div>
+                <div className="meetup-row__what">
+                  <span>{fmt.relative(parseTs(offer.created_at).getTime() - now)}</span>
+                  {offer.message && <span className="meetup-row__note" style={{ overflowWrap: 'anywhere' }}>{offer.message}</span>}
+                </div>
+              </div>
+              <div className="meetup-row__actions">
+                <button type="button" className="btn btn-outline-primary btn-sm" disabled={busy !== null}
+                  onClick={() => listing.status === 'reserved' && listing.reserved_for !== offer.buyer ? setConfirmOffer(offer) : respond(offer, 'accept')}>
+                  {t('market.offer.accept')}
+                </button>
+                <button type="button" className="btn btn-outline-secondary btn-sm" disabled={busy !== null} onClick={() => respond(offer, 'decline')}>
+                  {t('market.offer.decline')}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </>}
+      {confirmOffer && (
+        <ConfirmDialog title={t('market.offer.switchTitle')} itemName={listing.title}
+          message={t('market.offer.switchBody', { name: heldFor })} confirmLabel={t('market.offer.switchConfirm')}
+          destructive={false} busy={busy !== null} onConfirm={() => respond(confirmOffer, 'accept')}
+          onClose={() => setConfirmOffer(null)} />
+      )}
+    </section>
+  )
+}
+
 // ── Listing Detail Modal ──────────────────────────────────────────────────────
 function ListingDetailModal({
   listing, currentUser, categoryLabel, shareUrl, clickedListings, dateOnly = false, isHorizon = false,
   onClose, onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onCopyLink,
-  onReserve, onUnreserve, onPause, onUnpause, showToast,
+  onReserve, onUnreserve, onPause, onUnpause, showToast, pendingOffer, offerNow, onMakeOffer, onOfferChat, onOfferResponded,
 }) {
   const { t, fmt } = useI18n()
   const [imgIndex, setImgIndex] = useState(0)
@@ -993,10 +1118,18 @@ function ListingDetailModal({
                 {isSold && <span className="market-card__sold-badge">{enumLabel(t, 'status', 'sold')}</span>}
                 {isPaused && <span className="market-card__paused-badge">{enumLabel(t, 'status', 'paused')}</span>}
                 {isReserved && !isSold && (
-                  <span className="badge-pill badge-pill--warn">{reservedLabel(t, listing, currentUser)}</span>
+                  <span className="badge-pill badge-pill--warn">{reservedLabel(t, listing, currentUser, fmt)}</span>
                 )}
               </div>
-              {!isSold && <PriceDisplay listing={listing} large />}
+              {!isSold && (
+                <div className="d-flex flex-column align-items-end gap-1">
+                  <PriceDisplay listing={listing} large />
+                  <span className={listing.negotiable ? 'badge-pill badge-pill--info' : 'small'} style={{ color: listing.negotiable ? undefined : 'var(--text-secondary)' }}>
+                    {listing.negotiable && <i className="fas fa-comments-dollar" aria-hidden="true" />}
+                    {enumLabel(t, 'negotiable', listing.negotiable ? 'yes' : 'no')}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div style={{ marginBottom: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -1059,6 +1192,9 @@ function ListingDetailModal({
               </span>
               <i className="fas fa-chevron-right ms-auto" aria-hidden="true" style={{ fontSize: '.75rem', color: 'var(--text-muted)' }} />
             </button>
+            {isMine && listing.negotiable && ['active', 'reserved'].includes(listing.status) && (
+              <SellerOfferStrip listing={listing} now={offerNow} onResponded={onOfferResponded} showToast={showToast} />
+            )}
           </div>
 
           <div className="modal-footer" style={{ gap: 8 }}>
@@ -1138,17 +1274,24 @@ function ListingDetailModal({
                 </button>
               </div>
             ) : !isSold ? (
-              <div style={{ display: 'flex', gap: 8, flex: 1, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 8, flex: '1 1 260px', flexWrap: 'wrap' }}>
                 {isReserved && (
                   <span className="badge-pill badge-pill--warn" style={{ flex: 1, justifyContent: 'center' }}>
-                    {reservedLabel(t, listing, currentUser)}
+                    {reservedLabel(t, listing, currentUser, fmt)}
                   </span>
                 )}
-                <button className="market-card__btn market-card__btn--reach" style={{ flex: 1 }}
+                <button className="market-card__btn market-card__btn--reach" style={{ flex: '1 1 130px' }}
                   onClick={() => onReachOut(listing)}>
                   <i className="fas fa-comment-dots" aria-hidden="true" />
                   {t('market.card.messageSeller')}
                 </button>
+                {currentUser && listing.negotiable && ['active', 'reserved'].includes(listing.status) && (
+                  <button type="button" className="market-card__btn" style={{ flex: '1 1 130px' }}
+                    onClick={() => pendingOffer ? onOfferChat(listing) : onMakeOffer(listing)}>
+                    <i className="fas fa-hand-holding-dollar" aria-hidden="true" />
+                    {pendingOffer ? t('market.offer.pending', { amount: fmt.money(pendingOffer.amount) }) : t('market.offer.make')}
+                  </button>
+                )}
               </div>
             ) : null}
           </div>
@@ -1779,6 +1922,11 @@ export default function Market() {
   const [friendsMap, setFriendsMap] = useState({})
   const [editListing, setEditListing]       = useState(null)
   const [detailListing, setDetailListing]   = useState(null)
+  const [offerListing, setOfferListing] = useState(null)
+  const [buyerOffers, setBuyerOffers] = useState([])
+  const [offersError, setOffersError] = useState('')
+  const [offerNow, setOfferNow] = useState(Date.now)
+  const [withdrawBusy, setWithdrawBusy] = useState(null)
   const [sellerInfo, setSellerInfo]         = useState(null)
   const [sellerListings, setSellerListings] = useState([])
   const [sellerLoading, setSellerLoading]   = useState(false)
@@ -1893,6 +2041,59 @@ export default function Market() {
     const c = categories.find(x => x.slug === slug)
     return c ? { ...c, label: categoryName(c, lang, t) } : { slug, label: slug, icon: 'fa-tag' }
   }, [categories, lang, t])
+
+  const pendingBuyerOffers = useMemo(() => groupOffers(buyerOffers, offerNow).pending, [buyerOffers, offerNow])
+  const pendingOfferTotal = myListings.reduce((n, l) => n + (Number(l.pending_offer_count) || 0), 0)
+
+  useEffect(() => {
+    let cancelled = false
+    setBuyerOffers([])
+    setMy([])
+    setOffersError('')
+    if (user && tabRef.current !== 'mylistings') api.get('/api/market/my').then(d => {
+      if (!cancelled && d.ok) setMy(enrichWithIcon(d.listings || [], categories))
+    })
+    if (user) api.get('/api/market/offers/mine?role=buyer').then(d => {
+      if (cancelled) return
+      if (d.ok) setBuyerOffers(d.offers || [])
+      else setOffersError(errText(d, t, 'market.offer.loadFailed'))
+    })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.username])
+
+  useEffect(() => {
+    const tick = () => setOfferNow(Date.now())
+    const timer = setInterval(tick, 30_000)
+    document.addEventListener('visibilitychange', tick)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick) }
+  }, [])
+
+  async function refreshBuyerOffers() {
+    if (!user) return
+    const d = await api.get('/api/market/offers/mine?role=buyer')
+    if (d.ok) { setBuyerOffers(d.offers || []); setOffersError('') }
+    else setOffersError(errText(d, t, 'market.offer.loadFailed'))
+  }
+
+  function openOfferChat(listing) {
+    const username = listing.seller_username || listing.seller
+    const partner = friendsMap[username] || {
+      username, display_name: listing.seller_display || listing.other_display || t('common.member'),
+      avatar_url: listing.seller_avatar || listing.other_avatar || null,
+    }
+    navigate('/friends', { state: { openChat: partner } })
+  }
+
+  async function withdrawOffer(offer) {
+    if (withdrawBusy) return
+    setWithdrawBusy(offer.id)
+    const d = await api.post(`/api/market/offers/${offer.id}/withdraw`)
+    setWithdrawBusy(null)
+    if (d.ok) showToast(t('market.offer.withdrawn'))
+    else showToast(errText(d, t, 'market.offer.actionFailed'), 'danger')
+    refreshBuyerOffers()
+  }
 
   // ── Categories ──────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -2010,6 +2211,7 @@ export default function Market() {
 
   // After any listing mutation, re-fetch the current tab and whatever overlay is open.
   async function reloadAfterMutation() {
+    refreshBuyerOffers()
     if (tabRef.current === 'browse')          loadBrowse()
     else if (tabRef.current === 'mylistings') loadMine()
     setRefreshTick(t => t + 1)
@@ -2573,7 +2775,17 @@ export default function Market() {
           onPause={pauseListing}
           onUnpause={unpauseListing}
           showToast={showToast}
+          pendingOffer={pendingBuyerOffers.find(o => o.listing_id === detailListing.id)}
+          offerNow={offerNow}
+          onMakeOffer={setOfferListing}
+          onOfferChat={openOfferChat}
+          onOfferResponded={updated => { if (updated) patchListingLocal(updated); reloadAfterMutation() }}
         />
+      )}
+
+      {offerListing && (
+        <OfferSheet listing={offerListing} onClose={() => setOfferListing(null)} showToast={showToast}
+          onSent={() => { refreshBuyerOffers(); openOfferChat(offerListing) }} />
       )}
 
       {sellerInfo && (
@@ -2701,7 +2913,7 @@ export default function Market() {
           { key: 'browse',     label: t('market.browse.tabs.browse') },
           { key: 'wanted',     label: t('market.browse.tabs.wanted') },
           user && { key: 'create',     label: t('market.browse.tabs.post') },
-          user && { key: 'mylistings', label: t('market.browse.tabs.myListings'), badge: (() => { const ids = new Set(pendingReviews.map(d => d.id)); if (reviewDeal && !ids.has(reviewDeal.id)) ids.add(reviewDeal.id); return ids.size || null })() },
+          user && { key: 'mylistings', label: t('market.browse.tabs.myListings'), badge: (() => { const ids = new Set(pendingReviews.map(d => d.id)); if (reviewDeal && !ids.has(reviewDeal.id)) ids.add(reviewDeal.id); return (ids.size + pendingOfferTotal) || null })() },
           user && { key: 'meetup',     label: t('market.browse.tabs.meetup') },
         ].filter(Boolean)}
         tab={tab}
@@ -2721,6 +2933,38 @@ export default function Market() {
 
       {(tab === 'browse' || tab === 'mylistings') && (
         <>
+          {tab === 'browse' && user && <>
+            {offersError && <p className="field-error" role="alert">{offersError}</p>}
+            {pendingBuyerOffers.length > 0 && (
+              <details className="meetup-agenda__group meetup-agenda__history mb-3">
+                <summary className="meetup-agenda__h">
+                  {t('market.offer.yoursTitle')}
+                  <span className="meetup-agenda__count tnum">{fmt.number(pendingBuyerOffers.length)}</span>
+                  <i className="fas fa-chevron-down meetup-agenda__chev" aria-hidden="true" />
+                </summary>
+                <ul className="meetup-agenda__list">
+                  {pendingBuyerOffers.map(offer => (
+                    <li className="meetup-row" key={offer.id}>
+                      <div className="meetup-row__main">
+                        <div className="meetup-row__when">
+                          <Link to={`/market/l/${offer.listing_id}`}>{offer.listing_title || t('market.detail.unavailable')}</Link>
+                          <strong className="tnum">{fmt.money(offer.amount)}</strong>
+                        </div>
+                        <div className="meetup-row__what">
+                          <span>{offer.other_display || t('common.member')}</span>
+                          <span>{t('friends.card.offerExpiresAt', { time: fmt.datetime(offer.expires_at) })}</span>
+                        </div>
+                      </div>
+                      <div className="meetup-row__actions">
+                        <button type="button" className="btn btn-outline-primary btn-sm" onClick={() => openOfferChat(offer)}>{t('common.message')}</button>
+                        <button type="button" className="btn btn-outline-secondary btn-sm" disabled={withdrawBusy !== null} onClick={() => withdrawOffer(offer)}>{t('market.offer.withdraw')}</button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>}
           {tab === 'browse' && (
             <div className="mb-4">
               {/* Search and one Filters button on a single row; what is
@@ -3199,6 +3443,7 @@ export default function Market() {
                     </select>
                   </div>
 
+                  <PriceModeControl value={form.negotiable} onChange={negotiable => setForm(f => ({ ...f, negotiable }))} />
                   <fieldset className="mb-3">
                     <legend className="form-label fw-medium">{t('market.form.deliveryOptions')}</legend>
                     <div className="d-flex gap-3 flex-wrap">

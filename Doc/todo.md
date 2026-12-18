@@ -1,8 +1,16 @@
 # Horisation — To-Do List
 
-Last updated: 2026-12-11
+Last updated: 2026-12-17
 
 ---
+
+## 2026-12-17 offers implementation snapshot (not deployed)
+
+- Negotiable/fixed listings, 72-hour offers, accept-to-reserve, chat cards, seller strip/count and buyer Browse block implemented together on `feat/market-offers`.
+- Pending manual check: iPhone PWA numeric keypad and Send placement; screenshots/test/review evidence is recorded under `Doc/fix-shots/20261217` and the feature verification report.
+- Review P2 backlog: SQLite expiry-read write contention; per-reserved-row price/display-name queries; redundant listing-id prefix index; unused planned helpers/keys and legacy card wrapper; pre-existing 390px owner-footer overlap. Details and Fable PASS record: `Doc/market-offers-verification.md`.
+- Later: counter-offers; released-hold chat updates; localized push copy; offers in the Meetup agenda. Existing unreserve keeps accepted-offer history.
+- Deployment precondition: back up SQLite using its backup API before startup migrations; rollback restores backup and previous application bundle. No destructive migration is required. Do not deploy backend without the new Friends renderer.
 
 ## 2026-12-11 status snapshot
 

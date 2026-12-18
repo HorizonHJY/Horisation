@@ -6,6 +6,7 @@
 
 export const ENUM_GROUPS = {
   category:        ['clothing', 'furniture', 'kitchen', 'electronics', 'beauty'],
+  negotiable:      ['yes', 'no'],
   condition:       ['new', 'used_6m', 'used_1y', 'used_1y_plus'],
   delivery:        ['pickup', 'delivery'],
   status:          ['all', 'active', 'reserved', 'paused', 'sold'],

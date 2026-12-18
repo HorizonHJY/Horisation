@@ -20,7 +20,7 @@ from typing import Optional, List
 
 from sqlalchemy import (
     create_engine, Column, String, Text, Float, Integer, DateTime, Date, ForeignKey, Boolean, text, func,
-    UniqueConstraint, or_, and_, case, select, union_all, inspect,
+    UniqueConstraint, Index, or_, and_, case, select, union_all, inspect,
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import declarative_base, sessionmaker, relationship
@@ -106,6 +106,7 @@ class Listing(Base):
     # 新旧度: new / used_6m / used_1y / used_1y_plus. Legacy rows backfill to 'new'.
     condition        = Column(String(20), nullable=False, default='new')
     contact          = Column(String(200), nullable=False)
+    negotiable       = Column(Boolean, nullable=False, default=False, server_default='0')
     original_price   = Column(Float, nullable=True)
     # Legacy single-field flavour: 'pickup' / 'delivery' / 'both'. Kept
     # read-only while new installs write to the two boolean columns below;
@@ -129,6 +130,25 @@ class Listing(Base):
 
     images = relationship('ListingImage', back_populates='listing',
                           cascade='all, delete-orphan', order_by='ListingImage.display_order')
+
+
+class ListingOffer(Base):
+    """A pre-sale proposal; accepting reserves rather than selling the listing."""
+    __tablename__ = 'listing_offers'
+    __table_args__ = (Index('ix_listing_offers_listing_status', 'listing_id', 'status'),)
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    listing_id = Column(String(36), nullable=False, index=True)
+    seller = Column(String(100), nullable=False, index=True)
+    buyer = Column(String(100), nullable=False, index=True)
+    amount = Column(Float, nullable=False)
+    list_price = Column(Float, nullable=False)
+    message = Column(String(200), nullable=True)
+    status = Column(String(20), nullable=False, default='pending', index=True)
+    decline_reason = Column(String(30), nullable=True)
+    expires_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.utcnow())
+    responded_at = Column(DateTime, nullable=True)
 
 
 # ── Message board colour palette (单一事实源) ────────────────────────────────
@@ -433,6 +453,7 @@ def _migrate_sublets_housing():
 def _migrate_columns():
     """Idempotently add new columns to existing tables."""
     stmts = [
+        "ALTER TABLE listings ADD COLUMN negotiable INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE listings ADD COLUMN original_price REAL",
         "ALTER TABLE listings ADD COLUMN delivery_type TEXT NOT NULL DEFAULT 'pickup'",
         "ALTER TABLE listings ADD COLUMN delivery_fee REAL",
@@ -813,6 +834,12 @@ def db_get_user(username: str) -> Optional[dict]:
         return _user_to_dict(u) if u else None
 
 
+def db_display_name(username: str) -> str:
+    """Presentation paths must not inherit the legacy user serializer's login fallback."""
+    with Session() as s:
+        return s.query(User.display_name).filter_by(username=username).scalar() or ''
+
+
 def db_list_users() -> List[dict]:
     with Session() as s:
         rows = s.query(User).order_by(User.username).all()
@@ -1042,6 +1069,8 @@ def _listing_to_dict(listing: Listing, seller_user: 'User | None' = None) -> dic
         'description':      listing.description,
         'price':            listing.price,
         'original_price':   listing.original_price,
+        'negotiable':       bool(getattr(listing, 'negotiable', False)),
+        'agreed_price':     _agreed_offer_price(listing),
         'delivery_type':      delivery_type,
         'pickup_available':   pickup,
         'delivery_available': delivery,
@@ -1639,7 +1668,15 @@ def get_my_listings(username: str) -> list[dict]:
     with Session() as s:
         rows = s.query(Listing).filter_by(seller_username=username)\
                                .order_by(Listing.created_at.desc()).all()
-        return _enrich_listings(rows, s)
+        _expire_stale_offers(s)
+        counts = dict(s.query(ListingOffer.listing_id, func.count(ListingOffer.id)).filter(
+            ListingOffer.listing_id.in_([r.id for r in rows]), ListingOffer.status == 'pending',
+        ).group_by(ListingOffer.listing_id).all()) if rows else {}
+        out = _enrich_listings(rows, s)
+        for item in out:
+            item['pending_offer_count'] = counts.get(item['id'], 0)
+        s.commit()
+        return out
 
 
 # What a seller's public page shows. Paused is the seller parking an item and
@@ -1666,7 +1703,7 @@ def create_listing(seller: str, title: str, description: str,
                    delivery_fee: float = None,
                    pickup_available: bool = None,
                    delivery_available: bool = None,
-                   condition: str = 'new') -> str:
+                   condition: str = 'new', negotiable: bool = False) -> str:
     """Create a listing row and return its id."""
     # Clients may send the booleans directly, the legacy enum, or neither.
     # Normalise so the two booleans are the stored truth and the enum goes
@@ -1691,6 +1728,7 @@ def create_listing(seller: str, title: str, description: str,
         description=description,
         price=price,
         original_price=original_price,
+        negotiable=negotiable,
         delivery_type=delivery_type,
         pickup_available=pickup_available,
         delivery_available=delivery_available,
@@ -1789,8 +1827,9 @@ def update_listing(listing_id: str, seller: str, allow_any: bool = False, **fiel
     `allow_any` lets the horizon role edit any listing (moderation)."""
     allowed = {'title', 'description', 'price', 'original_price', 'category', 'condition',
                'contact', 'delivery_type', 'delivery_fee',
-               'pickup_available', 'delivery_available'}
+               'pickup_available', 'delivery_available', 'negotiable'}
     with Session() as s:
+        s.execute(text('BEGIN IMMEDIATE'))
         q = s.query(Listing).filter_by(id=listing_id)
         if not allow_any:
             q = q.filter_by(seller_username=seller)
@@ -1857,6 +1896,7 @@ def pause_listing(listing_id: str, seller: str) -> bool:
     deleting it (active -> paused). Returns False if not found, wrong
     seller, or not currently active."""
     with Session() as s:
+        s.execute(text('BEGIN IMMEDIATE'))
         row = s.query(Listing).filter_by(id=listing_id, seller_username=seller, status='active').first()
         if not row:
             return False
@@ -1970,6 +2010,7 @@ def delete_listing(listing_id: str, seller: str, allow_any: bool = False) -> Opt
     allow_any=True lets an admin delete any listing regardless of seller.
     """
     with Session() as s:
+        s.execute(text('BEGIN IMMEDIATE'))
         if allow_any:
             row = s.query(Listing).filter_by(id=listing_id).first()
         else:
@@ -4441,3 +4482,244 @@ def get_upcoming_meetups_for_user(username: str) -> list[dict]:
              .limit(5).all()
         )
         return [_meetup_to_dict(r) for r in rows]
+
+
+# ── Price offers ─────────────────────────────────────────────────────────────
+OFFER_TTL_HOURS = 72
+OFFER_MAX_RATIO = 2.0
+OFFER_LIVE_STATUSES = ('pending',)
+OFFER_STATUSES = ('pending', 'accepted', 'declined', 'withdrawn', 'expired', 'superseded')
+
+
+class OfferError(ValueError):
+    def __init__(self, code, message, http_status=400, **params):
+        super().__init__(message)
+        self.code, self.http_status, self.params = code, http_status, params
+
+
+def _offer_to_dict(row):
+    def utc(value):
+        return value.replace(tzinfo=None).isoformat() + 'Z' if value else None
+    return {key: getattr(row, key) for key in (
+        'id', 'listing_id', 'seller', 'buyer', 'amount', 'list_price', 'message',
+        'status', 'decline_reason',
+    )} | {key: utc(getattr(row, key)) for key in ('expires_at', 'created_at', 'responded_at')}
+
+
+def _agreed_offer_price(listing):
+    if listing.status != 'reserved' or not listing.reserved_for:
+        return None
+    from sqlalchemy.orm import object_session
+    s = object_session(listing)
+    if s is None:
+        return None
+    row = s.query(ListingOffer).filter_by(listing_id=listing.id, buyer=listing.reserved_for,
+                                         status='accepted').order_by(ListingOffer.responded_at.desc()).first()
+    return row.amount if row else None
+
+
+def _expire_stale_offers(s, now=None):
+    now = now or datetime.utcnow()
+    s.query(ListingOffer).filter(ListingOffer.status == 'pending', ListingOffer.expires_at < now).update(
+        {'status': 'expired', 'responded_at': now}, synchronize_session='fetch')
+
+
+def _validate_offer_amount(raw, price):
+    import math
+    try:
+        amount = float(raw)
+    except (TypeError, ValueError, OverflowError):
+        raise OfferError('OFFER_AMOUNT_INVALID', 'Enter a positive amount.')
+    if isinstance(raw, bool) or not math.isfinite(amount) or amount <= 0:
+        raise OfferError('OFFER_AMOUNT_INVALID', 'Enter a positive amount.')
+    if round(amount, 2) != amount:
+        raise OfferError('OFFER_AMOUNT_PRECISION', 'Use at most two decimal places.')
+    if amount == price:
+        raise OfferError('OFFER_EQUALS_PRICE', 'That is the list price; message the seller instead.')
+    if amount > price * OFFER_MAX_RATIO:
+        raise OfferError('OFFER_TOO_HIGH', 'Offer cannot exceed twice the list price.', max=price * OFFER_MAX_RATIO)
+    return amount
+
+
+def create_offer(listing_id, seller, buyer, amount, message=None):
+    """Serialize proposal creation with listing changes, supersedes and the daily cap."""
+    with Session() as s:
+        s.execute(text('BEGIN IMMEDIATE'))
+        listing = s.get(Listing, listing_id)
+        if not listing:
+            raise OfferError('LISTING_NOT_FOUND', 'Listing not found.', 404)
+        if listing.status not in ('active', 'reserved'):
+            raise OfferError('LISTING_UNAVAILABLE', 'Listing is not available.')
+        if listing.seller_username == buyer:
+            raise OfferError('OWN_LISTING', 'That is your own listing.', 403)
+        if not listing.negotiable:
+            raise OfferError('NOT_NEGOTIABLE', 'This listing has a fixed price.', 403)
+        amount = _validate_offer_amount(amount, listing.price)
+        if message is not None and (not isinstance(message, str) or len(message) > 200):
+            raise OfferError('OFFER_MESSAGE_TOO_LONG', 'Message must be at most 200 characters.')
+        now = datetime.utcnow()
+        _expire_stale_offers(s, now)
+        count = s.query(ListingOffer).filter(ListingOffer.listing_id == listing_id, ListingOffer.buyer == buyer,
+                                             ListingOffer.created_at >= now - timedelta(hours=24)).count()
+        if count >= 5:
+            raise OfferError('OFFER_RATE_LIMITED', 'You can send five offers per listing each day.', 429)
+        old = s.query(ListingOffer).filter_by(listing_id=listing_id, buyer=buyer, status='pending').all()
+        for row in old:
+            row.status, row.responded_at = 'superseded', now
+        row = ListingOffer(listing_id=listing_id, seller=listing.seller_username, buyer=buyer,
+                           amount=amount, list_price=listing.price, message=(message or '').strip() or None,
+                           status='pending', created_at=now, expires_at=now + timedelta(hours=OFFER_TTL_HOURS))
+        s.add(row)
+        s.flush()
+        result = _offer_to_dict(row)
+        result['superseded'] = [_offer_to_dict(o) for o in old]
+        s.commit()
+        return result
+
+
+def get_offer(offer_id):
+    with Session() as s:
+        _expire_stale_offers(s)
+        row = s.get(ListingOffer, offer_id)
+        out = _offer_to_dict(row) if row else None
+        s.commit()
+        return out
+
+
+def _pending_offer(s, offer_id, actor=None, seller_only=False):
+    row = s.get(ListingOffer, offer_id)
+    if not row:
+        raise OfferError('OFFER_NOT_FOUND', 'Offer not found.', 404)
+    if actor is not None:
+        if seller_only and actor == row.buyer:
+            raise OfferError('OFFER_SELLER_ONLY', 'Only the seller can respond.', 403)
+        if actor != (row.seller if seller_only else row.buyer):
+            raise OfferError('OFFER_NOT_PARTICIPANT', 'You cannot change this offer.', 403)
+    now = datetime.utcnow()
+    if row.status == 'pending' and row.expires_at < now:
+        row.status, row.responded_at = 'expired', now
+        s.commit()
+    if row.status == 'expired':
+        raise OfferError('OFFER_EXPIRED', 'This offer has expired.', 409)
+    if row.status != 'pending':
+        raise OfferError('OFFER_NOT_PENDING', 'This offer is no longer pending.', 409, status=row.status)
+    return row
+
+
+def accept_offer(offer_id, seller):
+    with Session() as s:
+        s.execute(text('BEGIN IMMEDIATE'))
+        row = _pending_offer(s, offer_id, seller, seller_only=True)
+        listing = s.get(Listing, row.listing_id)
+        if not listing or listing.seller_username != seller or listing.status not in ('active', 'reserved') or not listing.negotiable:
+            raise OfferError('LISTING_UNAVAILABLE', 'Listing is no longer available.', 409)
+        now = datetime.utcnow()
+        _expire_stale_offers(s, now)
+        row.status, row.responded_at = 'accepted', now
+        listing.status, listing.reserved_for, listing.updated_at = 'reserved', row.buyer, now
+        others = s.query(ListingOffer).filter(ListingOffer.listing_id == row.listing_id,
+                                               ListingOffer.id != row.id, ListingOffer.status == 'pending').all()
+        for other in others:
+            other.status, other.decline_reason, other.responded_at = 'declined', 'other_accepted', now
+        s.flush()
+        result = (_offer_to_dict(row), _listing_to_dict(listing), [_offer_to_dict(o) for o in others])
+        s.commit()
+        return result
+
+
+def set_offer_status(offer_id, status, reason=None, actor=None):
+    if status not in ('declined', 'withdrawn'):
+        raise ValueError('Use accept_offer for acceptance.')
+    with Session() as s:
+        s.execute(text('BEGIN IMMEDIATE'))
+        row = _pending_offer(s, offer_id, actor, seller_only=status == 'declined')
+        if status == 'declined':
+            listing = s.get(Listing, row.listing_id)
+            if not listing or listing.status not in ('active', 'reserved'):
+                raise OfferError('LISTING_UNAVAILABLE', 'Listing is no longer available.', 409)
+        row.status, row.decline_reason, row.responded_at = status, reason, datetime.utcnow()
+        result = _offer_to_dict(row)
+        s.commit()
+        return result
+
+
+def decline_pending_offers(listing_id, reason, exclude_id=None):
+    with Session() as s:
+        s.execute(text('BEGIN IMMEDIATE'))
+        _expire_stale_offers(s)
+        query = s.query(ListingOffer).filter_by(listing_id=listing_id, status='pending')
+        if exclude_id:
+            query = query.filter(ListingOffer.id != exclude_id)
+        rows = query.all()
+        for row in rows:
+            row.status, row.decline_reason, row.responded_at = 'declined', reason, datetime.utcnow()
+        result = [_offer_to_dict(o) for o in rows]
+        s.commit()
+        return result
+
+
+def supersede_live_offers(listing_id, buyer):
+    with Session() as s:
+        s.execute(text('BEGIN IMMEDIATE'))
+        _expire_stale_offers(s)
+        rows = s.query(ListingOffer).filter_by(listing_id=listing_id, buyer=buyer, status='pending').all()
+        for row in rows:
+            row.status, row.responded_at = 'superseded', datetime.utcnow()
+        result = [_offer_to_dict(o) for o in rows]
+        s.commit()
+        return result
+
+
+def _enriched_offers(s, rows, username):
+    ids = {o.listing_id for o in rows}
+    listings = {r.id: r for r in s.query(Listing).filter(Listing.id.in_(ids)).all()} if ids else {}
+    others = {o.buyer if o.seller == username else o.seller for o in rows}
+    people = {u.username: u for u in s.query(User).filter(User.username.in_(others)).all()} if others else {}
+    result = []
+    for row in rows:
+        d = _offer_to_dict(row)
+        listing = listings.get(row.listing_id)
+        other = row.buyer if row.seller == username else row.seller
+        person = people.get(other)
+        d.update(listing_title=listing.title if listing else '', listing_status=listing.status if listing else 'removed',
+                 other_display=(person.display_name or '') if person else None,
+                 other_avatar=person.avatar_url if person else None)
+        result.append(d)
+    return result
+
+
+def get_offers_for_user(username, role='all'):
+    with Session() as s:
+        _expire_stale_offers(s)
+        query = s.query(ListingOffer)
+        if role == 'seller':
+            query = query.filter_by(seller=username)
+        elif role == 'buyer':
+            query = query.filter_by(buyer=username)
+        else:
+            query = query.filter(or_(ListingOffer.seller == username, ListingOffer.buyer == username))
+        rows = query.order_by(case((ListingOffer.status == 'pending', 0), else_=1), ListingOffer.created_at.desc()).all()
+        result = _enriched_offers(s, rows, username)
+        s.commit()
+        return result
+
+
+def get_offers_for_listing(listing_id):
+    with Session() as s:
+        _expire_stale_offers(s)
+        rows = s.query(ListingOffer).filter_by(listing_id=listing_id).order_by(
+            case((ListingOffer.status == 'pending', 0), else_=1), ListingOffer.created_at.desc()).all()
+        listing = s.get(Listing, listing_id)
+        result = _enriched_offers(s, rows, listing.seller_username if listing else '')
+        s.commit()
+        return result
+
+
+def pending_offer_counts(listing_ids):
+    with Session() as s:
+        _expire_stale_offers(s)
+        result = dict(s.query(ListingOffer.listing_id, func.count(ListingOffer.id)).filter(
+            ListingOffer.listing_id.in_(listing_ids), ListingOffer.status == 'pending',
+        ).group_by(ListingOffer.listing_id).all())
+        s.commit()
+        return result

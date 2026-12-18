@@ -443,7 +443,13 @@ const en = {
       "stillAvailableMsg": "Still available!",
       "stillAvailable": "Still available ✅",
       "reserving": "Reserving…",
-      "reserveForThem": "Reserve for them 🔒"
+      "reserveForThem": "Reserve for them 🔒",
+      "offer": "Offer · {amount}",
+      "offerUpdate": "Offer {amount} · {status}",
+      "offerReservedForYou": "Reserved for you at {amount}",
+      "offerYouAccepted": "You accepted {amount}",
+      "offerExpiresAt": "Expires {time}",
+      "offerActionFailed": "Could not update the offer."
     },
     "meetupCard": {
       "respondFailed": "Could not respond to meetup.",
@@ -509,7 +515,8 @@ const en = {
       "contactRequest": "📇 Contact request",
       "contactDeclined": "📇 Contact request declined",
       "interested": "🛒 Interested in: {title}",
-      "photo": "📷 Photo"
+      "photo": "📷 Photo",
+      "offer": "Offer: {amount} on {title}"
     },
     "pageTitle": "Friends",
     "unfriend": {
@@ -1220,6 +1227,10 @@ const en = {
         "asDescribed": "As described",
         "friendly": "Friendly",
         "wellPacked": "Well packed"
+      },
+      "negotiable": {
+        "yes": "Negotiable",
+        "no": "Fixed price"
       }
     },
     "rail": {
@@ -1307,7 +1318,9 @@ const en = {
       "savingLabel": "Saving listing…",
       "saveChanges": "Save Changes",
       "updated": "Listing updated.",
-      "saveFailed": "Could not save your changes."
+      "saveFailed": "Could not save your changes.",
+      "priceMode": "Price",
+      "priceModeHint": "Buyers can propose a price; you accept or decline."
     },
     "mine": {
       "selectListings": "Select listings",
@@ -1501,7 +1514,8 @@ const en = {
       "views_one": "{n} view",
       "views_other": "{n} views",
       "reviews_one": "{n} review",
-      "reviews_other": "{n} reviews"
+      "reviews_other": "{n} reviews",
+      "reservedForYouAt": "Reserved for you · {amount}"
     },
     "detail": {
       "backToMarket": "Back to Market",
@@ -1615,6 +1629,46 @@ const en = {
       "postListing": "Post a Listing",
       "mine": "You haven't posted anything yet.",
       "browse": "Nothing up for grabs right now."
+    },
+    "offer": {
+      "make": "Make an offer",
+      "pending": "Offer pending · {amount}",
+      "pendingStatus": "Pending",
+      "sheetTitle": "Make an offer",
+      "amount": "Your offer",
+      "message": "Message",
+      "messageCount": "{n} / 200 characters",
+      "listPrice": "List price {amount}",
+      "delta": "{pct}% below list",
+      "deltaBelow": "{pct}% below list",
+      "deltaAbove": "{pct}% above list",
+      "send": "Send offer",
+      "sent": "Offer sent.",
+      "withdraw": "Withdraw",
+      "withdrawn": "Withdrawn",
+      "accept": "Accept",
+      "decline": "Decline",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "expired": "Expired",
+      "superseded": "Superseded",
+      "expiresIn": "Expires {time}",
+      "count_one": "{n} offer",
+      "count_other": "{n} offers",
+      "highest": "highest {amount}",
+      "yoursTitle": "Your offers",
+      "closedReason": {
+        "other_accepted": "Another offer was accepted.",
+        "listing_fixed": "The listing is now fixed price.",
+        "listing_unavailable": "The listing is no longer available.",
+        "seller": "The seller declined this offer."
+      },
+      "switchTitle": "Switch this reservation?",
+      "switchBody": "This listing is currently held for {name}. Accepting this offer will reserve it for this buyer instead.",
+      "switchConfirm": "Accept and switch",
+      "heldFor": "Currently held for {name}",
+      "actionFailed": "Could not update the offer.",
+      "loadFailed": "Could not load offers."
     }
   },
   "readingChat": {
@@ -2075,7 +2129,20 @@ const en = {
     "OPTIONS_COUNT": "Exactly 3 options are required.",
     "OPTION_REQUIRED": "Every option needs text.",
     "OPTION_TOO_LONG": "Options must be at most 120 characters.",
-    "OPTIONS_DUPLICATE": "Options must be different from each other."
+    "OPTIONS_DUPLICATE": "Options must be different from each other.",
+    "NOT_NEGOTIABLE": "This listing has a fixed price.",
+    "OFFER_AMOUNT_INVALID": "Enter a price greater than zero.",
+    "OFFER_AMOUNT_PRECISION": "Use no more than two decimal places.",
+    "OFFER_EQUALS_PRICE": "That is the list price — just message the seller.",
+    "OFFER_TOO_HIGH": "Your offer cannot exceed {max}.",
+    "OFFER_MESSAGE_TOO_LONG": "Keep the message to 200 characters or fewer.",
+    "OFFER_NOT_PENDING": "This offer is no longer pending. Its status has been refreshed.",
+    "OFFER_EXPIRED": "This offer has expired.",
+    "OFFER_SELLER_ONLY": "Only the seller can respond to this offer.",
+    "OFFER_NOT_PARTICIPANT": "You are not part of this offer.",
+    "OFFER_RATE_LIMITED": "You can send up to 5 offers on this listing per day. Please try again later.",
+    "INVALID_ACTION": "Choose accept or decline.",
+    "OFFER_NOT_FOUND": "Offer not found."
   },
   "polls": {
     "anonymous": "Anonymous",

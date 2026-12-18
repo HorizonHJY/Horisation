@@ -6,7 +6,9 @@ import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import HandLoader from '../components/HandLoader'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
-import { useI18n } from '../i18n'
+import { useI18n, errText } from '../i18n'
+import OfferSheet from '../components/OfferSheet'
+import { isOfferExpired } from '../lib/offers'
 import { parseTs } from '../i18n/fmt'
 import { useAuth, useNotifications } from '../App'
 import { mbtiChipClass } from '../lib/mbti'
@@ -131,7 +133,7 @@ function parseImageMessage(text) {
 //   contact_request        — "may I see your contact?" with Accept / Deny
 //   contact                — the owner's stored contact fields (a share, or an Accept)
 //   contact_request_update — a Deny, folded back into the request card
-const SYS_KINDS = ['interest', 'reserved', 'meetup_update', 'meetup',
+const SYS_KINDS = ['interest', 'reserved', 'offer_update', 'offer', 'meetup_update', 'meetup',
                    'contact_request_update', 'contact_request', 'contact']
 function parseSystemMessage(text) {
   if (typeof text !== 'string' || !text.startsWith('[sys:')) return null
@@ -141,6 +143,7 @@ function parseSystemMessage(text) {
     const data = JSON.parse(text.slice(`[sys:${kind}]`.length))
     if (!data || typeof data !== 'object') return null
     if ((kind === 'interest' || kind === 'reserved') && !data.listing_id) return null
+    if ((kind === 'offer' || kind === 'offer_update') && (!data.offer_id || !data.listing_id)) return null
     return { kind, data }
   } catch (_) { return null }
 }
@@ -381,6 +384,11 @@ function renderMessageContent(content, isMe, navigate, ctx) {
       </a>
     )
   }
+  if (sys && (sys.kind === 'offer' || sys.kind === 'offer_update')) {
+    return <OfferCard data={sys.data} me={ctx?.me} kind={sys.kind} navigate={navigate}
+                      offerStatus={ctx?.offerStatus} onRespond={ctx?.onOfferRespond}
+                      onWithdraw={ctx?.onOfferWithdraw} flash={ctx?.flash} />
+  }
   if (sys && (sys.kind === 'meetup' || sys.kind === 'meetup_update')) {
     return (
       <MeetupCard data={sys.data} me={ctx?.me} onRespond={ctx?.onMeetupRespond}
@@ -402,6 +410,106 @@ function renderMessageContent(content, isMe, navigate, ctx) {
     return <ContactDeclinedLine data={sys.data} me={ctx?.me} />
   }
   return renderContent(content, isMe)
+}
+
+// Offer updates carry the reason as well as the state; keep both on the original card.
+function mergeOfferRows(previous, rows) {
+  const next = { ...previous }
+  for (const row of rows) {
+    const id = row.offer_id || row.id
+    if (!id || (row.status === 'pending' && next[id]?.status && next[id].status !== 'pending')) continue
+    next[id] = { ...next[id], ...row, offer_id: id }
+  }
+  return next
+}
+
+const OFFER_STATUS_KEYS = {
+  pending: 'market.offer.pendingStatus', accepted: 'market.offer.accepted',
+  declined: 'market.offer.declined', withdrawn: 'market.offer.withdrawn',
+  expired: 'market.offer.expired', superseded: 'market.offer.superseded',
+}
+const OFFER_REASON_KEYS = {
+  other_accepted: 'market.offer.closedReason.other_accepted', listing_fixed: 'market.offer.closedReason.listing_fixed',
+  listing_unavailable: 'market.offer.closedReason.listing_unavailable', seller: 'market.offer.closedReason.seller',
+}
+
+function OfferCard({ data, me, kind, navigate, offerStatus, onRespond, onWithdraw, flash }) {
+  const { t, fmt } = useI18n()
+  const [busy, setBusy] = useState(false)
+  const [now, setNow] = useState(Date.now)
+  const offer = { ...data, ...offerStatus?.[data.offer_id] }
+  const expiry = parseTs(offer.expires_at).getTime()
+  useEffect(() => {
+    setNow(Date.now())
+    if (offer.status !== 'pending' || !Number.isFinite(expiry)) return
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, Math.min(expiry - Date.now() + 1, 2147483647)))
+    return () => clearTimeout(timer)
+  }, [offer.status, expiry])
+  const status = isOfferExpired(offer, now) ? 'expired' : offer.status || 'pending'
+  const label = t(OFFER_STATUS_KEYS[status] || 'market.offer.pendingStatus')
+  const amount = fmt.money(offer.amount)
+  const isSeller = me && offer.seller === me
+  const isBuyer = me && offer.buyer === me
+  const isUpdate = kind === 'offer_update'
+  const href = `/market/l/${encodeURIComponent(offer.listing_id)}`
+  const openListing = e => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    navigate(href)
+  }
+  const act = async action => {
+    setBusy(true)
+    try {
+      if (action === 'withdraw') await onWithdraw?.(offer)
+      else await onRespond?.(offer, action)
+    } catch (error) { flash?.(error.message || t('friends.card.offerActionFailed'), 'danger') }
+    finally { setBusy(false) }
+  }
+  const reasonKey = OFFER_REASON_KEYS[offer.decline_reason]
+  const accepted = status === 'accepted'
+  const tone = accepted ? 'badge-pill--good' : status === 'pending' ? 'badge-pill--info' : ''
+  const btn = { fontSize: '.74rem', padding: '3px 9px', minHeight: 28, borderRadius: 999,
+    border: '1px solid var(--border-medium)', background: 'var(--bg-surface)', color: 'var(--text-primary)', cursor: 'pointer' }
+
+  if (isUpdate) return (
+    <div className="offer-card offer-card--update" style={{ padding: '6px 10px', color: 'var(--text-secondary)', fontSize: '.78rem' }}>
+      <i className={`fas ${accepted ? 'fa-check' : 'fa-hand-holding-dollar'} me-1`} aria-hidden="true" />
+      {t('friends.card.offerUpdate', { amount, status: label })}
+      {reasonKey && <span> · {t(reasonKey)}</span>}
+    </div>
+  )
+  return (
+    <div className="offer-card" style={{ borderRadius: 12, padding: '10px 12px', minWidth: 220, maxWidth: 340,
+      color: 'var(--text-primary)', background: 'var(--bg-surface)', border: '1px solid var(--border-medium)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <strong style={{ fontSize: '.88rem' }}><i className="fas fa-hand-holding-dollar me-1" aria-hidden="true" />{t('friends.card.offer', { amount })}</strong>
+        <span className={`badge-pill ${tone}`} style={{ marginLeft: 'auto' }}>{label}</span>
+      </div>
+      <div style={{ color: 'var(--text-muted)', fontSize: '.74rem', marginTop: 3 }}>
+        {t('market.offer.listPrice', { amount: fmt.money(offer.list_price) })}
+      </div>
+      <a href={href} onClick={openListing} style={{ display: 'block', marginTop: 5, color: 'var(--accent-text)', fontSize: '.82rem' }}>
+        {offer.title || offer.listing_title || t('friends.card.openListing')}
+      </a>
+      {offer.message && <p style={{ fontSize: '.82rem', margin: '6px 0', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{offer.message}</p>}
+      {status === 'pending' && Number.isFinite(expiry) && (
+        <div style={{ fontSize: '.72rem', color: 'var(--text-muted)', marginTop: 5 }}>{t('friends.card.offerExpiresAt', { time: fmt.datetime(offer.expires_at) })}</div>
+      )}
+      {status === 'pending' && (isSeller || isBuyer) && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+          {isSeller ? <>
+            <button type="button" disabled={busy} onClick={() => act('accept')}
+                    style={{ ...btn, color: 'var(--badge-good-fg)', background: 'var(--badge-good-bg)' }}>{t('market.offer.accept')}</button>
+            <button type="button" disabled={busy} style={btn} onClick={() => act('decline')}>{t('market.offer.decline')}</button>
+          </> : <button type="button" disabled={busy} style={btn} onClick={() => act('withdraw')}>{t('market.offer.withdraw')}</button>}
+        </div>
+      )}
+      {accepted && (isBuyer || isSeller) && <div style={{ fontSize: '.78rem', color: 'var(--badge-good-fg)', marginTop: 7 }}>
+        {t(isBuyer ? 'friends.card.offerReservedForYou' : 'friends.card.offerYouAccepted', { amount })}
+      </div>}
+      {status === 'declined' && reasonKey && <div style={{ fontSize: '.74rem', color: 'var(--text-muted)', marginTop: 6 }}>{t(reasonKey)}</div>}
+    </div>
+  )
 }
 
 // ── Meetup card ───────────────────────────────────────────────────────────────
@@ -663,9 +771,11 @@ function ContactDeclinedLine({ data, me }) {
 
 // One line for the Chats list. A share card reads as what it is, not as a URL;
 // an image reads as a photo rather than its raw url.
-function sysPreview(sys, t) {
+function sysPreview(sys, t, fmt) {
   switch (sys.kind) {
     case 'reserved':               return t('friends.preview.reserved', { title: sys.data.title })
+    case 'offer':
+    case 'offer_update':           return t('friends.preview.offer', { amount: fmt.money(sys.data.amount), title: sys.data.title || sys.data.listing_title || '' })
     case 'meetup':
     case 'meetup_update':          return t('friends.preview.meetup', { time: fmtMeetupAt(sys.data.at) })
     case 'contact':                return sys.data.scope === 'address' ? t('friends.preview.addressCard') : t('friends.preview.contactCard')
@@ -674,11 +784,11 @@ function sysPreview(sys, t) {
     default:                       return t('friends.preview.interested', { title: sys.data.title })
   }
 }
-function previewText(content, isMine, t) {
+function previewText(content, isMine, t, fmt) {
   const sys  = parseSystemMessage(content)
   const img  = sys ? null : parseImageMessage(content)
   const join = sys || img ? null : parseJoinUrl(content)
-  const body = sys  ? sysPreview(sys, t)
+  const body = sys  ? sysPreview(sys, t, fmt)
               : img  ? t('friends.preview.photo')
               : join ? t(join.type === 'travel' ? 'friends.card.travelInvite' : 'friends.card.billInvite')
               : content
@@ -836,6 +946,15 @@ export default function Friends() {
   const toastTimer = useRef(null)
   // ─ Meetup state ─
   const [meetupPickerOpen, setMeetupPickerOpen] = useState(false)
+  const [offerSheetOpen, setOfferSheetOpen] = useState(false)
+  const [offerStates, setOfferStates] = useState({})
+  const [offerAcceptTarget, setOfferAcceptTarget] = useState(null)
+  const [offerAcceptBusy, setOfferAcceptBusy] = useState(false)
+  const refreshOffers = useCallback(async () => {
+    const res = await api.get('/api/market/offers/mine?role=all')
+    if (res.ok) setOfferStates(previous => mergeOfferRows(previous, res.offers || []))
+  }, [])
+  useEffect(() => { refreshOffers().catch(() => {}) }, [refreshOffers])
   const [chatMenuOpen, setChatMenuOpen] = useState(false)
   // The accepted/pending card whose Cancel is awaiting confirmation.
   const [meetupCancelTarget, setMeetupCancelTarget] = useState(null)
@@ -1005,6 +1124,7 @@ export default function Friends() {
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return
       loadConversations()
+      refreshOffers().catch(() => {})
       if (tabRef.current === 'chats')    loadFriends()
       if (tabRef.current === 'requests') loadPending()
     }
@@ -1025,12 +1145,22 @@ export default function Friends() {
     if (!socket) return
 
     const askOnline  = () => socket.emit('friends_get_online')
+    const onReconnect = () => { askOnline(); refreshOffers().catch(() => {}) }
     const onOnline   = ({ online }) => setOnlineSet(new Set(online))
     const onAccepted = ({ from_user }) => {
       flash(t('friends.toast.acceptedYou', { name: from_user }), 'success')
       loadFriends(); loadConversations()
     }
     const onChatMessage = (msg) => {
+      const sys = parseSystemMessage(msg.content)
+      if (sys && (sys.kind === 'offer' || sys.kind === 'offer_update')) {
+        setOfferStates(previous => mergeOfferRows(previous, [sys.data]))
+        if (sys.data.status === 'accepted' || ['listing_fixed', 'listing_unavailable'].includes(sys.data.decline_reason)) {
+          api.get(`/api/market/listings/${encodeURIComponent(sys.data.listing_id)}?track=0`)
+            .then(d => publishSnapshot(sys.data.listing_id, { loading: false, listing: d.ok ? d.listing : null }))
+            .catch(() => {})
+        }
+      }
       const chat = activeChatRef.current
       const [sa, sb] = msg.room_key.split(':')
       const other = sa === user.username ? sb : sa
@@ -1086,7 +1216,7 @@ export default function Friends() {
     }
 
     if (socket.connected) askOnline()
-    socket.on('connect', askOnline)
+    socket.on('connect', onReconnect)
     socket.on('online_list', onOnline)
     socket.on('friend_accepted', onAccepted)
     socket.on('chat_message', onChatMessage)
@@ -1094,7 +1224,7 @@ export default function Friends() {
     socket.on('contact_request_resolved', onContactResolved)
 
     return () => {
-      socket.off('connect', askOnline)
+      socket.off('connect', onReconnect)
       socket.off('online_list', onOnline)
       socket.off('friend_accepted', onAccepted)
       socket.off('chat_message', onChatMessage)
@@ -1303,6 +1433,8 @@ export default function Friends() {
     pendingTimers.current.forEach(t => clearTimeout(t))
     pendingTimers.current.clear()
     setActiveChat(person)
+    setInterestDraft(null)
+    setOfferSheetOpen(false)
     setChatHistory([])
     setChatHasMore(false)
     setChatLoadingOlder(false)
@@ -1335,6 +1467,8 @@ export default function Friends() {
     activeChatForLoad.current = null
     window.__hzActiveChatWith = null
     setActiveChat(null)
+    setInterestDraft(null)
+    setOfferSheetOpen(false)
     setChatHistory([])
     setChatHasMore(false)
     setChatLoadingOlder(false)
@@ -1517,6 +1651,38 @@ export default function Friends() {
     requestContact(activeChat.username)
   }
 
+  const updateOffer = async (offer, action) => {
+    const endpoint = action === 'withdraw' ? 'withdraw' : 'respond'
+    const res = await api.post(`/api/market/offers/${encodeURIComponent(offer.offer_id)}/${endpoint}`, action === 'withdraw' ? {} : { action })
+    if (!res.ok) {
+      await refreshOffers().catch(() => {})
+      throw new Error(errText(res, t, 'friends.card.offerActionFailed'))
+    }
+    if (res.offer) setOfferStates(previous => mergeOfferRows(previous, [res.offer]))
+    if (res.listing) publishSnapshot(offer.listing_id, { loading: false, listing: res.listing })
+    await refreshOffers().catch(() => {})
+    flash(t(action === 'accept' ? 'market.offer.accepted' : action === 'decline' ? 'market.offer.declined' : 'market.offer.withdrawn'))
+  }
+  const onOfferRespond = async (offer, action) => {
+    if (action === 'accept') {
+      const res = await api.get(`/api/market/listings/${encodeURIComponent(offer.listing_id)}?track=0`)
+      if (!res.ok || !res.listing) throw new Error(errText(res, t, 'friends.card.offerActionFailed'))
+      publishSnapshot(offer.listing_id, { loading: false, listing: res.listing })
+      if (res.listing.status === 'reserved' && res.listing.reserved_for && res.listing.reserved_for !== offer.buyer) {
+        setOfferAcceptTarget({ ...offer, held_for_display: res.listing.reserved_for_display || t('common.member') })
+        return
+      }
+    }
+    await updateOffer(offer, action)
+  }
+  const confirmOfferAccept = async () => {
+    if (!offerAcceptTarget) return
+    setOfferAcceptBusy(true)
+    try { await updateOffer(offerAcceptTarget, 'accept'); setOfferAcceptTarget(null) }
+    catch (error) { flash(error.message, 'danger') }
+    finally { setOfferAcceptBusy(false) }
+  }
+
   const onMeetupRespond = async (meetupId, action) => {
     const res = await api.post(`/api/market/meetup/${encodeURIComponent(meetupId)}/respond`, { action })
     if (!res.ok) throw new Error(res.error || 'Failed')
@@ -1542,17 +1708,21 @@ export default function Friends() {
   // same picker (default now + 1 h). The server supersedes the old slot.
   const openMeetupPicker = () => setMeetupPickerOpen(true)
 
-  // The listing this chat is about: the latest meetup card knows it, else
-  // the most recent [sys:interest] / [sys:reserved] bubble.
+  // Prefer the attached draft, then the latest listing-related card in this room.
   const chatListingId = () => {
+    if (interestDraft?.listingId) return interestDraft.listingId
     for (let i = chatHistory.length - 1; i >= 0; i--) {
       const sys = parseSystemMessage(chatHistory[i].content)
-      if (sys && ['meetup', 'meetup_update', 'interest', 'reserved'].includes(sys.kind) && sys.data.listing_id) {
+      if (sys && ['meetup', 'meetup_update', 'offer', 'offer_update', 'interest', 'reserved'].includes(sys.kind) && sys.data.listing_id) {
         return sys.data.listing_id
       }
     }
     return null
   }
+
+  const { listing: offerListing } = useListingSnapshot(activeChat ? chatListingId() : null)
+  const canMakeOffer = !!(activeChat && offerListing?.negotiable && offerListing.seller_username === activeChat.username &&
+    offerListing.seller_username !== user.username && ['active', 'reserved'].includes(offerListing.status))
 
   // Returns false to keep the picker open on failure.
   const proposeMeetup = async (atUtc) => {
@@ -1887,6 +2057,17 @@ export default function Friends() {
         </Modal>
       )}
 
+      {offerSheetOpen && canMakeOffer && (
+        <OfferSheet listing={offerListing} onClose={() => setOfferSheetOpen(false)}
+                    onSent={() => { setInterestDraft(null); refreshOffers().catch(() => {}); flash(t('market.offer.sent')) }} />
+      )}
+      {offerAcceptTarget && (
+        <ConfirmDialog title={t('market.offer.switchTitle')}
+                       itemName={offerAcceptTarget.title || offerAcceptTarget.listing_title}
+                       message={t('market.offer.switchBody', { name: offerAcceptTarget.held_for_display })}
+                       confirmLabel={t('market.offer.switchConfirm')} destructive={false} busy={offerAcceptBusy}
+                       onConfirm={confirmOfferAccept} onClose={() => setOfferAcceptTarget(null)} />
+      )}
       {meetupPickerOpen && (
         <MeetupTimePicker onSubmit={proposeMeetup} onClose={() => setMeetupPickerOpen(false)} />
       )}
@@ -1956,7 +2137,7 @@ export default function Friends() {
                             <span className="fr-conv__name">{c.display_name}</span>
                             <span className="fr-conv__time">{listTime(c.last_at, t, fmt)}</span>
                           </span>
-                          <span className="fr-conv__last">{previewText(c.last_content, c.last_sender === user.username, t)}</span>
+                          <span className="fr-conv__last">{previewText(c.last_content, c.last_sender === user.username, t, fmt)}</span>
                           {!c.is_friend && (
                             <span className="fr-chip fr-chip--warn fr-chip--xs">
                               <i className="fas fa-user-plus" aria-hidden="true" />{t('friends.chats.notFriends')}
@@ -2257,10 +2438,12 @@ export default function Friends() {
                   // Same for a contact request: an Accept arrives as the
                   // contact card itself, a Deny as a small update.
                   const meetupStatus = {}
+                  const offerStatus = { ...offerStates }
                   const contactStatus = {}
                   for (const mm of chatHistory) {
                     const ss = parseSystemMessage(mm.content)
                     if (!ss) continue
+                    if (ss.kind === 'offer_update') offerStatus[ss.data.offer_id] = ss.data
                     if (ss.kind === 'meetup_update' && ss.data?.meetup_id) {
                       meetupStatus[ss.data.meetup_id] = ss.data.status
                     } else if (ss.kind === 'contact_request_update' && ss.data?.request_id) {
@@ -2280,7 +2463,7 @@ export default function Friends() {
                     }
                     const sysMsg = parseSystemMessage(m.content)
                     const isCard = !!parseJoinUrl(m.content) ||
-                      (sysMsg && ['meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update'].includes(sysMsg.kind))
+                      (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update'].includes(sysMsg.kind))
                     const state  = m._state
                     const stateCls = state === 'sending' ? ' is-pending'
                                    : state === 'failed'  ? ' is-failed'
@@ -2291,6 +2474,7 @@ export default function Friends() {
                            style={isCard ? { padding: 0 } : undefined}>
                         {renderMessageContent(m.content, isMe, navigate,
                           { t, me: user.username, partner: activeChat?.username, sendText, flash, onMeetupRespond, meetupStatus,
+                            offerStatus, onOfferRespond, onOfferWithdraw: offer => updateOffer(offer, 'withdraw'),
                             onMeetupCancel: setMeetupCancelTarget, onMeetupReschedule: openMeetupPicker,
                             contactStatus, onContactRespond: respondContact })}
                         <small>
@@ -2431,6 +2615,11 @@ export default function Friends() {
                             onClick={() => { setChatMenuOpen(false); openMeetupPicker() }}>
                       <span className="fr-plus-menu__icon"><i className="fas fa-calendar-plus" aria-hidden="true" /></span>
                       <span>{t('friends.pane.meetupAction')}</span>
+                    </button>
+                    <button type="button" className="fr-plus-menu__item" role="menuitem" disabled={!canMakeOffer}
+                            onClick={() => { setChatMenuOpen(false); setOfferSheetOpen(true) }}>
+                      <span className="fr-plus-menu__icon"><i className="fas fa-hand-holding-dollar" aria-hidden="true" /></span>
+                      <span>{t('market.offer.make')}</span>
                     </button>
                     <button type="button" className="fr-plus-menu__item" role="menuitem"
                             onClick={() => { setChatMenuOpen(false); openSharePreview() }}>
