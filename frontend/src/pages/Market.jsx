@@ -580,6 +580,7 @@ function ListingCard({
   dateOnly = false,
   onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onDetail,
   onReserve, onUnreserve, onPause, onUnpause,
+  pendingOffer = null, onMakeOffer = null, onOfferChat = null,
   // Multi-select (My Listings only). While `selectable`, the whole card is
   // one toggle and the owner action row is hidden so a tap can't land on
   // Delete by accident.
@@ -812,13 +813,26 @@ function ListingCard({
           )}
           <button
             className="market-card__btn market-card__btn--reach"
-            style={{ flexBasis: '100%' }}
+            style={{ flex: '1 1 130px' }}
             onClick={() => onReachOut(listing)}
             aria-label={t('market.card.messageAbout', { title: listing.title })}
           >
             <i className="fas fa-comment-dots" aria-hidden="true" />
             {t('market.card.messageSeller')}
           </button>
+          {currentUser && listing.negotiable && ['active', 'reserved'].includes(listing.status) && onMakeOffer && (
+            <button
+              type="button"
+              className="market-card__btn"
+              style={{ flex: '1 1 130px' }}
+              onClick={() => (pendingOffer ? onOfferChat?.(listing) : onMakeOffer(listing))}
+            >
+              <i className="fas fa-hand-holding-dollar" aria-hidden="true" />
+              {pendingOffer
+                ? t('market.offer.pending', { amount: fmt.money(pendingOffer.amount) })
+                : t('market.offer.make')}
+            </button>
+          )}
         </div>
       )}
       {showFunnel && <ListingFunnel funnel={funnel} />}
@@ -3249,6 +3263,9 @@ export default function Market() {
                         onEdit={setEditListing}
                         onReachOut={handleReachOut}
                         onSellerClick={openSeller}
+                        pendingOffer={pendingBuyerOffers.find(o => o.listing_id === l.id)}
+                        onMakeOffer={setOfferListing}
+                        onOfferChat={openOfferChat}
                         onDetail={() => openDetail(l.id)}
                         onReserve={mineHere ? reserveListing   : null}
                         onUnreserve={mineHere ? unreserveListing : null}
