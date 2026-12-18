@@ -376,6 +376,11 @@
   padding: 1px 6px; border-radius: 999px;
   font-weight: 700;
 }
+.gr-invite-form { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.gr-invite-row { width: 100%; min-height: 48px; cursor: pointer; }
+.gr-invite-row input { flex-shrink: 0; }
+.gr-invite-row__name { font-weight: 600; overflow-wrap: anywhere; }
+.gr-invite-row:has(input:disabled) { cursor: not-allowed; opacity: .6; }
 .gr-member-row__sub { font-size: .75rem; color: var(--text-muted, #6b7280); }
 
 .gr-req-row__body { flex: 1; min-width: 0; }

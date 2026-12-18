@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { useLocation } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
 import { useI18n, usePageTitle } from '../i18n'
@@ -6,6 +7,7 @@ import { parseTs } from '../i18n/fmt'
 import { isImeEnter } from '../lib/enterSubmit'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import { useLoading } from '../components/LoadingOverlay'
+import { useSocketEvent } from '../components/SocketProvider'
 import './Groups.css'
 
 const VISIBILITY_CODES = ['public', 'private']
@@ -386,6 +388,100 @@ function JoinPanel({ group, onJoined, onRequested, onError }) {
   )
 }
 
+// ── Invite friends ────────────────────────────────────────────────────────
+function InviteFriendsModal({ detail, onClose, onInvited, showToast }) {
+  const { t, fmt } = useI18n()
+  const [friends, setFriends] = useState([])
+  const [selected, setSelected] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    api.get('/api/friends/list').then(d => {
+      if (cancelled) return
+      if (d.ok) setFriends(d.friends || [])
+      else setError(t('groups.room.inviteError'))
+      setLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [t])
+
+  const members = new Set((detail.members || []).map(m => m.username))
+  const eligible = friends.filter(f => f.username !== detail.owner && !members.has(f.username))
+  const chosen = eligible.filter(f => selected.includes(f.username))
+  const close = () => { if (!busy) onClose() }
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (busy || chosen.length === 0) return
+    setBusy(true)
+    setError('')
+    let invited = 0
+    for (const friend of chosen) {
+      const d = await api.post(`/api/groups/${detail.id}/members`, { username: friend.username })
+      if (d.ok) invited++
+    }
+    await onInvited()
+    setBusy(false)
+    showToast(t('groups.room.inviteDone', {
+      n: fmt.number(invited), skipped: fmt.number(chosen.length - invited),
+    }), invited ? 'success' : 'danger')
+    if (invited) onClose()
+    else setError(t('groups.room.inviteError'))
+  }
+
+  return (
+    <Modal onClose={close} title={t('groups.room.inviteTitle')}>
+      {({ titleId }) => (
+        <form className="gr-invite-form" onSubmit={submit} aria-labelledby={titleId} aria-busy={busy}>
+          <div className="modal-header">
+            <h5 className="modal-title fw-semibold" id={titleId}>{t('groups.room.inviteTitle')}</h5>
+            <button type="button" className="btn-close" disabled={busy}
+                    aria-label={t('common.close')} onClick={close} />
+          </div>
+          <div className="modal-body">
+            <p className="gr-form__hint">{t('groups.room.inviteHint')}</p>
+            {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
+            {loading ? (
+              <div className="gr-empty" role="status">{t('groups.room.inviteLoading')}</div>
+            ) : !error && eligible.length === 0 ? (
+              <div className="gr-empty" role="status">{t('groups.room.inviteEmpty')}</div>
+            ) : (
+              <ul className="gr-member-list">
+                {eligible.map(friend => {
+                  const name = displayNameOr(friend.display_name, t('common.member'))
+                  return (
+                    <li key={friend.username}>
+                      <label className="gr-member-row gr-invite-row">
+                        <input type="checkbox" name="friends" disabled={busy}
+                               checked={selected.includes(friend.username)}
+                               onChange={e => setSelected(prev => e.target.checked
+                                 ? [...prev, friend.username] : prev.filter(u => u !== friend.username))} />
+                        <Avatar display={name} avatar={friend.avatar_url} size={32} />
+                        <span className="gr-member-row__meta gr-invite-row__name">{name}</span>
+                      </label>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+          <div className="modal-footer">
+            <button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={close}>
+              {t('common.cancel')}
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={loading || busy || chosen.length === 0}>
+              {busy ? t('common.sending') : t('groups.room.inviteSubmit')}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  )
+}
+
 // ── Group room (detail + chat) ──────────────────────────────────────────────
 function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast }) {
   const { t, fmt, lang } = useI18n()
@@ -395,6 +491,7 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
   const [draft, setDraft] = useState('')
   const [editing, setEditing] = useState(false)
   const [showMembers, setShowMembers] = useState(false)
+  const [showInvite, setShowInvite] = useState(false)
   const [showRequests, setShowRequests] = useState(false)
   const [requests, setRequests] = useState([])
   const [confirmArchive, setConfirmArchive] = useState(false)
@@ -404,9 +501,9 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
   const isMember = detail.my_status === 'member' || detail.owner === me
   const isOwner  = me && detail.owner === me
 
-  const refreshDetail = useCallback(async () => {
+  const refreshDetail = useCallback(async (member = isMember) => {
     if (!detail.id) return null
-    if (isMember) {
+    if (member) {
       const r = await api.get(`/api/groups/${detail.id}`)
       if (r.ok) { setDetail(r.group); return r.group }
       return null
@@ -415,6 +512,10 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
     if (r.ok) { setDetail(prev => ({ ...prev, ...r.group })); return r.group }
     return null
   }, [detail.id, isMember])
+
+  useSocketEvent('group_added', (d) => {
+    if (d.gid === detail.id) refreshDetail(true)
+  })
 
   const loadMessages = useCallback(async () => {
     if (!isMember) return
@@ -569,6 +670,9 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
         )}
         {isOwner && (
           <>
+            <button type="button" className="btn btn-outline-primary btn-sm" onClick={() => setShowInvite(true)}>
+              <i className="fas fa-user-plus" aria-hidden="true" /> {t('groups.room.invite')}
+            </button>
             <button type="button" className="btn btn-outline-primary btn-sm" onClick={() => setEditing(true)}>
               <i className="fas fa-pen" aria-hidden="true" /> {t('groups.room.editSettings')}
             </button>
@@ -700,6 +804,14 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
         </Modal>
       )}
 
+      {showInvite && isOwner && (
+        <InviteFriendsModal detail={detail} onClose={() => setShowInvite(false)}
+          showToast={showToast} onInvited={async () => {
+            const fresh = await refreshDetail()
+            onChanged?.(fresh || detail)
+          }} />
+      )}
+
       {showMembers && (
         <Modal onClose={() => setShowMembers(false)} title={t('groups.room.members')}>
           {({ titleId }) => (
@@ -827,6 +939,7 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
 
 // ── Root page ───────────────────────────────────────────────────────────────
 export default function Groups() {
+  const location = useLocation()
   const { t, lang } = useI18n()
   const { user } = useAuth()
   const { withLoading } = useLoading()
@@ -845,6 +958,25 @@ export default function Groups() {
   const [active, setActive] = useState(null)
   const [creating, setCreating] = useState(false)
   const [toast, showToast] = useToast()
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    if (!params.has('g')) return
+    const gid = params.get('g')
+    const url = new URL(window.location.href)
+    url.searchParams.delete('g')
+    window.history.replaceState(window.history.state, '', url)
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(gid)) return
+
+    let cancelled = false
+    const open = async () => {
+      let d = await api.get(`/api/groups/${gid}`)
+      if (!d.ok && !cancelled) d = await api.get(`/api/groups/${gid}/preview`)
+      if (!cancelled && d.ok) setActive(d.group)
+    }
+    open()
+    return () => { cancelled = true }
+  }, [location.search])
 
   useEffect(() => {
     const id = setTimeout(() => setDebouncedSearch(search.trim()), 250)
@@ -889,6 +1021,11 @@ export default function Groups() {
     else setLoading(false)
   }, [tab, active, loadLobby, loadMine])
 
+  useSocketEvent('group_added', () => {
+    loadMine()
+    if (tab === 'discover') loadLobby()
+  })
+
   const openGroup = async (g) => {
     const d = await api.get(g.my_status === 'member' ? `/api/groups/${g.id}` : `/api/groups/${g.id}/preview`)
     if (d.ok) setActive(d.group)
@@ -929,6 +1066,7 @@ export default function Groups() {
       <div className="gr-page container py-4">
         <Toast toast={toast} />
         <GroupRoom
+          key={active.id}
           group={active}
           me={me}
           categories={categoryList}
