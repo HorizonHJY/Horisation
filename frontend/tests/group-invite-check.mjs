@@ -11,6 +11,7 @@ import {
 const { chromium } = await loadPlaywright()
 const server = await ensureServer()
 const browser = await launchBrowser(chromium)
+const gid = 'ea623062-ec31-4b6b-ac23-ce7d1ee877b2'
 const friends = [
   { username: ME, display_name: 'Horizon' },
   { username: 'already-private-id', display_name: 'Existing member' },
@@ -24,7 +25,7 @@ try {
       const context = await browser.newContext({ viewport: VIEWPORTS[width] })
       await mockApi(context)
       const group = {
-        id: 'invite-check', name: 'Walking club', owner: ME, owner_display: 'Horizon',
+        id: gid, name: 'Walking club', owner: ME, owner_display: 'Horizon',
         my_status: 'member', visibility: 'public', join_policy: 'request', member_count: 2,
         members: [
           { username: ME, display_name: 'Horizon', role: 'owner' },
@@ -39,14 +40,14 @@ try {
       const posts = []
       await context.route('**/api/groups', json(() => { listReads++; return { ok: true, groups: [group] } }))
       await context.route('**/api/groups/lobby*', json({ ok: true, groups: [group] }))
-      await context.route('**/api/groups/invite-check', json(() => { detailReads++; return { ok: true, group } }))
+      await context.route(`**/api/groups/${gid}`, json(() => { detailReads++; return { ok: true, group } }))
       await context.route('**/api/friends/list', async route => {
         await sleep(150)
         const ok = friendState !== 'error'
         await json({ ok, friends: friendState === 'empty' ? [] : friends,
           error: ok ? undefined : 'DO NOT DISPLAY friend-private-a' }, ok ? 200 : 500)(route)
       })
-      await context.route('**/api/groups/invite-check/members', async route => {
+      await context.route(`**/api/groups/${gid}/members`, async route => {
         assert.equal(inFlight, 0, 'invites must be sequential')
         inFlight++
         const { username } = route.request().postDataJSON()
@@ -63,8 +64,12 @@ try {
       const page = await context.newPage()
       const errors = collectErrors(page)
       await quietInit(page, lang)
-      await page.goto(server.base + '/groups', { waitUntil: 'networkidle' })
-      await page.locator('.gr-card').click()
+      await page.goto(server.base + `/groups?keep=1&g=${gid}#invited`, { waitUntil: 'networkidle' })
+      await page.locator('.gr-chat').waitFor()
+      assert.equal(await page.locator('.gr-room__title').innerText(), group.name)
+      assert.equal(new URL(page.url()).search, '?keep=1', 'only g should be consumed')
+      assert.equal(new URL(page.url()).hash, '#invited')
+      assert.equal(await page.evaluate(() => history.state.idx), 0, 'router history state must survive')
       const invite = page.getByRole('button', { name: dict.groups.room.invite, exact: true })
       await invite.click()
       await page.getByRole('status').filter({ hasText: dict.groups.room.inviteLoading }).waitFor()
@@ -116,22 +121,81 @@ try {
       group.owner_display = 'Trail Guide'
       group.my_status = 'none'
       await page.getByRole('button', { name: dict.groups.room.back, exact: true }).click()
-      await context.route('**/api/groups/invite-check/preview', json({ ok: true, group }))
+      await context.route(`**/api/groups/${gid}/preview`, json({ ok: true, group }))
       await page.locator('.gr-card').click()
       assert.equal(await page.locator('.gr-chat').count(), 0)
       await sleep(100) // Let the newly mounted room subscribe before the server event.
       const beforeList = listReads
       const beforeDetail = detailReads
       group.my_status = 'member'
-      await page.evaluate(() => window.__hzFakeSocket.receive('group_added', { gid: 'invite-check', name: 'Walking club' }))
+      await page.evaluate(id => window.__hzFakeSocket.receive('group_added', { gid: id, name: 'Walking club' }), gid)
       await page.locator('.gr-chat').waitFor()
       assert.ok(listReads > beforeList, 'socket did not refresh group list')
       assert.ok(detailReads > beforeDetail, 'socket did not refresh open group')
       assert.equal(await page.getByRole('button', { name: dict.groups.room.invite, exact: true }).count(), 0, 'non-owner invite visible')
+      // Consumed links stay consumed after returning to the list and refreshing.
+      await page.getByRole('button', { name: dict.groups.room.back, exact: true }).click()
+      await page.locator('.gr-card').waitFor()
+      const beforeReload = detailReads
+      await page.reload({ waitUntil: 'networkidle' })
+      await page.locator('.gr-card').waitFor()
+      assert.equal(detailReads, beforeReload, 'refresh reopened a consumed deep link')
+
+      // Simulate router-observed query changes without remounting the page.
+      const navigate = async href => {
+        await page.evaluate(url => {
+          history.pushState(history.state, '', url)
+          window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }))
+        }, href)
+        await page.waitForFunction(() => !new URLSearchParams(location.search).has('g'))
+      }
+      let previewReads = 0
+      group.my_status = 'none'
+      await context.route(`**/api/groups/${gid}`, json(() => {
+        detailReads++
+        return { ok: false }
+      }, 403))
+      await context.route(`**/api/groups/${gid}/preview`, json(() => {
+        previewReads++
+        return { ok: true, group }
+      }))
+      await navigate(`/groups?g=${gid}`)
+      await page.locator('.gr-room').waitFor()
+      assert.ok(previewReads > 0, 'nonmember link did not fall back to preview')
+      assert.equal(await page.locator('.gr-chat').count(), 0)
+
+      const otherId = '6ed79784-93f3-47ad-a853-a81cd9e05211'
+      await context.route(`**/api/groups/${otherId}`, json({
+        ok: true, group: { ...group, id: otherId, name: 'Another group', my_status: 'member' },
+      }))
+      await navigate(`/groups?g=${otherId}`)
+      await page.getByRole('heading', { name: 'Another group', exact: true }).waitFor()
+      await page.locator('.gr-chat').waitFor()
+
+      await page.getByRole('button', { name: dict.groups.room.back, exact: true }).click()
+      await page.locator('.gr-card').waitFor()
+      await context.route(`**/api/groups/${gid}/preview`, json(() => {
+        previewReads++
+        return { ok: false }
+      }, 404))
+      const failedPreview = page.waitForResponse(r => r.url().endsWith(`/api/groups/${gid}/preview`))
+      await navigate(`/groups?g=${gid}`)
+      await failedPreview
+      await page.waitForLoadState('networkidle')
+      assert.equal(await page.locator('.gr-room').count(), 0, 'failed link should stay on list')
+      assert.equal(await page.locator('.gr-toast').count(), 0, 'failed link should be silent')
+
+      const requests = []
+      page.on('request', r => { if (r.url().includes('/api/groups/')) requests.push(r.url()) })
+      for (const invalid of ['', 'not-a-uuid', '../friends', 'x?y#z', '%ZZ']) {
+        await navigate(`/groups?g=${encodeURIComponent(invalid)}`)
+        assert.equal(await page.locator('.gr-room').count(), 0)
+      }
+      assert.deepEqual(requests, [], 'invalid IDs must not trigger group requests')
       assert.ok((await page.locator('#root').innerText()).trim())
       assert.deepEqual(errors.pageerrors, [])
       assert.deepEqual(errors.consoleErrors, [])
-      console.log(`PASS groups invite ${lang} ${width}: selection/filter, sequential partial success, failure/empty/loading, socket list+room, no username/overflow`)
+      console.log(`PASS groups invite ${lang} ${width}: selection/filter, sequential partial success, failure/empty/loading, socket list+room, deep link/member/preview/query changes/refresh/invalid/failure, no username/overflow`)
       await context.close()
     }
   }

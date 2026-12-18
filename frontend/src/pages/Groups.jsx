@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { useLocation } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
 import { useI18n, usePageTitle } from '../i18n'
@@ -938,6 +939,7 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
 
 // ── Root page ───────────────────────────────────────────────────────────────
 export default function Groups() {
+  const location = useLocation()
   const { t, lang } = useI18n()
   const { user } = useAuth()
   const { withLoading } = useLoading()
@@ -956,6 +958,25 @@ export default function Groups() {
   const [active, setActive] = useState(null)
   const [creating, setCreating] = useState(false)
   const [toast, showToast] = useToast()
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    if (!params.has('g')) return
+    const gid = params.get('g')
+    const url = new URL(window.location.href)
+    url.searchParams.delete('g')
+    window.history.replaceState(window.history.state, '', url)
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(gid)) return
+
+    let cancelled = false
+    const open = async () => {
+      let d = await api.get(`/api/groups/${gid}`)
+      if (!d.ok && !cancelled) d = await api.get(`/api/groups/${gid}/preview`)
+      if (!cancelled && d.ok) setActive(d.group)
+    }
+    open()
+    return () => { cancelled = true }
+  }, [location.search])
 
   useEffect(() => {
     const id = setTimeout(() => setDebouncedSearch(search.trim()), 250)
@@ -1045,6 +1066,7 @@ export default function Groups() {
       <div className="gr-page container py-4">
         <Toast toast={toast} />
         <GroupRoom
+          key={active.id}
           group={active}
           me={me}
           categories={categoryList}
