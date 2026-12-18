@@ -1,8 +1,8 @@
 {
-  "version": "1.0.58",
-  "display": "1.0.58",
-  "git_sha": "3aa39a7",
-  "released_at": "2026-12-18T13:56:53Z",
-  "summary_zh": "语言切换放开给所有用户，地球图标旁显示中文/EN；可议价商品在浏览卡片上直接有「出价」按钮，并显示待处理出价。",
-  "summary_en": "Language switching is now available to everyone with a 中文/EN label next to the globe; negotiable listings get a Make offer button on the Browse card, showing any pending offer."
+  "version": "1.0.59",
+  "display": "1.0.59",
+  "git_sha": "f872d3d",
+  "released_at": "2026-12-18T14:11:25Z",
+  "summary_zh": "iOS 第 1 阶段 PR 2：新增 user 注销/条款/AI 同意/停用四个字段，以及 reports、blocks、hidden_content 三张表；迁移幂等，不改现有数据。",
+  "summary_en": "iOS Phase 1 PR 2: adds four user columns (deleted_at, terms_accepted_at, ai_consent_at, suspended_until) and the reports, blocks and hidden_content tables; idempotent migration, existing data untouched."
 }
