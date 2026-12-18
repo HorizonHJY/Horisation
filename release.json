@@ -1,8 +1,8 @@
 {
-  "version": "1.0.57",
-  "display": "1.0.57",
+  "version": "1.0.56",
+  "display": "1.0.56",
   "git_sha": "588bbfe",
   "released_at": "2026-12-17T17:53:06Z",
-  "summary_zh": "上架可选议价，买家出价、卖家接受后预留；聊天卡片与出价追踪同步上线。",
-  "summary_en": "Negotiable listings and price offers: accept to reserve, chat actions and offer tracking."
+  "summary_zh": "修我的上架列表日期：纯日期短路已删除，不带时区的时间统一按 UTC 再转芝加哥日期，跨午夜不再显示错一天。",
+  "summary_en": "Fix My Listings dates: removed the plain-date short-circuit so naive timestamps use the shared UTC parser and show the Chicago day."
 }
