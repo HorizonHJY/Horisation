@@ -1,6 +1,7 @@
 /** @type {typeof import('./en.js').default} */
 const zh = {
   "nav": {
+    "places": "好去处",
     "home": "首页",
     "market": "集市",
     "sublets": "房源",
@@ -51,6 +52,69 @@ const zh = {
     "underDevTitle": "正在开发中",
     "underDevBody": "这部分还在建设中，稍后再来看看！",
     "backHome": "返回首页"
+  },
+  "places": {
+    "add": "+ 新增",
+    "edit": "编辑好去处",
+    "back": "返回好去处",
+    "empty": "暂无好去处。",
+    "notFound": "找不到这个好去处。",
+    "draft": "未发布",
+    "visitLink": "打开链接",
+    "retry": "重试",
+    "ratingValue": "评分 {n}/5",
+    "distanceValue": "{n} 公里",
+    "durationValue": "{n} 分钟",
+    "englishOnly": "内容请用英文填写。* 为必填项。",
+    "coverHint": "一张 JPG 或 PNG，不超过 5 MB。",
+    "coverWrongType": "请选择 JPG 或 PNG 图片。",
+    "coverTooLarge": "封面不能超过 5 MB。",
+    "removeCover": "移除封面",
+    "coverFailed": "条目已保存，但封面未能更新。请编辑条目重试。",
+    "saved": "好去处已保存。",
+    "deleted": "好去处已删除。",
+    "deleteTitle": "删除好去处？",
+    "deleteBody": "此条目及其封面将被永久删除。",
+    "field": {
+      "category": "分类",
+      "cuisine": "菜系",
+      "title": "标题",
+      "subtitle": "副标题",
+      "summary": "摘要",
+      "body": "正文",
+      "address": "地址",
+      "link_url": "链接（http/https）",
+      "price_level": "价位（1–4）",
+      "rating": "评分（0–5，每次半分）",
+      "distance_km": "距离（公里）",
+      "duration_min": "时长（分钟）",
+      "difficulty": "难度",
+      "sort_order": "排序",
+      "published": "已发布",
+      "cover": "封面"
+    },
+    "cat": {
+      "restaurant": "餐厅",
+      "trail": "步道",
+      "guide": "经验"
+    },
+    "cuisine": {
+      "chinese": "中餐",
+      "japanese": "日料",
+      "korean": "韩餐",
+      "thai_viet": "泰越",
+      "american": "美式",
+      "mexican": "墨西哥",
+      "italian": "意式",
+      "brunch": "早午餐咖啡",
+      "dessert": "甜品饮品",
+      "other": "其他"
+    },
+    "difficulty": {
+      "easy": "简单",
+      "moderate": "中等",
+      "hard": "困难"
+    }
   },
   "memo": {
     "views": "备忘录视图",
@@ -2023,6 +2087,13 @@ const zh = {
     }
   },
   "errors": {
+    "INVALID_JSON": "请提交有效的 JSON 对象。",
+    "COVER_UPLOAD_FAILED": "封面上传失败，请重试。",
+    "BAD_PLACE": "请检查字段、长度限制和数值范围。",
+    "BAD_URL": "请输入有效的 http 或 https 链接。",
+    "PLACE_NOT_FOUND": "找不到这个好去处。",
+    "BAD_CUISINE": "餐厅必须选择菜系，其他分类不设菜系。",
+    "BAD_CATEGORY": "请选择有效分类。",
     "BAD_DUE_TIME": "时间必须是 HH:MM（24 小时制）。",
     "BAD_DUE_DATE": "截止日期必须是有效的 YYYY-MM-DD。",
     "BAD_TYPE": "未知的备忘类型。",

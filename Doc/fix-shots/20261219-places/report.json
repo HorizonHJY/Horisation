@@ -1,0 +1,114 @@
+[
+  {
+    "tag": "en-390-horizon-light",
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "en-390-user-light",
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "en-1440-horizon-light",
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "en-1440-user-light",
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-390-horizon-light",
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-390-user-light",
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-1440-horizon-light",
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-1440-user-light",
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "en-390-horizon-dark",
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "en-390-user-dark",
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "en-1440-horizon-dark",
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "en-1440-user-dark",
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-390-horizon-dark",
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-390-user-dark",
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-1440-horizon-dark",
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-1440-user-dark",
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  }
+]

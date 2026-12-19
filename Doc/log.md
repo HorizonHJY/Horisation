@@ -1,3 +1,12 @@
+## 2026-12-19 — Places / 好去处（Release N+1，本地实现，未发布）
+
+- **范围**：按批准备忘录 B1–B13 / §3.2 新增 `places` 表、分类／菜系枚举、登录只读 API、精确 Horizon-role 写权限；未发布条目仅 Horizon 可见。单张 JPG/PNG ≤5 MiB 封面沿用 Groups 的「先存新 key，再清旧对象；DB 失败删新对象」模式，删条目清封面。
+- **前端**：Community 的 Groups 后新增 Places；`/places` 分类／菜系二级分组和计数，`/places/:placeId` 可直达详情／404。新增大 Modal 默认关闭，编辑／确认删除只出现在详情头部且仅 Horizon 可见。英文内容字段（无 `_zh` 列）、中英文 UI／错误码、排序及各分类字段；封面失败保留已保存条目并 toast。
+- **响应式决定**：390px 单列，1440px 五列；复用 Groups 卡片／hero 配方、共享主题令牌和 Modal／ConfirmDialog／toast。浏览器验收修复了索引跳详情时新路由先于数据到达导致的空详情渲染，现按当前路由的数据就绪状态挂载。
+- **验证**：CI 同款先 `init_db()` 初始化全新 worktree 的空库，再由 `/opt/homebrew/bin/python3.11 -m pytest tests -q -p no:cacheprovider` 得到 **698 passed +155 subtests**；`npm test` **154/154**、i18n shadow clean；`npm run build` 通过（既有 >500kB chunk 提示）。完整 Chromium `CHROME_PATH` 验收 **16/16**：390/1440 × en/zh × horizon/user × light/dark；分组、写控件、表单默认关闭、create/edit/confirm-delete、分类切换、封面校验／失败保留、详情直达／404／未发布、空态、非空 root、无横向溢出、文字对比 ≥4.5:1、零 JS pageerror／console error。预期 mock 的 404/502 网络资源错误单独排除；Socket.IO 采用仓库共享 fake-socket Vite harness，不访问本机 AirPlay 的 5000 端口。
+- **证据**：`Doc/fix-shots/20261219-places/`（40 张截图、`report.json`、`db-audit.json`）；合成库 `/tmp/hz-places-audit.sqlite` 由只读 `scripts/db_audit.py` 审计，quick_check ok、无重复索引，分类／排序查询使用 `ix_places_category_sort`。不是线上数据库快照或 database-reviewer 结论。
+- **评审／交付边界**：作者 Codex，**unreviewed**。尝试启动 Fable 5.1 专用 code-reviewer 被子会话工具策略拒绝（只允许 spawn implementer），未获得独立审查 verdict；无已确认 P1 finding，路由空详情为作者自测修复。按工作区「审查无法运行时停在 branch commit」门禁，仅本地提交 `feat/places`（base `1c5b984`）；Fable 代码评审和 database-reviewer 由父会话继续，审查前不得合并／发布。不 bump `release.json`、不 push、不部署；未验证线上版本或真实 R2／iPhone。
+
 ## 2026-12-17 — Market offers（本地实现，未推送／部署）
 
 - **范围**：默认固定价、可选议价；72 小时报价、金额校验与 5 次/24h 限额；原子接受并预留、竞争报价关闭；聊天卡片／推送、卖家报价条与计数、买家 Browse 报价追踪；中英文同步。接受不等于售出。

@@ -75,6 +75,17 @@ def login_optional(f):
         return f(*args, **kwargs)
     return decorated_function
 
+def horizon_required(f):
+    """Only the Horizon role may curate member-readable content."""
+    @wraps(f)
+    @login_required
+    def decorated_function(*args, **kwargs):
+        if request.current_user.get('role') != 'horizon':
+            return jsonify(ok=False, code='HORIZON_REQUIRED', error='Horizon permission required'), 403
+        return f(*args, **kwargs)
+    return decorated_function
+
+
 def admin_required(f):
     """管理员权限验证装饰器"""
     @wraps(f)

@@ -1,6 +1,6 @@
 # Horisation — Data Storage Reference
 
-Last updated: 2026-09-20
+Last updated: 2026-12-19
 
 ---
 
@@ -31,6 +31,46 @@ Created automatically on app startup via `init_db()` in `market_db.py`. A few mo
 own tables on the same file and create them from their own `init_*_db()` in `app.py`: `travel_db`,
 `bill_db`, `market_task_db`, `tarot_db`, and the AI layer's `Backend/Service/ai/usage.py`.
 Built with SQLAlchemy ORM — can migrate to PostgreSQL by changing the engine URL (one line).
+
+### Table: `places`
+
+Curated English-only recommendations, owned by `Backend/Controller/places_db.py`.
+Created idempotently by `init_places_db()` in `app.py` using the shared market DB
+engine; additive new table only, with no changes to existing data.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | VARCHAR(36) | UUID PK |
+| category | VARCHAR(20) NOT NULL | `restaurant` / `trail` / `guide` |
+| cuisine | VARCHAR(20) NULL | Required for restaurants, NULL otherwise; fixed `CUISINES` enum |
+| title | VARCHAR(80) NOT NULL | Required English title |
+| subtitle | VARCHAR(80) NOT NULL | English, default empty |
+| summary | VARCHAR(200) NOT NULL | English, default empty |
+| body | TEXT NOT NULL | English plain text, default empty |
+| cover_url / cover_key | TEXT NULL | One optional R2 image, `places/` prefix |
+| link_url | VARCHAR(500) NOT NULL | Empty or absolute HTTP(S) URL |
+| address | VARCHAR(200) NOT NULL | English, default empty |
+| price_level | INTEGER NULL | 1–4 |
+| rating | REAL NULL | 0–5, in 0.5 steps |
+| distance_km | REAL NULL | Nonnegative |
+| duration_min | INTEGER NULL | Nonnegative whole minutes |
+| difficulty | VARCHAR(10) NULL | `easy` / `moderate` / `hard` |
+| sort_order | INTEGER NOT NULL | Default 0; ascending, then created_at descending |
+| published | INTEGER NOT NULL | Default 1; 0 visible only to Horizon |
+| created_by | VARCHAR(100) NOT NULL | Authenticated writer; never accepted from client JSON |
+| created_at / updated_at | DATETIME NOT NULL | UTC; API serializes with `Z` |
+
+Index: **`ix_places_category_sort(category, sort_order)`**. Expected fewer than
+200 rows; no new PII. No translated content columns: category/cuisine labels are
+server enum/UI framework metadata, not authored content.
+
+Read routes require login; all writes require `role == 'horizon'`. Validation is
+in `places_db` (including merged PUT values); raw SQL should not bypass those
+rules. Cover replacement commits its new key before cleaning the old R2 object;
+DB failure cleans the new object, and entry deletion cleans its stored cover.
+See [Places](places.md) for API, field limits and test instructions.
+
+---
 
 ### Table: `user`
 

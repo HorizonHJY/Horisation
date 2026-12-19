@@ -30,6 +30,7 @@ import Fx from './pages/Fx'
 import Feedback from './pages/Feedback'
 import Friends from './pages/Friends'
 import Groups from './pages/Groups'
+import Places from './pages/Places'
 import UserProfile from './pages/UserProfile'
 import TravelPlanner from './pages/TravelPlanner'
 import TravelJournal from './pages/TravelJournal'
@@ -560,6 +561,8 @@ export default function App() {
             <Route path="/fun/undercover" element={<PrivateRoute><Undercover /></PrivateRoute>} />
             <Route path="/friends"           element={<PrivateRoute><Friends /></PrivateRoute>} />
             <Route path="/groups"            element={<PrivateRoute><Groups /></PrivateRoute>} />
+            <Route path="/places"            element={<PrivateRoute><Places /></PrivateRoute>} />
+            <Route path="/places/:placeId"   element={<PrivateRoute><Places /></PrivateRoute>} />
             <Route path="/travel"            element={<PrivateRoute><TravelPlanner /></PrivateRoute>} />
             <Route path="/t/:planId"          element={<PrivateRoute><TravelShareRedirect /></PrivateRoute>} />
             <Route path="/t/:planId/journal"  element={<PrivateRoute><TravelJournal /></PrivateRoute>} />
