@@ -1720,6 +1720,9 @@ def respond_meetup(meetup_id):
     # Accepting while an older accepted slot still stands: the newer time
     # wins and the old one is retired, same as a fresh proposal would do.
     if new_status == 'accepted':
+        other = meetup['buyer'] if me == meetup['seller'] else meetup['seller']
+        if other in _exclusion().users:
+            return _err('BLOCKED', 'Interaction unavailable.', 403)
         for old in market_db.supersede_live_meetups(meetup['listing_id'], meetup['seller'], meetup['buyer'],
                                                     exclude_id=meetup_id, statuses=('accepted',)):
             _send_meetup_card('meetup_update', me, meetup['seller'], meetup['buyer'],

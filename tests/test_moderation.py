@@ -383,6 +383,41 @@ def test_blocked_meetup_proposals_leave_no_writes(api, blocker, blocked, propose
 
 
 @pytest.mark.parametrize('blocker,blocked', [('alice', 'bob'), ('bob', 'alice')])
+@pytest.mark.parametrize('responder', ['alice', 'bob'])
+def test_blocked_meetup_accept_leaves_live_meetups_unchanged(api, blocker, blocked, responder):
+    lid = listing()
+    proposer = 'bob' if responder == 'alice' else 'alice'
+    at = datetime.utcnow() + timedelta(days=1)
+    previous = market_db.create_meetup(lid, 'bob', 'alice', proposer, at)
+    market_db.update_meetup_status(previous['id'], 'accepted')
+    pending = market_db.create_meetup(lid, 'bob', 'alice', proposer, at + timedelta(hours=1))
+    moderation_db.block(blocker, blocked)
+    response = api('POST', f'/api/market/meetup/{pending["id"]}/respond', user=responder,
+                   json={'action': 'accept'})
+    assert response.status_code == 403 and response.json['code'] == 'BLOCKED'
+    assert market_db.get_meetup(previous['id'])['status'] == 'accepted'
+    assert market_db.get_meetup(pending['id'])['status'] == 'pending'
+    with api.sessions() as db:
+        assert db.query(market_db.PrivateChatMessage).count() == 0
+
+
+@pytest.mark.parametrize('blocker,blocked', [('alice', 'bob'), ('bob', 'alice')])
+@pytest.mark.parametrize('action', ['decline', 'cancel', 'withdraw'])
+def test_blocked_meetup_deescalation_is_allowed(api, blocker, blocked, action):
+    mid = market_db.create_meetup(listing(), 'bob', 'alice', 'alice',
+                                  datetime.utcnow() + timedelta(days=1))['id']
+    moderation_db.block(blocker, blocked)
+    if action == 'decline':
+        response = api('POST', f'/api/market/meetup/{mid}/respond', user='bob',
+                       json={'action': 'decline'})
+    else:
+        response = api('POST', f'/api/market/meetup/{mid}/cancel',
+                       user='alice' if action == 'withdraw' else 'bob')
+    assert response.status_code == 200
+    assert market_db.get_meetup(mid)['status'] == ('declined' if action == 'decline' else 'cancelled')
+
+
+@pytest.mark.parametrize('blocker,blocked', [('alice', 'bob'), ('bob', 'alice')])
 @pytest.mark.parametrize('action', ['accept', 'decline'])
 def test_blocked_offer_response_leaves_offer_and_listing_unchanged(api, blocker, blocked, action):
     lid = market_db.create_listing('bob', 'Desk', 'Oak', 20, 'furniture', 'dm', negotiable=True)
