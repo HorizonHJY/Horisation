@@ -335,15 +335,15 @@
 
 ## 0. Current Status
 
-- 线上版本：1.0.67（父会话提供的 PR2 已合并基线；本轮未部署、未复验线上）。
-- 进行中：Farm PR3 原子批量售卖与成熟提醒 worker 已完成本地实现，未发布。
-- 阻塞：Farm PR3 的 Fable 5.1 代码评审及 database-reviewer 签核未取得，子会话策略仅允许 implementer。
-- 下一步：父会话补双审后合并 PR3；PR4 加农场页面与入口。
+- 线上版本：1.0.68（`a2c8720`；Deploy 与 Backend Tests success）。
+- 进行中：Farm PR4 农场页面与入口未开工（PR1–PR3 后端已上线）。
+- 阻塞：无。
+- 下一步：Farm PR4 前端页面与入口；处理已记录的 P2（枯萎作物提醒、worker 启动回退、`farm_coin_ledger` 清理）。
 - 更新日期：2026-12-19。
 
 ### Latest Summary
 
-## 2026-12-19 — Farm PR3 售卖与成熟提醒（本地／未发布）
+## 2026-12-19 — Farm PR3 售卖与成熟提醒（1.0.68 · a2c8720 · 已上线）
 
 - **结果**：新增登录后 `POST /api/farm/sell`，整批校验／按 Chicago 当日持久价格计价；库存条件扣减、逐作物金币流水与余额、零库存清理和最新 Me 在同一 `BEGIN IMMEDIATE`，任一不足整批回滚；复用 20 次／60 秒写限流。
 - **成熟提醒**：每进程 Socket.IO 后台任务每 60 秒检查，按 owner 整批条件认领 `notified_ready_seq` 后再发 `farm_ripe`；在线只 socket，离线追加 push；普通成熟／榴莲 next_fruit_at 与新茬 seq 均覆盖。进程内 Chicago 每日合并，跨进程／重启新茬最多每进程每日一条；崩溃可丢提醒，同茬不重发。
@@ -352,7 +352,7 @@
 - **评审**：作者 Codex。父会话补双审：Fable 5.1 code-reviewer **PASS WITH P2**（无 P1；自行运行 1043 passed +155 subtests、农场 214 passed），database-reviewer **PASS WITH P2**（无 P1；无 DDL，`pending_ripe` 走 `ix_farm_plots_ready`，售卖与认领均在 `BEGIN IMMEDIATE` 内条件更新）。P2 留档：① 枯萎作物在 worker 停机 ≥48 小时后仍可能被成熟查询选中（与计划 §6 一致，后续 todo）；② worker 启动失败只重置 `_started`，无回退（与 `meetup_worker` 不一致）；③ `farm_worker.py` 重复了 `_push_if_offline` 逻辑；④ `farm_coin_ledger` 无清理，按频率约 18 个月到 100k 行复审阈值；⑤ 跨模块调用私有 `farm_db._utcnow`。无前端、未做真实 push／线上验收，随本次合并发布。
 
 
-## 2026-12-19 — Farm PR2 生长与好友互动（本地／未发布）
+## 2026-12-19 — Farm PR2 生长与好友互动（1.0.67 · 89a662b · 已上线）
 
 - **结果**：新增 8 个登录接口：种植、收获、偷菜、化肥使用、好友概览、好友农场、个人动态和集市点击；普通作物 48 小时枯萎清理，榴莲 48 小时生长后 7 茬 × 24 小时 × 10 个。种植同作物限 3／榴莲限 1，等级水果校验及一次性免费树苗、200 件仓库、每茬每好友偷 1 个、地主至少留一半、Chicago 每日偷菜上限 10 均已落地。
 - **数据／提醒**：无 schema 或索引变更；写入 `BEGIN IMMEDIATE`、条件更新核对 rowcount、Python 时间阈值绑定。好友及双向屏蔽隔离，访客隐藏产量；收获／偷菜共用每日 +5 XP；偷菜 socket 与离线 push 按双方组合合并 60 分钟；动态／偷菜记录按 30 天作用域清理。
@@ -361,7 +361,7 @@
 - **评审／边界**：作者 Codex，**unreviewed**；Fable 5.1 code-reviewer 与 database-reviewer 启动均被子会话 allowlist 拒绝（仅允许 implementer），父会话须补双审方可合并。仅本地分支提交，不 bump `release.json`、不 push、不部署、无前端；`/sell` 与成熟提醒留 PR3。已记录的 PR1 P2 不在本次扩大修复。
 
 
-## 2026-12-19 — Farm PR1 核心后端（本地／未发布）
+## 2026-12-19 — Farm PR1 核心后端（1.0.66 · dbd7ce2 · 已上线）
 
 - **结果**：12 种作物配置、9 张增量表与 5 个命名索引；登录后的 `/api/farm/me`、`/shop`、`/warehouse`、`/buy`。初始 6 地块／0 币，扩地上限 12；金币解锁、等级水果及 L6 一次性免费树苗、化肥购买。无页面、种植／收获／偷菜／售卖接口或 worker。
 - **数据**：写事务显式 `BEGIN IMMEDIATE`，条件更新及 ledger 余额回读；价格由 Chicago 日期稳定 SHA-1 种子生成，持久化防覆盖；等级赠送幂等。`/buy` MVP 不带幂等令牌，重复购买风险与禁止自动重试已写入领域文档；ledger 100k 行触发设计复审。
