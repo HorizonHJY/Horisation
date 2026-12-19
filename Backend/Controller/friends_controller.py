@@ -327,7 +327,8 @@ def get_contact_sent():
 @login_required
 def get_unread():
     me       = request.current_user['username']
-    by_friend = market_db.get_unread_counts(me)
+    from Backend.Service.visibility import exclude_for
+    by_friend = market_db.get_unread_counts(me, hidden=exclude_for(me).hidden.get('private_message', set()))
     return jsonify({'ok': True, 'total': sum(by_friend.values()), 'by_friend': by_friend})
 
 
@@ -342,7 +343,8 @@ def get_notifications():
     every event while the tab was asleep.
     """
     me        = request.current_user['username']
-    by_friend = market_db.get_unread_counts(me)
+    from Backend.Service.visibility import exclude_for
+    by_friend = market_db.get_unread_counts(me, hidden=exclude_for(me).hidden.get('private_message', set()))
     return jsonify({
         'ok': True,
         'unread': {'total': sum(by_friend.values()), 'by_friend': by_friend},

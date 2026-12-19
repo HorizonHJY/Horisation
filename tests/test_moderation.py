@@ -350,3 +350,113 @@ def test_blocked_market_cards_and_push_fanout(api, monkeypatch):
     assert api('POST', f'/api/market/listings/{listing()}/interest').status_code == 403
     with api.sessions() as db:
         assert db.query(market_db.PrivateChatMessage).count() == 0
+
+
+@pytest.mark.parametrize('blocker,blocked', [('alice', 'bob'), ('bob', 'alice')])
+def test_blocked_offer_proposals_leave_no_writes(api, blocker, blocked):
+    lid = market_db.create_listing('bob', 'Desk', 'Oak', 20, 'furniture', 'dm', negotiable=True)
+    previous = market_db.create_offer(lid, None, 'alice', 10, 'Previous offer')
+    moderation_db.block(blocker, blocked)
+    response = api('POST', f'/api/market/listings/{lid}/offers',
+                   json={'amount': 12, 'message': 'Unwanted text'})
+    assert response.status_code == 403 and response.json['code'] == 'BLOCKED'
+    assert market_db.get_offer(previous['id'])['status'] == 'pending'
+    with api.sessions() as db:
+        assert db.query(market_db.ListingOffer).count() == 1
+        assert db.query(market_db.PrivateChatMessage).count() == 0
+
+
+@pytest.mark.parametrize('blocker,blocked', [('alice', 'bob'), ('bob', 'alice')])
+@pytest.mark.parametrize('proposer', ['alice', 'bob'])
+def test_blocked_meetup_proposals_leave_no_writes(api, blocker, blocked, proposer):
+    lid = listing()
+    at = datetime.utcnow() + timedelta(days=1)
+    previous = market_db.create_meetup(lid, 'bob', 'alice', 'alice', at)
+    moderation_db.block(blocker, blocked)
+    response = api('POST', '/api/market/meetup', user=proposer,
+                   json={'listing_id': lid, 'buyer': 'alice', 'at': at.isoformat()})
+    assert response.status_code == 403 and response.json['code'] == 'BLOCKED'
+    assert market_db.get_meetup(previous['id'])['status'] == 'pending'
+    with api.sessions() as db:
+        assert db.query(market_db.MarketMeetup).count() == 1
+        assert db.query(market_db.PrivateChatMessage).count() == 0
+
+
+@pytest.mark.parametrize('blocker,blocked', [('alice', 'bob'), ('bob', 'alice')])
+@pytest.mark.parametrize('action', ['accept', 'decline'])
+def test_blocked_offer_response_leaves_offer_and_listing_unchanged(api, blocker, blocked, action):
+    lid = market_db.create_listing('bob', 'Desk', 'Oak', 20, 'furniture', 'dm', negotiable=True)
+    offer = market_db.create_offer(lid, None, 'alice', 10)
+    moderation_db.block(blocker, blocked)
+    response = api('POST', f'/api/market/offers/{offer["id"]}/respond', user='bob',
+                   json={'action': action})
+    assert response.status_code == 403 and response.json['code'] == 'BLOCKED'
+    assert market_db.get_offer(offer['id'])['status'] == 'pending'
+    assert market_db.get_listing(lid)['status'] == 'active'
+    with api.sessions() as db:
+        assert db.query(market_db.PrivateChatMessage).count() == 0
+
+
+def test_offer_message_filter_runs_before_superseding_or_sending(api):
+    lid = market_db.create_listing('bob', 'Desk', 'Oak', 20, 'furniture', 'dm', negotiable=True)
+    first = api('POST', f'/api/market/listings/{lid}/offers',
+                json={'amount': 10, 'message': 'Can collect today'})
+    assert first.status_code == 201 and first.json['offer']['message'] == 'Can collect today'
+    response = api('POST', f'/api/market/listings/{lid}/offers',
+                   json={'amount': 12, 'message': 'CHILD PORNOGRAPHY'})
+    assert response.status_code == 422 and response.json['code'] == 'CONTENT_BLOCKED'
+    assert market_db.get_offer(first.json['offer']['id'])['status'] == 'pending'
+    with api.sessions() as db:
+        assert db.query(market_db.ListingOffer).count() == 1
+        assert db.query(market_db.PrivateChatMessage).count() == 1
+    # Decline reasons are server enums, not a second free-text channel.
+    response = api('POST', f'/api/market/offers/{first.json["offer"]["id"]}/respond', user='bob',
+                   json={'action': 'decline', 'decline_reason': 'CHILD PORNOGRAPHY'})
+    assert response.status_code == 200 and response.json['offer']['decline_reason'] == 'seller'
+    with api.sessions() as db:
+        assert all('CHILD PORNOGRAPHY' not in row.content for row in db.query(market_db.PrivateChatMessage))
+
+
+def test_rail_cache_write_evicts_expired_exclusion_keys(api, monkeypatch):
+    import time
+    now = time.time()
+    monkeypatch.setattr(market_controller, '_RAIL_CACHE', {
+        ('expired-viewer',): (now - 1, {}),
+        ('live-viewer',): (now + 300, {}),
+    })
+    assert api('GET', '/api/market/rail?seed=1234').status_code == 200
+    assert ('expired-viewer',) not in market_controller._RAIL_CACHE
+    assert ('live-viewer',) in market_controller._RAIL_CACHE
+    assert len(market_controller._RAIL_CACHE) == 2
+
+
+def test_hidden_private_messages_do_not_count_in_either_badge_endpoint(api):
+    visible = market_db.save_chat_message('alice:bob', 'bob', 'Visible')
+    hidden = market_db.save_chat_message('alice:bob', 'bob', 'Hidden')
+    moderation_db.hide('private_message', hidden['id'], 'boss')
+    for expected in (1, 0):
+        unread = api('GET', '/api/friends/unread').json
+        notifications = api('GET', '/api/friends/notifications').json['unread']
+        conversation = api('GET', '/api/friends/conversations').json['conversations'][0]
+        counts = {'bob': expected} if expected else {}
+        assert unread['total'] == notifications['total'] == conversation['unread'] == expected
+        assert unread['by_friend'] == notifications['by_friend'] == counts
+        moderation_db.hide('private_message', visible['id'], 'boss')
+
+
+def test_export_card_filters_hidden_listings_before_render(api, monkeypatch):
+    hidden, visible = listing('alice', 'Hidden desk'), listing('alice', 'Visible desk')
+    rendered = []
+    def render(rows, *args):
+        rendered.append([row['id'] for row in rows])
+        return b'png'
+    monkeypatch.setattr(market_controller.export_card, 'export_card_png', render)
+    assert api('GET', '/api/market/export-card.png').status_code == 200
+    assert set(rendered[-1]) == {hidden, visible}
+    moderation_db.hide('listing', hidden, 'boss')
+    assert api('GET', '/api/market/export-card.png').status_code == 200
+    assert rendered[-1] == [visible]
+    moderation_db.hide('listing', visible, 'boss')
+    response = api('GET', '/api/market/export-card.png')
+    assert response.status_code == 400 and response.json['code'] == 'NO_ACTIVE_LISTINGS'
+    assert len(rendered) == 2

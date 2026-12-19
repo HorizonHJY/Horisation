@@ -1,3 +1,12 @@
+## 2026-12-19 — iOS PR3 审查阻塞修复（本地，未推送／部署）
+
+- **P1**：报价创建、报价回应、Meetup 创建在写入／替换旧记录／发送聊天卡片前执行双向 `403 BLOCKED` 检查。报价 `message` 通过内容过滤；`decline_reason` 保持服务器枚举 `seller`，不接收客户端自由文本。
+- **指定 P2**：rail 缓存写入时淘汰过期排除集键；词表每 worker 缓存一次，缺失／读取错误时拒绝文本而非 500；两个未读接口排除隐藏私信；导出卡片排除隐藏商品。没有 schema 变更，其他原审查 P2 未修改。
+- **验证**：`/opt/homebrew/bin/python3.11 -m pytest -q`：663 passed + 155 subtests passed。覆盖双向 block、买卖双方 Meetup 发起、报价接受／拒绝无副作用、文本过滤先于 supersede、词表缓存／读取失败、过期缓存淘汰、两个 badge 与 conversation 一致、隐藏商品不导出。
+- **审查**：Fable 5.1 APPROVE，无 P1（run `ede45bfb-f4ab-4b40-9f48-4654b9bb75fb`）；Opus 5 数据库审查 PASS WITH P2，无 P1（run `89d9a760-5976-4bc7-9ff0-74498836b7f6`）。只读快照 `/tmp/hz-ios-pr3-review-snapshot.db`（569,344 B，38 tables，quick_check ok），审计 `/tmp/hz-ios-pr3-db-audit.json`；隐藏过滤前后均使用 room_key 索引，无新全表扫描。
+- **非阻塞 P2 留档**：Meetup push 段重复计算 `other`（仅冗余）；词表首次读取失败会缓存失败状态，文件恢复后仍须重启 worker；全局隐藏私信 ID 按房间重复绑定，规模增长时可能触及 SQLite 参数上限（当前快照 private_chat_messages／hidden_content 均为 0）。本次不扩展处理。
+- **交付边界**：`feat/ios-pr3`，基于 `0ef286d`；仅本地提交，不 push、不部署、不修改版本号。无 UI 修改。
+
 ## 2026-12-17 — Market offers（本地实现，未推送／部署）
 
 - **范围**：默认固定价、可选议价；72 小时报价、金额校验与 5 次/24h 限额；原子接受并预留、竞争报价关闭；聊天卡片／推送、卖家报价条与计数、买家 Browse 报价追踪；中英文同步。接受不等于售出。

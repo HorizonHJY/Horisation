@@ -3244,7 +3244,7 @@ def mark_chat_read(username: str, room_key: str) -> None:
         s.commit()
 
 
-def get_unread_counts(username: str) -> dict:
+def get_unread_counts(username: str, hidden=None) -> dict:
     """Return {other_username: unread_count} for ALL DM rooms (friends and non-friends)."""
     from sqlalchemy import or_
     with Session() as s:
@@ -3267,11 +3267,14 @@ def get_unread_counts(username: str) -> dict:
             other     = user_b if user_a == username else user_a
             read_row  = s.query(ChatRead).filter_by(username=username, room_key=room_key).first()
             last_read = read_row.read_at if read_row else datetime(1970, 1, 1)
-            count = s.query(func.count(PrivateChatMessage.id)).filter(
+            unread = s.query(func.count(PrivateChatMessage.id)).filter(
                 PrivateChatMessage.room_key == room_key,
                 PrivateChatMessage.sender   == other,
                 PrivateChatMessage.created_at > last_read,
-            ).scalar() or 0
+            )
+            if hidden:
+                unread = unread.filter(~PrivateChatMessage.id.in_(hidden))
+            count = unread.scalar() or 0
             if count > 0:
                 result[other] = count
         return result

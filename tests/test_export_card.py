@@ -29,7 +29,8 @@ from PIL import Image
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from Backend.Controller import market_db as db
+from Backend.Controller import market_db as db, moderation_db
+from Backend.Service.visibility import exclude_for
 from Backend.Service import export_card
 
 
@@ -63,7 +64,11 @@ class RouteCase(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine('sqlite:///:memory:')
         db.Base.metadata.create_all(self.engine)
+        moderation_db.Base.metadata.create_all(self.engine)
         self.sessions = sessionmaker(bind=self.engine)
+        moderation_patcher = patch.object(moderation_db, 'Session', self.sessions)
+        moderation_patcher.start()
+        self.addCleanup(moderation_patcher.stop)
         self.patcher = patch.object(db, 'Session', self.sessions)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
@@ -74,10 +79,10 @@ class RouteCase(unittest.TestCase):
         manager = SimpleNamespace(validate_session=lambda token: self.users.get(token))
         scope = dict(__name__='Backend.Controller.export_test_routes', __package__='Backend.Controller',
                      wraps=wraps, session=session, request=request, jsonify=jsonify, Response=Response,
-                     user_manager=manager, market_db=db, export_card=export_card,
+                     user_manager=manager, market_db=db, export_card=export_card, exclude_for=exclude_for,
                      market_bp=Blueprint('test_market', __name__, url_prefix='/api/market'))
         _lift('auth_controller.py', ['login_required'], scope)
-        _lift('market_controller.py', ['_err', 'export_card_png'], scope)
+        _lift('market_controller.py', ['_exclusion', '_visible', '_err', 'export_card_png'], scope)
         app = Flask(__name__)
         app.secret_key = 'test-only'
         app.register_blueprint(scope['market_bp'])

@@ -354,7 +354,7 @@ def new_listing_count():
 # moves the rotate slot. The response is cached in-process for ~5 min so a
 # popular home page doesn't repeatedly scan the catalogue.
 
-_RAIL_CACHE: dict = {}      # (day, seed) → (expires_at, payload)
+_RAIL_CACHE: dict = {}      # (day, seed, exclusions) → (expires_at, payload)
 _RAIL_CACHE_TTL = 300       # seconds
 
 
@@ -425,6 +425,9 @@ def home_rail():
         pass
 
     payload = {'ok': True, 'day': day, 'seed': seed, 'items': items}
+    for key, (expires_at, _) in list(_RAIL_CACHE.items()):
+        if expires_at <= now:
+            _RAIL_CACHE.pop(key, None)
     _RAIL_CACHE[cache_key] = (now + _RAIL_CACHE_TTL, payload)
     return jsonify(payload)
 
@@ -881,7 +884,8 @@ def export_card_png():
     lang = request.args.get('lang') or me.get('lang') or 'en'
     if lang not in ('zh', 'en'):
         lang = 'en'
-    active = [l for l in market_db.get_my_listings(me['username']) if l['status'] == 'active']
+    active = [l for l in _visible(market_db.get_my_listings(me['username']), 'listing',
+                                 'seller_username') if l['status'] == 'active']
     if not active:
         return _err('NO_ACTIVE_LISTINGS', 'No active listings to export.', 400)
     categories = {c['slug']: c for c in market_db.get_categories(active_only=False)}
@@ -1634,6 +1638,10 @@ def propose_meetup():
     else:
         buyer_username = me
 
+    other = buyer_username if me == seller else seller
+    if other in _exclusion().users:
+        return _err('BLOCKED', 'Interaction unavailable.', 403)
+
     try:
         at_dt = datetime.fromisoformat(at_str.replace('Z', '+00:00'))
         if at_dt.tzinfo is not None:
@@ -1909,8 +1917,14 @@ def propose_offer(listing_id):
     data = request.get_json(silent=True) or {}
     if not isinstance(data, dict):
         return _err('OFFER_AMOUNT_INVALID', 'Enter a positive amount.')
+    listing = market_db.get_listing(listing_id)
+    if listing and listing['seller_username'] in _exclusion().users:
+        return _err('BLOCKED', 'Interaction unavailable.', 403)
+    message = data.get('message')
+    if isinstance(message, str) and content_blocked(message):
+        return _err('CONTENT_BLOCKED', 'Content is not allowed.', 422)
     try:
-        offer = market_db.create_offer(listing_id, None, me, data.get('amount'), data.get('message'))
+        offer = market_db.create_offer(listing_id, None, me, data.get('amount'), message)
     except market_db.OfferError as exc:
         return _err(exc.code, str(exc), exc.http_status, **exc.params)
     superseded = offer.pop('superseded', [])
@@ -1931,6 +1945,11 @@ def respond_offer(offer_id):
     action = data.get('action') if isinstance(data, dict) else None
     if action not in ('accept', 'decline'):
         return _err('INVALID_ACTION', 'Action must be accept or decline.')
+    existing = market_db.get_offer(offer_id)
+    if existing and me in (existing['seller'], existing['buyer']):
+        other = existing['buyer'] if me == existing['seller'] else existing['seller']
+        if other in _exclusion().users:
+            return _err('BLOCKED', 'Interaction unavailable.', 403)
     try:
         if action == 'accept':
             offer, listing, declined = market_db.accept_offer(offer_id, me)
