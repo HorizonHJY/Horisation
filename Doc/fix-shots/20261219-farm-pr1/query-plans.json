@@ -1,0 +1,215 @@
+{
+  "synthetic_only": true,
+  "snapshot_utc": "2026-12-19T18:45:23.995707+00:00",
+  "snapshot": ".trash/farm-pr1-generated/farm-pr1-review.db",
+  "bytes": 118784,
+  "quick_check": "ok",
+  "queries": [
+    {
+      "sql": "SELECT user_xp.username, user_xp.xp, user_xp.updated_at \nFROM user_xp \nWHERE user_xp.username = ?",
+      "parameters": [
+        "audit-user"
+      ],
+      "plan": [
+        [
+          3,
+          0,
+          39,
+          "SEARCH user_xp USING INDEX sqlite_autoindex_user_xp_1 (username=?)"
+        ]
+      ]
+    },
+    {
+      "sql": "SELECT farm_daily_prices.day, farm_daily_prices.crop, farm_daily_prices.price, farm_daily_prices.is_hot \nFROM farm_daily_prices \nWHERE farm_daily_prices.day = ?",
+      "parameters": [
+        "2026-12-19"
+      ],
+      "plan": [
+        [
+          3,
+          0,
+          63,
+          "SEARCH farm_daily_prices USING INDEX sqlite_autoindex_farm_daily_prices_1 (day=?)"
+        ]
+      ]
+    },
+    {
+      "sql": "SELECT farm_crop_unlocks.owner, farm_crop_unlocks.crop, farm_crop_unlocks.source, farm_crop_unlocks.free_seeds, farm_crop_unlocks.unlocked_at \nFROM farm_crop_unlocks \nWHERE farm_crop_unlocks.owner = ?",
+      "parameters": [
+        "audit-user"
+      ],
+      "plan": [
+        [
+          3,
+          0,
+          63,
+          "SEARCH farm_crop_unlocks USING INDEX sqlite_autoindex_farm_crop_unlocks_1 (owner=?)"
+        ]
+      ]
+    },
+    {
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? ORDER BY farm_plots.slot",
+      "parameters": [
+        "audit-user"
+      ],
+      "plan": [
+        [
+          4,
+          0,
+          62,
+          "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=?)"
+        ]
+      ]
+    },
+    {
+      "sql": "SELECT farm_coins.balance \nFROM farm_coins \nWHERE farm_coins.owner = ?",
+      "parameters": [
+        "audit-user"
+      ],
+      "plan": [
+        [
+          3,
+          0,
+          39,
+          "SEARCH farm_coins USING INDEX sqlite_autoindex_farm_coins_1 (owner=?)"
+        ]
+      ]
+    },
+    {
+      "sql": "SELECT coalesce(sum(farm_warehouse.quantity), ?) AS coalesce_1 \nFROM farm_warehouse \nWHERE farm_warehouse.owner = ?",
+      "parameters": [
+        0,
+        "audit-user"
+      ],
+      "plan": [
+        [
+          4,
+          0,
+          63,
+          "SEARCH farm_warehouse USING INDEX sqlite_autoindex_farm_warehouse_1 (owner=?)"
+        ]
+      ]
+    },
+    {
+      "sql": "SELECT farm_items.quantity \nFROM farm_items \nWHERE farm_items.owner = ? AND farm_items.item_type = ?",
+      "parameters": [
+        "audit-user",
+        "fertilizer"
+      ],
+      "plan": [
+        [
+          3,
+          0,
+          39,
+          "SEARCH farm_items USING INDEX sqlite_autoindex_farm_items_1 (owner=? AND item_type=?)"
+        ]
+      ]
+    },
+    {
+      "sql": "SELECT count(*) AS count_1 \nFROM farm_steals \nWHERE farm_steals.thief = ? AND farm_steals.day = ?",
+      "parameters": [
+        "audit-user",
+        "2026-12-19"
+      ],
+      "plan": [
+        [
+          3,
+          0,
+          54,
+          "SEARCH farm_steals USING COVERING INDEX ix_farm_steals_thief_day (thief=? AND day=?)"
+        ]
+      ]
+    },
+    {
+      "sql": "SELECT farm_crop_unlocks.crop \nFROM farm_crop_unlocks \nWHERE farm_crop_unlocks.owner = ?",
+      "parameters": [
+        "audit-user"
+      ],
+      "plan": [
+        [
+          2,
+          0,
+          56,
+          "SEARCH farm_crop_unlocks USING COVERING INDEX sqlite_autoindex_farm_crop_unlocks_1 (owner=?)"
+        ]
+      ]
+    },
+    {
+      "sql": "SELECT farm_plots.crop, count(*) AS count_1 \nFROM farm_plots \nWHERE farm_plots.owner = ? AND farm_plots.crop IS NOT NULL GROUP BY farm_plots.crop",
+      "parameters": [
+        "audit-user"
+      ],
+      "plan": [
+        [
+          7,
+          0,
+          62,
+          "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=?)"
+        ],
+        [
+          16,
+          0,
+          0,
+          "USE TEMP B-TREE FOR GROUP BY"
+        ]
+      ]
+    },
+    {
+      "sql": "SELECT count(*) AS count_1 \nFROM farm_plots \nWHERE farm_plots.owner = ?",
+      "parameters": [
+        "audit-user"
+      ],
+      "plan": [
+        [
+          3,
+          0,
+          55,
+          "SEARCH farm_plots USING COVERING INDEX sqlite_autoindex_farm_plots_1 (owner=?)"
+        ]
+      ]
+    },
+    {
+      "sql": "SELECT farm_warehouse.owner, farm_warehouse.crop, farm_warehouse.quantity \nFROM farm_warehouse \nWHERE farm_warehouse.owner = ? AND farm_warehouse.quantity > ? ORDER BY farm_warehouse.crop",
+      "parameters": [
+        "audit-user",
+        0
+      ],
+      "plan": [
+        [
+          4,
+          0,
+          63,
+          "SEARCH farm_warehouse USING INDEX sqlite_autoindex_farm_warehouse_1 (owner=?)"
+        ]
+      ]
+    },
+    {
+      "sql": "SELECT farm_coin_ledger.id, farm_coin_ledger.owner, farm_coin_ledger.delta, farm_coin_ledger.kind, farm_coin_ledger.ref, farm_coin_ledger.balance_after, farm_coin_ledger.created_at \nFROM farm_coin_ledger \nWHERE farm_coin_ledger.owner = ? ORDER BY farm_coin_ledger.created_at",
+      "parameters": [
+        "audit-user"
+      ],
+      "plan": [
+        [
+          4,
+          0,
+          62,
+          "SEARCH farm_coin_ledger USING INDEX ix_farm_ledger_owner (owner=?)"
+        ]
+      ]
+    },
+    {
+      "sql": "SELECT sum(farm_coin_ledger.delta) AS sum_1 \nFROM farm_coin_ledger \nWHERE farm_coin_ledger.owner = ?",
+      "parameters": [
+        "audit-user"
+      ],
+      "plan": [
+        [
+          4,
+          0,
+          62,
+          "SEARCH farm_coin_ledger USING INDEX ix_farm_ledger_owner (owner=?)"
+        ]
+      ]
+    }
+  ]
+}

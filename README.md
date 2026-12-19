@@ -72,6 +72,7 @@ Pulls latest code, installs deps, builds frontend, restarts service.
 |------|----------|
 | `Doc/project_intro.md` | Full architecture & feature overview |
 | `Doc/data_storage.md` | How and where data is stored |
+| [Doc/farm.md](Doc/farm.md) | Farm backend rules, schema and economy API (no page yet) |
 | `Doc/server.md` | Server configuration reference |
 | `Doc/ai_service.md` | AI service layer (`Backend/Service/ai/`): design, decisions, and the P0 implementation record. Tarot reading is the first feature |
 | `Doc/log.md` | Change log |

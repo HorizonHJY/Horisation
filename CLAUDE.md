@@ -63,6 +63,7 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `Backend/Controller/feedback_db.py` | `ai_reading_feedback` — one verdict per (feature, reading, person): `up` / `down` plus reason chips. A second POST updates. **Aggregated chips steer the next prompt; the free-text note never leaves the table** (it can name someone else family or illness). |
 | `Backend/Controller/xp_db.py` | **经验值 + 等级.** `user_xp` (one row per person, the running total) and `xp_events` (one row per grant, `UNIQUE(username, kind, ref)` — the whole idempotency story). `LEVELS` is the fixed six-step table (新村民 0 → 村长 30000); the level is computed from the total, never stored. `award(user, kind, ref)` is the only write path and is called from the listing / sold / review / wall / daily-card handlers; `award_daily_sign` also pays the 7-day streak bonus. The streak is read from `tarot_daily`. `hidden_tag_for(created_at)` gives 土著 to accounts older than a year. |
 | `Backend/Controller/pet_controller.py` / `pet_db.py` | **电子猫.** `/api/pet/*`. `pets` (one row per owner: breed fixed at adoption, name, three 0–100 meters, `stage_max`, `last_decay_day`) and `pet_interactions` (`UNIQUE(owner, actor, kind, day)` — feed / play / brush by the owner, `touch` by a visitor, each once a day). **Decay is computed on read** from `last_decay_day` (−12 / −10 / −8 per day), no scheduler. The cat never dies and the stage (幼崽 <40 / 成年 40–79 / 老友 ≥80 bond) never goes back down. Chores pay +2 XP (`pet_care`), a visitor's pat +1 (`pet_touch`), through `xp_db.award`. |
+| `Backend/Controller/farm_config.py` / `farm_db.py` / `farm_controller.py` | **Farm PR1 (backend only).** Config for 12 crops, 9 additive `farm_*` tables, atomic coin ledger and purchases using `BEGIN IMMEDIATE`; stable Chicago-day prices and one-time level/sapling grants. `/api/farm/me`, `/shop`, `/warehouse`, `/buy`; no worker or page yet. See [Farm](Doc/farm.md). |
 | `Backend/Controller/reading_feedback_controller.py` | `/api/reading-feedback` — POST a verdict (validated against the caller own reading in `tarot_readings` / `bazi_readings`), GET your own. Shared by both readers. |
 | `Backend/Service/ai/feedback.py` | **The feedback hook.** `lessons(feature)` turns recent `down` chips into a short correction block appended to the system prompt by `prompts/tarot.py` and `prompts/bazi.py`. Floor: 5+ down votes, 3+ for a single reason. Silent otherwise. |
 | `Backend/Controller/bazi_compat_controller.py` / `bazi_compat_db.py` | `/api/bazi/compat/*`, the `bazi_compat_readings` + `bazi_compat_followups` tables. Owner-only; same claim/poll/hide pattern as `bazi_db`. Takes two existing `bazi_readings` ids (left = 本命, right = 对象), stores a snapshot of both charts + the pre-computed `compat` dict, then runs the AI reading in the background. |
@@ -111,7 +112,7 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 ### Data
 | Path | Contents | Git tracked? |
 |------|----------|-------------|
-| `_data/market.db` | SQLite — **all** structured data: users, sessions, listings, images, categories, memos, messages, friends, groups, games, travel, bills, tasks, tarot readings, AI usage, XP (`user_xp`, `xp_events`), the cat (`pets`, `pet_interactions`) | No (gitignored) |
+| `_data/market.db` | SQLite — **all** structured data: users, sessions, listings, images, categories, memos, messages, friends, groups, games, travel, bills, tasks, tarot readings, AI usage, XP (`user_xp`, `xp_events`), the cat (`pets`, `pet_interactions`), farm (nine `farm_*` tables; see `Doc/farm.md`) | No (gitignored) |
 | `_data/notes/` | Per-user note JSON files | Yes |
 | `Backend/data/tarot_deck.json` | 78 Rider–Waite–Smith cards: id, name, arcana, image filename, Waite's 1911 upright text, plus `name_zh` / `keywords_zh`. The Chinese layer is **authored in `scripts/tarot_add_zh.mjs`** (no open Chinese dataset exists) — edit it there and re-run, never in the JSON by hand. | Yes |
 | `frontend/public/tarot/*.jpg` | RWS card scans, 78 files (~7.6 MB) from `metabismuth/tarot-json` (MIT); the deck itself is US public domain | Yes |
@@ -274,6 +275,20 @@ Levels: 新村民 0 / 老村民 100 / 村民代表 450 / 村委委员 1500 / 村
 - `GET /prompts?level=` · `POST /draw` · `POST /rate` · `GET /stats`
 - 表：`tod_draws`、`tod_ratings`；题库 `Backend/data/tod_prompts.json`
 - 页面 `/fun/truth-or-dare`
+
+### Farm `/api/farm/` (backend only, no entry yet)
+
+All routes require login. See [Farm](Doc/farm.md) for fields, tables and errors.
+
+| Method | Route | Description |
+| --- | --- | --- |
+| GET | `/me` | Own plots, coins, platform level, inventory counts, unlocks/free seeds and Chicago day |
+| GET | `/shop` | Categorized crops, daily prices/hot flag, unlock costs/levels, next plot and fertilizer |
+| GET | `/warehouse` | Own positive produce stock, today's unit prices, total and cap 200 |
+| POST | `/buy` | `{item_type:'plot'}` / `{item_type:'unlock',crop}` / `{item_type:'fertilizer',quantity?:1}`; updated Me + `bought,cost`. No idempotency token: do not automatically retry. |
+
+PR1 registers `farm_daily` XP (+5, once/day), but does not award it. No growth,
+sale, steal or worker endpoints are enabled; those ship in later PRs.
 
 ### Pet `/api/pet/` (电子猫)
 Login required, open to every member. One cat per person.

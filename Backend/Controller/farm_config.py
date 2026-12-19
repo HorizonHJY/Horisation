@@ -1,0 +1,72 @@
+"""Farm economy knobs. Integer coin prices use round-half-up, never round()."""
+
+
+def _rhu(value):
+    return int(value + 0.5)
+
+
+# slug -> bilingual names, category, growth hours, yield, unit price, seed cost,
+# one-time coin unlock (None for level-only crops), platform unlock level.
+CROPS = {
+    'carrot': dict(zh='胡萝卜', en='Carrot', category='veg', hours=1, yield_=10, base_price=1, seed=0, unlock=0, unlock_level=None),
+    'wheat': dict(zh='小麦', en='Wheat', category='grain', hours=2, yield_=10, base_price=_rhu(2.4), seed=2, unlock=50, unlock_level=None),
+    'soybean': dict(zh='大豆', en='Soybean', category='oil', hours=4, yield_=10, base_price=_rhu(5.6), seed=10, unlock=150, unlock_level=None),
+    'corn': dict(zh='玉米', en='Corn', category='grain', hours=8, yield_=10, base_price=12, seed=20, unlock=400, unlock_level=None),
+    'rapeseed': dict(zh='油菜', en='Rapeseed', category='oil', hours=12, yield_=10, base_price=19, seed=30, unlock=800, unlock_level=None),
+    'sunflower': dict(zh='向日葵', en='Sunflower', category='cash', hours=16, yield_=10, base_price=26, seed=40, unlock=1500, unlock_level=None),
+    'cotton': dict(zh='棉花', en='Cotton', category='cash', hours=24, yield_=10, base_price=40, seed=60, unlock=3000, unlock_level=None),
+    'strawberry': dict(zh='草莓', en='Strawberry', category='fruit', hours=3, yield_=10, base_price=4, seed=4, unlock=None, unlock_level=2),
+    'watermelon': dict(zh='西瓜', en='Watermelon', category='fruit', hours=6, yield_=10, base_price=9, seed=15, unlock=None, unlock_level=3),
+    'grape': dict(zh='葡萄', en='Grape', category='fruit', hours=10, yield_=10, base_price=16, seed=25, unlock=None, unlock_level=4),
+    'mango': dict(zh='芒果', en='Mango', category='fruit', hours=20, yield_=10, base_price=33, seed=50, unlock=None, unlock_level=5),
+    'durian': dict(zh='榴莲树', en='Durian Tree', category='fruit', hours=48, yield_=10, base_price=60, seed=500, unlock=None, unlock_level=6, fruit_every_hours=24, fruit_cycles=7),
+}
+for _slug, _config in CROPS.items():
+    _config['slug'] = _slug
+    _config['yield'] = _config.pop('yield_')
+
+MAX_PLOTS = 12
+START_PLOTS = 6
+PLOT_PRICES = {6: 100, 7: 200, 8: 400, 9: 800, 10: 1500, 11: 3000}
+SAME_CROP_LIMIT = 3
+DURIAN_LIMIT = 1
+WITHER_HOURS = 48
+PROTECT_MINUTES = 30
+WAREHOUSE_CAP = 200
+STEAL_AMOUNT = 1
+STEAL_DAILY_CAP = 10
+OWNER_KEEP_RATIO = 0.5
+FERTILIZER = {'price': 20, 'minutes': 60}
+PRICE_JITTER = (0.90, 1.10)
+HOT_SALE_MULT = 1.20
+LOG_RETENTION_DAYS = 30
+STOLEN_NOTIFY_WINDOW_MIN = 60
+SHOP_CATEGORIES = ['veg', 'grain', 'oil', 'cash', 'fruit', 'items']
+WRITE_RATE = (20, 60)
+
+
+def crop(slug):
+    """Unknown slugs return None; callers choose their endpoint's error code."""
+    return CROPS.get(slug) if isinstance(slug, str) else None
+
+
+def validate_config():
+    assert 0 < START_PLOTS <= MAX_PLOTS
+    assert set(PLOT_PRICES) == set(range(START_PLOTS, MAX_PLOTS))
+    assert all(type(price) is int and price > 0 for price in PLOT_PRICES.values())
+    assert len({c['slug'] for c in CROPS.values()}) == len(CROPS)
+    for slug, c in CROPS.items():
+        assert c['slug'] == slug and len(slug) <= 16
+        assert c['category'] in SHOP_CATEGORIES and c['category'] != 'items'
+        assert c['hours'] > 0 and type(c['yield']) is int and c['yield'] > 0
+        assert type(c['base_price']) is int and c['base_price'] >= 1
+        assert type(c['seed']) is int and c['seed'] >= 0
+        if c['unlock_level'] is not None:
+            assert c['unlock'] is None and c['unlock_level'] >= 2
+        else:
+            assert type(c['unlock']) is int and c['unlock'] >= 0
+    assert 0 < PRICE_JITTER[0] <= PRICE_JITTER[1] and HOT_SALE_MULT >= 1
+    assert WAREHOUSE_CAP >= max(c['yield'] for c in CROPS.values())
+
+
+validate_config()
