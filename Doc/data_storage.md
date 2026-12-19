@@ -32,6 +32,44 @@ own tables on the same file and create them from their own `init_*_db()` in `app
 `bill_db`, `market_task_db`, `tarot_db`, and the AI layer's `Backend/Service/ai/usage.py`.
 Built with SQLAlchemy ORM — can migrate to PostgreSQL by changing the engine URL (one line).
 
+### Farm tables
+
+Owned by `Backend/Controller/farm_db.py`; `init_farm_db()` runs after pet init.
+Nine additive tables in the same WAL database; no existing columns are altered
+and no `farm_daily_xp` table exists. Primary keys/indexes below are the only
+farm keys; no new PII fields or cross-user read endpoints are introduced.
+All DateTime fields are naive UTC; `day` is Chicago YYYY-MM-DD.
+
+| Table | Columns / primary key | Named indexes |
+| --- | --- | --- |
+| `farm_plots` | **owner VARCHAR(100), slot INTEGER**; crop VARCHAR(16) NULL; planted_at, ready_at, wither_at, next_fruit_at DATETIME NULL; yield_total, yield_left, crop_seq, fertilizer_used, fruits_taken, notified_ready_seq INTEGER NOT NULL DEFAULT 0; updated_at DATETIME NOT NULL | `ix_farm_plots_ready(ready_at)` |
+| `farm_coins` | **owner VARCHAR(100)**; balance INTEGER NOT NULL DEFAULT 0; updated_at DATETIME NOT NULL | PK only |
+| `farm_coin_ledger` | **id INTEGER AUTOINCREMENT**; owner VARCHAR(100), delta INTEGER, kind VARCHAR(16), balance_after INTEGER, created_at DATETIME NOT NULL; ref VARCHAR(64) NULL | `ix_farm_ledger_owner(owner, created_at)` |
+| `farm_warehouse` | **owner VARCHAR(100), crop VARCHAR(16)**; quantity INTEGER NOT NULL DEFAULT 0 | Composite PK |
+| `farm_items` | **owner VARCHAR(100), item_type VARCHAR(16)**; quantity INTEGER NOT NULL DEFAULT 0 | Composite PK |
+| `farm_crop_unlocks` | **owner VARCHAR(100), crop VARCHAR(16)**; source VARCHAR(8) NOT NULL; free_seeds INTEGER NOT NULL DEFAULT 0; unlocked_at DATETIME NOT NULL | Composite PK |
+| `farm_steals` | **id INTEGER AUTOINCREMENT**; thief, owner VARCHAR(100), slot, crop_seq INTEGER, crop VARCHAR(16), day VARCHAR(10), created_at DATETIME NOT NULL; amount INTEGER NOT NULL DEFAULT 1 | `uq_farm_steal(thief,owner,slot,crop_seq)` UNIQUE; `ix_farm_steals_thief_day(thief,day)` |
+| `farm_log` | **id INTEGER AUTOINCREMENT**; owner, actor VARCHAR(100), kind VARCHAR(16), created_at DATETIME NOT NULL; slot INTEGER NULL, crop VARCHAR(16) NULL; amount INTEGER NOT NULL DEFAULT 0 | `ix_farm_log_owner(owner,created_at)` |
+| `farm_daily_prices` | **day VARCHAR(10), crop VARCHAR(16)**; price INTEGER NOT NULL; is_hot INTEGER NOT NULL DEFAULT 0 | Composite PK |
+
+All primary key columns are NOT NULL. `farm_plots` is bounded to 12 per user;
+warehouse/items/unlocks are bounded by the configured crop/item sets. Future
+steal/log writes will purge rows older than 30 days; PR1 does not write them.
+Daily prices add 12 rows/day (~4.4k/year); no retention. The coin ledger is
+append-only with **no deletion in MVP** (~10k/year at current use): reaching
+**100,000 `farm_coin_ledger` rows triggers a database design review** before
+adding retention/archival. A 100 MB database is also a capacity review trigger.
+
+All economy writes use explicit `BEGIN IMMEDIATE`, conditional SQL increments
+checked by rowcount, and same-transaction ledger `balance_after` readback.
+Prices use stable SHA-1(day), `INSERT OR IGNORE`, then re-read. Level grants use
+`INSERT OR IGNORE` so the L6 free sapling is not replenished. Before deploying,
+take/verify a production SQLite backup; rollback deploys the previous SHA and
+keeps these additive tables. [Farm](farm.md) owns rules, knobs, endpoints and
+the explicit no-idempotency-token `/buy` retry decision.
+
+---
+
 ### Table: `places`
 
 Curated English-only recommendations, owned by `Backend/Controller/places_db.py`.

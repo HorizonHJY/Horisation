@@ -22,6 +22,7 @@ reviews are on top):
   streak7      +20  ref = YYYY-MM-DD           when the draw streak hits 7, 14, 21 …
   pet_care     +2   ref = YYYY-MM-DD:action    3 a day   (feed / play / brush the cat)
   pet_touch    +1   ref = YYYY-MM-DD:owner     3 a day   (pat someone else's cat)
+  farm_daily   +5   ref = YYYY-MM-DD           once a day (harvest / steal; wired in PR2)
 
 The streak itself is read off `tarot_daily` (one row per person per day they
 drew) — nothing is duplicated here, so a day that was drawn before this
@@ -69,6 +70,7 @@ RULES = {
     'streak7':    (20, None),
     'pet_care':   (2,  3),
     'pet_touch':  (1,  3),
+    'farm_daily': (5,  1),
     'tod_rate':   (2,  5),
 }
 STREAK_BONUS_EVERY = 7

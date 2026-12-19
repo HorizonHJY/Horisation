@@ -334,16 +334,23 @@
 - 说明：Claude 本轮撞 5 小时额度上限（22:20 CT 重置），诊断+实现由 DeepSeek 完成，build 通过。
 
 ## 0. Current Status
-Last Updated: 2026-12-19
 
-### Current Working Version
-- **Completed**: 全站设计系统统一；邀请码系统；功能角色门控；好友/私信系统；SQLite 迁移；二手市集（配送选项 + Restore + 动态分类 + System Management + 价格拆分 + 响应式按钮 + 浏览量计数 + 分类图标 + 多选 filter + 两行 meta + 中文配送标签 + EditModal 修复 + 已售灰蒙版 Sold Out）；**留言板（Weibo 式线程回复 + 点赞 + 翻页）**；用户公开主页；**非好友直接私信**；**Market Reach Out 直接开 DM**；**Login 页 Safari 全面兼容修复**；**群组系统（独立建组 + 按用户名拉人 + 群聊，`/api/groups`）**；**品牌改名 Arch Bay（可见文案 'Horisation'→'Arch Bay'，提交 f0fc7f6）**；**市集意向成单流（trade_intents）**
-  ；**全局实时通知（一条 session 级 socket + `/api/friends/notifications` 快照）**
-  ；**塔罗牌 section（78 张 RWS 牌，洗牌动画 + 自己点选三张 + 三张牌阵 + 点开细看，服务端洗牌，2026-09-10 起全员开放；09-20 起 AI 整体解读 + 打分）**；**Travel Planner 全员开放（09-20）**；**Friends 页重做：Teams 式两栏、Chats 默认、非好友会话可见、联系方式文字 chip（09-21）**；**首页天气 °F / °C**；**AI 服务层 `Backend/Service/ai/`（统一入口、配额、记账、总开关，DeepSeek）**；**侧边栏图标 Lucide 化（10-14）**；**游客浏览（访问不需注册，操作需注册；公共页只读开放 + 401 弹注册 modal，10-16）**；**八字合盘子页（Tab 切换 算盘/合盘，从历史命盘选两张，日柱合冲 + 五行互补 + 十神 + 生肖 + AI 解读，10-17）**；**首页问候栏加日期 + 明天预报（10-18）**；**求购 Wanted：Market 第三个 Tab，买家发帖、卖家 Reach Out 开 DM、买家可标「已找到」(10-18)**；**首页天气排版 → 四行 + HIGH/LOW 明说;30 天温度折线图(前端 plotly basic,懒加载,可折叠)(10-19)**；**MBTI 性格测试(/mbti,20/60 题可选,四字母结果 + profile/聊天徽章,10-19)**
-- **In Progress**: 无
-- **Blocked / Not Solved**: 密码明文存储（待迁 bcrypt）；`SECRET_KEY` 硬编码
+- 线上版本：1.0.65（本轮未复验线上部署）。
+- 进行中：Farm PR1 后端配置、schema、金币与商店读取已完成本地实现，未发布。
+- 阻塞：Farm PR1 待 Fable 5.1 代码评审与 database-reviewer 独立签核。
+- 下一步：父会话完成双审后衔接 Farm PR2；PR4 才加入页面与功能入口。
+- 更新日期：2026-12-19。
 
 ### Latest Summary
+
+## 2026-12-19 — Farm PR1 核心后端（本地／未发布）
+
+- **结果**：12 种作物配置、9 张增量表与 5 个命名索引；登录后的 `/api/farm/me`、`/shop`、`/warehouse`、`/buy`。初始 6 地块／0 币，扩地上限 12；金币解锁、等级水果及 L6 一次性免费树苗、化肥购买。无页面、种植／收获／偷菜／售卖接口或 worker。
+- **数据**：写事务显式 `BEGIN IMMEDIATE`，条件更新及 ledger 余额回读；价格由 Chicago 日期稳定 SHA-1 种子生成，持久化防覆盖；等级赠送幂等。`/buy` MVP 不带幂等令牌，重复购买风险与禁止自动重试已写入领域文档；ledger 100k 行触发设计复审。
+- **验证**：Python 3.11 农场 **76 passed**；完整后端 **905 passed +155 subtests**。覆盖精确数值／舍入、跨进程价格一致、API／错误码、余额流水链、失败回滚、金币／扩地上限／解锁／化肥／等级赠送并发。合成 SQLite 快照 **118,784 B、11 tables、quick_check ok**；14 条 ORM SELECT 均走索引，无重复索引。
+- **证据**：`Doc/fix-shots/20261219-farm-pr1/`（测试输出、`verification.md`、只读 `db-audit.json`、`query-plans.json`）；仅合成数据，不是生产快照。新增 `Doc/farm.md`，存储／API／README 文档目录已同步；README 功能行留到 PR4。
+- **评审／边界**：作者 Codex，**unreviewed**。Fable 5.1 code-reviewer 与 database-reviewer 启动均被子会话策略拒绝（仅允许 implementer），未取得独立 verdict；父会话须补双审后方可合并。仅分支提交，不 bump `release.json`、不 push、不部署；生产首次启动前仍须取证确认 SQLite 一致性备份。
+
 2026-11-19：**首页「Just listed」→ 「Today's shelf · 今日摄位」三槽轮换**。旧的 `/api/market/listings?limit=3` 只拉最新 3 件，24 天没新货首页就固在同三件 — 32 条 active 里 13 条 0 浏览。现在是三槽每天走完全的确定性规则：**hot** = active + 有图的 `view_count` 最高（平手取新）；**fresh** = 剩下的 `created_at` 最新；**rotate** = 剩下的 「最近 14 天上过首页天数最少 → view_count 最少 → `hash(day|seed|id)` tie-break」— 没上过首页的冷货最先被推出去。同一天同一 seed 返回同一组、5 分钟 进程内缓存；seed+1 只动 rotate、不动 hot/fresh。
 
 数据层：新表 `rail_impressions (id, listing_id, day YYYY-MM-DD, slot, created_at)` + `UNIQUE(listing_id, day, slot)`，走现有 `Base.metadata.create_all(engine)` + `_migrate_columns` 的建表路子。每次 `GET /api/market/rail` 为三个入选商品各写一行，当天重复调用靠唯一约束幂等（实测：同 `?seed=42` 调两次，表里每槽只一行）。rotate 去重注意只看 day、不区分 slot——同一天不同 seed 下 rotate 不会把自己当成「新」。
