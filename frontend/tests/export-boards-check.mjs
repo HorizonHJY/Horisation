@@ -7,7 +7,10 @@
 // - horizon with an EMPTY /api/market/my still sees the button on Browse at
 //   390 and 1440 (the My Listings bar is not rendered, so the button cannot
 //   live there), in en and zh;
-// - clicking it requests /api/market/admin/export-collection?lang=<lang>,
+// - clicking opens a range modal; All confirms with lang only;
+// - week/month presets use Chicago today, custom inversion stays inline;
+// - Escape restores opener focus and busy confirmation is disabled;
+// - confirming requests /api/market/admin/export-collection?lang=<lang>,
 //   a mocked ZIP comes back, a download named market-<date>.zip is saved
 //   with the ZIP bytes, and the success toast shows;
 // - a mocked 403 JSON body shows the translated error toast, no download;
@@ -26,8 +29,10 @@ await fs.mkdir(OUT, { recursive: true })
 
 const T = {
   en: { btn: 'Export display boards', ok: 'Display boards downloaded.', fail: 'Could not export the display boards.',
-        forbidden: 'Only Horizon can do that.' },
-  zh: { btn: '导出陈列图', ok: '陈列图已下载。', fail: '无法导出陈列图。', forbidden: '只有 Horizon 可以执行此操作。' },
+        forbidden: 'Only Horizon can do that.', all: 'All', week: 'Past week', month: 'Past 30 days',
+        custom: 'Custom', from: 'From', to: 'To', confirm: 'Download', invalid: 'Choose both dates; From must not be after To.' },
+  zh: { btn: '导出陈列图', ok: '陈列图已下载。', fail: '无法导出陈列图。', forbidden: '只有 Horizon 可以执行此操作。', all: '全部', week: '过去一周', month: '过去 30 天',
+        custom: '自定义', from: '从', to: '到', confirm: '下载', invalid: '请选择起止日期，开始日期不能晚于结束日期。' },
 }
 // A real (empty) ZIP: local header-less archive = just the end-of-central-directory record.
 const ZIP = Buffer.from('504b0506000000000000000000000000000000000000', 'hex')
@@ -43,22 +48,27 @@ const browser = await launchBrowser(chromium)
 const rows = []
 let failed = false
 
-async function scenario({ lang, width, user = USER, exportRoute, expect }) {
-  const name = `${expect} ${lang}@${width}${user === USER ? '' : ' role=' + user.role}`
-  const context = await browser.newContext({ viewport: VIEWPORTS[width], acceptDownloads: true })
+async function scenario({ lang, width, user = USER, exportRoute, expect, preset = 'all' }) {
+  const name = `${expect}/${preset} ${lang}@${width}${user === USER ? '' : ' role=' + user.role}`
+  const context = await browser.newContext({ viewport: VIEWPORTS[width], acceptDownloads: true, timezoneId: 'Asia/Tokyo' })
   await mockApi(context, { user })
   // Horizon owns nothing: the My Listings bar never renders.
   await context.route('**/api/market/my', json({ ok: true, listings: [] }))
   await context.route('**/api/market/listings*', json({ ok: true, listings: LISTINGS, total: 2, has_more: false }))
   await context.route('**/api/market/categories', json({ ok: true, categories: [{ slug: 'furniture', label: 'Furniture', label_zh: '家具', icon: 'fa-couch', order: 1, active: true }] }))
   const requests = []
-  await context.route('**/api/market/admin/export-collection*', (route) => {
+  let releaseExport
+  const release = new Promise(resolve => { releaseExport = resolve })
+  await context.route('**/api/market/admin/export-collection*', async (route) => {
     requests.push(route.request().url())
-    exportRoute(route)
+    await release
+    await exportRoute(route)
   })
   const page = await context.newPage()
   const errors = collectErrors(page)
   await quietInit(page, lang)
+  // Tokyo is on Dec 18, but Chicago is still on Dec 17.
+  await page.clock.setFixedTime(new Date('2026-12-18T02:30:00Z'))
   const result = { name, visible: '', toast: '', download: '', requests: 0, errors: 0, verdict: 'PASS' }
   const bad = (why) => { result.verdict = 'FAIL ' + why; failed = true }
   try {
@@ -79,18 +89,56 @@ async function scenario({ lang, width, user = USER, exportRoute, expect }) {
     // The title row must stay one line at 390: the button and the title share a top.
     const [titleBox, btnBox] = await Promise.all([page.locator('h1.page-title').boundingBox(), btn.boundingBox()])
     if (btnBox.x + btnBox.width > VIEWPORTS[width].width) bad('button overflows the viewport')
-    await page.screenshot({ path: path.join(OUT, `boards-${expect}-${lang}-${width}.png`) })
+    await page.screenshot({ path: path.join(OUT, `boards-${expect}-${preset}-${lang}-${width}.png`) })
 
-    const downloadP = expect === 'download'
-      ? page.waitForEvent('download', { timeout: 5000 })
-      : page.waitForEvent('download', { timeout: 1500 }).catch(() => null)
     await btn.click()
+    const dialog = page.getByRole('dialog')
+    await dialog.waitFor()
+    if (requests.length) bad('request before confirmation')
+    if (!await dialog.getByRole('radio', { name: T[lang].all, exact: true }).isChecked()) bad('All not default')
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    if (!await btn.evaluate(el => el === document.activeElement)) bad('opener focus not restored')
+    await btn.click()
+    await dialog.getByRole('radio', { name: T[lang][preset], exact: true }).check()
+    if (preset === 'custom') {
+      await dialog.getByLabel(T[lang].from, { exact: true }).fill('2026-12-18')
+      await dialog.getByLabel(T[lang].to, { exact: true }).fill('2026-12-17')
+      await dialog.getByRole('button', { name: T[lang].confirm, exact: true }).click()
+      if ((await dialog.getByRole('alert').innerText()).trim() !== T[lang].invalid) bad('missing inline date error')
+      if (requests.length) bad('invalid range requested export')
+      await dialog.getByLabel(T[lang].from, { exact: true }).fill('2026-12-10')
+    }
+    const overflow = await dialog.evaluate(el => ({
+      page: document.documentElement.scrollWidth > innerWidth,
+      dialog: el.scrollWidth > el.clientWidth,
+      root: document.getElementById('root')?.childElementCount || 0,
+    }))
+    if (overflow.page || overflow.dialog || !overflow.root) bad('modal overflow or empty root')
+    await page.screenshot({ path: path.join(OUT, `boards-${expect}-${preset}-${lang}-${width}-modal.png`) })
+    const downloadP = expect === 'download'
+      ? page.waitForEvent('download', { timeout: 8000 })
+      : page.waitForEvent('download', { timeout: 1500 }).catch(() => null)
+    const confirm = dialog.getByRole('button', { name: T[lang].confirm, exact: true })
+    await confirm.click()
+    if (!await confirm.isDisabled()) bad('confirmation not disabled while busy')
+    releaseExport()
     const toast = page.locator('.app-toast')
     await toast.waitFor({ timeout: 8000 })
+    if (await dialog.count()) bad('modal obscures result toast')
     result.toast = (await toast.innerText()).trim()
     result.requests = requests.length
     if (requests.length !== 1) bad(`${requests.length} export requests`)
-    else if (new URL(requests[0]).searchParams.get('lang') !== lang) bad('lang param')
+    else {
+      const params = new URL(requests[0]).searchParams
+      if (params.get('lang') !== lang) bad('lang param')
+      if (preset === 'all') {
+        if (params.size !== 1) bad('All should send lang only')
+      } else {
+        const first = { week: '2026-12-11', month: '2026-11-18', custom: '2026-12-10' }[preset]
+        if (params.get('from') !== first || params.get('to') !== '2026-12-17') bad('incorrect range params')
+      }
+    }
     const dl = await downloadP
     if (expect === 'download') {
       if (!dl) { bad('no download'); return }
@@ -98,14 +146,16 @@ async function scenario({ lang, width, user = USER, exportRoute, expect }) {
       const file = await dl.path()
       const bytes = await fs.readFile(file)
       if (!bytes.equals(ZIP)) bad('downloaded bytes differ from the ZIP body')
-      if (!/^market-\d{4}-\d{2}-\d{2}\.zip$/.test(result.download)) bad(`filename ${result.download}`)
+      const params = new URL(requests[0]).searchParams
+      const wantName = preset === 'all' ? 'market-2026-12-13.zip' : `market-${params.get('from')}_${params.get('to')}.zip`
+      if (result.download !== wantName) bad(`filename ${result.download}`)
       if (result.toast !== T[lang].ok) bad(`toast "${result.toast}"`)
     } else {
       if (dl) bad('download happened on an error')
       const want = expect === 'forbidden' ? T[lang].forbidden : T[lang].fail
       if (result.toast !== want) bad(`toast "${result.toast}"`)
     }
-    await page.screenshot({ path: path.join(OUT, `boards-${expect}-${lang}-${width}-after.png`) })
+    await page.screenshot({ path: path.join(OUT, `boards-${expect}-${preset}-${lang}-${width}-after.png`) })
     // Button is enabled again once the job is over.
     if (await btn.isDisabled()) bad('button still disabled')
     void titleBox
@@ -119,17 +169,23 @@ async function scenario({ lang, width, user = USER, exportRoute, expect }) {
   }
 }
 
-const okZip = (route) => route.fulfill({
-  status: 200, contentType: 'application/zip', body: ZIP,
-  headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="market-2026-12-13.zip"' },
-})
+const okZip = (route) => {
+  const params = new URL(route.request().url()).searchParams
+  const day = params.has('from') ? `${params.get('from')}_${params.get('to')}` : '2026-12-13'
+  return route.fulfill({
+    status: 200, contentType: 'application/zip', body: ZIP,
+    headers: { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="market-${day}.zip"` },
+  })
+}
 const forbidden = json({ ok: false, code: 'HORIZON_REQUIRED', error: 'Horizon role required.' }, 403)
 const notZip = json({ ok: true, surprise: true })      // 200 JSON where a ZIP was promised
 
 try {
   for (const lang of ['en', 'zh']) {
     for (const width of [390, 1440]) {
-      await scenario({ lang, width, exportRoute: okZip, expect: 'download' })
+      for (const preset of ['all', 'week', 'month', 'custom']) {
+        await scenario({ lang, width, exportRoute: okZip, expect: 'download', preset })
+      }
     }
   }
   await scenario({ lang: 'en', width: 1440, exportRoute: forbidden, expect: 'forbidden' })

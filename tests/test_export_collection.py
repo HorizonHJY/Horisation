@@ -91,6 +91,36 @@ class GroupingTest(unittest.TestCase):
         self.assertEqual(ec.file_slug(None), 'other')
 
 
+class ListedRangeTest(unittest.TestCase):
+    def setUp(self):
+        scope = {}
+        _lift('market_controller.py', ['_filter_by_listed_range'], scope)
+        self.filter = scope['_filter_by_listed_range']
+
+    def test_chicago_day_crosses_utc_midnight_and_includes_last_microsecond(self):
+        rows = [_listing(i, created_at=stamp) for i, stamp in enumerate([
+            '2026-12-17T05:59:59.999999', '2026-12-17T06:00:00',
+            '2026-12-18T00:00:00', '2026-12-18T05:59:59.999999', '2026-12-18T06:00:00',
+        ])]
+        self.assertEqual([l['id'] for l in self.filter(rows, '2026-12-17', '2026-12-17')], ['l1', 'l2', 'l3'])
+
+    def test_dst_transition_days_use_calendar_midnights_not_24_hour_windows(self):
+        for day, start, end in [
+            ('2026-03-08', '2026-03-08T06:00:00', '2026-03-09T05:00:00'),
+            ('2026-11-01', '2026-11-01T05:00:00', '2026-11-02T06:00:00'),
+        ]:
+            with self.subTest(day=day):
+                from datetime import datetime, timedelta
+                rows = [_listing(1, created_at=start),
+                        _listing(2, created_at=(datetime.fromisoformat(end) - timedelta(microseconds=1)).isoformat()),
+                        _listing(3, created_at=end)]
+                self.assertEqual([l['id'] for l in self.filter(rows, day, day)], ['l1', 'l2'])
+
+    def test_no_range_preserves_rows_without_inspecting_timestamps(self):
+        rows = [_listing(1)]
+        self.assertIs(self.filter(rows, None, None), rows)
+
+
 class RouteCase(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine('sqlite:///:memory:')
@@ -112,7 +142,7 @@ class RouteCase(unittest.TestCase):
                      user_manager=manager, market_db=db, export_collection=ec,
                      market_bp=Blueprint('test_market', __name__, url_prefix='/api/market'))
         _lift('auth_controller.py', ['login_required'], scope)
-        _lift('market_controller.py', ['_err', '_chicago_today', 'export_collection_zip'], scope)
+        _lift('market_controller.py', ['_err', '_chicago_today', '_filter_by_listed_range', 'export_collection_zip'], scope)
         app = Flask(__name__)
         app.secret_key = 'test-only'
         app.register_blueprint(scope['market_bp'])
@@ -182,6 +212,51 @@ class RouteCase(unittest.TestCase):
         self.assertIn('books', seen['cats'], 'inactive categories still label their listings')
         self.assertRegex(seen['date'], r'^\d{4}-\d{2}-\d{2}$')
         self.assertEqual(zipfile.ZipFile(io.BytesIO(r.data)).namelist(), ['furniture.png'])
+
+    def test_only_active_rows_in_range_reach_export_and_filename_uses_range(self):
+        rows = [_listing(1, created_at='2026-12-17T05:59:59.999999'),
+                _listing(2, created_at='2026-12-17T06:00:00'),
+                _listing(3, created_at='2026-12-18T05:59:59.999999'),
+                _listing(4, created_at='2026-12-18T06:00:00'),
+                _listing(5, 'sold', created_at='2026-12-17T12:00:00')]
+        self.login()
+        with patch.object(db, 'get_all_listings', return_value=rows), \
+             patch.object(ec, 'export_boards', return_value={'furniture': b'png'}) as render:
+            r = self.client.get('/api/market/admin/export-collection?lang=en&from=2026-12-17&to=2026-12-17')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual([l['id'] for l in render.call_args.args[0]], ['l2', 'l3'])
+        self.assertEqual(r.headers['Content-Disposition'], 'attachment; filename="market-2026-12-17_2026-12-17.zip"')
+        self.assertEqual(r.headers['Cache-Control'], 'private, no-store')
+        self.assertEqual(r.mimetype, 'application/zip')
+
+    def test_invalid_partial_or_inverted_range_is_400(self):
+        queries = [
+            'from=2026-12-17', 'to=2026-12-17', 'from=&to=',
+            'from=2026-12-17&to=', 'from=&to=2026-12-17',
+            'from=garbage&to=2026-12-17', 'from=2026-12-17&to=garbage',
+            'from=2026-02-30&to=2026-12-17', 'from=2026-12-18&to=2026-12-17',
+            'from=20261217&to=2026-12-17', 'from=2026-12-7&to=2026-12-17',
+            'from=2026-12-17T00:00:00&to=2026-12-17', 'from=9999-12-31&to=9999-12-31',
+        ]
+        self.login()
+        with patch.object(db, 'get_all_listings', return_value=[]), \
+             patch.object(ec, 'export_boards') as render:
+            for query in queries:
+                with self.subTest(query=query):
+                    r = self.client.get('/api/market/admin/export-collection?' + query)
+                    self.assertEqual(r.status_code, 400)
+                    self.assertEqual(r.get_json()['code'], 'INVALID_DATE_RANGE')
+                    self.assertTrue(r.get_json()['error'])
+        render.assert_not_called()
+
+    def test_empty_range_is_400_without_rendering(self):
+        self.login()
+        with patch.object(db, 'get_all_listings', return_value=[_listing(1, created_at='2026-12-16T12:00:00')]), \
+             patch.object(ec, 'export_boards') as render:
+            r = self.client.get('/api/market/admin/export-collection?from=2026-12-17&to=2026-12-18')
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.get_json()['code'], 'NO_ACTIVE_LISTINGS')
+        render.assert_not_called()
 
     def test_lang_param_overrides_and_rejects_junk(self):
         seen = []

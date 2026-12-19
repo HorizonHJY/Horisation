@@ -1517,6 +1517,78 @@ function BuyerPickerModal({ candidates, busy, onPick, onSkip, onClose, initial =
   )
 }
 
+// ── Display-board date range ─────────────────────────────────────────────────
+function ExportBoardsModal({ busy, onConfirm, onClose }) {
+  const { t } = useI18n()
+  const id = useId()
+  const [preset, setPreset] = useState('all')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [error, setError] = useState(false)
+
+  const submit = (event) => {
+    event.preventDefault()
+    if (busy) return
+    if (preset === 'all') return onConfirm()
+    let first = from, last = to
+    if (preset !== 'custom') {
+      last = listingDateOnly(new Date().toISOString())
+      // Calendar arithmetic in UTC avoids the device zone and DST day lengths.
+      const [year, month, day] = last.split('-').map(Number)
+      const start = new Date(Date.UTC(year, month - 1, day - (preset === 'week' ? 6 : 29)))
+      first = start.toISOString().slice(0, 10)
+    }
+    if (!first || !last || first > last) { setError(true); return }
+    setError(false)
+    onConfirm({ from: first, to: last })
+  }
+
+  return (
+    <Modal onClose={onClose} title={t('market.mine.boardsRangeTitle')}>
+      {({ titleId }) => (
+        <form onSubmit={submit}>
+          <div className="modal-header">
+            <h6 className="modal-title" id={titleId}>{t('market.mine.boardsRangeTitle')}</h6>
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
+          </div>
+          <div className="modal-body">
+            <fieldset disabled={busy}>
+              <legend className="form-label fs-6">{t('market.mine.boardsListedRange')}</legend>
+              {['all', 'week', 'month', 'custom'].map(value => (
+                <label className="form-check mb-2" key={value}>
+                  <input type="radio" className="form-check-input" name={`${id}-preset`} value={value}
+                    checked={preset === value} onChange={() => { setPreset(value); setError(false) }} />
+                  <span className="form-check-label">{t(`market.mine.boardsRange_${value}`)}</span>
+                </label>
+              ))}
+              {preset === 'custom' && (
+                <div className="row g-2 mt-1">
+                  {[['from', from, setFrom], ['to', to, setTo]].map(([name, value, setValue]) => (
+                    <label className="col-12 col-sm-6" key={name}>
+                      <span className="form-label">{t(`market.mine.boardsRange_${name}`)}</span>
+                      <input type="date" className="form-control" style={{ minWidth: 0 }} value={value}
+                        aria-invalid={error || undefined} aria-describedby={error ? `${id}-error` : undefined}
+                        onChange={event => { setValue(event.target.value); setError(false) }} />
+                    </label>
+                  ))}
+                </div>
+              )}
+            </fieldset>
+            {error && <p className="text-danger mt-2 mb-0" role="alert" id={`${id}-error`}>{t('market.mine.boardsInvalidRange')}</p>}
+          </div>
+          <div className="modal-footer">
+            <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
+            <button type="submit" className="btn btn-primary" disabled={busy} aria-busy={busy}>
+              {busy && <span className="spinner-border spinner-border-sm me-1" aria-hidden="true" />}
+              {t('market.mine.boardsRangeConfirm')}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  )
+}
+
 // ── Export Modal ──────────────────────────────────────────────────────────────
 /* Exporting your own listings for sharing outside the circle is a confirmed
    product need (PRODUCT.md, 2026-09-07). It has to work on iOS Safari, where
@@ -1953,19 +2025,21 @@ export default function Market() {
   const [pendingReviews, setPendingReviews] = useState([])  // all deals pending our review
   const [pendingRateFor, setPendingRateFor] = useState(null)  // pending deal being rated from the banner
   const [exportingBoards, setExportingBoards] = useState(false)
+  const [showBoardsRange, setShowBoardsRange] = useState(false)
 
   /* Horizon only: every active listing drawn as one board per category and
      zipped on the server (GET /api/market/admin/export-collection, see
      Backend/Service/export_collection.py). Fetched with the session cookie,
      saved through the same anchor download the share card uses; the outcome
      is a toast because there is nothing to preview before saving a ZIP. */
-  const exportBoards = async () => {
+  const exportBoards = async (range) => {
     if (exportingBoards) return
     setExportingBoards(true)
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 60_000)
     try {
-      const res = await fetch(`/api/market/admin/export-collection?lang=${encodeURIComponent(lang)}`, {
+      const query = new URLSearchParams({ lang, ...range })
+      const res = await fetch(`/api/market/admin/export-collection?${query}`, {
         credentials: 'include', signal: controller.signal, cache: 'no-store',
       })
       if (!res.ok) {
@@ -1986,6 +2060,8 @@ export default function Market() {
     } finally {
       clearTimeout(timer)
       setExportingBoards(false)
+      // Market's inline toast must be visible after either success or failure.
+      setShowBoardsRange(false)
     }
   }
   // My Listings multi-select. `selectMode` flips the grid into toggle-only
@@ -2859,6 +2935,10 @@ export default function Market() {
         />
       )}
 
+      {showBoardsRange && (
+        <ExportBoardsModal busy={exportingBoards} onConfirm={exportBoards} onClose={() => setShowBoardsRange(false)} />
+      )}
+
       {soldPicker && (
         <BuyerPickerModal
           candidates={soldPicker.candidates}
@@ -2879,7 +2959,7 @@ export default function Market() {
           {isHorizon && (
             <button type="button" className="btn btn-outline-secondary btn-sm market-boards-btn"
                     data-export-boards
-                    onClick={exportBoards} disabled={exportingBoards} aria-busy={exportingBoards}
+                    onClick={() => setShowBoardsRange(true)} disabled={exportingBoards} aria-busy={exportingBoards}
                     title={t('market.mine.exportBoards')}>
               <i className={`fas ${exportingBoards ? 'fa-spinner fa-spin' : 'fa-images'} me-1`} aria-hidden="true" />
               {t('market.mine.exportBoards')}
