@@ -1,8 +1,8 @@
 {
-  "version": "1.0.64",
-  "display": "1.0.64",
-  "git_sha": "0d7bf54",
-  "released_at": "2026-12-19T07:34:34Z",
-  "summary_zh": "修复 1.0.63 的 CI：补齐 BLOCKED / CONTENT_BLOCKED 中英文错误文案；测试夹具初始化 moderation 表。iOS PR3 后端（举报、拉黑、过滤）随本版一起上线。",
-  "summary_en": "Fixes 1.0.63 CI: adds BLOCKED / CONTENT_BLOCKED en/zh error text and initializes moderation tables in test fixtures. Ships the iOS PR3 moderation backend (reports, blocks, filtering)."
+  "version": "1.0.65",
+  "display": "1.0.65",
+  "git_sha": "d1be42f",
+  "released_at": "2026-12-19T07:55:03Z",
+  "summary_zh": "新增生日板块：支持公历与农历、同时显示两种日期、倒计时分节、关联好友与 .ics 导出；每人生日名单私有。",
+  "summary_en": "New Birthdays section: solar and lunar birthdays with both calendars shown, countdown sections, linked friend, and .ics export; each list is private to its owner."
 }
