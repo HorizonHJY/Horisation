@@ -502,11 +502,19 @@ whichever of these the change touched, and commit them in the same push:
 
 | Doc | Update when |
 |-----|-------------|
-| `Doc/log.md` | **Always.** A dated entry at the top of *Latest Summary* (what changed, why, how it was verified, commit hash); bump *Last Updated*; add a row to the decision table if a choice was made. |
+| `Doc/log.md` | **Always.** Insert the dated entry directly under the *Latest Summary* heading (not at the top of the file) and rewrite *Current Status* as the five fixed lines — see the rules below. |
 | `CLAUDE.md` | A route, file, table, column or convention changed — the *Key Files* and *API Endpoints* tables must match the code. |
 | `PRODUCT.md` | Horizon confirmed a product decision ("Confirmed YYYY-MM-DD: …"). |
 | `Doc/ai_service.md` | Anything under `Backend/Service/ai/` or the tarot flow changed. |
 | Other `Doc/*.md` | The doc that owns the area (`groups.md`, `server.md`, `data_storage.md`, `mobile_ux_principles.md`, `dev_workflow.md`, `todo.md`). |
+
+### 文档规则（2026-12-19）
+
+1. **`Doc/log.md` 结构**：新条目一律插在「Latest Summary」标题正下方，不要写到文件顶部。每次发版重写「Current Status」，固定五行：线上版本、进行中、阻塞、下一步、更新日期。超过一个月的条目移到 `Doc/log-archive/年-月.md`（如 `Doc/log-archive/2026-12.md`）。
+2. **状态更新**：负责合并或发版的会话，要把对应条目里的「本地／未发布」改成「1.0.XX · 提交号 · 已上线」，不用「Release N+1」这类代号。每个版本至少一条日志。
+3. **入口文件**：加或删一个用户能看到的功能时，同时更新 `README.md` 的功能表，每行链接到该功能的文档；删功能时也删掉本文件（`CLAUDE.md`）里对应的接口说明。
+4. **新领域**：没有对应文档时，新建 `Doc/<领域>.md` 并加进 `README.md` 的 Project Docs 目录。计划文件放进仓库的 `Doc/plans/`，不引用仓库外的路径。
+5. **证据写法**：日志只写结果和数字。截图等证据放 `Doc/fix-shots/<日期>-<主题>/`，不写 `/tmp`、`/Users` 路径和运行编号。
 
 A PreToolUse hook (`.claude/hooks/docs-before-push.sh`) blocks a `git push` whose
 commits change code but no `.md` file. It can only check that *some* doc moved,
