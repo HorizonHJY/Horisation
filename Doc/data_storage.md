@@ -494,3 +494,30 @@ All models and helpers are ORM-based and require no further changes.
 | Plaintext passwords | Security risk | bcrypt hashing |
 | SQLite single-writer | Concurrent writes may fail under load | Migrate to PostgreSQL |
 | No soft delete on users | Deleted user data lost | Add `deleted_at` timestamp |
+
+
+### Table: `birthdays` (private, Release N+2)
+
+Created idempotently by `birthdays_db.init_birthdays_db()` in `market.db`; no existing table is altered.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | VARCHAR(36) | UUID primary key |
+| owner | VARCHAR(100) NOT NULL | Authenticated record owner; `ix_birthdays_owner` |
+| name | VARCHAR(80) NOT NULL | Private display name |
+| calendar | VARCHAR(5) NOT NULL DEFAULT 'solar' | `solar` or `lunar`; determines anniversary, sorting and export |
+| solar_month / solar_day | INTEGER NULL | Required for solar mode; derived if a lunar birth year is known |
+| solar_year | INTEGER NULL | Actual Gregorian birth year when known |
+| lunar_month / lunar_day | INTEGER NULL | Required for lunar mode; derived when a full solar birth date is known |
+| lunar_leap | INTEGER NOT NULL DEFAULT 0 | Birth was in a leap lunar month |
+| note | VARCHAR(200) NULL | Private note |
+| linked_username | VARCHAR(100) NULL | Optional friend link only, never reads Profile birthday |
+| created_at / updated_at | DATETIME NOT NULL | UTC timestamps |
+
+Application validation enforces the calendar branches. A missing birth year leaves the opposite-calendar fields NULL. For a known lunar birth year, strict validation rejects an absent leap month or day; anniversary conversion alone falls back to the regular month / day 29. The API accepts `lunar_year` (not stored) in lunar mode and returns it derived from the stored full Gregorian birth date; compatibility `solar_year` input in lunar mode is the entered lunar birth year. Persisted `solar_year` always describes the Gregorian date, including lunar twelfth-month births that fall in the following Gregorian year.
+
+All queries and writes filter by authenticated owner, with cross-owner IDs returning 404. No public endpoints, no Profile birthday import, and no persistent next-occurrence cache. Reads recompute `next_date`, `days_until`, age and both labels against America/Chicago today; labels describe the same next occurrence. Solar records without a birth year omit the lunar label.
+
+`/api/birthdays/<id>.ics` and `/api/birthdays.ics` (`/api/birthdays/.ics` alias) download private, no-store UTF-8 calendars. Solar events repeat yearly (Feb 29 is exported as Feb 28 with a note); lunar events expand the next ten lunar years without RRULE. Every event has prior-day 09:00 and same-day 09:00 display alarms relative to local all-day midnight. `/api/birthdays/lunar-year/<year>` returns only leap-month metadata for the year-aware form. The private birthday data never enters that metadata response.
+
+Lunar UIDs include both Gregorian and lunar years: two lunar twelfth-month anniversaries can fall in the same Gregorian year. Including the lunar year keeps UIDs unique and stable across rolling re-imports.

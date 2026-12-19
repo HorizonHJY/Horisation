@@ -43,6 +43,9 @@ from Backend.Controller.friends_controller import friends_bp
 from Backend.Controller.places_db import init_places_db
 init_places_db()
 from Backend.Controller.places_controller import places_bp
+from Backend.Controller.birthdays_db import init_birthdays_db
+init_birthdays_db()
+from Backend.Controller.birthdays_controller import birthdays_bp
 from Backend.Controller.groups_controller import groups_bp
 from Backend.Controller.socketio_instance import socketio
 import Backend.Controller.game_controller as _game_ctrl    # registers socket events
@@ -193,6 +196,7 @@ app.register_blueprint(feedback_bp)
 app.register_blueprint(friends_bp)
 app.register_blueprint(groups_bp)
 app.register_blueprint(places_bp)
+app.register_blueprint(birthdays_bp)
 app.register_blueprint(game_bp)
 app.register_blueprint(travel_bp)
 app.register_blueprint(bill_bp)
