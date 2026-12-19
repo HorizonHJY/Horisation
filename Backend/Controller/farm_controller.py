@@ -1,17 +1,20 @@
-"""Authenticated /api/farm economy routes; no growth routes or worker yet.
+"""Authenticated farm economy, growth and friend routes; no ripe worker yet.
 
 The sliding-window limiter is per-process (up to 4x with four gunicorn workers).
 It is anti-spam only: transactions, not the limiter, prevent double spending.
 """
 
 from collections import deque
+from functools import wraps
 from threading import Lock
 from time import monotonic
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 
 from Backend.Controller.auth_controller import login_required
-from Backend.Controller import farm_config as cfg, farm_db
+from Backend.Controller import farm_config as cfg, farm_db, xp_db
+from Backend.Controller.friends_socket import _push_if_offline
+from Backend.Controller.socketio_instance import socketio
 
 farm_bp = Blueprint('farm', __name__, url_prefix='/api/farm')
 _write_times = {}
@@ -87,3 +90,99 @@ def buy():
     except farm_db.FarmError as exc:
         return _err(exc.code, str(exc), exc.status, **exc.params)
     return jsonify(ok=True, **result)
+
+
+def _farm_write(handler):
+    @wraps(handler)
+    def wrapped():
+        owner = request.current_user['username']
+        if not _allow_write(owner):
+            return _err('RATE_LIMITED', 'Too many farm writes. Try again shortly.', 429)
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            data = {}
+        try:
+            return handler(owner, data)
+        except farm_db.FarmError as exc:
+            return _err(exc.code, str(exc), exc.status, **exc.params)
+    return wrapped
+
+
+def _daily_xp(owner, day):
+    awarded = xp_db.award(owner, 'farm_daily', day, day=day)
+    return {'farm_xp_awarded': awarded, 'xp_delta': xp_db.RULES['farm_daily'][0] if awarded else 0}
+
+
+@farm_bp.route('/plant', methods=['POST'])
+@login_required
+@_farm_write
+def plant(owner, data):
+    return jsonify(ok=True, **farm_db.plant(owner, data.get('slot'), data.get('crop')))
+
+
+@farm_bp.route('/harvest', methods=['POST'])
+@login_required
+@_farm_write
+def harvest(owner, data):
+    result = farm_db.harvest(owner, data.get('slot'))
+    return jsonify(ok=True, **result, **_daily_xp(owner, result['today']))
+
+
+@farm_bp.route('/steal', methods=['POST'])
+@login_required
+@_farm_write
+def steal(thief, data):
+    owner = data.get('owner')
+    result = farm_db.steal(thief, owner, data.get('slot'))
+    log_id, now, day = result.pop('_log_id'), result.pop('_stolen_at'), result.pop('_day')
+    xp = _daily_xp(thief, day)
+    # A notification failure must not turn an already committed theft into a 500.
+    try:
+        if farm_db.should_notify_stolen(owner, thief, now, log_id):
+            identity = farm_db._identities([thief]).get(thief, {})
+            display = identity.get('display_name', 'Member')
+            socketio.emit('farm_stolen', {'thief': thief, 'thief_display': display, 'count': result['gained'],
+                          'slot': data['slot'], 'crop': result['crop']}, room=f'user_{owner}')
+            _push_if_offline(owner, {'title': 'Farm · Arch Bay', 'body': f'{display} took one crop from your farm.',
+                             'url': '/farm', 'tag': f'farm-stolen-{thief}'}, sender=thief)
+    except Exception:
+        current_app.logger.exception('Farm stolen notification failed')
+    return jsonify(ok=True, **result, **xp)
+
+
+@farm_bp.route('/use_item', methods=['POST'])
+@login_required
+@_farm_write
+def use_item(owner, data):
+    if data.get('item_type') != 'fertilizer':
+        return _err('BAD_ITEM', 'Unknown item type.')
+    return jsonify(ok=True, **farm_db.use_fertilizer(owner, data.get('slot')))
+
+
+@farm_bp.route('/friends', methods=['GET'])
+@login_required
+def friends():
+    return jsonify(ok=True, **farm_db.friends_overview(request.current_user['username']))
+
+
+@farm_bp.route('/u/<username>', methods=['GET'])
+@login_required
+def friend_farm(username):
+    try:
+        return jsonify(ok=True, **farm_db.friend_farm(request.current_user['username'], username))
+    except farm_db.FarmError as exc:
+        return _err(exc.code, str(exc), exc.status, **exc.params)
+
+
+@farm_bp.route('/log', methods=['GET'])
+@login_required
+def log():
+    return jsonify(ok=True, **farm_db.list_log(request.current_user['username'], request.args.get('limit', 50)))
+
+
+@farm_bp.route('/event', methods=['POST'])
+@login_required
+@_farm_write
+def event(owner, data):
+    farm_db.record_event(owner, data.get('kind'))
+    return '', 204

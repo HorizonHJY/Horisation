@@ -1,8 +1,9 @@
 # Farm / 农场
 
-PR1: backend only, local and unreleased. There is no Farm page or navigation
-entry yet. No worker starts. Growing, harvesting, stealing, selling, using
-fertilizer and notifications belong to later PRs, not these endpoints.
+PR2: backend only; growing, harvesting, stealing, fertilizer use and friend
+activity are implemented locally, unreleased. There is no Farm page or
+navigation entry yet. Selling and the ripe notification worker ship in PR3.
+Only stolen notifications are enabled here.
 
 Approved design: [implementation plan](plans/farm-implementation-plan.md), with
 [Horizon's final parameters](plans/farm-final-decisions.md). The literal schema
@@ -34,25 +35,25 @@ Net hourly income is `(10 × base_price − seed) / hours` for ordinary crops.
 The approved coin table is **not strictly monotonic** (wheat < carrot;
 cotton < sunflower). Tests preserve the exact table and income bands rather
 than change the approved numbers to satisfy the plan's monotonicity wording.
-Durian's planned seven 24-hour fruit cycles yield about 17 coins/hour after
-the 48-hour growth period; its growth state machine ships in PR2.
+Durian's seven 24-hour fruit cycles yield about 17 coins/hour after
+the 48-hour growth period; its growth state machine is described below.
 
 | Knob | Value / effect |
 | --- | --- |
 | `START_PLOTS`, `MAX_PLOTS` | Start with 6 free slots (0–5), maximum 12 |
 | `PLOT_PRICES` | Slots 6–11 cost 100 / 200 / 400 / 800 / 1500 / 3000 |
-| `SAME_CROP_LIMIT`, `DURIAN_LIMIT` | 3 ordinary / 1 durian concurrently (enforced when planting ships) |
-| `WITHER_HOURS`, `PROTECT_MINUTES` | Planned 48-hour collection / 30-minute steal protection windows |
+| `SAME_CROP_LIMIT`, `DURIAN_LIMIT` | 3 ordinary / 1 durian concurrently (enforced while planting) |
+| `WITHER_HOURS`, `PROTECT_MINUTES` | 48-hour collection / 30-minute steal protection windows |
 | `WAREHOUSE_CAP` | 200 produce units; fertilizer is separate inventory |
-| `STEAL_AMOUNT`, `STEAL_DAILY_CAP`, `OWNER_KEEP_RATIO` | Planned 1 per steal, 10/day, retain at least ceil(half the yield) |
-| `FERTILIZER` | Buy for 20 coins; planned use shortens growth by 60 minutes |
+| `STEAL_AMOUNT`, `STEAL_DAILY_CAP`, `OWNER_KEEP_RATIO` | 1 per steal, 10/day, retain at least ceil(half the yield) |
+| `FERTILIZER` | Buy for 20 coins; use shortens growth by 60 minutes |
 | `PRICE_JITTER`, `HOT_SALE_MULT` | Ordinary prices ×0.90–1.10, exactly one hot crop ×1.20; floor at 1 |
-| `LOG_RETENTION_DAYS` | Planned log/steal retention 30 days, cleanup when writes ship |
-| `STOLEN_NOTIFY_WINDOW_MIN` | Planned stolen-notification collapse window 60 minutes |
+| `LOG_RETENTION_DAYS` | Log/steal retention 30 days, owner-/thief-scoped cleanup on log writes |
+| `STOLEN_NOTIFY_WINDOW_MIN` | Stolen-notification collapse window 60 minutes |
 | `SHOP_CATEGORIES` | veg / grain / oil / cash / fruit / items, in this order |
 | `WRITE_RATE` | 20 write attempts / 60 seconds / user / process |
 
-Prices, steal counts and future daily XP use the **America/Chicago business
+Prices, steal counts and daily XP use the **America/Chicago business
 day**, never UTC midnight. Timestamps are naive UTC in SQLite and serialized
 with `Z`. Time thresholds and ceiling calculations are Python arithmetic
 bound into SQL, not SQLite date expressions.
@@ -65,18 +66,21 @@ so all workers see the persisted prices. Prices are generated lazily, without
 a scheduler, when `/me`, `/shop` or `/warehouse` is requested.
 
 Level unlocks are lazily granted from `xp_db.level_for(get_xp(owner))` during
-farm/shop reads and purchases. `INSERT OR IGNORE` grants each eligible fruit
+farm/shop reads, purchases and planting. `INSERT OR IGNORE` grants each eligible fruit
 once; durian receives `free_seeds=1`. Re-reading, worker races or a later level
 reduction never replenish a consumed sapling or revoke existing unlocks.
 Fruit cannot be bought with coins, even when the level has already unlocked it.
 Carrot is implicitly unlocked; all other unlocks are recorded with their source.
-The `farm_daily` XP rule is registered as +5 / once daily, but PR1 never awards it.
+After a successful harvest or steal commits, the controller calls
+`xp_db.award(user, "farm_daily", chicago_day, day=chicago_day)` outside the farm
+transaction. Harvest and steal share +5 XP once per Chicago day. Responses
+carry `farm_xp_awarded` and `xp_delta` (5 or 0). No second XP guard table exists.
 
 ## Tables and transaction boundary
 
 All nine tables are additive in the shared `_data/market.db`, with their own
 SQLAlchemy engine and WAL mode. `init_farm_db()` runs `create_all()` followed
-by the guarded `_migrate_columns()` seam (empty in PR1), after `init_pet_db()`.
+by the guarded `_migrate_columns()` seam (still empty in PR2), after `init_pet_db()`.
 
 | Table | Key / purpose |
 | --- | --- |
@@ -105,11 +109,13 @@ Credit is also a conditional SQL increment, protecting SQLite integer range.
 Balance is read back before inserting the ledger row, in the same transaction.
 Any failure rolls back the balance, ledger, new plot/unlock/items together.
 `SUM(ledger.delta) == coins.balance`, and every ledger balance_after must equal
-the running total. PR1 exposes no way to mint coins; selling will arrive later.
+the running total. Planting records seed debits (including a zero-delta free sapling record);
+selling and its coin credits arrive in PR3.
 
-GET `/me` and `/shop` may lazily create defaults/unlocks/prices, so they also
+GET `/me` and `/shop` may lazily create defaults/unlocks/prices and settle crops, so they also
 use the same short write transaction; `/warehouse` initializes prices only.
-There are no external calls or XP award operations inside farm transactions.
+Friend reads also settle crops under `BEGIN IMMEDIATE`. Identity/friend/block
+lookups and XP awards run outside farm transactions; no network calls run inside.
 The limiter is an in-process anti-spam guard: four gunicorn workers can allow
 up to 80 attempts / minute. Financial correctness never depends on this guard.
 Inactive limiter entries are periodically discarded.
@@ -125,6 +131,14 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | GET | `/api/farm/shop` | `categories:[{key,items:[...]}], prices_day`; crop prices/unlocks/planted counts/limits, fertilizer and next plot |
 | GET | `/api/farm/warehouse` | `items:[{crop,quantity,today_price,is_hot}], total, cap`; own positive stock only |
 | POST | `/api/farm/buy` | `{item_type:'plot'}` / `{item_type:'unlock',crop}` / `{item_type:'fertilizer',quantity?:1}` → updated Me plus `bought,cost` |
+| POST | `/api/farm/plant` | `{slot,crop}` → updated Me + `planted` |
+| POST | `/api/farm/harvest` | `{slot}` → updated Me + `gained,crop,farm_xp_awarded,xp_delta` |
+| POST | `/api/farm/steal` | `{owner,slot}` → `gained:1,crop,yield_left_hidden:true,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; never the owner's yield |
+| POST | `/api/farm/use_item` | `{item_type:'fertilizer',slot}` → updated Me + `new_ready_at` |
+| GET | `/api/farm/friends` | `friends:[{username,display_name,avatar_url,has_ripe,ripe_count}]`, ripe first; no blocked pairs |
+| GET | `/api/farm/u/<username>` | `owner:{username,display_name},plots,steals_today,steal_cap`; friends only, no self |
+| GET | `/api/farm/log?limit=50` | Own `events:[{id,actor,actor_display,kind,slot,crop,amount,created_at}]`; newest first, 30-day window, limit clamped to 1–100 |
+| POST | `/api/farm/event` | `{kind:'market_click'}` → 204, no response body |
 
 `bought` is `{item_type:'plot',slot}`, `{item_type:'unlock',crop}`, or
 `{item_type:'fertilizer',quantity}`. Fertilizer quantity must be a positive JSON
@@ -169,3 +183,94 @@ tables in place, without deleting farm balances or ledger rows.
 
 No release bump, push, merge or deployment is part of this implementation.
 Fable 5.1 code review and database-reviewer sign-off remain pre-merge gates.
+
+
+## Growth and settlement (PR2)
+
+Normal crop: `empty → growing → ripe → harvest → empty`. The pure
+`plot_state(row, now)` projects time, never mutates storage; an expired row
+projects `withered_cleared`. Reads settle it to `empty` with a guarded UPDATE.
+Ripe begins exactly at `ready_at`; wither begins exactly 48 hours later.
+Harvest uses all remaining produce, including any thief deductions. Planting
+requires a bought slot, a current fruit level (even if an old unlock remains),
+an unlocked crop, seed coins and no more than 3 active copies (1 durian).
+Expired plots are settled before counting. Each planting increments `crop_seq`.
+
+Durian: plant → 48-hour sapling → seven cycles, each with yield 10. Cycle 0
+opens at `ready_at`; subsequent cycles follow the previous `next_fruit_at + 24h`,
+not the harvest time. Late collection can therefore make the next cycle
+immediately ripe. Harvest or a missed cycle increments `fruits_taken` and
+`crop_seq`, rearms yield and resets fertilizer. At `next_fruit_at + 48h` the
+cycle is lost; settlement loops at most seven times without crediting produce.
+After the seventh collected/lost cycle the slot is empty. The first eligible
+L6 planting consumes its free sapling atomically and records ledger
+`buy_seed / durian:free / delta=0`; later saplings cost 500 coins.
+
+Fertilizer consumes one item per plot/cycle, only while growing, and subtracts
+60 minutes in Python. Normal crops move both ready and wither timestamps;
+durian saplings move ready and next-fruit together, later waits move only
+next-fruit. The new ready time may be in the past. Steal protection is always
+30 minutes after that new ready time, not after the item-use request.
+
+## Theft, visibility and concurrency
+
+A friend steals 1 unit once per `(thief,owner,slot,crop_seq)`, no more than
+10 times per Chicago day, only after the 30-minute protection window. The
+owner retains at least `ceil(yield_total / 2)` (normally 5); a sixth distinct
+thief is rejected. Both harvest and theft check **total** warehouse capacity
+200, then use an atomic stock upsert. Full storage rolls back the entire
+operation, including the thief's unique row, daily count and owner deduction.
+
+Every mutation starts `BEGIN IMMEDIATE` before its reads, and conditional
+plot/item/stock updates check rowcount. This also serializes same-crop counts
+(the implementation does not leave the residual race accepted by the plan).
+With this lock, normal harvest needs no CAS retry loop: no thief can commit
+between reading yield and updating it; a failed guarded update still returns
+409 `ALREADY_HARVESTED`. A request acquiring the lock after harvest sees
+`PLOT_EMPTY` / `NOT_RIPE`, as appropriate, rather than a lost-CAS error.
+There is no SQLite date arithmetic: ready/protection/wither/retention thresholds
+are Python datetime bind parameters.
+
+Self farm visits, strangers and either-direction blocks return the same
+404 `FARM_NOT_VISIBLE`; self-stealing is 403 `SELF_STEAL`. Friend plots omit
+`yield_total`, `yield_left` and `fertilizer_used`; add `stealable` and
+`stolen_by_me`. `has_ripe` is physical ripeness, including protected crops;
+`stealable` additionally checks the visitor's unique row, daily cap, storage,
+protection and owner's minimum. Names use display name or `Member`, never a
+login-name presentation fallback. Identity queries select only public fields.
+
+Additional errors: 400 `BAD_SLOT`, `PLOT_NOT_EMPTY`, `UNKNOWN_CROP`,
+`CROP_LIMIT_EXCEEDED` (`limit`), `NOT_RIPE`, `PLOT_EMPTY`, `BAD_ITEM`,
+`ALREADY_RIPE`, `ITEM_ALREADY_USED`, `NO_ITEM`, `BAD_EVENT`; 403 `CROP_LOCKED`,
+`PROTECTED` (`until`), `SELF_STEAL`; 404 `PLOT_LOCKED`, `FARM_NOT_VISIBLE`;
+409 `WAREHOUSE_FULL` (`space`), `ALREADY_HARVESTED`, `ALREADY_STOLEN`,
+`OWNER_PROTECTED`; 429 `DAILY_LIMIT` (`cap`) / `RATE_LIMITED`.
+Insufficient seed coins preserve 402 `INSUFFICIENT_COINS` (`need`,`have`).
+`/use_item` also returns 404 `PLOT_LOCKED` for a valid but unbought slot.
+
+## Activity and stolen notifications
+
+Successful theft writes the owner's named log. Market clicks write the
+actor's own log. Logs older than 30 days are deleted on log writes for that
+owner; stale steal rows are purged for the acting thief on theft/event writes.
+These filters use existing owner/thief indexes, not a global growing-table
+scan. `/log` independently filters the 30-day window, so an inactive owner's
+old records are never returned. No anonymous activity, friend-feed merge, or
+new analytics tables are added.
+
+After commit, `/steal` checks preceding steal log IDs within 60 minutes for
+that exact `(thief,owner)`. Passing the committed log ID prevents two racing
+requests from both seeing the other as the current event. Only the first
+emits `farm_stolen {thief,thief_display,count:1,slot,crop}` to `user_<owner>`.
+Any intervening theft extends the sliding suppression window. The existing
+`_push_if_offline` sends `{title,body,url:'/farm',tag:'farm-stolen-<thief>'}`
+with `sender=thief` (preserving the push helper's block check). Online owners
+receive no push. Notification transport failure is logged without failing
+an already committed theft. There is no ripe worker or `farm_ripe` emit yet.
+
+## PR2 verification and review boundary
+
+Evidence: [test and audit results](fix-shots/20261219-farm-pr2/verification.md).
+No schema/index migrations, frontend, release bump, push or deployment in PR2.
+The branch requires Fable 5.1 code review and database-reviewer sign-off before
+merge; review status is recorded with the evidence and implementation log.

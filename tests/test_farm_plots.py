@@ -1,0 +1,196 @@
+"""Farm PR2 route contracts, UTC state boundaries, inventory and daily XP."""
+from datetime import timedelta
+
+import pytest
+from sqlalchemy import func, insert, select, update
+from sqlalchemy.orm import sessionmaker
+
+from tests.test_farm_economy import farm, client, fund, set_xp
+from Backend.Controller import farm_db as db, farm_controller as routes, market_db, moderation_db, xp_db
+
+
+@pytest.fixture
+def social(farm, monkeypatch):
+    engine, clock = farm
+    for module in (market_db, moderation_db):
+        monkeypatch.setattr(module, 'engine', engine)
+        monkeypatch.setattr(module, 'Session', sessionmaker(bind=engine))
+    market_db.Base.metadata.create_all(engine, tables=[market_db.User.__table__, market_db.Friendship.__table__])
+    moderation_db.Base.metadata.create_all(engine, tables=[moderation_db.Block.__table__])
+    names = list('abcdefghijkl') + ['outsider']
+    with market_db.Session.begin() as s:
+        s.add_all(market_db.User(username=n, password='test', display_name=f'Member {n}', avatar_url=f'/{n}.png') for n in names)
+        s.add_all(market_db.Friendship(user_a='a', user_b=n) for n in names[1:-1])
+    return clock
+
+
+def ripe(clock, owner='a', slots=(0,), crop='carrot'):
+    for slot in slots:
+        db.plant(owner, slot, crop)
+    clock['now'] += timedelta(hours=db.cfg.CROPS[crop]['hours'], minutes=30)
+
+
+@pytest.mark.parametrize(('offset', 'state'), [(0, 'growing'), (3599, 'growing'), (3600, 'ripe'),
+    (176399, 'ripe'), (176400, 'withered_cleared')])
+def test_pure_normal_state_table(farm, offset, state):
+    now = farm[1]['now']
+    row = db.FarmPlot(crop='carrot', ready_at=now + timedelta(hours=1), wither_at=now + timedelta(hours=49))
+    assert db.plot_state(row, now + timedelta(seconds=offset)) == state
+    assert row.crop == 'carrot'  # projection has no mutation
+    assert db.plot_state(db.FarmPlot(), now) == 'empty'
+
+
+@pytest.mark.parametrize(('method', 'path'), [('post', '/plant'), ('post', '/harvest'), ('post', '/steal'),
+    ('post', '/use_item'), ('post', '/event'), ('get', '/friends'), ('get', '/u/b'), ('get', '/log')])
+def test_new_routes_require_login(client, method, path):
+    client.as_user(None)
+    assert getattr(client, method)('/api/farm' + path).status_code == 401
+
+
+@pytest.mark.parametrize('slot', [None, -1, 12, True, 1.5, '0', [], {}, 10**100])
+def test_slot_validation_on_all_writes(client, slot):
+    for route, fields in [('plant', {'crop': 'carrot'}), ('harvest', {}), ('steal', {'owner': 'b'}),
+                          ('use_item', {'item_type': 'fertilizer'})]:
+        response = client.post('/api/farm/' + route, json={'slot': slot, **fields})
+        assert response.status_code == 400 and response.json['code'] == 'BAD_SLOT'
+
+
+def test_plant_snapshot_sequence_cost_and_owner_isolation(client, farm):
+    fund(amount=100)
+    db.unlock_crop('a', 'wheat')
+    result = client.post('/api/farm/plant', json={'slot': 0, 'crop': 'wheat', 'owner': 'b'}).json
+    assert result['ok'] and result['coins'] == 48
+    plot = result['planted']
+    assert (plot['state'], plot['yield_left'], plot['crop_seq'], plot['seconds_to_ready']) == ('growing', 10, 1, 7200)
+    assert plot['wither_at'] == '2026-12-21T20:00:00Z' and plot['protected_until'] == '2026-12-19T20:30:00Z'
+    assert all(p['state'] == 'empty' for p in db.get_me('b')['plots'])
+    assert client.post('/api/farm/plant', json={'slot': 0, 'crop': 'carrot'}).json['code'] == 'PLOT_NOT_EMPTY'
+    assert client.post('/api/farm/plant', json={'slot': 6, 'crop': 'carrot'}).status_code == 404
+    assert client.post('/api/farm/harvest', json={'slot': 0}).json['code'] == 'NOT_RIPE'
+    assert client.post('/api/farm/harvest', json={'slot': 1}).json['code'] == 'PLOT_EMPTY'
+
+
+@pytest.mark.parametrize('crop', [None, 'nope', [], {}, True])
+def test_unknown_crop(client, crop):
+    r = client.post('/api/farm/plant', json={'slot': 0, 'crop': crop})
+    assert r.status_code == 400 and r.json['code'] == 'UNKNOWN_CROP'
+
+
+@pytest.mark.parametrize('crop', ['wheat', 'strawberry', 'watermelon', 'grape', 'mango', 'durian'])
+def test_locked_crops_reject_even_with_coins(client, crop):
+    fund(amount=10000)
+    r = client.post('/api/farm/plant', json={'slot': 0, 'crop': crop})
+    assert r.status_code == 403 and r.json['code'] == 'CROP_LOCKED'
+    assert db.get_me('a')['coins'] == 10000
+
+
+def test_fruit_level_rechecked_when_prior_unlock_remains(farm):
+    set_xp('a', 100)
+    fund(amount=10)
+    db.get_me('a')
+    set_xp('a', 0)
+    with pytest.raises(db.FarmError, match='not unlocked'):
+        db.plant('a', 0, 'strawberry')
+
+
+def test_same_crop_limit_and_expired_settle(farm):
+    clock = farm[1]
+    for slot in range(3):
+        db.plant('a', slot, 'carrot')
+    with pytest.raises(db.FarmError) as err:
+        db.plant('a', 3, 'carrot')
+    assert err.value.code == 'CROP_LIMIT_EXCEEDED' and err.value.params == {'limit': 3}
+    clock['now'] += timedelta(hours=49)
+    assert db.get_shop('a')['categories'][0]['items'][0]['planted_now'] == 0
+    assert db.plant('a', 3, 'carrot')['planted']['crop_seq'] == 1
+    assert db.get_me('a')['plots'][0]['crop'] is None
+    with db.Session() as s:
+        assert s.get(db.FarmPlot, ('a', 0)).crop is None
+    assert db.plant('a', 0, 'carrot')['planted']['crop_seq'] == 2
+
+
+def test_harvest_capacity_rollback_and_upsert(client, farm):
+    ripe(farm[1], slots=(0, 1))
+    with db._write_session() as s:
+        s.execute(insert(db.FarmWarehouse).values(owner='a', crop='wheat', quantity=191))
+    blocked = client.post('/api/farm/harvest', json={'slot': 0})
+    assert blocked.status_code == 409 and blocked.json['params'] == {'space': 9}
+    assert xp_db.get_xp('a') == 0 and db.get_me('a')['plots'][0]['yield_left'] == 10
+    with db._write_session() as s:
+        s.execute(update(db.FarmWarehouse).values(quantity=180))
+    for slot in (0, 1):
+        response = client.post('/api/farm/harvest', json={'slot': slot})
+        assert response.status_code == 200 and response.json['gained'] == 10
+    assert db.get_me('a')['warehouse_count'] == 200
+    with db.Session() as s:
+        assert s.get(db.FarmWarehouse, ('a', 'carrot')).quantity == 20
+
+
+def test_daily_xp_shared_by_harvest_and_steal_and_day_rollover(client, social):
+    ripe(social)
+    first = client.post('/api/farm/harvest', json={'slot': 0}).json
+    assert first['farm_xp_awarded'] and first['xp_delta'] == 5
+    ripe(social, owner='b')
+    second = client.post('/api/farm/steal', json={'owner': 'b', 'slot': 0}).json
+    assert not second['farm_xp_awarded'] and second['xp_delta'] == 0
+    social['day'] = '2026-12-20'
+    social['now'] += timedelta(hours=24)
+    ripe(social, slots=(1,))
+    third = client.post('/api/farm/harvest', json={'slot': 1}).json
+    assert third['farm_xp_awarded'] and xp_db.get_xp('a') == 10
+    with xp_db.Session() as s:
+        assert s.scalar(select(func.count()).select_from(xp_db.XPEvent).where(xp_db.XPEvent.kind == 'farm_daily')) == 2
+
+
+def test_fertilizer_shortens_timestamps_and_protection(client, social):
+    fund(amount=60)
+    db.buy_fertilizer('a', 3)
+    db.plant('a', 0, 'carrot')
+    social['now'] += timedelta(minutes=15)
+    result = client.post('/api/farm/use_item', json={'item_type': 'fertilizer', 'slot': 0}).json
+    assert result['items']['fertilizer'] == 2 and result['new_ready_at'] == '2026-12-19T18:00:00Z'
+    assert result['plots'][0]['state'] == 'ripe' and result['plots'][0]['wither_at'] == '2026-12-21T18:00:00Z'
+    r = client.post('/api/farm/use_item', json={'item_type': 'fertilizer', 'slot': 0})
+    assert r.json['code'] == 'ALREADY_RIPE'
+    client.as_user('b')
+    assert client.post('/api/farm/steal', json={'owner': 'a', 'slot': 0}).json['code'] == 'PROTECTED'
+    social['now'] += timedelta(minutes=15)
+    assert client.post('/api/farm/steal', json={'owner': 'a', 'slot': 0}).status_code == 200
+    assert db.get_me('a')['items']['fertilizer'] == 2
+
+
+def test_fertilizer_errors_do_not_consume_item(client):
+    db.plant('a', 0, 'carrot')
+    assert client.post('/api/farm/use_item', json={'item_type': 'water', 'slot': 0}).json['code'] == 'BAD_ITEM'
+    assert client.post('/api/farm/use_item', json={'item_type': 'fertilizer', 'slot': 1}).json['code'] == 'PLOT_EMPTY'
+    assert client.post('/api/farm/use_item', json={'item_type': 'fertilizer', 'slot': 0}).json['code'] == 'NO_ITEM'
+    fund(amount=100)
+    db.unlock_crop('a', 'wheat')
+    db.buy_fertilizer('a', 2)
+    db.plant('a', 1, 'wheat')
+    db.use_fertilizer('a', 1)
+    r = client.post('/api/farm/use_item', json={'item_type': 'fertilizer', 'slot': 1})
+    assert r.json['code'] == 'ITEM_ALREADY_USED' and db.get_me('a')['items']['fertilizer'] == 1
+
+
+def test_log_identity_retention_event_and_limit(client, social):
+    with db._write_session() as s:
+        for days in (31, 30, 0):
+            s.execute(insert(db.FarmLog).values(owner='a', actor='b', kind='steal', slot=0,
+                crop='carrot', amount=1, created_at=social['now'] - timedelta(days=days)))
+        s.execute(insert(db.FarmSteal).values(thief='a', owner='b', slot=0, crop_seq=1, crop='carrot',
+            day='2026-11-18', created_at=social['now'] - timedelta(days=31)))
+    events = client.get('/api/farm/log').json['events']
+    assert len(events) == 2 and events[0]['actor_display'] == 'Member b'
+    assert len(client.get('/api/farm/log?limit=1').json['events']) == 1
+    assert len(client.get('/api/farm/log?limit=bad').json['events']) == 2
+    assert client.post('/api/farm/event', json={'kind': 'market_click'}).status_code == 204
+    assert client.post('/api/farm/event', json={'kind': []}).json['code'] == 'BAD_EVENT'
+    with db.Session() as s:
+        assert s.scalar(select(func.count()).select_from(db.FarmLog)) == 3
+        assert s.scalar(select(func.count()).select_from(db.FarmSteal)) == 0
+    client.as_user('b')
+    assert client.get('/api/farm/log').json['events'] == []
+    with market_db.Session.begin() as s:
+        s.execute(update(market_db.User).where(market_db.User.username == 'b').values(display_name=''))
+    assert db.list_log('a')['events'][1]['actor_display'] == 'Member'

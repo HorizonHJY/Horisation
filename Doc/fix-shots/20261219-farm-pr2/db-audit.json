@@ -1,0 +1,1183 @@
+{
+  "file": {
+    "path": "synthetic-farm-pr2.db",
+    "size_bytes": 155648,
+    "wal_size_bytes": 0,
+    "shm_size_bytes": 32768
+  },
+  "pragmas": {
+    "page_size": 4096,
+    "page_count": 38,
+    "freelist_count": 0,
+    "journal_mode": "wal",
+    "foreign_keys": 0,
+    "busy_timeout": 5000,
+    "user_version": 0,
+    "sqlite_version": "3.54.1"
+  },
+  "quick_check": [
+    "ok"
+  ],
+  "tables": [
+    {
+      "name": "blocks",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "blocker",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "blocked",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_blocks_blocked",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "blocked"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_blocks_1",
+          "unique": true,
+          "origin": "u",
+          "columns": [
+            "blocker",
+            "blocked"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "farm_coin_ledger",
+      "row_count": 7,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "owner",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "delta",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "kind",
+          "type": "VARCHAR(16)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "ref",
+          "type": "VARCHAR(64)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "balance_after",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_farm_ledger_owner",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "owner",
+            "created_at"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "farm_coins",
+      "row_count": 1,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "owner",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "balance",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "updated_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_farm_coins_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "owner"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "farm_crop_unlocks",
+      "row_count": 6,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "owner",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "crop",
+          "type": "VARCHAR(16)",
+          "notnull": true,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "cid": 2,
+          "name": "source",
+          "type": "VARCHAR(8)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "free_seeds",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "unlocked_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_farm_crop_unlocks_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "owner",
+            "crop"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "farm_daily_prices",
+      "row_count": 12,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "day",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "crop",
+          "type": "VARCHAR(16)",
+          "notnull": true,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "cid": 2,
+          "name": "price",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "is_hot",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_farm_daily_prices_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "day",
+            "crop"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "farm_items",
+      "row_count": 1,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "owner",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "item_type",
+          "type": "VARCHAR(16)",
+          "notnull": true,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "cid": 2,
+          "name": "quantity",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_farm_items_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "owner",
+            "item_type"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "farm_log",
+      "row_count": 2,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "owner",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "actor",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "kind",
+          "type": "VARCHAR(16)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "slot",
+          "type": "INTEGER",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "crop",
+          "type": "VARCHAR(16)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "amount",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_farm_log_owner",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "owner",
+            "created_at"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "farm_plots",
+      "row_count": 6,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "owner",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "slot",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "cid": 2,
+          "name": "crop",
+          "type": "VARCHAR(16)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "planted_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "ready_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "wither_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "yield_total",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "yield_left",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "crop_seq",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        },
+        {
+          "cid": 9,
+          "name": "fertilizer_used",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        },
+        {
+          "cid": 10,
+          "name": "fruits_taken",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        },
+        {
+          "cid": 11,
+          "name": "next_fruit_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 12,
+          "name": "notified_ready_seq",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        },
+        {
+          "cid": 13,
+          "name": "updated_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_farm_plots_ready",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "ready_at"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_farm_plots_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "owner",
+            "slot"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "farm_steals",
+      "row_count": 1,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "thief",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "owner",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "slot",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "crop_seq",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "crop",
+          "type": "VARCHAR(16)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "amount",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'1'",
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "day",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "uq_farm_steal",
+          "unique": true,
+          "origin": "c",
+          "columns": [
+            "thief",
+            "owner",
+            "slot",
+            "crop_seq"
+          ]
+        },
+        {
+          "name": "ix_farm_steals_thief_day",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "thief",
+            "day"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "farm_warehouse",
+      "row_count": 3,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "owner",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "crop",
+          "type": "VARCHAR(16)",
+          "notnull": true,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "cid": 2,
+          "name": "quantity",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_farm_warehouse_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "owner",
+            "crop"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "friendships",
+      "row_count": 1,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "user_a",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "user_b",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_friendships_user_b",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "user_b"
+          ]
+        },
+        {
+          "name": "ix_friendships_user_a",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "user_a"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_friendships_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "user",
+      "row_count": 2,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "password",
+          "type": "VARCHAR(255)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "role",
+          "type": "VARCHAR(50)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "email",
+          "type": "VARCHAR(200)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "lang",
+          "type": "VARCHAR(2)",
+          "notnull": true,
+          "default": "''",
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "display_name",
+          "type": "VARCHAR(100)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "is_active",
+          "type": "BOOLEAN",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "avatar_url",
+          "type": "VARCHAR(500)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 9,
+          "name": "contact_info",
+          "type": "TEXT",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 10,
+          "name": "contact_hidden",
+          "type": "BOOLEAN",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 11,
+          "name": "contact_visibility",
+          "type": "VARCHAR(16)",
+          "notnull": true,
+          "default": "'private'",
+          "pk": 0
+        },
+        {
+          "cid": 12,
+          "name": "address2",
+          "type": "VARCHAR(200)",
+          "notnull": true,
+          "default": "''",
+          "pk": 0
+        },
+        {
+          "cid": 13,
+          "name": "wechat",
+          "type": "VARCHAR(200)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 14,
+          "name": "phone",
+          "type": "VARCHAR(50)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 15,
+          "name": "address",
+          "type": "TEXT",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 16,
+          "name": "postal_code",
+          "type": "VARCHAR(20)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 17,
+          "name": "fx_qualified",
+          "type": "BOOLEAN",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 18,
+          "name": "bio",
+          "type": "VARCHAR(160)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 19,
+          "name": "gender",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": "''",
+          "pk": 0
+        },
+        {
+          "cid": 20,
+          "name": "birthday",
+          "type": "DATE",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 21,
+          "name": "zodiac_visible",
+          "type": "BOOLEAN",
+          "notnull": true,
+          "default": "'1'",
+          "pk": 0
+        },
+        {
+          "cid": 22,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 23,
+          "name": "last_seen_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 24,
+          "name": "deleted_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 25,
+          "name": "terms_accepted_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 26,
+          "name": "ai_consent_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 27,
+          "name": "suspended_until",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_user_username",
+          "unique": true,
+          "origin": "c",
+          "columns": [
+            "username"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "user_xp",
+      "row_count": 1,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "xp",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "updated_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_user_xp_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "username"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "xp_events",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "kind",
+          "type": "VARCHAR(32)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "ref",
+          "type": "VARCHAR(64)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "delta",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_xp_events_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "username"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_xp_events_1",
+          "unique": true,
+          "origin": "u",
+          "columns": [
+            "username",
+            "kind",
+            "ref"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    }
+  ],
+  "flags": {
+    "tables_without_primary_key": [],
+    "foreign_keys_without_index": [],
+    "large_tables_over_100k": [],
+    "empty_tables": [
+      "blocks",
+      "xp_events"
+    ],
+    "duplicate_indexes": []
+  },
+  "top_tables": [
+    {
+      "name": "farm_daily_prices",
+      "row_count": 12
+    },
+    {
+      "name": "farm_coin_ledger",
+      "row_count": 7
+    },
+    {
+      "name": "farm_crop_unlocks",
+      "row_count": 6
+    },
+    {
+      "name": "farm_plots",
+      "row_count": 6
+    },
+    {
+      "name": "farm_warehouse",
+      "row_count": 3
+    },
+    {
+      "name": "farm_log",
+      "row_count": 2
+    },
+    {
+      "name": "user",
+      "row_count": 2
+    },
+    {
+      "name": "farm_coins",
+      "row_count": 1
+    },
+    {
+      "name": "farm_items",
+      "row_count": 1
+    },
+    {
+      "name": "farm_steals",
+      "row_count": 1
+    }
+  ]
+}

@@ -335,13 +335,22 @@
 
 ## 0. Current Status
 
-- 线上版本：1.0.65（本轮未复验线上部署）。
-- 进行中：Farm PR1 后端配置、schema、金币与商店读取已完成本地实现，未发布。
-- 阻塞：Farm PR1 待 Fable 5.1 代码评审与 database-reviewer 独立签核。
-- 下一步：父会话完成双审后衔接 Farm PR2；PR4 才加入页面与功能入口。
+- 线上版本：1.0.66（已合并 PR1 基线；本轮未部署、未复验线上）。
+- 进行中：Farm PR2 种植、收获、偷菜、榴莲、化肥与好友动态已完成本地实现，未发布。
+- 阻塞：Farm PR2 的 Fable 5.1 代码评审及 database-reviewer 签核未取得，子会话策略仅允许 implementer。
+- 下一步：父会话补双审后衔接 PR3 售卖与成熟提醒；PR4 加页面与入口。
 - 更新日期：2026-12-19。
 
 ### Latest Summary
+
+## 2026-12-19 — Farm PR2 生长与好友互动（本地／未发布）
+
+- **结果**：新增 8 个登录接口：种植、收获、偷菜、化肥使用、好友概览、好友农场、个人动态和集市点击；普通作物 48 小时枯萎清理，榴莲 48 小时生长后 7 茬 × 24 小时 × 10 个。种植同作物限 3／榴莲限 1，等级水果校验及一次性免费树苗、200 件仓库、每茬每好友偷 1 个、地主至少留一半、Chicago 每日偷菜上限 10 均已落地。
+- **数据／提醒**：无 schema 或索引变更；写入 `BEGIN IMMEDIATE`、条件更新核对 rowcount、Python 时间阈值绑定。好友及双向屏蔽隔离，访客隐藏产量；收获／偷菜共用每日 +5 XP；偷菜 socket 与离线 push 按双方组合合并 60 分钟；动态／偷菜记录按 30 天作用域清理。
+- **验证**：Python 3.11 农场 **161 passed**（新增 85）；完整后端 **990 passed +155 subtests**。覆盖状态边界、保护／枯萎、榴莲全茬／错过／化肥、半数保底／唯一偷菜／Chicago 日切、XP、屏蔽与隐私、socket／push，以及真实线程下种植／收获／偷菜／仓库／日限额／榴莲结算竞争。
+- **证据**：`Doc/fix-shots/20261219-farm-pr2/`：测试输出、合成只读快照审计 **155,648 B／14 tables／quick_check ok**、103 条 ORM SELECT／UPDATE／DELETE 精确执行计划，均使用索引，无 SCAN 或临时排序。非生产快照；未启动成熟提醒 worker。
+- **评审／边界**：作者 Codex，**unreviewed**；Fable 5.1 code-reviewer 与 database-reviewer 启动均被子会话 allowlist 拒绝（仅允许 implementer），父会话须补双审方可合并。仅本地分支提交，不 bump `release.json`、不 push、不部署、无前端；`/sell` 与成熟提醒留 PR3。已记录的 PR1 P2 不在本次扩大修复。
+
 
 ## 2026-12-19 — Farm PR1 核心后端（本地／未发布）
 
