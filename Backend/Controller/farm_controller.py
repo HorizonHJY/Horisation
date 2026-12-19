@@ -1,4 +1,4 @@
-"""Authenticated farm economy, growth and friend routes; no ripe worker yet.
+"""Authenticated farm economy, growth and friend routes.
 
 The sliding-window limiter is per-process (up to 4x with four gunicorn workers).
 It is anti-spam only: transactions, not the limiter, prevent double spending.
@@ -111,6 +111,13 @@ def _farm_write(handler):
 def _daily_xp(owner, day):
     awarded = xp_db.award(owner, 'farm_daily', day, day=day)
     return {'farm_xp_awarded': awarded, 'xp_delta': xp_db.RULES['farm_daily'][0] if awarded else 0}
+
+
+@farm_bp.route('/sell', methods=['POST'])
+@login_required
+@_farm_write
+def sell(owner, data):
+    return jsonify(ok=True, **farm_db.sell(owner, data.get('items')))
 
 
 @farm_bp.route('/plant', methods=['POST'])

@@ -1,9 +1,8 @@
 # Farm / 农场
 
-PR2: backend only; growing, harvesting, stealing, fertilizer use and friend
-activity are implemented locally, unreleased. There is no Farm page or
-navigation entry yet. Selling and the ripe notification worker ship in PR3.
-Only stolen notifications are enabled here.
+PR3: backend only; selling and minute-interval ripe notifications join growing,
+harvesting, stealing, fertilizer and friend activity. PR3 is local/unreleased
+on the 1.0.67 / PR2 baseline. There is no Farm page or navigation entry yet.
 
 Approved design: [implementation plan](plans/farm-implementation-plan.md), with
 [Horizon's final parameters](plans/farm-final-decisions.md). The literal schema
@@ -63,7 +62,7 @@ with the same stable day seed generates jitter; Python's process-randomized
 `hash()` is not used. Existing complete price rows are read without rewriting.
 Missing rows use `INSERT OR IGNORE` and are re-read in the same transaction,
 so all workers see the persisted prices. Prices are generated lazily, without
-a scheduler, when `/me`, `/shop` or `/warehouse` is requested.
+a scheduler, when `/me`, `/shop`, `/warehouse` or `/sell` is requested.
 
 Level unlocks are lazily granted from `xp_db.level_for(get_xp(owner))` during
 farm/shop reads, purchases and planting. `INSERT OR IGNORE` grants each eligible fruit
@@ -110,7 +109,7 @@ Balance is read back before inserting the ledger row, in the same transaction.
 Any failure rolls back the balance, ledger, new plot/unlock/items together.
 `SUM(ledger.delta) == coins.balance`, and every ledger balance_after must equal
 the running total. Planting records seed debits (including a zero-delta free sapling record);
-selling and its coin credits arrive in PR3.
+selling credits one ledger row per crop in the same stock transaction.
 
 GET `/me` and `/shop` may lazily create defaults/unlocks/prices and settle crops, so they also
 use the same short write transaction; `/warehouse` initializes prices only.
@@ -130,6 +129,7 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | GET | `/api/farm/me` | `plots, coins, level, warehouse_count, warehouse_cap, unlocked, free_seeds, items, steals_today, steal_cap, today` |
 | GET | `/api/farm/shop` | `categories:[{key,items:[...]}], prices_day`; crop prices/unlocks/planted counts/limits, fertilizer and next plot |
 | GET | `/api/farm/warehouse` | `items:[{crop,quantity,today_price,is_hot}], total, cap`; own positive stock only |
+| POST | `/api/farm/sell` | `{items:[{crop,quantity}]}` → updated Me + `sold:[{crop,quantity,unit_price,coins}],coins_gained` |
 | POST | `/api/farm/buy` | `{item_type:'plot'}` / `{item_type:'unlock',crop}` / `{item_type:'fertilizer',quantity?:1}` → updated Me plus `bought,cost` |
 | POST | `/api/farm/plant` | `{slot,crop}` → updated Me + `planted` |
 | POST | `/api/farm/harvest` | `{slot}` → updated Me + `gained,crop,farm_xp_awarded,xp_delta` |
@@ -266,7 +266,7 @@ Any intervening theft extends the sliding suppression window. The existing
 `_push_if_offline` sends `{title,body,url:'/farm',tag:'farm-stolen-<thief>'}`
 with `sender=thief` (preserving the push helper's block check). Online owners
 receive no push. Notification transport failure is logged without failing
-an already committed theft. There is no ripe worker or `farm_ripe` emit yet.
+an already committed theft. Ripe reminders use the separate worker below.
 
 ## PR2 verification and review boundary
 
@@ -274,3 +274,72 @@ Evidence: [test and audit results](fix-shots/20261219-farm-pr2/verification.md).
 No schema/index migrations, frontend, release bump, push or deployment in PR2.
 The branch requires Fable 5.1 code review and database-reviewer sign-off before
 merge; review status is recorded with the evidence and implementation log.
+
+
+## Selling (PR3)
+
+`POST /api/farm/sell` accepts a non-empty list of unique, known crop slugs and
+positive integer quantities (not booleans, fractional/string values or values
+outside SQLite's signed integer range). Invalid inputs return 400 `BAD_ITEMS`;
+missing/insufficient own stock returns 400 `NOT_ENOUGH_STOCK {crop,have}`.
+Authentication and the shared 20-write-attempts/60-second limiter apply (401/429).
+
+One `BEGIN IMMEDIATE` covers daily price initialization, each guarded
+`UPDATE farm_warehouse ... WHERE owner=? AND crop=? AND quantity>=?`, its coin
+credit and `farm_coin_ledger(kind='sell',ref=crop,balance_after)`. If any crop
+fails, earlier deductions, credits, ledger entries and lazy initialization all
+roll back. Each sold row reports its persisted Chicago-day unit price and total;
+`coins_gained` is their sum. Zero-quantity rows for the seller are deleted, and
+`/warehouse` stays positive-stock only. Other owners' inventory is untouched.
+No XP is awarded for selling. The response includes the updated Me snapshot.
+Like purchases, sales have no retry token: after an ambiguous response reconcile
+`/warehouse` and `/me` before another POST, which is a new sale intent.
+
+## Ripe notification worker (PR3)
+
+`farm_worker.start_farm_worker()` starts after the meetup worker and Socket.IO
+initialization. One `socketio.start_background_task` per process calls
+`_run_once()` and `socketio.sleep(60)`. Repeated starts do not add loops; a start
+failure is logged and may be retried. No new scheduler/dependency is introduced.
+
+`pending_ripe(now)` selects non-empty plots with `ready_at <= now` and
+`notified_ready_seq < crop_seq`; durian additionally requires
+`next_fruit_at <= now`. Its cycle time is never earlier than initial `ready_at`,
+so the common time bound safely uses `ix_farm_plots_ready` instead of an OR
+across two timestamps that would scan every plot. Like the approved query,
+this checks stored ready rows without settling expired crops; settlement stays
+on farm reads/mutations. No new index, table or column is added.
+
+The worker groups by owner and atomically claims the **whole owner batch** in
+one `BEGIN IMMEDIATE`. Each conditional update rechecks owner, slot, crop_seq,
+readiness and the unclaimed sequence before setting
+`notified_ready_seq=crop_seq`. Only successfully claimed slots are delivered;
+a stale harvested/replanted snapshot cannot claim the new crop. Competing
+workers cannot split the same snapshot into multiple owner notifications.
+
+After the claim commits: one `farm_ripe {count,slots:[slot],day}` event goes to
+`user_<username>`. Only when `online_registry.is_online(owner)` is false does
+`_schedule_push` send `{title,body,url:'/farm',tag:'farm-ripe-<day>'}` with
+`sender=None`. Socket and push failures are caught independently and cannot
+undo claims or prevent another owner's delivery. Neither reminder event
+writes to `/api/friends/notifications`.
+
+`_sent_today[owner]=Chicago day` collapses later ready sequences in this process;
+those suppressed sequences are still marked, and old-day cache entries are
+pruned. Mark-before-send intentionally accepts a lost reminder on crash or
+transport failure rather than repeating a planting/cycle after restart.
+The cache is process-local: different new sequences can produce up to one
+reminder per process/day across gunicorn workers/restarts. This approved MVP
+limit is not a cluster-wide daily guarantee; a persistent notify-day field is
+deferred. The same sequence is never claimed twice.
+
+## PR3 verification and review boundary
+
+Evidence: [tests, exact ORM plans and synthetic read-only audit](fix-shots/20261219-farm-pr3/verification.md).
+No frontend or live push delivery was tested; transport assertions are stubbed.
+Author Codex. Parent reviews: Fable 5.1 code review **PASS WITH P2** and
+database-reviewer **PASS WITH P2**, no P1. Recorded P2s: withered crops can
+still be selected by the ripe query after worker downtime of 48h or more;
+worker startup failure has no fallback; duplicated `_push_if_offline` logic;
+no retention purge on `farm_coin_ledger`; cross-module use of private
+`farm_db._utcnow`.

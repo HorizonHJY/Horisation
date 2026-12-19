@@ -11,7 +11,7 @@ import hashlib
 import math
 import random
 
-from sqlalchemy import Column, DateTime, Index, Integer, String, create_engine, delete, event, func, select, text, update
+from sqlalchemy import Column, DateTime, Index, Integer, String, create_engine, delete, event, func, or_, select, text, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -407,6 +407,67 @@ def get_warehouse(owner):
                   'is_hot': prices[r.crop]['is_hot']} for r in s.scalars(select(FarmWarehouse).where(
                       FarmWarehouse.owner == owner, FarmWarehouse.quantity > 0).order_by(FarmWarehouse.crop))]
         return {'items': items, 'total': sum(r['quantity'] for r in items), 'cap': cfg.WAREHOUSE_CAP}
+
+
+def sell(owner, items):
+    if not isinstance(items, list) or not items:
+        raise FarmError('BAD_ITEMS', 'Expected a non-empty list of crops.')
+    seen = set()
+    for item in items:
+        if not isinstance(item, dict):
+            raise FarmError('BAD_ITEMS', 'Each sale must be a crop and quantity.')
+        crop, quantity = item.get('crop'), item.get('quantity')
+        if (cfg.crop(crop) is None or crop in seen or type(quantity) is not int
+                or not 1 <= quantity <= _SQLITE_INT_MAX):
+            raise FarmError('BAD_ITEMS', 'Use unique known crops and positive integer quantities.')
+        seen.add(crop)
+    day, level = today_key(), _level(owner)
+    with _write_session() as s:
+        prices = _prepare(s, owner, level, day)
+        sold = []
+        for item in items:
+            crop, quantity = item['crop'], item['quantity']
+            changed = s.execute(update(FarmWarehouse).where(
+                FarmWarehouse.owner == owner, FarmWarehouse.crop == crop,
+                FarmWarehouse.quantity >= quantity).values(quantity=FarmWarehouse.quantity - quantity))
+            if changed.rowcount != 1:
+                have = s.scalar(select(FarmWarehouse.quantity).where(
+                    FarmWarehouse.owner == owner, FarmWarehouse.crop == crop)) or 0
+                raise FarmError('NOT_ENOUGH_STOCK', 'Not enough produce in your warehouse.', crop=crop, have=have)
+            price = prices[crop]['price']
+            coins = quantity * price
+            _credit(s, owner, coins, 'sell', crop)
+            sold.append({'crop': crop, 'quantity': quantity, 'unit_price': price, 'coins': coins})
+        s.execute(delete(FarmWarehouse).where(FarmWarehouse.owner == owner, FarmWarehouse.quantity == 0))
+        return {**_me_snapshot(s, owner, level, day), 'sold': sold,
+                'coins_gained': sum(item['coins'] for item in sold)}
+
+
+def _ripe_condition(now):
+    # Durian's next cycle is never before ready_at; keep the indexed time bound.
+    return (FarmPlot.crop.isnot(None), FarmPlot.ready_at <= now,
+            or_(FarmPlot.crop != 'durian', FarmPlot.next_fruit_at <= now),
+            FarmPlot.notified_ready_seq < FarmPlot.crop_seq)
+
+
+def pending_ripe(now):
+    with Session() as s:
+        return [dict(row._mapping) for row in s.execute(select(
+            FarmPlot.owner, FarmPlot.slot, FarmPlot.crop_seq).where(*_ripe_condition(now)))]
+
+
+def mark_ripe_notified(owner, plots, now):
+    """Claim an owner's batch atomically; return only slots this worker won."""
+    with _write_session() as s:
+        claimed = []
+        for plot in plots:
+            changed = s.execute(update(FarmPlot).where(
+                FarmPlot.owner == owner, FarmPlot.slot == plot['slot'],
+                FarmPlot.crop_seq == plot['crop_seq'], *_ripe_condition(now)
+            ).values(notified_ready_seq=FarmPlot.crop_seq))
+            if changed.rowcount == 1:
+                claimed.append(plot['slot'])
+        return sorted(claimed)
 
 
 def buy_plot(owner):
