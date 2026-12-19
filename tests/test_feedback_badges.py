@@ -12,7 +12,9 @@ from flask import Blueprint, Flask, jsonify, request, session
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from Backend.Controller import market_db, mbti_db
+from Backend.Controller import market_db, mbti_db, moderation_db
+from Backend.Service.visibility import exclude_for
+from Backend.Service.content_filter import check as content_blocked
 from Backend.Service.zodiac import zodiac_for
 from tests.test_meetup_lifecycle import _lift
 
@@ -22,7 +24,7 @@ class FeedbackBadgeTest(unittest.TestCase):
         engine = create_engine('sqlite:///:memory:')
         self.addCleanup(engine.dispose)
         sessions = sessionmaker(bind=engine)
-        for module in (market_db, mbti_db):
+        for module in (market_db, mbti_db, moderation_db):
             module.Base.metadata.create_all(engine)
             patcher = patch.object(module, 'Session', sessions)
             patcher.start()
@@ -38,6 +40,7 @@ class FeedbackBadgeTest(unittest.TestCase):
         scope = dict(__name__='Backend.Controller.feedback_badge_test_routes',
                      wraps=wraps, session=session, request=request, jsonify=jsonify,
                      market_db=market_db, mbti_db=mbti_db, zodiac_for=zodiac_for,
+                     exclude_for=exclude_for, content_blocked=content_blocked,
                      user_manager=manager, COLOR_MIN_LEVEL=2,
                      xp_db=SimpleNamespace(get_xp=lambda user: 0, level_for=lambda xp: {'level': 1}),
                      feedback_bp=Blueprint('feedback_test', __name__, url_prefix='/api/feedback'))

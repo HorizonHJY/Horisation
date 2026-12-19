@@ -152,13 +152,19 @@ def _private_key() -> str:
     return os.environ.get("VAPID_PRIVATE_KEY", "")
 
 
-def notify_push(username: str, payload: dict[str, Any]) -> int:
+def notify_push(username: str, payload: dict[str, Any], *, sender: str | None = None) -> int:
     """Send one push payload to every endpoint registered for `username`.
 
+    A supplied sender is checked against bidirectional blocks before delivery.
     Returns the count of endpoints we attempted to deliver to. 404/410
     responses from the push service mean the endpoint has expired and we
     delete those rows so we never try them again.
     """
+    if sender:
+        from Backend.Controller.moderation_db import blocked_pairs
+        if sender in blocked_pairs(username):
+            return 0
+
     priv = _private_key()
     if not priv:
         log.warning("notify_push: VAPID_PRIVATE_KEY not set; skipping")

@@ -11,10 +11,23 @@ from Backend.Controller.auth_controller import login_required, login_optional, a
 from Backend.Controller import market_db, r2_manager, xp_db
 from Backend.Controller.user_manager import user_manager
 from Backend.Service import export_card, export_collection
+from Backend.Service.visibility import exclude_for
+from Backend.Service.content_filter import check as content_blocked
 
 market_bp = Blueprint('market', __name__, url_prefix='/api/market')
 
 MAX_IMAGES         = 3
+
+
+def _exclusion():
+    user = request.current_user
+    return exclude_for(user['username'] if user else None)
+
+
+def _visible(rows, kind, owner):
+    exclusion = _exclusion()
+    return [row for row in rows if exclusion.allows(kind, row['id'], row[owner])]
+
 
 
 def _err(code, message, http_status=400, **params):
@@ -184,7 +197,7 @@ def list_listings():
     offset = max(0, offset)
 
     listings = market_db.get_all_listings(status='active',
-                                          limit=limit + 1, offset=offset) or []
+                                          limit=limit + 1, offset=offset, exclusion=_exclusion()) or []
     has_more = len(listings) > limit
     listings = listings[:limit]
 
@@ -194,7 +207,7 @@ def list_listings():
             seen = {l['id'] for l in listings}
             listings = listings + [l for l in extra if l['id'] not in seen]
 
-    total = market_db.count_listings(status='active')
+    total = market_db.count_listings(status='active', exclusion=_exclusion())
     return jsonify({'ok': True, 'listings': listings,
                     'has_more': has_more, 'offset': offset,
                     'limit': limit, 'total': total})
@@ -212,6 +225,8 @@ def create_listing():
     except ValueError as exc:
         return _field_err(exc)
     title, description = fields['title'], fields['description']
+    if content_blocked(title + '\n' + description):
+        return _err('CONTENT_BLOCKED', 'Content is not allowed.', 422)
     category, price = fields['category'], fields['price']
     original_price = fields.get('original_price')
 
@@ -329,7 +344,7 @@ def new_listing_count():
     if since.tzinfo is not None:
         since = since.astimezone(timezone.utc).replace(tzinfo=None)
     me = request.current_user['username']
-    count = market_db.count_new_listings_since(since, exclude_seller=me)
+    count = market_db.count_new_listings_since(since, exclude_seller=me, exclusion=_exclusion())
     return jsonify({'ok': True, 'count': count})
 
 
@@ -339,7 +354,7 @@ def new_listing_count():
 # moves the rotate slot. The response is cached in-process for ~5 min so a
 # popular home page doesn't repeatedly scan the catalogue.
 
-_RAIL_CACHE: dict = {}      # (day, seed) → (expires_at, payload)
+_RAIL_CACHE: dict = {}      # (day, seed, exclusions) → (expires_at, payload)
 _RAIL_CACHE_TTL = 300       # seconds
 
 
@@ -392,11 +407,14 @@ def home_rail():
     day = _chicago_today()
 
     now = time.time()
-    cached = _RAIL_CACHE.get((day, seed))
+    exclusion = _exclusion()
+    cache_key = (day, seed, tuple(sorted(exclusion.users)),
+                 tuple((kind, tuple(sorted(ids))) for kind, ids in sorted(exclusion.hidden.items())))
+    cached = _RAIL_CACHE.get(cache_key)
     if cached and cached[0] > now:
         return jsonify(cached[1])
 
-    items = market_db.pick_rail_items(day, seed=seed)
+    items = market_db.pick_rail_items(day, seed=seed, exclusion=exclusion)
     # Record an impression per slot shown today. Idempotent via UNIQUE
     # constraint, so repeated /rail calls on the same day don't inflate it.
     try:
@@ -407,7 +425,10 @@ def home_rail():
         pass
 
     payload = {'ok': True, 'day': day, 'seed': seed, 'items': items}
-    _RAIL_CACHE[(day, seed)] = (now + _RAIL_CACHE_TTL, payload)
+    for key, (expires_at, _) in list(_RAIL_CACHE.items()):
+        if expires_at <= now:
+            _RAIL_CACHE.pop(key, None)
+    _RAIL_CACHE[cache_key] = (now + _RAIL_CACHE_TTL, payload)
     return jsonify(payload)
 
 
@@ -434,7 +455,7 @@ def get_listing(listing_id):
     a listing shows current price and status without inflating the counter.
     """
     listing = market_db.get_listing(listing_id)
-    if not listing:
+    if not listing or not _exclusion().allows('listing', listing_id, listing['seller_username']):
         return _err('LISTING_NOT_FOUND', 'Listing not found.', 404)
     me = request.current_user['username'] if request.current_user else None
     listing = _redact_reserved_for(listing, me)
@@ -475,6 +496,9 @@ def update_listing(listing_id):
         fields = _validate_listing_fields(data, partial=True)
     except ValueError as exc:
         return _field_err(exc)
+
+    if content_blocked('\n'.join(str(fields.get(key, '')) for key in ('title', 'description'))):
+        return _err('CONTENT_BLOCKED', 'Content is not allowed.', 422)
 
     if 'condition' in data:
         cond = str(data['condition']).strip()
@@ -860,7 +884,8 @@ def export_card_png():
     lang = request.args.get('lang') or me.get('lang') or 'en'
     if lang not in ('zh', 'en'):
         lang = 'en'
-    active = [l for l in market_db.get_my_listings(me['username']) if l['status'] == 'active']
+    active = [l for l in _visible(market_db.get_my_listings(me['username']), 'listing',
+                                 'seller_username') if l['status'] == 'active']
     if not active:
         return _err('NO_ACTIVE_LISTINGS', 'No active listings to export.', 400)
     categories = {c['slug']: c for c in market_db.get_categories(active_only=False)}
@@ -924,7 +949,7 @@ def user_listings(username):
     """
     me = request.current_user['username'] if request.current_user else None
     out = []
-    for l in market_db.get_profile_listings_by_user(username):
+    for l in _visible(market_db.get_profile_listings_by_user(username), 'listing', 'seller_username'):
         l = _redact_reserved_for(l, me)
         if l['status'] == 'sold' and me != l['seller_username']:
             l = {**l, 'contact': ''}
@@ -987,6 +1012,8 @@ def send_interest_route(listing_id):
         return _err('LISTING_UNAVAILABLE', 'Listing is not available.')
     if listing['seller_username'] == me:
         return _err('OWN_LISTING', 'That is your own listing.')
+    if listing['seller_username'] in _exclusion().users:
+        return _err('BLOCKED', 'Interaction unavailable.', 403)
 
     import json as _json
     payload = {
@@ -1015,7 +1042,7 @@ def send_interest_route(listing_id):
             'body':  listing.get('title') or 'New message about your listing',
             'url':   f"/market/listings/{listing['id']}",
             'tag':   f"market-interest-{listing['id']}",
-        })
+        }, sender=me)
 
     return jsonify({'ok': True, 'message': msg,
                     'seller_username': listing['seller_username']}), 201
@@ -1053,6 +1080,8 @@ def reserve_listing_route(listing_id):
         # Plain re-reserve keeps whoever it was already held for.
         buyer = listing.get('reserved_for') or None
 
+    if buyer and buyer in _exclusion().users:
+        return _err('BLOCKED', 'Interaction unavailable.', 403)
     already_for = listing.get('reserved_for') if listing['status'] == 'reserved' else None
     updated = market_db.set_listing_status(listing_id, 'reserved', reserved_for=buyer)
 
@@ -1083,7 +1112,7 @@ def reserve_listing_route(listing_id):
                 'body':  'Open the chat to arrange pickup or delivery.',
                 'url':   f'/friends?with={me}',
                 'tag':   f"market-reserved-{listing['id']}",
-            })
+            }, sender=me)
     return jsonify({'ok': True, 'listing': updated})
 
 
@@ -1155,7 +1184,7 @@ def list_wanted():
     """The Wanted feed — open posts, newest first. Optional ?category= filter.
     Open to guests like /listings, so the Market tab works without login."""
     category = request.args.get('category') or None
-    return jsonify({'ok': True, 'items': market_db.list_wanted(category)})
+    return jsonify({'ok': True, 'items': _visible(market_db.list_wanted(category), 'wanted', 'buyer')})
 
 
 @market_bp.route('/wanted', methods=['POST'])
@@ -1183,7 +1212,7 @@ def my_wanted():
 @login_optional
 def get_wanted(wanted_id):
     item = market_db.get_wanted(wanted_id)
-    if not item:
+    if not item or not _exclusion().allows('wanted', wanted_id, item['buyer']):
         return _err('WANTED_NOT_FOUND', 'Wanted post not found.', 404)
     return jsonify({'ok': True, 'item': item})
 
@@ -1400,7 +1429,7 @@ def _parse_sublet_form(form, files):
 @login_optional
 def list_sublets_route():
     """Public feed: open sublets whose end_date has not already passed."""
-    return jsonify({'ok': True, 'items': market_db.list_sublets()})
+    return jsonify({'ok': True, 'items': _visible(market_db.list_sublets(), 'sublet', 'owner_username')})
 
 
 @market_bp.route('/sublets/mine', methods=['GET'])
@@ -1414,7 +1443,7 @@ def my_sublets_route():
 @login_optional
 def get_sublet_route(sublet_id):
     item = market_db.get_sublet(sublet_id)
-    if not item:
+    if not item or not _exclusion().allows('sublet', sublet_id, item['owner_username']):
         return jsonify({'ok': False, 'error': '转租信息不存在。'}), 404
     return jsonify({'ok': True, 'item': item})
 
@@ -1539,6 +1568,12 @@ def reopen_sublet_route(sublet_id):
 
 def _send_meetup_card(kind: str, sender: str, seller: str, buyer: str, payload: dict) -> dict:
     """Save a [sys:<kind>] card to the pair's room and emit it to both users."""
+    from Backend.Controller.moderation_db import blocked_pairs
+    if buyer in blocked_pairs(seller):
+        from .socketio_instance import socketio
+        socketio.emit('chat_error', {'code': 'BLOCKED', 'message': 'Messaging unavailable.'},
+                      room=f'user_{sender}')
+        return None
     import json as _json
     content = f"[sys:{kind}]{_json.dumps(payload, ensure_ascii=False)}"
     ua, ub   = market_db._friend_pair(seller, buyer)
@@ -1566,11 +1601,12 @@ def _meetup_update_payload(meetup: dict, status: str, actor: str, title: str, **
 
 def _push_other_party(me: str, other: str, title: str, body: str, tag: str) -> None:
     """Web Push the other participant when they are not connected."""
-    from Backend.Controller import online_registry
+    from Backend.Controller.online_registry import is_online
+    from Backend.Controller.moderation_db import blocked_pairs
     from Backend.Controller.friends_socket import _schedule_push
-    if online_registry.is_online(other):
+    if other in blocked_pairs(me) or is_online(other):
         return
-    _schedule_push(other, {'title': title, 'body': body, 'url': f'/friends?with={me}', 'tag': tag})
+    _schedule_push(other, {'title': title, 'body': body, 'url': f'/friends?with={me}', 'tag': tag}, sender=me)
 
 
 @market_bp.route('/meetup', methods=['POST'])
@@ -1601,6 +1637,10 @@ def propose_meetup():
             return _err('BUYER_NOT_FOUND', 'Buyer not found.')
     else:
         buyer_username = me
+
+    other = buyer_username if me == seller else seller
+    if other in _exclusion().users:
+        return _err('BLOCKED', 'Interaction unavailable.', 403)
 
     try:
         at_dt = datetime.fromisoformat(at_str.replace('Z', '+00:00'))
@@ -1680,6 +1720,9 @@ def respond_meetup(meetup_id):
     # Accepting while an older accepted slot still stands: the newer time
     # wins and the old one is retired, same as a fresh proposal would do.
     if new_status == 'accepted':
+        other = meetup['buyer'] if me == meetup['seller'] else meetup['seller']
+        if other in _exclusion().users:
+            return _err('BLOCKED', 'Interaction unavailable.', 403)
         for old in market_db.supersede_live_meetups(meetup['listing_id'], meetup['seller'], meetup['buyer'],
                                                     exclude_id=meetup_id, statuses=('accepted',)):
             _send_meetup_card('meetup_update', me, meetup['seller'], meetup['buyer'],
@@ -1877,8 +1920,14 @@ def propose_offer(listing_id):
     data = request.get_json(silent=True) or {}
     if not isinstance(data, dict):
         return _err('OFFER_AMOUNT_INVALID', 'Enter a positive amount.')
+    listing = market_db.get_listing(listing_id)
+    if listing and listing['seller_username'] in _exclusion().users:
+        return _err('BLOCKED', 'Interaction unavailable.', 403)
+    message = data.get('message')
+    if isinstance(message, str) and content_blocked(message):
+        return _err('CONTENT_BLOCKED', 'Content is not allowed.', 422)
     try:
-        offer = market_db.create_offer(listing_id, None, me, data.get('amount'), data.get('message'))
+        offer = market_db.create_offer(listing_id, None, me, data.get('amount'), message)
     except market_db.OfferError as exc:
         return _err(exc.code, str(exc), exc.http_status, **exc.params)
     superseded = offer.pop('superseded', [])
@@ -1899,6 +1948,11 @@ def respond_offer(offer_id):
     action = data.get('action') if isinstance(data, dict) else None
     if action not in ('accept', 'decline'):
         return _err('INVALID_ACTION', 'Action must be accept or decline.')
+    existing = market_db.get_offer(offer_id)
+    if existing and me in (existing['seller'], existing['buyer']):
+        other = existing['buyer'] if me == existing['seller'] else existing['seller']
+        if other in _exclusion().users:
+            return _err('BLOCKED', 'Interaction unavailable.', 403)
     try:
         if action == 'accept':
             offer, listing, declined = market_db.accept_offer(offer_id, me)

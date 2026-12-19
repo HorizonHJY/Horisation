@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from Backend import Controller
-from Backend.Controller import market_db as db, r2_manager
+from Backend.Controller import market_db as db, r2_manager, moderation_db
 
 online_registry = SimpleNamespace(is_online=Mock())
 socketio = SimpleNamespace(emit=Mock(), start_background_task=Mock())
@@ -29,6 +29,9 @@ def api(monkeypatch, tmp_path):
         model.__table__.create(engine)
     monkeypatch.setattr(db, 'engine', engine)
     monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
+    monkeypatch.setattr(moderation_db, 'engine', engine)
+    monkeypatch.setattr(moderation_db, 'Session', sessionmaker(bind=engine))
+    moderation_db.init_moderation_db()
     db._migrate_group_columns()
     users = {n: {'username': n, 'avatar_url': f'/{n}.png'} for n in ('owner', 'alice', 'bob', 'admin')}
     manager = SimpleNamespace(validate_session=users.get, _load_users=lambda: users,
@@ -412,6 +415,9 @@ def test_legacy_migration_keeps_privacy_and_new_sql_defaults(monkeypatch, tmp_pa
     engine = create_engine(f'sqlite:///{tmp_path / "legacy.db"}')
     monkeypatch.setattr(db, 'engine', engine)
     monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
+    monkeypatch.setattr(moderation_db, 'engine', engine)
+    monkeypatch.setattr(moderation_db, 'Session', sessionmaker(bind=engine))
+    moderation_db.init_moderation_db()
     with engine.begin() as conn:
         conn.execute(text('CREATE TABLE groups (id VARCHAR(36) PRIMARY KEY, name VARCHAR(50), owner VARCHAR(100), created_at DATETIME)'))
         conn.execute(text('CREATE TABLE group_messages (id VARCHAR(36) PRIMARY KEY, group_id VARCHAR(36), sender VARCHAR(100), content TEXT, created_at DATETIME)'))
@@ -448,6 +454,9 @@ def test_migration_rewrites_legacy_categories_to_other(monkeypatch, tmp_path):
         model.__table__.create(engine)
     monkeypatch.setattr(db, 'engine', engine)
     monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
+    monkeypatch.setattr(moderation_db, 'engine', engine)
+    monkeypatch.setattr(moderation_db, 'Session', sessionmaker(bind=engine))
+    moderation_db.init_moderation_db()
     with engine.begin() as conn:
         conn.execute(text("INSERT INTO groups (id, name, owner, created_at, category, visibility, join_policy) "
                           "VALUES ('g1', 'A', 'u', CURRENT_TIMESTAMP, 'Bird watching', 'public', 'open'),"

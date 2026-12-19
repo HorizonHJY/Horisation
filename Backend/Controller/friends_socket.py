@@ -71,6 +71,15 @@ def on_chat_send(data):
         emit('chat_error', {'message': 'Message too long (max 1000 chars)', 'client_id': client_id})
         return
 
+    # Existing sockets must not outlive a moderator suspension.
+    if not user_manager.validate_session(session.get('session_token')):
+        emit('chat_error', {'message': 'Session unavailable.', 'code': 'INVALID_SESSION', 'client_id': client_id})
+        return
+    from Backend.Controller.moderation_db import blocked_pairs
+    if to_user in blocked_pairs(sender):
+        emit('chat_error', {'message': 'Messaging unavailable.', 'code': 'BLOCKED', 'client_id': client_id})
+        return
+
     ua, ub   = market_db._friend_pair(sender, to_user)
     room_key = f'{ua}:{ub}'
     msg      = market_db.save_chat_message(room_key, sender, content)
@@ -89,17 +98,19 @@ def on_chat_send(data):
     # push service can never block a chat send.
     if not online_registry.is_online(to_user):
         preview = content if len(content) <= 80 else content[:77] + '...'
+        user = market_db.db_get_user(sender) or {}
+        display = (user.get('display_name') or '').strip() or 'Someone'
         _schedule_push(to_user, {
-            'title': f'{sender} · Arch Bay',
+            'title': f'{display} · Arch Bay',
             'body':  preview,
             'url':   f'/friends?with={sender}',
             'tag':   f'chat-{sender}-{to_user}',
-        })
+        }, sender=sender)
 
 
 # ── Push helpers called from friends_controller ───────────────────────────────
 
-def _schedule_push(username: str, payload: dict) -> None:
+def _schedule_push(username: str, payload: dict, *, sender: 'str | None' = None) -> None:
     """Fire-and-forget a Web Push on a background greenlet.
 
     pywebpush is a synchronous `requests` call; running it inline from a
@@ -110,7 +121,7 @@ def _schedule_push(username: str, payload: dict) -> None:
     def _run():
         try:
             from Backend.Controller.push_controller import notify_push
-            notify_push(username, payload)
+            notify_push(username, payload, sender=sender)
         except Exception:
             pass
     try:
@@ -119,13 +130,13 @@ def _schedule_push(username: str, payload: dict) -> None:
         _run()
 
 
-def _push_if_offline(to_user: str, payload: dict) -> None:
+def _push_if_offline(to_user: str, payload: dict, *, sender: 'str | None' = None) -> None:
     """Publish a Web Push only when the recipient has no live socket."""
     if not online_registry.is_online(to_user):
-        _schedule_push(to_user, payload)
+        _schedule_push(to_user, payload, sender=sender)
 
 
-def send_system_card(sender: str, to_user: str, kind: str, payload: dict) -> dict:
+def send_system_card(sender: str, to_user: str, kind: str, payload: dict) -> 'dict | None':
     """Write a server-authored `[sys:<kind>]` card into the pair's room and
     fan it out to both sides.
 
@@ -133,8 +144,14 @@ def send_system_card(sender: str, to_user: str, kind: str, payload: dict) -> dic
     `chat_send` refuses the prefix from clients, so a card in the history is
     always something the server decided to say. Returns the saved message so
     the HTTP caller can hand it back and the author's client can show it
-    even when its socket is down.
+    even when its socket is down. Blocked pairs emit chat_error and save nothing.
     """
+    from Backend.Controller.moderation_db import blocked_pairs
+    if to_user in blocked_pairs(sender):
+        socketio.emit('chat_error', {'message': 'Messaging unavailable.', 'code': 'BLOCKED'},
+                      room=f'user_{sender}')
+        return None
+
     content  = f'[sys:{kind}]{json.dumps(payload, ensure_ascii=False)}'
     ua, ub   = market_db._friend_pair(sender, to_user)
     msg      = market_db.save_chat_message(f'{ua}:{ub}', sender, content)
@@ -145,23 +162,31 @@ def send_system_card(sender: str, to_user: str, kind: str, payload: dict) -> dic
 
 
 def notify_friend_request(to_user: str, req_dict: dict) -> None:
+    from Backend.Controller.moderation_db import blocked_pairs
+    sender = req_dict.get('from_user')
+    if sender and sender in blocked_pairs(to_user):
+        return
     socketio.emit('friend_request_incoming', req_dict, room=f'user_{to_user}')
     _push_if_offline(to_user, {
-        'title': f"{req_dict.get('from_user', 'Someone')} 想加你为好友",
+        'title': f"{req_dict.get('from_display') or 'Someone'} 想加你为好友",
         'body':  (req_dict.get('message') or '发来了好友请求').strip(),
         'url':   '/friends',
         'tag':   f"friend-req-{req_dict.get('from_user', '')}-{to_user}",
-    })
+    }, sender=sender)
 
 
 def notify_contact_request(to_user: str, req_dict: dict) -> None:
+    from Backend.Controller.moderation_db import blocked_pairs
+    sender = req_dict.get('from_user')
+    if sender and sender in blocked_pairs(to_user):
+        return
     socketio.emit('contact_request_incoming', req_dict, room=f'user_{to_user}')
     _push_if_offline(to_user, {
-        'title': f"{req_dict.get('from_user', 'Someone')} 想交换联系方式",
+        'title': f"{req_dict.get('from_display') or 'Someone'} 想交换联系方式",
         'body':  '发来了联系方式请求',
         'url':   '/friends',
         'tag':   f"contact-req-{req_dict.get('from_user', '')}-{to_user}",
-    })
+    }, sender=sender)
 
 
 def notify_contact_resolved(req_id: int, responder: str, requester: str, action: str) -> None:
@@ -171,6 +196,9 @@ def notify_contact_resolved(req_id: int, responder: str, requester: str, action:
     responder so their *other* open tabs drop the pending banner instead of
     offering to answer something that is already answered.
     """
+    from Backend.Controller.moderation_db import blocked_pairs
+    if requester in blocked_pairs(responder):
+        return
     payload = {'id': req_id, 'action': action, 'responder': responder, 'requester': requester}
     socketio.emit('contact_request_resolved', payload, room=f'user_{responder}')
     socketio.emit('contact_request_resolved', payload, room=f'user_{requester}')
@@ -180,6 +208,9 @@ def notify_friend_accepted(acceptor: str, req_id: str) -> None:
     with market_db.Session() as s:
         row = s.query(market_db.FriendRequest).filter_by(id=req_id).first()
         if row:
+            from Backend.Controller.moderation_db import blocked_pairs
+            if row.from_user in blocked_pairs(acceptor):
+                return
             socketio.emit(
                 'friend_accepted',
                 {'from_user': acceptor},

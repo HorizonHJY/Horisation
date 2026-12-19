@@ -32,6 +32,9 @@ from flask import Blueprint, Flask, jsonify, request, session
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from Backend.Controller import moderation_db
+from Backend.Service.visibility import exclude_for
+from Backend.Service.content_filter import check as content_blocked
 from Backend.Controller import market_db as db
 
 
@@ -56,7 +59,7 @@ class Recorder:
         self.online = set()
         self.socketio = SimpleNamespace(emit=lambda event, payload, room=None: self.emits.append((event, room, payload)))
 
-    def _schedule_push(self, username, payload):
+    def _schedule_push(self, username, payload, *, sender=None):
         self.pushes.append((username, payload))
 
     def is_online(self, username):
@@ -68,6 +71,10 @@ class MeetupLifecycleTest(unittest.TestCase):
         self.engine = create_engine('sqlite:///:memory:')
         db.Base.metadata.create_all(self.engine)
         self.sessions = sessionmaker(bind=self.engine)
+        moderation_db.Base.metadata.create_all(self.engine)
+        moderation_patcher = patch.object(moderation_db, 'Session', self.sessions)
+        moderation_patcher.start()
+        self.addCleanup(moderation_patcher.stop)
         self.patcher = patch.object(db, 'Session', self.sessions)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
@@ -96,11 +103,12 @@ class MeetupLifecycleTest(unittest.TestCase):
         )
         scope = dict(__name__='Backend.Controller.meetup_test_routes', __package__='Backend.Controller',
                      wraps=wraps, session=session, request=request, jsonify=jsonify,
+                     exclude_for=exclude_for, content_blocked=content_blocked,
                      user_manager=manager, market_db=db,
                      market_bp=Blueprint('test_market', __name__, url_prefix='/api/market'))
         _lift('auth_controller.py', ['login_required'], scope)
         _lift('market_controller.py',
-              ['_err', '_send_meetup_card', '_meetup_update_payload', '_push_other_party', '_ics_escape',
+              ['_exclusion', '_err', '_send_meetup_card', '_meetup_update_payload', '_push_other_party', '_ics_escape',
                'propose_meetup', 'respond_meetup', 'cancel_meetup', 'meetup_ics', 'my_meetups', 'delete_meetup_history'], scope)
         app = Flask(__name__)
         app.secret_key = 'test-only'

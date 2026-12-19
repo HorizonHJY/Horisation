@@ -72,3 +72,88 @@ class HiddenContent(Base):
 def init_moderation_db():
     """Create moderation tables and indexes without changing existing rows."""
     Base.metadata.create_all(engine)
+
+
+def _report_dict(row):
+    fields = ('id', 'reporter', 'target_type', 'target_id', 'target_owner', 'reason',
+              'note', 'status', 'action', 'resolved_by', 'resolved_at', 'created_at')
+    return {key: (value.isoformat() + 'Z' if isinstance(value, datetime) else value)
+            for key in fields for value in [getattr(row, key)]}
+
+
+def create_report(reporter, target_type, target_id, target_owner, reason, note=None):
+    with Session.begin() as db:
+        row = Report(reporter=reporter, target_type=target_type, target_id=target_id,
+                     target_owner=target_owner, reason=reason, note=note)
+        db.add(row)
+        db.flush()
+        return _report_dict(row)
+
+
+def list_reports(status='open', limit=100, offset=0):
+    with Session() as db:
+        query = db.query(Report)
+        if status != 'all':
+            query = query.filter_by(status=status)
+        return [_report_dict(row) for row in query.order_by(Report.created_at.asc())
+                .offset(offset).limit(limit).all()]
+
+
+def resolve_report(report_id, action, by):
+    with Session.begin() as db:
+        row = db.get(Report, report_id)
+        if not row or row.status != 'open':
+            return None
+        row.status = 'dismissed' if action == 'ignore' else 'resolved'
+        row.action, row.resolved_by, row.resolved_at = action, by, datetime.utcnow()
+        db.flush()
+        return _report_dict(row)
+
+
+def block(a, b):
+    from sqlalchemy.exc import IntegrityError
+    try:
+        with Session.begin() as db:
+            if not db.query(Block).filter_by(blocker=a, blocked=b).first():
+                db.add(Block(blocker=a, blocked=b))
+    except IntegrityError:
+        # A concurrent identical block is already the requested state.
+        with Session() as db:
+            if not db.query(Block).filter_by(blocker=a, blocked=b).first():
+                raise
+
+
+def unblock(a, b):
+    with Session.begin() as db:
+        db.query(Block).filter_by(blocker=a, blocked=b).delete()
+
+
+def list_blocks(a):
+    with Session() as db:
+        return [{'username': row.blocked, 'created_at': row.created_at.isoformat() + 'Z'}
+                for row in db.query(Block).filter_by(blocker=a).order_by(Block.created_at).all()]
+
+
+def blocked_pairs(username):
+    from sqlalchemy import or_
+    with Session() as db:
+        return frozenset(row.blocked if row.blocker == username else row.blocker
+                         for row in db.query(Block).filter(
+                             or_(Block.blocker == username, Block.blocked == username)).all())
+
+
+def hide(target_type, target_id, by, report_id=None):
+    with Session.begin() as db:
+        if not db.get(HiddenContent, (target_type, str(target_id))):
+            db.add(HiddenContent(target_type=target_type, target_id=str(target_id),
+                                 hidden_by=by, report_id=report_id))
+
+
+def unhide(target_type, target_id):
+    with Session.begin() as db:
+        db.query(HiddenContent).filter_by(target_type=target_type, target_id=str(target_id)).delete()
+
+
+def hidden_ids(target_type):
+    with Session() as db:
+        return {row[0] for row in db.query(HiddenContent.target_id).filter_by(target_type=target_type)}

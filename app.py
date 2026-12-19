@@ -183,6 +183,8 @@ from Backend.Controller.meetup_worker import start_meetup_worker
 start_meetup_worker()
 
 # Register API blueprints
+from Backend.Controller.moderation_controller import moderation_bp
+app.register_blueprint(moderation_bp)
 app.register_blueprint(auth_bp)
 app.register_blueprint(notes_bp)
 app.register_blueprint(memos_bp)

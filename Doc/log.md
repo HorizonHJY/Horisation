@@ -6,6 +6,14 @@
 - **验证**：CI 同款先 `init_db()` 初始化全新 worktree 的空库，再由 `/opt/homebrew/bin/python3.11 -m pytest tests -q -p no:cacheprovider` 得到 **698 passed +155 subtests**；`npm test` **154/154**、i18n shadow clean；`npm run build` 通过（既有 >500kB chunk 提示）。完整 Chromium `CHROME_PATH` 验收 **16/16**：390/1440 × en/zh × horizon/user × light/dark；分组、写控件、表单默认关闭、create/edit/confirm-delete、分类切换、封面校验／失败保留、详情直达／404／未发布、空态、非空 root、无横向溢出、文字对比 ≥4.5:1、零 JS pageerror／console error。预期 mock 的 404/502 网络资源错误单独排除；Socket.IO 采用仓库共享 fake-socket Vite harness，不访问本机 AirPlay 的 5000 端口。
 - **证据**：`Doc/fix-shots/20261219-places/`（40 张截图、`report.json`、`db-audit.json`）；合成库 `/tmp/hz-places-audit.sqlite` 由只读 `scripts/db_audit.py` 审计，quick_check ok、无重复索引，分类／排序查询使用 `ix_places_category_sort`。不是线上数据库快照或 database-reviewer 结论。
 - **评审／交付边界**：作者 Codex，**unreviewed**。尝试启动 Fable 5.1 专用 code-reviewer 被子会话工具策略拒绝（只允许 spawn implementer），未获得独立审查 verdict；无已确认 P1 finding，路由空详情为作者自测修复。按工作区「审查无法运行时停在 branch commit」门禁，仅本地提交 `feat/places`（base `1c5b984`）；Fable 代码评审和 database-reviewer 由父会话继续，审查前不得合并／发布。不 bump `release.json`、不 push、不部署；未验证线上版本或真实 R2／iPhone。
+## 2026-12-19 — iOS PR3 审查阻塞修复（本地，未推送／部署）
+
+- **P1**：报价创建、报价回应、Meetup 创建在写入／替换旧记录／发送聊天卡片前执行双向 `403 BLOCKED` 检查。报价 `message` 通过内容过滤；`decline_reason` 保持服务器枚举 `seller`，不接收客户端自由文本。
+- **指定 P2**：rail 缓存写入时淘汰过期排除集键；词表每 worker 缓存一次，缺失／读取错误时拒绝文本而非 500；两个未读接口排除隐藏私信；导出卡片排除隐藏商品。没有 schema 变更，其他原审查 P2 未修改。
+- **验证**：`/opt/homebrew/bin/python3.11 -m pytest -q`：663 passed + 155 subtests passed。覆盖双向 block、买卖双方 Meetup 发起、报价接受／拒绝无副作用、文本过滤先于 supersede、词表缓存／读取失败、过期缓存淘汰、两个 badge 与 conversation 一致、隐藏商品不导出。
+- **审查**：Fable 5.1 APPROVE，无 P1（run `ede45bfb-f4ab-4b40-9f48-4654b9bb75fb`）；Opus 5 数据库审查 PASS WITH P2，无 P1（run `89d9a760-5976-4bc7-9ff0-74498836b7f6`）。只读快照 `/tmp/hz-ios-pr3-review-snapshot.db`（569,344 B，38 tables，quick_check ok），审计 `/tmp/hz-ios-pr3-db-audit.json`；隐藏过滤前后均使用 room_key 索引，无新全表扫描。
+- **非阻塞 P2 留档**：Meetup push 段重复计算 `other`（仅冗余）；词表首次读取失败会缓存失败状态，文件恢复后仍须重启 worker；全局隐藏私信 ID 按房间重复绑定，规模增长时可能触及 SQLite 参数上限（当前快照 private_chat_messages／hidden_content 均为 0）。本次不扩展处理。
+- **交付边界**：`feat/ios-pr3`，基于 `0ef286d`；仅本地提交，不 push、不部署、不修改版本号。无 UI 修改。
 
 ## 2026-12-17 — Market offers（本地实现，未推送／部署）
 

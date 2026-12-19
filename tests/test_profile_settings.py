@@ -16,6 +16,9 @@ from flask import Blueprint, Flask, current_app, jsonify, request, session
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
+from Backend.Controller import moderation_db
+from Backend.Service.visibility import exclude_for
+from Backend.Service.content_filter import check as content_blocked
 from Backend.Controller import market_db as db
 
 
@@ -24,6 +27,10 @@ class ProfileSettingsTest(unittest.TestCase):
         self.engine = create_engine('sqlite:///:memory:')
         db.Base.metadata.create_all(self.engine)
         self.sessions = sessionmaker(bind=self.engine)
+        moderation_db.Base.metadata.create_all(self.engine)
+        moderation_patcher = patch.object(moderation_db, 'Session', self.sessions)
+        moderation_patcher.start()
+        self.addCleanup(moderation_patcher.stop)
         self.patcher = patch.object(db, 'Session', self.sessions)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
@@ -39,7 +46,8 @@ class ProfileSettingsTest(unittest.TestCase):
         db.update_contact_settings('owner', self.contact)
         manager = SimpleNamespace(validate_session=lambda token: db.db_get_user(token))
         scope = dict(__name__='Backend.Controller.settings_test_routes', __package__='Backend.Controller',
-                     wraps=wraps, session=session, request=request, jsonify=jsonify, current_app=current_app,
+                     wraps=wraps, session=session, request=request, jsonify=jsonify,
+                     exclude_for=exclude_for, content_blocked=content_blocked, current_app=current_app,
                      user_manager=manager, market_db=db,
                      auth_bp=Blueprint('test_auth', __name__, url_prefix='/api/auth'),
                      friends_bp=Blueprint('test_friends', __name__, url_prefix='/api/friends'))

@@ -148,6 +148,15 @@ class UserManager:
             return True, self._self_user_dict(u)
         return False, None
 
+    @staticmethod
+    def is_suspended(user: dict, now: Optional[datetime] = None) -> bool:
+        suspended_until = user.get('suspended_until')
+        if not suspended_until:
+            return False
+        if isinstance(suspended_until, str):
+            suspended_until = datetime.fromisoformat(suspended_until)
+        return suspended_until.replace(tzinfo=None) > (now or datetime.utcnow())
+
     def create_session(self, username: str) -> str:
         token = secrets.token_urlsafe(32)
         market_db.db_cleanup_sessions()
@@ -173,6 +182,8 @@ class UserManager:
         if u:
             if not u['is_active']:
                 market_db.db_delete_session(session_token)
+                return None
+            if self.is_suspended(u, now):
                 return None
             renew_before = now + self.session_ttl - timedelta(days=1)
             if expires_at < renew_before:
