@@ -1,0 +1,1717 @@
+{
+  "source": "Synthetic SQLite only; exact SQLAlchemy SQL with bound parameters. EXPLAIN on mode=ro.",
+  "captured_at": "2026-12-19T19:04:22.693394+00:00",
+  "plans": [
+    {
+      "operation": "prepare-and-fund",
+      "sql": "SELECT user_xp.username, user_xp.xp, user_xp.updated_at \nFROM user_xp \nWHERE user_xp.username = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH user_xp USING INDEX sqlite_autoindex_user_xp_1 (username=?)"
+        }
+      ]
+    },
+    {
+      "operation": "prepare-and-fund",
+      "sql": "SELECT farm_daily_prices.day, farm_daily_prices.crop, farm_daily_prices.price, farm_daily_prices.is_hot \nFROM farm_daily_prices \nWHERE farm_daily_prices.day = ?",
+      "parameters": [
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_daily_prices USING INDEX sqlite_autoindex_farm_daily_prices_1 (day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "prepare-and-fund",
+      "sql": "SELECT farm_crop_unlocks.owner, farm_crop_unlocks.crop, farm_crop_unlocks.source, farm_crop_unlocks.free_seeds, farm_crop_unlocks.unlocked_at \nFROM farm_crop_unlocks \nWHERE farm_crop_unlocks.owner = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_crop_unlocks USING INDEX sqlite_autoindex_farm_crop_unlocks_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "prepare-and-fund",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? ORDER BY farm_plots.slot",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "prepare-and-fund",
+      "sql": "SELECT farm_coins.balance \nFROM farm_coins \nWHERE farm_coins.owner = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_coins USING INDEX sqlite_autoindex_farm_coins_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "prepare-and-fund",
+      "sql": "SELECT coalesce(sum(farm_warehouse.quantity), ?) AS coalesce_1 \nFROM farm_warehouse \nWHERE farm_warehouse.owner = ?",
+      "parameters": [
+        0,
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_warehouse USING INDEX sqlite_autoindex_farm_warehouse_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "prepare-and-fund",
+      "sql": "SELECT farm_items.quantity \nFROM farm_items \nWHERE farm_items.owner = ? AND farm_items.item_type = ?",
+      "parameters": [
+        "a",
+        "fertilizer"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_items USING INDEX sqlite_autoindex_farm_items_1 (owner=? AND item_type=?)"
+        }
+      ]
+    },
+    {
+      "operation": "prepare-and-fund",
+      "sql": "SELECT count(*) AS count_1 \nFROM farm_steals \nWHERE farm_steals.thief = ? AND farm_steals.day = ?",
+      "parameters": [
+        "a",
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_steals USING COVERING INDEX ix_farm_steals_thief_day (thief=? AND day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "prepare-and-fund",
+      "sql": "UPDATE farm_coins SET balance=(farm_coins.balance + ?), updated_at=? WHERE farm_coins.owner = ? AND farm_coins.balance <= ?",
+      "parameters": [
+        1000,
+        "2026-12-19 18:00:00.000000",
+        "a",
+        9223372036854774807
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_coins USING INDEX sqlite_autoindex_farm_coins_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "prepare-and-fund",
+      "sql": "SELECT farm_crop_unlocks.owner, farm_crop_unlocks.crop, farm_crop_unlocks.source, farm_crop_unlocks.free_seeds, farm_crop_unlocks.unlocked_at \nFROM farm_crop_unlocks \nWHERE farm_crop_unlocks.owner = ? AND farm_crop_unlocks.crop = ?",
+      "parameters": [
+        "a",
+        "wheat"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_crop_unlocks USING INDEX sqlite_autoindex_farm_crop_unlocks_1 (owner=? AND crop=?)"
+        }
+      ]
+    },
+    {
+      "operation": "prepare-and-fund",
+      "sql": "UPDATE farm_coins SET balance=(farm_coins.balance + ?), updated_at=? WHERE farm_coins.owner = ? AND farm_coins.balance >= ?",
+      "parameters": [
+        -50,
+        "2026-12-19 18:00:00.000000",
+        "a",
+        50
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_coins USING INDEX sqlite_autoindex_farm_coins_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "prepare-and-fund",
+      "sql": "UPDATE farm_items SET quantity=(farm_items.quantity + ?) WHERE farm_items.owner = ? AND farm_items.item_type = ? AND farm_items.quantity <= ?",
+      "parameters": [
+        2,
+        "a",
+        "fertilizer",
+        9223372036854775805
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_items USING INDEX sqlite_autoindex_farm_items_1 (owner=? AND item_type=?)"
+        }
+      ]
+    },
+    {
+      "operation": "plant",
+      "sql": "SELECT user_xp.username, user_xp.xp, user_xp.updated_at \nFROM user_xp \nWHERE user_xp.username = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH user_xp USING INDEX sqlite_autoindex_user_xp_1 (username=?)"
+        }
+      ]
+    },
+    {
+      "operation": "plant",
+      "sql": "SELECT farm_daily_prices.day, farm_daily_prices.crop, farm_daily_prices.price, farm_daily_prices.is_hot \nFROM farm_daily_prices \nWHERE farm_daily_prices.day = ?",
+      "parameters": [
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_daily_prices USING INDEX sqlite_autoindex_farm_daily_prices_1 (day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "plant",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? ORDER BY farm_plots.slot",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "plant",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? AND farm_plots.slot = ?",
+      "parameters": [
+        "a",
+        0
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "plant",
+      "sql": "SELECT farm_crop_unlocks.owner, farm_crop_unlocks.crop, farm_crop_unlocks.source, farm_crop_unlocks.free_seeds, farm_crop_unlocks.unlocked_at \nFROM farm_crop_unlocks \nWHERE farm_crop_unlocks.owner = ? AND farm_crop_unlocks.crop = ?",
+      "parameters": [
+        "a",
+        "carrot"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_crop_unlocks USING INDEX sqlite_autoindex_farm_crop_unlocks_1 (owner=? AND crop=?)"
+        }
+      ]
+    },
+    {
+      "operation": "plant",
+      "sql": "SELECT count(*) AS count_1 \nFROM farm_plots \nWHERE farm_plots.owner = ? AND farm_plots.crop = ?",
+      "parameters": [
+        "a",
+        "carrot"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "plant",
+      "sql": "UPDATE farm_coins SET balance=(farm_coins.balance + ?), updated_at=? WHERE farm_coins.owner = ? AND farm_coins.balance >= ?",
+      "parameters": [
+        0,
+        "2026-12-19 18:00:00.000000",
+        "a",
+        0
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_coins USING INDEX sqlite_autoindex_farm_coins_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "plant",
+      "sql": "SELECT farm_coins.balance \nFROM farm_coins \nWHERE farm_coins.owner = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_coins USING INDEX sqlite_autoindex_farm_coins_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "plant",
+      "sql": "UPDATE farm_plots SET crop=?, planted_at=?, ready_at=?, wither_at=?, yield_total=?, yield_left=?, crop_seq=(farm_plots.crop_seq + ?), fertilizer_used=?, fruits_taken=?, next_fruit_at=?, updated_at=? WHERE farm_plots.owner = ? AND farm_plots.slot = ? AND farm_plots.crop IS NULL AND farm_plots.crop_seq = ?",
+      "parameters": [
+        "carrot",
+        "2026-12-19 18:00:00.000000",
+        "2026-12-19 19:00:00.000000",
+        "2026-12-21 19:00:00.000000",
+        10,
+        10,
+        1,
+        0,
+        0,
+        null,
+        "2026-12-19 18:00:00.000000",
+        "a",
+        0,
+        0
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "plant",
+      "sql": "SELECT farm_crop_unlocks.owner, farm_crop_unlocks.crop, farm_crop_unlocks.source, farm_crop_unlocks.free_seeds, farm_crop_unlocks.unlocked_at \nFROM farm_crop_unlocks \nWHERE farm_crop_unlocks.owner = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_crop_unlocks USING INDEX sqlite_autoindex_farm_crop_unlocks_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "plant",
+      "sql": "SELECT coalesce(sum(farm_warehouse.quantity), ?) AS coalesce_1 \nFROM farm_warehouse \nWHERE farm_warehouse.owner = ?",
+      "parameters": [
+        0,
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_warehouse USING INDEX sqlite_autoindex_farm_warehouse_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "plant",
+      "sql": "SELECT farm_items.quantity \nFROM farm_items \nWHERE farm_items.owner = ? AND farm_items.item_type = ?",
+      "parameters": [
+        "a",
+        "fertilizer"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_items USING INDEX sqlite_autoindex_farm_items_1 (owner=? AND item_type=?)"
+        }
+      ]
+    },
+    {
+      "operation": "plant",
+      "sql": "SELECT count(*) AS count_1 \nFROM farm_steals \nWHERE farm_steals.thief = ? AND farm_steals.day = ?",
+      "parameters": [
+        "a",
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_steals USING COVERING INDEX ix_farm_steals_thief_day (thief=? AND day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "plant",
+      "sql": "UPDATE farm_crop_unlocks SET free_seeds=(farm_crop_unlocks.free_seeds - ?) WHERE farm_crop_unlocks.owner = ? AND farm_crop_unlocks.crop = ? AND farm_crop_unlocks.free_seeds > ?",
+      "parameters": [
+        1,
+        "a",
+        "durian",
+        0
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_crop_unlocks USING INDEX sqlite_autoindex_farm_crop_unlocks_1 (owner=? AND crop=?)"
+        }
+      ]
+    },
+    {
+      "operation": "fertilizer",
+      "sql": "SELECT user_xp.username, user_xp.xp, user_xp.updated_at \nFROM user_xp \nWHERE user_xp.username = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH user_xp USING INDEX sqlite_autoindex_user_xp_1 (username=?)"
+        }
+      ]
+    },
+    {
+      "operation": "fertilizer",
+      "sql": "SELECT farm_daily_prices.day, farm_daily_prices.crop, farm_daily_prices.price, farm_daily_prices.is_hot \nFROM farm_daily_prices \nWHERE farm_daily_prices.day = ?",
+      "parameters": [
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_daily_prices USING INDEX sqlite_autoindex_farm_daily_prices_1 (day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "fertilizer",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? AND farm_plots.slot = ?",
+      "parameters": [
+        "a",
+        2
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "fertilizer",
+      "sql": "UPDATE farm_items SET quantity=(farm_items.quantity - ?) WHERE farm_items.owner = ? AND farm_items.item_type = ? AND farm_items.quantity >= ?",
+      "parameters": [
+        1,
+        "a",
+        "fertilizer",
+        1
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_items USING INDEX sqlite_autoindex_farm_items_1 (owner=? AND item_type=?)"
+        }
+      ]
+    },
+    {
+      "operation": "fertilizer",
+      "sql": "UPDATE farm_plots SET ready_at=?, wither_at=?, fertilizer_used=?, updated_at=? WHERE farm_plots.owner = ? AND farm_plots.slot = ? AND farm_plots.crop_seq = ? AND farm_plots.crop IS NOT NULL AND farm_plots.ready_at = ? AND farm_plots.ready_at > ? AND farm_plots.fertilizer_used = ?",
+      "parameters": [
+        "2026-12-19 19:00:00.000000",
+        "2026-12-21 19:00:00.000000",
+        1,
+        "2026-12-19 18:00:00.000000",
+        "a",
+        2,
+        1,
+        "2026-12-19 20:00:00.000000",
+        "2026-12-19 18:00:00.000000",
+        0
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "fertilizer",
+      "sql": "SELECT farm_crop_unlocks.owner, farm_crop_unlocks.crop, farm_crop_unlocks.source, farm_crop_unlocks.free_seeds, farm_crop_unlocks.unlocked_at \nFROM farm_crop_unlocks \nWHERE farm_crop_unlocks.owner = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_crop_unlocks USING INDEX sqlite_autoindex_farm_crop_unlocks_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "fertilizer",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? ORDER BY farm_plots.slot",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "fertilizer",
+      "sql": "SELECT farm_coins.balance \nFROM farm_coins \nWHERE farm_coins.owner = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_coins USING INDEX sqlite_autoindex_farm_coins_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "fertilizer",
+      "sql": "SELECT coalesce(sum(farm_warehouse.quantity), ?) AS coalesce_1 \nFROM farm_warehouse \nWHERE farm_warehouse.owner = ?",
+      "parameters": [
+        0,
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_warehouse USING INDEX sqlite_autoindex_farm_warehouse_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "fertilizer",
+      "sql": "SELECT farm_items.quantity \nFROM farm_items \nWHERE farm_items.owner = ? AND farm_items.item_type = ?",
+      "parameters": [
+        "a",
+        "fertilizer"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_items USING INDEX sqlite_autoindex_farm_items_1 (owner=? AND item_type=?)"
+        }
+      ]
+    },
+    {
+      "operation": "fertilizer",
+      "sql": "SELECT count(*) AS count_1 \nFROM farm_steals \nWHERE farm_steals.thief = ? AND farm_steals.day = ?",
+      "parameters": [
+        "a",
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_steals USING COVERING INDEX ix_farm_steals_thief_day (thief=? AND day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "steal",
+      "sql": "SELECT blocks.id AS blocks_id, blocks.blocker AS blocks_blocker, blocks.blocked AS blocks_blocked, blocks.created_at AS blocks_created_at \nFROM blocks \nWHERE blocks.blocker = ? OR blocks.blocked = ?",
+      "parameters": [
+        "b",
+        "b"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "MULTI-INDEX OR"
+        },
+        {
+          "id": 5,
+          "parent": 4,
+          "detail": "INDEX 1"
+        },
+        {
+          "id": 13,
+          "parent": 5,
+          "detail": "SEARCH blocks USING INDEX sqlite_autoindex_blocks_1 (blocker=?)"
+        },
+        {
+          "id": 18,
+          "parent": 4,
+          "detail": "INDEX 2"
+        },
+        {
+          "id": 26,
+          "parent": 18,
+          "detail": "SEARCH blocks USING INDEX ix_blocks_blocked (blocked=?)"
+        }
+      ]
+    },
+    {
+      "operation": "steal",
+      "sql": "SELECT friendships.id AS friendships_id, friendships.user_a AS friendships_user_a, friendships.user_b AS friendships_user_b, friendships.created_at AS friendships_created_at \nFROM friendships \nWHERE friendships.user_a = ? AND friendships.user_b = ?\n LIMIT ? OFFSET ?",
+      "parameters": [
+        "a",
+        "b",
+        1,
+        0
+      ],
+      "plan": [
+        {
+          "id": 7,
+          "parent": 0,
+          "detail": "SEARCH friendships USING INDEX ix_friendships_user_b (user_b=?)"
+        }
+      ]
+    },
+    {
+      "operation": "steal",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? AND farm_plots.slot = ?",
+      "parameters": [
+        "a",
+        0
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "steal",
+      "sql": "SELECT count(*) AS count_1 \nFROM farm_steals \nWHERE farm_steals.thief = ? AND farm_steals.day = ?",
+      "parameters": [
+        "b",
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_steals USING COVERING INDEX ix_farm_steals_thief_day (thief=? AND day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "steal",
+      "sql": "UPDATE farm_plots SET yield_left=(farm_plots.yield_left - ?), updated_at=? WHERE farm_plots.owner = ? AND farm_plots.slot = ? AND farm_plots.crop_seq = ? AND farm_plots.crop = ? AND farm_plots.ready_at <= ? AND farm_plots.yield_left >= ?",
+      "parameters": [
+        1,
+        "2026-12-19 19:30:00.000000",
+        "a",
+        0,
+        1,
+        "carrot",
+        "2026-12-19 19:00:00.000000",
+        6
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "steal",
+      "sql": "SELECT coalesce(sum(farm_warehouse.quantity), ?) AS coalesce_1 \nFROM farm_warehouse \nWHERE farm_warehouse.owner = ?",
+      "parameters": [
+        0,
+        "b"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_warehouse USING INDEX sqlite_autoindex_farm_warehouse_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "steal",
+      "sql": "DELETE FROM farm_log WHERE farm_log.owner = ? AND farm_log.created_at < ?",
+      "parameters": [
+        "a",
+        "2026-11-19 19:30:00.000000"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_log USING INDEX ix_farm_log_owner (owner=? AND created_at<?)"
+        }
+      ]
+    },
+    {
+      "operation": "steal",
+      "sql": "DELETE FROM farm_steals WHERE farm_steals.thief = ? AND farm_steals.created_at < ?",
+      "parameters": [
+        "b",
+        "2026-11-19 19:30:00.000000"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_steals USING INDEX ix_farm_steals_thief_day (thief=?)"
+        }
+      ]
+    },
+    {
+      "operation": "notify",
+      "sql": "SELECT farm_log.id \nFROM farm_log \nWHERE farm_log.owner = ? AND farm_log.actor = ? AND farm_log.kind = ? AND farm_log.created_at > ? AND farm_log.id < ?\n LIMIT ? OFFSET ?",
+      "parameters": [
+        "a",
+        "b",
+        "steal",
+        "2026-12-19 18:30:00.000000",
+        1,
+        1,
+        0
+      ],
+      "plan": [
+        {
+          "id": 7,
+          "parent": 0,
+          "detail": "SEARCH farm_log USING INDEX ix_farm_log_owner (owner=? AND created_at>?)"
+        }
+      ]
+    },
+    {
+      "operation": "harvest",
+      "sql": "SELECT user_xp.username, user_xp.xp, user_xp.updated_at \nFROM user_xp \nWHERE user_xp.username = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH user_xp USING INDEX sqlite_autoindex_user_xp_1 (username=?)"
+        }
+      ]
+    },
+    {
+      "operation": "harvest",
+      "sql": "SELECT farm_daily_prices.day, farm_daily_prices.crop, farm_daily_prices.price, farm_daily_prices.is_hot \nFROM farm_daily_prices \nWHERE farm_daily_prices.day = ?",
+      "parameters": [
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_daily_prices USING INDEX sqlite_autoindex_farm_daily_prices_1 (day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "harvest",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? AND farm_plots.slot = ?",
+      "parameters": [
+        "a",
+        0
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "harvest",
+      "sql": "SELECT coalesce(sum(farm_warehouse.quantity), ?) AS coalesce_1 \nFROM farm_warehouse \nWHERE farm_warehouse.owner = ?",
+      "parameters": [
+        0,
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_warehouse USING INDEX sqlite_autoindex_farm_warehouse_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "harvest",
+      "sql": "UPDATE farm_plots SET crop=?, planted_at=?, ready_at=?, wither_at=?, yield_total=?, yield_left=?, fertilizer_used=?, fruits_taken=?, next_fruit_at=?, updated_at=? WHERE farm_plots.owner = ? AND farm_plots.slot = ? AND farm_plots.crop_seq = ? AND farm_plots.crop = ? AND farm_plots.ready_at <= ? AND farm_plots.wither_at > ? AND farm_plots.yield_left = ?",
+      "parameters": [
+        null,
+        null,
+        null,
+        null,
+        0,
+        0,
+        0,
+        0,
+        null,
+        "2026-12-19 19:30:00.000000",
+        "a",
+        0,
+        1,
+        "carrot",
+        "2026-12-19 19:30:00.000000",
+        "2026-12-19 19:30:00.000000",
+        9
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "harvest",
+      "sql": "SELECT farm_crop_unlocks.owner, farm_crop_unlocks.crop, farm_crop_unlocks.source, farm_crop_unlocks.free_seeds, farm_crop_unlocks.unlocked_at \nFROM farm_crop_unlocks \nWHERE farm_crop_unlocks.owner = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_crop_unlocks USING INDEX sqlite_autoindex_farm_crop_unlocks_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "harvest",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? ORDER BY farm_plots.slot",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "harvest",
+      "sql": "SELECT farm_coins.balance \nFROM farm_coins \nWHERE farm_coins.owner = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_coins USING INDEX sqlite_autoindex_farm_coins_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "harvest",
+      "sql": "SELECT farm_items.quantity \nFROM farm_items \nWHERE farm_items.owner = ? AND farm_items.item_type = ?",
+      "parameters": [
+        "a",
+        "fertilizer"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_items USING INDEX sqlite_autoindex_farm_items_1 (owner=? AND item_type=?)"
+        }
+      ]
+    },
+    {
+      "operation": "harvest",
+      "sql": "SELECT count(*) AS count_1 \nFROM farm_steals \nWHERE farm_steals.thief = ? AND farm_steals.day = ?",
+      "parameters": [
+        "a",
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_steals USING COVERING INDEX ix_farm_steals_thief_day (thief=? AND day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "friend-view",
+      "sql": "SELECT blocks.id AS blocks_id, blocks.blocker AS blocks_blocker, blocks.blocked AS blocks_blocked, blocks.created_at AS blocks_created_at \nFROM blocks \nWHERE blocks.blocker = ? OR blocks.blocked = ?",
+      "parameters": [
+        "b",
+        "b"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "MULTI-INDEX OR"
+        },
+        {
+          "id": 5,
+          "parent": 4,
+          "detail": "INDEX 1"
+        },
+        {
+          "id": 13,
+          "parent": 5,
+          "detail": "SEARCH blocks USING INDEX sqlite_autoindex_blocks_1 (blocker=?)"
+        },
+        {
+          "id": 18,
+          "parent": 4,
+          "detail": "INDEX 2"
+        },
+        {
+          "id": 26,
+          "parent": 18,
+          "detail": "SEARCH blocks USING INDEX ix_blocks_blocked (blocked=?)"
+        }
+      ]
+    },
+    {
+      "operation": "friend-view",
+      "sql": "SELECT friendships.id AS friendships_id, friendships.user_a AS friendships_user_a, friendships.user_b AS friendships_user_b, friendships.created_at AS friendships_created_at \nFROM friendships \nWHERE friendships.user_a = ? AND friendships.user_b = ?\n LIMIT ? OFFSET ?",
+      "parameters": [
+        "a",
+        "b",
+        1,
+        0
+      ],
+      "plan": [
+        {
+          "id": 7,
+          "parent": 0,
+          "detail": "SEARCH friendships USING INDEX ix_friendships_user_b (user_b=?)"
+        }
+      ]
+    },
+    {
+      "operation": "friend-view",
+      "sql": "SELECT user.username, user.display_name, user.avatar_url \nFROM user \nWHERE user.username IN (?)",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH user USING INDEX ix_user_username (username=?)"
+        }
+      ]
+    },
+    {
+      "operation": "friend-view",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? ORDER BY farm_plots.slot",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "friend-view",
+      "sql": "SELECT farm_steals.slot, farm_steals.crop_seq \nFROM farm_steals \nWHERE farm_steals.thief = ? AND farm_steals.owner = ?",
+      "parameters": [
+        "b",
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 2,
+          "parent": 0,
+          "detail": "SEARCH farm_steals USING COVERING INDEX uq_farm_steal (thief=? AND owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "friend-view",
+      "sql": "SELECT count(*) AS count_1 \nFROM farm_steals \nWHERE farm_steals.thief = ? AND farm_steals.day = ?",
+      "parameters": [
+        "b",
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_steals USING COVERING INDEX ix_farm_steals_thief_day (thief=? AND day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "friend-view",
+      "sql": "SELECT coalesce(sum(farm_warehouse.quantity), ?) AS coalesce_1 \nFROM farm_warehouse \nWHERE farm_warehouse.owner = ?",
+      "parameters": [
+        0,
+        "b"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_warehouse USING INDEX sqlite_autoindex_farm_warehouse_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "friends-overview",
+      "sql": "SELECT friendships.id AS friendships_id, friendships.user_a AS friendships_user_a, friendships.user_b AS friendships_user_b, friendships.created_at AS friendships_created_at \nFROM friendships \nWHERE friendships.user_a = ? OR friendships.user_b = ?",
+      "parameters": [
+        "b",
+        "b"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "MULTI-INDEX OR"
+        },
+        {
+          "id": 5,
+          "parent": 4,
+          "detail": "INDEX 1"
+        },
+        {
+          "id": 13,
+          "parent": 5,
+          "detail": "SEARCH friendships USING INDEX ix_friendships_user_a (user_a=?)"
+        },
+        {
+          "id": 18,
+          "parent": 4,
+          "detail": "INDEX 2"
+        },
+        {
+          "id": 26,
+          "parent": 18,
+          "detail": "SEARCH friendships USING INDEX ix_friendships_user_b (user_b=?)"
+        }
+      ]
+    },
+    {
+      "operation": "friends-overview",
+      "sql": "SELECT blocks.id AS blocks_id, blocks.blocker AS blocks_blocker, blocks.blocked AS blocks_blocked, blocks.created_at AS blocks_created_at \nFROM blocks \nWHERE blocks.blocker = ? OR blocks.blocked = ?",
+      "parameters": [
+        "b",
+        "b"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "MULTI-INDEX OR"
+        },
+        {
+          "id": 5,
+          "parent": 4,
+          "detail": "INDEX 1"
+        },
+        {
+          "id": 13,
+          "parent": 5,
+          "detail": "SEARCH blocks USING INDEX sqlite_autoindex_blocks_1 (blocker=?)"
+        },
+        {
+          "id": 18,
+          "parent": 4,
+          "detail": "INDEX 2"
+        },
+        {
+          "id": 26,
+          "parent": 18,
+          "detail": "SEARCH blocks USING INDEX ix_blocks_blocked (blocked=?)"
+        }
+      ]
+    },
+    {
+      "operation": "friends-overview",
+      "sql": "SELECT user.username, user.display_name, user.avatar_url \nFROM user \nWHERE user.username IN (?)",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH user USING INDEX ix_user_username (username=?)"
+        }
+      ]
+    },
+    {
+      "operation": "friends-overview",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner IN (?) ORDER BY farm_plots.owner, farm_plots.slot",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "event",
+      "sql": "DELETE FROM farm_log WHERE farm_log.owner = ? AND farm_log.created_at < ?",
+      "parameters": [
+        "a",
+        "2026-11-19 19:30:00.000000"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_log USING INDEX ix_farm_log_owner (owner=? AND created_at<?)"
+        }
+      ]
+    },
+    {
+      "operation": "event",
+      "sql": "DELETE FROM farm_steals WHERE farm_steals.thief = ? AND farm_steals.created_at < ?",
+      "parameters": [
+        "a",
+        "2026-11-19 19:30:00.000000"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_steals USING INDEX ix_farm_steals_thief_day (thief=?)"
+        }
+      ]
+    },
+    {
+      "operation": "log",
+      "sql": "SELECT farm_log.id, farm_log.owner, farm_log.actor, farm_log.kind, farm_log.slot, farm_log.crop, farm_log.amount, farm_log.created_at \nFROM farm_log \nWHERE farm_log.owner = ? AND farm_log.created_at >= ? ORDER BY farm_log.created_at DESC, farm_log.id DESC\n LIMIT ? OFFSET ?",
+      "parameters": [
+        "a",
+        "2026-11-19 19:30:00.000000",
+        50,
+        0
+      ],
+      "plan": [
+        {
+          "id": 8,
+          "parent": 0,
+          "detail": "SEARCH farm_log USING INDEX ix_farm_log_owner (owner=? AND created_at>?)"
+        }
+      ]
+    },
+    {
+      "operation": "log",
+      "sql": "SELECT user.username, user.display_name, user.avatar_url \nFROM user \nWHERE user.username IN (?, ?)",
+      "parameters": [
+        "a",
+        "b"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH user USING INDEX ix_user_username (username=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-normal-and-durian",
+      "sql": "SELECT user_xp.username, user_xp.xp, user_xp.updated_at \nFROM user_xp \nWHERE user_xp.username = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH user_xp USING INDEX sqlite_autoindex_user_xp_1 (username=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-normal-and-durian",
+      "sql": "SELECT farm_daily_prices.day, farm_daily_prices.crop, farm_daily_prices.price, farm_daily_prices.is_hot \nFROM farm_daily_prices \nWHERE farm_daily_prices.day = ?",
+      "parameters": [
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_daily_prices USING INDEX sqlite_autoindex_farm_daily_prices_1 (day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-normal-and-durian",
+      "sql": "SELECT farm_crop_unlocks.owner, farm_crop_unlocks.crop, farm_crop_unlocks.source, farm_crop_unlocks.free_seeds, farm_crop_unlocks.unlocked_at \nFROM farm_crop_unlocks \nWHERE farm_crop_unlocks.owner = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_crop_unlocks USING INDEX sqlite_autoindex_farm_crop_unlocks_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-normal-and-durian",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? ORDER BY farm_plots.slot",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-normal-and-durian",
+      "sql": "UPDATE farm_plots SET crop=?, planted_at=?, ready_at=?, wither_at=?, yield_total=?, yield_left=?, fertilizer_used=?, fruits_taken=?, next_fruit_at=?, updated_at=? WHERE farm_plots.owner = ? AND farm_plots.slot = ? AND farm_plots.crop_seq = ? AND farm_plots.crop IS NOT NULL AND farm_plots.wither_at <= ?",
+      "parameters": [
+        null,
+        null,
+        null,
+        null,
+        0,
+        0,
+        0,
+        0,
+        null,
+        "2026-12-23 19:30:00.000000",
+        "a",
+        1,
+        1,
+        "2026-12-23 19:30:00.000000"
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-normal-and-durian",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? AND farm_plots.slot = ?",
+      "parameters": [
+        "a",
+        1
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-normal-and-durian",
+      "sql": "UPDATE farm_plots SET yield_left=?, crop_seq=(farm_plots.crop_seq + ?), fertilizer_used=?, fruits_taken=?, next_fruit_at=?, updated_at=? WHERE farm_plots.owner = ? AND farm_plots.slot = ? AND farm_plots.crop_seq = ? AND farm_plots.crop = ? AND farm_plots.yield_left = ? AND farm_plots.next_fruit_at = ? AND farm_plots.next_fruit_at <= ?",
+      "parameters": [
+        10,
+        1,
+        0,
+        1,
+        "2026-12-22 18:00:00.000000",
+        "2026-12-23 19:30:00.000000",
+        "a",
+        3,
+        1,
+        "durian",
+        10,
+        "2026-12-21 18:00:00.000000",
+        "2026-12-23 19:30:00.000000"
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-normal-and-durian",
+      "sql": "SELECT farm_coins.balance \nFROM farm_coins \nWHERE farm_coins.owner = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_coins USING INDEX sqlite_autoindex_farm_coins_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-normal-and-durian",
+      "sql": "SELECT coalesce(sum(farm_warehouse.quantity), ?) AS coalesce_1 \nFROM farm_warehouse \nWHERE farm_warehouse.owner = ?",
+      "parameters": [
+        0,
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_warehouse USING INDEX sqlite_autoindex_farm_warehouse_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-normal-and-durian",
+      "sql": "SELECT farm_items.quantity \nFROM farm_items \nWHERE farm_items.owner = ? AND farm_items.item_type = ?",
+      "parameters": [
+        "a",
+        "fertilizer"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_items USING INDEX sqlite_autoindex_farm_items_1 (owner=? AND item_type=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-normal-and-durian",
+      "sql": "SELECT count(*) AS count_1 \nFROM farm_steals \nWHERE farm_steals.thief = ? AND farm_steals.day = ?",
+      "parameters": [
+        "a",
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_steals USING COVERING INDEX ix_farm_steals_thief_day (thief=? AND day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "durian-harvest",
+      "sql": "SELECT user_xp.username, user_xp.xp, user_xp.updated_at \nFROM user_xp \nWHERE user_xp.username = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH user_xp USING INDEX sqlite_autoindex_user_xp_1 (username=?)"
+        }
+      ]
+    },
+    {
+      "operation": "durian-harvest",
+      "sql": "SELECT farm_daily_prices.day, farm_daily_prices.crop, farm_daily_prices.price, farm_daily_prices.is_hot \nFROM farm_daily_prices \nWHERE farm_daily_prices.day = ?",
+      "parameters": [
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_daily_prices USING INDEX sqlite_autoindex_farm_daily_prices_1 (day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "durian-harvest",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? AND farm_plots.slot = ?",
+      "parameters": [
+        "a",
+        3
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "durian-harvest",
+      "sql": "SELECT coalesce(sum(farm_warehouse.quantity), ?) AS coalesce_1 \nFROM farm_warehouse \nWHERE farm_warehouse.owner = ?",
+      "parameters": [
+        0,
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_warehouse USING INDEX sqlite_autoindex_farm_warehouse_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "durian-harvest",
+      "sql": "UPDATE farm_plots SET yield_left=?, crop_seq=(farm_plots.crop_seq + ?), fertilizer_used=?, fruits_taken=?, next_fruit_at=?, updated_at=? WHERE farm_plots.owner = ? AND farm_plots.slot = ? AND farm_plots.crop_seq = ? AND farm_plots.crop = ? AND farm_plots.yield_left = ? AND farm_plots.next_fruit_at = ? AND farm_plots.next_fruit_at <= ?",
+      "parameters": [
+        10,
+        1,
+        0,
+        2,
+        "2026-12-23 18:00:00.000000",
+        "2026-12-23 19:30:00.000000",
+        "a",
+        3,
+        2,
+        "durian",
+        10,
+        "2026-12-22 18:00:00.000000",
+        "2026-12-23 19:30:00.000000"
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "durian-harvest",
+      "sql": "SELECT farm_crop_unlocks.owner, farm_crop_unlocks.crop, farm_crop_unlocks.source, farm_crop_unlocks.free_seeds, farm_crop_unlocks.unlocked_at \nFROM farm_crop_unlocks \nWHERE farm_crop_unlocks.owner = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_crop_unlocks USING INDEX sqlite_autoindex_farm_crop_unlocks_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "durian-harvest",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? ORDER BY farm_plots.slot",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "durian-harvest",
+      "sql": "SELECT farm_coins.balance \nFROM farm_coins \nWHERE farm_coins.owner = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_coins USING INDEX sqlite_autoindex_farm_coins_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "durian-harvest",
+      "sql": "SELECT farm_items.quantity \nFROM farm_items \nWHERE farm_items.owner = ? AND farm_items.item_type = ?",
+      "parameters": [
+        "a",
+        "fertilizer"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_items USING INDEX sqlite_autoindex_farm_items_1 (owner=? AND item_type=?)"
+        }
+      ]
+    },
+    {
+      "operation": "durian-harvest",
+      "sql": "SELECT count(*) AS count_1 \nFROM farm_steals \nWHERE farm_steals.thief = ? AND farm_steals.day = ?",
+      "parameters": [
+        "a",
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_steals USING COVERING INDEX ix_farm_steals_thief_day (thief=? AND day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-completed-durian",
+      "sql": "SELECT user_xp.username, user_xp.xp, user_xp.updated_at \nFROM user_xp \nWHERE user_xp.username = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH user_xp USING INDEX sqlite_autoindex_user_xp_1 (username=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-completed-durian",
+      "sql": "SELECT farm_daily_prices.day, farm_daily_prices.crop, farm_daily_prices.price, farm_daily_prices.is_hot \nFROM farm_daily_prices \nWHERE farm_daily_prices.day = ?",
+      "parameters": [
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_daily_prices USING INDEX sqlite_autoindex_farm_daily_prices_1 (day=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-completed-durian",
+      "sql": "SELECT farm_crop_unlocks.owner, farm_crop_unlocks.crop, farm_crop_unlocks.source, farm_crop_unlocks.free_seeds, farm_crop_unlocks.unlocked_at \nFROM farm_crop_unlocks \nWHERE farm_crop_unlocks.owner = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_crop_unlocks USING INDEX sqlite_autoindex_farm_crop_unlocks_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-completed-durian",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? ORDER BY farm_plots.slot",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-completed-durian",
+      "sql": "UPDATE farm_plots SET yield_left=?, crop_seq=(farm_plots.crop_seq + ?), fertilizer_used=?, fruits_taken=?, next_fruit_at=?, updated_at=? WHERE farm_plots.owner = ? AND farm_plots.slot = ? AND farm_plots.crop_seq = ? AND farm_plots.crop = ? AND farm_plots.yield_left = ? AND farm_plots.next_fruit_at = ? AND farm_plots.next_fruit_at <= ?",
+      "parameters": [
+        10,
+        1,
+        0,
+        3,
+        "2026-12-24 18:00:00.000000",
+        "2027-01-02 19:30:00.000000",
+        "a",
+        3,
+        3,
+        "durian",
+        10,
+        "2026-12-23 18:00:00.000000",
+        "2027-01-02 19:30:00.000000"
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-completed-durian",
+      "sql": "SELECT farm_plots.owner, farm_plots.slot, farm_plots.crop, farm_plots.planted_at, farm_plots.ready_at, farm_plots.wither_at, farm_plots.yield_total, farm_plots.yield_left, farm_plots.crop_seq, farm_plots.fertilizer_used, farm_plots.fruits_taken, farm_plots.next_fruit_at, farm_plots.notified_ready_seq, farm_plots.updated_at \nFROM farm_plots \nWHERE farm_plots.owner = ? AND farm_plots.slot = ?",
+      "parameters": [
+        "a",
+        3
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-completed-durian",
+      "sql": "UPDATE farm_plots SET crop=?, planted_at=?, ready_at=?, wither_at=?, yield_total=?, yield_left=?, crop_seq=(farm_plots.crop_seq + ?), fertilizer_used=?, fruits_taken=?, next_fruit_at=?, updated_at=? WHERE farm_plots.owner = ? AND farm_plots.slot = ? AND farm_plots.crop_seq = ? AND farm_plots.crop = ? AND farm_plots.yield_left = ? AND farm_plots.next_fruit_at = ? AND farm_plots.next_fruit_at <= ?",
+      "parameters": [
+        null,
+        null,
+        null,
+        null,
+        0,
+        0,
+        1,
+        0,
+        0,
+        null,
+        "2027-01-02 19:30:00.000000",
+        "a",
+        3,
+        7,
+        "durian",
+        10,
+        "2026-12-27 18:00:00.000000",
+        "2027-01-02 19:30:00.000000"
+      ],
+      "plan": [
+        {
+          "id": 5,
+          "parent": 0,
+          "detail": "SEARCH farm_plots USING INDEX sqlite_autoindex_farm_plots_1 (owner=? AND slot=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-completed-durian",
+      "sql": "SELECT farm_coins.balance \nFROM farm_coins \nWHERE farm_coins.owner = ?",
+      "parameters": [
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_coins USING INDEX sqlite_autoindex_farm_coins_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-completed-durian",
+      "sql": "SELECT coalesce(sum(farm_warehouse.quantity), ?) AS coalesce_1 \nFROM farm_warehouse \nWHERE farm_warehouse.owner = ?",
+      "parameters": [
+        0,
+        "a"
+      ],
+      "plan": [
+        {
+          "id": 4,
+          "parent": 0,
+          "detail": "SEARCH farm_warehouse USING INDEX sqlite_autoindex_farm_warehouse_1 (owner=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-completed-durian",
+      "sql": "SELECT farm_items.quantity \nFROM farm_items \nWHERE farm_items.owner = ? AND farm_items.item_type = ?",
+      "parameters": [
+        "a",
+        "fertilizer"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_items USING INDEX sqlite_autoindex_farm_items_1 (owner=? AND item_type=?)"
+        }
+      ]
+    },
+    {
+      "operation": "settle-completed-durian",
+      "sql": "SELECT count(*) AS count_1 \nFROM farm_steals \nWHERE farm_steals.thief = ? AND farm_steals.day = ?",
+      "parameters": [
+        "a",
+        "2026-12-19"
+      ],
+      "plan": [
+        {
+          "id": 3,
+          "parent": 0,
+          "detail": "SEARCH farm_steals USING COVERING INDEX ix_farm_steals_thief_day (thief=? AND day=?)"
+        }
+      ]
+    }
+  ]
+}

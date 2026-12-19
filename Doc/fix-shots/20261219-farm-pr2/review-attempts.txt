@@ -1,0 +1,8 @@
+Author: Codex
+Code-reviewer requested model: anthropic/claude-fable-5-1
+Code-reviewer result: forbidden — agentId is not allowed for sessions_spawn (allowed: implementer)
+Database-reviewer requested model: anthropic/claude-fable-5-1
+Database-reviewer result: forbidden — agentId is not allowed for sessions_spawn (allowed: implementer)
+Verdict: unreviewed. No independent reviewer verdict was obtained.
+Required follow-up: parent obtains Fable 5.1 code review and database-reviewer sign-off before merge/push/deploy.
+Only a local branch commit is authorized at this boundary.
