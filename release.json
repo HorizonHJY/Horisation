@@ -1,8 +1,8 @@
 {
-  "version": "1.0.65",
-  "display": "1.0.65",
-  "git_sha": "d1be42f",
-  "released_at": "2026-12-19T07:55:03Z",
-  "summary_zh": "新增生日板块：支持公历与农历、同时显示两种日期、倒计时分节、关联好友与 .ics 导出；每人生日名单私有。",
-  "summary_en": "New Birthdays section: solar and lunar birthdays with both calendars shown, countdown sections, linked friend, and .ics export; each list is private to its owner."
+  "version": "1.0.66",
+  "display": "1.0.66",
+  "git_sha": "dbd7ce2",
+  "released_at": "2026-12-19T18:52:07Z",
+  "summary_zh": "农场第一阶段 PR1（只后端）：作物与价格配置、9 张表、金币与流水、商店/仓库/购买接口；尚未有农场页面。",
+  "summary_en": "Farm PR1 (backend only): crop/price config, 9 tables, coins + ledger, shop/warehouse/buy APIs; no farm page yet."
 }
