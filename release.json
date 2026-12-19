@@ -1,8 +1,8 @@
 {
-  "version": "1.0.66",
-  "display": "1.0.66",
-  "git_sha": "dbd7ce2",
-  "released_at": "2026-12-19T18:52:07Z",
-  "summary_zh": "农场第一阶段 PR1（只后端）：作物与价格配置、9 张表、金币与流水、商店/仓库/购买接口；尚未有农场页面。",
-  "summary_en": "Farm PR1 (backend only): crop/price config, 9 tables, coins + ledger, shop/warehouse/buy APIs; no farm page yet."
+  "version": "1.0.67",
+  "display": "1.0.67",
+  "git_sha": "89a662b",
+  "released_at": "2026-12-19T19:19:41Z",
+  "summary_zh": "农场第二阶段 PR2（只后端）：种植、收获、偷菜、榴莲七茬、化肥、好友农场、动态、每日经验、偷菜通知。",
+  "summary_en": "Farm PR2 (backend only): plant, harvest, steal, durian cycles, fertilizer, friend farms, activity log, daily XP, and steal notifications."
 }
