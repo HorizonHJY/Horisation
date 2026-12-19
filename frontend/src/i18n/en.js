@@ -2112,6 +2112,8 @@ const en = {
     }
   },
   "errors": {
+    "CONTENT_BLOCKED": "This content is blocked.",
+    "BLOCKED": "Interaction unavailable.",
     "INVALID_JSON": "Send a valid JSON object.",
     "COVER_UPLOAD_FAILED": "Cover upload failed. Please try again.",
     "BAD_PLACE": "Check the fields, length limits and numeric ranges.",

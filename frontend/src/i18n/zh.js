@@ -2087,6 +2087,8 @@ const zh = {
     }
   },
   "errors": {
+    "CONTENT_BLOCKED": "此内容已被屏蔽。",
+    "BLOCKED": "暂时无法互动。",
     "INVALID_JSON": "请提交有效的 JSON 对象。",
     "COVER_UPLOAD_FAILED": "封面上传失败，请重试。",
     "BAD_PLACE": "请检查字段、长度限制和数值范围。",

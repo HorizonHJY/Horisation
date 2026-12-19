@@ -18,7 +18,7 @@ from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from Backend.Controller import activity_controller, auth_controller, market_db, pet_db, tarot_db, xp_db  # noqa: E402
+from Backend.Controller import activity_controller, auth_controller, market_db, moderation_db, pet_db, tarot_db, xp_db  # noqa: E402
 from Backend.Service import activity  # noqa: E402
 from Backend.Service.ai import service as ai_service  # noqa: E402
 
@@ -35,9 +35,9 @@ def db(tmp_path, monkeypatch):
     engine = create_engine(f'sqlite:///{tmp_path}/t.db', connect_args={'check_same_thread': False})
     monkeypatch.setattr(market_db, 'engine', engine)
     monkeypatch.setattr(market_db, 'Session', sessionmaker(bind=engine))
-    # The public profile route joins in the XP and pet cards; point those
+    # The public profile route reads moderation and XP/pet cards; point those
     # modules at the same temp file so nothing touches _data/market.db.
-    for mod in (tarot_db, xp_db, pet_db):
+    for mod in (tarot_db, xp_db, pet_db, moderation_db):
         monkeypatch.setattr(mod, 'engine', engine)
         monkeypatch.setattr(mod, 'Session', sessionmaker(bind=engine))
         mod.Base.metadata.create_all(engine)
