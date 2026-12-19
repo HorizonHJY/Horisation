@@ -1,8 +1,8 @@
 {
-  "version": "1.0.62",
-  "display": "1.0.62",
-  "git_sha": "052e6f0",
-  "released_at": "2026-12-19T07:21:54Z",
-  "summary_zh": "新增「好去处」：餐厅按菜系分组、步道与经验条目，支持封面、排序、中英文界面；horizon 可增删改，登录成员可浏览。",
-  "summary_en": "New Places section: restaurants grouped by cuisine plus trails and guides, with covers, ordering and en/zh UI; horizon can add/edit/delete, signed-in members can browse."
+  "version": "1.0.63",
+  "display": "1.0.63",
+  "git_sha": "04d2cb1",
+  "released_at": "2026-12-19T07:27:34Z",
+  "summary_zh": "iOS 第 1 阶段 PR 3 后端：举报与管理员处理（忽略/隐藏/删除/暂停）、双向拉黑、各列表与聊天的屏蔽过滤、消息发送保护、敏感词过滤。",
+  "summary_en": "iOS phase 1 PR 3 backend: reports with admin actions (ignore/hide/delete/suspend), bidirectional blocks, filtered lists and chats, send guards, and a content filter."
 }
