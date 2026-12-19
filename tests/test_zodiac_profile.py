@@ -19,7 +19,7 @@ from flask import Blueprint, Flask, jsonify, request, session
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
-from Backend.Controller import market_db as db
+from Backend.Controller import market_db as db, moderation_db
 from Backend.Service.zodiac import zodiac_for
 
 
@@ -50,6 +50,10 @@ class AccountFieldsTest(unittest.TestCase):
         self.engine = create_engine('sqlite:///:memory:')
         db.Base.metadata.create_all(self.engine)
         self.sessions = sessionmaker(bind=self.engine)
+        moderation_db.Base.metadata.create_all(self.engine)
+        moderation_patcher = patch.multiple(moderation_db, engine=self.engine, Session=self.sessions)
+        moderation_patcher.start()
+        self.addCleanup(moderation_patcher.stop)
         self.patcher = patch.object(db, 'Session', self.sessions)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
