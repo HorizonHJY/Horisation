@@ -1,8 +1,8 @@
 {
-  "version": "1.0.60",
-  "display": "1.0.60",
-  "git_sha": "379eaaa",
-  "released_at": "2026-12-18T19:07:51Z",
-  "summary_zh": "群主现在可以邀请好友入群：好友列表多选、一键添加；对方在线时实时刷新，离线时收到推送并可直达该群。新增 390/1440 中英文交互检查。",
-  "summary_en": "Group owners can now invite friends: pick from friends not yet in the group and add them; invitees refresh live when online, or get a push that opens the group when offline. Includes 390/1440 en/zh interaction checks."
+  "version": "1.0.61",
+  "display": "1.0.61",
+  "git_sha": "a13feb4",
+  "released_at": "2026-12-19T00:27:34Z",
+  "summary_zh": "导出陈列图支持按上架日期筛选：全部、过去一周、过去 30 天或自定义起止日期（芝加哥自然日，含首尾）；ZIP 名称随范围变化。",
+  "summary_en": "Display-board export can now be filtered by listing date: all, past week, past 30 days, or a custom inclusive range (Chicago days); the ZIP name reflects the chosen range."
 }
