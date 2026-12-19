@@ -1,0 +1,98 @@
+[
+  {
+    "width": 390,
+    "label": "hormemo-name-modal",
+    "state": "rest",
+    "color": "rgb(15, 23, 42)",
+    "background": "rgb(226, 232, 240)",
+    "contrast": 14.48
+  },
+  {
+    "width": 390,
+    "label": "hormemo-name-modal",
+    "state": "hover",
+    "color": "rgb(255, 255, 255)",
+    "background": "rgb(0, 0, 0)",
+    "contrast": 21
+  },
+  {
+    "width": 390,
+    "label": "hormemo-name-modal",
+    "state": "focus",
+    "color": "rgb(255, 255, 255)",
+    "background": "rgb(0, 0, 0)",
+    "contrast": 21
+  },
+  {
+    "width": 390,
+    "label": "confirm-dialog",
+    "state": "rest",
+    "color": "rgb(15, 23, 42)",
+    "background": "rgb(226, 232, 240)",
+    "contrast": 14.48
+  },
+  {
+    "width": 390,
+    "label": "confirm-dialog",
+    "state": "hover",
+    "color": "rgb(255, 255, 255)",
+    "background": "rgb(0, 0, 0)",
+    "contrast": 21
+  },
+  {
+    "width": 390,
+    "label": "confirm-dialog",
+    "state": "focus",
+    "color": "rgb(255, 255, 255)",
+    "background": "rgb(0, 0, 0)",
+    "contrast": 21
+  },
+  {
+    "width": 1440,
+    "label": "hormemo-name-modal",
+    "state": "rest",
+    "color": "rgb(15, 23, 42)",
+    "background": "rgb(226, 232, 240)",
+    "contrast": 14.48
+  },
+  {
+    "width": 1440,
+    "label": "hormemo-name-modal",
+    "state": "hover",
+    "color": "rgb(255, 255, 255)",
+    "background": "rgb(0, 0, 0)",
+    "contrast": 21
+  },
+  {
+    "width": 1440,
+    "label": "hormemo-name-modal",
+    "state": "focus",
+    "color": "rgb(255, 255, 255)",
+    "background": "rgb(0, 0, 0)",
+    "contrast": 21
+  },
+  {
+    "width": 1440,
+    "label": "confirm-dialog",
+    "state": "rest",
+    "color": "rgb(15, 23, 42)",
+    "background": "rgb(226, 232, 240)",
+    "contrast": 14.48
+  },
+  {
+    "width": 1440,
+    "label": "confirm-dialog",
+    "state": "hover",
+    "color": "rgb(255, 255, 255)",
+    "background": "rgb(0, 0, 0)",
+    "contrast": 21
+  },
+  {
+    "width": 1440,
+    "label": "confirm-dialog",
+    "state": "focus",
+    "color": "rgb(255, 255, 255)",
+    "background": "rgb(0, 0, 0)",
+    "contrast": 21
+  }
+]

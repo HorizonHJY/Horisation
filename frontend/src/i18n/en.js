@@ -1,5 +1,6 @@
 const en = {
   "nav": {
+    "places": "Places",
     "home": "Home",
     "market": "Market",
     "sublets": "Housing",
@@ -50,6 +51,69 @@ const en = {
     "underDevTitle": "Under Development",
     "underDevBody": "This section is currently being built. Check back soon!",
     "backHome": "Back to Home"
+  },
+  "places": {
+    "add": "+ Add place",
+    "edit": "Edit place",
+    "back": "Back to Places",
+    "empty": "No places yet.",
+    "notFound": "This place could not be found.",
+    "draft": "Unpublished",
+    "visitLink": "Open link",
+    "retry": "Try again",
+    "ratingValue": "Rating {n}/5",
+    "distanceValue": "{n} km",
+    "durationValue": "{n} min",
+    "englishOnly": "Write content in English. * Required.",
+    "coverHint": "One JPG or PNG, up to 5 MB.",
+    "coverWrongType": "Choose a JPG or PNG image.",
+    "coverTooLarge": "The cover must be 5 MB or smaller.",
+    "removeCover": "Remove cover",
+    "coverFailed": "Place saved, but the cover could not be updated. Edit the place to try again.",
+    "saved": "Place saved.",
+    "deleted": "Place deleted.",
+    "deleteTitle": "Delete place?",
+    "deleteBody": "This place and its cover will be permanently removed.",
+    "field": {
+      "category": "Category",
+      "cuisine": "Cuisine",
+      "title": "Title",
+      "subtitle": "Subtitle",
+      "summary": "Summary",
+      "body": "Body",
+      "address": "Address",
+      "link_url": "Link (http/https)",
+      "price_level": "Price level (1–4)",
+      "rating": "Rating (0–5, half steps)",
+      "distance_km": "Distance (km)",
+      "duration_min": "Duration (minutes)",
+      "difficulty": "Difficulty",
+      "sort_order": "Sort order",
+      "published": "Published",
+      "cover": "Cover"
+    },
+    "cat": {
+      "restaurant": "Restaurants",
+      "trail": "Trails",
+      "guide": "Guides"
+    },
+    "cuisine": {
+      "chinese": "Chinese",
+      "japanese": "Japanese",
+      "korean": "Korean",
+      "thai_viet": "Thai & Vietnamese",
+      "american": "American",
+      "mexican": "Mexican",
+      "italian": "Italian",
+      "brunch": "Brunch & Café",
+      "dessert": "Dessert & Drinks",
+      "other": "Other"
+    },
+    "difficulty": {
+      "easy": "Easy",
+      "moderate": "Moderate",
+      "hard": "Hard"
+    }
   },
   "memo": {
     "views": "Memo views",
@@ -2048,6 +2112,13 @@ const en = {
     }
   },
   "errors": {
+    "INVALID_JSON": "Send a valid JSON object.",
+    "COVER_UPLOAD_FAILED": "Cover upload failed. Please try again.",
+    "BAD_PLACE": "Check the fields, length limits and numeric ranges.",
+    "BAD_URL": "Use a valid http or https URL.",
+    "PLACE_NOT_FOUND": "Place not found.",
+    "BAD_CUISINE": "Choose a cuisine for restaurants only.",
+    "BAD_CATEGORY": "Choose a valid category.",
     "BAD_DUE_TIME": "Time must be HH:MM (24-hour).",
     "BAD_DUE_DATE": "The due date must be a valid YYYY-MM-DD date.",
     "BAD_TYPE": "Unknown memo type.",

@@ -1635,6 +1635,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   --warning-text:   #f0c48a;
 }
 [data-theme="dark"] body { background: var(--bg); color: var(--text-primary); }
+[data-theme="dark"] .btn-secondary { color: var(--bg-page); }
 [data-theme="dark"] .topbar,
 [data-theme="dark"] .sidebar { background: var(--bg-surface); border-color: var(--border-soft); }
 [data-theme="dark"] .sidebar .logo { color: var(--text-primary); }

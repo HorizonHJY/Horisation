@@ -18,6 +18,7 @@ import {
   MessageSquare,
   UserRound,
   Users,
+  MapPin,
   Globe,
   Moon,
   Sparkles,
@@ -51,6 +52,7 @@ export const NAV_SECTIONS = [
       { to: '/feedback', icon: MessageSquare, label: 'nav.messageBoard', guest: true },
       { to: '/friends',  icon: UserRound,     label: 'nav.friends' },
       { to: '/groups',   icon: Users,         label: 'nav.groups' },
+      { to: '/places',   icon: MapPin,        label: 'nav.places' },
     ],
   },
   /* For Fun sits above Game: the solo pages (tarot, BaZi, MBTI) are opened

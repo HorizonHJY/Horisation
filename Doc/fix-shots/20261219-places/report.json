@@ -1,0 +1,146 @@
+[
+  {
+    "tag": "en-390-horizon-light",
+    "heroWidth": 352,
+    "detailWidth": 352,
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "en-390-user-light",
+    "heroWidth": 352,
+    "detailWidth": 352,
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "en-1440-horizon-light",
+    "heroWidth": 1198,
+    "detailWidth": 1198,
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "en-1440-user-light",
+    "heroWidth": 1198,
+    "detailWidth": 1198,
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-390-horizon-light",
+    "heroWidth": 352,
+    "detailWidth": 352,
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-390-user-light",
+    "heroWidth": 352,
+    "detailWidth": 352,
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-1440-horizon-light",
+    "heroWidth": 1198,
+    "detailWidth": 1198,
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-1440-user-light",
+    "heroWidth": 1198,
+    "detailWidth": 1198,
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "en-390-horizon-dark",
+    "heroWidth": 352,
+    "detailWidth": 352,
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "en-390-user-dark",
+    "heroWidth": 352,
+    "detailWidth": 352,
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "en-1440-horizon-dark",
+    "heroWidth": 1198,
+    "detailWidth": 1198,
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "en-1440-user-dark",
+    "heroWidth": 1198,
+    "detailWidth": 1198,
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-390-horizon-dark",
+    "heroWidth": 352,
+    "detailWidth": 352,
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-390-user-dark",
+    "heroWidth": 352,
+    "detailWidth": 352,
+    "indexColumns": 1,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-1440-horizon-dark",
+    "heroWidth": 1198,
+    "detailWidth": 1198,
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  },
+  {
+    "tag": "zh-1440-user-dark",
+    "heroWidth": 1198,
+    "detailWidth": 1198,
+    "indexColumns": 5,
+    "pageErrors": 0,
+    "consoleErrors": 0,
+    "status": "PASS"
+  }
+]
