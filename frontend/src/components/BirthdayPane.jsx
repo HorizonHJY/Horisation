@@ -8,6 +8,7 @@ import { groupBirthdays } from '../lib/birthdayGroups'
 import { isImeEnter } from '../lib/enterSubmit'
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1)
+const solarMonthDays = (month, year) => new Date(Date.UTC(Number(year) || 2000, month, 0)).getUTCDate()
 
 function BirthdayModal({ birthday, onSaved, onClose }) {
   const { t, lang } = useI18n()
@@ -84,7 +85,7 @@ function BirthdayModal({ birthday, onSaved, onClose }) {
   const title = t(birthday ? 'birthday.edit' : 'birthday.add')
   const monthLabel = m => lunar && lang === 'zh' ? t(`birthday.lunarMonths.${m}`) : String(m)
   // A yearless February permits the leap-day birthday; the API handles observance.
-  const maxDay = lunar ? 30 : new Date(Date.UTC(Number(year) || 2000, month, 0)).getUTCDate()
+  const maxDay = lunar ? 30 : solarMonthDays(month, year)
   const dayCount = Math.max(maxDay, day)
   return (
     <Modal title={title} onClose={close} dismissOnBackdrop={!busy}>
@@ -125,7 +126,7 @@ function BirthdayModal({ birthday, onSaved, onClose }) {
                           value={lunar && year !== '' && form.lunar_leap ? -month : month}
                           onChange={e => {
                             const value = Number(e.target.value)
-                            setForm(f => lunar ? { ...f, lunar_month: Math.abs(value), lunar_leap: year === '' ? f.lunar_leap : value < 0 } : { ...f, solar_month: value })
+                            setForm(f => lunar ? { ...f, lunar_month: Math.abs(value), lunar_leap: year === '' ? f.lunar_leap : value < 0 } : { ...f, solar_month: value, solar_day: Math.min(f.solar_day, solarMonthDays(value, f.solar_year)) })
                             setError('')
                           }}>
                     {MONTHS.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
@@ -156,8 +157,8 @@ function BirthdayModal({ birthday, onSaved, onClose }) {
                 <label htmlFor="hm-bday-friend">{t('birthday.linkFriend')}</label>
                 <select id="hm-bday-friend" name="linked_username" className="form-select" value={form.linked_username} onChange={e => change('linked_username', e.target.value)}>
                   <option value="">{t('birthday.none')}</option>
-                  {form.linked_username && !friends.some(f => f.username === form.linked_username) && <option value={form.linked_username}>{form.linked_username}</option>}
-                  {friends.map(f => <option key={f.username} value={f.username}>{f.display_name || f.username}</option>)}
+                  {form.linked_username && !friends.some(f => f.username === form.linked_username) && <option value={form.linked_username}>{t('common.member')}</option>}
+                  {friends.map(f => <option key={f.username} value={f.username}>{f.display_name || t('common.member')}</option>)}
                 </select>
                 {friendError && <small role="status">{friendError}</small>}
               </div>

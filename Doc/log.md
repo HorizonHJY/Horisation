@@ -1,3 +1,10 @@
+## 2026-12-19 — Birthdays P2：关联成员不显示用户名（本地跟进，未发布）
+
+- **修复**：好友显示名为空／关联已不在好友列表时统一用现有 `common.member`（Member／成员）；用户名仅保留为表单／API值和个人主页链接路径。复核生日列表、标题、编辑／新增／删除弹窗及 Hormemo 路由，无用户名可见文本回退。复用现有日期计算，切换公历月份时将超界日截到月末（31→30、无年份二月→29、非闰年二月→28），不改农历或年份切换规则。
+- **回归**：完整 Chromium 新增缺失显示名、过期关联、列表与弹窗无用户名文本断言，并验证链接路径和保存 payload 保持用户名；新增月末截日断言。新断言在修复前因 `hidden_stale_handle` 可见而失败，修复后 **8/8**（390/1440 × en/zh × light/dark），零 pageerror／非预期 console error、无溢出／裁切、文字对比最低 **4.84:1**。产物 `/tmp/hz-birthday-p2-ui/`，运行日志 `/tmp/hz-birthday-p2-ui.log`。
+- **全量验证**：`npm test` **157/157**，i18n shadow clean；`npm run build` 通过（既有大 chunk 提示）；`/opt/homebrew/bin/python3.11 -m pytest tests -q -p no:cacheprovider` **768 passed +155 subtests**。日志 `/tmp/hz-birthday-p2-{npm-test,build,pytest}.log`。
+- **评审／边界**：按父会话提供的 Fable 5.1 **PASS WITH P2** 修正显示名违规；作者 Codex。本次补丁独立 Fable 5.1 复审请求被工具策略拒绝（只允许 spawn implementer），因此补丁仍为 **unreviewed**，停在本地分支提交，交父会话完成复审。不 push、不部署、不 bump `release.json`；未做 iPhone 真机验收。
+
 ## 2026-12-19 — Birthdays / 生日（Release N+2，本地实现，未发布）
 
 - **范围**：按批准备忘录 C 工作流 / §3.3 新增私有 `birthdays` 表（14 列）和 `ix_birthdays_owner`、登录后 owner-only CRUD、逐条／全量 `.ics`；跨用户 ID 一律 404。不读取或改变 Profile 的 `user.birthday`。独立 `lunar.py` 与 `ics.py`，不迁移现有 meetup 导出、不加依赖。
@@ -319,7 +326,7 @@
 - 说明：Claude 本轮撞 5 小时额度上限（22:20 CT 重置），诊断+实现由 DeepSeek 完成，build 通过。
 
 ## 0. Current Status
-Last Updated: 2026-12-17
+Last Updated: 2026-12-19
 
 ### Current Working Version
 - **Completed**: 全站设计系统统一；邀请码系统；功能角色门控；好友/私信系统；SQLite 迁移；二手市集（配送选项 + Restore + 动态分类 + System Management + 价格拆分 + 响应式按钮 + 浏览量计数 + 分类图标 + 多选 filter + 两行 meta + 中文配送标签 + EditModal 修复 + 已售灰蒙版 Sold Out）；**留言板（Weibo 式线程回复 + 点赞 + 翻页）**；用户公开主页；**非好友直接私信**；**Market Reach Out 直接开 DM**；**Login 页 Safari 全面兼容修复**；**群组系统（独立建组 + 按用户名拉人 + 群聊，`/api/groups`）**；**品牌改名 Arch Bay（可见文案 'Horisation'→'Arch Bay'，提交 f0fc7f6）**；**市集意向成单流（trade_intents）**

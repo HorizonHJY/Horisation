@@ -23,14 +23,15 @@ const make = (id, extra = {}) => ({
   next_date: '2026-12-19', days_until: 0, turning_age: 30, solar_label: '12-19',
   lunar_label_zh: '冬月十一', lunar_label_en: '11/11', convertible: true, ...extra,
 })
+const FRIEND = 'hidden_friend_handle', NAMELESS_FRIEND = 'hidden_nameless_handle', STALE_FRIEND = 'hidden_stale_handle'
 const initial = [
-  make('today', { name: 'Alice', linked_username: 'friend' }),
+  make('today', { name: 'Alice', linked_username: FRIEND }),
   make('leap', { name: 'Lunar friend', calendar: 'lunar', solar_year: 2000, lunar_year: 2000,
     next_date: '2025-08-08', solar_label: '08-08', lunar_month: 6, lunar_day: 15, lunar_leap: 1,
     lunar_label_zh: '闰六月十五', lunar_label_en: '6/15 (leap)', days_until: 3, turning_age: 25 }),
   make('month', { name: 'Yearless solar', solar_year: null, lunar_year: null, lunar_month: null, lunar_day: null,
     lunar_label_zh: null, lunar_label_en: null, next_date: '2027-01-08', solar_label: '01-08', days_until: 20, turning_age: null }),
-  make('later', { name: 'Later birthday', days_until: 80 }),
+  make('later', { name: 'Later birthday', days_until: 80, linked_username: STALE_FRIEND }),
   make('unavailable', { name: 'Unavailable', calendar: 'lunar', days_until: null, next_date: null,
     convertible: false, turning_age: null, solar_label: null, lunar_label_zh: null, lunar_label_en: null }),
 ]
@@ -43,7 +44,7 @@ async function setup(context, lang) {
     const req = route.request(), url = new URL(req.url()), method = req.method(), pathname = url.pathname
     if (pathname === '/api/auth/check-session') return reply(route, { ok: true, logged_in: true, local_dev: false, user: { username: 'reader', display_name: 'Reader', role: 'user', lang } })
     if (pathname === '/api/friends/notifications') return reply(route, { ok: true, unread: { total: 0, by_friend: {} }, friend_requests: [], contact_requests: [] })
-    if (pathname === '/api/friends/list') return reply(route, { friends: [{ username: 'friend', display_name: 'Friend Name' }] })
+    if (pathname === '/api/friends/list') return reply(route, { friends: [{ username: FRIEND, display_name: 'Friend Name' }, { username: NAMELESS_FRIEND, display_name: null }] })
     if (pathname === '/api/memos/lists') return reply(route, { lists: [{ id: 'project', name: 'Project', color: null }] })
     if (pathname.startsWith('/api/memos')) {
       requests.push({ method, path: pathname + url.search }); return reply(route, { memos: [] })
@@ -73,7 +74,15 @@ async function setup(context, lang) {
   return { requests, expectedFailures, setFailSave: v => { failSave = v }, setFailLoad: v => { failLoad = v }, clear: () => { rows = [] } }
 }
 
+async function assertNoUsernames(page, label) {
+  const text = (await page.locator('.hm-bday-pane, [role="dialog"]').allTextContents()).join('\n')
+  for (const username of [FRIEND, NAMELESS_FRIEND, STALE_FRIEND]) {
+    assert.ok(!text.includes(username), `${label}: username must not appear in birthday text: ${username}`)
+  }
+}
+
 async function layout(page, label) {
+  await assertNoUsernames(page, label)
   const result = await page.evaluate(() => {
     const rgb = color => { const n = color.match(/[\d.]+/g)?.map(Number) || [0, 0, 0]; return [...n.slice(0, 3), n[3] ?? 1] }
     const blend = (a, b) => [...a.slice(0, 3).map((v, i) => v * a[3] + b[i] * (1 - a[3])), 1]
@@ -126,7 +135,8 @@ async function run({ lang, width, theme }) {
   assert.equal(await page.locator('[data-id="month"] .hm-bday-secondary').count(), 0)
   assert.equal(await page.locator('[data-id="today"] .hm-bday-countdown span').innerText(), T.today)
   assert.equal(await page.locator('[data-id="today"] .hm-bday-countdown small').innerText(), T.turning.replace('{age}', '30'))
-  assert.equal(await page.locator('[data-id="today"] .hm-bday-name a').getAttribute('href'), '/u/friend')
+  assert.equal(await page.locator('[data-id="today"] .hm-bday-name a').getAttribute('href'), `/u/${FRIEND}`)
+  assert.equal(await page.locator('[data-id="today"] .hm-bday-name a').innerText(), 'Alice')
   assert.equal(await page.locator('a[href="/api/birthdays.ics"][download]').count(), 1)
   assert.equal(await leap.locator('a[download]').getAttribute('href'), '/api/birthdays/leap.ics')
   assert.equal(await page.locator('[data-id="unavailable"] a[download]').count(), 0)
@@ -135,6 +145,15 @@ async function run({ lang, width, theme }) {
   assert.equal(indexLayout.theme, theme)
   await page.screenshot({ path: path.join(out, `${tag}-list.png`), fullPage: true })
 
+  await page.locator('[data-id="later"] button').first().click()
+  await page.locator(`#hm-bday-friend option[value="${FRIEND}"]`).waitFor({ state: 'attached' })
+  assert.equal(await page.locator('#hm-bday-friend').inputValue(), STALE_FRIEND)
+  assert.equal(await page.locator('#hm-bday-friend option:checked').textContent(), dictionary.common.member)
+  await assertNoUsernames(page, `${tag}/stale-friend`)
+  await page.locator('.hm-bday-form button[type="submit"]').click()
+  await page.locator('.hm-bday-form').waitFor({ state: 'detached' })
+  assert.equal(mock.requests.findLast(r => r.method === 'PUT').body.linked_username, STALE_FRIEND)
+
   await page.locator('.hm-bday-add').click()
   await page.locator('.hm-bday-form').waitFor()
   await page.keyboard.press('Escape')
@@ -142,11 +161,26 @@ async function run({ lang, width, theme }) {
   assert.ok(await page.locator('.hm-bday-add').evaluate(el => el === document.activeElement))
   await page.locator('.hm-bday-add').click()
   await page.locator('#hm-bday-name').fill('New Lunar')
+  await page.locator(`#hm-bday-friend option[value="${NAMELESS_FRIEND}"]`).waitFor({ state: 'attached' })
+  assert.equal(await page.locator(`#hm-bday-friend option[value="${FRIEND}"]`).textContent(), 'Friend Name')
+  await page.locator('#hm-bday-friend').selectOption(NAMELESS_FRIEND)
+  assert.equal(await page.locator('#hm-bday-friend option:checked').textContent(), dictionary.common.member)
+  await assertNoUsernames(page, `${tag}/nameless-friend`)
+  await page.locator('#hm-bday-day').selectOption('31')
+  await page.locator('#hm-bday-month').selectOption('4')
+  assert.equal(await page.locator('#hm-bday-day').inputValue(), '30')
+  await page.locator('#hm-bday-month').selectOption('2')
+  assert.equal(await page.locator('#hm-bday-day').inputValue(), '29')
+  await page.locator('#hm-bday-year').fill('1991')
+  await page.locator('#hm-bday-month').selectOption('1')
+  await page.locator('#hm-bday-day').selectOption('31')
+  await page.locator('#hm-bday-month').selectOption('2')
+  assert.equal(await page.locator('#hm-bday-day').inputValue(), '28')
   await page.locator('#hm-bday-month').selectOption('7')
   await page.locator('#hm-bday-day').selectOption('20')
   await page.locator('#hm-bday-year').fill('1991')
   await page.locator('#hm-bday-note').fill('A private note')
-  await page.locator('#hm-bday-friend').selectOption('friend')
+  await page.locator('#hm-bday-friend').selectOption(FRIEND)
   await page.locator('#hm-bday-lunar').check()
   assert.equal(await page.locator('#hm-bday-year').inputValue(), '')
   await page.locator('#hm-bday-month').selectOption('6')
@@ -162,7 +196,7 @@ async function run({ lang, width, theme }) {
   assert.equal(await page.locator('#hm-bday-day').inputValue(), '15')
   assert.ok(await page.locator('#hm-bday-leap').isChecked())
   assert.equal(await page.locator('#hm-bday-note').inputValue(), 'A private note')
-  assert.equal(await page.locator('#hm-bday-friend').inputValue(), 'friend')
+  assert.equal(await page.locator('#hm-bday-friend').inputValue(), FRIEND)
 
   await page.locator('#hm-bday-year').fill('2025')
   await page.locator('#hm-bday-month option[value="-6"]').waitFor({ state: 'attached' })
@@ -196,7 +230,7 @@ async function run({ lang, width, theme }) {
   assert.equal(created.body.lunar_year, 2025)
   assert.equal(created.body.solar_year, null)
   assert.equal(created.body.lunar_leap, true)
-  assert.equal(created.body.linked_username, 'friend')
+  assert.equal(created.body.linked_username, FRIEND)
   assert.equal(created.body.note, 'A private note')
   await page.locator('[data-id="created"] button').first().click()
   assert.equal(await page.locator('#hm-bday-year').inputValue(), '2025')
@@ -206,6 +240,7 @@ async function run({ lang, width, theme }) {
   assert.equal(mock.requests.findLast(r => r.method === 'PUT').body.lunar_year, 2025)
   await page.locator('[data-id="created"] button').last().click()
   assert.ok((await page.locator('[role="dialog"]').innerText()).includes('Updated Lunar'))
+  await assertNoUsernames(page, `${tag}/delete-confirmation`)
   await page.locator('[role="dialog"] .btn-secondary').click()
   assert.equal(mock.requests.filter(r => r.method === 'DELETE').length, 0)
   await page.locator('[data-id="created"] button').last().click()
