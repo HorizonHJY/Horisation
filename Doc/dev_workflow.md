@@ -129,6 +129,10 @@ Once the change is approved:
 6. **Report**: commit hash, screenshots for each surface, deploy note, and
    whether any leftover dev processes should be killed.
 
+Documentation updates (log structure, status lines, README feature table, new-domain
+docs, evidence paths) follow `CLAUDE.md` → `Before Every Push — update the docs`;
+do that before step 5.
+
 Note on naming: Horizon says "master", but this repo's branch is **`main`**
 (remote `origin/main`).
 
@@ -173,7 +177,7 @@ measurements yourself, and don't take its word for build status.
 ## 4. 动手的约定
 - 后端 Flask + SQLAlchemy；加字段用启动时 `ALTER TABLE`，旧库只增不改。
 - 前端 React + Vite；样式进 `index.css`，不引新依赖。
-- 顺手更新文档：`Doc/log.md` 每次必更；路由/表变了更 `CLAUDE.md`；产品规则变了更 `PRODUCT.md`。
+- 文档规则见 `CLAUDE.md` 的「Before Every Push — update the docs」一节（log 结构、状态更新、README 功能表、新领域文档、证据写法）；每次 push 前按那一节执行。
 
 ## 5. 本地验证
 1. `git fetch`，确认 HEAD 等于 `origin/main`。
