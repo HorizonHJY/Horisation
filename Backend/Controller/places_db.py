@@ -71,6 +71,7 @@ class PlaceError(Exception):
 
 def _serialize(row):
     result = {c.name: getattr(row, c.name) for c in Place.__table__.columns}
+    result.pop('cover_key', None)
     for key in ('created_at', 'updated_at'):
         result[key] = result[key].isoformat() + 'Z'
     return result

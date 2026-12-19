@@ -34,7 +34,7 @@ function PlaceCard({ place }) {
     <Cover place={place} />
     {badge && <span className="pl-card__badge">{badge}</span>}
     <div className="pl-card__body">
-      <h4 className="pl-card__title" lang="en">{place.title}</h4>
+      <h3 className="pl-card__title" lang="en">{place.title}</h3>
       {place.subtitle && <p className="pl-card__subtitle" lang="en">{place.subtitle}</p>}
       {!place.published && <span className="pl-pill">{t('places.draft')}</span>}
     </div>

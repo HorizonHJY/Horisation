@@ -67,7 +67,13 @@ def client(tmp_path, monkeypatch):
 def create(c, **fields):
     response = c.post('/api/places', json={'title': 'A good place', 'category': 'restaurant', 'cuisine': 'chinese', **fields})
     assert response.status_code == 201, response.json
+    assert 'cover_key' not in response.json['place']
     return response.json['place']
+
+
+def stored_cover_key(pid):
+    with db.Session() as s:
+        return s.get(db.Place, pid).cover_key
 
 
 def upload(c, pid, filename='cover.jpg', content=b'photo'):
@@ -82,7 +88,8 @@ def test_crud_and_immutable_fields(client):
     assert client.get(f"/api/places/{p['id']}").json['place'] == p
     r = client.put(f"/api/places/{p['id']}", json={'title': 'Changed', 'created_by': 'spoofed', 'cover_key': 'evil'})
     assert r.status_code == 200 and r.json['place']['title'] == 'Changed'
-    assert r.json['place']['created_by'] == 'curator' and r.json['place']['cover_key'] is None
+    assert r.json['place']['created_by'] == 'curator' and 'cover_key' not in r.json['place']
+    assert stored_cover_key(p['id']) is None
     assert r.json['place']['updated_at'] >= p['updated_at']
     assert client.delete(f"/api/places/{p['id']}").status_code == 200
     assert client.get(f"/api/places/{p['id']}").status_code == 404
@@ -107,13 +114,18 @@ def test_every_write_requires_horizon_role(client, token, method, path):
 @pytest.mark.parametrize('token', ['h', 'u', 'a'])
 def test_read_access_categories_and_slash_alias(client, token):
     p = create(client)
+    db.set_place_cover(p['id'], 'places/private-key', 'https://cdn.test/cover.jpg')
     client.as_user(token)
     for path in ('/api/places', '/api/places/'):
         response = client.get(path)
         assert response.status_code == 200
         assert response.json['places'][0]['id'] == p['id']
+        assert 'cover_key' not in response.json['places'][0]
+        assert response.json['places'][0]['cover_url'] == 'https://cdn.test/cover.jpg'
         assert [c['slug'] for c in response.json['categories']] == ['restaurant', 'trail', 'guide']
         assert len(response.json['cuisines']) == 10
+    detail = client.get(f"/api/places/{p['id']}").json['place']
+    assert 'cover_key' not in detail and detail['cover_url'] == 'https://cdn.test/cover.jpg'
     assert client.get('/api/places/categories').json['cuisines'] == db.CUISINES
 
 
@@ -231,13 +243,15 @@ def test_cover_replace_remove_and_place_delete(client, monkeypatch):
     original = db.set_place_cover
     monkeypatch.setattr(db, 'set_place_cover', store)
     response = upload(client, pid)
-    assert response.status_code == 200 and response.json['place']['cover_key'] == 'places/new'
+    assert response.status_code == 200 and response.json['place']['cover_url'] == 'https://cdn.test/new.jpg'
+    assert 'cover_key' not in response.json['place'] and stored_cover_key(pid) == 'places/new'
     controller.r2_manager.upload_image.assert_called_once()
     assert controller.r2_manager.upload_image.call_args.kwargs['prefix'] == 'places'
     controller.r2_manager.delete_image.assert_called_once_with('places/old')
     monkeypatch.setattr(db, 'set_place_cover', original)
     response = client.delete(f'/api/places/{pid}/cover')
     assert response.status_code == 200 and response.json['place']['cover_url'] is None
+    assert 'cover_key' not in response.json['place'] and stored_cover_key(pid) is None
     controller.r2_manager.delete_image.assert_called_with('places/new')
     db.set_place_cover(pid, 'places/final', 'https://cdn.test/final.jpg')
     assert client.delete(f'/api/places/{pid}').status_code == 200
@@ -251,7 +265,7 @@ def test_cover_db_failure_deletes_new_only(client, monkeypatch):
     with pytest.raises(RuntimeError):
         upload(client, pid)
     controller.r2_manager.delete_image.assert_called_once_with('places/new')
-    assert db.get_place(pid, True)['cover_key'] == 'places/old'
+    assert stored_cover_key(pid) == 'places/old'
 
 
 def test_cover_upload_failure_keeps_entry_and_old_cover(client, monkeypatch):
@@ -260,7 +274,7 @@ def test_cover_upload_failure_keeps_entry_and_old_cover(client, monkeypatch):
     monkeypatch.setattr(controller.r2_manager, 'upload_image', Mock(side_effect=RuntimeError('r2 down')))
     response = upload(client, pid)
     assert response.status_code == 502 and response.json['code'] == 'COVER_UPLOAD_FAILED'
-    assert db.get_place(pid, True)['cover_key'] == 'places/old'
+    assert stored_cover_key(pid) == 'places/old'
     controller.r2_manager.delete_image.assert_not_called()
 
 
@@ -284,7 +298,7 @@ def test_cleanup_failure_does_not_undo_db_commit(client, monkeypatch):
     db.set_place_cover(pid, 'places/old', 'https://cdn.test/old.jpg')
     monkeypatch.setattr(controller.r2_manager, 'delete_image', Mock(side_effect=RuntimeError('r2 down')))
     assert upload(client, pid).status_code == 200
-    assert db.get_place(pid, True)['cover_key'] == 'places/new'
+    assert stored_cover_key(pid) == 'places/new'
     assert client.delete(f'/api/places/{pid}').status_code == 200
     with pytest.raises(db.PlaceError):
         db.get_place(pid, True)

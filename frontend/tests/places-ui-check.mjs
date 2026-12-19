@@ -86,9 +86,12 @@ async function layout(page, label) {
       const hi = Math.max(luminance(fg), luminance(bg)), lo = Math.min(luminance(fg), luminance(bg))
       return (hi + .05) / (lo + .05)
     }
-    const text = [...document.querySelectorAll('.pl-page h1, .pl-page h2, .pl-subhead, .pl-card__title, .pl-card__subtitle, .pl-card__badge, .pl-pill, .pl-subtitle, .pl-attributes, .pl-summary, .pl-body, .pl-form label, .pl-hint')]
+    const text = [...document.querySelectorAll('.pl-page h1, .pl-page h2, .pl-subhead, .pl-card__title, .pl-card__subtitle, .pl-card__badge, .pl-pill, .pl-subtitle, .pl-attributes, .pl-summary, .pl-body, .pl-form label, .pl-hint, .pl-page .btn, .pl-form .btn')]
       .filter(e => e.getClientRects().length && e.textContent.trim())
+    const hero = document.querySelector('.pl-hero'), detail = document.querySelector('.pl-detail')
     return {
+      heroWidth: hero?.getBoundingClientRect().width ?? null,
+      detailWidth: detail?.clientWidth ?? null,
       root: !!document.querySelector('#root')?.textContent.trim(),
       overflow: document.documentElement.scrollWidth > innerWidth + 1,
       clipped: [...document.querySelectorAll('.pl-page, .pl-form, .pl-card')].filter(e => {
@@ -99,6 +102,10 @@ async function layout(page, label) {
     }
   })
   assert.ok(result.root && !result.overflow, `${label}: empty root / overflow ${JSON.stringify(result)}`)
+  if (result.heroWidth !== null) {
+    // clientWidth excludes the detail card's border, which the hero must fill.
+    assert.ok(Math.abs(result.heroWidth - result.detailWidth) <= 1, `${label}: hero does not fill detail card ${JSON.stringify(result)}`)
+  }
   assert.deepEqual(result.clipped, [], `${label}: clipped components`)
   assert.deepEqual(result.lowContrast, [], `${label}: text contrast below 4.5:1`)
   return result
@@ -150,7 +157,7 @@ async function run({ lang, width, role, theme }) {
   assert.equal(await page.locator('.pl-detail__title').innerText(), 'English place trail')
   assert.ok((await page.locator('.pl-attributes').innerText()).includes('3.5'))
   assert.equal(await page.locator('.pl-hero img').count(), 1)
-  await layout(page, `${tag}/trail-deep-link`)
+  const detailLayout = await layout(page, `${tag}/trail-deep-link`)
   await page.screenshot({ path: path.join(out, `${tag}-detail.png`), fullPage: true })
   await page.goto(`${base}/places/missing`, { waitUntil: 'networkidle' })
   await page.getByText(T.notFound, { exact: true }).waitFor()
@@ -226,7 +233,7 @@ async function run({ lang, width, role, theme }) {
   assert.equal(await page.locator('.pl-section').count(), 0)
   assert.equal(await page.locator('[role="dialog"]').count(), 0)
   assert.deepEqual(errors, [], `${tag}: page / console errors`)
-  reports.push({ tag, indexColumns: indexLayout.columns, pageErrors: errors.length, consoleErrors: errors.length, status: 'PASS' })
+  reports.push({ tag, heroWidth: detailLayout.heroWidth, detailWidth: detailLayout.detailWidth, indexColumns: indexLayout.columns, pageErrors: errors.length, consoleErrors: errors.length, status: 'PASS' })
   await context.close()
 }
 
