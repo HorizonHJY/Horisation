@@ -26,6 +26,9 @@ from flask import Blueprint, Flask, jsonify, request, session
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from Backend.Controller import moderation_db
+from Backend.Service.visibility import exclude_for
+from Backend.Service.content_filter import check as content_blocked
 from Backend.Controller import market_db as db
 
 
@@ -71,7 +74,7 @@ class FakeSocket:
     def notify_contact_resolved(self, req_id, responder, requester, action):
         self.resolved.append((req_id, responder, requester, action))
 
-    def _push_if_offline(self, to_user, payload):
+    def _push_if_offline(self, to_user, payload, *, sender=None):
         self.pushes.append((to_user, payload))
 
 
@@ -80,6 +83,10 @@ class ContactCardsTest(unittest.TestCase):
         self.engine = create_engine('sqlite:///:memory:')
         db.Base.metadata.create_all(self.engine)
         self.sessions = sessionmaker(bind=self.engine)
+        moderation_db.Base.metadata.create_all(self.engine)
+        moderation_patcher = patch.object(moderation_db, 'Session', self.sessions)
+        moderation_patcher.start()
+        self.addCleanup(moderation_patcher.stop)
         self.patcher = patch.object(db, 'Session', self.sessions)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
@@ -102,6 +109,7 @@ class ContactCardsTest(unittest.TestCase):
         )
         scope = dict(__name__='Backend.Controller.contact_cards_test_routes', __package__='Backend.Controller',
                      wraps=wraps, session=session, request=request, jsonify=jsonify,
+                     exclude_for=exclude_for, content_blocked=content_blocked,
                      user_manager=manager, market_db=db,
                      friends_bp=Blueprint('test_friends', __name__, url_prefix='/api/friends'))
         _lift('auth_controller.py', ['login_required'], scope)
@@ -338,7 +346,8 @@ class ContactCardsTest(unittest.TestCase):
         emitted = []
         fake_sio = SimpleNamespace(emit=lambda event, payload: emitted.append((event, payload)))
         scope = dict(__name__='Backend.Controller.contact_cards_test_socket',
-                     request=SimpleNamespace(sid='sid-1'),
+                     request=SimpleNamespace(sid='sid-1'), session={'session_token': 'friend'},
+                     user_manager=SimpleNamespace(validate_session=lambda token: db.db_get_user(token)),
                      online_registry=SimpleNamespace(username_for_sid=lambda sid: 'friend', is_online=lambda u: True),
                      market_db=db, socketio=SimpleNamespace(emit=lambda *a, **k: emitted.append(('room', a))),
                      _schedule_push=lambda *a: None)

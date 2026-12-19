@@ -199,7 +199,7 @@ def add_member(gid):
             def _push():
                 try:
                     from .push_controller import notify_push
-                    notify_push(username, payload)
+                    notify_push(username, payload, sender=me)
                 except Exception:
                     logger.warning('Group push delivery failed', exc_info=True)
 
@@ -239,7 +239,10 @@ def get_messages(gid):
     _, err = _require_member(gid, me)
     if err:
         return err
-    msgs = market_db.get_group_messages(gid, after=request.args.get('after'))
+    from Backend.Service.visibility import exclude_for
+    excluded = exclude_for(me)
+    msgs = [m for m in market_db.get_group_messages(gid, after=request.args.get('after'))
+            if excluded.allows('group_message', m['id'], m['sender'])]
     users = user_manager._load_users()
     for m in msgs:
         _, u = user_manager._find_user(users, m['sender'])
@@ -263,6 +266,9 @@ def send_message(gid):
         return jsonify({'ok': False, 'error': 'content required'}), 400
     if len(content) > 1000:
         return jsonify({'ok': False, 'error': 'content too long (max 1000)'}), 400
+    from Backend.Service.content_filter import check
+    if check(content):
+        return jsonify({'ok': False, 'error': 'Content is not allowed.', 'code': 'CONTENT_BLOCKED'}), 422
     m = market_db.post_group_message(gid, me, content)
     return jsonify({'ok': True, 'message': m}), 201
 

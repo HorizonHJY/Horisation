@@ -33,6 +33,7 @@ def _run_once() -> None:
     try:
         from Backend.Controller import market_db, online_registry
         from Backend.Controller.friends_socket import _schedule_push
+        from Backend.Controller.moderation_db import blocked_pairs
 
         now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
         due = market_db.get_pending_meetup_reminders(now_utc)
@@ -41,6 +42,8 @@ def _run_once() -> None:
             # missed push for one side but never a duplicate push on restart.
             market_db.mark_meetup_notified(m['id'], now_utc)
 
+            if m['buyer'] in blocked_pairs(m['seller']):
+                continue
             listing = market_db.get_listing(m['listing_id']) or {}
             title   = listing.get('title', 'Meetup')
             at_str  = m['at']
@@ -74,7 +77,7 @@ def _run_once() -> None:
                         'title': f'Meetup in ~15 min · {title}',
                         'url':   f'/friends?with={other}',
                     }
-                    _schedule_push(recipient, push_payload)
+                    _schedule_push(recipient, push_payload, sender=other)
 
     except Exception as e:
         log.warning('meetup_worker error: %s', e)

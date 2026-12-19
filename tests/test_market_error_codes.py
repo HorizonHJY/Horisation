@@ -27,6 +27,9 @@ from flask import Blueprint, Flask, jsonify, request, session
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from Backend.Controller import moderation_db
+from Backend.Service.visibility import exclude_for
+from Backend.Service.content_filter import check as content_blocked
 from Backend.Controller import market_db as db
 
 
@@ -107,6 +110,10 @@ class _RouteCase(unittest.TestCase):
         self.engine = create_engine('sqlite:///:memory:')
         db.Base.metadata.create_all(self.engine)
         self.sessions = sessionmaker(bind=self.engine)
+        moderation_db.Base.metadata.create_all(self.engine)
+        moderation_patcher = patch.object(moderation_db, 'Session', self.sessions)
+        moderation_patcher.start()
+        self.addCleanup(moderation_patcher.stop)
         patcher = patch.object(db, 'Session', self.sessions)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -130,10 +137,12 @@ class _RouteCase(unittest.TestCase):
                                   check_permission=lambda username, perm: False)
         self.scope = dict(__name__='Backend.Controller.error_code_test_routes', __package__='Backend.Controller',
                           wraps=wraps, session=session, request=request, jsonify=jsonify,
+                     exclude_for=exclude_for, content_blocked=content_blocked,
                           user_manager=manager, market_db=db, MAX_IMAGES=3,
                           BULK_MAX_IDS=100, _BULK_ACTIONS=('pause', 'unpause', 'delete'),
                           market_bp=Blueprint('test_market', __name__, url_prefix='/api/market'))
         _lift('auth_controller.py', ['login_required', 'login_optional'], self.scope)
+        _lift('market_controller.py', ['_exclusion', '_visible'], self.scope)
         _lift('market_controller.py', ['_err', '_FieldError', '_field_err', '_validate_listing_fields',
                                        '_parse_price', '_parse_wanted_body', '_delete_one',
                                        '_pause_one', '_unpause_one', '_close_listing_offers'] + self.ROUTES, self.scope)

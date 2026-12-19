@@ -30,7 +30,7 @@ def _with_sender_identity(reqs: list) -> list:
     users = user_manager._load_users()
     for r in reqs:
         _, u = user_manager._find_user(users, r['from_user'])
-        r['from_display'] = u.get('display_name', r['from_user']) if u else r['from_user']
+        r['from_display'] = (u.get('display_name') or '').strip() if u else ''
         r['from_avatar']  = u.get('avatar_url') if u else None
     return reqs
 
@@ -44,7 +44,11 @@ def search_users():
         return jsonify({'ok': True, 'users': []})
     me      = request.current_user['username']
     results = user_manager.search_users(q)
-    filtered = [u for u in results if u['username'] != me and u.get('is_active', True)]
+    from Backend.Service.visibility import exclude_for
+    excluded = exclude_for(me)
+    hidden_users = excluded.hidden.get('user', set())
+    filtered = [u for u in results if u['username'] != me and u.get('is_active', True)
+                and u['username'] not in excluded.users and u['username'] not in hidden_users]
     return jsonify({'ok': True, 'users': [_enrich_user(u) for u in filtered]})
 
 
@@ -60,6 +64,10 @@ def send_request():
         return jsonify({'ok': False, 'error': 'to_user required'}), 400
     if to_user == me:
         return jsonify({'ok': False, 'error': 'Cannot add yourself'}), 400
+
+    from Backend.Service.visibility import exclude_for
+    if to_user in exclude_for(me).users:
+        return jsonify({'ok': False, 'error': 'Interaction unavailable.', 'code': 'BLOCKED'}), 403
 
     users = user_manager._load_users()
     key, _ = user_manager._find_user(users, to_user)
@@ -103,6 +111,12 @@ def respond_request(req_id):
     if action not in ('accept', 'reject'):
         return jsonify({'ok': False, 'error': 'action must be accept or reject'}), 400
 
+    from Backend.Service.visibility import exclude_for
+    with market_db.Session() as s:
+        row = s.query(market_db.FriendRequest).filter_by(id=req_id, to_user=me, status='pending').first()
+        if row and row.from_user in exclude_for(me).users:
+            return jsonify({'ok': False, 'error': 'Interaction unavailable.', 'code': 'BLOCKED'}), 403
+
     ok = market_db.respond_friend_request(req_id, me, accept=(action == 'accept'))
     if not ok:
         return jsonify({'ok': False, 'error': 'Request not found or not yours'}), 404
@@ -142,7 +156,9 @@ def get_conversations():
     other person's identity, whether they are a friend, the last line and the
     unread count. Non-friends included — that is the point of the list."""
     me      = request.current_user['username']
-    convos  = market_db.get_conversations(me)
+    from Backend.Service.visibility import exclude_for
+    blocked = exclude_for(me).users
+    convos = market_db.get_conversations(me, hidden=exclude_for(me).hidden.get('private_message', set()))
     friends = set(market_db.get_friends(me))
     users   = user_manager._load_users()
     result  = []
@@ -150,7 +166,8 @@ def get_conversations():
         _, u = user_manager._find_user(users, c['username'])
         if not u:
             continue                      # a deleted account's room: nothing to open
-        result.append({**_enrich_user(u), **c, 'is_friend': c['username'] in friends})
+        result.append({**_enrich_user(u), **c, 'is_friend': c['username'] in friends,
+                       'blocked': c['username'] in blocked})
     return jsonify({'ok': True, 'conversations': result})
 
 
@@ -167,6 +184,9 @@ def unfriend(username):
 @login_required
 def get_contact(username):
     me = request.current_user['username']
+    from Backend.Service.visibility import exclude_for
+    if username in exclude_for(me).users:
+        return jsonify({'ok': False, 'error': 'Interaction unavailable.', 'code': 'BLOCKED'}), 403
     if not market_db.are_friends(me, username):
         return jsonify({'ok': False, 'error': 'Not friends'}), 403
     u = market_db.db_get_user(username)
@@ -195,6 +215,9 @@ def request_contact(username):
     the answer folds back into the same card on both sides.
     """
     me = request.current_user['username']
+    from Backend.Service.visibility import exclude_for
+    if username in exclude_for(me).users:
+        return jsonify({'ok': False, 'error': 'Interaction unavailable.', 'code': 'BLOCKED'}), 403
     if username == me:
         return jsonify({'ok': False, 'error': 'That is you'}), 400
     if not market_db.are_friends(me, username):
@@ -238,6 +261,9 @@ def share_contact(username):
     explicit Accept, which reveals everything the profile has.
     """
     me = request.current_user['username']
+    from Backend.Service.visibility import exclude_for
+    if username in exclude_for(me).users:
+        return jsonify({'ok': False, 'error': 'Interaction unavailable.', 'code': 'BLOCKED'}), 403
     if username == me:
         return jsonify({'ok': False, 'error': 'That is you'}), 400
     if not market_db.db_get_user(username):
@@ -267,15 +293,16 @@ def share_contact(username):
                else 'Add your phone or WeChat in Profile first.'
         return jsonify({'ok': False, 'error': hint, 'code': 'NO_CONTACT'}), 400
     payload['scope'] = scope
+    payload['owner_name'] = (request.current_user.get('display_name') or '').strip()
 
     from .friends_socket import send_system_card, _push_if_offline
     msg = send_system_card(me, username, 'contact', payload)
     _push_if_offline(username, {
-        'title': f"{payload['owner_name']} · Arch Bay",
+        'title': f"{payload['owner_name'] or 'Someone'} · Arch Bay",
         'body':  'shared their contact',
         'url':   f'/friends?with={me}',
         'tag':   f'chat-{me}-{username}',
-    })
+    }, sender=me)
     return jsonify({'ok': True, 'card': msg}), 201
 
 
@@ -343,7 +370,7 @@ def get_contact_shared():
     users = user_manager._load_users()
     for r in reqs:
         _, u = user_manager._find_user(users, r['from_user'])
-        r['from_display'] = u.get('display_name', r['from_user']) if u else r['from_user']
+        r['from_display'] = (u.get('display_name') or '').strip() if u else ''
         r['from_avatar']  = u.get('avatar_url') if u else None
     return jsonify({'ok': True, 'requests': reqs})
 
@@ -353,6 +380,13 @@ def get_contact_shared():
 def respond_contact(req_id):
     me     = request.current_user['username']
     action = (request.get_json() or {}).get('action')
+    if action not in ('approve', 'decline', 'revoke'):
+        return jsonify({'ok': False, 'error': 'action must be approve, decline, or revoke'}), 400
+    from Backend.Service.visibility import exclude_for
+    with market_db.Session() as s:
+        row = s.query(market_db.ContactRequest).filter_by(id=req_id, to_user=me).first()
+        if row and row.from_user in exclude_for(me).users:
+            return jsonify({'ok': False, 'error': 'Interaction unavailable.', 'code': 'BLOCKED'}), 403
     if action == 'revoke':
         try:
             ok = market_db.revoke_contact_access(req_id, me)
@@ -361,8 +395,6 @@ def respond_contact(req_id):
         if not ok:
             return jsonify({'ok': False, 'error': 'Request not found or not yours'}), 404
         return jsonify({'ok': True})
-    if action not in ('approve', 'decline'):
-        return jsonify({'ok': False, 'error': 'action must be approve, decline, or revoke'}), 400
     requester = market_db.respond_contact_request(req_id, me, accept=(action == 'approve'))
     if not requester:
         return jsonify({'ok': False, 'error': 'Request not found or not yours'}), 404
@@ -379,20 +411,21 @@ def respond_contact(req_id):
     # below, and a string there must never be mistaken for a chat row.
     if action == 'approve':
         card = market_db.build_contact_card(me, request_id=req_id)
+        card['owner_name'] = (request.current_user.get('display_name') or '').strip()
         resp['card'] = send_system_card(me, requester, 'contact', card)
         _push_if_offline(requester, {
-            'title': f"{card['owner_name']} · Arch Bay",
+            'title': f"{card['owner_name'] or 'Someone'} · Arch Bay",
             'body':  'shared their contact with you',
             'url':   f'/friends?with={me}',
             'tag':   f'chat-{me}-{requester}',
-        })
+        }, sender=me)
     else:
         responder = market_db.db_get_user(me) or {}
         resp['card'] = send_system_card(me, requester, 'contact_request_update', {
             'request_id':     req_id,
             'status':         'declined',
             'responder':      me,
-            'responder_name': responder.get('display_name') or me,
+            'responder_name': (responder.get('display_name') or '').strip(),
             'requester':      requester,
         })
     # Share gets through but both sides have nothing to reveal: tell the caller
@@ -425,8 +458,11 @@ def get_history(username):
     except (TypeError, ValueError):
         limit = 50
     before = request.args.get('before') or None
-    page = market_db.get_chat_history(me, username, limit=limit, before_id=before)
-    return jsonify({'ok': True, **page})
+    from Backend.Service.visibility import exclude_for
+    exclusion = exclude_for(me)
+    page = market_db.get_chat_history(me, username, limit=limit, before_id=before,
+                                     hidden=exclusion.hidden.get('private_message', set()))
+    return jsonify({'ok': True, **page, 'blocked': username in exclusion.users})
 
 
 # ── Chat image upload ─────────────────────────────────────────────────────────

@@ -119,6 +119,11 @@ def login():
             return jsonify({'ok': False, 'code': 'INVALID_CREDENTIALS',
                             'error': 'Invalid username or password'}), 401
 
+        from .market_db import db_get_user
+        if user_manager.is_suspended(db_get_user(username)):
+            return jsonify({'ok': False, 'code': 'SUSPENDED',
+                            'error': 'Account suspended'}), 403
+
         # 创建会话
         session_token = user_manager.create_session(username)
         session.permanent = True
@@ -615,6 +620,11 @@ def get_user_public(username):
     u = db_get_user(username)
     if not u:
         return jsonify({'ok': False, 'error': 'User not found'}), 404
+    from Backend.Service.visibility import exclude_for
+    viewer = request.current_user
+    exclusions = exclude_for(viewer['username'] if viewer else None)
+    if username in exclusions.hidden.get('user', set()):
+        return jsonify({'ok': False, 'error': 'User not found'}), 404
     out = {
         'username':     u['username'],
         'display_name': u['display_name'],
@@ -653,9 +663,21 @@ def get_user_reviews(username):
     visible reviews to render the header. Writing still goes through
     /api/market/deals/<id>/review and that stays login-gated."""
     from Backend.Controller import market_db, xp_db
-    if not market_db.db_get_user(username):
+    from Backend.Service.visibility import exclude_for
+    viewer = request.current_user
+    exclusions = exclude_for(viewer['username'] if viewer else None)
+    hidden_users = exclusions.hidden.get('user', set())
+    if (username in exclusions.users or username in hidden_users
+            or not market_db.db_get_user(username)):
         return jsonify({'ok': False, 'error': 'User not found'}), 404
     data = market_db.get_reviews_for_user(username)
+    data['reviews'] = [rev for rev in data['reviews']
+                       if rev['from_user'] not in exclusions.users
+                       and rev['from_user'] not in hidden_users
+                       and str(rev['id']) not in exclusions.hidden.get('review', set())]
+    ratings = [rev['rating'] for rev in data['reviews'] if not rev.get('hidden')]
+    data['count'] = len(ratings)
+    data['avg'] = round(sum(ratings) / len(ratings), 2) if ratings else None
     # Lazy settlement: pay XP for any review that became visible since last
     # submit (e.g. the blind window expired). award_review_xp is idempotent.
     for rev in data['reviews']:
@@ -669,15 +691,20 @@ def get_user_reviews(username):
 def get_user_wall(username):
     """Profile wall feed, newest first, paginated."""
     from Backend.Controller import market_db
-    if not market_db.db_get_user(username):
+    from Backend.Service.visibility import exclude_for
+    viewer = request.current_user
+    exclusions = exclude_for(viewer['username'] if viewer else None)
+    hidden_users = exclusions.hidden.get('user', set())
+    if (username in exclusions.users or username in hidden_users
+            or not market_db.db_get_user(username)):
         return jsonify({'ok': False, 'error': 'User not found'}), 404
     try:
         limit  = int(request.args.get('limit', 20))
         offset = int(request.args.get('offset', 0))
     except (TypeError, ValueError):
         limit, offset = 20, 0
-    return jsonify({'ok': True,
-                    'posts': market_db.list_wall_posts(username, limit=limit, offset=offset)})
+    posts = market_db.list_wall_posts(username, limit=limit, offset=offset, exclusion=exclusions)
+    return jsonify({'ok': True, 'posts': posts})
 
 
 @auth_bp.route('/users/<username>/wall', methods=['POST'])
@@ -687,7 +714,11 @@ def post_user_wall(username):
     reject >2 URLs; max 200 chars.
     """
     from Backend.Controller import market_db
+    from Backend.Service.visibility import exclude_for
+    from Backend.Service.content_filter import check
     me = request.current_user['username']
+    if username in exclude_for(me).users:
+        return jsonify({'ok': False, 'error': 'User blocked', 'code': 'BLOCKED'}), 403
     if me == username:
         return jsonify({'ok': False, 'error': "不能在自己的留言墙留言。"}), 400
     if not market_db.db_get_user(username):
@@ -700,6 +731,8 @@ def post_user_wall(username):
         return jsonify({'ok': False, 'error': f'最多 {market_db.WALL_MAX_LEN} 个字。'}), 400
     if len(market_db._URL_RE.findall(content)) > 2:
         return jsonify({'ok': False, 'error': '不能一次贴超过两个链接。'}), 400
+    if check(content):
+        return jsonify({'ok': False, 'error': 'Content blocked', 'code': 'CONTENT_BLOCKED'}), 422
     if market_db.count_wall_posts_today(me) >= market_db.WALL_DAILY_LIMIT:
         return jsonify({'ok': False, 'error': '今天留言次数已用完。'}), 429
     post = market_db.create_wall_post(username, me, content)

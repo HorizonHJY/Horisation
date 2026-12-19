@@ -7,6 +7,8 @@ from flask import Blueprint, request, jsonify
 from Backend.Controller.auth_controller import login_required, login_optional
 from Backend.Controller import market_db, xp_db, mbti_db
 from Backend.Service.zodiac import zodiac_for
+from Backend.Service.visibility import exclude_for
+from Backend.Service.content_filter import check as content_blocked
 from Backend.Controller.user_manager import user_manager
 
 # 老村民 起解锁配色 — 跳开硬编码 2，跟随 LEVELS 表在 xp_db 里的定义。
@@ -46,7 +48,8 @@ def _enrich(messages, liked_set, author_map, badge_map=None):
 @login_optional
 def get_messages():
     page   = max(1, int(request.args.get('page', 1)))
-    result = market_db.get_messages(page=page, per_page=5)
+    viewer = request.current_user['username'] if request.current_user else None
+    result = market_db.get_messages(page=page, per_page=5, exclusion=exclude_for(viewer))
     me         = request.current_user['username'] if request.current_user else None
     author_map = _build_author_map()
 
@@ -78,11 +81,18 @@ def post_message():
     content = data.get('content', '').strip()
     if not content:
         return jsonify({'ok': False, 'error': 'Message cannot be empty.'}), 400
+    if content_blocked(content):
+        return jsonify(ok=False, code='CONTENT_BLOCKED', error='Content is not allowed.'), 422
     if len(content) > 500:
         return jsonify({'ok': False, 'error': 'Message too long (max 500 characters).'}), 400
 
     reply_to_id = data.get('reply_to_id') or None
     user        = request.current_user
+    if reply_to_id:
+        with market_db.Session() as db:
+            parent = db.get(market_db.Message, reply_to_id)
+            if parent and not exclude_for(user['username']).allows('message', parent.id, parent.username):
+                return jsonify(ok=False, code='BLOCKED', error='Interaction is not allowed.'), 403
 
     # Only Lv2+ keeps a non-default color_key. Lower levels or an unknown key
     # fall back to 'default' silently — never a 400.
@@ -107,7 +117,8 @@ def post_message():
 @feedback_bp.route('/messages/<message_id>/replies', methods=['GET'])
 @login_optional
 def get_replies(message_id):
-    replies    = market_db.get_replies(message_id)
+    viewer = request.current_user['username'] if request.current_user else None
+    replies = market_db.get_replies(message_id, exclusion=exclude_for(viewer))
     me         = request.current_user['username'] if request.current_user else None
     author_map = _build_author_map()
     liked_set  = market_db.get_liked_ids(me, [r['id'] for r in replies]) if me else set()

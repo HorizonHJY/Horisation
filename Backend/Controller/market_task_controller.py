@@ -5,6 +5,7 @@ grocery runs, airport pickups, and other tasks with a bounty (悬赏金额).
 """
 
 from flask import Blueprint, request, jsonify
+from Backend.Service.visibility import exclude_for
 
 from Backend.Controller.auth_controller import login_required, login_optional
 from Backend.Controller.market_task_db import (
@@ -14,6 +15,12 @@ from Backend.Controller.market_task_db import (
     mark_task_in_progress, mark_task_completed,
     get_all_categories, get_task_statistics,
 )
+
+def _visible_tasks(tasks):
+    user = request.current_user
+    exclusion = exclude_for(user['username'] if user else None)
+    return [t for t in tasks if exclusion.allows('task', t['id'], t['poster_username'])]
+
 
 task_bp = Blueprint('market_tasks', __name__, url_prefix='/api/market/tasks')
 
@@ -47,14 +54,14 @@ def list_tasks():
     category = request.args.get('category', '').strip()
     search   = request.args.get('search', '').strip()
     tasks = get_all_tasks(category=category, search=search)
-    return jsonify({'ok': True, 'tasks': tasks})
+    return jsonify({'ok': True, 'tasks': _visible_tasks(tasks)})
 
 
 @task_bp.route('/<task_id>', methods=['GET'])
 @login_optional
 def get_task_route(task_id):
     task = get_task(task_id)
-    if not task:
+    if not task or not _visible_tasks([task]):
         return jsonify({'ok': False, 'error': 'Task not found.'}), 404
     return jsonify({'ok': True, 'task': task})
 
@@ -65,7 +72,7 @@ def my_tasks():
     """Tasks posted by the current user."""
     username = request.current_user['username']
     tasks = get_my_tasks(username)
-    return jsonify({'ok': True, 'tasks': tasks})
+    return jsonify({'ok': True, 'tasks': _visible_tasks(tasks)})
 
 
 @task_bp.route('/user/<username>', methods=['GET'])
@@ -73,7 +80,7 @@ def my_tasks():
 def user_tasks(username):
     """Open tasks by a specific user."""
     tasks = get_tasks_by_user(username)
-    return jsonify({'ok': True, 'tasks': tasks})
+    return jsonify({'ok': True, 'tasks': _visible_tasks(tasks)})
 
 
 # ── Create ──────────────────────────────────────────────────────────────────

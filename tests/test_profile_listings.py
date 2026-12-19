@@ -23,6 +23,9 @@ from flask import Blueprint, Flask, jsonify, request, session
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from Backend.Controller import moderation_db
+from Backend.Service.visibility import exclude_for
+from Backend.Service.content_filter import check as content_blocked
 from Backend.Controller import market_db as db
 
 
@@ -41,6 +44,10 @@ class ProfileListingsTest(unittest.TestCase):
         self.engine = create_engine('sqlite:///:memory:')
         db.Base.metadata.create_all(self.engine)
         self.sessions = sessionmaker(bind=self.engine)
+        moderation_db.Base.metadata.create_all(self.engine)
+        moderation_patcher = patch.object(moderation_db, 'Session', self.sessions)
+        moderation_patcher.start()
+        self.addCleanup(moderation_patcher.stop)
         self.patcher = patch.object(db, 'Session', self.sessions)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
@@ -61,10 +68,12 @@ class ProfileListingsTest(unittest.TestCase):
         manager = SimpleNamespace(validate_session=lambda token: db.db_get_user(token))
         scope = dict(__name__='Backend.Controller.profile_test_routes', __package__='Backend.Controller',
                      wraps=wraps, session=session, request=request, jsonify=jsonify,
+                     exclude_for=exclude_for, content_blocked=content_blocked,
                      user_manager=manager, market_db=db,
                      market_bp=Blueprint('test_market', __name__, url_prefix='/api/market'))
         _lift('auth_controller.py', ['login_optional'], scope)
         scope['_err'] = lambda code, msg, status=400: (jsonify({'ok': False, 'code': code, 'error': msg}), status)
+        _lift('market_controller.py', ['_exclusion', '_visible'], scope)
         _lift('market_controller.py', ['_redact_reserved_for', 'user_listings', 'get_listing'], scope)
         app = Flask(__name__)
         app.secret_key = 'test-only'

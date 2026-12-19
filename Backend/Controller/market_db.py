@@ -809,6 +809,7 @@ def _user_to_dict(u: User) -> dict:
         'lang':            u.lang,
         'display_name':    u.display_name or u.username,
         'is_active':       u.is_active,
+        'suspended_until': u.suspended_until,
         'avatar_url':      u.avatar_url,
         'contact_info':    u.contact_info or '',
         'contact_hidden':  bool(u.contact_hidden),
@@ -1118,20 +1119,22 @@ def _msg_dict(r: Message) -> dict:
     }
 
 
-def get_messages(page: int = 1, per_page: int = 5) -> dict:
+def get_messages(page: int = 1, per_page: int = 5, exclusion=None) -> dict:
     """Return paginated top-level messages with top-2 replies each."""
     offset = (page - 1) * per_page
     with Session() as s:
         base_q = s.query(Message).filter(Message.thread_id == None)
+        if exclusion is not None:
+            base_q = exclusion.query(base_q, 'message', Message.id, Message.username)
         total  = base_q.count()
         rows   = base_q.order_by(Message.created_at.desc()).offset(offset).limit(per_page).all()
         result = []
         for r in rows:
-            reply_count = s.query(func.count(Message.id)).filter_by(thread_id=r.id).scalar() or 0
-            top_reps    = (s.query(Message)
-                           .filter_by(thread_id=r.id)
-                           .order_by(Message.like_count.desc(), Message.created_at.asc())
-                           .limit(2).all())
+            replies = s.query(Message).filter_by(thread_id=r.id)
+            if exclusion is not None:
+                replies = exclusion.query(replies, 'message', Message.id, Message.username)
+            reply_count = replies.count()
+            top_reps = replies.order_by(Message.like_count.desc(), Message.created_at.asc()).limit(2).all()
             m = _msg_dict(r)
             m['reply_count'] = reply_count
             m['top_replies'] = []
@@ -1141,19 +1144,22 @@ def get_messages(page: int = 1, per_page: int = 5) -> dict:
                     ref = s.query(Message).filter_by(id=rep.reply_to_id).first()
                     rd['reply_to'] = {'id': ref.id, 'username': ref.username,
                                       'display_name': ref.display_name,
-                                      'content': ref.content[:200]} if ref else None
+                                      'content': ref.content[:200]} if ref and (exclusion is None or exclusion.allows('message', ref.id, ref.username)) else None
                 m['top_replies'].append(rd)
             result.append(m)
         return {'messages': result, 'total': total, 'page': page, 'per_page': per_page}
 
 
-def get_replies(thread_id: str) -> list:
+def get_replies(thread_id: str, exclusion=None) -> list:
     """Return all replies in a thread, ordered by likes desc then time asc."""
     with Session() as s:
-        rows = (s.query(Message)
-                .filter_by(thread_id=thread_id)
-                .order_by(Message.like_count.desc(), Message.created_at.asc())
-                .all())
+        query = s.query(Message).filter_by(thread_id=thread_id)
+        if exclusion is not None:
+            parent = s.get(Message, thread_id)
+            if not parent or not exclusion.allows('message', parent.id, parent.username):
+                return []
+            query = exclusion.query(query, 'message', Message.id, Message.username)
+        rows = query.order_by(Message.like_count.desc(), Message.created_at.asc()).all()
         result = []
         for r in rows:
             d = _msg_dict(r)
@@ -1161,7 +1167,7 @@ def get_replies(thread_id: str) -> list:
                 ref = s.query(Message).filter_by(id=r.reply_to_id).first()
                 d['reply_to'] = {'id': ref.id, 'username': ref.username,
                                  'display_name': ref.display_name,
-                                 'content': ref.content[:200]} if ref else None
+                                 'content': ref.content[:200]} if ref and (exclusion is None or exclusion.allows('message', ref.id, ref.username)) else None
             result.append(d)
         return result
 
@@ -1348,7 +1354,7 @@ def category_slug_valid(slug: str) -> bool:
 
 def get_all_listings(status: str = 'active',
                      limit: Optional[int] = None,
-                     offset: int = 0) -> list[dict]:
+                     offset: int = 0, exclusion=None) -> list[dict]:
     """Return listings newest-first, optionally paged.
 
     `limit=None` keeps the old behaviour (whole table) so legacy callers do
@@ -1358,15 +1364,20 @@ def get_all_listings(status: str = 'active',
     with Session() as s:
         q = s.query(Listing).filter_by(status=status)\
                             .order_by(Listing.created_at.desc())
+        if exclusion is not None:
+            q = exclusion.query(q, 'listing', Listing.id, Listing.seller_username)
         if limit is not None:
             q = q.offset(max(0, int(offset))).limit(int(limit))
         rows = q.all()
         return _enrich_listings(rows, s)
 
 
-def count_listings(status: str = 'active') -> int:
+def count_listings(status: str = 'active', exclusion=None) -> int:
     with Session() as s:
-        return s.query(func.count(Listing.id)).filter_by(status=status).scalar() or 0
+        query = s.query(Listing).filter_by(status=status)
+        if exclusion is not None:
+            query = exclusion.query(query, 'listing', Listing.id, Listing.seller_username)
+        return query.count()
 
 
 # ── Home rail (Today's shelf) ───────────────────────────────────────────
@@ -1391,7 +1402,7 @@ def _rail_candidates(s) -> list[Listing]:
     return [r for r in rows if r.images]
 
 
-def pick_rail_items(day: str, seed: int = 0) -> list[dict]:
+def pick_rail_items(day: str, seed: int = 0, exclusion=None) -> list[dict]:
     """Return up to three listing dicts tagged with their slot. `day` is the
     local YYYY-MM-DD string the caller computed; keeping that outside the
     model keeps the helper timezone-agnostic and easy to test.
@@ -1401,6 +1412,8 @@ def pick_rail_items(day: str, seed: int = 0) -> list[dict]:
 
     with Session() as s:
         candidates = _rail_candidates(s)
+        if exclusion is not None:
+            candidates = [r for r in candidates if exclusion.allows('listing', r.id, r.seller_username)]
         if not candidates:
             return []
 
@@ -1537,7 +1550,7 @@ def record_rail_impressions(day: str, slot_listing_ids: list[tuple[str, str]]) -
                 s.rollback()
 
 
-def count_new_listings_since(since: datetime, exclude_seller: Optional[str] = None) -> int:
+def count_new_listings_since(since: datetime, exclude_seller: Optional[str] = None, exclusion=None) -> int:
     """Active listings created strictly after `since`, optionally excluding a
     seller (the viewer themselves). Timezone-naive and timezone-aware values
     compare fine against the stored created_at column so callers can pass
@@ -1550,6 +1563,8 @@ def count_new_listings_since(since: datetime, exclude_seller: Optional[str] = No
         )
         if exclude_seller:
             q = q.filter(Listing.seller_username != exclude_seller)
+        if exclusion is not None:
+            q = exclusion.query(q, 'listing', Listing.id, Listing.seller_username)
         return q.scalar() or 0
 
 
@@ -3006,7 +3021,7 @@ def _fmt_ct(dt: datetime) -> str:
 
 
 def get_chat_history(a: str, b: str, limit: int = 50,
-                     before_id: Optional[str] = None) -> dict:
+                     before_id: Optional[str] = None, hidden=None) -> dict:
     """Return a page of messages between two users, oldest-first.
 
     The chat opens with the newest `limit` messages. Scrolling to the top
@@ -3019,6 +3034,8 @@ def get_chat_history(a: str, b: str, limit: int = 50,
     limit    = max(1, min(int(limit), 200))
     with Session() as s:
         q = s.query(PrivateChatMessage).filter_by(room_key=room_key)
+        if hidden:
+            q = q.filter(~PrivateChatMessage.id.in_(hidden))
         if before_id:
             anchor = s.query(PrivateChatMessage.created_at, PrivateChatMessage.id)\
                        .filter_by(id=before_id).first()
@@ -3260,7 +3277,7 @@ def get_unread_counts(username: str) -> dict:
         return result
 
 
-def get_conversations(username: str) -> list:
+def get_conversations(username: str, hidden=None) -> list:
     """Every DM room this user is in — friends and non-friends alike — with
     the last message and the unread count, newest first.
 
@@ -3286,21 +3303,23 @@ def get_conversations(username: str) -> list:
                 continue
             user_a, user_b = parts
             other = user_b if user_a == username else user_a
-            last = (s.query(PrivateChatMessage).filter_by(room_key=room_key)
-                     .order_by(PrivateChatMessage.created_at.desc()).first())
+            messages = s.query(PrivateChatMessage).filter_by(room_key=room_key)
+            visible = messages.filter(~PrivateChatMessage.id.in_(hidden)) if hidden else messages
+            last = visible.order_by(PrivateChatMessage.created_at.desc()).first()
+            # Keep the room even when moderation hid its only message.
+            hidden_room = last is None
+            if hidden_room:
+                last = messages.order_by(PrivateChatMessage.created_at.desc()).first()
             if last is None:
                 continue
             read_row  = s.query(ChatRead).filter_by(username=username, room_key=room_key).first()
             last_read = read_row.read_at if read_row else datetime(1970, 1, 1)
-            unread = s.query(func.count(PrivateChatMessage.id)).filter(
-                PrivateChatMessage.room_key == room_key,
-                PrivateChatMessage.sender   == other,
-                PrivateChatMessage.created_at > last_read,
-            ).scalar() or 0
+            unread = visible.filter(PrivateChatMessage.sender == other,
+                                    PrivateChatMessage.created_at > last_read).count()
             out.append({
                 'username':     other,
                 'last_sender':  last.sender,
-                'last_content': last.content,
+                'last_content': '' if hidden_room else last.content,
                 'last_at':      _fmt_ct(last.created_at),
                 # Rows written before the tz-aware default are naive UTC; make them comparable.
                 '_sort':        last.created_at if last.created_at.tzinfo else last.created_at.replace(tzinfo=timezone.utc),
@@ -4267,12 +4286,13 @@ def create_wall_post(profile_user: str, author: str, content: str) -> dict:
         return _wall_post_to_dict(p, author_user)
 
 
-def list_wall_posts(profile_user: str, limit: int = 20, offset: int = 0) -> list[dict]:
+def list_wall_posts(profile_user: str, limit: int = 20, offset: int = 0, exclusion=None) -> list[dict]:
     with Session() as s:
-        rows = (s.query(ProfileWallPost)
-                 .filter_by(profile_user=profile_user, deleted=False)
-                 .order_by(ProfileWallPost.created_at.desc())
-                 .offset(max(0, offset)).limit(max(1, min(limit, 100))).all())
+        query = s.query(ProfileWallPost).filter_by(profile_user=profile_user, deleted=False)
+        if exclusion is not None:
+            query = exclusion.query(query, 'wall_post', ProfileWallPost.id, ProfileWallPost.author)
+        rows = (query.order_by(ProfileWallPost.created_at.desc())
+                .offset(max(0, offset)).limit(max(1, min(limit, 100))).all())
         authors = {u.username: u for u in s.query(User)
                    .filter(User.username.in_({r.author for r in rows})).all()}
         return [_wall_post_to_dict(r, authors.get(r.author)) for r in rows]
