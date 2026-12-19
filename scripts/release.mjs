@@ -65,6 +65,18 @@ function headSha() {
   }
 }
 
+// The review gate: a release bump must be traceable to a review record that
+// survives outside /tmp. The merge (HEAD) commit carries either
+// `Reviewed-by: <reviewer> — <verdict>` or `Unreviewed: <author model>`.
+function hasReviewTrailer() {
+  try {
+    const body = execSync('git log -1 --format=%B', { cwd: ROOT }).toString()
+    return /^(Reviewed-by|Unreviewed):\s*\S/m.test(body)
+  } catch {
+    return false
+  }
+}
+
 function nowUtc() {
   return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
 }
@@ -76,6 +88,14 @@ const next    = bumpPatch(current.version)
 if (args.dryRun) {
   console.log(next)
   process.exit(0)
+}
+
+if (!hasReviewTrailer()) {
+  console.error('release.json was NOT bumped: the HEAD commit message has no review trailer.')
+  console.error('Add one line to the HEAD commit message, then rerun:')
+  console.error('  Reviewed-by: <reviewer> — <verdict>')
+  console.error('  Unreviewed: <author model>')
+  process.exit(1)
 }
 
 const nextRow = {
