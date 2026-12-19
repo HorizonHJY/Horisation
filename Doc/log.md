@@ -1,3 +1,15 @@
+## 2026-12-19 — Birthdays / 生日（Release N+2，本地实现，未发布）
+
+- **范围**：按批准备忘录 C 工作流 / §3.3 新增私有 `birthdays` 表（14 列）和 `ix_birthdays_owner`、登录后 owner-only CRUD、逐条／全量 `.ics`；跨用户 ID 一律 404。不读取或改变 Profile 的 `user.birthday`。独立 `lunar.py` 与 `ics.py`，不迁移现有 meetup 导出、不加依赖。
+- **日期规则**：出生日期严格按选定历法校验；年份已知时补齐另一历，未知时另一历保留 NULL。周年读时按 America/Chicago today 重算，正月／闰月、三十→廿九、公历 2-29→2-28、农历年边界与年龄均有回归。农历下一次和两套标签描述同一天，单条读取最多四次历法转换。
+- **API 补充／计划偏差**：增加纯元数据 `GET /api/birthdays/lunar-year/<year>`，供表单只展示该年的真实闰月；`lunar_year` 是明确表示输入历法的 API-only 年字段，不增加 DB 列，存储 `solar_year` 始终为实际公历出生年。仍兼容农历模式以 `solar_year` 输入出生农历年。农历 UID 使用 `birthday-<id>-<公历年>-lunar<农历年>@horizonyhj.com`：如腊月初一的 2027-01-08 和 2027-12-28 同处一个公历年，原计划只拼公历年会碰撞；附农历年保证唯一且跨年重导入稳定，已覆盖回归。
+- **日历**：公历一个 YEARLY 全天事件，2-29 固定导出2-28并说明；农历未来十个农历年各一事件，不用 RRULE。每条两次本地提醒（前日09:00、当日09:00），UTF-8、CRLF、75字节字符边界折行及反斜杠／逗号／分号／换行转义；私有下载响应 no-store。
+- **前端**：`/hormemo/birthdays` PrivateRoute 与备忘录 rail／手机芯片；独立 BirthdayPane、公农历主次日期、四段分组、倒计时／年龄、创建／编辑 Modal、好友关联、备注、ConfirmDialog、逐条／全量下载，中英字典与表单校验。
+- **后端验证**：`/opt/homebrew/bin/python3.11 -m pytest tests -q -p no:cacheprovider`：**768 passed +155 subtests**（新增70项）；包含跨用户 GET/PUT/DELETE/ICS 404、全部端点401、严格出生日期／回退周年、Chicago午夜、十年展开、UID碰撞及重导入稳定性。测试仅临时SQLite；完整套件先按CI初始化 worktree 的空库。
+- **前端验证**：将生日分组测试纳入 `package.json` 显式清单后，`npm test` **157/157**（含分组3项），i18n shadow clean；`npm run build` 通过（仅既有 >500kB chunk 提示）。完整 Chromium 生日 **8/8**（390/1440 × en/zh × light/dark）：非空 root、两历主次标签／闰字／分节、创建编辑删除确认、历法切换保值、真实闰月查询及竞态保护、错误保值／重试、焦点返回、下载链接、路由切换／直达、空态；无横向溢出／文字裁切、最低文字对比 **4.84:1**、零非预期 pageerror/console error。既有 Memo `STRICT=1` 回归通过。生日16张截图、report.json及验证日志保存在 `Doc/fix-shots/20261219-birthdays/`；Memo截图在 `/tmp/hz-birthday-memo-regression/`。全部验证使用本地终端和完整 Chromium，不依赖本轮缺失的 MCP 工具。
+- **数据库证据**：`Doc/fix-shots/20261219-birthdays/db-audit.json` 是合成库 `/tmp/hz-birthdays-audit.sqlite` 的只读审计，quick_check ok、无重复索引，owner列表查询使用 `ix_birthdays_owner`。不是线上数据库快照；database-reviewer 结论由父会话补齐。
+- **评审／交付边界**：作者 Codex，**unreviewed**。启动 Fable 5.1 专用可见 code-reviewer 被子会话工具策略拒绝（只允许 spawn implementer），没有独立 verdict。按门禁停在 `feat/birthdays` 本地分支提交；父会话需完成 Fable代码评审／DB-reviewer 后才可合并发布。未 bump `release.json`、未 push、未部署；iPhone Safari 导入公历／农历与两条提醒待真机验收，不声称已完成。
+
 ## 2026-12-19 — Places / 好去处（Release N+1，本地实现，未发布）
 
 - **范围**：按批准备忘录 B1–B13 / §3.2 新增 `places` 表、分类／菜系枚举、登录只读 API、精确 Horizon-role 写权限；未发布条目仅 Horizon 可见。单张 JPG/PNG ≤5 MiB 封面沿用 Groups 的「先存新 key，再清旧对象；DB 失败删新对象」模式，删条目清封面。

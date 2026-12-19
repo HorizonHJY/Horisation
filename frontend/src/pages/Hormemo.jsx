@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { api } from '../api'
+import { useLocation, useNavigate } from 'react-router-dom'
+import BirthdayPane from '../components/BirthdayPane'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import HandLoader from '../components/HandLoader'
 import Modal, { ConfirmDialog } from '../components/Modal'
@@ -166,11 +168,14 @@ function NameModal({ title, initial = '', busy = false, onSave, onClose }) {
 
 export default function Hormemo() {
   const { t, fmt } = useI18n()
-  usePageTitle('nav.memo')
+  const location = useLocation()
+  const navigate = useNavigate()
+  const birthdayRoute = location.pathname === '/hormemo/birthdays'
+  usePageTitle(birthdayRoute ? 'birthday.title' : 'nav.memo')
   const [memos, setMemos]     = useState([])
   const [lists, setLists]     = useState([])
   // view: one of SMART_VIEWS keys, or null when a project/list is selected
-  const [view, setView]       = useState('inbox')
+  const [view, setView]       = useState(birthdayRoute ? 'birthdays' : 'inbox')
   const [listId, setListId]   = useState(null)   // null = not filtering by list
   const [typeFilter, setTypeFilter] = useState('')
   const [loading, setLoading] = useState(true)
@@ -195,6 +200,7 @@ export default function Hormemo() {
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
   const loadMemos = async () => {
+    if (birthdayRoute || view === 'birthdays') return
     setLoading(true)
     const params = new URLSearchParams()
     if (listId !== null) params.set('list_id', listId)
@@ -206,7 +212,11 @@ export default function Hormemo() {
   }
   const loadLists = async () => { const d = await api.get('/api/memos/lists'); if (d.ok) setLists(d.lists || []) }
 
-  useEffect(() => { loadMemos() }, [view, listId, typeFilter])
+  useEffect(() => { loadMemos() }, [view, listId, typeFilter, birthdayRoute])
+  useEffect(() => {
+    setView(v => birthdayRoute ? 'birthdays' : v === 'birthdays' ? 'inbox' : v)
+    if (birthdayRoute) setListId(null)
+  }, [birthdayRoute])
   useEffect(() => { loadLists() }, [])
 
   // Focus returns to the row's edit button once the edit row closes.
@@ -261,8 +271,15 @@ export default function Hormemo() {
     showToast(t('memo.updated')); setEditing(null); loadMemos()
   }
 
-  const selectView = (v) => { setView(v); setListId(null) }
-  const selectList = (id) => { setListId(id); setView(null) }
+  const selectView = (v) => {
+    setView(v); setListId(null)
+    if (v === 'birthdays') navigate('/hormemo/birthdays')
+    else if (birthdayRoute) navigate('/hormemo')
+  }
+  const selectList = (id) => {
+    setListId(id); setView(null)
+    if (birthdayRoute) navigate('/hormemo')
+  }
 
   const [newList, setNewList]           = useState('')
   const [creatingList, setCreatingList] = useState(false)
@@ -426,6 +443,14 @@ export default function Hormemo() {
             </div>
 
             <div className="hm-nav__group">
+              <button type="button" className={`hm-nav__item ${birthdayRoute ? 'is-active' : ''}`}
+                      aria-current={birthdayRoute ? 'page' : undefined} onClick={() => selectView('birthdays')}>
+                <i className="fas fa-birthday-cake" aria-hidden="true" />
+                <span>{t('birthday.title')}</span>
+              </button>
+            </div>
+
+            <div className="hm-nav__group">
               <div className="hm-nav__group-label">{t('memo.projects')}</div>
               {lists.map(l => (
                 <div key={l.id} className="hm-nav__row">
@@ -467,6 +492,7 @@ export default function Hormemo() {
 
         {/* ── Main pane ────────────────────────────────────────── */}
         <section className="hm-main">
+          {birthdayRoute ? <BirthdayPane /> : <>
           {/* Header + summary + type filter */}
           <header className="hm-head">
             <h1 className="hm-head__title">{heading}</h1>
@@ -540,6 +566,7 @@ export default function Hormemo() {
               </section>
             ))
           )}
+          </>}
         </section>
       </div>
 

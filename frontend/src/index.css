@@ -8224,3 +8224,44 @@ button.fr-chip:hover { filter: brightness(.96); }
 @media (prefers-reduced-motion: reduce) {
   .tarot-flip__inner { transition: none; }
 }
+
+/* Birthdays share the memo pane and its rail; calendar dates come from the API. */
+.hm-bday-pane { min-width: 0; color: var(--text-primary); }
+.hm-bday-head { flex-wrap: wrap; gap: 12px; }
+.hm-bday-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.hm-bday-muted, .hm-bday-secondary, .hm-bday-note { color: var(--text-secondary); }
+.hm-bday-import { font-size: .85rem; max-width: 65ch; margin: 0 0 20px; }
+.hm-bday-notice { padding: 8px 12px; border: 1px solid var(--border-medium); border-radius: 8px; }
+.hm-bday-list { list-style: none; margin: 0; padding: 0; }
+.hm-bday-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px 12px; padding: 16px 0; border-bottom: 1px solid var(--border-soft); align-items: start; }
+.hm-bday-avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--bg-page); border: 1px solid var(--border-medium); font-weight: 600; }
+.hm-bday-person { min-width: 0; overflow-wrap: anywhere; }
+.hm-bday-name { font: 600 1rem var(--font-body, sans-serif); margin: 0 0 5px; }
+.hm-bday-name a { color: inherit; }
+.hm-bday-primary, .hm-bday-secondary, .hm-bday-note { font-size: .88rem; line-height: 1.6; }
+.hm-bday-countdown { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; text-align: end; font-size: .9rem; }
+.hm-bday-countdown small { color: var(--text-secondary); }
+.hm-bday-row--unavailable .hm-bday-person, .hm-bday-row--unavailable .hm-bday-countdown { color: var(--text-secondary); }
+.hm-bday-actions { grid-column: 2 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+.hm-bday-actions a, .hm-bday-actions button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 10px; border: 1px solid var(--border-medium); border-radius: 8px; background: transparent; color: var(--text-primary); font: inherit; font-size: .85rem; text-decoration: none; }
+.hm-bday-actions a:hover, .hm-bday-actions button:hover { background: var(--bg-page); }
+.hm-bday-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+.hm-bday-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 16px; min-width: 0; }
+.hm-bday-field label, .hm-bday-calendars legend { font-size: .9rem; font-weight: 600; color: var(--text-primary); }
+.hm-bday-calendars { margin-bottom: 16px; }
+.hm-bday-calendars legend { float: none; width: auto; margin: 0 0 6px; }
+.hm-bday-calendars > div, .hm-bday-check { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+.hm-bday-check { margin-bottom: 16px; }
+.hm-bday-calendars label, .hm-bday-check label { display: flex; align-items: center; min-height: 48px; }
+.hm-bday-date-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hm-bday-form .form-control, .hm-bday-form .form-select { min-height: 48px; font-size: 1rem; border-color: var(--text-secondary); }
+.hm-bday-form .btn, .hm-bday-tools .btn { min-height: 48px; }
+.hm-bday-form :focus-visible, .hm-bday-pane :focus-visible { outline: 2px solid var(--text-primary); outline-offset: 3px; }
+.hm-bday-form input, .hm-bday-form select, .hm-bday-form textarea { scroll-margin-block: 24px; }
+@media (max-width: 600px) {
+  .hm-bday-tools { width: 100%; }
+  .hm-bday-row { grid-template-columns: 32px minmax(0, 1fr); gap: 8px; }
+  .hm-bday-avatar { width: 32px; height: 32px; }
+  .hm-bday-countdown { grid-column: 2; flex-direction: row; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; text-align: start; }
+  .hm-bday-actions { gap: 6px; }
+}

@@ -1,0 +1,184 @@
+{
+  "file": {
+    "path": "/tmp/hz-birthdays-audit.sqlite",
+    "size_bytes": 16384,
+    "wal_size_bytes": null,
+    "shm_size_bytes": null
+  },
+  "pragmas": {
+    "page_size": 4096,
+    "page_count": 4,
+    "freelist_count": 0,
+    "journal_mode": "delete",
+    "foreign_keys": 0,
+    "busy_timeout": 5000,
+    "user_version": 0,
+    "sqlite_version": "3.54.1"
+  },
+  "quick_check": [
+    "ok"
+  ],
+  "tables": [
+    {
+      "name": "birthdays",
+      "row_count": 4,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "owner",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "name",
+          "type": "VARCHAR(80)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "calendar",
+          "type": "VARCHAR(5)",
+          "notnull": true,
+          "default": "'solar'",
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "solar_month",
+          "type": "INTEGER",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "solar_day",
+          "type": "INTEGER",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "solar_year",
+          "type": "INTEGER",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "lunar_month",
+          "type": "INTEGER",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "lunar_day",
+          "type": "INTEGER",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 9,
+          "name": "lunar_leap",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        },
+        {
+          "cid": 10,
+          "name": "note",
+          "type": "VARCHAR(200)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 11,
+          "name": "linked_username",
+          "type": "VARCHAR(100)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 12,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 13,
+          "name": "updated_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_birthdays_owner",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "owner"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_birthdays_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    }
+  ],
+  "flags": {
+    "tables_without_primary_key": [],
+    "foreign_keys_without_index": [],
+    "large_tables_over_100k": [],
+    "empty_tables": [],
+    "duplicate_indexes": []
+  },
+  "top_tables": [
+    {
+      "name": "birthdays",
+      "row_count": 4
+    }
+  ],
+  "explain": {
+    "sql": "SELECT * FROM birthdays WHERE owner='alice'",
+    "plan": [
+      {
+        "id": 3,
+        "parent": 0,
+        "notused": 62,
+        "detail": "SEARCH birthdays USING INDEX ix_birthdays_owner (owner=?)"
+      }
+    ]
+  }
+}

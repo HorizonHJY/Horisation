@@ -553,6 +553,7 @@ export default function App() {
 
             {/* Members only: these use the real auth guard */}
             <Route path="/hormemo"           element={<PrivateRoute><Hormemo /></PrivateRoute>} />
+            <Route path="/hormemo/birthdays" element={<PrivateRoute><Hormemo /></PrivateRoute>} />
             <Route path="/profile"           element={<PrivateRoute><Profile /></PrivateRoute>} />
             <Route path="/admin"             element={<WebOnlyRoute><PrivateRoute><AdminUsers /></PrivateRoute></WebOnlyRoute>} />
             <Route path="/admin/system"      element={<WebOnlyRoute><PrivateRoute><SystemManagement /></PrivateRoute></WebOnlyRoute>} />
