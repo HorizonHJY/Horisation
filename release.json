@@ -1,8 +1,8 @@
 {
-  "version": "1.0.67",
-  "display": "1.0.67",
-  "git_sha": "89a662b",
-  "released_at": "2026-12-19T19:19:41Z",
-  "summary_zh": "农场第二阶段 PR2（只后端）：种植、收获、偷菜、榴莲七茬、化肥、好友农场、动态、每日经验、偷菜通知。",
-  "summary_en": "Farm PR2 (backend only): plant, harvest, steal, durian cycles, fertilizer, friend farms, activity log, daily XP, and steal notifications."
+  "version": "1.0.68",
+  "display": "1.0.68",
+  "git_sha": "a2c8720",
+  "released_at": "2026-12-19T19:34:18Z",
+  "summary_zh": "农场第三阶段 PR3（只后端）：原子批量售卖与金币流水、成熟提醒 worker。",
+  "summary_en": "Farm PR3 (backend only): atomic batch sell with coin ledger and the ripe-reminder worker."
 }
