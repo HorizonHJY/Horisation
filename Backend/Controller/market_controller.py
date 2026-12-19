@@ -352,6 +352,32 @@ def _chicago_today() -> str:
     return datetime.now(zoneinfo.ZoneInfo('America/Chicago')).strftime('%Y-%m-%d')
 
 
+def _filter_by_listed_range(listings, from_s, to_s):
+    """Filter naive-UTC created_at values by inclusive Chicago calendar days."""
+    from datetime import date, datetime, time, timedelta, timezone
+    from zoneinfo import ZoneInfo
+
+    if from_s is None and to_s is None:
+        return listings
+    if not from_s or not to_s:
+        raise ValueError('Both from and to dates are required (YYYY-MM-DD).')
+    try:
+        first, last = date.fromisoformat(from_s), date.fromisoformat(to_s)
+        if first.isoformat() != from_s or last.isoformat() != to_s:
+            raise ValueError
+    except ValueError:
+        raise ValueError('Dates must be valid calendar dates in YYYY-MM-DD format.') from None
+    if first > last:
+        raise ValueError('The from date must not be after the to date.')
+    chicago = ZoneInfo('America/Chicago')
+    try:
+        start = datetime.combine(first, time.min, chicago).astimezone(timezone.utc).replace(tzinfo=None)
+        end = datetime.combine(last + timedelta(days=1), time.min, chicago).astimezone(timezone.utc).replace(tzinfo=None)
+    except OverflowError:
+        raise ValueError('The date range is outside the supported calendar.') from None
+    return [listing for listing in listings if start <= datetime.fromisoformat(listing['created_at']) < end]
+
+
 @market_bp.route('/rail', methods=['GET'])
 @login_optional
 def home_rail():
@@ -855,8 +881,9 @@ def export_collection_zip():
     returned as a ZIP of `<slug>.png`, named `market-<YYYY-MM-DD>.zip`.
 
     `?lang=zh|en` picks the category wording as on the share card. 403 for
-    any other role (admin included), 400 when nothing is active. Boards show
-    photo, title and price only: no seller, views or listing dates.
+    any other role (admin included), 400 when nothing is active. Optional
+    `from`/`to` (YYYY-MM-DD) filter listing dates by inclusive Chicago days.
+    Boards show photo, title and price only: no seller, views or listing dates.
     """
     me = request.current_user
     if me.get('role') != 'horizon':
@@ -864,15 +891,21 @@ def export_collection_zip():
     lang = request.args.get('lang') or me.get('lang') or 'en'
     if lang not in ('zh', 'en'):
         lang = 'en'
+    from_s, to_s = request.args.get('from'), request.args.get('to')
     active = [l for l in market_db.get_all_listings(status='active') if l['status'] == 'active']
+    try:
+        active = _filter_by_listed_range(active, from_s, to_s)
+    except ValueError as exc:
+        return _err('INVALID_DATE_RANGE', str(exc), 400)
     if not active:
         return _err('NO_ACTIVE_LISTINGS', 'No active listings to export.', 400)
     categories = {c['slug']: c for c in market_db.get_categories(active_only=False)}
     today = _chicago_today()
+    filename_date = f'{from_s}_{to_s}' if from_s is not None else today
     boards = export_collection.export_boards(active, lang, categories, date=today)
     return Response(export_collection.build_zip(boards), mimetype='application/zip', headers={
         'Cache-Control': 'private, no-store',
-        'Content-Disposition': f'attachment; filename="market-{today}.zip"',
+        'Content-Disposition': f'attachment; filename="market-{filename_date}.zip"',
     })
 
 
