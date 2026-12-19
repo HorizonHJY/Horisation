@@ -8,3 +8,7 @@ Requested model: anthropic/claude-opus-5; read-only SQL/evidence review.
 
 No reviewer verdict was obtained. Author: Codex; unreviewed.
 Stop at local branch commit. Parent must obtain both reviews before merge/push.
+
+Parent-session reviews (before merge):
+Fable 5.1 code-reviewer: PASS WITH P2, no P1 (1043 passed + 155 subtests; farm 214).
+database-reviewer: PASS WITH P2, no P1 (no DDL; queries use indexes; transactions verified).

@@ -337,6 +337,9 @@ deferred. The same sequence is never claimed twice.
 
 Evidence: [tests, exact ORM plans and synthetic read-only audit](fix-shots/20261219-farm-pr3/verification.md).
 No frontend or live push delivery was tested; transport assertions are stubbed.
-No release bump, push or deployment. Fable 5.1 and database-reviewer attempts
-were rejected by the child-agent allowlist; author Codex, **unreviewed**.
-Parent must obtain both reviews before merge or release.
+Author Codex. Parent reviews: Fable 5.1 code review **PASS WITH P2** and
+database-reviewer **PASS WITH P2**, no P1. Recorded P2s: withered crops can
+still be selected by the ripe query after worker downtime of 48h or more;
+worker startup failure has no fallback; duplicated `_push_if_offline` logic;
+no retention purge on `farm_coin_ledger`; cross-module use of private
+`farm_db._utcnow`.

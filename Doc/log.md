@@ -349,7 +349,7 @@
 - **成熟提醒**：每进程 Socket.IO 后台任务每 60 秒检查，按 owner 整批条件认领 `notified_ready_seq` 后再发 `farm_ripe`；在线只 socket，离线追加 push；普通成熟／榴莲 next_fruit_at 与新茬 seq 均覆盖。进程内 Chicago 每日合并，跨进程／重启新茬最多每进程每日一条；崩溃可丢提醒，同茬不重发。
 - **验证**：Python 3.11 农场 **214 passed**；完整后端 **1043 passed +155 subtests**；PR3 新增 **45 项**，覆盖批量／混合价／回滚／恶意输入／流水／清理／隔离／限流／售卖竞争，成熟边界／序号幂等／整批认领竞争／日合并／在线离线／榴莲／传输失败／后台任务单次启动。
 - **数据库／证据**：无 schema 或索引变更；合成只读快照 **118,784 B／11 tables／quick_check ok**，24 条真实 ORM SELECT／UPDATE／DELETE 执行计划均使用索引、无 SCAN 或临时排序；成熟查询复用 ready_at 索引。测试、审计与评审尝试见 `Doc/fix-shots/20261219-farm-pr3/`，不是生产快照。
-- **评审／边界**：作者 Codex，**unreviewed**；Fable 5.1 code-reviewer 与 database-reviewer 启动均被子会话 allowlist 拒绝（仅允许 implementer），无独立 verdict 或 P1 修复可宣称。按门禁仅本地分支提交，父会话须补双审后合并；无前端、不 bump `release.json`、不 push／部署，未做真实 push／线上验收。
+- **评审**：作者 Codex。父会话补双审：Fable 5.1 code-reviewer **PASS WITH P2**（无 P1；自行运行 1043 passed +155 subtests、农场 214 passed），database-reviewer **PASS WITH P2**（无 P1；无 DDL，`pending_ripe` 走 `ix_farm_plots_ready`，售卖与认领均在 `BEGIN IMMEDIATE` 内条件更新）。P2 留档：① 枯萎作物在 worker 停机 ≥48 小时后仍可能被成熟查询选中（与计划 §6 一致，后续 todo）；② worker 启动失败只重置 `_started`，无回退（与 `meetup_worker` 不一致）；③ `farm_worker.py` 重复了 `_push_if_offline` 逻辑；④ `farm_coin_ledger` 无清理，按频率约 18 个月到 100k 行复审阈值；⑤ 跨模块调用私有 `farm_db._utcnow`。无前端、未做真实 push／线上验收，随本次合并发布。
 
 
 ## 2026-12-19 — Farm PR2 生长与好友互动（本地／未发布）

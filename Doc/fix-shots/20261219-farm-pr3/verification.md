@@ -67,12 +67,12 @@ Evidence deliberately uses synthetic identifiers and no machine-specific paths.
 
 ## Review gate and unchecked surfaces
 
-**Unreviewed; author Codex.** [Review attempts](review-attempts.txt): dedicated
-visible Fable 5.1 code-reviewer and read-only database-reviewer spawns were both
-rejected by the child-agent allowlist (`allowed: implementer`). No independent
-verdict or reviewer P1 fixes can be claimed. Stop at a local branch commit;
-parent must obtain both reviews before merge, push or release.
+Author Codex. The child session's own spawn attempts for reviewers were rejected
+by its allowlist; the parent session ran both reviews before merge:
+Fable 5.1 code review **PASS WITH P2** and database-reviewer **PASS WITH P2**,
+no P1. P2 notes are recorded in `Doc/log.md` and `Doc/farm.md`. See
+[review attempts](review-attempts.txt).
 
 No frontend changed: no browser build/smoke needed. Real push endpoints, production
-Redis/Socket.IO delivery and deployment were not exercised; notifications are
-verified through stubbed transport. Existing PR1/PR2 P2s remain out of scope.
+Redis/Socket.IO delivery were not exercised; notifications are verified through
+stubbed transport. Existing PR1/PR2 P2s remain out of scope.
