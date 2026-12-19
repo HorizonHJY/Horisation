@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import event, func, insert, select, update
 
 from tests.test_farm_plots import farm, client, social, ripe
 from Backend.Controller import farm_db as db, farm_controller as routes, market_db, moderation_db
@@ -121,6 +121,28 @@ def test_friends_ripe_count_privacy_and_stolen_flag(client, social):
     assert not after['stealable'] and after['stolen_by_me']
     social['now'] += timedelta(hours=48)
     assert not db.friends_overview('b')['friends'][0]['has_ripe']
+
+
+@pytest.mark.parametrize(('offset', 'ripe_count'), [(-1, 2), (0, 0), (1, 0)])
+def test_friends_overview_projects_wither_without_writes(social, offset, ripe_count):
+    ripe(social, slots=(0, 1))
+    with db.Session() as s:
+        social['now'] = s.get(db.FarmPlot, ('a', 0)).wither_at + timedelta(seconds=offset)
+        before = s.execute(select(db.FarmPlot.__table__)).all()
+    statements = []
+
+    def record_sql(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(db.engine, 'before_cursor_execute', record_sql)
+    try:
+        friend = db.friends_overview('b')['friends'][0]
+    finally:
+        event.remove(db.engine, 'before_cursor_execute', record_sql)
+    assert friend['ripe_count'] == ripe_count and friend['has_ripe'] == bool(ripe_count)
+    assert statements and all(sql.lstrip().upper().startswith('SELECT') for sql in statements)
+    with db.Session() as s:
+        assert s.execute(select(db.FarmPlot.__table__)).all() == before
 
 
 def test_stolen_socket_push_payload_merge_window_and_per_pair(client, social, monkeypatch):

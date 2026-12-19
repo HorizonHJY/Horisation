@@ -2,7 +2,7 @@
 
 ## Summary
 
-- Path: `/private/tmp/hz-farm-pr2/Doc/fix-shots/20261219-farm-pr2/synthetic-farm-pr2.db`
+- Path: `synthetic-farm-pr2.db`
 - Size: 155648 bytes
 - WAL sidecar: 0 bytes
 - SHM sidecar: 32768 bytes

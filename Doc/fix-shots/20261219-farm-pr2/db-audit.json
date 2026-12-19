@@ -1,6 +1,6 @@
 {
   "file": {
-    "path": "/private/tmp/hz-farm-pr2/Doc/fix-shots/20261219-farm-pr2/synthetic-farm-pr2.db",
+    "path": "synthetic-farm-pr2.db",
     "size_bytes": 155648,
     "wal_size_bytes": 0,
     "shm_size_bytes": 32768

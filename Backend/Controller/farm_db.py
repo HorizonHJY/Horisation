@@ -738,13 +738,12 @@ def friend_farm(viewer, owner):
 def friends_overview(viewer):
     names = set(market_db.get_friends(viewer)) - moderation_db.blocked_pairs(viewer) - {viewer}
     identities = _identities(names)
-    with _write_session() as s:
+    with Session() as s:
         now = _utcnow()
         # One indexed IN query, rather than a separate farm query per friend.
         counts = dict.fromkeys(names, 0)
         for row in s.scalars(select(FarmPlot).where(FarmPlot.owner.in_(names)).order_by(FarmPlot.owner, FarmPlot.slot)):
-            _settle(s, row, now)
-            if plot_state(row, now) == 'ripe':
+            if plot_state(row, now) == 'ripe' and not _missed_cycles(row, now):
                 counts[row.owner] += 1
         friends = [{**identities.get(name, {'username': name, 'display_name': 'Member', 'avatar_url': None}),
                     'has_ripe': count > 0, 'ripe_count': count} for name, count in counts.items()]
