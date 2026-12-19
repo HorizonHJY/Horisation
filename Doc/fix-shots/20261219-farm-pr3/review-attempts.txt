@@ -1,0 +1,10 @@
+Fable 5.1 code-reviewer: forbidden
+agentId is not allowed for sessions_spawn (allowed: implementer)
+Requested model: anthropic/claude-fable-5-1; visible dedicated review session.
+
+database-reviewer: forbidden
+agentId is not allowed for sessions_spawn (allowed: implementer)
+Requested model: anthropic/claude-opus-5; read-only SQL/evidence review.
+
+No reviewer verdict was obtained. Author: Codex; unreviewed.
+Stop at local branch commit. Parent must obtain both reviews before merge/push.

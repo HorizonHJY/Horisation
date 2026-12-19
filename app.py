@@ -187,6 +187,8 @@ else:
 # Start background workers that need socketio (after init_app)
 from Backend.Controller.meetup_worker import start_meetup_worker
 start_meetup_worker()
+from Backend.Controller.farm_worker import start_farm_worker
+start_farm_worker()
 
 # Register API blueprints
 from Backend.Controller.moderation_controller import moderation_bp
