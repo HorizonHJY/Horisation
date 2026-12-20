@@ -2,8 +2,8 @@
 
 Author: **Codex**. Branch: `feat/farm-ui`. Base: `386d6fa` (1.0.68).
 Status: initial Fable 5.1 review of `d270859` was **BLOCK** (two P1s).
-The local correction is **unreviewed**, awaiting Fable re-review in the parent
-session. No push, merge, deployment, release metadata or backend source/schema change.
+The correction commit `53760db` passed Fable 5.1 delta review **PASS WITH P2**
+(no P1). No backend source/schema change; released with the farm PR4 release.
 
 ## Results
 
@@ -94,8 +94,9 @@ The added checks first reproduced stale notices, the raw shop placeholder and
 `backgroundImage: none` on the close control
 ([placeholder red](review-placeholder-red.txt), [close-icon red](review-close-icon-red.txt),
 [tab-notice red](review-tab-notice-red.txt)); green checks now include actual
-confirmation-button contrast. This correction still needs independent Fable
-re-review; it is not shipping approval.
+confirmation-button contrast. Fable 5.1 delta review of `53760db` confirmed
+both P1 fixes and that the new assertions fail on the old code (PASS WITH P2,
+no P1).
 The existing shared Modal/ConfirmDialog was reused as required rather than
 changing global overlay behavior. No new dependency, i18n budget increase,
 AI reference/raster assets, backend behavior or release bump was needed.

@@ -343,12 +343,12 @@
 
 ### Latest Summary
 
-## 2026-12-19 — Farm PR4 评审修复（本地，待复审）
+## 2026-12-19 — Farm PR4 评审修复（已复审）
 
 - **P1 修复**：商店买地标题改用无参数 `farm.plotItem`；农场按钮所有通用状态样式排除共享 `.btn`／`.btn-close`，恢复关闭图标及暗色取消按钮可读性，不修改共享 Modal 或后端。
 - **P2 修复**：切换 tab 清除旧提示；好友成熟数量使用英语单复数（1 ripe plot）；规范后端结果更正为 **1043 passed +155 subtests**，排除根目录误收集的 4 项开发脚本测试。
 - **验证**：前端 **163 passed**，build 通过；后端 **1043 passed +155 subtests**；`/farm` 路由 **2/2**（390／1440）；农场 UI **8/8**（390／1440 × en／zh × light／dark），追加可见文本无 `{key}` 残留、关闭图标、确认弹窗按钮对比度、错误后按钮恢复、tab 提示清理和 1 ripe plot 断言；**88** 组布局检查与 **56** 张截图。
-- **评审／证据**：Fable 5.1 初审 **BLOCK** 的两个 P1 已按评审定位修正；作者 Codex，本修正 **unreviewed**，待父会话独立复审，不 push／部署，不改 `release.json`。[验证与截图](fix-shots/20261219-farm-ui/verification.md)。
+- **评审／证据**：作者 Codex；Fable 5.1 初审 **BLOCK**（两个 P1）→ 本修正提交 `53760db` → Fable 5.1 增量复审 **PASS WITH P2**，无 P1（自行重跑 npm test 163、route smoke 74/74、farm-ui-check 8/8；确认新断言在旧代码上变红）。仍开放 P2 留 PR5：访客 `stealable=false` 文案把「仓库满／当日上限」误标为保护中；禁用按钮仅靠文字变灰；无显示名后端返回字面量 `'Member'`（PR2 遗留）；`PlotCard` 重复分支与 `Farm.jsx` 超长单行。[验证与截图](fix-shots/20261219-farm-ui/verification.md)。
 
 
 ## 2026-12-19 — Farm PR4 农场页面（本地实现，未发布）
@@ -356,7 +356,7 @@
 - **结果**：新增登录后 `/farm` 与 Pet 后的导航入口，包含我的农场／好友／仓库／商店／动态；种植、收获、偷菜、施肥、解锁、买地、批量确认售卖与集市点击入口全部对接既有接口。12 作物 × 5 阶段使用单个参数化 SVG；中英双语、主题 tokens 与减少动态效果偏好均覆盖。
 - **边界**：全部经济／产量／等级与操作权限由服务端决定；倒计时归零仅显示待确认，不自行解锁收获。同步 ref 防连点、请求期间禁用操作、旧响应失效；访客不渲染产量，姓名缺省显示成员，撤销好友访问后清除缓存。不改后端、schema、`release.json`，不 push／部署。
 - **验证**：前端初次 **162 passed**；production build 通过；完整后端 **1043 passed +155 subtests**（更正为 `pytest tests` 规范范围；此前误计 scripts 下 4 项开发脚本测试）；完整路由 **74/74 passed、1 skipped**（既有 `/places/:placeId` 缺 sample）；初次农场 Chromium **8/8**（390／1440 × en／zh × light／dark；遗漏确认弹窗按钮，初审后已扩充），无意外 pageerror／console error、无溢出；含双击种植／偷菜／售卖、成熟服务端门禁、socket 刷新、满仓中文错误、无显示名和访问撤销回归。
-- **证据／评审**：[验证与截图](fix-shots/20261219-farm-ui/verification.md)。作者 Codex；父会话 Fable 5.1 初审 `d270859` 为 **BLOCK**，发现商店地块标题占位符与共享弹窗按钮样式两个 P1；后续修正见本日评审修复条目。真实 iPhone PWA、生产接口及真实通知交付不在本轮模拟测试范围。
+- **证据／评审**：[验证与截图](fix-shots/20261219-farm-ui/verification.md)。作者 Codex；父会话 Fable 5.1 初审 `d270859` 为 **BLOCK**，发现商店地块标题占位符与共享弹窗按钮样式两个 P1；修正提交 `53760db` 经 Fable 5.1 增量复审 **PASS WITH P2**，无 P1。真实 iPhone PWA、生产接口及真实通知交付不在本轮模拟测试范围。
 
 
 ## 2026-12-19 — Farm PR3 售卖与成熟提醒（1.0.68 · a2c8720 · 已上线）
