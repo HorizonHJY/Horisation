@@ -1,0 +1,42 @@
+[
+  {
+    "label": "en-390-light",
+    "verdict": "PASS",
+    "minContrast": 4.789138827391919
+  },
+  {
+    "label": "en-390-dark",
+    "verdict": "PASS",
+    "minContrast": 4.937054319929987
+  },
+  {
+    "label": "zh-390-light",
+    "verdict": "PASS",
+    "minContrast": 4.789138827391919
+  },
+  {
+    "label": "zh-390-dark",
+    "verdict": "PASS",
+    "minContrast": 4.937054319929987
+  },
+  {
+    "label": "en-1440-light",
+    "verdict": "PASS",
+    "minContrast": 4.789138827391919
+  },
+  {
+    "label": "en-1440-dark",
+    "verdict": "PASS",
+    "minContrast": 4.937054319929987
+  },
+  {
+    "label": "zh-1440-light",
+    "verdict": "PASS",
+    "minContrast": 4.789138827391919
+  },
+  {
+    "label": "zh-1440-dark",
+    "verdict": "PASS",
+    "minContrast": 4.937054319929987
+  }
+]

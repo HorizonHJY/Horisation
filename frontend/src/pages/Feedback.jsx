@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
 import ZodiacPill from '../components/ZodiacPill'
-import { useI18n, usePageTitle } from '../i18n'
+import { useI18n, usePageTitle, errText } from '../i18n'
 import { parseTs } from '../i18n/fmt'
 import { mbtiBadgeClass } from '../lib/mbti'
 
@@ -57,14 +57,16 @@ const colorStyle = (key) => ({ ['--fb-c']: `var(--fb-color-${key || 'default'})`
    color closes it too. Locked (below Lv2) the trigger explains instead of
    opening. The compose card behind it wears the chosen tint, so what you
    see while typing is what the posted card will look like. */
-function ColorPicker({ colors, value, canColor, onChange, onLocked }) {
+function ColorPicker({ colors, value, canColor, disabled, onChange, onLocked }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   const triggerRef = useRef(null)
   const current = colors.find(c => c.key === value) || colors[0]
   const currentName = colorName(t, current)
-  const lockedHint = t('board.colorLocked')
+  const lockedHint = t(disabled ? 'board.anonColorHint' : 'board.colorLocked')
+
+  useEffect(() => { if (disabled) setOpen(false) }, [disabled])
 
   useEffect(() => {
     if (!open) return
@@ -90,7 +92,8 @@ function ColorPicker({ colors, value, canColor, onChange, onLocked }) {
 
   return (
     <div className="fb-palette" ref={ref}>
-      <button type="button" ref={triggerRef}
+      <button type="button" ref={triggerRef} disabled={disabled}
+              aria-describedby={disabled ? 'board-anon-color-hint' : undefined}
               className={'fb-palette__trigger' + (canColor ? '' : ' is-locked')}
               aria-haspopup="dialog" aria-expanded={canColor ? open : undefined}
               aria-label={canColor ? t('board.cardColor', { name: currentName }) : lockedHint}
@@ -101,7 +104,7 @@ function ColorPicker({ colors, value, canColor, onChange, onLocked }) {
         <span className="fb-palette__label">{currentName}</span>
         <i className={'fas ' + (canColor ? (open ? 'fa-chevron-up' : 'fa-chevron-down') : 'fa-lock')} aria-hidden="true" />
       </button>
-      {open && (
+      {open && !disabled && (
         <div className="fb-palette__pop" role="dialog" aria-label={t('board.chooseColor')}>
           <div className="fb-palette__grid" role="radiogroup" aria-label={t('board.cardColorLabel')}>
             {colors.map(c => {
@@ -126,10 +129,11 @@ function ColorPicker({ colors, value, canColor, onChange, onLocked }) {
 }
 
 function QuoteBlock({ replyTo }) {
+  const { t } = useI18n()
   return (
-    <div className="rounded px-2 py-1 mb-2"
-      style={{ background: '#f0f4ff', borderLeft: '3px solid #6b9cdb', fontSize: '.8rem' }}>
-      <span className="fw-semibold text-primary">{replyTo.display_name}</span>
+    <div className="fb-quote rounded px-2 py-1 mb-2"
+      style={{ background: 'var(--bg-subtle)', borderLeft: '3px solid var(--border-medium)', fontSize: '.8rem' }}>
+      <span className="fw-semibold">{replyTo.is_anonymous ? t('common.anonymous') : replyTo.display_name}</span>
       <p className="mb-0 text-muted" style={{
         overflow: 'hidden', display: '-webkit-box',
         WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
@@ -154,26 +158,31 @@ function LikeBtn({ liked, count, onClick }) {
   )
 }
 
+function AnonymousAvatar({ size = 36 }) {
+  return <span className="fb-anon-avatar rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+    style={{ width: size, height: size }} aria-hidden="true"><i className="fas fa-user-secret" /></span>
+}
+
 function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply, onDelete, navigate }) {
   const { t, fmt } = useI18n()
-  const isMine = m.username === currentUser
-  const ck = m.color_key || 'default'
+  const isMine = m.is_mine ?? (m.username === currentUser)
+  const ck = m.is_anonymous ? 'default' : (m.color_key || 'default')
   return (
     <div className={'fb-msg fb-msg--' + ck} style={{ padding: isReply ? '8px 12px' : undefined, ...colorStyle(ck) }}>
       {m.reply_to && <QuoteBlock replyTo={m.reply_to} />}
 
       <div className="d-flex align-items-center gap-2 mb-1">
-        <button type="button" className="btn p-0 border-0 bg-transparent" style={{ cursor: 'pointer' }}
+        {m.is_anonymous ? <AnonymousAvatar size={isReply ? 28 : 36} /> : <button type="button" className="btn p-0 border-0 bg-transparent" style={{ cursor: 'pointer' }}
                 onClick={() => navigate('/u/' + m.username)}
                 aria-label={t('board.viewProfile', { name: m.display_name || t('common.member') })}>
           <UserAvatar displayName={m.display_name} avatarUrl={m.avatar_url} size={isReply ? 28 : 36} />
-        </button>
+        </button>}
         <div className="flex-grow-1 overflow-hidden d-flex align-items-center flex-wrap gap-1">
           <span className="fb-msg__name fw-semibold" style={{ fontSize: isReply ? '.88rem' : '1rem' }}>
-            {m.display_name || t('common.member')}
+            {m.is_anonymous ? t('common.anonymous') : (m.display_name || t('common.member'))}
           </span>
-          {m.mbti_type && <span className={`mbti-badge mbti-badge--sm ${mbtiBadgeClass(m.mbti_type)}`}>{m.mbti_type}</span>}
-          <ZodiacPill zodiac={m.zodiac} small />
+          {!m.is_anonymous && m.mbti_type && <span className={`mbti-badge mbti-badge--sm ${mbtiBadgeClass(m.mbti_type)}`}>{m.mbti_type}</span>}
+          {!m.is_anonymous && <ZodiacPill zodiac={m.zodiac} small />}
           {/* margin-left:auto right-aligns the date; it wraps before the badges do. */}
           <span className="text-muted" style={{ fontSize: '.75rem', marginLeft: 'auto', flexShrink: 0 }}>
             {timeAgo(m.created_at, fmt)}
@@ -185,13 +194,14 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
         {m.content}
       </p>
 
-      <div className="d-flex align-items-center gap-3 ms-1">
+      <div className="d-flex align-items-center flex-wrap gap-3 ms-1">
         <LikeBtn liked={m.liked_by_me} count={m.like_count} onClick={() => onLike(m.id, topLevelId)} />
-        <button type="button" className="btn btn-sm btn-link p-0 text-muted"
+        <button type="button" className="btn btn-sm btn-link p-0 text-muted text-nowrap"
           style={{ fontSize: '.82rem', textDecoration: 'none' }}
           onClick={() => onReply(m, topLevelId)}>
           <i className="fas fa-reply me-1" aria-hidden="true" />{t('board.reply')}
         </button>
+        {m.is_anonymous && isMine && <span className="fb-anon-mine small">{t('board.anonMine')}</span>}
         {(isMine || isAdmin) && (
           <button type="button" className="btn btn-sm btn-link p-0 text-danger"
             style={{ fontSize: '.82rem', textDecoration: 'none' }}
@@ -223,6 +233,8 @@ export default function Feedback() {
   const [colors, setColors]    = useState([{ key: 'default' }])
   const [canColor, setCanColor] = useState(false)
   const [colorKey, setColorKey] = useState('default')
+  const [anonymous, setAnonymous] = useState(false)
+  const [anonLeft, setAnonLeft] = useState(null)
 
   const totalPages = Math.ceil(total / PER_PAGE)
   const isAdmin = user?.role_info?.permissions?.includes('admin')
@@ -255,6 +267,7 @@ export default function Feedback() {
         setExpanded({})
         if (Array.isArray(d.colors) && d.colors.length > 0) setColors(d.colors)
         setCanColor(!!d.can_color)
+        setAnonLeft(d.anon_left ?? null)
       }
     } catch (_) { /* keep whatever is on screen */ }
   }
@@ -266,7 +279,7 @@ export default function Feedback() {
 
   // ── Reply ─────────────────────────────────────────────────────────────────────
   const startReply = (m, topLevelId) => {
-    setReplyTo({ id: m.id, display_name: m.display_name, content: m.content, topLevelId })
+    setReplyTo({ id: m.id, display_name: m.display_name, is_anonymous: m.is_anonymous, content: m.content, topLevelId })
     textareaRef.current?.focus()
   }
 
@@ -278,12 +291,15 @@ export default function Feedback() {
     const d = await api.post('/api/feedback/messages', {
       content:     content.trim(),
       reply_to_id: replyTo ? replyTo.id : null,
-      color_key:   canColor ? colorKey : 'default',
+      color_key:   !anonymous && canColor ? colorKey : 'default',
+      anonymous,
     })
     setPosting(false)
     if (d.ok) {
       setContent('')
       setColorKey('default')
+      setAnonymous(false)
+      setAnonLeft(d.anon_left ?? null)
       const capturedReply = replyTo
       setReplyTo(null)
       if (!capturedReply) {
@@ -301,7 +317,7 @@ export default function Feedback() {
         }
       }
     } else {
-      flash(d.error, 'danger')
+      flash(errText(d, t), 'danger')
     }
   }
 
@@ -434,6 +450,7 @@ export default function Feedback() {
     )
   }
 
+  const replyName = replyTo?.is_anonymous ? t('common.anonymous') : replyTo?.display_name
   const sharedProps = { currentUser: user?.username, isAdmin, navigate }
 
   return (
@@ -463,10 +480,10 @@ export default function Feedback() {
       <div className={'card fb-card fb-card--compose p-3 mb-4 shadow-sm fb-card--' + (canColor ? colorKey : 'default')}
            style={colorStyle(canColor ? colorKey : 'default')}>
         {replyTo && (
-          <div className="d-flex align-items-start gap-2 rounded px-3 py-2 mb-2"
-            style={{ background: '#f0f4ff', borderLeft: '3px solid #6b9cdb', fontSize: '.85rem' }}>
+          <div className="fb-quote d-flex align-items-start gap-2 rounded px-3 py-2 mb-2"
+            style={{ background: 'var(--bg-subtle)', borderLeft: '3px solid var(--border-medium)', fontSize: '.85rem' }}>
             <div className="flex-grow-1 overflow-hidden">
-              <span className="fw-semibold text-primary">{t('board.replyingTo', { name: replyTo.display_name })}</span>
+              <span className="fw-semibold">{t('board.replyingTo', { name: replyName })}</span>
               <p className="mb-0 text-muted text-truncate">{replyTo.content}</p>
             </div>
             <button type="button" className="btn btn-sm btn-link text-muted p-0 flex-shrink-0"
@@ -476,12 +493,25 @@ export default function Feedback() {
           </div>
         )}
         <form onSubmit={submit}>
-          <ColorPicker colors={colors} value={canColor ? colorKey : 'default'} canColor={canColor}
-                       onChange={setColorKey} onLocked={() => flash(t('board.colorLocked'), 'secondary')} />
+          <div className="d-flex align-items-center flex-wrap gap-2 mb-2">
+            <ColorPicker colors={colors} value={!anonymous && canColor ? colorKey : 'default'} canColor={canColor && !anonymous}
+                         disabled={anonymous} onChange={setColorKey} onLocked={() => flash(t('board.colorLocked'), 'secondary')} />
+            {user && <button type="button" className="fb-anon-toggle" aria-pressed={anonymous}
+              aria-describedby={anonymous ? 'board-anon-hint board-anon-color-hint' : undefined}
+              onClick={() => { setAnonymous(a => !a); setColorKey('default') }}>
+              <i className="fas fa-user-secret me-1" aria-hidden="true" />{t('board.anonToggle')}
+            </button>}
+          </div>
+          {anonymous && <div className="fb-anon-preview mb-2">
+            <div className="d-flex align-items-center gap-2 mb-1"><AnonymousAvatar /><span>{t('common.anonymous')}</span></div>
+            <p id="board-anon-hint" className="small mb-1">{t('board.anonHint')}</p>
+            <p id="board-anon-color-hint" className="small mb-1">{t('board.anonColorHint')}</p>
+          </div>}
+          {user && anonLeft !== null && anonLeft <= 1 && <p className="small mb-2" role="status">{t('board.anonLeft', { count: anonLeft })}</p>}
           <textarea ref={textareaRef}
             className="form-control border-0 mb-2" rows={3}
-            placeholder={replyTo ? t('board.replyPlaceholder', { name: replyTo.display_name }) : t('board.placeholder')}
-            aria-label={replyTo ? t('board.replyPlaceholder', { name: replyTo.display_name }) : t('board.placeholder')}
+            placeholder={replyTo ? t('board.replyPlaceholder', { name: replyName }) : t('board.placeholder')}
+            aria-label={replyTo ? t('board.replyPlaceholder', { name: replyName }) : t('board.placeholder')}
             maxLength={500} value={content}
             onChange={e => setContent(e.target.value)}
             style={{ resize: 'none', background: 'var(--bg-surface)', borderRadius: 8 }} />

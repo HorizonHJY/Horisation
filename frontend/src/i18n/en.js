@@ -904,6 +904,12 @@ const en = {
     }
   },
   "board": {
+    "anonLeft_one": "{count} anonymous post left today",
+    "anonLeft_other": "{count} anonymous posts left today",
+    "anonMine": "You (anonymous)",
+    "anonColorHint": "Anonymous posts always use grey; card colours are disabled.",
+    "anonHint": "Your name and avatar stay hidden; moderators can still act on it.",
+    "anonToggle": "Anonymous",
     "title": "Message Board",
     "total": "{n} messages",
     "colorLocked": "Reach Lv2 to unlock card colours",
@@ -1320,6 +1326,7 @@ const en = {
     }
   },
   "common": {
+    "anonymous": "Anonymous",
     "close": "Close",
     "cancel": "Cancel",
     "delete": "Delete",
@@ -2208,6 +2215,7 @@ const en = {
     }
   },
   "errors": {
+    "ANON_LIMIT_REACHED": "You can post up to {max} anonymous messages a day.",
     "CONTENT_BLOCKED": "This content is blocked.",
     "BLOCKED": "Interaction unavailable.",
     "BAD_BIRTHDAY": "Choose a valid solar birthday and name.",

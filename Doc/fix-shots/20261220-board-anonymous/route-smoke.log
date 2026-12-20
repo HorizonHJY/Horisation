@@ -1,0 +1,6 @@
+route      width  lang  landed     result  res404  detail
+---------  -----  ----  ---------  ------  ------  ------
+/feedback  390    en    /feedback  PASS    0
+/feedback  1440   en    /feedback  PASS    0
+
+2/2 passed, 0 skipped

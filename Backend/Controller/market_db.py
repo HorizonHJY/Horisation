@@ -173,6 +173,11 @@ POST_COLORS = [
 ]
 COLOR_KEYS = {c['key'] for c in POST_COLORS}
 DEFAULT_COLOR_KEY = 'default'
+ANON_DAILY_LIMIT = 3
+
+
+class AnonymousLimitReached(ValueError):
+    pass
 
 
 class Message(Base):
@@ -186,6 +191,7 @@ class Message(Base):
     thread_id    = Column(String(36), nullable=True, index=True)  # top-level message id (NULL for top-level)
     like_count   = Column(Integer, nullable=False, default=0)
     color_key    = Column(String(20), nullable=False, default=DEFAULT_COLOR_KEY)
+    is_anonymous = Column(Boolean, nullable=False, default=False, server_default='0')
     created_at   = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
 
 
@@ -482,6 +488,7 @@ def _migrate_columns():
         "ALTER TABLE messages ADD COLUMN thread_id TEXT",
         "ALTER TABLE messages ADD COLUMN like_count INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE messages ADD COLUMN color_key TEXT NOT NULL DEFAULT 'default'",
+        "ALTER TABLE messages ADD COLUMN is_anonymous INTEGER NOT NULL DEFAULT 0",
 
         "ALTER TABLE user ADD COLUMN fx_qualified INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE user ADD COLUMN bio TEXT DEFAULT ''",
@@ -1103,14 +1110,17 @@ def _listing_to_dict(listing: Listing, seller_user: 'User | None' = None) -> dic
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _msg_dict(r: Message) -> dict:
+def _msg_dict(r: Message, viewer=None) -> dict:
     key = getattr(r, 'color_key', None) or DEFAULT_COLOR_KEY
-    if key not in COLOR_KEYS:
+    anonymous = bool(r.is_anonymous)
+    if anonymous or key not in COLOR_KEYS:
         key = DEFAULT_COLOR_KEY
     return {
         'id':           r.id,
-        'username':     r.username,
-        'display_name': r.display_name,
+        'username':     None if anonymous else r.username,
+        'display_name': '' if anonymous else r.display_name,
+        'is_anonymous': anonymous,
+        'is_mine':      viewer == r.username,
         'content':      r.content,
         'created_at':   r.created_at.isoformat(),
         'like_count':   r.like_count or 0,
@@ -1121,7 +1131,7 @@ def _msg_dict(r: Message) -> dict:
     }
 
 
-def get_messages(page: int = 1, per_page: int = 5, exclusion=None) -> dict:
+def get_messages(page: int = 1, per_page: int = 5, exclusion=None, viewer=None) -> dict:
     """Return paginated top-level messages with top-2 replies each."""
     offset = (page - 1) * per_page
     with Session() as s:
@@ -1137,22 +1147,22 @@ def get_messages(page: int = 1, per_page: int = 5, exclusion=None) -> dict:
                 replies = exclusion.query(replies, 'message', Message.id, Message.username)
             reply_count = replies.count()
             top_reps = replies.order_by(Message.like_count.desc(), Message.created_at.asc()).limit(2).all()
-            m = _msg_dict(r)
+            m = _msg_dict(r, viewer)
             m['reply_count'] = reply_count
             m['top_replies'] = []
             for rep in top_reps:
-                rd = _msg_dict(rep)
+                rd = _msg_dict(rep, viewer)
                 if rep.reply_to_id and rep.reply_to_id != r.id:
                     ref = s.query(Message).filter_by(id=rep.reply_to_id).first()
-                    rd['reply_to'] = {'id': ref.id, 'username': ref.username,
-                                      'display_name': ref.display_name,
-                                      'content': ref.content[:200]} if ref and (exclusion is None or exclusion.allows('message', ref.id, ref.username)) else None
+                    if ref and (exclusion is None or exclusion.allows('message', ref.id, ref.username)):
+                        rd['reply_to'] = _msg_dict(ref, viewer)
+                        rd['reply_to']['content'] = ref.content[:200]
                 m['top_replies'].append(rd)
             result.append(m)
         return {'messages': result, 'total': total, 'page': page, 'per_page': per_page}
 
 
-def get_replies(thread_id: str, exclusion=None) -> list:
+def get_replies(thread_id: str, exclusion=None, viewer=None) -> list:
     """Return all replies in a thread, ordered by likes desc then time asc."""
     with Session() as s:
         query = s.query(Message).filter_by(thread_id=thread_id)
@@ -1164,23 +1174,41 @@ def get_replies(thread_id: str, exclusion=None) -> list:
         rows = query.order_by(Message.like_count.desc(), Message.created_at.asc()).all()
         result = []
         for r in rows:
-            d = _msg_dict(r)
+            d = _msg_dict(r, viewer)
             if r.reply_to_id and r.reply_to_id != thread_id:
                 ref = s.query(Message).filter_by(id=r.reply_to_id).first()
-                d['reply_to'] = {'id': ref.id, 'username': ref.username,
-                                 'display_name': ref.display_name,
-                                 'content': ref.content[:200]} if ref and (exclusion is None or exclusion.allows('message', ref.id, ref.username)) else None
+                if ref and (exclusion is None or exclusion.allows('message', ref.id, ref.username)):
+                    d['reply_to'] = _msg_dict(ref, viewer)
+                    d['reply_to']['content'] = ref.content[:200]
             result.append(d)
         return result
 
 
+def count_anonymous_messages_today(username, db=None):
+    """Count retained anonymous board posts/replies in the current UTC day."""
+    if db is None:
+        with Session() as db:
+            return count_anonymous_messages_today(username, db)
+    start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
+    return db.query(Message).filter(
+        Message.username == username, Message.is_anonymous.is_(True),
+        Message.created_at >= start, Message.created_at < start + timedelta(days=1),
+    ).count()
+
+
 def post_message(username: str, display_name: str, content: str,
-                 reply_to_id: str = None, color_key: str = DEFAULT_COLOR_KEY) -> dict:
+                 reply_to_id: str = None, color_key: str = DEFAULT_COLOR_KEY,
+                 anonymous: bool = False) -> dict:
     # Silently clamp an unknown key to default — a stale client never errors out
     # on a palette the server has moved on from.
-    if color_key not in COLOR_KEYS:
+    if anonymous or color_key not in COLOR_KEYS:
         color_key = DEFAULT_COLOR_KEY
     with Session() as s:
+        if anonymous:
+            # Serialize quota check + insert across workers, not just requests.
+            s.execute(text('BEGIN IMMEDIATE'))
+            if count_anonymous_messages_today(username, s) >= ANON_DAILY_LIMIT:
+                raise AnonymousLimitReached()
         thread_id = None
         if reply_to_id:
             parent = s.query(Message).filter_by(id=reply_to_id).first()
@@ -1194,10 +1222,11 @@ def post_message(username: str, display_name: str, content: str,
             reply_to_id=reply_to_id or None,
             thread_id=thread_id,
             color_key=color_key,
+            is_anonymous=anonymous,
         )
         s.add(msg)
         s.commit()
-        return _msg_dict(msg)
+        return _msg_dict(msg, username)
 
 
 def toggle_like(message_id: str, username: str):

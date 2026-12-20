@@ -336,12 +336,19 @@
 ## 0. Current Status
 
 - 线上版本：1.0.71（`24d0e29`；Deploy 与 Backend Tests success）。
-- 进行中：无（Farm PR5 已上线，农场为 horizon 封测可见）。
-- 阻塞：匿名留言的 5 个产品问题待 Horizon 回答；网站公告排在红点修复后。
-- 下一步：Farm PR6 计划（每日小目标 + 图鉴成就）；匿名留言等 5 个问题答复后开工；公告 1.0.73。
+- 进行中：匿名留言本地实现完成，review pending；农场保持 horizon 封测可见。
+- 阻塞：匿名留言代码／数据库独立审查待补齐；子会话仅可启动 implementer。
+- 下一步：父会话完成匿名留言 Fable／数据库审查后再合并发布；Farm PR6 与公告另案。
 - 更新日期：2026-12-20。
 
 ### Latest Summary
+
+## 2026-12-20 — Message Board 匿名留言（本地实现，review pending，未发布）
+
+- **范围**：仅留言板，主帖／回复均可匿名、均可被回复；所有人（含 Horizon/admin）只见匿名标签／通用头像，无显示名／用户名／头像／MBTI／星座，嵌套引用同一脱敏边界。仅 `is_mine` 标记本人、保留删除；无编辑／揭名、无等级门槛、匿名统一灰色，配色控件禁用并归默认。访客、500字、内容过滤、双向 block／隐藏与 XP 行为不变。
+- **后端／数据**：仅增 `messages.is_anonymous`（NOT NULL DEFAULT 0），旧数据保持实名；内部作者仍用于删除／审核／屏蔽。每天 UTC 最多3条保留的匿名主帖／回复，计数与插入在 `BEGIN IMMEDIATE` 中防并发超额；429 `ANON_LIMIT_REACHED` 与 `anon_left`。按计划的现存行计数，删除会释放名额，未增独立配额账本。举报创建／列表／处理响应均清空两个 owner 字段；被删除的留言目标统一 fail-closed 清空，含已删除实名留言。原始数据库下载／只读导出仍含作者。
+- **验证**：后端 **1095 passed +155 subtests**（新增27项，含并发配额／旧库幂等迁移／审核四种处理路径）；前端 **165/165**、i18n shadow clean、build通过（既有大 chunk 提示）；`/feedback` 路由390/1440 **2/2**，匿名UI **8/8**（390/1440 × en/zh × light/dark），键盘切换／发帖／回复／删除／中英无刷新切换均通过，零浏览器错误，文字／头像／引用最低对比 **4.79:1**，16张截图。只读合成库 quick_check ok，配额查询用既有 username 索引；不是线上数据库审计。[验证记录与证据](fix-shots/20261220-board-anonymous/verification.md)。
+- **评审／边界**：作者 Codex，**unreviewed**；Fable 5.1 专用可见 code-reviewer 与 database-reviewer 均被子会话工具策略拒绝（只允许 implementer），没有独立 verdict，待父会话补齐。仅本地 `feat/board-anonymous` 分支提交，不 push／merge／部署、不改 `release.json`；不做公告／个人墙，无新增依赖。复用 errText、ColorPicker、主题令牌及既有测试 harness；无删除／归档模块。未做 iPhone 真机验收。
 
 ## 2026-12-20 — Market 新商品红点跨设备同步（1.0.71 · 24d0e29 · 已上线）
 

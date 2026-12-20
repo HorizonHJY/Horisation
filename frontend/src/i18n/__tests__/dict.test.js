@@ -396,7 +396,7 @@ const FOREIGN_CODES = ['GENERIC', 'LOGIN_REQUIRED', 'INVALID_SESSION']
 
 function backendErrorCodes() {
   const codes = new Set(DYNAMIC_CODES)
-  for (const file of ['market_controller.py', 'market_db.py', 'r2_manager.py', 'poll_controller.py', 'poll_db.py', 'memos_controller.py', 'places_controller.py', 'places_db.py',
+  for (const file of ['market_controller.py', 'market_db.py', 'feedback_controller.py', 'r2_manager.py', 'poll_controller.py', 'poll_db.py', 'memos_controller.py', 'places_controller.py', 'places_db.py',
                       'birthdays_controller.py', 'birthdays_db.py', 'farm_controller.py', 'farm_db.py',
                       '../Service/recurrence.py']) {
     const src = readFileSync(resolve(BACKEND_DIR, file), 'utf8')

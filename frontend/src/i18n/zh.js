@@ -902,6 +902,11 @@ const zh = {
     }
   },
   "board": {
+    "anonLeft": "今天还可发 {count} 条匿名留言",
+    "anonMine": "你（匿名）",
+    "anonColorHint": "匿名留言统一为灰色，不能选择配色。",
+    "anonHint": "名字和头像不会显示，仍可被管理员处理。",
+    "anonToggle": "匿名",
     "title": "留言板",
     "total": "共 {n} 条留言",
     "colorLocked": "升到老村民（Lv2）解锁留言板配色",
@@ -1315,6 +1320,7 @@ const zh = {
     }
   },
   "common": {
+    "anonymous": "匿名",
     "close": "关闭",
     "cancel": "取消",
     "delete": "删除",
@@ -2182,6 +2188,7 @@ const zh = {
     }
   },
   "errors": {
+    "ANON_LIMIT_REACHED": "每天最多可发 {max} 条匿名留言。",
     "CONTENT_BLOCKED": "此内容已被屏蔽。",
     "BLOCKED": "暂时无法互动。",
     "BAD_BIRTHDAY": "请填写有效的公历生日和姓名。",
