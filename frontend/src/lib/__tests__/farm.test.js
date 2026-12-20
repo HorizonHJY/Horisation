@@ -43,3 +43,11 @@ test('every farm API error and crop name resolves in both languages', () => {
     for (const crop of 'carrot wheat soybean corn rapeseed sunflower cotton strawberry watermelon grape mango durian'.split(' ')) assert.notEqual(translate(lang, `farm.crop.${crop}`), `farm.crop.${crop}`)
   }
 })
+
+test('standalone shop plot title and ripe-friend plurals render without raw placeholders', () => {
+  assert.equal(translate('en', 'farm.plotItem'), 'Plot')
+  assert.equal(translate('zh', 'farm.plotItem'), '\u5730\u5757')
+  assert.equal(translate('en', 'farm.friendRipe', { n: 1, count: 1 }), '1 ripe plot')
+  assert.equal(translate('en', 'farm.friendRipe', { n: 2, count: 2 }), '2 ripe plots')
+  assert.equal(translate('zh', 'farm.friendRipe', { n: 1, count: 1 }), '1 \u5757\u5730\u5df2\u6210\u719f')
+})

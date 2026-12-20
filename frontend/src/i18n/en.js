@@ -3188,6 +3188,7 @@ const en = {
       "items": "Supplies"
     },
     "plot": "Plot {n}",
+    "plotItem": "Plot",
     "emptyPlot": "Ready to plant",
     "plant": "Plant",
     "harvest": "Harvest",
@@ -3223,7 +3224,8 @@ const en = {
     "sell": "Sell",
     "sellConfirm": "Sell everything in your warehouse for {n} coins at today’s prices?",
     "emptyFriends": "Your friends’ farms will appear here.",
-    "friendRipe": "{n} ripe plots",
+    "friendRipe_one": "{n} ripe plot",
+    "friendRipe_other": "{n} ripe plots",
     "friendGrowing": "Nothing ripe yet",
     "visit": "Visit",
     "backFriends": "Back to friends",

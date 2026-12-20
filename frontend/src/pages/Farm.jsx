@@ -129,7 +129,7 @@ export default function Farm() {
     <header className="farm-header"><div><p className="farm-eyebrow"><Sprout size={18} aria-hidden="true" />{t('farm.subtitle')}</p><h1>{t('nav.farm')}</h1></div>
       {me && <div className="farm-wallet"><strong>{t('farm.coins', { n: me.coins })}</strong><span>{t('farm.level', { n: me.level })}</span><span>{t('farm.capacity', { n: me.warehouse_count, cap: me.warehouse_cap })}</span></div>}
     </header>
-    <div className="farm-tabs" role="group" aria-label={t('nav.farm')}>{TABS.map(key => <button key={key} aria-pressed={key === tab} disabled={busy} onClick={() => { setTab(key); if (key !== 'friends') setVisiting(null) }}>{t(`farm.tabs.${key}`)}</button>)}</div>
+    <div className="farm-tabs" role="group" aria-label={t('nav.farm')}>{TABS.map(key => <button key={key} aria-pressed={key === tab} disabled={busy} onClick={() => { setTab(key); setNotice(''); if (key !== 'friends') setVisiting(null) }}>{t(`farm.tabs.${key}`)}</button>)}</div>
     <div className="farm-notice" role="status" aria-live="polite">{notice}</div>
     {!me ? unavailable('me') : <div className="farm-panel" aria-busy={busy}>
       {tab === 'my' && <section><div className="farm-panel-heading"><h2>{t('farm.tabs.my')}</h2><button disabled={busy} onClick={() => { void api.post('/api/farm/event', { kind: 'market_click' }); navigate('/market') }}>{t('farm.market')}</button></div>

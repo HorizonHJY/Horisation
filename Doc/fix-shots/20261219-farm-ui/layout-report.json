@@ -4,6 +4,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -12,6 +13,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -20,6 +22,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -28,14 +31,60 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
+  },
+  {
+    "label": "en-390-light-sell-confirm",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "Cancel",
+        "ratio": 17.4,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(26, 26, 26)"
+      },
+      {
+        "text": "Sell all",
+        "ratio": 4.84,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(67, 115, 179)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 4.84
+  },
+  {
+    "label": "en-390-light-sell-error",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "Cancel",
+        "ratio": 17.4,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(26, 26, 26)"
+      },
+      {
+        "text": "Sell all",
+        "ratio": 4.84,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(67, 115, 179)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 4.84
   },
   {
     "label": "en-390-light-friends",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -44,6 +93,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -52,6 +102,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -60,6 +111,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -68,6 +120,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -76,6 +129,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -84,6 +138,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -92,30 +147,78 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
-    "minContrast": 8.54
+    "minContrast": 8.21
   },
   {
     "label": "en-390-dark-warehouse",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
-    "minContrast": 8.34
+    "minContrast": 8.54
+  },
+  {
+    "label": "en-390-dark-sell-confirm",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "Cancel",
+        "ratio": 14.48,
+        "color": "rgb(15, 23, 42)",
+        "background": "rgb(226, 232, 240)"
+      },
+      {
+        "text": "Sell all",
+        "ratio": 4.84,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(67, 115, 179)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 4.84
+  },
+  {
+    "label": "en-390-dark-sell-error",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "Cancel",
+        "ratio": 14.48,
+        "color": "rgb(15, 23, 42)",
+        "background": "rgb(226, 232, 240)"
+      },
+      {
+        "text": "Sell all",
+        "ratio": 4.84,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(67, 115, 179)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 4.84
   },
   {
     "label": "en-390-dark-friends",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
-    "minContrast": 8.34
+    "minContrast": 8.21
   },
   {
     "label": "en-390-dark-visitor",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -124,6 +227,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -132,14 +236,16 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
-    "minContrast": 8.34
+    "minContrast": 8.54
   },
   {
     "label": "en-390-dark-twelve",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 7.59
   },
@@ -148,6 +254,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -156,6 +263,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -164,6 +272,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -172,14 +281,60 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
+  },
+  {
+    "label": "en-1440-light-sell-confirm",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "Cancel",
+        "ratio": 17.4,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(26, 26, 26)"
+      },
+      {
+        "text": "Sell all",
+        "ratio": 4.84,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(67, 115, 179)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 4.84
+  },
+  {
+    "label": "en-1440-light-sell-error",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "Cancel",
+        "ratio": 17.4,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(26, 26, 26)"
+      },
+      {
+        "text": "Sell all",
+        "ratio": 6.37,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(52, 96, 156)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 6.37
   },
   {
     "label": "en-1440-light-friends",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -188,6 +343,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -196,6 +352,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -204,6 +361,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -212,6 +370,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -220,6 +379,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -228,6 +388,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -236,30 +397,78 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
-    "minContrast": 8.54
+    "minContrast": 8.21
   },
   {
     "label": "en-1440-dark-warehouse",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
-    "minContrast": 8.34
+    "minContrast": 8.7
+  },
+  {
+    "label": "en-1440-dark-sell-confirm",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "Cancel",
+        "ratio": 14.48,
+        "color": "rgb(15, 23, 42)",
+        "background": "rgb(226, 232, 240)"
+      },
+      {
+        "text": "Sell all",
+        "ratio": 4.84,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(67, 115, 179)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 4.84
+  },
+  {
+    "label": "en-1440-dark-sell-error",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "Cancel",
+        "ratio": 14.48,
+        "color": "rgb(15, 23, 42)",
+        "background": "rgb(226, 232, 240)"
+      },
+      {
+        "text": "Sell all",
+        "ratio": 6.37,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(52, 96, 156)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 6.37
   },
   {
     "label": "en-1440-dark-friends",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
-    "minContrast": 8.34
+    "minContrast": 8.54
   },
   {
     "label": "en-1440-dark-visitor",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -268,6 +477,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -276,14 +486,16 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
-    "minContrast": 8.7
+    "minContrast": 8.54
   },
   {
     "label": "en-1440-dark-twelve",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 7.59
   },
@@ -292,6 +504,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -300,6 +513,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -308,6 +522,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -316,14 +531,60 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
+  },
+  {
+    "label": "zh-390-light-sell-confirm",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "取消",
+        "ratio": 17.4,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(26, 26, 26)"
+      },
+      {
+        "text": "全部卖出",
+        "ratio": 4.84,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(67, 115, 179)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 4.84
+  },
+  {
+    "label": "zh-390-light-sell-error",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "取消",
+        "ratio": 17.4,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(26, 26, 26)"
+      },
+      {
+        "text": "全部卖出",
+        "ratio": 6.37,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(52, 96, 156)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 6.37
   },
   {
     "label": "zh-390-light-friends",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -332,6 +593,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -340,6 +602,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -348,6 +611,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -356,6 +620,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -364,6 +629,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -372,6 +638,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -380,30 +647,78 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
-    "minContrast": 8.54
+    "minContrast": 8.21
   },
   {
     "label": "zh-390-dark-warehouse",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
-    "minContrast": 8.34
+    "minContrast": 8.54
+  },
+  {
+    "label": "zh-390-dark-sell-confirm",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "取消",
+        "ratio": 14.48,
+        "color": "rgb(15, 23, 42)",
+        "background": "rgb(226, 232, 240)"
+      },
+      {
+        "text": "全部卖出",
+        "ratio": 4.84,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(67, 115, 179)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 4.84
+  },
+  {
+    "label": "zh-390-dark-sell-error",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "取消",
+        "ratio": 14.48,
+        "color": "rgb(15, 23, 42)",
+        "background": "rgb(226, 232, 240)"
+      },
+      {
+        "text": "全部卖出",
+        "ratio": 6.37,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(52, 96, 156)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 6.37
   },
   {
     "label": "zh-390-dark-friends",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
-    "minContrast": 8.34
+    "minContrast": 8.54
   },
   {
     "label": "zh-390-dark-visitor",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -412,6 +727,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -420,6 +736,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.54
   },
@@ -428,6 +745,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 7.59
   },
@@ -436,6 +754,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -444,6 +763,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -452,6 +772,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -460,14 +781,60 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
+  },
+  {
+    "label": "zh-1440-light-sell-confirm",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "取消",
+        "ratio": 17.4,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(26, 26, 26)"
+      },
+      {
+        "text": "全部卖出",
+        "ratio": 4.84,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(67, 115, 179)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 4.84
+  },
+  {
+    "label": "zh-1440-light-sell-error",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "取消",
+        "ratio": 17.4,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(26, 26, 26)"
+      },
+      {
+        "text": "全部卖出",
+        "ratio": 6.37,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(52, 96, 156)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 6.37
   },
   {
     "label": "zh-1440-light-friends",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -476,6 +843,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -484,6 +852,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -492,6 +861,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -500,6 +870,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 6.84
   },
@@ -508,6 +879,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -516,6 +888,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -524,30 +897,78 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
-    "minContrast": 8.21
+    "minContrast": 8.54
   },
   {
     "label": "zh-1440-dark-warehouse",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
-    "minContrast": 8.7
+    "minContrast": 8.34
+  },
+  {
+    "label": "zh-1440-dark-sell-confirm",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "取消",
+        "ratio": 14.48,
+        "color": "rgb(15, 23, 42)",
+        "background": "rgb(226, 232, 240)"
+      },
+      {
+        "text": "全部卖出",
+        "ratio": 4.84,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(67, 115, 179)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 4.84
+  },
+  {
+    "label": "zh-1440-dark-sell-error",
+    "root": true,
+    "overflow": false,
+    "clipped": [],
+    "dialogButtons": [
+      {
+        "text": "取消",
+        "ratio": 14.48,
+        "color": "rgb(15, 23, 42)",
+        "background": "rgb(226, 232, 240)"
+      },
+      {
+        "text": "全部卖出",
+        "ratio": 6.37,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(52, 96, 156)"
+      }
+    ],
+    "lowContrast": [],
+    "minContrast": 6.37
   },
   {
     "label": "zh-1440-dark-friends",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
-    "minContrast": 8.18
+    "minContrast": 8.54
   },
   {
     "label": "zh-1440-dark-visitor",
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -556,6 +977,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.7
   },
@@ -564,6 +986,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 8.34
   },
@@ -572,6 +995,7 @@
     "root": true,
     "overflow": false,
     "clipped": [],
+    "dialogButtons": [],
     "lowContrast": [],
     "minContrast": 7.59
   }

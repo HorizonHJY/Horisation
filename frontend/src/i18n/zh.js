@@ -3145,6 +3145,7 @@ const zh = {
       "items": "用品"
     },
     "plot": "地块 {n}",
+    "plotItem": "地块",
     "emptyPlot": "等待播种",
     "plant": "种植",
     "harvest": "收获",

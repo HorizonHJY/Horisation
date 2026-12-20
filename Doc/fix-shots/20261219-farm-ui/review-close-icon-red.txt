@@ -1,0 +1,16 @@
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: en-390-light: close icon must not be erased
+    at run (file://./frontend/tests/farm-ui-check.mjs:150:12)
+    at async file://./frontend/tests/farm-ui-check.mjs:203:104 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'none',
+  expected: 'none',
+  operator: 'notStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.12.1

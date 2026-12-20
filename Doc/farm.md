@@ -1,8 +1,8 @@
 # Farm / 农场
 
 PR1–PR3 backend is live in 1.0.68. PR4 adds the login-only `/farm` page
-and a For Fun navigation entry after Pet. PR4 is local, unreviewed and not
-released; it changes frontend and documentation only.
+and a For Fun navigation entry after Pet. PR4 is local, unreleased and awaiting
+Fable re-review after two initial P1 corrections; frontend and documentation only.
 
 Approved design: [implementation plan](plans/farm-implementation-plan.md), with
 [Horizon's final parameters](plans/farm-final-decisions.md). The literal schema
@@ -400,7 +400,8 @@ The eight runs cover 390/1440 × en/zh × light/dark, six/twelve-plot layouts,
 non-empty roots, overflow/clipping, contrast ≥4.5:1, planting double-clicks,
 cosmetic zero vs server-ripe gating, harvest XP, fertilizer, crop/plot/item
 purchases, confirmed single-batch selling, modal-local planting/sale errors and explicit
-retries, friend ordering/protection/theft,
+retries, shared modal close icons and button contrast, unresolved-placeholder
+checks, tab-notice clearing, English one/many ripe counts, friend ordering/protection/theft,
 nameless identities, revoked access, socket refetch, translated warehouse-full
 errors, reduced motion and Market event/navigation. Deliberately injected
 HTTP error console lines are excluded only for the corresponding mocked

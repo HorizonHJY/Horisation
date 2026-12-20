@@ -41,7 +41,7 @@ async function setup(context, lang) {
       if (endpoint === 'me') { if (ready) me.plots[1] = {...me.plots[1],state:'ripe'}; return reply(me) }
       if (endpoint === 'shop') return reply({categories:['veg','grain','oil','cash','fruit','items'].map(key=>({key,items:key === 'items' ? [{slug:'fertilizer',category:'items',price:20,minutes:60},{slug:'plot',category:'items',next_slot:me.plots.length,price:100}] : crops.filter(c=>c.category===key)})),prices_day:me.today})
       if (endpoint === 'warehouse') return reply({items:stock,total:me.warehouse_count,cap:me.warehouse_cap})
-      if (endpoint === 'friends') return reply({friends:[{username:NAMELESS,display_name:null,has_ripe:false,ripe_count:0},{username:FRIEND,display_name:'Friend Name',has_ripe:true,ripe_count:3}]})
+      if (endpoint === 'friends') return reply({friends:[{username:NAMELESS,display_name:null,has_ripe:false,ripe_count:0},{username:FRIEND,display_name:'Friend Name',has_ripe:true,ripe_count:1}]})
       if (endpoint.startsWith('u/') && denied) return reply({ok:false,code:'FARM_NOT_VISIBLE'},404)
       if (endpoint.startsWith('u/')) return reply({...visitor,owner:{...visitor.owner,display_name:endpoint.endsWith(NAMELESS)?'':'Friend Name'}})
       if (endpoint === 'log') return reply({events:[{id:1,actor:FRIEND,actor_display:'Friend Name',kind:'steal',slot:2,crop:'carrot',amount:1,created_at:iso(-3600000)},{id:2,actor:NAMELESS,actor_display:null,kind:'steal',slot:0,crop:'wheat',amount:1,created_at:iso(-7200000)},{id:3,actor:'hidden_owner',kind:'market_click',created_at:iso(-500000)}]})
@@ -71,19 +71,27 @@ async function setup(context, lang) {
   return {requests,expectedFailures,deny:()=>{denied=true},setReady:()=>{ready=true},failHarvest:()=>{failHarvest=true},setTwelve:()=>{while(me.plots.length<12)me.plots.push(plot(me.plots.length));me.plots[11]=plot(11,null,'withered_cleared')}}
 }
 async function layout(page,label) {
+  // Measure settled colors after shared button enable/disable transitions.
+  await page.evaluate(async () => {
+    const animations = [...document.querySelectorAll('[role="dialog"]')].flatMap(dialog => dialog.getAnimations({ subtree: true }))
+    await Promise.all(animations.filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {})))
+  })
   const text=(await page.locator('.farm-page, .farm-sheet').allTextContents()).join('\n')
+  const visibleText = (await page.locator('.farm-page, [role="dialog"]').allInnerTexts()).join('\n')
+  assert.doesNotMatch(visibleText, /\{\w+\}/, `${label}: unresolved visible placeholder`)
   for(const hidden of [FRIEND,NAMELESS,'hidden_owner','987654']) assert.ok(!text.includes(hidden), `${label}: private field leak ${hidden}`)
   const result=await page.evaluate(()=>{
     const rgb=c=>{const n=c.match(/[\d.]+/g)?.map(Number)||[0,0,0];return [...n.slice(0,3),n[3]??1]}
     const blend=(a,b)=>[...a.slice(0,3).map((v,i)=>v*a[3]+b[i]*(1-a[3])),1]
     const lum=c=>c.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0)
     const ratio=el=>{const chain=[];for(let n=el;n;n=n.parentElement)chain.unshift(n);const bg=chain.reduce((b,n)=>blend(rgb(getComputedStyle(n).backgroundColor),b),[255,255,255,1]);const fg=blend(rgb(getComputedStyle(el).color),bg);return(Math.max(lum(fg),lum(bg))+.05)/(Math.min(lum(fg),lum(bg))+.05)}
-    const nodes=[...document.querySelectorAll('.farm-ui h1,.farm-ui h2,.farm-ui h3,.farm-ui button,.farm-ui p,.farm-ui span,.farm-ui small,.farm-ui time,.farm-ui label,.farm-ui strong')].filter(e=>e.getClientRects().length&&e.textContent.trim()&&!e.closest('svg'))
-    return {root:!!document.querySelector('#root')?.textContent.trim(),overflow:document.documentElement.scrollWidth>innerWidth+1,clipped:[...document.querySelectorAll('.farm-plot,.farm-row,.farm-row-copy')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className),lowContrast:nodes.map(e=>({text:e.textContent.trim().slice(0,70),ratio:+ratio(e).toFixed(2)})).filter(e=>e.ratio<4.5),minContrast:Math.min(...nodes.map(ratio))}
+    const nodes=[...document.querySelectorAll('.farm-ui h1,.farm-ui h2,.farm-ui h3,.farm-ui button,.farm-ui p,.farm-ui span,.farm-ui small,.farm-ui time,.farm-ui label,.farm-ui strong,[role="dialog"] button,[role="dialog"] .modal-title,[role="dialog"] .modal-body p')].filter(e=>e.getClientRects().length&&e.textContent.trim()&&!e.closest('svg'))
+    return {root:!!document.querySelector('#root')?.textContent.trim(),overflow:document.documentElement.scrollWidth>innerWidth+1,clipped:[...document.querySelectorAll('.farm-plot,.farm-row,.farm-row-copy')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className),dialogButtons:[...document.querySelectorAll('[role="dialog"] .modal-footer button')].filter(e=>e.getClientRects().length).map(e=>({text:e.textContent.trim(),ratio:+ratio(e).toFixed(2),color:getComputedStyle(e).color,background:getComputedStyle(e).backgroundColor})),lowContrast:nodes.map(e=>({text:e.textContent.trim().slice(0,70),ratio:+ratio(e).toFixed(2)})).filter(e=>e.ratio<4.5),minContrast:Math.min(...nodes.map(ratio))}
   })
   assert.ok(result.root&&!result.overflow,`${label}: root/overflow ${JSON.stringify(result)}`)
   assert.deepEqual(result.clipped,[],`${label}: clipped cards`)
   assert.deepEqual(result.lowContrast,[],`${label}: contrast`)
+  for (const button of result.dialogButtons) assert.ok(button.ratio >= 4.5, `${label}: dialog button ${button.text} contrast ${button.ratio}`)
   layoutReports.push({ label, ...result, minContrast: +result.minContrast.toFixed(2) })
   return result
 }
@@ -102,10 +110,18 @@ async function run(lang,width,theme) {
     await page.locator('.farm-plot').first().waitFor()
     assert.equal(await page.locator('.farm-plot').count(),6)
     assert.equal(await page.locator('.farm-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),width===390?3:6)
+    const tabColors = await page.locator('.farm-tabs').evaluate(el => ({
+      active: getComputedStyle(el.querySelector('[aria-pressed="true"]')).backgroundColor,
+      inactive: getComputedStyle(el.querySelector('[aria-pressed="false"]')).backgroundColor,
+    }))
+    assert.notEqual(tabColors.active, tabColors.inactive, `${tag}: shared exclusions preserve active-tab styling`)
     const shot=async suffix=>page.screenshot({path:path.join(out,`${tag}-${suffix}.png`),fullPage:true})
     await layout(page,tag)
     await shot('my')
-    const tab=async key=>page.locator('.farm-tabs button').filter({hasText:T.tabs[key]}).click()
+    const tab=async key=>{
+      await page.locator('.farm-tabs button').filter({hasText:T.tabs[key]}).click()
+      assert.equal(await page.locator('.farm-notice').innerText(), '', `${tag}: tab switch clears stale notice`)
+    }
     const settled=()=>page.waitForFunction(()=>document.querySelector('.farm-panel')?.getAttribute('aria-busy')==='false')
     await page.waitForFunction(label=>document.querySelector('[data-slot="1"]')?.textContent.includes(label),T.state.checking)
     assert.equal(await page.locator('[data-slot="1"] button').isDisabled(),true)
@@ -117,6 +133,9 @@ async function run(lang,width,theme) {
     assert.ok(mock.requests.filter(r=>r.endpoint==='me').length>before)
     await page.locator('[data-slot="0"] button').click()
     await page.getByRole('dialog').waitFor()
+    const plantClose = page.getByRole('dialog').locator('.btn-close')
+    assert.ok(await plantClose.isVisible(), `${tag}: visible plant close control`)
+    assert.notEqual(await plantClose.evaluate(el=>getComputedStyle(el).backgroundImage), 'none', `${tag}: plant close icon must not be erased`)
     await layout(page,tag+'-plant')
     await page.locator('.farm-plant-list .farm-row').first().locator('button').click()
     await page.getByRole('dialog').getByRole('alert').filter({hasText:D.errors.CROP_LIMIT_EXCEEDED.replace('{limit}','3')}).waitFor();await settled()
@@ -140,9 +159,14 @@ async function run(lang,width,theme) {
     await layout(page,tag+'-warehouse');await shot('warehouse')
     await page.getByRole('button',{name:T.sellAll,exact:true}).click()
     await page.getByRole('dialog').waitFor()
+    const close = page.getByRole('dialog').locator('.btn-close')
+    assert.ok(await close.isVisible(), `${tag}: visible dialog close control`)
+    assert.notEqual(await close.evaluate(el => getComputedStyle(el).backgroundImage), 'none', `${tag}: close icon must not be erased`)
+    await layout(page,tag+'-sell-confirm');await shot('sell-confirm')
     assert.equal(mock.requests.filter(r=>r.endpoint==='sell').length,0)
     await page.getByRole('dialog').getByRole('button',{name:T.sellAll,exact:true}).click()
     await page.getByRole('dialog').getByRole('alert').filter({hasText:D.errors.NOT_ENOUGH_STOCK}).waitFor();await settled()
+    await layout(page,tag+'-sell-error')
     await page.getByRole('dialog').getByRole('button',{name:T.sellAll,exact:true}).evaluate(b=>{b.click();b.click()})
     await page.getByRole('dialog').waitFor({state:'detached'});await settled()
     assert.equal(mock.requests.filter(r=>r.endpoint==='sell').length,2,'One failed attempt plus one guarded batch')
@@ -150,6 +174,7 @@ async function run(lang,width,theme) {
     await tab('friends')
     await page.getByRole('button',{name:T.visit,exact:true}).first().waitFor()
     assert.match(await page.locator('.farm-panel .farm-row').first().innerText(),/Friend Name/)
+    assert.equal(await page.locator('.farm-panel .farm-row').first().locator('p').innerText(), lang === 'en' ? '1 ripe plot' : T.friendRipe.replace('{n}','1'))
     await layout(page,tag+'-friends')
     await page.getByRole('button',{name:T.visit,exact:true}).first().click()
     await page.locator('.farm-grid').waitFor()

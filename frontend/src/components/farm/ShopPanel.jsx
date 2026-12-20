@@ -14,7 +14,7 @@ export default function ShopPanel({ shop, me, busy, onBuy }) {
       const lockedByLevel = crop && !item.unlocked && item.unlock_level != null
       return <div className="farm-row" key={item.slug}>
         {crop && <CropArt crop={item.slug} size={60} />}
-        <div className="farm-row-copy"><h3>{crop ? t(`farm.crop.${item.slug}`) : t(`farm.${item.slug}`)}</h3>
+        <div className="farm-row-copy"><h3>{crop ? t(`farm.crop.${item.slug}`) : t(item.slug === 'plot' ? 'farm.plotItem' : 'farm.fertilizer')}</h3>
           {crop ? <><p>{t('farm.seedInfo', { coins: item.seed, hours: item.hours })}</p><p>{t('farm.price', { n: item.today_price })} {item.is_hot && <span className="farm-badge">{t('farm.hot')}</span>}</p><small>{t('farm.planted', { n: item.planted_now, limit: item.limit })}</small></> : <p>{item.slug === 'fertilizer' ? t('farm.fertilizerInfo', { minutes: item.minutes, n: me.items.fertilizer }) : item.next_slot == null ? t('farm.maxPlots') : t('farm.nextPlot', { n: item.next_slot + 1 })}</p>}
           {item.slug === 'durian' && <p>{t('farm.durianInfo')}</p>}
           {lockedByLevel && <p>{t('farm.levelUnlock', { level: item.unlock_level })}</p>}
