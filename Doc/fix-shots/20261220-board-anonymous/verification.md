@@ -1,7 +1,7 @@
 # Message Board anonymous messages — local verification
 
 - Branch: `feat/board-anonymous`; base `5c6f385` (main after 1.0.71).
-- Author: Codex. Status: **unreviewed**, local branch only; review pending. No push, merge, deployment or `release.json` change.
+- Author: Codex. Status: reviewed — Fable 5.1 code review PASS WITH P2, database-reviewer PASS WITH P2 (no P1). DB reviewer's independent run shows 1099 passed +155 subtests (the 1095 here predates four date-parametrised tests).
 - Scope: anonymous top-level board posts and replies only. No profile wall or announcements.
 
 ## Verification
@@ -21,7 +21,7 @@ Backend tests cover POST/GET/member/guest/admin privacy, public badge bypass, re
 
 ## Review gate
 
-Both the requested Fable 5.1 code-reviewer visible-session spawn and database-reviewer spawn were rejected by the child tool policy (`agentId` allowed: `implementer` only). **No independent verdict exists.** Parent must obtain both reviews before merging/publishing; no P1/P2 findings are invented. The audit uses only a synthetic 30-message/2-table SQLite fixture, not production data or a production snapshot.
+**Reviewed.** Fable 5.1 code review: PASS WITH P2, no P1. database-reviewer: PASS WITH P2, no P1. The author's own review spawn attempts were blocked by the child-agent allowlist; the parent session ran both reviews before merge. Reviewer P2 notes are recorded in `Doc/log.md`. The DB review used a production snapshot taken at 2026-12-20 21:43 UTC (not the synthetic fixture).
 
 ## Plan clarifications / bounded additions
 
