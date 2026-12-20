@@ -3201,6 +3201,21 @@ const zh = {
     "level": "等级 {n}",
     "capacity": "仓库 {n}/{cap}",
     "market": "去集市看看",
+    "inspect": "查看生长",
+    "decrease": "减少{crop}数量",
+    "increase": "增加{crop}数量",
+    "scene": { "day": "芝加哥白天的农场", "night": "芝加哥夜晚的农场" },
+    "fx": { "plant": "{crop}已种下", "collect": "+{n} {crop}", "level": "升级啦！等级 {n}" },
+    "tutorial": {
+      "title": "第一次收获",
+      "firstSeed": "种子 {coins} 金币 · 首次胡萝卜 1 分钟成熟",
+      "plant": "点击高亮地块种下胡萝卜。首次胡萝卜只需一分钟成熟。",
+      "grow": "胡萝卜正在生长。倒计时仅供参考，确认成熟后就能收获。",
+      "harvest": "胡萝卜成熟啦！点击发光地块收获。",
+      "sell": "收获已放进仓库，去卖出换金币吧。",
+      "complete": "第一次收获完成！继续打理你的小农场吧。",
+      "goWarehouse": "去仓库", "next": "下一步", "skip": "跳过引导"
+    },
     "fertilizerOwned": "化肥 {n} 份 · 每株作物或每茬果实限用一次"
   }
 }

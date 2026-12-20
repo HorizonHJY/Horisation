@@ -1,0 +1,98 @@
+[
+  {
+    "tag": "tutorial-en-390-light",
+    "result": "PASS",
+    "reload": [
+      "grow",
+      "sell",
+      "complete"
+    ],
+    "serverOnly": true,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  },
+  {
+    "tag": "tutorial-en-390-dark",
+    "result": "PASS",
+    "reload": [
+      "grow",
+      "sell",
+      "complete"
+    ],
+    "serverOnly": true,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  },
+  {
+    "tag": "tutorial-en-1440-light",
+    "result": "PASS",
+    "reload": [
+      "grow",
+      "sell",
+      "complete"
+    ],
+    "serverOnly": true,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  },
+  {
+    "tag": "tutorial-en-1440-dark",
+    "result": "PASS",
+    "reload": [
+      "grow",
+      "sell",
+      "complete"
+    ],
+    "serverOnly": true,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  },
+  {
+    "tag": "tutorial-zh-390-light",
+    "result": "PASS",
+    "reload": [
+      "grow",
+      "sell",
+      "complete"
+    ],
+    "serverOnly": true,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  },
+  {
+    "tag": "tutorial-zh-390-dark",
+    "result": "PASS",
+    "reload": [
+      "grow",
+      "sell",
+      "complete"
+    ],
+    "serverOnly": true,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  },
+  {
+    "tag": "tutorial-zh-1440-light",
+    "result": "PASS",
+    "reload": [
+      "grow",
+      "sell",
+      "complete"
+    ],
+    "serverOnly": true,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  },
+  {
+    "tag": "tutorial-zh-1440-dark",
+    "result": "PASS",
+    "reload": [
+      "grow",
+      "sell",
+      "complete"
+    ],
+    "serverOnly": true,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  }
+]

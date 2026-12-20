@@ -51,7 +51,7 @@ def farm(tmp_path, monkeypatch):
 
 @pytest.fixture
 def client(farm, monkeypatch):
-    users = {'a': {'username': 'a', 'role': 'user'}, 'b': {'username': 'b', 'role': 'user'}}
+    users = {'a': {'username': 'a', 'role': 'horizon'}, 'b': {'username': 'b', 'role': 'horizon'}}
     monkeypatch.setattr(auth_controller.user_manager, 'validate_session', users.get)
     app = Flask(__name__)
     app.secret_key = 'farm-test'

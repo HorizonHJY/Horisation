@@ -64,10 +64,10 @@ export const NAV_SECTIONS = [
       { to: '/tarot',             icon: Moon,     label: 'nav.tarot',         guest: true },
       { to: '/bazi',              icon: Sparkles, label: 'nav.bazi',          guest: true },
       { to: '/mbti',              icon: Brain,    label: 'nav.mbti',          guest: true },
-      /* Pet is in closed beta — horizon only. Backend keeps the same gate in
-         pet_controller.PET_CLOSED_BETA; drop this line to open the entry. */
+      /* Pet and Farm are horizon-only closed betas; mirror PET_CLOSED_BETA
+         and FARM_CLOSED_BETA here and in App.jsx when opening either. */
       { to: '/pet',               icon: Cat,      label: 'nav.pet',           roleOnly: 'horizon' },
-      { to: '/farm',              icon: Sprout,   label: 'nav.farm' },
+      { to: '/farm',              icon: Sprout,   label: 'nav.farm',          roleOnly: 'horizon' },
     ],
   },
   {

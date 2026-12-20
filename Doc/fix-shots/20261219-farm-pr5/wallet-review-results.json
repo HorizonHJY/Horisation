@@ -1,0 +1,506 @@
+[
+  {
+    "tag": "390-light-reduced",
+    "initial": {
+      "aria": "- strong: 5000 coins\n- text: Level 6 Warehouse 23/200",
+      "probe": {
+        "strongText": "5000 coins5000 coins",
+        "strongRect": {
+          "w": 175,
+          "h": 27
+        },
+        "spans": [
+          {
+            "text": "5000 coins",
+            "ariaHidden": null,
+            "cls": "visually-hidden",
+            "rect": {
+              "w": 1,
+              "h": 1
+            },
+            "position": "absolute",
+            "clip": "rect(0px, 0px, 0px, 0px)",
+            "overflow": "hidden",
+            "visibility": "visible"
+          },
+          {
+            "text": "5000 coins",
+            "ariaHidden": "true",
+            "cls": "",
+            "rect": {
+              "w": 93,
+              "h": 20
+            },
+            "position": "static",
+            "clip": "auto",
+            "overflow": "visible",
+            "visibility": "visible"
+          }
+        ],
+        "walletOverflow": false
+      },
+      "contrast": 15.97,
+      "visibleText": "5000 coins\n5000 coins"
+    },
+    "mid": {
+      "aria": "- strong: 5076 coins\n- text: Level 6 Warehouse 0/200",
+      "probe": {
+        "strongText": "5076 coins5076 coins",
+        "strongRect": {
+          "w": 175,
+          "h": 27
+        },
+        "spans": [
+          {
+            "text": "5076 coins",
+            "ariaHidden": null,
+            "cls": "visually-hidden",
+            "rect": {
+              "w": 1,
+              "h": 1
+            },
+            "position": "absolute",
+            "clip": "rect(0px, 0px, 0px, 0px)",
+            "overflow": "hidden",
+            "visibility": "visible"
+          },
+          {
+            "text": "5076 coins",
+            "ariaHidden": "true",
+            "cls": "",
+            "rect": {
+              "w": 90,
+              "h": 20
+            },
+            "position": "static",
+            "clip": "auto",
+            "overflow": "visible",
+            "visibility": "visible"
+          }
+        ],
+        "walletOverflow": false
+      },
+      "visibleText": "5076 coins\n5076 coins"
+    },
+    "after": {
+      "aria": "- strong: 5076 coins\n- text: Level 6 Warehouse 0/200",
+      "probe": {
+        "strongText": "5076 coins5076 coins",
+        "strongRect": {
+          "w": 175,
+          "h": 27
+        },
+        "spans": [
+          {
+            "text": "5076 coins",
+            "ariaHidden": null,
+            "cls": "visually-hidden",
+            "rect": {
+              "w": 1,
+              "h": 1
+            },
+            "position": "absolute",
+            "clip": "rect(0px, 0px, 0px, 0px)",
+            "overflow": "hidden",
+            "visibility": "visible"
+          },
+          {
+            "text": "5076 coins",
+            "ariaHidden": "true",
+            "cls": "",
+            "rect": {
+              "w": 90,
+              "h": 20
+            },
+            "position": "static",
+            "clip": "auto",
+            "overflow": "visible",
+            "visibility": "visible"
+          }
+        ],
+        "walletOverflow": false
+      },
+      "visibleText": "5076 coins\n5076 coins",
+      "contrast": 15.97
+    },
+    "errors": []
+  },
+  {
+    "tag": "390-light-motion",
+    "initial": {
+      "aria": "- strong: 5000 coins\n- text: Level 6 Warehouse 23/200",
+      "probe": {
+        "strongText": "5000 coins5000 coins",
+        "strongRect": {
+          "w": 175,
+          "h": 27
+        },
+        "spans": [
+          {
+            "text": "5000 coins",
+            "ariaHidden": null,
+            "cls": "visually-hidden",
+            "rect": {
+              "w": 1,
+              "h": 1
+            },
+            "position": "absolute",
+            "clip": "rect(0px, 0px, 0px, 0px)",
+            "overflow": "hidden",
+            "visibility": "visible"
+          },
+          {
+            "text": "5000 coins",
+            "ariaHidden": "true",
+            "cls": "",
+            "rect": {
+              "w": 93,
+              "h": 20
+            },
+            "position": "static",
+            "clip": "auto",
+            "overflow": "visible",
+            "visibility": "visible"
+          }
+        ],
+        "walletOverflow": false
+      },
+      "contrast": 15.97,
+      "visibleText": "5000 coins\n5000 coins"
+    },
+    "mid": {
+      "aria": "- strong: 5076 coins\n- text: Level 6 Warehouse 0/200",
+      "probe": {
+        "strongText": "5076 coins5006 coins",
+        "strongRect": {
+          "w": 175,
+          "h": 27
+        },
+        "spans": [
+          {
+            "text": "5076 coins",
+            "ariaHidden": null,
+            "cls": "visually-hidden",
+            "rect": {
+              "w": 1,
+              "h": 1
+            },
+            "position": "absolute",
+            "clip": "rect(0px, 0px, 0px, 0px)",
+            "overflow": "hidden",
+            "visibility": "visible"
+          },
+          {
+            "text": "5006 coins",
+            "ariaHidden": "true",
+            "cls": "",
+            "rect": {
+              "w": 93,
+              "h": 20
+            },
+            "position": "static",
+            "clip": "auto",
+            "overflow": "visible",
+            "visibility": "visible"
+          }
+        ],
+        "walletOverflow": false
+      },
+      "visibleText": "5076 coins\n5006 coins"
+    },
+    "after": {
+      "aria": "- strong: 5076 coins\n- text: Level 6 Warehouse 0/200",
+      "probe": {
+        "strongText": "5076 coins5076 coins",
+        "strongRect": {
+          "w": 175,
+          "h": 27
+        },
+        "spans": [
+          {
+            "text": "5076 coins",
+            "ariaHidden": null,
+            "cls": "visually-hidden",
+            "rect": {
+              "w": 1,
+              "h": 1
+            },
+            "position": "absolute",
+            "clip": "rect(0px, 0px, 0px, 0px)",
+            "overflow": "hidden",
+            "visibility": "visible"
+          },
+          {
+            "text": "5076 coins",
+            "ariaHidden": "true",
+            "cls": "",
+            "rect": {
+              "w": 90,
+              "h": 20
+            },
+            "position": "static",
+            "clip": "auto",
+            "overflow": "visible",
+            "visibility": "visible"
+          }
+        ],
+        "walletOverflow": false
+      },
+      "visibleText": "5076 coins\n5076 coins",
+      "contrast": 15.97
+    },
+    "errors": []
+  },
+  {
+    "tag": "1440-dark-motion",
+    "initial": {
+      "aria": "- strong: 5000 coins\n- text: Level 6 Warehouse 23/200",
+      "probe": {
+        "strongText": "5000 coins5000 coins",
+        "strongRect": {
+          "w": 299,
+          "h": 27
+        },
+        "spans": [
+          {
+            "text": "5000 coins",
+            "ariaHidden": null,
+            "cls": "visually-hidden",
+            "rect": {
+              "w": 1,
+              "h": 1
+            },
+            "position": "absolute",
+            "clip": "rect(0px, 0px, 0px, 0px)",
+            "overflow": "hidden",
+            "visibility": "visible"
+          },
+          {
+            "text": "5000 coins",
+            "ariaHidden": "true",
+            "cls": "",
+            "rect": {
+              "w": 93,
+              "h": 20
+            },
+            "position": "static",
+            "clip": "auto",
+            "overflow": "visible",
+            "visibility": "visible"
+          }
+        ],
+        "walletOverflow": false
+      },
+      "contrast": 14.48,
+      "visibleText": "5000 coins\n5000 coins"
+    },
+    "mid": {
+      "aria": "- strong: 5076 coins\n- text: Level 6 Warehouse 0/200",
+      "probe": {
+        "strongText": "5076 coins5006 coins",
+        "strongRect": {
+          "w": 290,
+          "h": 27
+        },
+        "spans": [
+          {
+            "text": "5076 coins",
+            "ariaHidden": null,
+            "cls": "visually-hidden",
+            "rect": {
+              "w": 1,
+              "h": 1
+            },
+            "position": "absolute",
+            "clip": "rect(0px, 0px, 0px, 0px)",
+            "overflow": "hidden",
+            "visibility": "visible"
+          },
+          {
+            "text": "5006 coins",
+            "ariaHidden": "true",
+            "cls": "",
+            "rect": {
+              "w": 93,
+              "h": 20
+            },
+            "position": "static",
+            "clip": "auto",
+            "overflow": "visible",
+            "visibility": "visible"
+          }
+        ],
+        "walletOverflow": false
+      },
+      "visibleText": "5076 coins\n5006 coins"
+    },
+    "after": {
+      "aria": "- strong: 5076 coins\n- text: Level 6 Warehouse 0/200",
+      "probe": {
+        "strongText": "5076 coins5076 coins",
+        "strongRect": {
+          "w": 288,
+          "h": 27
+        },
+        "spans": [
+          {
+            "text": "5076 coins",
+            "ariaHidden": null,
+            "cls": "visually-hidden",
+            "rect": {
+              "w": 1,
+              "h": 1
+            },
+            "position": "absolute",
+            "clip": "rect(0px, 0px, 0px, 0px)",
+            "overflow": "hidden",
+            "visibility": "visible"
+          },
+          {
+            "text": "5076 coins",
+            "ariaHidden": "true",
+            "cls": "",
+            "rect": {
+              "w": 90,
+              "h": 20
+            },
+            "position": "static",
+            "clip": "auto",
+            "overflow": "visible",
+            "visibility": "visible"
+          }
+        ],
+        "walletOverflow": false
+      },
+      "visibleText": "5076 coins\n5076 coins",
+      "contrast": 14.48
+    },
+    "errors": []
+  },
+  {
+    "tag": "1440-dark-reduced",
+    "initial": {
+      "aria": "- strong: 5000 coins\n- text: Level 6 Warehouse 23/200",
+      "probe": {
+        "strongText": "5000 coins5000 coins",
+        "strongRect": {
+          "w": 299,
+          "h": 27
+        },
+        "spans": [
+          {
+            "text": "5000 coins",
+            "ariaHidden": null,
+            "cls": "visually-hidden",
+            "rect": {
+              "w": 1,
+              "h": 1
+            },
+            "position": "absolute",
+            "clip": "rect(0px, 0px, 0px, 0px)",
+            "overflow": "hidden",
+            "visibility": "visible"
+          },
+          {
+            "text": "5000 coins",
+            "ariaHidden": "true",
+            "cls": "",
+            "rect": {
+              "w": 93,
+              "h": 20
+            },
+            "position": "static",
+            "clip": "auto",
+            "overflow": "visible",
+            "visibility": "visible"
+          }
+        ],
+        "walletOverflow": false
+      },
+      "contrast": 14.48,
+      "visibleText": "5000 coins\n5000 coins"
+    },
+    "mid": {
+      "aria": "- strong: 5076 coins\n- text: Level 6 Warehouse 0/200",
+      "probe": {
+        "strongText": "5076 coins5076 coins",
+        "strongRect": {
+          "w": 288,
+          "h": 27
+        },
+        "spans": [
+          {
+            "text": "5076 coins",
+            "ariaHidden": null,
+            "cls": "visually-hidden",
+            "rect": {
+              "w": 1,
+              "h": 1
+            },
+            "position": "absolute",
+            "clip": "rect(0px, 0px, 0px, 0px)",
+            "overflow": "hidden",
+            "visibility": "visible"
+          },
+          {
+            "text": "5076 coins",
+            "ariaHidden": "true",
+            "cls": "",
+            "rect": {
+              "w": 90,
+              "h": 20
+            },
+            "position": "static",
+            "clip": "auto",
+            "overflow": "visible",
+            "visibility": "visible"
+          }
+        ],
+        "walletOverflow": false
+      },
+      "visibleText": "5076 coins\n5076 coins"
+    },
+    "after": {
+      "aria": "- strong: 5076 coins\n- text: Level 6 Warehouse 0/200",
+      "probe": {
+        "strongText": "5076 coins5076 coins",
+        "strongRect": {
+          "w": 288,
+          "h": 27
+        },
+        "spans": [
+          {
+            "text": "5076 coins",
+            "ariaHidden": null,
+            "cls": "visually-hidden",
+            "rect": {
+              "w": 1,
+              "h": 1
+            },
+            "position": "absolute",
+            "clip": "rect(0px, 0px, 0px, 0px)",
+            "overflow": "hidden",
+            "visibility": "visible"
+          },
+          {
+            "text": "5076 coins",
+            "ariaHidden": "true",
+            "cls": "",
+            "rect": {
+              "w": 90,
+              "h": 20
+            },
+            "position": "static",
+            "clip": "auto",
+            "overflow": "visible",
+            "visibility": "visible"
+          }
+        ],
+        "walletOverflow": false
+      },
+      "visibleText": "5076 coins\n5076 coins",
+      "contrast": 14.48
+    },
+    "errors": []
+  }
+]

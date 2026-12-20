@@ -39,9 +39,9 @@ def test_block_either_way_hides_farm_and_excludes_overview(client, social, block
 def test_protection_boundaries_no_rows_on_failure(social):
     db.plant('a', 0, 'carrot')
     failure(lambda: db.steal('b', 'a', 0), 'NOT_RIPE', 400)
-    social['now'] += timedelta(hours=1)
+    social['now'] += timedelta(seconds=60)
     until = failure(lambda: db.steal('b', 'a', 0), 'PROTECTED', 403).params['until']
-    assert until == '2026-12-19T19:30:00Z'
+    assert until == '2026-12-19T18:31:00Z'
     social['now'] += timedelta(minutes=30) - timedelta(microseconds=1)
     failure(lambda: db.steal('b', 'a', 0), 'PROTECTED', 403)
     social['now'] += timedelta(microseconds=1)
@@ -125,6 +125,9 @@ def test_friends_ripe_count_privacy_and_stolen_flag(client, social):
 
 @pytest.mark.parametrize(('offset', 'ripe_count'), [(-1, 2), (0, 0), (1, 0)])
 def test_friends_overview_projects_wither_without_writes(social, offset, ripe_count):
+    db.get_me('a')
+    with db._write_session() as s:
+        s.execute(update(db.FarmPlot).where(db.FarmPlot.owner == 'a', db.FarmPlot.slot == 0).values(crop_seq=1))
     ripe(social, slots=(0, 1))
     with db.Session() as s:
         social['now'] = s.get(db.FarmPlot, ('a', 0)).wither_at + timedelta(seconds=offset)

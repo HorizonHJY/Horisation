@@ -21,3 +21,17 @@ export function canSteal(plot, me) {
   return plot.state === 'ripe' && plot.stealable === true && !plot.stolen_by_me &&
     me.steals_today < me.steal_cap && me.warehouse_count < me.warehouse_cap
 }
+
+export const dayPhase = chicagoHour => chicagoHour >= 6 && chicagoHour < 18 ? 'day' : 'night'
+const chicagoClock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' })
+export const chicagoDayPhase = now => dayPhase(Number(chicagoClock.format(new Date(now))))
+
+// Only persisted server state advances the guide; a local zero is not ripe.
+export function tutorialStep({ plots = [], warehouse }) {
+  if (!plots.length) return null
+  const carrot = plots.find(plot => plot.crop === 'carrot')
+  if (carrot) return carrot.state === 'ripe' ? 'harvest' : 'grow'
+  if (plots.every(plot => plot.crop_seq === 0)) return 'plant'
+  if (!warehouse) return null
+  return warehouse.items.some(item => item.crop === 'carrot' && item.quantity > 0) ? 'sell' : 'complete'
+}

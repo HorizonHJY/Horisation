@@ -1,0 +1,17 @@
+PASS en 390 light
+PASS tutorial en 390 light
+PASS en 390 dark
+PASS tutorial en 390 dark
+PASS en 1440 light
+PASS tutorial en 1440 light
+PASS en 1440 dark
+PASS tutorial en 1440 dark
+PASS zh 390 light
+PASS tutorial zh 390 light
+PASS zh 390 dark
+PASS tutorial zh 390 dark
+PASS zh 1440 light
+PASS tutorial zh 1440 light
+PASS zh 1440 dark
+PASS tutorial zh 1440 dark
+8/8 farm UI combinations and 8/8 full tutorials passed; skip/reload passed; screenshots: ../../../../tmp/hz-farm-pr5-wallet-green
