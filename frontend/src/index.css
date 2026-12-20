@@ -8265,3 +8265,11 @@ button.fr-chip:hover { filter: brightness(.96); }
   .hm-bday-countdown { grid-column: 2; flex-direction: row; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; text-align: start; }
   .hm-bday-actions { gap: 6px; }
 }
+
+/* Anonymous board authors use neutral theme tokens, never personal colours. */
+.fb-anon-avatar { background: var(--bg-surface); color: var(--text-primary); }
+.fb-anon-preview, .fb-anon-mine { color: var(--text-primary); }
+.fb-anon-mine { white-space: nowrap; }
+.fb-anon-toggle { border: 1px solid var(--border-medium); border-radius: 999px; padding: 6px 12px; min-height: 36px; background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: .85rem; }
+.fb-anon-toggle[aria-pressed="true"] { border-color: currentColor; font-weight: 600; }
+.fb-anon-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

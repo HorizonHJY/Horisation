@@ -27,6 +27,13 @@ def _enrich(messages, liked_set, author_map, badge_map=None):
     if badge_map is None:
         badge_map = {}
     for m in messages:
+        if m.get('is_anonymous'):
+            m.update(avatar_url=None, mbti_type=None, zodiac=None)
+            m['liked_by_me'] = m['id'] in liked_set
+            _enrich(m.get('top_replies', []), liked_set, author_map, badge_map)
+            if m.get('reply_to'):
+                _enrich([m['reply_to']], liked_set, author_map, badge_map)
+            continue
         username = m['username']
         author = author_map.get(username, {})
         if username not in badge_map:
@@ -49,7 +56,7 @@ def _enrich(messages, liked_set, author_map, badge_map=None):
 def get_messages():
     page   = max(1, int(request.args.get('page', 1)))
     viewer = request.current_user['username'] if request.current_user else None
-    result = market_db.get_messages(page=page, per_page=5, exclusion=exclude_for(viewer))
+    result = market_db.get_messages(page=page, per_page=5, exclusion=exclude_for(viewer), viewer=viewer)
     me         = request.current_user['username'] if request.current_user else None
     author_map = _build_author_map()
 
@@ -70,6 +77,7 @@ def get_messages():
         'ok': True,
         'colors': market_db.POST_COLORS,
         'can_color': can_color,
+        'anon_left': max(0, market_db.ANON_DAILY_LIMIT - market_db.count_anonymous_messages_today(me)) if me else None,
         **result,
     })
 
@@ -88,6 +96,9 @@ def post_message():
 
     reply_to_id = data.get('reply_to_id') or None
     user        = request.current_user
+    anonymous = data.get('anonymous', False)
+    if not isinstance(anonymous, bool):
+        return jsonify(ok=False, code='INVALID_JSON', error='anonymous must be a boolean.'), 400
     if reply_to_id:
         with market_db.Session() as db:
             parent = db.get(market_db.Message, reply_to_id)
@@ -98,32 +109,40 @@ def post_message():
     # fall back to 'default' silently — never a 400.
     raw_color = (data.get('color_key') or 'default').strip() or 'default'
     level     = xp_db.level_for(xp_db.get_xp(user['username']))['level']
-    if level >= COLOR_MIN_LEVEL and raw_color in market_db.COLOR_KEYS:
+    if not anonymous and level >= COLOR_MIN_LEVEL and raw_color in market_db.COLOR_KEYS:
         color_key = raw_color
     else:
         color_key = market_db.DEFAULT_COLOR_KEY
 
-    message     = market_db.post_message(
-        username=user['username'],
-        display_name=user['display_name'],
-        content=content,
-        reply_to_id=reply_to_id,
-        color_key=color_key,
-    )
+    try:
+        message = market_db.post_message(
+            username=user['username'],
+            display_name=user['display_name'],
+            content=content,
+            reply_to_id=reply_to_id,
+            color_key=color_key,
+            anonymous=anonymous,
+        )
+    except market_db.AnonymousLimitReached:
+        return jsonify(ok=False, code='ANON_LIMIT_REACHED',
+                       error='Daily anonymous message limit reached.',
+                       params={'max': market_db.ANON_DAILY_LIMIT}), 429
     _enrich([message], set(), {user['username']: user})
-    return jsonify({'ok': True, 'message': message}), 201
+    return jsonify({'ok': True, 'message': message,
+                    'anon_left': max(0, market_db.ANON_DAILY_LIMIT - market_db.count_anonymous_messages_today(user['username']))}), 201
 
 
 @feedback_bp.route('/messages/<message_id>/replies', methods=['GET'])
 @login_optional
 def get_replies(message_id):
     viewer = request.current_user['username'] if request.current_user else None
-    replies = market_db.get_replies(message_id, exclusion=exclude_for(viewer))
+    replies = market_db.get_replies(message_id, exclusion=exclude_for(viewer), viewer=viewer)
     me         = request.current_user['username'] if request.current_user else None
     author_map = _build_author_map()
     liked_set  = market_db.get_liked_ids(me, [r['id'] for r in replies]) if me else set()
     _enrich(replies, liked_set, author_map)
-    return jsonify({'ok': True, 'replies': replies})
+    return jsonify({'ok': True, 'replies': replies,
+                    'anon_left': max(0, market_db.ANON_DAILY_LIMIT - market_db.count_anonymous_messages_today(me)) if me else None})
 
 
 @feedback_bp.route('/messages/<message_id>/like', methods=['POST'])

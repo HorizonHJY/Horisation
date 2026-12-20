@@ -235,3 +235,6 @@ Confirmed 2026-12-20: 与 Pet 一致，仅 `role = horizon` 可见农场入口�
 - v1 只到发牌与揭晓；投票与淘汰后续再加。
 
 Confirmed 2026-12-17: negotiable listings take price offers; accept reserves for that buyer at that price. Fixed price is the default; Mark sold remains separate.
+
+
+Confirmed 2026-12-20: **Anonymous messages are Message Board (`/feedback`) only**, not the profile wall. Names, avatars and identity badges stay hidden from everyone, including Horizon/admin report payloads (stored author remains available only through raw DB access/exports and internal moderation). Replies may be anonymous and anyone allowed to interact may reply to an anonymous post. Every signed-in member may post up to **3 retained anonymous posts/replies per UTC day**, with no level gate; anonymous cards are uniformly grey and cannot select colours. No edit or later reveal: delete only. Guests cannot post; content filtering, 500-character limit, block/hidden exclusions and XP behavior remain unchanged.

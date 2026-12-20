@@ -1,0 +1,9 @@
+en-390-light: PASS contrast=4.79
+en-390-dark: PASS contrast=4.94
+zh-390-light: PASS contrast=4.79
+zh-390-dark: PASS contrast=4.94
+en-1440-light: PASS contrast=4.79
+en-1440-dark: PASS contrast=4.94
+zh-1440-light: PASS contrast=4.79
+zh-1440-dark: PASS contrast=4.94
+8/8 passed; evidence ../Doc/fix-shots/20261220-board-anonymous

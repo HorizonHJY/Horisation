@@ -36,7 +36,7 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `Backend/Service/recurrence.py` | Pure date maths for repeating memos: `normalize_repeat` (validation → error codes) and `advance_due` (every N days / weekday set, anchored on the due date, floored at Chicago today). No Flask, no DB; table-driven tests in `tests/test_recurrence.py`. |
 | `Backend/Controller/notes_controller.py` | `/api/notes/*` — per-user notes |
 | `Backend/Controller/market_controller.py` | `/api/market/*` — marketplace listings, 72-hour price offers and chat cards |
-| `Backend/Controller/feedback_controller.py` | `/api/feedback/*` — message board |
+| `Backend/Controller/feedback_controller.py` | `/api/feedback/*` — threaded message board; optional anonymous posts/replies, scrubbed public/moderation payloads and UTC daily cap |
 | `Backend/Controller/market_db.py` | SQLAlchemy models + helpers: User, UserSession, UserSeenMark (`user_seen_marks`: per-user/surface naive-UTC watermark; atomic monotonic touch), Listing, ListingImage, Category, Message, MessageLike, Memo, GameRoom, friends/groups tables, WantedListing (求购 posts: buyer posts, sellers DM, buyer marks fulfilled), **RailImpression** (one row per listing/day/slot shown on the home rail, `UNIQUE(listing_id, day, slot)` — only reason: rotate slot needs “最近 14 天上过首页多少天”, no analytics). ListingClick + listings.click_count track deduplicated detail opens; funnel contacts parse listing-specific private_chat_messages interest bubbles. ListingOffer stores negotiable-listing proposals; atomic acceptance reserves the buyer at the offered price and closes competing proposals. Also owns the additive column migrations (`_migrate_columns`, `_migrate_category_labels`). TradeIntent retired 2026-10-29 — I-want-this merged into Message Seller, Reserved is a seller-controlled flag. |
 | `Backend/Controller/poll_controller.py` / `poll_db.py` | `/api/polls/*` (current poll, vote) and `/api/admin/polls/*` (horizon: create with `duration_hours` 1–720, default 168 / close / delete). Tables `polls` (`ends_at` deadline; an expired poll is closed on the next read or vote, no scheduler), `poll_options`, `poll_votes`. **Anonymous**: who voted for what never leaves `poll_db`, not even to horizon. Home card `components/PollCard.jsx` (countdown H:MM:SS from `remaining_seconds`). |
 | `Backend/Service/activity.py` + `Backend/Controller/activity_controller.py` | **Activity (1.0.47).** `user.last_seen_at` is written from `login_required` / `login_optional` through `activity.touch_last_seen`: an in-process `{username: epoch}` gate (60 s) and then a conditional `UPDATE … WHERE last_seen_at IS NULL OR last_seen_at < cutoff`, so several gunicorn workers still write at most once a minute per person. `GET /api/admin/activity` (admin or horizon; 403 otherwise) returns recent people by last seen, today's daily-card draws vs turns and the N-day turn rate (`tarot_db.daily_stats`). **`last_seen_at` is deliberately absent from `market_db._user_to_dict`**, so no public profile, self payload or user list can carry it; `tests/test_activity.py` holds the allowlist. Shown only on the System page activity card. |
@@ -326,13 +326,19 @@ Login required, open to every member. One cat per person.
 `GET /api/auth/users/<u>/public` carries `pet: {breed, name, stage, bond, touched_today}` when the person has one.
 
 ### Feedback `/api/feedback/`
-- `messages.color_key` — 留言配色 key（白名单见 `market_db.POST_COLORS`，Lv2 起可选）
-- `GET /messages` 额外返回 `colors` 与 `can_color`
+
+- Named `messages.color_key` values come from `market_db.POST_COLORS` (Lv2+). Anonymous posts always force `default` (grey), regardless of level or client colour.
+- All message shapes (including nested `reply_to` / `top_replies`) carry `is_anonymous` and viewer-specific `is_mine`. Anonymous authors serialize as `username: null`, `display_name: ''`, with null avatar/MBTI/zodiac; never link them to a profile.
+
 | Method | Route | Description |
 |--------|-------|-------------|
-| GET | `/messages` | Get all messages (latest 200) |
-| POST | `/messages` | Post message (max 500 chars) |
-| DELETE | `/messages/<id>` | Delete own message (admin: any) |
+| GET | `/messages` | Paginated top-level messages (5/page), top-2 replies, `colors`, `can_color`, `anon_left` (null for guests) |
+| POST | `/messages` | Login; max 500 chars, existing content filter. Body: `content`, optional `reply_to_id`, `color_key`, `anonymous: bool` (default false). Returns scrubbed `message`, `is_mine: true`, `anon_left`. Anonymous cap: 3 retained posts/replies per person per UTC day; 429 `ANON_LIMIT_REACHED`, `params: {max: 3}`. No level gate or XP change. |
+| GET | `/messages/<id>/replies` | Scrubbed replies/quoted parents, `is_mine`, `anon_left`; blocks/hidden exclusions use stored usernames |
+| POST | `/messages/<id>/like` | Login; toggle like (unchanged) |
+| DELETE | `/messages/<id>` | Login; delete own message by stored username (admin: any). No edit or reveal. |
+
+Moderation report create/list/resolve payloads blank `target_owner` and `target_owner_display_name` for anonymous messages. Missing/deleted message targets also blank them (fail closed); internal moderation still uses the stored owner. Database downloads and Horizon_MCP read-only exports still contain the author: anonymity is an API/UI boundary, not removal from storage. See [storage](Doc/data_storage.md#table-messages-message-board).
 
 ### Tarot `/api/tarot/`
 Login required, and open to every member — it carries no entry in `features.js`

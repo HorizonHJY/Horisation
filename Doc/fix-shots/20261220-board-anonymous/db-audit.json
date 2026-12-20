@@ -1,0 +1,207 @@
+{
+  "file": {
+    "path": "/tmp/hz-board-anonymous-audit.sqlite",
+    "size_bytes": 28672,
+    "wal_size_bytes": null,
+    "shm_size_bytes": null
+  },
+  "pragmas": {
+    "page_size": 4096,
+    "page_count": 7,
+    "freelist_count": 0,
+    "journal_mode": "delete",
+    "foreign_keys": 0,
+    "busy_timeout": 5000,
+    "user_version": 0,
+    "sqlite_version": "3.54.1"
+  },
+  "quick_check": [
+    "ok"
+  ],
+  "tables": [
+    {
+      "name": "message_likes",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "message_id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_message_likes_message_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "message_id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "messages",
+      "row_count": 30,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "display_name",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "content",
+          "type": "TEXT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "reply_to_id",
+          "type": "VARCHAR(36)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "thread_id",
+          "type": "VARCHAR(36)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "like_count",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "color_key",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "is_anonymous",
+          "type": "BOOLEAN",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        },
+        {
+          "cid": 9,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_messages_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "username"
+          ]
+        },
+        {
+          "name": "ix_messages_thread_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "thread_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_messages_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    }
+  ],
+  "flags": {
+    "tables_without_primary_key": [],
+    "foreign_keys_without_index": [],
+    "large_tables_over_100k": [],
+    "empty_tables": [
+      "message_likes"
+    ],
+    "duplicate_indexes": []
+  },
+  "top_tables": [
+    {
+      "name": "messages",
+      "row_count": 30
+    },
+    {
+      "name": "message_likes",
+      "row_count": 0
+    }
+  ],
+  "explain": {
+    "sql": "SELECT count(*) FROM messages WHERE username = 'synthetic-0' AND is_anonymous = 1 AND created_at >= '2026-12-20' AND created_at < '2026-12-21'",
+    "plan": [
+      {
+        "id": 4,
+        "parent": 0,
+        "notused": 62,
+        "detail": "SEARCH messages USING INDEX ix_messages_username (username=?)"
+      }
+    ]
+  }
+}

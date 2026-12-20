@@ -36,10 +36,19 @@ def _target(kind, target_id):
         if not row:
             return None
         return {'owner': getattr(row, owner_field),
+                'is_anonymous': kind == 'message' and bool(row.is_anonymous),
                 'preview': (getattr(row, preview_field) or '')[:80],
                 'room_key': getattr(row, 'room_key', None),
                 'group_id': getattr(row, 'group_id', None),
                 'profile_user': getattr(row, 'profile_user', None)}
+
+
+def _scrub_report(report, target):
+    # Missing message targets fail closed after deletion: the author stays private.
+    if report['target_type'] == 'message' and (not target or target['is_anonymous']):
+        report['target_owner'] = ''
+        report['target_owner_display_name'] = ''
+    return report
 
 
 @moderation_bp.post('/reports')
@@ -76,7 +85,7 @@ def create_report():
             if not duplicate:
                 raise
         return _error('ALREADY_REPORTED', 409)
-    return jsonify(ok=True, report=report), 201
+    return jsonify(ok=True, report=_scrub_report(report, target)), 201
 
 
 @moderation_bp.get('/admin/reports')
@@ -99,7 +108,9 @@ def list_reports():
             report['created_at'].removesuffix('Z'))).total_seconds() / 3600)
         report['overdue'] = report['status'] == 'open' and report['age_hours'] > db.REPORT_SLA_HOURS
         report['reporter_display_name'] = market_db.db_display_name(report['reporter']) or '用户'
-        report['target_owner_display_name'] = market_db.db_display_name(report['target_owner']) or '用户'
+        _scrub_report(report, target)
+        if report.get('target_owner_display_name') != '':
+            report['target_owner_display_name'] = market_db.db_display_name(report['target_owner']) or '用户'
     return jsonify(ok=True, reports=reports)
 
 
@@ -167,7 +178,7 @@ def resolve_report(report_id):
     resolved = db.resolve_report(report_id, action, by)
     if not resolved:
         return _error('REPORT_CLOSED', 409)
-    return jsonify(ok=True, report=resolved)
+    return jsonify(ok=True, report=_scrub_report(resolved, _target(kind, target_id)))
 
 
 @moderation_bp.route('/blocks/<username>', methods=['POST', 'DELETE'])

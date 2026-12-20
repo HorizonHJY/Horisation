@@ -225,10 +225,19 @@ both write endpoints accept an optional `label_zh`.
 | Column | Type | Notes |
 |--------|------|-------|
 | id | TEXT (UUID) | PK |
-| username | TEXT | Author |
-| display_name | TEXT | Snapshot at post time |
-| content | TEXT | Max 500 chars |
+| username | TEXT | Indexed stored author; retained for ownership, moderation, blocks and daily cap |
+| display_name | TEXT | Author snapshot at post time; never serialized when anonymous |
+| content | TEXT | Max 500 chars; existing content filter |
+| reply_to_id | TEXT | Direct parent, nullable |
+| thread_id | TEXT | Indexed top-level message ID, null on top-level posts |
+| like_count | INTEGER | Default 0 |
+| color_key | TEXT | Palette key; anonymous always `default` (grey) |
+| is_anonymous | BOOLEAN | NOT NULL DEFAULT 0; additive `_migrate_columns` migration, existing rows remain named |
 | created_at | DATETIME | UTC |
+
+`ANON_DAILY_LIMIT = 3`: count retained anonymous posts and replies for the stored username within the UTC day. Anonymous insert and quota check share SQLite `BEGIN IMMEDIATE`, so concurrent requests cannot exceed the cap. Like the wall's retained-row counting, deleting a post removes it from the count; no independent quota ledger is introduced.
+
+Public responses (including nested reply/quote shapes) scrub username/display name/avatar/MBTI/zodiac, expose only `is_anonymous` and viewer-specific `is_mine`, and force neutral colour. Report create/list/resolve responses also blank both owner fields for anonymous messages; deleted message targets fail closed. Internal delete/moderation and block/hidden queries still use the stored username. Admin database downloads and Horizon_MCP read-only exports can still see it; this is API/UI anonymity, not erased identity in the SQLite file.
 
 ---
 
