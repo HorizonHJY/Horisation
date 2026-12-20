@@ -8,7 +8,7 @@ import zh from '../src/i18n/zh.js'
 import { ensureServer, launchBrowser, loadPlaywright, mockApi, quietInit } from './smoke-lib.mjs'
 
 if (!process.env.CHROME_PATH || /headless.shell/i.test(process.env.CHROME_PATH)) throw new Error('Set CHROME_PATH to full Chromium')
-const out = process.env.SHOT_DIR || fileURLToPath(new URL('../../Doc/fix-shots/20261219-farm-pr5/', import.meta.url))
+const out = process.env.SHOT_DIR || fileURLToPath(new URL('../../Doc/fix-shots/20261220-farm-prices/', import.meta.url))
 await fs.mkdir(out, { recursive: true })
 const server = await ensureServer({ port: 5204 })
 const { chromium } = await loadPlaywright()
@@ -34,7 +34,7 @@ async function setup(context, lang, tutorial = false) {
   }
   const visitor = { owner:{username:FRIEND,display_name:'Friend Name'}, plots: [plot(0,'carrot','ripe',{stealable:true,stolen_by_me:false,yield_left:987654,yield_total:987654}),plot(1,'wheat','ripe',{stealable:false,stolen_by_me:false,protected_until:iso(1800000)}),plot(2,'corn','ripe',{stealable:false,stolen_by_me:true}),plot(3),plot(4,'durian','ripe',{stealable:true,wither_at:null,durian:{fruits_taken:1,next_fruit_at:iso(-3600000),cycle_ready:true}}),plot(5,'soybean','growing')], steals_today:0,steal_cap:10 }
   const requests = [], expectedFailures = new Set()
-  let failHarvest = false, ready = false, denied = false, failPlant = !tutorial, failSell = true, tutorialReady = false
+  let failHarvest = false, ready = false, denied = false, failPlant = !tutorial, failSell = true, tutorialReady = false, failPrices = false
   await context.route('**/api/farm/**', async route => {
     const req = route.request(), endpoint = new URL(req.url()).pathname.slice('/api/farm/'.length), body = req.postData() ? req.postDataJSON() : null
     requests.push({ endpoint, method:req.method(), body })
@@ -45,6 +45,8 @@ async function setup(context, lang, tutorial = false) {
     if (req.method() === 'GET') {
       if (endpoint === 'me') { if (tutorialReady && me.plots[0].crop) me.plots[0].state='ripe'; if (ready) me.plots[1] = {...me.plots[1],state:'ripe'}; return reply(me) }
       if (endpoint === 'shop') return reply({categories:['veg','grain','oil','cash','fruit','items'].map(key=>({key,items:key === 'items' ? [{slug:'fertilizer',category:'items',price:20,minutes:60},{slug:'plot',category:'items',next_slot:me.plots.length,price:100}] : crops.filter(c=>c.category===key)})),prices_day:me.today})
+      if (endpoint === 'prices' && failPrices) { failPrices=false; return reply({ok:false,error:'Prices unavailable'},503) }
+      if (endpoint === 'prices') return reply({day:me.today,items:crops.map((c,i)=>({slug:c.slug,category:c.category,price:i+1,prev_price:i===0?1:i===1?1:i+2,is_hot:c.is_hot}))})
       if (endpoint === 'warehouse') return reply({items:stock,total:me.warehouse_count,cap:me.warehouse_cap})
       if (endpoint === 'friends') return reply({friends:[{username:NAMELESS,display_name:null,has_ripe:false,ripe_count:0},{username:FRIEND,display_name:'Friend Name',has_ripe:true,ripe_count:1}]})
       if (endpoint.startsWith('u/') && denied) return reply({ok:false,code:'FARM_NOT_VISIBLE'},404)
@@ -70,10 +72,9 @@ async function setup(context, lang, tutorial = false) {
       if (body.item_type === 'unlock') { me.unlocked.push(body.crop);crops.find(c=>c.slug===body.crop).unlocked=true;me.coins-=800 }
       return reply({...me,bought:body,cost:20})
     }
-    if (endpoint === 'event') return route.fulfill({status:204,body:''})
     throw new Error(`Unhandled farm mock: ${req.method()} ${endpoint}`)
   })
-  return {requests,expectedFailures,setTutorialReady:()=>{tutorialReady=true},deny:()=>{denied=true},setReady:()=>{ready=true},failHarvest:()=>{failHarvest=true},setTwelve:()=>{while(me.plots.length<12)me.plots.push(plot(me.plots.length));me.plots[11]=plot(11,null,'withered_cleared')}}
+  return {requests,expectedFailures,failPrices:()=>{failPrices=true},setPricesDay:day=>{me.today=day},setTutorialReady:()=>{tutorialReady=true},deny:()=>{denied=true},setReady:()=>{ready=true},failHarvest:()=>{failHarvest=true},setTwelve:()=>{while(me.plots.length<12)me.plots.push(plot(me.plots.length));me.plots[11]=plot(11,null,'withered_cleared')}}
 }
 async function layout(page,label) {
   // Measure settled colors after shared button enable/disable transitions.
@@ -90,8 +91,8 @@ async function layout(page,label) {
     const blend=(a,b)=>[...a.slice(0,3).map((v,i)=>v*a[3]+b[i]*(1-a[3])),1]
     const lum=c=>c.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0)
     const ratio=el=>{const chain=[];for(let n=el;n;n=n.parentElement)chain.unshift(n);const bg=chain.reduce((b,n)=>blend(rgb(getComputedStyle(n).backgroundColor),b),[255,255,255,1]);const fg=blend(rgb(getComputedStyle(el).color),bg);return(Math.max(lum(fg),lum(bg))+.05)/(Math.min(lum(fg),lum(bg))+.05)}
-    const nodes=[...document.querySelectorAll('.farm-ui h1,.farm-ui h2,.farm-ui h3,.farm-ui button,.farm-ui p,.farm-ui span,.farm-ui small,.farm-ui time,.farm-ui label,.farm-ui strong,[role="dialog"] button,[role="dialog"] .modal-title,[role="dialog"] .modal-body p')].filter(e=>e.getClientRects().length&&e.textContent.trim()&&!e.closest('svg'))
-    return {root:!!document.querySelector('#root')?.textContent.trim(),overflow:document.documentElement.scrollWidth>innerWidth+1,clipped:[...document.querySelectorAll('.farm-plot,.farm-row,.farm-row-copy')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className),dialogButtons:[...document.querySelectorAll('[role="dialog"] .modal-footer button')].filter(e=>e.getClientRects().length).map(e=>({text:e.textContent.trim(),ratio:+ratio(e).toFixed(2),color:getComputedStyle(e).color,background:getComputedStyle(e).backgroundColor})),lowContrast:nodes.map(e=>({text:e.textContent.trim().slice(0,70),ratio:+ratio(e).toFixed(2)})).filter(e=>e.ratio<4.5),minContrast:Math.min(...nodes.map(ratio))}
+    const nodes=[...document.querySelectorAll('.farm-ui h1,.farm-ui h2,.farm-ui h3,.farm-ui button,.farm-ui p,.farm-ui span,.farm-ui small,.farm-ui time,.farm-ui label,.farm-ui strong,.farm-prices caption,.farm-prices th,.farm-prices td,[role="dialog"] button,[role="dialog"] .modal-title,[role="dialog"] .modal-body p')].filter(e=>e.getClientRects().length&&e.textContent.trim()&&!e.closest('svg'))
+    return {root:!!document.querySelector('#root')?.textContent.trim(),overflow:document.documentElement.scrollWidth>innerWidth+1,clipped:[...document.querySelectorAll('.farm-plot,.farm-row,.farm-row-copy,.farm-prices th,.farm-prices td')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className),dialogButtons:[...document.querySelectorAll('[role="dialog"] .modal-footer button')].filter(e=>e.getClientRects().length).map(e=>({text:e.textContent.trim(),ratio:+ratio(e).toFixed(2),color:getComputedStyle(e).color,background:getComputedStyle(e).backgroundColor})),lowContrast:nodes.map(e=>({text:e.textContent.trim().slice(0,70),ratio:+ratio(e).toFixed(2)})).filter(e=>e.ratio<4.5),minContrast:Math.min(...nodes.map(ratio))}
   })
   assert.ok(result.root&&!result.overflow,`${label}: root/overflow ${JSON.stringify(result)}`)
   assert.deepEqual(result.clipped,[],`${label}: clipped cards`)
@@ -166,6 +167,20 @@ async function run(lang,width,theme) {
     await page.locator('.farm-shop .farm-row').filter({hasText:T.fertilizerInfo.replace('{minutes}','60').replace('{n}','1')}).getByRole('button').click();await settled()
     await page.locator('.farm-shop .farm-row').filter({hasText:T.nextPlot.replace('{n}','7')}).getByRole('button').click();await settled()
     assert.equal(mock.requests.filter(r=>r.endpoint==='buy').length,3)
+    await tab('prices')
+    await page.locator('.farm-prices tbody tr').first().waitFor()
+    assert.equal(await page.locator('.farm-prices tbody tr').count(), 12)
+    for (const [i, [slug]] of cropRows.entries()) {
+      const row = page.locator(`.farm-prices tr[data-crop="${slug}"]`)
+      assert.ok((await row.locator('th').innerText()).includes(T.crop[slug]))
+      assert.equal(await row.locator('svg').count(), 1)
+      const previous = i === 0 ? 1 : i === 1 ? 1 : i + 2
+      assert.deepEqual(await row.locator('td').allTextContents(), [String(i+1), String(previous), i === 0 ? '—' : `${i === 1 ? '↑' : '↓'} ${(Math.abs(i+1-previous)/previous*100).toFixed(1)}%`])
+    }
+    assert.equal(await page.locator('.farm-prices .farm-badge').innerText(), T.hot)
+    assert.equal(await page.locator('.farm-prices caption').innerText(), T.prices.date.replace('{day}', '2026-12-19'))
+    await page.locator('.farm-fx--banner').waitFor({state:'detached'})
+    await layout(page,tag+'-prices');await shot('prices')
     await tab('warehouse')
     await page.locator('.farm-stock').first().waitFor()
     await layout(page,tag+'-warehouse');await shot('warehouse')
@@ -216,6 +231,7 @@ async function run(lang,width,theme) {
     await tab('log')
     await page.locator('.farm-log li').first().waitFor()
     assert.equal(await page.locator('.farm-log li').count(),3)
+    assert.equal(await page.locator('.farm-log li').filter({hasText:T.logMarket}).count(),1,'legacy Market logs still render')
     await layout(page,tag+'-log');await shot('log')
     await tab('my')
     mock.failHarvest()
@@ -232,9 +248,9 @@ async function run(lang,width,theme) {
     await layout(page,tag+'-night');await shot('night')
     await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'))
     await page.locator('.farm-scene--day').waitFor()
-    await page.getByRole('button',{name:T.market,exact:true}).click()
-    await page.waitForURL('**/market')
-    assert.equal(mock.requests.filter(r=>r.endpoint==='event'&&r.body.kind==='market_click').length,1)
+    assert.equal(await page.locator('.farm-panel a[href="/market"]').count(),0)
+    assert.equal(await page.locator('.farm-panel-heading button').count(),0,'My Farm has no Market button')
+    assert.equal(mock.requests.filter(r=>r.endpoint==='event').length,0)
     assert.deepEqual(errors,[],tag+': unexpected browser errors')
     reports.push({tag,result:'PASS',minContrast:Math.min(...layoutReports.filter(row=>row.label.startsWith(tag)).map(row=>row.minContrast)),pageerrors:0,consoleErrors:0})
   } finally { await context.close() }
@@ -327,6 +343,33 @@ async function skipGuide() {
     assert.equal(await page.locator('.farm-tutorial').count(),0)
   } finally { await context.close() }
 }
+async function priceRefresh() {
+  for (const width of [390, 1440]) {
+    const context = await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'})
+    try {
+      const mock = await setup(context,'en')
+      mock.failPrices()
+      const page = await context.newPage(), errors = []
+      page.on('pageerror',e=>errors.push(e.message))
+      page.on('console',m=>{if(m.type()==='error'&&!(/Failed to load resource/.test(m.text())&&mock.expectedFailures.has(new URL(m.location().url||'http://local').pathname)))errors.push(m.text())})
+      await quietInit(page,'en')
+      await page.clock.install()
+      await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
+      await page.getByRole('button',{name:en.farm.tabs.prices,exact:true}).click()
+      await page.getByRole('alert').filter({hasText:'Prices unavailable'}).waitFor()
+      await page.getByRole('button',{name:en.farm.retry,exact:true}).click()
+      await page.locator('.farm-prices tbody tr').first().waitFor()
+      assert.equal(await page.locator('.farm-prices tbody tr').count(),12)
+      const before = mock.requests.filter(r=>r.endpoint==='prices').length
+      mock.setPricesDay('2026-12-20')
+      await page.clock.fastForward(30001)
+      await page.waitForFunction(()=>document.querySelector('.farm-prices caption')?.textContent.includes('2026-12-20'))
+      assert.ok(mock.requests.filter(r=>r.endpoint==='prices').length>before,'visible polling refreshes the board')
+      assert.deepEqual(errors,[])
+      console.log('PASS prices retry/poll',width)
+    } finally { await context.close() }
+  }
+}
 async function closedBetaGate() {
   for (const role of ['user', 'admin']) for (const width of [390, 1440]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } })
@@ -349,6 +392,6 @@ async function closedBetaGate() {
     } finally { await context.close() }
   }
 }
-try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} await skipGuide(); await closedBetaGate() }
+try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} await skipGuide(); await priceRefresh(); await closedBetaGate() }
 finally { await browser.close();await server.stop();await fs.writeFile(path.join(out,'report.json'),JSON.stringify(reports,null,2)+'\n');await fs.writeFile(path.join(out,'layout-report.json'),JSON.stringify(layoutReports,null,2)+'\n');await fs.writeFile(path.join(out,'tutorial-report.json'),JSON.stringify(tutorialReports,null,2)+'\n') }
-console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; skip/reload and 4 closed-beta gates passed; screenshots: ${path.relative(process.cwd(),out)}`)
+console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; skip/reload, 2 price retry/poll cases and 4 closed-beta gates passed; screenshots: ${path.relative(process.cwd(),out)}`)

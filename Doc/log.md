@@ -336,12 +336,19 @@
 ## 0. Current Status
 
 - 线上版本：1.0.72（`844a953`；Deploy 与 Backend Tests success）。
-- 进行中：无（农场保持 horizon 封测可见）。
-- 阻塞：无。
+- 进行中：Farm 独立行情一览表／移除集市入口（本地实现，待独立评审；保持 horizon 封测）。
+- 阻塞：子会话策略不允许启动 code-reviewer，Fable 5.1 独立评审待主会话完成。
 - 下一步：网站公告（1.0.73，复用 user_seen_marks）；Farm PR6 计划（每日小目标 + 图鉴成就）。
 - 更新日期：2026-12-20。
 
 ### Latest Summary
+
+## 2026-12-20 — Farm 行情一览表／移除集市入口（本地，评审待完成）
+
+- **范围**：移除 My Farm 的集市按钮、`farm.market`、`POST /api/farm/event` 与 `record_event`；保留 `farm.logMarket` 和历史 `market_click` 日志显示。新增 Prices／行情页签：全部12种作物、插画、今日／昨日单价、单小数涨跌幅／持平及热卖标记；390紧凑行、1440表格，中英／亮暗主题。
+- **后端**：纯 `daily_prices(day)` 保持原 SHA-1 日种子、配置顺序、hot不消耗随机数与半向上取整；`ensure_prices` 持久化不变。`GET /api/farm/prices` 沿用登录＋horizon封测门禁，按Chicago业务日和日期运算推昨天；行情读取零SQL／零价格行写入，无schema变更。
+- **回归**：后端 **1104 passed +155 subtests**（本分支既有1095＋新增9；农场 **233/233**）；原event登录参数替换为prices，限流用buy验证共享额度，日志保留／清理改用真实steal，不删其余断言。前端 **165/165**、i18n shadow clean、build通过（既有大chunk提示）；Chromium UI **8/8**、新手流程 **8/8**、行情重试／轮询 **2/2**、封测 **4/4**，`/farm` DOM **2/2**，全部零非预期浏览器错误、无溢出／裁切；行情对比最低 **6.84:1**。见[验证记录](fix-shots/20261220-farm-prices/verification.md)。
+- **评审／边界**：作者Codex，**unreviewed**；Fable 5.1启动被子会话工具策略拒绝（仅允许implementer），无独立verdict／P1结论，交主会话复审。仅提交`feat/farm-prices`；不push、不部署、不改`release.json`，不声称iPhone真机验收。
 
 ## 2026-12-20 — Message Board 匿名留言（1.0.72 · 844a953 · 已上线）
 

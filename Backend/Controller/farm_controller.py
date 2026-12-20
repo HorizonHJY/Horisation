@@ -76,6 +76,13 @@ def shop():
     return jsonify(ok=True, **farm_db.get_shop(request.current_user['username']))
 
 
+@farm_bp.route('/prices', methods=['GET'])
+@login_required
+@_horizon_only
+def prices():
+    return jsonify(ok=True, **farm_db.get_price_board())
+
+
 @farm_bp.route('/warehouse', methods=['GET'])
 @login_required
 @_horizon_only
@@ -209,12 +216,3 @@ def friend_farm(username):
 @_horizon_only
 def log():
     return jsonify(ok=True, **farm_db.list_log(request.current_user['username'], request.args.get('limit', 50)))
-
-
-@farm_bp.route('/event', methods=['POST'])
-@login_required
-@_horizon_only
-@_farm_write
-def event(owner, data):
-    farm_db.record_event(owner, data.get('kind'))
-    return '', 204

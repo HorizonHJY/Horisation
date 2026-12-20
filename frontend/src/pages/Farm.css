@@ -130,3 +130,23 @@
 }
 
 [data-theme="dark"] .farm-ui .farm-sell-all:not(:disabled) { background: var(--accent-text); color: var(--bg-page); border-color: var(--accent-text); }
+
+.farm-price-board { container-type: inline-size; }
+.farm-prices { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.farm-prices caption { text-align: start; color: var(--text-secondary); padding-bottom: 12px; font-size: .8rem; }
+.farm-prices th, .farm-prices td { padding: 10px 12px; text-align: end; border-bottom: 1px solid var(--border-medium); background: var(--bg-surface); color: var(--text-primary); }
+.farm-prices thead { position: sticky; top: 0; z-index: 1; }
+.farm-prices th:first-child { width: 40%; text-align: start; }
+.farm-prices th:nth-child(2) { width: 18%; }
+.farm-prices th:nth-child(3) { width: 20%; }
+.farm-prices th:nth-child(4) { width: 22%; }
+.farm-price-crop { display: flex; align-items: center; gap: 8px; }
+.farm-price-crop > svg { flex-shrink: 0; }
+.farm-price-crop > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; overflow-wrap: anywhere; }
+@container (width < 540px) {
+  .farm-prices { font-size: .75rem; }
+  .farm-prices th, .farm-prices td { padding: 8px 4px; }
+  .farm-price-crop { gap: 4px; }
+  .farm-price-crop > svg { width: 28px; height: 28px; }
+  .farm-price-crop .farm-badge { font-size: .65rem; padding: 2px 4px; }
+}

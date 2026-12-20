@@ -2342,8 +2342,7 @@ const zh = {
     "LEVEL_ONLY_CROP": "这种作物需要提升平台等级来解锁。",
     "ALREADY_RIPE": "作物已经成熟了。",
     "ITEM_ALREADY_USED": "这一茬已经施过肥了。",
-    "NO_ITEM": "没有化肥了，请前往商店购买。",
-    "BAD_EVENT": "不支持这种农场事件。"
+    "NO_ITEM": "没有化肥了，请前往商店购买。"
   },
   "polls": {
     "anonymous": "匿名投票",
@@ -3120,7 +3119,18 @@ const zh = {
       "friends": "好友",
       "warehouse": "仓库",
       "shop": "商店",
+      "prices": "行情",
       "log": "动态"
+    },
+    "prices": {
+      "crop": "作物",
+      "today": "今日",
+      "yesterday": "昨日",
+      "change": "涨跌",
+      "date": "{day} · 金币／个",
+      "up": "上涨 {n}%",
+      "down": "下跌 {n}%",
+      "unchanged": "持平"
     },
     "state": {
       "empty": "空地",
@@ -3207,7 +3217,6 @@ const zh = {
     "coins": "{n} 金币",
     "level": "等级 {n}",
     "capacity": "仓库 {n}/{cap}",
-    "market": "去集市看看",
     "inspect": "查看生长",
     "decrease": "减少{crop}数量",
     "increase": "增加{crop}数量",

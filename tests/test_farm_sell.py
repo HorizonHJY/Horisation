@@ -109,7 +109,7 @@ def test_sell_requires_login(client):
 def test_sell_rate_limit_shared_with_other_writes_and_recovers(client, farm):
     for _ in range(19):
         assert client.post('/api/farm/sell', json={'items': []}).status_code == 400
-    assert client.post('/api/farm/event', json={'kind': 'market_click'}).status_code == 204
+    assert client.post('/api/farm/buy', json={'item_type': 'invalid'}).status_code == 400
     response = client.post('/api/farm/sell', json={'items': []})
     assert response.status_code == 429 and response.json['code'] == 'RATE_LIMITED'
     farm[1]['mono'] += 60
