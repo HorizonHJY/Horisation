@@ -1,8 +1,8 @@
 {
-  "version": "1.0.68",
-  "display": "1.0.68",
-  "git_sha": "a2c8720",
-  "released_at": "2026-12-19T19:34:18Z",
-  "summary_zh": "农场第三阶段 PR3（只后端）：原子批量售卖与金币流水、成熟提醒 worker。",
-  "summary_en": "Farm PR3 (backend only): atomic batch sell with coin ledger and the ripe-reminder worker."
+  "version": "1.0.69",
+  "display": "1.0.69",
+  "git_sha": "029d609",
+  "released_at": "2026-12-20T03:28:56Z",
+  "summary_zh": "农场 PR4（前端）：/farm 页面与导航入口，含我的农场、好友、仓库、商店、动态五个标签页。",
+  "summary_en": "Farm PR4 (frontend): the /farm page and nav entry with My Farm, Friends, Warehouse, Shop and Log tabs."
 }
