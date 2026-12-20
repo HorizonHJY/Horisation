@@ -1,0 +1,1754 @@
+{
+  "generated_at": "2026-12-20T22:27:07.396Z",
+  "harness": "smoke-lib.mjs + fake-socket-io.js",
+  "base": "http://127.0.0.1:5199",
+  "summary": {
+    "cases": 24,
+    "passed": 24,
+    "failed": 0,
+    "checkpoints": 184,
+    "screenshots": 96
+  },
+  "results": [
+    {
+      "label": "member-390-en-light",
+      "kind": "member",
+      "width": 390,
+      "lang": "en",
+      "theme": "light",
+      "verdict": "PASS",
+      "checks": [
+        "newest unread wins over newer already-read row; Home lists all active rows and dots",
+        "bilingual fallback in both directions; opening Home details never marks seen",
+        "info: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "warning: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "Dismiss POST optimistically hides every unread banner/card dot before response",
+        "successful seen response clears racing refresh without a socket echo",
+        "announcements_seen synchronizes banner and card dots without echo POST",
+        "announcement_new and announcement_archived refetch and select remaining newest unread",
+        "visible visibilitychange refresh; empty Home card renders nothing",
+        "reconnect repairs snapshot without marking seen",
+        "banner and Modal fall back when selected language fields are empty",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "member-390-en-light-info-banner.png",
+        "member-390-en-light-info-more.png",
+        "member-390-en-light-warning-banner.png",
+        "member-390-en-light-warning-more.png",
+        "member-390-en-light-optimistic-dismiss.png",
+        "member-390-en-light-empty-home.png"
+      ],
+      "contrast": {
+        "info": {
+          ".ann-banner-title": 9.048349533265307,
+          "button:first-of-type": 9.048349533265307,
+          "button:last-of-type": 9.048349533265307
+        },
+        "warning": {
+          ".ann-banner-title": 7.809447318865435,
+          "button:first-of-type": 7.809447318865435,
+          "button:last-of-type": 7.809447318865435
+        }
+      },
+      "geometry": {
+        "info": {
+          "height": 43.984375,
+          "left": 18,
+          "right": 372,
+          "width": 390,
+          "lines": [
+            {
+              "top": -920.015625,
+              "bottom": -906.015625,
+              "left": 28.59375,
+              "right": 42.59375
+            },
+            {
+              "top": -924.203125,
+              "bottom": -901.8125,
+              "left": 50.59375,
+              "right": 223.828125
+            },
+            {
+              "top": -929.203125,
+              "bottom": -896.8125,
+              "left": 231.828125,
+              "right": 284.078125
+            },
+            {
+              "top": -929.203125,
+              "bottom": -896.8125,
+              "left": 292.078125,
+              "right": 361.40625
+            }
+          ],
+          "bodyHidden": true
+        },
+        "warning": {
+          "height": 43.984375,
+          "left": 18,
+          "right": 372,
+          "width": 390,
+          "lines": [
+            {
+              "top": 96.984375,
+              "bottom": 110.984375,
+              "left": 28.59375,
+              "right": 42.59375
+            },
+            {
+              "top": 92.796875,
+              "bottom": 115.1875,
+              "left": 50.59375,
+              "right": 223.828125
+            },
+            {
+              "top": 87.796875,
+              "bottom": 120.1875,
+              "left": 231.828125,
+              "right": 284.078125
+            },
+            {
+              "top": 87.796875,
+              "bottom": 120.1875,
+              "left": 292.078125,
+              "right": 361.40625
+            }
+          ],
+          "bodyHidden": true
+        }
+      },
+      "requests": {
+        "gets": 11,
+        "seenPosts": 1
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "system-390-en-light",
+      "kind": "system",
+      "width": 390,
+      "lang": "en",
+      "theme": "light",
+      "verdict": "PASS",
+      "checks": [
+        "System route renders all four computed visibility chips",
+        "create bilingual warning with internal link/duration; disabled empty form; list updates",
+        "edit prefilled bilingual fields/tone; keep duration sends no duration_hours and preserves expiry",
+        "archive POST updates computed chip and removes archive action",
+        "ConfirmDialog cancel makes no DELETE; explicit confirmation deletes exactly once and refreshes list",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "system-390-en-light-computed-chips.png",
+        "system-390-en-light-create-form.png",
+        "system-390-en-light-edited.png",
+        "system-390-en-light-archived.png",
+        "system-390-en-light-delete-confirm.png"
+      ],
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements",
+          "payload": {
+            "title_zh": "新建的公告",
+            "title_en": "Created announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "warning",
+            "link": "/market?cat=books",
+            "duration_hours": 24
+          }
+        },
+        {
+          "method": "PUT",
+          "path": "/api/admin/announcements/created",
+          "payload": {
+            "title_zh": "编辑后的公告",
+            "title_en": "Edited announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "info",
+            "link": "/market?cat=books"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements/created/archive",
+          "payload": null
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/announcements/created",
+          "payload": null
+        }
+      ],
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "guest-390-en-light",
+      "kind": "guest",
+      "width": 390,
+      "lang": "en",
+      "theme": "light",
+      "verdict": "PASS",
+      "checks": [
+        "real Continue as guest flow: Home/card accessible, no banner/dots/seen POST; full details readable",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "guest-390-en-light-home-details.png"
+      ],
+      "requests": {
+        "gets": 2,
+        "seenPosts": 0
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "member-390-en-dark",
+      "kind": "member",
+      "width": 390,
+      "lang": "en",
+      "theme": "dark",
+      "verdict": "PASS",
+      "checks": [
+        "newest unread wins over newer already-read row; Home lists all active rows and dots",
+        "bilingual fallback in both directions; opening Home details never marks seen",
+        "info: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "warning: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "Dismiss POST optimistically hides every unread banner/card dot before response",
+        "successful seen response clears racing refresh without a socket echo",
+        "announcements_seen synchronizes banner and card dots without echo POST",
+        "announcement_new and announcement_archived refetch and select remaining newest unread",
+        "visible visibilitychange refresh; empty Home card renders nothing",
+        "reconnect repairs snapshot without marking seen",
+        "banner and Modal fall back when selected language fields are empty",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "member-390-en-dark-info-banner.png",
+        "member-390-en-dark-info-more.png",
+        "member-390-en-dark-warning-banner.png",
+        "member-390-en-dark-warning-more.png",
+        "member-390-en-dark-optimistic-dismiss.png",
+        "member-390-en-dark-empty-home.png"
+      ],
+      "contrast": {
+        "info": {
+          ".ann-banner-title": 10.92418236246377,
+          "button:first-of-type": 10.92418236246377,
+          "button:last-of-type": 10.92418236246377
+        },
+        "warning": {
+          ".ann-banner-title": 10.348518332424817,
+          "button:first-of-type": 10.348518332424817,
+          "button:last-of-type": 10.348518332424817
+        }
+      },
+      "geometry": {
+        "info": {
+          "height": 43.984375,
+          "left": 18,
+          "right": 372,
+          "width": 390,
+          "lines": [
+            {
+              "top": -920.015625,
+              "bottom": -906.015625,
+              "left": 28.59375,
+              "right": 42.59375
+            },
+            {
+              "top": -924.203125,
+              "bottom": -901.8125,
+              "left": 50.59375,
+              "right": 223.828125
+            },
+            {
+              "top": -929.203125,
+              "bottom": -896.8125,
+              "left": 231.828125,
+              "right": 284.078125
+            },
+            {
+              "top": -929.203125,
+              "bottom": -896.8125,
+              "left": 292.078125,
+              "right": 361.40625
+            }
+          ],
+          "bodyHidden": true
+        },
+        "warning": {
+          "height": 43.984375,
+          "left": 18,
+          "right": 372,
+          "width": 390,
+          "lines": [
+            {
+              "top": 96.984375,
+              "bottom": 110.984375,
+              "left": 28.59375,
+              "right": 42.59375
+            },
+            {
+              "top": 92.796875,
+              "bottom": 115.1875,
+              "left": 50.59375,
+              "right": 223.828125
+            },
+            {
+              "top": 87.796875,
+              "bottom": 120.1875,
+              "left": 231.828125,
+              "right": 284.078125
+            },
+            {
+              "top": 87.796875,
+              "bottom": 120.1875,
+              "left": 292.078125,
+              "right": 361.40625
+            }
+          ],
+          "bodyHidden": true
+        }
+      },
+      "requests": {
+        "gets": 11,
+        "seenPosts": 1
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "system-390-en-dark",
+      "kind": "system",
+      "width": 390,
+      "lang": "en",
+      "theme": "dark",
+      "verdict": "PASS",
+      "checks": [
+        "System route renders all four computed visibility chips",
+        "create bilingual warning with internal link/duration; disabled empty form; list updates",
+        "edit prefilled bilingual fields/tone; keep duration sends no duration_hours and preserves expiry",
+        "archive POST updates computed chip and removes archive action",
+        "ConfirmDialog cancel makes no DELETE; explicit confirmation deletes exactly once and refreshes list",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "system-390-en-dark-computed-chips.png",
+        "system-390-en-dark-create-form.png",
+        "system-390-en-dark-edited.png",
+        "system-390-en-dark-archived.png",
+        "system-390-en-dark-delete-confirm.png"
+      ],
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements",
+          "payload": {
+            "title_zh": "新建的公告",
+            "title_en": "Created announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "warning",
+            "link": "/market?cat=books",
+            "duration_hours": 24
+          }
+        },
+        {
+          "method": "PUT",
+          "path": "/api/admin/announcements/created",
+          "payload": {
+            "title_zh": "编辑后的公告",
+            "title_en": "Edited announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "info",
+            "link": "/market?cat=books"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements/created/archive",
+          "payload": null
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/announcements/created",
+          "payload": null
+        }
+      ],
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "guest-390-en-dark",
+      "kind": "guest",
+      "width": 390,
+      "lang": "en",
+      "theme": "dark",
+      "verdict": "PASS",
+      "checks": [
+        "real Continue as guest flow: Home/card accessible, no banner/dots/seen POST; full details readable",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "guest-390-en-dark-home-details.png"
+      ],
+      "requests": {
+        "gets": 2,
+        "seenPosts": 0
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "member-390-zh-light",
+      "kind": "member",
+      "width": 390,
+      "lang": "zh",
+      "theme": "light",
+      "verdict": "PASS",
+      "checks": [
+        "newest unread wins over newer already-read row; Home lists all active rows and dots",
+        "bilingual fallback in both directions; opening Home details never marks seen",
+        "info: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "warning: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "Dismiss POST optimistically hides every unread banner/card dot before response",
+        "successful seen response clears racing refresh without a socket echo",
+        "announcements_seen synchronizes banner and card dots without echo POST",
+        "announcement_new and announcement_archived refetch and select remaining newest unread",
+        "visible visibilitychange refresh; empty Home card renders nothing",
+        "reconnect repairs snapshot without marking seen",
+        "banner and Modal fall back when selected language fields are empty",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "member-390-zh-light-info-banner.png",
+        "member-390-zh-light-info-more.png",
+        "member-390-zh-light-warning-banner.png",
+        "member-390-zh-light-warning-more.png",
+        "member-390-zh-light-optimistic-dismiss.png",
+        "member-390-zh-light-empty-home.png"
+      ],
+      "contrast": {
+        "info": {
+          ".ann-banner-title": 9.048349533265307,
+          "button:first-of-type": 9.048349533265307,
+          "button:last-of-type": 9.048349533265307
+        },
+        "warning": {
+          ".ann-banner-title": 7.809447318865435,
+          "button:first-of-type": 7.809447318865435,
+          "button:last-of-type": 7.809447318865435
+        }
+      },
+      "geometry": {
+        "info": {
+          "height": 43.984375,
+          "left": 18,
+          "right": 372,
+          "width": 390,
+          "lines": [
+            {
+              "top": -920.015625,
+              "bottom": -906.015625,
+              "left": 28.59375,
+              "right": 42.59375
+            },
+            {
+              "top": -924.203125,
+              "bottom": -901.8125,
+              "left": 50.59375,
+              "right": 253.40625
+            },
+            {
+              "top": -929.203125,
+              "bottom": -896.8125,
+              "left": 261.40625,
+              "right": 307.40625
+            },
+            {
+              "top": -929.203125,
+              "bottom": -896.8125,
+              "left": 315.40625,
+              "right": 361.40625
+            }
+          ],
+          "bodyHidden": true
+        },
+        "warning": {
+          "height": 43.984375,
+          "left": 18,
+          "right": 372,
+          "width": 390,
+          "lines": [
+            {
+              "top": 96.984375,
+              "bottom": 110.984375,
+              "left": 28.59375,
+              "right": 42.59375
+            },
+            {
+              "top": 92.796875,
+              "bottom": 115.1875,
+              "left": 50.59375,
+              "right": 253.40625
+            },
+            {
+              "top": 87.796875,
+              "bottom": 120.1875,
+              "left": 261.40625,
+              "right": 307.40625
+            },
+            {
+              "top": 87.796875,
+              "bottom": 120.1875,
+              "left": 315.40625,
+              "right": 361.40625
+            }
+          ],
+          "bodyHidden": true
+        }
+      },
+      "requests": {
+        "gets": 11,
+        "seenPosts": 1
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "system-390-zh-light",
+      "kind": "system",
+      "width": 390,
+      "lang": "zh",
+      "theme": "light",
+      "verdict": "PASS",
+      "checks": [
+        "System route renders all four computed visibility chips",
+        "create bilingual warning with internal link/duration; disabled empty form; list updates",
+        "edit prefilled bilingual fields/tone; keep duration sends no duration_hours and preserves expiry",
+        "archive POST updates computed chip and removes archive action",
+        "ConfirmDialog cancel makes no DELETE; explicit confirmation deletes exactly once and refreshes list",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "system-390-zh-light-computed-chips.png",
+        "system-390-zh-light-create-form.png",
+        "system-390-zh-light-edited.png",
+        "system-390-zh-light-archived.png",
+        "system-390-zh-light-delete-confirm.png"
+      ],
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements",
+          "payload": {
+            "title_zh": "新建的公告",
+            "title_en": "Created announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "warning",
+            "link": "/market?cat=books",
+            "duration_hours": 24
+          }
+        },
+        {
+          "method": "PUT",
+          "path": "/api/admin/announcements/created",
+          "payload": {
+            "title_zh": "编辑后的公告",
+            "title_en": "Edited announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "info",
+            "link": "/market?cat=books"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements/created/archive",
+          "payload": null
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/announcements/created",
+          "payload": null
+        }
+      ],
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "guest-390-zh-light",
+      "kind": "guest",
+      "width": 390,
+      "lang": "zh",
+      "theme": "light",
+      "verdict": "PASS",
+      "checks": [
+        "real Continue as guest flow: Home/card accessible, no banner/dots/seen POST; full details readable",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "guest-390-zh-light-home-details.png"
+      ],
+      "requests": {
+        "gets": 2,
+        "seenPosts": 0
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "member-390-zh-dark",
+      "kind": "member",
+      "width": 390,
+      "lang": "zh",
+      "theme": "dark",
+      "verdict": "PASS",
+      "checks": [
+        "newest unread wins over newer already-read row; Home lists all active rows and dots",
+        "bilingual fallback in both directions; opening Home details never marks seen",
+        "info: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "warning: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "Dismiss POST optimistically hides every unread banner/card dot before response",
+        "successful seen response clears racing refresh without a socket echo",
+        "announcements_seen synchronizes banner and card dots without echo POST",
+        "announcement_new and announcement_archived refetch and select remaining newest unread",
+        "visible visibilitychange refresh; empty Home card renders nothing",
+        "reconnect repairs snapshot without marking seen",
+        "banner and Modal fall back when selected language fields are empty",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "member-390-zh-dark-info-banner.png",
+        "member-390-zh-dark-info-more.png",
+        "member-390-zh-dark-warning-banner.png",
+        "member-390-zh-dark-warning-more.png",
+        "member-390-zh-dark-optimistic-dismiss.png",
+        "member-390-zh-dark-empty-home.png"
+      ],
+      "contrast": {
+        "info": {
+          ".ann-banner-title": 10.92418236246377,
+          "button:first-of-type": 10.92418236246377,
+          "button:last-of-type": 10.92418236246377
+        },
+        "warning": {
+          ".ann-banner-title": 10.348518332424817,
+          "button:first-of-type": 10.348518332424817,
+          "button:last-of-type": 10.348518332424817
+        }
+      },
+      "geometry": {
+        "info": {
+          "height": 43.984375,
+          "left": 18,
+          "right": 372,
+          "width": 390,
+          "lines": [
+            {
+              "top": -920.015625,
+              "bottom": -906.015625,
+              "left": 28.59375,
+              "right": 42.59375
+            },
+            {
+              "top": -924.203125,
+              "bottom": -901.8125,
+              "left": 50.59375,
+              "right": 253.40625
+            },
+            {
+              "top": -929.203125,
+              "bottom": -896.8125,
+              "left": 261.40625,
+              "right": 307.40625
+            },
+            {
+              "top": -929.203125,
+              "bottom": -896.8125,
+              "left": 315.40625,
+              "right": 361.40625
+            }
+          ],
+          "bodyHidden": true
+        },
+        "warning": {
+          "height": 43.984375,
+          "left": 18,
+          "right": 372,
+          "width": 390,
+          "lines": [
+            {
+              "top": 96.984375,
+              "bottom": 110.984375,
+              "left": 28.59375,
+              "right": 42.59375
+            },
+            {
+              "top": 92.796875,
+              "bottom": 115.1875,
+              "left": 50.59375,
+              "right": 253.40625
+            },
+            {
+              "top": 87.796875,
+              "bottom": 120.1875,
+              "left": 261.40625,
+              "right": 307.40625
+            },
+            {
+              "top": 87.796875,
+              "bottom": 120.1875,
+              "left": 315.40625,
+              "right": 361.40625
+            }
+          ],
+          "bodyHidden": true
+        }
+      },
+      "requests": {
+        "gets": 11,
+        "seenPosts": 1
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "system-390-zh-dark",
+      "kind": "system",
+      "width": 390,
+      "lang": "zh",
+      "theme": "dark",
+      "verdict": "PASS",
+      "checks": [
+        "System route renders all four computed visibility chips",
+        "create bilingual warning with internal link/duration; disabled empty form; list updates",
+        "edit prefilled bilingual fields/tone; keep duration sends no duration_hours and preserves expiry",
+        "archive POST updates computed chip and removes archive action",
+        "ConfirmDialog cancel makes no DELETE; explicit confirmation deletes exactly once and refreshes list",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "system-390-zh-dark-computed-chips.png",
+        "system-390-zh-dark-create-form.png",
+        "system-390-zh-dark-edited.png",
+        "system-390-zh-dark-archived.png",
+        "system-390-zh-dark-delete-confirm.png"
+      ],
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements",
+          "payload": {
+            "title_zh": "新建的公告",
+            "title_en": "Created announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "warning",
+            "link": "/market?cat=books",
+            "duration_hours": 24
+          }
+        },
+        {
+          "method": "PUT",
+          "path": "/api/admin/announcements/created",
+          "payload": {
+            "title_zh": "编辑后的公告",
+            "title_en": "Edited announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "info",
+            "link": "/market?cat=books"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements/created/archive",
+          "payload": null
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/announcements/created",
+          "payload": null
+        }
+      ],
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "guest-390-zh-dark",
+      "kind": "guest",
+      "width": 390,
+      "lang": "zh",
+      "theme": "dark",
+      "verdict": "PASS",
+      "checks": [
+        "real Continue as guest flow: Home/card accessible, no banner/dots/seen POST; full details readable",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "guest-390-zh-dark-home-details.png"
+      ],
+      "requests": {
+        "gets": 2,
+        "seenPosts": 0
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "member-1440-en-light",
+      "kind": "member",
+      "width": 1440,
+      "lang": "en",
+      "theme": "light",
+      "verdict": "PASS",
+      "checks": [
+        "newest unread wins over newer already-read row; Home lists all active rows and dots",
+        "bilingual fallback in both directions; opening Home details never marks seen",
+        "info: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "warning: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "Dismiss POST optimistically hides every unread banner/card dot before response",
+        "successful seen response clears racing refresh without a socket echo",
+        "announcements_seen synchronizes banner and card dots without echo POST",
+        "announcement_new and announcement_archived refetch and select remaining newest unread",
+        "visible visibilitychange refresh; empty Home card renders nothing",
+        "reconnect repairs snapshot without marking seen",
+        "banner and Modal fall back when selected language fields are empty",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "member-1440-en-light-info-banner.png",
+        "member-1440-en-light-info-more.png",
+        "member-1440-en-light-warning-banner.png",
+        "member-1440-en-light-warning-more.png",
+        "member-1440-en-light-optimistic-dismiss.png",
+        "member-1440-en-light-empty-home.png"
+      ],
+      "contrast": {
+        "info": {
+          ".ann-banner-title": 9.048349533265307,
+          ".ann-banner-body": 9.048349533265307,
+          "button:first-of-type": 9.048349533265307,
+          "button:last-of-type": 9.048349533265307
+        },
+        "warning": {
+          ".ann-banner-title": 7.809447318865435,
+          ".ann-banner-body": 7.809447318865435,
+          "button:first-of-type": 7.809447318865435,
+          "button:last-of-type": 7.809447318865435
+        }
+      },
+      "geometry": {
+        "info": {
+          "height": 43.984375,
+          "left": 36,
+          "right": 1404,
+          "width": 1440,
+          "lines": [
+            {
+              "top": -437.015625,
+              "bottom": -423.015625,
+              "left": 46.59375,
+              "right": 60.59375
+            },
+            {
+              "top": -441.203125,
+              "bottom": -418.8125,
+              "left": 68.59375,
+              "right": 899.234375
+            },
+            {
+              "top": -441.203125,
+              "bottom": -418.8125,
+              "left": 907.234375,
+              "right": 1255.828125
+            },
+            {
+              "top": -446.203125,
+              "bottom": -413.8125,
+              "left": 1263.828125,
+              "right": 1316.078125
+            },
+            {
+              "top": -446.203125,
+              "bottom": -413.8125,
+              "left": 1324.078125,
+              "right": 1393.40625
+            }
+          ],
+          "bodyHidden": false
+        },
+        "warning": {
+          "height": 43.984375,
+          "left": 36,
+          "right": 1404,
+          "width": 1440,
+          "lines": [
+            {
+              "top": 106.984375,
+              "bottom": 120.984375,
+              "left": 46.59375,
+              "right": 60.59375
+            },
+            {
+              "top": 102.796875,
+              "bottom": 125.1875,
+              "left": 68.59375,
+              "right": 899.234375
+            },
+            {
+              "top": 102.796875,
+              "bottom": 125.1875,
+              "left": 907.234375,
+              "right": 1255.828125
+            },
+            {
+              "top": 97.796875,
+              "bottom": 130.1875,
+              "left": 1263.828125,
+              "right": 1316.078125
+            },
+            {
+              "top": 97.796875,
+              "bottom": 130.1875,
+              "left": 1324.078125,
+              "right": 1393.40625
+            }
+          ],
+          "bodyHidden": false
+        }
+      },
+      "requests": {
+        "gets": 11,
+        "seenPosts": 1
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "system-1440-en-light",
+      "kind": "system",
+      "width": 1440,
+      "lang": "en",
+      "theme": "light",
+      "verdict": "PASS",
+      "checks": [
+        "System route renders all four computed visibility chips",
+        "create bilingual warning with internal link/duration; disabled empty form; list updates",
+        "edit prefilled bilingual fields/tone; keep duration sends no duration_hours and preserves expiry",
+        "archive POST updates computed chip and removes archive action",
+        "ConfirmDialog cancel makes no DELETE; explicit confirmation deletes exactly once and refreshes list",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "system-1440-en-light-computed-chips.png",
+        "system-1440-en-light-create-form.png",
+        "system-1440-en-light-edited.png",
+        "system-1440-en-light-archived.png",
+        "system-1440-en-light-delete-confirm.png"
+      ],
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements",
+          "payload": {
+            "title_zh": "新建的公告",
+            "title_en": "Created announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "warning",
+            "link": "/market?cat=books",
+            "duration_hours": 24
+          }
+        },
+        {
+          "method": "PUT",
+          "path": "/api/admin/announcements/created",
+          "payload": {
+            "title_zh": "编辑后的公告",
+            "title_en": "Edited announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "info",
+            "link": "/market?cat=books"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements/created/archive",
+          "payload": null
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/announcements/created",
+          "payload": null
+        }
+      ],
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "guest-1440-en-light",
+      "kind": "guest",
+      "width": 1440,
+      "lang": "en",
+      "theme": "light",
+      "verdict": "PASS",
+      "checks": [
+        "real Continue as guest flow: Home/card accessible, no banner/dots/seen POST; full details readable",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "guest-1440-en-light-home-details.png"
+      ],
+      "requests": {
+        "gets": 2,
+        "seenPosts": 0
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "member-1440-en-dark",
+      "kind": "member",
+      "width": 1440,
+      "lang": "en",
+      "theme": "dark",
+      "verdict": "PASS",
+      "checks": [
+        "newest unread wins over newer already-read row; Home lists all active rows and dots",
+        "bilingual fallback in both directions; opening Home details never marks seen",
+        "info: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "warning: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "Dismiss POST optimistically hides every unread banner/card dot before response",
+        "successful seen response clears racing refresh without a socket echo",
+        "announcements_seen synchronizes banner and card dots without echo POST",
+        "announcement_new and announcement_archived refetch and select remaining newest unread",
+        "visible visibilitychange refresh; empty Home card renders nothing",
+        "reconnect repairs snapshot without marking seen",
+        "banner and Modal fall back when selected language fields are empty",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "member-1440-en-dark-info-banner.png",
+        "member-1440-en-dark-info-more.png",
+        "member-1440-en-dark-warning-banner.png",
+        "member-1440-en-dark-warning-more.png",
+        "member-1440-en-dark-optimistic-dismiss.png",
+        "member-1440-en-dark-empty-home.png"
+      ],
+      "contrast": {
+        "info": {
+          ".ann-banner-title": 10.92418236246377,
+          ".ann-banner-body": 10.92418236246377,
+          "button:first-of-type": 10.92418236246377,
+          "button:last-of-type": 10.92418236246377
+        },
+        "warning": {
+          ".ann-banner-title": 10.348518332424817,
+          ".ann-banner-body": 10.348518332424817,
+          "button:first-of-type": 10.348518332424817,
+          "button:last-of-type": 10.348518332424817
+        }
+      },
+      "geometry": {
+        "info": {
+          "height": 43.984375,
+          "left": 36,
+          "right": 1404,
+          "width": 1440,
+          "lines": [
+            {
+              "top": -437.015625,
+              "bottom": -423.015625,
+              "left": 46.59375,
+              "right": 60.59375
+            },
+            {
+              "top": -441.203125,
+              "bottom": -418.8125,
+              "left": 68.59375,
+              "right": 899.203125
+            },
+            {
+              "top": -441.203125,
+              "bottom": -418.8125,
+              "left": 907.203125,
+              "right": 1255.828125
+            },
+            {
+              "top": -446.203125,
+              "bottom": -413.8125,
+              "left": 1263.828125,
+              "right": 1316.078125
+            },
+            {
+              "top": -446.203125,
+              "bottom": -413.8125,
+              "left": 1324.078125,
+              "right": 1393.40625
+            }
+          ],
+          "bodyHidden": false
+        },
+        "warning": {
+          "height": 43.984375,
+          "left": 36,
+          "right": 1404,
+          "width": 1440,
+          "lines": [
+            {
+              "top": 106.984375,
+              "bottom": 120.984375,
+              "left": 46.59375,
+              "right": 60.59375
+            },
+            {
+              "top": 102.796875,
+              "bottom": 125.1875,
+              "left": 68.59375,
+              "right": 899.203125
+            },
+            {
+              "top": 102.796875,
+              "bottom": 125.1875,
+              "left": 907.203125,
+              "right": 1255.828125
+            },
+            {
+              "top": 97.796875,
+              "bottom": 130.1875,
+              "left": 1263.828125,
+              "right": 1316.078125
+            },
+            {
+              "top": 97.796875,
+              "bottom": 130.1875,
+              "left": 1324.078125,
+              "right": 1393.40625
+            }
+          ],
+          "bodyHidden": false
+        }
+      },
+      "requests": {
+        "gets": 11,
+        "seenPosts": 1
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "system-1440-en-dark",
+      "kind": "system",
+      "width": 1440,
+      "lang": "en",
+      "theme": "dark",
+      "verdict": "PASS",
+      "checks": [
+        "System route renders all four computed visibility chips",
+        "create bilingual warning with internal link/duration; disabled empty form; list updates",
+        "edit prefilled bilingual fields/tone; keep duration sends no duration_hours and preserves expiry",
+        "archive POST updates computed chip and removes archive action",
+        "ConfirmDialog cancel makes no DELETE; explicit confirmation deletes exactly once and refreshes list",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "system-1440-en-dark-computed-chips.png",
+        "system-1440-en-dark-create-form.png",
+        "system-1440-en-dark-edited.png",
+        "system-1440-en-dark-archived.png",
+        "system-1440-en-dark-delete-confirm.png"
+      ],
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements",
+          "payload": {
+            "title_zh": "新建的公告",
+            "title_en": "Created announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "warning",
+            "link": "/market?cat=books",
+            "duration_hours": 24
+          }
+        },
+        {
+          "method": "PUT",
+          "path": "/api/admin/announcements/created",
+          "payload": {
+            "title_zh": "编辑后的公告",
+            "title_en": "Edited announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "info",
+            "link": "/market?cat=books"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements/created/archive",
+          "payload": null
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/announcements/created",
+          "payload": null
+        }
+      ],
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "guest-1440-en-dark",
+      "kind": "guest",
+      "width": 1440,
+      "lang": "en",
+      "theme": "dark",
+      "verdict": "PASS",
+      "checks": [
+        "real Continue as guest flow: Home/card accessible, no banner/dots/seen POST; full details readable",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "guest-1440-en-dark-home-details.png"
+      ],
+      "requests": {
+        "gets": 2,
+        "seenPosts": 0
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "member-1440-zh-light",
+      "kind": "member",
+      "width": 1440,
+      "lang": "zh",
+      "theme": "light",
+      "verdict": "PASS",
+      "checks": [
+        "newest unread wins over newer already-read row; Home lists all active rows and dots",
+        "bilingual fallback in both directions; opening Home details never marks seen",
+        "info: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "warning: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "Dismiss POST optimistically hides every unread banner/card dot before response",
+        "successful seen response clears racing refresh without a socket echo",
+        "announcements_seen synchronizes banner and card dots without echo POST",
+        "announcement_new and announcement_archived refetch and select remaining newest unread",
+        "visible visibilitychange refresh; empty Home card renders nothing",
+        "reconnect repairs snapshot without marking seen",
+        "banner and Modal fall back when selected language fields are empty",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "member-1440-zh-light-info-banner.png",
+        "member-1440-zh-light-info-more.png",
+        "member-1440-zh-light-warning-banner.png",
+        "member-1440-zh-light-warning-more.png",
+        "member-1440-zh-light-optimistic-dismiss.png",
+        "member-1440-zh-light-empty-home.png"
+      ],
+      "contrast": {
+        "info": {
+          ".ann-banner-title": 9.048349533265307,
+          "button:first-of-type": 9.048349533265307,
+          "button:last-of-type": 9.048349533265307
+        },
+        "warning": {
+          ".ann-banner-title": 7.809447318865435,
+          "button:first-of-type": 7.809447318865435,
+          "button:last-of-type": 7.809447318865435
+        }
+      },
+      "geometry": {
+        "info": {
+          "height": 43.984375,
+          "left": 36,
+          "right": 1404,
+          "width": 1440,
+          "lines": [
+            {
+              "top": -461.015625,
+              "bottom": -447.015625,
+              "left": 46.59375,
+              "right": 60.59375
+            },
+            {
+              "top": -465.203125,
+              "bottom": -442.8125,
+              "left": 68.59375,
+              "right": 1277.40625
+            },
+            {
+              "top": -465.203125,
+              "bottom": -442.8125,
+              "left": 1285.40625,
+              "right": 1285.40625
+            },
+            {
+              "top": -470.203125,
+              "bottom": -437.8125,
+              "left": 1293.40625,
+              "right": 1339.40625
+            },
+            {
+              "top": -470.203125,
+              "bottom": -437.8125,
+              "left": 1347.40625,
+              "right": 1393.40625
+            }
+          ],
+          "bodyHidden": false
+        },
+        "warning": {
+          "height": 43.984375,
+          "left": 36,
+          "right": 1404,
+          "width": 1440,
+          "lines": [
+            {
+              "top": 106.984375,
+              "bottom": 120.984375,
+              "left": 46.59375,
+              "right": 60.59375
+            },
+            {
+              "top": 102.796875,
+              "bottom": 125.1875,
+              "left": 68.59375,
+              "right": 1277.40625
+            },
+            {
+              "top": 102.796875,
+              "bottom": 125.1875,
+              "left": 1285.40625,
+              "right": 1285.40625
+            },
+            {
+              "top": 97.796875,
+              "bottom": 130.1875,
+              "left": 1293.40625,
+              "right": 1339.40625
+            },
+            {
+              "top": 97.796875,
+              "bottom": 130.1875,
+              "left": 1347.40625,
+              "right": 1393.40625
+            }
+          ],
+          "bodyHidden": false
+        }
+      },
+      "requests": {
+        "gets": 11,
+        "seenPosts": 1
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "system-1440-zh-light",
+      "kind": "system",
+      "width": 1440,
+      "lang": "zh",
+      "theme": "light",
+      "verdict": "PASS",
+      "checks": [
+        "System route renders all four computed visibility chips",
+        "create bilingual warning with internal link/duration; disabled empty form; list updates",
+        "edit prefilled bilingual fields/tone; keep duration sends no duration_hours and preserves expiry",
+        "archive POST updates computed chip and removes archive action",
+        "ConfirmDialog cancel makes no DELETE; explicit confirmation deletes exactly once and refreshes list",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "system-1440-zh-light-computed-chips.png",
+        "system-1440-zh-light-create-form.png",
+        "system-1440-zh-light-edited.png",
+        "system-1440-zh-light-archived.png",
+        "system-1440-zh-light-delete-confirm.png"
+      ],
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements",
+          "payload": {
+            "title_zh": "新建的公告",
+            "title_en": "Created announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "warning",
+            "link": "/market?cat=books",
+            "duration_hours": 24
+          }
+        },
+        {
+          "method": "PUT",
+          "path": "/api/admin/announcements/created",
+          "payload": {
+            "title_zh": "编辑后的公告",
+            "title_en": "Edited announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "info",
+            "link": "/market?cat=books"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements/created/archive",
+          "payload": null
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/announcements/created",
+          "payload": null
+        }
+      ],
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "guest-1440-zh-light",
+      "kind": "guest",
+      "width": 1440,
+      "lang": "zh",
+      "theme": "light",
+      "verdict": "PASS",
+      "checks": [
+        "real Continue as guest flow: Home/card accessible, no banner/dots/seen POST; full details readable",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "guest-1440-zh-light-home-details.png"
+      ],
+      "requests": {
+        "gets": 2,
+        "seenPosts": 0
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "member-1440-zh-dark",
+      "kind": "member",
+      "width": 1440,
+      "lang": "zh",
+      "theme": "dark",
+      "verdict": "PASS",
+      "checks": [
+        "newest unread wins over newer already-read row; Home lists all active rows and dots",
+        "bilingual fallback in both directions; opening Home details never marks seen",
+        "info: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "warning: localized More, complete plain-text Modal/link, WCAG text/actions >=4.5, one-row/no-overflow",
+        "Dismiss POST optimistically hides every unread banner/card dot before response",
+        "successful seen response clears racing refresh without a socket echo",
+        "announcements_seen synchronizes banner and card dots without echo POST",
+        "announcement_new and announcement_archived refetch and select remaining newest unread",
+        "visible visibilitychange refresh; empty Home card renders nothing",
+        "reconnect repairs snapshot without marking seen",
+        "banner and Modal fall back when selected language fields are empty",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "member-1440-zh-dark-info-banner.png",
+        "member-1440-zh-dark-info-more.png",
+        "member-1440-zh-dark-warning-banner.png",
+        "member-1440-zh-dark-warning-more.png",
+        "member-1440-zh-dark-optimistic-dismiss.png",
+        "member-1440-zh-dark-empty-home.png"
+      ],
+      "contrast": {
+        "info": {
+          ".ann-banner-title": 10.92418236246377,
+          "button:first-of-type": 10.92418236246377,
+          "button:last-of-type": 10.92418236246377
+        },
+        "warning": {
+          ".ann-banner-title": 10.348518332424817,
+          "button:first-of-type": 10.348518332424817,
+          "button:last-of-type": 10.348518332424817
+        }
+      },
+      "geometry": {
+        "info": {
+          "height": 43.984375,
+          "left": 36,
+          "right": 1404,
+          "width": 1440,
+          "lines": [
+            {
+              "top": -461.015625,
+              "bottom": -447.015625,
+              "left": 46.59375,
+              "right": 60.59375
+            },
+            {
+              "top": -465.203125,
+              "bottom": -442.8125,
+              "left": 68.59375,
+              "right": 1277.40625
+            },
+            {
+              "top": -465.203125,
+              "bottom": -442.8125,
+              "left": 1285.40625,
+              "right": 1285.40625
+            },
+            {
+              "top": -470.203125,
+              "bottom": -437.8125,
+              "left": 1293.40625,
+              "right": 1339.40625
+            },
+            {
+              "top": -470.203125,
+              "bottom": -437.8125,
+              "left": 1347.40625,
+              "right": 1393.40625
+            }
+          ],
+          "bodyHidden": false
+        },
+        "warning": {
+          "height": 43.984375,
+          "left": 36,
+          "right": 1404,
+          "width": 1440,
+          "lines": [
+            {
+              "top": 106.984375,
+              "bottom": 120.984375,
+              "left": 46.59375,
+              "right": 60.59375
+            },
+            {
+              "top": 102.796875,
+              "bottom": 125.1875,
+              "left": 68.59375,
+              "right": 1277.40625
+            },
+            {
+              "top": 102.796875,
+              "bottom": 125.1875,
+              "left": 1285.40625,
+              "right": 1285.40625
+            },
+            {
+              "top": 97.796875,
+              "bottom": 130.1875,
+              "left": 1293.40625,
+              "right": 1339.40625
+            },
+            {
+              "top": 97.796875,
+              "bottom": 130.1875,
+              "left": 1347.40625,
+              "right": 1393.40625
+            }
+          ],
+          "bodyHidden": false
+        }
+      },
+      "requests": {
+        "gets": 11,
+        "seenPosts": 1
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "system-1440-zh-dark",
+      "kind": "system",
+      "width": 1440,
+      "lang": "zh",
+      "theme": "dark",
+      "verdict": "PASS",
+      "checks": [
+        "System route renders all four computed visibility chips",
+        "create bilingual warning with internal link/duration; disabled empty form; list updates",
+        "edit prefilled bilingual fields/tone; keep duration sends no duration_hours and preserves expiry",
+        "archive POST updates computed chip and removes archive action",
+        "ConfirmDialog cancel makes no DELETE; explicit confirmation deletes exactly once and refreshes list",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "system-1440-zh-dark-computed-chips.png",
+        "system-1440-zh-dark-create-form.png",
+        "system-1440-zh-dark-edited.png",
+        "system-1440-zh-dark-archived.png",
+        "system-1440-zh-dark-delete-confirm.png"
+      ],
+      "writes": [
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements",
+          "payload": {
+            "title_zh": "新建的公告",
+            "title_en": "Created announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "warning",
+            "link": "/market?cat=books",
+            "duration_hours": 24
+          }
+        },
+        {
+          "method": "PUT",
+          "path": "/api/admin/announcements/created",
+          "payload": {
+            "title_zh": "编辑后的公告",
+            "title_en": "Edited announcement",
+            "body_zh": "新建的完整正文",
+            "body_en": "Created full body",
+            "tone": "info",
+            "link": "/market?cat=books"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/admin/announcements/created/archive",
+          "payload": null
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/admin/announcements/created",
+          "payload": null
+        }
+      ],
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    },
+    {
+      "label": "guest-1440-zh-dark",
+      "kind": "guest",
+      "width": 1440,
+      "lang": "zh",
+      "theme": "dark",
+      "verdict": "PASS",
+      "checks": [
+        "real Continue as guest flow: Home/card accessible, no banner/dots/seen POST; full details readable",
+        "route DOM smoke: non-empty root, theme/language and no horizontal overflow",
+        "zero pageerror / console error / resource error"
+      ],
+      "screenshots": [
+        "guest-1440-zh-dark-home-details.png"
+      ],
+      "requests": {
+        "gets": 2,
+        "seenPosts": 0
+      },
+      "browserErrors": {
+        "pageerrors": [],
+        "consoleErrors": [],
+        "resourceErrors": []
+      }
+    }
+  ]
+}

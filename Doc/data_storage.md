@@ -1,6 +1,6 @@
 # Horisation — Data Storage Reference
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 
 ---
 
@@ -39,7 +39,7 @@ Owned by `market_db.py`, created additively by `Base.metadata.create_all` at sta
 | Column | Type | Notes |
 | --- | --- | --- |
 | username | VARCHAR(100) NOT NULL | Composite primary key with surface; deleted in `db_delete_user` |
-| surface | VARCHAR(32) NOT NULL | Composite primary key with username; currently `market` |
+| surface | VARCHAR(32) NOT NULL | Composite primary key with username; currently `market` and `announcements` |
 | seen_at | DATETIME NOT NULL | Server-time naive UTC; atomic upsert keeps `MAX(seen_at, now)` |
 
 `ensure_seen_mark` inserts server now only if absent, without counting the old
@@ -51,6 +51,24 @@ are removed, not migrated: the deployment can lose the pre-deploy dot once, not
 any listings. No client clock is accepted. At most one row per user/surface;
 no new index beyond the composite PK. Back up SQLite with the backup API before
 production startup; rollback leaves this additive table in place.
+
+### `announcements` — site notices
+
+Owned by `announcement_db.py`, with its own engine/Session on this file, initialized
+right after polls. New table only; idempotent `create_all` adds UUID `id`, bilingual
+`title_zh/title_en` (120), `body_zh/body_en` (TEXT, application limit 1000), `tone`
+(info/warning), nullable internal `link` (200), `status` (active/archived),
+`starts_at`, nullable `ends_at`, internal `created_by` (64), `created_at` and
+`updated_at`. Text fields default empty; UTC datetimes are naive in SQLite.
+Index: `ix_announcements_status_starts(status, starts_at)`.
+
+Visible is active + start reached + end not reached. Reads do not expire/update
+rows. Shared `user_seen_marks` uses surface `announcements`; first contact anchors
+now, unread compares `created_at` (not edits), dismiss advances once for all notices
+and syncs only the viewer's socket room. Guests get visible content without seen
+state. Creator is stored for curation auditing but never returned by either API.
+Take a consistent backup before deployment; rollback leaves additive tables intact.
+See [announcements](announcements.md) for the full schema, API and limits.
 
 ### Farm tables
 

@@ -1,0 +1,81 @@
+route                      width  lang  landed              result  res404  detail
+-------------------------  -----  ----  ------------------  ------  ------  --------------------
+/login                     390    en    /login              PASS    0
+/login                     1440   en    /login              PASS    0
+/register                  390    en    /register           PASS    0
+/register                  1440   en    /register           PASS    0
+/u/:username               390    en    /u/mia              PASS    0
+/u/:username               1440   en    /u/mia              PASS    0
+/                          390    en    /home               PASS    0       / → /home
+/                          1440   en    /home               PASS    0       / → /home
+/home                      390    en    /home               PASS    0
+/home                      1440   en    /home               PASS    0
+/market                    390    en    /market             PASS    0
+/market                    390    zh    /market             PASS    0
+/market                    1440   en    /market             PASS    0
+/market                    1440   zh    /market             PASS    0
+/market/l/:listingId       390    en    /market/l/1         PASS    0
+/market/l/:listingId       390    zh    /market/l/1         PASS    0
+/market/l/:listingId       1440   en    /market/l/1         PASS    0
+/market/l/:listingId       1440   zh    /market/l/1         PASS    0
+/market/u/:sellerUsername  390    en    /market/u/mia       PASS    0
+/market/u/:sellerUsername  1440   en    /market/u/mia       PASS    0
+/sublets                   390    en    /sublets            PASS    0
+/sublets                   1440   en    /sublets            PASS    0
+/fx                        390    en    /fx                 PASS    0
+/fx                        1440   en    /fx                 PASS    0
+/feedback                  390    en    /feedback           PASS    0
+/feedback                  1440   en    /feedback           PASS    0
+/tasks                     390    en    /tasks              PASS    0
+/tasks                     1440   en    /tasks              PASS    0
+/tarot                     390    en    /tarot              PASS    0
+/tarot                     1440   en    /tarot              PASS    0
+/bazi                      390    en    /bazi               PASS    0
+/bazi                      1440   en    /bazi               PASS    0
+/mbti                      390    en    /mbti               PASS    0
+/mbti                      1440   en    /mbti               PASS    0
+/hormemo                   390    en    /hormemo            PASS    0
+/hormemo                   1440   en    /hormemo            PASS    0
+/hormemo/birthdays         390    en    /hormemo/birthdays  PASS    0
+/hormemo/birthdays         1440   en    /hormemo/birthdays  PASS    0
+/profile                   390    en    /profile            PASS    0
+/profile                   1440   en    /profile            PASS    0
+/admin                     390    en    /admin              PASS    0
+/admin                     1440   en    /admin              PASS    0
+/admin/system              390    en    /admin/system       PASS    0
+/admin/system              1440   en    /admin/system       PASS    0
+/fun/gomoku-online         390    en    /fun/gomoku-online  PASS    0
+/fun/gomoku-online         1440   en    /fun/gomoku-online  PASS    0
+/fun/truth-or-dare         390    en    /fun/truth-or-dare  PASS    0
+/fun/truth-or-dare         1440   en    /fun/truth-or-dare  PASS    0
+/fun/undercover            390    en    /fun/undercover     PASS    0
+/fun/undercover            1440   en    /fun/undercover     PASS    0
+/friends                   390    en    /friends            PASS    0
+/friends                   390    zh    /friends            PASS    0
+/friends                   1440   en    /friends            PASS    0
+/friends                   1440   zh    /friends            PASS    0
+/groups                    390    en    /groups             PASS    0
+/groups                    1440   en    /groups             PASS    0
+/places                    390    en    /places             PASS    0
+/places                    1440   en    /places             PASS    0
+/travel                    390    en    /travel             PASS    0
+/travel                    1440   en    /travel             PASS    0
+/t/:planId                 390    en    /travel             PASS    0       /t/:planId → /travel
+/t/:planId                 1440   en    /travel             PASS    0       /t/:planId → /travel
+/t/:planId/journal         390    en    /t/plan-1/journal   PASS    0
+/t/:planId/journal         1440   en    /t/plan-1/journal   PASS    0
+/bill-split                390    en    /bill-split         PASS    0
+/bill-split                1440   en    /bill-split         PASS    0
+/tarot/history             390    en    /tarot/history      PASS    0
+/tarot/history             1440   en    /tarot/history      PASS    0
+/pet                       390    en    /pet                PASS    0
+/pet                       1440   en    /pet                PASS    0
+/farm                      390    en    /farm               PASS    0
+/farm                      1440   en    /farm               PASS    0
+*                          390    en    /home               PASS    0       wildcard → /home
+*                          1440   en    /home               PASS    0       wildcard → /home
+
+SKIPPED:
+  /places/:placeId  (no sample for :placeId)
+
+74/74 passed, 1 skipped

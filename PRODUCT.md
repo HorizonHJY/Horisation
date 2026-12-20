@@ -238,3 +238,12 @@ Confirmed 2026-12-17: negotiable listings take price offers; accept reserves for
 
 
 Confirmed 2026-12-20: **Anonymous messages are Message Board (`/feedback`) only**, not the profile wall. Names, avatars and identity badges stay hidden from everyone, including Horizon/admin report payloads (stored author remains available only through raw DB access/exports and internal moderation). Replies may be anonymous and anyone allowed to interact may reply to an anonymous post. Every signed-in member may post up to **3 retained anonymous posts/replies per UTC day**, with no level gate; anonymous cards are uniformly grey and cannot select colours. No edit or later reveal: delete only. Guests cannot post; content filtering, 500-character limit, block/hidden exclusions and XP behavior remain unchanged.
+
+
+Confirmed 2026-12-20: **Site announcements are Horizon-only curation** (not admin),
+bilingual plain text with internal links. Signed-in users get the newest unread
+notice in one top-of-every-page banner; explicit Dismiss clears all current unread
+notices with one cross-device server watermark. First contact anchors now; editing
+does not re-notify. Guests and members can reread visible notices on the Home card.
+Publish-now form only (API start column retained), optional 1–720-hour expiry or
+until archived; expiry is a read-time filter. No Web Push in MVP.

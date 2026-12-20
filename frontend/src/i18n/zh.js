@@ -1,5 +1,12 @@
 /** @type {typeof import('./en.js').default} */
 const zh = {
+  "announcements": {
+    "heading": "网站公告",
+    "more": "详情",
+    "dismiss": "已读",
+    "openLink": "打开链接",
+    "unread": "未读"
+  },
   "nav": {
     "places": "好去处",
     "home": "首页",
@@ -1205,6 +1212,34 @@ const zh = {
     "allowInSettings": "请在浏览器设置里允许通知。"
   },
   "system": {
+    "announcements": {
+      "heading": "网站公告",
+      "create": "新建公告",
+      "publish": "立即发布",
+      "title_zh": "中文标题",
+      "title_en": "英文标题",
+      "body_zh": "中文正文",
+      "body_en": "英文正文",
+      "tone": "类型",
+      "info": "通知",
+      "warning": "提醒",
+      "duration": "持续时间",
+      "noEnd": "直到归档",
+      "keepDuration": "保留当前结束时间",
+      "link": "站内链接（可选，例如 /market）",
+      "visible": "显示中",
+      "scheduled": "待发布",
+      "expired": "已过期",
+      "archived": "已归档",
+      "archive": "归档",
+      "empty": "暂无公告。",
+      "editHint": "编辑不会重新提醒已读的人。",
+      "saved": "公告已保存。",
+      "archivedToast": "公告已归档。",
+      "deleted": "公告已删除。",
+      "deleteTitle": "删除公告？",
+      "deleteMessage": "这条公告将被永久删除。"
+    },
     "version": {
       "heading": "版本",
       "current": "当前版本",
@@ -2188,6 +2223,11 @@ const zh = {
     }
   },
   "errors": {
+    "ANNOUNCEMENT_NOT_FOUND": "公告不存在。",
+    "BODY_REQUIRED": "请至少填写一种语言的正文。",
+    "BODY_TOO_LONG": "正文不能超过 1000 字。",
+    "TONE_INVALID": "请选择通知或提醒。",
+    "LINK_INVALID": "请填写以单斜杠开头的站内路径（例如 /market）。",
     "ANON_LIMIT_REACHED": "每天最多可发 {max} 条匿名留言。",
     "CONTENT_BLOCKED": "此内容已被屏蔽。",
     "BLOCKED": "暂时无法互动。",
