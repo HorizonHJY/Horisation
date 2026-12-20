@@ -335,15 +335,15 @@
 
 ## 0. Current Status
 
-- 线上版本：1.0.73（`b00cab8`；Deploy 与 Backend Tests success）。
-- 进行中：农场行情页＋移除集市链接已合并，待发布 1.0.74。
+- 线上版本：1.0.74（`4d30c9e`；Deploy 与 Backend Tests success）。
+- 进行中：无（农场保持 horizon 封测可见）。
 - 阻塞：无。
-- 下一步：发布 1.0.74；Farm PR6 计划（每日小目标 + 图鉴成就）。
+- 下一步：Farm PR6 计划（每日小目标 + 图鉴成就）；处理已记录 P2。
 - 更新日期：2026-12-20。
 
 ### Latest Summary
 
-## 2026-12-20 — Farm 行情一览表／移除集市入口（评审通过）
+## 2026-12-20 — Farm 行情一览表／移除集市入口（1.0.74 · 4d30c9e · 已上线）
 
 - **范围**：移除 My Farm 的集市按钮、`farm.market`、`POST /api/farm/event` 与 `record_event`；保留 `farm.logMarket` 和历史 `market_click` 日志显示。新增 Prices／行情页签：全部12种作物、插画、今日／昨日单价、单小数涨跌幅／持平及热卖标记；390紧凑行、1440表格，中英／亮暗主题。
 - **后端**：纯 `daily_prices(day)` 保持原 SHA-1 日种子、配置顺序、hot不消耗随机数与半向上取整；`ensure_prices` 持久化不变。`GET /api/farm/prices` 沿用登录＋horizon封测门禁，按Chicago业务日和日期运算推昨天；行情读取零SQL／零价格行写入，无schema变更。
