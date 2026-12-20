@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { plotState, secondsLeft, fmtDuration, groupShop, sellTotal, canSteal } from '../farm.js'
+import { plotState, secondsLeft, fmtDuration, groupShop, sellTotal, canSteal, dayPhase, chicagoDayPhase, tutorialStep } from '../farm.js'
 import { translate } from '../../i18n/dict.js'
 
 const now = Date.UTC(2026, 11, 19, 12)
@@ -50,4 +50,25 @@ test('standalone shop plot title and ripe-friend plurals render without raw plac
   assert.equal(translate('en', 'farm.friendRipe', { n: 1, count: 1 }), '1 ripe plot')
   assert.equal(translate('en', 'farm.friendRipe', { n: 2, count: 2 }), '2 ripe plots')
   assert.equal(translate('zh', 'farm.friendRipe', { n: 1, count: 1 }), '1 \u5757\u5730\u5df2\u6210\u719f')
+})
+
+
+test('Chicago day/night boundaries are independent of browser timezone and DST', () => {
+  for (const hour of [0, 5, 18, 23]) assert.equal(dayPhase(hour), 'night')
+  for (const hour of [6, 12, 17]) assert.equal(dayPhase(hour), 'day')
+  assert.equal(chicagoDayPhase(Date.parse('2026-12-20T11:59:00Z')), 'night')
+  assert.equal(chicagoDayPhase(Date.parse('2026-12-20T12:00:00Z')), 'day')
+  assert.equal(chicagoDayPhase(Date.parse('2026-07-20T11:00:00Z')), 'day')
+  assert.equal(chicagoDayPhase(Date.parse('2026-07-20T23:00:00Z')), 'night')
+})
+test('tutorial resumes only from server plots and warehouse, never cosmetic time', () => {
+  const empty = { slot: 0, crop: null, state: 'empty', crop_seq: 0 }
+  const warehouse = { items: [] }
+  assert.equal(tutorialStep({}), null)
+  assert.equal(tutorialStep({ plots: [empty], warehouse }), 'plant')
+  assert.equal(tutorialStep({ plots: [{ ...empty, crop: 'carrot', state: 'growing', ready_at: '2000-01-01T00:00:00Z', crop_seq: 1 }], warehouse }), 'grow')
+  assert.equal(tutorialStep({ plots: [{ ...empty, crop: 'carrot', state: 'ripe', crop_seq: 1 }], warehouse }), 'harvest')
+  assert.equal(tutorialStep({ plots: [{ ...empty, crop_seq: 1 }] }), null)
+  assert.equal(tutorialStep({ plots: [{ ...empty, crop_seq: 1 }], warehouse: { items: [{ crop: 'carrot', quantity: 10 }] } }), 'sell')
+  assert.equal(tutorialStep({ plots: [{ ...empty, crop_seq: 1 }], warehouse }), 'complete')
 })

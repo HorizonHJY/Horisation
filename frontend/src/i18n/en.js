@@ -3245,6 +3245,21 @@ const en = {
     "level": "Level {n}",
     "capacity": "Warehouse {n}/{cap}",
     "market": "Visit the Market",
+    "inspect": "View growth",
+    "decrease": "Decrease {crop} quantity",
+    "increase": "Increase {crop} quantity",
+    "scene": { "day": "Farm in the Chicago daytime", "night": "Farm in the Chicago nighttime" },
+    "fx": { "plant": "{crop} planted", "collect": "+{n} {crop}", "level": "Level up! Level {n}" },
+    "tutorial": {
+      "title": "Your first harvest",
+      "firstSeed": "Seed: {coins} coins · First carrot: 1 min",
+      "plant": "Tap the highlighted plot and plant a carrot. Your first carrot grows in one minute.",
+      "grow": "Your carrot is growing. The countdown is a guide; harvest opens when the server confirms it is ripe.",
+      "harvest": "Your carrot is ripe! Tap the glowing plot to harvest.",
+      "sell": "Your harvest is in the warehouse. Go there and sell it for coins.",
+      "complete": "First harvest complete! Your farm is ready to grow.",
+      "goWarehouse": "Go to warehouse", "next": "Next", "skip": "Skip guide"
+    },
     "fertilizerOwned": "Fertilizer: {n} · Use once per crop or fruit cycle"
   }
 }

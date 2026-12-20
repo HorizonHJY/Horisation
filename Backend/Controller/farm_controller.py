@@ -17,9 +17,21 @@ from Backend.Controller.friends_socket import _push_if_offline
 from Backend.Controller.socketio_instance import socketio
 
 farm_bp = Blueprint('farm', __name__, url_prefix='/api/farm')
+# Closed beta, like Pet. Flip to False to open the API to every member.
+FARM_CLOSED_BETA = True
 _write_times = {}
 _rate_lock = Lock()
 _last_prune = 0
+
+
+def _horizon_only(f):
+    """Runs inside login_required, after request.current_user is set."""
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if FARM_CLOSED_BETA and request.current_user.get('role') != 'horizon':
+            return jsonify({'ok': False, 'error': 'Farm is in closed testing.'}), 403
+        return f(*args, **kwargs)
+    return wrapper
 
 
 def _err(code, message, http_status=400, **params):
@@ -52,24 +64,28 @@ def _allow_write(owner):
 
 @farm_bp.route('/me', methods=['GET'])
 @login_required
+@_horizon_only
 def me():
     return jsonify(ok=True, **farm_db.get_me(request.current_user['username']))
 
 
 @farm_bp.route('/shop', methods=['GET'])
 @login_required
+@_horizon_only
 def shop():
     return jsonify(ok=True, **farm_db.get_shop(request.current_user['username']))
 
 
 @farm_bp.route('/warehouse', methods=['GET'])
 @login_required
+@_horizon_only
 def warehouse():
     return jsonify(ok=True, **farm_db.get_warehouse(request.current_user['username']))
 
 
 @farm_bp.route('/buy', methods=['POST'])
 @login_required
+@_horizon_only
 def buy():
     owner = request.current_user['username']
     if not _allow_write(owner):
@@ -115,6 +131,7 @@ def _daily_xp(owner, day):
 
 @farm_bp.route('/sell', methods=['POST'])
 @login_required
+@_horizon_only
 @_farm_write
 def sell(owner, data):
     return jsonify(ok=True, **farm_db.sell(owner, data.get('items')))
@@ -122,6 +139,7 @@ def sell(owner, data):
 
 @farm_bp.route('/plant', methods=['POST'])
 @login_required
+@_horizon_only
 @_farm_write
 def plant(owner, data):
     return jsonify(ok=True, **farm_db.plant(owner, data.get('slot'), data.get('crop')))
@@ -129,6 +147,7 @@ def plant(owner, data):
 
 @farm_bp.route('/harvest', methods=['POST'])
 @login_required
+@_horizon_only
 @_farm_write
 def harvest(owner, data):
     result = farm_db.harvest(owner, data.get('slot'))
@@ -137,6 +156,7 @@ def harvest(owner, data):
 
 @farm_bp.route('/steal', methods=['POST'])
 @login_required
+@_horizon_only
 @_farm_write
 def steal(thief, data):
     owner = data.get('owner')
@@ -159,6 +179,7 @@ def steal(thief, data):
 
 @farm_bp.route('/use_item', methods=['POST'])
 @login_required
+@_horizon_only
 @_farm_write
 def use_item(owner, data):
     if data.get('item_type') != 'fertilizer':
@@ -168,12 +189,14 @@ def use_item(owner, data):
 
 @farm_bp.route('/friends', methods=['GET'])
 @login_required
+@_horizon_only
 def friends():
     return jsonify(ok=True, **farm_db.friends_overview(request.current_user['username']))
 
 
 @farm_bp.route('/u/<username>', methods=['GET'])
 @login_required
+@_horizon_only
 def friend_farm(username):
     try:
         return jsonify(ok=True, **farm_db.friend_farm(request.current_user['username'], username))
@@ -183,12 +206,14 @@ def friend_farm(username):
 
 @farm_bp.route('/log', methods=['GET'])
 @login_required
+@_horizon_only
 def log():
     return jsonify(ok=True, **farm_db.list_log(request.current_user['username'], request.args.get('limit', 50)))
 
 
 @farm_bp.route('/event', methods=['POST'])
 @login_required
+@_horizon_only
 @_farm_write
 def event(owner, data):
     farm_db.record_event(owner, data.get('kind'))

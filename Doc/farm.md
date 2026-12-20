@@ -1,8 +1,25 @@
 # Farm / 农场
 
-PR1–PR3 backend is live in 1.0.68. PR4 adds the login-only `/farm` page
-and a For Fun navigation entry after Pet. PR4 is local, unreleased and awaiting
-Fable re-review after two initial P1 corrections; frontend and documentation only.
+PR1–PR3 backend shipped in 1.0.68; PR4 shipped the `/farm` page and For Fun
+navigation entry after Pet in 1.0.69. PR5 game feel and horizon-only closed beta
+are local and unreleased.
+
+## Closed beta (PR5, local / unreleased)
+
+Farm is **horizon-only**, matching Pet. `farm_controller.FARM_CLOSED_BETA = True`
+rejects every `/api/farm/*` route with 403 after login unless the role is exactly
+`horizon` (including admin being denied). Set this single flag to `False` to open
+the API later; remove the matching `roleOnly` navigation and `/farm` `RoleRoute`
+gates when opening the UI. Login remains required with either flag value.
+The existing `errText` path handles server error text and has a localized generic
+fallback, matching Pet; no new translation key is needed. The closed-testing response remains English,
+like Pet, if called directly or by a stale session.
+
+Known rollout limit (P2): the existing ripe worker is not role-filtered. A
+non-horizon member who planted before the beta can still receive ripe reminders
+whose `/farm` link redirects home; inaccessible crops can wither on schedule.
+This branch does not alter existing crops or notifications; the release owner
+should account for this limit before rollout.
 
 Approved design: [implementation plan](plans/farm-implementation-plan.md), with
 [Horizon's final parameters](plans/farm-final-decisions.md). The literal schema
@@ -345,7 +362,57 @@ no retention purge on `farm_coin_ledger`; cross-module use of private
 `farm_db._utcnow`.
 
 
+## Frontend game feel (PR5)
+
+PR5 keeps the five existing tabs and server-authoritative actions. My Farm is
+now a sky/hills/grass/fence scene with larger crop art and soil-tinted plots:
+two columns at 390px, six at 1440px (visitor grids remain three/six). Scene
+colors come from theme tokens; Chicago 06:00–17:59 is day, otherwise night.
+The existing one-second presentation clock selects the phase; no extra scene
+timer or server rule was added.
+
+Tap anywhere on a plot’s primary button: empty opens the shared PlantSheet,
+ripe harvests, growing expands the countdown and existing fertilizer action.
+Visitor ripe plots still require server `stealable`, daily allowance and
+warehouse space. Native buttons retain keyboard focus and action/slot labels;
+growth details use `aria-expanded`/`aria-controls`. Visitor quantities are
+never rendered. Existing busy/ref guards, protection, durian cycles, 30-second
+polls, socket reconciliation, errors and `market_click` remain in place.
+
+Successful server responses alone emit sprout, harvest bounce and `+N crop`,
+steal text, coin burst/wallet count-up, XP and level banners. Balances and
+awards are returned by the server; a post-XP Me read detects level changes.
+The accessible wallet exposes the actual balance while its visible count-up
+is decorative. Effects disappear on a cleanup timer, not `animationend`, so
+reduced-motion users keep success text without waiting for an animation.
+Ripe glow breathes twice (four seconds), then stays static; all movement is
+opt-in under `prefers-reduced-motion: no-preference`.
+
+The first-harvest guide starts only when every server plot has `crop_seq=0`
+and `localStorage['farm.tutorial.v1']` is unset. That key records `active`,
+`skipped` or `done`; unavailable storage falls back to the current session.
+The guide highlights the first plot/carrot option, waits for server-confirmed
+ripeness, then leads to harvest and a confirmed warehouse sale. Reload derives
+the step from plots and warehouse stock, not the client countdown. Skip is
+permanent on that browser. The only backend exception is inside the existing
+plant transaction: the owner’s first-ever planting is ready after **60 seconds
+only if it is carrot**; later carrots still take one hour, other crops retain
+their configured times. Withering/protection continue from the real ready time.
+No schema, migrations, tables, columns or indexes changed.
+
+Shop uses grouped large crop/supply cards. Warehouse uses large stock cards,
+integer quantity steppers and a prominent Sell all button with the unchanged
+shared ConfirmDialog. Log is an activity-card feed with small crop art,
+display names and relative times. All new copy is available in English and
+Chinese; the source CJK budget is unchanged. No daily goals, collection,
+achievements or other PR6 work is included.
+
+PR5 verification and screenshots: [evidence](fix-shots/20261219-farm-pr5/verification.md).
+
 ## Frontend (PR4)
+
+Historical PR4 baseline; PR5 changes above supersede the corresponding UI layout.
+
 
 `frontend/src/pages/Farm.jsx` owns five segmented views: My Farm, Friends,
 Warehouse, Shop and Log. The shared grid uses three columns on mobile and

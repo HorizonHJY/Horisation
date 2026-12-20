@@ -563,7 +563,9 @@ def plant(owner, slot, slug):
             _debit(s, owner, 0, 'buy_seed', 'durian:free')
         else:
             _debit(s, owner, c['seed'], 'buy_seed', slug)
-        ready = now + timedelta(hours=c['hours'])
+        first_carrot = slug == 'carrot' and s.scalar(select(FarmPlot.slot).where(
+            FarmPlot.owner == owner, FarmPlot.crop_seq != 0).limit(1)) is None
+        ready = now + (timedelta(seconds=60) if first_carrot else timedelta(hours=c['hours']))
         changed = s.execute(update(FarmPlot).where(
             FarmPlot.owner == owner, FarmPlot.slot == slot, FarmPlot.crop.is_(None),
             FarmPlot.crop_seq == row.crop_seq).values(

@@ -130,6 +130,9 @@ def test_daily_xp_shared_by_harvest_and_steal_and_day_rollover(client, social):
     ripe(social)
     first = client.post('/api/farm/harvest', json={'slot': 0}).json
     assert first['farm_xp_awarded'] and first['xp_delta'] == 5
+    # Align the XP event with the simulated farm day, not the machine's date.
+    with xp_db.Session.begin() as s:
+        s.execute(update(xp_db.XPEvent).values(created_at=social['now']))
     ripe(social, owner='b')
     second = client.post('/api/farm/steal', json={'owner': 'b', 'slot': 0}).json
     assert not second['farm_xp_awarded'] and second['xp_delta'] == 0
@@ -145,6 +148,9 @@ def test_daily_xp_shared_by_harvest_and_steal_and_day_rollover(client, social):
 def test_fertilizer_shortens_timestamps_and_protection(client, social):
     fund(amount=60)
     db.buy_fertilizer('a', 3)
+    # This test exercises normal growth, not the first-carrot tutorial.
+    with db._write_session() as s:
+        s.execute(update(db.FarmPlot).where(db.FarmPlot.owner == 'a', db.FarmPlot.slot == 0).values(crop_seq=1))
     db.plant('a', 0, 'carrot')
     social['now'] += timedelta(minutes=15)
     result = client.post('/api/farm/use_item', json={'item_type': 'fertilizer', 'slot': 0}).json
@@ -194,3 +200,35 @@ def test_log_identity_retention_event_and_limit(client, social):
     with market_db.Session.begin() as s:
         s.execute(update(market_db.User).where(market_db.User.username == 'b').values(display_name=''))
     assert db.list_log('a')['events'][1]['actor_display'] == 'Member'
+
+
+def test_first_carrot_ready_in_sixty_seconds(farm):
+    now = farm[1]['now']
+    planted = db.plant('a', 0, 'carrot')['planted']
+    assert planted['seconds_to_ready'] == 60
+    assert planted['ready_at'] == db._iso(now + timedelta(seconds=60))
+    assert planted['wither_at'] == db._iso(now + timedelta(seconds=60, hours=48))
+    farm[1]['now'] += timedelta(seconds=59)
+    assert db.get_me('a')['plots'][0]['state'] == 'growing'
+    farm[1]['now'] += timedelta(seconds=1)
+    assert db.get_me('a')['plots'][0]['state'] == 'ripe'
+
+
+def test_later_carrots_keep_one_hour_after_harvest(farm):
+    db.plant('a', 0, 'carrot')
+    assert db.plant('a', 1, 'carrot')['planted']['seconds_to_ready'] == 3600
+    farm[1]['now'] += timedelta(hours=1)
+    db.harvest('a', 0)
+    assert db.plant('a', 0, 'carrot')['planted']['seconds_to_ready'] == 3600
+
+
+def test_other_crops_and_established_users_keep_normal_growth(farm):
+    fund(amount=100)
+    db.unlock_crop('a', 'wheat')
+    assert db.plant('a', 0, 'wheat')['planted']['seconds_to_ready'] == 7200
+    assert db.plant('a', 1, 'carrot')['planted']['seconds_to_ready'] == 3600
+    db.get_me('b')
+    with db._write_session() as s:
+        s.execute(update(db.FarmPlot).where(db.FarmPlot.owner == 'b', db.FarmPlot.slot == 0).values(crop_seq=1))
+    assert db.plant('b', 1, 'carrot')['planted']['seconds_to_ready'] == 3600
+    assert db.plant('c', 0, 'carrot')['planted']['seconds_to_ready'] == 60

@@ -204,6 +204,12 @@ until the owner says otherwise.
 - 开关：`Backend/Controller/pet_controller.py` 的 `PET_CLOSED_BETA`；置 False 即全员开放。
 - 测试内容统一放在 `/pet` 页面内，不在其他页面露出入口。
 
+## 农场（封闭测试）
+
+Confirmed 2026-12-20: 与 Pet 一致，仅 `role = horizon` 可见农场入口、访问 `/farm`
+及 `/api/farm/*`；其余已登录角色的 API 请求返回 403。
+后端开关为 `farm_controller.FARM_CLOSED_BETA`；置 False 开放 API，届时同步移除前端导航和页面角色门禁。
+
 ## 留言板配色（2026-11-18）
 - 解锁条件：等级 ≥ 2（老村民）。
 - 可选 8 种颜色，只改「左侧细线 + 作者名字」，正文颜色不变。

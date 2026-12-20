@@ -1,0 +1,23 @@
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Actual balance appears once in accessibility tree: - strong
+- text: Level 6 Warehouse 23/200
+
+1 !== 2
+
+    at assertWallet (file:///private/tmp/hz-farm-pr5/frontend/tests/farm-ui-check.mjs:105:10)
+    at runNextTicks (node:internal/process/task_queues:65:5)
+    at process.processImmediate (node:internal/timers:541:9)
+    at async run (file:///private/tmp/hz-farm-pr5/frontend/tests/farm-ui-check.mjs:120:5)
+    at async file:///private/tmp/hz-farm-pr5/frontend/tests/farm-ui-check.mjs:330:104 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 1,
+  expected: 2,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.12.1
