@@ -146,6 +146,7 @@ export default function SystemManagement() {
 
       {/* ── Feature voting (horizon only) ── */}
       {user?.role === 'horizon' && <PollsSection showToast={showToast} />}
+      {user?.role === 'horizon' && <AnnouncementsSection showToast={showToast} />}
 
       {/* ── Categories ── */}
       <div className="card shadow-sm">
@@ -492,6 +493,121 @@ const POLL_DURATIONS = [1, 6, 12, 24, 72, 168, 336]
 /** Feature voting admin: create the one active poll, close it, delete any,
  *  read every poll with counts. Horizon only — the parent gates the render
  *  and the server gates the routes. */
+function AnnouncementsSection({ showToast }) {
+  const { t, lang, fmt } = useI18n()
+  const [rows, setRows] = useState([])
+  const [error, setError] = useState('')
+  const [form, setForm] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState(null)
+  const text = row => row[`title_${lang}`] || row[`title_${lang === 'zh' ? 'en' : 'zh'}`]
+  async function load() {
+    const data = await api.get('/api/admin/announcements')
+    if (data.ok) { setRows(data.announcements || []); setError('') }
+    else setError(errText(data, t))
+  }
+  useEffect(() => { load() }, [])
+  const edit = row => setForm(row ? { ...row, hours: 'keep', link: row.link || '' } : {
+    title_zh: '', title_en: '', body_zh: '', body_en: '', tone: 'info', link: '', hours: '',
+  })
+  const setField = (key, value) => setForm(current => ({ ...current, [key]: value }))
+  async function save(event) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    const payload = Object.fromEntries(['title_zh', 'title_en', 'body_zh', 'body_en', 'tone', 'link'].map(key => [key, form[key]]))
+    if (form.hours !== 'keep') payload.duration_hours = form.hours === '' ? null : Number(form.hours)
+    const data = form.id
+      ? await api.put(`/api/admin/announcements/${form.id}`, payload)
+      : await api.post('/api/admin/announcements', payload)
+    setBusy(false)
+    if (data.ok) { setForm(null); showToast(t('system.announcements.saved')); load() }
+    else showToast(errText(data, t), 'danger')
+  }
+  async function act(row, action) {
+    if (busy) return
+    setBusy(true)
+    const data = action === 'delete'
+      ? await api.delete(`/api/admin/announcements/${row.id}`)
+      : await api.post(`/api/admin/announcements/${row.id}/archive`)
+    setBusy(false)
+    if (data.ok) {
+      setDeleting(null)
+      if (form?.id === row.id) setForm(null)
+      showToast(t(`system.announcements.${action === 'delete' ? 'deleted' : 'archivedToast'}`))
+      load()
+    } else showToast(errText(data, t), 'danger')
+  }
+  const state = row => row.status === 'archived' ? 'archived' : row.visible ? 'visible'
+    : Date.parse(row.starts_at) > Date.now() ? 'scheduled' : 'expired'
+  return <section className="card shadow-sm mb-4" data-testid="announcements-section">
+    <div className="card-header d-flex justify-content-between align-items-center gap-2">
+      <h5 className="mb-0">{t('system.announcements.heading')}</h5>
+      <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => form ? setForm(null) : edit()}>
+        {form ? t('common.cancel') : t('system.announcements.create')}
+      </button>
+    </div>
+    {form && <form className="card-body border-bottom" onSubmit={save} data-testid="announcement-form">
+      <div className="row g-3">
+        {['title_zh', 'title_en', 'body_zh', 'body_en'].map(key => <div className="col-12 col-sm-6" key={key}>
+          <label className="form-label" htmlFor={`ann-${key}`}>{t(`system.announcements.${key}`)}</label>
+          {key.startsWith('body')
+            ? <textarea id={`ann-${key}`} className="form-control" rows={3} maxLength={1000} value={form[key]} onChange={e => setField(key, e.target.value)} />
+            : <input id={`ann-${key}`} className="form-control" maxLength={120} value={form[key]} onChange={e => setField(key, e.target.value)} />}
+        </div>)}
+        <div className="col-12 col-sm-6">
+          <fieldset><legend className="form-label fs-6">{t('system.announcements.tone')}</legend>
+            {['info', 'warning'].map(tone => <label key={tone} className="me-3">
+              <input className="form-check-input me-1" type="radio" name="announcement-tone" value={tone} checked={form.tone === tone} onChange={() => setField('tone', tone)} />
+              {t(`system.announcements.${tone}`)}
+            </label>)}
+          </fieldset>
+        </div>
+        <div className="col-12 col-sm-6">
+          <label className="form-label" htmlFor="ann-duration">{t('system.announcements.duration')}</label>
+          <select id="ann-duration" className="form-select" value={form.hours} onChange={e => setField('hours', e.target.value)}>
+            {form.id && <option value="keep">{t('system.announcements.keepDuration')}</option>}
+            <option value="">{t('system.announcements.noEnd')}</option>
+            {[...POLL_DURATIONS, 720].map(h => <option key={h} value={h}>{h % 24 === 0
+              ? t('system.polls.days', { n: h / 24, count: h / 24 })
+              : t('system.polls.hours', { n: h, count: h })}</option>)}
+          </select>
+        </div>
+        <div className="col-12">
+          <label className="form-label" htmlFor="ann-link">{t('system.announcements.link')}</label>
+          <input id="ann-link" className="form-control" maxLength={200} value={form.link} onChange={e => setField('link', e.target.value)} />
+        </div>
+        <div className="col-12 d-flex justify-content-end">
+          <button className="btn btn-primary" type="submit" disabled={busy || !(form.title_zh.trim() || form.title_en.trim()) || !(form.body_zh.trim() || form.body_en.trim())}>
+            {form.id ? t('common.save') : t('system.announcements.publish')}
+          </button>
+        </div>
+      </div>
+    </form>}
+    <div className="card-body">
+      {error && <p role="alert">{error}</p>}
+      {!error && !rows.length && <p className="text-muted mb-0">{t('system.announcements.empty')}</p>}
+      {rows.map(row => <div key={row.id} className="border-bottom py-3" data-announcement-id={row.id}>
+        <div className="d-flex flex-wrap align-items-start justify-content-between gap-2">
+          <div className="min-w-0" style={{ flex: '1 1 240px' }}>
+            <span className={`badge ${row.visible ? 'bg-success' : 'bg-secondary'}`}>{t(`system.announcements.${state(row)}`)}</span>
+            <div className="fw-semibold ann-text mt-1">{text(row)}</div>
+            <div className="small text-muted">{fmt.datetime(row.created_at)}{row.ends_at ? ` · ${fmt.datetime(row.ends_at)}` : ''}</div>
+          </div>
+          <div className="d-flex flex-wrap gap-1">
+            <button type="button" className="btn btn-sm btn-outline-primary" disabled={busy} onClick={() => edit(row)}>{t('common.edit')}</button>
+            {row.status !== 'archived' && <button type="button" className="btn btn-sm btn-outline-secondary" disabled={busy} onClick={() => act(row, 'archive')}>{t('system.announcements.archive')}</button>}
+            <button type="button" className="btn btn-sm btn-outline-danger" disabled={busy} onClick={() => setDeleting(row)}>{t('common.delete')}</button>
+          </div>
+        </div>
+      </div>)}
+    </div>
+    <div className="card-footer small text-muted">{t('system.announcements.editHint')}</div>
+    {deleting && <ConfirmDialog title={t('system.announcements.deleteTitle')} itemName={text(deleting)}
+      message={t('system.announcements.deleteMessage')} busy={busy} onConfirm={() => act(deleting, 'delete')} onClose={() => setDeleting(null)} />}
+  </section>
+}
+
 function PollsSection({ showToast }) {
   const { t, fmt } = useI18n()
   const [polls, setPolls]       = useState(null)      // null = loading

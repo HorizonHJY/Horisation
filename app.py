@@ -113,6 +113,9 @@ init_release_db()
 from Backend.Controller.poll_db import init_poll_db
 init_poll_db()
 
+from Backend.Controller.announcement_db import init_announcement_db
+init_announcement_db()
+
 # Paths
 BASE_DIR   = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, 'frontend', 'dist')
@@ -226,6 +229,10 @@ app.register_blueprint(release_bp)
 from Backend.Controller.poll_controller import polls_bp, admin_polls_bp
 app.register_blueprint(polls_bp)
 app.register_blueprint(admin_polls_bp)
+
+from Backend.Controller.announcement_controller import announcements_bp, admin_announcements_bp
+app.register_blueprint(announcements_bp)
+app.register_blueprint(admin_announcements_bp)
 
 from Backend.Controller.activity_controller import activity_bp
 app.register_blueprint(activity_bp)

@@ -38,6 +38,7 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `Backend/Controller/market_controller.py` | `/api/market/*` — marketplace listings, 72-hour price offers and chat cards |
 | `Backend/Controller/feedback_controller.py` | `/api/feedback/*` — threaded message board; optional anonymous posts/replies, scrubbed public/moderation payloads and UTC daily cap |
 | `Backend/Controller/market_db.py` | SQLAlchemy models + helpers: User, UserSession, UserSeenMark (`user_seen_marks`: per-user/surface naive-UTC watermark; atomic monotonic touch), Listing, ListingImage, Category, Message, MessageLike, Memo, GameRoom, friends/groups tables, WantedListing (求购 posts: buyer posts, sellers DM, buyer marks fulfilled), **RailImpression** (one row per listing/day/slot shown on the home rail, `UNIQUE(listing_id, day, slot)` — only reason: rotate slot needs “最近 14 天上过首页多少天”, no analytics). ListingClick + listings.click_count track deduplicated detail opens; funnel contacts parse listing-specific private_chat_messages interest bubbles. ListingOffer stores negotiable-listing proposals; atomic acceptance reserves the buyer at the offered price and closes competing proposals. Also owns the additive column migrations (`_migrate_columns`, `_migrate_category_labels`). TradeIntent retired 2026-10-29 — I-want-this merged into Message Seller, Reserved is a seller-controlled flag. |
+| `Backend/Controller/announcement_controller.py` / `announcement_db.py` | Guest-readable `/api/announcements`, Horizon-only `/api/admin/announcements`; additive `announcements` table, read-time visibility, generic per-user seen watermark. Plain text; editing never re-notifies. See [announcements](Doc/announcements.md). |
 | `Backend/Controller/poll_controller.py` / `poll_db.py` | `/api/polls/*` (current poll, vote) and `/api/admin/polls/*` (horizon: create with `duration_hours` 1–720, default 168 / close / delete). Tables `polls` (`ends_at` deadline; an expired poll is closed on the next read or vote, no scheduler), `poll_options`, `poll_votes`. **Anonymous**: who voted for what never leaves `poll_db`, not even to horizon. Home card `components/PollCard.jsx` (countdown H:MM:SS from `remaining_seconds`). |
 | `Backend/Service/activity.py` + `Backend/Controller/activity_controller.py` | **Activity (1.0.47).** `user.last_seen_at` is written from `login_required` / `login_optional` through `activity.touch_last_seen`: an in-process `{username: epoch}` gate (60 s) and then a conditional `UPDATE … WHERE last_seen_at IS NULL OR last_seen_at < cutoff`, so several gunicorn workers still write at most once a minute per person. `GET /api/admin/activity` (admin or horizon; 403 otherwise) returns recent people by last seen, today's daily-card draws vs turns and the N-day turn rate (`tarot_db.daily_stats`). **`last_seen_at` is deliberately absent from `market_db._user_to_dict`**, so no public profile, self payload or user list can carry it; `tests/test_activity.py` holds the allowlist. Shown only on the System page activity card. |
 | `Backend/Controller/birthdays_controller.py` / `birthdays_db.py` | Owner-private solar/lunar birthdays under `/api/birthdays`; derives anniversaries at read time and exports per-row/all `.ics`. `lunar_year` is API-only; stored `solar_year` is Gregorian. See `Doc/data_storage.md`. |
@@ -83,6 +84,7 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `frontend/src/nav.js` | **The site map, in one place**: `NAV_SECTIONS`, which the sidebar renders. Add a page here. Icons are **Lucide React components** (`import { Home, Store, … } from 'lucide-react'`), passed as the `icon` field. The sidebar renders them as `<Icon size={16} strokeWidth={1.75} />`. |
 | `frontend/src/index.css` | Global design system: tokens, focus ring, badge pairs, market card, dark theme |
 | `frontend/src/lib/enterSubmit.js` | **IME-safe Enter helper.** Exports `isImeEnter(e)` — any Enter keydown handler that submits a chat message / saves a rename / adds a row must gate on `!isImeEnter(e)` before firing, or Chinese pinyin gets posted while the IME is still confirming a candidate. Covers React's `nativeEvent.isComposing`, DOM `isComposing`, and Safari's `keyCode === 229` fallback (WebKit bug 165004 delivers `compositionend` before the confirming Enter). Unit test in `frontend/src/lib/__tests__/enterSubmit.test.js` — `node --test frontend/src/lib/__tests__/enterSubmit.test.js`. |
+| `frontend/src/components/AnnouncementsProvider.jsx` / `AnnouncementBanner.jsx` / `AnnouncementsCard.jsx` | Shared snapshot/read state; global signed-in newest-unread banner, full-text Modal, guest-readable Home details; dismiss/socket/foreground sync. `AnnouncementsSection` in System reuses poll durations. |
 | `frontend/src/components/Layout.jsx` | The shell. Desktop: the sidebar is **closed by default and toggled by a button** — the ☰ at the top-left opens it (docked, content moves over), the `«` in its header closes it; `[` does the same. Remembered in `localStorage['archbay.nav']` as `open`/`closed`. No hover, no rail, no breadcrumb — a menu you asked for or no menu (the ChatGPT pattern; the owner rejected a hover-revealed spine on 2026-09-20). Phone: hamburger + drawer, unchanged. |
 | `frontend/src/components/Sidebar.jsx` | The navigation panel itself, rendered from `nav.js`. Takes `hidden` and sets `inert` when off-screen so Tab cannot walk into an invisible menu. |
 | `frontend/src/components/Topbar.jsx` | The ☰ menu button (both form factors; hidden on desktop while the sidebar is open), theme toggle, user menu |
@@ -202,6 +204,22 @@ bash ~/deploy.sh       # calls scripts/deploy.sh in the project
 | PUT | `/users/<u>/profile` | admin | Edit name/email |
 | PUT | `/users/<u>/password` | admin | Reset password |
 | DELETE | `/users/<u>` | admin | Delete user |
+
+### Announcements `/api/announcements` and `/api/admin/announcements`
+
+| Method | Endpoint | Access / behavior |
+| --- | --- | --- |
+| GET | `/api/announcements` | Optional login; newest ten visible rows, unread_count and server seen_at; guests have no unread state |
+| POST | `/api/announcements/seen` | Login; monotonic watermark; `announcements_seen {seen_at}` to own user room |
+| GET / POST | `/api/admin/announcements` | Horizon only; all rows with computed visible / create (201), broadcast `announcement_new {id}` |
+| PUT | `/api/admin/announcements/<id>` | Horizon; partial content/tone/link/duration/API-only starts_at; no re-notification |
+| POST | `/api/admin/announcements/<id>/archive` | Horizon; archive; broadcast `announcement_archived {id}` |
+| DELETE | `/api/admin/announcements/<id>` | Horizon; hard delete; same archived broadcast |
+
+Plain text only; per-language title ≤120/body ≤1000, at least one title/body;
+info/warning, internal path ≤200, duration whole numeric 1–720 hours or no end.
+Visibility filters status/start/end on read, without writes to announcement rows.
+The publish form is now-only. Full field/error/expiry contracts: [Doc/announcements.md](Doc/announcements.md).
 
 ### CSV `/api/csv/`
 | Method | Route | Description |

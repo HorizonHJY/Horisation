@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../App'
 import { useI18n } from '../i18n'
 import WeatherCard from '../components/WeatherCard'
+import AnnouncementsCard from '../components/AnnouncementsCard'
 import DailyCard from '../components/DailyCard'
 import PollCard from '../components/PollCard'
 import MarketRail from '../components/MarketRail'
@@ -33,6 +34,8 @@ export default function Home() {
   return (
     <div className="home-stack">
       <WeatherCard name={user?.display_name || t('home.friend')} />
+
+      <AnnouncementsCard />
 
       {user && <DailyCard />}
 

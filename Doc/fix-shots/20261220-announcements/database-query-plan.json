@@ -1,0 +1,19 @@
+{
+  "query": "SELECT id FROM announcements WHERE status='active' AND starts_at <= ? AND (ends_at IS NULL OR ends_at > ?) ORDER BY created_at DESC, id DESC LIMIT 10",
+  "plan": [
+    [
+      5,
+      0,
+      50,
+      "SEARCH announcements USING INDEX ix_announcements_status_starts (status=? AND starts_at<?)"
+    ],
+    [
+      27,
+      0,
+      0,
+      "USE TEMP B-TREE FOR ORDER BY"
+    ]
+  ],
+  "read_only": true,
+  "limitation": "Synthetic snapshot; not production data or capacity evidence."
+}

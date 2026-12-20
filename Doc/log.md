@@ -336,12 +336,18 @@
 ## 0. Current Status
 
 - 线上版本：1.0.72（`844a953`；Deploy 与 Backend Tests success）。
-- 进行中：无（农场保持 horizon 封测可见）。
+- 进行中：网站公告本地实现、验证与 Fable 复核完成，交主会话合并／发布（农场保持 horizon 封测可见）。
 - 阻塞：无。
-- 下一步：网站公告（1.0.73，复用 user_seen_marks）；Farm PR6 计划（每日小目标 + 图鉴成就）。
+- 下一步：主会话合并／发布网站公告；Farm PR6 计划（每日小目标 + 图鉴成就）。
 - 更新日期：2026-12-20。
 
 ### Latest Summary
+
+## 2026-12-20 — 网站公告（本地实现，未发布；Fable 复核通过）
+
+- **范围**：Horizon 专属新建／编辑／归档／删除；中英纯文本与站内链接、立即发布、可选 1–720 小时或直到归档。全站顶部单行最新未读 banner，详情 Modal 与显式已读；首页 details 卡片对成员／访客可见，打开不推进已读。
+- **数据／同步**：仅新增 announcements 表及 status/starts 索引，复用 user_seen_marks 的 announcements surface；首次锚定当下，编辑不再提醒，一个 watermark 清除所有当前未读。按读取时刻计算可见性，不改公告状态／updated_at；发布／归档广播仅 id，已读仅本用户房间。无 Web Push、无依赖、未改 release.json。
+- **验证／评审**：作者 Codex，验证与审查结果见 [验证记录](fix-shots/20261220-announcements/verification.md)。后端 1268 + 155 subtests（公告 173）、前端 165、构建通过、路由 74/74 + 1 原有跳过、浏览器 24/24（184 检查点／96 截图，最低对比度 7.81:1）。Fable 5.1 code 复核 APPROVE（无 P1）、database PASS WITH P2；两项初审 hygiene P1 已修复（补验证文件／移出审计数据库）。保留 P2：GET watermark 单调比较加固、API 调度按创建时间算未读／起始错误复用 duration code、System 沿用 polls 组件模式；详见验证记录。此条不代表已上线。
 
 ## 2026-12-20 — Message Board 匿名留言（1.0.72 · 844a953 · 已上线）
 

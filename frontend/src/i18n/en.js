@@ -1,4 +1,11 @@
 const en = {
+  "announcements": {
+    "heading": "Announcements",
+    "more": "More",
+    "dismiss": "Dismiss",
+    "openLink": "Open link",
+    "unread": "Unread"
+  },
   "nav": {
     "places": "Places",
     "home": "Home",
@@ -1209,6 +1216,34 @@ const en = {
     "allowInSettings": "Allow notifications in your browser settings."
   },
   "system": {
+    "announcements": {
+      "heading": "Site announcements",
+      "create": "New announcement",
+      "publish": "Publish now",
+      "title_zh": "Title (Chinese)",
+      "title_en": "Title (English)",
+      "body_zh": "Body (Chinese)",
+      "body_en": "Body (English)",
+      "tone": "Tone",
+      "info": "Information",
+      "warning": "Warning",
+      "duration": "Duration",
+      "noEnd": "Until archived",
+      "keepDuration": "Keep current end time",
+      "link": "Internal link (optional, e.g. /market)",
+      "visible": "Visible",
+      "scheduled": "Scheduled",
+      "expired": "Expired",
+      "archived": "Archived",
+      "archive": "Archive",
+      "empty": "No announcements yet.",
+      "editHint": "Editing does not re-notify people who dismissed it.",
+      "saved": "Announcement saved.",
+      "archivedToast": "Announcement archived.",
+      "deleted": "Announcement deleted.",
+      "deleteTitle": "Delete announcement?",
+      "deleteMessage": "This announcement will be permanently removed."
+    },
     "version": {
       "heading": "Version",
       "current": "Current version",
@@ -2215,6 +2250,11 @@ const en = {
     }
   },
   "errors": {
+    "ANNOUNCEMENT_NOT_FOUND": "Announcement not found.",
+    "BODY_REQUIRED": "A body is required in at least one language.",
+    "BODY_TOO_LONG": "Body must be at most 1000 characters.",
+    "TONE_INVALID": "Choose information or warning.",
+    "LINK_INVALID": "Use a same-origin path starting with one slash (e.g. /market).",
     "ANON_LIMIT_REACHED": "You can post up to {max} anonymous messages a day.",
     "CONTENT_BLOCKED": "This content is blocked.",
     "BLOCKED": "Interaction unavailable.",
