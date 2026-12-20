@@ -1,8 +1,8 @@
 {
-  "version": "1.0.69",
-  "display": "1.0.69",
-  "git_sha": "029d609",
-  "released_at": "2026-12-20T03:28:56Z",
-  "summary_zh": "农场 PR4（前端）：/farm 页面与导航入口，含我的农场、好友、仓库、商店、动态五个标签页。",
-  "summary_en": "Farm PR4 (frontend): the /farm page and nav entry with My Farm, Friends, Warehouse, Shop and Log tabs."
+  "version": "1.0.70",
+  "display": "1.0.70",
+  "git_sha": "b0e9a38",
+  "released_at": "2026-12-20T17:59:47Z",
+  "summary_zh": "农场 PR5：场景化昼夜农场、点地块操作与反馈动画、新手引导、商店仓库动态大卡片；农场先对 horizon 封测。",
+  "summary_en": "Farm PR5: scene-style day/night farm, tap-to-act plots with feedback effects, first-harvest guide, big shop/warehouse/log cards; farm is horizon-only beta."
 }
