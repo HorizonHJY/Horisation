@@ -27,6 +27,7 @@ import {
   Receipt,
   Brain,
   Cat,
+  Sprout,
   VenetianMask,
 } from 'lucide-react'
 
@@ -66,6 +67,7 @@ export const NAV_SECTIONS = [
       /* Pet is in closed beta — horizon only. Backend keeps the same gate in
          pet_controller.PET_CLOSED_BETA; drop this line to open the entry. */
       { to: '/pet',               icon: Cat,      label: 'nav.pet',           roleOnly: 'horizon' },
+      { to: '/farm',              icon: Sprout,   label: 'nav.farm' },
     ],
   },
   {

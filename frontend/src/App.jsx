@@ -41,6 +41,7 @@ import TarotHistory from './pages/TarotHistory'
 import Bazi from './pages/Bazi'
 import Mbti from './pages/Mbti'
 import Pet from './pages/Pet'
+import Farm from './pages/Farm'
 import TruthOrDare from './pages/TruthOrDare'
 import Undercover from './pages/Undercover'
 
@@ -570,6 +571,7 @@ export default function App() {
             <Route path="/bill-split"        element={<PrivateRoute><FeatureRoute feature="billSplit"><BillSplit /></FeatureRoute></PrivateRoute>} />
             <Route path="/tarot/history"     element={<PrivateRoute><TarotHistory /></PrivateRoute>} />
             <Route path="/pet"               element={<PrivateRoute><RoleRoute role="horizon"><Pet /></RoleRoute></PrivateRoute>} />
+            <Route path="/farm"              element={<PrivateRoute><Farm /></PrivateRoute>} />
           </Route>
 
           <Route path="*" element={<Navigate to="/home" replace />} />

@@ -1,0 +1,22 @@
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: en-390-light: tab switch clears stale notice
++ actual - expected
+
++ 'Farm updated.'
+- ''
+
+    at tab (file://./frontend/tests/farm-ui-check.mjs:112:14)
+    at async run (file://./frontend/tests/farm-ui-check.mjs:136:5)
+    at async file://./frontend/tests/farm-ui-check.mjs:202:104 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'Farm updated.',
+  expected: '',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.12.1

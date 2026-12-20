@@ -397,7 +397,7 @@ const FOREIGN_CODES = ['GENERIC', 'LOGIN_REQUIRED', 'INVALID_SESSION']
 function backendErrorCodes() {
   const codes = new Set(DYNAMIC_CODES)
   for (const file of ['market_controller.py', 'market_db.py', 'r2_manager.py', 'poll_controller.py', 'poll_db.py', 'memos_controller.py', 'places_controller.py', 'places_db.py',
-                      'birthdays_controller.py', 'birthdays_db.py',
+                      'birthdays_controller.py', 'birthdays_db.py', 'farm_controller.py', 'farm_db.py',
                       '../Service/recurrence.py']) {
     const src = readFileSync(resolve(BACKEND_DIR, file), 'utf8')
     for (const m of src.matchAll(/_err\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
@@ -408,6 +408,8 @@ function backendErrorCodes() {
     for (const m of src.matchAll(/PollError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/BirthdayError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/def __init__\(self, code='([A-Z][A-Z_]+)'/g)) codes.add(m[1])
+    for (const m of src.matchAll(/super\(\)\.__init__\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
+    for (const m of src.matchAll(/FarmError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/PlaceError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/jsonify\([^\n]*\bcode\s*=\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/_FieldError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])

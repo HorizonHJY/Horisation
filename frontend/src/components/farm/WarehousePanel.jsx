@@ -1,0 +1,28 @@
+import React, { useState } from 'react'
+import { ConfirmDialog } from '../Modal'
+import { useI18n } from '../../i18n'
+import { sellTotal } from '../../lib/farm'
+import CropArt from './CropArt'
+
+export default function WarehousePanel({ warehouse, busy, notice, onPrepare, onSell }) {
+  const { t } = useI18n()
+  const [quantities, setQuantities] = useState({})
+  const [confirm, setConfirm] = useState(false)
+  const items = warehouse.items
+  const prices = Object.fromEntries(items.map(i => [i.crop, i.today_price]))
+  const all = items.map(({ crop, quantity }) => ({ crop, quantity }))
+  return <section>
+    <div className="farm-panel-heading"><h2>{t('farm.tabs.warehouse')} · {warehouse.total}/{warehouse.cap}</h2><button disabled={busy || !items.length} onClick={() => { onPrepare(); setConfirm(true) }}>{t('farm.sellAll')}</button></div>
+    {!items.length && <p className="farm-empty">{t('farm.emptyWarehouse')}</p>}
+    {items.map(item => {
+      const draft = quantities[item.crop] ?? item.quantity
+      const quantity = draft === '' ? '' : Math.min(item.quantity, draft)
+      return <form className="farm-row farm-stock" key={item.crop} onSubmit={async e => { e.preventDefault(); await onSell([{ crop: item.crop, quantity }]) }}>
+        <CropArt crop={item.crop} size={60} /><div className="farm-row-copy"><h3>{t(`farm.crop.${item.crop}`)}</h3><p>{t('farm.stock', { n: item.quantity })} · {t('farm.price', { n: item.today_price })}</p>{item.is_hot && <span className="farm-badge">{t('farm.hot')}</span>}</div>
+        <label className="farm-quantity" htmlFor={`farm-qty-${item.crop}`}>{t('farm.quantity')}<input id={`farm-qty-${item.crop}`} type="number" min="1" max={item.quantity} step="1" required value={quantity} disabled={busy} onChange={e => setQuantities(q => ({ ...q, [item.crop]: e.target.value === '' ? '' : Number(e.target.value) }))} /></label>
+        <button type="submit" disabled={busy || !Number.isInteger(quantity) || quantity < 1 || quantity > item.quantity}>{t('farm.sell')}</button>
+      </form>
+    })}
+    {confirm && <ConfirmDialog title={t('farm.sellAll')} message={<>{t('farm.sellConfirm', { n: sellTotal(all, prices) })}{notice && <span className="d-block mt-2" role="alert">{notice}</span>}</>} confirmLabel={t('farm.sellAll')} destructive={false} busy={busy} onClose={() => setConfirm(false)} onConfirm={async () => { if (await onSell(all)) setConfirm(false) }} />}
+  </section>
+}

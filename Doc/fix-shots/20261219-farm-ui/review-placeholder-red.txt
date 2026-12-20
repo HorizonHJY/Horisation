@@ -1,0 +1,144 @@
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: en-390-light-shop: unresolved visible placeholder
+    at layout (file://./frontend/tests/farm-ui-check.mjs:76:10)
+    at async run (file://./frontend/tests/farm-ui-check.mjs:138:5)
+    at async file://./frontend/tests/farm-ui-check.mjs:202:104 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'A little room to grow\n' +
+    '\n' +
+    'Farm\n' +
+    '5000 coins\n' +
+    'Level 6\n' +
+    'Warehouse 33/200\n' +
+    'My Farm\n' +
+    'Friends\n' +
+    'Warehouse\n' +
+    'Shop\n' +
+    'Log\n' +
+    'Vegetables\n' +
+    'Carrot\n' +
+    '\n' +
+    'Seed: 0 coins · 1h\n' +
+    '\n' +
+    '1 coins each today\n' +
+    '\n' +
+    'Planted 2/3\n' +
+    'Unlocked\n' +
+    'Grains\n' +
+    'Wheat\n' +
+    '\n' +
+    'Seed: 2 coins · 2h\n' +
+    '\n' +
+    '2 coins each today Hot sale +20%\n' +
+    '\n' +
+    'Planted 0/3\n' +
+    'Unlocked\n' +
+    'Corn\n' +
+    '\n' +
+    'Seed: 20 coins · 8h\n' +
+    '\n' +
+    '4 coins each today\n' +
+    '\n' +
+    'Planted 0/3\n' +
+    'Unlocked\n' +
+    'Oil crops\n' +
+    'Soybean\n' +
+    '\n' +
+    'Seed: 10 coins · 4h\n' +
+    '\n' +
+    '3 coins each today\n' +
+    '\n' +
+    'Planted 0/3\n' +
+    'Unlocked\n' +
+    'Rapeseed\n' +
+    '\n' +
+    'Seed: 30 coins · 12h\n' +
+    '\n' +
+    '5 coins each today\n' +
+    '\n' +
+    'Planted 0/3800 coins\n' +
+    'Unlock\n' +
+    'Cash crops\n' +
+    'Sunflower\n' +
+    '\n' +
+    'Seed: 40 coins · 16h\n' +
+    '\n' +
+    '6 coins each today\n' +
+    '\n' +
+    'Planted 1/3\n' +
+    'Unlocked\n' +
+    'Cotton\n' +
+    '\n' +
+    'Seed: 60 coins · 24h\n' +
+    '\n' +
+    '7 coins each today\n' +
+    '\n' +
+    'Planted 0/3\n' +
+    'Unlocked\n' +
+    'Fruit\n' +
+    'Strawberry\n' +
+    '\n' +
+    'Seed: 4 coins · 3h\n' +
+    '\n' +
+    '8 coins each today\n' +
+    '\n' +
+    'Planted 0/3\n' +
+    'Unlocked\n' +
+    'Watermelon\n' +
+    '\n' +
+    'Seed: 15 coins · 6h\n' +
+    '\n' +
+    '9 coins each today\n' +
+    '\n' +
+    'Planted 0/3\n' +
+    'Unlocked\n' +
+    'Grape\n' +
+    '\n' +
+    'Seed: 25 coins · 10h\n' +
+    '\n' +
+    '10 coins each today\n' +
+    '\n' +
+    'Planted 0/3\n' +
+    'Unlocked\n' +
+    'Mango\n' +
+    '\n' +
+    'Seed: 50 coins · 20h\n' +
+    '\n' +
+    '11 coins each today\n' +
+    '\n' +
+    'Planted 0/3\n' +
+    'Unlocked\n' +
+    'Durian Tree\n' +
+    '\n' +
+    'Seed: 500 coins · 48h\n' +
+    '\n' +
+    '12 coins each today\n' +
+    '\n' +
+    'Planted 1/1\n' +
+    '\n' +
+    '48h to grow, then 7 fruit cycles, one every 24h. Collect each cycle within 48h. First L6 sapling free once.\n' +
+    '\n' +
+    'Unlocked\n' +
+    'Supplies\n' +
+    'Fertilizer\n' +
+    '\n' +
+    '−60 min · You have 1\n' +
+    '\n' +
+    '20 coins\n' +
+    'Buy\n' +
+    'Plot {n}\n' +
+    '\n' +
+    'Unlock plot 7\n' +
+    '\n' +
+    '100 coins\n' +
+    'Buy',
+  expected: /\{\w+\}/,
+  operator: 'doesNotMatch',
+  diff: 'simple'
+}
+
+Node.js v26.12.1
