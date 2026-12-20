@@ -343,12 +343,12 @@
 
 ### Latest Summary
 
-## 2026-12-20 — Farm 行情一览表／移除集市入口（本地，评审待完成）
+## 2026-12-20 — Farm 行情一览表／移除集市入口（评审通过）
 
 - **范围**：移除 My Farm 的集市按钮、`farm.market`、`POST /api/farm/event` 与 `record_event`；保留 `farm.logMarket` 和历史 `market_click` 日志显示。新增 Prices／行情页签：全部12种作物、插画、今日／昨日单价、单小数涨跌幅／持平及热卖标记；390紧凑行、1440表格，中英／亮暗主题。
 - **后端**：纯 `daily_prices(day)` 保持原 SHA-1 日种子、配置顺序、hot不消耗随机数与半向上取整；`ensure_prices` 持久化不变。`GET /api/farm/prices` 沿用登录＋horizon封测门禁，按Chicago业务日和日期运算推昨天；行情读取零SQL／零价格行写入，无schema变更。
 - **回归**：后端 **1104 passed +155 subtests**（本分支既有1095＋新增9；农场 **233/233**）；原event登录参数替换为prices，限流用buy验证共享额度，日志保留／清理改用真实steal，不删其余断言。前端 **165/165**、i18n shadow clean、build通过（既有大chunk提示）；Chromium UI **8/8**、新手流程 **8/8**、行情重试／轮询 **2/2**、封测 **4/4**，`/farm` DOM **2/2**，全部零非预期浏览器错误、无溢出／裁切；行情对比最低 **6.84:1**。见[验证记录](fix-shots/20261220-farm-prices/verification.md)。
-- **评审／边界**：作者Codex，**unreviewed**；Fable 5.1启动被子会话工具策略拒绝（仅允许implementer），无独立verdict／P1结论，交主会话复审。仅提交`feat/farm-prices`；不push、不部署、不改`release.json`，不声称iPhone真机验收。
+- **评审**：作者 Codex；Fable 5.1 code-reviewer **PASS WITH P2**，无 P1（自跑 1104 passed +155 subtests、npm 165、build、/farm route 2/2、farm UI 8/8、教程 8/8、行情对比最低 6.84:1）。P2 留档：① 行情表头 sticky `top:0` 会被固定 topbar 遮住（应 `top: var(--topbar-h)` 或去掉 sticky）；② `Doc/farm.md` 仍残留 `BAD_EVENT`、market click/event 文案与旧截图目录说明；③ `PriceBoard.jsx:28` 涨跌文本用 span 上的 `aria-label`（屏幕阅读器不可靠，需 visually-hidden 文本或 role=img）；④ 测试按名字从 `tests.test_farm_economy` 导入 fixture（沿用既有惯例）。未做 iPhone 真机验收。
 
 ## 2026-12-20 — Message Board 匿名留言（1.0.72 · 844a953 · 已上线）
 
