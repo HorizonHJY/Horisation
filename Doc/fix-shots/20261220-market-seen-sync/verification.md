@@ -59,18 +59,7 @@ system temporary directory for the parent's independent database review.
 
 ## Review gate and handoff
 
-**Unreviewed — author Codex.** Both requested review launches were rejected by
-the subagent tool policy: `agentId is not allowed for sessions_spawn (allowed:
-implementer)`. The requested Fable 5.1 dedicated visible `code-reviewer` and
-Opus `database-reviewer` never started; there is no independent verdict or
-confirmed P1 finding. This is a tool-policy blocker, not an automatic approval
-review rejection and not a PASS.
-
-The workspace gate says: “If the Fable review cannot run for any reason … stop
-at a branch commit: do not merge, do not push.” Accordingly this delivery stops
-at the local branch commit. The parent must obtain Fable 5.1 code review and a
-database-reviewer verdict before consolidation. No production or iPhone/PWA
-verification is claimed.
+**Reviewed.** Fable 5.1 code review: PASS WITH P2, no P1. database-reviewer: PASS WITH P2, no P1. Reviewer P2 notes are recorded in `Doc/log.md`. The author's own earlier review spawn attempts were blocked by the child-agent allowlist; the parent session ran both reviews before merge.
 
 ## Plan deviations
 
