@@ -1,8 +1,8 @@
 {
-  "version": "1.0.71",
-  "display": "1.0.71",
-  "git_sha": "24d0e29",
-  "released_at": "2026-12-20T21:21:29Z",
-  "summary_zh": "修复 Market 新商品红点跨设备不同步：已读时间改存服务端，换设备也同步清零。",
-  "summary_en": "Fix the Market new-listing red dot not syncing across devices: the seen timestamp now lives on the server."
+  "version": "1.0.72",
+  "display": "1.0.72",
+  "git_sha": "844a953",
+  "released_at": "2026-12-20T21:46:54Z",
+  "summary_zh": "留言板支持匿名：可选匿名发帖／回复，作者对所有人隐藏，每日限 3 条、统一灰色，不可编辑只可删除。",
+  "summary_en": "Message Board gains anonymous posts and replies: author hidden from everyone, 3 per day, uniform grey, delete only."
 }
