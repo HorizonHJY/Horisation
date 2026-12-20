@@ -1,8 +1,8 @@
 {
-  "version": "1.0.70",
-  "display": "1.0.70",
-  "git_sha": "b0e9a38",
-  "released_at": "2026-12-20T17:59:47Z",
-  "summary_zh": "农场 PR5：场景化昼夜农场、点地块操作与反馈动画、新手引导、商店仓库动态大卡片；农场先对 horizon 封测。",
-  "summary_en": "Farm PR5: scene-style day/night farm, tap-to-act plots with feedback effects, first-harvest guide, big shop/warehouse/log cards; farm is horizon-only beta."
+  "version": "1.0.71",
+  "display": "1.0.71",
+  "git_sha": "24d0e29",
+  "released_at": "2026-12-20T21:21:29Z",
+  "summary_zh": "修复 Market 新商品红点跨设备不同步：已读时间改存服务端，换设备也同步清零。",
+  "summary_en": "Fix the Market new-listing red dot not syncing across devices: the seen timestamp now lives on the server."
 }
