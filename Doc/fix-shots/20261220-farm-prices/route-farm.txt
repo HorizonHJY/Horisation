@@ -1,0 +1,6 @@
+route  width  lang  landed  result  res404  detail
+-----  -----  ----  ------  ------  ------  ------
+/farm  390    en    /farm   PASS    0
+/farm  1440   en    /farm   PASS    0
+
+2/2 passed, 0 skipped

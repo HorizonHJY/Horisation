@@ -26,6 +26,33 @@ Approved design: [implementation plan](plans/farm-implementation-plan.md), with
 lists **nine tables and five named indexes**; the plan's “eight tables” and
 “four indexes” prose counts are typos. No `farm_daily_xp` table is created.
 
+## Daily price board (2026-12-20 follow-up, local / review pending)
+
+Farm is independent of Market: My Farm no longer has a Visit the Market button,
+and `POST /api/farm/event` / `record_event` have been removed. Old `market_click`
+log rows remain readable; no data cleanup or schema change is needed.
+
+The **Prices / 行情** tab shows all 12 crops, including locked crops, with small
+crop art, localized crop names, today's and yesterday's integer coin unit prices,
+percentage changes (`↑ x.x%`, `↓ x.x%`, or `—` for unchanged) and the hot badge.
+Changes use `(price - prev_price) / prev_price × 100`; accessible change labels
+also state up/down/unchanged, so direction never depends on color alone.
+The semantic table keeps column/row headers at both 390px (compact rows) and
+1440px; its container query reduces padding and artwork without hiding columns.
+It uses existing theme tokens and the same read/retry and visible 30-second
+polling paths as the other tabs.
+
+`GET /api/farm/prices` requires login and the unchanged horizon-only beta gate.
+It calls `get_price_board()` without opening a database transaction: `day` comes
+from the Chicago `today_key()`, and yesterday is computed by date arithmetic,
+including month/year/leap-day boundaries. Both days use pure `daily_prices(day)`;
+ordinary shop/sale price persistence continues through `ensure_prices(day)`.
+The extracted helper preserves the SHA-1 day seed, config crop order, local
+`random.Random(seed)` and no random draw for the hot crop, exactly matching the
+previous persisted behavior. A board read writes no `FarmDailyPrice` rows.
+
+Verification: [follow-up evidence](fix-shots/20261220-farm-prices/verification.md).
+
 ## Rules and configuration
 
 `Backend/Controller/farm_config.py` is the single source of tuning values.
@@ -145,6 +172,7 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | --- | --- | --- |
 | GET | `/api/farm/me` | `plots, coins, level, warehouse_count, warehouse_cap, unlocked, free_seeds, items, steals_today, steal_cap, today` |
 | GET | `/api/farm/shop` | `categories:[{key,items:[...]}], prices_day`; crop prices/unlocks/planted counts/limits, fertilizer and next plot |
+| GET | `/api/farm/prices` | Read-only `day,items:[{slug,zh,en,category,price,prev_price,is_hot}]` for all 12 crops; prices in coins per crop, Chicago business day |
 | GET | `/api/farm/warehouse` | `items:[{crop,quantity,today_price,is_hot}], total, cap`; own positive stock only |
 | POST | `/api/farm/sell` | `{items:[{crop,quantity}]}` → updated Me + `sold:[{crop,quantity,unit_price,coins}],coins_gained` |
 | POST | `/api/farm/buy` | `{item_type:'plot'}` / `{item_type:'unlock',crop}` / `{item_type:'fertilizer',quantity?:1}` → updated Me plus `bought,cost` |
@@ -155,7 +183,6 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | GET | `/api/farm/friends` | `friends:[{username,display_name,avatar_url,has_ripe,ripe_count}]`, ripe first; no blocked pairs |
 | GET | `/api/farm/u/<username>` | `owner:{username,display_name},plots,steals_today,steal_cap`; friends only, no self |
 | GET | `/api/farm/log?limit=50` | Own `events:[{id,actor,actor_display,kind,slot,crop,amount,created_at}]`; newest first, 30-day window, limit clamped to 1–100 |
-| POST | `/api/farm/event` | `{kind:'market_click'}` → 204, no response body |
 
 `bought` is `{item_type:'plot',slot}`, `{item_type:'unlock',crop}`, or
 `{item_type:'fertilizer',quantity}`. Fertilizer quantity must be a positive JSON
@@ -377,7 +404,7 @@ Visitor ripe plots still require server `stealable`, daily allowance and
 warehouse space. Native buttons retain keyboard focus and action/slot labels;
 growth details use `aria-expanded`/`aria-controls`. Visitor quantities are
 never rendered. Existing busy/ref guards, protection, durian cycles, 30-second
-polls, socket reconciliation, errors and `market_click` remain in place.
+polls, socket reconciliation and errors remain in place.
 
 Successful server responses alone emit sprout, harvest bounce and `+N crop`,
 steal text, coin burst/wallet count-up, XP and level banners. Balances and
@@ -414,8 +441,8 @@ PR5 verification and screenshots: [evidence](fix-shots/20261219-farm-pr5/verific
 Historical PR4 baseline; PR5 changes above supersede the corresponding UI layout.
 
 
-`frontend/src/pages/Farm.jsx` owns five segmented views: My Farm, Friends,
-Warehouse, Shop and Log. The shared grid uses three columns on mobile and
+`frontend/src/pages/Farm.jsx` now owns six segmented views: My Farm, Friends,
+Warehouse, Shop, Prices and Log. The shared grid uses three columns on mobile and
 six from 1024px; six starting plots can expand to twelve. All copy, crop
 names and farm API error codes have English and Chinese dictionary entries.
 No i18n budget increase is needed: the budget counts CJK source lines outside
@@ -436,8 +463,8 @@ the dictionaries, not the number of dictionary keys.
   the server `stealable` flag, remaining daily allowance and warehouse space.
   A failed friend read removes cached visitor data, including revoked access.
 - Log uses actor display names, localized crop names and relative timestamps;
-  account handles are wire identifiers only. My Farm’s Visit the Market records
-  a fire-and-forget `market_click` and navigates immediately to `/market`.
+  account handles are wire identifiers only. Historical `market_click` entries
+  still render with the existing localized label; new Market events cannot be recorded.
 
 The local one-second timer is cosmetic: an elapsed server-growing crop reads
 “Ripe?” and remains disabled until a server read returns `ripe`. The page

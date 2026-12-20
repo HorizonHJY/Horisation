@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { Sprout } from 'lucide-react'
 import { api } from '../api'
 import { errText, useI18n, usePageTitle } from '../i18n'
@@ -15,14 +14,14 @@ import WarehousePanel from '../components/farm/WarehousePanel'
 import FriendFarmList from '../components/farm/FriendFarmList'
 import FriendFarm from '../components/farm/FriendFarm'
 import FarmLog from '../components/farm/FarmLog'
+import PriceBoard from '../components/farm/PriceBoard'
 import { fmtDuration, secondsLeft, tutorialStep } from '../lib/farm'
 import './Farm.css'
 
-const TABS = ['my', 'friends', 'warehouse', 'shop', 'log']
+const TABS = ['my', 'friends', 'warehouse', 'shop', 'prices', 'log']
 export default function Farm() {
   usePageTitle('nav.farm')
   const { t } = useI18n()
-  const navigate = useNavigate()
   const [tab, setTab] = useState('my')
   const [data, setData] = useState({})
   const [failures, setFailures] = useState({})
@@ -59,7 +58,7 @@ export default function Farm() {
     return () => { alive.current = false }
   }, [read])
   useEffect(() => {
-    if (['friends', 'warehouse', 'log'].includes(tab)) read(tab)
+    if (['friends', 'warehouse', 'prices', 'log'].includes(tab)) read(tab)
   }, [tab, read])
   useEffect(() => {
     if (visiting) read('visitor', `u/${encodeURIComponent(visiting)}`)
@@ -72,7 +71,7 @@ export default function Farm() {
       if (guard.current || document.hidden) return
       read('me'); read('shop')
       if (visiting) read('visitor', `u/${encodeURIComponent(visiting)}`)
-      if (['friends', 'warehouse', 'log'].includes(tab)) read(tab)
+      if (['friends', 'warehouse', 'prices', 'log'].includes(tab)) read(tab)
     }, 30000)
     return () => { clearInterval(tick); clearInterval(refresh) }
   }, [read, visiting, tab])
@@ -131,7 +130,7 @@ export default function Farm() {
       const refreshes = [read('shop')]
       if (!result.ok || !Array.isArray(result.plots) || result.farm_xp_awarded) refreshes.push(read('me').then(snapshot => { reconciledMe = snapshot }))
       if (visiting) refreshes.push(read('visitor', `u/${encodeURIComponent(visiting)}`))
-      if (['friends', 'warehouse', 'log'].includes(tab)) refreshes.push(read(tab))
+      if (['friends', 'warehouse', 'prices', 'log'].includes(tab)) refreshes.push(read(tab))
       if (tab !== 'warehouse' && ['harvest', 'steal', 'sell'].includes(action)) refreshes.push(read('warehouse'))
       await Promise.all(refreshes)
       if (alive.current) {
@@ -177,13 +176,14 @@ export default function Farm() {
     <FarmEffects effect={effect} />
     {step && step !== 'complete' && <TutorialOverlay step={step} tab={tab} countdown={fmtDuration(secondsLeft(tutorialPlot?.ready_at, now))} busy={busy} onNext={nextTutorial} onSkip={skipTutorial} />}
     {!me ? unavailable('me') : <div className="farm-panel" aria-busy={busy}>
-      {tab === 'my' && <section><div className="farm-panel-heading"><h2>{t('farm.tabs.my')}</h2><button disabled={busy} onClick={() => { void api.post('/api/farm/event', { kind: 'market_click' }); navigate('/market') }}>{t('farm.market')}</button></div>
+      {tab === 'my' && <section><div className="farm-panel-heading"><h2>{t('farm.tabs.my')}</h2></div>
         <p className="farm-hint">{t('farm.fertilizerOwned', { n: me.items?.fertilizer })}</p>
         <FarmScene now={now}><PlotGrid effect={effect} highlightSlot={step === 'plant' || step === 'harvest' ? tutorialPlot?.slot : null} plots={me.plots || []} me={me} now={now} busy={busy || !data.shop} onPlant={slot => { setNotice(''); setPlantSlot(slot) }} onHarvest={slot => act('harvest', { slot })} onFertilize={slot => act('use_item', { item_type: 'fertilizer', slot })} /></FarmScene>
         {failures.shop && unavailable('shop')}
       </section>}
       {tab === 'shop' && (data.shop ? <ShopPanel shop={data.shop} me={me} busy={busy} onBuy={body => act('buy', body)} /> : unavailable('shop'))}
       {tab === 'warehouse' && (data.warehouse ? <WarehousePanel warehouse={data.warehouse} busy={busy} notice={notice} onPrepare={() => setNotice('')} onSell={items => act('sell', { items })} /> : unavailable('warehouse'))}
+      {tab === 'prices' && (data.prices ? <PriceBoard board={data.prices} /> : unavailable('prices'))}
       {tab === 'log' && (data.log ? <FarmLog events={data.log.events || []} now={now} /> : unavailable('log'))}
       {tab === 'friends' && (visiting ? data.visitor ? <FriendFarm effect={effect} farm={data.visitor} me={me} busy={busy} now={now} onBack={back} onSteal={slot => act('steal', { owner: visiting, slot })} /> : <><button disabled={busy} onClick={back}>{t('farm.backFriends')}</button>{unavailable('visitor')}</> : data.friends ? <FriendFarmList friends={data.friends.friends || []} busy={busy} onVisit={visit} /> : unavailable('friends'))}
     </div>}

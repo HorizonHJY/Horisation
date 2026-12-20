@@ -2409,8 +2409,7 @@ const en = {
     "LEVEL_ONLY_CROP": "This crop unlocks through your platform level.",
     "ALREADY_RIPE": "This crop is already ripe.",
     "ITEM_ALREADY_USED": "Fertilizer was already used for this cycle.",
-    "NO_ITEM": "You have no fertilizer. Visit the shop.",
-    "BAD_EVENT": "This farm event is not supported."
+    "NO_ITEM": "You have no fertilizer. Visit the shop."
   },
   "polls": {
     "anonymous": "Anonymous",
@@ -3204,7 +3203,18 @@ const en = {
       "friends": "Friends",
       "warehouse": "Warehouse",
       "shop": "Shop",
+      "prices": "Prices",
       "log": "Log"
+    },
+    "prices": {
+      "crop": "Crop",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "change": "Change",
+      "date": "{day} · coins per crop",
+      "up": "Up {n}%",
+      "down": "Down {n}%",
+      "unchanged": "Unchanged"
     },
     "state": {
       "empty": "Empty",
@@ -3292,7 +3302,6 @@ const en = {
     "coins": "{n} coins",
     "level": "Level {n}",
     "capacity": "Warehouse {n}/{cap}",
-    "market": "Visit the Market",
     "inspect": "View growth",
     "decrease": "Decrease {crop} quantity",
     "increase": "Increase {crop} quantity",

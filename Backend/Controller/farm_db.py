@@ -6,7 +6,7 @@ Days use Chicago; timestamps are naive UTC, like pet_db and xp_db.
 """
 
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import hashlib
 import math
 import random
@@ -206,6 +206,29 @@ def _credit(s, owner, amount, kind, ref=None):
     return _change_coins(s, owner, amount, kind, ref, False)
 
 
+def daily_prices(day):
+    """Pure Chicago-day prices; keep crop order and hot-crop RNG consumption stable."""
+    seed = int(hashlib.sha1(day.encode('ascii')).hexdigest(), 16)
+    slugs = list(cfg.CROPS)
+    hot = slugs[seed % len(slugs)]
+    rng = random.Random(seed)
+    prices = {}
+    for slug, c in cfg.CROPS.items():
+        factor = cfg.HOT_SALE_MULT if slug == hot else rng.uniform(*cfg.PRICE_JITTER)
+        prices[slug] = {'price': max(1, cfg._rhu(c['base_price'] * factor)), 'is_hot': slug == hot}
+    return prices
+
+
+def get_price_board():
+    day = today_key()
+    previous = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+    prices, prev_prices = daily_prices(day), daily_prices(previous)
+    return {'day': day, 'items': [
+        {'slug': slug, 'zh': c['zh'], 'en': c['en'], 'category': c['category'],
+         **prices[slug], 'prev_price': prev_prices[slug]['price']}
+        for slug, c in cfg.CROPS.items()]}
+
+
 def ensure_prices(day, s=None):
     if s is None:
         with _write_session() as s:
@@ -214,16 +237,10 @@ def ensure_prices(day, s=None):
         select(FarmDailyPrice).where(FarmDailyPrice.day == day))}
     if set(existing) == set(cfg.CROPS):
         return existing
-    # A stable seed makes jitter and the hot crop agree across Python processes.
-    seed = int(hashlib.sha1(day.encode('ascii')).hexdigest(), 16)
-    slugs = list(cfg.CROPS)
-    hot = slugs[seed % len(slugs)]
-    rng = random.Random(seed)
-    for slug, c in cfg.CROPS.items():
-        factor = cfg.HOT_SALE_MULT if slug == hot else rng.uniform(*cfg.PRICE_JITTER)
+    for slug, price in daily_prices(day).items():
         s.execute(insert(FarmDailyPrice).values(
-            day=day, crop=slug, price=max(1, cfg._rhu(c['base_price'] * factor)),
-            is_hot=int(slug == hot)).prefix_with('OR IGNORE'))
+            day=day, crop=slug, price=price['price'],
+            is_hot=int(price['is_hot'])).prefix_with('OR IGNORE'))
     return {r.crop: {'price': r.price, 'is_hot': bool(r.is_hot)} for r in s.scalars(
         select(FarmDailyPrice).where(FarmDailyPrice.day == day))}
 
@@ -727,16 +744,6 @@ def purge_log(s, owner, now):
 def purge_steals(s, thief, now):
     s.execute(delete(FarmSteal).where(FarmSteal.thief == thief,
         FarmSteal.created_at < now - timedelta(days=cfg.LOG_RETENTION_DAYS)))
-
-
-def record_event(owner, kind):
-    if kind != 'market_click':
-        raise FarmError('BAD_EVENT', 'Unknown farm event.')
-    with _write_session() as s:
-        now = _utcnow()
-        s.execute(insert(FarmLog).values(owner=owner, actor=owner, kind=kind, amount=0, created_at=now))
-        purge_log(s, owner, now)
-        purge_steals(s, owner, now)
 
 
 def should_notify_stolen(owner, thief, now=None, log_id=None):

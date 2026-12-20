@@ -336,18 +336,25 @@
 ## 0. Current Status
 
 - 线上版本：1.0.73（`b00cab8`；Deploy 与 Backend Tests success）。
-- 进行中：农场行情页＋移除集市链接本地实现完成，待 Fable 5.1 审查。
+- 进行中：农场行情页＋移除集市链接已合并，待发布 1.0.74。
 - 阻塞：无。
-- 下一步：农场行情版审查后合并发布（1.0.74）；Farm PR6 计划（每日小目标 + 图鉴成就）。
+- 下一步：发布 1.0.74；Farm PR6 计划（每日小目标 + 图鉴成就）。
 - 更新日期：2026-12-20。
 
 ### Latest Summary
+
+## 2026-12-20 — Farm 行情一览表／移除集市入口（评审通过）
+
+- **范围**：移除 My Farm 的集市按钮、`farm.market`、`POST /api/farm/event` 与 `record_event`；保留 `farm.logMarket` 和历史 `market_click` 日志显示。新增 Prices／行情页签：全部12种作物、插画、今日／昨日单价、单小数涨跌幅／持平及热卖标记；390紧凑行、1440表格，中英／亮暗主题。
+- **后端**：纯 `daily_prices(day)` 保持原 SHA-1 日种子、配置顺序、hot不消耗随机数与半向上取整；`ensure_prices` 持久化不变。`GET /api/farm/prices` 沿用登录＋horizon封测门禁，按Chicago业务日和日期运算推昨天；行情读取零SQL／零价格行写入，无schema变更。
+- **回归**：后端 **1104 passed +155 subtests**（本分支既有1095＋新增9；农场 **233/233**）；原event登录参数替换为prices，限流用buy验证共享额度，日志保留／清理改用真实steal，不删其余断言。前端 **165/165**、i18n shadow clean、build通过（既有大chunk提示）；Chromium UI **8/8**、新手流程 **8/8**、行情重试／轮询 **2/2**、封测 **4/4**，`/farm` DOM **2/2**，全部零非预期浏览器错误、无溢出／裁切；行情对比最低 **6.84:1**。见[验证记录](fix-shots/20261220-farm-prices/verification.md)。
+- **评审**：作者 Codex；Fable 5.1 code-reviewer **PASS WITH P2**，无 P1（自跑 1104 passed +155 subtests、npm 165、build、/farm route 2/2、farm UI 8/8、教程 8/8、行情对比最低 6.84:1）。P2 留档：① 行情表头 sticky `top:0` 会被固定 topbar 遮住（应 `top: var(--topbar-h)` 或去掉 sticky）；② `Doc/farm.md` 仍残留 `BAD_EVENT`、market click/event 文案与旧截图目录说明；③ `PriceBoard.jsx:28` 涨跌文本用 span 上的 `aria-label`（屏幕阅读器不可靠，需 visually-hidden 文本或 role=img）；④ 测试按名字从 `tests.test_farm_economy` 导入 fixture（沿用既有惯例）。未做 iPhone 真机验收。
 
 ## 2026-12-20 — 网站公告（1.0.73 · b00cab8 · 已上线）
 
 - **范围**：Horizon 专属新建／编辑／归档／删除；中英纯文本与站内链接、立即发布、可选 1–720 小时或直到归档。全站顶部单行最新未读 banner，详情 Modal 与显式已读；首页 details 卡片对成员／访客可见，打开不推进已读。
 - **数据／同步**：仅新增 announcements 表及 status/starts 索引，复用 user_seen_marks 的 announcements surface；首次锚定当下，编辑不再提醒，一个 watermark 清除所有当前未读。按读取时刻计算可见性，不改公告状态／updated_at；发布／归档广播仅 id，已读仅本用户房间。无 Web Push、无依赖。已随 1.0.73 合并发布。
-- **验证／评审**：作者 Codex，验证与审查结果见 [验证记录](fix-shots/20261220-announcements/verification.md)。后端 1268 + 155 subtests（公告 173）、前端 165、构建通过、路由 74/74 + 1 原有跳过、浏览器 24/24（184 检查点／96 截图，最低对比度 7.81:1）。Fable 5.1 code 复核 APPROVE（无 P1）、database PASS WITH P2；两项初审 hygiene P1 已修复（补验证文件／移出审计数据库）。保留 P2：GET watermark 单调比较加固、API 调度按创建时间算未读／起始错误复用 duration code、System 沿用 polls 组件模式；详见验证记录。此条不代表已上线。
+- **验证／评审**：作者 Codex，验证与审查结果见 [验证记录](fix-shots/20261220-announcements/verification.md)。后端 1268 + 155 subtests（公告 173）、前端 165、构建通过、路由 74/74 + 1 原有跳过、浏览器 24/24（184 检查点／96 截图，最低对比度 7.81:1）。Fable 5.1 code 复核 APPROVE（无 P1）、database PASS WITH P2；两项初审 hygiene P1 已修复（补验证文件／移出审计数据库）。保留 P2：GET watermark 单调比较加固、API 调度按创建时间算未读／起始错误复用 duration code、System 沿用 polls 组件模式；详见验证记录。
 
 ## 2026-12-20 — Message Board 匿名留言（1.0.72 · 844a953 · 已上线）
 

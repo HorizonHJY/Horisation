@@ -107,7 +107,7 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `frontend/src/components/MeetupTimePicker.jsx` | The one meetup time picker (chat "+" menu, the accepted card's *Propose new time*, the agenda's *Reschedule*): `datetime-local` in device wall time, default now + 1 h, hands the caller a UTC ISO string. Also exports `fmtMeetupAt` (Chicago) and the status label / chip-tone tables both surfaces share. |
 | `frontend/src/pages/MarketWanted.jsx` | Market → Wanted sub-panel. Buyers post what they're looking for; sellers DM them (via `navigate('/friends',{state:{openChat,initialMessage}})`, same mechanism as Market's Reach Out). Three sub-tabs (Browse / My / Post). Browse filters (one category, wanted condition any / new / used) go through the shared `FilterSheet`; the server filters by category, the condition is applied on the client. Open to guests for browse; posting / fulfilling / deleting requires login. Fulfilled cards render dimmed with a line-through title. |
 | `frontend/src/pages/Pet.jsx` | `/pet` — adopt (ten breed cards in one horizontal strip + a name) or care (the big cat on a cream disc, name with a rename pencil, stage pill, three thin meters, three chore buttons that grey out with 「今天已完成」). Profile shows a small `.pet-card`; a public page shows `.pet-visit` with the 「Pet it」 button (hidden for the owner). |
-| `frontend/src/pages/Farm.jsx` / `Farm.css` + `components/farm/*` | `/farm` (login + horizon-only closed beta): My Farm / Friends / Warehouse / Shop / Log; server-authoritative actions, cosmetic countdowns, per-page socket refresh, privacy-safe visitor grid, shared Modal / ConfirmDialog and parametric crop SVG. See [Farm UI](Doc/farm.md#frontend-pr4). |
+| `frontend/src/pages/Farm.jsx` / `Farm.css` + `components/farm/*` | `/farm` (login + horizon-only closed beta): My Farm / Friends / Warehouse / Shop / Prices / Log; server-authoritative actions, cosmetic countdowns, per-page socket refresh, privacy-safe visitor grid, shared Modal / ConfirmDialog and parametric crop SVG. See [Farm UI](Doc/farm.md#frontend-pr4). |
 | `frontend/src/lib/farm.js` | Pure farm presentation helpers: `plotState` never promotes a server-growing crop to ripe; `secondsLeft`, `fmtDuration`, `groupShop`, `sellTotal`, `canSteal`. Unit coverage is in the explicit npm test list; browser matrix in `frontend/tests/farm-ui-check.mjs`. |
 | `frontend/src/components/CatArt.jsx` | `<Cat breed stage size />` — the ten cats as **one** inline SVG: one body, a palette per breed, a pattern overlay (tabby stripes, calico patches, tuxedo bib, Siamese points, Ragdoll cap). Stage = scale + head size + tail pose + elder's closed eyes; never a second drawing. Exports `PALETTES` so `CatLive` reuses the same colour table. |
 | `frontend/src/components/CatLive.jsx` | The live cat that walks inside the `/pet` stage. Side-view SVG whose head, ears, tail, body and four legs are separate groups driven by one rAF loop (`idle` / `walk` / `sit` / `sleep`, plus a brief `pounce` on click); position is written as `transform: translate3d` on the wrapper (no layout). Reuses `PALETTES` from `CatArt`, pauses while `document.hidden`, clamps to the stage via `ResizeObserver`, and stays at idle under `prefers-reduced-motion: reduce`. Only used on `/pet`; the still cat on Profile / UserProfile / Adopt stays `<Cat>`. |
@@ -309,6 +309,7 @@ matching nav/RoleRoute gates when opening the UI. See [Farm](Doc/farm.md) for fi
 | --- | --- | --- |
 | GET | `/me` | Own plots, coins, platform level, inventory counts, unlocks/free seeds and Chicago day |
 | GET | `/shop` | Categorized crops, daily prices/hot flag, unlock costs/levels, next plot and fertilizer |
+| GET | `/prices` | Read-only Chicago daily board for all 12 crops: `day,items:[{slug,zh,en,category,price,prev_price,is_hot}]`; yesterday computed without DB writes |
 | GET | `/warehouse` | Own positive produce stock, today's unit prices, total and cap 200 |
 | POST | `/buy` | `{item_type:'plot'}` / `{item_type:'unlock',crop}` / `{item_type:'fertilizer',quantity?:1}`; updated Me + `bought,cost`. No idempotency token: do not automatically retry. |
 | POST | `/plant` | `{slot,crop}`; updated Me + planted plot; seed debit / one-time L6 free sapling, level and same-crop limits |
@@ -319,7 +320,6 @@ matching nav/RoleRoute gates when opening the UI. See [Farm](Doc/farm.md) for fi
 | GET | `/friends` | Public friend identity + `has_ripe,ripe_count`, ripe first, blocked pairs omitted |
 | GET | `/u/<username>` | Friend-only plot view, no yield/fertilizer counts; `stealable,stolen_by_me`; strangers, blocks and self → 404 |
 | GET | `/log?limit=50` | Own 30-day activity with display names, newest first (limit 1–100) |
-| POST | `/event` | `{kind:'market_click'}` records own event; 204 |
 
 Harvest and theft share `farm_daily` XP (+5, once per Chicago day) after
 commit. Theft emits `farm_stolen` to the owner's user room and offline push,

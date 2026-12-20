@@ -41,7 +41,7 @@ def test_pure_normal_state_table(farm, offset, state):
 
 
 @pytest.mark.parametrize(('method', 'path'), [('post', '/plant'), ('post', '/harvest'), ('post', '/steal'),
-    ('post', '/use_item'), ('post', '/event'), ('get', '/friends'), ('get', '/u/b'), ('get', '/log')])
+    ('post', '/use_item'), ('get', '/prices'), ('get', '/friends'), ('get', '/u/b'), ('get', '/log')])
 def test_new_routes_require_login(client, method, path):
     client.as_user(None)
     assert getattr(client, method)('/api/farm' + path).status_code == 401
@@ -179,22 +179,24 @@ def test_fertilizer_errors_do_not_consume_item(client):
     assert r.json['code'] == 'ITEM_ALREADY_USED' and db.get_me('a')['items']['fertilizer'] == 1
 
 
-def test_log_identity_retention_event_and_limit(client, social):
+def test_log_identity_retention_and_limit(client, social):
+    ripe(social, owner='a')
     with db._write_session() as s:
         for days in (31, 30, 0):
             s.execute(insert(db.FarmLog).values(owner='a', actor='b', kind='steal', slot=0,
                 crop='carrot', amount=1, created_at=social['now'] - timedelta(days=days)))
-        s.execute(insert(db.FarmSteal).values(thief='a', owner='b', slot=0, crop_seq=1, crop='carrot',
+        s.execute(insert(db.FarmSteal).values(thief='b', owner='a', slot=0, crop_seq=99, crop='carrot',
             day='2026-11-18', created_at=social['now'] - timedelta(days=31)))
     events = client.get('/api/farm/log').json['events']
     assert len(events) == 2 and events[0]['actor_display'] == 'Member b'
     assert len(client.get('/api/farm/log?limit=1').json['events']) == 1
     assert len(client.get('/api/farm/log?limit=bad').json['events']) == 2
-    assert client.post('/api/farm/event', json={'kind': 'market_click'}).status_code == 204
-    assert client.post('/api/farm/event', json={'kind': []}).json['code'] == 'BAD_EVENT'
+    client.as_user('b')
+    assert client.post('/api/farm/steal', json={'owner': 'a', 'slot': 0}).status_code == 200
     with db.Session() as s:
         assert s.scalar(select(func.count()).select_from(db.FarmLog)) == 3
-        assert s.scalar(select(func.count()).select_from(db.FarmSteal)) == 0
+        assert s.scalar(select(func.count()).select_from(db.FarmSteal)) == 1
+        assert s.scalar(select(db.FarmSteal.day)) == social['day']
     client.as_user('b')
     assert client.get('/api/farm/log').json['events'] == []
     with market_db.Session.begin() as s:
