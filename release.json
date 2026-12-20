@@ -1,8 +1,8 @@
 {
-  "version": "1.0.72",
-  "display": "1.0.72",
-  "git_sha": "844a953",
-  "released_at": "2026-12-20T21:46:54Z",
-  "summary_zh": "留言板支持匿名：可选匿名发帖／回复，作者对所有人隐藏，每日限 3 条、统一灰色，不可编辑只可删除。",
-  "summary_en": "Message Board gains anonymous posts and replies: author hidden from everyone, 3 per day, uniform grey, delete only."
+  "version": "1.0.73",
+  "display": "1.0.73",
+  "git_sha": "b00cab8",
+  "released_at": "2026-12-20T22:31:42Z",
+  "summary_zh": "新增网站公告：Horizon 发布中英文公告，全站顶部横幅（新未读）+ 首页公告卡片，已读跨设备同步。",
+  "summary_en": "Site announcements: Horizon posts bilingual notices; top banner for unread, Home card, read state synced across devices."
 }
