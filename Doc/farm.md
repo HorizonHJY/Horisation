@@ -1,8 +1,8 @@
 # Farm / 农场
 
-PR3: backend only; selling and minute-interval ripe notifications join growing,
-harvesting, stealing, fertilizer and friend activity. PR3 is local/unreleased
-on the 1.0.67 / PR2 baseline. There is no Farm page or navigation entry yet.
+PR1–PR3 backend is live in 1.0.68. PR4 adds the login-only `/farm` page
+and a For Fun navigation entry after Pet. PR4 is local, unreviewed and not
+released; it changes frontend and documentation only.
 
 Approved design: [implementation plan](plans/farm-implementation-plan.md), with
 [Horizon's final parameters](plans/farm-final-decisions.md). The literal schema
@@ -343,3 +343,71 @@ still be selected by the ripe query after worker downtime of 48h or more;
 worker startup failure has no fallback; duplicated `_push_if_offline` logic;
 no retention purge on `farm_coin_ledger`; cross-module use of private
 `farm_db._utcnow`.
+
+
+## Frontend (PR4)
+
+`frontend/src/pages/Farm.jsx` owns five segmented views: My Farm, Friends,
+Warehouse, Shop and Log. The shared grid uses three columns on mobile and
+six from 1024px; six starting plots can expand to twelve. All copy, crop
+names and farm API error codes have English and Chinese dictionary entries.
+No i18n budget increase is needed: the budget counts CJK source lines outside
+the dictionaries, not the number of dictionary keys.
+
+- My Farm shows server coins, platform level, warehouse capacity, plot states,
+  collection amounts, protection and per-cycle fertilizer inventory. Empty
+  plots open the shared planting modal with seed price, grow hours and current
+  crop limit. Harvesting and fertilizer calls use the returned Me snapshot.
+- Shop groups server categories, daily unit prices and hot-sale badges; coin
+  unlocks, level-only fruits, the next plot and fertilizer use `/buy`.
+  Durian explains seven fruit cycles and the one-time free L6 sapling.
+- Warehouse has integer quantity inputs and per-row selling. Sell all requires
+  the shared confirmation dialog, then sends one batch `/sell` request.
+- Friends sorts ripe farms first, displays only display names (or translated
+  Member), and reuses the grid in visitor mode. Owner yields are never rendered,
+  even if accidentally included in a payload. Steal eligibility also requires
+  the server `stealable` flag, remaining daily allowance and warehouse space.
+  A failed friend read removes cached visitor data, including revoked access.
+- Log uses actor display names, localized crop names and relative timestamps;
+  account handles are wire identifiers only. My Farm’s Visit the Market records
+  a fire-and-forget `market_click` and navigates immediately to `/market`.
+
+The local one-second timer is cosmetic: an elapsed server-growing crop reads
+“Ripe?” and remains disabled until a server read returns `ripe`. The page
+reconciles crossed growth/wither/protection deadlines, refreshes on `farm_ripe`
+and `farm_stolen`, and polls visible pages every 30 seconds as a fallback.
+Synchronous ref guards prevent duplicate writes; all action buttons disable
+while a write/reconciliation is in flight. Failed or ambiguous writes are
+reconciled with GETs and never automatically retried. Request generations
+prevent late reads from replacing newer snapshots or another friend’s farm.
+
+Crop art is one hand-parameterized inline SVG for twelve palettes and five
+stages; no raster assets, AI reference sheet or new dependencies were needed.
+Durian has a unique per-instance glow filter. Outside the SVG palettes all
+farm colors use theme tokens. Sway and glow animation stop for reduced motion.
+The existing shared Modal and ConfirmDialog retain their focus, Escape and
+scroll-lock behavior; this PR does not change shared overlay infrastructure.
+
+### UI verification and evidence
+
+Run the existing `npm test`, `npm run build`, and `npm run test:routes` in the
+frontend directory. `farm-ui-check.mjs` uses the shared fake-socket Vite config
+and full Chromium; set `CHROME_PATH` and `PLAYWRIGHT_MODULE` as described in
+`frontend/tests/smoke-lib.mjs`, then run `node tests/farm-ui-check.mjs`.
+Its default output is [the PR4 evidence directory](fix-shots/20261219-farm-ui/).
+
+The eight runs cover 390/1440 × en/zh × light/dark, six/twelve-plot layouts,
+non-empty roots, overflow/clipping, contrast ≥4.5:1, planting double-clicks,
+cosmetic zero vs server-ripe gating, harvest XP, fertilizer, crop/plot/item
+purchases, confirmed single-batch selling, modal-local planting/sale errors and explicit
+retries, friend ordering/protection/theft,
+nameless identities, revoked access, socket refetch, translated warehouse-full
+errors, reduced motion and Market event/navigation. Deliberately injected
+HTTP error console lines are excluded only for the corresponding mocked
+failure URLs; all unexpected console errors and pageerrors fail the gate.
+See [verification](fix-shots/20261219-farm-ui/verification.md) and
+[matrix report](fix-shots/20261219-farm-ui/report.json).
+
+PR4 does not bump the release, push, merge or deploy. Fable 5.1 review with
+390/1440 renders remains the parent’s pre-merge gate. Real iPhone PWA and
+production/socket delivery were not exercised by this mocked Chromium gate.

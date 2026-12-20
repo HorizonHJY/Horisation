@@ -1,0 +1,9 @@
+PASS en 390 light
+PASS en 390 dark
+PASS en 1440 light
+PASS en 1440 dark
+PASS zh 390 light
+PASS zh 390 dark
+PASS zh 1440 light
+PASS zh 1440 dark
+8/8 farm UI combinations passed; screenshots: Doc/fix-shots/20261219-farm-ui

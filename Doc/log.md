@@ -336,12 +336,20 @@
 ## 0. Current Status
 
 - 线上版本：1.0.68（`a2c8720`；Deploy 与 Backend Tests success）。
-- 进行中：Farm PR4 农场页面与入口未开工（PR1–PR3 后端已上线）。
-- 阻塞：无。
-- 下一步：Farm PR4 前端页面与入口；处理已记录的 P2（枯萎作物提醒、worker 启动回退、`farm_coin_ledger` 清理）。
+- 进行中：Farm PR4 页面与入口已本地实现，待 Fable 5.1 评审（PR1–PR3 后端已上线）。
+- 阻塞：Farm PR4 待父会话补 Fable 5.1 评审（实现子会话 allowlist 不允许 code-reviewer）。
+- 下一步：Farm PR4 评审、合并与发布；处理已记录的 P2（枯萎作物提醒、worker 启动回退、`farm_coin_ledger` 清理）。
 - 更新日期：2026-12-19。
 
 ### Latest Summary
+
+## 2026-12-19 — Farm PR4 农场页面（本地实现，未发布）
+
+- **结果**：新增登录后 `/farm` 与 Pet 后的导航入口，包含我的农场／好友／仓库／商店／动态；种植、收获、偷菜、施肥、解锁、买地、批量确认售卖与集市点击入口全部对接既有接口。12 作物 × 5 阶段使用单个参数化 SVG；中英双语、主题 tokens 与减少动态效果偏好均覆盖。
+- **边界**：全部经济／产量／等级与操作权限由服务端决定；倒计时归零仅显示待确认，不自行解锁收获。同步 ref 防连点、请求期间禁用操作、旧响应失效；访客不渲染产量，姓名缺省显示成员，撤销好友访问后清除缓存。不改后端、schema、`release.json`，不 push／部署。
+- **验证**：前端 **162 passed**；production build 通过；完整后端 **1047 passed +155 subtests**（任务预期 1043，实际基线多 4 项）；完整路由 **74/74 passed、1 skipped**（既有 `/places/:placeId` 缺 sample）；农场 Chromium **8/8**（390／1440 × en／zh × light／dark），无意外 pageerror／console error、无溢出，文字对比度 ≥4.5:1；含双击种植／偷菜／售卖、成熟服务端门禁、socket 刷新、满仓中文错误、无显示名和访问撤销回归。
+- **证据／评审**：[验证与截图](fix-shots/20261219-farm-ui/verification.md)。作者 Codex，**unreviewed**；子会话启动 `code-reviewer` 被 allowlist 拒绝（仅允许 `implementer`），父会话补 Fable 5.1 独立评审与 390／1440 渲染后方可合并。真实 iPhone PWA、生产接口及真实通知交付不在本轮模拟测试范围。
+
 
 ## 2026-12-19 — Farm PR3 售卖与成熟提醒（1.0.68 · a2c8720 · 已上线）
 

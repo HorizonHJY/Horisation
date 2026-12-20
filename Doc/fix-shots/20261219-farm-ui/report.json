@@ -1,0 +1,58 @@
+[
+  {
+    "tag": "en-390-light",
+    "result": "PASS",
+    "minContrast": 6.84,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  },
+  {
+    "tag": "en-390-dark",
+    "result": "PASS",
+    "minContrast": 7.59,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  },
+  {
+    "tag": "en-1440-light",
+    "result": "PASS",
+    "minContrast": 6.84,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  },
+  {
+    "tag": "en-1440-dark",
+    "result": "PASS",
+    "minContrast": 7.59,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  },
+  {
+    "tag": "zh-390-light",
+    "result": "PASS",
+    "minContrast": 6.84,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  },
+  {
+    "tag": "zh-390-dark",
+    "result": "PASS",
+    "minContrast": 7.59,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  },
+  {
+    "tag": "zh-1440-light",
+    "result": "PASS",
+    "minContrast": 6.84,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  },
+  {
+    "tag": "zh-1440-dark",
+    "result": "PASS",
+    "minContrast": 7.59,
+    "pageerrors": 0,
+    "consoleErrors": 0
+  }
+]
