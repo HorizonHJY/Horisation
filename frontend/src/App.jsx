@@ -1,9 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
-// Where in localStorage the last time the sidebar's Market dot was cleared
-// lives. Per-browser rather than per-user, so the key is stable.
-const MARKET_SEEN_KEY = 'archbay.market.seen'
 import { api, setLoginRequiredHandler } from './api'
 import { setUnread as setPwaBadge } from './pwa/badgeClient'
 
@@ -109,17 +106,19 @@ function NotificationsProvider({ children }) {
 
   const refreshMarketNew = useCallback(async () => {
     if (!user) return
-    let seen
-    try { seen = localStorage.getItem(MARKET_SEEN_KEY) } catch { seen = null }
-    if (!seen) {
-      // First time this browser sees a logged-in user: anchor "new" at now
-      // so the existing catalogue is not counted as unread.
-      try { seen = new Date().toISOString(); localStorage.setItem(MARKET_SEEN_KEY, seen) }
-      catch { seen = new Date().toISOString() }
-    }
-    const d = await api.get(`/api/market/new-count?since=${encodeURIComponent(seen)}`)
+    const d = await api.get('/api/market/new-count')
     if (!d.ok) return
     setMarketNew(Number(d.count) || 0)
+  }, [user])
+
+  useEffect(() => {
+    try { localStorage.removeItem('archbay.market.seen') } catch { /* storage unavailable */ }
+  }, [])
+
+  /** Visiting Market advances the shared watermark on every device. */
+  const clearMarketNew = useCallback(() => {
+    setMarketNew(0)
+    if (user) api.post('/api/market/seen')
   }, [user])
 
   const refresh = useCallback(async () => {
@@ -172,10 +171,10 @@ function NotificationsProvider({ children }) {
   useEffect(() => {
     if (!socket || !user) return
 
-    const onConnect = () => refresh()   // re-sync after any (re)connect
+    const onConnect = () => { refresh(); refreshMarketNew() }   // re-sync after any (re)connect
     // io() starts connecting immediately, so the first 'connect' can fire
     // before this listener exists. Catch that case explicitly.
-    if (socket.connected) refresh()
+    if (socket.connected) onConnect()
     const onFriendRequest  = (req) => setFriendRequests(prev =>
       prev.some(r => r.id === req.id) ? prev : [req, ...prev])
     const onContactRequest = (req) => setContactRequests(prev =>
@@ -194,7 +193,7 @@ function NotificationsProvider({ children }) {
       // for the case where multiple tabs of the same user are open and the
       // seller's own tab somehow receives the fan-out.
       if (!payload || payload.seller === user.username) return
-      if (onMarketRef.current) return   // already looking at it
+      if (onMarketRef.current) { clearMarketNew(); return }
       setMarketNew(n => n + 1)
     }
 
@@ -205,6 +204,8 @@ function NotificationsProvider({ children }) {
     socket.on('chat_message', onChatMessage)
     socket.on('friend_accepted', onFriendAccepted)
     const onDealReviewPending = () => { refreshPendingReviews() }
+    const onMarketSeen = () => setMarketNew(0)
+    socket.on('market_seen', onMarketSeen)
     socket.on('market_listing_new', onMarketNew)
     socket.on('deal_review_pending', onDealReviewPending)
 
@@ -215,21 +216,14 @@ function NotificationsProvider({ children }) {
       socket.off('contact_request_resolved', onContactResolved)
       socket.off('chat_message', onChatMessage)
       socket.off('friend_accepted', onFriendAccepted)
+      socket.off('market_seen', onMarketSeen)
       socket.off('market_listing_new', onMarketNew)
       socket.off('deal_review_pending', onDealReviewPending)
     }
-  }, [socket, user, refresh, refreshPendingReviews])
+  }, [socket, user, refresh, refreshMarketNew, clearMarketNew, refreshPendingReviews])
 
   const clearUnread = useCallback((username) => {
     setUnreadMap(prev => { const n = { ...prev }; delete n[username]; return n })
-  }, [])
-
-  /** The Market page calls this on entry; the sidebar dot disappears and
-      the stored "seen" timestamp advances so a reload does not resurrect it. */
-  const clearMarketNew = useCallback(() => {
-    setMarketNew(0)
-    try { localStorage.setItem(MARKET_SEEN_KEY, new Date().toISOString()) }
-    catch { /* private mode: dot still clears for this session */ }
   }, [])
 
   const bumpUnread = useCallback((username) => {

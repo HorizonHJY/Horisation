@@ -319,33 +319,31 @@ def create_listing():
     return jsonify({'ok': True, 'listing': listing}), 201
 
 
-# ── New-listing count since a timestamp ───────────────────────────────────────
+# ── Per-user new-listing count ─────────────────────────────────────────────────
 
 @market_bp.route('/new-count', methods=['GET'])
 @login_required
 def new_listing_count():
-    """How many active listings appeared after `since` that are not the
-    caller's own. Used by the sidebar red dot to recover the correct number
-    after a reload or a background tab waking up and missing socket events.
-    Missing or unparseable `since` returns 0 so a fresh client does not
-    count the entire catalogue as new.
-    """
-    from datetime import datetime, timezone
-    raw = (request.args.get('since') or '').strip()
-    if not raw:
-        return jsonify({'ok': True, 'count': 0})
-    try:
-        # Accept Z-suffixed ISO strings too.
-        since = datetime.fromisoformat(raw.replace('Z', '+00:00'))
-    except (ValueError, TypeError):
-        return jsonify({'ok': True, 'count': 0})
-    # SQLite stores created_at as naive UTC; normalise aware inputs the
-    # same way so the comparison is apples-to-apples.
-    if since.tzinfo is not None:
-        since = since.astimezone(timezone.utc).replace(tzinfo=None)
+    """Recover the sidebar count from the server watermark; ignore legacy since."""
     me = request.current_user['username']
-    count = market_db.count_new_listings_since(since, exclude_seller=me, exclusion=_exclusion())
-    return jsonify({'ok': True, 'count': count})
+    mark = market_db.ensure_seen_mark(me, 'market')
+    count = market_db.count_new_listings_since(mark, exclude_seller=me, exclusion=_exclusion())
+    return jsonify({'ok': True, 'count': count, 'seen_at': mark.isoformat()})
+
+
+@market_bp.route('/seen', methods=['POST'])
+@login_required
+def mark_market_seen():
+    me = request.current_user['username']
+    mark = market_db.touch_seen_mark(me, 'market')
+    payload = {'seen_at': mark.isoformat()}
+    try:
+        from .socketio_instance import socketio
+        socketio.emit('market_seen', payload, room=f'user_{me}')
+    except Exception:
+        # A socket failure must not undo the durable watermark.
+        pass
+    return jsonify({'ok': True, **payload, 'count': 0})
 
 
 # ── Home rail (Today's shelf / 今日摄位) ────────────────────────────────────────

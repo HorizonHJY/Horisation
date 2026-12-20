@@ -1,0 +1,3336 @@
+{
+  "file": {
+    "path": "/tmp/hz-market-seen-audit-snapshot.sqlite",
+    "size_bytes": 483328,
+    "wal_size_bytes": null,
+    "shm_size_bytes": null
+  },
+  "pragmas": {
+    "page_size": 4096,
+    "page_count": 118,
+    "freelist_count": 0,
+    "journal_mode": "delete",
+    "foreign_keys": 0,
+    "busy_timeout": 5000,
+    "user_version": 0,
+    "sqlite_version": "3.54.1"
+  },
+  "quick_check": [
+    "ok"
+  ],
+  "tables": [
+    {
+      "name": "categories",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "slug",
+          "type": "VARCHAR(50)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "label",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "label_zh",
+          "type": "VARCHAR(100)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "order",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "active",
+          "type": "BOOLEAN",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "icon",
+          "type": "VARCHAR(50)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_categories_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "slug"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "chat_read",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "room_key",
+          "type": "VARCHAR(201)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "read_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_chat_read_room_key",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "room_key"
+          ]
+        },
+        {
+          "name": "ix_chat_read_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "username"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "contact_requests",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "from_user",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "to_user",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_contact_requests_from_user",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "from_user"
+          ]
+        },
+        {
+          "name": "ix_contact_requests_to_user",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "to_user"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "contact_visibility_users",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "owner_username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "viewer_username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_contact_visibility_users_owner_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "owner_username"
+          ]
+        },
+        {
+          "name": "ix_contact_visibility_users_viewer_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "viewer_username"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_contact_visibility_users_1",
+          "unique": true,
+          "origin": "u",
+          "columns": [
+            "owner_username",
+            "viewer_username"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "deals",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "listing_id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "seller",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "buyer",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "closed_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_deals_listing_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "listing_id"
+          ]
+        },
+        {
+          "name": "ix_deals_buyer",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "buyer"
+          ]
+        },
+        {
+          "name": "ix_deals_seller",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "seller"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_deals_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "friend_requests",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "from_user",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "to_user",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "message",
+          "type": "TEXT",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "updated_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_friend_requests_from_user",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "from_user"
+          ]
+        },
+        {
+          "name": "ix_friend_requests_to_user",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "to_user"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_friend_requests_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "friendships",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "user_a",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "user_b",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_friendships_user_a",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "user_a"
+          ]
+        },
+        {
+          "name": "ix_friendships_user_b",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "user_b"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_friendships_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "fx_posts",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "owner_username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "direction",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "amount",
+          "type": "FLOAT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "rate",
+          "type": "FLOAT",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "method",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "area",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "note",
+          "type": "TEXT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 9,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 10,
+          "name": "updated_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_fx_posts_owner_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "owner_username"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_fx_posts_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "game_rooms",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "name",
+          "type": "VARCHAR(50)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "host",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "player2",
+          "type": "VARCHAR(100)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "board",
+          "type": "TEXT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "current_turn",
+          "type": "VARCHAR(100)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "winner",
+          "type": "VARCHAR(100)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "win_cells",
+          "type": "TEXT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 9,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_game_rooms_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "group_join_requests",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "group_id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "message",
+          "type": "VARCHAR(200)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "status",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "decided_by",
+          "type": "VARCHAR(100)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "decided_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_group_join_requests_group_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "group_id"
+          ]
+        },
+        {
+          "name": "ix_group_join_requests_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "username"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_group_join_requests_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "from": "group_id",
+          "to_table": "groups",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "group_members",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "group_id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "role",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "joined_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_group_members_group_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "group_id"
+          ]
+        },
+        {
+          "name": "ix_group_members_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "username"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_group_members_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "from": "group_id",
+          "to_table": "groups",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "group_messages",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "group_id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "sender",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "content",
+          "type": "TEXT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "kind",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "default": "'text'",
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "deleted_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_group_messages_group_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "group_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_group_messages_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "from": "group_id",
+          "to_table": "groups",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "CASCADE",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "groups",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "name",
+          "type": "VARCHAR(50)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "owner",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "description",
+          "type": "TEXT",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "recruit",
+          "type": "TEXT",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "category",
+          "type": "VARCHAR(40)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "cover_url",
+          "type": "TEXT",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "cover_key",
+          "type": "TEXT",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 9,
+          "name": "visibility",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "default": "'public'",
+          "pk": 0
+        },
+        {
+          "cid": 10,
+          "name": "join_policy",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "default": "'request'",
+          "pk": 0
+        },
+        {
+          "cid": 11,
+          "name": "max_members",
+          "type": "INTEGER",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 12,
+          "name": "updated_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 13,
+          "name": "archived_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_groups_owner",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "owner"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_groups_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "invite_codes",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "code",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "valid_from",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "valid_to",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "created_by",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_invite_codes_1",
+          "unique": true,
+          "origin": "u",
+          "columns": [
+            "code"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "listing_clicks",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "listing_id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "source",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "ip_hash",
+          "type": "VARCHAR(32)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_listing_clicks_listing_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "listing_id"
+          ]
+        },
+        {
+          "name": "ix_listing_clicks_created_at",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "ix_listing_clicks_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "username"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "listing_images",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "listing_id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "r2_url",
+          "type": "VARCHAR(500)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "r2_key",
+          "type": "VARCHAR(500)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "display_order",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_listing_images_listing_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "listing_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_listing_images_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "from": "listing_id",
+          "to_table": "listings",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "NO ACTION",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "listing_offers",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "listing_id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "seller",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "buyer",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "amount",
+          "type": "FLOAT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "list_price",
+          "type": "FLOAT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "message",
+          "type": "VARCHAR(200)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "decline_reason",
+          "type": "VARCHAR(30)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 9,
+          "name": "expires_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 10,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 11,
+          "name": "responded_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_listing_offers_listing_status",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "listing_id",
+            "status"
+          ]
+        },
+        {
+          "name": "ix_listing_offers_status",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "ix_listing_offers_seller",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "seller"
+          ]
+        },
+        {
+          "name": "ix_listing_offers_listing_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "listing_id"
+          ]
+        },
+        {
+          "name": "ix_listing_offers_buyer",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "buyer"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_listing_offers_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "listings",
+      "row_count": 1,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "seller_username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "title",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "description",
+          "type": "TEXT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "price",
+          "type": "FLOAT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "category",
+          "type": "VARCHAR(50)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "condition",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "contact",
+          "type": "VARCHAR(200)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "negotiable",
+          "type": "BOOLEAN",
+          "notnull": true,
+          "default": "'0'",
+          "pk": 0
+        },
+        {
+          "cid": 9,
+          "name": "original_price",
+          "type": "FLOAT",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 10,
+          "name": "delivery_type",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 11,
+          "name": "pickup_available",
+          "type": "BOOLEAN",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 12,
+          "name": "delivery_available",
+          "type": "BOOLEAN",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 13,
+          "name": "delivery_fee",
+          "type": "FLOAT",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 14,
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 15,
+          "name": "reserved_for",
+          "type": "VARCHAR(80)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 16,
+          "name": "view_count",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 17,
+          "name": "click_count",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 18,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 19,
+          "name": "updated_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_listings_seller_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "seller_username"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_listings_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "market_meetups",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "listing_id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "seller",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "buyer",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "proposed_by",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "notified_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_market_meetups_listing_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "listing_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_market_meetups_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "memo_lists",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "name",
+          "type": "VARCHAR(120)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "color",
+          "type": "VARCHAR(16)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "sort_order",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_memo_lists_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "username"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_memo_lists_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "memos",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "content",
+          "type": "TEXT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "type",
+          "type": "VARCHAR(50)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "priority",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "tags",
+          "type": "TEXT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "due_date",
+          "type": "VARCHAR(50)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "due_time",
+          "type": "VARCHAR(5)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 9,
+          "name": "list_id",
+          "type": "VARCHAR(36)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 10,
+          "name": "list_name",
+          "type": "VARCHAR(120)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 11,
+          "name": "repeat_kind",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "default": "'none'",
+          "pk": 0
+        },
+        {
+          "cid": 12,
+          "name": "repeat_interval",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": "'1'",
+          "pk": 0
+        },
+        {
+          "cid": 13,
+          "name": "repeat_days",
+          "type": "VARCHAR(13)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 14,
+          "name": "completed_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 15,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 16,
+          "name": "updated_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_memos_list_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "list_id"
+          ]
+        },
+        {
+          "name": "ix_memos_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "username"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_memos_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "message_likes",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "message_id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_message_likes_message_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "message_id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "messages",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "display_name",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "content",
+          "type": "TEXT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "reply_to_id",
+          "type": "VARCHAR(36)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "thread_id",
+          "type": "VARCHAR(36)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "like_count",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "color_key",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_messages_thread_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "thread_id"
+          ]
+        },
+        {
+          "name": "ix_messages_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "username"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_messages_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "private_chat_messages",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "room_key",
+          "type": "VARCHAR(201)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "sender",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "content",
+          "type": "TEXT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_private_chat_messages_room_key",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "room_key"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_private_chat_messages_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "profile_wall",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "profile_user",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "author",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "content",
+          "type": "TEXT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "deleted",
+          "type": "BOOLEAN",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_profile_wall_profile_user",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "profile_user"
+          ]
+        },
+        {
+          "name": "ix_profile_wall_author",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "author"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_profile_wall_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "rail_impressions",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "listing_id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "day",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "slot",
+          "type": "VARCHAR(10)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_rail_impressions_listing_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "listing_id"
+          ]
+        },
+        {
+          "name": "ix_rail_impressions_day",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "day"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_rail_impressions_1",
+          "unique": true,
+          "origin": "u",
+          "columns": [
+            "listing_id",
+            "day",
+            "slot"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "reviews",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "deal_id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "from_user",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "to_user",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "rating",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "tags",
+          "type": "TEXT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "note",
+          "type": "VARCHAR(200)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_reviews_to_user",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "to_user"
+          ]
+        },
+        {
+          "name": "ix_reviews_deal_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "deal_id"
+          ]
+        },
+        {
+          "name": "ix_reviews_from_user",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "from_user"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_reviews_2",
+          "unique": true,
+          "origin": "u",
+          "columns": [
+            "deal_id",
+            "from_user"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_reviews_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "session",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "token",
+          "type": "VARCHAR(64)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "expires_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_session_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "username"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_session_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "token"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "sublet_images",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "sublet_id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "r2_url",
+          "type": "VARCHAR(500)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "r2_key",
+          "type": "VARCHAR(500)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "display_order",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_sublet_images_sublet_id",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "sublet_id"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_sublet_images_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": [
+        {
+          "id": 0,
+          "seq": 0,
+          "from": "sublet_id",
+          "to_table": "sublets",
+          "to": "id",
+          "on_update": "NO ACTION",
+          "on_delete": "NO ACTION",
+          "match": "NONE"
+        }
+      ]
+    },
+    {
+      "name": "sublets",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "owner_username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "listing_type",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": "'sublet'",
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "apartment",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "rent",
+          "type": "FLOAT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "start_date",
+          "type": "DATE",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "end_date",
+          "type": "DATE",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "lease_months",
+          "type": "INTEGER",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "layout",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 9,
+          "name": "area",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 10,
+          "name": "furnished",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 11,
+          "name": "description",
+          "type": "TEXT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 12,
+          "name": "contact",
+          "type": "VARCHAR(200)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 13,
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 14,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 15,
+          "name": "updated_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_sublets_owner_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "owner_username"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_sublets_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "user",
+      "row_count": 2,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "INTEGER",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "password",
+          "type": "VARCHAR(255)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "role",
+          "type": "VARCHAR(50)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "email",
+          "type": "VARCHAR(200)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "lang",
+          "type": "VARCHAR(2)",
+          "notnull": true,
+          "default": "''",
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "display_name",
+          "type": "VARCHAR(100)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "is_active",
+          "type": "BOOLEAN",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "avatar_url",
+          "type": "VARCHAR(500)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 9,
+          "name": "contact_info",
+          "type": "TEXT",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 10,
+          "name": "contact_hidden",
+          "type": "BOOLEAN",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 11,
+          "name": "contact_visibility",
+          "type": "VARCHAR(16)",
+          "notnull": true,
+          "default": "'private'",
+          "pk": 0
+        },
+        {
+          "cid": 12,
+          "name": "address2",
+          "type": "VARCHAR(200)",
+          "notnull": true,
+          "default": "''",
+          "pk": 0
+        },
+        {
+          "cid": 13,
+          "name": "wechat",
+          "type": "VARCHAR(200)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 14,
+          "name": "phone",
+          "type": "VARCHAR(50)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 15,
+          "name": "address",
+          "type": "TEXT",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 16,
+          "name": "postal_code",
+          "type": "VARCHAR(20)",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 17,
+          "name": "fx_qualified",
+          "type": "BOOLEAN",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 18,
+          "name": "bio",
+          "type": "VARCHAR(160)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 19,
+          "name": "gender",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": "''",
+          "pk": 0
+        },
+        {
+          "cid": 20,
+          "name": "birthday",
+          "type": "DATE",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 21,
+          "name": "zodiac_visible",
+          "type": "BOOLEAN",
+          "notnull": true,
+          "default": "'1'",
+          "pk": 0
+        },
+        {
+          "cid": 22,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 23,
+          "name": "last_seen_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 24,
+          "name": "deleted_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 25,
+          "name": "terms_accepted_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 26,
+          "name": "ai_consent_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 27,
+          "name": "suspended_until",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_user_username",
+          "unique": true,
+          "origin": "c",
+          "columns": [
+            "username"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "user_seen_marks",
+      "row_count": 2,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "surface",
+          "type": "VARCHAR(32)",
+          "notnull": true,
+          "default": null,
+          "pk": 2
+        },
+        {
+          "cid": 2,
+          "name": "seen_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_user_seen_marks_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "username",
+            "surface"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    },
+    {
+      "name": "wanted_listings",
+      "row_count": 0,
+      "columns": [
+        {
+          "cid": 0,
+          "name": "id",
+          "type": "VARCHAR(36)",
+          "notnull": true,
+          "default": null,
+          "pk": 1
+        },
+        {
+          "cid": 1,
+          "name": "buyer_username",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 2,
+          "name": "title",
+          "type": "VARCHAR(100)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 3,
+          "name": "description",
+          "type": "TEXT",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 4,
+          "name": "category",
+          "type": "VARCHAR(50)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 5,
+          "name": "contact",
+          "type": "VARCHAR(200)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 6,
+          "name": "price_min",
+          "type": "FLOAT",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 7,
+          "name": "price_max",
+          "type": "FLOAT",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 8,
+          "name": "condition",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 9,
+          "name": "status",
+          "type": "VARCHAR(20)",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 10,
+          "name": "expires_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 11,
+          "name": "created_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 12,
+          "name": "updated_at",
+          "type": "DATETIME",
+          "notnull": true,
+          "default": null,
+          "pk": 0
+        },
+        {
+          "cid": 13,
+          "name": "fulfilled_at",
+          "type": "DATETIME",
+          "notnull": false,
+          "default": null,
+          "pk": 0
+        }
+      ],
+      "indexes": [
+        {
+          "name": "ix_wanted_listings_buyer_username",
+          "unique": false,
+          "origin": "c",
+          "columns": [
+            "buyer_username"
+          ]
+        },
+        {
+          "name": "sqlite_autoindex_wanted_listings_1",
+          "unique": true,
+          "origin": "pk",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "foreign_keys": []
+    }
+  ],
+  "flags": {
+    "tables_without_primary_key": [],
+    "foreign_keys_without_index": [],
+    "large_tables_over_100k": [],
+    "empty_tables": [
+      "categories",
+      "chat_read",
+      "contact_requests",
+      "contact_visibility_users",
+      "deals",
+      "friend_requests",
+      "friendships",
+      "fx_posts",
+      "game_rooms",
+      "group_join_requests",
+      "group_members",
+      "group_messages",
+      "groups",
+      "invite_codes",
+      "listing_clicks",
+      "listing_images",
+      "listing_offers",
+      "market_meetups",
+      "memo_lists",
+      "memos",
+      "message_likes",
+      "messages",
+      "private_chat_messages",
+      "profile_wall",
+      "rail_impressions",
+      "reviews",
+      "session",
+      "sublet_images",
+      "sublets",
+      "wanted_listings"
+    ],
+    "duplicate_indexes": []
+  },
+  "top_tables": [
+    {
+      "name": "user",
+      "row_count": 2
+    },
+    {
+      "name": "user_seen_marks",
+      "row_count": 2
+    },
+    {
+      "name": "listings",
+      "row_count": 1
+    },
+    {
+      "name": "categories",
+      "row_count": 0
+    },
+    {
+      "name": "chat_read",
+      "row_count": 0
+    },
+    {
+      "name": "contact_requests",
+      "row_count": 0
+    },
+    {
+      "name": "contact_visibility_users",
+      "row_count": 0
+    },
+    {
+      "name": "deals",
+      "row_count": 0
+    },
+    {
+      "name": "friend_requests",
+      "row_count": 0
+    },
+    {
+      "name": "friendships",
+      "row_count": 0
+    }
+  ],
+  "explain": {
+    "sql": "SELECT seen_at FROM user_seen_marks WHERE username = 'a' AND surface = 'market'",
+    "plan": [
+      {
+        "id": 3,
+        "parent": 0,
+        "notused": 39,
+        "detail": "SEARCH user_seen_marks USING INDEX sqlite_autoindex_user_seen_marks_1 (username=? AND surface=?)"
+      }
+    ]
+  }
+}
