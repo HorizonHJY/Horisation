@@ -32,6 +32,26 @@ own tables on the same file and create them from their own `init_*_db()` in `app
 `bill_db`, `market_task_db`, `tarot_db`, and the AI layer's `Backend/Service/ai/usage.py`.
 Built with SQLAlchemy ORM — can migrate to PostgreSQL by changing the engine URL (one line).
 
+### `user_seen_marks` — cross-device seen state
+
+Owned by `market_db.py`, created additively by `Base.metadata.create_all` at startup.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| username | VARCHAR(100) NOT NULL | Composite primary key with surface; deleted in `db_delete_user` |
+| surface | VARCHAR(32) NOT NULL | Composite primary key with username; currently `market` |
+| seen_at | DATETIME NOT NULL | Server-time naive UTC; atomic upsert keeps `MAX(seen_at, now)` |
+
+`ensure_seen_mark` inserts server now only if absent, without counting the old
+catalogue as new. `get_seen_mark` reads the stored value; `touch_seen_mark` advances
+it monotonically, even if an older clock or concurrent device writes later.
+`GET /api/market/new-count` ignores client `since`; `POST /api/market/seen` clears
+all devices through the user's socket room. Old per-browser localStorage marks
+are removed, not migrated: the deployment can lose the pre-deploy dot once, not
+any listings. No client clock is accepted. At most one row per user/surface;
+no new index beyond the composite PK. Back up SQLite with the backup API before
+production startup; rollback leaves this additive table in place.
+
 ### Farm tables
 
 Owned by `Backend/Controller/farm_db.py`; `init_farm_db()` runs after pet init.

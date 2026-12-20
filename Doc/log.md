@@ -343,6 +343,12 @@
 
 ### Latest Summary
 
+## 2026-12-20 — Market 新商品红点跨设备同步（评审通过）
+
+- **根因／修复**：已读时间原存在每个浏览器的 localStorage；在 Market 页面收到新商品时也未推进已读时间。新增服务端 `user_seen_marks`，按用户／surface 保存 naive UTC、原子 MAX 单调推进；`new-count` 忽略客户端 since，`POST /seen` 仅向本用户房间推 `market_seen`。前端清零改为 POST，同步 socket／重连／快照；自身商品、审核排除和访客行为保持不变。
+- **兼容／边界**：旧 localStorage 丢弃不迁移，首次服务端接触锚定当下，部署前红点可能一次性消失但不影响商品。只新增表、删用户同步清理；不实现匿名留言或公告，不改版本号、不 push、不部署。
+- **验证／证据**：后端 **1068 passed +155 subtests**（新增15项，含并发插入冲突／时钟回退／按人隔离／删除清理／审核排除）；前端 **165/165**、i18n shadow clean、build 通过（既有大 chunk 提示）；完整路由 **74/74**（既有1项 skip）。Chromium **4/4**（390/1440 × light/dark），远端清零／访问 POST／Market 内新商品 POST／重连恢复均通过，8 张截图，红点文字对比 **5.44:1**，零浏览器错误。只读合成库快照 quick_check ok，精确读取与用户清理均使用复合主键索引；不是线上数据库审计。作者 Codex；Fable 5.1 code-reviewer **PASS WITH P2**、database-reviewer **PASS WITH P2**，均无 P1。P2 留档：① `count_new_listings_since` 无 status/created_at 索引（现有 63 行；量大后可加 `ix_listings_status_created`）；② 一次性 localStorage 清理缺移除标记；③ 首屏会重复发一次 new-count GET；④ 停在 `/market/l/:id` 也会推进已读时间（沿用原抑制规则）。数据库 reviewer 建议部署前做一次 SQLite 一致性备份（现有备份为 2026-12-07）。完整结果与证据见 [验证记录](fix-shots/20261220-market-seen-sync/verification.md)。
+
 ## 2026-12-20 — Farm PR5 游戏感改版与封测（1.0.70 · b0e9a38 · 已上线）
 
 - **结果**：场景化昼夜农场、整块地点击种植／收获／查看生长／偷菜、服务端成功反馈动画和可跳过／可恢复的新手收获引导；商店／仓库大图卡片、数量步进和活动流；中英双语与减少动态偏好覆盖。保留访客隐藏产量、显示名、忙碌门禁、确认售卖和集市事件。

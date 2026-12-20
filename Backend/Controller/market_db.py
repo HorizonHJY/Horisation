@@ -22,6 +22,7 @@ from sqlalchemy import (
     create_engine, Column, String, Text, Float, Integer, DateTime, Date, ForeignKey, Boolean, text, func,
     UniqueConstraint, Index, or_, and_, case, select, union_all, inspect,
 )
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import declarative_base, sessionmaker, relationship
 
@@ -888,6 +889,7 @@ def db_delete_user(username: str) -> bool:
         u = s.query(User).filter_by(username=username).first()
         if not u:
             return False
+        s.query(UserSeenMark).filter_by(username=username).delete()
         s.delete(u)
         s.commit()
         return True
@@ -3971,6 +3973,14 @@ class Review(Base):
     created_at  = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
 
 
+class UserSeenMark(Base):
+    __tablename__ = 'user_seen_marks'
+
+    username = Column(String(100), primary_key=True, nullable=False)
+    surface  = Column(String(32), primary_key=True, nullable=False)
+    seen_at  = Column(DateTime, nullable=False)
+
+
 class ProfileWallPost(Base):
     __tablename__ = 'profile_wall'
 
@@ -4247,6 +4257,45 @@ def get_candidate_buyers(seller: str, listing_id: str) -> list[dict]:
             'reason':       'friend' if fallback else 'chat',
         })
     return out
+
+
+# ── Per-user seen watermarks ──────────────────────────────────────────────────
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def get_seen_mark(username: str, surface: str) -> Optional[datetime]:
+    with Session() as s:
+        row = s.get(UserSeenMark, (username, surface))
+        return row.seen_at if row else None
+
+
+def ensure_seen_mark(username: str, surface: str) -> datetime:
+    mark = get_seen_mark(username, surface)
+    if mark is not None:
+        return mark
+    with Session() as s:
+        s.execute(sqlite_insert(UserSeenMark).values(
+            username=username, surface=surface, seen_at=_utcnow(),
+        ).on_conflict_do_nothing(index_elements=['username', 'surface']))
+        mark = s.get(UserSeenMark, (username, surface)).seen_at
+        s.commit()
+        return mark
+
+
+def touch_seen_mark(username: str, surface: str) -> datetime:
+    with Session() as s:
+        stmt = sqlite_insert(UserSeenMark).values(
+            username=username, surface=surface, seen_at=_utcnow(),
+        )
+        s.execute(stmt.on_conflict_do_update(
+            index_elements=['username', 'surface'],
+            set_={'seen_at': func.max(UserSeenMark.seen_at, stmt.excluded.seen_at)},
+        ))
+        mark = s.get(UserSeenMark, (username, surface)).seen_at
+        s.commit()
+        return mark
 
 
 # ── Profile wall helpers ─────────────────────────────────────────────────────

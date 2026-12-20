@@ -1,0 +1,890 @@
+# SQLite audit report
+
+## Summary
+
+- Path: `/tmp/hz-market-seen-audit-snapshot.sqlite`
+- Size: 483328 bytes
+- SQLite version: 3.54.1
+- page_size: 4096
+- page_count: 118
+- freelist_count: 0
+- journal_mode: delete
+- foreign_keys: 0
+- busy_timeout: 5000
+- user_version: 0
+- quick_check: ok
+
+## Flags
+
+- Tables without a primary key: none
+- Foreign-key columns without a covering index: none
+- Large tables (>100k rows): none
+- Empty tables: categories, chat_read, contact_requests, contact_visibility_users, deals, friend_requests, friendships, fx_posts, game_rooms, group_join_requests, group_members, group_messages, groups, invite_codes, listing_clicks, listing_images, listing_offers, market_meetups, memo_lists, memos, message_likes, messages, private_chat_messages, profile_wall, rail_impressions, reviews, session, sublet_images, sublets, wanted_listings
+- Duplicate index definitions: none
+
+## Top 10 tables by row count
+
+| Table | Rows |
+|---|---:|
+| `user` | 2 |
+| `user_seen_marks` | 2 |
+| `listings` | 1 |
+| `categories` | 0 |
+| `chat_read` | 0 |
+| `contact_requests` | 0 |
+| `contact_visibility_users` | 0 |
+| `deals` | 0 |
+| `friend_requests` | 0 |
+| `friendships` | 0 |
+
+## Tables
+
+### `categories` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `slug` | VARCHAR(50) | Y |  | 1 |
+| 1 | `label` | VARCHAR(100) | Y |  |  |
+| 2 | `label_zh` | VARCHAR(100) |  |  |  |
+| 3 | `order` | INTEGER | Y |  |  |
+| 4 | `active` | BOOLEAN | Y |  |  |
+| 5 | `icon` | VARCHAR(50) | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `sqlite_autoindex_categories_1` | Y | `slug` |
+
+Foreign keys: none
+
+### `chat_read` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | INTEGER | Y |  | 1 |
+| 1 | `username` | VARCHAR(100) | Y |  |  |
+| 2 | `room_key` | VARCHAR(201) | Y |  |  |
+| 3 | `read_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_chat_read_room_key` |  | `room_key` |
+| `ix_chat_read_username` |  | `username` |
+
+Foreign keys: none
+
+### `contact_requests` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | INTEGER | Y |  | 1 |
+| 1 | `from_user` | VARCHAR(100) | Y |  |  |
+| 2 | `to_user` | VARCHAR(100) | Y |  |  |
+| 3 | `status` | VARCHAR(20) | Y |  |  |
+| 4 | `created_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_contact_requests_from_user` |  | `from_user` |
+| `ix_contact_requests_to_user` |  | `to_user` |
+
+Foreign keys: none
+
+### `contact_visibility_users` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | INTEGER | Y |  | 1 |
+| 1 | `owner_username` | VARCHAR(100) | Y |  |  |
+| 2 | `viewer_username` | VARCHAR(100) | Y |  |  |
+| 3 | `created_at` | DATETIME |  |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_contact_visibility_users_owner_username` |  | `owner_username` |
+| `ix_contact_visibility_users_viewer_username` |  | `viewer_username` |
+| `sqlite_autoindex_contact_visibility_users_1` | Y | `owner_username`, `viewer_username` |
+
+Foreign keys: none
+
+### `deals` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `listing_id` | VARCHAR(36) | Y |  |  |
+| 2 | `seller` | VARCHAR(100) | Y |  |  |
+| 3 | `buyer` | VARCHAR(100) | Y |  |  |
+| 4 | `status` | VARCHAR(20) | Y |  |  |
+| 5 | `created_at` | DATETIME | Y |  |  |
+| 6 | `closed_at` | DATETIME |  |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_deals_listing_id` |  | `listing_id` |
+| `ix_deals_buyer` |  | `buyer` |
+| `ix_deals_seller` |  | `seller` |
+| `sqlite_autoindex_deals_1` | Y | `id` |
+
+Foreign keys: none
+
+### `friend_requests` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `from_user` | VARCHAR(100) | Y |  |  |
+| 2 | `to_user` | VARCHAR(100) | Y |  |  |
+| 3 | `status` | VARCHAR(20) | Y |  |  |
+| 4 | `message` | TEXT |  |  |  |
+| 5 | `created_at` | DATETIME | Y |  |  |
+| 6 | `updated_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_friend_requests_from_user` |  | `from_user` |
+| `ix_friend_requests_to_user` |  | `to_user` |
+| `sqlite_autoindex_friend_requests_1` | Y | `id` |
+
+Foreign keys: none
+
+### `friendships` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `user_a` | VARCHAR(100) | Y |  |  |
+| 2 | `user_b` | VARCHAR(100) | Y |  |  |
+| 3 | `created_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_friendships_user_a` |  | `user_a` |
+| `ix_friendships_user_b` |  | `user_b` |
+| `sqlite_autoindex_friendships_1` | Y | `id` |
+
+Foreign keys: none
+
+### `fx_posts` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `owner_username` | VARCHAR(100) | Y |  |  |
+| 2 | `direction` | VARCHAR(20) | Y |  |  |
+| 3 | `amount` | FLOAT | Y |  |  |
+| 4 | `rate` | FLOAT |  |  |  |
+| 5 | `method` | VARCHAR(20) | Y |  |  |
+| 6 | `area` | VARCHAR(100) | Y |  |  |
+| 7 | `note` | TEXT | Y |  |  |
+| 8 | `status` | VARCHAR(20) | Y |  |  |
+| 9 | `created_at` | DATETIME | Y |  |  |
+| 10 | `updated_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_fx_posts_owner_username` |  | `owner_username` |
+| `sqlite_autoindex_fx_posts_1` | Y | `id` |
+
+Foreign keys: none
+
+### `game_rooms` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `name` | VARCHAR(50) | Y |  |  |
+| 2 | `host` | VARCHAR(100) | Y |  |  |
+| 3 | `player2` | VARCHAR(100) |  |  |  |
+| 4 | `status` | VARCHAR(20) | Y |  |  |
+| 5 | `board` | TEXT | Y |  |  |
+| 6 | `current_turn` | VARCHAR(100) |  |  |  |
+| 7 | `winner` | VARCHAR(100) |  |  |  |
+| 8 | `win_cells` | TEXT | Y |  |  |
+| 9 | `created_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `sqlite_autoindex_game_rooms_1` | Y | `id` |
+
+Foreign keys: none
+
+### `group_join_requests` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `group_id` | VARCHAR(36) | Y |  |  |
+| 2 | `username` | VARCHAR(100) | Y |  |  |
+| 3 | `message` | VARCHAR(200) |  |  |  |
+| 4 | `status` | VARCHAR(10) | Y |  |  |
+| 5 | `created_at` | DATETIME | Y |  |  |
+| 6 | `decided_by` | VARCHAR(100) |  |  |  |
+| 7 | `decided_at` | DATETIME |  |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_group_join_requests_group_id` |  | `group_id` |
+| `ix_group_join_requests_username` |  | `username` |
+| `sqlite_autoindex_group_join_requests_1` | Y | `id` |
+
+Foreign keys:
+
+| From | To table | To column | On delete |
+|---|---|---|---|
+| `group_id` | `groups` | `id` | CASCADE |
+
+### `group_members` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `group_id` | VARCHAR(36) | Y |  |  |
+| 2 | `username` | VARCHAR(100) | Y |  |  |
+| 3 | `role` | VARCHAR(20) | Y |  |  |
+| 4 | `joined_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_group_members_group_id` |  | `group_id` |
+| `ix_group_members_username` |  | `username` |
+| `sqlite_autoindex_group_members_1` | Y | `id` |
+
+Foreign keys:
+
+| From | To table | To column | On delete |
+|---|---|---|---|
+| `group_id` | `groups` | `id` | CASCADE |
+
+### `group_messages` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `group_id` | VARCHAR(36) | Y |  |  |
+| 2 | `sender` | VARCHAR(100) | Y |  |  |
+| 3 | `content` | TEXT | Y |  |  |
+| 4 | `created_at` | DATETIME | Y |  |  |
+| 5 | `kind` | VARCHAR(10) | Y | 'text' |  |
+| 6 | `deleted_at` | DATETIME |  |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_group_messages_group_id` |  | `group_id` |
+| `sqlite_autoindex_group_messages_1` | Y | `id` |
+
+Foreign keys:
+
+| From | To table | To column | On delete |
+|---|---|---|---|
+| `group_id` | `groups` | `id` | CASCADE |
+
+### `groups` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `name` | VARCHAR(50) | Y |  |  |
+| 2 | `owner` | VARCHAR(100) | Y |  |  |
+| 3 | `created_at` | DATETIME | Y |  |  |
+| 4 | `description` | TEXT |  |  |  |
+| 5 | `recruit` | TEXT |  |  |  |
+| 6 | `category` | VARCHAR(40) |  |  |  |
+| 7 | `cover_url` | TEXT |  |  |  |
+| 8 | `cover_key` | TEXT |  |  |  |
+| 9 | `visibility` | VARCHAR(10) | Y | 'public' |  |
+| 10 | `join_policy` | VARCHAR(10) | Y | 'request' |  |
+| 11 | `max_members` | INTEGER |  |  |  |
+| 12 | `updated_at` | DATETIME |  |  |  |
+| 13 | `archived_at` | DATETIME |  |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_groups_owner` |  | `owner` |
+| `sqlite_autoindex_groups_1` | Y | `id` |
+
+Foreign keys: none
+
+### `invite_codes` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | INTEGER | Y |  | 1 |
+| 1 | `code` | VARCHAR(100) | Y |  |  |
+| 2 | `valid_from` | DATETIME | Y |  |  |
+| 3 | `valid_to` | DATETIME | Y |  |  |
+| 4 | `created_by` | VARCHAR(100) | Y |  |  |
+| 5 | `created_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `sqlite_autoindex_invite_codes_1` | Y | `code` |
+
+Foreign keys: none
+
+### `listing_clicks` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | INTEGER | Y |  | 1 |
+| 1 | `listing_id` | VARCHAR(36) | Y |  |  |
+| 2 | `username` | VARCHAR(100) |  |  |  |
+| 3 | `source` | VARCHAR(20) | Y |  |  |
+| 4 | `ip_hash` | VARCHAR(32) |  |  |  |
+| 5 | `created_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_listing_clicks_listing_id` |  | `listing_id` |
+| `ix_listing_clicks_created_at` |  | `created_at` |
+| `ix_listing_clicks_username` |  | `username` |
+
+Foreign keys: none
+
+### `listing_images` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `listing_id` | VARCHAR(36) | Y |  |  |
+| 2 | `r2_url` | VARCHAR(500) | Y |  |  |
+| 3 | `r2_key` | VARCHAR(500) | Y |  |  |
+| 4 | `display_order` | INTEGER | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_listing_images_listing_id` |  | `listing_id` |
+| `sqlite_autoindex_listing_images_1` | Y | `id` |
+
+Foreign keys:
+
+| From | To table | To column | On delete |
+|---|---|---|---|
+| `listing_id` | `listings` | `id` | NO ACTION |
+
+### `listing_offers` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `listing_id` | VARCHAR(36) | Y |  |  |
+| 2 | `seller` | VARCHAR(100) | Y |  |  |
+| 3 | `buyer` | VARCHAR(100) | Y |  |  |
+| 4 | `amount` | FLOAT | Y |  |  |
+| 5 | `list_price` | FLOAT | Y |  |  |
+| 6 | `message` | VARCHAR(200) |  |  |  |
+| 7 | `status` | VARCHAR(20) | Y |  |  |
+| 8 | `decline_reason` | VARCHAR(30) |  |  |  |
+| 9 | `expires_at` | DATETIME | Y |  |  |
+| 10 | `created_at` | DATETIME | Y |  |  |
+| 11 | `responded_at` | DATETIME |  |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_listing_offers_listing_status` |  | `listing_id`, `status` |
+| `ix_listing_offers_status` |  | `status` |
+| `ix_listing_offers_seller` |  | `seller` |
+| `ix_listing_offers_listing_id` |  | `listing_id` |
+| `ix_listing_offers_buyer` |  | `buyer` |
+| `sqlite_autoindex_listing_offers_1` | Y | `id` |
+
+Foreign keys: none
+
+### `listings` (1 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `seller_username` | VARCHAR(100) | Y |  |  |
+| 2 | `title` | VARCHAR(100) | Y |  |  |
+| 3 | `description` | TEXT | Y |  |  |
+| 4 | `price` | FLOAT | Y |  |  |
+| 5 | `category` | VARCHAR(50) | Y |  |  |
+| 6 | `condition` | VARCHAR(20) | Y |  |  |
+| 7 | `contact` | VARCHAR(200) | Y |  |  |
+| 8 | `negotiable` | BOOLEAN | Y | '0' |  |
+| 9 | `original_price` | FLOAT |  |  |  |
+| 10 | `delivery_type` | VARCHAR(20) | Y |  |  |
+| 11 | `pickup_available` | BOOLEAN | Y |  |  |
+| 12 | `delivery_available` | BOOLEAN | Y |  |  |
+| 13 | `delivery_fee` | FLOAT |  |  |  |
+| 14 | `status` | VARCHAR(20) | Y |  |  |
+| 15 | `reserved_for` | VARCHAR(80) |  |  |  |
+| 16 | `view_count` | INTEGER | Y |  |  |
+| 17 | `click_count` | INTEGER | Y |  |  |
+| 18 | `created_at` | DATETIME | Y |  |  |
+| 19 | `updated_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_listings_seller_username` |  | `seller_username` |
+| `sqlite_autoindex_listings_1` | Y | `id` |
+
+Foreign keys: none
+
+### `market_meetups` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `listing_id` | VARCHAR(36) | Y |  |  |
+| 2 | `seller` | VARCHAR(100) | Y |  |  |
+| 3 | `buyer` | VARCHAR(100) | Y |  |  |
+| 4 | `proposed_by` | VARCHAR(100) | Y |  |  |
+| 5 | `at` | DATETIME | Y |  |  |
+| 6 | `status` | VARCHAR(20) | Y |  |  |
+| 7 | `notified_at` | DATETIME |  |  |  |
+| 8 | `created_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_market_meetups_listing_id` |  | `listing_id` |
+| `sqlite_autoindex_market_meetups_1` | Y | `id` |
+
+Foreign keys: none
+
+### `memo_lists` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `username` | VARCHAR(100) | Y |  |  |
+| 2 | `name` | VARCHAR(120) | Y |  |  |
+| 3 | `color` | VARCHAR(16) | Y |  |  |
+| 4 | `sort_order` | INTEGER | Y |  |  |
+| 5 | `created_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_memo_lists_username` |  | `username` |
+| `sqlite_autoindex_memo_lists_1` | Y | `id` |
+
+Foreign keys: none
+
+### `memos` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `username` | VARCHAR(100) | Y |  |  |
+| 2 | `content` | TEXT | Y |  |  |
+| 3 | `type` | VARCHAR(50) | Y |  |  |
+| 4 | `priority` | VARCHAR(20) | Y |  |  |
+| 5 | `status` | VARCHAR(20) | Y |  |  |
+| 6 | `tags` | TEXT | Y |  |  |
+| 7 | `due_date` | VARCHAR(50) |  |  |  |
+| 8 | `due_time` | VARCHAR(5) |  |  |  |
+| 9 | `list_id` | VARCHAR(36) |  |  |  |
+| 10 | `list_name` | VARCHAR(120) |  |  |  |
+| 11 | `repeat_kind` | VARCHAR(10) | Y | 'none' |  |
+| 12 | `repeat_interval` | INTEGER | Y | '1' |  |
+| 13 | `repeat_days` | VARCHAR(13) |  |  |  |
+| 14 | `completed_at` | DATETIME |  |  |  |
+| 15 | `created_at` | DATETIME | Y |  |  |
+| 16 | `updated_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_memos_list_id` |  | `list_id` |
+| `ix_memos_username` |  | `username` |
+| `sqlite_autoindex_memos_1` | Y | `id` |
+
+Foreign keys: none
+
+### `message_likes` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | INTEGER | Y |  | 1 |
+| 1 | `message_id` | VARCHAR(36) | Y |  |  |
+| 2 | `username` | VARCHAR(100) | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_message_likes_message_id` |  | `message_id` |
+
+Foreign keys: none
+
+### `messages` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `username` | VARCHAR(100) | Y |  |  |
+| 2 | `display_name` | VARCHAR(100) | Y |  |  |
+| 3 | `content` | TEXT | Y |  |  |
+| 4 | `reply_to_id` | VARCHAR(36) |  |  |  |
+| 5 | `thread_id` | VARCHAR(36) |  |  |  |
+| 6 | `like_count` | INTEGER | Y |  |  |
+| 7 | `color_key` | VARCHAR(20) | Y |  |  |
+| 8 | `created_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_messages_thread_id` |  | `thread_id` |
+| `ix_messages_username` |  | `username` |
+| `sqlite_autoindex_messages_1` | Y | `id` |
+
+Foreign keys: none
+
+### `private_chat_messages` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `room_key` | VARCHAR(201) | Y |  |  |
+| 2 | `sender` | VARCHAR(100) | Y |  |  |
+| 3 | `content` | TEXT | Y |  |  |
+| 4 | `created_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_private_chat_messages_room_key` |  | `room_key` |
+| `sqlite_autoindex_private_chat_messages_1` | Y | `id` |
+
+Foreign keys: none
+
+### `profile_wall` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `profile_user` | VARCHAR(100) | Y |  |  |
+| 2 | `author` | VARCHAR(100) | Y |  |  |
+| 3 | `content` | TEXT | Y |  |  |
+| 4 | `created_at` | DATETIME | Y |  |  |
+| 5 | `deleted` | BOOLEAN | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_profile_wall_profile_user` |  | `profile_user` |
+| `ix_profile_wall_author` |  | `author` |
+| `sqlite_autoindex_profile_wall_1` | Y | `id` |
+
+Foreign keys: none
+
+### `rail_impressions` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | INTEGER | Y |  | 1 |
+| 1 | `listing_id` | VARCHAR(36) | Y |  |  |
+| 2 | `day` | VARCHAR(10) | Y |  |  |
+| 3 | `slot` | VARCHAR(10) | Y |  |  |
+| 4 | `created_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_rail_impressions_listing_id` |  | `listing_id` |
+| `ix_rail_impressions_day` |  | `day` |
+| `sqlite_autoindex_rail_impressions_1` | Y | `listing_id`, `day`, `slot` |
+
+Foreign keys: none
+
+### `reviews` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `deal_id` | VARCHAR(36) | Y |  |  |
+| 2 | `from_user` | VARCHAR(100) | Y |  |  |
+| 3 | `to_user` | VARCHAR(100) | Y |  |  |
+| 4 | `rating` | INTEGER | Y |  |  |
+| 5 | `tags` | TEXT | Y |  |  |
+| 6 | `note` | VARCHAR(200) |  |  |  |
+| 7 | `created_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_reviews_to_user` |  | `to_user` |
+| `ix_reviews_deal_id` |  | `deal_id` |
+| `ix_reviews_from_user` |  | `from_user` |
+| `sqlite_autoindex_reviews_2` | Y | `deal_id`, `from_user` |
+| `sqlite_autoindex_reviews_1` | Y | `id` |
+
+Foreign keys: none
+
+### `session` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `token` | VARCHAR(64) | Y |  | 1 |
+| 1 | `username` | VARCHAR(100) | Y |  |  |
+| 2 | `created_at` | DATETIME |  |  |  |
+| 3 | `expires_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_session_username` |  | `username` |
+| `sqlite_autoindex_session_1` | Y | `token` |
+
+Foreign keys: none
+
+### `sublet_images` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `sublet_id` | VARCHAR(36) | Y |  |  |
+| 2 | `r2_url` | VARCHAR(500) | Y |  |  |
+| 3 | `r2_key` | VARCHAR(500) | Y |  |  |
+| 4 | `display_order` | INTEGER | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_sublet_images_sublet_id` |  | `sublet_id` |
+| `sqlite_autoindex_sublet_images_1` | Y | `id` |
+
+Foreign keys:
+
+| From | To table | To column | On delete |
+|---|---|---|---|
+| `sublet_id` | `sublets` | `id` | NO ACTION |
+
+### `sublets` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `owner_username` | VARCHAR(100) | Y |  |  |
+| 2 | `listing_type` | VARCHAR(20) | Y | 'sublet' |  |
+| 3 | `apartment` | VARCHAR(100) | Y |  |  |
+| 4 | `rent` | FLOAT | Y |  |  |
+| 5 | `start_date` | DATE | Y |  |  |
+| 6 | `end_date` | DATE |  |  |  |
+| 7 | `lease_months` | INTEGER |  |  |  |
+| 8 | `layout` | VARCHAR(20) | Y |  |  |
+| 9 | `area` | VARCHAR(100) | Y |  |  |
+| 10 | `furnished` | VARCHAR(20) | Y |  |  |
+| 11 | `description` | TEXT | Y |  |  |
+| 12 | `contact` | VARCHAR(200) | Y |  |  |
+| 13 | `status` | VARCHAR(20) | Y |  |  |
+| 14 | `created_at` | DATETIME | Y |  |  |
+| 15 | `updated_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_sublets_owner_username` |  | `owner_username` |
+| `sqlite_autoindex_sublets_1` | Y | `id` |
+
+Foreign keys: none
+
+### `user` (2 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | INTEGER | Y |  | 1 |
+| 1 | `username` | VARCHAR(100) | Y |  |  |
+| 2 | `password` | VARCHAR(255) | Y |  |  |
+| 3 | `role` | VARCHAR(50) | Y |  |  |
+| 4 | `email` | VARCHAR(200) |  |  |  |
+| 5 | `lang` | VARCHAR(2) | Y | '' |  |
+| 6 | `display_name` | VARCHAR(100) |  |  |  |
+| 7 | `is_active` | BOOLEAN |  |  |  |
+| 8 | `avatar_url` | VARCHAR(500) |  |  |  |
+| 9 | `contact_info` | TEXT |  |  |  |
+| 10 | `contact_hidden` | BOOLEAN |  |  |  |
+| 11 | `contact_visibility` | VARCHAR(16) | Y | 'private' |  |
+| 12 | `address2` | VARCHAR(200) | Y | '' |  |
+| 13 | `wechat` | VARCHAR(200) |  |  |  |
+| 14 | `phone` | VARCHAR(50) |  |  |  |
+| 15 | `address` | TEXT |  |  |  |
+| 16 | `postal_code` | VARCHAR(20) |  |  |  |
+| 17 | `fx_qualified` | BOOLEAN | Y |  |  |
+| 18 | `bio` | VARCHAR(160) | Y |  |  |
+| 19 | `gender` | VARCHAR(20) | Y | '' |  |
+| 20 | `birthday` | DATE |  |  |  |
+| 21 | `zodiac_visible` | BOOLEAN | Y | '1' |  |
+| 22 | `created_at` | DATETIME |  |  |  |
+| 23 | `last_seen_at` | DATETIME |  |  |  |
+| 24 | `deleted_at` | DATETIME |  |  |  |
+| 25 | `terms_accepted_at` | DATETIME |  |  |  |
+| 26 | `ai_consent_at` | DATETIME |  |  |  |
+| 27 | `suspended_until` | DATETIME |  |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_user_username` | Y | `username` |
+
+Foreign keys: none
+
+### `user_seen_marks` (2 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `username` | VARCHAR(100) | Y |  | 1 |
+| 1 | `surface` | VARCHAR(32) | Y |  | 2 |
+| 2 | `seen_at` | DATETIME | Y |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `sqlite_autoindex_user_seen_marks_1` | Y | `username`, `surface` |
+
+Foreign keys: none
+
+### `wanted_listings` (0 rows)
+
+Columns:
+
+| # | Name | Type | NotNull | Default | PK |
+|---:|---|---|:---:|---|:---:|
+| 0 | `id` | VARCHAR(36) | Y |  | 1 |
+| 1 | `buyer_username` | VARCHAR(100) | Y |  |  |
+| 2 | `title` | VARCHAR(100) | Y |  |  |
+| 3 | `description` | TEXT | Y |  |  |
+| 4 | `category` | VARCHAR(50) | Y |  |  |
+| 5 | `contact` | VARCHAR(200) | Y |  |  |
+| 6 | `price_min` | FLOAT |  |  |  |
+| 7 | `price_max` | FLOAT |  |  |  |
+| 8 | `condition` | VARCHAR(20) | Y |  |  |
+| 9 | `status` | VARCHAR(20) | Y |  |  |
+| 10 | `expires_at` | DATETIME |  |  |  |
+| 11 | `created_at` | DATETIME | Y |  |  |
+| 12 | `updated_at` | DATETIME | Y |  |  |
+| 13 | `fulfilled_at` | DATETIME |  |  |  |
+
+Indexes:
+
+| Name | Unique | Columns |
+|---|:---:|---|
+| `ix_wanted_listings_buyer_username` |  | `buyer_username` |
+| `sqlite_autoindex_wanted_listings_1` | Y | `id` |
+
+Foreign keys: none
+
+## EXPLAIN QUERY PLAN
+
+```sql
+SELECT seen_at FROM user_seen_marks WHERE username = 'a' AND surface = 'market'
+```
+
+| id | parent | detail |
+|---:|---:|---|
+| 3 | 0 | SEARCH user_seen_marks USING INDEX sqlite_autoindex_user_seen_marks_1 (username=? AND surface=?) |
