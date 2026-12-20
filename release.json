@@ -1,8 +1,8 @@
 {
-  "version": "1.0.73",
-  "display": "1.0.73",
-  "git_sha": "b00cab8",
-  "released_at": "2026-12-20T22:31:42Z",
-  "summary_zh": "新增网站公告：Horizon 发布中英文公告，全站顶部横幅（新未读）+ 首页公告卡片，已读跨设备同步。",
-  "summary_en": "Site announcements: Horizon posts bilingual notices; top banner for unread, Home card, read state synced across devices."
+  "version": "1.0.74",
+  "display": "1.0.74",
+  "git_sha": "4d30c9e",
+  "released_at": "2026-12-20T22:35:09Z",
+  "summary_zh": "农场更新：移除去集市入口；新增行情一览表（12 种作物今日/昨日价、涨跌、热卖）。",
+  "summary_en": "Farm update: removed the Market link and added a price board with today's/yesterday's prices, change and hot crop."
 }
