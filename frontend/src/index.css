@@ -788,13 +788,23 @@ h1, h2, h3, h4, h5, h6,
 
 /* The whole image + title region is ONE focusable control that opens the
    listing. Previously these were divs with onClick, so the grid had no
-   keyboard path into any item at all. */
+   keyboard path into any item at all.
+   The negative margin pulls the photo out to the card's own edges while the
+   card keeps its 14px padding for every other row, so the cover reads as the
+   top of the card instead of a framed thumbnail parked inside it. */
 .market-card__open {
   display: flex; flex-direction: column; gap: 8px;
   appearance: none; -webkit-appearance: none;
-  background: none; border: none; padding: 0; margin: 0;
+  background: none; border: none; padding: 0;
+  margin: -14px -14px 0;
+  width: calc(100% + 28px);
   font: inherit; color: inherit; text-align: left;
-  width: 100%; cursor: pointer;
+  cursor: pointer;
+}
+/* The title came along for the ride, so give it the padding back. */
+.market-card__open > .market-card__title {
+  padding-inline: 14px;
+  width: 100%;
 }
 .market-card__open:focus-visible {
   outline: 2px solid var(--focus-outline);
@@ -804,21 +814,24 @@ h1, h2, h3, h4, h5, h6,
 
 .market-card__img {
   position: relative;
-  transition: transform 0.35s ease-out;
   display: flex; justify-content: center; align-items: center;
   overflow: hidden;
   width: 100%;
-  aspect-ratio: 3 / 4;
-  background-color: var(--bg-page);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-soft);
+  aspect-ratio: 1 / 1;
+  /* Only ever visible behind the placeholder icon now that photos cover. */
+  background-color: var(--bg-subtle);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
-/* Lift the whole card, not the image out of its own frame — the old rule left
-   a 3px gap and stuck after tap on touch devices. */
+/* Zoom the photo inside its own clipped box. Translating the box moved the
+   card's top edge off the card and clipped nothing, and lifting the card
+   stuck after tap on touch devices. */
 @media (hover: hover) {
-  .market-card:hover .market-card__img { transform: translateY(-3px); }
+  .market-card:hover .market-card__img img { transform: scale(1.04); }
 }
-.market-card__img img { width: 100%; height: 100%; object-fit: contain; }
+.market-card__img img {
+  width: 100%; height: 100%; object-fit: cover;
+  transition: transform 0.35s ease-out;
+}
 .market-card__img-loading {
   display: flex; align-items: center; justify-content: center;
   position: absolute; inset: 0; font-size: 1.4rem; color: var(--text-muted);
@@ -900,7 +913,7 @@ h1, h2, h3, h4, h5, h6,
    and the image desaturates + dims so "gone" reads in BOTH themes. A plain
    dark scrim alone was invisible in dark mode, where the thumbnail backdrop is
    already dark; greyscale is the theme-neutral signal. */
-.market-card:has(.market-card__img--sold):hover .market-card__img { transform: none; }
+.market-card:has(.market-card__img--sold):hover .market-card__img img { transform: none; }
 .market-card__img--sold img { filter: grayscale(1); opacity: 0.55; }
 
 /* ── Paused mask ──────────────────────────────────────────────────────────
@@ -917,7 +930,7 @@ h1, h2, h3, h4, h5, h6,
   z-index: 1;
 }
 .market-card__img--paused img { filter: grayscale(0.7); opacity: 0.7; }
-.market-card:has(.market-card__img--paused):hover .market-card__img { transform: none; }
+.market-card:has(.market-card__img--paused):hover .market-card__img img { transform: none; }
 .market-card__sold-mark--paused {
   color: #f3f5f8;
   border-color: rgba(243, 245, 248, 0.9);
@@ -931,7 +944,8 @@ h1, h2, h3, h4, h5, h6,
    card gets an accent outline when picked. */
 .market-card__check {
   position: absolute;
-  top: 20px; left: 20px;
+  /* Measured from the card edge, which the cover now reaches. */
+  top: 10px; left: 10px;
   z-index: 3;
   margin: 0;
   cursor: pointer;
@@ -1154,9 +1168,25 @@ h1, h2, h3, h4, h5, h6,
   color: var(--mc-font);
   line-height: 1;
   letter-spacing: -0.01em;
-  /* Price + struck original + pickup/delivery can take one or two lines;
-     reserve the taller case so both columns align. */
-  min-height: 2.6rem;
+  /* The price is always two stacked lines now (main + sub), so the column
+     lines up without reserving a taller empty case. */
+  min-height: auto;
+}
+.market-card__price-main {
+  font: 700 1.3rem/1 var(--font-display);
+  letter-spacing: -0.01em;
+}
+/* Footnotes to the price: struck original, pickup/delivery glyphs, fee.
+   A row of bare icons has a shorter line box than one with text in it, which
+   pushed the price up or down by ~2px from card to card; min-height pins the
+   row to its text height so the numbers line up across the grid. */
+.market-card__price-sub {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  min-height: 1.2em;
+  font-family: var(--font-body);
+  font-size: 0.78rem; font-weight: 400; line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--mc-muted);
 }
 .market-card__action {
   display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.25rem;
