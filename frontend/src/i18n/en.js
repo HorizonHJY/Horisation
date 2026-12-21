@@ -1144,11 +1144,26 @@ const en = {
   },
   "home": {
     "friend": "friend",
-    "links": {
-      "aria": "Shortcuts",
-      "market": "Market",
-      "messageBoard": "Message Board",
-      "tarot": "Tarot"
+    "quickAccess": {
+      "title": "Quick Access",
+      "subtitle": "Everyday tools, one tap away"
+    },
+    "features": {
+      "market": {
+        "title": "Market",
+        "descMember": "Browse and post second-hand listings.",
+        "descGuest": "Browse second-hand listings."
+      },
+      "messageBoard": {
+        "title": "Message Board",
+        "descMember": "Chat and share with everyone.",
+        "descGuest": "Read the latest from the community."
+      },
+      "tarot": {
+        "title": "Tarot",
+        "descMember": "Draw three cards and ask a question.",
+        "descGuest": "See the deck and how a reading works."
+      }
     }
   },
   "weather": {
@@ -1156,7 +1171,6 @@ const en = {
     "unavailable": "Weather unavailable right now.",
     "feelsLike": "Feels like {f}°F / {c}°C",
     "tomorrow": "Tomorrow",
-    "tomorrowLine": "tomorrow {label} {hi}°/{lo}°",
     "high": "H",
     "low": "L",
     "trendShow": "See 30-day trend",

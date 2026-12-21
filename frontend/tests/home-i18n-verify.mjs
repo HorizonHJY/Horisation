@@ -17,8 +17,8 @@ const WEATHER = {
   sunrise: '2026-12-09T07:10', sunset: '2026-12-09T16:40',
   tomorrow: { label: 'Sunny', high_f: 62, low_f: 40 },
 }
-// The shelf heading is part of the home copy now, and MarketRail renders
-// nothing when the rail is empty — so the rail must return a listing here.
+// MarketRail renders nothing when the rail is empty, so the rail must return
+// a listing here for the shelf heading to appear.
 const RAIL = { ok: true, items: [
   { id: 11, title: 'Floor lamp', price: 24, slot: 'hot', images: [], seller_display: 'Alex', seller_username: 'alex' },
 ] }
@@ -43,11 +43,12 @@ async function mock(context) {
   }))
 }
 
-// The weather is one line now, so "Feels like" / 体感 is gone and the shelf
-// heading is what proves the first screen rendered in the right language.
+// Both headings are home copy: the shelf heading comes from MarketRail and
+// the quick access heading from Home itself, so each language must show both
+// plus the weather card's feels-like line.
 const checks = {
-  zh: ['Horizon', '今日摊位', '市场', '留言板', '塔罗', '12月'],
-  en: ['Horizon', "Today's shelf", 'Market', 'Message Board', 'Tarot'],
+  zh: ['Horizon', '今日摊位', '常用功能', '市场', '留言板', '塔罗', '12月', '体感'],
+  en: ['Horizon', "Today's shelf", 'Quick Access', 'Market', 'Message Board', 'Tarot', 'Feels like'],
 }
 
 const browser = await chromium.launch({ headless: true, executablePath: EXE })

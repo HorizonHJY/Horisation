@@ -1,8 +1,8 @@
 // Home → Market rail placement check.
-// The shelf is the home hero: at every width it must sit directly under the
-// greeting line and above the member cards, and never widen the page. At 390
-// it scroll-snaps horizontally showing ~1.2 cards (the first photo is near
-// full width, the second peeks in); at 1440 it is a 3-column grid.
+// One DOM order at every width: the weather card, the shelf, the quick access
+// cards, then the member cards — and the page never widens. At 390 the shelf
+// scroll-snaps horizontally showing ~1.2 cards (the first photo is near full
+// width, the second peeks in); at 1440 it is a 3-column grid.
 // Writes home-rail-<lang>-<width>.png and prints the measurements.
 //
 // Env: PLAYWRIGHT_MODULE, CHROME_PATH, TEST_URL (default :5188), SHOT_DIR
@@ -33,6 +33,13 @@ const RAIL = { ok: true, items: [
   { id: 13, title: 'Bookshelf',  price: 60, slot: 'rotate', images: img('Shelf'), seller_display: 'Sam',  seller_username: 'sam' },
 ] }
 const DAILY = { ok: true, has_card: false }
+// A real member card below the quick access grid, so the "… → member cards"
+// half of the order assertion is not vacuous.
+const POLL = { ok: true, poll: {
+  id: 7, question: 'Which night suits a potluck?', remaining_seconds: 86_400,
+  total_votes: 0, my_vote: null, counts_visible: false,
+  options: [{ id: 1, text: 'Friday' }, { id: 2, text: 'Saturday' }],
+} }
 
 async function mock(context) {
   const json = (body) => (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -40,6 +47,7 @@ async function mock(context) {
   await context.route('**/api/tarot/daily/**', json({ ok: true, items: [] }))
   await context.route('**/api/tarot/daily*', json(DAILY))
   await context.route('**/api/market/rail*', json(RAIL))
+  await context.route('**/api/polls/current', json(POLL))
   await context.route('**/api/weather/**', json({ ok: true, days: [] }))
   await context.route('**/api/weather', json(WEATHER))
   await context.route('**/api/auth/check-session', json({ ok: true, logged_in: true, local_dev: false, user: USER }))
@@ -73,19 +81,22 @@ for (const lang of ['zh', 'en']) {
     }, lang)
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
     await page.waitForSelector('.home-stack > .market-rail .market-rail__card', { timeout: 10_000 })
-    await page.waitForSelector('.home-stack > .home-hero .home-hero__line', { timeout: 10_000 })
+    await page.waitForSelector('.home-stack > .hero-block--weather .wc-illus', { timeout: 10_000 })
+    await page.waitForSelector('.home-stack > .home-quick h5', { timeout: 10_000 })
     await page.waitForTimeout(500)
 
     const m = await page.evaluate(() => {
       const top = (el) => Math.round(el.getBoundingClientRect().top + window.scrollY)
       const bottom = (el) => Math.round(el.getBoundingClientRect().bottom + window.scrollY)
       const stack = document.querySelector('.home-stack')
-      const hero = stack.querySelector('.home-hero')
-      const links = stack.querySelector('.home-links')
+      const hero = stack.querySelector('.hero-block--weather')
       const rail = stack.querySelector('.market-rail')
-      // Whatever renders straight after the shelf (announcements, daily, poll)
-      // must start below it — the shelf owns the first screen.
-      const below = rail.nextElementSibling
+      const quick = stack.querySelector('.home-quick')
+      const quickHead = quick.querySelector('h5')
+      const quickGrid = quick.querySelector('.row')
+      // Whatever renders straight after the quick access cards (announcements,
+      // daily, poll) must start below them.
+      const below = quick.nextElementSibling
       const track = rail.querySelector('.market-rail__track')
       const cards = [...track.querySelectorAll('.market-rail__card')]
       const ts = getComputedStyle(track)
@@ -101,14 +112,21 @@ for (const lang of ['zh', 'en']) {
       }
       return {
         heroBottom: bottom(hero),
-        linksTop: top(links), linksBottom: bottom(links),
         railTop: top(rail), railBottom: bottom(rail),
+        quickTop: top(quickHead), quickBottom: bottom(quickGrid),
+        quickCards: quickGrid.querySelectorAll('.card').length,
+        quickIcons: quickGrid.querySelectorAll('.rounded-circle i.fas').length,
+        quickDescs: [...quickGrid.querySelectorAll('.card-body p')]
+          .filter(p => (p.textContent || '').trim().length > 0).length,
         belowTop: below ? top(below) : null,
         belowClass: below ? below.className : null,
         railTitleTag: rail.querySelector('.market-rail__title')?.tagName || null,
         hasRailSub: !!rail.querySelector('.market-rail__sub'),
         hasIllus: !!document.querySelector('.wc-illus'),
-        hasQuick: !!document.querySelector('.home-quick'),
+        hasTempBig: !!document.querySelector('.wc-temp-big'),
+        hasFeels: !!document.querySelector('.wc-feels'),
+        hasTrendToggle: !!document.querySelector('.wc-trend-toggle'),
+        hasLinks: !!stack.querySelector('.home-links'),
         h1Count: document.querySelectorAll('h1').length,
         trackDisplay: ts.display,
         snapType: ts.scrollSnapType,
@@ -130,15 +148,21 @@ for (const lang of ['zh', 'en']) {
     check(m.docScrollW <= m.docClientW, `page overflow ${m.docScrollW} > ${m.docClientW}`)
     check(m.bodyScrollW <= m.docClientW, `body overflow ${m.bodyScrollW} > ${m.docClientW}`)
     check(m.priceVisible && m.sellerVisible, 'price/seller not visible on first card')
-    // Shared at both widths: hero line → links → shelf → member cards, and the
-    // reworked first screen keeps none of the old furniture.
-    check(m.heroBottom <= m.railTop, `hero bottom (${m.heroBottom}) not above rail (${m.railTop})`)
-    check(m.linksTop >= m.heroBottom, `links (${m.linksTop}) not after hero (${m.heroBottom})`)
-    check(m.linksBottom <= m.railTop, `links bottom (${m.linksBottom}) not above rail (${m.railTop})`)
-    check(m.belowTop === null || m.railBottom <= m.belowTop,
-      `rail bottom (${m.railBottom}) not above ${m.belowClass} (${m.belowTop})`)
-    check(!m.hasIllus, 'weather illustration box still rendered')
-    check(!m.hasQuick, 'quick-access block still rendered')
+    // Shared at both widths: weather card → shelf → quick access cards →
+    // member cards, with the weather card and the cards both present.
+    check(m.heroBottom <= m.railTop, `weather card bottom (${m.heroBottom}) not above rail (${m.railTop})`)
+    check(m.railBottom <= m.quickTop, `rail bottom (${m.railBottom}) not above quick access heading (${m.quickTop})`)
+    check(m.belowTop !== null, 'no member card rendered after the quick access grid')
+    check(m.belowTop === null || m.quickBottom <= m.belowTop,
+      `quick access bottom (${m.quickBottom}) not above ${m.belowClass} (${m.belowTop})`)
+    check(m.quickCards === 3, `expected 3 quick access cards, found ${m.quickCards}`)
+    check(m.quickIcons === 3, `expected 3 coloured round icons, found ${m.quickIcons}`)
+    check(m.quickDescs === 3, `expected 3 card descriptions, found ${m.quickDescs}`)
+    check(m.hasIllus, 'weather illustration box missing')
+    check(m.hasTempBig, 'large temperature missing')
+    check(m.hasFeels, 'feels-like line missing')
+    check(m.hasTrendToggle, '30-day trend toggle missing')
+    check(!m.hasLinks, 'old text link row still rendered')
     check(!m.hasRailSub, 'rail subtitle still rendered')
     check(m.railTitleTag === 'H2', `rail title tag ${m.railTitleTag}`)
     check(m.h1Count === 1, `expected exactly one h1, found ${m.h1Count}`)

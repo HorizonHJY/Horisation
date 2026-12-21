@@ -335,13 +335,24 @@
 
 ## 0. Current Status
 
-- 线上版本：1.0.74（`4d30c9e`；Deploy 与 Backend Tests success）。
-- 进行中：无（农场保持 horizon 封测可见）。
-- 阻塞：无。
-- 下一步：Farm PR6 计划（每日小目标 + 图鉴成就）；处理已记录 P2。
-- 更新日期：2026-12-20。
+- 线上版本：代码是 PR #31（`26f5a4c`，2026-12-21 14:44 CT 上线），但线上 `/api/version` 仍返回 **1.0.74（`4d30c9e`）**——那次上线没有 bump `release.json`，版本号与实际代码不一致。
+- 进行中：首页回退——天气大卡片与 Quick Access 三卡已在本地分支 `fix/archbay-home-weather-quick`（基于 `26f5a4c`）完成，候选 1.0.75；**未评审、未合并、未部署**。
+- 阻塞：等代码评审（作者 Opus 5，按门禁应由 Fable 5.1 审）。
+- 下一步：评审 → 合并部署，用 `/api/version` 确认返回 1.0.75 与实际 sha；顺手把 PR #31 漏记的版本号带正。之后继续 Farm PR6 计划与已记录 P2。
+- 更新日期：2026-12-21。
 
 ### Latest Summary
+
+## 2026-12-21 — 首页恢复天气大卡片与 Quick Access 三卡（1.0.75 候选 · 本地分支 · 未合并未部署）
+
+- **背景**：PR #31（`26f5a4c`）于 **2026-12-21 14:44 CT 上线**，当时**未写日志、也未 bump `release.json`**；因此线上 `/api/version` 至今仍返回 1.0.74（`4d30c9e`），而跑的是 `26f5a4c` 的代码。本条补记该事实。
+- **范围**：只回退 d725d3e 的两块——天气大卡片和 Quick Access 三张卡；绿色主题（fb7a7f3/8423f11）、MarketRail 改动（h2 标题、无副标题、手机 78% 卡宽、Playfair 价格、桌面 18px gap）和 `/market`（ad286f3）全部保留。
+- **天气卡**：`WeatherCard.jsx` 按 `c64408e` 恢复——八套动画 SVG 场景（晶夜/月夜分支）、大温度、体感行、明天胶囊与高低温、渲染中/失败占位、折叠式 30 天趋势按钮；配套 `.wc-*` 样式与 23 条 keyframes（含 `prefers-reduced-motion` 降级）一并恢复。雨滴不再用旧粉蓝 `#6b9cdb`：改由 CSS 管色，白天场景跟 `--accent-text`（亮色 `#304E42`／暗色 `#8fc4ad`），`.wc-night` 夜景固定用 `#8fc4ad`，绿色主题不被破坏。问候语保留为 h1（样式走原 `.hero-title`），因为标题层级是当前页面要保留的部分。
+- **Quick Access**：按 `c64408e` 恢复标题「常用功能 / Quick Access」、副标题和三张带圆形彩色图标与描述的卡（访客/成员文案分流 descGuest／descMember）；删掉 d725d3e 的 `home.links` 文字链接行与 `.home-links` CSS。i18n 恢复 `home.quickAccess.*`、`home.features.*`（中英），删除已无用的 `weather.tomorrowLine`；`market.rail.sub` 保持删除。
+- **顺序**：390 和 1440 共一套 DOM 顺序——天气大卡 → 今日摊位 → Quick Access → 公告/每日/投票；不恢复 `.home-stack` 的手机 `order` 重排 hack（现不再需要）。删掉因此失效的 `.home-hero*` 死 CSS。
+- **测试**：`home-rail-placement-check.mjs` 改成断言新顺序（天气卡 → 摊位 → 三张 Quick Access 卡 → 成员卡）、天气卡元素存在、文字链接行已移除，fixture 加了一个真实投票卡使「→ 成员卡」不是空断言；两个 home i18n 检查改为同时要求 Quick Access 和今日摊位两个标题（verify 恢复体感／Feels like 断言）。没有删测试。
+- **验证**：`npm test` **165/165** + i18n shadow clean；`npm run build` 通过（仅既有大 chunk 提示）；路由烟雾 `--only /home` **2/2**；rail 位置检查 **4/4**（zh／en × 390／1440，无横向溢出、零浏览器错误）；两个 home i18n 检查通过（含不刷新切语言）。八种状态截图（390／1440 × 亮／暗 × 访客／成员）最低文字对比 **5.27:1**，零页面／控制台错误，另截了夜间雨景验证雨滴可见；证据在 [`Doc/fix-shots/20261221-archbay-home-restore/`](fix-shots/20261221-archbay-home-restore/)。
+- **交付边界**：作者 Opus 5，**unreviewed**——子会话不起评审会话，按门禁停在本地分支提交，不 push、不部署。`release.json` 已写 1.0.75 作为候选（git_sha 指代码提交），真正上线后需重新盖实际部署 sha 与时间戳。未做 iPhone 真机验收。
 
 ## 2026-12-20 — Farm 行情一览表／移除集市入口（1.0.74 · 4d30c9e · 已上线）
 

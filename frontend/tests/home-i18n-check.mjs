@@ -98,7 +98,8 @@ for (const lang of ['zh', 'en']) {
       await page.waitForFunction(() => {
         const t = document.body.innerText || ''
         return /Good (morning|afternoon|evening)|早上好|下午好|晚上好/.test(t)
-          && (/Today's shelf|今日摊位/.test(t))
+          && /Today's shelf|今日摊位/.test(t)
+          && /Quick Access|常用功能/.test(t)
       }, { timeout: 10_000 })
     } catch {
       const t = await page.evaluate(() => document.body.innerText.slice(0, 400))
@@ -120,7 +121,7 @@ for (const lang of ['zh', 'en']) {
   await page.addInitScript(() => localStorage.setItem('archbay.lang', 'en'))
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
   await page.waitForFunction(() =>
-    /Good (morning|afternoon|evening)|Today's shelf/.test(document.body.innerText),
+    /Good (morning|afternoon|evening)|Today's shelf|Quick Access/.test(document.body.innerText),
     { timeout: 10_000 })
   const beforeNav = page.url()
   // Flip via localStorage + dispatch, then click the globe menu.
@@ -137,7 +138,7 @@ for (const lang of ['zh', 'en']) {
     return false
   })
   if (flipped) {
-    await page.waitForFunction(() => /今日摊位|早上好|下午好|晚上好/.test(document.body.innerText), { timeout: 5_000 })
+    await page.waitForFunction(() => /今日摊位|常用功能|早上好|下午好|晚上好/.test(document.body.innerText), { timeout: 5_000 })
     const afterNav = page.url()
     if (afterNav !== beforeNav) throw new Error(`url changed on switch: ${beforeNav} → ${afterNav}`)
     langToggleProved = true
