@@ -1756,7 +1756,6 @@ const zh = {
       "howTitle": "集市使用指南",
       "startBrowsing": "知道了，开始逛逛！",
       "howItWorks": "使用指南",
-      "guestBanner": "登录后即可买卖商品",
       "tabs": {
         "browse": "逛集市",
         "wanted": "求购",

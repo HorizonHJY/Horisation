@@ -1777,7 +1777,6 @@ const en = {
       "howTitle": "How Market works",
       "startBrowsing": "Got it, let's browse!",
       "howItWorks": "How it works",
-      "guestBanner": "Sign in to buy or sell",
       "tabs": {
         "browse": "Browse",
         "wanted": "Wanted",
