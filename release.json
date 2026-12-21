@@ -1,8 +1,8 @@
 {
-  "version": "1.0.74",
-  "display": "1.0.74",
-  "git_sha": "4d30c9e",
-  "released_at": "2026-12-20T22:35:09Z",
-  "summary_zh": "农场更新：移除去集市入口；新增行情一览表（12 种作物今日/昨日价、涨跌、热卖）。",
-  "summary_en": "Farm update: removed the Market link and added a price board with today's/yesterday's prices, change and hot crop."
+  "version": "1.0.75",
+  "display": "1.0.75",
+  "git_sha": "3b5ec9e",
+  "released_at": "2026-12-21T21:50:27Z",
+  "summary_zh": "首页恢复天气大卡片（动画场景、大温度、体感、明日高低温、30 天趋势）与 Quick Access 三张常用功能卡；其余保持当前首页。",
+  "summary_en": "Home brings back the big weather card (animated scenes, large temperature, feels-like, tomorrow's high/low, 30-day trend) and the three Quick Access cards; everything else on the page stays."
 }
