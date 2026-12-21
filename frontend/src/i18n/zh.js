@@ -1140,26 +1140,11 @@ const zh = {
   },
   "home": {
     "friend": "朋友",
-    "quickAccess": {
-      "title": "常用功能",
-      "subtitle": "常用功能 — 一键直达"
-    },
-    "features": {
-      "market": {
-        "title": "市场",
-        "descMember": "浏览并发布二手挂单。",
-        "descGuest": "浏览二手挂单。"
-      },
-      "messageBoard": {
-        "title": "留言板",
-        "descMember": "与大家聊天、分享。",
-        "descGuest": "看看社区的最新动态。"
-      },
-      "tarot": {
-        "title": "塔罗",
-        "descMember": "抽三张牌，问一个问题。",
-        "descGuest": "看看牌面和一次解读是怎么回事。"
-      }
+    "links": {
+      "aria": "快捷入口",
+      "market": "市场",
+      "messageBoard": "留言板",
+      "tarot": "塔罗"
     }
   },
   "weather": {
@@ -1167,6 +1152,7 @@ const zh = {
     "unavailable": "暂时无法获取天气。",
     "feelsLike": "体感 {f}°F / {c}°C",
     "tomorrow": "明天",
+    "tomorrowLine": "明天 {label} {hi}°/{lo}°",
     "high": "高",
     "low": "低",
     "trendShow": "查看 30 天趋势",
@@ -1439,7 +1425,6 @@ const zh = {
     },
     "rail": {
       "title": "今日摊位",
-      "sub": "每天换一批",
       "shuffle": "换一批",
       "shuffleAria": "换一批轮换商品",
       "all": "全部",

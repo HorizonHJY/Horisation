@@ -29,10 +29,10 @@ export default function MarketRail() {
   return (
     <section className="market-rail" aria-label={t('market.rail.title')}>
       <div className="market-rail__head">
-        <div>
-          <h5 className="market-rail__title">{t('market.rail.title')}</h5>
-          <p className="market-rail__sub">{t('market.rail.sub')}</p>
-        </div>
+        {/* h2 under the greeting h1: the shelf is the page's main section, and
+            the italic "A fresh pick every day" subtitle said nothing the three
+            photos below it do not already say. */}
+        <h2 className="market-rail__title">{t('market.rail.title')}</h2>
         <div className="market-rail__actions">
           <button
             type="button"
