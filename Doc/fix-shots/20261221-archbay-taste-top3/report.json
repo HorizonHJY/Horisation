@@ -1,0 +1,524 @@
+{
+ "home-guest-390": {
+  "errors": [],
+  "lowContrast": [],
+  "blues": [],
+  "h1": 1,
+  "hero": true,
+  "illus": false,
+  "quick": false,
+  "railSub": false,
+  "railTitleTag": "H2",
+  "line": "Mon, Dec 21 · St. Louis · 58°F Partly cloudy · tomorrow Sunny 62°/40°",
+  "linkColor": "rgb(26, 26, 26)",
+  "allColor": "rgb(48, 78, 66)",
+  "signInColor": "rgb(26, 26, 26)",
+  "registerBg": "rgb(48, 78, 66)",
+  "railTop": 253,
+  "vh": 844,
+  "railImgTop": 292
+ },
+ "home-member-390": {
+  "errors": [],
+  "lowContrast": [],
+  "blues": [],
+  "h1": 1,
+  "hero": true,
+  "illus": false,
+  "quick": false,
+  "railSub": false,
+  "railTitleTag": "H2",
+  "line": "Mon, Dec 21 · St. Louis · 58°F Partly cloudy · tomorrow Sunny 62°/40°",
+  "linkColor": "rgb(26, 26, 26)",
+  "allColor": "rgb(48, 78, 66)",
+  "signInColor": "rgb(26, 26, 26)",
+  "registerBg": "rgb(48, 78, 66)",
+  "railTop": 396,
+  "vh": 844,
+  "railImgTop": 435
+ },
+ "home-guest-390-dark": {
+  "errors": [],
+  "lowContrast": [
+   {
+    "sel": "span.market-rail__slot.market-rail__slot--hot",
+    "text": "Hot",
+    "ratio": 1,
+    "need": 4.5,
+    "fg": "rgb(226, 232, 240)",
+    "bg": "rgb(230,232,235)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "span.market-rail__slot.market-rail__slot--fresh",
+    "text": "New",
+    "ratio": 1,
+    "need": 4.5,
+    "fg": "rgb(226, 232, 240)",
+    "bg": "rgb(230,232,235)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "span.market-rail__slot.market-rail__slot--rotate",
+    "text": "Pick",
+    "ratio": 1,
+    "need": 4.5,
+    "fg": "rgb(226, 232, 240)",
+    "bg": "rgb(230,232,235)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   }
+  ],
+  "blues": [
+   "color rgb(163,177,198) <- button.nav-title.nav-title--toggle \"Recent\" | span.nav-title__text \"Recent\" | svg \"\"",
+   "backgroundColor rgb(45,63,86) <- div.market-rail__thumb \"Hot\" | div.market-rail__thumb \"New\" | div.market-rail__thumb \"Pick\""
+  ],
+  "h1": 1,
+  "hero": true,
+  "illus": false,
+  "quick": false,
+  "railSub": false,
+  "railTitleTag": "H2",
+  "line": "Mon, Dec 21 · St. Louis · 58°F Partly cloudy · tomorrow Sunny 62°/40°",
+  "linkColor": "rgb(226, 232, 240)",
+  "allColor": "rgb(143, 196, 173)",
+  "signInColor": "rgb(226, 232, 240)",
+  "registerBg": "rgb(48, 78, 66)",
+  "railTop": 253,
+  "vh": 844,
+  "railImgTop": 292
+ },
+ "market-guest-390": {
+  "errors": [],
+  "lowContrast": [],
+  "blues": [
+   "color rgb(51,85,181) <- span.badge-pill.badge-pill--info \"Negotiable\" | i.fas.fa-comments-dollar \"\" | span.badge-pill.badge-pill--info \"Negotiable\""
+  ],
+  "modalOnLoad": 0,
+  "banner": 0,
+  "geo": {
+   "cardLeft": 34,
+   "imgLeft": 35,
+   "cardRight": 191,
+   "imgRight": 190,
+   "cardTop": 290.078125,
+   "imgTop": 291.078125,
+   "imgW": 155,
+   "imgH": 155,
+   "hasCheck": false,
+   "priceMainFont": "\"Playfair Display\", \"Noto Seri",
+   "priceSubLines": 2,
+   "priceColumnTops": [
+    670,
+    691,
+    1232
+   ]
+  },
+  "priceMainTops": [
+   670,
+   691,
+   1232
+  ],
+  "promptShown": 1,
+  "promptRegisterBg": "rgb(48, 78, 66)",
+  "urlAfterTap": "/market"
+ },
+ "market-guest-390-dark": {
+  "errors": [],
+  "lowContrast": [
+   {
+    "sel": "span",
+    "text": "M",
+    "ratio": 1.97,
+    "need": 4.5,
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(143,196,173)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "span",
+    "text": "M",
+    "ratio": 1.97,
+    "need": 4.5,
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(143,196,173)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "span",
+    "text": "M",
+    "ratio": 1.97,
+    "need": 4.5,
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(143,196,173)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   }
+  ],
+  "blues": [
+   "color rgb(163,177,198) <- button.nav-title.nav-title--toggle \"Recent\" | span.nav-title__text \"Recent\" | svg \"\"",
+   "backgroundColor rgb(45,63,86) <- div.radio-inputs.radio-inputs--scroll.mb-4 \"BrowseWanted\" | span.market-card__img \"\" | span.market-card__category \"Furniture\"",
+   "color rgb(169,199,238) <- span.badge-pill.badge-pill--info \"Negotiable\" | i.fas.fa-comments-dollar \"\" | span.badge-pill.badge-pill--info \"Negotiable\""
+  ]
+ },
+ "market-member-390": {
+  "errors": [],
+  "lowContrast": [],
+  "blues": [
+   "color rgb(51,85,181) <- span.badge-pill.badge-pill--info \"Negotiable\" | i.fas.fa-comments-dollar \"\" | span.badge-pill.badge-pill--info \"Negotiable\""
+  ]
+ },
+ "login-390": {
+  "errors": [],
+  "lowContrast": [],
+  "blues": [],
+  "registerLink": "rgb(48, 78, 66)",
+  "orColor": "rgb(102, 102, 102)",
+  "orParent": "rgb(102, 102, 102)"
+ },
+ "login-390-dark": {
+  "errors": [],
+  "lowContrast": [
+   {
+    "sel": "span",
+    "text": "EN",
+    "ratio": 1.12,
+    "need": 4.5,
+    "fg": "rgb(226, 232, 240)",
+    "bg": "rgb(245,244,240)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "h2",
+    "text": "Welcome back",
+    "ratio": 1.21,
+    "need": 3,
+    "fg": "rgb(226, 232, 240)",
+    "bg": "rgb(253,253,252)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "label.form-label.fw-semibold",
+    "text": "Username",
+    "ratio": 1.49,
+    "need": 4.5,
+    "fg": "rgb(200, 211, 225)",
+    "bg": "rgb(253,253,252)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "label.form-label.fw-semibold",
+    "text": "Password",
+    "ratio": 1.49,
+    "need": 4.5,
+    "fg": "rgb(200, 211, 225)",
+    "bg": "rgb(253,253,252)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "button.btn.btn-outline-secondary.w-100",
+    "text": "Continue as guest",
+    "ratio": 1.49,
+    "need": 4.5,
+    "fg": "rgb(200, 211, 225)",
+    "bg": "rgb(253,253,252)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   }
+  ],
+  "blues": [],
+  "registerLink": "rgb(48, 78, 66)",
+  "orColor": "rgb(102, 102, 102)",
+  "orParent": "rgb(102, 102, 102)"
+ },
+ "register-390": {
+  "errors": [],
+  "lowContrast": [],
+  "blues": []
+ },
+ "feedback-guest-390": {
+  "errors": [],
+  "lowContrast": [],
+  "blues": []
+ },
+ "home-guest-1440": {
+  "errors": [],
+  "lowContrast": [],
+  "blues": [],
+  "h1": 1,
+  "hero": true,
+  "illus": false,
+  "quick": false,
+  "railSub": false,
+  "railTitleTag": "H2",
+  "line": "Mon, Dec 21 · St. Louis · 58°F Partly cloudy · tomorrow Sunny 62°/40°",
+  "linkColor": "rgb(26, 26, 26)",
+  "allColor": "rgb(48, 78, 66)",
+  "signInColor": "rgb(26, 26, 26)",
+  "registerBg": "rgb(48, 78, 66)",
+  "railTop": 258,
+  "vh": 900,
+  "railImgTop": 297
+ },
+ "home-member-1440": {
+  "errors": [],
+  "lowContrast": [],
+  "blues": [],
+  "h1": 1,
+  "hero": true,
+  "illus": false,
+  "quick": false,
+  "railSub": false,
+  "railTitleTag": "H2",
+  "line": "Mon, Dec 21 · St. Louis · 58°F Partly cloudy · tomorrow Sunny 62°/40°",
+  "linkColor": "rgb(26, 26, 26)",
+  "allColor": "rgb(48, 78, 66)",
+  "signInColor": "rgb(26, 26, 26)",
+  "registerBg": "rgb(48, 78, 66)",
+  "railTop": 336,
+  "vh": 900,
+  "railImgTop": 375
+ },
+ "home-guest-1440-dark": {
+  "errors": [],
+  "lowContrast": [
+   {
+    "sel": "span.market-rail__slot.market-rail__slot--hot",
+    "text": "Hot",
+    "ratio": 1,
+    "need": 4.5,
+    "fg": "rgb(226, 232, 240)",
+    "bg": "rgb(230,232,235)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "span.market-rail__slot.market-rail__slot--fresh",
+    "text": "New",
+    "ratio": 1,
+    "need": 4.5,
+    "fg": "rgb(226, 232, 240)",
+    "bg": "rgb(230,232,235)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "span.market-rail__slot.market-rail__slot--rotate",
+    "text": "Pick",
+    "ratio": 1,
+    "need": 4.5,
+    "fg": "rgb(226, 232, 240)",
+    "bg": "rgb(230,232,235)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   }
+  ],
+  "blues": [
+   "color rgb(163,177,198) <- button.nav-title.nav-title--toggle \"Recent\" | span.nav-title__text \"Recent\" | svg \"\"",
+   "backgroundColor rgb(45,63,86) <- div.market-rail__thumb \"Hot\" | div.market-rail__thumb \"New\" | div.market-rail__thumb \"Pick\""
+  ],
+  "h1": 1,
+  "hero": true,
+  "illus": false,
+  "quick": false,
+  "railSub": false,
+  "railTitleTag": "H2",
+  "line": "Mon, Dec 21 · St. Louis · 58°F Partly cloudy · tomorrow Sunny 62°/40°",
+  "linkColor": "rgb(226, 232, 240)",
+  "allColor": "rgb(143, 196, 173)",
+  "signInColor": "rgb(226, 232, 240)",
+  "registerBg": "rgb(48, 78, 66)",
+  "railTop": 258,
+  "vh": 900,
+  "railImgTop": 297
+ },
+ "market-guest-1440": {
+  "errors": [],
+  "lowContrast": [],
+  "blues": [
+   "color rgb(51,85,181) <- span.badge-pill.badge-pill--info \"Negotiable\" | i.fas.fa-comments-dollar \"\" | span.badge-pill.badge-pill--info \"Negotiable\""
+  ],
+  "modalOnLoad": 0,
+  "banner": 0,
+  "geo": {
+   "cardLeft": 52,
+   "imgLeft": 53,
+   "cardRight": 312.796875,
+   "imgRight": 311.796875,
+   "cardTop": 309.015625,
+   "imgTop": 310.015625,
+   "imgW": 258.796875,
+   "imgH": 258.796875,
+   "hasCheck": false,
+   "priceMainFont": "\"Playfair Display\", \"Noto Seri",
+   "priceSubLines": 1,
+   "priceColumnTops": [
+    745,
+    745,
+    745
+   ]
+  },
+  "priceMainTops": [
+   745,
+   745,
+   745
+  ],
+  "promptShown": 1,
+  "promptRegisterBg": "rgb(48, 78, 66)",
+  "urlAfterTap": "/market"
+ },
+ "market-guest-1440-dark": {
+  "errors": [],
+  "lowContrast": [
+   {
+    "sel": "span",
+    "text": "M",
+    "ratio": 1.97,
+    "need": 4.5,
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(143,196,173)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "span",
+    "text": "M",
+    "ratio": 1.97,
+    "need": 4.5,
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(143,196,173)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "span",
+    "text": "M",
+    "ratio": 1.97,
+    "need": 4.5,
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(143,196,173)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   }
+  ],
+  "blues": [
+   "color rgb(163,177,198) <- button.nav-title.nav-title--toggle \"Recent\" | span.nav-title__text \"Recent\" | svg \"\"",
+   "backgroundColor rgb(45,63,86) <- div.radio-inputs.radio-inputs--scroll.mb-4 \"BrowseWanted\" | span.market-card__img \"\" | span.market-card__category \"Furniture\"",
+   "color rgb(169,199,238) <- span.badge-pill.badge-pill--info \"Negotiable\" | i.fas.fa-comments-dollar \"\" | span.badge-pill.badge-pill--info \"Negotiable\""
+  ]
+ },
+ "market-member-1440": {
+  "errors": [],
+  "lowContrast": [],
+  "blues": [
+   "color rgb(51,85,181) <- span.badge-pill.badge-pill--info \"Negotiable\" | i.fas.fa-comments-dollar \"\" | span.badge-pill.badge-pill--info \"Negotiable\""
+  ]
+ },
+ "login-1440": {
+  "errors": [],
+  "lowContrast": [],
+  "blues": [],
+  "registerLink": "rgb(48, 78, 66)",
+  "orColor": "rgb(102, 102, 102)",
+  "orParent": "rgb(102, 102, 102)"
+ },
+ "login-1440-dark": {
+  "errors": [],
+  "lowContrast": [
+   {
+    "sel": "span",
+    "text": "EN",
+    "ratio": 1.12,
+    "need": 4.5,
+    "fg": "rgb(226, 232, 240)",
+    "bg": "rgb(245,244,240)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "h2",
+    "text": "Welcome back",
+    "ratio": 1.21,
+    "need": 3,
+    "fg": "rgb(226, 232, 240)",
+    "bg": "rgb(253,253,252)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "label.form-label.fw-semibold",
+    "text": "Username",
+    "ratio": 1.49,
+    "need": 4.5,
+    "fg": "rgb(200, 211, 225)",
+    "bg": "rgb(253,253,252)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "label.form-label.fw-semibold",
+    "text": "Password",
+    "ratio": 1.49,
+    "need": 4.5,
+    "fg": "rgb(200, 211, 225)",
+    "bg": "rgb(253,253,252)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   },
+   {
+    "sel": "button.btn.btn-outline-secondary.w-100",
+    "text": "Continue as guest",
+    "ratio": 1.49,
+    "need": 4.5,
+    "fg": "rgb(200, 211, 225)",
+    "bg": "rgb(253,253,252)",
+    "overImage": false,
+    "disabled": false,
+    "placeholder": false
+   }
+  ],
+  "blues": [],
+  "registerLink": "rgb(48, 78, 66)",
+  "orColor": "rgb(102, 102, 102)",
+  "orParent": "rgb(102, 102, 102)"
+ },
+ "register-1440": {
+  "errors": [],
+  "lowContrast": [],
+  "blues": []
+ },
+ "feedback-guest-1440": {
+  "errors": [],
+  "lowContrast": [],
+  "blues": []
+ }
+}

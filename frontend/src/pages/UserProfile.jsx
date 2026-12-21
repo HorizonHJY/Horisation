@@ -191,7 +191,7 @@ export default function UserProfile() {
               className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
               style={{
                 width: 72, height: 72,
-                background: '#6b9cdb1a', color: '#6b9cdb',
+                background: 'var(--accent-soft)', color: 'var(--accent-text)',
                 fontSize: '1.8rem', fontWeight: 700,
               }}
             >

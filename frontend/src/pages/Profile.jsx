@@ -554,7 +554,7 @@ export default function Profile() {
               {currentAvatar ? (
                 <img src={currentAvatar} alt={t('profile.avatar.alt')} style={{ width: 80, height: 80, objectFit: 'cover' }} />
               ) : (
-                <div className='d-flex align-items-center justify-content-center' style={{ width: 80, height: 80, background: '#6b9cdb', color: '#fff', fontSize: '2rem', fontWeight: 700 }}>
+                <div className='d-flex align-items-center justify-content-center' style={{ width: 80, height: 80, background: 'var(--accent-solid)', color: '#fff', fontSize: '2rem', fontWeight: 700 }}>
                   {user.display_name?.[0]?.toUpperCase()}
                 </div>
               )}

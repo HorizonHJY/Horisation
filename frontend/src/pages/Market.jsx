@@ -100,37 +100,40 @@ function PriceDisplay({ listing, large = false, inlineDelivery = false }) {
     </span>
   ) : null
 
-  /* Inline card variant: delivery is a glyph next to the price so the card
-     keeps a single compact meta row instead of a separate badge below. The
-     glyph carries an aria-label so screen readers still get the mode. */
+  /* Inline card variant: the price owns its own line in Playfair, and the
+     struck original plus the delivery glyphs sit on a smaller line under it.
+     One mixed row made the number compete with its own footnotes, and a long
+     fee wrapped the price mid-column. The glyphs carry aria-labels so screen
+     readers still get the mode. */
   if (inlineDelivery) {
-    const iconColor = 'var(--text-muted)'
-    const glyphStyle = { fontSize: '.78rem', color: iconColor, marginLeft: 2 }
+    /* The sub-line is a flex row with its own gap, so the glyphs no longer
+       carry margins of their own. */
     const glyphs = []
     if (pickupOn) {
       glyphs.push(
         <i key="p" className="fas fa-walking"
-           aria-label={t('market.card.pickupAvailable')} title={t('market.card.pickupAvailable')}
-           style={{ ...glyphStyle, marginLeft: glyphs.length ? 4 : 2 }} />
+           aria-label={t('market.card.pickupAvailable')} title={t('market.card.pickupAvailable')} />
       )
     }
     if (deliveryOn) {
       glyphs.push(
         <i key="d" className="fas fa-truck"
            aria-label={hasFee ? t('market.card.deliveryFee', { fee: fmt.money(delivery_fee) }) : t('market.card.freeDelivery')}
-           title={hasFee ? t('market.card.deliveryFee', { fee: fmt.money(delivery_fee) }) : t('market.card.freeDelivery')}
-           style={{ ...glyphStyle, marginLeft: glyphs.length ? 4 : 2 }} />
+           title={hasFee ? t('market.card.deliveryFee', { fee: fmt.money(delivery_fee) }) : t('market.card.freeDelivery')} />
       )
     }
     let feeText = null
     if (deliveryOn) feeText = hasFee ? `+${fmt.money(delivery_fee)}` : t('common.free')
+    const hasSub = hasOriginal || glyphs.length > 0 || feeText
     return (
-      <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 6 }}>
-        <span className="tnum" style={{ fontSize: bigSz, fontWeight: 600 }}>{fmt.money(price)}</span>
-        <Struck />
-        {glyphs}
-        {feeText && (
-          <span className="tnum" style={{ fontSize: smSz, color: 'var(--text-muted)' }}>{feeText}</span>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
+        <span className="market-card__price-main tnum">{fmt.money(price)}</span>
+        {hasSub && (
+          <span className="market-card__price-sub">
+            <Struck />
+            {glyphs}
+            {feeText && <span className="tnum">{feeText}</span>}
+          </span>
         )}
       </div>
     )
@@ -1467,7 +1470,7 @@ function BuyerPickerModal({ candidates, busy, onPick, onSkip, onClose, initial =
                       className="btn text-start d-flex align-items-center gap-2"
                       style={{
                         border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-soft)',
-                        background: active ? 'var(--accent-soft, rgba(107,156,219,0.08))' : 'transparent',
+                        background: active ? 'var(--accent-soft)' : 'transparent',
                         padding: '.55rem .7rem',
                         borderRadius: 10,
                       }}
@@ -1933,7 +1936,7 @@ function OnboardingModal({ onClose }) {
                 <li key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
                   <span style={{
                     flexShrink: 0, width: 36, height: 36, borderRadius: '50%',
-                    background: 'rgba(107,156,219,0.12)',
+                    background: 'var(--accent-soft)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     color: 'var(--accent-text)', fontWeight: 700, fontSize: '.9rem',
                   }}>
@@ -1962,7 +1965,7 @@ export default function Market() {
   usePageTitle('nav.market')
   const { t, lang, fmt } = useI18n()
   const { withLoading } = useLoading()
-  const { user }   = useAuth()
+  const { user, requireAuth } = useAuth()
   const isAdmin    = user ? ['horizon', 'admin'].includes(user.role) : false
   const isHorizon  = user?.role === 'horizon'
   const navigate   = useNavigate()
@@ -2075,11 +2078,10 @@ export default function Market() {
   const [highlightId, setHighlightId] = useState(null)
   // Bumped after any mutation so an open detail overlay re-fetches its listing.
   const [refreshTick, setRefreshTick] = useState(0)
+  /* Opens only from the How-it-works button. It used to auto-open on a
+     guest's first visit, which met a stranger with a modal before they had
+     seen a single listing — the browse grid has to speak for itself. */
   const [showOnboarding, setShowOnboarding] = useState(false)
-
-  useEffect(() => {
-    if (!localStorage.getItem('market_onboarding_seen')) setShowOnboarding(true)
-  }, [])
 
   const dismissOnboarding = () => {
     localStorage.setItem('market_onboarding_seen', '1')
@@ -2768,6 +2770,10 @@ export default function Market() {
   }
 
   async function handleReachOut(listing, sellerName) {
+    /* A guest used to be bounced by the PrivateRoute redirect on /friends,
+       landing on a login page with no explanation. Ask here instead, naming
+       the action, so the sign-up prompt reads as an answer to the tap. */
+    if (!requireAuth(t('market.card.messageSeller'))) return
     const username = sellerName ?? listing?.seller_username
     let chatPartner = friendsMap[username]
     if (!chatPartner) {
@@ -2976,27 +2982,6 @@ export default function Market() {
         </div>
       </div>
       {showOnboarding && <OnboardingModal onClose={dismissOnboarding} />}
-
-      {!user && (
-        <div
-          className="alert d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4"
-          style={{
-            background: 'rgba(107, 156, 219, 0.08)',
-            border: '1px solid rgba(107, 156, 219, 0.25)',
-            borderRadius: 10,
-            color: 'var(--text-primary)',
-            padding: '.65rem .9rem',
-            fontSize: '.9rem',
-            margin: 0,
-          }}
-          role="status"
-        >
-          <span style={{ fontWeight: 500 }}>{t('market.browse.guestBanner')}</span>
-          <Link to="/login" className="btn btn-outline-primary btn-sm" style={{ padding: '.2rem .75rem' }}>
-            {t('auth.signIn')}
-          </Link>
-        </div>
-      )}
 
       {/* Feedback lands where the eye already is: under the tabs, inside the
           content box, not fixed over the avatar/menu corner (inlineToast). */}

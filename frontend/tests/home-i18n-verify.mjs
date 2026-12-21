@@ -17,7 +17,11 @@ const WEATHER = {
   sunrise: '2026-12-09T07:10', sunset: '2026-12-09T16:40',
   tomorrow: { label: 'Sunny', high_f: 62, low_f: 40 },
 }
-const RAIL = { ok: true, items: [] }
+// The shelf heading is part of the home copy now, and MarketRail renders
+// nothing when the rail is empty — so the rail must return a listing here.
+const RAIL = { ok: true, items: [
+  { id: 11, title: 'Floor lamp', price: 24, slot: 'hot', images: [], seller_display: 'Alex', seller_username: 'alex' },
+] }
 
 async function mock(context) {
   // Playwright evaluates routes in reverse registration order.
@@ -39,9 +43,11 @@ async function mock(context) {
   }))
 }
 
+// The weather is one line now, so "Feels like" / 体感 is gone and the shelf
+// heading is what proves the first screen rendered in the right language.
 const checks = {
-  zh: ['Horizon', '常用功能', '市场', '留言板', '塔罗', '12月', '体感'],
-  en: ['Horizon', 'Quick Access', 'Market', 'Message Board', 'Tarot', 'Feels like'],
+  zh: ['Horizon', '今日摊位', '市场', '留言板', '塔罗', '12月'],
+  en: ['Horizon', "Today's shelf", 'Market', 'Message Board', 'Tarot'],
 }
 
 const browser = await chromium.launch({ headless: true, executablePath: EXE })

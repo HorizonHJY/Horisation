@@ -197,15 +197,18 @@ export default function Login() {
                 </button>
               </form>
 
-              <p className="text-center mt-3 mb-0" style={{ fontSize: '.85rem', color: '#666' }}>
+              <p className="text-center mt-3 mb-0" style={{ fontSize: '.85rem', color: 'var(--text-muted)' }}>
                 {t('auth.newHere')}{' '}
-                <Link to="/register" style={{ color: '#6b9cdb', fontWeight: 600 }}>{t('auth.registerInvite')}</Link>
+                <Link to="/register" style={{ color: 'var(--accent-text)', fontWeight: 600, textDecoration: 'underline' }}>{t('auth.registerInvite')}</Link>
               </p>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '1rem 0 0.75rem', color: '#aaa', fontSize: '.75rem' }}>
-                <span style={{ flex: 1, height: 1, background: '#e2e2e2' }} />
+              {/* #aaa on this card was 2.32:1. The palette tokens are pinned to
+                  their light values on .login-form-wrap, because the card stays
+                  white in dark mode; both themes measure 5.74:1 here. */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '1rem 0 0.75rem', color: 'var(--text-muted)', fontSize: '.75rem' }}>
+                <span style={{ flex: 1, height: 1, background: 'var(--border-medium)' }} />
                 <span>{t('auth.or')}</span>
-                <span style={{ flex: 1, height: 1, background: '#e2e2e2' }} />
+                <span style={{ flex: 1, height: 1, background: 'var(--border-medium)' }} />
               </div>
 
               <button

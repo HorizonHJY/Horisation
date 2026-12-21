@@ -38,15 +38,17 @@
   --border-soft:    rgba(26, 26, 26, 0.06);
   --border-medium:  rgba(26, 26, 26, 0.12);
 
-  /* Brand — softer powder blue */
-  --accent:         #6b9cdb;
-  --accent-hover:   #5286c7;
-  --accent-soft:    rgba(107, 156, 219, 0.10);
-  --accent-text:    #4373b3;
-  /* Fills that carry white text. #6b9cdb under white is only 2.84:1, so it
-     stays for icons/rings and these take buttons, avatars and bubbles. */
-  --accent-solid:       #4373b3;   /* 4.84:1 with #fff */
-  --accent-solid-hover: #34609c;   /* 6.37:1 with #fff */
+  /* Accent — the brand forest green, same ink as --brand-arch. The powder
+     blue it replaces belonged to no part of the brand and could not carry
+     white text (2.84:1), which is why fills and text used to need separate
+     values. This one clears AA everywhere, so accent and accent-solid are
+     the same colour and nothing has to be lightened for a fill. */
+  --accent:         #304E42;
+  --accent-hover:   #27413a;
+  --accent-soft:    rgba(48, 78, 66, 0.10);
+  --accent-text:    #304E42;       /* 8.40:1 on cream · 9.15:1 on white */
+  --accent-solid:       #304E42;   /* 9.15:1 with #fff */
+  --accent-solid-hover: #27413a;   /* 11.03:1 with #fff */
 
   /* Sidebar palette (light, flat) */
   --sidebar-bg:     #ffffff;
@@ -77,7 +79,7 @@
   --badge-interest-fg:#5c3391;   /* 7.77:1 — buyers waiting on a listing */
 
   /* Focus */
-  --focus-ring:     0 0 0 3px rgba(107, 156, 219, 0.45);
+  --focus-ring:     0 0 0 3px rgba(48, 78, 66, 0.40);
   --focus-outline:  var(--accent-text);
 
   /* Minimum comfortable touch target (iOS HIG) */
@@ -117,6 +119,20 @@ body {
    system; theme them from the palette. */
 ::selection { background: var(--accent-soft); color: var(--text-primary); }
 :root { caret-color: var(--accent-text); accent-color: var(--accent); }
+
+/* Bootstrap ships its own blue for bare links and for anything that reads
+   --bs-primary directly. Point those at the accent instead of overriding
+   each component, or a stray <a> stays Bootstrap blue on a green page. */
+:root {
+  --bs-link-color:           var(--accent-text);
+  --bs-link-hover-color:     var(--accent-hover);
+  --bs-link-color-rgb:       48, 78, 66;
+  --bs-link-hover-color-rgb: 39, 65, 58;
+  --bs-primary:              #304E42;
+  --bs-primary-rgb:          48, 78, 66;
+}
+.btn-link { color: var(--accent-text); }
+.btn-link:hover, .btn-link:focus { color: var(--accent-hover); }
 
 * { scrollbar-width: thin; scrollbar-color: var(--border-medium) transparent; }
 *::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -498,7 +514,7 @@ h1, h2, h3, h4, h5, h6,
 .alert-success { background: rgba(39, 174, 96, 0.08);  color: #1e7e3c; border-color: rgba(39, 174, 96, 0.18); }
 .alert-danger  { background: rgba(192, 57, 43, 0.08);  color: #8b2c20; border-color: rgba(192, 57, 43, 0.18); }
 .alert-warning { background: rgba(217, 119, 6, 0.08);  color: #8a4d05; border-color: rgba(217, 119, 6, 0.18); }
-.alert-info    { background: var(--accent-soft);       color: var(--badge-info-fg); border-color: rgba(107, 156, 219, 0.20); }
+.alert-info    { background: var(--accent-soft);       color: var(--accent-text);   border-color: rgba(48, 78, 66, 0.20); }
 
 /* ═══ Modals ═══════════════════════════════════════════════ */
 .modal-content {
@@ -552,7 +568,7 @@ h1, h2, h3, h4, h5, h6,
 }
 .role-horizon      { background: rgba(192, 57, 43, 0.10);  color: #8b2c20; }
 .role-horizonadmin { background: rgba(217, 119, 6, 0.10);  color: #8a4d05; }
-.role-vip1         { background: rgba(107, 156, 219, 0.12); color: #4373b3; }
+.role-vip1         { background: rgba(48, 78, 66, 0.12);   color: #304E42; }
 .role-vip2         { background: rgba(39, 174, 96, 0.10);  color: #1e7e3c; }
 .role-vip3         { background: rgba(142, 68, 173, 0.10); color: #5c2d80; }
 .role-user         { background: var(--bg-subtle);         color: var(--text-secondary); }
@@ -614,6 +630,51 @@ h1, h2, h3, h4, h5, h6,
   color: var(--text-muted);
   margin: 0;
   font-size: 1rem;
+}
+
+/* ─── Home first screen: greeting + one weather line ───
+   No card frame and no illustration — the shelf photos below are the hero,
+   so the weather gets a heading and a single dot-separated line. */
+.home-hero { margin: 8px 0 18px; }
+.home-hero__greeting {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 2rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin: 0;
+  color: var(--text-primary);
+}
+.home-hero__line {
+  color: var(--text-secondary);
+  font-size: .95rem;
+  line-height: 1.5;
+  margin: 6px 0 0;
+}
+.home-hero__trend { margin-top: 10px; }
+
+/* Shortcut row. Plain underlined links, ink coloured — they are navigation,
+   not calls to action, so they must not compete with the photos. */
+.home-links {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: .95rem;
+  margin-bottom: 14px;
+}
+.home-links a {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.home-links a:hover { color: var(--accent-text); }
+.home-links__dot { color: var(--text-muted); }
+
+@media (max-width: 640px) {
+  .home-hero { margin: 4px 0 14px; }
+  .home-hero__greeting { font-size: 1.6rem; }
+  .home-hero__line { font-size: .9rem; }
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -772,13 +833,23 @@ h1, h2, h3, h4, h5, h6,
 
 /* The whole image + title region is ONE focusable control that opens the
    listing. Previously these were divs with onClick, so the grid had no
-   keyboard path into any item at all. */
+   keyboard path into any item at all.
+   The negative margin pulls the photo out to the card's own edges while the
+   card keeps its 14px padding for every other row, so the cover reads as the
+   top of the card instead of a framed thumbnail parked inside it. */
 .market-card__open {
   display: flex; flex-direction: column; gap: 8px;
   appearance: none; -webkit-appearance: none;
-  background: none; border: none; padding: 0; margin: 0;
+  background: none; border: none; padding: 0;
+  margin: -14px -14px 0;
+  width: calc(100% + 28px);
   font: inherit; color: inherit; text-align: left;
-  width: 100%; cursor: pointer;
+  cursor: pointer;
+}
+/* The title came along for the ride, so give it the padding back. */
+.market-card__open > .market-card__title {
+  padding-inline: 14px;
+  width: 100%;
 }
 .market-card__open:focus-visible {
   outline: 2px solid var(--focus-outline);
@@ -788,21 +859,24 @@ h1, h2, h3, h4, h5, h6,
 
 .market-card__img {
   position: relative;
-  transition: transform 0.35s ease-out;
   display: flex; justify-content: center; align-items: center;
   overflow: hidden;
   width: 100%;
-  aspect-ratio: 3 / 4;
-  background-color: var(--bg-page);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-soft);
+  aspect-ratio: 1 / 1;
+  /* Only ever visible behind the placeholder icon now that photos cover. */
+  background-color: var(--bg-subtle);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
-/* Lift the whole card, not the image out of its own frame — the old rule left
-   a 3px gap and stuck after tap on touch devices. */
+/* Zoom the photo inside its own clipped box. Translating the box moved the
+   card's top edge off the card and clipped nothing, and lifting the card
+   stuck after tap on touch devices. */
 @media (hover: hover) {
-  .market-card:hover .market-card__img { transform: translateY(-3px); }
+  .market-card:hover .market-card__img img { transform: scale(1.04); }
 }
-.market-card__img img { width: 100%; height: 100%; object-fit: contain; }
+.market-card__img img {
+  width: 100%; height: 100%; object-fit: cover;
+  transition: transform 0.35s ease-out;
+}
 .market-card__img-loading {
   display: flex; align-items: center; justify-content: center;
   position: absolute; inset: 0; font-size: 1.4rem; color: var(--text-muted);
@@ -884,7 +958,7 @@ h1, h2, h3, h4, h5, h6,
    and the image desaturates + dims so "gone" reads in BOTH themes. A plain
    dark scrim alone was invisible in dark mode, where the thumbnail backdrop is
    already dark; greyscale is the theme-neutral signal. */
-.market-card:has(.market-card__img--sold):hover .market-card__img { transform: none; }
+.market-card:has(.market-card__img--sold):hover .market-card__img img { transform: none; }
 .market-card__img--sold img { filter: grayscale(1); opacity: 0.55; }
 
 /* ── Paused mask ──────────────────────────────────────────────────────────
@@ -901,7 +975,7 @@ h1, h2, h3, h4, h5, h6,
   z-index: 1;
 }
 .market-card__img--paused img { filter: grayscale(0.7); opacity: 0.7; }
-.market-card:has(.market-card__img--paused):hover .market-card__img { transform: none; }
+.market-card:has(.market-card__img--paused):hover .market-card__img img { transform: none; }
 .market-card__sold-mark--paused {
   color: #f3f5f8;
   border-color: rgba(243, 245, 248, 0.9);
@@ -915,7 +989,8 @@ h1, h2, h3, h4, h5, h6,
    card gets an accent outline when picked. */
 .market-card__check {
   position: absolute;
-  top: 20px; left: 20px;
+  /* Measured from the card edge, which the cover now reaches. */
+  top: 10px; left: 10px;
   z-index: 3;
   margin: 0;
   cursor: pointer;
@@ -1138,9 +1213,25 @@ h1, h2, h3, h4, h5, h6,
   color: var(--mc-font);
   line-height: 1;
   letter-spacing: -0.01em;
-  /* Price + struck original + pickup/delivery can take one or two lines;
-     reserve the taller case so both columns align. */
-  min-height: 2.6rem;
+  /* The price is always two stacked lines now (main + sub), so the column
+     lines up without reserving a taller empty case. */
+  min-height: auto;
+}
+.market-card__price-main {
+  font: 700 1.3rem/1 var(--font-display);
+  letter-spacing: -0.01em;
+}
+/* Footnotes to the price: struck original, pickup/delivery glyphs, fee.
+   A row of bare icons has a shorter line box than one with text in it, which
+   pushed the price up or down by ~2px from card to card; min-height pins the
+   row to its text height so the numbers line up across the grid. */
+.market-card__price-sub {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  min-height: 1.2em;
+  font-family: var(--font-body);
+  font-size: 0.78rem; font-weight: 400; line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--mc-muted);
 }
 .market-card__action {
   display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.25rem;
@@ -1628,8 +1719,8 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   --border-medium:  rgba(255, 255, 255, 0.14);
   --sidebar-bg:     #1e293b;
   --sidebar-hover:  #2d3f56;
-  --sidebar-active: rgba(107, 156, 219, 0.18);
-  --accent-text:    #93b9e8;
+  --sidebar-active: rgba(143, 196, 173, 0.18);
+  --accent-text:    #8fc4ad;   /* 7.43:1 on surface · 9.07:1 on page */
   --danger-text:    #f0a094;   /* 7.08:1 on surface */
   --success-text:   #7fd4a3;
   --warning-text:   #f0c48a;
@@ -1656,7 +1747,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 [data-theme="dark"] {
   --badge-neutral-bg: rgba(255, 255, 255, 0.08);
   --badge-neutral-fg: #c8d3e1;
-  --badge-info-bg:    rgba(107, 156, 219, 0.18);
+  --badge-info-bg:    rgba(143, 196, 173, 0.18);
   --badge-info-fg:    #a9c7ee;
   --badge-good-bg:    rgba(39, 174, 96, 0.18);
   --badge-good-fg:    #7fd4a3;
@@ -1664,7 +1755,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   --badge-warn-fg:    #f0c48a;
   --badge-interest-bg:rgba(140, 90, 200, 0.22);
   --badge-interest-fg:#d9b8f5;
-  --focus-outline:    #93b9e8;
+  --focus-outline:    #8fc4ad;
 }
 [data-theme="dark"] .field-error { color: var(--danger-text); }
 /* The light alert/role tones (#8b2c20 etc.) sit at 1.5–2.5:1 on a dark
@@ -1704,7 +1795,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 [data-theme="dark"] .form-select:focus {
   border-color: var(--accent);
   background-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 0 0 3px rgba(107, 156, 219, 0.18);
+  box-shadow: 0 0 0 3px rgba(143, 196, 173, 0.18);
 }
 
 [data-theme="dark"] .modal-content { background: var(--bg-surface); }
@@ -1728,6 +1819,17 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 [data-theme="light"] .login-input:focus                  { border-color: #05060f; background-color: rgba(5, 6, 15, 0.04); box-shadow: none; }
 [data-theme="light"] .login-icon                         { color: rgba(5, 6, 15, 0.4); }
 [data-theme="light"] .login-group:focus-within .login-icon { color: #05060f; }
+
+/* The sign-in card is a frosted white panel in BOTH themes — the login page
+   never goes dark. Anything inside it that reads a palette token must read
+   the light value, or dark mode paints #a3b1c6 on white (1.97:1 measured).
+   These are the light values verbatim, so light mode is unchanged. */
+.login-form-wrap {
+  --text-muted:    #666666;              /* 5.74:1 on the 80% white card */
+  --accent-text:   #304E42;              /* 9.15:1 */
+  --accent-hover:  #27413a;
+  --border-medium: rgba(26, 26, 26, 0.12);
+}
 
 /* ═══════════════════════════════════════════════════════════
    Login page responsive (preserved)
@@ -1801,13 +1903,13 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 
   /* The back of every card, in one place — the deck, the slots and the card
      in flight are the same object and must not drift apart. Low-contrast
-     cream + pale-blue stripe: 78 of these sit on the cloth at once, so the
+     cream + faint green stripe: 78 of these sit on the cloth at once, so the
      pattern stays quiet enough that the page reads as the reading, not the
      deck. */
   --t-back:
     repeating-linear-gradient(45deg,
-      rgba(107, 156, 219, .22) 0 5px,
-      rgba(107, 156, 219, .08) 5px 10px),
+      rgba(48, 78, 66, .22) 0 5px,
+      rgba(48, 78, 66, .08) 5px 10px),
     var(--bg-subtle);
 
   /* Kept in step with RIFFLE_MS in Tarot.jsx — the component waits this long
@@ -1821,8 +1923,8 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   color: var(--t-ink);
   font-family: var(--font-display);
   background:
-    radial-gradient(120% 90% at 50% -10%, rgba(107, 156, 219, .14) 0%, transparent 55%),
-    radial-gradient(80% 60% at 15% 110%, rgba(107, 156, 219, .09) 0%, transparent 60%),
+    radial-gradient(120% 90% at 50% -10%, rgba(48, 78, 66, .14) 0%, transparent 55%),
+    radial-gradient(80% 60% at 15% 110%, rgba(48, 78, 66, .09) 0%, transparent 60%),
     linear-gradient(160deg, var(--t-velvet) 0%, var(--t-velvet-2) 100%);
   overflow: hidden;
 }
@@ -2099,7 +2201,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
    no idea which position you are filling. */
 .tarot__slot--next .tarot__slot-frame {
   border-color: var(--t-gilt);
-  box-shadow: 0 0 0 1px rgba(107, 156, 219, .35), 0 10px 30px rgba(26, 26, 26, .14);
+  box-shadow: 0 0 0 1px rgba(48, 78, 66, .35), 0 10px 30px rgba(26, 26, 26, .14);
 }
 .tarot__slot--next .tarot__slot-label { color: var(--t-gilt); }
 .tarot__flipper {
@@ -2391,11 +2493,11 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   --t-edge:      var(--border-medium);
   --t-back:
     repeating-linear-gradient(45deg,
-      rgba(107, 156, 219, .22) 0 5px,
-      rgba(107, 156, 219, .08) 5px 10px),
+      rgba(48, 78, 66, .22) 0 5px,
+      rgba(48, 78, 66, .08) 5px 10px),
     var(--bg-subtle);
   background:
-    radial-gradient(90% 70% at 50% 40%, rgba(107, 156, 219, .18) 0%, transparent 70%),
+    radial-gradient(90% 70% at 50% 40%, rgba(48, 78, 66, .18) 0%, transparent 70%),
     rgba(26, 26, 26, .55);
   /* No backdrop-filter. At this opacity a blur is invisible, and it would make
      the browser re-blur the region behind the card on every frame the card
@@ -3125,7 +3227,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fr-contact-hint {
   display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
   padding: 7px 14px; font-size: .78rem; color: var(--text-secondary);
-  background: rgba(107,156,219,0.08); border-top: 1px solid var(--border-soft);
+  background: rgba(48, 78, 66, 0.08); border-top: 1px solid var(--border-soft);
 }
 .fr-contact-hint__link {
   font-size: .78rem; color: var(--accent-text); background: none; border: none;
@@ -4178,13 +4280,13 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-size: .85rem; color: var(--text-secondary, #475569);
 }
 .wanted-card__price {
-  font-weight: 600; color: var(--primary, #0d6efd);
+  font-weight: 600; color: var(--primary, var(--accent-text));
   font-size: .95rem;
 }
 .wanted-card__buyer {
   color: var(--text-secondary, #475569); text-decoration: none;
 }
-.wanted-card__buyer:hover { color: var(--primary, #0d6efd); text-decoration: underline; }
+.wanted-card__buyer:hover { color: var(--primary, var(--accent-text)); text-decoration: underline; }
 .wanted-card__desc {
   margin: 0; font-size: .9rem; line-height: 1.5;
   color: var(--text-primary, #111);
@@ -4362,173 +4464,12 @@ button.fr-chip:hover { filter: brightness(.96); }
   .weather-strip-cell.is-alt .weather-strip-sym { visibility: hidden; }
 }
 
-/* ── Animated weather card (home) ─────────────────────────────── */
-.wc-card { overflow: hidden; }
-.wc-grid {
-  display: grid;
-  grid-template-columns: minmax(180px, 40%) 1fr;
-  gap: 20px;
-  align-items: center;
-}
-.wc-illus {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 3 / 2;
-  background: linear-gradient(160deg,
-              var(--bg-subtle, #efeae0) 0%,
-              var(--bg-surface, #fff) 100%);
-  border-radius: 14px;
-  border: 1px solid var(--border-soft, rgba(0,0,0,.06));
-  overflow: hidden;
-}
-.wc-svg { width: 100%; height: 100%; display: block; }
-.wc-info { min-width: 0; }
-.wc-greeting {
-  /* Already styled via .hero-title, but lock a tighter bottom margin in the card. */
-  margin-bottom: 4px !important;
-}
-.wc-meta {
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-  flex-wrap: wrap;
-  font-size: .9rem;
-  color: var(--text-muted, #666);
-  margin-bottom: 10px;
-}
-.wc-dot { opacity: .5; }
-.wc-city { color: var(--text-secondary, #475569); }
-.wc-temp-row {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 2px;
-}
-.wc-temp-big {
-  font-family: var(--font-display, Georgia, serif);
-  font-size: 3rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: var(--text-primary, #111);
-}
-.wc-unit { font-size: .55em; margin-left: 2px; color: var(--text-muted, #666); font-weight: 500; }
-.wc-label {
-  font-size: 1rem;
-  color: var(--text-secondary, #475569);
-  font-style: italic;
-  font-family: var(--font-serif-cn, Georgia, serif);
-}
-.wc-feels {
-  font-size: .85rem;
-  color: var(--text-muted, #666);
-  margin-top: 4px;
-}
-.wc-tomorrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 10px;
-  font-size: .85rem;
-  color: var(--text-muted, #666);
-}
-.wc-tomorrow-pill {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-size: .7rem;
-  letter-spacing: .02em;
-  color: var(--text-secondary, #475569);
-  background: var(--bg-subtle, rgba(0,0,0,.05));
-}
-.wc-tomorrow-label { font-style: italic; color: var(--text-secondary, #475569); }
-.wc-tomorrow-temp { color: var(--text-primary, #111); font-weight: 500; }
-.wc-tomorrow-temp .wc-hi,
-.wc-tomorrow-temp .wc-lo {
-  font-size: .72rem;
-  color: var(--text-muted, #666);
-  font-weight: 400;
-  margin-right: 2px;
-}
-.wc-placeholder {
-  font-size: .9rem;
-  color: var(--text-muted, #666);
-  font-style: italic;
-  padding: 8px 0 4px;
-}
-.wc-trend-toggle { margin-top: 16px; }
-
-/* SVG animations ------------------------------------------------- */
-@keyframes wc-spin   { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-@keyframes wc-halo   { 0%,100% { opacity: .55; transform: scale(1); }
-                       50%     { opacity: .9;  transform: scale(1.08); } }
-@keyframes wc-drift  { 0%   { transform: translateX(-10px); }
-                       50%  { transform: translateX( 10px); }
-                       100% { transform: translateX(-10px); } }
-@keyframes wc-rainfall { 0%   { transform: translateY(-8px);  opacity: 0; }
-                         15%  { opacity: 1; }
-                         85%  { opacity: 1; }
-                         100% { transform: translateY(60px);  opacity: 0; } }
-@keyframes wc-snowfall { 0%   { transform: translate(0, -10px) rotate(0deg);  opacity: 0; }
-                         15%  { opacity: 1; }
-                         85%  { opacity: 1; }
-                         100% { transform: translate(6px, 70px) rotate(240deg); opacity: 0; } }
-@keyframes wc-flash    { 0%,88%,100% { opacity: 0; }
-                         90%,96%     { opacity: 1; }
-                         92%         { opacity: 0.2; } }
-@keyframes wc-fog-drift { 0%   { transform: translateX(-30px); }
-                          100% { transform: translateX(30px);  } }
-@keyframes wc-twinkle   { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
-
-/* Night scenes get a cool, dim backdrop painted via the SVG background. */
-.wc-svg.wc-night {
-  background: linear-gradient(180deg, #121a2e 0%, #1e2a44 60%, #2a3758 100%);
-  border-radius: 12px;
-}
-.wc-star       { animation: wc-twinkle 3.2s ease-in-out infinite; }
-.wc-sun-rays  { animation: wc-spin   60s linear infinite; }
-.wc-halo      { animation: wc-halo    4s ease-in-out infinite;
-                transform-origin: center; transform-box: fill-box; }
-.wc-drift-slow { animation: wc-drift 18s ease-in-out infinite; }
-.wc-drift-mid  { animation: wc-drift 12s ease-in-out infinite; }
-.wc-drift-fast { animation: wc-drift  9s ease-in-out infinite; }
-.wc-raindrop   { animation: wc-rainfall 1.1s linear infinite; }
-.wc-snowflake  { animation: wc-snowfall 4s linear infinite; }
-.wc-bolt       { animation: wc-flash 3.5s ease-in-out infinite;
-                 transform-origin: 128px 100px; }
-.wc-fog-band   { animation: wc-fog-drift 10s ease-in-out infinite alternate; }
-.wc-fog-band--1 { animation-duration: 13s; animation-direction: alternate-reverse; }
-.wc-fog-band--2 { animation-duration: 16s; }
-.wc-fog-band--3 { animation-duration: 19s; animation-direction: alternate-reverse; }
-
-@media (prefers-reduced-motion: reduce) {
-  .wc-sun-rays, .wc-halo,
-  .wc-drift-slow, .wc-drift-mid, .wc-drift-fast,
-  .wc-raindrop, .wc-snowflake, .wc-bolt,
-  .wc-fog-band, .wc-star {
-    animation: none !important;
-  }
-}
-
-/* Responsive: stack on phones; the 390 px width target lives here. */
-@media (max-width: 640px) {
-  .wc-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-  /* Phones: the illustration is the mood, not the message — keep it short so
-     temperature and tomorrow stay above the fold. */
-  .wc-illus { aspect-ratio: 16 / 9; max-height: 132px; }
-  .wc-temp-big { font-size: 2.5rem; }
-  .wc-label    { font-size: .95rem; }
-}
-/* Tablet — give the illustration a touch more room. */
-@media (min-width: 641px) and (max-width: 900px) {
-  .wc-grid { grid-template-columns: minmax(160px, 42%) 1fr; gap: 16px; }
-  .wc-temp-big { font-size: 2.6rem; }
-}
+/* ── Home weather line ──────────────────────────────────────────
+   The animated weather scenes and their `.wc-` keyframes used to live
+   here. The home first screen now leads with the shelf photos, so the
+   weather is one line of text styled by `.home-hero__line` near the top
+   of this file; nothing is left to style here. The 30-day trend toggle
+   keeps its own `.wg-trend-toggle` rules above. */
 
 /* ── MBTI ────────────────────────────────────────────────────────── */
 .mbti-page { padding: 24px 16px; }
@@ -5855,8 +5796,11 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* ===== Market rail on Home ("Today's shelf") ================================
    Three slots — hot / fresh / rotate — chosen once per day. Desktop: three
    equal columns. Phone: horizontal scroll with snap, no body overflow. */
+/* The shelf is the home hero now: it sits directly under the greeting line,
+   so it carries no top margin and pushes the member cards down instead. */
 .market-rail {
-  margin-top: 28px;
+  margin-top: 0;
+  margin-bottom: 28px;
 }
 .market-rail__head {
   display: flex; align-items: flex-end; justify-content: space-between;
@@ -5868,13 +5812,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-size: 1.3rem;
   letter-spacing: -0.01em;
   color: var(--text-primary);
-  margin: 0 0 4px;
-}
-.market-rail__sub {
-  font-family: var(--font-serif-cn);
-  font-style: italic;
-  color: var(--text-muted);
-  font-size: .92rem;
   margin: 0;
 }
 .market-rail__all {
@@ -5922,7 +5859,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .market-rail__track {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 18px;
 }
 
 .market-rail__card {
@@ -5959,8 +5896,9 @@ button.fr-chip:hover { filter: brightness(.96); }
   min-width: 0;
 }
 .market-rail__price {
+  font-family: var(--font-display);
   font-weight: 700;
-  font-size: 1rem;
+  font-size: 1.15rem;
   color: var(--text-primary);
 }
 .market-rail__name {
@@ -5979,9 +5917,9 @@ button.fr-chip:hover { filter: brightness(.96); }
   white-space: nowrap;
 }
 
-/* Phone (<=600px): the strip shows about 1.6 cards so the second card peeks
-   in and invites a swipe; the track scrolls on its own and never widens the
-   page. Same breakpoint as the Home reorder below so both flip together. */
+/* Phone (<=600px): the first photo is near full width because it is the first
+   thing on the page; the second card peeks in by about a fifth and invites a
+   swipe. The track scrolls on its own and never widens the page. */
 @media (max-width: 600px) {
   .market-rail__track {
     display: flex;
@@ -5996,23 +5934,15 @@ button.fr-chip:hover { filter: brightness(.96); }
     -webkit-overflow-scrolling: touch;
   }
   .market-rail__card {
-    flex: 0 0 60%;
-    max-width: 60%;
+    flex: 0 0 78%;
+    max-width: 78%;
     scroll-snap-align: start;
   }
 }
 
-/* Home stack order. Desktop keeps block flow: weather, daily, quick access,
-   rail. On a phone the rail would land two or three screens down, so the
-   stack becomes a flex column and `.home-quick` is pushed after the rail
-   with `order` — one DOM order, no duplicate render. The rail drops its
-   top margin (the card above already carries 24–28px) and takes a bottom
-   margin instead, so a missing rail leaves the old spacing untouched. */
-@media (max-width: 600px) {
-  .home-stack { display: flex; flex-direction: column; }
-  .home-stack > .home-quick { order: 1; }
-  .home-stack > .market-rail { margin-top: 0; margin-bottom: 28px; }
-}
+/* The `.home-stack` flex/order block that pushed the quick-access grid after
+   the rail on phones is gone: DOM order is now greeting → links → shelf →
+   member cards at every width, so no reordering is needed. */
 
 /* ═══════════════════════════════════════════════════════════
    Travel planner (phone-first fixes)
@@ -6113,7 +6043,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-variant-numeric: tabular-nums;
 }
 .xp-level--sm { height: 22px; font-size: .7rem; padding: 0 8px; }
-[data-theme="dark"] .xp-level { background: rgba(107, 156, 219, 0.16); }
+[data-theme="dark"] .xp-level { background: rgba(143, 196, 173, 0.16); }
 .xp-native {
   display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px;
   background: var(--badge-warn-bg); color: var(--badge-warn-fg);
@@ -7715,7 +7645,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   border: 0;
   border-radius: 999px;
   padding: 4px 12px;
-  background: #6b9cdb;
+  background: var(--accent-solid);
   color: #fff;
   font-size: .78rem;
   font-weight: 600;

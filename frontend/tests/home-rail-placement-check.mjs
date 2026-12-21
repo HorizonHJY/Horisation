@@ -1,7 +1,8 @@
 // Home → Market rail placement check.
-// At 390 the rail must sit between the daily card and the quick-access
-// heading, scroll-snap horizontally showing ~1.6 cards, and never widen the
-// page. At 1440 the rail stays after the feature cards in a 3-column grid.
+// The shelf is the home hero: at every width it must sit directly under the
+// greeting line and above the member cards, and never widen the page. At 390
+// it scroll-snaps horizontally showing ~1.2 cards (the first photo is near
+// full width, the second peeks in); at 1440 it is a 3-column grid.
 // Writes home-rail-<lang>-<width>.png and prints the measurements.
 //
 // Env: PLAYWRIGHT_MODULE, CHROME_PATH, TEST_URL (default :5188), SHOT_DIR
@@ -72,19 +73,19 @@ for (const lang of ['zh', 'en']) {
     }, lang)
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
     await page.waitForSelector('.home-stack > .market-rail .market-rail__card', { timeout: 10_000 })
-    await page.waitForSelector('.home-stack > .home-quick h5', { timeout: 10_000 })
+    await page.waitForSelector('.home-stack > .home-hero .home-hero__line', { timeout: 10_000 })
     await page.waitForTimeout(500)
 
     const m = await page.evaluate(() => {
       const top = (el) => Math.round(el.getBoundingClientRect().top + window.scrollY)
       const bottom = (el) => Math.round(el.getBoundingClientRect().bottom + window.scrollY)
       const stack = document.querySelector('.home-stack')
-      const daily = stack.querySelector('.card.mb-4')
-      const hero = stack.querySelector('.hero-block')
-      const quick = stack.querySelector('.home-quick')
-      const h5 = quick.querySelector('h5')
-      const grid = quick.querySelector('.row')
+      const hero = stack.querySelector('.home-hero')
+      const links = stack.querySelector('.home-links')
       const rail = stack.querySelector('.market-rail')
+      // Whatever renders straight after the shelf (announcements, daily, poll)
+      // must start below it — the shelf owns the first screen.
+      const below = rail.nextElementSibling
       const track = rail.querySelector('.market-rail__track')
       const cards = [...track.querySelectorAll('.market-rail__card')]
       const ts = getComputedStyle(track)
@@ -100,11 +101,15 @@ for (const lang of ['zh', 'en']) {
       }
       return {
         heroBottom: bottom(hero),
-        dailyBottom: daily ? bottom(daily) : null,
+        linksTop: top(links), linksBottom: bottom(links),
         railTop: top(rail), railBottom: bottom(rail),
-        h5Top: top(h5), gridBottom: bottom(grid),
-        stackDisplay: getComputedStyle(stack).display,
-        quickOrder: getComputedStyle(quick).order,
+        belowTop: below ? top(below) : null,
+        belowClass: below ? below.className : null,
+        railTitleTag: rail.querySelector('.market-rail__title')?.tagName || null,
+        hasRailSub: !!rail.querySelector('.market-rail__sub'),
+        hasIllus: !!document.querySelector('.wc-illus'),
+        hasQuick: !!document.querySelector('.home-quick'),
+        h1Count: document.querySelectorAll('h1').length,
         trackDisplay: ts.display,
         snapType: ts.scrollSnapType,
         overflowX: ts.overflowX,
@@ -125,18 +130,24 @@ for (const lang of ['zh', 'en']) {
     check(m.docScrollW <= m.docClientW, `page overflow ${m.docScrollW} > ${m.docClientW}`)
     check(m.bodyScrollW <= m.docClientW, `body overflow ${m.bodyScrollW} > ${m.docClientW}`)
     check(m.priceVisible && m.sellerVisible, 'price/seller not visible on first card')
+    // Shared at both widths: hero line → links → shelf → member cards, and the
+    // reworked first screen keeps none of the old furniture.
+    check(m.heroBottom <= m.railTop, `hero bottom (${m.heroBottom}) not above rail (${m.railTop})`)
+    check(m.linksTop >= m.heroBottom, `links (${m.linksTop}) not after hero (${m.heroBottom})`)
+    check(m.linksBottom <= m.railTop, `links bottom (${m.linksBottom}) not above rail (${m.railTop})`)
+    check(m.belowTop === null || m.railBottom <= m.belowTop,
+      `rail bottom (${m.railBottom}) not above ${m.belowClass} (${m.belowTop})`)
+    check(!m.hasIllus, 'weather illustration box still rendered')
+    check(!m.hasQuick, 'quick-access block still rendered')
+    check(!m.hasRailSub, 'rail subtitle still rendered')
+    check(m.railTitleTag === 'H2', `rail title tag ${m.railTitleTag}`)
+    check(m.h1Count === 1, `expected exactly one h1, found ${m.h1Count}`)
     if (width === 390) {
-      const above = m.dailyBottom ?? m.heroBottom
-      check(m.railTop >= above, `rail (${m.railTop}) above daily/hero bottom (${above})`)
-      check(m.railBottom <= m.h5Top, `rail bottom (${m.railBottom}) below quick heading (${m.h5Top})`)
-      check(m.stackDisplay === 'flex' && m.quickOrder === '1', `stack=${m.stackDisplay} order=${m.quickOrder}`)
       check(m.snapType.startsWith('x'), `snap-type ${m.snapType}`)
       check(m.cardSnap === 'start', `card snap ${m.cardSnap}`)
       check(m.trackScrollable, 'track not scrollable')
-      check(m.cardsVisible >= 1.4 && m.cardsVisible <= 1.8, `cards visible ${m.cardsVisible}`)
+      check(m.cardsVisible >= 1.1 && m.cardsVisible <= 1.35, `cards visible ${m.cardsVisible}`)
     } else {
-      check(m.gridBottom <= m.railTop, `rail (${m.railTop}) not after feature grid (${m.gridBottom})`)
-      check(m.stackDisplay === 'block' && m.quickOrder === '0', `stack=${m.stackDisplay} order=${m.quickOrder}`)
       check(m.trackDisplay === 'grid', `track display ${m.trackDisplay}`)
       check(!m.trackScrollable, 'desktop track should not scroll')
     }

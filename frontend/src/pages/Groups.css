@@ -82,7 +82,7 @@
 .gr-card__ph {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
-  font-size: 2.4rem; color: #6b9cdb;
+  font-size: 2.4rem; color: var(--accent-text);
 }
 .gr-card__chip {
   position: absolute;
@@ -218,7 +218,7 @@
 }
 .gr-room__cover--ph {
   display: flex; align-items: center; justify-content: center;
-  color: #6b9cdb; font-size: 2.6rem;
+  color: var(--accent-text); font-size: 2.6rem;
 }
 .gr-room__hero-body {
   display: flex; flex-direction: column; gap: .4rem;
