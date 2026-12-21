@@ -1470,7 +1470,7 @@ function BuyerPickerModal({ candidates, busy, onPick, onSkip, onClose, initial =
                       className="btn text-start d-flex align-items-center gap-2"
                       style={{
                         border: active ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-soft)',
-                        background: active ? 'var(--accent-soft, rgba(107,156,219,0.08))' : 'transparent',
+                        background: active ? 'var(--accent-soft)' : 'transparent',
                         padding: '.55rem .7rem',
                         borderRadius: 10,
                       }}
@@ -1936,7 +1936,7 @@ function OnboardingModal({ onClose }) {
                 <li key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
                   <span style={{
                     flexShrink: 0, width: 36, height: 36, borderRadius: '50%',
-                    background: 'rgba(107,156,219,0.12)',
+                    background: 'var(--accent-soft)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     color: 'var(--accent-text)', fontWeight: 700, fontSize: '.9rem',
                   }}>

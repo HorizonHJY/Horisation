@@ -24,7 +24,7 @@ function Avatar({ display, avatar, size = 38 }) {
   )
   return (
     <div aria-hidden="true" style={{
-      width: size, height: size, borderRadius: '50%', background: '#6b9cdb', color: '#fff',
+      width: size, height: size, borderRadius: '50%', background: 'var(--accent-solid)', color: '#fff',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontWeight: 700, fontSize: size * 0.4, flexShrink: 0,
     }}>{display?.[0]?.toUpperCase() || '?'}</div>

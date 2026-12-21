@@ -48,7 +48,7 @@ function OwnerAvatar({ username, displayName, avatarUrl, size = 28 }) {
   if (avatarUrl) return <img src={avatarUrl} alt="" style={{ ...style, objectFit: 'cover' }} />
   return (
     <span aria-hidden="true" style={{
-      ...style, background: 'var(--accent-text, #6b9cdb)', color: '#fff',
+      ...style, background: 'var(--accent-text)', color: '#fff',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontWeight: 700, fontSize: size * 0.42,
     }}>{name[0]?.toUpperCase() || '?'}</span>

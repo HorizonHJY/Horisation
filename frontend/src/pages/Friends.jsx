@@ -599,7 +599,7 @@ function MeetupCard({ data, me, onRespond, onCancel, onReschedule, flash, kind, 
       {status === 'accepted' && (
         <a href={`/api/market/meetup/${data.meetup_id}.ics`}
            style={{ display: 'block', marginTop: 8, fontSize: '.76rem',
-                    color: 'var(--accent-link, #6b9cdb)', textDecoration: 'none' }}
+                    color: 'var(--accent-text)', textDecoration: 'none' }}
            download>
           <i className="fas fa-calendar-plus me-1" aria-hidden="true" />{t('friends.meetupCard.addCalendar')}
         </a>

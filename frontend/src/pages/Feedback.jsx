@@ -38,7 +38,7 @@ function UserAvatar({ displayName, avatarUrl, size = 36 }) {
     <div className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
       style={{
         width: size, height: size,
-        background: '#6b9cdb1a', color: '#6b9cdb',
+        background: 'var(--accent-soft)', color: 'var(--accent-text)',
         fontWeight: 700, fontSize: size * 0.38,
       }}>
       {displayName?.[0]?.toUpperCase() || '?'}
@@ -149,7 +149,7 @@ function LikeBtn({ liked, count, onClick }) {
   const { t } = useI18n()
   return (
     <button type="button" className="btn btn-sm btn-link p-0 d-flex align-items-center gap-1"
-      style={{ color: liked ? '#0d6efd' : '#6c757d', fontSize: '.82rem', textDecoration: 'none' }}
+      style={{ color: liked ? 'var(--accent-text)' : '#6c757d', fontSize: '.82rem', textDecoration: 'none' }}
       aria-pressed={liked} aria-label={t(liked ? 'board.unlike' : 'board.like')}
       onClick={onClick}>
       <i className={liked ? 'fas fa-thumbs-up' : 'far fa-thumbs-up'} aria-hidden="true" />
