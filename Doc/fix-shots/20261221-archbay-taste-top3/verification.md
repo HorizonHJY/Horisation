@@ -48,4 +48,12 @@ Carve-outs checked and left alone: `--fb-color-blue` palette colour, journal the
 
 ## Evidence
 
-`Doc/fix-shots/20261221/` — 38 HEAD screenshots + `report.json` (contrast / blue / layout scan).
+`Doc/fix-shots/20261221-archbay-taste-top3/` — 38 HEAD screenshots + `report.json` (contrast / blue / layout scan) + the Friends chat-gate shots below.
+
+## Friends.jsx chat gate (390, card message)
+
+PR #31 also changed one colour literal in `Friends.jsx`. Per the review gate, opened `/friends` → Mia chat (contains a `[sys:contact]` card message) at 390 width, light and dark:
+
+- root text non-empty (376 chars), `.fr-msg--card` count 1 and visible, zero pageerror / console error in both themes.
+- screenshots: `friends-card-390-light.png`, `friends-card-390-dark.png`.
+
