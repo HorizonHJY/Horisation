@@ -8,17 +8,6 @@ import DailyCard from '../components/DailyCard'
 import PollCard from '../components/PollCard'
 import MarketRail from '../components/MarketRail'
 
-// The three open destinations. They used to be feature cards with icons and
-// an italic one-line pitch each, which pushed the shelf photos off the first
-// screen for no information gain — a visitor who reads "Market" does not need
-// "Browse second-hand listings" to know where the link goes. Plain links keep
-// them reachable in one row above the shelf.
-const QUICK_LINKS = [
-  { to: '/market',   key: 'home.links.market'       },
-  { to: '/feedback', key: 'home.links.messageBoard' },
-  { to: '/tarot',    key: 'home.links.tarot'        },
-]
-
 // The flower canvas belongs to the sign-in screens. Home is a working
 // dashboard and reads better without a decorative layer behind it, so the
 // relative/z-index wrappers that existed only to stack content above that
@@ -27,24 +16,84 @@ export default function Home() {
   const { user } = useAuth()
   const { t } = useI18n()
 
-  // One DOM order at every width: greeting line, shortcut links, the shelf
-  // photos, then the member cards. The links live here rather than inside
-  // MarketRail because the rail returns null when it has nothing to show and
-  // the shortcuts must survive that.
+  // Guests see the open pages — Memo is members-only, so it leaves the row;
+  // Tarot takes its slot. Every card on the home page should lead somewhere
+  // the visitor can actually open.
+  const descSuffix = user ? 'descMember' : 'descGuest'
+  const FEATURES = [
+    { icon: 'fa-store',    color: '#27ae60', title: t('home.features.market.title'),       desc: t(`home.features.market.${descSuffix}`),       to: '/market'   },
+    { icon: 'fa-comments', color: '#d97706', title: t('home.features.messageBoard.title'), desc: t(`home.features.messageBoard.${descSuffix}`), to: '/feedback' },
+    { icon: 'fa-moon',     color: '#8b5fbf', title: t('home.features.tarot.title'),        desc: t(`home.features.tarot.${descSuffix}`),        to: '/tarot'    },
+  ]
+
+  // One DOM order at every width: the weather card, the shelf photos, quick
+  // access, then the member cards. The shelf stays high — it is what people
+  // come for — but the weather card keeps the first screen, and the quick
+  // access grid sits right under the shelf instead of two screens down, so no
+  // `order` reshuffle is needed on a phone. MarketRail keeps its own
+  // loading/empty handling and renders nothing when the shelf is empty.
   return (
     <div className="home-stack">
       <WeatherCard name={user?.display_name || t('home.friend')} />
 
-      <nav className="home-links" aria-label={t('home.links.aria')}>
-        {QUICK_LINKS.map(({ to, key }, i) => (
-          <React.Fragment key={to}>
-            {i > 0 && <span className="home-links__dot" aria-hidden="true">·</span>}
-            <Link to={to}>{t(key)}</Link>
-          </React.Fragment>
-        ))}
-      </nav>
-
       <MarketRail />
+
+      <div className="home-quick">
+      <h5 style={{
+        fontFamily: "'Playfair Display', serif",
+        fontWeight: 700,
+        fontSize: '1.3rem',
+        letterSpacing: '-0.01em',
+        color: 'var(--text-primary)',
+        marginBottom: 4,
+      }}>
+        {t('home.quickAccess.title')}
+      </h5>
+      <p style={{
+        fontFamily: "'Noto Serif SC', serif",
+        fontStyle: 'italic',
+        color: 'var(--text-muted)',
+        fontSize: '.92rem',
+        marginBottom: 18,
+      }}>
+        {t('home.quickAccess.subtitle')}
+      </p>
+
+      <div className="row g-3">
+        {FEATURES.map(({ icon, color, title, desc, to }) => (
+          <div key={to} className="col-12 col-sm-6 col-lg-4">
+            <Link
+              to={to}
+              className="card card-hover h-100 text-decoration-none"
+              style={{ cursor: 'pointer', background: 'var(--bg-surface)' }}
+            >
+              <div className="card-body p-4">
+                <div className="d-flex align-items-center gap-3 mb-2">
+                  <div
+                    className="rounded-circle d-flex align-items-center justify-content-center"
+                    style={{ width: 42, height: 42, background: color + '1a', flexShrink: 0 }}
+                  >
+                    <i className={`fas ${icon}`} style={{ color }} />
+                  </div>
+                  <div style={{
+                    fontFamily: "'Playfair Display', serif",
+                    fontWeight: 700,
+                    fontSize: '1.1rem',
+                    letterSpacing: '-0.01em',
+                    color: 'var(--text-primary)',
+                  }}>
+                    {title}
+                  </div>
+                </div>
+                <p className="text-muted mb-0" style={{ fontSize: '.88rem', lineHeight: 1.55 }}>
+                  {desc}
+                </p>
+              </div>
+            </Link>
+          </div>
+        ))}
+      </div>
+      </div>
 
       <AnnouncementsCard />
 
