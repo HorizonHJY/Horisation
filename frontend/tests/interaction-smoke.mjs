@@ -24,6 +24,8 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import en from '../src/i18n/en.js'
 import zh from '../src/i18n/zh.js'
+import { mockWeather } from './weather-fixtures.mjs'
+
 import { mockOffers } from './offer-fixtures.mjs'
 import {
   FRONTEND, DECK, ME, POSITIONS, VIEWPORTS, collectErrors, ensureServer, json, launchBrowser,
@@ -399,6 +401,7 @@ try {
     await scenario('boundary', width, boundary)
     await scenario('daily', width, daily)
     for (const lang of ['en', 'zh']) {
+      await scenario('weather', width, weather, lang)
       await scenario('offers-market', width, offersMarket, lang)
       await scenario('offers-chat-seller', width, offersChatSeller, lang)
       await scenario('offers-chat-buyer', width, offersChatBuyer, lang)
@@ -414,3 +417,27 @@ printTable(rows, ['scenario', 'width', 'lang', 'result', 'detail'])
 const failed = rows.filter(r => r.result === 'FAIL')
 console.log(`\n${rows.length - failed.length}/${rows.length} passed`)
 process.exit(failed.length ? 1 : 0)
+
+async function weather({ page, context, check, dict }) {
+  await mockWeather(context)
+  await page.goto(server.base + '/home')
+  const pill = page.locator('.awc-unit')
+  const temp = page.locator('.awc-temp')
+  check(await temp.innerText() === '13°', 'initial temperature')
+  check(await pill.innerText() === dict.weather.unitC, 'initial unit')
+  await pill.click()
+  check(await temp.innerText() === '56°', 'Fahrenheit temperature')
+  check(await pill.innerText() === dict.weather.unitF, 'Fahrenheit label')
+  const line = await page.locator('.awc-small').innerText()
+  check(line.includes('52°') && line.includes('62°/29°'), line)
+  check(await page.evaluate(() => localStorage.getItem('archbay.weather.tempUnit')) === 'f', 'storage')
+  await page.reload()
+  check(await temp.innerText() === '56°', 'reload')
+  await page.locator('.wg-trend-toggle').click()
+  for (const unit of ['F', 'C']) {
+    if (unit === 'C') await pill.click()
+    await page.locator('.ytitle').filter({ hasText: '°' + unit }).waitFor()
+    const row = await page.locator('.weather-chart tbody tr').first().textContent()
+    check(row.includes(unit === 'F' ? '50°F36°F' : '10°C2°C'), row)
+  }
+}

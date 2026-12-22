@@ -21,6 +21,7 @@ await fs.mkdir(OUT, { recursive: true })
 
 const USER = { id: 1, username: 'horizon', display_name: 'Horizon', role: 'horizon', lang: null, avatar_url: null }
 const WEATHER = {
+  wmo: 2, wind_speed_kmh: 12, wind_gusts_kmh: 20,
   ok: true, city: 'St. Louis', temp_f: 58, feels_like_f: 55, feels_like_c: 13,
   label: 'Partly cloudy', icon: 'fa-cloud-sun', greeting: 'Good morning, {name}',
   sunrise: '2026-12-09T07:10', sunset: '2026-12-09T16:40',
@@ -81,7 +82,7 @@ for (const lang of ['zh', 'en']) {
     }, lang)
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
     await page.waitForSelector('.home-stack > .market-rail .market-rail__card', { timeout: 10_000 })
-    await page.waitForSelector('.home-stack > .hero-block--weather .wc-illus', { timeout: 10_000 })
+    await page.waitForSelector('.home-stack > .awc-section .awc-card', { timeout: 10_000 })
     await page.waitForSelector('.home-stack > .home-quick h5', { timeout: 10_000 })
     await page.waitForTimeout(500)
 
@@ -89,7 +90,7 @@ for (const lang of ['zh', 'en']) {
       const top = (el) => Math.round(el.getBoundingClientRect().top + window.scrollY)
       const bottom = (el) => Math.round(el.getBoundingClientRect().bottom + window.scrollY)
       const stack = document.querySelector('.home-stack')
-      const hero = stack.querySelector('.hero-block--weather')
+      const hero = stack.querySelector('.awc-section')
       const rail = stack.querySelector('.market-rail')
       const quick = stack.querySelector('.home-quick')
       const quickHead = quick.querySelector('h5')
@@ -122,10 +123,10 @@ for (const lang of ['zh', 'en']) {
         belowClass: below ? below.className : null,
         railTitleTag: rail.querySelector('.market-rail__title')?.tagName || null,
         hasRailSub: !!rail.querySelector('.market-rail__sub'),
-        hasIllus: !!document.querySelector('.wc-illus'),
-        hasTempBig: !!document.querySelector('.wc-temp-big'),
-        hasFeels: !!document.querySelector('.wc-feels'),
-        hasTrendToggle: !!document.querySelector('.wc-trend-toggle'),
+        hasIllus: !!document.querySelector('.awc-card'),
+        hasTempBig: !!document.querySelector('.awc-temp'),
+        hasFeels: !!document.querySelector('.awc-small'),
+        hasTrendToggle: !!document.querySelector('.wg-trend-toggle'),
         hasLinks: !!stack.querySelector('.home-links'),
         h1Count: document.querySelectorAll('h1').length,
         trackDisplay: ts.display,

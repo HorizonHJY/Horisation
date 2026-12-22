@@ -2,6 +2,7 @@ import React from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../App'
 import { useI18n } from '../i18n'
+import { greetingKey, chicagoHour } from '../lib/greeting'
 import WeatherCard from '../components/WeatherCard'
 import AnnouncementsCard from '../components/AnnouncementsCard'
 import DailyCard from '../components/DailyCard'
@@ -34,7 +35,8 @@ export default function Home() {
   // loading/empty handling and renders nothing when the shelf is empty.
   return (
     <div className="home-stack">
-      <WeatherCard name={user?.display_name || t('home.friend')} />
+      <h1 className="hero-title home-greeting">{t(greetingKey(chicagoHour()), { name: user?.display_name || t('home.friend') })}</h1>
+      <WeatherCard />
 
       <MarketRail />
 
