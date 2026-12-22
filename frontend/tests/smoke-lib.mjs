@@ -123,14 +123,14 @@ export async function mockApi(context, { loggedIn = true, user = USER } = {}) {
 }
 
 /** Quiet localStorage so banners and onboarding do not sit over the page. */
-export async function quietInit(page, lang = 'en') {
-  await page.addInitScript((l) => {
+export async function quietInit(page, lang = 'en', theme = 'light') {
+  await page.addInitScript(([l, theme]) => {
     localStorage.setItem('archbay.lang', l)
-    localStorage.setItem('theme', 'light')
+    localStorage.setItem('theme', theme)
     localStorage.setItem('archbay.nav', 'closed')
     localStorage.setItem('market_onboarding_seen', '1')
     localStorage.setItem('archbay.push_prompt.snoozed_until', String(Date.now() + 864e5))
-  }, lang)
+  }, [lang, theme])
 }
 
 /* A missing static asset (a card image the dev server does not have) is a

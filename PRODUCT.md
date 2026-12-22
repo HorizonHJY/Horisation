@@ -51,7 +51,7 @@ Market, Friends, Groups, Tasks, Bill Split, and Travel.
 
 ## Capabilities and Constraints
 
-Shipped surfaces: Home (weather greeting + quick access), Market (listings with images, categories,
+Shipped surfaces: Home (greeting, weather card with 30-day trend, market shelf and quick access), Market (listings with images, categories,
 delivery options, view counts), Tasks (bounty board), Message Board (threaded replies + likes),
 Friends (requests, private chat, separately-approved contact sharing), Groups (independent of the
 friend graph), Online Gomoku, Tarot (78-card deck, server-side shuffle, three-card spread, optional AI reading with a fit rating), Memo,
@@ -247,3 +247,7 @@ notices with one cross-device server watermark. First contact anchors now; editi
 does not re-notify. Guests and members can reread visible notices on the Home card.
 Publish-now form only (API start column retained), optional 1–720-hour expiry or
 until archived; expiry is a read-time filter. No Web Push in MVP.
+
+## Home weather
+
+Confirmed 2026-12-22: The greeting sits above the animated weather card. Of 17 scenes, haze appears only in the development preview at /dev/weather-preview. Clear and partly cloudy have night variants. Wind of at least 40 km/h or gusts of at least 60 km/h replace clear, partly cloudy or overcast scenes only. WMO 95 shows a thunderstorm and 96/99 show hail. One card button controls all temperatures including the 30-day chart. First visits use Celsius and the choice persists under archbay.weather.tempUnit.

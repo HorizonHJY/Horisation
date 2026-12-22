@@ -96,7 +96,8 @@ def get_weather():
     url = (
         f'https://api.open-meteo.com/v1/forecast?'
         f'latitude={LAT}&longitude={LON}'
-        f'&current=temperature_2m,apparent_temperature,weather_code'
+        f'&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m'
+        '&wind_speed_unit=kmh'
         f'&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,weather_code'
         f'&timezone=America/Chicago'
     )
@@ -138,7 +139,14 @@ def get_weather():
     def c_to_f(c):
         return round(c * 9 / 5 + 32)
 
+    def wind(key):
+        value = current.get(key)
+        return None if value is None else round(float(value), 1)
+
     result = {
+        'wmo': current.get('weather_code'),
+        'wind_speed_kmh': wind('wind_speed_10m'),
+        'wind_gusts_kmh': wind('wind_gusts_10m'),
         'city':       'St. Louis',
         'temp':       c_to_f(temp) if temp is not None else None,          # °F, for older clients
         'feels_like': c_to_f(feels_like) if feels_like is not None else None,
@@ -152,6 +160,7 @@ def get_weather():
         'sunset':     sunset,
         'greeting':   _greeting('{name}'),  # placeholder, frontend replaces {name}
         'tomorrow': None if tmr_max_c is None else {
+            'wmo': tmr_code,
             'date':   tmr_date,
             'high_c': round(tmr_max_c),
             'high_f': c_to_f(tmr_max_c),

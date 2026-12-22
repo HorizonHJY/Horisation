@@ -335,13 +335,20 @@
 
 ## 0. Current Status
 
-- 线上版本：代码是 PR #31（`26f5a4c`，2026-12-21 14:44 CT 上线），但线上 `/api/version` 仍返回 **1.0.74（`4d30c9e`）**——那次上线没有 bump `release.json`，版本号与实际代码不一致。
-- 进行中：首页回退——天气大卡片与 Quick Access 三卡已在分支 `fix/archbay-home-weather-quick`（PR #32，基于 `26f5a4c`）完成，候选 1.0.75；Fable 5.1 复核 PASS WITH P2，**等 Horizon 看截图后合并、未部署**。
-- 阻塞：等 Horizon 看截图并确认合并（未合并、未部署）。
-- 下一步：合并部署，用 `/api/version` 确认返回 1.0.75 与实际 sha；顺手把 PR #31 漏记的版本号带正。之后继续 Farm PR6 计划与已记录 P2。
-- 更新日期：2026-12-21。
+- 线上版本：本地基线 1.0.75（713ad6d），本次未核验生产版本。
+- 进行中：首页天气卡改版，本地分支已提交，待 Horizon 看截图后合并。
+- 阻塞：无。
+- 下一步：Horizon 确认截图后合并、部署，并用 `/api/version` 核验 sha。
+- 更新日期：2026-12-22。
 
 ### Latest Summary
+
+#### 2026-12-22 — 首页天气卡（本地／未发布）
+
+- 天气接口保留旧字段，新增 WMO、明日 WMO 和风速／阵风。首页问候语独立，17 个动画场景，卡片和 30 天趋势共用温标，开发预览页可切换语言和昼夜。
+- 验证：pytest 1280 项及 155 个子测试通过；npm test 169 项通过；构建通过；生产包未包含预览路由；route smoke 4/4；interaction smoke 4/4；weather-card-check 对比度 4.73–4.85（≥4.5:1）；16 张截图已保存到 `Doc/fix-shots/20261222-weather-card/`。
+- 评审人 Opus 5（code-reviewer）：PASS WITH P2；唯一 P1 日志证据表述已修正并复审。
+
 
 ## 2026-12-21 — 首页恢复天气大卡片与 Quick Access 三卡（1.0.75 候选 · PR #32 · 未合并未部署）
 
