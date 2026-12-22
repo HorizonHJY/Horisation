@@ -1,8 +1,8 @@
 {
-  "version": "1.0.75",
-  "display": "1.0.75",
-  "git_sha": "3b5ec9e",
-  "released_at": "2026-12-21T21:50:27Z",
-  "summary_zh": "首页恢复天气大卡片（动画场景、大温度、体感、明日高低温、30 天趋势）与 Quick Access 三张常用功能卡；其余保持当前首页。",
-  "summary_en": "Home brings back the big weather card (animated scenes, large temperature, feels-like, tomorrow's high/low, 30-day trend) and the three Quick Access cards; everything else on the page stays."
+  "version": "1.0.76",
+  "display": "1.0.76",
+  "git_sha": "4b3345e",
+  "released_at": "2026-12-22T21:49:34Z",
+  "summary_zh": "首页天气卡改版：17 种动画天气场景、摄氏/华氏一键切换并与 30 天趋势图同步、问候语独立一行。",
+  "summary_en": "Home weather card redesigned: 17 animated scenes, one Celsius/Fahrenheit switch shared with the 30-day trend, greeting on its own line."
 }
