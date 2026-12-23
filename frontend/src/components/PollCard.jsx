@@ -79,7 +79,7 @@ export default function PollCard() {
   }
 
   return (
-    <section className="card mb-4 poll-card" aria-label={t('polls.title')}>
+    <section className="card poll-card" aria-label={t('polls.title')}>
       <div className="card-body p-3 p-sm-4">
         <div className="poll-card__head">
           <i className="fas fa-check-to-slot poll-card__icon" aria-hidden="true" />

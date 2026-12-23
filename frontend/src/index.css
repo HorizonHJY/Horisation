@@ -13,6 +13,8 @@
   --safe-top:       env(safe-area-inset-top, 0px);
   --topbar-h:       calc(60px + var(--safe-top));
   --nav-slide:      .28s cubic-bezier(.2, .8, .2, 1);   /* desktop sidebar open/close */
+  /* Vertical rhythm between home page modules. */
+  --space-module:   28px;
 
   /* Surfaces */
   --bg:             #f7f5f0;          /* page background — warm cream */
@@ -4268,6 +4270,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .home-greeting { margin: 0 0 12px; font-size: clamp(1.5rem, 4.5vw, 2rem); }
 .wg-trend-toggle {
   margin-top: 8px;
+  align-self: flex-start;
   padding: 4px 10px;
   background: transparent;
   border: 1px solid var(--border, #e5e7eb);
@@ -5666,7 +5669,7 @@ button.fr-chip:hover { filter: brightness(.96); }
    access grid below it instead. */
 .market-rail {
   margin-top: 0;
-  margin-bottom: 28px;
+  margin-bottom: 0;
 }
 .market-rail__head {
   display: flex; align-items: flex-end; justify-content: space-between;
@@ -5806,9 +5809,14 @@ button.fr-chip:hover { filter: brightness(.96); }
   }
 }
 
-/* The `.home-stack` flex/order block that pushed the quick-access grid after
-   the rail on phones is gone: DOM order is now weather → shelf → quick access
-   → member cards at every width, so no reordering is needed. */
+/* The home page owns the vertical rhythm: every top-level module is separated
+   by one token, and the cards themselves carry no bottom margin. */
+.home-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-module);
+}
+.home-weather { display: flex; flex-direction: column; }
 
 /* ═══════════════════════════════════════════════════════════
    Travel planner (phone-first fixes)

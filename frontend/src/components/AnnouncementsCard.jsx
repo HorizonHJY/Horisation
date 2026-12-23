@@ -7,7 +7,7 @@ export default function AnnouncementsCard() {
   const { t, lang, fmt } = useI18n()
   const { rows } = useAnnouncements()
   if (!rows.length) return null
-  return <section className="card mb-4 announcements-card" data-testid="announcements-card">
+  return <section className="card announcements-card" data-testid="announcements-card">
     <div className="card-header"><h5 className="mb-0">{t('announcements.heading')}</h5></div>
     <div className="card-body">
       {rows.map(row => <details key={row.id} className="ann-details">
