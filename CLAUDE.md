@@ -20,7 +20,7 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 ```
 
 - Flask is **API-only**. All routes are under `/api/*`.
-- React 18 + Vite handles all UI. Built to `frontend/dist/`.
+- React 18 + Vite handles all UI. Built to `frontend/dist/`. `build.target` in `vite.config.js` pins the browser floor at Safari 14; keep it when upgrading Vite.
 - Flask serves `frontend/dist/index.html` as a catch-all for non-API routes.
 
 ------
