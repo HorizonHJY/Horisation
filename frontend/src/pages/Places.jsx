@@ -4,6 +4,7 @@ import { api } from '../api'
 import { useAuth } from '../App'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import Modal, { ConfirmDialog } from '../components/Modal'
+import ImageCropModal from '../components/ImageCropModal'
 import { Toast, useToast } from '../components/ModuleShell'
 import { groupPlaces } from '../lib/placeGroups'
 import './Places.css'
@@ -79,6 +80,7 @@ function PlaceForm({ initial, categories, cuisines, busy, onSubmit, onCancel }) 
   const [coverFile, setCoverFile] = useState(null)
   const [preview, setPreview] = useState(initial?.cover_url || '')
   const [removeCover, setRemoveCover] = useState(false)
+  const [cropSource, setCropSource] = useState(null)
   const [error, setError] = useState('')
   const fileRef = useRef(null)
   const errorRef = useRef(null)
@@ -94,11 +96,12 @@ function PlaceForm({ initial, categories, cuisines, busy, onSubmit, onCancel }) 
       setError(t('places.coverTooLarge')); e.target.value = ''; return
     }
     setError('')
-    setCoverFile(file)
-    setRemoveCover(false)
-    const reader = new FileReader()
-    reader.onload = () => setPreview(String(reader.result || ''))
-    reader.readAsDataURL(file)
+    e.target.value = ''   // same photo can be picked again to re-crop
+    setCropSource(file)
+  }
+  const onCropped = file => {
+    setCropSource(null); setCoverFile(file); setRemoveCover(false)
+    setPreview(prev => { if (prev.startsWith('blob:')) URL.revokeObjectURL(prev); return URL.createObjectURL(file) })
   }
   const clearCover = () => {
     setCoverFile(null); setPreview(''); setRemoveCover(true)
@@ -165,6 +168,7 @@ function PlaceForm({ initial, categories, cuisines, busy, onSubmit, onCancel }) 
       {preview && <div className="pl-cover-preview"><img src={preview} alt="" />
         <button type="button" className="btn btn-secondary" onClick={clearCover}>{t('places.removeCover')}</button>
       </div>}
+      {cropSource && <ImageCropModal file={cropSource} aspect={16 / 9} onCancel={() => setCropSource(null)} onConfirm={onCropped} />}
     </div>
     <div className="pl-checkbox"><input id="pl-published" name="published" type="checkbox" checked={form.published} onChange={set('published')} />
       <label htmlFor="pl-published">{t('places.field.published')}</label>

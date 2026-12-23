@@ -35,7 +35,9 @@ requires that exact role (an admin or a user named `horizon` is not sufficient).
   (duration is whole minutes); difficulty is `easy|moderate|hard` or null.
 - Sort order is a signed whole number (default 0); published defaults to 1.
 - Exactly one optional JPG/PNG cover, at most 5 MiB. Upload/replace/remove lives
-  inside the form. The shared `r2_manager.validate_image` / upload path is reused.
+  inside the form. Picking a file opens the shared 16:9 crop dialog
+  (`ImageCropModal`); the cropped JPEG is what gets uploaded, and the detail hero
+  shows that whole 16:9 picture (detail column 880px, no height cap). The shared `r2_manager.validate_image` / upload path is reused.
 - Save entry first, then cover. A failed cover update **keeps the saved entry**
   and shows a translated toast; edit to retry. Replacement saves the new R2 key
   in SQLite before deleting the old object; a DB failure deletes only the new

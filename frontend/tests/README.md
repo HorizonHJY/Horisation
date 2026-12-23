@@ -334,3 +334,20 @@ animation is the three-dot pulse, every dot stays inside the animation box
 across sampled frames, contrast ≥ 4.5, focus / role / aria-live / aria-busy
 unchanged. Reduced motion shows the static dots. 1440: card centred at
 (720, 450) with 24px padding all round.
+
+# Portrait frames and upload crop check
+
+```sh
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs \
+node tests/image-crop-check.mjs            # --only=en@390 narrows it
+```
+
+Starts its own Vite on 5196 (`TEST_URL` overrides), mocked API. 390/1440 ×
+en/zh: the Home shelf and Market card frames measure 4:5 and fill
+(`object-fit: cover`); a 600×900 three-band fixture
+(`tests/fixtures/portrait-bands.png`) goes through the crop dialog on Places
+(default keeps the middle band, a drag keeps the top, Escape keeps nothing),
+Groups (arrow keys keep the bottom) and the Profile avatar (square, ring
+overlay, the upload body is the cropped `.jpg`). `BOOTSTRAP_CSS=/path/to/
+bootstrap.min.css` serves a local copy when the CDN is unreachable; without
+Bootstrap the dialogs are not positioned and the check is meaningless.

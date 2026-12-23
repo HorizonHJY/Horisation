@@ -819,7 +819,9 @@ h1, h2, h3, h4, h5, h6,
   display: flex; justify-content: center; align-items: center;
   overflow: hidden;
   width: 100%;
-  aspect-ratio: 1 / 1;
+  /* 4:5, the shape of a phone photo: most listings are shot upright, and a
+     square or 4:3 frame cut their top and bottom off (2026-12-23). */
+  aspect-ratio: 4 / 5;
   /* Only ever visible behind the placeholder icon now that photos cover. */
   background-color: var(--bg-subtle);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
@@ -5750,7 +5752,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .market-rail__thumb {
   position: relative;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 4 / 5;
   background: var(--bg-subtle);
   overflow: hidden;
 }

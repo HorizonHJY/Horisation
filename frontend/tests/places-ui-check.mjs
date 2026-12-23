@@ -42,6 +42,12 @@ async function setup(context, { lang, role }) {
   let rows = structuredClone(initial)
   let coverFails = false
   const requests = []
+  // Offline machines: BOOTSTRAP_CSS serves a local copy in place of the CDN one.
+  if (process.env.BOOTSTRAP_CSS) {
+    const css = await fs.readFile(process.env.BOOTSTRAP_CSS, 'utf8')
+    await context.route(/^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)\//, r => r.fulfill({ status: 200, body: '' }))
+    await context.route('https://cdn.jsdelivr.net/npm/bootstrap@*/dist/css/bootstrap.min.css', r => r.fulfill({ status: 200, contentType: 'text/css', body: css }))
+  }
   const reply = (route, data, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) })
   await context.route('**/api/**', route => {
     const req = route.request(), url = new URL(req.url()), pathname = url.pathname, method = req.method()
@@ -209,6 +215,10 @@ async function run({ lang, width, role, theme }) {
       await page.locator('#pl-cover').setInputFiles({ name: 'wrong.gif', mimeType: 'image/gif', buffer: png })
       await page.getByText(T.coverWrongType, { exact: true }).waitFor()
       await page.locator('#pl-cover').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: png })
+      // Every cover goes through the shared 16:9 crop step before it is kept.
+      await page.locator('.crop-dialog .modal-footer .btn-primary').click()
+      await page.locator('.crop-dialog').waitFor({ state: 'detached' })
+      await page.locator('.pl-cover-preview img').waitFor()
       mocks.setCoverFails(true)
     }
     await page.locator('.pl-form button[type="submit"]').click()

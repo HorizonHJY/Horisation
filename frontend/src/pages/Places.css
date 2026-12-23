@@ -20,7 +20,10 @@
 .pl-card__subtitle, .pl-subtitle { color: var(--text-secondary); margin: 0; overflow-wrap: anywhere; }
 .pl-empty { text-align: center; color: var(--text-secondary); padding: 2.4rem 1rem; }
 .pl-detail { border: 1px solid var(--border-medium); border-radius: 14px; overflow: hidden; background: var(--bg-surface); }
-.pl-hero { width: 100%; max-height: 440px; }
+/* The hero is the whole 16:9 cover the author cropped: a narrower detail
+   column instead of a height cap that cut the picture a second time. */
+.pl-page:has(.pl-detail) { max-width: 880px; }
+.pl-hero { width: 100%; }
 .pl-detail__body { padding: 1.5rem; }
 .pl-detail__title { font-size: 1.8rem; font-weight: 700; margin-block: .85rem .5rem; overflow-wrap: anywhere; }
 .pl-badges, .pl-attributes { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }

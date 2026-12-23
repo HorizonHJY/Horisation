@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
+import ImageCropModal from '../components/ImageCropModal'
 import { useI18n } from '../i18n'
 import { validatePassword } from '../utils'
 import Cat from '../components/CatArt'
@@ -206,6 +207,8 @@ export default function Profile() {
   const [badgeOpen, setBadgeOpen] = useState(false)
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [avatarPreview, setAvatarPreview] = useState(null)
+  const [avatarFile, setAvatarFile] = useState(null)       // cropped, waiting for Upload
+  const [avatarCropSource, setAvatarCropSource] = useState(null)
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [savingPreset, setSavingPreset] = useState(null)   // preset id while saving
   const [msg, setMsg] = useState(null)
@@ -475,13 +478,24 @@ export default function Profile() {
   const onAvatarPick = (e) => {
     const file = e.target.files[0]
     if (!file) return
-    setAvatarPreview(URL.createObjectURL(file))
     setAvatarOpen(false)
+    setAvatarCropSource(file)
+    // Same photo can be picked again after a cancelled crop.
+    e.target.value = ''
+  }
+
+  const onAvatarCropped = (file) => {
+    setAvatarCropSource(null)
+    setAvatarFile(file)
+    setAvatarPreview(prev => {
+      if (prev) URL.revokeObjectURL(prev)
+      return URL.createObjectURL(file)
+    })
   }
 
   const uploadAvatar = async () => {
     if (uploadingAvatar) return
-    const file = fileRef.current?.files[0]
+    const file = avatarFile
     if (!file) return
     setUploadingAvatar(true)
     const fd = new FormData()
@@ -492,7 +506,7 @@ export default function Profile() {
       flash(t('profile.avatar.updated'))
       login({ ...user, avatar_url: d.avatar_url })
       setAvatarPreview(null)
-      fileRef.current.value = ''
+      setAvatarFile(null)
     } else {
       flash(d.error, 'danger')
     }
@@ -538,6 +552,10 @@ export default function Profile() {
       <div className='card p-4 mb-4'>
         <div className='d-flex align-items-center gap-3 flex-wrap'>
           <input ref={fileRef} type='file' accept='.jpg,.jpeg,.png' style={{ display: 'none' }} onChange={onAvatarPick} />
+          {avatarCropSource && (
+            <ImageCropModal file={avatarCropSource} aspect={1} round maxWidth={640}
+              onCancel={() => setAvatarCropSource(null)} onConfirm={onAvatarCropped} />
+          )}
           <div className='position-relative'>
             <button
               ref={avatarBtnRef}
@@ -708,7 +726,7 @@ export default function Profile() {
               <button className='btn btn-sm btn-primary' onClick={uploadAvatar} disabled={uploadingAvatar}>
                 {uploadingAvatar ? <span className='spinner-border spinner-border-sm' /> : t('profile.avatar.save')}
               </button>
-              <button className='btn btn-sm btn-outline-secondary' onClick={() => { setAvatarPreview(null); fileRef.current.value = '' }}>
+              <button className='btn btn-sm btn-outline-secondary' onClick={() => { setAvatarPreview(null); setAvatarFile(null) }}>
                 {t('common.cancel')}
               </button>
             </div>
