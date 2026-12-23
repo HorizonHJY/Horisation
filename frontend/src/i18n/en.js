@@ -1376,6 +1376,14 @@ const en = {
       "download": "Download All DB Files"
     }
   },
+  "crop": {
+    "title": "Crop photo",
+    "frameAria": "Crop area. Drag or use the arrow keys to move, plus and minus to zoom.",
+    "zoom": "Zoom",
+    "hint": "Drag to choose the part that shows.",
+    "confirm": "Use this crop",
+    "failed": "This image could not be opened. Choose another one."
+  },
   "common": {
     "anonymous": "Anonymous",
     "close": "Close",

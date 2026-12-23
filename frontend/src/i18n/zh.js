@@ -1370,6 +1370,14 @@ const zh = {
       "download": "下载全部数据库文件"
     }
   },
+  "crop": {
+    "title": "裁剪图片",
+    "frameAria": "裁剪区域。拖动或用方向键移动，用加号和减号缩放。",
+    "zoom": "缩放",
+    "hint": "拖动图片，选择要显示的部分。",
+    "confirm": "使用这个范围",
+    "failed": "这张图片打不开，请换一张。"
+  },
   "common": {
     "anonymous": "匿名",
     "close": "关闭",

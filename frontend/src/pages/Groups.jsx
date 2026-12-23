@@ -6,6 +6,7 @@ import { useI18n, usePageTitle } from '../i18n'
 import { parseTs } from '../i18n/fmt'
 import { isImeEnter } from '../lib/enterSubmit'
 import Modal, { ConfirmDialog } from '../components/Modal'
+import ImageCropModal from '../components/ImageCropModal'
 import { useLoading } from '../components/LoadingOverlay'
 import { useSocketEvent } from '../components/SocketProvider'
 import './Groups.css'
@@ -151,6 +152,7 @@ function GroupForm({ initial, categories = [], busy, submitLabel, savingLabel, o
   const [coverFile, setCoverFile] = useState(null)
   const [coverPreview, setCoverPreview] = useState(initial?.cover_url || '')
   const [removeExistingCover, setRemoveExistingCover] = useState(false)
+  const [cropSource, setCropSource] = useState(null)
   const [err, setErr] = useState('')
   const fileRef = useRef(null)
 
@@ -173,11 +175,21 @@ function GroupForm({ initial, categories = [], busy, submitLabel, savingLabel, o
       return
     }
     setErr('')
+    // Cleared so the same photo can be picked again to re-crop it; the
+    // preview below, not the input, shows what is chosen.
+    e.target.value = ''
+    setCropSource(file)
+  }
+
+  // The cover frame is 16:9 everywhere, so the person picks which part shows.
+  const onCropped = (file) => {
+    setCropSource(null)
     setCoverFile(file)
     setRemoveExistingCover(false)
-    const reader = new FileReader()
-    reader.onload = () => setCoverPreview(String(reader.result || ''))
-    reader.readAsDataURL(file)
+    setCoverPreview(prev => {
+      if (prev.startsWith('blob:')) URL.revokeObjectURL(prev)
+      return URL.createObjectURL(file)
+    })
   }
 
   const clearCover = () => {
@@ -273,6 +285,9 @@ function GroupForm({ initial, categories = [], busy, submitLabel, savingLabel, o
           </div>
         </div>
         <small className="gr-form__hint">{t('groups.form.coverHint', { mb: MAX_COVER_MB })}</small>
+        {cropSource && (
+          <ImageCropModal file={cropSource} aspect={16 / 9} onCancel={() => setCropSource(null)} onConfirm={onCropped} />
+        )}
       </div>
 
       <div className="gr-form__grid">

@@ -182,6 +182,7 @@ const LINTED_FILES = [
   'components/ModuleShell.jsx',
   'components/RepeatModal.jsx',
   'components/BirthdayPane.jsx',
+  'components/ImageCropModal.jsx',
   // PR-C: whole pages.
   'pages/MarketWanted.jsx',
   'pages/MarketMeetups.jsx',
