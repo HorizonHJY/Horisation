@@ -618,3 +618,11 @@ Skipping step 3 leaves `.git/index` missing — PyCharm then shows every file as
 ### Market price offers
 
 Listings default to fixed price (`negotiable=false`). POST `/api/market/listings/<id>/offers` accepts `{amount,message?}`; seller POST `/api/market/offers/<id>/respond` accepts `{action:"accept"|"decline"}`; buyer POST `/api/market/offers/<id>/withdraw` withdraws. GET `/api/market/offers/mine?role=buyer|seller|all` and seller-only GET `/api/market/listings/<id>/offers` return enriched rows. Acceptance reserves rather than sells; `agreed_price` is derived from the accepted offer without changing list price. Pending offers expire on read after 72 hours. Frontend and backend must release together: Friends understands `[sys:offer]` and `[sys:offer_update]`.
+
+## Horizon_agent workflow
+
+This project uses the shared workflow in `Horizon_agent`.
+- HQ: OpenClaw on Mac `/Users/horizon/Horizon_agent`; local Claude Code/Codex: the sibling `Horizon_agent` checkout; cloud sessions: add the `Horizon_agent` repo.
+- Read first: `README.md`, `WORKFLOW.md`, `agents/REGISTRY.md`, `constitution/`.
+- This project's acceptance record: `Horizon_agent/projects/horisation.md`.
+- General issues go back through the backflow rules in `WORKFLOW.md` and the issue template in `Horizon_agent/.github/ISSUE_TEMPLATE/`.
