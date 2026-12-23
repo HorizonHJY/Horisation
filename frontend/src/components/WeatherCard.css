@@ -333,6 +333,8 @@
 }
 .awc-section {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 @media (hover: hover) {
   .awc-card:hover {

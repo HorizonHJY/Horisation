@@ -27,18 +27,25 @@ export default function Home() {
     { icon: 'fa-moon',     color: '#8b5fbf', title: t('home.features.tarot.title'),        desc: t(`home.features.tarot.${descSuffix}`),        to: '/tarot'    },
   ]
 
-  // One DOM order at every width: the weather card, the shelf photos, quick
-  // access, then the member cards. The shelf stays high — it is what people
-  // come for — but the weather card keeps the first screen, and the quick
-  // access grid sits right under the shelf instead of two screens down, so no
-  // `order` reshuffle is needed on a phone. MarketRail keeps its own
-  // loading/empty handling and renders nothing when the shelf is empty.
+  // One DOM order at every width: greeting + weather, announcements and poll,
+  // the shelf, today's tarot card, then quick access. The weather card keeps
+  // the first screen; the shelf stays high, but the daily tarot card sits
+  // directly above quick access instead of being buried below it. No `order`
+  // reshuffle is needed on a phone. MarketRail keeps its own loading/empty
+  // handling and renders nothing when the shelf is empty.
   return (
     <div className="home-stack">
-      <h1 className="hero-title home-greeting">{t(greetingKey(chicagoHour()), { name: user?.display_name || t('home.friend') })}</h1>
-      <WeatherCard />
+      <div className="home-weather">
+        <h1 className="hero-title home-greeting">{t(greetingKey(chicagoHour()), { name: user?.display_name || t('home.friend') })}</h1>
+        <WeatherCard />
+      </div>
+
+      <AnnouncementsCard />
+      {user && <PollCard />}
 
       <MarketRail />
+
+      {user && <DailyCard />}
 
       <div className="home-quick">
       <h5 style={{
@@ -96,12 +103,6 @@ export default function Home() {
         ))}
       </div>
       </div>
-
-      <AnnouncementsCard />
-
-      {user && <DailyCard />}
-
-      {user && <PollCard />}
     </div>
   )
 }

@@ -33,9 +33,11 @@ const RAIL = { ok: true, items: [
   { id: 12, title: 'Oak chair',  price: 45, slot: 'fresh',  images: img('Chair'), seller_display: 'Mia',  seller_username: 'mia' },
   { id: 13, title: 'Bookshelf',  price: 60, slot: 'rotate', images: img('Shelf'), seller_display: 'Sam',  seller_username: 'sam' },
 ] }
-const DAILY = { ok: true, has_card: false }
-// A real member card below the quick access grid, so the "… → member cards"
-// half of the order assertion is not vacuous.
+const DAILY = { ok: true, daily: {
+  day: '2026-12-22', card: { id: 1, name: 'The Sun', name_zh: '太阳', img: '', arcana: 'major' },
+  upright: true, text: 'today', source: 'fallback', revealed: false,
+} }
+// A poll and daily card make the new module order non-vacuous.
 const POLL = { ok: true, poll: {
   id: 7, question: 'Which night suits a potluck?', remaining_seconds: 86_400,
   total_votes: 0, my_vote: null, counts_visible: false,
@@ -45,6 +47,8 @@ const POLL = { ok: true, poll: {
 async function mock(context) {
   const json = (body) => (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   await context.route('**/api/**', json({ ok: true }))
+  await context.route('**/api/tarot/daily/followups', json({ ok: true, day: '2026-12-22', followups: [], quota: { used: 0, limit: 3, remaining: 3 } }))
+  await context.route('**/api/tarot/daily/reveal', json({ ok: true }))
   await context.route('**/api/tarot/daily/**', json({ ok: true, items: [] }))
   await context.route('**/api/tarot/daily*', json(DAILY))
   await context.route('**/api/market/rail*', json(RAIL))
@@ -82,22 +86,24 @@ for (const lang of ['zh', 'en']) {
     }, lang)
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
     await page.waitForSelector('.home-stack > .market-rail .market-rail__card', { timeout: 10_000 })
-    await page.waitForSelector('.home-stack > .awc-section .awc-card', { timeout: 10_000 })
+    await page.waitForSelector('.home-stack > .home-weather .awc-section .awc-card', { timeout: 10_000 })
     await page.waitForSelector('.home-stack > .home-quick h5', { timeout: 10_000 })
+    await page.waitForSelector('.home-stack > .poll-card', { timeout: 10_000 })
+    await page.waitForSelector('.home-stack > .card .tarot-flip', { timeout: 10_000 })
     await page.waitForTimeout(500)
 
     const m = await page.evaluate(() => {
       const top = (el) => Math.round(el.getBoundingClientRect().top + window.scrollY)
       const bottom = (el) => Math.round(el.getBoundingClientRect().bottom + window.scrollY)
       const stack = document.querySelector('.home-stack')
-      const hero = stack.querySelector('.awc-section')
+      const hero = stack.querySelector('.home-weather')
       const rail = stack.querySelector('.market-rail')
       const quick = stack.querySelector('.home-quick')
+      const poll = stack.querySelector('.poll-card')
+      const dailyCard = stack.querySelector('.tarot-flip')?.closest('.card')
       const quickHead = quick.querySelector('h5')
       const quickGrid = quick.querySelector('.row')
-      // Whatever renders straight after the quick access cards (announcements,
-      // daily, poll) must start below them.
-      const below = quick.nextElementSibling
+      const rowGap = parseFloat(getComputedStyle(stack).rowGap) || 0
       const track = rail.querySelector('.market-rail__track')
       const cards = [...track.querySelectorAll('.market-rail__card')]
       const ts = getComputedStyle(track)
@@ -113,14 +119,21 @@ for (const lang of ['zh', 'en']) {
       }
       return {
         heroBottom: bottom(hero),
+        pollTop: top(poll), pollBottom: bottom(poll),
         railTop: top(rail), railBottom: bottom(rail),
+        dailyTop: dailyCard ? top(dailyCard) : null,
+        dailyBottom: dailyCard ? bottom(dailyCard) : null,
         quickTop: top(quickHead), quickBottom: bottom(quickGrid),
+        lastChildClass: stack.lastElementChild?.className || '',
+        rowGap,
+        gapAfterHero: poll ? top(poll) - bottom(hero) : null,
+        gapAfterPoll: poll && rail ? top(rail) - bottom(poll) : null,
+        gapAfterRail: rail && dailyCard ? top(dailyCard) - bottom(rail) : null,
+        gapAfterDaily: dailyCard ? top(quick) - bottom(dailyCard) : null,
         quickCards: quickGrid.querySelectorAll('.card').length,
         quickIcons: quickGrid.querySelectorAll('.rounded-circle i.fas').length,
         quickDescs: [...quickGrid.querySelectorAll('.card-body p')]
           .filter(p => (p.textContent || '').trim().length > 0).length,
-        belowTop: below ? top(below) : null,
-        belowClass: below ? below.className : null,
         railTitleTag: rail.querySelector('.market-rail__title')?.tagName || null,
         hasRailSub: !!rail.querySelector('.market-rail__sub'),
         hasIllus: !!document.querySelector('.awc-card'),
@@ -149,13 +162,25 @@ for (const lang of ['zh', 'en']) {
     check(m.docScrollW <= m.docClientW, `page overflow ${m.docScrollW} > ${m.docClientW}`)
     check(m.bodyScrollW <= m.docClientW, `body overflow ${m.bodyScrollW} > ${m.docClientW}`)
     check(m.priceVisible && m.sellerVisible, 'price/seller not visible on first card')
-    // Shared at both widths: weather card → shelf → quick access cards →
-    // member cards, with the weather card and the cards both present.
-    check(m.heroBottom <= m.railTop, `weather card bottom (${m.heroBottom}) not above rail (${m.railTop})`)
-    check(m.railBottom <= m.quickTop, `rail bottom (${m.railBottom}) not above quick access heading (${m.quickTop})`)
-    check(m.belowTop !== null, 'no member card rendered after the quick access grid')
-    check(m.belowTop === null || m.quickBottom <= m.belowTop,
-      `quick access bottom (${m.quickBottom}) not above ${m.belowClass} (${m.belowTop})`)
+    // Shared at both widths: greeting + weather → poll → shelf → daily tarot
+    // → quick access, with one module gap between each block.
+    check(m.heroBottom <= m.pollTop, `weather block bottom (${m.heroBottom}) not above poll (${m.pollTop})`)
+    check(m.pollBottom <= m.railTop, `poll bottom (${m.pollBottom}) not above rail (${m.railTop})`)
+    check(m.dailyTop !== null, 'daily tarot card not rendered')
+    check(m.dailyBottom === null || m.railBottom <= m.dailyTop,
+      `rail bottom (${m.railBottom}) not above daily card (${m.dailyTop})`)
+    check(m.dailyBottom === null || m.dailyBottom <= m.quickTop,
+      `daily card bottom (${m.dailyBottom}) not above quick access heading (${m.quickTop})`)
+    check(/\bhome-quick\b/.test(m.lastChildClass), `quick access is not the last module (${m.lastChildClass})`)
+    check(m.rowGap === 28, `module gap token is ${m.rowGap}px, expected 28px`)
+    check(m.gapAfterHero === null || Math.abs(m.gapAfterHero - m.rowGap) <= 1,
+      `weather→poll gap ${m.gapAfterHero}px != module gap ${m.rowGap}px`)
+    check(m.gapAfterPoll === null || Math.abs(m.gapAfterPoll - m.rowGap) <= 1,
+      `poll→rail gap ${m.gapAfterPoll}px != module gap ${m.rowGap}px`)
+    check(m.gapAfterRail === null || Math.abs(m.gapAfterRail - m.rowGap) <= 1,
+      `rail→daily gap ${m.gapAfterRail}px != module gap ${m.rowGap}px`)
+    check(m.gapAfterDaily === null || Math.abs(m.gapAfterDaily - m.rowGap) <= 1,
+      `daily→quick gap ${m.gapAfterDaily}px != module gap ${m.rowGap}px`)
     check(m.quickCards === 3, `expected 3 quick access cards, found ${m.quickCards}`)
     check(m.quickIcons === 3, `expected 3 coloured round icons, found ${m.quickIcons}`)
     check(m.quickDescs === 3, `expected 3 card descriptions, found ${m.quickDescs}`)

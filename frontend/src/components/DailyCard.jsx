@@ -171,7 +171,7 @@ export default function DailyCard() {
 
   return (
     <div
-      className="card mb-4"
+      className="card"
       style={{
         background: 'var(--bg-surface)',
         border: '1px solid var(--border-soft)',
@@ -487,7 +487,7 @@ function DailyCardSkeleton() {
   }
   return (
     <div
-      className="card mb-4"
+      className="card"
       style={{
         background: 'var(--bg-surface)',
         border: '1px solid var(--border-soft)',
