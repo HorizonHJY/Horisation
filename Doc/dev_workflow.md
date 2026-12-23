@@ -161,10 +161,7 @@ measurements yourself, and don't take its word for build status.
 收到需求，先回「收到 + 我要做什么 + 需要点时间」，再开工。不要静默半小时。
 
 ## 2. 先复用，再新写
-动手前找站内已有实现：组件、工具函数、接口、样式 token。
-- 能复用就复用，不新写第二套。
-- 新功能优先做成可复用的一层。
-- 被替代的旧代码从工程删掉；要留的移进 `_archive/`，README 记一行。
+通用规则见 `Horizon_agent/rules/common/general-development.md`（复用已有、优先可复用层、先归档再删）；项目里不再另抄一份。
 
 ## 3. 模型分工
 统一见 `Horizon_agent/agents/REGISTRY.md` §1（配置）与 §3（路由）；模型 id 和角色分工不要在这里另写一份。
@@ -231,13 +228,5 @@ Actions 绿了不等于用户能看到。
 - 必做：动数据库、权限、认证、支付/金额、分享链接、删除逻辑
 - 可跳过：纯文案、纯样式微调、单行常量
 
-## 10. 所有代码提交前必须过 Sonnet review
-
-从 2026-12-06 起，这是硬门槛，不再是「建议」。
-
-- 不管代码是 Codex、Sonnet、DeepSeek 还是主 agent 写的，commit + push 之前都要把这次 diff 发给一个隔离上下文的 Claude Sonnet 子代理。
-- 子代理只看 diff / 改动文件清单、这次要做什么、约束；不允许改代码。
-- 输出 P1 / P2，P1 必须修完再发布；P2 记进 log 或 todo。
-- 纯文档、纯错别字可以跳过，但要在汇报里说明跳过了。
-- Sonnet 不可用（额度/认证）时停手并说明，不许静默发布。
-- 汇报里必须写：reviewer 是谁、结论是什么、P1 修了什么。
+## 10. Code review
+审查规则见 `Horizon_agent/WORKFLOW.md` ④ 测试组：审查者不能和作者是同一模型；项目里不再另写一份。
