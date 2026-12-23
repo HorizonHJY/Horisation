@@ -343,6 +343,14 @@
 
 ### Latest Summary
 
+#### 2026-12-23 — 依赖升级：vite 8 + plugin-react 6（未发布）
+
+- **原因**：Dependabot 的 PR #28、#30 把 vite 5 升到 8，但 `@vitejs/plugin-react` 停在 4.7.0（最高支持 vite 7），`npm ci` 报 ERESOLVE，合并后部署会失败。两个 PR 的 CI 都不构建前端，所以看不出来。
+- **改动**：`vite ^8.4.4`、`@vitejs/plugin-react ^6.4.0`、`react-router-dom ^6.30.6`，lock 文件里的间接依赖一并更新。`vite.config.js` 的 `build.target` 固定为 vite 5 的默认值（Safari 14 起），否则 vite 8 默认要求 iOS／Safari 16.4。`index.css` 一处把 `backdrop-filter` 移到 `-webkit-` 前缀之后：新的 CSS 压缩器会丢掉写在前面的无前缀属性。
+- **漏洞**：`npm audit` 从 16 个降到 2 个（react-router、react-router-dom，要升到 v7，另行处理）。
+- **验证**：`npm ci` 通过；`npm test` 178 项通过，i18n shadow clean；`npm run build` 通过；产物 JS 可按 ES2020 语法解析。构建产物 route smoke 74/76，未通过的 2 项是仅开发环境存在的 `/dev/weather-preview`，升级前的 main 结果相同；interaction smoke 8/8、platform smoke 4/4（开发服务器）。
+- **边界**：未在旧款 iPhone 真机上测试；未做独立评审；未 bump `release.json`，未部署。
+
 #### 2026-12-23 — 竖版图片：4:5 铺满 + 上传裁剪（本地／未发布）
 
 - **原因**：上传的原图没有被裁；集市卡片是 1:1、首页今日摊位是 4:3，都用 `object-fit: cover`，手机竖拍的图上下被切掉。群组封面、好去处封面（16:9）和头像（1:1）同理，用户无法选择保留哪一部分。

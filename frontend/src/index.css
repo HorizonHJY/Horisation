@@ -1277,8 +1277,8 @@ h1, h2, h3, h4, h5, h6,
   font-size: 0.78rem;
   line-height: 1;
   cursor: pointer;
-  backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);  /* last, or the CSS minifier drops it */
   z-index: 2;
 }
 .market-detail__save-photo:hover,

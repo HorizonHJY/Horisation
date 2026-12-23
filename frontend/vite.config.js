@@ -25,5 +25,8 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    // Vite 5's default floor, pinned: Vite 8's own default needs iOS / Safari
+    // 16.4, which would shut out older iPhones. Applies to JS and CSS.
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
   }
 })
