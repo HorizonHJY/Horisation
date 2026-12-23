@@ -167,12 +167,7 @@ measurements yourself, and don't take its word for build status.
 - 被替代的旧代码从工程删掉；要留的移进 `_archive/`，README 记一行。
 
 ## 3. 模型分工
-- 日常对话与判断：DeepSeek。
-- 写代码 / 复杂重构 / 难 bug：优先 `anthropic/claude-fable-5-1`。
-- fable 额度用完：换 Opus；再不行用 DeepSeek 直接做完。
-- 不重试已撞限的模型；不在同一轮里假装切换成功。
-- 汇报必须说清这一轮是谁写的（fable / Opus / DeepSeek），不冒充。
-- GPT 订阅通过 Codex CLI 的路线尚未接通；接通后同样遵守「撞限就降级」。
+统一见 `Horizon_agent/agents/REGISTRY.md` §1（配置）与 §3（路由）；模型 id 和角色分工不要在这里另写一份。
 
 ## 4. 动手的约定
 - 后端 Flask + SQLAlchemy；加字段用启动时 `ALTER TABLE`，旧库只增不改。

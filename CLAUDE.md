@@ -151,12 +151,8 @@ cd frontend && npm run dev   # Vite on :5173 (proxies /api to :5000)
 
 Horizon 对代码的硬要求，每次动手前先过一遍：
 
-1. **不重复造轮子**：先搜现有实现（`frontend/src/components`、`lib`、`index.css` 的 `.xxx-*`、后端 Service/Controller），有就复用。
-2. **优先做可复用的一层**：组件/工具/服务，而不是为单个页面写死。
-3. **被替代的代码要删**，不留在工程里并行存在。
-4. **删之前归档**：移到根目录 `_archive/`，不进构建、不打包；`_archive/README.md` 记「替代者 + 日期」。
-5. 交付说明里写清：复用了什么、删了什么、归档了什么。
-6. **前端 i18n**：每个新的或改动的用户可见页面/组件，所有 UI 文本都走 `t()` + `frontend/src/i18n/en.js` 与 `zh.js`；在 390 和 1440 下切换中英文都不重载；迫降 `scripts/i18n-budget.json` 里的条目、永远不加。验收清单：`Doc/frontend-i18n-requirements.md`。
+1. **通用开发规则**：不重复造轮子、优先生成可复用的一层、先归档再删、交付说明写清复用/删除/归档 —— 统一见 `Horizon_agent/rules/common/general-development.md`；这里不重复。
+2. **前端 i18n**：每个新的或改动的用户可见页面/组件，所有 UI 文本都走 `t()` + `frontend/src/i18n/en.js` 与 `zh.js`；在 390 和 1440 下切换中英文都不重载；迫降 `scripts/i18n-budget.json` 里的条目、永远不加。验收清单：`Doc/frontend-i18n-requirements.md`。
 
 ### Local production test
 ```bash
