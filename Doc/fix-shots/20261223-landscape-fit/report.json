@@ -1,0 +1,42 @@
+[
+  {
+    "name": "en@390",
+    "rail": "0.800",
+    "card": "0.800",
+    "place": "600×338",
+    "group": "600×338",
+    "avatar": "600×600",
+    "errors": 0,
+    "verdict": "PASS"
+  },
+  {
+    "name": "en@1440",
+    "rail": "0.800",
+    "card": "0.800",
+    "place": "600×338",
+    "group": "600×338",
+    "avatar": "600×600",
+    "errors": 0,
+    "verdict": "PASS"
+  },
+  {
+    "name": "zh@390",
+    "rail": "0.800",
+    "card": "0.800",
+    "place": "600×338",
+    "group": "600×338",
+    "avatar": "600×600",
+    "errors": 0,
+    "verdict": "PASS"
+  },
+  {
+    "name": "zh@1440",
+    "rail": "0.800",
+    "card": "0.800",
+    "place": "600×338",
+    "group": "600×338",
+    "avatar": "600×600",
+    "errors": 0,
+    "verdict": "PASS"
+  }
+]

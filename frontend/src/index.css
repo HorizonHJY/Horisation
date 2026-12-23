@@ -836,6 +836,34 @@ h1, h2, h3, h4, h5, h6,
   width: 100%; height: 100%; object-fit: cover;
   transition: transform 0.35s ease-out;
 }
+/* ── FramedPhoto: a photo far from the frame's 4:5 shape ──────────────────
+   A landscape shot (or a very long screenshot) is shown whole over a blurred,
+   enlarged copy of itself instead of losing its sides. The copy is positioned,
+   so the photo is too, to stay above it; the sold / paused wash (z-index 1)
+   and stamp (2) still sit over both. */
+.market-card__img img.framed-photo__bg,
+.market-rail__thumb img.framed-photo__bg {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; object-fit: cover;
+  filter: blur(18px) brightness(.92);
+  /* !important: the hover zoom and the sold / paused `transform: none` rules
+     target every img in the frame and must not undo the enlargement. */
+  transform: scale(1.2) !important;
+  transition: none;
+  pointer-events: none;
+}
+.market-card__img img.framed-photo--fit,
+.market-rail__thumb img.framed-photo--fit {
+  position: relative;
+  object-fit: contain;
+}
+/* The sold / paused filters are written for "any img in the frame"; restate
+   them for the copy so its blur holds, and keep the whole photo opaque so the
+   copy does not ghost through it (the ::after wash already dims both). */
+.market-card__img--sold img.framed-photo__bg { filter: blur(18px) grayscale(1); }
+.market-card__img--paused img.framed-photo__bg { filter: blur(18px) grayscale(.7); }
+.market-card__img--sold img.framed-photo--fit,
+.market-card__img--paused img.framed-photo--fit { opacity: 1; }
 .market-card__img-loading {
   display: flex; align-items: center; justify-content: center;
   position: absolute; inset: 0; font-size: 1.4rem; color: var(--text-muted);

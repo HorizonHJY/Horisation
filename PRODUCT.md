@@ -253,3 +253,5 @@ until archived; expiry is a read-time filter. No Web Push in MVP.
 Confirmed 2026-12-22: The greeting sits above the animated weather card. Of 17 scenes, haze appears only in the development preview at /dev/weather-preview. Clear and partly cloudy have night variants. Wind of at least 40 km/h or gusts of at least 60 km/h replace clear, partly cloudy or overcast scenes only. WMO 95 shows a thunderstorm and 96/99 show hail. One card button controls all temperatures including the 30-day chart. First visits use Celsius and the choice persists under archbay.weather.tempUnit.
 
 Confirmed 2026-12-23: **Listing photos sit in 4:5 frames, filled** (Market cards and the home shelf), because most members shoot upright on a phone. **Avatar, group cover and place cover are cropped by the member at upload** (1:1 and 16:9) instead of being cut by the frame.
+
+Confirmed 2026-12-23: in the 4:5 listing frames, **a photo far from the frame's shape is shown whole over a blurred copy of itself** instead of being cut (landscape shots, very long screenshots); photos near 4:5 still fill. Decided from the picture's size in the browser; uploads are unchanged.
