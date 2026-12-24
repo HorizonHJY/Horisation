@@ -333,6 +333,33 @@ h1, h2, h3, h4, h5, h6,
 }
 .page-content { padding: 32px 36px; }
 
+/* ═══ Page shell ════════════════════════════════════════════
+   One frame for every page (components/PageShell.jsx). The shell is as wide
+   as the content area; `.page-content` supplies the side margins, so no page
+   adds its own and no page caps its own width. The head is a title at the
+   left edge and the page's actions at the right. `--narrow` holds everything
+   under the head to a reading width and centres it; the head stays put. */
+:root { --page-shell-top: 24px; --page-shell-bottom: 24px; --page-body-max: 760px; }
+.page-shell { width: 100%; max-width: none; margin: 0; padding: var(--page-shell-top) 0 var(--page-shell-bottom); }
+.page-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  flex-wrap: wrap; gap: 8px 16px;
+  margin: 0 0 20px;
+}
+.page-head__text { min-width: 0; }
+/* The title line is 48px tall whatever sits beside or under it (a 48px
+   button, a small one, a subtitle), so every page's title is on one line. */
+.page-head .page-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0 .4em; min-height: 48px; margin: 0; }
+.page-head__actions { min-height: 48px; }
+.page-head__icon { color: var(--accent); font-size: .68em; align-self: center; }
+.page-head__sub { margin: 0; color: var(--text-secondary); font-size: .95rem; }
+.page-head__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.page-head__count { font-family: var(--font-body, inherit); font-size: .75rem; letter-spacing: 0; align-self: center; }
+.page-shell--narrow > :not(.page-head):not(.position-fixed):not(.app-toast) {
+  max-width: var(--page-body-max);
+  margin-inline: auto;
+}
+
 /* ═══ Desktop sidebar: open or closed, on a button ═══════════
    Closed is the default and closed means gone — no rail, no hover zone,
    nothing but the menu button at the top-left of the page. Open docks the
@@ -2941,22 +2968,21 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
    scrolls on desktop. */
 /* Wide enough to use a big monitor; the bubbles' own max-width keeps a line
    readable, so the pane can grow without the text sprawling. */
-.fr-page { padding: 1rem 1.25rem 1.5rem; max-width: 1400px; }
-.fr-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-.fr-head > i { color: var(--accent); font-size: 1.2rem; }
-.fr-title { font-family: var(--font-display); font-size: 1.6rem; margin: 0; color: var(--text-primary); }
+/* Friends sits in the shared page shell; the head is the shared one, a
+   little tighter because the two panes below fill the rest of the window. */
+.fr-page .page-head { margin-bottom: 14px; }
 .fr-sub { color: var(--text-muted); font-size: .78rem; }
 
 .fr-shell {
   display: grid; grid-template-columns: 340px minmax(0, 1fr);
   background: var(--bg-surface); border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg); box-shadow: var(--shadow-md);
-  height: calc(100vh - var(--topbar-h) - 6.5rem); min-height: 480px; overflow: hidden;
+  height: calc(100vh - var(--topbar-h) - 9.5rem); min-height: 480px; overflow: hidden;
 }
 /* dvh follows the browser chrome as it shows and hides; 100vh on a phone is
    the tallest the viewport ever gets, so the composer sat under the toolbar. */
 @supports (height: 1dvh) {
-  .fr-shell { height: calc(100dvh - var(--topbar-h) - 6.5rem); }
+  .fr-shell { height: calc(100dvh - var(--topbar-h) - 9.5rem); }
 }
 /* Desktop is the roomiest surface, so the list gets a little more of it — a
    wider rail means longer names and a fuller preview line fit without work. */
@@ -3236,7 +3262,7 @@ button.fr-chip:hover { filter: brightness(.96); }
    one pane at a time and reveal the chat with the same .is-chat state the
    phone uses. */
 @media (max-width: 1023.98px) {
-  .fr-page { padding: .75rem .75rem 1rem; }
+  .fr-page { padding-bottom: 1rem; }
   .fr-shell { display: block; height: auto; min-height: 0; border: 0; box-shadow: none; background: transparent; border-radius: 0; }
   .fr-rail { border-right: 0; background: var(--bg-surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg); }
   .fr-pane { display: none; }
@@ -3247,7 +3273,7 @@ button.fr-chip:hover { filter: brightness(.96); }
      top edge needs a line, the other three sit on the viewport edge. */
   .page-content:has(.fr-page.is-chat) { padding: 0; }
   .fr-page.is-chat { padding: 0; max-width: none; }
-  .fr-page.is-chat .fr-head { display: none; }
+  .fr-page.is-chat .page-head { display: none; }
   /* An open chat is fixed to the screen under the topbar, and the document
      behind it cannot scroll. Every earlier in-flow version (1.0.23-1.0.39)
      left a page that iOS could pan or keep scrolled: the chat header slid
@@ -3548,10 +3574,13 @@ button.fr-chip:hover { filter: brightness(.96); }
     repeating-linear-gradient(-7deg, rgba(120, 90, 50, .03) 0 1px, transparent 1px 9px);
 }
 @media (max-width: 767.98px) {
-  .bazi { margin: -22px -18px; padding: 28px 16px 56px; }
+  .bazi { margin: -22px -18px; padding: 28px 18px 56px; }
 }
 .bazi ::selection { background: var(--bz-cinnabar); color: #fff; }
-.bazi__inner { position: relative; z-index: 1; max-width: 920px; margin: 0 auto; }
+/* The head and the tabs run the width of the paper; what a tab shows (a form,
+   a chart, a long reading) is held to a reading width and centred. */
+.bazi__inner { position: relative; z-index: 1; }
+.bazi__inner > :not(.bazi__head):not(.bz-tabs) { max-width: 1080px; margin-inline: auto; }
 
 .bz-el--wood { color: var(--bz-wood); }   .bz-bg--wood { background: var(--bz-wood); }
 .bz-el--fire { color: var(--bz-fire); }   .bz-bg--fire { background: var(--bz-fire); }
@@ -4372,11 +4401,9 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 
 /* ── MBTI ────────────────────────────────────────────────────────── */
-.mbti-page { padding: 24px 16px; }
 .mbti-page__inner { max-width: 760px; margin: 0 auto; }
 .mbti-h { font-family: var(--font-display, Georgia, serif); font-weight: 600; margin: 0 0 10px; }
-.mbti-h--title { font-size: 1.8rem; color: var(--text-primary, #111); margin-bottom: 20px; }
-.mbti-h__sub { margin-left: 10px; font-size: .85rem; color: var(--text-muted, #94a3b8);
+.mbti-h__sub { font-family: var(--font-display, Georgia, serif); font-size: .85rem; color: var(--text-muted, #94a3b8);
                letter-spacing: .15em; font-weight: 400; }
 .mbti-sub   { font-size: .9rem; font-weight: 600; color: var(--text-primary, #111); margin: 16px 0 6px; }
 
@@ -5064,11 +5091,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 
 /* ───────── Sublets 转租 ───────── */
-.sl-page { max-width: 1120px; }
-.sl-title { font-family: var(--font-display, inherit); font-weight: 700; }
-.sl-title small { font-size: .55em; margin-left: .35rem; }
-.sl-sub   { margin: 0; }
-.sl-header { display: flex; flex-direction: column; gap: .25rem; }
 
 .sl-grid {
   display: grid;
@@ -5464,11 +5486,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 
 /* ── FX (换汇) ─────────────────────────────────────────────────── */
-.fx-page    { max-width: 1120px; }
-.fx-title   { font-family: var(--font-display, inherit); font-weight: 700; }
-.fx-title small { font-size: .55em; margin-left: .35rem; }
-.fx-sub     { margin: 0; }
-.fx-header  { display: flex; flex-direction: column; gap: .25rem; }
 
 .fx-card {
   background: var(--bg-surface);
@@ -6107,7 +6124,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* ── 电子猫 (the cat: /pet, the profile card, the visitor's pat) ─────────────
    Cream, ink, powder blue and the serif. The stage is a cream disc; the
    chores are three big buttons that go quiet once done for the day. */
-.pet-page { max-width: 760px; margin: 0 auto; }
 .pet-h {
   font-family: var(--font-display); font-weight: 700; font-size: 1.5rem;
   margin: 0 0 4px; color: var(--text-primary);
@@ -6524,25 +6540,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 
 /* ── Truth or Dare ──────────────────────────────────────────────────────── */
-.tod-page {
-  max-width: 920px;
-  margin: 0 auto;
-  padding: 28px 20px 72px;
-}
-.tod-head { text-align: center; }
-.tod-kicker {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11px;
-  letter-spacing: .32em;
-  color: var(--text-muted);
-}
-.tod-title {
-  font-family: var(--font-display, 'Playfair Display', Georgia, serif);
-  font-size: clamp(30px, 7vw, 44px);
-  color: var(--text-primary);
-  margin: 10px 0 8px;
-  letter-spacing: .02em;
-}
+.tod-page { --page-body-max: 920px; padding-bottom: 72px; }
 .tod-sub {
   color: var(--text-secondary);
   font-size: 14px;
@@ -6707,7 +6705,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 
 @media (max-width: 420px) {
-  .tod-page { padding: 20px 14px 64px; }
+  .tod-page { padding-bottom: 64px; }
   .tod-table { gap: 10px; }
   .tod-card__mark { font-size: 42px; }
   .tod-card__text { font-size: 14px; line-height: 1.7; }
@@ -6750,17 +6748,8 @@ button.fr-chip:hover { filter: brightness(.96); }
 .tp-rule { height: 1px; background: var(--border-soft); margin: 0 0 16px; }
 
 /* ── Who is the Undercover ─────────────────────────────────────────────── */
-.uc-page { max-width: 760px; margin: 0 auto; padding: 26px 20px 72px; }
-.uc-head { text-align: center; }
-.uc-kicker {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11px; letter-spacing: .3em; color: var(--text-muted);
-}
-.uc-title {
-  font-family: var(--font-display, 'Playfair Display', Georgia, serif);
-  font-size: clamp(28px, 6.5vw, 40px); color: var(--text-primary);
-  margin: 8px 0 4px;
-}
+.uc-page { --page-body-max: 760px; padding-bottom: 72px; }
+.uc-code { text-align: center; }
 .uc-back {
   border: 0; background: transparent; padding: 4px 0;
   color: var(--text-secondary); font-size: 13px; cursor: pointer;
@@ -6851,7 +6840,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-size: 13px; padding: 10px 16px; border-radius: 999px; z-index: 60;
 }
 @media (max-width: 520px) {
-  .uc-page { padding: 20px 14px 64px; }
+  .uc-page { padding-bottom: 64px; }
   .uc-lobby { grid-template-columns: 1fr; }
 }
 

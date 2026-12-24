@@ -1,4 +1,7 @@
-.farm-page { max-width: 1200px; margin: 0 auto; padding: 28px 24px 48px; }
+.farm-page { padding: 28px 0 48px; }
+/* The page fills the shared content area; the scene's sky and ground run the
+   full width, the plots keep the size they had in the old 1200px column. */
+.farm-field { max-width: 1110px; margin-inline: auto; }
 .farm-ui { color: var(--text-primary); }
 /* Exclusions must not raise specificity above the segmented-tab styles. */
 .farm-ui button:where(:not(.btn, .btn-close)) { background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-medium); border-radius: 10px; padding: 9px 14px; min-height: 44px; font: inherit; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
@@ -40,7 +43,7 @@
 .farm-quantity input { width: 80px; padding: 8px; border: 1px solid var(--border-medium); border-radius: 8px; background: var(--bg-surface); color: var(--text-primary); }
 @media (min-width: 1024px) { .farm-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (max-width: 575px) {
-  .farm-page { padding: 20px 12px 32px; }
+  .farm-page { padding: 20px 0 32px; }
   .farm-header { align-items: flex-start; }
   .farm-wallet { max-width: 53%; gap: 5px 9px; font-size: .75rem; }
   .farm-tabs { gap: 0; }

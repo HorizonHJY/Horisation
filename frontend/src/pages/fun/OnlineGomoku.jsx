@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import PageShell, { PageHead } from '../../components/PageShell'
 import { useAuth } from '../../App'
 import { useSocket } from '../../components/SocketProvider'
 import { useI18n } from '../../i18n'
@@ -142,18 +143,17 @@ export default function OnlineGomoku() {
   // LOBBY
   // ══════════════════════════════════════════════════════════════════
   if (view === 'lobby') return (
-    <div className="container-fluid py-4" style={{ maxWidth: 700 }}>
+    <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '700px' }}>
       {Toast}
 
-      <div className="d-flex align-items-center justify-content-between mb-4">
-        <div className="d-flex align-items-center gap-2">
-          <i className="fas fa-chess-board fa-lg text-primary" />
-          <h4 className="mb-0 fw-bold">{t('games.gomoku.online.title')}</h4>
-        </div>
-        <button className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>
-          <i className="fas fa-plus me-1" />{t('games.gomoku.online.createRoom')}
-        </button>
-      </div>
+      <PageHead
+        title={t('games.gomoku.online.title')} icon="fas fa-chess-board"
+        actions={(
+          <button className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>
+            <i className="fas fa-plus me-1" />{t('games.gomoku.online.createRoom')}
+          </button>
+        )}
+      />
 
       {creating && (
         <div className="card p-3 mb-3 shadow-sm">

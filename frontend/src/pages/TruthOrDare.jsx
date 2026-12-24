@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import PageShell, { PageHead } from '../components/PageShell'
 import { api } from '../api'
 import HandLoader from '../components/HandLoader'
 import { useI18n } from '../i18n'
@@ -121,11 +122,8 @@ export default function TruthOrDare() {
 
   if (!level) {
     return (
-      <div className="tod-page">
-        <header className="tod-head">
-          <div className="tod-kicker">{t('games.truthOrDare.kicker')}</div>
-          <h1 className="tod-title">{t('games.truthOrDare.title')}</h1>
-        </header>
+      <div className="tod-page page-shell page-shell--narrow">
+        <PageHead title={t('games.truthOrDare.title')} />
         <div className="tod-levels">
           {LEVELS.map(key => (
             <button key={key} className="tod-level" onClick={() => chooseLevel(key)}>
@@ -140,14 +138,16 @@ export default function TruthOrDare() {
   if (loading) return <HandLoader fullPage />
 
   return (
-    <div className="tod-page">
-      <header className="tod-head">
-        <button className="tod-back" onClick={() => { setLevel(null); clearInterval(tickRef.current) }}>
-          {`← ${t('games.truthOrDare.changeLevel')}`}
-        </button>
-        <div className="tod-kicker">{t('games.truthOrDare.kicker')}</div>
-        <h1 className="tod-title">{t(`games.truthOrDare.level.${level}`)}</h1>
-      </header>
+    <div className="tod-page page-shell page-shell--narrow">
+      <PageHead
+        title={t('games.truthOrDare.title')}
+        sub={t(`games.truthOrDare.level.${level}`)}
+        actions={(
+          <button className="tod-back" onClick={() => { setLevel(null); clearInterval(tickRef.current) }}>
+            {`← ${t('games.truthOrDare.changeLevel')}`}
+          </button>
+        )}
+      />
 
       <div className="tod-table">
         {['truth', 'dare'].map(kind => {

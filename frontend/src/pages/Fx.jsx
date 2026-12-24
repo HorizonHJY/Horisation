@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import PageShell, { PageHead } from '../components/PageShell'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
@@ -636,11 +637,8 @@ export default function Fx() {
   const list = subTab === 'mine' ? myItems : items
 
   return (
-    <div className="fx-page container py-4">
-      <header className="fx-header mb-3">
-        <h2 className="fx-title">{t('fx.title')}</h2>
-        <p className="fx-sub text-muted">{t('fx.subtitle')}</p>
-      </header>
+    <div className="fx-page page-shell">
+      <PageHead title={t('fx.title')} sub={t('fx.subtitle')} />
 
       <RateCard rate={rate} history={history} loading={rateLoading} onRefresh={loadRate} />
 

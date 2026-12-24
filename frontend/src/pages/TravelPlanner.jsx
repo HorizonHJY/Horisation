@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import PageShell, { PageHead } from '../components/PageShell'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { roundCents } from '../lib/roundCents'
@@ -1389,12 +1390,9 @@ export default function TravelPlanner() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="container-fluid py-4" style={{ maxWidth: 960 }}>
+    <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '960px' }}>
       <Toast toast={toast} />
-      <div className="d-flex align-items-center mb-4">
-        <i className="fas fa-route fa-lg me-2 text-primary" />
-        <h4 className="mb-0 fw-bold">{t('nav.travel')}</h4>
-      </div>
+      <PageHead title={t('nav.travel')} icon="fas fa-route" />
       {view === 'home' && <PlanHome onOpenPlan={openPlan} openingId={openingId} showToast={showToast} />}
       {view === 'plan' && plan && (
         <PlanView plan={plan} onBack={() => { setView('home'); setPlan(null) }} showToast={showToast} />
