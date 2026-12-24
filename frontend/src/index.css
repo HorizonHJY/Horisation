@@ -359,8 +359,10 @@ h1, h2, h3, h4, h5, h6,
    smaller max-width (a 330px word card, a 420px list) keeps it. */
 :where(.page-shell--narrow) > :where(:not(.page-head, .position-fixed, .app-toast)) {
   max-width: var(--page-body-max);
-  margin-inline: auto;
 }
+/* Centring is not optional: a block's own `margin: 12px 0` must not pull it
+   back to the left edge. */
+.page-shell--narrow > :not(.page-head):not(.position-fixed):not(.app-toast) { margin-inline: auto; }
 
 /* ═══ Desktop sidebar: open or closed, on a button ═══════════
    Closed is the default and closed means gone — no rail, no hover zone,
@@ -3582,7 +3584,8 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* The head and the tabs run the width of the paper; what a tab shows (a form,
    a chart, a long reading) is held to a reading width and centred. */
 .bazi__inner { position: relative; z-index: 1; }
-:where(.bazi__inner) > :where(:not(.bazi__head, .bz-tabs)) { max-width: 1080px; margin-inline: auto; }
+:where(.bazi__inner) > :where(:not(.bazi__head, .bz-tabs)) { max-width: 1080px; }
+.bazi__inner > :not(.bazi__head):not(.bz-tabs) { margin-inline: auto; }
 
 .bz-el--wood { color: var(--bz-wood); }   .bz-bg--wood { background: var(--bz-wood); }
 .bz-el--fire { color: var(--bz-fire); }   .bz-bg--fire { background: var(--bz-fire); }
