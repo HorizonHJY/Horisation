@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
+import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { api } from '../api'
 import { useAuth } from '../App'
@@ -79,7 +80,7 @@ export default function Undercover() {
   if (!room) {
     return (
       <div className="uc-page page-shell page-shell--narrow">
-        <PageHead title={t('games.undercover.title')} />
+        <PageHead title={t('games.undercover.title')} icon={pageIcon('/fun/undercover')} />
         <div className="uc-lobby">
           <div className="uc-lobby__card">
             <h3>{t('games.undercover.createTitle')}</h3>
@@ -111,7 +112,7 @@ export default function Undercover() {
   return (
     <div className="uc-page page-shell page-shell--narrow">
       <PageHead
-        title={t('games.undercover.title')}
+        title={t('games.undercover.title')} icon={pageIcon('/fun/undercover')}
         actions={<button className="uc-back" onClick={leave}>{`← ${t('games.undercover.leaveRoom')}`}</button>}
       />
       <div className="uc-code">

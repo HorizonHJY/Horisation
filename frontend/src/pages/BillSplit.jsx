@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import { PageIcon } from '../components/PageShell'
+import { pageIcon } from '../nav'
 import { api } from '../api'
 import { roundCents } from '../lib/roundCents'
 import { RANGES, groupKey, inRange } from '../lib/billGroups'
@@ -657,7 +659,7 @@ export default function BillSplit() {
         <Toast {...(toast || { msg: null, type: 'success' })} />
 
         <div className="page-head">
-          <h1 className="page-title"><i className="fas fa-receipt page-head__icon" aria-hidden="true" /><span>{t('nav.billSplit')}</span></h1>
+          <h1 className="page-title"><PageIcon icon={pageIcon('/bill-split')} /><span>{t('nav.billSplit')}</span></h1>
           <div className="page-head__actions">
             <button className="btn btn-outline-secondary btn-sm" onClick={() => setJoining(j => !j)}>
               <i className="fas fa-link me-1" />{t('bill.list.enterCode')}

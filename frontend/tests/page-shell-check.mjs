@@ -11,7 +11,10 @@
 // - one visible <h1> per page, and on a desktop width it starts at the
 //   content area's left edge, at the shared size, at the same top as every
 //   other page of the same kind;
-// - the page's outer block fills the content area (no page-level max-width).
+// - the page's outer block fills the content area (no page-level max-width);
+// - every page title starts with one icon, the sidebar's icon for that route,
+//   at the same size and gap relative to the title and centred on its text.
+//   A crop of each title is saved as <PREFIX>-title-<page>-<lang>-<width>.png.
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -83,7 +86,7 @@ for (const lang of LANGS) for (const width of WIDTHS) {
     try {
       await page.goto(server.base + route, { waitUntil: 'networkidle' })
       await page.waitForTimeout(350)
-      Object.assign(row, await page.evaluate(() => {
+      Object.assign(row, await page.evaluate((route) => {
         const pc = document.querySelector('.page-content')
         if (!pc) return { note: 'no .page-content' }
         const cs = getComputedStyle(pc)
@@ -97,7 +100,32 @@ for (const lang of LANGS) for (const width of WIDTHS) {
         const h1s = [...pc.querySelectorAll('h1')].filter(visible)
         const title = h1s[0] || [...pc.querySelectorAll('h2')].filter(visible)[0]
         const t = title?.getBoundingClientRect()
+        // The title's icon, measured against the title's own font size.
+        const font = title ? parseFloat(getComputedStyle(title).fontSize) : 0
+        const svgs = title ? [...title.querySelectorAll('svg')].filter(visible) : []
+        const icon = title?.querySelector('svg.page-head__icon')
+        const lucide = el => [...(el?.classList || [])].filter(c => c.startsWith('lucide-') && c !== 'lucide-icon').sort().join(' ') || ''
+        const ic = {}
+        if (icon) {
+          const ir = icon.getBoundingClientRect()
+          const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT)
+          let node = walker.nextNode()
+          while (node && !node.textContent.trim()) node = walker.nextNode()
+          const range = document.createRange()
+          if (node) range.selectNodeContents(node)
+          const tr = node ? range.getClientRects()[0] : null
+          const r2 = n => Math.round(n * 100) / 100
+          Object.assign(ic, {
+            iSize: r2(ir.width / font), iSquare: Math.abs(ir.width - ir.height) < 0.5 ? '' : 'NO',
+            iGap: tr ? r2((tr.left - ir.right) / font) : '-',
+            iMid: tr ? r2(((ir.top + ir.height / 2) - (tr.top + tr.height / 2)) / font) : '-',
+            iFirst: tr && ir.right <= tr.left + 0.5 && Math.abs(ir.left - t.left) < 1 ? '' : 'NO',
+            icon: lucide(icon).replace(/lucide-/g, ''),
+          })
+        }
+        const navIcon = lucide(document.querySelector(`.sidebar a[href="${route}"] svg`)).replace(/lucide-/g, '')
         return {
+          icons: svgs.length, ...ic, navIcon,
           area: Math.round(right - left),
           outer: outer ? `${outer.tagName.toLowerCase()}.${String(outer.className).split(' ').slice(0, 3).join('.')}` : '-',
           width: o ? Math.round(o.width) : 0,
@@ -112,8 +140,14 @@ for (const lang of LANGS) for (const width of WIDTHS) {
           tTop: t ? Math.round(t.top - box.top) : 0,
           overflow: document.documentElement.scrollWidth > innerWidth ? 'YES' : '',
         }
-      }))
+      }, route))
       await page.screenshot({ path: path.join(OUT, `${PREFIX}-${name}-${lang}-${width}.png`) })
+      const h1 = page.locator('.page-content h1:visible').first()
+      if (await h1.count()) {
+        const b = await h1.boundingBox()
+        await page.screenshot({ path: path.join(OUT, `${PREFIX}-title-${name}-${lang}-${width}.png`),
+          clip: { x: Math.max(0, b.x - 16), y: Math.max(0, b.y - 12), width: Math.min(width - Math.max(0, b.x - 16), 520), height: b.height + 24 } })
+      }
     } catch (e) {
       row.note = String(e.message || e).split('\n')[0].slice(0, 60)
     }
@@ -126,7 +160,7 @@ for (const lang of LANGS) for (const width of WIDTHS) {
 }
 await browser.close()
 await server.stop?.()
-printTable(rows, ['page', 'at', 'area', 'outer', 'width', 'maxw', 'gapL', 'gapR', 'h1', 'title', 'text', 'size', 'tLeft', 'tTop', 'overflow', 'errors', 'note'])
+printTable(rows, ['page', 'at', 'area', 'outer', 'width', 'maxw', 'gapL', 'gapR', 'h1', 'title', 'text', 'size', 'tLeft', 'tTop', 'icons', 'icon', 'navIcon', 'iSize', 'iGap', 'iMid', 'iSquare', 'iFirst', 'overflow', 'errors', 'note'])
 if (STRICT) {
   const { strictProblems } = await import('./page-shell-rules.mjs')
   const problems = strictProblems(rows)

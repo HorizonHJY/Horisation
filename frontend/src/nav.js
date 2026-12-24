@@ -29,6 +29,9 @@ import {
   Cat,
   Sprout,
   VenetianMask,
+  UserCog,
+  ServerCog,
+  History,
 } from 'lucide-react'
 
 /* `guest` says whether a signed-out visitor can open this page. The sidebar
@@ -92,3 +95,31 @@ export const NAV_SECTIONS = [
    scrollable map, next to Log Out, so it is always one tap away. Signed-in
    only; a guest has nothing to set. */
 export const SETTINGS_ITEM = { to: '/profile', icon: Settings, label: 'nav.settings' }
+
+/* Pages that have a title but no sidebar entry of their own. */
+const EXTRA_PAGE_ICONS = {
+  '/admin': UserCog,
+  '/admin/system': ServerCog,
+  '/tarot/history': History,
+}
+
+/** The icon a page shows beside its title: the same one the sidebar shows
+ *  for that route, so a page is recognised by one picture everywhere. Every
+ *  page title takes its icon from here (PageHead's `icon`, or `PageIcon` on a
+ *  page that draws its own title); none picks a glyph of its own. */
+export function pageIcon(path) {
+  if (EXTRA_PAGE_ICONS[path]) return EXTRA_PAGE_ICONS[path]
+  if (path === SETTINGS_ITEM.to) return SETTINGS_ITEM.icon
+  for (const section of NAV_SECTIONS) {
+    const item = section.items.find(i => i.to === path)
+    if (item) return item.icon
+  }
+  return null
+}
+
+/** Every route that has a page title, for the checks. */
+export const TITLED_ROUTES = [
+  ...NAV_SECTIONS.flatMap(s => s.items.map(i => i.to)).filter(to => to !== '/home' && to !== '/hormemo'),
+  SETTINGS_ITEM.to,
+  ...Object.keys(EXTRA_PAGE_ICONS),
+]

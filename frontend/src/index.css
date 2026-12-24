@@ -355,7 +355,13 @@ h1, h2, h3, h4, h5, h6,
    button, a small one, a subtitle), so every page's title is on one line. */
 .page-head .page-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0 .4em; min-height: 48px; margin: 0; }
 .page-head__actions { min-height: 48px; }
-.page-head__icon { color: var(--accent); font-size: .68em; align-self: center; }
+/* The page's icon (PageIcon): a Lucide line drawing, the one the sidebar shows
+   for the route. Sized in em so every title gets the same proportion, and
+   never squeezed by a long title. */
+.page-head__icon { width: .78em; height: .78em; flex: none; align-self: center; color: var(--accent); }
+/* Outside PageHead the title is not a flex row: the icon carries the same
+   gap itself and sits on the text's optical centre. */
+.page-head__icon--inline { display: inline-block; margin-inline-end: .4em; vertical-align: -.06em; }
 .page-head__sub { margin: 0; color: var(--text-secondary); font-size: .95rem; }
 .page-head__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .page-head__count { font-family: var(--font-body, inherit); font-size: .75rem; letter-spacing: 0; align-self: center; }

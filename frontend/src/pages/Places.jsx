@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { PageIcon } from '../components/PageShell'
+import { pageIcon } from '../nav'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
@@ -245,7 +247,7 @@ export default function Places() {
   return <div className="pl-page page-shell">
     <Toast toast={toast} />
     <header className="pl-header page-head">
-      {placeId ? <Link to="/places" className="btn btn-secondary">{t('places.back')}</Link> : <h1 className="page-title">{t('nav.places')}</h1>}
+      {placeId ? <Link to="/places" className="btn btn-secondary">{t('places.back')}</Link> : <h1 className="page-title"><PageIcon icon={pageIcon('/places')} /><span>{t('nav.places')}</span></h1>}
       {canWrite && !pending && !loadError && <div className="pl-actions">
         <button type="button" className="btn btn-primary pl-write" onClick={() => setFormOpen(true)}>{t(placeId ? 'common.edit' : 'places.add')}</button>
         {placeId && <button type="button" className="btn btn-danger pl-delete" onClick={() => setDeleteOpen(true)}>{t('common.delete')}</button>}

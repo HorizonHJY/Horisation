@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useState, useRef } from 'react'
+import { pageIcon } from '../nav'
 import PageShell from '../components/PageShell'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../App'
@@ -544,7 +545,7 @@ export default function Profile() {
   const currentAvatar = avatarPreview ?? user.avatar_url
 
   return (
-    <PageShell title={t('profile.settingsTitle')}>
+    <PageShell title={t('profile.settingsTitle')} icon={pageIcon('/profile')}>
 
       {msg && <div role='status' className={'alert alert-' + msg.type + ' py-2'}>{msg.text}</div>}
 
