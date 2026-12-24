@@ -5121,25 +5121,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-size: .85rem; color: #b42318; background: rgba(180, 35, 24, .08);
 }
 
-/* MBTI 16-type reference chart */
-.mbti-chart__img {
-  width: 100%;
-  max-width: 560px;
-  display: block;
-  border-radius: 12px;
-  border: 1px solid var(--border, #e5e7eb);
-}
-
-/* MBTI result character portrait */
-.mbti-char {
-  width: 92px;
-  height: 108px;
-  object-fit: contain;
-  border-radius: 10px;
-  background: var(--bg, #f1f5f9);
-  flex-shrink: 0;
-}
-
 /* ───────── Sublets 转租 ───────── */
 
 .sl-grid {
