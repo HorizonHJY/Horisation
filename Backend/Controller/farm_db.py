@@ -219,10 +219,18 @@ def daily_prices(day):
     return prices
 
 
+def _stored_prices(s, day):
+    return {r.crop: {'price': r.price, 'is_hot': bool(r.is_hot)} for r in s.scalars(
+        select(FarmDailyPrice).where(FarmDailyPrice.day == day))}
+
+
 def get_price_board():
+    """Today and yesterday. Stored rows win, as in the shop, a sale and the
+    history; missing ones are computed, not written."""
     day = today_key()
     previous = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
-    prices, prev_prices = daily_prices(day), daily_prices(previous)
+    with Session() as s:
+        prices, prev_prices = ({**daily_prices(key), **_stored_prices(s, key)} for key in (day, previous))
     return {'day': day, 'items': [
         {'slug': slug, 'zh': c['zh'], 'en': c['en'], 'category': c['category'],
          **prices[slug], 'prev_price': prev_prices[slug]['price']}
@@ -231,6 +239,9 @@ def get_price_board():
 
 def get_price_history(slug, days):
     """One crop's daily price, oldest first, ending today. Read-only.
+
+    The series starts on the first day any price was stored: before that there
+    was no farm, so it may hold fewer than `days` points, but always today.
 
     Stored rows win; a day nobody opened the farm has no row and is computed
     with the same pure function that would have written it. The range always
@@ -244,6 +255,8 @@ def get_price_history(slug, days):
     last = date.fromisoformat(today)
     keys = [(last - timedelta(days=back)).isoformat() for back in range(days - 1, -1, -1)]
     with Session() as s:
+        first = s.scalar(select(func.min(FarmDailyPrice.day)).where(FarmDailyPrice.day <= today)) or today
+        keys = [key for key in keys if key >= first]
         stored = dict(s.execute(select(FarmDailyPrice.day, FarmDailyPrice.price).where(
             FarmDailyPrice.day.between(keys[0], today), FarmDailyPrice.crop == slug)).all())
     return {'crop': slug, 'days': days, 'today': today, 'points': [
@@ -255,16 +268,14 @@ def ensure_prices(day, s=None):
     if s is None:
         with _write_session() as s:
             return ensure_prices(day, s)
-    existing = {r.crop: {'price': r.price, 'is_hot': bool(r.is_hot)} for r in s.scalars(
-        select(FarmDailyPrice).where(FarmDailyPrice.day == day))}
+    existing = _stored_prices(s, day)
     if set(existing) == set(cfg.CROPS):
         return existing
     for slug, price in daily_prices(day).items():
         s.execute(insert(FarmDailyPrice).values(
             day=day, crop=slug, price=price['price'],
             is_hot=int(price['is_hot'])).prefix_with('OR IGNORE'))
-    return {r.crop: {'price': r.price, 'is_hot': bool(r.is_hot)} for r in s.scalars(
-        select(FarmDailyPrice).where(FarmDailyPrice.day == day))}
+    return _stored_prices(s, day)
 
 
 def ensure_level_unlocks(owner, level, s=None):

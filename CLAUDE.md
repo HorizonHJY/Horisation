@@ -324,8 +324,8 @@ matching nav/RoleRoute gates when opening the UI. See [Farm](Doc/farm.md) for fi
 | --- | --- | --- |
 | GET | `/me` | Own plots, coins, platform level, inventory counts, unlocks/free seeds and Chicago day |
 | GET | `/shop` | Categorized crops, daily prices/hot flag, unlock costs/levels, next plot and fertilizer; `progress`, `levels`, `xp_sources` from `xp_db` for the unlock guide |
-| GET | `/prices` | Read-only Chicago daily board for all 12 crops: `day,items:[{slug,zh,en,category,price,prev_price,is_hot}]`; yesterday computed without DB writes |
-| GET | `/prices/history?crop=&days=7\|30` | Read-only `crop,days,today,points:[{day,price}]`, oldest first, ending on the Chicago today; days without a stored row are computed. 400 `UNKNOWN_CROP` / `BAD_RANGE` |
+| GET | `/prices` | Read-only Chicago daily board for all 12 crops: `day,items:[{slug,zh,en,category,price,prev_price,is_hot}]`; stored prices win, missing ones are computed without DB writes |
+| GET | `/prices/history?crop=&days=7\|30` | Read-only `crop,days,today,points:[{day,price}]`, oldest first, ending on the Chicago today and starting no earlier than the first stored day; later days without a stored row are computed. 400 `UNKNOWN_CROP` / `BAD_RANGE` |
 | GET | `/warehouse` | Own positive produce stock, today's unit prices, total and cap 200 |
 | POST | `/buy` | `{item_type:'plot'}` / `{item_type:'unlock',crop}` / `{item_type:'fertilizer',quantity?:1}`; updated Me + `bought,cost`. No idempotency token: do not automatically retry. |
 | POST | `/plant` | `{slot,crop}`; updated Me + planted plot; seed debit / one-time L6 free sapling, level and same-crop limits |

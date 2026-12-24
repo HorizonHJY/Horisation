@@ -170,20 +170,25 @@ def test_an_unexpected_plot_failure_rolls_the_whole_batch_back(farm, monkeypatch
 
 # ── Races: real threads on a real SQLite file ────────────────────────────────
 
+ROUNDS = pytest.mark.parametrize('round_', range(8))
+
+
 def total(owner=None):
     query = select(func.coalesce(func.sum(db.FarmWarehouse.quantity), 0))
     with db.Session() as s:
         return s.scalar(query if owner is None else query.where(db.FarmWarehouse.owner == owner))
 
 
-def test_two_batches_pay_every_fruit_once(farm):
+@ROUNDS
+def test_two_batches_pay_every_fruit_once(farm, round_):
     ripe(farm[1], slots=(0, 1, 2))
     results = race([lambda: db.harvest_all('a')] * 4)
     assert sorted(error or 'OK' for _, error in results) == ['NOTHING_RIPE'] * 3 + ['OK']
     assert total() == 30
 
 
-def test_batch_racing_single_harvests(farm):
+@ROUNDS
+def test_batch_racing_single_harvests(farm, round_):
     ripe(farm[1], slots=(0, 1, 2))
     results = race([lambda: db.harvest_all('a')] + [lambda slot=slot: db.harvest('a', slot) for slot in range(3)])
     assert all(error in (None, 'NOTHING_RIPE', 'PLOT_EMPTY') for _, error in results)
@@ -191,7 +196,8 @@ def test_batch_racing_single_harvests(farm):
     assert sum(result['gained'] for result, _ in results if result) == 30
 
 
-def test_batch_racing_thieves_conserves_every_fruit(social):
+@ROUNDS
+def test_batch_racing_thieves_conserves_every_fruit(social, round_):
     ripe(social, slots=(0, 1))
     results = race([lambda: db.harvest_all('a')] + [lambda t=t, slot=slot: db.steal(t, 'a', slot)
                                                     for t in 'bcd' for slot in (0, 1)])
@@ -202,7 +208,8 @@ def test_batch_racing_thieves_conserves_every_fruit(social):
     assert total() == 20
 
 
-def test_two_batches_advance_a_durian_one_cycle_each_at_most(farm):
+@ROUNDS
+def test_two_batches_advance_a_durian_one_cycle_each_at_most(farm, round_):
     set_xp('a', 30000)
     db.plant('a', 0, 'durian')
     farm[1]['now'] += timedelta(hours=48)
@@ -212,7 +219,8 @@ def test_two_batches_advance_a_durian_one_cycle_each_at_most(farm):
     assert plot['durian']['fruits_taken'] == 1 and plot['crop_seq'] == 2 and total() == 10
 
 
-def test_xp_race_through_the_route_pays_once(client, farm):
+@ROUNDS
+def test_xp_race_through_the_route_pays_once(client, farm, round_):
     ripe(farm[1], slots=(0, 1))
     app = client.application
 
@@ -224,3 +232,23 @@ def test_xp_race_through_the_route_pays_once(client, farm):
     results = [result for result, _ in race([call] * 3)]
     assert sum(bool(r.get('farm_xp_awarded')) for r in results) == 1
     assert xp_db.get_xp('a') == 5 and total() == 20
+
+
+@ROUNDS
+def test_batch_racing_a_sale_loses_no_fruit_and_no_coin(farm, round_):
+    """The warehouse is full until the sale lands, so either order is legal, but
+    fruit, stock, coins and ledger must agree with the one that happened."""
+    ripe(farm[1], slots=(0, 1, 2))
+    stock(180)
+    price = db.get_shop('a') and db.ensure_prices(db.today_key())['wheat']['price']
+    (batch, batch_error), (sale, sale_error) = race([
+        lambda: db.harvest_all('a'), lambda: db.sell('a', [{'crop': 'wheat', 'quantity': 180}])])
+    assert batch_error is None and sale_error is None
+    assert len(batch['harvested']) in (2, 3) and len(batch['harvested']) + len(batch['skipped']) == 3
+    assert sale['coins_gained'] == 180 * price
+    assert total() == batch['gained'] == 10 * len(batch['harvested'])
+    me = db.get_me('a')
+    assert me['coins'] == 180 * price
+    assert sum(p['yield_left'] or 0 for p in me['plots'][:3] if p['crop']) == 30 - batch['gained']
+    with db.Session() as s:
+        assert s.scalar(select(func.sum(db.FarmCoinLedger.delta))) == me['coins']

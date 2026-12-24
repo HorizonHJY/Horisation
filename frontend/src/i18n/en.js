@@ -3325,7 +3325,7 @@ const en = {
     "logSteal": "{name} took {n} {crop} from plot {slot}.",
     "ripeToast": "{n} plots are ready to collect.",
     "stolenToast": "{name} took {n} from your farm.",
-    "gained": "Collected {n} {crop}",
+    "gained": "Collected {crop} × {n}",
     "xp": "+{n} XP",
     "sold": "Earned {n} coins",
     "saved": "Farm updated.",
@@ -3388,7 +3388,8 @@ const en = {
       "button": "Harvest all ({n})",
       "done_one": "Harvested {count} plot: {crops}",
       "done_other": "Harvested {count} plots: {crops}",
-      "item": "{n} {crop}",
+      "item": "{crop} × {n}",
+      "noRoom": "Does not fit: {n} free in the warehouse.",
       "skipped_one": "{count} ripe plot was left. {reason}",
       "skipped_other": "{count} ripe plots were left. {reason}"
     },
@@ -3449,6 +3450,8 @@ const en = {
       "change": "{days}-day change",
       "point": "{day}: {n} coins",
       "loading": "Loading prices…",
+      "since": "Prices are shown since {day}, the first day on record.",
+      "empty": "No prices yet.",
       "table": "Show as a table",
       "day": "Day",
       "price": "Coins each"

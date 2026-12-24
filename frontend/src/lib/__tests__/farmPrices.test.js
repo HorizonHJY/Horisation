@@ -8,6 +8,15 @@ test('stats read the first and last day, not the extremes, for the change', () =
   assert.deepEqual(priceStats(series([10, 14, 8, 12])), { first: 10, last: 12, min: 8, max: 14, change: 20 })
   assert.equal(priceStats(series([1, 1, 1])).change, 0)
 })
+test('no points and one point are both safe', () => {
+  assert.equal(priceStats([]), null)
+  const chart = chartGeometry(series([12]), { width: 330, height: 190 })
+  assert.equal(chart.dots.length, 1)
+  assert.ok(Number.isFinite(chart.dots[0].x) && Number.isFinite(chart.dots[0].y))
+  assert.deepEqual(chart.xTicks.map(tick => tick.index), [0])
+  assert.equal(chart.indexAt(200), 0)
+  assert.equal(priceStats(series([12])).change, 0)
+})
 test('the axis is whole coins, covers the data and leaves room around a flat line', () => {
   assert.deepEqual(priceTicks(1, 1), [0, 1, 2])
   for (const [min, max] of [[1, 2], [4, 5], [17, 23], [36, 48], [54, 72], [540, 720]]) {

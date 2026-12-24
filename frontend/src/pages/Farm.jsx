@@ -279,8 +279,10 @@ export default function Farm() {
       {tab === 'my' && <section><h2 className="visually-hidden">{t('farm.tabs.my')}</h2>
         <FarmScene now={now}><PlotGrid effect={effect} highlightSlot={step === 'plant' || step === 'harvest' ? tutorialPlot?.slot : null} plots={me.plots || []} now={now} busy={busy || !data.shop}
           menuSlot={menuPlot ? menuSlot : null} pendingSlot={pendingSlot} bubbles={bubbles} onOpen={openMenu} locked={(me.plots || []).length < MAX_PLOTS ? 1 : 0} onLocked={() => goShop('plot')} /></FarmScene>
-        <HarvestAll count={ripePlots(me.plots, now).length} busy={busy} result={batch} onHarvest={() => act('harvest_all', {})} onSell={goWarehouse} />
-        <p className="farm-hint farm-scene-note">{t('farm.fertilizerOwned', { n: me.items?.fertilizer })}</p>
+        <div className="farm-bar">
+          <HarvestAll count={ripePlots(me.plots, now).length} busy={busy} result={batch} free={me.warehouse_cap - me.warehouse_count} onHarvest={() => act('harvest_all', {})} onSell={goWarehouse} />
+          <p className="farm-hint farm-scene-note">{t('farm.fertilizerOwned', { n: me.items?.fertilizer })}</p>
+        </div>
         {failures.shop && unavailable('shop')}
       </section>}
       {tab === 'shop' && (data.shop ? <ShopPanel shop={data.shop} me={me} busy={busy} onBuy={body => act('buy', body)} /> : unavailable('shop'))}

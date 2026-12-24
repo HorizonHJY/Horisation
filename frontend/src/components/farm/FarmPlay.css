@@ -1,18 +1,28 @@
 /* Harvest all, shop unlock lines, XP guide and price history. Theme tokens only. */
 
-/* ── Harvest all: sits under the field, and stays in reach when the field is taller than the screen ── */
-.farm-harvest-all { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 4; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; pointer-events: none; }
-.farm-harvest-all > * { pointer-events: auto; }
-.farm-harvest-all > button, .farm-harvest-all-result { margin-top: 12px; box-shadow: 0 6px 18px var(--border-medium); }
-.farm-harvest-all-result { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 8px 14px; border: 1px solid var(--border-medium); border-radius: 12px; background: var(--bg-surface); color: var(--text-primary); font-size: .9rem; overflow-wrap: anywhere; }
+/* ── The bar under the field: harvest all, its result, the fertilizer note ── */
+.farm-harvest-all { display: grid; justify-items: center; gap: 10px; }
+.farm-harvest-all > button { margin-top: 12px; }
+.farm-harvest-all-result { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 8px 14px; border: 1px solid var(--border-medium); border-radius: 12px; background: var(--bg-surface); color: var(--text-primary); font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere; }
+.farm-ui .farm-harvest-all-result p { margin: 0; }
 .farm-harvest-all-result button { flex-shrink: 0; }
+.farm-harvest-all [role="status"] { scroll-margin: 24px; }
 .farm-harvest-all [role="status"]:focus:not(:focus-visible) { outline: none; }
-.farm-ui .farm-harvest-all .farm-sell-all { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 26px; font-variant-numeric: tabular-nums; }
-
-/* Farm.css defines the keyframes `farm-fly` twice (fruit, then birds) and the later one wins, so the
-   fruit would cross the screen sideways. The flight gets a name of its own. */
-@keyframes farm-harvest-fly { 0% { opacity: 0; transform: scale(.6); } 18% { opacity: 1; transform: translate(calc((var(--n) - 1.5) * 14px), -34px) scale(1.1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.45); } }
-@media (prefers-reduced-motion: no-preference) { .farm-flight[aria-hidden] span { animation-name: farm-harvest-fly; } }
+.farm-ui .farm-harvest-all .farm-sell-all { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 26px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Desktop: one row that is always this tall, so the scene, which fills the rest of
+   the screen, keeps its size when the button or a two-line result comes and goes. */
+@media (min-width: 1024px) {
+  .farm-bar { display: grid; grid-template-columns: minmax(150px, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; min-height: 66px; margin-top: 8px; }
+  .farm-bar .farm-harvest-all { grid-column: 2; grid-row: 1; display: flex; align-items: center; }
+  .farm-bar .farm-harvest-all > button { margin-top: 0; }
+  .farm-bar .farm-scene-note { grid-column: 1; grid-row: 1; margin: 0; }
+}
+/* A short window: spare space above the title and below the bar goes to the field, or twelve plots get too small to tap. */
+@media (min-width: 1024px) and (max-height: 800px) {
+  .farm-page.farm-page--my { margin-block: -12px -20px; padding-top: 4px; }
+  .farm-bar { min-height: 62px; margin-top: 6px; }
+  .farm-page--my:has(.farm-tutorial) .farm-bar { min-height: 50px; }
+}
 
 /* ── Shop ── */
 .farm-shop > .farm-shop-status { justify-content: space-between; margin-bottom: 24px; }
@@ -21,7 +31,7 @@
 .farm-unlock { display: grid; gap: 4px; margin-top: auto; padding: 10px 12px; border-radius: 12px; background: var(--bg-subtle); font-size: .85rem; line-height: 1.4; overflow-wrap: anywhere; }
 .farm-ui .farm-unlock + button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 0; }
 .farm-ui .farm-shop-card button[aria-disabled="true"], .farm-ui .farm-shop-card button[aria-disabled="true"]:hover { background: var(--bg-subtle); color: var(--text-secondary); cursor: not-allowed; }
-.farm-shop-card > .farm-badge { margin-top: auto; padding: 8px; }
+.farm-ui .farm-shop-card > .farm-badge { justify-self: center; align-self: center; width: auto; margin-top: auto; }
 
 /* ── XP guide ── */
 .farm-xp-guide table { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
@@ -61,6 +71,7 @@
 .farm-history-line { fill: none; stroke: var(--accent-text); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .farm-history-dot { fill: var(--accent-text); }
 .farm-history-dot--picked { stroke: var(--bg-surface); stroke-width: 2; }
+.farm-ui .farm-history-since { margin: 6px 0 0; }
 .farm-history-table { margin-top: 10px; }
 .farm-history-table summary { display: list-item; min-height: 44px; padding: 11px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; }
 .farm-prices .farm-history-table table { width: 100%; max-width: 320px; border-collapse: collapse; }
@@ -75,4 +86,3 @@
   .farm-price-toggle::after { margin-inline: 2px; }
   .farm-history-stats { justify-content: space-between; gap: 8px 12px; }
 }
-@media (prefers-reduced-motion: reduce) { .farm-ui .farm-harvest-all button { transition: none; } }

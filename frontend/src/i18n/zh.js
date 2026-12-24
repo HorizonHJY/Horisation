@@ -3342,7 +3342,8 @@ const zh = {
     "harvestAll": {
       "button": "一键采收 ({n})",
       "done": "采收了 {count} 块地：{crops}",
-      "item": "{crop} {n} 个",
+      "item": "{crop} × {n}",
+      "noRoom": "放不下：仓库还剩 {n} 格。",
       "skipped": "还有 {count} 块成熟的地没收。{reason}"
     },
     "unlockHow": {
@@ -3401,6 +3402,8 @@ const zh = {
       "change": "{days} 天涨跌",
       "point": "{day}：{n} 金币",
       "loading": "正在加载价格…",
+      "since": "价格从 {day} 开始记录。",
+      "empty": "还没有价格。",
       "table": "用表格查看",
       "day": "日期",
       "price": "单价（金币）"

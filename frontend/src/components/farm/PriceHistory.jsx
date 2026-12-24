@@ -64,6 +64,7 @@ export default function PriceHistory({ crop, day, days, onDays }) {
   const result = store.peek(crop, days, day) || (answer?.key === key ? answer.result : null)
   const stats = result?.ok ? priceStats(result.points) : null
   const direction = stats ? Math.sign(stats.change) : 0
+  const shown = result?.ok ? result.points.length : 0
   const n = stats ? Math.abs(stats.change).toFixed(1) : 0
   return <div className="farm-history" role="group" aria-label={t('farm.history.title', { crop: name })}>
     <div className="farm-history-head">
@@ -75,14 +76,16 @@ export default function PriceHistory({ crop, day, days, onDays }) {
     <div className="farm-history-body" aria-busy={!result}>
       {!result && <p role="status">{t('farm.history.loading')}</p>}
       {result && !result.ok && <div><p role="alert">{errText(result, t)}</p><button type="button" onClick={() => { setAnswer(null); setAttempt(a => a + 1) }}>{t('farm.retry')}</button></div>}
+      {result?.ok && !shown && <p>{t('farm.history.empty')}</p>}
       {stats && <>
         <dl className="farm-history-stats">
           <div><dt>{t('farm.prices.today')}</dt><dd>{stats.last}</dd></div>
           <div><dt>{t('farm.history.low')}</dt><dd>{stats.min}</dd></div>
           <div><dt>{t('farm.history.high')}</dt><dd>{stats.max}</dd></div>
-          <div><dt>{t('farm.history.change', { days })}</dt><dd><span aria-hidden="true">{direction ? `${direction > 0 ? '↑' : '↓'} ${n}%` : '—'}</span><span className="visually-hidden">{t(`farm.prices.${direction > 0 ? 'up' : direction < 0 ? 'down' : 'unchanged'}`, { n })}</span></dd></div>
+          {shown > 1 && <div><dt>{t('farm.history.change', { days: shown })}</dt><dd><span aria-hidden="true">{direction ? `${direction > 0 ? '↑' : '↓'} ${n}%` : '—'}</span><span className="visually-hidden">{t(`farm.prices.${direction > 0 ? 'up' : direction < 0 ? 'down' : 'unchanged'}`, { n })}</span></dd></div>}
         </dl>
         <PriceLine key={key} points={result.points} crop={name} />
+        {shown < days && <p className="farm-hint farm-history-since">{t('farm.history.since', { day: fmt.monthDay(result.points[0].day) })}</p>}
         <details className="farm-history-table">
           <summary>{t('farm.history.table')}</summary>
           <table>

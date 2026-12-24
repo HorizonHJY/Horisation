@@ -1,5 +1,7 @@
-/** Lowest, highest, first and last price of a series, and the change over it. */
+/** Lowest, highest, first and last price of a series, and the change over it;
+ *  null for an empty one. */
 export function priceStats(points) {
+  if (!points.length) return null
   const prices = points.map(p => p.price)
   const first = prices[0], last = prices[prices.length - 1]
   return { first, last, min: Math.min(...prices), max: Math.max(...prices), change: first ? (last - first) / first * 100 : 0 }

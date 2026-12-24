@@ -174,7 +174,7 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | GET | `/api/farm/me` | `plots, coins, level, warehouse_count, warehouse_cap, unlocked, free_seeds, items, steals_today, steal_cap, today` |
 | GET | `/api/farm/shop` | `categories:[{key,items:[...]}], prices_day`; crop prices/unlocks/planted counts/limits, fertilizer and next plot; plus `progress`, `levels`, `xp_sources` |
 | GET | `/api/farm/prices` | Read-only `day,items:[{slug,zh,en,category,price,prev_price,is_hot}]` for all 12 crops; prices in coins per crop, Chicago business day |
-| GET | `/api/farm/prices/history?crop=&days=7\|30` | Read-only `crop,days,today,points:[{day,price}]`, oldest first, ending today; 400 `UNKNOWN_CROP` / `BAD_RANGE` |
+| GET | `/api/farm/prices/history?crop=&days=7\|30` | Read-only `crop,days,today,points:[{day,price}]`, oldest first, from the first stored day at the earliest, ending today; 400 `UNKNOWN_CROP` / `BAD_RANGE` |
 | GET | `/api/farm/warehouse` | `items:[{crop,quantity,today_price,is_hot}], total, cap`; own positive stock only |
 | POST | `/api/farm/sell` | `{items:[{crop,quantity}]}` → updated Me + `sold:[{crop,quantity,unit_price,coins}],coins_gained` |
 | POST | `/api/farm/buy` | `{item_type:'plot'}` / `{item_type:'unlock',crop}` / `{item_type:'fertilizer',quantity?:1}` → updated Me plus `bought,cost` |
@@ -404,8 +404,11 @@ Plan and full contract: [plan](plans/2026-12-24-farm-harvest-all-prices.md).
   smaller plot may still fit. Nothing ripe is 400 `NOTHING_RIPE`; ripe but nothing
   fits is the single harvest's 409 `WAREHOUSE_FULL`. A durian gives one cycle per
   call. `farm_daily` XP is awarded once, after the commit.
-- The button (`HarvestAll.jsx`) sits under the field and is sticky to the bottom of
-  the screen, so it never moves the land. N counts `plotState === 'ripe'` only. The
+- The button (`HarvestAll.jsx`) sits in `.farm-bar`, under and outside `FarmScene`. It
+  never covers a plot. On a desktop the bar has a fixed minimum height, so the scene
+  (which takes the rest of the screen) keeps its size when a result appears; on a
+  short phone the result scrolls itself into view. A plot that does not fit is
+  reported with the free space; "warehouse is full" is said only at zero. N counts `plotState === 'ripe'` only. The
   summary appears in the same place and is the only announcement: the effect layer
   plays the flight (one fruit per plot, six at most) without a banner.
 - **Unlock guide.** `/shop` also returns `progress`, `levels` and `xp_sources`, read
@@ -417,9 +420,11 @@ Plan and full contract: [plan](plans/2026-12-24-farm-harvest-all-prices.md).
   share the closed beta: revisit it if Farm opens before Pet.
 - **Price history.** `GET /prices/history` reads stored rows and computes the days
   nobody opened the farm with the same pure `daily_prices(day)`, without writing.
-  The two agree as long as base prices, crop order and jitter are unchanged; after
-  such a change, computed days would use the new numbers. Days before the farm
-  launched are computed too. The chart is inline SVG in `PriceHistory.jsx` (geometry
+  The series starts on the earliest stored day (any crop), so it can be shorter than
+  the range and the chart then names its first day. `GET /prices` reads stored rows
+  for today and yesterday too, so board, chart, shop and sale show one price.
+  Computed and stored prices agree as long as base prices, crop order and jitter are unchanged; after
+  such a change, computed days would use the new numbers. The chart is inline SVG in `PriceHistory.jsx` (geometry
   in `lib/farmPrices.js`); answers are kept in memory per Chicago day, crop and range.
 - Browser check: `node tests/farm-gameplay-check.mjs` (port 5205). Evidence:
   `Doc/fix-shots/2026-12-24-farm-harvest-all-prices/verification.md`.

@@ -82,7 +82,8 @@ def _utcnow() -> datetime:
 
 DB_PATH = '_data/market.db'   # the shared SQLite file
 
-engine = create_engine(f'sqlite:///{DB_PATH}', echo=False, connect_args={'check_same_thread': False})
+engine = create_engine(f'sqlite:///{DB_PATH}', echo=False, 
+                       connect_args={'check_same_thread': False, 'timeout': 30})
 event.listen(engine, 'connect', lambda c, _: c.execute('PRAGMA journal_mode=WAL'))
 Session = sessionmaker(bind=engine)
 Base = declarative_base()

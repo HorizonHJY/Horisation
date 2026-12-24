@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Coins, PartyPopper, Sparkles } from 'lucide-react'
 import CropArt from './CropArt'
@@ -19,7 +19,7 @@ export default function FarmEffects({ effect, plot = false }) {
  *  A batch (`effect.from`) sends one fruit per plot, from six plots at most. */
 export function HarvestFlight({ effect }) {
   const [flight, setFlight] = useState(null)
-  useLayoutEffect(() => {
+  useEffect(() => { // after the summary has scrolled itself into view, so the path is measured on the final page
     setFlight(null)
     if (effect?.action !== 'harvest' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const to = document.querySelector('[data-farm-tab="warehouse"]')?.getBoundingClientRect()

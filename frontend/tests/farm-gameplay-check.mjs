@@ -1,6 +1,6 @@
 // Harvest all, shop unlock reasons and price history, in full Chromium with a
-// mocked API: en/zh x 390/1440 x light/dark, one run with motion on and one
-// with twelve plots.
+// mocked API: en/zh x 390/1440 x light/dark, one run with motion on, and the
+// field with its bar on short and common desktop viewports.
 //   CHROME_PATH, PLAYWRIGHT_MODULE, TEST_URL: see smoke-lib.mjs. SHOT_DIR moves the screenshots.
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
@@ -58,7 +58,7 @@ async function setup(context, lang, { twelve = false } = {}) {
       const crop = url.searchParams.get('crop'), days = Number(url.searchParams.get('days'))
       await new Promise(r => setTimeout(r, 150))
       if (state.failHistory) { state.failHistory = false; return reply({ ok: false, code: 'RATE_LIMITED' }, 429) }
-      return reply({ crop, days, today: DAY, points: history(crop, days) })
+      return reply({ crop, days, today: DAY, points: history(crop, days).slice(-({ wheat: 4, soybean: 1 }[crop] || days)) })
     }
     if (endpoint === 'warehouse') return reply({ items: [{ crop: 'wheat', quantity: me.warehouse_count, today_price: 2, is_hot: true }], total: me.warehouse_count, cap: 200 })
     if (endpoint === 'friends') return reply({ friends: [{ username: 'pal', display_name: 'Pal', has_ripe: true, ripe_count: 1 }] })
@@ -82,6 +82,8 @@ async function setup(context, lang, { twelve = false } = {}) {
 }
 
 const settle = page => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+// Page coordinates: showing the summary may scroll a short screen.
+const fieldBox = page => page.evaluate(() => { const r = document.querySelector('.farm-grid--land').getBoundingClientRect(); return [r.x, r.y + scrollY, r.width, r.height].map(Math.round) })
 async function sane(page, label) {
   // Measure settled colours, after the shared button transitions.
   await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {}))))
@@ -107,8 +109,8 @@ async function sane(page, label) {
   assert.deepEqual(bad, { overflow: false, clipped: [], faint: [], placeholders: null }, label)
 }
 
-async function open(lang, width, theme, { motion = 'reduce', ...options } = {}) {
-  const context = await browser.newContext({ viewport: VIEWPORTS[width], reducedMotion: motion, hasTouch: width < 768, deviceScaleFactor: width < 768 ? 2 : 1 })
+async function open(lang, width, theme, { motion = 'reduce', height, ...options } = {}) {
+  const context = await browser.newContext({ viewport: height ? { width, height } : VIEWPORTS[width], reducedMotion: motion, hasTouch: width < 768, deviceScaleFactor: width < 768 ? 2 : 1 })
   const state = await setup(context, lang, options)
   const page = await context.newPage()
   const errors = collectErrors(page)
@@ -131,7 +133,7 @@ async function run(lang, width, theme) {
   // Three ripe plots; a fourth has run out locally but the server still says growing.
   assert.equal((await button.innerText()).trim(), t('farm.harvestAll.button', { n: 3 }), tag)
   const field = page.locator('.farm-grid--land')
-  const before = await field.boundingBox(), size = await button.boundingBox()
+  const before = await field.boundingBox(), place = await fieldBox(page), size = await button.boundingBox()
   assert.ok(size.height >= 44 && size.width >= 44 && size.y >= before.y + before.height - 1, `${tag}: button ${JSON.stringify(size)} under the field`)
   assert.ok(size.y + size.height <= VIEWPORTS[width].height, `${tag}: button is on the first screen`)
   await sane(page, `${tag} my farm`); await shot('harvest-button')
@@ -142,19 +144,19 @@ async function run(lang, width, theme) {
   const crops = [t('farm.harvestAll.item', { n: 10, crop: dict.crop.carrot }), t('farm.harvestAll.item', { n: 8, crop: dict.crop.strawberry })].join(dict.fx.listJoin)
   assert.deepEqual(await summary.locator('p').allInnerTexts(), [
     `${t('farm.harvestAll.done', { count: 2, crops })} · ${t('farm.xp', { n: 5 })}`,
-    t('farm.harvestAll.skipped', { count: 1, reason: t('errors.WAREHOUSE_FULL') }),
+    t('farm.harvestAll.skipped', { count: 1, reason: t('farm.harvestAll.noRoom', { n: 2 }) }),
   ], tag)
   const sent = () => state.requests.filter(r => r.endpoint === 'harvest_all')
   assert.deepEqual(sent().map(r => r.body), [{}], `${tag}: one request, no slot list`)
   assert.equal(await page.locator('.farm-fx--banner').count(), 0, `${tag}: no second banner over the summary`)
   await page.locator('.farm-panel[aria-busy="false"]').waitFor()
   assert.equal((await button.innerText()).trim(), t('farm.harvestAll.button', { n: 1 }), `${tag}: the skipped plot is still offered`)
-  assert.deepEqual(await field.boundingBox(), before, `${tag}: the field did not move`)
+  assert.deepEqual(await fieldBox(page), place, `${tag}: the field did not move`)
   assert.ok(await button.evaluate(e => e === document.activeElement), `${tag}: focus stays on the button`)
   await sane(page, `${tag} summary`); await shot('harvest-summary')
   // Nothing fits: the server's error, in the same place, and nothing is lost.
   await button.click()
-  await page.waitForFunction(text => document.querySelector('.farm-harvest-all-result [role="status"]')?.innerText.trim() === text, t('errors.WAREHOUSE_FULL'))
+  await page.waitForFunction(text => document.querySelector('.farm-harvest-all-result [role="status"]')?.innerText.trim() === text, t('farm.harvestAll.noRoom', { n: 2 }))
   assert.equal(sent().length, 2)
   await page.locator('.farm-panel[aria-busy="false"]').waitFor()
   await page.getByRole('button', { name: dict.menu.goSell, exact: true }).click()
@@ -261,7 +263,17 @@ async function run(lang, width, theme) {
   await toggle('grape').click(); await page.locator('#farm-history-grape [role="slider"]').waitFor()
   await page.locator('.farm-history [data-days="7"]').click(); await settle(page)
   assert.deepEqual(asked(), ['?crop=grape&days=7', '?crop=grape&days=7', '?crop=grape&days=30', '?crop=carrot&days=30'], `${tag}: cached per crop and range`)
-  await toggle('grape').click()
+  // A farm younger than the range says so; a single day still draws.
+  for (const [slug, count] of [['wheat', 4], ['soybean', 1]]) {
+    await toggle(slug).click(); await page.locator(`#farm-history-${slug} [role="slider"]`).waitFor()
+    assert.equal(await page.locator('.farm-history-table tbody tr').count(), count)
+    assert.equal(await page.locator('.farm-history-stats dd').count(), count > 1 ? 4 : 3)
+    const since = await page.locator('.farm-history-since').innerText()
+    assert.ok(since && !since.includes('{'), since)
+    await sane(page, `${tag} short history ${slug}`)
+    if (count > 1) { await page.locator('.farm-history').scrollIntoViewIfNeeded(); await shot('prices-since') }
+  }
+  await toggle('soybean').click()
   assert.equal(await page.locator('.farm-price-detail').count(), 0)
   assert.equal(await page.locator('.farm-history, .farm-history *').evaluateAll(els => els.filter(e => getComputedStyle(e).animationName !== 'none').length), 0)
   await done(tag)
@@ -289,11 +301,44 @@ try {
     assert.equal(await page.locator('.farm-flight').count(), 0)
     await done('reduced'); console.log('PASS reduced motion')
   }
-  for (const width of [390, 1440]) { // a field taller than the screen: the button stays in reach
-    const { page, done } = await open('zh', width, 'light', { twelve: true })
-    const box = await page.locator('[data-harvest-all]').boundingBox()
-    assert.ok(box.y + box.height <= VIEWPORTS[width].height, `twelve plots at ${width}: ${JSON.stringify(box)}`)
-    await page.screenshot({ path: path.join(out, `zh-${width}-light-twelve.png`) })
-    await done('twelve'); console.log('PASS twelve plots', width)
+  // The bar never covers a plot, and a desktop shows field and bar without scrolling.
+  for (const lang of ['zh', 'en']) for (const [width, height] of [[360, 640], [390, 667], [1280, 720], [1366, 768], [1440, 900], [1920, 1080]]) for (const twelve of [false, true]) {
+    const name = `${lang}-${width}x${height}-${twelve ? 12 : 6}`
+    const { page, done } = await open(lang, width, 'light', { twelve, height })
+    const layout = () => page.evaluate(() => {
+      const box = s => document.querySelector(s).getBoundingClientRect()
+      return { scene: Math.round(box('.farm-scene').height), gap: box('.farm-bar').top - box('.farm-scene').bottom, scrolls: document.documentElement.scrollHeight > innerHeight, wide: document.documentElement.scrollWidth > innerWidth }
+    })
+    // Every plot keeps a free square to tap (24px on a phone, 16px with a mouse), once scrolled to.
+    const tappable = () => page.locator('.farm-land[data-slot]').evaluateAll(els => els.filter(e => {
+      e.scrollIntoView({ block: 'nearest' })
+      const r = e.getBoundingClientRect(), pad = innerWidth < 1024 ? 12 : 8
+      for (let y = r.top + pad; y <= r.bottom - pad; y += 4) for (let x = r.left + pad; x <= r.right - pad; x += 4) {
+        if ([[0, 0], [-pad, -pad], [pad, -pad], [-pad, pad], [pad, pad]].every(([a, b]) => e.contains(document.elementFromPoint(x + a, y + b)))) return false
+      }
+      return true
+    }).map(e => e.dataset.slot))
+    const check = async (state, scene) => {
+      const m = await layout()
+      assert.ok(m.gap >= 0, `${name} ${state}: bar overlaps the scene by ${-m.gap}`)
+      assert.equal(m.wide, false, `${name} ${state}: horizontal overflow`)
+      if (width >= 1024) assert.equal(m.scrolls, false, `${name} ${state}: fits one screen`)
+      if (scene) assert.equal(m.scene, scene, `${name} ${state}: the scene keeps its size`)
+      assert.deepEqual(await tappable(), [], `${name} ${state}: plots under something`)
+      return m.scene
+    }
+    await settle(page)
+    const scene = await check('ripe')
+    const button = page.locator('[data-harvest-all]')
+    await button.scrollIntoViewIfNeeded()
+    if (lang === 'zh' && twelve && height < 800) await page.screenshot({ path: path.join(out, `fit-${name}.png`) })
+    await button.click()
+    const summary = page.locator('.farm-harvest-all-result')
+    await summary.waitFor(); await page.locator('.farm-panel[aria-busy="false"]').waitFor(); await settle(page)
+    const seen = await summary.boundingBox()
+    assert.ok(seen.y >= 0 && seen.y + seen.height <= height, `${name}: the summary is on screen (${JSON.stringify(seen)})`)
+    if (lang === 'zh' && twelve && height < 800) await page.screenshot({ path: path.join(out, `fit-${name}-summary.png`) })
+    await check('summary', scene)
+    await done(name); console.log('PASS', name)
   }
 } finally { await browser.close(); await server.stop() }
