@@ -264,6 +264,11 @@ def _render_boards(listings: list[dict], lang: str, categories: dict | None, fet
     groups = group_by_category(listings, categories)
     urls = [_cover_url(l) for ls in groups.values() for l in ls]
     thumbs, pending = _fetch_all([u for u in urls if u], fetch)
+    for ls in groups.values():
+        for l in ls:
+            u = _cover_url(l)
+            if u and thumbs.get(u) is None:
+                export_card.log_missing_photo('boards', l.get('id'), u, pending_after=FETCH_DEADLINE)
     boards: 'OrderedDict[str, bytes]' = OrderedDict()
     for slug, ls in groups.items():
         stem = file_slug(slug)

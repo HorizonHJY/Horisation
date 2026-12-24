@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import hashlib
 import io
+from functools import partial
+import logging
 import threading
 import time
 import unicodedata
@@ -28,6 +30,8 @@ from pathlib import Path
 
 import requests
 from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+log = logging.getLogger(__name__)
 
 # ── Geometry (2× of the 420 px card the browser used to draw) ─────────────────
 SCALE = 2
@@ -56,7 +60,8 @@ WHITE = (255, 255, 255)
 
 FONT_PATH = Path(__file__).resolve().parents[1] / 'assets' / 'fonts' / 'NotoSerifCJKsc-Regular.subset.otf'
 
-FETCH_TIMEOUT = 5          # seconds per photo
+FETCH_TIMEOUT = 5          # seconds per photo, per attempt
+FETCH_RETRY_PAUSE = 0.3    # before the one retry (timeout, connection error, 429, 5xx)
 FETCH_WORKERS = 4
 THUMB_CACHE_MAX = 256      # cover-cropped thumbnails kept in memory
 PNG_TTL = 60               # seconds a finished card is served from memory
@@ -222,15 +227,101 @@ _thumb_lock = threading.Lock()
 _pool = ThreadPoolExecutor(max_workers=FETCH_WORKERS, thread_name_prefix='export-card')
 
 
-def _fetch_bytes(url: str) -> bytes:
-    r = requests.get(url, timeout=FETCH_TIMEOUT, headers={'User-Agent': 'ArchBay-export-card/1'})
+def _fetch_bytes(url: str, timeout: float = FETCH_TIMEOUT) -> bytes:
+    """One download attempt."""
+    r = requests.get(url, timeout=timeout, headers={'User-Agent': 'ArchBay-export-card/1'})
     r.raise_for_status()
     return r.content
 
 
-def fetch_thumbnail(url: str, size: int = THUMB) -> Image.Image | None:
+def _retryable(exc: Exception) -> bool:
+    """Worth a second try: the request timed out, the connection dropped, or
+    the bucket answered 429 / 5xx. A 404 or a 403 will not get better."""
+    if isinstance(exc, requests.HTTPError):
+        status = exc.response.status_code if exc.response is not None else 0
+        return status == 429 or status >= 500
+    return isinstance(exc, (requests.Timeout, requests.ConnectionError, TimeoutError))
+
+
+def fetch_bytes(url: str, *, deadline_at: float | None = None, clock=time.monotonic, sleep=time.sleep) -> bytes:
+    """The photo's bytes, with one retry after a timeout, a dropped
+    connection, a 429 or a 5xx. `deadline_at` (on `clock`) is the caller's
+    limit for the whole export: no attempt starts after it and no attempt may
+    run past it, so a retry never makes an export longer than it was."""
+    for attempt in (0, 1):
+        timeout = FETCH_TIMEOUT
+        if deadline_at is not None:
+            left = deadline_at - clock()
+            if left <= 0.05:
+                raise TimeoutError('the export time limit passed before this photo was downloaded')
+            timeout = min(FETCH_TIMEOUT, left)
+        try:
+            return _fetch_bytes(url, timeout)
+        except Exception as exc:
+            if attempt or not _retryable(exc):
+                raise
+            if deadline_at is None or deadline_at - clock() > FETCH_RETRY_PAUSE + 0.05:
+                sleep(FETCH_RETRY_PAUSE)
+    raise AssertionError('unreachable')
+
+
+def decode_photo(raw: bytes, work):
+    """`work(image)` on the decoded photo. A JPEG whose last bytes are
+    missing (browsers show it; Pillow raises "image file is truncated") gets
+    one more try with an end-of-image marker appended to a copy of this one
+    photo: the decoder then fills the lost rows with grey instead of refusing
+    the picture. ImageFile.LOAD_TRUNCATED_IMAGES is process-wide and stays
+    off."""
+    try:
+        with Image.open(io.BytesIO(raw)) as src:
+            return work(src)
+    except OSError as exc:
+        if 'truncated' not in str(exc).lower() or raw[:2] != b'\xff\xd8':
+            raise
+    with Image.open(io.BytesIO(raw + b'\xff\xd9')) as src:
+        return work(src)
+
+
+# Why a photo did not make it into an export: url -> (reason, seconds spent).
+# The fetchers write here, the renderers read it when they log the listing.
+_failures: 'OrderedDict[str, tuple[str, float]]' = OrderedDict()
+_failure_lock = threading.Lock()
+
+
+def note_failure(url: str, exc: Exception, seconds: float):
+    with _failure_lock:
+        _failures[url] = (f'{type(exc).__name__}: {exc}'[:300], seconds)
+        _failures.move_to_end(url)
+        while len(_failures) > 512:
+            _failures.popitem(last=False)
+
+
+def log_missing_photo(kind: str, listing_id, url: str, *, pending_after: float | None = None):
+    """One warning per photo an export had to leave out: which listing,
+    which address, what went wrong and how long it took."""
+    with _failure_lock:
+        reason, seconds = _failures.pop(url, (None, None))
+    if pending_after is not None and reason is None:
+        reason, seconds = 'still downloading when the export time limit passed', pending_after
+    log.warning('%s export: photo not loaded, listing=%s url=%s error=%s elapsed=%s',
+                kind, listing_id, url, reason or 'unknown',
+                f'{seconds:.2f}s' if seconds is not None else 'n/a')
+
+
+def _cover_thumb(src: Image.Image, size: int) -> Image.Image:
+    # Decode straight to a reduced JPEG scale: a 12-24 MP phone photo
+    # takes 0.5 s at full size, 0.1 s at 2x the tile, with the same
+    # 312 px result. Cold 36-photo exports then finish inside the
+    # photo deadline instead of leaving the last categories blank.
+    src.draft('RGB', (size * 2, size * 2))
+    img = ImageOps.exif_transpose(src)
+    return ImageOps.fit(img.convert('RGB'), (size, size), Image.Resampling.LANCZOS)
+
+
+def fetch_thumbnail(url: str, size: int = THUMB, *, deadline_at: float | None = None) -> Image.Image | None:
     """Cover-cropped size×size RGB image for `url`, or None when the fetch
-    or decode fails (the caller draws a placeholder). Successes are cached
+    or decode fails (the caller draws a placeholder and logs the listing;
+    the reason is kept for it by note_failure). Successes are cached
     by URL + size; R2 object names are unique per upload so a URL never
     changes content. `size` defaults to the share card's thumbnail; the
     category boards (export_collection) ask for a larger tile."""
@@ -240,17 +331,12 @@ def fetch_thumbnail(url: str, size: int = THUMB) -> Image.Image | None:
         if img is not None:
             _thumb_cache.move_to_end(key)
             return img
+    started = time.monotonic()
     try:
-        raw = _fetch_bytes(url)
-        with Image.open(io.BytesIO(raw)) as src:
-            # Decode straight to a reduced JPEG scale: a 12-24 MP phone photo
-            # takes 0.5 s at full size, 0.1 s at 2x the tile, with the same
-            # 312 px result. Cold 36-photo exports then finish inside the
-            # photo deadline instead of leaving the last categories blank.
-            src.draft('RGB', (size * 2, size * 2))
-            src = ImageOps.exif_transpose(src)
-            img = ImageOps.fit(src.convert('RGB'), (size, size), Image.Resampling.LANCZOS)
-    except Exception:
+        raw = fetch_bytes(url, deadline_at=deadline_at)
+        img = decode_photo(raw, lambda src: _cover_thumb(src, size))
+    except Exception as exc:
+        note_failure(url, exc, time.monotonic() - started)
         return None
     with _thumb_lock:
         _thumb_cache[key] = img
@@ -370,15 +456,39 @@ def _row_layout(l: dict, lang: str, categories: dict) -> dict:
             'pill_h': pill_h, 'pill_gap': pill_gap}
 
 
+CARD_DEADLINE = 10.0       # seconds for all of one card's photo downloads, retries and stand-ins included
+
+
 def render_card(listings: list[dict], username: str, lang: str = 'en', categories: dict | None = None,
-                *, fetch=fetch_thumbnail) -> bytes:
+                *, fetch=None) -> bytes:
     """Draw the card and return PNG bytes. `fetch(url) -> Image | None` is
-    injectable so tests never touch the network."""
+    injectable so tests never touch the network; None means fetch_thumbnail
+    under one CARD_DEADLINE for the whole card, so retries and stand-in
+    photos cannot make a card take longer than its photos used to."""
+    deadline_at = time.monotonic() + CARD_DEADLINE
+    if fetch is None:                      # resolved now, so a test's patch is seen
+        fetch = partial(fetch_thumbnail, deadline_at=deadline_at)
     lang = 'zh' if lang == 'zh' else 'en'
     categories = categories or {}
     layouts = [_row_layout(l, lang, categories) for l in listings]
     urls = [(l.get('images') or [{}])[0].get('url') for l in listings]
     thumbs = _fetch_all([u for u in urls if u], fetch)
+    # A cover that would not load is replaced by the listing's next photo
+    # that does; the grey tile is the last resort. Every photo left out is
+    # logged with its listing.
+    for idx, l in enumerate(listings):
+        if not urls[idx] or thumbs.get(urls[idx]) is not None:
+            continue
+        log_missing_photo('share card', l.get('id'), urls[idx])
+        for other in [i.get('url') for i in (l.get('images') or [])[1:] if i.get('url')]:
+            if time.monotonic() >= deadline_at:
+                break                       # out of time: the grey tile, not another wait
+            img = fetch(other)
+            if img is not None:
+                urls[idx] = other
+                thumbs[other] = img
+                break
+            log_missing_photo('share card', l.get('id'), other)
 
     f_mark, f_url = _font(F_WORDMARK), _font(F_URL)
     header_h = int(F_WORDMARK * 1.2) + (4 * SCALE + int(F_URL * 1.3) if username else 0) + 12 * SCALE + 2 + 16 * SCALE
