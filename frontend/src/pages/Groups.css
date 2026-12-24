@@ -1,9 +1,7 @@
 /* Groups v2 — discover, join, chat */
 
-.gr-page { max-width: 1120px; }
-.gr-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
-.gr-title { margin: 0 0 .15rem; font-size: 1.6rem; font-weight: 700; }
-.gr-sub { margin: 0; font-size: .92rem; }
+/* The list fills the page shell; an open group keeps a reading width. */
+.gr-page--room > * { max-width: 1120px; margin-inline: auto; }
 
 .gr-toast {
   position: fixed;
