@@ -39,6 +39,7 @@ OWNER_KEEP_RATIO = 0.5
 FERTILIZER = {'price': 20, 'minutes': 60}
 PRICE_JITTER = (0.90, 1.10)
 HOT_SALE_MULT = 1.20
+PRICE_HISTORY_DAYS = (7, 30)
 LOG_RETENTION_DAYS = 30
 STOLEN_NOTIFY_WINDOW_MIN = 60
 SHOP_CATEGORIES = ['veg', 'grain', 'oil', 'cash', 'fruit', 'items']

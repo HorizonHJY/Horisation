@@ -1,0 +1,50 @@
+[
+  {
+    "width": 390,
+    "phase": "day",
+    "movingBefore": 22,
+    "runningReduced": 0,
+    "smil": 0,
+    "identicalAfterMs": 1500
+  },
+  {
+    "width": 390,
+    "phase": "dusk",
+    "movingBefore": 22,
+    "runningReduced": 0,
+    "smil": 0,
+    "identicalAfterMs": 1500
+  },
+  {
+    "width": 390,
+    "phase": "night",
+    "movingBefore": 54,
+    "runningReduced": 0,
+    "smil": 0,
+    "identicalAfterMs": 1500
+  },
+  {
+    "width": 1440,
+    "phase": "day",
+    "movingBefore": 22,
+    "runningReduced": 0,
+    "smil": 0,
+    "identicalAfterMs": 1500
+  },
+  {
+    "width": 1440,
+    "phase": "dusk",
+    "movingBefore": 22,
+    "runningReduced": 0,
+    "smil": 0,
+    "identicalAfterMs": 1500
+  },
+  {
+    "width": 1440,
+    "phase": "night",
+    "movingBefore": 54,
+    "runningReduced": 0,
+    "smil": 0,
+    "identicalAfterMs": 1500
+  }
+]

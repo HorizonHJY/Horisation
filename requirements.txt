@@ -15,3 +15,4 @@ eventlet>=0.35.0
 redis>=5.0.0
 pywebpush>=2.0.0        # VAPID Web Push for PWA notifications
 Pillow>=10.0.0          # server-drawn Market share card (Backend/Service/export_card.py)
+fpdf2>=2.8.0            # server-built Market listings PDF (Backend/Service/export_pdf.py), LGPL-3.0
