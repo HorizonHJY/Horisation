@@ -41,3 +41,27 @@ curl -L -o /tmp/NotoSerifCJKsc-Regular.otf \
 python3 scripts/subset_export_font.py /tmp/NotoSerifCJKsc-Regular.otf \
   Backend/assets/fonts/NotoSerifCJKsc-Regular.subset.otf /tmp/coverage.txt
 ```
+
+## Faces for the listings PDF (`Backend/Service/export_pdf.py`)
+
+All four are subsets, shipped with the backend, and licensed under the
+**SIL Open Font License 1.1** (`OFL.txt`); the Font Awesome icon designs are
+additionally CC BY 4.0. They are rebuilt by `scripts/subset_pdf_fonts.py`
+(needs `pip install fonttools brotli`).
+
+| File | Face | Used for | Source | Size | Coverage |
+|---|---|---|---|---|---|
+| `NotoSerifCJKsc-SemiBold.subset.ttf` | Noto Serif CJK SC SemiBold | Chinese in titles, the cover name, values | https://github.com/notofonts/noto-cjk (`Serif/OTF/SimplifiedChinese/NotoSerifCJKsc-SemiBold.otf`) | 7.7 MB | the ranges in the table above plus the Big5 level-1 hanzi (common traditional forms), 9 900 codepoints |
+| `NotoSerifCJKsc-Regular.subset.ttf` | Noto Serif CJK SC Regular | body text, labels | the `.subset.otf` above, same 7 827 codepoints | 5.3 MB | as above |
+| `PlayfairDisplay-SemiBold.subset.ttf` | Playfair Display, static instance at wght 600 | Latin letters and digits in titles, prices, the cover | https://github.com/google/fonts (`ofl/playfairdisplay/PlayfairDisplay[wght].ttf`) | 56 KB | Basic Latin, Latin-1, Latin Extended-A, punctuation, 338 codepoints; digits are the lining figures |
+| `FontAwesome6Free-Solid.subset.ttf` + `fa-solid-map.json` | Font Awesome 6 Free Solid 6.4.0 | category icons, arrows, contact icons | npm `@fortawesome/fontawesome-free@6.4.0` (`webfonts/fa-solid-900.ttf`, names from `css/all.css`) | 357 KB | 1 390 icons; the JSON maps `fa-couch` style names to codepoints |
+
+The two Noto faces are stored with TrueType outlines (converted from the CFF
+originals with fontTools' cu2qu). fpdf2 re-subsets every face on each build,
+and the CFF path made a 16-page file take twice as long; the Regular `.ttf`
+therefore duplicates the `.otf` the share card still uses.
+
+The PDF draws each character with the first face in its chain that has it
+(Playfair → Noto SemiBold → Noto Regular for titles). A character none of
+them has (emoji, Hangul, rare hanzi) is left out of the PDF rather than drawn
+as a box.

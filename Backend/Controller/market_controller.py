@@ -922,20 +922,81 @@ def export_card_png():
     })
 
 
+EXPORT_CONTACT_KEYS = ('address', 'phone', 'wechat')
+
+
+def _export_contact_values(me):
+    """What each contact tick would print on the PDF cover, from the caller's
+    own profile; '' when nothing is saved. The address is the street line,
+    the second line and the postal code, joined."""
+    def field(key):
+        return str(me.get(key) or '').strip()
+    return {
+        'address': ', '.join(part for part in (field('address'), field('address2'), field('postal_code')) if part),
+        'phone': field('phone'),
+        'wechat': field('wechat'),
+    }
+
+
+def _export_contacts(me):
+    """The contact details that go on the cover: only the ones named in
+    `?contacts=address,phone,wechat` and only when the profile has them. With
+    no `contacts` parameter the answer is empty, so nothing is printed unless
+    the seller ticked it for this export."""
+    ticked = {part.strip() for part in (request.args.get('contacts') or '').split(',')}
+    values = _export_contact_values(me)
+    return {key: values[key] for key in EXPORT_CONTACT_KEYS if key in ticked and values[key]}
+
+
+def _export_display_name(me):
+    return str(me.get('display_name') or '').strip()
+
+
+def _content_disposition(filename, fallback):
+    """`inline` with the real (possibly Chinese) name in RFC 5987 form and an
+    ASCII name for anything that cannot read it."""
+    from urllib.parse import quote
+    return f"inline; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename, safe='')}"
+
+
+@market_bp.route('/export-options', methods=['GET'])
+@login_required
+def export_options():
+    """What the export dialog needs before it asks for the PDF: the default
+    file name (`<display name>_<Chicago date>_二手listing.pdf`, the username
+    when the display name is empty) and, for each contact detail that can go
+    on the cover, whether the caller has saved one and what it says. The
+    values are the caller's own profile, sent only to them."""
+    me = request.current_user
+    lang = _export_lang(me)
+    values = _export_contact_values(me)
+    return jsonify({
+        'ok': True,
+        'filename': export_pdf.default_filename(_export_display_name(me), me['username'], _chicago_today(), lang),
+        'contacts': {key: {'available': bool(values[key]), 'value': values[key]} for key in EXPORT_CONTACT_KEYS},
+    })
+
+
 @market_bp.route('/export-listings.pdf', methods=['GET'])
 @login_required
 def export_listings_pdf():
-    """The seller's active listings as a PDF catalogue (US Letter, real text):
-    every photo, whole title and description, price, original price,
-    negotiable, category, condition, delivery, a link to each listing.
+    """The seller's active listings as a PDF (US Letter, real text): a cover
+    with their display name, a profile link and thumbnails, then one page per
+    listing with its photos, whole title and description, price, original
+    price, negotiable, category, condition, delivery and a button that opens
+    the listing.
 
     Same selection rules as the share card (`?lang=`, optional `?ids=`), 400
-    NO_ACTIVE_LISTINGS when nothing qualifies. Built on the server by
-    export_pdf.py; cached 60 s per user + language + day + chosen ids +
-    listing revision. The file is named with the Chicago date. X-Export-Pages
-    and X-Export-Count tell the dialog what it got; X-Export-Photos-Missing is
-    the number of photos that could not be loaded in time (0 normally). No contact text, address,
-    real name, view count or reservation goes into the file.
+    NO_ACTIVE_LISTINGS when nothing qualifies. `?contacts=address,phone,wechat`
+    puts those profile details on the cover; without it none are printed.
+    `?filename=` names the download (/ \\ : * ? " < > | removed; empty means the
+    default `<display name>_<Chicago date>_二手listing.pdf`). Built on the
+    server by export_pdf.py; cached 60 s per user + language + day + chosen
+    ids + display name + ticked contact details + listing revision.
+    X-Export-Pages and X-Export-Count tell the dialog what it got;
+    X-Export-Photos-Missing is the number of photos that could not be loaded
+    in time (0 normally). The listing's contact text, view count and
+    reservation never go into the file.
     """
     me = request.current_user
     lang = _export_lang(me)
@@ -944,10 +1005,14 @@ def export_listings_pdf():
         return error
     categories = {c['slug']: c for c in market_db.get_categories(active_only=False)}
     today = _chicago_today()
-    result = export_pdf.export_pdf(active, me['username'], lang, categories, date=today, ids=ids)
+    display_name = _export_display_name(me)
+    result = export_pdf.export_pdf(active, me['username'], lang, categories, display_name=display_name,
+                                   contacts=_export_contacts(me), date=today, ids=ids)
+    filename = export_pdf.safe_filename(request.args.get('filename'),
+                                        export_pdf.default_filename(display_name, me['username'], today, lang))
     return Response(result['pdf'], mimetype='application/pdf', headers={
         'Cache-Control': 'private, no-store',
-        'Content-Disposition': f'inline; filename="arch-bay-listings-{today}.pdf"',
+        'Content-Disposition': _content_disposition(filename, f'arch-bay-listings-{today}.pdf'),
         'X-Export-Pages': str(result['pages']),
         'X-Export-Count': str(result['count']),
         'X-Export-Photos-Missing': str(result.get('missing') or 0),

@@ -24,6 +24,7 @@ import {
 import { DELIVERY_ICON, marketBrowseSchema, listingMatches, justListedCutoff } from '../lib/marketFilters'
 import { MINE_SORT_DEFAULT, filterMyListings, sortMyListings, listingDateOnly } from '../lib/myListings'
 import { fromParams, toParams, countActive } from '../lib/filterState'
+import { PDF_EXT, cleanExportName, dispositionName, requestedExportName } from '../lib/exportFile'
 
 /* Enums are codes; their text lives at market.enum.<group>.<code> and shows
    one language at a time (PRODUCT.md, 2026-12-07). Server categories carry
@@ -1612,6 +1613,8 @@ function ExportBoardsModal({ busy, onConfirm, onClose }) {
    the answer. `ids` narrows either one to the listings picked in select
    mode; the server filters them again to the caller's own active ones. */
 const EXPORT_FORMAT_KEY = 'archbay.export.format'
+// Contact details the PDF cover can carry, in the order they are printed.
+const EXPORT_CONTACTS = ['address', 'phone', 'wechat']
 const EXPORT_KINDS = {
   pdf: { path: '/api/market/export-listings.pdf', mime: 'application/pdf', ext: 'pdf' },
   png: { path: '/api/market/export-card.png',     mime: 'image/',          ext: 'png' },
@@ -1688,14 +1691,21 @@ class ExportRefused extends Error {
    handle (close cancels the request); the time limit aborts the same
    controller and is reported as ExportTimeout so the dialog can say "took
    too long" instead of the generic failure. The page and listing counts ride
-   on response headers; the file name is the server's (Chicago date). */
-async function fetchExport(kind, { lang, ids }, controller, ms) {
+   on response headers; the file name is the server's (the name asked for, or
+   its default with the Chicago date), read from the RFC 5987 `filename*`.
+   `filename` and `contacts` apply to the PDF only: the name typed in the
+   dialog and the contact details ticked for the cover. */
+async function fetchExport(kind, { lang, ids, filename, contacts }, controller, ms) {
   const spec = EXPORT_KINDS[kind]
   let timedOut = false
   const timer = setTimeout(() => { timedOut = true; controller.abort() }, ms)
   try {
     const qs = new URLSearchParams({ lang })
     if (ids) qs.set('ids', ids.join(','))
+    if (kind === 'pdf') {
+      if (filename) qs.set('filename', filename)
+      if (contacts?.length) qs.set('contacts', contacts.join(','))
+    }
     const res = await fetch(`${spec.path}?${qs}`, {
       credentials: 'include', signal: controller.signal, cache: 'no-store',
     })
@@ -1707,10 +1717,9 @@ async function fetchExport(kind, { lang, ids }, controller, ms) {
     }
     const blob = await res.blob()
     if (!blob.type.startsWith(spec.mime)) throw new Error(`export ${kind} ${blob.type || 'no type'}`)
-    const named = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')
     return {
       kind, blob,
-      name: named?.[1] || `arch-bay-listings-${isoDay()}.${spec.ext}`,
+      name: dispositionName(res.headers.get('Content-Disposition')) || `arch-bay-listings-${isoDay()}.${spec.ext}`,
       pages: Number(res.headers.get('X-Export-Pages')) || null,
       count: Number(res.headers.get('X-Export-Count')) || null,
       missing: Number(res.headers.get('X-Export-Photos-Missing')) || 0,
@@ -1781,6 +1790,17 @@ function ExportModal({ listings, selection = null, onClose }) {
   /* Failures show inside the dialog. The page toast now sits under the tab
      bar, behind this dialog's backdrop, where nobody mid-export would see it. */
   const [error, setError]         = useState(null)
+  /* PDF only. `options` is what the server says about this seller: the
+     default file name and which contact details their profile has. The name
+     box starts with that default; the three ticks start off, and a detail
+     the profile does not have cannot be ticked. */
+  const [options, setOptions]     = useState(null)
+  const [optionsState, setOptionsState] = useState('loading')   // loading | ok | failed
+  const [optionsTry, setOptionsTry] = useState(0)
+  const [fileName, setFileName]   = useState('')
+  const [contacts, setContacts]   = useState({ address: false, phone: false, wechat: false })
+  const nameTouched = useRef(false)
+  const fieldId = useId()
   const mobile = useMobileExport()
   /* Closing the dialog cancels whatever is generating: the request is
      aborted, every await re-checks this flag and bails out silently, and the
@@ -1802,6 +1822,18 @@ function ExportModal({ listings, selection = null, onClose }) {
   }, [cancelExport])
   useEffect(() => () => { if (rendered?.url) URL.revokeObjectURL(rendered.url) }, [rendered])
   const handleClose = () => { cancelExport(); onClose() }
+  useEffect(() => {
+    let alive = true
+    setOptionsState('loading')
+    api.get(`/api/market/export-options?lang=${lang}`).then(d => {
+      if (!alive) return
+      if (!d.ok) { setOptionsState('failed'); return }
+      setOptions(d)
+      setOptionsState('ok')
+      if (!nameTouched.current) setFileName(String(d.filename || '').replace(/\.pdf$/i, ''))
+    })
+    return () => { alive = false }
+  }, [lang, optionsTry])
   const shareable = useMemo(() => canShareFiles('image/png'), [])
   const pdfShareable = useMemo(() => canShareFiles('application/pdf', 'probe.pdf'), [])
   // Only what is for sale right now goes on a file meant for strangers; the
@@ -1842,7 +1874,11 @@ function ExportModal({ listings, selection = null, onClose }) {
         const controller = new AbortController()
         abortRef.current = controller
         try {
-          const file = await fetchExport(format, { lang, ids: selection?.ids }, controller, limits.fetch)
+          const file = await fetchExport(format, {
+            lang, ids: selection?.ids,
+            filename: requestedExportName(fileName),
+            contacts: EXPORT_CONTACTS.filter(key => contacts[key] && options?.contacts?.[key]?.available),
+          }, controller, limits.fetch)
           if (cancelledRef.current) return
           setRendered({ ...file, url: URL.createObjectURL(file.blob) })
         } finally {
@@ -1967,6 +2003,58 @@ function ExportModal({ listings, selection = null, onClose }) {
                     </button>
                   ))}
                 </div>
+                {isPdf && (
+                  <div className="export-pdf-options" data-export-pdf-options>
+                    <div className="export-field">
+                      <label className="export-field__label" htmlFor={`${fieldId}-name`}>{t('market.export.fileNameLabel')}</label>
+                      <div className="export-name">
+                        <input id={`${fieldId}-name`} type="text" className="form-control form-control-sm export-name__input"
+                               value={fileName} maxLength={120} disabled={rendering} autoComplete="off" spellCheck={false}
+                               aria-describedby={`${fieldId}-name-hint`} data-export-filename
+                               onChange={e => { nameTouched.current = true; setFileName(cleanExportName(e.target.value)) }} />
+                        <span className="export-name__ext" aria-hidden="true">{PDF_EXT}</span>
+                      </div>
+                      <p className="export-field__hint" id={`${fieldId}-name-hint`}>{t('market.export.fileNameHint')}</p>
+                    </div>
+                    <fieldset className="export-field export-contacts" disabled={rendering}
+                              aria-describedby={`${fieldId}-contacts-hint`} data-export-options-state={optionsState}>
+                      <legend className="export-field__label">{t('market.export.contactsLabel')}</legend>
+                      <p className="export-field__hint" id={`${fieldId}-contacts-hint`}>{t('market.export.contactsHint')}</p>
+                      {EXPORT_CONTACTS.map(key => {
+                        const info = options?.contacts?.[key]
+                        const available = !!info?.available
+                        return (
+                          <div className="form-check export-contacts__row" key={key}>
+                            <input type="checkbox" className="form-check-input" id={`${fieldId}-${key}`}
+                                   checked={available && contacts[key]} disabled={!available} data-export-contact={key}
+                                   onChange={e => setContacts(prev => ({ ...prev, [key]: e.target.checked }))} />
+                            <label className="form-check-label" htmlFor={`${fieldId}-${key}`}>
+                              <span className="export-contacts__name">{t(`market.export.contact.${key}`)}</span>
+                              <span className={`export-contacts__value${available ? '' : ' is-empty'}`}>
+                                {available ? info.value
+                                  : optionsState === 'ok' ? t('market.export.contactEmpty')
+                                  : optionsState === 'loading' ? t('market.export.contactsLoading') : ''}
+                              </span>
+                            </label>
+                          </div>
+                        )
+                      })}
+                      {optionsState === 'failed' && (
+                        <p className="export-field__hint" role="status" data-export-options-failed>
+                          {t('market.export.contactsFailed')}{' '}
+                          <button type="button" className="btn btn-link btn-sm p-0 align-baseline"
+                                  onClick={() => setOptionsTry(n => n + 1)}>{t('market.export.contactsRetry')}</button>
+                        </p>
+                      )}
+                      {optionsState === 'ok' && options && EXPORT_CONTACTS.some(key => !options.contacts?.[key]?.available) && (
+                        <p className="export-field__hint" data-export-contacts-where>
+                          {t('market.export.contactsWhere')}{' '}
+                          <Link to="/profile" onClick={handleClose}>{t('market.export.contactsOpenProfile')}</Link>
+                        </p>
+                      )}
+                    </fieldset>
+                  </div>
+                )}
                 <p className="export-count" data-export-count>
                   {activeCount === 0
                     ? t(selection ? 'market.export.noneActiveSelected' : 'market.export.noneActive')
