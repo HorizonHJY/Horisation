@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth, useTheme, useFeature } from '../App'
 import { api } from '../api'
 import { useI18n, LangSwitch } from '../i18n'
+import HolidayDecor from '../holiday/HolidayDecor'
 
 export default function Topbar({ onMenuClick, menuButtonVisible = true }) {
   const { user, logout } = useAuth()
@@ -32,6 +33,9 @@ export default function Topbar({ onMenuClick, menuButtonVisible = true }) {
           <i className="fas fa-bars" aria-hidden="true" />
         </button>
       )}
+      {/* Nothing on an ordinary day. On a holiday it fills the free space
+          between the menu button and the controls, and stays inside it. */}
+      <HolidayDecor slot="topbar" />
       <span className="me-auto" />
       {!user && (
         <div className="d-flex align-items-center gap-1">
