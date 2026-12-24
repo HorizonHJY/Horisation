@@ -2,7 +2,8 @@
 
 PR1–PR3 backend shipped in 1.0.68; PR4 shipped the `/farm` page and For Fun
 navigation entry after Pet in 1.0.69. PR5 game feel and horizon-only closed beta
-are local and unreleased.
+are local and unreleased. The 2026-12-23 plot menu and growth stages are local
+and unreleased too; see [Plot menu and growth stages](#plot-menu-and-growth-stages-2026-12-23-local--unreleased).
 
 ## Closed beta (PR5, local / unreleased)
 
@@ -180,6 +181,7 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | POST | `/api/farm/harvest` | `{slot}` → updated Me + `gained,crop,farm_xp_awarded,xp_delta` |
 | POST | `/api/farm/steal` | `{owner,slot}` → `gained:1,crop,yield_left_hidden:true,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; never the owner's yield |
 | POST | `/api/farm/use_item` | `{item_type:'fertilizer',slot}` → updated Me + `new_ready_at` |
+| POST | `/api/farm/uproot` | `{slot,crop_seq}` → updated Me + `uprooted:{slot,crop}`; growing crops only, nothing refunded |
 | GET | `/api/farm/friends` | `friends:[{username,display_name,avatar_url,has_ripe,ripe_count}]`, ripe first; no blocked pairs |
 | GET | `/api/farm/u/<username>` | `owner:{username,display_name},plots,steals_today,steal_cap`; friends only, no self |
 | GET | `/api/farm/log?limit=50` | Own `events:[{id,actor,actor_display,kind,slot,crop,amount,created_at}]`; newest first, 30-day window, limit clamped to 1–100 |
@@ -388,6 +390,121 @@ worker startup failure has no fallback; duplicated `_push_if_offline` logic;
 no retention purge on `farm_coin_ledger`; cross-module use of private
 `farm_db._utcnow`.
 
+
+## Plot menu and growth stages (2026-12-23, local / unreleased)
+
+Only My Farm changed. Shop, Warehouse, Prices and Log keep their function and
+layout and only show the redrawn crops. No number, price or growth time moved.
+Plan: [plans/2026-12-23-farm-radial-menu.md](plans/2026-12-23-farm-radial-menu.md).
+
+### Uproot (the only backend change)
+
+`POST /api/farm/uproot {slot, crop_seq}`, same decorators as `/plant`
+(login, horizon-only closed beta, shared write limiter). `farm_db.uproot`
+settles the plot first inside `_write_session`, then clears it with a
+conditional UPDATE on `crop_seq`, crop and "still growing", and checks the
+row count, so two taps clear once. It refunds nothing, grants no yield or XP,
+writes no coin ledger row and no log row, and leaves `crop_seq` as it is (the
+next planting increments it as before). No schema change.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BAD_SLOT` | slot is not an integer |
+| 404 | `PLOT_LOCKED` | plot not bought |
+| 400 | `PLOT_EMPTY` | nothing planted (includes withered and cleared) |
+| 409 | `PLOT_CHANGED` | `crop_seq` missing, not an integer, or not the current planting |
+| 400 | `ALREADY_RIPE` | ripe crops are harvested, not dug up |
+| 429 | `RATE_LIMITED` | shared farm write limiter |
+
+A durian is one row: uprooting it removes the whole tree and does not give the
+sapling back.
+
+### Growth stages
+
+`lib/farm.js` `GROWTH_STAGES` is configuration: each stage has a key and the
+share of the growth time at which it begins (sprout 0, growing 0.3, ripe 1). A
+crop with four or five stages needs one more entry there and its art.
+`growthInfo(plot, now)` returns the current stage, the next one, seconds to
+the next stage and seconds to ripe, from the latest server `planted_at` and
+`ready_at` (so fertilizer moves the stage with it). **Ripe is only the
+server's `state === 'ripe'`.** A local countdown at zero stays on the growing
+art and reports `checking`. A durian uses the three stages for its first
+cycle and stays a grown tree between later fruits. Ripe crops inside the last
+12 hours before `wither_at` droop (`isWilting`); a durian has no wither time.
+
+### The land
+
+Plots are drawn as ground (`LandPlot.jsx`), three columns on a phone and six
+from 1024px. No white card and no text at rest: number, crop and stage are in
+the button's `aria-label`. Hover or keyboard focus on a pointer device shows a
+tip with crop, stage, time to the next stage and time to ripe; a ripe plot
+shows its yield and the time left before it withers. Slots not bought yet are
+grassy waste ground (`WastePlot`) up to `MAX_PLOTS`; tapping one opens Shop on
+the plot item. `CropArt.jsx` redraws all 12 crops per stage as SVG with shared
+parts, no bitmaps and no dependency. `/dev/farm-preview` (development builds
+only) shows every crop and stage at 96px and 40px.
+
+A friend's farm keeps the text cards with the protected / stealable wording and
+tap to steal. It uses the new art and has no menu.
+
+### Plot menu
+
+`PlotMenu.jsx`, built on the shared `Modal` (focus trap, Escape, scroll lock,
+focus back to the plot). Geometry is pure and unit-tested in
+`lib/radialMenu.js`: `radialLayout` and `placeMenu`.
+
+- Seeds fan over the top from 9 to 3 o'clock: up to seven on one ring
+  (radius 140px), more as seven outside and up to five inside (82px). Tools sit
+  at fixed places on a 114px radius: shovel at 7 o'clock, close at 6, hand at 5.
+  Buttons are 52px with at least 6px between them. Tools are greyed, never removed.
+- The menu is centred on the tapped plot and nudged inward at the screen edges
+  and below the top bar. On a screen too narrow for the rings (320px with 12
+  seeds) the seeds become one sideways-scrolling row; nothing overlaps.
+- What is offered comes from `menuModel` and the latest `me.plots`:
+  empty (also withered and cleared) → seeds on, shovel and hand grey;
+  growing → fertilizer alone at 12 o'clock, shovel on, hand grey;
+  ripe → hand on and emphasised, shovel grey; checking → close only.
+- Seeds are `me.unlocked`, with art and price; a free one says Free. A seed you
+  cannot afford or that is at its planting limit is grey with `aria-disabled`;
+  tapping it sends nothing and says why, and coins-short offers *Sell in
+  Warehouse*. One tap plants and the menu closes.
+- The shovel asks twice: the first tap arms it for three seconds, the second
+  digs. The hand harvests through the same `act()` as before. After a harvest
+  **the menu stays open** as the empty-plot seed ring, with the last crop
+  planted there lightly highlighted. `WAREHOUSE_FULL` says so and offers *Go
+  sell*.
+- Fertilizer is unchanged in rule: one per growing plot per cycle, the button
+  shows how many are left and is grey when there are none or it was used.
+- While a request is out the plot shows a spinner and every control is inert;
+  a failure leaves the menu open with the server's message. Nothing shows
+  success before the server answers.
+
+### Feedback
+
+- Harvest: the fruit flies to the Warehouse tab with `+N crop`, and the
+  warehouse count bumps (`HarvestFlight`; skipped under reduced motion, the
+  text still appears).
+- A new crop unlock or a level change shows one short banner that does not
+  block input (`Celebration`).
+- Thefts: on entering My Farm the page reads the existing `/api/farm/log` and
+  puts a bubble on each plot robbed since the last visit. The watermark is
+  `localStorage['farm.stolenSeen.v1:<username>']`; a first visit anchors it
+  silently.
+- Sky: Chicago 06:00–16:59 day, 17:00–18:59 dusk, otherwise night
+  (`skyPhase`). Presentation only.
+- Sound: `lib/farmSound.js` synthesizes four cues (plant, harvest, uproot,
+  sell) with Web Audio oscillators, each under 0.3s. No audio files. The audio
+  context is created only inside a click. The header has a mute button, on by
+  default, stored in `localStorage['farm.sound.v1']`.
+- Motion: sprout sway, growing sway, ripe bob and glow, staggered per plot; a
+  pop when a crop crosses a stage while the page is open; the menu fans out in
+  150ms. Transform and opacity only. Animations pause while the tab is hidden
+  and none run under `prefers-reduced-motion: reduce`.
+
+`PlantSheet.jsx` is deleted (copy in `_archive/frontend-components/`). The
+PR5 paragraph below about tapping a plot describes the previous behaviour.
+
+Verification and screenshots: [evidence](fix-shots/20261223-farm-radial-menu/verification.md).
 
 ## Frontend game feel (PR5)
 

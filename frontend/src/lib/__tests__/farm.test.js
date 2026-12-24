@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { plotState, secondsLeft, fmtDuration, groupShop, sellTotal, canSteal, dayPhase, chicagoDayPhase, tutorialStep } from '../farm.js'
+import { plotState, secondsLeft, fmtDuration, groupShop, sellTotal, canSteal, skyPhase, chicagoSkyPhase, tutorialStep, growthInfo, artStage, isWilting, plotDetails, menuModel, stolenBubbles, detailText, plotLabel, stagesFor } from '../farm.js'
 import { translate } from '../../i18n/dict.js'
 
 const now = Date.UTC(2026, 11, 19, 12)
@@ -53,13 +53,16 @@ test('standalone shop plot title and ripe-friend plurals render without raw plac
 })
 
 
-test('Chicago day/night boundaries are independent of browser timezone and DST', () => {
-  for (const hour of [0, 5, 18, 23]) assert.equal(dayPhase(hour), 'night')
-  for (const hour of [6, 12, 17]) assert.equal(dayPhase(hour), 'day')
-  assert.equal(chicagoDayPhase(Date.parse('2026-12-20T11:59:00Z')), 'night')
-  assert.equal(chicagoDayPhase(Date.parse('2026-12-20T12:00:00Z')), 'day')
-  assert.equal(chicagoDayPhase(Date.parse('2026-07-20T11:00:00Z')), 'day')
-  assert.equal(chicagoDayPhase(Date.parse('2026-07-20T23:00:00Z')), 'night')
+test('Chicago day/dusk/night boundaries are independent of browser timezone and DST', () => {
+  for (const hour of [0, 5, 19, 23]) assert.equal(skyPhase(hour), 'night')
+  for (const hour of [6, 12, 16]) assert.equal(skyPhase(hour), 'day')
+  for (const hour of [17, 18]) assert.equal(skyPhase(hour), 'dusk')
+  assert.equal(chicagoSkyPhase(Date.parse('2026-12-20T11:59:00Z')), 'night')
+  assert.equal(chicagoSkyPhase(Date.parse('2026-12-20T12:00:00Z')), 'day')
+  assert.equal(chicagoSkyPhase(Date.parse('2026-12-20T23:30:00Z')), 'dusk')
+  assert.equal(chicagoSkyPhase(Date.parse('2026-07-20T11:00:00Z')), 'day')
+  assert.equal(chicagoSkyPhase(Date.parse('2026-07-20T22:00:00Z')), 'dusk')
+  assert.equal(chicagoSkyPhase(Date.parse('2026-07-21T00:00:00Z')), 'night')
 })
 test('tutorial resumes only from server plots and warehouse, never cosmetic time', () => {
   const empty = { slot: 0, crop: null, state: 'empty', crop_seq: 0 }
@@ -71,4 +74,123 @@ test('tutorial resumes only from server plots and warehouse, never cosmetic time
   assert.equal(tutorialStep({ plots: [{ ...empty, crop_seq: 1 }] }), null)
   assert.equal(tutorialStep({ plots: [{ ...empty, crop_seq: 1 }], warehouse: { items: [{ crop: 'carrot', quantity: 10 }] } }), 'sell')
   assert.equal(tutorialStep({ plots: [{ ...empty, crop_seq: 1 }], warehouse }), 'complete')
+})
+
+const iso = offset => new Date(now + offset).toISOString()
+const grow = (crop, plantedAgo, readyIn, extra = {}) => ({ slot: 0, crop, state: 'growing', planted_at: iso(-plantedAgo), ready_at: iso(readyIn), ...extra })
+test('growth stages follow elapsed share of the growth time and ripe is only the server word', () => {
+  assert.equal(growthInfo({ crop: null, state: 'empty' }, now), null)
+  const fresh = growthInfo(grow('wheat', 0, 3600000), now)
+  assert.deepEqual([fresh.stage, fresh.next, fresh.secondsToNext, fresh.secondsToRipe, fresh.checking], ['sprout', 'growing', 1080, 3600, false])
+  const justUnder = growthInfo(grow('wheat', 1079000, 2521000), now)
+  assert.deepEqual([justUnder.stage, justUnder.secondsToNext], ['sprout', 1])
+  const third = growthInfo(grow('wheat', 1080000, 2520000), now)
+  assert.deepEqual([third.stage, third.next, third.secondsToNext, third.secondsToRipe], ['growing', 'ripe', 2520, 2520])
+  const nearly = growthInfo(grow('wheat', 3599000, 1000), now)
+  assert.deepEqual([nearly.stage, nearly.secondsToRipe, nearly.checking], ['growing', 1, false])
+  // The local clock ran out but the server has not said ripe: stay growing, flag checking.
+  const zero = growthInfo(grow('wheat', 3600000, 0), now)
+  assert.deepEqual([zero.stage, zero.checking, zero.progress], ['growing', true, 1])
+  assert.equal(artStage(grow('wheat', 3600000, -5000), now), 'growing')
+  const ripe = growthInfo({ crop: 'wheat', state: 'ripe', planted_at: iso(-10), ready_at: iso(-1) }, now)
+  assert.deepEqual([ripe.stage, ripe.next, ripe.secondsToRipe, ripe.progress], ['ripe', null, 0, 1])
+})
+test('fertilizer and the first 60-second carrot use the latest server timestamps', () => {
+  // Fertilizer pulls ready_at forward: one hour in, two hours left becomes thirty minutes left.
+  assert.equal(growthInfo(grow('corn', 3600000, 7200000), now).stage, 'growing')
+  const before = growthInfo(grow('corn', 600000, 7200000), now)
+  const after = growthInfo(grow('corn', 600000, 1200000), now)
+  assert.deepEqual([before.stage, after.stage, after.secondsToRipe], ['sprout', 'growing', 1200])
+  const carrot = at => growthInfo({ crop: 'carrot', state: 'growing', planted_at: iso(0), ready_at: iso(60000) }, now + at)
+  assert.deepEqual([carrot(0).stage, carrot(0).secondsToNext, carrot(17000).stage, carrot(18000).stage, carrot(59000).secondsToRipe], ['sprout', 18, 'sprout', 'growing', 1])
+  // Missing planted_at cannot divide: fall back to the countdown alone.
+  const bare = growthInfo({ crop: 'corn', state: 'growing', ready_at: iso(5000) }, now)
+  assert.deepEqual([bare.stage, bare.secondsToNext, bare.checking], ['sprout', 5, false])
+})
+test('a durian grows in three stages once and then stays a grown tree between fruits', () => {
+  const first = growthInfo(grow('durian', 1000, 9000, { durian: { fruits_taken: 0, next_fruit_at: iso(9000) } }), now)
+  assert.deepEqual([first.stage, first.mature], ['sprout', false])
+  const later = growthInfo(grow('durian', 90000000, -1, { durian: { fruits_taken: 2, next_fruit_at: iso(7200000) } }), now)
+  assert.deepEqual([later.stage, later.next, later.mature, later.secondsToNext, later.secondsToRipe, later.checking], ['growing', 'ripe', true, 7200, 7200, false])
+  assert.equal(stagesFor('durian').at(-1).key, 'ripe')
+  assert.equal(artStage({ crop: null, state: 'withered_cleared' }, now), 'withered')
+  assert.equal(artStage({ crop: null, state: 'empty' }, now), 'seed')
+})
+test('details name the next stage, the ripe time, the yield and the last twelve hours', () => {
+  const en = (key, params) => translate('en', key, params), zh = (key, params) => translate('zh', key, params)
+  const lines = plotDetails(grow('wheat', 0, 3600000), now)
+  assert.deepEqual(lines.map(l => l.key), ['farm.detail.toNext', 'farm.detail.toRipe'])
+  assert.deepEqual(plotDetails(grow('wheat', 1800000, 1800000), now).map(l => l.key), ['farm.detail.toRipe'])
+  assert.deepEqual(plotDetails(grow('wheat', 3600000, 0), now), [{ key: 'farm.menu.checking' }])
+  assert.deepEqual(plotDetails({ crop: null, state: 'empty' }, now), [{ key: 'farm.detail.tapEmpty' }])
+  const ripe = { slot: 2, crop: 'wheat', state: 'ripe', yield_left: 8, wither_at: iso(13 * 3600000) }
+  assert.equal(isWilting(ripe, now), false)
+  assert.deepEqual(plotDetails(ripe, now).map(l => l.key), ['farm.yield', 'farm.detail.witherIn'])
+  const late = { ...ripe, wither_at: iso(12 * 3600000) }
+  assert.equal(isWilting(late, now), true)
+  assert.deepEqual(plotDetails(late, now).map(l => l.key), ['farm.yield', 'farm.detail.wilting'])
+  assert.equal(isWilting({ crop: 'durian', state: 'ripe' }, now), false)
+  for (const t of [en, zh]) for (const line of [...lines, ...plotDetails(late, now), { key: 'farm.menu.checking' }]) {
+    const text = detailText(line, t)
+    assert.ok(text && text !== line.key && !/[{}]/.test(text), text)
+  }
+  assert.equal(plotLabel(grow('wheat', 0, 3600000, { slot: 2 }), now, en), 'Plot 3 · Wheat · ' + en('farm.stage.sprout'))
+  assert.match(plotLabel({ slot: 0, crop: null, state: 'empty' }, now, zh), /1/)
+})
+const crops = [
+  { slug: 'carrot', seed: 5, hours: 0.02, planted_now: 0, limit: 12 },
+  { slug: 'wheat', seed: 20, hours: 1, planted_now: 0, limit: 12 },
+  { slug: 'durian', seed: 500, hours: 48, planted_now: 1, limit: 1 },
+  { slug: 'mango', seed: 90, hours: 12, planted_now: 0, limit: 12 },
+  { slug: 'ghost', seed: null, hours: 1, planted_now: 0, limit: 12 },
+]
+const me = { coins: 50, unlocked: ['carrot', 'wheat', 'durian', 'mango', 'ghost'], free_seeds: { carrot: 1 }, items: { fertilizer: 2 } }
+test('menu: an empty plot offers unlocked seeds and greys the tools', () => {
+  for (const plot of [{ crop: null, state: 'empty' }, { crop: null, state: 'withered_cleared' }]) {
+    const menu = menuModel({ plot, me, crops, now })
+    assert.deepEqual(menu.seeds.map(s => s.slug), ['carrot', 'wheat', 'durian', 'mango'])
+    assert.deepEqual(menu.seeds.map(s => [s.free, s.price, s.disabled, s.reason]), [[true, 0, false, null], [false, 20, false, null], [false, 500, true, 'limit'], [false, 90, true, 'coins']])
+    assert.equal(menu.seeds[2].limit, 1)
+    assert.equal(menu.seeds[3].short, 40)
+    assert.deepEqual([menu.fertilizer, menu.shovel.disabled, menu.hand.disabled, menu.close.disabled], [null, true, true, false])
+  }
+  assert.ok(menuModel({ plot: { crop: null, state: 'empty' }, me, crops, now, busy: true }).seeds.every(s => s.disabled))
+  assert.deepEqual(menuModel({ plot: { crop: null, state: 'empty' }, me: { ...me, unlocked: ['wheat'] }, crops, now }).seeds.map(s => s.slug), ['wheat'])
+})
+test('menu: growing offers fertilizer and the shovel, ripe only the hand, checking only close', () => {
+  const growing = menuModel({ plot: grow('wheat', 1000, 3600000), me, crops, now })
+  assert.deepEqual([growing.state, growing.seeds.length, growing.fertilizer, growing.shovel.disabled, growing.hand.disabled, growing.hand.reason], ['growing', 0, { count: 2, disabled: false, reason: null }, false, true, 'growing'])
+  assert.deepEqual(menuModel({ plot: grow('wheat', 1000, 3600000, { fertilizer_used: true }), me, crops, now }).fertilizer, { count: 2, disabled: true, reason: 'used' })
+  assert.deepEqual(menuModel({ plot: grow('wheat', 1000, 3600000), me: { ...me, items: {} }, crops, now }).fertilizer, { count: 0, disabled: true, reason: 'none' })
+  const busy = menuModel({ plot: grow('wheat', 1000, 3600000), me, crops, now, busy: true })
+  assert.deepEqual([busy.fertilizer.disabled, busy.shovel.disabled], [true, true])
+  const ripe = menuModel({ plot: { crop: 'wheat', state: 'ripe', yield_left: 8 }, me, crops, now })
+  assert.deepEqual([ripe.seeds.length, ripe.fertilizer, ripe.hand.disabled, ripe.shovel.disabled, ripe.shovel.reason], [0, null, false, true, 'ripe'])
+  const checking = menuModel({ plot: grow('wheat', 3600000, 0), me, crops, now })
+  assert.deepEqual([checking.state, checking.seeds.length, checking.fertilizer, checking.shovel.reason, checking.hand.reason, checking.close.disabled], ['checking', 0, null, 'checking', 'checking', false])
+})
+test('stolen bubbles report only thefts newer than the watermark, one per plot', () => {
+  const events = [
+    { id: 9, kind: 'steal', actor: 'bo', actor_display: 'Bo', slot: 1, amount: 1 },
+    { id: 8, kind: 'steal', actor: 'cy', actor_display: ' ', slot: 1, amount: 2 },
+    { id: 7, kind: 'steal', actor: 'bo', actor_display: 'Bo', slot: 3, amount: 1 },
+    { id: 6, kind: 'harvest', actor: 'me', slot: 2, amount: 4 },
+    { id: 5, kind: 'steal', actor: 'bo', actor_display: 'Bo', slot: 0, amount: 1 },
+    { id: 10, kind: 'steal', actor: 'me', actor_display: 'Me', slot: 4, amount: 1 },
+  ]
+  const { maxId, bubbles } = stolenBubbles(events, 5, 'me')
+  assert.equal(maxId, 10)
+  assert.deepEqual(bubbles, [{ slot: 3, amount: 1, name: 'Bo', count: 1 }, { slot: 1, amount: 3, name: 'Bo', count: 2 }])
+  assert.deepEqual(stolenBubbles(events, 10, 'me'), { maxId: 10, bubbles: [] })
+  assert.deepEqual(stolenBubbles([], 4, 'me'), { maxId: 4, bubbles: [] })
+})
+test('a bubble for several thieves counts everyone once in both languages', () => {
+  const params = { name: 'Bo', count: 2, n: 3 }
+  assert.equal(translate('en', 'farm.stolenBubbleMany', params), '2 people, including Bo, took 3')
+  assert.match(translate('zh', 'farm.stolenBubbleMany', params), /Bo.*2.*3/)
+  assert.equal(translate('en', 'farm.stolenBubble', { name: 'Bo', n: 1 }), 'Bo took 1')
+})
+test('every new farm string exists in both languages', () => {
+  const keys = 'farm.stage.sprout farm.stage.growing farm.stage.ripe farm.detail.tapEmpty farm.detail.toNext farm.detail.toRipe farm.detail.witherIn farm.detail.wilting farm.menu.checking farm.locked.label farm.stolenBubble farm.stolenBubbleMany farm.sound.on farm.sound.off farm.scene.dusk farm.fx.uproot farm.fx.unlock errors.PLOT_CHANGED'.split(' ')
+  for (const lang of ['en', 'zh']) for (const key of keys) assert.notEqual(translate(lang, key), key, lang + ' ' + key)
 })
