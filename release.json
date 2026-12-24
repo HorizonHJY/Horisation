@@ -1,8 +1,8 @@
 {
-  "version": "1.0.76",
-  "display": "1.0.76",
-  "git_sha": "4b3345e",
-  "released_at": "2026-12-22T21:49:34Z",
-  "summary_zh": "首页天气卡改版：17 种动画天气场景、摄氏/华氏一键切换并与 30 天趋势图同步、问候语独立一行。",
-  "summary_en": "Home weather card redesigned: 17 animated scenes, one Celsius/Fahrenheit switch shared with the 30-day trend, greeting on its own line."
+  "version": "1.0.78",
+  "display": "1.0.78",
+  "git_sha": "38d54e4",
+  "released_at": "2026-12-24T17:16:13Z",
+  "summary_zh": "导出分享图时，商品描述再长也不会卡住网站。",
+  "summary_en": "Exporting the share card no longer stalls the site when a listing has a very long description."
 }

@@ -137,8 +137,39 @@ def _units(text: str) -> list[str]:
     return units
 
 
+def _fit_prefix(text: str, font, width: int, suffix: str = '') -> int:
+    """Length of the longest prefix of `text` that, with `suffix` appended,
+    is no wider than `width`.
+
+    The probe doubles from a few characters and then bisects, so the cost
+    follows the length of the answer (one line of text), not the length of
+    `text`. Measuring a 4,000-character string once is already slow, and the
+    old one-character-at-a-time trim did it 4,000 times: about 35 s for one
+    listing, with the worker blocked the whole time."""
+    n = len(text)
+    lo, hi = 0, 1
+    while hi < n and font.getlength(text[:hi] + suffix) <= width:
+        lo, hi = hi, hi * 2
+    hi = min(hi, n)
+    if hi == n and font.getlength(text + suffix) <= width:
+        return n
+    while lo < hi - 1:
+        mid = (lo + hi) // 2
+        if font.getlength(text[:mid] + suffix) <= width:
+            lo = mid
+        else:
+            hi = mid
+    return lo
+
+
 def _ellipsize(line: str, font, width: int) -> str:
-    line = line.rstrip()
+    # Same cap as wrap_text: at most one character per pixel of the column,
+    # so a run of zero-width marks is cut instead of measured whole.
+    line = line[:int(width) + 1].rstrip()
+    # Jump close to the answer first; the loop below then runs a step or two
+    # and keeps the exact trimming rule (drop a character, drop the spaces
+    # before it) the card has always used.
+    line = line[:_fit_prefix(line, font, width, '…') + 1].rstrip()
     while line and font.getlength(line + '…') > width:
         line = line[:-1].rstrip()
     return line + '…'
@@ -156,18 +187,18 @@ def wrap_text(text: str, font, width: int, max_lines: int) -> list[str]:
     i = 0
     while i < len(units):
         u = units[i]
-        if font.getlength(cur + u.rstrip()) <= width:
+        # A unit can be a whole description typed without a space, and a
+        # line can be made of zero-width marks that never fill the column.
+        # A line with more characters than the column has pixels is taken as
+        # full without measuring it, so no line grows with the text; the
+        # split below still finds what fits of an over-long unit.
+        if len(cur) + len(u) <= width and font.getlength(cur + u.rstrip()) <= width:
             cur += u
             i += 1
             continue
         if not cur:
             # A single unit wider than the column: split it by character.
-            head = ''
-            for ch in u:
-                if font.getlength(head + ch) > width:
-                    break
-                head += ch
-            head = head or u[0]
+            head = u[:_fit_prefix(u, font, width)] or u[0]
             lines.append(head)
             units[i] = u[len(head):]
             if not units[i]:
