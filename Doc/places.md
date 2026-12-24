@@ -14,6 +14,9 @@ errors, and actions follow the selected English/Chinese interface language.
   Dessert & Drinks, Other. Empty cuisines are omitted and each visible heading counts its cards.
 - Within each subsection: `sort_order ASC, created_at DESC`.
 - Cards show a 16:9 cover (category icon fallback), title, subtitle, and price or difficulty.
+  A cover far from 16:9 (filling would hide more than a tenth: 4:3, square, portrait) is shown
+  whole over a blurred copy of itself, on the card and in the detail hero (`FramedPhoto`);
+  the price / difficulty badge stays on top. Covers uploaded before the crop dialog need no re-upload.
 - Detail: back link, cover, category/cuisine/price/difficulty/rating badges, title,
   subtitle, address/distance/duration/external link, summary, and plain-text body with
   preserved line breaks. External links use `noopener noreferrer`.

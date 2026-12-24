@@ -3,6 +3,12 @@
 //   frames  Home shelf and Market cards are 4:5; a portrait photo fills
 //           (object-fit: cover), a landscape one is shown whole over a blurred
 //           copy of itself (FramedPhoto)
+//   covers  Groups card + room header and Places card + detail hero are 16:9;
+//           a square logo and a portrait photo are shown whole over a blurred
+//           copy (top and bottom bands both visible), a 16:9 one fills, the
+//           status chip / price badge stays on top, no cover = the old icon.
+//           COVER_SHOTS=before runs only this part without assertions and
+//           writes before-*.png (for a checkout that predates the change)
 //   crop    Places cover, Groups cover (16:9) and the Profile avatar (1:1) open
 //           the shared crop dialog; the confirmed file has the frame's aspect,
 //           dragging changes which part is kept, Escape keeps nothing
@@ -20,12 +26,29 @@ import {
   mockApi, printTable, quietInit,
 } from './smoke-lib.mjs'
 
-const OUT = process.env.SHOT_DIR || path.join(REPO, 'Doc/fix-shots/20261223-landscape-fit')
+const OUT = process.env.SHOT_DIR || path.join(REPO, 'Doc/fix-shots/20261223-cover-whole-photo')
+const BEFORE = process.env.COVER_SHOTS === 'before'
 await fs.mkdir(OUT, { recursive: true })
 const PORTRAIT = path.join(HERE, 'fixtures/portrait-bands.png')   // 600×900: red / green / blue bands
 const portraitUrl = 'data:image/png;base64,' + (await fs.readFile(PORTRAIT)).toString('base64')
 const landscapeUrl = 'data:image/png;base64,' + (await fs.readFile(path.join(HERE, 'fixtures/landscape-bands.png'))).toString('base64')   // 900×600
+const fixtureUrl = async (name) => 'data:image/png;base64,' + (await fs.readFile(path.join(HERE, 'fixtures', name))).toString('base64')
+const squareUrl = await fixtureUrl('square-logo.png')   // 600×600: red band, a ring logo on white, blue band
+const wideUrl = await fixtureUrl('wide-bands.png')      // 1600×900: red / green / blue bands
 const DICT = { en, zh }
+
+// One cover per shape, plus one without: [key, url, how the photo must sit in a 16:9 frame].
+const COVERS = [['square', squareUrl, 'contain'], ['portrait', portraitUrl, 'contain'], ['wide', wideUrl, 'cover'], ['none', null, null]]
+const GROUPS = COVERS.map(([key, url], i) => ({
+  id: `00000000-0000-4000-8000-00000000000${i}`, name: `Cover ${key}`, description: 'Sunday laundry run', category: '',
+  cover_url: url, visibility: 'public', join_policy: 'open', my_status: ['member', 'pending', 'full', null][i],
+  member_count: 3, max_members: 3, members: [], owner: 'mia', owner_display: 'Mia', recruit: null, pending_requests: 0,
+}))
+const PLACES = COVERS.map(([key, url], i) => ({
+  id: `p${i}`, title: `Cover ${key}`, subtitle: 'Soup dumplings', category: 'restaurant', cuisine: 'chinese', price_level: 3,
+  published: true, cover_url: url, sort_order: i, created_at: '2026-12-01T00:00:00', summary: '', body: '', address: '',
+  link_url: '', rating: null, difficulty: null, distance_km: null, duration_min: null,
+}))
 
 const LISTINGS = [0, 1, 2].map(i => ({
   id: `l${i}`, title: `Portrait listing ${i}`, price: 10 + i, category: 'furniture', status: 'active',
@@ -74,6 +97,114 @@ async function cropDialog(page, T, { drag = false, shot } = {}) {
   return dialog
 }
 
+/** Colour at the top and bottom centre of what a frame actually paints. */
+async function bandsOf(page, frame) {
+  const png = (await frame.screenshot()).toString('base64')
+  return page.evaluate(async (b64) => {
+    const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode()
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height
+    const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0)
+    const at = (fy) => {
+      const [r, g, b] = ctx.getImageData(img.width >> 1, Math.round(img.height * fy), 1, 1).data
+      return r > 150 && g < 90 && b < 90 ? 'red' : b > 150 && r < 90 && g < 90 ? 'blue' : 'other'
+    }
+    return [at(0.06), at(0.94)]
+  }, png)
+}
+
+/** One 16:9 cover frame: shape, whole photo vs fill, blurred copy, label on top. */
+async function checkCover(page, frame, expect, where, label) {
+  // Centred, so the sticky top bar is not in the frame's screenshot.
+  await frame.evaluate(el => el.scrollIntoView({ block: 'center' }))
+  await frame.evaluate((el) => {
+    const img = el.matches('img') ? el : [...el.querySelectorAll('img')].pop()   // the room header was a bare <img> before
+    return img.complete || new Promise(r => { img.onload = r; img.onerror = r })
+  })
+  if (BEFORE) return
+  if (expect === 'contain') await frame.locator('img.framed-photo--fit').waitFor()
+  const got = await frame.evaluate((el) => {
+    const bg = el.querySelector('img.framed-photo__bg'); const img = el.querySelector('img.framed-photo')
+    const r = el.getBoundingClientRect(); const ir = img.getBoundingClientRect()
+    return {
+      ratio: r.width / r.height, fit: getComputedStyle(img).objectFit, bg: !!bg,
+      blurred: bg ? /blur/.test(getComputedStyle(bg).filter) : null,
+      inside: ir.left >= r.left - 1 && ir.right <= r.right + 1 && ir.top >= r.top - 1 && ir.bottom <= r.bottom + 1,
+      filled: Math.abs(ir.width - r.width) < 1.5 && Math.abs(ir.height - r.height) < 1.5,
+    }
+  })
+  assert.ok(Math.abs(got.ratio - 16 / 9) < 0.02, `${where}: frame ratio ${got.ratio}`)
+  assert.deepEqual({ fit: got.fit, bg: got.bg, blurred: got.blurred, inside: got.inside, filled: got.filled },
+    { fit: expect, bg: expect === 'contain', blurred: expect === 'contain' ? true : null, inside: true, filled: true }, where)
+  assert.deepEqual(await bandsOf(page, frame), ['red', 'blue'], `${where}: the top and bottom of the photo are both in the frame`)
+  if (label) {
+    await label.waitFor()
+    const onTop = await label.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      return r.width > 0 && (hit === el || el.contains(hit))
+    })
+    assert.ok(onTop, `${where}: label is covered by the photo`)
+  }
+}
+
+async function covers(page, base, name, result) {
+  const pre = BEFORE ? 'before' : 'after'
+  const noOverflow = async (where) => {
+    if (BEFORE) return
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, `${where}: horizontal overflow`)
+  }
+  const real = COVERS.filter(c => c[1])
+  // ── Groups lobby cards ──
+  await page.goto(base + '/groups', { waitUntil: 'networkidle' })
+  await page.locator('.gr-card').nth(COVERS.length - 1).waitFor()
+  for (const [i, [key, , expect]] of real.entries()) {
+    const card = page.locator('.gr-card').nth(i)
+    await checkCover(page, card.locator('.gr-card__img'), expect, `group card ${key}`, card.locator('.gr-card__chip'))
+  }
+  const bare = page.locator('.gr-card').nth(COVERS.length - 1).locator('.gr-card__img')
+  assert.deepEqual([await bare.locator('img').count(), await bare.locator('i.gr-card__ph').count()], [0, 1], 'group card without a cover keeps its icon')
+  await noOverflow('groups lobby')
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.screenshot({ path: path.join(OUT, `${pre}-groups-cards-${name}.png`), fullPage: true })
+  // ── Group room header ──
+  for (const [i, [key, , expect]] of real.entries()) {
+    await page.goto(`${base}/groups?g=${GROUPS[i].id}`, { waitUntil: 'networkidle' })
+    const cover = page.locator('.gr-room__cover')
+    await cover.waitFor()
+    await checkCover(page, cover, expect, `group room ${key}`)
+    if (!BEFORE) {
+      const w = (await cover.boundingBox()).width
+      if (page.viewportSize().width > 640) assert.ok(Math.abs(w - 240) < 1, `group room cover is ${w}px wide`)
+      else assert.ok(w > 300, `group room cover is ${w}px wide on a phone`)
+      assert.equal(await cover.locator('img.framed-photo').getAttribute('alt'), DICT[name.slice(0, 2)].groups.room.coverAlt.replace('{name}', GROUPS[i].name))
+    }
+    await noOverflow(`group room ${key}`)
+    if (key === 'square') await page.screenshot({ path: path.join(OUT, `${pre}-group-room-${name}.png`) })
+  }
+  // ── Places cards ──
+  await page.goto(base + '/places', { waitUntil: 'networkidle' })
+  await page.locator('.pl-card').nth(COVERS.length - 1).waitFor()
+  for (const [i, [key, , expect]] of real.entries()) {
+    const card = page.locator('.pl-card').nth(i)
+    await checkCover(page, card.locator('.pl-card__image'), expect, `place card ${key}`, card.locator('.pl-card__badge'))
+  }
+  const plain = page.locator('.pl-card').nth(COVERS.length - 1).locator('.pl-card__image')
+  assert.deepEqual([await plain.locator('img').count(), await plain.locator('i').count()], [0, 1], 'place card without a cover keeps its icon')
+  await noOverflow('places')
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.screenshot({ path: path.join(OUT, `${pre}-places-cards-${name}.png`), fullPage: true })
+  // ── Place detail hero ──
+  for (const [i, [key, , expect]] of real.entries()) {
+    await page.goto(`${base}/places/p${i}`, { waitUntil: 'networkidle' })
+    const hero = page.locator('.pl-hero')
+    await hero.waitFor()
+    await checkCover(page, hero, expect, `place hero ${key}`)
+    await noOverflow(`place hero ${key}`)
+    if (key === 'square') await page.screenshot({ path: path.join(OUT, `${pre}-place-detail-${name}.png`) })
+  }
+  result.covers = `${real.length}×4`
+}
+
 async function scenario(lang, width) {
   const T = DICT[lang]
   const name = `${lang}@${width}`
@@ -84,7 +215,10 @@ async function scenario(lang, width) {
   await context.route('**/api/market/categories', json({ ok: true, categories: CATEGORIES }))
   await context.route('**/api/market/rail*', json({ ok: true, items: LISTINGS }))
   await context.route('**/api/places/categories', json({ ok: true, categories: [{ slug: 'restaurant' }], cuisines: [{ slug: 'chinese' }] }))
-  await context.route('**/api/places', json({ ok: true, categories: [{ slug: 'restaurant' }], cuisines: [{ slug: 'chinese' }], places: [] }))
+  await context.route('**/api/places', json({ ok: true, categories: [{ slug: 'restaurant' }], cuisines: [{ slug: 'chinese' }], places: PLACES }))
+  await context.route(/\/api\/places\/p\d$/, (route) => json({ ok: true, place: PLACES[Number(route.request().url().slice(-1))] })(route))
+  await context.route('**/api/groups/lobby*', json({ ok: true, groups: GROUPS, categories: [] }))
+  await context.route(/\/api\/groups\/[0-9a-f-]{36}$/, (route) => json({ ok: true, group: GROUPS[Number(route.request().url().slice(-1))] })(route))
   if (process.env.BOOTSTRAP_CSS) {
     const css = await fs.readFile(process.env.BOOTSTRAP_CSS, 'utf8')
     await context.route(/^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)\//, r => r.fulfill({ status: 200, body: '' }))
@@ -93,8 +227,11 @@ async function scenario(lang, width) {
   const page = await context.newPage()
   const errors = collectErrors(page)
   await quietInit(page, lang)
-  const result = { name, rail: '', card: '', place: '', group: '', avatar: '', errors: 0, verdict: 'PASS' }
+  const result = { name, covers: '', rail: '', card: '', place: '', group: '', avatar: '', errors: 0, verdict: 'PASS' }
   try {
+    await covers(page, server.base, name, result)
+    if (BEFORE) { rows.push(result); await context.close(); return }
+
     // ── frames ──
     const ratio = (sel) => page.locator(sel).first().evaluate(el => {
       const r = el.getBoundingClientRect(); const img = el.querySelector('img')
@@ -160,7 +297,10 @@ async function scenario(lang, width) {
     assert.equal(got.mid, 'green', 'default crop is the middle of the photo')
     await page.locator('#pl-cover').setInputFiles(PORTRAIT)
     dialog = await cropDialog(page, T, { drag: true })
+    // The first crop's preview is still on screen until the new file is ready.
+    const firstPreview = await page.locator('.pl-cover-preview img').getAttribute('src')
     await dialog.getByRole('button', { name: T.crop.confirm, exact: true }).click()
+    await page.waitForFunction((old) => { const img = document.querySelector('.pl-cover-preview img'); return img && img.getAttribute('src') !== old }, firstPreview)
     got = await inspect(page.locator('.pl-cover-preview img'))
     assert.equal(got.mid, 'red', 'dragging down keeps the top of the photo')
     result.place = `${got.w}×${got.h}`
@@ -226,6 +366,6 @@ for (const lang of ['en', 'zh']) for (const width of [390, 1440]) {
 }
 await browser.close()
 await server.stop()
-printTable(rows, ['name', 'rail', 'card', 'place', 'group', 'avatar', 'errors', 'verdict'])
-await fs.writeFile(path.join(OUT, 'report.json'), JSON.stringify(rows, null, 2) + '\n')
+printTable(rows, ['name', 'covers', 'rail', 'card', 'place', 'group', 'avatar', 'errors', 'verdict'])
+if (!BEFORE) await fs.writeFile(path.join(OUT, 'report.json'), JSON.stringify(rows, null, 2) + '\n')
 process.exit(failed ? 1 : 0)
