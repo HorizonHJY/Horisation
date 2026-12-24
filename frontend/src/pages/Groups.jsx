@@ -7,6 +7,8 @@ import { parseTs } from '../i18n/fmt'
 import { isImeEnter } from '../lib/enterSubmit'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import ImageCropModal from '../components/ImageCropModal'
+import FramedPhoto from '../components/FramedPhoto'
+import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
 import { useLoading } from '../components/LoadingOverlay'
 import { useSocketEvent } from '../components/SocketProvider'
 import './Groups.css'
@@ -110,7 +112,7 @@ function GroupCard({ g, categories = [], onOpen }) {
             aria-label={t('groups.card.openAria', { name: g.name })}>
       <span className="gr-card__img">
         {cover
-          ? <img src={cover} alt="" loading="lazy" />
+          ? <FramedPhoto src={cover} alt="" loading="lazy" frame={COVER_ASPECT} maxCropped={COVER_MAX_CROPPED} />
           : <i className="fas fa-users gr-card__ph" aria-hidden="true" />
         }
         {status === 'member' && <span className="gr-card__chip gr-card__chip--on">{t('groups.status.member')}</span>}
@@ -635,7 +637,10 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
 
       <header className="gr-room__hero">
         {detail.cover_url
-          ? <img src={detail.cover_url} alt={t('groups.room.coverAlt', { name: detail.name })} className="gr-room__cover" />
+          ? <div className="gr-room__cover">
+              <FramedPhoto src={detail.cover_url} alt={t('groups.room.coverAlt', { name: detail.name })}
+                           frame={COVER_ASPECT} maxCropped={COVER_MAX_CROPPED} />
+            </div>
           : <div className="gr-room__cover gr-room__cover--ph" aria-hidden="true">
               <i className="fas fa-users" />
             </div>}

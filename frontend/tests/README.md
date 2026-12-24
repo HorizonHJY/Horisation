@@ -343,7 +343,15 @@ node tests/image-crop-check.mjs            # --only=en@390 narrows it
 ```
 
 Starts its own Vite on 5196 (`TEST_URL` overrides), mocked API. 390/1440 ×
-en/zh: the Home shelf and Market card frames measure 4:5; a portrait photo
+en/zh. Covers first: the Groups card and room header and the Places card and
+detail hero each get a square logo (`fixtures/square-logo.png`), a portrait
+photo and a 16:9 one (`fixtures/wide-bands.png`); the frame measures 16:9, the
+first two are shown whole over a blurred copy (the red top band and the blue
+bottom band are both read back from a screenshot of the frame), the 16:9 one
+fills, the status chip / price badge is the top element at its own centre, a
+row without a cover keeps its icon, nothing overflows sideways.
+`COVER_SHOTS=before` runs only this part without assertions and writes
+`before-*.png`, for a checkout that predates the change. Then the Home shelf and Market card frames measure 4:5; a portrait photo
 fills (`object-fit: cover`) and a 900×600 one (`fixtures/landscape-bands.png`)
 is shown whole over its blurred copy; a 600×900 three-band fixture
 (`tests/fixtures/portrait-bands.png`) goes through the crop dialog on Places

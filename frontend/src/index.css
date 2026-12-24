@@ -836,13 +836,16 @@ h1, h2, h3, h4, h5, h6,
   width: 100%; height: 100%; object-fit: cover;
   transition: transform 0.35s ease-out;
 }
-/* ── FramedPhoto: a photo far from the frame's 4:5 shape ──────────────────
-   A landscape shot (or a very long screenshot) is shown whole over a blurred,
-   enlarged copy of itself instead of losing its sides. The copy is positioned,
-   so the photo is too, to stay above it; the sold / paused wash (z-index 1)
-   and stamp (2) still sit over both. */
-.market-card__img img.framed-photo__bg,
-.market-rail__thumb img.framed-photo__bg {
+/* ── FramedPhoto: a photo far from its frame's shape ──────────────────────
+   Shown whole over a blurred, enlarged copy of itself instead of losing its
+   sides (listing frames, 4:5) or its top and bottom (group / place covers,
+   16:9). The copy is positioned, so the photo is too, to stay above it; what
+   a frame lays over its photo (sold / paused wash and stamp, status chip,
+   price badge) comes later in the frame and still sits over both.
+   Not tied to one frame: any positioned, clipping parent works. The second
+   selector part only lifts these over a frame's own `.frame img { object-fit:
+   cover }` rule, which may load after this file (Groups.css, Places.css). */
+img.framed-photo__bg[aria-hidden] {
   position: absolute; inset: 0;
   width: 100%; height: 100%; object-fit: cover;
   filter: blur(18px) brightness(.92);
@@ -852,8 +855,7 @@ h1, h2, h3, h4, h5, h6,
   transition: none;
   pointer-events: none;
 }
-.market-card__img img.framed-photo--fit,
-.market-rail__thumb img.framed-photo--fit {
+img.framed-photo.framed-photo--fit {
   position: relative;
   object-fit: contain;
 }
