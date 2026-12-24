@@ -20,13 +20,20 @@ const SHOTS = path.resolve(REPO, 'Doc/fix-shots/20261223-bill-friends')
 mkdirSync(SHOTS, { recursive: true })
 
 const BILL_ID = 'ABC123'
-// friend-a has a real display name; friend-b's is blank, which must read as
-// the neutral member label; friend-c is already a member and must not be
+// friend-a has a real display name; friend-b never set one, which must read
+// as the neutral member label; friend-c is already a member and must not be
 // offered. Usernames are deliberately unlike the names so a leak is visible.
+//
+// The shape matters: `/api/friends/list` serialises `display_name` through a
+// legacy fallback that substitutes the username when the stored name is
+// blank, so friend-b really arrives as `display_name: 'acct-bbb'`. The stored
+// name lives in `display_name_raw`, and the picker must read that one — a
+// fixture that sent a blank `display_name` instead would pass while the page
+// published a login.
 const FRIENDS = [
-  { username: 'acct-aaa', display_name: 'Mia Chen', avatar_url: null },
-  { username: 'acct-bbb', display_name: '   ', avatar_url: null },
-  { username: 'acct-ccc', display_name: 'Already Here', avatar_url: null },
+  { username: 'acct-aaa', display_name: 'Mia Chen', display_name_raw: 'Mia Chen', avatar_url: null },
+  { username: 'acct-bbb', display_name: 'acct-bbb', display_name_raw: '   ', avatar_url: null },
+  { username: 'acct-ccc', display_name: 'Already Here', display_name_raw: 'Already Here', avatar_url: null },
 ]
 
 const { chromium } = await loadPlaywright()
@@ -73,6 +80,10 @@ try {
           bill.participants = [...bill.participants, 'Mia Chen']
           bill.members = [...bill.members,
             { username: body.username, display_name: 'Mia Chen', avatar_url: null, is_owner: false }]
+        }
+        if (addState === 'taken') {
+          return json({ ok: false, code: 'PARTICIPANT_NAME_TAKEN',
+                        error: `private account ${body.username}` }, 409)(route)
         }
         await json(ok
           ? { ok: true, bill, participant: 'Mia Chen' }
@@ -142,6 +153,17 @@ try {
       await page.getByText(dict.bill.members.friendFailed, { exact: true }).waitFor()
       assert.ok(!(await page.locator('#root').innerText()).includes('acct-aaa'))
 
+      // ── The neutral label cannot be claimed twice ───────────────────────
+      // Two accounts with no display name would land on the same participant
+      // row and pool their balances, so the server refuses the second with a
+      // 409 and the page explains it in its own words rather than the generic
+      // failure. The panel is still open from the case above.
+      addState = 'taken'
+      await choices.nth(0).check()
+      await addBtn.click()
+      await page.getByText(dict.bill.members.friendNameTaken, { exact: true }).waitFor()
+      assert.ok(!(await page.locator('#root').innerText()).includes('acct-bbb'))
+
       // ── Empty and error states ──────────────────────────────────────────
       await panel.getByRole('button', { name: dict.common.cancel, exact: true }).click()
       await panel.waitFor({ state: 'hidden' })
@@ -167,7 +189,7 @@ try {
       assert.ok((await page.locator('#root').innerText()).trim())
       assert.deepEqual(errors.pageerrors, [])
       assert.deepEqual(errors.consoleErrors, [])
-      console.log(`PASS bill friend picker ${lang} ${width}: list/filter/neutral name, select+add, failure, empty/error, manual path, no username/overflow`)
+      console.log(`PASS bill friend picker ${lang} ${width}: list/filter/neutral name, select+add, name-taken 409, failure, empty/error, manual path, no username/overflow`)
       await context.close()
     }
   }
