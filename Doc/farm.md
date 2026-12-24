@@ -438,9 +438,9 @@ Plots are drawn as ground (`LandPlot.jsx`), three columns on a phone and six
 from 1024px. No white card and no text at rest: number, crop and stage are in
 the button's `aria-label`. Hover or keyboard focus on a pointer device shows a
 tip with crop, stage, time to the next stage and time to ripe; a ripe plot
-shows its yield and the time left before it withers. Slots not bought yet are
-grassy waste ground (`WastePlot`) up to `MAX_PLOTS`; tapping one opens Shop on
-the plot item. `CropArt.jsx` redraws all 12 crops per stage as SVG with shared
+shows its yield and the time left before it withers. Only the next plot to buy
+is drawn, as one grassy patch (`WastePlot`); tapping it opens Shop on the plot
+item, and nothing is drawn once all `MAX_PLOTS` are owned. `CropArt.jsx` redraws all 12 crops per stage as SVG with shared
 parts, no bitmaps and no dependency. `/dev/farm-preview` (development builds
 only) shows every crop and stage at 96px and 40px.
 
@@ -490,6 +490,17 @@ focus back to the plot). Geometry is pure and unit-tested in
   puts a bubble on each plot robbed since the last visit. The watermark is
   `localStorage['farm.stolenSeen.v1:<username>']`; a first visit anchors it
   silently.
+- Scene (2026-12-24, local / unreleased): `FarmScene.jsx` draws the backdrop as
+  one SVG in the crop style: sky gradient, sun or moon, clouds, two ranges of
+  hills, trees, a barn with a silo, a wooden fence and grass. `SCENE_PALETTES`
+  holds one palette per sky phase; the dark theme dims the backdrop with one
+  CSS filter instead of a second set. Beds fill their grid cell and touch, so
+  the plots read as one tilled field. The page header has no tagline, the
+  "My Farm" heading is for screen readers only and the fertilizer line sits
+  under the scene, which puts the field higher on a phone. Clouds drift and
+  stars twinkle only when motion is allowed. Plan:
+  [plans/2026-12-24-farm-scene-art.md](plans/2026-12-24-farm-scene-art.md);
+  evidence: [verification](fix-shots/20261224-farm-scene-art/verification.md).
 - Sky: Chicago 06:00–16:59 day, 17:00–18:59 dusk, otherwise night
   (`skyPhase`). Presentation only.
 - Sound: `lib/farmSound.js` synthesizes four cues (plant, harvest, uproot,

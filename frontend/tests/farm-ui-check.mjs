@@ -8,7 +8,7 @@ import zh from '../src/i18n/zh.js'
 import { ensureServer, launchBrowser, loadPlaywright, mockApi, quietInit } from './smoke-lib.mjs'
 
 if (!process.env.CHROME_PATH || /headless.shell/i.test(process.env.CHROME_PATH)) throw new Error('Set CHROME_PATH to full Chromium')
-const out = process.env.SHOT_DIR || fileURLToPath(new URL('../../Doc/fix-shots/20261223-farm-radial-menu/', import.meta.url))
+const out = process.env.SHOT_DIR || fileURLToPath(new URL('../../Doc/fix-shots/20261224-farm-scene-art/', import.meta.url))
 await fs.mkdir(out, { recursive: true })
 const server = await ensureServer({ port: 5204 })
 const { chromium } = await loadPlaywright()
@@ -159,7 +159,11 @@ async function run(lang,width,theme) {
     await page.locator('.farm-land').first().waitFor()
     await assertWallet(page, T.coins.replace('{n}', '5000'))
     assert.equal(await page.locator('.farm-land:not(.farm-land--locked)').count(),6)
-    assert.equal(await page.locator('.farm-land--locked').count(),6,'unbought ground is drawn as wild land')
+    assert.equal(await page.locator('.farm-land--locked').count(),1,'only the next plot to buy is drawn')
+    assert.equal(await page.locator('.farm-eyebrow').count(),0,'the tagline is gone')
+    // One field: beds touch their neighbours, and the backdrop is a drawing with a barn and a fence.
+    assert.deepEqual(await page.evaluate(()=>{const r=n=>document.querySelector(`.farm-land[data-slot="${n}"]`).getBoundingClientRect();return [Math.abs(r(0).right-r(1).left)<1,!!document.querySelector('.farm-backdrop .farm-fence-art')]}),[true,true],`${tag}: beds join and the backdrop is drawn`)
+    if(width===390) assert.ok((await page.locator('.farm-land[data-slot="0"]').boundingBox()).y<400,`${tag}: the field starts in the first half of a phone screen`)
     assert.equal(await page.locator('.farm-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),width===390?3:6)
     // Square plots without aspect-ratio (Safari 14).
     assert.deepEqual(await page.locator('.farm-land').first().evaluate(el=>{el.style.aspectRatio='auto';const r=el.getBoundingClientRect();el.style.aspectRatio='';return Math.abs(r.width-r.height)<1&&r.height>60}),true,`${tag}: plot keeps its height without aspect-ratio`)
@@ -562,6 +566,31 @@ async function motionCase() {
     console.log('PASS motion zh 390')
   } finally { await context.close() }
 }
+// My Farm at each sky phase, both widths, light and dark: the pictures a person compares.
+async function phases() {
+  for (const width of [390,1440]) for (const theme of ['light','dark']) {
+    const context=await browser.newContext({viewport:{width,height:width===390?844:1000},reducedMotion:'reduce'})
+    try {
+      await setup(context,'zh')
+      const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)))
+      await quietInit(page,'zh')
+      await page.addInitScript(theme=>localStorage.setItem('theme',theme),theme)
+      await page.addInitScript(()=>localStorage.setItem('farm.stolenSeen.v1:hidden_owner','9'))
+      await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
+      await page.locator('.farm-land').first().waitFor()
+      for (const [phase,at] of [['day','2026-12-20T18:00:00Z'],['dusk','2026-12-20T23:30:00Z'],['night','2026-12-21T03:00:00Z']]) {
+        if (theme==='dark'&&phase==='dusk') continue
+        await page.clock.setFixedTime(new Date(at))
+        await page.locator(`.farm-scene--${phase}`).waitFor()
+        assert.equal(await page.locator('.farm-backdrop linearGradient').getAttribute('id'),`farm-sky-${phase}`,'the backdrop is drawn for this phase')
+        await page.waitForTimeout(250)
+        await page.screenshot({path:path.join(out,`phase-${width}-${theme}-${phase}.png`)})
+      }
+      assert.deepEqual(errors,[],'phases: no browser errors')
+    } finally { await context.close() }
+  }
+  console.log('PASS phases')
+}
 // Narrow phones, the coins-short path and the last-twelve-hours wilt.
 async function narrowCases() {
   for (const [lang,width,height,mode] of [['zh',360,740,'ring'],['en',320,568,'scroll']]) {
@@ -681,6 +710,6 @@ async function closedBetaGate() {
 }
 // FARM_ONLY=zh-390-dark runs one combination while iterating; the gate is the full matrix.
 const only=process.env.FARM_ONLY
-try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await closedBetaGate()} }
+try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='phases')await phases(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await closedBetaGate()} }
 finally { await browser.close();await server.stop();await fs.writeFile(path.join(out,'report.json'),JSON.stringify(reports,null,2)+'\n');await fs.writeFile(path.join(out,'layout-report.json'),JSON.stringify(layoutReports,null,2)+'\n');await fs.writeFile(path.join(out,'menu-report.json'),JSON.stringify(menuReports,null,2)+'\n');await fs.writeFile(path.join(out,'tutorial-report.json'),JSON.stringify(tutorialReports,null,2)+'\n') }
 console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; 1 motion-on case, 2 narrow-phone menu cases, skip/reload and uproot guide cases, 2 price retry/poll cases and 4 closed-beta gates passed; screenshots: ${path.relative(process.cwd(),out)}`)

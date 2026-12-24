@@ -3220,7 +3220,6 @@ const en = {
     }
   },
   "farm": {
-    "subtitle": "A little room to grow",
     "tabs": {
       "my": "My Farm",
       "friends": "Friends",

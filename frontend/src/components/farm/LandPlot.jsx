@@ -5,12 +5,15 @@ import { artStage, detailText, growthInfo, isWilting, plotDetails, plotLabel, pl
 import CropArt from './CropArt'
 import FarmEffects from './FarmEffects'
 
-// The bed itself. Art colours live with the art (as in CropArt); UI chrome uses tokens.
+// One bed of the field. Beds fill their cell edge to edge, so neighbours join
+// into one tilled field. Art colours live with the art (as in CropArt).
 function Soil({ waste = false }) {
-  const [edge, top, furrow, rim] = waste ? ['#5d7a45', '#7f9c5c', '#6d8a4f', '#98b473'] : ['#5f432b', '#8b6240', '#74512f', '#a98058']
-  return <svg className="farm-soil" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-    <ellipse cx="60" cy="97" rx="55" ry="20" fill={edge} /><ellipse cx="60" cy="92" rx="55" ry="20" fill={top} />
-    <g fill="none" strokeLinecap="round"><path d="M14 87 Q60 76 106 87 M9 95 Q60 85 111 95 M17 103 Q60 95 103 103" stroke={furrow} strokeWidth="2.4" /><path d="M20 82 Q60 71 100 82" stroke={rim} strokeWidth="2" /></g>
+  const [edge, top, furrow, rim] = waste ? ['#5d8a48', '#86b862', '#74a653', '#a3cf80'] : ['#553a24', '#8b6240', '#6f4d2e', '#ab835b']
+  return <svg className="farm-soil" viewBox="0 0 120 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <rect width="120" height="120" fill={edge} /><rect x="1.5" y="1.5" width="117" height="110" rx="5" fill={top} />
+    {waste
+      ? <g fill={furrow}><ellipse cx="30" cy="34" rx="16" ry="6" /><ellipse cx="86" cy="58" rx="19" ry="7" /><ellipse cx="42" cy="84" rx="15" ry="5" /></g>
+      : <g fill="none" strokeLinecap="round">{[20, 42, 64, 86, 104].map(y => <React.Fragment key={y}><path d={`M7 ${y} Q33 ${y - 5} 60 ${y} T113 ${y}`} stroke={furrow} strokeWidth="3.2" /><path d={`M9 ${y - 3.4} Q33 ${y - 8.4} 60 ${y - 3.4} T111 ${y - 3.4}`} stroke={rim} strokeWidth="1.3" opacity=".75" /></React.Fragment>)}</g>}
   </svg>
 }
 

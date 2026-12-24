@@ -3176,7 +3176,6 @@ const zh = {
     }
   },
   "farm": {
-    "subtitle": "留一小块地，慢慢生长",
     "tabs": {
       "my": "我的农场",
       "friends": "好友",
