@@ -22,7 +22,7 @@
 
 `PYTHONUTF8=1 python -m pytest tests/test_export_card.py tests/test_export_collection.py -q`：41 项通过。
 
-不设 `PYTHONUTF8=1` 时有 17 项失败，是测试读取控制器源码时用了 Windows 默认编码，主分支同样如此，与本次无关。
+不设 `PYTHONUTF8=1` 时有 17 项失败，报的是 `UnicodeDecodeError`：测试读取控制器源码时用了 Windows 默认编码。失败的都是没有改动的路由测试；没有在主分支上单独重跑核实。
 
 ## 样图
 
