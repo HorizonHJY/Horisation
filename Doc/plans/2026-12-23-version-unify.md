@@ -26,7 +26,10 @@ Horizon：用户在设置里看到的版本号，要等于版本历史里最新�
 | `frontend/src/pages/Profile.jsx` | 版本卡先显示构建的号，`/api/version` 回来后换成它的号；「检查更新」不动 |
 | `frontend/package.json`、`package-lock.json` | `version` 改为占位 `0.0.0`，`description` 写明网站版本在 `release.json` |
 | `scripts/check-release-bump.mjs` | 新检查 |
-| `.github/workflows/deploy.yml` | checkout 用 `fetch-depth: 0`，构建前跑新检查 |
+| `scripts/auto-release.mjs` | 合并后自动升版本：读 PR 描述里的「用户可见更新」和评审记录，写 `release.json`，提交并推回 main |
+| `scripts/release.mjs` | 函数拆出来供自动发版复用；命令行行为不变，保留为手动途径 |
+| `.github/pull_request_template.md` | 新增，带「用户可见更新」和「评审」两段 |
+| `.github/workflows/deploy.yml` | checkout main 最新提交、完整历史；`contents: write`；一次只跑一个；构建前先自动发版，再跑检查 |
 | `Doc/dev_workflow.md`、`CLAUDE.md`、`Doc/log.md` | 写明新检查；Current Status 改对 |
 
 ## 检查的规则
@@ -39,21 +42,25 @@ Horizon：用户在设置里看到的版本号，要等于版本历史里最新�
 - 脚本里的忽略清单和 `deploy.yml` 的 `paths-ignore` 是两份，测试会读 `deploy.yml` 比对，不一致就失败。
 - 不放在 PR 检查里：`release.mjs` 要求合并提交先有评审记录，升版本在合并之后。
 
+## 自动发版（2026-12-24 追加）
+
+Horizon 2026-12-24 确认：PR 描述里写中英各一句「用户可见更新」；合并进 main 后自动升一号、写进版本历史并部署；评审记录检查保留，没有就不升也不部署；开发日志拆文件另开 PR。
+
+- 说明的来源是 PR 描述，不是 commit。commit 格式照旧。
+- 评审记录认两处：合并提交的信息，或 PR 描述。原因：GitHub 合并按钮生成的合并提交默认不带这一行，过去的合并提交里都没有。
+- 用工作流自带的 token 推的提交不会触发新的运行，所以升版本和部署接在同一次运行里。
+- 服务器上的 `deploy.sh` 执行 `git reset --hard origin/main`，所以升版本的提交先推上去，再走 SSH 部署。
+- 抢号：部署设了 `concurrency`，一次只跑一个；每次运行从 main 最新提交开始；推送被拒就从新的最新提交重来，最多三次。
+- main 没有分支保护，也没有规则集（2026-12-24 查过），机器人可以推。
+- 只有最新 PR 必须有说明和评审记录。更早的未发版 PR 有说明就拼上，没有就只列编号，否则现在积压的 #35、#37、#38、#39、#42 会让第一次发版永远过不去。
+
 ## 合并和发版的顺序
 
-这个 PR 自己不升版本。合并后按下面做，不要绕过检查：
-
 1. 评审通过，Horizon 看过设置页 390／1440 截图并点头。
-2. 合并 PR，合并提交信息带 `Reviewed-by: <评审人> — <结论>`。
-3. 合并触发的那次部署会停在「Release bump check」，Actions 显示失败。这是预期的：`release.json` 还是 1.0.76，而 #35、#37、#38、#39、#42 和本 PR 都改了代码。什么都不会部署，线上不变。
-4. 在 main 上跑（说明把四个 PR 一起带上）：
-
-   ```
-   node scripts/release.mjs --zh "设置页的版本号与版本历史统一为同一个号；首页各模块间距与顺序调整；集市图片改为 4:5，横图完整显示并用模糊铺底；头像与封面上传可裁剪，群组和好去处的封面完整显示；构建工具升级到 Vite 8。" --en "Settings now shows the same version as the version history. Also in this release: home spacing and section order, 4:5 listing photos with wide shots shown whole over a blurred copy, a crop step for avatars and covers, group and place covers shown whole, and the Vite 8 upgrade."
-   ```
-
-5. 提交 `release.json`（`chore(release): 1.0.77 …`，正文带脚本打印的 `Release: 1.0.77`），push main。这次检查通过，正常部署。
-6. 核对：`/api/version` 返回 1.0.77；设置 → 系统设置、System 页当前版本、版本历史第一条，三处都是 1.0.77。把 `Doc/log.md` 里对应条目改成「1.0.77 · 提交号 · 已上线」。
+2. 确认 #40 的描述里有「用户可见更新」和 `Reviewed-by:` 一行，然后合并。
+3. 合并触发的部署运行会：自动把版本升到 1.0.77，用 #40 描述里的两句话作说明（已写上 #35、#37、#38、#39、#42 的内容），`github-actions[bot]` 提交 `chore(release): 1.0.77` 到 main，然后构建并部署。
+4. 这是机器人第一次往 main 推。如果被拒绝，运行失败，不升版本也不部署，线上不变；这时改用手动途径：在 main 上跑 `node scripts/release.mjs --zh "…" --en "…"`（HEAD 要带评审记录），提交 `release.json`，push。
+5. 核对：`/api/version` 返回 1.0.77；设置 → 系统设置、System 页当前版本、版本历史第一条，三处都是 1.0.77。把 `Doc/log.md` 里对应条目改成「1.0.77 · 提交号 · 已上线」。
 
 ## QA 脚本
 
@@ -64,12 +71,14 @@ Horizon：用户在设置里看到的版本号，要等于版本历史里最新�
 | 接口正常显示接口的号；失败显示构建的号 | `node --test src/lib/__tests__/release.test.js` | `shownVersion` 3 项通过 |
 | 构建的号来自 `release.json`，不再有 1.0.1 | `node --test src/lib/__tests__/buildVersion.test.js`；`npm run build` 后在 `dist/assets` 里搜 `"1.0.1"` | 3 项通过；搜不到 |
 | 检查脚本三种情况 | `node --test ../scripts/__tests__/check-release-bump.test.mjs` | 18 项通过 |
+| 合并后自动发版；缺说明或缺评审记录不发 | `node --test ../scripts/__tests__/auto-release.test.mjs` | 15 项通过 |
 | 设置页实际显示 | `node tests/version-settings-check.mjs`（环境变量见 `tests/smoke-lib.mjs`） | 16/16 |
 | 本分支会被拦下 | `node ../scripts/check-release-bump.mjs` | 退出码 1，列出 #35、#37、#38、#39、#42 的提交和本 PR 的提交 |
 
 ## 风险
 
-- 合并后的第一次部署会失败一次（见上面的顺序）。
+- 机器人往 main 推提交和 `concurrency` 排队只能在合并后的第一次真实运行里验证；失败时不升版本、不部署。
+- 以后给 main 加分支保护时，要给 `github-actions[bot]` 留推送权限。
 - 先在分支里升版本再合并时，如果 main 上还有别的未发版提交，检查仍会拦下，需要再升一次。
 - 检查只看提交信息里的 `[no-release]`，标错了它不知道。
 - 服务器上的 `deploy.sh` 拉的是当时的 `origin/main`，不是检查过的提交；部署进行中不要合并。
