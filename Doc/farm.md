@@ -393,7 +393,7 @@ no retention purge on `farm_coin_ledger`; cross-module use of private
 `farm_db._utcnow`.
 
 
-## Tree pits and no planting limit (2026-12-24, local / unreleased)
+## Tree pits and no planting limit (2026-12-24, 1.0.82)
 
 Horizon 2026-12-24 (follow-up call): ordinary crops must not have a planting limit, and a tree
 standing on a field tile looks wrong, so trees get one or two places of their own beside the field.
