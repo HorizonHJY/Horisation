@@ -5,6 +5,8 @@ import { useAuth } from '../App'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import ImageCropModal from '../components/ImageCropModal'
+import FramedPhoto from '../components/FramedPhoto'
+import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
 import { Toast, useToast } from '../components/ModuleShell'
 import { groupPlaces } from '../lib/placeGroups'
 import './Places.css'
@@ -21,7 +23,7 @@ const NUM_FIELDS = {
 function Cover({ place, hero = false }) {
   return <div className={hero ? 'pl-hero' : 'pl-card__image'}>
     {place.cover_url
-      ? <img src={place.cover_url} alt="" loading={hero ? 'eager' : 'lazy'} />
+      ? <FramedPhoto src={place.cover_url} alt="" loading={hero ? 'eager' : 'lazy'} frame={COVER_ASPECT} maxCropped={COVER_MAX_CROPPED} />
       : <i className={`fas fa-${ICONS[place.category] || ICONS.guide}`} aria-hidden="true" />}
   </div>
 }

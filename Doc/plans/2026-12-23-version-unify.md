@@ -8,7 +8,7 @@ Horizon：用户在设置里看到的版本号，要等于版本历史里最新�
 
 1. 设置页（`Profile.jsx`）显示 `__APP_VERSION__`，由 `vite.config.js` 从 `frontend/package.json` 读，一直是 1.0.1。`ErrorBoundary.jsx` 也用它。
 2. 版本历史（System 页）读 `/api/version` 和 `/api/version/history`，来源是根目录 `release.json`，部署成功后写进 `app_releases` 表。
-3. `release.json` 停在 1.0.76。升版本靠手动跑 `scripts/release.mjs`，PR #35、#37、#38、#39 合并部署时都没跑，没有检查拦住。
+3. `release.json` 停在 1.0.76。升版本靠手动跑 `scripts/release.mjs`，PR #35、#37、#38、#39、#42 合并部署时都没跑，没有检查拦住。
 
 ## 复用
 
@@ -45,11 +45,11 @@ Horizon：用户在设置里看到的版本号，要等于版本历史里最新�
 
 1. 评审通过，Horizon 看过设置页 390／1440 截图并点头。
 2. 合并 PR，合并提交信息带 `Reviewed-by: <评审人> — <结论>`。
-3. 合并触发的那次部署会停在「Release bump check」，Actions 显示失败。这是预期的：`release.json` 还是 1.0.76，而 #35、#37、#38、#39 和本 PR 都改了代码。什么都不会部署，线上不变。
+3. 合并触发的那次部署会停在「Release bump check」，Actions 显示失败。这是预期的：`release.json` 还是 1.0.76，而 #35、#37、#38、#39、#42 和本 PR 都改了代码。什么都不会部署，线上不变。
 4. 在 main 上跑（说明把四个 PR 一起带上）：
 
    ```
-   node scripts/release.mjs --zh "设置页的版本号与版本历史统一为同一个号；首页各模块间距与顺序调整；集市图片改为 4:5，横图完整显示并用模糊铺底；头像与封面上传可裁剪；构建工具升级到 Vite 8。" --en "Settings now shows the same version as the version history. Also in this release: home spacing and section order, 4:5 listing photos with wide shots shown whole over a blurred copy, a crop step for avatars and covers, and the Vite 8 upgrade."
+   node scripts/release.mjs --zh "设置页的版本号与版本历史统一为同一个号；首页各模块间距与顺序调整；集市图片改为 4:5，横图完整显示并用模糊铺底；头像与封面上传可裁剪，群组和好去处的封面完整显示；构建工具升级到 Vite 8。" --en "Settings now shows the same version as the version history. Also in this release: home spacing and section order, 4:5 listing photos with wide shots shown whole over a blurred copy, a crop step for avatars and covers, group and place covers shown whole, and the Vite 8 upgrade."
    ```
 
 5. 提交 `release.json`（`chore(release): 1.0.77 …`，正文带脚本打印的 `Release: 1.0.77`），push main。这次检查通过，正常部署。
@@ -65,7 +65,7 @@ Horizon：用户在设置里看到的版本号，要等于版本历史里最新�
 | 构建的号来自 `release.json`，不再有 1.0.1 | `node --test src/lib/__tests__/buildVersion.test.js`；`npm run build` 后在 `dist/assets` 里搜 `"1.0.1"` | 3 项通过；搜不到 |
 | 检查脚本三种情况 | `node --test ../scripts/__tests__/check-release-bump.test.mjs` | 18 项通过 |
 | 设置页实际显示 | `node tests/version-settings-check.mjs`（环境变量见 `tests/smoke-lib.mjs`） | 16/16 |
-| 本分支会被拦下 | `node ../scripts/check-release-bump.mjs` | 退出码 1，列出 #35、#37、#38、#39 的提交和本 PR 的提交 |
+| 本分支会被拦下 | `node ../scripts/check-release-bump.mjs` | 退出码 1，列出 #35、#37、#38、#39、#42 的提交和本 PR 的提交 |
 
 ## 风险
 
