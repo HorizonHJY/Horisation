@@ -953,6 +953,10 @@ const zh = {
     "pageN": "第 {n} 页"
   },
   "tasks": {
+    "kind": {
+      "request": "找人帮我",
+      "offer": "我能帮忙"
+    },
     "tabs": {
       "browse": "浏览任务",
       "mine": "我的任务",
@@ -972,12 +976,15 @@ const zh = {
       "open": "待接单",
       "in_progress": "进行中",
       "completed": "已完成",
-      "cancelled": "已取消"
+      "cancelled": "已取消",
+      "available": "开放中",
+      "closed": "已关闭"
     },
     "searchPlaceholder": "搜索任务…",
     "searchLabel": "搜索任务",
     "clearSearch": "清除搜索",
     "filter": {
+      "kind": "类型",
       "category": "分类",
       "all": "全部"
     },
@@ -987,15 +994,26 @@ const zh = {
       "complete": "完成",
       "closed": "已结束",
       "editAria": "编辑任务：{title}",
-      "deleteAria": "删除任务：{title}"
+      "deleteAria": "删除任务：{title}",
+      "until": "有效至 {date}",
+      "freeNegotiable": "免费／可议",
+      "message": "发消息",
+      "messageAria": "发消息给 {name}",
+      "closeOffer": "关闭",
+      "reopenOffer": "重新开放",
+      "offerOpener": "你好！我在任务板看到你能帮忙「{title}」，想请你帮个忙。",
+      "requestOpener": "你好！我在任务板看到你在找人帮忙「{title}」，我可以帮你。"
     },
     "edit": {
-      "title": "编辑任务"
+      "title": "编辑任务",
+      "offerTitle": "编辑「我能帮忙」"
     },
     "create": {
       "title": "发布悬赏",
       "posting": "发布中…",
-      "submit": "发布悬赏"
+      "submit": "发布悬赏",
+      "offerTitle": "发布「我能帮忙」",
+      "offerSubmit": "发布「我能帮忙」"
     },
     "form": {
       "title": "标题",
@@ -1011,7 +1029,17 @@ const zh = {
       "errTitle": "请填写标题。",
       "errDescription": "请填写描述。",
       "errBounty": "请输入有效的悬赏金额。",
-      "confirmFree": "悬赏金额为 $0？确定要发布免费任务吗？"
+      "confirmFree": "悬赏金额为 $0？确定要发布免费任务吗？",
+      "kindPick": "你想发布什么？",
+      "requestHint": "你有事需要别人做，并付一笔悬赏。",
+      "offerHint": "你提供一项服务。它会一直挂着，直到你关闭；需要的人会直接给你发消息。",
+      "offerCategoryPick": "服务分类",
+      "offerTitlePlaceholder": "例如：接机、帮忙搬家",
+      "offerDescPlaceholder": "例如：每周日代逛 Costco 或沃尔玛。写清时间、范围、包含什么…",
+      "fee": "收费 ($)",
+      "feePlaceholder": "0 = 免费／可议",
+      "availableUntil": "有效至",
+      "errFee": "请输入有效的收费金额，或留空。"
     },
     "confirm": {
       "complete": "确认此任务已完成？（悬赏将被视为已支付）",
@@ -1023,7 +1051,10 @@ const zh = {
       "updated": "任务已更新。",
       "statusUpdated": "状态已更新。",
       "completed": "任务已完成！✅",
-      "deleted": "任务已删除。"
+      "deleted": "任务已删除。",
+      "offerPosted": "「我能帮忙」发布成功！🎉",
+      "offerClosed": "已关闭，可在「我的任务」里重新开放。",
+      "offerReopened": "已重新开放。"
     },
     "empty": {
       "noMatches": "没有找到匹配的任务。",
@@ -2274,6 +2305,11 @@ const zh = {
     }
   },
   "errors": {
+    "TASK_NOT_FOUND": "找不到这条任务，或它的状态已经变了。",
+    "AMOUNT_INVALID": "请输入 0 到 {max} 之间的金额。",
+    "DESCRIPTION_TOO_LONG": "描述最多 {max} 个字符。",
+    "LOCATION_TOO_LONG": "地点最多 {max} 个字符。",
+    "BAD_KIND": "请选择「找人帮我」或「我能帮忙」。",
     "ANNOUNCEMENT_NOT_FOUND": "公告不存在。",
     "BODY_REQUIRED": "请至少填写一种语言的正文。",
     "BODY_TOO_LONG": "正文不能超过 1000 字。",

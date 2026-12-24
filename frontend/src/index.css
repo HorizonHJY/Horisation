@@ -1277,6 +1277,7 @@ img.framed-photo.framed-photo--fit {
   .market-card__action { gap: 0.5rem; }
   /* Destructive action gets its own row so a mis-tap cannot reach it. */
   .market-card__btn--danger { flex-basis: 100%; }
+  .tasks-pill { min-height: var(--tap-min); }
 }
 .market-card__btn:hover {
   border-color: var(--mc-focus);
