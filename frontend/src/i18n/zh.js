@@ -2940,7 +2940,7 @@ const zh = {
       "created": "用户已创建。",
       "title": "添加新用户",
       "usernamePlaceholder": "用户名",
-      "usernameHint": "{min}–{max} 位，只能用英文字母、数字和下划线。这是登录用的账号 ID，不能重复；显示名称随便写。",
+      "usernameHint": "{min}–{max} 位，只能用英文字母、数字和下划线。这是登录用的账号 ID，不能重复。显示名称没有这些限制，可以写中文。",
       "displayNamePlaceholder": "昵称",
       "emailPlaceholder": "邮箱（可选）",
       "submit": "创建用户"

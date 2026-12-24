@@ -2978,7 +2978,7 @@ const en = {
       "created": "User created.",
       "title": "Add New User",
       "usernamePlaceholder": "Username",
-      "usernameHint": "{min}–{max} characters: English letters, numbers and underscore only. It is the account ID used to sign in and must be unique; the display name is free.",
+      "usernameHint": "{min}–{max} characters: English letters, numbers and underscore only. It is the account ID used to sign in and must be unique. The display name can be anything.",
       "displayNamePlaceholder": "Display name",
       "emailPlaceholder": "Email (optional)",
       "submit": "Create User"

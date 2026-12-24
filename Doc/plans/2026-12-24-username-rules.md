@@ -59,12 +59,13 @@
 | `RATE_LIMITED` | 429 | signup、查名 |
 | `INVALID_JSON` | 400 | 全部 |
 | `REGISTRATION_FAILED` | 500 | signup、register（异常文本只进日志） |
+| `LOOKUP_FAILED` | 500 | 查名（异常文本只进日志） |
 
 密码不合规仍是原来的英文句子、没有 code（不动密码那一块；页面在提交前已用同一规则做了翻译过的校验）。
 
 `POST /api/auth/login`：请求、响应形状不变；`user.username` 和会话是库里存的拼写。
 
-限次（每个 gunicorn worker 各自计数，10 分钟滑动窗口）：查名每个来访者 20 次、每个邀请码 100 次；注册提交每个来访者 10 次。来访者取 `CF-Connecting-IP`，没有才用 `remote_addr`（Cloudflare 后面 `remote_addr` 是边缘节点地址）。
+限次（每个 gunicorn worker 各自计数，10 分钟滑动窗口）：查名每个来访者 20 次、每个邀请码 100 次；注册提交每个来访者 10 次、每个邀请码 40 次（审查后补）。计数表最多 5000 个键，满了就拒绝新键。查名接口出异常时回 500 `LOOKUP_FAILED`，页面显示"现在查不了"。来访者取 `CF-Connecting-IP`，没有才用 `remote_addr`（Cloudflare 后面 `remote_addr` 是边缘节点地址）。
 
 共享文件归属：`frontend/src/i18n/en.js`、`zh.js`、`frontend/package.json`、`frontend/src/i18n/__tests__/dict.test.js`、`CLAUDE.md`、`Doc/log.md` 都只加行；别的分支也在加，合并时冲突按"两边都留"处理。
 

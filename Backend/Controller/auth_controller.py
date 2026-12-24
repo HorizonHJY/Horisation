@@ -194,6 +194,7 @@ _ACCOUNT_MESSAGES = {
     'INVALID_ROLE': 'Invalid role',
     'RATE_LIMITED': 'Too many requests. Please wait a moment.',
     'REGISTRATION_FAILED': 'Registration failed',
+    'LOOKUP_FAILED': 'Could not check this username',
 }
 
 
@@ -205,16 +206,22 @@ def _text_field(data, key):
 
 # ── Limits on the routes that can say whether a username exists ──────────────
 # Sliding windows, per gunicorn worker (so up to 4x with four workers), the
-# same trade-off as the farm limiter. Two keys, and a request must fit both:
+# same trade-off as the farm limiter. Both routes (/username-available and
+# /signup) count against two keys, and a request must fit both:
 #   client       who is asking. Cloudflare's CF-Connecting-IP when present,
 #                because behind Cloudflare request.remote_addr is one of its
-#                edge addresses, shared by many visitors.
-#   invite code  nothing is answered without a valid one, and this bucket
-#                cannot be dodged by changing address or forging the header.
+#                edge addresses, shared by many visitors. A request that
+#                reaches the origin without passing Cloudflare can forge this
+#                header, so on its own this bucket is not a guarantee.
+#   invite code  nothing about accounts is answered without a valid one, and
+#                this bucket cannot be dodged by changing address or forging
+#                the header. Counted only for codes that exist.
 _RATE_WINDOW = 600              # seconds
 _CHECK_PER_CLIENT = 20          # username lookups per client per window
 _CHECK_PER_INVITE = 100         # username lookups per invite code per window
 _SIGNUP_PER_CLIENT = 10         # signup submits per client per window
+_SIGNUP_PER_INVITE = 40         # signup submits per invite code per window
+_RATE_MAX_KEYS = 5000           # forged client keys cannot grow the table past this
 _rate_hits = {}
 _rate_lock = Lock()
 _rate_last_prune = 0.0
@@ -240,6 +247,8 @@ def _rate_allow(*buckets):
             _rate_last_prune = now
         queues = []
         for key, cap in buckets:
+            if key not in _rate_hits and len(_rate_hits) >= _RATE_MAX_KEYS:
+                return False        # full of other keys: refuse rather than grow
             hits = _rate_hits.setdefault(key, deque())
             while hits and hits[0] <= floor:
                 hits.popleft()
@@ -300,34 +309,38 @@ def username_available():
 
     200 {ok, available: true}
     200 {ok, available: false, code, params?}   rule broken or name taken
-    400 INVITE_REQUIRED · 403 INVITE_INVALID · 429 RATE_LIMITED
+    400 INVITE_REQUIRED · 403 INVITE_INVALID · 429 RATE_LIMITED · 500 LOOKUP_FAILED
     """
     from .market_db import validate_invite_code
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return _account_error('INVALID_JSON')
-    username = _text_field(data, 'username')
-    invite_code = _text_field(data, 'invite_code')
-    if not invite_code:
-        return _account_error('INVITE_REQUIRED')
-    if not _rate_allow((('check', 'client', _client_key()), _CHECK_PER_CLIENT)):
-        return _account_error('RATE_LIMITED', http_status=429)
-    if not validate_invite_code(invite_code):
-        return _account_error('INVITE_INVALID', http_status=403)
-    # Only real codes get a bucket, so made-up ones cannot grow the table.
-    if not _rate_allow((('check', 'invite', invite_code), _CHECK_PER_INVITE)):
-        return _account_error('RATE_LIMITED', http_status=429)
+    try:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return _account_error('INVALID_JSON')
+        username = _text_field(data, 'username')
+        invite_code = _text_field(data, 'invite_code')
+        if not invite_code:
+            return _account_error('INVITE_REQUIRED')
+        if not _rate_allow((('check', 'client', _client_key()), _CHECK_PER_CLIENT)):
+            return _account_error('RATE_LIMITED', http_status=429)
+        if not validate_invite_code(invite_code):
+            return _account_error('INVITE_INVALID', http_status=403)
+        # Only real codes get a bucket, so made-up ones cannot grow the table.
+        if not _rate_allow((('check', 'invite', invite_code), _CHECK_PER_INVITE)):
+            return _account_error('RATE_LIMITED', http_status=429)
 
-    problem = username_rules.username_problem(username)
-    if problem:
-        code, params = problem
-        body = {'ok': True, 'available': False, 'code': code}
-        if params:
-            body['params'] = params
-        return jsonify(body)
-    if user_manager.username_taken(username):
-        return jsonify({'ok': True, 'available': False, 'code': 'USERNAME_TAKEN'})
-    return jsonify({'ok': True, 'available': True})
+        problem = username_rules.username_problem(username)
+        if problem:
+            code, params = problem
+            body = {'ok': True, 'available': False, 'code': code}
+            if params:
+                body['params'] = params
+            return jsonify(body)
+        if user_manager.username_taken(username):
+            return jsonify({'ok': True, 'available': False, 'code': 'USERNAME_TAKEN'})
+        return jsonify({'ok': True, 'available': True})
+    except Exception:
+        current_app.logger.exception('username lookup failed')
+        return _account_error('LOOKUP_FAILED', http_status=500)
 
 
 @auth_bp.route('/signup', methods=['POST'])
@@ -357,6 +370,8 @@ def signup():
             return _account_error('RATE_LIMITED', http_status=429)
         if not validate_invite_code(invite_code):
             return _account_error('INVITE_INVALID', http_status=403)
+        if not _rate_allow((('signup', 'invite', invite_code), _SIGNUP_PER_INVITE)):
+            return _account_error('RATE_LIMITED', http_status=429)
 
         success, code, params = user_manager.create_user_coded(
             username=username, password=password, role='user',

@@ -181,6 +181,65 @@ try {
       await context.close()
     }
   }
+
+  // ── Admin → Create user: the same rule, and the refusal shows INSIDE the modal.
+  for (const width of [390, 1440]) {
+    for (const lang of ['en', 'zh']) {
+      const t = (key, params) => translate(lang, key, params)
+      const row = { case: `admin ${width} ${lang}`, checks: 0, fail: [] }
+      const context = await browser.newContext({ viewport: VIEWPORTS[width], deviceScaleFactor: 2 })
+      await mockApi(context)
+      const posts = []
+      await context.route('**/api/auth/register', (route) => {
+        posts.push(route.request().postDataJSON())
+        return json({ ok: false, code: 'USERNAME_TAKEN', error: 'Username already exists' }, 409)(route)
+      })
+      const page = await context.newPage()
+      await quietInit(page, lang)
+      const errors = collectErrors(page)
+      await page.goto(`${server.base}/admin`, { waitUntil: 'networkidle' })
+      await page.locator('[data-bs-target="#createModal"]').first().click()
+      const modal = page.locator('#createModal')
+      await modal.locator('input[type="text"]').first().waitFor({ state: 'visible', timeout: 5000 })
+      const name = modal.locator('input[type="text"]').first()
+      const alert = modal.locator('[data-create-error]')
+      const shot = (state) => page.screenshot({ path: path.join(SHOTS, `admin-create-${width}-${lang}-${state}.png`) })
+
+      check(row, 'rule shown in the modal', (await modal.locator('#create-username-hint').innerText()) === t('admin.create.usernameHint', limits))
+      await name.fill(ZH_NAME)
+      await modal.locator('input[type="password"]').fill('Str0ngPassword')
+      await modal.locator('input[type="text"]').nth(1).fill('\u5c0f\u660e')
+      await modal.locator('button[type="submit"]').click()
+      check(row, 'bad name refused inside the modal', (await alert.innerText()).trim() === t('errors.USERNAME_INVALID_CHARS'))
+      check(row, 'bad name never sent', posts.length === 0)
+      check(row, 'field marked invalid', (await name.getAttribute('aria-invalid')) === 'true')
+      const seen = await alert.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+        return el.contains(top) && r.top >= 0 && r.bottom <= window.innerHeight
+      })
+      check(row, 'the message is on screen, not behind the modal', seen)
+      await shot('invalid')
+
+      await name.fill('Horizon')
+      check(row, 'typing clears the message', (await alert.count()) === 0)
+      await modal.locator('button[type="submit"]').click()
+      await alert.waitFor({ timeout: 5000 }).catch(() => {})
+      check(row, 'server TAKEN is translated inside the modal', (await alert.innerText()).trim() === t('errors.USERNAME_TAKEN'))
+      check(row, 'trimmed name was sent', posts.length === 1 && posts[0].username === 'Horizon', JSON.stringify(posts))
+      await shot('taken')
+      const overflow = await page.evaluate(() => {
+        const m = document.querySelector('#createModal .modal-content')
+        return Math.max(0, Math.ceil(m.getBoundingClientRect().right - window.innerWidth), m.scrollWidth - m.clientWidth)
+      })
+      check(row, 'no horizontal overflow', overflow <= 0, `${overflow}px`)
+      check(row, 'no page errors', errors.pageerrors.length === 0, errors.pageerrors[0])
+      check(row, 'no console errors', errors.consoleErrors.length === 0, errors.consoleErrors[0])
+      rows.push({ case: row.case, checks: row.checks, result: row.fail.length ? 'FAIL' : 'PASS', detail: row.fail.join('; ') })
+      report.push({ ...row, overflow })
+      await context.close()
+    }
+  }
 } finally {
   await browser.close()
   await server.stop()

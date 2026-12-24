@@ -36,7 +36,11 @@ export default function Register() {
   const from = location.state?.from
   const nextParam = new URLSearchParams(location.search).get('next')
 
-  const set = (key) => (e) => setForm(f => ({ ...f, [key]: e.target.value }))
+  const set = (key) => (e) => {
+    // An error about the old value would contradict the line under the field.
+    setError(null)
+    setForm(f => ({ ...f, [key]: e.target.value }))
+  }
 
   const name = form.username.trim()
   const invite = form.invite_code.trim()
@@ -53,7 +57,8 @@ export default function Register() {
     let stale = false
     const timer = setTimeout(async () => {
       const d = await api.post('/api/auth/username-available', { username: name, invite_code: invite })
-      if (!stale) setCheck({ for: checkFor, ...checkFromResponse(d) })
+      // A submit may have answered for this exact name meanwhile; it wins.
+      if (!stale) setCheck(prev => (prev && prev.for === checkFor && prev.fromSubmit) ? prev : { for: checkFor, ...checkFromResponse(d) })
     }, CHECK_DELAY_MS)
     return () => { stale = true; clearTimeout(timer) }
   }, [name, invite, checkFor])
@@ -84,7 +89,7 @@ export default function Register() {
       } else {
         if (data.code === 'USERNAME_TAKEN') {
           // Someone took it between the check and the submit.
-          setCheck({ for: checkFor, state: 'unavailable', code: data.code })
+          setCheck({ for: checkFor, state: 'unavailable', code: data.code, fromSubmit: true })
           usernameRef.current?.focus()
         }
         setError(!data.status ? { key: 'auth.connectionError' } : { response: data })
@@ -153,12 +158,6 @@ export default function Register() {
             <h2 style={{ fontWeight: 700, marginBottom: 4, fontSize: '1.3rem', textAlign: 'center' }}>{t('auth.createAccount')}</h2>
             <div style={{ marginBottom: '1.4rem' }} />
 
-            {error && (
-              <div className="alert alert-danger py-2 small mb-3" role="alert">
-                {error.response ? errText(error.response, t, 'auth.registrationFailed') : t(error.key, error.params)}
-              </div>
-            )}
-
             <form onSubmit={handleSubmit}>
               {[
                 // The invite code comes first: a username can only be checked with one.
@@ -216,6 +215,14 @@ export default function Register() {
                   )}
                 </div>
               ))}
+
+              {/* Next to the button, as on the sign-in page: the form is taller
+                  than a phone screen, and an error at the top would be off it. */}
+              {error && (
+                <div id="reg-error" className="alert alert-danger py-2 small mb-3" role="alert">
+                  {error.response ? errText(error.response, t, 'auth.registrationFailed') : t(error.key, error.params)}
+                </div>
+              )}
 
               <button
                 type="submit"

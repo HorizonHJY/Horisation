@@ -168,6 +168,41 @@ def test_signup_needs_a_valid_invite(client):
     assert 'fine_name' not in _usernames()
 
 
+def test_signup_does_not_say_taken_without_a_valid_invite(client):
+    """Otherwise /signup would be the public account list the lookup route
+    refuses to be."""
+    _legacy('Somebody')
+    for invite in ('nope', 'EXPIRED'):
+        for name in ('Somebody', 'somebody'):
+            r = _signup(client, name, invite=invite)
+            assert r.status_code == 403 and r.get_json()['code'] == 'INVITE_INVALID'
+
+
+def test_signup_submits_are_rate_limited_per_invite_code_across_clients(app, monkeypatch):
+    monkeypatch.setattr(auth_controller, '_SIGNUP_PER_INVITE', 4)
+    _legacy('taken_name')
+    codes = [app.test_client().post('/api/auth/signup', headers={'CF-Connecting-IP': f'198.51.100.{i}'}, json={
+        'username': 'taken_name', 'password': PW, 'invite_code': INVITE}).get_json()['code'] for i in range(6)]
+    assert codes == ['USERNAME_TAKEN'] * 4 + ['RATE_LIMITED'] * 2
+
+
+def test_rate_table_cannot_be_grown_without_bound(client, monkeypatch):
+    monkeypatch.setattr(auth_controller, '_RATE_MAX_KEYS', 5)
+    codes = [_check(client, 'some_name', invite='guess', headers={'CF-Connecting-IP': f'203.0.113.{i}'}).status_code
+             for i in range(8)]
+    assert codes == [403] * 5 + [429] * 3
+    assert len(auth_controller._rate_hits) <= 5
+
+
+def test_lookup_failure_is_a_coded_500(client, monkeypatch):
+    def boom(name):
+        raise RuntimeError('database is locked: /secret/path')
+    monkeypatch.setattr(auth_controller.user_manager, 'username_taken', boom)
+    r = _check(client, 'some_name')
+    assert r.status_code == 500
+    assert r.get_json() == {'ok': False, 'code': 'LOOKUP_FAILED', 'error': 'Could not check this username'}
+
+
 def test_signup_missing_fields_and_bad_bodies(client):
     assert _signup(client, '').get_json()['code'] == 'SIGNUP_FIELDS_REQUIRED'
     r = client.post('/api/auth/signup', json={'username': ['x'], 'password': 5, 'invite_code': None})
