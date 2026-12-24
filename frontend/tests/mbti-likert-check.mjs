@@ -9,7 +9,8 @@
 //
 //   PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/mbti-likert-check.mjs
 //
-// Screenshots go to Doc/fix-shots/2026-12-24-mbti-likert-at/.
+// Screenshots go to Doc/fix-shots/2026-12-24-mbti-likert-at/, or to SHOTS_DIR
+// (a path from the repo root) when it is set.
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -20,7 +21,7 @@ import {
   loadPlaywright, mockApi, quietInit,
 } from './smoke-lib.mjs'
 
-const SHOTS = path.resolve(REPO, 'Doc/fix-shots/2026-12-24-mbti-likert-at')
+const SHOTS = path.resolve(REPO, process.env.SHOTS_DIR || 'Doc/fix-shots/2026-12-24-mbti-likert-at')
 mkdirSync(SHOTS, { recursive: true })
 const { bank, questions, types, identities } = JSON.parse(readFileSync(path.join(HERE, 'fixtures/mbti-short.json'), 'utf8'))
 
@@ -68,11 +69,19 @@ async function open(width, lang, theme, rows, route = '/mbti') {
   })
   const page = await context.newPage()
   const errors = collectErrors(page)
+  const requested = []
+  page.on('request', r => requested.push(r.url()))
   await quietInit(page, lang, theme)
   await page.goto(server.base + route, { waitUntil: 'networkidle' })
-  return { context, page, errors, state }
+  return { context, page, errors, state, requested }
 }
 
+// The page carries no picture of a type (the old set was removed 2026-12-24):
+// no <img> inside the MBTI card, and nothing asked of the old image paths.
+const noTypeArt = async (page, requested) => {
+  assert.equal(await page.locator('.mbti-page img').count(), 0, 'no image on the MBTI page')
+  assert.deepEqual(requested.filter(u => /^\/mbti\/|mbti-types/.test(new URL(u).pathname)), [], 'no request for the removed images')
+}
 const noOverflow = async page => assert.ok(
   await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'horizontal overflow')
 const clean = errors => {
@@ -86,7 +95,7 @@ try {
     for (const [lang, dict] of Object.entries({ en, zh })) {
       const text = q => (lang === 'en' ? q.statement_en : q.statement)
       const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, `after-${name}-${lang}-${width}.png`), fullPage: true })
-      const { context, page, errors, state } = await open(width, lang, 'light', [LEGACY])
+      const { context, page, errors, state, requested } = await open(width, lang, 'light', [LEGACY])
       const statement = page.locator('.mbti-q__statement')
       const radios = page.getByRole('radio')
       const label = n => page.getByRole('radio', { name: dict.mbti.scale[n], exact: true })
@@ -100,12 +109,17 @@ try {
       assert.equal(await page.locator('.mbti-dim__nums').first().innerText().then(s => s.replace(/\s+/g, ' ')), '2 3')
       assert.equal(await page.locator('.mbti-identity, .mbti-history').count(), 0)
       await noOverflow(page)
+      await noTypeArt(page, requested)
       await shot(page, 'legacy-result')
 
       // Retake keeps a way back, from the start page and from the quiz.
       const backToResult = page.getByRole('button', { name: dict.mbti.backToResult })
       await page.getByRole('button', { name: dict.mbti.retake }).click()
       await page.waitForFunction(() => scrollY === 0)
+      await noTypeArt(page, requested)
+      // The start card ends with the source line: nothing empty under it.
+      const tail = await page.evaluate(() => { const c = document.querySelector('.mbti-intro').getBoundingClientRect(), s = document.querySelector('.mbti-source').getBoundingClientRect(); return c.bottom - s.bottom })
+      assert.ok(tail >= 12 && tail <= 40, `space under the source line: ${tail}px`)
       await shot(page, 'intro')
       await backToResult.click()
       assert.equal(await xl.innerText(), 'INFP')
@@ -224,13 +238,18 @@ try {
         { mode: 'short', bank, answers }, { mode: 'short', bank, answers },
         { mode: 'short', bank: 'likert-v2', answers: Array(25).fill(2) }])
 
-      // New result: suffix, five percentage bars, A/T text, right image.
+      // New result: suffix, five percentage bars, A/T text, no picture.
       assert.equal(await xl.innerText(), 'INFP-T')
       assert.equal(await page.locator('.mbti-dim').count(), 5)
       assert.match((await page.locator('.mbti-dim').last().innerText()).replace(/\s+/g, ' '),
         new RegExp(`A T ${dict.mbti.pole.AT.A} 30% ${dict.mbti.pole.AT.T} 70%`))
       assert.ok((await page.locator('.mbti-identity').innerText()).includes(lang === 'en' ? identities.T.desc_en : identities.T.desc))
-      assert.equal(await page.locator('.mbti-char').getAttribute('src'), '/mbti/infp.png')
+      await noTypeArt(page, requested)
+      // Badge and name sit on one line on a desktop, stacked on a phone.
+      const [badge, name] = await Promise.all(['.mbti-badge--xl', '.mbti-result__name'].map(s => page.locator(s).boundingBox()))
+      if (width === 1440) assert.ok(name.x >= badge.x + badge.width, 'name beside the badge')
+      else assert.ok(name.y >= badge.y + badge.height, 'name under the badge')
+      assert.ok(Math.abs(badge.x - (await page.locator('.mbti-result__desc').boundingBox()).x) < 1, 'badge starts at the text edge')
       await noOverflow(page)
       await shot(page, 'new-result')
 

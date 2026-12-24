@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from 'react'
-import PageShell from '../components/PageShell'
+import React, { useState, useEffect, useRef } from 'react'
+import { pageIcon } from '../nav'
+import PageShell, { PageIcon } from '../components/PageShell'
 import { useAuth } from '../App'
 import { useNavigate } from 'react-router-dom'
 import HandLoader from '../components/HandLoader'
 import { api } from '../api'
 import { useI18n, errText } from '../i18n/index.jsx'
 import { validatePassword } from '../utils'
+import { USERNAME_MIN, USERNAME_MAX, usernameProblem } from '../lib/username'
 
 const ROLES = ['horizon', 'admin', 'svip', 'vip', 'user']
 const ROLE_COLORS = {
@@ -65,6 +67,10 @@ export default function AdminUsers() {
   // modal backdrop, so a server rejection (duplicate code, bad dates) used to
   // look like the Create button did nothing.
   const [codeErr, setCodeErr]       = useState(null)
+  // Same reason, for the Create user modal. Kept as { key, params } or
+  // { response } so it follows a language switch.
+  const [createErr, setCreateErr]   = useState(null)
+  const createNameRef = useRef(null)
 
   const isAdmin   = user?.role_info?.permissions?.includes('admin')
   const isHorizon = user?.username === 'horizon'
@@ -173,17 +179,28 @@ export default function AdminUsers() {
   // ── Create ────────────────────────────────────────────────────────
   const createUser = async (e) => {
     e.preventDefault()
+    // Same rule as the signup page; the server checks it again.
+    const username = newUser.username.trim()
+    setCreateErr(null)
+    const problem = usernameProblem(username)
+    if (problem) {
+      setCreateErr({ key: `errors.${problem.code}`, params: problem.params, field: 'username' })
+      createNameRef.current?.focus()
+      return
+    }
     const pwErr = validatePassword(newUser.password)
-    if (pwErr) { flash(t(pwErr), 'danger'); return }
+    if (pwErr) { setCreateErr({ key: pwErr }); return }
     setCreating(true)
-    const d = await api.post('/api/auth/register', newUser)
+    const d = await api.post('/api/auth/register', { ...newUser, username })
     if (d.ok) {
       flash(t('admin.create.created'))
       setNewUser(EMPTY_NEW)
       document.getElementById('createModal').querySelector('[data-bs-dismiss="modal"]').click()
       load()
     } else {
-      flash(errText(d, t), 'danger')
+      const aboutName = String(d.code || '').startsWith('USERNAME_')
+      setCreateErr({ response: d, field: aboutName ? 'username' : undefined })
+      if (aboutName) createNameRef.current?.focus()
     }
     setCreating(false)
   }
@@ -260,7 +277,7 @@ export default function AdminUsers() {
   return (
     <PageShell>
       <div className="page-head">
-        <h1 className="page-title">{t('nav.userManagement')}</h1>
+        <h1 className="page-title"><PageIcon icon={pageIcon('/admin')} /><span>{t('nav.userManagement')}</span></h1>
         <div className="page-head__actions">
           {/* The Invite Codes section sits under a long user table; this
               link is how horizon gets there without scrolling past everyone. */}
@@ -554,9 +571,14 @@ export default function AdminUsers() {
             <form onSubmit={createUser}>
               <div className="modal-header">
                 <h5 className="modal-title">{t('admin.create.title')}</h5>
-                <button type="button" className="btn-close" data-bs-dismiss="modal" />
+                <button type="button" className="btn-close" data-bs-dismiss="modal" onClick={() => setCreateErr(null)} />
               </div>
               <div className="modal-body">
+                {createErr && (
+                  <div className="alert alert-danger py-2 small mb-3" role="alert" data-create-error>
+                    {createErr.response ? errText(createErr.response, t) : t(createErr.key, createErr.params)}
+                  </div>
+                )}
                 {[
                   ['auth.username',    'username',     'text',     'admin.create.usernamePlaceholder'],
                   ['auth.password',    'password',     'password', 'auth.passwordHint'],
@@ -570,9 +592,20 @@ export default function AdminUsers() {
                       className="form-control"
                       placeholder={t(placeholderKey)}
                       value={newUser[key]}
-                      onChange={e => setNewUser(u => ({ ...u, [key]: e.target.value }))}
+                      onChange={e => { setCreateErr(null); setNewUser(u => ({ ...u, [key]: e.target.value })) }}
                       required={key !== 'email'}
+                      {...(key === 'username' ? {
+                        ref: createNameRef,
+                        autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false,
+                        'aria-describedby': 'create-username-hint',
+                        'aria-invalid': createErr?.field === 'username' ? 'true' : undefined,
+                      } : null)}
                     />
+                    {key === 'username' && (
+                      <div id="create-username-hint" className="form-text">
+                        {t('admin.create.usernameHint', { min: USERNAME_MIN, max: USERNAME_MAX })}
+                      </div>
+                    )}
                   </div>
                 ))}
                 <div className="mb-3">
@@ -587,7 +620,7 @@ export default function AdminUsers() {
                 </div>
               </div>
               <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" data-bs-dismiss="modal">{t('common.cancel')}</button>
+                <button type="button" className="btn btn-secondary" data-bs-dismiss="modal" onClick={() => setCreateErr(null)}>{t('common.cancel')}</button>
                 <button type="submit" className="btn btn-primary" disabled={creating}>
                   {creating ? <span className="spinner-border spinner-border-sm" /> : t('admin.create.submit')}
                 </button>

@@ -2,7 +2,9 @@
 
 日期：2026-12-24。分支 `feat/export-pdf-redesign`，基于 `origin/main` `1093f54`。方案：`Doc/plans/2026-12-24-export-pdf-redesign.md`。
 
-## 这个目录里有什么
+## 样张和截图在哪
+
+截图和样本 PDF 不进仓库（2026-12-24 起截图只放 PR）。下面这些文件在 PR #62 的描述里，链接固定指向提交 `dec8497`：https://github.com/HorizonHJY/Horisation/pull/62
 
 | 文件 | 内容 |
 |---|---|

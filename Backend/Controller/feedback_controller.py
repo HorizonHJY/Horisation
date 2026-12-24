@@ -57,7 +57,7 @@ def _enrich(messages, liked_set, author_map, badge_map=None):
 def get_messages():
     page   = max(1, int(request.args.get('page', 1)))
     viewer = request.current_user['username'] if request.current_user else None
-    result = market_db.get_messages(page=page, per_page=5, exclusion=exclude_for(viewer), viewer=viewer)
+    result = market_db.get_messages(page=page, exclusion=exclude_for(viewer), viewer=viewer)
     me         = request.current_user['username'] if request.current_user else None
     author_map = _build_author_map()
 

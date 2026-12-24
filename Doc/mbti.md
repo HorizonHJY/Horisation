@@ -12,18 +12,23 @@
 - 没有使用 16personalities（NERIS）或官方 MBTI® 测评的题目，也没有改写它们的题目。
 - 「A 自信型 / T 敏感型」只是对结果的描述用语，说明文字是自己写的，和其他网站的同名类型没有对应关系。
 - 用 IPIP 五大人格子量表对应四个字母是本站的近似做法，没有做过信效度检验。
-- 人物图、昵称、分组名和副标题是以前就有的，不是 IPIP 的内容，见下一节。
+- 昵称、分组名和副标题是以前就有的，不是 IPIP 的内容，见下面两节。
 
-## 待 Horizon 决定：旧素材来源
+## 人物图：2026-12-24 已下掉
 
-以下是仓库里能查到的事实，2026-12-24 的改动没有动这些内容：
+- 下掉的是 `frontend/public/mbti/` 下的 16 张人物图和 `frontend/public/mbti-types.jpg` 总览图。`Doc/log.md` 2026-10-26、10-27 的条目写明：人物图是从一张「16 型总览图」裁出来的，「临时用版权图，等有 key 换原创」，抠图时去掉了背景色、水印字和类型字母；总览图 2026-10-24 加入时没有记录来源。
+- 页面不再显示这些图，文件从仓库当前版本里删除。Git 历史没有改，旧提交里仍能取到。
+- 仓库当前版本的旧截图里还看得到这些图，这次没有删，等 Horizon 决定。已确认的三张：`Doc/fix-shots/20261224-page-shell/after-mbti-en-1440.png`、`Doc/fix-shots/20261224-desktop-polish/after-mbti-intro-en-1440.png`、`Doc/fix-shots/2026-12-24-mbti-likert-at/after-new-result-en-1440.png`。这三个文件夹里其他 MBTI 开始页、结果页的截图很可能也有。仓库是公开的。
+- 用到的地方只有两处，都在 `frontend/src/pages/Mbti.jsx`：开始页的「16 种类型一览」和结果页徽章旁的人物。聊天、个人资料、公开主页、留言板和分享图只显示字母徽章，没有用过这些图。
+- 现在结果页开头是徽章加昵称；开始页以题库来源那一行结束。`frontend/tests/mbti-likert-check.mjs` 检查 MBTI 页面里没有 `<img>`，也没有对旧图片地址的请求。
+- 之后换成原创图；这一轮没有画。
 
-- `Doc/log.md` 2026-10-26 的条目写明：16 张人物图是从一张「16 型总览图」裁出来的，「临时用版权图，等有 key 换原创」，抠图时去掉了背景色和水印字；2026-10-27 的条目写明换了另一张源图重抠，并抹掉了图上的说明文字和类型字母。现在的 `frontend/public/mbti/*.png` 就是这批图。
-- 开始页的「16 种类型一览」`frontend/public/mbti-types.jpg` 是一张现成的总览图，人物是同一套，图上还有「1/8」页码；2026-10-24 加入时没有记录来源。
-- `types.py` 的 16 个昵称（建筑师 Architect、逻辑学家 Logician 等）和 `frontend/src/lib/mbti.js` 的四个分组（analyst、diplomat、sentinel、explorer），与 16personalities 用的名称相同。
+## 待 Horizon 决定：昵称、分组名和副标题
+
+- `types.py` 的 16 个昵称（建筑师 Architect、逻辑学家 Logician 等）和 `frontend/src/lib/mbti.js` 的四个分组（analyst、diplomat、sentinel、explorer），与 16personalities 用的名称相同。分组名只是代码里的标识，页面上不显示，只决定徽章颜色。
 - 页面副标题 `mbti.brandSub` 是「16 Personalities」。
 
-要决定的是：继续用，还是换成原创的图和名称。
+要决定的是：继续用，还是换成自己的名称。建议见 2026-12-24 下掉人物图那个 PR 的说明。
 
 ## 五个量表怎么对应
 
@@ -54,7 +59,7 @@
 
 - 旧的二选一测试（`scoring` 为空）照原样显示：四个字母、四条、票数，没有后缀。不推测，不补。
 - 新测试只新增一行，不改也不删旧的。结果页下方「历次结果」可以打开最近 20 次里的任何一次，再回到当前结果。
-- `type` 一直是四个字母，是图片、说明卡和徽章颜色的键；显示用 `label`（`INFP-T` 或 `INFP`）。
+- `type` 一直是四个字母，是说明卡和徽章颜色的键；显示用 `label`（`INFP-T` 或 `INFP`）。
 
 ## 改题库的时候
 

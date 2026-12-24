@@ -853,6 +853,53 @@ def db_get_user(username: str) -> Optional[dict]:
         return _user_to_dict(u) if u else None
 
 
+def db_usernames_ci(username: str) -> List[str]:
+    """Stored usernames equal to `username` when A-Z / a-z are folded.
+
+    SQLite's lower() folds ASCII only, so the Python side folds the same way
+    (Backend/Service/username.ascii_lower). Used by sign-in (the fallback
+    after an exact match fails) and by the registration duplicate check.
+    """
+    from Backend.Service.username import ascii_lower
+    with Session() as s:
+        rows = s.query(User.username).filter(
+            func.lower(User.username) == ascii_lower(username)).all()
+        return [r[0] for r in rows]
+
+
+def db_create_user_if_free(username: str, password: str, role: str,
+                           email: str = '', display_name: str = '') -> Optional[dict]:
+    """Create the account unless the name is taken in any letter case.
+
+    Returns None when it is taken. The check and the insert share one
+    BEGIN IMMEDIATE transaction: user.username is UNIQUE only byte-for-byte,
+    so without the writer lock two people registering `Bob` and `bob` at the
+    same moment would both get in. The IntegrityError branch is the same
+    answer for a writer that got past the check some other way.
+    """
+    from Backend.Service.username import ascii_lower
+    with Session() as s:
+        s.execute(text('BEGIN IMMEDIATE'))
+        try:
+            taken = s.query(User.id).filter(
+                func.lower(User.username) == ascii_lower(username)).first()
+            if taken:
+                s.rollback()
+                return None
+            u = User(username=username, password=password, role=role,
+                     email=email, display_name=display_name or username)
+            s.add(u)
+            s.commit()
+            s.refresh(u)
+            return _user_to_dict(u)
+        except IntegrityError:
+            s.rollback()
+            return None
+        except Exception:
+            s.rollback()
+            raise
+
+
 def db_display_name(username: str) -> str:
     """Presentation paths must not inherit the legacy user serializer's login fallback."""
     with Session() as s:
@@ -1131,7 +1178,13 @@ def _msg_dict(r: Message, viewer=None) -> dict:
     }
 
 
-def get_messages(page: int = 1, per_page: int = 5, exclusion=None, viewer=None) -> dict:
+# Top-level board messages per page. Even on purpose: a desktop lays them out
+# in two columns (frontend/src/lib/boardColumns.js). The page reads `per_page`
+# from the response, so this is the only place the number is set.
+BOARD_PAGE_SIZE = 6
+
+
+def get_messages(page: int = 1, per_page: int = BOARD_PAGE_SIZE, exclusion=None, viewer=None) -> dict:
     """Return paginated top-level messages with top-2 replies each."""
     offset = (page - 1) * per_page
     with Session() as s:

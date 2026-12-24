@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { pageIcon } from '../../nav'
 import { PageHead } from '../../components/PageShell'
 import { useAuth } from '../../App'
 import { useSocket } from '../../components/SocketProvider'
@@ -147,7 +148,7 @@ export default function OnlineGomoku() {
       {Toast}
 
       <PageHead
-        title={t('games.gomoku.online.title')} icon="fas fa-chess-board"
+        title={t('games.gomoku.online.title')} icon={pageIcon('/fun/gomoku-online')}
         actions={(
           <button className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>
             <i className="fas fa-plus me-1" />{t('games.gomoku.online.createRoom')}
