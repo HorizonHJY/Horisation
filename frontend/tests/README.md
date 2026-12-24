@@ -103,9 +103,16 @@ one row (390: green Save / Share only; 1440 with file share: outline Download
 + green Save / Share; 1440 without: green Download); Download yields real PNG
 bytes named `arch-bay-listings-YYYY-MM-DD.png`, never reaches
 `navigator.share`, and the preview survives it; Save / Share on the phone
-reaches the share sheet once with a PNG; closing mid-fetch (the close
-button's event, fired directly because the loading overlay sits above the
-dialog) releases the overlay at once with no error; a guest gets 401. The PNGs themselves are
+reaches the share sheet once with a PNG; closing mid-fetch is a real click on
+Close (progress shows inside the dialog, no loading overlay may cover it) and
+leaves no error; a guest gets 401. PDF is the default format: Create PDF gets
+`application/pdf` with `private, no-store` and a dated filename, the dialog
+shows file name / listings / pages / size and an Open link, and the file is
+saved as `export-server-listings-<lang>.pdf`. The mocked companion,
+`tests/export-pdf-check.mjs` (no backend: `node tests/export-pdf-check.mjs`),
+covers en + zh at 390 + 1440: PDF default and remembered format, the ready
+summary, share / open / download per device, Export selected sending only the
+active ids, a refusal shown inside the dialog, and Close aborting the request. The PNGs themselves are
 written as `export-server-card-<lang>-<w>.png` for eyeballing (active rows
 only, +N badge, placeholder tile, wrapped CJK/Latin with ellipsis).
 

@@ -1602,8 +1602,28 @@ function ExportBoardsModal({ busy, onConfirm, onClose }) {
    Backend/Service/export_card.py). The browser used to rasterise an in-page
    card with a canvas library, which needed a CORS dance for every R2 photo, a
    Google Fonts wait for Chinese glyphs and a canvas that stalled on phone
-   networks. Now the dialog fetches one PNG with the session cookie and
-   shows it; everything else here is about saving it on this device. */
+   networks. Now the dialog fetches one file with the session cookie and
+   shows it; everything else here is about saving it on this device.
+
+   Two formats, both built on the server: the document
+   (GET /api/market/export-listings.pdf, Backend/Service/export_pdf.py: every
+   photo, the whole description, a link per listing, text you can select) and
+   the one-image card. The dialog asks which before it fetches and remembers
+   the answer. `ids` narrows either one to the listings picked in select
+   mode; the server filters them again to the caller's own active ones. */
+const EXPORT_FORMAT_KEY = 'archbay.export.format'
+const EXPORT_KINDS = {
+  pdf: { path: '/api/market/export-listings.pdf', mime: 'application/pdf', ext: 'pdf' },
+  png: { path: '/api/market/export-card.png',     mime: 'image/',          ext: 'png' },
+}
+function readExportFormat() {
+  try { return localStorage.getItem(EXPORT_FORMAT_KEY) === 'png' ? 'png' : 'pdf' } catch { return 'pdf' }
+}
+function fileSize(bytes, t) {
+  return bytes >= 1048576
+    ? t('market.export.sizeMb', { n: (bytes / 1048576).toFixed(1) })
+    : t('market.export.sizeKb', { n: Math.max(1, Math.round(bytes / 1024)) })
+}
 
 // Local calendar date for the file name: an evening export in Chicago is
 // already tomorrow in UTC.
@@ -1654,23 +1674,48 @@ function withTimeout(promise, ms, label) {
   return Promise.race([Promise.resolve(promise), limit]).finally(() => clearTimeout(timer))
 }
 
-/* Fetch the server-drawn card as a Blob. `signal` is the dialog's abort
+/* A refusal the server explained ({code, error, params}); the dialog shows
+   its translated text instead of the generic failure. */
+class ExportRefused extends Error {
+  constructor(status, data) {
+    super(`export ${status}`)
+    this.name = 'ExportRefused'
+    this.data = data
+  }
+}
+
+/* Fetch the server-built file as a Blob. `controller` is the dialog's abort
    handle (close cancels the request); the time limit aborts the same
    controller and is reported as ExportTimeout so the dialog can say "took
-   too long" instead of the generic failure. */
-async function fetchExportCard(lang, controller, ms) {
+   too long" instead of the generic failure. The page and listing counts ride
+   on response headers; the file name is the server's (Chicago date). */
+async function fetchExport(kind, { lang, ids }, controller, ms) {
+  const spec = EXPORT_KINDS[kind]
   let timedOut = false
   const timer = setTimeout(() => { timedOut = true; controller.abort() }, ms)
   try {
-    const res = await fetch(`/api/market/export-card.png?lang=${encodeURIComponent(lang)}`, {
+    const qs = new URLSearchParams({ lang })
+    if (ids) qs.set('ids', ids.join(','))
+    const res = await fetch(`${spec.path}?${qs}`, {
       credentials: 'include', signal: controller.signal, cache: 'no-store',
     })
-    if (!res.ok) throw new Error(`export-card ${res.status}`)
+    if (!res.ok) {
+      let data = null
+      try { data = await res.json() } catch { /* not JSON: generic failure */ }
+      if (data?.code) throw new ExportRefused(res.status, data)
+      throw new Error(`export ${kind} ${res.status}`)
+    }
     const blob = await res.blob()
-    if (!blob.type.startsWith('image/')) throw new Error(`export-card ${blob.type || 'no type'}`)
-    return blob
+    if (!blob.type.startsWith(spec.mime)) throw new Error(`export ${kind} ${blob.type || 'no type'}`)
+    const named = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')
+    return {
+      kind, blob,
+      name: named?.[1] || `arch-bay-listings-${isoDay()}.${spec.ext}`,
+      pages: Number(res.headers.get('X-Export-Pages')) || null,
+      count: Number(res.headers.get('X-Export-Count')) || null,
+    }
   } catch (err) {
-    if (timedOut) throw new ExportTimeout('export-card', ms)
+    if (timedOut) throw new ExportTimeout(`export ${kind}`, ms)
     throw err
   } finally {
     clearTimeout(timer)
@@ -1682,11 +1727,11 @@ async function fetchExportCard(lang, controller, ms) {
    data it would refuse — a bare {files: []} tells us nothing. Desktop
    browsers mostly say no, and then the dialog shows a plain Download button
    instead of a Share button that silently downloads. */
-function canShareFiles(type = 'image/png') {
+function canShareFiles(type = 'image/png', name = 'probe.png') {
   try {
     if (typeof navigator === 'undefined') return false
     if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return false
-    return navigator.canShare({ files: [new File([''], 'probe.png', { type })] }) === true
+    return navigator.canShare({ files: [new File([''], name, { type })] }) === true
   } catch {
     return false
   }
@@ -1724,13 +1769,13 @@ function useMobileExport() {
   return mobile
 }
 
-function ExportModal({ listings, onClose }) {
+function ExportModal({ listings, selection = null, onClose }) {
   const { t, lang, fmt } = useI18n()
-  const { withLoading } = useLoading()
+  const [format, setFormat]       = useState(readExportFormat)
   const [rendering, setRendering] = useState(false)
-  /* { blob, url }: the PNG and an object URL for the preview. The URL lives
-     as long as the dialog; downloads mint their own so forceDownload's late
-     revoke never blanks the preview. */
+  /* { kind, blob, url, name, pages, count }: the file and an object URL for
+     the preview / Open link. The URL lives as long as the dialog; downloads
+     mint their own so forceDownload's late revoke never blanks the preview. */
   const [rendered, setRendered]   = useState(null)
   /* Failures show inside the dialog. The page toast now sits under the tab
      bar, behind this dialog's backdrop, where nobody mid-export would see it. */
@@ -1757,26 +1802,33 @@ function ExportModal({ listings, onClose }) {
   useEffect(() => () => { if (rendered?.url) URL.revokeObjectURL(rendered.url) }, [rendered])
   const handleClose = () => { cancelExport(); onClose() }
   const shareable = useMemo(() => canShareFiles('image/png'), [])
-  // Only what is for sale right now goes on a card meant for strangers; the
+  const pdfShareable = useMemo(() => canShareFiles('application/pdf', 'probe.pdf'), [])
+  // Only what is for sale right now goes on a file meant for strangers; the
   // server applies the same filter, this count is for the button and copy.
-  const activeCount = listings.filter(l => l.status === 'active').length
+  // In select mode the caller has already split the selection.
+  const activeCount = selection ? selection.ids.length : listings.filter(l => l.status === 'active').length
+  const isPdf = format === 'pdf'
 
-  /* Run the export job under the loading overlay. The overlay is released by
-     whichever comes first: the job finishing, the total time limit, or the
-     user closing the dialog. A cancelled job never reports; a timed-out one
+  function chooseFormat(next) {
+    setFormat(next)
+    try { localStorage.setItem(EXPORT_FORMAT_KEY, next) } catch { /* private mode: not remembered */ }
+  }
+
+  /* Run the export job. Progress shows inside the dialog (the button's
+     spinner and its label), not under the full-screen loading overlay: the
+     overlay sat on top of the dialog and made Close unreachable for as long as
+     the server took. The wait ends with whichever comes first: the job
+     finishing, the total time limit, or the user closing the dialog. A cancelled job never reports; a timed-out one
      says so instead of the generic failure, because the fix is different
      (wait for better signal, not "try again"). */
-  async function runExport(job, { label, failKey }) {
+  async function runExport(job, { failKey }) {
     const limits = exportLimits()
     try {
-      await withLoading(
-        Promise.race([withTimeout(job(limits), limits.total, 'export'), cancelSignal()]),
-        { label },
-      )
+      await Promise.race([withTimeout(job(limits), limits.total, 'export'), cancelSignal()])
     } catch (err) {
       if (cancelledRef.current) return
-      const key = err instanceof ExportTimeout ? 'market.export.exportTimedOut' : failKey
-      setError(t(key))
+      if (err instanceof ExportRefused) setError(errText(err.data, t, failKey))
+      else setError(t(err instanceof ExportTimeout ? 'market.export.exportTimedOut' : failKey))
     }
   }
 
@@ -1789,25 +1841,27 @@ function ExportModal({ listings, onClose }) {
         const controller = new AbortController()
         abortRef.current = controller
         try {
-          const blob = await fetchExportCard(lang, controller, limits.fetch)
+          const file = await fetchExport(format, { lang, ids: selection?.ids }, controller, limits.fetch)
           if (cancelledRef.current) return
-          setRendered({ blob, url: URL.createObjectURL(blob) })
+          setRendered({ ...file, url: URL.createObjectURL(file.blob) })
         } finally {
           abortRef.current = null
         }
-      }, { label: t('market.export.generating'), failKey: 'market.export.renderFailed' })
+      }, isPdf
+        ? { failKey: 'market.export.pdfFailed' }
+        : { failKey: 'market.export.renderFailed' })
     } finally {
       setRendering(false)
     }
   }
 
-  const pngName = () => `arch-bay-listings-${isoDay()}.png`
-  function handleDownloadImage() {
+  const failedSave = () => setError(t(rendered?.kind === 'pdf' ? 'market.export.pdfSaveFailed' : 'market.export.saveFailed'))
+  function handleDownload() {
     if (!rendered) return
     try {
-      forceDownload(URL.createObjectURL(rendered.blob), pngName())
+      forceDownload(URL.createObjectURL(rendered.blob), rendered.name)
     } catch {
-      setError(t('market.export.saveFailed'))
+      failedSave()
     }
   }
   /* Must run inside the tap handler: iOS only opens the share sheet from a
@@ -1816,14 +1870,36 @@ function ExportModal({ listings, onClose }) {
     if (!rendered) return
     return saveImage({
       url: rendered.url,
-      filename: pngName(),
+      filename: rendered.name,
       title: t('market.export.shareTitle'),
       text: t('market.export.shareText'),
-      onError: () => setError(t('market.export.saveFailed')),
+      onError: failedSave,
     })
   }
+  /* The document goes to the share sheet as a file. Dismissing the sheet is
+     not an error; anything else points at Open, which always works. */
+  async function handleSharePdf() {
+    if (!rendered) return
+    try {
+      const file = new File([rendered.blob], rendered.name, { type: 'application/pdf' })
+      await navigator.share({ files: [file], title: t('market.export.shareTitle') })
+    } catch (err) {
+      if (err?.name !== 'AbortError') failedSave()
+    }
+  }
 
-  const readyHint = (mobile || shareable) ? 'market.export.imageReadyHint' : 'market.export.imageReadyHintDownload'
+  const done = rendered?.kind
+  const readyHint = done === 'pdf'
+    ? (mobile ? (pdfShareable ? 'market.export.pdfReadyHintShare' : 'market.export.pdfReadyHintOpen') : 'market.export.pdfReadyHintDownload')
+    : ((mobile || shareable) ? 'market.export.imageReadyHint' : 'market.export.imageReadyHintDownload')
+  const includeKey = selection
+    ? (isPdf ? 'market.export.selectedIncludePdf' : 'market.export.selectedInclude')
+    : (isPdf ? 'market.export.willIncludePdf' : 'market.export.willInclude')
+  const openPdf = (cls) => (
+    <a className={`btn ${cls} btn-sm`} href={rendered.url} target="_blank" rel="noopener" data-export-open>
+      <i className="fas fa-arrow-up-right-from-square me-1" aria-hidden="true" />{t('market.export.openPdf')}
+    </a>
+  )
 
   return (
     <Modal onClose={handleClose} title={t('market.export.title')}>
@@ -1831,7 +1907,7 @@ function ExportModal({ listings, onClose }) {
         <>
           <div className="modal-header">
             <h6 className="modal-title fw-semibold" id={titleId}>
-              <i className="fas fa-image me-2" aria-hidden="true" />{t('market.export.title')}
+              <i className="fas fa-file-export me-2" aria-hidden="true" />{t('market.export.title')}
             </h6>
             <button type="button" className="btn-close" aria-label={t('common.close')} onClick={handleClose} />
           </div>
@@ -1840,7 +1916,18 @@ function ExportModal({ listings, onClose }) {
             {error && (
               <div className="alert alert-danger export-error" role="alert">{error}</div>
             )}
-            {rendered ? (
+            {done === 'pdf' && (
+              <div data-export-rendered-pdf>
+                <ExportReady title={t('market.export.pdfReady')} hint={t(readyHint)} />
+                <dl className="export-file">
+                  <dt>{t('market.export.metaFile')}</dt><dd className="export-file__name">{rendered.name}</dd>
+                  {rendered.count != null && <><dt>{t('market.export.metaCount')}</dt><dd className="tnum">{fmt.number(rendered.count)}</dd></>}
+                  {rendered.pages != null && <><dt>{t('market.export.metaPages')}</dt><dd className="tnum">{fmt.number(rendered.pages)}</dd></>}
+                  <dt>{t('market.export.metaSize')}</dt><dd className="tnum">{fileSize(rendered.blob.size, t)}</dd>
+                </dl>
+              </div>
+            )}
+            {done === 'png' && (
               <div className="text-center">
                 <ExportReady title={t('market.export.imageReady')} hint={t(readyHint)} />
                 <img
@@ -1855,26 +1942,67 @@ function ExportModal({ listings, onClose }) {
                   </p>
                 )}
               </div>
-            ) : (
-              <div className="text-center py-4" style={{ color: 'var(--text-secondary)', fontSize: '.9rem' }} data-export-pending>
-                <i className="fas fa-image fa-2x mb-2 d-block" style={{ opacity: 0.25 }} aria-hidden="true" />
-                {activeCount === 0
-                  ? t('market.export.noneActive')
-                  : t('market.export.willInclude', { count: activeCount, n: fmt.number(activeCount) })}
+            )}
+            {!done && (
+              <div data-export-pending>
+                <div className="export-format" role="radiogroup" aria-label={t('market.export.formatLabel')}>
+                  {[['pdf', 'fa-file-lines', 'formatPdf', 'formatPdfHint'],
+                    ['png', 'fa-image', 'formatImage', 'formatImageHint']].map(([value, icon, name, hint]) => (
+                    <button key={value} type="button" role="radio" aria-checked={format === value}
+                            className={`export-format__opt${format === value ? ' is-on' : ''}`}
+                            disabled={rendering} onClick={() => chooseFormat(value)}>
+                      <i className={`fas ${icon} export-format__icon`} aria-hidden="true" />
+                      <span className="export-format__text">
+                        <span className="export-format__name">{t(`market.export.${name}`)}</span>
+                        <span className="export-format__hint">{t(`market.export.${hint}`)}</span>
+                      </span>
+                      <i className={`fas ${format === value ? 'fa-circle-check' : 'fa-circle'} export-format__mark`} aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+                <p className="export-count" data-export-count>
+                  {activeCount === 0
+                    ? t(selection ? 'market.export.noneActiveSelected' : 'market.export.noneActive')
+                    : t(includeKey, { count: activeCount, n: fmt.number(activeCount) })}
+                  {selection?.skipped > 0 && (
+                    <span className="export-count__skip">
+                      {' '}{t('market.export.selectedSkipped', { count: selection.skipped, n: fmt.number(selection.skipped) })}
+                    </span>
+                  )}
+                </p>
               </div>
             )}
           </div>
 
           {/* One row, never wrapped: Close, then the save actions this device
-              can honour. Phones get Save / Share alone; a desktop that can
-              share files gets an outline Download beside the green Share; a
-              desktop that cannot gets a green Download. */}
+              can honour. Image: phones get Save / Share alone; a desktop that
+              can share files gets an outline Download beside the green Share;
+              a desktop that cannot gets a green Download. PDF: a phone gets
+              the system share when it takes PDF files (Open beside it),
+              otherwise Open alone; a desktop gets Open and a green Download. */}
           <div className="modal-footer export-footer">
             <button type="button" className="btn btn-outline-secondary btn-sm" onClick={handleClose}>{t('common.close')}</button>
-            {rendered ? (
+            {done === 'pdf' && (mobile ? (
+              pdfShareable ? (
+                <>
+                  {openPdf('btn-outline-secondary')}
+                  <button type="button" className="btn btn-success btn-sm" onClick={handleSharePdf}>
+                    <i className="fas fa-share-nodes me-1" aria-hidden="true" />{t('market.export.sharePdf')}
+                  </button>
+                </>
+              ) : openPdf('btn-success')
+            ) : (
+              <>
+                {openPdf('btn-outline-secondary')}
+                <button type="button" className="btn btn-success btn-sm" onClick={handleDownload}>
+                  <i className="fas fa-download me-1" aria-hidden="true" />{t('market.export.downloadPdf')}
+                </button>
+              </>
+            ))}
+            {done === 'png' && (
               <>
                 {!mobile && shareable && (
-                  <button type="button" className="btn btn-outline-secondary btn-sm" onClick={handleDownloadImage}>
+                  <button type="button" className="btn btn-outline-secondary btn-sm" onClick={handleDownload}>
                     <i className="fas fa-download me-1" aria-hidden="true" />{t('market.export.downloadImage')}
                   </button>
                 )}
@@ -1884,16 +2012,17 @@ function ExportModal({ listings, onClose }) {
                     {t('market.export.saveShareImage')}
                   </button>
                 ) : (
-                  <button type="button" className="btn btn-success btn-sm" onClick={handleDownloadImage}>
+                  <button type="button" className="btn btn-success btn-sm" onClick={handleDownload}>
                     <i className="fas fa-download me-1" aria-hidden="true" />{t('market.export.downloadImage')}
                   </button>
                 )}
               </>
-            ) : (
+            )}
+            {!done && (
               <button type="button" className="btn btn-primary btn-sm" onClick={handleRender} disabled={rendering || activeCount === 0}>
                 {rendering
-                  ? <><span className="spinner-border spinner-border-sm me-1" />{t('market.export.rendering')}</>
-                  : <><i className="fas fa-wand-magic-sparkles me-1" aria-hidden="true" />{t('market.export.create')}</>
+                  ? <><span className="spinner-border spinner-border-sm me-1" aria-hidden="true" /><span role="status">{t(isPdf ? 'market.export.generatingPdf' : 'market.export.generating')}</span></>
+                  : <><i className="fas fa-wand-magic-sparkles me-1" aria-hidden="true" />{t(isPdf ? 'market.export.createPdf' : 'market.export.create')}</>
                 }
               </button>
             )}
@@ -2021,6 +2150,8 @@ export default function Market() {
   const [sellerListings, setSellerListings] = useState([])
   const [sellerLoading, setSellerLoading]   = useState(false)
   const [showExport, setShowExport]   = useState(false)
+  // null = every active listing; {ids, skipped} = the picks from select mode.
+  const [exportSelection, setExportSelection] = useState(null)
   const [pendingDelete, setPendingDelete] = useState(null)
   const [deleting, setDeleting]       = useState(false)
   const [soldPicker, setSoldPicker]   = useState(null)
@@ -2714,6 +2845,7 @@ export default function Market() {
   // the outcome before the round trip, and the server still has the final say.
   const bulkCounts = useMemo(() => ({
     pause:   selectedListings.filter(l => l.status === 'active').length,
+    export:  selectedListings.filter(l => l.status === 'active').length,
     unpause: selectedListings.filter(l => l.status === 'paused').length,
     delete:  selectedListings.length,
   }), [selectedListings])
@@ -2724,6 +2856,14 @@ export default function Market() {
     if (status === 'not_found') return t('market.bulk.notYours')
     if (LISTING_STATUS_CODES.includes(status) && status !== 'all') return enumLabel(t, 'status', status)
     return t('market.bulk.other')
+  }
+  // Export selected: the same dialog as Export, narrowed to the active picks.
+  // The rest of the selection is counted so the dialog can say it is left out.
+  function exportSelected() {
+    const ids = selectedListings.filter(l => l.status === 'active').map(l => l.id)
+    if (!ids.length) return
+    setExportSelection({ ids, skipped: selectedListings.length - ids.length })
+    setShowExport(true)
   }
   function bulkSummary(action, doneCount, skipped) {
     const v = { count: doneCount, n: fmt.number(doneCount) }
@@ -2938,7 +3078,8 @@ export default function Market() {
       {showExport && (
         <ExportModal
           listings={myListings}
-          onClose={() => setShowExport(false)}
+          selection={exportSelection}
+          onClose={() => { setShowExport(false); setExportSelection(null) }}
         />
       )}
 
@@ -3190,7 +3331,7 @@ export default function Market() {
                       <span className="market-mine-bar__lbl">{t('common.share')}</span>
                     </button>
                     <button type="button" title={t('market.mine.exportImage')} aria-label={t('market.mine.exportImage')}
-                            onClick={() => setShowExport(true)}>
+                            onClick={() => { setExportSelection(null); setShowExport(true) }}>
                       <i className="fas fa-download" aria-hidden="true" />
                       <span className="market-mine-bar__lbl">{t('market.mine.export')}</span>
                     </button>
@@ -3235,6 +3376,13 @@ export default function Market() {
                 {t('market.bulk.selected', { n: fmt.number(selectedListings.length) })}
               </span>
               <div className="market-bulk-bar__btns">
+                <button type="button" className="btn btn-outline-secondary btn-sm"
+                        disabled={!bulkCounts.export || !!bulkBusy}
+                        onClick={exportSelected}
+                        title={bulkCounts.export ? t('market.bulk.exportHint', { count: bulkCounts.export, n: fmt.number(bulkCounts.export) }) : t('market.bulk.exportOnlyActive')}>
+                  <i className="fas fa-file-export me-1" aria-hidden="true" />
+                  {t('market.bulk.export')}{bulkCounts.export ? ` (${fmt.number(bulkCounts.export)})` : ''}
+                </button>
                 <button type="button" className="btn btn-outline-secondary btn-sm"
                         disabled={!bulkCounts.pause || !!bulkBusy}
                         onClick={() => runBulk('pause')}

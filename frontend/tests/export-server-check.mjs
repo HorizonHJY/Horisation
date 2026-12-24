@@ -9,6 +9,10 @@
 // only; desktop with file share: outline Download + green Share; desktop
 // without: green Download), Download yields real PNG bytes, and closing
 // mid-fetch aborts the request. The PNG itself is saved for eyeballing.
+// PDF is the default format: Create PDF fetches
+// /api/market/export-listings.pdf (application/pdf, private no-store, dated
+// filename), the dialog shows file name / listings / pages / size and an
+// Open link, and the PDF is saved as export-server-listings-<lang>.pdf.
 //
 // Profile (/u/seller): active + reserved cards first, sold cards last with
 // the grey wash + rotated Sold stamp, paused never listed, empty state on a
@@ -26,9 +30,9 @@ const OUT = process.env.SHOT_DIR || path.join(os.tmpdir(), 'hz-export-server-sho
 await fs.mkdir(OUT, { recursive: true })
 
 const T = {
-  en: { exportBtn: 'Export as image', create: 'Create image', imageReady: 'Image ready', saveShare: 'Save / Share image',
+  en: { exportBtn: 'Export as PDF or image', create: 'Create image', createPdf: 'Create PDF', imageReady: 'Image ready', saveShare: 'Save / Share image',
         downloadImage: 'Download image', pending: /2 active listings will be on the card/ },
-  zh: { exportBtn: '导出为图片', create: '生成图片', imageReady: '图片已生成', saveShare: '保存 / 分享图片',
+  zh: { exportBtn: '导出为 PDF 或图片', create: '生成图片', createPdf: '生成 PDF', imageReady: '图片已生成', saveShare: '保存 / 分享图片',
         downloadImage: '下载图片', pending: /图片将包含 2 件在售商品/ },
 }
 const GREEN = 'rgb(30, 126, 60)'   // --success
@@ -77,6 +81,8 @@ async function exportFlow({ lang, width, share }) {
     await page.getByRole('button', { name: t.exportBtn }).click()
     const dialog = page.getByRole('dialog')
     await dialog.waitFor()
+    if (await dialog.locator('.export-format__opt').first().getAttribute('aria-checked') !== 'true') fail(ctx, 'PDF is not the default format')
+    await dialog.locator('.export-format__opt').nth(1).click()
     const pending = await dialog.locator('[data-export-pending]').innerText()
     if (!t.pending.test(pending)) fail(ctx, `pending copy: ${pending}`)
     await page.screenshot({ path: path.join(OUT, `export-server-dialog-${lang}-${width}.png`) })
@@ -161,6 +167,44 @@ async function exportFlow({ lang, width, share }) {
 // Closing mid-fetch aborts the request: hold the response on the proxy side
 // by routing the PNG through a never-answering handler, close, and make
 // sure no image appears and no error is shown.
+async function pdfFlow({ lang, width }) {
+  const ctx = `export pdf ${lang}@${width}`
+  const { context, page, noise } = await newPage({ lang, width, share: false, login: { user: 'seller', pass: 'seller-pass' } })
+  const t = T[lang]
+  try {
+    await page.goto(`${BASE}/market?tab=mylistings`)
+    await page.locator('.market-mine-bar').waitFor()
+    await page.getByRole('button', { name: t.exportBtn }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.waitFor()
+    await page.screenshot({ path: path.join(OUT, `export-server-pdf-choose-${lang}-${width}.png`) })
+    const reqP = page.waitForRequest(r => r.url().includes('/api/market/export-listings.pdf'))
+    await dialog.getByRole('button', { name: t.createPdf }).click()
+    const req = await reqP
+    if (new URL(req.url()).searchParams.get('lang') !== lang) fail(ctx, 'request lang')
+    const res = await req.response()
+    const h = res?.headers() || {}
+    if (!res || res.status() !== 200) fail(ctx, `status ${res?.status()}`)
+    if (!/^application\/pdf/.test(h['content-type'] || '')) fail(ctx, `content-type ${h['content-type']}`)
+    if (!/no-store/.test(h['cache-control'] || '') || !/private/.test(h['cache-control'] || '')) fail(ctx, `cache-control ${h['cache-control']}`)
+    if (!/arch-bay-listings-\d{4}-\d{2}-\d{2}\.pdf/.test(h['content-disposition'] || '')) fail(ctx, `filename ${h['content-disposition']}`)
+    const body = await res.body()
+    if (body.subarray(0, 5).toString() !== '%PDF-') fail(ctx, 'not a PDF')
+    await fs.writeFile(path.join(OUT, `export-server-listings-${lang}.pdf`), body)
+    await dialog.locator('[data-export-rendered-pdf]').waitFor()
+    const meta = (await dialog.locator('.export-file').innerText()).replace(/\s+/g, ' ')
+    if (!/arch-bay-listings-\d{4}-\d{2}-\d{2}\.pdf/.test(meta)) fail(ctx, `file summary: ${meta}`)
+    if (await dialog.locator('[data-export-open]').count() !== 1) fail(ctx, 'no Open link')
+    checks.push({ ctx, pdf: { bytes: body.length, pages: h['x-export-pages'], count: h['x-export-count'] }, meta })
+    await page.screenshot({ path: path.join(OUT, `export-server-pdf-ready-${lang}-${width}.png`) })
+  } catch (e) {
+    fail(ctx, e.message)
+  }
+  const n = noise()
+  if (n.length) fail(ctx, `console: ${n.join(' | ')}`)
+  await context.close()
+}
+
 async function cancelFlow() {
   const ctx = 'export cancel'
   const { context, page, noise } = await newPage({ lang: 'en', width: 1440, share: false, login: { user: 'seller', pass: 'seller-pass' } })
@@ -176,16 +220,16 @@ async function cancelFlow() {
     await page.getByRole('button', { name: T.en.exportBtn }).click()
     const dialog = page.getByRole('dialog')
     await dialog.waitFor()
+    await dialog.locator('.export-format__opt').nth(1).click()
     await dialog.getByRole('button', { name: T.en.create }).click()
     await page.waitForTimeout(300)
     if (!aborted) fail(ctx, 'request never started')
-    // The loading overlay sits above the dialog and takes the keyboard, so
-    // fire the close button's event directly (what a tab change / unmount
-    // does) and expect the overlay to be released at once.
+    // Progress shows inside the dialog, so Close is a real click: nothing
+    // may cover it while the server is still working.
+    if (await page.locator('.loading-overlay').count()) fail(ctx, 'loading overlay covers the dialog')
     const t0 = Date.now()
-    await page.locator('.modal-header .btn-close').dispatchEvent('click')
-    await page.locator('.loading-overlay').waitFor({ state: 'detached', timeout: 2000 }).catch(() => fail(ctx, 'loading overlay still mounted 2 s after close'))
-    checks.push({ ctx, overlayReleaseMs: Date.now() - t0 })
+    await page.locator('.modal-header .btn-close').click({ timeout: 2000 }).catch(() => fail(ctx, 'Close not clickable while generating'))
+    checks.push({ ctx, closeMs: Date.now() - t0 })
     await page.waitForTimeout(300)
     const open = await page.getByRole('dialog').count()
     if (open) fail(ctx, 'dialog still open after close')
@@ -283,6 +327,7 @@ for (const lang of ['en', 'zh']) {
     await profileFlow({ lang, width })
   }
 }
+for (const lang of ['en', 'zh']) for (const width of [390, 1440]) await pdfFlow({ lang, width })
 await cancelFlow()
 await guestApi()
 await browser.close()
