@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
+import { PageHead } from '../components/PageShell'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
@@ -399,9 +400,9 @@ export default function Mbti() {
 
   if (!user) {
     return (
-      <div className='mbti-page'>
+      <div className='mbti-page page-shell'>
+        <PageHead title={t('mbti.brand')} after={<span className='mbti-h__sub'>{t('mbti.brandSub')}</span>} />
         <div className='mbti-page__inner'>
-          <h1 className='mbti-h'>{t('mbti.title')}</h1>
           <p className='text-muted'>{t('mbti.signInPrompt')}</p>
           <Link to='/login' className='btn btn-primary'>{t('mbti.signIn')}</Link>
         </div>
@@ -409,14 +410,12 @@ export default function Mbti() {
     )
   }
 
-  if (loading) return <div className='mbti-page'><div className='mbti-page__inner text-center py-5'><HandLoader /></div></div>
+  if (loading) return <div className='mbti-page page-shell'><div className='mbti-page__inner text-center py-5'><HandLoader /></div></div>
 
   return (
-    <div className='mbti-page'>
+    <div className='mbti-page page-shell'>
+      <PageHead title={t('mbti.brand')} after={<span className='mbti-h__sub'>{t('mbti.brandSub')}</span>} />
       <div className='mbti-page__inner'>
-        <div className='d-flex justify-content-between align-items-center mb-2'>
-          <h1 className='mbti-h mbti-h--title'>{t('mbti.brand')}<span className='mbti-h__sub'>{t('mbti.brandSub')}</span></h1>
-        </div>
         {notice && <p className='mbti-quiz__error mb-3' role='alert'>{notice}</p>}
         {stage === 'intro'  && <Intro existing={existing} onStart={start} onBackToResult={backToResult} />}
         {stage === 'quiz'   && <Quiz questions={questions} mode={mode} bank={bank} onDone={finish} onStartOver={() => start(mode)} onCancel={() => setStage('intro')} onBackToResult={backToResult} />}

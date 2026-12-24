@@ -1,9 +1,7 @@
 /* Groups v2 — discover, join, chat */
 
-.gr-page { max-width: 1120px; }
-.gr-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
-.gr-title { margin: 0 0 .15rem; font-size: 1.6rem; font-weight: 700; }
-.gr-sub { margin: 0; font-size: .92rem; }
+/* The list fills the page shell; an open group keeps a reading width. */
+.gr-page--room > * { max-width: 1120px; margin-inline: auto; }
 
 .gr-toast {
   position: fixed;
@@ -49,6 +47,18 @@
 }
 @media (max-width: 480px) {
   .gr-grid { grid-template-columns: 1fr; gap: .75rem; }
+}
+/* Desktop list: the same column size as Places (token in index.css). The
+   page shell gives both lists the full content width; the room view keeps
+   its 1120px reading width. */
+@media (min-width: 992px) {
+  .gr-page--list .gr-grid { grid-template-columns: repeat(auto-fill, minmax(var(--card-list-col), 1fr)); gap: 1.25rem; }
+  .gr-page--list .gr-card__body { gap: .45rem; padding: 1.05rem 1.15rem 1.2rem; }
+  .gr-page--list .gr-card__title { font-size: 1.2rem; }
+  .gr-page--list .gr-card__cat { font-size: .9rem; }
+  .gr-page--list .gr-card__desc { font-size: 1rem; line-height: 1.4; min-height: 2.8em; }
+  .gr-page--list .gr-card__chip { font-size: .8rem; padding: 4px 10px; top: 10px; left: 10px; }
+  .gr-page--list .gr-pill { font-size: .8rem; padding: 4px 10px; }
 }
 
 .gr-card {

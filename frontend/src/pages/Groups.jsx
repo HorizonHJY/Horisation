@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { PageHead } from '../components/PageShell'
 import { useLocation } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
@@ -1083,7 +1084,7 @@ export default function Groups() {
 
   if (active) {
     return (
-      <div className="gr-page container py-4">
+      <div className="gr-page gr-page--room page-shell">
         <Toast toast={toast} />
         <GroupRoom
           key={active.id}
@@ -1104,14 +1105,9 @@ export default function Groups() {
   const list = tab === 'mine' ? mine : lobby.groups
 
   return (
-    <div className="gr-page container py-4">
+    <div className="gr-page gr-page--list page-shell">
       <Toast toast={toast} />
-      <header className="gr-header">
-        <div>
-          <h2 className="gr-title">{t('groups.title')}</h2>
-          <p className="gr-sub text-muted">{t('groups.subtitle')}</p>
-        </div>
-      </header>
+      <PageHead title={t('groups.title')} sub={t('groups.subtitle')} />
 
       <div className="radio-inputs mb-3">
         {TABS.map(x => (

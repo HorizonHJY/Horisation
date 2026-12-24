@@ -80,9 +80,10 @@ class RouteCase(unittest.TestCase):
         scope = dict(__name__='Backend.Controller.export_test_routes', __package__='Backend.Controller',
                      wraps=wraps, session=session, request=request, jsonify=jsonify, Response=Response,
                      user_manager=manager, market_db=db, export_card=export_card, exclude_for=exclude_for,
+                     BULK_MAX_IDS=100, _chicago_today=lambda: '2026-12-24',
                      market_bp=Blueprint('test_market', __name__, url_prefix='/api/market'))
         _lift('auth_controller.py', ['login_required'], scope)
-        _lift('market_controller.py', ['_exclusion', '_visible', '_err', 'export_card_png'], scope)
+        _lift('market_controller.py', ['_exclusion', '_visible', '_err', '_export_selection', '_export_lang', 'export_card_png'], scope)
         app = Flask(__name__)
         app.secret_key = 'test-only'
         app.register_blueprint(scope['market_bp'])
@@ -134,6 +135,28 @@ class RouteCase(unittest.TestCase):
         self.assertEqual(seen['ids'], ['l1', 'l6'])
         self.assertEqual((seen['username'], seen['lang']), ('seller', 'zh'))
         self.assertEqual(seen['cats']['furniture']['label_zh'], '家具')
+
+    def test_ids_narrow_the_card_to_own_active_listings(self):
+        rows = [_listing(1), _listing(2, 'sold'), _listing(3), _listing(4)]
+        seen = []
+
+        def fake_render(listings, username, lang, categories=None):
+            seen.append([l['id'] for l in listings])
+            return b'\x89PNG\r\n\x1a\n'
+        self.login()
+        with patch.object(db, 'get_my_listings', return_value=rows), \
+             patch.object(export_card, 'export_card_png', side_effect=fake_render):
+            # l2 is sold, l99 is not this seller's (or does not exist): both ignored.
+            r = self.client.get('/api/market/export-card.png?ids=l3,l2,l99,l1')
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r.headers['X-Export-Count'], '2')
+            self.assertIn('arch-bay-listings-2026-12-24.png', r.headers['Content-Disposition'])
+            none = self.client.get('/api/market/export-card.png?ids=l2,l99')
+            many = self.client.get('/api/market/export-card.png?ids=' + ','.join(f'x{i}' for i in range(101)))
+            self.client.get('/api/market/export-card.png')
+        self.assertEqual(seen, [['l1', 'l3'], ['l1', 'l3', 'l4']])
+        self.assertEqual((none.status_code, none.get_json()['code']), (400, 'NO_ACTIVE_LISTINGS'))
+        self.assertEqual((many.status_code, many.get_json()['code']), (400, 'BULK_TOO_MANY'))
 
     def test_lang_defaults_to_user_setting_and_rejects_junk(self):
         seen = []

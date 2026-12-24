@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { PageHead } from '../components/PageShell'
 import { api } from '../api'
 import HandLoader from '../components/HandLoader'
 import Cat from '../components/CatArt'
@@ -250,7 +251,8 @@ export default function Pet() {
   if (state === 'loading') return <HandLoader fullPage />
 
   return (
-    <div className="pet-page">
+    <div className="pet-page page-shell page-shell--narrow">
+      <PageHead title={t('nav.pet')} />
       {state === 'error' && <div className="alert alert-danger py-2">{t('pet.loadFailed')}</div>}
       {state === 'ok' && (pet ? <Home pet={pet} setPet={setPet} /> : <Adopt onAdopted={setPet} />)}
     </div>
