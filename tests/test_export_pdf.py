@@ -247,6 +247,12 @@ class RenderCase(unittest.TestCase):
         lines = plan['groups'][0]['items'][0]['desc_lines']
         self.assertEqual(lines[-1], X.LABELS['en']['more'])
         self.assertLessEqual(sum(len(l) for l in lines[:-2]), X.DESC_MAX + 1)
+        many = X.pdf_plan([_listing(1, description='a\n' * 3000)], 'mia', 'en', CATS, '2026-12-24')
+        lines = many['groups'][0]['items'][0]['desc_lines']
+        self.assertEqual(len(lines), X.DESC_MAX_LINES + 2)
+        self.assertEqual(lines[-1], X.LABELS['en']['more'])
+        for line in X.wrap_paragraphs('It is good. ' * 40 + 'Pick up only.', X.F_BODY, 322):
+            self.assertFalse(line.startswith(' '), repr(line))
         t = time.time()
         X.wrap_paragraphs('好' * 20_000 + ' word' * 5_000, X.F_BODY, X.CONTENT_W)
         self.assertLess(time.time() - t, 3.0)
@@ -259,6 +265,7 @@ class RenderCase(unittest.TestCase):
             lines = X.wrap_paragraphs(text, X.F_BODY, X.CONTENT_W)
             self.assertEqual(''.join(lines).replace(' ', ''), X.clean_text(text).replace(' ', ''))
             for line in lines:
+                self.assertFalse(line.startswith(' '), repr(line[:20]))
                 # one hanging mark at most past the measured width
                 self.assertLessEqual(font.getlength(line), limit + font.getlength('。') + 1, line[:30])
 
@@ -267,6 +274,10 @@ class RenderCase(unittest.TestCase):
         Image.new('L', (7000, 6000)).save(big, 'PNG')          # 42 MP, tiny file
         with self.assertRaises(ValueError):
             X.compress_photo(big.getvalue(), 1200)
+        phone = io.BytesIO()
+        Image.new('RGB', (8700, 5800), (120, 140, 160)).save(phone, 'JPEG', quality=60)   # 50 MP JPEG
+        _, w, h = X.compress_photo(phone.getvalue(), 1200)
+        self.assertEqual(max(w, h), 1200)
         src = io.BytesIO()
         Image.new('RGB', (800, 600), (10, 120, 90)).save(src, 'JPEG', comment=b'secret-note 314-555-0100')
         self.assertIn(b'secret-note', src.getvalue())

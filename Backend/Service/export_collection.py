@@ -113,8 +113,9 @@ fetch_tile = partial(export_card.fetch_thumbnail, size=TILE)
 
 def _fetch_all(urls: list[str], fetch, deadline: float | None = None) -> tuple[dict[str, Image.Image | None], int]:
     """Fetch every URL on the pool and stop waiting at `deadline`: a photo
-    still in flight is drawn as a placeholder this time (its thread finishes
-    and fills export_card's thumbnail cache for the next click), so twenty
+    still in flight is drawn as a placeholder this time (a download already
+    running finishes and fills export_card's thumbnail cache for the next
+    click; one not started yet is cancelled), so twenty
     listings behind a slow bucket cannot hold the request past ~10 s.
     Returns (url -> image or None, number of photos still pending at the
     deadline); the caller does not cache an export with pending photos."""

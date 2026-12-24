@@ -91,6 +91,7 @@ ITEM_GAP = 15
 
 LINK = (31, 92, 136)
 SPLIT_MIN_LINES = 4  # a split description leaves at least this many lines on each side
+DESC_MAX_LINES = 400   # and this many wrapped lines (about ten pages)
 DESC_MAX = 6000    # characters of one description that go in the file
 MAX_PIXELS = 40_000_000   # a photo larger than this is not decoded (decompression bombs)
 GROUP_MIN = 8      # this many listings in more than one category: group them
@@ -155,9 +156,11 @@ def compress_photo(raw: bytes, edge: int, quality: int = PHOTO_QUALITY) -> tuple
     """One photo → (JPEG bytes, width, height): upright per EXIF, long edge at
     most `edge`, aspect kept, transparency flattened onto white."""
     with Image.open(io.BytesIO(raw)) as src:
+        src.draft('RGB', (edge * 2, edge * 2))          # cheap reduced decode for big JPEGs
+        # After draft: a 50 MP phone JPEG decodes at 1/8 scale and passes; a
+        # huge PNG (no draft mode) is refused before any pixel is read.
         if src.width * src.height > MAX_PIXELS:
             raise ValueError('photo too large to decode')
-        src.draft('RGB', (edge * 2, edge * 2))          # cheap reduced decode for big JPEGs
         img = ImageOps.exif_transpose(src)
         if img.mode in ('RGBA', 'LA', 'P'):
             rgba = img.convert('RGBA')
@@ -255,23 +258,23 @@ def _wrap(text, size: float, width: float) -> list[str]:
     px = int(size * _MEASURE)
     limit = (width - 2) * _MEASURE
     lines: list[str] = []
-    cur, cur_w, hung = '', 0.0, False
+    cur, cur_w = '', 0.0
 
     def flush():
-        nonlocal cur, cur_w, hung
+        nonlocal cur, cur_w
         lines.append(cur.rstrip())
-        cur, cur_w, hung = '', 0.0, False
+        cur, cur_w = '', 0.0
 
     for tok in _tokens(text):
+        if tok == ' ' and not cur:
+            continue                        # no line opens with a space
         tok_w = sum(_char_w(c, px) for c in tok)
         if cur_w + tok_w <= limit or (tok == ' ' and cur):
             cur += tok
             cur_w += tok_w
             continue
-        if len(tok) == 1 and tok in _NO_LINE_START and cur and not hung:
+        if len(tok) == 1 and tok in _NO_LINE_START and cur:
             cur += tok                      # hang one mark, then break
-            cur_w += tok_w
-            hung = True
             flush()
             continue
         if cur:
@@ -331,9 +334,11 @@ def _description_lines(text, lab: dict) -> list[str]:
     where the rest is: nobody reads forty pages of one listing, and the link
     is printed right above."""
     text = str(text or '')
-    if len(text) <= DESC_MAX:
-        return wrap_paragraphs(text, F_BODY, CONTENT_W)
-    return wrap_paragraphs(text[:DESC_MAX].rstrip() + '…', F_BODY, CONTENT_W) + ['', lab['more']]
+    cut = len(text) > DESC_MAX
+    lines = wrap_paragraphs(text[:DESC_MAX].rstrip() + '…' if cut else text, F_BODY, CONTENT_W)
+    if len(lines) > DESC_MAX_LINES:             # thousands of one-character lines
+        lines, cut = lines[:DESC_MAX_LINES], True
+    return lines + ['', lab['more']] if cut else lines
 
 
 def _yield_loop():
