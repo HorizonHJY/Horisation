@@ -6,8 +6,14 @@
 // Against the smoke-lib mocked API (Vite, no Flask), en + zh at 390 + 1440:
 // - Export opens the dialog with PDF chosen, the active count named, and
 //   nothing requested yet;
+// - the PDF options: the name box is prefilled from /export-options, drops
+//   / \ : * ? " < > | as they are typed, and an emptied box means the default;
+//   address / phone / WeChat are unticked, the one the profile lacks cannot
+//   be ticked and a line says where to fill it in;
 // - Create PDF requests /api/market/export-listings.pdf?lang=<lang> with no
-//   ids; the ready view shows the server's file name, listings, pages, size;
+//   ids, the typed name and only the ticked contacts; the ready view shows
+//   the name from `filename*=UTF-8''…`, listings, pages, size;
+// - switching language with the page open relabels the dialog, no reload;
 // - 1440: Open PDF (a blob: link in a new tab) + a green Download that saves
 //   the PDF bytes under the server's name; 390: the system share sheet gets
 //   one application/pdf file, Open PDF sits beside it; a phone that cannot
@@ -33,16 +39,22 @@ const T = {
         count: '2 active listings will be in the PDF.', ready: 'PDF ready', openPdf: 'Open PDF', download: 'Download PDF',
         share: 'Share PDF', select: 'Select listings', all: 'Select all', exportSel: 'Export selected (2)',
         selCount: 'Only the 2 selected active listings will be in the PDF.', skipped: '2 other selected listings are not active and are left out.',
-        refused: 'No active listings to export.', imgReady: 'Image ready' },
+        refused: 'No active listings to export.', imgReady: 'Image ready',
+        nameLabel: 'File name', contacts: 'Contact details on the cover', empty: 'Not filled in', other: '\u4e2d\u6587' },
   zh: { open: '导出为 PDF 或图片', pdf: 'PDF 文档', image: '图片', createPdf: '生成 PDF', createImg: '生成图片',
         count: 'PDF 将包含 2 件在售商品。', ready: 'PDF 已生成', openPdf: '打开 PDF', download: '下载 PDF',
         share: '分享 PDF', select: null, all: '全选', exportSel: '导出所选 (2)',
         selCount: 'PDF 只包含选中的 2 件在售商品。', skipped: '另外选中的 2 件不是在售状态，不会导出。',
-        refused: '没有可导出的在售商品。', imgReady: '图片已生成' },
+        refused: '没有可导出的在售商品。', imgReady: '图片已生成',
+        nameLabel: '文件名', contacts: '封面上的联系方式', empty: '未填写', other: 'English' },
 }
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n')
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
-const NAME = 'arch-bay-listings-2026-12-24.pdf'
+const ASCII_NAME = 'arch-bay-listings-2026-12-24.pdf'
+const DEFAULT = { en: 'Horizon_2026-12-24_listings', zh: 'Horizon_2026-12-24_\u4e8c\u624blisting' }
+const TYPED = 'my list 2026'
+const CONTACTS = { address: { available: false, value: '' }, phone: { available: true, value: '314-555-0100' },
+                   wechat: { available: true, value: 'demo_wechat' } }
 const LISTINGS = ['active', 'active', 'paused', 'sold'].map((status, i) => ({
   id: `l${i + 1}`, title: `Lamp ${i + 1}`, price: 10 + i, category: 'furniture', status, seller_username: USER.username,
   seller_display: 'Horizon', images: [], created_at: `2026-12-0${i + 1}T00:00:00`, updated_at: `2026-12-0${i + 1}T00:00:00`,
@@ -68,13 +80,20 @@ async function scenario({ lang, width, share = width === 390 }) {
   let hold = null
   const aborted = []
   context.on('requestfailed', r => { if (/export-(listings|card)/.test(r.url())) aborted.push(r.url()) })
+  await context.route('**/api/market/export-options*', (route) => {
+    const l = new URL(route.request().url()).searchParams.get('lang') === 'zh' ? 'zh' : 'en'
+    return route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ ok: true, filename: DEFAULT[l] + '.pdf', contacts: CONTACTS }) })
+  })
   await context.route('**/api/market/export-listings.pdf*', async (route) => {
     requests.push(route.request().url())
     if (hold) await hold
     if (mode === 'refuse') return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'NO_ACTIVE_LISTINGS', error: 'No active listings to export.' }) })
-    const ids = new URL(route.request().url()).searchParams.get('ids')
+    const q = new URL(route.request().url()).searchParams
+    const ids = q.get('ids')
+    const real = (q.get('filename') || DEFAULT[q.get('lang') === 'zh' ? 'zh' : 'en']) + '.pdf'
     return route.fulfill({ status: 200, contentType: 'application/pdf', body: PDF, headers: {
-      'Content-Disposition': `inline; filename="${NAME}"`, 'X-Export-Pages': '3', 'X-Export-Count': String(ids ? ids.split(',').length : 2),
+      'Content-Disposition': `inline; filename="${ASCII_NAME}"; filename*=UTF-8''${encodeURIComponent(real)}`, 'X-Export-Pages': '3', 'X-Export-Count': String(ids ? ids.split(',').length : 2),
     } }).catch(() => {})
   })
   await context.route('**/api/market/export-card.png*', async (route) => {
@@ -126,14 +145,31 @@ async function scenario({ lang, width, share = width === 390 }) {
     if (requests.length) bad('requested before Create')
     const over = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
     if (over) bad('page overflows with the dialog open')
-    result.dialog = 'pdf default'
+    // 1b. PDF options: prefilled name, forbidden characters dropped, contacts off.
+    const nameBox = dialog.locator('[data-export-filename]')
+    await page.waitForFunction((want) => document.querySelector('[data-export-filename]')?.value === want, DEFAULT[lang])
+    const optText = (await dialog.locator('[data-export-pdf-options]').innerText()).replace(/\s+/g, ' ')
+    for (const need of [t.nameLabel, t.contacts, t.empty, '314-555-0100', 'demo_wechat']) if (!optText.includes(need)) bad(`options lack "${need}"`)
+    const ticks = await dialog.locator('[data-export-contact]').evaluateAll(els => els.map(e => [e.dataset.exportContact, e.checked, e.disabled].join(':')).join(' '))
+    if (ticks !== 'address:false:true phone:false:false wechat:false:false') bad(`contact ticks "${ticks}"`)
+    if (await dialog.locator('[data-export-contacts-where] a[href="/profile"]').count() !== 1) bad('no pointer to the profile for the missing contact')
+    const fits = await dialog.locator('[data-export-pdf-options]').evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= innerWidth)
+    if (!fits) bad('pdf options overflow')
     await shot('1-choose')
+    await nameBox.fill('')
+    await nameBox.pressSequentially('my/ li\\st: 2026*?"<>|')
+    if (await nameBox.inputValue() !== TYPED) bad(`name box kept "${await nameBox.inputValue()}"`)
+    await dialog.locator('[data-export-contact="phone"]').check()
+    const NAME = TYPED + '.pdf'
+    result.dialog = 'pdf default, options ok'
+    await shot('1b-options')
 
     // 2. Create PDF -> ready view.
     await dialog.getByRole('button', { name: t.createPdf, exact: true }).click()
     await dialog.locator('[data-export-rendered-pdf]').waitFor()
     const u = new URL(requests[0])
     if (u.pathname !== '/api/market/export-listings.pdf' || u.searchParams.get('lang') !== lang || u.searchParams.has('ids')) bad(`request ${requests[0]}`)
+    if (u.searchParams.get('filename') !== TYPED || u.searchParams.get('contacts') !== 'phone') bad(`name/contacts in ${u.search}`)
     const meta = (await dialog.locator('.export-file').innerText()).replace(/\s+/g, ' ')
     if (!meta.includes(NAME) || !/\b2\b/.test(meta) || !/\b3\b/.test(meta) || !/1 KB/.test(meta)) bad(`file summary "${meta}"`)
     if (!(await dialog.innerText()).includes(t.ready)) bad('no ready notice')
@@ -195,8 +231,12 @@ async function scenario({ lang, width, share = width === 390 }) {
     await shot('4-selected-dialog')
     await dialog.getByRole('button', { name: t.createPdf, exact: true }).click()
     await dialog.locator('[data-export-rendered-pdf]').waitFor()
-    const ids = new URL(requests.at(-1)).searchParams.get('ids')
+    const last = new URL(requests.at(-1)).searchParams
+    const ids = last.get('ids')
     if (ids !== 'l2,l1' && ids !== 'l1,l2') bad(`ids "${ids}"`)
+    if (last.has('contacts')) bad('a reopened dialog kept a contact ticked')
+    const shown = (await dialog.locator('.export-file').innerText())
+    if (!shown.includes(DEFAULT[lang] + '.pdf')) bad(`default name not shown: "${shown.replace(/\s+/g, ' ')}"`)
     result.selected = `ids=${ids}`
     await close()
 
@@ -223,6 +263,23 @@ async function scenario({ lang, width, share = width === 390 }) {
     const aborts = await page.evaluate(() => window.__exportAborts)
     if (!aborts && !aborted.length) bad('close did not abort the request')
     release(); hold = null
+
+    // 7. Language switch in place: the dialog is relabelled, the page is not reloaded.
+    const otherLang = lang === 'en' ? 'zh' : 'en'
+    await page.evaluate(() => { window.__sameDocument = true })
+    await page.locator('.lang-switch-btn').first().click()
+    await page.getByRole('menu').getByText(t.other, { exact: true }).click()
+    const o = T[otherLang]
+    const again = bulk.getByRole('button', { name: o.exportSel, exact: true })
+    await again.waitFor({ timeout: 5000 }).catch(() => bad('page not relabelled after the switch'))
+    await again.click()
+    await dialog.waitFor()
+    await page.waitForFunction((want) => document.querySelector('[data-export-filename]')?.value === want, DEFAULT[otherLang], { timeout: 5000 }).catch(() => bad('default name did not follow the language'))
+    const relabelled = await dialog.locator('[data-export-pdf-options]').innerText()
+    if (!relabelled.includes(o.nameLabel) || !relabelled.includes(o.contacts)) bad('options not relabelled')
+    if (!await page.evaluate(() => window.__sameDocument === true)) bad('page reloaded on language switch')
+    await shot('7-switched')
+    await close()
   } catch (e) {
     bad(String(e.message || e).split('\n')[0])
     await shot('error').catch(() => {})

@@ -483,7 +483,7 @@ def test_login_sets_a_persistent_cookie_and_authenticated_request_renews(
 def test_signup_sets_a_persistent_cookie(real_session_client, monkeypatch):
     monkeypatch.setattr(market_db, 'validate_invite_code', lambda code: True)
     response = real_session_client.post('/api/auth/signup', json={
-        'username': 'new-session-user', 'password': GOOD_PW, 'invite_code': 'any',
+        'username': 'new_session_user', 'password': GOOD_PW, 'invite_code': 'any',
     })
     assert response.status_code == 200
     assert 'Expires=' in response.headers['Set-Cookie']

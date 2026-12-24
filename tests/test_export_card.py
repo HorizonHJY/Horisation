@@ -394,7 +394,9 @@ class RendererTest(unittest.TestCase):
         self.assertEqual(export_card.delivery_text(legacy, 'en'), 'Pickup · Free delivery')
 
     def test_render_uses_placeholder_when_fetch_fails_and_badge_for_extra_photos(self):
-        rows = [_listing(1, images=[{'url': 'https://r2.test/broken.jpg'}, {'url': 'https://r2.test/2.jpg'}]),
+        # Both photos fail: only then is the grey tile drawn (a second photo that loads
+        # stands in for the cover, see tests/test_export_photos.py).
+        rows = [_listing(1, images=[{'url': 'https://r2.test/broken.jpg'}, {'url': 'https://r2.test/broken-2.jpg'}]),
                 _listing(2, images=[])]
         png = export_card.render_card(rows, 'seller', 'zh', {'furniture': {'label': 'Furniture', 'label_zh': '家具'}}, fetch=_tile)
         img = Image.open(io.BytesIO(png)).convert('RGB')
