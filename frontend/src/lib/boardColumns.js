@@ -2,16 +2,20 @@
 // here how many columns fit and which card goes in which column.
 //
 // Two columns need room for two readable cards: below TWO_COLUMN_MIN the
-// list stays one column (every phone, and a narrow desktop window with the
-// sidebar open). Cards are dealt left, right, left, right, so the newest
+// list stays one column (a narrow desktop window with the sidebar open). A
+// phone is one column whichever way it is held: turned sideways it is wide
+// enough for two, so it is recognised by its short side (PHONE_SHORT_SIDE). Cards are dealt left, right, left, right, so the newest
 // two sit in the first row and a long thread never leaves a hole beside it:
 // each column is its own stack.
 
 export const TWO_COLUMN_MIN = 720
+export const PHONE_SHORT_SIDE = 600
 export const BOARD_PAGE_SIZE = 6
 
-/** How many columns a list this wide gets. */
-export function columnCount(width) {
+/** How many columns a list this wide gets. `shortSide` is the shorter edge
+ *  of the window; leave it out and only the width decides. */
+export function columnCount(width, shortSide) {
+  if (Number(shortSide) > 0 && Number(shortSide) < PHONE_SHORT_SIDE) return 1
   return Number(width) >= TWO_COLUMN_MIN ? 2 : 1
 }
 

@@ -145,8 +145,9 @@ try {
 
   // A page size the page did not expect (an older server): the count follows it.
   {
-    const { context, page } = await open(VIEWPORTS[1440], 'en', 'light', { total: 14, perPage: 5 })
-    assert.equal(await page.locator('nav[aria-label] button[aria-label]').count(), 5)   // ceil(14 / 5) = 3 pages
+    const { context, page } = await open(VIEWPORTS[1440], 'en', 'light', { total: 11, perPage: 5 })
+    // 11 at 5 a page is 3 pages (5 buttons with previous / next); at the built-in 6 it would be 2.
+    assert.equal(await page.locator('nav[aria-label] button[aria-label]').count(), 5)
     await context.close()
     const two = await open(VIEWPORTS[1440], 'en', 'light', { total: 6, perPage: 6 })
     assert.equal(await two.page.locator('nav[aria-label] button[aria-label]').count(), 0, 'one page: no pager')
@@ -154,7 +155,7 @@ try {
     console.log('ok page size')
   }
 
-  // Desktop widths between: 1024 still fits two cards, 820 does not; resizing
+  // Desktop widths between: 1024 still fits two cards, 740 does not; resizing
   // a live page moves between them, and the sidebar opening at 1440 keeps two.
   {
     const { context, page, errors } = await open({ width: 1024, height: 800 }, 'zh', 'light')
@@ -167,13 +168,29 @@ try {
     await page.setViewportSize(VIEWPORTS[1440])
     await page.waitForFunction(() => document.querySelector('.fb-list').dataset.columns === '2')
     await page.keyboard.press('[')
-    await page.waitForTimeout(400)
+    // Wait for the sidebar to finish sliding in: the list stops moving.
+    await page.waitForFunction(() => { const x = document.querySelector('.fb-list').getBoundingClientRect().left; const same = window.__fbX === x; window.__fbX = x; return same && x > 250 }, null, { polling: 250 })
     assert.equal(await page.locator('.fb-list').getAttribute('data-columns'), '2', 'two columns with the sidebar open')
     await noOverflow(page)
     await page.screenshot({ path: path.join(SHOTS, 'after-board-zh-1440-sidebar-open.png'), fullPage: true })
     assert.deepEqual([...errors.pageerrors, ...errors.consoleErrors], [], 'console errors')
     await context.close()
     console.log('ok widths between')
+  }
+
+  // A phone on its side is wide enough for two columns and still gets one.
+  for (const viewport of [{ width: 844, height: 390 }, { width: 932, height: 430 }]) {
+    const { context, page } = await open(viewport, 'zh', 'light')
+    assert.equal(await page.locator('.fb-list').getAttribute('data-columns'), '1', `${viewport.width}×${viewport.height}`)
+    assert.deepEqual((await cardOrder(page)).map(c => c.text), [0, 1, 2, 5, 4, 3].map(i => TEXT.zh[i]))
+    await noOverflow(page)
+    await context.close()
+  }
+  {
+    const { context, page } = await open({ width: 1024, height: 768 }, 'zh', 'light')
+    assert.equal(await page.locator('.fb-list').getAttribute('data-columns'), '2', 'a tablet on its side keeps two')
+    await context.close()
+    console.log('ok phone on its side')
   }
   console.log(`board-columns-check: ${results.length}/8 layouts passed, plus page size and widths between`)
 } finally {

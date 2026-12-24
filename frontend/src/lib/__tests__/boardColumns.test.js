@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BOARD_PAGE_SIZE, TWO_COLUMN_MIN, columnCount, dealColumns, pageCount } from '../boardColumns.js'
+import { BOARD_PAGE_SIZE, PHONE_SHORT_SIDE, TWO_COLUMN_MIN, columnCount, dealColumns, pageCount } from '../boardColumns.js'
 
 test('one column below the threshold, two from it up', () => {
   assert.equal(columnCount(390), 1)
@@ -31,4 +31,14 @@ test('page count follows the size the server reports', () => {
   assert.equal(pageCount(7, 6), 2)
   assert.equal(pageCount(11, 5), 3, 'an older server still paging by 5')
   assert.equal(pageCount(13, undefined), 3, 'no size in the response: the built-in one')
+})
+
+test('a phone is one column on its side too; a tablet or desktop is not', () => {
+  assert.equal(columnCount(808, 390), 1)                    // 844 × 390
+  assert.equal(columnCount(896, 430), 1)                    // 932 × 430
+  assert.equal(columnCount(900, PHONE_SHORT_SIDE - 1), 1)
+  assert.equal(columnCount(900, PHONE_SHORT_SIDE), 2)
+  assert.equal(columnCount(988, 768), 2)                    // tablet, landscape
+  assert.equal(columnCount(720, 768), 2)                    // tablet, portrait
+  assert.equal(columnCount(390, 390), 1)
 })

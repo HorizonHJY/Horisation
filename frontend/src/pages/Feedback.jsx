@@ -17,18 +17,20 @@ import { BOARD_PAGE_SIZE, columnCount, dealColumns, pageCount } from '../lib/boa
    to the server's label for a key the dictionary does not know yet. */
 
 /** How many columns the list gets, from its own width (not the window's:
- *  an open sidebar narrows the list without narrowing the window). */
+ *  an open sidebar narrows the list without narrowing the window). A phone
+ *  stays one column on its side as well. */
 function useColumns(ref) {
   const [cols, setCols] = useState(1)
   useEffect(() => {
     const el = ref.current
     if (!el) return undefined
-    const measure = () => setCols(columnCount(el.getBoundingClientRect().width))
+    const measure = () => setCols(columnCount(el.getBoundingClientRect().width, Math.min(window.innerWidth, window.innerHeight)))
     measure()
-    if (typeof ResizeObserver === 'undefined') return undefined
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
+    // The window too: a phone turned sideways changes its short side.
+    window.addEventListener('resize', measure)
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    ro?.observe(el)
+    return () => { window.removeEventListener('resize', measure); ro?.disconnect() }
   }, [ref])
   return cols
 }

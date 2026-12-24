@@ -20,7 +20,7 @@
 
 ## 接口契约
 
-`GET /api/feedback/messages?page=N`，字段不变：`{ok, messages, total, page, per_page, colors, can_color, anon_left}`。`per_page` 由 5 变 6。前端用返回的 `per_page` 算页数，前后端谁先上线都不会算错。
+`GET /api/feedback/messages?page=N`，字段不变：`{ok, messages, total, page, per_page, colors, can_color, anon_left}`。`per_page` 由 5 变 6。新前端用返回的 `per_page` 算页数，配旧后端（每页 5 条）不会算错。旧前端写死每页 5 条，配新后端会多算页数：共 6 条时多出一个空的第 2 页。只影响发布时还开着没刷新的页面，不会漏留言，刷新即可。
 
 ## 做法
 
