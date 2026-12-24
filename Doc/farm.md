@@ -412,11 +412,18 @@ standing on a field tile looks wrong, so trees get one or two places of their ow
 - **Payloads.** Every plot has `kind: 'field' | 'tree'`. `/me` (and every response that carries
   the Me snapshot) adds `tree_pits: [{slot, level, crops, unlocked}]`, so the page can draw a pit
   that is still locked and say at which level it opens.
-- **Page.** `PlotGrid` draws the pits beside the field, each one tile in size and four tenths of a
-  tile clear of its back edges: one on each side of the back corner on a phone, both off the back right
+- **Page.** `PlotGrid` places the two trees beside the field, four tenths of a tile clear of its back
+  edges. A tree stands on the lawn, not on a soil tile (Horizon 2026-12-24: no small field under the
+  tree): `TreeGround` draws its shadow, a ring of turned earth and the grass around it, `TreeArt`
+  the tree itself (bark trunk and branches, a crown of scalloped leaf masses in three tones with single
+  leaves over them, fruit on stalks; durian fruit hangs under the branch tiers and shows green between
+  fruit cycles). Stages: a shoot, a staked sapling, a young tree, the full tree. The shop icon keeps
+  the small `CropArt` drawing. The tap area is one tile at the tree's foot plus its crown. An empty
+  place is a bed of earth with a tagged stake. With the trees there, the scene leaves out the apple
+  tree that stood on that spot and moves the sheep clear. Position: one on each side of the back corner on a phone, both off the back right
   edge on a desktop. They come after the field in the DOM (Tab walks the field first) and are placed
   under it with `z-index: -1`. An open pit is a normal `LandPlot`; a pit still locked is `LockedPit`
-  (wild ground, a sign with the level; a tap says which level opens it, no menu). `menuModel` offers a
+  (a bed in the lawn, a sign with the level; a tap says which level opens it, no menu). `menuModel` offers a
   pit only its own tree and never offers a tree on a field plot. Labels say "Tree pit", not a plot
   number. The Shop line for a crop reads "Planted on N" and, for a tree, where it grows.
 - **Trees already standing in the field** (planted before this change) are left alone: they keep

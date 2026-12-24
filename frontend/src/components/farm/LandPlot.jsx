@@ -5,6 +5,7 @@ import { detailText, fieldStage, growthInfo, isWilting, plotDetails, plotLabel, 
 import { cropField } from '../../lib/cropField'
 import FieldCrop from './FieldCrop'
 import PlotRing from './PlotRing'
+import TreeArt, { TreeGround } from './TreeArt'
 import FarmEffects from './FarmEffects'
 
 // One tile of the field in an isometric view: a diamond top (0-60) and the two
@@ -107,10 +108,17 @@ export default function LandPlot({ plot, now, busy, pending, active, highlight, 
     <button type="button" className="farm-plot-tap" aria-label={plotLabel(plot, now, t)} aria-describedby={tipId} aria-haspopup="dialog" aria-expanded={active}
       aria-disabled={busy || undefined} aria-busy={pending || undefined} onClick={() => { if (!busy) onOpen(plot.slot) }}>
       <span className="farm-hit" />
-      <Soil plants={plants} sown={stage === 'sown'} />
-      <FieldCrop crop={plot.crop} stage={stage} plants={plants} wilt={isWilting(plot, now)} mature={info?.mature} />
-      {plants.length > 0 && <Hills plants={plants} />}
-      {state === 'ripe' && <Glints />}
+      {pit != null ? <>
+        {/* A tree stands on the lawn: no soil tile, and its crown can be tapped as well as its foot. */}
+        {plot.crop && (stage === 'growing' || stage === 'ripe') && <span className={`farm-hit farm-hit--tree${stage === 'ripe' || info?.mature ? '' : ' farm-hit--young'}`} />}
+        <TreeGround empty={!plot.crop} shade={!plot.crop ? 0 : stage === 'ripe' || info?.mature ? 1 : stage === 'growing' ? .7 : stage === 'sprout' ? .34 : .2} />
+        {plot.crop && <TreeArt crop={plot.crop} stage={stage} mature={info?.mature} wilt={isWilting(plot, now)} />}
+      </> : <>
+        <Soil plants={plants} sown={stage === 'sown'} />
+        <FieldCrop crop={plot.crop} stage={stage} plants={plants} wilt={isWilting(plot, now)} mature={info?.mature} />
+        {plants.length > 0 && <Hills plants={plants} />}
+        {state === 'ripe' && <Glints />}
+      </>}
       <PlotRing />
       {grew && <span className="farm-sparks" aria-hidden="true">{[0, 1, 2, 3, 4].map(n => <i key={n} style={{ '--n': n }} />)}</span>}
       {pending && <span className="farm-pending" aria-hidden="true"><Loader2 size={26} /></span>}
@@ -124,21 +132,13 @@ export default function LandPlot({ plot, now, busy, pending, active, highlight, 
   </article>
 }
 
-// A tree pit the owner's level has not opened yet: wild ground with the level on its sign.
+// A tree's place the owner's level has not opened yet: a bed in the lawn with the level on its sign.
 export function LockedPit({ pit, info, busy, onOpen }) {
   const { t } = useI18n()
   return <article className={`farm-plot farm-land farm-land--locked ${pitClass(pit)}`} data-locked-pit={info.slot} style={PIT_POS}>
     <button type="button" className="farm-plot-tap" aria-label={t('farm.pit.locked', { level: info.level })} aria-disabled={busy || undefined} onClick={() => { if (!busy) onOpen(info) }}>
       <span className="farm-hit" />
-      <Soil waste />
-      <svg className="farm-weeds" viewBox="0 0 120 120" width="120" height="120" aria-hidden="true" focusable="false" stroke="#4f7a3f">
-        {[[30, 100, .8], [90, 100, .7], [46, 90, .6]].map(([x, y, k]) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`} fill="none" strokeWidth="3" strokeLinecap="round">
-          <path d="M0 0 Q-6 -10 -11 -14" /><path d="M0 0 L0 -18" /><path d="M0 0 Q6 -10 11 -13" /></g>)}
-        {/* A sapling stake and a sign with the level that opens the pit. */}
-        <g stroke="none" transform="translate(60 100) scale(.74) translate(-60 -100)"><rect x="57" y="62" width="6" height="40" rx="1.5" fill="#7b5a38" /><rect x="32" y="34" width="56" height="32" rx="4" fill="#93693d" /><rect x="34" y="35" width="52" height="28" rx="3" fill="#d2a66f" />
-          <path d="M42 56 v-9 a6 6 0 0 1 12 0 v9" fill="none" stroke="#5a4026" strokeWidth="3" /><rect x="39" y="47" width="18" height="12" rx="2.5" fill="#5a4026" />
-          <text x="72" y="57" textAnchor="middle" fontSize="20" fontWeight="700" fill="#5a4026" fontFamily="inherit">{info.level}</text></g>
-      </svg>
+      <TreeGround level={info.level} />
       <PlotRing />
     </button>
   </article>

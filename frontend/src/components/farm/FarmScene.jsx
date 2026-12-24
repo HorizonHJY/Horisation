@@ -158,7 +158,8 @@ const Animal = ({ x, y, k = 1, flip, walk, t, d = 0, hop, children }) => <g tran
 // where the frame leaves them room: beside the field on a wide screen, in the two
 // corners in front of it on a narrow one (drawn larger there, being nearer). A
 // frog hops along the pond's bank.
-const Lawn = memo(function Lawn({ phase, edge, depth }) {
+// `orchard`: the farm has its fruit trees' places beside the field. They take the apple tree's spot, and the sheep keep clear of them.
+const Lawn = memo(function Lawn({ phase, edge, depth, orchard }) {
   const c = SCENE_PALETTES[phase]
   const whole = (x, r) => Math.abs(x - 600) + r <= edge
   const room = (x1, x2, r, y) => whole(x1, r) && whole(x2, r) && y <= depth
@@ -181,13 +182,13 @@ const Lawn = memo(function Lawn({ phase, edge, depth }) {
       {[[-78, 14], [-64, 21], [72, 18]].map(([x, y]) => <g key={x} transform={`translate(${x} ${y})`} fill="none" strokeLinecap="round"><path d="M0 0 Q-2 -20 -8 -30 M2 0 Q4 -18 3 -36 M4 0 Q8 -14 14 -24" stroke={c.treeShade} strokeWidth="3" /><path d="M3 -30 V-40" stroke={c.woodShade} strokeWidth="5" /></g>)}
       {[[-34, 28, 9], [-14, 31, 7], [8, 30, 10], [48, 25, 8]].map(([x, y, r]) => <g key={x}><ellipse cx={x} cy={y} rx={r} ry={r * .6} fill={c.stoneShade} /><ellipse cx={x - 1} cy={y - 1.4} rx={r * .82} ry={r * .42} fill={c.stone} /><ellipse cx={x - 2} cy={y - 2.4} rx={r * .4} ry={r * .16} fill={c.stoneLight} /></g>)}
     </g>
-    <BigTree x={Math.min(985, 500 + edge)} y={96} c={c} apples />{[[-215, 92, .95], [1420, 120, 1.05]].filter(([x,, k]) => whole(x, 112 * k)).map(([x, y, k]) => <BigTree key={x} x={x} y={y} k={k} c={c} />)}
+    {!orchard && <BigTree x={Math.min(985, 500 + edge)} y={96} c={c} apples />}{[[-215, 92, .95], [1420, 120, 1.05]].filter(([x,, k]) => whole(x, 112 * k)).map(([x, y, k]) => <BigTree key={x} x={x} y={y} k={k} c={c} />)}
     {/* Wide screen: hens and chicks left of the field, sheep right of it. */}
     {wide ? <><Animal x={24} y={196} walk={84} t={20}><Hen c={c} walk /></Animal>{[[92, 224, 30, 11, -3], [34, 222, 26, 9, -6], [112, 242, 22, 8, 0]].map(([x, y, walk, t, d]) => <Animal key={x} x={x} y={y} walk={walk} t={t} d={d}><Chick c={c} /></Animal>)}<Animal x={150} y={226} k={.8} flip><Hen c={c} peck /></Animal></>
       : [[66, 194, 1], [138, 216, .8, true]].filter(([x,, k]) => whole(x, 36 * k)).map(([x, y, k, flip]) => <Animal key={x} x={x} y={y} k={k} flip={flip}><Hen c={c} peck /></Animal>)}
     {/* The walking sheep needs the room of the two that stand there on a narrower screen. */}
-    {(room(1090, 1250, 50, 240) ? [] : [[1096, 204, 1], [1206, 226, .85, true]]).concat([[-165, 214, 1], [1396, 232, .95, true]]).filter(([x,, k]) => whole(x, 50 * k)).map(([x, y, k, flip]) => <Animal key={x} x={x} y={y} k={k} flip={flip}><Sheep c={c} /></Animal>)}
-    {room(1090, 1250, 50, 240) && <Animal x={1090} y={210} walk={160} t={44}><Sheep c={c} walk /></Animal>}
+    {(room(1090, 1250, 50, 240) ? [] : [[orchard ? 1150 : 1096, orchard ? 236 : 204, 1], [1206, 226, .85, true]].slice(orchard ? 0 : 0, orchard ? 1 : 2)).concat([[-165, 214, 1], [1396, 232, .95, true]]).filter(([x,, k]) => whole(x, 50 * k)).map(([x, y, k, flip]) => <Animal key={x} x={x} y={y} k={k} flip={flip}><Sheep c={c} /></Animal>)}
+    {room(1090, 1250, 50, 240) && <Animal x={orchard ? 1150 : 1090} y={orchard ? 250 : 210} walk={orchard ? 100 : 160} t={orchard ? 30 : 44}><Sheep c={c} walk /></Animal>}
     {/* A wide screen also has room in front of the field: a second hen and a sheep, larger for being nearer. */}
     {wide && depth >= 500 && <><Animal x={940} y={436} k={1.25} walk={150} t={30} d={-9}><Hen c={c} walk /></Animal><Animal x={40} y={420} k={1.2}><Sheep c={c} /></Animal><Bush x={118} y={446} k={1.3} c={c} bloom /><Bush x={900} y={470} k={1.2} c={c} /></>}
     {/* Narrow screen: the same walkers in the corners in front of the field. */}
@@ -226,7 +227,7 @@ function useSceneRoom(ref) {
   return room
 }
 
-export default function FarmScene({ now, children }) {
+export default function FarmScene({ now, orchard = false, children }) {
   const { t } = useI18n()
   const phase = chicagoSkyPhase(now)
   const palette = SCENE_PALETTES[phase]
@@ -240,7 +241,7 @@ export default function FarmScene({ now, children }) {
     return () => observer.disconnect()
   }, [])
   return <section ref={ref} className={`farm-scene farm-scene--${phase}`} aria-label={t(`farm.scene.${phase}`)} style={{ '--farm-ground': palette.ground, '--farm-ground-low': palette.groundLow }}>
-    <div className="farm-scenery" aria-hidden="true"><Backdrop phase={phase} /><Lawn phase={phase} edge={edge} depth={depth} /></div>
+    <div className="farm-scenery" aria-hidden="true"><Backdrop phase={phase} /><Lawn phase={phase} edge={edge} depth={depth} orchard={orchard} /></div>
     <div className="farm-field">{children}</div>
   </section>
 }
