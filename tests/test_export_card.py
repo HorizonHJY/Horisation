@@ -259,6 +259,32 @@ class RendererTest(unittest.TestCase):
                 self.assertLess(Counting.measured, 40_000, f'{name}: measured {Counting.measured} characters')
                 self.assertLess(elapsed, 2.0, f'{name}: {elapsed:.2f} s')
 
+    def test_zero_width_marks_cannot_grow_a_line_without_bound(self):
+        """Six combining marks in the font are zero wide (U+302A-302D, U+3099,
+        U+309A) and each is its own wrap unit, so a line of them never fills
+        the column: 4,000 of them took 17 s. A line is capped at one
+        character per pixel of the column."""
+        real = export_card._font(export_card.F_DESC)
+        w = export_card.TEXT_W
+        measured = [0]
+
+        class Counting:
+            size = real.size
+
+            def getlength(self, text):
+                measured[0] += len(text)
+                return real.getlength(text)
+
+        for ch in ('\u3099', '\u302a'):
+            with self.subTest(ch=hex(ord(ch))):
+                measured[0] = 0
+                lines = export_card.wrap_text(ch * 4000, Counting(), w, export_card.DESC_LINES)
+                self.assertEqual(len(lines), 2)
+                self.assertTrue(lines[1].endswith('…'))
+                self.assertTrue(all(len(line) <= w + 1 for line in lines))
+                # Without the cap: ~8,000,000 characters measured.
+                self.assertLess(measured[0], 800_000, f'measured {measured[0]} characters')
+
     def test_bounded_wrap_gives_the_same_lines_as_the_old_trim(self):
         """The faster search must not move a single line break: compare with
         the one-character-at-a-time rule the card shipped with."""

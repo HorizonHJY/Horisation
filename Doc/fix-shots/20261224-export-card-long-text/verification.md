@@ -16,9 +16,11 @@
 
 修前修后每一种输入返回的两行文字相同。
 
+评审后补的一种输入：4000 个零宽组合符号（U+302A），修前和第一版修复都是约 17 秒，现在约 0.8 秒，8000 个也是约 0.8 秒。
+
 ## 测试
 
-`PYTHONUTF8=1 python -m pytest tests/test_export_card.py tests/test_export_collection.py -q`：40 项通过。
+`PYTHONUTF8=1 python -m pytest tests/test_export_card.py tests/test_export_collection.py -q`：41 项通过。
 
 不设 `PYTHONUTF8=1` 时有 17 项失败，是测试读取控制器源码时用了 Windows 默认编码，主分支同样如此，与本次无关。
 

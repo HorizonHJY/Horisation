@@ -163,7 +163,9 @@ def _fit_prefix(text: str, font, width: int, suffix: str = '') -> int:
 
 
 def _ellipsize(line: str, font, width: int) -> str:
-    line = line.rstrip()
+    # Same cap as wrap_text: at most one character per pixel of the column,
+    # so a run of zero-width marks is cut instead of measured whole.
+    line = line[:int(width) + 1].rstrip()
     # Jump close to the answer first; the loop below then runs a step or two
     # and keeps the exact trimming rule (drop a character, drop the spaces
     # before it) the card has always used.
@@ -185,10 +187,12 @@ def wrap_text(text: str, font, width: int, max_lines: int) -> list[str]:
     i = 0
     while i < len(units):
         u = units[i]
-        # A unit can be a whole description typed without a space. One with
-        # more characters than the column has pixels is taken as too wide
-        # without measuring it; the split below still finds what fits.
-        if len(u) <= width and font.getlength(cur + u.rstrip()) <= width:
+        # A unit can be a whole description typed without a space, and a
+        # line can be made of zero-width marks that never fill the column.
+        # A line with more characters than the column has pixels is taken as
+        # full without measuring it, so no line grows with the text; the
+        # split below still finds what fits of an over-long unit.
+        if len(cur) + len(u) <= width and font.getlength(cur + u.rstrip()) <= width:
             cur += u
             i += 1
             continue

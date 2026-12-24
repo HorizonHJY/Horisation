@@ -8,7 +8,7 @@
 
 ## 复用检查
 
-- 换行只有一处实现：`Backend/Service/export_card.py` 的 `wrap_text`、`_ellipsize`、`_units`。`export_collection.py`（类目展示板）和 PDF 导出都从这里引用，不另写。
+- 换行只有一处实现：`Backend/Service/export_card.py` 的 `wrap_text`、`_ellipsize`、`_units`。`export_collection.py`（类目展示板）从这里引用，不另写。PDF 导出（PR #52）有自己的线性换行，不受影响。
 - 不加依赖，不换字体，不改接口，不改数据库。
 
 ## 根因
