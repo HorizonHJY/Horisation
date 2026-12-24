@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { PageHead } from '../components/PageShell'
 import { useAuth } from '../App'
 import { useI18n, errText } from '../i18n/index.jsx'
 import { summaryOf, dateOf, sortReleasesDesc } from '../lib/release.js'
@@ -123,13 +124,10 @@ export default function SystemManagement() {
   }
 
   return (
-    <div className="container-fluid py-4" style={{ maxWidth: 900 }}>
+    <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '900px' }}>
       <Toast toast={toast} />
 
-      <div className="d-flex align-items-center mb-4">
-        <i className="fas fa-cogs fa-lg me-2 text-primary" />
-        <h4 className="mb-0 fw-bold">{t('system.heading')}</h4>
-      </div>
+      <PageHead title={t('system.heading')} icon="fas fa-cogs" />
 
       {/* ── Version history ── */}
       <div className="card shadow-sm mb-4" data-testid="version-section">

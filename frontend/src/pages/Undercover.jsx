@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
+import { PageHead } from '../components/PageShell'
 import { api } from '../api'
 import { useAuth } from '../App'
 import { useI18n } from '../i18n'
@@ -77,11 +78,8 @@ export default function Undercover() {
 
   if (!room) {
     return (
-      <div className="uc-page">
-        <header className="uc-head">
-          <div className="uc-kicker">{t('games.undercover.kicker')}</div>
-          <h1 className="uc-title">{t('games.undercover.title')}</h1>
-        </header>
+      <div className="uc-page page-shell page-shell--narrow">
+        <PageHead title={t('games.undercover.title')} />
         <div className="uc-lobby">
           <div className="uc-lobby__card">
             <h3>{t('games.undercover.createTitle')}</h3>
@@ -111,18 +109,17 @@ export default function Undercover() {
   const mine = room.me
 
   return (
-    <div className="uc-page">
-      <header className="uc-head">
-        <button className="uc-back" onClick={leave}>{`← ${t('games.undercover.leaveRoom')}`}</button>
-        <div className="uc-kicker">{t('games.undercover.kicker')}</div>
-        <h1 className="uc-title">{t('games.undercover.title')}</h1>
-        <div className="uc-code">
+    <div className="uc-page page-shell page-shell--narrow">
+      <PageHead
+        title={t('games.undercover.title')}
+        actions={<button className="uc-back" onClick={leave}>{`← ${t('games.undercover.leaveRoom')}`}</button>}
+      />
+      <div className="uc-code">
           {t('games.undercover.roomCode')} <strong>{room.code}</strong>
           <button className="uc-mini" onClick={() => navigator.clipboard?.writeText(room.code).then(() => flash(t('games.undercover.copied')))}>
             {t('games.undercover.copy')}
           </button>
-        </div>
-      </header>
+      </div>
 
       {room.status === 'waiting' && (
         <>

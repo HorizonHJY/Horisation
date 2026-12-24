@@ -82,7 +82,8 @@ def _utcnow() -> datetime:
 
 DB_PATH = '_data/market.db'   # the shared SQLite file
 
-engine = create_engine(f'sqlite:///{DB_PATH}', echo=False, connect_args={'check_same_thread': False})
+engine = create_engine(f'sqlite:///{DB_PATH}', echo=False, 
+                       connect_args={'check_same_thread': False, 'timeout': 30})
 event.listen(engine, 'connect', lambda c, _: c.execute('PRAGMA journal_mode=WAL'))
 Session = sessionmaker(bind=engine)
 Base = declarative_base()
@@ -144,6 +145,19 @@ def level_for(xp: int) -> dict:
         'next_xp':         nxt[3] if nxt else None,
         'progress':        round(progress, 4),
     }
+
+
+def level_table() -> list:
+    """LEVELS for a client that explains them."""
+    return [{'level': lv, 'name': zh, 'name_en': en, 'xp': xp} for lv, zh, en, xp in LEVELS]
+
+
+def xp_sources() -> list:
+    """Every way to earn XP, read from the rules award() applies. `per_day` is
+    None where there is no daily cap; `by_rating` is stars -> XP."""
+    return [{'kind': kind, 'xp': delta, 'per_day': cap} for kind, (delta, cap) in RULES.items()] + [
+        {'kind': 'review_recv', 'xp': max(_REVIEW_XP.values()), 'per_day': None,
+         'by_rating': {str(stars): xp for stars, xp in _REVIEW_XP.items()}}]
 
 
 def hidden_tag_for(created_at) -> Optional[str]:

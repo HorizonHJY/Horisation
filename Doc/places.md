@@ -99,8 +99,8 @@ Expected mocked 404/502 network-resource errors are excluded, not JS errors.
 
 **Responsive decision:** use **one card column at 390px** for readable titles and
 subtitles. Since 2026-12-24 the desktop list uses the content area like Market
-(shared tokens `--card-list-max` / `--card-list-col` in `index.css`, also used by
-Groups): 320px minimum columns, **four columns at 1440px, five at 1920px**, a lone
+(the page shell gives the full content width; the shared column token
+`--card-list-col` in `index.css` is also used by Groups): 320px minimum columns, **four columns at 1440px, five at 1920px**, a lone
 card stays one column wide. The detail page keeps its 880px reading width.
 Screenshots and report: `Doc/fix-shots/20261219-places/`.
 

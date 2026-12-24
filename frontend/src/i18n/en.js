@@ -957,6 +957,10 @@ const en = {
     "pageN": "Page {n}"
   },
   "tasks": {
+    "kind": {
+      "request": "Need help",
+      "offer": "I can help"
+    },
     "tabs": {
       "browse": "Browse Tasks",
       "mine": "My Tasks",
@@ -976,12 +980,15 @@ const en = {
       "open": "Open",
       "in_progress": "In progress",
       "completed": "Completed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "available": "Available",
+      "closed": "Closed"
     },
     "searchPlaceholder": "Search tasks…",
     "searchLabel": "Search tasks",
     "clearSearch": "Clear search",
     "filter": {
+      "kind": "Type",
       "category": "Category",
       "all": "All"
     },
@@ -991,15 +998,26 @@ const en = {
       "complete": "Complete",
       "closed": "Closed",
       "editAria": "Edit task: {title}",
-      "deleteAria": "Delete task: {title}"
+      "deleteAria": "Delete task: {title}",
+      "until": "Until {date}",
+      "freeNegotiable": "Free / negotiable",
+      "message": "Message",
+      "messageAria": "Message {name}",
+      "closeOffer": "Close",
+      "reopenOffer": "Reopen",
+      "offerOpener": "Hi! I saw your offer \"{title}\" on the task board and could use your help.",
+      "requestOpener": "Hi! I saw your request \"{title}\" on the task board. I can help."
     },
     "edit": {
-      "title": "Edit Task"
+      "title": "Edit Task",
+      "offerTitle": "Edit offer"
     },
     "create": {
       "title": "Post a bounty",
       "posting": "Posting…",
-      "submit": "Post bounty"
+      "submit": "Post bounty",
+      "offerTitle": "Offer your help",
+      "offerSubmit": "Post offer"
     },
     "form": {
       "title": "Title",
@@ -1015,7 +1033,17 @@ const en = {
       "errTitle": "Give the task a title.",
       "errDescription": "Describe the task.",
       "errBounty": "Enter a valid bounty.",
-      "confirmFree": "The bounty is $0. Post it as a free task?"
+      "confirmFree": "The bounty is $0. Post it as a free task?",
+      "kindPick": "What would you like to post?",
+      "requestHint": "You need something done and pay a bounty for it.",
+      "offerHint": "You provide a service. It stays listed until you close it, and people message you directly.",
+      "offerCategoryPick": "Service category",
+      "offerTitlePlaceholder": "e.g. Airport pickup, help moving",
+      "offerDescPlaceholder": "e.g. Costco or Walmart run on Sundays. Say when, where and what is included…",
+      "fee": "Your fee ($)",
+      "feePlaceholder": "0 = free / negotiable",
+      "availableUntil": "Available until",
+      "errFee": "Enter a valid fee, or leave it blank."
     },
     "confirm": {
       "complete": "Mark this task as completed? The bounty counts as paid.",
@@ -1027,7 +1055,10 @@ const en = {
       "updated": "Task updated.",
       "statusUpdated": "Status updated.",
       "completed": "Task completed! ✅",
-      "deleted": "Task deleted."
+      "deleted": "Task deleted.",
+      "offerPosted": "Offer posted! 🎉",
+      "offerClosed": "Offer closed. You can reopen it in My Tasks.",
+      "offerReopened": "Offer is back on the board."
     },
     "empty": {
       "noMatches": "No tasks match your search.",
@@ -1559,7 +1590,7 @@ const en = {
       "selectListings": "Select listings",
       "shareMyPage": "Share my page",
       "export": "Export",
-      "exportImage": "Export as image",
+      "exportImage": "Export as PDF or image",
       "exportBoards": "Export display boards",
       "boardsRangeTitle": "Export display boards",
       "boardsListedRange": "Listing date (Chicago)",
@@ -1610,6 +1641,10 @@ const en = {
       "pause": "Pause selected",
       "relist": "Relist selected",
       "delete": "Delete selected",
+      "export": "Export selected",
+      "exportHint_one": "Export {n} active listing",
+      "exportHint_other": "Export {n} active listings",
+      "exportOnlyActive": "Only active listings can be exported",
       "pauseHint": "Pause {n} active",
       "onlyActive": "Only active listings can be paused",
       "relistHint": "Relist {n} paused",
@@ -1846,7 +1881,6 @@ const en = {
       "noneActive": "No active listings yet.",
       "renderedAlt": "Your listings, rendered for sharing",
       "holdToSave": "You can also press and hold the image to save it.",
-      "rendering": "Rendering…",
       "create": "Create image",
       "generating": "Generating image…",
       "renderFailed": "Could not create the image. Please try again.",
@@ -1859,6 +1893,37 @@ const en = {
       "imageReadyHintDownload": "Click the green button to download the image.",
       "saveShareImage": "Save / Share image",
       "downloadImage": "Download image",
+      "formatLabel": "Export format",
+      "formatPdf": "PDF document",
+      "formatPdfHint": "Complete: every photo, the full description and a link for each listing",
+      "formatImage": "Image",
+      "formatImageHint": "One long image: one photo and two lines of description each",
+      "willIncludePdf_one": "{n} active listing will be in the PDF.",
+      "willIncludePdf_other": "{n} active listings will be in the PDF.",
+      "selectedInclude_one": "Only the {n} selected active listing will be on the card.",
+      "selectedInclude_other": "Only the {n} selected active listings will be on the card.",
+      "selectedIncludePdf_one": "Only the {n} selected active listing will be in the PDF.",
+      "selectedIncludePdf_other": "Only the {n} selected active listings will be in the PDF.",
+      "selectedSkipped_one": "{n} other selected listing is not active and is left out.",
+      "selectedSkipped_other": "{n} other selected listings are not active and are left out.",
+      "noneActiveSelected": "None of the selected listings is active.",
+      "createPdf": "Create PDF",
+      "generatingPdf": "Generating PDF…",
+      "pdfFailed": "Could not create the PDF. Please try again.",
+      "pdfSaveFailed": "Could not save or share the file. Use Open PDF instead.",
+      "pdfReady": "PDF ready",
+      "pdfReadyHintShare": "Tap the green button to share or save the file.",
+      "pdfReadyHintOpen": "Tap the green button to open the file, then save or share it from the browser.",
+      "pdfReadyHintDownload": "Click the green button to download it, or open it in a new tab.",
+      "metaFile": "File",
+      "metaCount": "Listings",
+      "metaPages": "Pages",
+      "metaSize": "Size",
+      "sizeMb": "{n} MB",
+      "sizeKb": "{n} KB",
+      "sharePdf": "Share PDF",
+      "openPdf": "Open PDF",
+      "downloadPdf": "Download PDF",
       "pickup": "Pickup",
       "deliveryFree": "Free delivery",
       "deliveryFee": "Delivery {fee}",
@@ -2272,6 +2337,11 @@ const en = {
     }
   },
   "errors": {
+    "TASK_NOT_FOUND": "This post was not found, or it can no longer be changed this way.",
+    "AMOUNT_INVALID": "Enter an amount from 0 to {max}.",
+    "DESCRIPTION_TOO_LONG": "Description must be at most {max} characters.",
+    "LOCATION_TOO_LONG": "Location must be at most {max} characters.",
+    "BAD_KIND": "Choose either Need help or I can help.",
     "ANNOUNCEMENT_NOT_FOUND": "Announcement not found.",
     "BODY_REQUIRED": "A body is required in at least one language.",
     "BODY_TOO_LONG": "Body must be at most 1000 characters.",
@@ -2432,7 +2502,9 @@ const en = {
     "ALREADY_RIPE": "This crop is already ripe.",
     "PLOT_CHANGED": "This plot has changed. Your farm has been refreshed.",
     "ITEM_ALREADY_USED": "Fertilizer was already used for this cycle.",
-    "NO_ITEM": "You have no fertilizer. Visit the shop."
+    "NO_ITEM": "You have no fertilizer. Visit the shop.",
+    "NOTHING_RIPE": "Nothing is ripe yet.",
+    "BAD_RANGE": "Choose 1 week or 1 month."
   },
   "polls": {
     "anonymous": "Anonymous",
@@ -2527,7 +2599,15 @@ const en = {
       "closedNotice": "This book is closed; members no longer change.",
       "addPlaceholder": "Add a member's name…",
       "add": "Add",
-      "empty": "No members yet. Add a few people to start."
+      "empty": "No members yet. Add a few people to start.",
+      "fromFriends": "Add from friends",
+      "friendsLoading": "Loading your friends…",
+      "friendsError": "Could not load your friends. Try again.",
+      "friendsEmpty": "No friends left to add. Everyone is already on this book.",
+      "friendHint": "A friend added here can open this book from their own bill list.",
+      "friendAdded": "{name} can now open this book.",
+      "friendFailed": "Could not add that friend.",
+      "friendNameTaken": "Someone on this book already uses that name. Ask them to set a display name, then add them again."
     },
     "balance": {
       "title": "{name}'s balance",
@@ -3109,7 +3189,6 @@ const en = {
   "games": {
     "you": " (You)",
     "truthOrDare": {
-      "kicker": "TRUTH OR DARE",
       "title": "Truth or Dare",
       "level": {
         "ice": "Easy",
@@ -3146,7 +3225,6 @@ const en = {
       "usedCount": "{n} used this round"
     },
     "undercover": {
-      "kicker": "WHO IS THE UNDERCOVER",
       "title": "Who Is Undercover",
       "createFailed": "Could not create the room.",
       "needCode": "Enter a room code.",
@@ -3221,7 +3299,6 @@ const en = {
     }
   },
   "farm": {
-    "subtitle": "A little room to grow",
     "tabs": {
       "my": "My Farm",
       "friends": "Friends",
@@ -3294,7 +3371,6 @@ const en = {
     "nextPlot": "Unlock plot {n}",
     "maxPlots": "All plots unlocked",
     "durianInfo": "48h to grow, then 7 fruit cycles, one every 24h. Collect each cycle within 48h. First L6 sapling free once.",
-    "levelUnlock": "Unlocks at level {level}",
     "cost": "{n} coins",
     "unlocked": "Unlocked",
     "unlock": "Unlock",
@@ -3318,7 +3394,7 @@ const en = {
     "logSteal": "{name} took {n} {crop} from plot {slot}.",
     "ripeToast": "{n} plots are ready to collect.",
     "stolenToast": "{name} took {n} from your farm.",
-    "gained": "Collected {n} {crop}",
+    "gained": "Collected {crop} × {n}",
     "xp": "+{n} XP",
     "sold": "Earned {n} coins",
     "saved": "Farm updated.",
@@ -3376,7 +3452,79 @@ const en = {
     "stolenBubble": "{name} took {n}",
     "stolenBubbleMany": "{count} people, including {name}, took {n}",
     "sound": { "on": "Sound on. Mute farm sounds", "off": "Sound off. Turn farm sounds on" },
-    "fertilizerOwned": "Fertilizer: {n} · Use once per crop or fruit cycle"
+    "fertilizerOwned": "Fertilizer: {n} · Use once per crop or fruit cycle",
+    "harvestAll": {
+      "button": "Harvest all ({n})",
+      "done_one": "Harvested {count} plot: {crops}",
+      "done_other": "Harvested {count} plots: {crops}",
+      "item": "{crop} × {n}",
+      "noRoom": "Does not fit: {n} free in the warehouse.",
+      "skipped_one": "{count} ripe plot was left. {reason}",
+      "skipped_other": "{count} ripe plots were left. {reason}"
+    },
+    "unlockHow": {
+      "you": "{coins} coins · Level {level} {name} · {xp} XP",
+      "next": "{n} XP to level {level} {name}",
+      "topLevel": "You are at the top level.",
+      "explain": "Coins come from selling crops. Your level is your Arch Bay level, the one on your profile. Coins unlock most crops; fruit unlocks by level, free of charge.",
+      "coins": "Pay {n} coins to unlock",
+      "coinsShort": "You have {coins} coins, {n} short.",
+      "coinsEnough": "You have {coins} coins, enough for this.",
+      "level": "Reach level {level} {name} to unlock",
+      "levelNow": "You are level {level} {name} with {xp} XP, {n} XP short. It unlocks by itself, no coins needed.",
+      "locked": "Locked until level {level}",
+      "plotLimit": "planting limit reached"
+    },
+    "xpGuide": {
+      "open": "How to earn XP",
+      "title": "How to earn XP",
+      "intro": "XP comes from using Arch Bay, and it raises your level everywhere, including here. Daily limits reset at midnight in Chicago.",
+      "sources": "What earns XP",
+      "action": "Action",
+      "xp": "XP",
+      "limit": "Limit",
+      "perDay_one": "{count} time a day",
+      "perDay_other": "{count} times a day",
+      "perStreak": "Once every 7 days",
+      "noLimit": "No daily limit",
+      "stars": "{stars} stars +{xp}",
+      "levels": "Levels and what they unlock",
+      "level": "Level",
+      "need": "XP needed",
+      "unlocks": "Unlocks on the farm",
+      "here": "You",
+      "kind": {
+        "daily_sign": "Draw your daily tarot card",
+        "listing": "Post a listing on the Market",
+        "deal": "Complete a trade, as seller or buyer",
+        "review": "Review the other person after a trade",
+        "review_recv": "Receive a good review",
+        "wall": "Leave a note on a profile wall",
+        "streak7": "Draw the daily card 7 days in a row",
+        "pet_care": "Feed, play with or brush your cat",
+        "pet_touch": "Pat someone else’s cat",
+        "farm_daily": "First harvest or steal of the day on the farm",
+        "tod_rate": "Rate a Truth or Dare prompt"
+      }
+    },
+    "history": {
+      "hint": "Tap a crop for its price history",
+      "title": "{crop} price history",
+      "chart": "{crop} price, day by day",
+      "range": "Period",
+      "week": "1 week",
+      "month": "1 month",
+      "low": "Lowest",
+      "high": "Highest",
+      "change": "{days}-day change",
+      "point": "{day}: {n} coins",
+      "loading": "Loading prices…",
+      "since": "Prices are shown since {day}, the first day on record.",
+      "empty": "No prices yet.",
+      "table": "Show as a table",
+      "day": "Day",
+      "price": "Coins each"
+    }
   }
 }
 export default en

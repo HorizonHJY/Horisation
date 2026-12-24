@@ -10,7 +10,7 @@ from flask import Blueprint, request, jsonify, Response
 from Backend.Controller.auth_controller import login_required, login_optional, admin_required
 from Backend.Controller import market_db, r2_manager, xp_db
 from Backend.Controller.user_manager import user_manager
-from Backend.Service import export_card, export_collection
+from Backend.Service import export_card, export_collection, export_pdf
 from Backend.Service.visibility import exclude_for
 from Backend.Service.content_filter import check as content_blocked
 
@@ -864,7 +864,36 @@ def my_listings():
     return jsonify({'ok': True, 'listings': listings})
 
 
-# ── Share card: the current user's active listings as one PNG ─────────────────
+# ── Exports of the current user's active listings: share card (PNG), catalogue (PDF) ──
+
+def _export_selection(me):
+    """(active listings to export, chosen ids or None, error response or None).
+
+    Both exports go to strangers, so only the caller's own status='active'
+    rows ever qualify. `?ids=a,b,c` narrows that set to the listings picked in
+    My Listings; the filter runs here again, so an id that belongs to someone
+    else, is not active or does not exist is simply left out. More than
+    BULK_MAX_IDS ids is refused like the bulk route. Without `ids` every
+    active listing is exported, as before."""
+    active = [l for l in _visible(market_db.get_my_listings(me['username']), 'listing',
+                                 'seller_username') if l['status'] == 'active']
+    raw = request.args.get('ids')
+    ids = None
+    if raw is not None:
+        ids = list(dict.fromkeys(i for i in (part.strip() for part in raw.split(',')) if i))
+        if len(ids) > BULK_MAX_IDS:
+            return [], ids, _err('BULK_TOO_MANY', f'At most {BULK_MAX_IDS} ids per request.', max=BULK_MAX_IDS)
+        wanted = set(ids)
+        active = [l for l in active if str(l['id']) in wanted]
+    if not active:
+        return [], ids, _err('NO_ACTIVE_LISTINGS', 'No active listings to export.', 400)
+    return active, ids, None
+
+
+def _export_lang(me):
+    lang = request.args.get('lang') or me.get('lang') or 'en'
+    return lang if lang in ('zh', 'en') else 'en'
+
 
 @market_bp.route('/export-card.png', methods=['GET'])
 @login_required
@@ -874,23 +903,52 @@ def export_card_png():
     `?lang=zh|en` picks the wording; the default is the user's saved
     language, then English. Paused, reserved, sold and removed rows never
     appear: the card goes to strangers. 400 when there is nothing active.
+    Optional `?ids=` exports only the chosen listings (see _export_selection).
     The finished PNG is cached for 60 s per user + language + listing
     revision (see export_card.cache_key), so Download then Share does not
     draw twice.
     """
     me = request.current_user
-    lang = request.args.get('lang') or me.get('lang') or 'en'
-    if lang not in ('zh', 'en'):
-        lang = 'en'
-    active = [l for l in _visible(market_db.get_my_listings(me['username']), 'listing',
-                                 'seller_username') if l['status'] == 'active']
-    if not active:
-        return _err('NO_ACTIVE_LISTINGS', 'No active listings to export.', 400)
+    lang = _export_lang(me)
+    active, _, error = _export_selection(me)
+    if error:
+        return error
     categories = {c['slug']: c for c in market_db.get_categories(active_only=False)}
     png = export_card.export_card_png(active, me['username'], lang, categories)
     return Response(png, mimetype='image/png', headers={
         'Cache-Control': 'private, no-store',
-        'Content-Disposition': 'inline; filename="arch-bay-listings.png"',
+        'Content-Disposition': f'inline; filename="arch-bay-listings-{_chicago_today()}.png"',
+        'X-Export-Count': str(len(active)),
+    })
+
+
+@market_bp.route('/export-listings.pdf', methods=['GET'])
+@login_required
+def export_listings_pdf():
+    """The seller's active listings as a PDF catalogue (US Letter, real text):
+    every photo, whole title and description, price, original price,
+    negotiable, category, condition, delivery, a link to each listing.
+
+    Same selection rules as the share card (`?lang=`, optional `?ids=`), 400
+    NO_ACTIVE_LISTINGS when nothing qualifies. Built on the server by
+    export_pdf.py; cached 60 s per user + language + day + chosen ids +
+    listing revision. The file is named with the Chicago date. X-Export-Pages
+    and X-Export-Count tell the dialog what it got. No contact text, address,
+    real name, view count or reservation goes into the file.
+    """
+    me = request.current_user
+    lang = _export_lang(me)
+    active, ids, error = _export_selection(me)
+    if error:
+        return error
+    categories = {c['slug']: c for c in market_db.get_categories(active_only=False)}
+    today = _chicago_today()
+    result = export_pdf.export_pdf(active, me['username'], lang, categories, date=today, ids=ids)
+    return Response(result['pdf'], mimetype='application/pdf', headers={
+        'Cache-Control': 'private, no-store',
+        'Content-Disposition': f'inline; filename="arch-bay-listings-{today}.pdf"',
+        'X-Export-Pages': str(result['pages']),
+        'X-Export-Count': str(result['count']),
     })
 
 

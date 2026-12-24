@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import PageShell from '../components/PageShell'
 import { useAuth } from '../App'
 import { useNavigate } from 'react-router-dom'
 import HandLoader from '../components/HandLoader'
@@ -257,10 +258,10 @@ export default function AdminUsers() {
   )
 
   return (
-    <>
-      <div className="d-flex justify-content-between align-items-center mb-4 gap-2 flex-wrap">
-        <h4 className="fw-bold mb-0">{t('nav.userManagement')}</h4>
-        <div className="d-flex gap-2">
+    <PageShell>
+      <div className="page-head">
+        <h1 className="page-title">{t('nav.userManagement')}</h1>
+        <div className="page-head__actions">
           {/* The Invite Codes section sits under a long user table; this
               link is how horizon gets there without scrolling past everyone. */}
           {isHorizon && (
@@ -720,6 +721,6 @@ export default function AdminUsers() {
           </div>
         </div>
       </div>
-    </>
+    </PageShell>
   )
 }

@@ -242,10 +242,10 @@ export default function Places() {
   }
   const groups = groupPlaces(data.places, data.categories, data.cuisines)
   const cards = rows => <div className="pl-grid">{rows.map(place => <PlaceCard key={place.id} place={place} />)}</div>
-  return <div className="pl-page">
+  return <div className="pl-page page-shell">
     <Toast toast={toast} />
-    <header className="pl-header">
-      {placeId ? <Link to="/places" className="btn btn-secondary">{t('places.back')}</Link> : <h1>{t('nav.places')}</h1>}
+    <header className="pl-header page-head">
+      {placeId ? <Link to="/places" className="btn btn-secondary">{t('places.back')}</Link> : <h1 className="page-title">{t('nav.places')}</h1>}
       {canWrite && !pending && !loadError && <div className="pl-actions">
         <button type="button" className="btn btn-primary pl-write" onClick={() => setFormOpen(true)}>{t(placeId ? 'common.edit' : 'places.add')}</button>
         {placeId && <button type="button" className="btn btn-danger pl-delete" onClick={() => setDeleteOpen(true)}>{t('common.delete')}</button>}

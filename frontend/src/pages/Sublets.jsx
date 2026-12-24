@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { PageHead } from '../components/PageShell'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
@@ -561,11 +562,8 @@ export default function Sublets() {
     : rawList.filter(x => (LISTING_TYPES.includes(x.listing_type) ? x.listing_type : 'sublet') === typeFilter)
 
   return (
-    <div className="sl-page container py-4">
-      <header className="sl-header mb-3">
-        <h2 className="sl-title">{t('sublets.title')}</h2>
-        <p className="sl-sub text-muted">{t('sublets.subtitle')}</p>
-      </header>
+    <div className="sl-page page-shell">
+      <PageHead title={t('sublets.title')} sub={t('sublets.subtitle')} />
 
       <div className="radio-inputs mb-4">
         {SUB_TABS.map(t => (

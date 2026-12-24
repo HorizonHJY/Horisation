@@ -128,7 +128,7 @@ try {
       assert.equal(posts[1].anonymous, true)
       assert.equal(posts[1].reply_to_id, 'posted-1')
       assert.ok(!(await page.locator('body').innerText()).includes(AUTHOR))
-      assert.ok(!(await page.locator('.container-fluid.py-4').innerHTML()).includes(AUTHOR))
+      assert.ok(!(await page.locator('.fb-page').innerHTML()).includes(AUTHOR))
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1))
       await page.screenshot({ path: path.join(OUT, `posted-${label}.png`), fullPage: true })
       await page.locator('.fb-msg').filter({ hasText: 'New anonymous note' }).getByRole('button', { name: T[lang].del, exact: true }).click()

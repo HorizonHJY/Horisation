@@ -1,0 +1,196 @@
+/* Christmas decorations. Loaded only while the holiday is on (see
+   ../HolidayDecor.jsx), which is why this is not in index.css.
+   Everything here is decoration: it takes no pointer events (set on the
+   wrapper) and leaves the page's own layout alone. */
+
+/* ── Top bar: the track the sleigh runs in ─────────────────────────────────
+   It takes the free space between the menu button and the controls on the
+   right and clips to it, so the team cannot reach either side. */
+.xm-track {
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: stretch;
+  position: relative;
+  overflow: hidden;
+  margin: 0 6px;
+}
+.xm-lane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 0 3px 4px;
+  will-change: transform;
+}
+/* --xm-h and data-deer come from Sleigh.jsx, which sizes the team to the
+   track: two reindeer when there is room, one on a phone, none when even
+   that would not fit. */
+.xm-team {
+  flex: none;
+  height: var(--xm-h, 44px);
+  width: calc(var(--xm-h, 44px) * 244 / 62);
+  overflow: hidden;
+}
+.xm-team__art {
+  display: block;
+  height: var(--xm-h, 44px);
+  width: calc(var(--xm-h, 44px) * 244 / 62);
+  overflow: visible;
+}
+.xm-track[data-deer="1"] .xm-team { width: calc(var(--xm-h) * 164 / 62); }
+.xm-track[data-deer="1"] .xm-deer--lead,
+.xm-track[data-deer="1"] .xm-rein--lead,
+.xm-track[data-deer="1"] .xm-trace { display: none; }
+.xm-track[data-deer="0"] .xm-team { visibility: hidden; }
+@media (max-width: 767.98px) {
+  .xm-track { margin: 0 2px; }
+  .xm-lane { padding-left: 2px; }
+}
+
+.xm-leg path:first-child {
+  fill: none; stroke: #8a5a31; stroke-width: 2.7;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.xm-leg--far path:first-child { stroke: #6c4526; }
+.xm-hoof { fill: #2b1d14; }
+.xm-antler {
+  fill: none; stroke: #d3ae78; stroke-width: 1.35;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.xm-antler--far { stroke: #b08d5c; }
+.xm-spray { fill: #e9f1f8; opacity: 0; }
+
+.xm-leg, .xm-reins, .xm-sleigh, .xm-deer, .xm-hat-tail, .xm-bell {
+  transform-box: fill-box;
+}
+.xm-leg { transform-origin: 50% 0; }
+.xm-reins { transform-origin: 0 50%; }
+.xm-hat-tail { transform-origin: 100% 50%; }
+
+/* Parked, the team is still: nothing inside the drawing animates, so a
+   phone left on a page is not repainting the bar between runs. */
+
+/* Moving: legs gallop, reins and sleigh bounce with them. */
+.xm-track[data-phase="run"] .xm-leg--front,
+.xm-track[data-phase="enter"] .xm-leg--front { animation: xm-gallop-front .42s ease-in-out infinite; }
+.xm-track[data-phase="run"] .xm-leg--rear,
+.xm-track[data-phase="enter"] .xm-leg--rear { animation: xm-gallop-rear .42s ease-in-out infinite; }
+.xm-track[data-phase="run"] .xm-leg--far,
+.xm-track[data-phase="enter"] .xm-leg--far { animation-delay: -.1s; }
+.xm-track[data-phase="run"] .xm-deer,
+.xm-track[data-phase="enter"] .xm-deer { animation: xm-bound .42s ease-in-out infinite; }
+.xm-track[data-phase="run"] .xm-deer--lead .xm-deer,
+.xm-track[data-phase="enter"] .xm-deer--lead .xm-deer { animation-delay: -.14s; }
+.xm-track[data-phase="run"] .xm-sleigh,
+.xm-track[data-phase="enter"] .xm-sleigh { animation: xm-glide .84s ease-in-out infinite; }
+.xm-track[data-phase="run"] .xm-reins,
+.xm-track[data-phase="enter"] .xm-reins { animation: xm-rein-run .42s ease-in-out infinite; }
+.xm-track[data-phase="run"] .xm-hat-tail,
+.xm-track[data-phase="enter"] .xm-hat-tail { animation: xm-hat-run .5s ease-in-out infinite; }
+.xm-track[data-phase="run"] .xm-spray,
+.xm-track[data-phase="enter"] .xm-spray { animation: xm-spray .5s ease-out infinite; }
+
+@keyframes xm-gallop-front {
+  0%, 100% { transform: rotate(34deg); }
+  50%      { transform: rotate(-30deg); }
+}
+@keyframes xm-gallop-rear {
+  0%, 100% { transform: rotate(-32deg); }
+  50%      { transform: rotate(28deg); }
+}
+@keyframes xm-bound {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-2.2px) rotate(-2.5deg); }
+}
+@keyframes xm-glide {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-.9px) rotate(-.8deg); }
+}
+@keyframes xm-rein-run {
+  0%, 100% { transform: scaleY(1) translateY(0); }
+  50%      { transform: scaleY(.72) translateY(-1.2px); }
+}
+@keyframes xm-hat-run {
+  0%, 100% { transform: rotate(0deg); }
+  50%      { transform: rotate(9deg); }
+}
+@keyframes xm-spray {
+  0%   { opacity: .9; transform: translate(0, 0) scale(.6); }
+  100% { opacity: 0;  transform: translate(-9px, -4px) scale(1.25); }
+}
+
+/* On a dark bar the brown coats need an edge to stand on. */
+[data-theme="dark"] .xm-team__art {
+  filter: drop-shadow(0 0 .6px rgba(255, 255, 255, .55));
+}
+
+/* ── Top bar: a thin string of lights along the top edge ───────────────────
+   Two alternating sets, so half of them dim while the other half glow. */
+.xm-lights {
+  position: absolute;
+  top: var(--safe-top, 0px);
+  left: 0; right: 0;
+  height: 11px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='11' viewBox='0 0 96 11'%3E%3Cpath d='M0 1 Q24 6.4 48 1 T96 1' fill='none' stroke='%235a6b62' stroke-width='.7' stroke-opacity='.7'/%3E%3C/svg%3E") repeat-x 0 0 / 96px 11px;
+  overflow: hidden;
+}
+.xm-lights__set {
+  position: absolute; inset: 0;
+  background-repeat: repeat-x;
+  background-size: 96px 11px;
+}
+.xm-lights__set--a {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='11' viewBox='0 0 96 11'%3E%3Cg%3E%3Crect x='11.2' y='2.4' width='1.6' height='1.4' fill='%235a6b62'/%3E%3Cellipse cx='12' cy='5.9' rx='1.7' ry='2.3' fill='%23e0483b'/%3E%3Crect x='43.2' y='1.6' width='1.6' height='1.4' fill='%235a6b62'/%3E%3Cellipse cx='44' cy='5.1' rx='1.7' ry='2.3' fill='%233f9e6a'/%3E%3Crect x='75.2' y='3.2' width='1.6' height='1.4' fill='%235a6b62'/%3E%3Cellipse cx='76' cy='6.7' rx='1.7' ry='2.3' fill='%234a90d9'/%3E%3C/g%3E%3C/svg%3E");
+  animation: xm-twinkle 2.8s ease-in-out infinite;
+}
+.xm-lights__set--b {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='11' viewBox='0 0 96 11'%3E%3Cg%3E%3Crect x='27.2' y='3.3' width='1.6' height='1.4' fill='%235a6b62'/%3E%3Cellipse cx='28' cy='6.8' rx='1.7' ry='2.3' fill='%23e9b93c'/%3E%3Crect x='59.2' y='2.4' width='1.6' height='1.4' fill='%235a6b62'/%3E%3Cellipse cx='60' cy='5.9' rx='1.7' ry='2.3' fill='%23e0483b'/%3E%3Crect x='91.2' y='1.2' width='1.6' height='1.4' fill='%235a6b62'/%3E%3Cellipse cx='92' cy='4.7' rx='1.7' ry='2.3' fill='%23e9b93c'/%3E%3C/g%3E%3C/svg%3E");
+  animation: xm-twinkle 2.8s ease-in-out -1.4s infinite;
+}
+@keyframes xm-twinkle {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: .38; }
+}
+[data-theme="dark"] .xm-lights__set { filter: drop-shadow(0 0 2px rgba(255, 230, 170, .45)); }
+
+/* ── Sidebar: a little snow along the bottom ───────────────────────────────
+   Low in the middle, where the last row's label sits. */
+.xm-snow {
+  position: absolute;
+  left: 0; bottom: 0;
+  width: 100%; height: 30px;
+  z-index: 0;
+  overflow: visible;       /* a few flakes sit above the drift */
+}
+.xm-snow__back  { fill: #dfeaf4; opacity: .85; }
+.xm-snow__flake { fill: #c9d9e8; }
+[data-theme="dark"] .xm-snow__flake { fill: #ffffff; opacity: .75; }
+.xm-snow__rim   { fill: none; stroke: #c5d5e3; stroke-width: 1; opacity: .9; }
+.xm-snow__glint { fill: #ffffff; stroke: #c5d5e3; stroke-width: .3; }
+[data-theme="dark"] .xm-snow__back  { fill: #9fb2c6; opacity: .35; }
+[data-theme="dark"] .xm-snow__front { opacity: .9; }
+[data-theme="dark"] .xm-snow__rim   { stroke: #ffffff; opacity: .5; }
+
+/* ── Sign-in page: a small tree standing on the card's top-right corner ────
+   The wrapper around the card is the positioned parent. The tree is in the
+   empty space beside the title, above every field, so it covers nothing. */
+.xm-tree {
+  position: absolute;
+  right: clamp(.75rem, 4vw, 2rem);
+  bottom: calc(100% - 7px);
+  width: clamp(68px, 9vw, 100px);
+  z-index: 1;
+}
+.xm-tree svg { display: block; width: 100%; height: auto; overflow: visible; }
+.xm-tree__glow { animation: xm-twinkle 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.xm-tree__baubles { animation: xm-bauble 4s ease-in-out infinite; }
+@keyframes xm-bauble {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: .82; }
+}
+
+/* Reduce motion: everything stays where it is. */
+@media (prefers-reduced-motion: reduce) {
+  .xm-track *, .xm-lights__set, .xm-tree__glow, .xm-tree__baubles { animation: none !important; }
+  .xm-lane { transition: none !important; transform: none !important; }
+}

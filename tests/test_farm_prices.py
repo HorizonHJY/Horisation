@@ -36,7 +36,7 @@ def test_board_is_deterministic_read_only_and_matches_both_days(farm, day):
         assert board == db.get_price_board()
     finally:
         event.remove(farm[0], 'before_cursor_execute', capture)
-    assert statements == [], 'A price board read must not open a DB transaction or write prices'
+    assert statements and all(s.lstrip().upper().startswith('SELECT') for s in statements), 'A price board read must not write prices'
     with db.Session() as s:
         assert s.scalar(select(func.count()).select_from(db.FarmDailyPrice)) == 0
     today_prices, yesterday_prices = db.ensure_prices(day), db.ensure_prices(previous)

@@ -103,9 +103,16 @@ one row (390: green Save / Share only; 1440 with file share: outline Download
 + green Save / Share; 1440 without: green Download); Download yields real PNG
 bytes named `arch-bay-listings-YYYY-MM-DD.png`, never reaches
 `navigator.share`, and the preview survives it; Save / Share on the phone
-reaches the share sheet once with a PNG; closing mid-fetch (the close
-button's event, fired directly because the loading overlay sits above the
-dialog) releases the overlay at once with no error; a guest gets 401. The PNGs themselves are
+reaches the share sheet once with a PNG; closing mid-fetch is a real click on
+Close (progress shows inside the dialog, no loading overlay may cover it) and
+leaves no error; a guest gets 401. PDF is the default format: Create PDF gets
+`application/pdf` with `private, no-store` and a dated filename, the dialog
+shows file name / listings / pages / size and an Open link, and the file is
+saved as `export-server-listings-<lang>.pdf`. The mocked companion,
+`tests/export-pdf-check.mjs` (no backend: `node tests/export-pdf-check.mjs`),
+covers en + zh at 390 + 1440: PDF default and remembered format, the ready
+summary, share / open / download per device, Export selected sending only the
+active ids, a refusal shown inside the dialog, and Close aborting the request. The PNGs themselves are
 written as `export-server-card-<lang>-<w>.png` for eyeballing (active rows
 only, +N badge, placeholder tile, wrapped CJK/Latin with ellipsis).
 
@@ -360,3 +367,25 @@ Groups (arrow keys keep the bottom) and the Profile avatar (square, ring
 overlay, the upload body is the cropped `.jpg`). `BOOTSTRAP_CSS=/path/to/
 bootstrap.min.css` serves a local copy when the CDN is unreachable; without
 Bootstrap the dialogs are not positioned and the check is meaningless.
+
+# Bill member friend picker check
+
+```sh
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs \
+CHROME_PATH=/absolute/path/to/chromium \
+node tests/bill-friend-picker-check.mjs
+```
+
+Mocked API and session, en/zh × 390/1440 on `/bill-split`. The Members tab's
+friend picker lists friends by display name only (a username anywhere in the
+panel fails the check), a blank display name reads as `common.member`, an
+account already on the bill is not offered, Add stays disabled until one
+friend is selected and then posts `{username}` in the body, and the loading /
+empty / error / failed-add states all show their own dictionary text rather
+than the server's. The hand-typed name input is exercised in the same pass so
+the old path cannot be lost. Screenshots of the open and selected picker land
+in `Doc/fix-shots/20261223-bill-friends/`.
+
+Use the full Chromium (`chrome-mac-arm64`), not the headless shell: the shell
+build crashes this page on a second navigation, which is a browser-build
+problem and not a page error.

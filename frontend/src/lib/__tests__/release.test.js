@@ -1,7 +1,7 @@
 // Run via `npm test`. Pure-helper tests for the System → Version section.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { summaryOf, dateOf, sortReleasesDesc } from '../release.js'
+import { summaryOf, dateOf, sortReleasesDesc, shownVersion } from '../release.js'
 
 test('summaryOf prefers the active language, falls back to the other', () => {
   // Chinese sample kept as code points so this file stays out of the CJK budget.
@@ -44,4 +44,30 @@ test('sortReleasesDesc tolerates null / empty inputs', () => {
   assert.deepEqual(sortReleasesDesc(null), [])
   assert.deepEqual(sortReleasesDesc(undefined), [])
   assert.deepEqual(sortReleasesDesc([]), [])
+})
+
+test('shownVersion: the API number when the API answers', () => {
+  assert.equal(shownVersion({ ok: true, release: { version: '1.0.77' } }, '1.0.76'), '1.0.77')
+  assert.equal(shownVersion({ ok: true, release: { version: ' 1.0.77 ' } }, '1.0.76'), '1.0.77')
+})
+
+test('shownVersion: the build number when the API fails, is empty, or has not answered', () => {
+  const BUILD = '1.0.76'
+  for (const res of [
+    undefined, null,
+    { ok: false, error: 'Network error' },
+    { ok: false, status: 503 },
+    { ok: true, release: null },              // empty app_releases table
+    { ok: true, release: {} },
+    { ok: true, release: { version: '' } },
+    { ok: true, release: { version: 42 } },
+    { ok: false, release: { version: '9.9.99' } },   // an error body is not trusted
+  ]) {
+    assert.equal(shownVersion(res, BUILD), BUILD, JSON.stringify(res))
+  }
+})
+
+test('shownVersion is never blank', () => {
+  assert.equal(shownVersion(null, undefined), 'dev')
+  assert.equal(shownVersion({ ok: false }, ''), 'dev')
 })
