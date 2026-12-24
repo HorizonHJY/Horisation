@@ -657,30 +657,71 @@ async function stillCase() {
   await fs.writeFile(path.join(out,'motion-report.json'),JSON.stringify(rows,null,2)+'\n')
   console.log('PASS still',rows.length)
 }
-// The whole field on one screen without scrolling, with 7 and with 12 plots, and every plot can be tapped.
+// The whole field on one screen without scrolling, with 7 and with 12 plots, and every plot can be tapped. Variants: the guide's card, a site announcement, both, and a bar below the scene (what a "harvest all" control would add).
 async function fitCase() {
   const rows=[]
-  for (const lang of ['zh','en']) for (const [width,height] of [[390,844],[1280,720],[1440,900],[1920,1080]]) for (const plots of [6,12]) {
+  const cases=[]
+  for (const lang of ['zh','en']) for (const [width,height] of [[360,740],[390,844],[1280,720],[1366,768],[1440,900],[1920,1080]]) {
+    for (const plots of [6,12]) cases.push({lang,width,height,plots,extra:''})
+    for (const extra of ['guide','banner','guide+banner','bar']) if (width>=1024) cases.push({lang,width,height,plots:6,extra})
+  }
+  for (const {lang,width,height,plots,extra} of cases) {
     const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'})
     try {
-      const mock=await setup(context,lang)
+      const mock=await setup(context,lang,extra.includes('guide'))
+      if (extra.includes('banner')) await context.route('**/api/announcements',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,unread_count:1,seen_at:null,announcements:[{id:1,title_zh:'公告标题',title_en:'Announcement',body_zh:'正文',body_en:'Body',tone:'info',link:null,created_at:iso(-1000),starts_at:iso(-1000),ends_at:null,unread:true}]})}))
       if (plots===12) ['carrot','wheat','sunflower','corn','durian','grape','mango','cotton','soybean','rapeseed','strawberry','watermelon'].forEach((crop,i)=>mock.setPlot(i,plot(i,crop,i%4===1?'growing':'ripe',{durian:crop==='durian'?{fruits_taken:2,next_fruit_at:iso(-3600000),cycle_ready:true}:undefined})))
       const page=await context.newPage();await quietInit(page,lang)
       await page.addInitScript(()=>localStorage.setItem('farm.stolenSeen.v1:hidden_owner','9'))
       await page.clock.setFixedTime(new Date('2026-12-20T18:00:00Z'))
       await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
       await page.locator('.farm-land').first().waitFor()
-      const m=await page.evaluate(()=>{const b=s=>document.querySelector(s).getBoundingClientRect(),lands=[...document.querySelectorAll('.farm-land')].map(e=>e.getBoundingClientRect()),sc=b('.farm-scene');return {scrollY,firstRowY:Math.round(lands[0].top),fieldBottom:Math.round(Math.max(...lands.map(r=>r.top+r.height*1.27))),sceneTop:Math.round(sc.top),sceneHeight:Math.round(sc.height),sceneBottom:Math.round(sc.bottom),noteBottom:Math.round(b('.farm-scene-note').bottom),pageHeight:document.documentElement.scrollHeight,tile:lands[0].width.toFixed(0)+'x'+lands[0].height.toFixed(0),overflowX:document.documentElement.scrollWidth>innerWidth}})
-      const row={lang,viewport:`${width}x${height}`,plots,...m}; rows.push(row); console.log(JSON.stringify(row))
-      assert.ok(m.scrollY===0&&m.sceneBottom<=height,`${row.viewport}, ${plots} plots: the scene fits one screen (${m.sceneBottom})`)
-      assert.equal(m.overflowX,false)
-      if (width>=1024) assert.ok(m.pageHeight<=height,`${row.viewport}: the page does not scroll (${m.pageHeight})`)
-      for (const selector of await page.locator('.farm-land').evaluateAll(els=>els.map(e=>e.dataset.slot!=null?`.farm-land[data-slot="${e.dataset.slot}"]`:'.farm-land--locked'))) assert.ok(await plotSpot(page,selector),`${row.viewport}: ${selector} can be tapped`)
-      if (lang==='zh') await page.screenshot({path:path.join(out,`fit-${width}x${height}-${plots}.png`)})
+      if (extra.includes('guide')) { await menu(page).waitFor(); await closeMenu(page); assert.equal(await page.locator('.farm-tutorial').count(),1) }
+      if (extra.includes('banner')) await page.locator('.ann-banner').waitFor()
+      if (extra==='bar') await page.locator('.farm-scene').evaluate(el=>{const d=document.createElement('div');d.style.cssText='position:sticky;bottom:0;height:60px';el.after(d)})
+      await page.waitForTimeout(150)
+      const m=await page.evaluate(()=>{const b=s=>document.querySelector(s).getBoundingClientRect(),lands=[...document.querySelectorAll('.farm-land')].map(e=>e.getBoundingClientRect()),sc=b('.farm-scene'),w=lands[0].width,h=lands[0].height;return {scrollY,firstRowY:Math.round(lands[0].top),fieldBottom:Math.round(Math.max(...lands.map(r=>r.top+r.height*1.27))),sceneTop:Math.round(sc.top),sceneHeight:Math.round(sc.height),sceneBottom:Math.round(sc.bottom),pageHeight:document.documentElement.scrollHeight,tile:w.toFixed(0)+'x'+h.toFixed(0),inscribed:+(w*h/(w+h)).toFixed(1),overflowX:document.documentElement.scrollWidth>innerWidth}})
+      const row={lang,viewport:`${width}x${height}`,plots,extra,...m}; rows.push(row); console.log(JSON.stringify(row))
+      const name=`${row.viewport}, ${plots} plots ${extra}`
+      assert.equal(m.scrollY,0); assert.equal(m.overflowX,false)
+      // Only a short window with both the guide and a banner may scroll: the scene stops shrinking at 300px.
+      if (width<1024) assert.ok(m.sceneBottom<=height,`${name}: the whole scene shows without scrolling (${m.sceneBottom})`)
+      else if (!(height<800&&extra==='guide+banner')) assert.ok(m.pageHeight<=height,`${name}: the page does not scroll (${m.pageHeight})`)
+      assert.ok(m.sceneHeight>=300,`${name}: the scene stays usable`)
+      assert.ok(await page.evaluate(()=>{const s=document.querySelector('.farm-scene').getBoundingClientRect(),b=document.querySelector('.farm-backdrop').getBoundingClientRect();return s.width*600/b.width<=1400}),`${name}: the landscape reaches both sides of the frame`)
+      if (width===390) assert.ok(m.inscribed>=44,`${name}: a 44px square fits in a tile (${m.inscribed})`)
+      for (const selector of await page.locator('.farm-land').evaluateAll(els=>els.map(e=>e.dataset.slot!=null?`.farm-land[data-slot="${e.dataset.slot}"]`:'.farm-land--locked'))) assert.ok(await plotSpot(page,selector),`${name}: ${selector} can be tapped`)
+      if (lang==='zh') await page.screenshot({path:path.join(out,`fit-${width}x${height}-${extra||plots}.png`)})
+      if (extra==='guide+banner') { await page.locator('.ann-banner button').last().click(); await page.locator('.ann-banner').waitFor({state:'detached'}); await page.waitForTimeout(150); assert.ok((await page.locator('.farm-scene').boundingBox()).height>=m.sceneHeight&&await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight),`${name}: closing the banner gives its room back`) }
     } finally { await context.close() }
   }
   await fs.writeFile(path.join(out,'fit-report.json'),JSON.stringify(rows,null,2)+'\n')
-  console.log('PASS fit')
+  console.log('PASS fit',rows.length)
+}
+// Keyboard focus: both tones of the ring are drawn, undimmed, at every phase and theme; and a scene out of view stands still.
+async function focusCase() {
+  for (const theme of ['light','dark']) for (const [phase,at] of [['day','2026-12-20T18:00:00Z'],['dusk','2026-12-20T23:30:00Z'],['night','2026-12-21T03:00:00Z']]) {
+    const context=await browser.newContext({viewport:{width:1440,height:900}})
+    try {
+      await setup(context,'zh'); const page=await context.newPage(); await quietInit(page,'zh')
+      await page.addInitScript(theme=>{localStorage.setItem('theme',theme);localStorage.setItem('farm.stolenSeen.v1:hidden_owner','9')},theme)
+      await page.clock.setFixedTime(new Date(at)); await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
+      await page.locator(`.farm-scene--${phase}`).waitFor()
+      await page.locator('[data-farm-tab="log"]').focus(); await page.keyboard.press('Tab')
+      assert.equal(await page.evaluate(()=>document.activeElement.closest('.farm-land')?.dataset.slot),'0','Tab reaches the first plot')
+      const ring=await page.evaluate(()=>{const el=document.activeElement.querySelector('.farm-ring');let filtered=false;for(let n=el;n;n=n.parentElement)if(getComputedStyle(n).filter!=='none')filtered=true;return {opacity:getComputedStyle(el).opacity,filtered,strokes:[...el.querySelectorAll('path')].map(p=>p.getAttribute('stroke'))}})
+      assert.deepEqual(ring,{opacity:'1',filtered:false,strokes:['#fff3c4','#173a29']},`${theme} ${phase}: focus ring`)
+      await page.screenshot({path:path.join(out,`focus-1440-${theme}-${phase}.png`)})
+      if (theme==='light'&&phase==='day') {
+        assert.ok((await farmMotion(page)).running.length>0)
+        await page.evaluate(()=>{const d=document.createElement('div');d.style.height='3000px';document.querySelector('.farm-page').after(d);scrollTo(0,2500)}); await page.waitForTimeout(300)
+        assert.deepEqual((await farmMotion(page)).running,[],'a scene out of view is paused')
+        await page.evaluate(()=>scrollTo(0,0)); await page.waitForTimeout(300)
+        assert.ok((await farmMotion(page)).running.length>0,'and moves again in view')
+      }
+    } finally { await context.close() }
+  }
+  console.log('PASS focus')
 }
 // Narrow phones, the coins-short path and the last-twelve-hours wilt.
 async function narrowCases() {
@@ -801,6 +842,6 @@ async function closedBetaGate() {
 }
 // FARM_ONLY=zh-390-dark runs one combination while iterating; the gate is the full matrix.
 const only=process.env.FARM_ONLY
-try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='phases')await phases(); if(!only||only==='fit')await fitCase(); if(!only||only==='still')await stillCase(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await closedBetaGate()} }
+try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='phases')await phases(); if(!only||only==='fit')await fitCase(); if(!only||only==='focus')await focusCase(); if(!only||only==='still')await stillCase(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await closedBetaGate()} }
 finally { await browser.close();await server.stop();await fs.writeFile(path.join(out,'report.json'),JSON.stringify(reports,null,2)+'\n');await fs.writeFile(path.join(out,'layout-report.json'),JSON.stringify(layoutReports,null,2)+'\n');await fs.writeFile(path.join(out,'menu-report.json'),JSON.stringify(menuReports,null,2)+'\n');await fs.writeFile(path.join(out,'tutorial-report.json'),JSON.stringify(tutorialReports,null,2)+'\n') }
 console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; 1 motion-on case, 2 narrow-phone menu cases, skip/reload and uproot guide cases, 2 price retry/poll cases and 4 closed-beta gates passed; screenshots: ${path.relative(process.cwd(),out)}`)

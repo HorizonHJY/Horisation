@@ -41,16 +41,19 @@ function Soil({ waste = false, planted = false }) {
     {!waste && <path d="M1 31.6 L60 61.2" fill="none" stroke={c.rim} strokeWidth="1" opacity=".55" />}
     {planted && <><ellipse cx="68" cy="37" rx="24" ry="8" fill="#24160b" opacity=".32" /><ellipse cx="60" cy="35.5" rx="18" ry="7" fill="#6b4529" /><ellipse cx="59" cy="34.3" rx="16.5" ry="5.6" fill="#94663f" /><path d="M44 33.5 Q52 28.5 62 29" fill="none" stroke="#d3a878" strokeWidth="1.3" strokeLinecap="round" /></>}
     <g className="farm-soil-grass" fill="none" strokeWidth="1.5" strokeLinecap="round">{EDGE.map(([x, y], n) => <path key={x} transform={`translate(${x} ${y}) scale(${n % 3 === 1 ? 1.25 : .9})`} d={BLADE} />)}</g>
-    <path className="farm-soil-ring" d="M60 2.5 L115 30 L60 57.5 L5 30Z" fill="none" strokeWidth="3.5" strokeLinejoin="round" />
   </svg>
 }
+// Hover, focus and guide ring: light outside, dark inside, so one of the two stands out on any ground. Its own drawing, because the soil is dimmed at night and the ring must not be.
+const Ring = () => <svg className="farm-ring" viewBox="0 0 120 76" preserveAspectRatio="none" aria-hidden="true" focusable="false" fill="none" strokeLinejoin="round">
+  <path d="M60 2.5 L115 30 L60 57.5 L5 30Z" stroke="#fff3c4" strokeWidth="4" /><path d="M60 6 L108 30 L60 54 L12 30Z" stroke="#173a29" strokeWidth="3" />
+</svg>
 // Soil pushed up in front of the stem, so a crop grows out of the ground instead of resting on it.
 const Lip = () => <svg className="farm-lip" viewBox="0 0 120 76" preserveAspectRatio="none" aria-hidden="true" focusable="false">
   <path d="M43 35 Q46 45 60 44.5 Q75 44 77 35 Q69 40 60 40 Q50 40 43 35Z" fill="#94663f" /><path d="M46 37.5 Q52 42 61 41.8" fill="none" stroke="#d3a878" strokeWidth="1.2" strokeLinecap="round" opacity=".9" /><g fill="#6b4529"><circle cx="54" cy="43" r="1.1" /><circle cx="67" cy="42" r="1.3" /></g>
 </svg>
 const STAR = 'M0 -7 Q1.2 -1.2 7 0 Q1.2 1.2 0 7 Q-1.2 1.2 -7 0 Q-1.2 -1.2 0 -7Z'
 const Glints = () => <svg className="farm-glints" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-  {[[28, 44, 1], [93, 30, .8], [88, 72, .6]].map(([x, y, k], n) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`}><path d={STAR} fill="#fff6c9" stroke="#f0b93a" strokeWidth="1" style={{ '--n': n }} /></g>)}
+  {[[28, 44, .9], [93, 32, .7]].map(([x, y, k], n) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`}><path d={STAR} fill="#fff6c9" stroke="#f0b93a" strokeWidth="1" style={{ '--n': n }} /></g>)}
 </svg>
 
 // The owner's plot: soil and a crop, no visible text. Details live in the hover
@@ -83,6 +86,7 @@ export default function LandPlot({ plot, now, busy, pending, active, highlight, 
       aria-disabled={busy || undefined} aria-busy={pending || undefined} onClick={() => { if (!busy) onOpen(plot.slot) }}>
       <span className="farm-hit" />
       <Soil planted={!!plot.crop} />
+      <Ring />
       <CropArt crop={plot.crop} stage={stage} ground={false} size={120} wilt={isWilting(plot, now)} mature={info?.mature} />
       {plot.crop && <Lip />}
       {state === 'ripe' && <Glints />}
@@ -105,6 +109,7 @@ export function WastePlot({ slot, busy, onOpen, pos }) {
     <button type="button" className="farm-plot-tap" aria-label={t('farm.locked.label', { n: slot + 1 })} aria-disabled={busy || undefined} onClick={() => { if (!busy) onOpen(slot) }}>
       <span className="farm-hit" />
       <Soil waste />
+      <Ring />
       <svg className="farm-crop farm-weeds" viewBox="0 0 120 120" width="120" height="120" aria-hidden="true" focusable="false" stroke="#4f7a3f">
         {[[30, 100, .8], [84, 104, .7], [74, 92, .8], [96, 98, .7], [44, 90, .6]].map(([x, y, k]) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`} fill="none" strokeWidth="3" strokeLinecap="round">
           <path d="M0 0 Q-6 -10 -11 -14" /><path d="M0 0 L0 -18" /><path d="M0 0 Q6 -10 11 -13" /></g>)}

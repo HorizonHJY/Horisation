@@ -256,7 +256,7 @@ export default function Farm() {
   const openMenu = slot => { setNotice(''); setMenuError(null); setMenuSlot(slot) }
   const menuPlot = tab === 'my' && menuSlot != null ? me?.plots?.find(plot => plot.slot === menuSlot) : null
   const celebrationText = celebration?.text || ''
-  return <div className="farm-page farm-ui" data-paused={paused || undefined}>
+  return <div className={`farm-page farm-ui${tab === 'my' ? ' farm-page--my' : ''}`} data-paused={paused || undefined}>
     <header className="farm-header"><h1>{t('nav.farm')}</h1>
       {me && <div className="farm-wallet"><WalletCoins coins={me.coins} effect={effect} label={n => t('farm.coins', { n })} /><span>{t('farm.level', { n: me.level })}</span><span key={me.warehouse_count} className={effect?.action === 'harvest' ? 'farm-bump' : undefined}>{t('farm.capacity', { n: me.warehouse_count, cap: me.warehouse_cap })}</span>
         <button type="button" className="farm-sound" aria-pressed={soundOn} aria-label={t(soundOn ? 'farm.sound.on' : 'farm.sound.off')} title={t(soundOn ? 'farm.sound.on' : 'farm.sound.off')} onClick={toggleSound}>{soundOn ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}</button></div>}

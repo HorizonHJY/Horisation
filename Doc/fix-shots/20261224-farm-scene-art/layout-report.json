@@ -636,9 +636,9 @@
       },
       {
         "text": "Sell all",
-        "ratio": 9.15,
+        "ratio": 11.03,
         "color": "rgb(255, 255, 255)",
-        "background": "rgb(48, 78, 66)"
+        "background": "rgb(39, 65, 58)"
       }
     ],
     "lowContrast": [],
