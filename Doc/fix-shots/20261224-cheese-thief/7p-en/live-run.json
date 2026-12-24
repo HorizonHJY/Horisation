@@ -1,0 +1,63 @@
+{
+  "players": 7,
+  "lang": "en",
+  "phases": [
+    "prep",
+    "role",
+    "night1",
+    "night2",
+    "night3",
+    "night4",
+    "night5",
+    "night6",
+    "pick",
+    "recheck",
+    "discuss",
+    "vote",
+    "result"
+  ],
+  "night": [
+    {
+      "hour": 1,
+      "awake": 0,
+      "peek": false
+    },
+    {
+      "hour": 2,
+      "awake": 1,
+      "peek": true
+    },
+    {
+      "hour": 3,
+      "awake": 1,
+      "peek": true
+    },
+    {
+      "hour": 4,
+      "awake": 2,
+      "peek": false
+    },
+    {
+      "hour": 5,
+      "awake": 2,
+      "peek": false
+    },
+    {
+      "hour": 6,
+      "awake": 1,
+      "peek": true
+    }
+  ],
+  "pair": {
+    "hour": 2,
+    "tiles": 6,
+    "changedPixelShare": 0.0342,
+    "brightness": [
+      92,
+      93
+    ]
+  },
+  "winner": "sleepy",
+  "accomplices": 2,
+  "accomplice_how": "chosen"
+}

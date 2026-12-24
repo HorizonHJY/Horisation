@@ -41,6 +41,7 @@ import Pet from './pages/Pet'
 import Farm from './pages/Farm'
 import TruthOrDare from './pages/TruthOrDare'
 import Undercover from './pages/Undercover'
+import CheeseThief from './pages/CheeseThief'
 
 const WeatherPreview = import.meta.env.DEV ? React.lazy(() => import('./pages/dev/WeatherPreview')) : null
 const FarmPreview = import.meta.env.DEV ? React.lazy(() => import('./pages/dev/FarmPreview')) : null
@@ -560,6 +561,7 @@ export default function App() {
             <Route path="/fun/gomoku-online" element={<PrivateRoute><FeatureRoute feature="onlineGomoku"><OnlineGomoku /></FeatureRoute></PrivateRoute>} />
             <Route path="/fun/truth-or-dare" element={<PrivateRoute><TruthOrDare /></PrivateRoute>} />
             <Route path="/fun/undercover" element={<PrivateRoute><Undercover /></PrivateRoute>} />
+            <Route path="/fun/cheese-thief" element={<PrivateRoute><CheeseThief /></PrivateRoute>} />
             <Route path="/friends"           element={<PrivateRoute><Friends /></PrivateRoute>} />
             <Route path="/groups"            element={<PrivateRoute><Groups /></PrivateRoute>} />
             <Route path="/places"            element={<PrivateRoute><Places /></PrivateRoute>} />

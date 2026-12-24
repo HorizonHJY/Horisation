@@ -29,6 +29,7 @@ import {
   Cat,
   Sprout,
   VenetianMask,
+  Rat,
 } from 'lucide-react'
 
 /* `guest` says whether a signed-out visitor can open this page. The sidebar
@@ -76,6 +77,7 @@ export const NAV_SECTIONS = [
       { to: '/fun/gomoku-online',  icon: Globe,  label: 'nav.gomoku', feature: 'onlineGomoku' },
       { to: '/fun/truth-or-dare',  icon: Sparkles, label: 'nav.truthOrDare' },
       { to: '/fun/undercover',     icon: VenetianMask, label: 'nav.undercover' },
+      { to: '/fun/cheese-thief',   icon: Rat, label: 'nav.cheeseThief' },
     ],
   },
   {
