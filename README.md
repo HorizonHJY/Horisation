@@ -17,7 +17,7 @@ A private web platform for close friends — tools, community, and games in one 
 | **Friends** | Chats-first messages page (two panes on desktop): every conversation incl. non-friends, friend requests, and separately-approved contact sharing |
 | **Groups** | Group chat, independent of the friend graph |
 | **Tarot** | 78-card Rider–Waite–Smith deck: shuffle, choose your own three, past / present / future, tap a card to look closer. Shuffle happens server-side. Optional AI reading of the three together (DeepSeek, quota per person per day) with a 1–5 fit rating |
-| **[Farm](Doc/farm.md)** | Horizon-only closed beta: a day/night farm scene, tap-to-grow crops, first-harvest guide, big shop/warehouse cards, friend visits and a daily price board |
+| **[Farm](Doc/farm.md)** | Horizon-only closed beta: a day/dusk/night farm scene, crops that grow in visible stages, a ring menu on each plot (plant, fertilize, dig up, harvest), first-harvest guide, big shop/warehouse cards, friend visits and a daily price board |
 | **Online Gomoku** | Real-time multiplayer Five in a Row over Socket.IO |
 | **Memo** | Personal memo & task tracker with priorities and tags |
 | **Travel Planner** | Multi-day itineraries with a shareable plan id |

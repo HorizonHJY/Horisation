@@ -634,6 +634,33 @@ def harvest(owner, slot):
         return {**_me_snapshot(s, owner, level, day), 'gained': gained, 'crop': slug}
 
 
+def uproot(owner, slot, crop_seq):
+    """Clear a growing crop. Nothing is refunded and no ledger row is written."""
+    _validate_slot(slot)
+    if type(crop_seq) is not int:
+        raise FarmError('PLOT_CHANGED', 'This plot has changed. Your farm has been refreshed.', 409)
+    day, level = today_key(), _level(owner)
+    with _write_session() as s:
+        _prepare(s, owner, level, day)
+        now = _utcnow()
+        row = _get_plot(s, owner, slot, now)
+        if not row.crop:
+            raise FarmError('PLOT_EMPTY', 'There is no crop on this plot.')
+        if row.crop_seq != crop_seq:
+            raise FarmError('PLOT_CHANGED', 'This plot has changed. Your farm has been refreshed.', 409)
+        if plot_state(row, now) != 'growing':
+            raise FarmError('ALREADY_RIPE', 'This crop is already ripe.')
+        slug = row.crop
+        ready_column = FarmPlot.next_fruit_at if slug == 'durian' else FarmPlot.ready_at
+        # crop_seq is kept: the first-harvest guide and stale clients rely on it.
+        changed = s.execute(update(FarmPlot).where(
+            FarmPlot.owner == owner, FarmPlot.slot == slot, FarmPlot.crop_seq == crop_seq,
+            FarmPlot.crop == slug, ready_column > now).values(**_clear_values(now)))
+        if changed.rowcount != 1:
+            raise FarmError('PLOT_CHANGED', 'This plot has changed. Your farm has been refreshed.', 409)
+        return {**_me_snapshot(s, owner, level, day), 'uprooted': {'slot': slot, 'crop': slug}}
+
+
 def use_fertilizer(owner, slot):
     _validate_slot(slot)
     day, level = today_key(), _level(owner)

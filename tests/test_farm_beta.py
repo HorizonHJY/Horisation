@@ -11,7 +11,7 @@ def test_default_closed_beta_on_every_route(client, social, monkeypatch, role):
     monkeypatch.setattr(auth_controller.user_manager, 'validate_session',
                         lambda token: {'username': 'a', 'role': role} if token else None)
     rules = [r for r in client.application.url_map.iter_rules() if r.endpoint.startswith('farm.')]
-    assert len(rules) == 13
+    assert len(rules) == 14
     for rule in rules:
         method = next(iter(rule.methods - {'HEAD', 'OPTIONS'}))
         path = rule.rule.replace('<username>', 'b')

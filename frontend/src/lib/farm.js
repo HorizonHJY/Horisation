@@ -22,9 +22,7 @@ export function canSteal(plot, me) {
     me.steals_today < me.steal_cap && me.warehouse_count < me.warehouse_cap
 }
 
-export const dayPhase = chicagoHour => chicagoHour >= 6 && chicagoHour < 18 ? 'day' : 'night'
 const chicagoClock = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' })
-export const chicagoDayPhase = now => dayPhase(Number(chicagoClock.format(new Date(now))))
 
 // Only persisted server state advances the guide; a local zero is not ripe.
 export function tutorialStep({ plots = [], warehouse }) {
@@ -34,4 +32,130 @@ export function tutorialStep({ plots = [], warehouse }) {
   if (plots.every(plot => plot.crop_seq === 0)) return 'plant'
   if (!warehouse) return null
   return warehouse.items.some(item => item.crop === 'carrot' && item.quantity > 0) ? 'sell' : 'complete'
+}
+
+// Chicago hour → sky. Dusk is a presentation phase only; no rule depends on it.
+export const skyPhase = chicagoHour => chicagoHour >= 6 && chicagoHour < 17 ? 'day' : chicagoHour >= 17 && chicagoHour < 19 ? 'dusk' : 'night'
+export const chicagoSkyPhase = now => skyPhase(Number(chicagoClock.format(new Date(now))))
+
+// Mirrors farm_config.MAX_PLOTS; only used to draw the not-yet-bought ground.
+export const MAX_PLOTS = 12
+export const WILT_SECONDS = 12 * 3600
+
+// Growth stages as configuration: `at` is the share of the growth time at which
+// the stage begins. A crop with four or five stages only needs another entry
+// here (and its art); the last entry is always the server-confirmed ripe stage.
+const THREE_STAGES = [{ key: 'sprout', at: 0 }, { key: 'growing', at: 0.3 }, { key: 'ripe', at: 1 }]
+export const GROWTH_STAGES = { default: THREE_STAGES }
+export const stagesFor = crop => GROWTH_STAGES[crop] || GROWTH_STAGES.default
+
+const ms = timestamp => parseTs(timestamp)?.getTime()
+
+/** Where a planted crop is in its growth. Ripe is only ever the server's word:
+ *  a local clock that has run out stays on the last growing stage (`checking`). */
+export function growthInfo(plot, now = Date.now()) {
+  if (!plot?.crop) return null
+  const stages = stagesFor(plot.crop)
+  const last = stages.length - 1
+  if (plot.state === 'ripe') return { stage: 'ripe', index: last, next: null, secondsToNext: 0, secondsToRipe: 0, progress: 1, checking: false, mature: false }
+  const readyAt = plot.durian?.next_fruit_at || plot.ready_at
+  const secondsToRipe = secondsLeft(readyAt, now)
+  // A durian that has fruited before stays a grown tree between harvests.
+  const mature = (plot.durian?.fruits_taken || 0) > 0
+  const planted = ms(plot.planted_at), ready = ms(readyAt)
+  const total = Number.isFinite(planted) && Number.isFinite(ready) ? ready - planted : 0
+  const progress = mature ? 1 : total > 0 ? Math.min(1, Math.max(0, (Number(now) - planted) / total)) : secondsToRipe === 0 ? 1 : 0
+  let index = 0
+  for (let i = 1; i < last; i++) if (mature || progress >= stages[i].at) index = i
+  const next = stages[index + 1]
+  const secondsToNext = index + 1 === last || !(total > 0) ? secondsToRipe
+    : Math.max(0, Math.ceil((planted + next.at * total - Number(now)) / 1000))
+  return { stage: stages[index].key, index, next: next.key, secondsToNext, secondsToRipe, progress, checking: secondsToRipe === 0, mature }
+}
+
+/** The art stage CropArt should draw for a plot. */
+export function artStage(plot, now = Date.now()) {
+  if (!plot?.crop) return plot?.state === 'withered_cleared' ? 'withered' : 'seed'
+  return growthInfo(plot, now).stage
+}
+
+export const isWilting = (plot, now = Date.now()) => {
+  const left = plot?.state === 'ripe' && plot.wither_at ? secondsLeft(plot.wither_at, now) : 0
+  return left > 0 && left <= WILT_SECONDS
+}
+
+/** Detail lines for the hover bubble and the menu, as i18n keys + params so the
+ *  two surfaces cannot drift apart. Times are seconds; the caller formats them. */
+export function plotDetails(plot, now = Date.now()) {
+  const state = plotState(plot, now)
+  if (!plot.crop) return [{ key: state === 'withered_cleared' ? 'farm.state.withered_cleared' : 'farm.detail.tapEmpty' }]
+  if (state === 'checking') return [{ key: 'farm.menu.checking' }]
+  if (state === 'ripe') {
+    const lines = [{ key: 'farm.yield', params: { n: plot.yield_left } }]
+    const left = plot.wither_at ? secondsLeft(plot.wither_at, now) : 0
+    if (left > 0) lines.push({ key: isWilting(plot, now) ? 'farm.detail.wilting' : 'farm.detail.witherIn', seconds: left })
+    return lines
+  }
+  const info = growthInfo(plot, now)
+  const lines = []
+  if (info.next !== 'ripe') lines.push({ key: 'farm.detail.toNext', seconds: info.secondsToNext, stage: info.next })
+  lines.push({ key: 'farm.detail.toRipe', seconds: info.secondsToRipe })
+  return lines
+}
+
+/** What the plot menu offers, per plot state. Nothing here authorizes a write:
+ *  the server checks every one of these again. */
+export function menuModel({ plot, me, crops = [], now = Date.now(), busy = false }) {
+  const state = plotState(plot, now)
+  const empty = !plot.crop
+  const off = reason => ({ disabled: true, reason })
+  const seeds = empty ? crops.filter(c => c.seed != null && me.unlocked.includes(c.slug)).map(c => {
+    const free = (me.free_seeds?.[c.slug] || 0) > 0 || c.seed === 0
+    const price = free ? 0 : c.seed
+    const seed = { slug: c.slug, price, free, hours: c.hours, disabled: false, reason: null }
+    if (c.planted_now >= c.limit) Object.assign(seed, off('limit'), { limit: c.limit })
+    else if (me.coins < price) Object.assign(seed, off('coins'), { short: price - me.coins })
+    if (busy) seed.disabled = true
+    return seed
+  }) : []
+  const growing = state === 'growing'
+  const count = me.items?.fertilizer || 0
+  const fertilizer = growing ? { count, ...(plot.fertilizer_used ? off('used') : count < 1 ? off('none') : { disabled: busy, reason: null }) } : null
+  return {
+    state, seeds, fertilizer,
+    shovel: growing ? { disabled: busy, reason: null } : off(state === 'ripe' ? 'ripe' : state === 'checking' ? 'checking' : 'empty'),
+    hand: state === 'ripe' ? { disabled: busy, reason: null } : off(state === 'checking' ? 'checking' : empty ? 'empty' : 'growing'),
+    close: { disabled: false },
+  }
+}
+
+/** Newly reported thefts since `seenId`, one entry per plot for the bubbles. */
+export function stolenBubbles(events = [], seenId = 0, self = '') {
+  const fresh = events.filter(e => e.kind === 'steal' && e.id > seenId && e.actor !== self && Number.isInteger(e.slot))
+  const bySlot = new Map()
+  for (const event of [...fresh].sort((a, b) => a.id - b.id)) {
+    const entry = bySlot.get(event.slot) || { slot: event.slot, amount: 0, actors: new Set(), name: '' }
+    entry.amount += event.amount || 0
+    entry.actors.add(event.actor)
+    entry.name = event.actor_display?.trim() || ''
+    bySlot.set(event.slot, entry)
+  }
+  return {
+    maxId: events.reduce((max, e) => Math.max(max, e.id || 0), seenId),
+    bubbles: [...bySlot.values()].map(({ actors, ...rest }) => ({ ...rest, count: actors.size })),
+  }
+}
+
+/** One plotDetails line as text; `t` is the i18n function. */
+export const detailText = (line, t) => t(line.key, {
+  ...line.params,
+  ...(line.seconds != null ? { time: fmtCountdown(line.seconds) } : {}),
+  ...(line.stage ? { stage: t(`farm.stage.${line.stage}`) } : {}),
+})
+
+/** "Plot 3 · Carrot · Growing" — the whole plot in one accessible name. */
+export function plotLabel(plot, now, t) {
+  const state = plotState(plot, now)
+  const status = plot.crop && state === 'growing' ? t(`farm.stage.${growthInfo(plot, now).stage}`) : t(`farm.state.${state}`)
+  return [t('farm.plot', { n: plot.slot + 1 }), plot.crop && t(`farm.crop.${plot.crop}`), status].filter(Boolean).join(' · ')
 }

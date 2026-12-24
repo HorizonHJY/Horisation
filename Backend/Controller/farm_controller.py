@@ -152,6 +152,14 @@ def plant(owner, data):
     return jsonify(ok=True, **farm_db.plant(owner, data.get('slot'), data.get('crop')))
 
 
+@farm_bp.route('/uproot', methods=['POST'])
+@login_required
+@_horizon_only
+@_farm_write
+def uproot(owner, data):
+    return jsonify(ok=True, **farm_db.uproot(owner, data.get('slot'), data.get('crop_seq')))
+
+
 @farm_bp.route('/harvest', methods=['POST'])
 @login_required
 @_horizon_only
