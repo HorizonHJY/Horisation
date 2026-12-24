@@ -360,3 +360,25 @@ Groups (arrow keys keep the bottom) and the Profile avatar (square, ring
 overlay, the upload body is the cropped `.jpg`). `BOOTSTRAP_CSS=/path/to/
 bootstrap.min.css` serves a local copy when the CDN is unreachable; without
 Bootstrap the dialogs are not positioned and the check is meaningless.
+
+# Bill member friend picker check
+
+```sh
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs \
+CHROME_PATH=/absolute/path/to/chromium \
+node tests/bill-friend-picker-check.mjs
+```
+
+Mocked API and session, en/zh × 390/1440 on `/bill-split`. The Members tab's
+friend picker lists friends by display name only (a username anywhere in the
+panel fails the check), a blank display name reads as `common.member`, an
+account already on the bill is not offered, Add stays disabled until one
+friend is selected and then posts `{username}` in the body, and the loading /
+empty / error / failed-add states all show their own dictionary text rather
+than the server's. The hand-typed name input is exercised in the same pass so
+the old path cannot be lost. Screenshots of the open and selected picker land
+in `Doc/fix-shots/20261223-bill-friends/`.
+
+Use the full Chromium (`chrome-mac-arm64`), not the headless shell: the shell
+build crashes this page on a second navigation, which is a browser-build
+problem and not a page error.

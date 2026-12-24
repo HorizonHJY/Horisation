@@ -130,6 +130,18 @@ def respond_request(req_id):
 @friends_bp.route('/list', methods=['GET'])
 @login_required
 def get_friends():
+    """The caller's friends, for every list and picker that offers them.
+
+    `display_name` goes through `_enrich_user`, which inherits the legacy user
+    serializer's behaviour of substituting the username for a blank display
+    name. Several screens (Friends, Profile) render it with no fallback of
+    their own and would show an empty row if that changed, so it is left as
+    is. `display_name_raw` is the name exactly as stored — `''` when the
+    account never set one — for callers that must not render a login as a
+    label: the bill friend picker feeds the chosen person straight into a
+    ledger every member of that bill reads, so it uses the raw field and
+    falls back to the neutral "Member" itself.
+    """
     me      = request.current_user['username']
     friends = market_db.get_friends(me)
     users   = user_manager._load_users()
@@ -137,7 +149,9 @@ def get_friends():
     for username in friends:
         _, u = user_manager._find_user(users, username)
         if u:
-            result.append({**_enrich_user(u), 'contact_access': market_db.has_contact_access(me, username)})
+            result.append({**_enrich_user(u),
+                           'display_name_raw': market_db.db_display_name(username),
+                           'contact_access': market_db.has_contact_access(me, username)})
     return jsonify({'ok': True, 'friends': result})
 
 
