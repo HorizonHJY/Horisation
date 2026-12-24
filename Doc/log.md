@@ -387,7 +387,8 @@
   - `npm test` 297 项通过（新增 4 项）；`npm run build` 通过。
   - 后端 `tests/test_board_anonymous.py`、`tests/test_feedback_badges.py` 共 32 项通过（新增 1 项，测每页 6 条和翻页不重复）。
   - 截图见 `Doc/fix-shots/20261224-board-two-columns/`。
-- **没验证到的**：后端全量测试在本机跑不了（缺 `lunar_python`、`boto3`、`flask_socketio`），只跑了留言板相关的两个文件。没有在 iPhone 真机上看。`frontend/tests/desktop-polish-check.mjs` 在 MBTI 一步超时，未改动的 main 上同样超时，与本次无关。
+- **没验证到的**：没有在 iPhone 真机上看，横屏是浏览器模拟的。没有用读屏软件实测。浏览器检查用的是模拟接口。
+  - 合并最新 main 后重跑：后端全量 1594 项通过；`npm test` 298 项通过；`npm run build` 通过；两个留言板浏览器检查全过。
 - **评审后的修改**：手机横屏原来会变成两列，改成一列（见上）；「每页条数」的浏览器检查原来用 14 条，按 5 或 6 分都是 3 页，测不出问题，改成 11 条；侧边栏展开的截图原来拍在动画中途，已重拍；计划里「谁先上线都不会算错」改成了实际情况（旧页面没刷新时，共 6 条会多出一个空的第 2 页）。
 - **评审**：实现是 Fable 5.2；评审是另一个会话的 Opus，结论 SHIP，无 P1，5 条 P2 已改（见 `Doc/fix-shots/20261224-board-two-columns/review.md`）。未合并、未上线。没有动 `release.json`。
 
