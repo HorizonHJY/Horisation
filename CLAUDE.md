@@ -195,8 +195,16 @@ bash ~/deploy.sh       # calls scripts/deploy.sh in the project
 | GET | /api/bill/bills/:id | Includes members_view with account and guest rows. |
 | POST | /api/bill/bills/:id/participants | Add a guest by name. |
 | POST | /api/bill/bills/:id/participants/friend | Add a friend by username and grant access. |
-| PATCH | /api/bill/bills/:id/participants/:name | Rename a guest and update expense references. |
-| DELETE | /api/bill/bills/:id/participants/:name | Remove an unused participant and revoke linked account access. The owner is protected. |
+| PATCH | /api/bill/bills/:id/participants/:name | Rename a guest and update expense references. Creator only; an account row answers `ACCOUNT_NAME_READONLY` 409. |
+| DELETE | /api/bill/bills/:id/participants/:name | Remove an unused **guest** by ledger name. A name that belongs to an account answers `ACCOUNT_DELETE_BY_USERNAME` 409 — a share-link account and a guest can render as the same label, so a name cannot say which row was meant. |
+| DELETE | /api/bill/bills/:id/members/:username | Remove an account row by username: its linked participant row, its settlement rows and its ledger access. The owner is protected (`MEMBER_IS_OWNER` 403). |
+
+Member mutations (the PATCH and both DELETEs) are the creator's, or the
+account's own row — which is how a person leaves a bill. Anybody else gets
+`NOT_BILL_OWNER` 403 and nothing changes. The answer order is fixed and pinned
+by tests: bill 404 → closed 409 → permission 403 → row checks (owner 403,
+in-use 409, account-vs-guest 409, already-gone 200). Reading a bill still takes
+only its six-character id; changing who is on it does not.
 
 ### Weather
 

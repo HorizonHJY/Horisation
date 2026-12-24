@@ -627,17 +627,108 @@ def rename_participant(bill_id, old_name, new_name):
     return 'ok'
 
 
-def remove_member(bill_id, label):
-    """Remove one row of the member table, by its rendered name.
+def participant_account(bill_id, name):
+    """The account a ledger name is linked to, or None when it is a guest.
 
-    A guest row is just a name: it goes away. An account row is a name *and*
-    ledger access, so both go — leaving the account able to open a ledger it
-    was removed from would make the table a lie. The creator is not removable:
-    the bill is theirs, and `bill_splits.created_by` has nowhere to go.
+    Only the stored column counts here. A label that merely *reads* like
+    somebody's profile name is not that person, so this never guesses.
+    """
+    with Session() as s:
+        bill = s.get(Bill, bill_id.upper())
+        if not bill:
+            return None
+        p = s.query(BillParticipant).filter_by(bill_id=bill.id, name=name).first()
+        return p.username if p else None
+
+
+def member_mutation_gate(bill_id, actor, target_username=None):
+    """Who may rename or remove a member row, answered in a fixed order.
+
+    A bill is shared by its six-character id, so *reading* it only takes the
+    id — but changing who is on it must not. The ledger belongs to its
+    creator: they are the only person who can rename a guest or remove
+    somebody else. The one other allowed case is an account acting on its own
+    row, which is how a person leaves a bill they were added to. Guests have
+    no account, so only the creator can touch them.
+
+    The order is part of the contract, because each answer leaks less than
+    the next: a bill that does not exist is a 404 before anything else is
+    considered, a closed ledger is a 409 for everyone including the creator,
+    and only then does the caller's identity decide. Row-level answers (owner,
+    in use, no such row) come after this gate, so a stranger cannot use them
+    to probe who is on a ledger.
+
+    Returns 'ok' | 'nobill' | 'closed' | 'forbidden'.
+    """
+    with Session() as s:
+        bill = s.get(Bill, bill_id.upper())
+        if not bill:
+            return 'nobill'
+        if bill.closed_at:
+            return 'closed'
+        created_by = bill.created_by
+    if actor == created_by:
+        return 'ok'
+    if target_username and actor == target_username:
+        return 'ok'
+    return 'forbidden'
+
+
+def remove_guest(bill_id, name):
+    """Remove a guest row: a name in this ledger and nothing else.
+
+    Accounts are refused rather than handled here, because a name is not a
+    safe key for them: a share-link account and a hand-typed guest can render
+    as the same string, and whichever one this route picked, it could be the
+    other person's row. `remove_account` takes a username, which is nobody
+    else's. The table decides what a row *is* — a legacy participant the
+    member list stands behind is shown as that account, so deleting it as a
+    guest would leave the account able to open a ledger it no longer appears
+    on.
 
     A name an expense still points at is refused rather than cascaded: the
     money would otherwise be split between fewer people than actually spent
     it. Remove or re-point the expenses first.
+
+    Returns 'ok' | 'nobill' | 'closed' | 'account' | 'nosuch' | 'inuse'.
+    """
+    with Session() as s:
+        bill = s.get(Bill, bill_id.upper())
+        if not bill:
+            return 'nobill'
+        if bill.closed_at:
+            return 'closed'
+    row = next((m for m in members_view(bill_id)
+                if m['participant_name'] == name), None)
+    if row is None:
+        return 'nosuch'
+    if row['kind'] != 'guest':
+        return 'account'
+    if participant_in_use(bill_id, name):
+        return 'inuse'
+    with Session() as s:
+        s.query(BillParticipant).filter_by(bill_id=bill_id.upper(), name=name).delete()
+        for r in s.query(BillSettlement).filter_by(bill_id=bill_id.upper()).all():
+            if r.from_name == name or r.to_name == name:
+                s.delete(r)
+        s.commit()
+    return 'ok'
+
+
+def remove_account(bill_id, username):
+    """Remove an account row: its ledger name *and* its access, by username.
+
+    Leaving the account able to open a ledger it was removed from would make
+    the table a lie, so both go. The ledger name that goes with it is the
+    participant row linked by column, never one that merely reads like the
+    profile name — that string may well be a different person who was typed
+    in by hand.
+
+    The creator is not removable: the bill is theirs, and
+    `bill_splits.created_by` has nowhere to go. A name an expense still
+    points at is refused, same as for a guest, and the refusal happens before
+    any write so a 409 cannot leave somebody named in a ledger they can no
+    longer open.
 
     Returns 'ok' | 'nobill' | 'closed' | 'owner' | 'nosuch' | 'inuse'.
     """
@@ -647,17 +738,15 @@ def remove_member(bill_id, label):
             return 'nobill'
         if bill.closed_at:
             return 'closed'
-        created_by = bill.created_by
-    members = members_view(bill_id)
-    row = next((m for m in members if m['participant_name'] == label), None)
-    if row is None:
-        row = next((m for m in members
-                    if m['participant_name'] is None and m['display_name'] == label), None)
-    if row is None:
+        if bill.created_by == username:
+            return 'owner'
+        joined = bool(s.query(BillMember)
+                      .filter_by(bill_id=bill.id, username=username).first())
+        linked = (s.query(BillParticipant)
+                  .filter_by(bill_id=bill.id, username=username).first())
+        name = linked.name if linked else None
+    if not joined and name is None:
         return 'nosuch'
-    if row['is_owner'] or row['username'] == created_by:
-        return 'owner'
-    name = row['participant_name']
     if name and participant_in_use(bill_id, name):
         return 'inuse'
     with Session() as s:
@@ -666,9 +755,8 @@ def remove_member(bill_id, label):
             for r in s.query(BillSettlement).filter_by(bill_id=bill_id.upper()).all():
                 if r.from_name == name or r.to_name == name:
                     s.delete(r)
-        if row['username']:
-            (s.query(BillMember)
-              .filter_by(bill_id=bill_id.upper(), username=row['username']).delete())
+        (s.query(BillMember)
+          .filter_by(bill_id=bill_id.upper(), username=username).delete())
         s.commit()
     return 'ok'
 

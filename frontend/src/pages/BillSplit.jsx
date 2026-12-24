@@ -9,6 +9,7 @@ import ExpensePie from '../components/ExpensePie'
 import SettlementList from '../components/SettlementList'
 import Modal from '../components/Modal'
 import { memberRows, isInUse } from '../lib/billMembers'
+import { useAuth } from '../App'
 import { useI18n } from '../i18n'
 
 /* A date-only string is noon UTC, not midnight, so the local calendar day is
@@ -196,6 +197,7 @@ function FriendPicker({ bill, onRefresh, showToast }) {
    instead, row by row. */
 function MembersPanel({ bill, onRefresh, showToast }) {
   const { t } = useI18n()
+  const { user } = useAuth()
   const [name, setName] = useState('')
   const [loading, setLoading] = useState(false)
   const rows = memberRows(bill)
@@ -231,18 +233,26 @@ function MembersPanel({ bill, onRefresh, showToast }) {
     }
     showToast(t(d.code === 'PARTICIPANT_NAME_TAKEN' ? 'bill.members.nameTaken'
       : d.code === 'ACCOUNT_NAME_READONLY' ? 'bill.members.accountReadonly'
+      : d.code === 'NOT_BILL_OWNER' ? 'bill.members.notOwner'
       : 'bill.members.renameFailed'), 'danger')
     return false
   }
 
+  /* An account row is removed by its username and a guest row by its ledger
+     name. The two are different keys on purpose: a share-link account and a
+     hand-typed guest can render as the same string, and a name alone cannot
+     say which of them this row is. */
   async function remove(row) {
     const question = row.kind === 'account'
-      ? t('bill.members.removeAccountConfirm', { name: row.display_name })
+      ? t(row.username === user?.username ? 'bill.members.leaveConfirm'
+                                          : 'bill.members.removeAccountConfirm',
+        { name: row.display_name })
       : t('bill.members.removeGuestConfirm', { name: row.display_name })
     if (!window.confirm(question)) return
-    const label = row.participant_name || row.display_name
-    const d = await api.delete(
-      `/api/bill/bills/${bill.id}/participants/${encodeURIComponent(label)}`)
+    const path = row.kind === 'account'
+      ? `/api/bill/bills/${bill.id}/members/${encodeURIComponent(row.username)}`
+      : `/api/bill/bills/${bill.id}/participants/${encodeURIComponent(row.participant_name)}`
+    const d = await api.delete(path)
     if (d.ok) {
       onRefresh()
       showToast(t('bill.members.removed', { name: row.display_name }))
@@ -250,6 +260,8 @@ function MembersPanel({ bill, onRefresh, showToast }) {
     }
     showToast(t(d.code === 'PARTICIPANT_IN_USE' ? 'bill.members.inUse'
       : d.code === 'MEMBER_IS_OWNER' ? 'bill.members.ownerLocked'
+      : d.code === 'ACCOUNT_DELETE_BY_USERNAME' ? 'bill.members.accountByUsername'
+      : d.code === 'NOT_BILL_OWNER' ? 'bill.members.notOwner'
       : 'bill.members.removeFailed', { name: row.display_name }), 'danger')
   }
 
@@ -276,6 +288,7 @@ function MembersPanel({ bill, onRefresh, showToast }) {
         </div>
       )}
       <BillMembersTable rows={rows} closed={closed}
+        viewer={user?.username} createdBy={bill.created_by}
         inUse={(participantName) => isInUse(bill, participantName)}
         onRename={rename} onDelete={remove} />
     </div>

@@ -85,7 +85,18 @@ def rename(c, bill_id, old, new):
 
 
 def drop(c, bill_id, name):
+    """The guest route: a ledger name, which is only a key for a guest."""
     return c.delete(f'/api/bill/bills/{bill_id}/participants/{name}')
+
+
+def drop_account(c, bill_id, username):
+    """The account route: a username, which is nobody else's."""
+    return c.delete(f'/api/bill/bills/{bill_id}/members/{username}')
+
+
+def as_user(c, token):
+    with c.session_transaction() as s:
+        s['session_token'] = token
 
 
 def view(bill_id):
@@ -356,25 +367,22 @@ def test_deleting_an_account_also_takes_its_access(client):
     add_friend(client, bill['id'], 'bob')
     assert members_of(bill['id']) == ['bob']
 
-    assert drop(client, bill['id'], 'Bob Smith').status_code == 200
+    assert drop_account(client, bill['id'], 'bob').status_code == 200
     assert members_of(bill['id']) == []
     assert bill_db.get_bill(bill['id'])['participants'] == []
     # And it is gone from bob's own list, not merely hidden on this screen.
-    with client.session_transaction() as s:
-        s['session_token'] = 'tok-b'
+    as_user(client, 'tok-b')
     assert client.get('/api/bill/my').get_json()['bills'] == []
 
 
 def test_deleting_an_account_that_only_joined_revokes_access(client):
     """No participant row to delete, but the access is the point."""
     bill = make_bill(client)
-    with client.session_transaction() as s:
-        s['session_token'] = 'tok-b'
+    as_user(client, 'tok-b')
     client.post(f"/api/bill/bills/{bill['id']}/join", json={})
-    with client.session_transaction() as s:
-        s['session_token'] = 'tok-a'
+    as_user(client, 'tok-a')
 
-    assert drop(client, bill['id'], 'Bob Smith').status_code == 200
+    assert drop_account(client, bill['id'], 'bob').status_code == 200
     assert members_of(bill['id']) == []
     assert [r['username'] for r in view(bill['id'])] == ['alice']
 
@@ -384,9 +392,21 @@ def test_the_creator_cannot_be_removed(client):
     bill = make_bill(client)
     add_guest(client, bill['id'], 'Alice Wang')   # the owner's own ledger row
 
-    r = drop(client, bill['id'], 'Alice Wang')
+    r = drop_account(client, bill['id'], 'alice')
     assert r.status_code == 403
     assert r.get_json()['code'] == 'MEMBER_IS_OWNER'
+    assert bill_db.get_bill(bill['id'])['participants'] == ['Alice Wang']
+
+
+def test_the_creators_own_ledger_row_is_not_a_guest(client):
+    """The owner's name in the table is their account row, so the guest route
+    refuses it rather than deleting the name out from under the account."""
+    bill = make_bill(client)
+    add_guest(client, bill['id'], 'Alice Wang')
+
+    r = drop(client, bill['id'], 'Alice Wang')
+    assert r.status_code == 409
+    assert r.get_json()['code'] == 'ACCOUNT_DELETE_BY_USERNAME'
     assert bill_db.get_bill(bill['id'])['participants'] == ['Alice Wang']
 
 
@@ -412,7 +432,9 @@ def test_an_account_an_expense_points_at_keeps_its_access(client):
     add_guest(client, bill['id'], 'Ann')
     add_expense(client, bill['id'], 'Taxi', 30, 'Bob Smith', ['Bob Smith', 'Ann'])
 
-    assert drop(client, bill['id'], 'Bob Smith').status_code == 409
+    r = drop_account(client, bill['id'], 'bob')
+    assert r.status_code == 409
+    assert r.get_json()['code'] == 'PARTICIPANT_IN_USE'
     assert members_of(bill['id']) == ['bob']
     assert 'Bob Smith' in bill_db.get_bill(bill['id'])['participants']
 
@@ -421,14 +443,18 @@ def test_deleting_somebody_already_gone_is_not_an_error(client):
     """The caller asked for a state that already holds."""
     bill = make_bill(client)
     assert drop(client, bill['id'], 'Ghost').status_code == 200
+    assert drop_account(client, bill['id'], 'carol').status_code == 200
 
 
 def test_a_closed_ledger_keeps_its_members(client):
     bill = make_bill(client)
     add_guest(client, bill['id'], 'Ann')
+    add_friend(client, bill['id'], 'bob')
     close(bill['id'])
     assert drop(client, bill['id'], 'Ann').status_code == 409
-    assert bill_db.get_bill(bill['id'])['participants'] == ['Ann']
+    assert drop_account(client, bill['id'], 'bob').status_code == 409
+    assert members_of(bill['id']) == ['bob']
+    assert sorted(bill_db.get_bill(bill['id'])['participants']) == ['Ann', 'Bob Smith']
 
 
 def test_a_deleted_guest_takes_their_stale_transfers_with_them(client):
@@ -564,3 +590,189 @@ def test_delete_guest_matching_renamed_account_preserves_access(client):
     assert drop(client, bill_id, 'Jamie').status_code == 200
     assert members_of(bill_id) == ['bob']
     assert bill_db.get_bill(bill_id)['participants'] == ['Bob Smith']
+
+
+# ── Who may change the table ──────────────────────────────────────────────────
+#
+# A bill is shared by a six-character id, so reading it takes only the id. The
+# gate below is what stops that from also being enough to rename somebody or
+# revoke their access. The order of its answers is part of the contract:
+# bill 404, closed 409, permission 403, and only then whatever the row says.
+
+def share_with_bob(client, bill_id, as_participant=True):
+    """Bob on the bill: a member row either way, a ledger name if asked."""
+    if as_participant:
+        add_friend(client, bill_id, 'bob')
+    else:
+        as_user(client, 'tok-b')
+        client.post(f'/api/bill/bills/{bill_id}/join', json={})
+        as_user(client, 'tok-a')
+
+
+def test_a_stranger_on_the_bill_cannot_rename_a_guest(client):
+    """Knowing the id is not the same as owning the ledger."""
+    bill_id = make_bill(client)['id']
+    add_guest(client, bill_id, 'Ann')
+    share_with_bob(client, bill_id, as_participant=False)
+
+    as_user(client, 'tok-b')
+    r = rename(client, bill_id, 'Ann', 'Annie')
+    assert r.status_code == 403
+    assert r.get_json()['code'] == 'NOT_BILL_OWNER'
+    assert bill_db.get_bill(bill_id)['participants'] == ['Ann']
+
+
+def test_a_stranger_on_the_bill_cannot_remove_a_guest(client):
+    bill_id = make_bill(client)['id']
+    add_guest(client, bill_id, 'Ann')
+    share_with_bob(client, bill_id, as_participant=False)
+
+    as_user(client, 'tok-b')
+    r = drop(client, bill_id, 'Ann')
+    assert r.status_code == 403
+    assert r.get_json()['code'] == 'NOT_BILL_OWNER'
+    assert bill_db.get_bill(bill_id)['participants'] == ['Ann']
+
+
+def test_an_account_not_on_the_bill_cannot_revoke_anybody(client):
+    """The worst case the old rule allowed: any logged-in account that knew
+    the id could throw the people on a ledger out of it. Bob has not even
+    opened this one."""
+    bill_id = make_bill(client)['id']
+    add_friend(client, bill_id, 'carol')
+
+    as_user(client, 'tok-b')
+    r = drop_account(client, bill_id, 'carol')
+    assert r.status_code == 403
+    assert r.get_json()['code'] == 'NOT_BILL_OWNER'
+    assert members_of(bill_id) == ['carol']
+
+    as_user(client, 'tok-a')                            # the creator may
+    assert drop_account(client, bill_id, 'carol').status_code == 200
+    assert members_of(bill_id) == []
+
+
+def test_an_account_may_remove_only_its_own_row(client):
+    """Bob leaves the bill himself; Alice's own row is not his to touch."""
+    bill_id = make_bill(client)['id']
+    share_with_bob(client, bill_id)
+
+    as_user(client, 'tok-b')
+    r = drop_account(client, bill_id, 'alice')
+    assert r.status_code == 403
+    assert r.get_json()['code'] == 'NOT_BILL_OWNER'
+    assert members_of(bill_id) == ['bob']
+
+    assert drop_account(client, bill_id, 'bob').status_code == 200
+    assert members_of(bill_id) == []
+    # Leaving means leaving: the bill is out of bob's list too.
+    assert client.get('/api/bill/my').get_json()['bills'] == []
+    assert bill_db.get_bill(bill_id)['participants'] == []
+
+
+def test_a_person_leaving_an_expense_behind_is_refused(client):
+    """Self-removal is not a way around the in-use rule: the money would be
+    re-split between whoever is left."""
+    bill_id = make_bill(client)['id']
+    share_with_bob(client, bill_id)
+    add_guest(client, bill_id, 'Ann')
+    add_expense(client, bill_id, 'Taxi', 30, 'Bob Smith', ['Bob Smith', 'Ann'])
+
+    as_user(client, 'tok-b')
+    r = drop_account(client, bill_id, 'bob')
+    assert r.status_code == 409
+    assert r.get_json()['code'] == 'PARTICIPANT_IN_USE'
+    assert members_of(bill_id) == ['bob']
+
+
+def test_a_stranger_gets_the_same_answer_whoever_is_on_the_bill(client):
+    """Permission is decided before the row is looked up, so the reply says
+    nothing about who is on a ledger that is not yours."""
+    bill_id = make_bill(client)['id']
+    add_guest(client, bill_id, 'Ann')
+
+    as_user(client, 'tok-b')
+    for name in ('Ann', 'Nobody At All'):
+        r = drop(client, bill_id, name)
+        assert r.status_code == 403, name
+        assert r.get_json()['code'] == 'NOT_BILL_OWNER', name
+    assert rename(client, bill_id, 'Nobody At All', 'X').status_code == 403
+
+
+def test_a_missing_bill_is_a_404_before_anything_else(client):
+    """404 outranks the 403: a bill that does not exist has no members and no
+    creator to be compared against."""
+    as_user(client, 'tok-b')
+    assert drop(client, 'NOPE12', 'Ann').status_code == 404
+    assert drop_account(client, 'NOPE12', 'bob').status_code == 404
+    assert rename(client, 'NOPE12', 'Ann', 'Annie').status_code == 404
+
+
+def test_a_closed_ledger_answers_409_even_to_a_stranger(client):
+    """Closed is a fact about the ledger, not about the caller."""
+    bill_id = make_bill(client)['id']
+    add_guest(client, bill_id, 'Ann')
+    close(bill_id)
+
+    as_user(client, 'tok-b')
+    assert drop(client, bill_id, 'Ann').status_code == 409
+    assert drop_account(client, bill_id, 'bob').status_code == 409
+    assert rename(client, bill_id, 'Ann', 'Annie').status_code == 409
+
+
+def test_an_account_renaming_its_own_row_is_told_why_not(client):
+    """Their row, so the gate lets them through; the name is still their
+    profile's, so the refusal is the one about profiles."""
+    bill_id = make_bill(client)['id']
+    share_with_bob(client, bill_id)
+
+    as_user(client, 'tok-b')
+    r = rename(client, bill_id, 'Bob Smith', 'Bobby')
+    assert r.status_code == 409
+    assert r.get_json()['code'] == 'ACCOUNT_NAME_READONLY'
+    assert bill_db.get_bill(bill_id)['participants'] == ['Bob Smith']
+
+
+# ── An account is removed by username, never by a label ───────────────────────
+
+def test_an_account_is_not_removable_through_the_guest_route(client):
+    bill_id = make_bill(client)['id']
+    share_with_bob(client, bill_id)
+
+    r = drop(client, bill_id, 'Bob Smith')
+    assert r.status_code == 409
+    assert r.get_json()['code'] == 'ACCOUNT_DELETE_BY_USERNAME'
+    assert members_of(bill_id) == ['bob']
+    assert bill_db.get_bill(bill_id)['participants'] == ['Bob Smith']
+
+
+def test_a_guest_sharing_an_accounts_display_name_is_not_that_account(client):
+    """The bug this route exists for. Bob joined from a share link and has no
+    ledger name of his own; a guest was typed in under the same label. Keyed
+    by that label there is no way to tell the two apart, so removing the
+    account must be keyed by its username — and must leave the guest, and the
+    guest's expenses, exactly where they are."""
+    bill_id = make_bill(client)['id']
+    share_with_bob(client, bill_id, as_participant=False)
+    add_guest(client, bill_id, 'Bob Smith')          # a different person, same label
+    add_expense(client, bill_id, 'Taxi', 30, 'Bob Smith', ['Bob Smith'])
+
+    assert drop_account(client, bill_id, 'bob').status_code == 200
+    assert members_of(bill_id) == []
+    # The guest kept their name, and the expense still points at somebody.
+    assert bill_db.get_bill(bill_id)['participants'] == ['Bob Smith']
+    assert bill_db.get_bill(bill_id)['expenses'][0]['paidBy'] == 'Bob Smith'
+    as_user(client, 'tok-b')
+    assert client.get('/api/bill/my').get_json()['bills'] == []
+
+
+def test_removing_an_account_leaves_a_same_named_guest_alone(client):
+    """Same collision without the expense: the account's access goes, the
+    guest row stays a guest row in the table."""
+    bill_id = make_bill(client)['id']
+    share_with_bob(client, bill_id, as_participant=False)
+    add_guest(client, bill_id, 'Bob Smith')
+
+    assert drop_account(client, bill_id, 'bob').status_code == 200
+    assert [(r['kind'], r['display_name']) for r in view(bill_id)] == [
+        ('account', 'Alice Wang'), ('guest', 'Bob Smith')]

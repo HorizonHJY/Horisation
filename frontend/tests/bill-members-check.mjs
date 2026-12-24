@@ -42,11 +42,20 @@ async function check(width, lang, dict, theme) {
     add(route.request().postDataJSON().name, 'bear')
     await json({ ok: true })(route)
   })
-  await context.route(base + '/participants/Alex', async route => {
+  /* An account row is removed by username and a guest row by ledger name:
+     two people can render as the same label, so the account route is the
+     only one that can say which row the caller meant. */
+  await context.route(base + '/members/acct-alex', async route => {
     assert.equal(route.request().method(), 'DELETE')
-    bill.members = bill.members.filter(m => !m.can_delete)
-    bill.members_view = bill.members_view.filter(m => m.display_name !== 'Alex')
+    bill.members = bill.members.filter(m => m.username !== 'acct-alex')
+    bill.members_view = bill.members_view.filter(m => m.username !== 'acct-alex')
     bill.participants = bill.participants.filter(n => n !== 'Alex')
+    await json({ ok: true })(route)
+  })
+  await context.route(base + '/participants/Robin', async route => {
+    assert.equal(route.request().method(), 'DELETE')
+    bill.members_view = bill.members_view.filter(m => m.participant_name !== 'Robin')
+    bill.participants = bill.participants.filter(n => n !== 'Robin')
     await json({ ok: true })(route)
   })
   const page = await context.newPage()
@@ -108,6 +117,28 @@ async function check(width, lang, dict, theme) {
   await panel.getByText('Alex').waitFor({ state: 'hidden' })
   await page.locator('.alert.position-fixed').waitFor({ state: 'hidden' })
   await shot('delete')
+
+  /* Somebody else's ledger. Only its creator renames guests or removes other
+     people, so the one control left here is Remove on the viewer's own
+     account row — the way out of a bill. The server answers 403 to the rest,
+     and a button that can only be refused is worse than no button. */
+  bill.created_by = 'acct-zoe'
+  bill.members = []
+  bill.members_view = []
+  bill.participants = []
+  add('Zoe Park', 'owl', 'acct-zoe')
+  add('Horizon', 'fox', ME)
+  add('Jamie', 'leaf')
+  Object.assign(bill.members_view[0], { is_owner: true, can_delete: false })
+  Object.assign(bill.members_view[1], { is_owner: false, can_delete: true })
+  await open()
+  assert.equal(await rows.count(), 3)
+  assert.equal(await panel.locator('.bill-members__actions .btn-outline-secondary').count(), 0)
+  const deletes = panel.locator('.bill-members__actions .btn-outline-danger')
+  assert.equal(await deletes.count(), 1)
+  assert.ok(await rows.filter({ hasText: 'Horizon' })
+    .locator('.btn-outline-danger').isVisible())
+  await shot('not-creator')
   assert.deepEqual(errors, { pageerrors: [], consoleErrors: [], resourceErrors: [] })
   console.log('PASS', width, lang, theme)
   await context.close()

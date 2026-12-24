@@ -16,8 +16,14 @@ import { useI18n } from '../i18n'
    account loses its access as well. The creator's row has neither control —
    the bill is theirs. Every one of these rules is enforced again by the
    server; the disabled buttons here are only there to stop a person from
-   asking for something that cannot happen. */
-export default function BillMembersTable({ rows, closed, inUse, onRename, onDelete }) {
+   asking for something that cannot happen.
+
+   Who is looking decides which controls exist at all. The ledger belongs to
+   whoever created it: only they rename guests or remove other people. Anybody
+   else sees one control, Remove on their own account row, which is how they
+   leave the bill. A bill is shared by a short id, so this is a real rule and
+   not a tidier screen — the server answers 403 to the same request. */
+export default function BillMembersTable({ rows, closed, viewer, createdBy, inUse, onRename, onDelete }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const [editing, setEditing] = useState(null)   // participant_name being renamed
@@ -45,6 +51,14 @@ export default function BillMembersTable({ rows, closed, inUse, onRename, onDele
   }
 
   if (!rows.length) return <p className="text-muted small mb-0">{t('bill.members.empty')}</p>
+
+  /* An older payload carries no `created_by`; treating the viewer as the
+     creator then keeps the controls where they were, and the server is still
+     the one that decides. */
+  const isCreator = !createdBy || (!!viewer && viewer === createdBy)
+  const mayRename = (row) => row.can_rename && isCreator
+  const mayDelete = (row) => row.can_delete
+    && (isCreator || (row.kind === 'account' && !!viewer && row.username === viewer))
 
   return (
     <div className="bill-members__wrap">
@@ -114,7 +128,7 @@ export default function BillMembersTable({ rows, closed, inUse, onRename, onDele
                     </div>
                   ) : (
                     <div className="bill-members__actions">
-                      {row.can_rename && !closed && (
+                      {mayRename(row) && !closed && (
                         <button type="button" className="btn btn-sm btn-outline-secondary"
                           aria-label={t('bill.members.renameAria', { name: row.display_name })}
                           title={t('common.edit')} disabled={working}
@@ -122,7 +136,7 @@ export default function BillMembersTable({ rows, closed, inUse, onRename, onDele
                           <i className="fas fa-pen" aria-hidden="true" />
                         </button>
                       )}
-                      {row.can_delete && !closed && (
+                      {mayDelete(row) && !closed && (
                         <button type="button" className="btn btn-sm btn-outline-danger"
                           aria-label={t('bill.members.removeAria', { name: row.display_name })}
                           /* A name an expense points at cannot go: the money
