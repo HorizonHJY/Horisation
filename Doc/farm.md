@@ -172,13 +172,15 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | Method | Route | Response / input |
 | --- | --- | --- |
 | GET | `/api/farm/me` | `plots, coins, level, warehouse_count, warehouse_cap, unlocked, free_seeds, items, steals_today, steal_cap, today` |
-| GET | `/api/farm/shop` | `categories:[{key,items:[...]}], prices_day`; crop prices/unlocks/planted counts/limits, fertilizer and next plot |
+| GET | `/api/farm/shop` | `categories:[{key,items:[...]}], prices_day`; crop prices/unlocks/planted counts/limits, fertilizer and next plot; plus `progress`, `levels`, `xp_sources` |
 | GET | `/api/farm/prices` | Read-only `day,items:[{slug,zh,en,category,price,prev_price,is_hot}]` for all 12 crops; prices in coins per crop, Chicago business day |
+| GET | `/api/farm/prices/history?crop=&days=7\|30` | Read-only `crop,days,today,points:[{day,price}]`, oldest first, from the first stored day at the earliest, ending today; 400 `UNKNOWN_CROP` / `BAD_RANGE` |
 | GET | `/api/farm/warehouse` | `items:[{crop,quantity,today_price,is_hot}], total, cap`; own positive stock only |
 | POST | `/api/farm/sell` | `{items:[{crop,quantity}]}` → updated Me + `sold:[{crop,quantity,unit_price,coins}],coins_gained` |
 | POST | `/api/farm/buy` | `{item_type:'plot'}` / `{item_type:'unlock',crop}` / `{item_type:'fertilizer',quantity?:1}` → updated Me plus `bought,cost` |
 | POST | `/api/farm/plant` | `{slot,crop}` → updated Me + `planted` |
 | POST | `/api/farm/harvest` | `{slot}` → updated Me + `gained,crop,farm_xp_awarded,xp_delta` |
+| POST | `/api/farm/harvest_all` | No body → updated Me + `harvested:[{slot,crop,gained}],skipped:[{slot,code}],gained,farm_xp_awarded,xp_delta`; 400 `NOTHING_RIPE`, 409 `WAREHOUSE_FULL` when no plot fits |
 | POST | `/api/farm/steal` | `{owner,slot}` → `gained:1,crop,yield_left_hidden:true,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; never the owner's yield |
 | POST | `/api/farm/use_item` | `{item_type:'fertilizer',slot}` → updated Me + `new_ready_at` |
 | POST | `/api/farm/uproot` | `{slot,crop_seq}` → updated Me + `uprooted:{slot,crop}`; growing crops only, nothing refunded |
@@ -390,6 +392,42 @@ worker startup failure has no fallback; duplicated `_push_if_offline` logic;
 no retention purge on `farm_coin_ledger`; cross-module use of private
 `farm_db._utcnow`.
 
+
+## Harvest all, unlock guide and price history (2026-12-24, local / unreleased)
+
+Plan and full contract: [plan](plans/2026-12-24-farm-harvest-all-prices.md).
+
+- **Harvest all.** `POST /harvest_all` takes every plot the server calls ripe, in
+  slot order, inside one `BEGIN IMMEDIATE`; `farm_db._collect` is the shared
+  per-plot step, so a single harvest and a batch cannot drift. A plot either fits
+  in the warehouse whole or stays on the land and is reported in `skipped`; a later,
+  smaller plot may still fit. Nothing ripe is 400 `NOTHING_RIPE`; ripe but nothing
+  fits is the single harvest's 409 `WAREHOUSE_FULL`. A durian gives one cycle per
+  call. `farm_daily` XP is awarded once, after the commit.
+- The button (`HarvestAll.jsx`) sits in `.farm-bar`, under and outside `FarmScene`. It
+  never covers a plot. On a desktop the bar has a fixed minimum height, so the scene
+  (which takes the rest of the screen) keeps its size when a result appears; on a
+  short phone the result scrolls itself into view. A plot that does not fit is
+  reported with the free space; "warehouse is full" is said only at zero. N counts `plotState === 'ripe'` only. The
+  summary appears in the same place and is the only announcement: the effect layer
+  plays the flight (one fruit per plot, six at most) without a banner.
+- **Unlock guide.** `/shop` also returns `progress`, `levels` and `xp_sources`, read
+  from `xp_db.RULES` / `LEVELS`. Every locked card names its requirement, what the
+  player has and how much is missing. A blocked button is `aria-disabled` with
+  `aria-describedby` on that text, so it stays focusable; it sends nothing.
+  `XpGuide.jsx` is the shared `Modal`. A new XP rule needs a `farm.xpGuide.kind.*`
+  text in both languages (unit-tested). The list includes the two Pet rules, which
+  share the closed beta: revisit it if Farm opens before Pet.
+- **Price history.** `GET /prices/history` reads stored rows and computes the days
+  nobody opened the farm with the same pure `daily_prices(day)`, without writing.
+  The series starts on the earliest stored day (any crop), so it can be shorter than
+  the range and the chart then names its first day. `GET /prices` reads stored rows
+  for today and yesterday too, so board, chart, shop and sale show one price.
+  Computed and stored prices agree as long as base prices, crop order and jitter are unchanged; after
+  such a change, computed days would use the new numbers. The chart is inline SVG in `PriceHistory.jsx` (geometry
+  in `lib/farmPrices.js`); answers are kept in memory per Chicago day, crop and range.
+- Browser check: `node tests/farm-gameplay-check.mjs` (port 5205). Evidence:
+  `Doc/fix-shots/2026-12-24-farm-harvest-all-prices/verification.md`.
 
 ## Plot menu and growth stages (2026-12-23, local / unreleased)
 
