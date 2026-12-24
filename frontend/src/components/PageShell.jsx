@@ -4,19 +4,31 @@ import React from 'react'
    the content area, shared top and bottom padding) and opens with a
    `PageHead`: an <h1 class="page-title"> at the left edge, an optional line
    under it, and the page's own actions at the right. The frame and the title
-   never narrow. A page whose content is a form, a questionnaire or long text
+   never narrow. Every title carries the page's icon, the one the sidebar
+   shows for it. A page whose content is a form, a questionnaire or long text
    adds `page-shell--narrow` (and may set `--page-body-max`): everything under
    the head is then held to that width and centred, the head is not.
    Styles: index.css, "Page shell". Check: tests/page-shell-check.mjs. */
 
-/** `icon` is a Font Awesome class list; `after` renders inside the h1 after
- *  the title (a count badge, a Latin sub-label); `actions` sits at the right. */
+/** The picture beside a page title: a Lucide component, taken from
+ *  `pageIcon(route)` in nav.js so it matches the sidebar. Sized in em, so it
+ *  follows the title's own size; decorative, the title says the same thing.
+ *  `inline` is for a page that draws its own <h1> outside PageHead (Tarot,
+ *  BaZi, Farm): the icon then carries its own gap and baseline. */
+export function PageIcon({ icon: Icon, inline = false }) {
+  if (!Icon || typeof Icon === 'string') return null
+  return <Icon className={`page-head__icon${inline ? ' page-head__icon--inline' : ''}`} strokeWidth={1.75} aria-hidden="true" focusable="false" />
+}
+
+/** `icon` is a Lucide component (see PageIcon); `after` renders inside the h1
+ *  after the title (a count badge, a Latin sub-label); `actions` sits at the
+ *  right. */
 export function PageHead({ title, sub, icon, after, actions, className = '' }) {
   return (
     <header className={`page-head ${className}`.trim()}>
       <div className="page-head__text">
         <h1 className="page-title">
-          {icon && <i className={`${icon} page-head__icon`} aria-hidden="true" />}
+          <PageIcon icon={icon} />
           <span>{title}</span>
           {after}
         </h1>

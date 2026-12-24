@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
@@ -563,7 +564,7 @@ export default function Sublets() {
 
   return (
     <div className="sl-page page-shell">
-      <PageHead title={t('sublets.title')} sub={t('sublets.subtitle')} />
+      <PageHead title={t('sublets.title')} icon={pageIcon('/sublets')} sub={t('sublets.subtitle')} />
 
       <div className="radio-inputs mb-4">
         {SUB_TABS.map(t => (

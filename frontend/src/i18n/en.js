@@ -3007,8 +3007,6 @@ const en = {
     "quickHint": "About 3 min · a rough read",
     "standard": "Standard",
     "standardHint": "About 10 min · steadier result",
-    "chartTitle": "The 16 types at a glance",
-    "chartAlt": "Overview of the 16 MBTI types",
     "submitFailed": "Could not submit — try again",
     "progress": "Question {n} / {total}",
     "agreePrompt": "Do you agree this describes you?",

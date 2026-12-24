@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
@@ -638,7 +639,7 @@ export default function Fx() {
 
   return (
     <div className="fx-page page-shell">
-      <PageHead title={t('fx.title')} sub={t('fx.subtitle')} />
+      <PageHead title={t('fx.title')} icon={pageIcon('/fx')} sub={t('fx.subtitle')} />
 
       <RateCard rate={rate} history={history} loading={rateLoading} onRefresh={loadRate} />
 
