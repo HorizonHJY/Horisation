@@ -400,6 +400,17 @@
 - **验证**：新浏览器检查 4/4（中英 × 390／1440，38 笔跨 15 个月，四种筛选下结算页完全一致）；原有好友选择检查 4/4；`npm test` 257 项中 255 项通过，未过的 2 项是 Windows 上的旧问题；构建通过；分账相关后端测试 25 项通过。截图和记录在 `Doc/fix-shots/2026-12-24-bill-month-groups/`。
 - **未验证**：没有连真实后端，没有在 iPhone 真机上看。
 - **评审**：Fable 5.2 独立评审，SHIP，无 P1；P2 五条已在后续提交修复（深色模式标签条对比度为旧问题，未改）
+#### 2026-12-24 — MBTI：下掉临时用的人物图（本地／未发布）
+
+- **原因**：Horizon 2026-12-24：MBTI 旧图先下掉。16 张人物图是临时用的版权图（本日志 2026-10-26、10-27 的条目），总览图 2026-10-24 加入时没有记录来源。
+- **下掉的文件**：`frontend/public/mbti/` 下的 16 张人物图（`enfj.png` 到 `istp.png`，共约 2.2 MB），和 `frontend/public/mbti-types.jpg` 总览图（172 KB）。页面不再显示，文件从仓库当前版本里删除；没有改 Git 历史，也没有放进 `_archive/`。
+- **页面**：结果页开头原来是人物图、徽章、昵称，现在是徽章加昵称，电脑上并排、手机上上下排。开始页去掉「16 种类型一览」，以题库来源那一行结束。同时删掉用不到的样式 `.mbti-char`、`.mbti-chart__img` 和中英文词条 `mbti.chartTitle`、`mbti.chartAlt`。
+- **别处有没有用到**：查过聊天（`Friends.jsx`）、个人资料（`Profile.jsx`）、公开主页（`UserProfile.jsx`）、留言板、分享图和类目展示板（`export_card.py`、`export_collection.py`）、后端 MBTI 接口，都只用字母徽章，没有引用这些图。
+- **验证**：`frontend/tests/mbti-likert-check.mjs` 4 组全过（390 / 1440 × 中英文），新增检查：MBTI 页面里没有 `<img>`、没有对旧图片地址的请求、徽章和正文左边对齐、开始页卡片底部没有多余空白、没有横向溢出。`npm test` 283 项通过；`npm run build` 通过，产物里没有这些图。截图见 `Doc/fix-shots/20261224-mbti-remove-art/`。
+- **没有改**：16 个昵称、四个分组名和副标题「16 Personalities」。原创图这一轮没有画。两件事的建议写在 PR 说明里，等 Horizon 决定。没有动 `release.json`。
+- **还留着的**：仓库里三个旧截图文件夹（`20261224-page-shell`、`20261224-desktop-polish`、`2026-12-24-mbti-likert-at`）的 MBTI 截图仍能看到这些人物图，这次没有删，等 Horizon 决定，已写进 `Doc/mbti.md`。
+- **评审**：实现是 Fable 5.2；评审是另一个会话的 Opus，结论 SHIP，无 P1，2 条 P2 已处理（见 `Doc/fix-shots/20261224-mbti-remove-art/review.md`）。未合并、未上线。
+
 #### 2026-12-24 — MBTI：五级量表、A/T 后缀、换成 IPIP 题目（PR #51 · `8199b33` · 1.0.77 · 已上线）
 
 - **原因**：Horizon 2026-12-24 要求每题五个选项、按分数算，加自信型／敏感型后缀，并且只用允许使用的题目。计划见 `Doc/plans/2026-12-24-mbti-likert-at.md`，规则和题目表见 `Doc/mbti.md`。

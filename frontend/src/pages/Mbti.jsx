@@ -89,16 +89,6 @@ function Intro({ existing, onStart, onBackToResult }) {
         </div>
         <p className='mbti-source'>{t('mbti.source')}</p>
       </div>
-
-      <div className='mbti-chart mt-4'>
-        <h3 className='mbti-sub'>{t('mbti.chartTitle')}</h3>
-        <img
-          src='/mbti-types.jpg'
-          alt={t('mbti.chartAlt')}
-          className='mbti-chart__img'
-          loading='lazy'
-        />
-      </div>
     </section>
   )
 }
@@ -276,7 +266,6 @@ function Result({ data, history, onRetake, onOpen, onBackToResult }) {
         </div>
       )}
       <div className='mbti-result__head'>
-        <img src={'/mbti/' + r.type.toLowerCase() + '.png'} alt={r.type} className='mbti-char' />
         <div className={'mbti-badge mbti-badge--xl ' + mbtiBadgeClass(r.type)}>{mbtiLabel(r)}</div>
         <div className='mbti-result__name'>
           <h2 className='mbti-h mb-0'>{en ? card?.nick_en : card?.nick}</h2>

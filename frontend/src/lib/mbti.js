@@ -27,7 +27,7 @@ export function mbtiGroup(type) {
   return MBTI_GROUP[type.toUpperCase().replace(/-[AT]$/, '')] || null
 }
 
-// What a badge says. `type` stays the four-letter key (image, card, colour);
+// What a badge says. `type` stays the four-letter key (card, colour);
 // `label` adds -A / -T when the result has one. Results from the old
 // two-choice test have no suffix, and none is ever guessed for them.
 export function mbtiLabel(result) {
