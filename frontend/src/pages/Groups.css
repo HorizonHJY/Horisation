@@ -50,6 +50,19 @@
 @media (max-width: 480px) {
   .gr-grid { grid-template-columns: 1fr; gap: .75rem; }
 }
+/* Desktop list: the same width and column size as Places (tokens in
+   index.css). The bootstrap container's cap and gutters are dropped here
+   only; the room view keeps its 1120px reading width. */
+@media (min-width: 992px) {
+  .gr-page.gr-page--list { max-width: var(--card-list-max); padding-inline: 0; }
+  .gr-page--list .gr-grid { grid-template-columns: repeat(auto-fill, minmax(var(--card-list-col), 1fr)); gap: 1.25rem; }
+  .gr-page--list .gr-card__body { gap: .45rem; padding: 1.05rem 1.15rem 1.2rem; }
+  .gr-page--list .gr-card__title { font-size: 1.2rem; }
+  .gr-page--list .gr-card__cat { font-size: .9rem; }
+  .gr-page--list .gr-card__desc { font-size: 1rem; line-height: 1.4; min-height: 2.8em; }
+  .gr-page--list .gr-card__chip { font-size: .8rem; padding: 4px 10px; top: 10px; left: 10px; }
+  .gr-page--list .gr-pill { font-size: .8rem; padding: 4px 10px; }
+}
 
 .gr-card {
   display: flex;

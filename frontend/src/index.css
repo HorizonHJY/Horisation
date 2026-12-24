@@ -332,6 +332,10 @@ h1, h2, h3, h4, h5, h6,
   min-height: 100vh;
 }
 .page-content { padding: 32px 36px; }
+/* Card list pages (Places, Groups) share one width and one desktop card
+   size, so they use the content area the way Market does. Detail pages keep
+   their own reading width. */
+:root { --card-list-max: 1920px; --card-list-col: 320px; }
 
 /* ═══ Desktop sidebar: open or closed, on a button ═══════════
    Closed is the default and closed means gone — no rail, no hover zone,
@@ -6357,10 +6361,11 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 /* The palette: one pill trigger (dot + colour name) above the textarea;
    the swatches live in a small popover anchored under it. */
-.fb-palette { position: relative; display: inline-block; margin-bottom: 10px; }
+.fb-compose-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.fb-palette { position: relative; display: inline-flex; }
 .fb-palette__trigger {
   display: inline-flex; align-items: center; gap: 8px;
-  min-height: 36px; padding: 4px 12px 4px 8px;
+  height: 36px; line-height: 1; padding: 0 12px 0 8px;
   border-radius: 999px; border: 1px solid var(--border-medium);
   background: var(--bg-surface); color: var(--text-primary);
   font-size: .82rem; cursor: pointer;
@@ -7950,6 +7955,34 @@ button.fr-chip:hover { filter: brightness(.96); }
   color: var(--text-muted);
   white-space: nowrap;
 }
+/* Desktop: Select / Share / Export become pills like the filter on the left
+   (icon beside the word, one height, one type size). The phone keeps the
+   compact icon-over-label buttons above, and so does a tablet: with the
+   sidebar open there is no room for three labelled pills below 992px. */
+@media (min-width: 992px) {
+  .market-mine-bar { gap: 12px; }
+  .market-mine-bar__filter,
+  .market-mine-bar__sort,
+  .market-mine-bar__text-btn,
+  .market-mine-bar__actions button {
+    height: 42px;
+    padding: 0 16px;
+    font-size: .9rem;
+    font-weight: 600;
+  }
+  .market-mine-bar__actions { gap: 8px; }
+  .market-mine-bar__actions button {
+    width: auto;
+    flex-direction: row;
+    gap: 8px;
+    border-radius: 999px;
+  }
+  .market-mine-bar__actions button:hover,
+  .market-mine-bar__filter:hover,
+  .market-mine-bar__sort:hover { background: var(--bg-subtle); }
+  .market-mine-bar__lbl { font-size: inherit; color: inherit; }
+  .market-mine-bar__sort > i { font-size: .85rem; }
+}
 
 .sidebar-close-mobile { display: grid; }
 .sidebar-close-mobile i { font-size: .95rem; }
@@ -8104,11 +8137,13 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 /* Anonymous board authors use neutral theme tokens, never personal colours. */
 .fb-anon-avatar { background: var(--bg-surface); color: var(--text-primary); }
-.fb-anon-preview, .fb-anon-mine { color: var(--text-primary); }
+.fb-anon-mine { color: var(--text-primary); }
 .fb-anon-mine { white-space: nowrap; }
-.fb-anon-toggle { border: 1px solid var(--border-medium); border-radius: 999px; padding: 6px 12px; min-height: 36px; background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: .85rem; }
-.fb-anon-toggle[aria-pressed="true"] { border-color: currentColor; font-weight: 600; }
-.fb-anon-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.fb-anon-toggle { display: inline-flex; align-items: center; gap: 6px; height: 36px; line-height: 1; border: 1px solid var(--border-medium); border-radius: 999px; padding: 0 12px; background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: .82rem; cursor: pointer; }
+.fb-anon-toggle:hover { background: var(--bg-subtle); }
+/* On: inverted, with a check, so the state reads without the old preview block. */
+.fb-anon-toggle[aria-pressed="true"] { background: var(--text-primary); border-color: var(--text-primary); color: var(--bg-surface); font-weight: 600; }
+.fb-anon-toggle:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 3px; }
 
 /* Plain-text announcements: a compact, non-sticky row with explicit dismiss. */
 .ann-banner--info { --ann-bg: #e7f2ff; --ann-fg: #16436b; }

@@ -1104,7 +1104,7 @@ export default function Groups() {
   const list = tab === 'mine' ? mine : lobby.groups
 
   return (
-    <div className="gr-page container py-4">
+    <div className="gr-page gr-page--list container py-4">
       <Toast toast={toast} />
       <header className="gr-header">
         <div>

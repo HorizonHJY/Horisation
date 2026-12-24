@@ -37,7 +37,7 @@ function dimRow(label, left, leftN, right, rightN) {
 }
 
 // ── Intro ─────────────────────────────────────────────────────────
-function Intro({ existing, onStart }) {
+function Intro({ existing, onStart, onBackToResult }) {
   const { t, lang } = useI18n()
   return (
     <section className='mbti-intro'>
@@ -53,6 +53,10 @@ function Intro({ existing, onStart }) {
               <div className='small text-muted'>{lang === 'en' ? existing.type_card?.tag_en : existing.type_card?.tag}</div>
             </div>
           </div>
+          {/* The result stays current until a new test is handed in. */}
+          <button type='button' className='btn btn-outline-secondary btn-sm mt-3 mbti-back-result' onClick={onBackToResult}>
+            <i className='fas fa-arrow-left me-1' aria-hidden='true' />{t('mbti.backToResult')}
+          </button>
         </div>
       )}
       <div className='mbti-mode mt-4'>
@@ -88,7 +92,7 @@ function Intro({ existing, onStart }) {
 }
 
 // ── Quiz ──────────────────────────────────────────────────────────
-function Quiz({ questions, mode, onDone, onCancel }) {
+function Quiz({ questions, mode, onDone, onCancel, onBackToResult }) {
   const { t, lang } = useI18n()
   const [i, setI] = useState(0)
   const [answers, setAnswers] = useState([])
@@ -142,6 +146,11 @@ function Quiz({ questions, mode, onDone, onCancel }) {
         <button className='btn btn-link btn-sm text-muted' onClick={onCancel}>
           {t('mbti.quit')}
         </button>
+        {onBackToResult && (
+          <button type='button' className='btn btn-link btn-sm text-muted ms-auto mbti-back-result' onClick={onBackToResult}>
+            {t('mbti.backToResult')}
+          </button>
+        )}
       </div>
     </section>
   )
@@ -242,7 +251,10 @@ export default function Mbti() {
     setStage('result')
   }
 
-  const retake = () => { setStage('intro'); setResultData(null) }
+  // Retaking only opens the start page. The current result is replaced when
+  // a new test is handed in (finish), never before.
+  const retake = () => setStage('intro')
+  const backToResult = resultData ? () => setStage('result') : null
 
   if (!user) {
     return (
@@ -264,8 +276,8 @@ export default function Mbti() {
         <div className='d-flex justify-content-between align-items-center mb-2'>
           <h1 className='mbti-h mbti-h--title'>{t('mbti.brand')}<span className='mbti-h__sub'>{t('mbti.brandSub')}</span></h1>
         </div>
-        {stage === 'intro'  && <Intro existing={existing} onStart={start} />}
-        {stage === 'quiz'   && <Quiz questions={questions} mode={mode} onDone={finish} onCancel={() => setStage('intro')} />}
+        {stage === 'intro'  && <Intro existing={existing} onStart={start} onBackToResult={backToResult} />}
+        {stage === 'quiz'   && <Quiz questions={questions} mode={mode} onDone={finish} onCancel={() => setStage('intro')} onBackToResult={backToResult} />}
         {stage === 'result' && resultData && <Result data={resultData} onRetake={retake} />}
       </div>
     </div>

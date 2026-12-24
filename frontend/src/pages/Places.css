@@ -1,5 +1,5 @@
 /* Groups' card / hero recipe, using shared light and dark theme tokens. */
-.pl-page { max-width: 1200px; margin-inline: auto; color: var(--text-primary); }
+.pl-page { max-width: var(--card-list-max); margin-inline: auto; color: var(--text-primary); }
 .pl-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
 .pl-header h1 { margin: 0; font-size: 1.6rem; font-weight: 700; }
 .pl-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
@@ -41,6 +41,17 @@
 .pl-cover-preview img { width: 128px; height: 72px; object-fit: cover; border-radius: 8px; }
 .pl-checkbox { display: flex; align-items: center; gap: .6rem; }
 .pl-checkbox label { padding-block: .75rem; }
+/* Desktop: wider columns and larger type. auto-fill keeps a lone card at one
+   column's width instead of stretching it across the row. */
+@media (min-width: 992px) {
+  .pl-grid { grid-template-columns: repeat(auto-fill, minmax(var(--card-list-col), 1fr)); gap: 1.25rem; }
+  .pl-card__body { padding: 1.1rem 1.15rem 1.2rem; }
+  .pl-card__title { font-size: 1.2rem; }
+  .pl-card__subtitle { font-size: 1rem; line-height: 1.5; }
+  .pl-card__badge { font-size: .9rem; top: 10px; right: 10px; }
+  .pl-section h2 { font-size: 1.45rem; }
+  .pl-subhead { font-size: 1.1rem; }
+}
 @media (max-width: 480px) {
   .pl-grid { grid-template-columns: 1fr; gap: .75rem; }
   .pl-detail__body { padding: 1rem; }
