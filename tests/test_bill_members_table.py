@@ -551,3 +551,16 @@ def test_the_migration_is_additive_on_a_database_that_predates_the_column(client
     bill = make_bill(client)
     assert add_guest(client, bill['id'], 'Ann').status_code == 200
     assert bill_db.get_bill(bill['id'])['participants'] == ['Ann']
+
+
+def test_delete_guest_matching_renamed_account_preserves_access(client):
+    bill_id = make_bill(client)['id']
+    add_friend(client, bill_id, 'bob')
+    add_guest(client, bill_id, 'Jamie')
+    with market_db.Session() as s:
+        s.query(market_db.User).filter_by(username='bob').one().display_name = 'Jamie'
+        s.commit()
+
+    assert drop(client, bill_id, 'Jamie').status_code == 200
+    assert members_of(bill_id) == ['bob']
+    assert bill_db.get_bill(bill_id)['participants'] == ['Bob Smith']

@@ -62,6 +62,10 @@ async function check(width, lang, dict, theme) {
   }
   async function shot(state) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), state)
+    for (const button of await panel.locator('.bill-members__actions .btn:visible').all()) {
+      const box = await button.boundingBox()
+      assert.ok(box.width >= 44 && box.height >= 44, state + ' action below 44px')
+    }
     assert.doesNotMatch(await panel.innerText(), /acct-/)
     await page.evaluate(() => Promise.all(document.getAnimations()
       .filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {}))))

@@ -6999,10 +6999,9 @@ button.fr-chip:hover { filter: brightness(.96); }
 .bill-members__owner { display: inline-block; margin-left: 4px; padding: 1px 5px; border-radius: 5px; background: var(--bg-subtle); }
 .bill-members__input { min-width: 70px; }
 .bill-members__actions { display: flex; justify-content: flex-end; gap: 5px; }
-.bill-members__actions .btn { min-width: 34px; min-height: 34px; padding: 4px 6px; white-space: nowrap; }
+.bill-members__actions .btn { min-width: var(--tap-min, 44px); min-height: var(--tap-min, 44px); padding: 4px 6px; white-space: nowrap; }
 .bill-members__actions .btn-outline-secondary:not(:hover) { color: var(--text-secondary); }
-.bill-members__actions .btn-outline-danger:not(:hover) { color: #b42336; }
-[data-theme="dark"] .bill-members__actions .btn-outline-danger:not(:hover) { color: #ff9ba8; }
+.bill-members__actions .btn-outline-danger:not(:hover) { color: var(--danger-text); }
 
 /* Friend picker on a bill's Members tab. Surface tokens, not fixed colours:
    a card that reads white-on-white in the dark theme is a shipped bug. */

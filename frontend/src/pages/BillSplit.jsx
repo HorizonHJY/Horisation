@@ -62,7 +62,7 @@ function Toast({ msg, type }) {
   if (!msg) return null
   return (
     <div className={`alert alert-${type} position-fixed end-0 m-3 shadow`}
-      style={{ top: 60, zIndex: 9999, minWidth: 220, maxWidth: 'calc(100vw - 2rem)', overflowWrap: 'anywhere', fontSize: '.875rem' }}>
+      style={{ top: 'calc(60px + env(safe-area-inset-top, 0px))', zIndex: 9999, minWidth: 220, maxWidth: 'calc(100vw - 2rem)', overflowWrap: 'anywhere', fontSize: '.875rem' }}>
       {msg}
     </div>
   )

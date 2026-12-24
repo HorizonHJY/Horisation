@@ -2511,7 +2511,6 @@ const zh = {
       "removed": "已移除「{name}」。",
       "removeAccountConfirm": "移除「{name}」？移除后，对方将无法再访问这个账本。",
       "removeGuestConfirm": "确定从账本中移除访客「{name}」吗？",
-      "whoCanAccess": "可以访问这个账本的账号",
       "closedNotice": "账簿已关闭，成员不再变动。",
       "addPlaceholder": "添加成员姓名…",
       "add": "添加",

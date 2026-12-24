@@ -648,8 +648,11 @@ def remove_member(bill_id, label):
         if bill.closed_at:
             return 'closed'
         created_by = bill.created_by
-    row = next((m for m in members_view(bill_id)
-                if m['participant_name'] == label or m['display_name'] == label), None)
+    members = members_view(bill_id)
+    row = next((m for m in members if m['participant_name'] == label), None)
+    if row is None:
+        row = next((m for m in members
+                    if m['participant_name'] is None and m['display_name'] == label), None)
     if row is None:
         return 'nosuch'
     if row['is_owner'] or row['username'] == created_by:

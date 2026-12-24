@@ -2542,7 +2542,6 @@ const en = {
       "removed": "Removed {name}.",
       "removeAccountConfirm": "Remove {name}? They will lose access to this book.",
       "removeGuestConfirm": "Remove {name} from this book?",
-      "whoCanAccess": "Accounts that can open this book",
       "closedNotice": "This book is closed; members no longer change.",
       "addPlaceholder": "Add a member's name…",
       "add": "Add",
