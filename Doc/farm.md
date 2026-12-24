@@ -393,6 +393,29 @@ no retention purge on `farm_coin_ledger`; cross-module use of private
 `farm_db._utcnow`.
 
 
+## Tree pits and no planting limit (2026-12-24, local / unreleased)
+
+Horizon 2026-12-24 (follow-up call): ordinary crops must not have a planting limit, and a tree
+standing on a field tile looks wrong, so trees get one or two places of their own beside the field.
+
+- **No limit.** `SAME_CROP_LIMIT` (3 plots per crop) and `DURIAN_LIMIT` are removed from
+  `farm_config.py`. `/plant` no longer answers `CROP_LIMIT_EXCEEDED`; `/shop` items carry
+  `limit: null` (kept so an older client does not break) and a new `tree` flag.
+- **Tree pits.** `farm_config.TREE_PITS = {12: mango, level 5; 13: durian, level 6}`. A pit is an
+  ordinary `farm_plots` row whose slot number is past the field's (no new table, no new column), so
+  growth, harvest, harvest all, fertilizer, uproot, theft, the ripe reminder and the friend view work
+  on it unchanged. `_prepare` creates the row for free once the owner's platform level reaches the
+  pit's level. A pit is not a field plot: it is not counted for the next plot to buy.
+- **Rules in `/plant`.** A tree in a field slot is 400 `TREE_NEEDS_PIT`; a crop the pit is not for
+  is 400 `PIT_WRONG_CROP`; a pit below its level has no row and answers 404 `PLOT_LOCKED` like an
+  unbought plot. `BAD_SLOT` now means neither 0–11 nor a pit.
+- **Payloads.** Every plot has `kind: 'field' | 'tree'`. `/me` (and every response that carries
+  the Me snapshot) adds `tree_pits: [{slot, level, crops, unlocked}]`, so the page can draw a pit
+  that is still locked and say at which level it opens.
+- **Trees already standing in the field** (planted before this change) are left alone: they keep
+  growing and fruiting where they are and can be harvested or uprooted; no migration moves them. Only
+  new planting is refused there. While one stands in the field its owner can also plant the pit.
+
 ## Crops in the soil, one highlight, a living scene (2026-12-24, local / unreleased)
 
 Plan: [plan](plans/2026-12-24-farm-crops-in-soil.md). Frontend only; no API, table or string changed.

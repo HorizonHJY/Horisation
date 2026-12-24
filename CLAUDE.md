@@ -328,13 +328,13 @@ matching nav/RoleRoute gates when opening the UI. See [Farm](Doc/farm.md) for fi
 
 | Method | Route | Description |
 | --- | --- | --- |
-| GET | `/me` | Own plots, coins, platform level, inventory counts, unlocks/free seeds and Chicago day |
+| GET | `/me` | Own plots (each with `kind: field|tree`), `tree_pits:[{slot,level,crops,unlocked}]`, coins, platform level, inventory counts, unlocks/free seeds and Chicago day |
 | GET | `/shop` | Categorized crops, daily prices/hot flag, unlock costs/levels, next plot and fertilizer; `progress`, `levels`, `xp_sources` from `xp_db` for the unlock guide |
 | GET | `/prices` | Read-only Chicago daily board for all 12 crops: `day,items:[{slug,zh,en,category,price,prev_price,is_hot}]`; stored prices win, missing ones are computed without DB writes |
 | GET | `/prices/history?crop=&days=7\|30` | Read-only `crop,days,today,points:[{day,price}]`, oldest first, ending on the Chicago today and starting no earlier than the first stored day; later days without a stored row are computed. 400 `UNKNOWN_CROP` / `BAD_RANGE` |
 | GET | `/warehouse` | Own positive produce stock, today's unit prices, total and cap 200 |
 | POST | `/buy` | `{item_type:'plot'}` / `{item_type:'unlock',crop}` / `{item_type:'fertilizer',quantity?:1}`; updated Me + `bought,cost`. No idempotency token: do not automatically retry. |
-| POST | `/plant` | `{slot,crop}`; updated Me + planted plot; seed debit / one-time L6 free sapling, level and same-crop limits |
+| POST | `/plant` | `{slot,crop}`; updated Me + planted plot; seed debit / one-time L6 free sapling, level check. No per-crop limit (removed 2026-12-24). Trees (mango, durian) go only in their tree pit: slot 12 (level 5, mango) / 13 (level 6, durian), free rows created at that level; 400 `TREE_NEEDS_PIT` / `PIT_WRONG_CROP`, 404 `PLOT_LOCKED` below the level |
 | POST | `/sell` | `{items:[{crop,quantity}]}`; updated Me + `sold:[{crop,quantity,unit_price,coins}],coins_gained`; 400 `BAD_ITEMS` / `NOT_ENOUGH_STOCK` (`crop,have`), 429 shared limiter; atomic batch and per-crop ledger |
 | POST | `/harvest` | `{slot}`; updated Me + `gained,crop,farm_xp_awarded,xp_delta`; 200-unit warehouse cap |
 | POST | `/harvest_all` | No body. Every ripe plot in one transaction; updated Me + `harvested:[{slot,crop,gained}],skipped:[{slot,code}],gained,farm_xp_awarded,xp_delta`. A plot that does not fit whole stays. 400 `NOTHING_RIPE`; 409 `WAREHOUSE_FULL` when none fits |
