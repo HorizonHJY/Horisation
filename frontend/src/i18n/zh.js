@@ -2495,7 +2495,14 @@ const zh = {
       "closedNotice": "账簿已关闭，成员不再变动。",
       "addPlaceholder": "添加成员姓名…",
       "add": "添加",
-      "empty": "还没有成员，先添加几个人吧。"
+      "empty": "还没有成员，先添加几个人吧。",
+      "fromFriends": "从好友添加",
+      "friendsLoading": "正在加载好友…",
+      "friendsError": "好友列表加载失败，请重试。",
+      "friendsEmpty": "没有可添加的好友了，他们都已经在这个账本里。",
+      "friendHint": "从好友添加的人，可以在自己的账单列表里打开这个账本。",
+      "friendAdded": "{name} 现在可以打开这个账本了。",
+      "friendFailed": "添加好友失败。"
     },
     "balance": {
       "title": "{name} 的余额明细",

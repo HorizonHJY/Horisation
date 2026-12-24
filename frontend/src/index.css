@@ -6976,6 +6976,34 @@ button.fr-chip:hover { filter: brightness(.96); }
   .exp-pie__legend { width: 100%; }
 }
 
+/* Friend picker on a bill's Members tab. Surface tokens, not fixed colours:
+   a card that reads white-on-white in the dark theme is a shipped bug. */
+.bill-friends { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.bill-friends__panel {
+  width: 100%; max-width: 320px; box-sizing: border-box;
+  background: var(--bg-surface); color: var(--text-primary);
+  border: 1px solid var(--border-medium); border-radius: 10px; padding: 8px;
+}
+.bill-friends__msg { font-size: .78rem; color: var(--text-muted); margin: 4px 2px 8px; }
+.bill-friends__list {
+  list-style: none; margin: 0 0 8px; padding: 0;
+  max-height: 220px; overflow-y: auto;
+}
+.bill-friends__row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border-radius: 8px; cursor: pointer;
+  font-size: .82rem; min-height: 40px;
+}
+.bill-friends__row:hover { background: var(--bg-subtle); }
+.bill-friends__row.is-selected { background: var(--accent-soft); color: var(--accent-text); }
+.bill-friends__avatar {
+  width: 26px; height: 26px; border-radius: 50%;
+  object-fit: cover; background: var(--bg-subtle); flex-shrink: 0;
+}
+.bill-friends__name { min-width: 0; overflow-wrap: anywhere; }
+.bill-friends__actions { display: flex; gap: 8px; }
+.bill-friends__hint { font-size: .72rem; color: var(--text-muted); margin: 8px 2px 0; }
+
 /* Balance cards open their own arithmetic: paid, share, and every expense
    behind the difference. */
 .bal-card {

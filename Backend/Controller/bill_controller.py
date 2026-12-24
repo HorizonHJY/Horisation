@@ -101,6 +101,47 @@ def add_participant(bill_id):
     return jsonify({'ok': True})
 
 
+@bill_bp.route('/bills/<bill_id>/participants/friend', methods=['POST'])
+@login_required
+def add_friend_participant(bill_id):
+    """Add one of my friends to this bill, as a participant *and* as a member.
+
+    A participant is a free-text name in the ledger; a member is an account
+    that can open the ledger from its own bill list. The friend picker needs
+    both, so this route is the only place the two are written together.
+
+    The account comes from the JSON body, never from a path segment, and the
+    only accepted value is a username `market_db.are_friends` confirms is the
+    caller's friend — a bill id on its own can therefore not be used to hand
+    ledger access to an arbitrary account. The participant name is the
+    friend's display name (the username is a login, not a label); a blank
+    display name falls back to the username, which is the only other string
+    stable enough to key expenses and settlements on.
+    """
+    from Backend.Controller.market_db import are_friends, db_get_user
+    data     = request.get_json() or {}
+    username = (data.get('username') or '').strip()
+    if not username:
+        return jsonify({'ok': False, 'error': 'username is required.'}), 400
+    if not bill_db.get_bill(bill_id):
+        return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
+    if bill_db.is_closed(bill_id):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
+    me = request.current_user['username']
+    if username == me or not are_friends(me, username):
+        return jsonify({'ok': False, 'error': 'Not in your friends.'}), 400
+    user = db_get_user(username)
+    if not user:
+        return jsonify({'ok': False, 'error': 'Not in your friends.'}), 400
+    name = (user.get('display_name') or '').strip() or username
+    # Both writes are idempotent: the participant is deduplicated by name and
+    # bill_members has a UNIQUE(bill_id, username).
+    if not bill_db.add_participant(bill_id, name):
+        return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
+    bill_db.add_bill_member(bill_id, username)
+    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill_id), 'participant': name})
+
+
 @bill_bp.route('/bills/<bill_id>/participants/<name>', methods=['DELETE'])
 @login_required
 def remove_participant(bill_id, name):

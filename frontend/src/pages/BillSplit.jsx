@@ -75,6 +75,109 @@ function CurrencyBadge({ amount, positive }) {
   )
 }
 
+// ── Friend picker ─────────────────────────────────────────────────────────────
+/* Adding a friend does two things the manual name input cannot: it links a
+   real account, and it hands that account access to the ledger. The list
+   therefore shows the friend's display name only — a username is a login, not
+   a label — and a blank display name reads as a neutral "member". */
+function FriendPicker({ bill, onRefresh, showToast }) {
+  const { t } = useI18n()
+  const [open, setOpen]         = useState(false)
+  const [friends, setFriends]   = useState([])
+  const [selected, setSelected] = useState(null)
+  const [state, setState]       = useState('idle')   // idle | loading | ready | error
+  const [busy, setBusy]         = useState(false)
+
+  /* Fetched each time the panel opens, not once per mount: a friendship made
+     in another tab should show up on the next open. `state` must stay out of
+     the dependency list — it changes inside the effect, and the cleanup would
+     then cancel the request this very effect just sent. */
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    setState('loading')
+    api.get('/api/friends/list').then(d => {
+      if (cancelled) return
+      if (d.ok) { setFriends(d.friends || []); setState('ready') }
+      else setState('error')
+    })
+    return () => { cancelled = true }
+  }, [open])
+
+  // Someone already on the ledger is not an option; the member list is the
+  // one that says who has access, so it is what we filter on.
+  const linked = new Set((bill.members || []).map(m => m.username))
+  const eligible = friends.filter(f => !linked.has(f.username))
+  const chosen = eligible.find(f => f.username === selected) || null
+
+  async function add() {
+    if (!chosen || busy) return
+    setBusy(true)
+    const d = await api.post(`/api/bill/bills/${bill.id}/participants/friend`,
+      { username: chosen.username })
+    setBusy(false)
+    if (d.ok) {
+      setSelected(null)
+      setOpen(false)
+      onRefresh()
+      showToast(t('bill.members.friendAdded', { name: d.participant || t('common.member') }))
+    } else {
+      showToast(t('bill.members.friendFailed'), 'danger')
+    }
+  }
+
+  return (
+    <div className="bill-friends">
+      <button type="button" className="btn btn-sm btn-outline-primary"
+        aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <i className="fas fa-user-group me-1" />{t('bill.members.fromFriends')}
+      </button>
+      {open && (
+        <div className="bill-friends__panel">
+          {state === 'loading' && (
+            <p className="bill-friends__msg" role="status">{t('bill.members.friendsLoading')}</p>
+          )}
+          {state === 'error' && (
+            <p className="bill-friends__msg" role="alert">{t('bill.members.friendsError')}</p>
+          )}
+          {state === 'ready' && eligible.length === 0 && (
+            <p className="bill-friends__msg" role="status">{t('bill.members.friendsEmpty')}</p>
+          )}
+          {state === 'ready' && eligible.length > 0 && (
+            <ul className="bill-friends__list">
+              {eligible.map(f => {
+                const label = (f.display_name || '').trim() || t('common.member')
+                return (
+                  <li key={f.username}>
+                    <label className={`bill-friends__row${selected === f.username ? ' is-selected' : ''}`}>
+                      <input type="radio" name="bill-friend" value={f.username}
+                        checked={selected === f.username} disabled={busy}
+                        onChange={() => setSelected(f.username)} />
+                      <img className="bill-friends__avatar" src={f.avatar_url || '/avatars/fox.svg'} alt="" />
+                      <span className="bill-friends__name">{label}</span>
+                    </label>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          <div className="bill-friends__actions">
+            <button type="button" className="btn btn-sm btn-primary"
+              disabled={!chosen || busy} onClick={add}>
+              <i className="fas fa-plus me-1" />{t('bill.members.add')}
+            </button>
+            <button type="button" className="btn btn-sm btn-outline-secondary"
+              disabled={busy} onClick={() => { setOpen(false); setSelected(null) }}>
+              {t('common.cancel')}
+            </button>
+          </div>
+          <p className="bill-friends__hint">{t('bill.members.friendHint')}</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Participants panel ────────────────────────────────────────────────────────
 function ParticipantsPanel({ bill, onRefresh, showToast }) {
   const { t } = useI18n()
@@ -109,14 +212,19 @@ function ParticipantsPanel({ bill, onRefresh, showToast }) {
       {bill.closed_at ? (
         <div className="alert alert-secondary py-2 small mb-3">{t('bill.members.closedNotice')}</div>
       ) : (
-        <div className="d-flex gap-2 mb-3">
-          <input className="form-control form-control-sm" placeholder={t('bill.members.addPlaceholder')}
-            value={name} onChange={e => setName(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && add()} style={{ maxWidth: 220 }} />
-          <button className="btn btn-sm btn-primary" onClick={add} disabled={loading}>
-            <i className="fas fa-plus me-1" />{t('bill.members.add')}
-          </button>
-        </div>
+        <>
+          <div className="d-flex gap-2 mb-2">
+            <input className="form-control form-control-sm" placeholder={t('bill.members.addPlaceholder')}
+              value={name} onChange={e => setName(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && !isImeEnter(e)) add() }} style={{ maxWidth: 220 }} />
+            <button className="btn btn-sm btn-primary" onClick={add} disabled={loading}>
+              <i className="fas fa-plus me-1" />{t('bill.members.add')}
+            </button>
+          </div>
+          <div className="mb-3">
+            <FriendPicker bill={bill} onRefresh={onRefresh} showToast={showToast} />
+          </div>
+        </>
       )}
       {bill.participants.length === 0 ? (
         <p className="text-muted small">{t('bill.members.empty')}</p>
