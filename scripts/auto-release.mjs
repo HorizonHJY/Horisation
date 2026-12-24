@@ -45,10 +45,11 @@ import { readRelease, nextRelease, writeRelease } from './release.mjs'
 export const NOTES_HEADING = '用户可见更新'
 export const MAX_NOTE = 400
 const MAX_SUMMARY = 1000
-// The last version that was numbered by hand inside a pull request. From the
-// next one on, a version may only come from this step or from a manual
-// release committed straight to main.
-export const LAST_HAND_NUMBERED = '1.0.76'
+// The last bump that was made by hand inside a pull request (1.0.76). After
+// it, a version may only come from this step or from a manual release
+// committed straight to main. Named by commit, not by number, so no later
+// pull request can pass as it.
+export const LAST_HAND_NUMBERED = 'e7a5deed87bb93db775e85e60eeba0c0214dd212'
 const BOT_NAME = 'github-actions[bot]', BOT_EMAIL = '41898282+github-actions[bot]@users.noreply.github.com'
 const BOT = { GIT_AUTHOR_NAME: BOT_NAME, GIT_AUTHOR_EMAIL: BOT_EMAIL, GIT_COMMITTER_NAME: BOT_NAME, GIT_COMMITTER_EMAIL: BOT_EMAIL }
 
@@ -97,17 +98,19 @@ export function parseUserNotes(body) {
 const RECORD = /^[ \t]*((?:Reviewed-by|Unreviewed):[ \t]*\S.*?)[ \t]*$/gm
 
 /**
- * The review records in one text. A `Reviewed-by:` line whose verdict is a
- * refusal (DO-NOT-SHIP, REJECT, with no SHIP beside it) is not a record, and
- * `refused` says the text holds nothing but such lines.
+ * The review record in one text: the last `Reviewed-by:` line, or failing
+ * that an `Unreviewed:` line. A verdict that is a refusal (DO-NOT-SHIP,
+ * REJECT, with no SHIP beside it) is not a record; `refused` says so.
  */
 function recordsIn(text) {
   const all = [...(text || '').replace(/\r\n/g, '\n').matchAll(RECORD)].map(m => m[1]).filter(l => !isPlaceholder(l))
   const refusal = line => /^Reviewed-by:/.test(line)
     && /DO[- ]NOT[- ]SHIP|\bREJECT/i.test(line)
     && !/\bSHIP\b/i.test(line.replace(/DO[- ]NOT[- ]SHIP/gi, ''))
-  const usable = all.find(l => !refusal(l)) || null
-  return { usable, refused: !usable && all.some(refusal) }
+  // Rounds of review are written one under the other: the last verdict decides.
+  const verdict = all.filter(l => /^Reviewed-by:/.test(l)).pop()
+  if (verdict) return refusal(verdict) ? { usable: null, refused: true } : { usable: verdict, refused: false }
+  return { usable: all[0] || null, refused: false }
 }
 
 /**
@@ -152,7 +155,7 @@ async function prFromApi(sha) {
   // A commit on main's own line belongs to a merged PR as its merge or squash
   // commit, or as one of the commits a rebase merge put there.
   const merged = (await res.json()).filter(p => p.merged_at)
-  const pr = merged.find(p => p.merge_commit_sha === sha) || merged[0] || null
+  const pr = merged.find(p => p.merge_commit_sha === sha) || merged.find(p => p.base?.ref === 'main') || null
   return pr && { number: pr.number, title: pr.title || '', body: pr.body || '' }
 }
 
@@ -172,7 +175,7 @@ export async function plan(repo, prOf) {
   // with neither a note nor a review record ever read, however many commits
   // have landed since.
   const versionAt = rev => { try { return JSON.parse(git(repo, ['show', `${rev}:${RELEASE_FILE}`])).version } catch { return null } }
-  if (versionAt(gate.base) !== LAST_HAND_NUMBERED) {
+  if (git(repo, ['rev-parse', gate.base]).trim() !== LAST_HAND_NUMBERED) {
     const within = sha => { try { git(repo, ['merge-base', '--is-ancestor', gate.base, sha]); return true } catch { return false } }
     let carrier = null
     for (const sha of lines(git(repo, ['rev-list', '--first-parent', 'HEAD']))) {
@@ -228,14 +231,18 @@ export function explain(result) {
         + result.missing.map(n => `  ${n}\n`).join('')
         + '\nA pull request needs one such line in its description (a merged one can still be edited):\n\n'
         + '  Reviewed-by: reviewer — verdict\n  Unreviewed: author model\n'
-        + (result.direct ? '\nA commit pushed straight to main cannot be given one afterwards. Release by hand instead:\n'
-          + '  node scripts/release.mjs --zh "…" --en "…", commit release.json with a review record in the message, push.\n' : '')
+        + (result.direct ? '\nA commit pushed straight to main cannot be given one afterwards. Release by hand instead, on main:\n'
+          + '  git commit --allow-empty -m "Reviewed-by: reviewer — verdict"   (release.mjs wants a review record on HEAD; name what was reviewed)\n'
+        + '  node scripts/release.mjs --zh "…" --en "…"\n'
+        + '  commit release.json, push.\n' : '')
         + '\nNothing was bumped and nothing was deployed. Once the lines are there, re-run this workflow run.'
     case 'pr-bumped':
       return `Automatic release stopped: PR #${result.pr.number} set the version to ${result.version} in ${RELEASE_FILE} itself.\n`
         + 'A pull request does not carry a version number; main assigns it after the merge. Its code was never checked for a note or a review record.\n'
         + 'After reviewing what that PR brought in, release by hand, straight on main:\n'
-        + '  node scripts/release.mjs --zh "…" --en "…", commit release.json with a review record in the message, push.\n'
+        + '  git commit --allow-empty -m "Reviewed-by: reviewer — verdict"   (release.mjs wants a review record on HEAD; name what was reviewed)\n'
+        + '  node scripts/release.mjs --zh "…" --en "…"\n'
+        + '  commit release.json, push.\n'
         + 'Nothing was deployed.'
     case 'no-pr':
       return 'Automatic release stopped: the newest unreleased change on main is not the merge of a pull request, so there is no description to take the release note from.\n'

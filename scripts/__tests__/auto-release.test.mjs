@@ -110,6 +110,8 @@ test('reviewRecordOf: the description outranks the commit message; hints, exampl
   assert.equal(reviewRecordOf('Reviewed-by: Opus — DO-NOT-SHIP', ''), null)
   assert.equal(reviewRecordOf('Reviewed-by: Opus — DO-NOT-SHIP', 'feat: x\n\nUnreviewed: Fable'), null, 'a refusal in the description is final')
   assert.equal(reviewRecordOf('Reviewed-by: Opus — DO-NOT-SHIP\nReviewed-by: Opus — SHIP', ''), 'Reviewed-by: Opus — SHIP', 'a later round')
+  assert.equal(reviewRecordOf('Reviewed-by: Opus — SHIP\nReviewed-by: Opus — DO-NOT-SHIP', ''), null, 'the last verdict decides')
+  assert.equal(reviewRecordOf('Unreviewed: Fable\nReviewed-by: Opus — DO-NOT-SHIP', 'Unreviewed: Fable'), null)
   assert.equal(reviewRecordOf('Reviewed-by: Opus — SHIP (first round DO-NOT-SHIP, fixed)', ''), 'Reviewed-by: Opus — SHIP (first round DO-NOT-SHIP, fixed)')
   assert.equal(reviewRecordOf('Reviewed-by: Opus <noreply@example.com> — SHIP', ''), 'Reviewed-by: Opus <noreply@example.com> — SHIP')
   assert.equal(reviewRecordOf('we say Reviewed-by: in prose', ''), null)
@@ -266,6 +268,7 @@ test('a PR that brings its own version bump is refused, and stays refused whatev
     assert.equal(out.status, 1)
     assert.match(out.stderr, /PR #1 set the version to 1\.0\.77 in release\.json itself/)
     assert.match(out.stderr, /Nothing was deployed/)
+    assert.match(out.stderr, /git commit --allow-empty -m "Reviewed-by: /)
     assert.equal(w.release().version, '1.0.77')
   }
   refused()
