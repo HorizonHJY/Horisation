@@ -355,7 +355,9 @@ h1, h2, h3, h4, h5, h6,
 .page-head__sub { margin: 0; color: var(--text-secondary); font-size: .95rem; }
 .page-head__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .page-head__count { font-family: var(--font-body, inherit); font-size: .75rem; letter-spacing: 0; align-self: center; }
-.page-shell--narrow > :not(.page-head):not(.position-fixed):not(.app-toast) {
+/* Specificity 0 on purpose (:where): a block under the head that has its own,
+   smaller max-width (a 330px word card, a 420px list) keeps it. */
+:where(.page-shell--narrow) > :where(:not(.page-head, .position-fixed, .app-toast)) {
   max-width: var(--page-body-max);
   margin-inline: auto;
 }
@@ -3580,7 +3582,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* The head and the tabs run the width of the paper; what a tab shows (a form,
    a chart, a long reading) is held to a reading width and centred. */
 .bazi__inner { position: relative; z-index: 1; }
-.bazi__inner > :not(.bazi__head):not(.bz-tabs) { max-width: 1080px; margin-inline: auto; }
+:where(.bazi__inner) > :where(:not(.bazi__head, .bz-tabs)) { max-width: 1080px; margin-inline: auto; }
 
 .bz-el--wood { color: var(--bz-wood); }   .bz-bg--wood { background: var(--bz-wood); }
 .bz-el--fire { color: var(--bz-fire); }   .bz-bg--fire { background: var(--bz-fire); }
@@ -4403,7 +4405,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* ── MBTI ────────────────────────────────────────────────────────── */
 .mbti-page__inner { max-width: 760px; margin: 0 auto; }
 .mbti-h { font-family: var(--font-display, Georgia, serif); font-weight: 600; margin: 0 0 10px; }
-.mbti-h__sub { font-family: var(--font-display, Georgia, serif); font-size: .85rem; color: var(--text-muted, #94a3b8);
+.mbti-h__sub { font-family: var(--font-display, Georgia, serif); font-size: .85rem; color: var(--text-muted);
                letter-spacing: .15em; font-weight: 400; }
 .mbti-sub   { font-size: .9rem; font-weight: 600; color: var(--text-primary, #111); margin: 16px 0 6px; }
 
@@ -6749,12 +6751,11 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 /* ── Who is the Undercover ─────────────────────────────────────────────── */
 .uc-page { --page-body-max: 760px; padding-bottom: 72px; }
-.uc-code { text-align: center; }
 .uc-back {
   border: 0; background: transparent; padding: 4px 0;
   color: var(--text-secondary); font-size: 13px; cursor: pointer;
 }
-.uc-code { font-size: 13px; color: var(--text-secondary); margin-top: 6px; }
+.uc-code { font-size: 13px; color: var(--text-secondary); margin: 0 0 14px; text-align: center; }
 .uc-code strong { font-family: var(--font-mono, ui-monospace, monospace); letter-spacing: .18em; color: var(--text-primary); font-size: 16px; }
 .uc-mini {
   border: 1px solid var(--border-medium); background: transparent;

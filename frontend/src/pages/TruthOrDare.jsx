@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import PageShell, { PageHead } from '../components/PageShell'
+import { PageHead } from '../components/PageShell'
 import { api } from '../api'
 import HandLoader from '../components/HandLoader'
 import { useI18n } from '../i18n'

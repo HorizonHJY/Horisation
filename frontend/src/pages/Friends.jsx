@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
-import PageShell, { PageHead } from '../components/PageShell'
+import { PageHead } from '../components/PageShell'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import AddFriendButton from '../components/AddFriendButton'

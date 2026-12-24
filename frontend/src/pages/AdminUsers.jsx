@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import PageShell, { PageHead } from '../components/PageShell'
+import PageShell from '../components/PageShell'
 import { useAuth } from '../App'
 import { useNavigate } from 'react-router-dom'
 import HandLoader from '../components/HandLoader'

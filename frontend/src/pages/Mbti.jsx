@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import PageShell, { PageHead } from '../components/PageShell'
+import { PageHead } from '../components/PageShell'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'

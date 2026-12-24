@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import PageShell, { PageHead } from '../components/PageShell'
+import { PageHead } from '../components/PageShell'
 import { useAuth } from '../App'
 import { useI18n, errText } from '../i18n/index.jsx'
 import { summaryOf, dateOf, sortReleasesDesc } from '../lib/release.js'

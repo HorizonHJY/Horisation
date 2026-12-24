@@ -3116,7 +3116,6 @@ const en = {
   "games": {
     "you": " (You)",
     "truthOrDare": {
-      "kicker": "TRUTH OR DARE",
       "title": "Truth or Dare",
       "level": {
         "ice": "Easy",
@@ -3153,7 +3152,6 @@ const en = {
       "usedCount": "{n} used this round"
     },
     "undercover": {
-      "kicker": "WHO IS THE UNDERCOVER",
       "title": "Who Is Undercover",
       "createFailed": "Could not create the room.",
       "needCode": "Enter a room code.",

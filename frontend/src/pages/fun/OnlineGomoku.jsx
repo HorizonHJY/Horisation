@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import PageShell, { PageHead } from '../../components/PageShell'
+import { PageHead } from '../../components/PageShell'
 import { useAuth } from '../../App'
 import { useSocket } from '../../components/SocketProvider'
 import { useI18n } from '../../i18n'
