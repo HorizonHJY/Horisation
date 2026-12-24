@@ -31,10 +31,11 @@ Horizon：用户在设置里看到的版本号，要等于版本历史里最新�
 
 ## 检查的规则
 
-- 基准：`release.json` 的 `version` 上次变化的提交（只改说明文字不算）。
-- 范围：基准到 HEAD 之间的非合并提交。
-- 拦下：有提交改了 `deploy.yml` 的 `paths-ignore` 之外的文件，且提交信息没有 `[no-release]`。
-- 放行：HEAD 的提交信息带 `[no-release]`，整次放行。
+- 基准：`release.json` 的 `version` 上次升高的提交（只改说明文字、退回旧号都不算）。
+- 范围：基准到 HEAD 之间的提交；合并提交只看合并时手改的文件。
+- 拦下：有提交改了 `deploy.yml` 的 `paths-ignore` 之外的文件，且没有标 `[no-release]`。
+- 放行：`[no-release]` 单独一行才算。标在合并提交上，只放行那次合并带进来的提交；不会放行更早的未发版提交。
+- 浅克隆直接报错（退出码 2），不当成「刚升过版本」。
 - 脚本里的忽略清单和 `deploy.yml` 的 `paths-ignore` 是两份，测试会读 `deploy.yml` 比对，不一致就失败。
 - 不放在 PR 检查里：`release.mjs` 要求合并提交先有评审记录，升版本在合并之后。
 
@@ -62,13 +63,14 @@ Horizon：用户在设置里看到的版本号，要等于版本历史里最新�
 | --- | --- | --- |
 | 接口正常显示接口的号；失败显示构建的号 | `node --test src/lib/__tests__/release.test.js` | `shownVersion` 3 项通过 |
 | 构建的号来自 `release.json`，不再有 1.0.1 | `node --test src/lib/__tests__/buildVersion.test.js`；`npm run build` 后在 `dist/assets` 里搜 `"1.0.1"` | 3 项通过；搜不到 |
-| 检查脚本三种情况 | `node --test ../scripts/__tests__/check-release-bump.test.mjs` | 11 项通过 |
+| 检查脚本三种情况 | `node --test ../scripts/__tests__/check-release-bump.test.mjs` | 17 项通过 |
 | 设置页实际显示 | `node tests/version-settings-check.mjs`（环境变量见 `tests/smoke-lib.mjs`） | 16/16 |
-| 当前 main 会被拦下 | `node ../scripts/check-release-bump.mjs` | 退出码 1，列出 #35、#37、#38、#39 的提交 |
+| 本分支会被拦下 | `node ../scripts/check-release-bump.mjs` | 退出码 1，列出 #35、#37、#38、#39 的提交和本 PR 的提交 |
 
 ## 风险
 
 - 合并后的第一次部署会失败一次（见上面的顺序）。
 - 先在分支里升版本再合并时，如果 main 上还有别的未发版提交，检查仍会拦下，需要再升一次。
 - 检查只看提交信息里的 `[no-release]`，标错了它不知道。
+- 服务器上的 `deploy.sh` 拉的是当时的 `origin/main`，不是检查过的提交；部署进行中不要合并。
 - 接口返回的号和构建的号只会在部署进行中的几秒内不同；那时设置页显示的是已记录的上一版。

@@ -1,6 +1,6 @@
 # 版本号统一：证据（2026-12-23）
 
-计划：`Doc/plans/2026-12-23-version-unify.md`。作者 Fable 5.2。评审：待做。
+计划：`Doc/plans/2026-12-23-version-unify.md`。作者 Fable 5.2。评审 Opus：首轮 DO-NOT-SHIP（两个 P1，都在检查脚本），已修；详见 `Doc/log.md` 对应条目。
 
 ## 截图
 
@@ -19,10 +19,10 @@
 
 ## 测试结果
 
-- 新增测试 17 项通过：检查脚本 11、`shownVersion` 3、构建版本 3。
-- `npm test`（Windows）：200 项，198 通过。不过的 2 项是 `dict.test.js` 的 CJK 预算（路径是反斜杠，对不上预算表的键）和 Market 文案边界（CRLF 换行），涉及的文件本次没有改。i18n shadow 单独跑通过。
+- 新增测试 23 项通过：检查脚本 17、`shownVersion` 3、构建版本 3。
+- `npm test`（Windows）：206 项，204 通过。不过的 2 项是 `dict.test.js` 的 CJK 预算（路径是反斜杠，对不上预算表的键）和 Market 文案边界（CRLF 换行），涉及的文件本次没有改。i18n shadow 单独跑通过。
 - `npm run build` 通过；`dist/assets` 里有 `1.0.76`，没有 `"1.0.1"`。
-- 在 main（`feed9da`）加本次改动上跑 `node scripts/check-release-bump.mjs`：退出码 1，列出 `b60f8e9`（#35）、`cadb740`（#37）、`1c547e4`（#38）、`52a440b`（#39）。
+- 在本分支上跑 `node scripts/check-release-bump.mjs`：退出码 1，列出 `b60f8e9`（#35）、`cadb740`（#37）、`1c547e4`（#38）、`52a440b` 和 `db765f1`（#39）、`6a9463b`（本 PR）。
 
 ## 没验证到的
 

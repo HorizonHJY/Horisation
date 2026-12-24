@@ -6,13 +6,15 @@
 // version history describing a site that no longer exists, which is what
 // happened to four merges in a row before this check (1.0.76, 2026-12-23).
 //
-// Rule: take the newest commit that changed release.json's "version". Every
-// non-merge commit after it that touches a file the deploy workflow would
-// deploy must carry [no-release] in its message, or the check fails. A HEAD
-// commit (the merge commit, usually) carrying [no-release] lets the whole
-// push through.
+// Rule: take the newest commit that raised release.json's "version". Every
+// commit after it that touches a file the deploy workflow would deploy must
+// carry [no-release], or the check fails. The tag counts only on a line of
+// its own, so a message that merely talks about it is not exempt. On a merge
+// commit the tag also covers the commits that merge brought in, and nothing
+// else: an earlier unreleased commit stays blocked whatever lands on top.
 //
-// Needs full history: actions/checkout with fetch-depth: 0.
+// Needs full history: actions/checkout with fetch-depth: 0. A shallow clone
+// is refused rather than read as "just bumped".
 //
 // Usage:
 //   node scripts/check-release-bump.mjs            # check the repo this file is in
@@ -45,6 +47,23 @@ export function isDeployable(path) {
   return true
 }
 
+/** The tag counts on a line of its own; a sentence that mentions it does not. */
+export function isTagged(message) {
+  return /^[ \t]*\[no-release\][ \t]*\r?$/m.test(message || '')
+}
+
+/** 1 / 0 / -1 for dotted numeric versions; unparseable input compares as lower. */
+export function compareVersions(a, b) {
+  const parts = v => (typeof v === 'string' && /^\d+(\.\d+)*$/.test(v)) ? v.split('.').map(Number) : null
+  const x = parts(a), y = parts(b)
+  if (!x || !y) return x ? 1 : (y ? -1 : 0)
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0)
+    if (d) return d > 0 ? 1 : -1
+  }
+  return 0
+}
+
 function git(repo, args) {
   return execFileSync('git', args, { cwd: repo, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] })
 }
@@ -57,13 +76,26 @@ function versionAt(repo, rev) {
   }
 }
 
-/** Newest commit in which release.json's version differs from its parent's. */
+/** Newest commit in which release.json's version is higher than its first
+ *  parent's. A reworded summary or a revert to an older number is not a bump. */
 export function lastBumpCommit(repo) {
   const shas = git(repo, ['log', '--format=%H', '--', RELEASE_FILE]).split('\n').filter(Boolean)
   for (const sha of shas) {
-    if (versionAt(repo, sha) !== versionAt(repo, `${sha}^`)) return sha
+    const mine = versionAt(repo, sha)
+    if (mine && compareVersions(mine, versionAt(repo, `${sha}^`)) > 0) return sha
   }
   return null
+}
+
+const lines = text => text.split('\n').filter(Boolean)
+const messageOf = (repo, sha) => git(repo, ['log', '-1', '--format=%B', sha])
+
+/** Files a commit changed. For a merge: only what differs from every parent
+ *  (a conflict resolution or a hand edit), since the merged commits are
+ *  judged on their own. -z keeps non-ASCII paths unquoted. */
+function filesOf(repo, sha, isMerge) {
+  const args = ['diff-tree', '--no-commit-id', '--name-only', '-r', '-z']
+  return git(repo, [...args, ...(isMerge ? ['-c'] : []), sha]).split('\0').filter(Boolean)
 }
 
 /**
@@ -78,18 +110,25 @@ export function checkReleaseBump(repo) {
     return { ok: false, reason: 'no-release-file', version, base, offenders: [] }
   }
 
-  const headMessage = git(repo, ['log', '-1', '--format=%B', 'HEAD'])
-  if (headMessage.includes(SKIP_TAG)) {
-    return { ok: true, reason: 'head-tagged', version, base, offenders: [] }
+  if (git(repo, ['rev-parse', '--is-shallow-repository']).trim() === 'true') {
+    throw new Error('this is a shallow clone')
+  }
+
+  const merges = new Set(lines(git(repo, ['rev-list', '--merges', `${base}..HEAD`])))
+  const commits = lines(git(repo, ['rev-list', `${base}..HEAD`]))
+  // A tagged merge speaks for the commits it brought in, and only those.
+  const covered = new Set()
+  for (const sha of merges) {
+    if (!isTagged(messageOf(repo, sha))) continue
+    for (const c of lines(git(repo, ['rev-list', `${sha}^1..${sha}`]))) covered.add(c)
   }
 
   const offenders = []
-  const commits = git(repo, ['rev-list', '--no-merges', `${base}..HEAD`]).split('\n').filter(Boolean)
   for (const sha of commits) {
-    const message = git(repo, ['log', '-1', '--format=%B', sha])
-    if (message.includes(SKIP_TAG)) continue
-    const files = git(repo, ['diff-tree', '--no-commit-id', '--name-only', '-r', sha])
-      .split('\n').filter(Boolean).filter(isDeployable)
+    if (covered.has(sha)) continue
+    const message = messageOf(repo, sha)
+    if (isTagged(message)) continue
+    const files = filesOf(repo, sha, merges.has(sha)).filter(isDeployable)
     if (files.length) offenders.push({ sha: sha.slice(0, 7), subject: message.split('\n')[0], files })
   }
   return {
@@ -106,7 +145,6 @@ export function report(result) {
     const why = {
       'bumped': `release.json is at ${result.version} and nothing was committed after that bump.`,
       'nothing-deployable': `release.json is at ${result.version}; commits since that bump change no deployed file, or are tagged ${SKIP_TAG}.`,
-      'head-tagged': `HEAD carries ${SKIP_TAG}; release.json stays at ${result.version}.`,
     }[result.reason]
     lines.push(`Release bump check passed: ${why}`)
     return lines.join('\n')
@@ -129,7 +167,7 @@ export function report(result) {
   lines.push('  node scripts/release.mjs --zh "一句话说明" --en "one-line summary"')
   lines.push('')
   lines.push('then commit release.json (message body: the "Release: 1.0.XX" line the script prints) and push.')
-  lines.push(`A commit that really ships nothing users can see may carry ${SKIP_TAG} in its message instead.`)
+  lines.push(`A commit that really ships nothing users can see may carry ${SKIP_TAG} on a line of its own instead.`)
   return lines.join('\n')
 }
 
@@ -141,7 +179,7 @@ function main() {
     result = checkReleaseBump(repo)
   } catch (e) {
     console.error(`Release bump check could not run: ${e.message}`)
-    console.error('It needs full git history (actions/checkout with fetch-depth: 0).')
+    console.error('It needs a git checkout with full history (actions/checkout with fetch-depth: 0).')
     process.exit(2)
   }
   const text = report(result)

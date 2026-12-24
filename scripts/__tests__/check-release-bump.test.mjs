@@ -6,9 +6,9 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
-  checkReleaseBump, report, isDeployable, DEPLOY_PATHS_IGNORE, SKIP_TAG,
+  checkReleaseBump, report, isDeployable, isTagged, compareVersions, DEPLOY_PATHS_IGNORE, SKIP_TAG,
 } from '../check-release-bump.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -82,8 +82,6 @@ test('a commit tagged [no-release] passes; an untagged one next to it does not',
   const r = repo()
   r.commit(`chore: rename a test helper\n\n${SKIP_TAG}`, { 'tests/helper.py': 'x = 1\n' })
   assert.equal(checkReleaseBump(r.dir).ok, true)
-  r.commit('docs: note', { 'Doc/log.md': '# log\n' })   // the tagged commit is no longer HEAD
-  assert.equal(checkReleaseBump(r.dir).ok, true)
   assert.equal(checkReleaseBump(r.dir).reason, 'nothing-deployable')
   r.commit('feat: real change', { 'app.py': 'a = 3\n' })
   const result = checkReleaseBump(r.dir)
@@ -91,15 +89,89 @@ test('a commit tagged [no-release] passes; an untagged one next to it does not',
   assert.deepEqual(result.offenders.map(o => o.subject), ['feat: real change'])
 })
 
-test('[no-release] on the HEAD (merge) commit lets the whole push through', () => {
+test('a message that only mentions the tag is not exempt', () => {
+  const r = repo()
+  r.commit(`feat: gate\n\nThe deploy refuses unreleased code unless the\ncommit says ${SKIP_TAG}.`, { 'app.py': 'a = 5\n' })
+  assert.equal(checkReleaseBump(r.dir).ok, false)
+  assert.equal(isTagged(`x\n\n${SKIP_TAG}`), true)
+  assert.equal(isTagged(`x\r\n\r\n  ${SKIP_TAG}  \r\n`), true)
+  assert.equal(isTagged(`docs: log ${SKIP_TAG}`), false)
+  assert.equal(isTagged(`says ${SKIP_TAG}.`), false)
+  assert.equal(isTagged(''), false)
+})
+
+test('a tagged commit on top does not clear an earlier unreleased one', () => {
+  const r = repo()
+  r.commit('feat: unreleased', { 'app.py': 'a = 6\n' })
+  r.commit(`chore: tests only\n\n${SKIP_TAG}`, { 'tests/t.py': 'x = 1\n' })
+  const plain = checkReleaseBump(r.dir)
+  assert.equal(plain.ok, false)
+  assert.deepEqual(plain.offenders.map(o => o.subject), ['feat: unreleased'])
+
+  r.git('checkout', '-q', '-b', 'topic')
+  r.commit('chore: more tooling', { 'scripts/tool.mjs': '1\n' })
+  r.git('checkout', '-q', 'main')
+  r.git('merge', '-q', '--no-ff', 'topic', '-m', `Merge topic\n\n${SKIP_TAG}`)
+  const merged = checkReleaseBump(r.dir)
+  assert.equal(merged.ok, false)
+  assert.deepEqual(merged.offenders.map(o => o.subject), ['feat: unreleased'])
+})
+
+test('a tagged merge covers what it brought in, and stays covered on later pushes', () => {
   const r = repo()
   r.git('checkout', '-q', '-b', 'topic')
   r.commit('chore: ci tooling', { 'scripts/tool.mjs': '1\n' })
   r.git('checkout', '-q', 'main')
   r.git('merge', '-q', '--no-ff', 'topic', '-m', `Merge topic\n\n${SKIP_TAG}`)
+  assert.equal(checkReleaseBump(r.dir).ok, true)
+  assert.equal(checkReleaseBump(r.dir).reason, 'nothing-deployable')
+  r.commit('docs: note', { 'Doc/log.md': '# log\n' })
+  assert.equal(checkReleaseBump(r.dir).ok, true)
+})
+
+test('code changed by hand inside a merge commit is seen', () => {
+  const r = repo()
+  r.git('checkout', '-q', '-b', 'topic')
+  r.commit('docs: on a branch', { 'Doc/a.md': 'a\n' })
+  r.git('checkout', '-q', 'main')
+  r.commit('docs: on main', { 'Doc/b.md': 'b\n' })
+  r.git('merge', '-q', '--no-ff', '--no-commit', 'topic')
+  r.commit('Merge topic', { 'app.py': 'a = 7\n' })
   const result = checkReleaseBump(r.dir)
-  assert.equal(result.ok, true)
-  assert.equal(result.reason, 'head-tagged')
+  assert.equal(result.ok, false)
+  assert.deepEqual(result.offenders.map(o => o.files), [['app.py']])
+})
+
+test('a docs file with a non-ASCII name is still a docs file', () => {
+  const r = repo()
+  r.git('config', 'core.quotepath', 'true')
+  r.commit('docs: notes', { ['Doc/' + String.fromCharCode(0x8bf4, 0x660e) + '.md']: 'x\n' })
+  assert.equal(checkReleaseBump(r.dir).ok, true)
+})
+
+test('going back to an older version number is not a bump', () => {
+  const r = repo()
+  r.commit('chore(release): 1.0.77', { 'release.json': r.release('1.0.77'), 'app.py': 'a = 8\n' })
+  assert.equal(checkReleaseBump(r.dir).ok, true)
+  r.commit('revert the release', { 'release.json': r.release('1.0.76'), 'app.py': 'a = 1\n' })
+  assert.equal(checkReleaseBump(r.dir).ok, false)
+  assert.equal(compareVersions('1.0.77', '1.0.76'), 1)
+  assert.equal(compareVersions('1.1.00', '1.0.99'), 1)
+  assert.equal(compareVersions('1.0.76', '1.0.76'), 0)
+  assert.equal(compareVersions('1.0.9', '1.0.10'), -1)
+  assert.equal(compareVersions('1.0.76', null), 1)
+})
+
+test('a shallow clone is refused, not read as freshly bumped', () => {
+  const r = repo()
+  r.commit('feat: unreleased', { 'app.py': 'a = 9\n' })
+  const shallow = mkdtempSync(join(tmpdir(), 'release-gate-shallow-'))
+  made.push(shallow)
+  execFileSync('git', ['clone', '-q', '--depth', '1', pathToFileURL(r.dir).href, shallow], { env: ENV })
+  assert.throws(() => checkReleaseBump(shallow), /shallow/)
+  const run = spawnSync(process.execPath, [SCRIPT, '--repo', shallow], { env: ENV, encoding: 'utf-8' })
+  assert.equal(run.status, 2)
+  assert.match(run.stderr, /fetch-depth: 0/)
 })
 
 test('a merged branch is judged by its commits, and a bump on top clears it', () => {
