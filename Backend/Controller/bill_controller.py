@@ -15,8 +15,9 @@ bill_bp = Blueprint('bill', __name__, url_prefix='/api/bill')
 # rendered to everyone on the bill, so the username never stands in for a
 # missing label. Matches the front end's `common.member` and the same
 # fallback in farm_db; translating it would make the stored participant name
-# depend on the adder's locale, so it is deliberately one fixed string.
-PARTICIPANT_FALLBACK_NAME = 'Member'
+# depend on the adder's locale, so it is deliberately one fixed string. The
+# member list needs the same answer, so the constant lives in `bill_db`.
+PARTICIPANT_FALLBACK_NAME = bill_db.MEMBER_FALLBACK_NAME
 
 
 def _parse_spent_at(value):
@@ -168,19 +169,67 @@ def add_friend_participant(bill_id):
                                  'Ask them to set a display name first.'}), 409
     # Both writes are idempotent: the participant is deduplicated by name and
     # bill_members has a UNIQUE(bill_id, username).
-    if not bill_db.add_participant(bill_id, name):
+    if not bill_db.add_participant(bill_id, name, username=username):
         return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
     bill_db.add_bill_member(bill_id, username)
     return jsonify({'ok': True, 'bill': bill_db.get_bill(bill_id), 'participant': name})
 
 
+@bill_bp.route('/bills/<bill_id>/participants/<name>', methods=['PATCH'])
+@login_required
+def rename_participant(bill_id, name):
+    """Rename a guest row, carrying its expenses and transfers with it.
+
+    Only a guest: an account's name belongs to its profile, is what every
+    other screen shows, and a ledger-only alias would read as a second person.
+    A name another row already uses is a 409 rather than a merge — the two
+    would pool their balances under one label.
+    """
+    data = request.get_json() or {}
+    new_name = (data.get('name') or '').strip()
+    if not new_name:
+        return jsonify({'ok': False, 'error': 'Name is required.'}), 400
+    res = bill_db.rename_participant(bill_id, name, new_name)
+    if res == 'nobill':
+        return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
+    if res == 'closed':
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
+    if res == 'nosuch':
+        return jsonify({'ok': False, 'error': 'No such member.'}), 404
+    if res == 'account':
+        return jsonify({'ok': False, 'code': 'ACCOUNT_NAME_READONLY',
+                        'error': 'An account member is named by its profile.'}), 409
+    if res == 'taken':
+        return jsonify({'ok': False, 'code': 'PARTICIPANT_NAME_TAKEN',
+                        'error': 'That name is already on this bill.'}), 409
+    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill_id)})
+
+
 @bill_bp.route('/bills/<bill_id>/participants/<name>', methods=['DELETE'])
 @login_required
 def remove_participant(bill_id, name):
-    if bill_db.is_closed(bill_id):
+    """Remove one member row: the name, and an account's access with it.
+
+    An account removed from the table also loses `bill_members`, so the table
+    and who can actually open the ledger stay the same answer. The creator is
+    never removable. A name an expense still points at is refused, because
+    dropping it would re-split that money between the people left.
+    """
+    res = bill_db.remove_member(bill_id, name)
+    if res == 'nobill':
+        return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
+    if res == 'closed':
         return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
-    bill_db.remove_participant(bill_id, name)
-    return jsonify({'ok': True})
+    if res == 'owner':
+        return jsonify({'ok': False, 'code': 'MEMBER_IS_OWNER',
+                        'error': 'The creator cannot be removed.'}), 403
+    if res == 'inuse':
+        return jsonify({'ok': False, 'code': 'PARTICIPANT_IN_USE',
+                        'error': 'That member is part of an expense.'}), 409
+    if res == 'nosuch':
+        # Already gone is the state the caller asked for.
+        return jsonify({'ok': True, 'bill': bill_db.get_bill(bill_id)})
+    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill_id)})
 
 
 # ── Expenses ──────────────────────────────────────────────────────────────────

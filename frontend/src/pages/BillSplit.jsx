@@ -3,11 +3,12 @@ import { api } from '../api'
 import { roundCents } from '../lib/roundCents'
 import { isImeEnter } from '../lib/enterSubmit'
 import ExpenseForm from '../components/ExpenseForm'
-import MemberChips from '../components/MemberChips'
+import BillMembersTable from '../components/BillMembersTable'
 import ExpenseDateGroups from '../components/ExpenseDateGroups'
 import ExpensePie from '../components/ExpensePie'
 import SettlementList from '../components/SettlementList'
 import Modal from '../components/Modal'
+import { memberRows, isInUse } from '../lib/billMembers'
 import { useI18n } from '../i18n'
 
 /* A date-only string is noon UTC, not midnight, so the local calendar day is
@@ -187,71 +188,96 @@ function FriendPicker({ bill, onRefresh, showToast }) {
   )
 }
 
-// ── Participants panel ────────────────────────────────────────────────────────
-function ParticipantsPanel({ bill, onRefresh, showToast }) {
+// ── Members panel ─────────────────────────────────────────────────────────────
+/* One section for everyone on the bill: the two ways to add somebody, then
+   the table of who is already here. There is no second list of "who can open
+   this" above it — that was the same people said twice, in a different
+   vocabulary, and nobody could tell the two apart. The Type column answers it
+   instead, row by row. */
+function MembersPanel({ bill, onRefresh, showToast }) {
   const { t } = useI18n()
   const [name, setName] = useState('')
   const [loading, setLoading] = useState(false)
+  const rows = memberRows(bill)
+  const closed = !!bill.closed_at
 
   async function add() {
     const n = name.trim()
-    if (!n || bill.participants.includes(n)) return
+    if (!n || loading) return
+    if (rows.some(r => r.display_name.toLowerCase() === n.toLowerCase())) {
+      showToast(t('bill.members.nameTaken'), 'danger')
+      return
+    }
     setLoading(true)
-    await api.post(`/api/bill/bills/${bill.id}/participants`, { name: n })
-    setName('')
+    const d = await api.post(`/api/bill/bills/${bill.id}/participants`, { name: n })
     setLoading(false)
+    if (!d.ok) { showToast(t('bill.members.addFailed'), 'danger'); return }
+    setName('')
     onRefresh()
+    showToast(t('bill.members.guestAdded', { name: n }))
   }
 
-  async function remove(p) {
-    const used = bill.expenses.some(e => e.paidBy === p || e.splitAmong.includes(p))
-    if (used) { alert(t('bill.members.inUse', { name: p })); return }
-    await api.delete(`/api/bill/bills/${bill.id}/participants/${encodeURIComponent(p)}`)
-    onRefresh()
+  /* A rename is not a label change: the expenses and the settlement split on
+     this name, so the server moves them in one transaction. The page only
+     reports what happened. */
+  async function rename(row, next) {
+    const d = await api.patch(
+      `/api/bill/bills/${bill.id}/participants/${encodeURIComponent(row.participant_name)}`,
+      { name: next })
+    if (d.ok) {
+      onRefresh()
+      showToast(t('bill.members.renamed', { name: row.display_name, next }))
+      return true
+    }
+    showToast(t(d.code === 'PARTICIPANT_NAME_TAKEN' ? 'bill.members.nameTaken'
+      : d.code === 'ACCOUNT_NAME_READONLY' ? 'bill.members.accountReadonly'
+      : 'bill.members.renameFailed'), 'danger')
+    return false
+  }
+
+  async function remove(row) {
+    const question = row.kind === 'account'
+      ? t('bill.members.removeAccountConfirm', { name: row.display_name })
+      : t('bill.members.removeGuestConfirm', { name: row.display_name })
+    if (!window.confirm(question)) return
+    const label = row.participant_name || row.display_name
+    const d = await api.delete(
+      `/api/bill/bills/${bill.id}/participants/${encodeURIComponent(label)}`)
+    if (d.ok) {
+      onRefresh()
+      showToast(t('bill.members.removed', { name: row.display_name }))
+      return
+    }
+    showToast(t(d.code === 'PARTICIPANT_IN_USE' ? 'bill.members.inUse'
+      : d.code === 'MEMBER_IS_OWNER' ? 'bill.members.ownerLocked'
+      : 'bill.members.removeFailed', { name: row.display_name }), 'danger')
   }
 
   return (
-    <div>
-      <div className="mb-3">
-        <div className="text-muted small mb-1">{t('bill.members.whoCanAccess')}</div>
-        <div className="d-flex flex-wrap gap-2">
-          <MemberChips members={bill.members} showToast={showToast} />
-        </div>
+    <div className="bill-members">
+      <div className="bill-members__head">
+        <h6 className="bill-members__heading">
+          {t('bill.members.heading', { n: rows.length })}
+        </h6>
       </div>
-      {bill.closed_at ? (
+      {closed ? (
         <div className="alert alert-secondary py-2 small mb-3">{t('bill.members.closedNotice')}</div>
       ) : (
-        <>
-          <div className="d-flex gap-2 mb-2">
+        <div className="bill-members__add">
+          <div className="bill-members__add-row">
             <input className="form-control form-control-sm" placeholder={t('bill.members.addPlaceholder')}
               value={name} onChange={e => setName(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && !isImeEnter(e)) add() }} style={{ maxWidth: 220 }} />
+              onKeyDown={e => { if (e.key === 'Enter' && !isImeEnter(e)) add() }} />
             <button className="btn btn-sm btn-primary" onClick={add} disabled={loading}>
               <i className="fas fa-plus me-1" />{t('bill.members.add')}
             </button>
           </div>
-          <div className="mb-3">
-            <FriendPicker bill={bill} onRefresh={onRefresh} showToast={showToast} />
-          </div>
-        </>
-      )}
-      {bill.participants.length === 0 ? (
-        <p className="text-muted small">{t('bill.members.empty')}</p>
-      ) : (
-        <div className="d-flex flex-wrap gap-2">
-          {bill.participants.map(p => (
-            <span key={p} className="badge d-flex align-items-center gap-1"
-              style={{ background: '#e2e8f0', color: '#334155', fontSize: '.85rem', padding: '6px 10px', borderRadius: 20 }}>
-              <i className="fas fa-user" style={{ fontSize: '.7rem' }} />
-              {p}
-              {!bill.closed_at && (
-                <button onClick={() => remove(p)} className="btn-close btn-close-sm ms-1"
-                  style={{ fontSize: '.5rem', opacity: 0.5 }} />
-              )}
-            </span>
-          ))}
+          <FriendPicker bill={bill} onRefresh={onRefresh} showToast={showToast} />
         </div>
       )}
+      <BillMembersTable rows={rows} closed={closed}
+        inUse={(participantName) => isInUse(bill, participantName)}
+        onRename={rename} onDelete={remove} />
     </div>
   )
 }
@@ -768,7 +794,7 @@ export default function BillSplit() {
         ))}
       </div>
 
-      {tab === 'participants' && <ParticipantsPanel bill={bill} onRefresh={() => loadBill(bill.id)} showToast={showToast} />}
+      {tab === 'participants' && <MembersPanel bill={bill} onRefresh={() => loadBill(bill.id)} showToast={showToast} />}
       {tab === 'expenses'     && <ExpensesPanel     bill={bill} onRefresh={() => loadBill(bill.id)} />}
       {tab === 'settlement'   && <SettlementPanel   bill={bill} onRefresh={() => loadBill(bill.id)} showToast={showToast} />}
     </div>

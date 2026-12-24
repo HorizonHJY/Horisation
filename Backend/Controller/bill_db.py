@@ -28,6 +28,13 @@ Base = declarative_base()
 
 _ID_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 
+# Shown in place of an account whose display name is blank. A username is a
+# login, and a bill is rendered to everyone on it, so the login never stands
+# in for a missing label. Matches the front end's `common.member`; deliberately
+# one fixed string, so a stored participant name cannot depend on the locale
+# of whoever added it.
+MEMBER_FALLBACK_NAME = 'Member'
+
 
 def _gen_bill_id():
     return ''.join(random.choices(_ID_CHARS, k=6))
@@ -61,10 +68,19 @@ class BillMember(Base):
 
 
 class BillParticipant(Base):
+    """One name the ledger splits on.
+
+    `username` is the account behind the name, or NULL for a guest somebody
+    typed by hand. It exists so the member table can tell an account row from
+    a guest row without guessing from the label: two different people may
+    legitimately render as the same string, and a guess would hand one of them
+    the other's ledger access.
+    """
     __tablename__ = 'bill_participants'
-    id      = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    bill_id = Column(String(10), nullable=False, index=True)
-    name    = Column(String(64), nullable=False)
+    id       = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    bill_id  = Column(String(10), nullable=False, index=True)
+    name     = Column(String(64), nullable=False)
+    username = Column(String(64), nullable=True, index=True)
 
 
 # One list, one source of truth. The client renders the chips; the server
@@ -130,24 +146,19 @@ def init_bill_db():
             if 'closed_by' not in bill_cols:
                 c.execute(text('ALTER TABLE bill_splits ADD COLUMN closed_by VARCHAR(64)'))
                 c.commit()
+            # Participants predate the account link. The column is nullable
+            # because a hand-typed guest has no account and never will.
+            part_cols = [r[1] for r in c.execute(text('PRAGMA table_info(bill_participants)')).fetchall()]
+            if 'username' not in part_cols:
+                c.execute(text('ALTER TABLE bill_participants ADD COLUMN username VARCHAR(64)'))
+                c.commit()
             # Old rows predate categories; 其他 is the honest answer.
             c.execute(text("UPDATE bill_expenses SET category = '其他' WHERE category IS NULL OR category = ''"))
             c.commit()
             # Old rows get the day they were recorded; nobody has to re-enter them.
             c.execute(text("UPDATE bill_expenses SET spent_at = date(created_at) WHERE spent_at IS NULL"))
             c.commit()
-            # Legacy bills predate bill_members: their people were free-text
-            # names in bill_participants. Link the ones that match a real
-            # account (username or display name) so old ledgers show members.
-            c.execute(text('''
-                INSERT OR IGNORE INTO bill_members (bill_id, username, added_at)
-                SELECT bp.bill_id, u.username, datetime('now')
-                FROM bill_participants bp
-                JOIN user u ON (lower(u.username) = lower(bp.name) OR lower(u.display_name) = lower(bp.name))
-                JOIN bill_splits b ON b.id = bp.bill_id
-                WHERE u.username <> b.created_by
-            '''))
-            c.commit()
+            _link_legacy_members(c)
             # Plans created before travel_plan_members: mirror the bill's people.
             c.execute(text('''
                 INSERT OR IGNORE INTO travel_plan_members (plan_id, username, added_at)
@@ -159,6 +170,93 @@ def init_bill_db():
             c.commit()
         except Exception:
             pass
+        # Last, and on its own: it reads the member rows the block above may
+        # have just written, and a database with no `user` table (a unit test
+        # that only needs the bill tables) must not lose the migrations above
+        # to this one's failure.
+        try:
+            _backfill_participant_usernames(c)
+        except Exception:
+            pass
+
+
+# Only an account already on this bill may be matched: the backfill links a
+# name to an account, and an account linked to a bill is an account that can
+# open it. Matching against the whole user table would let an unrelated
+# stranger who happens to share a display name inherit a ledger row.
+_LINKED_ACCOUNT_WHERE = '''
+     where (lower(nullif(u.display_name, '')) = lower(bp.name)
+            or lower(u.username) = lower(bp.name))
+       and (u.username = (select created_by from bill_splits where id = bp.bill_id)
+            or exists (select 1 from bill_members bm
+                        where bm.bill_id = bp.bill_id and bm.username = u.username))
+'''
+
+
+def _link_legacy_members(c):
+    """Give a genuinely legacy ledger its member rows back.
+
+    Bills written before `bill_members` existed held their people as free-text
+    names, so an account that matched one by name really was a member and
+    would otherwise lose the bill from its list.
+
+    Two guards, because a name is not proof of an account. Only bills with no
+    member row at all are touched: anything added or joined through today's
+    screens has one, and on those a name is a label somebody typed — the
+    member table calls it a guest, and a guest named after a real person must
+    not hand that person access to the ledger. And only a name exactly one
+    account answers to is linked, so two people who share a display name do
+    not both walk in.
+    """
+    rows = c.execute(text('''
+        select bp.bill_id, u.username
+          from bill_participants bp
+          join user u on (lower(u.username) = lower(bp.name)
+                          or lower(nullif(u.display_name, '')) = lower(bp.name))
+          join bill_splits b on b.id = bp.bill_id
+         where u.username <> b.created_by
+           and not exists (select 1 from bill_members m where m.bill_id = bp.bill_id)
+           and (select count(*) from user u2
+                 where lower(u2.username) = lower(bp.name)
+                    or lower(nullif(u2.display_name, '')) = lower(bp.name)) = 1
+    ''')).fetchall()
+    for bill_id, username in rows:
+        c.execute(text("insert or ignore into bill_members (bill_id, username, added_at) "
+                       "values (:b, :u, datetime('now'))"), {'b': bill_id, 'u': username})
+    c.commit()
+
+
+def _backfill_participant_usernames(c):
+    """Link old participant rows to the account they already stand for.
+
+    Ambiguity is left alone: when two linked accounts render as the same
+    label the server cannot tell which one the row means, and a wrong guess
+    would move somebody's money or access. Those rows stay guests until a
+    person says otherwise.
+    """
+    c.execute(text(f'''
+        UPDATE bill_participants AS bp
+           SET username = (select u.username from user u {_LINKED_ACCOUNT_WHERE} limit 1)
+         WHERE bp.username IS NULL
+           AND (select count(*) from user u {_LINKED_ACCOUNT_WHERE}) = 1
+    '''))
+    c.commit()
+
+
+# ── Guest avatars ─────────────────────────────────────────────────────────────
+# A guest has no profile, so the picture has to come from the name. It is a
+# pure function of the name on purpose: a random pick would hand the same
+# person a different face on every reload. `frontend/src/lib/guestAvatar.js`
+# runs the identical arithmetic so an optimistic client render matches.
+GUEST_AVATARS = ['bear.svg', 'bloom.svg', 'bunny.svg', 'cat.svg', 'fish.svg',
+                 'fox.svg', 'leaf.svg', 'moon.svg', 'owl.svg', 'star.svg']
+
+
+def guest_avatar(name):
+    h = 7
+    for ch in (name or ''):
+        h = (h * 31 + ord(ch)) % 1000003
+    return '/avatars/' + GUEST_AVATARS[h % len(GUEST_AVATARS)]
 
 
 # ── Serialisers ───────────────────────────────────────────────────────────────
@@ -220,7 +318,7 @@ def create_bill_for_plan(plan_id, name, username):
             bill = Bill(id=plan_id.upper(), name=f'{name} · 费用', created_by=username)
             s.add(bill)
             s.commit()
-    add_participant(plan_id, username)
+    add_participant(plan_id, username, username=username)
     return get_bill(plan_id)
 
 
@@ -233,14 +331,14 @@ def bill_members(bill_id):
         if not bill:
             return []
         owner = s.execute(
-            text('select coalesce(display_name, username), avatar_url from user where username = :u'),
+            text('select display_name, avatar_url from user where username = :u'),
             {'u': bill.created_by}).fetchone()
         out = [{'username': bill.created_by,
-                'display_name': (owner[0] if owner else bill.created_by),
+                'display_name': ((owner[0] or '').strip() if owner else '') or MEMBER_FALLBACK_NAME,
                 'avatar_url': (owner[1] if owner and len(owner) > 1 else '/avatars/fox.svg'),
                 'is_owner': True}]
         rows = s.execute(
-            text('select bm.username, coalesce(u.display_name, bm.username), u.avatar_url '
+            text('select bm.username, u.display_name, u.avatar_url '
                  'from bill_members bm left join user u on u.username = bm.username '
                  'where bm.bill_id = :b order by bm.added_at'),
             {'b': bill.id}).fetchall()
@@ -249,9 +347,83 @@ def bill_members(bill_id):
             if username in seen:
                 continue
             seen.add(username)
-            out.append({'username': username, 'display_name': display or username,
+            # A blank stored name reads as the neutral label, never as the
+            # login: this list is rendered to everyone who can open the bill.
+            out.append({'username': username,
+                        'display_name': (display or '').strip() or MEMBER_FALLBACK_NAME,
                         'avatar_url': avatar or '/avatars/fox.svg', 'is_owner': False})
         return out
+
+
+def members_view(bill_id):
+    """One list for the member table: accounts first, then hand-typed guests.
+
+    The two halves are different kinds of thing and the table has to say so.
+    An **account** row is a person who can open this ledger; its name and
+    picture come from the profile, so neither is editable here. A **guest**
+    row is only a name in this ledger; it can be renamed, and its picture is
+    derived from the name.
+
+    `participant_name` is the key the expenses and the settlement split on,
+    and it is `None` for an account that joined from a share link but was
+    never added to the ledger itself. `username` is in the payload because the
+    profile link and the friend button need it; nothing renders it.
+    """
+    with Session() as s:
+        bill = s.get(Bill, bill_id.upper())
+        if not bill:
+            return []
+        parts = s.query(BillParticipant).filter_by(bill_id=bill.id).all()
+    accounts = bill_members(bill_id)
+    by_username = {}
+    for p in parts:
+        if p.username and p.username not in by_username:
+            by_username[p.username] = p.name
+
+    rows, claimed = [], set()
+    for a in accounts:
+        name = by_username.get(a['username'])
+        if name is None:
+            # Legacy rows the backfill could not link (no `user` table to
+            # read, or an ambiguous label) still belong to their account when
+            # the label matches exactly one of them.
+            labels = {(a['display_name'] or '').casefold(), a['username'].casefold()}
+            same = [p.name for p in parts
+                    if not p.username and p.name.casefold() in labels
+                    and p.name not in claimed]
+            if len(same) == 1:
+                name = same[0]
+        if name is not None:
+            claimed.add(name)
+        rows.append({
+            'kind':             'account',
+            'username':         a['username'],
+            'display_name':     a['display_name'],
+            'avatar_url':       a['avatar_url'] or '/avatars/fox.svg',
+            'is_owner':         a['is_owner'],
+            'participant_name': name,
+            'can_rename':       False,
+            'can_delete':       not a['is_owner'],
+        })
+
+    guests = []
+    for p in parts:
+        if p.name in claimed or any(g['participant_name'] == p.name for g in guests):
+            continue
+        guests.append({
+            'kind':             'guest',
+            'username':         None,
+            'display_name':     p.name,
+            'avatar_url':       guest_avatar(p.name),
+            'is_owner':         False,
+            'participant_name': p.name,
+            'can_rename':       True,
+            'can_delete':       True,
+        })
+
+    rows.sort(key=lambda r: (not r['is_owner'], (r['display_name'] or '').casefold()))
+    guests.sort(key=lambda r: (r['display_name'] or '').casefold())
+    return rows + guests
 
 
 def get_bill(bill_id):
@@ -268,6 +440,7 @@ def get_bill(bill_id):
         )
         out = _bill_dict(bill, participants, expenses)
         out['members'] = bill_members(bill.id)
+        out['members_view'] = members_view(bill.id)
         out['settlements'] = settlements_for(out)
         return out
 
@@ -289,6 +462,7 @@ def get_my_bills(username):
             expenses     = s.query(BillExpense).filter_by(bill_id=b.id).all()
             out = _bill_dict(b, participants, expenses)
             out['members'] = bill_members(b.id)
+            out['members_view'] = members_view(b.id)
             out['settlements'] = settlements_for(out)
             result.append(out)
         return result
@@ -351,15 +525,25 @@ def delete_bill_force(bill_id):
 
 # ── Participant helpers ───────────────────────────────────────────────────────
 
-def add_participant(bill_id, name):
+def add_participant(bill_id, name, username=None):
+    """Put a name on the ledger. Idempotent by name.
+
+    A name already typed by hand is *linked* rather than duplicated when an
+    account turns up under it: a second row would split that person's balance
+    in two. The link only ever fills a blank — an existing account link is
+    never reassigned to a different account from here.
+    """
     with Session() as s:
         bill = s.get(Bill, bill_id.upper())
         if not bill:
             return False
         existing = s.query(BillParticipant).filter_by(bill_id=bill_id.upper(), name=name).first()
         if existing:
+            if username and not existing.username:
+                existing.username = username
+                s.commit()
             return True  # already there
-        p = BillParticipant(bill_id=bill_id.upper(), name=name)
+        p = BillParticipant(bill_id=bill_id.upper(), name=name, username=username)
         s.add(p)
         s.commit()
         return True
@@ -370,6 +554,120 @@ def remove_participant(bill_id, name):
         s.query(BillParticipant).filter_by(bill_id=bill_id.upper(), name=name).delete()
         s.commit()
         return True
+
+
+def participant_in_use(bill_id, name):
+    """True when an expense still points at this name."""
+    with Session() as s:
+        for e in s.query(BillExpense).filter_by(bill_id=bill_id.upper()).all():
+            if e.paid_by == name or name in json.loads(e.split_among):
+                return True
+    return False
+
+
+def rename_participant(bill_id, old_name, new_name):
+    """Rename a guest, and move every reference to the new name with it.
+
+    The ledger splits on names, so a rename that touched only the member row
+    would orphan the person's expenses and silently change who owes what. The
+    expense rows and the stored settlement state move in the same transaction.
+
+    Account rows are not renamed here: that name is the profile's, shown on
+    every screen, and a ledger-only alias would make the same person read as
+    two people across the app.
+
+    Returns 'ok' | 'nobill' | 'closed' | 'nosuch' | 'account' | 'taken'.
+    """
+    if old_name == new_name:
+        return 'ok'
+    with Session() as s:
+        bill = s.get(Bill, bill_id.upper())
+        if not bill:
+            return 'nobill'
+        if bill.closed_at:
+            return 'closed'
+        p = (s.query(BillParticipant)
+              .filter_by(bill_id=bill.id, name=old_name).first())
+        if not p:
+            return 'nosuch'
+        if p.username:
+            return 'account'
+    # Read the member labels before the write starts: two people must not end
+    # up rendering as one row, whichever half of the table they came from.
+    taken = {m['display_name'].casefold() for m in bill_members(bill_id)}
+    with Session() as s:
+        bill = s.get(Bill, bill_id.upper())
+        others = [q.name for q in s.query(BillParticipant)
+                  .filter_by(bill_id=bill.id).all() if q.name != old_name]
+        if new_name.casefold() in taken or new_name.casefold() in {o.casefold() for o in others}:
+            return 'taken'
+        p = s.query(BillParticipant).filter_by(bill_id=bill.id, name=old_name).first()
+        if not p:
+            return 'nosuch'
+        p.name = new_name
+        for e in s.query(BillExpense).filter_by(bill_id=bill.id).all():
+            if e.paid_by == old_name:
+                e.paid_by = new_name
+            among = json.loads(e.split_among)
+            if old_name in among:
+                e.split_among = json.dumps([new_name if a == old_name else a for a in among])
+        # Nobody was on the ledger under the new name, so a settlement row
+        # that already mentions it is stale and would collide with the
+        # re-keyed one on UNIQUE(bill_id, from_name, to_name).
+        for r in s.query(BillSettlement).filter_by(bill_id=bill.id).all():
+            if r.from_name == new_name or r.to_name == new_name:
+                s.delete(r)
+        s.flush()
+        for r in s.query(BillSettlement).filter_by(bill_id=bill.id).all():
+            if r.from_name == old_name:
+                r.from_name = new_name
+            if r.to_name == old_name:
+                r.to_name = new_name
+        s.commit()
+    return 'ok'
+
+
+def remove_member(bill_id, label):
+    """Remove one row of the member table, by its rendered name.
+
+    A guest row is just a name: it goes away. An account row is a name *and*
+    ledger access, so both go — leaving the account able to open a ledger it
+    was removed from would make the table a lie. The creator is not removable:
+    the bill is theirs, and `bill_splits.created_by` has nowhere to go.
+
+    A name an expense still points at is refused rather than cascaded: the
+    money would otherwise be split between fewer people than actually spent
+    it. Remove or re-point the expenses first.
+
+    Returns 'ok' | 'nobill' | 'closed' | 'owner' | 'nosuch' | 'inuse'.
+    """
+    with Session() as s:
+        bill = s.get(Bill, bill_id.upper())
+        if not bill:
+            return 'nobill'
+        if bill.closed_at:
+            return 'closed'
+        created_by = bill.created_by
+    row = next((m for m in members_view(bill_id)
+                if m['participant_name'] == label or m['display_name'] == label), None)
+    if row is None:
+        return 'nosuch'
+    if row['is_owner'] or row['username'] == created_by:
+        return 'owner'
+    name = row['participant_name']
+    if name and participant_in_use(bill_id, name):
+        return 'inuse'
+    with Session() as s:
+        if name:
+            s.query(BillParticipant).filter_by(bill_id=bill_id.upper(), name=name).delete()
+            for r in s.query(BillSettlement).filter_by(bill_id=bill_id.upper()).all():
+                if r.from_name == name or r.to_name == name:
+                    s.delete(r)
+        if row['username']:
+            (s.query(BillMember)
+              .filter_by(bill_id=bill_id.upper(), username=row['username']).delete())
+        s.commit()
+    return 'ok'
 
 
 # ── Expense helpers ───────────────────────────────────────────────────────────
