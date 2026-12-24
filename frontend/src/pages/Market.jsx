@@ -2988,7 +2988,7 @@ export default function Market() {
   const displayList = tab === 'mylistings' ? mineVisible : filteredBrowse
 
   return (
-    <div className="container-fluid py-4">
+    <div className="page-shell">
 
       {detailListing && (
         <ListingDetailModal
@@ -3098,9 +3098,9 @@ export default function Market() {
         />
       )}
 
-      <div className="mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
-        <h1 className="page-title mb-0">{t('nav.market')}</h1>
-        <div className="d-flex align-items-center gap-3">
+      <div className="page-head">
+        <h1 className="page-title">{t('nav.market')}</h1>
+        <div className="page-head__actions">
           {/* Horizon's whole-market export lives in the title row, not the
               My Listings bar: that bar only renders when the viewer owns a
               listing, and this export has nothing to do with own listings. */}

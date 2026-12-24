@@ -1,7 +1,5 @@
 /* Groups' card / hero recipe, using shared light and dark theme tokens. */
-.pl-page { max-width: 1200px; margin-inline: auto; color: var(--text-primary); }
-.pl-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
-.pl-header h1 { margin: 0; font-size: 1.6rem; font-weight: 700; }
+.pl-page { color: var(--text-primary); }
 .pl-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
 .pl-section { margin-block-end: 2rem; }
 .pl-section h2 { font-size: 1.3rem; margin-block-end: 1rem; }
@@ -22,7 +20,7 @@
 .pl-detail { border: 1px solid var(--border-medium); border-radius: 14px; overflow: hidden; background: var(--bg-surface); }
 /* The hero is the whole 16:9 cover the author cropped: a narrower detail
    column instead of a height cap that cut the picture a second time. */
-.pl-page:has(.pl-detail) { max-width: 880px; }
+.pl-page:has(.pl-detail) > * { max-width: 880px; margin-inline: auto; }
 .pl-hero { width: 100%; }
 .pl-detail__body { padding: 1.5rem; }
 .pl-detail__title { font-size: 1.8rem; font-weight: 700; margin-block: .85rem .5rem; overflow-wrap: anywhere; }

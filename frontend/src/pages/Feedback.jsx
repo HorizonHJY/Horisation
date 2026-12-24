@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { PageHead } from '../components/PageShell'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
@@ -454,7 +455,7 @@ export default function Feedback() {
   const sharedProps = { currentUser: user?.username, isAdmin, navigate }
 
   return (
-    <div className="container-fluid py-4" style={{ maxWidth: 720 }}>
+    <div className="page-shell page-shell--narrow fb-page">
 
       {toast && (
         <div className={'alert alert-' + toast.type + ' position-fixed top-0 end-0 m-3'}
@@ -470,11 +471,10 @@ export default function Feedback() {
         </div>
       )}
 
-      <div className="d-flex align-items-center mb-4">
-        <i className="fas fa-comments fa-lg me-2 text-primary" aria-hidden="true" />
-        <h4 className="mb-0 fw-bold">{t('board.title')}</h4>
-        {total > 0 && <span className="badge bg-secondary ms-2" style={{ fontSize: '.75rem' }} aria-label={t('board.total', { n: total })}>{total}</span>}
-      </div>
+      <PageHead
+        title={t('board.title')} icon="fas fa-comments"
+        after={total > 0 && <span className="badge bg-secondary page-head__count" aria-label={t('board.total', { n: total })}>{total}</span>}
+      />
 
       {/* ── Post box: wears the chosen tint, so this is the preview ── */}
       <div className={'card fb-card fb-card--compose p-3 mb-4 shadow-sm fb-card--' + (canColor ? colorKey : 'default')}

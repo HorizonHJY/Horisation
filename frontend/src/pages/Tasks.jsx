@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import PageShell from '../components/PageShell'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
@@ -625,7 +626,7 @@ export default function Tasks() {
   const activeTasks = tab === 'my' ? myTasks : filteredTasks
 
   return (
-    <>
+    <PageShell title={t('nav.tasks')}>
       {/* Edit modal */}
       {editTask && (
         <TaskEditModal
@@ -751,6 +752,6 @@ export default function Tasks() {
         />
       )}
       </ModuleShell>
-    </>
+    </PageShell>
   )
 }

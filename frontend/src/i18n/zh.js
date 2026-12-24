@@ -3105,7 +3105,6 @@ const zh = {
   "games": {
     "you": "（你）",
     "truthOrDare": {
-      "kicker": "TRUTH OR DARE",
       "title": "真心话 · 大冒险",
       "level": {
         "ice": "简单",
@@ -3141,7 +3140,6 @@ const zh = {
       "usedCount": "本局已用 {n} 条"
     },
     "undercover": {
-      "kicker": "WHO IS THE UNDERCOVER",
       "title": "谁是卧底",
       "createFailed": "创建失败",
       "needCode": "请输入房间码",
