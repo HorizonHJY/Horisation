@@ -11,6 +11,16 @@ The main content area is never touched.
 | id | Days (America/Chicago, both ends included) | Top bar | Sidebar | Sign-in page |
 |---|---|---|---|---|
 | `christmas` | 21–27 December, every year | Santa's sleigh pulled by reindeer, a thin string of lights | A little snow at the bottom | A small tree on the card's top-right corner |
+| `springFestival` | New Year's Eve to the sixth day, listed by year. 2027: 5–11 February | A lion dance hopping along plum-blossom posts with firecrackers bouncing after it, two lanterns, a string of firecrackers going off at each end | Red tone only | A 福 on the card's top-right corner |
+
+Spring Festival also turns the three surfaces red. It does so by giving the
+existing tokens (`--accent`, `--accent-text`, `--accent-solid`, `--brand-arch`,
+`--sidebar-active`) red values on `.topbar`, `.sidebar` and the sign-in page
+only, under `html[data-holiday="springFestival"]`. The content area keeps
+the site's green.
+
+**Every year:** add the next year's line to `dates` in `config.js`. A year
+that is not listed shows nothing. The dates are looked up, not computed.
 
 ## How it is built
 
@@ -42,7 +52,8 @@ Rules for a decoration:
 - The top bar part must stay in the free space between the menu button and the
   controls on the right. The Christmas sleigh does this by filling that space
   and clipping to it; `christmas/fit.js` sizes the team to the space (two
-  reindeer, one on a phone, nothing when it would not fit).
+  reindeer, one on a phone, nothing when it would not fit). The Spring
+  Festival scene does the same with `springFestival/layout.js`.
 - No visible text, so no i18n keys. If a decoration ever shows words, they go
   through `t()`.
 
@@ -63,7 +74,7 @@ app drops the query string on its first redirect. Other people are not affected.
 
 ```bash
 cd frontend
-node --test src/holiday/__tests__/active.test.js src/holiday/__tests__/fit.test.js
+node --test src/holiday/__tests__/active.test.js src/holiday/__tests__/fit.test.js src/holiday/__tests__/layout.test.js
 CHROME_PATH='<Chromium>' PLAYWRIGHT_MODULE='<playwright-core/index.mjs>' node tests/holiday-ui-check.mjs
 ```
 

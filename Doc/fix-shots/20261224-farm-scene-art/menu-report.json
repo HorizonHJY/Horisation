@@ -1,0 +1,268 @@
+[
+  {
+    "label": "en-390-light-top-left",
+    "mode": "ring",
+    "seeds": 11,
+    "minGap": 6,
+    "viewport": "390x844"
+  },
+  {
+    "label": "en-390-light-ripe",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "390x844"
+  },
+  {
+    "label": "en-390-light-growing",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "390x844"
+  },
+  {
+    "label": "en-390-light-bottom-right",
+    "mode": "ring",
+    "seeds": 12,
+    "minGap": 6,
+    "viewport": "390x844"
+  },
+  {
+    "label": "en-390-dark-top-left",
+    "mode": "ring",
+    "seeds": 11,
+    "minGap": 6,
+    "viewport": "390x844"
+  },
+  {
+    "label": "en-390-dark-ripe",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "390x844"
+  },
+  {
+    "label": "en-390-dark-growing",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "390x844"
+  },
+  {
+    "label": "en-390-dark-bottom-right",
+    "mode": "ring",
+    "seeds": 12,
+    "minGap": 6,
+    "viewport": "390x844"
+  },
+  {
+    "label": "en-1440-light-top-left",
+    "mode": "ring",
+    "seeds": 11,
+    "minGap": 6,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "en-1440-light-ripe",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "en-1440-light-growing",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "en-1440-light-bottom-right",
+    "mode": "ring",
+    "seeds": 12,
+    "minGap": 6,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "en-1440-dark-top-left",
+    "mode": "ring",
+    "seeds": 11,
+    "minGap": 6,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "en-1440-dark-ripe",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "en-1440-dark-growing",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "en-1440-dark-bottom-right",
+    "mode": "ring",
+    "seeds": 12,
+    "minGap": 6,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "zh-390-light-top-left",
+    "mode": "ring",
+    "seeds": 11,
+    "minGap": 6,
+    "viewport": "390x844"
+  },
+  {
+    "label": "zh-390-light-ripe",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "390x844"
+  },
+  {
+    "label": "zh-390-light-growing",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "390x844"
+  },
+  {
+    "label": "zh-390-light-bottom-right",
+    "mode": "ring",
+    "seeds": 12,
+    "minGap": 6,
+    "viewport": "390x844"
+  },
+  {
+    "label": "zh-390-dark-top-left",
+    "mode": "ring",
+    "seeds": 11,
+    "minGap": 6,
+    "viewport": "390x844"
+  },
+  {
+    "label": "zh-390-dark-ripe",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "390x844"
+  },
+  {
+    "label": "zh-390-dark-growing",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "390x844"
+  },
+  {
+    "label": "zh-390-dark-bottom-right",
+    "mode": "ring",
+    "seeds": 12,
+    "minGap": 6,
+    "viewport": "390x844"
+  },
+  {
+    "label": "zh-1440-light-top-left",
+    "mode": "ring",
+    "seeds": 11,
+    "minGap": 6,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "zh-1440-light-ripe",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "zh-1440-light-growing",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "zh-1440-light-bottom-right",
+    "mode": "ring",
+    "seeds": 12,
+    "minGap": 6,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "zh-1440-dark-top-left",
+    "mode": "ring",
+    "seeds": 11,
+    "minGap": 6,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "zh-1440-dark-ripe",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "zh-1440-dark-growing",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "zh-1440-dark-bottom-right",
+    "mode": "ring",
+    "seeds": 12,
+    "minGap": 6,
+    "viewport": "1440x1000"
+  },
+  {
+    "label": "zh-360-narrow-empty",
+    "mode": "ring",
+    "seeds": 12,
+    "minGap": 6,
+    "viewport": "360x740"
+  },
+  {
+    "label": "zh-360-narrow-coins-short",
+    "mode": "ring",
+    "seeds": 12,
+    "minGap": 6,
+    "viewport": "360x740"
+  },
+  {
+    "label": "zh-360-narrow-ripe",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "360x740"
+  },
+  {
+    "label": "en-320-narrow-empty",
+    "mode": "scroll",
+    "seeds": 12,
+    "minGap": 7,
+    "viewport": "320x568"
+  },
+  {
+    "label": "en-320-narrow-coins-short",
+    "mode": "scroll",
+    "seeds": 12,
+    "minGap": 7,
+    "viewport": "320x568"
+  },
+  {
+    "label": "en-320-narrow-ripe",
+    "mode": "ring",
+    "seeds": 0,
+    "minGap": 7,
+    "viewport": "320x568"
+  }
+]

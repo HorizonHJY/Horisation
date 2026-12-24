@@ -219,30 +219,63 @@ def daily_prices(day):
     return prices
 
 
+def _stored_prices(s, day):
+    return {r.crop: {'price': r.price, 'is_hot': bool(r.is_hot)} for r in s.scalars(
+        select(FarmDailyPrice).where(FarmDailyPrice.day == day))}
+
+
 def get_price_board():
+    """Today and yesterday. Stored rows win, as in the shop, a sale and the
+    history; missing ones are computed, not written."""
     day = today_key()
     previous = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
-    prices, prev_prices = daily_prices(day), daily_prices(previous)
+    with Session() as s:
+        prices, prev_prices = ({**daily_prices(key), **_stored_prices(s, key)} for key in (day, previous))
     return {'day': day, 'items': [
         {'slug': slug, 'zh': c['zh'], 'en': c['en'], 'category': c['category'],
          **prices[slug], 'prev_price': prev_prices[slug]['price']}
         for slug, c in cfg.CROPS.items()]}
 
 
+def get_price_history(slug, days):
+    """One crop's daily price, oldest first, ending today. Read-only.
+
+    The series starts on the first day any price was stored: before that there
+    was no farm, so it may hold fewer than `days` points, but always today.
+
+    Stored rows win; a day nobody opened the farm has no row and is computed
+    with the same pure function that would have written it. The range always
+    ends at the server's Chicago day, so no caller can ask for a later one.
+    """
+    if cfg.crop(slug) is None:
+        raise FarmError('UNKNOWN_CROP', 'Unknown crop.')
+    if days not in cfg.PRICE_HISTORY_DAYS:
+        raise FarmError('BAD_RANGE', 'Choose a 7 or 30 day range.')
+    today = today_key()
+    last = date.fromisoformat(today)
+    keys = [(last - timedelta(days=back)).isoformat() for back in range(days - 1, -1, -1)]
+    with Session() as s:
+        first = s.scalar(select(func.min(FarmDailyPrice.day)).where(FarmDailyPrice.day <= today)) or today
+        keys = [key for key in keys if key >= first]
+        stored = dict(s.execute(select(FarmDailyPrice.day, FarmDailyPrice.price).where(
+            FarmDailyPrice.day.between(keys[0], today), FarmDailyPrice.crop == slug)).all())
+    return {'crop': slug, 'days': days, 'today': today, 'points': [
+        {'day': key, 'price': stored[key] if key in stored else daily_prices(key)[slug]['price']}
+        for key in keys]}
+
+
 def ensure_prices(day, s=None):
     if s is None:
         with _write_session() as s:
             return ensure_prices(day, s)
-    existing = {r.crop: {'price': r.price, 'is_hot': bool(r.is_hot)} for r in s.scalars(
-        select(FarmDailyPrice).where(FarmDailyPrice.day == day))}
+    existing = _stored_prices(s, day)
     if set(existing) == set(cfg.CROPS):
         return existing
     for slug, price in daily_prices(day).items():
         s.execute(insert(FarmDailyPrice).values(
             day=day, crop=slug, price=price['price'],
             is_hot=int(price['is_hot'])).prefix_with('OR IGNORE'))
-    return {r.crop: {'price': r.price, 'is_hot': bool(r.is_hot)} for r in s.scalars(
-        select(FarmDailyPrice).where(FarmDailyPrice.day == day))}
+    return _stored_prices(s, day)
 
 
 def ensure_level_unlocks(owner, level, s=None):
@@ -256,8 +289,12 @@ def ensure_level_unlocks(owner, level, s=None):
                 unlocked_at=_utcnow()).prefix_with('OR IGNORE'))
 
 
+def _progress(owner):
+    return xp_db.level_for(xp_db.get_xp(owner))
+
+
 def _level(owner):
-    return xp_db.level_for(xp_db.get_xp(owner))['level']
+    return _progress(owner)['level']
 
 
 def _prepare(s, owner, level, day):
@@ -392,7 +429,8 @@ def get_me(owner):
 
 
 def get_shop(owner):
-    day, level = today_key(), _level(owner)
+    day, progress = today_key(), _progress(owner)
+    level = progress['level']
     with _write_session() as s:
         prices = _prepare(s, owner, level, day)
         unlocked = {'carrot', *s.scalars(select(FarmCropUnlock.crop).where(FarmCropUnlock.owner == owner))}
@@ -413,7 +451,8 @@ def get_shop(owner):
             {'slug': 'plot', 'next_slot': next_slot if next_slot < cfg.MAX_PLOTS else None,
              'price': cfg.PLOT_PRICES.get(next_slot)},
         ])
-        return {'categories': [{'key': key, 'items': items} for key, items in categories.items()], 'prices_day': day}
+        return {'categories': [{'key': key, 'items': items} for key, items in categories.items()], 'prices_day': day,
+                'progress': progress, 'levels': xp_db.level_table(), 'xp_sources': xp_db.xp_sources()}
 
 
 def get_warehouse(owner):
@@ -609,6 +648,24 @@ def _add_to_warehouse(s, owner, slug, quantity):
         raise FarmError('WAREHOUSE_FULL', 'Sell produce to make room.', 409, space=space)
 
 
+def _collect(s, row, now):
+    """Move one ripe plot's remaining yield to its owner's warehouse; the plot is
+    cleared, or a durian starts its next cycle. The caller has settled the row
+    and checked that it is ripe."""
+    slug, gained = row.crop, row.yield_left
+    _add_to_warehouse(s, row.owner, slug, gained)
+    if slug == 'durian':
+        _advance_durian(s, row, now)
+    else:
+        changed = s.execute(update(FarmPlot).where(
+            FarmPlot.owner == row.owner, FarmPlot.slot == row.slot, FarmPlot.crop_seq == row.crop_seq,
+            FarmPlot.crop == slug, FarmPlot.ready_at <= now, FarmPlot.wither_at > now,
+            FarmPlot.yield_left == gained).values(**_clear_values(now)))
+        if changed.rowcount != 1:
+            raise FarmError('ALREADY_HARVESTED', 'This plot has already changed.', 409)
+    return slug, gained
+
+
 def harvest(owner, slot):
     _validate_slot(slot)
     day, level = today_key(), _level(owner)
@@ -620,18 +677,41 @@ def harvest(owner, slot):
             raise FarmError('PLOT_EMPTY', 'There is no crop on this plot.')
         if plot_state(row, now) != 'ripe':
             raise FarmError('NOT_RIPE', 'The crop is still growing.')
-        slug, gained = row.crop, row.yield_left
-        _add_to_warehouse(s, owner, slug, gained)
-        if slug == 'durian':
-            _advance_durian(s, row, now)
-        else:
-            changed = s.execute(update(FarmPlot).where(
-                FarmPlot.owner == owner, FarmPlot.slot == slot, FarmPlot.crop_seq == row.crop_seq,
-                FarmPlot.crop == slug, FarmPlot.ready_at <= now, FarmPlot.wither_at > now,
-                FarmPlot.yield_left == gained).values(**_clear_values(now)))
-            if changed.rowcount != 1:
-                raise FarmError('ALREADY_HARVESTED', 'This plot has already changed.', 409)
+        slug, gained = _collect(s, row, now)
         return {**_me_snapshot(s, owner, level, day), 'gained': gained, 'crop': slug}
+
+
+def harvest_all(owner):
+    """Every ripe plot once, in slot order, in one transaction.
+
+    A plot that does not fit in the warehouse is left alone and reported, as a
+    single harvest would; a smaller one after it may still fit.
+    """
+    day, level = today_key(), _level(owner)
+    with _write_session() as s:
+        _prepare(s, owner, level, day)
+        now = _utcnow()
+        ripe = [row for row in _settle_owner(s, owner, now) if plot_state(row, now) == 'ripe']
+        if not ripe:
+            raise FarmError('NOTHING_RIPE', 'Nothing is ripe yet.')
+        harvested, skipped, full = [], [], None
+        for row in ripe:
+            slot = row.slot
+            try:
+                slug, gained = _collect(s, row, now)
+            except FarmError as exc:
+                # Raised before anything is written for this plot. Any other
+                # error rolls the whole batch back.
+                if exc.code != 'WAREHOUSE_FULL':
+                    raise
+                full = exc
+                skipped.append({'slot': slot, 'code': exc.code})
+            else:
+                harvested.append({'slot': slot, 'crop': slug, 'gained': gained})
+        if not harvested:
+            raise full
+        return {**_me_snapshot(s, owner, level, day), 'harvested': harvested, 'skipped': skipped,
+                'gained': sum(plot['gained'] for plot in harvested)}
 
 
 def uproot(owner, slot, crop_seq):

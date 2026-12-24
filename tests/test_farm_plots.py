@@ -41,7 +41,7 @@ def test_pure_normal_state_table(farm, offset, state):
 
 
 @pytest.mark.parametrize(('method', 'path'), [('post', '/plant'), ('post', '/harvest'), ('post', '/steal'),
-    ('post', '/use_item'), ('get', '/prices'), ('get', '/friends'), ('get', '/u/b'), ('get', '/log')])
+    ('post', '/use_item'), ('post', '/harvest_all'), ('get', '/prices'), ('get', '/friends'), ('get', '/u/b'), ('get', '/log')])
 def test_new_routes_require_login(client, method, path):
     client.as_user(None)
     assert getattr(client, method)('/api/farm' + path).status_code == 401

@@ -127,8 +127,9 @@ for (const width of [390, 1440]) {
         if (width === 390) await page.click('.hamburger-btn')
         else await page.keyboard.press('[')
         await sleep(500)
-        const decor = page.locator('.holiday-decor[data-slot="sidebar"]')
-        assert.equal(await decor.count(), 1)
+        // A holiday may leave the sidebar without a drawing (colour only).
+        assert.ok(await page.locator('.holiday-decor[data-slot="sidebar"]').count() <= 1)
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.holiday), holiday)
         // The last row of the footer is still clickable through the decoration.
         const hit = await page.evaluate(() => {
           const rowsEl = document.querySelectorAll('.sidebar-footer .nav-item')
