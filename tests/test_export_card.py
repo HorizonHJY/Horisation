@@ -18,6 +18,7 @@ of the controller source so importing never bootstraps the on-disk store.
 """
 import ast
 import io
+import time
 from functools import wraps
 from pathlib import Path
 from types import SimpleNamespace
@@ -219,6 +220,112 @@ class RendererTest(unittest.TestCase):
         word = export_card.wrap_text('x' * 120, f, w, 2)
         self.assertEqual(len(word), 2)
         self.assertTrue(word[1].endswith('…'))
+
+    def test_long_unbroken_description_is_wrapped_in_bounded_work(self):
+        """A 4,000-character description with no space used to hold the
+        worker for ~35 s: the ellipsis trim measured the whole remaining text
+        once per character. The work must follow the two lines drawn, not
+        the length typed. Counted in characters handed to the font, so the
+        check does not depend on how fast the machine is."""
+        real = export_card._font(export_card.F_DESC)
+        w = export_card.TEXT_W
+
+        class Counting:
+            size = real.size
+            measured = 0
+
+            def getlength(self, text):
+                Counting.measured += len(text)
+                return real.getlength(text)
+
+        cases = {
+            'cjk': ('这是一段很长的描述没有任何空格' * 267)[:4000],
+            'latin': 'abcdefghij' * 400,
+            'digits': '1234567890' * 400,
+            'mixed': ('超长abc123，。' * 500)[:4000],
+        }
+        for name, text in cases.items():
+            with self.subTest(name):
+                self.assertEqual(len(text), 4000)
+                Counting.measured = 0
+                started = time.perf_counter()
+                lines = export_card.wrap_text(text, Counting(), w, export_card.DESC_LINES)
+                elapsed = time.perf_counter() - started
+                self.assertEqual(len(lines), 2)
+                self.assertTrue(lines[1].endswith('…'))
+                self.assertTrue(all(real.getlength(line) <= w for line in lines))
+                self.assertTrue(text.startswith(lines[0]), 'first line is the start of the text, nothing dropped')
+                # Before the fix: ~8,000,000 characters measured per case.
+                self.assertLess(Counting.measured, 40_000, f'{name}: measured {Counting.measured} characters')
+                self.assertLess(elapsed, 2.0, f'{name}: {elapsed:.2f} s')
+
+    def test_bounded_wrap_gives_the_same_lines_as_the_old_trim(self):
+        """The faster search must not move a single line break: compare with
+        the one-character-at-a-time rule the card shipped with."""
+        f = export_card._font(export_card.F_DESC)
+        w = export_card.TEXT_W
+
+        def old_ellipsize(line):
+            line = line.rstrip()
+            while line and f.getlength(line + '…') > w:
+                line = line[:-1].rstrip()
+            return line + '…'
+
+        def old_wrap(text, max_lines):
+            text = export_card.clean_text(text)
+            if not text:
+                return []
+            lines, cur = [], ''
+            units = export_card._units(text)
+            i = 0
+            while i < len(units):
+                u = units[i]
+                if f.getlength(cur + u.rstrip()) <= w:
+                    cur += u
+                    i += 1
+                    continue
+                if not cur:
+                    head = ''
+                    for ch in u:
+                        if f.getlength(head + ch) > w:
+                            break
+                        head += ch
+                    head = head or u[0]
+                    lines.append(head)
+                    units[i] = u[len(head):]
+                    if not units[i]:
+                        i += 1
+                else:
+                    lines.append(cur.rstrip())
+                    cur = ''
+                if len(lines) == max_lines:
+                    rest = cur + ''.join(units[i:])
+                    if rest.strip():
+                        lines[-1] = old_ellipsize(lines[-1] + ' ' + rest if lines[-1] else rest)
+                    return lines
+            if cur.strip():
+                lines.append(cur.rstrip())
+            return lines[:max_lines]
+
+        samples = [
+            '好' * 300, 'x' * 300, 'iiii' * 100, 'WWWW' * 80, '超长abc123，。' * 40,
+            'Solid oak desk, barely used. ' * 12, 'word ' * 90, 'a' * 37 + ' ' + 'b' * 200,
+            '短', 'one line only', '两行刚好' * 9, 'https://example.com/' + 'path/' * 60,
+            '空 格 很 多 ' * 40, 'trailing spaces then long' + ' ' * 3 + 'z' * 150,
+        ]
+        for text in samples:
+            for max_lines in (1, 2, 3):
+                with self.subTest(text=text[:16], max_lines=max_lines):
+                    self.assertEqual(export_card.wrap_text(text, f, w, max_lines), old_wrap(text, max_lines))
+
+    def test_card_with_a_4000_character_description_renders_quickly(self):
+        long_one = _listing(1)
+        long_one['description'] = ('没有空格的超长描述' * 445)[:4000]
+        started = time.perf_counter()
+        png = export_card.render_card([long_one, _listing(2)], 'seller', 'zh', {}, fetch=lambda url: None)
+        elapsed = time.perf_counter() - started
+        self.assertEqual(Image.open(io.BytesIO(png)).width, export_card.WIDTH)
+        self.assertLess(elapsed, 3.0, f'card took {elapsed:.2f} s')
 
     def test_clean_text_drops_emoji_and_newlines(self):
         self.assertEqual(export_card.clean_text('a\nb\t c 📚 d‍'), 'a b c d')
