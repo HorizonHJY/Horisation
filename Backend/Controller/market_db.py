@@ -1131,7 +1131,13 @@ def _msg_dict(r: Message, viewer=None) -> dict:
     }
 
 
-def get_messages(page: int = 1, per_page: int = 5, exclusion=None, viewer=None) -> dict:
+# Top-level board messages per page. Even on purpose: a desktop lays them out
+# in two columns (frontend/src/lib/boardColumns.js). The page reads `per_page`
+# from the response, so this is the only place the number is set.
+BOARD_PAGE_SIZE = 6
+
+
+def get_messages(page: int = 1, per_page: int = BOARD_PAGE_SIZE, exclusion=None, viewer=None) -> dict:
     """Return paginated top-level messages with top-2 replies each."""
     offset = (page - 1) * per_page
     with Session() as s:
