@@ -179,6 +179,9 @@ export default function Register() {
                       placeholder={placeholder}
                       value={form[key]}
                       onChange={set(key)}
+                      // Locked while a submit is in flight, so its answer is
+                      // always about what the fields still say.
+                      readOnly={loading}
                       required={key !== 'display_name'}
                       autoComplete={type === 'password' ? 'new-password' : key === 'username' ? 'username' : 'off'}
                       {...(key === 'username' ? {

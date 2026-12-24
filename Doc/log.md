@@ -352,9 +352,9 @@
 - **错误码**：注册、建用户失败都带固定 `code`，页面按 `errors.<code>` 出中英文。`USERNAME_TAKEN` 的状态码由 400 改为 409。密码一块没有动。
 - **现有用户名统计**：`scripts/audit_usernames.py` 只读、只出数量。本机开发库 2 个账号，0 个不合新规则，0 组只差大小写的重名。这台机器连不上线上，**线上数字还没查**，需要在 EC2 或一份线上库副本上跑一次。
 - **管理员建用户**：弹窗里用户名下写了规则；被拒时的提示现在显示在弹窗里面（原来的页面提示被弹窗挡住）。
-- **验证**：后端新增 `tests/test_username_rules.py` 68 项；前端 `username.test.js` 6 项；浏览器检查 8 组全过：注册页 4 组各 27 项（390/1440 × 中英：可用、被占、不合规三种状态，切换语言不重载，无横向溢出，无 pageerror / console error），管理员弹窗 4 组各 11 项。截图 20 张和 `report.json` 在 `Doc/fix-shots/2026-12-24-username-rules/`。全量数字见该目录 `verification.md`。
+- **验证**：后端新增 `tests/test_username_rules.py` 68 项，连同 `tests/test_auth.py` 共 118 项通过；前端 `username.test.js` 6 项；浏览器检查 8 组全过：注册页 4 组各 27 项（390/1440 × 中英：可用、被占、不合规三种状态，切换语言不重载，无横向溢出，无 pageerror / console error），管理员弹窗 4 组各 11 项。截图 20 张和 `report.json` 在 `Doc/fix-shots/2026-12-24-username-rules/`。全量数字见该目录 `verification.md`。
 - **没做**：没有 iPhone 真机检查；没有在真实 gunicorn 多 worker 下测限次；没有 bump `release.json`（按要求不改版本号）。
-- **评审**：作者 Fable 5.2。后端和安全由 Opus 5.6 审，结论 SHIP、无 P1；前端由 Sonnet 5.6 审，1 个 P1（管理员弹窗的报错被弹窗挡住）已修。两位审查者看的是第一个提交 `35ed130`，之后按审查意见做的修改没有再送审。逐条记录见 `Doc/fix-shots/2026-12-24-username-rules/verification.md`。计划存档 `Doc/plans/2026-12-24-username-rules.md`。
+- **评审**：作者 Fable 5.2。后端和安全由 Opus 5.6 审，结论 SHIP、无 P1；前端由 Sonnet 5.6 审，1 个 P1（管理员弹窗的报错被弹窗挡住）已修。按审查意见修改后（`d5b5730`）由 Opus 5.6 复审，结论 SHIP、无 P1；复审又提的两条（计数表满了会挡住所有新人、提交途中改名）已修，这最后一轮修改没有再送审。后端全量测试本机没有跑出最终数字，以 PR 的 CI 为准。逐条记录见 `Doc/fix-shots/2026-12-24-username-rules/verification.md`。计划存档 `Doc/plans/2026-12-24-username-rules.md`。
 
 #### 2026-12-24 — 发版 1.0.78（`14cf3d9` · 已上线）
 

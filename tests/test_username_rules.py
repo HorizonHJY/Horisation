@@ -186,12 +186,20 @@ def test_signup_submits_are_rate_limited_per_invite_code_across_clients(app, mon
     assert codes == ['USERNAME_TAKEN'] * 4 + ['RATE_LIMITED'] * 2
 
 
-def test_rate_table_cannot_be_grown_without_bound(client, monkeypatch):
-    monkeypatch.setattr(auth_controller, '_RATE_MAX_KEYS', 5)
+def test_a_flood_of_made_up_clients_neither_grows_the_table_nor_locks_people_out(app, client, monkeypatch):
+    monkeypatch.setattr(auth_controller, '_RATE_MAX_CLIENTS', 5)
+    monkeypatch.setattr(auth_controller, '_CHECK_PER_INVITE', 2)
+    # The invite bucket is full before the flood and must survive it.
+    assert [_check(client, 'some_name').status_code for _ in range(3)] == [200, 200, 429]
     codes = [_check(client, 'some_name', invite='guess', headers={'CF-Connecting-IP': f'203.0.113.{i}'}).status_code
-             for i in range(8)]
-    assert codes == [403] * 5 + [429] * 3
-    assert len(auth_controller._rate_hits) <= 5
+             for i in range(40)]
+    assert codes == [403] * 40
+    assert len([k for k in auth_controller._rate_hits if k[1] == 'client']) <= 5
+    assert _check(client, 'some_name', headers={'CF-Connecting-IP': '192.0.2.77'}).status_code == 429
+    # A real person arriving from a new address during the flood still gets in.
+    r = app.test_client().post('/api/auth/signup', headers={'CF-Connecting-IP': '192.0.2.1'}, json={
+        'username': 'real_friend', 'password': PW, 'invite_code': INVITE})
+    assert r.status_code == 200 and r.get_json()['user']['username'] == 'real_friend'
 
 
 def test_lookup_failure_is_a_coded_500(client, monkeypatch):

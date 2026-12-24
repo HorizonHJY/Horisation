@@ -221,7 +221,7 @@ _CHECK_PER_CLIENT = 20          # username lookups per client per window
 _CHECK_PER_INVITE = 100         # username lookups per invite code per window
 _SIGNUP_PER_CLIENT = 10         # signup submits per client per window
 _SIGNUP_PER_INVITE = 40         # signup submits per invite code per window
-_RATE_MAX_KEYS = 5000           # forged client keys cannot grow the table past this
+_RATE_MAX_CLIENTS = 5000        # client keys kept; past this the oldest is dropped
 _rate_hits = {}
 _rate_lock = Lock()
 _rate_last_prune = 0.0
@@ -247,8 +247,15 @@ def _rate_allow(*buckets):
             _rate_last_prune = now
         queues = []
         for key, cap in buckets:
-            if key not in _rate_hits and len(_rate_hits) >= _RATE_MAX_KEYS:
-                return False        # full of other keys: refuse rather than grow
+            if key not in _rate_hits and key[1] == 'client':
+                # Bound the memory that made-up addresses can take, by
+                # forgetting the oldest client rather than refusing a new
+                # one: refusing would let anyone switch signup off for
+                # everybody. Invite keys are never dropped (they exist only
+                # for real codes, and they are what protects account names).
+                clients = [k for k in _rate_hits if k[1] == 'client']
+                for old in clients[:max(0, len(clients) - _RATE_MAX_CLIENTS + 1)]:
+                    del _rate_hits[old]
             hits = _rate_hits.setdefault(key, deque())
             while hits and hits[0] <= floor:
                 hits.popleft()

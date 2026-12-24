@@ -65,7 +65,7 @@
 
 `POST /api/auth/login`：请求、响应形状不变；`user.username` 和会话是库里存的拼写。
 
-限次（每个 gunicorn worker 各自计数，10 分钟滑动窗口）：查名每个来访者 20 次、每个邀请码 100 次；注册提交每个来访者 10 次、每个邀请码 40 次（审查后补）。计数表最多 5000 个键，满了就拒绝新键。查名接口出异常时回 500 `LOOKUP_FAILED`，页面显示"现在查不了"。来访者取 `CF-Connecting-IP`，没有才用 `remote_addr`（Cloudflare 后面 `remote_addr` 是边缘节点地址）。
+限次（每个 gunicorn worker 各自计数，10 分钟滑动窗口）：查名每个来访者 20 次、每个邀请码 100 次；注册提交每个来访者 10 次、每个邀请码 40 次（审查后补）。计数表最多留 5000 个来访者键，超出时丢掉最早的那个（不拒绝新来访者）；邀请码的键不丢。查名接口出异常时回 500 `LOOKUP_FAILED`，页面显示"现在查不了"。来访者取 `CF-Connecting-IP`，没有才用 `remote_addr`（Cloudflare 后面 `remote_addr` 是边缘节点地址）。
 
 共享文件归属：`frontend/src/i18n/en.js`、`zh.js`、`frontend/package.json`、`frontend/src/i18n/__tests__/dict.test.js`、`CLAUDE.md`、`Doc/log.md` 都只加行；别的分支也在加，合并时冲突按"两边都留"处理。
 
