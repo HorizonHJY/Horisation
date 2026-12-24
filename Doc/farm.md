@@ -86,7 +86,7 @@ the 48-hour growth period; its growth state machine is described below.
 | --- | --- |
 | `START_PLOTS`, `MAX_PLOTS` | Start with 6 free slots (0–5), maximum 12 |
 | `PLOT_PRICES` | Slots 6–11 cost 100 / 200 / 400 / 800 / 1500 / 3000 |
-| `SAME_CROP_LIMIT`, `DURIAN_LIMIT` | 3 ordinary / 1 durian concurrently (enforced while planting) |
+| `TREE_PITS`, `TREE_CROPS` | The two tree places (slot 12 mango at level 5, slot 13 durian at level 6). The planting limits `SAME_CROP_LIMIT` / `DURIAN_LIMIT` were removed 2026-12-24 |
 | `WITHER_HOURS`, `PROTECT_MINUTES` | 48-hour collection / 30-minute steal protection windows |
 | `WAREHOUSE_CAP` | 200 produce units; fertilizer is separate inventory |
 | `STEAL_AMOUNT`, `STEAL_DAILY_CAP`, `OWNER_KEEP_RATIO` | 1 per steal, 10/day, retain at least ceil(half the yield) |
@@ -288,7 +288,7 @@ protection and owner's minimum. Names use display name or `Member`, never a
 login-name presentation fallback. Identity queries select only public fields.
 
 Additional errors: 400 `BAD_SLOT`, `PLOT_NOT_EMPTY`, `UNKNOWN_CROP`,
-`CROP_LIMIT_EXCEEDED` (`limit`), `NOT_RIPE`, `PLOT_EMPTY`, `BAD_ITEM`,
+`TREE_NEEDS_PIT`, `PIT_WRONG_CROP`, `NOT_RIPE`, `PLOT_EMPTY`, `BAD_ITEM`,
 `ALREADY_RIPE`, `ITEM_ALREADY_USED`, `NO_ITEM`, `BAD_EVENT`; 403 `CROP_LOCKED`,
 `PROTECTED` (`until`), `SELF_STEAL`; 404 `PLOT_LOCKED`, `FARM_NOT_VISIBLE`;
 409 `WAREHOUSE_FULL` (`space`), `ALREADY_HARVESTED`, `ALREADY_STOLEN`,
@@ -400,7 +400,7 @@ standing on a field tile looks wrong, so trees get one or two places of their ow
 
 - **No limit.** `SAME_CROP_LIMIT` (3 plots per crop) and `DURIAN_LIMIT` are removed from
   `farm_config.py`. `/plant` no longer answers `CROP_LIMIT_EXCEEDED`; `/shop` items carry
-  `limit: null` (kept so an older client does not break) and a new `tree` flag.
+  `limit: null` and a new `tree` flag. A tab opened before the release treats null as "limit reached" and greys out every seed until it is reloaded.
 - **Tree pits.** `farm_config.TREE_PITS = {12: mango, level 5; 13: durian, level 6}`. A pit is an
   ordinary `farm_plots` row whose slot number is past the field's (no new table, no new column), so
   growth, harvest, harvest all, fertilizer, uproot, theft, the ripe reminder and the friend view work

@@ -40,8 +40,8 @@ globe or Profile → System Settings, and the choice is remembered on
    `errors.<CODE>` in the dictionary via `errText(resp, t)`. Server-side
    translation is not used.
 8. **Verify.** `npm test` and `npm run build` both pass; the page has been
-   opened in both languages at 390 px and 1440 px and screenshots are kept
-   under `Doc/fix-shots/<yyyymmdd>/`.
+   opened in both languages at 390 px and 1440 px and the screenshots are
+   attached to the PR, not committed (`CLAUDE.md` 文档规则 5).
 
 ## Related rules
 

@@ -152,7 +152,7 @@
 /* The ground decides: a plot is its diamond and nothing else. Crops now fill a tile and lean over the one behind, so they take no taps; the plot behind a tall crop is still the whole of its own tile. */
 /* A fruit tree's place: no soil tile, the tree stands on the lawn. Its tap area is still one tile, four tenths of a tile clear of the field's back edges: one on each side of the back corner on a phone, both off the back right edge on a desktop. --px / --py are the tile box's left and top as shares of the field's width and of the diamond's height. A phone gives them a strip of lawn above the field. */
 /* Pits lie under the field (z-index -1 in the grid's own stacking context); the grid box itself must then let taps through to them. */
-.farm-field .farm-grid--pits { margin-top: 40px; isolation: isolate; pointer-events: none; }
+.farm-field .farm-grid--pits { margin-top: max(40px, calc(22vw - 48px)); /* wider phones have taller trees: keep the crowns inside the scene */ isolation: isolate; pointer-events: none; }
 .farm-grid--land .farm-land.farm-land--pit { z-index: -1; left: calc(var(--px) * 100%); top: calc(var(--py) * var(--tilt) / (var(--tilt) + .045) * 100%); }
 .farm-land--pit0 { --px: .157; --py: -.129; }
 .farm-land--pit1 { --px: .7; --py: -.129; }
@@ -342,6 +342,7 @@
   .farm-grid--land, .farm-field .farm-grid--land { --cols: 4; --rows: var(--rows4, 3); --tilt: .5; --lean: -26.57deg; max-width: min(100%, calc((var(--scene-h) - var(--farm-band) - 40px) / .545)); }
   .farm-grid--land .farm-land { --c: var(--c4, 0); --r: var(--r4, 0); --f: var(--f4, .5); }
   .farm-field .farm-grid--pits { margin-top: 0; }
+  .farm-field .farm-grid--land.farm-grid--pits { max-width: min(71%, calc((var(--scene-h) - var(--farm-band) - 40px) / .545)); } /* the mango tree ends 0.7 grid widths right of centre: keep it on the lawn */
   .farm-land--pit0 { --px: .914; --py: .229; }
   .farm-land--pit1 { --px: .714; --py: .029; }
   @supports (height: 100dvh) { .farm-scene { --screen: 100dvh; } }

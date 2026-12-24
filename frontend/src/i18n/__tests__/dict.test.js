@@ -405,7 +405,12 @@ const DYNAMIC_CODES = ['TITLE_REQUIRED', 'DESCRIPTION_REQUIRED', 'PRICE_INVALID'
                        'BODY_REQUIRED', 'BODY_TOO_LONG']
 // Keys the backend emits outside the Market controller or the client makes
 // itself; they are not expected in the Market scan.
-const FOREIGN_CODES = ['GENERIC', 'LOGIN_REQUIRED', 'INVALID_SESSION']
+const FOREIGN_CODES = ['GENERIC', 'LOGIN_REQUIRED', 'INVALID_SESSION',
+                       // Signup / admin Create user (auth_controller.py, Service/username.py);
+                       // their en + zh text is asserted in lib/__tests__/username.test.js.
+                       'USERNAME_REQUIRED', 'USERNAME_TOO_SHORT', 'USERNAME_TOO_LONG', 'USERNAME_INVALID_CHARS',
+                       'USERNAME_TAKEN', 'INVITE_REQUIRED', 'INVITE_INVALID', 'SIGNUP_FIELDS_REQUIRED',
+                       'CREDENTIALS_REQUIRED', 'INVALID_ROLE', 'REGISTRATION_FAILED']
 
 function backendErrorCodes() {
   const codes = new Set(DYNAMIC_CODES)
