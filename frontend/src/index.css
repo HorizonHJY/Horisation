@@ -358,7 +358,9 @@ h1, h2, h3, h4, h5, h6,
 /* The page's icon (PageIcon): a Lucide line drawing, the one the sidebar shows
    for the route. Sized in em so every title gets the same proportion, and
    never squeezed by a long title. */
-.page-head__icon { width: .78em; height: .78em; flex: none; align-self: center; color: var(--accent); }
+.page-head__icon { width: .78em; height: .78em; flex: none; align-self: center; color: var(--accent-text); }
+/* BaZi keeps its paper in both themes, so its icon keeps the dark green. */
+.bazi .page-head__icon { color: #304E42; }
 /* Outside PageHead the title is not a flex row: the icon carries the same
    gap itself and sits on the text's optical centre. */
 .page-head__icon--inline { display: inline-block; margin-inline-end: .4em; vertical-align: -.06em; }

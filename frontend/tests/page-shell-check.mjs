@@ -4,7 +4,7 @@
 // class, size, position), saves a screenshot, and prints one table.
 //
 //   PLAYWRIGHT_MODULE=… CHROME_PATH=… [WIDTHS=1440,390] [LANGS=en] [PREFIX=after] \
-//   [STRICT=1] [DATA=1] [ONLY=market,groups] node tests/page-shell-check.mjs
+//   [STRICT=1] [DATA=1] [THEME=dark] [ONLY=market,groups] node tests/page-shell-check.mjs
 //
 // STRICT=1 turns the table into assertions (exit 1 on a miss):
 // - no horizontal page overflow, no pageerror / console error;
@@ -25,6 +25,7 @@ const WIDTHS = (process.env.WIDTHS || '1440,390').split(',').map(Number)
 const LANGS = (process.env.LANGS || 'en').split(',')
 const PREFIX = process.env.PREFIX || 'shell'
 const STRICT = process.env.STRICT === '1'
+const THEME = process.env.THEME || 'light'
 await fs.mkdir(OUT, { recursive: true })
 
 // `bleed`: pages that paint their own full-bleed surface (their palette runs
@@ -81,7 +82,7 @@ for (const lang of LANGS) for (const width of WIDTHS) {
     if (ONLY && !ONLY.includes(name)) continue
     const page = await context.newPage()
     const errors = collectErrors(page)
-    await quietInit(page, lang)
+    await quietInit(page, lang, THEME)
     const row = { page: name, at: `${lang}@${width}` }
     try {
       await page.goto(server.base + route, { waitUntil: 'networkidle' })
