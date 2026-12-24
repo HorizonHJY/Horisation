@@ -7,6 +7,7 @@ import ZodiacPill from '../components/ZodiacPill'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import { parseTs } from '../i18n/fmt'
 import { mbtiBadgeClass } from '../lib/mbti'
+import { BOARD_PAGE_SIZE, columnCount, dealColumns, pageCount } from '../lib/boardColumns'
 
 /* Message Board.
    Every UI string comes from board.* / common.*. A message's text, the
@@ -15,7 +16,22 @@ import { mbtiBadgeClass } from '../lib/mbti'
    under board.color.<key> and the page resolves them by key, falling back
    to the server's label for a key the dictionary does not know yet. */
 
-const PER_PAGE = 5
+/** How many columns the list gets, from its own width (not the window's:
+ *  an open sidebar narrows the list without narrowing the window). */
+function useColumns(ref) {
+  const [cols, setCols] = useState(1)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return undefined
+    const measure = () => setCols(columnCount(el.getBoundingClientRect().width))
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [ref])
+  return cols
+}
 
 /** Within a day: a relative phrase in the reader's language; older: the date. */
 function timeAgo(isoStr, fmt) {
@@ -225,6 +241,9 @@ export default function Feedback() {
   const [messages, setMsgs]    = useState([])
   const [page, setPage]        = useState(1)
   const [total, setTotal]      = useState(0)
+  const [perPage, setPerPage]  = useState(BOARD_PAGE_SIZE)
+  const listRef = useRef(null)
+  const cols = useColumns(listRef)
   const [expanded, setExpanded] = useState({})   // { [msgId]: Reply[] | 'loading' }
   const [content, setContent]  = useState('')
   const [replyTo, setReplyTo]  = useState(null)  // { id, display_name, content, topLevelId }
@@ -237,7 +256,7 @@ export default function Feedback() {
   const [anonymous, setAnonymous] = useState(false)
   const [anonLeft, setAnonLeft] = useState(null)
 
-  const totalPages = Math.ceil(total / PER_PAGE)
+  const totalPages = pageCount(total, perPage)
   const isAdmin = user?.role_info?.permissions?.includes('admin')
 
   useEffect(() => { load(1) }, [])
@@ -264,6 +283,7 @@ export default function Feedback() {
         })) : []
         setMsgs(safe)
         setTotal(typeof d.total === 'number' ? d.total : safe.length)
+        setPerPage(Number(d.per_page) > 0 ? Number(d.per_page) : BOARD_PAGE_SIZE)
         setPage(p)
         setExpanded({})
         if (Array.isArray(d.colors) && d.colors.length > 0) setColors(d.colors)
@@ -305,7 +325,7 @@ export default function Feedback() {
       setReplyTo(null)
       if (!capturedReply) {
         // New top-level: prepend and adjust total
-        setMsgs(prev => [{ ...d.message, reply_count: 0, top_replies: [] }, ...prev.slice(0, PER_PAGE - 1)])
+        setMsgs(prev => [{ ...d.message, reply_count: 0, top_replies: [] }, ...prev.slice(0, perPage - 1)])
         setTotal(t => t + 1)
       } else {
         // Reply: reload page to get updated reply counts + ordering
@@ -454,6 +474,62 @@ export default function Feedback() {
   const replyName = replyTo?.is_anonymous ? t('common.anonymous') : replyTo?.display_name
   const sharedProps = { currentUser: user?.username, isAdmin, navigate }
 
+  // One top-level message with its replies. Shared by both layouts.
+  const renderMessage = (m) => {
+    const reps     = expanded[m.id]
+    const isLoading = reps === 'loading'
+    const allReps  = Array.isArray(reps) ? reps : null
+    const showMore = m.reply_count > 2 && !allReps && !isLoading
+    const showCollapse = Array.isArray(reps)
+
+    return (
+      <div key={m.id} className={'card fb-card shadow-sm px-4 py-3 fb-card--' + (m.color_key || 'default')}
+           style={colorStyle(m.color_key || 'default')}>
+        <MsgCard m={m} topLevelId={null}
+          onLike={toggleLike} onReply={startReply} onDelete={remove}
+          {...sharedProps} />
+
+        {/* ── Reply section ── */}
+        {(m.top_replies.length > 0 || m.reply_count > 0) && (
+          <div className="fb-thread mt-2 ms-1">
+            {/* show either expanded or top 2 */}
+            {(allReps || m.top_replies).map(r => (
+              <div key={r.id} className={'py-2 fb-reply fb-reply--' + (r.color_key || 'default')}
+                style={colorStyle(r.color_key || 'default')}>
+                <MsgCard m={r} topLevelId={m.id} isReply
+                  onLike={toggleLike} onReply={startReply} onDelete={remove}
+                  {...sharedProps} />
+              </div>
+            ))}
+
+            {isLoading && (
+              <div className="text-center py-2 text-muted small">
+                <span className="spinner-border spinner-border-sm me-1" aria-hidden="true" />{t('common.loading')}
+              </div>
+            )}
+
+            {showMore && (
+              <button type="button" className="btn btn-link btn-sm p-0 mt-1 text-muted"
+                style={{ fontSize: '.82rem', textDecoration: 'none' }}
+                onClick={() => toggleExpand(m.id)}>
+                <i className="fas fa-chevron-down me-1" aria-hidden="true" />
+                {t('board.viewMore', { count: m.reply_count - 2, n: m.reply_count - 2 })}
+              </button>
+            )}
+
+            {showCollapse && (
+              <button type="button" className="btn btn-link btn-sm p-0 mt-1 text-muted"
+                style={{ fontSize: '.82rem', textDecoration: 'none' }}
+                onClick={() => toggleExpand(m.id)}>
+                <i className="fas fa-chevron-up me-1" aria-hidden="true" />{t('board.collapse')}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="page-shell page-shell--narrow fb-page">
 
@@ -529,70 +605,24 @@ export default function Feedback() {
         </form>
       </div>
 
-      {/* ── Message list ── */}
-      {messages.length === 0 ? (
-        <div className="text-center text-muted py-5">
-          <i className="fas fa-comment-slash fa-3x mb-3" aria-hidden="true" />
-          <p>{t('board.empty')}</p>
-        </div>
-      ) : (
-        <div className="d-flex flex-column gap-3">
-          {messages.map(m => {
-            const reps     = expanded[m.id]
-            const isLoading = reps === 'loading'
-            const allReps  = Array.isArray(reps) ? reps : null
-            const showMore = m.reply_count > 2 && !allReps && !isLoading
-            const showCollapse = Array.isArray(reps)
-
-            return (
-              <div key={m.id} className={'card fb-card shadow-sm px-4 py-3 fb-card--' + (m.color_key || 'default')}
-                   style={colorStyle(m.color_key || 'default')}>
-                <MsgCard m={m} topLevelId={null}
-                  onLike={toggleLike} onReply={startReply} onDelete={remove}
-                  {...sharedProps} />
-
-                {/* ── Reply section ── */}
-                {(m.top_replies.length > 0 || m.reply_count > 0) && (
-                  <div className="mt-2 ms-1" style={{ borderLeft: '2px solid #e9ecef', paddingLeft: 12 }}>
-                    {/* show either expanded or top 2 */}
-                    {(allReps || m.top_replies).map(r => (
-                      <div key={r.id} className={'py-2 fb-reply fb-reply--' + (r.color_key || 'default')}
-                        style={{ borderBottom: '1px solid #f0f0f0', ...colorStyle(r.color_key || 'default') }}>
-                        <MsgCard m={r} topLevelId={m.id} isReply
-                          onLike={toggleLike} onReply={startReply} onDelete={remove}
-                          {...sharedProps} />
-                      </div>
-                    ))}
-
-                    {isLoading && (
-                      <div className="text-center py-2 text-muted small">
-                        <span className="spinner-border spinner-border-sm me-1" aria-hidden="true" />{t('common.loading')}
-                      </div>
-                    )}
-
-                    {showMore && (
-                      <button type="button" className="btn btn-link btn-sm p-0 mt-1 text-muted"
-                        style={{ fontSize: '.82rem', textDecoration: 'none' }}
-                        onClick={() => toggleExpand(m.id)}>
-                        <i className="fas fa-chevron-down me-1" aria-hidden="true" />
-                        {t('board.viewMore', { count: m.reply_count - 2, n: m.reply_count - 2 })}
-                      </button>
-                    )}
-
-                    {showCollapse && (
-                      <button type="button" className="btn btn-link btn-sm p-0 mt-1 text-muted"
-                        style={{ fontSize: '.82rem', textDecoration: 'none' }}
-                        onClick={() => toggleExpand(m.id)}>
-                        <i className="fas fa-chevron-up me-1" aria-hidden="true" />{t('board.collapse')}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
+      {/* ── Message list ──
+          One column on a phone, two when the list is wide enough. The
+          wrapper is always mounted so its width can be measured before the
+          first message arrives. */}
+      <div ref={listRef} className="fb-list-wrap">
+        {messages.length === 0 ? (
+          <div className="text-center text-muted py-5">
+            <i className="fas fa-comment-slash fa-3x mb-3" aria-hidden="true" />
+            <p>{t('board.empty')}</p>
+          </div>
+        ) : (
+          <div className={'fb-list' + (cols > 1 ? ' fb-list--columns' : '')} data-columns={cols}>
+            {dealColumns(messages, cols).map((col, i) => (
+              <div key={i} className="fb-list__col">{col.map(renderMessage)}</div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <Pagination />
     </div>

@@ -6519,6 +6519,18 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .fb-card--default::before { background: var(--border-medium); }
 .fb-card--default::after  { display: none; }
+/* The board is wider than a reading column so two cards fit side by side;
+   the compose box spans both. Columns are separate stacks (see
+   lib/boardColumns.js): a long thread grows its own column only. */
+.fb-page { --page-body-max: 1080px; }
+.fb-list { display: flex; align-items: flex-start; gap: 16px; }
+.fb-list__col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.fb-list .fb-card { overflow-wrap: anywhere; }
+/* A thread hangs off a hairline in the theme's own border colour (it was a
+   fixed light grey, which read as a white rule on the dark theme). */
+.fb-thread { border-left: 2px solid var(--border-soft); padding-left: 12px; }
+.fb-thread > .fb-reply + .fb-reply { margin-top: 2px; }
+
 /* The compose box is its own stacking context (isolation), so its palette
    popover would paint under the first message card below it. Lift the
    whole box one step above the list. */
