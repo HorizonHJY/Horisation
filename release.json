@@ -1,8 +1,8 @@
 {
-  "version": "1.0.76",
-  "display": "1.0.76",
-  "git_sha": "4b3345e",
-  "released_at": "2026-12-22T21:49:34Z",
-  "summary_zh": "首页天气卡改版：17 种动画天气场景、摄氏/华氏一键切换并与 30 天趋势图同步、问候语独立一行。",
-  "summary_en": "Home weather card redesigned: 17 animated scenes, one Celsius/Fahrenheit switch shared with the 30-day trend, greeting on its own line."
+  "version": "1.0.77",
+  "display": "1.0.77",
+  "git_sha": "ecf0b2d",
+  "released_at": "2026-12-24T16:23:04Z",
+  "summary_zh": "农场（内测）：新画面，土地连成一整片田，每块地用环形菜单操作，作物分阶段生长；可一键采收，商店写清解锁条件，行情可看近一周和近一月的走势。集市：「我的商品」可导出 PDF，也可只导出选中的；商品图片改为 4:5，横图完整显示。任务板新增「我能帮忙」，可按类型筛选、直接联系发布人。MBTI 换成五级量表的新题，结果带 A／T 后缀，可查看历次结果。分账：账单按月分组、可折叠，可按时间筛选，可从好友里选成员。电脑端每个页面用满窗口、标题位置统一，好去处和群组卡片变大，留言板匿名按钮更整齐。头像和封面上传可裁剪，群组与好去处封面完整显示。首页模块间距与顺序调整。节日装扮：圣诞（12 月 21 至 27 日）和春节（除夕到初六）自动出现，过后恢复。设置里的版本号与版本历史一致。",
+  "summary_en": "Farm (closed beta): a new scene with the plots joined into one field, a ring menu on each plot and crops that grow in stages; harvest every ripe plot in one tap, clear unlock requirements in the shop, and price trends for the past week or month. Market: My Listings can be exported as a PDF, all or only the selected ones; listing photos are 4:5 and wide shots are shown whole. Tasks: a new \"I can help\" kind of post, a filter by kind, and a message button on each card. MBTI: new statements on a five-point scale, results with an A / T suffix, and a list of earlier results. Bill Split: expenses grouped by month and collapsible, a time filter, and members picked from your friends. On desktop every page fills the window with its title in the same place; Places and Groups cards are larger and the Message Board anonymous toggle is tidier. Avatars and covers get a crop step, and group and place covers are shown whole. Home spacing and section order adjusted. Holiday themes: Christmas (21 to 27 December) and Spring Festival (New Year Eve to the sixth day) appear on their own and go away afterwards. The version in Settings now matches the version history."
 }
