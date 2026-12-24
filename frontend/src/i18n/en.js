@@ -28,7 +28,8 @@ const en = {
     "billSplit": "Bill Split",
     "settings": "Settings",
     "main": "Main",
-    "community": "Community",
+    "trade": "Trade",
+    "social": "Social",
     "fun": "Fun",
     "game": "Party Games",
     "toolkit": "Utilities",
@@ -36,9 +37,15 @@ const en = {
     "admin": "Admin",
     "userManagement": "User Management",
     "system": "System",
-    "farm": "Farm"
+    "farm": "Farm",
+    "dock": {
+      "gomoku": "Gomoku",
+      "undercover": "Undercover",
+      "travel": "Travel"
+    }
   },
   "shell": {
+    "dock": "{group} pages",
     "navigation": "Navigation",
     "closeMenu": "Close the menu",
     "closeShortcut": "Close  [",

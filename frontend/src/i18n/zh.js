@@ -29,7 +29,8 @@ const zh = {
     "billSplit": "分账",
     "settings": "设置",
     "main": "主要",
-    "community": "社区",
+    "trade": "交易",
+    "social": "社交",
     "fun": "找乐子",
     "game": "聚会小游戏",
     "toolkit": "实用小工具",
@@ -37,9 +38,15 @@ const zh = {
     "admin": "管理",
     "userManagement": "用户管理",
     "system": "系统",
-    "farm": "农场"
+    "farm": "农场",
+    "dock": {
+      "gomoku": "五子棋",
+      "undercover": "谁是卧底",
+      "travel": "旅行"
+    }
   },
   "shell": {
+    "dock": "{group}页面切换",
     "navigation": "导航",
     "closeMenu": "关闭菜单",
     "closeShortcut": "关闭  [",

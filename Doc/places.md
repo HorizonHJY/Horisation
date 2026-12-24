@@ -1,7 +1,7 @@
 # Places / 好去处
 
 Member-readable recommendations at `/places` and addressable `/places/:placeId`.
-The Community navigation entry follows Groups; guests must sign in.
+The navigation entry sits in the Social group, after Groups (menu only, not on the phone's bottom switcher); guests must sign in.
 All authored content is **English only**. Navigation, fields, category/cuisine headings,
 errors, and actions follow the selected English/Chinese interface language.
 

@@ -5,6 +5,8 @@ import Topbar from './Topbar'
 import AnnouncementBanner from './AnnouncementBanner'
 import AnnouncementsProvider from './AnnouncementsProvider'
 import PushPromptBanner from './PushPromptBanner'
+import GlassDock from './GlassDock'
+import { useAuth, useNotifications } from '../App'
 import useDragScroll from '../hooks/useDragScroll'
 
 /**
@@ -16,7 +18,9 @@ import useDragScroll from '../hooks/useDragScroll'
  * closed, nothing of it remains. No hover, no rail: a menu you asked for or
  * no menu. `[` does the same from the keyboard. The choice is remembered.
  *
- * Phone: the hamburger and the slide-in drawer, unchanged.
+ * Phone: the hamburger and the slide-in drawer, plus the glass dock at the
+ * bottom of a group's pages (GlassDock). The dock is not rendered on a
+ * desktop width and steps out while the drawer is open.
  */
 
 const DESKTOP = '(min-width: 768px)'
@@ -33,6 +37,9 @@ export default function Layout() {
   const [isDesktop, setIsDesktop] = useState(
     () => typeof window !== 'undefined' && window.matchMedia(DESKTOP).matches)
   const location = useLocation()
+  const { user } = useAuth()
+  // Same two counts the sidebar shows on Friends and Market.
+  const { badgeTotal, marketNew } = useNotifications()
 
   useEffect(() => {
     const mq = window.matchMedia(DESKTOP)
@@ -88,6 +95,12 @@ export default function Layout() {
           </div>
         </AnnouncementsProvider>
       </div>
+      <GlassDock
+        user={user}
+        counts={{ '/friends': badgeTotal, '/market': marketNew }}
+        suppressed={isDesktop}
+        away={mobileOpen}
+      />
     </div>
   )
 }

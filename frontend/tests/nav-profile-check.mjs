@@ -84,7 +84,7 @@ async function navFlow({ lang, width }) {
     const market = items.filter(i => i.text === d.nav.market)
     if (market.length !== 1) fail(ctx, `Market label appears ${market.length} times: ${JSON.stringify(market)}`)
     if (!market[0]?.active) fail(ctx, 'Market item is not marked active')
-    if (market[0]?.section !== d.nav.community) fail(ctx, `Market sits under "${market[0]?.section}", not ${d.nav.community}`)
+    if (market[0]?.section !== d.nav.trade) fail(ctx, `Market sits under "${market[0]?.section}", not ${d.nav.trade}`)
     const recent = items.filter(i => i.section === d.nav.recent).map(i => i.text)
     if (recent[0] !== d.nav.home) fail(ctx, `Home is not first under Recent: ${recent}`)
     if (!recent.includes(d.nav.friends)) fail(ctx, `Friends (the previous page) missing from Recent: ${recent}`)

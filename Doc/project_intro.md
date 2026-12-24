@@ -207,12 +207,14 @@ Horisation/
   worth animating.
   (History: a hover-revealed 14px "spine" with a breadcrumb shipped 2026-09-11 and was
   rejected by the owner nine days later. The button pattern is what ChatGPT does.)
-- **Mobile (< 768px)**: unchanged — the same ☰ opens a slide-in drawer with a scrim;
-  navigating anywhere closes it.
+- **Mobile (< 768px)**: the same ☰ opens a slide-in drawer with a scrim; navigating
+  anywhere closes it. On a group's pages a floating glass bar at the bottom switches
+  between that group's three main pages (see `Doc/navigation.md`).
 - The whole map lives in `frontend/src/nav.js`; the sidebar renders it. Items are gated
   **per item** (`canAccess(role, item.feature)`); an item with no `feature` key is open
   to everyone:
-  - All members: Main (Home), Community (Market, Tasks, Message Board, Friends, Groups),
+  - All members: Main (Home), Trade (Market, Tasks, Housing, FX), Social (Message Board,
+    Friends, Groups, Places),
     For Fun → Tarot, Toolkit → Memo, Travel Planner
   - `horizon` / `admin` / `svip` additionally see: For Fun → Online Gomoku
   - `vip` and above additionally see: Toolkit → Bill Split
