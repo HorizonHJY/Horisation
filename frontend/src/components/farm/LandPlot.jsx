@@ -73,7 +73,11 @@ const Glints = () => <svg className="farm-glints" viewBox="0 0 120 120" aria-hid
 
 // The owner's plot: soil and a crop, no visible text. Details live in the hover
 // bubble (desktop) and in the plot menu (touch); the accessible name carries them.
-export default function LandPlot({ plot, now, busy, pending, active, highlight, effect, bubble, onOpen, pos }) {
+// Where a pit's bubble opens: pits stand at the field's upper corner, left on a phone and right on a desktop.
+const PIT_POS = { '--f3': .1, '--f4': .9 }
+const pitClass = pit => pit == null ? null : `farm-land--pit farm-land--pit${pit}`
+
+export default function LandPlot({ plot, now, busy, pending, active, highlight, effect, bubble, onOpen, pos, pit }) {
   const { t } = useI18n()
   const tipId = useId()
   const state = plotState(plot, now)
@@ -96,7 +100,8 @@ export default function LandPlot({ plot, now, busy, pending, active, highlight, 
     return () => clearTimeout(timer)
   }, [grew])
   const plotEffect = effect?.slot === plot.slot && !effect.visitor ? effect : null
-  const classes = ['farm-plot', 'farm-land', highlight && 'farm-tutorial-target', active && 'farm-land--active', grew && 'farm-land--grew',
+  if (pit != null) pos = PIT_POS
+  const classes = ['farm-plot', 'farm-land', pitClass(pit), highlight && 'farm-tutorial-target', active && 'farm-land--active', grew && 'farm-land--grew',
     pending && 'farm-land--pending', plotEffect && `farm-land--fx-${plotEffect.action}`].filter(Boolean).join(' ')
   return <article className={classes} data-slot={plot.slot} data-state={state} data-stage={stage} style={{ '--farm-i': plot.slot, ...pos }}>
     <button type="button" className="farm-plot-tap" aria-label={plotLabel(plot, now, t)} aria-describedby={tipId} aria-haspopup="dialog" aria-expanded={active}
@@ -116,6 +121,26 @@ export default function LandPlot({ plot, now, busy, pending, active, highlight, 
     </div>
     {bubble && <div className="farm-bubble" role="status">{bubble}</div>}
     <FarmEffects effect={plotEffect} plot />
+  </article>
+}
+
+// A tree pit the owner's level has not opened yet: wild ground with the level on its sign.
+export function LockedPit({ pit, info, busy, onOpen }) {
+  const { t } = useI18n()
+  return <article className={`farm-plot farm-land farm-land--locked ${pitClass(pit)}`} data-locked-pit={info.slot} style={PIT_POS}>
+    <button type="button" className="farm-plot-tap" aria-label={t('farm.pit.locked', { level: info.level })} aria-disabled={busy || undefined} onClick={() => { if (!busy) onOpen(info) }}>
+      <span className="farm-hit" />
+      <Soil waste />
+      <svg className="farm-weeds" viewBox="0 0 120 120" width="120" height="120" aria-hidden="true" focusable="false" stroke="#4f7a3f">
+        {[[30, 100, .8], [90, 100, .7], [46, 90, .6]].map(([x, y, k]) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`} fill="none" strokeWidth="3" strokeLinecap="round">
+          <path d="M0 0 Q-6 -10 -11 -14" /><path d="M0 0 L0 -18" /><path d="M0 0 Q6 -10 11 -13" /></g>)}
+        {/* A sapling stake and a sign with the level that opens the pit. */}
+        <g stroke="none" transform="translate(60 100) scale(.74) translate(-60 -100)"><rect x="57" y="62" width="6" height="40" rx="1.5" fill="#7b5a38" /><rect x="32" y="34" width="56" height="32" rx="4" fill="#93693d" /><rect x="34" y="35" width="52" height="28" rx="3" fill="#d2a66f" />
+          <path d="M42 56 v-9 a6 6 0 0 1 12 0 v9" fill="none" stroke="#5a4026" strokeWidth="3" /><rect x="39" y="47" width="18" height="12" rx="2.5" fill="#5a4026" />
+          <text x="72" y="57" textAnchor="middle" fontSize="20" fontWeight="700" fill="#5a4026" fontFamily="inherit">{info.level}</text></g>
+      </svg>
+      <PlotRing />
+    </button>
   </article>
 }
 

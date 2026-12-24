@@ -17,7 +17,7 @@ import FriendFarmList from '../components/farm/FriendFarmList'
 import FriendFarm from '../components/farm/FriendFarm'
 import FarmLog from '../components/farm/FarmLog'
 import PriceBoard from '../components/farm/PriceBoard'
-import { fmtDuration, MAX_PLOTS, secondsLeft, stolenBubbles, tutorialStep } from '../lib/farm'
+import { fieldPlots, fmtDuration, MAX_PLOTS, secondsLeft, stolenBubbles, tutorialStep } from '../lib/farm'
 import { ripePlots } from '../lib/farmHarvest'
 import { createFarmSound } from '../lib/farmSound'
 import './Farm.css'
@@ -278,7 +278,8 @@ export default function Farm() {
     {!me ? unavailable('me') : <div className="farm-panel" aria-busy={busy}>
       {tab === 'my' && <section><h2 className="visually-hidden">{t('farm.tabs.my')}</h2>
         <FarmScene now={now}><PlotGrid effect={effect} highlightSlot={step === 'plant' || step === 'harvest' ? tutorialPlot?.slot : null} plots={me.plots || []} now={now} busy={busy || !data.shop}
-          menuSlot={menuPlot ? menuSlot : null} pendingSlot={pendingSlot} bubbles={bubbles} onOpen={openMenu} locked={Math.max(0, MAX_PLOTS - (me.plots || []).length)} onLocked={() => goShop('plot')} /></FarmScene>
+          menuSlot={menuPlot ? menuSlot : null} pendingSlot={pendingSlot} bubbles={bubbles} onOpen={openMenu} locked={Math.max(0, MAX_PLOTS - fieldPlots(me.plots).length)} onLocked={() => goShop('plot')}
+          pits={me.tree_pits || []} onLockedPit={pit => setNotice(t('farm.pit.lockedNotice', { level: pit.level, crop: pit.crops.map(crop => t(`farm.crop.${crop}`)).join(' / ') }))} /></FarmScene>
         <div className="farm-bar">
           <HarvestAll count={ripePlots(me.plots, now).length} busy={busy} result={batch} free={me.warehouse_cap - me.warehouse_count} onHarvest={() => act('harvest_all', {})} onSell={goWarehouse} />
           <p className="farm-hint farm-scene-note">{t('farm.fertilizerOwned', { n: me.items?.fertilizer })}</p>

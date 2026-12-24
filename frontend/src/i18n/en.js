@@ -2483,7 +2483,8 @@ const en = {
     "PLOT_NOT_EMPTY": "This plot is already planted.",
     "UNKNOWN_CROP": "This crop is not available.",
     "CROP_LOCKED": "Unlock this crop first.",
-    "CROP_LIMIT_EXCEEDED": "You can plant at most {limit} of this crop.",
+    "TREE_NEEDS_PIT": "Trees grow in a tree pit beside the field.",
+    "PIT_WRONG_CROP": "This pit cannot grow that crop.",
     "INSUFFICIENT_COINS": "Not enough coins: need {need}, have {have}.",
     "RATE_LIMITED": "Too many requests. Please wait a moment.",
     "NOT_RIPE": "This crop is not ripe yet.",
@@ -3486,6 +3487,8 @@ const en = {
       "hand": { "growing": "Not ripe yet.", "empty": "Nothing to harvest yet.", "checking": "Checking whether it is ripe…" }
     },
     "locked": { "label": "Wild ground · Plot {n} is locked. Go to the Shop" },
+    "pit": { "name": "Tree pit", "menuTitle": "Tree pit actions", "logSteal": "{name} took {n} {crop} from the tree pit.", "locked": "Tree pit · opens at level {level}", "lockedNotice": "Reach level {level} to plant {crop} in this pit.", "shopHint": "Grows in a tree pit beside the field" },
+    "plantedCount": "Planted on {n}",
     "stolenBubble": "{name} took {n}",
     "stolenBubbleMany": "{count} people, including {name}, took {n}",
     "sound": { "on": "Sound on. Mute farm sounds", "off": "Sound off. Turn farm sounds on" },

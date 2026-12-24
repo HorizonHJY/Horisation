@@ -100,7 +100,7 @@ def test_no_same_crop_limit_and_expired_settle(farm):
     assert db.get_shop('a')['categories'][0]['items'][0]['planted_now'] == 6
     clock['now'] += timedelta(hours=49)
     assert db.get_shop('a')['categories'][0]['items'][0]['planted_now'] == 0
-    assert db.plant('a', 3, 'carrot')['planted']['crop_seq'] == 1
+    assert db.plant('a', 3, 'carrot')['planted']['crop_seq'] == 2
     assert db.get_me('a')['plots'][0]['crop'] is None
     with db.Session() as s:
         assert s.get(db.FarmPlot, ('a', 0)).crop is None

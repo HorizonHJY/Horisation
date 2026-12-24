@@ -24,7 +24,7 @@ const cropRows = [
 ]
 async function setup(context, lang, tutorial = false) {
   await mockApi(context, { user: { username: 'hidden_owner', display_name: 'Reader', role: 'horizon', lang } })
-  const crops = cropRows.map(([slug,category,hours,seed,unlock_price,unlock_level], i) => ({ slug, category, hours, seed, unlock_price, unlock_level, yield: 10, base_price: i+1, today_price: i+1, is_hot: slug === 'wheat', unlocked: slug !== 'rapeseed', planted_now: ['carrot','sunflower','durian'].includes(slug) ? 1 : 0, limit: slug === 'durian' ? 1 : 3 }))
+  const crops = cropRows.map(([slug,category,hours,seed,unlock_price,unlock_level], i) => ({ slug, category, hours, seed, unlock_price, unlock_level, yield: 10, base_price: i+1, today_price: i+1, is_hot: slug === 'wheat', unlocked: slug !== 'rapeseed', planted_now: ['carrot','sunflower','durian'].includes(slug) ? 1 : 0, limit: null, tree: ['mango','durian'].includes(slug) }))
   const me = { plots: [plot(0), plot(1,'wheat','growing', { ready_at: iso(2300) }), plot(2,'carrot','ripe'), plot(3,'sunflower','ripe',{ protected_until: iso(1800000) }), plot(4,'durian','ripe',{ wither_at:null, durian:{ fruits_taken:2, next_fruit_at:iso(-3600000), cycle_ready:true } }), plot(5,'soybean','growing')], coins:5000, level:6, warehouse_count:23, warehouse_cap:200, unlocked:crops.filter(c=>c.unlocked).map(c=>c.slug), free_seeds:{durian:0}, items:{fertilizer:2}, steals_today:0, steal_cap:10, today:'2026-12-19' }
   let stock = [{crop:'carrot',quantity:10,today_price:1,is_hot:false},{crop:'wheat',quantity:8,today_price:2,is_hot:true},{crop:'grape',quantity:5,today_price:10,is_hot:false}]
   if (tutorial) {
@@ -55,8 +55,8 @@ async function setup(context, lang, tutorial = false) {
       if (endpoint === 'log') return reply({events:logEvents})
     }
     await new Promise(r=>setTimeout(r,160))
-    if (endpoint === 'plant' && failPlant) { failPlant=false; return reply({ok:false,code:'CROP_LIMIT_EXCEEDED',params:{limit:3}},400) }
-    if (endpoint === 'plant') { me.plots[body.slot]=plot(body.slot,body.crop,'growing',tutorial?{planted_at:iso(0),ready_at:iso(60000),seconds_to_ready:60}:{}); crops.find(c=>c.slug===body.crop).planted_now++; return reply({...me,planted:me.plots[body.slot]}) }
+    if (endpoint === 'plant' && failPlant) { failPlant=false; return reply({ok:false,code:'PIT_WRONG_CROP'},400) }
+    if (endpoint === 'plant') { const at=me.plots.findIndex(p=>p.slot===body.slot); me.plots[at]={...plot(body.slot,body.crop,'growing',tutorial?{planted_at:iso(0),ready_at:iso(60000),seconds_to_ready:60}:{}),...(me.plots[at].kind?{kind:me.plots[at].kind}:{})}; crops.find(c=>c.slug===body.crop).planted_now++; return reply({...me,planted:me.plots[at]}) }
     if (endpoint === 'uproot') {
       const current=me.plots[body.slot]
       if (!current.crop) return reply({ok:false,code:'PLOT_EMPTY'},400)
@@ -82,7 +82,7 @@ async function setup(context, lang, tutorial = false) {
     }
     throw new Error(`Unhandled farm mock: ${req.method()} ${endpoint}`)
   })
-  return {requests,expectedFailures,failPrices:()=>{failPrices=true},setPricesDay:day=>{me.today=day},setTutorialReady:()=>{tutorialReady=true},deny:()=>{denied=true},setReady:()=>{ready=true},failHarvest:()=>{failHarvest=true},setCoins:n=>{me.coins=n},noPlantFailure:()=>{failPlant=false},unlockAll:()=>{crops.forEach(c=>{c.unlocked=true});me.unlocked=crops.map(c=>c.slug)},setPlot:(slot,value)=>{me.plots[slot]=value},addTheft:()=>{logEvents=[{id:9,actor:FRIEND,actor_display:'Friend Name',kind:'steal',slot:5,crop:'soybean',amount:1,created_at:iso(0)},...logEvents]},setTwelve:()=>{while(me.plots.length<12)me.plots.push(plot(me.plots.length));me.plots[11]=plot(11,null,'withered_cleared')}}
+  return {requests,expectedFailures,failPrices:()=>{failPrices=true},setPricesDay:day=>{me.today=day},setTutorialReady:()=>{tutorialReady=true},deny:()=>{denied=true},setReady:()=>{ready=true},failHarvest:()=>{failHarvest=true},setCoins:n=>{me.coins=n},noPlantFailure:()=>{failPlant=false},unlockAll:()=>{crops.forEach(c=>{c.unlocked=true});me.unlocked=crops.map(c=>c.slug)},setPlot:(slot,value)=>{me.plots[slot]=value},addTheft:()=>{logEvents=[{id:9,actor:FRIEND,actor_display:'Friend Name',kind:'steal',slot:5,crop:'soybean',amount:1,created_at:iso(0)},...logEvents]},setPits:()=>{me.tree_pits=[{slot:12,level:5,crops:['mango'],unlocked:true},{slot:13,level:6,crops:['durian'],unlocked:false}];me.plots=me.plots.filter(p=>p.slot<12).map(p=>p.crop==='durian'?plot(p.slot):p).concat({...plot(12),kind:'tree'})},setTwelve:()=>{while(me.plots.length<12)me.plots.push(plot(me.plots.length));me.plots[11]=plot(11,null,'withered_cleared')}}
 }
 async function layout(page,label) {
   // Measure settled colors after shared button enable/disable transitions.
@@ -251,17 +251,15 @@ async function run(lang,width,theme) {
     }
     // Empty plot, top-left: seeds on the upper half, shovel and hand greyed, one tap plants.
     await openPlot(page,0)
-    await menuGeometry(page,tag+'-top-left',11)
+    await menuGeometry(page,tag+'-top-left',9)
     await page.waitForFunction(label=>document.querySelector('.farm-menu-centre strong')?.innerText.trim()===label,T.menu.pickSeed)
     for (const name of ['shovel','hand']) assert.equal(await tool(page,name).getAttribute('aria-disabled'),'true')
     assert.equal(await page.locator('.farm-menu [data-tool="fertilizer"]').count(),0)
     assert.equal(await page.locator('.farm-menu-seed[data-seed="carrot"]').getAttribute('aria-label'),T.menu.seedLabel.replace('{crop}',T.crop.carrot).replace('{price}',T.menu.free))
     await layout(page,tag+'-menu-empty');await shot('menu-empty')
-    await page.locator('.farm-menu-seed[data-seed="durian"]').click({force:true})
-    await menu(page).getByRole('alert').filter({hasText:T.menu.atLimit.replace('{crop}',T.crop.durian).replace('{limit}','1')}).waitFor()
-    assert.equal(mock.requests.filter(r=>r.endpoint==='plant').length,0,'a greyed seed explains itself without a request')
+    for (const tree of ['mango','durian']) assert.equal(await page.locator(`.farm-menu-seed[data-seed="${tree}"]`).count(),0,'trees are not offered on a field plot')
     await page.locator('.farm-menu-seed[data-seed="carrot"]').click()
-    await menu(page).getByRole('alert').filter({hasText:D.errors.CROP_LIMIT_EXCEEDED.replace('{limit}','3')}).waitFor();await settled()
+    await menu(page).getByRole('alert').filter({hasText:D.errors.PIT_WRONG_CROP}).waitFor();await settled()
     assert.equal(await page.locator('.farm-land[data-slot="0"]').getAttribute('data-state'),'empty','a failed plant leaves the plot as it was')
     await layout(page,tag+'-menu-error')
     await page.locator('.farm-menu-seed[data-seed="carrot"]').evaluate(b=>{b.click();b.click()})
@@ -282,7 +280,7 @@ async function run(lang,width,theme) {
     assert.equal(mock.requests.filter(r=>r.endpoint==='harvest').length,1)
     await menu(page).waitFor()
     await page.locator('.farm-menu-seed.farm-menu-btn--last[data-seed="carrot"]').waitFor()
-    assert.equal(await page.locator('.farm-menu-seed').count(),11,'the menu stays open on the empty plot')
+    assert.equal(await page.locator('.farm-menu-seed').count(),9,'the menu stays open on the empty plot')
     assert.equal(await page.locator('.farm-flight').count(),0,'reduced motion: no flying fruit')
     assert.ok((await page.locator('.farm-land[data-slot="2"] .farm-fx--plot').innerText()).includes(T.fx.collect.replace('{n}','10').replace('{crop}',T.crop.carrot)))
     await layout(page,tag+'-menu-after-harvest');await shot('menu-after-harvest')
@@ -325,7 +323,7 @@ async function run(lang,width,theme) {
     assert.equal(await page.evaluate(()=>!!document.activeElement?.closest('.farm-menu')),true,'focus stays inside the menu when its control disappears')
     assert.deepEqual(mock.requests.filter(r=>r.endpoint==='uproot').map(r=>r.body),[{slot:5,crop_seq:1}])
     assert.equal(await page.locator('.farm-land[data-slot="5"]').getAttribute('data-state'),'empty')
-    assert.equal(await page.locator('.farm-menu-seed').count(),11,'an uprooted plot offers seeds again')
+    assert.equal(await page.locator('.farm-menu-seed').count(),9,'an uprooted plot offers seeds again')
     await closeMenu(page)
     await page.locator('.farm-land--locked .farm-plot-tap').first().click()
     await page.locator('[data-shop-item="plot"] button').waitFor()
@@ -427,7 +425,7 @@ async function run(lang,width,theme) {
     await layout(page,tag+'-twelve');await shot('twelve')
     // Bottom-right plot, all twelve seeds: the ring moves inward instead of leaving the screen.
     await openPlot(page,11)
-    const corner=await menuGeometry(page,tag+'-bottom-right',12)
+    const corner=await menuGeometry(page,tag+'-bottom-right',10)
     assert.equal(corner.mode,'ring')
     assert.ok(corner.spot,'the tapped plot stays marked')
     await layout(page,tag+'-menu-twelve');await shot('menu-twelve-seeds')
@@ -730,6 +728,49 @@ async function focusCase() {
   }
   console.log('PASS focus')
 }
+// Tree pits: beside the field, after it in the tab order, the open one offers only its tree and the locked one says its level.
+async function pitCase() {
+  for (const [lang,width,height] of [['zh',390,844],['en',360,740],['en',1440,900],['zh',1280,720]]) {
+    const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'})
+    try {
+      const mock=await setup(context,lang);mock.setPits();mock.unlockAll();mock.noPlantFailure()
+      const D=lang==='zh'?zh:en,T=D.farm,tag=`pits-${lang}-${width}`
+      const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));await quietInit(page,lang)
+      await page.addInitScript(()=>localStorage.setItem('farm.stolenSeen.v1:hidden_owner','9'))
+      await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
+      await page.locator('.farm-land--pit').first().waitFor()
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`${tag}: page overflow`)
+      assert.equal(await page.locator('.farm-land--pit').count(),2);assert.equal(await page.locator('.farm-land[data-locked-slot]').count(),6,'pits are not counted as field plots')
+      // Every tile, pits included, still owns a tappable spot, and no pit lies over a field tile.
+      for (const selector of await page.locator('.farm-land').evaluateAll(els=>els.map(e=>e.dataset.lockedPit!=null?`.farm-land[data-locked-pit="${e.dataset.lockedPit}"]`:e.dataset.slot!=null?`.farm-land[data-slot="${e.dataset.slot}"]`:`.farm-land[data-locked-slot="${e.dataset.lockedSlot}"]`))) assert.ok(await plotSpot(page,selector),`${tag}: ${selector} can be tapped`)
+      const geo=await page.evaluate(()=>{const sc=document.querySelector('.farm-scene').getBoundingClientRect(),hit=e=>e.querySelector('.farm-hit').getBoundingClientRect(),pits=[...document.querySelectorAll('.farm-land--pit')].map(hit),tiles=[...document.querySelectorAll('.farm-land:not(.farm-land--pit)')].map(hit)
+        const centre=r=>[r.left+r.width/2,r.top+r.height/2],inside=(p,r)=>Math.abs(p[0]-(r.left+r.width/2))/(r.width/2)+Math.abs(p[1]-(r.top+r.height/2))/(r.height/2)<1
+        return {inScene:pits.every(r=>r.left>=sc.left-1&&r.right<=sc.right+1&&r.top>=sc.top&&r.bottom<=sc.bottom),clear:pits.every(p=>!tiles.some(t=>inside(centre(p),t))&&!tiles.some(t=>inside(centre(t),p))),size:[Math.round(pits[0].width),Math.round(tiles[0].width)],order:[...document.querySelectorAll('.farm-land')].map(e=>e.matches('.farm-land--pit')).join().replace(/false,/g,'').replace(/,?false$/,'')}})
+      assert.deepEqual([geo.inScene,geo.clear,geo.size[0]===geo.size[1],geo.order],[true,true,true,'true,true'],`${tag}: pits sit in the scene, clear of the field, a plot's size, after the field in the DOM ${JSON.stringify(geo)}`)
+      assert.equal(await page.locator('.farm-land[data-slot="12"] .farm-plot-tap').getAttribute('aria-label'),[T.pit.name,T.state.empty].join(' · '))
+      await openPlot(page,12)
+      assert.deepEqual(await page.locator('.farm-menu-seed').evaluateAll(els=>els.map(e=>e.dataset.seed)),['mango'],`${tag}: the pit offers only its tree`)
+      await page.screenshot({path:path.join(out,`${tag}-menu.png`)})
+      await page.locator('.farm-menu-seed[data-seed="mango"]').click()
+      await page.waitForFunction(()=>document.querySelector('.farm-panel')?.getAttribute('aria-busy')==='false')
+      assert.deepEqual(mock.requests.filter(r=>r.endpoint==='plant').map(r=>r.body),[{slot:12,crop:'mango'}])
+      if (await menu(page).count()) await closeMenu(page)
+      // A field plot never lists a tree, however many plots of one crop are planted.
+      await openPlot(page,0)
+      const seeds=await page.locator('.farm-menu-seed').evaluateAll(els=>els.map(e=>[e.dataset.seed,e.getAttribute('aria-disabled')]))
+      assert.ok(seeds.length>=9&&!seeds.some(([slug])=>['mango','durian'].includes(slug)),`${tag}: field seeds ${seeds}`)
+      await closeMenu(page)
+      const locked=page.locator('.farm-land[data-locked-pit="13"] .farm-plot-tap')
+      assert.equal(await locked.getAttribute('aria-label'),T.pit.locked.replace('{level}','6'))
+      await tapPlot(page,'.farm-land[data-locked-pit="13"]')
+      await page.locator('.farm-notice').filter({hasText:T.pit.lockedNotice.replace('{level}','6').replace('{crop}',T.crop.durian)}).waitFor()
+      assert.equal(await menu(page).count(),0,'a locked pit opens no menu')
+      await page.screenshot({path:path.join(out,`${tag}.png`)})
+      assert.deepEqual(errors,[])
+    } finally { await context.close() }
+  }
+  console.log('PASS tree pits')
+}
 // Narrow phones, the coins-short path and the last-twelve-hours wilt.
 async function narrowCases() {
   for (const [lang,width,height,mode] of [['zh',360,740,'ring'],['en',320,568,'scroll']]) {
@@ -747,7 +788,7 @@ async function narrowCases() {
       await page.locator('.farm-land').first().waitFor()
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`${tag}: page overflow`)
       await openPlot(page,0)
-      const g=await menuGeometry(page,tag+'-empty',12)
+      const g=await menuGeometry(page,tag+'-empty',10)
       assert.equal(g.mode,mode,`${tag}: menu mode`)
       if(mode==='scroll') assert.ok(g.row.scroll>g.row.client,'the seed row scrolls sideways')
       await page.screenshot({path:path.join(out,`${tag}-menu-empty.png`)})
@@ -760,7 +801,7 @@ async function narrowCases() {
       assert.match(short,/\d+/,`${tag}: says how many coins are missing`)
       assert.ok(short.includes(T.menu.needCoins.split('{n}')[0].trim()),short)
       assert.equal(mock.requests.length,before,'a greyed seed sends no request')
-      await menuGeometry(page,tag+'-coins-short',12)
+      await menuGeometry(page,tag+'-coins-short',10)
       await page.screenshot({path:path.join(out,`${tag}-menu-coins-short.png`)})
       await menu(page).getByRole('button',{name:T.menu.goWarehouse,exact:true}).click()
       await menu(page).waitFor({state:'detached'})
@@ -849,6 +890,6 @@ async function closedBetaGate() {
 }
 // FARM_ONLY=zh-390-dark runs one combination while iterating; the gate is the full matrix.
 const only=process.env.FARM_ONLY
-try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='phases')await phases(); if(!only||only==='fit')await fitCase(); if(!only||only==='focus')await focusCase(); if(!only||only==='still')await stillCase(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await closedBetaGate()} }
+try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='phases')await phases(); if(!only||only==='fit')await fitCase(); if(!only||only==='focus')await focusCase(); if(!only||only==='pits')await pitCase(); if(!only||only==='still')await stillCase(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await closedBetaGate()} }
 finally { await browser.close();await server.stop();await fs.writeFile(path.join(out,'report.json'),JSON.stringify(reports,null,2)+'\n');await fs.writeFile(path.join(out,'layout-report.json'),JSON.stringify(layoutReports,null,2)+'\n');await fs.writeFile(path.join(out,'menu-report.json'),JSON.stringify(menuReports,null,2)+'\n');await fs.writeFile(path.join(out,'tutorial-report.json'),JSON.stringify(tutorialReports,null,2)+'\n') }
 console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; 1 motion-on case, 2 narrow-phone menu cases, skip/reload and uproot guide cases, 2 price retry/poll cases and 4 closed-beta gates passed; screenshots: ${path.relative(process.cwd(),out)}`)

@@ -412,6 +412,13 @@ standing on a field tile looks wrong, so trees get one or two places of their ow
 - **Payloads.** Every plot has `kind: 'field' | 'tree'`. `/me` (and every response that carries
   the Me snapshot) adds `tree_pits: [{slot, level, crops, unlocked}]`, so the page can draw a pit
   that is still locked and say at which level it opens.
+- **Page.** `PlotGrid` draws the pits beside the field, each one tile in size and four tenths of a
+  tile clear of its back edges: one on each side of the back corner on a phone, both off the back right
+  edge on a desktop. They come after the field in the DOM (Tab walks the field first) and are placed
+  under it with `z-index: -1`. An open pit is a normal `LandPlot`; a pit still locked is `LockedPit`
+  (wild ground, a sign with the level; a tap says which level opens it, no menu). `menuModel` offers a
+  pit only its own tree and never offers a tree on a field plot. Labels say "Tree pit", not a plot
+  number. The Shop line for a crop reads "Planted on N" and, for a tree, where it grows.
 - **Trees already standing in the field** (planted before this change) are left alone: they keep
   growing and fruiting where they are and can be harvested or uprooted; no migration moves them. Only
   new planting is refused there. While one stands in the field its owner can also plant the pit.

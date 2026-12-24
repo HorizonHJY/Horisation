@@ -48,7 +48,7 @@ export default function ShopPanel({ shop, me, busy, onBuy }) {
         return <div className="farm-row farm-shop-card" key={item.slug} data-shop-item={item.slug} data-unlock={status.kind}>
           {crop ? <CropArt crop={item.slug} size={140} /> : item.slug === 'plot' ? <Grid2X2 className="farm-supply-art" size={90} aria-hidden="true" /> : <FlaskConical className="farm-supply-art" size={90} aria-hidden="true" />}
           <div className="farm-row-copy"><h3>{crop ? t(`farm.crop.${item.slug}`) : t(item.slug === 'plot' ? 'farm.plotItem' : 'farm.fertilizer')}</h3>
-            {crop ? <><p>{t('farm.seedInfo', { coins: item.seed, hours: item.hours })}</p><p>{t('farm.price', { n: item.today_price })} {item.is_hot && <span className="farm-badge">{t('farm.hot')}</span>}</p><small>{t('farm.planted', { n: item.planted_now, limit: item.limit })}{item.planted_now >= item.limit && ` · ${t('farm.unlockHow.plotLimit')}`}</small></>
+            {crop ? <><p>{t('farm.seedInfo', { coins: item.seed, hours: item.hours })}</p><p>{t('farm.price', { n: item.today_price })} {item.is_hot && <span className="farm-badge">{t('farm.hot')}</span>}</p><small>{item.limit != null ? t('farm.planted', { n: item.planted_now, limit: item.limit }) : t('farm.plantedCount', { n: item.planted_now })}{item.limit != null && item.planted_now >= item.limit && ` · ${t('farm.unlockHow.plotLimit')}`}{item.tree && ` · ${t('farm.pit.shopHint')}`}</small></>
               : <p>{item.slug === 'fertilizer' ? t('farm.fertilizerInfo', { minutes: item.minutes, n: me.items.fertilizer }) : item.next_slot == null ? t('farm.maxPlots') : t('farm.nextPlot', { n: item.next_slot + 1 })}</p>}
             {item.slug === 'durian' && <p>{t('farm.durianInfo')}</p>}
           </div>

@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { FlaskConical, Hand, Shovel, X } from 'lucide-react'
 import Modal from '../Modal'
 import { useI18n } from '../../i18n'
-import { detailText, growthInfo, menuModel, plotDetails } from '../../lib/farm'
+import { detailText, growthInfo, isPit, menuModel, plotDetails, plotName } from '../../lib/farm'
 import { arc, placeMenu, radialLayout } from '../../lib/radialMenu'
 import CropArt from './CropArt'
 import PlotRing from './PlotRing'
@@ -34,7 +34,7 @@ export default function PlotMenu({ plot, me, crops, now, busy, error, lastCrop, 
   const [armed, setArmed] = useState(false)
   const root = useRef(null)
   const armedAt = useRef(0)
-  const title = t('farm.menu.title', { n: plot.slot + 1 })
+  const title = isPit(plot) ? t('farm.pit.menuTitle') : t('farm.menu.title', { n: plot.slot + 1 })
 
   // Only the measurement is state. The ring itself is derived on every render,
   // so it can never lag behind the buttons (harvest turns no seeds into eleven).
@@ -148,7 +148,7 @@ export default function PlotMenu({ plot, me, crops, now, busy, error, lastCrop, 
       {layout && <div className="farm-menu-centre" style={{ '--r': `${layout.centre}px` }}>
         {model.state === 'checking' ? <strong>{t('farm.menu.checking')}</strong>
           : plot.crop ? <><strong>{t(`farm.crop.${plot.crop}`)}</strong><span>{t(model.state === 'growing' ? `farm.stage.${info.stage}` : `farm.state.${model.state}`)}</span></>
-          : <><strong>{t('farm.menu.pickSeed')}</strong><span>{t('farm.plot', { n: plot.slot + 1 })}</span></>}
+          : <><strong>{t('farm.menu.pickSeed')}</strong><span>{plotName(plot, t)}</span></>}
       </div>}
       {layout?.mode === 'ring' && model.seeds.map((seed, i) => seedButton(seed, at(layout.seeds[i])))}
       {layout?.mode === 'scroll' && model.seeds.length > 0 && <div className="farm-menu-row" style={{ top: layout.rowY, width: layout.rowWidth }}>{model.seeds.map(seed => seedButton(seed))}</div>}

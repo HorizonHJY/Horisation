@@ -150,6 +150,12 @@
 .farm-grid--land::after { content: ''; display: block; padding-top: calc(var(--tilt) * 100% + 4.5%); }
 .farm-grid--land .farm-land { --c: var(--c3, 0); --r: var(--r3, 0); --f: var(--f3, .5); position: absolute; width: calc(200% / (var(--cols) + var(--rows))); left: calc((var(--c) - var(--r) + var(--rows) - 1) / (var(--cols) + var(--rows)) * 100%); top: calc((var(--c) + var(--r)) / (var(--cols) + var(--rows)) * var(--tilt) / (var(--tilt) + .045) * 100%); pointer-events: none; }
 /* The ground decides: a plot is its diamond and nothing else. Crops now fill a tile and lean over the one behind, so they take no taps; the plot behind a tall crop is still the whole of its own tile. */
+/* Tree pits: one tile each, four tenths of a tile clear of the field's back edges: one on each side of the back corner on a phone, both off the back right edge on a desktop. --px / --py are the tile box's left and top as shares of the field's width and of the diamond's height. A phone gives them a strip of lawn above the field. */
+/* Pits lie under the field (z-index -1 in the grid's own stacking context); the grid box itself must then let taps through to them. */
+.farm-field .farm-grid--pits { margin-top: 40px; isolation: isolate; pointer-events: none; }
+.farm-grid--land .farm-land.farm-land--pit { z-index: -1; left: calc(var(--px) * 100%); top: calc(var(--py) * var(--tilt) / (var(--tilt) + .045) * 100%); }
+.farm-land--pit0 { --px: .157; --py: -.129; }
+.farm-land--pit1 { --px: .7; --py: -.129; }
 .farm-hit { position: absolute; inset: 0; pointer-events: auto; cursor: pointer; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .farm-plot-tap[aria-disabled="true"] .farm-hit { cursor: progress; }
 /* Height without aspect-ratio (Safari 14): every child is absolutely placed, so the padding box is the height. */
@@ -325,6 +331,9 @@
   .farm-scene { --screen: 100vh; --scene-h: clamp(300px, calc(var(--screen) - var(--scene-rest, 358px)), 640px); --farm-band: max(calc(var(--scene-h) * .28), calc((100vw - 72px) / 13.8)); padding: calc(var(--farm-band) + 12px) 28px 26px; } /* the band never gets so low that the drawn landscape (1400 units either side) stops short of a wide, short frame */
   .farm-grid--land, .farm-field .farm-grid--land { --cols: 4; --rows: var(--rows4, 3); --tilt: .5; --lean: -26.57deg; max-width: min(100%, calc((var(--scene-h) - var(--farm-band) - 40px) / .545)); }
   .farm-grid--land .farm-land { --c: var(--c4, 0); --r: var(--r4, 0); --f: var(--f4, .5); }
+  .farm-field .farm-grid--pits { margin-top: 0; }
+  .farm-land--pit0 { --px: .914; --py: .229; }
+  .farm-land--pit1 { --px: .714; --py: .029; }
   @supports (height: 100dvh) { .farm-scene { --screen: 100dvh; } }
 }
 /* A short window with the guide open: the header gives the card its room. Without :has the page scrolls a little instead. */

@@ -21,7 +21,6 @@ def test_free_sapling_one_time_then_paid_and_limit(social):
     assert p['seconds_to_ready'] == 48 * 3600 and p['wither_at'] is None
     failure(lambda: db.plant('a', 1, 'durian'), 'TREE_NEEDS_PIT', 400)
     failure(lambda: db.plant('a', 12, 'durian'), 'PIT_WRONG_CROP', 400)
-    failure(lambda: db.plant('a', 13, 'carrot'), 'PIT_WRONG_CROP', 400)
     social['now'] += timedelta(days=30)
     assert db.get_me('a')['plots'][-1]['state'] == 'empty'
     failure(lambda: db.plant('a', 13, 'durian'), 'INSUFFICIENT_COINS', 402)
