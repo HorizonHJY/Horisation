@@ -2502,7 +2502,8 @@ const zh = {
       "friendsEmpty": "没有可添加的好友了，他们都已经在这个账本里。",
       "friendHint": "从好友添加的人，可以在自己的账单列表里打开这个账本。",
       "friendAdded": "{name} 现在可以打开这个账本了。",
-      "friendFailed": "添加好友失败。"
+      "friendFailed": "添加好友失败。",
+      "friendNameTaken": "这个账本上已经有人用这个名字了。请对方先设置显示名，再重新添加。"
     },
     "balance": {
       "title": "{name} 的余额明细",

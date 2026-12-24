@@ -124,27 +124,48 @@ def add_friend_participant(bill_id):
     friend's display name and nothing else: a username is a login, and this
     ledger is rendered to everyone on the bill, so a blank display name reads
     as the neutral `PARTICIPANT_FALLBACK_NAME` rather than leaking the
-    account. Two friends who both left their display name blank therefore
-    land on the same participant row and share one balance; the account rows
-    in `bill_members` stay separate, and either person can rename themselves
-    out of the collision by setting a display name.
+    account.
+
+    The name is read with `market_db.db_display_name`, not from
+    `db_get_user`: the legacy user serializer substitutes the username for a
+    blank display name, so reading the name off that dict would hand back the
+    login and the fallback above would never fire. `db_get_user` is kept for
+    the one thing it is still needed for here — proving the account exists.
+
+    Because participants are keyed by name, two friends who both left their
+    display name blank would collide on the one neutral row and silently
+    share a balance. Rather than merge two people's money, the second add is
+    refused with a 409 (`PARTICIPANT_NAME_TAKEN`); either person can set a
+    display name and be added under it. Re-adding somebody who is already a
+    member of this bill stays idempotent, so the guard never breaks R6.
     """
-    from Backend.Controller.market_db import are_friends, db_get_user
+    from Backend.Controller.market_db import are_friends, db_display_name, db_get_user
     data     = request.get_json() or {}
     username = (data.get('username') or '').strip()
     if not username:
         return jsonify({'ok': False, 'error': 'username is required.'}), 400
-    if not bill_db.get_bill(bill_id):
+    bill = bill_db.get_bill(bill_id)
+    if not bill:
         return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
     if bill_db.is_closed(bill_id):
         return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
     me = request.current_user['username']
     if username == me or not are_friends(me, username):
         return jsonify({'ok': False, 'error': 'Not in your friends.'}), 400
-    user = db_get_user(username)
-    if not user:
+    if not db_get_user(username):
         return jsonify({'ok': False, 'error': 'Not in your friends.'}), 400
-    name = (user.get('display_name') or '').strip() or PARTICIPANT_FALLBACK_NAME
+    name = (db_display_name(username) or '').strip() or PARTICIPANT_FALLBACK_NAME
+    # The neutral row is shared ground: if it is already on the ledger for
+    # somebody who is not this account, adding this one would pool the two
+    # balances under a single name. Someone already linked to the bill is the
+    # same person being added twice, which stays a no-op.
+    linked = {m['username'] for m in (bill.get('members') or [])}
+    if (name == PARTICIPANT_FALLBACK_NAME
+            and name in (bill.get('participants') or [])
+            and username not in linked):
+        return jsonify({'ok': False, 'code': 'PARTICIPANT_NAME_TAKEN',
+                        'error': 'That participant name is already taken. '
+                                 'Ask them to set a display name first.'}), 409
     # Both writes are idempotent: the participant is deduplicated by name and
     # bill_members has a UNIQUE(bill_id, username).
     if not bill_db.add_participant(bill_id, name):

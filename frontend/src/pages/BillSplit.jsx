@@ -121,6 +121,9 @@ function FriendPicker({ bill, onRefresh, showToast }) {
       setOpen(false)
       onRefresh()
       showToast(t('bill.members.friendAdded', { name: d.participant || t('common.member') }))
+    } else if (d.code === 'PARTICIPANT_NAME_TAKEN') {
+      // Two display-name-less friends would otherwise share one balance.
+      showToast(t('bill.members.friendNameTaken'), 'danger')
     } else {
       showToast(t('bill.members.friendFailed'), 'danger')
     }
@@ -146,7 +149,13 @@ function FriendPicker({ bill, onRefresh, showToast }) {
           {state === 'ready' && eligible.length > 0 && (
             <ul className="bill-friends__list">
               {eligible.map(f => {
-                const label = (f.display_name || '').trim() || t('common.member')
+                /* `display_name_raw` is the stored name, blank included;
+                   `display_name` still carries the server's legacy username
+                   fallback, so reading it would label this row with a login
+                   and then write that label into the ledger. `??` keeps a
+                   tab served by an older build working. */
+                const raw = f.display_name_raw ?? f.display_name
+                const label = (raw || '').trim() || t('common.member')
                 return (
                   <li key={f.username}>
                     <label className={`bill-friends__row${selected === f.username ? ' is-selected' : ''}`}>

@@ -2533,7 +2533,8 @@ const en = {
       "friendsEmpty": "No friends left to add. Everyone is already on this book.",
       "friendHint": "A friend added here can open this book from their own bill list.",
       "friendAdded": "{name} can now open this book.",
-      "friendFailed": "Could not add that friend."
+      "friendFailed": "Could not add that friend.",
+      "friendNameTaken": "Someone on this book already uses that name. Ask them to set a display name, then add them again."
     },
     "balance": {
       "title": "{name}'s balance",
