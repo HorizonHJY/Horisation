@@ -132,7 +132,7 @@ export function checkReleaseBump(repo) {
     const message = messageOf(repo, sha)
     if (isTagged(message)) continue
     const files = filesOf(repo, sha, merges.has(sha)).filter(isDeployable)
-    if (files.length) offenders.push({ sha: sha.slice(0, 7), subject: message.split('\n')[0], files })
+    if (files.length) offenders.push({ sha: sha.slice(0, 7), full: sha, subject: message.split('\n')[0], files })
   }
   return {
     ok: offenders.length === 0,

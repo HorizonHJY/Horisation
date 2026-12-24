@@ -50,14 +50,14 @@ jobs:
 
       # release.json is the site's one version number, and a PR does not carry
       # it. If code was merged since the last bump, take the next number, write
-      # the PR's 「用户可见更新」 into release.json and commit that to main; the
-      # steps below then build and deploy the bumped tree. Stops here, with
-      # nothing bumped or deployed, when the PR has no such section or no
-      # review record. A push made with this token starts no second run.
+      # the PR's 「用户可见更新」 into release.json and commit that here; it is
+      # pushed further down, once the tests and the build have passed. Stops,
+      # with nothing bumped or deployed, when any unreleased change has no
+      # review record or the newest PR has no 「用户可见更新」 section.
       - name: Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/auto-release.mjs --push
+        run: node scripts/auto-release.mjs --commit
 
       # Belt and braces: nothing unreleased may reach the build. Not a PR
       # check, since the number is only assigned after the merge. Its list of
@@ -74,6 +74,22 @@ jobs:
           npm test
           npm run build
 
+      # Only now does the release commit reach main: a failed test or build
+      # above leaves main, and the version history, as they were. A push made
+      # with this token starts no second run. If main moved meanwhile the push
+      # is refused and nothing is deployed; re-run, or let the run of the newer
+      # merge release both.
+      - name: Publish the release commit
+        id: released
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+            git push origin HEAD:main || {
+              echo "::error::The release commit was not pushed (see git's message above). Nothing was deployed. Re-run this run."
+              exit 1
+            }
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Upload frontend build
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -87,13 +103,18 @@ jobs:
 
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.2.2
+        env:
+          DEPLOY_SHA: ${{ steps.released.outputs.sha }}
         with:
           host: 34.201.2.158
           username: ec2-user
           key: ${{ secrets.EC2_SSH_KEY }}
           command_timeout: 8m
+          # The server takes exactly the commit that was released, tested
+          # and built here, not whatever main has become since.
+          envs: DEPLOY_SHA
           script: |
             set -e
             echo "🚀 Running deploy..."
-            SKIP_BUILD=1 bash /home/ec2-user/Horisation/scripts/deploy.sh
+            DEPLOY_SHA="$DEPLOY_SHA" SKIP_BUILD=1 bash /home/ec2-user/Horisation/scripts/deploy.sh
             echo "✅ Deploy complete!"
