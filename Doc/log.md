@@ -351,7 +351,8 @@
 - **别处有没有用到**：查过聊天（`Friends.jsx`）、个人资料（`Profile.jsx`）、公开主页（`UserProfile.jsx`）、留言板、分享图和类目展示板（`export_card.py`、`export_collection.py`）、后端 MBTI 接口，都只用字母徽章，没有引用这些图。
 - **验证**：`frontend/tests/mbti-likert-check.mjs` 4 组全过（390 / 1440 × 中英文），新增检查：MBTI 页面里没有 `<img>`、没有对旧图片地址的请求、徽章和正文左边对齐、开始页卡片底部没有多余空白、没有横向溢出。`npm test` 283 项通过；`npm run build` 通过，产物里没有这些图。截图见 `Doc/fix-shots/20261224-mbti-remove-art/`。
 - **没有改**：16 个昵称、四个分组名和副标题「16 Personalities」。原创图这一轮没有画。两件事的建议写在 PR 说明里，等 Horizon 决定。没有动 `release.json`。
-- **评审**：待评审。未合并、未上线。
+- **还留着的**：仓库里三个旧截图文件夹（`20261224-page-shell`、`20261224-desktop-polish`、`2026-12-24-mbti-likert-at`）的 MBTI 截图仍能看到这些人物图，这次没有删，等 Horizon 决定，已写进 `Doc/mbti.md`。
+- **评审**：实现是 Fable 5.2；评审是另一个会话的 Opus，结论 SHIP，无 P1，2 条 P2 已处理（见 `Doc/fix-shots/20261224-mbti-remove-art/review.md`）。未合并、未上线。
 
 #### 2026-12-24 — MBTI：五级量表、A/T 后缀、换成 IPIP 题目（本地／未发布）
 
