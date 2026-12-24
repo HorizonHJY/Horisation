@@ -14,6 +14,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import market_db
 from Backend.Service.zodiac import zodiac_for
+from Backend.Service import username as username_rules
 
 
 class UserManager:
@@ -119,16 +120,60 @@ class UserManager:
 
     def create_user(self, username: str, password: str, role: str,
                     email: str = "", display_name: str = "") -> Tuple[bool, str]:
-        if role not in self.USER_ROLES:
-            return False, f"Invalid role: {role}"
-        if market_db.db_get_user(username):
-            return False, "Username already exists"
-        market_db.db_create_user(username, self.hash_password(password), role,
-                                 email, display_name or username)
-        return True, f"User {username} created successfully"
+        """(ok, English message). Callers that answer a browser use
+        create_user_coded and send the code instead."""
+        ok, code, params = self.create_user_coded(username, password, role,
+                                                  email, display_name)
+        if ok:
+            return True, f"User {username} created successfully"
+        return False, username_rules.message_for(code, params)
+
+    def create_user_coded(self, username: str, password: str, role: str,
+                          email: str = "", display_name: str = ""
+                          ) -> Tuple[bool, Optional[str], dict]:
+        """The one way a new account is made: (ok, code, params).
+
+        Checks the username rule (new accounts only; see
+        Backend/Service/username.py), then creates the row unless the name is
+        taken in any letter case. Two simultaneous registrations of one name
+        end with one account and one USERNAME_TAKEN, never an exception.
+        """
+        if not isinstance(role, str) or role not in self.USER_ROLES:
+            return False, 'INVALID_ROLE', {}
+        problem = username_rules.username_problem(username)
+        if problem:
+            return False, problem[0], problem[1]
+        created = market_db.db_create_user_if_free(
+            username, self.hash_password(password), role,
+            email, display_name or username)
+        if not created:
+            return False, 'USERNAME_TAKEN', {}
+        return True, None, {}
+
+    def username_taken(self, username: str) -> bool:
+        """True when a new account could not take this name (any letter case)."""
+        return bool(market_db.db_usernames_ci(username))
+
+    def _user_for_login(self, username: str) -> Optional[Dict]:
+        """The account a typed sign-in name means.
+
+        The exact spelling wins. Only when nothing matches exactly is the
+        letter case ignored, and then only if exactly one account matches:
+        older accounts may differ by case alone, and guessing between them
+        would let one person's password be tried against another's account.
+        """
+        u = market_db.db_get_user(username)
+        if u:
+            return u
+        matches = market_db.db_usernames_ci(username)
+        if len(matches) == 1:
+            return market_db.db_get_user(matches[0])
+        return None
 
     def authenticate_user(self, username: str, password: str) -> Tuple[bool, Optional[Dict]]:
-        u = market_db.db_get_user(username)
+        """On success the returned dict carries the STORED username, which may
+        differ in letter case from what was typed. Callers must use it."""
+        u = self._user_for_login(username)
         if not u:
             return False, None
         if not u.get('is_active', True):
@@ -144,7 +189,7 @@ class UserManager:
         # password is allowed to contain anything the user typed.
         if stored and secrets.compare_digest(stored.encode('utf-8'),
                                              (password or '').encode('utf-8')):
-            market_db.db_update_user(username, password=self.hash_password(password))
+            market_db.db_update_user(u['username'], password=self.hash_password(password))
             return True, self._self_user_dict(u)
         return False, None
 
