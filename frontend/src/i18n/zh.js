@@ -2434,7 +2434,9 @@ const zh = {
     "ALREADY_RIPE": "作物已经成熟了。",
     "PLOT_CHANGED": "这块地已经变了，农场已刷新。",
     "ITEM_ALREADY_USED": "这一茬已经施过肥了。",
-    "NO_ITEM": "没有化肥了，请前往商店购买。"
+    "NO_ITEM": "没有化肥了，请前往商店购买。",
+    "NOTHING_RIPE": "还没有成熟的作物。",
+    "BAD_RANGE": "请选择近 1 周或近 1 月。"
   },
   "polls": {
     "anonymous": "匿名投票",
@@ -3213,7 +3215,6 @@ const zh = {
     }
   },
   "farm": {
-    "subtitle": "留一小块地，慢慢生长",
     "tabs": {
       "my": "我的农场",
       "friends": "好友",
@@ -3286,7 +3287,6 @@ const zh = {
     "nextPlot": "解锁地块 {n}",
     "maxPlots": "已解锁全部地块",
     "durianInfo": "生长 48 小时后，每 24 小时结果，共 7 茬。每茬请在 48 小时内采收。L6 首棵树苗仅免费一次。",
-    "levelUnlock": "等级 {level} 解锁",
     "cost": "{n} 金币",
     "unlocked": "已解锁",
     "unlock": "解锁",
@@ -3367,7 +3367,76 @@ const zh = {
     "stolenBubble": "{name}拿走了 {n} 个",
     "stolenBubbleMany": "{name}等 {count} 人拿走了 {n} 个",
     "sound": { "on": "音效已开，点击静音", "off": "已静音，点击打开音效" },
-    "fertilizerOwned": "化肥 {n} 份 · 每株作物或每茬果实限用一次"
+    "fertilizerOwned": "化肥 {n} 份 · 每株作物或每茬果实限用一次",
+    "harvestAll": {
+      "button": "一键采收 ({n})",
+      "done": "采收了 {count} 块地：{crops}",
+      "item": "{crop} × {n}",
+      "noRoom": "放不下：仓库还剩 {n} 格。",
+      "skipped": "还有 {count} 块成熟的地没收。{reason}"
+    },
+    "unlockHow": {
+      "you": "{coins} 金币 · 等级 {level} {name} · {xp} 经验",
+      "next": "再得 {n} 经验升到等级 {level} {name}",
+      "topLevel": "你已经是最高等级。",
+      "explain": "金币靠卖作物获得。等级就是你在 Arch Bay 的等级，和个人主页上的一样。大多数作物用金币解锁；水果到了等级自动解锁，不花金币。",
+      "coins": "支付 {n} 金币解锁",
+      "coinsShort": "你有 {coins} 金币，还差 {n}。",
+      "coinsEnough": "你有 {coins} 金币，够了。",
+      "level": "升到等级 {level}（{name}）解锁",
+      "levelNow": "你现在是等级 {level} {name}，{xp} 经验，还差 {n} 经验。到了会自动解锁，不花金币。",
+      "locked": "等级 {level} 解锁",
+      "plotLimit": "已达种植上限"
+    },
+    "xpGuide": {
+      "open": "怎么得经验",
+      "title": "怎么得经验",
+      "intro": "在 Arch Bay 的各种活动都能得经验，等级全站通用，农场也用它。每日上限在芝加哥时间零点重置。",
+      "sources": "经验来源",
+      "action": "做什么",
+      "xp": "经验",
+      "limit": "上限",
+      "perDay": "每天 {count} 次",
+      "perStreak": "每 7 天一次",
+      "noLimit": "没有每日上限",
+      "stars": "{stars} 星 +{xp}",
+      "levels": "等级和解锁",
+      "level": "等级",
+      "need": "所需经验",
+      "unlocks": "农场解锁",
+      "here": "你在这里",
+      "kind": {
+        "daily_sign": "抽今日一签",
+        "listing": "在集市发布商品",
+        "deal": "完成一笔交易，买卖双方都有",
+        "review": "交易后评价对方",
+        "review_recv": "收到好评",
+        "wall": "在主页留言墙留言",
+        "streak7": "连续 7 天抽今日一签",
+        "pet_care": "喂猫、陪猫玩或梳毛",
+        "pet_touch": "摸摸别人的猫",
+        "farm_daily": "农场当天第一次收获或偷菜",
+        "tod_rate": "给真心话大冒险题目打分"
+      }
+    },
+    "history": {
+      "hint": "点作物看价格走势",
+      "title": "{crop}价格走势",
+      "chart": "{crop}每日价格",
+      "range": "时间范围",
+      "week": "近 1 周",
+      "month": "近 1 月",
+      "low": "最低",
+      "high": "最高",
+      "change": "{days} 天涨跌",
+      "point": "{day}：{n} 金币",
+      "loading": "正在加载价格…",
+      "since": "价格从 {day} 开始记录。",
+      "empty": "还没有价格。",
+      "table": "用表格查看",
+      "day": "日期",
+      "price": "单价（金币）"
+    }
   }
 }
 export default zh

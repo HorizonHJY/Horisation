@@ -38,7 +38,7 @@ export function tutorialStep({ plots = [], warehouse }) {
 export const skyPhase = chicagoHour => chicagoHour >= 6 && chicagoHour < 17 ? 'day' : chicagoHour >= 17 && chicagoHour < 19 ? 'dusk' : 'night'
 export const chicagoSkyPhase = now => skyPhase(Number(chicagoClock.format(new Date(now))))
 
-// Mirrors farm_config.MAX_PLOTS; only used to draw the not-yet-bought ground.
+// Mirrors farm_config.MAX_PLOTS; only decides whether a next plot to buy is drawn.
 export const MAX_PLOTS = 12
 export const WILT_SECONDS = 12 * 3600
 

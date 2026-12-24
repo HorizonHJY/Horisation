@@ -2466,7 +2466,9 @@ const en = {
     "ALREADY_RIPE": "This crop is already ripe.",
     "PLOT_CHANGED": "This plot has changed. Your farm has been refreshed.",
     "ITEM_ALREADY_USED": "Fertilizer was already used for this cycle.",
-    "NO_ITEM": "You have no fertilizer. Visit the shop."
+    "NO_ITEM": "You have no fertilizer. Visit the shop.",
+    "NOTHING_RIPE": "Nothing is ripe yet.",
+    "BAD_RANGE": "Choose 1 week or 1 month."
   },
   "polls": {
     "anonymous": "Anonymous",
@@ -3262,7 +3264,6 @@ const en = {
     }
   },
   "farm": {
-    "subtitle": "A little room to grow",
     "tabs": {
       "my": "My Farm",
       "friends": "Friends",
@@ -3335,7 +3336,6 @@ const en = {
     "nextPlot": "Unlock plot {n}",
     "maxPlots": "All plots unlocked",
     "durianInfo": "48h to grow, then 7 fruit cycles, one every 24h. Collect each cycle within 48h. First L6 sapling free once.",
-    "levelUnlock": "Unlocks at level {level}",
     "cost": "{n} coins",
     "unlocked": "Unlocked",
     "unlock": "Unlock",
@@ -3359,7 +3359,7 @@ const en = {
     "logSteal": "{name} took {n} {crop} from plot {slot}.",
     "ripeToast": "{n} plots are ready to collect.",
     "stolenToast": "{name} took {n} from your farm.",
-    "gained": "Collected {n} {crop}",
+    "gained": "Collected {crop} × {n}",
     "xp": "+{n} XP",
     "sold": "Earned {n} coins",
     "saved": "Farm updated.",
@@ -3417,7 +3417,79 @@ const en = {
     "stolenBubble": "{name} took {n}",
     "stolenBubbleMany": "{count} people, including {name}, took {n}",
     "sound": { "on": "Sound on. Mute farm sounds", "off": "Sound off. Turn farm sounds on" },
-    "fertilizerOwned": "Fertilizer: {n} · Use once per crop or fruit cycle"
+    "fertilizerOwned": "Fertilizer: {n} · Use once per crop or fruit cycle",
+    "harvestAll": {
+      "button": "Harvest all ({n})",
+      "done_one": "Harvested {count} plot: {crops}",
+      "done_other": "Harvested {count} plots: {crops}",
+      "item": "{crop} × {n}",
+      "noRoom": "Does not fit: {n} free in the warehouse.",
+      "skipped_one": "{count} ripe plot was left. {reason}",
+      "skipped_other": "{count} ripe plots were left. {reason}"
+    },
+    "unlockHow": {
+      "you": "{coins} coins · Level {level} {name} · {xp} XP",
+      "next": "{n} XP to level {level} {name}",
+      "topLevel": "You are at the top level.",
+      "explain": "Coins come from selling crops. Your level is your Arch Bay level, the one on your profile. Coins unlock most crops; fruit unlocks by level, free of charge.",
+      "coins": "Pay {n} coins to unlock",
+      "coinsShort": "You have {coins} coins, {n} short.",
+      "coinsEnough": "You have {coins} coins, enough for this.",
+      "level": "Reach level {level} {name} to unlock",
+      "levelNow": "You are level {level} {name} with {xp} XP, {n} XP short. It unlocks by itself, no coins needed.",
+      "locked": "Locked until level {level}",
+      "plotLimit": "planting limit reached"
+    },
+    "xpGuide": {
+      "open": "How to earn XP",
+      "title": "How to earn XP",
+      "intro": "XP comes from using Arch Bay, and it raises your level everywhere, including here. Daily limits reset at midnight in Chicago.",
+      "sources": "What earns XP",
+      "action": "Action",
+      "xp": "XP",
+      "limit": "Limit",
+      "perDay_one": "{count} time a day",
+      "perDay_other": "{count} times a day",
+      "perStreak": "Once every 7 days",
+      "noLimit": "No daily limit",
+      "stars": "{stars} stars +{xp}",
+      "levels": "Levels and what they unlock",
+      "level": "Level",
+      "need": "XP needed",
+      "unlocks": "Unlocks on the farm",
+      "here": "You",
+      "kind": {
+        "daily_sign": "Draw your daily tarot card",
+        "listing": "Post a listing on the Market",
+        "deal": "Complete a trade, as seller or buyer",
+        "review": "Review the other person after a trade",
+        "review_recv": "Receive a good review",
+        "wall": "Leave a note on a profile wall",
+        "streak7": "Draw the daily card 7 days in a row",
+        "pet_care": "Feed, play with or brush your cat",
+        "pet_touch": "Pat someone else’s cat",
+        "farm_daily": "First harvest or steal of the day on the farm",
+        "tod_rate": "Rate a Truth or Dare prompt"
+      }
+    },
+    "history": {
+      "hint": "Tap a crop for its price history",
+      "title": "{crop} price history",
+      "chart": "{crop} price, day by day",
+      "range": "Period",
+      "week": "1 week",
+      "month": "1 month",
+      "low": "Lowest",
+      "high": "Highest",
+      "change": "{days}-day change",
+      "point": "{day}: {n} coins",
+      "loading": "Loading prices…",
+      "since": "Prices are shown since {day}, the first day on record.",
+      "empty": "No prices yet.",
+      "table": "Show as a table",
+      "day": "Day",
+      "price": "Coins each"
+    }
   }
 }
 export default en
