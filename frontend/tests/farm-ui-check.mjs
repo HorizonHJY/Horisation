@@ -8,12 +8,12 @@ import zh from '../src/i18n/zh.js'
 import { ensureServer, launchBrowser, loadPlaywright, mockApi, quietInit } from './smoke-lib.mjs'
 
 if (!process.env.CHROME_PATH || /headless.shell/i.test(process.env.CHROME_PATH)) throw new Error('Set CHROME_PATH to full Chromium')
-const out = process.env.SHOT_DIR || fileURLToPath(new URL('../../Doc/fix-shots/20261220-farm-prices/', import.meta.url))
+const out = process.env.SHOT_DIR || fileURLToPath(new URL('../../Doc/fix-shots/20261223-farm-radial-menu/', import.meta.url))
 await fs.mkdir(out, { recursive: true })
 const server = await ensureServer({ port: 5204 })
 const { chromium } = await loadPlaywright()
 const browser = await launchBrowser(chromium)
-const reports = [], layoutReports = [], tutorialReports = []
+const reports = [], layoutReports = [], tutorialReports = [], menuReports = []
 const FRIEND = 'hidden_friend_handle', NAMELESS = 'hidden_nameless_handle'
 const iso = offset => new Date(Date.now() + offset).toISOString()
 const plot = (slot, crop = null, state = 'empty', extra = {}) => ({ slot, crop, state, planted_at: iso(-3600000), ready_at: crop ? iso(state === 'ripe' ? -3600000 : 3600000) : null, wither_at: crop ? iso(170000000) : null, yield_total: 10, yield_left: 10, crop_seq: 1, fertilizer_used: 0, protected_until: iso(-1800000), ...extra })
@@ -25,7 +25,7 @@ const cropRows = [
 async function setup(context, lang, tutorial = false) {
   await mockApi(context, { user: { username: 'hidden_owner', display_name: 'Reader', role: 'horizon', lang } })
   const crops = cropRows.map(([slug,category,hours,seed,unlock_price,unlock_level], i) => ({ slug, category, hours, seed, unlock_price, unlock_level, yield: 10, base_price: i+1, today_price: i+1, is_hot: slug === 'wheat', unlocked: slug !== 'rapeseed', planted_now: ['carrot','sunflower','durian'].includes(slug) ? 1 : 0, limit: slug === 'durian' ? 1 : 3 }))
-  const me = { plots: [plot(0), plot(1,'wheat','growing', { ready_at: iso(2300) }), plot(2,'carrot','ripe'), plot(3,'sunflower','ripe',{ protected_until: iso(1800000) }), plot(4,'durian','ripe',{ wither_at:null, durian:{ fruits_taken:2, next_fruit_at:iso(-3600000), cycle_ready:true } }), plot(5,'soybean','growing')], coins:5000, level:6, warehouse_count:23, warehouse_cap:200, unlocked:crops.filter(c=>c.unlocked).map(c=>c.slug), free_seeds:{durian:1}, items:{fertilizer:2}, steals_today:0, steal_cap:10, today:'2026-12-19' }
+  const me = { plots: [plot(0), plot(1,'wheat','growing', { ready_at: iso(2300) }), plot(2,'carrot','ripe'), plot(3,'sunflower','ripe',{ protected_until: iso(1800000) }), plot(4,'durian','ripe',{ wither_at:null, durian:{ fruits_taken:2, next_fruit_at:iso(-3600000), cycle_ready:true } }), plot(5,'soybean','growing')], coins:5000, level:6, warehouse_count:23, warehouse_cap:200, unlocked:crops.filter(c=>c.unlocked).map(c=>c.slug), free_seeds:{durian:0}, items:{fertilizer:2}, steals_today:0, steal_cap:10, today:'2026-12-19' }
   let stock = [{crop:'carrot',quantity:10,today_price:1,is_hot:false},{crop:'wheat',quantity:8,today_price:2,is_hot:true},{crop:'grape',quantity:5,today_price:10,is_hot:false}]
   if (tutorial) {
     Object.assign(me, { plots: Array.from({length:6}, (_,slot)=>plot(slot,null,'empty',{crop_seq:0})), coins:0, level:1, warehouse_count:0, unlocked:['carrot'], items:{fertilizer:0} })
@@ -34,6 +34,7 @@ async function setup(context, lang, tutorial = false) {
   }
   const visitor = { owner:{username:FRIEND,display_name:'Friend Name'}, plots: [plot(0,'carrot','ripe',{stealable:true,stolen_by_me:false,yield_left:987654,yield_total:987654}),plot(1,'wheat','ripe',{stealable:false,stolen_by_me:false,protected_until:iso(1800000)}),plot(2,'corn','ripe',{stealable:false,stolen_by_me:true}),plot(3),plot(4,'durian','ripe',{stealable:true,wither_at:null,durian:{fruits_taken:1,next_fruit_at:iso(-3600000),cycle_ready:true}}),plot(5,'soybean','growing')], steals_today:0,steal_cap:10 }
   const requests = [], expectedFailures = new Set()
+  let logEvents = [{id:1,actor:FRIEND,actor_display:'Friend Name',kind:'steal',slot:2,crop:'carrot',amount:1,created_at:iso(-3600000)},{id:2,actor:NAMELESS,actor_display:null,kind:'steal',slot:0,crop:'wheat',amount:1,created_at:iso(-7200000)},{id:3,actor:'hidden_owner',kind:'market_click',created_at:iso(-500000)}]
   let failHarvest = false, ready = false, denied = false, failPlant = !tutorial, failSell = true, tutorialReady = false, failPrices = false
   await context.route('**/api/farm/**', async route => {
     const req = route.request(), endpoint = new URL(req.url()).pathname.slice('/api/farm/'.length), body = req.postData() ? req.postDataJSON() : null
@@ -51,13 +52,20 @@ async function setup(context, lang, tutorial = false) {
       if (endpoint === 'friends') return reply({friends:[{username:NAMELESS,display_name:null,has_ripe:false,ripe_count:0},{username:FRIEND,display_name:'Friend Name',has_ripe:true,ripe_count:1}]})
       if (endpoint.startsWith('u/') && denied) return reply({ok:false,code:'FARM_NOT_VISIBLE'},404)
       if (endpoint.startsWith('u/')) return reply({...visitor,owner:{...visitor.owner,display_name:endpoint.endsWith(NAMELESS)?'':'Friend Name'}})
-      if (endpoint === 'log') return reply({events:[{id:1,actor:FRIEND,actor_display:'Friend Name',kind:'steal',slot:2,crop:'carrot',amount:1,created_at:iso(-3600000)},{id:2,actor:NAMELESS,actor_display:null,kind:'steal',slot:0,crop:'wheat',amount:1,created_at:iso(-7200000)},{id:3,actor:'hidden_owner',kind:'market_click',created_at:iso(-500000)}]})
+      if (endpoint === 'log') return reply({events:logEvents})
     }
     await new Promise(r=>setTimeout(r,160))
     if (endpoint === 'plant' && failPlant) { failPlant=false; return reply({ok:false,code:'CROP_LIMIT_EXCEEDED',params:{limit:3}},400) }
     if (endpoint === 'plant') { me.plots[body.slot]=plot(body.slot,body.crop,'growing',tutorial?{planted_at:iso(0),ready_at:iso(60000),seconds_to_ready:60}:{}); crops.find(c=>c.slug===body.crop).planted_now++; return reply({...me,planted:me.plots[body.slot]}) }
+    if (endpoint === 'uproot') {
+      const current=me.plots[body.slot]
+      if (!current.crop) return reply({ok:false,code:'PLOT_EMPTY'},400)
+      if (current.crop_seq!==body.crop_seq) return reply({ok:false,code:'PLOT_CHANGED'},409)
+      const crop=current.crop; crops.find(c=>c.slug===crop).planted_now--; me.plots[body.slot]=plot(body.slot)
+      return reply({...me,uprooted:{slot:body.slot,crop}})
+    }
     if (endpoint === 'harvest') {
-      if (failHarvest) return reply({ok:false,code:'WAREHOUSE_FULL'},409)
+      if (failHarvest) return reply({ok:false,code:'WAREHOUSE_FULL',params:{space:0}},409)
       const crop=me.plots[body.slot].crop; if(tutorial)me.level=2; if(tutorial)stock=[{crop,quantity:10,today_price:1,is_hot:false}]; me.plots[body.slot]=plot(body.slot); me.warehouse_count+=10
       return reply({...me,gained:10,crop,farm_xp_awarded:true,xp_delta:5})
     }
@@ -74,7 +82,7 @@ async function setup(context, lang, tutorial = false) {
     }
     throw new Error(`Unhandled farm mock: ${req.method()} ${endpoint}`)
   })
-  return {requests,expectedFailures,failPrices:()=>{failPrices=true},setPricesDay:day=>{me.today=day},setTutorialReady:()=>{tutorialReady=true},deny:()=>{denied=true},setReady:()=>{ready=true},failHarvest:()=>{failHarvest=true},setTwelve:()=>{while(me.plots.length<12)me.plots.push(plot(me.plots.length));me.plots[11]=plot(11,null,'withered_cleared')}}
+  return {requests,expectedFailures,failPrices:()=>{failPrices=true},setPricesDay:day=>{me.today=day},setTutorialReady:()=>{tutorialReady=true},deny:()=>{denied=true},setReady:()=>{ready=true},failHarvest:()=>{failHarvest=true},setCoins:n=>{me.coins=n},noPlantFailure:()=>{failPlant=false},unlockAll:()=>{crops.forEach(c=>{c.unlocked=true});me.unlocked=crops.map(c=>c.slug)},setPlot:(slot,value)=>{me.plots[slot]=value},addTheft:()=>{logEvents=[{id:9,actor:FRIEND,actor_display:'Friend Name',kind:'steal',slot:5,crop:'soybean',amount:1,created_at:iso(0)},...logEvents]},setTwelve:()=>{while(me.plots.length<12)me.plots.push(plot(me.plots.length));me.plots[11]=plot(11,null,'withered_cleared')}}
 }
 async function layout(page,label) {
   // Measure settled colors after shared button enable/disable transitions.
@@ -82,7 +90,7 @@ async function layout(page,label) {
     const animations = document.getAnimations().filter(animation => animation instanceof CSSTransition || animation.effect?.target?.closest?.('[role="dialog"]'))
     await Promise.all(animations.filter(animation => animation.effect?.getComputedTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {})))
   })
-  const text=(await page.locator('.farm-page, .farm-sheet').allTextContents()).join('\n')
+  const text=(await page.locator('.farm-page, .farm-menu').allTextContents()).join('\n')
   const visibleText = (await page.locator('.farm-page, [role="dialog"]').allInnerTexts()).join('\n')
   assert.doesNotMatch(visibleText, /\{\w+\}/, `${label}: unresolved visible placeholder`)
   for(const hidden of [FRIEND,NAMELESS,'hidden_owner','987654']) assert.ok(!text.includes(hidden), `${label}: private field leak ${hidden}`)
@@ -92,7 +100,7 @@ async function layout(page,label) {
     const lum=c=>c.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0)
     const ratio=el=>{const chain=[];for(let n=el;n;n=n.parentElement)chain.unshift(n);const bg=chain.reduce((b,n)=>blend(rgb(getComputedStyle(n).backgroundColor),b),[255,255,255,1]);const fg=blend(rgb(getComputedStyle(el).color),bg);return(Math.max(lum(fg),lum(bg))+.05)/(Math.min(lum(fg),lum(bg))+.05)}
     const nodes=[...document.querySelectorAll('.farm-ui h1,.farm-ui h2,.farm-ui h3,.farm-ui button,.farm-ui p,.farm-ui span,.farm-ui small,.farm-ui time,.farm-ui label,.farm-ui strong,.farm-prices caption,.farm-prices th,.farm-prices td,[role="dialog"] button,[role="dialog"] .modal-title,[role="dialog"] .modal-body p')].filter(e=>e.getClientRects().length&&e.textContent.trim()&&!e.closest('svg'))
-    return {root:!!document.querySelector('#root')?.textContent.trim(),overflow:document.documentElement.scrollWidth>innerWidth+1,clipped:[...document.querySelectorAll('.farm-plot,.farm-row,.farm-row-copy,.farm-prices th,.farm-prices td')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className),dialogButtons:[...document.querySelectorAll('[role="dialog"] .modal-footer button')].filter(e=>e.getClientRects().length).map(e=>({text:e.textContent.trim(),ratio:+ratio(e).toFixed(2),color:getComputedStyle(e).color,background:getComputedStyle(e).backgroundColor})),lowContrast:nodes.map(e=>({text:e.textContent.trim().slice(0,70),ratio:+ratio(e).toFixed(2)})).filter(e=>e.ratio<4.5),minContrast:Math.min(...nodes.map(ratio))}
+    return {root:!!document.querySelector('#root')?.textContent.trim(),overflow:document.documentElement.scrollWidth>innerWidth+1,clipped:[...document.querySelectorAll('.farm-plot:not(.farm-land),.farm-row,.farm-row-copy,.farm-prices th,.farm-prices td')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className),dialogButtons:[...document.querySelectorAll('[role="dialog"] .modal-footer button')].filter(e=>e.getClientRects().length).map(e=>({text:e.textContent.trim(),ratio:+ratio(e).toFixed(2),color:getComputedStyle(e).color,background:getComputedStyle(e).backgroundColor})),lowContrast:nodes.map(e=>({text:e.textContent.trim().slice(0,70),ratio:+ratio(e).toFixed(2)})).filter(e=>e.ratio<4.5),minContrast:Math.min(...nodes.map(ratio))}
   })
   assert.ok(result.root&&!result.overflow,`${label}: root/overflow ${JSON.stringify(result)}`)
   assert.deepEqual(result.clipped,[],`${label}: clipped cards`)
@@ -101,6 +109,36 @@ async function layout(page,label) {
   layoutReports.push({ label, ...result, minContrast: +result.minContrast.toFixed(2) })
   return result
 }
+// Every menu control is on screen, below the top bar, at least 44px, and 6px apart.
+async function menuGeometry(page, label, expectSeeds) {
+  const g = await page.evaluate(() => {
+    const box = e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom } }
+    const buttons = [...document.querySelectorAll('.farm-menu .farm-menu-btn')].map(e => ({ ...box(e), id: e.dataset.seed || e.dataset.tool, inRow: !!e.closest('.farm-menu-row') }))
+    return { buttons, mode: document.querySelector('.farm-menu').dataset.mode, centre: box(document.querySelector('.farm-menu-centre')), caption: box(document.querySelector('.farm-menu-caption')),
+      spot: document.querySelector('.farm-menu-spot') ? box(document.querySelector('.farm-menu-spot')) : null, bar: document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0, width: innerWidth, height: innerHeight,
+      row: document.querySelector('.farm-menu-row') ? (e => ({ scroll: e.scrollWidth, client: e.clientWidth, ...box(e) }))(document.querySelector('.farm-menu-row')) : null }
+  })
+  const seeds = g.buttons.filter(b => !['shovel', 'close', 'hand', 'fertilizer'].includes(b.id))
+  if (expectSeeds != null) assert.equal(seeds.length, expectSeeds, `${label}: seed count`)
+  for (const part of [...g.buttons.filter(b => !b.inRow), g.centre, g.caption, ...(g.row ? [g.row] : [])]) {
+    assert.ok(part.x >= -0.5 && part.r <= g.width + 0.5 && part.y >= g.bar - 0.5 && part.b <= g.height + 0.5, `${label}: off screen ${JSON.stringify(part)} in ${g.width}x${g.height} below ${g.bar}`)
+  }
+  for (const b of g.buttons) assert.ok(b.w >= 44 && b.h >= 44, `${label}: ${b.id} is ${b.w}x${b.h}`)
+  const free = g.buttons.filter(b => !b.inRow)
+  let minGap = Infinity
+  for (let i = 0; i < free.length; i++) for (let j = i + 1; j < free.length; j++) {
+    minGap = Math.min(minGap, Math.hypot(free[i].x - free[j].x, free[i].y - free[j].y) - (free[i].w + free[j].w) / 2)
+  }
+  if (free.length > 1) assert.ok(minGap >= 5.5, `${label}: buttons ${minGap.toFixed(1)}px apart`)
+  for (const b of free) assert.ok(Math.hypot(b.x + b.w / 2 - g.centre.x - g.centre.w / 2, b.y + b.h / 2 - g.centre.y - g.centre.h / 2) >= (b.w + g.centre.w) / 2 + 3, `${label}: ${b.id} overlaps the centre`)
+  if (g.row) { const tools = free.filter(b => b.y < g.row.b && b.b > g.row.y); assert.deepEqual(tools.map(b => b.id), [], `${label}: scroll row overlaps tools`) }
+  menuReports.push({ label, mode: g.mode, seeds: seeds.length, minGap: Number.isFinite(minGap) ? +minGap.toFixed(1) : null, viewport: `${g.width}x${g.height}` })
+  return g
+}
+const menu = page => page.getByRole('dialog')
+const tool = (page, name) => page.locator(`.farm-menu [data-tool="${name}"]`)
+const openPlot = async (page, slot) => { await page.locator(`.farm-land[data-slot="${slot}"] .farm-plot-tap`).click(); await menu(page).waitFor(); await page.locator('.farm-menu--placed').waitFor({state:'attached'}) }
+const closeMenu = async page => { await tool(page, 'close').click(); await menu(page).waitFor({ state: 'detached' }) }
 async function assertWallet(page, label) {
   const snapshot = await page.locator('.farm-wallet').ariaSnapshot()
   assert.equal(snapshot.split(label).length, 2, `Actual balance appears once in accessibility tree: ${snapshot}`)
@@ -116,11 +154,29 @@ async function run(lang,width,theme) {
     page.on('console',m=>{if(m.type()==='error'&&!(/Failed to load resource/.test(m.text())&&mock.expectedFailures.has(new URL(m.location().url || 'http://local').pathname)))errors.push(m.text())})
     await quietInit(page,lang)
     await page.addInitScript(theme=>localStorage.setItem('theme',theme),theme)
+    await page.addInitScript(()=>localStorage.setItem('farm.stolenSeen.v1:hidden_owner','0'))
     await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
-    await page.locator('.farm-plot').first().waitFor()
+    await page.locator('.farm-land').first().waitFor()
     await assertWallet(page, T.coins.replace('{n}', '5000'))
-    assert.equal(await page.locator('.farm-plot').count(),6)
-    assert.equal(await page.locator('.farm-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),width===390?2:6)
+    assert.equal(await page.locator('.farm-land:not(.farm-land--locked)').count(),6)
+    assert.equal(await page.locator('.farm-land--locked').count(),6,'unbought ground is drawn as wild land')
+    assert.equal(await page.locator('.farm-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),width===390?3:6)
+    // Square plots without aspect-ratio (Safari 14).
+    assert.deepEqual(await page.locator('.farm-land').first().evaluate(el=>{el.style.aspectRatio='auto';const r=el.getBoundingClientRect();el.style.aspectRatio='';return Math.abs(r.width-r.height)<1&&r.height>60}),true,`${tag}: plot keeps its height without aspect-ratio`)
+    assert.deepEqual((await page.locator('.farm-land .farm-plot-tap').allInnerTexts()).filter(text=>text.trim()),[],`${tag}: plots show no text at rest`)
+    assert.equal(await page.locator('.farm-land[data-slot="2"] .farm-plot-tap').getAttribute('aria-label'),[T.plot.replace('{n}','3'),T.crop.carrot,T.state.ripe].join(' · '))
+    assert.equal(await page.locator('.farm-land[data-slot="5"] .farm-plot-tap').getAttribute('aria-label'),[T.plot.replace('{n}','6'),T.crop.soybean,T.stage.growing].join(' · '))
+    // Thefts newer than the stored watermark surface once, by display name only.
+    await page.locator('.farm-bubble').first().waitFor()
+    assert.deepEqual(await page.locator('.farm-bubble').allInnerTexts(),[T.stolenBubble.replace('{name}',D.common.member).replace('{n}','1'),T.stolenBubble.replace('{name}','Friend Name').replace('{n}','1')])
+    assert.equal(await page.evaluate(()=>localStorage.getItem('farm.stolenSeen.v1:hidden_owner')),'3')
+    const sound = page.locator('.farm-sound')
+    assert.equal(await sound.getAttribute('aria-pressed'),'true','sound is on by default')
+    await sound.click()
+    assert.equal(await sound.getAttribute('aria-pressed'),'false')
+    assert.equal(await page.evaluate(()=>localStorage.getItem('farm.sound.v1')),'off')
+    await sound.click()
+    assert.equal(await page.evaluate(()=>localStorage.getItem('farm.sound.v1')),'on')
     const tabColors = await page.locator('.farm-tabs').evaluate(el => ({
       active: getComputedStyle(el.querySelector('[aria-pressed="true"]')).backgroundColor,
       inactive: getComputedStyle(el.querySelector('[aria-pressed="false"]')).backgroundColor,
@@ -134,36 +190,123 @@ async function run(lang,width,theme) {
       assert.equal(await page.locator('.farm-notice').innerText(), '', `${tag}: tab switch clears stale notice`)
     }
     const settled=()=>page.waitForFunction(()=>document.querySelector('.farm-panel')?.getAttribute('aria-busy')==='false')
-    await page.waitForFunction(label=>document.querySelector('[data-slot="1"]')?.textContent.includes(label),T.state.checking)
-    assert.equal(await page.locator('[data-slot="1"] button').isDisabled(),true)
-    assert.equal(await page.locator('[data-slot="1"] .farm-plot-action').textContent(),T.inspect)
+    // A local zero is not ripe: the menu offers only the close button.
+    await page.waitForFunction(label=>document.querySelector('[data-slot="1"] .farm-plot-tap')?.getAttribute('aria-label').includes(label),T.state.checking)
+    await openPlot(page,1)
+    await page.waitForFunction(label=>document.querySelector('.farm-menu-centre')?.innerText.trim()===label,T.menu.checking)
+    for (const name of ['shovel','hand']) assert.equal(await tool(page,name).getAttribute('aria-disabled'),'true',`${tag}: ${name} off while checking`)
+    assert.equal(await tool(page,'close').getAttribute('aria-disabled'),null)
+    await tool(page,'hand').click({force:true}); await tool(page,'shovel').click({force:true})
+    assert.equal(mock.requests.filter(r=>['harvest','uproot'].includes(r.endpoint)).length,0,'disabled tools send nothing')
+    await page.keyboard.press('Escape'); await menu(page).waitFor({state:'detached'})
+    assert.equal(await page.locator('.farm-land[data-slot="1"] .farm-plot-tap').evaluate(el=>el===document.activeElement),true,`${tag}: focus returns to the plot`)
     const before=mock.requests.filter(r=>r.endpoint==='me').length
     mock.setReady()
     await page.evaluate(()=>window.__hzFakeSocket.receive('farm_ripe',{count:1,slots:[1],day:'2026-12-19'}))
-    await page.waitForFunction(label=>document.querySelector('[data-slot="1"] .farm-plot-action')?.textContent===label,T.harvest)
+    await page.locator('.farm-land[data-slot="1"][data-state="ripe"]').waitFor()
     assert.ok(mock.requests.filter(r=>r.endpoint==='me').length>before)
-    await page.locator('[data-slot="0"] button').click()
-    await page.getByRole('dialog').waitFor()
-    const plantClose = page.getByRole('dialog').locator('.btn-close')
-    assert.ok(await plantClose.isVisible(), `${tag}: visible plant close control`)
-    assert.notEqual(await plantClose.evaluate(el=>getComputedStyle(el).backgroundImage), 'none', `${tag}: plant close icon must not be erased`)
-    await layout(page,tag+'-plant')
-    await page.locator('.farm-plant-list .farm-row').first().locator('button').click()
-    await page.getByRole('dialog').getByRole('alert').filter({hasText:D.errors.CROP_LIMIT_EXCEEDED.replace('{limit}','3')}).waitFor();await settled()
-    await page.locator('.farm-plant-list .farm-row').first().locator('button').evaluate(b=>{b.click();b.click()})
-    await page.getByRole('dialog').waitFor({state:'detached'});await settled()
+    if (width===1440) {
+      await page.locator('.farm-land[data-slot="5"]').hover()
+      const tip=page.locator('.farm-land[data-slot="5"] .farm-plot-tip')
+      await tip.waitFor()
+      assert.match(await tip.innerText(),new RegExp(T.detail.toRipe.replace('{time}','\\d+:\\d\\d:\\d\\d')))
+      await layout(page,tag+'-hover');await shot('hover')
+      await page.mouse.move(2,2)
+      await tip.waitFor({state:'hidden'})
+      // Keyboard: Tab onto the plot shows the same tip; a tap that returns focus from the menu does not.
+      await page.locator('.farm-land[data-slot="4"] .farm-plot-tap').focus();await page.keyboard.press('Tab')
+      await tip.waitFor()
+      await page.keyboard.press('Enter');await menu(page).waitFor();await page.keyboard.press('Escape');await menu(page).waitFor({state:'detached'})
+      assert.equal(await page.evaluate(()=>document.activeElement?.closest('.farm-land')?.dataset.slot),'5','Escape gives focus back to the plot')
+      await page.locator('.farm-land[data-slot="5"] .farm-plot-tap').evaluate(el=>el.blur())
+    }
+    // Empty plot, top-left: seeds on the upper half, shovel and hand greyed, one tap plants.
+    await openPlot(page,0)
+    await menuGeometry(page,tag+'-top-left',11)
+    await page.waitForFunction(label=>document.querySelector('.farm-menu-centre strong')?.innerText.trim()===label,T.menu.pickSeed)
+    for (const name of ['shovel','hand']) assert.equal(await tool(page,name).getAttribute('aria-disabled'),'true')
+    assert.equal(await page.locator('.farm-menu [data-tool="fertilizer"]').count(),0)
+    assert.equal(await page.locator('.farm-menu-seed[data-seed="carrot"]').getAttribute('aria-label'),T.menu.seedLabel.replace('{crop}',T.crop.carrot).replace('{price}',T.menu.free))
+    await layout(page,tag+'-menu-empty');await shot('menu-empty')
+    await page.locator('.farm-menu-seed[data-seed="durian"]').click({force:true})
+    await menu(page).getByRole('alert').filter({hasText:T.menu.atLimit.replace('{crop}',T.crop.durian).replace('{limit}','1')}).waitFor()
+    assert.equal(mock.requests.filter(r=>r.endpoint==='plant').length,0,'a greyed seed explains itself without a request')
+    await page.locator('.farm-menu-seed[data-seed="carrot"]').click()
+    await menu(page).getByRole('alert').filter({hasText:D.errors.CROP_LIMIT_EXCEEDED.replace('{limit}','3')}).waitFor();await settled()
+    assert.equal(await page.locator('.farm-land[data-slot="0"]').getAttribute('data-state'),'empty','a failed plant leaves the plot as it was')
+    await layout(page,tag+'-menu-error')
+    await page.locator('.farm-menu-seed[data-seed="carrot"]').evaluate(b=>{b.click();b.click()})
+    await menu(page).waitFor({state:'detached'});await settled()
     assert.equal(mock.requests.filter(r=>r.endpoint==='plant').length,2,'One failed attempt plus one guarded double click')
-    await page.locator('[data-slot="2"] button').click()
+    assert.equal(await page.locator('.farm-land[data-slot="0"]').getAttribute('data-state'),'growing')
+    // Ripe: the hand is live and focused; after the harvest the same menu turns into the seed ring.
+    await openPlot(page,2)
+    assert.equal(await tool(page,'hand').getAttribute('aria-disabled'),null)
+    await page.waitForFunction(()=>document.activeElement?.dataset.tool==='hand'&&document.activeElement.classList.contains('farm-menu-btn--primary'))
+    assert.equal(await tool(page,'shovel').getAttribute('aria-disabled'),'true')
+    assert.equal(await page.locator('.farm-menu-seed').count(),0)
+    await menuGeometry(page,tag+'-ripe',0)
+    await layout(page,tag+'-menu-ripe');await shot('menu-ripe')
+    await tool(page,'hand').evaluate(b=>{b.click();b.click()})
     await page.waitForFunction(label=>document.querySelector('.farm-notice')?.textContent.includes(label),T.xp.replace('{n}','5'))
     await settled()
-    assert.equal(await page.locator('.farm-fx--harvest').first().evaluate(el=>getComputedStyle(el).animationName),'none','reduced-motion success remains static')
-    await page.locator('[data-slot="5"] .farm-plot-tap').click()
-    await page.getByRole('button',{name:T.fertilize+' · '+T.plot.replace('{n}','6'),exact:true}).click();await settled()
+    assert.equal(mock.requests.filter(r=>r.endpoint==='harvest').length,1)
+    await menu(page).waitFor()
+    await page.locator('.farm-menu-seed.farm-menu-btn--last[data-seed="carrot"]').waitFor()
+    assert.equal(await page.locator('.farm-menu-seed').count(),11,'the menu stays open on the empty plot')
+    assert.equal(await page.locator('.farm-flight').count(),0,'reduced motion: no flying fruit')
+    assert.ok((await page.locator('.farm-land[data-slot="2"] .farm-fx--plot').innerText()).includes(T.fx.collect.replace('{n}','10').replace('{crop}',T.crop.carrot)))
+    await layout(page,tag+'-menu-after-harvest');await shot('menu-after-harvest')
+    await closeMenu(page)
+    // Growing: fertilizer at twelve o'clock, shovel asks twice, hand greyed.
+    await openPlot(page,5)
+    assert.equal(await page.locator('.farm-menu-seed').count(),0)
+    assert.equal(await tool(page,'hand').getAttribute('aria-disabled'),'true')
+    assert.equal(await tool(page,'fertilizer').getAttribute('aria-label'),T.menu.fertilizerLabel.replace('{n}','2'))
+    const twelve=await menuGeometry(page,tag+'-growing',0)
+    const fert=twelve.buttons.find(b=>b.id==='fertilizer')
+    assert.ok(Math.abs(fert.x+fert.w/2-twelve.centre.x-twelve.centre.w/2)<1&&fert.b<twelve.centre.y,`${tag}: fertilizer sits at twelve o'clock`)
+    await layout(page,tag+'-menu-growing');await shot('menu-growing')
+    // The countdown ticks every second; it must not sit in the live region.
+    assert.equal((await menu(page).getByRole('status').innerText()).trim(),'','the live region holds no countdown')
+    assert.match(await page.locator('.farm-menu-lines').innerText(),/\d+:\d\d:\d\d/)
+    await tool(page,'shovel').click()
+    await menu(page).getByRole('alert').filter({hasText:T.menu.uprootConfirm}).waitFor()
+    assert.equal(mock.requests.filter(r=>r.endpoint==='uproot').length,0,'the first shovel tap only arms')
+    await layout(page,tag+'-menu-uproot');await shot('menu-uproot-confirm')
+    if (tag==='en-390-light') {
+      await page.waitForFunction(()=>!document.querySelector('.farm-menu-btn--armed'),null,{timeout:4500})
+      assert.equal(await menu(page).getByRole('alert').count(),0,'the confirmation lapses after three seconds')
+    } else await tool(page,'hand').click({force:true})
+    assert.equal(await page.locator('.farm-menu-btn--armed').count(),0)
+    await tool(page,'fertilizer').click();await settled()
     assert.equal(mock.requests.filter(r=>r.endpoint==='use_item').length,1)
+    assert.equal(await tool(page,'fertilizer').getAttribute('aria-disabled'),'true')
+    await tool(page,'fertilizer').click({force:true})
+    await menu(page).getByRole('alert').filter({hasText:T.menu.fertilizerUsed}).waitFor()
+    assert.equal(mock.requests.filter(r=>r.endpoint==='use_item').length,1)
+    // A double tap only arms: the warning has to be readable before the second tap counts.
+    await tool(page,'fertilizer').focus()
+    await tool(page,'shovel').evaluate(b=>{b.click();b.click()})
+    await page.locator('.farm-menu-btn--armed').waitFor()
+    assert.equal(mock.requests.filter(r=>r.endpoint==='uproot').length,0,'a double tap does not dig')
+    await page.waitForTimeout(600)
+    await tool(page,'shovel').evaluate(b=>{b.click();b.click()});await settled()
+    // The fertilizer button had focus and is gone with the crop: focus stays in the menu.
+    assert.equal(await page.evaluate(()=>!!document.activeElement?.closest('.farm-menu')),true,'focus stays inside the menu when its control disappears')
+    assert.deepEqual(mock.requests.filter(r=>r.endpoint==='uproot').map(r=>r.body),[{slot:5,crop_seq:1}])
+    assert.equal(await page.locator('.farm-land[data-slot="5"]').getAttribute('data-state'),'empty')
+    assert.equal(await page.locator('.farm-menu-seed').count(),11,'an uprooted plot offers seeds again')
+    await closeMenu(page)
+    await page.locator('.farm-land--locked .farm-plot-tap').first().click()
+    await page.locator('[data-shop-item="plot"] button').waitFor()
+    assert.equal(await page.locator('[data-shop-item="plot"] button').evaluate(el=>el===document.activeElement),true,`${tag}: wild ground leads to the plot item`)
     await tab('shop')
     await page.locator('.farm-shop .farm-row').first().waitFor()
     await layout(page,tag+'-shop');await shot('shop')
     await page.locator('.farm-shop .farm-row').filter({hasText:T.crop.rapeseed}).getByRole('button').click();await settled()
+    assert.ok((await page.locator('.farm-celebrate').innerText()).includes(T.fx.unlock.replace('{crops}',T.crop.rapeseed)),`${tag}: a new crop gets one cheer`)
+    assert.equal(await page.locator('.farm-celebrate').evaluate(el=>getComputedStyle(el).pointerEvents),'none')
     await page.locator('.farm-shop .farm-row').filter({hasText:T.fertilizerInfo.replace('{minutes}','60').replace('{n}','1')}).getByRole('button').click();await settled()
     await page.locator('.farm-shop .farm-row').filter({hasText:T.nextPlot.replace('{n}','7')}).getByRole('button').click();await settled()
     assert.equal(mock.requests.filter(r=>r.endpoint==='buy').length,3)
@@ -235,15 +378,37 @@ async function run(lang,width,theme) {
     await layout(page,tag+'-log');await shot('log')
     await tab('my')
     mock.failHarvest()
-    await page.locator('[data-slot="3"] button').click()
-    await page.waitForFunction(label=>document.querySelector('.farm-notice')?.textContent===label,D.errors.WAREHOUSE_FULL);await settled()
-    mock.setTwelve()
-    await page.evaluate(()=>window.__hzFakeSocket.receive('farm_ripe',{count:1}))
-    await page.waitForFunction(()=>document.querySelectorAll('.farm-plot').length===12)
+    await openPlot(page,3)
+    await tool(page,'hand').click()
+    await menu(page).getByRole('alert').filter({hasText:T.menu.warehouseFull}).waitFor();await settled()
+    assert.equal(await page.locator('.farm-land[data-slot="3"]').getAttribute('data-state'),'ripe','a refused harvest leaves the crop')
+    await layout(page,tag+'-menu-full');await shot('menu-warehouse-full')
+    await menu(page).getByRole('button',{name:T.menu.goSell,exact:true}).hover()
+    await layout(page,tag+'-menu-full-hover')
+    await menu(page).getByRole('button',{name:T.menu.goSell,exact:true}).click()
+    await menu(page).waitFor({state:'detached'})
+    assert.equal(await page.locator('[data-farm-tab="warehouse"]').getAttribute('aria-pressed'),'true')
+    await tab('my')
+    mock.setTwelve();mock.addTheft()
+    await page.evaluate(()=>window.__hzFakeSocket.receive('farm_stolen',{thief_display:'Friend Name',count:1}))
+    await page.waitForFunction(()=>document.querySelectorAll('.farm-land:not(.farm-land--locked)').length===12)
+    assert.equal(await page.locator('.farm-land--locked').count(),0)
+    await page.locator('.farm-land[data-slot="5"] .farm-bubble').waitFor()
+    assert.equal(await page.locator('.farm-bubble').count(),1,'only the new theft is announced')
     await layout(page,tag+'-twelve');await shot('twelve')
-    assert.equal(await page.locator('.farm-crop-stem').first().evaluate(e=>getComputedStyle(e).animationName),'none')
+    // Bottom-right plot, all twelve seeds: the ring moves inward instead of leaving the screen.
+    await openPlot(page,11)
+    const corner=await menuGeometry(page,tag+'-bottom-right',12)
+    assert.equal(corner.mode,'ring')
+    assert.ok(corner.spot,'the tapped plot stays marked')
+    await layout(page,tag+'-menu-twelve');await shot('menu-twelve-seeds')
+    assert.deepEqual(await page.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running'&&a.effect?.target?.closest?.('.farm-menu')).map(a=>a.animationName)),[],'reduced-motion menu does not animate')
+    await closeMenu(page)
     assert.deepEqual(await page.locator('.farm-page').evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.playState==='running').map(a=>a.animationName)),[],'reduced-motion has no running farm animations')
-    await page.clock.setFixedTime(new Date('2026-12-20T00:00:00Z'))
+    await page.clock.setFixedTime(new Date('2026-12-20T23:30:00Z'))
+    await page.locator('.farm-scene--dusk').waitFor()
+    await layout(page,tag+'-dusk');await shot('dusk')
+    await page.clock.setFixedTime(new Date('2026-12-20T03:00:00Z'))
     await page.locator('.farm-scene--night').waitFor()
     await layout(page,tag+'-night');await shot('night')
     await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'))
@@ -271,41 +436,53 @@ async function tutorialFlow(lang,width,theme) {
     await guide('plant').waitFor()
     assert.equal(await page.locator('.farm-tutorial-target').getAttribute('data-slot'),'0')
     assert.equal(await page.evaluate(()=>localStorage.getItem('farm.tutorial.v1')),'active')
+    // The guide opens the first plot's menu itself, with the carrot marked and focused.
+    await menu(page).waitFor(); await page.locator('.farm-menu--placed').waitFor({state:'attached'})
+    const plant=page.locator('.farm-menu-seed[data-seed="carrot"]')
+    assert.equal(await page.locator('.farm-menu-seed').count(),1)
+    assert.equal(await plant.evaluate(el=>el===document.activeElement&&el.classList.contains('farm-menu-btn--guide')),true,'carrot is preselected')
+    assert.equal(await plant.getAttribute('aria-label'),T.menu.seedLabel.replace('{crop}',T.crop.carrot).replace('{price}',T.menu.free))
     await layout(page,tag+'-plant')
-    await page.locator('[data-slot="0"] .farm-plot-tap').focus()
-    await page.keyboard.press('Enter')
-    await page.getByRole('dialog').waitFor()
-    assert.equal(await page.locator('.farm-plant-list .farm-tutorial-target').count(),1)
-    const plant=page.locator('.farm-plant-list .farm-tutorial-target button')
-    assert.equal(await plant.evaluate(el=>el===document.activeElement),true,'carrot is preselected')
+    await page.screenshot({path:path.join(out,tag+'-plant.png')})
     const before=mock.requests.filter(r=>r.endpoint==='plant').length
     await plant.evaluate(el=>{el.click();el.click()})
     await guide('grow').waitFor();await settled()
+    assert.equal(await menu(page).count(),0,'planting closes the menu')
     assert.equal(mock.requests.filter(r=>r.endpoint==='plant').length-before,1)
-    assert.match(await page.locator('[data-slot="0"] .farm-countdown').innerText(),/^0:(00:5[0-9]|01:0[01])$/)
-    assert.equal(await page.locator('.farm-fx--plant').count(),2,'only server success emits sprout')
-    assert.equal(await page.locator('.farm-fx--plot.farm-fx--plant svg').first().evaluate(el=>getComputedStyle(el).animationName),'farm-sprout')
+    assert.match(await page.locator('.farm-tutorial .farm-countdown').innerText(),/^0:(00:5[0-9]|01:0[01])$/)
+    assert.equal(await page.locator('.farm-land--fx-plant[data-slot="0"] .farm-crop').evaluate(el=>getComputedStyle(el).animationName),'farm-grow','only server success plays the planting pop')
     await page.screenshot({path:path.join(out,tag+'-grow.png'),fullPage:true})
     await page.reload({waitUntil:'networkidle'})
     await guide('grow').waitFor()
     // Advance only the cosmetic browser clock. The mocked server still says growing.
     const readyAt=await page.evaluate(()=>Date.now()+61000)
     await page.clock.setFixedTime(readyAt)
-    await page.waitForFunction(()=>document.querySelector('[data-slot="0"] .farm-countdown')?.textContent==='0:00:00')
+    await page.waitForFunction(()=>document.querySelector('.farm-tutorial .farm-countdown')?.textContent==='0:00:00')
     await guide('grow').waitFor()
-    assert.equal(await page.locator('[data-slot="0"] .farm-plot-tap').isDisabled(),true)
+    await openPlot(page,0)
+    assert.equal(await tool(page,'hand').getAttribute('aria-disabled'),'true')
+    await tool(page,'hand').click({force:true})
     assert.equal(mock.requests.filter(r=>r.endpoint==='harvest').length,0)
     mock.setTutorialReady()
     await page.evaluate(()=>window.__hzFakeSocket.receive('farm_ripe',{count:1}))
     await guide('harvest').waitFor()
     await layout(page,tag+'-ripe')
     await page.screenshot({path:path.join(out,tag+'-ripe.png'),fullPage:true})
+    // The menu was open while the carrot ripened: the hand lights up by itself.
+    await page.waitForFunction(()=>document.querySelector('.farm-menu [data-tool="hand"]')?.classList.contains('farm-menu-btn--guide'))
+    await page.screenshot({path:path.join(out,tag+'-harvest-menu.png')})
+    await closeMenu(page)
     await page.locator('[data-slot="0"] .farm-plot-tap').focus()
+    await page.keyboard.press('Enter')
+    await menu(page).waitFor()
+    await page.waitForFunction(()=>document.activeElement?.dataset.tool==='hand')
     await page.keyboard.press('Space')
+    await page.locator('.farm-flight span').first().waitFor()
     await guide('sell').waitFor();await settled()
     assert.equal(mock.requests.filter(r=>r.endpoint==='harvest').length,1)
     assert.ok((await page.locator('.farm-xp-banner').innerText()).includes(T.xp.replace('{n}','5')))
-    assert.equal((await page.locator('.farm-xp-banner').innerText()).split(T.fx.level.replace('{n}','2')).length,2,'level-up is shown once')
+    assert.equal((await page.locator('.farm-celebrate').innerText()).split(T.fx.level.replace('{n}','2')).length,2,'level-up is shown once')
+    await page.keyboard.press('Escape'); await menu(page).waitFor({state:'detached'})
     await page.reload({waitUntil:'networkidle'})
     await guide('sell').waitFor()
     await page.getByRole('button',{name:T.tutorial.goWarehouse,exact:true}).click()
@@ -337,10 +514,120 @@ async function skipGuide() {
     await setup(context,'en',true)
     const page=await context.newPage();await quietInit(page,'en')
     await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
+    // The guide opens the first plot's menu by itself; Escape closes it and it does not come back.
+    await menu(page).waitFor();await page.keyboard.press('Escape');await menu(page).waitFor({state:'detached'})
     await page.getByRole('button',{name:en.farm.tutorial.skip,exact:true}).click()
+    assert.equal(await menu(page).count(),0,'the guide opens the menu once')
     assert.equal(await page.evaluate(()=>localStorage.getItem('farm.tutorial.v1')),'skipped')
     await page.reload({waitUntil:'networkidle'})
     assert.equal(await page.locator('.farm-tutorial').count(),0)
+  } finally { await context.close() }
+}
+// The matrix above runs with reduced motion. This one leaves motion on: the
+// harvest flight, the pop and the menu fan must run and must not break the page.
+// FARM_ONLY=motion FRAME_DIR=<dir> also saves frames for a recording.
+async function motionCase() {
+  const frames=process.env.FRAME_DIR; if(frames) await fs.mkdir(frames,{recursive:true})
+  const context=await browser.newContext({viewport:{width:390,height:844}})
+  try {
+    const mock=await setup(context,'zh');mock.unlockAll();mock.noPlantFailure()
+    const page=await context.newPage(),errors=[];await quietInit(page,'zh')
+    page.on('pageerror',e=>errors.push(String(e)))
+    await page.addInitScript(()=>localStorage.setItem('farm.stolenSeen.v1:hidden_owner','0'))
+    await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
+    await page.locator('.farm-land').first().waitFor()
+    await page.locator('.farm-field').scrollIntoViewIfNeeded()
+    assert.ok((await page.locator('.farm-page').evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.playState==='running').length))>0,'crops move when motion is allowed')
+    let on=true;const times=[]
+    const loop=(async()=>{for(let i=0;on&&frames;i++){times.push(Date.now());await page.screenshot({path:path.join(frames,`f-${String(i).padStart(4,'0')}.jpg`),type:'jpeg',quality:80})}})()
+    const wait=ms=>new Promise(r=>setTimeout(r,ms))
+    try {
+    await wait(1500)
+    await page.locator('.farm-land[data-slot="0"] .farm-plot-tap').click();await wait(1400)
+    await page.locator('.farm-menu [data-seed="wheat"]').click();await wait(2200)
+    await page.locator('.farm-land[data-slot="2"] .farm-plot-tap').click();await wait(1300)
+    await tool(page,'hand').click()
+    await page.locator('.farm-flight').waitFor({state:'attached'})
+    await wait(2600)
+    assert.equal(await page.locator('.farm-flight').count(),0,'the flight removes itself')
+    await page.locator('.farm-menu [data-seed="carrot"]').click();await wait(1800)
+    await page.locator('.farm-land[data-slot="5"] .farm-plot-tap').click();await wait(1200)
+    await tool(page,'shovel').click();await wait(1200)
+    await tool(page,'shovel').click();await wait(2000)
+    } finally { on=false;await loop.catch(()=>{}) }
+    assert.equal(await page.locator('.farm-land[data-slot="5"]').getAttribute('data-state'),'empty','the dug plot is empty')
+    assert.equal(await page.locator('.farm-page').count(),1,'the farm is still mounted after every effect cleared')
+    assert.deepEqual(errors,[],'motion: no browser errors')
+    if(frames){await fs.writeFile(path.join(frames,'times.json'),JSON.stringify(times));console.log('recorded',times.length,'frames')}
+    console.log('PASS motion zh 390')
+  } finally { await context.close() }
+}
+// Narrow phones, the coins-short path and the last-twelve-hours wilt.
+async function narrowCases() {
+  for (const [lang,width,height,mode] of [['zh',360,740,'ring'],['en',320,568,'scroll']]) {
+    const D=lang==='zh'?zh:en,T=D.farm,tag=`${lang}-${width}-narrow`
+    const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'})
+    try {
+      const mock=await setup(context,lang)
+      mock.unlockAll();mock.setCoins(3)
+      mock.setPlot(2,plot(2,'carrot','ripe',{wither_at:iso(6*3600000)}))
+      const page=await context.newPage(),errors=[]
+      page.on('pageerror',e=>errors.push(String(e)))
+      await quietInit(page,lang)
+      await page.addInitScript(()=>localStorage.setItem('farm.stolenSeen.v1:hidden_owner','0'))
+      await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
+      await page.locator('.farm-land').first().waitFor()
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`${tag}: page overflow`)
+      await openPlot(page,0)
+      const g=await menuGeometry(page,tag+'-empty',12)
+      assert.equal(g.mode,mode,`${tag}: menu mode`)
+      if(mode==='scroll') assert.ok(g.row.scroll>g.row.client,'the seed row scrolls sideways')
+      await page.screenshot({path:path.join(out,`${tag}-menu-empty.png`)})
+      // Three coins: corn (20) is greyed, a tap sends nothing, says how many are missing and offers the warehouse.
+      const before=mock.requests.length
+      const wheat=page.locator('.farm-menu [data-seed="corn"]')
+      assert.equal(await wheat.getAttribute('aria-disabled'),'true')
+      await wheat.scrollIntoViewIfNeeded();await wheat.click({force:true})
+      const short=await menu(page).getByRole('alert').innerText()
+      assert.match(short,/\d+/,`${tag}: says how many coins are missing`)
+      assert.ok(short.includes(T.menu.needCoins.split('{n}')[0].trim()),short)
+      assert.equal(mock.requests.length,before,'a greyed seed sends no request')
+      await menuGeometry(page,tag+'-coins-short',12)
+      await page.screenshot({path:path.join(out,`${tag}-menu-coins-short.png`)})
+      await menu(page).getByRole('button',{name:T.menu.goWarehouse,exact:true}).click()
+      await menu(page).waitFor({state:'detached'})
+      assert.equal(await page.locator('[data-farm-tab="warehouse"]').getAttribute('aria-pressed'),'true')
+      await page.locator('[data-farm-tab="my"]').click()
+      // Six hours before withering: the crop droops and the menu says how long is left.
+      assert.match(await page.locator('.farm-land[data-slot="2"] .farm-crop-plant').getAttribute('style')||'',/skew/,`${tag}: wilting crop droops`)
+      await openPlot(page,2)
+      const wilt=await page.locator('.farm-menu').innerText()
+      assert.ok(wilt.includes(T.detail.wilting.split('{time}')[0].trim()),`${tag}: wilt line in ${wilt}`)
+      await menuGeometry(page,tag+'-ripe',0)
+      await page.screenshot({path:path.join(out,`${tag}-menu-wilting.png`)})
+      await closeMenu(page)
+      assert.deepEqual(errors,[],`${tag}: no browser errors`)
+      console.log('PASS narrow',lang,width)
+    } finally { await context.close() }
+  }
+}
+// Digging up the guide's carrot ends the guide without claiming a harvest.
+async function uprootGuide() {
+  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'})
+  try {
+    const mock=await setup(context,'en',true)
+    const page=await context.newPage();await quietInit(page,'en')
+    await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
+    await menu(page).waitFor()
+    await page.locator('.farm-menu [data-seed="carrot"]').click();await menu(page).waitFor({state:'detached'})
+    await openPlot(page,0)
+    await tool(page,'shovel').click();await page.waitForTimeout(600);await tool(page,'shovel').click()
+    await page.locator('.farm-menu-seed').first().waitFor()
+    assert.equal(mock.requests.filter(r=>r.endpoint==='uproot').length,1)
+    await closeMenu(page);await page.waitForTimeout(500)
+    assert.ok(!(await page.locator('#root').innerText()).includes(en.farm.tutorial.complete),'no harvest is announced after digging up')
+    assert.equal(await menu(page).count(),0,'the guide does not reopen the menu')
+    console.log('PASS guide uproot')
   } finally { await context.close() }
 }
 async function priceRefresh() {
@@ -392,6 +679,8 @@ async function closedBetaGate() {
     } finally { await context.close() }
   }
 }
-try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} await skipGuide(); await priceRefresh(); await closedBetaGate() }
-finally { await browser.close();await server.stop();await fs.writeFile(path.join(out,'report.json'),JSON.stringify(reports,null,2)+'\n');await fs.writeFile(path.join(out,'layout-report.json'),JSON.stringify(layoutReports,null,2)+'\n');await fs.writeFile(path.join(out,'tutorial-report.json'),JSON.stringify(tutorialReports,null,2)+'\n') }
-console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; skip/reload, 2 price retry/poll cases and 4 closed-beta gates passed; screenshots: ${path.relative(process.cwd(),out)}`)
+// FARM_ONLY=zh-390-dark runs one combination while iterating; the gate is the full matrix.
+const only=process.env.FARM_ONLY
+try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await closedBetaGate()} }
+finally { await browser.close();await server.stop();await fs.writeFile(path.join(out,'report.json'),JSON.stringify(reports,null,2)+'\n');await fs.writeFile(path.join(out,'layout-report.json'),JSON.stringify(layoutReports,null,2)+'\n');await fs.writeFile(path.join(out,'menu-report.json'),JSON.stringify(menuReports,null,2)+'\n');await fs.writeFile(path.join(out,'tutorial-report.json'),JSON.stringify(tutorialReports,null,2)+'\n') }
+console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; 1 motion-on case, 2 narrow-phone menu cases, skip/reload and uproot guide cases, 2 price retry/poll cases and 4 closed-beta gates passed; screenshots: ${path.relative(process.cwd(),out)}`)

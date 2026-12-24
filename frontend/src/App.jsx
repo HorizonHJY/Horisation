@@ -43,6 +43,7 @@ import TruthOrDare from './pages/TruthOrDare'
 import Undercover from './pages/Undercover'
 
 const WeatherPreview = import.meta.env.DEV ? React.lazy(() => import('./pages/dev/WeatherPreview')) : null
+const FarmPreview = import.meta.env.DEV ? React.lazy(() => import('./pages/dev/FarmPreview')) : null
 
 // ── Theme Context ────────────────────────────────────────────────
 export const ThemeContext = createContext(null)
@@ -534,6 +535,7 @@ export default function App() {
             <Route index element={<Navigate to="/home" replace />} />
             {/* Public: a guest can see these; a signed-in user owns the extras */}
             {import.meta.env.DEV && WeatherPreview && <Route path="/dev/weather-preview" element={<React.Suspense fallback={null}><WeatherPreview /></React.Suspense>} />}
+            {import.meta.env.DEV && FarmPreview && <Route path="/dev/farm-preview" element={<React.Suspense fallback={null}><FarmPreview /></React.Suspense>} />}
             <Route path="/home"              element={<Home />} />
             {/* A listing and a seller are addressable, so they can be pasted
                 into a group chat and survive a reload. All three render the

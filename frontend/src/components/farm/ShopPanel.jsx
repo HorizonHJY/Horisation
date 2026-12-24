@@ -13,7 +13,7 @@ export default function ShopPanel({ shop, me, busy, onBuy }) {
       const purchase = crop ? { item_type: 'unlock', crop: item.slug } : { item_type: item.slug }
       const price = crop ? item.unlock_price : item.price
       const lockedByLevel = crop && !item.unlocked && item.unlock_level != null
-      return <div className="farm-row farm-shop-card" key={item.slug}>
+      return <div className="farm-row farm-shop-card" key={item.slug} data-shop-item={item.slug}>
         {crop ? <CropArt crop={item.slug} size={140} /> : item.slug === 'plot' ? <Grid2X2 className="farm-supply-art" size={90} aria-hidden="true" /> : <FlaskConical className="farm-supply-art" size={90} aria-hidden="true" />}
         <div className="farm-row-copy"><h3>{crop ? t(`farm.crop.${item.slug}`) : t(item.slug === 'plot' ? 'farm.plotItem' : 'farm.fertilizer')}</h3>
           {crop ? <><p>{t('farm.seedInfo', { coins: item.seed, hours: item.hours })}</p><p>{t('farm.price', { n: item.today_price })} {item.is_hot && <span className="farm-badge">{t('farm.hot')}</span>}</p><small>{t('farm.planted', { n: item.planted_now, limit: item.limit })}</small></> : <p>{item.slug === 'fertilizer' ? t('farm.fertilizerInfo', { minutes: item.minutes, n: me.items.fertilizer }) : item.next_slot == null ? t('farm.maxPlots') : t('farm.nextPlot', { n: item.next_slot + 1 })}</p>}

@@ -10,3 +10,4 @@
 ## 记录
 
 - 2026-12-07 / `frontend/tests/export-png.mjs` / `frontend/tests/export-server-check.mjs` / 导出图改为后端 Pillow 生成（`GET /api/market/export-card.png`），浏览器端 html2canvas 路径及其测试废弃。
+- 2026-12-23 / `frontend/src/components/farm/PlantSheet.jsx` / `frontend/src/components/farm/PlotMenu.jsx` / 空地改为在地块上弹环形菜单选种，占满屏的种植弹窗不再使用。

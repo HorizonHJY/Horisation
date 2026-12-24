@@ -2403,6 +2403,7 @@ const zh = {
     "MAX_PLOTS": "已解锁全部地块。",
     "LEVEL_ONLY_CROP": "这种作物需要提升平台等级来解锁。",
     "ALREADY_RIPE": "作物已经成熟了。",
+    "PLOT_CHANGED": "这块地已经变了，农场已刷新。",
     "ITEM_ALREADY_USED": "这一茬已经施过肥了。",
     "NO_ITEM": "没有化肥了，请前往商店购买。"
   },
@@ -3282,8 +3283,8 @@ const zh = {
     "inspect": "查看生长",
     "decrease": "减少{crop}数量",
     "increase": "增加{crop}数量",
-    "scene": { "day": "芝加哥白天的农场", "night": "芝加哥夜晚的农场" },
-    "fx": { "plant": "{crop}已种下", "collect": "+{n} {crop}", "level": "升级啦！等级 {n}" },
+    "scene": { "day": "芝加哥白天的农场", "dusk": "芝加哥傍晚的农场", "night": "芝加哥夜晚的农场" },
+    "fx": { "plant": "{crop}已种下", "collect": "+{n} {crop}", "level": "升级啦！等级 {n}", "uproot": "{crop}已铲掉", "unlock": "新作物解锁：{crops}", "listJoin": "、" },
     "tutorial": {
       "title": "第一次收获",
       "firstSeed": "种子 {coins} 金币 · 首次胡萝卜 1 分钟成熟",
@@ -3294,6 +3295,41 @@ const zh = {
       "complete": "第一次收获完成！继续打理你的小农场吧。",
       "goWarehouse": "去仓库", "next": "下一步", "skip": "跳过引导"
     },
+    "stage": { "sprout": "幼苗", "growing": "成长", "ripe": "成熟" },
+    "detail": {
+      "tapEmpty": "空地",
+      "toNext": "还有 {time} 到{stage}",
+      "toRipe": "还有 {time} 成熟",
+      "witherIn": "{time} 后枯萎",
+      "wilting": "快枯萎了，还剩 {time}"
+    },
+    "menu": {
+      "title": "地块 {n} 操作",
+      "pickSeed": "选一颗种子",
+      "checking": "正在确认",
+      "working": "处理中…",
+      "close": "关闭菜单",
+      "free": "免费",
+      "hours": "{n} 小时",
+      "seedLabel": "种植{crop} · {price}",
+      "uproot": "铲掉",
+      "uprootConfirm": "再点一次铲掉，种子钱不退",
+      "uprootConfirmDurian": "再点一次铲掉整棵榴莲树，不退树苗",
+      "needCoins": "金币不够，还差 {n} 金币",
+      "atLimit": "{crop}最多同时种 {limit} 块",
+      "goWarehouse": "去仓库卖",
+      "warehouseFull": "仓库满了",
+      "goSell": "去卖",
+      "fertilizerLabel": "施肥 · 剩 {n} 份",
+      "noFertilizer": "没有化肥了，可以去商店买",
+      "fertilizerUsed": "这一轮已经施过肥了",
+      "shovel": { "ripe": "已经成熟了，直接收获吧", "empty": "这块地还没种东西", "checking": "正在确认是否成熟" },
+      "hand": { "growing": "还没成熟", "empty": "还没有可以收的", "checking": "正在确认是否成熟" }
+    },
+    "locked": { "label": "荒地 · 地块 {n} 未解锁，去商店" },
+    "stolenBubble": "{name}拿走了 {n} 个",
+    "stolenBubbleMany": "{name}等 {count} 人拿走了 {n} 个",
+    "sound": { "on": "音效已开，点击静音", "off": "已静音，点击打开音效" },
     "fertilizerOwned": "化肥 {n} 份 · 每株作物或每茬果实限用一次"
   }
 }

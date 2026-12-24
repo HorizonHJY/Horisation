@@ -2430,6 +2430,7 @@ const en = {
     "MAX_PLOTS": "All plots are already unlocked.",
     "LEVEL_ONLY_CROP": "This crop unlocks through your platform level.",
     "ALREADY_RIPE": "This crop is already ripe.",
+    "PLOT_CHANGED": "This plot has changed. Your farm has been refreshed.",
     "ITEM_ALREADY_USED": "Fertilizer was already used for this cycle.",
     "NO_ITEM": "You have no fertilizer. Visit the shop."
   },
@@ -3327,8 +3328,8 @@ const en = {
     "inspect": "View growth",
     "decrease": "Decrease {crop} quantity",
     "increase": "Increase {crop} quantity",
-    "scene": { "day": "Farm in the Chicago daytime", "night": "Farm in the Chicago nighttime" },
-    "fx": { "plant": "{crop} planted", "collect": "+{n} {crop}", "level": "Level up! Level {n}" },
+    "scene": { "day": "Farm in the Chicago daytime", "dusk": "Farm at Chicago dusk", "night": "Farm in the Chicago nighttime" },
+    "fx": { "plant": "{crop} planted", "collect": "+{n} {crop}", "level": "Level up! Level {n}", "uproot": "{crop} dug up", "unlock": "New crop: {crops}", "listJoin": ", " },
     "tutorial": {
       "title": "Your first harvest",
       "firstSeed": "Seed: {coins} coins · First carrot: 1 min",
@@ -3339,6 +3340,41 @@ const en = {
       "complete": "First harvest complete! Your farm is ready to grow.",
       "goWarehouse": "Go to warehouse", "next": "Next", "skip": "Skip guide"
     },
+    "stage": { "sprout": "Seedling", "growing": "Growing", "ripe": "Ripe" },
+    "detail": {
+      "tapEmpty": "Empty plot",
+      "toNext": "{time} to {stage}",
+      "toRipe": "{time} until ripe",
+      "witherIn": "Withers in {time}",
+      "wilting": "Wilting — {time} left to harvest"
+    },
+    "menu": {
+      "title": "Plot {n} actions",
+      "pickSeed": "Pick a seed",
+      "checking": "Checking…",
+      "working": "Working…",
+      "close": "Close menu",
+      "free": "Free",
+      "hours": "{n} h",
+      "seedLabel": "Plant {crop} · {price}",
+      "uproot": "Dig up",
+      "uprootConfirm": "Tap again to dig it up. The seed cost is not refunded.",
+      "uprootConfirmDurian": "Tap again to dig up the whole durian tree. The sapling is not refunded.",
+      "needCoins": "Not enough coins — {n} short.",
+      "atLimit": "{crop} is limited to {limit} plots at a time.",
+      "goWarehouse": "Sell in Warehouse",
+      "warehouseFull": "The warehouse is full.",
+      "goSell": "Go sell",
+      "fertilizerLabel": "Fertilize · {n} left",
+      "noFertilizer": "No fertilizer left. Buy some in the Shop.",
+      "fertilizerUsed": "Fertilizer was already used this cycle.",
+      "shovel": { "ripe": "It is ripe — harvest it instead.", "empty": "Nothing is planted here.", "checking": "Checking whether it is ripe…" },
+      "hand": { "growing": "Not ripe yet.", "empty": "Nothing to harvest yet.", "checking": "Checking whether it is ripe…" }
+    },
+    "locked": { "label": "Wild ground · Plot {n} is locked. Go to the Shop" },
+    "stolenBubble": "{name} took {n}",
+    "stolenBubbleMany": "{count} people, including {name}, took {n}",
+    "sound": { "on": "Sound on. Mute farm sounds", "off": "Sound off. Turn farm sounds on" },
     "fertilizerOwned": "Fertilizer: {n} · Use once per crop or fruit cycle"
   }
 }
