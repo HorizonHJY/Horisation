@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useI18n } from '../i18n'
+import FramedPhoto from './FramedPhoto'
 import { RAIL_SLOT_CODES, enumLabel } from '../lib/marketEnums'
 
 export default function MarketRail() {
@@ -60,7 +61,7 @@ export default function MarketRail() {
           >
             <div className="market-rail__thumb">
               {firstImg
-                ? <img src={firstImg} alt="" loading="lazy" />
+                ? <FramedPhoto src={firstImg} alt="" loading="lazy" />
                 : <i className="fas fa-image placeholder-icon" aria-hidden="true" />
               }
               {RAIL_SLOT_CODES.includes(l.slot) && (

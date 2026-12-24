@@ -1,5 +1,6 @@
 import React from 'react'
 import { useI18n } from '../i18n'
+import FramedPhoto from './FramedPhoto'
 
 /* The listing grid on a public profile (/u/<username>). Pure: it renders the
    rows it is handed — the page splits /api/market/user/<username> into the
@@ -47,7 +48,7 @@ export default function ProfileListings({
               >
                 <div className={`market-card__img${sold ? ' market-card__img--sold' : ''}`}>
                   {firstImg
-                    ? <img src={firstImg} alt="" />
+                    ? <FramedPhoto src={firstImg} alt="" />
                     : <i className="fas fa-image placeholder-icon" aria-hidden="true" />
                   }
                   {sold && (

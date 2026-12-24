@@ -5,6 +5,7 @@ import { useLoading } from '../components/LoadingOverlay'
 import AddFriendButton from '../components/AddFriendButton'
 import { useAuth, useNotifications } from '../App'
 import HandLoader from '../components/HandLoader'
+import FramedPhoto from '../components/FramedPhoto'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import { saveImage, isStandalone } from '../utils/saveImage'
 import MarketWanted from './MarketWanted'
@@ -559,11 +560,11 @@ function ListingCover({ src, alt = '', sold = false, mask = null }) {
         </span>
       )}
       {status !== 'error' && (
-        <img
+        <FramedPhoto
           src={src}
           alt={alt}
           width="320"
-          height="320"
+          height="400"
           loading="lazy"
           decoding="async"
           onLoad={() => setStatus('ok')}

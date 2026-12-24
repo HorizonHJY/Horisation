@@ -1,6 +1,8 @@
 // Portrait-photo display + upload crop check: 390/1440 × en/zh.
 //
-//   frames  Home shelf and Market cards are 4:5 and filled (object-fit: cover)
+//   frames  Home shelf and Market cards are 4:5; a portrait photo fills
+//           (object-fit: cover), a landscape one is shown whole over a blurred
+//           copy of itself (FramedPhoto)
 //   crop    Places cover, Groups cover (16:9) and the Profile avatar (1:1) open
 //           the shared crop dialog; the confirmed file has the frame's aspect,
 //           dragging changes which part is kept, Escape keeps nothing
@@ -18,17 +20,19 @@ import {
   mockApi, printTable, quietInit,
 } from './smoke-lib.mjs'
 
-const OUT = process.env.SHOT_DIR || path.join(REPO, 'Doc/fix-shots/20261223-portrait-images')
+const OUT = process.env.SHOT_DIR || path.join(REPO, 'Doc/fix-shots/20261223-landscape-fit')
 await fs.mkdir(OUT, { recursive: true })
 const PORTRAIT = path.join(HERE, 'fixtures/portrait-bands.png')   // 600×900: red / green / blue bands
 const portraitUrl = 'data:image/png;base64,' + (await fs.readFile(PORTRAIT)).toString('base64')
+const landscapeUrl = 'data:image/png;base64,' + (await fs.readFile(path.join(HERE, 'fixtures/landscape-bands.png'))).toString('base64')   // 900×600
 const DICT = { en, zh }
 
 const LISTINGS = [0, 1, 2].map(i => ({
   id: `l${i}`, title: `Portrait listing ${i}`, price: 10 + i, category: 'furniture', status: 'active',
-  seller_username: 'mia', seller_display: 'Mia', images: [{ id: i, url: portraitUrl }],
+  seller_username: 'mia', seller_display: 'Mia', images: [{ id: i, url: i === 2 ? landscapeUrl : portraitUrl }],
   created_at: '2026-12-01T00:00:00', updated_at: '2026-12-01T00:00:00',
   pickup_available: true, delivery_available: false, condition: 'new', description: '', slot: ['hot', 'fresh', 'rotate'][i],
+  ...(i === 2 ? { status: 'sold' } : {}),
 }))
 const CATEGORIES = [{ slug: 'furniture', label: 'Furniture', label_zh: '家具', icon: 'fa-couch', order: 1, active: true }]
 
@@ -96,22 +100,47 @@ async function scenario(lang, width) {
       const r = el.getBoundingClientRect(); const img = el.querySelector('img')
       return { ratio: r.width / r.height, fit: getComputedStyle(img).objectFit, imgW: img.getBoundingClientRect().width, w: r.width }
     })
+    // Per frame: is there a blurred copy, how the photo itself is fitted, and
+    // whether the copy keeps its blur (the sold / hover rules must not win).
+    const framed = (sel) => page.locator(sel).evaluateAll(els => els.map(el => {
+      const bg = el.querySelector('img.framed-photo__bg'); const img = el.querySelector('img.framed-photo')
+      const r = el.getBoundingClientRect(); const ir = img.getBoundingClientRect()
+      return {
+        bg: !!bg, fit: getComputedStyle(img).objectFit, blurred: bg ? /blur/.test(getComputedStyle(bg).filter) : null,
+        inside: ir.left >= r.left - 1 && ir.right <= r.right + 1 && ir.top >= r.top - 1 && ir.bottom <= r.bottom + 1,
+      }
+    }))
+    const EXPECT_FRAMED = [
+      { bg: false, fit: 'cover', blurred: null, inside: true },
+      { bg: false, fit: 'cover', blurred: null, inside: true },
+      { bg: true, fit: 'contain', blurred: true, inside: true },
+    ]
     await page.goto(server.base + '/home', { waitUntil: 'networkidle' })
-    await page.locator('.market-rail__thumb img').first().waitFor()
+    await page.locator('.market-rail__thumb img.framed-photo--fit').waitFor()
     const rail = await ratio('.market-rail__thumb')
     assert.ok(Math.abs(rail.ratio - 0.8) < 0.01, `rail frame ratio ${rail.ratio}`)
     assert.equal(rail.fit, 'cover')
     result.rail = rail.ratio.toFixed(3)
+    assert.deepEqual(await framed('.market-rail__thumb'), EXPECT_FRAMED, 'rail: portrait fills, landscape is whole')
     await page.locator('.market-rail').scrollIntoViewIfNeeded()
     await page.screenshot({ path: path.join(OUT, `home-rail-${name}.png`) })
 
     await page.goto(server.base + '/market', { waitUntil: 'networkidle' })
-    await page.locator('.market-card__img img').first().waitFor()
+    await page.locator('.market-card__img img.framed-photo--fit').waitFor()
     const card = await ratio('.market-card__img')
     assert.ok(Math.abs(card.ratio - 0.8) < 0.01, `card frame ratio ${card.ratio}`)
     assert.equal(card.fit, 'cover')
     assert.ok(Math.abs(card.imgW - card.w) < 1.5, 'photo does not fill the card frame')
     result.card = card.ratio.toFixed(3)
+    // A sold landscape card under hover: the copy keeps its blur and its
+    // enlargement, and the whole photo stays opaque over it.
+    await page.locator('.market-card').nth(2).hover()
+    const soldFit = await page.locator('.market-card__img--sold').evaluate(el => {
+      const bg = getComputedStyle(el.querySelector('img.framed-photo__bg')); const img = getComputedStyle(el.querySelector('img.framed-photo--fit'))
+      return { blur: /blur/.test(bg.filter), scaled: bg.transform !== 'none', opacity: img.opacity }
+    })
+    assert.deepEqual(soldFit, { blur: true, scaled: true, opacity: '1' }, 'sold landscape card under hover')
+    assert.deepEqual(await framed('.market-card__img'), EXPECT_FRAMED, 'cards: portrait fills, landscape is whole')
     await page.screenshot({ path: path.join(OUT, `market-${name}.png`) })
 
     // ── Places cover, 16:9 ──

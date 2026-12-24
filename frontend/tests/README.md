@@ -343,8 +343,9 @@ node tests/image-crop-check.mjs            # --only=en@390 narrows it
 ```
 
 Starts its own Vite on 5196 (`TEST_URL` overrides), mocked API. 390/1440 ×
-en/zh: the Home shelf and Market card frames measure 4:5 and fill
-(`object-fit: cover`); a 600×900 three-band fixture
+en/zh: the Home shelf and Market card frames measure 4:5; a portrait photo
+fills (`object-fit: cover`) and a 900×600 one (`fixtures/landscape-bands.png`)
+is shown whole over its blurred copy; a 600×900 three-band fixture
 (`tests/fixtures/portrait-bands.png`) goes through the crop dialog on Places
 (default keeps the middle band, a drag keeps the top, Escape keeps nothing),
 Groups (arrow keys keep the bottom) and the Profile avatar (square, ring
