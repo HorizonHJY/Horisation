@@ -20,4 +20,13 @@ export const HOLIDAYS = [
     yearly: ['12-21', '12-27'],
     load: () => import('./christmas/index.jsx'),
   },
+  {
+    // New Year's Eve to the sixth day. Dates are looked up, never computed;
+    // add next year's line when the year turns. 2027: New Year is 6 February.
+    id: 'springFestival',
+    dates: {
+      2027: ['2027-02-05', '2027-02-11'],
+    },
+    load: () => import('./springFestival/index.jsx'),
+  },
 ]
