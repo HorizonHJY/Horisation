@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { api } from '../api'
 import { roundCents } from '../lib/roundCents'
+import { RANGES, inRange } from '../lib/billGroups'
 import { isImeEnter } from '../lib/enterSubmit'
 import ExpenseForm from '../components/ExpenseForm'
 import MemberChips from '../components/MemberChips'
@@ -257,10 +258,15 @@ function ParticipantsPanel({ bill, onRefresh, showToast }) {
 }
 
 // ── Expenses panel ────────────────────────────────────────────────────────────
-function ExpensesPanel({ bill, onRefresh }) {
+/* `range` only decides which rows the list shows. The total, the charts and
+   the settlement always read bill.expenses, never `shown`. */
+function ExpensesPanel({ bill, onRefresh, range, setRange }) {
   const { t, fmt } = useI18n()
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(null)
+
+  // A saved entry must stay visible: if the filter would hide it, show All.
+  const keepVisible = (payload) => { if (!inRange(payload, range)) setRange('all') }
 
   async function deleteExpense(id) {
     await api.delete(`/api/bill/bills/${bill.id}/expenses/${id}`)
@@ -268,6 +274,7 @@ function ExpensesPanel({ bill, onRefresh }) {
   }
 
   const total = bill.expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0)
+  const shown = useMemo(() => bill.expenses.filter(e => inRange(e, range)), [bill.expenses, range])
 
   return (
     <div>
@@ -284,7 +291,7 @@ function ExpensesPanel({ bill, onRefresh }) {
         <div className="alert alert-warning py-2 small mb-3">{t('bill.expenses.needTwo')}</div>
       )}
       <div className="d-flex justify-content-between align-items-center mb-3">
-        <span className="text-muted small">
+        <span className="text-muted small exp-total">
           {t('bill.expenses.countTotal', {
             items: t('bill.items', { count: bill.expenses.length, n: bill.expenses.length }),
             total: fmt.money(total),
@@ -300,7 +307,7 @@ function ExpensesPanel({ bill, onRefresh }) {
         <ExpenseForm participants={bill.participants}
           onSubmit={async (payload) => {
             const d = await api.post(`/api/bill/bills/${bill.id}/expenses`, payload)
-            if (d.ok) { setAdding(false); onRefresh() }
+            if (d.ok) { setAdding(false); keepVisible(payload); onRefresh() }
             return d
           }}
           onCancel={() => setAdding(false)} />
@@ -309,15 +316,39 @@ function ExpensesPanel({ bill, onRefresh }) {
         <ExpenseForm key={editing.id} participants={bill.participants} expense={editing}
           onSubmit={async (payload) => {
             const d = await api.put(`/api/bill/bills/${bill.id}/expenses/${editing.id}`, payload)
-            if (d.ok) { setEditing(null); onRefresh() }
+            if (d.ok) { setEditing(null); keepVisible(payload); onRefresh() }
             return d
           }}
           onCancel={() => setEditing(null)} />
       )}
+      {bill.expenses.length > 0 && (
+        <div className="exp-range">
+          <div className="cat-chips" role="group" aria-label={t('bill.expenses.rangeLabel')}>
+            {RANGES.map(r => (
+              <button key={r} type="button" className={`cat-chip${range === r ? ' is-on' : ''}`}
+                aria-pressed={range === r} onClick={() => setRange(r)}>
+                {t(`bill.expenses.range.${r}`)}
+              </button>
+            ))}
+          </div>
+          {range !== 'all' && (
+            <p className="exp-range__hint" role="status">
+              {t('bill.expenses.rangeHint', { shown: shown.length, n: bill.expenses.length })}
+            </p>
+          )}
+        </div>
+      )}
       {bill.expenses.length === 0 ? (
         <p className="text-muted small">{t('bill.expenses.empty')}</p>
+      ) : shown.length === 0 ? (
+        <div className="exp-range__empty">
+          <p>{t('bill.expenses.rangeEmpty')}</p>
+          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setRange('all')}>
+            {t('bill.expenses.showAll')}
+          </button>
+        </div>
       ) : (
-        <ExpenseDateGroups expenses={bill.expenses} renderRow={e => {
+        <ExpenseDateGroups by="month" expenses={shown} renderRow={e => {
             const share = roundCents(parseFloat(e.amount) / (e.splitAmong.length || 1)).toFixed(2)
             return (
               <div key={e.id} className="card border-0 shadow-sm" style={{ borderRadius: 10 }}>
@@ -503,6 +534,7 @@ export default function BillSplit() {
   const [selectedId, setSelected] = useState(null)
   const [bill, setBill]           = useState(null)
   const [tab, setTab]             = useState('expenses')
+  const [range, setRange]         = useState('all')   // expense list filter, per opened bill
   const [newName, setNewName]     = useState('')
   const [joinCode, setJoinCode]   = useState('')
   const [creating, setCreating]   = useState(false)
@@ -529,6 +561,7 @@ export default function BillSplit() {
   }, [])
 
   useEffect(() => { loadMyBills() }, [loadMyBills])
+  useEffect(() => { setRange('all') }, [selectedId])
   useEffect(() => {
     if (selectedId) loadBill(selectedId)
     else setBill(null)
@@ -769,7 +802,7 @@ export default function BillSplit() {
       </div>
 
       {tab === 'participants' && <ParticipantsPanel bill={bill} onRefresh={() => loadBill(bill.id)} showToast={showToast} />}
-      {tab === 'expenses'     && <ExpensesPanel     bill={bill} onRefresh={() => loadBill(bill.id)} />}
+      {tab === 'expenses'     && <ExpensesPanel     bill={bill} onRefresh={() => loadBill(bill.id)} range={range} setRange={setRange} />}
       {tab === 'settlement'   && <SettlementPanel   bill={bill} onRefresh={() => loadBill(bill.id)} showToast={showToast} />}
     </div>
   )

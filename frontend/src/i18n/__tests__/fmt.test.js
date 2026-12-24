@@ -113,3 +113,9 @@ test('formatting is identical in fresh Chicago and UTC host processes', () => {
   }
   assert.equal(output('UTC'), output('America/Chicago'))
 })
+
+test('monthYear names the month a date-only value belongs to, in both languages', () => {
+  assert.equal(makeFmt('en').monthYear('2026-12-01'), 'December 2026')
+  assert.equal(makeFmt('zh').monthYear('2026-12-01'), '2026年12月')
+  assert.equal(makeFmt('en').monthYear(''), '')
+})

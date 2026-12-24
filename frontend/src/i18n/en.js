@@ -2511,6 +2511,16 @@ const en = {
     "expenses": {
       "noDate": "No date",
       "dayMeta": "{items} · {total}",
+      "rangeLabel": "Show expenses from",
+      "range": {
+        "1m": "Past month",
+        "3m": "Past 3 months",
+        "1y": "Past year",
+        "all": "All"
+      },
+      "rangeHint": "Showing {shown} of {n}. The total, charts and balances still count every expense.",
+      "rangeEmpty": "No expenses in this period.",
+      "showAll": "Show all",
       "closedOn": "This book was closed on {date}. Expenses can no longer be added or edited.",
       "needTwo": "Add at least 2 members in the Members tab first.",
       "countTotal": "{items}, {total} in total",
