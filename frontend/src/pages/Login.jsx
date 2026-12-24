@@ -5,6 +5,7 @@ import { api } from '../api'
 import FlowerCanvas from '../components/FlowerCanvas'
 import { useI18n, LangSwitch } from '../i18n'
 import { loginErrorKey } from '../lib/loginError'
+import HolidayDecor from '../holiday/HolidayDecor'
 
 export default function Login() {
   const [form, setForm] = useState({ username: '', password: '' })
@@ -121,7 +122,9 @@ export default function Login() {
           </div>
 
           {/* Form Card */}
-          <div className="login-form-wrap" style={{ width: '100%', margin: '0 auto', maxWidth: 600 }}>
+          <div className="login-form-wrap" style={{ position: 'relative', width: '100%', margin: '0 auto', maxWidth: 600 }}>
+            {/* Holiday decoration, standing on the card's top edge. Nothing on an ordinary day. */}
+            <HolidayDecor slot="login" />
             <div style={{
               background: 'rgba(255,255,255,0.80)',
               backdropFilter: 'blur(14px)',
