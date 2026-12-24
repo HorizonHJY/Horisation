@@ -184,10 +184,48 @@ measurements yourself, and don't take its word for build status.
 ## 6. 收尾上线
 1. 还原所有调试改动（proxy、端口、临时脚本）。
 2. 精确 `git add` 本次相关文件；不提交 `_shots`、`node_modules`、临时文件。
-3. Commit 前跑版本 bump：`node scripts/release.mjs --zh "一句话" --en "one line"`，它把 `release.json` 的两位小版本号 +1、写入当前 HEAD 的 git_sha 和 UTC 时间，并打印要追到 commit message 里的 `Release: 1.0.XX`；docs-only / 不带产品改动的提交在注解末尾加 `[no-release]`，不跑 bump；此时 HEAD（合并提交）必须带 `Reviewed-by: <审查人> — <结论>` 或 `Unreviewed: <作者模型>` 行，否则 `release.mjs` 拒绝 bump。`release.json` 是当前版本的唯一底床，部署脚本在服务重启成功后会把它写进 `app_releases` 表（失败的部署不写）。
+3. 版本号不用自己升，也不要在 PR 里改 `release.json`。PR 描述里写好「用户可见更新」（中文、英文各一句）和一行评审记录（`Reviewed-by: <评审人> — <结论>` 或 `Unreviewed: <作者模型>`），合并进 main 后部署流程自动把版本号加一、把这两句写进 `release.json`、测试构建通过后提交回 main，再部署这个新版本，见下面「自动发版」。docs-only / 不带产品改动的提交在提交信息里单独一行写 `[no-release]`。`release.json` 是版本的唯一来源：构建时写进前端包（设置页的备用值），部署成功后写进 `app_releases` 表（失败的部署不写），设置页和 System 页显示的都是这张表的最新一条。`frontend/package.json` 的 `version` 只是占位，不是网站版本。
 4. commit 信息写「为什么」，不是「改了什么」。
 5. push `main`，触发 GitHub Actions 部署 EC2。
 6. 等 Actions 成功，并核对线上 bundle hash 与本地 `dist` 一致；System 页 Version 区应该跟着到新版本。
+
+### 自动发版（2026-12-24）
+
+PR 自己不写版本号，也不改 `release.json`。合并进 main 后，`deploy.yml` 按这个顺序跑：
+
+1. **定版本**（`node scripts/auto-release.mjs --commit`）。上次升版本之后没有会被部署的改动（只改文档，或标了 `[no-release]`）：不升，按原版本部署。有改动：
+   - **评审记录，每一个都要有**。上次升版本以来，main 上每个带进了代码的 PR（或直接推的提交）都要有一行 `Reviewed-by: <评审人> — <结论>` 或 `Unreviewed: <作者模型>`。先看 PR 描述，没有再看提交信息。缺一个就停，并列出所有缺的。前面有没评审的 PR，后面合并一个评审过的也不会把它带出去。
+   - **用户可见更新，最新的 PR 必须有**。`## 用户可见更新` 小节里的 `- 中文：…` 和 `- English: …` 各一句，原样写进版本历史，不从 commit 里抓。更早的未发版 PR 有就按合并顺序拼上，没有就只在提交信息里列出。
+   - 都齐了：版本号加一（1.0.76 → 1.0.77），写进 `release.json`，在运行里以 `github-actions[bot]` 提交 `chore(release): 1.0.77`，这时还没有推。
+2. **检查**（`check-release-bump.mjs`，见下一节）。
+3. **测试和构建**（`npm ci`、`npm test`、`npm run build`）。
+4. **推送升版本的提交到 main**。测试和构建过了才推，所以构建失败不会在版本历史里留下一个没上线的号。
+5. **上传并部署**。服务器部署的是这次运行发版、测试、构建的那个提交（`DEPLOY_SHA`），不是当时 main 的最新提交。
+
+任何一步失败：不部署，线上不变。缺评审记录或缺说明时，把 PR 描述补好，在 Actions 里重跑这次运行即可（描述是运行时现读的）。
+
+要点：
+
+- PR 模板（`.github/pull_request_template.md`）里有这两段。模板注释、代码块里的例子、`<评审人>` 这样的占位都不算内容。每句说明最多 400 字符，超了算没写。有几行 `Reviewed-by:` 时以最后一行为准；它的结论是 DO-NOT-SHIP 或 REJECT 就不算评审记录，提交信息里的旧记录也不算。复审通过后在下面另加一行 `Reviewed-by: … — SHIP` 即可。
+- 评审记录写在 PR 描述里，任何能改描述的人都能写。合并的人在点合并前看一眼那一行是不是真的。发版提交会把当时读到的每一行原样记下来。
+- 连续合并两个 PR：部署一次只跑一个，排队的那次从 main 的最新提交开始，所以不会抢同一个号；两个 PR 可能合成一个版本。推送时 main 又动了：推送被拒，运行失败，不部署；重跑，或者等后一个 PR 的运行把两个一起发。
+- 不该发版的 PR：在合并提交的信息里单独一行写 `[no-release]`，或者每个提交都写。只有一个提交写了不算。
+- **不要在 PR 里改 `release.json` 的版本号**。带着版本号进来的 PR，合并后部署会一直被拒绝（后面再合并别的 PR 也一样），因为它的代码没有被检查过说明和评审记录。出路是有人看过它带进来的改动后，直接在 main 上手动发一版，见下面「手动发版」。1.0.76 那次（`e7a5dee`）是最后一个在 PR 里手动升的号，作为起点放行，按提交认，不按版本号认。
+- **手动发版**（直接在 main 上）：`release.mjs` 要求 main 最新提交的信息里有评审记录，GitHub 合并按钮不会加，所以先补一个空提交写明评审了什么：`git commit --allow-empty -m "Reviewed-by: <评审人> — <结论>"`，再跑 `node scripts/release.mjs --zh "…" --en "…"`，提交 `release.json`，push。直接推到 main 的升版本提交本身没有脚本检查，靠这个约定。
+- 不经 PR 直接推到 main 的代码：提交信息里要有评审记录，推上去以后补不了，只能手动发版；如果它是最新的未发版改动，自动发版会停下并提示手动跑 `node scripts/release.mjs --zh "…" --en "…"`（要求 HEAD 带评审记录），提交 `release.json` 再推。
+- 机器人用工作流自带的 token 推送，这种推送不会再触发新的运行。main 目前没有分支保护；以后加保护时要给 `github-actions[bot]` 留推送权限，否则发版会失败（不会部署）。
+- `release.json` 里的 `git_sha` 是被发布的那个合并提交，不是机器人的升版本提交（提交没法记录自己的号）。
+- 服务器上的 `scripts/deploy.sh` 没有收到 `DEPLOY_SHA` 时（手动在服务器上跑）仍然拉 `origin/main`。
+- 本地演练：`GITHUB_REPOSITORY=<owner/repo> GITHUB_TOKEN=$(gh auth token) node scripts/auto-release.mjs --dry-run`，只读，不写文件。
+
+### 版本号检查（2026-12-23）
+
+定版本之后紧接着跑 `node scripts/check-release-bump.mjs`，作为第二道保险：有任何没发版的代码就不构建、不部署。
+
+- **规则**：找到 `release.json` 里版本号上次升高的提交（只改说明、或退回旧号都不算），看它之后到 HEAD 的每个提交。只要有一个改了会被部署的文件（`deploy.yml` 的 `paths-ignore` 之外的文件）而没有标 `[no-release]`，检查失败。被合并进来的提交各自单独判断；合并提交本身只看和两边都不一样的文件（手动解决的冲突，以及两边都改过的文件，后者即使是自动合并也会算进来）。
+- **放行**：确实没有用户可见改动的提交，在提交信息里**单独一行**写 `[no-release]`；句子里顺带提到这个词不算。标在合并提交上时，只放行这次合并带进来的提交，而且只认 main 主线上的合并提交（分支里「把 main 合进来」的那种不算）。更早的未发版提交不会因为后面有标记的提交而放行。squash 合并会把各提交的信息拼在一起，其中有单独一行的标记就等于整个 PR 都标了。
+- **本地自查**：`node scripts/check-release-bump.mjs`，退出码 0 通过，1 拦下，2 是没法检查（比如浅克隆）。需要完整 git 历史。在还没合并的 PR 分支上跑会是 1，这是正常的：号要合并后才给。
+- **上线后核对三处一致**：设置 → 系统设置的版本号、System 页的当前版本、版本历史第一条。
 
 ## 7. 到生产环境实际看一眼
 Actions 绿了不等于用户能看到。

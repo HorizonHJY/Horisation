@@ -15,8 +15,12 @@ echo "[1/5] Pulling latest code..."
 cd "$PROJECT_DIR"
 
 # _data/ is gitignored — git reset --hard never touches users or market.db
+# The deploy workflow passes DEPLOY_SHA: the commit it released, tested and
+# built. Main may have moved since, and what moved has not been checked.
+# Run by hand, with no DEPLOY_SHA, this takes the tip of main as before.
 git fetch origin
-git reset --hard origin/main
+git reset --hard "${DEPLOY_SHA:-origin/main}"
+echo "      Now at $(git rev-parse --short HEAD)."
 
 echo "      Done."
 
