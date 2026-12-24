@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
+import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
@@ -2088,7 +2089,7 @@ export default function Friends() {
         />
       )}
 
-      <PageHead title={t('nav.friends')} icon="fas fa-user-friends" />
+      <PageHead title={t('nav.friends')} icon={pageIcon('/friends')} />
 
       <div className={`fr-shell${activeChat ? ' is-chat' : ''}`}>
         {/* ── Left rail ─────────────────────────────────────────────────────── */}

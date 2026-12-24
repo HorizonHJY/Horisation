@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { PageIcon } from '../components/PageShell'
+import { pageIcon } from '../nav'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useI18n, pick } from '../i18n'
@@ -663,7 +665,7 @@ export default function Tarot() {
       <div className="tarot__inner">
         <div className="tarot__head">
           <div>
-            <h1 className="tarot__title">{t('tarot.page.title')}</h1>
+            <h1 className="tarot__title"><PageIcon icon={pageIcon('/tarot')} inline />{t('tarot.page.title')}</h1>
             <p className="tarot__subtitle">{t('tarot.page.subtitle')}</p>
           </div>
           <Link to="/tarot/history" className="tarot__head-link">

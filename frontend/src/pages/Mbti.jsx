@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
+import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
@@ -390,7 +391,7 @@ export default function Mbti() {
   if (!user) {
     return (
       <div className='mbti-page page-shell'>
-        <PageHead title={t('mbti.brand')} after={<span className='mbti-h__sub'>{t('mbti.brandSub')}</span>} />
+        <PageHead title={t('mbti.brand')} icon={pageIcon('/mbti')} after={<span className='mbti-h__sub'>{t('mbti.brandSub')}</span>} />
         <div className='mbti-page__inner'>
           <p className='text-muted'>{t('mbti.signInPrompt')}</p>
           <Link to='/login' className='btn btn-primary'>{t('mbti.signIn')}</Link>
@@ -403,7 +404,7 @@ export default function Mbti() {
 
   return (
     <div className='mbti-page page-shell'>
-      <PageHead title={t('mbti.brand')} after={<span className='mbti-h__sub'>{t('mbti.brandSub')}</span>} />
+      <PageHead title={t('mbti.brand')} icon={pageIcon('/mbti')} after={<span className='mbti-h__sub'>{t('mbti.brandSub')}</span>} />
       <div className='mbti-page__inner'>
         {notice && <p className='mbti-quiz__error mb-3' role='alert'>{notice}</p>}
         {stage === 'intro'  && <Intro existing={existing} onStart={start} onBackToResult={backToResult} />}
