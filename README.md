@@ -23,7 +23,7 @@ A private web platform for close friends — tools, community, and games in one 
 | **Online Gomoku** | Real-time multiplayer Five in a Row over Socket.IO |
 | **Memo** | Personal memo & task tracker with priorities and tags |
 | **Travel Planner** | Multi-day itineraries with a shareable plan id |
-| **Bill Split** | Split a bill, shareable by id |
+| **[Bill Split](Doc/bill.md)** | Split a bill, shareable by id; expenses fold by month with a time filter, balances always count everything |
 | **CSV Workspace** | Upload, preview, and summarise CSV / Excel files |
 | **Profile / Admin** | Profile editing; user management and market categories for admins |
 
@@ -78,6 +78,7 @@ Pulls latest code, installs deps, builds frontend, restarts service.
 | `Doc/data_storage.md` | How and where data is stored |
 | [Doc/announcements.md](Doc/announcements.md) | Site notices, visibility, shared seen state and admin API |
 | [Doc/holidays.md](Doc/holidays.md) | Holiday themes: the date table, the mount points, how to add one, the preview parameter |
+| [Doc/bill.md](Doc/bill.md) | Bill Split page: month groups, time filter, balances, files and tests |
 | [Doc/farm.md](Doc/farm.md) | Farm page, growing rules, schema and economy API |
 | [Doc/mbti.md](Doc/mbti.md) | MBTI test: scoring rules, item table, item source and licence |
 | `Doc/server.md` | Server configuration reference |

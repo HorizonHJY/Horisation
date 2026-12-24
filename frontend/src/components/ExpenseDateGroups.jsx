@@ -1,68 +1,40 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { useI18n } from '../i18n'
+import { NO_DATE, groupExpenses } from '../lib/billGroups'
 
-/* Expenses grouped by the day they were spent. The newest day opens by
-   default; older days stay folded so a long trip is not one endless list. */
+/* Expenses grouped by when they were spent: by day (a trip) or by month (a
+   bill that runs for a year). The newest group opens by default; older ones
+   stay folded so a long ledger is not one endless list.
 
-/* A date-only string is noon UTC, not midnight, so the local calendar day is
-   the same day everywhere. */
-const dayISO = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || '') ? `${s}T12:00:00Z` : s)
-
-/* Expenses with no date land in one group; the sentinel is a code, not copy. */
-const NO_DATE = '\u0000no-date'
-
-function groupByDate(expenses) {
-  const map = new Map()
-  for (const e of expenses) {
-    const key = e.spentAt || NO_DATE
-    if (!map.has(key)) map.set(key, [])
-    map.get(key).push(e)
-  }
-  return [...map.entries()].sort((a, b) => String(b[0]).localeCompare(String(a[0])))
-}
-
-export default function ExpenseDateGroups({ expenses, renderRow }) {
+   `toggled` holds only what was opened or closed on purpose, { key: isOpen }.
+   A page that must keep it across a tab switch, or open a group itself, passes
+   `toggled` and `setToggled`; otherwise the component keeps its own. */
+export default function ExpenseDateGroups({ expenses, renderRow, by = 'day', ...fold }) {
   const { t, fmt } = useI18n()
-  const groups = useMemo(() => groupByDate(expenses || []), [expenses])
-  const [open, setOpen] = useState(() => new Set())
+  const groups = useMemo(() => groupExpenses(expenses, by), [expenses, by])
+  const own = useState({})
+  const toggled = fold.toggled ?? own[0]
+  const setToggled = fold.setToggled ?? own[1]
 
-  useEffect(() => {
-    // Open the newest date once the list arrives (or changes).
-    setOpen(prev => {
-      if (!groups.length) return new Set()
-      if (prev.size > 0) return prev
-      return new Set([groups[0][0]])
-    })
-  }, [groups])
-
-  function toggle(date) {
-    setOpen(prev => {
-      const next = new Set(prev)
-      if (next.has(date)) next.delete(date)
-      else next.add(date)
-      return next
-    })
-  }
+  const label = key => key === NO_DATE ? t('bill.expenses.noDate')
+    : by === 'month' ? fmt.monthYear(`${key}-01`) : fmt.date(key)
 
   return (
     <div className="exp-date-groups">
-      {groups.map(([date, rows]) => {
-        const total = rows.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0)
-        const isOpen = open.has(date)
+      {groups.map(({ key, items, total }, i) => {
+        const isOpen = toggled[key] ?? i === 0
         return (
-          <div className="exp-date-group" key={date}>
+          <div className="exp-date-group" key={key}>
             <button
               type="button"
               className="exp-date-group__head"
               aria-expanded={isOpen}
-              onClick={() => toggle(date)}
+              onClick={() => setToggled(prev => ({ ...prev, [key]: !isOpen }))}
             >
-              <span className="exp-date-group__date">
-                {date === NO_DATE ? t('bill.expenses.noDate') : fmt.date(dayISO(date))}
-              </span>
+              <span className="exp-date-group__date">{label(key)}</span>
               <span className="exp-date-group__meta">
                 {t('bill.expenses.dayMeta', {
-                  items: t('bill.items', { count: rows.length, n: rows.length }),
+                  items: t('bill.items', { count: items.length, n: items.length }),
                   total: fmt.money(total),
                 })}
               </span>
@@ -70,7 +42,7 @@ export default function ExpenseDateGroups({ expenses, renderRow }) {
             </button>
             {isOpen && (
               <div className="exp-date-group__body">
-                {rows.map(renderRow)}
+                {items.map(renderRow)}
               </div>
             )}
           </div>
