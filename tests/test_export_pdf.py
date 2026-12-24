@@ -223,10 +223,11 @@ class RenderCase(unittest.TestCase):
             text = _squash(_text(r['pdf']))
             self.assertIn(_squash(TITLE), text)
             # Every sentence, across the page break (the running header, the
-            # footer and the "continued" line sit between two of them).
-            # One sentence is cut in two by the break, so count its halves.
-            for part in ('There is one small scratch', 'on the top; it does', 'affect use.'):
-                self.assertEqual(text.count(_squash(part)), 30, part)
+            # footer and the "continued" line sit between two of them). Where
+            # the break falls depends on the platform's font rasteriser, so
+            # count whole words, which a line or page break never cuts.
+            for word in ('small', 'scratch', 'top;', 'affect'):
+                self.assertEqual(text.count(word), 30, word)
             self.assertIn(_squash('九成新的宜家书桌，桌面 120×60 厘米。'), text)
             self.assertIn(_squash('Moving out, pickup preferred.'), text)
             self.assertIn(_squash('尺寸：120 x 60 x 74 cm'), text)
