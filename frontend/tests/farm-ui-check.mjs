@@ -137,7 +137,25 @@ async function menuGeometry(page, label, expectSeeds) {
 }
 const menu = page => page.getByRole('dialog')
 const tool = (page, name) => page.locator(`.farm-menu [data-tool="${name}"]`)
-const openPlot = async (page, slot) => { await page.locator(`.farm-land[data-slot="${slot}"] .farm-plot-tap`).click(); await menu(page).waitFor(); await page.locator('.farm-menu--placed').waitFor({state:'attached'}) }
+// A tall crop in front owns the pixels it covers, so tap where this plot really shows. The free square must be 24px on a phone, 16px for a mouse.
+const plotSpot = (page, selector) => page.evaluate(selector => {
+  const pad = innerWidth < 1024 ? 12 : 8, land = document.querySelector(selector), r = land.getBoundingClientRect()
+  const mine = (x, y) => land.contains(document.elementFromPoint(x, y))
+  let best = null
+  for (let y = r.top + pad; y <= r.bottom - pad; y += 4) for (let x = r.left + pad; x <= r.right - pad; x += 4) {
+    if (![[0, 0], [-pad, -pad], [pad, -pad], [-pad, pad], [pad, pad]].every(([a, b]) => mine(x + a, y + b))) continue
+    const d = Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2)
+    if (!best || d < best.d) best = { x, y, d }
+  }
+  return best
+}, selector)
+const tapPlot = async (page, selector) => {
+  await page.locator(selector).scrollIntoViewIfNeeded()
+  const spot = await plotSpot(page, selector)
+  assert.ok(spot, `${selector}: no free spot to tap`)
+  await page.mouse.click(spot.x, spot.y)
+}
+const openPlot = async (page, slot) => { await tapPlot(page, `.farm-land[data-slot="${slot}"]`); await menu(page).waitFor(); await page.locator('.farm-menu--placed').waitFor({state:'attached'}) }
 const closeMenu = async page => { await tool(page, 'close').click(); await menu(page).waitFor({ state: 'detached' }) }
 async function assertWallet(page, label) {
   const snapshot = await page.locator('.farm-wallet').ariaSnapshot()
@@ -163,10 +181,10 @@ async function run(lang,width,theme) {
     assert.equal(await page.locator('.farm-eyebrow').count(),0,'the tagline is gone')
     // One field: beds touch their neighbours, and the backdrop is a drawing with a barn and a fence.
     assert.deepEqual(await page.evaluate(()=>{const r=n=>document.querySelector(`.farm-land[data-slot="${n}"]`).getBoundingClientRect();const a=r(0),b=r(1);return [Math.abs(b.left-a.left-a.width/2)<1&&Math.abs(b.top-a.top-a.height/2)<1,!!document.querySelector('.farm-backdrop .farm-fence-art')]}),[true,true],`${tag}: tiles sit edge to edge on the isometric grid and the backdrop is drawn`)
-    if(width===390) assert.ok((await page.locator('.farm-land[data-slot="0"]').boundingBox()).y<422,`${tag}: the field starts in the first half of a phone screen`)
+    if(width===390) assert.ok((await page.locator('.farm-land[data-slot="0"]').boundingBox()).y<=(lang==='zh'?360:384),`${tag}: the field starts in the upper half of a phone screen`)
     assert.equal(await page.locator('.farm-grid').evaluate(e=>getComputedStyle(e).getPropertyValue('--cols').trim()),width===390?'3':'4')
-    // 2:1 tiles without aspect-ratio (Safari 14).
-    assert.deepEqual(await page.locator('.farm-land').first().evaluate(el=>{el.style.aspectRatio='auto';const r=el.getBoundingClientRect();el.style.aspectRatio='';return Math.abs(r.width/2-r.height)<1&&r.height>40}),true,`${tag}: plot keeps its height without aspect-ratio`)
+    // Tiles keep their diamond (--tilt) without aspect-ratio (Safari 14).
+    assert.deepEqual(await page.locator('.farm-land').first().evaluate(el=>{el.style.aspectRatio='auto';const r=el.getBoundingClientRect();el.style.aspectRatio='';return Math.abs(r.width*getComputedStyle(el).getPropertyValue('--tilt')-r.height)<1&&r.height>=44}),true,`${tag}: plot keeps its height without aspect-ratio`)
     assert.deepEqual((await page.locator('.farm-land .farm-plot-tap').allInnerTexts()).filter(text=>text.trim()),[],`${tag}: plots show no text at rest`)
     assert.equal(await page.locator('.farm-land[data-slot="2"] .farm-plot-tap').getAttribute('aria-label'),[T.plot.replace('{n}','3'),T.crop.carrot,T.state.ripe].join(' · '))
     assert.equal(await page.locator('.farm-land[data-slot="5"] .farm-plot-tap').getAttribute('aria-label'),[T.plot.replace('{n}','6'),T.crop.soybean,T.stage.growing].join(' · '))
@@ -547,15 +565,15 @@ async function motionCase() {
     const wait=ms=>new Promise(r=>setTimeout(r,ms))
     try {
     await wait(1500)
-    await page.locator('.farm-land[data-slot="0"] .farm-plot-tap').click();await wait(1400)
+    await tapPlot(page,'.farm-land[data-slot="0"]');await wait(1400)
     await page.locator('.farm-menu [data-seed="wheat"]').click();await wait(2200)
-    await page.locator('.farm-land[data-slot="2"] .farm-plot-tap').click();await wait(1300)
+    await tapPlot(page,'.farm-land[data-slot="2"]');await wait(1300)
     await tool(page,'hand').click()
     await page.locator('.farm-flight').waitFor({state:'attached'})
     await wait(2600)
     assert.equal(await page.locator('.farm-flight').count(),0,'the flight removes itself')
     await page.locator('.farm-menu [data-seed="carrot"]').click();await wait(1800)
-    await page.locator('.farm-land[data-slot="5"] .farm-plot-tap').click();await wait(1200)
+    await tapPlot(page,'.farm-land[data-slot="5"]');await wait(1200)
     await tool(page,'shovel').click();await wait(1200)
     await tool(page,'shovel').click();await wait(2000)
     } finally { on=false;await loop.catch(()=>{}) }
@@ -569,7 +587,7 @@ async function motionCase() {
 // My Farm at each sky phase, both widths, light and dark: the pictures a person compares.
 async function phases() {
   for (const width of [390,1440]) for (const theme of ['light','dark']) {
-    const context=await browser.newContext({viewport:{width,height:width===390?844:1000},reducedMotion:'reduce'})
+    const context=await browser.newContext({viewport:{width,height:width===390?844:900},reducedMotion:'reduce'})
     try {
       await setup(context,'zh')
       const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)))
@@ -582,7 +600,7 @@ async function phases() {
         if (theme==='dark'&&phase==='dusk') continue
         await page.clock.setFixedTime(new Date(at))
         await page.locator(`.farm-scene--${phase}`).waitFor()
-        assert.equal(await page.locator('.farm-backdrop linearGradient').getAttribute('id'),`farm-sky-${phase}`,'the backdrop is drawn for this phase')
+        assert.equal(await page.locator('.farm-backdrop linearGradient').first().getAttribute('id'),`farm-sky-${phase}`,'the backdrop is drawn for this phase')
         await page.waitForTimeout(250)
         await page.screenshot({path:path.join(out,`phase-${width}-${theme}-${phase}.png`)})
       }
@@ -590,6 +608,79 @@ async function phases() {
     } finally { await context.close() }
   }
   console.log('PASS phases')
+}
+const farmMotion = page => page.evaluate(() => {
+  const inFarm = el => el?.closest?.('.farm-page, .farm-flight, .farm-menu-backdrop')
+  return { running: document.getAnimations().filter(a => a.playState === 'running' && inFarm(a.effect?.target)).map(a => a.animationName || a.transitionProperty),
+    smil: [...document.querySelectorAll('animate, animateTransform, animateMotion, set')].filter(inFarm).length }
+})
+// Reduced motion: nothing in the farm runs, on every tab, in the menu, after a harvest, and also when the setting changes while the page is open.
+async function stillCase() {
+  const names=[...(await fs.readFile(fileURLToPath(new URL('../src/pages/Farm.css', import.meta.url)),'utf8')).matchAll(/@keyframes ([\w-]+)/g)].map(m=>m[1])
+  assert.deepEqual(names.filter((n,i)=>names.indexOf(n)!==i),[],'a keyframes name is used once (a second one silently replaces the first)')
+  const rows=[]
+  // Software raster: on the GPU path a page with a frozen DOM and no script still differs by a few pixels between two captures.
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH,args:['--disable-gpu']})
+  try { for (const width of [390,1440]) for (const [phase,at] of [['day','2026-12-20T18:00:00Z'],['dusk','2026-12-20T23:30:00Z'],['night','2026-12-21T03:00:00Z']]) {
+    const context=await browser.newContext({viewport:{width,height:width===390?844:900}})
+    try {
+      const mock=await setup(context,'zh');mock.unlockAll();mock.setPlot(1,plot(1,'wheat','growing'))
+      const page=await context.newPage();await quietInit(page,'zh')
+      await page.clock.setFixedTime(new Date(at))
+      await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
+      await page.locator(`.farm-scene--${phase}`).waitFor()
+      await page.mouse.move(1,1)
+      const moving=await farmMotion(page)
+      assert.ok(moving.running.includes('farm-spin')&&moving.running.includes('farm-drift')&&moving.running.includes(phase==='night'?'farm-twinkle':'farm-birds'),`${phase}: the scene moves when motion is allowed: ${[...new Set(moving.running)]}`)
+      await page.emulateMedia({reducedMotion:'reduce'}); await page.waitForTimeout(300)
+      assert.deepEqual(await farmMotion(page),{running:[],smil:0},`${width} ${phase}: still after the setting changes`)
+      await page.reload({waitUntil:'networkidle'}); await page.locator(`.farm-scene--${phase}`).waitFor(); await page.mouse.move(1,1); await page.waitForTimeout(800)
+      assert.deepEqual(await farmMotion(page),{running:[],smil:0},`${width} ${phase}: still on load`)
+      const box=await page.locator('.farm-scene').boundingBox(), clip={x:Math.ceil(box.x),y:Math.ceil(box.y),width:Math.floor(box.width),height:Math.floor(box.height)}
+      const a=await page.screenshot({clip}); await page.waitForTimeout(1500); const b=await page.screenshot({clip})
+      if (!a.equals(b)) { await fs.writeFile(path.join(out,'differs-a.png'),a); await fs.writeFile(path.join(out,'differs-b.png'),b) }
+      assert.ok(a.equals(b),`${width} ${phase}: two pictures 1.5 s apart are identical`)
+      if (phase!=='dusk') { await fs.writeFile(path.join(out,`still-${width}-${phase}-a.png`),a); await fs.writeFile(path.join(out,`still-${width}-${phase}-b.png`),b) }
+      if (phase==='day') {
+        await openPlot(page,2); assert.deepEqual((await farmMotion(page)).running,[],'menu opens without motion')
+        await tool(page,'hand').click(); await page.locator('.farm-land--fx-harvest').waitFor()
+        assert.deepEqual((await farmMotion(page)).running,[],'harvest feedback stands still')
+        assert.equal(await page.locator('.farm-flight').count(),0,'no fruit flies')
+        await closeMenu(page)
+        for (const tab of ['friends','warehouse','shop','prices','log','my']) { await page.locator(`[data-farm-tab="${tab}"]`).click(); await page.waitForTimeout(250); assert.deepEqual((await farmMotion(page)).running,[],`${tab}: still`) }
+      }
+      await page.emulateMedia({reducedMotion:'no-preference'}); await page.waitForTimeout(100)
+      assert.ok((await farmMotion(page)).running.length>0,'motion comes back with the setting')
+      rows.push({width,phase,movingBefore:moving.running.length,runningReduced:0,smil:0,identicalAfterMs:1500})
+    } finally { await context.close() }
+  } } finally { await browser.close() }
+  await fs.writeFile(path.join(out,'motion-report.json'),JSON.stringify(rows,null,2)+'\n')
+  console.log('PASS still',rows.length)
+}
+// The whole field on one screen without scrolling, with 7 and with 12 plots, and every plot can be tapped.
+async function fitCase() {
+  const rows=[]
+  for (const lang of ['zh','en']) for (const [width,height] of [[390,844],[1280,720],[1440,900],[1920,1080]]) for (const plots of [6,12]) {
+    const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'})
+    try {
+      const mock=await setup(context,lang)
+      if (plots===12) ['carrot','wheat','sunflower','corn','durian','grape','mango','cotton','soybean','rapeseed','strawberry','watermelon'].forEach((crop,i)=>mock.setPlot(i,plot(i,crop,i%4===1?'growing':'ripe',{durian:crop==='durian'?{fruits_taken:2,next_fruit_at:iso(-3600000),cycle_ready:true}:undefined})))
+      const page=await context.newPage();await quietInit(page,lang)
+      await page.addInitScript(()=>localStorage.setItem('farm.stolenSeen.v1:hidden_owner','9'))
+      await page.clock.setFixedTime(new Date('2026-12-20T18:00:00Z'))
+      await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
+      await page.locator('.farm-land').first().waitFor()
+      const m=await page.evaluate(()=>{const b=s=>document.querySelector(s).getBoundingClientRect(),lands=[...document.querySelectorAll('.farm-land')].map(e=>e.getBoundingClientRect()),sc=b('.farm-scene');return {scrollY,firstRowY:Math.round(lands[0].top),fieldBottom:Math.round(Math.max(...lands.map(r=>r.top+r.height*1.27))),sceneTop:Math.round(sc.top),sceneHeight:Math.round(sc.height),sceneBottom:Math.round(sc.bottom),noteBottom:Math.round(b('.farm-scene-note').bottom),pageHeight:document.documentElement.scrollHeight,tile:lands[0].width.toFixed(0)+'x'+lands[0].height.toFixed(0),overflowX:document.documentElement.scrollWidth>innerWidth}})
+      const row={lang,viewport:`${width}x${height}`,plots,...m}; rows.push(row); console.log(JSON.stringify(row))
+      assert.ok(m.scrollY===0&&m.sceneBottom<=height,`${row.viewport}, ${plots} plots: the scene fits one screen (${m.sceneBottom})`)
+      assert.equal(m.overflowX,false)
+      if (width>=1024) assert.ok(m.pageHeight<=height,`${row.viewport}: the page does not scroll (${m.pageHeight})`)
+      for (const selector of await page.locator('.farm-land').evaluateAll(els=>els.map(e=>e.dataset.slot!=null?`.farm-land[data-slot="${e.dataset.slot}"]`:'.farm-land--locked'))) assert.ok(await plotSpot(page,selector),`${row.viewport}: ${selector} can be tapped`)
+      if (lang==='zh') await page.screenshot({path:path.join(out,`fit-${width}x${height}-${plots}.png`)})
+    } finally { await context.close() }
+  }
+  await fs.writeFile(path.join(out,'fit-report.json'),JSON.stringify(rows,null,2)+'\n')
+  console.log('PASS fit')
 }
 // Narrow phones, the coins-short path and the last-twelve-hours wilt.
 async function narrowCases() {
@@ -710,6 +801,6 @@ async function closedBetaGate() {
 }
 // FARM_ONLY=zh-390-dark runs one combination while iterating; the gate is the full matrix.
 const only=process.env.FARM_ONLY
-try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='phases')await phases(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await closedBetaGate()} }
+try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='phases')await phases(); if(!only||only==='fit')await fitCase(); if(!only||only==='still')await stillCase(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await closedBetaGate()} }
 finally { await browser.close();await server.stop();await fs.writeFile(path.join(out,'report.json'),JSON.stringify(reports,null,2)+'\n');await fs.writeFile(path.join(out,'layout-report.json'),JSON.stringify(layoutReports,null,2)+'\n');await fs.writeFile(path.join(out,'menu-report.json'),JSON.stringify(menuReports,null,2)+'\n');await fs.writeFile(path.join(out,'tutorial-report.json'),JSON.stringify(tutorialReports,null,2)+'\n') }
 console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; 1 motion-on case, 2 narrow-phone menu cases, skip/reload and uproot guide cases, 2 price retry/poll cases and 4 closed-beta gates passed; screenshots: ${path.relative(process.cwd(),out)}`)
