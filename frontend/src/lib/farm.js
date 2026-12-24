@@ -38,7 +38,7 @@ export function tutorialStep({ plots = [], warehouse }) {
 export const skyPhase = chicagoHour => chicagoHour >= 6 && chicagoHour < 17 ? 'day' : chicagoHour >= 17 && chicagoHour < 19 ? 'dusk' : 'night'
 export const chicagoSkyPhase = now => skyPhase(Number(chicagoClock.format(new Date(now))))
 
-// Mirrors farm_config.MAX_PLOTS; only decides whether a next plot to buy is drawn.
+// Mirrors farm_config.MAX_PLOTS: every plot not bought yet is drawn as locked ground.
 export const MAX_PLOTS = 12
 export const WILT_SECONDS = 12 * 3600
 
@@ -77,6 +77,14 @@ export function growthInfo(plot, now = Date.now()) {
 export function artStage(plot, now = Date.now()) {
   if (!plot?.crop) return plot?.state === 'withered_cleared' ? 'withered' : 'seed'
   return growthInfo(plot, now).stage
+}
+
+// The first share of the growth time shows seeds in the soil, the same for every crop.
+export const SOWN_SHARE = 0.1
+/** The stage a plot of land draws: `artStage`, with the start of the sprout stage shown as `sown`. */
+export function fieldStage(plot, now = Date.now()) {
+  const stage = artStage(plot, now)
+  return stage === 'sprout' && growthInfo(plot, now).progress < SOWN_SHARE ? 'sown' : stage
 }
 
 export const isWilting = (plot, now = Date.now()) => {

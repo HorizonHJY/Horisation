@@ -4,7 +4,7 @@ import React from 'react'
 // 120x120 box; plants grow upward from (60,100). Shared parts below, one small
 // drawing function per crop. A crop with more stages adds cases to its function.
 const SOIL = '#826347', SOIL_LIGHT = '#ae8b63', WOOD = '#7a5a3a', DRY = '#a08a63'
-const C = {
+export const CROP_COLOURS = {
   carrot: ['#4f8a45', '#f08a3c'], wheat: ['#7c9a4a', '#d9b24c'], soybean: ['#4f8553', '#b9b467'],
   corn: ['#5a8f43', '#f2c94c'], rapeseed: ['#5f8f52', '#f0d23c'], sunflower: ['#4f7f42', '#f2b632'],
   cotton: ['#5f8250', '#f7f3ea'], strawberry: ['#4a8a54', '#d9454f'], watermelon: ['#4d8a52', '#2f7d46'],
@@ -29,6 +29,11 @@ const berry = (x, y, s, fill, key) => <g key={key} transform={`translate(${x} ${
 const bunch = (x, y, fill, key) => <g key={key} fill={fill}>{[[0, 0], [-5, 0], [5, 0], [-2.5, 5], [2.5, 5], [0, 10]].map(([a, b]) => <circle key={a + '' + b} cx={x + a} cy={y + b} r="3.6" />)}</g>
 const boll = (x, y, fill, key) => <g key={key}><path d={`M${x - 6} ${y + 4} L${x} ${y + 9} L${x + 6} ${y + 4}Z`} fill={WOOD} />{[[-3.5, 0], [3.5, 0], [0, -4], [0, 2]].map(([a, b]) => <circle key={a + '' + b} cx={x + a} cy={y + b} r="4.6" fill={fill} />)}</g>
 const spiky = (x, y, s, fill, key) => <g key={key} transform={`translate(${x} ${y}) scale(${s})`}><path d="M0 -13 L5 -8 12 -8 10 -1 15 5 8 9 7 16 0 13 -7 16 -8 9 -15 5 -10 -1 -12 -8 -5 -8Z" fill={fill} stroke="#6f7036" strokeWidth="1.5" /></g>
+// The shaded underside of a leaf mass (cx, cy, rx, ry) and the light along its top. Only a tree standing on a plot gets these (`rich`): at icon size they are noise.
+const P = ([cx, cy, rx, ry], deg, k = 1) => `${(cx + rx * k * Math.cos(deg * Math.PI / 180)).toFixed(1)} ${(cy + ry * k * Math.sin(deg * Math.PI / 180)).toFixed(1)}`
+const volume = (masses, key) => <g key={key}>{masses.map((m, i) => <React.Fragment key={i}>
+  <path d={`M${P(m, -25)} A${m[2]} ${m[3]} 0 0 1 ${P(m, 150)} Q${P(m, 62, .42)} ${P(m, -25)}Z`} fill="#1f4a35" opacity=".3" />
+  <path d={`M${P(m, 188, .8)} A${m[2] * .8} ${m[3] * .8} 0 0 1 ${P(m, 262, .8)}`} fill="none" stroke="#e9f7b8" strokeWidth="2.6" strokeLinecap="round" opacity=".5" /></React.Fragment>)}</g>
 const Fruit = ({ children }) => <g className="farm-crop-fruit">{children}</g>
 
 const DRAW = {
@@ -96,34 +101,42 @@ const DRAW = {
       {[[42, 46], [60, 42], [78, 46], [50, 64], [72, 64]].map(([x, y], i) => E(x, y, 9.5, 8, i % 2 ? 20 : -20, i > 2 ? '#64986a' : leaf, i))}
       {ripe && <Fruit>{bunch(44, 56, fruit, 1)}{bunch(64, 54, fruit, 2)}{bunch(82, 58, fruit, 3)}</Fruit>}</>
   },
-  mango(ripe, leaf, fruit) {
+  mango(ripe, leaf, fruit, mature, rich) {
     return <>{L('M60 100 Q57 84 60 68 M60 78 Q50 72 46 64', WOOD, 6, 't')}
       <g fill={leaf}><circle cx="60" cy="46" r="23" /><circle cx="40" cy="58" r="17" /><circle cx="80" cy="58" r="17" /></g>
       <g fill="#6fa862" opacity=".8"><ellipse cx="52" cy="38" rx="10" ry="4" transform="rotate(-25 52 38)" /><ellipse cx="74" cy="48" rx="10" ry="4" transform="rotate(25 74 48)" /><ellipse cx="38" cy="56" rx="9" ry="3.6" transform="rotate(-10 38 56)" /></g>
+      {rich && volume([[40, 58, 17, 17], [80, 58, 17, 17], [60, 46, 23, 23]], 'v')}
       {ripe && <Fruit>{[[44, 64, 15], [60, 56, -10], [76, 66, 15], [62, 72, 0]].map(([x, y, r], i) => <g key={i} transform={`rotate(${r} ${x} ${y})`}><ellipse cx={x} cy={y} rx="5.6" ry="7.6" fill={fruit} /><ellipse cx={x + 1.6} cy={y - 2} rx="2.6" ry="3.6" fill="#e2683c" opacity=".75" /></g>)}</Fruit>}</>
   },
-  durian(ripe, leaf, fruit, mature) {
+  durian(ripe, leaf, fruit, mature, rich) {
     const k = ripe || mature ? 1 : .8
     return <g transform={k === 1 ? undefined : `translate(${60 * (1 - k)} ${100 * (1 - k)}) scale(${k})`}>{L('M60 100 L60 50', WOOD, 7, 't')}
       <g fill={leaf}><ellipse cx="60" cy="70" rx="31" ry="14" /><ellipse cx="60" cy="52" rx="25" ry="13" /><ellipse cx="60" cy="35" rx="17" ry="12" /></g>
       <g fill="#558a5b" opacity=".7"><ellipse cx="50" cy="66" rx="12" ry="4" /><ellipse cx="68" cy="49" rx="10" ry="3.6" /><ellipse cx="57" cy="32" rx="7" ry="3" /></g>
+      {rich && volume([[60, 70, 31, 14], [60, 52, 25, 13], [60, 35, 17, 12]], 'v')}
       {ripe && <Fruit>{spiky(42, 78, .62, fruit, 1)}{spiky(62, 84, .7, fruit, 2)}{spiky(80, 76, .62, fruit, 3)}</Fruit>}</g>
   },
+}
+
+export const WILT = { transform: 'skewX(-9deg) scaleY(.92)', transformBox: 'fill-box', transformOrigin: '50% 100%', filter: 'saturate(.5) brightness(.95)' }
+
+/** One plant rooted at (60,100), in the colours given; `rich` adds the detail a large tree needs: the shop icon and the plants standing on a plot (FieldCrop) share this drawing. */
+export function drawPlant(crop, stage, leaf, fruit, mature = false, dry = DRY, rich = false) {
+  if (stage === 'withered') return <g>{L('M56 100 Q52 86 44 84 M60 100 Q62 84 72 80 M64 100 Q70 92 78 94', dry, 2.6, 'dry')}{E(44, 84, 6, 2.6, 20, dry, 'a')}{E(73, 80, 6, 2.6, -30, dry, 'b')}</g>
+  if (stage === 'sprout') return <Sprout kind={SPROUT[crop]} leaf={leaf} />
+  if (stage === 'growing' || stage === 'ripe') return (DRAW[crop] || DRAW.carrot)(stage === 'ripe', leaf, fruit, mature, rich)
+  return null
 }
 
 /** stage: seed | sprout | growing | ripe | withered. `ground={false}` leaves the
  *  soil to the plot tile. `wilt` droops a ripe crop that is close to withering.
  *  `mature` keeps a tree full-size between fruit cycles. */
 export default function CropArt({ crop, stage = 'ripe', size = 96, ground = true, wilt = false, mature = false }) {
-  const [leaf, fruit] = C[crop] || C.carrot
-  const draw = DRAW[crop] || DRAW.carrot
-  let plant = null
-  if (stage === 'withered') plant = <g>{L('M56 100 Q52 86 44 84 M60 100 Q62 84 72 80 M64 100 Q70 92 78 94', DRY, 2.6, 'dry')}{E(44, 84, 6, 2.6, 20, DRY, 'a')}{E(73, 80, 6, 2.6, -30, DRY, 'b')}</g>
-  else if (stage === 'sprout') plant = <Sprout kind={SPROUT[crop]} leaf={leaf} />
-  else if (stage === 'growing' || stage === 'ripe') plant = draw(stage === 'ripe', leaf, fruit, mature)
+  const [leaf, fruit] = CROP_COLOURS[crop] || CROP_COLOURS.carrot
+  const plant = drawPlant(crop, stage, leaf, fruit, mature)
   return <svg className="farm-crop" data-crop={crop || undefined} data-stage={stage} width={size} height={size} viewBox="0 0 120 120" aria-hidden="true" focusable="false">
     {ground && <><ellipse cx="60" cy="101" rx="46" ry="11" fill={SOIL} /><path d="M24 101 Q60 89 96 101" fill="none" stroke={SOIL_LIGHT} strokeWidth="2" /></>}
     {stage === 'seed' && ground && <ellipse cx="60" cy="95" rx="5" ry="3" fill="#d9b881" />}
-    {plant && <g className="farm-crop-plant" style={wilt ? { transform: 'skewX(-9deg) scaleY(.92)', transformBox: 'fill-box', transformOrigin: '50% 100%', filter: 'saturate(.5) brightness(.95)' } : undefined}>{plant}</g>}
+    {plant && <g className="farm-crop-plant" style={wilt ? WILT : undefined}>{plant}</g>}
   </svg>
 }

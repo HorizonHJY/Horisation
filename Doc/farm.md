@@ -393,6 +393,54 @@ no retention purge on `farm_coin_ledger`; cross-module use of private
 `farm_db._utcnow`.
 
 
+## Crops in the soil, one highlight, a living scene (2026-12-24, local / unreleased)
+
+Plan: [plan](plans/2026-12-24-farm-crops-in-soil.md). Frontend only; no API, table or string changed.
+
+### Crops grow out of the ground
+
+- The planted mound and its crop "sticker" are gone. A plot's soil top is always the same ridged ground;
+  what stands on it comes from `lib/cropField.js`: `cropField(crop, stage)` returns where each plant
+  stands (on a ridge crest, inside the diamond, sorted back to front), its size, and whether it is a
+  trellis (`along`) or a tree. Numbers only, unit-tested (`cropField.test.js`).
+- `components/farm/FieldCrop.jsx` draws one upright sprite per plant with the shared `drawPlant`
+  (exported from `CropArt.jsx`, the same drawing the shop icon uses). Each sprite is drawn twice, a
+  shaded copy a little to the right under the lit one, so a plant has a dark side. Trees get extra
+  crown shading (`rich`), in the field only.
+- `LandPlot.jsx` `Soil` draws a soft shadow and a tight contact shadow for each plant on the soil
+  itself, on the side away from the sun; `Hills` draws a small crescent of soil over each stem base
+  (plus two roots for a tree). Order in a plot: soil and shadows, plants, soil collars, glints, ring.
+- **First stage is the same for every crop.** `lib/farm.js` `fieldStage(plot, now)` adds `sown` for
+  the first `SOWN_SHARE` (10%) of the growth time: six dark seeds in a patch of turned soil. After
+  that every crop shows the same six seedlings until `growing`. `artStage` is unchanged (cards and
+  the friend view still use it); `GROWTH_STAGES` and the server are untouched.
+- A grown field nearly fills its tile and leans over the tile behind. **The tile's diamond is the
+  only tap target** (`.farm-hit`); crops take no pointer events, so the plot behind a tall crop is
+  still its whole tile.
+
+### One highlight
+
+`components/farm/PlotRing.jsx` (`.farm-ring`) is the only plot highlight: a cream band with a dark
+line inside it, cut with `clip-path` on the tile's own box. Hover, keyboard focus, the guide's target
+and the open plot use it in the page; `PlotMenu` draws the same component at the tile's measured box
+and re-measures on resize, scroll and when the tile or the scene changes size. The old SVG ring and
+`.farm-menu-spot` are removed. `farm-ui-check.mjs` asserts the two boxes agree within half a pixel.
+
+### Scene
+
+- Phone tiles: `--tilt` .6 (was .78), with `--lean` carrying the same slope as an angle for trellises.
+  At 390px a tile is 103×62 px.
+- Every plot not bought yet is drawn as wild ground (`MAX_PLOTS - owned`), not just the next one.
+- Scarecrow, hay bales, well and watering can are removed from `FarmScene.jsx`; the drawing is kept in
+  `_archive/frontend-components/FarmSceneProps.jsx`.
+- Animals are CSS keyframes only: a hen and a sheep walk a short path and turn (`farm-walk`), with
+  legs (`farm-gait`), a pecking hen, a grazing sheep, chicks, and a frog that hops by the pond with
+  ripples. `Lawn` decides from the visible width and depth which animals fit; on a phone a hen and a
+  sheep stand in the bottom corners. Clouds now cross the whole sky (`farm-drift`, two to three minutes a pass).
+- Everything stops under `prefers-reduced-motion: reduce`, when the tab is hidden and when the scene
+  is scrolled out of view, by the rules that were already there.
+- Not in this round: weather.
+
 ## Harvest all, unlock guide and price history (2026-12-24, local / unreleased)
 
 Plan and full contract: [plan](plans/2026-12-24-farm-harvest-all-prices.md).
@@ -476,8 +524,8 @@ Plots are drawn as ground (`LandPlot.jsx`), three columns on a phone and six
 from 1024px. No white card and no text at rest: number, crop and stage are in
 the button's `aria-label`. Hover or keyboard focus on a pointer device shows a
 tip with crop, stage, time to the next stage and time to ripe; a ripe plot
-shows its yield and the time left before it withers. Only the next plot to buy
-is drawn, as one grassy patch (`WastePlot`); tapping it opens Shop on the plot
+shows its yield and the time left before it withers. Every plot not bought yet
+is drawn as a grassy patch (`WastePlot`; since 2026-12-24, before that only the next one); tapping it opens Shop on the plot
 item, and nothing is drawn once all `MAX_PLOTS` are owned. `CropArt.jsx` redraws all 12 crops per stage as SVG with shared
 parts, no bitmaps and no dependency. `/dev/farm-preview` (development builds
 only) shows every crop and stage at 96px and 40px.

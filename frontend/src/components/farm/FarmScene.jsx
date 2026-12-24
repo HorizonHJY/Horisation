@@ -8,11 +8,11 @@ import { chicagoSkyPhase } from '../../lib/farm'
 // (`light`) and falls into shade, with its shadow, on the right (`shade`).
 export const SCENE_PALETTES = {
   day: { light: '#fff6c8', shade: '#1f4a35', skyTop: '#7cc3ee', skyMid: '#b5e0f5', skyLow: '#f3f6e4', orb: '#ffd257', glow: '#fff3b8', cloud: '#ffffff', cloudShade: '#cfe3f1', far: '#bfe0ba', farLow: '#a5d29c', mid: '#98cf83', midLow: '#79b768', near: '#74b562', tree: '#57a45c', treeShade: '#3b7f49', treeLight: '#86c674', trunk: '#7a5636',
-    barn: '#cf5a45', barnShade: '#9f3e31', roof: '#7a4133', roofLight: '#9a5745', trim: '#f8eed8', window: '#5a3327', wood: '#c99c68', woodShade: '#8f653b', ground: '#97c96f', groundLow: '#79b058', tuft: '#5b9c48', flower: '#f7a8c6', flowerEye: '#fff1a8', hay: '#efcb72', hayShade: '#c4963a', arch: '#b9c9d4', archLight: '#ffffff', path: '#d8b684', pathShade: '#b98f5e', water: '#6db7d6', waterLight: '#c5ebf5', stone: '#b4b4aa', stoneShade: '#82837d', stoneLight: '#d8d8cd', pumpkin: '#f29a3e', pumpkinShade: '#c0651d', can: '#76a9bf', canShade: '#4f8198', wool: '#fffaf0', woolShade: '#d9d3cb' },
+    barn: '#cf5a45', barnShade: '#9f3e31', roof: '#7a4133', roofLight: '#9a5745', trim: '#f8eed8', window: '#5a3327', wood: '#c99c68', woodShade: '#8f653b', ground: '#97c96f', groundLow: '#79b058', tuft: '#5b9c48', flower: '#f7a8c6', flowerEye: '#fff1a8', hay: '#efcb72', hayShade: '#c4963a', arch: '#b9c9d4', archLight: '#ffffff', path: '#d8b684', pathShade: '#b98f5e', water: '#6db7d6', waterLight: '#c5ebf5', stone: '#b4b4aa', stoneShade: '#82837d', stoneLight: '#d8d8cd', pumpkin: '#f29a3e', pumpkinShade: '#c0651d', wool: '#fffaf0', woolShade: '#d9d3cb' },
   dusk: { light: '#ffcf94', shade: '#2c2848', skyTop: '#57589c', skyMid: '#c581a0', skyLow: '#fbbf84', orb: '#ff9a55', glow: '#ffcf9c', cloud: '#fbcdb0', cloudShade: '#c48ba2', far: '#a28fb0', farLow: '#8a86a0', mid: '#879b72', midLow: '#687f5f', near: '#628759', tree: '#4f7a5c', treeShade: '#375949', treeLight: '#8c9f63', trunk: '#5e4532',
-    barn: '#b04e42', barnShade: '#7c3233', roof: '#5b343c', roofLight: '#8a5049', trim: '#f0d9bf', window: '#ffd27a', wood: '#b08a5c', woodShade: '#765439', ground: '#8dab62', groundLow: '#6b8f50', tuft: '#527a43', flower: '#ee9fae', flowerEye: '#ffdf9c', hay: '#deb163', hayShade: '#a97b38', arch: '#d3a8a0', archLight: '#ffe3c8', path: '#c39a6e', pathShade: '#98714e', water: '#8f86ae', waterLight: '#ffc99e', stone: '#a59a94', stoneShade: '#756c70', stoneLight: '#d3bfae', pumpkin: '#dd8744', pumpkinShade: '#a3532c', can: '#8295ab', canShade: '#57677f', wool: '#f3dccb', woolShade: '#bfa0a0' },
+    barn: '#b04e42', barnShade: '#7c3233', roof: '#5b343c', roofLight: '#8a5049', trim: '#f0d9bf', window: '#ffd27a', wood: '#b08a5c', woodShade: '#765439', ground: '#8dab62', groundLow: '#6b8f50', tuft: '#527a43', flower: '#ee9fae', flowerEye: '#ffdf9c', hay: '#deb163', hayShade: '#a97b38', arch: '#d3a8a0', archLight: '#ffe3c8', path: '#c39a6e', pathShade: '#98714e', water: '#8f86ae', waterLight: '#ffc99e', stone: '#a59a94', stoneShade: '#756c70', stoneLight: '#d3bfae', pumpkin: '#dd8744', pumpkinShade: '#a3532c', wool: '#f3dccb', woolShade: '#bfa0a0' },
   night: { light: '#a9c0ef', shade: '#050b1c', skyTop: '#101735', skyMid: '#22305c', skyLow: '#41548a', orb: '#f5f2dc', glow: '#9fb0d8', cloud: '#4c5d8f', cloudShade: '#35446f', far: '#31456a', farLow: '#283a59', mid: '#2d5052', midLow: '#244442', near: '#27503f', tree: '#28504a', treeShade: '#193535', treeLight: '#3f6d66', trunk: '#3a3030',
-    barn: '#6a3a40', barnShade: '#44262e', roof: '#33222d', roofLight: '#4f3743', trim: '#98938f', window: '#ffd97a', wood: '#776650', woodShade: '#4a3f33', ground: '#41704f', groundLow: '#2d5440', tuft: '#295040', flower: '#8791b8', flowerEye: '#b9b38a', hay: '#988d5a', hayShade: '#6a613f', arch: '#61739a', archLight: '#b4c4ea', path: '#6b6656', pathShade: '#4c4a41', water: '#2f4b7a', waterLight: '#b7c8ee', stone: '#6a7182', stoneShade: '#474e60', stoneLight: '#8d97ad', pumpkin: '#96653f', pumpkinShade: '#643f30', can: '#4d6b8c', canShade: '#334a68', wool: '#a9b0c8', woolShade: '#727b98' },
+    barn: '#6a3a40', barnShade: '#44262e', roof: '#33222d', roofLight: '#4f3743', trim: '#98938f', window: '#ffd97a', wood: '#776650', woodShade: '#4a3f33', ground: '#41704f', groundLow: '#2d5440', tuft: '#295040', flower: '#8791b8', flowerEye: '#b9b38a', hay: '#988d5a', hayShade: '#6a613f', arch: '#61739a', archLight: '#b4c4ea', path: '#6b6656', pathShade: '#4c4a41', water: '#2f4b7a', waterLight: '#b7c8ee', stone: '#6a7182', stoneShade: '#474e60', stoneLight: '#8d97ad', pumpkin: '#96653f', pumpkinShade: '#643f30', wool: '#a9b0c8', woolShade: '#727b98' },
 }
 
 // The landscape is drawn from -800 to 2000 and centred on 600. CSS scales it by height, so a wide, short window sees more of it instead of a cropped sky.
@@ -45,9 +45,10 @@ const Bush = ({ x, y, k, c, bloom }) => <g transform={`translate(${x} ${y}) scal
   <ellipse cx="5" cy="3" rx="21" ry="4" fill={c.shade} opacity=".22" /><path d="M-19 2 a8 8 0 0 1 5 -12 a11 11 0 0 1 20 -2 a9 9 0 0 1 12 14Z" fill={c.treeShade} /><path d="M-19 2 a8 8 0 0 1 5 -12 a11 11 0 0 1 17 -4 a9 9 0 0 1 4 13 a14 14 0 0 1 -14 3Z" fill={c.tree} /><path d="M-13 -7 a8 8 0 0 1 12 -6 a8 8 0 0 1 -12 6Z" fill={c.treeLight} />
   {bloom && [[-10, -5], [0, -9], [8, -4], [-2, -1]].map(([a, b]) => <g key={a}><circle cx={a} cy={b} r="2.6" fill={c.flower} /><circle cx={a} cy={b} r="1" fill={c.flowerEye} /></g>)}
 </g>
-const Cloud = ({ x, y, k, n, c }) => <g className="farm-cloud" style={{ '--n': n }}><g transform={`translate(${x} ${y}) scale(${k})`}>
+// Clouds cross the whole drawing (-800 to 2000) and come round again. Each starts where it is drawn, so a still scene keeps the composition; small, far clouds are slower.
+const Cloud = ({ x, y, k, c }) => { const t = Math.round(100 / k) + 40; return <g className="farm-cloud" style={{ '--from': -860 - x, '--to': 2060 - x, '--t': `${t}s`, '--d': `${(-(x + 860) / 2920 * t).toFixed(1)}s` }}><g transform={`translate(${x} ${y}) scale(${k})`}>
   <path d="M-44 10 a11 11 0 0 1 4 -20 a17 17 0 0 1 29 -9 a21 21 0 0 1 36 7 a12 12 0 0 1 14 22Z" fill={c.cloudShade} /><path d="M-44 5 a11 11 0 0 1 4 -15 a17 17 0 0 1 29 -9 a21 21 0 0 1 35 6 a11 11 0 0 1 9 15 q-9 5 -20 0 q-10 6 -22 1 q-12 6 -22 1 q-7 4 -13 1Z" fill={c.cloud} />
-</g></g>
+</g></g> }
 
 const Backdrop = memo(function Backdrop({ phase }) {
   const c = SCENE_PALETTES[phase]
@@ -115,25 +116,53 @@ const BigTree = ({ x, y, k = 1, c, apples }) => <g transform={`translate(${x} ${
   {apples && [[-42, -62], [-8, -88], [20, -58], [44, -92], [-30, -96], [2, -118]].map(([x, y]) => <g key={x}><circle cx={x} cy={y} r="6.4" fill={c.barnShade} /><circle cx={x - .8} cy={y - .8} r="5.4" fill={c.barn} /><circle cx={x - 2.4} cy={y - 2.6} r="1.6" fill={c.light} opacity=".8" /></g>)}
   <Bush x={46} y={8} k={1.15} c={c} bloom />{apples && <><circle cx="-26" cy="8" r="5.4" fill={c.barnShade} /><circle cx="-26.8" cy="7.2" r="4.4" fill={c.barn} /></>}
 </g>
-const Hen = ({ x, y, k = 1, flip, c }) => <g transform={`translate(${x} ${y}) scale(${flip ? -k : k} ${k})`}>
-  <ellipse cx={flip ? -6 : 6} cy="20" rx="24" ry="5" fill={c.shade} opacity=".25" /><path d="M-4 12 v8 l-4 2 M-4 20 l4 2 M6 12 v8 l-4 2 M6 20 l4 2" stroke={c.pumpkinShade} strokeWidth="2" fill="none" strokeLinecap="round" />
-  <path d="M-24 -14 Q-20 2 -8 -2 L10 -8 Q8 -26 18 -27 Q28 -27 27 -14 Q28 12 4 15 Q-22 16 -24 -14Z" fill={c.wool} /><path d="M-23 -6 Q-18 12 4 12 Q22 10 26 -4 Q26 13 4 15 Q-20 15 -23 -6Z" fill={c.woolShade} /><path d="M-10 0 Q0 -6 10 0 Q6 9 -4 8 Q-10 6 -10 0Z" fill={c.woolShade} /><path d="M-8 1 Q0 -4 8 1" fill="none" stroke={c.wool} strokeWidth="1.6" />
-  <path d="M12 -26 q-1 -7 4 -5 q2 -5 5 0 q5 -2 4 5Z" fill={c.barn} /><path d="M26 -20 L34 -17 L26 -14Z" fill={c.pumpkin} /><path d="M25 -14 q4 4 0 7 q-3 -3 0 -7Z" fill={c.barn} /><circle cx="21" cy="-20" r="1.9" fill={c.roof} />
-</g>
-const Sheep = ({ x, y, k = 1, flip, c }) => <g transform={`translate(${x} ${y}) scale(${flip ? -k : k} ${k})`}>
-  <ellipse cx={flip ? -8 : 8} cy="26" rx="40" ry="7" fill={c.shade} opacity=".25" /><path d="M-18 10 V25 M-7 12 V27 M10 12 V27 M20 10 V25" stroke={c.roof} strokeWidth="5" strokeLinecap="round" />
-  <path d="M-32 2 a11 11 0 0 1 2 -19 a13 13 0 0 1 20 -10 a14 14 0 0 1 22 0 a13 13 0 0 1 17 13 a11 11 0 0 1 -1 19 a12 12 0 0 1 -18 9 a13 13 0 0 1 -20 1 a12 12 0 0 1 -22 -13Z" fill={c.woolShade} /><path d="M-32 0 a11 11 0 0 1 2 -17 a13 13 0 0 1 20 -10 a14 14 0 0 1 22 0 a13 13 0 0 1 15 12 a10 10 0 0 1 -5 15 a12 12 0 0 1 -17 6 a13 13 0 0 1 -19 1 a11 11 0 0 1 -18 -7Z" fill={c.wool} />
-  <path d="M-20 -12 q4 -6 9 -2 M-2 -18 q5 -5 9 0 M-14 0 q5 -5 9 0 M6 -4 q5 -5 9 0" fill="none" stroke={c.woolShade} strokeWidth="2" strokeLinecap="round" />
-  <ellipse cx="24" cy="-19" rx="7" ry="3.4" fill={c.roof} transform="rotate(20 24 -19)" /><path d="M26 -24 Q38 -30 44 -18 Q48 -6 40 -2 Q30 0 27 -8Z" fill={c.roof} /><path d="M29 -22 Q36 -26 40 -20" fill="none" stroke={c.roofLight} strokeWidth="2.4" strokeLinecap="round" /><circle cx="38" cy="-15" r="2" fill={c.wool} /><circle cx="38.6" cy="-15" r="1" fill={c.shade} /><path d="M23 -22 a7 7 0 0 1 13 -5 a6 6 0 0 1 -5 7Z" fill={c.wool} />
+// Animals are drawn facing right with their feet at the origin's ground line, in loose parts (legs, head) so CSS can move them. `walk` swings the legs; still animals keep them planted.
+const Hen = ({ c, walk, peck }) => <>
+  <ellipse cx="6" cy="20" rx="24" ry="5" fill={c.shade} opacity=".25" />
+  <g className={walk ? 'farm-gait' : peck ? 'farm-peck' : undefined} style={{ transformOrigin: '4px 21px' }}>
+    <g stroke={c.pumpkinShade} strokeWidth="2" fill="none" strokeLinecap="round"><path className={walk ? 'farm-leg' : undefined} style={{ transformOrigin: '-4px 12px', '--n': 0 }} d="M-4 12 v8 l-4 2 M-4 20 l4 2" /><path className={walk ? 'farm-leg' : undefined} style={{ transformOrigin: '6px 12px', '--n': 1 }} d="M6 12 v8 l-4 2 M6 20 l4 2" /></g>
+    <path d="M-24 -14 Q-20 2 -8 -2 L10 -8 Q8 -26 18 -27 Q28 -27 27 -14 Q28 12 4 15 Q-22 16 -24 -14Z" fill={c.wool} /><path d="M-23 -6 Q-18 12 4 12 Q22 10 26 -4 Q26 13 4 15 Q-20 15 -23 -6Z" fill={c.woolShade} /><path d="M-10 0 Q0 -6 10 0 Q6 9 -4 8 Q-10 6 -10 0Z" fill={c.woolShade} /><path d="M-8 1 Q0 -4 8 1" fill="none" stroke={c.wool} strokeWidth="1.6" />
+    <path d="M12 -26 q-1 -7 4 -5 q2 -5 5 0 q5 -2 4 5Z" fill={c.barn} /><path d="M26 -20 L34 -17 L26 -14Z" fill={c.pumpkin} /><path d="M25 -14 q4 4 0 7 q-3 -3 0 -7Z" fill={c.barn} /><circle cx="21" cy="-20" r="1.9" fill={c.roof} />
+  </g>
+</>
+const Chick = ({ c }) => <><ellipse cx="3" cy="6" rx="8" ry="2.4" fill={c.shade} opacity=".25" /><g className="farm-gait"><ellipse rx="7" ry="6" fill={c.hay} /><circle cx="5" cy="-6" r="4.4" fill={c.hay} /><path d="M9 -6 l4 1.4 l-4 1.6Z" fill={c.pumpkin} /><circle cx="6.4" cy="-7" r=".9" fill={c.roof} /><path d="M-4 0 q4 4 7 0" fill="none" stroke={c.hayShade} strokeWidth="1.4" /></g></>
+const Sheep = ({ c, walk }) => <>
+  <ellipse cx="8" cy="26" rx="40" ry="7" fill={c.shade} opacity=".25" />
+  <g className={walk ? 'farm-gait' : undefined}>
+    <g stroke={c.roof} strokeWidth="5" strokeLinecap="round">{[[-18, 10, 25], [-7, 12, 27], [10, 12, 27], [20, 10, 25]].map(([x, top, bottom], n) => <path key={x} className={walk ? 'farm-leg' : undefined} style={{ transformOrigin: `${x}px ${top}px`, '--n': n }} d={`M${x} ${top} V${bottom}`} />)}</g>
+    <path d="M-32 2 a11 11 0 0 1 2 -19 a13 13 0 0 1 20 -10 a14 14 0 0 1 22 0 a13 13 0 0 1 17 13 a11 11 0 0 1 -1 19 a12 12 0 0 1 -18 9 a13 13 0 0 1 -20 1 a12 12 0 0 1 -22 -13Z" fill={c.woolShade} /><path d="M-32 0 a11 11 0 0 1 2 -17 a13 13 0 0 1 20 -10 a14 14 0 0 1 22 0 a13 13 0 0 1 15 12 a10 10 0 0 1 -5 15 a12 12 0 0 1 -17 6 a13 13 0 0 1 -19 1 a11 11 0 0 1 -18 -7Z" fill={c.wool} />
+    <path d="M-20 -12 q4 -6 9 -2 M-2 -18 q5 -5 9 0 M-14 0 q5 -5 9 0 M6 -4 q5 -5 9 0" fill="none" stroke={c.woolShade} strokeWidth="2" strokeLinecap="round" />
+    <g className={walk ? undefined : 'farm-graze'} style={{ transformOrigin: '24px -12px' }}><ellipse cx="24" cy="-19" rx="7" ry="3.4" fill={c.roof} transform="rotate(20 24 -19)" /><path d="M26 -24 Q38 -30 44 -18 Q48 -6 40 -2 Q30 0 27 -8Z" fill={c.roof} /><path d="M29 -22 Q36 -26 40 -20" fill="none" stroke={c.roofLight} strokeWidth="2.4" strokeLinecap="round" /><circle cx="38" cy="-15" r="2" fill={c.wool} /><circle cx="38.6" cy="-15" r="1" fill={c.shade} /><path d="M23 -22 a7 7 0 0 1 13 -5 a6 6 0 0 1 -5 7Z" fill={c.wool} /></g>
+  </g>
+</>
+const Frog = ({ c }) => <>
+  <ellipse cx="1" cy="1" rx="13" ry="3.2" fill={c.shade} opacity=".28" />
+  <g className="farm-frog-jump">
+    <ellipse cx="-5" cy="-4" rx="7.5" ry="4.6" fill={c.treeShade} transform="rotate(-22 -5 -4)" /><path d="M-10 0 h9" stroke={c.treeShade} strokeWidth="2.6" strokeLinecap="round" />
+    <path d="M-10 -3 Q-9 -13 2 -13.500 Q11 -13 12.500 -6 Q12 -1 4 0 H-6 Q-10 0 -10 -3Z" fill={c.tree} /><path d="M-3 0 Q4 -5.500 12.400 -5.500 Q12 -1 4 0Z" fill={c.flowerEye} opacity=".85" />
+    <path d="M-7 -8 Q-3 -12 3 -12" fill="none" stroke={c.treeLight} strokeWidth="2" strokeLinecap="round" /><path d="M8 -7 q3 .6 4.200 -1" fill="none" stroke={c.treeShade} strokeWidth="1" strokeLinecap="round" />
+    <circle cx="6.500" cy="-13.500" r="3.800" fill={c.tree} /><circle cx="7.200" cy="-14" r="2.500" fill={c.trim} /><circle cx="7.900" cy="-14" r="1.200" fill={c.roof} />
+    <path d="M6 -3 L8 0 h4" fill="none" stroke={c.treeShade} strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" />
+  </g>
+</>
+// Places an animal. `walk` (drawing units) sends it that far to the right and back; `flip` turns a still one to face left.
+const Animal = ({ x, y, k = 1, flip, walk, t, d = 0, hop, children }) => <g transform={`translate(${x} ${y}) scale(${flip ? -k : k} ${k})`}>
+  {walk ? <g className="farm-walk" style={{ '--walk': walk / k, '--t': `${t}s`, '--d': `${d}s` }}>{children}</g> : hop ? <g className="farm-frog" style={{ '--hop': hop / k }}>{children}</g> : children}
 </g>
 
 // The meadow around the field: patches of light, loose grass and flowers, the end
 // of the track, a pond on the left and an apple tree on the right. `edge` is how
 // far the frame reaches from the middle, in drawing units: an animal or a tree the
 // frame would cut in half is left out, and the apple tree moves in to stay whole.
-const Lawn = memo(function Lawn({ phase, edge }) {
+// `depth` is how far down the frame reaches. A hen and a sheep walk to and fro
+// where the frame leaves them room: beside the field on a wide screen, in the two
+// corners in front of it on a narrow one (drawn larger there, being nearer). A
+// frog hops along the pond's bank.
+const Lawn = memo(function Lawn({ phase, edge, depth }) {
   const c = SCENE_PALETTES[phase]
   const whole = (x, r) => Math.abs(x - 600) + r <= edge
+  const room = (x1, x2, r, y) => whole(x1, r) && whole(x2, r) && y <= depth
+  const wide = room(24, 150, 36, 230), near = !wide && room(150, 300, 62, 690)
   const id = `farm-lawn-${phase}`
   return <svg className="farm-lawn" viewBox="0 0 1200 640" focusable="false">
     <defs><radialGradient id={id}><stop offset="0" stopColor={c.light} stopOpacity={phase === 'night' ? .14 : .42} /><stop offset="1" stopColor={c.light} stopOpacity="0" /></radialGradient><radialGradient id={`${id}-dark`}><stop offset="0" stopColor={c.shade} stopOpacity=".22" /><stop offset="1" stopColor={c.shade} stopOpacity="0" /></radialGradient></defs>
@@ -151,46 +180,21 @@ const Lawn = memo(function Lawn({ phase, edge }) {
       {[[-34, 28, 9], [-14, 31, 7], [8, 30, 10], [48, 25, 8]].map(([x, y, r]) => <g key={x}><ellipse cx={x} cy={y} rx={r} ry={r * .6} fill={c.stoneShade} /><ellipse cx={x - 1} cy={y - 1.4} rx={r * .82} ry={r * .42} fill={c.stone} /><ellipse cx={x - 2} cy={y - 2.4} rx={r * .4} ry={r * .16} fill={c.stoneLight} /></g>)}
     </g>
     <BigTree x={Math.min(985, 500 + edge)} y={96} c={c} apples />{[[-215, 92, .95], [1420, 120, 1.05]].filter(([x,, k]) => whole(x, 112 * k)).map(([x, y, k]) => <BigTree key={x} x={x} y={y} k={k} c={c} />)}
-    {[[66, 194, 1], [138, 216, .8, true]].filter(([x,, k]) => whole(x, 36 * k)).map(([x, y, k, flip]) => <Hen key={x} x={x} y={y} k={k} flip={flip} c={c} />)}{[[94, 224], [112, 240], [34, 220]].filter(([x]) => whole(x, 14)).map(([x, y]) => <g key={x} transform={`translate(${x} ${y})`}><ellipse cx="3" cy="6" rx="8" ry="2.4" fill={c.shade} opacity=".25" /><ellipse rx="7" ry="6" fill={c.hay} /><circle cx="5" cy="-6" r="4.4" fill={c.hay} /><path d="M9 -6 l4 1.4 l-4 1.6Z" fill={c.pumpkin} /><circle cx="6.4" cy="-7" r=".9" fill={c.roof} /><path d="M-4 0 q4 4 7 0" fill="none" stroke={c.hayShade} strokeWidth="1.4" /></g>)}
-    {[[1096, 204, 1], [1206, 226, .85, true], [-165, 214, 1], [1396, 232, .95, true]].filter(([x,, k]) => whole(x, 50 * k)).map(([x, y, k, flip]) => <Sheep key={x} x={x} y={y} k={k} flip={flip} c={c} />)}
+    {/* Wide screen: hens and chicks left of the field, sheep right of it. */}
+    {wide ? <><Animal x={24} y={196} walk={84} t={20}><Hen c={c} walk /></Animal>{[[92, 224, 30, 11, -3], [34, 222, 26, 9, -6], [112, 242, 22, 8, 0]].map(([x, y, walk, t, d]) => <Animal key={x} x={x} y={y} walk={walk} t={t} d={d}><Chick c={c} /></Animal>)}<Animal x={150} y={226} k={.8} flip><Hen c={c} peck /></Animal></>
+      : [[66, 194, 1], [138, 216, .8, true]].filter(([x,, k]) => whole(x, 36 * k)).map(([x, y, k, flip]) => <Animal key={x} x={x} y={y} k={k} flip={flip}><Hen c={c} peck /></Animal>)}
+    {/* The walking sheep needs the room of the two that stand there on a narrower screen. */}
+    {(room(1090, 1250, 50, 240) ? [] : [[1096, 204, 1], [1206, 226, .85, true]]).concat([[-165, 214, 1], [1396, 232, .95, true]]).filter(([x,, k]) => whole(x, 50 * k)).map(([x, y, k, flip]) => <Animal key={x} x={x} y={y} k={k} flip={flip}><Sheep c={c} /></Animal>)}
+    {room(1090, 1250, 50, 240) && <Animal x={1090} y={210} walk={160} t={44}><Sheep c={c} walk /></Animal>}
+    {/* A wide screen also has room in front of the field: a second hen and a sheep, larger for being nearer. */}
+    {wide && depth >= 500 && <><Animal x={940} y={436} k={1.25} walk={150} t={30} d={-9}><Hen c={c} walk /></Animal><Animal x={40} y={420} k={1.2}><Sheep c={c} /></Animal><Bush x={118} y={446} k={1.3} c={c} bloom /><Bush x={900} y={470} k={1.2} c={c} /></>}
+    {/* Narrow screen: the same walkers in the corners in front of the field. */}
+    {near && <><Animal x={150} y={640} k={1.7} walk={150} t={24}><Hen c={c} walk /></Animal>{[[196, 676, 44, 10, -4], [250, 694, 36, 8, -1]].map(([x, y, walk, t, d]) => <Animal key={x} x={x} y={y} k={1.6} walk={walk} t={t} d={d}><Chick c={c} /></Animal>)}
+      {room(880, 1036, 76, 690) && <Animal x={880} y={648} k={1.5} walk={156} t={40}><Sheep c={c} walk /></Animal>}</>}
+    <g className="farm-ripples" fill="none" stroke={c.waterLight} strokeWidth="1.6">{[[236, 80, 0], [292, 86, 1]].map(([x, y, n]) => <ellipse key={x} cx={x} cy={y} rx="12" ry="4" style={{ '--n': n, transformOrigin: `${x}px ${y}px` }} />)}</g>
+    <Animal x={196} y={118} k={near ? 1.9 : 1.15} hop={34}><Frog c={c} /></Animal>
     {[[66, 150, 1.5, true], [1236, 150, 1.6]].filter(([x,, k]) => whole(x, 28 * k)).map(([x, y, k, bloom]) => <Bush key={x} x={x} y={y} k={k} c={c} bloom={bloom} />)}<Bush x={402} y={16} k={1.1} c={c} bloom /><Bush x={760} y={14} k={1.2} c={c} /><Bush x={800} y={20} k={.9} c={c} bloom />
     {phase === 'night' && <g className="farm-fireflies" fill="#fff0a0">{[[150, 130], [330, 150], [400, 60], [800, 80], [880, 150], [1060, 200], [90, 260], [1130, 300], [250, 330], [960, 340]].map(([x, y], n) => <g key={x} style={{ '--n': n }}><circle cx={x} cy={y} r="7" opacity=".22" /><circle cx={x} cy={y} r="2.4" /></g>)}</g>}
-  </svg>
-})
-
-const Bale = ({ x, y, k = 1, c }) => <g transform={`translate(${x} ${y}) scale(${k})`}>
-  <path d="M0 0 L12 -13 H66 L54 0Z" fill={c.hay} /><path d="M3 -1 L14 -12 H64" fill="none" stroke={c.light} strokeWidth="2" opacity=".7" /><path d="M54 0 L66 -13 V20 L54 36Z" fill={c.hayShade} /><rect width="54" height="36" rx="2" fill={c.hay} /><rect y="22" width="54" height="14" rx="2" fill={c.hayShade} opacity=".45" />
-  <path d="M4 7 h9 M20 5 h12 M38 9 h10 M8 15 h13 M28 17 h9 M43 19 h7 M5 25 h10 M22 28 h14 M41 30 h8" stroke={c.hayShade} strokeWidth="1.8" strokeLinecap="round" /><path d="M14 0 V36 L14 0 L26 -13 M40 0 V36 L40 0 L52 -13" stroke={c.barnShade} strokeWidth="2.4" fill="none" />
-</g>
-
-// Things standing on the grass in front of the field, one group in each lower corner.
-const Props = memo(function Props({ phase, side }) {
-  const c = SCENE_PALETTES[phase]
-  return <svg className={`farm-props farm-props--${side}`} viewBox="0 0 190 250" focusable="false">
-    {side === 'left' ? <>
-      <ellipse cx="108" cy="233" rx="80" ry="11" fill={c.shade} opacity=".25" />
-      <Bale x={8} y={186} c={c} /><Bale x={22} y={150} k={.92} c={c} />
-      {/* Scarecrow */}
-      <rect x="96" y="100" width="8" height="134" rx="2" fill={c.woodShade} /><rect x="96" y="100" width="3" height="134" rx="1.5" fill={c.wood} />
-      <path d="M46 122 l-13 -6 M46 126 l-14 2 M47 130 l-11 9 M154 122 l13 -6 M154 126 l14 2 M153 130 l11 9" stroke={c.hay} strokeWidth="3.4" strokeLinecap="round" />
-      <path d="M46 117 L80 110 H120 L154 117 V135 L124 134 L130 184 Q100 192 70 184 L76 134 L46 135Z" fill={c.barn} /><path d="M108 110 H120 L154 117 V135 L124 134 L130 184 Q121 187 111 188Z" fill={c.barnShade} /><path d="M78 114 L73 180" stroke={c.light} strokeWidth="3" opacity=".3" strokeLinecap="round" />
-      <path d="M88 111 L84 187 M116 111 L119 186 M73 150 H127 M71 168 H129 M60 115 V134 M140 115 V134" stroke={c.trim} strokeWidth="1.8" opacity=".4" /><path d="M84 154 h16 v14 h-16Z" fill={c.hay} /><path d="M84 154 h16 v14 h-16Z" fill="none" stroke={c.woodShade} strokeWidth="1.4" strokeDasharray="3 2.4" />
-      <path d="M71 184 l-4 12 M79 187 l-3 12 M88 188 l-1 13 M112 188 l1 13 M121 187 l3 12 M129 184 l4 12" stroke={c.hay} strokeWidth="3.4" strokeLinecap="round" /><path d="M82 110 Q100 122 118 110 L114 104 H86Z" fill={c.hayShade} />
-      <circle cx="100" cy="88" r="21" fill={c.trim} /><path d="M108 69 A21 21 0 0 1 108 107 A26 26 0 0 0 108 69Z" fill={c.shade} opacity=".2" /><g fill={c.roof}><circle cx="92" cy="87" r="3.2" /><circle cx="107" cy="87" r="3.2" /></g><g fill={c.flower} opacity=".8"><circle cx="86" cy="95" r="3.4" /><circle cx="113" cy="95" r="3.4" /></g><path d="M92 97 q8 8 16 0" fill="none" stroke={c.roof} strokeWidth="2.2" strokeLinecap="round" /><path d="M97 90 h7 l-3.5 5Z" fill={c.pumpkin} /><g fill={c.wool}><circle cx="91.2" cy="86" r="1" /><circle cx="106.2" cy="86" r="1" /></g>
-      <ellipse cx="100" cy="75" rx="39" ry="9.5" fill={c.hayShade} /><ellipse cx="99" cy="73" rx="37.5" ry="8" fill={c.hay} /><path d="M78 73 Q80 44 94 42 Q104 38 112 46 Q121 52 122 73 Q100 81 78 73Z" fill={c.hay} /><path d="M109 44 Q121 50 122 73 Q116 76 108 77 Q113 58 109 44Z" fill={c.hayShade} /><path d="M78.5 66 Q100 74 121.5 66 L122 73 Q100 81 78 73Z" fill={c.barn} /><path d="M86 62 Q86 50 93 46" fill="none" stroke={c.light} strokeWidth="3" strokeLinecap="round" opacity=".6" />
-      {[[138, 218, 1.1], [168, 226, .75]].map(([x, y, k]) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`} fill={c.pumpkin}><ellipse cx="9" rx="9" ry="12" fill={c.pumpkinShade} /><ellipse cx="-9" rx="9" ry="12" /><ellipse rx="9.5" ry="13.5" fill={c.pumpkin} /><path d="M-3 -9 Q-6 0 -3 8" fill="none" stroke={c.light} strokeWidth="2.4" strokeLinecap="round" /><path d="M-2 -12 Q0 -20 6 -21 L7 -17 Q3 -16 3 -12Z" fill={c.treeShade} /></g>)}
-    </> : <>
-      <ellipse cx="106" cy="231" rx="78" ry="12" fill={c.shade} opacity=".25" />
-      {/* Well with a shingled roof */}
-      <path d="M48 193 V223 Q92 246 136 223 V193Z" fill={c.stone} /><path d="M104 200 L136 193 V223 Q122 231 104 234Z" fill={c.stoneShade} opacity=".7" />
-      <g stroke={c.stoneShade} strokeWidth="2" fill="none"><path d="M48 205 Q92 226 136 205 M48 215 Q92 236 136 215" /><path d="M62 200 v10 M80 205 v10 M100 206 v10 M120 202 v9 M70 213 v10 M91 216 v10 M111 214 v10 M57 219 v7 M80 225 v9 M101 226 v9 M124 219 v8" /></g><path d="M53 209 h6 M72 217 h7 M66 206 h8 M84 211 h8" stroke={c.stoneLight} strokeWidth="2.6" strokeLinecap="round" />
-      <ellipse cx="92" cy="193" rx="47" ry="13" fill={c.stoneShade} /><ellipse cx="91.5" cy="191" rx="46" ry="12" fill={c.stoneLight} /><ellipse cx="92" cy="192" rx="36" ry="8.5" fill={c.shade} /><ellipse cx="92" cy="195" rx="31" ry="5.5" fill={c.water} /><path d="M74 194 h14 M96 197 h10" stroke={c.waterLight} strokeWidth="2" strokeLinecap="round" />
-      <rect x="50" y="110" width="8" height="84" fill={c.wood} /><rect x="55" y="110" width="3" height="84" fill={c.woodShade} /><rect x="126" y="110" width="8" height="84" fill={c.wood} /><rect x="130" y="110" width="4" height="84" fill={c.woodShade} />
-      <rect x="54" y="130" width="76" height="7" rx="3" fill={c.woodShade} /><rect x="54" y="130" width="76" height="3" rx="1.5" fill={c.wood} /><path d="M92 136 V160" stroke={c.hayShade} strokeWidth="2.4" /><path d="M86 129 v9 M92 129 v9 M98 129 v9" stroke={c.hay} strokeWidth="3" /><path d="M81 162 a11 9 0 0 1 22 0" fill="none" stroke={c.stoneShade} strokeWidth="2" /><path d="M80 162 H104 L101 181 Q92 184 83 181Z" fill={c.wood} /><path d="M95 162 H104 L101 181 Q98 183 94 183Z" fill={c.woodShade} /><path d="M81 169 H103" stroke={c.stoneShade} strokeWidth="2" /><ellipse cx="92" cy="162" rx="12" ry="3" fill={c.woodShade} />
-      <path d="M34 116 L62 76 H138 L152 116Z" fill={c.roof} /><path d="M34 116 L62 76 H104 L96 116Z" fill={c.roofLight} /><path d="M41 106 H148 M48 96 H145 M55 86 H141 M50 116 l5 -10 M68 116 l3 -10 M86 116 l2 -10 M104 116 v-10 M122 116 l-1 -10 M140 116 l-3 -10 M62 106 l4 -10 M80 106 l2 -10 M98 106 v-10 M116 106 v-10 M133 106 l-2 -10 M70 96 l3 -10 M88 96 l1 -10 M106 96 v-10 M124 96 v-10" stroke={c.shade} strokeWidth="1.5" opacity=".38" fill="none" /><path d="M34 116 H152" stroke={c.woodShade} strokeWidth="4" strokeLinecap="round" /><path d="M61 76 H139" stroke={c.wood} strokeWidth="5" strokeLinecap="round" />
-      <Bush x={163} y={226} k={1.25} c={c} bloom />
-      <ellipse cx="28" cy="235" rx="24" ry="5" fill={c.shade} opacity=".25" /><path d="M34 216 L52 202 l4 4 L36 226Z" fill={c.canShade} /><ellipse cx="55" cy="203" rx="3" ry="6" transform="rotate(-42 55 203)" fill={c.can} /><path d="M9 210 H35 L37 234 Q22 239 7 234Z" fill={c.can} /><path d="M25 210 H35 L37 234 Q32 236 26 236.500Z" fill={c.canShade} /><ellipse cx="22" cy="210" rx="13" ry="3.6" fill={c.shade} /><path d="M11 208 Q22 186 33 208" fill="none" stroke={c.canShade} strokeWidth="3.6" /><path d="M12 215 V230" stroke={c.light} strokeWidth="2.6" strokeLinecap="round" />
-    </>}
   </svg>
 })
 
@@ -198,7 +202,7 @@ const Props = memo(function Props({ phase, side }) {
 // scene: what stands above it (banner, header, tabs, guide) and below it (note, a
 // bar, padding). Neither depends on the scene's height, so this settles at once.
 function useSceneRoom(ref) {
-  const [edge, setEdge] = useState(1100)
+  const [room, setRoom] = useState({ edge: 1100, depth: 514 })
   useLayoutEffect(() => {
     const el = ref.current, page = el.closest('.farm-page'), frame = el.closest('.page-content') || page
     const measure = () => {
@@ -206,8 +210,10 @@ function useSceneRoom(ref) {
       if (!box.width) return
       const rest = box.top + window.scrollY + frame.getBoundingClientRect().bottom - box.bottom
       el.style.setProperty('--scene-rest', `${Math.ceil(rest)}px`)
-      // The backdrop is 1200 units wide, whatever its size on screen.
-      setEdge(Math.floor(box.width * 600 / el.querySelector('.farm-backdrop').getBoundingClientRect().width))
+      // The backdrop is 1200 units wide and 200 high, whatever its size on screen; the lawn below it has the same scale.
+      const back = el.querySelector('.farm-backdrop').getBoundingClientRect()
+      const next = { edge: Math.floor(box.width * 600 / back.width), depth: Math.floor((box.height - back.height) * 200 / back.height) }
+      setRoom(prev => prev.edge === next.edge && prev.depth === next.depth ? prev : next)
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -215,7 +221,7 @@ function useSceneRoom(ref) {
     window.addEventListener('resize', measure)
     return () => { observer.disconnect(); window.removeEventListener('resize', measure) }
   }, [ref])
-  return edge
+  return room
 }
 
 export default function FarmScene({ now, children }) {
@@ -223,7 +229,7 @@ export default function FarmScene({ now, children }) {
   const phase = chicagoSkyPhase(now)
   const palette = SCENE_PALETTES[phase]
   const ref = useRef(null)
-  const edge = useSceneRoom(ref)
+  const { edge, depth } = useSceneRoom(ref)
   // Nothing moves while the scene is scrolled out of view.
   useEffect(() => {
     const el = ref.current
@@ -232,7 +238,7 @@ export default function FarmScene({ now, children }) {
     return () => observer.disconnect()
   }, [])
   return <section ref={ref} className={`farm-scene farm-scene--${phase}`} aria-label={t(`farm.scene.${phase}`)} style={{ '--farm-ground': palette.ground, '--farm-ground-low': palette.groundLow }}>
-    <div className="farm-scenery" aria-hidden="true"><Backdrop phase={phase} /><Lawn phase={phase} edge={edge} /><Props phase={phase} side="left" /><Props phase={phase} side="right" /></div>
+    <div className="farm-scenery" aria-hidden="true"><Backdrop phase={phase} /><Lawn phase={phase} edge={edge} depth={depth} /></div>
     <div className="farm-field">{children}</div>
   </section>
 }

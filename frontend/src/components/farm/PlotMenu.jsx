@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n'
 import { detailText, growthInfo, menuModel, plotDetails } from '../../lib/farm'
 import { arc, placeMenu, radialLayout } from '../../lib/radialMenu'
 import CropArt from './CropArt'
+import PlotRing from './PlotRing'
 
 function safeArea() {
   const probe = document.createElement('div')
@@ -37,9 +38,12 @@ export default function PlotMenu({ plot, me, crops, now, busy, error, lastCrop, 
 
   // Only the measurement is state. The ring itself is derived on every render,
   // so it can never lag behind the buttons (harvest turns no seeds into eleven).
+  // The tile is measured again whenever it, the scene or the window changes size,
+  // so the ring drawn here stays on the tile's own ring.
   useLayoutEffect(() => {
+    const tile = document.querySelector(`.farm-land[data-slot="${plot.slot}"]`)
     const measure = () => {
-      const rect = document.querySelector(`.farm-land[data-slot="${plot.slot}"]`)?.getBoundingClientRect()
+      const rect = tile?.getBoundingClientRect()
       const viewport = { width: document.documentElement.clientWidth, height: window.innerHeight }
       const safe = safeArea()
       const bar = document.querySelector('.topbar')?.getBoundingClientRect()
@@ -48,8 +52,11 @@ export default function PlotMenu({ plot, me, crops, now, busy, error, lastCrop, 
         insets: { top: Math.max(safe.top, bar?.bottom || 0) + 8, right: safe.right + 8, bottom: safe.bottom + 8, left: safe.left + 8 } })
     }
     measure()
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
+    if (tile) { observer?.observe(tile); const scene = tile.closest('.farm-scene'); if (scene) observer?.observe(scene) }
     window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
+    window.addEventListener('scroll', measure, true)
+    return () => { observer?.disconnect(); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true) }
   }, [plot.slot])
   const layout = measured ? radialLayout({ seeds: ringCount, width: measured.viewport.width }) : null
   const centre = layout && placeMenu({ anchor: measured.anchor, box: layout.box, viewport: measured.viewport, insets: measured.insets })
@@ -133,7 +140,7 @@ export default function PlotMenu({ plot, me, crops, now, busy, error, lastCrop, 
     {({ titleId }) => <div ref={root} className={`farm-ui farm-menu${placed ? ' farm-menu--placed' : ''}`} data-state={model.state} data-mode={layout?.mode}
       style={centre ? { left: centre.x, top: centre.y } : undefined}>
       <h2 id={titleId} className="visually-hidden">{title}</h2>
-      {spot && <span className="farm-menu-spot" aria-hidden="true" style={spot} />}
+      {spot && <PlotRing style={spot} />}
       {layout && <div className="farm-menu-centre" style={{ '--r': `${layout.centre}px` }}>
         {model.state === 'checking' ? <strong>{t('farm.menu.checking')}</strong>
           : plot.crop ? <><strong>{t(`farm.crop.${plot.crop}`)}</strong><span>{t(model.state === 'growing' ? `farm.stage.${info.stage}` : `farm.state.${model.state}`)}</span></>

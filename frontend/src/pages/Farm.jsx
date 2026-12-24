@@ -278,7 +278,7 @@ export default function Farm() {
     {!me ? unavailable('me') : <div className="farm-panel" aria-busy={busy}>
       {tab === 'my' && <section><h2 className="visually-hidden">{t('farm.tabs.my')}</h2>
         <FarmScene now={now}><PlotGrid effect={effect} highlightSlot={step === 'plant' || step === 'harvest' ? tutorialPlot?.slot : null} plots={me.plots || []} now={now} busy={busy || !data.shop}
-          menuSlot={menuPlot ? menuSlot : null} pendingSlot={pendingSlot} bubbles={bubbles} onOpen={openMenu} locked={(me.plots || []).length < MAX_PLOTS ? 1 : 0} onLocked={() => goShop('plot')} /></FarmScene>
+          menuSlot={menuPlot ? menuSlot : null} pendingSlot={pendingSlot} bubbles={bubbles} onOpen={openMenu} locked={Math.max(0, MAX_PLOTS - (me.plots || []).length)} onLocked={() => goShop('plot')} /></FarmScene>
         <div className="farm-bar">
           <HarvestAll count={ripePlots(me.plots, now).length} busy={busy} result={batch} free={me.warehouse_cap - me.warehouse_count} onHarvest={() => act('harvest_all', {})} onSell={goWarehouse} />
           <p className="farm-hint farm-scene-note">{t('farm.fertilizerOwned', { n: me.items?.fertilizer })}</p>
