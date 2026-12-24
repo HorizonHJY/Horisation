@@ -494,11 +494,21 @@ focus back to the plot). Geometry is pure and unit-tested in
   one SVG in the crop style: sky gradient, sun or moon, clouds, two ranges of
   hills, trees, a barn with a silo, a wooden fence and grass. `SCENE_PALETTES`
   holds one palette per sky phase; the dark theme dims the backdrop with one
-  CSS filter instead of a second set. Beds fill their grid cell and touch, so
-  the plots read as one tilled field. The page header has no tagline, the
+  CSS filter instead of a second set. The lawn under the field is a patterned
+  SVG (`Lawn`), and on a desktop a scarecrow with hay bales and a well stand
+  either side of the field (`Props`). Plots are oblique tiles: each cell is
+  3:2, `Soil` draws a ridged top face plus the front face of the block, which
+  hangs below the cell so the row in front covers it, and the crop stands
+  upright on the tile and may rise over the row behind. Tiles touch, so the
+  plots read as one raised field: 3 columns on a phone, 4 on a desktop. A ripe
+  crop has glints over it instead of a glow under it, and the next plot to
+  buy is grass with a wooden padlock sign. Weather is not wired in: the scene
+  takes its look from one `phase` value, so a later St. Louis weather or
+  season input only has to pick a palette and add a layer. The page header has no tagline, the
   "My Farm" heading is for screen readers only and the fertilizer line sits
-  under the scene, which puts the field higher on a phone. Clouds drift and
-  stars twinkle only when motion is allowed. Plan:
+  under the scene, which puts the field higher on a phone. Clouds drift,
+  the windmill and sun rays turn, birds cross by day, stars twinkle and a
+  shooting star passes at night, all only when motion is allowed. Plan:
   [plans/2026-12-24-farm-scene-art.md](plans/2026-12-24-farm-scene-art.md);
   evidence: [verification](fix-shots/20261224-farm-scene-art/verification.md).
 - Sky: Chicago 06:00–16:59 day, 17:00–18:59 dusk, otherwise night
