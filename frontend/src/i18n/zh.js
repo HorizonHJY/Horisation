@@ -2276,6 +2276,10 @@ const zh = {
     }
   },
   "errors": {
+    "TASK_NOT_FOUND": "找不到这条任务，或它的状态已经变了。",
+    "AMOUNT_INVALID": "请输入 0 到 {max} 之间的金额。",
+    "DESCRIPTION_TOO_LONG": "描述最多 {max} 个字符。",
+    "LOCATION_TOO_LONG": "地点最多 {max} 个字符。",
     "BAD_KIND": "请选择「找人帮我」或「我能帮忙」。",
     "ANNOUNCEMENT_NOT_FOUND": "公告不存在。",
     "BODY_REQUIRED": "请至少填写一种语言的正文。",

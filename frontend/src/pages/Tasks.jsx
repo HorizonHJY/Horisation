@@ -336,7 +336,7 @@ function TaskEditModal({ task, onClose, onSave, categories }) {
 
               <div className="mb-3">
                 <label className="form-label fw-medium">{t('tasks.form.description')}</label>
-                <textarea className="form-control" rows={3} value={form.description}
+                <textarea className="form-control" rows={3} maxLength={5000} value={form.description}
                   onChange={e => setForm(f => ({ ...f, description: e.target.value }))} required />
               </div>
 
@@ -364,7 +364,7 @@ function TaskEditModal({ task, onClose, onSave, categories }) {
               <div className="row mb-3">
                 <div className="col">
                   <label className="form-label fw-medium">{t('tasks.form.location')}</label>
-                  <input className="form-control" placeholder={t('tasks.form.locationPlaceholder')}
+                  <input className="form-control" maxLength={200} placeholder={t('tasks.form.locationPlaceholder')}
                     value={form.location}
                     onChange={e => setForm(f => ({ ...f, location: e.target.value }))} />
                 </div>
@@ -501,7 +501,7 @@ function TaskCreateForm({ categories, onSubmit, submitting }) {
                 </label>
                 <textarea
                   className="form-control"
-                  rows={3}
+                  rows={3} maxLength={5000}
                   placeholder={t(offer ? 'tasks.form.offerDescPlaceholder' : 'tasks.form.descPlaceholder')}
                   value={form.description}
                   onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
@@ -529,7 +529,7 @@ function TaskCreateForm({ categories, onSubmit, submitting }) {
                   </label>
                   <input
                     className="form-control"
-                    placeholder={t('tasks.form.locationPlaceholder')}
+                    maxLength={200} placeholder={t('tasks.form.locationPlaceholder')}
                     value={form.location}
                     onChange={e => setForm(f => ({ ...f, location: e.target.value }))}
                   />
@@ -587,8 +587,13 @@ export default function Tasks() {
   const [toast, showToast] = useToast(2800)
   const [editTask, setEditTask] = useState(null)
   const [friendsMap, setFriendsMap] = useState({})
-  const tabRef = useRef(tab)
-  useEffect(() => { tabRef.current = tab }, [tab])
+  // The listener below is registered once, so it reads the live tab and user here.
+  const refreshRef = useRef(null)
+  refreshRef.current = () => {
+    if (tab === 'browse') loadBrowse()
+    else if (tab === 'my') loadMine()
+  }
+  const offerBusy = useRef(false)
 
   const categories = TASK_CATEGORIES
 
@@ -600,9 +605,7 @@ export default function Tasks() {
 
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState !== 'visible') return
-      if (tabRef.current === 'browse') loadBrowse()
-      else if (tabRef.current === 'my') loadMine()
+      if (document.visibilityState === 'visible') refreshRef.current()
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
@@ -656,7 +659,7 @@ export default function Tasks() {
       loadBrowse()
       loadMine()
     } else {
-      showToast(d.error, 'danger')
+      showToast(errText(d, t), 'danger')
     }
   }
 
@@ -685,13 +688,18 @@ export default function Tasks() {
 
   // Reversible either way, so no confirmation.
   async function handleOfferStatus(taskId, action) {
-    const d = await api.post(`/api/market/tasks/${taskId}/${action}`)
-    if (d.ok) {
-      showToast(t(action === 'close' ? 'tasks.toast.offerClosed' : 'tasks.toast.offerReopened'))
-      loadBrowse()
-      loadMine()
-    } else {
-      showToast(errText(d, t), 'danger')
+    if (offerBusy.current) return   // a second click before the list is fresh
+    offerBusy.current = true
+    try {
+      const d = await api.post(`/api/market/tasks/${taskId}/${action}`)
+      if (d.ok) {
+        showToast(t(action === 'close' ? 'tasks.toast.offerClosed' : 'tasks.toast.offerReopened'))
+        await Promise.all([loadBrowse(), loadMine()])
+      } else {
+        showToast(errText(d, t), 'danger')
+      }
+    } finally {
+      offerBusy.current = false
     }
   }
 
@@ -782,7 +790,7 @@ export default function Tasks() {
                     key={k.code}
                     type="button"
                     onClick={() => setKindFilter(k.code)}
-                    className={`btn btn-sm ${kindFilter === k.code ? 'btn-primary' : 'btn-outline-secondary'}`}
+                    className={`btn btn-sm tasks-pill ${kindFilter === k.code ? 'btn-primary' : 'btn-outline-secondary'}`}
                     style={{ borderRadius: 20, whiteSpace: 'nowrap' }}
                     aria-pressed={kindFilter === k.code}
                   >
@@ -798,7 +806,7 @@ export default function Tasks() {
                   <button
                     type="button"
                     onClick={() => setCategoryFilter('')}
-                    className={`btn btn-sm ${!categoryFilter ? 'btn-primary' : 'btn-outline-secondary'}`}
+                    className={`btn btn-sm tasks-pill ${!categoryFilter ? 'btn-primary' : 'btn-outline-secondary'}`}
                     style={{ borderRadius: 20, whiteSpace: 'nowrap' }}
                     aria-pressed={!categoryFilter}
                   >
@@ -811,7 +819,7 @@ export default function Tasks() {
                         key={c.slug}
                         type="button"
                         onClick={() => setCategoryFilter(active ? '' : c.slug)}
-                        className={`btn btn-sm ${active ? 'btn-primary' : 'btn-outline-secondary'}`}
+                        className={`btn btn-sm tasks-pill ${active ? 'btn-primary' : 'btn-outline-secondary'}`}
                         style={{
                           borderRadius: 20, whiteSpace: 'nowrap',
                           ...(active ? {} : { borderColor: `${c.color}40`, color: c.color }),

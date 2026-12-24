@@ -25,7 +25,7 @@
 - 卡片标签用 `index.css` 的 `.badge-pill--info`／`--interest`；筛选按钮用本页分类筛选同样的按钮样式；表单里的类型选择用 `.filter-opt`；「发消息」用 Market 的 `.market-card__btn--reach`。没有新增 CSS，没有新组件。
 - 私信跳转用 Market／Wanted 同一套 `navigate('/friends', { state: { openChat, initialMessage } })`；访客提示用 `requireAuth`。
 - 筛选状态沿用本页现有做法：存在组件状态里，切换标签时清空，刷新后不保留。
-- 迁移写法沿用 `market_db._migrate_memo_repeat`：先 `BEGIN IMMEDIATE`，再查列，缺了才加。
+- 迁移写法沿用 `market_db._migrate_memo_repeat`，但先只读查一次列；缺列时才 `BEGIN IMMEDIATE`、再查一次、再加。正常启动不拿写锁。
 
 ## 接口契约
 
@@ -37,7 +37,8 @@ POST /api/market/tasks/<id>/reopen           我能帮忙：closed -> open，仅
 ```
 
 - `kind` 不是这两个值：400 `{"ok": false, "code": "BAD_KIND", "error": "Invalid kind. Must be one of: request, offer"}`。
-- 状态或类型不符、不是发布人：404，和本文件现有的 `/in-progress`、`/complete` 相同。
+- 状态或类型不符、不是发布人：404。`/close`、`/reopen` 带 `TASK_NOT_FOUND`；`/in-progress`、`/complete` 沿用原来没有错误码的写法。
+- 创建和编辑共用的检查，都是 400：`AMOUNT_INVALID`（必须是 0 到 100000 的有限数字）、`TITLE_TOO_LONG`（200）、`DESCRIPTION_TOO_LONG`（5000）、`LOCATION_TOO_LONG`（200）、`BAD_DUE_DATE`（超过 50 个字符）、`INVALID_JSON`（请求体不是 JSON 对象）。有上限的带 `params.max`。
 - `/in-progress`、`/complete` 只接受 `request`。`PUT` 忽略 `kind`。
 - 所有任务返回体都带 `kind`；`/stats` 多一个 `closed`。
 

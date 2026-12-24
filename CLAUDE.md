@@ -350,12 +350,12 @@ Every task payload carries `kind` (`request` or `offer`). Poster-only actions an
 |--------|-------|------|-------------|
 | GET | `/categories` | optional | Fixed category list |
 | GET | `/` | optional | Open posts, newest first. Optional `?category=`, `?search=`, `?kind=` (400 `BAD_KIND` for an unknown kind) |
-| POST | `/` | login | `{title, description, category, bounty, location?, due_date?, kind?='request'}` → 201 `task`; 400 `BAD_KIND` |
+| POST | `/` | login | `{title, description, category, bounty, location?, due_date?, kind?='request'}` → 201 `task`; 400 `BAD_KIND`. Create and edit share the limits: `AMOUNT_INVALID` (finite, 0–100000), `TITLE_TOO_LONG` 200, `DESCRIPTION_TOO_LONG` 5000, `LOCATION_TOO_LONG` 200, `BAD_DUE_DATE` (over 50 characters), `INVALID_JSON` when the body is not an object |
 | GET | `/<id>` | optional | One post |
 | PUT | `/<id>` | login | Edit (poster only); `kind` is fixed once posted |
 | DELETE | `/<id>` | login | Delete (poster only) |
 | POST | `/<id>/in-progress`, `/<id>/complete` | login | Requests only: `open → in_progress`, `open`/`in_progress → completed` |
-| POST | `/<id>/close`, `/<id>/reopen` | login | Offers only: `open ⇄ closed` |
+| POST | `/<id>/close`, `/<id>/reopen` | login | Offers only: `open ⇄ closed`; 404 `TASK_NOT_FOUND` |
 | GET | `/my` | login | Own posts, any status |
 | GET | `/user/<username>` | login | Someone's open posts |
 | GET | `/stats` | login | Own counts per status (incl. `closed`) + `total_paid` |

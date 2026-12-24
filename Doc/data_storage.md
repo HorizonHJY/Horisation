@@ -73,7 +73,8 @@ See [announcements](announcements.md) for the full schema, API and limits.
 ### Table: `tasks` (task board)
 
 Owned by `market_task_db.py`; `init_task_db()` creates the table or adds missing
-columns (write lock first, then inspect, then `ALTER TABLE`; a failure raises).
+columns (inspect; only when one is missing, take the write lock, inspect again,
+`ALTER TABLE`; a failure raises).
 
 | Column | Type | Notes |
 | --- | --- | --- |

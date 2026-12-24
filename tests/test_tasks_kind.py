@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 import pytest
 from flask import Flask
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
@@ -91,6 +91,51 @@ def test_a_free_offer_is_allowed(api):
     assert post(api, kind='offer', bounty=0).json['task']['bounty'] == 0
 
 
+# ── Limits, on create and on edit ─────────────────────────────────────────
+
+def refused(api, tid, body, code, **kwargs):
+    """Both write routes answer 400 with `code`, and nothing changes."""
+    before = api('GET', 'my').json
+    for method, path in (('POST', ''), ('PUT', tid)):
+        r = api(method, path, **(kwargs or {'json': body}))
+        assert (r.status_code, r.json['code']) == (400, code), method
+    assert api('GET', 'my').json == before
+
+
+FULL = {'title': 'Ride', 'description': 'Any day', 'category': 'airport', 'bounty': 5}
+
+
+@pytest.mark.parametrize('raw', ['"inf"', '"-inf"', '"nan"', '1e999', '-1e999', 'NaN', 'Infinity',
+                                 '1' + '0' * 400, '-1', '100000.01', '"abc"', '""', 'null', '[]', '{}'])
+def test_an_amount_must_be_finite_and_in_range(api, raw):
+    tid = post(api, kind='offer').json['task']['id']
+    body = '{"title":"Ride","description":"Any day","category":"airport","bounty":%s}' % raw
+    refused(api, tid, None, 'AMOUNT_INVALID', data=body, content_type='application/json')
+
+
+def test_amount_limits_are_inclusive(api):
+    for amount in (0, 100000, '25.5'):
+        task = post(api, bounty=amount).json['task']
+        assert task['bounty'] == float(amount)
+        assert api('PUT', task['id'], json={'bounty': amount}).json['task']['bounty'] == float(amount)
+
+
+@pytest.mark.parametrize('field,limit,code', [
+    ('title', 200, 'TITLE_TOO_LONG'), ('description', 5000, 'DESCRIPTION_TOO_LONG'),
+    ('location', 200, 'LOCATION_TOO_LONG'), ('due_date', 50, 'BAD_DUE_DATE')])
+def test_text_limits(api, field, limit, code):
+    tid = post(api).json['task']['id']
+    assert post(api, **{field: '长' * limit}).status_code == 201
+    assert api('PUT', tid, json={field: '长' * limit}).status_code == 200
+    refused(api, tid, {**FULL, field: '长' * (limit + 1)}, code)
+
+
+@pytest.mark.parametrize('raw', ['[]', '[1]', '"text"', '5', 'null', 'true', '{broken', ''])
+def test_a_body_that_is_not_an_object_is_a_400(api, raw):
+    tid = post(api).json['task']['id']
+    refused(api, tid, None, 'INVALID_JSON', data=raw, content_type='application/json')
+
+
 # ── Read ──────────────────────────────────────────────────────────────────
 
 def test_list_filters_by_kind_and_combines_with_category_and_search(api):
@@ -122,9 +167,11 @@ def test_every_payload_carries_the_kind(api):
 
 def test_offer_closes_and_reopens_and_only_for_its_poster(api):
     tid = post(api, kind='offer').json['task']['id']
-    assert api('POST', f'{tid}/close', user='bob').status_code == 404
+    denied = api('POST', f'{tid}/close', user='bob')
+    assert denied.status_code == 404 and denied.json['code'] == 'TASK_NOT_FOUND'
     assert api('POST', f'{tid}/close', user=None).status_code == 401
-    assert api('POST', f'{tid}/reopen').status_code == 404, 'already open'
+    already_open = api('POST', f'{tid}/reopen')
+    assert already_open.status_code == 404 and already_open.json['code'] == 'TASK_NOT_FOUND'
 
     assert api('POST', f'{tid}/close').json == {'ok': True}
     assert ids(api('GET')) == set()
@@ -203,6 +250,22 @@ def test_migration_marks_old_rows_as_requests_and_keeps_their_data(engine):
     assert snapshot(engine) == rows
     with engine.connect() as conn:
         assert conn.execute(text("SELECT sql FROM sqlite_master ORDER BY name")).all() == schema
+
+
+def test_a_normal_start_takes_no_write_lock(engine):
+    seen = []
+    event.listen(engine, 'before_cursor_execute',
+                 lambda conn, cur, statement, *rest: seen.append(statement.upper()))
+
+    def writes():
+        return [s for s in seen if s.startswith(('BEGIN IMMEDIATE', 'ALTER'))]
+
+    old_table(engine)
+    market_task_db.init_task_db()
+    assert [s.split()[0] for s in writes()] == ['BEGIN', 'ALTER']
+    seen.clear()
+    market_task_db.init_task_db()
+    assert seen and writes() == []
 
 
 def test_an_older_build_can_still_insert_after_the_migration(engine):

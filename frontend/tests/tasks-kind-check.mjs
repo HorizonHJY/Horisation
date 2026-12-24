@@ -15,7 +15,7 @@ import en from '../src/i18n/en.js'
 import zh from '../src/i18n/zh.js'
 import {
   ME, REPO, VIEWPORTS, collectErrors, ensureServer, json, launchBrowser,
-  loadPlaywright, mockApi, quietInit,
+  loadPlaywright, mockApi, quietInit, sleep,
 } from './smoke-lib.mjs'
 import { TASKS } from './tasks-fixtures.mjs'
 
@@ -41,6 +41,7 @@ async function mockTasks(context, posts, actions) {
     }
     if (method === 'POST') {
       actions.push(rest)
+      await sleep(150)
       const [id, action] = rest.split('/')
       rows = rows.map(r => (r.id === id ? { ...r, status: action === 'close' ? 'closed' : 'open' } : r))
       return json({ ok: true })(route)
@@ -116,7 +117,7 @@ try {
       assert.equal(await card('周末帮忙搬家').getByRole('button', { name: T.card.start }).count(), 0)
 
       // ── Close, then reopen from My Tasks ────────────────────────────────
-      await card('周末帮忙搬家').getByRole('button', { name: T.card.closeOffer, exact: true }).click()
+      await card('周末帮忙搬家').getByRole('button', { name: T.card.closeOffer, exact: true }).dblclick()
       await settle(5)
       await tab(T.tabs.mine)
       await settle(3)
@@ -173,7 +174,7 @@ try {
       await context.close()
 
       // ── Guest: the list renders, Message asks them to sign up ───────────
-      const guest = await browser.newContext({ viewport: VIEWPORTS[width] })
+      const guest = await browser.newContext({ viewport: VIEWPORTS[width], hasTouch: true, isMobile: width === 390 })
       await mockApi(guest, { loggedIn: false })
       await mockTasks(guest, [], [])
       const gp = await guest.newPage()
@@ -183,6 +184,10 @@ try {
       await gp.goto(server.base + '/tasks', { waitUntil: 'networkidle' })
       await gp.waitForFunction(() => document.querySelectorAll('.market-card').length === 6)
       assert.equal(await gp.getByRole('dialog').count(), 0, 'browsing must not prompt')
+      if (await gp.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
+        const low = await gp.locator('.tasks-pill').evaluateAll(els => els.filter(el => el.getBoundingClientRect().height < 44).length)
+        assert.equal(low, 0, 'filter buttons under 44px on touch')
+      } else assert.equal(width, 1440, 'the phone run must be a coarse pointer')
       await message(gp.locator('.market-card')).first().click()
       await gp.getByRole('dialog').waitFor()
       assert.ok(gp.url().endsWith('/tasks'))

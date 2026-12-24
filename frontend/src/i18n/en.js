@@ -2303,6 +2303,10 @@ const en = {
     }
   },
   "errors": {
+    "TASK_NOT_FOUND": "This post was not found, or it can no longer be changed this way.",
+    "AMOUNT_INVALID": "Enter an amount from 0 to {max}.",
+    "DESCRIPTION_TOO_LONG": "Description must be at most {max} characters.",
+    "LOCATION_TOO_LONG": "Location must be at most {max} characters.",
     "BAD_KIND": "Choose either Need help or I can help.",
     "ANNOUNCEMENT_NOT_FOUND": "Announcement not found.",
     "BODY_REQUIRED": "A body is required in at least one language.",

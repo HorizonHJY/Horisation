@@ -61,20 +61,27 @@ _TASK_COLUMNS = (
 )
 
 
+def _missing_task_columns(conn) -> list:
+    existing = {c['name'] for c in inspect(conn).get_columns('tasks')}
+    return [(name, ddl) for name, ddl in _TASK_COLUMNS if name not in existing]
+
+
 def _migrate_task_columns():
     """Add the columns an older `tasks` table lacks. Additive and idempotent.
 
-    The write lock is taken before the columns are read, so two workers
-    booting together cannot both decide to add the same one. A real failure
-    raises: serving requests without the column would break every read.
+    A normal start only reads. When something is missing, the write lock is
+    taken and the columns are read again, so two workers booting together
+    cannot both add the same one. A real failure raises: serving requests
+    without the column would break every read.
     """
+    with engine.connect() as conn:
+        if not _missing_task_columns(conn):
+            return
     with engine.connect() as conn:
         if conn.dialect.name == 'sqlite':
             conn.exec_driver_sql('BEGIN IMMEDIATE')
-        existing = {c['name'] for c in inspect(conn).get_columns('tasks')}
-        for name, ddl in _TASK_COLUMNS:
-            if name not in existing:
-                conn.execute(text(f'ALTER TABLE tasks ADD COLUMN {name} {ddl}'))
+        for name, ddl in _missing_task_columns(conn):
+            conn.execute(text(f'ALTER TABLE tasks ADD COLUMN {name} {ddl}'))
         conn.commit()
 
 

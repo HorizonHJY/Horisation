@@ -5,6 +5,8 @@ grocery runs, airport pickups, and other tasks with a bounty (悬赏金额),
 or to offer that kind of help (`kind='offer'`, where `bounty` is the fee).
 """
 
+import math
+
 from flask import Blueprint, request, jsonify
 from Backend.Service.visibility import exclude_for
 
@@ -38,9 +40,59 @@ TASK_CATEGORIES = [
 ]
 
 
+# Text limits follow the column sizes; description is TEXT, so its cap is ours.
+TEXT_LIMITS = {'title': 200, 'description': 5000, 'location': 200, 'due_date': 50}
+MAX_AMOUNT  = 100_000
+
+
+def _err(code, message, status=400, **params):
+    body = {'ok': False, 'code': code, 'error': message}
+    if params:
+        body['params'] = params
+    return jsonify(body), status
+
+
 def _bad_kind():
-    return jsonify({'ok': False, 'code': 'BAD_KIND',
-                    'error': f'Invalid kind. Must be one of: {", ".join(TASK_KINDS)}'}), 400
+    return _err('BAD_KIND', f'Invalid kind. Must be one of: {", ".join(TASK_KINDS)}')
+
+
+def _offer_not_found():
+    return _err('TASK_NOT_FOUND', 'Task not found or permission denied.', 404)
+
+
+def _json_object():
+    """The request body as a dict, or None when it is not a JSON object."""
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else None
+
+
+def _amount(value):
+    """A bounty or fee as a float, or None. Infinity and NaN must never be
+    stored: they serialize to invalid JSON and break the list for everyone."""
+    try:
+        n = float(value)
+    except (ValueError, TypeError, OverflowError):
+        return None
+    return n if math.isfinite(n) and 0 <= n <= MAX_AMOUNT else None
+
+
+def _bad_amount():
+    return _err('AMOUNT_INVALID', f'The amount must be a number from 0 to {MAX_AMOUNT}.', max=MAX_AMOUNT)
+
+
+def _too_long(fields):
+    """The error for the first text field over its limit, or None."""
+    def over(key):
+        return len(fields.get(key) or '') > TEXT_LIMITS[key]
+    if over('title'):
+        return _err('TITLE_TOO_LONG', 'Title is too long.', max=TEXT_LIMITS['title'])
+    if over('description'):
+        return _err('DESCRIPTION_TOO_LONG', 'Description is too long.', max=TEXT_LIMITS['description'])
+    if over('location'):
+        return _err('LOCATION_TOO_LONG', 'Location is too long.', max=TEXT_LIMITS['location'])
+    if over('due_date'):
+        return _err('BAD_DUE_DATE', 'The due date must be a valid YYYY-MM-DD date.')
+    return None
 
 
 # ── Categories ───────────────────────────────────────────────────────────────
@@ -100,7 +152,9 @@ def user_tasks(username):
 def create_task_route():
     username = request.current_user['username']
 
-    data = request.get_json() or {}
+    data = _json_object()
+    if data is None:
+        return _err('INVALID_JSON', 'Send a valid JSON object.')
 
     title       = str(data.get('title', '')).strip()
     description = str(data.get('description', '')).strip()
@@ -112,17 +166,18 @@ def create_task_route():
     if kind not in TASK_KINDS:
         return _bad_kind()
 
-    try:
-        bounty = float(data.get('bounty', 0))
-    except (ValueError, TypeError):
-        return jsonify({'ok': False, 'error': 'Bounty must be a number.'}), 400
+    bounty = _amount(data.get('bounty', 0))
+    if bounty is None:
+        return _bad_amount()
 
     if not title:
         return jsonify({'ok': False, 'error': 'Title is required.'}), 400
     if not description:
         return jsonify({'ok': False, 'error': 'Description is required.'}), 400
-    if bounty < 0:
-        return jsonify({'ok': False, 'error': 'Bounty cannot be negative.'}), 400
+    too_long = _too_long({'title': title, 'description': description,
+                          'location': location, 'due_date': due_date})
+    if too_long:
+        return too_long
 
     valid_slugs = {c['slug'] for c in TASK_CATEGORIES}
     if category not in valid_slugs:
@@ -147,7 +202,9 @@ def create_task_route():
 @login_required
 def update_task_route(task_id):
     username = request.current_user['username']
-    data     = request.get_json() or {}
+    data     = _json_object()
+    if data is None:
+        return _err('INVALID_JSON', 'Send a valid JSON object.')
 
     fields = {}
     for key in ('title', 'description', 'category', 'location', 'due_date'):
@@ -156,11 +213,14 @@ def update_task_route(task_id):
             if val:
                 fields[key] = val
 
+    too_long = _too_long(fields)
+    if too_long:
+        return too_long
+
     if 'bounty' in data:
-        try:
-            fields['bounty'] = float(data['bounty'])
-        except (ValueError, TypeError):
-            return jsonify({'ok': False, 'error': 'Bounty must be a number.'}), 400
+        fields['bounty'] = _amount(data['bounty'])
+        if fields['bounty'] is None:
+            return _bad_amount()
 
     task = update_task(task_id, username, **fields)
     if not task:
@@ -197,7 +257,7 @@ def mark_completed(task_id):
 def close_offer_route(task_id):
     """Take an offer off the board (poster only, open offers only)."""
     if not close_offer(task_id, request.current_user['username']):
-        return jsonify({'ok': False, 'error': 'Task not found or permission denied.'}), 404
+        return _offer_not_found()
     return jsonify({'ok': True})
 
 
@@ -206,7 +266,7 @@ def close_offer_route(task_id):
 def reopen_offer_route(task_id):
     """Put a closed offer back on the board (poster only)."""
     if not reopen_offer(task_id, request.current_user['username']):
-        return jsonify({'ok': False, 'error': 'Task not found or permission denied.'}), 404
+        return _offer_not_found()
     return jsonify({'ok': True})
 
 
