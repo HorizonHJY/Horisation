@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Check, Copy, Crown, Eye, Link2, LogOut, Minus, Moon, Plus, Volume2, VolumeX } from 'lucide-react'
 import { PageHead } from '../components/PageShell'
+import { pageIcon } from '../nav'
 import KitchenScene from '../components/cheese/KitchenScene'
 import { ACCESSORIES, CheeseMark, Die, MouseHead } from '../components/cheese/MouseArt'
 import { api } from '../api'
@@ -745,7 +746,7 @@ export default function CheeseThief() {
   return (
     <div className="ct page-shell">
       <PageHead
-        title={tx('title')}
+        title={tx('title')} icon={pageIcon('/fun/cheese-thief')}
         sub={tx('tagline')}
         actions={room && (
           <div className="ct-headactions">

@@ -299,7 +299,8 @@ def _level(owner):
 
 def _prepare(s, owner, level, day):
     ensure_coins_row(s, owner)
-    for slot in range(cfg.START_PLOTS):
+    slots = [*range(cfg.START_PLOTS), *(slot for slot, pit in cfg.TREE_PITS.items() if level >= pit['level'])]
+    for slot in slots:
         s.execute(insert(FarmPlot).values(owner=owner, slot=slot, updated_at=_utcnow()).prefix_with('OR IGNORE'))
     ensure_level_unlocks(owner, level, s)
     return ensure_prices(day, s)
@@ -388,6 +389,7 @@ def _plot_dict(row, now):
     protected = ready + timedelta(minutes=cfg.PROTECT_MINUTES) if ready else None
     data = {key: getattr(row, key) for key in (
         'slot', 'crop', 'yield_total', 'yield_left', 'crop_seq', 'fertilizer_used')}
+    data['kind'] = 'tree' if row.slot in cfg.TREE_PITS else 'field'
     data.update({key: _iso(getattr(row, key)) for key in ('planted_at', 'ready_at', 'wither_at')})
     data.update(state=plot_state(row, now),
                 protected_until=_iso(protected),
@@ -418,6 +420,8 @@ def _me_snapshot(s, owner, level, day):
         'steals_today': s.scalar(select(func.count()).select_from(FarmSteal).where(
             FarmSteal.thief == owner, FarmSteal.day == day)),
         'steal_cap': cfg.STEAL_DAILY_CAP, 'today': day,
+        'tree_pits': [{'slot': slot, 'level': pit['level'], 'crops': list(pit['crops']), 'unlocked': level >= pit['level']}
+                      for slot, pit in cfg.TREE_PITS.items()],
     }
 
 
@@ -442,10 +446,9 @@ def get_shop(owner):
             item = {key: c[key] for key in ('slug', 'category', 'zh', 'en', 'hours', 'yield', 'base_price', 'seed', 'unlock_level')}
             item.update(today_price=prices[slug]['price'], is_hot=prices[slug]['is_hot'],
                         unlock_price=c['unlock'], unlocked=slug in unlocked,
-                        planted_now=planted.get(slug, 0),
-                        limit=cfg.DURIAN_LIMIT if slug == 'durian' else cfg.SAME_CROP_LIMIT)
+                        planted_now=planted.get(slug, 0), limit=None, tree=slug in cfg.TREE_CROPS)
             categories[c['category']].append(item)
-        next_slot = s.scalar(select(func.count()).select_from(FarmPlot).where(FarmPlot.owner == owner))
+        next_slot = _field_count(s, owner)
         categories['items'].extend([
             {'slug': 'fertilizer', 'category': 'items', **cfg.FERTILIZER},
             {'slug': 'plot', 'next_slot': next_slot if next_slot < cfg.MAX_PLOTS else None,
@@ -526,11 +529,17 @@ def mark_ripe_notified(owner, plots, now):
         return sorted(claimed)
 
 
+def _field_count(s, owner):
+    """Plots of the field itself; tree pits are rows too and are not for sale."""
+    return s.scalar(select(func.count()).select_from(FarmPlot).where(
+        FarmPlot.owner == owner, FarmPlot.slot < cfg.MAX_PLOTS))
+
+
 def buy_plot(owner):
     day, level = today_key(), _level(owner)
     with _write_session() as s:
         _prepare(s, owner, level, day)
-        slot = s.scalar(select(func.count()).select_from(FarmPlot).where(FarmPlot.owner == owner))
+        slot = _field_count(s, owner)
         if slot >= cfg.MAX_PLOTS:
             raise FarmError('MAX_PLOTS', 'All plots are already unlocked.')
         cost = cfg.PLOT_PRICES[slot]
@@ -578,8 +587,8 @@ def buy_fertilizer(owner, quantity=1):
 
 
 def _validate_slot(slot):
-    if type(slot) is not int or not 0 <= slot < cfg.MAX_PLOTS:
-        raise FarmError('BAD_SLOT', 'Slot must be an integer from 0 to 11.')
+    if type(slot) is not int or not (0 <= slot < cfg.MAX_PLOTS or slot in cfg.TREE_PITS):
+        raise FarmError('BAD_SLOT', 'Slot must be a field plot from 0 to 11 or a tree pit.')
 
 
 def _get_plot(s, owner, slot, now):
@@ -605,11 +614,11 @@ def plant(owner, slot, slug):
         unlocked = s.get(FarmCropUnlock, (owner, slug))
         if (c['unlock_level'] and level < c['unlock_level']) or (slug != 'carrot' and unlocked is None):
             raise FarmError('CROP_LOCKED', 'This crop is not unlocked.', 403)
-        limit = cfg.DURIAN_LIMIT if slug == 'durian' else cfg.SAME_CROP_LIMIT
-        count = s.scalar(select(func.count()).select_from(FarmPlot).where(
-            FarmPlot.owner == owner, FarmPlot.crop == slug))
-        if count >= limit:
-            raise FarmError('CROP_LIMIT_EXCEEDED', 'Too many plots of this crop.', limit=limit)
+        pit = cfg.TREE_PITS.get(slot)
+        if pit is None and slug in cfg.TREE_CROPS:
+            raise FarmError('TREE_NEEDS_PIT', 'Trees grow in a tree pit, not in the field.')
+        if pit is not None and slug not in pit['crops']:
+            raise FarmError('PIT_WRONG_CROP', 'This pit is for another tree.')
         if slug == 'durian' and unlocked.free_seeds > 0:
             used = s.execute(update(FarmCropUnlock).where(
                 FarmCropUnlock.owner == owner, FarmCropUnlock.crop == slug,

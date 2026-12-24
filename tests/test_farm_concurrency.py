@@ -63,11 +63,11 @@ def test_plant_same_slot_consumes_one_seed_debit(farm):
         assert s.scalar(select(func.count()).select_from(db.FarmCoinLedger).where(db.FarmCoinLedger.kind == 'buy_seed')) == 1
 
 
-def test_two_plants_at_same_crop_limit_only_one_wins(farm):
+def test_two_plants_of_one_crop_both_win_now_the_limit_is_gone(farm):
     db.plant('a', 0, 'carrot')
     db.plant('a', 1, 'carrot')
     results = race([lambda: db.plant('a', 2, 'carrot'), lambda: db.plant('a', 3, 'carrot')])
-    assert sorted(error or 'OK' for _, error in results) == ['CROP_LIMIT_EXCEEDED', 'OK']
+    assert sorted(error or 'OK' for _, error in results) == ['OK', 'OK']
 
 
 def test_two_harvests_do_not_duplicate_produce(farm):
@@ -99,8 +99,8 @@ def test_fertilizer_race_consumes_one_item(farm):
 
 def test_durian_free_sapling_race_grants_one_tree(farm):
     set_xp('a', 30000)
-    results = race([lambda: db.plant('a', 0, 'durian'), lambda: db.plant('a', 1, 'durian')])
-    assert sorted(error or 'OK' for _, error in results) == ['CROP_LIMIT_EXCEEDED', 'OK']
+    results = race([lambda: db.plant('a', 13, 'durian')] * 2)
+    assert sorted(error or 'OK' for _, error in results) == ['OK', 'PLOT_NOT_EMPTY']
     assert db.get_me('a')['free_seeds']['durian'] == 0
 
 
@@ -127,20 +127,20 @@ def test_parallel_steals_at_daily_cap_only_one_counts(social):
 
 def test_two_durian_harvests_only_advance_one_cycle(farm):
     set_xp('a', 30000)
-    db.plant('a', 0, 'durian')
+    db.plant('a', 13, 'durian')
     farm[1]['now'] += timedelta(hours=48)
-    results = race([lambda: db.harvest('a', 0)] * 2)
+    results = race([lambda: db.harvest('a', 13)] * 2)
     assert sorted(error or 'OK' for _, error in results) == ['NOT_RIPE', 'OK']
     me = db.get_me('a')
     assert me['warehouse_count'] == 10
-    assert me['plots'][0]['durian']['fruits_taken'] == 1 and me['plots'][0]['crop_seq'] == 2
+    assert me['plots'][-1]['durian']['fruits_taken'] == 1 and me['plots'][-1]['crop_seq'] == 2
 
 
 def test_parallel_reads_settle_missed_cycles_once(farm):
     set_xp('a', 30000)
-    db.plant('a', 0, 'durian')
+    db.plant('a', 13, 'durian')
     farm[1]['now'] += timedelta(hours=120)
     results = race([lambda: db.get_me('a')] * 3)
     assert all(error is None for _, error in results)
-    assert all(result['plots'][0]['durian']['fruits_taken'] == 2 for result, _ in results)
-    assert all(result['plots'][0]['crop_seq'] == 3 for result, _ in results)
+    assert all(result['plots'][-1]['durian']['fruits_taken'] == 2 for result, _ in results)
+    assert all(result['plots'][-1]['crop_seq'] == 3 for result, _ in results)

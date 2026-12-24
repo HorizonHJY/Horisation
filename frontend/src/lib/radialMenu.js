@@ -43,7 +43,8 @@ export function radialLayout({ seeds = 0, width = 390, options = {} } = {}) {
   const innerR = Math.min(o.innerR, outerR - o.button - o.gap)
   const points = [...arc(outerCount, outerR), ...arc(innerCount, innerR)]
   const need = o.button + o.gap - 0.01
-  const centre = innerCount ? innerR - half : outerR - half
+  // The centre disc keeps 4 px clear of the nearest ring of buttons.
+  const centre = (innerCount ? innerR - half : outerR - half) - 4
   const fits = innerCount <= o.maxInner && outerR > 0 && (!innerCount || innerR > 0) &&
     (points.length + toolPoints.length < 2 || minDistance([...points, ...toolPoints]) >= need) && centre >= 40
   const bottom = o.toolR + half + o.caption

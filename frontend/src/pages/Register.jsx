@@ -1,17 +1,32 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api } from '../api'
 import FlowerCanvas from '../components/FlowerCanvas'
 import { validatePassword } from '../utils'
-import { useI18n, LangSwitch } from '../i18n'
+import { useI18n, LangSwitch, errText } from '../i18n'
+import { USERNAME_MIN, USERNAME_MAX, usernameProblem, usernameStatus, checkFromResponse } from '../lib/username'
+
+// The register card is a frosted white panel in both themes (like the sign-in
+// card), so the hint colours are pinned to the light palette values.
+const CARD_TOKENS = { '--text-muted': '#666666', '--danger-text': '#c0392b', '--success-text': '#1e7e3c' }
+const TONE_COLOR = { hint: 'var(--text-muted)', wait: 'var(--text-muted)', ok: 'var(--success-text)', bad: 'var(--danger-text)' }
+const TONE_ICON = { ok: 'fa-check-circle', bad: 'fa-exclamation-circle' }
+const HINT_STYLE = { fontSize: '.8rem', lineHeight: 1.45, marginTop: '.35rem', overflowWrap: 'anywhere' }
+const CHECK_DELAY_MS = 500
 
 export default function Register() {
   const [form, setForm] = useState({
     username: '', display_name: '', password: '', confirm: '', invite_code: '',
   })
-  const [error, setError]     = useState('')
+  // The error is { key, params } (or { text } for a server sentence with no
+  // code), not a string, so switching language re-renders it.
+  const [error, setError]     = useState(null)
   const [loading, setLoading] = useState(false)
+  // The last answer from /api/auth/username-available, with the exact
+  // name + invite code it was asked for; an answer for anything else is stale.
+  const [check, setCheck]     = useState(null)
+  const usernameRef = useRef(null)
   const { login }  = useAuth()
   const { t } = useI18n()
   const navigate   = useNavigate()
@@ -21,14 +36,44 @@ export default function Register() {
   const from = location.state?.from
   const nextParam = new URLSearchParams(location.search).get('next')
 
-  const set = (key) => (e) => setForm(f => ({ ...f, [key]: e.target.value }))
+  const set = (key) => (e) => {
+    // An error about the old value would contradict the line under the field.
+    setError(null)
+    setForm(f => ({ ...f, [key]: e.target.value }))
+  }
+
+  const name = form.username.trim()
+  const invite = form.invite_code.trim()
+  const checkFor = `${invite}\n${name}`
+  const liveCheck = check && check.for === checkFor ? check : null
+  const status = usernameStatus(name, invite, liveCheck)
+  const hasVerdict = status.key !== 'auth.usernameRule'
+
+  // Ask whether the name is free once typing pauses. Only for a name that
+  // already fits the rule, and only with an invite code: the server answers
+  // nothing about existing accounts without one.
+  useEffect(() => {
+    if (!invite || usernameProblem(name)) return undefined
+    let stale = false
+    const timer = setTimeout(async () => {
+      const d = await api.post('/api/auth/username-available', { username: name, invite_code: invite })
+      // A submit may have answered for this exact name meanwhile; it wins.
+      if (!stale) setCheck(prev => (prev && prev.for === checkFor && prev.fromSubmit) ? prev : { for: checkFor, ...checkFromResponse(d) })
+    }, CHECK_DELAY_MS)
+    return () => { stale = true; clearTimeout(timer) }
+  }, [name, invite, checkFor])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setError('')
-    if (form.password !== form.confirm) return setError(t('auth.passwordMismatch'))
+    setError(null)
+    const problem = usernameProblem(name)
+    if (problem) {
+      usernameRef.current?.focus()
+      return setError({ key: `errors.${problem.code}`, params: problem.params })
+    }
+    if (form.password !== form.confirm) return setError({ key: 'auth.passwordMismatch' })
     const pwErr = validatePassword(form.password)
-    if (pwErr) return setError(t(pwErr))
+    if (pwErr) return setError({ key: pwErr })
     setLoading(true)
     try {
       const data = await api.post('/api/auth/signup', {
@@ -42,10 +87,15 @@ export default function Register() {
         const target = nextParam || (from ? `${from.pathname || ''}${from.search || ''}${from.hash || ''}` : '')
         navigate(target || '/home', { replace: true })
       } else {
-        setError(data.error || t('auth.registrationFailed'))
+        if (data.code === 'USERNAME_TAKEN') {
+          // Someone took it between the check and the submit.
+          setCheck({ for: checkFor, state: 'unavailable', code: data.code, fromSubmit: true })
+          usernameRef.current?.focus()
+        }
+        setError(!data.status ? { key: 'auth.connectionError' } : { response: data })
       }
     } catch {
-      setError(t('auth.connectionError'))
+      setError({ key: 'auth.connectionError' })
     } finally {
       setLoading(false)
     }
@@ -103,36 +153,79 @@ export default function Register() {
             borderRadius: 16, padding: 'clamp(1rem, 4vw, 2rem) clamp(1rem, 4vw, 2rem) clamp(0.8rem, 3vw, 1.75rem)',
             boxShadow: '0 8px 32px rgba(0,0,0,0.10)',
             border: '1px solid rgba(255,255,255,0.65)',
+            ...CARD_TOKENS,
           }}>
             <h2 style={{ fontWeight: 700, marginBottom: 4, fontSize: '1.3rem', textAlign: 'center' }}>{t('auth.createAccount')}</h2>
             <div style={{ marginBottom: '1.4rem' }} />
 
-            {error && <div className="alert alert-danger py-2 small mb-3">{error}</div>}
-
             <form onSubmit={handleSubmit}>
               {[
+                // The invite code comes first: a username can only be checked with one.
+                { key: 'invite_code',  label: t('auth.inviteCode'),  type: 'text',     icon: 'fa-ticket-alt',  placeholder: t('auth.enterInviteCode') },
                 { key: 'username',     label: t('auth.username'),    type: 'text',     icon: 'fa-user',        placeholder: t('auth.chooseUsername') },
                 { key: 'display_name', label: t('auth.displayName'), type: 'text',     icon: 'fa-id-badge',    placeholder: t('auth.optionalName') },
                 { key: 'password',     label: t('auth.password'),    type: 'password', icon: 'fa-lock',        placeholder: t('auth.passwordHint') },
                 { key: 'confirm',      label: t('auth.confirm'),     type: 'password', icon: 'fa-lock',        placeholder: t('auth.confirmPassword') },
-                { key: 'invite_code',  label: t('auth.inviteCode'),  type: 'text',     icon: 'fa-ticket-alt',  placeholder: t('auth.enterInviteCode') },
               ].map(({ key, label, type, icon, placeholder }) => (
                 <div className="mb-3" key={key}>
-                  <label className="form-label fw-semibold" style={{ fontSize: '.875rem' }}>{label}</label>
+                  <label htmlFor={`reg-${key}`} className="form-label fw-semibold" style={{ fontSize: '.875rem' }}>{label}</label>
                   <div className="login-group">
-                    <i className={`fas ${icon} login-icon`} />
+                    <i className={`fas ${icon} login-icon`} aria-hidden="true" />
                     <input
+                      id={`reg-${key}`}
+                      ref={key === 'username' ? usernameRef : undefined}
                       type={type}
                       className="login-input"
                       placeholder={placeholder}
                       value={form[key]}
                       onChange={set(key)}
+                      // Locked while a submit is in flight, so its answer is
+                      // always about what the fields still say.
+                      readOnly={loading}
                       required={key !== 'display_name'}
-                      autoComplete={type === 'password' ? 'new-password' : key}
+                      autoComplete={type === 'password' ? 'new-password' : key === 'username' ? 'username' : 'off'}
+                      {...(key === 'username' ? {
+                        autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false,
+                        'aria-invalid': status.tone === 'bad' ? 'true' : undefined,
+                        'aria-describedby': 'reg-username-rule reg-username-status',
+                      } : null)}
+                      {...(key === 'display_name' ? { 'aria-describedby': 'reg-display_name-hint' } : null)}
                     />
                   </div>
+                  {key === 'username' && (
+                    <>
+                      {/* The rule is always there; the verdict appears under it. */}
+                      <div id="reg-username-rule" style={{ ...HINT_STYLE, color: TONE_COLOR.hint }}>
+                        {t('auth.usernameRule', { min: USERNAME_MIN, max: USERNAME_MAX })}
+                      </div>
+                      <div
+                        id="reg-username-status"
+                        role="status"
+                        data-tone={hasVerdict ? status.tone : undefined}
+                        style={hasVerdict
+                          ? { ...HINT_STYLE, color: TONE_COLOR[status.tone], fontWeight: TONE_ICON[status.tone] ? 600 : 400 }
+                          : undefined}
+                      >
+                        {hasVerdict && TONE_ICON[status.tone] && <i className={`fas ${TONE_ICON[status.tone]}`} aria-hidden="true" style={{ marginRight: '.35rem' }} />}
+                        {hasVerdict && t(status.key, status.params)}
+                      </div>
+                    </>
+                  )}
+                  {key === 'display_name' && (
+                    <div id="reg-display_name-hint" style={{ ...HINT_STYLE, color: TONE_COLOR.hint }}>
+                      {t('auth.displayNameHint')}
+                    </div>
+                  )}
                 </div>
               ))}
+
+              {/* Next to the button, as on the sign-in page: the form is taller
+                  than a phone screen, and an error at the top would be off it. */}
+              {error && (
+                <div id="reg-error" className="alert alert-danger py-2 small mb-3" role="alert">
+                  {error.response ? errText(error.response, t, 'auth.registrationFailed') : t(error.key, error.params)}
+                </div>
+              )}
 
               <button
                 type="submit"

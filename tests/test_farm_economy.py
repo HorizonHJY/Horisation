@@ -120,8 +120,8 @@ def test_shop_categories_fields_level_unlock_and_counts(client):
     assert [c['key'] for c in shop['categories']] == cfg.SHOP_CATEGORIES
     assert shop['prices_day'] == '2026-12-19'
     items = {i['slug']: i for c in shop['categories'] for i in c['items']}
-    assert items['carrot']['planted_now'] == 1 and items['carrot']['limit'] == 3
-    assert items['durian']['limit'] == 1 and items['durian']['unlock_level'] == 6
+    assert items['carrot']['planted_now'] == 1 and items['carrot']['limit'] is None and not items['carrot']['tree']
+    assert items['durian']['limit'] is None and items['durian']['tree'] and items['durian']['unlock_level'] == 6
     assert items['watermelon']['unlocked'] and items['watermelon']['unlock_price'] is None
     assert not items['grape']['unlocked'] and items['wheat']['unlock_price'] == 50
     assert items['plot'] == {'slug': 'plot', 'next_slot': 6, 'price': 100}

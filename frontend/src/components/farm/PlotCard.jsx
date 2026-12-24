@@ -1,6 +1,6 @@
 import React, { useId } from 'react'
 import { useI18n } from '../../i18n'
-import { artStage, canSteal, fmtDuration, growthInfo, isWilting, plotState, secondsLeft } from '../../lib/farm'
+import { artStage, canSteal, fmtDuration, growthInfo, isWilting, plotName, plotState, secondsLeft } from '../../lib/farm'
 import CropArt from './CropArt'
 import FarmEffects from './FarmEffects'
 
@@ -12,7 +12,7 @@ export default function PlotCard({ plot, me, now, busy, onSteal, effect, visitor
   const empty = !plot.crop
   const protectedNow = plot.state === 'ripe' && secondsLeft(plot.protected_until, now) > 0
   const ready = plot.durian?.next_fruit_at || plot.ready_at
-  const slot = t('farm.plot', { n: plot.slot + 1 })
+  const slot = plotName(plot, t)
   const disabled = busy || !canSteal(plot, me)
   const plotEffect = effect?.slot === plot.slot && effect.visitor && effect.owner === visitorOwner ? effect : null
   return <article className={`farm-plot${plot.state === 'ripe' ? ' farm-plot--glow' : ''}`} data-slot={plot.slot}>

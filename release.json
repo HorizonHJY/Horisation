@@ -1,8 +1,8 @@
 {
-  "version": "1.0.78",
-  "display": "1.0.78",
-  "git_sha": "38d54e4",
-  "released_at": "2026-12-24T17:16:13Z",
-  "summary_zh": "导出分享图时，商品描述再长也不会卡住网站。",
-  "summary_en": "Exporting the share card no longer stalls the site when a listing has a very long description."
+  "version": "1.0.82",
+  "display": "1.0.82",
+  "git_sha": "470d099",
+  "released_at": "2026-12-24T23:15:45Z",
+  "summary_zh": "农场的作物现在从土里长出来，田边多了会走动的鸡、羊和青蛙；普通作物不再限制种植数量，芒果树和榴莲树改种在田边的草地上（5 级、6 级开放）。",
+  "summary_en": "Farm crops now grow out of the soil, with hens, sheep and a frog moving around the field. Field crops no longer have a planting limit, and the mango and durian trees now stand on the lawn beside the field (from level 5 and 6)."
 }

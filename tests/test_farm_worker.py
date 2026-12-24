@@ -106,17 +106,17 @@ def test_online_only_socket_offline_push(farm, transport, monkeypatch):
 def test_durian_waits_for_next_fruit_not_initial_ready_and_rearms_each_cycle(farm, transport):
     clock = farm[1]
     set_xp('a', 30000)
-    db.plant('a', 0, 'durian')
+    db.plant('a', 13, 'durian')
     assert not db.pending_ripe(clock['now'])
     clock['now'] += timedelta(hours=48)
     worker._run_once()
     assert len(transport[0]) == 1
-    db.harvest('a', 0)
+    db.harvest('a', 13)
     assert not db.pending_ripe(clock['now'])  # ready_at already past, next_fruit_at tomorrow
     clock['now'] += timedelta(hours=24)
     clock['day'] = '2026-12-22'
     due = db.pending_ripe(clock['now'])
-    assert due == [{'owner': 'a', 'slot': 0, 'crop_seq': 2}]
+    assert due == [{'owner': 'a', 'slot': 13, 'crop_seq': 2}]
     worker._run_once()
     assert len(transport[0]) == 2 and not db.pending_ripe(clock['now'])
 

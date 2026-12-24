@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { useAuth } from '../App'
 import { useI18n, errText } from '../i18n/index.jsx'
@@ -127,7 +128,7 @@ export default function SystemManagement() {
     <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '900px' }}>
       <Toast toast={toast} />
 
-      <PageHead title={t('system.heading')} icon="fas fa-cogs" />
+      <PageHead title={t('system.heading')} icon={pageIcon('/admin/system')} />
 
       {/* ── Version history ── */}
       <div className="card shadow-sm mb-4" data-testid="version-section">

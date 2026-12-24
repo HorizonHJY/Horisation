@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { PageIcon } from '../components/PageShell'
+import { pageIcon } from '../nav'
 import { Volume2, VolumeX } from 'lucide-react'
 import { api } from '../api'
 import { errText, useI18n, usePageTitle } from '../i18n'
@@ -17,7 +19,7 @@ import FriendFarmList from '../components/farm/FriendFarmList'
 import FriendFarm from '../components/farm/FriendFarm'
 import FarmLog from '../components/farm/FarmLog'
 import PriceBoard from '../components/farm/PriceBoard'
-import { fmtDuration, MAX_PLOTS, secondsLeft, stolenBubbles, tutorialStep } from '../lib/farm'
+import { fieldPlots, fmtDuration, MAX_PLOTS, secondsLeft, stolenBubbles, tutorialStep } from '../lib/farm'
 import { ripePlots } from '../lib/farmHarvest'
 import { createFarmSound } from '../lib/farmSound'
 import './Farm.css'
@@ -264,7 +266,7 @@ export default function Farm() {
   const menuPlot = tab === 'my' && menuSlot != null ? me?.plots?.find(plot => plot.slot === menuSlot) : null
   const celebrationText = celebration?.text || ''
   return <div className={`farm-page farm-ui${tab === 'my' ? ' farm-page--my' : ''}`} data-paused={paused || undefined}>
-    <header className="farm-header"><h1>{t('nav.farm')}</h1>
+    <header className="farm-header"><h1><PageIcon icon={pageIcon('/farm')} inline />{t('nav.farm')}</h1>
       {me && <div className="farm-wallet"><WalletCoins coins={me.coins} effect={effect} label={n => t('farm.coins', { n })} /><span>{t('farm.level', { n: me.level })}</span><span key={me.warehouse_count} className={effect?.action === 'harvest' ? 'farm-bump' : undefined}>{t('farm.capacity', { n: me.warehouse_count, cap: me.warehouse_cap })}</span>
         <button type="button" className="farm-sound" aria-pressed={soundOn} aria-label={t(soundOn ? 'farm.sound.on' : 'farm.sound.off')} title={t(soundOn ? 'farm.sound.on' : 'farm.sound.off')} onClick={toggleSound}>{soundOn ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}</button></div>}
     </header>
@@ -277,8 +279,9 @@ export default function Farm() {
     {step && step !== 'complete' && <TutorialOverlay step={step} tab={tab} countdown={fmtDuration(secondsLeft(tutorialPlot?.ready_at, now))} busy={busy} onNext={nextTutorial} onSkip={skipTutorial} />}
     {!me ? unavailable('me') : <div className="farm-panel" aria-busy={busy}>
       {tab === 'my' && <section><h2 className="visually-hidden">{t('farm.tabs.my')}</h2>
-        <FarmScene now={now}><PlotGrid effect={effect} highlightSlot={step === 'plant' || step === 'harvest' ? tutorialPlot?.slot : null} plots={me.plots || []} now={now} busy={busy || !data.shop}
-          menuSlot={menuPlot ? menuSlot : null} pendingSlot={pendingSlot} bubbles={bubbles} onOpen={openMenu} locked={(me.plots || []).length < MAX_PLOTS ? 1 : 0} onLocked={() => goShop('plot')} /></FarmScene>
+        <FarmScene now={now} orchard={(me.tree_pits || []).length > 0}><PlotGrid effect={effect} highlightSlot={step === 'plant' || step === 'harvest' ? tutorialPlot?.slot : null} plots={me.plots || []} now={now} busy={busy || !data.shop}
+          menuSlot={menuPlot ? menuSlot : null} pendingSlot={pendingSlot} bubbles={bubbles} onOpen={openMenu} locked={Math.max(0, MAX_PLOTS - fieldPlots(me.plots).length)} onLocked={() => goShop('plot')}
+          pits={me.tree_pits || []} onLockedPit={pit => setNotice(t('farm.pit.lockedNotice', { level: pit.level, crop: pit.crops.map(crop => t(`farm.crop.${crop}`)).join(' / ') }))} /></FarmScene>
         <div className="farm-bar">
           <HarvestAll count={ripePlots(me.plots, now).length} busy={busy} result={batch} free={me.warehouse_cap - me.warehouse_count} onHarvest={() => act('harvest_all', {})} onSell={goWarehouse} />
           <p className="farm-hint farm-scene-note">{t('farm.fertilizerOwned', { n: me.items?.fertilizer })}</p>
