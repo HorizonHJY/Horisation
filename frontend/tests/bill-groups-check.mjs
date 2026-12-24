@@ -73,6 +73,11 @@ async function open({ width, lang, theme = 'light', expenses = EXPENSES }) {
     bill.expenses = [...bill.expenses, e]
     await json({ ok: true, expense: e })(route)
   })
+  await context.route(`**/api/bill/bills/${BILL_ID}/expenses/*`, async route => {
+    const id = Number(route.request().url().split('/').pop())
+    bill.expenses = bill.expenses.map(e => e.id === id ? { ...e, ...route.request().postDataJSON() } : e)
+    await json({ ok: true })(route)
+  })
   const page = await context.newPage()
   await page.clock.setFixedTime(new Date(NOW))
   const errors = collectErrors(page)
@@ -114,7 +119,7 @@ try {
         assert.deepEqual(await page.locator('.exp-date-group__date').allInnerTexts(), monthsOf(EXPENSES).map(label))
         assert.deepEqual(await openLabels(), [label('2026-12')])
         assert.equal(await rows.count(), 2)
-        assert.equal(await page.locator('.exp-range__hint').count(), 0, 'no hint under All')
+        assert.equal(await page.locator('.exp-range__hint').innerText(), '', 'no hint under All')
         const totalLine = await page.locator('.exp-total').innerText()
         assert.ok(totalLine.includes(fmt.money(EXPENSES.reduce((s, e) => s + e.amount, 0))))
         await shot(page, `after-${width}-${lang}`)
@@ -151,7 +156,7 @@ try {
           for (let i = 1; i < await heads.count(); i++) await heads.nth(i).click()
           assert.equal(await page.locator('.exp-total').innerText(), totalLine, `${range}: overall total`)
           const hint = page.locator('.exp-range__hint')
-          assert.equal(await hint.count(), range === 'all' ? 0 : 1)
+          if (range === 'all') assert.equal(await hint.innerText(), '')
           if (range !== 'all') {
             assert.ok((await hint.innerText()).includes(String(want.length)))
             assert.ok((await hint.innerText()).includes(String(EXPENSES.length)))
@@ -176,15 +181,46 @@ try {
         for (const s of SETTLEMENTS) assert.ok(settle.all.plan.includes(fmt.money(s.amount)))
         for (const range of ['1m', '3m', '1y']) assert.deepEqual(settle[range], settle.all, `${range}: settlement moved`)
 
-        // ── Adding an entry the filter would hide goes back to All ──────────
+        // ── The status line is one element whose text changes ───────────────
+        await chip('all').click()
+        await page.locator('.exp-range__hint').evaluate(el => { window.__hint = el })
+        await chip('1m').click()
+        assert.equal(await page.locator('.exp-range__hint').evaluate(el => el === window.__hint && el.textContent !== ''), true, 'live region remounted')
+
+        // ── Folds survive a visit to Settlement ─────────────────────────────
+        await chip('3m').click()
+        await heads.nth(0).click()
+        await heads.nth(2).click()
+        await tab('settlement').click()
+        await tab('expenses').click()
+        assert.deepEqual(await openLabels(), [label('2026-10')], 'folds lost on tab switch')
+        await heads.nth(0).click()
+        await heads.nth(2).click()
+
+        // ── An entry the filter would hide: back to All, its month unfolded ─
         await chip('1m').click()
         await page.getByRole('button', { name: x.add }).click()
         await page.getByPlaceholder(dict.bill.form.descPlaceholder).fill('Old receipt')
         await page.locator('input[type="number"]').fill('30')
         await page.locator('input[type="date"]').fill('2026-01-20')
         await page.locator('.btn-primary', { hasText: dict.bill.form.addConfirm }).click()
-        await page.locator('.exp-range__hint').waitFor({ state: 'detached' })
+        await page.getByText('Old receipt', { exact: true }).waitFor()
         assert.equal(await chip('all').getAttribute('aria-pressed'), 'true')
+        assert.deepEqual(await openLabels(), [label('2026-12'), label('2026-01')])
+
+        // ── Editing an entry into a folded month unfolds that month ─────────
+        await page.locator('.exp-date-group__body > .card', { hasText: 'Old receipt' }).getByRole('button', { name: x.editOne }).click()
+        await page.locator('input[type="date"]').fill('2026-03-20')
+        await page.locator('.btn-primary', { hasText: dict.bill.form.saveEdit }).click()
+        await page.locator('.exp-date-group', { hasText: label('2026-03') }).getByText('Old receipt', { exact: true }).waitFor()
+
+        // ── Leaving the bill resets the filter and the folds ────────────────
+        await chip('1y').click()
+        await page.locator('.fa-arrow-left').click()
+        await page.getByText('Apartment 2026', { exact: true }).click()
+        await heads.first().waitFor()
+        assert.equal(await chip('all').getAttribute('aria-pressed'), 'true')
+        assert.deepEqual(await openLabels(), [label('2026-12')])
 
         // ── Language switches in place, filter and folds kept ───────────────
         await chip('3m').click()
@@ -209,6 +245,10 @@ try {
         await p2.getByText(x.rangeEmpty, { exact: true }).waitFor()
         assert.equal(await p2.locator('.exp-date-group').count(), 0)
         await shot(p2, `empty-${width}-${lang}`)
+        if (width === 390) {
+          const box = await p2.getByRole('button', { name: x.showAll, exact: true }).boundingBox()
+          assert.ok(box.height >= 44, `Show all is ${box.height}px on touch`)
+        }
         await p2.getByRole('button', { name: x.showAll, exact: true }).click()
         assert.ok(await p2.locator('.exp-date-group').count() > 0)
         assert.deepEqual(old.errors.pageerrors, [])

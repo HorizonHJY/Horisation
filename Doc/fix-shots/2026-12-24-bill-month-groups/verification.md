@@ -6,9 +6,9 @@
 
 | 检查 | 结果 |
 |---|---|
-| `frontend/tests/bill-groups-check.mjs` | 4/4 通过（中英 × 390／1440）：默认展开、四种筛选、鼠标和键盘折叠、每月笔数和小计、四种筛选下结算页完全一致、空状态、记旧账自动回到「全部」、切换语言不重载、筛选按钮不换行、无横向溢出、无页面报错 |
+| `frontend/tests/bill-groups-check.mjs` | 4/4 通过（中英 × 390／1440）：默认展开、四种筛选、鼠标和键盘折叠、每月笔数和小计、四种筛选下结算页完全一致、空状态、记旧账或改日期后自动展开那个月（必要时回到「全部」）、切换标签保留筛选和折叠、换账本重置、触屏「显示全部」不低于 44px、切换语言不重载、筛选按钮不换行、无横向溢出、无页面报错 |
 | `frontend/tests/bill-friend-picker-check.mjs` | 4/4 通过（原有检查） |
-| `npm test` | 255 项中 253 项通过。未过的 2 项（CJK 预算、集市文案边界）指向的都是本次没改的集市文件，是 Windows 路径分隔符和换行造成的，开发日志 12-23 已有记录 |
+| `npm test` | 257 项中 255 项通过。未过的 2 项（CJK 预算、集市文案边界）指向的都是本次没改的集市文件，是 Windows 路径分隔符和换行造成的，开发日志 12-23 已有记录 |
 | i18n shadow check、`npm run build` | 通过；`scripts/i18n-budget.json` 未改 |
 | `tests/test_travel_bill.py`、`tests/test_bill_friends.py` | 25 项通过 |
 

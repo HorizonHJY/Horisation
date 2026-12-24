@@ -36,13 +36,18 @@ export function inRange(expense, range, todayISO) {
   return day !== null && day >= start
 }
 
+/** The group an expense falls into: YYYY-MM-DD, YYYY-MM or NO_DATE. */
+export function groupKey(expense, by = 'day') {
+  const day = expenseDay(expense)
+  return day === null ? NO_DATE : by === 'month' ? day.slice(0, 7) : day
+}
+
 /** [{ key, items, total }], newest first, undated last. `by` is 'day' (key
  *  YYYY-MM-DD, the server's order inside) or 'month' (key YYYY-MM, newest day first inside). */
 export function groupExpenses(expenses, by = 'day') {
   const map = new Map()
   for (const e of expenses || []) {
-    const day = expenseDay(e)
-    const key = day === null ? NO_DATE : by === 'month' ? day.slice(0, 7) : day
+    const key = groupKey(e, by)
     if (!map.has(key)) map.set(key, [])
     map.get(key).push(e)
   }

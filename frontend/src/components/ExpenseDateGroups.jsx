@@ -4,12 +4,17 @@ import { NO_DATE, groupExpenses } from '../lib/billGroups'
 
 /* Expenses grouped by when they were spent: by day (a trip) or by month (a
    bill that runs for a year). The newest group opens by default; older ones
-   stay folded so a long ledger is not one endless list. */
-export default function ExpenseDateGroups({ expenses, renderRow, by = 'day' }) {
+   stay folded so a long ledger is not one endless list.
+
+   `toggled` holds only what was opened or closed on purpose, { key: isOpen }.
+   A page that must keep it across a tab switch, or open a group itself, passes
+   `toggled` and `setToggled`; otherwise the component keeps its own. */
+export default function ExpenseDateGroups({ expenses, renderRow, by = 'day', ...fold }) {
   const { t, fmt } = useI18n()
   const groups = useMemo(() => groupExpenses(expenses, by), [expenses, by])
-  // Only what the reader toggled; everything else follows the default.
-  const [toggled, setToggled] = useState({})
+  const own = useState({})
+  const toggled = fold.toggled ?? own[0]
+  const setToggled = fold.setToggled ?? own[1]
 
   const label = key => key === NO_DATE ? t('bill.expenses.noDate')
     : by === 'month' ? fmt.monthYear(`${key}-01`) : fmt.date(key)

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { api } from '../api'
 import { roundCents } from '../lib/roundCents'
-import { RANGES, inRange } from '../lib/billGroups'
+import { RANGES, groupKey, inRange } from '../lib/billGroups'
 import { isImeEnter } from '../lib/enterSubmit'
 import ExpenseForm from '../components/ExpenseForm'
 import MemberChips from '../components/MemberChips'
@@ -260,13 +260,16 @@ function ParticipantsPanel({ bill, onRefresh, showToast }) {
 // ── Expenses panel ────────────────────────────────────────────────────────────
 /* `range` only decides which rows the list shows. The total, the charts and
    the settlement always read bill.expenses, never `shown`. */
-function ExpensesPanel({ bill, onRefresh, range, setRange }) {
+function ExpensesPanel({ bill, onRefresh, range, setRange, toggled, setToggled }) {
   const { t, fmt } = useI18n()
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(null)
 
-  // A saved entry must stay visible: if the filter would hide it, show All.
-  const keepVisible = (payload) => { if (!inRange(payload, range)) setRange('all') }
+  // A saved entry must be visible: unfold its month, and show All if the filter would hide it.
+  const reveal = (payload) => {
+    if (!inRange(payload, range)) setRange('all')
+    setToggled(prev => ({ ...prev, [groupKey(payload, 'month')]: true }))
+  }
 
   async function deleteExpense(id) {
     await api.delete(`/api/bill/bills/${bill.id}/expenses/${id}`)
@@ -307,7 +310,7 @@ function ExpensesPanel({ bill, onRefresh, range, setRange }) {
         <ExpenseForm participants={bill.participants}
           onSubmit={async (payload) => {
             const d = await api.post(`/api/bill/bills/${bill.id}/expenses`, payload)
-            if (d.ok) { setAdding(false); keepVisible(payload); onRefresh() }
+            if (d.ok) { setAdding(false); reveal(payload); onRefresh() }
             return d
           }}
           onCancel={() => setAdding(false)} />
@@ -316,7 +319,7 @@ function ExpensesPanel({ bill, onRefresh, range, setRange }) {
         <ExpenseForm key={editing.id} participants={bill.participants} expense={editing}
           onSubmit={async (payload) => {
             const d = await api.put(`/api/bill/bills/${bill.id}/expenses/${editing.id}`, payload)
-            if (d.ok) { setEditing(null); keepVisible(payload); onRefresh() }
+            if (d.ok) { setEditing(null); reveal(payload); onRefresh() }
             return d
           }}
           onCancel={() => setEditing(null)} />
@@ -331,11 +334,10 @@ function ExpensesPanel({ bill, onRefresh, range, setRange }) {
               </button>
             ))}
           </div>
-          {range !== 'all' && (
-            <p className="exp-range__hint" role="status">
-              {t('bill.expenses.rangeHint', { shown: shown.length, n: bill.expenses.length })}
-            </p>
-          )}
+          {/* Always mounted: a live region is only read out when its text changes. */}
+          <p className="exp-range__hint" role="status">
+            {range !== 'all' && t('bill.expenses.rangeHint', { shown: shown.length, n: bill.expenses.length })}
+          </p>
         </div>
       )}
       {bill.expenses.length === 0 ? (
@@ -348,7 +350,7 @@ function ExpensesPanel({ bill, onRefresh, range, setRange }) {
           </button>
         </div>
       ) : (
-        <ExpenseDateGroups by="month" expenses={shown} renderRow={e => {
+        <ExpenseDateGroups by="month" toggled={toggled} setToggled={setToggled} expenses={shown} renderRow={e => {
             const share = roundCents(parseFloat(e.amount) / (e.splitAmong.length || 1)).toFixed(2)
             return (
               <div key={e.id} className="card border-0 shadow-sm" style={{ borderRadius: 10 }}>
@@ -535,6 +537,7 @@ export default function BillSplit() {
   const [bill, setBill]           = useState(null)
   const [tab, setTab]             = useState('expenses')
   const [range, setRange]         = useState('all')   // expense list filter, per opened bill
+  const [toggled, setToggled]     = useState({})      // months folded or unfolded by hand, per opened bill
   const [newName, setNewName]     = useState('')
   const [joinCode, setJoinCode]   = useState('')
   const [creating, setCreating]   = useState(false)
@@ -561,7 +564,7 @@ export default function BillSplit() {
   }, [])
 
   useEffect(() => { loadMyBills() }, [loadMyBills])
-  useEffect(() => { setRange('all') }, [selectedId])
+  useEffect(() => { setRange('all'); setToggled({}) }, [selectedId])
   useEffect(() => {
     if (selectedId) loadBill(selectedId)
     else setBill(null)
@@ -802,7 +805,8 @@ export default function BillSplit() {
       </div>
 
       {tab === 'participants' && <ParticipantsPanel bill={bill} onRefresh={() => loadBill(bill.id)} showToast={showToast} />}
-      {tab === 'expenses'     && <ExpensesPanel     bill={bill} onRefresh={() => loadBill(bill.id)} range={range} setRange={setRange} />}
+      {tab === 'expenses'     && <ExpensesPanel     bill={bill} onRefresh={() => loadBill(bill.id)} range={range} setRange={setRange}
+                                                           toggled={toggled} setToggled={setToggled} />}
       {tab === 'settlement'   && <SettlementPanel   bill={bill} onRefresh={() => loadBill(bill.id)} showToast={showToast} />}
     </div>
   )

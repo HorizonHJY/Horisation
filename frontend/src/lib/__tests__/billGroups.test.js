@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { NO_DATE, expenseDay, groupExpenses, inRange, rangeStart } from '../billGroups.js'
+import { NO_DATE, expenseDay, groupExpenses, groupKey, inRange, rangeStart } from '../billGroups.js'
 
 const TODAY = '2026-12-24'
 const e = (id, spentAt, amount = 10) => ({ id, spentAt, amount })
@@ -31,6 +31,12 @@ test('inRange includes the cutoff day and future days; undated only under all', 
   assert.equal(inRange(e(1, null), '1y', TODAY), false)
   assert.equal(inRange(e(1, 'soon'), '1y', TODAY), false)
   assert.equal(inRange(e(1, null), 'all', TODAY), true)
+})
+
+test('groupKey names the group a saved expense lands in', () => {
+  assert.equal(groupKey(e(1, '2026-01-20'), 'month'), '2026-01')
+  assert.equal(groupKey(e(1, '2026-01-20')), '2026-01-20')
+  assert.equal(groupKey(e(1, ''), 'month'), NO_DATE)
 })
 
 test('month groups are newest first with undated last, a count and a cent-exact subtotal', () => {
