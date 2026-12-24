@@ -126,8 +126,9 @@ Once the change is approved:
 4. **Write the commit message as *why*, not *what*.**
 5. **`git push origin main`** — this triggers the GitHub Actions deploy to EC2
    (`.github/workflows/deploy.yml`, `paths-ignore` for docs-only pushes).
-6. **Report**: commit hash, screenshots for each surface, deploy note, and
-   whether any leftover dev processes should be killed.
+6. **Report**: commit hash, screenshots for each surface (attached to the PR,
+   not committed — see `CLAUDE.md` 文档规则 5), deploy note, and whether any
+   leftover dev processes should be killed.
 
 Documentation updates (log structure, status lines, README feature table, new-domain
 docs, evidence paths) follow `CLAUDE.md` → `Before Every Push — update the docs`;
@@ -183,7 +184,7 @@ measurements yourself, and don't take its word for build status.
 
 ## 6. 收尾上线
 1. 还原所有调试改动（proxy、端口、临时脚本）。
-2. 精确 `git add` 本次相关文件；不提交 `_shots`、`node_modules`、临时文件。
+2. 精确 `git add` 本次相关文件；不提交 `_shots`、`node_modules`、临时文件，也不提交测试和验收的截图、录屏、样例 PDF（贴到 PR 里）。
 3. 版本号不用自己升，也不要在 PR 里改 `release.json`。PR 描述里写好「用户可见更新」（中文、英文各一句）和一行评审记录（`Reviewed-by: <评审人> — <结论>` 或 `Unreviewed: <作者模型>`），合并进 main 后部署流程自动把版本号加一、把这两句写进 `release.json`、测试构建通过后提交回 main，再部署这个新版本，见下面「自动发版」。docs-only / 不带产品改动的提交在提交信息里单独一行写 `[no-release]`。`release.json` 是版本的唯一来源：构建时写进前端包（设置页的备用值），部署成功后写进 `app_releases` 表（失败的部署不写），设置页和 System 页显示的都是这张表的最新一条。`frontend/package.json` 的 `version` 只是占位，不是网站版本。
 4. commit 信息写「为什么」，不是「改了什么」。
 5. push `main`，触发 GitHub Actions 部署 EC2。
@@ -238,7 +239,7 @@ Actions 绿了不等于用户能看到。
 - 部署状态与 bundle 是否一致
 - 改了什么（短句、编号）
 - 验证结果（实测数字）
-- 截图
+- 截图（贴在 PR 里，不提交进仓库；见 `CLAUDE.md` 文档规则第 5 条）
 - 模型说明（谁写的）
 
 

@@ -616,7 +616,13 @@ whichever of these the change touched, and commit them in the same push:
 2. **状态更新**：负责合并或发版的会话，要把对应条目里的「本地／未发布」改成「1.0.XX · 提交号 · 已上线」，不用「Release N+1」这类代号。每个版本至少一条日志。
 3. **入口文件**：加或删一个用户能看到的功能时，同时更新 `README.md` 的功能表，每行链接到该功能的文档；删功能时也删掉本文件（`CLAUDE.md`）里对应的接口说明。
 4. **新领域**：没有对应文档时，新建 `Doc/<领域>.md` 并加进 `README.md` 的 Project Docs 目录。计划文件放进仓库的 `Doc/plans/`，不引用仓库外的路径。
-5. **证据写法**：日志只写结果和数字。截图等证据放 `Doc/fix-shots/<日期>-<主题>/`，不写 `/tmp`、`/Users` 路径和运行编号。
+5. **证据写法（2026-12-24 改）**：测试和验收的图片不进仓库，放到 PR 里。
+   - 截图、录屏、样例 PDF 不提交进 git。贴在 PR 描述或评论里，或者作为 CI 附件。本地先存到仓库外的目录；测试脚本默认写 `Doc/fix-shots/` 的，用 `SHOT_DIR` / `SHOTS_DIR` 指到仓库外，或者不要 `git add` 这些文件。
+   - 文字结论照旧留在仓库：结果写 `Doc/log.md`，只写结果和数字；测量数字和评审结论写 `Doc/fix-shots/<日期>-<主题>/verification.md`，这个目录以后只放文字文件。要指向图片时写 PR 链接，不写 `/tmp`、`/Users` 路径和运行编号。
+   - 上线前仍然要把 390 和 1440 的截图发给 Horizon 看，等他点头。
+   - 产品本身要用的图片（`frontend/public/`、`frontend/src/` 里的图）不受影响。
+   - 手上的工具没法把图片传到 PR 时，在 PR 里写明，并提一个可行的做法（例如让 CI 上传附件，或者把图直接发给 Horizon），不要改成提交进仓库。
+   - 仓库里已有的旧截图先保留，不删，也不改写历史。
 
 A PreToolUse hook (`.claude/hooks/docs-before-push.sh`) blocks a `git push` whose
 commits change code but no `.md` file. It can only check that *some* doc moved,
