@@ -38,7 +38,7 @@ const DICT = { en, zh }
 // group -> the page to stand on, and what the bar must offer there
 const GROUPS = [
   { key: 'trade',   path: '/market',            bar: ['/market', '/tasks', '/sublets'], active: 0 },
-  { key: 'social',  path: '/feedback',          bar: ['/feedback', '/friends', '/groups'], active: 0 },
+  { key: 'social',  path: '/feedback',          bar: ['/friends', '/groups', '/feedback'], active: 2 },
   { key: 'fun',     path: '/bazi',              bar: ['/tarot', '/bazi', '/mbti'], active: 1 },
   { key: 'game',    path: '/fun/truth-or-dare', bar: ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover'], active: 1 },
   { key: 'toolkit', path: '/hormemo',           bar: ['/hormemo', '/travel', '/bill-split'], active: 0 },
@@ -100,7 +100,7 @@ const dockState = (page) => page.evaluate(() => {
   const last = [...pc.children].filter(c => c.getBoundingClientRect().height > 0).pop()
   return {
     hrefs: [...el.querySelectorAll('a')].map(a => a.getAttribute('href')),
-    labels: [...el.querySelectorAll('.glass-dock__label')].map(l => ({ text: l.textContent, cut: l.scrollWidth > l.clientWidth + 1 })),
+    labels: [...el.querySelectorAll('.glass-dock__label')].map(l => ({ text: l.textContent, cut: l.scrollWidth > l.clientWidth + 1, lineH: l.getBoundingClientRect().height, fontPx: parseFloat(getComputedStyle(l).fontSize) })),
     active: [...el.querySelectorAll('a')].findIndex(a => a.getAttribute('aria-current') === 'page'),
     away: el.classList.contains('is-away'), visible: cs.visibility === 'visible' && cs.display !== 'none' && Number(cs.opacity) > 0.99,
     rect: { left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height },
@@ -171,6 +171,9 @@ for (const theme of ['light', 'dark']) for (const width of [390, 1440]) {
     const page = await open(context, g.path)
     const d = await dockState(page)
     check(`${g.key} en: labels whole`, !!d && d.labels.every(l => !l.cut), d ? d.labels.map(l => l.text).join(' / ') : 'no bar')
+    // descenders (the g of Housing) need a line box taller than the glyphs
+    check(`${g.key} en: label line box clears descenders`, !!d && d.labels.every(l => l.lineH >= l.fontPx * 1.3), d ? d.labels.map(l => `${l.lineH}/${l.fontPx}`).join(' ') : 'no bar')
+    if (g.key === 'trade' || g.key === 'social') await page.screenshot({ path: path.join(OUT, `${g.key}-390-en.png`) })
     await page.close()
   }
 
@@ -184,7 +187,7 @@ for (const theme of ['light', 'dark']) for (const width of [390, 1440]) {
     const under = (title) => items.filter(i => i.section === title).map(i => i.text)
     const n = DICT[lang].nav
     check(`menu ${lang}: Trade group`, under(n.trade).join() === [n.market, n.tasks, n.sublets, n.fx].join(), under(n.trade).join(' / '))
-    check(`menu ${lang}: Social group`, under(n.social).map(s => s.replace(/\d+$/, '')).join() === [n.messageBoard, n.friends, n.groups, n.places].join(), under(n.social).join(' / '))
+    check(`menu ${lang}: Social group`, under(n.social).map(s => s.replace(/\d+$/, '')).join() === [n.friends, n.groups, n.messageBoard, n.places].join(), under(n.social).join(' / '))
     const behind = await dockState(page)
     check(`menu ${lang}: bar steps aside for the drawer, page keeps its spacer`, !!behind && behind.away && !behind.visible && behind.bodyClass.includes('has-dock') && !behind.bodyClass.includes('dock-up'), behind ? behind.bodyClass : 'unmounted')
     await page.screenshot({ path: path.join(OUT, `menu-390-${lang}.png`) })
@@ -214,7 +217,7 @@ for (const theme of ['light', 'dark']) for (const width of [390, 1440]) {
     check('FX: trade bar, nothing selected', !!d && d.hrefs.join() === '/market,/tasks,/sublets' && d.active === -1 && d.thumbOpacity < 0.01, d ? `active=${d.active}` : 'no bar')
     await page.screenshot({ path: path.join(OUT, 'fx-390-light.png') }); await page.close()
     page = await open(context, '/places'); d = await dockState(page)
-    check('Places: social bar, nothing selected', !!d && d.hrefs.join() === '/feedback,/friends,/groups' && d.active === -1)
+    check('Places: social bar, nothing selected', !!d && d.hrefs.join() === '/friends,/groups,/feedback' && d.active === -1)
     await page.close()
     page = await open(context, '/home'); d = await dockState(page)
     check('Home: no bar', d === null && !(await page.evaluate(() => document.body.classList.contains('has-dock'))))

@@ -213,8 +213,8 @@ Horisation/
 - The whole map lives in `frontend/src/nav.js`; the sidebar renders it. Items are gated
   **per item** (`canAccess(role, item.feature)`); an item with no `feature` key is open
   to everyone:
-  - All members: Main (Home), Trade (Market, Tasks, Housing, FX), Social (Message Board,
-    Friends, Groups, Places),
+  - All members: Main (Home), Trade (Market, Tasks, Housing, FX), Social (Friends, Groups,
+    Message Board, Places),
     For Fun → Tarot, Toolkit → Memo, Travel Planner
   - `horizon` / `admin` / `svip` additionally see: For Fun → Online Gomoku
   - `vip` and above additionally see: Toolkit → Bill Split

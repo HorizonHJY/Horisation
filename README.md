@@ -11,7 +11,7 @@ A private web platform for close friends — tools, community, and games in one 
 | Feature | Description |
 |---------|-------------|
 | [**Navigation**](Doc/navigation.md) | Menu groups: Trade, Social, Fun, Party Games, Utilities. On a phone, a floating glass bar at the bottom switches between the current group's three main pages |
-| **Market** | Second-hand trading — listings with photos, categories, and a two-step deal flow (interest → seller accepts → buyer confirms received). My Listings exports as a PDF document or one long image, drawn on the server |
+| **Market** | Second-hand trading — listings with photos, categories, and a two-step deal flow (interest → seller accepts → buyer confirms received). My Listings exports as a PDF document or one long image, drawn on the server; the PDF has a cover and one page per item, and the seller picks its file name and which contact details (address, phone, WeChat) go on the cover, none by default |
 | [**Tasks**](Doc/plans/2026-12-24-tasks-offer-help.md) | Task board with two kinds of post: *Need help* (a job with a bounty) and *I can help* (a service you offer, closed and reopened by you). Filter by kind, message the poster directly |
 | [**Message Board**](Doc/data_storage.md#table-messages-message-board) | Threaded replies and likes; optional anonymous posts |
 | [**Holiday themes**](Doc/holidays.md) | Seasonal decoration on the top bar, sidebar and sign-in page; on and off by date (Christmas, 21–27 December; Spring Festival, New Year's Eve to the sixth day) |

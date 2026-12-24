@@ -99,12 +99,22 @@ test('the obstacle list names the chat, the group input and the batch bar', () =
 })
 
 test('the stylesheet keeps its promises', () => {
-  const css = readFileSync(resolve(ROOT, 'src/components/GlassDock.css'), 'utf8')
-  const tokens = readFileSync(resolve(ROOT, 'src/index.css'), 'utf8')
+  const css = readFileSync(resolve(ROOT, 'src/components/GlassDock.css'), 'utf8').replace(/\r\n/g, '\n')
+  const tokens = readFileSync(resolve(ROOT, 'src/index.css'), 'utf8').replace(/\r\n/g, '\n')
   // real glass: blur, and the standard property after the prefixed one
-  assert.ok(css.indexOf('-webkit-backdrop-filter: var(--dock-blur)') < css.indexOf('\n  backdrop-filter: var(--dock-blur)'))
-  assert.match(css, /--dock-blur:\s*var\(--dock-backdrop\)/)
-  assert.equal((tokens.match(/--dock-backdrop:\s*blur\(\d+px\)/g) || []).length, 2, 'blur defined for light and dark')
+  // Literal values, never var(): some iPhone Safari versions drop a custom
+  // property in -webkit-backdrop-filter. Light on the base rule, dark on its own.
+  const light = 'blur(22px) saturate(175%)', darkBlur = 'blur(22px) saturate(180%) brightness(0.3)'
+  const base = css.slice(css.indexOf('\n.glass-dock {'), css.indexOf('\n}', css.indexOf('\n.glass-dock {')))
+  assert.ok(base.includes(`\n  -webkit-backdrop-filter: ${light};\n  backdrop-filter: ${light};`), 'light blur, prefixed first')
+  const darkRule = css.match(/\[data-theme="dark"\] \.glass-dock \{([^}]*)\}/)[1]
+  assert.ok(darkRule.includes(`\n  -webkit-backdrop-filter: ${darkBlur};\n  backdrop-filter: ${darkBlur};`), 'dark blur, prefixed first')
+  assert.ok(!/backdrop-filter:\s*var\(/.test(css), 'no variable in a backdrop-filter')
+  assert.ok(!/--dock-(blur|backdrop)/.test(css + tokens), 'the blur variables are gone')
+  // the fallback must beat the dark rule too
+  assert.match(css, /\.glass-dock,\s*\[data-theme="dark"\] \.glass-dock \{\s*-webkit-backdrop-filter: none;\s*backdrop-filter: none;/)
+  // descenders (the g of Housing) fit inside the clipped label
+  assert.ok(Number(css.match(/\.glass-dock__label \{[^}]*line-height:\s*([\d.]+)/)[1]) >= 1.3)
   // fallbacks
   assert.match(css, /@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\)/)
   assert.match(css, /@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\)/)

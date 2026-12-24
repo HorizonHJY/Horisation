@@ -9,7 +9,7 @@
 | 组（key） | 中文 / English | 菜单里的页面 | 切换条上的页面 |
 |---|---|---|---|
 | `trade` | 交易 / Trade | 集市、任务、房源、换汇 | 集市、任务、房源 |
-| `social` | 社交 / Social | 留言板、好友、群组、好去处 | 留言板、好友、群组 |
+| `social` | 社交 / Social | 好友、群组、留言板、好去处 | 好友、群组、留言板 |
 | `fun` | 找乐子 / Fun | 塔罗、八字、MBTI、宠物、农场 | 塔罗、八字、MBTI |
 | `game` | 聚会小游戏 / Party Games | 在线五子棋、真心话大冒险、谁是卧底 | 五子棋、真心话大冒险、谁是卧底 |
 | `toolkit` | 实用小工具 / Utilities | 备忘录、旅行计划、分账 | 备忘录、旅行、分账 |
@@ -69,7 +69,7 @@
 
 **玻璃的做法**（由后到前）
 
-1. `backdrop-filter`：模糊 22px 加饱和度；深色主题另外把背后的页面压暗，因为八字、塔罗在深色主题下仍是浅色纸面。
+1. `backdrop-filter`：模糊 22px 加饱和度；深色主题另外把背后的页面压暗，因为八字、塔罗在深色主题下仍是浅色纸面。数值直接写在 `GlassDock.css` 里（浅色在 `.glass-dock`，深色在 `[data-theme="dark"] .glass-dock`），不用 CSS 变量：有人报告部分 iPhone Safari 不认 `-webkit-backdrop-filter` 里的变量，模糊会失效。
 2. 一层从上到下渐变的半透明底色，保证文字对比度。
 3. 顶部一条高光（`::before`）。
 4. 亮的内描边加一圈深色细线，两层投影。
@@ -92,7 +92,7 @@
 cd frontend
 npm test        # 含 src/lib/__tests__/navDock.test.js、src/components/__tests__/glassDock.test.js
 PLAYWRIGHT_MODULE=/abs/playwright-core/index.mjs CHROME_PATH=/abs/chrome \
-SHOT_DIR=../Doc/fix-shots/<日期>-<主题> node tests/glass-dock-check.mjs
+SHOT_DIR=<仓库外的目录> node tests/glass-dock-check.mjs   # 截图不进仓库，贴到 PR
 ```
 
 `glass-dock-check.mjs` 用模拟接口在真浏览器里检查：五个分组 × 390／1440 × 浅色／深色，点击切换和滑块位置，换汇页不高亮，首页没有，各角色的数量，让开和回来，降级样式。`FRAMES_DIR=<目录>` 额外导出切换过程的逐帧图，用来合成动图。

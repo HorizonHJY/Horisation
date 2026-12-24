@@ -8,7 +8,7 @@
 
 | # | 需求 | 预期结果 | 验证方法 |
 |---|---|---|---|
-| R1 | 「社区」拆成「交易」「社交」 | 交易：集市、任务、房源、换汇；社交：留言板、好友、群组、好去处；找乐子、聚会小游戏、实用小工具不变；中英文都有 | `navDock.test.js`；浏览器检查里的菜单断言和 `menu-390-*.png` |
+| R1 | 「社区」拆成「交易」「社交」 | 交易：集市、任务、房源、换汇；社交：好友、群组、留言板、好去处（2026-12-24 Horizon 改的顺序，留言板在切换条最右）；找乐子、聚会小游戏、实用小工具不变；中英文都有 | `navDock.test.js`；浏览器检查里的菜单断言和 `menu-390-*.png` |
 | R2 | 换汇、好去处只在菜单里 | 两页不在切换条上 | `navDock.test.js` |
 | R3 | 切换条只在手机宽度出现 | 390 有，1440 没有 | 浏览器检查「no bar on a desktop」 |
 | R4 | 进到分组页面，底部浮一条，放该组 3 个主要功能，点一下切换，当前页高亮 | 五组各自的 3 个页面按约定顺序；点击后地址变化、高亮跟着走 | 浏览器检查「bar pages」「tap」 |
@@ -18,7 +18,7 @@
 | R8 | 不支持模糊、减少透明度、减少动态效果时有替代样式 | 实色底；不回弹 | `glassDock.test.js` 样式断言；浏览器检查「fallback」 |
 | R9 | 避开底部安全区、聊天输入框、键盘、批量操作条；页面底部留空，不挡内容 | 见 `Doc/navigation.md`「什么时候让开」「给内容留位置」 | 浏览器检查「steps aside」「last block clear of the bar」 |
 | R10 | 前端测试和 build 全过，补分组和切换条的测试 | `npm test`、`npm run build` 通过 | 命令输出 |
-| R11 | 截图：390、1440 × 深色、浅色，每组一张；一段切换动图 | 20 张 + 1 个 GIF，在 `Doc/fix-shots/20261224-glass-dock/` | 文件存在 |
+| R11 | 截图：390、1440 × 深色、浅色，每组一张；一段切换动图 | 贴在 PR #58 里，不进仓库（文档规则第 5 条） | 文件存在 |
 | R12 | 只开一个 PR，写中英文用户可见更新；不合并、不发版、不改 `release.json` | PR 开着 | PR 页面 |
 
 ## 自行决定（原文没写）
@@ -72,7 +72,7 @@ cd frontend
 npm test
 npm run build
 PLAYWRIGHT_MODULE=<playwright-core/index.mjs> CHROME_PATH=<chrome> \
-SHOT_DIR=../Doc/fix-shots/20261224-glass-dock FRAMES_DIR=<临时目录> VERBOSE=1 \
+SHOT_DIR=<仓库外的目录> FRAMES_DIR=<临时目录> VERBOSE=1 \
 node tests/glass-dock-check.mjs
 PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/route-smoke.mjs
 PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/interaction-smoke.mjs

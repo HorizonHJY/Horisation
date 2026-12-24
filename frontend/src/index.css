@@ -55,7 +55,6 @@
   /* Glass dock (components/GlassDock.css): the phone's bottom switcher.
      Tint = the wash over the blurred page; edge/sheen = highlights;
      rim = the dark hairline; thumb = the raised pill under the current page. */
-  --dock-backdrop:     blur(22px) saturate(175%);
   --dock-tint-hi:      rgba(255, 255, 255, 0.76);
   --dock-tint-lo:      rgba(255, 255, 255, 0.68);   /* over pure black the bar is still light enough for --dock-ink (about 5:1) */
   --dock-edge:         rgba(255, 255, 255, 0.85);
@@ -374,7 +373,15 @@ h1, h2, h3, h4, h5, h6,
    button, a small one, a subtitle), so every page's title is on one line. */
 .page-head .page-title { display: flex; align-items: center; flex-wrap: wrap; gap: 0 .4em; min-height: 48px; margin: 0; }
 .page-head__actions { min-height: 48px; }
-.page-head__icon { color: var(--accent); font-size: .68em; align-self: center; }
+/* The page's icon (PageIcon): a Lucide line drawing, the one the sidebar shows
+   for the route. Sized in em so every title gets the same proportion, and
+   never squeezed by a long title. */
+.page-head__icon { width: .78em; height: .78em; flex: none; align-self: center; color: var(--accent-text); }
+/* BaZi keeps its paper in both themes, so its icon keeps the dark green. */
+.bazi .page-head__icon { color: #304E42; }
+/* Outside PageHead the title is not a flex row: the icon carries the same
+   gap itself and sits on the text's optical centre. */
+.page-head__icon--inline { display: inline-block; margin-inline-end: .4em; vertical-align: -.06em; }
 .page-head__sub { margin: 0; color: var(--text-secondary); font-size: .95rem; }
 .page-head__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .page-head__count { font-family: var(--font-body, inherit); font-size: .75rem; letter-spacing: 0; align-self: center; }
@@ -1764,9 +1771,6 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   --sidebar-bg:     #1e293b;
   --sidebar-hover:  #2d3f56;
   --sidebar-active: rgba(143, 196, 173, 0.18);
-  /* the page behind is dimmed before the wash: BaZi and Tarot keep a light
-     paper palette in dark mode and would otherwise wash the labels out */
-  --dock-backdrop:     blur(22px) saturate(180%) brightness(0.3);
   --dock-tint-hi:      rgba(62, 78, 104, 0.66);
   --dock-tint-lo:      rgba(24, 34, 54, 0.60);
   --dock-edge:         rgba(255, 255, 255, 0.18);
@@ -5156,25 +5160,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-size: .85rem; color: #b42318; background: rgba(180, 35, 24, .08);
 }
 
-/* MBTI 16-type reference chart */
-.mbti-chart__img {
-  width: 100%;
-  max-width: 560px;
-  display: block;
-  border-radius: 12px;
-  border: 1px solid var(--border, #e5e7eb);
-}
-
-/* MBTI result character portrait */
-.mbti-char {
-  width: 92px;
-  height: 108px;
-  object-fit: contain;
-  border-radius: 10px;
-  background: var(--bg, #f1f5f9);
-  flex-shrink: 0;
-}
-
 /* ───────── Sublets 转租 ───────── */
 
 .sl-grid {
@@ -6554,6 +6539,18 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .fb-card--default::before { background: var(--border-medium); }
 .fb-card--default::after  { display: none; }
+/* The board is wider than a reading column so two cards fit side by side;
+   the compose box spans both. Columns are separate stacks (see
+   lib/boardColumns.js): a long thread grows its own column only. */
+.fb-page { --page-body-max: 1080px; }
+.fb-list { display: flex; align-items: flex-start; gap: 16px; }
+.fb-list__col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.fb-list .fb-card { overflow-wrap: anywhere; }
+/* A thread hangs off a hairline in the theme's own border colour (it was a
+   fixed light grey, which read as a white rule on the dark theme). */
+.fb-thread { border-left: 2px solid var(--border-soft); padding-left: 12px; }
+.fb-thread > .fb-reply + .fb-reply { margin-top: 2px; }
+
 /* The compose box is its own stacking context (isolation), so its palette
    popover would paint under the first message card below it. Lift the
    whole box one step above the list. */
@@ -6638,6 +6635,28 @@ button.fr-chip:hover { filter: brightness(.96); }
 .export-format__opt.is-on .export-format__mark { color: var(--text-primary); }
 .export-count { margin: 14px 0 0; font-size: .9rem; color: var(--text-secondary); }
 .export-count__skip { color: var(--text-muted); }
+.export-pdf-options { margin-top: 14px; display: grid; gap: 14px; }
+.export-field { margin: 0; padding: 0; border: 0; min-width: 0; }
+.export-field__label {
+  display: block; float: none; width: auto; margin: 0 0 4px; padding: 0;
+  font-size: .85rem; font-weight: 600; color: var(--text-primary);
+}
+.export-field__hint { margin: 4px 0 0; font-size: .8rem; color: var(--text-secondary); }
+.export-name { display: flex; align-items: center; gap: 6px; }
+.export-name__input { flex: 1 1 auto; min-width: 0; }
+.export-name__ext { font-size: .9rem; color: var(--text-secondary); }
+.export-contacts__row { margin: 8px 0 0; }
+@media (max-width: 767.98px) {
+  /* A whole row is the tap target on a phone: 44 px, the label stretched over it. */
+  .export-contacts__row { margin: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding-left: 0; }
+  .export-contacts__row .form-check-input { margin: 0; float: none; flex: none; width: 1.15em; height: 1.15em; }
+  .export-contacts__row .form-check-label { flex: 1; align-self: stretch; align-items: center; }
+}
+.export-contacts__row .form-check-label { display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; }
+.export-contacts__name { font-size: .9rem; }
+.export-contacts__value { font-size: .85rem; color: var(--text-secondary); overflow-wrap: anywhere; min-width: 0; }
+.export-contacts__value.is-empty { color: var(--text-muted); }
+.export-missing { margin: 12px 0 0; font-size: .85rem; color: var(--warning-text, var(--text-secondary)); }
 .export-file {
   display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px;
   margin: 14px 0 0; font-size: .9rem;

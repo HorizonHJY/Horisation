@@ -21,6 +21,8 @@
 
 ## 截图（样稿关卡已逐张看过）
 
+图片和动图不在仓库里，贴在 PR #58（文档规则第 5 条，2026-12-24）。下表是文件名和内容的对照。
+
 | 文件 | 内容 |
 |---|---|
 | `trade` / `social` / `fun` / `game` / `toolkit` `-390-light.png`、`-390-dark.png` | 五个分组在手机上的切换条，浅色和深色 |
@@ -85,3 +87,13 @@
 - 八字页在 390 宽度下本来就有约 59px 的横向溢出。
 - `route-smoke.mjs`、`interaction-smoke.mjs` 默认把截图写进 `Doc/fix-shots/20261217/`，每跑一次都会覆盖旧证据。
 - `offers-market` 交互检查在 main 上就不过。
+
+## 第二轮（2026-12-24，Horizon 看过第一版后的四处修改）
+
+- 社交组顺序改成好友、群组、留言板、好去处，留言板在切换条最右。只改 `nav.js` 一处，侧边栏和切换条共用。
+- 模糊：`-webkit-backdrop-filter` / `backdrop-filter` 不再用 CSS 变量，数值直接写。浅色 `blur(22px) saturate(175%)`，深色 `blur(22px) saturate(180%) brightness(0.3)`，数值和之前一样。构建后的 CSS 里两条规则都是带前缀在前、标准写法在后；降级规则同时覆盖深色那条。`--dock-backdrop`、`--dock-blur` 两个变量删掉。
+- 英文标签底部被切（Housing 的 g）：标签行高 1.15 改 1.4，12px 字的行框从 13.8px 变 16.8px。切换条高度不变。
+- 合入 main（1.0.81），`CLAUDE.md`、`Doc/log.md`、`README.md`、`frontend/package.json` 四处冲突两边都保留。
+- 分支里原有的 27 张截图和 1 个动图从分支删掉（先在仓库外留了一份），按规则贴 PR。
+- 结果：`npm test` 337 项通过；build 通过；浏览器检查 170 项通过（新增 5 项英文标签行框检查）。
+- 没验证：iPhone 真机上模糊是否恢复。这次的依据是那份报告和写法本身，Chromium 里两种写法都有模糊，分不出来。

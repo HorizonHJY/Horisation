@@ -1,8 +1,8 @@
 {
-  "version": "1.0.78",
-  "display": "1.0.78",
-  "git_sha": "38d54e4",
-  "released_at": "2026-12-24T17:16:13Z",
-  "summary_zh": "导出分享图时，商品描述再长也不会卡住网站。",
-  "summary_en": "Exporting the share card no longer stalls the site when a listing has a very long description."
+  "version": "1.0.81",
+  "display": "1.0.81",
+  "git_sha": "50c2dfa",
+  "released_at": "2026-12-24T20:05:37Z",
+  "summary_zh": "导出的商品 PDF 换了新版式：封面加每件一页，可以改文件名，可以选择在封面上放地址、电话或微信；修复了导出时部分商品缺主图的问题。",
+  "summary_en": "The listings PDF has a new layout: a cover and one page per item. You can rename the file and choose whether your address, phone or WeChat appears on the cover. Fixed main photos going missing from exports."
 }

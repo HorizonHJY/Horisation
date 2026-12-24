@@ -14,7 +14,7 @@ const section = (key) => NAV_SECTIONS.find(s => s.key === key)
 test('Community is split into Trade and Social; the other groups are untouched', () => {
   assert.deepEqual(NAV_SECTIONS.map(s => s.key), ['main', 'trade', 'social', 'fun', 'game', 'toolkit'])
   assert.deepEqual(section('trade').items.map(i => i.to), ['/market', '/tasks', '/sublets', '/fx'])
-  assert.deepEqual(section('social').items.map(i => i.to), ['/feedback', '/friends', '/groups', '/places'])
+  assert.deepEqual(section('social').items.map(i => i.to), ['/friends', '/groups', '/feedback', '/places'])
   assert.deepEqual(section('fun').items.map(i => i.to), ['/tarot', '/bazi', '/mbti', '/pet', '/farm'])
   assert.deepEqual(section('game').items.map(i => i.to), ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover'])
   assert.deepEqual(section('toolkit').items.map(i => i.to), ['/hormemo', '/travel', '/bill-split'])
@@ -30,7 +30,7 @@ test('each group names at most three dock pages, and they are the agreed ones', 
   assert.deepEqual(marked, {
     main: [],
     trade: ['/market', '/tasks', '/sublets'],
-    social: ['/feedback', '/friends', '/groups'],
+    social: ['/friends', '/groups', '/feedback'],
     fun: ['/tarot', '/bazi', '/mbti'],
     game: ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover'],
     toolkit: ['/hormemo', '/travel', '/bill-split'],
@@ -78,7 +78,7 @@ test('horizon sees three pages in every group, current one marked', () => {
   const h = user('horizon')
   const cases = [
     ['/market', 'trade', 0], ['/tasks', 'trade', 1], ['/sublets', 'trade', 2],
-    ['/feedback', 'social', 0], ['/friends', 'social', 1], ['/groups', 'social', 2],
+    ['/friends', 'social', 0], ['/groups', 'social', 1], ['/feedback', 'social', 2],
     ['/tarot', 'fun', 0], ['/bazi', 'fun', 1], ['/mbti', 'fun', 2],
     ['/fun/gomoku-online', 'game', 0], ['/fun/truth-or-dare', 'game', 1], ['/fun/undercover', 'game', 2],
     ['/hormemo', 'toolkit', 0], ['/travel', 'toolkit', 1], ['/bill-split', 'toolkit', 2],
