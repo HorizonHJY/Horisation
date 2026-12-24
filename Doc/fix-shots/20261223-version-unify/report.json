@@ -1,0 +1,216 @@
+{
+  "build_version": "1.0.76",
+  "mocked_live_version": "1.0.99",
+  "passed": 16,
+  "total": 16,
+  "results": [
+    {
+      "name": "ok-en-390",
+      "state": "ok",
+      "lang": "en",
+      "width": 390,
+      "shown": "Arch Bay 1.0.99",
+      "expected": "Arch Bay 1.0.99",
+      "system": {
+        "current": "v1.0.99",
+        "historyFirst": "v1.0.99"
+      },
+      "shots": [
+        "settings-ok-en-390.png",
+        "system-en-390.png"
+      ],
+      "problems": []
+    },
+    {
+      "name": "fail-en-390",
+      "state": "fail",
+      "lang": "en",
+      "width": 390,
+      "shown": "Arch Bay 1.0.76",
+      "expected": "Arch Bay 1.0.76",
+      "system": null,
+      "shots": [
+        "settings-fail-en-390.png"
+      ],
+      "problems": []
+    },
+    {
+      "name": "down-en-390",
+      "state": "down",
+      "lang": "en",
+      "width": 390,
+      "shown": "Arch Bay 1.0.76",
+      "expected": "Arch Bay 1.0.76",
+      "system": null,
+      "shots": [],
+      "problems": []
+    },
+    {
+      "name": "empty-en-390",
+      "state": "empty",
+      "lang": "en",
+      "width": 390,
+      "shown": "Arch Bay 1.0.76",
+      "expected": "Arch Bay 1.0.76",
+      "system": null,
+      "shots": [],
+      "problems": []
+    },
+    {
+      "name": "ok-en-1440",
+      "state": "ok",
+      "lang": "en",
+      "width": 1440,
+      "shown": "Arch Bay 1.0.99",
+      "expected": "Arch Bay 1.0.99",
+      "system": {
+        "current": "v1.0.99",
+        "historyFirst": "v1.0.99"
+      },
+      "shots": [
+        "settings-ok-en-1440.png",
+        "system-en-1440.png"
+      ],
+      "problems": []
+    },
+    {
+      "name": "fail-en-1440",
+      "state": "fail",
+      "lang": "en",
+      "width": 1440,
+      "shown": "Arch Bay 1.0.76",
+      "expected": "Arch Bay 1.0.76",
+      "system": null,
+      "shots": [
+        "settings-fail-en-1440.png"
+      ],
+      "problems": []
+    },
+    {
+      "name": "down-en-1440",
+      "state": "down",
+      "lang": "en",
+      "width": 1440,
+      "shown": "Arch Bay 1.0.76",
+      "expected": "Arch Bay 1.0.76",
+      "system": null,
+      "shots": [],
+      "problems": []
+    },
+    {
+      "name": "empty-en-1440",
+      "state": "empty",
+      "lang": "en",
+      "width": 1440,
+      "shown": "Arch Bay 1.0.76",
+      "expected": "Arch Bay 1.0.76",
+      "system": null,
+      "shots": [],
+      "problems": []
+    },
+    {
+      "name": "ok-zh-390",
+      "state": "ok",
+      "lang": "zh",
+      "width": 390,
+      "shown": "Arch Bay 1.0.99",
+      "expected": "Arch Bay 1.0.99",
+      "system": {
+        "current": "v1.0.99",
+        "historyFirst": "v1.0.99"
+      },
+      "shots": [
+        "settings-ok-zh-390.png",
+        "system-zh-390.png"
+      ],
+      "problems": []
+    },
+    {
+      "name": "fail-zh-390",
+      "state": "fail",
+      "lang": "zh",
+      "width": 390,
+      "shown": "Arch Bay 1.0.76",
+      "expected": "Arch Bay 1.0.76",
+      "system": null,
+      "shots": [
+        "settings-fail-zh-390.png"
+      ],
+      "problems": []
+    },
+    {
+      "name": "down-zh-390",
+      "state": "down",
+      "lang": "zh",
+      "width": 390,
+      "shown": "Arch Bay 1.0.76",
+      "expected": "Arch Bay 1.0.76",
+      "system": null,
+      "shots": [],
+      "problems": []
+    },
+    {
+      "name": "empty-zh-390",
+      "state": "empty",
+      "lang": "zh",
+      "width": 390,
+      "shown": "Arch Bay 1.0.76",
+      "expected": "Arch Bay 1.0.76",
+      "system": null,
+      "shots": [],
+      "problems": []
+    },
+    {
+      "name": "ok-zh-1440",
+      "state": "ok",
+      "lang": "zh",
+      "width": 1440,
+      "shown": "Arch Bay 1.0.99",
+      "expected": "Arch Bay 1.0.99",
+      "system": {
+        "current": "v1.0.99",
+        "historyFirst": "v1.0.99"
+      },
+      "shots": [
+        "settings-ok-zh-1440.png",
+        "system-zh-1440.png"
+      ],
+      "problems": []
+    },
+    {
+      "name": "fail-zh-1440",
+      "state": "fail",
+      "lang": "zh",
+      "width": 1440,
+      "shown": "Arch Bay 1.0.76",
+      "expected": "Arch Bay 1.0.76",
+      "system": null,
+      "shots": [
+        "settings-fail-zh-1440.png"
+      ],
+      "problems": []
+    },
+    {
+      "name": "down-zh-1440",
+      "state": "down",
+      "lang": "zh",
+      "width": 1440,
+      "shown": "Arch Bay 1.0.76",
+      "expected": "Arch Bay 1.0.76",
+      "system": null,
+      "shots": [],
+      "problems": []
+    },
+    {
+      "name": "empty-zh-1440",
+      "state": "empty",
+      "lang": "zh",
+      "width": 1440,
+      "shown": "Arch Bay 1.0.76",
+      "expected": "Arch Bay 1.0.76",
+      "system": null,
+      "shots": [],
+      "problems": []
+    }
+  ]
+}

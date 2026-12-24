@@ -13,6 +13,7 @@ A private web platform for close friends — tools, community, and games in one 
 | **Market** | Second-hand trading — listings with photos, categories, and a two-step deal flow (interest → seller accepts → buyer confirms received). My Listings exports as a PDF document or one long image, drawn on the server |
 | **Tasks** | Bounty board — post a job, someone picks it up |
 | [**Message Board**](Doc/data_storage.md#table-messages-message-board) | Threaded replies and likes; optional anonymous posts |
+| [**Holiday themes**](Doc/holidays.md) | Seasonal decoration on the top bar, sidebar and sign-in page; on and off by date (Christmas, 21–27 December) |
 | [**Site announcements**](Doc/announcements.md) | Horizon-curated bilingual notices, cross-device unread banner and guest-readable Home card |
 | **Friends** | Chats-first messages page (two panes on desktop): every conversation incl. non-friends, friend requests, and separately-approved contact sharing |
 | **Groups** | Group chat, independent of the friend graph |
@@ -75,6 +76,7 @@ Pulls latest code, installs deps, builds frontend, restarts service.
 | `Doc/project_intro.md` | Full architecture & feature overview |
 | `Doc/data_storage.md` | How and where data is stored |
 | [Doc/announcements.md](Doc/announcements.md) | Site notices, visibility, shared seen state and admin API |
+| [Doc/holidays.md](Doc/holidays.md) | Holiday themes: the date table, the mount points, how to add one, the preview parameter |
 | [Doc/farm.md](Doc/farm.md) | Farm page, growing rules, schema and economy API |
 | `Doc/server.md` | Server configuration reference |
 | `Doc/ai_service.md` | AI service layer (`Backend/Service/ai/`): design, decisions, and the P0 implementation record. Tarot reading is the first feature |

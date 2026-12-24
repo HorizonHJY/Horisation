@@ -11,6 +11,13 @@ from Backend.Controller import bill_db
 
 bill_bp = Blueprint('bill', __name__, url_prefix='/api/bill')
 
+# Shown in place of an account whose display name is blank. The ledger is
+# rendered to everyone on the bill, so the username never stands in for a
+# missing label. Matches the front end's `common.member` and the same
+# fallback in farm_db; translating it would make the stored participant name
+# depend on the adder's locale, so it is deliberately one fixed string.
+PARTICIPANT_FALLBACK_NAME = 'Member'
+
 
 def _parse_spent_at(value):
     """YYYY-MM-DD from the client; a bad value simply leaves the day empty."""
@@ -99,6 +106,72 @@ def add_participant(bill_id):
     if not ok:
         return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
     return jsonify({'ok': True})
+
+
+@bill_bp.route('/bills/<bill_id>/participants/friend', methods=['POST'])
+@login_required
+def add_friend_participant(bill_id):
+    """Add one of my friends to this bill, as a participant *and* as a member.
+
+    A participant is a free-text name in the ledger; a member is an account
+    that can open the ledger from its own bill list. The friend picker needs
+    both, so this route is the only place the two are written together.
+
+    The account comes from the JSON body, never from a path segment, and the
+    only accepted value is a username `market_db.are_friends` confirms is the
+    caller's friend — a bill id on its own can therefore not be used to hand
+    ledger access to an arbitrary account. The participant name is the
+    friend's display name and nothing else: a username is a login, and this
+    ledger is rendered to everyone on the bill, so a blank display name reads
+    as the neutral `PARTICIPANT_FALLBACK_NAME` rather than leaking the
+    account.
+
+    The name is read with `market_db.db_display_name`, not from
+    `db_get_user`: the legacy user serializer substitutes the username for a
+    blank display name, so reading the name off that dict would hand back the
+    login and the fallback above would never fire. `db_get_user` is kept for
+    the one thing it is still needed for here — proving the account exists.
+
+    Because participants are keyed by name, two friends who both left their
+    display name blank would collide on the one neutral row and silently
+    share a balance. Rather than merge two people's money, the second add is
+    refused with a 409 (`PARTICIPANT_NAME_TAKEN`); either person can set a
+    display name and be added under it. Re-adding somebody who is already a
+    member of this bill stays idempotent, so the guard never breaks R6.
+    """
+    from Backend.Controller.market_db import are_friends, db_display_name, db_get_user
+    data     = request.get_json() or {}
+    username = (data.get('username') or '').strip()
+    if not username:
+        return jsonify({'ok': False, 'error': 'username is required.'}), 400
+    bill = bill_db.get_bill(bill_id)
+    if not bill:
+        return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
+    if bill_db.is_closed(bill_id):
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
+    me = request.current_user['username']
+    if username == me or not are_friends(me, username):
+        return jsonify({'ok': False, 'error': 'Not in your friends.'}), 400
+    if not db_get_user(username):
+        return jsonify({'ok': False, 'error': 'Not in your friends.'}), 400
+    name = (db_display_name(username) or '').strip() or PARTICIPANT_FALLBACK_NAME
+    # The neutral row is shared ground: if it is already on the ledger for
+    # somebody who is not this account, adding this one would pool the two
+    # balances under a single name. Someone already linked to the bill is the
+    # same person being added twice, which stays a no-op.
+    linked = {m['username'] for m in (bill.get('members') or [])}
+    if (name == PARTICIPANT_FALLBACK_NAME
+            and name in (bill.get('participants') or [])
+            and username not in linked):
+        return jsonify({'ok': False, 'code': 'PARTICIPANT_NAME_TAKEN',
+                        'error': 'That participant name is already taken. '
+                                 'Ask them to set a display name first.'}), 409
+    # Both writes are idempotent: the participant is deduplicated by name and
+    # bill_members has a UNIQUE(bill_id, username).
+    if not bill_db.add_participant(bill_id, name):
+        return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
+    bill_db.add_bill_member(bill_id, username)
+    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill_id), 'participant': name})
 
 
 @bill_bp.route('/bills/<bill_id>/participants/<name>', methods=['DELETE'])

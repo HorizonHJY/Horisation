@@ -11,6 +11,16 @@ export function summaryOf(release, lang) {
   return en || zh
 }
 
+/** The version Settings shows: the newest row of the version history, as
+ *  `GET /api/version` returns it, so it always equals System → Version. Until
+ *  that answers, or when it fails or the table is empty, the version stamped
+ *  into this bundle at build time (release.json) stands in. Never blank. */
+export function shownVersion(apiResult, buildVersion) {
+  const live = apiResult?.ok ? apiResult.release?.version : null
+  if (typeof live === 'string' && live.trim()) return live.trim()
+  return typeof buildVersion === 'string' && buildVersion ? buildVersion : 'dev'
+}
+
 /** Format an ISO-8601 datetime as a YYYY-MM-DD string in UTC. Invalid or
  *  missing input returns an em dash so the UI never shows "NaN-NaN-NaN". */
 export function dateOf(iso) {
