@@ -6976,6 +6976,34 @@ button.fr-chip:hover { filter: brightness(.96); }
   .exp-pie__legend { width: 100%; }
 }
 
+.bill-members__add input.form-control::placeholder, .bill-members__add .bill-friends__hint { color: var(--text-secondary); opacity: 1; }
+.bill-members__heading { margin-bottom: 12px; font-weight: 600; }
+.bill-members__add { display: grid; gap: 8px; margin-bottom: 16px; }
+.bill-members__add-row { display: flex; gap: 8px; max-width: 360px; }
+.bill-members__add-row input { min-width: 0; }
+.bill-members__add-row button { white-space: nowrap; }
+.bill-members__wrap { overflow-x: auto; }
+.bill-members__table { width: 100%; color: var(--text-primary); font-size: .9rem; }
+.bill-members__table :is(th, td) { padding: 8px 4px; vertical-align: middle; }
+.bill-members__table tr { border-bottom: 1px solid var(--border-soft); }
+.bill-members__table th, .bill-members__type, .bill-members__owner {
+  color: var(--text-secondary); font-size: .8rem; white-space: nowrap;
+}
+.bill-members__avatar-cell, .bill-members__actions-col { width: 1%; }
+.bill-members__avatar { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
+.bill-members__name-cell { width: 55%; overflow-wrap: anywhere; }
+.bill-members__profile {
+  background: none; border: 0; padding: 0; color: inherit; font-weight: 600;
+  text-align: start; max-width: 100%; text-decoration: underline; text-underline-offset: 3px;
+}
+.bill-members__owner { display: inline-block; margin-left: 4px; padding: 1px 5px; border-radius: 5px; background: var(--bg-subtle); }
+.bill-members__input { min-width: 70px; }
+.bill-members__actions { display: flex; justify-content: flex-end; gap: 5px; }
+.bill-members__actions .btn { min-width: 34px; min-height: 34px; padding: 4px 6px; white-space: nowrap; }
+.bill-members__actions .btn-outline-secondary:not(:hover) { color: var(--text-secondary); }
+.bill-members__actions .btn-outline-danger:not(:hover) { color: #b42336; }
+[data-theme="dark"] .bill-members__actions .btn-outline-danger:not(:hover) { color: #ff9ba8; }
+
 /* Friend picker on a bill's Members tab. Surface tokens, not fixed colours:
    a card that reads white-on-white in the dark theme is a shipped bug. */
 .bill-friends { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }

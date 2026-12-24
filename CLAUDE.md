@@ -53,6 +53,7 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `Backend/Controller/socketio_instance.py` | Shared `socketio` object and the sid→user registry that the single connect handler fills (`user_for_sid`) |
 | `Backend/Controller/game_controller.py` | `/api/game/*` + Socket.IO events: online Gomoku rooms and moves |
 | `Backend/Controller/travel_controller.py` / `travel_db.py` | `/api/travel/*` — multi-day itinerary planner, shareable 6-char plan id |
+| `frontend/src/pages/BillSplit.jsx` / `frontend/src/components/BillMembersTable.jsx` | Members, expenses and settlement. Use `members_view` for accounts and guests, with legacy fallback in `lib/billMembers.js`. |
 | `Backend/Controller/bill_controller.py` / `bill_db.py` | `/api/bill/*` — bill splitting, shareable 6-char bill id |
 | `Backend/Controller/market_task_controller.py` / `market_task_db.py` | `/api/market/tasks/*` — bounty/task board |
 | `Backend/Controller/weather_controller.py` | `/api/weather` — current weather with WMO and 10 m wind speed/gust in km/h + tomorrow including WMO (Open-Meteo, St. Louis, 10-min cache). `/api/weather/history` — rolling 30-day daily temps `[{date, hi_c, hi_f, lo_c, lo_f, wmo, is_forecast, is_today}, …]` (one call with `past_days=23&forecast_days=7`, 1-hour cache). Both units always, after a 2026-09-20 mislabel incident. |
@@ -186,6 +187,16 @@ bash ~/deploy.sh       # calls scripts/deploy.sh in the project
 ---
 
 ## API Endpoints
+
+### Bill members
+
+| Method | Path | Behavior |
+|---|---|---|
+| GET | /api/bill/bills/:id | Includes members_view with account and guest rows. |
+| POST | /api/bill/bills/:id/participants | Add a guest by name. |
+| POST | /api/bill/bills/:id/participants/friend | Add a friend by username and grant access. |
+| PATCH | /api/bill/bills/:id/participants/:name | Rename a guest and update expense references. |
+| DELETE | /api/bill/bills/:id/participants/:name | Remove an unused participant and revoke linked account access. The owner is protected. |
 
 ### Weather
 

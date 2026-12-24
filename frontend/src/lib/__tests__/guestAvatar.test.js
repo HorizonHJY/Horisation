@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { guestAvatar, GUEST_AVATARS } from '../guestAvatar.js'
 
 test('the same name always gets the same face', () => {
-  for (const name of ['Ann', 'Taxi Driver', '小明', '']) {
+  for (const name of ['Ann', 'Taxi Driver', '\u5c0f\u660e', '']) {
     assert.equal(guestAvatar(name), guestAvatar(name))
   }
 })
@@ -27,7 +27,7 @@ test('different names generally get different faces', () => {
    implementations have drifted and a guest's picture flickers on add. */
 test('matches the server for the same names', () => {
   assert.deepEqual(
-    ['Ann', 'Bea', 'Cal', 'Taxi Driver', '小明', '', 'Zoe Guest', 'Ann Guest', 'a', 'Mia Chen']
+    ['Ann', 'Bea', 'Cal', 'Taxi Driver', '\u5c0f\u660e', '', 'Zoe Guest', 'Ann Guest', 'a', 'Mia Chen']
       .map(guestAvatar),
     ['/avatars/bunny.svg', '/avatars/bloom.svg', '/avatars/star.svg', '/avatars/leaf.svg',
      '/avatars/bear.svg', '/avatars/moon.svg', '/avatars/cat.svg', '/avatars/moon.svg',

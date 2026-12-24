@@ -61,8 +61,8 @@ function calcSettlement(participants, expenses) {
 function Toast({ msg, type }) {
   if (!msg) return null
   return (
-    <div className={`alert alert-${type} position-fixed top-0 end-0 m-3 shadow`}
-      style={{ zIndex: 9999, minWidth: 220, fontSize: '.875rem' }}>
+    <div className={`alert alert-${type} position-fixed end-0 m-3 shadow`}
+      style={{ top: 60, zIndex: 9999, minWidth: 220, maxWidth: 'calc(100vw - 2rem)', overflowWrap: 'anywhere', fontSize: '.875rem' }}>
       {msg}
     </div>
   )
@@ -783,11 +783,11 @@ export default function BillSplit() {
       </div>
 
       {/* Tabs */}
-      <div className="d-flex gap-1 mb-3 p-1 rounded-3" style={{ background: '#f1f5f9' }}>
+      <div className="d-flex gap-1 mb-3 p-1 rounded-3" style={{ background: 'var(--bg-subtle)' }}>
         {tabs.map(tb => (
           <button key={tb.key}
             className={`btn btn-sm flex-fill ${tab === tb.key ? 'btn-white shadow-sm' : ''}`}
-            style={{ borderRadius: 8, fontWeight: tab === tb.key ? 600 : 400, background: tab === tb.key ? '#fff' : 'transparent', border: 'none' }}
+            style={{ borderRadius: 8, fontWeight: tab === tb.key ? 600 : 400, background: tab === tb.key ? 'var(--bg-surface)' : 'transparent', border: 'none' }}
             onClick={() => setTab(tb.key)}>
             <i className={`fas ${tb.icon} me-1`} />{t(tb.labelKey)}
           </button>
