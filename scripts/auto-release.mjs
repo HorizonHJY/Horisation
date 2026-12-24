@@ -40,10 +40,15 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
 import { checkReleaseBump, report, RELEASE_FILE } from './check-release-bump.mjs'
-import { readRelease, nextRelease, writeRelease, reviewRecordIn } from './release.mjs'
+import { readRelease, nextRelease, writeRelease } from './release.mjs'
 
 export const NOTES_HEADING = '用户可见更新'
-const MAX_NOTE = 400, MAX_SUMMARY = 1000
+export const MAX_NOTE = 400
+const MAX_SUMMARY = 1000
+// The last version that was numbered by hand inside a pull request. From the
+// next one on, a version may only come from this step or from a manual
+// release committed straight to main.
+export const LAST_HAND_NUMBERED = '1.0.76'
 const BOT_NAME = 'github-actions[bot]', BOT_EMAIL = '41898282+github-actions[bot]@users.noreply.github.com'
 const BOT = { GIT_AUTHOR_NAME: BOT_NAME, GIT_AUTHOR_EMAIL: BOT_EMAIL, GIT_COMMITTER_NAME: BOT_NAME, GIT_COMMITTER_EMAIL: BOT_EMAIL }
 
@@ -52,7 +57,8 @@ const authored = text => (text || '').replace(/\r\n/g, '\n')
   .replace(/<!--[\s\S]*?-->/g, '')
   .replace(/^[ \t]*(```|~~~)[\s\S]*?^[ \t]*\1[ \t]*$/gm, '')
 const oneLine = text => text.replace(/\s+/g, ' ').trim()
-const isPlaceholder = text => /<[^<>\n]+>|＜[^＞\n]+＞/.test(text)
+// <reviewer> is a placeholder; <name@example.com> is an address.
+const isPlaceholder = text => /<[^<>@\n]+>|＜[^＞\n]+＞/.test(text)
 
 const HEADING = /^#{1,6}\s/
 const LABEL = /^\s*(?:[-*]\s*)?\**\s*(中文|ZH|English|英文|EN)\s*\**\s*[:：]\s*\**\s*(.*)$/i
@@ -82,25 +88,38 @@ export function parseUserNotes(body) {
       found[open] += ' ' + line
     }
   }
-  const zh = oneLine(found.zh).slice(0, MAX_NOTE), en = oneLine(found.en).slice(0, MAX_NOTE)
+  const zh = oneLine(found.zh), en = oneLine(found.en)
+  // Too long is refused, not cut: a sentence that stops mid-word in the history helps nobody.
+  if (zh.length > MAX_NOTE || en.length > MAX_NOTE) return null
   return zh && en && !isPlaceholder(zh) && !isPlaceholder(en) ? { zh, en } : null
 }
 
-/** A review record that says something: not a template placeholder, not a refusal. */
-function usableRecord(text) {
-  const line = reviewRecordIn(text)
-  if (!line || isPlaceholder(line)) return null
-  if (/^Reviewed-by:/.test(line) && /DO[- ]NOT[- ]SHIP|REJECT/i.test(line)) return null
-  return line
+const RECORD = /^[ \t]*((?:Reviewed-by|Unreviewed):[ \t]*\S.*?)[ \t]*$/gm
+
+/**
+ * The review records in one text. A `Reviewed-by:` line whose verdict is a
+ * refusal (DO-NOT-SHIP, REJECT, with no SHIP beside it) is not a record, and
+ * `refused` says the text holds nothing but such lines.
+ */
+function recordsIn(text) {
+  const all = [...(text || '').replace(/\r\n/g, '\n').matchAll(RECORD)].map(m => m[1]).filter(l => !isPlaceholder(l))
+  const refusal = line => /^Reviewed-by:/.test(line)
+    && /DO[- ]NOT[- ]SHIP|\bREJECT/i.test(line)
+    && !/\bSHIP\b/i.test(line.replace(/DO[- ]NOT[- ]SHIP/gi, ''))
+  const usable = all.find(l => !refusal(l)) || null
+  return { usable, refused: !usable && all.some(refusal) }
 }
 
 /**
  * The review record of one commit on main: the PR description first (it is
  * what the merger read), then the commit message. A squash commit's message
- * repeats every branch commit, so it must not outrank the description.
+ * repeats every branch commit, so it must not outrank the description, and a
+ * refusal written in the description is final.
  */
 export function reviewRecordOf(prBody, commitMessage) {
-  return usableRecord(authored(prBody)) || usableRecord(commitMessage)
+  const described = recordsIn(authored(prBody))
+  if (described.usable || described.refused) return described.usable
+  return recordsIn(commitMessage).usable
 }
 
 /** Notes of every PR in the release, oldest first, one line per language.
@@ -130,8 +149,10 @@ async function prFromApi(sha) {
     headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' },
   })
   if (!res.ok) throw new Error(`GitHub answered ${res.status} for the pull requests of ${sha.slice(0, 7)}`)
+  // A commit on main's own line belongs to a merged PR as its merge or squash
+  // commit, or as one of the commits a rebase merge put there.
   const merged = (await res.json()).filter(p => p.merged_at)
-  const pr = merged.find(p => p.merge_commit_sha === sha) || null
+  const pr = merged.find(p => p.merge_commit_sha === sha) || merged[0] || null
   return pr && { number: pr.number, title: pr.title || '', body: pr.body || '' }
 }
 
@@ -144,17 +165,24 @@ async function prFromApi(sha) {
  */
 export async function plan(repo, prOf) {
   const gate = checkReleaseBump(repo)
-  if (gate.ok) {
-    // A PR that arrives with its own version bump would pass as "released"
-    // with neither a note nor a review record read. Only this step, or a
-    // manual release pushed straight to main, may change the number.
-    const versionAt = rev => { try { return JSON.parse(git(repo, ['show', `${rev}:${RELEASE_FILE}`])).version } catch { return null } }
-    if (versionAt('HEAD') !== versionAt('HEAD^')) {
-      const pr = await prOf(git(repo, ['rev-parse', 'HEAD']).trim())
-      if (pr) return { action: 'fail', gate, reason: 'pr-bumped', pr }
+  if (!gate.base) return { action: 'fail', gate, reason: gate.reason }
+
+  // Everything up to the last bump counts as released. So the bump itself must
+  // not have come in with a pull request: its code would count as released
+  // with neither a note nor a review record ever read, however many commits
+  // have landed since.
+  const versionAt = rev => { try { return JSON.parse(git(repo, ['show', `${rev}:${RELEASE_FILE}`])).version } catch { return null } }
+  if (versionAt(gate.base) !== LAST_HAND_NUMBERED) {
+    const within = sha => { try { git(repo, ['merge-base', '--is-ancestor', gate.base, sha]); return true } catch { return false } }
+    let carrier = null
+    for (const sha of lines(git(repo, ['rev-list', '--first-parent', 'HEAD']))) {
+      if (!within(sha)) break
+      carrier = sha
     }
-    return { action: 'none', gate }
+    const pr = carrier && await prOf(carrier)
+    if (pr) return { action: 'fail', gate, reason: 'pr-bumped', pr, version: versionAt(gate.base) }
   }
+  if (gate.ok) return { action: 'none', gate }
   if (gate.reason !== 'unreleased-changes') return { action: 'fail', gate, reason: gate.reason }
 
   // Main's own commits since the last bump that bring in unreleased code.
@@ -174,8 +202,17 @@ export async function plan(repo, prOf) {
     })
   }
 
-  const missing = units.filter(u => !u.review).map(u => u.name)
-  if (missing.length) return { action: 'fail', gate, reason: 'no-review', missing }
+  // A rebase merge puts several commits of one PR on main's line: one unit.
+  const seen = new Set()
+  for (let i = units.length - 1; i >= 0; i--) {
+    const n = units[i].pr?.number
+    if (n && seen.has(n)) units.splice(i, 1)
+    else if (n) seen.add(n)
+  }
+  const lacking = units.filter(u => !u.review)
+  if (lacking.length) {
+    return { action: 'fail', gate, reason: 'no-review', missing: lacking.map(u => u.name), direct: lacking.some(u => !u.pr) }
+  }
   const newest = units[units.length - 1]
   if (!newest.pr) return { action: 'fail', gate, reason: 'no-pr' }
   if (!newest.notes) return { action: 'fail', gate, reason: 'no-notes', pr: newest.pr }
@@ -189,12 +226,16 @@ export function explain(result) {
     case 'no-review':
       return 'Automatic release stopped: no review record for\n\n'
         + result.missing.map(n => `  ${n}\n`).join('')
-        + '\nEach pull request description (for a direct push: the commit message) needs one line:\n\n'
-        + '  Reviewed-by: reviewer — verdict\n  Unreviewed: author model\n' + tail
+        + '\nA pull request needs one such line in its description (a merged one can still be edited):\n\n'
+        + '  Reviewed-by: reviewer — verdict\n  Unreviewed: author model\n'
+        + (result.direct ? '\nA commit pushed straight to main cannot be given one afterwards. Release by hand instead:\n'
+          + '  node scripts/release.mjs --zh "…" --en "…", commit release.json with a review record in the message, push.\n' : '')
+        + '\nNothing was bumped and nothing was deployed. Once the lines are there, re-run this workflow run.'
     case 'pr-bumped':
-      return `Automatic release stopped: PR #${result.pr.number} changed the version in ${RELEASE_FILE} itself.\n`
-        + 'A pull request does not carry a version number; main assigns it after the merge.\n'
-        + `Put ${RELEASE_FILE} back as it was before that PR (a commit on main), and this step will release it properly.\n`
+      return `Automatic release stopped: PR #${result.pr.number} set the version to ${result.version} in ${RELEASE_FILE} itself.\n`
+        + 'A pull request does not carry a version number; main assigns it after the merge. Its code was never checked for a note or a review record.\n'
+        + 'After reviewing what that PR brought in, release by hand, straight on main:\n'
+        + '  node scripts/release.mjs --zh "…" --en "…", commit release.json with a review record in the message, push.\n'
         + 'Nothing was deployed.'
     case 'no-pr':
       return 'Automatic release stopped: the newest unreleased change on main is not the merge of a pull request, so there is no description to take the release note from.\n'
@@ -203,7 +244,7 @@ export function explain(result) {
     case 'no-notes':
       return `Automatic release stopped: PR #${result.pr.number} has no usable 「${NOTES_HEADING}」 section.\n`
         + 'Its description needs:\n\n'
-        + `  ## ${NOTES_HEADING}\n  - 中文：一句话\n  - English: one sentence\n` + tail
+        + `  ## ${NOTES_HEADING}\n  - 中文：一句话\n  - English: one sentence\n\n(each at most ${MAX_NOTE} characters)\n` + tail
     default:
       return report(result.gate)
   }

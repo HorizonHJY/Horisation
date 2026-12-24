@@ -206,12 +206,12 @@ PR 自己不写版本号，也不改 `release.json`。合并进 main 后，`depl
 
 要点：
 
-- PR 模板（`.github/pull_request_template.md`）里有这两段。模板注释、代码块里的例子、`<评审人>` 这样的占位都不算内容。`Reviewed-by:` 后面写 DO-NOT-SHIP 或 REJECT 不算评审记录。
+- PR 模板（`.github/pull_request_template.md`）里有这两段。模板注释、代码块里的例子、`<评审人>` 这样的占位都不算内容。每句说明最多 400 字符，超了算没写。`Reviewed-by:` 的结论是 DO-NOT-SHIP 或 REJECT 时不算评审记录；描述里只有这种行时，提交信息里的旧记录也不算。复审通过后另加一行 `Reviewed-by: … — SHIP` 即可。
 - 评审记录写在 PR 描述里，任何能改描述的人都能写。合并的人在点合并前看一眼那一行是不是真的。发版提交会把当时读到的每一行原样记下来。
 - 连续合并两个 PR：部署一次只跑一个，排队的那次从 main 的最新提交开始，所以不会抢同一个号；两个 PR 可能合成一个版本。推送时 main 又动了：推送被拒，运行失败，不部署；重跑，或者等后一个 PR 的运行把两个一起发。
 - 不该发版的 PR：在合并提交的信息里单独一行写 `[no-release]`，或者每个提交都写。只有一个提交写了不算。
-- **不要在 PR 里改 `release.json` 的版本号**。带着版本号进来的 PR，合并后的那次运行会拒绝部署，并提示在 main 上把 `release.json` 改回去；改回去以后自动发版照常进行。
-- 不经 PR 直接推到 main 的代码：提交信息里要有评审记录；如果它是最新的未发版改动，自动发版会停下并提示手动跑 `node scripts/release.mjs --zh "…" --en "…"`（要求 HEAD 带评审记录），提交 `release.json` 再推。
+- **不要在 PR 里改 `release.json` 的版本号**。带着版本号进来的 PR，合并后部署会一直被拒绝（后面再合并别的 PR 也一样），因为它的代码没有被检查过说明和评审记录。出路是有人看过它带进来的改动后，直接在 main 上手动发一版：`node scripts/release.mjs --zh "…" --en "…"`，提交 `release.json`（提交信息里带评审记录），push。1.0.76 是最后一个在 PR 里手动升的号，作为起点放行。
+- 不经 PR 直接推到 main 的代码：提交信息里要有评审记录，推上去以后补不了，只能手动发版；如果它是最新的未发版改动，自动发版会停下并提示手动跑 `node scripts/release.mjs --zh "…" --en "…"`（要求 HEAD 带评审记录），提交 `release.json` 再推。
 - 机器人用工作流自带的 token 推送，这种推送不会再触发新的运行。main 目前没有分支保护；以后加保护时要给 `github-actions[bot]` 留推送权限，否则发版会失败（不会部署）。
 - `release.json` 里的 `git_sha` 是被发布的那个合并提交，不是机器人的升版本提交（提交没法记录自己的号）。
 - 服务器上的 `scripts/deploy.sh` 没有收到 `DEPLOY_SHA` 时（手动在服务器上跑）仍然拉 `origin/main`。

@@ -115,6 +115,7 @@ jobs:
           envs: DEPLOY_SHA
           script: |
             set -e
+            : "${DEPLOY_SHA:?the commit to deploy was not passed on}"
             echo "🚀 Running deploy..."
             DEPLOY_SHA="$DEPLOY_SHA" SKIP_BUILD=1 bash /home/ec2-user/Horisation/scripts/deploy.sh
             echo "✅ Deploy complete!"

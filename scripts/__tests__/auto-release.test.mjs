@@ -67,6 +67,8 @@ function world() {
   }
   const run = (...flags) => {
     const file = join(tmp('auto-rel-prs-'), 'prs.json')
+    const extra = flags.indexOf('--extra-prs')
+    if (extra > -1) Object.assign(prs, JSON.parse(flags.splice(extra, 2)[1]))
     writeFileSync(file, JSON.stringify(prs))
     return spawnSync(process.execPath, [SCRIPT, '--repo', dir, '--prs', file, ...flags], { env: ENV, encoding: 'utf-8' })
   }
@@ -92,6 +94,7 @@ test('parseUserNotes refuses a missing section, a missing line, template text or
   assert.equal(parseUserNotes(`## ${NOTES_HEADING}\n- 中文：<!-- 一句话 -->\n- English: <!-- one sentence -->`), null)
   assert.equal(parseUserNotes(`## ${NOTES_HEADING}\n- 中文：<一句话>\n- English: <one sentence>`), null, 'placeholders')
   assert.equal(parseUserNotes(`## ${NOTES_HEADING}\n## Other\n- 中文：a\n- English: b`), null, 'lines under another heading')
+  assert.equal(parseUserNotes(body({ en: 'x'.repeat(401) })), null, 'too long is refused, not cut')
   const fenced = 'Write it like this:\n```\n## ' + NOTES_HEADING + '\n- 中文：例子\n- English: example\n```\n'
   assert.equal(parseUserNotes(fenced), null, 'an example in a code fence is not a note')
   assert.deepEqual(parseUserNotes(fenced + `\n## ${NOTES_HEADING}\n- 中文：真\n- English: real`), { zh: '真', en: 'real' })
@@ -105,6 +108,10 @@ test('reviewRecordOf: the description outranks the commit message; hints, exampl
   assert.equal(reviewRecordOf('Reviewed-by: <reviewer> — <verdict>', ''), null)
   assert.equal(reviewRecordOf('Reviewed-by:\n', ''), null)
   assert.equal(reviewRecordOf('Reviewed-by: Opus — DO-NOT-SHIP', ''), null)
+  assert.equal(reviewRecordOf('Reviewed-by: Opus — DO-NOT-SHIP', 'feat: x\n\nUnreviewed: Fable'), null, 'a refusal in the description is final')
+  assert.equal(reviewRecordOf('Reviewed-by: Opus — DO-NOT-SHIP\nReviewed-by: Opus — SHIP', ''), 'Reviewed-by: Opus — SHIP', 'a later round')
+  assert.equal(reviewRecordOf('Reviewed-by: Opus — SHIP (first round DO-NOT-SHIP, fixed)', ''), 'Reviewed-by: Opus — SHIP (first round DO-NOT-SHIP, fixed)')
+  assert.equal(reviewRecordOf('Reviewed-by: Opus <noreply@example.com> — SHIP', ''), 'Reviewed-by: Opus <noreply@example.com> — SHIP')
   assert.equal(reviewRecordOf('we say Reviewed-by: in prose', ''), null)
   assert.equal(reviewRecordOf(undefined, 'fix: x\n\nUnreviewed: Fable'), 'Unreviewed: Fable')
   // A squash commit repeats every branch commit's message; the description decides.
@@ -248,16 +255,65 @@ test('an earlier PR with a record but no note rides along; a reviewed direct pus
   assert.match(w.git('log', '-1', '--format=%B', 'HEAD'), /\n  PR #1: Unreviewed: Codex\n  commit [0-9a-f]{7} \(fix: hot fix\): Reviewed-by: Opus — SHIP\n  PR #2: /)
 })
 
-test('a PR that brings its own version bump is refused', () => {
+test('a PR that brings its own version bump is refused, and stays refused whatever lands on top', () => {
   const w = world()
   const bumped = JSON.stringify({ ...w.release(), version: '1.0.77' }, null, 2) + '\n'
-  const merge = w.mergePr(body(), { files: { 'app.py': 'a = 77\n', 'release.json': bumped } })
+  const merge = w.mergePr(body({ review: '' }), { files: { 'app.py': 'a = 77\n', 'release.json': bumped } })
   w.git('push', '-q', 'origin', 'main')
   assert.equal(checkReleaseBump(w.dir).ok, true, 'the gate alone would let it through')
+  const refused = () => {
+    const out = w.run('--commit')
+    assert.equal(out.status, 1)
+    assert.match(out.stderr, /PR #1 set the version to 1\.0\.77 in release\.json itself/)
+    assert.match(out.stderr, /Nothing was deployed/)
+    assert.equal(w.release().version, '1.0.77')
+  }
+  refused()
+  assert.equal(w.git('rev-parse', 'HEAD').trim(), merge)
+
+  w.commit('docs: note', { 'Doc/log.md': '# log\n' })           // a docs push on top
+  w.git('push', '-q', 'origin', 'main')
+  refused()
+
+  w.mergePr(body())                                             // a reviewed PR on top
+  w.git('push', '-q', 'origin', 'main')
+  refused()
+
+  // The way out: someone looks at what came in and releases by hand, on main.
+  const manual = JSON.stringify({ ...w.release(), version: '1.0.78' }, null, 2) + '\n'
+  w.commit('chore(release): 1.0.78\n\nReviewed-by: Opus — SHIP', { 'release.json': manual })
+  w.git('push', '-q', 'origin', 'main')
+  const after = w.run('--commit')
+  assert.equal(after.status, 0, after.stderr)
+  assert.match(after.stdout, /No release needed/)
+  w.mergePr(body({ zh: '丙。', en: 'Three.' }))
+  w.git('push', '-q', 'origin', 'main')
+  assert.equal(w.run('--commit').status, 0)
+  assert.equal(w.release().version, '1.0.79')
+})
+
+test('a direct push without a record points at the manual release, not at a description', () => {
+  const w = world()
+  w.commit('fix: hot fix', { 'app.py': 'a = 50\n' })
+  w.mergePr(body())
+  w.git('push', '-q', 'origin', 'main')
   const out = w.run('--commit')
   assert.equal(out.status, 1)
-  assert.match(out.stderr, /PR #1 changed the version in release\.json itself/)
-  assert.equal(w.git('rev-parse', 'HEAD').trim(), merge)
+  assert.match(out.stderr, /commit [0-9a-f]{7} \(fix: hot fix\)/)
+  assert.match(out.stderr, /pushed straight to main cannot be given one afterwards/)
+})
+
+test('a rebase merge, several commits of one PR on main, is one unit', () => {
+  const w = world()
+  w.commit('feat: part one', { 'app.py': 'a = 1\n' })
+  const one = w.git('rev-parse', 'HEAD').trim()
+  w.commit('feat: part two', { 'app.py': 'a = 2\n' })
+  const two = w.git('rev-parse', 'HEAD').trim()
+  w.git('push', '-q', 'origin', 'main')
+  const pr = { number: 9, title: 'two parts', body: body() }
+  const out = w.run('--commit', '--extra-prs', JSON.stringify({ [one]: pr, [two]: pr }))
+  assert.equal(out.status, 0, out.stderr)
+  assert.match(w.git('log', '-1', '--format=%B', 'HEAD'), /carried:\n  PR #9: Reviewed-by: Opus — SHIP\n*$/)
 })
 
 test('--dry-run reports the release and writes nothing', () => {

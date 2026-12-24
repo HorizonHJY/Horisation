@@ -73,7 +73,7 @@ Horizon 2026-12-24 确认：PR 描述里写中英各一句「用户可见更新�
 | 接口正常显示接口的号；失败显示构建的号 | `node --test src/lib/__tests__/release.test.js` | `shownVersion` 3 项通过 |
 | 构建的号来自 `release.json`，不再有 1.0.1 | `node --test src/lib/__tests__/buildVersion.test.js`；`npm run build` 后在 `dist/assets` 里搜 `"1.0.1"` | 3 项通过；搜不到 |
 | 检查脚本三种情况 | `node --test ../scripts/__tests__/check-release-bump.test.mjs` | 18 项通过 |
-| 合并后自动发版；缺说明或缺评审记录不发 | `node --test ../scripts/__tests__/auto-release.test.mjs` | 20 项通过 |
+| 合并后自动发版；缺说明或缺评审记录不发 | `node --test ../scripts/__tests__/auto-release.test.mjs` | 21 项通过 |
 | 设置页实际显示 | `node tests/version-settings-check.mjs`（环境变量见 `tests/smoke-lib.mjs`） | 16/16 |
 | 本分支会被拦下 | `node ../scripts/check-release-bump.mjs` | 退出码 1，列出 #35、#37、#38、#39、#42、#43 的提交和本 PR 的提交 |
 
