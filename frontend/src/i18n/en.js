@@ -2527,7 +2527,15 @@ const en = {
       "closedNotice": "This book is closed; members no longer change.",
       "addPlaceholder": "Add a member's name…",
       "add": "Add",
-      "empty": "No members yet. Add a few people to start."
+      "empty": "No members yet. Add a few people to start.",
+      "fromFriends": "Add from friends",
+      "friendsLoading": "Loading your friends…",
+      "friendsError": "Could not load your friends. Try again.",
+      "friendsEmpty": "No friends left to add. Everyone is already on this book.",
+      "friendHint": "A friend added here can open this book from their own bill list.",
+      "friendAdded": "{name} can now open this book.",
+      "friendFailed": "Could not add that friend.",
+      "friendNameTaken": "Someone on this book already uses that name. Ask them to set a display name, then add them again."
     },
     "balance": {
       "title": "{name}'s balance",
