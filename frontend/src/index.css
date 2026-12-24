@@ -332,6 +332,10 @@ h1, h2, h3, h4, h5, h6,
   min-height: 100vh;
 }
 .page-content { padding: 32px 36px; }
+/* Card list pages (Places, Groups) share one desktop card size and fill the
+   page shell, so they use the content area the way Market does. Detail pages
+   keep their own reading width. */
+:root { --card-list-col: 320px; }
 
 /* ═══ Page shell ════════════════════════════════════════════
    One frame for every page (components/PageShell.jsx). The shell is as wide
@@ -4449,12 +4453,12 @@ button.fr-chip:hover { filter: brightness(.96); }
 .mbti-badge--button.mbti-badge--explorer:focus-visible { outline-color: #111; }
 
 /* Intro */
-.mbti-intro { background: var(--bg-elevated, #fff); border: 1px solid var(--border, #e5e7eb);
+.mbti-intro { background: var(--bg-surface); border: 1px solid var(--border-medium);
               border-radius: 10px; padding: 24px; }
 .mbti-existing { margin-top: 16px; padding: 14px; background: rgba(99, 102, 241, .05);
                  border-radius: 8px; border: 1px solid rgba(99, 102, 241, .15); }
-.mbti-mode__card { width: 100%; padding: 18px 14px; background: var(--bg-elevated, #fff);
-                   border: 1px solid var(--border, #e5e7eb); border-radius: 10px;
+.mbti-mode__card { width: 100%; padding: 18px 14px; background: var(--bg-surface);
+                   border: 1px solid var(--border-medium); border-radius: 10px;
                    text-align: center; cursor: pointer; transition: transform .15s ease, border-color .15s ease, background-color .15s ease, box-shadow .15s ease; }
 .mbti-mode__card:hover { border-color: #6366f1; transform: translateY(-2px);
                          box-shadow: 0 4px 16px rgba(99, 102, 241, .15); }
@@ -4463,29 +4467,52 @@ button.fr-chip:hover { filter: brightness(.96); }
 .mbti-mode__hint { font-size: .8rem; color: var(--text-muted, #94a3b8); margin-top: 4px; }
 
 /* Quiz */
-.mbti-quiz { background: var(--bg-elevated, #fff); border: 1px solid var(--border, #e5e7eb);
+.mbti-quiz { background: var(--bg-surface); border: 1px solid var(--border-medium);
              border-radius: 10px; padding: 24px; }
 .mbti-progress { position: relative; height: 6px; background: var(--bg, #f1f5f9); border-radius: 3px;
                  margin-bottom: 24px; }
 .mbti-progress__bar { position: absolute; left: 0; top: 0; height: 100%;
-                      background: linear-gradient(90deg, #6366f1, #8b5cf6);
+                      background: var(--accent-text);
                       border-radius: 3px; transition: width .2s; }
 .mbti-progress__label { position: absolute; right: 0; top: 10px; }
-.mbti-q__statement { font-size: 1.15rem; line-height: 1.5; color: var(--text-primary, #111); margin: 20px 0 20px; }
-.mbti-choices { display: flex; flex-direction: column; gap: 10px; }
-.mbti-choice { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px;
-               background: var(--bg, #f8fafc); border: 1px solid var(--border, #e5e7eb);
-               border-radius: 8px; text-align: left; cursor: pointer; transition: transform .15s ease, border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
-               font-size: 1rem; color: var(--text-primary, #111); }
-.mbti-choice:hover { background: #fff; border-color: #6366f1; transform: translateX(2px); }
-.mbti-choice__letter { display: inline-flex; align-items: center; justify-content: center;
-                       width: 28px; height: 28px; border-radius: 50%;
-                       background: #6366f1; color: #fff; font-weight: 700; font-size: .85rem;
-                       flex-shrink: 0; }
-.mbti-choice__text { flex: 1; }
+.mbti-q__statement { font-size: 1.15rem; line-height: 1.5; color: var(--text-primary); margin: 0 0 18px; }
+.mbti-q__prompt { margin: 40px 0 6px; color: var(--text-muted); font-size: .95rem; }
+/* Five-point scale: a stacked list on a phone, five columns from 768px. */
+.mbti-scale { display: flex; flex-direction: column; gap: 8px; }
+.mbti-scale__opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 10px 16px;
+                   background: var(--bg-surface); border: 1px solid var(--border-medium); border-radius: var(--radius-md);
+                   color: var(--text-primary); font: inherit; font-size: 1rem; line-height: 1.3; text-align: left;
+                   cursor: pointer; touch-action: manipulation;
+                   transition: border-color .15s ease, background-color .15s ease; }
+.mbti-scale__dot { flex-shrink: 0; width: 20px; height: 20px; border: 2px solid var(--text-muted); border-radius: 50%; }
+.mbti-scale__opt[aria-checked="true"] { background: var(--accent-soft); border-color: var(--accent-text); font-weight: 600; }
+.mbti-scale__opt[aria-checked="true"] .mbti-scale__dot { border: 6px solid var(--accent-text); }
+.mbti-scale__opt:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
+/* Only where there is a real pointer: a tap would leave the next question's
+   option in the same place looking picked. */
+@media (hover: hover) {
+  .mbti-scale__opt:hover { border-color: var(--accent-text); }
+}
+.mbti-quiz__error { margin: 14px 0 0; color: var(--danger-text); }
+.mbti-quiz__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+.mbti-quiz__foot .btn { min-height: var(--tap-min); }
+.mbti-quiz__leave { display: flex; flex-wrap: wrap; margin-left: auto; }
+.mbti-source { margin: 14px 0 0; color: var(--text-muted); font-size: .85rem; }
+.mbti-back-result { min-height: var(--tap-min); }
+@media (min-width: 768px) {
+  .mbti-q__statement { font-size: 1.5rem; }
+  .mbti-q__prompt { font-size: 1rem; }
+  .mbti-scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .mbti-scale__opt { flex-direction: column; gap: 10px; min-height: 108px; padding: 20px 8px 14px; text-align: center; }
+  .mbti-scale__dot { width: 24px; height: 24px; }
+}
+@media (max-width: 640px) {
+  .mbti-quiz__foot > .btn { flex: 1; }
+  .mbti-quiz__leave { width: 100%; margin-left: 0; justify-content: space-between; }
+}
 
 /* Result */
-.mbti-result { background: var(--bg-elevated, #fff); border: 1px solid var(--border, #e5e7eb);
+.mbti-result { background: var(--bg-surface); border: 1px solid var(--border-medium);
                border-radius: 10px; padding: 24px; }
 .mbti-result__head { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
 .mbti-result__name h2 { margin: 0; }
@@ -4503,15 +4530,32 @@ button.fr-chip:hover { filter: brightness(.96); }
                   background: #6366f1; border-radius: 4px 0 0 4px; }
 .mbti-dim__nums { display: flex; justify-content: space-between; font-size: .72rem;
                   color: var(--text-muted, #94a3b8); margin-top: 2px; }
+.mbti-dim__nums--named { font-size: .85rem; color: var(--text-secondary); }
+.mbti-identity { margin: 0 0 10px; color: var(--text-secondary); line-height: 1.7; }
+.mbti-identity strong { color: var(--text-primary); }
+.mbti-past { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+             margin-bottom: 18px; padding: 10px 14px; background: var(--bg-subtle); border-radius: var(--radius-md);
+             color: var(--text-primary); }
+.mbti-history { margin-top: 24px; padding-top: 8px; border-top: 1px solid var(--border-medium); }
+.mbti-history__list { list-style: none; margin: 0; padding: 0; }
+.mbti-history__row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 10px;
+                     background: none; border: 0; border-radius: var(--radius-sm); color: var(--text-primary);
+                     font: inherit; text-align: left; cursor: pointer; }
+.mbti-history__row .mbti-badge { min-width: 70px; padding: 6px 10px; }
+.mbti-history__row[aria-current] { background: var(--accent-soft); }
+.mbti-history__row:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: -2px; }
+@media (hover: hover) { .mbti-history__row:hover { background: var(--bg-subtle); } }
+.mbti-history__meta { flex: 1; display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--text-secondary); font-size: .9rem; }
+.mbti-history__now { color: var(--accent-text); font-size: .85rem; font-weight: 600; }
 .mbti-two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 10px; }
 .mbti-list { list-style: none; padding: 0; margin: 4px 0 0; }
 .mbti-list li { padding: 4px 0 4px 16px; position: relative; font-size: .9rem;
-                color: var(--text-primary, #111); border-bottom: 1px dashed var(--border, #e5e7eb); }
+                color: var(--text-primary); border-bottom: 1px dashed var(--border-medium); }
 .mbti-list li:last-child { border-bottom: 0; }
 .mbti-list li::before { content: '✓'; position: absolute; left: 0; top: 4px; color: #6366f1; font-weight: 700; }
 .mbti-list--muted li::before { content: '!'; color: #94a3b8; }
 .mbti-match { margin-top: 10px; }
-.mbti-vis { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border, #e5e7eb); }
+.mbti-vis { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-medium); }
 
 /* MBTI chip for chat / profile — tiny inline next to avatar */
 .mbti-chip {
@@ -6379,10 +6423,11 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 /* The palette: one pill trigger (dot + colour name) above the textarea;
    the swatches live in a small popover anchored under it. */
-.fb-palette { position: relative; display: inline-block; margin-bottom: 10px; }
+.fb-compose-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.fb-palette { position: relative; display: inline-flex; }
 .fb-palette__trigger {
   display: inline-flex; align-items: center; gap: 8px;
-  min-height: 36px; padding: 4px 12px 4px 8px;
+  height: 36px; line-height: 1; padding: 0 12px 0 8px;
   border-radius: 999px; border: 1px solid var(--border-medium);
   background: var(--bg-surface); color: var(--text-primary);
   font-size: .82rem; cursor: pointer;
@@ -8018,6 +8063,34 @@ button.fr-chip:hover { filter: brightness(.96); }
   color: var(--text-muted);
   white-space: nowrap;
 }
+/* Desktop: Select / Share / Export become pills like the filter on the left
+   (icon beside the word, one height, one type size). The phone keeps the
+   compact icon-over-label buttons above, and so does a tablet: with the
+   sidebar open there is no room for three labelled pills below 992px. */
+@media (min-width: 992px) {
+  .market-mine-bar { gap: 12px; }
+  .market-mine-bar__filter,
+  .market-mine-bar__sort,
+  .market-mine-bar__text-btn,
+  .market-mine-bar__actions button {
+    height: 42px;
+    padding: 0 16px;
+    font-size: .9rem;
+    font-weight: 600;
+  }
+  .market-mine-bar__actions { gap: 8px; }
+  .market-mine-bar__actions button {
+    width: auto;
+    flex-direction: row;
+    gap: 8px;
+    border-radius: 999px;
+  }
+  .market-mine-bar__actions button:hover,
+  .market-mine-bar__filter:hover,
+  .market-mine-bar__sort:hover { background: var(--bg-subtle); }
+  .market-mine-bar__lbl { font-size: inherit; color: inherit; }
+  .market-mine-bar__sort > i { font-size: .85rem; }
+}
 
 .sidebar-close-mobile { display: grid; }
 .sidebar-close-mobile i { font-size: .95rem; }
@@ -8172,11 +8245,13 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 /* Anonymous board authors use neutral theme tokens, never personal colours. */
 .fb-anon-avatar { background: var(--bg-surface); color: var(--text-primary); }
-.fb-anon-preview, .fb-anon-mine { color: var(--text-primary); }
+.fb-anon-mine { color: var(--text-primary); }
 .fb-anon-mine { white-space: nowrap; }
-.fb-anon-toggle { border: 1px solid var(--border-medium); border-radius: 999px; padding: 6px 12px; min-height: 36px; background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: .85rem; }
-.fb-anon-toggle[aria-pressed="true"] { border-color: currentColor; font-weight: 600; }
-.fb-anon-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.fb-anon-toggle { display: inline-flex; align-items: center; gap: 6px; height: 36px; line-height: 1; border: 1px solid var(--border-medium); border-radius: 999px; padding: 0 12px; background: var(--bg-surface); color: var(--text-primary); font: inherit; font-size: .82rem; cursor: pointer; }
+.fb-anon-toggle:hover { background: var(--bg-subtle); }
+/* On: inverted, with a check, so the state reads without the old preview block. */
+.fb-anon-toggle[aria-pressed="true"] { background: var(--text-primary); border-color: var(--text-primary); color: var(--bg-surface); font-weight: 600; }
+.fb-anon-toggle:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 3px; }
 
 /* Plain-text announcements: a compact, non-sticky row with explicit dismiss. */
 .ann-banner--info { --ann-bg: #e7f2ff; --ann-fg: #16436b; }

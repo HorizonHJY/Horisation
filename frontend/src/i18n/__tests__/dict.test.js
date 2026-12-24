@@ -149,7 +149,7 @@ function cjkCounts() {
   walk(SRC_DIR, full => {
     if (full.startsWith(I18N_DIR)) return
     const n = readFileSync(full, 'utf8').split('\n').filter(l => /\p{Script=Han}/u.test(l)).length
-    if (n) counts[relative(SRC_DIR, full)] = n
+    if (n) counts[relative(SRC_DIR, full).replace(/\\/g, '/')] = n   // budget keys use / on every OS
   })
   return counts
 }
@@ -315,7 +315,7 @@ test('Market browse/card/detail/seller surfaces contain no bare English UI copy'
 // The export modal sits between the buyer picker and Market() and has its
 // own PR-D test below.
 test('Market publish/edit/mine/bulk/review surfaces contain no bare English UI copy', () => {
-  const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8')
+  const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8').replace(/\r\n/g, '\n')   // CRLF checkouts
   const sections = [
     ['function EditModal(', '// ── Listing Card'],
     ['function BuyerPickerModal(', '// ── Export Modal'],
@@ -411,7 +411,7 @@ function backendErrorCodes() {
   const codes = new Set(DYNAMIC_CODES)
   for (const file of ['market_controller.py', 'market_db.py', 'feedback_controller.py', 'r2_manager.py', 'poll_controller.py', 'poll_db.py', 'memos_controller.py', 'places_controller.py', 'places_db.py',
                       'birthdays_controller.py', 'birthdays_db.py', 'farm_controller.py', 'farm_db.py',
-                      'announcement_controller.py', 'announcement_db.py', 'market_task_controller.py',
+                      'announcement_controller.py', 'announcement_db.py', 'mbti_controller.py', 'market_task_controller.py',
                       '../Service/recurrence.py']) {
     const src = readFileSync(resolve(BACKEND_DIR, file), 'utf8')
     for (const m of src.matchAll(/_err\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])

@@ -182,7 +182,7 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
           <span className="fb-msg__name fw-semibold" style={{ fontSize: isReply ? '.88rem' : '1rem' }}>
             {m.is_anonymous ? t('common.anonymous') : (m.display_name || t('common.member'))}
           </span>
-          {!m.is_anonymous && m.mbti_type && <span className={`mbti-badge mbti-badge--sm ${mbtiBadgeClass(m.mbti_type)}`}>{m.mbti_type}</span>}
+          {!m.is_anonymous && m.mbti_type && <span className={`mbti-badge mbti-badge--sm ${mbtiBadgeClass(m.mbti_type)}`}>{m.mbti_label || m.mbti_type}</span>}
           {!m.is_anonymous && <ZodiacPill zodiac={m.zodiac} small />}
           {/* margin-left:auto right-aligns the date; it wraps before the badges do. */}
           <span className="text-muted" style={{ fontSize: '.75rem', marginLeft: 'auto', flexShrink: 0 }}>
@@ -493,20 +493,21 @@ export default function Feedback() {
           </div>
         )}
         <form onSubmit={submit}>
-          <div className="d-flex align-items-center flex-wrap gap-2 mb-2">
+          <div className="fb-compose-tools mb-2">
             <ColorPicker colors={colors} value={!anonymous && canColor ? colorKey : 'default'} canColor={canColor && !anonymous}
                          disabled={anonymous} onChange={setColorKey} onLocked={() => flash(t('board.colorLocked'), 'secondary')} />
             {user && <button type="button" className="fb-anon-toggle" aria-pressed={anonymous}
-              aria-describedby={anonymous ? 'board-anon-hint board-anon-color-hint' : undefined}
+              aria-describedby="board-anon-hint board-anon-color-hint"
               onClick={() => { setAnonymous(a => !a); setColorKey('default') }}>
-              <i className="fas fa-user-secret me-1" aria-hidden="true" />{t('board.anonToggle')}
+              <i className={'fas ' + (anonymous ? 'fa-check' : 'fa-user-secret')} aria-hidden="true" />{t('board.anonToggle')}
             </button>}
+            {/* What anonymous means, for screen readers. The visible preview
+                block is gone; the pressed button carries the state. */}
+            {user && <span className="visually-hidden">
+              <span id="board-anon-hint">{t('board.anonHint')}</span>
+              <span id="board-anon-color-hint">{t('board.anonColorHint')}</span>
+            </span>}
           </div>
-          {anonymous && <div className="fb-anon-preview mb-2">
-            <div className="d-flex align-items-center gap-2 mb-1"><AnonymousAvatar /><span>{t('common.anonymous')}</span></div>
-            <p id="board-anon-hint" className="small mb-1">{t('board.anonHint')}</p>
-            <p id="board-anon-color-hint" className="small mb-1">{t('board.anonColorHint')}</p>
-          </div>}
           {user && anonLeft !== null && anonLeft <= 1 && <p className="small mb-2" role="status">{t('board.anonLeft', { count: anonLeft })}</p>}
           <textarea ref={textareaRef}
             className="form-control border-0 mb-2" rows={3}

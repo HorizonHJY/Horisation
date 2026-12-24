@@ -28,7 +28,7 @@ def _enrich(messages, liked_set, author_map, badge_map=None):
         badge_map = {}
     for m in messages:
         if m.get('is_anonymous'):
-            m.update(avatar_url=None, mbti_type=None, zodiac=None)
+            m.update(avatar_url=None, mbti_type=None, mbti_label=None, zodiac=None)
             m['liked_by_me'] = m['id'] in liked_set
             _enrich(m.get('top_replies', []), liked_set, author_map, badge_map)
             if m.get('reply_to'):
@@ -40,7 +40,8 @@ def _enrich(messages, liked_set, author_map, badge_map=None):
             # The board is public even when viewed by the author or a friend.
             mbti = mbti_db.latest_visible(username, viewer=None, is_friend=False)
             badge_map[username] = {
-                'mbti_type': mbti['type'] if mbti else None,
+                'mbti_type': mbti['type'] if mbti else None,     # four letters: the colour key
+                'mbti_label': mbti['label'] if mbti else None,   # what the badge says, with -A / -T
                 'zodiac': zodiac_for(author.get('birthday')) if author.get('zodiac_visible', True) else None,
             }
         m.update(badge_map[username])
