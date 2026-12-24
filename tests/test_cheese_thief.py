@@ -100,10 +100,11 @@ def test_schedule_skips_the_pick_for_four_and_keeps_it_from_five():
     four = [(s['name'], s['hour']) for s in rules.schedule(4, d)]
     five = [(s['name'], s['hour']) for s in rules.schedule(5, d)]
     hours = [('night', h) for h in range(1, 7)]
-    assert four == [('prep', None), ('role', None), *hours, ('recheck', None), ('discuss', None)]
-    assert five == [('prep', None), ('role', None), *hours, ('pick', None), ('recheck', None), ('discuss', None)]
-    assert d['role'] == 15 and d['hour'] == 10 and d['pick'] == 12 and d['recheck'] == 8
-    assert d['discuss'] == 180 and d['vote'] == 30
+    head, tail = [('prep', None), ('role', None), ('dusk', None)], [('dawn', None), ('recheck', None), ('discuss', None)]
+    assert four == [*head, *hours, *tail]
+    assert five == [*head, *hours, ('pick', None), *tail]
+    assert d['role'] == 15 and d['hour'] == 15 and d['pick'] == 12 and d['recheck'] == 8
+    assert d['discuss'] == 300 and d['vote'] == 30
 
 
 def test_phase_follows_the_server_clock_alone():
@@ -111,22 +112,73 @@ def test_phase_follows_the_server_clock_alone():
     at = lambda t, **kw: rules.phase_at(5, d, T0, T0 + t, **kw)   # noqa: E731
     assert at(0)['name'] == 'prep'
     assert at(d['prep'])['name'] == 'role'
-    first = d['prep'] + d['role']
+    assert at(d['prep'] + d['role'])['name'] == 'dusk'
+    first = d['prep'] + d['role'] + d['dusk']
+    span = d['call'] + d['hour'] + d['close']
     for h in range(1, 7):
-        ph = at(first + (h - 1) * d['hour'])
+        ph = at(first + (h - 1) * span)
         assert (ph['name'], ph['hour']) == ('night', h)
-        assert ph['ends_at'] - ph['starts_at'] == d['hour']
-        assert at(first + h * d['hour'] - 0.01)['hour'] == h
-    after_night = first + 6 * d['hour']
+        assert ph['ends_at'] - ph['starts_at'] == span
+        assert at(first + h * span - 0.01)['hour'] == h
+    after_night = first + 6 * span
+    pick_span = d['call'] + d['pick'] + d['close']
     assert at(after_night)['name'] == 'pick'
-    assert at(after_night + d['pick'])['name'] == 'recheck'
-    talk = after_night + d['pick'] + d['recheck']
+    assert at(after_night + pick_span)['name'] == 'dawn'
+    assert at(after_night + pick_span + d['dawn'])['name'] == 'recheck'
+    talk = after_night + pick_span + d['dawn'] + d['recheck']
     assert at(talk)['name'] == 'discuss'
     assert at(talk + d['discuss'] - 0.01)['name'] == 'discuss'
     assert at(talk + d['discuss'])['name'] == 'vote'
     assert at(talk + d['discuss'] + d['vote'] - 0.01)['name'] == 'vote'
     assert at(talk + d['discuss'] + d['vote'])['name'] == 'result'
     assert at(10 ** 7)['name'] == 'result'
+
+
+def test_a_voiced_phase_is_call_then_act_then_close():
+    d = rules.durations()
+    first = d['prep'] + d['role'] + d['dusk']
+    at = lambda t: rules.phase_at(6, d, T0, T0 + t)   # noqa: E731
+    ph = at(first)
+    assert ph['step'] == 'call'
+    assert ph['act_starts_at'] == T0 + first + d['call']
+    assert ph['act_ends_at'] - ph['act_starts_at'] == d['hour']
+    assert at(first + d['call'])['step'] == 'act'
+    assert at(first + d['call'] + d['hour'] - 0.01)['step'] == 'act'
+    assert at(first + d['call'] + d['hour'])['step'] == 'close'
+    pick = at(first + 6 * (d['call'] + d['hour'] + d['close']))
+    assert (pick['name'], pick['step']) == ('pick', 'call')
+    assert pick['act_ends_at'] - pick['act_starts_at'] == d['pick']
+    for name_t in (0, d['prep'], d['prep'] + d['role']):
+        assert at(name_t)['step'] is None and at(name_t)['act_starts_at'] is None
+
+
+@pytest.mark.parametrize('n', [4, 5, 6, 7, 8])
+def test_every_hour_is_the_same_length_whoever_is_awake(db, n):
+    """An hour nobody wakes in, an hour with a crowd, the thief's hour: the
+    clock cannot tell them apart, and neither can anyone listening."""
+    dice = [(1, 1)] * 4 if n == 4 else [1] * n          # everybody up at one, nobody after
+    code, names = game(n, 'ann', dice)
+    spans = set()
+    for h in range(1, 7):
+        ph = see(code, names[1], when(code, 'night', h))['phase']
+        spans.add((round(ph['ends_at'] - ph['starts_at'], 6),
+                   round(ph['act_starts_at'] - ph['starts_at'], 6),
+                   round(ph['act_ends_at'] - ph['starts_at'], 6)))
+    assert len(spans) == 1
+    code2, names2 = game(n, 'ann', [(2, 5), (3, 4), (1, 6), (2, 2)] if n == 4 else [2, 3, 4, 5, 6, 1, 2, 3][:n])
+    a = see(code, names[0], when(code, 'discuss'))['phase']['starts_at']
+    b = see(code2, names2[0], when(code2, 'discuss'))['phase']['starts_at']
+    assert a == b                                        # the whole night, too
+
+
+def test_the_pick_step_is_as_long_with_nothing_to_pick(db):
+    nobody, _ = game(5, 'ann', [1, 2, 3, 4, 5])
+    several, _ = game(5, 'ann', [2, 2, 2, 4, 5])
+    spans = []
+    for code in (nobody, several):
+        ph = see(code, 'ann', when(code, 'pick'))['phase']
+        spans.append((ph['ends_at'] - ph['starts_at'], ph['act_ends_at'] - ph['act_starts_at']))
+    assert spans[0] == spans[1]
 
 
 def test_early_vote_and_early_result_only_move_boundaries_earlier():
@@ -143,10 +195,136 @@ def test_early_vote_and_early_result_only_move_boundaries_earlier():
     assert at(talk + d['discuss'] + 1, vote_at=T0 + 10 ** 6)['name'] == 'vote'
 
 
-def test_discussion_length_is_clamped():
-    assert rules.durations(5)['discuss'] == rules.DISCUSS_MIN
-    assert rules.durations(99999)['discuss'] == rules.DISCUSS_MAX
-    assert rules.durations(120)['discuss'] == 120
+# ── Settings ─────────────────────────────────────────────────────────────────
+
+def test_defaults_and_limits_come_from_one_table(db):
+    code, _ = lobby(4)
+    st = see(code, 'bo', T0)                              # everybody sees them, not only the host
+    assert st['settings'] == {'hour': 15, 'discuss': 300, 'vote': 30}
+    assert st['limits'] == rules.SETTINGS
+    assert st['limits']['hour'] == {'min': 10, 'max': 30, 'step': 5, 'default': 15}
+    assert st['limits']['discuss'] == {'min': 120, 'max': 600, 'step': 60, 'default': 300}
+    assert st['limits']['vote'] == {'min': 15, 'max': 60, 'step': 15, 'default': 30}
+    assert st['extend'] == {'step': 60, 'max': 300, 'used': 0}
+
+
+@pytest.mark.parametrize('changes', [
+    {'hour': 9}, {'hour': 31}, {'discuss': 119}, {'discuss': 601}, {'vote': 14}, {'vote': 61},
+    {'hour': 15.5}, {'hour': '20'}, {'hour': True}, {'hour': None}, {'nap': 20}, {},
+    {'hour': 20, 'vote': 500}, 'fast', None, [20],
+])
+def test_settings_outside_the_limits_are_refused_whole(db, changes):
+    code, _ = lobby(4)
+    assert ct_db.set_settings(code, 'ann', changes) == (None, 'BAD_SETTINGS')
+    assert see(code, 'ann', T0)['settings'] == rules.default_settings()
+
+
+@pytest.mark.parametrize('changes', [
+    {'hour': 10}, {'hour': 30}, {'discuss': 120}, {'discuss': 600}, {'vote': 15}, {'vote': 60},
+    {'hour': 20, 'discuss': 420, 'vote': 45},
+])
+def test_settings_inside_the_limits_are_kept(db, changes):
+    code, _ = lobby(4)
+    st, err = ct_db.set_settings(code, 'ann', changes, now=T0)
+    assert err is None
+    assert st['settings'] == {**rules.default_settings(), **changes}
+    assert see(code, 'di', T0)['settings'] == st['settings']
+
+
+def test_only_the_host_sets_the_pace_and_only_in_the_waiting_room(db):
+    code, _ = lobby(4)
+    assert ct_db.set_settings(code, 'bo', {'hour': 20}) == (None, 'HOST_ONLY')
+    assert ct_db.set_settings('NOPE22', 'ann', {'hour': 20}) == (None, 'ROOM_NOT_FOUND')
+    ct_db.set_settings(code, 'ann', {'hour': 20})
+    ct_db.start_game(code, 'ann', now=T0)
+    assert ct_db.set_settings(code, 'ann', {'hour': 25}) == (None, 'WRONG_PHASE')
+    assert see(code, 'ann', T0 + 1)['config']['durations']['hour'] == 20
+
+
+def test_changed_settings_move_every_phase_that_follows(db):
+    code, names = lobby(6)
+    ct_db.set_settings(code, 'ann', {'hour': 30, 'discuss': 120, 'vote': 60})
+    ct_db.start_game(code, 'ann', now=T0)
+    d = see(code, 'ann', T0 + 1)['config']['durations']
+    assert (d['hour'], d['discuss'], d['vote']) == (30, 120, 60)
+    base = rules.durations()
+    first = base['prep'] + base['role'] + base['dusk']
+    span = base['call'] + 30 + base['close']
+    for h in range(1, 7):
+        ph = see(code, 'bo', T0 + first + (h - 1) * span + 0.5)['phase']
+        assert (ph['name'], ph['hour']) == ('night', h)
+        assert ph['ends_at'] - ph['starts_at'] == span
+        assert ph['act_ends_at'] - ph['act_starts_at'] == 30
+    talk = first + 6 * span + base['call'] + base['pick'] + base['close'] + base['dawn'] + base['recheck']
+    ph = see(code, 'bo', T0 + talk + 0.5)['phase']
+    assert ph['name'] == 'discuss' and ph['ends_at'] - ph['starts_at'] == 120
+    assert see(code, 'bo', T0 + talk + 120 + 0.5)['phase']['name'] == 'vote'
+    assert see(code, 'bo', T0 + talk + 120 + 59)['phase']['name'] == 'vote'
+    assert see(code, 'bo', T0 + talk + 120 + 60)['phase']['name'] == 'result'
+
+
+def test_settings_stay_for_the_next_round(db):
+    code, _ = lobby(4)
+    ct_db.set_settings(code, 'ann', {'hour': 25, 'vote': 45})
+    ct_db.start_game(code, 'ann', now=T0)
+    end = vote_time(code) + 100
+    _, err = ct_db.play_again(code, 'ann', now=end)
+    assert err is None
+    assert see(code, 'bo', end)['settings'] == {'hour': 25, 'discuss': 300, 'vote': 45}
+    st, _ = ct_db.start_game(code, 'ann', now=end + 5)
+    assert st['config']['durations']['hour'] == 25 and st['config']['durations']['vote'] == 45
+
+
+# ── One more minute ──────────────────────────────────────────────────────────
+
+def test_the_host_adds_a_minute_to_the_talk(db):
+    code, _ = game(5, 'ann', [1, 2, 3, 4, 5])
+    now = when(code, 'discuss', into=10)
+    before = see(code, 'bo', now)['phase']['ends_at']
+    assert ct_db.extend(code, 'bo', 0, now=now) == (None, 'HOST_ONLY')
+    st, err = ct_db.extend(code, 'ann', 0, now=now)
+    assert err is None and st['extend']['used'] == 60
+    assert st['phase']['ends_at'] == before + 60
+    assert see(code, 'di', before + 30)['phase']['name'] == 'discuss'
+    assert see(code, 'di', before + 60)['phase']['name'] == 'vote'
+
+
+def test_a_repeated_extend_adds_one_minute_not_two(db):
+    code, _ = game(5, 'ann', [1, 2, 3, 4, 5])
+    now = when(code, 'discuss', into=10)
+    before = see(code, 'ann', now)['phase']['ends_at']
+    ct_db.extend(code, 'ann', 0, now=now)
+    st, err = ct_db.extend(code, 'ann', 0, now=now + 0.2)           # the same tap, sent again
+    assert err is None and st['extend']['used'] == 60
+    assert st['phase']['ends_at'] == before + 60
+    for _ in range(3):
+        together(lambda: ct_db.extend(code, 'ann', 60, now=now + 1),
+                 lambda: ct_db.extend(code, 'ann', 60, now=now + 1))
+    assert see(code, 'ann', now + 2)['extend']['used'] == 120
+
+
+def test_extend_has_a_ceiling_and_a_window(db):
+    code, _ = game(5, 'ann', [1, 2, 3, 4, 5])
+    assert ct_db.extend(code, 'ann', 0, now=when(code, 'recheck')) == (None, 'WRONG_PHASE')
+    now = when(code, 'discuss', into=10)
+    for bad in (-60, 1.5, '0', None, True):
+        assert ct_db.extend(code, 'ann', bad, now=now) == (None, 'BAD_REQUEST')
+    for seen in range(0, rules.EXTEND_MAX, rules.EXTEND_STEP):
+        _, err = ct_db.extend(code, 'ann', seen, now=now)
+        assert err is None
+    assert ct_db.extend(code, 'ann', rules.EXTEND_MAX, now=now) == (None, 'EXTEND_LIMIT')
+    ct_db.vote_now(code, 'ann', now=now + 5)
+    assert ct_db.extend(code, 'ann', rules.EXTEND_MAX - 60, now=now + 6) == (None, 'WRONG_PHASE')
+    assert ct_db.extend(code, 'ann', 0, now=vote_time(code) + 10 ** 4) == (None, 'WRONG_PHASE')
+
+
+def test_added_time_does_not_carry_into_the_next_round(db):
+    code, _ = game(4, 'ann', [(1, 2), (3, 4), (5, 6), (1, 1)])
+    ct_db.extend(code, 'ann', 0, now=when(code, 'discuss', into=5))
+    end = vote_time(code) + 1000
+    ct_db.play_again(code, 'ann', now=end)
+    st, _ = ct_db.start_game(code, 'ann', now=end + 1)
+    assert st['extend']['used'] == 0
 
 
 # ── Waiting room and the deal ────────────────────────────────────────────────
@@ -573,15 +751,20 @@ def keys_in(obj):
 
 
 def public_part(st):
-    """Everything outside `me`. `config` is table size and phase lengths (its
-    keys reuse words like `role` and `vote` for seconds), so it is checked for
-    its exact shape here and left out of the key scan."""
+    """Everything outside `me`. `config` is table size and phase lengths, and
+    `settings` / `limits` / `extend` are the pace the host set (their keys
+    reuse words like `role` and `vote` for seconds), so those are checked for
+    their exact shape here and left out of the key scan."""
     cfg = st['config']
     if cfg is not None:
         assert set(cfg) == {'n', 'dice_each', 'accomplice_count', 'durations'}
         assert set(cfg['durations']) == set(rules.DEFAULT_DURATIONS)
         assert all(isinstance(v, (int, float)) for v in cfg['durations'].values())
-    return {k: v for k, v in st.items() if k not in ('me', 'config')}
+    assert set(st['settings']) == set(rules.SETTINGS)
+    assert all(isinstance(v, int) for v in st['settings'].values())
+    assert st['limits'] == rules.SETTINGS
+    assert set(st['extend']) == {'step', 'max', 'used'}
+    return {k: v for k, v in st.items() if k not in ('me', 'config', 'settings', 'limits', 'extend')}
 
 
 LEAK_TABLES = [
@@ -600,11 +783,12 @@ def test_before_the_result_the_public_part_carries_no_game_secret(db, n, dice):
     roster and the clock. Roles, dice, picks and votes are not in it."""
     code, names = game(n, 'ann', dice)
     ct_db.pick(code, 'ann', names[1:1 + rules.accomplice_count(n)], now=when(code, 'pick')) if n > 5 else None
-    moments = [('prep', None), ('role', None), *[('night', h) for h in range(1, 7)],
-               ('recheck', None), ('discuss', None)]
+    moments = [('prep', None), ('role', None), ('dusk', None), *[('night', h) for h in range(1, 7)],
+               ('dawn', None), ('recheck', None), ('discuss', None)]
     if n > 4:
-        moments.insert(8, ('pick', None))
-    stamps = [when(code, name, hour) for name, hour in moments] + [vote_time(code)]
+        moments.insert(9, ('pick', None))
+    stamps = [when(code, name, hour, into) for name, hour in moments
+              for into in ((1.0, 8.0, 21.0) if name == 'night' else (1.0,))] + [vote_time(code)]
     ct_db.cast_vote(code, 'bo', 'ann', now=stamps[-1])
     for now in stamps:
         shapes = set()
@@ -622,7 +806,8 @@ def test_before_the_result_the_public_part_carries_no_game_secret(db, n, dice):
 def test_me_holds_exactly_what_this_phase_allows(db, n, dice):
     code, names = game(n, 'ann', dice)
     by_name = dict(zip(names, dice))
-    assert all(see(code, u, when(code, 'prep'))['me'] is None for u in names)
+    for quiet in ('prep', 'dusk', 'dawn'):
+        assert all(see(code, u, when(code, quiet))['me'] is None for u in names)
     for user in names:
         me = see(code, user, when(code, 'role'))['me']
         assert set(me) == ME_KEYS['role']
@@ -853,7 +1038,7 @@ def test_every_route_needs_a_login(db):
     base = '/api/cheese-thief/rooms'
     assert c.post(base).status_code == 401
     assert c.get(f'{base}/ABC234').status_code == 401
-    for action in ('join', 'start', 'night', 'pick', 'vote-now', 'vote', 'again', 'leave'):
+    for action in ('join', 'settings', 'start', 'night', 'pick', 'extend', 'vote-now', 'vote', 'again', 'leave'):
         r = c.post(f'{base}/ABC234/{action}', json={})
         assert r.status_code == 401 and r.get_json()['code'] == 'LOGIN_REQUIRED'
 
@@ -869,10 +1054,18 @@ def test_a_round_over_http(client):
         assert client.post(f'{base}/{code.lower()}/join').get_json()['ok'] is True
     assert client.post(f'{base}/{code}/start', json={}).get_json()['code'] == 'HOST_ONLY'
     client.as_user('ann')
-    assert client.post(f'{base}/{code}/start', json={'discuss_seconds': 'long'}).status_code == 400
-    room = client.post(f'{base}/{code}/start', json={'discuss_seconds': 120}).get_json()['room']
+    r = client.post(f'{base}/{code}/settings', json={'discuss': 5})
+    assert r.status_code == 400 and r.get_json()['code'] == 'BAD_SETTINGS'
+    assert client.post(f'{base}/{code}/settings').get_json()['code'] == 'BAD_SETTINGS'
+    client.as_user('bo')
+    assert client.post(f'{base}/{code}/settings', json={'discuss': 120}).get_json()['code'] == 'HOST_ONLY'
+    client.as_user('ann')
+    assert client.post(f'{base}/{code}/settings', json={'discuss': 120, 'hour': 20}).get_json()['room']['settings'] == {
+        'hour': 20, 'discuss': 120, 'vote': 30}
+    room = client.post(f'{base}/{code}/start', json={'discuss': 600}).get_json()['room']   # the body is ignored
     assert room['phase']['name'] == 'prep' and room['config']['durations']['discuss'] == 120
-    assert room['now'] == T0 and room['discuss_seconds'] == 120
+    assert room['now'] == T0 and room['config']['durations']['hour'] == 20
+    assert client.post(f'{base}/{code}/settings', json={'hour': 15}).get_json()['code'] == 'WRONG_PHASE'
     rig(code, 'ann', dict(zip(NAMES[:5], [3, 3, 1, 5, 6])))
 
     client.clock['t'] = when(code, 'night', 1)
@@ -891,6 +1084,11 @@ def test_a_round_over_http(client):
 
     client.clock['t'] = when(code, 'discuss')
     assert client.post(f'{base}/{code}/vote-now').get_json()['code'] == 'HOST_ONLY'
+    assert client.post(f'{base}/{code}/extend', json={'seen': 0}).get_json()['code'] == 'HOST_ONLY'
+    client.as_user('ann')
+    assert client.post(f'{base}/{code}/extend', json={}).get_json()['code'] == 'BAD_REQUEST'
+    assert client.post(f'{base}/{code}/extend', json={'seen': 0}).get_json()['room']['extend']['used'] == 60
+    client.as_user('di')
     assert client.post(f'{base}/{code}/vote', json={'target': 'ann'}).get_json()['code'] == 'WRONG_PHASE'
     client.as_user('ann')
     assert client.post(f'{base}/{code}/vote-now').get_json()['ok'] is True

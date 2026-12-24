@@ -4,7 +4,6 @@ import React from 'react'
 
    <SleepingMouse>  a loafed mouse seen from the side, for the kitchen table
    <MouseHead>      the same mouse face-on, for rosters, tiles and cards
-   <SheepHead>      what a sleeping player counts at night
    <Die>            one die face
    <Crumb>          the mark on a witness tile
 
@@ -249,23 +248,6 @@ export function MouseHead({ coat = 0, accessory = 'scarf', size = 40, mono = fal
       <ellipse cx="24" cy="31" rx="2.5" ry="1.9" fill={mono ? 'var(--ct-mono-shade)' : NOSE} stroke={INK} strokeWidth="1" />
       <path d="M24 33 q-2.4 3 -5 1.4 M24 33 q2.4 3 5 1.4" fill="none" stroke={INK} strokeWidth="1.1" strokeLinecap="round" />
       <HeadAccessory kind={accessory} tone={tone} />
-    </svg>
-  )
-}
-
-/** A sheep to count. Same box, same ink and the same pale fill as a mono
- *  mouse head, so a tile of sheep and a tile of mice weigh the same. */
-export function SheepHead({ size = 40, className = '' }) {
-  return (
-    <svg className={`ct-head ${className}`.trim()} viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
-      <ellipse cx="8.6" cy="25.4" rx="6" ry="3.6" fill="var(--ct-mono-shade)" {...line} transform="rotate(-24 8.6 25.4)" />
-      <ellipse cx="39.4" cy="25.4" rx="6" ry="3.6" fill="var(--ct-mono-shade)" {...line} transform="rotate(24 39.4 25.4)" />
-      <path d="M24 17.4 C32.4 17.4 37 23.4 37 30 C37 37 30.6 42.4 24 42.4 C17.4 42.4 11 37 11 30 C11 23.4 15.6 17.4 24 17.4 Z" fill="var(--ct-mono-fill)" {...line} />
-      <path d="M12.6 34 C15.4 39.4 20 42.4 24 42.4 C28 42.4 32.6 39.4 35.4 34 C30.4 38.4 17.6 38.4 12.6 34 Z" fill="var(--ct-mono-shade)" opacity=".6" />
-      <path d="M12.4 22 C8 20.6 7.4 14.6 12 13.4 C11.6 8.6 17.6 6 20.6 9.4 C23 5 29.6 5.6 30.6 10.4 C35.4 8.6 39.6 13.4 36.6 17.4 C40.4 19 39 24 35.4 23.6 C33 20 28.6 18 24 18 C19.4 18 15 19.6 12.4 22 Z" fill="var(--ct-mono-light)" {...line} />
-      <path d="M17 13.6 q2 -2.4 4.4 -.6 M26.4 12.4 q2.4 -2 4.6 .2" fill="none" stroke={INK} strokeWidth=".9" strokeLinecap="round" opacity=".45" />
-      <path d="M16 28 q2.4 2.2 4.8 0 M27.2 28 q2.4 2.2 4.8 0" fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="round" />
-      <path d="M22 34.4 L24 36.2 L26 34.4 M24 36.2 L24 38.4" fill="none" stroke={INK} strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }

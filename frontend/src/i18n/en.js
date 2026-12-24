@@ -3264,15 +3264,15 @@ const en = {
     },
     "cheeseThief": {
       "pace": {
-        "title": "A round takes about 6 minutes",
+        "title": "A round takes about 9 minutes",
         "r1": "Look at your role",
         "t1": "15 s",
-        "r2": "Night, 1 to 6 a.m.",
-        "t2": "10 s an hour",
-        "r3": "The thief picks; one more look",
-        "t3": "20 s",
-        "r4": "Talk (the host can call the vote early)",
-        "t4": "3 min",
+        "r2": "Night, 1 to 6 a.m., called by the phone",
+        "t2": "about 24 s an hour",
+        "r3": "The thief picks; one more look at dawn",
+        "t3": "30 s",
+        "r4": "Talk (the host can add time or vote early)",
+        "t4": "5 min",
         "r5": "Vote and turn the card",
         "t5": "30 s"
       },
@@ -3296,13 +3296,11 @@ const en = {
       "hostTag": "Host",
       "emptySeat": "Empty seat",
       "seated": "{n} here, up to {max}",
-      "discussLength": "Talk time",
-      "minutes": "{n} min",
       "start": "Start ({n} players)",
       "needMore_one": "{n} more player needed",
       "needMore_other": "{n} more players needed",
-      "soundNote": "At night only your phone keeps time: a bell, then the hour read aloud.",
-      "soundOffNote": "Sound is off. Turn it on at the top right.",
+      "soundNote": "Your phone leads the night: a bell, then each hour's call to open and close eyes. Turn it up and put it in the middle of the table.",
+      "soundOffNote": "Sound is off; turn it on at the top right of the picture. While it is off, someone has to read the large line on screen aloud.",
       "soundOn": "Turn sound on",
       "soundOff": "Turn sound off",
       "soundResume": "Tap to bring the sound back",
@@ -3322,8 +3320,8 @@ const en = {
       "how": {
         "title": "How to play",
         "s1": "Everyone gets a mouse and a die. Your die is the hour you wake up tonight.",
-        "s2": "One mouse is the thief. The hour the thief wakes, the cheese is gone.",
-        "s3": "Mice awake in the same hour see each other. A sleepyhead awake alone may peek at one die.",
+        "s2": "At nightfall everyone closes their eyes. The host's phone calls the hours one by one: open your eyes only at yours, and close them when it says so.",
+        "s3": "While you are up, read your phone: who else is awake, and whether the cheese is still there. In the thief's hour it goes. A sleepyhead awake alone may peek at one die.",
         "s4": "In the morning, talk: who woke when, and what they saw. Lying is allowed.",
         "s5": "Vote together and turn a card. Find the thief and the sleepyheads win; miss, and the thief's side wins."
       },
@@ -3331,11 +3329,12 @@ const en = {
         "hour": "{n} a.m.",
         "late": "Almost dawn",
         "dawn": "Morning",
-        "evening": "Evening"
+        "evening": "Evening",
+        "dusk": "Nightfall"
       },
       "prep": {
         "title": "Starting",
-        "body": "Hold your phone close. Nobody else should see what comes next."
+        "body": "Hold your phone. From here on, follow its voice: eyes shut unless your hour is called."
       },
       "recheck": {
         "title": "One more look",
@@ -3348,7 +3347,7 @@ const en = {
       },
       "role": {
         "title": "Your role",
-        "body": "Shield the screen. Your die is the hour you wake tonight.",
+        "body": "Shield the screen. Your die is the hour you open your eyes tonight.",
         "thief": "You are the thief",
         "sleepy": "You are a sleepyhead",
         "accomplice": "You are an accomplice",
@@ -3370,7 +3369,6 @@ const en = {
       },
       "night": {
         "asleep": "You are asleep",
-        "countSheep": "Count a sheep: tap any tile",
         "awake": "You are awake",
         "cheeseHere": "the cheese is here",
         "cheeseGone": "the cheese is already gone",
@@ -3378,33 +3376,34 @@ const en = {
         "tookBy": "{name} took the cheese",
         "alsoUp": "Also awake: {names}",
         "alone": "Nobody else is awake",
-        "peekNow": "Only you are awake: tap a tile to peek at that die",
+        "peekNow": "Only you are awake: you may tap a tile to peek at that die",
         "peeked": "{name} has a {n}",
-        "sheep": "Sheep {n}",
-        "done": "Done. Wait for the next hour",
-        "tapOne": "Every hour, everyone taps one tile"
+        "done": "Seen. Close your eyes when told",
+        "tapOne": "Tap one tile to peek, once only",
+        "keepShut": "Eyes shut until your hour is called",
+        "noTap": "Nothing to tap right now"
       },
       "pick": {
         "title": "The thief picks",
-        "everyone": "Everyone taps, so nobody can tell who the thief is",
-        "decoy_one": "Tap any {n} tile (it does not count)",
-        "decoy_other": "Tap any {n} tiles (they do not count)",
         "youChoose_one": "You are the thief: pick {n} accomplice",
         "youChoose_other": "You are the thief: pick {n} accomplices",
         "amongWitnesses": "Only the tiles with a cheese mark: they saw you",
         "anyone": "Anyone will do. No pick by the end means a random one",
         "oneWitness": "{name} saw you and becomes your accomplice",
         "noWitness": "Nobody saw you: no accomplice this round",
-        "done": "Done",
-        "tapN_one": "{n} more tap",
-        "tapN_other": "{n} more taps",
-        "onlyMarked": "Only the tiles with a cheese mark."
+        "done": "Chosen. Close your eyes when told",
+        "onlyMarked": "Only the tiles with a cheese mark.",
+        "eyesShut": "Keep your eyes shut",
+        "thiefOnly": "Only the thief is awake now",
+        "nothingToDo": "Nothing to choose. Wait for the call",
+        "tapN": "{n} more to choose"
       },
       "discuss": {
         "title": "Morning. Talk it over",
         "body": "Who woke when, and what did they see? Lying is allowed. Then vote together and turn a card.",
         "voteNow": "Vote now",
-        "hostCanVote": "When you have talked enough, the host starts the vote."
+        "hostCanVote": "The host can add time or start the vote early.",
+        "addMinute": "Add 1 minute"
       },
       "vote": {
         "title": "Vote: who is the thief?",
@@ -3442,15 +3441,23 @@ const en = {
         }
       },
       "say": {
-        "h1": "It is one o'clock",
-        "h2": "It is two o'clock",
-        "h3": "It is three o'clock",
-        "h4": "It is four o'clock",
-        "h5": "It is five o'clock",
-        "h6": "It is six o'clock",
-        "pick": "Thief, choose your accomplice",
-        "dawn": "Good morning. The cheese is gone",
-        "vote": "Time to vote"
+        "quiet": "…",
+        "dusk": "Night falls. All mice, close your eyes.",
+        "open1": "It is one o'clock. One o'clock mice, open your eyes.",
+        "open2": "It is two o'clock. Two o'clock mice, open your eyes.",
+        "open3": "It is three o'clock. Three o'clock mice, open your eyes.",
+        "open4": "It is four o'clock. Four o'clock mice, open your eyes.",
+        "open5": "It is five o'clock. Five o'clock mice, open your eyes.",
+        "open6": "It is six o'clock. Six o'clock mice, open your eyes.",
+        "close1": "One o'clock mice, close your eyes.",
+        "close2": "Two o'clock mice, close your eyes.",
+        "close3": "Three o'clock mice, close your eyes.",
+        "close4": "Four o'clock mice, close your eyes.",
+        "close5": "Five o'clock mice, close your eyes.",
+        "close6": "Six o'clock mice, close your eyes.",
+        "pickOpen": "Thief, open your eyes and choose your accomplice.",
+        "pickClose": "Thief, close your eyes.",
+        "dawn": "Morning. Everyone, open your eyes and check your role."
       },
       "err": {
         "ROOM_NOT_FOUND": "There is no such room.",
@@ -3463,7 +3470,29 @@ const en = {
         "BAD_TARGET": "Tap someone else.",
         "NO_SELF_VOTE": "You cannot vote for yourself.",
         "CANNOT_LEAVE": "You cannot leave the room once a round is on.",
+        "BAD_SETTINGS": "That length is out of range.",
+        "EXTEND_LIMIT": "No more time can be added.",
         "BAD_REQUEST": "Bad request."
+      },
+      "settings": {
+        "title": "Pace of this table",
+        "hour": "Each hour",
+        "discuss": "Talk",
+        "vote": "Vote",
+        "seconds": "{n} s",
+        "minutes": "{n} min",
+        "less": "Less: {name}",
+        "more": "More: {name}",
+        "hostNote": "Only the host can change these. They are fixed when you tap Start and kept for the next round.",
+        "guestNote": "The host can change these until the round starts."
+      },
+      "dusk": {
+        "title": "Nightfall",
+        "body": "Close your eyes, phone in your hand or on the table. Open them and look only when your hour is called."
+      },
+      "dawn": {
+        "title": "Morning",
+        "body": "Eyes open. One more look at your role comes next."
       }
     },
     "undercover": {

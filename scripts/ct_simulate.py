@@ -86,6 +86,12 @@ def oracle_pool(n, thief, dice):
 
 # ── One round ────────────────────────────────────────────────────────────────
 
+# The host's choices, written out again here on purpose (see the top of the file).
+PACE = {'hour': {'min': 10, 'max': 30, 'step': 5},
+        'discuss': {'min': 120, 'max': 600, 'step': 60},
+        'vote': {'min': 15, 'max': 60, 'step': 15}}
+
+
 def play_round(n, rng, code=None, clock=None):
     """Returns a small summary dict; raises AssertionError on any mismatch."""
     names = [f'p{i}' for i in range(n)]
@@ -96,11 +102,16 @@ def play_round(n, rng, code=None, clock=None):
         for u in names[1:]:
             room, err = ct_db.join_room(code, u, u.upper(), now=t)
             assert err is None, err
+    # the host sets a pace for this round; the round must keep to it
+    pace = {k: rng.randrange(v['min'], v['max'] + 1, v['step']) for k, v in PACE.items()}
+    room, err = ct_db.set_settings(code, host, pace, now=t)
+    assert err is None and room['settings'] == pace, err
     room, err = ct_db.start_game(code, host, now=t)
     assert err is None, err
     thief, dice, t0 = _deal(code)
     assert t0 == t
     d = room['config']['durations']
+    assert {k: d[k] for k in pace} == pace
     took = min(dice[thief])
 
     def at(offset):
@@ -119,18 +130,28 @@ def play_round(n, rng, code=None, clock=None):
         assert st['phase']['name'] == 'role'
         assert st['me'] == {'role': 'thief' if u == thief else 'sleepy', 'dice': dice[u]}
     cursor += d['role']
+    for u in names:
+        st = view(u, at(cursor + 1))
+        assert st['phase']['name'] == 'dusk' and st['me'] is None
+    cursor += d['dusk']
+    hour_span = d['call'] + d['hour'] + d['close']
 
     # six hours
     peeks = {}
     for hour in range(1, 7):
-        now = at(cursor + 1)
+        now = at(cursor + rng.uniform(0.2, hour_span - 0.2))     # any moment of the hour
         awake = oracle_awake(dice, hour)
         for u in names:
             st = view(u, now)
-            assert st['phase']['name'] == 'night' and st['phase']['hour'] == hour
+            ph = st['phase']
+            assert ph['name'] == 'night' and ph['hour'] == hour
+            assert abs(ph['ends_at'] - ph['starts_at'] - hour_span) < 1e-6   # same length, awake or not
+            assert abs(ph['act_ends_at'] - ph['act_starts_at'] - d['hour']) < 1e-6
             me = st['me']
             if u not in awake:
                 assert me == {'awake': False}, me
+                if rng.random() < 0.8:
+                    continue                              # eyes closed, phone down
                 out, err = ct_db.night_tap(code, u, hour, rng.choice([x for x in names if x != u]), now=now)
                 assert err is None and out == {'peek': None}
                 continue
@@ -154,7 +175,7 @@ def play_round(n, rng, code=None, clock=None):
                 assert again == out                       # a second look changes nothing
             else:
                 assert out == {'peek': None}
-        cursor += d['hour']
+        cursor += hour_span
 
     # the accomplice step
     pool = oracle_pool(n, thief, dice)
@@ -178,9 +199,12 @@ def play_round(n, rng, code=None, clock=None):
                 decoy = rng.sample([x for x in names if x != u], max(1, NEED[n]))
                 out, err = ct_db.pick(code, u, decoy, now=now)
                 assert err is None and out == {'picked': None}
-        cursor += d['pick']
+        cursor += d['call'] + d['pick'] + d['close']
 
-    # second look
+    # dawn, then the second look
+    assert all(view(u, at(cursor + 1))['phase']['name'] == 'dawn' and view(u, at(cursor + 1))['me'] is None
+               for u in names)
+    cursor += d['dawn']
     now = at(cursor + 1)
     roles = {u: view(u, now)['me'] for u in names}
     assert all(view(u, now)['phase']['name'] == 'recheck' for u in names)
@@ -208,12 +232,20 @@ def play_round(n, rng, code=None, clock=None):
     # talk, then the vote
     now = at(cursor + 1)
     assert all(view(u, now)['phase']['name'] == 'discuss' for u in names)
+    added = 0
+    for _ in range(rng.choice([0, 0, 1, 2])):             # the host asks for more time
+        st, err = ct_db.extend(code, host, added, now=now)
+        assert err is None, err
+        added += 60
+        assert st['extend']['used'] == added
+    assert abs(view(host, now)['phase']['ends_at'] - at(cursor + d['discuss'] + added)) < 1e-6
     if rng.random() < 0.5:
         st, err = ct_db.vote_now(code, host, now=now)
         assert err is None
         now = now + ct_db.VOTE_LEAD_IN + 0.5
     else:
-        now = at(cursor + d['discuss'] + 0.5)
+        assert view(host, at(cursor + d['discuss'] + added - 0.5))['phase']['name'] == 'discuss'
+        now = at(cursor + d['discuss'] + added + 0.5)
     votes = {}
     style = rng.random()
     for u in names:

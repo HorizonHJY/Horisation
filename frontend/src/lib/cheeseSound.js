@@ -1,6 +1,7 @@
-/* Cheese Thief — the host's phone is the only one that makes a sound.
-   A synthesized bell (Web Audio, no files) and the hour read out by the
-   browser's own speech voice. Browsers only allow sound after a tap, so
+/* Cheese Thief — the host's phone is the only one that makes a sound, and it
+   leads the night: a synthesized bell (Web Audio, no files) and each call
+   read out by the browser's own speech voice. `call()` is the one place a
+   line is voiced, so recorded clips can replace the speech there later. Browsers only allow sound after a tap, so
    `unlock()` is called inside the host's click on Start; if the page is
    reloaded mid-round the page shows a button that calls it again.
    Speech is optional: where it is missing or silent, the bell still rings. */
@@ -90,9 +91,13 @@ export function say(text, lang) {
   } catch { return false }
 }
 
-/** Bell first, the words just after it. */
-export function announce(text, lang, strikes = 1) {
+/** One call of the night. With a voice: one bell (only when `ring`), then
+ *  the words. Without one: the bell alone carries it, `strikes` rings for an
+ *  opening call and a single one for a closing call; the page shows the
+ *  words in large type either way. */
+export function call(text, lang, strikes = 1, ring = true) {
   if (isMuted()) return
-  bell(strikes)
-  if (text) setTimeout(() => say(text, lang), 350 + (strikes - 1) * 420)
+  if (!speechAvailable()) { bell(ring ? strikes : 1); return }
+  if (ring) bell(1)
+  if (text) setTimeout(() => say(text, lang), ring ? 350 : 0)
 }

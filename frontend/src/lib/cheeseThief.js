@@ -2,7 +2,8 @@
    No React, no DOM: unit-tested in __tests__/cheeseThief.test.js. */
 
 export const ROUTE = '/fun/cheese-thief'
-export const DISCUSS_CHOICES = [120, 180, 300]
+/** The order the pace settings are shown in (the API sends them as an object). */
+export const SETTING_KEYS = ['hour', 'discuss', 'vote']
 
 /** How often to ask the server. The waiting room, the talk and the result
  *  change on other people's time; the night and the vote change by the second. */
@@ -49,17 +50,44 @@ export function fmtClock(seconds) {
  *  whether the dish is open, covered, or (from dawn on) known to be empty. */
 export function sceneFor(phase) {
   const name = phase?.name || 'lobby'
+  if (name === 'dusk') return { time: 'night', hour: 0, cheese: 'covered', awake: false }
   if (name === 'night') return { time: 'night', hour: phase.hour, cheese: 'covered', awake: false }
-  if (name === 'pick' || name === 'recheck') return { time: 'night', hour: 7, cheese: 'covered', awake: false }
-  if (name === 'discuss' || name === 'vote') return { time: 'dawn', hour: 7, cheese: 'gone', awake: true }
+  if (name === 'pick') return { time: 'night', hour: 7, cheese: 'covered', awake: false }
+  if (['dawn', 'recheck', 'discuss', 'vote'].includes(name)) return { time: 'dawn', hour: 7, cheese: 'gone', awake: true }
   if (name === 'result') return { time: 'dawn', hour: 7, cheese: 'stolen', awake: true }
   return { time: 'evening', hour: 0, cheese: 'open', awake: false }
 }
 
-/** How many tiles everybody taps in the accomplice step. The thief of a
- *  seven- or eight-player table picks two, so everyone taps two. */
-export function pickTaps(config) {
-  return Math.max(1, config?.accomplice_count || 0)
+/** Where a voiced phase (a night hour, the accomplice step) is on the
+ *  server's clock: the opening call, the time to act, or the closing call.
+ *  Worked out locally between polls so the voice starts on the second. */
+export function stepAt(phase, offsetMs, nowMs) {
+  if (!phase || phase.act_starts_at == null || phase.act_ends_at == null) return null
+  const t = (nowMs + offsetMs) / 1000
+  return t < phase.act_starts_at ? 'call' : t < phase.act_ends_at ? 'act' : 'close'
+}
+
+/** The line being called right now, as a key under `say.`; null when the
+ *  phase has none. Sixteen lines in all: dusk, six "open", six "close", the
+ *  thief's two, dawn. It depends on the clock alone, never on who is awake. */
+export function cueFor(phase, step) {
+  const name = phase?.name
+  if (name === 'dusk' || name === 'dawn') return name
+  if (name === 'night' && step) return `${step === 'close' ? 'close' : 'open'}${phase.hour}`
+  if (name === 'pick' && step) return step === 'close' ? 'pickClose' : 'pickOpen'
+  return null
+}
+
+/** The next value of a setting one step up or down, or null at the limit. */
+export function stepValue(limit, value, dir) {
+  if (!limit) return null
+  const next = value + dir * limit.step
+  return next < limit.min || next > limit.max ? null : next
+}
+
+/** Talk time reads in minutes, the other two in seconds. */
+export function fmtSetting(key, seconds) {
+  return key === 'discuss' ? { n: seconds / 60, unit: 'minutes' } : { n: seconds, unit: 'seconds' }
 }
 
 /** Seat number (order in the roster) decides coat and accessory. */

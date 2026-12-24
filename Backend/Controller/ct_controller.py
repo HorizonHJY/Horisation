@@ -5,9 +5,11 @@ Cheese Thief (奶酪大盗) — a party game for 4 to 8 phones at one table.
   POST /api/cheese-thief/rooms                   create (host joins automatically)
   POST /api/cheese-thief/rooms/<code>/join       take a seat, or come back to yours
   GET  /api/cheese-thief/rooms/<code>            state: only what you may see right now
-  POST /api/cheese-thief/rooms/<code>/start      host, 4–8 seated   {discuss_seconds?}
-  POST /api/cheese-thief/rooms/<code>/night      the hourly tap     {hour, target}
-  POST /api/cheese-thief/rooms/<code>/pick       the accomplice tap {targets: [...]}
+  POST /api/cheese-thief/rooms/<code>/settings   host, waiting room {hour?, discuss?, vote?}
+  POST /api/cheese-thief/rooms/<code>/start      host, 4–8 seated
+  POST /api/cheese-thief/rooms/<code>/night      the peek           {hour, target}
+  POST /api/cheese-thief/rooms/<code>/pick       the thief's choice {targets: [...]}
+  POST /api/cheese-thief/rooms/<code>/extend     host, +1 min talk  {seen}
   POST /api/cheese-thief/rooms/<code>/vote-now   host, during the talk
   POST /api/cheese-thief/rooms/<code>/vote       {target}
   POST /api/cheese-thief/rooms/<code>/again      host, after the result
@@ -37,6 +39,8 @@ ERRORS = {
     'BAD_TARGET':     (400, 'Pick someone else.'),
     'NO_SELF_VOTE':   (400, 'You cannot vote for yourself.'),
     'CANNOT_LEAVE':   (409, 'You can only leave from the waiting room.'),
+    'BAD_SETTINGS':   (400, 'That setting is out of range.'),
+    'EXTEND_LIMIT':   (409, 'No more time can be added.'),
     'BAD_REQUEST':    (400, 'Bad request.'),
 }
 
@@ -87,10 +91,27 @@ def get_room(code):
 @login_required
 def start(code):
     username, _ = _me()
-    seconds = _body().get('discuss_seconds')
-    if seconds is not None and (isinstance(seconds, bool) or not isinstance(seconds, (int, float))):
-        return _fail('BAD_REQUEST')
-    room, err = ct_db.start_game(code, username, seconds)
+    room, err = ct_db.start_game(code, username)
+    if err:
+        return _fail(err)
+    return jsonify({'ok': True, 'room': room})
+
+
+@ct_bp.route('/rooms/<code>/settings', methods=['POST'])
+@login_required
+def settings(code):
+    username, _ = _me()
+    room, err = ct_db.set_settings(code, username, _body())
+    if err:
+        return _fail(err)
+    return jsonify({'ok': True, 'room': room})
+
+
+@ct_bp.route('/rooms/<code>/extend', methods=['POST'])
+@login_required
+def extend(code):
+    username, _ = _me()
+    room, err = ct_db.extend(code, username, _body().get('seen'))
     if err:
         return _fail(err)
     return jsonify({'ok': True, 'room': room})

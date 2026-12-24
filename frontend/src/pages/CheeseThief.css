@@ -240,10 +240,22 @@
 .ct-hostbox { display: grid; gap: 12px; }
 .ct-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .ct-field__label { font-size: 14px; color: var(--ct-text-2); }
-.ct-seg { display: inline-flex; border: 1.5px solid var(--ct-line); border-radius: 12px; overflow: hidden; }
-.ct-seg button { min-width: 72px; min-height: 42px; padding: 0 12px; border: 0; background: transparent; color: var(--ct-text); font-size: 14px; cursor: pointer; }
-.ct-seg button + button { border-left: 1.5px solid var(--ct-line); }
-.ct-seg button.is-on { background: var(--ct-cheese); color: var(--ct-cheese-ink); font-weight: 700; }
+.ct-field__value { font-size: 15px; color: var(--ct-text); }
+.ct-pacebox { display: grid; gap: 10px; padding: 14px; border-radius: 16px; border: 1.5px solid var(--ct-line); background: var(--ct-raised); }
+.ct-pacebox h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ct-text); }
+.ct-step { display: inline-grid; grid-template-columns: 44px minmax(76px, auto) 44px; align-items: center; border: 1.5px solid var(--ct-ink); border-radius: 12px; overflow: hidden; background: var(--ct-tile); }
+.ct-step button { display: grid; place-items: center; min-height: 44px; border: 0; background: transparent; color: var(--ct-text); cursor: pointer; }
+.ct-step button:hover:not(:disabled) { background: var(--ct-cheese); color: var(--ct-cheese-ink); }
+.ct-step button:disabled { opacity: 0.35; cursor: default; }
+.ct-step output { padding: 0 6px; text-align: center; font-size: 15px; font-weight: 700; color: var(--ct-text); border-left: 1.5px solid var(--ct-line); border-right: 1.5px solid var(--ct-line); line-height: 44px; }
+.ct-talk__host { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+.ct-talk__host .ct-btn { min-height: 54px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* The line being called, the same on every phone. When the host's phone has
+   no voice (or is muted) somebody reads this aloud. */
+.ct-cue { margin: 0; min-height: 2.7em; display: grid; place-items: center; text-align: center; font-size: 17px; font-weight: 700; line-height: 1.35; color: var(--ct-cheese); text-wrap: balance; }
+.ct-cue--big { min-height: 3.4em; font-size: 21px; }
+.ct-stage[data-time="dawn"] .ct-cue { color: #8a4b06; }
 
 /* ── prep ── */
 .ct-prep { display: grid; gap: 14px; }
@@ -289,7 +301,7 @@
 .ct-face--memo .ct-face__role { font-size: 18px; }
 .ct-face--memo .ct-face__line b { color: var(--ct-ink); margin-right: 4px; }
 
-/* ── the board everybody taps ── */
+/* ── the night board: the same for everyone ── */
 .ct-board { display: grid; gap: 12px; }
 .ct-board__note {
   display: grid; grid-template-columns: 22px 1fr; column-gap: 8px; row-gap: 2px; align-content: center;
@@ -319,6 +331,9 @@
 .ct-tile.is-picked { border-color: var(--ct-cheese); box-shadow: 0 0 0 2px var(--ct-cheese), 0 3px 0 var(--ct-ink); }
 .ct-tile.is-picked .ct-tile__mark { color: var(--ct-cheese); border-color: var(--ct-cheese); }
 .ct-tile:disabled { cursor: default; opacity: 0.62; }
+/* Night tiles look the same whether or not this phone may press one. */
+.ct-tile--night[aria-disabled="true"] { cursor: default; }
+.ct-tile--night[aria-disabled="true"]:active { transform: none; box-shadow: 0 3px 0 var(--ct-ink); }
 .ct-stage[data-time="dawn"] .ct-tile.is-picked { border-color: var(--ct-ink); box-shadow: 0 0 0 3px var(--ct-cheese-deep), 0 3px 0 var(--ct-ink); }
 .ct-stage[data-time="dawn"] .ct-tile.is-picked .ct-tile__mark { color: #8a4b06; border-color: var(--ct-cheese-deep); }
 .ct-voted { display: grid; justify-items: center; gap: 10px; padding: 10px 0; }

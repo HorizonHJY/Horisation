@@ -3,28 +3,32 @@
 // Unlike the other checks in this folder nothing is mocked: it needs a running
 // instance (Flask serving the built app, or Vite proxying to Flask) and N test
 // accounts on it. Each account gets its own browser context at 390 × 844; the
-// script follows the server's clock, taps for everybody every hour, and takes
-// a screenshot of every phase.
+// script follows the server's clock, taps only where the game allows a tap
+// (the peek, the thief's choice), and takes a screenshot of every phase.
 //
 //   TEST_URL            the instance, e.g. http://127.0.0.1:5311
 //   CT_ACCOUNTS         path to a JSON file {"username": "password", ...}
 //                       (test accounts of a LOCAL instance only)
 //   CT_PLAYERS          how many of them play, 4–8 (default 5)
 //   CT_LANG             zh | en (default zh)
-//   SHOT_DIR            where the images go
+//   SHOT_DIR            where the images go (default: a folder in the OS temp
+//                       directory; screenshots are not kept in the repo)
 //   PLAYWRIGHT_MODULE, CHROME_PATH   as in tests/README.md
 //
 // What it asserts
 //   • a signed-out visitor who opens the room link logs in and lands in the room
+//   • the host's pace settings reach every phone and the round keeps to them
 //   • every player sees every phase, in order, without a page error
+//   • only the host's phone speaks, and it speaks the sixteen calls in order
+//     (fourteen with four players); a phone that is asleep cannot press a tile
 //   • asleep and awake night boards have the same tiles in the same places,
 //     the same background, and differ in only a small share of pixels
 //   • the result on screen is the result the API reports
 // It also writes night-pair.png: one asleep and one awake phone side by side.
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { launchBrowser, loadPlaywright, sleep } from './smoke-lib.mjs'
 
 const base = (process.env.TEST_URL || '').replace(/\/$/, '')
@@ -35,7 +39,7 @@ const accounts = Object.entries(JSON.parse(await fs.readFile(process.env.CT_ACCO
 const N = Number(process.env.CT_PLAYERS || 5)
 assert.ok(N >= 4 && N <= 8 && accounts.length >= N, `need ${N} accounts`)
 const lang = process.env.CT_LANG === 'en' ? 'en' : 'zh'
-const out = process.env.SHOT_DIR || fileURLToPath(new URL('../../Doc/fix-shots/20261224-cheese-thief/', import.meta.url))
+const out = process.env.SHOT_DIR || path.join(os.tmpdir(), 'cheese-thief-shots')
 await fs.mkdir(out, { recursive: true })
 
 const { chromium } = await loadPlaywright()
@@ -53,13 +57,23 @@ async function open(i, { viaLoginForm = false } = {}) {
   const [username, password] = accounts[i]
   const context = await browser.newContext(PHONE)
   await context.addInitScript(quiet, lang)
+  // Record what this phone says aloud; the calls themselves are not played.
+  await context.addInitScript(() => {
+    window.__ctSpoken = []
+    if (!window.speechSynthesis) return
+    const speak = window.speechSynthesis.speak.bind(window.speechSynthesis)
+    window.speechSynthesis.speak = (u) => { if (u.text.trim()) window.__ctSpoken.push(u.text); else speak(u) }
+  })
   const page = await context.newPage()
   page.on('pageerror', e => problems.push(`${username}: ${e.message}`))
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`${username}: ${m.text().slice(0, 160)}`) })
-  if (!viaLoginForm) {
-    const r = await context.request.post(`${base}/api/auth/login`, { data: { username, password } })
-    assert.equal(r.status(), 200, `login ${username}`)
-  }
+  // The account's saved language wins over the browser's, so set it first
+  // (through a throwaway session for the player who arrives signed out).
+  const setup = viaLoginForm ? await browser.newContext() : context
+  const r = await setup.request.post(`${base}/api/auth/login`, { data: { username, password } })
+  assert.equal(r.status(), 200, `login ${username}`)
+  await setup.request.patch(`${base}/api/auth/me/settings`, { data: { lang } })
+  if (viaLoginForm) await setup.close()
   return { i, username, password, context, page }
 }
 const api = (p, method, url, body) => p.page.evaluate(async ([m, u, b]) => {
@@ -105,6 +119,17 @@ for (let i = 2; i < N; i++) {
   await p.page.locator('.ct-code__value').waitFor()
 }
 await host.page.locator(`.ct-roster .ct-seat:not(.ct-seat--empty) >> nth=${N - 1}`).waitFor({ timeout: 8000 })
+// The host shortens the hour one step; a guest sees it and cannot change it.
+assert.equal(await players[2].page.locator('.ct-step').count(), 0, 'guests have no controls')
+assert.equal(await host.page.locator('.ct-step').count(), 3)
+const before = (await api(host, 'GET', `/api/cheese-thief/rooms/${code}`)).room
+await host.page.locator('.ct-step').first().locator('button').first().click()
+const hourWanted = before.settings.hour - before.limits.hour.step
+await host.page.waitForFunction(async ([c, want]) => {
+  const r = await fetch(`/api/cheese-thief/rooms/${c}`, { credentials: 'include' }).then(x => x.json())
+  return r.room.settings.hour === want
+}, [code, hourWanted], { timeout: 6000 })
+await players[2].page.locator('.ct-field__value', { hasText: String(hourWanted) }).first().waitFor({ timeout: 8000 })
 await shot(host, '02-lobby-host-390', true)
 await shot(players[2], '02-lobby-guest-390', true)
 await host.page.setViewportSize({ width: 1440, height: 900 })
@@ -142,7 +167,8 @@ await waitPhase('prep')
 await settle(players[1], '.ct-prep')
 await stageShot(players[1], '03-prep-390')
 
-await waitPhase('role')
+const begun = await waitPhase('role')
+assert.equal(begun.config.durations.hour, hourWanted, 'the round keeps the pace the host set')
 await everyone(p => settle(p, '.ct-hold'))
 await sleep(900)
 await stageShot(players[1], '04-role-covered-390')
@@ -155,7 +181,12 @@ await hold(thief, '04-role-thief-held-390')
 await hold(aSleepy, '04-role-sleepy-held-390')
 assert.equal(await aSleepy.page.locator('.ct-hold__face').count(), 0, 'nothing secret stays in the page after letting go')
 
-// ── six hours ────────────────────────────────────────────────────────────────
+// ── nightfall, then six hours ────────────────────────────────────────────────
+await waitPhase('dusk')
+await everyone(p => settle(p, '.ct-cue--big'))
+await sleep(1500)
+await stageShot(players[1], '05-dusk-390')
+
 let pair = null
 const nightFacts = []
 for (let hour = 1; hour <= 6; hour++) {
@@ -182,14 +213,20 @@ for (let hour = 1; hour <= 6; hour++) {
     assert.equal(a.buttons, b.buttons, 'the same number of things to tap')
     pair = { hour, asleep: `05-night-${hour}-asleep-390`, awake: `05-night-${hour}-awake-390`, layout: a }
   }
-  // Everybody taps one tile, whoever they are.
-  await everyone(async (p, k) => {
-    const tile = p.page.locator('.ct-tile').nth((hour + k) % (N - 1))
-    await tile.click()
-    await p.page.locator('.ct-tile.is-picked').waitFor({ timeout: 3000 })
-  })
+  // The same line is on every phone, and it is the hour's call.
+  const cues = new Set(await everyone(p => p.page.locator('.ct-cue').innerText()))
+  assert.equal(cues.size, 1, 'every phone shows the same call')
+  // A phone that is asleep, or awake in company, cannot press anything.
+  const idle = players.find((_, k) => views[k] && !views[k].can_peek)
+  await idle.page.locator('.ct-tile').first().click({ force: true })
+  await sleep(300)
+  assert.equal(await idle.page.locator('.ct-tile.is-picked').count(), 0, 'no tap without a peek')
   const peeker = players.find((_, k) => views[k]?.can_peek)
-  if (peeker) { await sleep(500); await stageShot(peeker, `05-night-${hour}-peeked-390`) }
+  if (peeker) {
+    await peeker.page.locator('.ct-tile').nth(hour % (N - 1)).click()
+    await peeker.page.locator('.ct-tile.is-picked').waitFor({ timeout: 3000 })
+    await sleep(500); await stageShot(peeker, `05-night-${hour}-peeked-390`)
+  }
   nightFacts.push({ hour, awake: awake.map(p => p.username), peek: Boolean(peeker) })
 }
 
@@ -201,20 +238,25 @@ if (N > 4) {
   const mine = (await stateOf(thief)).me
   await stageShot(thief, '06-pick-thief-390')
   await stageShot(aSleepy, '06-pick-other-390')
-  const taps = Math.max(1, (await stateOf(host)).config.accomplice_count)
-  await everyone(async (p) => {
-    const names = await p.page.locator('.ct-tile .ct-tile__name').allInnerTexts()
-    let order = names.map((_, k) => k)
-    if (p === thief && mine.choose > 0) {
-      const st = await stateOf(p)
-      const wanted = mine.candidates.map(u => st.players.find(x => x.username === u).display_name)
-      order = order.filter(k => wanted.includes(names[k]))
-    }
-    for (const k of order.slice(0, taps)) await p.page.locator('.ct-tile').nth(k).click()
-  })
+  await aSleepy.page.locator('.ct-tile').first().click({ force: true })
+  await sleep(300)
+  assert.equal(await aSleepy.page.locator('.ct-tile.is-picked').count(), 0, 'only the thief chooses')
+  if (mine.choose > 0) {
+    const st = await stateOf(thief)
+    const names = await thief.page.locator('.ct-tile .ct-tile__name').allInnerTexts()
+    const wanted = mine.candidates.map(u => st.players.find(x => x.username === u).display_name)
+    const order = names.map((_, k) => k).filter(k => wanted.includes(names[k]))
+    for (const k of order.slice(0, mine.choose)) await thief.page.locator('.ct-tile').nth(k).click()
+    await thief.page.locator('.ct-tile.is-picked').nth(mine.choose - 1).waitFor({ timeout: 3000 })
+  }
   await sleep(500)
   await stageShot(thief, '06-pick-thief-done-390')
 }
+
+await waitPhase('dawn')
+await everyone(p => settle(p, '.ct-cue--big'))
+await sleep(2500)                                      // the sun comes up
+await stageShot(players[1], '07-dawn-390')
 
 await waitPhase('recheck')
 await everyone(p => settle(p, '.ct-hold'))
@@ -227,11 +269,19 @@ if (accompliceAt >= 0) await hold(players[accompliceAt], '07-recheck-accomplice-
 // ── morning ──────────────────────────────────────────────────────────────────
 await waitPhase('discuss')
 await everyone(p => settle(p, '.ct-talk'))
-await sleep(3200)                                      // the lid lifts, the sun comes up
+await sleep(1200)
 await stageShot(players[1], '08-discuss-390')
 await shot(host, '08-discuss-host-390', true)
 await hold(aSleepy, '08-discuss-memo-held-390')
-await host.page.locator('.ct-talk .ct-btn--primary').click()
+// One more minute, once, then the host calls the vote.
+const talkEnd = (await stateOf(host)).phase.ends_at
+await host.page.locator('.ct-talk__host .ct-btn').first().click()
+await host.page.waitForFunction(async (c) => {
+  const r = await fetch(`/api/cheese-thief/rooms/${c}`, { credentials: 'include' }).then(x => x.json())
+  return r.room.extend.used === 60
+}, code, { timeout: 6000 })
+assert.equal((await stateOf(players[1])).phase.ends_at, talkEnd + 60, 'a minute was added for everyone')
+await host.page.locator('.ct-talk__host .ct-btn--primary').click()
 
 await waitPhase('vote')
 await everyone(p => settle(p, '.ct-tiles--vote .ct-tile'))
@@ -294,12 +344,19 @@ await sheet.screenshot({ path: path.join(out, 'night-pair.png'), fullPage: true 
 assert.ok(diff.changedShare < 0.04, `asleep and awake differ in ${(diff.changedShare * 100).toFixed(2)}% of pixels`)
 assert.ok(Math.abs(diff.brightnessA - diff.brightnessB) < 2, 'the two screens are equally bright')
 
-const expected = ['prep', 'role', 'night1', 'night2', 'night3', 'night4', 'night5', 'night6', ...(N > 4 ? ['pick'] : []), 'recheck', 'discuss', 'vote', 'result']
+// Only the host's phone spoke, and it made every call of the night in order.
+const said = await everyone(p => p.page.evaluate(() => window.__ctSpoken))
+assert.ok(said.every((list, k) => players[k] === host || list.length === 0), 'guests stay silent')
+const calls = N > 4 ? 16 : 14
+assert.equal(said[0].length, calls, `the host made ${said[0].length} calls, expected ${calls}: ${said[0].join(' | ')}`)
+assert.equal(new Set(said[0]).size, calls, 'every call is a different line')
+
+const expected = ['prep', 'role', 'dusk', 'night1', 'night2', 'night3', 'night4', 'night5', 'night6', ...(N > 4 ? ['pick'] : []), 'dawn', 'recheck', 'discuss', 'vote', 'result']
 assert.deepEqual(seen, expected, 'every phase, in order')
 assert.deepEqual(problems, [], 'no page or console errors')
 
 await fs.writeFile(path.join(out, 'live-run.json'), JSON.stringify({
-  players: N, lang, phases: seen, night: nightFacts.map(n => ({ hour: n.hour, awake: n.awake.length, peek: n.peek })),
+  players: N, lang, phases: seen, calls: said[0], night: nightFacts.map(n => ({ hour: n.hour, awake: n.awake.length, peek: n.peek })),
   pair: { hour: pair.hour, tiles: pair.layout.tiles.length, changedPixelShare: Number(diff.changedShare.toFixed(4)), brightness: [Math.round(diff.brightnessA), Math.round(diff.brightnessB)] },
   winner: final.result.winner, accomplices: final.result.accomplices.length, accomplice_how: final.result.accomplice_how,
 }, null, 2))

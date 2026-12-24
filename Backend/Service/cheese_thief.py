@@ -21,11 +21,25 @@ HOURS = (1, 2, 3, 4, 5, 6)
 
 # Seconds. `prep` is the short lead-in after the host taps Start, so phones
 # that poll every three seconds are all on the role screen when it opens.
+#
+# The night is led by a voice (the host's phone). Each hour is three fixed
+# parts: `call` ("three o'clock mice, open your eyes"), `hour` (the time to
+# look and act) and `close` ("close your eyes"). The accomplice step has the
+# same three parts. An hour nobody wakes in is exactly as long as any other.
 DEFAULT_DURATIONS = {
-    'prep': 5, 'role': 15, 'hour': 10, 'pick': 12, 'recheck': 8,
-    'discuss': 180, 'vote': 30,
+    'prep': 5, 'role': 15, 'dusk': 6, 'call': 5, 'hour': 15, 'close': 4,
+    'pick': 12, 'dawn': 5, 'recheck': 8, 'discuss': 300, 'vote': 30,
 }
-DISCUSS_MIN, DISCUSS_MAX = 60, 600
+
+# What the host may change in the waiting room. Defined here and nowhere
+# else: the API hands this table to the page.
+SETTINGS = {
+    'hour':    {'min': 10,  'max': 30,  'step': 5,  'default': 15},
+    'discuss': {'min': 120, 'max': 600, 'step': 60, 'default': 300},
+    'vote':    {'min': 15,  'max': 60,  'step': 15, 'default': 30},
+}
+EXTEND_STEP = 60          # one tap of "+1 minute" during the talk
+EXTEND_MAX = 300          # at most this much added to one round
 
 ACCOMPLICES = {4: 0, 5: 1, 6: 1, 7: 2, 8: 2}
 
@@ -38,10 +52,32 @@ def accomplice_count(n: int) -> int:
     return ACCOMPLICES.get(n, 0)
 
 
-def durations(discuss_seconds=None) -> dict:
+def default_settings() -> dict:
+    return {k: v['default'] for k, v in SETTINGS.items()}
+
+
+def clean_settings(current: dict, changes) -> dict | None:
+    """`current` with `changes` applied, or None when a change is not a known
+    key or not a whole number inside its limits. Nothing is clamped: a value
+    out of range is a mistake to report, not to guess at."""
+    if not isinstance(changes, dict) or not changes:
+        return None
+    out = {**default_settings(), **(current or {})}
+    for key, value in changes.items():
+        lim = SETTINGS.get(key)
+        if lim is None or isinstance(value, bool) or not isinstance(value, int):
+            return None
+        if not lim['min'] <= value <= lim['max']:
+            return None
+        out[key] = value
+    return out
+
+
+def durations(settings=None) -> dict:
     d = dict(DEFAULT_DURATIONS)
-    if discuss_seconds is not None:
-        d['discuss'] = max(DISCUSS_MIN, min(DISCUSS_MAX, int(discuss_seconds)))
+    for key in SETTINGS:
+        if settings and key in settings:
+            d[key] = int(settings[key])
     return d
 
 
@@ -50,54 +86,73 @@ def durations(discuss_seconds=None) -> dict:
 def schedule(n: int, d: dict) -> list[dict]:
     """The fixed part of a round as offsets from the start, in order.
     Ends with `discuss`; voting and the result hang off its end (or earlier,
-    see `phase_at`)."""
+    see `phase_at`). Voiced phases carry `act_start` / `act_end`: the part
+    between the two calls."""
     out, t = [], 0.0
 
-    def add(name, seconds, hour=None):
+    def add(name, seconds, hour=None, voiced=False):
         nonlocal t
-        out.append({'name': name, 'hour': hour, 'start': t, 'end': t + seconds})
+        seg = {'name': name, 'hour': hour, 'start': t, 'end': t + seconds}
+        if voiced:
+            seg['act_start'] = t + d['call']
+            seg['act_end'] = t + seconds - d['close']
+        out.append(seg)
         t += seconds
 
     add('prep', d['prep'])
     add('role', d['role'])
+    add('dusk', d['dusk'])
     for h in HOURS:
-        add('night', d['hour'], h)
+        add('night', d['call'] + d['hour'] + d['close'], h, voiced=True)
     if n > 4:
-        add('pick', d['pick'])
+        add('pick', d['call'] + d['pick'] + d['close'], voiced=True)
+    add('dawn', d['dawn'])
     add('recheck', d['recheck'])
     add('discuss', d['discuss'])
     return out
 
 
 def phase_at(n: int, d: dict, started_at: float, now: float,
-             vote_at: float | None = None, result_at: float | None = None) -> dict:
-    """Which phase `now` falls in. `vote_at` is the host starting the vote
-    early, `result_at` the moment the last ballot came in; both only ever move
-    a boundary earlier. Returns absolute `starts_at` / `ends_at` (None for the
-    result, which has no end)."""
+             vote_at: float | None = None, result_at: float | None = None,
+             extra: float = 0) -> dict:
+    """Which phase `now` falls in. `extra` is talk time the host added;
+    `vote_at` is the host starting the vote early, `result_at` the moment the
+    last ballot came in; those two only ever move a boundary earlier. Returns
+    absolute `starts_at` / `ends_at` (None for the result, which has no end),
+    and for a voiced phase `step` (call / act / close) with the act window."""
     segs = schedule(n, d)
     discuss = segs[-1]
-    vote_start = started_at + discuss['end']
+    vote_start = started_at + discuss['end'] + max(0, extra or 0)
     if vote_at is not None:
         vote_start = min(vote_start, max(vote_at, started_at + discuss['start']))
     vote_end = vote_start + d['vote']
     if result_at is not None:
         vote_end = min(vote_end, max(result_at, vote_start))
 
+    def out(name, hour, start, end, seg=None, off=0.0):
+        ph = {'name': name, 'hour': hour, 'starts_at': start, 'ends_at': end,
+              'step': None, 'act_starts_at': None, 'act_ends_at': None}
+        if seg and 'act_start' in seg:
+            ph['act_starts_at'] = started_at + seg['act_start']
+            ph['act_ends_at'] = started_at + seg['act_end']
+            ph['step'] = ('call' if off < seg['act_start']
+                          else 'act' if off < seg['act_end'] else 'close')
+        return ph
+
     if now >= vote_end:
-        return {'name': 'result', 'hour': None, 'starts_at': vote_end, 'ends_at': None}
+        return out('result', None, vote_end, None)
     if now >= vote_start:
-        return {'name': 'vote', 'hour': None, 'starts_at': vote_start, 'ends_at': vote_end}
+        return out('vote', None, vote_start, vote_end)
     off = max(0.0, now - started_at)
     for s in segs:
+        if s['name'] == 'discuss':
+            return out('discuss', None, started_at + s['start'], vote_start)
         if off < s['end']:
-            end = vote_start if s['name'] == 'discuss' else started_at + s['end']
-            return {'name': s['name'], 'hour': s['hour'],
-                    'starts_at': started_at + s['start'], 'ends_at': end}
-    return {'name': 'vote', 'hour': None, 'starts_at': vote_start, 'ends_at': vote_end}
+            return out(s['name'], s['hour'], started_at + s['start'], started_at + s['end'], s, off)
+    return out('vote', None, vote_start, vote_end)
 
 
-PHASE_ORDER = ('prep', 'role', 'night', 'pick', 'recheck', 'discuss', 'vote', 'result')
+PHASE_ORDER = ('prep', 'role', 'dusk', 'night', 'pick', 'dawn', 'recheck', 'discuss', 'vote', 'result')
 
 
 def reached(phase_name: str, target: str) -> bool:

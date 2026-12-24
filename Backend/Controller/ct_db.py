@@ -4,7 +4,10 @@ Cheese Thief (奶酪大盗) — rooms, players, and what each of them may see.
 
   ct_rooms    — one row per room: host, status, and for the round in play the
                 start time, the phase lengths, the thief, the pre-shuffled
-                fallback order, the thief's pick and the two early boundaries.
+                fallback order, the thief's pick, the two early boundaries
+                and the talk time the host added. `settings_json` is what the
+                host chose in the waiting room; Start copies it into the
+                round, and it stays for the next one.
   ct_players  — one row per (room, person): dice, the one peek, the vote.
 
 The phase is never stored. A round is `started_at` plus the phase lengths, and
@@ -12,8 +15,8 @@ every read works out where the clock is (Backend/Service/cheese_thief.py). No
 scheduler, and nobody's phone has to stay awake for the round to move on.
 
 Every write that must happen once is a conditional UPDATE: start (status and
-round), the peek, the pick and the ballot (`... IS NULL`), the early vote and
-the early result. A repeat finds zero rows changed and is answered with what
+round), the peek, the pick and the ballot (`... IS NULL`), the early vote, the
+early result and each added minute (`discuss_extra = <what the host saw>`). A repeat finds zero rows changed and is answered with what
 the first one stored.
 
 `state()` is the only way out for game data and it hands over what the viewer
@@ -56,7 +59,7 @@ class CTRoom(Base):
     host           = Column(String(100), nullable=False)
     status         = Column(String(12), nullable=False, default='lobby')   # lobby|playing
     round          = Column(Integer, nullable=False, default=0)
-    discuss_seconds = Column(Integer, nullable=False, default=rules.DEFAULT_DURATIONS['discuss'])
+    settings_json  = Column(Text, nullable=True)       # {hour, discuss, vote}; None = defaults
     # — the round in play —
     started_at     = Column(Float, nullable=True)      # epoch seconds
     durations_json = Column(Text, nullable=True)
@@ -66,6 +69,7 @@ class CTRoom(Base):
     pick_json      = Column(Text, nullable=True)       # the thief's own choice
     vote_at        = Column(Float, nullable=True)      # host opened the vote early
     result_at      = Column(Float, nullable=True)      # last ballot came in
+    discuss_extra  = Column(Integer, nullable=False, default=0)   # seconds the host added
     created_at     = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     updated_at     = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
 
@@ -115,7 +119,16 @@ def _players(s, code):
 
 def _phase(room, now: float) -> dict:
     return rules.phase_at(room.n_players, json.loads(room.durations_json),
-                          room.started_at, now, room.vote_at, room.result_at)
+                          room.started_at, now, room.vote_at, room.result_at,
+                          room.discuss_extra or 0)
+
+
+def _settings(room) -> dict:
+    try:
+        stored = json.loads(room.settings_json) if room.settings_json else {}
+    except ValueError:
+        stored = {}
+    return {**rules.default_settings(), **{k: v for k, v in stored.items() if k in rules.SETTINGS}}
 
 
 def _pick(room):
@@ -216,9 +229,37 @@ def leave_room(code: str, username: str) -> bool:
 
 # ── The round ────────────────────────────────────────────────────────────────
 
-def start_game(code: str, username: str, discuss_seconds=None, now=None):
+def set_settings(code: str, username: str, changes, now=None):
+    """The host sets the pace before a round: seconds per hour, talk time,
+    voting time. Waiting room only, so a round in play keeps the lengths it
+    started with."""
+    code = (code or '').upper()
+    with Session() as s:
+        room = s.get(CTRoom, code)
+        if not room:
+            return None, 'ROOM_NOT_FOUND'
+        if room.host != username:
+            return None, 'HOST_ONLY'
+        if room.status != 'lobby':
+            return None, 'WRONG_PHASE'
+        wanted = rules.clean_settings(_settings(room), changes)
+        if wanted is None:
+            return None, 'BAD_SETTINGS'
+        done = s.execute(text(
+            "UPDATE ct_rooms SET settings_json = :j, updated_at = :u "
+            "WHERE code = :c AND status = 'lobby' AND host = :h"),
+            {'j': json.dumps(wanted), 'u': datetime.now(timezone.utc).replace(tzinfo=None),
+             'c': code, 'h': username})
+        s.commit()
+        if not done.rowcount:
+            return None, 'WRONG_PHASE'
+    return state(code, username, now), None
+
+
+def start_game(code: str, username: str, now=None):
     """Deal a round. Host only, 4 to 8 seated. A second tap (or a second
-    device) finds the room already playing and gets the same round back."""
+    device) finds the room already playing and gets the same round back.
+    The room's settings are copied into the round here."""
     code = (code or '').upper()
     now = _now(now)
     with Session() as s:
@@ -236,7 +277,7 @@ def start_game(code: str, username: str, discuss_seconds=None, now=None):
             return None, 'ROOM_FULL'
 
         n = len(players)
-        d = rules.durations(discuss_seconds if discuss_seconds is not None else room.discuss_seconds)
+        d = rules.durations(_settings(room))
         thief = _rng.choice(players).username
         fallback = [p.username for p in players if p.username != thief]
         _rng.shuffle(fallback)
@@ -244,12 +285,12 @@ def start_game(code: str, username: str, discuss_seconds=None, now=None):
         won = s.execute(text(
             "UPDATE ct_rooms SET status = 'playing', round = round + 1, started_at = :t, "
             'durations_json = :d, n_players = :n, thief = :thief, fallback_json = :fb, '
-            'pick_json = NULL, vote_at = NULL, result_at = NULL, discuss_seconds = :ds, '
+            'pick_json = NULL, vote_at = NULL, result_at = NULL, discuss_extra = 0, '
             'updated_at = :u '
             "WHERE code = :c AND status = 'lobby' AND round = :r AND "
             '(SELECT COUNT(*) FROM ct_players WHERE room_code = :c) = :n'
         ), {'t': now, 'd': json.dumps(d), 'n': n, 'thief': thief, 'fb': json.dumps(fallback),
-            'ds': d['discuss'], 'u': datetime.now(timezone.utc).replace(tzinfo=None),
+            'u': datetime.now(timezone.utc).replace(tzinfo=None),
             'c': code, 'r': room.round})
         if not won.rowcount:
             s.rollback()
@@ -278,9 +319,9 @@ def _playing(s, code, username, now):
 
 
 def night_tap(code: str, username: str, hour, target, now=None):
-    """Everybody taps once every hour. For all but one kind of player the tap
-    is only a tap; for a sleepyhead awake alone it is the peek, and the first
-    one is the only one."""
+    """The peek. Only a sleepyhead awake alone has one, and the first one is
+    the only one; a repeat is answered with what the first one saw. Anybody
+    else who calls this gets an empty answer and nothing changes."""
     code = (code or '').upper()
     now = _now(now)
     with Session() as s:
@@ -307,8 +348,8 @@ def night_tap(code: str, username: str, hour, target, now=None):
 
 
 def pick(code: str, username: str, targets, now=None):
-    """The accomplice step. Everybody taps here too; only the thief's taps
-    count, and only when there is a choice to make."""
+    """The accomplice step. Only the thief's choice counts, and only when
+    there is a choice to make; the first valid one stands."""
     code = (code or '').upper()
     now = _now(now)
     with Session() as s:
@@ -352,6 +393,35 @@ def vote_now(code: str, username: str, now=None):
             {'t': now + VOTE_LEAD_IN, 'c': code, 'r': room.round})
         _touch(s, code)
         s.commit()
+    return state(code, username, now), None
+
+
+def extend(code: str, username: str, seen, now=None):
+    """The host adds a minute to the talk. `seen` is the added time the host's
+    phone was showing when it was tapped: the update only lands on that value,
+    so a double tap or a retry adds one minute, not two."""
+    code = (code or '').upper()
+    now = _now(now)
+    with Session() as s:
+        got, err = _playing(s, code, username, now)
+        if err:
+            return None, err
+        room, _players_, _me, ph = got
+        if room.host != username:
+            return None, 'HOST_ONLY'
+        if ph['name'] != 'discuss' or room.vote_at is not None:
+            return None, 'WRONG_PHASE'
+        if isinstance(seen, bool) or not isinstance(seen, int) or seen < 0:
+            return None, 'BAD_REQUEST'
+        if seen == (room.discuss_extra or 0):
+            if seen + rules.EXTEND_STEP > rules.EXTEND_MAX:
+                return None, 'EXTEND_LIMIT'
+            s.execute(text(
+                'UPDATE ct_rooms SET discuss_extra = :n WHERE code = :c AND round = :r '
+                'AND discuss_extra = :seen AND vote_at IS NULL'),
+                {'n': seen + rules.EXTEND_STEP, 'c': code, 'r': room.round, 'seen': seen})
+            _touch(s, code)
+            s.commit()
     return state(code, username, now), None
 
 
@@ -496,7 +566,10 @@ def state(code: str, viewer: str, now=None) -> dict | None:
             'now': now,
             'min_players': rules.MIN_PLAYERS,
             'max_players': rules.MAX_PLAYERS,
-            'discuss_seconds': room.discuss_seconds,
+            'settings': _settings(room),
+            'limits': rules.SETTINGS,
+            'extend': {'step': rules.EXTEND_STEP, 'max': rules.EXTEND_MAX,
+                       'used': (room.discuss_extra or 0) if room.status == 'playing' else 0},
             'players': [{'username': p.username, 'display_name': p.display_name or p.username,
                          'is_host': p.username == room.host} for p in players],
             'in_room': me is not None,
