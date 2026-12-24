@@ -957,6 +957,10 @@ const en = {
     "pageN": "Page {n}"
   },
   "tasks": {
+    "kind": {
+      "request": "Need help",
+      "offer": "I can help"
+    },
     "tabs": {
       "browse": "Browse Tasks",
       "mine": "My Tasks",
@@ -976,12 +980,15 @@ const en = {
       "open": "Open",
       "in_progress": "In progress",
       "completed": "Completed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "available": "Available",
+      "closed": "Closed"
     },
     "searchPlaceholder": "Search tasks…",
     "searchLabel": "Search tasks",
     "clearSearch": "Clear search",
     "filter": {
+      "kind": "Type",
       "category": "Category",
       "all": "All"
     },
@@ -991,15 +998,26 @@ const en = {
       "complete": "Complete",
       "closed": "Closed",
       "editAria": "Edit task: {title}",
-      "deleteAria": "Delete task: {title}"
+      "deleteAria": "Delete task: {title}",
+      "until": "Until {date}",
+      "freeNegotiable": "Free / negotiable",
+      "message": "Message",
+      "messageAria": "Message {name}",
+      "closeOffer": "Close",
+      "reopenOffer": "Reopen",
+      "offerOpener": "Hi! I saw your offer \"{title}\" on the task board and could use your help.",
+      "requestOpener": "Hi! I saw your request \"{title}\" on the task board. I can help."
     },
     "edit": {
-      "title": "Edit Task"
+      "title": "Edit Task",
+      "offerTitle": "Edit offer"
     },
     "create": {
       "title": "Post a bounty",
       "posting": "Posting…",
-      "submit": "Post bounty"
+      "submit": "Post bounty",
+      "offerTitle": "Offer your help",
+      "offerSubmit": "Post offer"
     },
     "form": {
       "title": "Title",
@@ -1015,7 +1033,17 @@ const en = {
       "errTitle": "Give the task a title.",
       "errDescription": "Describe the task.",
       "errBounty": "Enter a valid bounty.",
-      "confirmFree": "The bounty is $0. Post it as a free task?"
+      "confirmFree": "The bounty is $0. Post it as a free task?",
+      "kindPick": "What would you like to post?",
+      "requestHint": "You need something done and pay a bounty for it.",
+      "offerHint": "You provide a service. It stays listed until you close it, and people message you directly.",
+      "offerCategoryPick": "Service category",
+      "offerTitlePlaceholder": "e.g. Airport pickup, help moving",
+      "offerDescPlaceholder": "e.g. Costco or Walmart run on Sundays. Say when, where and what is included…",
+      "fee": "Your fee ($)",
+      "feePlaceholder": "0 = free / negotiable",
+      "availableUntil": "Available until",
+      "errFee": "Enter a valid fee, or leave it blank."
     },
     "confirm": {
       "complete": "Mark this task as completed? The bounty counts as paid.",
@@ -1027,7 +1055,10 @@ const en = {
       "updated": "Task updated.",
       "statusUpdated": "Status updated.",
       "completed": "Task completed! ✅",
-      "deleted": "Task deleted."
+      "deleted": "Task deleted.",
+      "offerPosted": "Offer posted! 🎉",
+      "offerClosed": "Offer closed. You can reopen it in My Tasks.",
+      "offerReopened": "Offer is back on the board."
     },
     "empty": {
       "noMatches": "No tasks match your search.",
@@ -2272,6 +2303,7 @@ const en = {
     }
   },
   "errors": {
+    "BAD_KIND": "Choose either Need help or I can help.",
     "ANNOUNCEMENT_NOT_FOUND": "Announcement not found.",
     "BODY_REQUIRED": "A body is required in at least one language.",
     "BODY_TOO_LONG": "Body must be at most 1000 characters.",

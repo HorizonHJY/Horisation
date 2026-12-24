@@ -8,9 +8,15 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Column, String, Text, Float, DateTime, inspect
+from sqlalchemy import Column, String, Text, Float, DateTime, inspect, text
 
 from Backend.Controller.market_db import Base, engine, Session, User
+
+
+# A post asks for help (`request`) or offers it (`offer`).
+KIND_REQUEST = 'request'
+KIND_OFFER   = 'offer'
+TASK_KINDS   = (KIND_REQUEST, KIND_OFFER)
 
 
 # ── Task Model ────────────────────────────────────────────────────────────────
@@ -23,10 +29,14 @@ class Task(Base):
     title           = Column(String(200), nullable=False)
     description     = Column(Text,       nullable=False)
     category        = Column(String(50), nullable=False, default='other')
+    # server_default so a rolled-back build that never sends it still inserts.
+    kind            = Column(String(20), nullable=False, default=KIND_REQUEST, server_default=KIND_REQUEST)
     bounty          = Column(Float,      nullable=False, default=0)
     location        = Column(String(200), nullable=True)
     due_date        = Column(String(50),  nullable=True)
-    status          = Column(String(20), nullable=False, default='open')  # open / in_progress / completed / cancelled
+    status          = Column(String(20), nullable=False, default='open')
+    # request: open -> in_progress -> completed (cancelled is legacy)
+    # offer:   open <-> closed; a standing service is never taken by one person
     claimed_by      = Column(String(100), nullable=True)
     created_at      = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     updated_at      = Column(DateTime, nullable=False,
@@ -44,19 +54,28 @@ def init_task_db():
         _migrate_task_columns()
 
 
+_TASK_COLUMNS = (
+    ('location',   'TEXT'),
+    ('claimed_by', 'TEXT'),
+    ('kind',       "VARCHAR(20) NOT NULL DEFAULT 'request'"),
+)
+
+
 def _migrate_task_columns():
-    """Idempotently add missing columns."""
-    stmts = [
-        "ALTER TABLE tasks ADD COLUMN location TEXT",
-        "ALTER TABLE tasks ADD COLUMN claimed_by TEXT",
-    ]
-    with Session() as s:
-        for stmt in stmts:
-            try:
-                s.execute(stmt)
-                s.commit()
-            except Exception:
-                pass  # column already exists
+    """Add the columns an older `tasks` table lacks. Additive and idempotent.
+
+    The write lock is taken before the columns are read, so two workers
+    booting together cannot both decide to add the same one. A real failure
+    raises: serving requests without the column would break every read.
+    """
+    with engine.connect() as conn:
+        if conn.dialect.name == 'sqlite':
+            conn.exec_driver_sql('BEGIN IMMEDIATE')
+        existing = {c['name'] for c in inspect(conn).get_columns('tasks')}
+        for name, ddl in _TASK_COLUMNS:
+            if name not in existing:
+                conn.execute(text(f'ALTER TABLE tasks ADD COLUMN {name} {ddl}'))
+        conn.commit()
 
 
 # ── Task helpers ──────────────────────────────────────────────────────────────
@@ -70,6 +89,7 @@ def _task_to_dict(task: Task, poster: Optional[User] = None) -> dict:
         'title':           task.title,
         'description':     task.description,
         'category':        task.category,
+        'kind':            task.kind,
         'bounty':          task.bounty,
         'location':        task.location or '',
         'due_date':        task.due_date or '',
@@ -90,12 +110,14 @@ def _enrich_tasks(tasks: list) -> list[dict]:
     return [_task_to_dict(t, posters.get(t.poster_username)) for t in tasks]
 
 
-def get_all_tasks(category: str = '', search: str = '') -> list[dict]:
-    """Return all open tasks, optionally filtered by category and/or search."""
+def get_all_tasks(category: str = '', search: str = '', kind: str = '') -> list[dict]:
+    """Return all open tasks, optionally filtered by category, search and/or kind."""
     with Session() as s:
         q = s.query(Task).filter(Task.status == 'open')
         if category:
             q = q.filter(Task.category == category)
+        if kind:
+            q = q.filter(Task.kind == kind)
         if search:
             pattern = f'%{search}%'
             q = q.filter(
@@ -142,7 +164,8 @@ def get_tasks_by_user(username: str) -> list[dict]:
 def create_task(poster_username: str, title: str, description: str,
                 category: str, bounty: float,
                 location: Optional[str] = None,
-                due_date: Optional[str] = None) -> dict:
+                due_date: Optional[str] = None,
+                kind: str = KIND_REQUEST) -> dict:
     task = Task(
         id=str(uuid.uuid4()),
         poster_username=poster_username,
@@ -152,6 +175,7 @@ def create_task(poster_username: str, title: str, description: str,
         bounty=bounty,
         location=location,
         due_date=due_date,
+        kind=kind,
     )
     with Session() as s:
         s.add(task)
@@ -189,9 +213,10 @@ def delete_task_db(task_id: str, username: str) -> bool:
 
 
 def mark_task_in_progress(task_id: str, username: str) -> bool:
-    """Set status to 'in_progress'. Only the poster can do this."""
+    """Set status to 'in_progress'. Only the poster can do this, on a request."""
     with Session() as s:
-        row = s.query(Task).filter_by(id=task_id, poster_username=username, status='open').first()
+        row = s.query(Task).filter_by(id=task_id, poster_username=username, status='open',
+                                      kind=KIND_REQUEST).first()
         if not row:
             return False
         row.status     = 'in_progress'
@@ -201,9 +226,10 @@ def mark_task_in_progress(task_id: str, username: str) -> bool:
 
 
 def mark_task_completed(task_id: str, username: str) -> bool:
-    """Set status to 'completed'. Only the poster can do this."""
+    """Set status to 'completed'. Only the poster can do this, on a request."""
     with Session() as s:
-        row = s.query(Task).filter_by(id=task_id, poster_username=username).first()
+        row = s.query(Task).filter_by(id=task_id, poster_username=username,
+                                      kind=KIND_REQUEST).first()
         if not row:
             return False
         if row.status not in ('open', 'in_progress'):
@@ -212,6 +238,28 @@ def mark_task_completed(task_id: str, username: str) -> bool:
         row.updated_at = datetime.now(timezone.utc)
         s.commit()
         return True
+
+
+def _set_offer_status(task_id: str, username: str, current: str, new: str) -> bool:
+    with Session() as s:
+        row = s.query(Task).filter_by(id=task_id, poster_username=username,
+                                      kind=KIND_OFFER, status=current).first()
+        if not row:
+            return False
+        row.status     = new
+        row.updated_at = datetime.now(timezone.utc)
+        s.commit()
+        return True
+
+
+def close_offer(task_id: str, username: str) -> bool:
+    """Take an open offer off the board. Only the poster can do this."""
+    return _set_offer_status(task_id, username, 'open', 'closed')
+
+
+def reopen_offer(task_id: str, username: str) -> bool:
+    """Put a closed offer back on the board. Only the poster can do this."""
+    return _set_offer_status(task_id, username, 'closed', 'open')
 
 
 def get_all_categories() -> list:
@@ -237,6 +285,7 @@ def get_task_statistics(username: str) -> dict:
         in_progress   = sum(1 for r in rows if r.status == 'in_progress')
         completed     = sum(1 for r in rows if r.status == 'completed')
         cancelled     = sum(1 for r in rows if r.status == 'cancelled')
+        closed        = sum(1 for r in rows if r.status == 'closed')
         total_bounty  = sum(r.bounty for r in rows if r.status == 'completed')
         return {
             'total':         total,
@@ -244,5 +293,6 @@ def get_task_statistics(username: str) -> dict:
             'in_progress':   in_progress,
             'completed':     completed,
             'cancelled':     cancelled,
+            'closed':        closed,
             'total_paid':    round(total_bounty, 2),
         }

@@ -54,7 +54,7 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `Backend/Controller/game_controller.py` | `/api/game/*` + Socket.IO events: online Gomoku rooms and moves |
 | `Backend/Controller/travel_controller.py` / `travel_db.py` | `/api/travel/*` — multi-day itinerary planner, shareable 6-char plan id |
 | `Backend/Controller/bill_controller.py` / `bill_db.py` | `/api/bill/*` — bill splitting, shareable 6-char bill id |
-| `Backend/Controller/market_task_controller.py` / `market_task_db.py` | `/api/market/tasks/*` — bounty/task board |
+| `Backend/Controller/market_task_controller.py` / `market_task_db.py` | `/api/market/tasks/*` — task board. `tasks.kind` is `request` (need help, `bounty`) or `offer` (I can help, `bounty` = the helper's fee, 0 = free / negotiable). Lifecycles differ: request `open → in_progress → completed`, offer `open ⇄ closed`. `_migrate_task_columns` inspects, then adds missing columns; a failure raises. Page `frontend/src/pages/Tasks.jsx`; browser check `frontend/tests/tasks-kind-check.mjs`. |
 | `Backend/Controller/weather_controller.py` | `/api/weather` — current weather with WMO and 10 m wind speed/gust in km/h + tomorrow including WMO (Open-Meteo, St. Louis, 10-min cache). `/api/weather/history` — rolling 30-day daily temps `[{date, hi_c, hi_f, lo_c, lo_f, wmo, is_forecast, is_today}, …]` (one call with `past_days=23&forecast_days=7`, 1-hour cache). Both units always, after a 2026-09-20 mislabel incident. |
 | `Backend/Controller/r2_manager.py` | Cloudflare R2 upload/delete via boto3 |
 | `Backend/Controller/tarot_controller.py` | `/api/tarot/*` — three-card spread. The shuffle runs here, not in the browser: a reading you can re-roll from devtools is not a reading. **The card the reader touches is the card they get** (since 2026-10-09): `/draw` shuffles and hides the order, `/pick` turns over the card at the touched seat. Also the AI reading (`/reading`), rating and history routes — thin: quota, retries and the model call all live in the AI layer. |
@@ -341,6 +341,24 @@ merged per (thief, owner) over 60 minutes using committed log IDs. The minute
 ripe worker claims `notified_ready_seq` before sending `farm_ripe {count,slots,day}`
 to `user_<username>` and offline push (`/farm`, `farm-ripe-<day>`, sender None).
 Daily collapse is per process, not cluster-wide; the same sequence cannot repeat.
+
+### Tasks `/api/market/tasks/`
+
+Every task payload carries `kind` (`request` or `offer`). Poster-only actions answer 404 for someone else's post, the wrong kind or the wrong status.
+
+| Method | Route | Auth | Description |
+|--------|-------|------|-------------|
+| GET | `/categories` | optional | Fixed category list |
+| GET | `/` | optional | Open posts, newest first. Optional `?category=`, `?search=`, `?kind=` (400 `BAD_KIND` for an unknown kind) |
+| POST | `/` | login | `{title, description, category, bounty, location?, due_date?, kind?='request'}` → 201 `task`; 400 `BAD_KIND` |
+| GET | `/<id>` | optional | One post |
+| PUT | `/<id>` | login | Edit (poster only); `kind` is fixed once posted |
+| DELETE | `/<id>` | login | Delete (poster only) |
+| POST | `/<id>/in-progress`, `/<id>/complete` | login | Requests only: `open → in_progress`, `open`/`in_progress → completed` |
+| POST | `/<id>/close`, `/<id>/reopen` | login | Offers only: `open ⇄ closed` |
+| GET | `/my` | login | Own posts, any status |
+| GET | `/user/<username>` | login | Someone's open posts |
+| GET | `/stats` | login | Own counts per status (incl. `closed`) + `total_paid` |
 
 ### Pet `/api/pet/` (电子猫)
 Login required, open to every member. One cat per person.

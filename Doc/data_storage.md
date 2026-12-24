@@ -1,6 +1,6 @@
 # Horisation — Data Storage Reference
 
-Last updated: 2026-12-20
+Last updated: 2026-12-24
 
 ---
 
@@ -69,6 +69,27 @@ and syncs only the viewer's socket room. Guests get visible content without seen
 state. Creator is stored for curation auditing but never returned by either API.
 Take a consistent backup before deployment; rollback leaves additive tables intact.
 See [announcements](announcements.md) for the full schema, API and limits.
+
+### Table: `tasks` (task board)
+
+Owned by `market_task_db.py`; `init_task_db()` creates the table or adds missing
+columns (write lock first, then inspect, then `ALTER TABLE`; a failure raises).
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | VARCHAR(36) PK | UUID |
+| poster_username | VARCHAR(100) NOT NULL | Indexed (`ix_tasks_poster_username`) |
+| title / description | VARCHAR(200) / TEXT NOT NULL | The poster's own words |
+| category | VARCHAR(50) NOT NULL | Slug from `TASK_CATEGORIES` |
+| kind | VARCHAR(20) NOT NULL DEFAULT 'request' | `request` (need help) or `offer` (I can help). Added 2026-12-24; rows from before are `request` |
+| bounty | FLOAT NOT NULL | Request: bounty. Offer: the helper's fee, 0 = free / negotiable |
+| location / due_date | VARCHAR, nullable | For an offer, `due_date` is shown as "available until"; nothing expires on it |
+| status | VARCHAR(20) NOT NULL | Request: `open → in_progress → completed` (`cancelled` is legacy). Offer: `open ⇄ closed` |
+| claimed_by | VARCHAR(100), nullable | Unused |
+| created_at / updated_at | DATETIME NOT NULL | Naive UTC |
+
+No index on `kind` or `status`: two or three values each, small table. Rolling the
+code back leaves `kind` in place; its default covers inserts that do not send it.
 
 ### Farm tables
 

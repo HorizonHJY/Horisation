@@ -1,7 +1,8 @@
 """
 market_task_controller.py
 Flask Blueprint for the Task/Bounty board — a place to post errands,
-grocery runs, airport pickups, and other tasks with a bounty (悬赏金额).
+grocery runs, airport pickups, and other tasks with a bounty (悬赏金额),
+or to offer that kind of help (`kind='offer'`, where `bounty` is the fee).
 """
 
 from flask import Blueprint, request, jsonify
@@ -13,6 +14,7 @@ from Backend.Controller.market_task_db import (
     get_tasks_by_category, get_tasks_by_user,
     create_task, update_task, delete_task_db,
     mark_task_in_progress, mark_task_completed,
+    close_offer, reopen_offer, TASK_KINDS, KIND_REQUEST,
     get_all_categories, get_task_statistics,
 )
 
@@ -36,6 +38,11 @@ TASK_CATEGORIES = [
 ]
 
 
+def _bad_kind():
+    return jsonify({'ok': False, 'code': 'BAD_KIND',
+                    'error': f'Invalid kind. Must be one of: {", ".join(TASK_KINDS)}'}), 400
+
+
 # ── Categories ───────────────────────────────────────────────────────────────
 
 @task_bp.route('/categories', methods=['GET'])
@@ -50,10 +57,13 @@ def list_categories():
 @task_bp.route('/', methods=['GET'])
 @login_optional
 def list_tasks():
-    """Return open tasks, optionally filtered by category."""
+    """Return open tasks, optionally filtered by category, search and kind."""
     category = request.args.get('category', '').strip()
     search   = request.args.get('search', '').strip()
-    tasks = get_all_tasks(category=category, search=search)
+    kind     = request.args.get('kind', '').strip()
+    if kind and kind not in TASK_KINDS:
+        return _bad_kind()
+    tasks = get_all_tasks(category=category, search=search, kind=kind)
     return jsonify({'ok': True, 'tasks': _visible_tasks(tasks)})
 
 
@@ -97,6 +107,10 @@ def create_task_route():
     category    = str(data.get('category', 'other')).strip()
     location    = str(data.get('location', '')).strip()
     due_date    = str(data.get('due_date', '')).strip()
+    # A client from before offers existed sends no kind and means a request.
+    kind        = data.get('kind', KIND_REQUEST)
+    if kind not in TASK_KINDS:
+        return _bad_kind()
 
     try:
         bounty = float(data.get('bounty', 0))
@@ -122,6 +136,7 @@ def create_task_route():
         bounty=bounty,
         location=location or None,
         due_date=due_date or None,
+        kind=kind,
     )
     return jsonify({'ok': True, 'task': task}), 201
 
@@ -173,6 +188,24 @@ def mark_completed(task_id):
     username = request.current_user['username']
     ok = mark_task_completed(task_id, username)
     if not ok:
+        return jsonify({'ok': False, 'error': 'Task not found or permission denied.'}), 404
+    return jsonify({'ok': True})
+
+
+@task_bp.route('/<task_id>/close', methods=['POST'])
+@login_required
+def close_offer_route(task_id):
+    """Take an offer off the board (poster only, open offers only)."""
+    if not close_offer(task_id, request.current_user['username']):
+        return jsonify({'ok': False, 'error': 'Task not found or permission denied.'}), 404
+    return jsonify({'ok': True})
+
+
+@task_bp.route('/<task_id>/reopen', methods=['POST'])
+@login_required
+def reopen_offer_route(task_id):
+    """Put a closed offer back on the board (poster only)."""
+    if not reopen_offer(task_id, request.current_user['username']):
         return jsonify({'ok': False, 'error': 'Task not found or permission denied.'}), 404
     return jsonify({'ok': True})
 

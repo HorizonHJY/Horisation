@@ -401,7 +401,7 @@ function backendErrorCodes() {
   const codes = new Set(DYNAMIC_CODES)
   for (const file of ['market_controller.py', 'market_db.py', 'feedback_controller.py', 'r2_manager.py', 'poll_controller.py', 'poll_db.py', 'memos_controller.py', 'places_controller.py', 'places_db.py',
                       'birthdays_controller.py', 'birthdays_db.py', 'farm_controller.py', 'farm_db.py',
-                      'announcement_controller.py', 'announcement_db.py',
+                      'announcement_controller.py', 'announcement_db.py', 'market_task_controller.py',
                       '../Service/recurrence.py']) {
     const src = readFileSync(resolve(BACKEND_DIR, file), 'utf8')
     for (const m of src.matchAll(/_err\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
@@ -513,7 +513,11 @@ test('Tasks: category and status codes resolve in both languages; dates go throu
     assert.ok(translate('en', `tasks.category.${slug}`).length > 0)
     assert.ok(/\p{Script=Han}/u.test(translate('zh', `tasks.category.${slug}`)))
   }
-  for (const code of ['open', 'in_progress', 'completed', 'cancelled']) {
+  for (const kind of ['request', 'offer']) {
+    assert.ok(translate('en', `tasks.kind.${kind}`).length > 0)
+    assert.ok(/\p{Script=Han}/u.test(translate('zh', `tasks.kind.${kind}`)))
+  }
+  for (const code of ['open', 'in_progress', 'completed', 'cancelled', 'available', 'closed']) {
     assert.ok(translate('en', `tasks.status.${code}`).length > 0)
     assert.ok(/\p{Script=Han}/u.test(translate('zh', `tasks.status.${code}`)))
   }
