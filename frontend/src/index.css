@@ -6603,6 +6603,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .export-format__opt.is-on .export-format__mark { color: var(--text-primary); }
 .export-count { margin: 14px 0 0; font-size: .9rem; color: var(--text-secondary); }
 .export-count__skip { color: var(--text-muted); }
+.export-missing { margin: 12px 0 0; font-size: .85rem; color: var(--warning-text, var(--text-secondary)); }
 .export-file {
   display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px;
   margin: 14px 0 0; font-size: .9rem;

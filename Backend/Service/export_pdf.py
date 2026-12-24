@@ -32,7 +32,8 @@ Public API:
     render_pdf(listings, username, lang, categories, *, fetch=None, date=...) -> result dict
     export_pdf(listings, username, lang, categories, *, date=..., ids=None) -> result dict, cached 60 s
     cache_key(username, lang, listings, date, ids) -> str
-The result dict is {'pdf': bytes, 'pages': int, 'count': int, 'complete': bool}.
+The result dict is {'pdf': bytes, 'pages': int, 'count': int, 'complete': bool,
+'missing': int}; `missing` is the number of photos that could not be loaded.
 """
 from __future__ import annotations
 
@@ -43,6 +44,7 @@ import threading
 import time
 from collections import OrderedDict
 from datetime import date as _date
+from functools import partial
 
 from fpdf import FPDF
 from PIL import Image, ImageOps
@@ -154,26 +156,34 @@ def photo_spec(n_first: int, n_rest: int) -> tuple[int, int, int]:
 
 def compress_photo(raw: bytes, edge: int, quality: int = PHOTO_QUALITY) -> tuple[bytes, int, int]:
     """One photo → (JPEG bytes, width, height): upright per EXIF, long edge at
-    most `edge`, aspect kept, transparency flattened onto white."""
-    with Image.open(io.BytesIO(raw)) as src:
-        src.draft('RGB', (edge * 2, edge * 2))          # cheap reduced decode for big JPEGs
-        # After draft: a 50 MP phone JPEG decodes at 1/8 scale and passes; a
-        # huge PNG (no draft mode) is refused before any pixel is read.
-        if src.width * src.height > MAX_PIXELS:
-            raise ValueError('photo too large to decode')
-        img = ImageOps.exif_transpose(src)
-        if img.mode in ('RGBA', 'LA', 'P'):
-            rgba = img.convert('RGBA')
-            flat = Image.new('RGB', rgba.size, (255, 255, 255))
-            flat.paste(rgba, mask=rgba.getchannel('A'))
-            img = flat
-        else:
-            img = img.convert('RGB')
-        img.thumbnail((edge, edge), Image.Resampling.LANCZOS)
-        out = io.BytesIO()
-        img.info.clear()                 # no COM comment, EXIF, XMP or ICC rides into the file
-        img.save(out, format='JPEG', quality=quality, optimize=True, comment=b'')
-        return out.getvalue(), img.width, img.height
+    most `edge`, aspect kept, transparency flattened onto white. A JPEG with
+    its last bytes missing is still drawn (export_card.decode_photo)."""
+    return export_card.decode_photo(raw, lambda src: _compress(src, edge, quality))
+
+
+def _compress(src: Image.Image, edge: int, quality: int) -> tuple[bytes, int, int]:
+    # Reduced decode for big JPEGs: the smallest scale that still covers
+    # `edge`. A 12 MP phone photo decodes at half size (3 MP) for a
+    # 1200 px result; asking for 2x the edge, as this did before, decoded
+    # all 12 MP and cost four times the CPU on every cold export.
+    src.draft('RGB', (edge, edge))
+    # After draft: a 50 MP phone JPEG decodes at 1/8 scale and passes; a
+    # huge PNG (no draft mode) is refused before any pixel is read.
+    if src.width * src.height > MAX_PIXELS:
+        raise ValueError('photo too large to decode')
+    img = ImageOps.exif_transpose(src)
+    if img.mode in ('RGBA', 'LA', 'P'):
+        rgba = img.convert('RGBA')
+        flat = Image.new('RGB', rgba.size, (255, 255, 255))
+        flat.paste(rgba, mask=rgba.getchannel('A'))
+        img = flat
+    else:
+        img = img.convert('RGB')
+    img.thumbnail((edge, edge), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    img.info.clear()                 # no COM comment, EXIF, XMP or ICC rides into the file
+    img.save(out, format='JPEG', quality=quality, optimize=True, comment=b'')
+    return out.getvalue(), img.width, img.height
 
 
 _photo_cache: 'OrderedDict[tuple, tuple[bytes, int, int]]' = OrderedDict()
@@ -181,9 +191,12 @@ _photo_cache_bytes = 0
 _photo_lock = threading.Lock()
 
 
-def fetch_photo(url: str, edge: int = PHOTO_EDGE, quality: int = PHOTO_QUALITY):
+def fetch_photo(url: str, edge: int = PHOTO_EDGE, quality: int = PHOTO_QUALITY, *,
+                deadline_at: float | None = None):
     """(JPEG bytes, width, height) for `url`, or None when the download or the
-    decode fails (the caller draws a placeholder). One photo at a time: the
+    decode fails (the reason is kept for the log by export_card.note_failure;
+    the caller draws another photo of the listing). The download is retried
+    once after a timeout, 429 or 5xx, inside `deadline_at`. One photo at a time: the
     original is dropped as soon as the small JPEG exists. Successes are
     cached by URL + size; R2 object names are unique per upload."""
     global _photo_cache_bytes
@@ -193,10 +206,12 @@ def fetch_photo(url: str, edge: int = PHOTO_EDGE, quality: int = PHOTO_QUALITY):
         if hit is not None:
             _photo_cache.move_to_end(key)
             return hit
+    started = time.monotonic()
     try:
-        raw = export_card._fetch_bytes(url)
+        raw = export_card.fetch_bytes(url, deadline_at=deadline_at)
         photo = _offload(compress_photo, raw, edge, quality)
-    except Exception:
+    except Exception as exc:
+        export_card.note_failure(url, exc, time.monotonic() - started)
         return None
     with _photo_lock:
         if key not in _photo_cache:
@@ -412,6 +427,11 @@ def pdf_plan(listings: list[dict], username: str, lang: str, categories: dict | 
         'count_text': lab['count_one' if n == 1 else 'count_other'].format(n=n),
         'groups': groups,
     }
+
+
+def plan_items(plan: dict) -> list[dict]:
+    """Every listing in the plan, in page order."""
+    return [it for g in plan['groups'] for it in g['items']]
 
 
 def plan_strings(plan: dict) -> list[str]:
@@ -684,25 +704,43 @@ def render_pdf(listings: list[dict], username: str, lang: str = 'en', categories
     """Fetch the photos (one pass, one deadline) and build the file.
     `fetch(url, edge, quality) -> (jpeg, w, h) | None` is injectable so tests
     never touch the network; None means the module's fetch_photo. `complete`
-    is False when a photo was still downloading at the deadline and drew as a
-    placeholder."""
-    fetch = fetch or fetch_photo           # resolved now, so a test's patch is seen
+    is False when a photo was still downloading at the deadline. `missing`
+    counts the photos that are not in the file (failed or late); each one is
+    logged with its listing. A listing whose first photo is missing shows its
+    next one in the large box; the grey tile is only for a listing none of
+    whose photos could be loaded."""
+    limit = FETCH_DEADLINE if deadline is None else deadline
+    started = time.monotonic()
+    if fetch is None:                      # resolved now, so a test's patch is seen
+        fetch = partial(fetch_photo, deadline_at=started + limit)
     plan = pdf_plan(listings, username, lang, categories, date or _date.today().isoformat())
-    items = [it for g in plan['groups'] for it in g['items']]
+    items = plan_items(plan)
     firsts = [it['photos'][0] for it in items if it['photos']]
     rests = [u for it in items for u in it['photos'][1:]]
     edge, small_edge, quality = photo_spec(len(firsts), len(rests))
-    edges = {u: small_edge for u in rests}
-    edges.update({u: edge for u in firsts})   # a URL used both ways gets the larger size
+    # First photos go to the front of the queue. They used to sit behind every
+    # second and third photo, so when the deadline cut a cold export short it
+    # was the main photos that were lost (7 of 15 listings on 2026-12-24).
+    edges = {u: edge for u in firsts}
+    edges.update({u: small_edge for u in rests if u not in edges})   # used both ways: the larger size
     photos, pending = export_collection._fetch_all(
-        list(edges), lambda u: fetch(u, edges[u], quality), FETCH_DEADLINE if deadline is None else deadline)
+        list(edges), lambda u: fetch(u, edges[u], quality), limit)
+    missing = 0
+    for it in items:
+        for u in it['photos']:
+            if photos.get(u) is None:
+                missing += 1
+                export_card.log_missing_photo('pdf', it['id'], u, pending_after=time.monotonic() - started)
+        loaded = [u for u in it['photos'] if photos.get(u) is not None]
+        if loaded:
+            it['photos'] = loaded          # the next photo that did load takes the large box
     pdf, pages = _offload(build_pdf, plan, photos)
     for _ in range(2):
         if len(pdf) <= MAX_BYTES:
             break
         photos = _offload(_shrink, photos)
         pdf, pages = _offload(build_pdf, plan, photos)
-    return {'pdf': pdf, 'pages': pages, 'count': plan['count'], 'complete': pending == 0}
+    return {'pdf': pdf, 'pages': pages, 'count': plan['count'], 'complete': pending == 0, 'missing': missing}
 
 
 # ── Finished-file cache ───────────────────────────────────────────────────────
@@ -755,6 +793,6 @@ def export_pdf(listings: list[dict], username: str, lang: str, categories: dict 
         if hit:
             return hit
         result = render_pdf(listings, username, lang, categories, date=date)
-        if result['complete']:
+        if result['complete'] and not result.get('missing'):
             _cache_put(key, now(), result)
         return result

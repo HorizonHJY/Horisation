@@ -368,7 +368,7 @@ class RenderCase(unittest.TestCase):
         with patch.object(export_card, '_fetch_bytes', side_effect=OSError('down')):
             self.assertIsNone(export_pdf.fetch_photo('https://r2.test/down.jpg'))
         calls = []
-        with patch.object(export_card, '_fetch_bytes', side_effect=lambda u: calls.append(u) or RAW):
+        with patch.object(export_card, '_fetch_bytes', side_effect=lambda u, *a: calls.append(u) or RAW):
             a = export_pdf.fetch_photo('https://r2.test/ok.jpg', 600)
             b = export_pdf.fetch_photo('https://r2.test/ok.jpg', 600)
         self.assertEqual((a[1], a[2]), (600, 450))

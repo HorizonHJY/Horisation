@@ -1888,6 +1888,7 @@ const zh = {
       "metaCount": "商品",
       "metaPages": "页数",
       "metaSize": "大小",
+      "photosMissing": "有 {n} 张照片没加载出来，文件里用了其他照片或留了空位。过一会儿再导出一次，通常就有了。",
       "sizeMb": "{n} MB",
       "sizeKb": "{n} KB",
       "sharePdf": "分享 PDF",

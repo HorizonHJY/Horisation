@@ -1919,6 +1919,8 @@ const en = {
       "metaCount": "Listings",
       "metaPages": "Pages",
       "metaSize": "Size",
+      "photosMissing_one": "{n} photo could not be loaded, so the file uses another photo or leaves a blank. Export again in a moment and it usually appears.",
+      "photosMissing_other": "{n} photos could not be loaded, so the file uses other photos or leaves blanks. Export again in a moment and they usually appear.",
       "sizeMb": "{n} MB",
       "sizeKb": "{n} KB",
       "sharePdf": "Share PDF",

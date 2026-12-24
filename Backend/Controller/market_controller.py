@@ -933,7 +933,8 @@ def export_listings_pdf():
     NO_ACTIVE_LISTINGS when nothing qualifies. Built on the server by
     export_pdf.py; cached 60 s per user + language + day + chosen ids +
     listing revision. The file is named with the Chicago date. X-Export-Pages
-    and X-Export-Count tell the dialog what it got. No contact text, address,
+    and X-Export-Count tell the dialog what it got; X-Export-Photos-Missing is
+    the number of photos that could not be loaded in time (0 normally). No contact text, address,
     real name, view count or reservation goes into the file.
     """
     me = request.current_user
@@ -949,6 +950,7 @@ def export_listings_pdf():
         'Content-Disposition': f'inline; filename="arch-bay-listings-{today}.pdf"',
         'X-Export-Pages': str(result['pages']),
         'X-Export-Count': str(result['count']),
+        'X-Export-Photos-Missing': str(result.get('missing') or 0),
     })
 
 

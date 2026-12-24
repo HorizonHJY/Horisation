@@ -1713,6 +1713,7 @@ async function fetchExport(kind, { lang, ids }, controller, ms) {
       name: named?.[1] || `arch-bay-listings-${isoDay()}.${spec.ext}`,
       pages: Number(res.headers.get('X-Export-Pages')) || null,
       count: Number(res.headers.get('X-Export-Count')) || null,
+      missing: Number(res.headers.get('X-Export-Photos-Missing')) || 0,
     }
   } catch (err) {
     if (timedOut) throw new ExportTimeout(`export ${kind}`, ms)
@@ -1773,7 +1774,7 @@ function ExportModal({ listings, selection = null, onClose }) {
   const { t, lang, fmt } = useI18n()
   const [format, setFormat]       = useState(readExportFormat)
   const [rendering, setRendering] = useState(false)
-  /* { kind, blob, url, name, pages, count }: the file and an object URL for
+  /* { kind, blob, url, name, pages, count, missing }: the file and an object URL for
      the preview / Open link. The URL lives as long as the dialog; downloads
      mint their own so forceDownload's late revoke never blanks the preview. */
   const [rendered, setRendered]   = useState(null)
@@ -1925,6 +1926,12 @@ function ExportModal({ listings, selection = null, onClose }) {
                   {rendered.pages != null && <><dt>{t('market.export.metaPages')}</dt><dd className="tnum">{fmt.number(rendered.pages)}</dd></>}
                   <dt>{t('market.export.metaSize')}</dt><dd className="tnum">{fileSize(rendered.blob.size, t)}</dd>
                 </dl>
+                {rendered.missing > 0 && (
+                  <p className="export-missing" role="status" data-export-missing>
+                    <i className="fas fa-triangle-exclamation me-1" aria-hidden="true" />
+                    {t('market.export.photosMissing', { count: rendered.missing, n: fmt.number(rendered.missing) })}
+                  </p>
+                )}
               </div>
             )}
             {done === 'png' && (
