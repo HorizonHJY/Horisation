@@ -18,6 +18,7 @@ A private web platform for close friends — tools, community, and games in one 
 | **Groups** | Group chat, independent of the friend graph |
 | **Tarot** | 78-card Rider–Waite–Smith deck: shuffle, choose your own three, past / present / future, tap a card to look closer. Shuffle happens server-side. Optional AI reading of the three together (DeepSeek, quota per person per day) with a 1–5 fit rating |
 | **[Farm](Doc/farm.md)** | Horizon-only closed beta: a day/dusk/night farm scene, crops that grow in visible stages, a ring menu on each plot (plant, fertilize, dig up, harvest), first-harvest guide, big shop/warehouse cards, friend visits and a daily price board |
+| **[MBTI](Doc/mbti.md)** | 25 or 60 statements on a five-point scale, scored to four letters plus A / T; earlier results stay in a list |
 | **Online Gomoku** | Real-time multiplayer Five in a Row over Socket.IO |
 | **Memo** | Personal memo & task tracker with priorities and tags |
 | **Travel Planner** | Multi-day itineraries with a shareable plan id |
@@ -76,6 +77,7 @@ Pulls latest code, installs deps, builds frontend, restarts service.
 | `Doc/data_storage.md` | How and where data is stored |
 | [Doc/announcements.md](Doc/announcements.md) | Site notices, visibility, shared seen state and admin API |
 | [Doc/farm.md](Doc/farm.md) | Farm page, growing rules, schema and economy API |
+| [Doc/mbti.md](Doc/mbti.md) | MBTI test: scoring rules, item table, item source and licence |
 | `Doc/server.md` | Server configuration reference |
 | `Doc/ai_service.md` | AI service layer (`Backend/Service/ai/`): design, decisions, and the P0 implementation record. Tarot reading is the first feature |
 | `Doc/log.md` | Change log |

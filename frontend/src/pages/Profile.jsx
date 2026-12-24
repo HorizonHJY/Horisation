@@ -9,7 +9,7 @@ import { validatePassword } from '../utils'
 import Cat from '../components/CatArt'
 import PushToggle from '../components/PushToggle'
 import ZodiacPill from '../components/ZodiacPill'
-import { mbtiBadgeClass } from '../lib/mbti'
+import { mbtiBadgeClass, mbtiLabel } from '../lib/mbti'
 import { shownVersion } from '../lib/release'
 import { currentAsset, latestAsset, buildIdOf, refreshApp } from '../components/UpdatePrompt'
 import './Profile.css'
@@ -651,12 +651,12 @@ export default function Profile() {
                   type='button'
                   className={'mbti-badge mbti-badge--sm mbti-badge--button ' + mbtiBadgeClass(mbti.type)}
                   title={mbti.type_card?.nick ? t('profile.badges.nickClickToRemove', { nick: mbti.type_card.nick }) : t('profile.badges.clickToRemove')}
-                  aria-label={t('profile.badges.removeAria', { type: mbti.type })}
+                  aria-label={t('profile.badges.removeAria', { type: mbtiLabel(mbti) })}
                   aria-pressed='true'
                   disabled={savingWear}
                   onClick={toggleWear}
                 >
-                  {mbti.type}
+                  {mbtiLabel(mbti)}
                   <i className='fas fa-xmark mbti-badge__x' aria-hidden='true' />
                 </button>
               )}
@@ -720,7 +720,7 @@ export default function Profile() {
                           onClick={toggleWear}
                         >
                           <i className={'fas ' + (worn ? 'fa-check-square text-primary' : 'fa-square text-muted')} />
-                          <span className={'mbti-badge mbti-badge--sm ' + mbtiBadgeClass(mbti.type)}>{mbti.type}</span>
+                          <span className={'mbti-badge mbti-badge--sm ' + mbtiBadgeClass(mbti.type)}>{mbtiLabel(mbti)}</span>
                           <span className='fw-medium'>{mbti.type_card?.nick || mbti.type}</span>
                           <span className='badge-picker__state'>{savingWear ? t('common.saving') : worn ? t('profile.badges.wearing') : t('profile.badges.wear')}</span>
                         </button>

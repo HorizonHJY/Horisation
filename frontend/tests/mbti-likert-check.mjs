@@ -1,0 +1,236 @@
+// MBTI five-point test: mocked API, en/zh at 390/1440.
+// Pass = 25 questions with five labelled options, back / next, a language
+// switch and the keyboard all keep the answers; the submitted body is 1..5 plus
+// the bank version; a new result reads INFP-T with five bars, an old one INFP
+// with four; every earlier result opens from the list and leads back.
+//
+//   PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/mbti-likert-check.mjs
+//
+// Screenshots go to Doc/fix-shots/2026-12-24-mbti-likert-at/.
+import assert from 'node:assert/strict'
+import { mkdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import en from '../src/i18n/en.js'
+import zh from '../src/i18n/zh.js'
+import {
+  HERE, ME, REPO, USER, VIEWPORTS, collectErrors, ensureServer, json, launchBrowser,
+  loadPlaywright, mockApi, quietInit,
+} from './smoke-lib.mjs'
+
+const SHOTS = path.resolve(REPO, 'Doc/fix-shots/2026-12-24-mbti-likert-at')
+mkdirSync(SHOTS, { recursive: true })
+const { bank, questions, types, identities } = JSON.parse(readFileSync(path.join(HERE, 'fixtures/mbti-short.json'), 'utf8'))
+
+const LEGACY = {
+  id: 'old-1', username: ME, type: 'INFP', identity: null, label: 'INFP', scoring: null,
+  counts: { E: 2, I: 3, S: 1, N: 4, T: 2, F: 3, J: 1, P: 4 }, identity_counts: null,
+  mode: 'short', visibility: 'public', taken_at: '2026-11-02T15:00:00',
+}
+const SCORED = {
+  id: 'new-1', username: ME, type: 'INFP', identity: 'T', label: 'INFP-T', scoring: bank,
+  counts: { E: 35, I: 65, S: 20, N: 80, T: 25, F: 75, J: 45, P: 55 }, identity_counts: { A: 30, T: 70 },
+  mode: 'short', visibility: 'public', taken_at: '2026-12-24T15:00:00',
+}
+const cardsFor = r => ({ type_card: types[r.type], identity_card: identities[r.identity] || null })
+
+const { chromium } = await loadPlaywright()
+const server = await ensureServer()
+const browser = await launchBrowser(chromium)
+
+async function open(width, lang, theme, rows, route = '/mbti') {
+  const context = await browser.newContext({ viewport: VIEWPORTS[width], hasTouch: width === 390, isMobile: width === 390 })
+  await mockApi(context)
+  const state = { rows, posts: [], fail: null }
+  await context.route('**/api/auth/profile', json(() => ({ ok: true, user: { ...USER, lang: null } })))
+  await context.route('**/api/mbti/me', json(() => ({
+    ok: true, result: state.rows[0] || null, history: state.rows, ...(state.rows[0] ? cardsFor(state.rows[0]) : {}),
+  })))
+  await context.route('**/api/mbti/user/*', json(() => ({ ok: true, result: SCORED, ...cardsFor(SCORED) })))
+  await context.route('**/api/feedback/messages*', json({
+    ok: true, total: 1, page: 1, per_page: 5, colors: [{ key: 'default' }], can_color: true, anon_left: 3,
+    messages: [{ id: 'm1', username: 'mia', display_name: 'Mia', is_anonymous: false, is_mine: false, avatar_url: null,
+      mbti_type: 'INFP', mbti_label: 'INFP-T', zodiac: null, color_key: 'default', content: 'Hello', created_at: '2026-12-20T16:00:00',
+      like_count: 0, liked_by_me: false, reply_count: 0, top_replies: [], reply_to: null }],
+  }))
+  await context.route('**/api/mbti/types', json({ ok: true, types, identities }))
+  await context.route('**/api/mbti/questions*', json({ ok: true, mode: 'short', bank, questions }))
+  await context.route('**/api/mbti/submit', async r => {
+    state.posts.push(r.request().postDataJSON())
+    if (state.fail) return json(state.fail, 400)(r)
+    state.rows = [SCORED, ...state.rows]
+    return json({ ok: true, result: SCORED, ...cardsFor(SCORED) })(r)
+  })
+  const page = await context.newPage()
+  const errors = collectErrors(page)
+  await quietInit(page, lang, theme)
+  await page.goto(server.base + route, { waitUntil: 'networkidle' })
+  return { context, page, errors, state }
+}
+
+const noOverflow = async page => assert.ok(
+  await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'horizontal overflow')
+const clean = errors => {
+  assert.deepEqual(errors.pageerrors, [])
+  assert.deepEqual(errors.consoleErrors, [])
+}
+
+let passed = 0
+try {
+  for (const width of [390, 1440]) {
+    for (const [lang, dict] of Object.entries({ en, zh })) {
+      const text = q => (lang === 'en' ? q.statement_en : q.statement)
+      const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, `after-${name}-${lang}-${width}.png`), fullPage: true })
+      const { context, page, errors, state } = await open(width, lang, 'light', [LEGACY])
+      const statement = page.locator('.mbti-q__statement')
+      const radios = page.getByRole('radio')
+      const label = n => page.getByRole('radio', { name: dict.mbti.scale[n], exact: true })
+      const at = n => page.waitForFunction(([s]) => document.querySelector('.mbti-q__statement')?.textContent === s, [text(questions[n])])
+
+      // An old result: four letters, four bars, votes, no A/T, no list of one.
+      const xl = page.locator('.mbti-badge--xl')
+      await xl.waitFor()
+      assert.equal(await xl.innerText(), 'INFP')
+      assert.equal(await page.locator('.mbti-dim').count(), 4)
+      assert.equal(await page.locator('.mbti-dim__nums').first().innerText().then(s => s.replace(/\s+/g, ' ')), '2 3')
+      assert.equal(await page.locator('.mbti-identity, .mbti-history').count(), 0)
+      await noOverflow(page)
+      await shot(page, 'legacy-result')
+
+      // Retake keeps a way back, from the start page and from the quiz.
+      const backToResult = page.getByRole('button', { name: dict.mbti.backToResult })
+      await page.getByRole('button', { name: dict.mbti.retake }).click()
+      await page.waitForFunction(() => scrollY === 0)
+      await shot(page, 'intro')
+      await backToResult.click()
+      assert.equal(await xl.innerText(), 'INFP')
+      await page.getByRole('button', { name: dict.mbti.retake }).click()
+      await page.locator('.mbti-mode__card').first().click()
+      await statement.waitFor()
+      await page.waitForFunction(() => scrollY === 0)
+
+      // Five labelled options in a labelled radio group, big enough to tap.
+      assert.deepEqual(await radios.allInnerTexts(), [1, 2, 3, 4, 5].map(n => dict.mbti.scale[n]))
+      await page.getByRole('radiogroup', { name: text(questions[0]) }).waitFor()
+      const boxes = await radios.evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return [r.width, r.height, r.top, r.bottom, e.scrollWidth - e.clientWidth] }))
+      for (const [w, h, top, bottom, clipped] of boxes) {
+        assert.ok(w >= 44 && h >= 44, `option ${w}x${h}`)
+        assert.ok(top >= 0 && bottom <= VIEWPORTS[width].height, 'option outside the first screen')
+        assert.ok(clipped <= 1, 'clipped label')
+      }
+      const small = await page.locator('.mbti-quiz button').evaluateAll(els => els.filter(e => e.getBoundingClientRect().height < 44).length)
+      assert.equal(small, 0, 'every quiz button is at least 44px high')
+      const next = page.getByRole('button', { name: dict.mbti.next, exact: true })
+      assert.ok(await next.isDisabled())
+      await noOverflow(page)
+      await page.mouse.move(2, 2)
+      await page.waitForTimeout(200)
+      await shot(page, 'quiz')
+
+      // A tap picks and goes on; a double click answers one question, not two.
+      await label(4).dblclick()
+      await at(1)
+      await page.waitForTimeout(400)
+      assert.equal(await statement.innerText(), text(questions[1]))
+      assert.equal(await page.getByRole('radio', { checked: true }).count(), 0)
+
+      // Back shows the answer, Next keeps it.
+      const back = page.getByRole('button', { name: dict.mbti.back, exact: true })
+      await back.click(); await at(0)
+      assert.equal(await label(4).getAttribute('aria-checked'), 'true')
+      await shot(page, 'quiz-picked')
+      await next.click(); await at(1)
+
+      // Keyboard: arrows move the choice and stay; Enter goes on; focus follows.
+      await radios.first().focus()
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('ArrowDown')
+      assert.equal(await label(3).getAttribute('aria-checked'), 'true')
+      assert.equal(await statement.innerText(), text(questions[1]))
+      await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft')
+      assert.equal(await label(5).getAttribute('aria-checked'), 'true')
+      await page.keyboard.press('Enter'); await at(2)
+      assert.equal(await page.evaluate(() => document.activeElement.getAttribute('role')), 'radio')
+      await page.keyboard.press('Space'); await at(3)
+
+      // Switching the language mid-quiz keeps the question and the answers.
+      const other = lang === 'en' ? zh : en
+      await page.locator('.topbar button').filter({ has: page.locator('.fa-globe, .lucide-globe, svg.lucide-globe') }).first().click()
+      const menuItem = page.getByRole('menuitemradio').or(page.getByRole('menuitem')).filter({ hasText: lang === 'en' ? '中文' : 'English' })
+      if (await menuItem.count()) await menuItem.first().click()
+      await page.getByRole('radio', { name: other.mbti.scale[5], exact: true }).waitFor()
+      assert.equal(await statement.innerText(), lang === 'en' ? questions[3].statement : questions[3].statement_en)
+      await page.locator('.topbar button').filter({ has: page.locator('.fa-globe, .lucide-globe, svg.lucide-globe') }).first().click()
+      const backItem = page.getByRole('menuitemradio').or(page.getByRole('menuitem')).filter({ hasText: lang === 'en' ? 'English' : '中文' })
+      if (await backItem.count()) await backItem.first().click()
+      await label(5).waitFor()
+
+      // Finish. A refused submit keeps the answers and can be sent again.
+      state.fail = { ok: false, code: 'MBTI_QUESTIONS_CHANGED', error: 'raw server text' }
+      for (let n = 3; n < 25; n++) {
+        await label(2).click()
+        if (n < 24) await at(n + 1)
+      }
+      await page.getByRole('alert').filter({ hasText: dict.errors.MBTI_QUESTIONS_CHANGED }).waitFor()
+      state.fail = null
+      await page.getByRole('button', { name: dict.mbti.finish, exact: true }).click()
+      await xl.waitFor()
+      const expected = { mode: 'short', bank, answers: [4, 5, 1, ...Array(22).fill(2)] }
+      assert.deepEqual(state.posts, [expected, expected])
+
+      // New result: suffix, five percentage bars, A/T text, right image.
+      assert.equal(await xl.innerText(), 'INFP-T')
+      assert.equal(await page.locator('.mbti-dim').count(), 5)
+      assert.match((await page.locator('.mbti-dim').last().innerText()).replace(/\s+/g, ' '),
+        new RegExp(`A T ${dict.mbti.pole.AT.A} 30% ${dict.mbti.pole.AT.T} 70%`))
+      assert.ok((await page.locator('.mbti-identity').innerText()).includes(lang === 'en' ? identities.T.desc_en : identities.T.desc))
+      assert.equal(await page.locator('.mbti-char').getAttribute('src'), '/mbti/infp.png')
+      await noOverflow(page)
+      await shot(page, 'new-result')
+
+      // Mixed list: the old row opens as it was and leads back.
+      const rows = page.locator('.mbti-history__row')
+      assert.deepEqual(await rows.locator('.mbti-badge').allInnerTexts(), ['INFP-T', 'INFP'])
+      await rows.nth(1).click()
+      await page.locator('.mbti-past').waitFor()
+      assert.equal(await xl.innerText(), 'INFP')
+      assert.equal(await page.locator('.mbti-dim').count(), 4)
+      assert.equal(await page.locator('.mbti-identity').count(), 0)
+      await page.waitForFunction(() => scrollY === 0)      // opening a row returns to the top
+      await shot(page, 'past-result')
+      await page.locator('.mbti-past button').click()
+      assert.equal(await xl.innerText(), 'INFP-T')
+      clean(errors)
+      await context.close()
+
+      // The badge elsewhere shows the suffix and keeps the group colour.
+      for (const route of ['/profile', '/u/mia', '/feedback']) {
+        const p = await open(width, lang, 'light', [SCORED, LEGACY], route)
+        const badge = p.page.locator('.mbti-badge--diplomat').first()
+        await badge.waitFor()
+        assert.equal((await badge.innerText()).trim(), 'INFP-T', route)
+        await noOverflow(p.page)
+        clean(p.errors)
+        await p.context.close()
+      }
+      passed++
+      console.log(`ok ${width} ${lang}`)
+    }
+  }
+
+  // Dark theme, one pass for the eye.
+  for (const width of [390, 1440]) {
+    const { context, page, errors } = await open(width, 'zh', 'dark', [SCORED, LEGACY])
+    await page.locator('.mbti-badge--xl').waitFor()
+    await page.screenshot({ path: path.join(SHOTS, `after-new-result-dark-zh-${width}.png`), fullPage: true })
+    await page.getByRole('button', { name: zh.mbti.retake }).click()
+    await page.locator('.mbti-mode__card').first().click()
+    await page.getByRole('radio').first().waitFor()
+    await page.screenshot({ path: path.join(SHOTS, `after-quiz-dark-zh-${width}.png`), fullPage: true })
+    clean(errors)
+    await context.close()
+  }
+  console.log(`mbti-likert-check: ${passed}/4 passed`)
+} finally {
+  await browser.close()
+  await server.stop()
+}

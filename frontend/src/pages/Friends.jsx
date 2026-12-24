@@ -11,7 +11,7 @@ import OfferSheet from '../components/OfferSheet'
 import { isOfferExpired } from '../lib/offers'
 import { parseTs } from '../i18n/fmt'
 import { useAuth, useNotifications } from '../App'
-import { mbtiChipClass } from '../lib/mbti'
+import { mbtiChipClass, mbtiLabel } from '../lib/mbti'
 import { isImeEnter } from '../lib/enterSubmit'
 
 /**
@@ -63,7 +63,7 @@ function PeerMbtiChip({ username }) {
   }, [username])
   if (!m) return null
   return (
-    <span className={`mbti-chip ${mbtiChipClass(m.type)}`} title={m.type_card?.nick || m.type}>{m.type}</span>
+    <span className={`mbti-chip ${mbtiChipClass(m.type)}`} title={m.type_card?.nick || m.type}>{mbtiLabel(m)}</span>
   )
 }
 

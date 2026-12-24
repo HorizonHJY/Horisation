@@ -12,7 +12,7 @@ import ProfileListings from '../components/ProfileListings'
 import ProfileListingDetail from '../components/ProfileListingDetail'
 import { useI18n } from '../i18n'
 import { REVIEW_TAG_CODES, reviewTagLabel, categoryName, FALLBACK_CATEGORIES } from '../lib/marketEnums'
-import { mbtiBadgeClass } from '../lib/mbti'
+import { mbtiBadgeClass, mbtiLabel } from '../lib/mbti'
 
 export default function UserProfile() {
   const { username }      = useParams()
@@ -213,7 +213,7 @@ export default function UserProfile() {
               {mbti && (
                 <Link to="/mbti" className={`mbti-badge mbti-badge--sm text-decoration-none ${mbtiBadgeClass(mbti.type)}`}
                       title={mbti.type_card?.nick || mbti.type}>
-                  {mbti.type}
+                  {mbtiLabel(mbti)}
                 </Link>
               )}
               {profile.zodiac && <ZodiacPill zodiac={profile.zodiac} small />}

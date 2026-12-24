@@ -5,6 +5,15 @@ is their "current" result. Earlier rows stay for the history view.
 
 Visibility is per-row because someone may re-take under a new mood and want
 only the latest to be public, with history private.
+
+Two generations of rows share the table. `scoring` tells them apart; never
+guess from the numbers:
+  - NULL         two-choice test. counts_json holds votes; no A/T was measured,
+                 so `identity` stays NULL and nothing ever fills it in.
+  - 'likert-v1'  five-point test. counts_json holds percentages (each pair adds
+                 up to 100) plus an "identity" pair {"A": 35, "T": 65}.
+`type` is always the four letters: it is the key for type cards, images and
+badge colours. The suffix lives in `identity`; `label` joins the two.
 """
 
 import json
@@ -12,7 +21,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Column, DateTime, String, Text, Integer, Index, create_engine, event
+from sqlalchemy import Column, DateTime, String, Text, Integer, Index, create_engine, event, text
 from sqlalchemy.orm import sessionmaker, declarative_base
 
 
@@ -35,19 +44,27 @@ class MBTIResult(Base):
     id          = Column(String(36),  primary_key=True)
     username    = Column(String(100), nullable=False, index=True)
     type_       = Column('type', String(4), nullable=False)
-    counts_json = Column(Text, nullable=False)   # {"E":12,"I":8,...}
+    counts_json = Column(Text, nullable=False)   # see the module docstring
     mode        = Column(String(10), nullable=False)   # 'short' | 'full'
     visibility  = Column(String(10), nullable=False, default='friends')  # private | friends | public
     taken_at    = Column(DateTime, nullable=False, default=_utcnow, index=True)
+    identity    = Column(String(1),   nullable=True)   # 'A' | 'T'; NULL on two-choice rows
+    scoring     = Column(String(20),  nullable=True)   # question bank version; NULL = two-choice
 
     __table_args__ = (Index('idx_mbti_user_taken', 'username', 'taken_at'),)
 
     def to_dict(self) -> dict:
+        counts = json.loads(self.counts_json)
+        identity_counts = counts.pop('identity', None) if self.scoring else None
         return {
             'id':         self.id,
             'username':   self.username,
             'type':       self.type_,
-            'counts':     json.loads(self.counts_json),
+            'identity':   self.identity,
+            'label':      f'{self.type_}-{self.identity}' if self.identity else self.type_,
+            'scoring':    self.scoring,
+            'counts':     counts,
+            'identity_counts': identity_counts,
             'mode':       self.mode,
             'visibility': self.visibility,
             'taken_at':   self.taken_at.isoformat() if self.taken_at else None,
@@ -56,13 +73,23 @@ class MBTIResult(Base):
 
 def init_mbti_db() -> None:
     Base.metadata.create_all(engine)
+    # create_all does not add columns to a table that already exists. Both
+    # columns are nullable with no default, so existing rows read as NULL.
+    with engine.begin() as c:
+        cols = {row[1] for row in c.execute(text('PRAGMA table_info(mbti_results)'))}
+        for col in ('identity VARCHAR(1)', 'scoring VARCHAR(20)'):
+            if col.split()[0] not in cols:
+                c.execute(text(f'ALTER TABLE mbti_results ADD COLUMN {col}'))
 
 
 def record(username: str, type_: str, counts: dict, mode: str,
-           visibility: str = 'friends') -> dict:
+           visibility: str = 'friends', identity: Optional[str] = None,
+           identity_counts: Optional[dict] = None, scoring: Optional[str] = None) -> dict:
+    stored = {**counts, 'identity': identity_counts} if identity_counts else counts
     row = MBTIResult(
         id=uuid.uuid4().hex, username=username, type_=type_,
-        counts_json=json.dumps(counts), mode=mode, visibility=visibility,
+        counts_json=json.dumps(stored), mode=mode, visibility=visibility,
+        identity=identity, scoring=scoring,
     )
     with Session() as s:
         s.add(row); s.commit(); s.refresh(row)

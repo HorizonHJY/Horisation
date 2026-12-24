@@ -443,6 +443,24 @@ Index: `(username, created_at)`.
 
 ---
 
+### Table: `mbti_results` (MBTI 测试结果)
+
+Owned by `mbti_db.py`. One row per finished test; the newest row is the current result, older rows are kept.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | VARCHAR(36) PK | UUID hex |
+| username | VARCHAR(100) | Indexed; `idx_mbti_user_taken (username, taken_at)` |
+| type | VARCHAR(4) | Four letters only; key for image, card and colour |
+| counts_json | TEXT | `scoring` NULL: votes per letter. `likert-v1`: percentages per letter plus `"identity": {"A": 30, "T": 70}` |
+| mode | VARCHAR(10) | short / full |
+| visibility | VARCHAR(10) | private / friends / public, per row |
+| taken_at | DATETIME | Naive UTC |
+| identity | VARCHAR(1) NULL | A / T; NULL on two-choice rows, never backfilled |
+| scoring | VARCHAR(20) NULL | Question bank version; NULL = old two-choice test |
+
+`identity` and `scoring` were added 2026-12-24 by a guarded `ALTER TABLE` in `init_mbti_db()`. Details: [mbti.md](mbti.md).
+
 ### Table: `ai_usage` (AI 调用记账 —— AI 层私有)
 
 > Added 2026-09-20. Created at startup by `init_ai_db()` (`Backend/Service/ai/usage.py`，自带 engine，

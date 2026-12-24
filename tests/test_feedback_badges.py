@@ -87,6 +87,7 @@ class FeedbackBadgeTest(unittest.TestCase):
         all_rows = [message, *message['top_replies'], *replies, replies[1]['reply_to'], response.get_json()['message']]
         for row in all_rows:
             self.assertEqual(row['mbti_type'], 'INTJ')
+            self.assertEqual(row['mbti_label'], 'INTJ')
             self.assertEqual(row['zodiac'], zodiac_for('1995-08-01'))
             self.assertEqual(row['avatar_url'], '/avatar.png')
             self.assert_private_fields_absent(row)

@@ -23,7 +23,32 @@ export const MBTI_GROUP = Object.freeze(
 
 export function mbtiGroup(type) {
   if (!type || typeof type !== 'string') return null
-  return MBTI_GROUP[type.toUpperCase()] || null
+  // 'INFP-T' colours like 'INFP': the A/T suffix never changes the group.
+  return MBTI_GROUP[type.toUpperCase().replace(/-[AT]$/, '')] || null
+}
+
+// What a badge says. `type` stays the four-letter key (image, card, colour);
+// `label` adds -A / -T when the result has one. Results from the old
+// two-choice test have no suffix, and none is ever guessed for them.
+export function mbtiLabel(result) {
+  return result?.label || result?.type || ''
+}
+
+const PAIRS = [['E', 'I'], ['S', 'N'], ['T', 'F'], ['J', 'P']]
+
+// The bars of one result, in display order. New results (`scoring` set) carry
+// percentages and a fifth A/T pair; old ones carry votes and four pairs.
+export function mbtiDims(result) {
+  const counts = result?.counts || {}
+  const percent = !!result?.scoring
+  const row = (key, left, right, from) => {
+    const leftN = from[left] || 0, rightN = from[right] || 0
+    const total = leftN + rightN
+    return { key, left, right, leftN, rightN, percent, pct: total ? Math.round(leftN / total * 100) : 50 }
+  }
+  const dims = PAIRS.map(([a, b]) => row(a + b, a, b, counts))
+  if (result?.identity_counts) dims.push(row('AT', 'A', 'T', result.identity_counts))
+  return dims
 }
 
 // Modifier class to append to an `mbti-badge` or `mbti-chip` element.
