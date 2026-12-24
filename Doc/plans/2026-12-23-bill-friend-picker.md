@@ -14,7 +14,7 @@
 | R5 | 加入的好友能访问账本 | `bill_members` 多一行，对方 `/api/bill/my` 能看到这个账单 | 同上 |
 | R6 | 幂等 | 同一好友点两次只有一个参与者、一行 member | 同上 |
 | R7 | 关账后拒绝 | 账簿 `closed_at` 非空时返回 409 | 同上 |
-| R8 | 账单载荷不泄露 username 到参与者 | 参与者名来自 `display_name`，不是 username | 同上 |
+| R8 | 账单载荷不泄露 username 到参与者 | 参与者名来自 `display_name`；`display_name` 为空时回落中性标签 `Member`，任何情况下都不写 username | 同上 |
 
 不做：批量添加、把好友加进出行计划（`travel_controller` 已有自己的那条路径）、
 移除成员时同步撤销 `bill_members`、好友搜索框。
@@ -40,7 +40,11 @@ Body: {"username": "bob"}
 ```
 
 - username 只从 JSON body 读，不进 URL 路径段，也不用来拼任何路径。
-- 参与者名按 `display_name` 取；`display_name` 为空时回落 username（这是唯一稳定且能当结算键的字符串）。
+- 参与者名只按 `display_name` 取；为空时回落 `bill_controller.PARTICIPANT_FALLBACK_NAME`（`'Member'`，对齐前端
+  `common.member` 与 `farm_db` 既有回落），**不回落 username**：账本对账单上的所有人可见，username 是登录名不是标签。
+  后端存的是一个固定字符串，不随添加者的语言翻译，否则同一行参与者名会取决于谁添加的。
+  已知取舍：两个都没填显示名的好友会落在同一行参与者上、共用一个余额；`bill_members` 仍是两行，
+  任一方填上显示名即可分开。
 - 幂等：`add_participant` 按名字去重，`add_bill_member` 有 `UNIQUE(bill_id, username)`。
 
 ## 文件计划

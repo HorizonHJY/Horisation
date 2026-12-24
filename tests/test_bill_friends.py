@@ -107,12 +107,18 @@ def test_the_added_friend_sees_the_bill_in_their_own_list(client):
     assert [b['id'] for b in d['bills']] == [bill['id']]
 
 
-def test_a_friend_without_a_display_name_falls_back_to_the_account(client):
-    """A blank display name still needs a stable key for the settlement."""
+def test_a_friend_without_a_display_name_gets_a_neutral_label(client):
+    """A blank display name is not an excuse to publish the login: the ledger
+    is rendered to everyone on the bill, so the participant reads as the
+    neutral fallback and the account appears only in the member list."""
     bill = make_bill(client)
     d = add_friend(client, bill['id'], 'mute').get_json()
     assert d['ok'], d
-    assert d['participant'] == 'mute'
+    assert d['participant'] == bill_controller.PARTICIPANT_FALLBACK_NAME
+    assert d['participant'] == 'Member'      # matches i18n common.member
+    assert d['bill']['participants'] == ['Member']
+    assert 'mute' not in d['bill']['participants']
+    # Access is still granted; only the rendered name changed.
     assert members_of(bill['id']) == ['mute']
 
 
@@ -193,14 +199,18 @@ def test_a_friend_already_entered_by_hand_is_linked_not_duplicated(client):
 def test_the_participant_list_never_carries_a_username(client):
     """`members` carries usernames on purpose (profile links need them);
     the participant list, which is what the ledger renders everywhere, must
-    only ever carry display names."""
+    only ever carry display names — including for the account that has none,
+    which is the case that used to publish the login."""
     bill = make_bill(client)
     add_friend(client, bill['id'], 'bob')
+    add_friend(client, bill['id'], 'mute')
 
     participants = bill_db.get_bill(bill['id'])['participants']
-    assert participants == ['Bob Smith']
+    assert sorted(participants) == ['Bob Smith', 'Member']
     for account in ACCOUNTS:
         assert not any(account in p for p in participants), f'{account} leaked'
+    # The accounts themselves are still linked, just not named in the ledger.
+    assert sorted(members_of(bill['id'])) == ['bob', 'mute']
 
 
 def test_the_route_does_not_read_an_account_from_the_path(client):

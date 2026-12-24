@@ -11,6 +11,13 @@ from Backend.Controller import bill_db
 
 bill_bp = Blueprint('bill', __name__, url_prefix='/api/bill')
 
+# Shown in place of an account whose display name is blank. The ledger is
+# rendered to everyone on the bill, so the username never stands in for a
+# missing label. Matches the front end's `common.member` and the same
+# fallback in farm_db; translating it would make the stored participant name
+# depend on the adder's locale, so it is deliberately one fixed string.
+PARTICIPANT_FALLBACK_NAME = 'Member'
+
 
 def _parse_spent_at(value):
     """YYYY-MM-DD from the client; a bad value simply leaves the day empty."""
@@ -114,9 +121,13 @@ def add_friend_participant(bill_id):
     only accepted value is a username `market_db.are_friends` confirms is the
     caller's friend — a bill id on its own can therefore not be used to hand
     ledger access to an arbitrary account. The participant name is the
-    friend's display name (the username is a login, not a label); a blank
-    display name falls back to the username, which is the only other string
-    stable enough to key expenses and settlements on.
+    friend's display name and nothing else: a username is a login, and this
+    ledger is rendered to everyone on the bill, so a blank display name reads
+    as the neutral `PARTICIPANT_FALLBACK_NAME` rather than leaking the
+    account. Two friends who both left their display name blank therefore
+    land on the same participant row and share one balance; the account rows
+    in `bill_members` stay separate, and either person can rename themselves
+    out of the collision by setting a display name.
     """
     from Backend.Controller.market_db import are_friends, db_get_user
     data     = request.get_json() or {}
@@ -133,7 +144,7 @@ def add_friend_participant(bill_id):
     user = db_get_user(username)
     if not user:
         return jsonify({'ok': False, 'error': 'Not in your friends.'}), 400
-    name = (user.get('display_name') or '').strip() or username
+    name = (user.get('display_name') or '').strip() or PARTICIPANT_FALLBACK_NAME
     # Both writes are idempotent: the participant is deduplicated by name and
     # bill_members has a UNIQUE(bill_id, username).
     if not bill_db.add_participant(bill_id, name):
