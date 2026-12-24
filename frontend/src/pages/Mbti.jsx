@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
+import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
@@ -88,16 +89,6 @@ function Intro({ existing, onStart, onBackToResult }) {
           </div>
         </div>
         <p className='mbti-source'>{t('mbti.source')}</p>
-      </div>
-
-      <div className='mbti-chart mt-4'>
-        <h3 className='mbti-sub'>{t('mbti.chartTitle')}</h3>
-        <img
-          src='/mbti-types.jpg'
-          alt={t('mbti.chartAlt')}
-          className='mbti-chart__img'
-          loading='lazy'
-        />
       </div>
     </section>
   )
@@ -276,7 +267,6 @@ function Result({ data, history, onRetake, onOpen, onBackToResult }) {
         </div>
       )}
       <div className='mbti-result__head'>
-        <img src={'/mbti/' + r.type.toLowerCase() + '.png'} alt={r.type} className='mbti-char' />
         <div className={'mbti-badge mbti-badge--xl ' + mbtiBadgeClass(r.type)}>{mbtiLabel(r)}</div>
         <div className='mbti-result__name'>
           <h2 className='mbti-h mb-0'>{en ? card?.nick_en : card?.nick}</h2>
@@ -401,7 +391,7 @@ export default function Mbti() {
   if (!user) {
     return (
       <div className='mbti-page page-shell'>
-        <PageHead title={t('mbti.brand')} after={<span className='mbti-h__sub'>{t('mbti.brandSub')}</span>} />
+        <PageHead title={t('mbti.brand')} icon={pageIcon('/mbti')} after={<span className='mbti-h__sub'>{t('mbti.brandSub')}</span>} />
         <div className='mbti-page__inner'>
           <p className='text-muted'>{t('mbti.signInPrompt')}</p>
           <Link to='/login' className='btn btn-primary'>{t('mbti.signIn')}</Link>
@@ -414,7 +404,7 @@ export default function Mbti() {
 
   return (
     <div className='mbti-page page-shell'>
-      <PageHead title={t('mbti.brand')} after={<span className='mbti-h__sub'>{t('mbti.brandSub')}</span>} />
+      <PageHead title={t('mbti.brand')} icon={pageIcon('/mbti')} after={<span className='mbti-h__sub'>{t('mbti.brandSub')}</span>} />
       <div className='mbti-page__inner'>
         {notice && <p className='mbti-quiz__error mb-3' role='alert'>{notice}</p>}
         {stage === 'intro'  && <Intro existing={existing} onStart={start} onBackToResult={backToResult} />}

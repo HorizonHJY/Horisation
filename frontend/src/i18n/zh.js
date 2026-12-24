@@ -2950,8 +2950,6 @@ const zh = {
     "quickHint": "大概 3 分钟 · 粗略看看",
     "standard": "标准版",
     "standardHint": "大概 10 分钟 · 结果更稳",
-    "chartTitle": "16 种类型一览",
-    "chartAlt": "16 种 MBTI 类型总览",
     "submitFailed": "提交失败，请再试一次",
     "progress": "题目 {n} / {total}",
     "agreePrompt": "这句话像你吗？你有多同意？",

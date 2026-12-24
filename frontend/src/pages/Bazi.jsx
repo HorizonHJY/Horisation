@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { PageIcon } from '../components/PageShell'
+import { pageIcon } from '../nav'
 import { api } from '../api'
 import { useI18n } from '../i18n/index.jsx'
 import HandLoader from '../components/HandLoader'
@@ -346,7 +348,7 @@ export default function Bazi() {
     <div className="bazi">
       <div className="bazi__inner">
         <header className="bazi__head">
-          <h1 className="bazi__title">{t('nav.bazi')}<span>{t('bazi.titleLatin')}</span></h1>
+          <h1 className="bazi__title"><PageIcon icon={pageIcon('/bazi')} inline />{t('nav.bazi')}<span>{t('bazi.titleLatin')}</span></h1>
           <p className="bazi__sub">{t('bazi.subtitle')}</p>
         </header>
         <div className="bz-tabs" role="tablist">

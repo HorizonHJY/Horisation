@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { useLocation } from 'react-router-dom'
 import { api } from '../api'
@@ -1107,7 +1108,7 @@ export default function Groups() {
   return (
     <div className="gr-page gr-page--list page-shell">
       <Toast toast={toast} />
-      <PageHead title={t('groups.title')} sub={t('groups.subtitle')} />
+      <PageHead title={t('groups.title')} icon={pageIcon('/groups')} sub={t('groups.subtitle')} />
 
       <div className="radio-inputs mb-3">
         {TABS.map(x => (

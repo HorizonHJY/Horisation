@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { api } from '../api'
 import HandLoader from '../components/HandLoader'
@@ -123,7 +124,7 @@ export default function TruthOrDare() {
   if (!level) {
     return (
       <div className="tod-page page-shell page-shell--narrow">
-        <PageHead title={t('games.truthOrDare.title')} />
+        <PageHead title={t('games.truthOrDare.title')} icon={pageIcon('/fun/truth-or-dare')} />
         <div className="tod-levels">
           {LEVELS.map(key => (
             <button key={key} className="tod-level" onClick={() => chooseLevel(key)}>
@@ -140,7 +141,7 @@ export default function TruthOrDare() {
   return (
     <div className="tod-page page-shell page-shell--narrow">
       <PageHead
-        title={t('games.truthOrDare.title')}
+        title={t('games.truthOrDare.title')} icon={pageIcon('/fun/truth-or-dare')}
         sub={t(`games.truthOrDare.level.${level}`)}
         actions={(
           <button className="tod-back" onClick={() => { setLevel(null); clearInterval(tickRef.current) }}>

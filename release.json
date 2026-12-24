@@ -1,8 +1,8 @@
 {
-  "version": "1.0.78",
-  "display": "1.0.78",
-  "git_sha": "38d54e4",
-  "released_at": "2026-12-24T17:16:13Z",
-  "summary_zh": "导出分享图时，商品描述再长也不会卡住网站。",
-  "summary_en": "Exporting the share card no longer stalls the site when a listing has a very long description."
+  "version": "1.0.79",
+  "display": "1.0.79",
+  "git_sha": "a8e9c1d",
+  "released_at": "2026-12-24T19:22:59Z",
+  "summary_zh": "MBTI 页面去掉了临时使用的人物图，结果页开头改为徽章加昵称。 每个页面的标题前都有图标，和侧边栏用同一套，大小和位置一致。 留言板在电脑上分两列显示，每页 6 条；手机仍是一列。",
+  "summary_en": "The MBTI page no longer shows the temporary character art; a result now opens with its badge and nickname. Every page title now has an icon, the same one as in the sidebar, at one size and position. The Message Board shows two columns on desktop, six messages a page; phones keep one column."
 }

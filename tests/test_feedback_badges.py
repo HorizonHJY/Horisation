@@ -92,6 +92,20 @@ class FeedbackBadgeTest(unittest.TestCase):
             self.assertEqual(row['avatar_url'], '/avatar.png')
             self.assert_private_fields_absent(row)
 
+    def test_page_holds_six_top_level_messages_and_says_so(self):
+        """Six a page, an even number: the desktop board is two columns.
+        The page reads `per_page` from the response to count its pages."""
+        for i in range(8):
+            market_db.post_message('author', 'Author', f'Post {i}')
+        first = self.client.get('/api/feedback/messages').get_json()
+        second = self.client.get('/api/feedback/messages?page=2').get_json()
+        self.assertEqual(market_db.BOARD_PAGE_SIZE, 6)
+        self.assertEqual(first['per_page'], 6)
+        self.assertEqual(len(first['messages']), 6)
+        self.assertEqual(first['total'], 9)          # 8 here + the one from setUp
+        self.assertEqual(len(second['messages']), 3)
+        self.assertFalse({m['id'] for m in first['messages']} & {m['id'] for m in second['messages']})
+
     def test_private_and_friends_mbti_never_leak_even_to_author(self):
         for visibility in ('friends', 'private'):
             mbti_db.wipe('author')

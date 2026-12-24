@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
@@ -1392,7 +1393,7 @@ export default function TravelPlanner() {
   return (
     <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '960px' }}>
       <Toast toast={toast} />
-      <PageHead title={t('nav.travel')} icon="fas fa-route" />
+      <PageHead title={t('nav.travel')} icon={pageIcon('/travel')} />
       {view === 'home' && <PlanHome onOpenPlan={openPlan} openingId={openingId} showToast={showToast} />}
       {view === 'plan' && plan && (
         <PlanView plan={plan} onBack={() => { setView('home'); setPlan(null) }} showToast={showToast} />
