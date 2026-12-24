@@ -209,16 +209,20 @@
   overflow: hidden;
   padding: 0;
 }
-/* 16:9 like the lobby card and the upload crop, so the chosen crop is what shows. */
+/* 16:9 like the lobby card and the upload crop, so the chosen crop is what
+   shows. A frame around the photo (FramedPhoto): a cover of another shape is
+   shown whole over its blurred copy. */
 .gr-room__cover {
+  position: relative;
+  overflow: hidden;
   width: 240px;
   height: auto;
   aspect-ratio: 16 / 9;
   align-self: flex-start;
-  object-fit: cover;
   flex-shrink: 0;
   background: linear-gradient(135deg, #e3eafc 0%, #d9e4f3 100%);
 }
+.gr-room__cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .gr-room__cover--ph {
   display: flex; align-items: center; justify-content: center;
   color: var(--accent-text); font-size: 2.6rem;

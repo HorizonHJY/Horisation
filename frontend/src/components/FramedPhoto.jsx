@@ -1,27 +1,35 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { photoFit } from '../lib/photoFit'
+import { photoFit, FRAME_ASPECT, MAX_CROPPED } from '../lib/photoFit'
 
 /**
- * A listing photo inside a fixed 4:5 frame (`.market-card__img`,
- * `.market-rail__thumb`). The frame owns size and clipping; this decides how
- * the photo sits in it once the browser knows its real size: near the frame's
- * shape it fills (cover); a landscape shot or a very long screenshot is shown
+ * A photo inside a fixed-shape frame. The frame (the parent element) owns
+ * size and clipping and must be positioned with `overflow: hidden`; this
+ * decides how the photo sits in it once the browser knows its real size: near
+ * the frame's shape it fills (cover); too far from it, the photo is shown
  * whole over a blurred copy of itself, so nothing is cut and no blank bars
  * show. Read at load time, so photos uploaded before this existed get it too.
  *
+ *   frame       the frame's width / height. Default 4:5, the listing card
+ *               (`.market-card__img`, `.market-rail__thumb`).
+ *   maxCropped  the share of the photo that filling may hide before it is
+ *               shown whole instead. Default a third.
+ *
+ * Group and place covers pass COVER_ASPECT / COVER_MAX_CROPPED (16:9, a tenth).
  * Every other <img> prop passes through to the photo itself.
  */
-export default function FramedPhoto({ src, alt = '', className = '', onLoad, ...img }) {
+export default function FramedPhoto({
+  src, alt = '', className = '', onLoad, frame = FRAME_ASPECT, maxCropped = MAX_CROPPED, ...img
+}) {
   const [fit, setFit] = useState('cover')
   const ref = useRef(null)
   const measure = (node) => {
-    if (node?.naturalWidth) setFit(photoFit(node.naturalWidth, node.naturalHeight))
+    if (node?.naturalWidth) setFit(photoFit(node.naturalWidth, node.naturalHeight, frame, maxCropped))
   }
   // A cached photo can be complete before React attaches onLoad.
   useEffect(() => {
     setFit('cover')
     if (ref.current?.complete) measure(ref.current)
-  }, [src])
+  }, [src, frame, maxCropped])
 
   return (
     <>
