@@ -7,6 +7,7 @@ import { isNativeApp } from '../lib/platform'
 import { NAV_SECTIONS, SETTINGS_ITEM } from '../nav'
 import { readRecent, recordVisit, labelFor } from '../recent'
 import { useI18n } from '../i18n'
+import HolidayDecor from '../holiday/HolidayDecor'
 
 export function ArchMark({ className, style }) {
   return (
@@ -331,6 +332,7 @@ const Sidebar = forwardRef(function Sidebar(
           </>
         )}
       </div>
+      <HolidayDecor slot="sidebar" />
     </div>
   )
 })

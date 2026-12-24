@@ -523,25 +523,40 @@ focus back to the plot). Geometry is pure and unit-tested in
   puts a bubble on each plot robbed since the last visit. The watermark is
   `localStorage['farm.stolenSeen.v1:<username>']`; a first visit anchors it
   silently.
-- Scene (2026-12-24, local / unreleased): `FarmScene.jsx` draws the backdrop as
-  one SVG in the crop style: sky gradient, sun or moon, clouds, two ranges of
-  hills, trees, a barn with a silo, a wooden fence and grass. `SCENE_PALETTES`
-  holds one palette per sky phase; the dark theme dims the backdrop with one
-  CSS filter instead of a second set. The lawn under the field is a patterned
-  SVG (`Lawn`), and on a desktop a scarecrow with hay bales and a well stand
-  either side of the field (`Props`). Plots are oblique tiles: each cell is
-  3:2, `Soil` draws a ridged top face plus the front face of the block, which
-  hangs below the cell so the row in front covers it, and the crop stands
-  upright on the tile and may rise over the row behind. Tiles touch, so the
-  plots read as one raised field: 3 columns on a phone, 4 on a desktop. A ripe
-  crop has glints over it instead of a glow under it, and the next plot to
-  buy is grass with a wooden padlock sign. Weather is not wired in: the scene
-  takes its look from one `phase` value, so a later St. Louis weather or
-  season input only has to pick a palette and add a layer. The page header has no tagline, the
-  "My Farm" heading is for screen readers only and the fertilizer line sits
-  under the scene, which puts the field higher on a phone. Clouds drift,
-  the windmill and sun rays turn, birds cross by day, stars twinkle and a
-  shooting star passes at night, all only when motion is allowed. Plan:
+- Scene (2026-12-24, local / unreleased): `FarmScene.jsx` draws three SVG
+  layers. `Backdrop`: sky, sun or moon, clouds, hills, trees, barn and silo,
+  windmill, arch, fence. `Lawn`: patches of light, a fixed scatter of grass and
+  flowers, the track from the barn, a pond, an apple tree, hens, sheep, and
+  fireflies at night. `Props`: scarecrow with hay on the left, a well on the
+  right, on phones too. The light always comes from the upper left; every
+  shape has a lit side, a shaded side and a shadow to the right.
+  `SCENE_PALETTES` holds one palette per sky phase; the dark theme dims the
+  whole scenery with one CSS filter. Backdrop and lawn share one scale (200
+  units = `--farm-band`) and are drawn from -800 to 2000, so a wide, short
+  window shows more landscape instead of a cropped sky.
+- Field: an isometric grid. `PlotGrid` gives each tile its column and row for
+  the 3-wide (phone) and 4-wide (from 1024px) layouts; CSS places it with
+  `left`/`top` percentages. `--tilt` is tile height over width: .78 on a phone
+  (easier to tap), .5 on a desktop; `--crop` is crop width over tile width (.8
+  and .92). `Soil` draws the bed as a flat square laid
+  down by one matrix, plus the two side faces; `Lip` puts earth in front of
+  the stem. What you see is what you tap: a tall crop opens its own plot, also
+  where it stands in front of another tile. The next plot to buy is grass with
+  a padlock sign.
+- Height: `useSceneRoom` in `FarmScene.jsx` measures every pixel of the page
+  that is not the scene (banner, header, tabs, guide, note, a bar below it) into
+  `--scene-rest`; from 1024px the scene is `100dvh - --scene-rest`, 300–640px
+  (`100vh` where dvh is missing), and the field takes what the sky leaves. So a
+  control added below the scene needs no number changed. A window under 800px
+  high with both the guide and a banner still scrolls a little. The tighter
+  desktop spacing applies to My Farm only (`.farm-page--my`).
+- Frame edges: the same hook gives `Lawn` its `edge`; an animal, bush or tree
+  the frame would cut is left out, and the apple tree moves in.
+- Focus, hover and guide ring: `Ring` in `LandPlot.jsx`, light outside and dark
+  inside, a drawing of its own so the night filter on the soil does not dim it.
+- Weather is not wired in: the scene takes its look from one `phase` value.
+  The page header has no tagline, the "My Farm" heading is for screen readers
+  only and the fertilizer line sits under the scene. Plan:
   [plans/2026-12-24-farm-scene-art.md](plans/2026-12-24-farm-scene-art.md);
   evidence: [verification](fix-shots/20261224-farm-scene-art/verification.md).
 - Sky: Chicago 06:00–16:59 day, 17:00–18:59 dusk, otherwise night
@@ -550,10 +565,14 @@ focus back to the plot). Geometry is pure and unit-tested in
   sell) with Web Audio oscillators, each under 0.3s. No audio files. The audio
   context is created only inside a click. The header has a mute button, on by
   default, stored in `localStorage['farm.sound.v1']`.
-- Motion: sprout sway, growing sway, ripe bob and glow, staggered per plot; a
-  pop when a crop crosses a stage while the page is open; the menu fans out in
-  150ms. Transform and opacity only. Animations pause while the tab is hidden
-  and none run under `prefers-reduced-motion: reduce`.
+- Motion: CSS only, no SMIL. Clouds, windmill, sun rays, birds; stars, a
+  shooting star and fireflies at night; sprout and growing sway, ripe bob and
+  glints; a pop when a crop crosses a stage while the page is open; the menu
+  fans out in 150ms. Animations pause while the tab is hidden or the scene is out of view. Every animation
+  sits under `prefers-reduced-motion: no-preference`, and one rule under
+  `reduce` stops animations and transitions in the page, the harvest flight and
+  the plot menu, also when the setting changes while the page is open.
+  `FARM_ONLY=still node tests/farm-ui-check.mjs` proves it.
 
 `PlantSheet.jsx` is deleted (copy in `_archive/frontend-components/`). The
 PR5 paragraph below about tapping a plot describes the previous behaviour.

@@ -2,8 +2,11 @@ import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// package.json's version, shown on Settings → System Settings.
-const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+// The site version is the repo-root release.json, the same file the deploy
+// records in app_releases (System → Version). frontend/package.json's own
+// "version" is not the site version and is never shown. Stamped into the
+// bundle as the fallback for Settings and for crash reports.
+const { version } = JSON.parse(readFileSync(new URL('../release.json', import.meta.url), 'utf8'))
 
 export default defineConfig({
   plugins: [react()],

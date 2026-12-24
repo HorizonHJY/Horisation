@@ -10,11 +10,12 @@ import Cat from '../components/CatArt'
 import PushToggle from '../components/PushToggle'
 import ZodiacPill from '../components/ZodiacPill'
 import { mbtiBadgeClass } from '../lib/mbti'
+import { shownVersion } from '../lib/release'
 import { currentAsset, latestAsset, buildIdOf, refreshApp } from '../components/UpdatePrompt'
 import './Profile.css'
 
-// Injected by vite.config.js from package.json.
-const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'
+// Injected by vite.config.js from the repo-root release.json.
+const BUILD_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'
 
 const TABS = [
   { key: 'Account', labelKey: 'profile.tabs.account' },
@@ -117,14 +118,26 @@ function PetCard({ pet }) {
   )
 }
 
-/** Version + "Check for updates". Compares the entry script this page runs
- *  with the one in a fresh index.html — the same test UpdatePrompt makes on
- *  its own timer — but on demand, with the answer shown in place. */
+/** Version + "Check for updates". The number is the newest row of the
+ *  version history (`/api/version`, what System → Version shows); the build's
+ *  own number stands in while that loads or if it fails. The check compares
+ *  the entry script this page runs with the one in a fresh index.html — the
+ *  same test UpdatePrompt makes on its own timer — but on demand, with the
+ *  answer shown in place. */
 function AppVersionCard() {
   const { t } = useI18n()
   const [state, setState] = useState('idle')   // idle | checking | latest | available | unknown
   const [busy, setBusy] = useState(false)
+  const [version, setVersion] = useState(BUILD_VERSION)
   const build = buildIdOf(currentAsset())
+
+  useEffect(() => {
+    let cancelled = false
+    api.get('/api/version')
+      .then(res => { if (!cancelled) setVersion(shownVersion(res, BUILD_VERSION)) })
+      .catch(() => {})   // api.get does not throw; if it ever does, the build's number stays
+    return () => { cancelled = true }
+  }, [])
 
   const check = async () => {
     setState('checking')
@@ -141,7 +154,7 @@ function AppVersionCard() {
       <h6 id='version-title' className='fw-semibold mb-3'>{t('profile.version.title')}</h6>
       <div className='version-row'>
         <div>
-          <div className='fw-medium'>Arch Bay {APP_VERSION}</div>
+          <div className='fw-medium' data-testid='app-version'>Arch Bay {version}</div>
           <div className='small text-muted'>{build ? t('profile.version.build', { build }) : t('profile.version.devBuild')}</div>
         </div>
         {state === 'available' ? (
