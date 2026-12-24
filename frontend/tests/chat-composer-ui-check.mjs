@@ -106,7 +106,7 @@ for (const theme of ['light', 'dark']) {
       // walk up to the first opaque background behind a node
       const behind = (n) => { let e = n; while (e) { const c = parse(bg(e)); if (c) return c; e = e.parentElement } return parse(bg(document.body)) || [255, 255, 255] }
       const msgs = q('.fr-msgs'), pane = q('.fr-pane'), compose = q('.fr-compose'), wrap = q('.fr-plus-wrap'), menu = q('.fr-plus-menu')
-      const plus = q('.fr-compose__plus'), head = q('.fr-head'), shell = q('.fr-shell'), pc = q('.page-content'), fp = q('.fr-page'), topbar = q('.topbar')
+      const plus = q('.fr-compose__plus'), head = q('.fr-page .page-head'), shell = q('.fr-shell'), pc = q('.page-content'), fp = q('.fr-page'), topbar = q('.topbar')
       const partner = q('.fr-msg:not(.is-me):not(.fr-msg--card)'), mine = q('.fr-msg.is-me:not(.fr-msg--card)'), day = q('.fr-day'), card = q('.fr-msg--card')
       const txt = (n) => n ? parse(getComputedStyle(n).color) : null
       const msgsBg = parse(bg(msgs)), pageBg = parse(bg(document.body)) || behind(document.body), paneBg = parse(bg(pane)) || behind(pane)
@@ -165,7 +165,7 @@ for (const theme of ['light', 'dark']) {
     } else {
       check(s.headDisplay === 'flex', `desktop title missing (${s.headDisplay})`)
       check(s.shellDisplay === 'grid', `desktop shell not two-pane (${s.shellDisplay})`)
-      check(s.fpPad === '16px 20px 24px', `desktop page padding changed (${s.fpPad})`)
+      check(s.fpPad === '24px 0px', `desktop page padding changed (${s.fpPad})`)
       check(s.pane.left > s.shell.left + 300, `chat pane not beside the rail (${s.pane.left} vs ${s.shell.left})`)
     }
 

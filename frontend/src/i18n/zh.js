@@ -953,6 +953,10 @@ const zh = {
     "pageN": "第 {n} 页"
   },
   "tasks": {
+    "kind": {
+      "request": "找人帮我",
+      "offer": "我能帮忙"
+    },
     "tabs": {
       "browse": "浏览任务",
       "mine": "我的任务",
@@ -972,12 +976,15 @@ const zh = {
       "open": "待接单",
       "in_progress": "进行中",
       "completed": "已完成",
-      "cancelled": "已取消"
+      "cancelled": "已取消",
+      "available": "开放中",
+      "closed": "已关闭"
     },
     "searchPlaceholder": "搜索任务…",
     "searchLabel": "搜索任务",
     "clearSearch": "清除搜索",
     "filter": {
+      "kind": "类型",
       "category": "分类",
       "all": "全部"
     },
@@ -987,15 +994,26 @@ const zh = {
       "complete": "完成",
       "closed": "已结束",
       "editAria": "编辑任务：{title}",
-      "deleteAria": "删除任务：{title}"
+      "deleteAria": "删除任务：{title}",
+      "until": "有效至 {date}",
+      "freeNegotiable": "免费／可议",
+      "message": "发消息",
+      "messageAria": "发消息给 {name}",
+      "closeOffer": "关闭",
+      "reopenOffer": "重新开放",
+      "offerOpener": "你好！我在任务板看到你能帮忙「{title}」，想请你帮个忙。",
+      "requestOpener": "你好！我在任务板看到你在找人帮忙「{title}」，我可以帮你。"
     },
     "edit": {
-      "title": "编辑任务"
+      "title": "编辑任务",
+      "offerTitle": "编辑「我能帮忙」"
     },
     "create": {
       "title": "发布悬赏",
       "posting": "发布中…",
-      "submit": "发布悬赏"
+      "submit": "发布悬赏",
+      "offerTitle": "发布「我能帮忙」",
+      "offerSubmit": "发布「我能帮忙」"
     },
     "form": {
       "title": "标题",
@@ -1011,7 +1029,17 @@ const zh = {
       "errTitle": "请填写标题。",
       "errDescription": "请填写描述。",
       "errBounty": "请输入有效的悬赏金额。",
-      "confirmFree": "悬赏金额为 $0？确定要发布免费任务吗？"
+      "confirmFree": "悬赏金额为 $0？确定要发布免费任务吗？",
+      "kindPick": "你想发布什么？",
+      "requestHint": "你有事需要别人做，并付一笔悬赏。",
+      "offerHint": "你提供一项服务。它会一直挂着，直到你关闭；需要的人会直接给你发消息。",
+      "offerCategoryPick": "服务分类",
+      "offerTitlePlaceholder": "例如：接机、帮忙搬家",
+      "offerDescPlaceholder": "例如：每周日代逛 Costco 或沃尔玛。写清时间、范围、包含什么…",
+      "fee": "收费 ($)",
+      "feePlaceholder": "0 = 免费／可议",
+      "availableUntil": "有效至",
+      "errFee": "请输入有效的收费金额，或留空。"
     },
     "confirm": {
       "complete": "确认此任务已完成？（悬赏将被视为已支付）",
@@ -1023,7 +1051,10 @@ const zh = {
       "updated": "任务已更新。",
       "statusUpdated": "状态已更新。",
       "completed": "任务已完成！✅",
-      "deleted": "任务已删除。"
+      "deleted": "任务已删除。",
+      "offerPosted": "「我能帮忙」发布成功！🎉",
+      "offerClosed": "已关闭，可在「我的任务」里重新开放。",
+      "offerReopened": "已重新开放。"
     },
     "empty": {
       "noMatches": "没有找到匹配的任务。",
@@ -1551,7 +1582,7 @@ const zh = {
       "selectListings": "选择商品",
       "shareMyPage": "分享我的主页",
       "export": "导出",
-      "exportImage": "导出为图片",
+      "exportImage": "导出为 PDF 或图片",
       "exportBoards": "导出陈列图",
       "boardsRangeTitle": "导出陈列图",
       "boardsListedRange": "上架日期（芝加哥时间）",
@@ -1602,6 +1633,9 @@ const zh = {
       "pause": "下架所选",
       "relist": "上架所选",
       "delete": "删除所选",
+      "export": "导出所选",
+      "exportHint": "导出 {n} 件在售商品",
+      "exportOnlyActive": "只有在售商品可以导出",
       "pauseHint": "下架 {n} 件在售商品",
       "onlyActive": "只有在售商品可以下架",
       "relistHint": "重新上架 {n} 件已下架商品",
@@ -1821,7 +1855,6 @@ const zh = {
       "noneActive": "还没有在售商品。",
       "renderedAlt": "用于分享的商品图片",
       "holdToSave": "也可以长按图片保存。",
-      "rendering": "生成中…",
       "create": "生成图片",
       "generating": "正在生成图片…",
       "renderFailed": "无法生成图片，请重试。",
@@ -1833,6 +1866,33 @@ const zh = {
       "imageReadyHintDownload": "点击绿色按钮即可下载图片。",
       "saveShareImage": "保存 / 分享图片",
       "downloadImage": "下载图片",
+      "formatLabel": "导出格式",
+      "formatPdf": "PDF 文档",
+      "formatPdfHint": "信息完整：全部照片、完整描述和每件商品的链接",
+      "formatImage": "图片",
+      "formatImageHint": "一张长图：每件一张照片、两行描述",
+      "willIncludePdf": "PDF 将包含 {n} 件在售商品。",
+      "selectedInclude": "图片只包含选中的 {n} 件在售商品。",
+      "selectedIncludePdf": "PDF 只包含选中的 {n} 件在售商品。",
+      "selectedSkipped": "另外选中的 {n} 件不是在售状态，不会导出。",
+      "noneActiveSelected": "选中的商品里没有在售的。",
+      "createPdf": "生成 PDF",
+      "generatingPdf": "正在生成 PDF…",
+      "pdfFailed": "无法生成 PDF，请重试。",
+      "pdfSaveFailed": "无法保存或分享文件，请改用“打开 PDF”。",
+      "pdfReady": "PDF 已生成",
+      "pdfReadyHintShare": "点击绿色按钮分享或保存文件。",
+      "pdfReadyHintOpen": "点击绿色按钮打开文件，再从浏览器保存或分享。",
+      "pdfReadyHintDownload": "点击绿色按钮下载，也可以在新标签页打开。",
+      "metaFile": "文件",
+      "metaCount": "商品",
+      "metaPages": "页数",
+      "metaSize": "大小",
+      "sizeMb": "{n} MB",
+      "sizeKb": "{n} KB",
+      "sharePdf": "分享 PDF",
+      "openPdf": "打开 PDF",
+      "downloadPdf": "下载 PDF",
       "pickup": "可自提",
       "deliveryFree": "可免费配送",
       "deliveryFee": "配送费 {fee}",
@@ -2245,6 +2305,11 @@ const zh = {
     }
   },
   "errors": {
+    "TASK_NOT_FOUND": "找不到这条任务，或它的状态已经变了。",
+    "AMOUNT_INVALID": "请输入 0 到 {max} 之间的金额。",
+    "DESCRIPTION_TOO_LONG": "描述最多 {max} 个字符。",
+    "LOCATION_TOO_LONG": "地点最多 {max} 个字符。",
+    "BAD_KIND": "请选择「找人帮我」或「我能帮忙」。",
     "ANNOUNCEMENT_NOT_FOUND": "公告不存在。",
     "BODY_REQUIRED": "请至少填写一种语言的正文。",
     "BODY_TOO_LONG": "正文不能超过 1000 字。",
@@ -2405,7 +2470,9 @@ const zh = {
     "ALREADY_RIPE": "作物已经成熟了。",
     "PLOT_CHANGED": "这块地已经变了，农场已刷新。",
     "ITEM_ALREADY_USED": "这一茬已经施过肥了。",
-    "NO_ITEM": "没有化肥了，请前往商店购买。"
+    "NO_ITEM": "没有化肥了，请前往商店购买。",
+    "NOTHING_RIPE": "还没有成熟的作物。",
+    "BAD_RANGE": "请选择近 1 周或近 1 月。"
   },
   "polls": {
     "anonymous": "匿名投票",
@@ -3084,7 +3151,6 @@ const zh = {
   "games": {
     "you": "（你）",
     "truthOrDare": {
-      "kicker": "TRUTH OR DARE",
       "title": "真心话 · 大冒险",
       "level": {
         "ice": "简单",
@@ -3120,7 +3186,6 @@ const zh = {
       "usedCount": "本局已用 {n} 条"
     },
     "undercover": {
-      "kicker": "WHO IS THE UNDERCOVER",
       "title": "谁是卧底",
       "createFailed": "创建失败",
       "needCode": "请输入房间码",
@@ -3194,7 +3259,6 @@ const zh = {
     }
   },
   "farm": {
-    "subtitle": "留一小块地，慢慢生长",
     "tabs": {
       "my": "我的农场",
       "friends": "好友",
@@ -3267,7 +3331,6 @@ const zh = {
     "nextPlot": "解锁地块 {n}",
     "maxPlots": "已解锁全部地块",
     "durianInfo": "生长 48 小时后，每 24 小时结果，共 7 茬。每茬请在 48 小时内采收。L6 首棵树苗仅免费一次。",
-    "levelUnlock": "等级 {level} 解锁",
     "cost": "{n} 金币",
     "unlocked": "已解锁",
     "unlock": "解锁",
@@ -3348,7 +3411,76 @@ const zh = {
     "stolenBubble": "{name}拿走了 {n} 个",
     "stolenBubbleMany": "{name}等 {count} 人拿走了 {n} 个",
     "sound": { "on": "音效已开，点击静音", "off": "已静音，点击打开音效" },
-    "fertilizerOwned": "化肥 {n} 份 · 每株作物或每茬果实限用一次"
+    "fertilizerOwned": "化肥 {n} 份 · 每株作物或每茬果实限用一次",
+    "harvestAll": {
+      "button": "一键采收 ({n})",
+      "done": "采收了 {count} 块地：{crops}",
+      "item": "{crop} × {n}",
+      "noRoom": "放不下：仓库还剩 {n} 格。",
+      "skipped": "还有 {count} 块成熟的地没收。{reason}"
+    },
+    "unlockHow": {
+      "you": "{coins} 金币 · 等级 {level} {name} · {xp} 经验",
+      "next": "再得 {n} 经验升到等级 {level} {name}",
+      "topLevel": "你已经是最高等级。",
+      "explain": "金币靠卖作物获得。等级就是你在 Arch Bay 的等级，和个人主页上的一样。大多数作物用金币解锁；水果到了等级自动解锁，不花金币。",
+      "coins": "支付 {n} 金币解锁",
+      "coinsShort": "你有 {coins} 金币，还差 {n}。",
+      "coinsEnough": "你有 {coins} 金币，够了。",
+      "level": "升到等级 {level}（{name}）解锁",
+      "levelNow": "你现在是等级 {level} {name}，{xp} 经验，还差 {n} 经验。到了会自动解锁，不花金币。",
+      "locked": "等级 {level} 解锁",
+      "plotLimit": "已达种植上限"
+    },
+    "xpGuide": {
+      "open": "怎么得经验",
+      "title": "怎么得经验",
+      "intro": "在 Arch Bay 的各种活动都能得经验，等级全站通用，农场也用它。每日上限在芝加哥时间零点重置。",
+      "sources": "经验来源",
+      "action": "做什么",
+      "xp": "经验",
+      "limit": "上限",
+      "perDay": "每天 {count} 次",
+      "perStreak": "每 7 天一次",
+      "noLimit": "没有每日上限",
+      "stars": "{stars} 星 +{xp}",
+      "levels": "等级和解锁",
+      "level": "等级",
+      "need": "所需经验",
+      "unlocks": "农场解锁",
+      "here": "你在这里",
+      "kind": {
+        "daily_sign": "抽今日一签",
+        "listing": "在集市发布商品",
+        "deal": "完成一笔交易，买卖双方都有",
+        "review": "交易后评价对方",
+        "review_recv": "收到好评",
+        "wall": "在主页留言墙留言",
+        "streak7": "连续 7 天抽今日一签",
+        "pet_care": "喂猫、陪猫玩或梳毛",
+        "pet_touch": "摸摸别人的猫",
+        "farm_daily": "农场当天第一次收获或偷菜",
+        "tod_rate": "给真心话大冒险题目打分"
+      }
+    },
+    "history": {
+      "hint": "点作物看价格走势",
+      "title": "{crop}价格走势",
+      "chart": "{crop}每日价格",
+      "range": "时间范围",
+      "week": "近 1 周",
+      "month": "近 1 月",
+      "low": "最低",
+      "high": "最高",
+      "change": "{days} 天涨跌",
+      "point": "{day}：{n} 金币",
+      "loading": "正在加载价格…",
+      "since": "价格从 {day} 开始记录。",
+      "empty": "还没有价格。",
+      "table": "用表格查看",
+      "day": "日期",
+      "price": "单价（金币）"
+    }
   }
 }
 export default zh

@@ -83,6 +83,18 @@ def prices():
     return jsonify(ok=True, **farm_db.get_price_board())
 
 
+@farm_bp.route('/prices/history', methods=['GET'])
+@login_required
+@_horizon_only
+def price_history():
+    # Exact strings only: no sign, padding or list of days gets as far as a date.
+    days = {str(n): n for n in cfg.PRICE_HISTORY_DAYS}.get(request.args.get('days', '7'))
+    try:
+        return jsonify(ok=True, **farm_db.get_price_history(request.args.get('crop'), days))
+    except farm_db.FarmError as exc:
+        return _err(exc.code, str(exc), exc.status, **exc.params)
+
+
 @farm_bp.route('/warehouse', methods=['GET'])
 @login_required
 @_horizon_only
@@ -166,6 +178,16 @@ def uproot(owner, data):
 @_farm_write
 def harvest(owner, data):
     result = farm_db.harvest(owner, data.get('slot'))
+    return jsonify(ok=True, **result, **_daily_xp(owner, result['today']))
+
+
+@farm_bp.route('/harvest_all', methods=['POST'])
+@login_required
+@_horizon_only
+@_farm_write
+def harvest_all(owner, data):
+    # The body is ignored: the server decides which plots are ripe.
+    result = farm_db.harvest_all(owner)
     return jsonify(ok=True, **result, **_daily_xp(owner, result['today']))
 
 

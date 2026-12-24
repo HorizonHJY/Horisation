@@ -653,16 +653,12 @@ export default function BillSplit() {
   // ── Bill list view ──────────────────────────────────────────────────────────
   if (!selectedId || !bill) {
     return (
-      <div className="page-content" style={{ maxWidth: 640 }}>
+      <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '640px' }}>
         <Toast {...(toast || { msg: null, type: 'success' })} />
 
-        <div className="d-flex align-items-center justify-content-between mb-4">
-          <div>
-            <h2 className="fw-bold mb-0" style={{ fontSize: '1.6rem' }}>
-              <i className="fas fa-receipt me-2" style={{ color: '#3b82f6' }} />{t('nav.billSplit')}
-            </h2>
-          </div>
-          <div className="d-flex gap-2">
+        <div className="page-head">
+          <h1 className="page-title"><i className="fas fa-receipt page-head__icon" aria-hidden="true" /><span>{t('nav.billSplit')}</span></h1>
+          <div className="page-head__actions">
             <button className="btn btn-outline-secondary btn-sm" onClick={() => setJoining(j => !j)}>
               <i className="fas fa-link me-1" />{t('bill.list.enterCode')}
             </button>
@@ -756,7 +752,7 @@ export default function BillSplit() {
   ]
 
   return (
-    <div className="page-content" style={{ maxWidth: 640 }}>
+    <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '640px' }}>
       <Toast {...(toast || { msg: null, type: 'success' })} />
 
       {/* Header */}

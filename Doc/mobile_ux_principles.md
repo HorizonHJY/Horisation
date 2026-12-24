@@ -103,6 +103,7 @@ never reachable only through a guess.
 
 ## Checklist for New Pages
 
+- [ ] The page sits in `PageShell` (`components/PageShell.jsx`) and opens with `PageHead`: no `container`, no page-level `max-width`; narrow content uses `page-shell--narrow`. `tests/page-shell-check.mjs` lists the page and passes with `STRICT=1`.
 - [ ] Does the page work in a mobile viewport (375×812)?
 - [ ] Can the user scroll to see all content?
 - [ ] Are buttons/links tappable (not hidden behind safe areas)?

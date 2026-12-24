@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
+import { PageHead } from '../components/PageShell'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import AddFriendButton from '../components/AddFriendButton'
@@ -1928,7 +1929,7 @@ export default function Friends() {
 
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
-    <div className={`fr-page${activeChat ? ' is-chat' : ''}`}>
+    <div className={`fr-page page-shell${activeChat ? ' is-chat' : ''}`}>
       {toast && (
         <div className={`alert alert-${toast.type} app-toast`} role="alert" aria-live="assertive">{toast.msg}</div>
       )}
@@ -2087,10 +2088,7 @@ export default function Friends() {
         />
       )}
 
-      <div className="fr-head">
-        <i className="fas fa-user-friends" aria-hidden="true" />
-        <h1 className="fr-title">{t('nav.friends')}</h1>
-      </div>
+      <PageHead title={t('nav.friends')} icon="fas fa-user-friends" />
 
       <div className={`fr-shell${activeChat ? ' is-chat' : ''}`}>
         {/* ── Left rail ─────────────────────────────────────────────────────── */}

@@ -1,0 +1,167 @@
+/* Spring Festival decorations. Loaded only while the holiday is on (see
+   ../HolidayDecor.jsx). `data-holiday` on <html> is set by the same file. */
+
+/* ── Red on the three decorated surfaces, through the existing tokens ──────
+   Only the top bar, the sidebar and the sign-in page read these values; the
+   content area keeps the site's green. Contrast: #a3211a on white 7.9:1,
+   #fff on #b3261e 6.6:1, #f4aaa0 on the dark surface 7.6:1. */
+html[data-holiday="springFestival"] .topbar,
+html[data-holiday="springFestival"] .sidebar,
+html[data-holiday="springFestival"] .login-page-overlay,
+html[data-holiday="springFestival"] .login-form-wrap {
+  --brand-arch:         #b3261e;
+  --accent:             #b3261e;
+  --accent-hover:       #8f1d17;
+  --accent-soft:        rgba(179, 38, 30, 0.10);
+  --accent-text:        #a3211a;
+  --accent-solid:       #b3261e;
+  --accent-solid-hover: #8f1d17;
+  --sidebar-active:     rgba(179, 38, 30, 0.10);
+}
+html[data-holiday="springFestival"][data-theme="dark"] .topbar,
+html[data-holiday="springFestival"][data-theme="dark"] .sidebar {
+  --brand-arch:     #e2574a;
+  --accent:         #e2574a;
+  --accent-hover:   #f4aaa0;   /* link hover in the bar: the light value is 1.6:1 here */
+  --accent-text:    #f4aaa0;
+  --sidebar-active: rgba(226, 87, 74, 0.20);
+}
+html[data-holiday="springFestival"] .topbar {
+  background-image: linear-gradient(180deg, rgba(179, 38, 30, .09), rgba(179, 38, 30, 0) 85%);
+  border-bottom-color: rgba(179, 38, 30, .32);
+}
+html[data-holiday="springFestival"] .sidebar {
+  background-image: linear-gradient(180deg, rgba(179, 38, 30, .08), rgba(179, 38, 30, 0) 34%);
+}
+html[data-holiday="springFestival"][data-theme="dark"] .topbar {
+  background-image: linear-gradient(180deg, rgba(226, 87, 74, .16), rgba(226, 87, 74, 0) 85%);
+  border-bottom-color: rgba(226, 87, 74, .4);
+}
+html[data-holiday="springFestival"][data-theme="dark"] .sidebar {
+  background-image: linear-gradient(180deg, rgba(226, 87, 74, .14), rgba(226, 87, 74, 0) 34%);
+}
+
+/* ── Top bar: the free space, clipped ─────────────────────────────────────*/
+.sf-track {
+  flex: 1 1 0;
+  min-width: 0;
+  align-self: stretch;
+  position: relative;
+  overflow: hidden;
+  margin: 0 6px;
+}
+@media (max-width: 767.98px) { .sf-track { margin: 0 2px; } }
+.sf-defs { position: absolute; }
+
+.sf-post { position: absolute; bottom: 0; display: block; }
+
+.sf-lion {
+  position: absolute; left: 0; bottom: 0;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+.sf-lion__flip, .sf-lion__arc { width: 100%; height: 100%; }
+.sf-lion__art { display: block; width: 100%; height: 100%; overflow: visible; }
+.sf-head, .sf-jaw, .sf-leg, .sf-tail, .sf-chaser { transform-box: fill-box; }
+.sf-head { transform-origin: 20% 80%; }
+.sf-jaw { transform-origin: 0 0; }
+.sf-leg { transform-origin: 50% 0; }
+.sf-tail { transform-origin: 100% 100%; }
+.sf-chaser__spark { opacity: 0; transform-box: fill-box; transform-origin: center; }
+
+/* In the air: legs tucked, jaw open, the firecrackers swing and spit. */
+.sf-track[data-phase="hop"] .sf-leg { transform: scaleY(.72); transition: transform .14s ease-out; }
+.sf-track[data-phase="land"] .sf-leg { transform: scaleY(1); transition: transform .12s ease-in; }
+.sf-track[data-phase="hop"] .sf-jaw { transform: rotate(9deg); transition: transform .14s; }
+.sf-track[data-phase="land"] .sf-jaw { transform: none; transition: transform .12s; }
+.sf-track[data-phase="hop"] .sf-tail,
+.sf-track[data-phase="land"] .sf-tail { animation: sf-wag .3s ease-in-out infinite; }
+.sf-track[data-phase="hop"] .sf-chaser,
+.sf-track[data-phase="land"] .sf-chaser { animation: sf-chase .3s ease-in-out infinite; }
+.sf-track[data-phase="hop"] .sf-chaser__spark,
+.sf-track[data-phase="land"] .sf-chaser__spark { animation: sf-spark .2s steps(2, end) infinite; }
+/* At the far end: a shake of the head before turning back. */
+.sf-track[data-phase="greet"] .sf-head { animation: sf-greet .52s ease-in-out 4; }
+.sf-track[data-phase="greet"] .sf-tail { animation: sf-wag .3s ease-in-out 6; }
+
+@keyframes sf-wag {
+  0%, 100% { transform: rotate(0deg); }
+  50%      { transform: rotate(-16deg); }
+}
+@keyframes sf-chase {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50%      { transform: translateY(-2.4px) rotate(5deg); }
+}
+@keyframes sf-spark {
+  0%   { opacity: 1; transform: scale(.7) rotate(0deg); }
+  100% { opacity: .2; transform: scale(1.25) rotate(40deg); }
+}
+@keyframes sf-greet {
+  0%, 100% { transform: rotate(0deg); }
+  30%      { transform: rotate(-9deg); }
+  70%      { transform: rotate(7deg); }
+}
+
+/* ── Lanterns: hang from the top edge and sway a little ───────────────────*/
+/* top: 0 — the track already starts below the safe-area inset. */
+.sf-lantern {
+  position: absolute;
+  top: 0;
+  transform-origin: 50% 0;
+  animation: sf-sway 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+.sf-lantern + .sf-lantern { animation-delay: -1.5s; }
+.sf-lantern svg { display: block; width: 100%; height: auto; }
+@keyframes sf-sway {
+  0%, 100% { transform: rotate(-3.5deg); }
+  50%      { transform: rotate(3.5deg); }
+}
+
+/* ── Firecrackers at both ends, going off all the time ────────────────────*/
+.sf-crackers {
+  position: absolute;
+  top: 0;
+}
+.sf-crackers--left  { left: 0; }
+.sf-crackers--right { right: 0; }
+.sf-crackers svg { display: block; width: 100%; height: auto; }
+/* A burst: an eight-point star drawn with two gradients, flashed by opacity
+   and scale only. */
+.sf-pop {
+  position: absolute;
+  width: 92%; padding-bottom: 92%;
+  background: radial-gradient(circle, #fffbe0 0 16%, #ffd257 17% 40%, #f08a1c 41% 100%);
+  -webkit-clip-path: polygon(50% 0, 60% 30%, 86% 14%, 70% 40%, 100% 50%, 70% 60%, 86% 86%, 60% 70%, 50% 100%, 40% 70%, 14% 86%, 30% 60%, 0 50%, 30% 40%, 14% 14%, 40% 30%);
+  clip-path: polygon(50% 0, 60% 30%, 86% 14%, 70% 40%, 100% 50%, 70% 60%, 86% 86%, 60% 70%, 50% 100%, 40% 70%, 14% 86%, 30% 60%, 0 50%, 30% 40%, 14% 14%, 40% 30%);
+  opacity: 0;
+  animation: sf-pop 1.05s ease-out infinite;
+  will-change: transform, opacity;
+}
+.sf-pop--1 { left: 10%;  bottom: -6%; }
+.sf-pop--2 { left: -34%; bottom: 22%; animation-delay: -.35s; }
+.sf-pop--3 { left: 52%;  bottom: 46%; animation-delay: -.7s; }
+@keyframes sf-pop {
+  0%   { opacity: 0;   transform: scale(.2); }
+  12%  { opacity: 1;   transform: scale(1); }
+  34%  { opacity: .55; transform: scale(1.45); }
+  50%, 100% { opacity: 0; transform: scale(1.7); }
+}
+
+/* ── Sign-in page: a fu character on the card's top-right corner ─────────────────────*/
+.sf-fu {
+  position: absolute;
+  right: clamp(.75rem, 4vw, 2rem);
+  bottom: calc(100% - 26px);
+  width: clamp(60px, 8vw, 88px);
+  z-index: 1;
+  transform-origin: 50% 0;
+  animation: sf-sway 4.4s ease-in-out infinite;
+}
+.sf-fu svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* Reduce motion: everything stays where it is; one burst stays lit. */
+@media (prefers-reduced-motion: reduce) {
+  .sf-track *, .sf-fu { animation: none !important; transition: none !important; }
+  .sf-pop--1 { opacity: .85; transform: scale(1); }
+}
