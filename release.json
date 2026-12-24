@@ -1,8 +1,8 @@
 {
-  "version": "1.0.81",
-  "display": "1.0.81",
-  "git_sha": "50c2dfa",
-  "released_at": "2026-12-24T20:05:37Z",
-  "summary_zh": "导出的商品 PDF 换了新版式：封面加每件一页，可以改文件名，可以选择在封面上放地址、电话或微信；修复了导出时部分商品缺主图的问题。",
-  "summary_en": "The listings PDF has a new layout: a cover and one page per item. You can rename the file and choose whether your address, phone or WeChat appears on the cover. Fixed main photos going missing from exports."
+  "version": "1.0.82",
+  "display": "1.0.82",
+  "git_sha": "470d099",
+  "released_at": "2026-12-24T23:15:45Z",
+  "summary_zh": "农场的作物现在从土里长出来，田边多了会走动的鸡、羊和青蛙；普通作物不再限制种植数量，芒果树和榴莲树改种在田边的草地上（5 级、6 级开放）。",
+  "summary_en": "Farm crops now grow out of the soil, with hens, sheep and a frog moving around the field. Field crops no longer have a planting limit, and the mango and durian trees now stand on the lawn beside the field (from level 5 and 6)."
 }
