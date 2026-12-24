@@ -146,6 +146,19 @@ def level_for(xp: int) -> dict:
     }
 
 
+def level_table() -> list:
+    """LEVELS for a client that explains them."""
+    return [{'level': lv, 'name': zh, 'name_en': en, 'xp': xp} for lv, zh, en, xp in LEVELS]
+
+
+def xp_sources() -> list:
+    """Every way to earn XP, read from the rules award() applies. `per_day` is
+    None where there is no daily cap; `by_rating` is stars -> XP."""
+    return [{'kind': kind, 'xp': delta, 'per_day': cap} for kind, (delta, cap) in RULES.items()] + [
+        {'kind': 'review_recv', 'xp': max(_REVIEW_XP.values()), 'per_day': None,
+         'by_rating': {str(stars): xp for stars, xp in _REVIEW_XP.items()}}]
+
+
 def hidden_tag_for(created_at) -> Optional[str]:
     """'土著' for an account older than a year; None otherwise.
     `created_at` is the user's created_at as stored (naive UTC) or its ISO string."""

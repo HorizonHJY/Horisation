@@ -1,0 +1,78 @@
+/* Harvest all, shop unlock lines, XP guide and price history. Theme tokens only. */
+
+/* ── Harvest all: sits under the field, and stays in reach when the field is taller than the screen ── */
+.farm-harvest-all { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 4; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; pointer-events: none; }
+.farm-harvest-all > * { pointer-events: auto; }
+.farm-harvest-all > button, .farm-harvest-all-result { margin-top: 12px; box-shadow: 0 6px 18px var(--border-medium); }
+.farm-harvest-all-result { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 8px 14px; border: 1px solid var(--border-medium); border-radius: 12px; background: var(--bg-surface); color: var(--text-primary); font-size: .9rem; overflow-wrap: anywhere; }
+.farm-harvest-all-result button { flex-shrink: 0; }
+.farm-harvest-all [role="status"]:focus:not(:focus-visible) { outline: none; }
+.farm-ui .farm-harvest-all .farm-sell-all { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 26px; font-variant-numeric: tabular-nums; }
+
+/* Farm.css defines the keyframes `farm-fly` twice (fruit, then birds) and the later one wins, so the
+   fruit would cross the screen sideways. The flight gets a name of its own. */
+@keyframes farm-harvest-fly { 0% { opacity: 0; transform: scale(.6); } 18% { opacity: 1; transform: translate(calc((var(--n) - 1.5) * 14px), -34px) scale(1.1); } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.45); } }
+@media (prefers-reduced-motion: no-preference) { .farm-flight[aria-hidden] span { animation-name: farm-harvest-fly; } }
+
+/* ── Shop ── */
+.farm-shop > .farm-shop-status { justify-content: space-between; margin-bottom: 24px; }
+.farm-shop-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-bottom: 16px; }
+.farm-ui .farm-shop-heading h2 { margin: 0; }
+.farm-unlock { display: grid; gap: 4px; margin-top: auto; padding: 10px 12px; border-radius: 12px; background: var(--bg-subtle); font-size: .85rem; line-height: 1.4; overflow-wrap: anywhere; }
+.farm-ui .farm-unlock + button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 0; }
+.farm-ui .farm-shop-card button[aria-disabled="true"], .farm-ui .farm-shop-card button[aria-disabled="true"]:hover { background: var(--bg-subtle); color: var(--text-secondary); cursor: not-allowed; }
+.farm-shop-card > .farm-badge { margin-top: auto; padding: 8px; }
+
+/* ── XP guide ── */
+.farm-xp-guide table { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.farm-xp-guide caption { caption-side: top; padding: 0 0 6px; color: var(--text-primary); font-weight: 650; }
+.farm-xp-guide th, .farm-xp-guide td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--border-medium); color: var(--text-primary); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.farm-xp-guide thead th { color: var(--text-secondary); font-size: .8rem; }
+.farm-xp-guide tbody th { font-weight: 500; }
+.farm-xp-guide [aria-current] { background: var(--accent-soft); }
+.farm-xp-guide .farm-badge { margin-inline-start: 8px; }
+
+/* ── Price history ── */
+.farm-price-row { cursor: pointer; }
+.farm-ui .farm-price-toggle { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; padding: 0; border: 0; border-radius: 8px; background: none; text-align: start; }
+.farm-ui .farm-price-toggle:hover:not(:disabled) { background: none; }
+.farm-price-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; overflow-wrap: anywhere; }
+.farm-price-row:hover .farm-price-name > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
+.farm-price-toggle::after { content: ""; flex-shrink: 0; width: 8px; height: 8px; margin: 0 5px 4px; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.farm-price-toggle[aria-expanded="true"]::after { margin-bottom: -4px; transform: rotate(225deg); }
+.farm-prices .farm-price-detail > td { padding: 14px 12px 18px; text-align: start; }
+.farm-history { max-width: 760px; margin-inline: auto; font-size: .9rem; }
+.farm-history-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+.farm-history-ranges { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg-subtle); }
+.farm-ui .farm-history-ranges button { min-width: 72px; border-color: transparent; background: transparent; }
+.farm-ui .farm-history-ranges button[aria-pressed="true"], .farm-ui .farm-history-ranges button[aria-pressed="true"]:hover:not(:disabled) { border-color: var(--border-medium); background: var(--bg-surface); }
+/* Room for the whole chart, so the rows below do not jump when it arrives. */
+.farm-history-body { min-height: 330px; }
+.farm-history-stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 14px 0 6px; }
+.farm-history-stats dt { color: var(--text-secondary); font-size: .8rem; font-weight: 500; }
+.farm-history-stats dd { margin: 0; font-size: 1.15rem; font-weight: 650; }
+.farm-ui .farm-history-reading { margin: 10px 0 0; font-weight: 650; }
+.farm-history-chart { touch-action: pan-y; cursor: crosshair; border-radius: 8px; }
+.farm-history-chart:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.farm-history-chart svg { display: block; }
+.farm-history-chart text { fill: var(--text-secondary); font-size: 12px; }
+.farm-history-grid { stroke: var(--border-medium); }
+.farm-history-guide { stroke: var(--text-secondary); stroke-dasharray: 3 3; }
+.farm-history-line { fill: none; stroke: var(--accent-text); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.farm-history-dot { fill: var(--accent-text); }
+.farm-history-dot--picked { stroke: var(--bg-surface); stroke-width: 2; }
+.farm-history-table { margin-top: 10px; }
+.farm-history-table summary { display: list-item; min-height: 44px; padding: 11px 0; color: var(--accent-text); font-weight: 600; cursor: pointer; }
+.farm-prices .farm-history-table table { width: 100%; max-width: 320px; border-collapse: collapse; }
+.farm-prices .farm-history-table thead { position: static; }
+.farm-prices .farm-history-table th, .farm-prices .farm-history-table td { width: auto; padding: 6px 4px; }
+@media (max-width: 575px) {
+  .farm-shop-status > button, .farm-harvest-all > .farm-sell-all { width: 100%; }
+  .farm-shop-heading { gap: 8px; }
+  .farm-prices .farm-price-detail > td { padding: 12px 6px 16px; }
+  /* The longest English crop name has to stay on one line. */
+  .farm-ui .farm-price-toggle { gap: 2px; }
+  .farm-price-toggle::after { margin-inline: 2px; }
+  .farm-history-stats { justify-content: space-between; gap: 8px 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .farm-ui .farm-harvest-all button { transition: none; } }
