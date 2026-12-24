@@ -184,10 +184,22 @@ measurements yourself, and don't take its word for build status.
 ## 6. 收尾上线
 1. 还原所有调试改动（proxy、端口、临时脚本）。
 2. 精确 `git add` 本次相关文件；不提交 `_shots`、`node_modules`、临时文件。
-3. Commit 前跑版本 bump：`node scripts/release.mjs --zh "一句话" --en "one line"`，它把 `release.json` 的两位小版本号 +1、写入当前 HEAD 的 git_sha 和 UTC 时间，并打印要追到 commit message 里的 `Release: 1.0.XX`；docs-only / 不带产品改动的提交在注解末尾加 `[no-release]`，不跑 bump；此时 HEAD（合并提交）必须带 `Reviewed-by: <审查人> — <结论>` 或 `Unreviewed: <作者模型>` 行，否则 `release.mjs` 拒绝 bump。`release.json` 是当前版本的唯一底床，部署脚本在服务重启成功后会把它写进 `app_releases` 表（失败的部署不写）。
+3. Commit 前跑版本 bump：`node scripts/release.mjs --zh "一句话" --en "one line"`，它把 `release.json` 的两位小版本号 +1、写入当前 HEAD 的 git_sha 和 UTC 时间，并打印要追到 commit message 里的 `Release: 1.0.XX`；docs-only / 不带产品改动的提交在注解末尾加 `[no-release]`，不跑 bump；此时 HEAD（合并提交）必须带 `Reviewed-by: <审查人> — <结论>` 或 `Unreviewed: <作者模型>` 行，否则 `release.mjs` 拒绝 bump。`release.json` 是当前版本的唯一底床：构建时写进前端包（设置页的备用值），部署脚本在服务重启成功后把它写进 `app_releases` 表（失败的部署不写），设置页和 System 页显示的都是这张表的最新一条。`frontend/package.json` 的 `version` 只是占位，不是网站版本。没升版本的代码改动会被部署前的检查拦下，见下面「版本号检查」。
 4. commit 信息写「为什么」，不是「改了什么」。
 5. push `main`，触发 GitHub Actions 部署 EC2。
 6. 等 Actions 成功，并核对线上 bundle hash 与本地 `dist` 一致；System 页 Version 区应该跟着到新版本。
+
+### 版本号检查（2026-12-23）
+
+`deploy.yml` 在构建和上传之前跑 `node scripts/check-release-bump.mjs`。
+
+- **规则**：找到 `release.json` 里版本号上次变化的提交，看它之后到 HEAD 的每个非合并提交。只要有一个改了会被部署的文件（`deploy.yml` 的 `paths-ignore` 之外的文件）而提交信息里没有 `[no-release]`，检查失败，部署不开始，线上不变。
+- **失败时怎么办**：在 main 上跑 `node scripts/release.mjs --zh "一句话" --en "one line"`，提交 `release.json`，再 push。这次 push 的 HEAD 就是升版本的提交，检查通过。
+- **放行**：确实没有用户可见改动的提交，在提交信息里写 `[no-release]`。HEAD（通常是合并提交）带 `[no-release]` 时整次 push 放行；之后再有未标记的代码提交，仍然要升版本。
+- **两种顺序都可以**：先合并、再在 main 上升版本（合并那次部署会被拦下，升版本那次才部署）；或者在 PR 分支最后一个提交里升好版本再合并（合并那次直接部署）。后一种要求分支已经包含 main 上所有未发版的提交。
+- **为什么不放在 PR 检查里**：`release.mjs` 要求 HEAD 带评审记录，升版本在评审之后做，PR 上会一直报错。
+- **本地自查**：`node scripts/check-release-bump.mjs`，退出码 0 通过，1 拦下。需要完整 git 历史。
+- **上线后核对三处一致**：设置 → 系统设置的版本号、System 页的当前版本、版本历史第一条。
 
 ## 7. 到生产环境实际看一眼
 Actions 绿了不等于用户能看到。
