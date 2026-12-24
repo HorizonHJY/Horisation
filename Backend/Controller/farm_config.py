@@ -28,8 +28,12 @@ for _slug, _config in CROPS.items():
 MAX_PLOTS = 12
 START_PLOTS = 6
 PLOT_PRICES = {6: 100, 7: 200, 8: 400, 9: 800, 10: 1500, 11: 3000}
-SAME_CROP_LIMIT = 3
-DURIAN_LIMIT = 1
+# Trees do not grow in the field. Each stands in a pit of its own beside it: a
+# pit is a plot row with a slot number past the field's, opens for free at a
+# platform level and takes only the crops listed. Field crops have no planting
+# limit (the 3-per-crop cap was removed 2026-12-24); a tree's limit is its pit.
+TREE_PITS = {12: dict(level=5, crops=('mango',)), 13: dict(level=6, crops=('durian',))}
+TREE_CROPS = frozenset(slug for pit in TREE_PITS.values() for slug in pit['crops'])
 WITHER_HOURS = 48
 PROTECT_MINUTES = 30
 WAREHOUSE_CAP = 200
@@ -66,6 +70,10 @@ def validate_config():
             assert c['unlock'] is None and c['unlock_level'] >= 2
         else:
             assert type(c['unlock']) is int and c['unlock'] >= 0
+    assert all(slot >= MAX_PLOTS and pit['level'] >= 2 and pit['crops'] and set(pit['crops']) <= set(CROPS)
+               for slot, pit in TREE_PITS.items())
+    assert sum(len(pit['crops']) for pit in TREE_PITS.values()) == len(TREE_CROPS)
+    assert all((CROPS[slug]['unlock_level'] or 0) <= pit['level'] for pit in TREE_PITS.values() for slug in pit['crops'])
     assert 0 < PRICE_JITTER[0] <= PRICE_JITTER[1] and HOT_SALE_MULT >= 1
     assert WAREHOUSE_CAP >= max(c['yield'] for c in CROPS.values())
 

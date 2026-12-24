@@ -69,7 +69,7 @@ def test_uproot_rejects_wrong_crop_seq(client, farm, seq):
     assert db.get_me('a')['plots'][0]['crop'] == 'carrot'
 
 
-@pytest.mark.parametrize('slot', [None, -1, 12, True, 1.5, '0', [], {}])
+@pytest.mark.parametrize('slot', [None, -1, 14, True, 1.5, '0', [], {}])
 def test_uproot_slot_validation_and_locked_plot(client, farm, slot):
     response = client.post('/api/farm/uproot', json={'slot': slot, 'crop_seq': 1})
     assert response.status_code == 400 and response.json['code'] == 'BAD_SLOT'
@@ -95,29 +95,29 @@ def test_uproot_racing_replant_never_removes_the_new_crop(farm):
 def test_uproot_durian_keeps_sapling_spent_and_frees_limit(farm):
     set_xp('a', 30000)
     db.get_me('a')
-    db.plant('a', 0, 'durian')
+    db.plant('a', 13, 'durian')
     before = ledger_rows()
     assert db.get_me('a')['free_seeds'] == {'durian': 0}
-    result = db.uproot('a', 0, 1)
-    assert result['plots'][0]['crop'] is None and 'durian' not in result['plots'][0]
+    result = db.uproot('a', 13, 1)
+    assert result['plots'][-1]['crop'] is None and 'durian' not in result['plots'][-1]
     assert result['free_seeds'] == {'durian': 0} and ledger_rows() == before
     with pytest.raises(db.InsufficientCoins):
-        db.plant('a', 0, 'durian')  # the sapling now costs coins; the one-tree limit is free again
+        db.plant('a', 13, 'durian')  # the sapling now costs coins; the pit is free again
 
 
 def test_uproot_durian_between_fruit_cycles(farm):
     clock = farm[1]
     set_xp('a', 30000)
     db.get_me('a')
-    db.plant('a', 0, 'durian')
+    db.plant('a', 13, 'durian')
     clock['now'] += timedelta(hours=48, minutes=1)
     with pytest.raises(db.FarmError) as err:
-        db.uproot('a', 0, 1)
+        db.uproot('a', 13, 1)
     assert err.value.code == 'ALREADY_RIPE'
-    db.harvest('a', 0)
-    seq = db.get_me('a')['plots'][0]['crop_seq']
-    assert seq == 2 and db.get_me('a')['plots'][0]['state'] == 'growing'
-    assert db.uproot('a', 0, seq)['plots'][0]['crop'] is None
+    db.harvest('a', 13)
+    seq = db.get_me('a')['plots'][-1]['crop_seq']
+    assert seq == 2 and db.get_me('a')['plots'][-1]['state'] == 'growing'
+    assert db.uproot('a', 13, seq)['plots'][-1]['crop'] is None
 
 
 def test_uproot_owner_isolation_and_auth(client, farm):

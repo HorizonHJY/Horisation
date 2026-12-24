@@ -47,7 +47,7 @@ def test_new_routes_require_login(client, method, path):
     assert getattr(client, method)('/api/farm' + path).status_code == 401
 
 
-@pytest.mark.parametrize('slot', [None, -1, 12, True, 1.5, '0', [], {}, 10**100])
+@pytest.mark.parametrize('slot', [None, -1, 14, True, 1.5, '0', [], {}, 10**100])
 def test_slot_validation_on_all_writes(client, slot):
     for route, fields in [('plant', {'crop': 'carrot'}), ('harvest', {}), ('steal', {'owner': 'b'}),
                           ('use_item', {'item_type': 'fertilizer'})]:
@@ -93,16 +93,14 @@ def test_fruit_level_rechecked_when_prior_unlock_remains(farm):
         db.plant('a', 0, 'strawberry')
 
 
-def test_same_crop_limit_and_expired_settle(farm):
+def test_no_same_crop_limit_and_expired_settle(farm):
     clock = farm[1]
-    for slot in range(3):
-        db.plant('a', slot, 'carrot')
-    with pytest.raises(db.FarmError) as err:
-        db.plant('a', 3, 'carrot')
-    assert err.value.code == 'CROP_LIMIT_EXCEEDED' and err.value.params == {'limit': 3}
+    for slot in range(6):
+        db.plant('a', slot, 'carrot')  # every plot of the field, no cap
+    assert db.get_shop('a')['categories'][0]['items'][0]['planted_now'] == 6
     clock['now'] += timedelta(hours=49)
     assert db.get_shop('a')['categories'][0]['items'][0]['planted_now'] == 0
-    assert db.plant('a', 3, 'carrot')['planted']['crop_seq'] == 1
+    assert db.plant('a', 3, 'carrot')['planted']['crop_seq'] == 2
     assert db.get_me('a')['plots'][0]['crop'] is None
     with db.Session() as s:
         assert s.get(db.FarmPlot, ('a', 0)).crop is None
@@ -234,3 +232,30 @@ def test_other_crops_and_established_users_keep_normal_growth(farm):
         s.execute(update(db.FarmPlot).where(db.FarmPlot.owner == 'b', db.FarmPlot.slot == 0).values(crop_seq=1))
     assert db.plant('b', 1, 'carrot')['planted']['seconds_to_ready'] == 3600
     assert db.plant('c', 0, 'carrot')['planted']['seconds_to_ready'] == 60
+
+
+def test_tree_pits_open_by_level_and_take_only_their_tree(farm):
+    me = db.get_me('a')
+    assert [p['slot'] for p in me['plots']] == list(range(6)) and all(p['kind'] == 'field' for p in me['plots'])
+    assert me['tree_pits'] == [{'slot': 12, 'level': 5, 'crops': ['mango'], 'unlocked': False},
+                               {'slot': 13, 'level': 6, 'crops': ['durian'], 'unlocked': False}]
+    with pytest.raises(db.FarmError) as err:
+        db.plant('a', 12, 'carrot')
+    assert err.value.code == 'PLOT_LOCKED'
+    set_xp('a', 4000)
+    fund(amount=200)
+    me = db.get_me('a')
+    assert [(p['slot'], p['kind']) for p in me['plots']][-1] == (12, 'tree') and len(me['plots']) == 7
+    assert [pit['unlocked'] for pit in me['tree_pits']] == [True, False]
+    for slot, crop, code in [(0, 'mango', 'TREE_NEEDS_PIT'), (12, 'carrot', 'PIT_WRONG_CROP'), (13, 'mango', 'PLOT_LOCKED')]:
+        with pytest.raises(db.FarmError) as err:
+            db.plant('a', slot, crop)
+        assert err.value.code == code
+    planted = db.plant('a', 12, 'mango')
+    assert planted['planted']['kind'] == 'tree' and planted['coins'] == 150
+    # A pit is not a field plot: the next plot for sale is still the seventh.
+    items = {i['slug']: i for c in db.get_shop('a')['categories'] for i in c['items']}
+    assert items['plot']['next_slot'] == 6 and items['mango']['tree'] and items['mango']['planted_now'] == 1
+    bought = db.buy_plot('a')
+    assert bought['bought'] == {'item_type': 'plot', 'slot': 6} and bought['coins'] == 50
+    assert [p['slot'] for p in bought['plots']] == [0, 1, 2, 3, 4, 5, 6, 12]

@@ -38,7 +38,7 @@ export function tutorialStep({ plots = [], warehouse }) {
 export const skyPhase = chicagoHour => chicagoHour >= 6 && chicagoHour < 17 ? 'day' : chicagoHour >= 17 && chicagoHour < 19 ? 'dusk' : 'night'
 export const chicagoSkyPhase = now => skyPhase(Number(chicagoClock.format(new Date(now))))
 
-// Mirrors farm_config.MAX_PLOTS; only decides whether a next plot to buy is drawn.
+// Mirrors farm_config.MAX_PLOTS: every plot not bought yet is drawn as locked ground.
 export const MAX_PLOTS = 12
 export const WILT_SECONDS = 12 * 3600
 
@@ -79,6 +79,14 @@ export function artStage(plot, now = Date.now()) {
   return growthInfo(plot, now).stage
 }
 
+// The first share of the growth time shows seeds in the soil, the same for every crop.
+export const SOWN_SHARE = 0.1
+/** The stage a plot of land draws: `artStage`, with the start of the sprout stage shown as `sown`. */
+export function fieldStage(plot, now = Date.now()) {
+  const stage = artStage(plot, now)
+  return stage === 'sprout' && growthInfo(plot, now).progress < SOWN_SHARE ? 'sown' : stage
+}
+
 export const isWilting = (plot, now = Date.now()) => {
   const left = plot?.state === 'ripe' && plot.wither_at ? secondsLeft(plot.wither_at, now) : 0
   return left > 0 && left <= WILT_SECONDS
@@ -109,11 +117,15 @@ export function menuModel({ plot, me, crops = [], now = Date.now(), busy = false
   const state = plotState(plot, now)
   const empty = !plot.crop
   const off = reason => ({ disabled: true, reason })
-  const seeds = empty ? crops.filter(c => c.seed != null && me.unlocked.includes(c.slug)).map(c => {
+  // Trees stand in their own pits beside the field: a pit offers only its trees, a field plot everything else.
+  const pit = pitOf(plot, me)
+  const trees = new Set((me.tree_pits || []).flatMap(p => p.crops))
+  const fits = c => pit ? pit.crops.includes(c.slug) : !(c.tree || trees.has(c.slug))
+  const seeds = empty ? crops.filter(c => c.seed != null && me.unlocked.includes(c.slug) && fits(c)).map(c => {
     const free = (me.free_seeds?.[c.slug] || 0) > 0 || c.seed === 0
     const price = free ? 0 : c.seed
     const seed = { slug: c.slug, price, free, hours: c.hours, disabled: false, reason: null }
-    if (c.planted_now >= c.limit) Object.assign(seed, off('limit'), { limit: c.limit })
+    if (c.limit != null && c.planted_now >= c.limit) Object.assign(seed, off('limit'), { limit: c.limit })
     else if (me.coins < price) Object.assign(seed, off('coins'), { short: price - me.coins })
     if (busy) seed.disabled = true
     return seed
@@ -154,8 +166,14 @@ export const detailText = (line, t) => t(line.key, {
 })
 
 /** "Plot 3 · Carrot · Growing" — the whole plot in one accessible name. */
+/** A tree pit is a plot beside the field (`kind: 'tree'`); the rest is the field. */
+export const isPit = plot => plot?.kind === 'tree'
+export const fieldPlots = plots => (plots || []).filter(plot => !isPit(plot))
+export const pitOf = (plot, me) => (isPit(plot) && (me?.tree_pits || []).find(p => p.slot === plot.slot)) || null
+export const plotName = (plot, t) => isPit(plot) ? t('farm.pit.name') : t('farm.plot', { n: plot.slot + 1 })
+
 export function plotLabel(plot, now, t) {
   const state = plotState(plot, now)
   const status = plot.crop && state === 'growing' ? t(`farm.stage.${growthInfo(plot, now).stage}`) : t(`farm.state.${state}`)
-  return [t('farm.plot', { n: plot.slot + 1 }), plot.crop && t(`farm.crop.${plot.crop}`), status].filter(Boolean).join(' · ')
+  return [plotName(plot, t), plot.crop && t(`farm.crop.${plot.crop}`), status].filter(Boolean).join(' · ')
 }
