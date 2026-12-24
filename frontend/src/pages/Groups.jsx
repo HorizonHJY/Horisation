@@ -1105,7 +1105,7 @@ export default function Groups() {
   const list = tab === 'mine' ? mine : lobby.groups
 
   return (
-    <div className="gr-page page-shell">
+    <div className="gr-page gr-page--list page-shell">
       <Toast toast={toast} />
       <PageHead title={t('groups.title')} sub={t('groups.subtitle')} />
 

@@ -143,7 +143,7 @@ async function run({ lang, width, role, theme }) {
   assert.equal((await page.locator('[data-cuisine="chinese"] .pl-subhead').innerText()).replace(/\s+/g, ' '), `${T.cuisine.chinese} 5`)
   assert.equal(await page.locator('.pl-section h2').first().innerText(), T.cat.restaurant)
   const indexLayout = await layout(page, `${tag}/index`)
-  assert.equal(indexLayout.columns, width === 390 ? 1 : 5, `${tag}: expected mobile 1 / desktop 5 columns`)
+  assert.equal(indexLayout.columns, width === 390 ? 1 : 4, `${tag}: expected mobile 1 / desktop 4 columns (320px minimum since 2026-12-24)`)
   await page.screenshot({ path: path.join(out, `${tag}-index.png`), fullPage: true })
   // Reader primary action: card navigation.
   await page.locator('a[href="/places/c0"]').click()

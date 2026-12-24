@@ -98,7 +98,10 @@ nonempty roots, zero JavaScript page/console errors, and text contrast ≥4.5:1.
 Expected mocked 404/502 network-resource errors are excluded, not JS errors.
 
 **Responsive decision:** use **one card column at 390px** for readable titles and
-subtitles; the 1200px desktop content grid fits **five columns at 1440px**.
+subtitles. Since 2026-12-24 the desktop list uses the content area like Market
+(the page shell gives the full content width; the shared column token
+`--card-list-col` in `index.css` is also used by Groups): 320px minimum columns, **four columns at 1440px, five at 1920px**, a lone
+card stays one column wide. The detail page keeps its 880px reading width.
 Screenshots and report: `Doc/fix-shots/20261219-places/`.
 
 **Release boundary:** local implementation on `feat/places`, base `1c5b984`.

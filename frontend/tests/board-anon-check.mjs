@@ -82,8 +82,14 @@ try {
       assert.ok(await page.locator('.fb-palette__trigger').isDisabled())
       assert.equal(await page.locator('.fb-palette__pop').count(), 0)
       assert.ok((await page.locator('.fb-card--compose').getAttribute('class')).includes('fb-card--default'))
-      assert.equal((await page.locator('.fb-anon-preview span').last().innerText()).trim(), T[lang].anonymous)
-      for (const selector of ['.fb-msg__name', '.fb-quote span', '.fb-quote p', '.fb-anon-avatar', '.fb-anon-preview', '.fb-anon-mine', '.fb-anon-toggle']) {
+      // No preview block; the description stays for screen readers.
+      assert.equal(await page.locator('.fb-anon-preview').count(), 0)
+      for (const id of (await toggle.getAttribute('aria-describedby')).split(' ')) {
+        assert.ok((await page.locator('#' + id).textContent()).trim(), `#${id} describes the toggle`)
+      }
+      const boxes = await Promise.all([page.locator('.fb-palette__trigger'), toggle].map(l => l.boundingBox()))
+      assert.ok(Math.abs(boxes[0].y - boxes[1].y) < 0.6 && Math.abs(boxes[0].height - boxes[1].height) < 0.6, 'colour and anonymous buttons line up')
+      for (const selector of ['.fb-msg__name', '.fb-quote span', '.fb-quote p', '.fb-anon-avatar', '.fb-anon-mine', '.fb-anon-toggle']) {
         const items = page.locator(selector)
         for (let i = 0; i < await items.count(); i++) {
           const ratio = await contrast(items.nth(i))
