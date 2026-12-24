@@ -580,8 +580,8 @@ focus back to the plot). Geometry is pure and unit-tested in
   layers. `Backdrop`: sky, sun or moon, clouds, hills, trees, barn and silo,
   windmill, arch, fence. `Lawn`: patches of light, a fixed scatter of grass and
   flowers, the track from the barn, a pond, an apple tree, hens, sheep, and
-  fireflies at night. `Props`: scarecrow with hay on the left, a well on the
-  right, on phones too. The light always comes from the upper left; every
+  fireflies at night. (The `Props` layer with a scarecrow and a well was
+  removed on 2026-12-24, see the section above.) The light always comes from the upper left; every
   shape has a lit side, a shaded side and a shadow to the right.
   `SCENE_PALETTES` holds one palette per sky phase; the dark theme dims the
   whole scenery with one CSS filter. Backdrop and lawn share one scale (200
@@ -589,12 +589,11 @@ focus back to the plot). Geometry is pure and unit-tested in
   window shows more landscape instead of a cropped sky.
 - Field: an isometric grid. `PlotGrid` gives each tile its column and row for
   the 3-wide (phone) and 4-wide (from 1024px) layouts; CSS places it with
-  `left`/`top` percentages. `--tilt` is tile height over width: .78 on a phone
-  (easier to tap), .5 on a desktop; `--crop` is crop width over tile width (.8
-  and .92). `Soil` draws the bed as a flat square laid
-  down by one matrix, plus the two side faces; `Lip` puts earth in front of
-  the stem. What you see is what you tap: a tall crop opens its own plot, also
-  where it stands in front of another tile. The next plot to buy is grass with
+  `left`/`top` percentages. `--tilt` is tile height over width: .6 on a phone
+  (.78 until 2026-12-24), .5 on a desktop. `Soil` draws the bed as a flat square laid
+  down by one matrix, plus the two side faces; `Hills` puts a collar of earth over
+  each stem. A plot is its diamond: crops take no taps (until 2026-12-24 a tall
+  crop answered for its own plot). Every plot not bought yet is grass with
   a padlock sign.
 - Height: `useSceneRoom` in `FarmScene.jsx` measures every pixel of the page
   that is not the scene (banner, header, tabs, guide, note, a bar below it) into
@@ -605,7 +604,7 @@ focus back to the plot). Geometry is pure and unit-tested in
   desktop spacing applies to My Farm only (`.farm-page--my`).
 - Frame edges: the same hook gives `Lawn` its `edge`; an animal, bush or tree
   the frame would cut is left out, and the apple tree moves in.
-- Focus, hover and guide ring: `Ring` in `LandPlot.jsx`, light outside and dark
+- Focus, hover and guide ring: `PlotRing` (since 2026-12-24; an SVG `Ring` before), light outside and dark
   inside, a drawing of its own so the night filter on the soil does not dim it.
 - Weather is not wired in: the scene takes its look from one `phase` value.
   The page header has no tagline, the "My Farm" heading is for screen readers

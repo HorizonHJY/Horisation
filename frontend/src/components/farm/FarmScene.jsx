@@ -162,7 +162,9 @@ const Lawn = memo(function Lawn({ phase, edge, depth }) {
   const c = SCENE_PALETTES[phase]
   const whole = (x, r) => Math.abs(x - 600) + r <= edge
   const room = (x1, x2, r, y) => whole(x1, r) && whole(x2, r) && y <= depth
-  const wide = room(24, 150, 36, 230), near = !wide && room(150, 300, 62, 690)
+  const wide = room(24, 150, 36, 230), near = !wide && edge >= 440 && depth >= 690
+  // Narrow screens differ by a few dozen units: the corner walkers start where the frame leaves them whole.
+  const henX = Math.max(150, 600 - edge + 62), sheepX = Math.min(880, 600 + edge - 76 - 156)
   const id = `farm-lawn-${phase}`
   return <svg className="farm-lawn" viewBox="0 0 1200 640" focusable="false">
     <defs><radialGradient id={id}><stop offset="0" stopColor={c.light} stopOpacity={phase === 'night' ? .14 : .42} /><stop offset="1" stopColor={c.light} stopOpacity="0" /></radialGradient><radialGradient id={`${id}-dark`}><stop offset="0" stopColor={c.shade} stopOpacity=".22" /><stop offset="1" stopColor={c.shade} stopOpacity="0" /></radialGradient></defs>
@@ -189,8 +191,8 @@ const Lawn = memo(function Lawn({ phase, edge, depth }) {
     {/* A wide screen also has room in front of the field: a second hen and a sheep, larger for being nearer. */}
     {wide && depth >= 500 && <><Animal x={940} y={436} k={1.25} walk={150} t={30} d={-9}><Hen c={c} walk /></Animal><Animal x={40} y={420} k={1.2}><Sheep c={c} /></Animal><Bush x={118} y={446} k={1.3} c={c} bloom /><Bush x={900} y={470} k={1.2} c={c} /></>}
     {/* Narrow screen: the same walkers in the corners in front of the field. */}
-    {near && <><Animal x={150} y={640} k={1.7} walk={150} t={24}><Hen c={c} walk /></Animal>{[[196, 676, 44, 10, -4], [250, 694, 36, 8, -1]].map(([x, y, walk, t, d]) => <Animal key={x} x={x} y={y} k={1.6} walk={walk} t={t} d={d}><Chick c={c} /></Animal>)}
-      {room(880, 1036, 76, 690) && <Animal x={880} y={648} k={1.5} walk={156} t={40}><Sheep c={c} walk /></Animal>}</>}
+    {near && <><Animal x={henX} y={640} k={1.7} walk={150} t={24}><Hen c={c} walk /></Animal>{[[196, 676, 44, 10, -4], [250, 694, 36, 8, -1]].map(([x, y, walk, t, d]) => <Animal key={x} x={x + henX - 150} y={y} k={1.6} walk={walk} t={t} d={d}><Chick c={c} /></Animal>)}
+      <Animal x={sheepX} y={648} k={1.5} walk={156} t={40}><Sheep c={c} walk /></Animal></>}
     <g className="farm-ripples" fill="none" stroke={c.waterLight} strokeWidth="1.6">{[[236, 80, 0], [292, 86, 1]].map(([x, y, n]) => <ellipse key={x} cx={x} cy={y} rx="12" ry="4" style={{ '--n': n, transformOrigin: `${x}px ${y}px` }} />)}</g>
     <Animal x={196} y={118} k={near ? 1.9 : 1.15} hop={34}><Frog c={c} /></Animal>
     {[[66, 150, 1.5, true], [1236, 150, 1.6]].filter(([x,, k]) => whole(x, 28 * k)).map(([x, y, k, bloom]) => <Bush key={x} x={x} y={y} k={k} c={c} bloom={bloom} />)}<Bush x={402} y={16} k={1.1} c={c} bloom /><Bush x={760} y={14} k={1.2} c={c} /><Bush x={800} y={20} k={.9} c={c} bloom />

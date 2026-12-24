@@ -52,11 +52,15 @@ export default function PlotMenu({ plot, me, crops, now, busy, error, lastCrop, 
         insets: { top: Math.max(safe.top, bar?.bottom || 0) + 8, right: safe.right + 8, bottom: safe.bottom + 8, left: safe.left + 8 } })
     }
     measure()
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
-    if (tile) { observer?.observe(tile); const scene = tile.closest('.farm-scene'); if (scene) observer?.observe(scene) }
-    window.addEventListener('resize', measure)
-    window.addEventListener('scroll', measure, true)
-    return () => { observer?.disconnect(); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true) }
+    // At most once a frame, and never for the menu's own scrolling row of seeds.
+    let frame = 0
+    const later = e => { if (e?.target?.nodeType === 1 && root.current?.contains(e.target)) return; if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure() }) }
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => later()) : null
+    // The page is watched too: a banner arriving above the scene moves the tile without resizing it.
+    if (tile) for (const el of [tile, tile.closest('.farm-scene'), tile.closest('.farm-page')]) if (el) observer?.observe(el)
+    window.addEventListener('resize', later)
+    window.addEventListener('scroll', later, true)
+    return () => { cancelAnimationFrame(frame); observer?.disconnect(); window.removeEventListener('resize', later); window.removeEventListener('scroll', later, true) }
   }, [plot.slot])
   const layout = measured ? radialLayout({ seeds: ringCount, width: measured.viewport.width }) : null
   const centre = layout && placeMenu({ anchor: measured.anchor, box: layout.box, viewport: measured.viewport, insets: measured.insets })

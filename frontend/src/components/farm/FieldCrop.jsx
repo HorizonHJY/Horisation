@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { memo } from 'react'
 import { CROP_COLOURS, drawPlant, WILT } from './CropArt'
 
 // The crop of one plot as plants standing in its furrows. Each plant is the same
@@ -13,7 +13,7 @@ const shaded = hex => {
 }
 const DRY = '#a08a63', SEEDLING = '#5d9f4f'
 
-export default function FieldCrop({ crop, stage, plants, wilt = false, mature = false }) {
+export default memo(function FieldCrop({ crop, stage, plants, wilt = false, mature = false }) {
   // Seedlings are one drawing for every crop.
   const kind = stage === 'sprout' ? undefined : crop
   const [leaf, fruit] = stage === 'sprout' ? [SEEDLING, SEEDLING] : CROP_COLOURS[crop] || CROP_COLOURS.carrot
@@ -26,4 +26,4 @@ export default function FieldCrop({ crop, stage, plants, wilt = false, mature = 
       {drawPlant(kind, stage, leaf, fruit, mature, DRY, true)}
     </g></g></g>
   </svg>)
-}
+})

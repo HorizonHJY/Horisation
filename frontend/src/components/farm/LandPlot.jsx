@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
+import React, { memo, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { detailText, fieldStage, growthInfo, isWilting, plotDetails, plotLabel, plotState } from '../../lib/farm'
@@ -24,7 +24,8 @@ const EDGE = [[5, 49.5], [15, 54.5], [27, 60.5], [38, 66], [50, 72], [62, 76], [
 const foot = plant => [plant.x * 1.2, plant.y * .6, 60 * plant.k]
 // Just sown: a few seeds pressed into a patch of darker, turned soil in the middle of the plot.
 const SEEDS = [[42, 44, 20], [55, 40, -30], [50, 53, 65], [62, 51, 10], [46, 60, -50], [58, 62, 35]]
-function Soil({ waste = false, plants = [], sown = false }) {
+const NONE = []
+const Soil = memo(function Soil({ waste = false, plants = NONE, sown = false }) {
   const c = waste ? { left: '#8a6340', right: '#5f4229', low: '#4b3320', top: '#8cc268', rim: '#c4e59c', seam: '#5d8f48' } : { left: '#7d5636', right: '#553822', low: '#3d2816', top: '#b58a5d', rim: '#d3a878', seam: '#3f2917' }
   return <svg className="farm-soil" viewBox="0 0 120 76" preserveAspectRatio="none" aria-hidden="true" focusable="false">
     <path d="M0 44 L60 75 L120 44 L127 49 L66 82 L-1 49Z" fill="#17300f" opacity=".3" />
@@ -53,9 +54,9 @@ function Soil({ waste = false, plants = [], sown = false }) {
       : <g key={plant.n} fill="#24160b"><ellipse cx={x + r * .5} cy={y + r * .08} rx={r} ry={r * .3} opacity={plant.tree ? .3 : .2} /><ellipse cx={x + r * .12} cy={y + .3} rx={r * .46} ry={r * .17} opacity=".34" /></g> })}
     <g className="farm-soil-grass" fill="none" strokeWidth="1.5" strokeLinecap="round">{EDGE.map(([x, y], n) => <path key={x} transform={`translate(${x} ${y}) scale(${n % 3 === 1 ? 1.25 : .9})`} d={BLADE} />)}</g>
   </svg>
-}
+})
 // Soil pushed up where each stem goes in, drawn over the plant's foot in the ridge's own colours, so the plant comes out of the furrow instead of standing on it. A tree shows the start of two roots.
-function Hills({ plants }) {
+const Hills = memo(function Hills({ plants }) {
   return <svg className="farm-lip" viewBox="0 0 120 76" preserveAspectRatio="none" aria-hidden="true" focusable="false">
     {plants.filter(plant => plant.hill > 0).map(plant => { const [x, y, k] = foot(plant), w = k * plant.hill; return <g key={plant.n}>
       {plant.tree && <g fill="none" strokeWidth={w * .34} strokeLinecap="round"><path d={`M${x - w * .3} ${y - .6} Q${x - w * .9} ${y + .2} ${x - w * 1.35} ${y + w * .3}`} stroke="#8a6642" /><path d={`M${x + w * .3} ${y - .6} Q${x + w * .9} ${y + .4} ${x + w * 1.3} ${y + w * .34}`} stroke="#5f4229" /></g>}
@@ -64,7 +65,7 @@ function Hills({ plants }) {
       <path d={`M${x - w * .8} ${y + .1} Q${x - w * .4} ${y + w * .3} ${x - w * .05} ${y + w * .32}`} fill="none" stroke="#dcb27f" strokeWidth={Math.min(.9, w * .2)} strokeLinecap="round" />
       <circle cx={x + w * 1.15} cy={y + w * .25} r={w * .16} fill="#6b4529" /></g> })}
   </svg>
-}
+})
 const STAR = 'M0 -7 Q1.2 -1.2 7 0 Q1.2 1.2 0 7 Q-1.2 1.2 -7 0 Q-1.2 -1.2 0 -7Z'
 const Glints = () => <svg className="farm-glints" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
   {[[28, 44, .9], [93, 32, .7]].map(([x, y, k], n) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`}><path d={STAR} fill="#fff6c9" stroke="#f0b93a" strokeWidth="1" style={{ '--n': n }} /></g>)}

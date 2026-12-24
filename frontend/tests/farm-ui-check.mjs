@@ -122,6 +122,8 @@ async function menuGeometry(page, label, expectSeeds) {
   assert.equal(g.rings, 1, `${label}: one ring in the menu`)
   assert.ok(g.spot && g.tile, `${label}: the tile and the menu both draw the ring`)
   for (const side of ['x', 'y', 'w', 'h']) assert.ok(Math.abs(g.spot[side] - g.tile[side]) <= .5, `${label}: menu ring ${side} ${g.spot[side]} is the tile's ${g.tile[side]}`)
+  // The ring is only drawn: a tap on the open tile beside the buttons still reaches the backdrop and closes the menu.
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.farm-menu .farm-ring')).pointerEvents), 'none', `${label}: the menu's ring takes no taps`)
   const seeds = g.buttons.filter(b => !['shovel', 'close', 'hand', 'fertilizer'].includes(b.id))
   if (expectSeeds != null) assert.equal(seeds.length, expectSeeds, `${label}: seed count`)
   for (const part of [...g.buttons.filter(b => !b.inRow), g.centre, g.caption, ...(g.row ? [g.row] : [])]) {
@@ -141,7 +143,7 @@ async function menuGeometry(page, label, expectSeeds) {
 }
 const menu = page => page.getByRole('dialog')
 const tool = (page, name) => page.locator(`.farm-menu [data-tool="${name}"]`)
-// A tall crop in front owns the pixels it covers, so tap where this plot really shows. The free square must be 24px on a phone, 16px for a mouse.
+// A plot is its diamond: crops take no taps. Tap where the plot answers; the free square must be 24px on a phone, 16px for a mouse.
 const plotSpot = (page, selector) => page.evaluate(selector => {
   const pad = innerWidth < 1024 ? 12 : 8, land = document.querySelector(selector), r = land.getBoundingClientRect()
   const mine = (x, y) => land.contains(document.elementFromPoint(x, y))
@@ -693,8 +695,7 @@ async function fitCase() {
       if (width<1024) assert.ok(m.sceneBottom<=height,`${name}: the whole scene shows without scrolling (${m.sceneBottom})`)
       else if (!(height<800&&extra==='guide+banner')) assert.ok(m.pageHeight<=height,`${name}: the page does not scroll (${m.pageHeight})`)
       assert.ok(m.sceneHeight>=300,`${name}: the scene stays usable`)
-      // A short window with the guide and a banner puts the scene on its 300px floor, where the drawn landscape ends about 2px short of each side (so on main as well, 2026-12-24); the page scrolls there already.
-      if (!(height<800&&extra==='guide+banner')) assert.ok(await page.evaluate(()=>{const s=document.querySelector('.farm-scene').getBoundingClientRect(),b=document.querySelector('.farm-backdrop').getBoundingClientRect();return s.width*600/b.width<=1400}),`${name}: the landscape reaches both sides of the frame`)
+      assert.ok(await page.evaluate(()=>{const s=document.querySelector('.farm-scene').getBoundingClientRect(),b=document.querySelector('.farm-backdrop').getBoundingClientRect();return s.width*600/b.width<=1400}),`${name}: the landscape reaches both sides of the frame`)
       if (width===390) { const [w,h]=m.tile.split('x').map(Number); assert.ok(w>=100&&h>=60&&m.inscribed>=38&&w*h/Math.hypot(w,h)>=44,`${name}: a tile is at least 100x60 and holds a 44px circle (${m.tile}, square ${m.inscribed})`) }
       for (const selector of await page.locator('.farm-land').evaluateAll(els=>els.map(e=>e.dataset.slot!=null?`.farm-land[data-slot="${e.dataset.slot}"]`:`.farm-land[data-locked-slot="${e.dataset.lockedSlot}"]`))) assert.ok(await plotSpot(page,selector),`${name}: ${selector} can be tapped`)
       if (lang==='zh') await page.screenshot({path:path.join(out,`fit-${width}x${height}-${extra||plots}.png`)})

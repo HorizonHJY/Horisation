@@ -161,7 +161,8 @@
 .farm-ui .farm-land .farm-plot-tap[aria-disabled="true"] { cursor: progress; }
 /* The tile fills the cell with its side faces hanging below. Each plant stands with its foot on its own point of the diamond (--x, --y from lib/cropField) and keeps its shape whatever the tilt; --k is its width over the tile's. */
 .farm-land .farm-soil, .farm-land .farm-lip { position: absolute; left: 0; top: 0; width: 100%; height: 126.67%; overflow: visible; pointer-events: none; }
-.farm-land .farm-crop { position: absolute; left: calc(var(--x) - var(--k) * 50%); top: calc(var(--y) - var(--k) * 83.33% / var(--tilt)); width: calc(var(--k) * 100%); height: calc(var(--k) * 83.33% / var(--tilt)); overflow: visible; pointer-events: none; transform-origin: 50% 100%; }
+.farm-fx--uproot .farm-crop { width: 72px; height: 72px; }
+.farm-land .farm-plot-tap > .farm-crop { position: absolute; left: calc(var(--x) - var(--k) * 50%); top: calc(var(--y) - var(--k) * 83.33% / var(--tilt)); width: calc(var(--k) * 100%); height: calc(var(--k) * 83.33% / var(--tilt)); overflow: visible; pointer-events: none; transform-origin: 50% 100%; }
 .farm-land .farm-weeds, .farm-land .farm-glints { position: absolute; left: 10%; top: calc(57% - 66.67% / var(--tilt)); width: 80%; height: calc(80% / var(--tilt)); pointer-events: none; }
 /* A trellis follows its ridge. */
 .farm-crop-along { transform: skewY(var(--lean)); transform-origin: 60px 100px; }
@@ -173,7 +174,9 @@
 .farm-ring::after { background: #173a29; clip-path: polygon(evenodd, 50% 7%, 93% 50%, 50% 93%, 7% 50%, 50% 7%, 50% 9.5%, 9.5% 50%, 50% 90.5%, 90.5% 50%, 50% 9.5%); }
 @media (hover: hover) { .farm-land:hover .farm-ring { opacity: 1; } }
 .farm-soil-grass { stroke: #5b9c48; }
-.farm-land--active .farm-ring, .farm-land.farm-tutorial-target .farm-ring, .farm-plot-tap:focus-visible .farm-ring { opacity: 1; }
+.farm-land--active .farm-ring, .farm-land.farm-tutorial-target .farm-ring { opacity: 1; }
+/* On its own line: a browser that does not know :focus-visible (Safari before 15.4) drops the whole rule it is in. */
+.farm-plot-tap:focus-visible .farm-ring { opacity: 1; }
 .farm-glints { opacity: .85; }
 .farm-glints path, .farm-seeds { transform-box: fill-box; transform-origin: center; }
 [data-theme="dark"] .farm-land .farm-soil, [data-theme="dark"] .farm-land .farm-lip { filter: brightness(.82); }
@@ -215,7 +218,7 @@
 .farm-menu { position: absolute; width: 0; height: 0; }
 .farm-menu > * { pointer-events: auto; }
 /* The chosen tile's ring, drawn again above the backdrop at the tile's measured box. */
-.farm-menu .farm-ring { inset: auto; opacity: 1; }
+.farm-menu .farm-ring { inset: auto; opacity: 1; pointer-events: none; }
 .farm-menu-centre { position: absolute; left: calc(var(--r) * -1); top: calc(var(--r) * -1); width: calc(var(--r) * 2); height: calc(var(--r) * 2); display: grid; align-content: center; justify-items: center; gap: 2px; padding: 8px; border: 2px solid var(--border-medium); border-radius: 50%; background: var(--bg-surface); color: var(--text-primary); text-align: center; font-size: .76rem; line-height: 1.2; overflow-wrap: anywhere; box-shadow: 0 4px 14px rgba(0, 0, 0, .22); }
 .farm-menu-centre strong { font-size: .86rem; }
 .farm-menu-centre span { color: var(--text-secondary); }
@@ -292,7 +295,7 @@
   /* Each plant moves on its own beat (--n), so a plot sways like a field in wind; a trellis stands still. */
   .farm-land[data-stage="sprout"] .farm-crop { animation: farm-sway 3.4s ease-in-out calc(var(--farm-i, 0) * -.53s + var(--n, 0) * -.41s) infinite alternate; }
   .farm-land[data-stage="growing"] .farm-crop:not([data-crop="grape"]) { animation: farm-sway 4.6s ease-in-out calc(var(--farm-i, 0) * -.71s + var(--n, 0) * -.47s) infinite alternate; }
-  .farm-land[data-stage="ripe"] .farm-crop { animation: farm-bob 1.1s ease-in-out calc(var(--farm-i, 0) * -.37s + var(--n, 0) * -.23s) infinite alternate; }
+  .farm-land[data-stage="ripe"] .farm-crop:not([data-crop="grape"]) { animation: farm-bob 1.1s ease-in-out calc(var(--farm-i, 0) * -.37s + var(--n, 0) * -.23s) infinite alternate; }
   .farm-glints path { animation: farm-glint 1.5s ease-in-out calc(var(--n, 0) * -.5s) infinite alternate; }
   .farm-land.farm-land--grew .farm-crop, .farm-land.farm-land--fx-plant .farm-crop, .farm-land--fx-plant .farm-seeds { animation: farm-grow .6s ease-out both; }
   .farm-sparks i { animation: farm-spark .6s ease-out calc(var(--n) * 40ms) both; }
@@ -319,8 +322,8 @@
   .farm-page--my .farm-tabs { margin-top: 14px; }
   .farm-page--my .farm-notice { min-height: 28px; padding: 3px 0; }
   .farm-page--my .farm-tutorial { padding: 8px 16px; margin-bottom: 12px; }
-  .farm-scene { --screen: 100vh; --scene-h: clamp(300px, calc(var(--screen) - var(--scene-rest, 358px)), 640px); --farm-band: calc(var(--scene-h) * .28); padding: calc(var(--farm-band) + 12px) 28px 26px; }
-  .farm-grid--land, .farm-field .farm-grid--land { --cols: 4; --rows: var(--rows4, 3); --tilt: .5; --lean: -26.57deg; max-width: min(100%, calc((var(--scene-h) * .72 - 40px) / .545)); }
+  .farm-scene { --screen: 100vh; --scene-h: clamp(300px, calc(var(--screen) - var(--scene-rest, 358px)), 640px); --farm-band: max(calc(var(--scene-h) * .28), calc((100vw - 72px) / 13.8)); padding: calc(var(--farm-band) + 12px) 28px 26px; } /* the band never gets so low that the drawn landscape (1400 units either side) stops short of a wide, short frame */
+  .farm-grid--land, .farm-field .farm-grid--land { --cols: 4; --rows: var(--rows4, 3); --tilt: .5; --lean: -26.57deg; max-width: min(100%, calc((var(--scene-h) - var(--farm-band) - 40px) / .545)); }
   .farm-grid--land .farm-land { --c: var(--c4, 0); --r: var(--r4, 0); --f: var(--f4, .5); }
   @supports (height: 100dvh) { .farm-scene { --screen: 100dvh; } }
 }
