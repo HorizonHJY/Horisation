@@ -82,7 +82,7 @@ def scrubbed(row, mine=False):
     assert row['is_mine'] is mine
     assert row['username'] is None and row['display_name'] == ''
     assert row['color_key'] == 'default'
-    assert all(row[field] is None for field in ('avatar_url', 'mbti_type', 'zodiac'))
+    assert all(row[field] is None for field in ('avatar_url', 'mbti_type', 'mbti_label', 'zodiac'))
 
 
 def private(response):

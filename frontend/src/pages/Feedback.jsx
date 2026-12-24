@@ -182,7 +182,7 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
           <span className="fb-msg__name fw-semibold" style={{ fontSize: isReply ? '.88rem' : '1rem' }}>
             {m.is_anonymous ? t('common.anonymous') : (m.display_name || t('common.member'))}
           </span>
-          {!m.is_anonymous && m.mbti_type && <span className={`mbti-badge mbti-badge--sm ${mbtiBadgeClass(m.mbti_type)}`}>{m.mbti_type}</span>}
+          {!m.is_anonymous && m.mbti_type && <span className={`mbti-badge mbti-badge--sm ${mbtiBadgeClass(m.mbti_type)}`}>{m.mbti_label || m.mbti_type}</span>}
           {!m.is_anonymous && <ZodiacPill zodiac={m.zodiac} small />}
           {/* margin-left:auto right-aligns the date; it wraps before the badges do. */}
           <span className="text-muted" style={{ fontSize: '.75rem', marginLeft: 'auto', flexShrink: 0 }}>

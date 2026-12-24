@@ -185,6 +185,20 @@ TYPES: dict[str, dict] = {
     },
 }
 
+# The -A / -T suffix. Our own words, descriptive only: neither one is better.
+IDENTITIES: dict[str, dict] = {
+    'A': {
+        'name': '自信型', 'name_en': 'Assertive',
+        'desc': '压力来了也比较稳，做完的事不太会反复回想。需要留意的是，有时会把别人的提醒看得太轻。',
+        'desc_en': "Fairly steady under pressure and unlikely to replay what is already done. Worth watching: other people's warnings can get brushed off.",
+    },
+    'T': {
+        'name': '敏感型', 'name_en': 'Turbulent',
+        'desc': '对压力和细节更敏感，常会想「还能不能做得更好」。这份在意能推着你进步，也容易让自己累，记得给自己留点余地。',
+        'desc_en': "More sensitive to pressure and detail, often asking whether it could be done better. That care drives improvement and can also wear you out, so leave yourself some slack.",
+    },
+}
+
 # All 16 covered.
 assert set(TYPES.keys()) == {
     a+b+c+d for a in 'EI' for b in 'SN' for c in 'TF' for d in 'JP'

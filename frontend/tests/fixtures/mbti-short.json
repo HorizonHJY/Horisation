@@ -1,0 +1,237 @@
+{
+ "bank": "likert-v1",
+ "questions": [
+  {
+   "id": 0,
+   "key": "ei01",
+   "statement": "我很容易交到朋友。",
+   "statement_en": "Make friends easily."
+  },
+  {
+   "id": 1,
+   "key": "sn01",
+   "statement": "我的想象力很丰富。",
+   "statement_en": "Have a vivid imagination."
+  },
+  {
+   "id": 2,
+   "key": "tf01",
+   "statement": "我能感受到别人的情绪。",
+   "statement_en": "Feel others' emotions."
+  },
+  {
+   "id": 3,
+   "key": "jp01",
+   "statement": "我做事按计划来。",
+   "statement_en": "Do things according to a plan."
+  },
+  {
+   "id": 4,
+   "key": "at01",
+   "statement": "我会为各种事情担心。",
+   "statement_en": "Worry about things."
+  },
+  {
+   "id": 5,
+   "key": "ei02",
+   "statement": "我更喜欢一个人待着。",
+   "statement_en": "Prefer to be alone."
+  },
+  {
+   "id": 6,
+   "key": "sn02",
+   "statement": "我对抽象的概念不感兴趣。",
+   "statement_en": "Am not interested in abstract ideas."
+  },
+  {
+   "id": 7,
+   "key": "tf02",
+   "statement": "我不容易受自己的情绪影响。",
+   "statement_en": "Am not easily affected by my emotions."
+  },
+  {
+   "id": 8,
+   "key": "jp02",
+   "statement": "我常常临时才定计划。",
+   "statement_en": "Often make last-minute plans."
+  },
+  {
+   "id": 9,
+   "key": "at02",
+   "statement": "有压力时，我也能保持冷静。",
+   "statement_en": "Remain calm under pressure."
+  },
+  {
+   "id": 10,
+   "key": "ei03",
+   "statement": "聚会上，我会和很多不同的人聊天。",
+   "statement_en": "Talk to a lot of different people at parties."
+  },
+  {
+   "id": 11,
+   "key": "sn03",
+   "statement": "我喜欢沉浸在自己的思绪里。",
+   "statement_en": "Like to get lost in thought."
+  },
+  {
+   "id": 12,
+   "key": "tf03",
+   "statement": "别人难过时，我也会跟着难受。",
+   "statement_en": "Suffer from others' sorrows."
+  },
+  {
+   "id": 13,
+   "key": "jp03",
+   "statement": "我喜欢有条理。",
+   "statement_en": "Like order."
+  },
+  {
+   "id": 14,
+   "key": "at03",
+   "statement": "我怕自己会做错事。",
+   "statement_en": "Am afraid that I will do the wrong thing."
+  },
+  {
+   "id": 15,
+   "key": "ei04",
+   "statement": "我习惯待在不起眼的位置。",
+   "statement_en": "Keep in the background."
+  },
+  {
+   "id": 16,
+   "key": "sn04",
+   "statement": "我更愿意守着自己熟悉的东西。",
+   "statement_en": "Prefer to stick with things that I know."
+  },
+  {
+   "id": 17,
+   "key": "tf04",
+   "statement": "我认为人应该自己照顾好自己。",
+   "statement_en": "Believe that people should fend for themselves."
+  },
+  {
+   "id": 18,
+   "key": "jp04",
+   "statement": "我喜欢想到什么就做什么。",
+   "statement_en": "Like to act on a whim."
+  },
+  {
+   "id": 19,
+   "key": "at04",
+   "statement": "我大多数时候都很放松。",
+   "statement_en": "Am relaxed most of the time."
+  },
+  {
+   "id": 20,
+   "key": "ei05",
+   "statement": "和别人待在一起，我觉得自在。",
+   "statement_en": "Feel comfortable around people."
+  },
+  {
+   "id": 21,
+   "key": "sn05",
+   "statement": "我很少做白日梦。",
+   "statement_en": "Seldom daydream."
+  },
+  {
+   "id": 22,
+   "key": "tf05",
+   "statement": "比起竞争，我更看重合作。",
+   "statement_en": "Value cooperation over competition."
+  },
+  {
+   "id": 23,
+   "key": "jp05",
+   "statement": "我会把决定往后拖。",
+   "statement_en": "Postpone decisions."
+  },
+  {
+   "id": 24,
+   "key": "at05",
+   "statement": "我很容易感到压力大。",
+   "statement_en": "Get stressed out easily."
+  }
+ ],
+ "types": {
+  "INFP": {
+   "nick": "调停者",
+   "nick_en": "Mediator",
+   "tag": "温柔 · 真诚 · 理想",
+   "tag_en": "Gentle · Sincere · Idealistic",
+   "desc": "对内心世界敏感,相信每个人都值得被理解。做事更看重价值而不是效率,安静但坚韧。",
+   "desc_en": "Attuned to an inner world and believes everyone deserves to be understood. Cares more about values than efficiency; quiet but resilient.",
+   "strengths": [
+    "真诚待人",
+    "创造性",
+    "价值感强"
+   ],
+   "strengths_en": [
+    "Sincere with people",
+    "Creativity",
+    "Strong values"
+   ],
+   "blind": [
+    "逃避冲突",
+    "容易自我怀疑",
+    "不切实际"
+   ],
+   "blind_en": [
+    "Avoids conflict",
+    "Prone to self-doubt",
+    "Impractical"
+   ],
+   "match": [
+    "ENFJ",
+    "ENTJ",
+    "INFJ"
+   ]
+  },
+  "ESTJ": {
+   "nick": "总经理",
+   "nick_en": "Executive",
+   "tag": "执行力 · 原则 · 组织",
+   "tag_en": "Executor · Principled · Organized",
+   "desc": "相信规则、秩序和责任。擅长把事情组织起来并推进到底,对懒散和含糊没耐心。",
+   "desc_en": "Believes in rules, order, and responsibility. Organizes things and pushes them through; no patience for laziness or vagueness.",
+   "strengths": [
+    "执行力强",
+    "组织清晰",
+    "原则明确"
+   ],
+   "strengths_en": [
+    "Strong execution",
+    "Clear organizing",
+    "Clear principles"
+   ],
+   "blind": [
+    "不够灵活",
+    "直来直去",
+    "难以放手"
+   ],
+   "blind_en": [
+    "Inflexible",
+    "Blunt",
+    "Struggles to delegate"
+   ],
+   "match": [
+    "ISFP",
+    "ISTP",
+    "ESFJ"
+   ]
+  }
+ },
+ "identities": {
+  "A": {
+   "name": "自信型",
+   "name_en": "Assertive",
+   "desc": "压力来了也比较稳，做完的事不太会反复回想。需要留意的是，有时会把别人的提醒看得太轻。",
+   "desc_en": "Fairly steady under pressure and unlikely to replay what is already done. Worth watching: other people's warnings can get brushed off."
+  },
+  "T": {
+   "name": "敏感型",
+   "name_en": "Turbulent",
+   "desc": "对压力和细节更敏感，常会想「还能不能做得更好」。这份在意能推着你进步，也容易让自己累，记得给自己留点余地。",
+   "desc_en": "More sensitive to pressure and detail, often asking whether it could be done better. That care drives improvement and can also wear you out, so leave yourself some slack."
+  }
+ }
+}

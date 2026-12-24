@@ -11,3 +11,4 @@
 
 - 2026-12-07 / `frontend/tests/export-png.mjs` / `frontend/tests/export-server-check.mjs` / 导出图改为后端 Pillow 生成（`GET /api/market/export-card.png`），浏览器端 html2canvas 路径及其测试废弃。
 - 2026-12-23 / `frontend/src/components/farm/PlantSheet.jsx` / `frontend/src/components/farm/PlotMenu.jsx` / 空地改为在地块上弹环形菜单选种，占满屏的种植弹窗不再使用。
+- 2026-12-24 / `Backend/Service/mbti/questions.py`（二选一题库 20／60 题）→ `_archive/backend-mbti/questions_two_choice.py` / 同名文件改为五级量表题库（IPIP 公有领域题目） / 旧结果存的是票数，读取时不需要旧题库，仅留作参考。
