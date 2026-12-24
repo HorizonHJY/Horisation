@@ -1,0 +1,30 @@
+[
+  {
+    "case": "390 en",
+    "checks": 27,
+    "fail": [],
+    "overflow": 0,
+    "lookups": 3
+  },
+  {
+    "case": "390 zh",
+    "checks": 27,
+    "fail": [],
+    "overflow": 0,
+    "lookups": 3
+  },
+  {
+    "case": "1440 en",
+    "checks": 27,
+    "fail": [],
+    "overflow": 0,
+    "lookups": 3
+  },
+  {
+    "case": "1440 zh",
+    "checks": 27,
+    "fail": [],
+    "overflow": 0,
+    "lookups": 3
+  }
+]

@@ -6,6 +6,7 @@ import HandLoader from '../components/HandLoader'
 import { api } from '../api'
 import { useI18n, errText } from '../i18n/index.jsx'
 import { validatePassword } from '../utils'
+import { USERNAME_MIN, USERNAME_MAX, usernameProblem } from '../lib/username'
 
 const ROLES = ['horizon', 'admin', 'svip', 'vip', 'user']
 const ROLE_COLORS = {
@@ -173,10 +174,14 @@ export default function AdminUsers() {
   // ── Create ────────────────────────────────────────────────────────
   const createUser = async (e) => {
     e.preventDefault()
+    // Same rule as the signup page; the server checks it again.
+    const username = newUser.username.trim()
+    const problem = usernameProblem(username)
+    if (problem) { flash(t(`errors.${problem.code}`, problem.params), 'danger'); return }
     const pwErr = validatePassword(newUser.password)
     if (pwErr) { flash(t(pwErr), 'danger'); return }
     setCreating(true)
-    const d = await api.post('/api/auth/register', newUser)
+    const d = await api.post('/api/auth/register', { ...newUser, username })
     if (d.ok) {
       flash(t('admin.create.created'))
       setNewUser(EMPTY_NEW)
@@ -572,7 +577,16 @@ export default function AdminUsers() {
                       value={newUser[key]}
                       onChange={e => setNewUser(u => ({ ...u, [key]: e.target.value }))}
                       required={key !== 'email'}
+                      {...(key === 'username' ? {
+                        autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false,
+                        'aria-describedby': 'create-username-hint',
+                      } : null)}
                     />
+                    {key === 'username' && (
+                      <div id="create-username-hint" className="form-text">
+                        {t('admin.create.usernameHint', { min: USERNAME_MIN, max: USERNAME_MAX })}
+                      </div>
+                    )}
                   </div>
                 ))}
                 <div className="mb-3">

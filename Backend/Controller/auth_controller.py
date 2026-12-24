@@ -8,10 +8,14 @@ import re
 import os
 import io
 import zipfile
+from collections import deque
 from datetime import datetime
+from threading import Lock
+from time import monotonic
 from flask import Blueprint, request, jsonify, session, send_file, current_app
 from functools import wraps
 from .user_manager import user_manager
+from Backend.Service import username as username_rules
 
 # 创建认证蓝图
 auth_bp = Blueprint('auth', __name__, url_prefix='/api/auth')
@@ -130,6 +134,10 @@ def login():
             return jsonify({'ok': False, 'code': 'INVALID_CREDENTIALS',
                             'error': 'Invalid username or password'}), 401
 
+        # From here on the account is named as it is stored: the typed name may
+        # differ in letter case (user_manager._user_for_login).
+        username = user_info['username']
+
         from .market_db import db_get_user
         if user_manager.is_suspended(db_get_user(username)):
             return jsonify({'ok': False, 'code': 'SUSPENDED',
@@ -167,73 +175,205 @@ def logout():
     except Exception as e:
         return jsonify({'ok': False, 'error': f'Logout failed: {str(e)}'}), 500
 
+def _account_error(code, params=None, http_status=400):
+    """A failed signup / create-user answer: stable `code` for the page to
+    translate (errors.<code>), English `error` for an older client."""
+    body = {'ok': False, 'code': code,
+            'error': _ACCOUNT_MESSAGES.get(code) or username_rules.message_for(code, params)}
+    if params:
+        body['params'] = params
+    return jsonify(body), http_status
+
+
+_ACCOUNT_MESSAGES = {
+    'INVALID_JSON': 'Invalid JSON data',
+    'SIGNUP_FIELDS_REQUIRED': 'Username, password and invite code are required',
+    'CREDENTIALS_REQUIRED': 'Username and password required',
+    'INVITE_REQUIRED': 'Invite code is required',
+    'INVITE_INVALID': 'Invalid or expired invite code',
+    'INVALID_ROLE': 'Invalid role',
+    'RATE_LIMITED': 'Too many requests. Please wait a moment.',
+    'REGISTRATION_FAILED': 'Registration failed',
+}
+
+
+def _text_field(data, key):
+    """A trimmed string from a JSON body; anything that is not a string is ''."""
+    value = data.get(key)
+    return value.strip() if isinstance(value, str) else ''
+
+
+# ── Limits on the routes that can say whether a username exists ──────────────
+# Sliding windows, per gunicorn worker (so up to 4x with four workers), the
+# same trade-off as the farm limiter. Two keys, and a request must fit both:
+#   client       who is asking. Cloudflare's CF-Connecting-IP when present,
+#                because behind Cloudflare request.remote_addr is one of its
+#                edge addresses, shared by many visitors.
+#   invite code  nothing is answered without a valid one, and this bucket
+#                cannot be dodged by changing address or forging the header.
+_RATE_WINDOW = 600              # seconds
+_CHECK_PER_CLIENT = 20          # username lookups per client per window
+_CHECK_PER_INVITE = 100         # username lookups per invite code per window
+_SIGNUP_PER_CLIENT = 10         # signup submits per client per window
+_rate_hits = {}
+_rate_lock = Lock()
+_rate_last_prune = 0.0
+
+
+def _client_key():
+    return (request.headers.get('CF-Connecting-IP') or request.remote_addr or 'unknown')[:64]
+
+
+def _rate_allow(*buckets):
+    """buckets: (key, cap) pairs. Counts one hit in each only if every bucket
+    has room; False when any is full."""
+    global _rate_last_prune
+    now = monotonic()
+    floor = now - _RATE_WINDOW
+    with _rate_lock:
+        if now - _rate_last_prune >= _RATE_WINDOW:
+            for key, hits in list(_rate_hits.items()):
+                while hits and hits[0] <= floor:
+                    hits.popleft()
+                if not hits:
+                    del _rate_hits[key]
+            _rate_last_prune = now
+        queues = []
+        for key, cap in buckets:
+            hits = _rate_hits.setdefault(key, deque())
+            while hits and hits[0] <= floor:
+                hits.popleft()
+            if len(hits) >= cap:
+                return False
+            queues.append(hits)
+        for hits in queues:
+            hits.append(now)
+        return True
+
+
 @auth_bp.route('/register', methods=['POST'])
 @admin_required  # 只有管理员可以注册新用户
 def register():
-    """用户注册（管理员功能）"""
+    """用户注册（管理员功能）. Same username rule as /signup: both go through
+    user_manager.create_user_coded. Failures carry `code`."""
     try:
-        data = request.get_json()
-        if not data:
-            return jsonify({'ok': False, 'error': 'Invalid JSON data'}), 400
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return _account_error('INVALID_JSON')
 
-        username = data.get('username', '').strip()
-        password = data.get('password', '')
+        username = _text_field(data, 'username')
+        password = data.get('password') if isinstance(data.get('password'), str) else ''
         role = data.get('role', 'user')
-        email = data.get('email', '').strip()
-        display_name = data.get('display_name', '').strip()
+        email = _text_field(data, 'email')
+        display_name = _text_field(data, 'display_name')
 
         if not username or not password:
-            return jsonify({'ok': False, 'error': 'Username and password required'}), 400
+            return _account_error('CREDENTIALS_REQUIRED')
 
         pw_err = _validate_password(password)
         if pw_err:
             return jsonify({'ok': False, 'error': pw_err}), 400
 
-        success, message = user_manager.create_user(
+        success, code, params = user_manager.create_user_coded(
             username=username, password=password, role=role,
             email=email, display_name=display_name
         )
 
         if not success:
-            return jsonify({'ok': False, 'error': message}), 400
+            return _account_error(code, params, 409 if code == 'USERNAME_TAKEN' else 400)
 
-        return jsonify({'ok': True, 'message': message})
+        return jsonify({'ok': True, 'message': f'User {username} created successfully'})
 
-    except Exception as e:
-        return jsonify({'ok': False, 'error': f'Registration failed: {str(e)}'}), 500
+    except Exception:
+        current_app.logger.exception('register failed')
+        return _account_error('REGISTRATION_FAILED', http_status=500)
+
+
+@auth_bp.route('/username-available', methods=['POST'])
+def username_available():
+    """Is this username free? For the signup page, as the name is typed.
+
+    POST so the invite code stays out of URLs and access logs. Nothing about
+    existing accounts is answered without a valid invite code, and lookups are
+    capped per client and per invite code, so this cannot be used to list who
+    has an account. /signup checks everything again on submit.
+
+    200 {ok, available: true}
+    200 {ok, available: false, code, params?}   rule broken or name taken
+    400 INVITE_REQUIRED · 403 INVITE_INVALID · 429 RATE_LIMITED
+    """
+    from .market_db import validate_invite_code
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _account_error('INVALID_JSON')
+    username = _text_field(data, 'username')
+    invite_code = _text_field(data, 'invite_code')
+    if not invite_code:
+        return _account_error('INVITE_REQUIRED')
+    if not _rate_allow((('check', 'client', _client_key()), _CHECK_PER_CLIENT)):
+        return _account_error('RATE_LIMITED', http_status=429)
+    if not validate_invite_code(invite_code):
+        return _account_error('INVITE_INVALID', http_status=403)
+    # Only real codes get a bucket, so made-up ones cannot grow the table.
+    if not _rate_allow((('check', 'invite', invite_code), _CHECK_PER_INVITE)):
+        return _account_error('RATE_LIMITED', http_status=429)
+
+    problem = username_rules.username_problem(username)
+    if problem:
+        code, params = problem
+        body = {'ok': True, 'available': False, 'code': code}
+        if params:
+            body['params'] = params
+        return jsonify(body)
+    if user_manager.username_taken(username):
+        return jsonify({'ok': True, 'available': False, 'code': 'USERNAME_TAKEN'})
+    return jsonify({'ok': True, 'available': True})
 
 
 @auth_bp.route('/signup', methods=['POST'])
 def signup():
-    """Public self-registration — requires a valid invite code."""
+    """Public self-registration — requires a valid invite code.
+
+    Failures carry `code` (errors.<code> on the page). The password sentence
+    is the one exception: the page checks the same rule before submitting.
+    """
     from .market_db import validate_invite_code
-    data         = request.get_json() or {}
-    username     = data.get('username', '').strip()
-    password     = data.get('password', '')
-    display_name = data.get('display_name', '').strip()
-    invite_code  = data.get('invite_code', '').strip()
+    try:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return _account_error('INVALID_JSON')
+        username     = _text_field(data, 'username')
+        password     = data.get('password') if isinstance(data.get('password'), str) else ''
+        display_name = _text_field(data, 'display_name')
+        invite_code  = _text_field(data, 'invite_code')
 
-    if not username or not password or not invite_code:
-        return jsonify({'ok': False, 'error': 'Username, password and invite code are required'}), 400
-    pw_err = _validate_password(password)
-    if pw_err:
-        return jsonify({'ok': False, 'error': pw_err}), 400
-    if not validate_invite_code(invite_code):
-        return jsonify({'ok': False, 'error': 'Invalid or expired invite code'}), 403
+        if not username or not password or not invite_code:
+            return _account_error('SIGNUP_FIELDS_REQUIRED')
+        pw_err = _validate_password(password)
+        if pw_err:
+            return jsonify({'ok': False, 'error': pw_err}), 400
+        # A submit also says whether a name is taken, so it is capped too.
+        if not _rate_allow((('signup', 'client', _client_key()), _SIGNUP_PER_CLIENT)):
+            return _account_error('RATE_LIMITED', http_status=429)
+        if not validate_invite_code(invite_code):
+            return _account_error('INVITE_INVALID', http_status=403)
 
-    success, message = user_manager.create_user(
-        username=username, password=password, role='user',
-        display_name=display_name or username,
-    )
-    if not success:
-        return jsonify({'ok': False, 'error': message}), 400
+        success, code, params = user_manager.create_user_coded(
+            username=username, password=password, role='user',
+            display_name=display_name or username,
+        )
+        if not success:
+            return _account_error(code, params, 409 if code == 'USERNAME_TAKEN' else 400)
 
-    # Auto-login
-    session_token = user_manager.create_session(username)
-    session.permanent = True
-    session['session_token'] = session_token
-    _, user_info = user_manager.authenticate_user(username, password)
-    return jsonify({'ok': True, 'user': user_info})
+        # Auto-login
+        session_token = user_manager.create_session(username)
+        session.permanent = True
+        session['session_token'] = session_token
+        _, user_info = user_manager.authenticate_user(username, password)
+        return jsonify({'ok': True, 'user': user_info})
+    except Exception:
+        current_app.logger.exception('signup failed')
+        return _account_error('REGISTRATION_FAILED', http_status=500)
 
 
 # ── Invite code management (horizon only) ─────────────────────────────────────
