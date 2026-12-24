@@ -2273,7 +2273,7 @@ const en = {
   },
   "errors": {
     "MBTI_ANSWERS_INVALID": "Those answers could not be scored. Start the test again.",
-    "MBTI_QUESTIONS_CHANGED": "The questions have been updated. Reload the page and start again.",
+    "MBTI_QUESTIONS_CHANGED": "The questions have been updated. Start over to answer the new ones.",
     "ANNOUNCEMENT_NOT_FOUND": "Announcement not found.",
     "BODY_REQUIRED": "A body is required in at least one language.",
     "BODY_TOO_LONG": "Body must be at most 1000 characters.",
@@ -2900,6 +2900,7 @@ const en = {
     "source": "The statements come from the public-domain International Personality Item Pool (ipip.ori.org).",
     "lastResult": "Your current result",
     "backToResult": "Back to my result",
+    "startOver": "Start over",
     "quick": "Quick",
     "quickHint": "About 3 min · a rough read",
     "standard": "Standard",

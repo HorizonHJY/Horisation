@@ -459,7 +459,7 @@ Owned by `mbti_db.py`. One row per finished test; the newest row is the current 
 | identity | VARCHAR(1) NULL | A / T; NULL on two-choice rows, never backfilled |
 | scoring | VARCHAR(20) NULL | Question bank version; NULL = old two-choice test |
 
-`identity` and `scoring` were added 2026-12-24 by a guarded `ALTER TABLE` in `init_mbti_db()`. Details: [mbti.md](mbti.md).
+`identity` and `scoring` were added 2026-12-24 by `init_mbti_db()`: a read-only check first, then `BEGIN IMMEDIATE`, a second check and `ALTER TABLE` only when a column is missing (safe with several workers starting together). They are both set or both NULL. Any analysis of `counts_json` must split on `scoring IS NULL`: votes on old rows, percentages on new ones. A new row takes over the `visibility` of the person's previous one (`friends` for a first result). Details: [mbti.md](mbti.md).
 
 ### Table: `ai_usage` (AI 调用记账 —— AI 层私有)
 

@@ -4,6 +4,9 @@
 // the bank version; a new result reads INFP-T with five bars, an old one INFP
 // with four; every earlier result opens from the list and leads back.
 //
+// The last question never hands itself in, and a quiz whose questions changed
+// can start over without a page reload.
+//
 //   PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/mbti-likert-check.mjs
 //
 // Screenshots go to Doc/fix-shots/2026-12-24-mbti-likert-at/.
@@ -40,7 +43,7 @@ const browser = await launchBrowser(chromium)
 async function open(width, lang, theme, rows, route = '/mbti') {
   const context = await browser.newContext({ viewport: VIEWPORTS[width], hasTouch: width === 390, isMobile: width === 390 })
   await mockApi(context)
-  const state = { rows, posts: [], fail: null }
+  const state = { rows, posts: [], fail: null, bank, loads: 0, loadFail: false }
   await context.route('**/api/auth/profile', json(() => ({ ok: true, user: { ...USER, lang: null } })))
   await context.route('**/api/mbti/me', json(() => ({
     ok: true, result: state.rows[0] || null, history: state.rows, ...(state.rows[0] ? cardsFor(state.rows[0]) : {}),
@@ -53,7 +56,10 @@ async function open(width, lang, theme, rows, route = '/mbti') {
       like_count: 0, liked_by_me: false, reply_count: 0, top_replies: [], reply_to: null }],
   }))
   await context.route('**/api/mbti/types', json({ ok: true, types, identities }))
-  await context.route('**/api/mbti/questions*', json({ ok: true, mode: 'short', bank, questions }))
+  await context.route('**/api/mbti/questions*', r => {
+    state.loads++
+    return state.loadFail ? json({ ok: false, error: 'down for a moment' }, 500)(r) : json({ ok: true, mode: 'short', bank: state.bank, questions })(r)
+  })
   await context.route('**/api/mbti/submit', async r => {
     state.posts.push(r.request().postDataJSON())
     if (state.fail) return json(state.fail, 400)(r)
@@ -164,18 +170,59 @@ try {
       if (await backItem.count()) await backItem.first().click()
       await label(5).waitFor()
 
-      // Finish. A refused submit keeps the answers and can be sent again.
-      state.fail = { ok: false, code: 'MBTI_QUESTIONS_CHANGED', error: 'raw server text' }
-      for (let n = 3; n < 25; n++) {
-        await label(2).click()
-        if (n < 24) await at(n + 1)
+      // The last answer is only selected: it can be changed, by tap or by
+      // Enter, and nothing is sent until "see my result".
+      const finish = page.getByRole('button', { name: dict.mbti.finish, exact: true })
+      const answerFrom = async first => {
+        for (let n = first; n < 24; n++) { await label(2).click(); await at(n + 1) }
       }
-      await page.getByRole('alert').filter({ hasText: dict.errors.MBTI_QUESTIONS_CHANGED }).waitFor()
-      state.fail = null
-      await page.getByRole('button', { name: dict.mbti.finish, exact: true }).click()
+      await answerFrom(3)
+      assert.ok(await finish.isDisabled())
+      await label(4).click()
+      await label(3).focus(); await page.keyboard.press('Enter')
+      await label(2).dblclick()
+      await page.waitForTimeout(500)
+      assert.equal(await statement.innerText(), text(questions[24]))
+      assert.equal(await label(2).getAttribute('aria-checked'), 'true')
+      assert.equal(state.posts.length, 0, 'the last question handed itself in')
+      await page.mouse.move(2, 2)
+      await noOverflow(page)
+      await shot(page, 'quiz-last')
+
+      // A failed submit keeps the answers and can be sent again.
+      const answers = [4, 5, 1, ...Array(22).fill(2)]
+      const alert = page.getByRole('alert')
+      state.fail = { ok: false, code: 'MBTI_ANSWERS_INVALID', error: 'raw server text' }
+      await finish.click()
+      await alert.filter({ hasText: dict.errors.MBTI_ANSWERS_INVALID }).waitFor()
+      assert.equal(await label(2).getAttribute('aria-checked'), 'true')
+
+      // The questions changed meanwhile: "Start over" replaces the button,
+      // fetches them again with the new version and begins empty.
+      state.fail = { ok: false, code: 'MBTI_QUESTIONS_CHANGED', error: 'raw server text' }
+      await finish.click()
+      await alert.filter({ hasText: dict.errors.MBTI_QUESTIONS_CHANGED }).waitFor()
+      assert.equal(await finish.count(), 0)
+      const startOver = page.getByRole('button', { name: dict.mbti.startOver, exact: true })
+      assert.ok((await startOver.boundingBox()).height >= 44)
+      await noOverflow(page)
+      await shot(page, 'quiz-changed')
+      state.fail = null; state.bank = 'likert-v2'
+      const loads = state.loads
+      await page.evaluate(() => { window.__sameDocument = true })
+      await startOver.click()
+      await at(0)
+      assert.equal(state.loads, loads + 1)
+      assert.ok(await page.evaluate(() => window.__sameDocument), 'no page reload')
+      assert.equal(await alert.count() + await page.getByRole('radio', { checked: true }).count(), 0)
+      await page.waitForFunction(() => scrollY === 0)
+      await answerFrom(0)
+      await label(2).click()
+      await finish.click()
       await xl.waitFor()
-      const expected = { mode: 'short', bank, answers: [4, 5, 1, ...Array(22).fill(2)] }
-      assert.deepEqual(state.posts, [expected, expected])
+      assert.deepEqual(state.posts, [
+        { mode: 'short', bank, answers }, { mode: 'short', bank, answers },
+        { mode: 'short', bank: 'likert-v2', answers: Array(25).fill(2) }])
 
       // New result: suffix, five percentage bars, A/T text, right image.
       assert.equal(await xl.innerText(), 'INFP-T')
@@ -215,6 +262,23 @@ try {
       passed++
       console.log(`ok ${width} ${lang}`)
     }
+  }
+
+  // "Start over" while the questions cannot be loaded: the start page says so,
+  // instead of the same outdated questions again.
+  {
+    const { context, page, state } = await open(390, 'en', 'light', [])
+    await page.locator('.mbti-mode__card').first().click()
+    for (let n = 0; n < 25; n++) {
+      await page.waitForFunction(s => document.querySelector('.mbti-q__statement')?.textContent === s, questions[n].statement_en)
+      await page.getByRole('radio').first().click()
+    }
+    state.fail = { ok: false, code: 'MBTI_QUESTIONS_CHANGED' }; state.loadFail = true
+    await page.getByRole('button', { name: en.mbti.finish, exact: true }).click()
+    await page.getByRole('button', { name: en.mbti.startOver, exact: true }).click()
+    await page.getByRole('alert').filter({ hasText: 'down for a moment' }).waitFor()
+    assert.equal(await page.locator('.mbti-mode__card').count(), 2)
+    await context.close()
   }
 
   // Dark theme, one pass for the eye.

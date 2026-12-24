@@ -108,12 +108,13 @@ const SCALE = [1, 2, 3, 4, 5]
 // swallows the second half of a double click.
 const ADVANCE_MS = 180
 
-function Quiz({ questions, mode, bank, onDone, onCancel, onBackToResult }) {
+function Quiz({ questions, mode, bank, onDone, onStartOver, onCancel, onBackToResult }) {
   const { t, lang } = useI18n()
   const [i, setI] = useState(0)
   const [answers, setAnswers] = useState([])     // answers[n] is 1..5, or undefined
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [stale, setStale] = useState(false)     // the questions changed since this quiz was loaded
   const timer = useRef(null)
   const group = useRef(null)
   const moved = useRef(false)
@@ -135,29 +136,34 @@ function Quiz({ questions, mode, bank, onDone, onCancel, onBackToResult }) {
   const goTo = (n) => {
     clearTimeout(timer.current); timer.current = null
     moved.current = true
-    setError(''); setI(n)
+    setError(''); setStale(false); setI(n)
   }
 
   const submit = async (all) => {
-    setSubmitting(true); setError('')
+    setSubmitting(true); setError(''); setStale(false)
     const d = await api.post('/api/mbti/submit', { mode, bank, answers: all })
     setSubmitting(false)
-    if (!d.ok) { setError(errText(d, t, 'mbti.submitFailed')); return }
+    if (!d.ok) {
+      setError(errText(d, t, 'mbti.submitFailed'))
+      setStale(d.code === 'MBTI_QUESTIONS_CHANGED')
+      return
+    }
     onDone(d)
   }
 
-  const advance = (all) => (i + 1 < total ? goTo(i + 1) : submit(all))
+  const last = i + 1 === total
 
   const choose = (value) => {
     if (timer.current) return
     const next = [...answers]
     next[i] = value
     setAnswers(next)
-    timer.current = setTimeout(() => { timer.current = null; advance(next) }, ADVANCE_MS)
+    // The last answer is only selected; handing in is the button's job.
+    if (!last) timer.current = setTimeout(() => goTo(i + 1), ADVANCE_MS)
   }
 
   // Arrow keys move the choice, as in any radio group, and stay on the
-  // question; Enter, Space or a tap picks and goes on.
+  // question; Enter, Space or a tap picks and, before the last one, goes on.
   const onKeyDown = (e, value) => {
     if (e.key === 'Enter' && e.repeat) { e.preventDefault(); return }
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
@@ -208,9 +214,13 @@ function Quiz({ questions, mode, bank, onDone, onCancel, onBackToResult }) {
         <button type='button' className='btn btn-outline-secondary' onClick={() => goTo(i - 1)} disabled={i === 0}>
           <i className='fas fa-arrow-left me-1' aria-hidden='true' />{t('mbti.back')}
         </button>
-        <button type='button' className='btn btn-primary' onClick={() => { if (!timer.current) advance(answers) }} disabled={!picked}>
-          {t(i + 1 < total ? 'mbti.next' : 'mbti.finish')}
-        </button>
+        {stale ? (
+          <button type='button' className='btn btn-primary' onClick={onStartOver}>{t('mbti.startOver')}</button>
+        ) : (
+          <button type='button' className='btn btn-primary' onClick={() => { if (!timer.current) last ? submit(answers) : goTo(i + 1) }} disabled={!picked}>
+            {t(last ? 'mbti.finish' : 'mbti.next')}
+          </button>
+        )}
         <span className='mbti-quiz__leave'>
           <button type='button' className='btn btn-link text-muted' onClick={onCancel}>{t('mbti.quit')}</button>
           {onBackToResult && (
@@ -347,13 +357,15 @@ export default function Mbti() {
 
   useEffect(() => { loadMe() }, [loadMe])
   // Each stage starts at its top; Retake and the mode cards sit far down.
-  useEffect(() => { window.scrollTo({ top: 0 }) }, [stage])
+  useEffect(() => { window.scrollTo({ top: 0 }) }, [stage, questions])
 
+  // Also the way out when the questions changed under a running quiz: the quiz
+  // is unmounted while loading, so it comes back empty with the new questions.
   const start = async (m) => {
     setMode(m); setLoading(true); setNotice('')
     const d = await api.get('/api/mbti/questions?mode=' + m)
     setLoading(false)
-    if (!d.ok) { setNotice(errText(d, t, 'mbti.loadFailed')); return }
+    if (!d.ok) { setNotice(errText(d, t, 'mbti.loadFailed')); setStage('intro'); return }
     setQuestions(d.questions); setBank(d.bank)
     setStage('quiz')
   }
@@ -407,7 +419,7 @@ export default function Mbti() {
         </div>
         {notice && <p className='mbti-quiz__error mb-3' role='alert'>{notice}</p>}
         {stage === 'intro'  && <Intro existing={existing} onStart={start} onBackToResult={backToResult} />}
-        {stage === 'quiz'   && <Quiz questions={questions} mode={mode} bank={bank} onDone={finish} onCancel={() => setStage('intro')} onBackToResult={backToResult} />}
+        {stage === 'quiz'   && <Quiz questions={questions} mode={mode} bank={bank} onDone={finish} onStartOver={() => start(mode)} onCancel={() => setStage('intro')} onBackToResult={backToResult} />}
         {stage === 'result' && resultData && <Result data={resultData} history={history} onRetake={retake} onOpen={openResult} onBackToResult={backToResult} />}
       </div>
     </div>

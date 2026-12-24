@@ -2246,7 +2246,7 @@ const zh = {
   },
   "errors": {
     "MBTI_ANSWERS_INVALID": "这份答案无法计分，请重新开始测试。",
-    "MBTI_QUESTIONS_CHANGED": "题目已经更新，请刷新页面重新开始。",
+    "MBTI_QUESTIONS_CHANGED": "题目已经更新，请重新开始答题。",
     "ANNOUNCEMENT_NOT_FOUND": "公告不存在。",
     "BODY_REQUIRED": "请至少填写一种语言的正文。",
     "BODY_TOO_LONG": "正文不能超过 1000 字。",
@@ -2867,6 +2867,7 @@ const zh = {
     "source": "题目来自公有领域的国际人格题库 IPIP（ipip.ori.org），中文为本站翻译。",
     "lastResult": "你当前的结果",
     "backToResult": "回到当前结果",
+    "startOver": "重新开始",
     "quick": "快速版",
     "quickHint": "大概 3 分钟 · 粗略看看",
     "standard": "标准版",

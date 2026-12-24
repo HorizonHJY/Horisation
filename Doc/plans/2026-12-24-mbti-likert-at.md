@@ -67,7 +67,8 @@ ALTER TABLE mbti_results ADD COLUMN identity VARCHAR(1);
 ALTER TABLE mbti_results ADD COLUMN scoring VARCHAR(20);
 ```
 
-- `init_mbti_db()` 启动时先看 `PRAGMA table_info` 再加，可重复运行。
+- `init_mbti_db()` 启动时先只读检查 `PRAGMA table_info`；缺列才 `BEGIN IMMEDIATE`、再查一次、加列、提交。多个 gunicorn 进程同时启动也只加一次，平时启动不拿写锁。加列真的失败会报错。
+- 新结果沿用同一个人上一行的 `visibility`，第一次是 `friends`。`identity` 和 `scoring` 必须同时有值或同时为空，`record()` 会检查。
 - 新行的 `counts_json`：八个字母的百分比，加 `"identity": {"A": 30, "T": 70}`。读取时只看 `scoring` 是否为空来区分新旧。
 - 查询没有变化，仍走 `idx_mbti_user_taken`。每次测试一行，增长很慢。
 - 回滚：旧代码忽略两个新列，也能读新行（四个字母和八个百分比都在）。上线前按惯例备份数据库。

@@ -2,7 +2,13 @@
 
 In-memory / temporary SQLite only; the application database is never opened.
 """
+import ast
 import json
+import os
+import sqlite3
+import subprocess
+import sys
+import time
 from collections import Counter
 from functools import wraps
 from pathlib import Path
@@ -10,16 +16,24 @@ from types import SimpleNamespace
 
 import pytest
 from flask import Blueprint, Flask, jsonify, request, session
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
 from Backend.Controller import mbti_db
 from Backend.Service.mbti import questions as bank
 from Backend.Service.mbti.types import IDENTITIES, TYPES
-from tests.test_meetup_lifecycle import _lift
 
+ROOT = Path(__file__).parent.parent
 PER_SCALE = {'short': 5, 'full': 12}
 POLES = {scale: (first, second) for scale, first, second in bank.SCALES}
+
+
+def _lift(filename, names, scope):
+    """exec() the named top-level functions of a controller into `scope`."""
+    tree = ast.parse((ROOT / 'Backend/Controller' / filename).read_text(encoding='utf-8'))
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name in names:
+            exec(compile(ast.Module(body=[node], type_ignores=[]), filename, 'exec'), scope)
 
 
 def answers_for(mode, target):
@@ -125,6 +139,20 @@ def test_rounding_never_contradicts_the_letter(mode):
             answers[i] = 1 + step if bank._bank(mode)[i]['pole'] == 'E' else 5 - step
         r = bank.score(mode, answers)
         assert (r['type'][0] == 'E') == (r['counts']['E'] >= 50)
+
+
+@pytest.mark.parametrize('points,percent', [(6, 13), (18, 38), (23, 48), (24, 50), (30, 63), (42, 88)])
+def test_half_percent_rounds_up_and_the_pair_adds_to_100(points, percent):
+    # 48 points a scale: 6 points = 12.5. The short form has 20, so no halves.
+    rows = bank._bank('full')
+    answers, left = [3] * len(rows), points
+    for i, q in enumerate(rows):
+        if q['scale'] == 'AT':
+            step = min(4, left); left -= step
+            answers[i] = 1 + step if q['pole'] == 'A' else 5 - step
+    r = bank.score('full', answers)
+    assert r['identity_counts'] == {'A': percent, 'T': 100 - percent}
+    assert r['identity'] == ('A' if points >= 24 else 'T')
 
 
 @pytest.mark.parametrize('bad', [0, 6, -1, 2.0, '3', None, True, [3]])
@@ -259,6 +287,33 @@ def test_visibility_rules_are_unchanged(api, visibility, seen_by):
             assert d == {'ok': True, 'result': None, 'type_card': None, 'identity_card': None}
 
 
+@pytest.mark.parametrize('visibility', ['public', 'friends', 'private'])
+def test_retake_keeps_the_visibility_of_the_result_before_it(api, visibility):
+    add_legacy('ana', visibility)
+    add_legacy('ben', 'public')           # someone else's setting is not used
+    r = api('ana').post('/api/mbti/submit', json=body()).get_json()['result']
+    assert (r['label'], r['visibility']) == ('ESTJ-A', visibility)
+    # The board badge reads the row as a visitor would.
+    seen = mbti_db.latest_visible('ana', viewer=None, is_friend=False)
+    assert (seen and seen['label']) == ('ESTJ-A' if visibility == 'public' else None)
+
+
+def test_retake_follows_the_newest_row_and_a_first_result_is_for_friends(api):
+    c = api('ana')
+    assert c.post('/api/mbti/submit', json=body()).get_json()['result']['visibility'] == 'friends'
+    for visibility in ('public', 'private'):
+        c.patch('/api/mbti/me/visibility', json={'visibility': visibility})
+        assert c.post('/api/mbti/submit', json=body()).get_json()['result']['visibility'] == visibility
+    assert [r['visibility'] for r in mbti_db.history('ana')] == ['private', 'private', 'public']
+
+
+@pytest.mark.parametrize('identity,scoring', [('A', None), (None, 'likert-v1'), ('X', 'likert-v1'), ('', 'likert-v1')])
+def test_identity_and_scoring_are_stored_together_or_not_at_all(api, identity, scoring):
+    with pytest.raises(ValueError):
+        mbti_db.record('ana', 'INFP', {'E': 40, 'I': 60}, 'short', identity=identity, scoring=scoring)
+    assert mbti_db.history('ana') == []
+
+
 # ── Migration ─────────────────────────────────────────────────────────
 
 OLD_SCHEMA = '''CREATE TABLE mbti_results (
@@ -267,18 +322,32 @@ OLD_SCHEMA = '''CREATE TABLE mbti_results (
     taken_at DATETIME NOT NULL, PRIMARY KEY (id))'''
 
 
+OLD_ROWS = [
+    ('r1', 'ana', 'INFP', '{"E": 2, "I": 3, "S": 1, "N": 4, "T": 2, "F": 3, "J": 1, "P": 4}',
+     'short', 'public', '2026-10-20 12:00:00.000000'),
+    ('r2', 'ana', 'ESTJ', '{"E": 15, "I": 0}', 'full', 'private', '2026-11-20 12:00:00.000000'),
+    ('r3', 'ben', 'ENTP', '{"E": 5, "I": 0}', 'short', 'friends', '2026-11-21 12:00:00.000000'),
+    ('r4', 'cat', 'ISFJ', '{"E": 1, "I": 4}', 'short', 'public', '2026-11-22 12:00:00.000000'),
+    ('r5', 'dan', 'ISTP', '{"E": 0, "I": 15}', 'full', 'private', '2026-11-23 12:00:00.000000'),
+]
+
+
+def make_old_db(path):
+    """A database as the two-choice release left it, WAL like the live one."""
+    db = sqlite3.connect(path)
+    db.execute('PRAGMA journal_mode=WAL')
+    db.execute(OLD_SCHEMA)
+    db.execute('CREATE INDEX ix_mbti_results_username ON mbti_results (username)')
+    db.execute('CREATE INDEX ix_mbti_results_taken_at ON mbti_results (taken_at)')
+    db.execute('CREATE INDEX idx_mbti_user_taken ON mbti_results (username, taken_at)')
+    db.executemany('INSERT INTO mbti_results VALUES (?,?,?,?,?,?,?)', OLD_ROWS)
+    db.commit(); db.close()
+
+
 def test_migration_adds_two_nullable_columns_and_keeps_old_rows(tmp_path, monkeypatch):
+    rows = OLD_ROWS
+    make_old_db(tmp_path / 'old.db')
     engine = create_engine(f'sqlite:///{tmp_path / "old.db"}')
-    rows = [('r1', 'ana', 'INFP', '{"E": 2, "I": 3, "S": 1, "N": 4, "T": 2, "F": 3, "J": 1, "P": 4}',
-             'short', 'public', '2026-10-20 12:00:00.000000'),
-            ('r2', 'ana', 'ESTJ', '{"E": 15, "I": 0}', 'full', 'private', '2026-11-20 12:00:00.000000')]
-    with engine.begin() as c:
-        c.execute(text(OLD_SCHEMA))
-        c.execute(text('CREATE INDEX ix_mbti_results_username ON mbti_results (username)'))
-        c.execute(text('CREATE INDEX ix_mbti_results_taken_at ON mbti_results (taken_at)'))
-        c.execute(text('CREATE INDEX idx_mbti_user_taken ON mbti_results (username, taken_at)'))
-        for r in rows:
-            c.exec_driver_sql('INSERT INTO mbti_results VALUES (?,?,?,?,?,?,?)', r)
 
     def snapshot():
         with engine.connect() as c:
@@ -300,10 +369,82 @@ def test_migration_adds_two_nullable_columns_and_keeps_old_rows(tmp_path, monkey
     assert [(h['id'], h['label'], h['identity'], h['scoring']) for h in history] == [
         ('r2', 'ESTJ', None, None), ('r1', 'INFP', None, None)]
     assert history[1]['counts'] == json.loads(rows[0][3])
+    # What a visitor / a friend sees of each person is what they saw before.
+    seen = {name: [bool(mbti_db.latest_visible(name, 'eve', friend)) for friend in (False, True)]
+            for name in ('ana', 'ben', 'cat', 'dan')}
+    assert seen == {'ana': [False, False], 'ben': [False, True], 'cat': [True, True], 'dan': [False, False]}
     mbti_db.record('ana', 'INFP', {'E': 40, 'I': 60}, 'short', identity='T',
                    identity_counts={'A': 20, 'T': 80}, scoring=bank.BANK_VERSION)
     assert mbti_db.latest('ana')['label'] == 'INFP-T'
     engine.dispose()
+
+
+def test_a_normal_start_only_reads_the_schema(tmp_path, monkeypatch):
+    make_old_db(tmp_path / 'old.db')
+    engine = create_engine(f'sqlite:///{tmp_path / "old.db"}')
+    monkeypatch.setattr(mbti_db, 'engine', engine)
+    sent = []
+    event.listen(engine, 'before_cursor_execute', lambda conn, cur, sql, *rest: sent.append(sql.strip()))
+    mbti_db.init_mbti_db()
+    assert [s for s in sent if s.startswith(('BEGIN', 'ALTER'))] == [
+        'BEGIN IMMEDIATE', 'ALTER TABLE mbti_results ADD COLUMN identity VARCHAR(1)',
+        'ALTER TABLE mbti_results ADD COLUMN scoring VARCHAR(20)']
+    sent.clear()
+    mbti_db.init_mbti_db()
+    assert sent and all(s.startswith(('PRAGMA', 'SELECT')) for s in sent), sent
+    engine.dispose()
+
+
+def test_a_real_migration_failure_is_raised(tmp_path, monkeypatch):
+    make_old_db(tmp_path / 'old.db')
+    engine = create_engine(f'sqlite:///{tmp_path / "old.db"}', connect_args={'timeout': 0.1})
+    monkeypatch.setattr(mbti_db, 'engine', engine)
+    holder = sqlite3.connect(tmp_path / 'old.db')
+    holder.execute('BEGIN IMMEDIATE')
+    with pytest.raises(Exception, match='locked'):
+        mbti_db.init_mbti_db()
+    holder.rollback(); holder.close()
+    mbti_db.init_mbti_db()
+    engine.dispose()
+
+
+# One gunicorn worker: the real module with its own engine, started in a folder
+# whose _data/market.db is an old one. All workers wait for the same "go" file.
+WORKER = '''
+import os, time
+from Backend.Controller import mbti_db
+open(f"ready-{os.getpid()}", "w").close()
+while not os.path.exists("go"):
+    time.sleep(0.0005)
+mbti_db.init_mbti_db()
+'''
+
+
+@pytest.mark.parametrize('run', range(3))
+def test_workers_starting_together_add_the_columns_once(tmp_path, run):
+    (tmp_path / '_data').mkdir()
+    make_old_db(tmp_path / '_data/market.db')
+    env = {**os.environ, 'PYTHONPATH': str(ROOT), 'PYTHONDONTWRITEBYTECODE': '1'}
+    log = open(tmp_path / 'errors.txt', 'w')     # a file: nobody reads a pipe while waiting
+    procs = [subprocess.Popen([sys.executable, '-c', WORKER], cwd=tmp_path, env=env, stderr=log)
+             for _ in range(6)]
+    try:
+        deadline = time.monotonic() + 60
+        while len(list(tmp_path.glob('ready-*'))) < len(procs) and time.monotonic() < deadline:
+            time.sleep(0.005)
+        (tmp_path / 'go').touch()
+        codes = [p.wait(timeout=60) for p in procs]
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+        log.close()
+    assert codes == [0] * len(procs), (tmp_path / 'errors.txt').read_text(encoding='utf-8', errors='replace')
+    db = sqlite3.connect(tmp_path / '_data/market.db')
+    columns = [r[1] for r in db.execute('PRAGMA table_info(mbti_results)')]
+    assert len(columns) == 9 and columns[-2:] == ['identity', 'scoring']
+    assert db.execute('SELECT * FROM mbti_results ORDER BY id').fetchall() == [r + (None, None) for r in OLD_ROWS]
+    db.close()
 
 
 def test_browser_check_fixture_matches_the_bank():

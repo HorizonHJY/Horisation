@@ -4438,7 +4438,7 @@ button.fr-chip:hover { filter: brightness(.96); }
                       background: var(--accent-text);
                       border-radius: 3px; transition: width .2s; }
 .mbti-progress__label { position: absolute; right: 0; top: 10px; }
-.mbti-q__statement { font-size: 1.15rem; line-height: 1.5; color: var(--text-primary, #111); margin: 0 0 18px; }
+.mbti-q__statement { font-size: 1.15rem; line-height: 1.5; color: var(--text-primary); margin: 0 0 18px; }
 .mbti-q__prompt { margin: 40px 0 6px; color: var(--text-muted); font-size: .95rem; }
 /* Five-point scale: a stacked list on a phone, five columns from 768px. */
 .mbti-scale { display: flex; flex-direction: column; gap: 8px; }
@@ -4513,7 +4513,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .mbti-two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 10px; }
 .mbti-list { list-style: none; padding: 0; margin: 4px 0 0; }
 .mbti-list li { padding: 4px 0 4px 16px; position: relative; font-size: .9rem;
-                color: var(--text-primary, #111); border-bottom: 1px dashed var(--border-medium); }
+                color: var(--text-primary); border-bottom: 1px dashed var(--border-medium); }
 .mbti-list li:last-child { border-bottom: 0; }
 .mbti-list li::before { content: '✓'; position: absolute; left: 0; top: 4px; color: #6366f1; font-weight: 700; }
 .mbti-list--muted li::before { content: '!'; color: #94a3b8; }

@@ -167,7 +167,8 @@ def score(mode: str, answers: list[int]) -> dict:
     for scale, first, second in SCALES:
         # Decided on the raw points, so rounding can never flip a letter.
         letter = first if points[scale] * 2 >= sizes[scale] else second
-        pct = round(points[scale] * 100 / sizes[scale])
+        # Half rounds up (12.5 -> 13); round() would give the even 12.
+        pct = (points[scale] * 200 + sizes[scale]) // (2 * sizes[scale])
         pair = {first: pct, second: 100 - pct}
         if scale == IDENTITY_SCALE:
             identity, identity_counts = letter, pair
