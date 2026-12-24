@@ -90,9 +90,10 @@ export function lastBumpCommit(repo) {
 const lines = text => text.split('\n').filter(Boolean)
 const messageOf = (repo, sha) => git(repo, ['log', '-1', '--format=%B', sha])
 
-/** Files a commit changed. For a merge: only what differs from every parent
- *  (a conflict resolution or a hand edit), since the merged commits are
- *  judged on their own. -z keeps non-ASCII paths unquoted. */
+/** Files a commit changed. For a merge: only what differs from every parent,
+ *  since the merged commits are judged on their own. That is a conflict
+ *  resolution or a hand edit, and also any file both sides changed even when
+ *  git merged it cleanly, which errs on the side of asking for a bump. -z keeps non-ASCII paths unquoted. */
 function filesOf(repo, sha, isMerge) {
   const args = ['diff-tree', '--no-commit-id', '--name-only', '-r', '-z']
   return git(repo, [...args, ...(isMerge ? ['-c'] : []), sha]).split('\0').filter(Boolean)
@@ -117,8 +118,10 @@ export function checkReleaseBump(repo) {
   const merges = new Set(lines(git(repo, ['rev-list', '--merges', `${base}..HEAD`])))
   const commits = lines(git(repo, ['rev-list', `${base}..HEAD`]))
   // A tagged merge speaks for the commits it brought in, and only those.
+  // Only merges on HEAD's own line count: a tagged "merge main into my
+  // branch" inside a topic must not speak for main's unreleased work.
   const covered = new Set()
-  for (const sha of merges) {
+  for (const sha of lines(git(repo, ['rev-list', '--first-parent', '--merges', `${base}..HEAD`]))) {
     if (!isTagged(messageOf(repo, sha))) continue
     for (const c of lines(git(repo, ['rev-list', `${sha}^1..${sha}`]))) covered.add(c)
   }

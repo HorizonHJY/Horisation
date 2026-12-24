@@ -129,6 +129,21 @@ test('a tagged merge covers what it brought in, and stays covered on later pushe
   assert.equal(checkReleaseBump(r.dir).ok, true)
 })
 
+test('a tagged sync merge inside a topic does not clear what main was waiting to release', () => {
+  const r = repo()
+  r.git('checkout', '-q', '-b', 'topic')
+  r.commit(`chore: tooling\n\n${SKIP_TAG}`, { 'scripts/tool.mjs': '1\n' })
+  r.git('checkout', '-q', 'main')
+  r.commit('feat: unreleased on main', { 'app.py': 'a = 10\n' })
+  r.git('checkout', '-q', 'topic')
+  r.git('merge', '-q', '--no-ff', 'main', '-m', `Merge main into topic\n\n${SKIP_TAG}`)
+  r.git('checkout', '-q', 'main')
+  r.git('merge', '-q', '--no-ff', 'topic', '-m', 'Merge pull request #2')
+  const result = checkReleaseBump(r.dir)
+  assert.equal(result.ok, false)
+  assert.deepEqual(result.offenders.map(o => o.subject), ['feat: unreleased on main'])
+})
+
 test('code changed by hand inside a merge commit is seen', () => {
   const r = repo()
   r.git('checkout', '-q', '-b', 'topic')
