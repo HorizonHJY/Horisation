@@ -172,13 +172,15 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | Method | Route | Response / input |
 | --- | --- | --- |
 | GET | `/api/farm/me` | `plots, coins, level, warehouse_count, warehouse_cap, unlocked, free_seeds, items, steals_today, steal_cap, today` |
-| GET | `/api/farm/shop` | `categories:[{key,items:[...]}], prices_day`; crop prices/unlocks/planted counts/limits, fertilizer and next plot |
+| GET | `/api/farm/shop` | `categories:[{key,items:[...]}], prices_day`; crop prices/unlocks/planted counts/limits, fertilizer and next plot; plus `progress`, `levels`, `xp_sources` |
 | GET | `/api/farm/prices` | Read-only `day,items:[{slug,zh,en,category,price,prev_price,is_hot}]` for all 12 crops; prices in coins per crop, Chicago business day |
+| GET | `/api/farm/prices/history?crop=&days=7\|30` | Read-only `crop,days,today,points:[{day,price}]`, oldest first, from the first stored day at the earliest, ending today; 400 `UNKNOWN_CROP` / `BAD_RANGE` |
 | GET | `/api/farm/warehouse` | `items:[{crop,quantity,today_price,is_hot}], total, cap`; own positive stock only |
 | POST | `/api/farm/sell` | `{items:[{crop,quantity}]}` → updated Me + `sold:[{crop,quantity,unit_price,coins}],coins_gained` |
 | POST | `/api/farm/buy` | `{item_type:'plot'}` / `{item_type:'unlock',crop}` / `{item_type:'fertilizer',quantity?:1}` → updated Me plus `bought,cost` |
 | POST | `/api/farm/plant` | `{slot,crop}` → updated Me + `planted` |
 | POST | `/api/farm/harvest` | `{slot}` → updated Me + `gained,crop,farm_xp_awarded,xp_delta` |
+| POST | `/api/farm/harvest_all` | No body → updated Me + `harvested:[{slot,crop,gained}],skipped:[{slot,code}],gained,farm_xp_awarded,xp_delta`; 400 `NOTHING_RIPE`, 409 `WAREHOUSE_FULL` when no plot fits |
 | POST | `/api/farm/steal` | `{owner,slot}` → `gained:1,crop,yield_left_hidden:true,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; never the owner's yield |
 | POST | `/api/farm/use_item` | `{item_type:'fertilizer',slot}` → updated Me + `new_ready_at` |
 | POST | `/api/farm/uproot` | `{slot,crop_seq}` → updated Me + `uprooted:{slot,crop}`; growing crops only, nothing refunded |
@@ -391,6 +393,42 @@ no retention purge on `farm_coin_ledger`; cross-module use of private
 `farm_db._utcnow`.
 
 
+## Harvest all, unlock guide and price history (2026-12-24, local / unreleased)
+
+Plan and full contract: [plan](plans/2026-12-24-farm-harvest-all-prices.md).
+
+- **Harvest all.** `POST /harvest_all` takes every plot the server calls ripe, in
+  slot order, inside one `BEGIN IMMEDIATE`; `farm_db._collect` is the shared
+  per-plot step, so a single harvest and a batch cannot drift. A plot either fits
+  in the warehouse whole or stays on the land and is reported in `skipped`; a later,
+  smaller plot may still fit. Nothing ripe is 400 `NOTHING_RIPE`; ripe but nothing
+  fits is the single harvest's 409 `WAREHOUSE_FULL`. A durian gives one cycle per
+  call. `farm_daily` XP is awarded once, after the commit.
+- The button (`HarvestAll.jsx`) sits in `.farm-bar`, under and outside `FarmScene`. It
+  never covers a plot. On a desktop the bar has a fixed minimum height, so the scene
+  (which takes the rest of the screen) keeps its size when a result appears; on a
+  short phone the result scrolls itself into view. A plot that does not fit is
+  reported with the free space; "warehouse is full" is said only at zero. N counts `plotState === 'ripe'` only. The
+  summary appears in the same place and is the only announcement: the effect layer
+  plays the flight (one fruit per plot, six at most) without a banner.
+- **Unlock guide.** `/shop` also returns `progress`, `levels` and `xp_sources`, read
+  from `xp_db.RULES` / `LEVELS`. Every locked card names its requirement, what the
+  player has and how much is missing. A blocked button is `aria-disabled` with
+  `aria-describedby` on that text, so it stays focusable; it sends nothing.
+  `XpGuide.jsx` is the shared `Modal`. A new XP rule needs a `farm.xpGuide.kind.*`
+  text in both languages (unit-tested). The list includes the two Pet rules, which
+  share the closed beta: revisit it if Farm opens before Pet.
+- **Price history.** `GET /prices/history` reads stored rows and computes the days
+  nobody opened the farm with the same pure `daily_prices(day)`, without writing.
+  The series starts on the earliest stored day (any crop), so it can be shorter than
+  the range and the chart then names its first day. `GET /prices` reads stored rows
+  for today and yesterday too, so board, chart, shop and sale show one price.
+  Computed and stored prices agree as long as base prices, crop order and jitter are unchanged; after
+  such a change, computed days would use the new numbers. The chart is inline SVG in `PriceHistory.jsx` (geometry
+  in `lib/farmPrices.js`); answers are kept in memory per Chicago day, crop and range.
+- Browser check: `node tests/farm-gameplay-check.mjs` (port 5205). Evidence:
+  `Doc/fix-shots/2026-12-24-farm-harvest-all-prices/verification.md`.
+
 ## Plot menu and growth stages (2026-12-23, local / unreleased)
 
 Only My Farm changed. Shop, Warehouse, Prices and Log keep their function and
@@ -438,9 +476,9 @@ Plots are drawn as ground (`LandPlot.jsx`), three columns on a phone and six
 from 1024px. No white card and no text at rest: number, crop and stage are in
 the button's `aria-label`. Hover or keyboard focus on a pointer device shows a
 tip with crop, stage, time to the next stage and time to ripe; a ripe plot
-shows its yield and the time left before it withers. Slots not bought yet are
-grassy waste ground (`WastePlot`) up to `MAX_PLOTS`; tapping one opens Shop on
-the plot item. `CropArt.jsx` redraws all 12 crops per stage as SVG with shared
+shows its yield and the time left before it withers. Only the next plot to buy
+is drawn, as one grassy patch (`WastePlot`); tapping it opens Shop on the plot
+item, and nothing is drawn once all `MAX_PLOTS` are owned. `CropArt.jsx` redraws all 12 crops per stage as SVG with shared
 parts, no bitmaps and no dependency. `/dev/farm-preview` (development builds
 only) shows every crop and stage at 96px and 40px.
 
@@ -490,16 +528,56 @@ focus back to the plot). Geometry is pure and unit-tested in
   puts a bubble on each plot robbed since the last visit. The watermark is
   `localStorage['farm.stolenSeen.v1:<username>']`; a first visit anchors it
   silently.
+- Scene (2026-12-24, local / unreleased): `FarmScene.jsx` draws three SVG
+  layers. `Backdrop`: sky, sun or moon, clouds, hills, trees, barn and silo,
+  windmill, arch, fence. `Lawn`: patches of light, a fixed scatter of grass and
+  flowers, the track from the barn, a pond, an apple tree, hens, sheep, and
+  fireflies at night. `Props`: scarecrow with hay on the left, a well on the
+  right, on phones too. The light always comes from the upper left; every
+  shape has a lit side, a shaded side and a shadow to the right.
+  `SCENE_PALETTES` holds one palette per sky phase; the dark theme dims the
+  whole scenery with one CSS filter. Backdrop and lawn share one scale (200
+  units = `--farm-band`) and are drawn from -800 to 2000, so a wide, short
+  window shows more landscape instead of a cropped sky.
+- Field: an isometric grid. `PlotGrid` gives each tile its column and row for
+  the 3-wide (phone) and 4-wide (from 1024px) layouts; CSS places it with
+  `left`/`top` percentages. `--tilt` is tile height over width: .78 on a phone
+  (easier to tap), .5 on a desktop; `--crop` is crop width over tile width (.8
+  and .92). `Soil` draws the bed as a flat square laid
+  down by one matrix, plus the two side faces; `Lip` puts earth in front of
+  the stem. What you see is what you tap: a tall crop opens its own plot, also
+  where it stands in front of another tile. The next plot to buy is grass with
+  a padlock sign.
+- Height: `useSceneRoom` in `FarmScene.jsx` measures every pixel of the page
+  that is not the scene (banner, header, tabs, guide, note, a bar below it) into
+  `--scene-rest`; from 1024px the scene is `100dvh - --scene-rest`, 300–640px
+  (`100vh` where dvh is missing), and the field takes what the sky leaves. So a
+  control added below the scene needs no number changed. A window under 800px
+  high with both the guide and a banner still scrolls a little. The tighter
+  desktop spacing applies to My Farm only (`.farm-page--my`).
+- Frame edges: the same hook gives `Lawn` its `edge`; an animal, bush or tree
+  the frame would cut is left out, and the apple tree moves in.
+- Focus, hover and guide ring: `Ring` in `LandPlot.jsx`, light outside and dark
+  inside, a drawing of its own so the night filter on the soil does not dim it.
+- Weather is not wired in: the scene takes its look from one `phase` value.
+  The page header has no tagline, the "My Farm" heading is for screen readers
+  only and the fertilizer line sits under the scene. Plan:
+  [plans/2026-12-24-farm-scene-art.md](plans/2026-12-24-farm-scene-art.md);
+  evidence: [verification](fix-shots/20261224-farm-scene-art/verification.md).
 - Sky: Chicago 06:00–16:59 day, 17:00–18:59 dusk, otherwise night
   (`skyPhase`). Presentation only.
 - Sound: `lib/farmSound.js` synthesizes four cues (plant, harvest, uproot,
   sell) with Web Audio oscillators, each under 0.3s. No audio files. The audio
   context is created only inside a click. The header has a mute button, on by
   default, stored in `localStorage['farm.sound.v1']`.
-- Motion: sprout sway, growing sway, ripe bob and glow, staggered per plot; a
-  pop when a crop crosses a stage while the page is open; the menu fans out in
-  150ms. Transform and opacity only. Animations pause while the tab is hidden
-  and none run under `prefers-reduced-motion: reduce`.
+- Motion: CSS only, no SMIL. Clouds, windmill, sun rays, birds; stars, a
+  shooting star and fireflies at night; sprout and growing sway, ripe bob and
+  glints; a pop when a crop crosses a stage while the page is open; the menu
+  fans out in 150ms. Animations pause while the tab is hidden or the scene is out of view. Every animation
+  sits under `prefers-reduced-motion: no-preference`, and one rule under
+  `reduce` stops animations and transitions in the page, the harvest flight and
+  the plot menu, also when the setting changes while the page is open.
+  `FARM_ONLY=still node tests/farm-ui-check.mjs` proves it.
 
 `PlantSheet.jsx` is deleted (copy in `_archive/frontend-components/`). The
 PR5 paragraph below about tapping a plot describes the previous behaviour.

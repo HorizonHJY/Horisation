@@ -10,14 +10,15 @@ A private web platform for close friends — tools, community, and games in one 
 
 | Feature | Description |
 |---------|-------------|
-| **Market** | Second-hand trading — listings with photos, categories, and a two-step deal flow (interest → seller accepts → buyer confirms received) |
+| **Market** | Second-hand trading — listings with photos, categories, and a two-step deal flow (interest → seller accepts → buyer confirms received). My Listings exports as a PDF document or one long image, drawn on the server |
 | [**Tasks**](Doc/plans/2026-12-24-tasks-offer-help.md) | Task board with two kinds of post: *Need help* (a job with a bounty) and *I can help* (a service you offer, closed and reopened by you). Filter by kind, message the poster directly |
 | [**Message Board**](Doc/data_storage.md#table-messages-message-board) | Threaded replies and likes; optional anonymous posts |
+| [**Holiday themes**](Doc/holidays.md) | Seasonal decoration on the top bar, sidebar and sign-in page; on and off by date (Christmas, 21–27 December; Spring Festival, New Year's Eve to the sixth day) |
 | [**Site announcements**](Doc/announcements.md) | Horizon-curated bilingual notices, cross-device unread banner and guest-readable Home card |
 | **Friends** | Chats-first messages page (two panes on desktop): every conversation incl. non-friends, friend requests, and separately-approved contact sharing |
 | **Groups** | Group chat, independent of the friend graph |
 | **Tarot** | 78-card Rider–Waite–Smith deck: shuffle, choose your own three, past / present / future, tap a card to look closer. Shuffle happens server-side. Optional AI reading of the three together (DeepSeek, quota per person per day) with a 1–5 fit rating |
-| **[Farm](Doc/farm.md)** | Horizon-only closed beta: a day/dusk/night farm scene, crops that grow in visible stages, a ring menu on each plot (plant, fertilize, dig up, harvest), first-harvest guide, big shop/warehouse cards, friend visits and a daily price board |
+| **[Farm](Doc/farm.md)** | Horizon-only closed beta: a drawn day/dusk/night farm scene (hills, barn, fence, one tilled field), crops that grow in visible stages, a ring menu on each plot (plant, fertilize, dig up, harvest), first-harvest guide, big shop/warehouse cards, one-tap harvest of every ripe plot, clear unlock requirements with an XP guide, friend visits and a daily price board with 1-week / 1-month history |
 | **Online Gomoku** | Real-time multiplayer Five in a Row over Socket.IO |
 | **Memo** | Personal memo & task tracker with priorities and tags |
 | **Travel Planner** | Multi-day itineraries with a shareable plan id |
@@ -75,6 +76,7 @@ Pulls latest code, installs deps, builds frontend, restarts service.
 | `Doc/project_intro.md` | Full architecture & feature overview |
 | `Doc/data_storage.md` | How and where data is stored |
 | [Doc/announcements.md](Doc/announcements.md) | Site notices, visibility, shared seen state and admin API |
+| [Doc/holidays.md](Doc/holidays.md) | Holiday themes: the date table, the mount points, how to add one, the preview parameter |
 | [Doc/farm.md](Doc/farm.md) | Farm page, growing rules, schema and economy API |
 | `Doc/server.md` | Server configuration reference |
 | `Doc/ai_service.md` | AI service layer (`Backend/Service/ai/`): design, decisions, and the P0 implementation record. Tarot reading is the first feature |

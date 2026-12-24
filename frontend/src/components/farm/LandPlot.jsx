@@ -1,22 +1,64 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
-import { Loader2, Lock } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { artStage, detailText, growthInfo, isWilting, plotDetails, plotLabel, plotState } from '../../lib/farm'
 import CropArt from './CropArt'
 import FarmEffects from './FarmEffects'
 
-// The bed itself. Art colours live with the art (as in CropArt); UI chrome uses tokens.
-function Soil({ waste = false }) {
-  const [edge, top, furrow, rim] = waste ? ['#5d7a45', '#7f9c5c', '#6d8a4f', '#98b473'] : ['#5f432b', '#8b6240', '#74512f', '#a98058']
-  return <svg className="farm-soil" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
-    <ellipse cx="60" cy="97" rx="55" ry="20" fill={edge} /><ellipse cx="60" cy="92" rx="55" ry="20" fill={top} />
-    <g fill="none" strokeLinecap="round"><path d="M14 87 Q60 76 106 87 M9 95 Q60 85 111 95 M17 103 Q60 95 103 103" stroke={furrow} strokeWidth="2.4" /><path d="M20 82 Q60 71 100 82" stroke={rim} strokeWidth="2" /></g>
+// One tile of the field in an isometric view: a diamond top (0-60) and the two
+// side faces of the block (to 76). Neighbours cover each other's side faces,
+// so the plots read as one raised field. Light comes from the upper left, as in
+// FarmScene. The top is drawn as a flat 100x100 square and laid down by one
+// matrix, so furrows run on from tile to tile. Art colours live with the art.
+const LAY = 'matrix(.6 -.3 .6 .3 0 30)'
+const wave = (y, a = 1.5) => `M0 ${y} Q12.5 ${y - a} 25 ${y} T50 ${y} T75 ${y} T100 ${y}`
+const band = (y1, y2, a = 1.5) => `${wave(y1, a)} L100 ${y2} Q87.5 ${y2 + a} 75 ${y2} T50 ${y2} T25 ${y2} T0 ${y2}Z`
+const ROWS = [0, 1, 2, 3, 4].map(i => i * 20 + 3)
+const CLODS = [[12, 21, 2.2], [37, 41, 2.6], [71, 20, 2], [88, 61, 2.4], [24, 62, 1.8], [58, 81, 2.3], [81, 40, 1.7], [46, 61, 1.6], [9, 81, 2]]
+const CRUMBS = [[18, 7], [52, 5], [83, 8], [30, 28], [66, 26], [92, 29], [10, 47], [44, 45], [78, 48], [22, 67], [60, 68], [90, 66], [14, 87], [38, 86], [72, 88]]
+const BLADE = 'M0 0 q-2 -3 -4 -4 M0 0 v-5.5 M0 0 q2 -3 4 -3.5'
+const EDGE = [[5, 49.5], [15, 54.5], [27, 60.5], [38, 66], [50, 72], [62, 76], [73, 70.5], [84, 65], [96, 59], [107, 53.5], [116, 49]]
+function Soil({ waste = false, planted = false }) {
+  const c = waste ? { left: '#8a6340', right: '#5f4229', low: '#4b3320', top: '#8cc268', rim: '#c4e59c', seam: '#5d8f48' } : { left: '#7d5636', right: '#553822', low: '#3d2816', top: '#b58a5d', rim: '#d3a878', seam: '#3f2917' }
+  return <svg className="farm-soil" viewBox="0 0 120 76" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <path d="M0 44 L60 75 L120 44 L127 49 L66 82 L-1 49Z" fill="#17300f" opacity=".3" />
+    <path d="M0 30 L60 60 V76 L0 46Z" fill={c.left} /><path d="M120 30 L60 60 V76 L120 46Z" fill={c.right} />
+    <path d="M0 40 L60 70 L120 40 V46 L60 76 L0 46Z" fill={c.low} opacity=".55" />
+    <g fill="#b7a489"><ellipse cx="14" cy="43" rx="2.6" ry="1.5" transform="rotate(26 14 43)" /><ellipse cx="37" cy="58.5" rx="3" ry="1.7" transform="rotate(26 37 58.5)" /><ellipse cx="50" cy="60" rx="1.8" ry="1" /></g><g fill="#80705c"><ellipse cx="78" cy="59" rx="2.8" ry="1.6" transform="rotate(-26 78 59)" /><ellipse cx="103" cy="43" rx="2.2" ry="1.3" transform="rotate(-26 103 43)" /></g>
+    <g transform={LAY}>
+      <rect width="100" height="100" fill={c.top} />
+      {waste ? <>
+        <g fill="#a5d580" opacity=".75"><ellipse cx="22" cy="24" rx="19" ry="12" /><ellipse cx="70" cy="16" rx="15" ry="8" /><ellipse cx="56" cy="60" rx="17" ry="11" /></g><g fill="#6ea653" opacity=".8"><ellipse cx="82" cy="42" rx="14" ry="10" /><ellipse cx="26" cy="78" rx="18" ry="10" /><ellipse cx="80" cy="84" rx="14" ry="8" /></g>
+      </> : <g transform="translate(4 4) scale(.92)"><rect x="-1.5" y="-1.5" width="103" height="103" rx="5" fill="#4a2f1b" />{ROWS.map(y => <React.Fragment key={y}>
+        <path d={band(y, y + 14)} fill="#87593a" /><path d={band(y, y + 10)} fill="#a5744c" /><path d={band(y, y + 4.5)} fill="#c1905f" /><path d={wave(y + .6)} fill="none" stroke="#dcb27f" strokeWidth="1.3" opacity=".85" />
+      </React.Fragment>)}</g>}
+      {!waste && <><g fill="#4d311c">{CLODS.map(([x, y, r]) => <ellipse key={x} cx={x + .8} cy={y + .8} rx={r * 1.15} ry={r * 1.1} />)}</g><g fill="#a97c55">{CLODS.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r * .8} />)}</g>
+        <g fill="#e3bd8e" opacity=".8">{CRUMBS.map(([x, y]) => <circle key={x} cx={x} cy={y} r=".9" />)}</g><g fill="#6f472b" opacity=".7">{CRUMBS.map(([x, y]) => <circle key={x} cx={(x + 9) % 98 + 1} cy={y + 4} r="1.1" />)}</g></>}
+    </g>
+    {waste && <><path d="M0 30 L60 60 L120 30 V34 l-6 5 -4 -1 -7 6 -5 -1 -7 5 -4 -1 -7 6 -6 0 -7 5 -7 6 -6 -6 -7 -2 -6 -6 -7 -1 -6 -6 -7 -1 -7 -5 -4 1 -6 -6 -4 1 L0 34Z" fill="#6a9f50" /><path d="M0 30 L60 60 L60 65 l-6 -5 -7 -2 -6 -6 -7 -1 -6 -6 -7 -1 -7 -5 -4 1 -6 -6 -4 1Z" fill="#7db45f" />
+      <g>{[[30, 31], [68, 13], [92, 31], [50, 45]].map(([x, y]) => <g key={x}><ellipse cx={x} cy={y} rx="2.6" ry="1.9" fill="#fffaf0" /><circle cx={x} cy={y} r=".9" fill="#f2b632" /></g>)}</g></>}
+    <path d="M0 30 L60 60 L120 30" fill="none" stroke={c.seam} strokeWidth="1.4" opacity=".75" /><path d="M0 30 L60 0 L120 30" fill="none" stroke={c.rim} strokeWidth="1.3" opacity=".7" />
+    {!waste && <path d="M1 31.6 L60 61.2" fill="none" stroke={c.rim} strokeWidth="1" opacity=".55" />}
+    {planted && <><ellipse cx="68" cy="37" rx="24" ry="8" fill="#24160b" opacity=".32" /><ellipse cx="60" cy="35.5" rx="18" ry="7" fill="#6b4529" /><ellipse cx="59" cy="34.3" rx="16.5" ry="5.6" fill="#94663f" /><path d="M44 33.5 Q52 28.5 62 29" fill="none" stroke="#d3a878" strokeWidth="1.3" strokeLinecap="round" /></>}
+    <g className="farm-soil-grass" fill="none" strokeWidth="1.5" strokeLinecap="round">{EDGE.map(([x, y], n) => <path key={x} transform={`translate(${x} ${y}) scale(${n % 3 === 1 ? 1.25 : .9})`} d={BLADE} />)}</g>
   </svg>
 }
+// Hover, focus and guide ring: light outside, dark inside, so one of the two stands out on any ground. Its own drawing, because the soil is dimmed at night and the ring must not be.
+const Ring = () => <svg className="farm-ring" viewBox="0 0 120 76" preserveAspectRatio="none" aria-hidden="true" focusable="false" fill="none" strokeLinejoin="round">
+  <path d="M60 2.5 L115 30 L60 57.5 L5 30Z" stroke="#fff3c4" strokeWidth="4" /><path d="M60 6 L108 30 L60 54 L12 30Z" stroke="#173a29" strokeWidth="3" />
+</svg>
+// Soil pushed up in front of the stem, so a crop grows out of the ground instead of resting on it.
+const Lip = () => <svg className="farm-lip" viewBox="0 0 120 76" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+  <path d="M43 35 Q46 45 60 44.5 Q75 44 77 35 Q69 40 60 40 Q50 40 43 35Z" fill="#94663f" /><path d="M46 37.5 Q52 42 61 41.8" fill="none" stroke="#d3a878" strokeWidth="1.2" strokeLinecap="round" opacity=".9" /><g fill="#6b4529"><circle cx="54" cy="43" r="1.1" /><circle cx="67" cy="42" r="1.3" /></g>
+</svg>
+const STAR = 'M0 -7 Q1.2 -1.2 7 0 Q1.2 1.2 0 7 Q-1.2 1.2 -7 0 Q-1.2 -1.2 0 -7Z'
+const Glints = () => <svg className="farm-glints" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+  {[[28, 44, .9], [93, 32, .7]].map(([x, y, k], n) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`}><path d={STAR} fill="#fff6c9" stroke="#f0b93a" strokeWidth="1" style={{ '--n': n }} /></g>)}
+</svg>
 
 // The owner's plot: soil and a crop, no visible text. Details live in the hover
 // bubble (desktop) and in the plot menu (touch); the accessible name carries them.
-export default function LandPlot({ plot, now, busy, pending, active, highlight, effect, bubble, onOpen }) {
+export default function LandPlot({ plot, now, busy, pending, active, highlight, effect, bubble, onOpen, pos }) {
   const { t } = useI18n()
   const tipId = useId()
   const state = plotState(plot, now)
@@ -39,11 +81,15 @@ export default function LandPlot({ plot, now, busy, pending, active, highlight, 
   const plotEffect = effect?.slot === plot.slot && !effect.visitor ? effect : null
   const classes = ['farm-plot', 'farm-land', highlight && 'farm-tutorial-target', active && 'farm-land--active', grew && 'farm-land--grew',
     pending && 'farm-land--pending', plotEffect && `farm-land--fx-${plotEffect.action}`].filter(Boolean).join(' ')
-  return <article className={classes} data-slot={plot.slot} data-state={state} data-stage={stage} style={{ '--farm-i': plot.slot }}>
+  return <article className={classes} data-slot={plot.slot} data-state={state} data-stage={stage} style={{ '--farm-i': plot.slot, ...pos }}>
     <button type="button" className="farm-plot-tap" aria-label={plotLabel(plot, now, t)} aria-describedby={tipId} aria-haspopup="dialog" aria-expanded={active}
       aria-disabled={busy || undefined} aria-busy={pending || undefined} onClick={() => { if (!busy) onOpen(plot.slot) }}>
-      <Soil />
+      <span className="farm-hit" />
+      <Soil planted={!!plot.crop} />
+      <Ring />
       <CropArt crop={plot.crop} stage={stage} ground={false} size={120} wilt={isWilting(plot, now)} mature={info?.mature} />
+      {plot.crop && <Lip />}
+      {state === 'ripe' && <Glints />}
       {grew && <span className="farm-sparks" aria-hidden="true">{[0, 1, 2, 3, 4].map(n => <i key={n} style={{ '--n': n }} />)}</span>}
       {pending && <span className="farm-pending" aria-hidden="true"><Loader2 size={26} /></span>}
     </button>
@@ -57,17 +103,21 @@ export default function LandPlot({ plot, now, busy, pending, active, highlight, 
 }
 
 // Ground that has not been bought yet: weeds, and a tap leads to the shop.
-export function WastePlot({ slot, busy, onOpen }) {
+export function WastePlot({ slot, busy, onOpen, pos }) {
   const { t } = useI18n()
-  return <article className="farm-plot farm-land farm-land--locked" data-locked-slot={slot}>
+  return <article className="farm-plot farm-land farm-land--locked" data-locked-slot={slot} style={pos}>
     <button type="button" className="farm-plot-tap" aria-label={t('farm.locked.label', { n: slot + 1 })} aria-disabled={busy || undefined} onClick={() => { if (!busy) onOpen(slot) }}>
+      <span className="farm-hit" />
       <Soil waste />
+      <Ring />
       <svg className="farm-crop farm-weeds" viewBox="0 0 120 120" width="120" height="120" aria-hidden="true" focusable="false" stroke="#4f7a3f">
-        {[[30, 96, 1], [52, 102, .8], [74, 94, 1.1], [92, 100, .85], [44, 88, .7], [64, 84, .75]].map(([x, y, k]) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`} fill="none" strokeWidth="3" strokeLinecap="round">
+        {[[30, 100, .8], [84, 104, .7], [74, 92, .8], [96, 98, .7], [44, 90, .6]].map(([x, y, k]) => <g key={x} transform={`translate(${x} ${y}) scale(${k})`} fill="none" strokeWidth="3" strokeLinecap="round">
           <path d="M0 0 Q-6 -10 -11 -14" /><path d="M0 0 L0 -18" /><path d="M0 0 Q6 -10 11 -13" /></g>)}
-        <ellipse cx="84" cy="88" rx="8" ry="5" fill="#a3a295" stroke="none" />
+        <ellipse cx="40" cy="108" rx="7" ry="4" fill="#a3a295" stroke="none" />
+        {/* A wooden sign with a padlock: this ground is for sale. */}
+        <g stroke="none" transform="translate(60 100) scale(.7) translate(-60 -100)"><rect x="57" y="62" width="6" height="40" rx="1.5" fill="#7b5a38" /><rect x="34" y="36" width="52" height="30" rx="4" fill="#93693d" /><rect x="36" y="37" width="48" height="26" rx="3" fill="#d2a66f" />
+          <path d="M53 49 v-3 a7 7 0 0 1 14 0 v3" fill="none" stroke="#5a4026" strokeWidth="3" /><rect x="50" y="48" width="20" height="13" rx="2.5" fill="#5a4026" /><circle cx="60" cy="54" r="2" fill="#f3d79b" /></g>
       </svg>
-      <span className="farm-lock" aria-hidden="true"><Lock size={16} /></span>
     </button>
   </article>
 }

@@ -349,7 +349,9 @@ test('Market export panel contains no bare English UI copy and fetches the serve
   assert.deepEqual(problems, [])
   assert.ok(!src.includes('toLocaleDateString('), 'Export dates go through fmt, not a fixed en-US locale')
   assert.ok(!src.includes('fmtDateLong') && !src.includes('fmtTimeHM'), 'Export stamp uses the language formatter')
-  assert.ok(surface.includes('/api/market/export-card.png?lang='), 'The card comes from the server, in the dialog language')
+  assert.ok(surface.includes("'/api/market/export-card.png'") && surface.includes("'/api/market/export-listings.pdf'"),
+    'Both files come from the server')
+  assert.ok(surface.includes('new URLSearchParams({ lang })'), 'In the dialog language')
   assert.ok(surface.includes("credentials: 'include'") && surface.includes('AbortController'), 'Fetched with the session cookie and cancellable')
   for (const token of ['html2canvas', 'document.fonts', 'exportSrc', 'useCORS']) {
     assert.ok(!surface.includes(token), `Export dialog still carries the browser rasteriser: ${token}`)
@@ -357,6 +359,9 @@ test('Market export panel contains no bare English UI copy and fetches the serve
   assert.equal(translate('en', 'market.export.willInclude', { count: 1, n: '1' }), '1 active listing will be on the card.')
   assert.equal(translate('en', 'market.export.willInclude', { count: 3, n: '3' }), '3 active listings will be on the card.')
   assert.ok(translate('zh', 'market.export.willInclude', { count: 3, n: '3' }).includes('3'))
+  assert.equal(translate('en', 'market.export.willIncludePdf', { count: 1, n: '1' }), '1 active listing will be in the PDF.')
+  assert.equal(translate('en', 'market.export.selectedSkipped', { count: 2, n: '2' }), '2 other selected listings are not active and are left out.')
+  assert.ok(translate('zh', 'market.export.selectedIncludePdf', { count: 3, n: '3' }).includes('3'))
 })
 
 test('export delivery wording is the agreed phrasing in both languages', () => {
@@ -368,11 +373,16 @@ test('export delivery wording is the agreed phrasing in both languages', () => {
   assert.equal(translate('en', 'market.export.deliveryFee', { fee: '$3' }), 'Delivery $3')
 })
 
-test('export is PNG-only: no PDF keys, no PDF/print code, no jspdf dependency', () => {
+// The PDF is built on the server (Backend/Service/export_pdf.py) and fetched
+// like the image. Its copy is allowed; drawing a document in the browser
+// (canvas capture, a client PDF library, the print dialog) stays forbidden.
+test('export files come from the server: no client PDF/print code, no jspdf or html2canvas', () => {
   const flatEn = flatten(en)
-  const pdfKeys = Object.keys(flatEn).filter(k => k.startsWith('market.export.') && /pdf|print|page|eyebrow|regenerate|status\./i.test(k))
-  assert.deepEqual(pdfKeys, [])
+  const oldKeys = Object.keys(flatEn).filter(k => k.startsWith('market.export.') && /print|eyebrow|regenerate|status\./i.test(k))
+  assert.deepEqual(oldKeys, [])
   const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8')
+  assert.ok(src.includes('/api/market/export-listings.pdf'), 'the PDF must come from the server route')
+  assert.ok(src.includes('/api/market/export-card.png'), 'the image must come from the server route')
   for (const token of ['jspdf', 'PdfSheet', 'window.print', '@media print', 'pdf-print-portal', 'A4_MM', 'regenerate', 'html2canvas']) {
     assert.ok(!src.includes(token), `Market.jsx still carries ${token}`)
   }
