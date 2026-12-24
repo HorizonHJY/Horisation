@@ -62,6 +62,17 @@ export function makeFmt(lang) {
       } catch { return String(iso) }
     },
 
+    /** Month and year ("December 2026" / "2026年12月"); month group headings. */
+    monthYear(iso) {
+      if (!iso) return ''
+      try {
+        const d = parseTs(iso)
+        if (Number.isNaN(d.getTime())) return String(iso)
+        return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', timeZone: TZ })
+          .format(d)
+      } catch { return String(iso) }
+    },
+
     /** Weekday + month + day without the year ("Mon, Dec 8" / "12月8日周一"). */
     weekdayDate(iso) {
       if (!iso) return ''

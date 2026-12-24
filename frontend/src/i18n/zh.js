@@ -2549,6 +2549,16 @@ const zh = {
     "expenses": {
       "noDate": "未填日期",
       "dayMeta": "{items} · {total}",
+      "rangeLabel": "按时间筛选",
+      "range": {
+        "1m": "近 1 个月",
+        "3m": "近 3 个月",
+        "1y": "过去 1 年",
+        "all": "全部"
+      },
+      "rangeHint": "当前显示 {shown} 笔，共 {n} 笔。总计、图表、余额和结算仍按全部账单计算。",
+      "rangeEmpty": "这段时间没有账单。",
+      "showAll": "显示全部",
       "closedOn": "账簿已于 {date} 关闭，不能再记账或改账。",
       "needTwo": "请先在「成员」标签里添加至少 2 位成员。",
       "countTotal": "共 {items} 总计 {total}",

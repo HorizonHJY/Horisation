@@ -7183,6 +7183,23 @@ button.fr-chip:hover { filter: brightness(.96); }
 .exp-date-group__body { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 10px; }
 .exp-date-group__body .card { margin: 0; }
 
+/* Time filter above a bill's expense list; the pills are the shared .cat-chip. */
+.exp-range { margin-bottom: 12px; }
+.exp-range .cat-chips { flex-wrap: wrap; padding-bottom: 0; }
+@media (pointer: coarse) { .exp-range .cat-chip, .exp-range__empty .btn { min-height: var(--tap-min); } }
+/* Four pills on one line at 390 in both languages. */
+@media (max-width: 600px) {
+  .exp-range .cat-chips { gap: 6px; }
+  .exp-range .cat-chip { padding: 0 8px; font-size: .76rem; }
+}
+.exp-range__hint { margin: 8px 2px 0; font-size: .78rem; color: var(--text-secondary); }
+.exp-range__hint:empty { margin: 0; }
+.exp-range__empty {
+  padding: 24px 16px; text-align: center;
+  border: 1px dashed var(--border-medium); border-radius: 10px;
+}
+.exp-range__empty p { margin: 0 0 10px; font-size: .86rem; color: var(--text-secondary); }
+
 /* Travel journal: cover + one A4 page per day, timeline on the left. */
 .journal { background: #e9e4da; min-height: 100vh; padding: 24px 16px 48px; }
 .journal-toolbar { display: flex; justify-content: flex-end; gap: 8px; max-width: 210mm; margin: 0 auto 16px; }
