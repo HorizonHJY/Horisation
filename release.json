@@ -1,8 +1,8 @@
 {
-  "version": "1.0.79",
-  "display": "1.0.79",
-  "git_sha": "a8e9c1d",
-  "released_at": "2026-12-24T19:22:59Z",
-  "summary_zh": "MBTI 页面去掉了临时使用的人物图，结果页开头改为徽章加昵称。 每个页面的标题前都有图标，和侧边栏用同一套，大小和位置一致。 留言板在电脑上分两列显示，每页 6 条；手机仍是一列。",
-  "summary_en": "The MBTI page no longer shows the temporary character art; a result now opens with its badge and nickname. Every page title now has an icon, the same one as in the sidebar, at one size and position. The Message Board shows two columns on desktop, six messages a page; phones keep one column."
+  "version": "1.0.80",
+  "display": "1.0.80",
+  "git_sha": "ecada27",
+  "released_at": "2026-12-24T19:40:26Z",
+  "summary_zh": "注册时用户名只能用英文字母、数字和下划线（3–20 位），填完就能看到有没有被占；显示名称可以写中文、可以重名。登录时用户名大小写写错也能登进去。",
+  "summary_en": "New usernames use English letters, numbers and underscore only (3–20 characters), and the sign-up page tells you right away whether a name is free; display names can be in Chinese and can repeat. Signing in now works even if you get the capital letters of your username wrong."
 }
