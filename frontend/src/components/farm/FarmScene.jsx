@@ -66,10 +66,10 @@ function Lawn({ phase }) {
   const c = SCENE_PALETTES[phase]
   const id = `farm-lawn-${phase}`
   return <svg className="farm-lawn" focusable="false">
-    <defs><pattern id={id} width="132" height="96" patternUnits="userSpaceOnUse">
-      <rect width="132" height="48" fill={c.groundLow} opacity=".28" />
-      <g stroke={c.tuft} strokeWidth="1.8" strokeLinecap="round" fill="none" opacity=".6"><path d="M18 30 q-3 -6 -5 -8 M18 30 v-10 M18 30 q3 -5 6 -7" /><path d="M84 74 q-3 -6 -5 -8 M84 74 v-10 M84 74 q3 -5 6 -7" /><path d="M112 22 q-2 -5 -4 -6 M112 22 v-8 M112 22 q2 -4 5 -5" /><path d="M46 84 q-2 -5 -4 -6 M46 84 v-8" /></g>
-      <g fill={c.flower}><circle cx="58" cy="26" r="2.4" /><circle cx="120" cy="66" r="2" /></g><g fill={c.flowerEye}><circle cx="58" cy="26" r=".9" /><circle cx="120" cy="66" r=".8" /></g>
+    <defs><pattern id={id} width="198" height="144" patternUnits="userSpaceOnUse">
+      <rect width="198" height="72" fill={c.groundLow} opacity=".22" />
+      <g stroke={c.tuft} strokeWidth="1.8" strokeLinecap="round" fill="none" opacity=".6"><path d="M18 30 q-3 -6 -5 -8 M18 30 v-10 M18 30 q3 -5 6 -7" /><path d="M134 104 q-3 -6 -5 -8 M134 104 v-10 M134 104 q3 -5 6 -7" /><path d="M162 32 q-2 -5 -4 -6 M162 32 v-8 M162 32 q2 -4 5 -5" /><path d="M66 124 q-2 -5 -4 -6 M66 124 v-8" /><path d="M96 58 q-2 -4 -4 -5 M96 58 v-7 M96 58 q2 -3 4 -4" /></g>
+      <g fill={c.flower}>{[[58, 26], [176, 112]].map(([x, y]) => <g key={x} transform={`translate(${x} ${y})`}>{[0, 72, 144, 216, 288].map(a => <ellipse key={a} cx="0" cy="-2.6" rx="1.6" ry="2.4" transform={`rotate(${a})`} />)}</g>)}</g><g fill={c.flowerEye}><circle cx="58" cy="26" r="1.3" /><circle cx="176" cy="112" r="1.3" /></g>
     </pattern></defs>
     <rect width="100%" height="100%" fill={`url(#${id})`} />
   </svg>

@@ -162,11 +162,11 @@ async function run(lang,width,theme) {
     assert.equal(await page.locator('.farm-land--locked').count(),1,'only the next plot to buy is drawn')
     assert.equal(await page.locator('.farm-eyebrow').count(),0,'the tagline is gone')
     // One field: beds touch their neighbours, and the backdrop is a drawing with a barn and a fence.
-    assert.deepEqual(await page.evaluate(()=>{const r=n=>document.querySelector(`.farm-land[data-slot="${n}"]`).getBoundingClientRect();return [Math.abs(r(0).right-r(1).left)<1,!!document.querySelector('.farm-backdrop .farm-fence-art')]}),[true,true],`${tag}: beds join and the backdrop is drawn`)
-    if(width===390) assert.ok((await page.locator('.farm-land[data-slot="0"]').boundingBox()).y<400,`${tag}: the field starts in the first half of a phone screen`)
-    assert.equal(await page.locator('.farm-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),width===390?3:4)
-    // 3:2 tiles without aspect-ratio (Safari 14).
-    assert.deepEqual(await page.locator('.farm-land').first().evaluate(el=>{el.style.aspectRatio='auto';const r=el.getBoundingClientRect();el.style.aspectRatio='';return Math.abs(r.width*2/3-r.height)<1&&r.height>60}),true,`${tag}: plot keeps its height without aspect-ratio`)
+    assert.deepEqual(await page.evaluate(()=>{const r=n=>document.querySelector(`.farm-land[data-slot="${n}"]`).getBoundingClientRect();const a=r(0),b=r(1);return [Math.abs(b.left-a.left-a.width/2)<1&&Math.abs(b.top-a.top-a.height/2)<1,!!document.querySelector('.farm-backdrop .farm-fence-art')]}),[true,true],`${tag}: tiles sit edge to edge on the isometric grid and the backdrop is drawn`)
+    if(width===390) assert.ok((await page.locator('.farm-land[data-slot="0"]').boundingBox()).y<422,`${tag}: the field starts in the first half of a phone screen`)
+    assert.equal(await page.locator('.farm-grid').evaluate(e=>getComputedStyle(e).getPropertyValue('--cols').trim()),width===390?'3':'4')
+    // 2:1 tiles without aspect-ratio (Safari 14).
+    assert.deepEqual(await page.locator('.farm-land').first().evaluate(el=>{el.style.aspectRatio='auto';const r=el.getBoundingClientRect();el.style.aspectRatio='';return Math.abs(r.width/2-r.height)<1&&r.height>40}),true,`${tag}: plot keeps its height without aspect-ratio`)
     assert.deepEqual((await page.locator('.farm-land .farm-plot-tap').allInnerTexts()).filter(text=>text.trim()),[],`${tag}: plots show no text at rest`)
     assert.equal(await page.locator('.farm-land[data-slot="2"] .farm-plot-tap').getAttribute('aria-label'),[T.plot.replace('{n}','3'),T.crop.carrot,T.state.ripe].join(' · '))
     assert.equal(await page.locator('.farm-land[data-slot="5"] .farm-plot-tap').getAttribute('aria-label'),[T.plot.replace('{n}','6'),T.crop.soybean,T.stage.growing].join(' · '))
