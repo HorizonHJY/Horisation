@@ -91,6 +91,8 @@ ITEM_GAP = 15
 
 LINK = (31, 92, 136)
 SPLIT_MIN_LINES = 4  # a split description leaves at least this many lines on each side
+DESC_MAX = 6000    # characters of one description that go in the file
+MAX_PIXELS = 40_000_000   # a photo larger than this is not decoded (decompression bombs)
 GROUP_MIN = 8      # this many listings in more than one category: group them
 
 # ── Photos ────────────────────────────────────────────────────────────────────
@@ -113,12 +115,14 @@ LABELS = {
         'negotiable': 'Price negotiable', 'category': 'Category', 'condition': 'Condition',
         'delivery': 'Delivery', 'continued': '{title} (continued)',
         'page': 'Page {n} of {total}', 'sep': ': ',
+        'more': 'The description continues at the link above.',
     },
     'zh': {
         'count_one': '共 {n} 件在售', 'count_other': '共 {n} 件在售',
         'negotiable': '可议价', 'category': '分类', 'condition': '成色',
         'delivery': '配送', 'continued': '{title}（续）',
         'page': '第 {n} / {total} 页', 'sep': '：',
+        'more': '描述较长，完整内容见上面的链接。',
     },
 }
 
@@ -151,6 +155,8 @@ def compress_photo(raw: bytes, edge: int, quality: int = PHOTO_QUALITY) -> tuple
     """One photo → (JPEG bytes, width, height): upright per EXIF, long edge at
     most `edge`, aspect kept, transparency flattened onto white."""
     with Image.open(io.BytesIO(raw)) as src:
+        if src.width * src.height > MAX_PIXELS:
+            raise ValueError('photo too large to decode')
         src.draft('RGB', (edge * 2, edge * 2))          # cheap reduced decode for big JPEGs
         img = ImageOps.exif_transpose(src)
         if img.mode in ('RGBA', 'LA', 'P'):
@@ -162,7 +168,8 @@ def compress_photo(raw: bytes, edge: int, quality: int = PHOTO_QUALITY) -> tuple
             img = img.convert('RGB')
         img.thumbnail((edge, edge), Image.Resampling.LANCZOS)
         out = io.BytesIO()
-        img.save(out, format='JPEG', quality=quality, optimize=True)
+        img.info.clear()                 # no COM comment, EXIF, XMP or ICC rides into the file
+        img.save(out, format='JPEG', quality=quality, optimize=True, comment=b'')
         return out.getvalue(), img.width, img.height
 
 
@@ -205,19 +212,84 @@ _MEASURE = 4       # Pillow measures at 4× the point size; widths scale linearl
 _NO_LINE_START = '，。、；：！？）》」』】,.;:!?)'
 
 
+_width_cache: dict[tuple[int, str], float] = {}
+
+
+def _char_w(ch: str, px: int) -> float:
+    key = (px, ch)
+    w = _width_cache.get(key)
+    if w is None:
+        if len(_width_cache) > 60_000:
+            _width_cache.clear()
+        w = _width_cache[key] = _font(px).getlength(ch)
+    return w
+
+
+def _tokens(text: str):
+    """Latin words stay whole, every other character (CJK, punctuation,
+    space) is its own token."""
+    word = ''
+    for ch in text:
+        if ch.isascii() and (ch.isalnum() or ch in "'-_@#$%&/+=~"):
+            word += ch
+            continue
+        if word:
+            yield word
+            word = ''
+        yield ch
+    if word:
+        yield word
+
+
 def _wrap(text, size: float, width: float) -> list[str]:
-    """export_card.wrap_text at a PDF point size, with no line limit. A line
-    may not open with closing punctuation: the mark hangs at the end of the
-    line above instead (one character into the gutter)."""
-    lines = wrap_text(text, _font(int(size * _MEASURE)), int((width - 2) * _MEASURE), 1_000_000)
-    out: list[str] = []
-    for line in lines:
-        while out and line and line[0] in _NO_LINE_START:
-            out[-1] += line[0]
-            line = line[1:].lstrip()
-        if line or not out:
-            out.append(line)
-    return [l for l in out if l]
+    """Wrap one paragraph at a PDF point size, no line limit. Linear in the
+    length of the text: widths are summed per character from a cache, never
+    re-measured per line, because this runs on the event loop and a member can
+    paste a description of any length. A line may not open with closing
+    punctuation: one mark hangs at the end of the line above instead; a run of
+    them wraps like any other text. A word wider than the column is cut by
+    character."""
+    text = clean_text(text)
+    if not text:
+        return []
+    px = int(size * _MEASURE)
+    limit = (width - 2) * _MEASURE
+    lines: list[str] = []
+    cur, cur_w, hung = '', 0.0, False
+
+    def flush():
+        nonlocal cur, cur_w, hung
+        lines.append(cur.rstrip())
+        cur, cur_w, hung = '', 0.0, False
+
+    for tok in _tokens(text):
+        tok_w = sum(_char_w(c, px) for c in tok)
+        if cur_w + tok_w <= limit or (tok == ' ' and cur):
+            cur += tok
+            cur_w += tok_w
+            continue
+        if len(tok) == 1 and tok in _NO_LINE_START and cur and not hung:
+            cur += tok                      # hang one mark, then break
+            cur_w += tok_w
+            hung = True
+            flush()
+            continue
+        if cur:
+            flush()
+        if tok == ' ':
+            continue
+        if tok_w <= limit:
+            cur, cur_w = tok, tok_w
+            continue
+        for c in tok:                       # one word wider than the column
+            w = _char_w(c, px)
+            if cur and cur_w + w > limit:
+                flush()
+            cur += c
+            cur_w += w
+    if cur.strip():
+        flush()
+    return [l for l in lines if l]
 
 
 def wrap_paragraphs(text, size: float, width: float) -> list[str]:
@@ -254,7 +326,28 @@ def _photo_urls(l: dict) -> list[str]:
     return [i['url'] for i in images if i.get('url')]
 
 
+def _description_lines(text, lab: dict) -> list[str]:
+    """The description, wrapped. Past DESC_MAX characters it stops and says
+    where the rest is: nobody reads forty pages of one listing, and the link
+    is printed right above."""
+    text = str(text or '')
+    if len(text) <= DESC_MAX:
+        return wrap_paragraphs(text, F_BODY, CONTENT_W)
+    return wrap_paragraphs(text[:DESC_MAX].rstrip() + '…', F_BODY, CONTENT_W) + ['', lab['more']]
+
+
+def _yield_loop():
+    """Let other requests run between listings when the worker is green."""
+    try:
+        from eventlet import patcher, sleep
+        if patcher.is_monkey_patched('thread'):
+            sleep(0)
+    except Exception:
+        pass
+
+
 def _item_plan(l: dict, lang: str, categories: dict) -> dict:
+    _yield_loop()
     lab = LABELS[lang]
     photos = _photo_urls(l)
     text_w = TEXT_W_PHOTO if photos else CONTENT_W
@@ -275,7 +368,7 @@ def _item_plan(l: dict, lang: str, categories: dict) -> dict:
         'original': money(orig) if orig and float(orig) > price else None,
         'negotiable': lab['negotiable'] if l.get('negotiable') else None,
         'meta_lines': [line for k, v in meta if v for line in _wrap(f"{k}{lab['sep']}{v}", F_BODY, text_w)],
-        'desc_lines': wrap_paragraphs(l.get('description'), F_BODY, CONTENT_W),
+        'desc_lines': _description_lines(l.get('description'), lab),
         # Shown at the top of a page the description runs over to. Wrapped here so
         # the builder measures nothing with Pillow (it runs off the event loop).
         'cont_line': _continued_line(title, lab),

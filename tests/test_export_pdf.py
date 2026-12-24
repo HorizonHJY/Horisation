@@ -41,6 +41,7 @@ from sqlalchemy.orm import sessionmaker
 from Backend.Controller import market_db as db, moderation_db
 from Backend.Service.visibility import exclude_for
 from Backend.Service import export_card, export_pdf
+X = export_pdf
 
 ROOT = Path(__file__).resolve().parents[1] / 'Backend' / 'Controller'
 CATS = {'furniture': {'label': 'Furniture', 'label_zh': '家具', 'order': 1},
@@ -236,6 +237,41 @@ class RenderCase(unittest.TestCase):
             self.assertIn(_squash('配送费 $5.00' if lang == 'zh' else 'Delivery $5.00'), text)
             self.assertIn(_squash('（续）' if lang == 'zh' else '(continued)'), text)
             self.assertIn(_squash(f'第 1 / {r["pages"]} 页' if lang == 'zh' else f'Page 1 of {r["pages"]}'), text)
+
+    def test_a_huge_description_is_cut_and_wraps_in_linear_time(self):
+        import time
+        huge = 'x' * 200_000                       # no spaces: the old wrap was quadratic here
+        t = time.time()
+        plan = X.pdf_plan([_listing(1, description=huge)], 'mia', 'en', CATS, '2026-12-24')
+        self.assertLess(time.time() - t, 3.0)
+        lines = plan['groups'][0]['items'][0]['desc_lines']
+        self.assertEqual(lines[-1], X.LABELS['en']['more'])
+        self.assertLessEqual(sum(len(l) for l in lines[:-2]), X.DESC_MAX + 1)
+        t = time.time()
+        X.wrap_paragraphs('好' * 20_000 + ' word' * 5_000, X.F_BODY, X.CONTENT_W)
+        self.assertLess(time.time() - t, 3.0)
+
+    def test_no_line_runs_past_the_column(self):
+        font = X._font(int(X.F_BODY * X._MEASURE))
+        limit = X.CONTENT_W * X._MEASURE
+        for text in ('。' * 300, '价格' + '！' * 200, 'good' + '.' * 60, 'https://example.test/' + 'a' * 500,
+                     '九成新，自提优先。' * 40, 'Moving out, pickup preferred. ' * 30):
+            lines = X.wrap_paragraphs(text, X.F_BODY, X.CONTENT_W)
+            self.assertEqual(''.join(lines).replace(' ', ''), X.clean_text(text).replace(' ', ''))
+            for line in lines:
+                # one hanging mark at most past the measured width
+                self.assertLessEqual(font.getlength(line), limit + font.getlength('。') + 1, line[:30])
+
+    def test_oversized_photo_is_refused_and_comments_are_dropped(self):
+        big = io.BytesIO()
+        Image.new('L', (7000, 6000)).save(big, 'PNG')          # 42 MP, tiny file
+        with self.assertRaises(ValueError):
+            X.compress_photo(big.getvalue(), 1200)
+        src = io.BytesIO()
+        Image.new('RGB', (800, 600), (10, 120, 90)).save(src, 'JPEG', comment=b'secret-note 314-555-0100')
+        self.assertIn(b'secret-note', src.getvalue())
+        out, _, _ = X.compress_photo(src.getvalue(), 600)
+        self.assertNotIn(b'secret-note', out)
 
     def test_line_breaks_survive(self):
         lines = export_pdf.wrap_paragraphs('one\n\n\ntwo\r\nthree\n', 11, 500)

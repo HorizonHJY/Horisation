@@ -135,6 +135,7 @@ def _fetch_all(urls: list[str], fetch, deadline: float | None = None) -> tuple[d
                 img = None
         else:
             pending += 1
+            f.cancel()      # not started yet: free the shared pool for the next export
         out[u] = img
     return out, pending
 
