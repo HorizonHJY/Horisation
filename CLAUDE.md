@@ -359,7 +359,8 @@ Login required. 4–8 players, one phone each. Full rules, fields and error code
 
 ### Truth or Dare `/api/tod/`
 - `GET /prompts?level=` · `POST /draw` · `POST /rate` · `GET /stats`
-- 表：`tod_draws`、`tod_ratings`；题库 `Backend/data/tod_prompts.json`
+- 表：`tod_draws`、`tod_ratings`；题库 `Backend/data/tod_prompts.json`（376 条，六个池各至少 60 条不重复；只有中文 `text`）。**旧 ID 不能改、不能换题意**：评分按 ID 存，`tests/fixtures/tod_legacy_prompts.json` 锁着最早的 128 条。意思相同的旧题用 `same_as` 指到同一条，抽题时算一道；新题不许用 `same_as`，重复就换掉
+- 抽题在 `frontend/src/lib/todDeal.js`（纯函数，测试 `todDeal.test.js`）：翻开才算用过；重新发牌、换难度都不清空；某一档的真心话或大冒险用完，只洗那一堆，并避开刚出过的。题库检查 `tests/test_tod_bank.py`
 - 页面 `/fun/truth-or-dare`
 
 ### Farm `/api/farm/`

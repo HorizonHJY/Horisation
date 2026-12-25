@@ -265,7 +265,8 @@
       "id": "normal-t-01",
       "kind": "truth",
       "level": "normal",
-      "text": "最近一次对朋友说谎是什么？"
+      "text": "最近一次对朋友说谎是什么？",
+      "same_as": "ice-t-06"
     },
     {
       "id": "normal-t-02",
@@ -393,7 +394,8 @@
       "kind": "dare",
       "level": "normal",
       "text": "用最深情的语气念一条外卖评价。",
-      "timer": 30
+      "timer": 30,
+      "same_as": "ice-d-03"
     },
     {
       "id": "normal-d-03",
@@ -407,7 +409,8 @@
       "kind": "dare",
       "level": "normal",
       "text": "给在场一个人一个真诚的赞美。",
-      "timer": 30
+      "timer": 30,
+      "same_as": "ice-d-10"
     },
     {
       "id": "normal-d-05",
@@ -585,7 +588,8 @@
       "id": "adult-t-11",
       "kind": "truth",
       "level": "adult",
-      "text": "你最近一次心动是什么时候？"
+      "text": "你最近一次心动是什么时候？",
+      "same_as": "ice-t-20"
     },
     {
       "id": "adult-t-12",
@@ -627,7 +631,8 @@
       "id": "adult-t-18",
       "kind": "truth",
       "level": "adult",
-      "text": "你最容易对哪种人心动？"
+      "text": "你最容易对哪种人心动？",
+      "same_as": "normal-d-19"
     },
     {
       "id": "adult-t-19",
@@ -653,14 +658,16 @@
       "kind": "dare",
       "level": "adult",
       "text": "给一个人发一句「今晚想你了」。",
-      "timer": 45
+      "timer": 45,
+      "same_as": "normal-d-03"
     },
     {
       "id": "adult-d-03",
       "kind": "truth",
       "level": "adult",
       "text": "用一句话形容你的理想型。",
-      "timer": 15
+      "timer": 15,
+      "same_as": "normal-d-19"
     },
     {
       "id": "adult-d-04",
@@ -688,14 +695,16 @@
       "kind": "dare",
       "level": "adult",
       "text": "让在场的人问你一个私人问题。",
-      "timer": 45
+      "timer": 45,
+      "same_as": "normal-d-15"
     },
     {
       "id": "adult-d-08",
       "kind": "dare",
       "level": "adult",
       "text": "给一个人发「在干嘛」。",
-      "timer": 45
+      "timer": 45,
+      "same_as": "ice-d-04"
     },
     {
       "id": "adult-d-09",
@@ -709,7 +718,8 @@
       "kind": "dare",
       "level": "adult",
       "text": "对右边的人说出三个优点。",
-      "timer": 25
+      "timer": 25,
+      "same_as": "ice-d-10"
     },
     {
       "id": "adult-d-11",
@@ -730,21 +740,24 @@
       "kind": "dare",
       "level": "adult",
       "text": "选一个人夸 20 秒。",
-      "timer": 25
+      "timer": 25,
+      "same_as": "ice-d-10"
     },
     {
       "id": "adult-d-14",
       "kind": "dare",
       "level": "adult",
       "text": "给一个人发「今天有点想你」。",
-      "timer": 45
+      "timer": 45,
+      "same_as": "normal-d-03"
     },
     {
       "id": "adult-d-15",
       "kind": "truth",
       "level": "adult",
       "text": "说出你最想被怎样追求。",
-      "timer": 20
+      "timer": 20,
+      "same_as": "adult-t-15"
     },
     {
       "id": "adult-d-16",
@@ -793,14 +806,16 @@
       "kind": "dare",
       "level": "normal",
       "text": "给在场一个人起一个只属于他/她的称呼，并叫一次。",
-      "timer": 20
+      "timer": 20,
+      "same_as": "ice-d-09"
     },
     {
       "id": "adult-d-21",
       "kind": "dare",
       "level": "adult",
       "text": "给一个人发「今天想见你」。",
-      "timer": 45
+      "timer": 45,
+      "same_as": "normal-d-03"
     },
     {
       "id": "adult-d-22",
@@ -821,7 +836,8 @@
       "kind": "dare",
       "level": "adult",
       "text": "给一个人发一条 10 秒语音，只说「晚安」。",
-      "timer": 30
+      "timer": 30,
+      "same_as": "adult-d-17"
     },
     {
       "id": "adult-d-25",
@@ -836,6 +852,1623 @@
       "level": "adult",
       "text": "给一个人发「你今天有点不一样」。",
       "timer": 45
+    },
+    {
+      "id": "ice-t-21",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你给在场某个人的手机备注是什么？念出来听听。"
+    },
+    {
+      "id": "ice-t-22",
+      "kind": "truth",
+      "level": "ice",
+      "text": "洗澡的时候你最常唱哪首歌？"
+    },
+    {
+      "id": "ice-t-23",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你点奶茶的固定搭配是什么？几分糖、加什么料？"
+    },
+    {
+      "id": "ice-t-24",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你有什么别人觉得怪、自己觉得绝配的吃法？"
+    },
+    {
+      "id": "ice-t-25",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你手机里一共定了几个闹钟？最后是第几个把你叫醒的？"
+    },
+    {
+      "id": "ice-t-26",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你现在有多少条未读消息？为什么不点开？"
+    },
+    {
+      "id": "ice-t-27",
+      "kind": "truth",
+      "level": "ice",
+      "text": "上学时你被老师点名批评过的最离谱的理由是什么？"
+    },
+    {
+      "id": "ice-t-28",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你用过最中二的网名是什么？"
+    },
+    {
+      "id": "ice-t-29",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你认错过人吗？当时怎么收场的？"
+    },
+    {
+      "id": "ice-t-30",
+      "kind": "truth",
+      "level": "ice",
+      "text": "如果明天突然多放一天假，你第一件事做什么？"
+    },
+    {
+      "id": "ice-t-31",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你做饭翻车最严重的一次，最后那锅东西去哪了？"
+    },
+    {
+      "id": "ice-t-32",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你三分钟热度最快的一次，买了装备之后坚持了几天？"
+    },
+    {
+      "id": "ice-t-33",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你对什么小动物或虫子完全没辙？"
+    },
+    {
+      "id": "ice-t-34",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你小时候信以为真、长大才发现被骗的一件事是什么？"
+    },
+    {
+      "id": "ice-t-35",
+      "kind": "truth",
+      "level": "ice",
+      "text": "在场的人里你最早认识的是谁？第一印象是什么？"
+    },
+    {
+      "id": "ice-t-36",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你最近单曲循环的是哪首歌？"
+    },
+    {
+      "id": "ice-t-37",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你看过最多遍的一部电影或剧是什么？"
+    },
+    {
+      "id": "ice-t-38",
+      "kind": "truth",
+      "level": "ice",
+      "text": "除了手机，你出门不带就心慌的东西是什么？"
+    },
+    {
+      "id": "ice-t-39",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你藏过零食不告诉别人吗？藏在哪？"
+    },
+    {
+      "id": "ice-t-40",
+      "kind": "truth",
+      "level": "ice",
+      "text": "如果能和在场一个人互换一天生活，你选谁？"
+    },
+    {
+      "id": "ice-t-41",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你最近一次笑到肚子疼是因为什么？"
+    },
+    {
+      "id": "ice-t-42",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你的购物车里放得最久的一样东西是什么？为什么还没买？"
+    },
+    {
+      "id": "ice-t-43",
+      "kind": "truth",
+      "level": "ice",
+      "text": "洗碗、回消息、剪指甲，你最会拖的是哪件小事？"
+    },
+    {
+      "id": "ice-t-44",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你迷路最离谱的一次走到了哪里？"
+    },
+    {
+      "id": "ice-t-45",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你现在的头像用了多久？当初为什么选它？"
+    },
+    {
+      "id": "ice-t-46",
+      "kind": "truth",
+      "level": "ice",
+      "text": "除了自己的，你能背出来的电话号码是谁的？"
+    },
+    {
+      "id": "ice-t-47",
+      "kind": "truth",
+      "level": "ice",
+      "text": "盘子里最好吃的那口，你是先吃还是留到最后？"
+    },
+    {
+      "id": "ice-t-48",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你给家里的东西或者车取过名字吗？叫什么？"
+    },
+    {
+      "id": "ice-t-49",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你做过最奇怪的一个梦是什么？"
+    },
+    {
+      "id": "ice-t-50",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你会对着镜子自言自语吗？一般说什么？"
+    },
+    {
+      "id": "ice-t-51",
+      "kind": "truth",
+      "level": "ice",
+      "text": "哪种食物大家都爱吃，你就是吃不下？"
+    },
+    {
+      "id": "ice-t-52",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你收到过最哭笑不得的礼物是什么？"
+    },
+    {
+      "id": "ice-t-53",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你最想让以前的哪个老师看看现在的你？为什么？"
+    },
+    {
+      "id": "ice-t-54",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你打游戏或打牌输了，第一个借口一般是什么？"
+    },
+    {
+      "id": "ice-t-55",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你家冰箱里现在放得最久的是什么？"
+    },
+    {
+      "id": "ice-t-56",
+      "kind": "truth",
+      "level": "ice",
+      "text": "有什么东西你现在还能一口气背下来？课文、台词还是歌词？"
+    },
+    {
+      "id": "ice-t-57",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你理发翻车过吗？当时跟理发师说了什么？"
+    },
+    {
+      "id": "ice-t-58",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你觉得自己最像哪种动物？在场的人同意吗？"
+    },
+    {
+      "id": "ice-t-59",
+      "kind": "truth",
+      "level": "ice",
+      "text": "流落荒岛只能带在场一个人，你带谁？"
+    },
+    {
+      "id": "ice-t-60",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你的名字是谁取的？差一点叫什么？"
+    },
+    {
+      "id": "ice-t-61",
+      "kind": "truth",
+      "level": "ice",
+      "text": "你有什么没用但很得意的小技能？"
+    },
+    {
+      "id": "ice-d-21",
+      "kind": "dare",
+      "level": "ice",
+      "text": "不说话，用动作演一种早餐，让大家猜。",
+      "timer": 45
+    },
+    {
+      "id": "ice-d-22",
+      "kind": "dare",
+      "level": "ice",
+      "text": "当一分钟导游，介绍这个房间里最不起眼的一样东西。",
+      "timer": 60
+    },
+    {
+      "id": "ice-d-23",
+      "kind": "dare",
+      "level": "ice",
+      "text": "用体育解说的语气，解说右边的人正在做什么。",
+      "timer": 30
+    },
+    {
+      "id": "ice-d-24",
+      "kind": "dare",
+      "level": "ice",
+      "text": "单脚站稳，同时从 20 倒数到 1。",
+      "timer": 30
+    },
+    {
+      "id": "ice-d-25",
+      "kind": "dare",
+      "level": "ice",
+      "text": "闭着眼睛在纸上画一只猫，画完给大家看。",
+      "timer": 45
+    },
+    {
+      "id": "ice-d-26",
+      "kind": "dare",
+      "level": "ice",
+      "text": "说出五种「红色的吃的」，中间停顿不能超过 3 秒。",
+      "timer": 30
+    },
+    {
+      "id": "ice-d-27",
+      "kind": "dare",
+      "level": "ice",
+      "text": "用不常用的那只手写下自己的名字，给大家看。",
+      "timer": 30
+    },
+    {
+      "id": "ice-d-28",
+      "kind": "dare",
+      "level": "ice",
+      "text": "学一段手机铃声或提示音，让大家猜是哪个。",
+      "timer": 20
+    },
+    {
+      "id": "ice-d-29",
+      "kind": "dare",
+      "level": "ice",
+      "text": "只用「嗯」这一个字，表演一段接电话。",
+      "timer": 30
+    },
+    {
+      "id": "ice-d-30",
+      "kind": "dare",
+      "level": "ice",
+      "text": "和对面的人猜拳，三局两胜，输的人给赢的人鼓掌 10 秒。",
+      "timer": 40
+    },
+    {
+      "id": "ice-d-31",
+      "kind": "dare",
+      "level": "ice",
+      "text": "随便拿起身边一样东西，30 秒内把它推销给大家。",
+      "timer": 40
+    },
+    {
+      "id": "ice-d-32",
+      "kind": "dare",
+      "level": "ice",
+      "text": "像走红毯一样从房间这头走到那头，中间停下来摆个姿势。",
+      "timer": 30
+    },
+    {
+      "id": "ice-d-33",
+      "kind": "dare",
+      "level": "ice",
+      "text": "用慢动作演一遍打喷嚏。",
+      "timer": 20
+    },
+    {
+      "id": "ice-d-34",
+      "kind": "dare",
+      "level": "ice",
+      "text": "接下来一分钟，你每句话结尾都要加「喵」。",
+      "timer": 60
+    },
+    {
+      "id": "ice-d-35",
+      "kind": "dare",
+      "level": "ice",
+      "text": "用天气预报的方式，播报在场每个人今天的心情。",
+      "timer": 45
+    },
+    {
+      "id": "ice-d-36",
+      "kind": "dare",
+      "level": "ice",
+      "text": "学机器人走路，走到门口再走回来。",
+      "timer": 30
+    },
+    {
+      "id": "ice-d-37",
+      "kind": "dare",
+      "level": "ice",
+      "text": "把在场每个人的名字倒着念一遍。",
+      "timer": 40
+    },
+    {
+      "id": "ice-d-38",
+      "kind": "dare",
+      "level": "ice",
+      "text": "30 秒内找出身边三样绿色的东西，拿来给大家看。",
+      "timer": 30
+    },
+    {
+      "id": "ice-d-39",
+      "kind": "dare",
+      "level": "ice",
+      "text": "和右边的人自创一套击掌暗号，现场演示。",
+      "timer": 45
+    },
+    {
+      "id": "ice-d-40",
+      "kind": "dare",
+      "level": "ice",
+      "text": "忍住 15 秒不笑，大家可以随便逗你，但不能碰你。",
+      "timer": 20
+    },
+    {
+      "id": "ice-d-41",
+      "kind": "dare",
+      "level": "ice",
+      "text": "不出声，用口型说一句话，让左边的人猜。",
+      "timer": 30
+    },
+    {
+      "id": "ice-d-42",
+      "kind": "dare",
+      "level": "ice",
+      "text": "讲一个冷笑话，没人笑就再讲一个。",
+      "timer": 45
+    },
+    {
+      "id": "ice-d-43",
+      "kind": "dare",
+      "level": "ice",
+      "text": "用身体摆出一个英文字母，让大家猜。",
+      "timer": 20
+    },
+    {
+      "id": "ice-d-44",
+      "kind": "dare",
+      "level": "ice",
+      "text": "用很悲伤的调子唱两句《生日快乐》。",
+      "timer": 25
+    },
+    {
+      "id": "ice-d-45",
+      "kind": "dare",
+      "level": "ice",
+      "text": "假装你是游戏里的 NPC：一分钟内谁跟你说话，你都只能回同一句台词。",
+      "timer": 60
+    },
+    {
+      "id": "ice-d-46",
+      "kind": "dare",
+      "level": "ice",
+      "text": "闭上眼睛，让对面的人递给你一样东西，摸出来是什么。",
+      "timer": 30
+    },
+    {
+      "id": "ice-d-47",
+      "kind": "dare",
+      "level": "ice",
+      "text": "拍一张全员合照，由你来排队形、喊口号。",
+      "timer": 60
+    },
+    {
+      "id": "ice-d-48",
+      "kind": "dare",
+      "level": "ice",
+      "text": "做一段广播体操里你还记得的动作。",
+      "timer": 30
+    },
+    {
+      "id": "ice-d-49",
+      "kind": "dare",
+      "level": "ice",
+      "text": "和左边的人玩词语接龙，连续接上五个才算过关。",
+      "timer": 60
+    },
+    {
+      "id": "ice-d-50",
+      "kind": "dare",
+      "level": "ice",
+      "text": "假装搬一个特别重的箱子，把它从门口搬到沙发上。",
+      "timer": 30
+    },
+    {
+      "id": "ice-d-51",
+      "kind": "dare",
+      "level": "ice",
+      "text": "用三样身边的东西搭一个塔，越高越好，要站住 5 秒。",
+      "timer": 60
+    },
+    {
+      "id": "ice-d-52",
+      "kind": "dare",
+      "level": "ice",
+      "text": "学在场一个人的笑声，让大家猜是谁。",
+      "timer": 20
+    },
+    {
+      "id": "ice-d-53",
+      "kind": "dare",
+      "level": "ice",
+      "text": "只用三句话讲完《小红帽》。",
+      "timer": 40
+    },
+    {
+      "id": "ice-d-54",
+      "kind": "dare",
+      "level": "ice",
+      "text": "不露牙齿地说话，告诉大家你今天吃了什么。",
+      "timer": 25
+    },
+    {
+      "id": "ice-d-55",
+      "kind": "dare",
+      "level": "ice",
+      "text": "教大家一个你会的小手势，直到有一个人学会。",
+      "timer": 60
+    },
+    {
+      "id": "ice-d-56",
+      "kind": "dare",
+      "level": "ice",
+      "text": "假装你刚拿了大奖，发表一段获奖感言。",
+      "timer": 40
+    },
+    {
+      "id": "ice-d-57",
+      "kind": "dare",
+      "level": "ice",
+      "text": "给左边的人编一句出场词，把他/她隆重请出来。",
+      "timer": 30
+    },
+    {
+      "id": "ice-d-58",
+      "kind": "dare",
+      "level": "ice",
+      "text": "讲讲你今天早上都干了什么，全程不能说「我」字。",
+      "timer": 40
+    },
+    {
+      "id": "ice-d-59",
+      "kind": "dare",
+      "level": "ice",
+      "text": "用一张纸巾折一样东西，让大家猜是什么。",
+      "timer": 60
+    },
+    {
+      "id": "ice-d-60",
+      "kind": "dare",
+      "level": "ice",
+      "text": "假装你是一台自动售货机，让右边的人来买东西。",
+      "timer": 40
+    },
+    {
+      "id": "ice-d-61",
+      "kind": "dare",
+      "level": "ice",
+      "text": "用鼻子哼一首歌，让大家猜歌名。",
+      "timer": 25
+    },
+    {
+      "id": "ice-d-62",
+      "kind": "dare",
+      "level": "ice",
+      "text": "用唱戏的腔调点一份外卖，店名、菜名和备注都要唱出来。",
+      "timer": 30
+    },
+    {
+      "id": "ice-d-63",
+      "kind": "dare",
+      "level": "ice",
+      "text": "模仿网络很差的视频通话，卡来卡去地说完一句话。",
+      "timer": 20
+    },
+    {
+      "id": "normal-t-21",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你有没有把吐槽某人的话错发给本人？后来怎么圆的？"
+    },
+    {
+      "id": "normal-t-22",
+      "kind": "truth",
+      "level": "normal",
+      "text": "在场谁借过你的东西一直没还？"
+    },
+    {
+      "id": "normal-t-23",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你屏蔽过别人的朋友圈吗？为什么？不用说名字。"
+    },
+    {
+      "id": "normal-t-24",
+      "kind": "truth",
+      "level": "normal",
+      "text": "看一眼手机的屏幕使用时间：你用得最久的应用是哪个？"
+    },
+    {
+      "id": "normal-t-25",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你上班或上课摸鱼，最离谱的一次在干什么？"
+    },
+    {
+      "id": "normal-t-26",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你为了不去一个局，编过最离谱的理由是什么？"
+    },
+    {
+      "id": "normal-t-27",
+      "kind": "truth",
+      "level": "normal",
+      "text": "在场谁的消息你回得最快？谁的最慢？"
+    },
+    {
+      "id": "normal-t-28",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你替别人背过最冤的一次锅是什么？"
+    },
+    {
+      "id": "normal-t-29",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你有没有偷偷练习过一句话或一个表情，准备在别人面前用？"
+    },
+    {
+      "id": "normal-t-30",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你有没有假装听懂了什么，其实一句都没懂？"
+    },
+    {
+      "id": "normal-t-31",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你觉得在场谁最会藏事？为什么？"
+    },
+    {
+      "id": "normal-t-32",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你最近一次跟人冷战是为了什么？谁先开口的？"
+    },
+    {
+      "id": "normal-t-33",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你上网搜过自己的名字吗？搜到了什么？"
+    },
+    {
+      "id": "normal-t-34",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你发一条动态之前，最多改过几遍文案？"
+    },
+    {
+      "id": "normal-t-35",
+      "kind": "truth",
+      "level": "normal",
+      "text": "跟人合住时，你遇到过最离谱的生活习惯是什么？没合住过就说家里人。"
+    },
+    {
+      "id": "normal-t-36",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你最近一次嘴上说「没事」、心里很不爽，是因为什么？"
+    },
+    {
+      "id": "normal-t-37",
+      "kind": "truth",
+      "level": "normal",
+      "text": "有没有哪段友情断了，你到现在还觉得可惜？"
+    },
+    {
+      "id": "normal-t-38",
+      "kind": "truth",
+      "level": "normal",
+      "text": "如果能匿名问在场一个人一个问题，你会问什么？"
+    },
+    {
+      "id": "normal-t-39",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你手机里有没有一段聊天记录，一直舍不得删？"
+    },
+    {
+      "id": "normal-t-40",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你有没有偷吃过室友或家人的东西，还装不知道？"
+    },
+    {
+      "id": "normal-t-41",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你第一次自己赚到的钱花在了哪里？"
+    },
+    {
+      "id": "normal-t-42",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你最近说过的「下次一定」，哪件其实根本没打算做？"
+    },
+    {
+      "id": "normal-t-43",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你觉得自己最容易被人误会的地方是什么？"
+    },
+    {
+      "id": "normal-t-44",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你被骗过最冤的一次，损失了什么？"
+    },
+    {
+      "id": "normal-t-45",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你有没有把谁删了好友，后来又加回来？"
+    },
+    {
+      "id": "normal-t-46",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你无意中听到过最精彩的一段别人的对话是什么？"
+    },
+    {
+      "id": "normal-t-47",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你最怕在场谁生气？为什么？"
+    },
+    {
+      "id": "normal-t-48",
+      "kind": "truth",
+      "level": "normal",
+      "text": "有什么东西大家都说好，你其实一直没觉得好？"
+    },
+    {
+      "id": "normal-t-49",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你有小号吗？主要用来干什么？"
+    },
+    {
+      "id": "normal-t-50",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你最近一次临阵脱逃是什么事？"
+    },
+    {
+      "id": "normal-t-51",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你最怕在什么场合碰到熟人？"
+    },
+    {
+      "id": "normal-t-52",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你听过最扎心但说得对的一句话是什么？谁说的？"
+    },
+    {
+      "id": "normal-t-53",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你抠门最厉害的一次，是为了省多少钱？"
+    },
+    {
+      "id": "normal-t-54",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你最爱添油加醋讲的一件事是什么？原版是怎样的？"
+    },
+    {
+      "id": "normal-t-55",
+      "kind": "truth",
+      "level": "normal",
+      "text": "如果今晚手机必须交给在场一个人保管，你交给谁？绝不交给谁？"
+    },
+    {
+      "id": "normal-t-56",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你上一次主动道歉是因为什么事？"
+    },
+    {
+      "id": "normal-t-57",
+      "kind": "truth",
+      "level": "normal",
+      "text": "如果能重选一次专业或工作，你还会选现在这个吗？"
+    },
+    {
+      "id": "normal-t-58",
+      "kind": "truth",
+      "level": "normal",
+      "text": "半夜出了事，你第一个会打给在场的谁？"
+    },
+    {
+      "id": "normal-t-59",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你有没有偷偷退过群？哪种群最让你想退？"
+    },
+    {
+      "id": "normal-t-60",
+      "kind": "truth",
+      "level": "normal",
+      "text": "你做过最幼稚的一次报复是什么？"
+    },
+    {
+      "id": "normal-d-23",
+      "kind": "dare",
+      "level": "normal",
+      "text": "和右边的人互换座位，一分钟内学他/她的语气说话。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-24",
+      "kind": "dare",
+      "level": "normal",
+      "text": "让大家选一首歌，你现场跳 15 秒。",
+      "timer": 45
+    },
+    {
+      "id": "normal-d-25",
+      "kind": "dare",
+      "level": "normal",
+      "text": "替左边的人现编一条找室友广告，优点和小毛病都要有。",
+      "timer": 45
+    },
+    {
+      "id": "normal-d-26",
+      "kind": "dare",
+      "level": "normal",
+      "text": "自己想两个搞笑奖项，现场颁给在场的两个人。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-27",
+      "kind": "dare",
+      "level": "normal",
+      "text": "念出你收藏夹里最近收藏的一条标题。",
+      "timer": 30
+    },
+    {
+      "id": "normal-d-28",
+      "kind": "dare",
+      "level": "normal",
+      "text": "和对面的人演一段「电梯里偶遇前老板」。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-29",
+      "kind": "dare",
+      "level": "normal",
+      "text": "让大家从你相册里挑一张图当新头像，换上，用到今晚结束。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-30",
+      "kind": "dare",
+      "level": "normal",
+      "text": "一分钟内不许说「不」，大家轮流问你问题。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-31",
+      "kind": "dare",
+      "level": "normal",
+      "text": "给自己拍一张表情包，发到在场的人都在的群里。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-32",
+      "kind": "dare",
+      "level": "normal",
+      "text": "让右边的人给你设计一个新发型，保持到下一轮。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-33",
+      "kind": "dare",
+      "level": "normal",
+      "text": "点评在场每个人今天的穿搭，一人一句，只能说好话。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-34",
+      "kind": "dare",
+      "level": "normal",
+      "text": "打开表情键盘，用脸演出你最近用过的第一个表情，让大家猜是哪个。",
+      "timer": 30
+    },
+    {
+      "id": "normal-d-35",
+      "kind": "dare",
+      "level": "normal",
+      "text": "让大家投票选一个电影名场面，你来演 20 秒。",
+      "timer": 30
+    },
+    {
+      "id": "normal-d-36",
+      "kind": "dare",
+      "level": "normal",
+      "text": "和左边的人照镜子：他/她做什么动作，你就同步做什么。",
+      "timer": 30
+    },
+    {
+      "id": "normal-d-37",
+      "kind": "dare",
+      "level": "normal",
+      "text": "像食堂阿姨打菜一样，给在场每个人「盛」一份菜。",
+      "timer": 45
+    },
+    {
+      "id": "normal-d-38",
+      "kind": "dare",
+      "level": "normal",
+      "text": "给家人发一条语音，说一句平时不好意思说的好话。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-39",
+      "kind": "dare",
+      "level": "normal",
+      "text": "让左边的人说一件你的「罪状」，你用法官宣判的语气念出来。",
+      "timer": 45
+    },
+    {
+      "id": "normal-d-40",
+      "kind": "dare",
+      "level": "normal",
+      "text": "闭上眼睛，在场三个人各说一声「哈」，你来猜是谁。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-41",
+      "kind": "dare",
+      "level": "normal",
+      "text": "把自己的一个小缺点编成广告词，当卖点大声念出来。",
+      "timer": 30
+    },
+    {
+      "id": "normal-d-42",
+      "kind": "dare",
+      "level": "normal",
+      "text": "让右边的人说三个毫不相关的词，你用它们现编一段故事。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-43",
+      "kind": "dare",
+      "level": "normal",
+      "text": "当主持人，用很严肃的语气采访右边的人今天穿的鞋。",
+      "timer": 45
+    },
+    {
+      "id": "normal-d-44",
+      "kind": "dare",
+      "level": "normal",
+      "text": "找一张自己的旧照片，照着原来的姿势和表情重拍一张。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-45",
+      "kind": "dare",
+      "level": "normal",
+      "text": "不说话，演在场的一个人，直到有人猜中是谁。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-46",
+      "kind": "dare",
+      "level": "normal",
+      "text": "和对面的人只用数字吵一架，再用数字和好。",
+      "timer": 30
+    },
+    {
+      "id": "normal-d-47",
+      "kind": "dare",
+      "level": "normal",
+      "text": "向在场年纪最小的人请教一件事，并认真记笔记。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-48",
+      "kind": "dare",
+      "level": "normal",
+      "text": "用电影预告片的旁白腔，预告左边的人明天的一天。",
+      "timer": 40
+    },
+    {
+      "id": "normal-d-49",
+      "kind": "dare",
+      "level": "normal",
+      "text": "只用一只手穿上一件外套，再扣好一颗扣子或拉好拉链。",
+      "timer": 45
+    },
+    {
+      "id": "normal-d-50",
+      "kind": "dare",
+      "level": "normal",
+      "text": "找出你手机里最近一张食物照片，像美食节目一样点评它。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-51",
+      "kind": "dare",
+      "level": "normal",
+      "text": "和右边的人合唱一首歌，一人一个字轮流唱。",
+      "timer": 40
+    },
+    {
+      "id": "normal-d-52",
+      "kind": "dare",
+      "level": "normal",
+      "text": "假装你是这场聚会的客服，接左边的人打来的投诉电话。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-53",
+      "kind": "dare",
+      "level": "normal",
+      "text": "双手背后，请一个愿意的人从身后替你做手势，你来发表演讲。",
+      "timer": 45
+    },
+    {
+      "id": "normal-d-54",
+      "kind": "dare",
+      "level": "normal",
+      "text": "当着大家的面删掉一个早就不用的应用，并给它致悼词。",
+      "timer": 40
+    },
+    {
+      "id": "normal-d-55",
+      "kind": "dare",
+      "level": "normal",
+      "text": "一分钟内画出对面的人，画完请他/她签名收下。",
+      "timer": 75
+    },
+    {
+      "id": "normal-d-56",
+      "kind": "dare",
+      "level": "normal",
+      "text": "给在场每个人分配一个《西游记》里的角色，并说理由。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-57",
+      "kind": "dare",
+      "level": "normal",
+      "text": "录一段 10 秒的生日祝福，留给在场下一个过生日的人。",
+      "timer": 45
+    },
+    {
+      "id": "normal-d-58",
+      "kind": "dare",
+      "level": "normal",
+      "text": "应聘「聚会气氛组组长」，让大家当面试官问你三个问题。",
+      "timer": 90
+    },
+    {
+      "id": "normal-d-59",
+      "kind": "dare",
+      "level": "normal",
+      "text": "用小区大喇叭喊话的语气，提醒大家一件聚会注意事项。",
+      "timer": 25
+    },
+    {
+      "id": "normal-d-60",
+      "kind": "dare",
+      "level": "normal",
+      "text": "和左边的人掰一次手腕，输的人给大家倒一圈水。",
+      "timer": 60
+    },
+    {
+      "id": "normal-d-61",
+      "kind": "dare",
+      "level": "normal",
+      "text": "让大家藏好一样小东西，你靠「热」和「冷」的提示找到它。",
+      "timer": 90
+    },
+    {
+      "id": "normal-d-62",
+      "kind": "dare",
+      "level": "normal",
+      "text": "给三年后的自己录一条语音，放出来给大家听。",
+      "timer": 45
+    },
+    {
+      "id": "normal-d-63",
+      "kind": "dare",
+      "level": "normal",
+      "text": "用四个动作演你上一次旅行，让大家猜你去了哪。",
+      "timer": 45
+    },
+    {
+      "id": "normal-d-64",
+      "kind": "dare",
+      "level": "normal",
+      "text": "和对面的人倒数三声，同时说出一种水果，三次之内说到同一种才算过关。",
+      "timer": 60
+    },
+    {
+      "id": "adult-t-21",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你印象最深的一个吻，好在哪里？"
+    },
+    {
+      "id": "adult-t-22",
+      "kind": "truth",
+      "level": "adult",
+      "text": "第一次约会，你会偷偷留意对方的哪个小细节？"
+    },
+    {
+      "id": "adult-t-23",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你身上哪里最怕别人突然碰一下？"
+    },
+    {
+      "id": "adult-t-24",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你有没有把暧昧对象的消息截图发给朋友求助？问的是什么？"
+    },
+    {
+      "id": "adult-t-25",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你深夜给人发过最冲动的一条消息是什么？"
+    },
+    {
+      "id": "adult-t-26",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你觉得在场谁最会撩人？撩在哪？"
+    },
+    {
+      "id": "adult-t-27",
+      "kind": "truth",
+      "level": "adult",
+      "text": "前任身上有哪一点，你到现在还觉得不错？"
+    },
+    {
+      "id": "adult-t-28",
+      "kind": "truth",
+      "level": "adult",
+      "text": "别人对你说过最撩的一句话是什么？"
+    },
+    {
+      "id": "adult-t-29",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你遇到喜欢的人，会做出什么暴露自己的小动作？"
+    },
+    {
+      "id": "adult-t-30",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你分手后做过最上头的事是什么？"
+    },
+    {
+      "id": "adult-t-31",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你能接受伴侣跟前任保持联系吗？底线在哪？"
+    },
+    {
+      "id": "adult-t-32",
+      "kind": "truth",
+      "level": "adult",
+      "text": "约会时对方做什么，会让你瞬间下头？"
+    },
+    {
+      "id": "adult-t-33",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你有没有明知道不会在一起，还跟人继续暧昧？"
+    },
+    {
+      "id": "adult-t-34",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你被人突然断联过吗？后来想明白为什么了吗？"
+    },
+    {
+      "id": "adult-t-35",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你觉得一个人穿什么最性感？"
+    },
+    {
+      "id": "adult-t-36",
+      "kind": "truth",
+      "level": "adult",
+      "text": "有没有一种味道，会让你一下子想起某个人？"
+    },
+    {
+      "id": "adult-t-37",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你喜欢被另一半怎么叫？宝贝、全名还是别的？"
+    },
+    {
+      "id": "adult-t-38",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你有过最浪漫的一次约会是什么样？"
+    },
+    {
+      "id": "adult-t-39",
+      "kind": "truth",
+      "level": "adult",
+      "text": "牵手、拥抱、接吻，你最喜欢哪个？为什么？"
+    },
+    {
+      "id": "adult-t-40",
+      "kind": "truth",
+      "level": "adult",
+      "text": "谈了多久对方还不公开你，你就会介意？"
+    },
+    {
+      "id": "adult-t-41",
+      "kind": "truth",
+      "level": "adult",
+      "text": "两个人一起睡，你喜欢抱着还是各睡各的？"
+    },
+    {
+      "id": "adult-t-42",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你用过交友软件吗？见过最难忘的是什么样的人？"
+    },
+    {
+      "id": "adult-t-43",
+      "kind": "truth",
+      "level": "adult",
+      "text": "脸、身材、声音、手，你会先注意哪个？"
+    },
+    {
+      "id": "adult-t-44",
+      "kind": "truth",
+      "level": "adult",
+      "text": "谈恋爱，你最多能接受差几岁？"
+    },
+    {
+      "id": "adult-t-45",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你暗恋最久的一次有多久？对方知道吗？"
+    },
+    {
+      "id": "adult-t-46",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你梦到过在场的谁吗？讲讲能讲的部分。"
+    },
+    {
+      "id": "adult-t-47",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你有没有因为约会太糟，中途找借口溜走？"
+    },
+    {
+      "id": "adult-t-48",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你觉得约会几次之后接吻比较自然？"
+    },
+    {
+      "id": "adult-t-49",
+      "kind": "truth",
+      "level": "adult",
+      "text": "如果谈异地恋，你最多撑得住多久？"
+    },
+    {
+      "id": "adult-t-50",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你吃醋最离谱的一次是因为什么？"
+    },
+    {
+      "id": "adult-t-51",
+      "kind": "truth",
+      "level": "adult",
+      "text": "伴侣的感情史，你想全知道，还是有些宁愿不知道？"
+    },
+    {
+      "id": "adult-t-52",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你谈恋爱时最黏人能黏到什么程度？"
+    },
+    {
+      "id": "adult-t-53",
+      "kind": "truth",
+      "level": "adult",
+      "text": "有没有一首歌，因为某个人你到现在都不敢听？"
+    },
+    {
+      "id": "adult-t-54",
+      "kind": "truth",
+      "level": "adult",
+      "text": "哪种很轻的身体接触最容易让你心跳加速？"
+    },
+    {
+      "id": "adult-t-55",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你觉得有对象的人和别人聊天，聊到哪一步算越界？"
+    },
+    {
+      "id": "adult-t-56",
+      "kind": "truth",
+      "level": "adult",
+      "text": "你有过「朋友以上、恋人未满」的关系吗？最后怎么样了？"
+    },
+    {
+      "id": "adult-t-57",
+      "kind": "truth",
+      "level": "adult",
+      "text": "如果前任今晚发来「睡了吗」，你会怎么回？"
+    },
+    {
+      "id": "adult-t-58",
+      "kind": "truth",
+      "level": "adult",
+      "text": "有什么事你很想和喜欢的人一起做，但一直没好意思说？"
+    },
+    {
+      "id": "adult-d-27",
+      "kind": "dare",
+      "level": "adult",
+      "text": "不说话，只用表情和眼神演出「我对你有意思」。",
+      "timer": 20
+    },
+    {
+      "id": "adult-d-28",
+      "kind": "dare",
+      "level": "adult",
+      "text": "用你最性感的声音，念一段洗发水的使用说明。",
+      "timer": 30
+    },
+    {
+      "id": "adult-d-29",
+      "kind": "dare",
+      "level": "adult",
+      "text": "和左边的人演一段初次约会，由你负责点菜。",
+      "timer": 60
+    },
+    {
+      "id": "adult-d-30",
+      "kind": "dare",
+      "level": "adult",
+      "text": "挑一个愿意的人，一起摆一张情侣照的姿势拍下来。",
+      "timer": 45
+    },
+    {
+      "id": "adult-d-31",
+      "kind": "dare",
+      "level": "adult",
+      "text": "请在场一个人教你一招撩人动作，当场学一遍。",
+      "timer": 45
+    },
+    {
+      "id": "adult-d-32",
+      "kind": "dare",
+      "level": "adult",
+      "text": "对着一个抱枕或一瓶水表白，要让大家相信你是真心的。",
+      "timer": 40
+    },
+    {
+      "id": "adult-d-33",
+      "kind": "dare",
+      "level": "adult",
+      "text": "用气声说一句「今晚月色真美」。",
+      "timer": 15
+    },
+    {
+      "id": "adult-d-34",
+      "kind": "dare",
+      "level": "adult",
+      "text": "放一首你觉得最暧昧的歌，看着大家对口型演完一段副歌。",
+      "timer": 60
+    },
+    {
+      "id": "adult-d-35",
+      "kind": "dare",
+      "level": "adult",
+      "text": "和一个愿意的人跳 20 秒慢舞。",
+      "timer": 45
+    },
+    {
+      "id": "adult-d-36",
+      "kind": "dare",
+      "level": "adult",
+      "text": "挑一个愿意的人，帮他/她理一理衣领或头发。",
+      "timer": 20
+    },
+    {
+      "id": "adult-d-37",
+      "kind": "dare",
+      "level": "adult",
+      "text": "示范你在派对上会怎么跟陌生人搭话，右边的人演陌生人。",
+      "timer": 45
+    },
+    {
+      "id": "adult-d-38",
+      "kind": "dare",
+      "level": "adult",
+      "text": "让大家出一句撩人的话，你面无表情地说出来。",
+      "timer": 45
+    },
+    {
+      "id": "adult-d-39",
+      "kind": "dare",
+      "level": "adult",
+      "text": "用命令、撒娇、暧昧三种语气各说一遍「你过来」。",
+      "timer": 30
+    },
+    {
+      "id": "adult-d-40",
+      "kind": "dare",
+      "level": "adult",
+      "text": "写一封三句话的小情书，让左边的人当众朗读。",
+      "timer": 90
+    },
+    {
+      "id": "adult-d-41",
+      "kind": "dare",
+      "level": "adult",
+      "text": "和一个愿意的人重现一个偶像剧名场面，不许笑场。",
+      "timer": 45
+    },
+    {
+      "id": "adult-d-42",
+      "kind": "dare",
+      "level": "adult",
+      "text": "演一遍你收到喜欢的人消息时的反应。",
+      "timer": 20
+    },
+    {
+      "id": "adult-d-43",
+      "kind": "dare",
+      "level": "adult",
+      "text": "挑一个愿意的人，在他/她手心写一个字，让他/她猜。",
+      "timer": 30
+    },
+    {
+      "id": "adult-d-44",
+      "kind": "dare",
+      "level": "adult",
+      "text": "录一段交友软件的语音介绍，放给大家听。",
+      "timer": 45
+    },
+    {
+      "id": "adult-d-45",
+      "kind": "dare",
+      "level": "adult",
+      "text": "凑到一个愿意的人耳边报一道菜名，要报得很暧昧。",
+      "timer": 20
+    },
+    {
+      "id": "adult-d-46",
+      "kind": "dare",
+      "level": "adult",
+      "text": "演一演你撒娇让对象来接你的样子。",
+      "timer": 20
+    },
+    {
+      "id": "adult-d-47",
+      "kind": "dare",
+      "level": "adult",
+      "text": "请大家轮流用一个词形容「恋爱中的你」，听完由你选出最准的一个。",
+      "timer": 60
+    },
+    {
+      "id": "adult-d-48",
+      "kind": "dare",
+      "level": "adult",
+      "text": "用拍卖师的口气，拍卖一次「和你约会」的机会。",
+      "timer": 45
+    },
+    {
+      "id": "adult-d-49",
+      "kind": "dare",
+      "level": "adult",
+      "text": "和一个愿意的人十指相扣，坚持一分钟。",
+      "timer": 75
+    },
+    {
+      "id": "adult-d-50",
+      "kind": "dare",
+      "level": "adult",
+      "text": "对着前置摄像头做三个撩人的表情，让大家选出最好的一个。",
+      "timer": 45
+    },
+    {
+      "id": "adult-d-51",
+      "kind": "dare",
+      "level": "adult",
+      "text": "和一个愿意的人现编你们俩「怎么认识的」恩爱故事，一人一句，至少六句。",
+      "timer": 60
+    },
+    {
+      "id": "adult-d-52",
+      "kind": "dare",
+      "level": "adult",
+      "text": "演一段「半夜给前任打电话，对方真的接了」。",
+      "timer": 40
+    },
+    {
+      "id": "adult-d-53",
+      "kind": "dare",
+      "level": "adult",
+      "text": "挑一句歌词当情话，看着一个人说出来。",
+      "timer": 20
+    },
+    {
+      "id": "adult-d-54",
+      "kind": "dare",
+      "level": "adult",
+      "text": "让右边的人说一个地点，你现编一句去那里约会的邀请。",
+      "timer": 30
+    },
+    {
+      "id": "adult-d-55",
+      "kind": "dare",
+      "level": "adult",
+      "text": "当一次红娘，用三句话把左边的人介绍给右边的人。",
+      "timer": 40
+    },
+    {
+      "id": "adult-d-56",
+      "kind": "dare",
+      "level": "adult",
+      "text": "现场编一句让对方听了会笑出来的分手台词。",
+      "timer": 20
+    },
+    {
+      "id": "adult-d-57",
+      "kind": "dare",
+      "level": "adult",
+      "text": "靠在一个愿意的人肩膀上，安静 15 秒。",
+      "timer": 20
+    },
+    {
+      "id": "adult-d-58",
+      "kind": "dare",
+      "level": "adult",
+      "text": "用纸巾叠一朵花，单膝跪地送给在场一个人。",
+      "timer": 60
+    },
+    {
+      "id": "adult-d-59",
+      "kind": "dare",
+      "level": "adult",
+      "text": "右边的人假装来要你的联系方式，你来演怎么拒绝才不伤人。",
+      "timer": 30
+    },
+    {
+      "id": "adult-d-60",
+      "kind": "dare",
+      "level": "adult",
+      "text": "用最撩的方式，请右边的人帮你递一样东西。",
+      "timer": 20
+    },
+    {
+      "id": "adult-d-61",
+      "kind": "dare",
+      "level": "adult",
+      "text": "和对面的人用唱的方式聊一段约会对话，来回三句。",
+      "timer": 40
+    },
+    {
+      "id": "adult-d-62",
+      "kind": "dare",
+      "level": "adult",
+      "text": "猜一个人的理想约会是什么样，说完让他/她打分。",
+      "timer": 40
+    },
+    {
+      "id": "adult-d-63",
+      "kind": "dare",
+      "level": "adult",
+      "text": "把「我洗完澡了」这句话说得一点都不暧昧。",
+      "timer": 15
+    },
+    {
+      "id": "adult-d-64",
+      "kind": "dare",
+      "level": "adult",
+      "text": "一人分饰两角，演一对情侣从吵架到和好。",
+      "timer": 40
+    },
+    {
+      "id": "adult-d-65",
+      "kind": "dare",
+      "level": "adult",
+      "text": "请一个愿意的人喂你一口吃的，要演得像热恋第一周。",
+      "timer": 40
+    },
+    {
+      "id": "adult-d-66",
+      "kind": "dare",
+      "level": "adult",
+      "text": "当一分钟情感电台主播，解答左边的人现编的恋爱烦恼。",
+      "timer": 60
+    },
+    {
+      "id": "adult-d-67",
+      "kind": "dare",
+      "level": "adult",
+      "text": "借一件在场某人的外套披上，用主人的口气说一句撩人的话。",
+      "timer": 40
+    },
+    {
+      "id": "adult-d-68",
+      "kind": "dare",
+      "level": "adult",
+      "text": "用一句广告词推销自己的吻技，不许笑。",
+      "timer": 20
+    },
+    {
+      "id": "adult-d-69",
+      "kind": "dare",
+      "level": "adult",
+      "text": "不说「喜欢」和「爱」，向对面的人告白。",
+      "timer": 30
+    },
+    {
+      "id": "adult-d-70",
+      "kind": "dare",
+      "level": "adult",
+      "text": "闭上眼睛，让大家派一个愿意的人牵你的手，你猜是谁。",
+      "timer": 30
     }
   ],
   "_note": "IDs are stable keys (ratings reference them); a '-d-' suffix may now carry kind='truth' after reclassification."
