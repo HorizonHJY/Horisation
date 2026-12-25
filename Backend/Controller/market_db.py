@@ -3389,7 +3389,7 @@ def get_invite_codes() -> list:
         return [_invite_code_to_dict(r) for r in rows]
 
 
-def set_invite_code_end(code_id: int, valid_to: datetime) -> tuple:
+def set_invite_code_end(code_id: int, valid_to: datetime) -> tuple[Optional[dict], Optional[str]]:
     """Move one code's end date; nothing else on the row changes.
 
     Returns (invite_code, None), or (None, 'INVITE_CODE_NOT_FOUND' /

@@ -3003,6 +3003,7 @@ const zh = {
       "newTitle": "新建邀请码",
       "codePlaceholder": "如 summer2025",
       "create": "创建",
+      "deleteLabel": "删除邀请码 {code}",
       "extend": "延长",
       "extendLabel": "延长邀请码 {code}",
       "extendTitle": "延长邀请码",

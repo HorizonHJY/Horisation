@@ -135,7 +135,8 @@ export default function AdminUsers() {
   }
 
   const codeExtended = (updated) => {
-    setExtendTarget(null)
+    // The answer may arrive after another code's dialog was opened.
+    setExtendTarget(open => (open?.id === updated.id ? null : open))
     setCodes(list => list.map(c => (c.id === updated.id ? updated : c)))
     flash(t('admin.codes.extended', { code: updated.code, date: updated.valid_to }))
   }
@@ -559,7 +560,9 @@ export default function AdminUsers() {
                                 {t('admin.codes.extend')}
                               </button>
                               <button
+                                type="button"
                                 className="btn btn-sm btn-outline-danger"
+                                aria-label={t('admin.codes.deleteLabel', { code: c.code })}
                                 onClick={() => deleteCode(c.id)}
                               >
                                 <i className="fas fa-trash" />

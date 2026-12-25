@@ -3042,6 +3042,7 @@ const en = {
       "newTitle": "New Invite Code",
       "codePlaceholder": "e.g. summer2025",
       "create": "Create",
+      "deleteLabel": "Delete invite code {code}",
       "extend": "Extend",
       "extendLabel": "Extend invite code {code}",
       "extendTitle": "Extend Invite Code",

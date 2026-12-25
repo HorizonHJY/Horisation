@@ -26,10 +26,15 @@ END = datetime(2026, 2, 9, 23, 59, 59)      # long expired
 
 @pytest.fixture(scope='module')
 def blank_db(tmp_path_factory):
-    """The full schema, created once and copied for every test."""
+    """The full schema and four accounts, made once and copied for every test."""
     path = tmp_path_factory.mktemp('schema') / 'blank.db'
     engine = create_engine(f'sqlite:///{path}')
     market_db.Base.metadata.create_all(engine)
+    password = user_manager.hash_password(PW)
+    with sessionmaker(bind=engine)() as s:
+        for name, role in (('horizon', 'horizon'), ('boss', 'admin'), ('second', 'horizon'), ('pal', 'user')):
+            s.add(market_db.User(username=name, password=password, role=role, display_name=name))
+        s.commit()
     engine.dispose()
     return path
 
@@ -41,8 +46,6 @@ def client(blank_db, tmp_path, monkeypatch):
     monkeypatch.setattr(market_db, 'engine', engine)
     monkeypatch.setattr(market_db, 'Session', sessionmaker(bind=engine))
     auth_controller._rate_hits.clear()
-    for name, role in (('horizon', 'horizon'), ('boss', 'admin'), ('second', 'horizon'), ('pal', 'user')):
-        market_db.db_create_user(name, user_manager.hash_password(PW), role)
     app = Flask(__name__)
     app.secret_key = 'test'
     app.register_blueprint(auth_controller.auth_bp)
@@ -122,12 +125,22 @@ def test_the_start_date_itself_is_allowed(client, code):
 
 @pytest.mark.parametrize('kwargs', [
     {'json': {'valid_to': v}} for v in ('', '03/05/2030', '2030-02-30', '2030-03-05T10:00', None, 20300305, ['2030-03-05'])
-] + [{'json': {}}, {'json': ['2030-03-05']}, {'data': 'nope', 'content_type': 'application/json'}, {}])
+] + [{'json': {}}])
 def test_bad_dates_are_refused(client, code, kwargs):
+    _refused(client, code, kwargs, 'INVITE_DATE_INVALID')
+
+
+@pytest.mark.parametrize('kwargs', [
+    {'json': ['2030-03-05']}, {'data': 'nope', 'content_type': 'application/json'}, {}])
+def test_a_body_that_is_not_an_object_is_refused(client, code, kwargs):
+    _refused(client, code, kwargs, 'INVALID_JSON')
+
+
+def _refused(client, code, kwargs, error):
     _login(client)
     before = _row(code)
     r = client.patch(f'/api/auth/invite-codes/{code}', **kwargs)
-    assert r.status_code == 400 and r.get_json()['code'] == 'INVITE_DATE_INVALID'
+    assert r.status_code == 400 and r.get_json()['code'] == error
     assert _row(code) == before
 
 

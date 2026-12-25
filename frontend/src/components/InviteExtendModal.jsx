@@ -5,7 +5,8 @@ import Modal from './Modal'
 import { EXTEND_DAYS, addDays, endDateState, extendBase, utcToday } from '../lib/inviteDates'
 
 /** Move one invite code's end date: "+30 days" or any day not before its
- *  start. Opens on the +30 result, so the final date is on screen before Save. */
+ *  start. Opens on the +30 result, so the final date is on screen before Save.
+ *  It can be closed while saving; onSaved still runs when the answer comes. */
 export default function InviteExtendModal({ invite, onClose, onSaved }) {
   const { t } = useI18n()
   const today = utcToday()
@@ -20,7 +21,6 @@ export default function InviteExtendModal({ invite, onClose, onSaved }) {
   const blocked = state === 'invalid' || state === 'beforeStart'
   const warn = blocked || state === 'expired'
   const pick = (value) => { setFailed(null); setDate(value) }
-  const close = () => { if (!saving) onClose() }
 
   const save = async (e) => {
     e.preventDefault()
@@ -40,12 +40,12 @@ export default function InviteExtendModal({ invite, onClose, onSaved }) {
   }[state] || t('admin.codes.extendResult', { date })
 
   return (
-    <Modal onClose={close} title={t('admin.codes.extendTitle')} dismissOnBackdrop={!saving}>
+    <Modal onClose={onClose} title={t('admin.codes.extendTitle')}>
       {({ titleId }) => (
         <form onSubmit={save} noValidate>
           <div className="modal-header">
             <h5 className="modal-title" id={titleId}>{t('admin.codes.extendTitle')}</h5>
-            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={close} disabled={saving} />
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
           </div>
           <div className="modal-body">
             {failed && (
@@ -89,7 +89,7 @@ export default function InviteExtendModal({ invite, onClose, onSaved }) {
             </p>
           </div>
           <div className="modal-footer">
-            <button type="button" className="btn btn-secondary" onClick={close} disabled={saving}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>
             {/* Not disabled while saving: a focused button that turns disabled
                 drops focus to the page, and Escape stops reaching the dialog.
                 save() ignores a second press. */}

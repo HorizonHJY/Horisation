@@ -447,17 +447,18 @@ def extend_invite_code(code_id):
     The day counts through 23:59:59 UTC, exactly as on create, and an expired
     code works again once its new end is in the future.
 
-    400 INVITE_DATE_INVALID / INVITE_DATE_ORDER (before the start date) ·
-    403 FORBIDDEN · 404 INVITE_CODE_NOT_FOUND
+    400 INVALID_JSON / INVITE_DATE_INVALID / INVITE_DATE_ORDER (before the
+    start date) · 403 FORBIDDEN · 404 INVITE_CODE_NOT_FOUND
     """
     if request.current_user['username'] != 'horizon':
         return _account_error('FORBIDDEN', http_status=403)
     from .market_db import set_invite_code_end
     from datetime import datetime
     data = request.get_json(silent=True)
-    raw = _text_field(data, 'valid_to') if isinstance(data, dict) else ''
+    if not isinstance(data, dict):
+        return _account_error('INVALID_JSON')
     try:
-        valid_to = datetime.strptime(raw, '%Y-%m-%d').replace(hour=23, minute=59, second=59)
+        valid_to = datetime.strptime(_text_field(data, 'valid_to'), '%Y-%m-%d').replace(hour=23, minute=59, second=59)
     except ValueError:
         return _account_error('INVITE_DATE_INVALID')
     result, problem = set_invite_code_end(code_id, valid_to)
