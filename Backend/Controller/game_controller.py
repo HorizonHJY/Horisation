@@ -9,20 +9,23 @@ Every event answers its sender through the Socket.IO ack, `{ok: true, ...}` or
 gets the same `game_state`.
 
 Auth strategy: the app's single 'connect' handler (friends_socket) records the
-user in socketio_instance's shared registry; this module reads it by sid,
-because the flask session is unreliable in an eventlet socket context. The
-matching disconnect arrives through socketio_instance.on_disconnect.
+user in socketio_instance's shared registry and this module reads it by sid.
+That record is only who connected, so every event also checks the login again,
+as chat_send does: an open socket must not outlive a suspension. The matching
+disconnect arrives through socketio_instance.on_disconnect.
 """
 
 from functools import wraps
 import logging
 
-from flask import Blueprint, request
+from flask import Blueprint, request, session
 from flask_socketio import join_room, leave_room
 
 from Backend.Controller import gomoku_db as db
 from Backend.Controller.socketio_instance import on_disconnect, socketio, user_for_sid
+from Backend.Controller.user_manager import user_manager
 from Backend.Service import gomoku
+from Backend.Service.content_filter import check as content_blocked
 
 game_bp = Blueprint('game', __name__, url_prefix='/api/game')
 log = logging.getLogger('archbay.gomoku')
@@ -71,13 +74,32 @@ def _show_real_state(room_id, everyone):
 
 # ── Handler shell ─────────────────────────────────────────────────────────────
 
+def _signed_in():
+    """The user behind this socket, or None once their login no longer holds."""
+    user = user_for_sid(request.sid)
+    if not user:
+        return None
+    if user_manager.validate_session(session.get('session_token')):
+        return user
+    # Refused from now on, Close and Leave included, so let go of the room here:
+    # otherwise the seat counts as present and the opponent waits for nobody.
+    leave_room(LOBBY)
+    if request.sid in _open_sids:
+        _gone(request.sid)
+    return None
+
+
 def _event(name):
     """Register a handler `fn(username, data)` that may raise GomokuError."""
     def wrap(fn):
         @socketio.on(name)
         @wraps(fn)
         def handler(data=None):
-            user = user_for_sid(request.sid)
+            try:
+                user = _signed_in()
+            except Exception:
+                log.exception('gomoku event %s: login check failed', name)
+                return {'ok': False, 'code': 'GENERIC'}
             if not user:
                 return {'ok': False, 'code': 'INVALID_SESSION'}
             data = data if isinstance(data, dict) else {}
@@ -132,6 +154,8 @@ def _open(room_id, username):
 def on_create(username, data):
     name = data.get('name')
     name = name.strip() if isinstance(name, str) else ''
+    if name and content_blocked(name):
+        raise gomoku.GomokuError('CONTENT_BLOCKED')
     room_id, left = db.create_room(name, username)
     before = _open(room_id, username)
     _broadcast(room_id, before, *left)

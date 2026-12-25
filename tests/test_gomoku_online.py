@@ -106,6 +106,80 @@ def test_every_event_needs_a_session(net):
     assert db.list_rooms() == []
 
 
+@pytest.fixture
+def signed_out(net, monkeypatch):
+    """Names whose login no longer holds, though their sockets are still open."""
+    names = set()
+    monkeypatch.setattr(friends_socket.user_manager, 'validate_session',
+                        lambda token: {'username': token} if token and token not in names else None)
+    return names
+
+
+def test_an_open_socket_stops_playing_when_the_account_is_suspended(net, store, signed_out):
+    ann, bob, room_id = started(net)
+    signed_out.add('ann')
+    assert ann.send('game_move', index=112, move_no=0) == {'ok': False, 'code': 'INVALID_SESSION'}
+    room = view(room_id)
+    assert room['moves'] == [] and room['frozen'] and list(room['away']) == ['ann']
+    ann.client.get_received()
+    assert bob.last('game_state')['frozen'], 'the opponent is told, not left waiting'
+    store['now'] += gomoku.GRACE_MS
+    ctl._run_once(renew=True)
+    room = view(room_id)
+    assert room['result']['winner'] == 'bob' and room['host'] == 'bob' and room['player2'] is None
+    assert ann.last('game_state') is None, 'and the room is no longer shown to them'
+
+
+def test_every_event_checks_the_login_again(net, signed_out):
+    ann, bob, room_id = started(net)
+    eve = net('eve')
+    eve.send('game_join_lobby')
+    signed_out.update(('ann', 'eve'))
+    for name in ('game_join_lobby', 'game_leave_lobby', 'game_create', 'game_sit', 'game_open', 'game_close',
+                 'game_ready', 'game_move', 'game_undo_ask', 'game_undo_answer', 'game_resign', 'game_leave',
+                 'game_leave_cancel', 'game_kick'):
+        for tab in (ann, eve):
+            assert tab.send(name, room_id=room_id) == {'ok': False, 'code': 'INVALID_SESSION'}, name
+    assert [r['id'] for r in db.list_rooms()] == [room_id] and view(room_id)['status'] == 'playing'
+    eve.client.get_received()
+    net('bob').send('game_open', room_id=room_id)
+    assert eve.last('rooms_updated') is None, 'a refused socket leaves the lobby too'
+
+
+def test_signing_in_again_within_the_grace_returns_to_the_game(net, signed_out):
+    ann, bob, room_id = started(net)
+    signed_out.add('ann')
+    ann.send('game_move', index=112, move_no=0)
+    signed_out.clear()
+    assert net('ann').send('game_open', room_id=room_id)['room']['away'] == {}
+
+
+def test_a_failing_login_check_is_answered_and_changes_nothing(net, monkeypatch):
+    ann, bob, room_id = started(net)
+
+    def busy(token):
+        raise RuntimeError('database is locked')
+    monkeypatch.setattr(friends_socket.user_manager, 'validate_session', busy)
+    assert ann.send('game_move', index=112, move_no=0) == {'ok': False, 'code': 'GENERIC'}
+    assert view(room_id)['moves'] == [] and view(room_id)['away'] == {}
+
+
+def test_a_room_name_goes_through_the_content_filter(net, monkeypatch):
+    monkeypatch.setattr(ctl, 'content_blocked', lambda text: 'banned' in text.casefold())
+    ann = net('ann')
+    kept = ann.send('game_create', name='Tea')['room_id']
+    for name in ('BANNED', '  so Banned here ', 'x' * 47 + 'banned'):
+        assert ann.send('game_create', name=name) == {'ok': False, 'code': 'CONTENT_BLOCKED'}
+    assert [r['id'] for r in db.list_rooms()] == [kept], 'a refused name does not cost the seat they had'
+    monkeypatch.setattr(ctl, 'content_blocked', lambda text: True)   # the word list cannot be read
+    assert ann.send('game_create', name='  ')['ok'], 'no name, nothing to filter'
+
+
+def test_the_room_name_filter_is_the_shared_one(net):
+    assert net('ann').send('game_create', name='CHILD PORNOGRAPHY')['code'] == 'CONTENT_BLOCKED'
+    assert db.list_rooms() == []
+
+
 @pytest.mark.parametrize('payload', [None, 'x', [], {}, {'room_id': None}, {'room_id': {'a': 1}}, {'room_id': 'nope'}])
 def test_junk_payloads_are_answered(net, payload):
     ann = net('ann')
