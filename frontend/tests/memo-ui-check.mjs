@@ -7,22 +7,26 @@
 // Today, the ConfirmDialog on delete, no Refresh button, Enter / Esc in the
 // edit row, and that nothing overflows the page at either width. STRICT=1
 // also fails on the alignment checks (rail / heading / add row / task rows).
+// Also: the four titled nav sections (one line each when stacked, sideways
+// scroll, selected chip kept in sight), the tinted High / Low boxes (three
+// distinct fills, gaps between boxes, every text in a box >= 4.5:1) and the
+// shopping list (view=grocery, POST type=grocery, no type controls).
 //
 // Env: PLAYWRIGHT_MODULE, CHROME_PATH, TEST_URL (default :5195), SHOT_DIR,
-//      PREFIX (default memo-v2), STRICT=1
+//      PREFIX (default memo-v2), STRICT=1. SHOT_DIR defaults to a temp folder:
+//      screenshots go in the PR, not in the repo.
 //   npx vite --host 127.0.0.1 --port 5195
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 const PW = process.env.PLAYWRIGHT_MODULE
 const EXE = process.env.CHROME_PATH
 if (!PW || !EXE) { console.error('Set PLAYWRIGHT_MODULE and CHROME_PATH'); process.exit(2) }
 const pwMod = await import(PW)
 const chromium = pwMod.chromium ?? pwMod.default?.chromium
-const HERE = path.dirname(fileURLToPath(import.meta.url))
 const BASE = process.env.TEST_URL || 'http://127.0.0.1:5195'
-const OUT = process.env.SHOT_DIR || path.resolve(HERE, '../../Doc/fix-shots/20261210')
+const OUT = process.env.SHOT_DIR || path.join(os.tmpdir(), 'memo-ui-check')
 const PREFIX = process.env.PREFIX || 'memo-v2'
 const STRICT = process.env.STRICT === '1'
 await fs.mkdir(OUT, { recursive: true })
@@ -46,10 +50,19 @@ const MEMOS = [
   memo('m6', '浇花', { due_date: shift(0), type: 'reminder', repeat_kind: 'days', repeat_interval: 2 }),
   memo('m7', '复习 Flask 蓝图', { due_date: shift(20), type: 'study' }),
 ]
-const LISTS = [{ id: 'l1', name: 'Apartment', color: '#d97706', sort_order: 0, created_at: ts }]
+const GROCERIES = [
+  memo('g1', '牛奶 2 盒', { type: 'grocery', priority: 'high', due_date: shift(0) }),
+  memo('g2', '鸡蛋', { type: 'grocery', priority: 'high' }),
+  memo('g3', '洗衣液', { type: 'grocery', priority: 'low' }),
+  memo('g4', '香蕉、酸奶、咖啡豆', { type: 'grocery' }),
+]
+const LISTS = [
+  { id: 'l1', name: 'Apartment', color: '#d97706', sort_order: 0, created_at: ts },
+  { id: 'l2', name: 'A project with a very long name that must not stretch the row', color: '#2563eb', sort_order: 1, created_at: ts },
+]
 const TEXT = {
-  zh: { due: '截止', today: '今天', weekly: '每周一、周三、周五', every2: '每 2 天', completed: '已完成', inbox: '收件箱', high: '高', low: '低', typeStudy: '学习', filterAll: '全部类型' },
-  en: { due: 'Due', today: 'Today', weekly: 'Weekly: Mon, Wed, Fri', every2: 'Every 2 days', completed: 'Completed', inbox: 'Inbox', high: 'High', low: 'Low', typeStudy: 'Study', filterAll: 'All types' },
+  zh: { due: '截止', today: '今天', weekly: '每周一、周三、周五', every2: '每 2 天', completed: '已完成', inbox: '收件箱', high: '高', low: '低', typeStudy: '学习', filterAll: '全部类型', sections: ['任务', '重要日子', '采买', '项目'], shopping: '购物清单' },
+  en: { due: 'Due', today: 'Today', weekly: 'Weekly: Mon, Wed, Fri', every2: 'Every 2 days', completed: 'Completed', inbox: 'Inbox', high: 'High', low: 'Low', typeStudy: 'Study', filterAll: 'All types', sections: ['Tasks', 'Important dates', 'Shopping', 'Projects'], shopping: 'Shopping list' },
 }
 
 async function mock(context, lang) {
@@ -64,6 +77,7 @@ async function mock(context, lang) {
     const url = r.request().url()
     let rows = MEMOS
     if (url.includes('view=completed')) rows = []
+    else if (url.includes('view=grocery')) rows = GROCERIES
     else if (url.includes('view=today')) rows = MEMOS.filter(m => m.due_date && m.due_date <= shift(0) && m.status !== 'completed')
     if (/[?&]type=/.test(url)) { const ty = new URL(url).searchParams.get('type'); rows = rows.filter(m => m.type === ty) }
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, memos: rows, total_count: rows.length }) })
@@ -85,6 +99,74 @@ const CONTRAST_FN = `
   const bgOf = (el) => { let bg = { r: 255, g: 255, b: 255, a: 1 }; const chain = []; for (let n = el; n; n = n.parentElement) chain.push(n); for (const n of chain.reverse()) { const c = parse(getComputedStyle(n).backgroundColor); if (c.a > 0) bg = blend(c, bg) } return bg }
   const ratio = (el) => { const fg = parse(getComputedStyle(el).color); const bg = bgOf(el); const c = blend(fg, bg); const [l1, l2] = [lum(c), lum(bg)].sort((a, b) => b - a); return +((l1 + 0.05) / (l2 + 0.05)).toFixed(2) }
 `
+
+// Nav sections, priority boxes and the shopping list. Runs in every pass.
+async function checkSections(page, { T, width, check, shot }) {
+  const nav = () => page.evaluate(() => [...document.querySelectorAll('.hm-nav__group')].map(g => {
+    const label = g.querySelector('.hm-nav__group-label'), strip = g.querySelector('.hm-nav__items')
+    const chips = [...strip.querySelectorAll('.hm-nav__item')].filter(c => c.offsetParent)
+    const b = (el) => { const r = el.getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right } }
+    return { label: label.textContent, labelled: g.getAttribute('aria-labelledby') === label.id, lb: b(label), sb: b(strip),
+      tops: new Set(chips.map(c => Math.round(b(c).t))).size, n: chips.length, first: b(chips[0]),
+      scrolls: strip.scrollWidth > strip.clientWidth, left: strip.scrollLeft }
+  }))
+  const s = await nav()
+  check(JSON.stringify(s.map(x => x.label)) === JSON.stringify(T.sections), `section titles ${s.map(x => x.label).join(' | ')}`)
+  check(s.every(x => x.labelled && x.lb.b <= x.first.t + 0.5), 'a section title is not above its items')
+  if (width === 390) {
+    check(s.every(x => x.tops === 1), `a section wraps: rows ${s.map(x => x.tops)}`)
+    check(s[0].scrolls, 'the task chips do not scroll sideways at 390')
+    check(s[1].lb.t > s[0].sb.b && s[3].lb.t > s[1].sb.b && s[3].lb.t > s[2].sb.b, 'dates / shopping are not clear of the rows above and below')
+    await page.click(`.hm-nav__item:has-text("${T.completed}")`)
+    await page.waitForSelector('.hm-empty')
+    await page.waitForFunction(() => { const c = document.querySelector('.hm-nav__item.is-active').getBoundingClientRect(); return c.left >= 0 && c.right <= innerWidth }, null, { timeout: 3_000 })
+    await page.click(`.hm-nav__item:has-text("${T.inbox}")`)
+    await page.waitForSelector('.hm-task')
+    await page.waitForFunction(() => document.querySelector('.hm-nav__items').scrollLeft < 1, null, { timeout: 3_000 })
+  }
+  const boxes = () => page.evaluate((fn) => {
+    const { ratio } = new Function(fn + '; return { ratio }')()
+    const rows = [...document.querySelectorAll('.hm-task')]
+    const pick = (p) => { const el = document.querySelector(`.hm-task--${p}:not(.is-done)`); const cs = getComputedStyle(el); return { bg: cs.backgroundColor, line: cs.boxShadow, x: +el.querySelector('.hm-task__content').getBoundingClientRect().left.toFixed(1) } }
+    const texts = rows.filter(r => /--(high|low)/.test(r.className)).flatMap(r => [...r.querySelectorAll('.hm-task__content, .hm-task__type, .hm-task__prio, .hm-task__due, .hm-task__repeat, .hm-task__act')])
+    const gaps = rows.slice(1).map((r, i) => r.parentElement === rows[i].parentElement && /--(high|low)/.test(r.className) && /--(high|low)/.test(rows[i].className) ? r.getBoundingClientRect().top - rows[i].getBoundingClientRect().bottom : null).filter(g => g !== null)
+    return { high: pick('high'), low: pick('low'), normal: pick('normal'), contrasts: texts.map(t => [t.className.split(' ').pop(), ratio(t)]), gaps,
+      nav: [...document.querySelectorAll('.hm-nav__item.is-active, .hm-nav__group-label, .hm-group-h')].map(t => [t.className, ratio(t)]) }
+  }, CONTRAST_FN)
+  const verify = (p, where) => {
+    check(new Set([p.high.bg, p.low.bg, p.normal.bg]).size === 3 && p.normal.bg === 'rgba(0, 0, 0, 0)', `${where}: fills ${p.high.bg} / ${p.low.bg} / ${p.normal.bg}`)
+    check(p.high.line !== 'none' && p.low.line !== 'none' && p.high.line !== p.low.line && p.normal.line === 'none', `${where}: outlines`)
+    check(near(p.high.x, p.normal.x) && near(p.low.x, p.normal.x), `${where}: text edge ${p.high.x} / ${p.low.x} / ${p.normal.x}`)
+    const badNav = p.nav.filter(([, r]) => r < 4.5)
+    check(badNav.length === 0, `${where}: nav / section title contrast ${JSON.stringify(badNav)}`)
+    const bad = p.contrasts.filter(([, r]) => r < 4.5)
+    check(p.contrasts.length > 0 && bad.length === 0, `${where}: contrast ${JSON.stringify(bad)}`)
+    check(p.gaps.every(g => g >= 4), `${where}: boxes touch, gaps ${p.gaps}`)
+    return Math.min(...p.contrasts.map(c => c[1]))
+  }
+  const minInbox = verify(await boxes(), 'inbox')
+
+  const asked = page.waitForRequest(r => /view=grocery/.test(r.url()))
+  await page.click(`.hm-nav__item:has-text("${T.shopping}")`)
+  await asked
+  await page.waitForFunction((n) => document.querySelectorAll('.hm-task').length === n, GROCERIES.length)
+  check(await page.textContent('.hm-head__title') === T.shopping, 'shopping heading')
+  check(await page.$('.hm-add__type') === null && await page.$('.hm-type-filter') === null, 'the shopping list still offers a type')
+  const minShop = verify(await boxes(), 'shopping')
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  check(wide <= 0, `shopping overflows by ${wide}`)
+  await shot('shopping')
+  await page.fill('.hm-add__input', '酱油')
+  const sent = page.waitForRequest(r => r.method() === 'POST' && /\/api\/memos\/?$/.test(r.url()))
+  await page.click('.hm-add__circle')
+  const body = (await sent).postDataJSON()
+  check(body.type === 'grocery' && !('list_id' in body), `shopping POST ${JSON.stringify(body)}`)
+  await page.waitForFunction(() => document.querySelector('.hm-add__input')?.value === '')
+  await page.waitForSelector('.app-toast', { state: 'detached', timeout: 5_000 })
+  await page.click(`.hm-nav__item:has-text("${T.inbox}")`)
+  await page.waitForFunction((n) => document.querySelectorAll('.hm-task').length === n, MEMOS.length)
+  return { minInbox, minShop, railBottom: await page.evaluate(() => Math.round(document.querySelector('.hm-rail').getBoundingClientRect().bottom)) }
+}
 
 async function run({ lang, width, theme }) {
   const tag = `${lang}/${theme}@${width}`
@@ -122,7 +204,7 @@ async function run({ lang, width, theme }) {
       title: document.title,
       railTitle: document.querySelector('.hm-rail__title')?.textContent ?? null,
       refreshBtn: !!document.querySelector('.hm-rail__refresh'),
-      rail: box('.hm-rail'), railBrand: box('.hm-rail__brand'), navFirst: box('.hm-nav__item'),
+      rail: box('.hm-rail'), railBrand: box('.hm-rail__brand'), navLabel: box('.hm-nav__group-label'), navFirst: box('.hm-nav__item'),
       main: { x: +mr.left.toFixed(1), r: +mr.right.toFixed(1) },
       head: box('.hm-head'), headTitle: box('.hm-head__title'),
       add: box('.hm-add'), addCircle: box('.hm-add__circle'), addInput: box('.hm-add__input'),
@@ -161,7 +243,7 @@ async function run({ lang, width, theme }) {
   check(m.repeatChip && m.repeatChip.h >= 36, `repeat chip box ${JSON.stringify(m.repeatChip)}`)
   check(m.addTime && m.addTime.w >= 90, `add time input is ${m.addTime?.w}px wide`)
   check(near(m.dueChip.y, m.addTime.y), `due chip y ${m.dueChip.y} vs time y ${m.addTime.y}`)
-  check(m.typeOptions.length === 10 && m.typeOptions[0] === 'general' && m.typeOptions.includes('study') && m.typeOptions.includes('bill'), `type options ${m.typeOptions.join(',')}`)
+  check(m.typeOptions.length === 11 && m.typeOptions.includes('grocery') && m.typeOptions[0] === 'general' && m.typeOptions.includes('study') && m.typeOptions.includes('bill'), `type options ${m.typeOptions.join(',')}`)
   check(m.filterOptions[0] === T.filterAll && m.filterOptions.length === 11, `filter options ${m.filterOptions.slice(0, 3).join('|')} (${m.filterOptions.length})`)
   // Inbox sections: overdue / today / tomorrow / later / no date (no "week" bucket in the mock).
   check(m.groups.length === 5, `inbox sections: ${m.groups.join(' | ')}`)
@@ -184,14 +266,15 @@ async function run({ lang, width, theme }) {
   soft(near(m.addCircle.x, m.check.x), `add circle x ${m.addCircle.x} vs check x ${m.check.x}`)
   soft(near(m.headTitle.x, m.addCircle.x), `heading x ${m.headTitle.x} vs add circle x ${m.addCircle.x}`)
   if (width === 1440) {
-    soft(near(m.navFirst.y, m.add.y), `first rail item top ${m.navFirst.y} vs add row top ${m.add.y}`)
+    soft(near(m.navLabel.y, m.add.y), `first section title top ${m.navLabel.y} vs add row top ${m.add.y}`)
     soft(near(m.railBrand.y, m.head.y), `rail brand top ${m.railBrand.y} vs heading top ${m.head.y}`)
   } else {
     soft(near(m.navFirst.x, m.headTitle.x), `first chip x ${m.navFirst.x} vs heading x ${m.headTitle.x}`)
   }
   await page.screenshot({ path: path.join(OUT, `${PREFIX}-${lang}-${theme}-${width}-list.png`), fullPage: true })
+  const sections = await checkSections(page, { T, width, check, shot: (name) => page.screenshot({ path: path.join(OUT, `${PREFIX}-${lang}-${theme}-${width}-${name}.png`), fullPage: true }) })
 
-  if (theme === 'dark') { report.push({ tag, ...m, errors }); check(errors.length === 0, `console errors: ${errors.join(' | ')}`); await context.close(); return }
+  if (theme === 'dark') { report.push({ tag, ...m, sections, errors }); check(errors.length === 0, `console errors: ${errors.join(' | ')}`); await context.close(); return }
 
   // Due chip: open the popover, pick Today; the chip relabels and the POST carries today's date.
   await page.click('.hm-add .hm-due-chip')
@@ -311,12 +394,15 @@ async function run({ lang, width, theme }) {
   await page.screenshot({ path: path.join(OUT, `${PREFIX}-${lang}-${theme}-${width}-empty.png`), fullPage: false })
 
   check(errors.length === 0, `console errors: ${errors.join(' | ')}`)
-  report.push({ tag, ...m, edit: e, errors })
+  report.push({ tag, ...m, sections, edit: e, errors })
   await context.close()
 }
 
-for (const lang of ['zh', 'en']) for (const width of [390, 1440]) await run({ lang, width, theme: 'light' })
-await run({ lang: 'zh', width: 1440, theme: 'dark' })
+// Each run has its own browser context, so they can go side by side.
+await Promise.all([
+  ...['zh', 'en'].flatMap(lang => [390, 1440].map(width => ({ lang, width, theme: 'light' }))),
+  ...[390, 1440].map(width => ({ lang: 'zh', width, theme: 'dark' })),
+].map(o => run(o).catch(e => failures.push(`${o.lang}/${o.theme}@${o.width}: ${e.message.split('\n').slice(0, 3).join(' ')}`))))
 
 await browser.close()
 for (const r of report) console.log(JSON.stringify(r))

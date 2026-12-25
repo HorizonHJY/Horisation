@@ -276,6 +276,7 @@ const en = {
       "fitness": "Fitness",
       "work": "Work",
       "errand": "Errand",
+      "grocery": "Shopping",
       "bill": "Bill",
       "health": "Health",
       "social": "Social",
@@ -304,6 +305,15 @@ const en = {
     "deleteRepeatConfirm": "Only this occurrence is removed. The next one stays.",
     "list": "List",
     "memos": "Memos",
+    "sections": {
+      "tasks": "Tasks",
+      "dates": "Important dates",
+      "shopping": "Shopping"
+    },
+    "shoppingList": "Shopping list",
+    "addShoppingItem": "Add something to buy…",
+    "movedToShopping": "Added to the shopping list.",
+    "movedFromShopping": "Moved off the shopping list.",
     "projects": "Projects",
     "rename": "Rename",
     "renameAria": "Rename {name}",
@@ -352,6 +362,7 @@ const en = {
       "week": "Nothing due this week.",
       "planned": "No scheduled memos.",
       "completed": "Nothing completed yet.",
+      "grocery": "Your shopping list is empty.",
       "list": "This project is empty.",
       "filtered": "No memos of this type here."
     }

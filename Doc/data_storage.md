@@ -291,7 +291,7 @@ Public responses (including nested reply/quote shapes) scrub username/display na
 | id | TEXT (UUID) | PK |
 | username | TEXT | Indexed |
 | content | TEXT | Memo body |
-| type | TEXT | Fixed enum `market_db.MEMO_TYPES`: general / study / fitness / work / errand / bill / health / social / idea / reminder. Unknown values are rejected with 400 `BAD_TYPE`; the retired `todo` was folded into `general` by `_migrate_memo_repeat` |
+| type | TEXT | Fixed enum `market_db.MEMO_TYPES`: general / study / fitness / work / errand / grocery / bill / health / social / idea / reminder. `grocery` (added 2026-12-24, no migration) is the shopping list: `view=grocery` returns the open ones, `view=inbox` leaves them out, date and project views keep them. Unknown values are rejected with 400 `BAD_TYPE`; the retired `todo` was folded into `general` by `_migrate_memo_repeat` |
 | priority | TEXT | low / normal / high |
 | status | TEXT | active / completed |
 | tags | TEXT | JSON array |
