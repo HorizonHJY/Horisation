@@ -16,22 +16,59 @@
 .pl-card__body { padding: .9rem; }
 .pl-card__title { margin: 0 0 .35rem; font-size: 1rem; font-weight: 700; overflow-wrap: anywhere; }
 .pl-card__subtitle, .pl-subtitle { color: var(--text-secondary); margin: 0; overflow-wrap: anywhere; }
+.pl-card__stars { font-size: 1rem; margin-block-end: .4rem; }
 .pl-empty { text-align: center; color: var(--text-secondary); padding: 2.4rem 1rem; }
 .pl-detail { border: 1px solid var(--border-medium); border-radius: 14px; overflow: hidden; background: var(--bg-surface); }
 /* The hero is the whole 16:9 cover the author cropped: a narrower detail
    column instead of a height cap that cut the picture a second time. */
-.pl-page:has(.pl-detail) > * { max-width: 880px; margin-inline: auto; }
+/* Dialogs are children too: they keep the full width. */
+.pl-page:has(.pl-detail) > :not(.modal) { max-width: 880px; margin-inline: auto; }
 .pl-hero { width: 100%; }
 .pl-detail__body { padding: 1.5rem; }
 .pl-detail__title { font-size: 1.8rem; font-weight: 700; margin-block: .85rem .5rem; overflow-wrap: anywhere; }
 .pl-badges, .pl-attributes { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
 .pl-pill { display: inline-block; background: var(--badge-neutral-bg); color: var(--badge-neutral-fg); font-size: .8rem; padding: .2rem .6rem; border-radius: 999px; }
 .pl-attributes { color: var(--text-secondary); margin-block: 1rem; overflow-wrap: anywhere; }
+.pl-attributes { align-items: center; }
+.pl-address { display: inline-flex; align-items: flex-start; gap: .5rem; min-height: var(--tap-min); padding-block: .65rem; color: var(--accent-text); text-decoration: none; overflow-wrap: anywhere; }
+.pl-address i { margin-top: .25rem; flex: none; }
+.pl-address:hover, .pl-address:focus-visible { text-decoration: underline; }
+.pl-rating { display: grid; grid-template-columns: auto 1fr; gap: 1rem 2rem; align-items: center; margin-block: 1rem 1.5rem; padding: 1.1rem 1.25rem; border: 1px solid var(--border-medium); border-radius: var(--radius-lg); }
+.pl-rating__total { display: flex; flex-direction: column; gap: .5rem; padding-inline-end: 2rem; border-inline-end: 1px solid var(--border-medium); }
+.pl-rating__total .stars { flex-direction: column-reverse; align-items: flex-start; font-size: 1.3rem; }
+.pl-rating__total .stars__n { font-size: 2.6rem; }
+.pl-rating__label { color: var(--text-secondary); font-size: .9rem; }
+.pl-rating--single { display: inline-flex; padding-block: .8rem; }
+.pl-rating--single .pl-rating__total { flex-direction: row; align-items: center; gap: .8rem; padding: 0; border: 0; }
+.pl-rating--single .stars { flex-direction: row; align-items: center; }
+.pl-rating--single .stars__n { font-size: 1.3rem; }
+.pl-rating__parts { list-style: none; margin: 0; padding: 0; display: grid; gap: .7rem; }
+.pl-rating__parts li { display: grid; grid-template-columns: minmax(0, 1fr) 9rem 6.5rem; align-items: center; gap: .75rem; }
+.pl-rating__name { font-weight: 600; }
+.pl-rating__name small { display: block; font-weight: 400; color: var(--text-secondary); font-size: .8rem; }
+.pl-rating__none, .pl-rating__weight { color: var(--text-secondary); font-size: .85rem; }
+.pl-rating__weight { text-align: end; }
+.pl-dishes { margin-block-end: 1.5rem; }
+.pl-dishes h2 { font-size: 1.1rem; font-weight: 700; margin-block-end: .6rem; }
+.pl-dishes ol { list-style: none; counter-reset: dish; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.pl-dishes li { counter-increment: dish; display: flex; align-items: center; gap: .75rem; overflow-wrap: anywhere; }
+.pl-dishes li::before { content: counter(dish); }
+.pl-dishes li::before, .pl-dish label > span:first-child { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--badge-neutral-bg); color: var(--badge-neutral-fg); font-size: .85rem; font-weight: 700; }
 .pl-summary { font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pl-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
-.pl-form { display: flex; flex-direction: column; gap: 1rem; color: var(--text-primary); }
+.pl-form { display: flex; flex-direction: column; gap: 1.75rem; color: var(--text-primary); }
 .pl-form .form-control, .pl-form .form-select { font-size: 1rem; min-height: 48px; min-width: 0; border-color: var(--text-secondary); }
 .pl-form .btn, .pl-header .btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; }
+.pl-fieldset { display: flex; flex-direction: column; gap: 1rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.pl-fieldset legend { float: none; width: 100%; margin: 0 0 1rem; padding-block-end: .45rem; border-bottom: 1px solid var(--border-medium); font-size: 1.1rem; font-weight: 700; }
+.pl-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+.pl-total { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .9rem 1rem; border-radius: var(--radius-md); background: var(--bg-subtle); }
+.pl-total__label { font-weight: 700; }
+.pl-total output { padding: 0; font-size: 1.3rem; }
+.pl-total__none { font-size: 1rem; color: var(--text-secondary); }
+.pl-total .pl-hint { flex-basis: 100%; }
+.pl-dish { display: flex; align-items: center; gap: .75rem; }
+.pl-dish .form-control { flex: 1; }
 .pl-field { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
 .pl-field label { font-weight: 600; }
 .pl-hint { color: var(--text-secondary); font-size: .85rem; margin: 0; }
@@ -49,6 +86,12 @@
   .pl-card__badge { font-size: .9rem; top: 10px; right: 10px; }
   .pl-section h2 { font-size: 1.45rem; }
   .pl-subhead { font-size: 1.1rem; }
+}
+@media (max-width: 640px) {
+  .pl-rating { grid-template-columns: 1fr; padding: 1rem; }
+  .pl-rating__total { padding: 0 0 1rem; border-inline-end: 0; border-block-end: 1px solid var(--border-medium); }
+  .pl-rating__parts li { grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .75rem; }
+  .pl-rating__weight { grid-column: 2; font-size: .8rem; }
 }
 @media (max-width: 480px) {
   .pl-grid { grid-template-columns: 1fr; gap: .75rem; }

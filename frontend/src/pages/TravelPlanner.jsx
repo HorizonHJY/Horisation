@@ -29,6 +29,7 @@ import {
   arrayMove,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { mapsUrl } from '../lib/maps'
 
 // ── Entry type config ─────────────────────────────────────────────────────────
 // `labelKey` is resolved with t() at render time, so a language switch
@@ -64,10 +65,6 @@ function useMediaQuery(query) {
     return () => mq.removeEventListener('change', onChange)
   }, [query])
   return matches
-}
-
-function mapsUrl(address) {
-  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(address)
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
