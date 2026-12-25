@@ -248,6 +248,7 @@ const zh = {
       "fitness": "健身",
       "work": "工作",
       "errand": "杂事",
+      "grocery": "采买",
       "bill": "账单",
       "health": "健康",
       "social": "社交",
@@ -276,6 +277,15 @@ const zh = {
     "deleteRepeatConfirm": "只删除这一次，下一次会保留。",
     "list": "清单",
     "memos": "备忘",
+    "sections": {
+      "tasks": "任务",
+      "dates": "重要日子",
+      "shopping": "采买"
+    },
+    "shoppingList": "购物清单",
+    "addShoppingItem": "添加要买的东西…",
+    "movedToShopping": "已放进购物清单。",
+    "movedFromShopping": "已移出购物清单。",
     "projects": "项目",
     "rename": "重命名",
     "renameAria": "重命名 {name}",
@@ -324,6 +334,7 @@ const zh = {
       "week": "本周没有到期的备忘。",
       "planned": "还没有排期的备忘。",
       "completed": "还没有完成的备忘。",
+      "grocery": "购物清单是空的。",
       "list": "这个项目还是空的。",
       "filtered": "这里没有这个类型的备忘。"
     }
