@@ -96,7 +96,9 @@ public surfaces — Home, Market, Message Board, Tasks, Tarot, BaZi — without 
 account, and the site says so at that moment rather than walling the door up front. When a guest
 clicks a gated action, they get a sign-up prompt over the page they are on; they are never bounced
 to `/login` for merely looking. The private surfaces — Memo, Travel Planner, Bill Split, Friends,
-Groups, Profile, Admin — stay invisible to guests and bounce to `/login`. Rationale: the circle is
+Groups, Profile, Admin — stay invisible to guests and bounce to `/login`. One exception, confirmed
+2026-12-25: a trip its owner publishes as a **public guide** can be browsed without signing in;
+copying from it needs an account. Rationale: the circle is
 still invitation-only, but there is nothing secret in the public shelves, and a visitor who can see
 the market before signing up is a warmer joiner than one stopped at a login form. Guests see the
 public pages only; `Tarot` and `BaZi` show the deck and the chart form but withhold the reading.

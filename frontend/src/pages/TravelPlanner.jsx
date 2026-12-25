@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { roundCents } from '../lib/roundCents'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import ExpenseForm from '../components/ExpenseForm'
 import MemberChips from '../components/MemberChips'
+import GuidePublishDialog from '../components/GuidePublishDialog'
+import TravelTabs from '../components/TravelTabs'
 import ExpenseDateGroups from '../components/ExpenseDateGroups'
 import ExpensePie from '../components/ExpensePie'
 import SettlementList from '../components/SettlementList'
@@ -68,16 +70,16 @@ function useMediaQuery(query) {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-function Toast({ toast }) {
+export function Toast({ toast }) {
   if (!toast) return null
   return (
-    <div className={`alert alert-${toast.type} app-toast`} role="alert" aria-live="assertive">
+    <div className={`alert alert-${toast.type} app-toast tp-toast`} role="alert" aria-live="assertive">
       {toast.msg}
     </div>
   )
 }
 
-function TypeBadge({ type }) {
+export function TypeBadge({ type }) {
   const { t } = useI18n()
   const ty = TYPE_MAP[type] || TYPE_MAP['other']
   return (
@@ -557,6 +559,7 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
   const [confirmBusy, setConfirmBusy] = useState(false)
   // 'plan' = the day-by-day itinerary, 'expenses' = the trip's shared pot.
   const [view, setView]               = useState('plan')
+  const [publishing, setPublishing]   = useState(false)
   const phone = useMediaQuery(PHONE)
   const daysRef = useRef(null)
 
@@ -595,7 +598,7 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
   async function addDay() {
     const newNum = plan.num_days + 1
     const d = await api.put(`/api/travel/plans/${plan.id}`, { num_days: newNum })
-    if (d.ok) { setPlan(d.plan); setActiveDay(newNum) }
+    if (d.ok) { setPlan(p => ({ ...p, ...d.plan })); setActiveDay(newNum) }
     else showToast(d.error || t('travel.addFailed'), 'danger')
   }
 
@@ -620,7 +623,7 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
           await api.put(`/api/travel/plans/${plan.id}/entries/${e.id}`, { day_number: e.day_number - 1 })
         }
       }
-      setPlan(d.plan)
+      setPlan(p => ({ ...p, ...d.plan }))
       if (activeDay > newNum) setActiveDay(newNum)
       else if (activeDay === day && activeDay > 1) setActiveDay(activeDay - 1)
       showToast(t('travel.dayDeleted', { n: day }), 'success')
@@ -731,7 +734,19 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
             <i className="fas fa-pen text-muted ms-1" style={{ fontSize: '0.7rem', opacity: 0.5 }} />
           </h5>
         )}
+        {plan.is_owner ? (
+          <button type="button" className={`btn btn-sm ms-auto tp-ibtn ${plan.is_public ? 'btn-primary' : 'btn-outline-primary'}`}
+            onClick={() => setPublishing(true)}>
+            <i className="fas fa-globe me-1" aria-hidden="true" />{t(plan.is_public ? 'travel.guide.isPublic' : 'travel.guide.open')}
+          </button>
+        ) : plan.is_public && (
+          <span className="tg-public ms-auto"><i className="fas fa-globe me-1" aria-hidden="true" />{t('travel.guide.isPublic')}</span>
+        )}
       </div>
+      {publishing && (
+        <GuidePublishDialog plan={plan} showToast={showToast} onClose={() => setPublishing(false)}
+          onChange={is_public => setPlan(p => ({ ...p, is_public }))} />
+      )}
       {plan.is_owner === false && !plan.saved && (
         <div className="mb-3">
           <button className="btn btn-sm btn-primary tp-ibtn" onClick={saveToMine}>
@@ -1359,6 +1374,7 @@ export default function TravelPlanner() {
   const [plan, setPlan]   = useState(null)
   const [toast, setToast] = useState(null)
   const [openingId, setOpeningId] = useState(null)
+  const location = useLocation()
   const toastTimer = useRef(null)
 
   function showToast(msg, type = 'success') {
@@ -1382,6 +1398,7 @@ export default function TravelPlanner() {
     const code = new URLSearchParams(window.location.search).get('join')
     if (code) {
       openPlan({ id: code.toUpperCase() })
+      if (location.state?.copied) showToast(t('travel.guides.copied'))
       // Clean the URL without triggering a navigation
       window.history.replaceState({}, '', window.location.pathname)
     }
@@ -1391,6 +1408,7 @@ export default function TravelPlanner() {
     <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '960px' }}>
       <Toast toast={toast} />
       <PageHead title={t('nav.travel')} icon={pageIcon('/travel')} />
+      {view === 'home' && <TravelTabs />}
       {view === 'home' && <PlanHome onOpenPlan={openPlan} openingId={openingId} showToast={showToast} />}
       {view === 'plan' && plan && (
         <PlanView plan={plan} onBack={() => { setView('home'); setPlan(null) }} showToast={showToast} />

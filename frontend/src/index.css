@@ -7060,6 +7060,81 @@ button.fr-chip:hover { filter: brightness(.96); }
   gap: 6px;
 }
 
+/* The alert tints are see-through; over a list the text needs a solid back. */
+.tp-toast::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--bg-surface); border-radius: inherit; }
+
+/* Public travel guides (/travel/guides) and the owner's publish dialog. */
+.tg-tabs.tp-switch { margin: 0 0 16px; }
+/* Same place on both tabs; the :not()s out-rank the narrow shell's centring. */
+.page-shell--narrow > .tg-tabs.tp-switch:not(.page-head):not(.position-fixed) { margin-inline: 0; }
+.tg-tabs .tp-switch__btn { min-height: var(--tap-min, 44px); text-decoration: none; }
+.tg-search { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 480px; margin-bottom: 16px; }
+.tg-search .form-select { min-width: 0; min-height: 44px; font-size: 1rem; }
+.tg-search .form-select:disabled { opacity: .5; }
+.tg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
+.tg-card {
+  display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  background: var(--bg-surface); color: var(--text-primary); text-decoration: none;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-lg); transition: box-shadow .15s ease;
+}
+.tg-card:hover { color: var(--text-primary); box-shadow: 0 4px 16px rgba(26, 26, 26, .08); }
+.tg-card__image, .tg-cover {
+  position: relative; aspect-ratio: 16 / 9; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; background: var(--bg-subtle);
+}
+.tg-card__image img, .tg-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tg-card__image i { font-size: 2rem; color: var(--text-muted); }
+.tg-card__down { position: absolute; top: 8px; right: 8px; padding: 2px 10px; border-radius: 999px; background: #1a1a1a; color: #fff; font-size: .8rem; }
+.tg-card__body { padding: 12px 14px 14px; overflow-wrap: anywhere; }
+.tg-card__title { font-size: 1.05rem; font-weight: 600; margin: 0 0 4px; }
+.tg-card__body p { margin: 0; font-size: .88rem; }
+.tg-card__meta, .tg-card__by { color: var(--text-muted); }
+.tg-card__body .tg-card__intro { margin: 6px 0; }
+.tg-empty { color: var(--text-muted); padding: 24px 0; }
+.tg-more { display: flex; margin: 16px auto 0; }
+
+/* Names here are free text: a long one wraps instead of pushing the page wide. */
+.tg-page .page-head, .tg-wrap { overflow-wrap: anywhere; }
+.tg-back { margin-bottom: 12px; }
+.page-shell--narrow > .tg-back { width: max-content; margin-inline: 0; }
+.tg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tg-admin { display: flex; align-items: center; gap: 12px; }
+/* Wide screens: the cover beside the introduction, so Day 1 is on the first screen. */
+.tg-lead { display: flex; align-items: center; gap: 12px 24px; margin-bottom: 16px; }
+.tg-cover { flex: 0 0 min(380px, 45%); border-radius: var(--radius-lg); }
+.tg-intro { margin: 0; min-width: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+.tg-days { padding-left: 0; }
+.tg-public { display: inline-flex; align-items: center; font-size: .8rem; color: var(--accent-text); }
+.tg-day { margin-top: 20px; scroll-margin-top: calc(var(--topbar-h) + 64px); }
+.tg-day__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.tg-day__title { font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; margin: 0; }
+.tg-day__empty { color: var(--text-muted); margin: 0; }
+.tg-day__list {
+  list-style: none; margin: 0; padding: 0;
+  background: var(--bg-surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg);
+}
+.tg-entry { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 4px 16px; align-items: start; padding: 14px 16px; }
+.tg-entry + .tg-entry { border-top: 1px solid var(--border-soft); }
+.tg-entry__time { font-size: .88rem; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.tg-entry__end, .tg-entry__untimed { color: var(--text-muted); }
+.tg-entry__name { font-weight: 600; overflow-wrap: anywhere; }
+.tg-entry__name .badge { margin-left: 4px; vertical-align: 1px; }
+@media (max-width: 767.98px) {
+  .tg-lead { flex-direction: column; align-items: stretch; }
+  .tg-cover { flex: none; }
+  .tg-entry { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; }
+  .tg-entry__add { justify-self: end; }
+}
+
+.tg-publish p { margin-bottom: 14px; }
+.tg-publish .tg-publish__stale { color: var(--accent-text); }
+.tg-publish .tg-publish__fine { font-size: .82rem; color: var(--text-muted); margin-bottom: 0; }
+.tg-publish__cover { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.tg-publish__cover img { width: 142px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; }
+.tg-publish__notes { display: flex; gap: 10px; min-height: var(--tap-min, 44px); margin-bottom: 14px; cursor: pointer; }
+.tg-publish__notes .form-check-input { flex: none; }
+.tg-publish__notes small { display: block; color: var(--text-muted); }
+
 /* Access lists on bills and trips: avatar chip, profile link, quick add. */
 .member-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .member-chip {

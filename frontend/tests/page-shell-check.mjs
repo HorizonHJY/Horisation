@@ -34,7 +34,7 @@ export const PAGES = [
   ['market', '/market'], ['sublets', '/sublets'], ['fx', '/fx'], ['feedback', '/feedback'], ['tasks', '/tasks'],
   ['groups', '/groups'], ['places', '/places'], ['bazi', '/bazi'], ['mbti', '/mbti'], ['pet', '/pet'], ['farm', '/farm'],
   ['truth-or-dare', '/fun/truth-or-dare'], ['undercover', '/fun/undercover'],
-  ['friends', '/friends'], ['tarot', '/tarot'], ['hormemo', '/hormemo'], ['travel', '/travel'],
+  ['friends', '/friends'], ['tarot', '/tarot'], ['hormemo', '/hormemo'], ['travel', '/travel'], ['travel-guides', '/travel/guides'],
   ['bill-split', '/bill-split'], ['gomoku', '/fun/gomoku-online'], ['profile', '/profile'], ['tarot-history', '/tarot/history'],
   ['admin', '/admin'], ['system', '/admin/system'],
 ]
