@@ -1,16 +1,16 @@
 # 旅行公开攻略：验证记录（2026-12-25）
 
-规则见 `Doc/travel.md`，取舍见 `Doc/plans/2026-12-25-travel-guides.md`。图片不在仓库里。
+规则见 `Doc/travel.md`，取舍见 `Doc/plans/2026-12-25-travel-guides.md`。图片不在仓库里。下面是合入 main（1.0.91）之后的结果。
 
 | 检查 | 结果 |
 |---|---|
-| 后端全量 `pytest tests` | 2002 项通过，其中 `test_travel_guides.py` 和 `test_travel_bill.py` 共 34 项 |
-| `npm test` | 376 项通过 |
+| 后端全量 `pytest tests` | 2036 项通过，其中 `test_travel_guides.py` 和 `test_travel_bill.py` 共 34 项 |
+| `npm test` | 380 项通过 |
 | 构建 | 通过 |
 | 真实浏览器、真实后端 `travel-guides-check.mjs` | 390／1440 × 中文／英文 4 组全过 |
-| `route-smoke.mjs`（旅行相关 4 个路由） | 8/8 |
+| `route-smoke.mjs`（旅行 4 个路由和好去处） | 10/10 |
 | `page-shell-check.mjs`（STRICT，两个标签页，中英文） | 通过 |
-| `glass-dock-check.mjs` | 170 项通过。和后端全量、评审同时跑时 Chrome 崩溃过两次，单独跑通过 |
+| `glass-dock-check.mjs` | 257 项通过。和后端全量、评审同时跑时 Chrome 崩溃过两次，单独跑通过 |
 | 旧数据库上 8 个进程同时启动建表 | 4 轮都成功 |
 
 截图逐张看过后改了两处：两个标签页的切换条位置不一致；电脑上封面太大，把第 1 天挤出第一屏。
@@ -27,4 +27,4 @@
 - P3 换城市时「加载更多」可能混进上一个城市的结果：已修，没有专门的测试。
 - P3 简介能带换行：已修。复制时账本建在行程之后、名称长度没有上限：和现有建行程的做法一样，没改。
 
-修完之后的改动没有再送评审。
+修完之后的改动和合入 main 没有再送评审。
