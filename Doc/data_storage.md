@@ -92,6 +92,16 @@ columns (inspect; only when one is missing, take the write lock, inspect again,
 No index on `kind` or `status`: two or three values each, small table. Rolling the
 code back leaves `kind` in place; its default covers inserts that do not send it.
 
+### Table: `travel_plans` (public link columns)
+
+Owned by `travel_db.py`. Added 2026-12-25 by `_migrate_columns` (under `BEGIN IMMEDIATE`, safe to run
+again and from several workers); old code ignores them.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| share_code | VARCHAR(32) NULL | 20 random characters; NULL = not public. Unique index `ux_travel_plans_share_code`. Not the plan id, which can edit |
+| share_notes | BOOLEAN NOT NULL DEFAULT 0 | Whether the public page shows entry notes |
+
 ### Farm tables
 
 Owned by `Backend/Controller/farm_db.py`; `init_farm_db()` runs after pet init.

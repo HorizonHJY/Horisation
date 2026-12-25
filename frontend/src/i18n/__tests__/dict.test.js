@@ -214,6 +214,8 @@ const LINTED_FILES = [
   'components/UpdatePrompt.jsx',
   'components/WeatherChart.jsx',
   'components/ZodiacPill.jsx',
+  'components/TripShareDialog.jsx',
+  'pages/SharedTrip.jsx',
   'pages/AdminUsers.jsx',
   'pages/Bazi.jsx',
   'pages/BaziAsk.jsx',
@@ -422,7 +424,7 @@ function backendErrorCodes() {
   const codes = new Set(DYNAMIC_CODES)
   for (const file of ['market_controller.py', 'market_db.py', 'feedback_controller.py', 'r2_manager.py', 'poll_controller.py', 'poll_db.py', 'memos_controller.py', 'places_controller.py', 'places_db.py',
                       'birthdays_controller.py', 'birthdays_db.py', 'farm_controller.py', 'farm_db.py',
-                      'announcement_controller.py', 'announcement_db.py', 'mbti_controller.py', 'market_task_controller.py',
+                      'announcement_controller.py', 'announcement_db.py', 'travel_controller.py', 'travel_db.py', 'mbti_controller.py', 'market_task_controller.py',
                       '../Service/recurrence.py', '../Service/gomoku.py', 'gomoku_db.py', 'game_controller.py']) {
     const src = readFileSync(resolve(BACKEND_DIR, file), 'utf8')
     for (const m of src.matchAll(/_err\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])

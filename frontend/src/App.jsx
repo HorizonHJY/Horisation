@@ -31,6 +31,7 @@ import Places from './pages/Places'
 import UserProfile from './pages/UserProfile'
 import TravelPlanner from './pages/TravelPlanner'
 import TravelJournal from './pages/TravelJournal'
+import SharedTrip from './pages/SharedTrip'
 import BillSplit from './pages/BillSplit'
 import Tasks from './pages/Tasks'
 import Tarot from './pages/Tarot'
@@ -530,6 +531,7 @@ export default function App() {
              no bounce, and let it sit inside Layout for the nav shell. */}
           <Route element={<Layout />}>
             <Route path="/u/:username" element={<UserProfile />} />
+            <Route path="/travel/shared/:code" element={<SharedTrip />} />
           </Route>
 
           <Route element={<PageRoute><Layout /></PageRoute>}>

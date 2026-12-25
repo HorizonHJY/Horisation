@@ -1,8 +1,9 @@
 """
 travel_controller.py
 Flask Blueprint for the Travel Planner feature.
-All routes require login. Plans are shared by plan ID — anyone with the
-ID can view and edit (lightweight collaboration model).
+Plans are shared by plan ID — anyone signed in with the ID can view and edit
+(lightweight collaboration model). /shared/<code> is the public, read-only
+side: it works logged out and never reveals the plan ID.
 """
 
 from flask import Blueprint, request, jsonify
@@ -51,7 +52,81 @@ def get_plan(plan_id):
     me = request.current_user['username']
     plan['is_owner'] = plan.get('created_by') == me
     plan['saved']    = travel_db.is_member(plan_id, me)
+    if plan['is_owner']:
+        plan['share'] = travel_db.share_state(plan_id)
     return jsonify({'ok': True, 'plan': plan})
+
+
+# ── Public link ───────────────────────────────────────────────────────────────
+
+_SHARE_ERRORS = {
+    'INVALID_JSON':      ('Send a JSON object.', 400),
+    'BAD_SHARE_SETTING': ('enabled and show_notes must be true or false.', 400),
+    'BAD_DAY':           ('Pick a day of that plan.', 400),
+    'NOT_PLAN_OWNER':    ('Only the owner can make a plan public.', 403),
+    'PLAN_NOT_FOUND':    ('Plan not found.', 404),
+    'ENTRY_NOT_FOUND':   ('That entry is no longer in the shared plan.', 404),
+    'SHARE_NOT_FOUND':   ('This link is not available.', 404),
+}
+
+
+def _err(code):
+    message, status = _SHARE_ERRORS[code]
+    return jsonify({'ok': False, 'code': code, 'error': message}), status
+
+
+@travel_bp.route('/plans/<plan_id>/share', methods=['PUT'])
+@login_required
+def set_plan_share(plan_id):
+    """Owner only: {enabled, show_notes?}. Off kills the link for good."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _err('INVALID_JSON')
+    enabled, show_notes = data.get('enabled'), data.get('show_notes')
+    if not isinstance(enabled, bool) or not (show_notes is None or isinstance(show_notes, bool)):
+        return _err('BAD_SHARE_SETTING')
+    plan = travel_db.get_plan(plan_id)
+    if not plan:
+        return _err('PLAN_NOT_FOUND')
+    if plan['created_by'] != request.current_user['username']:
+        return _err('NOT_PLAN_OWNER')
+    return jsonify({'ok': True, 'share': travel_db.set_share(plan_id, enabled, show_notes)})
+
+
+@travel_bp.route('/shared/<code>', methods=['GET'])
+def get_shared_plan(code):
+    """Public. The fields are an allowlist in travel_db.get_shared_plan."""
+    plan = travel_db.get_shared_plan(code)
+    resp, status = (jsonify({'ok': True, 'plan': plan}), 200) if plan else _err('SHARE_NOT_FOUND')
+    # Turning the link off must take effect at once, everywhere.
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp, status
+
+
+@travel_bp.route('/shared/<code>/copy', methods=['POST'])
+@login_required
+def copy_shared_plan(code):
+    plan = travel_db.copy_shared_plan(code, request.current_user['username'])
+    if not plan:
+        return _err('SHARE_NOT_FOUND')
+    return jsonify({'ok': True, 'plan': plan}), 201
+
+
+@travel_bp.route('/shared/<code>/entries/<entry_id>/copy', methods=['POST'])
+@login_required
+def copy_shared_entry(code, entry_id):
+    """{plan_id, day_number}: add one entry to a plan the caller is on."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _err('INVALID_JSON')
+    day = data.get('day_number')
+    if not isinstance(day, int) or isinstance(day, bool):
+        return _err('BAD_DAY')
+    entry, error = travel_db.copy_shared_entry(
+        code, entry_id, str(data.get('plan_id') or ''), day, request.current_user['username'])
+    if error:
+        return _err(error)
+    return jsonify({'ok': True, 'entry': entry}), 201
 
 
 @travel_bp.route('/plans/<plan_id>/members', methods=['POST'])

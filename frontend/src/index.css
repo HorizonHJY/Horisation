@@ -7038,6 +7038,39 @@ button.fr-chip:hover { filter: brightness(.96); }
   gap: 6px;
 }
 
+/* The alert tints are see-through; over a list the text needs a solid back. */
+.tp-toast::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--bg-surface); border-radius: inherit; }
+
+/* Public trip (/travel/shared/:code) and the owner's link dialog. */
+.ts-days { padding-left: 0; }
+.ts-public { display: inline-flex; align-items: center; font-size: .8rem; color: var(--accent-text); }
+.ts-share p { margin-bottom: 14px; }
+.ts-share .ts-share__fine { font-size: .82rem; color: var(--text-muted); margin-bottom: 6px; }
+.ts-share__link { display: flex; gap: 8px; margin-bottom: 14px; }
+.ts-share__link .form-control { min-width: 0; }
+.ts-share__link .btn { flex: none; }
+.ts-share__notes { display: flex; gap: 10px; min-height: var(--tap-min, 44px); margin-bottom: 14px; cursor: pointer; }
+.ts-share__notes .form-check-input { flex: none; }
+.ts-share__notes small { display: block; color: var(--text-muted); }
+
+.ts-day { margin-top: 20px; scroll-margin-top: calc(var(--topbar-h) + 64px); }
+.ts-day__title { font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; margin: 0 0 8px; }
+.ts-day__empty { color: var(--text-muted); margin: 0; }
+.ts-day__list {
+  list-style: none; margin: 0; padding: 0;
+  background: var(--bg-surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg);
+}
+.ts-entry { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 4px 16px; align-items: start; padding: 14px 16px; }
+.ts-entry + .ts-entry { border-top: 1px solid var(--border-soft); }
+.ts-entry__time { font-size: .88rem; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.ts-entry__end, .ts-entry__untimed { color: var(--text-muted); }
+.ts-entry__name { font-weight: 600; overflow-wrap: anywhere; }
+.ts-entry__name .badge { margin-left: 4px; vertical-align: 1px; }
+@media (max-width: 767.98px) {
+  .ts-entry { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; }
+  .ts-entry__add { justify-self: end; }
+}
+
 /* Access lists on bills and trips: avatar chip, profile link, quick add. */
 .member-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .member-chip {

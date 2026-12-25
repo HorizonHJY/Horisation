@@ -3,13 +3,17 @@ travel_db.py
 SQLAlchemy models and helpers for the Travel Planner feature.
 Plans are identified by a short human-friendly ID (e.g. "ABC123").
 Anyone with the ID can view and edit — designed for small-group collaboration.
+
+A public link is a different thing: the owner turns it on, it carries its own
+long random `share_code`, and it only ever reads (see "Public link" below).
 """
 
 import uuid
 import random
+import secrets
 from datetime import datetime
 
-from sqlalchemy import Column, Integer, String, Text, DateTime, UniqueConstraint, create_engine, event
+from sqlalchemy import Boolean, Column, Integer, String, Text, DateTime, UniqueConstraint, create_engine, event, text, update
 from sqlalchemy.orm import sessionmaker, declarative_base
 
 DB_PATH = '_data/market.db'   # reuse the shared SQLite file
@@ -25,6 +29,8 @@ Base = declarative_base()
 
 # Unambiguous uppercase alphanumeric chars (no 0/O, 1/I/L)
 _ID_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+_SHARE_CODE_LEN = 20   # about 99 bits: a public link cannot be guessed
+MAX_DAYS = 30          # the planner stops adding days here
 
 
 def _gen_plan_id():
@@ -53,6 +59,9 @@ class TravelPlan(Base):
     # looked up by convention so an old plan without one reads as None, not as
     # a missing bill to chase.
     bill_id    = Column(String(10), nullable=True)
+    # Public read-only link. NULL = not public. Never the plan id, which edits.
+    share_code  = Column(String(32), nullable=True)
+    share_notes = Column(Boolean, nullable=False, default=False, server_default=text('0'))
 
 
 class TravelPlanMember(Base):
@@ -111,11 +120,21 @@ def _migrate_columns():
     `create_all` only creates whole tables, so a column added after a table
     already exists has to be ALTERed in here. Safe to run on every boot.
     """
-    from sqlalchemy import text as _text
-    with engine.begin() as conn:
-        cols = {row[1] for row in conn.execute(_text('PRAGMA table_info(travel_plans)'))}
-        if 'bill_id' not in cols:
-            conn.execute(_text('ALTER TABLE travel_plans ADD COLUMN bill_id VARCHAR(10)'))
+    wanted = {
+        'bill_id':     'VARCHAR(10)',
+        'share_code':  'VARCHAR(32)',
+        'share_notes': 'BOOLEAN NOT NULL DEFAULT 0',
+    }
+    with engine.connect() as conn:
+        # Several workers boot at once: look only after taking the write lock.
+        conn.exec_driver_sql('BEGIN IMMEDIATE')
+        cols = {row[1] for row in conn.exec_driver_sql('PRAGMA table_info(travel_plans)')}
+        for name, ddl in wanted.items():
+            if name not in cols:
+                conn.exec_driver_sql(f'ALTER TABLE travel_plans ADD COLUMN {name} {ddl}')
+        conn.exec_driver_sql('CREATE UNIQUE INDEX IF NOT EXISTS ux_travel_plans_share_code '
+                             'ON travel_plans (share_code)')
+        conn.commit()
 
 
 # ── Serialisers ───────────────────────────────────────────────────────────────
@@ -144,6 +163,10 @@ def _plan_dict(p, entries=None, bill_id=None):
         'num_days':   p.num_days,
         'created_at': p.created_at.isoformat() if p.created_at else None,
         'bill_id':    bill_id if bill_id is not None else getattr(p, 'bill_id', None),
+        # Whether a public link exists, for everyone on the trip. The code
+        # itself goes to the owner only, through share_state().
+        'is_public':  bool(p.share_code),
+        'public_notes': bool(p.share_code and p.share_notes),
         'entries':    [_entry_dict(e) for e in (entries or [])],
     }
 
@@ -282,7 +305,8 @@ def update_plan(plan_id, name=None, num_days=None):
         if name is not None:
             plan.name = name
         if num_days is not None:
-            plan.num_days = max(1, int(num_days))
+            # A longer trip from before the limit may still shrink day by day.
+            plan.num_days = max(1, min(int(num_days), max(MAX_DAYS, plan.num_days)))
         s.commit()
         return True
 
@@ -387,3 +411,138 @@ def delete_entry(entry_id, plan_id):
         s.delete(entry)
         s.commit()
         return True
+
+
+# ── Public link ───────────────────────────────────────────────────────────────
+# A stranger holding a share code may read the itinerary, nothing else. What
+# they get is the list below and only that: a new column on the plan or the
+# entry stays private until somebody adds it here on purpose.
+
+_PUBLIC_ENTRY_FIELDS = ('id', 'day_number', 'type', 'time_start', 'time_end', 'name', 'address')
+_COPIED_ENTRY_FIELDS = ('type', 'time_start', 'time_end', 'name', 'address')
+
+
+def _new_share_code():
+    return ''.join(secrets.choice(_ID_CHARS) for _ in range(_SHARE_CODE_LEN))
+
+
+def _plan_by_share_code(s, code):
+    return s.query(TravelPlan).filter(TravelPlan.share_code == code).first() if code else None
+
+
+def _reading_order(e):
+    """The planner's own order: dragged position, then time, untimed last."""
+    return (e.day_number, e.display_order or 0, e.time_start is None, e.time_start or '')
+
+
+def _shared_entries(s, plan):
+    """Entries a reader can see. A day removed from the end of a trip can leave
+    rows behind that the planner no longer shows; those stay private."""
+    rows = (s.query(TravelEntry)
+             .filter(TravelEntry.plan_id == plan.id,
+                     TravelEntry.day_number.between(1, plan.num_days))
+             .all())
+    return sorted(rows, key=_reading_order)
+
+
+def share_state(plan_id):
+    """{'code', 'show_notes'} for the owner's dialog; code None when private."""
+    with Session() as s:
+        plan = s.get(TravelPlan, plan_id.upper())
+        if not plan:
+            return None
+        return {'code': plan.share_code, 'show_notes': bool(plan.share_code and plan.share_notes)}
+
+
+def set_share(plan_id, enabled, show_notes=None):
+    """Turn the public link on or off. The caller has checked ownership.
+
+    Off forgets the code, so an old link is dead for good and turning it on
+    again mints a new one. Notes go back to hidden with it.
+    """
+    pid = plan_id.upper()
+    with Session() as s:
+        if not enabled:
+            s.execute(update(TravelPlan).where(TravelPlan.id == pid)
+                      .values(share_code=None, share_notes=False))
+        else:
+            # Conditional, so two tabs turning it on together keep one code.
+            s.execute(update(TravelPlan)
+                      .where(TravelPlan.id == pid, TravelPlan.share_code.is_(None))
+                      .values(share_code=_new_share_code(), share_notes=False))
+            if show_notes is not None:
+                s.execute(update(TravelPlan).where(TravelPlan.id == pid)
+                          .values(share_notes=show_notes))
+        s.commit()
+    return share_state(pid)
+
+
+def get_shared_plan(code):
+    """The public view of a plan, or None when the code opens nothing."""
+    with Session() as s:
+        plan = _plan_by_share_code(s, code)
+        if not plan:
+            return None
+        fields = _PUBLIC_ENTRY_FIELDS + (('notes',) if plan.share_notes else ())
+        return {
+            'name':     plan.name,
+            'num_days': plan.num_days,
+            'entries':  [{f: getattr(e, f) for f in fields} for e in _shared_entries(s, plan)],
+        }
+
+
+def _copy_of(entry, with_notes, **where):
+    return TravelEntry(id=str(uuid.uuid4()),
+                       notes=entry.notes if with_notes else None,
+                       **{f: getattr(entry, f) for f in _COPIED_ENTRY_FIELDS}, **where)
+
+
+def copy_shared_plan(code, username):
+    """A new plan of `username`'s own with the shared itinerary in it: no
+    members, no expenses, and notes only while the owner shows them."""
+    from Backend.Controller import bill_db
+    with Session() as s:
+        source = _plan_by_share_code(s, code)
+        if not source:
+            return None
+        pid, name = new_plan_id(s), source.name
+        s.add(TravelPlan(id=pid, name=name, created_by=username,
+                         num_days=source.num_days, bill_id=pid))
+        for e in _shared_entries(s, source):
+            s.add(_copy_of(e, source.share_notes, plan_id=pid, day_number=e.day_number,
+                           display_order=e.display_order))
+        s.commit()
+    bill_db.create_bill_for_plan(pid, name, username)
+    return get_plan(pid)
+
+
+def copy_shared_entry(code, entry_id, plan_id, day_number, username):
+    """Put one shared entry into a plan `username` is on.
+
+    `day_number` may be one past the last day, which adds that day. Returns
+    (entry dict, None) or (None, error code).
+    """
+    with Session() as s:
+        source = _plan_by_share_code(s, code)
+        if not source:
+            return None, 'SHARE_NOT_FOUND'
+        entry = next((e for e in _shared_entries(s, source) if e.id == entry_id), None)
+        if not entry:
+            return None, 'ENTRY_NOT_FOUND'
+        plan = s.get(TravelPlan, plan_id.upper())
+        if not plan or not is_member(plan.id, username):
+            return None, 'PLAN_NOT_FOUND'
+        last = max(plan.num_days, min(plan.num_days + 1, MAX_DAYS))
+        if not 1 <= day_number <= last:
+            return None, 'BAD_DAY'
+        plan.num_days = max(plan.num_days, day_number)
+        orders = [o or 0 for (o,) in s.query(TravelEntry.display_order)
+                  .filter_by(plan_id=plan.id, day_number=day_number)]
+        # A day nobody has dragged is all zeros and sorts by time: keep it so.
+        top = max(orders, default=0)
+        copy = _copy_of(entry, source.share_notes, plan_id=plan.id, day_number=day_number,
+                        display_order=top + 1 if top else 0)
+        s.add(copy)
+        s.commit()
+        s.refresh(copy)
+        return _entry_dict(copy), None
