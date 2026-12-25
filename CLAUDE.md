@@ -54,6 +54,7 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `Backend/Controller/socketio_instance.py` | Shared `socketio` object and the sid→user registry that the single connect handler fills (`user_for_sid`) |
 | `Backend/Controller/game_controller.py` | `/api/game/*` + Socket.IO events: online Gomoku rooms and moves |
 | `Backend/Controller/travel_controller.py` / `travel_db.py` | `/api/travel/*` — multi-day itinerary planner, shareable 6-char plan id |
+| `frontend/src/pages/BillSplit.jsx` / `frontend/src/components/BillMembersTable.jsx` | Members, expenses and settlement. Use `members_view` for accounts and guests, with legacy fallback in `lib/billMembers.js`. |
 | `Backend/Controller/bill_controller.py` / `bill_db.py` | `/api/bill/*` — bill splitting, shareable 6-char bill id |
 | `Backend/Controller/market_task_controller.py` / `market_task_db.py` | `/api/market/tasks/*` — task board. `tasks.kind` is `request` (need help, `bounty`) or `offer` (I can help, `bounty` = the helper's fee, 0 = free / negotiable). Lifecycles differ: request `open → in_progress → completed`, offer `open ⇄ closed`. `_migrate_task_columns` inspects, then adds missing columns; a failure raises. Page `frontend/src/pages/Tasks.jsx`; browser check `frontend/tests/tasks-kind-check.mjs`. |
 | `Backend/Controller/weather_controller.py` | `/api/weather` — current weather with WMO and 10 m wind speed/gust in km/h + tomorrow including WMO (Open-Meteo, St. Louis, 10-min cache). `/api/weather/history` — rolling 30-day daily temps `[{date, hi_c, hi_f, lo_c, lo_f, wmo, is_forecast, is_today}, …]` (one call with `past_days=23&forecast_days=7`, 1-hour cache). Both units always, after a 2026-09-20 mislabel incident. |
@@ -202,6 +203,24 @@ bash ~/deploy.sh       # calls scripts/deploy.sh in the project
 ---
 
 ## API Endpoints
+
+### Bill members
+
+| Method | Path | Behavior |
+|---|---|---|
+| GET | /api/bill/bills/:id | Includes members_view with account and guest rows. |
+| POST | /api/bill/bills/:id/participants | Add a guest by name. |
+| POST | /api/bill/bills/:id/participants/friend | Add a friend by username and grant access. |
+| PATCH | /api/bill/bills/:id/participants/:name | Rename a guest and update expense references. Creator only; an account row answers `ACCOUNT_NAME_READONLY` 409. |
+| DELETE | /api/bill/bills/:id/participants/:name | Remove an unused **guest** by ledger name. A name that belongs to an account answers `ACCOUNT_DELETE_BY_USERNAME` 409 — a share-link account and a guest can render as the same label, so a name cannot say which row was meant. |
+| DELETE | /api/bill/bills/:id/members/:username | Remove an account row by username: its linked participant row, its settlement rows and its ledger access. The owner is protected (`MEMBER_IS_OWNER` 403). |
+
+Member mutations (the PATCH and both DELETEs) are the creator's, or the
+account's own row — which is how a person leaves a bill. Anybody else gets
+`NOT_BILL_OWNER` 403 and nothing changes. The answer order is fixed and pinned
+by tests: bill 404 → closed 409 → permission 403 → row checks (owner 403,
+in-use 409, account-vs-guest 409, already-gone 200). Reading a bill still takes
+only its six-character id; changing who is on it does not.
 
 ### Weather
 

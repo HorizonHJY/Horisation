@@ -24,7 +24,7 @@ A private web platform for close friends — tools, community, and games in one 
 | **Online Gomoku** | Real-time multiplayer Five in a Row over Socket.IO |
 | **Memo** | Personal memo & task tracker with priorities and tags |
 | **Travel Planner** | Multi-day itineraries with a shareable plan id |
-| **[Bill Split](Doc/bill.md)** | Split a bill, shareable by id; expenses fold by month with a time filter, balances always count everything |
+| **[Bill Split](Doc/bill.md)** | Split a bill, shareable by id; expenses fold by month with a time filter, balances always count everything; members (accounts and guests) in one table, with rename and access control |
 | **CSV Workspace** | Upload, preview, and summarise CSV / Excel files |
 | **Profile / Admin** | Profile editing; user management and market categories for admins |
 
