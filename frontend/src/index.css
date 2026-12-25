@@ -98,6 +98,13 @@
   --badge-interest-bg:#f2ecfb;
   --badge-interest-fg:#5c3391;   /* 7.77:1 — buyers waiting on a listing */
 
+  /* Rating stars (StarRating): lit from above, edge in the deep tone. */
+  --star-hi:         #ffcf57;
+  --star-lo:         #e39a17;
+  --star-edge:       #b7770d;   /* 3.7:1 on white: the line that draws the shape */
+  --star-empty:      #efeae0;
+  --star-empty-edge: #8f8878;
+
   /* Focus */
   --focus-ring:     0 0 0 3px rgba(48, 78, 66, 0.40);
   --focus-outline:  var(--accent-text);
@@ -1784,6 +1791,11 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   --dock-thumb-shadow: rgba(0, 0, 0, 0.35);
   --dock-ink:          #c8d3e1;
   --dock-ink-active:   #b9e0cd;   /* a step lighter than --accent-text: it sits on the lit thumb */
+  --star-hi:         #ffd978;
+  --star-lo:         #dd9a2b;
+  --star-edge:       #dd9a2b;
+  --star-empty:      #2d3f56;
+  --star-empty-edge: #7f90a8;
   --accent-text:    #8fc4ad;   /* 7.43:1 on surface · 9.07:1 on page */
   --danger-text:    #f0a094;   /* 7.08:1 on surface */
   --success-text:   #7fd4a3;

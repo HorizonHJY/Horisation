@@ -1,0 +1,24 @@
+/* Star colours are the --star-* tokens in index.css (light and dark). */
+.stars { display: inline-flex; align-items: center; gap: .4em; line-height: 1; }
+.stars__svg { display: block; width: auto; height: 1.15em; flex: none; overflow: visible; }
+.stars__hi { stop-color: var(--star-hi); }
+.stars__lo { stop-color: var(--star-lo); }
+.stars__empty { fill: var(--star-empty); stroke: var(--star-empty-edge); stroke-width: 1; }
+.stars__full { stroke: var(--star-edge); stroke-width: 1; }
+.stars__n { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+
+.star-input { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; }
+.star-input__label { flex: 1 1 11rem; min-width: 0; }
+.star-input__label label { font-weight: 600; }
+.star-input__label small { display: block; color: var(--text-secondary); font-size: .85rem; }
+.star-input__row { display: grid; grid-template-columns: auto 4.2rem 3.5rem; align-items: center; column-gap: .6rem; min-height: 48px; }
+.star-input__stars { position: relative; display: flex; align-items: center; height: 48px; cursor: pointer; border-radius: var(--radius-sm); }
+.star-input__stars .stars__svg { height: 34px; }
+/* The range input is there for keys and screen readers; the stars take the pointer. */
+.star-input__stars input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.star-input__stars input:focus-visible ~ .stars__svg { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
+.star-input__n { font-weight: 700; font-variant-numeric: tabular-nums; }
+.star-input__n.is-empty { font-weight: 400; color: var(--text-secondary); font-size: .9rem; }
+.star-input__clear { min-width: var(--tap-min); min-height: var(--tap-min); padding: 0 .5rem; border: 0; background: none; color: var(--accent-text); font-size: .9rem; }
+.star-input__clear:hover { text-decoration: underline; }
+.star-input__clear:focus-visible { outline: 2px solid var(--focus-outline); border-radius: var(--radius-sm); }

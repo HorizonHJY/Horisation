@@ -1,5 +1,6 @@
 """Places API uses isolated SQLite and fake sessions / R2, never production data."""
 import ast
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from functools import wraps
 from pathlib import Path
@@ -81,10 +82,11 @@ def upload(c, pid, filename='cover.jpg', content=b'photo'):
 
 
 def test_crud_and_immutable_fields(client):
-    p = create(client, subtitle='St. Louis', body='First line\nSecond line', price_level=2, rating=4.5,
+    p = create(client, subtitle='St. Louis', body='First line\nSecond line', price_per_person=25, rating_taste=4.5,
                created_by='spoofed', id='spoofed', cover_url='https://evil.test/image')
     assert p['created_by'] == 'curator' and p['id'] != 'spoofed' and p['cover_url'] is None
-    assert p['sort_order'] == 0 and p['published'] == 1
+    assert p['published'] == 1 and p['price_per_person'] == 25 and p['score'] == 4.5 and p['top_dishes'] == []
+    assert not {'cover_key', 'link_url', 'price_level', 'sort_order'} & set(p)
     assert client.get(f"/api/places/{p['id']}").json['place'] == p
     r = client.put(f"/api/places/{p['id']}", json={'title': 'Changed', 'created_by': 'spoofed', 'cover_key': 'evil'})
     assert r.status_code == 200 and r.json['place']['title'] == 'Changed'
@@ -171,17 +173,16 @@ def test_all_cuisines_and_partial_pair_validation(client):
     ({'category': 'bad'}, 'BAD_CATEGORY'), ({'category': []}, 'BAD_CATEGORY'),
     ({'title': ''}, 'BAD_PLACE'), ({'title': 42}, 'BAD_PLACE'), ({'title': 'x' * 81}, 'BAD_PLACE'),
     ({'subtitle': 'x' * 81}, 'BAD_PLACE'), ({'summary': 'x' * 201}, 'BAD_PLACE'), ({'address': 'x' * 201}, 'BAD_PLACE'),
-    ({'body': []}, 'BAD_PLACE'), ({'link_url': 'x' * 501}, 'BAD_PLACE'),
-    ({'price_level': 0}, 'BAD_PLACE'), ({'price_level': 5}, 'BAD_PLACE'), ({'price_level': 1.5}, 'BAD_PLACE'),
+    ({'body': []}, 'BAD_PLACE'),
+    *[({'price_per_person': bad}, 'BAD_PLACE') for bad in (0, -5, 10000, 12.5, '25', True, [])],
+    *[({key: bad}, 'BAD_PLACE') for key in ('rating_value', 'rating_taste', 'rating_portion')
+      for bad in (-0.5, 5.5, 4.2, '4', True, [])],
+    *[({'top_dishes': bad}, 'BAD_PLACE') for bad in
+      ('Dumplings', {}, [1], [None], ['x' * 61], ['a', 'b', 'c', 'd'])],
     ({'rating': -1}, 'BAD_PLACE'), ({'rating': 5.5}, 'BAD_PLACE'), ({'rating': 4.2}, 'BAD_PLACE'),
     ({'distance_km': -1}, 'BAD_PLACE'), ({'duration_min': 1.5}, 'BAD_PLACE'),
     ({'duration_min': -1}, 'BAD_PLACE'), ({'difficulty': 'extreme'}, 'BAD_PLACE'),
-    ({'sort_order': None}, 'BAD_PLACE'), ({'sort_order': True}, 'BAD_PLACE'), ({'sort_order': 0.5}, 'BAD_PLACE'),
     ({'published': 2}, 'BAD_PLACE'), ({'published': '0'}, 'BAD_PLACE'),
-    ({'link_url': 'javascript:alert(1)'}, 'BAD_URL'), ({'link_url': '//example.com'}, 'BAD_URL'),
-    ({'link_url': 'ftp://example.com'}, 'BAD_URL'), ({'link_url': 'https://'}, 'BAD_URL'),
-    ({'link_url': 'https://example.com/a\nb'}, 'BAD_URL'), ({'link_url': 'https://example.com:bad'}, 'BAD_URL'),
-    ({'link_url': 'https://example.com\\foo'}, 'BAD_URL'),
 ])
 def test_validation_on_create_and_update(client, fields, code):
     response = client.post('/api/places', json={'category': 'restaurant', 'cuisine': 'chinese', 'title': 'Valid', **fields})
@@ -197,13 +198,14 @@ def test_nonfinite_and_wrong_numeric_types(value):
         db._validate({'category': 'trail', 'title': 'Trail', 'distance_km': value})
 
 
-def test_valid_ranges_and_url(client):
+def test_valid_ranges(client):
     p = create(client, title='x' * 80, subtitle='x' * 80, summary='x' * 200, address='x' * 200,
-               link_url='https://example.com/path?q=1#section', rating=0, price_level=4, sort_order=-2)
-    assert p['rating'] == 0 and p['price_level'] == 4
+               price_per_person=9999, rating_value=0, rating_taste=5, rating_portion=0.5,
+               top_dishes=[' Soup dumplings ', '', 'x' * 60, '  ', 'Tea'])
+    assert (p['price_per_person'], p['rating_value'], p['rating_taste'], p['rating_portion']) == (9999, 0, 5, 0.5)
+    assert p['top_dishes'] == ['Soup dumplings', 'x' * 60, 'Tea']
     p = create(client, category='trail', cuisine=None, distance_km=0, duration_min=0, difficulty='easy')
     assert p['duration_min'] == 0 and p['distance_km'] == 0
-    assert create(client, link_url='http://example.com')['link_url'].startswith('http://')
 
 
 @pytest.mark.parametrize('body', [None, [], 'text', 3])
@@ -217,20 +219,121 @@ def test_missing_place(client, method, path):
     assert response.status_code == 404 and response.json['code'] == 'PLACE_NOT_FOUND'
 
 
-def test_sort_and_idempotent_initialization(client):
-    a = create(client, title='Old', sort_order=0)
-    b = create(client, title='New', sort_order=0)
-    first = create(client, title='First', sort_order=-1)
+def set_columns(pid, **values):
     with db.Session() as s:
-        s.get(db.Place, a['id']).created_at = datetime(2026, 1, 1)
-        s.get(db.Place, b['id']).created_at = datetime(2026, 1, 2)
+        for key, value in values.items():
+            setattr(s.get(db.Place, pid), key, value)
         s.commit()
+
+
+@pytest.mark.parametrize('value,taste,portion,expected', [
+    (4, 5, 3, 4.25),                      # .25*4 + .5*5 + .25*3
+    (0, 0, 0, 0), (5, 5, 5, 5),
+    (None, 4, 1, 3),                      # 50:25 between taste and portion
+    (4, 5, None, 14 / 3), (2, None, 3, 2.5), (None, None, 1.5, 1.5),
+    (None, None, None, None),
+])
+def test_weighted_total_reweights_missing_parts(client, value, taste, portion, expected):
+    p = create(client, rating_value=value, rating_taste=taste, rating_portion=portion)
+    assert p['score'] == (None if expected is None else pytest.approx(expected))
+
+
+def test_weights_have_one_source_and_reach_the_client(client, monkeypatch):
+    p = create(client, rating_value=0, rating_taste=5)
+    for path in ('', '/categories'):
+        assert client.get('/api/places' + path).json['rating_weights'] == db.RATING_WEIGHTS
+    monkeypatch.setitem(db.RATING_WEIGHTS, 'rating_value', 150)
+    assert client.get(f"/api/places/{p['id']}").json['place']['score'] == 1.25
+
+
+def test_restaurant_total_cannot_be_typed_and_old_rating_is_the_fallback(client):
+    p = create(client, rating=5, score=5)
+    assert p['rating'] is None and p['score'] is None
+    url = f"/api/places/{p['id']}"
+    set_columns(p['id'], rating=4.5)
+    assert client.put(url, json={'title': 'Edited', 'rating': 1}).json['place']['score'] == 4.5
+    assert client.put(url, json={'rating_taste': 2}).json['place']['score'] == 2
+    assert client.put(url, json={'rating_taste': None}).json['place']['score'] == 4.5
+
+
+def test_trail_and_guide_use_their_single_rating(client):
+    for category in ('trail', 'guide'):
+        p = create(client, category=category, cuisine=None, rating=3.5)
+        assert p['score'] == 3.5
+        for extra in ({'price_per_person': 20}, {'rating_taste': 4}, {'top_dishes': ['Soup']}):
+            response = client.put(f"/api/places/{p['id']}", json=extra)
+            assert response.status_code == 400 and response.json['code'] == 'BAD_PLACE'
+        # Its rating does not turn into a restaurant's total.
+        moved = client.put(f"/api/places/{p['id']}", json={'category': 'restaurant', 'cuisine': 'other'}).json['place']
+        assert moved['score'] is None
+
+
+def test_leaving_restaurants_drops_restaurant_only_fields(client):
+    p = create(client, price_per_person=25, rating_taste=4, top_dishes=['Soup'])
+    p = client.put(f"/api/places/{p['id']}", json={'category': 'trail', 'cuisine': None}).json['place']
+    assert (p['price_per_person'], p['rating_taste'], p['top_dishes'], p['score']) == (None, None, [], None)
+
+
+def test_order_is_unrounded_total_then_newest_with_unrated_last(client):
+    rows = [
+        ('unrated old', {}, 1), ('unrated new', {}, 2),
+        ('zero', {'rating_taste': 0}, 3),
+        # 4.625 and 4.667 both read 4.6 / 4.7 on screen; order uses the exact value.
+        ('4.625', {'rating_value': 4.5, 'rating_taste': 5, 'rating_portion': 4}, 9),
+        ('4.667', {'rating_value': 4, 'rating_taste': 5}, 4),
+        ('tie old', {'rating_taste': 3}, 5), ('tie new', {'rating_portion': 3}, 6),
+        ('legacy', {}, 7),
+    ]
+    for title, fields, day in rows:
+        pid = create(client, title=title, **fields)['id']
+        # An old manual sort position must no longer matter.
+        set_columns(pid, created_at=datetime(2026, 1, day), sort_order=day,
+                    **({'rating': 3.5} if title == 'legacy' else {}))
+    assert [p['title'] for p in client.get('/api/places').json['places']] == [
+        '4.667', '4.625', 'legacy', 'tie new', 'tie old', 'zero', 'unrated new', 'unrated old']
+
+
+OLD_SCHEMA = """CREATE TABLE places (
+    id VARCHAR(36) NOT NULL, category VARCHAR(20) NOT NULL, cuisine VARCHAR(20), title VARCHAR(80) NOT NULL,
+    subtitle VARCHAR(80) NOT NULL, summary VARCHAR(200) NOT NULL, body TEXT NOT NULL, cover_url TEXT, cover_key TEXT,
+    link_url VARCHAR(500) NOT NULL, address VARCHAR(200) NOT NULL, price_level INTEGER, rating FLOAT,
+    distance_km FLOAT, duration_min INTEGER, difficulty VARCHAR(10), sort_order INTEGER DEFAULT '0' NOT NULL,
+    published INTEGER DEFAULT '1' NOT NULL, created_by VARCHAR(100) NOT NULL, created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL, PRIMARY KEY (id))"""
+
+
+def test_migration_from_the_old_table_keeps_data_and_reruns(client, tmp_path, monkeypatch):
+    engine = create_engine(f'sqlite:///{tmp_path / "old.db"}')
+    old = ('r1', 'restaurant', 'chinese', 'Old place', 'Sub', 'Sum', 'Body', None, None, 'https://example.com/x',
+           '1 Main St', 3, 4.5, None, None, None, -7, 1, 'curator', '2026-01-01 00:00:00.000000', '2026-01-01 00:00:00.000000')
+    with engine.begin() as conn:
+        conn.exec_driver_sql(OLD_SCHEMA)
+        conn.exec_driver_sql('CREATE INDEX ix_places_category_sort ON places (category, sort_order)')
+        conn.exec_driver_sql(f"INSERT INTO places VALUES ({','.join('?' * len(old))})", old)
+        old_columns = [c['name'] for c in inspect(conn).get_columns('places')]
+    monkeypatch.setattr(db, 'engine', engine)
+    monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
+    # Several workers start together, then a restart.
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda _: db._migrate_columns(), range(4)))
     db.init_places_db()
     db.init_places_db()
-    assert [p['title'] for p in client.get('/api/places').json['places']] == ['First', 'New', 'Old']
-    indexes = inspect(db.engine).get_indexes('places')
-    assert any(i['name'] == 'ix_places_category_sort' and i['column_names'] == ['category', 'sort_order'] for i in indexes)
-    assert not any(c['name'].endswith('_zh') for c in inspect(db.engine).get_columns('places'))
+    columns = [c['name'] for c in inspect(engine).get_columns('places')]
+    assert columns == old_columns + ['price_per_person', 'rating_value', 'rating_taste', 'rating_portion', 'top_dishes']
+
+    def stored():
+        with engine.connect() as conn:
+            return conn.exec_driver_sql(f"SELECT {','.join(old_columns)} FROM places").one()
+    assert tuple(stored()) == old
+    p = client.get('/api/places/r1').json['place']
+    assert p['score'] == 4.5 and p['price_per_person'] is None and p['top_dishes'] == []
+    # A later edit leaves the retired columns alone, even if an old page sends them.
+    response = client.put('/api/places/r1', json={'title': 'New', 'link_url': '', 'price_level': None, 'sort_order': 0,
+                                                  'price_per_person': 25, 'top_dishes': ['Soup']})
+    assert response.status_code == 200 and response.json['place']['top_dishes'] == ['Soup']
+    row = stored()
+    assert (row.link_url, row.price_level, row.sort_order, row.rating) == ('https://example.com/x', 3, -7, 4.5)
+    engine.dispose()
 
 
 def test_cover_replace_remove_and_place_delete(client, monkeypatch):

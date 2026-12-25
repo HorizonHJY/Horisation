@@ -75,9 +75,32 @@ const en = {
     "empty": "No places yet.",
     "notFound": "This place could not be found.",
     "draft": "Unpublished",
-    "visitLink": "Open link",
+    "openMap": "Open in Maps (new window)",
+    "perPerson": "${n} per person",
+    "topDishes": "Top dishes",
+    "total": "Overall",
+    "score": "Rating",
+    "weight": "{n}% of total",
     "retry": "Try again",
-    "ratingValue": "Rating {n}/5",
+    "part": {
+      "rating_value": "Price",
+      "rating_taste": "Taste",
+      "rating_portion": "Portion"
+    },
+    "valueHint": "Value for money, not the price per person",
+    "totalHint": "Worked out by weight: {weights}. Empty items are left out.",
+    "legacyHint": "While all three are empty, the earlier rating of {n} is used.",
+    "section": {
+      "basics": "Basics",
+      "location": "Address and price",
+      "route": "Address and route",
+      "rating": "Rating",
+      "content": "Content",
+      "publish": "Cover and publishing"
+    },
+    "dishN": "Dish {n}",
+    "dishHint": "Up to 3, shown in this order. Empty ones are not saved.",
+    "weightItem": "{label} {n}%",
     "distanceValue": "{n} km",
     "durationValue": "{n} min",
     "englishOnly": "Write content in English. * Required.",
@@ -98,13 +121,11 @@ const en = {
       "summary": "Summary",
       "body": "Body",
       "address": "Address",
-      "link_url": "Link (http/https)",
-      "price_level": "Price level (1–4)",
+      "price_per_person": "Price per person (US$)",
       "rating": "Rating (0–5, half steps)",
       "distance_km": "Distance (km)",
       "duration_min": "Duration (minutes)",
       "difficulty": "Difficulty",
-      "sort_order": "Sort order",
       "published": "Published",
       "cover": "Cover"
     },
@@ -130,6 +151,13 @@ const en = {
       "moderate": "Moderate",
       "hard": "Hard"
     }
+  },
+  "rating": {
+    "aria": "{label}: {n} out of 5 stars",
+    "value": "{n} out of 5 stars",
+    "none": "Not rated",
+    "clear": "Clear",
+    "clearAria": "Clear {label} rating"
   },
   "birthday": {
     "title": "Birthdays",
@@ -2410,7 +2438,6 @@ const en = {
     "INVALID_JSON": "Send a valid JSON object.",
     "COVER_UPLOAD_FAILED": "Cover upload failed. Please try again.",
     "BAD_PLACE": "Check the fields, length limits and numeric ranges.",
-    "BAD_URL": "Use a valid http or https URL.",
     "PLACE_NOT_FOUND": "Place not found.",
     "BAD_CUISINE": "Choose a cuisine for restaurants only.",
     "BAD_CATEGORY": "Choose a valid category.",

@@ -1,37 +1,50 @@
 // Places route + interaction smoke: full Chromium, 390/1440 × en/zh × role × theme.
-// Starts isolated Vite with the shared fake socket. Env: CHROME_PATH, PLAYWRIGHT_MODULE, TEST_URL, SHOT_DIR.
+// Starts isolated Vite with the shared fake socket. Env: CHROME_PATH, PLAYWRIGHT_MODULE, TEST_URL, and
+// SHOT_DIR (default: a temp folder; screenshots go in the PR, never in the repo). Contexts run four at a time.
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { pathToFileURL } from 'node:url'
 import en from '../src/i18n/en.js'
 import zh from '../src/i18n/zh.js'
+import { weightedScore } from '../src/lib/rating.js'
 import { ensureServer } from './smoke-lib.mjs'
 
 if (!process.env.CHROME_PATH || !process.env.PLAYWRIGHT_MODULE) {
   throw new Error('Set CHROME_PATH to full Chromium and PLAYWRIGHT_MODULE to the installed Playwright module')
 }
-const module = await import(process.env.PLAYWRIGHT_MODULE)
+const module = await import(path.isAbsolute(process.env.PLAYWRIGHT_MODULE) ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : process.env.PLAYWRIGHT_MODULE)
 const chromium = module.chromium ?? module.default?.chromium
 const server = await ensureServer({ port: 5198 })
 const base = server.base
-const out = process.env.SHOT_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../Doc/fix-shots/20261219-places')
+const out = process.env.SHOT_DIR || path.join(os.tmpdir(), 'places-ui-check')
 await fs.mkdir(out, { recursive: true })
 const categories = ['restaurant', 'trail', 'guide'].map(slug => ({ slug }))
 const cuisines = Object.keys(en.places.cuisine).map(slug => ({ slug }))
+const rating_weights = { rating_value: 25, rating_taste: 50, rating_portion: 25 }
 const cover = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><rect width="800" height="450" fill="#c9dccc"/><path d="M0 450 280 100 510 450M300 450 620 70 800 450" fill="#416550"/><path d="m300 450 120-180 60 180" fill="#e4d4b7"/></svg>')
 const make = (id, category, extra = {}) => ({
   id, category, cuisine: category === 'restaurant' ? 'chinese' : null, title: `English place ${id}`,
   subtitle: 'St. Louis · An English-only recommendation', summary: 'An English summary.', body: 'First line\nSecond line',
-  cover_url: null, link_url: 'https://example.com/place', address: '123 Main Street', price_level: null,
-  rating: null, distance_km: null, duration_min: null, difficulty: null, sort_order: 0, published: 1,
+  cover_url: null, address: '123 Main Street #4, St. Louis', price_per_person: null, top_dishes: [],
+  rating: null, rating_value: null, rating_taste: null, rating_portion: null,
+  distance_km: null, duration_min: null, difficulty: null, published: 1,
   created_at: '2026-12-10T12:00:00Z', ...extra,
 })
+// Stands in for the server's total.
+const serve = p => ({ ...p, score: (p.category === 'restaurant' ? weightedScore(p, rating_weights) : null) ?? p.rating })
 const initial = [
-  ...Array.from({ length: 5 }, (_, n) => make(`c${n}`, 'restaurant', { price_level: 2, rating: n === 0 ? 0 : 4.5 })),
+  // Given out of order on purpose: the page sorts by total.
+  make('c4', 'restaurant', { created_at: '2026-12-20T12:00:00Z' }),
+  make('c3', 'restaurant', { rating_taste: 0 }),
+  make('c2', 'restaurant', { rating: 3.5, price_per_person: 12 }),
+  make('c1', 'restaurant', { rating_value: 4.5, rating_taste: 5, rating_portion: 4, price_per_person: 1250 }),
+  make('c0', 'restaurant', { rating_value: 4, rating_taste: 5, price_per_person: 25, cover_url: cover,
+    top_dishes: ['Soup dumplings', 'Dan dan noodles', 'A dish with a rather long English name that needs all sixty.'] }),
   make('j0', 'restaurant', { cuisine: 'japanese' }),
   make('draft', 'restaurant', { cuisine: 'other', published: 0 }),
-  make('trail', 'trail', { cover_url: cover, distance_km: 3.5, duration_min: 60, difficulty: 'moderate' }),
+  make('trail', 'trail', { cover_url: cover, distance_km: 3.5, duration_min: 60, difficulty: 'moderate', rating: 4.5 }),
   make('guide', 'guide', { title: 'A very long English guide title that still fits the eighty character title limit' }),
 ]
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jv1sAAAAASUVORK5CYII=', 'base64')
@@ -58,12 +71,12 @@ async function setup(context, { lang, role }) {
     if (!pathname.startsWith('/api/places')) return reply(route, { ok: true })
     const suffix = pathname.slice('/api/places'.length)
     requests.push({ method, suffix, body: req.postData() })
-    if (suffix === '/categories') return reply(route, { ok: true, categories, cuisines })
-    if (!suffix && method === 'GET') return reply(route, { ok: true, categories, cuisines, places: rows.filter(p => role === 'horizon' || p.published) })
+    if (suffix === '/categories') return reply(route, { ok: true, categories, cuisines, rating_weights })
+    if (!suffix && method === 'GET') return reply(route, { ok: true, categories, cuisines, rating_weights, places: rows.filter(p => role === 'horizon' || p.published).map(serve) })
     if (!suffix && method === 'POST') {
       const place = make('created', req.postDataJSON().category, req.postDataJSON())
       rows.push(place)
-      return reply(route, { ok: true, place }, 201)
+      return reply(route, { ok: true, place: serve(place) }, 201)
     }
     const [, id, action] = suffix.split('/')
     const row = rows.find(p => p.id === id)
@@ -71,11 +84,11 @@ async function setup(context, { lang, role }) {
     if (action === 'cover') {
       if (coverFails) return reply(route, { ok: false, code: 'COVER_UPLOAD_FAILED' }, 502)
       row.cover_url = method === 'DELETE' ? null : cover
-      return reply(route, { ok: true, place: row })
+      return reply(route, { ok: true, place: serve(row) })
     }
     if (method === 'PUT') Object.assign(row, req.postDataJSON())
     if (method === 'DELETE') rows = rows.filter(p => p.id !== id)
-    return reply(route, { ok: true, place: row })
+    return reply(route, { ok: true, place: serve(row) })
   })
   return { requests, setCoverFails: value => { coverFails = value } }
 }
@@ -92,7 +105,7 @@ async function layout(page, label) {
       const hi = Math.max(luminance(fg), luminance(bg)), lo = Math.min(luminance(fg), luminance(bg))
       return (hi + .05) / (lo + .05)
     }
-    const text = [...document.querySelectorAll('.pl-page h1, .pl-page h2, .pl-subhead, .pl-card__title, .pl-card__subtitle, .pl-card__badge, .pl-pill, .pl-subtitle, .pl-attributes, .pl-summary, .pl-body, .pl-form label, .pl-hint, .pl-page .btn, .pl-form .btn')]
+    const text = [...document.querySelectorAll('.pl-page h1, .pl-page h2, .pl-subhead, .pl-card__title, .pl-card__subtitle, .pl-card__badge, .pl-pill, .pl-subtitle, .pl-attributes, .pl-address, .stars__n, .star-input__n, .star-input__clear, .star-input small, .pl-rating__label, .pl-rating__name, .pl-rating__name small, .pl-rating__none, .pl-rating__weight, .pl-dishes li, .pl-total__label, .pl-total__none, .pl-form legend, .pl-dish label span, .pl-summary, .pl-body, .pl-form label, .pl-hint, .pl-page .btn, .pl-form .btn')]
       .filter(e => e.getClientRects().length && e.textContent.trim())
     const hero = document.querySelector('.pl-hero'), detail = document.querySelector('.pl-detail')
     return {
@@ -118,7 +131,8 @@ async function layout(page, label) {
 }
 
 async function run({ lang, width, role, theme }) {
-  const tag = `${lang}-${width}-${role}-${theme}`, T = (lang === 'zh' ? zh : en).places
+  const tag = `${lang}-${width}-${role}-${theme}`, dict = lang === 'zh' ? zh : en, T = dict.places
+  const aria = (label, n) => dict.rating.aria.replace('{label}', label).replace('{n}', n)
   const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, hasTouch: width === 390 })
   const mocks = await setup(context, { lang, role })
   await context.addInitScript(({ lang, theme }) => {
@@ -142,6 +156,11 @@ async function run({ lang, width, role, theme }) {
   assert.deepEqual(await page.locator('[data-cuisine]').evaluateAll(nodes => nodes.map(e => e.dataset.cuisine)), role === 'horizon' ? ['chinese', 'japanese', 'other'] : ['chinese', 'japanese'])
   assert.equal((await page.locator('[data-cuisine="chinese"] .pl-subhead').innerText()).replace(/\s+/g, ' '), `${T.cuisine.chinese} 5`)
   assert.equal(await page.locator('.pl-section h2').first().innerText(), T.cat.restaurant)
+  // Best total first, unrated last; the number is rounded, the order is not.
+  assert.deepEqual(await page.locator('[data-cuisine="chinese"] .pl-card').evaluateAll(nodes => nodes.map(e => e.getAttribute('href').split('/').pop())), ['c0', 'c1', 'c2', 'c3', 'c4'])
+  assert.deepEqual(await page.locator('[data-cuisine="chinese"] .stars__n').allInnerTexts(), ['4.7', '4.6', '3.5', '0.0'])
+  assert.equal(await page.locator('a[href="/places/c0"] .pl-card__badge').innerText(), T.perPerson.replace('{n}', '25'))
+  assert.equal(await page.locator('a[href="/places/c0"] .stars').getAttribute('aria-label'), aria(T.total, '4.7'))
   const indexLayout = await layout(page, `${tag}/index`)
   assert.equal(indexLayout.columns, width === 390 ? 1 : 4, `${tag}: expected mobile 1 / desktop 4 columns (320px minimum since 2026-12-24)`)
   await page.screenshot({ path: path.join(out, `${tag}-index.png`), fullPage: true })
@@ -150,10 +169,18 @@ async function run({ lang, width, role, theme }) {
   await page.locator('.pl-detail__title').waitFor()
   assert.equal(new URL(page.url()).pathname, '/places/c0')
   assert.equal(await page.locator('.pl-detail__title').innerText(), 'English place c0')
-  assert.ok((await page.locator('.pl-badges').innerText()).includes(T.ratingValue.replace('{n}', '0')))
-  const external = page.locator('.pl-attributes a')
-  assert.equal(await external.getAttribute('href'), 'https://example.com/place')
-  assert.ok((await external.getAttribute('rel')).includes('noopener'))
+  assert.ok((await page.locator('.pl-badges').innerText()).includes(T.perPerson.replace('{n}', '25')))
+  const map = page.locator('.pl-attributes a')
+  assert.equal(await map.count(), 1, 'the address is the only link: no external link')
+  assert.equal(await map.getAttribute('href'), 'https://www.google.com/maps/search/?api=1&query=123%20Main%20Street%20%234%2C%20St.%20Louis')
+  assert.equal(await map.getAttribute('target'), '_blank')
+  assert.ok((await map.getAttribute('rel')).includes('noopener'))
+  assert.ok((await map.boundingBox()).height >= 44)
+  assert.deepEqual(await page.locator('.pl-rating .stars').evaluateAll(nodes => nodes.map(e => e.getAttribute('aria-label'))),
+    [aria(T.total, '4.7'), aria(T.part.rating_value, '4.0'), aria(T.part.rating_taste, '5.0')])
+  assert.equal(await page.locator('.pl-rating__none').innerText(), dict.rating.none)
+  assert.equal(await page.locator('.pl-dishes li').count(), 3)
+  await page.screenshot({ path: path.join(out, `${tag}-restaurant.png`), fullPage: true })
   assert.equal(await page.locator('.pl-write').count(), role === 'horizon' ? 1 : 0)
   assert.equal(await page.locator('.pl-delete').count(), role === 'horizon' ? 1 : 0)
   await layout(page, `${tag}/detail`)
@@ -163,6 +190,8 @@ async function run({ lang, width, role, theme }) {
   assert.equal(await page.locator('.pl-detail__title').innerText(), 'English place trail')
   assert.ok((await page.locator('.pl-attributes').innerText()).includes('3.5'))
   assert.equal(await page.locator('.pl-hero img').count(), 1)
+  assert.equal(await page.locator('.pl-rating .stars').getAttribute('aria-label'), aria(T.score, '4.5'))
+  assert.equal(await page.locator('.pl-rating__parts, .pl-dishes').count(), 0)
   const detailLayout = await layout(page, `${tag}/trail-deep-link`)
   await page.screenshot({ path: path.join(out, `${tag}-detail.png`), fullPage: true })
   await page.goto(`${base}/places/missing`, { waitUntil: 'networkidle' })
@@ -182,7 +211,10 @@ async function run({ lang, width, role, theme }) {
     await page.locator('#pl-title').fill('Created English recommendation')
     await page.locator('#pl-category').selectOption('trail')
     assert.equal(await page.locator('#pl-cuisine').count(), 0)
-    assert.equal(await page.locator('#pl-price_level').count(), 0)
+    const sections = () => page.locator('.pl-fieldset').evaluateAll(nodes => nodes.map(e => e.dataset.section))
+    assert.deepEqual(await sections(), ['basics', 'route', 'rating', 'content', 'publish'])
+    assert.equal(await page.locator('#pl-price_per_person, #pl-rating_taste, #pl-dish-0, #pl-link_url, #pl-sort_order').count(), 0)
+    await page.locator('#pl-rating').press('ArrowRight')
     await page.locator('#pl-distance_km').fill('2.5')
     await page.locator('#pl-duration_min').fill('45')
     await page.locator('#pl-difficulty').selectOption('easy')
@@ -191,25 +223,64 @@ async function run({ lang, width, role, theme }) {
     assert.equal(await page.locator('#pl-title').inputValue(), 'Created English recommendation')
     await page.locator('#pl-category').selectOption('guide')
     assert.equal(await page.locator('#pl-cuisine, #pl-address, #pl-difficulty').count(), 0)
+    assert.deepEqual(await sections(), ['basics', 'rating', 'content', 'publish'])
     await page.locator('#pl-category').selectOption('restaurant')
-    await page.locator('#pl-rating').fill('4.5')
-    await page.locator('#pl-price_level').fill('3')
-    await page.locator('#pl-sort_order').fill('-1')
-    await page.locator('#pl-link_url').fill('https://example.com/created')
+    assert.deepEqual(await sections(), ['basics', 'location', 'rating', 'dishes', 'content', 'publish'])
+    assert.equal(await page.locator('#pl-link_url, #pl-sort_order, #pl-rating').count(), 0)
+    await page.locator('#pl-address').fill('8 Olive Blvd')
+    await page.locator('#pl-price_per_person').fill('30')
+    const taste = page.locator('#pl-rating_taste'), total = page.locator('.pl-total output')
+    const stars = key => page.locator('.star-input__stars').filter({ has: page.locator(`#pl-${key}`) })
+    const click = async (key, value) => {   // the middle of that half star
+      const box = await stars(key).boundingBox()
+      await stars(key).click({ position: { x: box.width * (value - .25) / 5, y: box.height / 2 } })
+    }
+    assert.equal(await taste.getAttribute('aria-valuetext'), dict.rating.none)
+    assert.equal(await total.innerText(), dict.rating.none)
+    // Pointer: halves, and a lone half star clicked again is 0.
+    await click('rating_taste', 4.5)
+    assert.equal(await taste.inputValue(), '4.5')
+    assert.equal(await taste.getAttribute('aria-valuetext'), dict.rating.value.replace('{n}', '4.5'))
+    await click('rating_taste', .5); await click('rating_taste', .5)
+    assert.equal(await taste.inputValue(), '0')
+    assert.equal(await total.locator('.stars__n').innerText(), '0.0')
+    // Keyboard: arrows step by half, End is 5, Delete empties.
+    await taste.press('End'); await taste.press('ArrowLeft')
+    assert.equal(await taste.inputValue(), '4.5')
+    await taste.press('Delete')
+    assert.equal(await taste.getAttribute('aria-valuetext'), dict.rating.none)
+    await click('rating_taste', 5); await click('rating_value', 4)
+    assert.equal(await total.locator('.stars__n').innerText(), '4.7')
+    await click('rating_portion', 2)
+    assert.equal(await total.locator('.stars__n').innerText(), '4.0')
+    // The clear button empties one part and hands focus back to its stars.
+    await page.getByRole('button', { name: dict.rating.clearAria.replace('{label}', T.part.rating_portion) }).click()
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'pl-rating_portion')
+    assert.equal(await total.locator('.stars__n').innerText(), '4.7')
+    await page.locator('#pl-dish-0').fill('Soup dumplings')
+    await page.locator('#pl-dish-2').fill('Iced tea')
+    await page.mouse.move(0, 0)
     await layout(page, `${tag}/form`)
-    await page.screenshot({ path: path.join(out, `${tag}-form.png`), fullPage: false })
+    await page.locator('.modal-body').evaluate(e => { e.scrollTop = 0 })
+    await page.screenshot({ path: path.join(out, `${tag}-form.png`) })
+    await page.locator('[data-section="rating"]').evaluate(e => e.scrollIntoView({ block: 'start' }))
+    await page.screenshot({ path: path.join(out, `${tag}-form-rating.png`) })
     await page.locator('.pl-form button[type="submit"]').click()
     await page.waitForURL('**/places/created')
     await page.locator('.pl-detail__title').waitFor()
     const posted = JSON.parse(mocks.requests.find(r => r.method === 'POST' && !r.suffix).body)
     assert.equal(posted.cuisine, 'japanese')
-    assert.equal(posted.rating, 4.5)
-    assert.equal(posted.sort_order, -1)
+    assert.deepEqual([posted.rating_value, posted.rating_taste, posted.rating_portion, posted.price_per_person], [4, 5, null, 30])
+    assert.deepEqual(posted.top_dishes, ['Soup dumplings', 'Iced tea'])
+    for (const key of ['rating', 'score', 'link_url', 'sort_order', 'price_level', 'dishes']) assert.ok(!(key in posted), `posted ${key}`)
     assert.equal(posted.distance_km, null)
     assert.equal(posted.duration_min, null)
     assert.equal(await page.locator('.pl-form').count(), 0)
     // Edit and deletion are each a single detail-header entry.
     await page.locator('.pl-write').click()
+    assert.equal(await page.locator('.modal').evaluate(e => e.clientWidth), width, `${tag}: edit dialog backdrop covers the page`)
+    assert.equal(await page.locator('#pl-rating_taste').inputValue(), '5')
+    assert.equal(await page.locator('#pl-dish-1').inputValue(), 'Iced tea')
     await page.locator('#pl-title').fill('Edited English recommendation')
     if (lang === 'en' && width === 1440 && theme === 'light') {
       await page.locator('#pl-cover').setInputFiles({ name: 'wrong.gif', mimeType: 'image/gif', buffer: png })
@@ -248,10 +319,11 @@ async function run({ lang, width, role, theme }) {
 }
 
 try {
-  for (const theme of ['light', 'dark']) for (const lang of ['en', 'zh']) for (const width of [390, 1440]) for (const role of ['horizon', 'user']) {
-    await run({ lang, width, role, theme })
-    console.log(`PASS ${lang}/${width}/${role}/${theme}`)
-  }
+  const jobs = []
+  for (const theme of ['light', 'dark']) for (const lang of ['en', 'zh']) for (const width of [390, 1440]) for (const role of ['horizon', 'user']) jobs.push({ lang, width, role, theme })
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let job; (job = jobs.shift());) { await run(job); console.log(`PASS ${job.lang}/${job.width}/${job.role}/${job.theme}`) }
+  }))
   await fs.writeFile(path.join(out, 'report.json'), JSON.stringify(reports, null, 2) + '\n')
   console.log(`Places UI: ${reports.length}/${reports.length} PASS; screenshots + contrast/layout/route/interaction report: ${out}`)
 } finally { await browser.close(); await server.stop() }
