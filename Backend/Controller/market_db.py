@@ -3389,6 +3389,26 @@ def get_invite_codes() -> list:
         return [_invite_code_to_dict(r) for r in rows]
 
 
+def set_invite_code_end(code_id: int, valid_to: datetime) -> tuple:
+    """Move one code's end date; nothing else on the row changes.
+
+    Returns (invite_code, None), or (None, 'INVITE_CODE_NOT_FOUND' /
+    'INVITE_DATE_ORDER'). One conditional UPDATE, so a code deleted meanwhile
+    is simply not found.
+    """
+    with Session() as s:
+        changed = (s.query(InviteCode)
+                   .filter(InviteCode.id == code_id, InviteCode.valid_from <= valid_to)
+                   .update({'valid_to': valid_to}, synchronize_session=False))
+        s.commit()
+        row = s.query(InviteCode).filter_by(id=code_id).first()
+        if not row:
+            return None, 'INVITE_CODE_NOT_FOUND'
+        if not changed:
+            return None, 'INVITE_DATE_ORDER'
+        return _invite_code_to_dict(row), None
+
+
 def delete_invite_code(code_id: int) -> bool:
     with Session() as s:
         row = s.query(InviteCode).filter_by(id=code_id).first()

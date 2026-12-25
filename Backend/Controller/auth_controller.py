@@ -191,6 +191,10 @@ _ACCOUNT_MESSAGES = {
     'CREDENTIALS_REQUIRED': 'Username and password required',
     'INVITE_REQUIRED': 'Invite code is required',
     'INVITE_INVALID': 'Invalid or expired invite code',
+    'FORBIDDEN': 'Forbidden',
+    'INVITE_CODE_NOT_FOUND': 'Invite code not found',
+    'INVITE_DATE_INVALID': 'Date format must be YYYY-MM-DD',
+    'INVITE_DATE_ORDER': 'valid_to must not be before valid_from',
     'INVALID_ROLE': 'Invalid role',
     'RATE_LIMITED': 'Too many requests. Please wait a moment.',
     'REGISTRATION_FAILED': 'Registration failed',
@@ -432,6 +436,33 @@ def create_invite_code():
     result = db_create_invite_code(code, vf, vt, request.current_user['username'])
     if result is None:
         return jsonify({'ok': False, 'error': 'Invite code already exists'}), 409
+    return jsonify({'ok': True, 'invite_code': result})
+
+
+@auth_bp.route('/invite-codes/<int:code_id>', methods=['PATCH'])
+@login_required
+def extend_invite_code(code_id):
+    """Change when a code ends: `{valid_to: 'YYYY-MM-DD'}`. Only that column.
+
+    The day counts through 23:59:59 UTC, exactly as on create, and an expired
+    code works again once its new end is in the future.
+
+    400 INVITE_DATE_INVALID / INVITE_DATE_ORDER (before the start date) ·
+    403 FORBIDDEN · 404 INVITE_CODE_NOT_FOUND
+    """
+    if request.current_user['username'] != 'horizon':
+        return _account_error('FORBIDDEN', http_status=403)
+    from .market_db import set_invite_code_end
+    from datetime import datetime
+    data = request.get_json(silent=True)
+    raw = _text_field(data, 'valid_to') if isinstance(data, dict) else ''
+    try:
+        valid_to = datetime.strptime(raw, '%Y-%m-%d').replace(hour=23, minute=59, second=59)
+    except ValueError:
+        return _account_error('INVITE_DATE_INVALID')
+    result, problem = set_invite_code_end(code_id, valid_to)
+    if problem:
+        return _account_error(problem, http_status=404 if problem == 'INVITE_CODE_NOT_FOUND' else 400)
     return jsonify({'ok': True, 'invite_code': result})
 
 

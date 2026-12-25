@@ -96,7 +96,7 @@ Images are stored in Cloudflare R2; only the public URL is kept in the database.
 | Gomoku (Online) | `/fun/gomoku-online` | horizon, admin, svip | Five in a Row for two plus watchers over Socket.IO: ready-up, clocks, undo, reconnect, results. See `Doc/gomoku.md` |
 | Travel Planner | `/travel` | All (vip+ until 2026-09-20) | Multi-day itinerary planner, shareable 6-char plan id |
 | Bill Split | `/bill-split` | horizon, admin, svip, vip | Bill splitting, shareable 6-char bill id |
-| Admin | `/admin` | admin permission | User management (create, edit, reset password, delete, role) + invite code management (horizon only) |
+| Admin | `/admin` | admin permission | User management (create, edit, reset password, delete, role) + invite code management: create, extend, delete (horizon only) |
 | System Management | `/admin/system` | admin permission | Manage market category list (slug, label, order, active toggle) |
 
 > `Gomoku.jsx` (local 2-player) exists under `pages/fun/` but has **no route and no

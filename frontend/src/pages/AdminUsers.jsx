@@ -7,6 +7,8 @@ import HandLoader from '../components/HandLoader'
 import { api } from '../api'
 import { useI18n, errText } from '../i18n/index.jsx'
 import { validatePassword } from '../utils'
+import { EXTEND_DAYS, addDays, codeStatus, utcToday } from '../lib/inviteDates'
+import InviteExtendModal from '../components/InviteExtendModal'
 import { USERNAME_MIN, USERNAME_MAX, usernameProblem } from '../lib/username'
 
 const ROLES = ['horizon', 'admin', 'svip', 'vip', 'user']
@@ -30,13 +32,8 @@ const ULIST_COLS = [
 const EMPTY_NEW       = { username: '', password: '', role: 'user', email: '', display_name: '' }
 const EMPTY_CODE_FORM = { code: '', valid_from: '', valid_to: '' }
 
-function todayStr() {
-  return new Date().toISOString().slice(0, 10)
-}
-function plusDaysStr(n) {
-  const d = new Date(); d.setDate(d.getDate() + n)
-  return d.toISOString().slice(0, 10)
-}
+// Invite code dates are UTC days, on the server too.
+const newCodeForm = () => ({ ...EMPTY_CODE_FORM, valid_from: utcToday(), valid_to: addDays(utcToday(), EXTEND_DAYS) })
 
 export default function AdminUsers() {
   const { user } = useAuth()
@@ -61,12 +58,13 @@ export default function AdminUsers() {
   // Invite codes state (horizon only)
   const [codes, setCodes]           = useState([])
   const [codesLoading, setCodesLoading] = useState(false)
-  const [codeForm, setCodeForm]     = useState({ ...EMPTY_CODE_FORM, valid_from: todayStr(), valid_to: plusDaysStr(30) })
+  const [codeForm, setCodeForm]     = useState(newCodeForm)
   const [creatingCode, setCreatingCode] = useState(false)
   // Shown INSIDE the invite modal. The page flash sits behind the Bootstrap
   // modal backdrop, so a server rejection (duplicate code, bad dates) used to
   // look like the Create button did nothing.
   const [codeErr, setCodeErr]       = useState(null)
+  const [extendTarget, setExtendTarget] = useState(null)
   // Same reason, for the Create user modal. Kept as { key, params } or
   // { response } so it follows a language switch.
   const [createErr, setCreateErr]   = useState(null)
@@ -108,7 +106,7 @@ export default function AdminUsers() {
     document.getElementById('invite-codes')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   const resetCodeForm = () => {
-    setCodeForm({ ...EMPTY_CODE_FORM, valid_from: todayStr(), valid_to: plusDaysStr(30) })
+    setCodeForm(newCodeForm())
     setCodeErr(null)
   }
 
@@ -134,6 +132,12 @@ export default function AdminUsers() {
       // Keep the modal open so the message is read where the mistake was made.
       setCodeErr(errText(d, t, 'admin.codes.createFailed'))
     }
+  }
+
+  const codeExtended = (updated) => {
+    setExtendTarget(null)
+    setCodes(list => list.map(c => (c.id === updated.id ? updated : c)))
+    flash(t('admin.codes.extended', { code: updated.code, date: updated.valid_to }))
   }
 
   const deleteCode = async (id) => {
@@ -529,29 +533,38 @@ export default function AdminUsers() {
                   </thead>
                   <tbody>
                     {codes.map(c => {
-                      const now   = new Date().toISOString().slice(0, 10)
-                      const live  = c.valid_from <= now && now <= c.valid_to
-                      const past  = now > c.valid_to
+                      const status = codeStatus(c)
                       return (
                         <tr key={c.id}>
                           <td><code className="fw-bold">{c.code}</code></td>
                           <td>{c.valid_from}</td>
                           <td>{c.valid_to}</td>
                           <td>
-                            {live
+                            {status === 'active'
                               ? <span className="badge bg-success">{t('admin.codes.statusActive')}</span>
-                              : past
+                              : status === 'expired'
                               ? <span className="badge bg-secondary">{t('admin.codes.statusExpired')}</span>
                               : <span className="badge bg-warning text-dark">{t('admin.codes.statusUpcoming')}</span>
                             }
                           </td>
-                          <td className="text-end">
-                            <button
-                              className="btn btn-sm btn-outline-danger"
-                              onClick={() => deleteCode(c.id)}
-                            >
-                              <i className="fas fa-trash" />
-                            </button>
+                          <td>
+                            {/* Stacked on a phone, so both stay on screen. */}
+                            <div className="d-flex flex-column flex-sm-row justify-content-end gap-2">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-primary text-nowrap"
+                                aria-label={t('admin.codes.extendLabel', { code: c.code })}
+                                onClick={() => setExtendTarget(c)}
+                              >
+                                {t('admin.codes.extend')}
+                              </button>
+                              <button
+                                className="btn btn-sm btn-outline-danger"
+                                onClick={() => deleteCode(c.id)}
+                              >
+                                <i className="fas fa-trash" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       )
@@ -688,6 +701,10 @@ export default function AdminUsers() {
           </div>
         </div>
       </div>
+      {extendTarget && (
+        <InviteExtendModal invite={extendTarget} onClose={() => setExtendTarget(null)} onSaved={codeExtended} />
+      )}
+
       {/* ── New Invite Code Modal ── */}
       <div className="modal fade" id="codeModal" tabIndex="-1" aria-labelledby="codeModalTitle">
         {/* Scrollable so the footer (Create) stays reachable on a phone when the
