@@ -558,7 +558,7 @@ export default function App() {
             <Route path="/profile"           element={<PrivateRoute><Profile /></PrivateRoute>} />
             <Route path="/admin"             element={<WebOnlyRoute><PrivateRoute><AdminUsers /></PrivateRoute></WebOnlyRoute>} />
             <Route path="/admin/system"      element={<WebOnlyRoute><PrivateRoute><SystemManagement /></PrivateRoute></WebOnlyRoute>} />
-            <Route path="/fun/gomoku-online" element={<PrivateRoute><FeatureRoute feature="onlineGomoku"><OnlineGomoku /></FeatureRoute></PrivateRoute>} />
+            <Route path="/fun/gomoku-online" element={<PrivateRoute><OnlineGomoku /></PrivateRoute>} />
             <Route path="/fun/truth-or-dare" element={<PrivateRoute><TruthOrDare /></PrivateRoute>} />
             <Route path="/fun/undercover" element={<PrivateRoute><Undercover /></PrivateRoute>} />
             <Route path="/fun/cheese-thief" element={<PrivateRoute><CheeseThief /></PrivateRoute>} />

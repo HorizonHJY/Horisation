@@ -66,9 +66,9 @@ test('short names are used where the menu name is long', () => {
   assert.ok(render('/travel').includes('>Travel</span>'))
 })
 
-test('a role without Gomoku gets a two-page bar', () => {
-  const html = render('/fun/undercover', { user: { username: 'u', role: 'user' } })
-  assert.deepEqual(links(html).map(l => l.href), ['/fun/truth-or-dare', '/fun/undercover'])
+test('a role without Bill Split gets a two-page bar', () => {
+  const html = render('/travel', { user: { username: 'u', role: 'user' } })
+  assert.deepEqual(links(html).map(l => l.href), ['/hormemo', '/travel'])
   assert.match(html, /--dock-n:2/)
   assert.match(html, /--dock-i:1/)
 })

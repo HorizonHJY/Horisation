@@ -279,7 +279,7 @@ for (const theme of ['light', 'dark']) for (const width of [390, 1440]) {
 
   // roles
   for (const [name, role, loggedIn, route, want] of [
-    ['role user: two games', 'user', true, '/fun/undercover', '/fun/truth-or-dare,/fun/undercover'],
+    ['role user: three games', 'user', true, '/fun/undercover', '/fun/gomoku-online,/fun/truth-or-dare,/fun/undercover'],
     ['role user: two tools', 'user', true, '/travel', '/hormemo,/travel'],
     ['guest on the board: no bar', null, false, '/feedback', null],
     ['guest on Market: three pages', null, false, '/market', '/market,/tasks,/sublets'],
@@ -289,7 +289,7 @@ for (const theme of ['light', 'dark']) for (const width of [390, 1440]) {
     const page = await open(ctx, route, { init: loggedIn ? undefined : () => localStorage.setItem('archbay.guest', '1') })
     const d = await dockState(page)
     check(name, want === null ? d === null : !!d && d.hrefs.join() === want && new URL(page.url()).pathname === route, d ? d.hrefs.join(' ') : `no bar (${new URL(page.url()).pathname})`)
-    if (role === 'user' && route === '/fun/undercover') await page.screenshot({ path: path.join(OUT, 'game-two-390-light.png') })
+    if (role === 'user' && route === '/fun/undercover') await page.screenshot({ path: path.join(OUT, 'game-user-390-light.png') })
     await ctx.close()
   }
 }

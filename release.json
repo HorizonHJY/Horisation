@@ -1,8 +1,8 @@
 {
-  "version": "1.0.86",
-  "display": "1.0.86",
-  "git_sha": "20bed7b",
-  "released_at": "2026-12-25T17:46:34Z",
-  "summary_zh": "分账新建账本后，创建者默认参与分摊；从好友添加可以一次选几个人，添加按钮也更大、更整齐。",
-  "summary_en": "New bills now include their creator in the split, and you can add several friends at once with larger, tidier buttons."
+  "version": "1.0.88",
+  "display": "1.0.88",
+  "git_sha": "c5dd80c",
+  "released_at": "2026-12-25T18:55:50Z",
+  "summary_zh": "线上五子棋现在所有登录用户都能玩，在菜单「聚会小游戏」里。",
+  "summary_en": "Online Gomoku is now open to every signed-in member, under Party Games in the menu."
 }
