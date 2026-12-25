@@ -2573,6 +2573,8 @@ const zh = {
     "DAILY_LIMIT": "已达到今日上限 {cap}。",
     "BAD_ITEMS": "请选择有效的作物和售卖数量。",
     "NOT_ENOUGH_STOCK": "库存不足，仓库已刷新。",
+    "BAD_PURCHASE_TOKEN": "请刷新页面后再试。",
+    "PURCHASE_TOKEN_REUSED": "请刷新页面后再试。",
     "BAD_ITEM": "请选择有效的农场用品。",
     "ALREADY_UNLOCKED": "这种作物已经解锁了。",
     "MAX_PLOTS": "已解锁全部地块。",
@@ -3926,6 +3928,9 @@ const zh = {
       "locked": "等级 {level} 解锁",
       "plotLimit": "已达种植上限"
     },
+    "buying": "购买中…",
+    "purchaseReplayed": "这次购买刚才已经成功，没有再扣金币。",
+    "purchaseUnknown": "没有收到结果。可以再点一次：如果刚才已经买到，不会重复扣金币。",
     "xpGuide": {
       "open": "怎么得经验",
       "title": "怎么得经验",

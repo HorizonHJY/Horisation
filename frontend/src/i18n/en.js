@@ -2606,6 +2606,8 @@ const en = {
     "DAILY_LIMIT": "You have reached today’s limit of {cap}.",
     "BAD_ITEMS": "Choose valid crops and quantities to sell.",
     "NOT_ENOUGH_STOCK": "Not enough stock. Your warehouse has been refreshed.",
+    "BAD_PURCHASE_TOKEN": "Refresh the page and try again.",
+    "PURCHASE_TOKEN_REUSED": "Refresh the page and try again.",
     "BAD_ITEM": "Choose a valid farm item.",
     "ALREADY_UNLOCKED": "This crop is already unlocked.",
     "MAX_PLOTS": "All plots are already unlocked.",
@@ -3983,6 +3985,9 @@ const en = {
       "locked": "Locked until level {level}",
       "plotLimit": "planting limit reached"
     },
+    "buying": "Buying…",
+    "purchaseReplayed": "This purchase had already gone through. No coins were taken again.",
+    "purchaseUnknown": "No answer from the server. Press again: if it already went through, you won't be charged twice.",
     "xpGuide": {
       "open": "How to earn XP",
       "title": "How to earn XP",

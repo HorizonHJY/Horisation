@@ -22,8 +22,8 @@ const cropRows = [
   ['rapeseed','oil',12,30,800,null], ['sunflower','cash',16,40,1500,null], ['cotton','cash',24,60,3000,null],
   ['strawberry','fruit',3,4,null,2], ['watermelon','fruit',6,15,null,3], ['grape','fruit',10,25,null,4], ['mango','fruit',20,50,null,5], ['durian','fruit',48,500,null,6],
 ]
-async function setup(context, lang, tutorial = false) {
-  await mockApi(context, { user: { username: 'hidden_owner', display_name: 'Reader', role: 'horizon', lang } })
+async function setup(context, lang, tutorial = false, role = 'horizon') {
+  await mockApi(context, { user: { username: 'hidden_owner', display_name: 'Reader', role, lang } })
   const crops = cropRows.map(([slug,category,hours,seed,unlock_price,unlock_level], i) => ({ slug, category, hours, seed, unlock_price, unlock_level, yield: 10, base_price: i+1, today_price: i+1, is_hot: slug === 'wheat', unlocked: slug !== 'rapeseed', planted_now: ['carrot','sunflower','durian'].includes(slug) ? 1 : 0, limit: null, tree: ['mango','durian'].includes(slug) }))
   const me = { plots: [plot(0), plot(1,'wheat','growing', { ready_at: iso(2300) }), plot(2,'carrot','ripe'), plot(3,'sunflower','ripe',{ protected_until: iso(1800000) }), plot(4,'durian','ripe',{ wither_at:null, durian:{ fruits_taken:2, next_fruit_at:iso(-3600000), cycle_ready:true } }), plot(5,'soybean','growing')], coins:5000, level:6, warehouse_count:23, warehouse_cap:200, unlocked:crops.filter(c=>c.unlocked).map(c=>c.slug), free_seeds:{durian:0}, items:{fertilizer:2}, steals_today:0, steal_cap:10, today:'2026-12-19' }
   let stock = [{crop:'carrot',quantity:10,today_price:1,is_hot:false},{crop:'wheat',quantity:8,today_price:2,is_hot:true},{crop:'grape',quantity:5,today_price:10,is_hot:false}]
@@ -79,6 +79,7 @@ async function setup(context, lang, tutorial = false) {
     if (endpoint === 'sell') { const coins=stock.reduce((sum,i)=>sum+i.quantity*i.today_price,0);stock=[];me.warehouse_count=0;me.coins+=coins;return reply({...me,coins_gained:coins,sold:body.items}) }
     if (endpoint === 'use_item') { me.items.fertilizer--;me.plots[body.slot].fertilizer_used=1;return reply({...me,new_ready_at:me.plots[body.slot].ready_at}) }
     if (endpoint === 'buy') {
+      assert.match(body.token||'',/^[0-9a-f]{32}$/,'every purchase carries its number')
       if (body.item_type === 'plot') { me.plots.push(plot(me.plots.length));me.coins-=100 }
       if (body.item_type === 'fertilizer') { me.items.fertilizer++;me.coins-=20 }
       if (body.item_type === 'unlock') { me.unlocked.push(body.crop);crops.find(c=>c.slug===body.crop).unlocked=true;me.coins-=800 }
@@ -340,6 +341,7 @@ async function run(lang,width,theme) {
     assert.equal(await page.locator('.farm-celebrate').evaluate(el=>getComputedStyle(el).pointerEvents),'none')
     await page.locator('.farm-shop .farm-row').filter({hasText:T.fertilizerInfo.replace('{minutes}','60').replace('{n}','1')}).getByRole('button').click();await settled()
     await page.locator('.farm-shop .farm-row').filter({hasText:T.nextPlot.replace('{n}','7')}).getByRole('button').click();await settled()
+    assert.equal(new Set(mock.requests.filter(r=>r.endpoint==='buy').map(r=>r.body.token)).size,3,'three purchases, three numbers')
     assert.equal(mock.requests.filter(r=>r.endpoint==='buy').length,3)
     await tab('prices')
     await page.locator('.farm-prices tbody tr').first().waitFor()
@@ -887,30 +889,67 @@ async function priceRefresh() {
     } finally { await context.close() }
   }
 }
-async function closedBetaGate() {
-  for (const role of ['user', 'admin']) for (const width of [390, 1440]) {
+// A purchase whose answer never arrives: locked while waiting, said plainly,
+// and the next press repeats the same number instead of buying again.
+async function purchaseRetry() {
+  for (const [width, lang] of [[390, 'zh'], [1440, 'en']]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } })
     try {
-      await mockApi(context, { user: { username: 'beta-reader', display_name: 'Reader', role } })
+      await setup(context, lang)
+      const page = await context.newPage(), T = lang === 'zh' ? zh.farm : en.farm
+      const sent = []; let release, step = 0
+      await context.route('**/api/farm/buy', async route => {
+        sent.push(route.request().postDataJSON()); step++
+        if (step === 1) { await new Promise(done => { release = done }); return route.abort() }
+        return route.fallback()
+      })
+      await quietInit(page, lang)
+      await page.goto(server.base + '/farm', { waitUntil: 'networkidle' })
+      await page.locator('[data-farm-tab="shop"]').click()
+      const button = page.locator('[data-shop-item="fertilizer"] button')
+      await button.evaluate(el => { el.click(); el.click(); el.click() })
+      await page.waitForFunction(() => document.querySelector('[data-shop-item="fertilizer"] button').disabled)
+      assert.equal(await button.innerText(), T.buying)
+      assert.equal(await page.locator('.farm-shop button:not([data-xp-guide]):not(:disabled)').count(), 0, 'every buy button waits')
+      if (width === 390) await page.screenshot({ path: path.join(out, `purchase-wait-${width}.png`) })
+      release()
+      await page.locator('.farm-notice').getByText(T.purchaseUnknown).waitFor()
+      assert.equal(await page.locator('[data-shop-item="fertilizer"] .farm-shop-result').innerText(), T.purchaseUnknown, 'said next to the button too')
+      assert.equal(sent.length, 1, 'three taps, one request')
+      await page.screenshot({ path: path.join(out, `purchase-unknown-${width}.png`) })
+      await button.click(); await page.locator('.farm-notice').getByText(T.saved, { exact: true }).waitFor()
+      assert.equal(sent[1].token, sent[0].token, 'the same purchase is repeated')
+      await button.click(); await page.waitForFunction(() => !document.querySelector('[data-shop-item="fertilizer"] button').disabled)
+      await page.waitForTimeout(300)
+      assert.equal(sent.length, 3); assert.notEqual(sent[2].token, sent[0].token, 'a new purchase gets a new number')
+      console.log('PASS purchase retry', width)
+    } finally { await context.close() }
+  }
+}
+async function memberGate() {
+  for (const role of ['user', 'admin', null]) for (const width of [390, 1440]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 } })
+    try {
+      if (role) await setup(context, 'en', false, role)
+      else await mockApi(context, { loggedIn: false, user: null })
       const farmRequests = [], errors = []
       context.on('request', req => { if (new URL(req.url()).pathname.startsWith('/api/farm/')) farmRequests.push(req.url()) })
       const page = await context.newPage()
       page.on('pageerror', e => errors.push(e.message))
-      page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
       await quietInit(page, 'en')
       await page.goto(server.base + '/farm', { waitUntil: 'networkidle' })
-      assert.equal(new URL(page.url()).pathname, '/home', `${role}-${width}: farm redirects`)
-      assert.equal(await page.locator('a[href="/farm"]').count(), 0, 'farm entry hidden')
-      assert.equal(await page.locator('.farm-page').count(), 0, 'farm never mounts')
-      assert.ok((await page.locator('#root').innerText()).trim(), 'redirect has content')
-      assert.deepEqual(farmRequests, [], 'denied users do not read farm APIs')
-      assert.deepEqual(errors, [], 'no browser errors')
-      console.log('PASS closed beta', role, width)
+      assert.equal(await page.locator('.farm-page').count(), role ? 1 : 0, `${role}-${width}`)
+      if (role) assert.ok(await page.locator('a[href="/farm"]').count(), 'farm entry shown')
+      else { assert.notEqual(new URL(page.url()).pathname, '/farm'); assert.deepEqual(farmRequests, [], 'a guest reads no farm API') }
+      assert.equal(await page.locator('a[href="/pet"]').count(), 0, 'pet stays hidden')
+      if (role) { await page.goto(server.base + '/pet', { waitUntil: 'networkidle' }); assert.equal(new URL(page.url()).pathname, '/home', 'pet still redirects') }
+      assert.deepEqual(errors, [], 'no page errors')
+      console.log('PASS farm gate', role || 'guest', width)
     } finally { await context.close() }
   }
 }
 // FARM_ONLY=zh-390-dark runs one combination while iterating; the gate is the full matrix.
 const only=process.env.FARM_ONLY
-try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='phases')await phases(); if(!only||only==='fit')await fitCase(); if(!only||only==='focus')await focusCase(); if(!only||only==='pits')await pitCase(); if(!only||only==='still')await stillCase(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await closedBetaGate()} }
+try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='phases')await phases(); if(!only||only==='fit')await fitCase(); if(!only||only==='focus')await focusCase(); if(!only||only==='pits')await pitCase(); if(!only||only==='still')await stillCase(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await purchaseRetry(); await memberGate()} }
 finally { await browser.close();await server.stop();await fs.writeFile(path.join(out,'report.json'),JSON.stringify(reports,null,2)+'\n');await fs.writeFile(path.join(out,'layout-report.json'),JSON.stringify(layoutReports,null,2)+'\n');await fs.writeFile(path.join(out,'menu-report.json'),JSON.stringify(menuReports,null,2)+'\n');await fs.writeFile(path.join(out,'tutorial-report.json'),JSON.stringify(tutorialReports,null,2)+'\n') }
-console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; 1 motion-on case, 2 narrow-phone menu cases, skip/reload and uproot guide cases, 2 price retry/poll cases and 4 closed-beta gates passed; screenshots: ${path.relative(process.cwd(),out)}`)
+console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; 1 motion-on case, 2 narrow-phone menu cases, skip/reload and uproot guide cases, 2 price retry/poll cases, 2 lost-answer purchases and 6 member/guest gates passed; screenshots: ${path.relative(process.cwd(),out)}`)

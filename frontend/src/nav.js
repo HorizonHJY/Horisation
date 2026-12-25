@@ -77,10 +77,10 @@ export const NAV_SECTIONS = [
       { to: '/tarot',             icon: Moon,     label: 'nav.tarot',         guest: true },
       { to: '/bazi',              icon: Sparkles, label: 'nav.bazi',          guest: true },
       { to: '/mbti',              icon: Brain,    label: 'nav.mbti',          guest: true },
-      /* Pet and Farm are horizon-only closed betas; mirror PET_CLOSED_BETA
-         and FARM_CLOSED_BETA here and in App.jsx when opening either. */
+      /* Pet is a horizon-only closed beta; mirror PET_CLOSED_BETA here and
+         in App.jsx when opening it. Farm is open to every member. */
       { to: '/pet',               icon: Cat,      label: 'nav.pet',           roleOnly: 'horizon' },
-      { to: '/farm',              icon: Sprout,   label: 'nav.farm',          roleOnly: 'horizon' },
+      { to: '/farm',              icon: Sprout,   label: 'nav.farm' },
     ],
   },
   {

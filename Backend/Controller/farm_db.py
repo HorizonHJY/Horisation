@@ -8,10 +8,11 @@ Days use Chicago; timestamps are naive UTC, like pet_db and xp_db.
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 import hashlib
+import json
 import math
 import random
 
-from sqlalchemy import Column, DateTime, Index, Integer, String, create_engine, delete, event, func, or_, select, text, update
+from sqlalchemy import Column, DateTime, Index, Integer, String, Text, create_engine, delete, event, func, or_, select, text, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -123,6 +124,19 @@ class FarmLog(Base):
     amount = Column(Integer, nullable=False, default=0, server_default='0')
     created_at = Column(DateTime, nullable=False, default=_utcnow)
     __table_args__ = (Index('ix_farm_log_owner', 'owner', 'created_at'), {'sqlite_autoincrement': True})
+
+
+class FarmPurchase(Base):
+    """One row per completed purchase, keyed by the number the page gave it.
+    Written in the purchase's own transaction, so it exists exactly when the
+    coins were taken; a repeat of that number is answered from here."""
+    __tablename__ = 'farm_purchases'
+    owner = Column(String(100), primary_key=True)
+    token = Column(String(64), primary_key=True)
+    item = Column(String(64), nullable=False)    # 'plot' / 'unlock:<crop>' / 'fertilizer:<n>'
+    bought = Column(Text, nullable=False)        # JSON, as first returned
+    cost = Column(Integer, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=_utcnow)
 
 
 class FarmDailyPrice(Base):
@@ -534,10 +548,30 @@ def _field_count(s, owner):
         FarmPlot.owner == owner, FarmPlot.slot < cfg.MAX_PLOTS))
 
 
-def buy_plot(owner):
+def _purchase(owner, token, item, run):
+    """Check the number, take the coins, deliver and record: one transaction.
+
+    BEGIN IMMEDIATE serializes two copies of one request, so the second always
+    finds the first's row. A refused purchase rolls back whole and leaves no
+    row: its number can be tried again."""
     day, level = today_key(), _level(owner)
     with _write_session() as s:
         _prepare(s, owner, level, day)
+        done = s.get(FarmPurchase, (owner, token)) if token is not None else None
+        if done is not None:
+            if done.item != item:
+                raise FarmError('PURCHASE_TOKEN_REUSED', 'This purchase number was used for another item.', 409)
+            bought, cost = json.loads(done.bought), done.cost
+        else:
+            bought, cost = run(s)
+            if token is not None:
+                s.execute(insert(FarmPurchase).values(owner=owner, token=token, item=item,
+                          bought=json.dumps(bought), cost=cost, created_at=_utcnow()))
+        return {**_me_snapshot(s, owner, level, day), 'bought': bought, 'cost': cost, 'replayed': done is not None}
+
+
+def buy_plot(owner, token=None):
+    def run(s):
         slot = _field_count(s, owner)
         if slot >= cfg.MAX_PLOTS:
             raise FarmError('MAX_PLOTS', 'All plots are already unlocked.')
@@ -546,18 +580,18 @@ def buy_plot(owner):
         result = s.execute(insert(FarmPlot).values(owner=owner, slot=slot, updated_at=_utcnow()).prefix_with('OR IGNORE'))
         if result.rowcount != 1:
             raise FarmError('MAX_PLOTS', 'Plot is already unlocked.')
-        return {**_me_snapshot(s, owner, level, day), 'bought': {'item_type': 'plot', 'slot': slot}, 'cost': cost}
+        return {'item_type': 'plot', 'slot': slot}, cost
+    return _purchase(owner, token, 'plot', run)
 
 
-def unlock_crop(owner, slug):
+def unlock_crop(owner, slug, token=None):
     c = cfg.crop(slug)
     if c is None:
         raise FarmError('BAD_ITEM', 'Unknown crop.')
     if c['unlock_level'] is not None:
         raise FarmError('LEVEL_ONLY_CROP', 'This crop unlocks by platform level.', 403)
-    day, level = today_key(), _level(owner)
-    with _write_session() as s:
-        _prepare(s, owner, level, day)
+
+    def run(s):
         if slug == 'carrot' or s.get(FarmCropUnlock, (owner, slug)) is not None:
             raise FarmError('ALREADY_UNLOCKED', 'This crop is already unlocked.')
         _debit(s, owner, c['unlock'], 'unlock_crop', slug)
@@ -565,15 +599,15 @@ def unlock_crop(owner, slug):
             free_seeds=0, unlocked_at=_utcnow()).prefix_with('OR IGNORE'))
         if result.rowcount != 1:
             raise FarmError('ALREADY_UNLOCKED', 'This crop is already unlocked.')
-        return {**_me_snapshot(s, owner, level, day), 'bought': {'item_type': 'unlock', 'crop': slug}, 'cost': c['unlock']}
+        return {'item_type': 'unlock', 'crop': slug}, c['unlock']
+    return _purchase(owner, token, f'unlock:{slug}', run)
 
 
-def buy_fertilizer(owner, quantity=1):
+def buy_fertilizer(owner, quantity=1, token=None):
     if type(quantity) is not int or not 1 <= quantity <= _SQLITE_INT_MAX // cfg.FERTILIZER['price']:
         raise FarmError('BAD_ITEM', 'Quantity must be a positive integer.')
-    day, level = today_key(), _level(owner)
-    with _write_session() as s:
-        _prepare(s, owner, level, day)
+
+    def run(s):
         cost = cfg.FERTILIZER['price'] * quantity
         _debit(s, owner, cost, 'buy_fertilizer', 'fertilizer')
         s.execute(insert(FarmItem).values(owner=owner, item_type='fertilizer', quantity=0).prefix_with('OR IGNORE'))
@@ -582,7 +616,8 @@ def buy_fertilizer(owner, quantity=1):
                 quantity=FarmItem.quantity + quantity))
         if result.rowcount != 1:
             raise FarmError('BAD_ITEM', 'Item quantity would overflow.')
-        return {**_me_snapshot(s, owner, level, day), 'bought': {'item_type': 'fertilizer', 'quantity': quantity}, 'cost': cost}
+        return {'item_type': 'fertilizer', 'quantity': quantity}, cost
+    return _purchase(owner, token, f'fertilizer:{quantity}', run)
 
 
 def _validate_slot(slot):

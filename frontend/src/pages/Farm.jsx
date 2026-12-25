@@ -21,6 +21,7 @@ import FarmLog from '../components/farm/FarmLog'
 import PriceBoard from '../components/farm/PriceBoard'
 import { fieldPlots, fmtDuration, MAX_PLOTS, secondsLeft, stolenBubbles, tutorialStep } from '../lib/farm'
 import { ripePlots } from '../lib/farmHarvest'
+import { purchaseDone, purchaseToken } from '../lib/farmPurchase'
 import { createFarmSound } from '../lib/farmSound'
 import './Farm.css'
 
@@ -158,7 +159,10 @@ export default function Farm() {
     if (Number.isInteger(body?.slot)) setPendingSlot(body.slot)
     versions.current.me = (versions.current.me || 0) + 1
     try {
-      const result = await api.post(`/api/farm/${action}`, body)
+      const buying = action === 'buy'
+      const result = await api.post(`/api/farm/${action}`, buying ? { ...body, token: purchaseToken(body) } : body)
+      // Before the unmount check: the purchase is done even if the page is gone.
+      if (buying && result.bought) purchaseDone(body)
       if (!alive.current) return false
       let actionNotice
       if (result.ok) {
@@ -181,13 +185,14 @@ export default function Farm() {
         if (isBatch) Object.assign(fx, { action: 'harvest', from: result.harvested || result.stolen })
         else if (result.farm_xp_awarded) fx.xp = t('farm.xp', { n: result.xp_delta })
         if (fx.text || fx.xp || fx.from) setEffect(fx)
-        actionNotice = action === 'harvest' ? t('farm.gained', { n: result.gained, crop: t(`farm.crop.${result.crop}`) }) + (result.farm_xp_awarded ? ` · ${t('farm.xp', { n: result.xp_delta })}` : '') : action === 'sell' ? t('farm.sold', { n: result.coins_gained }) : isBatch ? '' : t('farm.saved')
+        actionNotice = action === 'harvest' ? t('farm.gained', { n: result.gained, crop: t(`farm.crop.${result.crop}`) }) + (result.farm_xp_awarded ? ` · ${t('farm.xp', { n: result.xp_delta })}` : '') : action === 'sell' ? t('farm.sold', { n: result.coins_gained }) : isBatch ? '' : t(result.replayed ? 'farm.purchaseReplayed' : 'farm.saved')
         if (action === 'sell' && tutorial === 'active' && step === 'sell' && body.items.some(item => item.crop === 'carrot' && item.quantity > 0)) {
           saveTutorial('done'); setTutorial('done')
           actionNotice += ` · ${t('farm.tutorial.complete')}`
         }
       } else {
-        actionNotice = isBatch ? '' : errText(result, t)
+        // No code: the answer was lost, so the purchase may or may not have happened.
+        actionNotice = isBatch ? '' : buying && !result.code ? t('farm.purchaseUnknown') : errText(result, t)
         // The plot is exactly as it was; the menu says why.
         if (menuRef.current != null && menuRef.current === body?.slot) setMenuError({ text: actionNotice, code: result.code, params: result.params })
       }
@@ -292,7 +297,7 @@ export default function Farm() {
         </div>
         {failures.shop && unavailable('shop')}
       </section>}
-      {tab === 'shop' && (data.shop ? <ShopPanel shop={data.shop} me={me} busy={busy} onBuy={body => act('buy', body)} /> : unavailable('shop'))}
+      {tab === 'shop' && (data.shop ? <ShopPanel shop={data.shop} me={me} busy={busy} notice={notice} onBuy={body => act('buy', body)} /> : unavailable('shop'))}
       {tab === 'warehouse' && (data.warehouse ? <WarehousePanel warehouse={data.warehouse} busy={busy} notice={notice} onPrepare={() => setNotice('')} onSell={items => act('sell', { items })} /> : unavailable('warehouse'))}
       {tab === 'prices' && (data.prices ? <PriceBoard board={data.prices} /> : unavailable('prices'))}
       {tab === 'log' && (data.log ? <FarmLog events={data.log.events || []} now={now} /> : unavailable('log'))}

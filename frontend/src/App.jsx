@@ -572,7 +572,7 @@ export default function App() {
             <Route path="/bill-split"        element={<PrivateRoute><FeatureRoute feature="billSplit"><BillSplit /></FeatureRoute></PrivateRoute>} />
             <Route path="/tarot/history"     element={<PrivateRoute><TarotHistory /></PrivateRoute>} />
             <Route path="/pet"               element={<PrivateRoute><RoleRoute role="horizon"><Pet /></RoleRoute></PrivateRoute>} />
-            <Route path="/farm"              element={<PrivateRoute><RoleRoute role="horizon"><Farm /></RoleRoute></PrivateRoute>} />
+            <Route path="/farm"              element={<PrivateRoute><Farm /></PrivateRoute>} />
           </Route>
 
           <Route path="*" element={<Navigate to="/home" replace />} />

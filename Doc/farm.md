@@ -1,30 +1,26 @@
 # Farm / 农场
 
 PR1–PR3 backend shipped in 1.0.68; PR4 shipped the `/farm` page and For Fun
-navigation entry after Pet in 1.0.69. PR5 game feel and horizon-only closed beta
-are local and unreleased. The 2026-12-23 plot menu and growth stages are local
+navigation entry after Pet in 1.0.69. Open to every signed-in member since the
+2026-12-25 change (it was a horizon-only closed beta before). The 2026-12-23 plot menu and growth stages are local
 and unreleased too; see [Plot menu and growth stages](#plot-menu-and-growth-stages-2026-12-23-local--unreleased).
 
-## Closed beta (PR5, local / unreleased)
+## Who can play (open to all members, confirmed 2026-12-25)
 
-Farm is **horizon-only**, matching Pet. `farm_controller.FARM_CLOSED_BETA = True`
-rejects every `/api/farm/*` route with 403 after login unless the role is exactly
-`horizon` (including admin being denied). Set this single flag to `False` to open
-the API later; remove the matching `roleOnly` navigation and `/farm` `RoleRoute`
-gates when opening the UI. Login remains required with either flag value.
-The existing `errText` path handles server error text and has a localized generic
-fallback, matching Pet; no new translation key is needed. The closed-testing response remains English,
-like Pet, if called directly or by a stale session.
+Every signed-in role can use `/farm` and `/api/farm/*`. Guests cannot: the API
+answers 401 and the page sits behind `PrivateRoute`, so a visitor is sent to
+sign in. Pet stays horizon-only.
 
-Known rollout limit (P2): the existing ripe worker is not role-filtered. A
-non-horizon member who planted before the beta can still receive ripe reminders
-whose `/farm` link redirects home; inaccessible crops can wither on schedule.
-This branch does not alter existing crops or notifications; the release owner
-should account for this limit before rollout.
+`farm_controller.FARM_CLOSED_BETA = False`. Setting it to `True` closes the API
+to everyone but `horizon` again (403); the page and menu gates (`RoleRoute` in
+`App.jsx`, `roleOnly` in `nav.js`) would have to be put back with it.
+
+While Pet is closed, `GET /shop` leaves the `pet_*` rows out of `xp_sources` for
+everyone but `horizon`, so the XP guide does not name a page they cannot open.
 
 Approved design: [implementation plan](plans/farm-implementation-plan.md), with
 [Horizon's final parameters](plans/farm-final-decisions.md). The literal schema
-lists **nine tables and five named indexes**; the plan's “eight tables” and
+lists **nine tables and five named indexes** (a tenth, `farm_purchases`, came on 2026-12-25); the plan's “eight tables” and
 “four indexes” prose counts are typos. No `farm_daily_xp` table is created.
 
 ## Daily price board (2026-12-20 follow-up, local / review pending)
@@ -43,7 +39,7 @@ The semantic table keeps column/row headers at both 390px (compact rows) and
 It uses existing theme tokens and the same read/retry and visible 30-second
 polling paths as the other tabs.
 
-`GET /api/farm/prices` requires login and the unchanged horizon-only beta gate.
+`GET /api/farm/prices` requires login.
 It calls `get_price_board()` without opening a database transaction: `day` comes
 from the Chicago `today_key()`, and yesterday is computed by date arithmetic,
 including month/year/leap-day boundaries. Both days use pure `daily_prices(day)`;
@@ -122,7 +118,7 @@ carry `farm_xp_awarded` and `xp_delta` (5 or 0). No second XP guard table exists
 
 ## Tables and transaction boundary
 
-All nine tables are additive in the shared `_data/market.db`, with their own
+All ten tables are additive in the shared `_data/market.db`, with their own
 SQLAlchemy engine and WAL mode. `init_farm_db()` runs `create_all()` followed
 by the guarded `_migrate_columns()` seam (still empty in PR2), after `init_pet_db()`.
 
@@ -137,6 +133,7 @@ by the guarded `_migrate_columns()` seam (still empty in PR2), after `init_pet_d
 | `farm_steals` | Autoincrement `id`; thief/owner/slot/crop_seq, crop, amount, Chicago day |
 | `farm_log` | Autoincrement `id`; owner/actor/kind, slot/crop/amount, created_at |
 | `farm_daily_prices` | `(day, crop)`; persisted integer price and hot flag |
+| `farm_purchases` | `(owner, token)`; one completed purchase: item, result JSON, cost, created_at |
 
 Named indexes: `ix_farm_plots_ready(ready_at)`,
 `ix_farm_ledger_owner(owner, created_at)`,
@@ -204,14 +201,28 @@ signed 64-bit integer range. Invalid JSON/non-object bodies return `BAD_ITEM`.
 
 ### Retry / idempotency decision
 
-**MVP `/buy` has no idempotency token and explicitly accepts retry risk.** A
-retry of a successful-but-lost response can buy another plot (at its new price)
-or another batch of fertilizer. Crop unlock retries instead return
-`ALREADY_UNLOCKED` without charging twice. Transactions prevent overlapping
-requests from double-spending, but do not deduplicate separate purchase intent.
-Clients must not automatically retry POST `/buy`; reconcile `/me` after an
-ambiguous network failure. If retry-safe purchases become required, add a
-unique `(owner, request_token)` purchase record before enabling automatic retry.
+**Every `/buy` carries a purchase number (since 2026-12-25).** `token` is
+required, 16–64 letters, digits or hyphens; anything else is 400
+`BAD_PURCHASE_TOKEN`. `farm_db._purchase` does all of this in one
+`BEGIN IMMEDIATE` transaction: look the number up in `farm_purchases`, debit,
+deliver, write the row. So:
+
+- The same number again, in sequence or at the same moment on another worker,
+  returns the first `bought` / `cost` with the *current* Me snapshot and
+  `replayed: true`. Nothing is charged.
+- A refused purchase (not enough coins, already unlocked, …) rolls back whole
+  and leaves no row, so its number can be used again.
+- The same number for a different item is 409 `PURCHASE_TOKEN_REUSED`. Numbers
+  belong to one player; two players may use the same one.
+
+Rows are never purged: deleting one would let its number charge again. They are
+small and grow with purchases, like the coin ledger.
+
+On the page, `lib/farmPurchase.js` makes the number and keeps it until the server
+says the purchase went through, so pressing Buy again after a lost answer repeats
+the same purchase. It is kept for the life of the tab; a page reload starts
+fresh, from a balance just read from the server. All Buy buttons are locked while
+an answer is awaited. The client still never retries by itself.
 
 ## Verification and release boundary
 
@@ -348,7 +359,7 @@ roll back. Each sold row reports its persisted Chicago-day unit price and total;
 `coins_gained` is their sum. Zero-quantity rows for the seller are deleted, and
 `/warehouse` stays positive-stock only. Other owners' inventory is untouched.
 No XP is awarded for selling. The response includes the updated Me snapshot.
-Like purchases, sales have no retry token: after an ambiguous response reconcile
+Unlike purchases, sales have no retry token (stock that is gone cannot be sold twice): after an ambiguous response reconcile
 `/warehouse` and `/me` before another POST, which is a new sale intent.
 
 ## Ripe notification worker (PR3)
@@ -509,8 +520,8 @@ Plan and full contract: [plan](plans/2026-12-24-farm-harvest-all-prices.md).
   player has and how much is missing. A blocked button is `aria-disabled` with
   `aria-describedby` on that text, so it stays focusable; it sends nothing.
   `XpGuide.jsx` is the shared `Modal`. A new XP rule needs a `farm.xpGuide.kind.*`
-  text in both languages (unit-tested). The list includes the two Pet rules, which
-  share the closed beta: revisit it if Farm opens before Pet.
+  text in both languages (unit-tested). The two Pet rules are
+  shown only to people who can open Pet (`horizon` while it is closed).
 - **Price history.** `GET /prices/history` reads stored rows and computes the days
   nobody opened the farm with the same pure `daily_prices(day)`, without writing.
   The series starts on the earliest stored day (any crop), so it can be shorter than
@@ -531,7 +542,7 @@ Plan: [plans/2026-12-23-farm-radial-menu.md](plans/2026-12-23-farm-radial-menu.m
 ### Uproot (the only backend change)
 
 `POST /api/farm/uproot {slot, crop_seq}`, same decorators as `/plant`
-(login, horizon-only closed beta, shared write limiter). `farm_db.uproot`
+(login, shared write limiter). `farm_db.uproot`
 settles the plot first inside `_write_session`, then clears it with a
 conditional UPDATE on `crop_seq`, crop and "still growing", and checks the
 row count, so two taps clear once. It refunds nothing, grants no yield or XP,

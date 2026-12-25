@@ -6,19 +6,22 @@ It is anti-spam only: transactions, not the limiter, prevent double spending.
 
 from collections import deque
 from functools import wraps
+import re
 from threading import Lock
 from time import monotonic
 
 from flask import Blueprint, current_app, jsonify, request
 
 from Backend.Controller.auth_controller import login_required
-from Backend.Controller import farm_config as cfg, farm_db, xp_db
+from Backend.Controller import farm_config as cfg, farm_db, pet_controller, xp_db
 from Backend.Controller.friends_socket import _push_if_offline
 from Backend.Controller.socketio_instance import socketio
 
 farm_bp = Blueprint('farm', __name__, url_prefix='/api/farm')
-# Closed beta, like Pet. Flip to False to open the API to every member.
-FARM_CLOSED_BETA = True
+# Open to every signed-in member since 2026-12-25. True closes the API again
+# to everyone but horizon (the page and menu gates would have to follow).
+FARM_CLOSED_BETA = False
+_PURCHASE_TOKEN = re.compile(r'[A-Za-z0-9-]{16,64}')
 _write_times = {}
 _rate_lock = Lock()
 _last_prune = 0
@@ -73,7 +76,11 @@ def me():
 @login_required
 @_horizon_only
 def shop():
-    return jsonify(ok=True, **farm_db.get_shop(request.current_user['username']))
+    result = farm_db.get_shop(request.current_user['username'])
+    # While Pet is closed, the XP guide must not tell other members about it.
+    if pet_controller.PET_CLOSED_BETA and request.current_user.get('role') != 'horizon':
+        result['xp_sources'] = [r for r in result['xp_sources'] if not r['kind'].startswith('pet_')]
+    return jsonify(ok=True, **result)
 
 
 @farm_bp.route('/prices', methods=['GET'])
@@ -112,14 +119,18 @@ def buy():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return _err('BAD_ITEM', 'Expected an item object.')
+    # The page numbers every purchase; a repeat of a number never charges twice.
+    token = data.get('token')
+    if not isinstance(token, str) or not _PURCHASE_TOKEN.fullmatch(token):
+        return _err('BAD_PURCHASE_TOKEN', 'Refresh the page and try again.')
     try:
         item_type = data.get('item_type')
         if item_type == 'plot':
-            result = farm_db.buy_plot(owner)
+            result = farm_db.buy_plot(owner, token)
         elif item_type == 'unlock':
-            result = farm_db.unlock_crop(owner, data.get('crop'))
+            result = farm_db.unlock_crop(owner, data.get('crop'), token)
         elif item_type == 'fertilizer':
-            result = farm_db.buy_fertilizer(owner, data.get('quantity', 1))
+            result = farm_db.buy_fertilizer(owner, data.get('quantity', 1), token)
         else:
             return _err('BAD_ITEM', 'Unknown item type.')
     except farm_db.FarmError as exc:
