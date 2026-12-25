@@ -165,7 +165,7 @@ async function run(lang, width, theme) {
   await page.reload(); await page.locator('.farm-land').first().waitFor()
   assert.equal(await button.count(), 0, `${tag}: no ripe plot, no button`)
   await tab('friends'); await page.getByRole('button', { name: dict.visit, exact: true }).click()
-  await page.locator('.farm-plot-action').first().waitFor()
+  await page.locator('[data-steal-all]').waitFor()
   assert.equal(await button.count(), 0, `${tag}: never on a friend's farm`)
 
   // ── Shop ──

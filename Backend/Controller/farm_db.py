@@ -417,8 +417,7 @@ def _me_snapshot(s, owner, level, day):
         'free_seeds': {'durian': next((r.free_seeds for r in unlocks if r.crop == 'durian'), 0)},
         'items': {'fertilizer': s.scalar(select(FarmItem.quantity).where(
             FarmItem.owner == owner, FarmItem.item_type == 'fertilizer')) or 0},
-        'steals_today': s.scalar(select(func.count()).select_from(FarmSteal).where(
-            FarmSteal.thief == owner, FarmSteal.day == day)),
+        'steals_today': _steals_today(s, owner, day),
         'steal_cap': cfg.STEAL_DAILY_CAP, 'today': day,
         'tree_pits': [{'slot': slot, 'level': pit['level'], 'crops': list(pit['crops']), 'unlocked': level >= pit['level']}
                       for slot, pit in cfg.TREE_PITS.items()],
@@ -808,48 +807,97 @@ def _identities(usernames):
                                           market_db.User.avatar_url).where(market_db.User.username.in_(usernames)))}
 
 
-def steal(thief, owner, slot):
-    _validate_slot(slot)
+def _steals_today(s, thief, day):
+    return s.scalar(select(func.count()).select_from(FarmSteal).where(
+        FarmSteal.thief == thief, FarmSteal.day == day))
+
+
+def _take_one(s, thief, owner, slot, now, day):
+    """One theft from one plot, with every rule. The caller holds the write lock,
+    has checked visibility, and undoes this plot's writes when it raises."""
+    row = s.get(FarmPlot, (owner, slot))
+    if row is None or not _settle(s, row, now).crop or plot_state(row, now) != 'ripe':
+        raise FarmError('NOT_RIPE', 'There is no ripe crop on this plot.')
+    ready = _ready(row)
+    until = ready + timedelta(minutes=cfg.PROTECT_MINUTES)
+    if now < until:
+        raise FarmError('PROTECTED', 'The crop is protected.', 403, until=_iso(until))
+    result = s.execute(insert(FarmSteal).values(
+        thief=thief, owner=owner, slot=slot, crop_seq=row.crop_seq, crop=row.crop,
+        amount=cfg.STEAL_AMOUNT, day=day, created_at=now).on_conflict_do_nothing(
+            index_elements=['thief', 'owner', 'slot', 'crop_seq']))
+    if result.rowcount != 1:
+        raise FarmError('ALREADY_STOLEN', 'You already stole from this crop cycle.', 409)
+    if _steals_today(s, thief, day) > cfg.STEAL_DAILY_CAP:
+        raise FarmError('DAILY_LIMIT', 'Daily steal limit reached.', 429, cap=cfg.STEAL_DAILY_CAP)
+    slug = row.crop
+    ready_column = FarmPlot.next_fruit_at if slug == 'durian' else FarmPlot.ready_at
+    changed = s.execute(update(FarmPlot).where(
+        FarmPlot.owner == owner, FarmPlot.slot == slot, FarmPlot.crop_seq == row.crop_seq,
+        FarmPlot.crop == slug, ready_column <= now - timedelta(minutes=cfg.PROTECT_MINUTES),
+        FarmPlot.yield_left >= cfg.STEAL_AMOUNT + math.ceil(row.yield_total * cfg.OWNER_KEEP_RATIO),
+    ).values(yield_left=FarmPlot.yield_left - cfg.STEAL_AMOUNT, updated_at=now))
+    if changed.rowcount != 1:
+        raise FarmError('OWNER_PROTECTED', 'The owner keeps at least half the crop.', 409)
+    _add_to_warehouse(s, thief, slug, cfg.STEAL_AMOUNT)
+    log = s.execute(insert(FarmLog).values(owner=owner, actor=thief, kind='steal',
+        slot=slot, crop=slug, amount=cfg.STEAL_AMOUNT, created_at=now))
+    return slug, log.inserted_primary_key[0]
+
+
+def _require_theft_allowed(thief, owner):
     if thief == owner:
         raise FarmError('SELF_STEAL', 'You cannot steal from yourself.', 403)
     _require_visible(thief, owner)
+
+
+def _theft_result(s, thief, owner, now, day, log_id):
+    """The part both routes answer, plus the private keys the notification needs."""
+    purge_log(s, owner, now)
+    purge_steals(s, thief, now)
+    return {'steals_today': _steals_today(s, thief, day), 'warehouse_count': _warehouse_count(s, thief),
+            '_log_id': log_id, '_stolen_at': now, '_day': day}
+
+
+def steal(thief, owner, slot):
+    _validate_slot(slot)
+    _require_theft_allowed(thief, owner)
     day = today_key()
     with _write_session() as s:
         now = _utcnow()
-        row = s.get(FarmPlot, (owner, slot))
-        if row is None or not _settle(s, row, now).crop or plot_state(row, now) != 'ripe':
-            raise FarmError('NOT_RIPE', 'There is no ripe crop on this plot.')
-        ready = _ready(row)
-        until = ready + timedelta(minutes=cfg.PROTECT_MINUTES)
-        if now < until:
-            raise FarmError('PROTECTED', 'The crop is protected.', 403, until=_iso(until))
-        result = s.execute(insert(FarmSteal).values(
-            thief=thief, owner=owner, slot=slot, crop_seq=row.crop_seq, crop=row.crop,
-            amount=cfg.STEAL_AMOUNT, day=day, created_at=now).on_conflict_do_nothing(
-                index_elements=['thief', 'owner', 'slot', 'crop_seq']))
-        if result.rowcount != 1:
-            raise FarmError('ALREADY_STOLEN', 'You already stole from this crop cycle.', 409)
-        count = s.scalar(select(func.count()).select_from(FarmSteal).where(
-            FarmSteal.thief == thief, FarmSteal.day == day))
-        if count > cfg.STEAL_DAILY_CAP:
-            raise FarmError('DAILY_LIMIT', 'Daily steal limit reached.', 429, cap=cfg.STEAL_DAILY_CAP)
-        slug = row.crop
-        ready_column = FarmPlot.next_fruit_at if slug == 'durian' else FarmPlot.ready_at
-        changed = s.execute(update(FarmPlot).where(
-            FarmPlot.owner == owner, FarmPlot.slot == slot, FarmPlot.crop_seq == row.crop_seq,
-            FarmPlot.crop == slug, ready_column <= now - timedelta(minutes=cfg.PROTECT_MINUTES),
-            FarmPlot.yield_left >= cfg.STEAL_AMOUNT + math.ceil(row.yield_total * cfg.OWNER_KEEP_RATIO),
-        ).values(yield_left=FarmPlot.yield_left - cfg.STEAL_AMOUNT, updated_at=now))
-        if changed.rowcount != 1:
-            raise FarmError('OWNER_PROTECTED', 'The owner keeps at least half the crop.', 409)
-        _add_to_warehouse(s, thief, slug, cfg.STEAL_AMOUNT)
-        log = s.execute(insert(FarmLog).values(owner=owner, actor=thief, kind='steal',
-            slot=slot, crop=slug, amount=cfg.STEAL_AMOUNT, created_at=now))
-        purge_log(s, owner, now)
-        purge_steals(s, thief, now)
+        slug, log_id = _take_one(s, thief, owner, slot, now, day)
         return {'gained': cfg.STEAL_AMOUNT, 'crop': slug, 'yield_left_hidden': True,
-                'steals_today': count, 'warehouse_count': _warehouse_count(s, thief),
-                '_log_id': log.inserted_primary_key[0], '_stolen_at': now, '_day': day}
+                **_theft_result(s, thief, owner, now, day, log_id)}
+
+
+def steal_all(thief, owner):
+    """Every ripe plot of one friend's farm once, in slot order, in one transaction.
+
+    Each plot goes through the rules of a single theft in its own savepoint: a
+    refused plot leaves nothing behind and is reported by its code.
+    """
+    _require_theft_allowed(thief, owner)
+    day = today_key()
+    with _write_session() as s:
+        now = _utcnow()
+        slots = [row.slot for row in _settle_owner(s, owner, now) if plot_state(row, now) == 'ripe']
+        stolen, skipped, refused, first_log = [], [], {}, None
+        for slot in slots:
+            try:
+                with s.begin_nested():
+                    slug, log_id = _take_one(s, thief, owner, slot, now, day)
+            except FarmError as exc:
+                refused[exc.code] = exc
+                skipped.append({'slot': slot, 'code': exc.code})
+            else:
+                first_log = first_log or log_id
+                stolen.append({'slot': slot, 'crop': slug, 'gained': cfg.STEAL_AMOUNT})
+        if not stolen:
+            # The two refusals about the thief, not the farm, keep their own code.
+            raise (refused.get('DAILY_LIMIT') or refused.get('WAREHOUSE_FULL')
+                   or FarmError('NOTHING_TO_STEAL', 'There is nothing to steal here right now.'))
+        return {'stolen': stolen, 'skipped': skipped, 'gained': sum(plot['gained'] for plot in stolen),
+                **_theft_result(s, thief, owner, now, day, first_log)}
 
 
 def purge_log(s, owner, now):
@@ -902,8 +950,7 @@ def friend_farm(viewer, owner):
         rows = _settle_owner(s, owner, now)
         taken = set(s.execute(select(FarmSteal.slot, FarmSteal.crop_seq).where(
             FarmSteal.thief == viewer, FarmSteal.owner == owner)).all())
-        count = s.scalar(select(func.count()).select_from(FarmSteal).where(
-            FarmSteal.thief == viewer, FarmSteal.day == day))
+        count = _steals_today(s, viewer, day)
         has_space = _warehouse_count(s, viewer) < cfg.WAREHOUSE_CAP
         plots = []
         for row in rows:

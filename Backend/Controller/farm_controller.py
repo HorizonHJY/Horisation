@@ -191,6 +191,26 @@ def harvest_all(owner, data):
     return jsonify(ok=True, **result, **_daily_xp(owner, result['today']))
 
 
+def _finish_theft(thief, owner, result, slot, crop):
+    """After the commit: daily XP, and one merged notice to the owner however many
+    plots were taken from. `slot` and `crop` are those of the first one."""
+    log_id, now, day = result.pop('_log_id'), result.pop('_stolen_at'), result.pop('_day')
+    xp = _daily_xp(thief, day)
+    # A notification failure must not turn an already committed theft into a 500.
+    try:
+        if farm_db.should_notify_stolen(owner, thief, now, log_id):
+            identity = farm_db._identities([thief]).get(thief, {})
+            display, count = identity.get('display_name', 'Member'), result['gained']
+            socketio.emit('farm_stolen', {'thief': thief, 'thief_display': display, 'count': count,
+                          'slot': slot, 'crop': crop}, room=f'user_{owner}')
+            taken = 'one crop' if count == 1 else f'{count} crops'
+            _push_if_offline(owner, {'title': 'Farm · Arch Bay', 'body': f'{display} took {taken} from your farm.',
+                             'url': '/farm', 'tag': f'farm-stolen-{thief}'}, sender=thief)
+    except Exception:
+        current_app.logger.exception('Farm stolen notification failed')
+    return jsonify(ok=True, **result, **xp)
+
+
 @farm_bp.route('/steal', methods=['POST'])
 @login_required
 @_horizon_only
@@ -198,20 +218,19 @@ def harvest_all(owner, data):
 def steal(thief, data):
     owner = data.get('owner')
     result = farm_db.steal(thief, owner, data.get('slot'))
-    log_id, now, day = result.pop('_log_id'), result.pop('_stolen_at'), result.pop('_day')
-    xp = _daily_xp(thief, day)
-    # A notification failure must not turn an already committed theft into a 500.
-    try:
-        if farm_db.should_notify_stolen(owner, thief, now, log_id):
-            identity = farm_db._identities([thief]).get(thief, {})
-            display = identity.get('display_name', 'Member')
-            socketio.emit('farm_stolen', {'thief': thief, 'thief_display': display, 'count': result['gained'],
-                          'slot': data['slot'], 'crop': result['crop']}, room=f'user_{owner}')
-            _push_if_offline(owner, {'title': 'Farm · Arch Bay', 'body': f'{display} took one crop from your farm.',
-                             'url': '/farm', 'tag': f'farm-stolen-{thief}'}, sender=thief)
-    except Exception:
-        current_app.logger.exception('Farm stolen notification failed')
-    return jsonify(ok=True, **result, **xp)
+    return _finish_theft(thief, owner, result, data['slot'], result['crop'])
+
+
+@farm_bp.route('/steal_all', methods=['POST'])
+@login_required
+@_horizon_only
+@_farm_write
+def steal_all(thief, data):
+    # Only the owner is read: the server decides which plots can be taken from.
+    owner = data.get('owner')
+    result = farm_db.steal_all(thief, owner)
+    first = result['stolen'][0]
+    return _finish_theft(thief, owner, result, first['slot'], first['crop'])
 
 
 @farm_bp.route('/use_item', methods=['POST'])

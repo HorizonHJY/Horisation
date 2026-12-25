@@ -2524,6 +2524,7 @@ const zh = {
     "PROTECTED": "作物仍在保护期内。",
     "ALREADY_STOLEN": "这一茬已经偷过了。",
     "OWNER_PROTECTED": "剩余作物属于地主保底，不能再偷了。",
+    "NOTHING_TO_STEAL": "现在没有能偷的菜。",
     "DAILY_LIMIT": "已达到今日上限 {cap}。",
     "BAD_ITEMS": "请选择有效的作物和售卖数量。",
     "NOT_ENOUGH_STOCK": "库存不足，仓库已刷新。",
@@ -3735,17 +3736,12 @@ const zh = {
     },
     "plot": "地块 {n}",
     "plotItem": "地块",
-    "emptyPlot": "等待播种",
     "plant": "种植",
     "harvest": "收获",
-    "steal": "偷菜",
     "fertilize": "施肥",
     "yield": "可收获 {n} 个",
     "wither": "请在 {time} 内收获",
-    "protectedUntil": "保护至 {time}",
     "taken": "已偷过",
-    "stealable": "可以偷",
-    "ownerProtected": "地主保底保护中",
     "durianCycle": "第 {n} 茬果实",
     "plantTitle": "在地块 {n} 种植",
     "seedInfo": "种子 {coins} 金币 · {hours} 小时",
@@ -3809,7 +3805,8 @@ const zh = {
       "toNext": "还有 {time} 到{stage}",
       "toRipe": "还有 {time} 成熟",
       "witherIn": "{time} 后枯萎",
-      "wilting": "快枯萎了，还剩 {time}"
+      "wilting": "快枯萎了，还剩 {time}",
+      "protected": "保护期还剩 {time}"
     },
     "menu": {
       "title": "地块 {n} 操作",
@@ -3834,7 +3831,7 @@ const zh = {
       "shovel": { "ripe": "已经成熟了，直接收获吧", "empty": "这块地还没种东西", "checking": "正在确认是否成熟" },
       "hand": { "growing": "还没成熟", "empty": "还没有可以收的", "checking": "正在确认是否成熟" }
     },
-    "locked": { "label": "荒地 · 地块 {n} 未解锁，去商店" },
+    "locked": { "label": "荒地 · 地块 {n} 未解锁，去商店", "visitor": "荒地 · 地块 {n} 未解锁" },
     "pit": { "name": "树坑", "menuTitle": "树坑操作", "logSteal": "{name}从树坑拿走了 {n} 个{crop}。", "locked": "树坑 · {level} 级解锁", "lockedNotice": "升到 {level} 级，这个树坑就能种{crop}。", "shopHint": "种在田边的树坑里" },
     "plantedCount": "已种 {n} 块",
     "stolenBubble": "{name}拿走了 {n} 个",
@@ -3848,6 +3845,7 @@ const zh = {
       "noRoom": "放不下：仓库还剩 {n} 格。",
       "skipped": "还有 {count} 块成熟的地没收。{reason}"
     },
+    "stealAll": { "button": "一键偷菜", "done": "偷到 {n} 个：{crops}" },
     "unlockHow": {
       "you": "{coins} 金币 · 等级 {level} {name} · {xp} 经验",
       "next": "再得 {n} 经验升到等级 {level} {name}",
