@@ -1,8 +1,8 @@
 {
-  "version": "1.0.93",
-  "display": "1.0.93",
-  "git_sha": "ba785cf",
-  "released_at": "2026-12-25T19:43:12Z",
-  "summary_zh": "系统设置的「检查更新」下面可以看到最近 3 个版本更新了什么。",
-  "summary_en": "System Settings now shows what changed in the three newest versions, right under Check for updates."
+  "version": "1.0.94",
+  "display": "1.0.94",
+  "git_sha": "144b806",
+  "released_at": "2026-12-25T20:33:50Z",
+  "summary_zh": "旅行页新增「公开攻略」：可以把自己的行程发布成攻略，大家不用登录就能按国家和城市找来看；登录后可以整个复制、并进自己的行程，或只复制某一天、某一条。费用和成员不会显示。",
+  "summary_en": "Travel has a new Public guides tab. Publish a trip as a guide that anyone can find by country and city and read without signing in; members can copy all of it, merge it into a trip, or take a single day or stop. Expenses and members are never shown."
 }
