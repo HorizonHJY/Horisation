@@ -1,0 +1,642 @@
+{
+  "ice-t-01": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "手机里最后一个搜索记录是什么？"
+  },
+  "ice-t-02": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "最近一次哭是因为什么？"
+  },
+  "ice-t-03": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "你最近一次熬夜是在做什么？"
+  },
+  "ice-t-04": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "你最不想让父母知道的一件事是什么？"
+  },
+  "ice-t-05": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "手机里最舍不得删的一张照片是什么？"
+  },
+  "ice-t-06": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "你最近一次说谎是什么时候？"
+  },
+  "ice-t-07": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "今年买过最没用的东西是什么？"
+  },
+  "ice-t-08": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "你最想改掉自己的哪个习惯？"
+  },
+  "ice-t-09": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "最近一次觉得自己很棒是什么时候？"
+  },
+  "ice-t-10": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "你最喜欢在场谁的口头禅？"
+  },
+  "ice-t-11": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "你最近学会的一道菜是什么？"
+  },
+  "ice-t-12": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "你最怕别人问你什么问题？"
+  },
+  "ice-t-13": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "手机电量最低用到过多少？"
+  },
+  "ice-t-14": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "今年最想完成但还没做的一件事？"
+  },
+  "ice-t-15": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "最近一次迟到是因为什么？"
+  },
+  "ice-t-16": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "衣柜里最贵的一件衣服多少钱？"
+  },
+  "ice-t-17": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "你最常点的一家外卖是什么？"
+  },
+  "ice-t-18": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "最近一次被夸是什么？"
+  },
+  "ice-t-19": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "你小时候最想当什么？"
+  },
+  "ice-t-20": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "最近一次心动的瞬间是什么？"
+  },
+  "ice-d-01": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "用三种语气说「我饿了」。"
+  },
+  "ice-d-02": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "模仿在场一个人的口头禅。"
+  },
+  "ice-d-03": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "用最深情的语气念一条外卖评价。"
+  },
+  "ice-d-04": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "给通讯录第 5 个人发一句「在吗」。"
+  },
+  "ice-d-05": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "用播音腔介绍自己。"
+  },
+  "ice-d-06": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "对着镜头做一个最丑的表情。"
+  },
+  "ice-d-07": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "唱一首歌的副歌，至少 10 秒。"
+  },
+  "ice-d-08": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "用方言说一句「今天天气真好」。"
+  },
+  "ice-d-09": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "给在场的人各起一个外号。"
+  },
+  "ice-d-10": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "用 10 秒夸右边的人。"
+  },
+  "ice-d-11": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "模仿一种动物的叫声。"
+  },
+  "ice-d-12": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "用说唱的方式做一句自我介绍。"
+  },
+  "ice-d-13": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "把手机壁纸给大家看。"
+  },
+  "ice-d-14": {
+    "kind": "truth",
+    "level": "ice",
+    "text": "用一句话形容今天的心情。"
+  },
+  "ice-d-15": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "做一个 5 秒的定格动作。"
+  },
+  "ice-d-16": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "用英语自我介绍 15 秒。"
+  },
+  "ice-d-17": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "给最近的聊天发一个表情包。"
+  },
+  "ice-d-18": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "用手比一个爱心，并解释为什么。"
+  },
+  "ice-d-19": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "念一段绕口令。"
+  },
+  "ice-d-20": {
+    "kind": "dare",
+    "level": "ice",
+    "text": "学一句你最熟悉的广告词。"
+  },
+  "normal-t-01": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "最近一次对朋友说谎是什么？"
+  },
+  "normal-t-02": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你偷偷比较过在场的谁？"
+  },
+  "normal-t-03": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你最后悔的一次冲动消费是什么？"
+  },
+  "normal-t-04": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你有没有翻过前任的社交主页？"
+  },
+  "normal-t-05": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你最近一次嫉妒别人是什么时候？"
+  },
+  "normal-t-06": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你做过最丢人的事是什么？"
+  },
+  "normal-t-07": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你有没有假装没看到某人的消息？"
+  },
+  "normal-t-08": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你最不想承认的一个缺点是什么？"
+  },
+  "normal-t-09": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你最近一次在背后说人坏话是什么？"
+  },
+  "normal-t-10": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你有没有删过朋友圈？为什么？"
+  },
+  "normal-t-11": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你最尴尬的一次表白或被表白是什么？"
+  },
+  "normal-t-12": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你有没有为了面子撒过谎？"
+  },
+  "normal-t-13": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你手机里有没有不能给人看的东西？"
+  },
+  "normal-t-14": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你最近一次想逃离现在的生活是什么时候？"
+  },
+  "normal-t-15": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你有没有对朋友产生过「算了」的念头？"
+  },
+  "normal-t-16": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你最不想参加哪种聚会？"
+  },
+  "normal-t-17": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你有没有偷偷哭过还假装没事？"
+  },
+  "normal-t-18": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你最近一次后悔没说的话是什么？"
+  },
+  "normal-t-19": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你有没有因为一个人改变过自己？"
+  },
+  "normal-t-20": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "你觉得自己最假的一面是什么？"
+  },
+  "normal-d-01": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "让左边的人挑一张你手机里的照片发朋友圈 10 分钟。"
+  },
+  "normal-d-02": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "用最深情的语气念一条外卖评价。"
+  },
+  "normal-d-03": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "给最近联系人发一句「我想你了」。"
+  },
+  "normal-d-04": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "给在场一个人一个真诚的赞美。"
+  },
+  "normal-d-05": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "用 30 秒讲一个你从没讲过的故事。"
+  },
+  "normal-d-06": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "让右边的人在你脸上画一笔。"
+  },
+  "normal-d-07": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "模仿在场一个人的走路姿势。"
+  },
+  "normal-d-08": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "打电话给一个朋友说「我没事」。"
+  },
+  "normal-d-09": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "用最夸张的方式向大家道歉。"
+  },
+  "normal-d-10": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "让大家翻你的相册 30 秒。"
+  },
+  "normal-d-11": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "用一句话总结你的人生。"
+  },
+  "normal-d-12": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "给一个人发 0.01 元红包并留一句话。"
+  },
+  "normal-d-13": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "用 20 秒吐槽一件小事。"
+  },
+  "normal-d-14": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "模仿一个明星说话。"
+  },
+  "normal-d-15": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "让在场的人问你一个问题，必须回答。"
+  },
+  "normal-d-16": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "用外语说一句情话。"
+  },
+  "normal-d-17": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "发一条仅自己可见的朋友圈，念出来。"
+  },
+  "normal-d-18": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "给一个人发「谢谢你」。"
+  },
+  "normal-d-19": {
+    "kind": "truth",
+    "level": "normal",
+    "text": "用 10 秒描述你的理想型。"
+  },
+  "normal-d-20": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "学一句你最讨厌的人的口头禅。"
+  },
+  "adult-t-01": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "第一次心动是几岁？"
+  },
+  "adult-t-02": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你对在场的人有过好感吗？"
+  },
+  "adult-t-03": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你理想中的亲密关系是什么样？"
+  },
+  "adult-t-04": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你有没有同时喜欢过两个人？"
+  },
+  "adult-t-05": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你最难忘的一次暧昧是什么？"
+  },
+  "adult-t-06": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你有没有偷看过别人的手机？"
+  },
+  "adult-t-07": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你会在什么情况下主动表白？"
+  },
+  "adult-t-08": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你最不能接受伴侣的哪种行为？"
+  },
+  "adult-t-09": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你有没有为一个人做过傻事？"
+  },
+  "adult-t-10": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你相信一见钟情吗？"
+  },
+  "adult-t-11": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你最近一次心动是什么时候？"
+  },
+  "adult-t-12": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你有没有假装喜欢过一个人？"
+  },
+  "adult-t-13": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你怎么看「先在一起再了解」？"
+  },
+  "adult-t-14": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你有没有对朋友的对象动过心？"
+  },
+  "adult-t-15": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你最想被怎样告白？"
+  },
+  "adult-t-16": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你有没有因为寂寞谈过恋爱？"
+  },
+  "adult-t-17": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你觉得爱和喜欢差在哪？"
+  },
+  "adult-t-18": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你最容易对哪种人心动？"
+  },
+  "adult-t-19": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你有没有和前任藕断丝连？"
+  },
+  "adult-t-20": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "你最想对过去的自己说什么？"
+  },
+  "adult-d-01": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "选一个人对视 10 秒。"
+  },
+  "adult-d-02": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "给一个人发一句「今晚想你了」。"
+  },
+  "adult-d-03": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "用一句话形容你的理想型。"
+  },
+  "adult-d-04": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "对左边的人说一句土味情话。"
+  },
+  "adult-d-05": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "给一个人发「如果我说我喜欢你呢」。"
+  },
+  "adult-d-06": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "用 10 秒描述你的初吻。"
+  },
+  "adult-d-07": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "让在场的人问你一个私人问题。"
+  },
+  "adult-d-08": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "给一个人发「在干嘛」。"
+  },
+  "adult-d-09": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "用最温柔的语气叫一个人的名字。"
+  },
+  "adult-d-10": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "对右边的人说出三个优点。"
+  },
+  "adult-d-11": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "给一个人发一个爱心。"
+  },
+  "adult-d-12": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "用一句话形容你的占有欲。"
+  },
+  "adult-d-13": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "选一个人夸 20 秒。"
+  },
+  "adult-d-14": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "给一个人发「今天有点想你」。"
+  },
+  "adult-d-15": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "说出你最想被怎样追求。"
+  },
+  "adult-d-16": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "对一个人说「你今天很好看」。"
+  },
+  "adult-d-17": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "给一个人发「晚安」。"
+  },
+  "adult-d-18": {
+    "kind": "truth",
+    "level": "adult",
+    "text": "用一句话形容你的恋爱观。"
+  },
+  "adult-d-19": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "选一个人说一句悄悄话。"
+  },
+  "adult-d-20": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "给一个人发「我请你吃饭」。"
+  },
+  "normal-d-21": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "用最正式的语气念一句今天的聊天记录。"
+  },
+  "normal-d-22": {
+    "kind": "dare",
+    "level": "normal",
+    "text": "给在场一个人起一个只属于他/她的称呼，并叫一次。"
+  },
+  "adult-d-21": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "给一个人发「今天想见你」。"
+  },
+  "adult-d-22": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "对在场一个人说一句「如果早一点遇到你就好了」。"
+  },
+  "adult-d-23": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "选一个人，用三个词形容他/她。"
+  },
+  "adult-d-24": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "给一个人发一条 10 秒语音，只说「晚安」。"
+  },
+  "adult-d-25": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "和左边的人交换一件随身物品，拿 10 分钟。"
+  },
+  "adult-d-26": {
+    "kind": "dare",
+    "level": "adult",
+    "text": "给一个人发「你今天有点不一样」。"
+  }
+}
