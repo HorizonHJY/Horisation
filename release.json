@@ -1,8 +1,8 @@
 {
-  "version": "1.0.88",
-  "display": "1.0.88",
-  "git_sha": "c5dd80c",
-  "released_at": "2026-12-25T18:55:50Z",
-  "summary_zh": "线上五子棋现在所有登录用户都能玩，在菜单「聚会小游戏」里。",
-  "summary_en": "Online Gomoku is now open to every signed-in member, under Party Games in the menu."
+  "version": "1.0.89",
+  "display": "1.0.89",
+  "git_sha": "ced2f8f",
+  "released_at": "2026-12-25T19:04:42Z",
+  "summary_zh": "真心话大冒险新增 248 道题，出过的题在整档用完之前不会再出现，重新发牌和换难度也一样。",
+  "summary_en": "Truth or Dare has 248 new prompts, and a prompt no longer comes back until its whole pile has been used, even after a new deal or a change of level."
 }
