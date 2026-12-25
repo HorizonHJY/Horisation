@@ -349,10 +349,14 @@ def mark_market_seen():
 # ── Home rail (Today's shelf / 今日摄位) ────────────────────────────────────────
 # Three slots — hot / fresh / rotate — chosen once per (day, seed). Open to
 # guests. Same day + same seed returns the same three; a different seed only
-# moves the rotate slot. The response is cached in-process for ~5 min so a
-# popular home page doesn't repeatedly scan the catalogue.
+# moves the rotate slot. The *choice* is cached in-process for ~5 min so a
+# popular home page doesn't repeatedly scan the catalogue. Only slots and ids
+# are cached, never listing data: every gunicorn worker has its own copy of
+# this dict, so a delete handled by one worker cannot clear the others. Each
+# request re-reads the chosen rows instead, and picks again when one of them
+# was deleted, sold, reserved, paused or lost its last photo.
 
-_RAIL_CACHE: dict = {}      # (day, seed, exclusions) → (expires_at, payload)
+_RAIL_CACHE: dict = {}      # (day, seed, exclusions) → (expires_at, [(slot, listing_id)])
 _RAIL_CACHE_TTL = 300       # seconds
 
 
@@ -410,24 +414,24 @@ def home_rail():
                  tuple((kind, tuple(sorted(ids))) for kind, ids in sorted(exclusion.hidden.items())))
     cached = _RAIL_CACHE.get(cache_key)
     if cached and cached[0] > now:
-        return jsonify(cached[1])
+        items = market_db.get_rail_items(cached[1])
+        if items is not None:
+            return jsonify({'ok': True, 'day': day, 'seed': seed, 'items': items})
 
     items = market_db.pick_rail_items(day, seed=seed, exclusion=exclusion)
     # Record an impression per slot shown today. Idempotent via UNIQUE
     # constraint, so repeated /rail calls on the same day don't inflate it.
+    slots = [(it['slot'], it['id']) for it in items]
     try:
-        market_db.record_rail_impressions(
-            day, [(it['slot'], it['id']) for it in items]
-        )
+        market_db.record_rail_impressions(day, slots)
     except Exception:
         pass
 
-    payload = {'ok': True, 'day': day, 'seed': seed, 'items': items}
     for key, (expires_at, _) in list(_RAIL_CACHE.items()):
         if expires_at <= now:
             _RAIL_CACHE.pop(key, None)
-    _RAIL_CACHE[cache_key] = (now + _RAIL_CACHE_TTL, payload)
-    return jsonify(payload)
+    _RAIL_CACHE[cache_key] = (now + _RAIL_CACHE_TTL, slots)
+    return jsonify({'ok': True, 'day': day, 'seed': seed, 'items': items})
 
 
 # ── Get single listing ────────────────────────────────────────────────────────

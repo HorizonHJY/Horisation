@@ -5878,6 +5878,11 @@ button.fr-chip:hover { filter: brightness(.96); }
   object-fit: cover;
   display: block;
 }
+.market-rail__thumb .placeholder-icon {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2.2rem; color: var(--text-muted);
+}
 .market-rail__body {
   padding: 10px 12px 12px;
   display: flex; flex-direction: column; gap: 2px;

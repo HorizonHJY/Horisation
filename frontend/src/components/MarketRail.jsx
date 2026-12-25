@@ -5,6 +5,16 @@ import { useI18n } from '../i18n'
 import FramedPhoto from './FramedPhoto'
 import { RAIL_SLOT_CODES, enumLabel } from '../lib/marketEnums'
 
+// The placeholder covers both "no photo" and "the photo failed to load"
+// (deleted from storage while this page was open, or a network error).
+function RailPhoto({ src }) {
+  const [failedSrc, setFailedSrc] = useState(null)
+  if (!src || failedSrc === src) {
+    return <i className="fas fa-image placeholder-icon" aria-hidden="true" />
+  }
+  return <FramedPhoto src={src} alt="" loading="lazy" onError={() => setFailedSrc(src)} />
+}
+
 export default function MarketRail() {
   const { t, fmt } = useI18n()
   const [items, setItems]   = useState(null)   // null = loading, [] = empty, [...] = loaded
@@ -60,10 +70,7 @@ export default function MarketRail() {
             aria-label={t('market.rail.cardAria', { title: l.title, price: fmt.money(l.price) })}
           >
             <div className="market-rail__thumb">
-              {firstImg
-                ? <FramedPhoto src={firstImg} alt="" loading="lazy" />
-                : <i className="fas fa-image placeholder-icon" aria-hidden="true" />
-              }
+              <RailPhoto src={firstImg} />
               {RAIL_SLOT_CODES.includes(l.slot) && (
                 <span className={`market-rail__slot market-rail__slot--${l.slot}`}>
                   {enumLabel(t, 'railSlot', l.slot)}
