@@ -742,6 +742,9 @@ export default function CheeseThief() {
   }
 
   const stageMode = !room ? 'entry' : room.status !== 'playing' || !room.in_room ? 'lobby' : phaseName
+  // From the deal to the last vote the phone's bottom switcher steps aside
+  // (DOCK_OBSTACLES in GlassDock.jsx looks for this class).
+  const inRound = live && room.in_room
 
   return (
     <div className="ct page-shell">
@@ -756,7 +759,7 @@ export default function CheeseThief() {
           </div>
         )}
       />
-      <div className={`ct-stage ct-stage--${stageMode}`} data-time={scene.time}>
+      <div className={`ct-stage ct-stage--${stageMode}${inRound ? ' is-round' : ''}`} data-time={scene.time}>
         <div className="ct-stage__scene">
           <KitchenScene time={scene.time} hour={scene.hour} cheese={scene.cheese} mice={mice}
                         thiefSeat={result ? seatOf(players, result.thief) : -1} />

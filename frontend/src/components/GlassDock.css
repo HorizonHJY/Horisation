@@ -188,6 +188,7 @@ body.has-dock .page-content > .bazi {
 }
 body.dock-up .tod-toast,
 body.dock-up .uc-toast,
+body.dock-up .ct-toast,
 body.dock-up .pet-toast { bottom: calc(var(--dock-clear) - 4px); }
 @media (max-width: 600px) {
   body.dock-up .app-toast { bottom: calc(var(--dock-clear) - 4px); }
