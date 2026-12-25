@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
+import DockRow, { ROW_FIT } from './DockRow'
 import { dockFor } from '../lib/navDock'
 import { useI18n } from '../i18n'
 import './GlassDock.css'
 
 /**
- * The phone's bottom switcher: a floating glass bar with the (at most three)
- * main pages of the group you are in. Which pages, and whether there is a
+ * The phone's bottom switcher: a floating glass bar with every page of the
+ * group you are in that you may open. Which pages, and whether there is a
  * bar at all, is decided by lib/navDock.js from the same map and the same
  * permission gate as the sidebar. Never rendered on a desktop width.
  *
@@ -64,7 +65,22 @@ function useDockObstructed(enabled, forced) {
   return obstructed || forced
 }
 
-const fmtCount = (n) => (n > 99 ? '99+' : String(n))
+/** The bar itself, given its pages. */
+export function DockBar({ dock, counts = {}, away = false }) {
+  const { t } = useI18n()
+  const { items, activeIndex } = dock
+  return (
+    <nav
+      className={`glass-dock${away ? ' is-away' : ''}`}
+      aria-label={t('shell.dock', { group: t(dock.title) })}
+      data-group={dock.key}
+      style={{ '--dock-slots': Math.min(items.length, ROW_FIT) }}
+      {...(away ? { inert: '' } : {})}
+    >
+      <DockRow key={dock.key} items={items} activeIndex={activeIndex} counts={counts} away={away} />
+    </nav>
+  )
+}
 
 /**
  * @param user        the signed-in user, or null for a guest
@@ -75,7 +91,6 @@ const fmtCount = (n) => (n > 99 ? '99+' : String(n))
  *                    entrance or change the page's height
  */
 export default function GlassDock({ user, counts = {}, suppressed = false, away = false }) {
-  const { t } = useI18n()
   const { pathname } = useLocation()
   const dock = suppressed ? null : dockFor(pathname, user)
   const obstructed = useDockObstructed(!!dock, away)
@@ -91,35 +106,5 @@ export default function GlassDock({ user, counts = {}, suppressed = false, away 
   }, [exists, shown])
 
   if (!dock) return null
-  const { items, activeIndex } = dock
-
-  return (
-    <nav
-      className={`glass-dock${obstructed ? ' is-away' : ''}`}
-      aria-label={t('shell.dock', { group: t(dock.title) })}
-      data-group={dock.key}
-      style={{ '--dock-n': items.length, '--dock-i': Math.max(activeIndex, 0) }}
-      {...(obstructed ? { inert: '' } : {})}
-    >
-      <span className={`glass-dock__thumb${activeIndex < 0 ? ' is-idle' : ''}`} aria-hidden="true" />
-      {items.map(({ to, icon: Icon, label, dockLabel }, i) => {
-        const count = counts[to] || 0
-        return (
-          <NavLink
-            key={to}
-            to={to}
-            className={`glass-dock__item${i === activeIndex ? ' is-active' : ''}`}
-            aria-current={i === activeIndex ? 'page' : undefined}
-          >
-            <span className="glass-dock__icon">
-              <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-              {count > 0 && <span className="glass-dock__count" aria-hidden="true">{fmtCount(count)}</span>}
-            </span>
-            <span className="glass-dock__label">{t(dockLabel || label)}</span>
-            {count > 0 && <span className="visually-hidden">{t('shell.waiting', { count })}</span>}
-          </NavLink>
-        )
-      })}
-    </nav>
-  )
+  return <DockBar dock={dock} counts={counts} away={obstructed} />
 }

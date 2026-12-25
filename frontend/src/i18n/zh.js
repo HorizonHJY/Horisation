@@ -43,7 +43,10 @@ const zh = {
     "dock": {
       "gomoku": "五子棋",
       "undercover": "谁是卧底",
-      "travel": "旅行"
+      "travel": "旅行",
+      "messageBoard": "留言板",
+      "truthOrDare": "真心话",
+      "cheeseThief": "奶酪大盗"
     }
   },
   "shell": {
