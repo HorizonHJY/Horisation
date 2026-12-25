@@ -7043,7 +7043,8 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 /* Public travel guides (/travel/guides) and the owner's publish dialog. */
 .tg-tabs.tp-switch { margin: 0 0 16px; }
-.page-shell--narrow > .tg-tabs.tp-switch { margin-inline: 0; }   /* same place on both tabs */
+/* Same place on both tabs; the :not()s out-rank the narrow shell's centring. */
+.page-shell--narrow > .tg-tabs.tp-switch:not(.page-head):not(.position-fixed) { margin-inline: 0; }
 .tg-tabs .tp-switch__btn { min-height: var(--tap-min, 44px); text-decoration: none; }
 .tg-search { max-width: 360px; min-height: 44px; margin-bottom: 16px; }
 .tg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }

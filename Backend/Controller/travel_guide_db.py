@@ -16,7 +16,7 @@ import secrets
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, Index, Integer, String, Text, func, text
+from sqlalchemy import Boolean, Column, DateTime, Index, Integer, String, Text, text
 from sqlalchemy.schema import CreateIndex, CreateTable
 
 from Backend.Controller import travel_db
@@ -36,6 +36,7 @@ class TravelGuide(travel_db.Base):
     author     = Column(String(64), nullable=False)
     title      = Column(Text, nullable=False)
     city       = Column(String(CITY_MAX), nullable=False)
+    city_key   = Column(String(CITY_MAX * 3), nullable=False)   # casefolded; SQLite's lower() knows A-Z only
     intro      = Column(String(INTRO_MAX), nullable=False, default='')
     cover_key  = Column(Text)
     cover_url  = Column(Text)
@@ -95,7 +96,7 @@ def list_guides(city='', offset=0, viewer=None, is_admin=False):
         if not is_admin:
             q = q.filter(TravelGuide.taken_down.is_(False))
         if city.strip():
-            q = q.filter(func.lower(TravelGuide.city).contains(city.strip().lower(), autoescape=True))
+            q = q.filter(TravelGuide.city_key.contains(city.strip().casefold(), autoescape=True))
         rows = q.order_by(TravelGuide.updated_at.desc(), TravelGuide.id).offset(offset).limit(PAGE_SIZE + 1).all()
         return [_card(s, g, viewer, is_admin) for g in rows[:PAGE_SIZE]], len(rows) > PAGE_SIZE
 
@@ -194,7 +195,7 @@ def publish(plan_id, username, city, intro, show_notes, cover=None, remove_cover
             old = g.cover_key
             g.cover_key, g.cover_url = cover or (None, None)
         g.title, g.num_days = plan.name, plan.num_days
-        g.city, g.intro, g.show_notes = city, intro, show_notes
+        g.city, g.city_key, g.intro, g.show_notes = city, city.casefold(), intro, show_notes
         g.entries = json.dumps(entries, ensure_ascii=False)
         g.updated_at = datetime.utcnow()
         s.commit()
@@ -271,6 +272,8 @@ def copy_from(guide_id, username, plan_id=None, name='', day=None, entry_id=None
             days = 1
 
         if plan_id is None:
+            if days > MAX_DAYS:   # a trip from before the limit
+                raise GuideError('PLAN_FULL', max=MAX_DAYS)
             pid = travel_db.new_plan_id(s)
             plan = TravelPlan(id=pid, name=name.strip() or g.title, created_by=username, num_days=days, bill_id=pid)
             s.add(plan)

@@ -169,7 +169,7 @@ def publish_guide(plan_id):
     """Form fields city, intro, show_notes ('1'), remove_cover ('1') and an
     optional file `cover`. Publishes, or updates the guide that is there."""
     me = request.current_user['username']
-    city, intro = (request.form.get(k, '').strip() for k in ('city', 'intro'))
+    city, intro = (' '.join(request.form.get(k, '').split()) for k in ('city', 'intro'))   # one line each
     guides.check_publish(plan_id, me, city, intro)
     cover, file = None, request.files.get('cover')
     if file and file.filename:

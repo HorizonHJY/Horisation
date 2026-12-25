@@ -29,7 +29,8 @@ The plan ID **edits**. No public response may contain it.
 - Entries left on a day that was removed stay out.
 
 An admin or horizon can take a guide down on its page, and put it back. Until
-then nobody else sees it, and the owner can neither update nor remove it.
+then nobody else sees it, and the owner can neither update nor unpublish it.
+Deleting the whole trip still removes it, with the record of the take-down.
 
 ## Copying (needs an account)
 

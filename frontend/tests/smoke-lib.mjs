@@ -118,6 +118,9 @@ export async function mockApi(context, { loggedIn = true, user = USER } = {}) {
     return { ok: true, user: { username, display_name: username[0].toUpperCase() + username.slice(1), avatar_url: null, role: 'user', bio: '' } }
   }))
   await context.route('**/api/tarot/deck', json({ ok: true, count: DECK.length, cards: DECK, positions: POSITIONS }))
+  const guide = { id: 'guide-1', title: 'Smoke trip', city: 'Kyoto', intro: '', cover_url: null, num_days: 1, shared_by: 'Mia', updated_at: '2026-12-25T18:00:00', mine: false }
+  await context.route('**/api/travel/guides?*', json({ ok: true, guides: [guide], has_more: false }))
+  await context.route('**/api/travel/guides/guide-1', json({ ok: true, guide: { ...guide, entries: [{ id: 1, day_number: 1, type: 'lunch', time_start: '12:00', time_end: null, name: 'Lunch', address: null }] } }))
   await context.route('**/api/version', json({ ok: true, release: { version: '0.0.0-smoke', git_sha: 'smoke', released_at: new Date().toISOString(), summary_en: '', summary_zh: '' } }))
   await context.route('**/api/version/history*', json({ ok: true, releases: [] }))
 }

@@ -278,18 +278,19 @@ def test_the_author_shows_by_display_name_and_never_by_username(alice, visitor, 
 
 
 def test_search_by_city_and_paging(alice, visitor, monkeypatch):
-    for name, city in (('A', 'Kyoto'), ('B', '东京 Tokyo'), ('C', '100%')):
+    for name, city in (('A', 'Kyoto'), ('B', '东京 Tokyo'), ('C', '100%'), ('D', 'Évora')):
         pid = new_plan(alice, name)
         add_entry(alice, pid, day_number=1, name='x')
         publish(alice, pid, city=city)
     find = lambda q: [g['title'] for g in visitor.get('/api/travel/guides', query_string={'city': q})   # noqa: E731
                       .get_json()['guides']]
-    assert find('') == ['C', 'B', 'A'], 'newest first'
+    assert find('') == ['D', 'C', 'B', 'A'], 'newest first'
+    assert find('évora') == find('ÉVORA') == ['D']
     assert find('KYO') == ['B', 'A'] and find(' 东京 ') == ['B'] and find('%') == ['C'] and find('_') == []
     monkeypatch.setattr(travel_guide_db, 'PAGE_SIZE', 2)
     page = lambda o: visitor.get(f'/api/travel/guides?offset={o}').get_json()   # noqa: E731
-    assert ([g['title'] for g in page(0)['guides']], page(0)['has_more']) == (['C', 'B'], True)
-    assert ([g['title'] for g in page(2)['guides']], page(2)['has_more']) == (['A'], False)
+    assert ([g['title'] for g in page(0)['guides']], page(0)['has_more']) == (['D', 'C'], True)
+    assert ([g['title'] for g in page(2)['guides']], page(2)['has_more']) == (['B', 'A'], False)
     assert page(-5)['guides'] == page(0)['guides']
 
 
@@ -373,6 +374,16 @@ def test_the_day_limit_refuses_the_whole_copy(alice, carol, trip):
     plan = travel_db.get_plan(mine)
     assert plan['num_days'] == travel_db.MAX_DAYS - 1 and plan['entries'] == []
     assert copy(carol, gid, plan_id=mine, day=1).status_code == 201
+
+
+def test_a_trip_from_before_the_limit_is_copied_day_by_day(alice, carol, trip):
+    with travel_db.Session() as s:
+        s.get(travel_db.TravelPlan, trip).num_days = 45
+        s.commit()
+    gid = publish(alice, trip)
+    refused(copy(carol, gid), 409, 'PLAN_FULL')
+    assert carol.get('/api/travel/my').get_json()['plans'] == []
+    assert copy(carol, gid, day=1).status_code == 201
 
 
 def test_a_trip_cannot_be_made_endless(alice, trip):

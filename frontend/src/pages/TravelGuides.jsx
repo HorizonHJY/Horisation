@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { errText, useI18n } from '../i18n'
@@ -38,6 +38,8 @@ export default function TravelGuides() {
   const [text, setText] = useState(city)
   const [data, setData] = useState(null)      // { guides, has_more } | { error }
   const [loadingMore, setLoadingMore] = useState(false)
+  const shown = useRef(city)
+  shown.current = city
   const url = offset => `/api/travel/guides?city=${encodeURIComponent(city)}&offset=${offset}`
 
   // The search lives in the URL, so coming back from a guide keeps it.
@@ -57,6 +59,7 @@ export default function TravelGuides() {
     setLoadingMore(true)
     const d = await api.get(url(data.guides.length))
     setLoadingMore(false)
+    if (shown.current !== city) return   // the search changed meanwhile
     // One published meanwhile shifts the pages; never show a guide twice.
     if (d.ok) setData(p => ({ ...d, guides: [...p.guides, ...d.guides.filter(g => !p.guides.some(x => x.id === g.id))] }))
   }
