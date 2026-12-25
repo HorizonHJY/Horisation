@@ -1,6 +1,8 @@
 """Online Gomoku end to end on the server: real Socket.IO clients, a real SQLite file."""
 import json
 import os
+import sqlite3
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
@@ -39,7 +41,7 @@ def net(store, monkeypatch):
     """`net('ann')` connects one browser tab signed in as ann."""
     monkeypatch.setattr(friends_socket.user_manager, 'validate_session',
                         lambda token: {'username': token} if token else None)
-    monkeypatch.setattr(ctl, '_open_sids', set())
+    monkeypatch.setattr(ctl, '_open_sids', {})
     monkeypatch.setattr(ctl.socketio, 'start_background_task', lambda *a: None)   # the sweep covers it
     app = Flask(__name__)
     app.secret_key = 't'
@@ -161,7 +163,7 @@ def test_two_minutes_offline_loses_and_the_room_stays_listed(net, store):
     ann, bob, room_id = started(net)
     ann.client.disconnect()
     store['now'] += gomoku.GRACE_MS - 1
-    db.renew(list(ctl._open_sids))
+    db.renew(dict(ctl._open_sids))
     ctl._run_once()
     assert view(room_id)['status'] == 'playing'
     store['now'] += 1
@@ -248,6 +250,86 @@ def test_renewed_leases_stay(net, store):
     assert view(room_id)['away'] == {}
 
 
+def test_a_lapsed_lease_of_a_live_socket_comes_back(net, store):
+    ann, bob, room_id = started(net)
+    store['now'] += db.LEASE_MS + 1              # this process stood still
+    ctl._run_once()
+    assert set(view(room_id)['away']) == {'ann', 'bob'}
+    ctl._run_once(renew=True)
+    assert view(room_id)['away'] == {}
+
+
+def test_a_socket_closed_while_renewing_leaves_no_ghost(net, store, monkeypatch):
+    ann, bob, room_id = started(net)
+    renew = db.renew
+
+    def closing(held):
+        sid = next(s for s, (_, user) in held.items() if user == 'ann')
+        ctl._open_sids.pop(sid)
+        db.detach(sid)
+        renew(held)
+    monkeypatch.setattr(db, 'renew', closing)
+    ctl._run_once(renew=True)
+    assert set(view(room_id)['away']) == {'ann'}
+
+
+def test_leave_pressed_as_the_game_starts_answers_with_the_countdown(net):
+    ann, bob, room_id = started(net)
+    assert ann.send('game_leave') == {'ok': True, 'countdown': True}
+    ann.send('game_leave_cancel')
+    ann.send('game_resign')
+    assert ann.send('game_leave') == {'ok': True, 'countdown': False}
+
+
+def test_the_countdown_ends_the_game_without_the_sweep(net, store, monkeypatch):
+    ann, bob, room_id = started(net)
+    monkeypatch.setattr(ctl.socketio, 'sleep', lambda _: store.update(now=store['now'] + gomoku.LEAVE_MS + 20))
+    monkeypatch.setattr(ctl.socketio, 'start_background_task', lambda fn, *a: fn(*a))
+    ann.send('game_leave')
+    assert view(room_id)['result']['winner'] == 'bob' and view(room_id)['host'] == 'bob'
+
+
+def test_opening_a_missing_room_keeps_the_seat(net):
+    ann, bob, room_id = started(net)
+    assert ann.send('game_open', room_id='nope')['code'] == 'GOMOKU_ROOM_GONE'
+    assert view(room_id)['away'] == {}
+
+
+def test_a_refused_action_tells_only_the_sender(net):
+    ann, bob, room_id = started(net)
+    bob.client.get_received(), ann.client.get_received()
+    assert not bob.send('game_move', index=0, move_no=0)['ok']
+    assert [m['name'] for m in bob.client.get_received()].count('game_state') == 1
+    assert ann.client.get_received() == []
+
+
+def test_an_unexpected_error_is_still_answered(net):
+    assert net('ann').send('game_create', name='\ud800') == {'ok': False, 'code': 'GENERIC'}
+
+
+def test_a_deadline_applied_by_a_failing_event_is_still_announced(net, store, monkeypatch):
+    ann, bob, room_id = started(net)
+    ann.send('game_leave')
+    store['now'] += gomoku.LEAVE_MS + 1
+
+    def busy(*_):
+        raise RuntimeError('database is locked')
+    monkeypatch.setattr(gomoku, 'set_ready', busy)
+    ann.client.get_received()
+    assert bob.send('game_ready') == {'ok': False, 'code': 'GENERIC'}
+    told = [m['args'][0] for m in ann.client.get_received() if m['name'] == 'game_state']
+    assert told and told[-1]['result']['winner'] == 'bob'
+
+
+def test_a_refusal_is_answered_even_if_the_state_push_fails(net, monkeypatch):
+    ann, bob, room_id = started(net)
+
+    def busy(*_):
+        raise RuntimeError('database is locked')
+    monkeypatch.setattr(db, 'get_room', busy)
+    assert bob.send('game_move', index=0, move_no=0) == {'ok': False, 'code': 'GOMOKU_NOT_YOUR_TURN'}
+
+
 def test_two_people_cannot_take_one_seat(store):
     room_id, _ = db.create_room('x', 'ann')
 
@@ -277,6 +359,26 @@ def test_double_confirm_places_one_stone(store):
     with ThreadPoolExecutor(4) as pool:
         assert sorted(pool.map(click, range(4))) == ['GOMOKU_NOT_YOUR_TURN'] * 3 + ['ok']
     assert len(db.get_room(room_id)['moves']) == 1
+
+
+def test_workers_starting_together_all_come_up(tmp_path):
+    code = ('import sys, time; from sqlalchemy import create_engine; from Backend.Controller import gomoku_db as db;'
+            'db.engine = create_engine(sys.argv[1]); print("up", flush=True); sys.stdin.readline(); db.init_gomoku_db()')
+    url = f'sqlite:///{tmp_path}/boot.db'
+    with sqlite3.connect(tmp_path / 'boot.db') as c:
+        c.execute('PRAGMA journal_mode=WAL')
+        c.execute('CREATE TABLE game_rooms (id VARCHAR(36) PRIMARY KEY)')
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    workers = [subprocess.Popen([sys.executable, '-c', code, url], cwd=root, text=True, stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(4)]
+    for w in workers:
+        while w.stdout.readline().strip() != 'up':
+            assert w.poll() is None, w.stderr.read()
+    for w in workers:
+        w.stdin.write('\n'); w.stdin.flush()
+    for w in workers:
+        _, err = w.communicate(timeout=60)
+        assert w.returncode == 0, err
 
 
 def test_migration_from_the_old_table_and_again(tmp_path, monkeypatch):

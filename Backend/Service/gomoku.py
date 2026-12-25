@@ -42,7 +42,7 @@ def new_state() -> dict:
         'turn_banked': 0,       # ms of this turn from before the clock was stopped
         'undo_used': [],
         'undo_by': None,        # an unanswered request
-        'undo_refused_at': None,  # move count of the last refusal
+        'undo_refused_at': {},  # username -> move count when they were refused
         'leave': None,          # {'by': username, 'at': deadline ms}
         'result': None,
         'game_no': 0,
@@ -171,7 +171,7 @@ def _vacate(room, username):
 def _clear_game(room):
     """Forget the last game (a new opponent sat down, or a new game starts)."""
     room.update(moves=[], used={'black': 0, 'white': 0}, turn_started=None, turn_banked=0,
-                undo_used=[], undo_by=None, undo_refused_at=None, leave=None, result=None,
+                undo_used=[], undo_by=None, undo_refused_at={}, leave=None, result=None,
                 started_at=None)
 
 
@@ -247,7 +247,7 @@ def _undo_count(room, username) -> int:
 def can_ask_undo(room, username) -> bool:
     return (is_playing(room) and username in seats(room) and not is_frozen(room)
             and username not in room['undo_used'] and room['undo_by'] is None
-            and room['undo_refused_at'] != len(room['moves']) and _undo_count(room, username) > 0)
+            and room['undo_refused_at'].get(username) != len(room['moves']) and _undo_count(room, username) > 0)
 
 
 def ask_undo(room, username):
@@ -268,12 +268,12 @@ def answer_undo(room, username, accept, now):
         raise GomokuError('GOMOKU_FROZEN')
     room['undo_by'] = None
     if not accept:
-        room['undo_refused_at'] = len(room['moves'])
+        room['undo_refused_at'][asker] = len(room['moves'])
         return
     _bank_turn(room, now)     # thinking already done stays in the totals
     del room['moves'][-_undo_count(room, asker):]
     room['undo_used'].append(asker)
-    room['undo_refused_at'] = None
+    room['undo_refused_at'] = {}
 
 
 def resign(room, username, now):

@@ -101,9 +101,6 @@ export default function GomokuBoard({ moves, selected, onSelect, onConfirm, myCo
             <Placed key={index} index={index} color={colorOfMove(n)} fresh={n >= freshFrom} />
           ))}
           {lifting.filter(s => !taken.has(s.index)).map(s => <Placed key={`up-${s.index}`} {...s} lifting />)}
-          {last !== null && !wins && (
-            <circle className="gk-last" cx={at(last)[0]} cy={at(last)[1]} r="5.2" data-last={last} />
-          )}
           {wins && (
             <g className="gk-win" aria-hidden="true">
               <line x1={wins[0][0]} y1={wins[0][1]} x2={wins[1][0]} y2={wins[1][1]} />
@@ -111,6 +108,9 @@ export default function GomokuBoard({ moves, selected, onSelect, onConfirm, myCo
                 <circle key={index} cx={at(index)[0]} cy={at(index)[1]} r="19.4" style={{ animationDelay: `${i * .09}s` }} data-win={index} />
               ))}
             </g>
+          )}
+          {last !== null && (
+            <circle className="gk-last" cx={at(last)[0]} cy={at(last)[1]} r="5.2" data-last={last} />
           )}
           {active && point && (
             <g className="gk-aim" pointerEvents="none" data-selected={selected}>

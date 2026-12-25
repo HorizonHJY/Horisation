@@ -24,7 +24,7 @@ All in `Backend/Service/gomoku.py`, with the server's clock.
 
 | Case | What happens |
 |---|---|
-| Undo | Once per player per game, only with the opponent's agreement. Takes back your last stone, and the reply to it if there is one. Used up only when agreed. After a refusal you can ask again once another stone is down. Time already spent stays spent |
+| Undo | Once per player per game, only with the opponent's agreement. Takes back your last stone, and the reply to it if there is one. Used up only when agreed. After a refusal the one who asked can ask again once another stone is down. Time already spent stays spent |
 | Resign | After a second question |
 | Leave during a game | 3 s warning with *Keep playing*; then you are out and have lost. While one player's 3 s run the other cannot start leaving |
 | Leave outside a game | Free. The room stays in the lobby; if the host left, the one who stayed is host. An empty room is deleted |
@@ -57,7 +57,8 @@ through `errors.GOMOKU_*`:
 `game_join_lobby`, `game_leave_lobby`, `game_create {name}`, `game_sit`,
 `game_open`, `game_close`, `game_ready {ready}`, `game_move {index, move_no}`,
 `game_undo_ask`, `game_undo_answer {accept}`, `game_resign`, `game_leave`,
-`game_leave_cancel`, `game_kick`. All but the first three carry `room_id`.
+`game_leave_cancel`, `game_kick`. `game_leave` answers `countdown`: true when the
+3 s run, false when the seat is already empty. All but the first three carry `room_id`.
 
 Server to client: `rooms_updated` (lobby), `game_state` (the whole room, same for
 everyone in it), `game_gone`. A room carries `rev`; the client drops anything
@@ -68,6 +69,10 @@ built, never timestamps, so a wrong phone clock does not matter.
 gomoku registers with `socketio_instance.on_disconnect`.
 
 Tables: [`game_rooms`, `game_presence`](data_storage.md#table-game_rooms-online-gomoku).
+
+The server checks that a socket is signed in, not its role: `features.js` hides
+the page from vip and user, but the events themselves are open to any member, as
+before.
 
 ## Tests
 

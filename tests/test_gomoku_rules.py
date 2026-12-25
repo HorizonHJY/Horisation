@@ -181,7 +181,11 @@ def test_refused_undo_is_not_used_up_but_cannot_be_repeated_at_once():
     g.answer_undo(room, 'bob', False, now)
     assert room['undo_used'] == [] and len(room['moves']) == 1
     assert code(g.ask_undo, room, 'ann') == 'GOMOKU_UNDO_UNAVAILABLE'
-    play(room, [15], now)
+    now = play(room, [15], now)
+    g.ask_undo(room, 'ann')
+    g.answer_undo(room, 'bob', False, now)
+    assert g.can_ask_undo(room, 'bob')           # being refused concerns only the one who asked
+    play(room, [1], now)
     g.ask_undo(room, 'ann')
     assert room['undo_by'] == 'ann'
 

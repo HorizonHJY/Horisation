@@ -3,6 +3,7 @@ import { useSocket } from '../SocketProvider'
 import { isNewer } from '../../lib/gomoku'
 
 const ACK_MS = 8000
+const RETRY_MS = 1500
 
 /**
  * The page's side of the game_* events. The connection belongs to
@@ -49,13 +50,18 @@ export default function useGomoku(roomId, onGone) {
     const onRoomGone = ({ room_id: id }) => { if (id === roomId) gone.current('GOMOKU_ROOM_GONE') }
     socket.on('game_state', onState)
     socket.on('game_gone', onRoomGone)
-    send('game_open', { room_id: roomId }).then((ack) => {
+    // Until the server has answered this player counts as away, so keep asking.
+    let retry
+    const open = () => send('game_open', { room_id: roomId }).then((ack) => {
       if (!live) return
       if (ack.ok) take(ack.room)
-      else if (ack.code !== 'GOMOKU_OFFLINE') gone.current(ack.code)
+      else if (ack.code === 'GOMOKU_ROOM_GONE' || ack.code === 'INVALID_SESSION') gone.current(ack.code)
+      else retry = setTimeout(open, RETRY_MS)
     })
+    open()
     return () => {
       live = false
+      clearTimeout(retry)
       socket.off('game_state', onState)
       socket.off('game_gone', onRoomGone)
       if (socket.connected) socket.emit('game_close')

@@ -59,7 +59,7 @@ export default function Room({ room, me, connected, send, leaving, onExit, say }
     const ended = room.status === 'finished' && room.result && before?.status !== 'finished'
     if (before && room.moves.length > before.moves.length) sound.play('stone')
     else if (before && playing && before.game_no === room.game_no && room.moves.length < before.moves.length) sound.play('undo')
-    if (started) { sound.play('start'); setBanner(true); setShowResult(false); setResigning(false) }
+    if (started) { clearTimeout(resultTimer.current); sound.play('start'); setBanner(true); setShowResult(false); setResigning(false) }
     if (!playing) setResigning(false)
     if (room.status === 'waiting') setShowResult(false)
     const mine = [room.result?.black, room.result?.white].includes(me)
@@ -93,10 +93,11 @@ export default function Room({ room, me, connected, send, leaving, onExit, say }
     if (!isSeated) { onExit(null); return }
     leaving.current = !playing
     const ack = await ask('game_leave')
-    if (!ack.ok) leaving.current = false
+    // The game may have started just as Leave was pressed: then the countdown runs.
+    if (!ack.ok || ack.countdown) leaving.current = false
     else if (leaving.current) onExit(null)
   }
-  const ready = (value) => { setShowResult(false); return ask('game_ready', { ready: value }) }
+  const ready = (value) => { clearTimeout(resultTimer.current); setShowResult(false); return ask('game_ready', { ready: value }) }
   const iAmReady = room.ready.includes(me)
 
   const log = useMemo(() => room.moves.map(([index, ms], n) => ({ n: n + 1, index, ms, color: colorOfMove(n) })).reverse(), [room.moves])

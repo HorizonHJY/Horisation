@@ -31,8 +31,9 @@ LOBBY = 'lobby'
 SWEEP_SECONDS = 1
 RENEW_SECONDS = 15
 
-# Sockets of this process that have a room open; their leases are renewed here.
-_open_sids: set = set()
+# Sockets of this process that have a room open, sid -> (room id, username);
+# their leases are renewed here.
+_open_sids: dict = {}
 
 
 # ── Telling people ────────────────────────────────────────────────────────────
@@ -41,18 +42,31 @@ def _broadcast_rooms():
     socketio.emit('rooms_updated', {'rooms': [db.summary(r) for r in db.list_rooms()]}, room=LOBBY)
 
 
-def _broadcast_state(room_id):
+def _broadcast_state(room_id, to=None):
     room = db.get_room(room_id)
+    to = to or f'game_{room_id}'
     if room:
-        socketio.emit('game_state', db.public(room), room=f'game_{room_id}')
+        socketio.emit('game_state', db.public(room), room=to)
     else:
-        socketio.emit('game_gone', {'room_id': room_id}, room=f'game_{room_id}')
+        socketio.emit('game_gone', {'room_id': room_id}, room=to)
 
 
 def _broadcast(*room_ids):
     for room_id in dict.fromkeys(r for r in room_ids if r):
         _broadcast_state(room_id)
     _broadcast_rooms()
+
+
+def _show_real_state(room_id, everyone):
+    """After a failed event: the sender's picture was probably out of date.
+    Everyone needs the new one if a passed deadline was applied on the way."""
+    try:
+        if everyone:
+            _broadcast(room_id)
+        elif room_id:
+            _broadcast_state(room_id, to=request.sid)
+    except Exception:
+        log.exception('gomoku state push failed')
 
 
 # ── Handler shell ─────────────────────────────────────────────────────────────
@@ -71,12 +85,13 @@ def _event(name):
                 return {'ok': False, 'code': 'GOMOKU_ROOM_GONE'}
             try:
                 return {'ok': True, **(fn(user['username'], data) or {})}
-            except gomoku.GomokuError as exc:
-                # The sender's picture was out of date, or a deadline had just
-                # passed and was applied on the way: show them the real one.
-                if data.get('room_id'):
-                    _broadcast(data['room_id'])
-                return {'ok': False, 'code': exc.code}
+            except Exception as exc:
+                refused = isinstance(exc, gomoku.GomokuError)
+                if not refused:   # a busy database, say
+                    log.exception('gomoku event %s failed', name)
+                _show_real_state(data.get('room_id'), everyone=getattr(exc, 'settled', False))
+                # Always an answer: without one the page would wait.
+                return {'ok': False, 'code': exc.code if refused else 'GENERIC'}
         return handler
     return wrap
 
@@ -106,7 +121,7 @@ def on_leave_lobby(username, data):
 def _open(room_id, username):
     """Show the room on this socket. A seated player counts as present."""
     before = db.enter(request.sid, room_id, username)
-    _open_sids.add(request.sid)
+    _open_sids[request.sid] = (room_id, username)
     if before:
         leave_room(f'game_{before}')
     join_room(f'game_{room_id}')
@@ -169,12 +184,14 @@ def on_undo_answer(username, data):
 
 @_event('game_leave')
 def on_leave(username, data):
-    """Outside a game the seat empties now; in one, a three-second countdown runs."""
+    """Outside a game the seat empties now; in one, a three-second countdown runs.
+    `countdown` says which: the game may have started as Leave was pressed."""
     room_id = data.get('room_id')
     room = db.apply(room_id, gomoku.leave, username, timed=True)
     _broadcast(room_id)
     if room and room['leave']:
         socketio.start_background_task(_finish_leave, room_id)
+    return {'countdown': bool(room and room['leave'])}
 
 
 def _finish_leave(room_id):
@@ -192,7 +209,7 @@ _room_action('game_kick', gomoku.kick)
 # ── Dropped connections and deadlines ─────────────────────────────────────────
 
 def _gone(sid):
-    _open_sids.discard(sid)
+    _open_sids.pop(sid, None)
     room_id = db.detach(sid)
     if room_id:
         leave_room(f'game_{room_id}', sid=sid)
@@ -207,7 +224,10 @@ def _on_socket_gone(sid):
 
 def _run_once(renew=False):
     if renew:
-        db.renew(list(_open_sids))
+        held = dict(_open_sids)
+        db.renew(held)
+        for sid in held.keys() - _open_sids.keys():   # closed while we wrote
+            db.detach(sid)
     changed = db.sweep()
     if changed:
         _broadcast(*changed)

@@ -194,6 +194,11 @@ try {
     await sleep(500)
     await act(a, 'undo')
     await b.page.locator('.gk-ask').waitFor(); await shot(b, '3-undo'); await allOnScreen(phone ? 844 : 900)
+    if (phone) {
+      await b.page.setViewportSize({ width, height: 664 }); await sleep(200)
+      for (const el of await b.page.locator('.gk-ask .gk-btn').all()) { const r = await el.boundingBox(); assert.ok(r.y + r.height <= 664 && r.x + r.width <= width, 'undo answer off a short screen') }
+      await shot(b, '3b-undo-short'); await b.page.setViewportSize({ width, height: 844 })
+    }
     await b.page.locator('.gk-ask .gk-btn--main').click()
     await until(async () => await stones(a) === 2 && await stones(b) === 2, 'two stones back')
     assert.equal(await tone(a, 'bottom'), 'turn')

@@ -47,24 +47,27 @@ _ROOM_COLUMNS = (
 
 
 def _missing_room_columns(conn) -> list:
-    existing = {c['name'] for c in inspect(conn).get_columns('game_rooms')}
+    seen = inspect(conn)
+    if not seen.has_table('game_rooms') or not seen.has_table('game_presence'):
+        return list(_ROOM_COLUMNS)
+    existing = {c['name'] for c in seen.get_columns('game_rooms')}
     return [(name, ddl) for name, ddl in _ROOM_COLUMNS if name not in existing]
 
 
 def init_gomoku_db():
     """Create `game_presence`, add what an older `game_rooms` lacks. Safe to re-run.
 
-    The columns are read again under the write lock, so two workers starting
-    together cannot both add one. Rooms from before have an empty `state` and
+    Everything is read again under the write lock, so workers starting together
+    cannot both create the table or add a column. Rooms from before have an empty `state` and
     load as a waiting room; with nobody connected they expire on their own.
     """
-    Base.metadata.create_all(engine, tables=[GameRoom.__table__, GamePresence.__table__])
     with engine.connect() as conn:
         if not _missing_room_columns(conn):
             return
     with engine.connect() as conn:
         if conn.dialect.name == 'sqlite':
             conn.exec_driver_sql('BEGIN IMMEDIATE')
+        Base.metadata.create_all(conn, tables=[GameRoom.__table__, GamePresence.__table__])
         for name, ddl in _missing_room_columns(conn):
             conn.execute(text(f'ALTER TABLE game_rooms ADD COLUMN {name} {ddl}'))
         conn.commit()
@@ -202,6 +205,18 @@ def settle_room(room_id, now=None) -> bool:
         return bool(row) and _settle_row(s, row, now)
 
 
+@contextmanager
+def _settled_first(room_id, now):
+    """Passed deadlines count even if the action itself then fails; the
+    error says so (`settled`), because everyone then has to see the new state."""
+    settled = settle_room(str(room_id or ''), now)
+    try:
+        yield
+    except Exception as exc:
+        exc.settled = settled
+        raise
+
+
 def apply(room_id, rule, *args, now=None, timed=False):
     """Run one rule from Backend.Service.gomoku on a room and store the result.
 
@@ -210,8 +225,7 @@ def apply(room_id, rule, *args, now=None, timed=False):
     the sweep has been round. Returns the room, or None when it is now empty.
     """
     now = now_ms() if now is None else now
-    settle_room(str(room_id or ''), now)
-    with _write_session() as s:
+    with _settled_first(room_id, now), _write_session() as s:
         row = s.get(GameRoom, str(room_id or ''))
         if row is None:
             raise gomoku.GomokuError('GOMOKU_ROOM_GONE')
@@ -249,8 +263,7 @@ def create_room(name, username):
 
 
 def sit(room_id, username):
-    settle_room(str(room_id or ''))
-    with _write_session() as s:
+    with _settled_first(room_id, now_ms()), _write_session() as s:
         row = s.get(GameRoom, str(room_id or ''))
         if row is None:
             raise gomoku.GomokuError('GOMOKU_ROOM_GONE')
@@ -278,15 +291,18 @@ def _sync_presence(s, row, now) -> bool:
 def enter(sid, room_id, username, now=None):
     """This socket shows this room now. A socket shows one room at a time."""
     now = now_ms() if now is None else now
-    settle_room(str(room_id or ''), now)
-    left = detach(sid, now, keep=room_id)
-    with _write_session() as s:
-        row = s.get(GameRoom, str(room_id or ''))
-        if row is None:
-            raise gomoku.GomokuError('GOMOKU_ROOM_GONE')
-        s.merge(GamePresence(sid=sid, room_id=row.id, username=username, seen_at=now))
-        s.flush()
-        _sync_presence(s, row, now)
+    with _settled_first(room_id, now):
+        with Session() as s:   # before letting go of the room it shows now
+            if s.get(GameRoom, str(room_id or '')) is None:
+                raise gomoku.GomokuError('GOMOKU_ROOM_GONE')
+        left = detach(sid, now, keep=room_id)
+        with _write_session() as s:
+            row = s.get(GameRoom, str(room_id or ''))
+            if row is None:
+                raise gomoku.GomokuError('GOMOKU_ROOM_GONE')
+            s.merge(GamePresence(sid=sid, room_id=row.id, username=username, seen_at=now))
+            s.flush()
+            _sync_presence(s, row, now)
     return left
 
 
@@ -310,13 +326,17 @@ def detach(sid, now=None, keep=None):
         return room_id
 
 
-def renew(sids, now=None):
-    """Extend the lease of the sockets this process holds."""
-    if sids:
+def renew(held, now=None):
+    """Extend the leases of the sockets this process holds, `{sid: (room id,
+    username)}`. A lease that ran out while the socket lived is written again;
+    the next sweep then finds the player present and calls them back."""
+    if held:
         now = now_ms() if now is None else now
         with _write_session() as s:
-            s.query(GamePresence).filter(GamePresence.sid.in_(list(sids))).update(
-                {'seen_at': now}, synchronize_session=False)
+            rooms = {r for (r,) in s.query(GameRoom.id)}
+            for sid, (room_id, username) in held.items():
+                if room_id in rooms:
+                    s.merge(GamePresence(sid=sid, room_id=room_id, username=username, seen_at=now))
 
 
 def sweep(now=None) -> list:
@@ -331,9 +351,9 @@ def sweep(now=None) -> list:
         todo = []
         for row in s.query(GameRoom):
             room = _load(row)
-            unmarked = [u for u in gomoku.seats(room) if u not in room['away']]
-            gone = bool(unmarked) and not set(unmarked) <= _present(s, row.id)
-            if row.id in dead or gone or gomoku.is_due(room, now):
+            here = _present(s, row.id)
+            moved = any((u in here) == (u in room['away']) for u in gomoku.seats(room))
+            if row.id in dead or moved or gomoku.is_due(room, now):
                 todo.append(row.id)
     changed = []
     if dead:
