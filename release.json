@@ -1,8 +1,8 @@
 {
-  "version": "1.0.83",
-  "display": "1.0.83",
-  "git_sha": "c6465da",
-  "released_at": "2026-12-25T00:31:32Z",
-  "summary_zh": "手机上进入集市、留言板、塔罗等页面时，底部多了一条玻璃质感的切换条，点一下就能在同组的三个主要功能之间切换；菜单里原来的「社区」拆成了「交易」和「社交」两组。",
-  "summary_en": "On a phone, pages such as Market, Message Board and Tarot now have a glass bar at the bottom that switches between the three main pages of the same group in one tap. The former \"Community\" menu group is now two groups, \"Trade\" and \"Social\"."
+  "version": "1.0.86",
+  "display": "1.0.86",
+  "git_sha": "20bed7b",
+  "released_at": "2026-12-25T17:46:34Z",
+  "summary_zh": "分账新建账本后，创建者默认参与分摊；从好友添加可以一次选几个人，添加按钮也更大、更整齐。",
+  "summary_en": "New bills now include their creator in the split, and you can add several friends at once with larger, tidier buttons."
 }

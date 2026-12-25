@@ -1,0 +1,52 @@
+// Short synthesized cues: Web Audio only, no audio files. A page describes its
+// cues and gets a player; the on / off choice is remembered under `key`.
+// Nothing is created until a user gesture calls unlock().
+//
+// A cue is a list of [type, startHz, endHz, offsetSeconds, durationSeconds, gain].
+
+export const cueSeconds = cue => Math.max(0, ...(cue || []).map(([, , , at, length]) => at + length))
+
+export function loadOn(key) {
+  try { return localStorage.getItem(key) !== 'off' } catch { return true }
+}
+export function saveOn(key, on) {
+  try { localStorage.setItem(key, on ? 'on' : 'off') } catch { /* Session-only preference. */ }
+}
+
+export function createSound({ key, cues, AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext }) {
+  let context = null, on = loadOn(key)
+  return {
+    get on() { return on },
+    setOn(value) { on = !!value; saveOn(key, on) },
+    /** Call synchronously inside a click handler; browsers refuse audio otherwise. */
+    unlock() {
+      if (!on || !AudioContextClass) return
+      try {
+        context = context || new AudioContextClass()
+        // 'suspended' before the first gesture, 'interrupted' on iOS after a call or a lock.
+        if (context.state !== 'running' && context.state !== 'closed') context.resume()?.catch?.(() => {})
+      } catch { context = null }
+    },
+    play(name) {
+      const cue = cues[name]
+      if (!on || !context || !cue || context.state !== 'running') return false
+      try {
+        const start = context.currentTime + 0.01
+        for (const [type, from, to, at, length, gain] of cue) {
+          const oscillator = context.createOscillator(), envelope = context.createGain()
+          oscillator.type = type
+          oscillator.frequency.setValueAtTime(from, start + at)
+          if (to !== from) oscillator.frequency.exponentialRampToValueAtTime(to, start + at + length)
+          envelope.gain.setValueAtTime(0.0001, start + at)
+          envelope.gain.exponentialRampToValueAtTime(gain, start + at + Math.min(0.012, length / 4))
+          envelope.gain.exponentialRampToValueAtTime(0.0001, start + at + length)
+          oscillator.connect(envelope).connect(context.destination)
+          oscillator.start(start + at)
+          oscillator.stop(start + at + length + 0.02)
+        }
+        return true
+      } catch { return false }
+    },
+    close() { try { context?.close() } catch { /* already closed */ } context = null },
+  }
+}

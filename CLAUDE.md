@@ -52,8 +52,9 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `Backend/Controller/friends_controller.py` | `/api/friends/*` — search, requests, private chat, contact-sharing approval, and `/conversations` (every DM room with last line + unread, **non-friends included** — the Chats list) |
 | `Backend/Controller/friends_socket.py` | **The app's only `connect`/`disconnect` handler** plus private chat and the push helpers. python-socketio keys handlers by event name, so a second `@socketio.on('connect')` anywhere would silently replace this one — put per-connection work here instead. |
 | `Backend/Controller/socketio_instance.py` | Shared `socketio` object and the sid→user registry that the single connect handler fills (`user_for_sid`) |
-| `Backend/Controller/game_controller.py` | `/api/game/*` + Socket.IO events: online Gomoku rooms and moves |
+| `Backend/Service/gomoku.py` / `Backend/Controller/gomoku_db.py` / `game_controller.py` | **Online Gomoku.** Pure rules (state machine, server clock passed in) / storage under `BEGIN IMMEDIATE` with `game_presence` leases and the additive `game_rooms` migration / thin `game_*` Socket.IO events plus a one-second deadline worker. Socket only, no HTTP routes. Disconnects arrive through `socketio_instance.on_disconnect`, never a second handler. Rules, events and tests: `Doc/gomoku.md`. |
 | `Backend/Controller/travel_controller.py` / `travel_db.py` | `/api/travel/*` — multi-day itinerary planner, shareable 6-char plan id |
+| `frontend/src/pages/BillSplit.jsx` / `frontend/src/components/BillMembersTable.jsx` | Members, expenses and settlement. Use `members_view` for accounts and guests, with legacy fallback in `lib/billMembers.js`. |
 | `Backend/Controller/bill_controller.py` / `bill_db.py` | `/api/bill/*` — bill splitting, shareable 6-char bill id |
 | `Backend/Controller/market_task_controller.py` / `market_task_db.py` | `/api/market/tasks/*` — task board. `tasks.kind` is `request` (need help, `bounty`) or `offer` (I can help, `bounty` = the helper's fee, 0 = free / negotiable). Lifecycles differ: request `open → in_progress → completed`, offer `open ⇄ closed`. `_migrate_task_columns` inspects, then adds missing columns; a failure raises. Page `frontend/src/pages/Tasks.jsx`; browser check `frontend/tests/tasks-kind-check.mjs`. |
 | `Backend/Controller/weather_controller.py` | `/api/weather` — current weather with WMO and 10 m wind speed/gust in km/h + tomorrow including WMO (Open-Meteo, St. Louis, 10-min cache). `/api/weather/history` — rolling 30-day daily temps `[{date, hi_c, hi_f, lo_c, lo_f, wmo, is_forecast, is_today}, …]` (one call with `past_days=23&forecast_days=7`, 1-hour cache). Both units always, after a 2026-09-20 mislabel incident. |
@@ -129,6 +130,8 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `frontend/src/lib/farm.js` | Pure farm presentation helpers: `plotState` never promotes a server-growing crop to ripe; `growthInfo` (stage config `GROWTH_STAGES`, seconds to next stage / to ripe), `fieldStage` (adds `sown`, the seeds shown for the first tenth of the growth time, to what the land draws), `menuModel` (what the plot menu offers per state; a tree pit gets only its tree, a field plot never a tree), `isPit` / `fieldPlots` / `pitOf` / `plotName` for the tree pits beside the field, `plotDetails`, `isWilting`, `stolenBubbles`, `skyPhase` (day / dusk / night, Chicago); `secondsLeft`, `fmtDuration`, `groupShop`, `sellTotal`, `canSteal`. Unit coverage is in the explicit npm test list; browser matrix in `frontend/tests/farm-ui-check.mjs`. |
 | `components/farm/HarvestAll.jsx`, `XpGuide.jsx`, `PriceHistory.jsx`, `FarmPlay.css` + `lib/farmHarvest.js`, `farmShop.js`, `farmPrices.js` | Farm: harvest-all button and its summary, unlock distance and XP guide, price accordion with an inline SVG chart (7 / 30 days, keyboard, table). Pure helpers are unit-tested; browser check `frontend/tests/farm-gameplay-check.mjs`. |
 | `frontend/src/lib/radialMenu.js` | Geometry of the farm plot menu, numbers only: `radialLayout({seeds, width})` (one ring up to 7, 7 + 5 above that, a scrolling row when the screen is too narrow) and `placeMenu` (keeps the menu on screen). Tests: `radialMenu.test.js`. |
+| `frontend/src/pages/fun/OnlineGomoku.jsx` / `.css` + `components/gomoku/*` + `lib/gomoku*.js` | Online Gomoku lobby and room (`?room=<id>`, so a refresh returns to the game). Board, mat, table and ink are canvas-drawn (`gomokuArt.js`), stones are SVG. Live check with three accounts: `frontend/tests/gomoku-live-check.mjs`. See `Doc/gomoku.md`. |
+| `frontend/src/lib/sound.js` | The one synthesized-sound player (created inside a click, mute in localStorage); `farmSound.js` and `gomokuSound.js` only list their cues. |
 | `frontend/src/lib/farmSound.js` | Four synthesized farm cues (plant / harvest / uproot / sell), Web Audio only, no files; created inside a click, mute stored in `localStorage['farm.sound.v1']`. Tests: `farmSound.test.js`. |
 | `frontend/src/lib/billGroups.js` + `components/ExpenseDateGroups.jsx` | **Folding expense list**, shared by Bill Split (`by="month"`) and the travel planner (by day, the default). `inRange` / `rangeStart` back Bill Split's time filter (`1m` / `3m` / `1y` / `all`, calendar months, cutoff day included, future dates kept, undated only under `all`); `groupExpenses` returns `{key, items, total}` newest first, undated last. The newest group is open unless the reader toggled it. **The filter only hides rows: totals, charts, balances and settlement always read every expense.** Fold state lives in the component unless the page passes `toggled` / `setToggled` (Bill Split does, so it survives a tab switch). See [Bill Split](Doc/bill.md). Tests: `billGroups.test.js`, `expenseDateGroups.test.js`; browser check `frontend/tests/bill-groups-check.mjs`. |
 | `frontend/src/components/CatArt.jsx` | `<Cat breed stage size />` — the ten cats as **one** inline SVG: one body, a palette per breed, a pattern overlay (tabby stripes, calico patches, tuxedo bib, Siamese points, Ragdoll cap). Stage = scale + head size + tail pose + elder's closed eyes; never a second drawing. Exports `PALETTES` so `CatLive` reuses the same colour table. |
@@ -202,6 +205,25 @@ bash ~/deploy.sh       # calls scripts/deploy.sh in the project
 ---
 
 ## API Endpoints
+
+### Bill members
+
+| Method | Path | Behavior |
+|---|---|---|
+| GET | /api/bill/bills/:id | Includes members_view with account and guest rows. |
+| POST | /api/bill/bills/:id/participants | Add a guest by name. |
+| POST | /api/bill/bills | Create a bill; the creator is its first participant, linked by `username`. |
+| POST | /api/bill/bills/:id/participants/friend | Add friends and grant access. `{usernames: [...]}` (≤ 100) → 200 with `added` `[{username, participant}]` and `failed` `[{username, name, code}]` (`PARTICIPANT_NAME_TAKEN` / `NOT_A_FRIEND`); one refusal does not stop the others. `{username}` is the older single form (400 / 409). |
+| PATCH | /api/bill/bills/:id/participants/:name | Rename a guest and update expense references. Creator only; an account row answers `ACCOUNT_NAME_READONLY` 409. |
+| DELETE | /api/bill/bills/:id/participants/:name | Remove an unused **guest** by ledger name. A name that belongs to an account answers `ACCOUNT_DELETE_BY_USERNAME` 409 — a share-link account and a guest can render as the same label, so a name cannot say which row was meant. |
+| DELETE | /api/bill/bills/:id/members/:username | Remove an account row by username: its linked participant row, its settlement rows and its ledger access. The owner is protected (`MEMBER_IS_OWNER` 403). |
+
+Member mutations (the PATCH and both DELETEs) are the creator's, or the
+account's own row — which is how a person leaves a bill. Anybody else gets
+`NOT_BILL_OWNER` 403 and nothing changes. The answer order is fixed and pinned
+by tests: bill 404 → closed 409 → permission 403 → row checks (owner 403,
+in-use 409, account-vs-guest 409, already-gone 200). Reading a bill still takes
+only its six-character id; changing who is on it does not.
 
 ### Weather
 
@@ -323,6 +345,15 @@ Levels: 新村民 0 / 老村民 100 / 村民代表 450 / 村委委员 1500 / 村
 - `POST /rooms` · `POST /rooms/<code>/join` · `GET /rooms/<code>` · `POST /rooms/<code>/start|reveal|leave`
 - 表：`uc_rooms`、`uc_players`；题库 `Backend/data/undercover_words.json`
 - 页面 `/fun/undercover`
+
+### Cheese Thief `/api/cheese-thief/` (奶酪大盗)
+Login required. 4–8 players, one phone each. Full rules, fields and error codes: [Doc/cheese-thief.md](Doc/cheese-thief.md).
+- `POST /rooms` · `POST /rooms/<code>/join` · `GET /rooms/<code>` · `POST /rooms/<code>/settings|start|night|pick|extend|vote-now|vote|again|leave`
+- 表：`ct_rooms`、`ct_players`。**阶段不存库**：只存 `started_at` 和各段时长，读时按服务器时间算（`Backend/Service/cheese_thief.py`）；没有定时任务。
+- `GET /rooms/<code>` 只返回调用者此刻该看到的；别人的身份、骰子、同伙、谁拿了奶酪在 `result` 之前不出现。改 `ct_db.state` 必须跑 `tests/test_cheese_thief.py` 的泄密测试。
+- 只算一次的写入（开始、偷看、选同伙、投票、最后一票出结果）都是带条件的 UPDATE。
+- 页面 `/fun/cheese-thief`（`pages/CheeseThief.jsx`，`components/cheese/`，`lib/cheeseThief.js`，`lib/cheeseSound.js`）。夜里由房主手机的语音带大家睁眼闭眼（16 句口令，键 `games.cheeseThief.say.*`，出声只走 `cheeseSound.call()`），睡着的人不点屏幕；醒着和睡着的画面必须同版式同底色：改夜间面板后跑 `frontend/tests/cheese-thief-live.mjs`。
+- 时长的默认值和上下限只在 `cheese_thief.SETTINGS`（每钟头 10–30 秒、讨论 2–10 分钟、投票 15–60 秒）；房主在等人页用 `/settings` 改，开始时抄进 `durations_json`；讨论中 `/extend` 加 1 分钟（`discuss_extra`，一局最多 300 秒）。每个钟头等长，不提前结束。
 
 ### Truth or Dare `/api/tod/`
 - `GET /prompts?level=` · `POST /draw` · `POST /rate` · `GET /stats`

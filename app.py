@@ -48,6 +48,8 @@ init_birthdays_db()
 from Backend.Controller.birthdays_controller import birthdays_bp
 from Backend.Controller.groups_controller import groups_bp
 from Backend.Controller.socketio_instance import socketio
+from Backend.Controller.gomoku_db import init_gomoku_db
+init_gomoku_db()
 import Backend.Controller.game_controller as _game_ctrl    # registers socket events
 import Backend.Controller.friends_socket  as _friends_sock  # registers socket events
 from Backend.Controller.game_controller import game_bp
@@ -87,6 +89,9 @@ init_tod_db()
 from Backend.Controller.uc_db import init_uc_db
 init_uc_db()
 
+from Backend.Controller.ct_db import init_ct_db
+init_ct_db()
+
 # The AI layer owns its own table (ai_usage). See Doc/ai_service.md.
 from Backend.Service.ai import init_ai_db
 init_ai_db()
@@ -104,6 +109,7 @@ from Backend.Controller.pet_controller import pet_bp
 from Backend.Controller.farm_controller import farm_bp
 from Backend.Controller.tod_controller import tod_bp
 from Backend.Controller.uc_controller import uc_bp
+from Backend.Controller.ct_controller import ct_bp
 from Backend.Controller.push_controller import push_bp, init_push_db
 init_push_db()
 
@@ -192,6 +198,7 @@ from Backend.Controller.meetup_worker import start_meetup_worker
 start_meetup_worker()
 from Backend.Controller.farm_worker import start_farm_worker
 start_farm_worker()
+_game_ctrl.start_gomoku_worker()
 
 # Register API blueprints
 from Backend.Controller.moderation_controller import moderation_bp
@@ -221,6 +228,7 @@ app.register_blueprint(pet_bp)
 app.register_blueprint(farm_bp)
 app.register_blueprint(tod_bp)
 app.register_blueprint(uc_bp)
+app.register_blueprint(ct_bp)
 app.register_blueprint(push_bp)
 
 from Backend.Controller.release_controller import release_bp

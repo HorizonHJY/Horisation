@@ -1,4 +1,8 @@
+import logging
+
 from flask_socketio import SocketIO
+
+log = logging.getLogger('archbay.socket')
 
 # Shared SocketIO instance — initialised in app.py via init_app()
 socketio = SocketIO()
@@ -29,3 +33,21 @@ def forget_connection(sid: str) -> None:
 
 def user_for_sid(sid: str):
     return connected_users.get(sid)
+
+
+# Called with the sid by the app's one 'disconnect' handler (friends_socket),
+# for modules that keep something per connection.
+_disconnect_hooks: list = []
+
+
+def on_disconnect(hook):
+    _disconnect_hooks.append(hook)
+    return hook
+
+
+def run_disconnect_hooks(sid: str) -> None:
+    for hook in _disconnect_hooks:
+        try:
+            hook(sid)
+        except Exception:
+            log.exception('disconnect hook failed')

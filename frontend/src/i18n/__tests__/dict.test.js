@@ -234,6 +234,10 @@ const LINTED_FILES = [
   'pages/Undercover.jsx',
   'pages/fun/Gomoku.jsx',
   'pages/fun/OnlineGomoku.jsx',
+  'components/gomoku/Dialogs.jsx',
+  'components/gomoku/GomokuBoard.jsx',
+  'components/gomoku/PlayerBar.jsx',
+  'components/gomoku/Room.jsx',
 ]
 const USER_FACING_ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'label']
 
@@ -405,7 +409,9 @@ const DYNAMIC_CODES = ['TITLE_REQUIRED', 'DESCRIPTION_REQUIRED', 'PRICE_INVALID'
                        'BODY_REQUIRED', 'BODY_TOO_LONG']
 // Keys the backend emits outside the Market controller or the client makes
 // itself; they are not expected in the Market scan.
-const FOREIGN_CODES = ['GENERIC', 'LOGIN_REQUIRED', 'INVALID_SESSION',
+const FOREIGN_CODES = [
+  // Made by the page itself when the socket is down (useGomoku.js).
+  'GOMOKU_OFFLINE', 'GENERIC', 'LOGIN_REQUIRED', 'INVALID_SESSION',
                        // Signup / admin Create user (auth_controller.py, Service/username.py);
                        // their en + zh text is asserted in lib/__tests__/username.test.js.
                        'USERNAME_REQUIRED', 'USERNAME_TOO_SHORT', 'USERNAME_TOO_LONG', 'USERNAME_INVALID_CHARS',
@@ -417,7 +423,7 @@ function backendErrorCodes() {
   for (const file of ['market_controller.py', 'market_db.py', 'feedback_controller.py', 'r2_manager.py', 'poll_controller.py', 'poll_db.py', 'memos_controller.py', 'places_controller.py', 'places_db.py',
                       'birthdays_controller.py', 'birthdays_db.py', 'farm_controller.py', 'farm_db.py',
                       'announcement_controller.py', 'announcement_db.py', 'mbti_controller.py', 'market_task_controller.py',
-                      '../Service/recurrence.py']) {
+                      '../Service/recurrence.py', '../Service/gomoku.py', 'gomoku_db.py', 'game_controller.py']) {
     const src = readFileSync(resolve(BACKEND_DIR, file), 'utf8')
     for (const m of src.matchAll(/_err\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/_bad\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
@@ -429,6 +435,7 @@ function backendErrorCodes() {
     for (const m of src.matchAll(/BirthdayError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/def __init__\(self, code='([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/super\(\)\.__init__\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
+    for (const m of src.matchAll(/GomokuError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/FarmError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/PlaceError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/jsonify\([^\n]*\bcode\s*=\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
