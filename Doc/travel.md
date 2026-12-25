@@ -1,77 +1,75 @@
 # Travel Planner
 
-Page `/travel` (every signed-in member). A plan has days, entries, members and a
-bill. A plan can also have a public, read-only link: `/travel/shared/<code>`.
+`/travel` has two tabs: **My trips** (signed in) and **Public guides**
+(`/travel/guides`, anyone). They are two separate functions:
 
-## Two ways to share, never the same code
-
-| | Plan ID | Share code |
+| | Share a trip | Publish a guide |
 |---|---|---|
-| Looks like | 6 characters, `/t/<id>` | 20 random characters, `/travel/shared/<code>` |
-| Who can open it | Anyone signed in | Anyone, signed in or not |
-| What it allows | View **and edit** | Read; copy when signed in |
-| Who gives it out | Anyone on the trip | The owner only |
-| Can be taken back | No | Yes, at once |
+| How | the 6-character plan ID, `/t/<id>` | *Publish guide* in the trip; it is listed on the site |
+| Others can | join the trip and edit it | read it, and copy from it into trips of their own |
+| Follows later edits | yes, it is the trip | no, it is a copy until the owner updates it |
 
-The plan ID edits, so it must never appear in anything public. A test checks that
-the whole public answer does not contain it.
+The plan ID **edits**. No public response may contain it.
 
-## Public link
+## Publishing
 
-- The owner presses *Publish* on the plan. Other people on the trip only see a
-  *Public* tag.
-- *Stop sharing* forgets the code. The old link never works again; publishing
-  again makes a new one and hides the notes again.
-- The page is live: later changes to the plan show up on it.
-- It is not listed anywhere, and search engines are told `noindex`.
-- **Shown:** who shared it, trip name, number of days, and for each entry its type, times, name
-  and address. **Notes** only while the owner's switch is on (off by default).
-  **Never:** expenses, members, any username, the plan ID, entries on days
-  that were removed from the trip.
-- Who shared it is the owner's display name (`shared_by`). Signing up without one
-  stores the username there, so a value equal to the username is treated as not
-  set: `shared_by` is null and the page leaves the line out. The link-preview
-  card does not carry the name.
-- The fields are an allowlist (`_PUBLIC_ENTRY_FIELDS` in `travel_db.py`). A new
-  column stays private until somebody adds it there on purpose.
+- Only the trip's creator can publish. Copies and new trips are not public.
+- A destination city is required (60 characters); a cover photo (16:9 crop) and a
+  one-line introduction (200) are optional. An empty trip cannot be published.
+- One guide per trip. *Update guide* takes a new snapshot; the dialog says when
+  the trip has changed since. *Unpublish* removes the guide and its cover.
+  Deleting the trip removes its guide too.
+- **Shown:** trip name, city, introduction, cover, days, times, types, places,
+  addresses, the date of the last update and the owner's display name.
+- **Never shown:** plan ID, username, members, expenses. An owner without a
+  display name (or whose display name equals the username, which is what signing
+  up without one stores) is not named.
+- **Notes** are left out of the snapshot unless the owner ticks *Show notes*,
+  because they often hold booking numbers.
+- Entries left on a day that was removed stay out.
 
-## Copying (signed in)
+An admin or horizon can take a guide down on its page, and put it back. Until
+then nobody else sees it, and the owner can neither update nor remove it.
 
-- *Copy whole trip* makes a new plan of your own: same name, days and entries,
-  an empty bill, you as the only member.
-- *Add to my trip* puts one entry on a chosen day of a plan you own or are on. It
-  can add one new day at the end, up to 30 days.
-- Notes are copied only while the owner shows them. A copy does not follow later
-  changes to the original.
+## Copying (needs an account)
+
+| What | Where it goes |
+|---|---|
+| Whole guide | a new trip |
+| Whole guide | after the last day of a trip of mine |
+| One day | a new day after the last one, never into an existing day |
+| One entry | a day the trip already has |
+
+"A trip of mine" is one I created or am on. What is already in it does not
+change. A day and an entry can also start a new trip. A trip holds at most 30
+days (`MAX_DAYS`); a copy that would pass that is refused as a whole. Nothing
+links a copy to its guide afterwards.
 
 ## API
 
 | Method | Route | Auth | |
 |---|---|---|---|
-| PUT | `/api/travel/plans/<id>/share` | owner | `{enabled, show_notes?}` → `share: {code, show_notes}` |
-| GET | `/api/travel/shared/<code>` | public | `plan: {name, num_days, shared_by, entries}`, `no-store` |
-| POST | `/api/travel/shared/<code>/copy` | login | 201 `plan` |
-| POST | `/api/travel/shared/<code>/entries/<entry_id>/copy` | login | `{plan_id, day_number}` → 201 `entry` |
+| GET | `/api/travel/plans/<id>/guide` | owner | `guide` for the dialog, or null: `id, city, intro, cover_url, show_notes, taken_down, updated_at, outdated` |
+| POST | `/api/travel/plans/<id>/guide` | owner | Multipart: `city`, `intro?`, `show_notes=1`, `cover?` (file), `remove_cover=1`. Publishes or updates |
+| DELETE | `/api/travel/plans/<id>/guide` | owner | Unpublish; safe to repeat |
+| GET | `/api/travel/guides?city=&offset=` | public | `guides` (24 a page, last updated first), `has_more`. `city` matches part of the name |
+| GET | `/api/travel/guides/<id>` | public | `guide` with `entries` |
+| POST | `/api/travel/guides/<id>/copy` | login | `{plan_id?, name?, day?, entry_id?, to_day?}` → 201 `plan: {id, name, num_days, day}`. No `plan_id`: a new trip |
+| PUT | `/api/travel/guides/<id>/taken-down` | admin | `{taken_down: bool}` |
 
-`GET /api/travel/plans/<id>` adds `is_public` and `public_notes` for everybody on
-the trip, and `share` for the owner only.
+`GET /api/travel/plans/<id>` adds `is_public`. `PUT /api/travel/plans/<id>` keeps a
+trip at 30 days; one that was already longer can only shrink.
 
-`PUT /api/travel/plans/<id>` keeps a plan at 30 days (`MAX_DAYS`); one that was
-already longer can only shrink.
-
-Errors carry `code`: `INVALID_JSON`, `BAD_SHARE_SETTING`, `BAD_DAY` 400;
-`NOT_PLAN_OWNER` 403; `PLAN_NOT_FOUND`, `ENTRY_NOT_FOUND`, `SHARE_NOT_FOUND` 404.
-A wrong code and a stopped link give the same answer.
-
-`app.py` serves `/travel/shared/<code>` itself: the normal page with the trip's
-name in the link-preview tags (`Backend/Service/share_page.py`). Everybody gets
-the same page, because WeChat's in-app browser looks like a crawler.
+Errors carry `code`: `INVALID_JSON`, `BAD_DAY`, `GUIDE_CITY_REQUIRED`,
+`GUIDE_TEXT_TOO_LONG`, `GUIDE_EMPTY` and the image codes 400; `NOT_PLAN_OWNER`,
+`GUIDE_TAKEN_DOWN` 403; `PLAN_NOT_FOUND`, `ENTRY_NOT_FOUND`, `GUIDE_NOT_FOUND`
+404; `PLAN_FULL` 409; `COVER_UPLOAD_FAILED` 502.
 
 ## Files and tests
 
-- `Backend/Controller/travel_controller.py`, `travel_db.py`; columns in
-  [data_storage.md](data_storage.md#table-travel_plans-public-link-columns).
-- `frontend/src/pages/TravelPlanner.jsx`, `SharedTrip.jsx`,
-  `components/TripShareDialog.jsx`.
-- `tests/test_travel_share.py`; live browser check
-  `frontend/tests/travel-share-check.mjs`.
+- `Backend/Controller/travel_controller.py`, `travel_db.py`,
+  `travel_guide_db.py`; table in [data_storage.md](data_storage.md#table-travel_guides).
+- `frontend/src/pages/TravelPlanner.jsx`, `TravelGuides.jsx`, `TravelGuide.jsx`;
+  `components/TravelTabs.jsx`, `GuidePublishDialog.jsx`.
+- `tests/test_travel_guides.py`; live browser check
+  `frontend/tests/travel-guides-check.mjs`.

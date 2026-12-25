@@ -25,7 +25,6 @@ const PARAMS = {
   listingId: '1',
   sellerUsername: 'mia',
   planId: 'plan-1',
-  code: 'SMOKESHARECODE234567',
 }
 // Offer routes also exercise Chinese copy and a rendered offer conversation.
 const OFFER_ROUTES = new Set(['/market', '/market/l/:listingId', '/friends'])

@@ -2,13 +2,13 @@
 travel_controller.py
 Flask Blueprint for the Travel Planner feature.
 Plans are shared by plan ID — anyone signed in with the ID can view and edit
-(lightweight collaboration model). /shared/<code> is the public, read-only
-side: it works logged out and never reveals the plan ID.
+(lightweight collaboration model). Published guides are read-only copies that
+need no account to browse; everything else requires login.
 """
 
-from flask import Blueprint, request, jsonify
-from Backend.Controller.auth_controller import login_required
-from Backend.Controller import travel_db
+from flask import Blueprint, current_app, request, jsonify
+from Backend.Controller.auth_controller import admin_required, login_optional, login_required
+from Backend.Controller import r2_manager, travel_db, travel_guide_db as guides
 
 travel_bp = Blueprint('travel', __name__, url_prefix='/api/travel')
 
@@ -52,81 +52,8 @@ def get_plan(plan_id):
     me = request.current_user['username']
     plan['is_owner'] = plan.get('created_by') == me
     plan['saved']    = travel_db.is_member(plan_id, me)
-    if plan['is_owner']:
-        plan['share'] = travel_db.share_state(plan_id)
+    plan['is_public'] = guides.is_public(plan_id)
     return jsonify({'ok': True, 'plan': plan})
-
-
-# ── Public link ───────────────────────────────────────────────────────────────
-
-_SHARE_ERRORS = {
-    'INVALID_JSON':      ('Send a JSON object.', 400),
-    'BAD_SHARE_SETTING': ('enabled and show_notes must be true or false.', 400),
-    'BAD_DAY':           ('Pick a day of that plan.', 400),
-    'NOT_PLAN_OWNER':    ('Only the owner can make a plan public.', 403),
-    'PLAN_NOT_FOUND':    ('Plan not found.', 404),
-    'ENTRY_NOT_FOUND':   ('That entry is no longer in the shared plan.', 404),
-    'SHARE_NOT_FOUND':   ('This link is not available.', 404),
-}
-
-
-def _err(code):
-    message, status = _SHARE_ERRORS[code]
-    return jsonify({'ok': False, 'code': code, 'error': message}), status
-
-
-@travel_bp.route('/plans/<plan_id>/share', methods=['PUT'])
-@login_required
-def set_plan_share(plan_id):
-    """Owner only: {enabled, show_notes?}. Off kills the link for good."""
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return _err('INVALID_JSON')
-    enabled, show_notes = data.get('enabled'), data.get('show_notes')
-    if not isinstance(enabled, bool) or not (show_notes is None or isinstance(show_notes, bool)):
-        return _err('BAD_SHARE_SETTING')
-    plan = travel_db.get_plan(plan_id)
-    if not plan:
-        return _err('PLAN_NOT_FOUND')
-    if plan['created_by'] != request.current_user['username']:
-        return _err('NOT_PLAN_OWNER')
-    return jsonify({'ok': True, 'share': travel_db.set_share(plan_id, enabled, show_notes)})
-
-
-@travel_bp.route('/shared/<code>', methods=['GET'])
-def get_shared_plan(code):
-    """Public. The fields are an allowlist in travel_db.get_shared_plan."""
-    plan = travel_db.get_shared_plan(code)
-    resp, status = (jsonify({'ok': True, 'plan': plan}), 200) if plan else _err('SHARE_NOT_FOUND')
-    # Turning the link off must take effect at once, everywhere.
-    resp.headers['Cache-Control'] = 'no-store'
-    return resp, status
-
-
-@travel_bp.route('/shared/<code>/copy', methods=['POST'])
-@login_required
-def copy_shared_plan(code):
-    plan = travel_db.copy_shared_plan(code, request.current_user['username'])
-    if not plan:
-        return _err('SHARE_NOT_FOUND')
-    return jsonify({'ok': True, 'plan': plan}), 201
-
-
-@travel_bp.route('/shared/<code>/entries/<entry_id>/copy', methods=['POST'])
-@login_required
-def copy_shared_entry(code, entry_id):
-    """{plan_id, day_number}: add one entry to a plan the caller is on."""
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return _err('INVALID_JSON')
-    day = data.get('day_number')
-    if not isinstance(day, int) or isinstance(day, bool):
-        return _err('BAD_DAY')
-    entry, error = travel_db.copy_shared_entry(
-        code, entry_id, str(data.get('plan_id') or ''), day, request.current_user['username'])
-    if error:
-        return _err(error)
-    return jsonify({'ok': True, 'entry': entry}), 201
 
 
 @travel_bp.route('/plans/<plan_id>/members', methods=['POST'])
@@ -186,7 +113,133 @@ def delete_plan(plan_id):
     ok = travel_db.delete_plan(plan_id, request.current_user['username'])
     if not ok:
         return jsonify({'ok': False, 'error': 'Plan not found or permission denied.'}), 404
+    _drop_cover(guides.forget_plan(plan_id))
     return jsonify({'ok': True})
+
+
+# ── Public guides ─────────────────────────────────────────────────────────────
+
+_GUIDE_ERRORS = {
+    'INVALID_JSON':        ('Send a JSON object.', 400),
+    'BAD_DAY':             ('Pick a day that is there.', 400),
+    'GUIDE_CITY_REQUIRED': ('Enter the destination city.', 400),
+    'GUIDE_TEXT_TOO_LONG': ('The city or the introduction is too long.', 400),
+    'GUIDE_EMPTY':         ('Add something to the trip before publishing it.', 400),
+    'NOT_PLAN_OWNER':      ('Only the owner can publish a plan.', 403),
+    'GUIDE_TAKEN_DOWN':    ('An admin took this guide down.', 403),
+    'GUIDE_NOT_FOUND':     ('This guide is not available.', 404),
+    'PLAN_NOT_FOUND':      ('Plan not found.', 404),
+    'ENTRY_NOT_FOUND':     ('That entry is no longer in the guide.', 404),
+    'PLAN_FULL':           ('A plan cannot have that many days.', 409),
+    'COVER_UPLOAD_FAILED': ('Cover upload failed.', 502),
+}
+
+
+@travel_bp.errorhandler(guides.GuideError)
+def _guide_error(e):
+    message, status = _GUIDE_ERRORS[e.code]
+    return jsonify({'ok': False, 'code': e.code, 'error': message, 'params': e.params}), status
+
+
+def _drop_cover(key):
+    """Best effort: a stray image is not worth failing the request for."""
+    if not key:
+        return
+    try:
+        if not r2_manager.delete_image(key):
+            current_app.logger.warning('Guide cover cleanup failed')
+    except Exception:
+        current_app.logger.warning('Guide cover cleanup failed', exc_info=True)
+
+
+def _viewer():
+    user = getattr(request, 'current_user', None) or {}
+    return user.get('username'), user.get('role') in ('admin', 'horizon')
+
+
+@travel_bp.route('/plans/<plan_id>/guide', methods=['GET'])
+@login_required
+def my_guide(plan_id):
+    return jsonify({'ok': True, 'guide': guides.owner_view(plan_id, request.current_user['username'])})
+
+
+@travel_bp.route('/plans/<plan_id>/guide', methods=['POST'])
+@login_required
+def publish_guide(plan_id):
+    """Form fields city, intro, show_notes ('1'), remove_cover ('1') and an
+    optional file `cover`. Publishes, or updates the guide that is there."""
+    me = request.current_user['username']
+    city, intro = (request.form.get(k, '').strip() for k in ('city', 'intro'))
+    guides.check_publish(plan_id, me, city, intro)
+    cover, file = None, request.files.get('cover')
+    if file and file.filename:
+        problem = r2_manager.check_image(file)
+        if problem:
+            code, message, params = problem
+            return jsonify({'ok': False, 'code': code, 'error': message, 'params': params}), 400
+        try:
+            cover = r2_manager.upload_image(file.stream, file.filename, prefix='guides')
+        except Exception:
+            current_app.logger.exception('Guide cover upload failed')
+            raise guides.GuideError('COVER_UPLOAD_FAILED')
+    try:
+        old = guides.publish(plan_id, me, city, intro, request.form.get('show_notes') == '1',
+                             cover, request.form.get('remove_cover') == '1')
+    except Exception:
+        _drop_cover(cover and cover[0])
+        raise
+    _drop_cover(old)
+    return jsonify({'ok': True, 'guide': guides.owner_view(plan_id, me)})
+
+
+@travel_bp.route('/plans/<plan_id>/guide', methods=['DELETE'])
+@login_required
+def unpublish_guide(plan_id):
+    _drop_cover(guides.unpublish(plan_id, request.current_user['username']))
+    return jsonify({'ok': True})
+
+
+@travel_bp.route('/guides', methods=['GET'])
+@login_optional
+def list_guides():
+    """Open to visitors. ?city= matches part of the destination; ?offset=."""
+    offset = max(0, min(request.args.get('offset', 0, type=int), 100_000))
+    items, more = guides.list_guides(request.args.get('city', ''), offset, *_viewer())
+    return jsonify({'ok': True, 'guides': items, 'has_more': more})
+
+
+@travel_bp.route('/guides/<guide_id>', methods=['GET'])
+@login_optional
+def get_guide(guide_id):
+    return jsonify({'ok': True, 'guide': guides.get_guide(guide_id, *_viewer())})
+
+
+@travel_bp.route('/guides/<guide_id>/taken-down', methods=['PUT'])
+@admin_required
+def take_down_guide(guide_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get('taken_down'), bool):
+        raise guides.GuideError('INVALID_JSON')
+    guides.set_taken_down(guide_id, data['taken_down'])
+    return jsonify({'ok': True})
+
+
+@travel_bp.route('/guides/<guide_id>/copy', methods=['POST'])
+@login_required
+def copy_guide(guide_id):
+    """{plan_id?, name?, day?, entry_id?, to_day?}, see travel_guide_db.copy_from."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise guides.GuideError('INVALID_JSON')
+    for key in ('day', 'entry_id', 'to_day'):
+        if data.get(key) is not None and type(data[key]) is not int:
+            raise guides.GuideError('BAD_DAY')
+    for key in ('plan_id', 'name'):
+        if data.get(key) is not None and not isinstance(data[key], str):
+            raise guides.GuideError('INVALID_JSON')
+    plan = guides.copy_from(guide_id, request.current_user['username'], data.get('plan_id'),
+                            data.get('name') or '', data.get('day'), data.get('entry_id'), data.get('to_day'))
+    return jsonify({'ok': True, 'plan': plan}), 201
 
 
 # ── Entries ───────────────────────────────────────────────────────────────────

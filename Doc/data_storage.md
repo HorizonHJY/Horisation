@@ -92,15 +92,21 @@ columns (inspect; only when one is missing, take the write lock, inspect again,
 No index on `kind` or `status`: two or three values each, small table. Rolling the
 code back leaves `kind` in place; its default covers inserts that do not send it.
 
-### Table: `travel_plans` (public link columns)
+### Table: `travel_guides`
 
-Owned by `travel_db.py`. Added 2026-12-25 by `_migrate_columns` (under `BEGIN IMMEDIATE`, safe to run
-again and from several workers); old code ignores them.
+Owned by `travel_guide_db.py`. Added 2026-12-25 (`CREATE … IF NOT EXISTS`, safe from several workers).
+One row per published trip; a snapshot, so nothing here follows the trip until the owner updates it.
 
 | Column | Type | Notes |
 | --- | --- | --- |
-| share_code | VARCHAR(32) NULL | 20 random characters; NULL = not public. Unique index `ux_travel_plans_share_code`. Not the plan id, which can edit |
-| share_notes | BOOLEAN NOT NULL DEFAULT 0 | Whether the public page shows entry notes |
+| id | VARCHAR(16) PK | 16 random hex characters, not the plan id |
+| plan_id | VARCHAR(10) UNIQUE | Internal only: the plan id can edit and is never sent out |
+| author | VARCHAR(64) | Username, internal only; readers get the display name |
+| title, city, intro, num_days | | `title` is the trip's name at publishing |
+| cover_key, cover_url | TEXT NULL | R2 prefix `guides/` |
+| entries | TEXT | JSON list in reading order: `id`, day, type, times, name, address, and `notes` only with `show_notes` |
+| show_notes, taken_down | BOOLEAN | `taken_down` is set by an admin |
+| created_at, updated_at | DATETIME | Naive UTC; the list sorts by `updated_at` |
 
 ### Farm tables
 

@@ -94,7 +94,7 @@ Images are stored in Cloudflare R2; only the public URL is kept in the database.
 | Tarot | `/tarot` | All | 78-card Rider–Waite–Smith deck: shuffle, choose your own three, past / present / future, tap a card to look closer, then an optional AI reading of the three together (DeepSeek; user 1 / vip 3 / admin ∞ per Chicago day) with a 1–5 fit rating. Server-side shuffle; the AI reads the spread the server drew, by id. `horizon`-only 09-08 → 09-10, open to everyone since |
 | Profile | `/profile` | All | Update display name, email, password, avatar, contact info (with hide toggle) |
 | Gomoku (Online) | `/fun/gomoku-online` | horizon, admin, svip | Five in a Row for two plus watchers over Socket.IO: ready-up, clocks, undo, reconnect, results. See `Doc/gomoku.md` |
-| Travel Planner | `/travel` | All (vip+ until 2026-09-20) | Multi-day itinerary planner, shareable 6-char plan id; optional public read-only link `/travel/shared/<code>` ([travel.md](travel.md)) |
+| Travel Planner | `/travel` | All (vip+ until 2026-09-20) | Multi-day itinerary planner, shareable 6-char plan id; public guides anyone can browse and members can copy from ([travel.md](travel.md)) |
 | Bill Split | `/bill-split` | horizon, admin, svip, vip | Bill splitting, shareable 6-char bill id |
 | Admin | `/admin` | admin permission | User management (create, edit, reset password, delete, role) + invite code management (horizon only) |
 | System Management | `/admin/system` | admin permission | Manage market category list (slug, label, order, active toggle) |

@@ -30,8 +30,9 @@ import Groups from './pages/Groups'
 import Places from './pages/Places'
 import UserProfile from './pages/UserProfile'
 import TravelPlanner from './pages/TravelPlanner'
+import TravelGuide from './pages/TravelGuide'
+import TravelGuides from './pages/TravelGuides'
 import TravelJournal from './pages/TravelJournal'
-import SharedTrip from './pages/SharedTrip'
 import BillSplit from './pages/BillSplit'
 import Tasks from './pages/Tasks'
 import Tarot from './pages/Tarot'
@@ -405,6 +406,14 @@ function PageRoute({ children }) {
   return children
 }
 
+/* A guest has no trips of their own, so Travel opens on the public guides. */
+function TravelRoute() {
+  const { user, guest } = useAuth()
+  const { search } = useLocation()
+  if (!user && guest && !search) return <Navigate to="/travel/guides" replace />
+  return <PrivateRoute><TravelPlanner /></PrivateRoute>
+}
+
 function PublicOnlyRoute({ children }) {
   const { user } = useAuth()
   const location = useLocation()
@@ -531,7 +540,8 @@ export default function App() {
              no bounce, and let it sit inside Layout for the nav shell. */}
           <Route element={<Layout />}>
             <Route path="/u/:username" element={<UserProfile />} />
-            <Route path="/travel/shared/:code" element={<SharedTrip />} />
+            <Route path="/travel/guides" element={<TravelGuides />} />
+            <Route path="/travel/guides/:guideId" element={<TravelGuide />} />
           </Route>
 
           <Route element={<PageRoute><Layout /></PageRoute>}>
@@ -568,7 +578,7 @@ export default function App() {
             <Route path="/groups"            element={<PrivateRoute><Groups /></PrivateRoute>} />
             <Route path="/places"            element={<PrivateRoute><Places /></PrivateRoute>} />
             <Route path="/places/:placeId"   element={<PrivateRoute><Places /></PrivateRoute>} />
-            <Route path="/travel"            element={<PrivateRoute><TravelPlanner /></PrivateRoute>} />
+            <Route path="/travel"            element={<TravelRoute />} />
             <Route path="/t/:planId"          element={<PrivateRoute><TravelShareRedirect /></PrivateRoute>} />
             <Route path="/t/:planId/journal"  element={<PrivateRoute><TravelJournal /></PrivateRoute>} />
             <Route path="/bill-split"        element={<PrivateRoute><FeatureRoute feature="billSplit"><BillSplit /></FeatureRoute></PrivateRoute>} />

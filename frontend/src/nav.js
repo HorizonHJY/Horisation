@@ -97,7 +97,7 @@ export const NAV_SECTIONS = [
     key: 'toolkit', title: 'nav.toolkit',
     items: [
       { to: '/hormemo',    icon: ClipboardList, label: 'nav.memo', dock: true },
-      { to: '/travel',     icon: Route,         label: 'nav.travel', dockLabel: 'nav.dock.travel', dock: true },
+      { to: '/travel',     icon: Route,         label: 'nav.travel', dockLabel: 'nav.dock.travel', guest: true, dock: true },
       { to: '/bill-split', icon: Receipt,       label: 'nav.billSplit',     feature: 'billSplit', dock: true },
     ],
   },

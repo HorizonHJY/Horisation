@@ -309,15 +309,6 @@ def travel_share_card(plan_id: str):
     return Response(body, mimetype='text/html; charset=utf-8')
 
 
-@app.route('/travel/shared/<code>')
-def travel_public_page(code: str):
-    """A trip its owner made public. The preview tags carry the trip's name;
-    the link is for the people it was sent to, so search engines stay out."""
-    from Backend.Controller.travel_db import get_shared_plan
-    from Backend.Service.share_page import trip_page
-    return trip_page(os.path.join(STATIC_DIR, 'index.html'), get_shared_plan(code), request.url_root)
-
-
 @app.route('/market/l/<listing_id>')
 def market_share_card(listing_id: str):
     from Backend.Controller.market_db import get_listing

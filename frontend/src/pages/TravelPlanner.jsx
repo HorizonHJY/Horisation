@@ -7,7 +7,8 @@ import { roundCents } from '../lib/roundCents'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import ExpenseForm from '../components/ExpenseForm'
 import MemberChips from '../components/MemberChips'
-import TripShareDialog from '../components/TripShareDialog'
+import GuidePublishDialog from '../components/GuidePublishDialog'
+import TravelTabs from '../components/TravelTabs'
 import ExpenseDateGroups from '../components/ExpenseDateGroups'
 import ExpensePie from '../components/ExpensePie'
 import SettlementList from '../components/SettlementList'
@@ -394,7 +395,7 @@ function TimeSelect({ value, onChange, label }) {
   )
 }
 
-function EntryModal({ planId, dayNumber, entry, notesPublic, onClose, onSaved, showToast }) {
+function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
   const { t } = useI18n()
   const isEdit = !!entry
   const [form, setForm]     = useState(
@@ -496,7 +497,6 @@ function EntryModal({ planId, dayNumber, entry, notesPublic, onClose, onSaved, s
               <div className="mb-1">
                 <label className="form-label fw-medium small" htmlFor="tp-entry-notes">{t('travel.col.notes')}</label>
                 <textarea id="tp-entry-notes" className="form-control" rows={2} placeholder={t('travel.entry.notesPlaceholder')} value={form.notes} onChange={e => set('notes', e.target.value)} />
-                {notesPublic && <div className="form-text">{t('travel.share.notesArePublic')}</div>}
               </div>
           </div>
           <div className="modal-footer tp-modal__footer">
@@ -562,7 +562,7 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
   const [confirmBusy, setConfirmBusy] = useState(false)
   // 'plan' = the day-by-day itinerary, 'expenses' = the trip's shared pot.
   const [view, setView]               = useState('plan')
-  const [sharing, setSharing]         = useState(false)
+  const [publishing, setPublishing]   = useState(false)
   const phone = useMediaQuery(PHONE)
   const daysRef = useRef(null)
 
@@ -739,16 +739,16 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
         )}
         {plan.is_owner ? (
           <button type="button" className={`btn btn-sm ms-auto tp-ibtn ${plan.is_public ? 'btn-primary' : 'btn-outline-primary'}`}
-            onClick={() => setSharing(true)}>
-            <i className="fas fa-globe me-1" aria-hidden="true" />{t(plan.is_public ? 'travel.share.isPublic' : 'travel.share.open')}
+            onClick={() => setPublishing(true)}>
+            <i className="fas fa-globe me-1" aria-hidden="true" />{t(plan.is_public ? 'travel.guide.isPublic' : 'travel.guide.open')}
           </button>
         ) : plan.is_public && (
-          <span className="ts-public ms-auto"><i className="fas fa-globe me-1" aria-hidden="true" />{t('travel.share.isPublic')}</span>
+          <span className="tg-public ms-auto"><i className="fas fa-globe me-1" aria-hidden="true" />{t('travel.guide.isPublic')}</span>
         )}
       </div>
-      {sharing && (
-        <TripShareDialog plan={plan} showToast={showToast} onClose={() => setSharing(false)}
-          onChange={share => setPlan(p => ({ ...p, share, is_public: Boolean(share.code), public_notes: share.show_notes }))} />
+      {publishing && (
+        <GuidePublishDialog plan={plan} showToast={showToast} onClose={() => setPublishing(false)}
+          onChange={is_public => setPlan(p => ({ ...p, is_public }))} />
       )}
       {plan.is_owner === false && !plan.saved && (
         <div className="mb-3">
@@ -873,7 +873,6 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
           planId={plan.id}
           dayNumber={activeDay}
           entry={entryModal.editing}
-          notesPublic={plan.public_notes}
           onClose={() => setEntryModal(null)}
           onSaved={onEntrySaved}
           showToast={showToast}
@@ -1402,7 +1401,7 @@ export default function TravelPlanner() {
     const code = new URLSearchParams(window.location.search).get('join')
     if (code) {
       openPlan({ id: code.toUpperCase() })
-      if (location.state?.copied) showToast(t('travel.shared.copied'))
+      if (location.state?.copied) showToast(t('travel.guides.copied'))
       // Clean the URL without triggering a navigation
       window.history.replaceState({}, '', window.location.pathname)
     }
@@ -1412,6 +1411,7 @@ export default function TravelPlanner() {
     <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '960px' }}>
       <Toast toast={toast} />
       <PageHead title={t('nav.travel')} icon={pageIcon('/travel')} />
+      {view === 'home' && <TravelTabs />}
       {view === 'home' && <PlanHome onOpenPlan={openPlan} openingId={openingId} showToast={showToast} />}
       {view === 'plan' && plan && (
         <PlanView plan={plan} onBack={() => { setView('home'); setPlan(null) }} showToast={showToast} />
