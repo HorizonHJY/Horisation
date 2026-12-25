@@ -19,6 +19,9 @@ bill_bp = Blueprint('bill', __name__, url_prefix='/api/bill')
 # member list needs the same answer, so the constant lives in `bill_db`.
 PARTICIPANT_FALLBACK_NAME = bill_db.MEMBER_FALLBACK_NAME
 
+# Each name costs a few lookups; nobody splits a bill with more than this.
+MAX_FRIENDS_PER_ADD = 100
+
 
 def _parse_spent_at(value):
     """YYYY-MM-DD from the client; a bad value simply leaves the day empty."""
@@ -112,67 +115,74 @@ def add_participant(bill_id):
 @bill_bp.route('/bills/<bill_id>/participants/friend', methods=['POST'])
 @login_required
 def add_friend_participant(bill_id):
-    """Add one of my friends to this bill, as a participant *and* as a member.
+    """Add my friends to this bill, as participants *and* as members.
 
     A participant is a free-text name in the ledger; a member is an account
     that can open the ledger from its own bill list. The friend picker needs
     both, so this route is the only place the two are written together.
 
-    The account comes from the JSON body, never from a path segment, and the
-    only accepted value is a username `market_db.are_friends` confirms is the
-    caller's friend — a bill id on its own can therefore not be used to hand
-    ledger access to an arbitrary account. The participant name is the
-    friend's display name and nothing else: a username is a login, and this
-    ledger is rendered to everyone on the bill, so a blank display name reads
-    as the neutral `PARTICIPANT_FALLBACK_NAME` rather than leaking the
-    account.
+    Two bodies. `{usernames: [...]}` adds several at once and always answers
+    200 with `added: [{username, participant}]` and `failed: [{username, name,
+    code}]`: one person who cannot be added does not hold up the others, and
+    the page can say who it was. `{username}` is the older single form, still
+    sent by open tabs, and turns that one failure into a 400 or 409.
 
-    The name is read with `market_db.db_display_name`, not from
-    `db_get_user`: the legacy user serializer substitutes the username for a
-    blank display name, so reading the name off that dict would hand back the
-    login and the fallback above would never fire. `db_get_user` is kept for
-    the one thing it is still needed for here — proving the account exists.
+    Accounts come from the JSON body, never from a path segment, and each must
+    be somebody `market_db.are_friends` confirms is the caller's friend — a
+    bill id on its own can therefore not be used to hand ledger access to an
+    arbitrary account.
 
-    Because participants are keyed by name, two friends who both left their
-    display name blank would collide on the one neutral row and silently
-    share a balance. Rather than merge two people's money, the second add is
-    refused with a 409 (`PARTICIPANT_NAME_TAKEN`); either person can set a
-    display name and be added under it. Re-adding somebody who is already a
-    member of this bill stays idempotent, so the guard never breaks R6.
+    The participant name is the friend's display name and nothing else: a
+    username is a login, and this ledger is rendered to everyone on the bill,
+    so a blank display name reads as `PARTICIPANT_FALLBACK_NAME`. It is read
+    with `market_db.db_display_name`, because the user dict substitutes the
+    username for a blank name and the fallback would never fire.
+
+    Participants are keyed by name, so a friend whose name already belongs to
+    another account on the bill is refused (`PARTICIPANT_NAME_TAKEN`) rather
+    than merged into that person's balance.
     """
     from Backend.Controller.market_db import are_friends, db_display_name, db_get_user
-    data     = request.get_json() or {}
-    username = (data.get('username') or '').strip()
-    if not username:
+    data  = request.get_json() or {}
+    batch = 'usernames' in data
+    names = data.get('usernames') if batch else [data.get('username') or '']
+    if not isinstance(names, list) or not all(isinstance(u, str) for u in names):
+        return jsonify({'ok': False, 'error': 'usernames must be a list.'}), 400
+    names = list(dict.fromkeys(u.strip() for u in names if u.strip()))
+    if not names:
         return jsonify({'ok': False, 'error': 'username is required.'}), 400
-    bill = bill_db.get_bill(bill_id)
-    if not bill:
-        return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
-    if bill_db.is_closed(bill_id):
-        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
+    if len(names) > MAX_FRIENDS_PER_ADD:
+        return jsonify({'ok': False, 'error': 'Too many friends at once.'}), 400
+
     me = request.current_user['username']
-    if username == me or not are_friends(me, username):
-        return jsonify({'ok': False, 'error': 'Not in your friends.'}), 400
-    if not db_get_user(username):
-        return jsonify({'ok': False, 'error': 'Not in your friends.'}), 400
-    name = (db_display_name(username) or '').strip() or PARTICIPANT_FALLBACK_NAME
-    # The neutral row is shared ground: if it is already on the ledger for
-    # somebody who is not this account, adding this one would pool the two
-    # balances under a single name. Someone already linked to the bill is the
-    # same person being added twice, which stays a no-op.
-    linked = {m['username'] for m in (bill.get('members') or [])}
-    if (name == PARTICIPANT_FALLBACK_NAME
-            and name in (bill.get('participants') or [])
-            and username not in linked):
-        return jsonify({'ok': False, 'code': 'PARTICIPANT_NAME_TAKEN',
-                        'error': 'That participant name is already taken. '
-                                 'Ask them to set a display name first.'}), 409
-    # Both writes are idempotent: the participant is deduplicated by name and
-    # bill_members has a UNIQUE(bill_id, username).
-    if not bill_db.add_participant(bill_id, name, username=username):
+    people, failed = [], []
+    for username in names:
+        if username == me or not are_friends(me, username) or not db_get_user(username):
+            failed.append({'username': username, 'name': None, 'code': 'NOT_A_FRIEND'})
+        else:
+            people.append((username, (db_display_name(username) or '').strip()
+                                     or PARTICIPANT_FALLBACK_NAME))
+
+    res = bill_db.add_accounts(bill_id, people)
+    if res == 'nobill':
         return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
-    bill_db.add_bill_member(bill_id, username)
-    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill_id), 'participant': name})
+    if res == 'closed':
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
+    added = [{'username': u, 'participant': res[u]} for u, _ in people if res[u]]
+    failed += [{'username': u, 'name': n, 'code': 'PARTICIPANT_NAME_TAKEN'}
+               for u, n in people if not res[u]]
+
+    if batch:
+        return jsonify({'ok': True, 'bill': bill_db.get_bill(bill_id),
+                        'added': added, 'failed': failed})
+    if added:
+        return jsonify({'ok': True, 'bill': bill_db.get_bill(bill_id),
+                        'participant': added[0]['participant']})
+    if failed[0]['code'] == 'NOT_A_FRIEND':
+        return jsonify({'ok': False, 'error': 'Not in your friends.'}), 400
+    return jsonify({'ok': False, 'code': 'PARTICIPANT_NAME_TAKEN',
+                    'error': 'That participant name is already taken. '
+                             'Ask them to set a display name first.'}), 409
 
 
 def _member_gate(bill_id, target_username=None):
