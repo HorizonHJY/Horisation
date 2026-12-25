@@ -25,15 +25,23 @@ from Backend.Controller.travel_db import MAX_DAYS, TravelEntry, TravelPlan, Trav
 CITY_MAX = 60
 INTRO_MAX = 200
 PAGE_SIZE = 24
-# ISO 3166-1 alpha-2. Names are the browser's business (lib/countries.js).
+# Where people here travel: the US, then Asia, then Europe. ISO codes; names are
+# the browser's business (lib/countries.js). A guide under a code that is no
+# longer listed stays readable and its owner can still update it.
 COUNTRIES = (
-    'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ '
-    'CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR '
-    'GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP '
-    'KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT '
-    'MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW '
-    'SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ '
-    'UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW').split()
+    'US '
+    'AE CN HK ID IN JP KH KR LA LK MO MV MY NP PH SG TH TR TW VN '
+    'AT BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LT LU LV MC MT NL NO PL PT RO SE SI SK VA').split()
+# In the US the second level is the state. Same list as lib/countries.js.
+US_STATES = (
+    'Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware',
+    'District of Columbia', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas',
+    'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi',
+    'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York',
+    'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island',
+    'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington',
+    'West Virginia', 'Wisconsin', 'Wyoming',
+)
 _COPIED = ('type', 'time_start', 'time_end', 'name', 'address', 'notes')
 
 
@@ -45,7 +53,7 @@ class TravelGuide(travel_db.Base):
     author     = Column(String(64), nullable=False)
     title      = Column(Text, nullable=False)
     country    = Column(String(2), nullable=False)   # one of COUNTRIES
-    city       = Column(String(CITY_MAX), nullable=False)
+    city       = Column(String(CITY_MAX), nullable=False)   # in the US, one of US_STATES
     city_key   = Column(String(CITY_MAX * 3), nullable=False)   # casefolded; SQLite's lower() knows A-Z only
     intro      = Column(String(INTRO_MAX), nullable=False, default='')
     cover_key  = Column(Text)
@@ -191,15 +199,18 @@ def owner_view(plan_id, username):
 
 def check_publish(plan_id, username, country, city, intro):
     """Everything that can refuse a publish, before a cover is uploaded."""
-    if country not in COUNTRIES:
-        raise GuideError('GUIDE_COUNTRY_REQUIRED')
-    if not city:
+    if not city and country != 'US':
         raise GuideError('GUIDE_CITY_REQUIRED')
     if len(city) > CITY_MAX or len(intro) > INTRO_MAX:
         raise GuideError('GUIDE_TEXT_TOO_LONG')
     with travel_db.Session() as s:
         plan = _owned_plan(s, plan_id, username)
         g = _guide_of(s, plan.id)
+        # What a guide already has is always accepted again.
+        if country not in COUNTRIES and not (g and g.country == country):
+            raise GuideError('GUIDE_COUNTRY_REQUIRED')
+        if country == 'US' and city not in US_STATES and not (g and (g.country, g.city) == (country, city)):
+            raise GuideError('GUIDE_STATE_REQUIRED')
         if g and g.taken_down:
             raise GuideError('GUIDE_TAKEN_DOWN')
         if not _snapshot(s, plan, False):

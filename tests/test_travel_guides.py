@@ -8,8 +8,10 @@ Temp SQLite file; the session check and R2 are faked.
 import io
 import json
 import os
+import re
 import sqlite3
 import sys
+from pathlib import Path
 
 import pytest
 from flask import Flask
@@ -150,7 +152,7 @@ def test_only_the_owner_publishes_and_nothing_is_public_before_that(alice, bob, 
 
 
 def test_publishing_needs_a_city_and_something_to_show(alice, trip):
-    for bad in ('', 'jp', 'ZZ', 'Japan'):
+    for bad in ('', 'jp', 'ZZ', 'Japan', 'EG'):
         refused(post_guide(alice, trip, country=bad), 400, 'GUIDE_COUNTRY_REQUIRED')
     refused(post_guide(alice, trip, city='  '), 400, 'GUIDE_CITY_REQUIRED')
     refused(post_guide(alice, trip, city='x' * 61), 400, 'GUIDE_TEXT_TOO_LONG')
@@ -277,6 +279,29 @@ def test_the_author_shows_by_display_name_and_never_by_username(alice, visitor, 
     r = visitor.get(f'/api/travel/guides/{publish(alice, trip)}')
     assert r.get_json()['guide']['shared_by'] == shown
     assert 'alice' not in r.get_data(as_text=True).lower()
+
+
+def test_a_us_guide_names_its_state(alice, trip):
+    for bad in ('', 'Chicago', 'texas'):
+        refused(post_guide(alice, trip, country='US', city=bad), 400, 'GUIDE_STATE_REQUIRED')
+    publish(alice, trip, country='US', city='Texas')
+    # The publish dialog offers its own copy of the list.
+    js = (Path(__file__).parent.parent / 'frontend/src/lib/countries.js').read_text(encoding='utf-8')
+    listed = re.findall(r"'([^']+)'", js.split('US_STATES = [')[1].split(']')[0])
+    assert tuple(listed) == travel_guide_db.US_STATES and len(listed) == 51
+
+
+@pytest.mark.parametrize('country,city', [('EG', 'Cairo'), ('US', 'Chicago')])
+def test_a_guide_from_before_the_lists_still_works(alice, visitor, trip, country, city):
+    gid = publish(alice, trip)
+    with travel_db.Session() as s:
+        g = s.get(travel_guide_db.TravelGuide, gid)
+        g.country, g.city, g.city_key = country, city, city.casefold()
+        s.commit()
+    assert visitor.get('/api/travel/guides/places').get_json()['places'] == [{'country': country, 'cities': [city]}]
+    assert visitor.get(f'/api/travel/guides/{gid}').get_json()['guide']['city'] == city
+    publish(alice, trip, country=country, city=city, intro='updated')
+    assert visitor.get(f'/api/travel/guides/{gid}').get_json()['guide']['intro'] == 'updated'
 
 
 def test_search_by_place_and_paging(alice, root, visitor, monkeypatch):

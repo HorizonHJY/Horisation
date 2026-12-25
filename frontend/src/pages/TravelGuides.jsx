@@ -6,7 +6,7 @@ import { pageIcon } from '../nav'
 import FramedPhoto from '../components/FramedPhoto'
 import { PageHead } from '../components/PageShell'
 import TravelTabs from '../components/TravelTabs'
-import { countryName, countryOptions } from '../lib/countries'
+import { countryName, countryOptions, placeName, placeOptions } from '../lib/countries'
 import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
 
 function GuideCard({ guide: g }) {
@@ -22,7 +22,7 @@ function GuideCard({ guide: g }) {
       <div className="tg-card__body">
         <h2 className="tg-card__title">{g.title}</h2>
         <p className="tg-card__meta">
-          <i className="fas fa-map-marker-alt" aria-hidden="true" /> {g.city} · {countryName(g.country, lang)} · {t('travel.days', { count: g.num_days, n: g.num_days })}
+          <i className="fas fa-map-marker-alt" aria-hidden="true" /> {placeName(g.country, g.city, t)} · {countryName(g.country, lang)} · {t('travel.days', { count: g.num_days, n: g.num_days })}
         </p>
         {g.intro && <p className="tg-card__intro">{g.intro}</p>}
         {g.shared_by && <p className="tg-card__by">{t('travel.guides.by', { name: g.shared_by })}</p>}
@@ -84,11 +84,16 @@ export default function TravelGuides() {
             <option value="">{t('travel.guides.allCountries')}</option>
             {countries.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
           </select>
-          <select className="form-select" aria-label={t('travel.guide.city')} value={city} disabled={!country}
+          <select className="form-select" aria-label={t(country === 'US' ? 'travel.guide.state' : 'travel.guide.city')} value={city} disabled={!country}
             onChange={e => search(e.target.value ? { country, city: e.target.value } : { country })}>
-            <option value="">{t('travel.guides.allCities')}</option>
-            {cities.map(c => <option key={c} value={c}>{c}</option>)}
+            <option value="">{t(country === 'US' ? 'travel.guides.allStates' : 'travel.guides.allCities')}</option>
+            {placeOptions(country, cities, lang, t).map(c => <option key={c.value} value={c.value}>{c.name}</option>)}
           </select>
+          {country && (
+            <button type="button" className="btn btn-outline-secondary tp-ibtn" onClick={() => search({})}>
+              {t('travel.guides.clear')}
+            </button>
+          )}
         </div>
       )}
       {!data ? <p className="text-muted">{t('common.loading')}</p>

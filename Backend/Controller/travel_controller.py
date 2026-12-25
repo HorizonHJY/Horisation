@@ -124,6 +124,7 @@ _GUIDE_ERRORS = {
     'BAD_DAY':             ('Pick a day that is there.', 400),
     'GUIDE_COUNTRY_REQUIRED': ('Choose the country.', 400),
     'GUIDE_CITY_REQUIRED': ('Enter the destination city.', 400),
+    'GUIDE_STATE_REQUIRED': ('Choose a US state.', 400),
     'GUIDE_TEXT_TOO_LONG': ('The city or the introduction is too long.', 400),
     'GUIDE_EMPTY':         ('Add something to the trip before publishing it.', 400),
     'NOT_PLAN_OWNER':      ('Only the owner can publish a plan.', 403),

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { errText, useI18n } from '../i18n'
-import { countryOptions } from '../lib/countries'
+import { US_STATES, countryOptions, placeOptions } from '../lib/countries'
 import ImageCropModal from './ImageCropModal'
 import Modal, { ConfirmDialog } from './Modal'
 
@@ -87,8 +87,12 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
       confirmLabel={t('travel.guide.stop')} busy={busy} onConfirm={stop} onClose={() => setStopping(false)} />
   }
 
-  const cities = where.places.find(p => p.country === form.country)?.cities || []
-  const ownCity = typing || !cities.length || (form.city !== '' && !cities.includes(form.city))
+  // A guide keeps the place it has even when it is no longer on offer.
+  const withOwn = (list, value) => (!value || list.includes(value) ? list : [...list, value])
+  const inUS = form.country === 'US'
+  const known = where.places.find(p => p.country === form.country)?.cities || []
+  const cities = inUS ? withOwn(US_STATES, guide?.country === 'US' && guide.city) : known
+  const ownCity = !inUS && (typing || !cities.length || (form.city !== '' && !cities.includes(form.city)))
   const set = key => e => setForm(f => ({ ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
   return (
     <Modal onClose={onClose} title={t('travel.guide.title')} className="tp-modal">
@@ -112,12 +116,12 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
                 <label className="form-label fw-medium small" htmlFor="tg-country">{t('travel.guide.country')} *</label>
                 <select id="tg-country" className="form-select mb-3" required value={form.country}
                   onChange={e => { setTyping(false); setForm(f => ({ ...f, country: e.target.value, city: '' })) }}>
-                  <option value="" disabled>{t('travel.guide.pickCountry')}</option>
-                  {countryOptions(where.countries, lang).map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
+                  <option value="">{t('travel.guide.pickCountry')}</option>
+                  {countryOptions(withOwn(where.countries, guide?.country), lang).map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
                 </select>
                 {form.country && (
                   <>
-                    <label className="form-label fw-medium small" htmlFor={cities.length ? 'tg-city' : 'tg-city-own'}>{t('travel.guide.city')} *</label>
+                    <label className="form-label fw-medium small" htmlFor={cities.length ? 'tg-city' : 'tg-city-own'}>{t(inUS ? 'travel.guide.state' : 'travel.guide.city')} *</label>
                     {cities.length > 0 && (
                       <select id="tg-city" className={`form-select ${ownCity ? 'mb-2' : 'mb-3'}`} required value={ownCity ? OTHER : form.city}
                         onChange={e => {
@@ -125,9 +129,9 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
                           setTyping(other)
                           setForm(f => ({ ...f, city: other ? '' : e.target.value }))
                         }}>
-                        <option value="" disabled>{t('travel.guide.pickCity')}</option>
-                        {cities.map(c => <option key={c} value={c}>{c}</option>)}
-                        <option value={OTHER}>{t('travel.guide.otherCity')}</option>
+                        <option value="">{t(inUS ? 'travel.guide.pickState' : 'travel.guide.pickCity')}</option>
+                        {placeOptions(form.country, cities, lang, t).map(c => <option key={c.value} value={c.value}>{c.name}</option>)}
+                        {!inUS && <option value={OTHER}>{t('travel.guide.otherCity')}</option>}
                       </select>
                     )}
                     {ownCity && (
