@@ -1,0 +1,302 @@
+"""Online Gomoku end to end on the server: real Socket.IO clients, a real SQLite file."""
+import json
+import os
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from flask import Flask
+from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy.orm import sessionmaker
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from Backend.Controller import friends_socket, game_controller as ctl, gomoku_db as db, market_db, socketio_instance
+from Backend.Service import gomoku
+
+WIN = [0, 15, 1, 16, 2, 17, 3, 18, 4]
+
+
+@pytest.fixture
+def store(tmp_path, monkeypatch):
+    engine = create_engine(f'sqlite:///{tmp_path}/g.db', connect_args={'check_same_thread': False, 'timeout': 30})
+    event.listen(engine, 'connect', lambda c, _: c.execute('PRAGMA journal_mode=WAL'))
+    monkeypatch.setattr(db, 'engine', engine)
+    monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
+    market_db.User.__table__.create(engine)
+    db.init_gomoku_db()
+    with db.Session() as s:
+        for name in ('ann', 'bob', 'eve'):
+            s.add(market_db.User(username=name, password='x', role='svip', display_name=name.title()))
+        s.commit()
+    clock = {'now': 5_000_000}
+    monkeypatch.setattr(db, 'now_ms', lambda: clock['now'])
+    yield clock
+    engine.dispose()
+
+
+@pytest.fixture
+def net(store, monkeypatch):
+    """`net('ann')` connects one browser tab signed in as ann."""
+    monkeypatch.setattr(friends_socket.user_manager, 'validate_session',
+                        lambda token: {'username': token} if token else None)
+    monkeypatch.setattr(ctl, '_open_sids', set())
+    monkeypatch.setattr(ctl.socketio, 'start_background_task', lambda *a: None)   # the sweep covers it
+    app = Flask(__name__)
+    app.secret_key = 't'
+    socketio_instance.socketio.init_app(app, async_mode='threading')
+    tabs = []
+
+    def connect(user):
+        http = app.test_client()
+        with http.session_transaction() as session:
+            if user:
+                session['session_token'] = user
+        tab = Tab(socketio_instance.socketio.test_client(app, flask_test_client=http), store)
+        tabs.append(tab)
+        return tab
+    yield connect
+    for tab in tabs:
+        if tab.client.is_connected():
+            tab.client.disconnect()
+
+
+class Tab:
+    def __init__(self, client, clock):
+        self.client, self.clock, self.room_id = client, clock, None
+
+    def send(self, event_name, /, **data):
+        if self.room_id and 'room_id' not in data:
+            data['room_id'] = self.room_id
+        ack = self.client.emit(event_name, data, callback=True)
+        if ack.get('ok') and ack.get('room_id'):
+            self.room_id = ack['room_id']
+        return ack
+
+    def last(self, name):
+        got = [m['args'][0] for m in self.client.get_received() if m['name'] == name]
+        return got[-1] if got else None
+
+
+def pair(net):
+    ann, bob = net('ann'), net('bob')
+    room_id = ann.send('game_create', name='Tea')['room_id']
+    assert bob.send('game_sit', room_id=room_id)['ok']
+    return ann, bob, room_id
+
+
+def started(net):
+    ann, bob, room_id = pair(net)
+    ann.send('game_ready', ready=True)
+    bob.send('game_ready', ready=True)
+    return ann, bob, room_id
+
+
+def view(room_id):
+    room = db.get_room(room_id)
+    return db.public(room) if room else None
+
+
+def test_every_event_needs_a_session(net):
+    guest = net(None)
+    for name in ('game_join_lobby', 'game_create', 'game_sit', 'game_open', 'game_ready', 'game_move', 'game_undo_ask',
+                 'game_undo_answer', 'game_resign', 'game_leave', 'game_leave_cancel', 'game_kick'):
+        assert guest.send(name, room_id='x') == {'ok': False, 'code': 'INVALID_SESSION'}, name
+    assert db.list_rooms() == []
+
+
+@pytest.mark.parametrize('payload', [None, 'x', [], {}, {'room_id': None}, {'room_id': {'a': 1}}, {'room_id': 'nope'}])
+def test_junk_payloads_are_answered(net, payload):
+    ann = net('ann')
+    for name in ('game_open', 'game_sit', 'game_move', 'game_ready', 'game_leave', 'game_resign'):
+        assert ann.client.emit(name, payload, callback=True) == {'ok': False, 'code': 'GOMOKU_ROOM_GONE'}
+
+
+def test_a_whole_game_and_what_a_watcher_sees(net, store):
+    ann, bob, room_id = started(net)
+    eve = net('eve')
+    lobby = eve.send('game_join_lobby')['rooms']
+    assert [(r['id'], r['status'], r['people']['ann']['display_name']) for r in lobby] == [(room_id, 'playing', 'Ann')]
+    assert eve.send('game_open', room_id=room_id)['room']['watchers'] == 1
+    for name, extra in (('game_move', {'index': 0, 'move_no': 0}), ('game_ready', {}), ('game_resign', {}),
+                        ('game_leave', {}), ('game_kick', {}), ('game_undo_ask', {})):
+        assert eve.send(name, room_id=room_id, **extra)['code'] == 'GOMOKU_NOT_SEATED', name
+    for n, index in enumerate(WIN):
+        store['now'] += 1500
+        assert (bob if n % 2 else ann).send('game_move', index=index, move_no=n)['ok']
+    state = eve.last('game_state')
+    assert state['status'] == 'finished' and state['result']['winner'] == 'ann'
+    assert state['result']['used'] == {'black': 7500, 'white': 6000}
+    assert state == bob.last('game_state') == ann.last('game_state')
+    with db.Session() as s:
+        row = s.get(market_db.GameRoom, room_id)
+        assert row.winner == 'ann' and json.loads(row.win_cells) == [0, 1, 2, 3, 4]
+
+
+def test_refresh_returns_to_the_same_game(net, store):
+    ann, bob, room_id = started(net)
+    store['now'] += 1000
+    ann.send('game_move', index=112, move_no=0)
+    ann.client.disconnect()
+    store['now'] += 30_000
+    state = bob.last('game_state')
+    assert state['frozen'] and state['away'] == {'ann': 120_000} and state['status'] == 'playing'
+    assert bob.send('game_move', index=0, move_no=1)['code'] == 'GOMOKU_FROZEN'
+    again = net('ann')
+    room = again.send('game_open', room_id=room_id)['room']
+    assert room['away'] == {} and not room['frozen'] and room['moves'] == [[112, 1000]] and room['turn'] == 'bob'
+    assert room['turn_ms'] == 0, 'the half minute away is nobody\'s thinking time'
+
+
+def test_a_second_tab_keeps_the_player_present(net):
+    ann, bob, room_id = started(net)
+    tab2 = net('ann')
+    tab2.send('game_open', room_id=room_id)
+    ann.client.disconnect()
+    assert view(room_id)['away'] == {}
+    tab2.send('game_close')
+    assert list(view(room_id)['away']) == ['ann']
+
+
+def test_two_minutes_offline_loses_and_the_room_stays_listed(net, store):
+    ann, bob, room_id = started(net)
+    ann.client.disconnect()
+    store['now'] += gomoku.GRACE_MS - 1
+    db.renew(list(ctl._open_sids))
+    ctl._run_once()
+    assert view(room_id)['status'] == 'playing'
+    store['now'] += 1
+    ctl._run_once()
+    state = bob.last('game_state')
+    assert state['result']['reason'] == 'timeout' and state['result']['winner'] == 'bob'
+    assert state['people']['ann']['display_name'] == 'Ann', 'the result still names the one who left'
+    assert state['host'] == 'bob' and state['player2'] is None
+    eve = net('eve')
+    assert [r['id'] for r in eve.send('game_join_lobby')['rooms']] == [room_id]
+    assert eve.send('game_sit', room_id=room_id)['ok']
+    assert view(room_id)['status'] == 'waiting'
+
+
+def test_leaving_a_game_is_timed_by_the_server(net, store):
+    ann, bob, room_id = started(net)
+    ann.send('game_leave')
+    assert view(room_id)['leave'] == {'by': 'ann', 'ms': 3000}
+    store['now'] += 2000
+    assert ann.send('game_leave_cancel')['ok'] and view(room_id)['leave'] is None
+    ann.send('game_leave')
+    store['now'] += 3000
+    # The sweep has not run yet; a late cancel must not rescue the game.
+    assert not ann.send('game_leave_cancel')['ok']
+    state = bob.last('game_state')
+    assert state['result']['reason'] == 'leave' and state['result']['loser'] == 'ann' and state['host'] == 'bob'
+
+
+def test_room_is_removed_only_when_empty(net, store):
+    ann, bob, room_id = pair(net)
+    ann.send('game_leave')
+    assert view(room_id)['host'] == 'bob'
+    bob.send('game_leave')
+    assert view(room_id) is None and bob.last('game_gone') == {'room_id': room_id}
+    with db.Session() as s:
+        assert s.query(db.GamePresence).count() == 0
+
+
+def test_undo_resign_rematch_and_kick_over_the_wire(net, store):
+    ann, bob, room_id = started(net)
+    ann.send('game_move', index=5, move_no=0)
+    assert ann.send('game_undo_ask')['ok'] and bob.last('game_state')['undo_by'] == 'ann'
+    assert bob.send('game_undo_answer', accept=True)['ok'] and view(room_id)['moves'] == []
+    assert bob.send('game_kick')['code'] == 'GOMOKU_HOST_ONLY'
+    assert ann.send('game_kick')['code'] == 'GOMOKU_ALREADY_PLAYING'
+    assert bob.send('game_resign')['ok'] and view(room_id)['result']['winner'] == 'ann'
+    ann.send('game_ready', ready=True)
+    assert view(room_id)['status'] == 'finished' and view(room_id)['ready'] == ['ann']
+    bob.send('game_ready', ready=True)
+    assert view(room_id)['black'] == 'bob' and view(room_id)['status'] == 'playing'
+    ann.send('game_resign')
+    assert ann.send('game_kick')['ok']
+    assert view(room_id)['player2'] is None and bob.last('game_state')['player2'] is None
+
+
+def test_one_seat_per_person(net):
+    ann, bob, first = pair(net)
+    assert bob.send('game_create', name='')['ok'], 'an idle seat is given up'
+    assert view(first)['player2'] is None and len(db.list_rooms()) == 2
+    bob.send('game_sit', room_id=first)
+    assert len(db.list_rooms()) == 1, 'the empty room went away'
+    ann.send('game_ready', ready=True)
+    bob.send('game_ready', ready=True)
+    assert bob.send('game_create')['code'] == 'GOMOKU_IN_ANOTHER_GAME'
+    assert net('bob').send('game_create')['code'] == 'GOMOKU_IN_ANOTHER_GAME'
+
+
+def test_leases_of_a_dead_process_run_out(net, store):
+    ann, bob, room_id = started(net)
+    ctl._open_sids.clear()                       # as after a restart: nobody renews
+    store['now'] += db.LEASE_MS + 1
+    ctl._run_once(renew=True)
+    assert set(view(room_id)['away']) == {'ann', 'bob'}
+    store['now'] += gomoku.GRACE_MS
+    ctl._run_once()
+    assert db.list_rooms() == []
+
+
+def test_renewed_leases_stay(net, store):
+    ann, bob, room_id = started(net)
+    for _ in range(5):
+        store['now'] += 20_000
+        ctl._run_once(renew=True)
+    assert view(room_id)['away'] == {}
+
+
+def test_two_people_cannot_take_one_seat(store):
+    room_id, _ = db.create_room('x', 'ann')
+
+    def try_sit(user):
+        try:
+            db.sit(room_id, user)
+            return 'in'
+        except gomoku.GomokuError as exc:
+            return exc.code
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(try_sit, ('bob', 'eve'))) == ['GOMOKU_ROOM_FULL', 'in']
+
+
+def test_double_confirm_places_one_stone(store):
+    room_id, _ = db.create_room('x', 'ann')
+    db.sit(room_id, 'bob')
+    db.enter('s1', room_id, 'ann')
+    db.enter('s2', room_id, 'bob')
+    for user in ('ann', 'bob'):
+        db.apply(room_id, gomoku.set_ready, user, True, timed=True)
+
+    def click(_):
+        try:
+            return db.apply(room_id, gomoku.move, 'ann', 7, 0, timed=True) and 'ok'
+        except gomoku.GomokuError as exc:
+            return exc.code
+    with ThreadPoolExecutor(4) as pool:
+        assert sorted(pool.map(click, range(4))) == ['GOMOKU_NOT_YOUR_TURN'] * 3 + ['ok']
+    assert len(db.get_room(room_id)['moves']) == 1
+
+
+def test_migration_from_the_old_table_and_again(tmp_path, monkeypatch):
+    engine = create_engine(f'sqlite:///{tmp_path}/old.db')
+    monkeypatch.setattr(db, 'engine', engine)
+    monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
+    with engine.begin() as c:
+        c.execute(text('CREATE TABLE game_rooms (id VARCHAR(36) PRIMARY KEY, name VARCHAR(50) NOT NULL, host VARCHAR(100)'
+                       ' NOT NULL, player2 VARCHAR(100), status VARCHAR(20) NOT NULL, board TEXT NOT NULL, current_turn'
+                       ' VARCHAR(100), winner VARCHAR(100), win_cells TEXT NOT NULL, created_at DATETIME NOT NULL)'))
+        c.execute(text("INSERT INTO game_rooms VALUES ('old','n','ann','bob','playing','[]','ann',NULL,'[]',"
+                       "'2026-01-01 00:00:00.000000')"))
+    market_db.User.__table__.create(engine)
+    for _ in range(3):
+        db.init_gomoku_db()
+    columns = [c['name'] for c in inspect(engine).get_columns('game_rooms')]
+    assert columns.count('state') == columns.count('rev') == 1
+    old = db.get_room('old')
+    assert old['status'] == 'waiting' and old['host'] == 'ann' and old['moves'] == []
+    # Nobody is connected to it, so it expires like any abandoned room.
+    assert db.sweep(1_000) == ['old'] and db.sweep(1_000 + gomoku.GRACE_MS) == ['old']
+    assert db.list_rooms() == []
+    engine.dispose()

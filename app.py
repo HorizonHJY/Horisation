@@ -48,6 +48,8 @@ init_birthdays_db()
 from Backend.Controller.birthdays_controller import birthdays_bp
 from Backend.Controller.groups_controller import groups_bp
 from Backend.Controller.socketio_instance import socketio
+from Backend.Controller.gomoku_db import init_gomoku_db
+init_gomoku_db()
 import Backend.Controller.game_controller as _game_ctrl    # registers socket events
 import Backend.Controller.friends_socket  as _friends_sock  # registers socket events
 from Backend.Controller.game_controller import game_bp
@@ -192,6 +194,7 @@ from Backend.Controller.meetup_worker import start_meetup_worker
 start_meetup_worker()
 from Backend.Controller.farm_worker import start_farm_worker
 start_farm_worker()
+_game_ctrl.start_gomoku_worker()
 
 # Register API blueprints
 from Backend.Controller.moderation_controller import moderation_bp

@@ -209,14 +209,18 @@ class GameRoom(Base):
 
     id           = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     name         = Column(String(50),  nullable=False)
-    host         = Column(String(100), nullable=False)   # player1, plays black
-    player2      = Column(String(100), nullable=True)    # plays white
+    host         = Column(String(100), nullable=False)   # who may remove the other player
+    player2      = Column(String(100), nullable=True)    # colours are in `state`, they swap
     status       = Column(String(20),  nullable=False, default='waiting')  # waiting/playing/finished
     board        = Column(Text, nullable=False, default=lambda: json.dumps([None]*225))
     current_turn = Column(String(100), nullable=True)
     winner       = Column(String(100), nullable=True)
     win_cells    = Column(Text, nullable=False, default='[]')
     created_at   = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    # Everything else about the game, as JSON. Rules: Backend/Service/gomoku.py;
+    # reads, writes and the column migration: gomoku_db.py.
+    state        = Column(Text, nullable=False, default='{}', server_default='{}')
+    rev          = Column(Integer, nullable=False, default=0, server_default='0')
 
 
 class ListingImage(Base):
@@ -2047,69 +2051,6 @@ def set_listing_status(listing_id: str, status: str,
         s.commit()
         s.refresh(row)
         return _listing_to_dict(row)
-
-
-# ── Game room helpers ─────────────────────────────────────────────────────────
-
-def _room_to_dict(room: GameRoom) -> dict:
-    return {
-        'id':           room.id,
-        'name':         room.name,
-        'host':         room.host,
-        'player2':      room.player2,
-        'status':       room.status,
-        'board':        json.loads(room.board),
-        'current_turn': room.current_turn,
-        'winner':       room.winner,
-        'win_cells':    json.loads(room.win_cells),
-        'created_at':   room.created_at.isoformat(),
-    }
-
-
-def get_game_rooms() -> list:
-    """Return all non-finished rooms."""
-    with Session() as s:
-        rows = s.query(GameRoom).filter(GameRoom.status != 'finished') \
-                                .order_by(GameRoom.created_at.desc()).all()
-        return [_room_to_dict(r) for r in rows]
-
-
-def get_game_room(room_id: str) -> Optional[dict]:
-    with Session() as s:
-        row = s.query(GameRoom).filter_by(id=room_id).first()
-        return _room_to_dict(row) if row else None
-
-
-def create_game_room(name: str, host: str) -> str:
-    room = GameRoom(id=str(uuid.uuid4()), name=name, host=host)
-    with Session() as s:
-        s.add(room)
-        s.commit()
-        return room.id
-
-
-def update_game_room(room_id: str, **fields) -> None:
-    allowed = {'player2', 'status', 'board', 'current_turn', 'winner', 'win_cells'}
-    with Session() as s:
-        row = s.query(GameRoom).filter_by(id=room_id).first()
-        if not row:
-            return
-        for key, val in fields.items():
-            if key in allowed:
-                if key in ('board', 'win_cells') and not isinstance(val, str):
-                    val = json.dumps(val)
-                setattr(row, key, val)
-        s.commit()
-
-
-def delete_game_room(room_id: str) -> bool:
-    with Session() as s:
-        row = s.query(GameRoom).filter_by(id=room_id).first()
-        if not row:
-            return False
-        s.delete(row)
-        s.commit()
-        return True
 
 
 def delete_listing(listing_id: str, seller: str, allow_any: bool = False) -> Optional[List[str]]:

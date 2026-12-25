@@ -9,7 +9,7 @@ from flask import session, request
 from flask_socketio import join_room
 
 from Backend.Controller.socketio_instance import (
-    socketio, remember_connection, forget_connection,
+    socketio, remember_connection, forget_connection, run_disconnect_hooks,
 )
 from Backend.Controller.user_manager import user_manager
 from Backend.Controller import market_db
@@ -39,6 +39,7 @@ def _on_connect_friends():
 @socketio.on('disconnect')
 def _on_disconnect_friends():
     online_registry.mark_offline(request.sid)
+    run_disconnect_hooks(request.sid)
     forget_connection(request.sid)
 
 
