@@ -4,6 +4,7 @@
 // and two test accounts on it.
 //
 //   TEST_URL            the instance, e.g. http://127.0.0.1:5461
+//                       (the owner's display name must be "Mia Chen")
 //   TS_ACCOUNTS         JSON file {"owner name": "password", "reader name": "password"}
 //   SHOT_DIR            where images go (default: the OS temp directory;
 //                       screenshots are not kept in the repo)
@@ -102,7 +103,8 @@ async function run(width, lang) {
   assert.deepEqual(await s.page.locator('.ts-day').evaluateAll(ds => ds.map(d => d.querySelectorAll('.ts-entry').length)), [3, 3, 0])
   assert.equal(await s.page.locator('main input, .page-shell input, .page-shell textarea').count(), 0)
   const all = body + await s.page.content()
-  for (const secret of [plan.id, owner[0], 'Mia Chen', 'SECRET-77']) assert.ok(!all.includes(secret), `leaked ${secret}`)
+  for (const secret of [plan.id, owner[0], 'SECRET-77']) assert.ok(!all.includes(secret), `leaked ${secret}`)
+  assert.ok((await s.page.locator('.page-head').innerText()).includes(D.shared.by.replace('{name}', 'Mia Chen')), 'says who shared it')
   await fits(s.page, 'public page')
   await shot(s.page, 'public', true)
   if (width === 390) {

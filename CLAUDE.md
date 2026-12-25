@@ -232,7 +232,7 @@ only its six-character id; changing who is on it does not.
 | Method | Path | Behavior |
 |---|---|---|
 | PUT | /api/travel/plans/:id/share | Owner only. `{enabled, show_notes?}` → `share: {code, show_notes}`. Off clears the code for good; on again mints a new one with notes hidden. |
-| GET | /api/travel/shared/:code | Public, `no-store`. `plan: {name, num_days, entries}`; no plan id, members, owner or expenses; `notes` only while the owner shows them. |
+| GET | /api/travel/shared/:code | Public, `no-store`. `plan: {name, num_days, shared_by, entries}`; `shared_by` is the owner's display name, null when unset or equal to the username (never the username); no plan id, members or expenses; `notes` only while the owner shows them. |
 | POST | /api/travel/shared/:code/copy | Login. 201 `plan`: a new plan of the caller's own. |
 | POST | /api/travel/shared/:code/entries/:entryId/copy | Login. `{plan_id, day_number}` → 201 `entry`; the target must be a plan the caller owns or is a member of. |
 

@@ -197,10 +197,10 @@ export default function SharedTrip() {
   const count = plan.entries.length
   return (
     <>
-    <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '960px' }}>
+    <div className="page-shell page-shell--narrow ts-page" style={{ '--page-body-max': '960px' }}>
       <Toast toast={toast} />
       <PageHead title={plan.name} icon={pageIcon('/travel')}
-        sub={[t('travel.days', { count: plan.num_days, n: plan.num_days }), t('travel.ctx.entries', { count, n: count }), t('travel.shared.readOnly')].join(' · ')}
+        sub={[plan.shared_by && t('travel.shared.by', { name: plan.shared_by }), t('travel.days', { count: plan.num_days, n: plan.num_days }), t('travel.ctx.entries', { count, n: count }), t('travel.shared.readOnly')].filter(Boolean).join(' · ')}
         actions={
           <button type="button" className="btn btn-primary tp-ibtn" onClick={copyAll} disabled={busy}>
             {busy ? <span className="spinner-border spinner-border-sm me-1" /> : <i className="fas fa-copy me-2" aria-hidden="true" />}

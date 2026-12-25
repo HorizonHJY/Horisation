@@ -24,10 +24,14 @@ the whole public answer does not contain it.
   again makes a new one and hides the notes again.
 - The page is live: later changes to the plan show up on it.
 - It is not listed anywhere, and search engines are told `noindex`.
-- **Shown:** trip name, number of days, and for each entry its type, times, name
+- **Shown:** who shared it, trip name, number of days, and for each entry its type, times, name
   and address. **Notes** only while the owner's switch is on (off by default).
-  **Never:** expenses, members, the owner's name, the plan ID, entries on days
+  **Never:** expenses, members, any username, the plan ID, entries on days
   that were removed from the trip.
+- Who shared it is the owner's display name (`shared_by`). Signing up without one
+  stores the username there, so a value equal to the username is treated as not
+  set: `shared_by` is null and the page leaves the line out. The link-preview
+  card does not carry the name.
 - The fields are an allowlist (`_PUBLIC_ENTRY_FIELDS` in `travel_db.py`). A new
   column stays private until somebody adds it there on purpose.
 
@@ -45,7 +49,7 @@ the whole public answer does not contain it.
 | Method | Route | Auth | |
 |---|---|---|---|
 | PUT | `/api/travel/plans/<id>/share` | owner | `{enabled, show_notes?}` → `share: {code, show_notes}` |
-| GET | `/api/travel/shared/<code>` | public | `plan: {name, num_days, entries}`, `no-store` |
+| GET | `/api/travel/shared/<code>` | public | `plan: {name, num_days, shared_by, entries}`, `no-store` |
 | POST | `/api/travel/shared/<code>/copy` | login | 201 `plan` |
 | POST | `/api/travel/shared/<code>/entries/<entry_id>/copy` | login | `{plan_id, day_number}` → 201 `entry` |
 

@@ -3310,7 +3310,7 @@ const en = {
       "title": "Public link",
       "offBody": "Publish this trip and you get a link. Anyone with it can read the trip day by day, without an account. They cannot change it.",
       "onBody": "Anyone with this link can read the trip. Members can copy it into their own trips. New changes show up right away.",
-      "never": "Always shown: trip name, days, times, places and addresses. Never shown: expenses, members and the trip ID.",
+      "never": "Always shown: your display name if you set one, trip name, days, times, places and addresses. Never shown: expenses, members and the trip ID.",
       "editHint": "To let a friend edit with you, send the trip ID {id} instead.",
       "start": "Publish",
       "link": "Public link",
@@ -3325,6 +3325,7 @@ const en = {
       "stopped": "The trip is private again."
     },
     "shared": {
+      "by": "Shared by {name}",
       "readOnly": "Read only",
       "copyAll": "Copy the whole trip",
       "signInToCopy": "Sign in to copy",

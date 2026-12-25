@@ -477,6 +477,15 @@ def set_share(plan_id, enabled, show_notes=None):
     return share_state(pid)
 
 
+def _sharer_name(s, username):
+    """The owner's display name, or None. Never the username: signing up
+    without a display name stores the username in its place, so an equal
+    value counts as not set."""
+    name = (s.execute(text('select display_name from user where username = :u'),
+                      {'u': username}).scalar() or '').strip()
+    return name if name and name.casefold() != username.casefold() else None
+
+
 def get_shared_plan(code):
     """The public view of a plan, or None when the code opens nothing."""
     with Session() as s:
@@ -487,6 +496,7 @@ def get_shared_plan(code):
         return {
             'name':     plan.name,
             'num_days': plan.num_days,
+            'shared_by': _sharer_name(s, plan.created_by),
             'entries':  [{f: getattr(e, f) for f in fields} for e in _shared_entries(s, plan)],
         }
 

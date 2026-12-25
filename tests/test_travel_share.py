@@ -158,7 +158,7 @@ def test_the_public_view_is_an_allowlist_in_reading_order(alice, stranger, trip)
     r = stranger.get(f"/api/travel/shared/{share(alice, trip)}")
     assert r.headers['Cache-Control'] == 'no-store'
     body = r.get_json()
-    assert set(body) == {'ok', 'plan'} and set(body['plan']) == {'name', 'num_days', 'entries'}
+    assert set(body) == {'ok', 'plan'} and set(body['plan']) == {'name', 'num_days', 'shared_by', 'entries'}
     entries = body['plan']['entries']
     assert [(e['day_number'], e['name']) for e in entries] == \
         [(1, 'Temple'), (1, 'Lunch'), (1, 'Walk'), (2, 'Train')], 'by time, untimed last, no hidden days'
@@ -168,6 +168,22 @@ def test_the_public_view_is_an_allowlist_in_reading_order(alice, stranger, trip)
     text = r.get_data(as_text=True)
     for secret in (trip, 'alice', 'bob', 'SECRET-77', 'EXPENSE-ramen', '4321', 'bill', 'member', 'Left over'):
         assert secret not in text, secret
+
+
+@pytest.mark.parametrize('stored, shown', [
+    ('Mia Chen', 'Mia Chen'), ('  Mia  ', 'Mia'),
+    # Signing up without one stores the username; that is not a display name.
+    ('alice', None), (' ALICE ', None), ('', None), (None, None),
+])
+def test_the_sharer_shows_by_display_name_and_never_by_username(alice, stranger, trip, stored, shown):
+    with travel_db.Session() as s:
+        s.add(market_db.User(username='alice', password='x', role='user', display_name=stored))
+        s.commit()
+        s.execute(market_db.User.__table__.update().values(display_name=stored))
+        s.commit()
+    r = stranger.get(f'/api/travel/shared/{share(alice, trip)}')
+    assert r.get_json()['plan']['shared_by'] == shown
+    assert 'alice' not in r.get_data(as_text=True).lower()
 
 
 def test_notes_follow_the_owners_switch(alice, stranger, trip):
@@ -309,6 +325,7 @@ def test_an_old_table_gains_the_columns_and_its_plans_stay_private(tmp_path, mon
         c.executemany('INSERT INTO travel_plans VALUES (?, ?, ?, 2, NULL)',
                       [('OLD222', 'Old', 'alice'), ('OLD333', 'Older', 'bob')])
     engine = create_engine(f'sqlite:///{path}')
+    market_db.User.__table__.create(engine)
     monkeypatch.setattr(travel_db, 'engine', engine)
     monkeypatch.setattr(travel_db, 'Session', sessionmaker(bind=engine))
     travel_db.init_travel_db()
@@ -316,7 +333,7 @@ def test_an_old_table_gains_the_columns_and_its_plans_stay_private(tmp_path, mon
     assert travel_db.share_state('OLD222') == {'code': None, 'show_notes': False}
     assert {p['name'] for p in travel_db.get_my_plans('alice')} == {'Old'}
     code = travel_db.set_share('OLD222', True)['code']
-    assert travel_db.get_shared_plan(code) == {'name': 'Old', 'num_days': 2, 'entries': []}
+    assert travel_db.get_shared_plan(code) == {'name': 'Old', 'num_days': 2, 'shared_by': None, 'entries': []}
 
 
 def test_link_preview_names_the_trip_and_escapes_it():

@@ -7042,6 +7042,8 @@ button.fr-chip:hover { filter: brightness(.96); }
 .tp-toast::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--bg-surface); border-radius: inherit; }
 
 /* Public trip (/travel/shared/:code) and the owner's link dialog. */
+/* Names here are free text: a long one wraps instead of pushing the page wide. */
+.ts-page .page-head { overflow-wrap: anywhere; }
 .ts-days { padding-left: 0; }
 .ts-public { display: inline-flex; align-items: center; font-size: .8rem; color: var(--accent-text); }
 .ts-share p { margin-bottom: 14px; }
