@@ -345,6 +345,15 @@ Levels: 新村民 0 / 老村民 100 / 村民代表 450 / 村委委员 1500 / 村
 - 表：`uc_rooms`、`uc_players`；题库 `Backend/data/undercover_words.json`
 - 页面 `/fun/undercover`
 
+### Cheese Thief `/api/cheese-thief/` (奶酪大盗)
+Login required. 4–8 players, one phone each. Full rules, fields and error codes: [Doc/cheese-thief.md](Doc/cheese-thief.md).
+- `POST /rooms` · `POST /rooms/<code>/join` · `GET /rooms/<code>` · `POST /rooms/<code>/settings|start|night|pick|extend|vote-now|vote|again|leave`
+- 表：`ct_rooms`、`ct_players`。**阶段不存库**：只存 `started_at` 和各段时长，读时按服务器时间算（`Backend/Service/cheese_thief.py`）；没有定时任务。
+- `GET /rooms/<code>` 只返回调用者此刻该看到的；别人的身份、骰子、同伙、谁拿了奶酪在 `result` 之前不出现。改 `ct_db.state` 必须跑 `tests/test_cheese_thief.py` 的泄密测试。
+- 只算一次的写入（开始、偷看、选同伙、投票、最后一票出结果）都是带条件的 UPDATE。
+- 页面 `/fun/cheese-thief`（`pages/CheeseThief.jsx`，`components/cheese/`，`lib/cheeseThief.js`，`lib/cheeseSound.js`）。夜里由房主手机的语音带大家睁眼闭眼（16 句口令，键 `games.cheeseThief.say.*`，出声只走 `cheeseSound.call()`），睡着的人不点屏幕；醒着和睡着的画面必须同版式同底色：改夜间面板后跑 `frontend/tests/cheese-thief-live.mjs`。
+- 时长的默认值和上下限只在 `cheese_thief.SETTINGS`（每钟头 10–30 秒、讨论 2–10 分钟、投票 15–60 秒）；房主在等人页用 `/settings` 改，开始时抄进 `durations_json`；讨论中 `/extend` 加 1 分钟（`discuss_extra`，一局最多 300 秒）。每个钟头等长，不提前结束。
+
 ### Truth or Dare `/api/tod/`
 - `GET /prompts?level=` · `POST /draw` · `POST /rate` · `GET /stats`
 - 表：`tod_draws`、`tod_ratings`；题库 `Backend/data/tod_prompts.json`

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.83",
-  "display": "1.0.83",
-  "git_sha": "c6465da",
-  "released_at": "2026-12-25T00:31:32Z",
-  "summary_zh": "手机上进入集市、留言板、塔罗等页面时，底部多了一条玻璃质感的切换条，点一下就能在同组的三个主要功能之间切换；菜单里原来的「社区」拆成了「交易」和「社交」两组。",
-  "summary_en": "On a phone, pages such as Market, Message Board and Tarot now have a glass bar at the bottom that switches between the three main pages of the same group in one tap. The former \"Community\" menu group is now two groups, \"Trade\" and \"Social\"."
+  "version": "1.0.84",
+  "display": "1.0.84",
+  "git_sha": "37bc4b1",
+  "released_at": "2026-12-25T06:55:52Z",
+  "summary_zh": "分账的成员改成一张表：账号和访客分开显示，创建者有标记；可以从好友里选人，也可以手写名字。访客能改名和删除，已经记在费用里的人不能删。只有创建者能改名和删除成员，自己可以退出账本。 游戏里多了「奶酪大盗」：4 到 8 人围坐一桌，各用自己的手机。手机发身份和骰子，天黑后大家闭眼，听房主的手机叫钟点，叫到自己才睁眼；小偷会在自己的钟点拿走奶酪。天亮后聊一聊、一起投票，翻牌看谁赢。时长由房主调，复制链接就能拉人。",
+  "summary_en": "Bill Split members are now one table: accounts and guests are labelled and the owner is marked. Pick people from your friends or type a name. Guests can be renamed or removed, but nobody already named in an expense can be. Only the owner can rename or remove members; you can remove yourself. New in Games: Cheese Thief, for 4 to 8 people at one table, each on their own phone. Phones deal roles and dice; at night everyone closes their eyes and the host's phone calls the hours, so you look only at yours, and the thief takes the cheese at theirs. At dawn, talk, vote together and see who won. The host sets the pace; a link brings people in."
 }

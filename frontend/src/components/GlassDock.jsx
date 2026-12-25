@@ -22,6 +22,7 @@ export const DOCK_OBSTACLES = [
   '.gr-chat__input',      // Groups: the room's message input
   '.market-bulk-bar',     // Market > My Listings: batch actions, fixed bottom on a phone
   '.gk-room',             // Gomoku: the Confirm button is at the bottom of the board
+  '.ct-stage.is-round',   // Cheese Thief: a timed round; a stray tap must not leave the table
 ].join(', ')
 
 /* Fields that bring up a keyboard. Not <select> or the date / time inputs:
