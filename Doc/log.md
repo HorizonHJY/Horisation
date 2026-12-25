@@ -343,6 +343,17 @@
 
 ### Latest Summary
 
+#### 2026-12-24 — 账本成员表（待评审 · 未发布 · PR #41 的后续）
+
+PR #41 先合了「从好友列表选成员」（`f26dee4` 为止）。成员表重构的 4 个提交在同一天 00:49–11:25 才做出来，PR 已经关闭合并，没进 `main`，所以线上一直没有看到成员表——这一版把它们补进来（合入 1.0.83 之后的 main，冲突在 `BillSplit.jsx` 的月份折叠 props、`README.md`、本文件）。
+
+- 成员合并成一张表：头像 / 名字 / 类型（Account / Guest）/ 操作；账号在前，访客在后；创建者有 Owner 标签，不可删。
+- 添加成员两条路：从好友列表选（同时写 `bill_members`），或手打自定义名字（访客）；不再显示 username，空白 display name 用中性的 `Member`。
+- 访客可改名（级联改历史费用与结算行），可删除；删账号同时撤 `bill_members` 访问（创建者除外）；被费用引用的名字拒绝删除（409）。
+- 权限收紧：改成员/删成员只允许账本创建者、或该账号删自己的行；其余 403 `NOT_BILL_OWNER`。顺序固定：账本 404 → 已关闭 409 → 权限 403 → 行内检查。
+- 账号行按 username 删除（`DELETE /api/bill/bills/<id>/members/<username>`）；按名字的删除只认访客，碰到账号名返回 409 `ACCOUNT_DELETE_BY_USERNAME`。
+- 390/1440、中英、明暗共 56 个状态截图与验证记录在 `Doc/fix-shots/20261224-bill-members/verification.md`。
+
 #### 2026-12-24 — 手机底部玻璃切换条；「社区」拆成「交易」「社交」（1.0.83 · `c6465da` · 已上线，PR #58）
 
 - **原因**：Horizon 2026-12-24 的需求。计划和需求确认见 `Doc/plans/2026-12-24-glass-dock.md`，规则见 `Doc/navigation.md`。
