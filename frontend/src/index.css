@@ -7467,12 +7467,22 @@ button.fr-chip:hover { filter: brightness(.96); }
   --prio-low:    #175e9e;
   --prio-high-soft: rgba(180, 35, 24, 0.10);
   --prio-low-soft:  rgba(23, 94, 158, 0.10);
+  /* Whole-row box: a light fill plus a hairline of the same hue. High is a
+     step stronger than Low in both, so the order reads without the chips. */
+  --prio-high-fill: rgba(180, 35, 24, 0.075);
+  --prio-high-line: rgba(180, 35, 24, 0.34);
+  --prio-low-fill:  rgba(23, 94, 158, 0.05);
+  --prio-low-line:  rgba(23, 94, 158, 0.22);
 }
 [data-theme="dark"] {
   --prio-high:   #f6a39a;
   --prio-low:    #8ec5f5;
   --prio-high-soft: rgba(246, 163, 154, 0.14);
   --prio-low-soft:  rgba(142, 197, 245, 0.14);
+  --prio-high-fill: rgba(246, 163, 154, 0.13);
+  --prio-high-line: rgba(246, 163, 154, 0.42);
+  --prio-low-fill:  rgba(142, 197, 245, 0.07);
+  --prio-low-line:  rgba(142, 197, 245, 0.26);
 }
 .hm-rail {
   border-right: 1px solid var(--border-soft);
@@ -7483,8 +7493,9 @@ button.fr-chip:hover { filter: brightness(.96); }
 .hm-rail__title { font-family: var(--font-display, serif); font-weight: 700; font-size: 1.2rem; }
 
 .hm-nav { display: flex; flex-direction: column; gap: 18px; }
-.hm-nav__group { display: flex; flex-direction: column; gap: 2px; }
-.hm-nav__group-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); padding: 0 8px 6px; }
+.hm-nav__group { min-width: 0; }
+.hm-nav__items { display: flex; flex-direction: column; gap: 2px; }
+.hm-nav__group-label { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); padding: 0 var(--hm-inset) 6px; }
 .hm-nav__item {
   display: flex; align-items: center; gap: 10px;
   width: 100%; text-align: left;
@@ -7493,8 +7504,8 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .hm-nav__item i { width: 16px; text-align: center; color: var(--text-muted); font-size: .85rem; }
 .hm-nav__item:hover { background: var(--bg-subtle, var(--border-soft)); }
-.hm-nav__item.is-active { background: var(--accent-soft); color: var(--accent-solid, var(--accent)); font-weight: 600; }
-.hm-nav__item.is-active i { color: var(--accent-solid, var(--accent)); }
+.hm-nav__item.is-active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.hm-nav__item.is-active i { color: var(--accent-text); }
 .hm-nav__dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
 
 /* Each project is a row (button + hover actions), not just a button, so the
@@ -7592,7 +7603,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   min-height: 32px; border: 1px solid var(--border-soft); border-radius: 999px; padding: 4px 28px 4px 12px;
   background: var(--bg-surface); color: var(--text-muted); font: inherit; font-size: .82rem; max-width: 160px;
 }
-.hm-type-filter.is-set { color: var(--accent-solid, var(--accent)); border-color: var(--accent); font-weight: 600; }
+.hm-type-filter.is-set { color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
 .hm-type-filter:focus { outline: 2px solid var(--accent); outline-offset: 0; }
 .hm-head__clear { border: 0; background: none; color: var(--text-muted); font-size: .82rem; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
 .hm-head__clear:hover { color: var(--text-primary); background: var(--border-soft); }
@@ -7636,7 +7647,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .hm-chip__text { overflow: hidden; text-overflow: ellipsis; }
 .hm-chip:hover { border-color: var(--border-medium); color: var(--text-primary); }
 .hm-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
-.hm-chip.is-set { color: var(--accent-solid, var(--accent)); border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.hm-chip.is-set { color: var(--accent-text); border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 .hm-chip.is-overdue { color: var(--danger-text, var(--danger)); border-color: var(--danger, #c0392b); background: transparent; }
 .hm-chip--sm { min-height: 31px; padding: 3px 9px; font-size: .82rem; border-radius: 6px; }
 .hm-due { position: relative; display: flex; max-width: 100%; }
@@ -7682,7 +7693,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .hm-group-h__n { font-weight: 500; opacity: .8; }
 .hm-group-h--overdue { color: var(--danger-text, var(--danger)); }
-.hm-group-h--today { color: var(--accent-solid, var(--accent)); }
+.hm-group-h--today { color: var(--accent-text); }
 
 .hm-list { list-style: none; margin: 0; padding: 0; }
 .hm-task { grid-template-columns: var(--hm-mark) minmax(0, 1fr) auto auto; }
@@ -7693,6 +7704,15 @@ button.fr-chip:hover { filter: brightness(.96); }
   display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: .7rem;
 }
 .hm-task__check:hover { border-color: var(--accent); }
+/* An open High / Low memo is a tinted box; Normal stays a plain row, and a
+   done row drops the box because its priority no longer matters. The outline
+   is an inset shadow, so a box and a plain row keep the same text edge, and
+   neighbouring boxes keep a gap instead of merging into one block. */
+.hm-task--high:not(.is-done), .hm-task--low:not(.is-done) { margin-block: 6px; padding-block: 8px; border-radius: var(--radius-md); }
+.hm-task--high:not(.is-done), .hm-task--high:not(.is-done):hover { background: var(--prio-high-fill); box-shadow: inset 0 0 0 1px var(--prio-high-line); }
+.hm-task--low:not(.is-done),  .hm-task--low:not(.is-done):hover  { background: var(--prio-low-fill);  box-shadow: inset 0 0 0 1px var(--prio-low-line); }
+.hm-task--high:not(.is-done):hover { box-shadow: inset 0 0 0 1px var(--prio-high); }
+.hm-task--low:not(.is-done):hover  { box-shadow: inset 0 0 0 1px var(--prio-low); }
 /* Priority colours the ring; done rows keep the accent fill. */
 .hm-task--high .hm-task__check { border-color: var(--prio-high); }
 .hm-task--low  .hm-task__check { border-color: var(--prio-low); }
@@ -7707,9 +7727,12 @@ button.fr-chip:hover { filter: brightness(.96); }
 .hm-task__prio { font-size: .68rem; font-weight: 700; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; flex: 0 0 auto; }
 .hm-task__prio--high { color: var(--prio-high); background: var(--prio-high-soft); }
 .hm-task__prio--low  { color: var(--prio-low);  background: var(--prio-low-soft); }
+/* Inside a tinted box the chip sits on the plain surface: two tints of the
+   same hue on top of each other drop its text under 4.5:1. */
+.hm-task:not(.is-done) > .hm-task__meta > .hm-task__prio { background: var(--bg-surface); }
 .hm-task__repeat { color: var(--text-muted); font-size: .75rem; flex: 0 0 auto; }
 .hm-task__due { font-size: .78rem; color: var(--text-muted); flex: 0 0 auto; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-.hm-task__due.is-overdue { color: var(--danger, #b91c1c); }
+.hm-task__due.is-overdue { color: var(--danger-text); }
 .hm-task__actions { display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
 .hm-task:hover .hm-task__actions, .hm-task:focus-within .hm-task__actions { opacity: 1; }
 .hm-task__act { border: 0; background: none; color: var(--text-muted); cursor: pointer; padding: 4px 6px; border-radius: 6px; }
@@ -7734,14 +7757,42 @@ button.fr-chip:hover { filter: brightness(.96); }
   /* Stacked: the chips, the heading and the row marks all start 16px in. */
   .hm-rail { border-right: 0; border-bottom: 1px solid var(--border-soft); padding: 12px 16px; }
   .hm-rail__brand { display: none; }
-  .hm-nav { flex-direction: row; flex-wrap: wrap; gap: 8px; }
-  .hm-nav__group { flex-direction: row; flex-wrap: wrap; gap: 6px; }
-  .hm-nav__group-label { width: 100%; padding: 0; }
-  .hm-nav__item { width: auto; padding: 6px 10px; border: 1px solid var(--border-soft); }
+  /* Tasks and Projects take a full line each; Important dates and Shopping
+     hold one entry each, so they share the line between them. */
+  .hm-nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .hm-nav__group { grid-column: 1 / -1; }
+  .hm-nav__group--half { grid-column: auto; }
+  .hm-nav__group-label { padding: 0 0 4px; }
+  /* One line per section: chips scroll sideways, never wrap. The strip runs
+     to the rail's edges so a cut-off chip shows there is more; the 4px
+     padding keeps focus rings from being clipped. */
+  .hm-nav__items {
+    flex-direction: row; gap: 6px;
+    margin-inline: -16px; padding: 4px 16px; scroll-padding-inline: 16px;
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+  }
+  .hm-nav__items::-webkit-scrollbar { display: none; }
+  .hm-nav__group--half .hm-nav__items { margin-inline: -4px; padding-inline: 4px; }
+  .hm-nav__row { flex: 0 0 auto; }
+  .hm-nav__item { flex: 0 0 auto; width: auto; max-width: 260px; min-height: 38px; padding: 6px 10px; border: 1px solid var(--border-soft); white-space: nowrap; }
+  .hm-nav__item > span:last-child { overflow: hidden; text-overflow: ellipsis; }
   .hm-nav__new { display: none; }
   .hm-nav__add { display: inline-flex; }
   .hm-main { padding: 16px; }
   .hm-task__actions { opacity: 1; }
+  /* Rows have no side inset here; the box grows into the page gutter so its
+     text still lines up with the plain rows. */
+  .hm-task--high:not(.is-done), .hm-task--low:not(.is-done) { margin-inline: -8px; padding-inline: 8px; }
+}
+/* Tablet / narrow window: room for a second line, and a mouse cannot swipe. */
+@media (min-width: 601px) and (max-width: 1023.98px) {
+  .hm-nav__items { flex-wrap: wrap; }
+}
+@media (max-width: 1023.98px) and (pointer: coarse) {
+  .hm-nav__item { min-height: var(--tap-min); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hm-nav__items { scroll-behavior: smooth; }
 }
 
 @media (max-width: 600px) {
@@ -7754,6 +7805,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   /* Due chip + time share the third line; the repeat chip takes the fourth. */
   .hm-add__meta .hm-due, .hm-add__meta .hm-chip { width: 100%; }
   .hm-add__meta .hm-repeat-chip { grid-column: 1 / -1; }
+  .hm-add__meta--no-type .hm-add__prio { grid-column: 1 / -1; }
   .hm-task__edit-time { flex: 1 1 120px; width: auto; }
   .hm-head { flex-wrap: wrap; }
   .hm-head__tools { width: 100%; justify-content: space-between; }

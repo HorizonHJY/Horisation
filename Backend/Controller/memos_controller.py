@@ -90,7 +90,7 @@ def list_memos():
     status     = request.args.get('status')
     memo_type  = request.args.get('type')
     priority   = request.args.get('priority')
-    view       = request.args.get('view')      # today | tomorrow | week | planned | inbox | completed
+    view       = request.args.get('view')      # today | tomorrow | week | planned | inbox | completed | grocery
     list_id    = request.args.get('list_id')   # '' means inbox (null list), None means no filter
     limit      = int(request.args.get('limit', 500))
     offset     = int(request.args.get('offset', 0))
