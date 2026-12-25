@@ -57,7 +57,9 @@ def test_constants_and_lookup():
     assert cfg.PLOT_PRICES == {6: 100, 7: 200, 8: 400, 9: 800, 10: 1500, 11: 3000}
     assert (cfg.START_PLOTS, cfg.MAX_PLOTS, cfg.WAREHOUSE_CAP) == (6, 12, 200)
     assert cfg.FERTILIZER == {'price': 20, 'minutes': 60}
-    assert (cfg.SAME_CROP_LIMIT, cfg.DURIAN_LIMIT, cfg.STEAL_AMOUNT, cfg.STEAL_DAILY_CAP) == (3, 1, 1, 10)
+    assert (cfg.STEAL_AMOUNT, cfg.STEAL_DAILY_CAP) == (1, 10)
+    assert cfg.TREE_PITS == {12: dict(level=5, crops=('mango',)), 13: dict(level=6, crops=('durian',))}
+    assert cfg.TREE_CROPS == {'mango', 'durian'} and not hasattr(cfg, 'SAME_CROP_LIMIT')
     assert (cfg.WITHER_HOURS, cfg.PROTECT_MINUTES, cfg.OWNER_KEEP_RATIO) == (48, 30, 0.5)
     assert cfg.PRICE_JITTER == (0.90, 1.10) and cfg.HOT_SALE_MULT == 1.20
     assert cfg.LOG_RETENTION_DAYS == 30 and cfg.WRITE_RATE == (20, 60)

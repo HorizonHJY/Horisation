@@ -86,7 +86,7 @@ the 48-hour growth period; its growth state machine is described below.
 | --- | --- |
 | `START_PLOTS`, `MAX_PLOTS` | Start with 6 free slots (0–5), maximum 12 |
 | `PLOT_PRICES` | Slots 6–11 cost 100 / 200 / 400 / 800 / 1500 / 3000 |
-| `SAME_CROP_LIMIT`, `DURIAN_LIMIT` | 3 ordinary / 1 durian concurrently (enforced while planting) |
+| `TREE_PITS`, `TREE_CROPS` | The two tree places (slot 12 mango at level 5, slot 13 durian at level 6). The planting limits `SAME_CROP_LIMIT` / `DURIAN_LIMIT` were removed 2026-12-24 |
 | `WITHER_HOURS`, `PROTECT_MINUTES` | 48-hour collection / 30-minute steal protection windows |
 | `WAREHOUSE_CAP` | 200 produce units; fertilizer is separate inventory |
 | `STEAL_AMOUNT`, `STEAL_DAILY_CAP`, `OWNER_KEEP_RATIO` | 1 per steal, 10/day, retain at least ceil(half the yield) |
@@ -288,7 +288,7 @@ protection and owner's minimum. Names use display name or `Member`, never a
 login-name presentation fallback. Identity queries select only public fields.
 
 Additional errors: 400 `BAD_SLOT`, `PLOT_NOT_EMPTY`, `UNKNOWN_CROP`,
-`CROP_LIMIT_EXCEEDED` (`limit`), `NOT_RIPE`, `PLOT_EMPTY`, `BAD_ITEM`,
+`TREE_NEEDS_PIT`, `PIT_WRONG_CROP`, `NOT_RIPE`, `PLOT_EMPTY`, `BAD_ITEM`,
 `ALREADY_RIPE`, `ITEM_ALREADY_USED`, `NO_ITEM`, `BAD_EVENT`; 403 `CROP_LOCKED`,
 `PROTECTED` (`until`), `SELF_STEAL`; 404 `PLOT_LOCKED`, `FARM_NOT_VISIBLE`;
 409 `WAREHOUSE_FULL` (`space`), `ALREADY_HARVESTED`, `ALREADY_STOLEN`,
@@ -393,6 +393,91 @@ no retention purge on `farm_coin_ledger`; cross-module use of private
 `farm_db._utcnow`.
 
 
+## Tree pits and no planting limit (2026-12-24, 1.0.82)
+
+Horizon 2026-12-24 (follow-up call): ordinary crops must not have a planting limit, and a tree
+standing on a field tile looks wrong, so trees get one or two places of their own beside the field.
+
+- **No limit.** `SAME_CROP_LIMIT` (3 plots per crop) and `DURIAN_LIMIT` are removed from
+  `farm_config.py`. `/plant` no longer answers `CROP_LIMIT_EXCEEDED`; `/shop` items carry
+  `limit: null` and a new `tree` flag. A tab opened before the release treats null as "limit reached" and greys out every seed until it is reloaded.
+- **Tree pits.** `farm_config.TREE_PITS = {12: mango, level 5; 13: durian, level 6}`. A pit is an
+  ordinary `farm_plots` row whose slot number is past the field's (no new table, no new column), so
+  growth, harvest, harvest all, fertilizer, uproot, theft, the ripe reminder and the friend view work
+  on it unchanged. `_prepare` creates the row for free once the owner's platform level reaches the
+  pit's level. A pit is not a field plot: it is not counted for the next plot to buy.
+- **Rules in `/plant`.** A tree in a field slot is 400 `TREE_NEEDS_PIT`; a crop the pit is not for
+  is 400 `PIT_WRONG_CROP`; a pit below its level has no row and answers 404 `PLOT_LOCKED` like an
+  unbought plot. `BAD_SLOT` now means neither 0–11 nor a pit.
+- **Payloads.** Every plot has `kind: 'field' | 'tree'`. `/me` (and every response that carries
+  the Me snapshot) adds `tree_pits: [{slot, level, crops, unlocked}]`, so the page can draw a pit
+  that is still locked and say at which level it opens.
+- **Page.** `PlotGrid` places the two trees beside the field, four tenths of a tile clear of its back
+  edges. A tree stands on the lawn, not on a soil tile (Horizon 2026-12-24: no small field under the
+  tree): `TreeGround` draws its shadow, a ring of turned earth and the grass around it, `TreeArt`
+  the tree itself (bark trunk and branches, a crown of scalloped leaf masses in three tones with single
+  leaves over them, fruit on stalks; durian fruit hangs under the branch tiers and shows green between
+  fruit cycles). Stages: a shoot, a staked sapling, a young tree, the full tree. The shop icon keeps
+  the small `CropArt` drawing. The tap area is one tile at the tree's foot plus its crown. An empty
+  place is a bed of earth with a tagged stake. With the trees there, the scene leaves out the apple
+  tree that stood on that spot and moves the sheep clear. Position: one on each side of the back corner on a phone, both off the back right
+  edge on a desktop. They come after the field in the DOM (Tab walks the field first) and are placed
+  under it with `z-index: -1`. An open pit is a normal `LandPlot`; a pit still locked is `LockedPit`
+  (a bed in the lawn, a sign with the level; a tap says which level opens it, no menu). `menuModel` offers a
+  pit only its own tree and never offers a tree on a field plot. Labels say "Tree pit", not a plot
+  number. The Shop line for a crop reads "Planted on N" and, for a tree, where it grows.
+- **Trees already standing in the field** (planted before this change) are left alone: they keep
+  growing and fruiting where they are and can be harvested or uprooted; no migration moves them. Only
+  new planting is refused there. While one stands in the field its owner can also plant the pit.
+
+## Crops in the soil, one highlight, a living scene (2026-12-24, local / unreleased)
+
+Plan: [plan](plans/2026-12-24-farm-crops-in-soil.md). Frontend only; no API, table or string changed.
+
+### Crops grow out of the ground
+
+- The planted mound and its crop "sticker" are gone. A plot's soil top is always the same ridged ground;
+  what stands on it comes from `lib/cropField.js`: `cropField(crop, stage)` returns where each plant
+  stands (on a ridge crest, inside the diamond, sorted back to front), its size, and whether it is a
+  trellis (`along`) or a tree. Numbers only, unit-tested (`cropField.test.js`).
+- `components/farm/FieldCrop.jsx` draws one upright sprite per plant with the shared `drawPlant`
+  (exported from `CropArt.jsx`, the same drawing the shop icon uses). Each sprite is drawn twice, a
+  shaded copy a little to the right under the lit one, so a plant has a dark side. Trees get extra
+  crown shading (`rich`), in the field only.
+- `LandPlot.jsx` `Soil` draws a soft shadow and a tight contact shadow for each plant on the soil
+  itself, on the side away from the sun; `Hills` draws a small crescent of soil over each stem base
+  (plus two roots for a tree). Order in a plot: soil and shadows, plants, soil collars, glints, ring.
+- **First stage is the same for every crop.** `lib/farm.js` `fieldStage(plot, now)` adds `sown` for
+  the first `SOWN_SHARE` (10%) of the growth time: six dark seeds in a patch of turned soil. After
+  that every crop shows the same six seedlings until `growing`. `artStage` is unchanged (cards and
+  the friend view still use it); `GROWTH_STAGES` and the server are untouched.
+- A grown field nearly fills its tile and leans over the tile behind. **The tile's diamond is the
+  only tap target** (`.farm-hit`); crops take no pointer events, so the plot behind a tall crop is
+  still its whole tile.
+
+### One highlight
+
+`components/farm/PlotRing.jsx` (`.farm-ring`) is the only plot highlight: a cream band with a dark
+line inside it, cut with `clip-path` on the tile's own box. Hover, keyboard focus, the guide's target
+and the open plot use it in the page; `PlotMenu` draws the same component at the tile's measured box
+and re-measures on resize, scroll and when the tile or the scene changes size. The old SVG ring and
+`.farm-menu-spot` are removed. `farm-ui-check.mjs` asserts the two boxes agree within half a pixel.
+
+### Scene
+
+- Phone tiles: `--tilt` .6 (was .78), with `--lean` carrying the same slope as an angle for trellises.
+  At 390px a tile is 103×62 px.
+- Every plot not bought yet is drawn as wild ground (`MAX_PLOTS - owned`), not just the next one.
+- Scarecrow, hay bales, well and watering can are removed from `FarmScene.jsx`; the drawing is kept in
+  `_archive/frontend-components/FarmSceneProps.jsx`.
+- Animals are CSS keyframes only: a hen and a sheep walk a short path and turn (`farm-walk`), with
+  legs (`farm-gait`), a pecking hen, a grazing sheep, chicks, and a frog that hops by the pond with
+  ripples. `Lawn` decides from the visible width and depth which animals fit; on a phone a hen and a
+  sheep stand in the bottom corners. Clouds now cross the whole sky (`farm-drift`, two to three minutes a pass).
+- Everything stops under `prefers-reduced-motion: reduce`, when the tab is hidden and when the scene
+  is scrolled out of view, by the rules that were already there.
+- Not in this round: weather.
+
 ## Harvest all, unlock guide and price history (2026-12-24, local / unreleased)
 
 Plan and full contract: [plan](plans/2026-12-24-farm-harvest-all-prices.md).
@@ -476,8 +561,8 @@ Plots are drawn as ground (`LandPlot.jsx`), three columns on a phone and six
 from 1024px. No white card and no text at rest: number, crop and stage are in
 the button's `aria-label`. Hover or keyboard focus on a pointer device shows a
 tip with crop, stage, time to the next stage and time to ripe; a ripe plot
-shows its yield and the time left before it withers. Only the next plot to buy
-is drawn, as one grassy patch (`WastePlot`); tapping it opens Shop on the plot
+shows its yield and the time left before it withers. Every plot not bought yet
+is drawn as a grassy patch (`WastePlot`; since 2026-12-24, before that only the next one); tapping it opens Shop on the plot
 item, and nothing is drawn once all `MAX_PLOTS` are owned. `CropArt.jsx` redraws all 12 crops per stage as SVG with shared
 parts, no bitmaps and no dependency. `/dev/farm-preview` (development builds
 only) shows every crop and stage at 96px and 40px.
@@ -532,8 +617,8 @@ focus back to the plot). Geometry is pure and unit-tested in
   layers. `Backdrop`: sky, sun or moon, clouds, hills, trees, barn and silo,
   windmill, arch, fence. `Lawn`: patches of light, a fixed scatter of grass and
   flowers, the track from the barn, a pond, an apple tree, hens, sheep, and
-  fireflies at night. `Props`: scarecrow with hay on the left, a well on the
-  right, on phones too. The light always comes from the upper left; every
+  fireflies at night. (The `Props` layer with a scarecrow and a well was
+  removed on 2026-12-24, see the section above.) The light always comes from the upper left; every
   shape has a lit side, a shaded side and a shadow to the right.
   `SCENE_PALETTES` holds one palette per sky phase; the dark theme dims the
   whole scenery with one CSS filter. Backdrop and lawn share one scale (200
@@ -541,12 +626,11 @@ focus back to the plot). Geometry is pure and unit-tested in
   window shows more landscape instead of a cropped sky.
 - Field: an isometric grid. `PlotGrid` gives each tile its column and row for
   the 3-wide (phone) and 4-wide (from 1024px) layouts; CSS places it with
-  `left`/`top` percentages. `--tilt` is tile height over width: .78 on a phone
-  (easier to tap), .5 on a desktop; `--crop` is crop width over tile width (.8
-  and .92). `Soil` draws the bed as a flat square laid
-  down by one matrix, plus the two side faces; `Lip` puts earth in front of
-  the stem. What you see is what you tap: a tall crop opens its own plot, also
-  where it stands in front of another tile. The next plot to buy is grass with
+  `left`/`top` percentages. `--tilt` is tile height over width: .6 on a phone
+  (.78 until 2026-12-24), .5 on a desktop. `Soil` draws the bed as a flat square laid
+  down by one matrix, plus the two side faces; `Hills` puts a collar of earth over
+  each stem. A plot is its diamond: crops take no taps (until 2026-12-24 a tall
+  crop answered for its own plot). Every plot not bought yet is grass with
   a padlock sign.
 - Height: `useSceneRoom` in `FarmScene.jsx` measures every pixel of the page
   that is not the scene (banner, header, tabs, guide, note, a bar below it) into
@@ -557,7 +641,7 @@ focus back to the plot). Geometry is pure and unit-tested in
   desktop spacing applies to My Farm only (`.farm-page--my`).
 - Frame edges: the same hook gives `Lawn` its `edge`; an animal, bush or tree
   the frame would cut is left out, and the apple tree moves in.
-- Focus, hover and guide ring: `Ring` in `LandPlot.jsx`, light outside and dark
+- Focus, hover and guide ring: `PlotRing` (since 2026-12-24; an SVG `Ring` before), light outside and dark
   inside, a drawing of its own so the night filter on the soil does not dim it.
 - Weather is not wired in: the scene takes its look from one `phase` value.
   The page header has no tagline, the "My Farm" heading is for screen readers

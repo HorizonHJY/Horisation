@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { plotState, secondsLeft, fmtDuration, groupShop, sellTotal, canSteal, skyPhase, chicagoSkyPhase, tutorialStep, growthInfo, artStage, isWilting, plotDetails, menuModel, stolenBubbles, detailText, plotLabel, stagesFor } from '../farm.js'
+import { plotState, secondsLeft, fmtDuration, groupShop, sellTotal, canSteal, skyPhase, chicagoSkyPhase, tutorialStep, growthInfo, artStage, isWilting, plotDetails, menuModel, stolenBubbles, detailText, plotLabel, stagesFor, isPit, fieldPlots, pitOf } from '../farm.js'
 import { translate } from '../../i18n/dict.js'
 
 const now = Date.UTC(2026, 11, 19, 12)
@@ -37,7 +37,7 @@ test('stealing requires explicit permission, ripe state, inventory space and dai
   assert.equal(canSteal(plot, { ...me, warehouse_count: 200 }), false)
 })
 test('every farm API error and crop name resolves in both languages', () => {
-  const codes = 'FARM_NOT_VISIBLE BAD_SLOT PLOT_LOCKED PLOT_NOT_EMPTY UNKNOWN_CROP CROP_LOCKED CROP_LIMIT_EXCEEDED INSUFFICIENT_COINS RATE_LIMITED NOT_RIPE PLOT_EMPTY WAREHOUSE_FULL ALREADY_HARVESTED SELF_STEAL PROTECTED ALREADY_STOLEN OWNER_PROTECTED DAILY_LIMIT BAD_ITEMS NOT_ENOUGH_STOCK BAD_ITEM ALREADY_UNLOCKED MAX_PLOTS LEVEL_ONLY_CROP ALREADY_RIPE ITEM_ALREADY_USED NO_ITEM'.split(' ')
+  const codes = 'FARM_NOT_VISIBLE BAD_SLOT PLOT_LOCKED PLOT_NOT_EMPTY UNKNOWN_CROP CROP_LOCKED TREE_NEEDS_PIT PIT_WRONG_CROP INSUFFICIENT_COINS RATE_LIMITED NOT_RIPE PLOT_EMPTY WAREHOUSE_FULL ALREADY_HARVESTED SELF_STEAL PROTECTED ALREADY_STOLEN OWNER_PROTECTED DAILY_LIMIT BAD_ITEMS NOT_ENOUGH_STOCK BAD_ITEM ALREADY_UNLOCKED MAX_PLOTS LEVEL_ONLY_CROP ALREADY_RIPE ITEM_ALREADY_USED NO_ITEM'.split(' ')
   for (const lang of ['en', 'zh']) {
     for (const code of codes) assert.notEqual(translate(lang, `errors.${code}`), `errors.${code}`)
     for (const crop of 'carrot wheat soybean corn rapeseed sunflower cotton strawberry watermelon grape mango durian'.split(' ')) assert.notEqual(translate(lang, `farm.crop.${crop}`), `farm.crop.${crop}`)
@@ -138,24 +138,39 @@ test('details name the next stage, the ripe time, the yield and the last twelve 
   assert.match(plotLabel({ slot: 0, crop: null, state: 'empty' }, now, zh), /1/)
 })
 const crops = [
-  { slug: 'carrot', seed: 5, hours: 0.02, planted_now: 0, limit: 12 },
-  { slug: 'wheat', seed: 20, hours: 1, planted_now: 0, limit: 12 },
-  { slug: 'durian', seed: 500, hours: 48, planted_now: 1, limit: 1 },
-  { slug: 'mango', seed: 90, hours: 12, planted_now: 0, limit: 12 },
-  { slug: 'ghost', seed: null, hours: 1, planted_now: 0, limit: 12 },
+  { slug: 'carrot', seed: 5, hours: 0.02, planted_now: 9, limit: null },
+  { slug: 'wheat', seed: 20, hours: 1, planted_now: 0, limit: null },
+  { slug: 'durian', seed: 500, hours: 48, planted_now: 1, limit: null, tree: true },
+  { slug: 'mango', seed: 90, hours: 12, planted_now: 0, limit: null, tree: true },
+  { slug: 'ghost', seed: null, hours: 1, planted_now: 0, limit: null },
 ]
-const me = { coins: 50, unlocked: ['carrot', 'wheat', 'durian', 'mango', 'ghost'], free_seeds: { carrot: 1 }, items: { fertilizer: 2 } }
+const tree_pits = [{ slot: 12, level: 5, crops: ['mango'], unlocked: true }, { slot: 13, level: 6, crops: ['durian'], unlocked: true }]
+const me = { coins: 50, unlocked: ['carrot', 'wheat', 'durian', 'mango', 'ghost'], free_seeds: { carrot: 1 }, items: { fertilizer: 2 }, tree_pits }
 test('menu: an empty plot offers unlocked seeds and greys the tools', () => {
   for (const plot of [{ crop: null, state: 'empty' }, { crop: null, state: 'withered_cleared' }]) {
     const menu = menuModel({ plot, me, crops, now })
-    assert.deepEqual(menu.seeds.map(s => s.slug), ['carrot', 'wheat', 'durian', 'mango'])
-    assert.deepEqual(menu.seeds.map(s => [s.free, s.price, s.disabled, s.reason]), [[true, 0, false, null], [false, 20, false, null], [false, 500, true, 'limit'], [false, 90, true, 'coins']])
-    assert.equal(menu.seeds[2].limit, 1)
-    assert.equal(menu.seeds[3].short, 40)
+    // No planting limit: nine plots of carrot already, and the seed is still offered. Trees are not field seeds.
+    assert.deepEqual(menu.seeds.map(s => s.slug), ['carrot', 'wheat'])
+    assert.deepEqual(menu.seeds.map(s => [s.free, s.price, s.disabled, s.reason]), [[true, 0, false, null], [false, 20, false, null]])
     assert.deepEqual([menu.fertilizer, menu.shovel.disabled, menu.hand.disabled, menu.close.disabled], [null, true, true, false])
   }
   assert.ok(menuModel({ plot: { crop: null, state: 'empty' }, me, crops, now, busy: true }).seeds.every(s => s.disabled))
   assert.deepEqual(menuModel({ plot: { crop: null, state: 'empty' }, me: { ...me, unlocked: ['wheat'] }, crops, now }).seeds.map(s => s.slug), ['wheat'])
+})
+test('menu: a tree pit offers only its own tree, and trees never appear in the field', () => {
+  const pit = slot => ({ slot, kind: 'tree', crop: null, state: 'empty' })
+  const mango = menuModel({ plot: pit(12), me, crops, now }).seeds
+  assert.deepEqual(mango.map(s => [s.slug, s.price, s.disabled, s.reason, s.short]), [['mango', 90, true, 'coins', 40]])
+  assert.deepEqual(menuModel({ plot: pit(13), me: { ...me, coins: 500 }, crops, now }).seeds.map(s => [s.slug, s.disabled]), [['durian', false]])
+  assert.deepEqual(menuModel({ plot: pit(13), me: { ...me, free_seeds: { durian: 1 } }, crops, now }).seeds.map(s => [s.free, s.price, s.disabled]), [[true, 0, false]])
+  // A server that does not send the tree flag: the pit list alone keeps trees out of the field.
+  const bare = crops.map(({ tree, ...c }) => c)
+  assert.deepEqual(menuModel({ plot: { slot: 0, crop: null, state: 'empty' }, me, crops: bare, now }).seeds.map(s => s.slug), ['carrot', 'wheat'])
+  // An older server with neither pits nor flag still offers everything, limit included.
+  const old = menuModel({ plot: { slot: 0, crop: null, state: 'empty' }, me: { ...me, tree_pits: undefined, coins: 9999 }, crops: bare.map(c => c.slug === 'durian' ? { ...c, limit: 1 } : c), now }).seeds
+  assert.deepEqual(old.map(s => [s.slug, s.reason]), [['carrot', null], ['wheat', null], ['durian', 'limit'], ['mango', null]])
+  assert.deepEqual([isPit(pit(12)), isPit({ slot: 3 }), fieldPlots([{ slot: 0 }, pit(12)]).length, pitOf(pit(13), me).level, pitOf({ slot: 13 }, me)], [true, false, 1, 6, null])
+  assert.equal(plotLabel(pit(12), now, key => key), 'farm.pit.name · farm.state.empty')
 })
 test('menu: growing offers fertilizer and the shovel, ripe only the hand, checking only close', () => {
   const growing = menuModel({ plot: grow('wheat', 1000, 3600000), me, crops, now })

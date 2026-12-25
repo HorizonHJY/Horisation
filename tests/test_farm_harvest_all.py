@@ -45,7 +45,7 @@ def test_batch_equals_single_harvests_on_the_same_farm(client, social):
         social['now'] = start
         set_xp('a', 30000)
         fund(amount=10)
-        db.plant('a', 5, 'durian')
+        db.plant('a', 13, 'durian')
         social['now'] += timedelta(hours=43)
         db.plant('a', 0, 'carrot')
         db.plant('a', 1, 'carrot')
@@ -54,10 +54,10 @@ def test_batch_equals_single_harvests_on_the_same_farm(client, social):
         db.plant('a', 4, 'carrot')
         db.steal('b', 'a', 0)
         db.steal('c', 'a', 0)
-        db.steal('b', 'a', 5)
+        db.steal('b', 'a', 13)
 
     fixture()
-    singles = [client.post('/api/farm/harvest', json={'slot': slot}).json for slot in (0, 1, 2, 5)]
+    singles = [client.post('/api/farm/harvest', json={'slot': slot}).json for slot in (0, 1, 2, 13)]
     assert all(r['ok'] for r in singles)
     expected = rows()
 
@@ -66,7 +66,7 @@ def test_batch_equals_single_harvests_on_the_same_farm(client, social):
     batch = client.post('/api/farm/harvest_all').json
     assert batch['ok'] and rows() == expected
     assert batch['harvested'] == [{'slot': slot, 'crop': r['crop'], 'gained': r['gained']}
-                                  for slot, r in zip((0, 1, 2, 5), singles)]
+                                  for slot, r in zip((0, 1, 2, 13), singles)]
     assert [plot['gained'] for plot in batch['harvested']] == [8, 10, 10, 9]
     assert batch['gained'] == 37 and batch['skipped'] == []
     # The Me part is the same snapshot the last single harvest returned.
@@ -114,18 +114,18 @@ def test_no_room_for_any_plot_is_the_single_harvest_error(client, farm):
 def test_durian_gives_one_cycle_per_call_and_ends_after_seven(client, farm):
     clock = farm[1]
     set_xp('a', 30000)
-    db.plant('a', 0, 'durian')
+    db.plant('a', 13, 'durian')
     clock['now'] += timedelta(hours=48 + 25)  # the second cycle is also due by now
     first = client.post('/api/farm/harvest_all').json
-    assert first['harvested'] == [{'slot': 0, 'crop': 'durian', 'gained': 10}]
-    plot = first['plots'][0]
+    assert first['harvested'] == [{'slot': 13, 'crop': 'durian', 'gained': 10}]
+    plot = first['plots'][-1]
     assert (plot['durian']['fruits_taken'], plot['crop_seq'], plot['state']) == (1, 2, 'ripe')
     for taken in range(2, 7):
-        plot = client.post('/api/farm/harvest_all').json['plots'][0]
+        plot = client.post('/api/farm/harvest_all').json['plots'][-1]
         assert plot['durian']['fruits_taken'] == taken
         clock['now'] += timedelta(hours=24)
     last = client.post('/api/farm/harvest_all').json
-    assert last['plots'][0]['state'] == 'empty' and last['warehouse_count'] == 70
+    assert last['plots'][-1]['state'] == 'empty' and last['warehouse_count'] == 70
 
 
 def test_xp_is_paid_once_per_chicago_day(client, farm):
@@ -211,11 +211,11 @@ def test_batch_racing_thieves_conserves_every_fruit(social, round_):
 @ROUNDS
 def test_two_batches_advance_a_durian_one_cycle_each_at_most(farm, round_):
     set_xp('a', 30000)
-    db.plant('a', 0, 'durian')
+    db.plant('a', 13, 'durian')
     farm[1]['now'] += timedelta(hours=48)
     results = race([lambda: db.harvest_all('a')] * 2)
     assert sorted(error or 'OK' for _, error in results) == ['NOTHING_RIPE', 'OK']
-    plot = db.get_me('a')['plots'][0]
+    plot = db.get_me('a')['plots'][-1]
     assert plot['durian']['fruits_taken'] == 1 and plot['crop_seq'] == 2 and total() == 10
 
 

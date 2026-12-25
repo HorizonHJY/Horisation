@@ -2482,7 +2482,8 @@ const zh = {
     "PLOT_NOT_EMPTY": "这个地块已经种植了作物。",
     "UNKNOWN_CROP": "没有这种作物。",
     "CROP_LOCKED": "请先解锁这种作物。",
-    "CROP_LIMIT_EXCEEDED": "这种作物最多同时种植 {limit} 株。",
+    "TREE_NEEDS_PIT": "树要种在田边的树坑里。",
+    "PIT_WRONG_CROP": "这个树坑种不了这种作物。",
     "INSUFFICIENT_COINS": "金币不足：需要 {need}，现有 {have}。",
     "RATE_LIMITED": "操作太频繁，请稍后再试。",
     "USERNAME_REQUIRED": "请填写用户名。",
@@ -3477,6 +3478,8 @@ const zh = {
       "hand": { "growing": "还没成熟", "empty": "还没有可以收的", "checking": "正在确认是否成熟" }
     },
     "locked": { "label": "荒地 · 地块 {n} 未解锁，去商店" },
+    "pit": { "name": "树坑", "menuTitle": "树坑操作", "logSteal": "{name}从树坑拿走了 {n} 个{crop}。", "locked": "树坑 · {level} 级解锁", "lockedNotice": "升到 {level} 级，这个树坑就能种{crop}。", "shopHint": "种在田边的树坑里" },
+    "plantedCount": "已种 {n} 块",
     "stolenBubble": "{name}拿走了 {n} 个",
     "stolenBubbleMany": "{name}等 {count} 人拿走了 {n} 个",
     "sound": { "on": "音效已开，点击静音", "off": "已静音，点击打开音效" },
