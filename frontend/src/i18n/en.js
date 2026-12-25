@@ -3898,7 +3898,6 @@ const en = {
     "emptyLog": "No farm activity yet.",
     "logMarket": "You visited the Market.",
     "logSteal": "{name} took {n} {crop} from plot {slot}.",
-    "ripeToast": "{n} plots are ready to collect.",
     "stolenToast": "{name} took {n} from your farm.",
     "gained": "Collected {crop} × {n}",
     "xp": "+{n} XP",

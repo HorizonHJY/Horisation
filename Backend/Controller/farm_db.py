@@ -12,7 +12,7 @@ import json
 import math
 import random
 
-from sqlalchemy import Column, DateTime, Index, Integer, String, Text, create_engine, delete, event, func, or_, select, text, update
+from sqlalchemy import Column, DateTime, Index, Integer, String, Text, create_engine, delete, event, func, select, text, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -48,6 +48,7 @@ class FarmPlot(Base):
     fertilizer_used = Column(Integer, nullable=False, default=0, server_default='0')
     fruits_taken = Column(Integer, nullable=False, default=0, server_default='0')
     next_fruit_at = Column(DateTime)
+    # Unused since the ripe reminder was removed (2026-12-25); kept, not dropped.
     notified_ready_seq = Column(Integer, nullable=False, default=0, server_default='0')
     updated_at = Column(DateTime, nullable=False, default=_utcnow)
     __table_args__ = (Index('ix_farm_plots_ready', 'ready_at'),)
@@ -148,7 +149,14 @@ class FarmDailyPrice(Base):
 
 
 def init_farm_db():
-    Base.metadata.create_all(engine)
+    try:
+        Base.metadata.create_all(engine)
+    except OperationalError as exc:
+        # Several workers start at once: another one created the new table
+        # between our check and our CREATE. Look again; it is there now.
+        if 'already exists' not in str(exc):
+            raise
+        Base.metadata.create_all(engine)
     _migrate_columns()
 
 
@@ -513,33 +521,6 @@ def sell(owner, items):
         s.execute(delete(FarmWarehouse).where(FarmWarehouse.owner == owner, FarmWarehouse.quantity == 0))
         return {**_me_snapshot(s, owner, level, day), 'sold': sold,
                 'coins_gained': sum(item['coins'] for item in sold)}
-
-
-def _ripe_condition(now):
-    # Durian's next cycle is never before ready_at; keep the indexed time bound.
-    return (FarmPlot.crop.isnot(None), FarmPlot.ready_at <= now,
-            or_(FarmPlot.crop != 'durian', FarmPlot.next_fruit_at <= now),
-            FarmPlot.notified_ready_seq < FarmPlot.crop_seq)
-
-
-def pending_ripe(now):
-    with Session() as s:
-        return [dict(row._mapping) for row in s.execute(select(
-            FarmPlot.owner, FarmPlot.slot, FarmPlot.crop_seq).where(*_ripe_condition(now)))]
-
-
-def mark_ripe_notified(owner, plots, now):
-    """Claim an owner's batch atomically; return only slots this worker won."""
-    with _write_session() as s:
-        claimed = []
-        for plot in plots:
-            changed = s.execute(update(FarmPlot).where(
-                FarmPlot.owner == owner, FarmPlot.slot == plot['slot'],
-                FarmPlot.crop_seq == plot['crop_seq'], *_ripe_condition(now)
-            ).values(notified_ready_seq=FarmPlot.crop_seq))
-            if changed.rowcount == 1:
-                claimed.append(plot['slot'])
-        return sorted(claimed)
 
 
 def _field_count(s, owner):

@@ -15,8 +15,8 @@ sign in. Pet stays horizon-only.
 to everyone but `horizon` again (403); the page and menu gates (`RoleRoute` in
 `App.jsx`, `roleOnly` in `nav.js`) would have to be put back with it.
 
-While Pet is closed, `GET /shop` leaves the `pet_*` rows out of `xp_sources` for
-everyone but `horizon`, so the XP guide does not name a page they cannot open.
+The XP guide lists the two Pet rules for everyone, although only `horizon` can
+open Pet (Horizon 2026-12-25: leave them as they are).
 
 Approved design: [implementation plan](plans/farm-implementation-plan.md), with
 [Horizon's final parameters](plans/farm-final-decisions.md). The literal schema
@@ -220,8 +220,8 @@ small and grow with purchases, like the coin ledger.
 
 On the page, `lib/farmPurchase.js` makes the number and keeps it until the server
 says the purchase went through, so pressing Buy again after a lost answer repeats
-the same purchase. It is kept for the life of the tab; a page reload starts
-fresh, from a balance just read from the server. All Buy buttons are locked while
+the same purchase. It is kept in
+`sessionStorage`, so a page reload does not lose it; another tab has its own. All Buy buttons are locked while
 an answer is awaited. The client still never retries by itself.
 
 ## Verification and release boundary
@@ -333,7 +333,7 @@ Any intervening theft extends the sliding suppression window. The existing
 `_push_if_offline` sends `{title,body,url:'/farm',tag:'farm-stolen-<thief>'}`
 with `sender=thief` (preserving the push helper's block check). Online owners
 receive no push. Notification transport failure is logged without failing
-an already committed theft. Ripe reminders use the separate worker below.
+an already committed theft. There is no ripe reminder (see below).
 
 ## PR2 verification and review boundary
 
@@ -362,43 +362,14 @@ No XP is awarded for selling. The response includes the updated Me snapshot.
 Unlike purchases, sales have no retry token (stock that is gone cannot be sold twice): after an ambiguous response reconcile
 `/warehouse` and `/me` before another POST, which is a new sale intent.
 
-## Ripe notification worker (PR3)
+## No ripe reminder (removed 2026-12-25)
 
-`farm_worker.start_farm_worker()` starts after the meetup worker and Socket.IO
-initialization. One `socketio.start_background_task` per process calls
-`_run_once()` and `socketio.sleep(60)`. Repeated starts do not add loops; a start
-failure is logged and may be retried. No new scheduler/dependency is introduced.
-
-`pending_ripe(now)` selects non-empty plots with `ready_at <= now` and
-`notified_ready_seq < crop_seq`; durian additionally requires
-`next_fruit_at <= now`. Its cycle time is never earlier than initial `ready_at`,
-so the common time bound safely uses `ix_farm_plots_ready` instead of an OR
-across two timestamps that would scan every plot. Like the approved query,
-this checks stored ready rows without settling expired crops; settlement stays
-on farm reads/mutations. No new index, table or column is added.
-
-The worker groups by owner and atomically claims the **whole owner batch** in
-one `BEGIN IMMEDIATE`. Each conditional update rechecks owner, slot, crop_seq,
-readiness and the unclaimed sequence before setting
-`notified_ready_seq=crop_seq`. Only successfully claimed slots are delivered;
-a stale harvested/replanted snapshot cannot claim the new crop. Competing
-workers cannot split the same snapshot into multiple owner notifications.
-
-After the claim commits: one `farm_ripe {count,slots:[slot],day}` event goes to
-`user_<username>`. Only when `online_registry.is_online(owner)` is false does
-`_schedule_push` send `{title,body,url:'/farm',tag:'farm-ripe-<day>'}` with
-`sender=None`. Socket and push failures are caught independently and cannot
-undo claims or prevent another owner's delivery. Neither reminder event
-writes to `/api/friends/notifications`.
-
-`_sent_today[owner]=Chicago day` collapses later ready sequences in this process;
-those suppressed sequences are still marked, and old-day cache entries are
-pruned. Mark-before-send intentionally accepts a lost reminder on crash or
-transport failure rather than repeating a planting/cycle after restart.
-The cache is process-local: different new sequences can produce up to one
-reminder per process/day across gunicorn workers/restarts. This approved MVP
-limit is not a cluster-wide daily guarantee; a persistent notify-day field is
-deferred. The same sequence is never claimed twice.
+Horizon 2026-12-25: a ripe crop sends nobody anything, neither a push nor a
+message on the site. The minute worker, the `farm_ripe` event and their tests
+are gone. The page still shows a ripe crop by itself: it re-reads the farm when
+a crop's time is up and every 30 seconds while visible. Theft notices are
+unchanged. The `farm_plots.notified_ready_seq` column stays in the database,
+unused, because existing data is not altered.
 
 ## PR3 verification and review boundary
 
@@ -422,7 +393,7 @@ standing on a field tile looks wrong, so trees get one or two places of their ow
   `limit: null` and a new `tree` flag. A tab opened before the release treats null as "limit reached" and greys out every seed until it is reloaded.
 - **Tree pits.** `farm_config.TREE_PITS = {12: mango, level 5; 13: durian, level 6}`. A pit is an
   ordinary `farm_plots` row whose slot number is past the field's (no new table, no new column), so
-  growth, harvest, harvest all, fertilizer, uproot, theft, the ripe reminder and the friend view work
+  growth, harvest, harvest all, fertilizer, uproot, theft and the friend view work
   on it unchanged. `_prepare` creates the row for free once the owner's platform level reaches the
   pit's level. A pit is not a field plot: it is not counted for the next plot to buy.
 - **Rules in `/plant`.** A tree in a field slot is 400 `TREE_NEEDS_PIT`; a crop the pit is not for
@@ -521,7 +492,7 @@ Plan and full contract: [plan](plans/2026-12-24-farm-harvest-all-prices.md).
   `aria-describedby` on that text, so it stays focusable; it sends nothing.
   `XpGuide.jsx` is the shared `Modal`. A new XP rule needs a `farm.xpGuide.kind.*`
   text in both languages (unit-tested). The two Pet rules are
-  shown only to people who can open Pet (`horizon` while it is closed).
+  shown to everyone (Horizon 2026-12-25).
 - **Price history.** `GET /prices/history` reads stored rows and computes the days
   nobody opened the farm with the same pure `daily_prices(day)`, without writing.
   The series starts on the earliest stored day (any crop), so it can be shorter than
@@ -782,8 +753,7 @@ the dictionaries, not the number of dictionary keys.
 
 The local one-second timer is cosmetic: an elapsed server-growing crop reads
 “Ripe?” and remains disabled until a server read returns `ripe`. The page
-reconciles crossed growth/wither/protection deadlines, refreshes on `farm_ripe`
-and `farm_stolen`, and polls visible pages every 30 seconds as a fallback.
+reconciles crossed growth/wither/protection deadlines, refreshes on `farm_stolen`, and polls visible pages every 30 seconds as a fallback.
 Synchronous ref guards prevent duplicate writes; all action buttons disable
 while a write/reconciliation is in flight. Failed or ambiguous writes are
 reconciled with GETs and never automatically retried. Request generations

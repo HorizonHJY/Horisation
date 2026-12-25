@@ -2,7 +2,7 @@
 import pytest
 
 from tests.test_farm_plots import farm, client, social
-from Backend.Controller import auth_controller, farm_controller, pet_controller
+from Backend.Controller import auth_controller, farm_controller
 
 
 def _as_role(monkeypatch, role):
@@ -40,12 +40,8 @@ def test_the_switch_still_closes_every_route(client, social, monkeypatch, role):
         assert response.json == {'ok': False, 'error': 'Farm is in closed testing.'}
 
 
-@pytest.mark.parametrize(('role', 'closed', 'shown'), [
-    ('user', True, False), ('admin', True, False), ('horizon', True, True), ('user', False, True)])
-def test_xp_guide_names_pet_only_to_those_who_can_open_it(client, monkeypatch, role, closed, shown):
-    monkeypatch.setattr(pet_controller, 'PET_CLOSED_BETA', closed)
+@pytest.mark.parametrize('role', ['user', 'horizon'])
+def test_xp_guide_is_the_same_for_everyone(client, monkeypatch, role):
     _as_role(monkeypatch, role)
     kinds = {r['kind'] for r in client.get('/api/farm/shop').json['xp_sources']}
-    assert ({'pet_care', 'pet_touch'} <= kinds) is shown
-    assert bool({k for k in kinds if k.startswith('pet_')}) is shown
-    assert {'daily_sign', 'listing', 'farm_daily'} <= kinds
+    assert {'pet_care', 'pet_touch', 'daily_sign', 'farm_daily'} <= kinds

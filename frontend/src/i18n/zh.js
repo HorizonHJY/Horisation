@@ -3843,7 +3843,6 @@ const zh = {
     "emptyLog": "还没有农场动态。",
     "logMarket": "你去集市逛了逛。",
     "logSteal": "{name}从地块 {slot} 拿走了 {n} 个{crop}。",
-    "ripeToast": "{n} 块地可以收获了。",
     "stolenToast": "{name}从你的农场拿走了 {n} 个作物。",
     "gained": "收获了 {n} 个{crop}",
     "xp": "+{n} 经验",

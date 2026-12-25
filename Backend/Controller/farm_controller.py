@@ -13,7 +13,7 @@ from time import monotonic
 from flask import Blueprint, current_app, jsonify, request
 
 from Backend.Controller.auth_controller import login_required
-from Backend.Controller import farm_config as cfg, farm_db, pet_controller, xp_db
+from Backend.Controller import farm_config as cfg, farm_db, xp_db
 from Backend.Controller.friends_socket import _push_if_offline
 from Backend.Controller.socketio_instance import socketio
 
@@ -76,11 +76,7 @@ def me():
 @login_required
 @_horizon_only
 def shop():
-    result = farm_db.get_shop(request.current_user['username'])
-    # While Pet is closed, the XP guide must not tell other members about it.
-    if pet_controller.PET_CLOSED_BETA and request.current_user.get('role') != 'horizon':
-        result['xp_sources'] = [r for r in result['xp_sources'] if not r['kind'].startswith('pet_')]
-    return jsonify(ok=True, **result)
+    return jsonify(ok=True, **farm_db.get_shop(request.current_user['username']))
 
 
 @farm_bp.route('/prices', methods=['GET'])

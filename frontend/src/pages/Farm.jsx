@@ -52,6 +52,7 @@ export default function Farm() {
   const known = useRef(null)
   const autoOpened = useRef(false)
   const [busy, setBusy] = useState(false)
+  const [buyResult, setBuyResult] = useState('')
   const [notice, setNotice] = useState('')
   const [batch, setBatch] = useState(null)
   const [effect, setEffect] = useState(null)
@@ -142,27 +143,25 @@ export default function Farm() {
     return () => { document.removeEventListener('visibilitychange', sync); sound.current?.close() }
   }, [])
 
-  const refreshEvent = (kind, event) => {
-    setNotice(kind === 'ripe' ? t('farm.ripeToast', { n: event.count }) : t('farm.stolenToast', { name: event.thief_display?.trim() || t('common.member'), n: event.count }))
+  useSocketEvent('farm_stolen', event => {
+    setNotice(t('farm.stolenToast', { name: event.thief_display?.trim() || t('common.member'), n: event.count }))
     read('me')
-    if (kind === 'stolen') checkStolen()
-  }
-  useSocketEvent('farm_ripe', event => refreshEvent('ripe', event))
-  useSocketEvent('farm_stolen', event => refreshEvent('stolen', event))
+    checkStolen()
+  })
 
   const act = async (action, body) => {
     if (guard.current) return false
-    guard.current = true; setBusy(true); setNotice(''); setMenuError(null); setBatch(null)
+    guard.current = true; setBusy(true); setNotice(''); setMenuError(null); setBatch(null); setBuyResult('')
     const isBatch = action === 'harvest_all' || action === 'steal_all'
     // Created inside the click; the cue itself only plays once the server agrees.
     sound.current.unlock()
     if (Number.isInteger(body?.slot)) setPendingSlot(body.slot)
     versions.current.me = (versions.current.me || 0) + 1
     try {
-      const buying = action === 'buy'
-      const result = await api.post(`/api/farm/${action}`, buying ? { ...body, token: purchaseToken(body) } : body)
+      const buying = action === 'buy', token = buying ? purchaseToken(body) : null
+      const result = await api.post(`/api/farm/${action}`, buying ? { ...body, token } : body)
       // Before the unmount check: the purchase is done even if the page is gone.
-      if (buying && result.bought) purchaseDone(body)
+      if (buying && result.bought) purchaseDone(body, token)
       if (!alive.current) return false
       let actionNotice
       if (result.ok) {
@@ -204,7 +203,7 @@ export default function Farm() {
       if (['friends', 'warehouse', 'prices', 'log'].includes(tab)) refreshes.push(read(tab))
       if (tab !== 'warehouse' && ['harvest', 'harvest_all', 'steal_all', 'sell'].includes(action)) refreshes.push(read('warehouse'))
       await Promise.all(refreshes)
-      if (alive.current) setNotice(actionNotice)
+      if (alive.current) { setNotice(actionNotice); if (buying) setBuyResult(actionNotice) }
       return result.ok
     } finally { guard.current = false; if (alive.current) { setBusy(false); setPendingSlot(null) } }
   }
@@ -297,7 +296,7 @@ export default function Farm() {
         </div>
         {failures.shop && unavailable('shop')}
       </section>}
-      {tab === 'shop' && (data.shop ? <ShopPanel shop={data.shop} me={me} busy={busy} notice={notice} onBuy={body => act('buy', body)} /> : unavailable('shop'))}
+      {tab === 'shop' && (data.shop ? <ShopPanel shop={data.shop} me={me} busy={busy} result={buyResult} onBuy={body => act('buy', body)} /> : unavailable('shop'))}
       {tab === 'warehouse' && (data.warehouse ? <WarehousePanel warehouse={data.warehouse} busy={busy} notice={notice} onPrepare={() => setNotice('')} onSell={items => act('sell', { items })} /> : unavailable('warehouse'))}
       {tab === 'prices' && (data.prices ? <PriceBoard board={data.prices} /> : unavailable('prices'))}
       {tab === 'log' && (data.log ? <FarmLog events={data.log.events || []} now={now} /> : unavailable('log'))}

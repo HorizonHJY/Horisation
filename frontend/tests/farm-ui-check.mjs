@@ -236,7 +236,7 @@ async function run(lang,width,theme) {
     assert.equal(await page.locator('.farm-land[data-slot="1"] .farm-plot-tap').evaluate(el=>el===document.activeElement),true,`${tag}: focus returns to the plot`)
     const before=mock.requests.filter(r=>r.endpoint==='me').length
     mock.setReady()
-    await page.evaluate(()=>window.__hzFakeSocket.receive('farm_ripe',{count:1,slots:[1],day:'2026-12-19'}))
+    await page.evaluate(()=>window.__hzFakeSocket.receive('farm_stolen',{count:1}))
     await page.locator('.farm-land[data-slot="1"][data-state="ripe"]').waitFor()
     assert.ok(mock.requests.filter(r=>r.endpoint==='me').length>before)
     if (width===1440) {
@@ -514,7 +514,7 @@ async function tutorialFlow(lang,width,theme) {
     await tool(page,'hand').click({force:true})
     assert.equal(mock.requests.filter(r=>r.endpoint==='harvest').length,0)
     mock.setTutorialReady()
-    await page.evaluate(()=>window.__hzFakeSocket.receive('farm_ripe',{count:1}))
+    await page.evaluate(()=>window.__hzFakeSocket.receive('farm_stolen',{count:1}))
     await guide('harvest').waitFor()
     await layout(page,tag+'-ripe')
     await page.screenshot({path:path.join(out,tag+'-ripe.png'),fullPage:true})

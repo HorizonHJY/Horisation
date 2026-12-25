@@ -21,7 +21,7 @@ function UnlockLines({ status, crop, coins, progress }) {
   return null
 }
 
-export default function ShopPanel({ shop, me, busy, notice, onBuy }) {
+export default function ShopPanel({ shop, me, busy, result, onBuy }) {
   const { t, lang } = useI18n()
   const [guide, setGuide] = useState(false)
   const [pressed, setPressed] = useState(null)
@@ -61,7 +61,7 @@ export default function ShopPanel({ shop, me, busy, notice, onBuy }) {
               {!status.ok && <Lock size={16} aria-hidden="true" />}{t(busy && pressed === item.slug ? 'farm.buying' : status.kind === 'level' ? 'farm.unlockHow.locked' : crop ? 'farm.unlock' : 'farm.buy', { level: item.unlock_level })}
             </button>}
           {/* The page's own notice is far above a long shop; it is the one read out. */}
-          {notice && !busy && pressed === item.slug && <p className="farm-hint farm-shop-result" aria-hidden="true">{notice}</p>}
+          {result && !busy && pressed === item.slug && <p className="farm-hint farm-shop-result" aria-hidden="true">{result}</p>}
         </div>
       })}</div>
     </section>)}

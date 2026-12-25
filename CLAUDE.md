@@ -70,7 +70,6 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `Backend/Controller/xp_db.py` | **经验值 + 等级.** `user_xp` (one row per person, the running total) and `xp_events` (one row per grant, `UNIQUE(username, kind, ref)` — the whole idempotency story). `LEVELS` is the fixed six-step table (新村民 0 → 村长 30000); the level is computed from the total, never stored. `award(user, kind, ref)` is the only write path and is called from the listing / sold / review / wall / daily-card handlers; `award_daily_sign` also pays the 7-day streak bonus. The streak is read from `tarot_daily`. `hidden_tag_for(created_at)` gives 土著 to accounts older than a year. |
 | `Backend/Controller/pet_controller.py` / `pet_db.py` | **电子猫.** `/api/pet/*`. `pets` (one row per owner: breed fixed at adoption, name, three 0–100 meters, `stage_max`, `last_decay_day`) and `pet_interactions` (`UNIQUE(owner, actor, kind, day)` — feed / play / brush by the owner, `touch` by a visitor, each once a day). **Decay is computed on read** from `last_decay_day` (−12 / −10 / −8 per day), no scheduler. The cat never dies and the stage (幼崽 <40 / 成年 40–79 / 老友 ≥80 bond) never goes back down. Chores pay +2 XP (`pet_care`), a visitor's pat +1 (`pet_touch`), through `xp_db.award`. |
 | `Backend/Controller/farm_config.py` / `farm_db.py` / `farm_controller.py` | **Farm.** Config for 12 crops, 10 additive `farm_*` tables; `BEGIN IMMEDIATE` economy and batch sales, planting/harvest/theft and seven durian cycles, fertilizer, friend visibility/logs, Chicago daily XP and stolen socket/offline push. `farm_purchases` + `_purchase()`: each purchase number is charged once. Frontend entry: `/farm`, open to every signed-in member (`farm_controller.FARM_CLOSED_BETA = False`). See [Farm](Doc/farm.md). |
-| `Backend/Controller/farm_worker.py` | Minute ripe reminders after meetup worker startup; owner-batch sequence claims before send, process-local Chicago daily collapse, `farm_ripe` socket + offline-only push. |
 | `Backend/Controller/reading_feedback_controller.py` | `/api/reading-feedback` — POST a verdict (validated against the caller own reading in `tarot_readings` / `bazi_readings`), GET your own. Shared by both readers. |
 | `Backend/Service/ai/feedback.py` | **The feedback hook.** `lessons(feature)` turns recent `down` chips into a short correction block appended to the system prompt by `prompts/tarot.py` and `prompts/bazi.py`. Floor: 5+ down votes, 3+ for a single reason. Silent otherwise. |
 | `Backend/Controller/bazi_compat_controller.py` / `bazi_compat_db.py` | `/api/bazi/compat/*`, the `bazi_compat_readings` + `bazi_compat_followups` tables. Owner-only; same claim/poll/hide pattern as `bazi_db`. Takes two existing `bazi_readings` ids (left = 本命, right = 对象), stores a snapshot of both charts + the pre-computed `compat` dict, then runs the AI reading in the background. |
@@ -376,7 +375,7 @@ All routes require login and are open to every role since 2026-12-25 (guests get
 | Method | Route | Description |
 | --- | --- | --- |
 | GET | `/me` | Own plots (each with `kind: field|tree`), `tree_pits:[{slot,level,crops,unlocked}]`, coins, platform level, inventory counts, unlocks/free seeds and Chicago day |
-| GET | `/shop` | Categorized crops, daily prices/hot flag, unlock costs/levels, next plot and fertilizer; `progress`, `levels`, `xp_sources` from `xp_db` for the unlock guide (without the `pet_*` rows for people who cannot open Pet) |
+| GET | `/shop` | Categorized crops, daily prices/hot flag, unlock costs/levels, next plot and fertilizer; `progress`, `levels`, `xp_sources` from `xp_db` for the unlock guide |
 | GET | `/prices` | Read-only Chicago daily board for all 12 crops: `day,items:[{slug,zh,en,category,price,prev_price,is_hot}]`; stored prices win, missing ones are computed without DB writes |
 | GET | `/prices/history?crop=&days=7\|30` | Read-only `crop,days,today,points:[{day,price}]`, oldest first, ending on the Chicago today and starting no earlier than the first stored day; later days without a stored row are computed. 400 `UNKNOWN_CROP` / `BAD_RANGE` |
 | GET | `/warehouse` | Own positive produce stock, today's unit prices, total and cap 200 |
@@ -395,10 +394,8 @@ All routes require login and are open to every role since 2026-12-25 (guests get
 
 Harvest and theft share `farm_daily` XP (+5, once per Chicago day) after
 commit. Theft emits `farm_stolen` to the owner's user room and offline push,
-merged per (thief, owner) over 60 minutes using committed log IDs (one notice per batch). The minute
-ripe worker claims `notified_ready_seq` before sending `farm_ripe {count,slots,day}`
-to `user_<username>` and offline push (`/farm`, `farm-ripe-<day>`, sender None).
-Daily collapse is per process, not cluster-wide; the same sequence cannot repeat.
+merged per (thief, owner) over 60 minutes using committed log IDs (one notice per batch). A ripe
+crop notifies nobody (reminder removed 2026-12-25).
 
 ### Tasks `/api/market/tasks/`
 

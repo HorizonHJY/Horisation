@@ -129,3 +129,19 @@ def test_the_table_is_added_without_touching_existing_rows(farm):
         assert {t: c.execute(text(f'SELECT * FROM {t}')).all() for t in older} == before
         after = c.execute(text("SELECT name, sql FROM sqlite_master WHERE tbl_name != 'farm_purchases' ORDER BY name")).all()
         assert after == schema and c.scalar(text('SELECT count(*) FROM farm_purchases')) == 0
+
+
+def test_workers_starting_together_all_boot(farm, monkeypatch):
+    """Another worker creates the table between this one's check and its CREATE."""
+    with farm[0].begin() as c:
+        c.execute(text('DROP TABLE farm_purchases'))
+    raced = []
+
+    def other_worker(conn, cursor, statement, *_):
+        if 'CREATE TABLE farm_purchases' in statement and not raced:
+            raced.append(True)
+            cursor.execute(statement)
+    event.listen(farm[0], 'before_cursor_execute', other_worker)
+    db.init_farm_db()
+    event.remove(farm[0], 'before_cursor_execute', other_worker)
+    assert raced and purchases() == (0, 0)
