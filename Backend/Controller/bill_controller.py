@@ -15,8 +15,9 @@ bill_bp = Blueprint('bill', __name__, url_prefix='/api/bill')
 # rendered to everyone on the bill, so the username never stands in for a
 # missing label. Matches the front end's `common.member` and the same
 # fallback in farm_db; translating it would make the stored participant name
-# depend on the adder's locale, so it is deliberately one fixed string.
-PARTICIPANT_FALLBACK_NAME = 'Member'
+# depend on the adder's locale, so it is deliberately one fixed string. The
+# member list needs the same answer, so the constant lives in `bill_db`.
+PARTICIPANT_FALLBACK_NAME = bill_db.MEMBER_FALLBACK_NAME
 
 
 def _parse_spent_at(value):
@@ -168,19 +169,135 @@ def add_friend_participant(bill_id):
                                  'Ask them to set a display name first.'}), 409
     # Both writes are idempotent: the participant is deduplicated by name and
     # bill_members has a UNIQUE(bill_id, username).
-    if not bill_db.add_participant(bill_id, name):
+    if not bill_db.add_participant(bill_id, name, username=username):
         return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
     bill_db.add_bill_member(bill_id, username)
     return jsonify({'ok': True, 'bill': bill_db.get_bill(bill_id), 'participant': name})
 
 
+def _member_gate(bill_id, target_username=None):
+    """Guard a member mutation. Returns a response to send, or None to go on.
+
+    The order below is the contract, and the tests pin it: bill 404, closed
+    409, permission 403, and only then whatever the row itself says. A caller
+    who is neither the ledger's creator nor the account on the row gets the
+    403 before any row lookup, so the reply cannot be read as a yes/no on who
+    is on somebody else's bill.
+    """
+    res = bill_db.member_mutation_gate(
+        bill_id, request.current_user['username'], target_username)
+    if res == 'nobill':
+        return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
+    if res == 'closed':
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
+    if res == 'forbidden':
+        return jsonify({'ok': False, 'code': 'NOT_BILL_OWNER',
+                        'error': 'Only the creator of this ledger can change '
+                                 'its members.'}), 403
+    return None
+
+
+@bill_bp.route('/bills/<bill_id>/participants/<name>', methods=['PATCH'])
+@login_required
+def rename_participant(bill_id, name):
+    """Rename a guest row, carrying its expenses and transfers with it.
+
+    Only a guest: an account's name belongs to its profile, is what every
+    other screen shows, and a ledger-only alias would read as a second person.
+    A name another row already uses is a 409 rather than a merge — the two
+    would pool their balances under one label.
+
+    Only the ledger's creator renames a guest, because a guest is nobody's
+    own row to defend. The gate still resolves the account behind the name,
+    so somebody renaming their *own* account row is told why that is refused
+    instead of being told it is not their ledger.
+    """
+    data = request.get_json() or {}
+    new_name = (data.get('name') or '').strip()
+    if not new_name:
+        return jsonify({'ok': False, 'error': 'Name is required.'}), 400
+    denied = _member_gate(bill_id, bill_db.participant_account(bill_id, name))
+    if denied:
+        return denied
+    res = bill_db.rename_participant(bill_id, name, new_name)
+    if res == 'nobill':
+        return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
+    if res == 'closed':
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
+    if res == 'nosuch':
+        return jsonify({'ok': False, 'error': 'No such member.'}), 404
+    if res == 'account':
+        return jsonify({'ok': False, 'code': 'ACCOUNT_NAME_READONLY',
+                        'error': 'An account member is named by its profile.'}), 409
+    if res == 'taken':
+        return jsonify({'ok': False, 'code': 'PARTICIPANT_NAME_TAKEN',
+                        'error': 'That name is already on this bill.'}), 409
+    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill_id)})
+
+
 @bill_bp.route('/bills/<bill_id>/participants/<name>', methods=['DELETE'])
 @login_required
 def remove_participant(bill_id, name):
-    if bill_db.is_closed(bill_id):
+    """Remove a guest row: a name in this ledger, and nothing else.
+
+    A name is only a safe key for a guest. Two people can render as the same
+    string — a share-link account whose profile says "Jamie" and a guest
+    somebody typed as "Jamie" — so a route keyed by name cannot tell which of
+    them the caller meant, and guessing once cost an account its access.
+    Accounts are therefore refused here and removed by username instead; the
+    reply says so rather than quietly removing the other row.
+
+    A name an expense still points at is refused, because dropping it would
+    re-split that money between the people left.
+    """
+    denied = _member_gate(bill_id, bill_db.participant_account(bill_id, name))
+    if denied:
+        return denied
+    res = bill_db.remove_guest(bill_id, name)
+    if res == 'nobill':
+        return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
+    if res == 'closed':
         return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
-    bill_db.remove_participant(bill_id, name)
-    return jsonify({'ok': True})
+    if res == 'account':
+        return jsonify({'ok': False, 'code': 'ACCOUNT_DELETE_BY_USERNAME',
+                        'error': 'That name belongs to an account; remove it '
+                                 'by username.'}), 409
+    if res == 'inuse':
+        return jsonify({'ok': False, 'code': 'PARTICIPANT_IN_USE',
+                        'error': 'That member is part of an expense.'}), 409
+    # 'nosuch' included: already gone is the state the caller asked for.
+    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill_id)})
+
+
+@bill_bp.route('/bills/<bill_id>/members/<username>', methods=['DELETE'])
+@login_required
+def remove_account_member(bill_id, username):
+    """Remove an account from this ledger: its name and its access, by username.
+
+    A username is nobody else's, so this route hits exactly the row the caller
+    pointed at even when somebody on the bill renders under the same label.
+    Either the creator removes the account, or the account removes itself —
+    which is how a person leaves a bill they were added to.
+
+    The creator cannot be removed, and a 409 for an expense that still points
+    at the name happens before any write, so access is never revoked halfway.
+    """
+    denied = _member_gate(bill_id, username)
+    if denied:
+        return denied
+    res = bill_db.remove_account(bill_id, username)
+    if res == 'nobill':
+        return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
+    if res == 'closed':
+        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
+    if res == 'owner':
+        return jsonify({'ok': False, 'code': 'MEMBER_IS_OWNER',
+                        'error': 'The creator cannot be removed.'}), 403
+    if res == 'inuse':
+        return jsonify({'ok': False, 'code': 'PARTICIPANT_IN_USE',
+                        'error': 'That member is part of an expense.'}), 409
+    # 'nosuch' included: already gone is the state the caller asked for.
+    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill_id)})
 
 
 # ── Expenses ──────────────────────────────────────────────────────────────────

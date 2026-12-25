@@ -6,6 +6,8 @@
  *
  * `feature` gates an item through features.js; an item without one is open
  * to every member. Sections with nothing visible are not rendered.
+ * `dock` puts an item on the phone's bottom switcher (lib/navDock.js);
+ * `dockLabel` is a shorter name for that narrow slot.
  */
 
 import {
@@ -47,16 +49,24 @@ export const NAV_SECTIONS = [
       { to: '/home',  icon: Home,     label: 'nav.home',  guest: true },
     ],
   },
+  /* Trade and Social were one "Community" group until 2026-12-24. `dock`
+     marks the (at most three) pages a group shows on the phone's bottom
+     switcher; FX and Places are menu-only. */
   {
-    key: 'community', title: 'nav.community',
+    key: 'trade', title: 'nav.trade',
     items: [
-      { to: '/market',   icon: Store,         label: 'nav.market',        guest: true },
-      { to: '/sublets',  icon: KeyRound,      label: 'nav.sublets',       guest: true },
+      { to: '/market',   icon: Store,         label: 'nav.market',        guest: true, dock: true },
+      { to: '/tasks',    icon: Megaphone,     label: 'nav.tasks',         guest: true, dock: true },
+      { to: '/sublets',  icon: KeyRound,      label: 'nav.sublets',       guest: true, dock: true },
       { to: '/fx',       icon: Banknote,      label: 'nav.fx',            guest: true },
-      { to: '/tasks',    icon: Megaphone,     label: 'nav.tasks',         guest: true },
-      { to: '/feedback', icon: MessageSquare, label: 'nav.messageBoard', guest: true },
-      { to: '/friends',  icon: UserRound,     label: 'nav.friends' },
-      { to: '/groups',   icon: Users,         label: 'nav.groups' },
+    ],
+  },
+  {
+    key: 'social', title: 'nav.social',
+    items: [
+      { to: '/friends',  icon: UserRound,     label: 'nav.friends',       dock: true },
+      { to: '/groups',   icon: Users,         label: 'nav.groups',        dock: true },
+      { to: '/feedback', icon: MessageSquare, label: 'nav.messageBoard',  guest: true, dock: true },
       { to: '/places',   icon: MapPin,        label: 'nav.places' },
     ],
   },
@@ -65,9 +75,9 @@ export const NAV_SECTIONS = [
   {
     key: 'fun', title: 'nav.fun',
     items: [
-      { to: '/tarot',             icon: Moon,     label: 'nav.tarot',         guest: true },
-      { to: '/bazi',              icon: Sparkles, label: 'nav.bazi',          guest: true },
-      { to: '/mbti',              icon: Brain,    label: 'nav.mbti',          guest: true },
+      { to: '/tarot',             icon: Moon,     label: 'nav.tarot',         guest: true, dock: true },
+      { to: '/bazi',              icon: Sparkles, label: 'nav.bazi',          guest: true, dock: true },
+      { to: '/mbti',              icon: Brain,    label: 'nav.mbti',          guest: true, dock: true },
       /* Pet and Farm are horizon-only closed betas; mirror PET_CLOSED_BETA
          and FARM_CLOSED_BETA here and in App.jsx when opening either. */
       { to: '/pet',               icon: Cat,      label: 'nav.pet',           roleOnly: 'horizon' },
@@ -77,18 +87,18 @@ export const NAV_SECTIONS = [
   {
     key: 'game', title: 'nav.game',
     items: [
-      { to: '/fun/gomoku-online',  icon: Globe,  label: 'nav.gomoku', feature: 'onlineGomoku' },
-      { to: '/fun/truth-or-dare',  icon: Sparkles, label: 'nav.truthOrDare' },
-      { to: '/fun/undercover',     icon: VenetianMask, label: 'nav.undercover' },
+      { to: '/fun/gomoku-online',  icon: Globe,  label: 'nav.gomoku', dockLabel: 'nav.dock.gomoku', feature: 'onlineGomoku', dock: true },
+      { to: '/fun/truth-or-dare',  icon: Sparkles, label: 'nav.truthOrDare', dock: true },
+      { to: '/fun/undercover',     icon: VenetianMask, label: 'nav.undercover', dockLabel: 'nav.dock.undercover', dock: true },
       { to: '/fun/cheese-thief',   icon: Rat, label: 'nav.cheeseThief' },
     ],
   },
   {
     key: 'toolkit', title: 'nav.toolkit',
     items: [
-      { to: '/hormemo',    icon: ClipboardList, label: 'nav.memo' },
-      { to: '/travel',     icon: Route,         label: 'nav.travel' },
-      { to: '/bill-split', icon: Receipt,       label: 'nav.billSplit',     feature: 'billSplit' },
+      { to: '/hormemo',    icon: ClipboardList, label: 'nav.memo', dock: true },
+      { to: '/travel',     icon: Route,         label: 'nav.travel', dockLabel: 'nav.dock.travel', dock: true },
+      { to: '/bill-split', icon: Receipt,       label: 'nav.billSplit',     feature: 'billSplit', dock: true },
     ],
   },
 ]

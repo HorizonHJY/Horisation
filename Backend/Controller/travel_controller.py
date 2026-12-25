@@ -236,7 +236,7 @@ def add_plan_participant(plan_id):
     if len(matches) != 1:
         return jsonify({'ok': False, 'error': 'User not found in your friends or trip members'}), 400
     linked = matches[0]
-    bill_db.add_participant(bill['id'], linked)
+    bill_db.add_participant(bill['id'], linked, username=linked)
     travel_db.add_plan_member(plan_id, linked)
     bill_db.add_bill_member(bill['id'], linked)
     return jsonify({'ok': True, 'bill': bill_db.get_bill(bill['id']), 'linked': linked})
