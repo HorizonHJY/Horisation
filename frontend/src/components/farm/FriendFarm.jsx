@@ -37,7 +37,7 @@ export default function FriendFarm({ farm, me, busy, now, result, onBack, onStea
         peekSlot={peek} onOpen={slot => setPeek(prev => prev === slot ? null : slot)} />
     </FarmScene>
     <div className="farm-bar farm-bar--visit">
-      <StealAll ready={ready} cap={farm.steal_cap} note="farm-steal-note" busy={busy} result={result} onSteal={onStealAll} onSell={onSell} />
+      <StealAll ready={ready} block={block} cap={farm.steal_cap} note="farm-steal-note" busy={busy} result={result} onSteal={onStealAll} onSell={onSell} />
     </div>
   </section>
 }

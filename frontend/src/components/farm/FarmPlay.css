@@ -42,11 +42,11 @@
    64px + 8px), so it alone stays in view. Its answer is in the flow below: nothing else covers the land. */
 @media (max-width: 1023px) {
   .farm-bar--visit, .farm-bar--visit .farm-harvest-all { display: contents; }
-  .farm-bar--visit .farm-harvest-all > button { position: sticky; z-index: 2; bottom: 16px; display: flex; margin: 12px auto 0; }
+  .farm-ui .farm-bar--visit .farm-harvest-all > .farm-sell-all { position: sticky; z-index: 2; bottom: 16px; display: flex; width: fit-content; margin: 12px auto 0; }
   .farm-bar--visit .farm-harvest-all > div { width: fit-content; margin: 10px auto 0; }
 }
 @media (max-width: 767px) {
-  .farm-bar--visit .farm-harvest-all > button { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
+  .farm-ui .farm-bar--visit .farm-harvest-all > .farm-sell-all { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
   /* Clears the dock, plus the second line the note may gain once the farm is read again. */
   .farm-bar--visit [role="status"] { scroll-margin-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 }
@@ -105,7 +105,7 @@
 .farm-prices .farm-history-table thead { position: static; }
 .farm-prices .farm-history-table th, .farm-prices .farm-history-table td { width: auto; padding: 6px 4px; }
 @media (max-width: 575px) {
-  .farm-shop-status > button, .farm-harvest-all > .farm-sell-all { width: 100%; }
+  .farm-shop-status > button, .farm-harvest-all > .farm-sell-all, .farm-ui .farm-bar--visit .farm-harvest-all > .farm-sell-all { width: 100%; }
   .farm-shop-heading { gap: 8px; }
   .farm-prices .farm-price-detail > td { padding: 12px 6px 16px; }
   /* The longest English crop name has to stay on one line. */

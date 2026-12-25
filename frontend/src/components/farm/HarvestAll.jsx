@@ -27,7 +27,7 @@ function BatchBar({ name, label, disabled = false, note, busy, result, lines, fu
     {label && <button type="button" ref={button} className="farm-sell-all" {...{ [`data-${name}`]: '' }} disabled={busy || disabled} aria-describedby={note} onClick={() => { pressed.current = true; onRun() }}>
       <Hand size={20} aria-hidden="true" />{label}
     </button>}
-    <div className={lines.length ? 'farm-harvest-all-result' : undefined}>
+    <div className={lines.length || full ? 'farm-harvest-all-result' : undefined}>
       <div role="status" aria-live="polite" ref={status} tabIndex={-1}>{lines.map(line => <p key={line}>{line}</p>)}</div>
       {full && <button type="button" disabled={busy} onClick={onSell}>{t('farm.menu.goSell')}</button>}
     </div>
@@ -62,7 +62,7 @@ export const stealBlock = (thief, ready) => ready ? null : thief.steals_today >=
 // line under the farm's name (`note`) says why it cannot be used. A refusal is only reported when it is about
 // the thief (day's limit, full warehouse): the rest was never on offer.
 const LIMITS = ['DAILY_LIMIT', 'WAREHOUSE_FULL']
-export function StealAll({ ready, cap, note, busy, result, onSteal, onSell }) {
+export function StealAll({ ready, cap, block, note, busy, result, onSteal, onSell }) {
   const { t } = useI18n()
   const lines = []
   let stopped = result?.code
@@ -73,5 +73,5 @@ export function StealAll({ ready, cap, note, busy, result, onSteal, onSell }) {
     if (stopped) lines.push(t(`errors.${stopped}`, { cap }))
   } else if (result) lines.push(errText(result, t))
   return <BatchBar name="steal-all" label={t('farm.stealAll.button')} disabled={!ready} note={note} busy={busy} result={result} lines={lines}
-    full={stopped === 'WAREHOUSE_FULL'} onRun={onSteal} onSell={onSell} />
+    full={(stopped || block) === 'WAREHOUSE_FULL'} onRun={onSteal} onSell={onSell} />
 }
