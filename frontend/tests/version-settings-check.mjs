@@ -8,7 +8,9 @@
 //   empty  the release table is empty  → same
 // The build's number is the repo-root release.json. No state may show 1.0.1
 // (the frontend/package.json number Settings was stuck on), be blank, or
-// overflow sideways; "Check for updates" stays on the card.
+// overflow sideways; "Check for updates" stays on the card. Under it, "Recent
+// updates" lists the three newest releases in the UI language, newest first,
+// is read again by a check, and is absent when the history is empty or fails.
 //
 // Env: PLAYWRIGHT_MODULE, CHROME_PATH, TEST_URL as in smoke-lib.mjs;
 //      SHOT_DIR for screenshots + report.json (default: the OS temp folder).
@@ -27,7 +29,14 @@ const LIVE = '1.0.99'
 const OLD = /1\.0\.1(?!\d)/
 const RELEASE = { version: LIVE, display: LIVE, git_sha: 'abc1234', released_at: '2026-12-23T18:00:00Z',
   summary_en: 'Settings and the version history now show one number.', summary_zh: '设置页与版本历史显示同一个版本号。' }
-const HISTORY = [RELEASE, { version: BUILD, display: BUILD, git_sha: '4b3345e', released_at: '2026-12-22T21:49:34Z',
+const HISTORY = [
+  { version: '1.0.97', display: '1.0.97', git_sha: '2b8b1e9', released_at: '2026-12-22T22:10:00Z',
+    summary_en: 'Truth or Dare has 248 new prompts, and a prompt no longer comes back until its whole pile has been used, even after a new deal or a change of level.',
+    summary_zh: '真心话大冒险新增 248 道题，出过的题在整档用完之前不会再出现，重新发牌和换难度也一样。' },
+  { version: '1.0.98', display: '1.0.98', git_sha: '0f6758b', released_at: '2026-12-23T03:16:49Z',
+    summary_en: "The phone's bottom switcher is now see-through and shows every page of the current section, with the selected one enlarged.",
+    summary_zh: '手机底部的切换条变成透明玻璃，并显示当前分组的全部页面，选中的会放大。' },
+  RELEASE, { version: BUILD, display: BUILD, git_sha: '4b3345e', released_at: '2026-12-22T21:49:34Z',
   summary_en: 'Home weather card redesigned.', summary_zh: '首页天气卡改版。' }]
 
 const STATES = {
@@ -47,9 +56,12 @@ for (const lang of ['en', 'zh']) {
     for (const [state, { expect, mock }] of Object.entries(STATES)) {
       const name = `${state}-${lang}-${width}`
       const problems = []
+      let historyCalls = 0
       const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, deviceScaleFactor: 2 })
       await mockApi(context)
-      await context.route('**/api/version/history*', json({ ok: true, releases: state === 'ok' ? HISTORY : [] }))
+      await context.route('**/api/version/history*', state === 'fail' ? json({ ok: false, error: 'boom' }, 500)
+        : state === 'down' ? (route) => route.abort()
+        : json(() => { historyCalls++; return { ok: true, releases: state === 'ok' ? HISTORY : [] } }))
       await context.route('**/api/version', mock)
       const page = await context.newPage()
       await quietInit(page, lang)
@@ -76,6 +88,21 @@ for (const lang of ['en', 'zh']) {
       const cardText = await card.innerText()
       if (OLD.test(cardText)) problems.push('the card still shows 1.0.1')
       if (await card.getByRole('button').count() !== 1) problems.push('the Check for updates button is missing')
+      const notes = page.getByTestId('release-notes')
+      const items = notes.locator('li')
+      if (state === 'ok') {
+        const want = [HISTORY[2], HISTORY[1], HISTORY[0]]
+        const got = await items.allInnerTexts()
+        if (got.length !== 3) problems.push(`recent updates lists ${got.length} releases, expected 3`)
+        want.forEach((r, i) => {
+          if (!got[i]?.startsWith(r.version)) problems.push(`recent update ${i + 1} is "${got[i]?.slice(0, 40)}", expected ${r.version}`)
+          if (!got[i]?.includes(r[`summary_${lang}`])) problems.push(`recent update ${i + 1} is not the ${lang} text of ${r.version}`)
+        })
+        const before = historyCalls
+        await card.getByRole('button').click()
+        await page.waitForTimeout(300)
+        if (historyCalls <= before) problems.push('a check does not read the release list again')
+      } else if (await notes.count()) problems.push('recent updates shows with no history')
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       if (overflow > 1) problems.push(`horizontal overflow ${overflow}px`)
 

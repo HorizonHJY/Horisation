@@ -2378,7 +2378,8 @@ const en = {
       "check": "Check for updates",
       "latest": "You are on the latest version.",
       "available": "A new version is ready. Refresh to load it.",
-      "unknown": "Could not check right now. Try again later."
+      "unknown": "Could not check right now. Try again later.",
+      "recent": "Recent updates"
     },
     "badges": {
       "hideZodiac": "Hide zodiac badge",
