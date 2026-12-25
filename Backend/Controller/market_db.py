@@ -1612,15 +1612,37 @@ def pick_rail_items(day: str, seed: int = 0, exclusion=None) -> list[dict]:
             picked.append(('rotate', rotate_sorted[0]))
             used_ids.add(rotate_sorted[0].id)
 
-        sellers = {u.username: u for u in s.query(User).filter(
-            User.username.in_({r.seller_username for _slot, r in picked})
-        ).all()}
-        out = []
-        for slot, row in picked:
-            d = _listing_to_dict(row, sellers.get(row.seller_username))
-            d['slot'] = slot
-            out.append(d)
-        return out
+        return _rail_dicts(s, picked)
+
+
+def _rail_dicts(s, picked: list[tuple[str, Listing]]) -> list[dict]:
+    sellers = {u.username: u for u in s.query(User).filter(
+        User.username.in_({r.seller_username for _slot, r in picked})
+    ).all()}
+    out = []
+    for slot, row in picked:
+        d = _listing_to_dict(row, sellers.get(row.seller_username))
+        d['slot'] = slot
+        out.append(d)
+    return out
+
+
+def get_rail_items(slots: list[tuple[str, str]]) -> Optional[list[dict]]:
+    """Current data for an earlier `pick_rail_items` choice, given as
+    (slot, listing_id). None when any of them no longer belongs on the rail
+    (gone, not active, or without a photo), so the caller picks again.
+    Block / hidden exclusions are the caller's: they are in its cache key.
+    """
+    if not slots:
+        return []
+    with Session() as s:
+        rows = {r.id: r for r in s.query(Listing).filter(
+            Listing.id.in_([lid for _slot, lid in slots]),
+            Listing.status == 'active',
+        ).all() if r.images}
+        if any(lid not in rows for _slot, lid in slots):
+            return None
+        return _rail_dicts(s, [(slot, rows[lid]) for slot, lid in slots])
 
 
 def record_rail_impressions(day: str, slot_listing_ids: list[tuple[str, str]]) -> None:

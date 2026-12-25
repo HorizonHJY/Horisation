@@ -292,7 +292,7 @@ Failed responses from the category, listing, review, wanted and meetup routes ar
 | PUT | `/categories/<slug>` | admin | Update label / label_zh / order / active / icon (`label_zh` required, same 400) |
 | DELETE | `/categories/<slug>` | admin | Delete category |
 | GET | `/listings` | login | All active listings |
-| GET | `/rail` | optional | **Today's shelf** — three slots `hot` / `fresh` / `rotate` for the home rail. Chosen once per `(day, seed)`: hot = highest `view_count` (newer wins), fresh = newest `created_at` (not hot), rotate = fewest rail-days in last 14 → fewest views → `hash(day\|seed\|id)` tie-break (not hot/fresh). Only `rotate` depends on seed. 5-minute in-process cache; impression row written per slot per call (idempotent). Guest-readable. |
+| GET | `/rail` | optional | **Today's shelf** — three slots `hot` / `fresh` / `rotate` for the home rail. Chosen once per `(day, seed)`: hot = highest `view_count` (newer wins), fresh = newest `created_at` (not hot), rotate = fewest rail-days in last 14 → fewest views → `hash(day\|seed\|id)` tie-break (not hot/fresh). Only `rotate` depends on seed. The choice (slot + id only) is cached in-process for 5 minutes, per gunicorn worker; every request re-reads those rows (`market_db.get_rail_items`) and picks again if one was deleted, is not `active` or has no photo. Never cache listing data here. Impression row written per slot per call (idempotent). Guest-readable. |
 | POST | `/listings` | login | Create listing (multipart, up to 3 images) |
 | GET | `/listings/<id>` | login | Single listing. Increments `view_count` unless `?track=0` |
 | PUT | `/listings/<id>` | login | Edit (seller only) |
