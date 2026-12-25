@@ -1,7 +1,7 @@
 # Online Gomoku / 线上五子棋
 
-Page `/fun/gomoku-online`, role-gated by `onlineGomoku` in `frontend/src/features.js`
-(horizon, admin, svip). Two friends play on a bamboo board, others can watch.
+Page `/fun/gomoku-online`, open to every signed-in member since 2026-12-25 (before that:
+horizon, admin, svip). A visitor who is not signed in is sent to the login page. Two friends play on a bamboo board, others can watch.
 No history, no points, no XP.
 
 ## A game, from the players' side
