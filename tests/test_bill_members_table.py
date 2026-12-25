@@ -177,7 +177,7 @@ def test_an_account_that_only_joined_has_no_split_key_yet(client):
     bob = next(r for r in view(bill['id']) if r['username'] == 'bob')
     assert bob['kind'] == 'account'
     assert bob['participant_name'] is None
-    assert bill_db.get_bill(bill['id'])['participants'] == []
+    assert bill_db.get_bill(bill['id'])['participants'] == ['Alice Wang']
 
 
 def test_a_guest_row_is_a_name_and_nothing_else(client):
@@ -249,7 +249,7 @@ def test_renaming_a_guest_carries_their_expenses_with_them(client):
     assert r.status_code == 200, r.get_json()
 
     after = r.get_json()['bill']
-    assert sorted(after['participants']) == ['Annie', 'Bea', 'Cal']
+    assert sorted(after['participants']) == ['Alice Wang', 'Annie', 'Bea', 'Cal']
     assert [e['paidBy'] for e in after['expenses']] == ['Annie', 'Bea']
     assert after['expenses'][0]['splitAmong'] == ['Annie', 'Bea', 'Cal']
     assert after['expenses'][1]['splitAmong'] == ['Annie', 'Bea']
@@ -294,7 +294,7 @@ def test_a_name_another_row_already_uses_is_refused(client):
     r = rename(client, bill['id'], 'Ann', 'Bea')
     assert r.status_code == 409
     assert r.get_json()['code'] == 'PARTICIPANT_NAME_TAKEN'
-    assert sorted(bill_db.get_bill(bill['id'])['participants']) == ['Ann', 'Bea']
+    assert sorted(bill_db.get_bill(bill['id'])['participants']) == ['Alice Wang', 'Ann', 'Bea']
 
 
 def test_a_guest_may_not_take_an_account_members_name(client):
@@ -314,7 +314,7 @@ def test_fixing_the_capitalisation_of_a_name_is_allowed(client):
     bill = make_bill(client)
     add_guest(client, bill['id'], 'ann')
     assert rename(client, bill['id'], 'ann', 'Ann').status_code == 200
-    assert bill_db.get_bill(bill['id'])['participants'] == ['Ann']
+    assert bill_db.get_bill(bill['id'])['participants'] == ['Alice Wang', 'Ann']
 
 
 def test_an_account_member_is_named_by_its_profile(client):
@@ -325,14 +325,14 @@ def test_an_account_member_is_named_by_its_profile(client):
     r = rename(client, bill['id'], 'Bob Smith', 'Bobby')
     assert r.status_code == 409
     assert r.get_json()['code'] == 'ACCOUNT_NAME_READONLY'
-    assert bill_db.get_bill(bill['id'])['participants'] == ['Bob Smith']
+    assert bill_db.get_bill(bill['id'])['participants'] == ['Alice Wang', 'Bob Smith']
 
 
 def test_a_blank_rename_is_rejected(client):
     bill = make_bill(client)
     add_guest(client, bill['id'], 'Ann')
     assert rename(client, bill['id'], 'Ann', '   ').status_code == 400
-    assert bill_db.get_bill(bill['id'])['participants'] == ['Ann']
+    assert bill_db.get_bill(bill['id'])['participants'] == ['Alice Wang', 'Ann']
 
 
 def test_renaming_somebody_who_is_not_here_is_a_404(client):
@@ -346,7 +346,7 @@ def test_a_closed_ledger_cannot_be_renamed(client):
     add_guest(client, bill['id'], 'Ann')
     close(bill['id'])
     assert rename(client, bill['id'], 'Ann', 'Annie').status_code == 409
-    assert bill_db.get_bill(bill['id'])['participants'] == ['Ann']
+    assert bill_db.get_bill(bill['id'])['participants'] == ['Alice Wang', 'Ann']
 
 
 # ── Delete ────────────────────────────────────────────────────────────────────
@@ -355,7 +355,7 @@ def test_deleting_a_guest_removes_the_row(client):
     bill = make_bill(client)
     add_guest(client, bill['id'], 'Ann')
     assert drop(client, bill['id'], 'Ann').status_code == 200
-    assert bill_db.get_bill(bill['id'])['participants'] == []
+    assert bill_db.get_bill(bill['id'])['participants'] == ['Alice Wang']
     assert [r['kind'] for r in view(bill['id'])] == ['account']
 
 
@@ -369,7 +369,7 @@ def test_deleting_an_account_also_takes_its_access(client):
 
     assert drop_account(client, bill['id'], 'bob').status_code == 200
     assert members_of(bill['id']) == []
-    assert bill_db.get_bill(bill['id'])['participants'] == []
+    assert bill_db.get_bill(bill['id'])['participants'] == ['Alice Wang']
     # And it is gone from bob's own list, not merely hidden on this screen.
     as_user(client, 'tok-b')
     assert client.get('/api/bill/my').get_json()['bills'] == []
@@ -421,7 +421,7 @@ def test_somebody_an_expense_points_at_is_refused(client):
         r = drop(client, bill['id'], name)
         assert r.status_code == 409, name
         assert r.get_json()['code'] == 'PARTICIPANT_IN_USE'
-    assert sorted(bill_db.get_bill(bill['id'])['participants']) == ['Ann', 'Bea']
+    assert sorted(bill_db.get_bill(bill['id'])['participants']) == ['Alice Wang', 'Ann', 'Bea']
 
 
 def test_an_account_an_expense_points_at_keeps_its_access(client):
@@ -454,7 +454,7 @@ def test_a_closed_ledger_keeps_its_members(client):
     assert drop(client, bill['id'], 'Ann').status_code == 409
     assert drop_account(client, bill['id'], 'bob').status_code == 409
     assert members_of(bill['id']) == ['bob']
-    assert sorted(bill_db.get_bill(bill['id'])['participants']) == ['Ann', 'Bob Smith']
+    assert sorted(bill_db.get_bill(bill['id'])['participants']) == ['Alice Wang', 'Ann', 'Bob Smith']
 
 
 def test_a_deleted_guest_takes_their_stale_transfers_with_them(client):
@@ -483,14 +483,14 @@ def test_a_friend_add_records_the_account_behind_the_name(client):
     add_friend(client, bill['id'], 'bob')
     with bill_db.Session() as s:
         rows = s.query(bill_db.BillParticipant).filter_by(bill_id=bill['id']).all()
-    assert [(r.name, r.username) for r in rows] == [('Bob Smith', 'bob')]
+    assert [(r.name, r.username) for r in rows] == [('Alice Wang', 'alice'), ('Bob Smith', 'bob')]
 
 
 def test_a_hand_typed_name_stays_a_guest(client):
     bill = make_bill(client)
     add_guest(client, bill['id'], 'Taxi Driver')
     with bill_db.Session() as s:
-        row = s.query(bill_db.BillParticipant).filter_by(bill_id=bill['id']).one()
+        row = s.query(bill_db.BillParticipant).filter_by(bill_id=bill['id'], name='Taxi Driver').one()
     assert row.username is None
 
 
@@ -504,7 +504,7 @@ def test_a_hand_typed_name_is_linked_when_the_account_arrives(client):
     rows = view(bill['id'])
     assert [r['kind'] for r in rows] == ['account', 'account']
     assert next(r for r in rows if r['username'] == 'bob')['participant_name'] == 'Bob Smith'
-    assert bill_db.get_bill(bill['id'])['participants'] == ['Bob Smith']
+    assert bill_db.get_bill(bill['id'])['participants'] == ['Alice Wang', 'Bob Smith']
 
 
 def test_a_legacy_row_is_linked_to_the_account_it_already_stood_for(client):
@@ -514,12 +514,12 @@ def test_a_legacy_row_is_linked_to_the_account_it_already_stood_for(client):
     bill = make_bill(client)
     add_friend(client, bill['id'], 'bob')
     with bill_db.Session() as s:
-        s.query(bill_db.BillParticipant).filter_by(bill_id=bill['id']).one().username = None
+        s.query(bill_db.BillParticipant).filter_by(bill_id=bill['id'], name='Bob Smith').one().username = None
         s.commit()
 
     bill_db.init_bill_db()
     with bill_db.Session() as s:
-        assert s.query(bill_db.BillParticipant).filter_by(bill_id=bill['id']).one().username == 'bob'
+        assert s.query(bill_db.BillParticipant).filter_by(bill_id=bill['id'], name='Bob Smith').one().username == 'bob'
 
 
 def test_a_guest_named_after_a_real_person_does_not_hand_them_the_ledger(client):
@@ -576,7 +576,7 @@ def test_the_migration_is_additive_on_a_database_that_predates_the_column(client
     assert 'username' in cols
     bill = make_bill(client)
     assert add_guest(client, bill['id'], 'Ann').status_code == 200
-    assert bill_db.get_bill(bill['id'])['participants'] == ['Ann']
+    assert bill_db.get_bill(bill['id'])['participants'] == ['Alice Wang', 'Ann']
 
 
 def test_delete_guest_matching_renamed_account_preserves_access(client):
@@ -589,7 +589,7 @@ def test_delete_guest_matching_renamed_account_preserves_access(client):
 
     assert drop(client, bill_id, 'Jamie').status_code == 200
     assert members_of(bill_id) == ['bob']
-    assert bill_db.get_bill(bill_id)['participants'] == ['Bob Smith']
+    assert bill_db.get_bill(bill_id)['participants'] == ['Alice Wang', 'Bob Smith']
 
 
 # ── Who may change the table ──────────────────────────────────────────────────
@@ -619,7 +619,7 @@ def test_a_stranger_on_the_bill_cannot_rename_a_guest(client):
     r = rename(client, bill_id, 'Ann', 'Annie')
     assert r.status_code == 403
     assert r.get_json()['code'] == 'NOT_BILL_OWNER'
-    assert bill_db.get_bill(bill_id)['participants'] == ['Ann']
+    assert bill_db.get_bill(bill_id)['participants'] == ['Alice Wang', 'Ann']
 
 
 def test_a_stranger_on_the_bill_cannot_remove_a_guest(client):
@@ -631,7 +631,7 @@ def test_a_stranger_on_the_bill_cannot_remove_a_guest(client):
     r = drop(client, bill_id, 'Ann')
     assert r.status_code == 403
     assert r.get_json()['code'] == 'NOT_BILL_OWNER'
-    assert bill_db.get_bill(bill_id)['participants'] == ['Ann']
+    assert bill_db.get_bill(bill_id)['participants'] == ['Alice Wang', 'Ann']
 
 
 def test_an_account_not_on_the_bill_cannot_revoke_anybody(client):
@@ -667,7 +667,7 @@ def test_an_account_may_remove_only_its_own_row(client):
     assert members_of(bill_id) == []
     # Leaving means leaving: the bill is out of bob's list too.
     assert client.get('/api/bill/my').get_json()['bills'] == []
-    assert bill_db.get_bill(bill_id)['participants'] == []
+    assert bill_db.get_bill(bill_id)['participants'] == ['Alice Wang']
 
 
 def test_a_person_leaving_an_expense_behind_is_refused(client):
@@ -730,7 +730,7 @@ def test_an_account_renaming_its_own_row_is_told_why_not(client):
     r = rename(client, bill_id, 'Bob Smith', 'Bobby')
     assert r.status_code == 409
     assert r.get_json()['code'] == 'ACCOUNT_NAME_READONLY'
-    assert bill_db.get_bill(bill_id)['participants'] == ['Bob Smith']
+    assert bill_db.get_bill(bill_id)['participants'] == ['Alice Wang', 'Bob Smith']
 
 
 # ── An account is removed by username, never by a label ───────────────────────
@@ -743,7 +743,7 @@ def test_an_account_is_not_removable_through_the_guest_route(client):
     assert r.status_code == 409
     assert r.get_json()['code'] == 'ACCOUNT_DELETE_BY_USERNAME'
     assert members_of(bill_id) == ['bob']
-    assert bill_db.get_bill(bill_id)['participants'] == ['Bob Smith']
+    assert bill_db.get_bill(bill_id)['participants'] == ['Alice Wang', 'Bob Smith']
 
 
 def test_a_guest_sharing_an_accounts_display_name_is_not_that_account(client):
@@ -760,7 +760,7 @@ def test_a_guest_sharing_an_accounts_display_name_is_not_that_account(client):
     assert drop_account(client, bill_id, 'bob').status_code == 200
     assert members_of(bill_id) == []
     # The guest kept their name, and the expense still points at somebody.
-    assert bill_db.get_bill(bill_id)['participants'] == ['Bob Smith']
+    assert bill_db.get_bill(bill_id)['participants'] == ['Alice Wang', 'Bob Smith']
     assert bill_db.get_bill(bill_id)['expenses'][0]['paidBy'] == 'Bob Smith'
     as_user(client, 'tok-b')
     assert client.get('/api/bill/my').get_json()['bills'] == []
