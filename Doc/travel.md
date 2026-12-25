@@ -52,6 +52,9 @@ the whole public answer does not contain it.
 `GET /api/travel/plans/<id>` adds `is_public` and `public_notes` for everybody on
 the trip, and `share` for the owner only.
 
+`PUT /api/travel/plans/<id>` keeps a plan at 30 days (`MAX_DAYS`); one that was
+already longer can only shrink.
+
 Errors carry `code`: `INVALID_JSON`, `BAD_SHARE_SETTING`, `BAD_DAY` 400;
 `NOT_PLAN_OWNER` 403; `PLAN_NOT_FOUND`, `ENTRY_NOT_FOUND`, `SHARE_NOT_FOUND` 404.
 A wrong code and a stopped link give the same answer.
