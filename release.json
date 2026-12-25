@@ -1,8 +1,8 @@
 {
-  "version": "1.0.89",
-  "display": "1.0.89",
-  "git_sha": "ced2f8f",
-  "released_at": "2026-12-25T19:04:42Z",
-  "summary_zh": "真心话大冒险新增 248 道题，出过的题在整档用完之前不会再出现，重新发牌和换难度也一样。",
-  "summary_en": "Truth or Dare has 248 new prompts, and a prompt no longer comes back until its whole pile has been used, even after a new deal or a change of level."
+  "version": "1.0.91",
+  "display": "1.0.91",
+  "git_sha": "3467ac6",
+  "released_at": "2026-12-25T19:24:36Z",
+  "summary_zh": "好去处的地址点一下就能打开地图；餐厅显示人均价格、价格／味道／分量星级和推荐菜，并按总分从高到低排列。",
+  "summary_en": "Tap an address in Places to open the map. Restaurants now show price per person, star ratings for price, taste and portion, and top dishes, with the best rated first."
 }

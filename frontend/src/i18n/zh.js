@@ -43,7 +43,10 @@ const zh = {
     "dock": {
       "gomoku": "五子棋",
       "undercover": "谁是卧底",
-      "travel": "旅行"
+      "travel": "旅行",
+      "messageBoard": "留言板",
+      "truthOrDare": "真心话",
+      "cheeseThief": "奶酪大盗"
     }
   },
   "shell": {
@@ -76,9 +79,32 @@ const zh = {
     "empty": "暂无好去处。",
     "notFound": "找不到这个好去处。",
     "draft": "未发布",
-    "visitLink": "打开链接",
+    "openMap": "在地图中打开（新窗口）",
+    "perPerson": "人均 ${n}",
+    "topDishes": "推荐菜",
+    "total": "总分",
+    "score": "评分",
+    "weight": "占 {n}%",
     "retry": "重试",
-    "ratingValue": "评分 {n}/5",
+    "part": {
+      "rating_value": "价格",
+      "rating_taste": "味道",
+      "rating_portion": "分量"
+    },
+    "valueHint": "指划不划算，不是人均价格",
+    "totalHint": "按权重自动算出：{weights}。没填的项不计入。",
+    "legacyHint": "三项都没填时，沿用以前的评分 {n}。",
+    "section": {
+      "basics": "基本信息",
+      "location": "地址和价格",
+      "route": "地址和路线",
+      "rating": "评分",
+      "content": "内容",
+      "publish": "封面和发布"
+    },
+    "dishN": "第 {n} 道",
+    "dishHint": "最多 3 道，按顺序显示，空的不保存。",
+    "weightItem": "{label} {n}%",
     "distanceValue": "{n} 公里",
     "durationValue": "{n} 分钟",
     "englishOnly": "内容请用英文填写。* 为必填项。",
@@ -99,13 +125,11 @@ const zh = {
       "summary": "摘要",
       "body": "正文",
       "address": "地址",
-      "link_url": "链接（http/https）",
-      "price_level": "价位（1–4）",
-      "rating": "评分（0–5，每次半分）",
+      "price_per_person": "人均（美元）",
+      "rating": "评分",
       "distance_km": "距离（公里）",
       "duration_min": "时长（分钟）",
       "difficulty": "难度",
-      "sort_order": "排序",
       "published": "已发布",
       "cover": "封面"
     },
@@ -131,6 +155,13 @@ const zh = {
       "moderate": "中等",
       "hard": "困难"
     }
+  },
+  "rating": {
+    "aria": "{label}：{n} 星，满分 5 星",
+    "value": "{n} 星，满分 5 星",
+    "none": "未评分",
+    "clear": "清空",
+    "clearAria": "清空：{label}"
   },
   "birthday": {
     "title": "生日",
@@ -2398,7 +2429,6 @@ const zh = {
     "INVALID_JSON": "请提交有效的 JSON 对象。",
     "COVER_UPLOAD_FAILED": "封面上传失败，请重试。",
     "BAD_PLACE": "请检查字段、长度限制和数值范围。",
-    "BAD_URL": "请输入有效的 http 或 https 链接。",
     "PLACE_NOT_FOUND": "找不到这个好去处。",
     "BAD_CUISINE": "餐厅必须选择菜系，其他分类不设菜系。",
     "BAD_CATEGORY": "请选择有效分类。",

@@ -151,7 +151,7 @@ the explicit no-idempotency-token `/buy` retry decision.
 
 Curated English-only recommendations, owned by `Backend/Controller/places_db.py`.
 Created idempotently by `init_places_db()` in `app.py` using the shared market DB
-engine; additive new table only, with no changes to existing data.
+engine; `_migrate_columns()` adds the columns marked 2026-12-25 to an older table and changes no data.
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -163,14 +163,17 @@ engine; additive new table only, with no changes to existing data.
 | summary | VARCHAR(200) NOT NULL | English, default empty |
 | body | TEXT NOT NULL | English plain text, default empty |
 | cover_url / cover_key | TEXT NULL | One optional R2 image, `places/` prefix |
-| link_url | VARCHAR(500) NOT NULL | Empty or absolute HTTP(S) URL |
+| link_url | VARCHAR(500) NOT NULL | Retired 2026-12-25; old data kept |
 | address | VARCHAR(200) NOT NULL | English, default empty |
-| price_level | INTEGER NULL | 1–4 |
-| rating | REAL NULL | 0–5, in 0.5 steps |
+| price_level | INTEGER NULL | Retired 2026-12-25; old data kept, never converted to dollars |
+| price_per_person | INTEGER NULL | 2026-12-25. Whole US dollars, 1–9999, restaurants |
+| rating | REAL NULL | 0–5, in 0.5 steps. Trails and guides; for restaurants only the pre-2026-12-25 fallback |
+| rating_value / rating_taste / rating_portion | REAL NULL | 2026-12-25. 0–5, in 0.5 steps, restaurants. The total is computed on read, not stored |
+| top_dishes | JSON NULL | 2026-12-25. Up to three names, 60 chars each, in order |
 | distance_km | REAL NULL | Nonnegative |
 | duration_min | INTEGER NULL | Nonnegative whole minutes |
 | difficulty | VARCHAR(10) NULL | `easy` / `moderate` / `hard` |
-| sort_order | INTEGER NOT NULL | Default 0; ascending, then created_at descending |
+| sort_order | INTEGER NOT NULL | Retired 2026-12-25; old data kept |
 | published | INTEGER NOT NULL | Default 1; 0 visible only to Horizon |
 | created_by | VARCHAR(100) NOT NULL | Authenticated writer; never accepted from client JSON |
 | created_at / updated_at | DATETIME NOT NULL | UTC; API serializes with `Z` |

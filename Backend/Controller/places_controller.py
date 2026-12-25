@@ -36,13 +36,14 @@ def _delete_cover_object(key):
 @login_required
 def index():
     return jsonify(ok=True, categories=db.PLACE_CATEGORIES, cuisines=db.CUISINES,
-                   places=db.list_places(_is_horizon()))
+                   rating_weights=db.RATING_WEIGHTS, places=db.list_places(_is_horizon()))
 
 
 @places_bp.route('/categories', methods=['GET'])
 @login_required
 def categories():
-    return jsonify(ok=True, categories=db.PLACE_CATEGORIES, cuisines=db.CUISINES)
+    return jsonify(ok=True, categories=db.PLACE_CATEGORIES, cuisines=db.CUISINES,
+                   rating_weights=db.RATING_WEIGHTS)
 
 
 @places_bp.route('/<place_id>', methods=['GET'])

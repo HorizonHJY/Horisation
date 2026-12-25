@@ -7,8 +7,9 @@ import { pageIcon } from '../nav'
 import FramedPhoto from '../components/FramedPhoto'
 import Modal from '../components/Modal'
 import { PageHead } from '../components/PageShell'
+import { mapsUrl } from '../lib/maps'
 import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
-import { Toast, TypeBadge, mapsUrl } from './TravelPlanner'
+import { Toast, TypeBadge } from './TravelPlanner'
 
 const MAX_DAYS = 30
 const NEW_PLAN = 'new'
