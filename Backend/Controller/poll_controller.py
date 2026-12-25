@@ -1,14 +1,14 @@
 """
 poll_controller.py
 /api/polls/* and /api/admin/polls/* — Home feature voting. Thin: auth and
-request parsing live here; every rule (one active poll, one vote, one custom
+request parsing live here; every rule (one active poll, one ballot, one custom
 option, hidden counts) lives in poll_db inside one transaction.
 
   GET    /api/polls/current               the active poll as I may see it
-  POST   /api/polls/<id>/vote             {option_id} | {text}
+  POST   /api/polls/<id>/vote             {option_ids?: [], text?}  (or {option_id})
 
   GET    /api/admin/polls                 every poll with counts   (horizon)
-  POST   /api/admin/polls                 {question, options:[3], duration_hours?}  (horizon)
+  POST   /api/admin/polls                 {question, options:[2–6], multiple?, duration_hours?}  (horizon)
   POST   /api/admin/polls/<id>/close                               (horizon)
   DELETE /api/admin/polls/<id>                                     (horizon)
 
@@ -63,15 +63,18 @@ def current_poll():
 @login_required
 def cast_vote(poll_id):
     data = request.get_json(silent=True) or {}
-    option_id = data.get('option_id')
+    option_ids = data.get('option_ids')
     text = data.get('text')
-    if option_id is not None and not isinstance(option_id, str):
+    if option_ids is None:
+        # The single-choice body, still sent by clients loaded before multiple choice.
+        option_ids = [] if data.get('option_id') is None else [data['option_id']]
+    if not isinstance(option_ids, list) or not all(isinstance(o, str) for o in option_ids):
         return jsonify({'ok': False, 'code': 'OPTION_NOT_FOUND',
                         'error': 'That option does not belong to this poll.'}), 404
     if text is not None and not isinstance(text, str):
         return jsonify({'ok': False, 'code': 'CUSTOM_REQUIRED', 'error': 'Text is required.'}), 400
     try:
-        poll = poll_db.vote(poll_id, _me(), option_id=option_id, custom_text=text,
+        poll = poll_db.vote(poll_id, _me(), option_ids=option_ids, custom_text=text,
                             is_admin=_is_horizon())
     except PollError as exc:
         return _fail(exc)
@@ -94,7 +97,8 @@ def admin_create():
     data = request.get_json(silent=True) or {}
     try:
         poll = poll_db.create_poll(data.get('question'), data.get('options'), _me(),
-                                   duration_hours=data.get('duration_hours'))
+                                   duration_hours=data.get('duration_hours'),
+                                   multiple=data.get('multiple'))
     except PollError as exc:
         return _fail(exc)
     return jsonify({'ok': True, 'poll': poll}), 201

@@ -260,3 +260,7 @@ Confirmed 2026-12-22: The greeting sits above the animated weather card. Of 17 s
 Confirmed 2026-12-23: **Listing photos sit in 4:5 frames, filled** (Market cards and the home shelf), because most members shoot upright on a phone. **Avatar, group cover and place cover are cropped by the member at upload** (1:1 and 16:9) instead of being cut by the frame.
 
 Confirmed 2026-12-23: in the 4:5 listing frames, **a photo far from the frame's shape is shown whole over a blurred copy of itself** instead of being cut (landscape shots, very long screenshots); photos near 4:5 still fill. Decided from the picture's size in the browser; uploads are unchanged.
+
+## Home feature voting
+
+Confirmed 2026-12-25: **A poll is single or multiple choice, with 2–6 fixed options.** Each member can still write in one option, and on a multiple-choice poll can send it together with others. Totals and percentages count people who voted. Unchanged: anonymous, one ballot that cannot be changed, counts hidden until you vote, one active poll, no editing after publishing.

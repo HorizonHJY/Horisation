@@ -489,6 +489,11 @@ function ReleasesSection() {
 /** Duration choices offered when creating a poll, in hours (server: 1–720). */
 const POLL_DURATIONS = [1, 6, 12, 24, 72, 168, 336]
 
+/** Fixed options per poll (server: 2–6); the form opens with three. */
+const POLL_OPTIONS_MIN = 2
+const POLL_OPTIONS_MAX = 6
+const EMPTY_POLL = { question: '', options: ['', '', ''], multiple: false, hours: 168 }
+
 /** Feature voting admin: create the one active poll, close it, delete any,
  *  read every poll with counts. Horizon only — the parent gates the render
  *  and the server gates the routes. */
@@ -612,7 +617,7 @@ function PollsSection({ showToast }) {
   const [polls, setPolls]       = useState(null)      // null = loading
   const [error, setError]       = useState(null)
   const [creating, setCreating] = useState(false)
-  const [form, setForm]         = useState({ question: '', options: ['', '', ''], hours: 168 })
+  const [form, setForm]         = useState(EMPTY_POLL)
   const [busy, setBusy]         = useState(null)      // 'create' | poll id
   const [confirmId, setConfirmId] = useState(null)
 
@@ -634,12 +639,13 @@ function PollsSection({ showToast }) {
     const d = await api.post('/api/admin/polls', {
       question: form.question.trim(),
       options: form.options.map(o => o.trim()),
+      multiple: form.multiple,
       duration_hours: Number(form.hours),
     })
     setBusy(null)
     if (d.ok) {
       showToast(t('system.polls.created'))
-      setForm({ question: '', options: ['', '', ''], hours: 168 })
+      setForm(EMPTY_POLL)
       setCreating(false)
       load()
     } else {
@@ -702,24 +708,71 @@ function PollsSection({ showToast }) {
                 onChange={e => setForm(f => ({ ...f, question: e.target.value }))}
               />
             </div>
+            <fieldset className="col-12">
+              <legend className="form-label small fw-medium mb-1">{t('system.polls.mode')}</legend>
+              <div className="d-flex flex-wrap column-gap-4">
+                {[false, true].map(m => (
+                  <div className="form-check" key={String(m)}>
+                    <input
+                      type="radio"
+                      className="form-check-input"
+                      name="poll-mode"
+                      id={`poll-mode-${m ? 'multi' : 'single'}`}
+                      checked={form.multiple === m}
+                      onChange={() => setForm(f => ({ ...f, multiple: m }))}
+                    />
+                    <label className="form-check-label small" htmlFor={`poll-mode-${m ? 'multi' : 'single'}`}>
+                      {t(m ? 'system.polls.modeMulti' : 'system.polls.modeSingle')}
+                    </label>
+                  </div>
+                ))}
+              </div>
+            </fieldset>
             {form.options.map((o, i) => (
-              <div className="col-12 col-sm-4" key={i}>
+              <div className="col-12 col-sm-6 col-lg-4" key={i}>
                 <label className="form-label small fw-medium mb-1" htmlFor={`poll-o${i}`}>
                   {t('system.polls.option', { n: i + 1 })} <span className="text-danger">*</span>
                 </label>
-                <input
-                  id={`poll-o${i}`}
-                  className="form-control form-control-sm"
-                  maxLength={120}
-                  placeholder={t('system.polls.optionPlaceholder')}
-                  value={o}
-                  onChange={e => setForm(f => {
-                    const options = [...f.options]; options[i] = e.target.value
-                    return { ...f, options }
-                  })}
-                />
+                <div className="d-flex gap-1">
+                  <input
+                    id={`poll-o${i}`}
+                    className="form-control form-control-sm"
+                    maxLength={120}
+                    placeholder={t('system.polls.optionPlaceholder')}
+                    value={o}
+                    onChange={e => setForm(f => {
+                      const options = [...f.options]; options[i] = e.target.value
+                      return { ...f, options }
+                    })}
+                  />
+                  {form.options.length > POLL_OPTIONS_MIN && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary flex-shrink-0"
+                      aria-label={t('system.polls.removeOption', { n: i + 1 })}
+                      title={t('system.polls.removeOption', { n: i + 1 })}
+                      onClick={() => setForm(f => ({ ...f, options: f.options.filter((_, j) => j !== i) }))}
+                    >
+                      <i className="fas fa-times" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
+            <div className="col-12 d-flex flex-wrap align-items-center gap-2">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                disabled={form.options.length >= POLL_OPTIONS_MAX}
+                onClick={() => setForm(f => ({ ...f, options: [...f.options, ''] }))}
+              >
+                <i className="fas fa-plus me-1" aria-hidden="true" />
+                {t('system.polls.addOption')}
+              </button>
+              <span className="small text-muted">
+                {t('system.polls.optionsHint', { min: POLL_OPTIONS_MIN, max: POLL_OPTIONS_MAX })}
+              </span>
+            </div>
             <div className="col-12 col-sm-4">
               <label className="form-label small fw-medium mb-1" htmlFor="poll-dur">
                 {t('system.polls.duration')}
@@ -772,7 +825,12 @@ function PollsSection({ showToast }) {
                       <span className={`badge ${p.status === 'active' ? 'bg-success' : 'bg-secondary'}`}>
                         {p.status === 'active' ? t('system.polls.active') : t('system.polls.closed')}
                       </span>
-                      <span className="small text-muted">{t('system.polls.totalVotes', { count: p.total_votes })}</span>
+                      <span className="badge text-muted border">
+                        {t(p.multiple ? 'system.polls.modeMulti' : 'system.polls.modeSingle')}
+                      </span>
+                      <span className="small text-muted">
+                        {t(p.multiple ? 'system.polls.totalVoters' : 'system.polls.totalVotes', { count: p.total_votes })}
+                      </span>
                     </div>
                     <div className="fw-semibold" style={{ overflowWrap: 'anywhere' }}>{p.question}</div>
                     <div className="small text-muted">

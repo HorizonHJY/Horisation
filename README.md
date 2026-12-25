@@ -16,6 +16,7 @@ A private web platform for close friends — tools, community, and games in one 
 | [**Message Board**](Doc/data_storage.md#table-messages-message-board) | Threaded replies and likes; optional anonymous posts |
 | [**Holiday themes**](Doc/holidays.md) | Seasonal decoration on the top bar, sidebar and sign-in page; on and off by date (Christmas, 21–27 December; Spring Festival, New Year's Eve to the sixth day) |
 | [**Site announcements**](Doc/announcements.md) | Horizon-curated bilingual notices, cross-device unread banner and guest-readable Home card |
+| **[Feature voting](Doc/polls.md)** | One Horizon-published poll on the Home page: single or multiple choice, 2–6 options plus one written in by each member, anonymous, one ballot each, results after voting |
 | **Friends** | Chats-first messages page (two panes on desktop): every conversation incl. non-friends, friend requests, and separately-approved contact sharing |
 | **Groups** | Group chat, independent of the friend graph |
 | **Tarot** | 78-card Rider–Waite–Smith deck: shuffle, choose your own three, past / present / future, tap a card to look closer. Shuffle happens server-side. Optional AI reading of the three together (DeepSeek, quota per person per day) with a 1–5 fit rating |
@@ -80,6 +81,7 @@ Pulls latest code, installs deps, builds frontend, restarts service.
 | `Doc/data_storage.md` | How and where data is stored |
 | [Doc/navigation.md](Doc/navigation.md) | Menu groups (Trade, Social, Fun, Party Games, Utilities) and the phone's bottom glass switcher |
 | [Doc/announcements.md](Doc/announcements.md) | Site notices, visibility, shared seen state and admin API |
+| [Doc/polls.md](Doc/polls.md) | Home feature voting: rules, counting, tables and API |
 | [Doc/holidays.md](Doc/holidays.md) | Holiday themes: the date table, the mount points, how to add one, the preview parameter |
 | [Doc/bill.md](Doc/bill.md) | Bill Split page: month groups, time filter, balances, files and tests |
 | [Doc/gomoku.md](Doc/gomoku.md) | Online Gomoku: rules, socket events, files and tests |
