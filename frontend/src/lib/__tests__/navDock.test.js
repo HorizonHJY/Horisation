@@ -106,10 +106,7 @@ test('no bar on Home or outside the groups', () => {
 })
 
 test('pages the viewer may not open are dropped, by the sidebar gate', () => {
-  // onlineGomoku: horizon / admin / svip.  billSplit: vip and above.
-  assert.deepEqual(paths(dockFor('/fun/undercover', user('user'))), ['/fun/truth-or-dare', '/fun/undercover'])
-  assert.deepEqual(paths(dockFor('/fun/undercover', user('vip'))), ['/fun/truth-or-dare', '/fun/undercover'])
-  assert.equal(dockFor('/fun/undercover', user('svip')).items.length, 3)
+  // billSplit: vip and above.
   assert.deepEqual(paths(dockFor('/hormemo', user('user'))), ['/hormemo', '/travel'])
   assert.equal(dockFor('/hormemo', user('user')).activeIndex, 0)
   assert.equal(dockFor('/travel', user('vip')).items.length, 3)
@@ -119,6 +116,18 @@ test('pages the viewer may not open are dropped, by the sidebar gate', () => {
     const menu = s.items.filter(i => navAllowed(i, u)).map(i => i.to)
     if (d) for (const to of paths(d)) assert.ok(menu.includes(to), `${role}: ${to} is on the bar but not in the menu`)
   }
+})
+
+test('Online Gomoku is open to every signed-in role, and to no guest', () => {
+  const item = section('game').items.find(i => i.to === '/fun/gomoku-online')
+  for (const role of ['horizon', 'admin', 'svip', 'vip', 'user']) {
+    assert.ok(navAllowed(item, user(role)), `${role}: in the menu`)
+    const d = dockFor('/fun/gomoku-online', user(role))
+    assert.deepEqual(paths(d), ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover'], role)
+    assert.equal(d.activeIndex, 0, role)
+  }
+  assert.equal(navAllowed(item, null), false)
+  assert.equal(dockFor('/fun/gomoku-online', null), null)
 })
 
 test('a page the viewer may not open gets no bar at all', () => {

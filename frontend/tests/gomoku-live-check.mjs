@@ -5,7 +5,7 @@
 //
 //   TEST_URL            the instance, e.g. http://127.0.0.1:5411
 //   GK_ACCOUNTS         JSON file {"username": "password", ...}, three accounts
-//                       whose role may open the page (features.js)
+//                       of any role (the page is open to every member)
 //   GK_PART             'game' (default) or 'timeout'. The second one waits for
 //                       the absence deadline, so run it against an instance
 //                       started with a short gomoku.GRACE_MS

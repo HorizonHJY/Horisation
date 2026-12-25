@@ -408,7 +408,7 @@ PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/travel-guides-check.mjs
 
 Two players and a watcher in three browser sessions against a **real** local
 backend; nothing is mocked. It needs a throw-away database with three accounts
-whose role may open the page, given as JSON `{"username": "password"}`. Never
+of any role, given as JSON `{"username": "password"}`. Never
 point it at real accounts; the script refuses any host that is not local.
 
 ```bash

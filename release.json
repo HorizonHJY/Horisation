@@ -1,8 +1,8 @@
 {
-  "version": "1.0.87",
-  "display": "1.0.87",
-  "git_sha": "4562829",
-  "released_at": "2026-12-25T18:45:23Z",
-  "summary_zh": "备忘录的导航分成「任务」「重要日子」「采买」「项目」四区，新增购物清单；高、低优先级的备忘现在整条带色框，一眼就能分出来。",
-  "summary_en": "Memo navigation now has four titled sections (Tasks, Important dates, Shopping, Projects) with a new shopping list, and high- and low-priority memos now sit in tinted boxes so they stand out at a glance."
+  "version": "1.0.89",
+  "display": "1.0.89",
+  "git_sha": "ced2f8f",
+  "released_at": "2026-12-25T19:04:42Z",
+  "summary_zh": "真心话大冒险新增 248 道题，出过的题在整档用完之前不会再出现，重新发牌和换难度也一样。",
+  "summary_en": "Truth or Dare has 248 new prompts, and a prompt no longer comes back until its whole pile has been used, even after a new deal or a change of level."
 }

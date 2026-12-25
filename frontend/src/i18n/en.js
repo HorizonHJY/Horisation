@@ -3408,7 +3408,8 @@ const en = {
       "truthMark": "T",
       "dareMark": "D",
       "loadFailed": "Could not load.",
-      "noneLeft": "Every prompt at this level has been used once.",
+      "reshuffled": "{kind}: every card has been used once. Shuffled again.",
+      "reshuffledBoth": "Every card at this level has been used once. Shuffled again.",
       "rateFailed": "Could not save the rating.",
       "recorded": "Recorded · +2 XP",
       "ratingUpdated": "Rating updated",
@@ -3424,7 +3425,7 @@ const en = {
       "starLabel_other": "{n} stars",
       "submit": "Submit",
       "redeal": "Deal again",
-      "usedCount": "{n} used this round"
+      "usedCount": "{n} used this game"
     },
     "cheeseThief": {
       "pace": {

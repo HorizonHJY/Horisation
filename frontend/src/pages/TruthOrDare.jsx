@@ -5,12 +5,14 @@ import { api } from '../api'
 import HandLoader from '../components/HandLoader'
 import { useI18n } from '../i18n'
 import { translate } from '../i18n/dict.js'
+import { deal, markSeen, newGame, swapCard } from '../lib/todDeal'
 
 /* Truth or Dare — pick a level, get two face-down cards, flip left for a
    truth or right for a dare. A flip records the draw server-side; only a
    drawn prompt can be rated, and the first rating pays +2 XP (capped 5/day
    by xp_db). Prompt text comes from the server; every other string is a
-   games.truthOrDare.* key. Level and tag values are codes, not copy. */
+   games.truthOrDare.* key. What has already been used, and when a pile is
+   shuffled again, is decided in lib/todDeal.js. Level and tag values are codes, not copy. */
 
 const LEVELS = ['ice', 'normal', 'adult', 'random']
 
@@ -21,28 +23,22 @@ const LEVELS = ['ice', 'normal', 'adult', 'random']
 const TAG_CODES = ['plain', 'awkward', 'fun']
 const tagWire = (code) => translate('zh', `games.truthOrDare.tag.${code}`)
 
-function pickOne(pool, used, kind) {
-  const free = pool.filter(p => p.kind === kind && !used.has(p.id))
-  const list = free.length ? free : pool.filter(p => p.kind === kind)
-  if (!list.length) return null
-  return list[Math.floor(Math.random() * list.length)]
-}
-
 export default function TruthOrDare() {
   const { t } = useI18n()
   const [level, setLevel]       = useState(null)
   const [pool, setPool]         = useState([])
   const [myRatings, setMyRatings] = useState({})
   const [loading, setLoading]   = useState(false)
-  const [cards, setCards]       = useState({ truth: null, dare: null })
+  const [game, setGame]         = useState(newGame)
+  const [drawn, setDrawn]       = useState(0)
   const [flipped, setFlipped]   = useState({ truth: false, dare: false })
-  const [used, setUsed]         = useState(() => new Set())
   const [ratingFor, setRatingFor] = useState(null)
   const [stars, setStars]       = useState(0)
   const [tags, setTags]         = useState([])
   const [toast, setToast]       = useState(null)
   const [left, setLeft]         = useState(null)
   const tickRef = useRef(null)
+  const { cards } = game
 
   useEffect(() => () => clearInterval(tickRef.current), [])
   useEffect(() => {
@@ -51,13 +47,16 @@ export default function TruthOrDare() {
     return () => clearTimeout(id)
   }, [toast])
 
-  const deal = (src) => {
-    const u = new Set()
-    const truth = pickOne(src, u, 'truth'); if (truth) u.add(truth.id)
-    const d = pickOne(src, u, 'dare');  if (d) u.add(d.id)
-    setCards({ truth, dare: d })
+  // Put the next cards on the table, and say so when a pile was shuffled again.
+  const place = ({ game: next, reshuffled }) => {
+    setGame(next)
+    if (reshuffled.length === 2) setToast(t('games.truthOrDare.reshuffledBoth'))
+    else if (reshuffled.length) setToast(t('games.truthOrDare.reshuffled', { kind: t(`games.truthOrDare.${reshuffled[0]}`) }))
+  }
+
+  const dealFrom = (src) => {
+    place(deal(game, src))
     setFlipped({ truth: false, dare: false })
-    setUsed(u)
     setRatingFor(null); setStars(0); setTags([]); setLeft(null)
     clearInterval(tickRef.current)
   }
@@ -70,7 +69,7 @@ export default function TruthOrDare() {
     if (!d.ok) { setToast(d.error || t('games.truthOrDare.loadFailed')); return }
     setPool(d.prompts || [])
     setMyRatings(d.my_ratings || {})
-    deal(d.prompts || [])
+    dealFrom(d.prompts || [])
   }
 
   const startTimer = (prompt) => {
@@ -90,17 +89,16 @@ export default function TruthOrDare() {
     if (flipped[kind] || !cards[kind]) return
     const prompt = cards[kind]
     setFlipped(f => ({ ...f, [kind]: true }))
+    setGame(g => markSeen(g, prompt))
+    setDrawn(n => n + 1)
     if (kind === 'dare') startTimer(prompt)
     // Record the draw so this card may be rated.
     api.post('/api/tod/draw', { prompt_id: prompt.id })
   }
 
   const swap = (kind) => {
-    const next = pickOne(pool, used, kind)
-    if (!next) { setToast(t('games.truthOrDare.noneLeft')); return }
-    setCards(c => ({ ...c, [kind]: next }))
+    place(swapCard(game, pool, kind))
     setFlipped(f => ({ ...f, [kind]: false }))
-    setUsed(u => new Set([...u, next.id]))
     setRatingFor(null); setStars(0); setTags([])
     if (kind === 'dare') { setLeft(null); clearInterval(tickRef.current) }
   }
@@ -212,8 +210,8 @@ export default function TruthOrDare() {
       </div>
 
       <div className="tod-foot">
-        <button className="tod-reset" onClick={() => deal(pool)}>{t('games.truthOrDare.redeal')}</button>
-        <span className="tod-count">{t('games.truthOrDare.usedCount', { n: used.size })}</span>
+        <button className="tod-reset" onClick={() => dealFrom(pool)}>{t('games.truthOrDare.redeal')}</button>
+        <span className="tod-count">{t('games.truthOrDare.usedCount', { n: drawn })}</span>
       </div>
 
       {toast && <div className="tod-toast">{toast}</div>}
