@@ -12,14 +12,37 @@ errors, and actions follow the selected English/Chinese interface language.
 - Restaurants have cuisine subsections in the server enum's fixed order: Chinese,
   Japanese, Korean, Thai & Vietnamese, American, Mexican, Italian, Brunch & Café,
   Dessert & Drinks, Other. Empty cuisines are omitted and each visible heading counts its cards.
-- Within each subsection: `sort_order ASC, created_at DESC`.
-- Cards show a 16:9 cover (category icon fallback), title, subtitle, and price or difficulty.
+- Within each subsection: highest total first, unrated last, newer first on a tie. The
+  unrounded total is compared. The same rule is in `places_db.list_places` and
+  `lib/placeGroups.js`. There is no manual order.
+- Cards show a 16:9 cover (category icon fallback), title, total (stars and number),
+  subtitle, and the price per person or difficulty.
   A cover far from 16:9 (filling would hide more than a tenth: 4:3, square, portrait) is shown
   whole over a blurred copy of itself, on the card and in the detail hero (`FramedPhoto`);
   the price / difficulty badge stays on top. Covers uploaded before the crop dialog need no re-upload.
-- Detail: back link, cover, category/cuisine/price/difficulty/rating badges, title,
-  subtitle, address/distance/duration/external link, summary, and plain-text body with
-  preserved line breaks. External links use `noopener noreferrer`.
+- Detail: back link, cover, category/cuisine/price/difficulty badges, title, subtitle,
+  address/distance/duration, rating, top dishes, summary, and plain-text body with
+  preserved line breaks. The address opens a Google Maps search in a new window
+  (`lib/maps.js`, shared with the travel planner; no API key).
+
+## Rating
+
+- Restaurants have three parts, 0–5 in half stars, each optional: **price** (value for
+  money, not the price per person), **taste**, **portion**.
+- The total is the weighted mean: taste 50, price 25, portion 25. **To change the weights,
+  edit `RATING_WEIGHTS` in `places_db.py`**; nothing else. The API sends them as
+  `rating_weights` for the form's live preview (`lib/rating.js`).
+- Parts left empty drop out and the rest are re-weighted. 0 is a rating; empty is not.
+- The total cannot be typed. A restaurant with no parts falls back to the single `rating`
+  it had before 2026-12-25; the API ignores a new `rating` for restaurants.
+- Trails and guides keep the single `rating`.
+- Shown to one decimal, sorted unrounded.
+- `components/StarRating.jsx`: `StarRating` (read-only) and `StarInput` (a native range
+  input behind the stars: arrows, Home/End, Delete to empty; click or tap for halves; a
+  lone half star clicked again gives 0). Colours are the `--star-*` tokens in `index.css`.
+
+## Visibility
+
 - Unpublished entries are returned **only** to the `horizon` role. Readers get the
   same 404 for missing and unpublished ids; unpublished cards are marked for Horizon.
 
@@ -31,12 +54,14 @@ requires that exact role (an admin or a user named `horizon` is not sufficient).
 - The index header has one **+ Add place** entry. Its large modal starts closed.
 - The detail header has one **Edit** and one **Delete** entry. Deletion uses the
   shared confirmation dialog. No System Management entry.
-- Category determines optional fields: restaurants require cuisine and may have
-  price/rating; trails may have distance/duration/difficulty; guides have prose/link.
-- Title is required (80 chars); subtitle 80, summary/address 200, URL 500. Body is
-  plain text. Price is 1–4, rating 0–5 in 0.5 steps, distance/duration nonnegative
-  (duration is whole minutes); difficulty is `easy|moderate|hard` or null.
-- Sort order is a signed whole number (default 0); published defaults to 1.
+- The form has sections: basics, address and price, rating, top dishes, content, cover and
+  publishing. Trails show address, distance, duration, difficulty and one rating; guides
+  show one rating. Moving an entry out of restaurants clears its restaurant-only fields;
+  a single rating from before 2026-12-25 stays, as the entry's own rating.
+- Title is required (80 chars); subtitle 80, summary/address 200. Body is plain text.
+  Price per person is whole US dollars, 1–9999, optional. Up to three top dishes, 60 chars
+  each, empty ones dropped. Distance/duration nonnegative (duration is whole minutes);
+  difficulty is `easy|moderate|hard` or null. Published defaults to 1.
 - Exactly one optional JPG/PNG cover, at most 5 MiB. Upload/replace/remove lives
   inside the form. Picking a file opens the shared 16:9 crop dialog
   (`ImageCropModal`); the cropped JPEG is what gets uploaded, and the detail hero
@@ -54,8 +79,8 @@ image errors can include translation `params`.
 
 | Method | Path | Access | Response |
 | --- | --- | --- | --- |
-| GET | `/api/places` (also trailing slash) | login | `categories`, `cuisines`, `places` |
-| GET | `/api/places/categories` | login | `categories`, `cuisines` |
+| GET | `/api/places` (also trailing slash) | login | `categories`, `cuisines`, `rating_weights`, `places` |
+| GET | `/api/places/categories` | login | `categories`, `cuisines`, `rating_weights` |
 | GET | `/api/places/<id>` | login | `place` or 404 |
 | POST | `/api/places` (also trailing slash) | horizon | 201, `place` |
 | PUT | `/api/places/<id>` | horizon | `place` (partial update) |
@@ -65,19 +90,22 @@ image errors can include translation `params`.
 
 Managed ids, author, timestamps, and cover key/URL cannot be set in entry JSON.
 A category change must also supply a valid paired cuisine (`null` outside restaurants).
-URL is optional but, when supplied, must be an absolute HTTP(S) URL with a hostname;
-control/whitespace characters, backslashes and malformed ports are rejected.
+Each place carries `price_per_person`, `rating_value`, `rating_taste`, `rating_portion`,
+`top_dishes` (a list), `rating` and the computed, unrounded `score` (null when unrated).
+Restaurant-only fields on a trail or guide are `BAD_PLACE`. `link_url`, `price_level` and
+`sort_order` were retired on 2026-12-25: not returned, ignored if sent, old data kept.
 Validation runs on merged values for PUT, so partial updates cannot bypass it.
 
 Codes: `HORIZON_REQUIRED` (403), `PLACE_NOT_FOUND` (404), `BAD_CATEGORY`,
-`BAD_CUISINE`, `BAD_URL`, `BAD_PLACE`, `INVALID_JSON`, `IMAGE_REQUIRED`,
+`BAD_CUISINE`, `BAD_PLACE`, `INVALID_JSON`, `IMAGE_REQUIRED`,
 `IMAGE_TYPE`, `IMAGE_TOO_LARGE` (400), `COVER_UPLOAD_FAILED` (502).
 
 ## Storage and verification
 
 `Backend/Controller/places_db.py` owns the additive `places` table and
 `ix_places_category_sort(category, sort_order)` in the shared `market.db` engine.
-`init_places_db()` uses idempotent `create_all`; there is no migration of existing tables.
+`init_places_db()` runs `create_all`, then `_migrate_columns()` adds the 2026-12-25 columns to an
+older table. It only adds, takes the write lock first, and is safe to re-run.
 R2 covers use the `places/` prefix. See [data storage](data_storage.md#table-places).
 
 ```sh
@@ -92,8 +120,8 @@ CHROME_PATH='<full Chromium executable>' PLAYWRIGHT_MODULE='<installed Playwrigh
 
 The UI check mocks API data and covers 390/1440 × en/zh × horizon/member ×
 light/dark: index grouping, counts, role controls, modal closed by default,
-create/edit/confirm-delete, category switching, invalid/failed cover, addressable
-detail, unpublished/missing 404, empty state, external links, no overflow,
+create/edit/confirm-delete, star input by pointer and keyboard, live total, category switching, invalid/failed cover, addressable
+detail, unpublished/missing 404, empty state, map link, no overflow,
 nonempty roots, zero JavaScript page/console errors, and text contrast ≥4.5:1.
 Expected mocked 404/502 network-resource errors are excluded, not JS errors.
 
@@ -102,9 +130,4 @@ subtitles. Since 2026-12-24 the desktop list uses the content area like Market
 (the page shell gives the full content width; the shared column token
 `--card-list-col` in `index.css` is also used by Groups): 320px minimum columns, **four columns at 1440px, five at 1920px**, a lone
 card stays one column wide. The detail page keeps its 880px reading width.
-Screenshots and report: `Doc/fix-shots/20261219-places/`.
-
-**Release boundary:** local implementation on `feat/places`, base `1c5b984`.
-No `release.json` bump, push, merge or deployment. Database-reviewer and independent
-Fable review are parent-owned gates before consolidation. This document does not
-claim an external review verdict or production verification.
+First-release report: `Doc/fix-shots/20261219-places/`; 2026-12-25: `Doc/fix-shots/20261225-places-upgrade/verification.md` (screenshots in the PR).

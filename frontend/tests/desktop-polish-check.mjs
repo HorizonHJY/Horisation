@@ -23,8 +23,8 @@ const cover = (w, h, fill) => 'data:image/svg+xml,' + encodeURIComponent(
 const place = (id, category, extra = {}) => ({
   id, category, cuisine: category === 'restaurant' ? 'chinese' : null, title: `Forest Park place ${id}`,
   subtitle: 'St. Louis · A short English line about it', summary: 'Summary.', body: 'Body', cover_url: null,
-  link_url: null, address: '1 Main Street', price_level: 2, rating: 4.5, distance_km: null, duration_min: null,
-  difficulty: null, sort_order: 0, published: 1, created_at: '2026-12-10T12:00:00Z', ...extra,
+  address: '1 Main Street', price_per_person: 25, rating: 4.5, score: 4.5, top_dishes: [], distance_km: null, duration_min: null,
+  difficulty: null, published: 1, created_at: '2026-12-10T12:00:00Z', ...extra,
 })
 const PLACES = [
   ...Array.from({ length: 7 }, (_, n) => place(`c${n}`, 'restaurant', n === 1 ? { cover_url: cover(1600, 900, '#c9dccc') } : n === 2 ? { cover_url: cover(900, 1200, '#e7d3c0') } : {})),

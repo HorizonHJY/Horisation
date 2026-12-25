@@ -62,8 +62,8 @@ async function seed(context) {
   await context.route('**/api/groups/lobby*', json({ ok: true, groups, categories: [] }))
   const places = N.slice(0, 8).map(i => ({
     id: `p${i}`, title: ['Soup dumpling house', 'Forest Park loop', 'Night market', 'Tea room'][i % 4], subtitle: 'Worth the drive', category: 'restaurant', cuisine: 'chinese',
-    price_level: 2, published: true, cover_url: cover(20 + i * 25), sort_order: i, created_at: '2026-12-01T00:00:00', summary: '', body: '', address: '',
-    link_url: '', rating: null, difficulty: null, distance_km: null, duration_min: null,
+    price_per_person: 25, score: null, top_dishes: [], published: true, cover_url: cover(20 + i * 25), created_at: '2026-12-01T00:00:00', summary: '', body: '', address: '',
+    rating: null, difficulty: null, distance_km: null, duration_min: null,
   }))
   await context.route('**/api/places', json({ ok: true, categories: [{ slug: 'restaurant' }], cuisines: [{ slug: 'chinese' }], places }))
 }
