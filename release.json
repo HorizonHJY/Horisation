@@ -1,8 +1,8 @@
 {
-  "version": "1.0.83",
-  "display": "1.0.83",
-  "git_sha": "c6465da",
-  "released_at": "2026-12-25T00:31:32Z",
-  "summary_zh": "手机上进入集市、留言板、塔罗等页面时，底部多了一条玻璃质感的切换条，点一下就能在同组的三个主要功能之间切换；菜单里原来的「社区」拆成了「交易」和「社交」两组。",
-  "summary_en": "On a phone, pages such as Market, Message Board and Tarot now have a glass bar at the bottom that switches between the three main pages of the same group in one tap. The former \"Community\" menu group is now two groups, \"Trade\" and \"Social\"."
+  "version": "1.0.85",
+  "display": "1.0.85",
+  "git_sha": "1b9f317",
+  "released_at": "2026-12-25T07:09:56Z",
+  "summary_zh": "线上五子棋重做：双方准备后开局，先选位置再确认落子，可以悔棋、认输、观战，掉线 2 分钟内能回到对局。",
+  "summary_en": "Online Gomoku is rebuilt: both players get ready, pick a point then confirm, with undo, resign, spectators, and two minutes to return after a dropped connection."
 }

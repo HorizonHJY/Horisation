@@ -16,7 +16,7 @@ test('Community is split into Trade and Social; the other groups are untouched',
   assert.deepEqual(section('trade').items.map(i => i.to), ['/market', '/tasks', '/sublets', '/fx'])
   assert.deepEqual(section('social').items.map(i => i.to), ['/friends', '/groups', '/feedback', '/places'])
   assert.deepEqual(section('fun').items.map(i => i.to), ['/tarot', '/bazi', '/mbti', '/pet', '/farm'])
-  assert.deepEqual(section('game').items.map(i => i.to), ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover'])
+  assert.deepEqual(section('game').items.map(i => i.to), ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief'])
   assert.deepEqual(section('toolkit').items.map(i => i.to), ['/hormemo', '/travel', '/bill-split'])
 })
 
