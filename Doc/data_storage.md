@@ -311,14 +311,29 @@ Completing a repeating memo (`POST /api/memos/<id>/complete`) marks the row comp
 |--------|------|-------|
 | id | TEXT (UUID) | PK |
 | name | TEXT | Room display name |
-| host | TEXT | Player 1 username (black stones) |
-| player2 | TEXT | Player 2 username (white stones), nullable |
+| host | TEXT | First seat. The creator, or whoever stayed after the host left. Not tied to a colour |
+| player2 | TEXT | Second seat, nullable |
 | status | TEXT | waiting / playing / finished |
 | board | TEXT | JSON array of 225 cells (15×15) |
 | current_turn | TEXT | Username whose turn it is |
 | winner | TEXT | Username of winner, nullable |
 | win_cells | TEXT | JSON array of winning cell indices |
+| state | TEXT | JSON, the source of truth for the game: colours, ready, away, moves with thinking time, undo, pending leave, result (`new_state()` in `Backend/Service/gomoku.py`). `board`, `current_turn`, `winner`, `win_cells` are readable copies |
+| rev | INTEGER | +1 on every write; clients drop older packets |
 | created_at | DATETIME | UTC |
+
+`state` and `rev` were added 2026-12-24 by `gomoku_db.init_gomoku_db()`, which can be run again safely. Rooms from before have an empty `state`, load as a waiting room and expire. No game history is kept: a new game overwrites the last one, and an empty room is deleted.
+
+### Table: `game_presence` (who has a gomoku room open)
+
+| Column | Type | Notes |
+|--------|------|-------|
+| sid | TEXT | PK, the Socket.IO session id |
+| room_id | TEXT | Indexed |
+| username | TEXT | Player or watcher |
+| seen_at | BIGINT | Epoch ms. Renewed by the process that owns the socket; a row older than 45 s is dead |
+
+A lease, not a log: rows go away on disconnect, or by themselves after a crash. See `Doc/gomoku.md`.
 
 ---
 

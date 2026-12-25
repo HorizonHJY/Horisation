@@ -1,261 +1,256 @@
 """
 game_controller.py
-Online Gomoku — room management + real-time moves via Socket.IO.
+Online Gomoku over Socket.IO. Thin on purpose: who is asking, which rule to
+run, who to tell. Rules: Backend/Service/gomoku.py. Storage, presence and
+deadlines: gomoku_db.py.
+
+Every event answers its sender through the Socket.IO ack, `{ok: true, ...}` or
+`{ok: false, code}`; the client translates the code. Everyone in a room then
+gets the same `game_state`.
 
 Auth strategy: the app's single 'connect' handler (friends_socket) records the
 user in socketio_instance's shared registry; this module reads it by sid,
-because the flask session is unreliable in an eventlet socket context.
+because the flask session is unreliable in an eventlet socket context. The
+matching disconnect arrives through socketio_instance.on_disconnect.
 """
 
-from flask import Blueprint, request
-from flask_socketio import emit, join_room, leave_room
+from functools import wraps
+import logging
 
-from Backend.Controller.socketio_instance import socketio, user_for_sid
-from Backend.Controller.market_db import (
-    get_game_rooms, get_game_room, create_game_room, update_game_room, delete_game_room,
-)
-from Backend.Controller.user_manager import user_manager
+from flask import Blueprint, request
+from flask_socketio import join_room, leave_room
+
+from Backend.Controller import gomoku_db as db
+from Backend.Controller.socketio_instance import on_disconnect, socketio, user_for_sid
+from Backend.Service import gomoku
 
 game_bp = Blueprint('game', __name__, url_prefix='/api/game')
+log = logging.getLogger('archbay.gomoku')
 
-SIZE = 15
+LOBBY = 'lobby'
+SWEEP_SECONDS = 1
+RENEW_SECONDS = 15
 
-
-# ── Auth ──────────────────────────────────────────────────────────────────────
-# There is exactly one 'connect' handler for the whole app, in friends_socket;
-# it fills the shared registry this reads. This module used to declare its own
-# 'connect', which python-socketio silently replaced with the later one, so the
-# cache behind _get_user() was never written and every game event ran without a
-# user.
-
-def _get_user():
-    return user_for_sid(request.sid)
+# Sockets of this process that have a room open, sid -> (room id, username);
+# their leases are renewed here.
+_open_sids: dict = {}
 
 
-# ── Enrich room dict with display names + avatars ─────────────────────────────
-
-def _enrich(room: dict) -> dict:
-    if not room:
-        return room
-    users = user_manager._load_users()
-
-    def info(username):
-        if not username:
-            return None, None
-        for u in users.values():
-            if u.get('username') == username:
-                return u.get('display_name', username), u.get('avatar_url')
-        return username, None
-
-    room['host_display'],    room['host_avatar']    = info(room['host'])
-    room['player2_display'], room['player2_avatar'] = info(room['player2'])
-    return room
-
-
-# ── Win detection ─────────────────────────────────────────────────────────────
-
-def _check_win(board, index, color):
-    row, col = divmod(index, SIZE)
-    for dr, dc in [(1, 0), (0, 1), (1, 1), (1, -1)]:
-        count = 1
-        for s in [1, -1]:
-            r, c = row + dr * s, col + dc * s
-            while 0 <= r < SIZE and 0 <= c < SIZE and board[r * SIZE + c] == color:
-                count += 1
-                r += dr * s
-                c += dc * s
-        if count >= 5:
-            return True
-    return False
-
-
-def _win_cells(board, index, color):
-    row, col = divmod(index, SIZE)
-    for dr, dc in [(1, 0), (0, 1), (1, 1), (1, -1)]:
-        cells = [index]
-        for s in [1, -1]:
-            r, c = row + dr * s, col + dc * s
-            while 0 <= r < SIZE and 0 <= c < SIZE and board[r * SIZE + c] == color:
-                cells.append(r * SIZE + c)
-                r += dr * s
-                c += dc * s
-        if len(cells) >= 5:
-            return cells
-    return []
-
-
-# ── Broadcast helpers ─────────────────────────────────────────────────────────
+# ── Telling people ────────────────────────────────────────────────────────────
 
 def _broadcast_rooms():
-    room_list = [_enrich(r) for r in get_game_rooms()]
-    socketio.emit('rooms_updated', {'rooms': room_list}, room='lobby')
+    socketio.emit('rooms_updated', {'rooms': [db.summary(r) for r in db.list_rooms()]}, room=LOBBY)
 
 
-def _broadcast_state(room_id):
-    room_data = _enrich(get_game_room(room_id))
-    socketio.emit('game_state', room_data, room=f'game_{room_id}')
+def _broadcast_state(room_id, to=None):
+    room = db.get_room(room_id)
+    to = to or f'game_{room_id}'
+    if room:
+        socketio.emit('game_state', db.public(room), room=to)
+    else:
+        socketio.emit('game_gone', {'room_id': room_id}, room=to)
 
 
-# ── Socket.IO events ──────────────────────────────────────────────────────────
-
-@socketio.on('game_join_lobby')
-def on_join_lobby():
-    user = _get_user()
-    if not user:
-        return
-    join_room('lobby')
-    emit('rooms_updated', {'rooms': [_enrich(r) for r in get_game_rooms()]})
+def _broadcast(*room_ids):
+    for room_id in dict.fromkeys(r for r in room_ids if r):
+        _broadcast_state(room_id)
+    _broadcast_rooms()
 
 
-@socketio.on('game_leave_lobby')
-def on_leave_lobby():
-    leave_room('lobby')
+def _show_real_state(room_id, everyone):
+    """After a failed event: the sender's picture was probably out of date.
+    Everyone needs the new one if a passed deadline was applied on the way."""
+    try:
+        if everyone:
+            _broadcast(room_id)
+        elif room_id:
+            _broadcast_state(room_id, to=request.sid)
+    except Exception:
+        log.exception('gomoku state push failed')
 
 
-@socketio.on('game_create')
-def on_create(data):
-    user = _get_user()
-    if not user:
-        emit('game_error', {'message': 'Not authenticated — please refresh the page.'})
-        return
+# ── Handler shell ─────────────────────────────────────────────────────────────
 
-    username = user['username']
+def _event(name):
+    """Register a handler `fn(username, data)` that may raise GomokuError."""
+    def wrap(fn):
+        @socketio.on(name)
+        @wraps(fn)
+        def handler(data=None):
+            user = user_for_sid(request.sid)
+            if not user:
+                return {'ok': False, 'code': 'INVALID_SESSION'}
+            data = data if isinstance(data, dict) else {}
+            if not isinstance(data.get('room_id'), (str, type(None))):
+                return {'ok': False, 'code': 'GOMOKU_ROOM_GONE'}
+            try:
+                return {'ok': True, **(fn(user['username'], data) or {})}
+            except Exception as exc:
+                refused = isinstance(exc, gomoku.GomokuError)
+                if not refused:   # a busy database, say
+                    log.exception('gomoku event %s failed', name)
+                _show_real_state(data.get('room_id'), everyone=getattr(exc, 'settled', False))
+                # Always an answer: without one the page would wait.
+                return {'ok': False, 'code': exc.code if refused else 'GENERIC'}
+        return handler
+    return wrap
 
-    # One room per person — re-enter if already hosting
-    for r in get_game_rooms():
-        if r['host'] == username:
-            join_room(f'game_{r["id"]}')
-            emit('game_state', _enrich(r))
-            return
 
-    name = (data.get('name') or f"{user['display_name']}'s Game")[:50]
-    room_id = create_game_room(name, username)
+def _room_action(name, rule, *fields, timed=False):
+    """An event that is exactly one rule on one room."""
+    @_event(name)
+    def handler(username, data):
+        db.apply(data.get('room_id'), rule, username, *(data.get(f) for f in fields), timed=timed)
+        _broadcast(data['room_id'])
+    return handler
+
+
+# ── Lobby ─────────────────────────────────────────────────────────────────────
+
+@_event('game_join_lobby')
+def on_join_lobby(username, data):
+    join_room(LOBBY)
+    return {'rooms': [db.summary(r) for r in db.list_rooms()]}
+
+
+@_event('game_leave_lobby')
+def on_leave_lobby(username, data):
+    leave_room(LOBBY)
+
+
+def _open(room_id, username):
+    """Show the room on this socket. A seated player counts as present."""
+    before = db.enter(request.sid, room_id, username)
+    _open_sids[request.sid] = (room_id, username)
+    if before:
+        leave_room(f'game_{before}')
     join_room(f'game_{room_id}')
-    emit('game_state', _enrich(get_game_room(room_id)))
-    _broadcast_rooms()
+    return before
 
 
-@socketio.on('game_join')
-def on_join(data):
-    user = _get_user()
-    if not user:
-        emit('game_error', {'message': 'Not authenticated — please refresh the page.'})
-        return
+@_event('game_create')
+def on_create(username, data):
+    name = data.get('name')
+    name = name.strip() if isinstance(name, str) else ''
+    room_id, left = db.create_room(name, username)
+    before = _open(room_id, username)
+    _broadcast(room_id, before, *left)
+    return {'room_id': room_id}
+
+
+@_event('game_sit')
+def on_sit(username, data):
     room_id = data.get('room_id')
-    role    = data.get('role', 'spectator')
-    room    = get_game_room(room_id)
-    if not room:
-        emit('game_error', {'message': 'Room not found'})
-        return
-
-    username = user['username']
-
-    if role == 'player':
-        if room['player2'] is not None:
-            emit('game_error', {'message': 'Room is full'})
-            return
-        if room['host'] == username:
-            # Host re-entering their own room
-            join_room(f'game_{room_id}')
-            emit('game_state', _enrich(get_game_room(room_id)))
-            return
-        update_game_room(room_id, player2=username, status='playing',
-                         current_turn=room['host'], board=[None] * 225, win_cells=[])
-        join_room(f'game_{room_id}')
-        _broadcast_state(room_id)
-        _broadcast_rooms()
-    else:
-        join_room(f'game_{room_id}')
-        emit('game_state', _enrich(get_game_room(room_id)))
+    left = db.sit(room_id, username)
+    before = _open(room_id, username)
+    _broadcast(room_id, before, *left)
+    return {'room_id': room_id}
 
 
-@socketio.on('game_move')
-def on_move(data):
-    user = _get_user()
-    if not user:
-        return
+@_event('game_open')
+def on_open(username, data):
+    """Watch a room, or come back to your own seat in it."""
     room_id = data.get('room_id')
-    index   = data.get('index')
-    if index is None or not (0 <= index < SIZE * SIZE):
-        return
-
-    room = get_game_room(room_id)
-    if not room or room['status'] != 'playing':
-        return
-
-    username = user['username']
-    if room['current_turn'] != username:
-        emit('game_error', {'message': "Not your turn"})
-        return
-
-    board = room['board']
-    if board[index] is not None:
-        emit('game_error', {'message': 'Cell already occupied'})
-        return
-
-    color        = 'black' if username == room['host'] else 'white'
-    board[index] = color
-
-    if _check_win(board, index, color):
-        cells = _win_cells(board, index, color)
-        update_game_room(room_id, board=board, status='finished',
-                         winner=username, win_cells=cells)
-    else:
-        next_turn = room['player2'] if username == room['host'] else room['host']
-        update_game_room(room_id, board=board, current_turn=next_turn)
-
-    _broadcast_state(room_id)
+    before = _open(room_id, username)
+    _broadcast(room_id, before)
+    return {'room': db.public(db.get_room(room_id))}
 
 
-@socketio.on('game_kick')
-def on_kick(data):
-    user = _get_user()
-    if not user:
-        return
+@_event('game_close')
+def on_close(username, data):
+    """The page no longer shows a room. For a player this is a drop, not a loss."""
+    _gone(request.sid)
+
+
+# ── In a room ─────────────────────────────────────────────────────────────────
+
+@_event('game_ready')
+def on_ready(username, data):
+    db.apply(data.get('room_id'), gomoku.set_ready, username, data.get('ready') is not False, timed=True)
+    _broadcast(data['room_id'])
+
+
+@_event('game_move')
+def on_move(username, data):
+    db.apply(data.get('room_id'), gomoku.move, username, data.get('index'), data.get('move_no'), timed=True)
+    _broadcast(data['room_id'])
+
+
+@_event('game_undo_answer')
+def on_undo_answer(username, data):
+    db.apply(data.get('room_id'), gomoku.answer_undo, username, data.get('accept') is True, timed=True)
+    _broadcast(data['room_id'])
+
+
+@_event('game_leave')
+def on_leave(username, data):
+    """Outside a game the seat empties now; in one, a three-second countdown runs.
+    `countdown` says which: the game may have started as Leave was pressed."""
     room_id = data.get('room_id')
-    room    = get_game_room(room_id)
-    if not room or room['host'] != user['username']:
+    room = db.apply(room_id, gomoku.leave, username, timed=True)
+    _broadcast(room_id)
+    if room and room['leave']:
+        socketio.start_background_task(_finish_leave, room_id)
+    return {'countdown': bool(room and room['leave'])}
+
+
+def _finish_leave(room_id):
+    socketio.sleep(gomoku.LEAVE_MS / 1000 + 0.02)
+    if db.settle_room(room_id):
+        _broadcast(room_id)
+
+
+_room_action('game_undo_ask', gomoku.ask_undo)
+_room_action('game_resign', gomoku.resign, timed=True)
+_room_action('game_leave_cancel', gomoku.cancel_leave)
+_room_action('game_kick', gomoku.kick)
+
+
+# ── Dropped connections and deadlines ─────────────────────────────────────────
+
+def _gone(sid):
+    _open_sids.pop(sid, None)
+    room_id = db.detach(sid)
+    if room_id:
+        leave_room(f'game_{room_id}', sid=sid)
+        _broadcast(room_id)
+
+
+@on_disconnect
+def _on_socket_gone(sid):
+    if sid in _open_sids:
+        _gone(sid)
+
+
+def _run_once(renew=False):
+    if renew:
+        held = dict(_open_sids)
+        db.renew(held)
+        for sid in held.keys() - _open_sids.keys():   # closed while we wrote
+            db.detach(sid)
+    changed = db.sweep()
+    if changed:
+        _broadcast(*changed)
+
+
+_started = False
+
+
+def start_gomoku_worker():
+    """Start once per process, after Socket.IO initialization."""
+    global _started
+    if _started:
         return
-    update_game_room(room_id, player2=None, status='waiting',
-                     current_turn=None, board=[None] * 225, win_cells=[])
-    _broadcast_state(room_id)
-    _broadcast_rooms()
+    _started = True
 
+    def _loop():
+        rounds = 0
+        while True:
+            try:
+                _run_once(renew=rounds % (RENEW_SECONDS // SWEEP_SECONDS) == 0)
+            except Exception as exc:
+                log.warning('gomoku worker error: %s', exc)
+            rounds += 1
+            socketio.sleep(SWEEP_SECONDS)
 
-@socketio.on('game_rematch')
-def on_rematch(data):
-    user = _get_user()
-    if not user:
-        return
-    room_id = data.get('room_id')
-    room    = get_game_room(room_id)
-    if not room or room['host'] != user['username'] or room['status'] != 'finished':
-        return
-    update_game_room(room_id, board=[None] * 225, status='playing',
-                     current_turn=room['host'], winner=None, win_cells=[])
-    _broadcast_state(room_id)
-
-
-@socketio.on('game_leave')
-def on_leave(data):
-    user = _get_user()
-    if not user:
-        return
-    room_id  = data.get('room_id')
-    room     = get_game_room(room_id)
-    username = user['username']
-
-    leave_room(f'game_{room_id}')
-
-    if not room:
-        return
-
-    if username == room['host']:
-        delete_game_room(room_id)
-        socketio.emit('game_dissolved', {}, room=f'game_{room_id}')
-        _broadcast_rooms()
-    elif username == room['player2']:
-        update_game_room(room_id, player2=None, status='waiting',
-                         current_turn=None, board=[None] * 225, win_cells=[])
-        _broadcast_state(room_id)
-        _broadcast_rooms()
+    socketio.start_background_task(_loop)
