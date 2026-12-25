@@ -182,7 +182,7 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | POST | `/api/farm/harvest` | `{slot}` → updated Me + `gained,crop,farm_xp_awarded,xp_delta` |
 | POST | `/api/farm/harvest_all` | No body → updated Me + `harvested:[{slot,crop,gained}],skipped:[{slot,code}],gained,farm_xp_awarded,xp_delta`; 400 `NOTHING_RIPE`, 409 `WAREHOUSE_FULL` when no plot fits |
 | POST | `/api/farm/steal` | `{owner,slot}` → `gained:1,crop,yield_left_hidden:true,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; never the owner's yield |
-| POST | `/api/farm/steal_all` | `{owner}` → `stolen:[{slot,crop,gained:1}],skipped:[{slot,code}],gained,yield_left_hidden:true,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; nothing taken: 429 `DAILY_LIMIT`, 409 `WAREHOUSE_FULL` or 400 `NOTHING_TO_STEAL` |
+| POST | `/api/farm/steal_all` | `{owner}` → `stolen:[{slot,crop,gained:1}],skipped:[{slot,code}],gained,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; nothing taken: 429 `DAILY_LIMIT`, 409 `WAREHOUSE_FULL` or 400 `NOTHING_TO_STEAL` |
 | POST | `/api/farm/use_item` | `{item_type:'fertilizer',slot}` → updated Me + `new_ready_at` |
 | POST | `/api/farm/uproot` | `{slot,crop_seq}` → updated Me + `uprooted:{slot,crop}`; growing crops only, nothing refunded |
 | GET | `/api/farm/friends` | `friends:[{username,display_name,avatar_url,has_ripe,ripe_count}]`, ripe first; no blocked pairs |
@@ -585,10 +585,12 @@ My Farm (`visitor` prop); the text cards (`PlotCard`) are archived.
   plot menu. It never shows a yield: the payload has none and `plotDetails(…, visitor)`
   would not read it.
 - One button, `StealAll` in `HarvestAll.jsx` (it shares `BatchBar` with `HarvestAll`). It
-  always stays; when nothing can be taken it is disabled and the bar says why (nothing
-  to take, day's limit, full warehouse).
+  always stays; when nothing can be taken it is disabled and the line under the farm's
+  name, beside today's count, says why (nothing to take, day's limit, full warehouse).
 - Below 1024px the button is sticky, 82px above the bottom on a phone so the glass dock
-  never covers it. Its answer appears above it, so it does not move under the thumb.
+  never covers it. Only the button floats: its answer is in the flow below it and scrolls
+  itself clear of the dock, so nothing else covers the land. On a desktop the button keeps
+  the middle of the bar and the answer takes the right.
 - Tree pits stand where the visitor's own do (`me.tree_pits`); a pit the friend has not
   opened, and wild ground, are pictures without a button.
 

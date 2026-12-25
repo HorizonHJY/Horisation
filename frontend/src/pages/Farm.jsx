@@ -253,6 +253,7 @@ export default function Farm() {
   }, [tab, shopFocus, data.shop])
   const skipTutorial = () => { saveTutorial('skipped'); setTutorial('skipped') }
   const nextTutorial = () => {
+    setBatch(null)
     if (step === 'sell') setTab('warehouse')
     else { setTab('my'); if (step === 'plant') setMenuSlot(tutorialPlot?.slot ?? 0) }
   }
@@ -297,7 +298,7 @@ export default function Farm() {
       {tab === 'log' && (data.log ? <FarmLog events={data.log.events || []} now={now} /> : unavailable('log'))}
       {tab === 'friends' && (visiting ? data.visitor ? <FriendFarm key={visiting} farm={data.visitor} me={me} busy={busy} now={now} result={batch} onBack={back} onStealAll={() => act('steal_all', { owner: visiting })} onSell={goWarehouse} /> : <><button disabled={busy} onClick={back}>{t('farm.backFriends')}</button>{unavailable('visitor')}</> : data.friends ? <FriendFarmList friends={data.friends.friends || []} busy={busy} onVisit={visit} /> : unavailable('friends'))}
     </div>}
-    {menuPlot && data.shop && <PlotMenu plot={menuPlot} me={me} crops={crops} now={now} busy={busy} error={menuError} lastCrop={lastCrops[menuSlot]} notice={effect && effect.slot === menuSlot && !effect.visitor ? effect.text : null}
+    {menuPlot && data.shop && <PlotMenu plot={menuPlot} me={me} crops={crops} now={now} busy={busy} error={menuError} lastCrop={lastCrops[menuSlot]} notice={effect && effect.slot === menuSlot ? effect.text : null}
       guide={step === 'plant' ? 'plant' : step === 'harvest' && tutorialPlot?.slot === menuSlot ? 'harvest' : null}
       onPlant={crop => act('plant', { slot: menuSlot, crop })} onHarvest={() => act('harvest', { slot: menuSlot })}
       onUproot={crop_seq => act('uproot', { slot: menuSlot, crop_seq })} onFertilize={() => act('use_item', { item_type: 'fertilizer', slot: menuSlot })}

@@ -25,21 +25,31 @@
 }
 
 /* ── A friend's farm: the owner's land, scene and bar. Only a tap differs: it opens the bubble. ── */
-.farm-visit-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
-.farm-ui .farm-visit-head h2 { flex: 1 1 0; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.farm-ui .farm-visit-head button { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.farm-visit-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.farm-visit-head > div { flex: 1; min-width: 0; }
+.farm-ui .farm-visit-head h2 { display: -webkit-box; margin: 0; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.farm-ui .farm-visit-head p { margin: 0; }
+.farm-ui .farm-visit-head button { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 44px; }
 .farm-land--peek .farm-ring { opacity: 1; }
 .farm-land.farm-land--peek .farm-plot-tip { display: grid; }
-/* On a small screen the button can start below the fold or under the phone's bottom dock (GlassDock,
-   64px + 8px), so it stays in view, with its answer on top: it does not move under the thumb. */
-@media (max-width: 1023px) {
-  .farm-bar--visit { display: contents; }
-  .farm-bar--visit .farm-harvest-all { position: sticky; z-index: 2; bottom: 16px; pointer-events: none; }
-  .farm-bar--visit .farm-harvest-all > * { pointer-events: auto; }
-  .farm-bar--visit .farm-harvest-all > div { order: -1; margin-top: 2px; }
-  .farm-bar--visit .farm-harvest-all > button { margin-top: 0; }
+/* Desktop: the button keeps the middle and its answer takes the right, so neither moves the other. */
+@media (min-width: 1024px) {
+  .farm-bar--visit .farm-harvest-all { display: contents; }
+  .farm-bar--visit .farm-harvest-all > button { grid-column: 2; }
+  .farm-bar--visit .farm-harvest-all > div { grid-column: 3; justify-self: start; }
 }
-@media (max-width: 767px) { .farm-bar--visit .farm-harvest-all { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); } }
+/* On a small screen the button can start below the fold or under the phone's bottom dock (GlassDock,
+   64px + 8px), so it alone stays in view. Its answer is in the flow below: nothing else covers the land. */
+@media (max-width: 1023px) {
+  .farm-bar--visit, .farm-bar--visit .farm-harvest-all { display: contents; }
+  .farm-bar--visit .farm-harvest-all > button { position: sticky; z-index: 2; bottom: 16px; display: flex; margin: 12px auto 0; }
+  .farm-bar--visit .farm-harvest-all > div { width: fit-content; margin: 10px auto 0; }
+}
+@media (max-width: 767px) {
+  .farm-bar--visit .farm-harvest-all > button { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
+  /* Clears the dock, plus the second line the note may gain once the farm is read again. */
+  .farm-bar--visit [role="status"] { scroll-margin-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
+}
 
 /* ── Shop ── */
 .farm-shop > .farm-shop-status { justify-content: space-between; margin-bottom: 24px; }

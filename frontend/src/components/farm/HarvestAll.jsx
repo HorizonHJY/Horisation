@@ -6,8 +6,8 @@ import './FarmPlay.css'
 
 // One tap for the whole field, in a bar under it: it neither pushes the field
 // down nor covers a plot. The answer replaces a toast here. `label` is null when
-// there is no button to show; `idle` says why a button that stays cannot be used.
-function BatchBar({ name, label, disabled = false, idle, busy, result, lines, full, onRun, onSell }) {
+// there is no button to show; `note` is the id of the text that says why it is disabled.
+function BatchBar({ name, label, disabled = false, note, busy, result, lines, full, onRun, onSell }) {
   const { t } = useI18n()
   const button = useRef(null), status = useRef(null), pressed = useRef(false)
   // The button goes inert during the request and may be gone, or stay inert, after it.
@@ -23,13 +23,12 @@ function BatchBar({ name, label, disabled = false, idle, busy, result, lines, fu
   // On a short screen the bar can end below the fold.
   useLayoutEffect(() => { if (result) status.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' }) }, [result])
 
-  const shown = lines.length ? lines : idle ? [idle] : []
   return <div className="farm-harvest-all">
-    {label && <button type="button" ref={button} className="farm-sell-all" {...{ [`data-${name}`]: '' }} disabled={busy || disabled} onClick={() => { pressed.current = true; onRun() }}>
+    {label && <button type="button" ref={button} className="farm-sell-all" {...{ [`data-${name}`]: '' }} disabled={busy || disabled} aria-describedby={note} onClick={() => { pressed.current = true; onRun() }}>
       <Hand size={20} aria-hidden="true" />{label}
     </button>}
-    <div className={shown.length ? 'farm-harvest-all-result' : undefined}>
-      <div role="status" aria-live="polite" ref={status} tabIndex={-1}>{shown.map(line => <p key={line}>{line}</p>)}</div>
+    <div className={lines.length ? 'farm-harvest-all-result' : undefined}>
+      <div role="status" aria-live="polite" ref={status} tabIndex={-1}>{lines.map(line => <p key={line}>{line}</p>)}</div>
       {full && <button type="button" disabled={busy} onClick={onSell}>{t('farm.menu.goSell')}</button>}
     </div>
   </div>
@@ -56,22 +55,23 @@ export default function HarvestAll({ count, busy, result, free, onHarvest, onSel
   return <BatchBar name="harvest-all" label={count > 0 ? t('farm.harvestAll.button', { n: count }) : null} busy={busy} result={result} lines={lines} full={full} onRun={onHarvest} onSell={onSell} />
 }
 
-// Everything that can be taken from a friend's farm. The button always stays; when
-// it cannot be used the bar says why. A refusal is only reported when it is about
+// Why nothing can be taken from a friend's farm now; null when something can.
+export const stealBlock = (thief, ready) => ready ? null : thief.steals_today >= thief.steal_cap ? 'DAILY_LIMIT' : thief.warehouse_count >= thief.warehouse_cap ? 'WAREHOUSE_FULL' : 'NOTHING_TO_STEAL'
+
+// Everything that can be taken from a friend's farm. The button always stays; the
+// line under the farm's name (`note`) says why it cannot be used. A refusal is only reported when it is about
 // the thief (day's limit, full warehouse): the rest was never on offer.
 const LIMITS = ['DAILY_LIMIT', 'WAREHOUSE_FULL']
-export function StealAll({ ready, thief, busy, result, onSteal, onSell }) {
+export function StealAll({ ready, cap, note, busy, result, onSteal, onSell }) {
   const { t } = useI18n()
-  const say = code => t(`errors.${code}`, { cap: thief.steal_cap })
-  const blocked = thief.steals_today >= thief.steal_cap ? 'DAILY_LIMIT' : thief.warehouse_count >= thief.warehouse_cap ? 'WAREHOUSE_FULL' : null
   const lines = []
-  let stopped = result ? result.code : blocked
+  let stopped = result?.code
   if (result?.ok) {
     const { crops, skipped } = harvestSummary({ harvested: result.stolen, skipped: result.skipped })
     lines.push(t('farm.stealAll.done', { n: result.gained, crops: cropList(crops, t) }) + xpNote(result, t))
     stopped = skipped.find(row => LIMITS.includes(row.code))?.code
-    if (stopped) lines.push(say(stopped))
+    if (stopped) lines.push(t(`errors.${stopped}`, { cap }))
   } else if (result) lines.push(errText(result, t))
-  return <BatchBar name="steal-all" label={t('farm.stealAll.button')} disabled={!ready} idle={ready ? null : say(blocked || 'NOTHING_TO_STEAL')} busy={busy} result={result} lines={lines}
+  return <BatchBar name="steal-all" label={t('farm.stealAll.button')} disabled={!ready} note={note} busy={busy} result={result} lines={lines}
     full={stopped === 'WAREHOUSE_FULL'} onRun={onSteal} onSell={onSell} />
 }
