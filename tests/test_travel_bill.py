@@ -213,6 +213,7 @@ def test_a_trip_says_where_it_goes_and_can_be_changed(client):
     assert where() == ('Texas', 'US', 'Texas')
     put(country='', city='')
     assert where() == ('Texas', '', '')
+    assert put(country='', city='Cairo').status_code == 400, 'a city needs its country'
 
 
 def test_an_older_database_gains_the_place_once(tmp_path, monkeypatch):

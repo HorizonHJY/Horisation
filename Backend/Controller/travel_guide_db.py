@@ -201,7 +201,7 @@ def owner_view(plan_id, username):
 def check_place(country, city, *kept):
     """A trip may leave both or only the city empty. `kept` are the (country,
     city) pairs already stored, which are always accepted again."""
-    if country not in COUNTRIES and (country or city) and country not in [c for c, _ in kept]:
+    if country not in COUNTRIES and (country or city) and country not in [c for c, _ in kept if c]:
         raise GuideError('GUIDE_COUNTRY_REQUIRED')
     if country == 'US' and city and city not in US_STATES and (country, city) not in kept:
         raise GuideError('GUIDE_STATE_REQUIRED')
