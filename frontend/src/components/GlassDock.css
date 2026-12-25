@@ -100,7 +100,7 @@
   to   { opacity: 1; transform: translate(-50%, 0); }
 }
 
-/* ── The two layouts ───────────────────────────────────── */
+/* ── The row ───────────────────────────────────── */
 .glass-dock__track {
   position: absolute;
   inset: 0;
@@ -109,28 +109,11 @@
   overflow: hidden;
 }
 /* Pages slide out under the curve of the glass instead of being cut. */
-.glass-dock__ring,
 .glass-dock__row.is-scroll {
   -webkit-mask-image: linear-gradient(90deg, transparent 2px, black 26px, black calc(100% - 26px), transparent calc(100% - 2px));
   mask-image: linear-gradient(90deg, transparent 2px, black 26px, black calc(100% - 26px), transparent calc(100% - 2px));
 }
 
-/* A: the loop. DockRing.jsx writes each page's translateX. */
-.glass-dock__ring {
-  --dock-slot: calc((100% - 2 * var(--dock-side)) / var(--dock-slots, 5));
-  touch-action: pan-y;   /* sideways is ours, up and down still scrolls the page */
-  cursor: grab;
-}
-.glass-dock__ring:active { cursor: grabbing; }
-.glass-dock__ring .glass-dock__item {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(50% - var(--dock-slot) / 2);
-  width: var(--dock-slot);
-}
-
-/* B: the row. */
 .glass-dock__line {
   position: relative;
   display: flex;
@@ -152,9 +135,7 @@
   width: calc((min(100vw, 508px) - 48px) / 5.4);
 }
 
-/* ── The pill ──────────────────────────────────────────────
-   A: every page has one and only the current one's is lit, so it travels
-   with the loop. B: a single one that slides (.glass-dock__thumb). */
+/* ── The pill: slides to the current page's place ──────── */
 .glass-dock__thumb {
   position: absolute;
   top: 0;
@@ -164,8 +145,7 @@
   transition: transform var(--dock-slide);
   pointer-events: none;
 }
-.glass-dock__thumb::before,
-.glass-dock__ring .glass-dock__item::before {
+.glass-dock__thumb::before {
   content: '';
   position: absolute;
   inset: 5px calc(-1 * var(--dock-grow));
@@ -178,13 +158,6 @@
     inset 0 0 0 .5px var(--dock-thumb-edge),
     inset 0 -5px 9px -5px var(--dock-thumb-edge);
 }
-.glass-dock__ring .glass-dock__item::before {
-  opacity: 0;
-  transform: scale(.7);
-  transition: opacity .22s ease, transform var(--dock-slide);
-}
-.glass-dock__ring .glass-dock__item.is-active { z-index: 1; }
-.glass-dock__ring .glass-dock__item.is-active::before { opacity: 1; transform: none; }
 
 /* ── Items ─────────────────────────────────────────────────
    The whole slot is the tap target: at least 53 x 64 px on a 320 px phone. */
@@ -304,8 +277,7 @@ body.dock-up .fb-page > .position-fixed.bottom-0 { bottom: calc(var(--dock-clear
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass-dock { --dock-fill: var(--bg-surface); border: 1px solid var(--border-medium); }
   .glass-dock::before, .glass-dock::after { display: none; }
-  .glass-dock__thumb::before,
-  .glass-dock__ring .glass-dock__item::before { background: var(--accent-soft); box-shadow: none; }
+  .glass-dock__thumb::before { background: var(--accent-soft); box-shadow: none; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .glass-dock { --dock-fill: var(--bg-surface); border: 1px solid var(--border-medium); }
@@ -315,12 +287,11 @@ body.dock-up .fb-page > .position-fixed.bottom-0 { bottom: calc(var(--dock-clear
     backdrop-filter: none;
   }
   .glass-dock::before, .glass-dock::after { display: none; }
-  .glass-dock__thumb::before,
-  .glass-dock__ring .glass-dock__item::before { background: var(--accent-soft); box-shadow: none; }
+  .glass-dock__thumb::before { background: var(--accent-soft); box-shadow: none; }
 }
 /* The site-wide rule (index.css) already cuts every transition to .08s; here
-   the entrance, the overshoot and the press effect go too. The loop and the
-   scrolling row jump into place (DockRing.jsx, DockRow.jsx). */
+   the entrance, the overshoot and the press effect go too. A row that
+   scrolls jumps into place (DockRow.jsx). */
 @media (prefers-reduced-motion: reduce) {
   .glass-dock { --dock-slide: .08s linear; animation: none; }
   .glass-dock__item:not(.is-active):active .glass-dock__icon { transform: none; }

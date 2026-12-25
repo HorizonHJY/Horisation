@@ -51,18 +51,11 @@
 
 没选中的只有 20px 小图标，读屏读菜单全名；选中的图标放大到约 26px，下面出现名字，底下有凸起的玻璃片。整格都能点，320px 宽的手机上也不小于 44px。红色数字角标两种状态都在。
 
-**两种排法（Horizon 还没选定）**
+**排法（Horizon 2026-12-25 选定：位置固定）**
 
-| | A `ring`（`DockRing.jsx`） | B `row`（`DockRow.jsx`） |
-|---|---|---|
-| 位置 | 选中的始终滑到正中，其余按菜单顺序循环排在两边 | 固定不动，凸起的玻璃片滑过去 |
-| 一屏 | 5 格（3 个以内是 3 格） | 5 个以内全部显示；6 个起一屏约 5.4 个 |
-| 左右拖 | 任何数量都能拖，循环没有尽头 | 6 个起能滑，两端有尽头；选中的滚到中间，靠两端的只能尽量靠中 |
-| 双数页面 | 正对面那一页左右各出现一次，否则一边会空一格 | 无此问题 |
-
-拖动都只是浏览：松手停在整格上，不打开页面，点了才切换。A 拖开以后，点当前页会回到正中。
-
-开关只在开发服务器上有效：任何页面加 `?dock=ring` 或 `?dock=row`，或者打开 `/dev/dock-preview`（2 到 7 个假页面，照片或列表背景）。选择记在本机浏览器。生产构建忽略开关，固定用 `lib/dockLayout.js` 的 `DOCK_DEFAULT`，现在写 `row` 只是占位。选定后删掉另一种排法、`lib/dockLayout.js` 和 `pages/dev/DockPreview.jsx`。
+- 每个页面的位置固定不动，凸起的玻璃片滑到选中的那一格。
+- 5 个以内全部显示。6 个起一屏约 5.4 个，可以左右滑，选中的滚到中间，靠两端的只能尽量靠中。滑动只是浏览，点了才切换。目前没有哪一组超过 5 个。
+- 试过另一种：选中的始终在正中、其余循环排列。没有采用，代码在 PR #75 的提交 `bfd6d74`。
 
 **什么时候让开**（滑出屏幕，同时退出 Tab 顺序）
 
@@ -108,12 +101,12 @@
 
 ```sh
 cd frontend
-npm test        # 含 src/lib/__tests__/navDock.test.js、dockRing.test.js、src/components/__tests__/glassDock.test.js
+npm test        # 含 src/lib/__tests__/navDock.test.js、src/components/__tests__/glassDock.test.js
 PLAYWRIGHT_MODULE=/abs/playwright-core/index.mjs CHROME_PATH=/abs/chrome \
 SHOT_DIR=<仓库外的目录> node tests/glass-dock-check.mjs   # 截图不进仓库，贴到 PR
 ```
 
-`glass-dock-check.mjs` 用模拟接口在真浏览器里检查两种排法：五个分组 × 浅色／深色 × 中英文，1440 没有切换条，点击和拖动，各角色的数量，让开和回来，对比度，降级样式。`ONLY=ink,dragging` 只跑其中几段。
+`glass-dock-check.mjs` 用模拟接口在真浏览器里检查：五个分组 × 浅色／深色 × 中英文，1440 没有切换条，点击，超过 5 个时的滑动（测试时临时往地图里加页面），各角色的数量，让开和回来，对比度，降级样式。`ONLY=ink,scrolling` 只跑其中几段。
 
 ## 已知限制
 

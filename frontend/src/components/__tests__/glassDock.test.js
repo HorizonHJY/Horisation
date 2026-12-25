@@ -13,6 +13,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { StaticRouter } from 'react-router-dom/server.js'
 import { createServer } from 'vite'
 
+import { NAV_SECTIONS } from '../../nav.js'
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')   // frontend/
 const vite = await createServer({
   configFile: resolve(ROOT, 'vite.config.js'),
@@ -23,7 +25,7 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true, include: [] },
 })
 after(() => vite.close())
-const { default: GlassDock, DOCK_OBSTACLES } = await vite.ssrLoadModule('/src/components/GlassDock.jsx')
+const { default: GlassDock, DockBar, DOCK_OBSTACLES } = await vite.ssrLoadModule('/src/components/GlassDock.jsx')
 const { LangProvider } = await vite.ssrLoadModule('/src/i18n/index.jsx')
 
 const HORIZON = { username: 'horizon', role: 'horizon' }
@@ -32,56 +34,55 @@ const render = (path, props = {}) => renderToStaticMarkup(
     React.createElement(LangProvider, { user: null },
       React.createElement(GlassDock, { user: HORIZON, ...props }))),
 )
-// the pages, without the ring's second pictures (is-twin)
-const links = (html) => [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>/g)].map(m => ({ href: m[1], tag: m[0] })).filter(l => !l.tag.includes('is-twin'))
-const LAYOUTS = ['ring', 'row']
+const links = (html) => [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>/g)].map(m => ({ href: m[1], tag: m[0] }))
 
-for (const layout of LAYOUTS) {
-  test(`${layout}: one labelled nav with every page of the group`, () => {
-    const html = render('/tasks', { layout })
-    assert.equal((html.match(/<nav /g) || []).length, 1)
-    assert.match(html, /aria-label="Trade pages"/)
-    assert.match(html, /data-group="trade"/)
-    assert.ok(html.includes(`data-layout="${layout}"`))
-    assert.deepEqual(links(html).map(l => l.href), ['/market', '/tasks', '/sublets', '/fx'])
-    assert.equal(links(render('/farm', { layout })).length, 5)
-  })
-
-  test(`${layout}: an icon without visible text still has its full name`, () => {
-    const names = links(render('/fun/undercover', { layout })).map(l => l.tag.match(/aria-label="([^"]+)"/)?.[1])
-    assert.deepEqual(names, ['Online Gomoku', 'Truth or Dare', 'Who Is Undercover', 'Cheese Thief'])
-  })
-
-  test(`${layout}: the current page, and only it, is marked`, () => {
-    const html = render('/fx', { layout })
-    assert.deepEqual(links(html).filter(l => l.tag.includes('aria-current="page"')).map(l => l.href), ['/fx'])
-    assert.deepEqual(links(html).filter(l => l.tag.includes('is-active')).map(l => l.href), ['/fx'])
-  })
-
-  test(`${layout}: counts show on their page only, are read out, and are capped at 99+`, () => {
-    const html = render('/feedback', { layout, counts: { '/friends': 3, '/market': 0 } })
-    const friends = links(html).find(l => l.href === '/friends').tag
-    assert.match(friends, /aria-label="Friends, 3 waiting"/)
-    assert.equal((html.match(/glass-dock__count/g) || []).length, layout === 'ring' ? 2 : 1)   // the ring draws each page twice
-    assert.match(html, /glass-dock__count" aria-hidden="true">3</)
-    assert.match(render('/market', { layout, counts: { '/market': 250 } }), />99\+</)
-  })
-
-  test(`${layout}: a role without Gomoku gets the other three games`, () => {
-    const html = render('/fun/undercover', { layout, user: { username: 'u', role: 'user' } })
-    assert.deepEqual(links(html).map(l => l.href), ['/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief'])
-    assert.match(html, /--dock-slots:3/)
-  })
-}
-
-test('ring: the second picture of a page is hidden from readers and the tab order', () => {
-  const twins = [...render('/market', { layout: 'ring' }).matchAll(/<a [^>]*is-twin[^>]*>/g)].map(m => m[0])
-  assert.equal(twins.length, 4)
-  for (const tag of twins) { assert.match(tag, /aria-hidden="true"/); assert.match(tag, /tabindex="-1"/); assert.ok(!/aria-(current|label)/.test(tag)) }
+test('one labelled nav with every page of the group', () => {
+  const html = render('/tasks')
+  assert.equal((html.match(/<nav /g) || []).length, 1)
+  assert.match(html, /aria-label="Trade pages"/)
+  assert.match(html, /data-group="trade"/)
+  assert.deepEqual(links(html).map(l => l.href), ['/market', '/tasks', '/sublets', '/fx'])
+  assert.equal(links(render('/farm')).length, 5)
 })
 
-test('row: the pill is told which place to take', () => {
-  assert.match(render('/sublets', { layout: 'row' }), /glass-dock__thumb" aria-hidden="true" style="transform:translateX\(200%\)"/)
+test('an icon without visible text still has its full name', () => {
+  const names = links(render('/fun/undercover')).map(l => l.tag.match(/aria-label="([^"]+)"/)?.[1])
+  assert.deepEqual(names, ['Online Gomoku', 'Truth or Dare', 'Who Is Undercover', 'Cheese Thief'])
+})
+
+test('the current page, and only it, is marked', () => {
+  const html = render('/fx')
+  assert.deepEqual(links(html).filter(l => l.tag.includes('aria-current="page"')).map(l => l.href), ['/fx'])
+  assert.deepEqual(links(html).filter(l => l.tag.includes('is-active')).map(l => l.href), ['/fx'])
+})
+
+test('counts show on their page only, are read out, and are capped at 99+', () => {
+  const html = render('/feedback', { counts: { '/friends': 3, '/market': 0 } })
+  const friends = links(html).find(l => l.href === '/friends').tag
+  assert.match(friends, /aria-label="Friends, 3 waiting"/)
+  assert.equal((html.match(/glass-dock__count/g) || []).length, 1)
+  assert.match(html, /glass-dock__count" aria-hidden="true">3</)
+  assert.match(render('/market', { counts: { '/market': 250 } }), />99\+</)
+})
+
+test('a role without Gomoku gets the other three games', () => {
+  const html = render('/fun/undercover', { user: { username: 'u', role: 'user' } })
+  assert.deepEqual(links(html).map(l => l.href), ['/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief'])
+  assert.match(html, /--dock-slots:3/)
+})
+
+test('more than five pages: all of them, in a row that scrolls, five slots wide', () => {
+  const items = NAV_SECTIONS.filter(s => ['trade', 'toolkit'].includes(s.key)).flatMap(s => s.items)
+  const bar = (n) => renderToStaticMarkup(React.createElement(StaticRouter, { location: '/' },
+    React.createElement(LangProvider, { user: null }, React.createElement(DockBar, { dock: { key: 'k', title: 'nav.trade', items: items.slice(0, n), activeIndex: 3 } }))))
+  assert.equal(links(bar(7)).length, 7)
+  assert.match(bar(7), /glass-dock__row is-scroll/)
+  assert.match(bar(7), /--dock-slots:5/)
+  assert.ok(!bar(5).includes('is-scroll'))
+})
+
+test('the pill is told which place to take', () => {
+  assert.match(render('/sublets'), /glass-dock__thumb" aria-hidden="true" style="transform:translateX\(200%\)"/)
 })
 
 test('short names are used where the menu name is long', () => {

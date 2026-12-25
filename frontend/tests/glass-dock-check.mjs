@@ -5,16 +5,15 @@
 //   node tests/glass-dock-check.mjs
 //
 // SHOT_DIR=<dir>    where the screenshots go (default: a temp dir).
-// ONLY=ink,dragging  run just those parts (the function names below).
+// ONLY=ink,scrolling  run just those parts (the function names below).
 // VERBOSE=1 prints every check, not only the failed ones.
-// Exit 1 when a check fails. Everything on a phone runs for both layouts
-// (ring = A, row = B; lib/dockLayout.js) through the dev-only switch:
+// Exit 1 when a check fails. What it checks:
 // - 390: every group shows its bar with every page, the current one marked,
 //   named and larger, inside the viewport, no label outside its pill, tap
 //   targets of 44 px, the page's last block clear of the bar;
-// - ring: the current page is in the middle; a drag turns the loop, opens
-//   nothing and rests on a whole slot; row: places never move, six or more
-//   pages scroll and the current one is brought to the middle;
+// - a tap switches the page and moves no icon; with six or more pages
+//   (added to the map for the test) the row scrolls, a swipe opens nothing
+//   and the current page is brought to the middle;
 // - ink on black, white, coloured and patterned backgrounds, from the pixels
 //   the browser drew: names 4.5:1, icons 3:1, both themes;
 // - 1440: no bar; the sidebar lists Trade and Social;
@@ -32,8 +31,6 @@ import { ME, USER, collectErrors, ensureServer, json, launchBrowser, loadPlaywri
 const OUT = process.env.SHOT_DIR || path.join(os.tmpdir(), 'hz-glass-dock-shots')
 await fs.mkdir(OUT, { recursive: true })
 const DICT = { en, zh }
-
-const LAYOUTS = ['ring', 'row']
 
 // group -> the page to stand on, and what the bar must offer there
 const GROUPS = [
@@ -76,11 +73,10 @@ const rows = []
 let failed = false
 const check = (name, ok, detail = '') => { rows.push({ check: name, result: ok ? 'PASS' : 'FAIL', detail }); if (!ok) failed = true }
 
-async function open(context, route, { lang = 'en', theme = 'light', layout = 'row', init } = {}) {
+async function open(context, route, { lang = 'en', theme = 'light', init } = {}) {
   const page = await context.newPage()
   page.__errors = collectErrors(page)
   await quietInit(page, lang, theme)
-  await page.addInitScript(l => localStorage.setItem('archbay.dev.dock', l), layout)
   if (init) await page.addInitScript(init)
   await page.goto(server.base + route, { waitUntil: 'load' })
   await page.locator('.page-content').waitFor()
@@ -97,12 +93,11 @@ const dockState = (page) => page.evaluate(() => {
   const cs = getComputedStyle(el), r = el.getBoundingClientRect()
   const pc = document.querySelector('.page-content')
   const last = [...pc.children].filter(c => c.getBoundingClientRect().height > 0).pop()
-  const links = [...el.querySelectorAll('a:not(.is-twin)')]
+  const links = [...el.querySelectorAll('a')]
   const active = links.findIndex(a => a.getAttribute('aria-current') === 'page')
   const label = links[active]?.querySelector('.glass-dock__label'), lr = label?.getBoundingClientRect(), ar = links[active]?.getBoundingClientRect()
   const icons = links.map(a => a.querySelector('svg').getBoundingClientRect().width)
   return {
-    layout: el.dataset.layout,
     hrefs: links.map(a => a.getAttribute('href')),
     names: links.map(a => a.getAttribute('aria-label')),
     active, icons,
@@ -110,7 +105,6 @@ const dockState = (page) => page.evaluate(() => {
     // the pill reaches 7 px past its slot; its corners take about 6 px off a line at the label's height
     label: label && { text: label.textContent, w: lr.width, room: ar.width + 14 - 12, lineH: lr.height, fontPx: parseFloat(getComputedStyle(label).fontSize) },
     slots: links.map(a => { const b = a.getBoundingClientRect(); return { x: b.left + b.width / 2, w: b.width, h: b.height } }),
-    drawn: [...el.querySelectorAll('a')].filter(a => getComputedStyle(a).visibility === 'visible').map(a => { const b = a.getBoundingClientRect(); return Math.round(b.left + b.width / 2) }).filter(x => x > r.left && x < r.right).sort((a, b) => a - b),
     away: el.classList.contains('is-away'), visible: cs.visibility === 'visible' && cs.display !== 'none' && Number(cs.opacity) > 0.99,
     rect: { left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height },
     blur: cs.backdropFilter || cs.webkitBackdropFilter || '', transition: cs.transitionDuration,
@@ -125,15 +119,15 @@ const dockState = (page) => page.evaluate(() => {
 const middle = (d) => Math.abs(d.slots[d.active].x - d.vw / 2)
 const settle = () => sleep(650)
 
-// ── 1. every group on a phone, both layouts and themes ─────────────────────
-async function groups(theme, layout) {
+// ── 1. every group on a phone, both themes ───────────────────────────────────────────────────
+async function groups(theme) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
   await mockApi(context); await seed(context)
   for (const g of GROUPS) for (const lang of theme === 'light' ? ['zh', 'en'] : ['zh']) {
-    const tag = `${layout} ${g.key} ${theme} ${lang}`
-    const page = await open(context, g.path, { theme, lang, layout })
+    const tag = `${g.key} ${theme} ${lang}`
+    const page = await open(context, g.path, { theme, lang })
     const d = await dockState(page)
-    check(`${tag}: every page of the group`, !!d && d.layout === layout && d.hrefs.join() === g.bar.join(), d ? d.hrefs.join(' ') : 'no bar')
+    check(`${tag}: every page of the group`, !!d && d.hrefs.join() === g.bar.join(), d ? d.hrefs.join(' ') : 'no bar')
     if (d) {
       check(`${tag}: current page marked, and the only one with a name`, d.active === g.active && d.named.join() === String(g.active), `active=${d.active} named=${d.named}`)
       check(`${tag}: current icon larger`, d.icons.every((w, i) => i === d.active ? w > 25 : w < 21), d.icons.map(w => w.toFixed(1)).join(' '))
@@ -142,11 +136,7 @@ async function groups(theme, layout) {
       check(`${tag}: name fits its pill, descenders too`, d.label.w <= d.label.room && d.label.lineH >= d.label.fontPx * 1.3, `${d.label.text} ${d.label.w.toFixed(1)} of ${d.label.room.toFixed(1)}`)
       check(`${tag}: tap targets`, d.slots.every(x => x.w >= 44 && x.h >= 44), `${Math.round(d.slots[0].w)}x${Math.round(d.slots[0].h)}`)
       check(`${tag}: glass`, /blur\(/.test(d.blur), d.blur)
-      if (layout === 'ring') {
-        check(`${tag}: current page in the middle`, middle(d) < 1, `off by ${middle(d).toFixed(1)}`)
-        check(`${tag}: no empty slot`, d.drawn.length === (g.bar.length <= 3 ? 3 : 5), d.drawn.join(' '))
-      }
-      await page.screenshot({ path: path.join(OUT, `${layout}-${g.key}-390-${theme}-${lang}.png`) })
+      await page.screenshot({ path: path.join(OUT, `${g.key}-390-${theme}-${lang}.png`) })
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await sleep(250)
       const b = await dockState(page)
       check(`${tag}: last block clear of the bar`, b.lastBottom === null || b.lastBottom <= b.rect.top + 0.5, `last=${Math.round(b.lastBottom)} barTop=${Math.round(b.rect.top)}`)
@@ -179,100 +169,78 @@ async function desktop(theme) {
 }
 
 // ── 3. switching, on real pages ────────────────────────────────────────────
-async function switching(layout) {
+async function switching() {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
   await mockApi(context); await seed(context)
-  const page = await open(context, '/market', { layout })
+  const page = await open(context, '/market')
   const a = await dockState(page)
   await page.evaluate(() => { document.querySelector('.glass-dock').__sameBar = true })
   for (const [i, href] of [[1, '/tasks'], [3, '/fx'], [0, '/market']]) {
-    await page.locator(`.glass-dock a[href="${href}"]:not(.is-twin)`).click(); await settle()
+    await page.locator(`.glass-dock a[href="${href}"]`).click(); await settle()
     const b = await dockState(page)
-    check(`${layout} tap ${href}: page switched and marked`, new URL(page.url()).pathname === href && b.active === i, page.url())
-    if (layout === 'ring') check(`${layout} tap ${href}: brought to the middle`, middle(b) < 1, `off by ${middle(b).toFixed(1)}`)
-    else check(`${layout} tap ${href}: no place moved`, b.slots.every((x, k) => Math.abs(x.x - a.slots[k].x) < 0.5), '')
+    check(`tap ${href}: page switched and marked`, new URL(page.url()).pathname === href && b.active === i, page.url())
+    check(`tap ${href}: no place moved`, b.slots.every((x, k) => Math.abs(x.x - a.slots[k].x) < 0.5), '')
   }
-  check(`${layout}: same bar element kept (no remount)`, await page.evaluate(() => document.querySelector('.glass-dock')?.__sameBar === true))
-  if (layout === 'ring') {
-    await page.locator('.glass-dock a.is-twin[href="/sublets"]').click(); await settle()
-    check('ring: the second picture of a page opens it too', new URL(page.url()).pathname === '/sublets')
-    await page.locator('.glass-dock a[href="/fx"]:not(.is-twin)').focus(); await page.keyboard.press('Enter'); await settle()
-    check('ring: keyboard opens a page', new URL(page.url()).pathname === '/fx')
-  }
+  check(`same bar element kept (no remount)`, await page.evaluate(() => document.querySelector('.glass-dock')?.__sameBar === true))
+  await page.locator('.glass-dock a[href="/fx"]').focus(); await page.keyboard.press('Enter'); await settle()
+  check('keyboard opens a page', new URL(page.url()).pathname === '/fx')
   await page.close()
 
-  let p = await open(context, '/places', { layout }); let d = await dockState(p)
-  check(`${layout} Places: on the bar and marked`, d?.active === 3); await p.close()
-  p = await open(context, '/home', { layout }); d = await dockState(p)
-  check(`${layout} Home: no bar`, d === null && !(await p.evaluate(() => document.body.classList.contains('has-dock')))); await p.close()
-  p = await open(context, '/feedback', { layout })
-  check(`${layout}: Friends carries the unread number`, await p.locator('.glass-dock a[href="/friends"]:not(.is-twin) .glass-dock__count').count() === 1); await p.close()
+  let p = await open(context, '/places'); let d = await dockState(p)
+  check(`Places: on the bar and marked`, d?.active === 3); await p.close()
+  p = await open(context, '/home'); d = await dockState(p)
+  check(`Home: no bar`, d === null && !(await p.evaluate(() => document.body.classList.contains('has-dock')))); await p.close()
+  p = await open(context, '/feedback')
+  check(`Friends carries the unread number`, await p.locator('.glass-dock a[href="/friends"] .glass-dock__count').count() === 1); await p.close()
   await context.close()
 }
 
-// ── 4. dragging, on the dev preview (made-up pages) ────────────────────────
-async function dragging() {
+// ── 4. more than five pages: no group has them yet, so the map gets extras ──
+async function scrolling() {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true })
   await mockApi(context); await seed(context)
-  const page = await open(context, '/dev/dock-preview', { layout: 'ring' })
-  const cdp = await context.newCDPSession(page)
-  const count = (n) => page.getByRole('button', { name: String(n), exact: true }).click()
-  const swipe = async (dx, { dy = 0, steps = 12, hold = 120 } = {}) => {
-    const at = (k) => [{ x: 195 + dx * k / steps, y: 800 + dy * k / steps }]
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) })
-    for (let k = 1; k <= steps; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(k) }); await sleep(16) }
-    await sleep(hold)
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await sleep(700)
-  }
-  for (const n of [5, 7]) {
-    await count(n); await settle()
-    await page.locator('.glass-dock a:not(.is-twin)').nth(0).click(); await settle()
-    const slot = (await dockState(page)).slots[0].w
-    await swipe(-1.8 * slot)
-    let d = await dockState(page)
-    check(`ring ${n}: a drag opens nothing`, d.active === 0 && new URL(page.url()).pathname === '/dev/dock-preview', `active=${d.active}`)
-    check(`ring ${n}: it rests on a whole slot, two along`, Math.abs(d.slots[2].x - 195) < 1, `page 3 at ${d.slots[2].x.toFixed(1)}`)
-    check(`ring ${n}: every slot is filled`, d.drawn.length >= 5, d.drawn.join(' '))
-    await page.touchscreen.tap(195, 800); await settle()
-    d = await dockState(page)
-    check(`ring ${n}: then a tap opens the page in the middle`, d.active === 2 && middle(d) < 1, `active=${d.active}`)
-    await swipe(slot); await page.locator('.glass-dock a.is-active:not(.is-twin)').click(); await settle()
-    check(`ring ${n}: tapping the current page brings it back`, middle(await dockState(page)) < 1)
-  }
-  // seven pages, five slots: Tab reaches the hidden ones and turns them in
-  const reached = []
-  await page.locator('.glass-dock a:not(.is-twin)').nth(0).focus()
-  for (let i = 0; i < 7; i++) {
-    await sleep(500)
-    reached.push(await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(), b = document.querySelector('.glass-dock').getBoundingClientRect(); return !!document.activeElement.closest('.glass-dock') && r.left >= b.left && r.right <= b.right }))
-    if (i < 6) await page.keyboard.press('Tab')
-  }
-  check('ring 7: every page is in view when Tab reaches it', reached.every(Boolean), reached.join(' '))
-  await page.mouse.move(195, 800); await page.mouse.down(); await page.mouse.move(100, 800, { steps: 8 }); await page.mouse.up(); await sleep(700)
-  check('ring: a mouse drag opens nothing either', (await dockState(page)).active === 2)
-
-  await page.getByRole('button', { name: 'B · row' }).click()
   for (const n of [6, 7]) {
-    await count(n); await settle()
-    await page.locator('.glass-dock a').nth(3).click(); await settle()
+    const page = await context.newPage()
+    await page.route('**/src/nav.js*', async (route) => {
+      const res = await route.fetch()
+      const extra = `\n{ const of = k => NAV_SECTIONS.find(s => s.key === k).items; of('trade').slice(0, ${n - 5}).forEach((x, i) => of('fun').push({ ...x, to: '/extra-' + i })) }\n`
+      await route.fulfill({ response: res, body: await res.text() + extra })
+    })
+    page.__errors = collectErrors(page)
+    await quietInit(page, 'zh')
+    await page.goto(server.base + '/tarot', { waitUntil: 'load' })
+    await page.locator('.glass-dock').waitFor(); await settle()
+    const cdp = await context.newCDPSession(page)
+    const swipe = async (dx) => {
+      const at = (k) => [{ x: 195 + dx * k / 12, y: 800 }]
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) })
+      for (let k = 1; k <= 12; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(k) }); await sleep(16) }
+      await sleep(120)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(700)
+    }
     let d = await dockState(page)
-    check(`row ${n}: current page scrolled to the middle`, middle(d) < 2 || n === 6, `off by ${middle(d).toFixed(1)}`)
+    check(`${n} pages: all on the bar, the next one peeks in`, d.hrefs.length === n && d.slots[5].x - d.slots[5].w / 2 < d.rect.right && d.slots[5].x + d.slots[5].w / 2 > d.rect.right, '')
+    await page.locator('.glass-dock a').nth(3).click(); await sleep(1100)
+    d = await dockState(page)
+    // with six the row ends before the fourth page is exactly in the middle
+    check(`${n} pages: the current one scrolled to the middle`, d.active === 3 && middle(d) < (n === 7 ? 2 : 20), `off by ${middle(d).toFixed(1)}`)
     const before = d.slots[0].x
     await swipe(120); d = await dockState(page)
-    check(`row ${n}: a swipe scrolls and opens nothing`, d.active === 3 && d.slots[0].x > before + 20, `${before.toFixed(0)} -> ${d.slots[0].x.toFixed(0)}`)
+    check(`${n} pages: a swipe scrolls and opens nothing`, d.active === 3 && d.slots[0].x > before + 15 && new URL(page.url()).pathname === '/pet', `${before.toFixed(0)} -> ${d.slots[0].x.toFixed(0)}`)
     await swipe(-300); d = await dockState(page)
-    check(`row ${n}: the last page can be reached`, d.slots[n - 1].x + d.slots[n - 1].w / 2 <= d.rect.right + 1, '')
+    check(`${n} pages: the last one can be reached`, d.slots[n - 1].x + d.slots[n - 1].w / 2 <= d.rect.right + 1)
+    await page.screenshot({ path: path.join(OUT, `scroll-${n}-390.png`) })
+    await page.setViewportSize({ width: 320, height: 640 }); await settle()
+    d = await dockState(page)
+    check(`${n} pages at 320 px: tap targets`, d.slots.every(x => x.w >= 44 && x.h >= 44) && d.rect.left >= 8, d.slots[0].w.toFixed(1))
+    const e = page.__errors
+    check(`${n} pages: no errors`, e.pageerrors.length + e.consoleErrors.length === 0, [...e.pageerrors, ...e.consoleErrors].join(' | ').slice(0, 300))
+    await page.close()
   }
-  // the narrowest phone
-  await page.setViewportSize({ width: 320, height: 640 })
-  for (const l of ['A · ring', 'B · row']) for (const n of [2, 5, 7]) {
-    await page.getByRole('button', { name: l }).click(); await count(n); await settle()
-    const d = await dockState(page)
-    check(`320 px, ${l}, ${n}: tap targets`, d.slots.every(x => x.w >= 44 && x.h >= 44) && d.rect.left >= 8, `${d.slots[0].w.toFixed(1)}`)
-  }
-  const e = page.__errors
-  check('preview: no errors', e.pageerrors.length + e.consoleErrors.length === 0, [...e.pageerrors, ...e.consoleErrors].join(' | ').slice(0, 300))
+  const page = await open(context, '/tarot')
+  await page.setViewportSize({ width: 320, height: 640 }); await settle()
+  const d = await dockState(page)
+  check('5 pages at 320 px: tap targets', d.slots.length === 5 && d.slots.every(x => x.w >= 44 && x.h >= 44), d.slots[0].w.toFixed(1))
   await context.close()
 }
 
@@ -282,10 +250,10 @@ const BEHIND = {
   photo: 'url(/tarot/m16.jpg) 50% 88% / 390px', 'light photo': 'url(/tarot/m19.jpg) 50% 60% / 390px',
   stripes: 'repeating-linear-gradient(90deg, black 0 24px, white 24px 48px)',
 }
-async function ink(theme, layout) {
+async function ink(theme) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })
   await mockApi(context); await seed(context)
-  const page = await open(context, '/tarot', { theme, layout, lang: 'zh' })
+  const page = await open(context, '/tarot', { theme, lang: 'zh' })
   await page.evaluate(() => {
     const el = document.createElement('div'); el.id = 'behind'
     el.style.cssText = 'position:fixed;inset:0;z-index:89'
@@ -311,13 +279,13 @@ async function ink(theme, layout) {
         for (let i = 0; i < px.length; i += 4) { const l = lum(px[i], px[i + 1], px[i + 2]); min = Math.min(min, (Math.max(l, ink) + 0.05) / (Math.min(l, ink) + 0.05)) }
         return min
       }
-      const links = [...document.querySelectorAll('.glass-dock a:not(.is-twin)')], act = links.find(a => a.getAttribute('aria-current'))
+      const links = [...document.querySelectorAll('.glass-dock a')], act = links.find(a => a.getAttribute('aria-current'))
       return {
         name: worst(act.querySelector('.glass-dock__label'), getComputedStyle(act).color),
         icon: Math.min(...links.map(a => worst(a.querySelector('svg'), getComputedStyle(a).color))),
       }
     }, png)
-    check(`ink on ${name}, ${theme}, ${layout}`, r.name >= 4.5 && r.icon >= 3, `name ${r.name.toFixed(2)} icon ${r.icon.toFixed(2)}`)
+    check(`ink on ${name}, ${theme}`, r.name >= 4.5 && r.icon >= 3, `name ${r.name.toFixed(2)} icon ${r.icon.toFixed(2)}`)
   }
   await context.close()
 }
@@ -344,28 +312,28 @@ async function menus() {
   }
   await context.close()
 }
-async function asides(layout) {
+async function asides() {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
   await mockApi(context); await seed(context)
   // stepping aside, and coming back
   {
-    const page = await open(context, '/market', { layout })
+    const page = await open(context, '/market')
     const input = page.locator('.page-content input[type="search"], .page-content input[type="text"]').first()
     if (await input.count()) {
       await input.focus(); await settle()
       let d = await dockState(page)
-      check(`${layout} typing: bar steps aside`, d.away && !d.visible && !d.bodyClass.includes('dock-up') && d.bodyClass.includes('has-dock'), d.bodyClass)
-      check(`${layout} typing: bar is inert`, await page.evaluate(() => document.querySelector('.glass-dock').hasAttribute('inert')))
+      check(`typing: bar steps aside`, d.away && !d.visible && !d.bodyClass.includes('dock-up') && d.bodyClass.includes('has-dock'), d.bodyClass)
+      check(`typing: bar is inert`, await page.evaluate(() => document.querySelector('.glass-dock').hasAttribute('inert')))
       await input.blur(); await settle()
       d = await dockState(page)
-      check(`${layout} typing done: bar is back`, !d.away && d.visible && d.bodyClass.includes('dock-up'))
-    } else check(`${layout} typing: a text field to focus on /market`, false, 'none found')
+      check(`typing done: bar is back`, !d.away && d.visible && d.bodyClass.includes('dock-up'))
+    } else check(`typing: a text field to focus on /market`, false, 'none found')
     await page.evaluate(() => { const b = document.createElement('div'); b.className = 'market-bulk-bar'; b.id = 'probe'; document.querySelector('.page-content').append(b) }); await settle()
-    check(`${layout} batch bar: bar steps aside`, (await dockState(page)).away)
+    check(`batch bar: bar steps aside`, (await dockState(page)).away)
     await page.evaluate(() => document.getElementById('probe').remove()); await settle()
-    check(`${layout} batch bar gone: bar is back`, (await dockState(page)).visible)
+    check(`batch bar gone: bar is back`, (await dockState(page)).visible)
     await page.evaluate(() => { const b = document.createElement('div'); b.className = 'gr-chat__input'; b.id = 'probe'; document.querySelector('.page-content').append(b) }); await settle()
-    check(`${layout} group chat input: bar steps aside`, (await dockState(page)).away)
+    check(`group chat input: bar steps aside`, (await dockState(page)).away)
     await page.evaluate(() => document.getElementById('probe').remove()); await settle()
     // things pinned to the bottom ride above the bar
     const lifted = await page.evaluate(() => {
@@ -379,18 +347,18 @@ async function asides(layout) {
       }
       wrap.remove(); return out
     })
-    for (const [name, gap] of Object.entries(lifted)) check(`${layout} ${name}: above the bar`, gap >= 0, `gap=${gap}`)
+    for (const [name, gap] of Object.entries(lifted)) check(`${name}: above the bar`, gap >= 0, `gap=${gap}`)
     await page.close()
   }
   {
-    const page = await open(context, '/friends', { layout })
-    check(`${layout} Friends list: bar shown`, (await dockState(page))?.visible === true)
+    const page = await open(context, '/friends')
+    check(`Friends list: bar shown`, (await dockState(page))?.visible === true)
     await page.getByText('Mia').first().click()
     await page.locator('.fr-page.is-chat').waitFor({ state: 'attached' }); await settle()
     const d = await dockState(page)
-    check(`${layout} open chat: bar steps aside`, !!d && d.away && !d.visible)
+    check(`open chat: bar steps aside`, !!d && d.away && !d.visible)
     const compose = await page.locator('.fr-compose').boundingBox()
-    check(`${layout} open chat: composer at the bottom, nothing over it`, !!compose && compose.y + compose.height >= 844 - 1, compose ? `bottom=${Math.round(compose.y + compose.height)}` : '')
+    check(`open chat: composer at the bottom, nothing over it`, !!compose && compose.y + compose.height >= 844 - 1, compose ? `bottom=${Math.round(compose.y + compose.height)}` : '')
     await page.screenshot({ path: path.join(OUT, 'chat-390-light.png') })
     await page.close()
   }
@@ -403,40 +371,40 @@ async function roles() {
     ['role user: no Pet, no Farm', 'user', true, '/tarot', '/tarot,/bazi,/mbti'],
     ['guest on the board: no bar', null, false, '/feedback', null],
     ['guest on Market: four pages', null, false, '/market', '/market,/tasks,/sublets,/fx'],
-  ]) for (const layout of LAYOUTS) {
+  ]) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
     await mockApi(ctx, { loggedIn, user: { ...USER, role: role || 'user', role_info: { name: role, permissions: [] } } }); await seed(ctx)
-    const page = await open(ctx, route, { layout, init: loggedIn ? undefined : () => localStorage.setItem('archbay.guest', '1') })
+    const page = await open(ctx, route, { init: loggedIn ? undefined : () => localStorage.setItem('archbay.guest', '1') })
     const d = await dockState(page)
-    check(`${layout} ${name}`, want === null ? d === null : !!d && d.hrefs.join() === want && new URL(page.url()).pathname === route, d ? d.hrefs.join(' ') : `no bar (${new URL(page.url()).pathname})`)
-    if (route === '/travel') await page.screenshot({ path: path.join(OUT, `${layout}-two-390.png`) })
+    check(`${name}`, want === null ? d === null : !!d && d.hrefs.join() === want && new URL(page.url()).pathname === route, d ? d.hrefs.join(' ') : `no bar (${new URL(page.url()).pathname})`)
+    if (route === '/travel') await page.screenshot({ path: path.join(OUT, `two-390.png`) })
     await ctx.close()
   }
 }
 
 // ── 7. fallbacks ───────────────────────────────────────────────────────────
-async function fallback(theme, layout) {
+async function fallback(theme) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: 'reduce', contrast: 'more' })
   await mockApi(ctx); await seed(ctx)
-  const page = await open(ctx, '/market', { theme, layout })
-  const tag = `fallback ${theme} ${layout}`
+  const page = await open(ctx, '/market', { theme })
+  const tag = `fallback ${theme}`
   const d = await dockState(page)
   const solid = await page.evaluate(() => { const cs = getComputedStyle(document.querySelector('.glass-dock')); return { bg: cs.backgroundColor, image: cs.backgroundImage } })
   check(`${tag}: solid surface, no blur`, d.blur === 'none' && solid.image === 'none' && !/, 0(\.\d+)?\)$/.test(solid.bg), `${solid.bg} blur=${d.blur}`)
   check(`${tag}: motion cut to the site's 0.08 s`, d.transition.split(', ').every(t => parseFloat(t) <= 0.08), d.transition)
-  await page.screenshot({ path: path.join(OUT, `${layout}-fallback-390-${theme}.png`) })
-  await page.locator('.glass-dock a[href="/tasks"]:not(.is-twin)').click()
+  await page.screenshot({ path: path.join(OUT, `fallback-390-${theme}.png`) })
+  await page.locator('.glass-dock a[href="/tasks"]').click()
   await page.locator('.glass-dock a[href="/tasks"][aria-current="page"]').waitFor(); await sleep(150)
   const b = await dockState(page)
-  check(`${tag}: still works, no glide`, b.active === 1 && b.visible && (layout === 'row' || middle(b) < 1))
+  check(`${tag}: still works, no glide`, b.active === 1 && b.visible)
   await ctx.close()
 }
 
 // A few browsers' worth of pages at a time: all at once starves the dev server.
 const jobs = [
-  ...LAYOUTS.flatMap(l => ['light', 'dark'].flatMap(t => [() => groups(t, l), () => ink(t, l), () => fallback(t, l)])),
-  ...LAYOUTS.flatMap(l => [() => switching(l), () => asides(l)]),
-  () => desktop('light'), () => desktop('dark'), dragging, menus, roles,
+  ...['light', 'dark'].flatMap(t => [() => groups(t), () => ink(t), () => fallback(t)]),
+  switching, asides,
+  () => desktop('light'), () => desktop('dark'), scrolling, menus, roles,
 ]
 const only = process.env.ONLY
 await Promise.all(Array.from({ length: 5 }, async () => { while (jobs.length) { const job = jobs.shift(); if (!only || only.split(',').some(k => String(job).includes(k))) await job() } }))

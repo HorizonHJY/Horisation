@@ -6,11 +6,11 @@ export const ROW_FIT = 5   // more pages than this and the row scrolls
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
- * Layout B: every page has a fixed place. Up to five share the bar; from six
+ * The pages of the bar. Every one has a fixed place. Up to five share the bar; from six
  * on the row scrolls sideways (native scrolling) and the current page is
  * brought to the middle, as far as the ends of the row allow.
  */
-export default function DockRow({ items, activeIndex, counts, away, onPick }) {
+export default function DockRow({ items, activeIndex, counts, away }) {
   const row = useRef(null)
   const placed = useRef(false)
   const scrolls = items.length > ROW_FIT
@@ -37,7 +37,6 @@ export default function DockRow({ items, activeIndex, counts, away, onPick }) {
             item={item}
             active={i === activeIndex}
             count={counts[item.to] || 0}
-            onClick={onPick && ((e) => onPick(i, e))}
           />
         ))}
       </div>

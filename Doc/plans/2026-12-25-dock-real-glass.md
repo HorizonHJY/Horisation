@@ -18,3 +18,7 @@
 风险：拖动和点击要分清；iPhone 上的模糊效果和手势要真机看；PR #70 也改了 `nav.js` 的五子棋一行和同一批测试，后合的那个要解冲突。
 
 不替 Horizon 选排法。选定后另做一次提交：删掉另一种、`lib/dockLayout.js`、`pages/dev/DockPreview.jsx` 和对应测试。
+
+## 结果（2026-12-25）
+
+Horizon 选了 B（位置固定）。A、开关和预览页已删，R5、R7 不再适用；R6 由 `glass-dock-check.mjs` 的 `scrolling` 检查。
