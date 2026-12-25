@@ -6,10 +6,11 @@ import { pageIcon } from '../nav'
 import FramedPhoto from '../components/FramedPhoto'
 import { PageHead } from '../components/PageShell'
 import TravelTabs from '../components/TravelTabs'
+import { countryName, countryOptions } from '../lib/countries'
 import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
 
 function GuideCard({ guide: g }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   return (
     <Link className="tg-card" to={`/travel/guides/${g.id}`}>
       <div className="tg-card__image">
@@ -21,7 +22,7 @@ function GuideCard({ guide: g }) {
       <div className="tg-card__body">
         <h2 className="tg-card__title">{g.title}</h2>
         <p className="tg-card__meta">
-          <i className="fas fa-map-marker-alt" aria-hidden="true" /> {g.city} · {t('travel.days', { count: g.num_days, n: g.num_days })}
+          <i className="fas fa-map-marker-alt" aria-hidden="true" /> {g.city} · {countryName(g.country, lang)} · {t('travel.days', { count: g.num_days, n: g.num_days })}
         </p>
         {g.intro && <p className="tg-card__intro">{g.intro}</p>}
         {g.shared_by && <p className="tg-card__by">{t('travel.guides.by', { name: g.shared_by })}</p>}
@@ -32,34 +33,42 @@ function GuideCard({ guide: g }) {
 
 /* /travel/guides: trips people published, newest first. Open to visitors. */
 export default function TravelGuides() {
-  const { t } = useI18n()
-  const [params, setParams] = useSearchParams()
-  const city = params.get('city') || ''
-  const [text, setText] = useState(city)
+  const { t, lang } = useI18n()
+  const [params, setParams] = useSearchParams()   // so coming back from a guide keeps the search
+  const country = params.get('country') || ''
+  const city = country ? params.get('city') || '' : ''
+  const [places, setPlaces] = useState([])
   const [data, setData] = useState(null)      // { guides, has_more } | { error }
   const [loadingMore, setLoadingMore] = useState(false)
-  const shown = useRef(city)
-  shown.current = city
-  const url = offset => `/api/travel/guides?city=${encodeURIComponent(city)}&offset=${offset}`
+  const query = new URLSearchParams({ ...(country && { country }), ...(city && { city }) }).toString()
+  const shown = useRef(query)
+  shown.current = query
+  const url = offset => `/api/travel/guides?${query}&offset=${offset}`
+  const search = next => setParams(next, { replace: true })
 
-  // The search lives in the URL, so coming back from a guide keeps it.
   useEffect(() => {
-    if (text.trim() === city) return undefined
-    const id = setTimeout(() => setParams(text.trim() ? { city: text.trim() } : {}, { replace: true }), 300)
-    return () => clearTimeout(id)
-  }, [text]) // eslint-disable-line react-hooks/exhaustive-deps
+    let alive = true
+    api.get('/api/travel/guides/places').then(d => { if (alive && d.ok) setPlaces(d.places) })
+    return () => { alive = false }
+  }, [])
 
   useEffect(() => {
     let alive = true
     api.get(url(0)).then(d => { if (alive) setData(d.ok ? d : { error: errText(d, t) }) })
     return () => { alive = false }
-  }, [city]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [query]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Only places that have a guide. One that lost its last guide stays while it
+  // is chosen, so the box never shows something other than the search.
+  const having = (list, value) => (!value || list.includes(value) ? list : [...list, value])
+  const countries = countryOptions(having(places.map(p => p.country), country), lang)
+  const cities = having(places.find(p => p.country === country)?.cities || [], city)
 
   async function more() {
     setLoadingMore(true)
     const d = await api.get(url(data.guides.length))
     setLoadingMore(false)
-    if (shown.current !== city) return   // the search changed meanwhile
+    if (shown.current !== query) return   // the search changed meanwhile
     // One published meanwhile shifts the pages; never show a guide twice.
     if (d.ok) setData(p => ({ ...d, guides: [...p.guides, ...d.guides.filter(g => !p.guides.some(x => x.id === g.id))] }))
   }
@@ -68,11 +77,23 @@ export default function TravelGuides() {
     <div className="page-shell">
       <PageHead title={t('nav.travel')} icon={pageIcon('/travel')} />
       <TravelTabs />
-      <input type="search" className="form-control tg-search" value={text} onChange={e => setText(e.target.value)}
-        aria-label={t('travel.guides.search')} placeholder={t('travel.guides.search')} maxLength={60} />
+      {countries.length > 0 && (
+        <div className="tg-search" role="search" aria-label={t('travel.guides.search')}>
+          <select className="form-select" aria-label={t('travel.guide.country')} value={country}
+            onChange={e => search(e.target.value ? { country: e.target.value } : {})}>
+            <option value="">{t('travel.guides.allCountries')}</option>
+            {countries.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
+          </select>
+          <select className="form-select" aria-label={t('travel.guide.city')} value={city} disabled={!country}
+            onChange={e => search(e.target.value ? { country, city: e.target.value } : { country })}>
+            <option value="">{t('travel.guides.allCities')}</option>
+            {cities.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
+      )}
       {!data ? <p className="text-muted">{t('common.loading')}</p>
         : data.error ? <div className="alert alert-danger" role="alert">{data.error}</div>
-        : data.guides.length === 0 ? <p className="tg-empty" role="status">{t(city ? 'travel.guides.noMatch' : 'travel.guides.empty', { city })}</p>
+        : data.guides.length === 0 ? <p className="tg-empty" role="status">{t(query ? 'travel.guides.noMatch' : 'travel.guides.empty')}</p>
         : <div className="tg-grid">{data.guides.map(g => <GuideCard key={g.id} guide={g} />)}</div>}
       {data?.has_more && (
         <button type="button" className="btn btn-outline-secondary tp-ibtn tg-more" onClick={more} disabled={loadingMore}>

@@ -14,12 +14,13 @@ The plan ID **edits**. No public response may contain it.
 ## Publishing
 
 - Only the trip's creator can publish. Copies and new trips are not public.
-- A destination city is required (60 characters); a cover photo (16:9 crop) and a
+- A country and a city are required. The dialog offers the cities that already
+  have a guide in that country, or a new one can be typed (60 characters). A cover photo (16:9 crop) and a
   one-line introduction (200) are optional. An empty trip cannot be published.
 - One guide per trip. *Update guide* takes a new snapshot; the dialog says when
   the trip has changed since. *Unpublish* removes the guide and its cover.
   Deleting the trip removes its guide too.
-- **Shown:** trip name, city, introduction, cover, days, times, types, places,
+- **Shown:** trip name, country, city, introduction, cover, days, times, types, places,
   addresses, the date of the last update and the owner's display name.
 - **Never shown:** plan ID, username, members, expenses. An owner without a
   display name (or whose display name equals the username, which is what signing
@@ -31,6 +32,13 @@ The plan ID **edits**. No public response may contain it.
 An admin or horizon can take a guide down on its page, and put it back. Until
 then nobody else sees it, and the owner can neither update nor unpublish it.
 Deleting the whole trip still removes it, with the record of the take-down.
+
+## Finding a guide
+
+Two dropdowns, country then city, that list only places with a guide. There is
+no free-text search. The country is stored as an ISO code and named by the
+browser in the reader's language (`lib/countries.js`); the city is shown as typed,
+so 京都 and Kyoto are two entries.
 
 ## Copying (needs an account)
 
@@ -50,10 +58,11 @@ links a copy to its guide afterwards.
 
 | Method | Route | Auth | |
 |---|---|---|---|
-| GET | `/api/travel/plans/<id>/guide` | owner | `guide` for the dialog, or null: `id, city, intro, cover_url, show_notes, taken_down, updated_at, outdated` |
-| POST | `/api/travel/plans/<id>/guide` | owner | Multipart: `city`, `intro?`, `show_notes=1`, `cover?` (file), `remove_cover=1`. Publishes or updates |
+| GET | `/api/travel/plans/<id>/guide` | owner | `guide` for the dialog, or null: `id, country, city, intro, cover_url, show_notes, taken_down, updated_at, outdated` |
+| POST | `/api/travel/plans/<id>/guide` | owner | Multipart: `country` (two letters), `city`, `intro?`, `show_notes=1`, `cover?` (file), `remove_cover=1`. Publishes or updates |
 | DELETE | `/api/travel/plans/<id>/guide` | owner | Unpublish; safe to repeat |
-| GET | `/api/travel/guides?city=&offset=` | public | `guides` (24 a page, last updated first), `has_more`. `city` matches part of the name |
+| GET | `/api/travel/guides/places` | public | `places: [{country, cities}]`, only where there is a guide to read; `countries`, every code one can publish under |
+| GET | `/api/travel/guides?country=&city=&offset=` | public | `guides` (24 a page, last updated first), `has_more`. Both filters are exact, ignoring the city's case |
 | GET | `/api/travel/guides/<id>` | public | `guide` with `entries` |
 | POST | `/api/travel/guides/<id>/copy` | login | `{plan_id?, name?, day?, entry_id?, to_day?}` → 201 `plan: {id, name, num_days, day}`. No `plan_id`: a new trip |
 | PUT | `/api/travel/guides/<id>/taken-down` | admin | `{taken_down: bool}` |
@@ -61,7 +70,7 @@ links a copy to its guide afterwards.
 `GET /api/travel/plans/<id>` adds `is_public`. `PUT /api/travel/plans/<id>` keeps a
 trip at 30 days; one that was already longer can only shrink.
 
-Errors carry `code`: `INVALID_JSON`, `BAD_DAY`, `GUIDE_CITY_REQUIRED`,
+Errors carry `code`: `INVALID_JSON`, `BAD_DAY`, `GUIDE_COUNTRY_REQUIRED`, `GUIDE_CITY_REQUIRED`,
 `GUIDE_TEXT_TOO_LONG`, `GUIDE_EMPTY` and the image codes 400; `NOT_PLAN_OWNER`,
 `GUIDE_TAKEN_DOWN` 403; `PLAN_NOT_FOUND`, `ENTRY_NOT_FOUND`, `GUIDE_NOT_FOUND`
 404; `PLAN_FULL` 409; `COVER_UPLOAD_FAILED` 502.

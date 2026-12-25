@@ -7,6 +7,7 @@ import { pageIcon } from '../nav'
 import FramedPhoto from '../components/FramedPhoto'
 import Modal from '../components/Modal'
 import { PageHead } from '../components/PageShell'
+import { countryName } from '../lib/countries'
 import { mapsUrl } from '../lib/maps'
 import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
 import { Toast, TypeBadge } from './TravelPlanner'
@@ -145,7 +146,7 @@ function CopyDialog({ guide, what, last, onDone, onClose }) {
 /* /travel/guides/:guideId: one published trip, day by day, read-only. The
    server decides what is in it; nothing is hidden here. */
 export default function TravelGuide() {
-  const { t, fmt } = useI18n()
+  const { t, fmt, lang } = useI18n()
   const { guideId } = useParams()
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -219,7 +220,7 @@ export default function TravelGuide() {
         <Toast toast={toast} />
         {back}
         <PageHead title={guide.title} icon={pageIcon('/travel')}
-          sub={[guide.city, t('travel.days', { count: guide.num_days, n: guide.num_days }),
+          sub={[guide.city, countryName(guide.country, lang), t('travel.days', { count: guide.num_days, n: guide.num_days }),
             guide.shared_by && t('travel.guides.by', { name: guide.shared_by }), fmt.date(guide.updated_at)].filter(Boolean).join(' · ')}
           actions={!user ? (
             <button type="button" className="btn btn-primary tp-ibtn" onClick={signedIn}>{t('travel.guides.signInToCopy')}</button>

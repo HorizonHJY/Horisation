@@ -103,7 +103,7 @@ def add_entry(c, pid, **body):
 
 
 def post_guide(c, pid, **form):
-    return c.post(f'/api/travel/plans/{pid}/guide', data={'city': 'Kyoto', **form})
+    return c.post(f'/api/travel/plans/{pid}/guide', data={'country': 'JP', 'city': 'Kyoto', **form})
 
 
 def publish(c, pid, **form):
@@ -150,6 +150,8 @@ def test_only_the_owner_publishes_and_nothing_is_public_before_that(alice, bob, 
 
 
 def test_publishing_needs_a_city_and_something_to_show(alice, trip):
+    for bad in ('', 'jp', 'ZZ', 'Japan'):
+        refused(post_guide(alice, trip, country=bad), 400, 'GUIDE_COUNTRY_REQUIRED')
     refused(post_guide(alice, trip, city='  '), 400, 'GUIDE_CITY_REQUIRED')
     refused(post_guide(alice, trip, city='x' * 61), 400, 'GUIDE_TEXT_TOO_LONG')
     refused(post_guide(alice, trip, intro='x' * 201), 400, 'GUIDE_TEXT_TOO_LONG')
@@ -234,7 +236,7 @@ def test_an_admin_takes_a_guide_down_and_the_owner_cannot_work_around_it(alice, 
 
 # ── What a visitor can read ───────────────────────────────────────────────────
 
-CARD = {'id', 'title', 'city', 'intro', 'cover_url', 'num_days', 'shared_by', 'updated_at', 'mine'}
+CARD = {'id', 'title', 'country', 'city', 'intro', 'cover_url', 'num_days', 'shared_by', 'updated_at', 'mine'}
 
 
 def test_the_public_view_is_an_allowlist_in_reading_order(alice, visitor, trip):
@@ -277,16 +279,27 @@ def test_the_author_shows_by_display_name_and_never_by_username(alice, visitor, 
     assert 'alice' not in r.get_data(as_text=True).lower()
 
 
-def test_search_by_city_and_paging(alice, visitor, monkeypatch):
-    for name, city in (('A', 'Kyoto'), ('B', '东京 Tokyo'), ('C', '100%'), ('D', 'Évora')):
+def test_search_by_place_and_paging(alice, root, visitor, monkeypatch):
+    places = lambda c: c.get('/api/travel/guides/places').get_json()['places']   # noqa: E731
+    assert places(visitor) == []
+    ids = {}
+    for name, country, city in (('A', 'JP', 'KYOTO'), ('B', 'JP', '东京'), ('C', 'JP', 'Kyoto'), ('D', 'PT', 'Évora')):
         pid = new_plan(alice, name)
         add_entry(alice, pid, day_number=1, name='x')
-        publish(alice, pid, city=city)
-    find = lambda q: [g['title'] for g in visitor.get('/api/travel/guides', query_string={'city': q})   # noqa: E731
-                      .get_json()['guides']]
-    assert find('') == ['D', 'C', 'B', 'A'], 'newest first'
-    assert find('évora') == find('ÉVORA') == ['D']
-    assert find('KYO') == ['B', 'A'] and find(' 东京 ') == ['B'] and find('%') == ['C'] and find('_') == []
+        ids[name] = publish(alice, pid, country=country, city=city)
+    assert places(visitor) == [{'country': 'JP', 'cities': ['Kyoto', '东京']}, {'country': 'PT', 'cities': ['Évora']}], \
+        'only places with a guide; one entry for two spellings'
+    find = lambda **q: [g['title'] for g in visitor.get('/api/travel/guides', query_string=q)   # noqa: E731
+                        .get_json()['guides']]
+    assert find() == ['D', 'C', 'B', 'A'], 'newest first'
+    assert find(country='JP') == ['C', 'B', 'A'] and find(country='JP', city='Kyoto') == ['C', 'A']
+    assert find(country='PT', city='Évora') == ['D'] and find(country='PT', city='Kyoto') == []
+
+    # What cannot be read is not offered either.
+    root.put(f"/api/travel/guides/{ids['D']}/taken-down", json={'taken_down': True})
+    assert [p['country'] for p in places(visitor)] == ['JP'] and [p['country'] for p in places(root)] == ['JP', 'PT']
+    root.put(f"/api/travel/guides/{ids['D']}/taken-down", json={'taken_down': False})
+
     monkeypatch.setattr(travel_guide_db, 'PAGE_SIZE', 2)
     page = lambda o: visitor.get(f'/api/travel/guides?offset={o}').get_json()   # noqa: E731
     assert ([g['title'] for g in page(0)['guides']], page(0)['has_more']) == (['D', 'C'], True)
@@ -406,7 +419,7 @@ def test_a_guide_id_opens_no_plan(alice, carol, trip):
     for method, path in (('get', ''), ('put', ''), ('delete', ''), ('post', '/save'), ('post', '/entries'),
                          ('get', '/bill'), ('post', '/guide'), ('delete', '/guide')):
         assert getattr(carol, method)(f'/api/travel/plans/{gid}{path}',
-                                      **({'data': {'city': 'x'}} if path == '/guide' else {'json': {'name': 'x'}})
+                                      **({'data': {'country': 'JP', 'city': 'x'}} if path == '/guide' else {'json': {'name': 'x'}})
                                       ).status_code == 404, (method, path)
 
 

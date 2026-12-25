@@ -25,6 +25,15 @@ from Backend.Controller.travel_db import MAX_DAYS, TravelEntry, TravelPlan, Trav
 CITY_MAX = 60
 INTRO_MAX = 200
 PAGE_SIZE = 24
+# ISO 3166-1 alpha-2. Names are the browser's business (lib/countries.js).
+COUNTRIES = (
+    'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ '
+    'CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR '
+    'GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP '
+    'KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT '
+    'MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW '
+    'SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ '
+    'UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW').split()
 _COPIED = ('type', 'time_start', 'time_end', 'name', 'address', 'notes')
 
 
@@ -35,6 +44,7 @@ class TravelGuide(travel_db.Base):
     plan_id    = Column(String(10), nullable=False, unique=True)
     author     = Column(String(64), nullable=False)
     title      = Column(Text, nullable=False)
+    country    = Column(String(2), nullable=False)   # one of COUNTRIES
     city       = Column(String(CITY_MAX), nullable=False)
     city_key   = Column(String(CITY_MAX * 3), nullable=False)   # casefolded; SQLite's lower() knows A-Z only
     intro      = Column(String(INTRO_MAX), nullable=False, default='')
@@ -79,7 +89,7 @@ def _shared_by(s, username):
 
 def _card(s, g, viewer, is_admin):
     out = {
-        'id': g.id, 'title': g.title, 'city': g.city, 'intro': g.intro, 'cover_url': g.cover_url,
+        'id': g.id, 'title': g.title, 'country': g.country, 'city': g.city, 'intro': g.intro, 'cover_url': g.cover_url,
         'num_days': g.num_days, 'shared_by': _shared_by(s, g.author),
         'updated_at': g.updated_at.isoformat(), 'mine': viewer is not None and g.author == viewer,
     }
@@ -88,15 +98,32 @@ def _card(s, g, viewer, is_admin):
     return out
 
 
-def list_guides(city='', offset=0, viewer=None, is_admin=False):
+def _listed(s, is_admin):
+    q = s.query(TravelGuide)
+    return q if is_admin else q.filter(TravelGuide.taken_down.is_(False))
+
+
+def list_places(is_admin=False):
+    """[{'country', 'cities'}]: only where there is a guide to read. Spellings
+    that differ by case are one city, shown as last published."""
+    with travel_db.Session() as s:
+        rows = (_listed(s, is_admin).with_entities(TravelGuide.country, TravelGuide.city_key, TravelGuide.city)
+                .order_by(TravelGuide.updated_at).all())
+    places = {}
+    for country, key, city in rows:
+        places.setdefault(country, {})[key] = city
+    return [{'country': c, 'cities': [places[c][k] for k in sorted(places[c])]} for c in sorted(places)]
+
+
+def list_guides(country='', city='', offset=0, viewer=None, is_admin=False):
     """(cards, has_more), newest first. An admin also sees what was taken
     down, or there would be no way back to it."""
     with travel_db.Session() as s:
-        q = s.query(TravelGuide)
-        if not is_admin:
-            q = q.filter(TravelGuide.taken_down.is_(False))
-        if city.strip():
-            q = q.filter(TravelGuide.city_key.contains(city.strip().casefold(), autoescape=True))
+        q = _listed(s, is_admin)
+        if country:
+            q = q.filter(TravelGuide.country == country)
+        if city:
+            q = q.filter(TravelGuide.city_key == city.casefold())
         rows = q.order_by(TravelGuide.updated_at.desc(), TravelGuide.id).offset(offset).limit(PAGE_SIZE + 1).all()
         return [_card(s, g, viewer, is_admin) for g in rows[:PAGE_SIZE]], len(rows) > PAGE_SIZE
 
@@ -153,7 +180,7 @@ def owner_view(plan_id, username):
         if not g:
             return None
         return {
-            'id': g.id, 'city': g.city, 'intro': g.intro, 'cover_url': g.cover_url,
+            'id': g.id, 'country': g.country, 'city': g.city, 'intro': g.intro, 'cover_url': g.cover_url,
             'show_notes': bool(g.show_notes), 'taken_down': bool(g.taken_down),
             'updated_at': g.updated_at.isoformat(),
             # Has the trip changed since the guide was last updated?
@@ -162,8 +189,10 @@ def owner_view(plan_id, username):
         }
 
 
-def check_publish(plan_id, username, city, intro):
+def check_publish(plan_id, username, country, city, intro):
     """Everything that can refuse a publish, before a cover is uploaded."""
+    if country not in COUNTRIES:
+        raise GuideError('GUIDE_COUNTRY_REQUIRED')
     if not city:
         raise GuideError('GUIDE_CITY_REQUIRED')
     if len(city) > CITY_MAX or len(intro) > INTRO_MAX:
@@ -177,7 +206,7 @@ def check_publish(plan_id, username, city, intro):
             raise GuideError('GUIDE_EMPTY')
 
 
-def publish(plan_id, username, city, intro, show_notes, cover=None, remove_cover=False):
+def publish(plan_id, username, country, city, intro, show_notes, cover=None, remove_cover=False):
     """Publish the plan as it is now, or bring its guide up to date. `cover` is
     a new (key, url). Returns the R2 key of a cover no longer in use, or None."""
     with travel_db.Session() as s:
@@ -195,6 +224,7 @@ def publish(plan_id, username, city, intro, show_notes, cover=None, remove_cover
             old = g.cover_key
             g.cover_key, g.cover_url = cover or (None, None)
         g.title, g.num_days = plan.name, plan.num_days
+        g.country = country
         g.city, g.city_key, g.intro, g.show_notes = city, city.casefold(), intro, show_notes
         g.entries = json.dumps(entries, ensure_ascii=False)
         g.updated_at = datetime.utcnow()

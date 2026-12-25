@@ -66,6 +66,7 @@ async function run(width, lang) {
   const T = TRIP[lang]
   const tag = `${width}-${lang}`
   const city = `${T.city} ${tag}`   // runs share one instance; each finds its own guide
+  const country = 'JP'
   const shot = async (page, name, fullPage = false) => {
     await page.mouse.move(0, 0)
     await page.waitForTimeout(400)   // let button and dialog transitions finish
@@ -92,7 +93,10 @@ async function run(width, lang) {
   const start = dialog.getByRole('button', { name: D.guide.start, exact: true })
   await start.waitFor()
   assert.equal(await start.isDisabled(), true, 'the city is required')
-  await dialog.locator('#tg-city').fill(city)
+  await dialog.locator('#tg-country').selectOption(country)
+  // A country without guides goes straight to typing; one with guides offers its cities first.
+  if (await dialog.locator('#tg-city').count()) await dialog.locator('#tg-city').selectOption({ label: D.guide.otherCity })
+  await dialog.locator('#tg-city-own').fill(city)
   await dialog.locator('#tg-intro').fill(T.intro)
   if (process.env.TG_COVER) {
     await dialog.locator('input[type="file"]').setInputFiles(process.env.TG_COVER)
@@ -114,10 +118,13 @@ async function run(width, lang) {
   await s.page.locator('.tg-card').first().waitFor()
   assert.equal(new URL(s.page.url()).pathname, '/travel/guides', 'no bounce to sign-in')
   await shot(s.page, '3-list')
-  const search = s.page.getByRole('searchbox', { name: D.guides.search })
-  await search.fill('zzz')
-  await s.page.getByText(D.guides.noMatch.replace('{city}', 'zzz')).waitFor()
-  await search.fill(city.toUpperCase())
+  const box = s.page.getByRole('search', { name: D.guides.search }).getByRole('combobox')
+  assert.equal(await box.nth(1).isDisabled(), true, 'the country comes first')
+  assert.ok((await box.nth(0).locator('option').count()) < 10, 'only countries that have a guide')
+  await box.nth(0).selectOption(country)
+  await box.nth(1).selectOption(city)
+  await s.page.waitForFunction(() => document.querySelectorAll('.tg-card').length === 1)
+  await shot(s.page, '3b-search')
   const card = s.page.locator(`.tg-card[href="${guidePath}"]`)
   await card.waitFor()
   for (const text of [T.name, city, T.intro, D.guides.by.replace('{name}', 'Mia Chen')]) {
@@ -209,6 +216,8 @@ async function run(width, lang) {
   await s.page.getByRole('heading', { name: T.name, exact: true }).waitFor()
   await a.page.goto(`${base}/travel?join=${planId}`)
   await a.page.getByRole('button', { name: D.guide.isPublic }).click()
+  await dialog.locator('#tg-city').waitFor()
+  assert.equal(await dialog.locator('#tg-city').inputValue(), city, 'its city is one of the choices now')
   await dialog.getByText(D.guide.outdated.split('{date}')[1].trim(), { exact: false }).waitFor()
   await shot(a.page, '11-outdated')
   await dialog.locator('input[type="checkbox"]').check()

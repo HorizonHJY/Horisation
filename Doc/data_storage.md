@@ -102,6 +102,7 @@ One row per published trip; a snapshot, so nothing here follows the trip until t
 | id | VARCHAR(16) PK | 16 random hex characters, not the plan id |
 | plan_id | VARCHAR(10) UNIQUE | Internal only: the plan id can edit and is never sent out |
 | author | VARCHAR(64) | Username, internal only; readers get the display name |
+| country | VARCHAR(2) | ISO 3166-1 code |
 | city_key | VARCHAR(180) | `city` casefolded; what the search matches |
 | title, city, intro, num_days | | `title` is the trip's name at publishing |
 | cover_key, cover_url | TEXT NULL | R2 prefix `guides/` |

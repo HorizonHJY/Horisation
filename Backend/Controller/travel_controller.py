@@ -122,6 +122,7 @@ def delete_plan(plan_id):
 _GUIDE_ERRORS = {
     'INVALID_JSON':        ('Send a JSON object.', 400),
     'BAD_DAY':             ('Pick a day that is there.', 400),
+    'GUIDE_COUNTRY_REQUIRED': ('Choose the country.', 400),
     'GUIDE_CITY_REQUIRED': ('Enter the destination city.', 400),
     'GUIDE_TEXT_TOO_LONG': ('The city or the introduction is too long.', 400),
     'GUIDE_EMPTY':         ('Add something to the trip before publishing it.', 400),
@@ -166,11 +167,11 @@ def my_guide(plan_id):
 @travel_bp.route('/plans/<plan_id>/guide', methods=['POST'])
 @login_required
 def publish_guide(plan_id):
-    """Form fields city, intro, show_notes ('1'), remove_cover ('1') and an
+    """Form fields country (two letters), city, intro, show_notes ('1'), remove_cover ('1') and an
     optional file `cover`. Publishes, or updates the guide that is there."""
     me = request.current_user['username']
-    city, intro = (' '.join(request.form.get(k, '').split()) for k in ('city', 'intro'))   # one line each
-    guides.check_publish(plan_id, me, city, intro)
+    country, city, intro = (' '.join(request.form.get(k, '').split()) for k in ('country', 'city', 'intro'))
+    guides.check_publish(plan_id, me, country, city, intro)
     cover, file = None, request.files.get('cover')
     if file and file.filename:
         problem = r2_manager.check_image(file)
@@ -183,7 +184,7 @@ def publish_guide(plan_id):
             current_app.logger.exception('Guide cover upload failed')
             raise guides.GuideError('COVER_UPLOAD_FAILED')
     try:
-        old = guides.publish(plan_id, me, city, intro, request.form.get('show_notes') == '1',
+        old = guides.publish(plan_id, me, country, city, intro, request.form.get('show_notes') == '1',
                              cover, request.form.get('remove_cover') == '1')
     except Exception:
         _drop_cover(cover and cover[0])
@@ -202,10 +203,18 @@ def unpublish_guide(plan_id):
 @travel_bp.route('/guides', methods=['GET'])
 @login_optional
 def list_guides():
-    """Open to visitors. ?city= matches part of the destination; ?offset=."""
+    """Open to visitors. ?country= and ?city= as /guides/places gives them; ?offset=."""
     offset = max(0, min(request.args.get('offset', 0, type=int), 100_000))
-    items, more = guides.list_guides(request.args.get('city', ''), offset, *_viewer())
+    items, more = guides.list_guides(request.args.get('country', ''), request.args.get('city', ''), offset, *_viewer())
     return jsonify({'ok': True, 'guides': items, 'has_more': more})
+
+
+@travel_bp.route('/guides/places', methods=['GET'])
+@login_optional
+def list_guide_places():
+    """`places`: where there are guides, for the search. `countries`: every
+    code a guide can be published under."""
+    return jsonify({'ok': True, 'places': guides.list_places(_viewer()[1]), 'countries': guides.COUNTRIES})
 
 
 @travel_bp.route('/guides/<guide_id>', methods=['GET'])

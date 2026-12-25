@@ -2,15 +2,20 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { errText, useI18n } from '../i18n'
+import { countryOptions } from '../lib/countries'
 import ImageCropModal from './ImageCropModal'
 import Modal, { ConfirmDialog } from './Modal'
 
 /* The owner publishes a trip as a public guide, or updates or removes the one
    that is there. A guide is a copy of the trip as it was at that moment. */
+const OTHER = '\u0000other'   // no city can be called this
+
 export default function GuidePublishDialog({ plan, onChange, onClose, showToast }) {
-  const { t, fmt } = useI18n()
+  const { t, fmt, lang } = useI18n()
   const [guide, setGuide] = useState(undefined)   // undefined: loading, null: none yet
-  const [form, setForm] = useState({ city: '', intro: '', show_notes: false })
+  const [form, setForm] = useState({ country: '', city: '', intro: '', show_notes: false })
+  const [where, setWhere] = useState({ places: [], countries: [] })
+  const [typing, setTyping] = useState(false)     // a city that has no guide yet
   const [cover, setCover] = useState({ file: null, url: '', remove: false })
   const [cropping, setCropping] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -21,12 +26,18 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
 
   function load(g) {
     setGuide(g)
-    if (g) setForm({ city: g.city, intro: g.intro, show_notes: g.show_notes })
+    if (g) setForm({ country: g.country, city: g.city, intro: g.intro, show_notes: g.show_notes })
     setCover({ file: null, url: g?.cover_url || '', remove: false })
   }
   useEffect(() => {
     let alive = true
-    api.get(url).then(d => { if (alive) { if (d.ok) load(d.guide); else setError(errText(d, t)) } })
+    Promise.all([api.get(url), api.get('/api/travel/guides/places')]).then(([d, w]) => {
+      if (!alive) return
+      const failed = [d, w].find(x => !x.ok)
+      if (failed) { setError(errText(failed, t)); return }
+      setWhere(w)
+      load(d.guide)
+    })
     return () => { alive = false }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -46,6 +57,7 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
     setBusy(true)
     setError('')
     const body = new FormData()
+    body.append('country', form.country)
     body.append('city', form.city.trim())
     body.append('intro', form.intro.trim())
     body.append('show_notes', form.show_notes ? '1' : '0')
@@ -75,6 +87,8 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
       confirmLabel={t('travel.guide.stop')} busy={busy} onConfirm={stop} onClose={() => setStopping(false)} />
   }
 
+  const cities = where.places.find(p => p.country === form.country)?.cities || []
+  const ownCity = typing || !cities.length || (form.city !== '' && !cities.includes(form.city))
   const set = key => e => setForm(f => ({ ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
   return (
     <Modal onClose={onClose} title={t('travel.guide.title')} className="tp-modal">
@@ -95,9 +109,34 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
                       <Link to={`/travel/guides/${guide.id}`}>{t('travel.guide.view')}</Link>
                     </p>
                   : <p>{t('travel.guide.body')}</p>}
-                <label className="form-label fw-medium small" htmlFor="tg-city">{t('travel.guide.city')} *</label>
-                <input id="tg-city" className="form-control mb-3" required maxLength={60} value={form.city} onChange={set('city')}
-                  placeholder={t('travel.guide.cityPlaceholder')} />
+                <label className="form-label fw-medium small" htmlFor="tg-country">{t('travel.guide.country')} *</label>
+                <select id="tg-country" className="form-select mb-3" required value={form.country}
+                  onChange={e => { setTyping(false); setForm(f => ({ ...f, country: e.target.value, city: '' })) }}>
+                  <option value="" disabled>{t('travel.guide.pickCountry')}</option>
+                  {countryOptions(where.countries, lang).map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
+                </select>
+                {form.country && (
+                  <>
+                    <label className="form-label fw-medium small" htmlFor={cities.length ? 'tg-city' : 'tg-city-own'}>{t('travel.guide.city')} *</label>
+                    {cities.length > 0 && (
+                      <select id="tg-city" className={`form-select ${ownCity ? 'mb-2' : 'mb-3'}`} required value={ownCity ? OTHER : form.city}
+                        onChange={e => {
+                          const other = e.target.value === OTHER
+                          setTyping(other)
+                          setForm(f => ({ ...f, city: other ? '' : e.target.value }))
+                        }}>
+                        <option value="" disabled>{t('travel.guide.pickCity')}</option>
+                        {cities.map(c => <option key={c} value={c}>{c}</option>)}
+                        <option value={OTHER}>{t('travel.guide.otherCity')}</option>
+                      </select>
+                    )}
+                    {ownCity && (
+                      <input id="tg-city-own" className="form-control mb-3" required maxLength={60} value={form.city}
+                        onChange={e => { setTyping(true); set('city')(e) }}
+                        aria-label={t('travel.guide.city')} placeholder={t('travel.guide.cityPlaceholder')} />
+                    )}
+                  </>
+                )}
                 <label className="form-label fw-medium small" htmlFor="tg-intro">{t('travel.guide.intro')} ({t('common.optional')})</label>
                 <input id="tg-intro" className="form-control mb-3" maxLength={200} value={form.intro} onChange={set('intro')}
                   placeholder={t('travel.guide.introPlaceholder')} />
@@ -133,7 +172,7 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
                   {t('travel.guide.stop')}
                 </button>
               )}
-              <button type="submit" className="btn btn-primary" disabled={busy || !form.city.trim()}>
+              <button type="submit" className="btn btn-primary" disabled={busy || !form.country || !form.city.trim()}>
                 {busy && <span className="spinner-border spinner-border-sm me-1" />}
                 {t(guide ? 'travel.guide.update' : 'travel.guide.start')}
               </button>
