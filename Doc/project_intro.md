@@ -93,7 +93,7 @@ Images are stored in Cloudflare R2; only the public URL is kept in the database.
 | Tasks | `/tasks` | All | Bounty / task board |
 | Tarot | `/tarot` | All | 78-card Rider–Waite–Smith deck: shuffle, choose your own three, past / present / future, tap a card to look closer, then an optional AI reading of the three together (DeepSeek; user 1 / vip 3 / admin ∞ per Chicago day) with a 1–5 fit rating. Server-side shuffle; the AI reads the spread the server drew, by id. `horizon`-only 09-08 → 09-10, open to everyone since |
 | Profile | `/profile` | All | Update display name, email, password, avatar, contact info (with hide toggle) |
-| Gomoku (Online) | `/fun/gomoku-online` | horizon, admin, svip | Five in a Row for two plus watchers over Socket.IO: ready-up, clocks, undo, reconnect, results. See `Doc/gomoku.md` |
+| Gomoku (Online) | `/fun/gomoku-online` | All (svip+ until 2026-12-25) | Five in a Row for two plus watchers over Socket.IO: ready-up, clocks, undo, reconnect, results. See `Doc/gomoku.md` |
 | Travel Planner | `/travel` | All (vip+ until 2026-09-20) | Multi-day itinerary planner, shareable 6-char plan id |
 | Bill Split | `/bill-split` | horizon, admin, svip, vip | Bill splitting, shareable 6-char bill id |
 | Admin | `/admin` | admin permission | User management (create, edit, reset password, delete, role) + invite code management (horizon only) |
@@ -215,8 +215,7 @@ Horisation/
   to everyone:
   - All members: Main (Home), Trade (Market, Tasks, Housing, FX), Social (Friends, Groups,
     Message Board, Places),
-    For Fun → Tarot, Toolkit → Memo, Travel Planner
-  - `horizon` / `admin` / `svip` additionally see: For Fun → Online Gomoku
+    For Fun → Tarot, Party Games → Online Gomoku, Toolkit → Memo, Travel Planner
   - `vip` and above additionally see: Toolkit → Bill Split
   - Users with `admin` permission: the Admin section
   - A section only renders if at least one of its items is visible
