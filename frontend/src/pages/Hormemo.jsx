@@ -18,9 +18,6 @@ const TYPE_ICON = {
   errand: 'fa-shopping-bag', grocery: 'fa-shopping-cart', bill: 'fa-file-invoice-dollar', health: 'fa-heartbeat',
   social: 'fa-user-friends', idea: 'fa-lightbulb', reminder: 'fa-bell',
 }
-// The header filter leaves grocery out: the Shopping section is that filter,
-// and the inbox never contains those rows.
-const FILTER_TYPES = TYPES.filter(ty => ty !== 'grocery')
 const PRIORITIES = ['low', 'normal', 'high']
 
 // Left rail: the calendar views the backend already answers natively (today /
@@ -203,6 +200,7 @@ export default function Hormemo() {
   const [renaming, setRenaming] = useState(null) // list being renamed
   const [newListOpen, setNewListOpen] = useState(false)
   const navRef = useRef(null)
+  const loadSeq = useRef(0)
   const addInputRef = useRef(null)
   const focusAfterEdit = useRef(null)            // memo id whose edit button gets focus back
   const toastTimer = useRef(null)
@@ -217,9 +215,14 @@ export default function Hormemo() {
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
   const shopping = view === 'grocery' && listId === null
-  const activeType = shopping ? '' : typeFilter   // the shopping list has one type, so no filter there
+  // The shopping list has one type, so it has no filter; the inbox never holds
+  // grocery rows, so that choice is neither offered nor applied there.
+  const inInbox = view === 'inbox' && listId === null
+  const filterTypes = inInbox ? TYPES.filter(ty => ty !== 'grocery') : TYPES
+  const activeType = shopping || !filterTypes.includes(typeFilter) ? '' : typeFilter
 
   const loadMemos = async () => {
+    const seq = ++loadSeq.current
     if (birthdayRoute || view === 'birthdays') return
     setLoading(true)
     const params = new URLSearchParams()
@@ -227,6 +230,7 @@ export default function Hormemo() {
     else if (view) params.set('view', view)
     if (activeType) params.set('type', activeType)
     const d = await api.get('/api/memos/?' + params.toString())
+    if (seq !== loadSeq.current) return   // a newer view was opened meanwhile
     if (d.ok) setMemos(d.memos || [])
     setLoading(false)
   }
@@ -258,7 +262,7 @@ export default function Hormemo() {
   }, [editing, memos])
 
   // The inbox does not show shopping items, so say where one went.
-  const leavesInbox = (type) => type === 'grocery' && view === 'inbox' && listId === null
+  const leavesInbox = (type) => type === 'grocery' && inInbox
 
   const createMemo = async () => {
     if (!form.content.trim()) { showToast(t('memo.contentRequired'), 'danger'); return }
@@ -302,7 +306,8 @@ export default function Hormemo() {
       ...repeatPayload(editing),
     })
     if (!d.ok) { showToast(errText(d, t), 'danger'); return }
-    showToast(t(leavesInbox(editing.type) ? 'memo.movedToShopping' : 'memo.updated')); setEditing(null); loadMemos()
+    const leftShopping = shopping && editing.type !== 'grocery'
+    showToast(t(leavesInbox(editing.type) ? 'memo.movedToShopping' : leftShopping ? 'memo.movedFromShopping' : 'memo.updated')); setEditing(null); loadMemos()
   }
 
   const selectView = (v) => {
@@ -487,7 +492,7 @@ export default function Hormemo() {
 
             <NavSection id="shopping" title={t('memo.sections.shopping')} half>
               <button type="button" className={`hm-nav__item ${shopping ? 'is-active' : ''}`}
-                      onClick={() => selectView('grocery')}>
+                      aria-current={shopping ? 'page' : undefined} onClick={() => selectView('grocery')}>
                 <i className="fas fa-shopping-cart" aria-hidden="true" />
                 <span>{t('memo.shoppingList')}</span>
               </button>
@@ -544,10 +549,10 @@ export default function Hormemo() {
                 <span className="hm-summary__item"><strong>{doneCount}</strong> {t('memo.done')}</span>
               </div>
               {!shopping && (
-                <select className={`hm-type-filter ${typeFilter ? 'is-set' : ''}`} value={typeFilter}
+                <select className={`hm-type-filter ${activeType ? 'is-set' : ''}`} value={activeType}
                         onChange={e => setTypeFilter(e.target.value)} aria-label={t('memo.typeFilter')}>
                   <option value="">{t('memo.allTypes')}</option>
-                  {FILTER_TYPES.map(ty => <option key={ty} value={ty}>{t(`memo.types.${ty}`)}</option>)}
+                  {filterTypes.map(ty => <option key={ty} value={ty}>{t(`memo.types.${ty}`)}</option>)}
                 </select>
               )}
               {activeType && (

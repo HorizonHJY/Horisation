@@ -284,6 +284,7 @@ const en = {
     "shoppingList": "Shopping list",
     "addShoppingItem": "Add something to buy…",
     "movedToShopping": "Added to the shopping list.",
+    "movedFromShopping": "Moved off the shopping list.",
     "projects": "Projects",
     "rename": "Rename",
     "renameAria": "Rename {name}",

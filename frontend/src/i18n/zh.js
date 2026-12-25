@@ -284,6 +284,7 @@ const zh = {
     "shoppingList": "购物清单",
     "addShoppingItem": "添加要买的东西…",
     "movedToShopping": "已放进购物清单。",
+    "movedFromShopping": "已移出购物清单。",
     "projects": "项目",
     "rename": "重命名",
     "renameAria": "重命名 {name}",

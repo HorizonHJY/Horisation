@@ -7689,15 +7689,15 @@ button.fr-chip:hover { filter: brightness(.96); }
   .hm-nav__group--half { grid-column: auto; }
   .hm-nav__group-label { padding: 0 0 4px; }
   /* One line per section: chips scroll sideways, never wrap. The strip runs
-     to the rail's edges so a cut-off chip shows there is more; the block
+     to the rail's edges so a cut-off chip shows there is more; the 4px
      padding keeps focus rings from being clipped. */
   .hm-nav__items {
     flex-direction: row; gap: 6px;
-    margin-inline: -16px; padding: 3px 16px; scroll-padding-inline: 16px;
+    margin-inline: -16px; padding: 4px 16px; scroll-padding-inline: 16px;
     overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
   }
   .hm-nav__items::-webkit-scrollbar { display: none; }
-  .hm-nav__group--half .hm-nav__items { margin-inline: 0; padding-inline: 0; }
+  .hm-nav__group--half .hm-nav__items { margin-inline: -4px; padding-inline: 4px; }
   .hm-nav__row { flex: 0 0 auto; }
   .hm-nav__item { flex: 0 0 auto; width: auto; max-width: 260px; min-height: 38px; padding: 6px 10px; border: 1px solid var(--border-soft); white-space: nowrap; }
   .hm-nav__item > span:last-child { overflow: hidden; text-overflow: ellipsis; }
@@ -7708,6 +7708,10 @@ button.fr-chip:hover { filter: brightness(.96); }
   /* Rows have no side inset here; the box grows into the page gutter so its
      text still lines up with the plain rows. */
   .hm-task--high:not(.is-done), .hm-task--low:not(.is-done) { margin-inline: -8px; padding-inline: 8px; }
+}
+/* Tablet / narrow window: room for a second line, and a mouse cannot swipe. */
+@media (min-width: 601px) and (max-width: 1023.98px) {
+  .hm-nav__items { flex-wrap: wrap; }
 }
 @media (max-width: 1023.98px) and (pointer: coarse) {
   .hm-nav__item { min-height: var(--tap-min); }

@@ -2205,7 +2205,7 @@ def get_memos(username: str, status: str = None, memo_type: str = None,
                 q = q.filter_by(status='completed')
             elif view == 'inbox':
                 q = q.filter(Memo.list_id.is_(None), Memo.status != 'completed',
-                             Memo.type != 'grocery')
+                             or_(Memo.type.is_(None), Memo.type != 'grocery'))
             elif view == 'grocery':
                 q = q.filter(Memo.type == 'grocery', Memo.status != 'completed')
         q = q.order_by(Memo.due_date.asc().nullslast(), Memo.due_time.asc().nullslast(),
