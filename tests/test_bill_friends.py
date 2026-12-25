@@ -105,7 +105,7 @@ def test_a_friend_becomes_both_a_participant_and_a_member(client):
 
     # The ledger splits on the display name, not the login.
     assert d['participant'] == 'Bob Smith'
-    assert d['bill']['participants'] == ['Bob Smith']
+    assert d['bill']['participants'] == ['Alice Wang', 'Bob Smith']
     # And the account may now open the ledger from its own list.
     assert members_of(bill['id']) == ['bob']
 
@@ -133,7 +133,7 @@ def test_a_friend_without_a_display_name_gets_a_neutral_label(client):
     assert d['ok'], d
     assert d['participant'] == bill_controller.PARTICIPANT_FALLBACK_NAME
     assert d['participant'] == 'Member'      # matches i18n common.member
-    assert d['bill']['participants'] == ['Member']
+    assert d['bill']['participants'] == ['Alice Wang', 'Member']
     assert 'mute' not in d['bill']['participants']
     # Access is still granted; only the rendered name changed.
     assert members_of(bill['id']) == ['mute']
@@ -158,7 +158,7 @@ def test_a_non_friend_is_rejected_and_nothing_is_written(client):
 
     r = add_friend(client, bill['id'], 'carol')      # a real account, not a friend
     assert r.status_code == 400
-    assert bill_db.get_bill(bill['id'])['participants'] == []
+    assert bill_db.get_bill(bill['id'])['participants'] == ['Alice Wang']
     assert members_of(bill['id']) == []
 
 
@@ -198,7 +198,7 @@ def test_a_closed_ledger_rejects_new_friends(client):
     r = add_friend(client, bill['id'], 'bob')
     assert r.status_code == 409
     assert members_of(bill['id']) == []
-    assert bill_db.get_bill(bill['id'])['participants'] == []
+    assert bill_db.get_bill(bill['id'])['participants'] == ['Alice Wang']
 
 
 # ── Idempotency ───────────────────────────────────────────────────────────────
@@ -208,7 +208,7 @@ def test_adding_the_same_friend_twice_changes_nothing(client):
     first  = add_friend(client, bill['id'], 'bob').get_json()
     second = add_friend(client, bill['id'], 'bob').get_json()
     assert first['ok'] and second['ok']
-    assert second['bill']['participants'] == ['Bob Smith']
+    assert second['bill']['participants'] == ['Alice Wang', 'Bob Smith']
     assert members_of(bill['id']) == ['bob']
 
 
@@ -219,7 +219,7 @@ def test_re_adding_a_nameless_friend_is_still_a_no_op(client):
     assert add_friend(client, bill['id'], 'mute').status_code == 200
     second = add_friend(client, bill['id'], 'mute')
     assert second.status_code == 200
-    assert second.get_json()['bill']['participants'] == ['Member']
+    assert second.get_json()['bill']['participants'] == ['Alice Wang', 'Member']
     assert members_of(bill['id']) == ['mute']
 
 
@@ -236,7 +236,7 @@ def test_a_second_nameless_friend_is_refused_rather_than_merged(client):
     assert r.status_code == 409
     assert r.get_json()['code'] == 'PARTICIPANT_NAME_TAKEN'
     # Neither the participant row nor the access grant moved.
-    assert bill_db.get_bill(bill['id'])['participants'] == ['Member']
+    assert bill_db.get_bill(bill['id'])['participants'] == ['Alice Wang', 'Member']
     assert members_of(bill['id']) == ['mute']
 
 
@@ -250,7 +250,7 @@ def test_a_nameless_friend_is_fine_once_the_other_has_a_name(client):
         s.commit()
 
     assert add_friend(client, bill['id'], 'silent').status_code == 200
-    assert sorted(bill_db.get_bill(bill['id'])['participants']) == ['Member', 'Sil']
+    assert sorted(bill_db.get_bill(bill['id'])['participants']) == ['Alice Wang', 'Member', 'Sil']
     assert sorted(members_of(bill['id'])) == ['mute', 'silent']
 
 
@@ -271,7 +271,7 @@ def test_a_friend_already_entered_by_hand_is_linked_not_duplicated(client):
     client.post(f"/api/bill/bills/{bill['id']}/participants", json={'name': 'Bob Smith'})
 
     d = add_friend(client, bill['id'], 'bob').get_json()
-    assert d['bill']['participants'] == ['Bob Smith']
+    assert d['bill']['participants'] == ['Alice Wang', 'Bob Smith']
     assert members_of(bill['id']) == ['bob'], 'the hand-typed name gained account access'
 
 
@@ -287,7 +287,7 @@ def test_the_participant_list_never_carries_a_username(client):
     add_friend(client, bill['id'], 'mute')
 
     participants = bill_db.get_bill(bill['id'])['participants']
-    assert sorted(participants) == ['Bob Smith', 'Member']
+    assert sorted(participants) == ['Alice Wang', 'Bob Smith', 'Member']
     for account in ACCOUNTS:
         assert not any(account in p for p in participants), f'{account} leaked'
     # The accounts themselves are still linked, just not named in the ledger.
@@ -323,4 +323,91 @@ def test_the_route_does_not_read_an_account_from_the_path(client):
     r = client.post(f"/api/bill/bills/{bill['id']}/participants/friend",
                     json={'username': '../../bob'})
     assert r.status_code == 400
+    assert members_of(bill['id']) == []
+
+
+# ── Several at once ───────────────────────────────────────────────────────────
+
+def add_friends(c, bill_id, *usernames):
+    return c.post(f'/api/bill/bills/{bill_id}/participants/friend',
+                  json={'usernames': list(usernames)})
+
+
+def rename_account(username, display_name):
+    with market_db.Session() as s:
+        s.query(market_db.User).filter_by(username=username).one().display_name = display_name
+        s.commit()
+
+
+def test_several_friends_go_in_with_one_request(client):
+    bill = make_bill(client)
+    r = add_friends(client, bill['id'], 'bob', 'mute')
+    assert r.status_code == 200
+    d = r.get_json()
+    assert d['ok'] and d['failed'] == []
+    assert d['added'] == [{'username': 'bob', 'participant': 'Bob Smith'},
+                          {'username': 'mute', 'participant': 'Member'}]
+    assert d['bill']['participants'] == ['Alice Wang', 'Bob Smith', 'Member']
+    assert sorted(members_of(bill['id'])) == ['bob', 'mute']
+
+
+def test_one_taken_name_is_reported_and_the_others_still_go_in(client):
+    """silent and mute both read as the neutral label, so the second one
+    cannot be added; bob, after them in the list, still is."""
+    bill = make_bill(client)
+    d = add_friends(client, bill['id'], 'mute', 'silent', 'bob').get_json()
+    assert d['ok'], d
+    assert [a['username'] for a in d['added']] == ['mute', 'bob']
+    assert d['failed'] == [{'username': 'silent', 'name': 'Member',
+                            'code': 'PARTICIPANT_NAME_TAKEN'}]
+    assert sorted(members_of(bill['id'])) == ['bob', 'mute'], 'refused means no access either'
+
+
+def test_a_friend_named_like_the_creator_is_not_pooled_into_them(client):
+    """The creator is always on the ledger now, so a friend with the same
+    display name would otherwise land on the creator's balance."""
+    rename_account('bob', 'Alice Wang')
+    bill = make_bill(client)
+    d = add_friends(client, bill['id'], 'bob', 'mute').get_json()
+    assert [f['username'] for f in d['failed']] == ['bob']
+    assert [a['username'] for a in d['added']] == ['mute']
+    assert members_of(bill['id']) == ['mute']
+    assert add_friend(client, bill['id'], 'bob').status_code == 409
+
+
+def test_a_non_friend_in_the_batch_is_refused_without_naming_them(client):
+    bill = make_bill(client)
+    d = add_friends(client, bill['id'], 'carol', 'dave', 'alice', 'bob').get_json()
+    assert [a['username'] for a in d['added']] == ['bob']
+    assert d['failed'] == [{'username': u, 'name': None, 'code': 'NOT_A_FRIEND'}
+                           for u in ('carol', 'dave', 'alice')]
+    assert members_of(bill['id']) == ['bob']
+
+
+def test_a_repeated_or_already_added_friend_is_added_once(client):
+    bill = make_bill(client)
+    add_friends(client, bill['id'], 'bob', 'bob')
+    rename_account('bob', 'Robert')            # still the same person
+    d = add_friends(client, bill['id'], 'bob').get_json()
+    assert d['added'] == [{'username': 'bob', 'participant': 'Bob Smith'}]
+    assert d['bill']['participants'] == ['Alice Wang', 'Bob Smith']
+    assert members_of(bill['id']) == ['bob']
+
+
+@pytest.mark.parametrize('usernames', [[], ['  '], 'bob', [1], None, ['x'] * 1 + [str(i) for i in range(100)]])
+def test_a_malformed_batch_is_rejected(client, usernames):
+    bill = make_bill(client)
+    r = client.post(f"/api/bill/bills/{bill['id']}/participants/friend",
+                    json={'usernames': usernames})
+    assert r.status_code == 400
+    assert members_of(bill['id']) == []
+
+
+def test_a_batch_on_a_missing_or_closed_ledger_writes_nothing(client):
+    assert add_friends(client, 'NOPE12', 'bob').status_code == 404
+    bill = make_bill(client)
+    with bill_db.Session() as s:
+        s.get(bill_db.Bill, bill['id']).closed_at = datetime.utcnow()
+        s.commit()
+    assert add_friends(client, bill['id'], 'bob').status_code == 409
     assert members_of(bill['id']) == []

@@ -6,9 +6,16 @@
 
 打开一个账本后有三个标签：
 
-- **成员**：能打开账本的账号，和参与分摊的人。可以手动填名字，也可以从好友里选。
+- **成员**：能打开账本的账号，和参与分摊的人。创建者默认就在里面。可以手动填名字，也可以从好友里一次选几个。
 - **账单**：按类别和按付款人的图表、总计、账单列表；在这里记账、改账、删账。
 - **结算**：每个人的余额，以及谁该付给谁。付款人标记「已付」，收款人确认；全部确认后创建者可以关闭账本，关闭后不能再改账。
+
+## 成员规则
+
+- **创建者默认参与分摊**：新建账本时写入一行，关联账号。旧账本在启动时补上，只插入，不改账单和结算。
+- **同名访客不合并**：账本里已有和创建者同名的手写访客时，访客和他的账都不动，创建者以「名字 (2)」加入，成员表里写明「账单里显示为…」。旧账单里还提到、但成员已删掉的名字同样避开，否则那几笔账会重新算进结算。
+- **旅行账本不补**：它们从一开始就带创建者；没有，说明有人在旅行页把他移除了。
+- **从好友添加**：一次请求加几个人。名字已属于另一个账号的人不加，页面写出是谁，其他人照常加入。手写访客和所选好友同名时，沿用原规则关联到这位好友。
 
 ## 账单列表：按月分组和时间筛选
 
@@ -36,7 +43,7 @@
 ## 测试
 
 - 前端单元测试（`npm test`）：`billGroups.test.js`、`expenseDateGroups.test.js`。
-- 浏览器检查，接口是模拟的：`frontend/tests/bill-groups-check.mjs`、`frontend/tests/bill-friend-picker-check.mjs`。
-- 后端：`tests/test_travel_bill.py`、`tests/test_bill_friends.py`。
+- 浏览器检查，接口是模拟的：`frontend/tests/bill-groups-check.mjs`、`frontend/tests/bill-friend-picker-check.mjs`、`frontend/tests/bill-members-check.mjs`。
+- 后端：`tests/test_travel_bill.py`、`tests/test_bill_friends.py`、`tests/test_bill_members_table.py`、`tests/test_bill_creator.py`。
 
-计划：[按月折叠和筛选](plans/2026-12-24-bill-month-groups.md)、[从好友添加成员](plans/2026-12-23-bill-friend-picker.md)。
+计划：[按月折叠和筛选](plans/2026-12-24-bill-month-groups.md)、[从好友添加成员](plans/2026-12-23-bill-friend-picker.md)、[创建者默认分摊和好友多选](plans/2026-12-25-bill-creator-multiselect.md)。

@@ -108,6 +108,11 @@ export default function BillMembersTable({ rows, closed, viewer, createdBy, inUs
                   {row.is_owner && (
                     <span className="bill-members__owner">{t('bill.member.owner')}</span>
                   )}
+                  {row.ledger_name && (
+                    <span className="bill-members__ledger-name">
+                      {t('bill.members.ledgerName', { name: row.ledger_name })}
+                    </span>
+                  )}
                 </td>
                 <td>
                   <span className={`bill-members__type bill-members__type--${row.kind}`}>
