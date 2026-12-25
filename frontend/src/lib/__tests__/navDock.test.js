@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { NAV_SECTIONS } from '../../nav.js'
-import { navAllowed, sectionFor, dockFor, isUnder, DOCK_MAX, DOCK_MIN } from '../navDock.js'
+import { navAllowed, sectionFor, dockFor, isUnder, DOCK_MIN } from '../navDock.js'
 import { translate } from '../../i18n/dict.js'
 
 const user = (role) => ({ username: role, role })
@@ -25,25 +25,9 @@ test('no page sits in two groups', () => {
   assert.equal(new Set(all).size, all.length)
 })
 
-test('each group names at most three dock pages, and they are the agreed ones', () => {
-  const marked = Object.fromEntries(NAV_SECTIONS.map(s => [s.key, s.items.filter(i => i.dock).map(i => i.to)]))
-  assert.deepEqual(marked, {
-    main: [],
-    trade: ['/market', '/tasks', '/sublets'],
-    social: ['/friends', '/groups', '/feedback'],
-    fun: ['/tarot', '/bazi', '/mbti'],
-    game: ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover'],
-    toolkit: ['/hormemo', '/travel', '/bill-split'],
-  })
-  for (const list of Object.values(marked)) assert.ok(list.length <= DOCK_MAX)
-})
-
-test('FX and Places are in the menu but not on the bar', () => {
-  for (const to of ['/fx', '/places']) {
-    const item = NAV_SECTIONS.flatMap(s => s.items).find(i => i.to === to)
-    assert.ok(item, `${to} is in the menu`)
-    assert.ok(!item.dock, `${to} is not a dock page`)
-  }
+test('a dock name is part of the full name, so what is seen is also what is read out', () => {
+  for (const item of NAV_SECTIONS.flatMap(s => s.items).filter(i => i.dockLabel)) for (const lang of ['en', 'zh'])
+    assert.ok(translate(lang, item.label).includes(translate(lang, item.dockLabel)), `${lang}: ${item.to}`)
 })
 
 test('every title, label and dock label exists in both languages', () => {
@@ -74,30 +58,16 @@ test('sectionFor finds the group, or null outside every group', () => {
   for (const p of ['/profile', '/admin', '/u/mia', '/login', '/']) assert.equal(sectionFor(p), null, p)
 })
 
-test('horizon sees three pages in every group, current one marked', () => {
+test('horizon sees every page of every group, in menu order, current one marked', () => {
   const h = user('horizon')
-  const cases = [
-    ['/market', 'trade', 0], ['/tasks', 'trade', 1], ['/sublets', 'trade', 2],
-    ['/friends', 'social', 0], ['/groups', 'social', 1], ['/feedback', 'social', 2],
-    ['/tarot', 'fun', 0], ['/bazi', 'fun', 1], ['/mbti', 'fun', 2],
-    ['/fun/gomoku-online', 'game', 0], ['/fun/truth-or-dare', 'game', 1], ['/fun/undercover', 'game', 2],
-    ['/hormemo', 'toolkit', 0], ['/travel', 'toolkit', 1], ['/bill-split', 'toolkit', 2],
-  ]
-  for (const [path, key, index] of cases) {
-    const d = dockFor(path, h)
-    assert.equal(d.key, key, path)
-    assert.equal(d.items.length, 3, path)
-    assert.equal(d.activeIndex, index, path)
-  }
-})
-
-test('a group page that is not on the bar shows the bar with nothing selected', () => {
-  const h = user('horizon')
-  assert.deepEqual(paths(dockFor('/fx', h)), ['/market', '/tasks', '/sublets'])
-  assert.equal(dockFor('/fx', h).activeIndex, -1)
-  assert.equal(dockFor('/places/42', h).key, 'social')
-  assert.equal(dockFor('/places/42', h).activeIndex, -1)
-  assert.equal(dockFor('/farm', h).activeIndex, -1)
+  for (const s of NAV_SECTIONS.filter(s => s.key !== 'main')) s.items.forEach((item, i) => {
+    const d = dockFor(item.to, h)
+    assert.equal(d.key, s.key, item.to)
+    assert.deepEqual(paths(d), s.items.map(x => x.to), item.to)
+    assert.equal(d.activeIndex, i, item.to)
+  })
+  assert.equal(dockFor('/fun', h), null)
+  assert.equal(dockFor('/places/42', h).activeIndex, 3, 'a page below counts as its parent')
 })
 
 test('no bar on Home or outside the groups', () => {
@@ -106,7 +76,10 @@ test('no bar on Home or outside the groups', () => {
 })
 
 test('pages the viewer may not open are dropped, by the sidebar gate', () => {
-  // billSplit: vip and above.
+  // Pet and Farm: horizon only
+  assert.equal(dockFor('/tarot', user('horizon')).items.length, 5)
+  assert.deepEqual(paths(dockFor('/tarot', user('admin'))), ['/tarot', '/bazi', '/mbti'])
+  // billSplit: vip and above
   assert.deepEqual(paths(dockFor('/hormemo', user('user'))), ['/hormemo', '/travel'])
   assert.equal(dockFor('/hormemo', user('user')).activeIndex, 0)
   assert.equal(dockFor('/travel', user('vip')).items.length, 3)
@@ -114,7 +87,7 @@ test('pages the viewer may not open are dropped, by the sidebar gate', () => {
     const u = role && user(role)
     const d = dockFor(s.items[0].to, u)
     const menu = s.items.filter(i => navAllowed(i, u)).map(i => i.to)
-    if (d) for (const to of paths(d)) assert.ok(menu.includes(to), `${role}: ${to} is on the bar but not in the menu`)
+    if (d) assert.deepEqual(paths(d), menu, `${role}, ${s.key}: the bar and the menu agree`)
   }
 })
 
@@ -123,7 +96,7 @@ test('Online Gomoku is open to every signed-in role, and to no guest', () => {
   for (const role of ['horizon', 'admin', 'svip', 'vip', 'user']) {
     assert.ok(navAllowed(item, user(role)), `${role}: in the menu`)
     const d = dockFor('/fun/gomoku-online', user(role))
-    assert.deepEqual(paths(d), ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover'], role)
+    assert.deepEqual(paths(d), ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief'], role)
     assert.equal(d.activeIndex, 0, role)
   }
   assert.equal(navAllowed(item, null), false)
@@ -135,21 +108,20 @@ test('a page the viewer may not open gets no bar at all', () => {
   assert.equal(dockFor('/friends', null), null)
 })
 
-test('a guest: three trade pages, three fun pages, no social bar (one page left)', () => {
-  assert.deepEqual(paths(dockFor('/market', null)), ['/market', '/tasks', '/sublets'])
+test('a guest: the trade pages, three fun pages, no social bar (one page left)', () => {
+  assert.deepEqual(paths(dockFor('/market', null)), ['/market', '/tasks', '/sublets', '/fx'])
   assert.deepEqual(paths(dockFor('/tarot', null)), ['/tarot', '/bazi', '/mbti'])
   assert.equal(dockFor('/feedback', null), null)
   assert.equal(dockFor('/fun/truth-or-dare', null), null)
 })
 
-test('fewer than two pages left means no bar; more than three are cut to three', () => {
-  const I = (to, extra) => ({ to, label: 'x', guest: true, dock: true, ...extra })
+test('fewer than two pages left means no bar; there is no upper limit', () => {
+  const I = (to, extra) => ({ to, label: 'x', guest: true, ...extra })
   assert.equal(DOCK_MIN, 2)
   assert.equal(dockFor('/a', null, [{ key: 'k', title: 't', items: [I('/a'), I('/b', { roleOnly: 'horizon' })] }]), null)
-  assert.equal(dockFor('/a', null, [{ key: 'k', title: 't', items: [I('/a'), I('/b', { dock: false })] }]), null)
-  const five = [{ key: 'k', title: 't', items: ['/a', '/b', '/c', '/d', '/e'].map(p => I(p)) }]
-  assert.deepEqual(paths(dockFor('/a', null, five)), ['/a', '/b', '/c'])
-  assert.equal(dockFor('/e', null, five).activeIndex, -1)
+  const seven = [{ key: 'k', title: 't', items: ['/a', '/b', '/c', '/d', '/e', '/f', '/g'].map(p => I(p)) }]
+  assert.equal(dockFor('/a', null, seven).items.length, 7)
+  assert.equal(dockFor('/g', null, seven).activeIndex, 6)
 })
 
 test('navAllowed: guest flag, feature flag, roleOnly', () => {
