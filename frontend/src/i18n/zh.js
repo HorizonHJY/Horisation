@@ -2672,7 +2672,7 @@ const zh = {
       "friendAdded": "{name} 现在可以打开这个账本了。",
       "friendsAdded": "已添加 {n} 位好友，他们现在可以打开这个账本了。",
       "friendFailed": "添加好友失败，请重试。",
-      "friendNameTaken": "没加上：{names}。账本里已经有人用这个名字，请对方换一个显示名，再重新添加。",
+      "friendNameTaken": "没加上：{names}。账本里已有同名的人。请没加上的好友换一个显示名，再重新添加。",
       "friendNotFriend": "没加上：{names}。你们现在不是好友。"
     },
     "balance": {

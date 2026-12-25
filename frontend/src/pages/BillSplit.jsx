@@ -86,13 +86,16 @@ function CurrencyBadge({ amount, positive }) {
    in at once, and one who cannot be added does not hold up the rest. The list
    shows the friend's display name only — a username is a login, not
    a label — and a blank display name reads as a neutral "member". */
-function FriendPicker({ bill, onRefresh, onClose, showToast }) {
+function FriendPicker({ bill, busy, setBusy, onRefresh, onClose, showToast }) {
   const { t } = useI18n()
   const [friends, setFriends]   = useState([])
   const [selected, setSelected] = useState([])       // usernames, in the order picked
   const [state, setState]       = useState('loading')   // loading | ready | error
-  const [busy, setBusy]         = useState(false)
   const [refused, setRefused]   = useState([])       // one sentence per reason
+  const refusedRef = useRef(null)
+
+  // The Add button is disabled again after a partial add, so focus moves on.
+  useEffect(() => { if (refused.length) refusedRef.current?.focus() }, [refused])
 
   /* Mounted only while open, so every open reads the list again: a friendship
      made in another tab should show up. */
@@ -183,7 +186,7 @@ function FriendPicker({ bill, onRefresh, onClose, showToast }) {
         </fieldset>
       )}
       {refused.length > 0 && (
-        <div className="bill-friends__refused" role="alert">
+        <div className="bill-friends__refused" role="alert" tabIndex={-1} ref={refusedRef}>
           {refused.map(line => <p key={line}>{line}</p>)}
         </div>
       )}
@@ -214,7 +217,14 @@ function MembersPanel({ bill, onRefresh, showToast }) {
   const [name, setName] = useState('')
   const [loading, setLoading] = useState(false)
   const [picking, setPicking] = useState(false)
+  const [linking, setLinking] = useState(false)   // friends are being added
   const pickRef = useRef(null)
+  const wasPicking = useRef(false)
+  // Closing the picker removes the focused button; go back to what opened it.
+  useEffect(() => {
+    if (wasPicking.current && !picking) pickRef.current?.focus()
+    wasPicking.current = picking
+  }, [picking])
   const rows = memberRows(bill)
   const closed = !!bill.closed_at
 
@@ -300,13 +310,13 @@ function MembersPanel({ bill, onRefresh, showToast }) {
             <i className="fas fa-plus" aria-hidden="true" />{t('bill.members.addName')}
           </button>
           <button type="button" className="btn btn-outline-primary" ref={pickRef}
-            aria-expanded={picking} aria-controls="bill-friends-panel"
+            aria-expanded={picking} aria-controls="bill-friends-panel" disabled={linking}
             onClick={() => setPicking(o => !o)}>
             <i className="fas fa-user-group" aria-hidden="true" />{t('bill.members.fromFriends')}
           </button>
           {picking && (
-            <FriendPicker bill={bill} onRefresh={onRefresh} showToast={showToast}
-              onClose={() => { setPicking(false); pickRef.current?.focus() }} />
+            <FriendPicker bill={bill} busy={linking} setBusy={setLinking}
+              onRefresh={onRefresh} showToast={showToast} onClose={() => setPicking(false)} />
           )}
         </div>
       )}

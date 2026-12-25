@@ -136,13 +136,45 @@ def test_a_name_only_an_old_expense_mentions_is_not_brought_back(client):
     assert ledger(bill_id) == before
 
 
-def test_an_unreadable_expense_skips_that_bill_and_no_other(client):
+def test_a_same_named_member_does_not_inherit_the_guest(client):
+    """Creator, member and guest all read "Alice Wang". Giving the creator a
+    row of their own must not make the member the only candidate left for the
+    guest's money."""
+    with market_db.Session() as s:
+        s.query(market_db.User).filter_by(username='bob').one().display_name = 'Alice Wang'
+        s.commit()
+    bill_id = make_bill(client)['id']
+    make_old(bill_id)
+    insert_row(bill_id, 'Alice Wang')
+    add_expense(client, bill_id, 'Taxi', 90, 'Alice Wang', ['Alice Wang'])
+    bill_db.add_bill_member(bill_id, 'bob')
+
+    for _ in range(2):
+        bill_db.init_bill_db()
+        assert rows(bill_id) == [('Alice Wang', None), ('Alice Wang (2)', 'alice')]
+
+
+def test_a_profile_renamed_later_says_which_name_the_ledger_uses(client):
+    bill_id = make_bill(client)['id']
+    with market_db.Session() as s:
+        s.query(market_db.User).filter_by(username='alice').one().display_name = 'Al'
+        s.commit()
+    assert [(r['display_name'], r['ledger_name']) for r in view(bill_id)] == [('Al', 'Alice Wang')]
+
+
+def test_a_login_used_as_a_travel_name_is_never_offered_for_display(client):
+    bill_db.create_bill_for_plan('TRIP22', 'Kyoto', 'alice')
+    assert [(r['participant_name'], r['ledger_name']) for r in view('TRIP22')] == [('alice', None)]
+
+
+@pytest.mark.parametrize('among', ['not json', '5', 'null', '[1]', '[["a"]]'])
+def test_an_unreadable_expense_skips_that_bill_and_no_other(client, among):
     broken, fine = make_bill(client)['id'], make_bill(client)['id']
     for b in (broken, fine):
         make_old(b)
     with bill_db.engine.connect() as c:
         c.execute(text("insert into bill_expenses (id, bill_id, desc, amount, paid_by, split_among) "
-                       "values ('x', :b, 'd', 1, 'Ann', 'not json')"), {'b': broken})
+                       "values ('x', :b, 'd', 1, 'Ann', :among)"), {'b': broken, 'among': among})
         c.commit()
     bill_db.init_bill_db()
     assert rows(broken) == []

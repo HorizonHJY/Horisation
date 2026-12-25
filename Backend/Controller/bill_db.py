@@ -193,8 +193,6 @@ _LINKED_ACCOUNT_WHERE = '''
        and (u.username = (select created_by from bill_splits where id = bp.bill_id)
             or exists (select 1 from bill_members bm
                         where bm.bill_id = bp.bill_id and bm.username = u.username))
-       and not exists (select 1 from bill_participants own
-                        where own.bill_id = bp.bill_id and own.username = u.username)
 '''
 
 
@@ -274,32 +272,35 @@ def _backfill_creator_participants(c):
            {not_a_trip}
     ''')).fetchall()
     for bill_id, creator, display_name in rows:
-        used = {n for (n,) in c.execute(
-            text('select name from bill_participants where bill_id = :b'), {'b': bill_id})}
+        # One bill at a time: a row nobody can read must not keep the creators
+        # of every other bill off their ledgers.
         try:
+            used = {n for (n,) in c.execute(
+                text('select name from bill_participants where bill_id = :b'), {'b': bill_id})}
             for paid_by, among in c.execute(
                     text('select paid_by, split_among from bill_expenses where bill_id = :b'),
                     {'b': bill_id}).fetchall():
                 used.add(paid_by)
                 used.update(json.loads(among))
-        except ValueError:
-            continue    # an unreadable expense: do not guess which names it uses
-        # Checked again inside the insert: several workers start at once.
-        c.execute(text('''
-            insert into bill_participants (id, bill_id, name, username)
-            select :id, :b, :n, :u
-             where not exists (select 1 from bill_participants
-                                where bill_id = :b and username = :u)
-        '''), {'id': str(uuid.uuid4()), 'b': bill_id, 'u': creator,
-               'n': _creator_name(display_name, used)})
-    c.commit()
+            # Checked again inside the insert: several workers start at once.
+            c.execute(text('''
+                insert into bill_participants (id, bill_id, name, username)
+                select :id, :b, :n, :u
+                 where not exists (select 1 from bill_participants
+                                    where bill_id = :b and username = :u)
+            '''), {'id': str(uuid.uuid4()), 'b': bill_id, 'u': creator,
+                   'n': _creator_name(display_name, used)})
+            c.commit()
+        except Exception:
+            c.rollback()
 
 
 def _backfill_participant_usernames(c):
     """Link old participant rows to the account they already stand for.
 
-    An account that already has a row on the bill is not matched again: a
-    second row reading like it is a guest with the same name.
+    An account that already has a row on the bill is not linked again: a
+    second row reading like it is a guest with the same name. It still counts
+    towards the ambiguity below, or the guest would fall to whoever is left.
 
     Ambiguity is left alone: when two linked accounts render as the same
     label the server cannot tell which one the row means, and a wrong guess
@@ -311,6 +312,9 @@ def _backfill_participant_usernames(c):
            SET username = (select u.username from user u {_LINKED_ACCOUNT_WHERE} limit 1)
          WHERE bp.username IS NULL
            AND (select count(*) from user u {_LINKED_ACCOUNT_WHERE}) = 1
+           AND not exists (select 1 from bill_participants own
+                            where own.bill_id = bp.bill_id
+                              and own.username = (select u.username from user u {_LINKED_ACCOUNT_WHERE}))
     '''))
     c.commit()
 
@@ -445,9 +449,10 @@ def members_view(bill_id):
     and it is `None` for an account that joined from a share link but was
     never added to the ledger itself. `username` is in the payload because the
     profile link and the friend button need it; nothing renders it.
-    `ledger_name` is set only when the ledger had to number an account's name
-    ("Sam (2)") because a guest already used it, so the table can say which of
-    the two the expense form means.
+    `ledger_name` is set when the expense form knows an account by another name
+    than its profile shows: a numbered one ("Sam (2)") because a guest already
+    used it, or the one from before a profile change. Travel bills store the
+    login as the name, and a login is never offered for display.
     """
     with Session() as s:
         bill = s.get(Bill, bill_id.upper())
@@ -482,7 +487,7 @@ def members_view(bill_id):
             'avatar_url':       a['avatar_url'] or '/avatars/fox.svg',
             'is_owner':         a['is_owner'],
             'participant_name': name,
-            'ledger_name':      name if (name or '').startswith(f"{a['display_name']} (") else None,
+            'ledger_name':      name if name not in (a['display_name'], a['username']) else None,
             'can_rename':       False,
             'can_delete':       not a['is_owner'],
         })

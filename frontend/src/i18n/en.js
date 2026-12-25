@@ -2709,7 +2709,7 @@ const en = {
       "friendAdded": "{name} can now open this book.",
       "friendsAdded": "Added {n} friends. They can now open this book.",
       "friendFailed": "Could not add your friends. Try again.",
-      "friendNameTaken": "Not added: {names}. Someone on this book already uses that name. Ask them to change their display name, then add them again.",
+      "friendNameTaken": "Not added: {names}. Already used on this book. Ask the friends who were not added to change their display name, then add them again.",
       "friendNotFriend": "Not added: {names}. You are no longer friends."
     },
     "balance": {

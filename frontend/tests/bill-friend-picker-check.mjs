@@ -72,6 +72,7 @@ async function check(width, lang, dict, theme) {
     const body = route.request().postDataJSON()
     posts.push(body)
     if (serverDown) return json({ ok: false, error: 'private account acct-aaa' }, 400)(route)
+    await sleep(150)
     const added = [], failed = []
     for (const username of body.usernames) {
       const f = FRIENDS.find(x => x.username === username)
@@ -143,6 +144,7 @@ async function check(width, lang, dict, theme) {
   assert.equal(await submit.innerText(), fill(m.addSelected, { n: 3 }))
   await shot('picked')
   await submit.click()
+  assert.equal(await pick.isDisabled(), true, 'the panel must stay open until the answer is in')
 
   // ── One refused, named, the other two in ────────────────────────────────
   const refused = panel.getByRole('alert')
@@ -152,6 +154,7 @@ async function check(width, lang, dict, theme) {
   await page.getByText(fill(m.friendsAdded, { n: 2 })).waitFor()
   await page.locator('.bill-members__table').getByText('Leo').waitFor()
   assert.equal(await boxes.count(), 3, 'the added friends must leave the list')
+  assert.equal(await refused.evaluate(el => el === document.activeElement), true, 'focus was lost')
   await shot('one-refused')
 
   // ── All in: the panel closes and focus returns ──────────────────────────

@@ -7182,7 +7182,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 4px;
   cursor: pointer; font-size: .92rem;
 }
-.bill-friends__row:hover { background: var(--bg-subtle); }
+@media (hover: hover) { .bill-friends__row:hover { background: var(--bg-subtle); } }
 .bill-friends__row input { width: 18px; height: 18px; flex: none; margin: 0; }
 .bill-friends__row:has(input:checked) .bill-friends__name { font-weight: 600; }
 .bill-friends__avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; flex: none; }
