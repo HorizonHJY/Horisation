@@ -68,6 +68,19 @@ built, never timestamps, so a wrong phone clock does not matter.
 `friends_socket.py` still owns the only `connect` / `disconnect` handlers;
 gomoku registers with `socketio_instance.on_disconnect`.
 
+Every event checks the login again (`validate_session`, as `chat_send` does), so
+an open socket stops working once the account is deactivated or suspended, or the
+login has ended. The answer is `INVALID_SESSION`, and that socket lets go of its
+room: a player then counts as away, with the usual two minutes. The check runs
+when a socket sends something, and only that socket lets go. One that stays
+silent, a second tab included, keeps receiving the room, and a player in it still
+counts as present until it sends something or closes.
+
+A room name goes through the shared `Backend/Service/content_filter.py`; a hit
+answers `CONTENT_BLOCKED` and no room is made. An empty name is not checked.
+Blocking someone does not affect Gomoku, and events have no rate limit; both are
+Horizon's decisions (2026-12-25).
+
 Tables: [`game_rooms`, `game_presence`](data_storage.md#table-game_rooms-online-gomoku).
 
 The server checks that a socket is signed in, not its role: `features.js` hides
