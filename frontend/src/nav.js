@@ -31,6 +31,7 @@ import {
   Cat,
   Sprout,
   VenetianMask,
+  Rat,
   UserCog,
   ServerCog,
   History,
@@ -89,6 +90,7 @@ export const NAV_SECTIONS = [
       { to: '/fun/gomoku-online',  icon: Globe,  label: 'nav.gomoku', dockLabel: 'nav.dock.gomoku', feature: 'onlineGomoku', dock: true },
       { to: '/fun/truth-or-dare',  icon: Sparkles, label: 'nav.truthOrDare', dock: true },
       { to: '/fun/undercover',     icon: VenetianMask, label: 'nav.undercover', dockLabel: 'nav.dock.undercover', dock: true },
+      { to: '/fun/cheese-thief',   icon: Rat, label: 'nav.cheeseThief' },
     ],
   },
   {

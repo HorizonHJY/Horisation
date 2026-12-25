@@ -95,7 +95,7 @@ test('away keeps the bar mounted but out of reach (the phone drawer)', () => {
 })
 
 test('the obstacle list names the chat, the group input and the batch bar', () => {
-  for (const sel of ['.fr-page.is-chat', '.gr-chat__input', '.market-bulk-bar']) assert.ok(DOCK_OBSTACLES.includes(sel), sel)
+  for (const sel of ['.fr-page.is-chat', '.gr-chat__input', '.market-bulk-bar', '.ct-stage.is-round']) assert.ok(DOCK_OBSTACLES.includes(sel), sel)
 })
 
 test('the stylesheet keeps its promises', () => {
