@@ -1,22 +1,27 @@
 /* ═══════════════════════════════════════════════════════════
-   Glass dock — the phone's bottom switcher (GlassDock.jsx)
+   Glass dock: the phone's bottom switcher (GlassDock.jsx)
 
    Layers, back to front:
-     1. backdrop blur + saturation: the page behind, smeared
-     2. tint: a vertical white (dark: slate) wash, so labels keep contrast
-     3. sheen (::before): a soft specular band along the top edge
-     4. rim: a bright inner edge and a hairline outer edge
-     5. thumb: the raised pill under the current page; it slides
-     6. icons and labels
+     1. backdrop: the page behind, lightly blurred so shapes and colours
+        still read, with its tones squeezed towards light (dark theme:
+        towards dark). That squeeze, not a thick wash, is what keeps the
+        icons readable on a black photo.
+     2. tint: a thin white (dark: slate) wash
+     3. body (::before): light pooling at the top left, a fainter return
+        along the bottom, an inner glow where the glass is thickest
+     4. rim (::after): a hairline that is bright where the light hits it
+     5. pill: the raised drop under the current page
+     6. icons; the name of the current page only
    Colours are the --dock-* tokens in index.css (light and dark).
    ═══════════════════════════════════════════════════════════ */
 
 .glass-dock {
-  --dock-pad: 6px;
   --dock-h: 64px;
   --dock-gap: 8px;       /* air between the bar and the home indicator */
+  --dock-side: 12px;     /* inside, left and right of the slots */
+  --dock-grow: 7px;      /* how far the pill reaches past its slot, each side */
   --dock-fill: linear-gradient(180deg, var(--dock-tint-hi), var(--dock-tint-lo));
-  --dock-slide: .44s cubic-bezier(.3, 1.3, .5, 1);
+  --dock-slide: .42s cubic-bezier(.3, 1.3, .5, 1);
 
   position: fixed;
   left: 50%;
@@ -24,49 +29,61 @@
   z-index: 90;           /* over the page; under the topbar (99), drawer (199+) and every dialog */
   transform: translateX(-50%);
   box-sizing: border-box;
-  width: min(calc(100% - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), calc(var(--dock-n, 3) * 124px + 2 * var(--dock-pad)));
+  width: min(calc(100% - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), calc(var(--dock-slots, 5) * 92px + 2 * var(--dock-side)));
   height: var(--dock-h);
-  padding: var(--dock-pad);
-  display: grid;
-  grid-template-columns: repeat(var(--dock-n, 3), minmax(0, 1fr));
-  border: 1px solid var(--dock-edge);
   border-radius: 999px;
   background: var(--dock-fill);
   box-shadow:
     0 0 0 .5px var(--dock-rim),
-    0 2px 6px var(--dock-shadow-near),
-    0 14px 34px var(--dock-shadow-far),
-    inset 0 1px 0 var(--dock-edge),
-    inset 0 -1px 0 var(--dock-rim);
+    0 1px 3px var(--dock-shadow-near),
+    0 12px 28px var(--dock-shadow-far);
   isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
   animation: glass-dock-in .36s cubic-bezier(.2, .8, .2, 1);
   transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, visibility 0s;
   /* Written out, not var(): some iPhone Safari versions ignore a custom
      property in -webkit-backdrop-filter and the bar loses its blur. The dark
      values are in the rule below. Keep the pair last and in this order, or
-     the CSS minifier drops one. */
-  -webkit-backdrop-filter: blur(22px) saturate(175%);
-  backdrop-filter: blur(22px) saturate(175%);
+     the CSS minifier drops one.
+     contrast + brightness lift pure black to a mid grey and leave white
+     white; measured by tests/glass-dock-check.mjs ("ink on ..."). */
+  -webkit-backdrop-filter: blur(5px) saturate(190%) contrast(0.56) brightness(1.28);
+  backdrop-filter: blur(5px) saturate(190%) contrast(0.56) brightness(1.28);
 }
-/* Dark: the page behind is dimmed before the wash. BaZi and Tarot keep a
-   light paper palette in dark mode and would otherwise wash the labels out. */
+/* Dark: the page behind is dimmed. BaZi and Tarot keep a light paper palette
+   in dark mode and would otherwise wash the labels out. */
 [data-theme="dark"] .glass-dock {
-  -webkit-backdrop-filter: blur(22px) saturate(180%) brightness(0.3);
-  backdrop-filter: blur(22px) saturate(180%) brightness(0.3);
+  -webkit-backdrop-filter: blur(5px) saturate(190%) brightness(0.42);
+  backdrop-filter: blur(5px) saturate(190%) brightness(0.42);
 }
 
-/* Sheen: light catching the top of the glass, brightest at the upper left. */
-.glass-dock::before {
+.glass-dock::before,
+.glass-dock::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 0;
   border-radius: inherit;
-  background:
-    radial-gradient(120% 90% at 14% -30%, var(--dock-sheen), transparent 58%),
-    linear-gradient(180deg, var(--dock-sheen), transparent 46%);
-  opacity: .7;
   pointer-events: none;
+}
+.glass-dock::before {
+  background:
+    radial-gradient(70% 90% at 12% -20%, var(--dock-sheen), transparent 70%),
+    radial-gradient(60% 60% at 88% 122%, var(--dock-sheen), transparent 72%);
+  box-shadow:
+    inset 0 0 10px var(--dock-glow),
+    inset 0 -6px 12px -6px var(--dock-glow),
+    inset 0 7px 10px -7px var(--dock-glow);
+}
+/* The rim: a 1px ring cut out of a diagonal gradient, so it catches light at
+   the top left and bottom right and nearly vanishes between. */
+.glass-dock::after {
+  padding: 1px;
+  background: linear-gradient(115deg, var(--dock-edge), var(--dock-edge-dim) 34%, var(--dock-edge-dim) 66%, var(--dock-edge));
+  -webkit-mask: linear-gradient(black, black) content-box, linear-gradient(black, black);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(black, black) content-box exclude, linear-gradient(black, black);
 }
 
 /* Stepping aside for a chat, a keyboard or a batch bar. */
@@ -83,75 +100,121 @@
   to   { opacity: 1; transform: translate(-50%, 0); }
 }
 
-/* ── The thumb ─────────────────────────────────────────── */
+/* ── The row ───────────────────────────────────── */
+.glass-dock__track {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  overflow: hidden;
+}
+/* Pages slide out under the curve of the glass instead of being cut. */
+.glass-dock__row.is-scroll {
+  -webkit-mask-image: linear-gradient(90deg, transparent 2px, black 26px, black calc(100% - 26px), transparent calc(100% - 2px));
+  mask-image: linear-gradient(90deg, transparent 2px, black 26px, black calc(100% - 26px), transparent calc(100% - 2px));
+}
+
+.glass-dock__line {
+  position: relative;
+  display: flex;
+  height: 100%;
+  margin: 0 var(--dock-side);
+}
+.glass-dock__row .glass-dock__item { flex: 1 0 0; }
+.glass-dock__row.is-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.glass-dock__row.is-scroll::-webkit-scrollbar { display: none; }
+/* 5.4 slots across: the cut-off sixth icon says there is more */
+.glass-dock__row.is-scroll .glass-dock__line { width: max-content; min-width: 0; }
+.glass-dock__row.is-scroll .glass-dock__item,
+.glass-dock__row.is-scroll .glass-dock__thumb {
+  flex: none;
+  width: calc((min(100vw, 508px) - 48px) / 5.4);
+}
+
+/* ── The pill: slides to the current page's place ──────── */
 .glass-dock__thumb {
   position: absolute;
-  z-index: 1;
-  top: var(--dock-pad);
-  bottom: var(--dock-pad);
-  left: var(--dock-pad);
-  width: calc((100% - 2 * var(--dock-pad)) / var(--dock-n, 3));
-  border: 1px solid var(--dock-thumb-edge);
-  border-radius: 999px;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(100% / var(--dock-slots, 5));
+  transition: transform var(--dock-slide);
+  pointer-events: none;
+}
+.glass-dock__thumb::before {
+  content: '';
+  position: absolute;
+  inset: 5px calc(-1 * var(--dock-grow));
+  border-radius: 27px;
   background: linear-gradient(180deg, var(--dock-thumb-hi), var(--dock-thumb-lo));
   box-shadow:
     0 1px 2px var(--dock-thumb-shadow),
-    0 6px 14px var(--dock-thumb-shadow),
-    inset 0 1px 0 var(--dock-thumb-edge);
-  transform: translateX(calc(var(--dock-i, 0) * 100%));
-  transition: transform var(--dock-slide), opacity .2s ease;
-  pointer-events: none;
+    0 5px 14px var(--dock-thumb-shadow),
+    inset 0 1px 0 var(--dock-thumb-edge),
+    inset 0 0 0 .5px var(--dock-thumb-edge),
+    inset 0 -5px 9px -5px var(--dock-thumb-edge);
 }
-/* On a group page that is not on the bar (FX, Places) nothing is selected. */
-.glass-dock__thumb.is-idle { opacity: 0; }
 
-/* ── Items ─────────────────────────────────────────────── */
+/* ── Items ─────────────────────────────────────────────────
+   The whole slot is the tap target: at least 53 x 64 px on a 320 px phone. */
 .glass-dock__item {
   position: relative;
-  z-index: 2;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 0 6px;
-  border-radius: 999px;
+  min-width: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 27px;
   color: var(--dock-ink);
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
-  transition: color .2s ease, transform .16s ease;
+  -webkit-touch-callout: none;
+  transition: color .2s ease;
 }
 .glass-dock__item:hover { color: var(--dock-ink); text-decoration: none; }
-.glass-dock__item:active { transform: scale(.95); }
 .glass-dock__item.is-active,
 .glass-dock__item.is-active:hover { color: var(--dock-ink-active); }
-/* border-radius again: the global :focus-visible rule in index.css loads later and would square the pill */
-.glass-dock__item:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: -3px; border-radius: 999px; }
+/* The ring is drawn on the pill's shape; the slot itself runs to the edge. */
+.glass-dock__item:focus-visible { outline: none; }
+.glass-dock__item:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 6px 0;
+  border: 2px solid var(--focus-outline);
+  border-radius: 26px;
+}
 
+/* Small on its own; the current page's grows and makes room for its name. */
 .glass-dock__icon {
   position: relative;
   display: grid;
   place-items: center;
   transition: transform var(--dock-slide);
 }
-.glass-dock__item.is-active .glass-dock__icon { transform: translateY(-1px) scale(1.06); }
+.glass-dock__item:active .glass-dock__icon { transform: scale(.9); }
+.glass-dock__item.is-active .glass-dock__icon { transform: translateY(-8px) scale(1.32); }
 
 .glass-dock__label {
-  max-width: 100%;
-  overflow: hidden;
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.4;   /* room for descenders: 1.15 cut the g of Housing */
   letter-spacing: .01em;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 5px) scale(.85);
+  transition: opacity .16s ease, transform var(--dock-slide);
 }
+.glass-dock__item.is-active .glass-dock__label { opacity: 1; transform: translate(-50%, 0); }
 
 .glass-dock__count {
   position: absolute;
-  top: -6px;
-  left: calc(100% - 7px);
+  top: -7px;
+  left: calc(100% - 8px);
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
@@ -162,7 +225,7 @@
   font-weight: 700;
   line-height: 16px;
   text-align: center;
-  box-shadow: 0 0 0 1.5px var(--dock-thumb-hi);
+  box-shadow: 0 0 0 1.5px var(--dock-thumb-edge);
 }
 
 /* ── Making room ───────────────────────────────────────────
@@ -210,30 +273,26 @@ body.dock-up .fb-page > .position-fixed.bottom-0 { bottom: calc(var(--dock-clear
 /* ── Fallbacks ─────────────────────────────────────────────
    No backdrop-filter, or the reader asked for less transparency or more
    contrast: a solid surface with an ordinary border and shadow, and a
-   solid tinted thumb. Same layout, same hit areas. */
+   solid tinted pill. Same layout, same hit areas. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass-dock { --dock-fill: var(--bg-surface); border-color: var(--border-medium); }
-  .glass-dock::before { display: none; }
-  .glass-dock__thumb { background: var(--accent-soft); border-color: transparent; box-shadow: none; }
+  .glass-dock { --dock-fill: var(--bg-surface); border: 1px solid var(--border-medium); }
+  .glass-dock::before, .glass-dock::after { display: none; }
+  .glass-dock__thumb::before { background: var(--accent-soft); box-shadow: none; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .glass-dock {
-    --dock-fill: var(--bg-surface);
-    border-color: var(--border-medium);
-  }
+  .glass-dock { --dock-fill: var(--bg-surface); border: 1px solid var(--border-medium); }
   .glass-dock,
   [data-theme="dark"] .glass-dock {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  .glass-dock::before { display: none; }
-  .glass-dock__thumb { background: var(--accent-soft); border-color: transparent; box-shadow: none; }
+  .glass-dock::before, .glass-dock::after { display: none; }
+  .glass-dock__thumb::before { background: var(--accent-soft); box-shadow: none; }
 }
-/* The site-wide rule (index.css) already cuts every transition to .08s, so the
-   thumb still shows where it went; here only the entrance, the spring's
-   overshoot and the press and lift effects go. */
+/* The site-wide rule (index.css) already cuts every transition to .08s; here
+   the entrance, the overshoot and the press effect go too. A row that
+   scrolls jumps into place (DockRow.jsx). */
 @media (prefers-reduced-motion: reduce) {
   .glass-dock { --dock-slide: .08s linear; animation: none; }
-  .glass-dock__item:active,
-  .glass-dock__item.is-active .glass-dock__icon { transform: none; }
+  .glass-dock__item:not(.is-active):active .glass-dock__icon { transform: none; }
 }
