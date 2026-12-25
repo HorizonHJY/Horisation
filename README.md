@@ -22,7 +22,7 @@ A private web platform for close friends — tools, community, and games in one 
 | **[Farm](Doc/farm.md)** | Horizon-only closed beta: a drawn day/dusk/night farm scene (hills, barn, fence, one tilled field), crops that grow in visible stages, a ring menu on each plot (plant, fertilize, dig up, harvest), first-harvest guide, big shop/warehouse cards, one-tap harvest of every ripe plot, clear unlock requirements with an XP guide, friend visits and a daily price board with 1-week / 1-month history |
 | **[MBTI](Doc/mbti.md)** | 25 or 60 statements on a five-point scale, scored to four letters plus A / T; earlier results stay in a list |
 | **Online Gomoku** | Real-time multiplayer Five in a Row over Socket.IO |
-| **Memo** | Personal memo & task tracker with priorities and tags |
+| **Memo** | Personal memo & task tracker: tasks, birthdays, a shopping list and projects in titled sections; High / Low priority memos sit in tinted boxes |
 | **Travel Planner** | Multi-day itineraries with a shareable plan id |
 | **[Bill Split](Doc/bill.md)** | Split a bill, shareable by id; expenses fold by month with a time filter, balances always count everything |
 | **CSV Workspace** | Upload, preview, and summarise CSV / Excel files |

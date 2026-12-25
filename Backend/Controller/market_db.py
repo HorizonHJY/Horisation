@@ -288,6 +288,7 @@ MEMO_TYPES = {
     'fitness':  'fa-dumbbell',
     'work':     'fa-briefcase',
     'errand':   'fa-shopping-bag',
+    'grocery':  'fa-shopping-cart',
     'bill':     'fa-file-invoice-dollar',
     'health':   'fa-heartbeat',
     'social':   'fa-user-friends',
@@ -2160,8 +2161,11 @@ def get_memos(username: str, status: str = None, memo_type: str = None,
               limit: int = 500, offset: int = 0) -> tuple:
     """Return (list_of_dicts, total_count) for the user's memos.
 
-    view: one of {today, tomorrow, week, planned, inbox} — overrides the
-          loose status/priority filters with a calendar-based cut.
+    view: one of {today, tomorrow, week, planned, inbox, completed, grocery}
+          — overrides the loose status/priority filters with a fixed cut.
+          'grocery' is the shopping list: open memos of type 'grocery', in a
+          project or not. The inbox leaves those out, so an item sits in one
+          place; the date views keep them, so a dated item still shows up.
     list_id: restrict to memos in that user list (null = "inbox").
 
     "Today" is the America/Chicago calendar date, matching the frontend's
@@ -2200,7 +2204,10 @@ def get_memos(username: str, status: str = None, memo_type: str = None,
             elif view == 'completed':
                 q = q.filter_by(status='completed')
             elif view == 'inbox':
-                q = q.filter(Memo.list_id.is_(None), Memo.status != 'completed')
+                q = q.filter(Memo.list_id.is_(None), Memo.status != 'completed',
+                             Memo.type != 'grocery')
+            elif view == 'grocery':
+                q = q.filter(Memo.type == 'grocery', Memo.status != 'completed')
         q = q.order_by(Memo.due_date.asc().nullslast(), Memo.due_time.asc().nullslast(),
                        Memo.created_at.desc())
         total = q.count()

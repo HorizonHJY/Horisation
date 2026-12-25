@@ -12,12 +12,15 @@ import { readRepeat, repeatPayload, repeatSummary, syncRepeatWithDate, EMPTY_REP
 
 // Fixed type list: the slug is stored, the label comes from the dictionary
 // (memo.types.<slug>), the icon from here. Order is the <select> order.
-const TYPES = ['general', 'study', 'fitness', 'work', 'errand', 'bill', 'health', 'social', 'idea', 'reminder']
+const TYPES = ['general', 'study', 'fitness', 'work', 'errand', 'grocery', 'bill', 'health', 'social', 'idea', 'reminder']
 const TYPE_ICON = {
   general: 'fa-circle', study: 'fa-book', fitness: 'fa-dumbbell', work: 'fa-briefcase',
-  errand: 'fa-shopping-bag', bill: 'fa-file-invoice-dollar', health: 'fa-heartbeat',
+  errand: 'fa-shopping-bag', grocery: 'fa-shopping-cart', bill: 'fa-file-invoice-dollar', health: 'fa-heartbeat',
   social: 'fa-user-friends', idea: 'fa-lightbulb', reminder: 'fa-bell',
 }
+// The header filter leaves grocery out: the Shopping section is that filter,
+// and the inbox never contains those rows.
+const FILTER_TYPES = TYPES.filter(ty => ty !== 'grocery')
 const PRIORITIES = ['low', 'normal', 'high']
 
 // Left rail: the calendar views the backend already answers natively (today /
@@ -166,6 +169,19 @@ function NameModal({ title, initial = '', busy = false, onSave, onClose }) {
   )
 }
 
+// ── One titled section of the left rail ──────────────────────────────────────
+// The items sit in their own box so that, stacked on a phone, they scroll
+// sideways while the title stays put. `half` lets two short sections share a
+// line there.
+function NavSection({ id, title, half = false, children }) {
+  return (
+    <div className={`hm-nav__group ${half ? 'hm-nav__group--half' : ''}`} role="group" aria-labelledby={`hm-nav-${id}`}>
+      <div className="hm-nav__group-label" id={`hm-nav-${id}`}>{title}</div>
+      <div className="hm-nav__items">{children}</div>
+    </div>
+  )
+}
+
 export default function Hormemo() {
   const { t, fmt } = useI18n()
   const location = useLocation()
@@ -186,6 +202,7 @@ export default function Hormemo() {
   const [confirm, setConfirm] = useState(null)   // { kind: 'memo' | 'list', item }
   const [renaming, setRenaming] = useState(null) // list being renamed
   const [newListOpen, setNewListOpen] = useState(false)
+  const navRef = useRef(null)
   const addInputRef = useRef(null)
   const focusAfterEdit = useRef(null)            // memo id whose edit button gets focus back
   const toastTimer = useRef(null)
@@ -199,13 +216,16 @@ export default function Hormemo() {
   }
   useEffect(() => () => clearTimeout(toastTimer.current), [])
 
+  const shopping = view === 'grocery' && listId === null
+  const activeType = shopping ? '' : typeFilter   // the shopping list has one type, so no filter there
+
   const loadMemos = async () => {
     if (birthdayRoute || view === 'birthdays') return
     setLoading(true)
     const params = new URLSearchParams()
     if (listId !== null) params.set('list_id', listId)
     else if (view) params.set('view', view)
-    if (typeFilter) params.set('type', typeFilter)
+    if (activeType) params.set('type', activeType)
     const d = await api.get('/api/memos/?' + params.toString())
     if (d.ok) setMemos(d.memos || [])
     setLoading(false)
@@ -219,6 +239,16 @@ export default function Hormemo() {
   }, [birthdayRoute])
   useEffect(() => { loadLists() }, [])
 
+  // Stacked, a nav row scrolls sideways: keep the selected chip in sight.
+  useEffect(() => {
+    const chip = navRef.current?.querySelector('.hm-nav__item.is-active')
+    const strip = chip?.closest('.hm-nav__items')
+    if (!strip || strip.scrollWidth <= strip.clientWidth) return
+    const c = chip.getBoundingClientRect(), s = strip.getBoundingClientRect(), pad = 16
+    if (c.left < s.left + pad) strip.scrollLeft -= s.left + pad - c.left
+    else if (c.right > s.right - pad) strip.scrollLeft += c.right - s.right + pad
+  }, [view, listId, birthdayRoute, lists])
+
   // Focus returns to the row's edit button once the edit row closes.
   useEffect(() => {
     if (editing === null && focusAfterEdit.current) {
@@ -227,15 +257,19 @@ export default function Hormemo() {
     }
   }, [editing, memos])
 
+  // The inbox does not show shopping items, so say where one went.
+  const leavesInbox = (type) => type === 'grocery' && view === 'inbox' && listId === null
+
   const createMemo = async () => {
     if (!form.content.trim()) { showToast(t('memo.contentRequired'), 'danger'); return }
     setAdding(true)
-    const payload = { content: form.content.trim(), type: form.type, priority: form.priority, ...repeatPayload(form) }
+    const type = shopping ? 'grocery' : form.type
+    const payload = { content: form.content.trim(), type, priority: form.priority, ...repeatPayload(form) }
     if (form.due_date) payload.due_date = form.due_date
     if (form.due_time) payload.due_time = form.due_time
     if (listId !== null) payload.list_id = listId
     const d = await api.post('/api/memos/', payload)
-    if (d.ok) { setForm(EMPTY_FORM); showToast(t('memo.added')); loadMemos() }
+    if (d.ok) { setForm(EMPTY_FORM); showToast(t(leavesInbox(type) ? 'memo.movedToShopping' : 'memo.added')); loadMemos() }
     else showToast(errText(d, t), 'danger')
     setAdding(false)
     addInputRef.current?.focus()
@@ -268,7 +302,7 @@ export default function Hormemo() {
       ...repeatPayload(editing),
     })
     if (!d.ok) { showToast(errText(d, t), 'danger'); return }
-    showToast(t('memo.updated')); setEditing(null); loadMemos()
+    showToast(t(leavesInbox(editing.type) ? 'memo.movedToShopping' : 'memo.updated')); setEditing(null); loadMemos()
   }
 
   const selectView = (v) => {
@@ -317,6 +351,7 @@ export default function Hormemo() {
 
   const heading = useMemo(() => {
     if (listId !== null) { const l = lists.find(x => x.id === listId); return l?.name || t('memo.list') }
+    if (view === 'grocery') return t('memo.shoppingList')
     const v = SMART_VIEWS.find(x => x.key === view); return v ? t(v.labelKey) : t('memo.memos')
   }, [view, listId, lists, t])
 
@@ -330,7 +365,7 @@ export default function Hormemo() {
     () => (sectioned ? groupByDue(memos, todayISO) : [{ key: null, items: memos }]),
     [memos, sectioned, todayISO],
   )
-  const emptyKey = typeFilter ? 'filtered' : listId !== null ? 'list' : (view || 'inbox')
+  const emptyKey = activeType ? 'filtered' : listId !== null ? 'list' : (view || 'inbox')
 
   const onAddKey = (e) => {
     if (e.key === 'Enter' && !isImeEnter(e)) { e.preventDefault(); createMemo() }
@@ -430,8 +465,8 @@ export default function Hormemo() {
             <span className="hm-rail__title">{t('nav.memo')}</span>
           </div>
 
-          <nav className="hm-nav">
-            <div className="hm-nav__group">
+          <nav className="hm-nav" ref={navRef}>
+            <NavSection id="tasks" title={t('memo.sections.tasks')}>
               {SMART_VIEWS.map(v => (
                 <button key={v.key}
                   className={`hm-nav__item ${view === v.key && listId === null ? 'is-active' : ''}`}
@@ -440,18 +475,25 @@ export default function Hormemo() {
                   <span>{t(v.labelKey)}</span>
                 </button>
               ))}
-            </div>
+            </NavSection>
 
-            <div className="hm-nav__group">
+            <NavSection id="dates" title={t('memo.sections.dates')} half>
               <button type="button" className={`hm-nav__item ${birthdayRoute ? 'is-active' : ''}`}
                       aria-current={birthdayRoute ? 'page' : undefined} onClick={() => selectView('birthdays')}>
                 <i className="fas fa-birthday-cake" aria-hidden="true" />
                 <span>{t('birthday.title')}</span>
               </button>
-            </div>
+            </NavSection>
 
-            <div className="hm-nav__group">
-              <div className="hm-nav__group-label">{t('memo.projects')}</div>
+            <NavSection id="shopping" title={t('memo.sections.shopping')} half>
+              <button type="button" className={`hm-nav__item ${shopping ? 'is-active' : ''}`}
+                      onClick={() => selectView('grocery')}>
+                <i className="fas fa-shopping-cart" aria-hidden="true" />
+                <span>{t('memo.shoppingList')}</span>
+              </button>
+            </NavSection>
+
+            <NavSection id="projects" title={t('memo.projects')}>
               {lists.map(l => (
                 <div key={l.id} className="hm-nav__row">
                   <button
@@ -486,7 +528,7 @@ export default function Hormemo() {
                 <i className="fas fa-plus" aria-hidden="true" />
                 <span>{t('memo.addProject')}</span>
               </button>
-            </div>
+            </NavSection>
           </nav>
         </aside>
 
@@ -501,12 +543,14 @@ export default function Hormemo() {
                 <span className="hm-summary__item"><strong>{activeCount}</strong> {t('memo.active')}</span>
                 <span className="hm-summary__item"><strong>{doneCount}</strong> {t('memo.done')}</span>
               </div>
-              <select className={`hm-type-filter ${typeFilter ? 'is-set' : ''}`} value={typeFilter}
-                      onChange={e => setTypeFilter(e.target.value)} aria-label={t('memo.typeFilter')}>
-                <option value="">{t('memo.allTypes')}</option>
-                {TYPES.map(ty => <option key={ty} value={ty}>{t(`memo.types.${ty}`)}</option>)}
-              </select>
-              {typeFilter && (
+              {!shopping && (
+                <select className={`hm-type-filter ${typeFilter ? 'is-set' : ''}`} value={typeFilter}
+                        onChange={e => setTypeFilter(e.target.value)} aria-label={t('memo.typeFilter')}>
+                  <option value="">{t('memo.allTypes')}</option>
+                  {FILTER_TYPES.map(ty => <option key={ty} value={ty}>{t(`memo.types.${ty}`)}</option>)}
+                </select>
+              )}
+              {activeType && (
                 <button type="button" className="hm-head__clear" onClick={() => setTypeFilter('')}>{t('memo.clearFilter')}</button>
               )}
             </div>
@@ -523,13 +567,15 @@ export default function Hormemo() {
               value={form.content}
               onChange={e => setForm(f => ({ ...f, content: e.target.value }))}
               onKeyDown={onAddKey}
-              placeholder={t('memo.addTask')}
-              aria-label={t('memo.addTask')}
+              placeholder={t(shopping ? 'memo.addShoppingItem' : 'memo.addTask')}
+              aria-label={t(shopping ? 'memo.addShoppingItem' : 'memo.addTask')}
             />
-            <div className="hm-add__meta">
-              <select className="hm-add__sel hm-add__type" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} aria-label={t('memo.typeLabel')}>
-                {TYPES.map(ty => <option key={ty} value={ty}>{t(`memo.types.${ty}`)}</option>)}
-              </select>
+            <div className={`hm-add__meta ${shopping ? 'hm-add__meta--no-type' : ''}`}>
+              {!shopping && (
+                <select className="hm-add__sel hm-add__type" value={form.type} onChange={e => setForm(f => ({ ...f, type: e.target.value }))} aria-label={t('memo.typeLabel')}>
+                  {TYPES.map(ty => <option key={ty} value={ty}>{t(`memo.types.${ty}`)}</option>)}
+                </select>
+              )}
               <select className={`hm-add__sel hm-add__prio hm-prio-sel hm-prio-sel--${prioOf(form)}`} value={form.priority} onChange={e => setForm(f => ({ ...f, priority: e.target.value }))} aria-label={t('memo.priorityLabel')}>
                 {PRIORITIES.map(p => <option key={p} value={p}>{t(`memo.priorities.${p}`)}</option>)}
               </select>
