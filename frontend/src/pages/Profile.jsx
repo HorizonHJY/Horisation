@@ -12,7 +12,7 @@ import Cat from '../components/CatArt'
 import PushToggle from '../components/PushToggle'
 import ZodiacPill from '../components/ZodiacPill'
 import { mbtiBadgeClass, mbtiLabel } from '../lib/mbti'
-import { shownVersion } from '../lib/release'
+import { shownVersion, sortReleasesDesc, summaryOf } from '../lib/release'
 import { currentAsset, latestAsset, buildIdOf, refreshApp } from '../components/UpdatePrompt'
 import './Profile.css'
 
@@ -120,29 +120,41 @@ function PetCard({ pet }) {
   )
 }
 
+const RECENT_RELEASES = 3
+
 /** Version + "Check for updates". The number is the newest row of the
  *  version history (`/api/version`, what System → Version shows); the build's
  *  own number stands in while that loads or if it fails. The check compares
  *  the entry script this page runs with the one in a fresh index.html — the
  *  same test UpdatePrompt makes on its own timer — but on demand, with the
- *  answer shown in place. */
+ *  answer shown in place. Below it, what the three newest releases changed;
+ *  a check reads that list again, so a release found by the check is in it. */
 function AppVersionCard() {
-  const { t } = useI18n()
+  const { t, lang, fmt } = useI18n()
   const [state, setState] = useState('idle')   // idle | checking | latest | available | unknown
   const [busy, setBusy] = useState(false)
   const [version, setVersion] = useState(BUILD_VERSION)
+  const [releases, setReleases] = useState([])
   const build = buildIdOf(currentAsset())
+
+  // Extra reading, not a function: if it fails the section stays as it was.
+  const loadReleases = async () => {
+    const res = await api.get(`/api/version/history?limit=${RECENT_RELEASES}`)
+    if (res?.ok) setReleases(sortReleasesDesc(res.releases).slice(0, RECENT_RELEASES))
+  }
 
   useEffect(() => {
     let cancelled = false
     api.get('/api/version')
       .then(res => { if (!cancelled) setVersion(shownVersion(res, BUILD_VERSION)) })
       .catch(() => {})   // api.get does not throw; if it ever does, the build's number stays
+    loadReleases()
     return () => { cancelled = true }
   }, [])
 
   const check = async () => {
     setState('checking')
+    loadReleases()
     const mine = currentAsset()
     const latest = await latestAsset()
     if (!mine || !latest) return setState('unknown')
@@ -174,6 +186,22 @@ function AppVersionCard() {
         {state === 'available' && <span>{t('profile.version.available')}</span>}
         {state === 'unknown'   && <span className='text-muted'>{t('profile.version.unknown')}</span>}
       </div>
+      {releases.length > 0 && (
+        <div className='release-notes'>
+          <h6 id='release-notes-title' className='release-notes__title'>{t('profile.version.recent')}</h6>
+          <ol className='release-notes__list' aria-labelledby='release-notes-title' data-testid='release-notes'>
+            {releases.map(r => (
+              <li key={r.version} className='release-notes__item'>
+                <div className='release-notes__head'>
+                  <span className='release-notes__version'>{r.version}</span>
+                  <time className='release-notes__date' dateTime={r.released_at}>{fmt.date(r.released_at)}</time>
+                </div>
+                {summaryOf(r, lang) && <p className='release-notes__text'>{summaryOf(r, lang)}</p>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
     </section>
   )
 }

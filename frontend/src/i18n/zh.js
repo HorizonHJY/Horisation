@@ -2345,7 +2345,8 @@ const zh = {
       "check": "检查更新",
       "latest": "已是最新版本。",
       "available": "有新版本可用，刷新即可加载。",
-      "unknown": "暂时无法检查，请稍后再试。"
+      "unknown": "暂时无法检查，请稍后再试。",
+      "recent": "最近更新"
     },
     "badges": {
       "hideZodiac": "隐藏星座徽章",
