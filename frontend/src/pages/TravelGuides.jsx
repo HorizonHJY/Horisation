@@ -6,7 +6,7 @@ import { pageIcon } from '../nav'
 import FramedPhoto from '../components/FramedPhoto'
 import { PageHead } from '../components/PageShell'
 import TravelTabs from '../components/TravelTabs'
-import { countryName, countryOptions, placeName, placeOptions } from '../lib/countries'
+import { countryOptions, placeLabel, placeOptions } from '../lib/countries'
 import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
 
 function GuideCard({ guide: g }) {
@@ -22,7 +22,7 @@ function GuideCard({ guide: g }) {
       <div className="tg-card__body">
         <h2 className="tg-card__title">{g.title}</h2>
         <p className="tg-card__meta">
-          <i className="fas fa-map-marker-alt" aria-hidden="true" /> {placeName(g.country, g.city, t)} · {countryName(g.country, lang)} · {t('travel.days', { count: g.num_days, n: g.num_days })}
+          <i className="fas fa-map-marker-alt" aria-hidden="true" /> {placeLabel(g.country, g.city, lang, t)} · {t('travel.days', { count: g.num_days, n: g.num_days })}
         </p>
         {g.intro && <p className="tg-card__intro">{g.intro}</p>}
         {g.shared_by && <p className="tg-card__by">{t('travel.guides.by', { name: g.shared_by })}</p>}

@@ -2,20 +2,17 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { errText, useI18n } from '../i18n'
-import { US_STATES, countryOptions, placeOptions } from '../lib/countries'
 import ImageCropModal from './ImageCropModal'
 import Modal, { ConfirmDialog } from './Modal'
+import PlaceFields from './PlaceFields'
 
 /* The owner publishes a trip as a public guide, or updates or removes the one
    that is there. A guide is a copy of the trip as it was at that moment. */
-const OTHER = '\u0000other'   // no city can be called this
-
 export default function GuidePublishDialog({ plan, onChange, onClose, showToast }) {
-  const { t, fmt, lang } = useI18n()
+  const { t, fmt } = useI18n()
   const [guide, setGuide] = useState(undefined)   // undefined: loading, null: none yet
   const [form, setForm] = useState({ country: '', city: '', intro: '', show_notes: false })
   const [where, setWhere] = useState({ places: [], countries: [] })
-  const [typing, setTyping] = useState(false)     // a city that has no guide yet
   const [cover, setCover] = useState({ file: null, url: '', remove: false })
   const [cropping, setCropping] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -26,7 +23,9 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
 
   function load(g) {
     setGuide(g)
-    if (g) setForm({ country: g.country, city: g.city, intro: g.intro, show_notes: g.show_notes })
+    // Where the trip goes now; an update brings the guide up to date with it.
+    const place = plan.country && (plan.city || !g) ? plan : g
+    setForm({ country: place?.country || '', city: place?.city || '', intro: g?.intro || '', show_notes: !!g?.show_notes })
     setCover({ file: null, url: g?.cover_url || '', remove: false })
   }
   useEffect(() => {
@@ -67,8 +66,10 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
     setBusy(false)
     if (!d.ok) { setError(errText(d, t)); return }
     showToast(t(guide ? 'travel.guide.updated' : 'travel.guide.published'))
-    load(d.guide)
-    onChange(true)
+    onChange({ is_public: true, country: d.guide.country, city: d.guide.city })
+    setForm(f => ({ ...f, city: d.guide.city }))
+    setGuide(d.guide)
+    setCover({ file: null, url: d.guide.cover_url || '', remove: false })
   }
 
   async function stop() {
@@ -78,7 +79,7 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
     setStopping(false)
     if (!d.ok) { setError(errText(d, t)); return }
     showToast(t('travel.guide.stopped'))
-    onChange(false)
+    onChange({ is_public: false })
     onClose()
   }
 
@@ -87,12 +88,6 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
       confirmLabel={t('travel.guide.stop')} busy={busy} onConfirm={stop} onClose={() => setStopping(false)} />
   }
 
-  // A guide keeps the place it has even when it is no longer on offer.
-  const withOwn = (list, value) => (!value || list.includes(value) ? list : [...list, value])
-  const inUS = form.country === 'US'
-  const known = where.places.find(p => p.country === form.country)?.cities || []
-  const cities = inUS ? withOwn(US_STATES, guide?.country === 'US' && guide.city) : known
-  const ownCity = !inUS && (typing || !cities.length || (form.city !== '' && !cities.includes(form.city)))
   const set = key => e => setForm(f => ({ ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
   return (
     <Modal onClose={onClose} title={t('travel.guide.title')} className="tp-modal">
@@ -113,34 +108,8 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
                       <Link to={`/travel/guides/${guide.id}`}>{t('travel.guide.view')}</Link>
                     </p>
                   : <p>{t('travel.guide.body')}</p>}
-                <label className="form-label fw-medium small" htmlFor="tg-country">{t('travel.guide.country')} *</label>
-                <select id="tg-country" className="form-select mb-3" required value={form.country}
-                  onChange={e => { setTyping(false); setForm(f => ({ ...f, country: e.target.value, city: '' })) }}>
-                  <option value="">{t('travel.guide.pickCountry')}</option>
-                  {countryOptions(withOwn(where.countries, guide?.country), lang).map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
-                </select>
-                {form.country && (
-                  <>
-                    <label className="form-label fw-medium small" htmlFor={cities.length ? 'tg-city' : 'tg-city-own'}>{t(inUS ? 'travel.guide.state' : 'travel.guide.city')} *</label>
-                    {cities.length > 0 && (
-                      <select id="tg-city" className={`form-select ${ownCity ? 'mb-2' : 'mb-3'}`} required value={ownCity ? OTHER : form.city}
-                        onChange={e => {
-                          const other = e.target.value === OTHER
-                          setTyping(other)
-                          setForm(f => ({ ...f, city: other ? '' : e.target.value }))
-                        }}>
-                        <option value="">{t(inUS ? 'travel.guide.pickState' : 'travel.guide.pickCity')}</option>
-                        {placeOptions(form.country, cities, lang, t).map(c => <option key={c.value} value={c.value}>{c.name}</option>)}
-                        {!inUS && <option value={OTHER}>{t('travel.guide.otherCity')}</option>}
-                      </select>
-                    )}
-                    {ownCity && (
-                      <input id="tg-city-own" className="form-control mb-3" required maxLength={60} value={form.city}
-                        onChange={e => { setTyping(true); set('city')(e) }}
-                        aria-label={t('travel.guide.city')} placeholder={t('travel.guide.cityPlaceholder')} />
-                    )}
-                  </>
-                )}
+                <PlaceFields id="tg" required value={form} where={where} kept={guide || plan}
+                  onChange={place => setForm(f => ({ ...f, ...place }))} />
                 <label className="form-label fw-medium small" htmlFor="tg-intro">{t('travel.guide.intro')} ({t('common.optional')})</label>
                 <input id="tg-intro" className="form-control mb-3" maxLength={200} value={form.intro} onChange={set('intro')}
                   placeholder={t('travel.guide.introPlaceholder')} />

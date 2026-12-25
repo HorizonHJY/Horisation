@@ -31,6 +31,12 @@ export function placeName(country, city, t) {
   return country === 'US' && US_STATES.includes(city) ? t(`travel.states.${city}`) : city
 }
 
+/** "Japan, Kyoto" the way the reader's language orders it; the city may be empty. */
+export function placeLabel(country, city, lang, t) {
+  const name = countryName(country, lang)
+  return city ? t('travel.place', { country: name, city: placeName(country, city, t) }) : name
+}
+
 /** [{ value, name }] in the reader's own alphabetical order. */
 export function placeOptions(country, cities, lang, t) {
   return cities.map(value => ({ value, name: placeName(country, value, t) }))

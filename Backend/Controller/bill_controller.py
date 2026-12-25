@@ -155,9 +155,14 @@ def add_friend_participant(bill_id):
         return jsonify({'ok': False, 'error': 'Too many friends at once.'}), 400
 
     me = request.current_user['username']
+    # Somebody who joined from a link can already open the ledger; anyone on it
+    # may give them a name to split on, friend or not.
+    waiting = {m['username'] for m in bill_db.members_view(bill_id)
+               if m['kind'] == 'account' and m['participant_name'] is None}
     people, failed = [], []
     for username in names:
-        if username == me or not are_friends(me, username) or not db_get_user(username):
+        known = username in waiting or (username != me and are_friends(me, username))
+        if not known or not db_get_user(username):
             failed.append({'username': username, 'name': None, 'code': 'NOT_A_FRIEND'})
         else:
             people.append((username, (db_display_name(username) or '').strip()

@@ -403,9 +403,37 @@ def create_bill_for_plan(plan_id, name, username):
     return get_bill(plan_id)
 
 
+# ── The trip behind a bill ────────────────────────────────────────────────────
+# A travel plan and its bill have the same people. Both member tables live in
+# one file, so the two lists are kept together here, where members change.
+
+_PLANS_OF_BILL = 'select id from travel_plans where bill_id = :b'
+
+
+def _has_plans(s):
+    return bool(s.execute(text("select 1 from sqlite_master where type = 'table' "
+                               "and name = 'travel_plan_members'")).first())
+
+
+def _join_plan(s, bill_id, username):
+    if _has_plans(s):
+        s.execute(text('insert or ignore into travel_plan_members (plan_id, username, added_at) '
+                       'select id, :u, :now from travel_plans where bill_id = :b and created_by <> :u'),
+                  {'b': bill_id, 'u': username, 'now': datetime.utcnow().isoformat(' ')})
+
+
+def _on_plan(s, bill_id, username=None):
+    """Usernames that saved the trip, oldest first."""
+    if not _has_plans(s):
+        return []
+    rows = s.execute(text(f'select username from travel_plan_members where plan_id in ({_PLANS_OF_BILL}) '
+                          'order by added_at, id'), {'b': bill_id})
+    return [u for (u,) in rows if username in (None, u)]
+
+
 def bill_members(bill_id):
     """Accounts that can open this bill: the creator plus everyone who joined
-    from a share link. Display names come from the user table."""
+    from a share link, of the bill or of the trip it belongs to. Display names come from the user table."""
     from sqlalchemy import text
     with Session() as s:
         bill = s.get(Bill, bill_id.upper())
@@ -433,6 +461,15 @@ def bill_members(bill_id):
             out.append({'username': username,
                         'display_name': (display or '').strip() or MEMBER_FALLBACK_NAME,
                         'avatar_url': avatar or '/avatars/fox.svg', 'is_owner': False})
+        for username in _on_plan(s, bill.id):
+            if username in seen:
+                continue
+            seen.add(username)
+            u = s.execute(text('select display_name, avatar_url from user where username = :u'),
+                          {'u': username}).fetchone()
+            out.append({'username': username,
+                        'display_name': ((u[0] or '').strip() if u else '') or MEMBER_FALLBACK_NAME,
+                        'avatar_url': (u[1] if u else None) or '/avatars/fox.svg', 'is_owner': False})
         return out
 
 
@@ -566,6 +603,7 @@ def add_bill_member(bill_id, username):
                       .filter_by(bill_id=bill.id, username=username).first())
             if not exists:
                 s.add(BillMember(bill_id=bill.id, username=username))
+                _join_plan(s, bill.id, username)
                 s.commit()
         return get_bill(bill.id)
 
@@ -678,17 +716,11 @@ def add_accounts(bill_id, people):
                 own[username] = by_name[name] = row
             if username not in joined:
                 s.add(BillMember(bill_id=bill.id, username=username))
+                _join_plan(s, bill.id, username)
                 joined.add(username)
             out[username] = row.name
         s.commit()
         return out
-
-
-def remove_participant(bill_id, name):
-    with Session() as s:
-        s.query(BillParticipant).filter_by(bill_id=bill_id.upper(), name=name).delete()
-        s.commit()
-        return True
 
 
 def participant_in_use(bill_id, name):
@@ -876,7 +908,8 @@ def remove_account(bill_id, username):
         if bill.created_by == username:
             return 'owner'
         joined = bool(s.query(BillMember)
-                      .filter_by(bill_id=bill.id, username=username).first())
+                      .filter_by(bill_id=bill.id, username=username).first()
+                      or _on_plan(s, bill.id, username))
         linked = (s.query(BillParticipant)
                   .filter_by(bill_id=bill.id, username=username).first())
         name = linked.name if linked else None
@@ -892,6 +925,9 @@ def remove_account(bill_id, username):
                     s.delete(r)
         (s.query(BillMember)
           .filter_by(bill_id=bill_id.upper(), username=username).delete())
+        if _has_plans(s):
+            s.execute(text(f'delete from travel_plan_members where username = :u and plan_id in ({_PLANS_OF_BILL})'),
+                      {'b': bill_id.upper(), 'u': username})
         s.commit()
     return 'ok'
 

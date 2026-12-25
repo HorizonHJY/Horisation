@@ -37,6 +37,24 @@ An admin or horizon can take a guide down on its page, and put it back. Until
 then nobody else sees it, and the owner can neither update nor unpublish it.
 Deleting the whole trip still removes it, with the record of the take-down.
 
+## Editing a trip
+
+*Edit trip* (on the trip, and the pencil in the list) changes its name and where it
+goes: country, then city or region, shown as 中国 福建 / Fujian, China. Both are
+optional until the trip is published. Days and entries are edited on the itinerary.
+Whoever could rename a trip before can edit it. The place is `travel_plans.country`
+and `city`; publishing writes it to the trip and the guide together, a later change
+marks the guide as out of date, and a trip copied from a guide starts with its place.
+
+## Members
+
+The Members tab is Bill Split's panel (`BillMembersPanel.jsx`) on the trip's own
+bill, through the same `/api/bill` routes, so the same rules hold: only the creator
+renames guests or removes people, and an account may remove itself. The trip and its
+bill have one list of people: adding a friend puts the trip in their list, removing
+them takes it out, and whoever saved the trip from its link is on the table and can
+be given a name to split on.
+
 ## Finding a guide
 
 Two dropdowns, country then city (state in the US), that list only places with a

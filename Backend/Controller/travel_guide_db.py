@@ -193,24 +193,36 @@ def owner_view(plan_id, username):
             'updated_at': g.updated_at.isoformat(),
             # Has the trip changed since the guide was last updated?
             'outdated': (plan.name, plan.num_days, _snapshot(s, plan, g.show_notes))
-                        != (g.title, g.num_days, json.loads(g.entries)),
+                        != (g.title, g.num_days, json.loads(g.entries))
+                        or bool(plan.country and plan.city and (plan.country, plan.city) != (g.country, g.city)),
         }
+
+
+def check_place(country, city, *kept):
+    """A trip may leave both or only the city empty. `kept` are the (country,
+    city) pairs already stored, which are always accepted again."""
+    if country not in COUNTRIES and (country or city) and country not in [c for c, _ in kept]:
+        raise GuideError('GUIDE_COUNTRY_REQUIRED')
+    if country == 'US' and city and city not in US_STATES and (country, city) not in kept:
+        raise GuideError('GUIDE_STATE_REQUIRED')
+    if len(city) > CITY_MAX:
+        raise GuideError('GUIDE_TEXT_TOO_LONG')
 
 
 def check_publish(plan_id, username, country, city, intro):
     """Everything that can refuse a publish, before a cover is uploaded."""
-    if not city and country != 'US':
+    if not country:
+        raise GuideError('GUIDE_COUNTRY_REQUIRED')
+    if not city and country == 'US':
+        raise GuideError('GUIDE_STATE_REQUIRED')
+    if not city:
         raise GuideError('GUIDE_CITY_REQUIRED')
-    if len(city) > CITY_MAX or len(intro) > INTRO_MAX:
+    if len(intro) > INTRO_MAX:
         raise GuideError('GUIDE_TEXT_TOO_LONG')
     with travel_db.Session() as s:
         plan = _owned_plan(s, plan_id, username)
         g = _guide_of(s, plan.id)
-        # What a guide already has is always accepted again.
-        if country not in COUNTRIES and not (g and g.country == country):
-            raise GuideError('GUIDE_COUNTRY_REQUIRED')
-        if country == 'US' and city not in US_STATES and not (g and (g.country, g.city) == (country, city)):
-            raise GuideError('GUIDE_STATE_REQUIRED')
+        check_place(country, city, (plan.country, plan.city), *([(g.country, g.city)] if g else []))
         if g and g.taken_down:
             raise GuideError('GUIDE_TAKEN_DOWN')
         if not _snapshot(s, plan, False):
@@ -235,7 +247,8 @@ def publish(plan_id, username, country, city, intro, show_notes, cover=None, rem
             old = g.cover_key
             g.cover_key, g.cover_url = cover or (None, None)
         g.title, g.num_days = plan.name, plan.num_days
-        g.country = country
+        g.country = plan.country = country   # one place for the trip and its guide
+        plan.city = city
         g.city, g.city_key, g.intro, g.show_notes = city, city.casefold(), intro, show_notes
         g.entries = json.dumps(entries, ensure_ascii=False)
         g.updated_at = datetime.utcnow()
@@ -316,7 +329,8 @@ def copy_from(guide_id, username, plan_id=None, name='', day=None, entry_id=None
             if days > MAX_DAYS:   # a trip from before the limit
                 raise GuideError('PLAN_FULL', max=MAX_DAYS)
             pid = travel_db.new_plan_id(s)
-            plan = TravelPlan(id=pid, name=name.strip() or g.title, created_by=username, num_days=days, bill_id=pid)
+            plan = TravelPlan(id=pid, name=name.strip() or g.title, created_by=username, num_days=days, bill_id=pid,
+                              country=g.country, city=g.city)
             s.add(plan)
             first = 1
         else:

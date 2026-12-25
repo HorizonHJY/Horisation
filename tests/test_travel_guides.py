@@ -291,6 +291,18 @@ def test_a_us_guide_names_its_state(alice, trip):
     assert tuple(listed) == travel_guide_db.US_STATES and len(listed) == 51
 
 
+def test_a_trip_and_its_guide_share_one_place(alice, bob, trip):
+    gid = publish(alice, trip, country='JP', city='Kyoto')
+    plan = lambda c, p: c.get(f'/api/travel/plans/{p}').get_json()['plan']   # noqa: E731
+    state = lambda: alice.get(f'/api/travel/plans/{trip}/guide').get_json()['guide']   # noqa: E731
+    assert (plan(alice, trip)['country'], plan(alice, trip)['city']) == ('JP', 'Kyoto')
+    assert state()['outdated'] is False
+    alice.put(f'/api/travel/plans/{trip}', json={'country': 'CN', 'city': '福建'})
+    assert state()['outdated'] is True and read(alice, gid)['city'] == 'Kyoto', 'private until updated'
+    copy = bob.post(f'/api/travel/guides/{gid}/copy', json={}).get_json()['plan']['id']
+    assert (plan(bob, copy)['country'], plan(bob, copy)['city']) == ('JP', 'Kyoto')
+
+
 @pytest.mark.parametrize('country,city', [('EG', 'Cairo'), ('US', 'Chicago')])
 def test_a_guide_from_before_the_lists_still_works(alice, visitor, trip, country, city):
     gid = publish(alice, trip)
@@ -302,6 +314,8 @@ def test_a_guide_from_before_the_lists_still_works(alice, visitor, trip, country
     assert visitor.get(f'/api/travel/guides/{gid}').get_json()['guide']['city'] == city
     publish(alice, trip, country=country, city=city, intro='updated')
     assert visitor.get(f'/api/travel/guides/{gid}').get_json()['guide']['intro'] == 'updated'
+    if country == 'US':
+        refused(post_guide(alice, trip, country='US', city='Boston'), 400, 'GUIDE_STATE_REQUIRED')
 
 
 def test_search_by_place_and_paging(alice, root, visitor, monkeypatch):

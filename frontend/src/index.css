@@ -6996,36 +6996,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 /* Travel expense: the friend picker. A native <datalist> barely opens on
    iOS and gives no visible affordance, so the options are a real panel. */
-.tp-picker { position: relative; }
-.tp-picker__panel {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  z-index: 30;
-  max-height: 220px;
-  overflow-y: auto;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-medium);
-  border-radius: 8px;
-  box-shadow: 0 12px 30px rgba(26, 26, 26, .12);
-  padding: 4px;
-}
-.tp-picker__opt {
-  display: block;
-  width: 100%;
-  text-align: left;
-  border: 0;
-  background: transparent;
-  padding: 9px 10px;
-  border-radius: 6px;
-  font-size: 13px;
-  color: var(--text-primary);
-  cursor: pointer;
-  min-height: 38px;
-}
-.tp-picker__opt:hover { background: var(--bg-subtle); }
-.tp-picker__empty { padding: 10px; font-size: 12.5px; color: var(--text-muted); }
 
 /* Travel: the day's actions are a separate strip, not another schedule row. */
 .tp-day-actions {
@@ -7062,6 +7032,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .tg-tabs.tp-switch { margin: 0 0 16px; }
 /* Same place on both tabs; the :not()s out-rank the narrow shell's centring. */
 .page-shell--narrow > .tg-tabs.tp-switch:not(.page-head):not(.position-fixed) { margin-inline: 0; }
+.tp-planhead { flex: 1 1 200px; overflow-wrap: anywhere; }
 .tg-tabs .tp-switch__btn { min-height: var(--tap-min, 44px); text-decoration: none; }
 .tg-search { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .tg-search .form-select { flex: 1 1 140px; min-width: 0; max-width: 236px; min-height: 44px; font-size: 1rem; }
@@ -7131,29 +7102,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 .tg-publish__notes small { display: block; color: var(--text-muted); }
 
 /* Access lists on bills and trips: avatar chip, profile link, quick add. */
-.member-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.member-chip {
-  display: inline-flex; align-items: center;
-  border: 1px solid var(--border-soft);
-  background: #eef2f7; border-radius: 999px; overflow: hidden;
-}
-.member-chip__main {
-  display: inline-flex; align-items: center; gap: 6px;
-  border: 0; background: transparent; padding: 3px 10px 3px 3px;
-  font-size: .72rem; color: #334155; cursor: pointer; min-height: 30px;
-}
-.member-chip__main:hover { color: var(--accent-text); }
-.member-chip__avatar {
-  width: 22px; height: 22px; border-radius: 50%;
-  object-fit: cover; background: #fff; flex-shrink: 0;
-}
-.member-chip__add {
-  border: 0; border-left: 1px solid var(--border-soft);
-  background: transparent; padding: 4px 9px;
-  color: var(--accent-text); cursor: pointer; min-height: 30px;
-}
-.member-chip__add:hover { background: var(--accent-soft); }
-.member-chip__add:disabled { opacity: .45; cursor: default; }
 
 /* Market post form: categories as a scrollable row of chips, not a select. */
 .cat-chips {
