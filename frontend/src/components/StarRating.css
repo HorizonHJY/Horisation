@@ -22,3 +22,8 @@
 .star-input__clear { min-width: var(--tap-min); min-height: var(--tap-min); padding: 0 .5rem; border: 0; background: none; color: var(--accent-text); font-size: .9rem; }
 .star-input__clear:hover { text-decoration: underline; }
 .star-input__clear:focus-visible { outline: 2px solid var(--focus-outline); border-radius: var(--radius-sm); }
+@media (max-width: 480px) {
+  /* The stars have their own line here: as large as fits beside the number and Clear. */
+  .star-input__row { display: flex; }
+  .star-input__stars .stars__svg { height: clamp(32px, 10vw, 40px); }
+}

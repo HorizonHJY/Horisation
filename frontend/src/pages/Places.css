@@ -87,12 +87,14 @@
   .pl-section h2 { font-size: 1.45rem; }
   .pl-subhead { font-size: 1.1rem; }
 }
-@media (max-width: 480px) {
-  .pl-grid { grid-template-columns: 1fr; gap: .75rem; }
-  .pl-detail__body { padding: 1rem; }
-  .pl-detail__title { font-size: 1.4rem; }
+@media (max-width: 640px) {
   .pl-rating { grid-template-columns: 1fr; padding: 1rem; }
   .pl-rating__total { padding: 0 0 1rem; border-inline-end: 0; border-block-end: 1px solid var(--border-medium); }
   .pl-rating__parts li { grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .75rem; }
   .pl-rating__weight { grid-column: 2; font-size: .8rem; }
+}
+@media (max-width: 480px) {
+  .pl-grid { grid-template-columns: 1fr; gap: .75rem; }
+  .pl-detail__body { padding: 1rem; }
+  .pl-detail__title { font-size: 1.4rem; }
 }

@@ -27,7 +27,9 @@ function StarRow({ value }) {
 export default function StarRating({ value, label, className = '' }) {
   const { t, fmt } = useI18n()
   const n = fmt.decimal(value)
-  return <span className={`stars ${className}`} role="img" aria-label={t('rating.aria', { label, n })}>
+  return <span className={`stars ${className}`}>
+    {/* Real text, not an aria-label: a live region only announces text. */}
+    <span className="visually-hidden">{t('rating.aria', { label, n })}</span>
     <StarRow value={value} />
     <span className="stars__n" aria-hidden="true">{n}</span>
   </span>
@@ -51,7 +53,13 @@ export function StarInput({ id, label, hint, value, onChange }) {
     if (e.target === inputRef.current) return
     const next = at(e)
     onChange(next === 0.5 && value === 0.5 ? 0 : next)
+    setHover(null)
     inputRef.current.focus({ preventScroll: true })
+  }
+  const onKeyDown = e => {
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); onChange(null) }
+    // The input already sits at 0 while empty, so going down fires no change.
+    else if (value == null && ['Home', 'ArrowLeft', 'ArrowDown'].includes(e.key)) { e.preventDefault(); onChange(0) }
   }
   const clear = () => { onChange(null); inputRef.current.focus({ preventScroll: true }) }
   const text = value == null ? t('rating.none') : t('rating.value', { n: fmt.decimal(value) })
@@ -66,7 +74,7 @@ export function StarInput({ id, label, hint, value, onChange }) {
         <input ref={inputRef} id={id} type="range" min="0" max={STARS} step="0.5" value={value ?? 0}
           aria-valuetext={text} aria-describedby={hint ? `${id}-hint` : undefined}
           onChange={e => onChange(Number(e.target.value))}
-          onKeyDown={e => { if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); onChange(null) } }} />
+          onKeyDown={onKeyDown} />
         <StarRow value={hover ?? value} />
       </div>
       <span className={`star-input__n${value == null ? ' is-empty' : ''}`} aria-hidden="true">

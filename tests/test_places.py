@@ -179,7 +179,7 @@ def test_all_cuisines_and_partial_pair_validation(client):
       for bad in (-0.5, 5.5, 4.2, '4', True, [])],
     *[({'top_dishes': bad}, 'BAD_PLACE') for bad in
       ('Dumplings', {}, [1], [None], ['x' * 61], ['a', 'b', 'c', 'd'])],
-    ({'rating': -1}, 'BAD_PLACE'), ({'rating': 5.5}, 'BAD_PLACE'), ({'rating': 4.2}, 'BAD_PLACE'),
+    *[({'category': 'trail', 'cuisine': None, 'rating': bad}, 'BAD_PLACE') for bad in (-1, 5.5, 4.2, '4', True)],
     ({'distance_km': -1}, 'BAD_PLACE'), ({'duration_min': 1.5}, 'BAD_PLACE'),
     ({'duration_min': -1}, 'BAD_PLACE'), ({'difficulty': 'extreme'}, 'BAD_PLACE'),
     ({'published': 2}, 'BAD_PLACE'), ({'published': '0'}, 'BAD_PLACE'),
@@ -251,7 +251,10 @@ def test_restaurant_total_cannot_be_typed_and_old_rating_is_the_fallback(client)
     assert p['rating'] is None and p['score'] is None
     url = f"/api/places/{p['id']}"
     set_columns(p['id'], rating=4.5)
-    assert client.put(url, json={'title': 'Edited', 'rating': 1}).json['place']['score'] == 4.5
+    # Ignored whatever it is, not validated first.
+    for rating in (1, 4.3, 'x'):
+        assert client.put(url, json={'title': 'Edited', 'rating': rating}).json['place']['score'] == 4.5
+    assert create(client, rating=4.3)['score'] is None
     assert client.put(url, json={'rating_taste': 2}).json['place']['score'] == 2
     assert client.put(url, json={'rating_taste': None}).json['place']['score'] == 4.5
 
@@ -272,6 +275,20 @@ def test_leaving_restaurants_drops_restaurant_only_fields(client):
     p = create(client, price_per_person=25, rating_taste=4, top_dishes=['Soup'])
     p = client.put(f"/api/places/{p['id']}", json={'category': 'trail', 'cuisine': None}).json['place']
     assert (p['price_per_person'], p['rating_taste'], p['top_dishes'], p['score']) == (None, None, [], None)
+
+
+def test_leaving_restaurants_keeps_the_old_single_rating(client):
+    # It rates the place as a whole, which is what a trail or guide rating is.
+    p = create(client)
+    set_columns(p['id'], rating=4.5)
+    p = client.put(f"/api/places/{p['id']}", json={'category': 'trail', 'cuisine': None}).json['place']
+    assert (p['rating'], p['score']) == (4.5, 4.5)
+
+
+def test_timestamps_sort_as_text(client):
+    pid = create(client)['id']
+    set_columns(pid, created_at=datetime(2026, 1, 5))
+    assert client.get(f'/api/places/{pid}').json['place']['created_at'] == '2026-01-05T00:00:00.000000Z'
 
 
 def test_order_is_unrounded_total_then_newest_with_unrated_last(client):
@@ -317,7 +334,11 @@ def test_migration_from_the_old_table_keeps_data_and_reruns(client, tmp_path, mo
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda _: db._migrate_columns(), range(4)))
     db.init_places_db()
-    db.init_places_db()
+    # A normal start takes no write lock: it works while another writer holds it.
+    with engine.connect() as writer:
+        writer.exec_driver_sql('BEGIN IMMEDIATE')
+        db._migrate_columns()
+        writer.rollback()
     columns = [c['name'] for c in inspect(engine).get_columns('places')]
     assert columns == old_columns + ['price_per_person', 'rating_value', 'rating_taste', 'rating_portion', 'top_dishes']
 

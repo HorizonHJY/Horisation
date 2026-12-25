@@ -56,7 +56,8 @@ requires that exact role (an admin or a user named `horizon` is not sufficient).
   shared confirmation dialog. No System Management entry.
 - The form has sections: basics, address and price, rating, top dishes, content, cover and
   publishing. Trails show address, distance, duration, difficulty and one rating; guides
-  show one rating. Moving an entry out of restaurants clears its restaurant-only fields.
+  show one rating. Moving an entry out of restaurants clears its restaurant-only fields;
+  a single rating from before 2026-12-25 stays, as the entry's own rating.
 - Title is required (80 chars); subtitle 80, summary/address 200. Body is plain text.
   Price per person is whole US dollars, 1–9999, optional. Up to three top dishes, 60 chars
   each, empty ones dropped. Distance/duration nonnegative (duration is whole minutes);

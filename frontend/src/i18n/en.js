@@ -122,7 +122,7 @@ const en = {
       "body": "Body",
       "address": "Address",
       "price_per_person": "Price per person (US$)",
-      "rating": "Rating (0–5, half steps)",
+      "rating": "Rating",
       "distance_km": "Distance (km)",
       "duration_min": "Duration (minutes)",
       "difficulty": "Difficulty",
@@ -157,7 +157,7 @@ const en = {
     "value": "{n} out of 5 stars",
     "none": "Not rated",
     "clear": "Clear",
-    "clearAria": "Clear {label} rating"
+    "clearAria": "Clear: {label}"
   },
   "birthday": {
     "title": "Birthdays",

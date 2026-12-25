@@ -123,7 +123,7 @@ const zh = {
       "body": "正文",
       "address": "地址",
       "price_per_person": "人均（美元）",
-      "rating": "评分（0–5，每次半分）",
+      "rating": "评分",
       "distance_km": "距离（公里）",
       "duration_min": "时长（分钟）",
       "difficulty": "难度",
@@ -158,7 +158,7 @@ const zh = {
     "value": "{n} 星，满分 5 星",
     "none": "未评分",
     "clear": "清空",
-    "clearAria": "清空{label}评分"
+    "clearAria": "清空：{label}"
   },
   "birthday": {
     "title": "生日",

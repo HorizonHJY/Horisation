@@ -19,7 +19,7 @@
 - `places` 加 `price_per_person`、`rating_value`、`rating_taste`、`rating_portion`、`top_dishes`；`link_url`、`price_level`、`sort_order` 停用但保留数据。
 - 权重只在 `places_db.RATING_WEIGHTS`，随接口发给表单做预览；保存后的总分以后端为准。
 - 三项都没填时沿用旧 `rating`。餐厅的 `rating` 不能再写：旧页面发来也会被忽略。
-- 从餐厅改成别的分类时，清掉餐厅专用的栏目。步道的单项评分不会变成餐厅总分。
+- 从餐厅改成别的分类时，清掉餐厅专用的栏目。步道的单项评分不会变成餐厅总分；餐厅的旧总评会留下，当作新分类的评分。
 
 ## 接口
 
@@ -33,4 +33,10 @@ PUT /api/places/<id>
 
 ## 验证
 
-`tests/test_places.py`（校验、加权、排序、旧表迁移）、`npm test`、`frontend/tests/places-ui-check.mjs`（390/1440、中英、深浅色）。上线前在 EC2 的真实数据副本上跑一遍迁移，比较前后的旧列。
+`tests/test_places.py`（校验、加权、排序、旧表迁移）、`npm test`、`frontend/tests/places-ui-check.mjs`（390/1440、中英、深浅色）。
+
+## 上线和回退
+
+1. 上线前，在 EC2 上用 SQLite 备份接口给 `_data/market.db` 做一份带日期的备份。
+2. 在这份备份的副本上跑一遍迁移，比较前后的旧列。没通过就不上线。
+3. 回退只需退回代码：新列只增不改，旧代码不读它们。备份留作保险。

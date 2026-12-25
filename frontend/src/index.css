@@ -103,7 +103,7 @@
   --star-lo:         #e39a17;
   --star-edge:       #b7770d;   /* 3.7:1 on white: the line that draws the shape */
   --star-empty:      #efeae0;
-  --star-empty-edge: #8f8878;
+  --star-empty-edge: #857e6e;   /* 3.3:1 on --bg-subtle */
 
   /* Focus */
   --focus-ring:     0 0 0 3px rgba(48, 78, 66, 0.40);

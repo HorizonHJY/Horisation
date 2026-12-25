@@ -75,17 +75,26 @@ def init_places_db():
     _migrate_columns()
 
 
+NEW_COLUMNS = (('price_per_person', 'INTEGER'), ('rating_value', 'FLOAT'), ('rating_taste', 'FLOAT'),
+               ('rating_portion', 'FLOAT'), ('top_dishes', 'JSON'))
+
+
+def _missing_columns(conn):
+    have = {c['name'] for c in inspect(conn).get_columns('places')}
+    return [(name, kind) for name, kind in NEW_COLUMNS if name not in have]
+
+
 def _migrate_columns():
     """Add the 2026-12-25 columns to an older table. Only adds; safe to re-run."""
     with engine.connect() as conn:
-        # Write lock before reading the columns: several workers start at once.
+        if not _missing_columns(conn):
+            return   # The usual start: no write lock needed.
+    with engine.connect() as conn:
+        # Several workers start at once: take the write lock, then look again.
         if conn.dialect.name == 'sqlite':
             conn.exec_driver_sql('BEGIN IMMEDIATE')
-        have = {c['name'] for c in inspect(conn).get_columns('places')}
-        for name, kind in (('price_per_person', 'INTEGER'), ('rating_value', 'FLOAT'),
-                           ('rating_taste', 'FLOAT'), ('rating_portion', 'FLOAT'), ('top_dishes', 'JSON')):
-            if name not in have:
-                conn.exec_driver_sql(f'ALTER TABLE places ADD COLUMN {name} {kind}')
+        for name, kind in _missing_columns(conn):
+            conn.exec_driver_sql(f'ALTER TABLE places ADD COLUMN {name} {kind}')
         conn.commit()
 
 
@@ -112,7 +121,8 @@ def _serialize(row):
     result['top_dishes'] = row.top_dishes or []
     result['score'] = overall_score(row)
     for key in ('created_at', 'updated_at'):
-        result[key] = result[key].isoformat() + 'Z'
+        # Always six decimals, so the client can order these as text.
+        result[key] = result[key].isoformat(timespec='microseconds') + 'Z'
     return result
 
 
@@ -205,9 +215,10 @@ def get_place(place_id, is_horizon=False):
 
 
 def create_place(payload, created_by):
-    data = _validate(dict(payload))
-    if data['category'] == 'restaurant':
+    data = dict(payload)
+    if data.get('category') == 'restaurant':
         data['rating'] = None   # A restaurant's total comes only from its parts.
+    data = _validate(data)
     with Session() as s:
         row = Place(**data, created_by=created_by)
         s.add(row)
@@ -223,11 +234,11 @@ def update_place(place_id, payload):
         if merged['category'] != 'restaurant':
             # Moving out of restaurants drops what only restaurants have.
             merged.update({key: None for key in RESTAURANT_ONLY if key not in payload})
-        data = _validate(merged)
-        if data['category'] == 'restaurant':
+        if merged['category'] == 'restaurant':
             # Not editable: a rating from before the parts stays as it was, and
             # a trail's own rating does not become a restaurant total.
-            data['rating'] = row.rating if row.category == 'restaurant' else None
+            merged['rating'] = row.rating if row.category == 'restaurant' else None
+        data = _validate(merged)
         for key, value in data.items():
             setattr(row, key, value)
         row.updated_at = _now()
