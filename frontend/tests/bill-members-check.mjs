@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import en from '../src/i18n/en.js'
 import zh from '../src/i18n/zh.js'
 import {
-  ME, REPO, VIEWPORTS, collectErrors, ensureServer, json, launchBrowser,
+  ME, VIEWPORTS, collectErrors, ensureServer, json, launchBrowser,
   loadPlaywright, mockApi, quietInit,
 } from './smoke-lib.mjs'
 
-const SHOTS = path.resolve(REPO, 'Doc/fix-shots/20261224-bill-members')
+const SHOTS = path.resolve(process.env.SHOTS_DIR || path.join(tmpdir(), 'bill-members-shots'))
 mkdirSync(SHOTS, { recursive: true })
 
 const BILL_ID = 'ABC123'

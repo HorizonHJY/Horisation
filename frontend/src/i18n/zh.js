@@ -2657,8 +2657,12 @@ const zh = {
       "notOwner": "只有账本创建者才能修改成员。",
       "accountByUsername": "这个名字属于某个账号，请在账号那一行移除。",
       "closedNotice": "账簿已关闭，成员不再变动。",
-      "addPlaceholder": "添加成员姓名…",
+      "addPlaceholder": "成员姓名",
       "add": "添加",
+      "addName": "添加姓名",
+      "addSelected": "添加 {n} 人",
+      "pickFriends": "选择好友（可多选）",
+      "ledgerName": "账单里显示为「{name}」",
       "empty": "还没有成员，先添加几个人吧。",
       "fromFriends": "从好友添加",
       "friendsLoading": "正在加载好友…",
@@ -2666,8 +2670,10 @@ const zh = {
       "friendsEmpty": "没有可添加的好友了，他们都已经在这个账本里。",
       "friendHint": "从好友添加的人，可以在自己的账单列表里打开这个账本。",
       "friendAdded": "{name} 现在可以打开这个账本了。",
-      "friendFailed": "添加好友失败。",
-      "friendNameTaken": "这个账本上已经有人用这个名字了。请对方先设置显示名，再重新添加。"
+      "friendsAdded": "已添加 {n} 位好友，他们现在可以打开这个账本了。",
+      "friendFailed": "添加好友失败，请重试。",
+      "friendNameTaken": "没加上：{names}。账本里已有同名的人。请没加上的好友换一个显示名，再重新添加。",
+      "friendNotFriend": "没加上：{names}。你们现在不是好友。"
     },
     "balance": {
       "title": "{name} 的余额明细",
