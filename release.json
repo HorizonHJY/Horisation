@@ -1,8 +1,8 @@
 {
-  "version": "1.0.90",
-  "display": "1.0.90",
-  "git_sha": "0f6758b",
-  "released_at": "2026-12-25T19:16:49Z",
-  "summary_zh": "手机底部的切换条变成透明玻璃，并显示当前分组的全部页面，选中的会放大。",
-  "summary_en": "The phone's bottom switcher is now see-through and shows every page of the current section, with the selected one enlarged."
+  "version": "1.0.91",
+  "display": "1.0.91",
+  "git_sha": "3467ac6",
+  "released_at": "2026-12-25T19:24:36Z",
+  "summary_zh": "好去处的地址点一下就能打开地图；餐厅显示人均价格、价格／味道／分量星级和推荐菜，并按总分从高到低排列。",
+  "summary_en": "Tap an address in Places to open the map. Restaurants now show price per person, star ratings for price, taste and portion, and top dishes, with the best rated first."
 }
