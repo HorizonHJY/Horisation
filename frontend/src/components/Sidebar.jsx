@@ -2,7 +2,7 @@ import React, { forwardRef, useEffect, useState } from 'react'
 import { NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { useAuth, useNotifications } from '../App'
-import { canAccess } from '../features'
+import { navAllowed } from '../lib/navDock'
 import { isNativeApp } from '../lib/platform'
 import { NAV_SECTIONS, SETTINGS_ITEM } from '../nav'
 import { readRecent, recordVisit, labelFor } from '../recent'
@@ -28,7 +28,10 @@ function readCollapsed() {
   try {
     const raw = localStorage.getItem(COLLAPSED_KEY)
     const list = raw ? JSON.parse(raw) : ['game', 'fun']
-    return new Set(Array.isArray(list) ? list.filter(k => typeof k === 'string') : [])
+    const keys = Array.isArray(list) ? list.filter(k => typeof k === 'string') : []
+    // "Community" became Trade + Social on 2026-12-24: a viewer who had it
+    // folded keeps both halves folded.
+    return new Set(keys.flatMap(k => (k === 'community' ? ['trade', 'social'] : [k])))
   } catch {
     return new Set()
   }
@@ -102,17 +105,11 @@ const Sidebar = forwardRef(function Sidebar(
     return () => window.removeEventListener('archbay:recent', sync)
   }, [])
 
-  /* Each item is gated on its own flag. `canAccess` reads the same FEATURES
-     map the routes do, so the sidebar and FeatureRoute cannot disagree. A
-     guest (no user) only sees items the map marks `guest: true`. */
-  const allowed = (item) => {
-    if (!user && !item.guest) return false
-    if (item.feature && !canAccess(user?.role, item.feature)) return false
-    // roleOnly pins an item to one role — used for closed-beta features that
-    // the backend has gated the same way (e.g. Pet while PET_CLOSED_BETA).
-    if (item.roleOnly && user?.role !== item.roleOnly) return false
-    return true
-  }
+  /* Each item is gated on its own flag by `navAllowed` (lib/navDock.js),
+     the one gate the phone's bottom switcher uses too. It reads the same
+     FEATURES map the routes do, so the sidebar and FeatureRoute cannot
+     disagree. A guest (no user) only sees items marked `guest: true`. */
+  const allowed = (item) => navAllowed(item, user)
 
   // A remembered path only shows if the *current* viewer may open it. The
   // recent list is nav-shaped, so reuse the same gate rather than trust it
@@ -140,14 +137,14 @@ const Sidebar = forwardRef(function Sidebar(
     paths.some(p => location.pathname === p || location.pathname.startsWith(p + '/'))
 
   // The red counts that sit on Friends and Market; summed per section so a
-  // folded Community still says something is waiting.
+  // folded Trade or Social still says something is waiting.
   const countFor = (to) => (to === '/friends' ? badgeTotal : to === '/market' ? marketNew : 0)
   const visibleRecent = recent.filter(p => { const it = navItemFor(p); return it && allowed(it) })
   const homeItem = NAV_SECTIONS.flatMap(s => s.items).find(i => i.to === '/home')
   const HomeIcon = homeItem?.icon
   // The page you are on is not a place you "recently visited": it already
   // sits highlighted in its own section, and showing it twice read as a
-  // duplicate (Market appeared under Recent and under Community at once).
+  // duplicate (Market appeared under Recent and under its own group at once).
   // Dropping it here, not from storage, means it comes back the moment
   // you leave. Home is pinned above the list, so it is never a duplicate.
   const isCurrent = (p) => location.pathname === p || location.pathname.startsWith(p + '/')

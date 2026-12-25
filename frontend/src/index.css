@@ -52,6 +52,24 @@
   --accent-solid:       #304E42;   /* 9.15:1 with #fff */
   --accent-solid-hover: #27413a;   /* 11.03:1 with #fff */
 
+  /* Glass dock (components/GlassDock.css): the phone's bottom switcher.
+     Tint = the wash over the blurred page; edge/sheen = highlights;
+     rim = the dark hairline; thumb = the raised pill under the current page. */
+  --dock-tint-hi:      rgba(255, 255, 255, 0.76);
+  --dock-tint-lo:      rgba(255, 255, 255, 0.68);   /* over pure black the bar is still light enough for --dock-ink (about 5:1) */
+  --dock-edge:         rgba(255, 255, 255, 0.85);
+  --dock-sheen:        rgba(255, 255, 255, 0.60);
+  --dock-rim:          rgba(26, 26, 26, 0.10);
+  --dock-shadow-near:  rgba(26, 26, 26, 0.08);
+  --dock-shadow-far:   rgba(26, 26, 26, 0.18);
+  --dock-thumb-hi:     rgba(255, 255, 255, 0.98);
+  --dock-thumb-lo:     rgba(255, 255, 255, 0.70);
+  --dock-thumb-edge:   rgba(255, 255, 255, 0.95);
+  --dock-thumb-shadow: rgba(26, 26, 26, 0.12);
+  --dock-ink:          #3a3a3a;   /* 11.4:1 on white */
+  --dock-ink-active:   var(--accent-text);
+  --dock-count-ink:    #ffffff;   /* on --danger, 5.44:1, in both themes */
+
   /* Sidebar palette (light, flat) */
   --sidebar-bg:     #ffffff;
   --sidebar-hover:  var(--bg-subtle);
@@ -1753,6 +1771,19 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   --sidebar-bg:     #1e293b;
   --sidebar-hover:  #2d3f56;
   --sidebar-active: rgba(143, 196, 173, 0.18);
+  --dock-tint-hi:      rgba(62, 78, 104, 0.66);
+  --dock-tint-lo:      rgba(24, 34, 54, 0.60);
+  --dock-edge:         rgba(255, 255, 255, 0.18);
+  --dock-sheen:        rgba(255, 255, 255, 0.14);
+  --dock-rim:          rgba(0, 0, 0, 0.45);
+  --dock-shadow-near:  rgba(0, 0, 0, 0.30);
+  --dock-shadow-far:   rgba(0, 0, 0, 0.50);
+  --dock-thumb-hi:     rgba(255, 255, 255, 0.16);
+  --dock-thumb-lo:     rgba(255, 255, 255, 0.06);
+  --dock-thumb-edge:   rgba(255, 255, 255, 0.28);
+  --dock-thumb-shadow: rgba(0, 0, 0, 0.35);
+  --dock-ink:          #c8d3e1;
+  --dock-ink-active:   #b9e0cd;   /* a step lighter than --accent-text: it sits on the lit thumb */
   --accent-text:    #8fc4ad;   /* 7.43:1 on surface · 9.07:1 on page */
   --danger-text:    #f0a094;   /* 7.08:1 on surface */
   --success-text:   #7fd4a3;
