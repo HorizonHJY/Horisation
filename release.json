@@ -1,8 +1,8 @@
 {
-  "version": "1.0.82",
-  "display": "1.0.82",
-  "git_sha": "470d099",
-  "released_at": "2026-12-24T23:15:45Z",
-  "summary_zh": "农场的作物现在从土里长出来，田边多了会走动的鸡、羊和青蛙；普通作物不再限制种植数量，芒果树和榴莲树改种在田边的草地上（5 级、6 级开放）。",
-  "summary_en": "Farm crops now grow out of the soil, with hens, sheep and a frog moving around the field. Field crops no longer have a planting limit, and the mango and durian trees now stand on the lawn beside the field (from level 5 and 6)."
+  "version": "1.0.83",
+  "display": "1.0.83",
+  "git_sha": "c6465da",
+  "released_at": "2026-12-25T00:31:32Z",
+  "summary_zh": "手机上进入集市、留言板、塔罗等页面时，底部多了一条玻璃质感的切换条，点一下就能在同组的三个主要功能之间切换；菜单里原来的「社区」拆成了「交易」和「社交」两组。",
+  "summary_en": "On a phone, pages such as Market, Message Board and Tarot now have a glass bar at the bottom that switches between the three main pages of the same group in one tap. The former \"Community\" menu group is now two groups, \"Trade\" and \"Social\"."
 }
