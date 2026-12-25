@@ -32,32 +32,56 @@ const render = (path, props = {}) => renderToStaticMarkup(
     React.createElement(LangProvider, { user: null },
       React.createElement(GlassDock, { user: HORIZON, ...props }))),
 )
-const links = (html) => [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>/g)].map(m => ({ href: m[1], tag: m[0] }))
+// the pages, without the ring's second pictures (is-twin)
+const links = (html) => [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>/g)].map(m => ({ href: m[1], tag: m[0] })).filter(l => !l.tag.includes('is-twin'))
+const LAYOUTS = ['ring', 'row']
 
-test('a group page renders one labelled nav with its three pages', () => {
-  const html = render('/tasks')
-  assert.equal((html.match(/<nav /g) || []).length, 1)
-  assert.match(html, /aria-label="Trade pages"/)
-  assert.match(html, /data-group="trade"/)
-  assert.deepEqual(links(html).map(l => l.href), ['/market', '/tasks', '/sublets'])
-  for (const label of ['Market', 'Tasks', 'Housing']) assert.ok(html.includes(`>${label}</span>`), label)
+for (const layout of LAYOUTS) {
+  test(`${layout}: one labelled nav with every page of the group`, () => {
+    const html = render('/tasks', { layout })
+    assert.equal((html.match(/<nav /g) || []).length, 1)
+    assert.match(html, /aria-label="Trade pages"/)
+    assert.match(html, /data-group="trade"/)
+    assert.ok(html.includes(`data-layout="${layout}"`))
+    assert.deepEqual(links(html).map(l => l.href), ['/market', '/tasks', '/sublets', '/fx'])
+    assert.equal(links(render('/farm', { layout })).length, 5)
+  })
+
+  test(`${layout}: an icon without visible text still has its full name`, () => {
+    const names = links(render('/fun/undercover', { layout })).map(l => l.tag.match(/aria-label="([^"]+)"/)?.[1])
+    assert.deepEqual(names, ['Online Gomoku', 'Truth or Dare', 'Who Is Undercover', 'Cheese Thief'])
+  })
+
+  test(`${layout}: the current page, and only it, is marked`, () => {
+    const html = render('/fx', { layout })
+    assert.deepEqual(links(html).filter(l => l.tag.includes('aria-current="page"')).map(l => l.href), ['/fx'])
+    assert.deepEqual(links(html).filter(l => l.tag.includes('is-active')).map(l => l.href), ['/fx'])
+  })
+
+  test(`${layout}: counts show on their page only, are read out, and are capped at 99+`, () => {
+    const html = render('/feedback', { layout, counts: { '/friends': 3, '/market': 0 } })
+    const friends = links(html).find(l => l.href === '/friends').tag
+    assert.match(friends, /aria-label="Friends, 3 waiting"/)
+    assert.equal((html.match(/glass-dock__count/g) || []).length, layout === 'ring' ? 2 : 1)   // the ring draws each page twice
+    assert.match(html, /glass-dock__count" aria-hidden="true">3</)
+    assert.match(render('/market', { layout, counts: { '/market': 250 } }), />99\+</)
+  })
+
+  test(`${layout}: a role without Gomoku gets the other three games`, () => {
+    const html = render('/fun/undercover', { layout, user: { username: 'u', role: 'user' } })
+    assert.deepEqual(links(html).map(l => l.href), ['/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief'])
+    assert.match(html, /--dock-slots:3/)
+  })
+}
+
+test('ring: the second picture of a page is hidden from readers and the tab order', () => {
+  const twins = [...render('/market', { layout: 'ring' }).matchAll(/<a [^>]*is-twin[^>]*>/g)].map(m => m[0])
+  assert.equal(twins.length, 4)
+  for (const tag of twins) { assert.match(tag, /aria-hidden="true"/); assert.match(tag, /tabindex="-1"/); assert.ok(!/aria-(current|label)/.test(tag)) }
 })
 
-test('the current page, and only it, is marked; the thumb is told where to sit', () => {
-  const html = render('/tasks')
-  const current = links(html).filter(l => l.tag.includes('aria-current="page"'))
-  assert.deepEqual(current.map(l => l.href), ['/tasks'])
-  assert.equal((html.match(/glass-dock__item is-active/g) || []).length, 1)
-  assert.match(html, /--dock-n:3/)
-  assert.match(html, /--dock-i:1/)
-  assert.ok(!html.includes('is-idle'))
-})
-
-test('on FX the trade bar shows with nothing selected', () => {
-  const html = render('/fx')
-  assert.deepEqual(links(html).map(l => l.href), ['/market', '/tasks', '/sublets'])
-  assert.ok(!html.includes('aria-current'))
-  assert.match(html, /glass-dock__thumb is-idle/)
+test('row: the pill is told which place to take', () => {
+  assert.match(render('/sublets', { layout: 'row' }), /glass-dock__thumb" aria-hidden="true" style="transform:translateX\(200%\)"/)
 })
 
 test('short names are used where the menu name is long', () => {
@@ -66,26 +90,11 @@ test('short names are used where the menu name is long', () => {
   assert.ok(render('/travel').includes('>Travel</span>'))
 })
 
-test('a role without Gomoku gets a two-page bar', () => {
-  const html = render('/fun/undercover', { user: { username: 'u', role: 'user' } })
-  assert.deepEqual(links(html).map(l => l.href), ['/fun/truth-or-dare', '/fun/undercover'])
-  assert.match(html, /--dock-n:2/)
-  assert.match(html, /--dock-i:1/)
-})
-
 test('nothing is rendered on Home, when suppressed, or with one page left', () => {
   assert.equal(render('/home'), '')
   assert.equal(render('/profile'), '')
   assert.equal(render('/market', { suppressed: true }), '')
   assert.equal(render('/feedback', { user: null }), '')
-})
-
-test('counts show on their page only, capped at 99+', () => {
-  const html = render('/feedback', { counts: { '/friends': 3, '/market': 0 } })
-  assert.equal((html.match(/glass-dock__count/g) || []).length, 1)
-  assert.match(html, /glass-dock__count" aria-hidden="true">3</)
-  assert.match(html, /class="visually-hidden">3 waiting</)
-  assert.match(render('/market', { counts: { '/market': 250 } }), />99\+</)
 })
 
 test('away keeps the bar mounted but out of reach (the phone drawer)', () => {
@@ -104,7 +113,7 @@ test('the stylesheet keeps its promises', () => {
   // real glass: blur, and the standard property after the prefixed one
   // Literal values, never var(): some iPhone Safari versions drop a custom
   // property in -webkit-backdrop-filter. Light on the base rule, dark on its own.
-  const light = 'blur(22px) saturate(175%)', darkBlur = 'blur(22px) saturate(180%) brightness(0.3)'
+  const light = 'blur(5px) saturate(190%) contrast(0.56) brightness(1.28)', darkBlur = 'blur(5px) saturate(190%) brightness(0.42)'
   const base = css.slice(css.indexOf('\n.glass-dock {'), css.indexOf('\n}', css.indexOf('\n.glass-dock {')))
   assert.ok(base.includes(`\n  -webkit-backdrop-filter: ${light};\n  backdrop-filter: ${light};`), 'light blur, prefixed first')
   const darkRule = css.match(/\[data-theme="dark"\] \.glass-dock \{([^}]*)\}/)[1]
@@ -115,6 +124,8 @@ test('the stylesheet keeps its promises', () => {
   assert.match(css, /\.glass-dock,\s*\[data-theme="dark"\] \.glass-dock \{\s*-webkit-backdrop-filter: none;\s*backdrop-filter: none;/)
   // descenders (the g of Housing) fit inside the clipped label
   assert.ok(Number(css.match(/\.glass-dock__label \{[^}]*line-height:\s*([\d.]+)/)[1]) >= 1.3)
+  // see-through: the light wash was 0.68 to 0.76 and looked solid
+  for (const name of ['hi', 'lo']) assert.ok(Number(tokens.match(new RegExp(`--dock-tint-${name}:\\s*rgba\\([^)]*, ([\\d.]+)\\)`))[1]) <= 0.4, name)
   // fallbacks
   assert.match(css, /@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\)/)
   assert.match(css, /@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\)/)
@@ -126,7 +137,7 @@ test('the stylesheet keeps its promises', () => {
   assert.match(css, /body\.has-dock \.page-content::after/)
   // every colour is a token defined for both themes; no literal in the component sheet
   assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(css), 'no colour literals in GlassDock.css')
-  const used = [...new Set([...css.matchAll(/var\((--dock-(?:backdrop|tint|edge|sheen|rim|shadow|thumb|ink)[a-z-]*)/g)].map(m => m[1]))]
+  const used = [...new Set([...css.matchAll(/var\((--dock-(?:tint|edge|sheen|glow|rim|shadow|thumb|ink)[a-z-]*)/g)].map(m => m[1]))]
   assert.ok(used.length >= 10)
   const dark = tokens.slice(tokens.indexOf('[data-theme="dark"] {'))
   for (const name of used) {

@@ -42,7 +42,10 @@ const en = {
     "dock": {
       "gomoku": "Gomoku",
       "undercover": "Undercover",
-      "travel": "Travel"
+      "travel": "Travel",
+      "messageBoard": "Board",
+      "truthOrDare": "Truth",
+      "cheeseThief": "Cheese"
     }
   },
   "shell": {
