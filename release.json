@@ -1,8 +1,8 @@
 {
-  "version": "1.0.89",
-  "display": "1.0.89",
-  "git_sha": "ced2f8f",
-  "released_at": "2026-12-25T19:04:42Z",
-  "summary_zh": "真心话大冒险新增 248 道题，出过的题在整档用完之前不会再出现，重新发牌和换难度也一样。",
-  "summary_en": "Truth or Dare has 248 new prompts, and a prompt no longer comes back until its whole pile has been used, even after a new deal or a change of level."
+  "version": "1.0.90",
+  "display": "1.0.90",
+  "git_sha": "0f6758b",
+  "released_at": "2026-12-25T19:16:49Z",
+  "summary_zh": "手机底部的切换条变成透明玻璃，并显示当前分组的全部页面，选中的会放大。",
+  "summary_en": "The phone's bottom switcher is now see-through and shows every page of the current section, with the selected one enlarged."
 }
