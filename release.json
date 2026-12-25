@@ -1,8 +1,8 @@
 {
-  "version": "1.0.85",
-  "display": "1.0.85",
-  "git_sha": "1b9f317",
-  "released_at": "2026-12-25T07:09:56Z",
-  "summary_zh": "线上五子棋重做：双方准备后开局，先选位置再确认落子，可以悔棋、认输、观战，掉线 2 分钟内能回到对局。",
-  "summary_en": "Online Gomoku is rebuilt: both players get ready, pick a point then confirm, with undo, resign, spectators, and two minutes to return after a dropped connection."
+  "version": "1.0.86",
+  "display": "1.0.86",
+  "git_sha": "20bed7b",
+  "released_at": "2026-12-25T17:46:34Z",
+  "summary_zh": "分账新建账本后，创建者默认参与分摊；从好友添加可以一次选几个人，添加按钮也更大、更整齐。",
+  "summary_en": "New bills now include their creator in the split, and you can add several friends at once with larger, tidier buttons."
 }
