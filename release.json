@@ -1,8 +1,8 @@
 {
-  "version": "1.0.92",
-  "display": "1.0.92",
-  "git_sha": "160cdb2",
-  "released_at": "2026-12-25T19:31:21Z",
-  "summary_zh": "五子棋的房间名现在会过滤违规内容；账号停用后不能再继续下棋。",
-  "summary_en": "Gomoku room names are now checked for blocked content, and a deactivated account can no longer keep playing."
+  "version": "1.0.93",
+  "display": "1.0.93",
+  "git_sha": "ba785cf",
+  "released_at": "2026-12-25T19:43:12Z",
+  "summary_zh": "系统设置的「检查更新」下面可以看到最近 3 个版本更新了什么。",
+  "summary_en": "System Settings now shows what changed in the three newest versions, right under Check for updates."
 }
