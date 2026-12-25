@@ -65,10 +65,10 @@ test('counts show on their page only, are read out, and are capped at 99+', () =
   assert.match(render('/market', { counts: { '/market': 250 } }), />99\+</)
 })
 
-test('a role without Gomoku gets the other three games', () => {
-  const html = render('/fun/undercover', { user: { username: 'u', role: 'user' } })
-  assert.deepEqual(links(html).map(l => l.href), ['/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief'])
-  assert.match(html, /--dock-slots:3/)
+test('a role without Bill Split gets the other two tools', () => {
+  const html = render('/travel', { user: { username: 'u', role: 'user' } })
+  assert.deepEqual(links(html).map(l => l.href), ['/hormemo', '/travel'])
+  assert.match(html, /--dock-slots:2/)
 })
 
 test('more than five pages: all of them, in a row that scrolls, five slots wide', () => {

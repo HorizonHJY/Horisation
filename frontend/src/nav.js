@@ -86,7 +86,7 @@ export const NAV_SECTIONS = [
   {
     key: 'game', title: 'nav.game',
     items: [
-      { to: '/fun/gomoku-online',  icon: Globe,  label: 'nav.gomoku', dockLabel: 'nav.dock.gomoku', feature: 'onlineGomoku' },
+      { to: '/fun/gomoku-online',  icon: Globe,  label: 'nav.gomoku', dockLabel: 'nav.dock.gomoku' },
       { to: '/fun/truth-or-dare',  icon: Sparkles, label: 'nav.truthOrDare', dockLabel: 'nav.dock.truthOrDare' },
       { to: '/fun/undercover',     icon: VenetianMask, label: 'nav.undercover', dockLabel: 'nav.dock.undercover' },
       { to: '/fun/cheese-thief',   icon: Rat, label: 'nav.cheeseThief', dockLabel: 'nav.dock.cheeseThief' },

@@ -366,7 +366,7 @@ async function asides() {
 }
 async function roles() {
   for (const [name, role, loggedIn, route, want] of [
-    ['role user: three games', 'user', true, '/fun/undercover', '/fun/truth-or-dare,/fun/undercover,/fun/cheese-thief'],
+    ['role user: four games', 'user', true, '/fun/undercover', '/fun/gomoku-online,/fun/truth-or-dare,/fun/undercover,/fun/cheese-thief'],
     ['role user: two tools', 'user', true, '/travel', '/hormemo,/travel'],
     ['role user: no Pet, no Farm', 'user', true, '/tarot', '/tarot,/bazi,/mbti'],
     ['guest on the board: no bar', null, false, '/feedback', null],
