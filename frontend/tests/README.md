@@ -390,6 +390,20 @@ Use the full Chromium (`chrome-mac-arm64`), not the headless shell: the shell
 build crashes this page on a second navigation, which is a browser-build
 problem and not a page error.
 
+## Travel guides, live (`travel-guides-check.mjs`)
+
+Publish, find by city signed out, copy four ways, update, unpublish, at 390 and
+1440 in zh and en against a **real** local backend serving the built app. Needs a
+throw-away database with two accounts, as JSON
+`{"owner": "password", "reader": "password"}`; the owner's display name must be
+Mia Chen. The script refuses any host that is not local. `TG_COVER=/abs/x.jpg`
+also publishes a cover, which needs R2 or a stand-in.
+
+```bash
+TEST_URL=http://127.0.0.1:5461 TS_ACCOUNTS=/abs/accounts.json SHOT_DIR=/abs/shots \
+PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/travel-guides-check.mjs
+```
+
 ## Online Gomoku, live (`gomoku-live-check.mjs`)
 
 Two players and a watcher in three browser sessions against a **real** local

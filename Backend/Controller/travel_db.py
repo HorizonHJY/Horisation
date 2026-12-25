@@ -25,6 +25,7 @@ Base = declarative_base()
 
 # Unambiguous uppercase alphanumeric chars (no 0/O, 1/I/L)
 _ID_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+MAX_DAYS = 30   # the planner stops adding days here
 
 
 def _gen_plan_id():
@@ -86,6 +87,8 @@ class TravelEntry(Base):
 
 def init_travel_db():
     """Create tables if they don't exist. Called once on app startup."""
+    from Backend.Controller import travel_guide_db
+    travel_guide_db.init_guides()
     Base.metadata.create_all(engine)
     _migrate_columns()
     # A plan's expenses live on a bill. Legacy plans were created before
@@ -282,7 +285,8 @@ def update_plan(plan_id, name=None, num_days=None):
         if name is not None:
             plan.name = name
         if num_days is not None:
-            plan.num_days = max(1, int(num_days))
+            # A longer trip from before the limit may still shrink day by day.
+            plan.num_days = max(1, min(int(num_days), max(MAX_DAYS, plan.num_days)))
         s.commit()
         return True
 
