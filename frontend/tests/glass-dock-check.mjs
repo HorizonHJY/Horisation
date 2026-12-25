@@ -368,7 +368,7 @@ async function roles() {
   for (const [name, role, loggedIn, route, want] of [
     ['role user: four games', 'user', true, '/fun/undercover', '/fun/gomoku-online,/fun/truth-or-dare,/fun/undercover,/fun/cheese-thief'],
     ['role user: two tools', 'user', true, '/travel', '/hormemo,/travel'],
-    ['role user: no Pet, no Farm', 'user', true, '/tarot', '/tarot,/bazi,/mbti'],
+    ['role user: Farm, no Pet', 'user', true, '/tarot', '/tarot,/bazi,/mbti,/farm'],
     ['guest on the board: no bar', null, false, '/feedback', null],
     ['guest on Market: four pages', null, false, '/market', '/market,/tasks,/sublets,/fx'],
   ]) {
