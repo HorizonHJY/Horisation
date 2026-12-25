@@ -2694,8 +2694,12 @@ const en = {
       "notOwner": "Only the person who created this book can change its members.",
       "accountByUsername": "That name belongs to an account. Remove the account row instead.",
       "closedNotice": "This book is closed; members no longer change.",
-      "addPlaceholder": "Add a member's name…",
+      "addPlaceholder": "Member's name",
       "add": "Add",
+      "addName": "Add name",
+      "addSelected": "Add {n}",
+      "pickFriends": "Choose friends (one or more)",
+      "ledgerName": "Shown as \"{name}\" in expenses",
       "empty": "No members yet. Add a few people to start.",
       "fromFriends": "Add from friends",
       "friendsLoading": "Loading your friends…",
@@ -2703,8 +2707,10 @@ const en = {
       "friendsEmpty": "No friends left to add. Everyone is already on this book.",
       "friendHint": "A friend added here can open this book from their own bill list.",
       "friendAdded": "{name} can now open this book.",
-      "friendFailed": "Could not add that friend.",
-      "friendNameTaken": "Someone on this book already uses that name. Ask them to set a display name, then add them again."
+      "friendsAdded": "Added {n} friends. They can now open this book.",
+      "friendFailed": "Could not add your friends. Try again.",
+      "friendNameTaken": "Not added: {names}. Already used on this book. Ask the friends who were not added to change their display name, then add them again.",
+      "friendNotFriend": "Not added: {names}. You are no longer friends."
     },
     "balance": {
       "title": "{name}'s balance",

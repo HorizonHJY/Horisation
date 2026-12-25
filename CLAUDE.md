@@ -212,7 +212,8 @@ bash ~/deploy.sh       # calls scripts/deploy.sh in the project
 |---|---|---|
 | GET | /api/bill/bills/:id | Includes members_view with account and guest rows. |
 | POST | /api/bill/bills/:id/participants | Add a guest by name. |
-| POST | /api/bill/bills/:id/participants/friend | Add a friend by username and grant access. |
+| POST | /api/bill/bills | Create a bill; the creator is its first participant, linked by `username`. |
+| POST | /api/bill/bills/:id/participants/friend | Add friends and grant access. `{usernames: [...]}` (≤ 100) → 200 with `added` `[{username, participant}]` and `failed` `[{username, name, code}]` (`PARTICIPANT_NAME_TAKEN` / `NOT_A_FRIEND`); one refusal does not stop the others. `{username}` is the older single form (400 / 409). |
 | PATCH | /api/bill/bills/:id/participants/:name | Rename a guest and update expense references. Creator only; an account row answers `ACCOUNT_NAME_READONLY` 409. |
 | DELETE | /api/bill/bills/:id/participants/:name | Remove an unused **guest** by ledger name. A name that belongs to an account answers `ACCOUNT_DELETE_BY_USERNAME` 409 — a share-link account and a guest can render as the same label, so a name cannot say which row was meant. |
 | DELETE | /api/bill/bills/:id/members/:username | Remove an account row by username: its linked participant row, its settlement rows and its ledger access. The owner is protected (`MEMBER_IS_OWNER` 403). |
