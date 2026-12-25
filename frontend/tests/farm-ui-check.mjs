@@ -69,8 +69,12 @@ async function setup(context, lang, tutorial = false) {
       const crop=me.plots[body.slot].crop; if(tutorial)me.level=2; if(tutorial)stock=[{crop,quantity:10,today_price:1,is_hot:false}]; me.plots[body.slot]=plot(body.slot); me.warehouse_count+=10
       return reply({...me,gained:10,crop,farm_xp_awarded:true,xp_delta:5})
     }
-    if (endpoint === 'steal' && denied) return reply({ok:false,code:'FARM_NOT_VISIBLE'},404)
-    if (endpoint === 'steal') { visitor.plots[body.slot].stealable=false;visitor.plots[body.slot].stolen_by_me=true;visitor.steals_today++;me.steals_today++;me.warehouse_count++;return reply({gained:1,crop:'carrot',yield_left_hidden:true,steals_today:me.steals_today,warehouse_count:me.warehouse_count,farm_xp_awarded:false,xp_delta:0}) }
+    if (endpoint === 'steal_all' && denied) return reply({ok:false,code:'FARM_NOT_VISIBLE'},404)
+    if (endpoint === 'steal_all') {
+      const stolen=visitor.plots.filter(p=>p.stealable).map(p=>({slot:p.slot,crop:p.crop,gained:1}))
+      visitor.plots.forEach(p=>{if(p.stealable){p.stealable=false;p.stolen_by_me=true}});visitor.steals_today+=stolen.length;me.steals_today=visitor.steals_today;me.warehouse_count+=stolen.length
+      return reply({stolen,skipped:[{slot:1,code:'PROTECTED'},{slot:2,code:'ALREADY_STOLEN'}],gained:stolen.length,steals_today:me.steals_today,warehouse_count:me.warehouse_count,farm_xp_awarded:false,xp_delta:0})
+    }
     if (endpoint === 'sell' && failSell) { failSell=false; return reply({ok:false,code:'NOT_ENOUGH_STOCK',params:{crop:'carrot',have:0}},400) }
     if (endpoint === 'sell') { const coins=stock.reduce((sum,i)=>sum+i.quantity*i.today_price,0);stock=[];me.warehouse_count=0;me.coins+=coins;return reply({...me,coins_gained:coins,sold:body.items}) }
     if (endpoint === 'use_item') { me.items.fertilizer--;me.plots[body.slot].fertilizer_used=1;return reply({...me,new_ready_at:me.plots[body.slot].ready_at}) }
@@ -82,7 +86,7 @@ async function setup(context, lang, tutorial = false) {
     }
     throw new Error(`Unhandled farm mock: ${req.method()} ${endpoint}`)
   })
-  return {requests,expectedFailures,failPrices:()=>{failPrices=true},setPricesDay:day=>{me.today=day},setTutorialReady:()=>{tutorialReady=true},deny:()=>{denied=true},setReady:()=>{ready=true},failHarvest:()=>{failHarvest=true},setCoins:n=>{me.coins=n},noPlantFailure:()=>{failPlant=false},unlockAll:()=>{crops.forEach(c=>{c.unlocked=true});me.unlocked=crops.map(c=>c.slug)},setPlot:(slot,value)=>{me.plots[slot]=value},addTheft:()=>{logEvents=[{id:9,actor:FRIEND,actor_display:'Friend Name',kind:'steal',slot:5,crop:'soybean',amount:1,created_at:iso(0)},...logEvents]},setPits:()=>{me.tree_pits=[{slot:12,level:5,crops:['mango'],unlocked:true},{slot:13,level:6,crops:['durian'],unlocked:false}];me.plots=me.plots.filter(p=>p.slot<12).map(p=>p.crop==='durian'?plot(p.slot):p).concat({...plot(12),kind:'tree'})},setTwelve:()=>{while(me.plots.length<12)me.plots.push(plot(me.plots.length));me.plots[11]=plot(11,null,'withered_cleared')}}
+  return {requests,expectedFailures,failPrices:()=>{failPrices=true},setPricesDay:day=>{me.today=day},setTutorialReady:()=>{tutorialReady=true},deny:()=>{denied=true},restock:()=>{Object.assign(visitor.plots[4],{stealable:true,stolen_by_me:false})},setReady:()=>{ready=true},failHarvest:()=>{failHarvest=true},setCoins:n=>{me.coins=n},noPlantFailure:()=>{failPlant=false},unlockAll:()=>{crops.forEach(c=>{c.unlocked=true});me.unlocked=crops.map(c=>c.slug)},setPlot:(slot,value)=>{me.plots[slot]=value},addTheft:()=>{logEvents=[{id:9,actor:FRIEND,actor_display:'Friend Name',kind:'steal',slot:5,crop:'soybean',amount:1,created_at:iso(0)},...logEvents]},setPits:()=>{me.tree_pits=[{slot:12,level:5,crops:['mango'],unlocked:true},{slot:13,level:6,crops:['durian'],unlocked:false}];me.plots=me.plots.filter(p=>p.slot<12).map(p=>p.crop==='durian'?plot(p.slot):p).concat({...plot(12),kind:'tree'})},setTwelve:()=>{while(me.plots.length<12)me.plots.push(plot(me.plots.length));me.plots[11]=plot(11,null,'withered_cleared')}}
 }
 async function layout(page,label) {
   // Measure settled colors after shared button enable/disable transitions.
@@ -381,21 +385,38 @@ async function run(lang,width,theme) {
     await layout(page,tag+'-friends')
     await page.getByRole('button',{name:T.visit,exact:true}).first().click()
     await page.locator('.farm-grid').waitFor()
-    assert.equal(await page.locator('[data-slot="1"] button').isDisabled(),true)
-    assert.equal(await page.locator('[data-slot="2"] button').isDisabled(),true)
-    assert.ok((await page.locator('[data-slot="2"]').textContent()).includes(T.taken))
+    // The friend's farm is the owner's own field: same scene and land, one button, nothing on the plots.
+    const stealAll=page.locator('[data-steal-all]')
+    assert.equal(await page.locator('.farm-scene .farm-land[data-slot]').count(),6)
+    assert.equal(await page.locator('.farm-scene button:not(.farm-plot-tap)').count(),0,'no button of its own on a plot')
+    assert.equal((await stealAll.innerText()).trim(),T.stealAll.button)
+    const inView=await page.evaluate(()=>{const b=document.querySelector('[data-steal-all]').getBoundingClientRect(),d=document.querySelector('.glass-dock')?.getBoundingClientRect();return{bottom:b.bottom,limit:Math.min(innerHeight,d?.height?d.top:innerHeight)}})
+    assert.ok(inView.bottom<=inView.limit,`${tag}: steal all is not covered ${JSON.stringify(inView)}`)
     await layout(page,tag+'-visitor');await shot('visitor')
-    await page.locator('[data-slot="0"] button').evaluate(b=>{b.click();b.click()})
-    await page.waitForFunction(label=>document.querySelector('.farm-notice')?.textContent.includes(label),T.gained.replace('{n}','1').replace('{crop}',T.crop.carrot));await settled()
-    assert.equal(mock.requests.filter(r=>r.endpoint==='steal').length,1)
-    assert.equal(await page.locator('[data-slot="0"] button').isDisabled(),true)
+    // A tap opens the same bubble as at home, never the plot menu.
+    await page.locator('.farm-land[data-slot="2"] .farm-hit').click({force:true})
+    await page.locator('.farm-land--peek[data-slot="2"] .farm-plot-tip').waitFor()
+    assert.ok((await page.locator('.farm-land--peek .farm-plot-tip').innerText()).includes(T.taken))
+    assert.equal(await menu(page).count(),0)
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('.farm-land--peek').count(),0)
+    await stealAll.evaluate(b=>{b.click();b.click()})
+    const took=T.stealAll.done.replace('{n}','2').split('{crops}')[0]
+    await page.waitForFunction(text=>document.querySelector('.farm-harvest-all-result')?.textContent.includes(text),took);await settled()
+    assert.deepEqual(mock.requests.filter(r=>r.endpoint==='steal_all').map(r=>r.body),[{owner:FRIEND}],'one guarded request')
+    assert.equal(await stealAll.isDisabled(),true)
+    const answer=await page.evaluate(()=>{const box=q=>document.querySelector(q)?.getBoundingClientRect(),r=box('.farm-harvest-all-result'),d=box('.glass-dock');return{top:r.top,bottom:r.bottom,scene:box('.farm-scene').bottom,limit:Math.min(innerHeight,d?.height?d.top:innerHeight)}})
+    assert.ok(answer.top>=answer.scene&&answer.bottom<=answer.limit,`${tag}: the answer is off the land and in view ${JSON.stringify(answer)}`)
+    assert.ok((await page.locator('#farm-steal-note').innerText()).includes(D.errors.NOTHING_TO_STEAL),'the note says why the button is off')
+    await layout(page,tag+'-visitor-after');await shot('visitor-after')
+    mock.restock()
     await page.getByRole('button',{name:T.backFriends,exact:true}).click()
     await page.getByRole('button',{name:T.visit,exact:true}).last().click()
     await page.locator('.farm-grid').waitFor()
     assert.ok((await page.locator('.farm-panel h2').textContent()).includes(D.common.member))
     await layout(page,tag+'-nameless')
     mock.deny()
-    await page.locator('[data-slot="4"] button').click();await settled()
+    await stealAll.click();await settled()
     await page.getByRole('alert').filter({hasText:D.errors.FARM_NOT_VISIBLE}).waitFor()
     assert.equal(await page.locator('.farm-grid').count(),0,'Revoked friend access clears cached plots')
     await tab('log')

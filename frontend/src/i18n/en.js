@@ -2568,6 +2568,7 @@ const en = {
     "PROTECTED": "This crop is still protected.",
     "ALREADY_STOLEN": "You already took one from this crop cycle.",
     "OWNER_PROTECTED": "The owner’s remaining share is protected.",
+    "NOTHING_TO_STEAL": "Nothing to steal here right now.",
     "DAILY_LIMIT": "You have reached today’s limit of {cap}.",
     "BAD_ITEMS": "Choose valid crops and quantities to sell.",
     "NOT_ENOUGH_STOCK": "Not enough stock. Your warehouse has been refreshed.",
@@ -3806,17 +3807,12 @@ const en = {
     },
     "plot": "Plot {n}",
     "plotItem": "Plot",
-    "emptyPlot": "Ready to plant",
     "plant": "Plant",
     "harvest": "Harvest",
-    "steal": "Steal",
     "fertilize": "Fertilize",
     "yield": "{n} to collect",
     "wither": "Collect within {time}",
-    "protectedUntil": "Protected until {time}",
     "taken": "You took one",
-    "stealable": "Stealable",
-    "ownerProtected": "Owner’s share protected",
     "durianCycle": "Fruit cycle {n}",
     "plantTitle": "Plant in plot {n}",
     "seedInfo": "Seed: {coins} coins · {hours}h",
@@ -3881,7 +3877,8 @@ const en = {
       "toNext": "{time} to {stage}",
       "toRipe": "{time} until ripe",
       "witherIn": "Withers in {time}",
-      "wilting": "Wilting — {time} left to harvest"
+      "wilting": "Wilting — {time} left to harvest",
+      "protected": "Protected for {time}"
     },
     "menu": {
       "title": "Plot {n} actions",
@@ -3906,7 +3903,7 @@ const en = {
       "shovel": { "ripe": "It is ripe — harvest it instead.", "empty": "Nothing is planted here.", "checking": "Checking whether it is ripe…" },
       "hand": { "growing": "Not ripe yet.", "empty": "Nothing to harvest yet.", "checking": "Checking whether it is ripe…" }
     },
-    "locked": { "label": "Wild ground · Plot {n} is locked. Go to the Shop" },
+    "locked": { "label": "Wild ground · Plot {n} is locked. Go to the Shop", "visitor": "Wild ground · Plot {n} is locked" },
     "pit": { "name": "Tree pit", "menuTitle": "Tree pit actions", "logSteal": "{name} took {n} {crop} from the tree pit.", "locked": "Tree pit · opens at level {level}", "lockedNotice": "Reach level {level} to plant {crop} in this pit.", "shopHint": "Grows in a tree pit beside the field" },
     "plantedCount": "Planted on {n}",
     "stolenBubble": "{name} took {n}",
@@ -3922,6 +3919,7 @@ const en = {
       "skipped_one": "{count} ripe plot was left. {reason}",
       "skipped_other": "{count} ripe plots were left. {reason}"
     },
+    "stealAll": { "button": "Steal all", "done": "Took {n}: {crops}" },
     "unlockHow": {
       "you": "{coins} coins · Level {level} {name} · {xp} XP",
       "next": "{n} XP to level {level} {name}",

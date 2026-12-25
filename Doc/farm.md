@@ -182,6 +182,7 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | POST | `/api/farm/harvest` | `{slot}` → updated Me + `gained,crop,farm_xp_awarded,xp_delta` |
 | POST | `/api/farm/harvest_all` | No body → updated Me + `harvested:[{slot,crop,gained}],skipped:[{slot,code}],gained,farm_xp_awarded,xp_delta`; 400 `NOTHING_RIPE`, 409 `WAREHOUSE_FULL` when no plot fits |
 | POST | `/api/farm/steal` | `{owner,slot}` → `gained:1,crop,yield_left_hidden:true,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; never the owner's yield |
+| POST | `/api/farm/steal_all` | `{owner}` → `stolen:[{slot,crop,gained:1}],skipped:[{slot,code}],gained,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; nothing taken: 429 `DAILY_LIMIT`, 409 `WAREHOUSE_FULL` or 400 `NOTHING_TO_STEAL` |
 | POST | `/api/farm/use_item` | `{item_type:'fertilizer',slot}` → updated Me + `new_ready_at` |
 | POST | `/api/farm/uproot` | `{slot,crop_seq}` → updated Me + `uprooted:{slot,crop}`; growing crops only, nothing refunded |
 | GET | `/api/farm/friends` | `friends:[{username,display_name,avatar_url,has_ripe,ripe_count}]`, ripe first; no blocked pairs |
@@ -269,6 +270,12 @@ thief is rejected. Both harvest and theft check **total** warehouse capacity
 200, then use an atomic stock upsert. Full storage rolls back the entire
 operation, including the thief's unique row, daily count and owner deduction.
 
+`/steal_all` (since 2026-12-25, the only theft the page sends) goes through every
+ripe plot of one friend in slot order. `farm_db._take_one` is the per-plot step it
+shares with `/steal`, so every rule above holds for each plot. Each plot has its own
+savepoint inside one `BEGIN IMMEDIATE`: a refused plot leaves nothing behind and is
+reported in `skipped` with its code. A durian gives one per cycle.
+
 Every mutation starts `BEGIN IMMEDIATE` before its reads, and conditional
 plot/item/stock updates check rowcount. This also serializes same-crop counts
 (the implementation does not leave the residual race accepted by the plan).
@@ -287,7 +294,7 @@ Self farm visits, strangers and either-direction blocks return the same
 protection and owner's minimum. Names use display name or `Member`, never a
 login-name presentation fallback. Identity queries select only public fields.
 
-Additional errors: 400 `BAD_SLOT`, `PLOT_NOT_EMPTY`, `UNKNOWN_CROP`,
+Additional errors: 400 `BAD_SLOT`, `NOTHING_TO_STEAL`, `PLOT_NOT_EMPTY`, `UNKNOWN_CROP`,
 `TREE_NEEDS_PIT`, `PIT_WRONG_CROP`, `NOT_RIPE`, `PLOT_EMPTY`, `BAD_ITEM`,
 `ALREADY_RIPE`, `ITEM_ALREADY_USED`, `NO_ITEM`, `BAD_EVENT`; 403 `CROP_LOCKED`,
 `PROTECTED` (`until`), `SELF_STEAL`; 404 `PLOT_LOCKED`, `FARM_NOT_VISIBLE`;
@@ -306,10 +313,11 @@ scan. `/log` independently filters the 30-day window, so an inactive owner's
 old records are never returned. No anonymous activity, friend-feed merge, or
 new analytics tables are added.
 
-After commit, `/steal` checks preceding steal log IDs within 60 minutes for
-that exact `(thief,owner)`. Passing the committed log ID prevents two racing
+After commit, `/steal` and `/steal_all` check preceding steal log IDs (before the
+first of the batch) within 60 minutes for that exact `(thief,owner)`. Passing the committed log ID prevents two racing
 requests from both seeing the other as the current event. Only the first
-emits `farm_stolen {thief,thief_display,count:1,slot,crop}` to `user_<owner>`.
+emits `farm_stolen {thief,thief_display,count,slot,crop}` to `user_<owner>`: one
+notice per batch, `count` crops, `slot` and `crop` of the first one.
 Any intervening theft extends the sliding suppression window. The existing
 `_push_if_offline` sends `{title,body,url:'/farm',tag:'farm-stolen-<thief>'}`
 with `sender=thief` (preserving the push helper's block check). Online owners
@@ -567,8 +575,24 @@ item, and nothing is drawn once all `MAX_PLOTS` are owned. `CropArt.jsx` redraws
 parts, no bitmaps and no dependency. `/dev/farm-preview` (development builds
 only) shows every crop and stage at 96px and 40px.
 
-A friend's farm keeps the text cards with the protected / stealable wording and
-tap to steal. It uses the new art and has no menu.
+### A friend's farm
+
+Since 2026-12-25 a visit draws the same `FarmScene`, `PlotGrid` and `LandPlot` as
+My Farm (`visitor` prop); the text cards (`PlotCard`) are archived.
+
+- Nothing on the land says what can be taken. A tap opens the bubble a pointer gets
+  on hover (crop, stage, times; "you took one" or the end of protection), never the
+  plot menu. It never shows a yield: the payload has none and `plotDetails(…, visitor)`
+  would not read it.
+- One button, `StealAll` in `HarvestAll.jsx` (it shares `BatchBar` with `HarvestAll`). It
+  always stays; when nothing can be taken it is disabled and the line under the farm's
+  name, beside today's count, says why (nothing to take, day's limit, full warehouse).
+- Below 1024px the button is sticky, 82px above the bottom on a phone so the glass dock
+  never covers it. Only the button floats: its answer is in the flow below it and scrolls
+  itself clear of the dock, so nothing else covers the land. On a desktop the button keeps
+  the middle of the bar and the answer takes the right.
+- Tree pits stand where the visitor's own do (`me.tree_pits`); a pit the friend has not
+  opened, and wild ground, are pictures without a button.
 
 ### Plot menu
 
@@ -638,7 +662,7 @@ focus back to the plot). Geometry is pure and unit-tested in
   (`100vh` where dvh is missing), and the field takes what the sky leaves. So a
   control added below the scene needs no number changed. A window under 800px
   high with both the guide and a banner still scrolls a little. The tighter
-  desktop spacing applies to My Farm only (`.farm-page--my`).
+  desktop spacing applies to My Farm and a friend's farm (`.farm-page--field`).
 - Frame edges: the same hook gives `Lawn` its `edge`; an animal, bush or tree
   the frame would cut is left out, and the apple tree moves in.
 - Focus, hover and guide ring: `PlotRing` (since 2026-12-24; an SVG `Ring` before), light outside and dark
