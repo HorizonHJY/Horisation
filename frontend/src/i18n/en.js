@@ -42,7 +42,10 @@ const en = {
     "dock": {
       "gomoku": "Gomoku",
       "undercover": "Undercover",
-      "travel": "Travel"
+      "travel": "Travel",
+      "messageBoard": "Board",
+      "truthOrDare": "Truth",
+      "cheeseThief": "Cheese"
     }
   },
   "shell": {
@@ -248,6 +251,7 @@ const en = {
       "fitness": "Fitness",
       "work": "Work",
       "errand": "Errand",
+      "grocery": "Shopping",
       "bill": "Bill",
       "health": "Health",
       "social": "Social",
@@ -276,6 +280,15 @@ const en = {
     "deleteRepeatConfirm": "Only this occurrence is removed. The next one stays.",
     "list": "List",
     "memos": "Memos",
+    "sections": {
+      "tasks": "Tasks",
+      "dates": "Important dates",
+      "shopping": "Shopping"
+    },
+    "shoppingList": "Shopping list",
+    "addShoppingItem": "Add something to buy…",
+    "movedToShopping": "Added to the shopping list.",
+    "movedFromShopping": "Moved off the shopping list.",
     "projects": "Projects",
     "rename": "Rename",
     "renameAria": "Rename {name}",
@@ -324,6 +337,7 @@ const en = {
       "week": "Nothing due this week.",
       "planned": "No scheduled memos.",
       "completed": "Nothing completed yet.",
+      "grocery": "Your shopping list is empty.",
       "list": "This project is empty.",
       "filtered": "No memos of this type here."
     }
@@ -3333,7 +3347,8 @@ const en = {
       "truthMark": "T",
       "dareMark": "D",
       "loadFailed": "Could not load.",
-      "noneLeft": "Every prompt at this level has been used once.",
+      "reshuffled": "{kind}: every card has been used once. Shuffled again.",
+      "reshuffledBoth": "Every card at this level has been used once. Shuffled again.",
       "rateFailed": "Could not save the rating.",
       "recorded": "Recorded · +2 XP",
       "ratingUpdated": "Rating updated",
@@ -3349,7 +3364,7 @@ const en = {
       "starLabel_other": "{n} stars",
       "submit": "Submit",
       "redeal": "Deal again",
-      "usedCount": "{n} used this round"
+      "usedCount": "{n} used this game"
     },
     "cheeseThief": {
       "pace": {

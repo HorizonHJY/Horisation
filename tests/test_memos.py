@@ -327,6 +327,44 @@ def test_type_filter_combines_with_view(client):
     assert [m['id'] for m in r.get_json()['memos']] == [a]
 
 
+# ── shopping list (type 'grocery', view=grocery) ─────────────────────────────
+
+def test_grocery_view_and_inbox_do_not_overlap(client):
+    milk = _create(client, content='milk', type='grocery')
+    plain = {_create(client, type=slug) for slug in db.MEMO_TYPES if slug != 'grocery'}
+    assert _ids(client, 'grocery') == [milk]
+    assert set(_ids(client, 'inbox')) == plain   # every older type, errand included, stays
+
+
+def test_dated_grocery_still_shows_in_date_views(client):
+    mid = _create(client, type='grocery', due_date=_iso(0))
+    for view in ('grocery', 'today', 'week', 'planned'):
+        assert _ids(client, view) == [mid], view
+
+
+def test_grocery_in_a_project_shows_in_both(client):
+    lst = client.post('/api/memos/lists', json={'name': 'Party'}).get_json()['list']['id']
+    mid = _create(client, type='grocery', list_id=lst)
+    assert _ids(client, 'grocery') == [mid]
+    r = client.get(f'/api/memos/?list_id={lst}')
+    assert [m['id'] for m in r.get_json()['memos']] == [mid]
+
+
+def test_bought_item_moves_to_completed_and_can_come_back(client):
+    mid = _create(client, type='grocery')
+    assert client.post(f'/api/memos/{mid}/complete', json={}).status_code == 200
+    assert _ids(client, 'grocery') == [] and _ids(client, 'completed') == [mid]
+    assert client.put(f'/api/memos/{mid}', json={'status': 'active'}).status_code == 200
+    assert _ids(client, 'grocery') == [mid]
+
+
+def test_changing_type_moves_between_inbox_and_shopping(client):
+    mid = _create(client, type='errand')
+    assert _ids(client, 'inbox') == [mid] and _ids(client, 'grocery') == []
+    assert client.put(f'/api/memos/{mid}', json={'type': 'grocery'}).status_code == 200
+    assert _ids(client, 'inbox') == [] and _ids(client, 'grocery') == [mid]
+
+
 # ── repeat: create / update validation ────────────────────────────────────────────────────────
 
 MON = '2026-12-07'   # Monday
