@@ -100,9 +100,10 @@ export default function DockRing({ items, activeIndex, counts, away, onPick }) {
     onPick?.(i, e)
     if (i === activeIndex) centre(i)   // looked elsewhere, tapped the current page
   }
-  // Tab may land on a page that is out of view: turn it in.
-  const onFocus = (i) => (e) => {
-    if (e.currentTarget.matches(':focus-visible') && !ringVisible(ringDistance(i, offset.current, n) * 1.2, n)) centre(i)
+  // Tab may land on a page that is out of view: turn it in. A press also
+  // focuses, but then a pointer is down. (Safari 14 throws on :focus-visible.)
+  const onFocus = (i) => () => {
+    if (!drag.current && !ringVisible(ringDistance(i, offset.current, n) * 1.2, n)) centre(i)
   }
 
   return (

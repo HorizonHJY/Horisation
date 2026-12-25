@@ -45,7 +45,7 @@ const GROUPS = [
 ]
 
 // ── fixtures: enough on the page for the glass to have something behind it ──
-const SCANS = ['m17', 's09', 'c06', 'm18', 'w03', 'm16', 'p10', 'm19', 'c10', 's08', 'm00', 'w06']
+const SCANS = ['m10', 's09', 'c06', 'm18', 'w03', 'm16', 'p10', 'm09', 'c10', 's08', 'm00', 'w06']
 const N = [...Array(12).keys()]
 const at = (minAgo) => new Date(Date.now() - minAgo * 60_000).toISOString()
 const MIA = N.map(i => ({ id: 100 + i, sender: i % 3 ? 'mia' : ME, room_key: [ME, 'mia'].sort().join(':'), content: `line ${i}`, created_at: at(200 - i * 5) }))
@@ -240,6 +240,15 @@ async function dragging() {
     await swipe(slot); await page.locator('.glass-dock a.is-active:not(.is-twin)').click(); await settle()
     check(`ring ${n}: tapping the current page brings it back`, middle(await dockState(page)) < 1)
   }
+  // seven pages, five slots: Tab reaches the hidden ones and turns them in
+  const reached = []
+  await page.locator('.glass-dock a:not(.is-twin)').nth(0).focus()
+  for (let i = 0; i < 7; i++) {
+    await sleep(500)
+    reached.push(await page.evaluate(() => { const r = document.activeElement.getBoundingClientRect(), b = document.querySelector('.glass-dock').getBoundingClientRect(); return !!document.activeElement.closest('.glass-dock') && r.left >= b.left && r.right <= b.right }))
+    if (i < 6) await page.keyboard.press('Tab')
+  }
+  check('ring 7: every page is in view when Tab reaches it', reached.every(Boolean), reached.join(' '))
   await page.mouse.move(195, 800); await page.mouse.down(); await page.mouse.move(100, 800, { steps: 8 }); await page.mouse.up(); await sleep(700)
   check('ring: a mouse drag opens nothing either', (await dockState(page)).active === 2)
 
