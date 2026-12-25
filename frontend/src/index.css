@@ -7065,6 +7065,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .tg-tabs .tp-switch__btn { min-height: var(--tap-min, 44px); text-decoration: none; }
 .tg-search { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 480px; margin-bottom: 16px; }
 .tg-search .form-select { min-width: 0; min-height: 44px; font-size: 1rem; }
+.tg-search .form-select:disabled { opacity: .5; }
 .tg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; }
 .tg-card {
   display: flex; flex-direction: column; min-width: 0; overflow: hidden;
