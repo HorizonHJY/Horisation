@@ -45,9 +45,9 @@ const GROUPS = COVERS.map(([key, url], i) => ({
   member_count: 3, max_members: 3, members: [], owner: 'mia', owner_display: 'Mia', recruit: null, pending_requests: 0,
 }))
 const PLACES = COVERS.map(([key, url], i) => ({
-  id: `p${i}`, title: `Cover ${key}`, subtitle: 'Soup dumplings', category: 'restaurant', cuisine: 'chinese', price_level: 3,
-  published: true, cover_url: url, sort_order: i, created_at: '2026-12-01T00:00:00', summary: '', body: '', address: '',
-  link_url: '', rating: null, difficulty: null, distance_km: null, duration_min: null,
+  id: `p${i}`, title: `Cover ${key}`, subtitle: 'Soup dumplings', category: 'restaurant', cuisine: 'chinese', price_per_person: 25, score: null, top_dishes: [],
+  published: true, cover_url: url, created_at: '2026-12-01T00:00:00', summary: '', body: '', address: '',
+  rating: null, difficulty: null, distance_km: null, duration_min: null,
 }))
 
 const LISTINGS = [0, 1, 2].map(i => ({

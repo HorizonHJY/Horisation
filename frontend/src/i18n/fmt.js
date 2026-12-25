@@ -112,6 +112,11 @@ export function makeFmt(lang) {
       try { return new Intl.NumberFormat(locale).format(n) } catch { return String(n) }
     },
 
+    /** One decimal, always shown ("4.0"), for ratings. */
+    decimal(n) {
+      return new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n)
+    },
+
     /** Always $12.00 regardless of language. */
     money(n) {
       return `$${Number(n).toFixed(2)}`
