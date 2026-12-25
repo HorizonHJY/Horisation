@@ -1,8 +1,8 @@
 {
-  "version": "1.0.84",
-  "display": "1.0.84",
-  "git_sha": "37bc4b1",
-  "released_at": "2026-12-25T06:55:52Z",
-  "summary_zh": "分账的成员改成一张表：账号和访客分开显示，创建者有标记；可以从好友里选人，也可以手写名字。访客能改名和删除，已经记在费用里的人不能删。只有创建者能改名和删除成员，自己可以退出账本。 游戏里多了「奶酪大盗」：4 到 8 人围坐一桌，各用自己的手机。手机发身份和骰子，天黑后大家闭眼，听房主的手机叫钟点，叫到自己才睁眼；小偷会在自己的钟点拿走奶酪。天亮后聊一聊、一起投票，翻牌看谁赢。时长由房主调，复制链接就能拉人。",
-  "summary_en": "Bill Split members are now one table: accounts and guests are labelled and the owner is marked. Pick people from your friends or type a name. Guests can be renamed or removed, but nobody already named in an expense can be. Only the owner can rename or remove members; you can remove yourself. New in Games: Cheese Thief, for 4 to 8 people at one table, each on their own phone. Phones deal roles and dice; at night everyone closes their eyes and the host's phone calls the hours, so you look only at yours, and the thief takes the cheese at theirs. At dawn, talk, vote together and see who won. The host sets the pace; a link brings people in."
+  "version": "1.0.85",
+  "display": "1.0.85",
+  "git_sha": "1b9f317",
+  "released_at": "2026-12-25T07:09:56Z",
+  "summary_zh": "线上五子棋重做：双方准备后开局，先选位置再确认落子，可以悔棋、认输、观战，掉线 2 分钟内能回到对局。",
+  "summary_en": "Online Gomoku is rebuilt: both players get ready, pick a point then confirm, with undo, resign, spectators, and two minutes to return after a dropped connection."
 }
