@@ -389,3 +389,19 @@ in `Doc/fix-shots/20261223-bill-friends/`.
 Use the full Chromium (`chrome-mac-arm64`), not the headless shell: the shell
 build crashes this page on a second navigation, which is a browser-build
 problem and not a page error.
+
+## Online Gomoku, live (`gomoku-live-check.mjs`)
+
+Two players and a watcher in three browser sessions against a **real** local
+backend; nothing is mocked. It needs a throw-away database with three accounts
+whose role may open the page, given as JSON `{"username": "password"}`. Never
+point it at real accounts; the script refuses any host that is not local.
+
+```bash
+TEST_URL=http://127.0.0.1:5411 GK_ACCOUNTS=/abs/accounts.json \
+GK_WIDTH=390 GK_LANG=zh GK_THEME=light SHOT_DIR=/abs/shots \
+PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/gomoku-live-check.mjs
+```
+
+`GK_PART=timeout` checks the loss after a drop; start that server with a short
+`gomoku.GRACE_MS`. Runs in parallel need one server (database) each.

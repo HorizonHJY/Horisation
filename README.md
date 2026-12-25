@@ -21,7 +21,7 @@ A private web platform for close friends — tools, community, and games in one 
 | **Tarot** | 78-card Rider–Waite–Smith deck: shuffle, choose your own three, past / present / future, tap a card to look closer. Shuffle happens server-side. Optional AI reading of the three together (DeepSeek, quota per person per day) with a 1–5 fit rating |
 | **[Farm](Doc/farm.md)** | Horizon-only closed beta: a drawn day/dusk/night farm scene (hills, barn, fence, one tilled field), crops that grow in visible stages, a ring menu on each plot (plant, fertilize, dig up, harvest), first-harvest guide, big shop/warehouse cards, one-tap harvest of every ripe plot, clear unlock requirements with an XP guide, friend visits and a daily price board with 1-week / 1-month history |
 | **[MBTI](Doc/mbti.md)** | 25 or 60 statements on a five-point scale, scored to four letters plus A / T; earlier results stay in a list |
-| **Online Gomoku** | Real-time multiplayer Five in a Row over Socket.IO |
+| **[Online Gomoku](Doc/gomoku.md)** | Five in a Row with a friend on a bamboo board: both get ready, pick then confirm, thinking clocks, one undo by agreement, resign, two minutes to come back after a drop, results and a rematch with colours swapped; others can watch |
 | **Memo** | Personal memo & task tracker with priorities and tags |
 | **Travel Planner** | Multi-day itineraries with a shareable plan id |
 | **[Bill Split](Doc/bill.md)** | Split a bill, shareable by id; expenses fold by month with a time filter, balances always count everything; members (accounts and guests) in one table, with rename and access control |
@@ -81,6 +81,7 @@ Pulls latest code, installs deps, builds frontend, restarts service.
 | [Doc/announcements.md](Doc/announcements.md) | Site notices, visibility, shared seen state and admin API |
 | [Doc/holidays.md](Doc/holidays.md) | Holiday themes: the date table, the mount points, how to add one, the preview parameter |
 | [Doc/bill.md](Doc/bill.md) | Bill Split page: month groups, time filter, balances, files and tests |
+| [Doc/gomoku.md](Doc/gomoku.md) | Online Gomoku: rules, socket events, files and tests |
 | [Doc/farm.md](Doc/farm.md) | Farm page, growing rules, schema and economy API |
 | [Doc/mbti.md](Doc/mbti.md) | MBTI test: scoring rules, item table, item source and licence |
 | `Doc/server.md` | Server configuration reference |
