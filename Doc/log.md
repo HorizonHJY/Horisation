@@ -335,10 +335,10 @@
 
 ## 0. Current Status
 
-- 线上版本：1.0.99（`02b5a88`，PR #84），以自动发版提交为准。下一版随 PR #83 自动发，版本号看 `release.json`。
-- 进行中：PR #83（旅行攻略正文进源代码），Horizon 看过截图，同意上线；PR #82（去掉五子棋标题下的介绍）、PR #85（猫猫表情）未合并。
+- 线上版本：1.1.00（`d63bdab`，PR #83 旅行攻略正文进源代码）。自动部署成功，服务已重启；发版的会话连不到网站，页面还没在线上核对。
+- 进行中：PR #82（去掉五子棋标题下的介绍）、PR #85（猫猫表情）未合并。
 - 阻塞：#35、#37、#38、#39、#41、#42、#43 的描述里没有评审记录，这次没有补写；#46 的描述也缺 `Reviewed-by:` 一行（小做已评审 SHIP，记在发版提交里）。
-- 下一步：1.0.77、1.0.78 的浏览器检查和 iPhone 真机检查都还没跑；`frontend/tests/desktop-polish-check.mjs` 的 MBTI 一段要按五级量表重写；开发日志拆成每个 PR 一个小文件（另开 PR）；遗留 P2 进 `Doc/todo.md`。
+- 下一步：线上打开攻略页源代码、`/sitemap.xml`、`/llms.txt`、`/robots.txt` 核对一次；1.0.77、1.0.78 的浏览器检查和 iPhone 真机检查都还没跑；`frontend/tests/desktop-polish-check.mjs` 的 MBTI 一段要按五级量表重写；开发日志拆成每个 PR 一个小文件（另开 PR）；遗留 P2 进 `Doc/todo.md`。
 - 更新日期：2026-12-26。
 
 ### Latest Summary
@@ -362,7 +362,7 @@
 - **名称来源**：Unicode CLDR 48 和 Natural Earth 5.1.1，许可证在 `Doc/licenses/`，生成脚本 `scripts/build-regions.py`。
 - **规则**：`Doc/travel.md`。验证和评审见 PR 描述和 `Doc/fix-shots/20261226-travel-intro-regions/verification.md`。
 
-#### 2026-12-25 — 旅行公开攻略：不运行 JavaScript 也能读到全文，加网站地图（PR #83，合并后自动发版）
+#### 2026-12-25 — 旅行公开攻略：不运行 JavaScript 也能读到全文，加网站地图（1.1.00 · `5e22900` · 已上线，PR #83）
 
 - **内容**：攻略页和攻略列表的 HTML 源代码里直接有标题、地点、每天的安排、时间和地址，搜索引擎和 AI 助手不用运行脚本就能读到。新增 `/sitemap.xml`、`/robots.txt`、`/llms.txt`，都按当前公开的攻略实时生成。
 - **给人看的页面没变**：页面一运行脚本就隐藏这段文字，再由原来的页面替换掉。浏览器标签上现在显示攻略的名字。
