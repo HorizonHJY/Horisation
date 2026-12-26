@@ -108,12 +108,12 @@ links a copy to its guide afterwards.
 
 ## Readable without JavaScript
 
-The home page works the same way, with the site's introduction from
-`Backend/Service/site_intro.py`; so does the top of `llms.txt`.
-
 `public_pages.py` serves `/travel/guides` and `/travel/guides/<id>`. The answer
 is the built `index.html` with the guide's title, description and canonical
 address in the head and its text inside `#root`. Everybody gets the same HTML.
+
+The home page works the same way, with the site's introduction from
+`Backend/Service/site_intro.py`; so does the top of `llms.txt`.
 
 - **People see the page they always saw.** A small script in the head hides the
   text before it is drawn, and React replaces it. With scripts off, the text shows.

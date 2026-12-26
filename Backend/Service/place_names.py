@@ -56,13 +56,13 @@ STATE_NAMES_ZH = {
 
 
 def _regions():
-    """{country: {English: Chinese}} out of the generated regions.js. Without the
-    file a region is only written in English."""
+    """{country: {English: Chinese}} out of the generated regions.js. What is
+    not there, or not in that form, is only written in English."""
     try:
         text = _REGIONS_JS.read_text(encoding='utf-8')
     except OSError:
         return {}
-    return {code: dict(r.split('=') for r in rows.split('|'))
+    return {code: dict(r.split('=', 1) for r in rows.split('|') if '=' in r)
             for code, rows in re.findall(r'^  ([A-Z]{2}): "(.*)",$', text, re.M)}
 
 
