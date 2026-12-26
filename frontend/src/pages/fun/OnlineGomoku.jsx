@@ -76,7 +76,7 @@ export default function OnlineGomoku() {
       <StoneDefs />
       <Toast toast={toast} />
       <PageHead
-        title={t('games.gomoku.online.title')} icon={pageIcon('/fun/gomoku-online')} sub={t('games.gomoku.online.sub')}
+        title={t('games.gomoku.online.title')} icon={pageIcon('/fun/gomoku-online')}
         actions={!mine && (
           <button type="button" className="btn btn-primary" disabled={!connected} onClick={() => setCreating(true)}>
             <Plus size={18} className="me-1" aria-hidden="true" />{t('games.gomoku.online.createRoom')}
