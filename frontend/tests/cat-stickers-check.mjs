@@ -212,29 +212,30 @@ async function checkInView({ page, field, place, pick, openPicker, shot }) {
     const typed = await read()
     assert.ok(Math.abs(typed - mine) <= 2, `picked in the middle, from ${from}: ${mine}, typing moves it to ${typed}`)
   }
-  if (board) for (const from of [0, 1e6]) {
+  if (!board) return
+
+  const wholeLine = async (n, what) => {
+    const cut = await field.evaluate((el, i) => {
+      const c = getComputedStyle(el), line = parseFloat(c.lineHeight), top = parseFloat(c.paddingTop) + (i - 1) * line
+      return { above: el.scrollTop - top, below: top + line - el.scrollTop - el.clientHeight }
+    }, n)
+    assert.ok(cut.above <= 1 && cut.below <= 1, `${what}: line ${n} is cut off: ${JSON.stringify(cut)}`)
+  }
+  // A line's width in characters. A sticker takes 1.6 of them.
+  const em = await field.evaluate(el => {
+    const c = getComputedStyle(el)
+    return (el.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) / parseFloat(c.fontSize)
+  })
+  for (const from of [0, 1e6]) {
     await start('一\n'.repeat(9) + '一', 9, from)   // the end of the fifth line
     await pick('cry')
-    const cut = await field.evaluate(el => {
-      const c = getComputedStyle(el), line = parseFloat(c.lineHeight), top = parseFloat(c.paddingTop) + 4 * line
-      return { above: el.scrollTop - top, below: top + line - el.scrollTop - el.clientHeight }
-    })
-    assert.ok(cut.above <= 1 && cut.below <= 1, `the line is cut off, from ${from}: ${JSON.stringify(cut)}`)
-  }
-  // A sticker that ends the second line, with the caret already on the third.
-  if (board) for (const from of [0, 1e6]) {
-    const fit = await field.evaluate(el => {
-      const c = getComputedStyle(el)
-      return Math.floor((el.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) / parseFloat(c.fontSize))
-    })
-    const at = 2 * fit - 2
-    await start('字'.repeat(Math.min(8 * fit, 400)), at, from)
+    await wholeLine(5, `picked from ${from}`)
+
+    // The sticker ends the second line, and the caret is already on the third.
+    await start('字'.repeat(400), Math.floor(em) + Math.floor(em - 1.6), from)
     await pick('cry')
-    const mine = await read()
-    await field.evaluate((el, i) => { el.focus({ preventScroll: true }); el.setSelectionRange(i, i) }, at)
-    await page.keyboard.type('x')
-    const typed = await read()
-    assert.ok(Math.abs(typed - mine) <= 2, `the sticker ends a line out of view, from ${from}: ${mine}, typing before it moves it to ${typed}`)
+    await wholeLine(2, `the sticker ends a line, from ${from}`)
+    await wholeLine(3, `the caret is on the next line, from ${from}`)
   }
 }
 
