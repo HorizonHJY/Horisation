@@ -130,6 +130,7 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
                   <input type="checkbox" className="form-check-input" checked={form.show_notes} onChange={set('show_notes')} />
                   <span>{t('travel.guide.showNotes')}<small>{t('travel.guide.showNotesHint')}</small></span>
                 </label>
+                <p>{t('travel.guide.crawlers')}</p>
                 <p className="tg-publish__fine">{t('travel.guide.fields')}</p>
               </>
             )}

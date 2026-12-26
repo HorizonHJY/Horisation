@@ -13,8 +13,10 @@ from html import unescape
 from pathlib import Path
 
 import pytest
+from flask import Flask
 
 from Backend.Controller import market_db, public_pages, travel_db, travel_guide_db
+from Backend.Service import site_intro
 from Backend.Service.place_names import COUNTRY_NAMES, STATE_NAMES_ZH, place_label
 from tests.test_travel_guides import (   # noqa: F401  (fixtures)
     add_entry, alice, bob, carol, new_plan, post_guide, publish, r2, root, trip, visitor)
@@ -46,7 +48,7 @@ def page(c, gid):
 
 def everything(c, gid=None):
     """Every text this module can produce, joined."""
-    paths = ('/travel/guides', *FILES) + ((f'/travel/guides/{gid}',) if gid else ())
+    paths = ('/', '/travel/guides', *FILES) + ((f'/travel/guides/{gid}',) if gid else ())
     return '\n'.join(get(c, p) for p in paths)
 
 
@@ -100,7 +102,7 @@ def test_list_sitemap_and_llms_name_every_guide(alice, visitor, monkeypatch):
     tree = ET.fromstring(get(visitor, '/sitemap.xml'))
     locs = [e.text for e in tree.findall('s:url/s:loc', ns)]
     base = 'https://horizonyhj.com/travel/guides'
-    assert locs[0] == base and sorted(locs[1:]) == sorted(f'{base}/{g}' for g in gids)
+    assert locs[:2] == ['https://horizonyhj.com/', base] and sorted(locs[2:]) == sorted(f'{base}/{g}' for g in gids)
     assert all(re.fullmatch(r'\d{4}-\d\d-\d\d', e.text) for e in tree.findall('s:url/s:lastmod', ns))
     llms = get(visitor, '/llms.txt')
     assert all(f']({base}/{g}): 美国 阿肯色州 · Arkansas, United States' in llms for g in gids)
@@ -197,11 +199,11 @@ def test_user_text_cannot_break_out(alice, visitor):
 
 
 def test_control_characters_are_dropped(alice, visitor):
-    pid = new_plan(alice, 'a\x00b\x1bc')
+    pid = new_plan(alice, 'a\x00b\x1b\x85c')
     add_entry(alice, pid, day_number=1, name='d\x07e')
     html = everything(visitor, publish(alice, pid))
     assert '<h1>abc</h1>' in html and '<strong>de</strong>' in html
-    assert not re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', html)
+    assert not re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]', html)
 
 
 def test_a_title_cannot_forge_a_link_in_llms_txt(alice, visitor):
@@ -214,12 +216,59 @@ def test_a_title_cannot_forge_a_link_in_llms_txt(alice, visitor):
     assert not any(n.startswith(('# Heading', '## y')) for n in lines)
 
 
+# ── What the site is ──────────────────────────────────────────────────────────
+
+def test_the_home_page_says_what_the_site_is_in_both_languages(visitor):
+    html = get(visitor, '/')
+    assert html == get(visitor, '/home') == get(visitor, '/?shell=1')
+    head, body = html.split('</head>')
+    assert '<title>Arch Bay</title>' in head and '<link rel="canonical" href="https://horizonyhj.com/" />' in head
+    for once in ('<title>', 'name="description"', 'og:title', 'og:description', 'og:type', 'twitter:description'):
+        assert head.count(once) == 1, once
+    inside = body.split('<div id="root"><main class="plain-page">')[1].split('</main></div>')[0]
+    assert '**' not in inside
+    llms = get(visitor, '/llms.txt')
+    for lang, heading, first, groups in site_intro.INTRO:
+        assert f'<section lang="{lang}">' in inside
+        for text in (heading, first, *(name for name, _ in groups), *(line for _, lines in groups for line in lines)):
+            assert text in llms and text.replace('**', '') in unescape(re.sub(r'<[^>]+>', '', inside)), text
+    assert '二手集市' in inside and 'Second-hand market' in inside
+
+
+def test_the_intro_opens_only_what_a_guest_can_open():
+    """Its "without an account" list is exactly nav.js's guest pages it names."""
+    nav = (FRONTEND / 'src/nav.js').read_text(encoding='utf-8')
+    guest = {to for to, rest in re.findall(r"to: '([^']+)',([^\n]*)", nav) if 'guest: true' in rest}
+    pages = {'二手集市': '/market', '房源': '/sublets', '换汇': '/fx', '任务': '/tasks', '留言板': '/feedback',
+             '公开旅行攻略': '/travel'}
+    names = [re.match(r'\*\*(.+?)\*\*', line)[1] for line in site_intro.INTRO[0][3][0][1]]
+    assert names == list(pages) and set(pages.values()) <= guest
+
+
+def test_the_same_summary_on_every_page(visitor):
+    line = f'content="{site_intro.SUMMARY_ZH}{site_intro.SUMMARY_EN}"'
+    assert shell().count(line) == 3 and get(visitor, '/').split('</head>')[0].count(line) == 3
+
+
+def test_the_home_page_wins_over_the_catch_all():
+    """app.py registers this blueprint, then a catch-all with the same '/'."""
+    a = Flask('order')
+    a.register_blueprint(public_pages.public_pages_bp)
+    a.add_url_rule('/', 'shell', defaults={'path': ''})
+    a.add_url_rule('/<path:path>', 'shell')
+    match = a.url_map.bind('x').match
+    assert match('/')[0] == match('/home')[0] == 'public_pages.home_page'
+    assert match('/market')[0] == 'shell'
+
+
 # ── People keep their page ────────────────────────────────────────────────────
 
 def test_any_failure_still_serves_the_plain_shell(alice, visitor, trip, app, monkeypatch):
     gid = publish(alice, trip)
     monkeypatch.setattr(public_pages, '_guide_body', lambda g: 1 / 0)
     assert page(visitor, gid) == shell()
+    monkeypatch.setattr(public_pages, '_intro_body', lambda: 1 / 0)
+    assert get(visitor, '/') == shell()
     Path(app.config['FRONTEND_DIR'], 'index.html').write_text('<html>no head end</html>')
     assert page(visitor, gid) == '<html>no head end</html>'
 

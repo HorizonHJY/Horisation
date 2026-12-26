@@ -3454,6 +3454,7 @@ const en = {
       "showNotes": "Show notes",
       "showNotesHint": "Off by default. Check them for booking numbers before you turn this on.",
       "fields": "Shown: your display name if you set one, trip name, days, times, places and addresses. Not shown: expenses, members and the trip ID.",
+      "crawlers": "Once published, this guide may be found by external AI crawlers.",
       "start": "Publish",
       "update": "Update guide",
       "published": "Guide published",

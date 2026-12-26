@@ -32,6 +32,8 @@ The plan ID **edits**. No public response may contain it.
 - **Notes** are left out of the snapshot unless the owner ticks *Show notes*,
   because they often hold booking numbers.
 - Entries left on a day that was removed stay out.
+- The dialog says that a published guide may be found by external AI crawlers,
+  both the first time and on every update.
 
 An admin or horizon can take a guide down on its page, and put it back. Until
 then nobody else sees it, and the owner can neither update nor unpublish it.
@@ -78,6 +80,9 @@ days (`MAX_DAYS`); a copy that would pass that is refused as a whole. Nothing
 links a copy to its guide afterwards.
 
 ## Readable without JavaScript
+
+The home page works the same way, with the site's introduction from
+`Backend/Service/site_intro.py`; so does the top of `llms.txt`.
 
 `public_pages.py` serves `/travel/guides` and `/travel/guides/<id>`. The answer
 is the built `index.html` with the guide's title, description and canonical

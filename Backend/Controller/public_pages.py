@@ -3,8 +3,9 @@ public_pages.py
 What a reader without JavaScript gets: search engines, AI assistants, or anyone
 who opens "view source".
 
-/travel/guides and /travel/guides/<id> are the same index.html everybody gets,
-with the guide's title and description in the head and its text inside #root.
+The home page (/ and /home), /travel/guides and /travel/guides/<id> are the same
+index.html everybody gets, with the page's title and description in the head and
+its text inside #root: the site's introduction (site_intro.py), or the guide.
 React replaces what is in #root when it starts, and the text is hidden as soon
 as scripts run, so people see the page they always saw. Everyone gets the same
 HTML; nothing here looks at the User-Agent.
@@ -26,10 +27,12 @@ from flask import Blueprint, Response, current_app
 
 from Backend.Controller import travel_guide_db as guides
 from Backend.Service.place_names import place_label
+from Backend.Service.site_intro import INTRO, SUMMARY_EN, SUMMARY_ZH
 
 public_pages_bp = Blueprint('public_pages', __name__)
 
 SITE = 'https://horizonyhj.com'
+NAME = 'Arch Bay'
 LIST_PATH = '/travel/guides'
 # Crawlers that collect text for training models. The ones that fetch a page to
 # answer a question or to build a search index (OAI-SearchBot, ChatGPT-User,
@@ -47,7 +50,7 @@ _REPLACED = re.compile(
     r'|<meta\s+(?:name="(?:description|twitter:title|twitter:description)"'
     r'|property="og:(?:title|description|type)")[^>]*>)', re.S)
 _ROOT = '<div id="root">'
-_CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')   # not allowed in HTML
+_CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]')   # not allowed in HTML
 
 
 def _e(value):
@@ -130,13 +133,32 @@ def _list_body(cards):
     return f'<h1>公开旅行攻略 Public travel guides</h1>\n<ul>{items}</ul>'
 
 
+def _intro_body():
+    out = []
+    for lang, heading, first, groups in INTRO:
+        out.append(f'<section lang="{lang}">\n<h1>{_e(heading)}</h1>\n<p>{_e(first)}</p>')
+        for name, lines in groups:
+            items = ''.join('<li>' + re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', _e(line)) + '</li>' for line in lines)
+            out.append(f'<h2>{_e(name)}</h2>\n<ul>{items}</ul>')
+        out.append('</section>')
+    out.append(f'<p><a href="{LIST_PATH}">公开旅行攻略 Public travel guides</a></p>')
+    return '\n'.join(out)
+
+
+def _intro_md():
+    return '\n\n'.join(
+        '\n\n'.join([f'## {heading}', first, *(f'### {name}\n\n' + '\n'.join(f'- {line}' for line in lines)
+                                               for name, lines in groups)])
+        for _, heading, first, groups in INTRO)
+
+
 def _fill(shell, title, description, url, kind, body):
     """The built index.html with this page's head tags and its text in #root."""
     head, end, rest = shell.partition('</head>')
     if not end or _ROOT not in rest:
         raise ValueError('index.html has no </head> or no #root')
     tags = ''.join(f'\n    {t}' for t in (
-        f'<title>{_e(title)} — Arch Bay</title>',
+        f'<title>{_e(title)}{"" if title == NAME else f" — {NAME}"}</title>',
         f'<meta name="description" content="{_e(description)}" />',
         f'<link rel="canonical" href="{_e(url)}" />',
         f'<meta property="og:title" content="{_e(title)}" />',
@@ -177,6 +199,13 @@ def _page(make):
         return _respond(shell)
 
 
+@public_pages_bp.route('/')
+@public_pages_bp.route('/home')
+def home_page():
+    return _page(lambda shell: _fill(
+        shell, NAME, f'{SUMMARY_ZH}{SUMMARY_EN}', f'{SITE}/', 'website', _intro_body()))
+
+
 @public_pages_bp.route(f'{LIST_PATH}/<guide_id>', strict_slashes=False)
 def guide_page(guide_id):
     def make(shell):
@@ -198,7 +227,7 @@ def guide_list_page():
 
 @public_pages_bp.route('/sitemap.xml')
 def sitemap():
-    urls = [f'<url><loc>{SITE}{LIST_PATH}</loc></url>']
+    urls = [f'<url><loc>{SITE}{path}</loc></url>' for path in ('/', LIST_PATH)]
     urls += [f"<url><loc>{_e(_guide_url(g))}</loc><lastmod>{_day(g['updated_at'])}</lastmod></url>"
              for g in _every_guide()]
     return _respond('<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -219,7 +248,11 @@ def llms():
     lines = [f"- [{_md(g['title'])}]({_guide_url(g)}): {_md(_summary(g))}" for g in _every_guide()]
     return _respond(f"""# Arch Bay
 
-> A community site in St. Louis, Missouri (圣路易斯). Members publish day-by-day travel guides that anyone can read without an account.
+> {SUMMARY_ZH} {SUMMARY_EN}
+
+{_intro_md()}
+
+## Reading the travel guides
 
 Each guide page has its full text in the HTML: title, place, and for every day the stops with times and addresses. No JavaScript is needed. Guides are written by members, in the language they chose. When using one, please link to its page.
 
