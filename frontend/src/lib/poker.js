@@ -44,14 +44,34 @@ export function setBlinds(game, { sb = game.sb, bb = game.bb }) {
   return { ...game, sb: toChips(sb), bb: toChips(bb) }
 }
 
-/** `error` is a code the page translates: EMPTY, DUPLICATE, FULL. */
-export function addPlayer(game, rawName) {
+/** `error` is a code the page translates: EMPTY, DUPLICATE, FULL.
+ *  `username` is set when the player was picked from the host's friends: it
+ *  only stops the same friend being seated twice. The name is what is shown
+ *  and what the settlement is keyed on, for a friend and a typed name alike. */
+export function addPlayer(game, rawName, username = null) {
   const name = String(rawName ?? '').trim().slice(0, MAX_NAME)
   if (!name) return { game, error: 'EMPTY' }
   if (game.players.length >= MAX_PLAYERS) return { game, error: 'FULL' }
-  if (game.players.some(p => p.name.toLowerCase() === name.toLowerCase())) return { game, error: 'DUPLICATE' }
-  const player = { id: game.nextId, name, buyIn: game.stack, custom: false, final: null, out: false }
+  if (game.players.some(p => p.name.toLowerCase() === name.toLowerCase()
+    || (username && p.username === username))) return { game, error: 'DUPLICATE' }
+  const player = { id: game.nextId, name, buyIn: game.stack, custom: false, final: null, out: false,
+    ...(username ? { username: String(username) } : {}) }
   return { game: { ...game, players: [...game.players, player], nextId: game.nextId + 1 }, error: null }
+}
+
+/** Seat several friends at once, in the order picked. One who cannot be
+ *  seated (name already at the table, table full) does not hold up the rest.
+ *  `friends` is [{ username, name }]. */
+export function addFriends(game, friends) {
+  const added = []
+  const skipped = []
+  let next = game
+  for (const f of friends || []) {
+    const out = addPlayer(next, f?.name, f?.username || null)
+    if (out.error) skipped.push({ name: String(f?.name ?? ''), error: out.error })
+    else { next = out.game; added.push(next.players[next.players.length - 1]) }
+  }
+  return { game: next, added, skipped }
 }
 
 export function removePlayer(game, id) {
@@ -206,6 +226,7 @@ export function parseStored(text) {
       custom: !!p.custom,
       final: p.final === null || p.final === undefined ? null : toChips(p.final),
       out: !!p.out,
+      ...(typeof p.username === 'string' && p.username ? { username: p.username.slice(0, 64) } : {}),
     }))
     const ids = new Set(players.map(p => p.id))
     const okSeats = (x) => (x && ['button', 'sb', 'bb'].every(k => ids.has(x[k])) ? { button: x.button, sb: x.sb, bb: x.bb } : null)

@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Plus, X } from 'lucide-react'
+import { ArrowRight, Plus, Users, X } from 'lucide-react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { TabBar, Toast, useToast } from '../components/ModuleShell'
 import { ConfirmDialog } from '../components/Modal'
+import FriendPickList from '../components/FriendPickList'
 import { useI18n } from '../i18n'
 import { isImeEnter } from '../lib/enterSubmit'
 import {
-  MAX_NAME, MAX_PLAYERS, STORAGE_KEY, addPlayer, blindSeats, goTo, newGame, nextHand, parseStored,
+  MAX_NAME, MAX_PLAYERS, STORAGE_KEY, addFriends, addPlayer, blindSeats, goTo, newGame, nextHand, parseStored,
   prevHand, borrow, borrowed, removeLoan, rematch, removePlayer, results, setBlinds, setBuyIn, setFinal, setStack, startGame,
   toggleOut,
 } from '../lib/poker'
@@ -16,10 +17,12 @@ import './Poker.css'
 /* Texas Hold'em chip scorer, for a game played with real cards at a real
    table. One phone keeps the score: buy-ins, whose blinds it is, and at the
    end who gives whom how many chips. Chips only: no rate, no amount of
-   money, no payment. Nothing is dealt and nothing goes to the server; the
-   table lives in this browser's localStorage (lib/poker.js has the rules,
+   money, no payment. Nothing is dealt and nothing is written to the server:
+   the one request is reading the host's friend list when they pick players
+   from it (components/FriendPickList). The table lives in this browser's localStorage (lib/poker.js has the rules,
    lib/settle.js the pairing shared with the bill pages' algorithm).
-   Copy: games.poker.*. Player names are typed by the host and shown as is. */
+   Copy: games.poker.*. Player names are typed by the host or are a friend's
+   display name, and are shown as is. */
 
 function load() {
   try { return parseStored(window.localStorage.getItem(STORAGE_KEY)) } catch { return newGame() }
@@ -53,6 +56,7 @@ export default function Poker() {
   const [name, setName] = useState('')
   const [confirm, setConfirm] = useState(null)   // 'rematch' | 'reset'
   const [loan, setLoan] = useState(null)         // { id, amount } while a loan is being entered
+  const [picking, setPicking] = useState(false)  // the friend list is open
   const [toast, showToast] = useToast(2600)
 
   useEffect(() => {
@@ -75,9 +79,23 @@ export default function Poker() {
     setName('')
   }
 
+  /* Friends go in as ordinary players under their display name. One whose
+     name is already at the table is left out and named, the rest are seated. */
+  const seatFriends = (list) => {
+    const out = addFriends(game, list)
+    setGame(out.game)
+    setPicking(false)
+    if (out.skipped.length) {
+      showToast(t('games.poker.friendsSkipped', { names: out.skipped.map(s => s.name).join(t('common.listSep')) }), 'warning')
+    } else if (out.added.length) {
+      showToast(t('games.poker.friendsAdded', { n: out.added.length }))
+    }
+  }
+
   const open = (phase) => {
     if (phase !== 'setup' && !enough) { showToast(t('games.poker.needTwo'), 'warning'); return }
     setLoan(null)   // a half-entered loan does not follow the host to another tab
+    setPicking(false)
     setGame(g => (phase === 'play' ? startGame(g) : goTo(g, phase)))
   }
 
@@ -106,6 +124,19 @@ export default function Poker() {
       <button type="button" className="btn btn-outline-primary pk-add__btn" onClick={add}>
         <Plus size={16} strokeWidth={1.75} aria-hidden="true" />{t('games.poker.addPlayer')}
       </button>
+      <button type="button" className="btn btn-outline-primary pk-add__btn pk-add__friends"
+              aria-expanded={picking} aria-controls="pk-friends" onClick={() => setPicking(o => !o)}>
+        <Users size={16} strokeWidth={1.75} aria-hidden="true" />{t('games.poker.fromFriends')}
+      </button>
+      {picking && (
+        <FriendPickList
+          id="pk-friends"
+          taken={game.players.map(p => p.username).filter(Boolean)}
+          max={MAX_PLAYERS - game.players.length}
+          emptyText={t('games.poker.friendsEmpty')}
+          onAdd={seatFriends} onClose={() => setPicking(false)}
+        />
+      )}
     </div>
   )
 
@@ -408,14 +439,14 @@ export default function Poker() {
         <ConfirmDialog
           title={t('games.poker.rematch')} message={t('games.poker.rematchConfirm')}
           confirmLabel={t('games.poker.rematch')} destructive={false}
-          onConfirm={() => { setGame(rematch); setLoan(null); setConfirm(null) }} onClose={() => setConfirm(null)}
+          onConfirm={() => { setGame(rematch); setLoan(null); setPicking(false); setConfirm(null) }} onClose={() => setConfirm(null)}
         />
       )}
       {confirm === 'reset' && (
         <ConfirmDialog
           title={t('games.poker.reset')} message={t('games.poker.resetConfirm')}
           confirmLabel={t('games.poker.reset')}
-          onConfirm={() => { setGame(newGame()); setLoan(null); setConfirm(null) }} onClose={() => setConfirm(null)}
+          onConfirm={() => { setGame(newGame()); setLoan(null); setPicking(false); setConfirm(null) }} onClose={() => setConfirm(null)}
         />
       )}
       <Toast toast={toast} />

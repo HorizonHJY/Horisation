@@ -1,7 +1,8 @@
 // Poker chip scorer in the browser: a whole night at /fun/poker. Setup, the
 // blinds moving hand by hand, loans from the bank, a player leaving the table, the count,
 // who gives whom, a miscount, a reload and both resets. No backend is used
-// by the page; the mocked API only signs the visitor in. 390 and 1440, zh
+// by the page except the friend list, read when players are picked from it;
+// the mocked API signs the visitor in and serves two friends. 390 and 1440, zh
 // and en, light and dark. Also checks that no money wording is on the page.
 //
 //   PLAYWRIGHT_MODULE=/abs/playwright-core/index.mjs CHROME_PATH=/abs/chrome \
@@ -32,6 +33,10 @@ async function run(browser, base, { width, height, lang, theme }) {
   const tr = (key, params) => translate(lang, `games.poker.${key}`, params)
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 })
   await mockApi(context)
+  const FRIENDS = lang === 'zh'
+    ? [{ username: 'login_a', display_name: '小明', display_name_raw: '小明', avatar_url: null }, { username: 'login_b', display_name: '老周', display_name_raw: '老周', avatar_url: null }]
+    : [{ username: 'login_a', display_name: 'Amy', display_name_raw: 'Amy', avatar_url: null }, { username: 'login_b', display_name: 'Zed', display_name_raw: 'Zed', avatar_url: null }]
+  await context.route('**/api/friends/list', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, friends: FRIENDS }) }))
   const page = await context.newPage()
   const errors = collectErrors(page)
   await quietInit(page, lang, theme)
@@ -82,6 +87,30 @@ async function run(browser, base, { width, height, lang, theme }) {
   await page.keyboard.press('Enter')
   check(`${tag} a duplicate name is refused`, (await page.locator('.pk-row').count()) === 4)
   await page.fill('#pk-name', '')
+
+  // Players from the friend list: display names, never logins. The friend
+  // whose name is already at the table is left out and named; the other sits.
+  await page.locator('.pk-add__friends').click()
+  await page.waitForSelector('#pk-friends .bill-friends__row')
+  check(`${tag} friend list shows display names only`,
+    JSON.stringify(await text('#pk-friends .bill-friends__name')) === JSON.stringify(FRIENDS.map(f => f.display_name))
+    && !(await page.innerText('#pk-friends')).includes('login_'))
+  await overflow('friend list')
+  await shot('08-friends')
+  for (const box of await page.locator('#pk-friends input[type=checkbox]').all()) await box.check()
+  await page.locator('#pk-friends .bill-friends__actions .btn-primary').click()
+  check(`${tag} one friend seated, the name clash left out`,
+    (await page.locator('.pk-row').count()) === 5 && (await text('.pk-row__name'))[4] === FRIENDS[1].display_name
+    && (await text('.app-toast')).join('').includes(FRIENDS[0].display_name))
+  check(`${tag} a friend starts on the stack like anyone else`, (await page.locator('.pk-row .pk-num').nth(4).inputValue()) === '2000')
+  await page.locator('.pk-add__friends').click()
+  await page.waitForSelector('#pk-friends .bill-friends__row')
+  check(`${tag} a seated friend is not offered again`,
+    JSON.stringify(await text('#pk-friends .bill-friends__name')) === JSON.stringify([FRIENDS[0].display_name]))
+  await page.locator('#pk-friends .bill-friends__actions .btn-outline-secondary').click()
+  check(`${tag} cancel closes the friend list`, !(await page.$('#pk-friends')))
+  await page.locator('.pk-row').nth(4).locator('.pk-icon-btn').click()
+  check(`${tag} a friend can be removed like a typed player`, (await page.locator('.pk-row').count()) === 4)
   // A player's own chips survive the stack being retyped digit by digit.
   await fill(page.locator('.pk-row .pk-num').nth(1), 500)
   await fields.nth(0).fill('')

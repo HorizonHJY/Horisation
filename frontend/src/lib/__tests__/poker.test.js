@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { settleBalances } from '../settle.js'
 import {
-  MAX_PLAYERS, addPlayer, blindSeats, newGame, nextHand, parseStored, prevHand, borrow, borrowed, removeLoan, totalIn, rematch,
+  MAX_PLAYERS, addFriends, addPlayer, blindSeats, newGame, nextHand, parseStored, prevHand, borrow, borrowed, removeLoan, totalIn, rematch,
   removePlayer, results, setBlinds, setBuyIn, setFinal, setStack, startGame, toChips, toggleOut,
 } from '../poker.js'
 
@@ -12,6 +12,28 @@ const id = (g, name) => g.players.find(p => p.name === name).id
 const names = (g, seats) => seats && Object.fromEntries(
   Object.entries(seats).map(([k, v]) => [k, g.players.find(p => p.id === v).name]))
 const count = (g, finals) => Object.entries(finals).reduce((acc, [n, v]) => setFinal(acc, id(acc, n), v), g)
+
+test('friends are seated as ordinary players, once each', () => {
+  const g = table('Amy')
+  const out = addFriends(g, [
+    { username: 'bo_login', name: 'Bo' },
+    { username: 'amy2', name: 'amy' },                      // name already at the table
+    { username: 'cy_login', name: 'A very long display name' },
+  ])
+  assert.deepEqual(out.game.players.map(p => p.name), ['Amy', 'Bo', 'A very long '])
+  assert.deepEqual(out.added.map(p => p.username), ['bo_login', 'cy_login'])
+  assert.deepEqual(out.skipped, [{ name: 'amy', error: 'DUPLICATE' }])
+  assert.equal(out.game.players[1].buyIn, g.stack)
+  // The same friend under a new display name is still the same friend.
+  assert.equal(addPlayer(out.game, 'Bobby', 'bo_login').error, 'DUPLICATE')
+  // A typed name carries no username; a reload keeps a friend's.
+  assert.equal('username' in out.game.players[0], false)
+  assert.equal(parseStored(JSON.stringify(out.game)).players[1].username, 'bo_login')
+  assert.equal(rematch(out.game).players[1].username, 'bo_login')
+  // A full table seats nobody else.
+  const full = Array.from({ length: MAX_PLAYERS }, (_, i) => `P${i}`).reduce((acc, n) => addPlayer(acc, n).game, newGame())
+  assert.deepEqual(addFriends(full, [{ username: 'x', name: 'X' }]).skipped, [{ name: 'X', error: 'FULL' }])
+})
 
 test('settleBalances pairs the largest debtor with the largest creditor', () => {
   assert.deepEqual(settleBalances({ a: 500, b: -300, c: -200 }), [

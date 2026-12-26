@@ -87,7 +87,10 @@
 .pk-tag--button { color: var(--bg-surface); background: var(--text-primary); }
 .pk-tag--out { color: var(--text-muted); background: var(--bg-subtle); }
 
-.pk-add { display: flex; gap: 8px; margin-top: 14px; }
+.pk-add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.pk-add > .form-control { flex: 1 1 140px; }
+.pk-add > .bill-friends__panel { flex: 1 1 100%; }
+@media (max-width: 480px) { .pk-add > .form-control { flex-basis: 100%; } .pk-add__btn { flex: 1 1 0; justify-content: center; } }
 .pk-add .form-control { min-height: 44px; font-size: 16px; min-width: 0; }
 .pk-add__btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; white-space: nowrap; }
 
