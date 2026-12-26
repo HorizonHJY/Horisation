@@ -104,7 +104,7 @@ export function useStickerInput({ inputRef, value, setValue, max, onFull }) {
     const el = inputRef.current
     if (!el) return
     // Half-typed pinyin is settled first, or the sticker would replace it.
-    if (composing.current) {
+    if (composing.current && document.activeElement === el) {
       el.blur()
       el.focus()
       el.setSelectionRange(...left.current.at)
