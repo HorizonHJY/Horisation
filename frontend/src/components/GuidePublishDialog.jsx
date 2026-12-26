@@ -13,6 +13,7 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
   const [guide, setGuide] = useState(undefined)   // undefined: loading, null: none yet
   const [form, setForm] = useState({ country: '', city: '', intro: '', show_notes: false })
   const [where, setWhere] = useState({ places: [], countries: [] })
+  const [kept, setKept] = useState(null)
   const [cover, setCover] = useState({ file: null, url: '', remove: false })
   const [cropping, setCropping] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -23,9 +24,10 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
 
   function load(g) {
     setGuide(g)
-    // Where the trip goes now; an update brings the guide up to date with it.
+    // Where the trip goes now, and for a new guide what the trip says about itself; an update brings the guide up to date with it.
     const place = plan.country && (plan.city || !g) ? plan : g
-    setForm({ country: place?.country || '', city: place?.city || '', intro: g?.intro || '', show_notes: !!g?.show_notes })
+    setForm({ country: place?.country || '', city: place?.city || '', intro: g ? g.intro || '' : plan.intro || '', show_notes: !!g?.show_notes })
+    setKept(place)
     setCover({ file: null, url: g?.cover_url || '', remove: false })
   }
   useEffect(() => {
@@ -108,10 +110,10 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
                       <Link to={`/travel/guides/${guide.id}`}>{t('travel.guide.view')}</Link>
                     </p>
                   : <p>{t('travel.guide.body')}</p>}
-                <PlaceFields id="tg" required value={form} where={where} kept={guide || plan}
+                <PlaceFields id="tg" required value={form} where={where} kept={kept}
                   onChange={place => setForm(f => ({ ...f, ...place }))} />
                 <label className="form-label fw-medium small" htmlFor="tg-intro">{t('travel.guide.intro')} ({t('common.optional')})</label>
-                <input id="tg-intro" className="form-control mb-3" maxLength={200} value={form.intro} onChange={set('intro')}
+                <textarea id="tg-intro" className="form-control mb-3" rows={3} maxLength={200} value={form.intro} onChange={set('intro')}
                   placeholder={t('travel.guide.introPlaceholder')} />
                 <div className="form-label fw-medium small">{t('travel.guide.cover')} ({t('common.optional')})</div>
                 <div className="tg-publish__cover">
@@ -130,6 +132,7 @@ export default function GuidePublishDialog({ plan, onChange, onClose, showToast 
                   <input type="checkbox" className="form-check-input" checked={form.show_notes} onChange={set('show_notes')} />
                   <span>{t('travel.guide.showNotes')}<small>{t('travel.guide.showNotesHint')}</small></span>
                 </label>
+                <p>{t('travel.guide.crawlers')}</p>
                 <p className="tg-publish__fine">{t('travel.guide.fields')}</p>
               </>
             )}

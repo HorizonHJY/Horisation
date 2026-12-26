@@ -11,6 +11,7 @@ import os
 import re
 import sqlite3
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -303,6 +304,28 @@ def test_a_trip_and_its_guide_share_one_place(alice, bob, trip):
     assert (plan(bob, copy)['country'], plan(bob, copy)['city']) == ('JP', 'Kyoto')
 
 
+def test_a_trip_has_an_optional_intro_that_a_guide_never_reads(alice, bob, visitor, trip):
+    intro = lambda c=alice: c.get(f'/api/travel/plans/{trip}').get_json()['plan']['intro']   # noqa: E731
+    put = lambda **body: alice.put(f'/api/travel/plans/{trip}', json=body)   # noqa: E731
+    assert intro() == ''
+    gid = publish(alice, trip, intro='for everybody')
+    assert put(intro='  just\n\nus  two ').get_json()['plan']['intro'] == 'just us two'
+    assert put(name='New name').get_json()['plan']['intro'] == 'just us two', 'left alone when not sent'
+    assert intro(bob) == 'just us two'
+    assert 'us two' in str(alice.get('/api/travel/my').get_json())
+    state = alice.get(f'/api/travel/plans/{trip}/guide').get_json()['guide']
+    assert state['intro'] == 'for everybody'
+    for url in ('/api/travel/guides', f'/api/travel/guides/{gid}'):
+        assert 'us two' not in visitor.get(url).get_data(as_text=True)
+    refused(put(intro='x' * 201, name='Not saved'), 400, 'GUIDE_TEXT_TOO_LONG')
+    assert intro() == 'just us two' and alice.get(f'/api/travel/plans/{trip}').get_json()['plan']['name'] == 'New name'
+    assert put(intro='简' * 200).get_json()['plan']['intro'] == '简' * 200
+    assert put(intro='').get_json()['plan']['intro'] == ''
+    made = alice.post('/api/travel/plans', json={'name': 'T', 'intro': 'hello'}).get_json()['plan']
+    assert (made['intro'], made['country']) == ('hello', '')
+    refused(alice.post('/api/travel/plans', json={'name': 'T', 'intro': 'x' * 201}), 400, 'GUIDE_TEXT_TOO_LONG')
+
+
 @pytest.mark.parametrize('country,city', [('EG', 'Cairo'), ('US', 'Chicago')])
 def test_a_guide_from_before_the_lists_still_works(alice, visitor, trip, country, city):
     gid = publish(alice, trip)
@@ -332,6 +355,8 @@ def test_search_by_place_and_paging(alice, root, visitor, monkeypatch):
                         .get_json()['guides']]
     assert find() == ['D', 'C', 'B', 'A'], 'newest first'
     assert find(country='JP') == ['C', 'B', 'A'] and find(country='JP', city='Kyoto') == ['C', 'A']
+    assert find(country='JP', city=['Tokyo', 'kyoto', '东京', '']) == ['C', 'B', 'A'], 'every spelling of a place at once'
+    assert find(country='JP', city=['Tokyo', '东京']) == ['B'] and find(country='JP', city='') == ['C', 'B', 'A']
     assert find(country='PT', city='Évora') == ['D'] and find(country='PT', city='Kyoto') == []
 
     # What cannot be read is not offered either.
@@ -463,6 +488,23 @@ def test_a_guide_id_opens_no_plan(alice, carol, trip):
 
 
 # ── Old databases ─────────────────────────────────────────────────────────────
+
+def test_two_workers_starting_at_once_add_the_intro_once_and_change_no_trip(tmp_path, monkeypatch):
+    path = tmp_path / 'live.db'
+    engine = create_engine(f'sqlite:///{path}')
+    monkeypatch.setattr(travel_db, 'engine', engine)
+    monkeypatch.setattr(travel_db, 'Session', sessionmaker(bind=engine))
+    travel_db.init_travel_db()
+    with sqlite3.connect(path) as c:      # as it is before this version, with a trip in it
+        c.execute('ALTER TABLE travel_plans DROP COLUMN intro')
+        c.execute("INSERT INTO travel_plans (id, name, created_by, num_days, country, city) VALUES ('T1', '老', 'alice', 2, 'CN', '福建')")
+        before = c.execute('SELECT * FROM travel_plans').fetchall()
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda _: travel_db.init_travel_db(), range(4)))
+    with sqlite3.connect(path) as c:
+        assert [r[:-1] for r in c.execute('SELECT * FROM travel_plans')] == before
+        assert [r[1] for r in c.execute('PRAGMA table_info(travel_plans)')].count('intro') == 1
+
 
 def test_an_old_database_gains_the_table_and_its_plans_stay_private(tmp_path, monkeypatch):
     path = tmp_path / 'old.db'

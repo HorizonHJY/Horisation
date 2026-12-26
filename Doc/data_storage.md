@@ -92,10 +92,14 @@ columns (inspect; only when one is missing, take the write lock, inspect again,
 No index on `kind` or `status`: two or three values each, small table. Rolling the
 code back leaves `kind` in place; its default covers inserts that do not send it.
 
-### Table: `travel_plans`, place columns
+### Table: `travel_plans`, place and introduction columns
 
 `country` VARCHAR(2) and `city` VARCHAR(60), both nullable: where the trip goes. Added 2026-12-25 by
-`travel_db._migrate_columns`, which also copies the place of a guide that was already published, once.
+`travel_db._migrate_columns`, which also copies the place of a guide that was already published, once. Outside the US `city` is a
+region's English name or whatever was typed.
+
+`intro` VARCHAR(200), nullable: the trip's own introduction, not the guide's. Added 2026-12-26 by the
+same function; existing trips have none.
 
 ### Table: `travel_guides`
 

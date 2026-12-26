@@ -1,8 +1,8 @@
 {
-  "version": "1.0.98",
-  "display": "1.0.98",
-  "git_sha": "160ca6d",
-  "released_at": "2026-12-26T02:23:10Z",
-  "summary_zh": "谁是卧底新增 60 组词，现在共 90 组。",
-  "summary_en": "Who Is the Undercover has 60 new word pairs, 90 in total."
+  "version": "1.1.00",
+  "display": "1.1.00",
+  "git_sha": "5e22900",
+  "released_at": "2026-12-26T05:10:03Z",
+  "summary_zh": "公开的旅行攻略和网站介绍现在更容易被搜索引擎和 AI 助手读到。发布攻略时会提示：公开后可能会被外部 AI 爬虫发现。浏览器标签也会显示攻略名。",
+  "summary_en": "Public travel guides and an introduction to the site are now easier for search engines and AI assistants to read. When you publish a guide, the dialog says it may be found by external AI crawlers. The browser tab shows the guide's name."
 }

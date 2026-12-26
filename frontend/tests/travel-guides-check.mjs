@@ -30,7 +30,7 @@ const browser = await launchBrowser(chromium)
 
 const TRIP = {
   zh: {
-    name: '京都三日慢慢走', city: '京都', intro: '第一次去京都，不赶路，每天留一段散步的时间。', mine: '我的关西行', us: '阿肯色温泉', region: '福建', regionLabel: '中国 福建', guest: '小王', keep: '大阪城公园', entries: [
+    name: '京都三日慢慢走', city: '京都', intro: '第一次去京都，不赶路，每天留一段散步的时间。', mine: '我的关西行', us: '阿肯色温泉', regionLabel: '中国 福建省', guest: '小王', keep: '大阪城公园', entries: [
       [1, 'transport', '关西机场到京都站', '09:30', '11:00', '京都府京都市下京区東塩小路町', '订单号 SECRET-77'],
       [1, 'lunch', '锦市场吃小吃', '12:00', '13:30', '京都市中京区錦小路通', '玉子烧排队半小时，值得。'],
       [1, 'attraction', '清水寺', '15:00', '17:30', '京都市東山区清水1丁目294', ''],
@@ -38,7 +38,7 @@ const TRIP = {
       [2, 'dinner', '先斗町晚饭', '18:30', '', '', ''], [2, 'leisure', '鸭川边散步', '', '', '', '']],
   },
   en: {
-    name: 'Kyoto, three slow days', city: 'Kyoto', intro: 'A first visit without rushing, with time to walk every day.', mine: 'My Kansai trip', us: 'Arkansas hot springs', region: 'Fujian', regionLabel: 'Fujian, China', guest: 'Sam', keep: 'Osaka Castle Park', entries: [
+    name: 'Kyoto, three slow days', city: 'Kyoto', intro: 'A first visit without rushing, with time to walk every day.', mine: 'My Kansai trip', us: 'Arkansas hot springs', regionLabel: 'Fujian, China', guest: 'Sam', keep: 'Osaka Castle Park', entries: [
       [1, 'transport', 'Kansai Airport to Kyoto Station', '09:30', '11:00', 'Higashishiokoji-cho, Shimogyo-ku, Kyoto', 'Booking SECRET-77'],
       [1, 'lunch', 'Snacks at Nishiki Market', '12:00', '13:30', 'Nishikikoji-dori, Nakagyo-ku, Kyoto', 'Half an hour in line for the omelette, worth it.'],
       [1, 'attraction', 'Kiyomizu-dera', '15:00', '17:30', '1-294 Kiyomizu, Higashiyama-ku, Kyoto', ''],
@@ -93,11 +93,15 @@ async function run(width, lang) {
   await row.getByRole('button', { name: D.editPlanAria.replace('{name}', T.name) }).click()
   const edit = a.page.getByRole('dialog')
   await edit.locator('#tp-country').selectOption('CN')
-  await edit.locator('#tp-city-own').fill(T.region)
+  assert.equal(await edit.locator('#tp-city option').count(), 33, '31 provinces, the empty choice and somewhere else')
+  assert.equal(await edit.locator('#tp-city-own').count(), 0, 'chosen, not typed')
+  await edit.locator('#tp-city').selectOption('Fujian')
+  await edit.locator('#tp-intro').fill(T.intro)
   await shot(a.page, '01-edit-trip')
   await edit.locator('button[type="submit"]').click()
   await edit.waitFor({ state: 'detached' })
   await row.getByText(T.regionLabel).waitFor()
+  await row.getByText(T.intro).waitFor()
   await shot(a.page, '02-trip-list')
   await a.page.goto(`${base}/travel?join=${planId}`)
   await a.page.locator('.tp-planhead').getByText(T.regionLabel).waitFor()
@@ -107,7 +111,8 @@ async function run(width, lang) {
   await edit.locator('#tp-country').selectOption('')
   await edit.locator('button[type="submit"]').click()
   await edit.waitFor({ state: 'detached' })
-  assert.equal(await a.page.locator('.tp-planhead').innerText(), T.name, 'the place can be cleared')
+  assert.equal(await a.page.locator('.tp-planhead').getByText(T.regionLabel).count(), 0, 'the place can be cleared')
+  assert.equal(await a.page.locator('.tp-planhead__intro').innerText(), T.intro, 'the introduction stays')
 
   // Members: Bill Split's panel, on the trip's own bill.
   await a.page.getByRole('tab', { name: D.tab.members }).click()
@@ -167,18 +172,20 @@ async function run(width, lang) {
   await pick(land, 0)
   assert.equal(await place.count(), 0, 'so can the country')
   await land.selectOption(country)
-  // A country without guides goes straight to typing; one with guides offers its cities first.
-  if (await dialog.locator('#tg-city').count()) await dialog.locator('#tg-city').selectOption({ label: D.guide.otherCity })
+  // Its regions and the places that have a guide come first; anything else is typed.
+  await dialog.locator('#tg-city').selectOption({ label: D.guide.otherCity })
   await dialog.locator('#tg-city-own').fill(city)
-  await dialog.locator('#tg-intro').fill(T.intro)
+  assert.equal(await dialog.locator('#tg-intro').inputValue(), T.intro, 'starts with the introduction of the trip')
   if (process.env.TG_COVER) {
     await dialog.locator('input[type="file"]').setInputFiles(process.env.TG_COVER)
     await a.page.getByRole('dialog').last().locator('.btn-primary').click()
     await dialog.locator('.tg-publish__cover img').waitFor()
   }
+  await dialog.getByText(D.guide.crawlers).waitFor()
   await shot(a.page, '1-publish')
   await start.click()
   await dialog.getByRole('button', { name: D.guide.update }).waitFor()
+  await dialog.getByText(D.guide.crawlers).waitFor()   // still there when updating
   await shot(a.page, '2-published')
   const usTrip = await maker(a.context)(`${T.us} ${tag}`, 1, [[1, 'attraction', 'Hot Springs', '', '', '', '']])
   const usGuide = await a.context.request.post(`${base}/api/travel/plans/${usTrip}/guide`, { multipart: { country: 'US', city: 'Arkansas' } })
