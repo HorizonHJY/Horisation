@@ -1,8 +1,8 @@
 {
-  "version": "1.1.01",
-  "display": "1.1.01",
-  "git_sha": "5fa88c6",
-  "released_at": "2026-12-26T08:43:19Z",
-  "summary_zh": "在线五子棋大厅去掉了标题下的介绍，页面更清爽。",
-  "summary_en": "The Online Gomoku lobby no longer shows the intro line under its title, for a cleaner page."
+  "version": "1.1.02",
+  "display": "1.1.02",
+  "git_sha": "2bddd27",
+  "released_at": "2026-12-26T08:54:49Z",
+  "summary_zh": "好友聊天、群聊和留言板可以发猫猫表情了，一共 17 个，点输入框旁边的笑脸就能选，可以和文字混着发。",
+  "summary_en": "You can now send cat stickers in friend chats, group chats and the Message Board. Tap the smiley next to the text box to pick from 17, and mix them with your text."
 }
