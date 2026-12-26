@@ -134,22 +134,10 @@ def _list_body(cards):
 
 
 def _intro_body():
-    out = []
-    for lang, heading, first, groups in INTRO:
-        out.append(f'<section lang="{lang}">\n<h1>{_e(heading)}</h1>\n<p>{_e(first)}</p>')
-        for name, lines in groups:
-            items = ''.join('<li>' + re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', _e(line)) + '</li>' for line in lines)
-            out.append(f'<h2>{_e(name)}</h2>\n<ul>{items}</ul>')
-        out.append('</section>')
-    out.append(f'<p><a href="{LIST_PATH}">公开旅行攻略 Public travel guides</a></p>')
-    return '\n'.join(out)
-
-
-def _intro_md():
-    return '\n\n'.join(
-        '\n\n'.join([f'## {heading}', first, *(f'### {name}\n\n' + '\n'.join(f'- {line}' for line in lines)
-                                               for name, lines in groups)])
-        for _, heading, first, groups in INTRO)
+    return '\n'.join(
+        [f'<section lang="{lang}">\n<h1>{_e(heading)}</h1>\n' + '\n'.join(f'<p>{_e(p)}</p>' for p in paragraphs)
+         + '\n</section>' for lang, heading, paragraphs in INTRO]
+        + [f'<p><a href="{LIST_PATH}">公开旅行攻略 Public travel guides</a></p>'])
 
 
 def _fill(shell, title, description, url, kind, body):
@@ -246,11 +234,12 @@ def robots():
 @public_pages_bp.route('/llms.txt')
 def llms():
     lines = [f"- [{_md(g['title'])}]({_guide_url(g)}): {_md(_summary(g))}" for g in _every_guide()]
+    intro = '\n\n'.join('\n\n'.join([f'## {heading}', *paragraphs]) for _, heading, paragraphs in INTRO)
     return _respond(f"""# Arch Bay
 
 > {SUMMARY_ZH} {SUMMARY_EN}
 
-{_intro_md()}
+{intro}
 
 ## Reading the travel guides
 

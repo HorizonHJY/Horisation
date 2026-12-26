@@ -351,7 +351,7 @@
 - **发布窗口**：多一句提示「公开后，这份攻略可能会被外部 AI 爬虫发现。」，第一次发布和更新时都有。
 - **收录**：所有公开攻略都进网站地图。Horizon 说现有作者已经打过招呼（2026-12-25），以后靠上面这句提示。
 - **爬虫**：`robots.txt` 允许搜索和回答问题用的爬虫，不让 GPTBot 和 ClaudeBot 拿去训练（`public_pages.py` 的 `NO_TRAINING_BOTS`）。
-- **网站介绍**：首页（`/` 和 `/home`）的源代码和 `llms.txt` 里有一段中英文介绍：不用账号能看什么（二手集市、房源、换汇、任务、留言板、公开攻略），有账号能做什么，怎么加入。文字在 `Backend/Service/site_intro.py`，只写现在有的功能。全站的描述从 "campus marketplace" 换成同一句中英文简介。
+- **网站介绍**：首页（`/` 和 `/home`）的源代码和 `llms.txt` 里有一段简短的中英文介绍：圣路易斯的社区平台，提到二手集市和旅行攻略，不逐项列功能（Horizon 定）。文字在 `Backend/Service/site_intro.py`。全站的描述从 "campus marketplace" 换成同一句中英文简介。
 - **没做**：集市里的物品本身不进源代码；攻略的链接预览图；结构化数据；其他页面仍然只有外壳。
 - **验证和没验证到的**：见 `Doc/fix-shots/20261225-guides-readable/verification.md`。
 

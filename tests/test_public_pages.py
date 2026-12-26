@@ -226,23 +226,16 @@ def test_the_home_page_says_what_the_site_is_in_both_languages(visitor):
     for once in ('<title>', 'name="description"', 'og:title', 'og:description', 'og:type', 'twitter:description'):
         assert head.count(once) == 1, once
     inside = body.split('<div id="root"><main class="plain-page">')[1].split('</main></div>')[0]
-    assert '**' not in inside
     llms = get(visitor, '/llms.txt')
-    for lang, heading, first, groups in site_intro.INTRO:
-        assert f'<section lang="{lang}">' in inside
-        for text in (heading, first, *(name for name, _ in groups), *(line for _, lines in groups for line in lines)):
-            assert text in llms and text.replace('**', '') in unescape(re.sub(r'<[^>]+>', '', inside)), text
-    assert '二手集市' in inside and 'Second-hand market' in inside
-
-
-def test_the_intro_opens_only_what_a_guest_can_open():
-    """Its "without an account" list is exactly nav.js's guest pages it names."""
+    for lang, heading, paragraphs in site_intro.INTRO:
+        assert f'<section lang="{lang}">\n<h1>{heading}</h1>' in inside
+        for text in (heading, *paragraphs):
+            assert text in unescape(inside) and text in llms
+    assert '二手集市' in inside and 'second-hand market' in inside
+    # "Without an account" is true: nav.js opens both pages to a guest.
     nav = (FRONTEND / 'src/nav.js').read_text(encoding='utf-8')
-    guest = {to for to, rest in re.findall(r"to: '([^']+)',([^\n]*)", nav) if 'guest: true' in rest}
-    pages = {'二手集市': '/market', '房源': '/sublets', '换汇': '/fx', '任务': '/tasks', '留言板': '/feedback',
-             '公开旅行攻略': '/travel'}
-    names = [re.match(r'\*\*(.+?)\*\*', line)[1] for line in site_intro.INTRO[0][3][0][1]]
-    assert names == list(pages) and set(pages.values()) <= guest
+    for path in ('/market', '/travel'):
+        assert re.search(rf"to: '{path}',[^\n]*guest: true", nav), path
 
 
 def test_the_same_summary_on_every_page(visitor):
