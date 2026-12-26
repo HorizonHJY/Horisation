@@ -33,6 +33,8 @@ The plan ID **edits**. No public response may contain it.
 - **Notes** are left out of the snapshot unless the owner ticks *Show notes*,
   because they often hold booking numbers.
 - Entries left on a day that was removed stay out.
+- The dialog says that a published guide may be found by external AI crawlers,
+  both the first time and on every update.
 
 An admin or horizon can take a guide down on its page, and put it back. Until
 then nobody else sees it, and the owner can neither update nor unpublish it.
@@ -104,6 +106,38 @@ change. A day and an entry can also start a new trip. A trip holds at most 30
 days (`MAX_DAYS`); a copy that would pass that is refused as a whole. Nothing
 links a copy to its guide afterwards.
 
+## Readable without JavaScript
+
+`public_pages.py` serves `/travel/guides` and `/travel/guides/<id>`. The answer
+is the built `index.html` with the guide's title, description and canonical
+address in the head and its text inside `#root`. Everybody gets the same HTML.
+
+The home page works the same way, with the site's introduction from
+`Backend/Service/site_intro.py`; so does the top of `llms.txt`.
+
+- **People see the page they always saw.** A small script in the head hides the
+  text before it is drawn, and React replaces it. With scripts off, the text shows.
+- **Only what a visitor can open.** It reads `travel_guide_db` as a visitor, even
+  for an admin, so the field lists there decide what is public. A new public
+  field shows up here only if `_guide_body` is changed too.
+- **Gone guides** (unpublished, taken down, never there) get the plain shell with
+  `noindex`, and are out of the sitemap and `llms.txt` at once.
+- **A trip's own introduction** is never here, only the one its guide was
+  published with.
+- **User text is escaped**: `_e()` for HTML, `_md()` for `llms.txt`.
+- **If filling a page fails**, the plain shell is served and the error is logged.
+- `/sitemap.xml` lists every visible guide. `/llms.txt` describes the site to AI
+  assistants and lists the same guides.
+- `/robots.txt` lets search crawlers in, and the ones that fetch a page to answer
+  a question. `NO_TRAINING_BOTS` keeps `GPTBot` and `ClaudeBot` out; empty it to
+  allow training. `/api/` stays open: a crawler that runs the app needs it.
+- Place names come from `place_names.py`, the English and Chinese names of every
+  place one can publish under. A new country goes there too; a test fails if a
+  country or state is missing. Other regions are read from the app's `regions.js`,
+  so 日本 京都府 · Kyoto, Japan; a place somebody typed is written as typed.
+
+Not done: link-preview pictures per guide, structured data, other pages.
+
 ## API
 
 | Method | Route | Auth | |
@@ -133,5 +167,7 @@ Errors carry `code`: `INVALID_JSON`, `BAD_DAY`, `GUIDE_COUNTRY_REQUIRED`, `GUIDE
 - `frontend/src/pages/TravelPlanner.jsx`, `TravelGuides.jsx`, `TravelGuide.jsx`;
   `components/TravelTabs.jsx`, `GuidePublishDialog.jsx`, `PlanDialog.jsx`, `PlaceFields.jsx`;
   `lib/countries.js`, `i18n/regions.js` (from `scripts/build-regions.py`).
+- `public_pages.py`, `Backend/Service/place_names.py` — the page source, sitemap, `robots.txt`,
+  `llms.txt`; tests in `tests/test_public_pages.py`.
 - `tests/test_travel_guides.py`, `frontend/src/lib/__tests__/countries.test.js`; live browser check
   `frontend/tests/travel-guides-check.mjs`.

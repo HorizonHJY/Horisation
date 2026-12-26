@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
-import { errText, useI18n } from '../i18n'
+import { errText, useI18n, usePageTitle } from '../i18n'
 import { pageIcon } from '../nav'
 import FramedPhoto from '../components/FramedPhoto'
 import { PageHead } from '../components/PageShell'
@@ -34,6 +34,7 @@ function GuideCard({ guide: g }) {
 /* /travel/guides: trips people published, newest first. Open to visitors. */
 export default function TravelGuides() {
   const { t, lang } = useI18n()
+  usePageTitle('travel.guides.tab')
   const [params, setParams] = useSearchParams()   // so coming back from a guide keeps the search
   const country = params.get('country') || ''
   const city = country ? params.get('city') || '' : ''

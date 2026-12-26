@@ -243,6 +243,11 @@ app.register_blueprint(admin_announcements_bp)
 from Backend.Controller.activity_controller import activity_bp
 app.register_blueprint(activity_bp)
 
+# Guide pages with their text in the HTML, sitemap.xml, robots.txt, llms.txt
+from Backend.Controller.public_pages import public_pages_bp
+app.config['FRONTEND_DIR'] = STATIC_DIR
+app.register_blueprint(public_pages_bp)
+
 # Import user manager for session validation
 from Backend.Controller.user_manager import user_manager
 

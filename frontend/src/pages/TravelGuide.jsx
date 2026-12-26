@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api } from '../api'
-import { errText, useI18n } from '../i18n'
+import { errText, useI18n, usePageTitle } from '../i18n'
 import { pageIcon } from '../nav'
 import FramedPhoto from '../components/FramedPhoto'
 import Modal from '../components/Modal'
@@ -159,6 +159,7 @@ export default function TravelGuide() {
   const [toast, setToast] = useState(null)
   const toastTimer = useRef(null)
   const path = `/api/travel/guides/${encodeURIComponent(guideId)}`
+  usePageTitle('travel.guides.tab', guide?.title)   // the server writes the same one (public_pages.py)
 
   useEffect(() => {
     let alive = true

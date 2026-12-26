@@ -181,9 +181,11 @@ async function run(width, lang) {
     await a.page.getByRole('dialog').last().locator('.btn-primary').click()
     await dialog.locator('.tg-publish__cover img').waitFor()
   }
+  await dialog.getByText(D.guide.crawlers).waitFor()
   await shot(a.page, '1-publish')
   await start.click()
   await dialog.getByRole('button', { name: D.guide.update }).waitFor()
+  await dialog.getByText(D.guide.crawlers).waitFor()   // still there when updating
   await shot(a.page, '2-published')
   const usTrip = await maker(a.context)(`${T.us} ${tag}`, 1, [[1, 'attraction', 'Hot Springs', '', '', '', '']])
   const usGuide = await a.context.request.post(`${base}/api/travel/plans/${usTrip}/guide`, { multipart: { country: 'US', city: 'Arkansas' } })
