@@ -139,8 +139,10 @@ async function run(place, width, theme, lang) {
     assert.equal(await field.inputValue(), '')
     if (place === 'board') {
       await page.locator('.fb-reply .btn-link', { hasText: lang === 'zh' ? '回复' : 'Reply' }).first().click()
+      // The strip is above the form, not in it.
+      await page.locator('.fb-card--compose > .fb-quote .stk').waitFor({ timeout: 2000 })
       await noCode()
-      assert.ok(await page.locator('.fb-page form .stk').count(), 'reply strip not drawn')
+      await page.screenshot({ path: path.join(OUT, `${tag}-3-reply.png`) })
     }
     if (place === 'friends') assert.equal(await page.locator('.fr-msg a[href="https://horizonyhj.com/market"]').count(), 1, 'link before a sticker')
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
