@@ -3832,7 +3832,6 @@ const en = {
       "lastMove": "Last move: {stone} at ({row}, {col})",
       "online": {
         "title": "Online Gomoku",
-        "sub": "Five in a row wins. Just for fun: no records, no points.",
         "defaultRoomName": "{name}'s Game",
         "roomName": "Room name",
         "createRoom": "Create Room",

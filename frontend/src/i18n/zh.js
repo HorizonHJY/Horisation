@@ -3777,7 +3777,6 @@ const zh = {
       "lastMove": "上一手：{stone}落在（{row}, {col}）",
       "online": {
         "title": "在线五子棋",
-        "sub": "先连成五子的赢。朋友之间玩，不记战绩，不算分。",
         "defaultRoomName": "{name} 的对局",
         "roomName": "房间名",
         "createRoom": "创建房间",
