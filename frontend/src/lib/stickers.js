@@ -1,10 +1,15 @@
 /* Cat stickers: small pictures that sit inside a line of text, shared by
    friend chat, group chat and the Message Board.
 
-   Three forms of the same sticker:
+   Four forms of the same sticker:
      stored   [cat:cry]        in the message text, the same for every reader
-     typed    [Crying cat]     what the composer shows, in the writer's language
-     drawn    /stickers/cat/cry.webp
+     drawn    /stickers/cat/cry.webp, wherever a message is read
+     typed    one private-use character in the composer, which the font
+              components/cat-stickers.woff draws as the same picture
+     named    [Crying cat]     where only words will do: a copy, a screen reader
+
+   A text field holds characters and nothing else. One character per sticker
+   leaves the caret, IME, selection, deletion and undo to the browser.
 
    The stored form is plain text in the content column every message already
    has, so there is no schema change, and an unknown code stays as it was
@@ -18,12 +23,19 @@ export const STICKERS = [
   'dunno', 'shock', 'angry', 'ears', 'meh', 'awkward',
   'sleep', 'yawn', 'eat', 'peek', 'cool',
 ]
+
+/** The typed character of the first sticker; the rest follow in the order above.
+ *  scripts/build_sticker_font.py reads both from this file: run it after a change. */
+const FIRST_CHAR = 0xEE00
+
 const KNOWN = new Set(STICKERS)
 
 export const stickerSrc = (id) => `/stickers/cat/${id}.webp`
 export const stickerName = (t, id) => t(`stickers.cat.${id}`)
-/** The composer's form, e.g. "[Crying cat]". */
+/** The named form, e.g. "[Crying cat]". */
 export const stickerLabel = (t, id) => `[${stickerName(t, id)}]`
+/** The typed form. */
+export const stickerChar = (id) => String.fromCharCode(FIRST_CHAR + STICKERS.indexOf(id))
 
 const CODE = /\[cat:([a-z]+)\]/g
 
@@ -42,46 +54,27 @@ export function splitStickers(text) {
   return out
 }
 
-/* Both languages, so a draft survives a language switch half way through. */
-const TYPED = new Map(['en', 'zh'].flatMap(lang =>
+const CHARS = new RegExp(`[${stickerChar(STICKERS[0])}-${stickerChar(STICKERS[STICKERS.length - 1])}]`, 'g')
+const idOf = (char) => STICKERS[char.charCodeAt(0) - FIRST_CHAR]
+
+/* Both languages: what was copied in one may be pasted in the other. */
+const NAMED = new Map(['en', 'zh'].flatMap(lang =>
   STICKERS.map(id => [stickerLabel(key => translate(lang, key), id), id])))
-const TYPED_RE = new RegExp(
-  [...TYPED.keys()].map(s => s.replace(/[[\]\\^$.*+?(){}|]/g, '\\$&')).join('|'), 'g')
+const NAMED_RE = new RegExp(
+  [...NAMED.keys()].map(s => s.replace(/[[\]\\^$.*+?(){}|]/g, '\\$&')).join('|'), 'g')
 
 /** Composer text → stored text. */
-export const encodeStickers = (text) => text.replace(TYPED_RE, s => `[cat:${TYPED.get(s)}]`)
+export const encodeStickers = (text) => text
+  .replace(CHARS, c => `[cat:${idOf(c)}]`)
+  .replace(NAMED_RE, s => `[cat:${NAMED.get(s)}]`)
 
-/** `maxLength` for the composer, so that the stored text fits in `max`. */
-export const composerMax = (text, max) => max + text.length - encodeStickers(text).length
+/** Composer text → words, for the clipboard and screen readers. */
+export const nameStickers = (t, text) => text.replace(CHARS, c => stickerLabel(t, idOf(c)))
 
-/** The typed label that `at` is strictly inside of, as [from, to]. */
-function labelAround(text, at) {
-  for (const m of text.matchAll(TYPED_RE)) {
-    const to = m.index + m[0].length
-    if (m.index < at && at < to) return [m.index, to]
-  }
-  return null
-}
+/** Pasted text → composer text: names and codes become typed stickers. */
+export const typeStickers = (text) => encodeStickers(text)
+  .replace(CODE, (code, id) => (KNOWN.has(id) ? stickerChar(id) : code))
 
-/** Put a sticker at the caret, or over a selection. A position inside another
- *  sticker's name moves to its edge. Null when the stored text would pass `max`. */
-export function insertSticker(text, start, end, label, max) {
-  const to = labelAround(text, end)?.[1] ?? end
-  const from = start === end ? to : labelAround(text, start)?.[0] ?? start
-  const value = text.slice(0, from) + label + text.slice(to)
-  if (encodeStickers(value).length > max) return null
-  return { value, caret: from + label.length }
-}
-
-/** A deletion that took part of a sticker's name takes the whole sticker.
- *  `prev` → `next` is the field's change and `caret` where it left the caret.
- *  Works on the result, not on the key: Android keyboards do not report
- *  Backspace in keydown. Null when the change needs no help. */
-export function wholeStickerDeletion(prev, next, caret) {
-  const gone = prev.length - next.length
-  if (gone <= 0 || prev.slice(0, caret) + prev.slice(caret + gone) !== next) return null
-  const from = labelAround(prev, caret)?.[0] ?? caret
-  const to = labelAround(prev, caret + gone)?.[1] ?? caret + gone
-  if (from === caret && to === caret + gone) return null
-  return { value: prev.slice(0, from) + prev.slice(to), caret: from }
-}
+/** `maxLength` for the composer, so that the stored text fits in `max`. Never
+ *  negative: the browser reads that as no limit. */
+export const composerMax = (text, max) => Math.max(0, max + text.length - encodeStickers(text).length)

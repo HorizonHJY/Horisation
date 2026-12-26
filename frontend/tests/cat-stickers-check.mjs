@@ -2,9 +2,12 @@
 // 390 + 1440 × light + dark, mocked API, fake socket (tests/smoke-lib.mjs).
 //
 // In every place: the picker opens by button, lists every sticker with a
-// loaded picture, puts the sticker's name at the caret, Backspace removes it
-// whole, what is sent holds [cat:…] codes, and the conversation draws them.
-// Nowhere may a raw [cat:…] code be visible, and nothing may widen the page.
+// loaded picture and puts the picture itself at the caret, what is sent holds
+// [cat:…] codes, and the conversation draws them. With a mouse and keyboard
+// the field is also put through what a text field must do: pinyin input,
+// typing around a sticker, selection, deletion, undo, copy, cut, paste, Enter,
+// the length limit. Nowhere may a raw [cat:…] code be visible, and nothing may
+// widen the page. A phone's own keyboard cannot be tested here.
 //
 // Env: PLAYWRIGHT_MODULE, CHROME_PATH, TEST_URL, SHOT_DIR
 import assert from 'node:assert/strict'
@@ -12,7 +15,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { USER, VIEWPORTS, collectErrors, ensureServer, json, launchBrowser, loadPlaywright, mockApi, quietInit } from './smoke-lib.mjs'
-import { STICKERS } from '../src/lib/stickers.js'
+import { STICKERS, stickerChar } from '../src/lib/stickers.js'
 
 const OUT = process.env.SHOT_DIR || path.join(os.tmpdir(), 'hz-cat-stickers')
 await fs.mkdir(OUT, { recursive: true })
@@ -49,9 +52,9 @@ const POSTS = [
 ]
 
 const PLACES = {
-  friends: { url: '/friends', field: '.fr-compose__in', send: '.fr-compose .btn-primary', scope: '.fr-shell', drawn: '.fr-msg .stk' },
-  group: { url: `/groups?g=${GID}`, field: '.gr-chat__input input', send: '.gr-chat__input .btn-primary', scope: '.gr-chat', drawn: '.gr-msg__bubble .stk' },
-  board: { url: '/feedback', field: '.fb-page textarea', send: '.fb-page form .btn-primary', scope: '.fb-page', drawn: '.fb-msg .stk' },
+  friends: { url: '/friends', max: 1000, field: '.fr-compose__in', send: '.fr-compose .btn-primary', scope: '.fr-shell', drawn: '.fr-msg .stk' },
+  group: { url: `/groups?g=${GID}`, max: 1000, field: '.gr-chat__input input', send: '.gr-chat__input .btn-primary', scope: '.gr-chat', drawn: '.gr-msg__bubble .stk' },
+  board: { url: '/feedback', max: 500, field: '.fb-page textarea', send: '.fb-page form .btn-primary', scope: '.fb-page', drawn: '.fb-msg .stk' },
 }
 
 const { chromium } = await loadPlaywright()
@@ -59,11 +62,126 @@ const server = await ensureServer()
 const browser = await launchBrowser(chromium)
 const failures = []
 
+/* The clipboard is one per browser, and the runs share it. */
+let clipboard = Promise.resolve()
+const withClipboard = (fn) => { const mine = clipboard.then(fn); clipboard = mine.catch(() => {}); return mine }
+
+/** The font has loaded and gives this character colours, not a box or a shape. */
+const drawnInField = (page, char) => page.evaluate(async c => {
+  const font = '64px "Arch Bay Stickers"'
+  await document.fonts.load(font, c)
+  const g = Object.assign(document.createElement('canvas'), { width: 110, height: 110 }).getContext('2d')
+  g.font = font
+  g.fillText(c, 0, 75)
+  const d = g.getImageData(0, 0, 110, 110).data
+  const colours = new Set()
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255) colours.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2])
+  return { wide: g.measureText(c).width / 64, colours: colours.size }
+}, char)
+
+/** Everything a text field does, with stickers in it. Mouse and keyboard. */
+async function checkField({ page, field, place, max, pick, lang, got }) {
+  const [CRY, EAT] = ['cry', 'eat'].map(stickerChar)
+  const cry = lang === 'zh' ? '[猫猫大哭]' : '[Crying cat]'
+  const is = async (value, caret, what) => assert.deepEqual(
+    await field.evaluate(el => [el.value, el.selectionStart, el.selectionEnd]),
+    [value, ...[caret].flat().length === 2 ? caret : [caret, caret]], what)
+  const press = async (...keys) => { for (const k of keys) await page.keyboard.press(k) }
+  const start = async (value, caret) => {
+    await field.fill(value)
+    await field.evaluate((el, at) => { el.focus(); el.setSelectionRange(at, at) }, caret)
+  }
+
+  // Undo and redo, then typing on both sides and between two stickers.
+  await start('ab', 1)
+  await pick('cry');                       await is(`a${CRY}b`, 2, 'insert')
+  await press('Control+z');                await is('ab', 1, 'undo a sticker')
+  await press('Control+Shift+z');          assert.equal(await field.inputValue(), `a${CRY}b`, 'redo')
+  await start(`a${CRY}b`, 2)
+  await pick('eat')
+  await press('ArrowLeft', 'x');           await is(`a${CRY}x${EAT}b`, 3, 'type between')
+  await press('ArrowLeft', 'ArrowLeft', 'y'); await is(`ay${CRY}x${EAT}b`, 2, 'one step per sticker')
+
+  // Selecting and deleting take whole stickers.
+  await press('Shift+ArrowRight');         await is(`ay${CRY}x${EAT}b`, [2, 3], 'select one')
+  await press('z');                        await is(`ayzx${EAT}b`, 3, 'type over it')
+  await press('End', 'ArrowLeft', 'Backspace'); await is('ayzxb', 4, 'Backspace')
+  await press('Control+z');                assert.equal(await field.inputValue(), `ayzx${EAT}b`, 'undo a deletion')
+  await start(`${CRY}${EAT}`, 0)
+  await press('Delete');                   await is(EAT, 0, 'Delete')
+  await press('Control+a'); await pick('cry'); await is(CRY, 1, 'over a selection')
+
+  // Pinyin: the half-typed letters, the word, and Enter while composing.
+  const ime = await page.context().newCDPSession(page)
+  const compose = text => ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
+  await start(`${CRY}${EAT}`, 1)
+  for (const text of ['n', 'ni', "ni'h", "ni'hao"]) { await compose(text); await is(`${CRY}${text}${EAT}`, 1 + text.length, 'composing') }
+  const before = (await got()).length
+  await field.evaluate(el => el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, isComposing: true, bubbles: true, cancelable: true })))
+  assert.equal((await got()).length, before, 'Enter sent a half-typed word')
+  await ime.send('Input.insertText', { text: '你好' })
+  await is(`${CRY}你好${EAT}`, 3, 'word chosen')
+  await compose('ma')
+  await pick('cry')
+  await is(`${CRY}你好ma${CRY}${EAT}`, 6, 'a sticker picked while composing keeps the letters')
+
+  // Copy and cut carry names; pasting them, or plain text, gives them back.
+  await withClipboard(async () => {
+    const copied = () => page.evaluate(() => navigator.clipboard.readText())
+    const put = text => page.evaluate(v => navigator.clipboard.writeText(v), text)
+    await start(`a${CRY}b`, 0)
+    await press('Control+a', 'Control+c')
+    assert.equal(await copied(), `a${cry}b`, 'copy')
+    await press('End', 'Control+v');       await is(`a${CRY}ba${CRY}b`, 6, 'paste')
+    await press('Control+z');              assert.equal(await field.inputValue(), `a${CRY}b`, 'undo a paste')
+    await press('Control+a', 'Control+x'); await is('', 0, 'cut')
+    assert.equal(await copied(), `a${cry}b`, 'cut')
+    await press('Control+z');              assert.equal(await field.inputValue(), `a${CRY}b`, 'undo a cut')
+    await put('1\n[Eating cat][猫猫大哭][cat:cry][cat:nope]')
+    await start('', 0)
+    await press('Control+v')
+    const pasted = await field.inputValue()
+    assert.ok(pasted.endsWith(`${EAT}${CRY}${CRY}[cat:nope]`), `paste names and codes: ${JSON.stringify(pasted)}`)
+    assert.equal(pasted.includes('\n'), place === 'board', 'line breaks')
+    await page.evaluate(() => navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob(['<b>bold</b><img src="/stickers/cat/cry.webp">'], { type: 'text/html' }),
+      'text/plain': new Blob(['bold'], { type: 'text/plain' }) })]))
+    await start('', 0)
+    await press('Control+v');              await is('bold', 4, 'only text is pasted')
+  })
+
+  // The limit counts what is stored: nine characters for [cat:cry].
+  await start('x'.repeat(max - 8), 0)
+  await pick('cry');                       await is('x'.repeat(max - 8), 0, 'no room')
+  await start('x'.repeat(max - 9), 0)
+  await pick('cry');                       await is(CRY + 'x'.repeat(max - 9), 1, 'just fits')
+  await page.keyboard.type('y');           await is(CRY + 'x'.repeat(max - 9), 1, 'full')
+  if (place === 'board') assert.match(await page.locator('.fb-page form').innerText(), new RegExp(`${max} / ${max}`))
+
+  // Words for a screen reader, and only while there is something to say.
+  const described = () => field.evaluate(el => document.getElementById(el.getAttribute('aria-describedby'))?.textContent ?? null)
+  await start('ab', 1);                    assert.equal(await described(), null)
+  await pick('cry');                       assert.equal(await described(), `a${cry}b`)
+
+  // Enter: a new line on the board, send in a chat.
+  if (place === 'board') {
+    await press('Enter');                  await is(`a${CRY}\nb`, 3, 'new line')
+    assert.equal((await got()).length, before)
+  } else {
+    await press('Enter')
+    await page.waitForFunction(sel => document.querySelector(sel).value === '', PLACES[place].field, { timeout: 2000 })
+    assert.equal((await got()).at(-1), 'a[cat:cry]b')
+  }
+  await field.fill('')
+  assert.equal(await field.evaluate(el => el.matches(':placeholder-shown')), true, 'placeholder')
+}
+
 async function run(place, width, theme, lang) {
   const P = PLACES[place]
   const tag = `${place}-${width}-${theme}-${lang}`
   const touch = width < 500
-  const context = await browser.newContext({ viewport: VIEWPORTS[width] || { width, height: touch ? 844 : 900 }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 2 })
+  const context = await browser.newContext({ viewport: VIEWPORTS[width] || { width, height: touch ? 844 : 900 }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 2,
+    permissions: ['clipboard-read', 'clipboard-write'] })
   const sent = []
   await mockApi(context)
   await context.route('**/api/friends/conversations', json({ ok: true, conversations: CONVOS }))
@@ -115,34 +233,73 @@ async function run(place, width, theme, lang) {
     if (place !== 'board') assert.ok(last.y + last.height <= page.viewportSize().height + 1, 'picker runs off the screen')
     if (touch) assert.equal(await field.evaluate(el => document.activeElement === el), false, 'keyboard stays up over the picker')
 
-    await items.nth(STICKERS.indexOf('cry')).click()
-    const label = lang === 'zh' ? '[猫猫大哭]' : '[Crying cat]'
-    assert.equal(await field.inputValue(), `a${label}b`)
-    if (!touch) {
-      await page.keyboard.press('Backspace')   // on touch the picker is what is open, not the keyboard
-      assert.equal(await field.inputValue(), 'ab')
-      assert.equal(await page.locator('.stk-picker__item').first().isVisible(), true)
+    const pick = id => items.nth(STICKERS.indexOf(id)).click()
+    const got = async () => (place === 'friends'
+      ? page.evaluate(() => window.__hzFakeSocket.emitted.filter(e => e.event === 'chat_send').map(e => e.args[0].content))
+      : sent)
+    const tall = () => field.evaluate(el => el.getBoundingClientRect().height)
+    const [CRY, EAT, COOL] = ['cry', 'eat', 'cool'].map(stickerChar)
+
+    const plain = await tall()
+    await pick('cry')
+    assert.equal(await field.inputValue(), `a${CRY}b`)
+    assert.equal(await tall(), plain, 'the field changed height')
+    const ink = await drawnInField(page, CRY)
+    assert.ok(Math.abs(ink.wide - 1.6) < .02 && ink.colours > 8, `not drawn in the field: ${JSON.stringify(ink)}`)
+    const line = await field.evaluate(el => { const c = getComputedStyle(el); return parseFloat(c.lineHeight) / parseFloat(c.fontSize) })
+    assert.ok(line > 1.55, `line height ${line} cuts the picture off`)
+
+    if (touch) {
+      // The next one goes after the first, though the field is not focused;
+      // touching the field swaps the picker for the keyboard, and back.
+      await pick('eat')
+      assert.equal(await field.inputValue(), `a${CRY}${EAT}b`)
+      await field.tap()
+      await page.waitForTimeout(300)
+      assert.equal(await field.evaluate(el => document.activeElement === el), true)
+      assert.equal(await page.locator(`${P.scope} .stk-toggle[aria-expanded=true]`).count(), 0, 'picker stays open over the keyboard')
+      await field.evaluate(el => el.setSelectionRange(3, 3))
+      await page.keyboard.press('Backspace')
+      assert.equal(await field.inputValue(), `a${CRY}b`)
+      await page.locator(`${P.scope} .stk-toggle`).tap()
+      await page.waitForTimeout(300)
+      assert.equal(await field.evaluate(el => document.activeElement === el), false)
+      await pick('cool')
+      assert.equal(await field.inputValue(), `a${CRY}${COOL}b`)
+    } else {
+      await checkField({ page, field, place, max: P.max, pick, lang, got })
     }
-    await field.fill('')
-    await page.locator(`${P.scope} .stk-toggle[aria-expanded=false]`).click({ timeout: 500 }).catch(() => {})
-    await page.waitForTimeout(300)
-    await items.nth(STICKERS.indexOf('eat')).click()
-    await items.nth(STICKERS.indexOf('cool')).click()
-    await page.screenshot({ path: path.join(OUT, `${tag}-2-picker.png`) })
+
+    // What goes to Horizon: words and stickers together in the field.
+    const openPicker = async () => {
+      await page.locator(`${P.scope} .stk-toggle[aria-expanded=false]`).click({ timeout: 500 }).catch(() => {})
+      await page.waitForTimeout(300)
+    }
+    const words = lang === 'zh' ? ['开完会就去吃饭', '快点'] : ['Lunch right after this', 'hurry']
+    await field.fill(words[0] + EAT + COOL + words[1] + CRY)
+    await openPicker()
+    await page.screenshot({ path: path.join(OUT, `${tag}-2-field.png`) })
     await noCode()
+    await field.fill('')
+    await openPicker()
+    await pick('eat'); await pick('cool')
     await page.locator(P.send).click()
     await page.waitForTimeout(200)
-    const got = place === 'friends'
-      ? await page.evaluate(() => window.__hzFakeSocket.emitted.filter(e => e.event === 'chat_send').map(e => e.args[0].content))
-      : sent
-    assert.equal(got.at(-1), '[cat:eat][cat:cool]')
+    assert.equal((await got()).at(-1), '[cat:eat][cat:cool]')
     assert.equal(await field.inputValue(), '')
     if (place === 'board') {
       await page.locator('.fb-reply .btn-link', { hasText: lang === 'zh' ? '回复' : 'Reply' }).first().click()
       // The strip is above the form, not in it.
       await page.locator('.fb-card--compose > .fb-quote .stk').waitFor({ timeout: 2000 })
+      await page.locator('.fb-anon-toggle').click()
+      await field.fill(words[1])
+      await openPicker()
+      await pick('cry')
       await noCode()
       await page.screenshot({ path: path.join(OUT, `${tag}-3-reply.png`) })
+      await page.locator(P.send).click()
+      await page.waitForTimeout(200)
+      assert.equal(sent.at(-1), `${words[1]}[cat:cry]`)
     }
     if (place === 'friends') assert.equal(await page.locator('.fr-msg a[href="https://horizonyhj.com/market"]').count(), 1, 'link before a sticker')
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)

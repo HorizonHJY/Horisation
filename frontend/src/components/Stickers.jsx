@@ -1,8 +1,8 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import {
-  STICKERS, composerMax, encodeStickers, insertSticker, splitStickers,
-  stickerLabel, stickerName, stickerSrc, wholeStickerDeletion,
+  STICKERS, composerMax, encodeStickers, nameStickers, splitStickers,
+  stickerChar, stickerLabel, stickerName, stickerSrc, typeStickers,
 } from '../lib/stickers'
 import './Stickers.css'
 
@@ -58,55 +58,82 @@ export function StickerPicker({ id, onPick, reveal = false }) {
 
 const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches
 
-/** Sticker behaviour for one composer. Spread `fieldProps` on the field; send
- *  `stored`, unless `over` says it is longer than `max`. `onFull` runs when a
- *  sticker does not fit. */
+/* An edit made the way typing makes it: at the selection, within maxLength,
+   with an input event, and undoable. Setting the value instead would empty the
+   field's undo history. False when the browser did not do it. */
+const edit = (command, text) => Boolean(document.execCommand?.(command, false, text))
+
+/** Sticker behaviour for one composer. Spread `fieldProps` on the field, whose
+ *  class must include `stk-field`, and render `note` beside it. Send `stored`,
+ *  unless `over` says it is longer than `max`. `onFull` runs when a sticker
+ *  does not fit. */
 export function useStickerInput({ inputRef, value, setValue, max, onFull }) {
   const { t } = useI18n()
+  const noteId = useId()
   const [open, setOpen] = useState(false)
   // Where the caret was when the field lost focus, and in which text. On a
   // phone the field is always blurred while the picker is open.
   const left = useRef({ value: '', at: [0, 0] })
+  const composing = useRef(false)
   const moveTo = useRef(null)
 
   // Only a focused field: Safari focuses the field when its selection is set,
   // which would bring the keyboard up over the picker.
-  const placeCaret = (at) => {
-    if (document.activeElement === inputRef.current) inputRef.current.setSelectionRange(at, at)
-  }
   useLayoutEffect(() => {
-    if (moveTo.current !== null) placeCaret(moveTo.current)
+    const el = inputRef.current
+    if (moveTo.current !== null && document.activeElement === el) el.setSelectionRange(moveTo.current, moveTo.current)
     moveTo.current = null
   }, [value])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const apply = (next) => {
-    left.current = { value: next.value, at: [next.caret, next.caret] }
-    // The same text again renders nothing, so the effect would not run.
-    if (next.value === value) { placeCaret(next.caret); return }
-    moveTo.current = next.caret
-    setValue(next.value)
-  }
   const toggle = () => {
     // On touch the picker takes the keyboard's place.
     if (!open && isTouch()) inputRef.current?.blur()
+    // So the first sticker picked does not wait for the font.
+    if (!open) document.fonts?.load('16px "Arch Bay Stickers"', stickerChar(STICKERS[0])).catch(() => {})
     setOpen(!open)
+  }
+
+  const replace = (el, [start, end], text) => {
+    const caret = start + text.length
+    left.current = { value: el.value.slice(0, start) + text + el.value.slice(end), at: [caret, caret] }
+    moveTo.current = caret
+    setValue(left.current.value)
   }
   const insert = (id) => {
     const el = inputRef.current
-    const [start, end] = document.activeElement === el ? [el.selectionStart, el.selectionEnd]
-      : left.current.value === value ? left.current.at
-      : [value.length, value.length]
-    const next = insertSticker(value, start, end, stickerLabel(t, id), max)
-    if (!next) { onFull?.(); return }
-    if (!isTouch()) el?.focus()
-    apply(next)
+    if (!el) return
+    // Half-typed pinyin is settled first, or the sticker would replace it.
+    if (composing.current) el.blur()
+    const text = el.value
+    const at = document.activeElement === el ? [el.selectionStart, el.selectionEnd]
+      : left.current.value === text ? left.current.at
+      : [text.length, text.length]
+    const char = stickerChar(id)
+    if (encodeStickers(text.slice(0, at[0]) + char + text.slice(at[1])).length > max) { onFull?.(); return }
+    if (isTouch()) { replace(el, at, char); return }
+    el.focus()
+    el.setSelectionRange(...at)
+    if (!edit('insertText', char)) replace(el, at, char)
   }
-  const onChange = (e) => {
+
+  // Outside this site nothing draws the character, so a copy carries names,
+  // and a paste turns names back into stickers.
+  const onCopy = (e) => {
     const el = e.currentTarget
-    const whole = wholeStickerDeletion(value, el.value, el.selectionStart)
-    if (whole) apply(whole)
-    else setValue(el.value)
+    const picked = el.value.slice(el.selectionStart, el.selectionEnd)
+    const named = nameStickers(t, picked)
+    if (named === picked) return
+    e.preventDefault()
+    e.clipboardData.setData('text/plain', named)
+    if (e.type === 'cut' && !edit('delete')) replace(el, [el.selectionStart, el.selectionEnd], '')
   }
+  const onPaste = (e) => {
+    const plain = e.clipboardData.getData('text/plain')
+    const typed = typeStickers(plain)
+    // Left to the browser, the names stay words here but still send as stickers.
+    if (typed !== plain && edit('insertText', typed)) e.preventDefault()
+  }
+
   const onBlur = (e) => {
     const el = e.currentTarget
     left.current = { value: el.value, at: [el.selectionStart, el.selectionEnd] }
@@ -115,8 +142,17 @@ export function useStickerInput({ inputRef, value, setValue, max, onFull }) {
   const onFocus = () => { if (isTouch()) setOpen(false) }
 
   const stored = encodeStickers(value)
+  const named = nameStickers(t, value)
   return {
     open, setOpen, toggle, insert, stored, over: stored.trim().length > max,
-    fieldProps: { value, onChange, onBlur, onFocus, maxLength: composerMax(value, max) },
+    // A screen reader cannot say the character, so the draft is also in words.
+    note: named !== value && <span id={noteId} className="visually-hidden">{named}</span>,
+    fieldProps: {
+      value, onChange: e => setValue(e.target.value), onBlur, onFocus, onCopy, onCut: onCopy, onPaste,
+      onCompositionStart: () => { composing.current = true },
+      onCompositionEnd: () => { composing.current = false },
+      maxLength: composerMax(value, max),
+      'aria-describedby': named !== value ? noteId : undefined,
+    },
   }
 }

@@ -806,10 +806,11 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
           <div className="gr-chat__input">
             <StickerToggle open={stickers.open} controls="gr-stickers" onToggle={toggleStickers} />
             <input
-              ref={draftRef} {...stickers.fieldProps}
+              ref={draftRef} {...stickers.fieldProps} className="stk-field"
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !isImeEnter(e)) { e.preventDefault(); sendMsg() } }}
               placeholder={t('groups.placeholder')}
               aria-label={t('groups.inputAria')} />
+            {stickers.note}
             <button type="button" className="btn btn-primary" onClick={sendMsg}
                     aria-label={t('groups.sendAria')}>
               <i className="fas fa-paper-plane" aria-hidden="true" />

@@ -1,8 +1,10 @@
 """Cat stickers travel as [cat:<id>] inside ordinary message text."""
+import hashlib
 import re
 from pathlib import Path
 
 import pytest
+from fontTools.ttLib import TTFont
 
 from Backend.Controller import friends_socket, market_db
 from Backend.Controller.socketio_instance import socketio
@@ -27,6 +29,16 @@ def test_names_match_the_frontend_and_every_sticker_has_a_picture():
     assert frontend_names('zh') == {k: v[1] for k, v in NAMES.items()}
     pictures = {p.stem for p in (ROOT / 'frontend/public/stickers/cat').glob('*.webp')}
     assert pictures == set(NAMES)
+
+
+def test_the_composer_font_draws_these_pictures_in_this_order():
+    source = (ROOT / 'frontend/src/lib/stickers.js').read_text(encoding='utf-8')
+    first = int(re.search(r'FIRST_CHAR = (0x[0-9A-F]+)', source).group(1), 16)
+    font = TTFont(ROOT / 'frontend/src/components/cat-stickers.woff')
+    assert font.getBestCmap() == {first + i: sid for i, sid in enumerate(NAMES)}
+    assert set(font['COLR'].ColorLayers) == set(NAMES)
+    pictures = b''.join((ROOT / f'frontend/public/stickers/cat/{sid}.webp').read_bytes() for sid in NAMES)
+    assert font['name'].getDebugName(3) == hashlib.sha256(pictures).hexdigest(), 'run scripts/build_sticker_font.py'
 
 
 def test_words_replace_known_codes_only():

@@ -10,6 +10,19 @@
   -webkit-user-drag: none;
 }
 
+/* In a text field a sticker is one character and this font draws it: see
+   lib/stickers.js. The range keeps it off every other character, and unloaded
+   until a sticker is typed. Built by scripts/build_sticker_font.py. */
+@font-face {
+  font-family: 'Arch Bay Stickers';
+  src: url('./cat-stickers.woff') format('woff');
+  unicode-range: U+EE00-EEFF;
+  font-display: block;
+}
+/* The picture is 1.55em tall, and Chrome cuts a one-line field's text off at
+   its line height. Doubled to outrank textarea.form-control. */
+.stk-field.stk-field { font-family: 'Arch Bay Stickers', var(--font-body); line-height: 1.75; }
+
 /* One-line rows (the chat list) keep their height. */
 .fr-conv__last .stk { width: 1.4em; height: 1.4em; vertical-align: -.3em; }
 

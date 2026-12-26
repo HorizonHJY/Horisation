@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { parseJoinUrl, splitLinks } from '../chatText.js'
 import { translate } from '../../i18n/dict.js'
 import {
-  STICKERS, composerMax, encodeStickers, insertSticker, splitStickers, stickerLabel, stickerName, stickerSrc, wholeStickerDeletion,
+  STICKERS, composerMax, encodeStickers, nameStickers, splitStickers, stickerChar, stickerLabel, stickerName, stickerSrc, typeStickers,
 } from '../stickers.js'
 
 const en = key => translate('en', key)
@@ -35,50 +35,38 @@ test('old messages and unknown codes stay exactly as written', () => {
   assert.deepEqual(splitStickers(null), [])
 })
 
-test('composer names of either language become the same stored code', () => {
-  for (const id of STICKERS) for (const t of [en, zh])
-    assert.equal(encodeStickers(`a ${stickerLabel(t, id)}b`), `a [cat:${id}]b`)
-  assert.equal(encodeStickers('[something else]'), '[something else]')
+test('in the composer a sticker is one character, and becomes the stored code', () => {
+  assert.equal(new Set(STICKERS.map(stickerChar)).size, STICKERS.length)
+  for (const id of STICKERS) {
+    assert.equal(stickerChar(id).length, 1)
+    assert.match(stickerChar(id), /^\p{Co}$/u)   // private use: no keyboard types it
+    assert.equal(encodeStickers(`a ${stickerChar(id)}${stickerChar(id)}b`), `a [cat:${id}][cat:${id}]b`)
+  }
+  for (const s of ['', '[something else]', '\u4f60\u597d \u{1F44D} [cat:cry]', '\uE000\uEDFF\uEE11\uF8FF']) assert.equal(encodeStickers(s), s)
 })
 
-test('insert goes at the caret, replaces a selection, and respects the stored limit', () => {
-  const label = stickerLabel(zh, 'cry')
-  assert.deepEqual(insertSticker('abcd', 2, 2, label, 100), { value: `ab${label}cd`, caret: 2 + label.length })
-  assert.deepEqual(insertSticker('abcd', 1, 3, label, 100), { value: `a${label}d`, caret: 1 + label.length })
-  const code = '[cat:cry]'.length
-  assert.ok(insertSticker('x'.repeat(20 - code), 0, 0, label, 20))
-  assert.equal(insertSticker('x'.repeat(21 - code), 0, 0, label, 20), null)
+test('a copy carries names, and pasting names or codes gives the stickers back', () => {
+  const all = STICKERS.map(stickerChar).join('') + ' ok'
+  for (const t of [en, zh]) {
+    const words = nameStickers(t, all)
+    assert.equal(words, STICKERS.map(id => stickerLabel(t, id)).join('') + ' ok')
+    assert.equal(typeStickers(words), all)
+    assert.equal(encodeStickers(words), encodeStickers(all))   // typed out by hand it still sends
+  }
+  assert.equal(typeStickers(encodeStickers(all)), all)
+  assert.equal(typeStickers(all), all)
+  for (const s of ['plain\ntext', '[cat:nope]', '[\u732b\u732b]']) {
+    assert.equal(typeStickers(s), s)
+    assert.equal(nameStickers(zh, s), s)
+  }
 })
 
 test('maxLength lets the composer hold exactly the stored limit', () => {
-  for (const t of [en, zh]) {
-    const label = stickerLabel(t, 'eat')
-    const full = label + 'x'.repeat(composerMax(label, 50) - label.length)
-    assert.equal(encodeStickers(full).length, 50)
-  }
+  const cat = stickerChar('eat')
+  const full = cat + 'x'.repeat(composerMax(cat, 50) - 1)
+  assert.equal(encodeStickers(full).length, 50)
   assert.equal(composerMax('hello', 500), 500)
-})
-
-test('a caret inside a name moves to its edge, so names never nest', () => {
-  const label = stickerLabel(en, 'cry')
-  const both = `a${label}${label}b`
-  assert.equal(insertSticker(`a${label}b`, 4, 4, label, 100).value, both)
-  assert.equal(insertSticker(`a${label}b`, 4, 6, label, 100).value, `a${label}b`)
-})
-
-test('deleting any part of a sticker name deletes the sticker, whatever the key', () => {
-  const label = stickerLabel(en, 'sleep')
-  const text = `a${label}b`
-  const cut = (from, to) => wholeStickerDeletion(text, text.slice(0, from) + text.slice(to), from)
-  const end = 1 + label.length
-  assert.deepEqual(cut(end - 1, end), { value: 'ab', caret: 1 })   // Backspace
-  assert.deepEqual(cut(1, 2), { value: 'ab', caret: 1 })           // Delete
-  assert.deepEqual(cut(5, end), { value: 'ab', caret: 1 })         // by word
-  assert.deepEqual(cut(5, end + 1), { value: 'a', caret: 1 })      // selection
-  assert.equal(cut(end, end + 1), null)
-  assert.equal(cut(1, end), null)
-  assert.equal(wholeStickerDeletion('ab', 'abc', 3), null)
-  assert.equal(wholeStickerDeletion(text, 'typed over', 10), null)
+  assert.equal(composerMax(cat.repeat(100), 50), 0)
 })
 
 test('a sticker right after a link stays a sticker', () => {

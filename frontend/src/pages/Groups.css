@@ -366,7 +366,7 @@
   flex: 1; min-width: 0;
   border: 1px solid var(--border-soft, #d1d5db);
   border-radius: 20px;
-  padding: 7px 14px;
+  padding: 5px 14px;
   font-size: .9rem;
   outline: none;
   background: var(--bg-surface); color: var(--text-primary);

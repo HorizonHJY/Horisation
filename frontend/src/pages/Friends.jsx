@@ -2581,7 +2581,7 @@ export default function Friends() {
                                onToggle={() => { setChatMenuOpen(false); stickers.toggle() }} />
                 <input
                   ref={inputRef} {...stickers.fieldProps}
-                  className="fr-compose__in"
+                  className="fr-compose__in stk-field"
                   placeholder={t('friends.pane.placeholder')}
                   aria-label={t('friends.pane.messageTo', { name: activeChat.display_name })}
                   onKeyDown={e => {
@@ -2592,6 +2592,7 @@ export default function Friends() {
                   onFocus={() => { setChatMenuOpen(false); stickers.fieldProps.onFocus() }}
                   enterKeyHint="send"
                 />
+                {stickers.note}
                 <button type="button" className="btn btn-primary" onClick={sendMessage} disabled={!chatInput.trim() && !interestDraft}>
                   <i className="fas fa-paper-plane" aria-hidden="true" /><span className="d-none d-sm-inline ms-1">{t('friends.pane.send')}</span>
                 </button>

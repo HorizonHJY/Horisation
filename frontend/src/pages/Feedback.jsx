@@ -598,11 +598,12 @@ export default function Feedback() {
           </div>
           {user && anonLeft !== null && anonLeft <= 1 && <p className="small mb-2" role="status">{t('board.anonLeft', { count: anonLeft })}</p>}
           <textarea ref={textareaRef}
-            className="form-control border-0 mb-2" rows={3}
+            className="form-control stk-field border-0 mb-2" rows={3}
             placeholder={replyTo ? t('board.replyPlaceholder', { name: replyName }) : t('board.placeholder')}
             aria-label={replyTo ? t('board.replyPlaceholder', { name: replyName }) : t('board.placeholder')}
             {...stickers.fieldProps}
             style={{ resize: 'none', background: 'var(--bg-surface)', borderRadius: 8 }} />
+          {stickers.note}
           {stickers.open && <StickerPicker id="fb-stickers" reveal onPick={stickers.insert} />}
           <div className="d-flex justify-content-between align-items-center">
             <span className="text-muted small">{t('board.counter', { n: stored.length, max: MAX_LEN })}</span>
