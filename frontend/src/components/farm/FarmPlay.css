@@ -19,9 +19,36 @@
 }
 /* A short window: spare space above the title and below the bar goes to the field, or twelve plots get too small to tap. */
 @media (min-width: 1024px) and (max-height: 800px) {
-  .farm-page.farm-page--my { margin-block: -12px -20px; padding-top: 4px; }
+  .farm-page.farm-page--field { margin-block: -12px -20px; padding-top: 4px; }
   .farm-bar { min-height: 62px; margin-top: 6px; }
-  .farm-page--my:has(.farm-tutorial) .farm-bar { min-height: 50px; }
+  .farm-page--field:has(.farm-tutorial) .farm-bar { min-height: 50px; }
+}
+
+/* ── A friend's farm: the owner's land, scene and bar. Only a tap differs: it opens the bubble. ── */
+.farm-visit-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.farm-visit-head > div { flex: 1; min-width: 0; }
+.farm-ui .farm-visit-head h2 { display: -webkit-box; margin: 0; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.farm-ui .farm-visit-head p { margin: 0; }
+.farm-ui .farm-visit-head button { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 44px; }
+.farm-land--peek .farm-ring { opacity: 1; }
+.farm-land.farm-land--peek .farm-plot-tip { display: grid; }
+/* Desktop: the button keeps the middle and its answer takes the right, so neither moves the other. */
+@media (min-width: 1024px) {
+  .farm-bar--visit .farm-harvest-all { display: contents; }
+  .farm-bar--visit .farm-harvest-all > button { grid-column: 2; }
+  .farm-bar--visit .farm-harvest-all > div { grid-column: 3; justify-self: start; }
+}
+/* On a small screen the button can start below the fold or under the phone's bottom dock (GlassDock,
+   64px + 8px), so it alone stays in view. Its answer is in the flow below: nothing else covers the land. */
+@media (max-width: 1023px) {
+  .farm-bar--visit, .farm-bar--visit .farm-harvest-all { display: contents; }
+  .farm-ui .farm-bar--visit .farm-harvest-all > .farm-sell-all { position: sticky; z-index: 2; bottom: 16px; display: flex; width: fit-content; margin: 12px auto 0; }
+  .farm-bar--visit .farm-harvest-all > div { width: fit-content; margin: 10px auto 0; }
+}
+@media (max-width: 767px) {
+  .farm-ui .farm-bar--visit .farm-harvest-all > .farm-sell-all { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
+  /* Clears the dock, plus the second line the note may gain once the farm is read again. */
+  .farm-bar--visit [role="status"] { scroll-margin-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ── Shop ── */
@@ -78,7 +105,7 @@
 .farm-prices .farm-history-table thead { position: static; }
 .farm-prices .farm-history-table th, .farm-prices .farm-history-table td { width: auto; padding: 6px 4px; }
 @media (max-width: 575px) {
-  .farm-shop-status > button, .farm-harvest-all > .farm-sell-all { width: 100%; }
+  .farm-shop-status > button, .farm-harvest-all > .farm-sell-all, .farm-ui .farm-bar--visit .farm-harvest-all > .farm-sell-all { width: 100%; }
   .farm-shop-heading { gap: 8px; }
   .farm-prices .farm-price-detail > td { padding: 12px 6px 16px; }
   /* The longest English crop name has to stay on one line. */

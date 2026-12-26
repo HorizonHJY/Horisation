@@ -6,6 +6,7 @@ It is anti-spam only: transactions, not the limiter, prevent double spending.
 
 from collections import deque
 from functools import wraps
+import re
 from threading import Lock
 from time import monotonic
 
@@ -17,8 +18,10 @@ from Backend.Controller.friends_socket import _push_if_offline
 from Backend.Controller.socketio_instance import socketio
 
 farm_bp = Blueprint('farm', __name__, url_prefix='/api/farm')
-# Closed beta, like Pet. Flip to False to open the API to every member.
-FARM_CLOSED_BETA = True
+# Open to every signed-in member since 2026-12-25. True closes the API again
+# to everyone but horizon (the page and menu gates would have to follow).
+FARM_CLOSED_BETA = False
+_PURCHASE_TOKEN = re.compile(r'[A-Za-z0-9-]{16,64}')
 _write_times = {}
 _rate_lock = Lock()
 _last_prune = 0
@@ -112,14 +115,18 @@ def buy():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return _err('BAD_ITEM', 'Expected an item object.')
+    # The page numbers every purchase; a repeat of a number never charges twice.
+    token = data.get('token')
+    if not isinstance(token, str) or not _PURCHASE_TOKEN.fullmatch(token):
+        return _err('BAD_PURCHASE_TOKEN', 'Refresh the page and try again.')
     try:
         item_type = data.get('item_type')
         if item_type == 'plot':
-            result = farm_db.buy_plot(owner)
+            result = farm_db.buy_plot(owner, token)
         elif item_type == 'unlock':
-            result = farm_db.unlock_crop(owner, data.get('crop'))
+            result = farm_db.unlock_crop(owner, data.get('crop'), token)
         elif item_type == 'fertilizer':
-            result = farm_db.buy_fertilizer(owner, data.get('quantity', 1))
+            result = farm_db.buy_fertilizer(owner, data.get('quantity', 1), token)
         else:
             return _err('BAD_ITEM', 'Unknown item type.')
     except farm_db.FarmError as exc:
@@ -191,6 +198,26 @@ def harvest_all(owner, data):
     return jsonify(ok=True, **result, **_daily_xp(owner, result['today']))
 
 
+def _finish_theft(thief, owner, result, slot, crop):
+    """After the commit: daily XP, and one merged notice to the owner however many
+    plots were taken from. `slot` and `crop` are those of the first one."""
+    log_id, now, day = result.pop('_log_id'), result.pop('_stolen_at'), result.pop('_day')
+    xp = _daily_xp(thief, day)
+    # A notification failure must not turn an already committed theft into a 500.
+    try:
+        if farm_db.should_notify_stolen(owner, thief, now, log_id):
+            identity = farm_db._identities([thief]).get(thief, {})
+            display, count = identity.get('display_name', 'Member'), result['gained']
+            socketio.emit('farm_stolen', {'thief': thief, 'thief_display': display, 'count': count,
+                          'slot': slot, 'crop': crop}, room=f'user_{owner}')
+            taken = 'one crop' if count == 1 else f'{count} crops'
+            _push_if_offline(owner, {'title': 'Farm · Arch Bay', 'body': f'{display} took {taken} from your farm.',
+                             'url': '/farm', 'tag': f'farm-stolen-{thief}'}, sender=thief)
+    except Exception:
+        current_app.logger.exception('Farm stolen notification failed')
+    return jsonify(ok=True, **result, **xp)
+
+
 @farm_bp.route('/steal', methods=['POST'])
 @login_required
 @_horizon_only
@@ -198,20 +225,19 @@ def harvest_all(owner, data):
 def steal(thief, data):
     owner = data.get('owner')
     result = farm_db.steal(thief, owner, data.get('slot'))
-    log_id, now, day = result.pop('_log_id'), result.pop('_stolen_at'), result.pop('_day')
-    xp = _daily_xp(thief, day)
-    # A notification failure must not turn an already committed theft into a 500.
-    try:
-        if farm_db.should_notify_stolen(owner, thief, now, log_id):
-            identity = farm_db._identities([thief]).get(thief, {})
-            display = identity.get('display_name', 'Member')
-            socketio.emit('farm_stolen', {'thief': thief, 'thief_display': display, 'count': result['gained'],
-                          'slot': data['slot'], 'crop': result['crop']}, room=f'user_{owner}')
-            _push_if_offline(owner, {'title': 'Farm · Arch Bay', 'body': f'{display} took one crop from your farm.',
-                             'url': '/farm', 'tag': f'farm-stolen-{thief}'}, sender=thief)
-    except Exception:
-        current_app.logger.exception('Farm stolen notification failed')
-    return jsonify(ok=True, **result, **xp)
+    return _finish_theft(thief, owner, result, data['slot'], result['crop'])
+
+
+@farm_bp.route('/steal_all', methods=['POST'])
+@login_required
+@_horizon_only
+@_farm_write
+def steal_all(thief, data):
+    # Only the owner is read: the server decides which plots can be taken from.
+    owner = data.get('owner')
+    result = farm_db.steal_all(thief, owner)
+    first = result['stolen'][0]
+    return _finish_theft(thief, owner, result, first['slot'], first['crop'])
 
 
 @farm_bp.route('/use_item', methods=['POST'])

@@ -1612,15 +1612,37 @@ def pick_rail_items(day: str, seed: int = 0, exclusion=None) -> list[dict]:
             picked.append(('rotate', rotate_sorted[0]))
             used_ids.add(rotate_sorted[0].id)
 
-        sellers = {u.username: u for u in s.query(User).filter(
-            User.username.in_({r.seller_username for _slot, r in picked})
-        ).all()}
-        out = []
-        for slot, row in picked:
-            d = _listing_to_dict(row, sellers.get(row.seller_username))
-            d['slot'] = slot
-            out.append(d)
-        return out
+        return _rail_dicts(s, picked)
+
+
+def _rail_dicts(s, picked: list[tuple[str, Listing]]) -> list[dict]:
+    sellers = {u.username: u for u in s.query(User).filter(
+        User.username.in_({r.seller_username for _slot, r in picked})
+    ).all()}
+    out = []
+    for slot, row in picked:
+        d = _listing_to_dict(row, sellers.get(row.seller_username))
+        d['slot'] = slot
+        out.append(d)
+    return out
+
+
+def get_rail_items(slots: list[tuple[str, str]]) -> Optional[list[dict]]:
+    """Current data for an earlier `pick_rail_items` choice, given as
+    (slot, listing_id). None when any of them no longer belongs on the rail
+    (gone, not active, or without a photo), so the caller picks again.
+    Block / hidden exclusions are the caller's: they are in its cache key.
+    """
+    if not slots:
+        return []
+    with Session() as s:
+        rows = {r.id: r for r in s.query(Listing).filter(
+            Listing.id.in_([lid for _slot, lid in slots]),
+            Listing.status == 'active',
+        ).all() if r.images}
+        if any(lid not in rows for _slot, lid in slots):
+            return None
+        return _rail_dicts(s, [(slot, rows[lid]) for slot, lid in slots])
 
 
 def record_rail_impressions(day: str, slot_listing_ids: list[tuple[str, str]]) -> None:
@@ -3394,6 +3416,26 @@ def get_invite_codes() -> list:
     with Session() as s:
         rows = s.query(InviteCode).order_by(InviteCode.created_at.desc()).all()
         return [_invite_code_to_dict(r) for r in rows]
+
+
+def set_invite_code_end(code_id: int, valid_to: datetime) -> tuple[Optional[dict], Optional[str]]:
+    """Move one code's end date; nothing else on the row changes.
+
+    Returns (invite_code, None), or (None, 'INVITE_CODE_NOT_FOUND' /
+    'INVITE_DATE_ORDER'). One conditional UPDATE, so a code deleted meanwhile
+    is simply not found.
+    """
+    with Session() as s:
+        changed = (s.query(InviteCode)
+                   .filter(InviteCode.id == code_id, InviteCode.valid_from <= valid_to)
+                   .update({'valid_to': valid_to}, synchronize_session=False))
+        s.commit()
+        row = s.query(InviteCode).filter_by(id=code_id).first()
+        if not row:
+            return None, 'INVITE_CODE_NOT_FOUND'
+        if not changed:
+            return None, 'INVITE_DATE_ORDER'
+        return _invite_code_to_dict(row), None
 
 
 def delete_invite_code(code_id: int) -> bool:
