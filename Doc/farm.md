@@ -1,30 +1,26 @@
 # Farm / 农场
 
 PR1–PR3 backend shipped in 1.0.68; PR4 shipped the `/farm` page and For Fun
-navigation entry after Pet in 1.0.69. PR5 game feel and horizon-only closed beta
-are local and unreleased. The 2026-12-23 plot menu and growth stages are local
+navigation entry after Pet in 1.0.69. Open to every signed-in member since the
+2026-12-25 change (it was a horizon-only closed beta before). The 2026-12-23 plot menu and growth stages are local
 and unreleased too; see [Plot menu and growth stages](#plot-menu-and-growth-stages-2026-12-23-local--unreleased).
 
-## Closed beta (PR5, local / unreleased)
+## Who can play (open to all members, confirmed 2026-12-25)
 
-Farm is **horizon-only**, matching Pet. `farm_controller.FARM_CLOSED_BETA = True`
-rejects every `/api/farm/*` route with 403 after login unless the role is exactly
-`horizon` (including admin being denied). Set this single flag to `False` to open
-the API later; remove the matching `roleOnly` navigation and `/farm` `RoleRoute`
-gates when opening the UI. Login remains required with either flag value.
-The existing `errText` path handles server error text and has a localized generic
-fallback, matching Pet; no new translation key is needed. The closed-testing response remains English,
-like Pet, if called directly or by a stale session.
+Every signed-in role can use `/farm` and `/api/farm/*`. Guests cannot: the API
+answers 401 and the page sits behind `PrivateRoute`, so a visitor is sent to
+sign in. Pet stays horizon-only.
 
-Known rollout limit (P2): the existing ripe worker is not role-filtered. A
-non-horizon member who planted before the beta can still receive ripe reminders
-whose `/farm` link redirects home; inaccessible crops can wither on schedule.
-This branch does not alter existing crops or notifications; the release owner
-should account for this limit before rollout.
+`farm_controller.FARM_CLOSED_BETA = False`. Setting it to `True` closes the API
+to everyone but `horizon` again (403); the page and menu gates (`RoleRoute` in
+`App.jsx`, `roleOnly` in `nav.js`) would have to be put back with it.
+
+The XP guide lists the two Pet rules for everyone, although only `horizon` can
+open Pet (Horizon 2026-12-25: leave them as they are).
 
 Approved design: [implementation plan](plans/farm-implementation-plan.md), with
 [Horizon's final parameters](plans/farm-final-decisions.md). The literal schema
-lists **nine tables and five named indexes**; the plan's “eight tables” and
+lists **nine tables and five named indexes** (a tenth, `farm_purchases`, came on 2026-12-25); the plan's “eight tables” and
 “four indexes” prose counts are typos. No `farm_daily_xp` table is created.
 
 ## Daily price board (2026-12-20 follow-up, local / review pending)
@@ -43,7 +39,7 @@ The semantic table keeps column/row headers at both 390px (compact rows) and
 It uses existing theme tokens and the same read/retry and visible 30-second
 polling paths as the other tabs.
 
-`GET /api/farm/prices` requires login and the unchanged horizon-only beta gate.
+`GET /api/farm/prices` requires login.
 It calls `get_price_board()` without opening a database transaction: `day` comes
 from the Chicago `today_key()`, and yesterday is computed by date arithmetic,
 including month/year/leap-day boundaries. Both days use pure `daily_prices(day)`;
@@ -122,7 +118,7 @@ carry `farm_xp_awarded` and `xp_delta` (5 or 0). No second XP guard table exists
 
 ## Tables and transaction boundary
 
-All nine tables are additive in the shared `_data/market.db`, with their own
+All ten tables are additive in the shared `_data/market.db`, with their own
 SQLAlchemy engine and WAL mode. `init_farm_db()` runs `create_all()` followed
 by the guarded `_migrate_columns()` seam (still empty in PR2), after `init_pet_db()`.
 
@@ -137,6 +133,7 @@ by the guarded `_migrate_columns()` seam (still empty in PR2), after `init_pet_d
 | `farm_steals` | Autoincrement `id`; thief/owner/slot/crop_seq, crop, amount, Chicago day |
 | `farm_log` | Autoincrement `id`; owner/actor/kind, slot/crop/amount, created_at |
 | `farm_daily_prices` | `(day, crop)`; persisted integer price and hot flag |
+| `farm_purchases` | `(owner, token)`; one completed purchase: item, result JSON, cost, created_at |
 
 Named indexes: `ix_farm_plots_ready(ready_at)`,
 `ix_farm_ledger_owner(owner, created_at)`,
@@ -182,6 +179,7 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | POST | `/api/farm/harvest` | `{slot}` → updated Me + `gained,crop,farm_xp_awarded,xp_delta` |
 | POST | `/api/farm/harvest_all` | No body → updated Me + `harvested:[{slot,crop,gained}],skipped:[{slot,code}],gained,farm_xp_awarded,xp_delta`; 400 `NOTHING_RIPE`, 409 `WAREHOUSE_FULL` when no plot fits |
 | POST | `/api/farm/steal` | `{owner,slot}` → `gained:1,crop,yield_left_hidden:true,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; never the owner's yield |
+| POST | `/api/farm/steal_all` | `{owner}` → `stolen:[{slot,crop,gained:1}],skipped:[{slot,code}],gained,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; nothing taken: 429 `DAILY_LIMIT`, 409 `WAREHOUSE_FULL` or 400 `NOTHING_TO_STEAL` |
 | POST | `/api/farm/use_item` | `{item_type:'fertilizer',slot}` → updated Me + `new_ready_at` |
 | POST | `/api/farm/uproot` | `{slot,crop_seq}` → updated Me + `uprooted:{slot,crop}`; growing crops only, nothing refunded |
 | GET | `/api/farm/friends` | `friends:[{username,display_name,avatar_url,has_ripe,ripe_count}]`, ripe first; no blocked pairs |
@@ -203,14 +201,28 @@ signed 64-bit integer range. Invalid JSON/non-object bodies return `BAD_ITEM`.
 
 ### Retry / idempotency decision
 
-**MVP `/buy` has no idempotency token and explicitly accepts retry risk.** A
-retry of a successful-but-lost response can buy another plot (at its new price)
-or another batch of fertilizer. Crop unlock retries instead return
-`ALREADY_UNLOCKED` without charging twice. Transactions prevent overlapping
-requests from double-spending, but do not deduplicate separate purchase intent.
-Clients must not automatically retry POST `/buy`; reconcile `/me` after an
-ambiguous network failure. If retry-safe purchases become required, add a
-unique `(owner, request_token)` purchase record before enabling automatic retry.
+**Every `/buy` carries a purchase number (since 2026-12-25).** `token` is
+required, 16–64 letters, digits or hyphens; anything else is 400
+`BAD_PURCHASE_TOKEN`. `farm_db._purchase` does all of this in one
+`BEGIN IMMEDIATE` transaction: look the number up in `farm_purchases`, debit,
+deliver, write the row. So:
+
+- The same number again, in sequence or at the same moment on another worker,
+  returns the first `bought` / `cost` with the *current* Me snapshot and
+  `replayed: true`. Nothing is charged.
+- A refused purchase (not enough coins, already unlocked, …) rolls back whole
+  and leaves no row, so its number can be used again.
+- The same number for a different item is 409 `PURCHASE_TOKEN_REUSED`. Numbers
+  belong to one player; two players may use the same one.
+
+Rows are never purged: deleting one would let its number charge again. They are
+small and grow with purchases, like the coin ledger.
+
+On the page, `lib/farmPurchase.js` makes the number and keeps it until the server
+says the purchase went through, so pressing Buy again after a lost answer repeats
+the same purchase. It is kept in
+`sessionStorage`, so a page reload does not lose it; another tab has its own. All Buy buttons are locked while
+an answer is awaited. The client still never retries by itself.
 
 ## Verification and release boundary
 
@@ -269,6 +281,12 @@ thief is rejected. Both harvest and theft check **total** warehouse capacity
 200, then use an atomic stock upsert. Full storage rolls back the entire
 operation, including the thief's unique row, daily count and owner deduction.
 
+`/steal_all` (since 2026-12-25, the only theft the page sends) goes through every
+ripe plot of one friend in slot order. `farm_db._take_one` is the per-plot step it
+shares with `/steal`, so every rule above holds for each plot. Each plot has its own
+savepoint inside one `BEGIN IMMEDIATE`: a refused plot leaves nothing behind and is
+reported in `skipped` with its code. A durian gives one per cycle.
+
 Every mutation starts `BEGIN IMMEDIATE` before its reads, and conditional
 plot/item/stock updates check rowcount. This also serializes same-crop counts
 (the implementation does not leave the residual race accepted by the plan).
@@ -287,7 +305,7 @@ Self farm visits, strangers and either-direction blocks return the same
 protection and owner's minimum. Names use display name or `Member`, never a
 login-name presentation fallback. Identity queries select only public fields.
 
-Additional errors: 400 `BAD_SLOT`, `PLOT_NOT_EMPTY`, `UNKNOWN_CROP`,
+Additional errors: 400 `BAD_SLOT`, `NOTHING_TO_STEAL`, `PLOT_NOT_EMPTY`, `UNKNOWN_CROP`,
 `TREE_NEEDS_PIT`, `PIT_WRONG_CROP`, `NOT_RIPE`, `PLOT_EMPTY`, `BAD_ITEM`,
 `ALREADY_RIPE`, `ITEM_ALREADY_USED`, `NO_ITEM`, `BAD_EVENT`; 403 `CROP_LOCKED`,
 `PROTECTED` (`until`), `SELF_STEAL`; 404 `PLOT_LOCKED`, `FARM_NOT_VISIBLE`;
@@ -306,15 +324,16 @@ scan. `/log` independently filters the 30-day window, so an inactive owner's
 old records are never returned. No anonymous activity, friend-feed merge, or
 new analytics tables are added.
 
-After commit, `/steal` checks preceding steal log IDs within 60 minutes for
-that exact `(thief,owner)`. Passing the committed log ID prevents two racing
+After commit, `/steal` and `/steal_all` check preceding steal log IDs (before the
+first of the batch) within 60 minutes for that exact `(thief,owner)`. Passing the committed log ID prevents two racing
 requests from both seeing the other as the current event. Only the first
-emits `farm_stolen {thief,thief_display,count:1,slot,crop}` to `user_<owner>`.
+emits `farm_stolen {thief,thief_display,count,slot,crop}` to `user_<owner>`: one
+notice per batch, `count` crops, `slot` and `crop` of the first one.
 Any intervening theft extends the sliding suppression window. The existing
 `_push_if_offline` sends `{title,body,url:'/farm',tag:'farm-stolen-<thief>'}`
 with `sender=thief` (preserving the push helper's block check). Online owners
 receive no push. Notification transport failure is logged without failing
-an already committed theft. Ripe reminders use the separate worker below.
+an already committed theft. There is no ripe reminder (see below).
 
 ## PR2 verification and review boundary
 
@@ -340,46 +359,17 @@ roll back. Each sold row reports its persisted Chicago-day unit price and total;
 `coins_gained` is their sum. Zero-quantity rows for the seller are deleted, and
 `/warehouse` stays positive-stock only. Other owners' inventory is untouched.
 No XP is awarded for selling. The response includes the updated Me snapshot.
-Like purchases, sales have no retry token: after an ambiguous response reconcile
+Unlike purchases, sales have no retry token (stock that is gone cannot be sold twice): after an ambiguous response reconcile
 `/warehouse` and `/me` before another POST, which is a new sale intent.
 
-## Ripe notification worker (PR3)
+## No ripe reminder (removed 2026-12-25)
 
-`farm_worker.start_farm_worker()` starts after the meetup worker and Socket.IO
-initialization. One `socketio.start_background_task` per process calls
-`_run_once()` and `socketio.sleep(60)`. Repeated starts do not add loops; a start
-failure is logged and may be retried. No new scheduler/dependency is introduced.
-
-`pending_ripe(now)` selects non-empty plots with `ready_at <= now` and
-`notified_ready_seq < crop_seq`; durian additionally requires
-`next_fruit_at <= now`. Its cycle time is never earlier than initial `ready_at`,
-so the common time bound safely uses `ix_farm_plots_ready` instead of an OR
-across two timestamps that would scan every plot. Like the approved query,
-this checks stored ready rows without settling expired crops; settlement stays
-on farm reads/mutations. No new index, table or column is added.
-
-The worker groups by owner and atomically claims the **whole owner batch** in
-one `BEGIN IMMEDIATE`. Each conditional update rechecks owner, slot, crop_seq,
-readiness and the unclaimed sequence before setting
-`notified_ready_seq=crop_seq`. Only successfully claimed slots are delivered;
-a stale harvested/replanted snapshot cannot claim the new crop. Competing
-workers cannot split the same snapshot into multiple owner notifications.
-
-After the claim commits: one `farm_ripe {count,slots:[slot],day}` event goes to
-`user_<username>`. Only when `online_registry.is_online(owner)` is false does
-`_schedule_push` send `{title,body,url:'/farm',tag:'farm-ripe-<day>'}` with
-`sender=None`. Socket and push failures are caught independently and cannot
-undo claims or prevent another owner's delivery. Neither reminder event
-writes to `/api/friends/notifications`.
-
-`_sent_today[owner]=Chicago day` collapses later ready sequences in this process;
-those suppressed sequences are still marked, and old-day cache entries are
-pruned. Mark-before-send intentionally accepts a lost reminder on crash or
-transport failure rather than repeating a planting/cycle after restart.
-The cache is process-local: different new sequences can produce up to one
-reminder per process/day across gunicorn workers/restarts. This approved MVP
-limit is not a cluster-wide daily guarantee; a persistent notify-day field is
-deferred. The same sequence is never claimed twice.
+Horizon 2026-12-25: a ripe crop sends nobody anything, neither a push nor a
+message on the site. The minute worker, the `farm_ripe` event and their tests
+are gone. The page still shows a ripe crop by itself: it re-reads the farm when
+a crop's time is up and every 30 seconds while visible. Theft notices are
+unchanged. The `farm_plots.notified_ready_seq` column stays in the database,
+unused, because existing data is not altered.
 
 ## PR3 verification and review boundary
 
@@ -403,7 +393,7 @@ standing on a field tile looks wrong, so trees get one or two places of their ow
   `limit: null` and a new `tree` flag. A tab opened before the release treats null as "limit reached" and greys out every seed until it is reloaded.
 - **Tree pits.** `farm_config.TREE_PITS = {12: mango, level 5; 13: durian, level 6}`. A pit is an
   ordinary `farm_plots` row whose slot number is past the field's (no new table, no new column), so
-  growth, harvest, harvest all, fertilizer, uproot, theft, the ripe reminder and the friend view work
+  growth, harvest, harvest all, fertilizer, uproot, theft and the friend view work
   on it unchanged. `_prepare` creates the row for free once the owner's platform level reaches the
   pit's level. A pit is not a field plot: it is not counted for the next plot to buy.
 - **Rules in `/plant`.** A tree in a field slot is 400 `TREE_NEEDS_PIT`; a crop the pit is not for
@@ -501,8 +491,8 @@ Plan and full contract: [plan](plans/2026-12-24-farm-harvest-all-prices.md).
   player has and how much is missing. A blocked button is `aria-disabled` with
   `aria-describedby` on that text, so it stays focusable; it sends nothing.
   `XpGuide.jsx` is the shared `Modal`. A new XP rule needs a `farm.xpGuide.kind.*`
-  text in both languages (unit-tested). The list includes the two Pet rules, which
-  share the closed beta: revisit it if Farm opens before Pet.
+  text in both languages (unit-tested). The two Pet rules are
+  shown to everyone (Horizon 2026-12-25).
 - **Price history.** `GET /prices/history` reads stored rows and computes the days
   nobody opened the farm with the same pure `daily_prices(day)`, without writing.
   The series starts on the earliest stored day (any crop), so it can be shorter than
@@ -523,7 +513,7 @@ Plan: [plans/2026-12-23-farm-radial-menu.md](plans/2026-12-23-farm-radial-menu.m
 ### Uproot (the only backend change)
 
 `POST /api/farm/uproot {slot, crop_seq}`, same decorators as `/plant`
-(login, horizon-only closed beta, shared write limiter). `farm_db.uproot`
+(login, shared write limiter). `farm_db.uproot`
 settles the plot first inside `_write_session`, then clears it with a
 conditional UPDATE on `crop_seq`, crop and "still growing", and checks the
 row count, so two taps clear once. It refunds nothing, grants no yield or XP,
@@ -567,8 +557,24 @@ item, and nothing is drawn once all `MAX_PLOTS` are owned. `CropArt.jsx` redraws
 parts, no bitmaps and no dependency. `/dev/farm-preview` (development builds
 only) shows every crop and stage at 96px and 40px.
 
-A friend's farm keeps the text cards with the protected / stealable wording and
-tap to steal. It uses the new art and has no menu.
+### A friend's farm
+
+Since 2026-12-25 a visit draws the same `FarmScene`, `PlotGrid` and `LandPlot` as
+My Farm (`visitor` prop); the text cards (`PlotCard`) are archived.
+
+- Nothing on the land says what can be taken. A tap opens the bubble a pointer gets
+  on hover (crop, stage, times; "you took one" or the end of protection), never the
+  plot menu. It never shows a yield: the payload has none and `plotDetails(…, visitor)`
+  would not read it.
+- One button, `StealAll` in `HarvestAll.jsx` (it shares `BatchBar` with `HarvestAll`). It
+  always stays; when nothing can be taken it is disabled and the line under the farm's
+  name, beside today's count, says why (nothing to take, day's limit, full warehouse).
+- Below 1024px the button is sticky, 82px above the bottom on a phone so the glass dock
+  never covers it. Only the button floats: its answer is in the flow below it and scrolls
+  itself clear of the dock, so nothing else covers the land. On a desktop the button keeps
+  the middle of the bar and the answer takes the right.
+- Tree pits stand where the visitor's own do (`me.tree_pits`); a pit the friend has not
+  opened, and wild ground, are pictures without a button.
 
 ### Plot menu
 
@@ -638,7 +644,7 @@ focus back to the plot). Geometry is pure and unit-tested in
   (`100vh` where dvh is missing), and the field takes what the sky leaves. So a
   control added below the scene needs no number changed. A window under 800px
   high with both the guide and a banner still scrolls a little. The tighter
-  desktop spacing applies to My Farm only (`.farm-page--my`).
+  desktop spacing applies to My Farm and a friend's farm (`.farm-page--field`).
 - Frame edges: the same hook gives `Lawn` its `edge`; an animal, bush or tree
   the frame would cut is left out, and the apple tree moves in.
 - Focus, hover and guide ring: `PlotRing` (since 2026-12-24; an SVG `Ring` before), light outside and dark
@@ -747,8 +753,7 @@ the dictionaries, not the number of dictionary keys.
 
 The local one-second timer is cosmetic: an elapsed server-growing crop reads
 “Ripe?” and remains disabled until a server read returns `ripe`. The page
-reconciles crossed growth/wither/protection deadlines, refreshes on `farm_ripe`
-and `farm_stolen`, and polls visible pages every 30 seconds as a fallback.
+reconciles crossed growth/wither/protection deadlines, refreshes on `farm_stolen`, and polls visible pages every 30 seconds as a fallback.
 Synchronous ref guards prevent duplicate writes; all action buttons disable
 while a write/reconciliation is in flight. Failed or ambiguous writes are
 reconciled with GETs and never automatically retried. Request generations

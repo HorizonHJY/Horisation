@@ -14,7 +14,7 @@ export function navAllowed(item, user) {
   if (!user && !item.guest) return false
   if (item.feature && !canAccess(user?.role, item.feature)) return false
   // roleOnly pins an item to one role: closed betas the backend gates the
-  // same way (Pet while PET_CLOSED_BETA, Farm while FARM_CLOSED_BETA).
+  // same way (Pet while PET_CLOSED_BETA).
   if (item.roleOnly && user?.role !== item.roleOnly) return false
   return true
 }

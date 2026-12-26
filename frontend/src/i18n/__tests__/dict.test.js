@@ -422,7 +422,9 @@ const FOREIGN_CODES = [
                        // their en + zh text is asserted in lib/__tests__/username.test.js.
                        'USERNAME_REQUIRED', 'USERNAME_TOO_SHORT', 'USERNAME_TOO_LONG', 'USERNAME_INVALID_CHARS',
                        'USERNAME_TAKEN', 'INVITE_REQUIRED', 'INVITE_INVALID', 'SIGNUP_FIELDS_REQUIRED',
-                       'CREDENTIALS_REQUIRED', 'INVALID_ROLE', 'REGISTRATION_FAILED']
+                       'CREDENTIALS_REQUIRED', 'INVALID_ROLE', 'REGISTRATION_FAILED',
+                       // Extend an invite code (auth_controller.py); text asserted in lib/__tests__/inviteDates.test.js.
+                       'INVITE_CODE_NOT_FOUND', 'INVITE_DATE_INVALID', 'INVITE_DATE_ORDER']
 
 function backendErrorCodes() {
   const codes = new Set(DYNAMIC_CODES)

@@ -36,8 +36,17 @@ test('stealing requires explicit permission, ripe state, inventory space and dai
   assert.equal(canSteal(plot, { ...me, steals_today: 10 }), false)
   assert.equal(canSteal(plot, { ...me, warehouse_count: 200 }), false)
 })
+test("a friend's plot says what is growing and when, never how much", () => {
+  const now = Date.parse('2026-12-25T12:00:00Z'), at = ms => new Date(now + ms).toISOString()
+  const ripe = { crop: 'corn', state: 'ripe', ready_at: at(-36e5), wither_at: at(40 * 36e5), protected_until: at(-18e5), stolen_by_me: false, yield_left: 987654 }
+  const keys = plot => plotDetails(plot, now, true).map(line => line.key)
+  assert.deepEqual(keys(ripe), ['farm.detail.witherIn'])
+  assert.deepEqual(keys({ ...ripe, stolen_by_me: true }), ['farm.taken', 'farm.detail.witherIn'])
+  assert.deepEqual(keys({ ...ripe, protected_until: at(6e5) }), ['farm.detail.protected', 'farm.detail.witherIn'])
+  assert.ok(!JSON.stringify(plotDetails(ripe, now, true)).includes('987654'))
+})
 test('every farm API error and crop name resolves in both languages', () => {
-  const codes = 'FARM_NOT_VISIBLE BAD_SLOT PLOT_LOCKED PLOT_NOT_EMPTY UNKNOWN_CROP CROP_LOCKED TREE_NEEDS_PIT PIT_WRONG_CROP INSUFFICIENT_COINS RATE_LIMITED NOT_RIPE PLOT_EMPTY WAREHOUSE_FULL ALREADY_HARVESTED SELF_STEAL PROTECTED ALREADY_STOLEN OWNER_PROTECTED DAILY_LIMIT BAD_ITEMS NOT_ENOUGH_STOCK BAD_ITEM ALREADY_UNLOCKED MAX_PLOTS LEVEL_ONLY_CROP ALREADY_RIPE ITEM_ALREADY_USED NO_ITEM'.split(' ')
+  const codes = 'FARM_NOT_VISIBLE BAD_SLOT PLOT_LOCKED PLOT_NOT_EMPTY UNKNOWN_CROP CROP_LOCKED TREE_NEEDS_PIT PIT_WRONG_CROP INSUFFICIENT_COINS RATE_LIMITED NOT_RIPE PLOT_EMPTY WAREHOUSE_FULL ALREADY_HARVESTED SELF_STEAL PROTECTED ALREADY_STOLEN OWNER_PROTECTED NOTHING_TO_STEAL DAILY_LIMIT BAD_ITEMS NOT_ENOUGH_STOCK BAD_ITEM ALREADY_UNLOCKED MAX_PLOTS LEVEL_ONLY_CROP ALREADY_RIPE ITEM_ALREADY_USED NO_ITEM'.split(' ')
   for (const lang of ['en', 'zh']) {
     for (const code of codes) assert.notEqual(translate(lang, `errors.${code}`), `errors.${code}`)
     for (const crop of 'carrot wheat soybean corn rapeseed sunflower cotton strawberry watermelon grape mango durian'.split(' ')) assert.notEqual(translate(lang, `farm.crop.${crop}`), `farm.crop.${crop}`)

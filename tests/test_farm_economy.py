@@ -8,6 +8,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from threading import Barrier
+from uuid import uuid4
 
 import pytest
 from flask import Flask
@@ -66,6 +67,11 @@ def client(farm, monkeypatch):
     return client
 
 
+def numbered(item):
+    """A purchase as the page sends it, with its own number."""
+    return {**item, 'token': uuid4().hex}
+
+
 def fund(owner='a', amount=1000):
     with db._write_session() as s:
         db._credit(s, owner, amount, 'sell', 'test-funding')
@@ -83,6 +89,7 @@ def test_schema_is_additive_idempotent_and_indexed(farm):
     assert set(db.Base.metadata.tables) == {
         'farm_plots', 'farm_coins', 'farm_coin_ledger', 'farm_warehouse', 'farm_items',
         'farm_crop_unlocks', 'farm_steals', 'farm_log', 'farm_daily_prices',
+        'farm_purchases',
     }
     assert 'farm_daily_xp' not in inspector.get_table_names()
     assert inspector.get_pk_constraint('farm_plots')['constrained_columns'] == ['owner', 'slot']
@@ -149,12 +156,12 @@ def test_warehouse_prices_stock_and_owner_isolation(client):
 def test_buy_all_plots_exact_costs_and_max(client):
     fund(amount=sum(cfg.PLOT_PRICES.values()))
     for slot, cost in cfg.PLOT_PRICES.items():
-        response = client.post('/api/farm/buy', json={'item_type': 'plot'})
+        response = client.post('/api/farm/buy', json=numbered({'item_type': 'plot'}))
         result = response.get_json()
         assert response.status_code == 200 and result['cost'] == cost
         assert result['bought'] == {'item_type': 'plot', 'slot': slot}
         assert len(result['plots']) == slot + 1
-    response = client.post('/api/farm/buy', json={'item_type': 'plot'})
+    response = client.post('/api/farm/buy', json=numbered({'item_type': 'plot'}))
     assert response.status_code == 400 and response.get_json()['code'] == 'MAX_PLOTS'
     assert client.get('/api/farm/me').get_json()['coins'] == 0
     plot = client.get('/api/farm/shop').get_json()['categories'][-1]['items'][-1]
@@ -165,7 +172,7 @@ def test_buy_all_plots_exact_costs_and_max(client):
 def test_insufficient_coins_roll_back_every_side_effect(client, body):
     client.get('/api/farm/me')
     before = client.get('/api/farm/me').get_json()
-    response = client.post('/api/farm/buy', json=body)
+    response = client.post('/api/farm/buy', json=numbered(body))
     assert response.status_code == 402 and response.get_json()['code'] == 'INSUFFICIENT_COINS'
     assert response.get_json()['params']['have'] == 0
     assert client.get('/api/farm/me').get_json() == before
@@ -176,15 +183,15 @@ def test_insufficient_coins_roll_back_every_side_effect(client, body):
 
 def test_unlock_is_once_and_fruit_never_sold_for_coins(client):
     fund(amount=200)
-    response = client.post('/api/farm/buy', json={'item_type': 'unlock', 'crop': 'soybean'})
+    response = client.post('/api/farm/buy', json=numbered({'item_type': 'unlock', 'crop': 'soybean'}))
     assert response.status_code == 200
     assert response.get_json()['cost'] == 150 and response.get_json()['coins'] == 50
     assert response.get_json()['unlocked'] == ['carrot', 'soybean']
     for slug in ('carrot', 'soybean'):
-        response = client.post('/api/farm/buy', json={'item_type': 'unlock', 'crop': slug})
+        response = client.post('/api/farm/buy', json=numbered({'item_type': 'unlock', 'crop': slug}))
         assert response.status_code == 400 and response.get_json()['code'] == 'ALREADY_UNLOCKED'
     for slug in ('strawberry', 'watermelon', 'grape', 'mango', 'durian'):
-        response = client.post('/api/farm/buy', json={'item_type': 'unlock', 'crop': slug})
+        response = client.post('/api/farm/buy', json=numbered({'item_type': 'unlock', 'crop': slug}))
         assert response.status_code == 403 and response.get_json()['code'] == 'LEVEL_ONLY_CROP'
     with db.Session() as s:
         row = s.get(db.FarmCropUnlock, ('a', 'soybean'))
@@ -193,9 +200,9 @@ def test_unlock_is_once_and_fruit_never_sold_for_coins(client):
 
 def test_fertilizer_default_bulk_and_updated_me(client):
     fund(amount=100)
-    first = client.post('/api/farm/buy', json={'item_type': 'fertilizer'}).get_json()
+    first = client.post('/api/farm/buy', json=numbered({'item_type': 'fertilizer'})).get_json()
     assert first['cost'] == 20 and first['items']['fertilizer'] == 1
-    again = client.post('/api/farm/buy', json={'item_type': 'fertilizer', 'quantity': 4}).get_json()
+    again = client.post('/api/farm/buy', json=numbered({'item_type': 'fertilizer', 'quantity': 4})).get_json()
     assert again['coins'] == 0 and again['items']['fertilizer'] == 5 and again['cost'] == 80
     assert again['bought'] == {'item_type': 'fertilizer', 'quantity': 4}
     assert len(again['plots']) == 6 and again['warehouse_count'] == 0
@@ -204,19 +211,19 @@ def test_fertilizer_default_bulk_and_updated_me(client):
 @pytest.mark.parametrize('body', [None, [], 'plot', 1, True, {}, {'item_type': []}, {'item_type': 'seed'},
     {'item_type': 'unlock'}, {'item_type': 'unlock', 'crop': []}, {'item_type': 'unlock', 'crop': 'nope'}])
 def test_invalid_buy_objects(client, body):
-    response = client.post('/api/farm/buy', data=json.dumps(body), content_type='application/json')
+    response = client.post('/api/farm/buy', data=json.dumps(numbered(body) if isinstance(body, dict) else body), content_type='application/json')
     assert response.status_code == 400 and response.get_json()['code'] == 'BAD_ITEM'
 
 
 @pytest.mark.parametrize('quantity', [0, -1, True, 1.5, '2', None, [], {}, 10**100])
 def test_invalid_fertilizer_quantity(client, quantity):
-    response = client.post('/api/farm/buy', json={'item_type': 'fertilizer', 'quantity': quantity})
+    response = client.post('/api/farm/buy', json=numbered({'item_type': 'fertilizer', 'quantity': quantity}))
     assert response.status_code == 400 and response.get_json()['code'] == 'BAD_ITEM'
 
 
 def test_owner_from_session_not_body(client):
     fund('b', 1000)
-    response = client.post('/api/farm/buy', json={'item_type': 'plot', 'owner': 'b'})
+    response = client.post('/api/farm/buy', json=numbered({'item_type': 'plot', 'owner': 'b'}))
     assert response.status_code == 402
     client.as_user('b')
     assert client.get('/api/farm/me').get_json()['coins'] == 1000
@@ -290,16 +297,16 @@ def test_chicago_business_day_used_consistently(client, farm):
 
 def test_rate_limit_shared_per_user_expires_and_does_not_limit_reads(client, farm):
     for _ in range(20):
-        assert client.post('/api/farm/buy', json={'item_type': 'bad'}).status_code == 400
-    assert client.post('/api/farm/buy', json={'item_type': 'plot'}).status_code == 429
+        assert client.post('/api/farm/buy', json=numbered({'item_type': 'bad'})).status_code == 400
+    assert client.post('/api/farm/buy', json=numbered({'item_type': 'plot'})).status_code == 429
     assert client.get('/api/farm/me').status_code == 200
     client.as_user('b')
-    assert client.post('/api/farm/buy', json={}).status_code == 400
+    assert client.post('/api/farm/buy', json=numbered({})).status_code == 400
     client.as_user('a')
     farm[1]['mono'] += 60
-    assert client.post('/api/farm/buy', json={}).status_code == 400
+    assert client.post('/api/farm/buy', json=numbered({})).status_code == 400
     farm[1]['mono'] += 61
-    client.post('/api/farm/buy', json={})
+    client.post('/api/farm/buy', json=numbered({}))
     assert 'b' not in farm_controller._write_times
 
 
@@ -397,7 +404,7 @@ def test_failure_after_debit_rolls_back_ledger_and_balance(farm, monkeypatch):
 def test_farm_xp_rule_registered_but_pr1_never_awards(client):
     assert xp_db.RULES['farm_daily'] == (5, 1)
     fund(amount=20)
-    client.post('/api/farm/buy', json={'item_type': 'fertilizer'})
+    client.post('/api/farm/buy', json=numbered({'item_type': 'fertilizer'}))
     with xp_db.Session() as s:
         assert s.scalar(select(func.count()).select_from(xp_db.XPEvent)) == 0
 

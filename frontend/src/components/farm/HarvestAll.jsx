@@ -4,42 +4,74 @@ import { errText, useI18n } from '../../i18n'
 import { harvestSummary } from '../../lib/farmHarvest'
 import './FarmPlay.css'
 
-// One tap for every ripe plot, in a bar under the field: it neither pushes the
-// field down nor covers a plot. The answer replaces a toast here: what came in,
-// what stayed and why.
-export default function HarvestAll({ count, busy, result, free, onHarvest, onSell }) {
+// One tap for the whole field, in a bar under it: it neither pushes the field
+// down nor covers a plot. The answer replaces a toast here. `label` is null when
+// there is no button to show; `note` is the id of the text that says why it is disabled.
+function BatchBar({ name, label, disabled = false, note, busy, result, lines, full, onRun, onSell }) {
   const { t } = useI18n()
   const button = useRef(null), status = useRef(null), pressed = useRef(false)
-  // The button goes inert during the request and may be gone after it.
+  // The button goes inert during the request and may be gone, or stay inert, after it.
   useEffect(() => {
     if (busy || !pressed.current) return
     pressed.current = false
-    if (document.activeElement === document.body || !document.activeElement) (button.current || status.current)?.focus({ preventScroll: true })
-  }, [busy, count, result])
+    const active = document.activeElement
+    if (active && active !== document.body && !active.disabled) return
+    const target = button.current && !button.current.disabled ? button.current : status.current
+    target?.focus({ preventScroll: true })
+  }, [busy, label, disabled, result])
 
   // On a short screen the bar can end below the fold.
   useLayoutEffect(() => { if (result) status.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' }) }, [result])
 
+  return <div className="farm-harvest-all">
+    {label && <button type="button" ref={button} className="farm-sell-all" {...{ [`data-${name}`]: '' }} disabled={busy || disabled} aria-describedby={note} onClick={() => { pressed.current = true; onRun() }}>
+      <Hand size={20} aria-hidden="true" />{label}
+    </button>}
+    <div className={lines.length || full ? 'farm-harvest-all-result' : undefined}>
+      <div role="status" aria-live="polite" ref={status} tabIndex={-1}>{lines.map(line => <p key={line}>{line}</p>)}</div>
+      {full && <button type="button" disabled={busy} onClick={onSell}>{t('farm.menu.goSell')}</button>}
+    </div>
+  </div>
+}
+
+const cropList = (crops, t) => crops.map(({ crop, n }) => t('farm.harvestAll.item', { n, crop: t(`farm.crop.${crop}`) })).join(t('farm.fx.listJoin'))
+const xpNote = (result, t) => result.farm_xp_awarded ? ` · ${t('farm.xp', { n: result.xp_delta })}` : ''
+
+// Every ripe plot of your own: what came in, what stayed and why.
+export default function HarvestAll({ count, busy, result, free, onHarvest, onSell }) {
+  const { t } = useI18n()
   const reason = (code, space) => code === 'WAREHOUSE_FULL' && space > 0 ? t('farm.harvestAll.noRoom', { n: space }) : t(`errors.${code}`)
   const lines = []
   let full = false
   if (result?.ok) {
     const { plots, crops, skipped } = harvestSummary(result)
-    lines.push(t('farm.harvestAll.done', { count: plots, crops: crops.map(({ crop, n }) => t('farm.harvestAll.item', { n, crop: t(`farm.crop.${crop}`) })).join(t('farm.fx.listJoin')) })
-      + (result.farm_xp_awarded ? ` · ${t('farm.xp', { n: result.xp_delta })}` : ''))
+    lines.push(t('farm.harvestAll.done', { count: plots, crops: cropList(crops, t) }) + xpNote(result, t))
     for (const { code, count: left } of skipped) lines.push(t('farm.harvestAll.skipped', { count: left, reason: reason(code, free) }))
     full = skipped.some(row => row.code === 'WAREHOUSE_FULL')
   } else if (result) {
     full = result.code === 'WAREHOUSE_FULL'
     lines.push(full ? reason(result.code, result.params?.space) : errText(result, t))
   }
-  return <div className="farm-harvest-all">
-    {count > 0 && <button type="button" ref={button} className="farm-sell-all" data-harvest-all disabled={busy} onClick={() => { pressed.current = true; onHarvest() }}>
-      <Hand size={20} aria-hidden="true" />{t('farm.harvestAll.button', { n: count })}
-    </button>}
-    <div className={lines.length ? 'farm-harvest-all-result' : undefined}>
-      <div role="status" aria-live="polite" ref={status} tabIndex={-1}>{lines.map(line => <p key={line}>{line}</p>)}</div>
-      {full && <button type="button" disabled={busy} onClick={onSell}>{t('farm.menu.goSell')}</button>}
-    </div>
-  </div>
+  return <BatchBar name="harvest-all" label={count > 0 ? t('farm.harvestAll.button', { n: count }) : null} busy={busy} result={result} lines={lines} full={full} onRun={onHarvest} onSell={onSell} />
+}
+
+// Why nothing can be taken from a friend's farm now; null when something can.
+export const stealBlock = (thief, ready) => ready ? null : thief.steals_today >= thief.steal_cap ? 'DAILY_LIMIT' : thief.warehouse_count >= thief.warehouse_cap ? 'WAREHOUSE_FULL' : 'NOTHING_TO_STEAL'
+
+// Everything that can be taken from a friend's farm. The button always stays; the
+// line under the farm's name (`note`) says why it cannot be used. A refusal is only reported when it is about
+// the thief (day's limit, full warehouse): the rest was never on offer.
+const LIMITS = ['DAILY_LIMIT', 'WAREHOUSE_FULL']
+export function StealAll({ ready, cap, block, note, busy, result, onSteal, onSell }) {
+  const { t } = useI18n()
+  const lines = []
+  let stopped = result?.code
+  if (result?.ok) {
+    const { crops, skipped } = harvestSummary({ harvested: result.stolen, skipped: result.skipped })
+    lines.push(t('farm.stealAll.done', { n: result.gained, crops: cropList(crops, t) }) + xpNote(result, t))
+    stopped = skipped.find(row => LIMITS.includes(row.code))?.code
+    if (stopped) lines.push(t(`errors.${stopped}`, { cap }))
+  } else if (result) lines.push(errText(result, t))
+  return <BatchBar name="steal-all" label={t('farm.stealAll.button')} disabled={!ready} note={note} busy={busy} result={result} lines={lines}
+    full={(stopped || block) === 'WAREHOUSE_FULL'} onRun={onSteal} onSell={onSell} />
 }

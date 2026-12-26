@@ -76,9 +76,9 @@ test('no bar on Home or outside the groups', () => {
 })
 
 test('pages the viewer may not open are dropped, by the sidebar gate', () => {
-  // Pet and Farm: horizon only
+  // Pet: horizon only
   assert.equal(dockFor('/tarot', user('horizon')).items.length, 5)
-  assert.deepEqual(paths(dockFor('/tarot', user('admin'))), ['/tarot', '/bazi', '/mbti'])
+  assert.deepEqual(paths(dockFor('/tarot', user('admin'))), ['/tarot', '/bazi', '/mbti', '/farm'])
   // billSplit: vip and above
   assert.deepEqual(paths(dockFor('/hormemo', user('user'))), ['/hormemo', '/travel'])
   assert.equal(dockFor('/hormemo', user('user')).activeIndex, 0)
@@ -103,8 +103,16 @@ test('Online Gomoku is open to every signed-in role, and to no guest', () => {
   assert.equal(dockFor('/fun/gomoku-online', null), null)
 })
 
+test('Farm is open to every signed-in role, and to no guest', () => {
+  const item = section('fun').items.find(i => i.to === '/farm')
+  for (const role of ['horizon', 'admin', 'svip', 'vip', 'user']) assert.ok(navAllowed(item, user(role)), role)
+  assert.deepEqual(paths(dockFor('/farm', user('user'))), ['/tarot', '/bazi', '/mbti', '/farm'])
+  assert.equal(navAllowed(item, null), false)
+})
+
 test('a page the viewer may not open gets no bar at all', () => {
-  assert.equal(dockFor('/farm', user('user')), null)
+  assert.equal(dockFor('/pet', user('user')), null)
+  assert.equal(dockFor('/farm', null), null)
   assert.equal(dockFor('/friends', null), null)
 })
 

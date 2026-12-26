@@ -1,8 +1,8 @@
 {
-  "version": "1.0.94",
-  "display": "1.0.94",
-  "git_sha": "144b806",
-  "released_at": "2026-12-25T20:33:50Z",
-  "summary_zh": "旅行页新增「公开攻略」：可以把自己的行程发布成攻略，大家不用登录就能按国家和城市找来看；登录后可以整个复制、并进自己的行程，或只复制某一天、某一条。费用和成员不会显示。",
-  "summary_en": "Travel has a new Public guides tab. Publish a trip as a guide that anyone can find by country and city and read without signing in; members can copy all of it, merge it into a trip, or take a single day or stop. Expenses and members are never shown."
+  "version": "1.0.95",
+  "display": "1.0.95",
+  "git_sha": "ff220e8",
+  "released_at": "2026-12-26T00:19:52Z",
+  "summary_zh": "农场对所有登录用户开放；买东西不会重复扣金币，菜成熟了不再发提醒；好友农场可以「一键偷菜」；首页「今日摊位」不再显示已删除或已售的商品；邀请码可以延长有效期（仅 Horizon 可用）。",
+  "summary_en": "The farm is open to every signed-in member; a purchase is never charged twice, and ripe-crop reminders are gone; friends' farms have one \"Steal all\" button; today's shelf no longer shows deleted or sold items; invite codes can be extended (Horizon only)."
 }
