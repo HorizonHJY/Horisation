@@ -8,7 +8,7 @@ import { useI18n } from '../i18n'
 import { isImeEnter } from '../lib/enterSubmit'
 import {
   MAX_NAME, MAX_PLAYERS, STORAGE_KEY, addPlayer, blindSeats, goTo, newGame, nextHand, parseStored,
-  prevHand, rebuy, rematch, removePlayer, results, setBlinds, setBuyIn, setFinal, setStack, startGame,
+  prevHand, borrow, borrowed, removeLoan, rematch, removePlayer, results, setBlinds, setBuyIn, setFinal, setStack, startGame,
   toggleOut,
 } from '../lib/poker'
 import './Poker.css'
@@ -39,7 +39,7 @@ function ChipInput({ value, onChange, id, label, className = '', placeholder }) 
       onFocus={e => e.target.select()}
       onChange={e => onChange(e.target.value
         .replace(/[\uFF10-\uFF19]/g, d => String(d.charCodeAt(0) - 0xFF10))   // full-width digits from a CJK keyboard
-        .replace(/[.\u3002].*$/, '')                                          // whole chips: drop a pasted fraction
+        .replace(/[.\u3002\uFF0E].*$/, '')                                          // whole chips: drop a pasted fraction
         .replace(/[^0-9]/g, ''))}
     />
   )
@@ -50,6 +50,7 @@ export default function Poker() {
   const [game, setGame] = useState(load)
   const [name, setName] = useState('')
   const [confirm, setConfirm] = useState(null)   // 'rematch' | 'reset'
+  const [loan, setLoan] = useState(null)         // { id, amount } while a loan is being entered
   const [toast, showToast] = useToast(2600)
 
   useEffect(() => {
@@ -80,6 +81,12 @@ export default function Poker() {
   const roleOf = (id) => {
     if (!seats) return []
     return ['button', 'sb', 'bb'].filter(k => seats[k] === id)
+  }
+  const lend = () => {
+    if (!loan) return
+    if (!Number(loan.amount)) { showToast(t('games.poker.loanZero'), 'warning'); return }
+    setGame(g => borrow(g, loan.id, loan.amount))
+    setLoan(null)
   }
   const nameOf = (id) => game.players.find(p => p.id === id)?.name ?? ''
 
@@ -218,34 +225,77 @@ export default function Poker() {
               <span className="pk-card__count">{t('games.poker.totalBuyIn', { n: chips(res.totalBuyIn) })}</span>
             </h2>
             <ul className="pk-rows">
-              {game.players.map(p => (
-                <li className={`pk-row pk-row--play${p.out ? ' is-out' : ''}`} key={p.id}>
-                  <span className="pk-row__name">
-                    {p.name}
-                    {roleOf(p.id).map(k => <span className={`pk-tag pk-tag--${k}`} key={k}>{t(`games.poker.tag.${k}`)}</span>)}
-                    {p.out && <span className="pk-tag pk-tag--out">{t('games.poker.tag.out')}</span>}
-                  </span>
-                  <ChipInput
-                    value={p.buyIn} label={t('games.poker.buyInOf', { name: p.name })}
-                    onChange={v => setGame(g => setBuyIn(g, p.id, v))}
-                  />
-                  <div className="pk-row__actions">
-                    <button type="button" className="btn btn-sm btn-outline-primary"
-                            aria-label={t('games.poker.rebuyOf', { name: p.name, n: chips(game.stack) })}
-                            onClick={() => setGame(g => rebuy(g, p.id))}>
-                      {t('games.poker.rebuy', { n: chips(game.stack) })}
-                    </button>
-                    <button type="button" className="btn btn-sm btn-outline-secondary"
-                            aria-label={t(p.out ? 'games.poker.sitInOf' : 'games.poker.sitOutOf', { name: p.name })}
-                            onClick={() => setGame(g => toggleOut(g, p.id))}>
-                      {t(p.out ? 'games.poker.sitIn' : 'games.poker.sitOut')}
-                    </button>
-                  </div>
-                </li>
-              ))}
+              {game.players.map(p => {
+                const lent = borrowed(game, p.id)
+                return (
+                  <li className={`pk-row pk-row--play${p.out ? ' is-out' : ''}`} key={p.id}>
+                    <span className="pk-row__name">
+                      {p.name}
+                      {roleOf(p.id).map(k => <span className={`pk-tag pk-tag--${k}`} key={k}>{t(`games.poker.tag.${k}`)}</span>)}
+                      {p.out && <span className="pk-tag pk-tag--out">{t('games.poker.tag.out')}</span>}
+                      <span className="pk-row__sub">
+                        {lent > 0
+                          ? t('games.poker.startPlusLoans', { start: chips(p.buyIn), loans: chips(lent) })
+                          : t('games.poker.startOnly', { n: chips(p.buyIn) })}
+                      </span>
+                    </span>
+                    <span className="pk-total" aria-label={t('games.poker.totalInOf', { name: p.name, n: chips(p.buyIn + lent) })}>
+                      {chips(p.buyIn + lent)}
+                    </span>
+                    <div className="pk-row__actions">
+                      <button type="button" className="btn btn-sm btn-outline-primary"
+                              aria-label={t('games.poker.borrowOf', { name: p.name })} aria-expanded={loan?.id === p.id}
+                              onClick={() => setLoan(loan?.id === p.id ? null : { id: p.id, amount: String(game.stack) })}>
+                        {t('games.poker.borrow')}
+                      </button>
+                      <button type="button" className="btn btn-sm btn-outline-secondary"
+                              aria-label={t(p.out ? 'games.poker.sitInOf' : 'games.poker.sitOutOf', { name: p.name })}
+                              onClick={() => setGame(g => toggleOut(g, p.id))}>
+                        {t(p.out ? 'games.poker.sitIn' : 'games.poker.sitOut')}
+                      </button>
+                    </div>
+                    {loan?.id === p.id && (
+                      <div className="pk-borrow">
+                        <ChipInput
+                          value={loan.amount} label={t('games.poker.loanAmountOf', { name: p.name })}
+                          onChange={v => setLoan({ id: p.id, amount: v })}
+                        />
+                        <button type="button" className="btn btn-primary" onClick={lend}>{t('games.poker.loanConfirm')}</button>
+                        <button type="button" className="btn btn-outline-secondary" onClick={() => setLoan(null)}>{t('common.cancel')}</button>
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
             {addRow}
             <p className="pk-hint">{t('games.poker.sitOutHint')}</p>
+          </section>
+
+          <section className="pk-card" aria-labelledby="pk-h-loans">
+            <h2 className="pk-card__title" id="pk-h-loans">
+              {t('games.poker.loansTitle')}
+              <span className="pk-card__count">{t('games.poker.loansTotal', { n: chips(res.totalLoans) })}</span>
+            </h2>
+            {game.loans.length === 0
+              ? <p className="pk-empty">{t('games.poker.noLoans')}</p>
+              : (
+                <ol className="pk-loans">
+                  {game.loans.map(l => (
+                    <li key={l.id}>
+                      <span className="pk-loans__hand">{t('games.poker.handNo', { n: l.hand })}</span>
+                      <span className="pk-loans__name">{nameOf(l.player)}</span>
+                      <strong>{chips(l.amount)}</strong>
+                      <button type="button" className="pk-icon-btn"
+                              aria-label={t('games.poker.removeLoanOf', { name: nameOf(l.player), n: chips(l.amount) })}
+                              onClick={() => setGame(g => removeLoan(g, l.id))}>
+                        <X size={16} strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            <p className="pk-hint">{t('games.poker.loansHint')}</p>
           </section>
 
           <div className="pk-foot">
@@ -263,12 +313,17 @@ export default function Poker() {
             <p className="pk-hint pk-hint--top">{t('games.poker.countHint')}</p>
             <ul className="pk-rows">
               {game.players.map(p => {
-                const net = p.final === null ? null : p.final - p.buyIn
+                const lent = borrowed(game, p.id)
+                const net = p.final === null ? null : p.final - p.buyIn - lent
                 return (
                   <li className="pk-row pk-row--settle" key={p.id}>
                     <span className="pk-row__name">
                       {p.name}
-                      <span className="pk-row__sub">{t('games.poker.boughtIn', { n: chips(p.buyIn) })}</span>
+                      <span className="pk-row__sub">
+                        {lent > 0
+                          ? t('games.poker.startWithLoans', { n: chips(p.buyIn + lent), loans: chips(lent) })
+                          : t('games.poker.startOnly', { n: chips(p.buyIn) })}
+                      </span>
                     </span>
                     <ChipInput
                       value={p.final} placeholder={t('games.poker.finalPlaceholder')}
@@ -300,7 +355,10 @@ export default function Poker() {
               <ol className="pk-rank">
                 {res.ranked.map(r => (
                   <li key={r.id}>
-                    <span className="pk-rank__name">{r.name}</span>
+                    <span className="pk-rank__name">
+                      {r.name}
+                      <span className="pk-row__sub">{t('games.poker.netHow', { final: chips(r.final), start: chips(r.buyIn) })}</span>
+                    </span>
                     <span className={`pk-net${r.net > 0 ? ' is-up' : r.net < 0 ? ' is-down' : ''}`}>{signed(r.net)}</span>
                   </li>
                 ))}

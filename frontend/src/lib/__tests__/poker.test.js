@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { settleBalances } from '../settle.js'
 import {
-  MAX_PLAYERS, addPlayer, blindSeats, newGame, nextHand, parseStored, prevHand, rebuy, rematch,
+  MAX_PLAYERS, addPlayer, blindSeats, newGame, nextHand, parseStored, prevHand, borrow, borrowed, removeLoan, totalIn, rematch,
   removePlayer, results, setBlinds, setBuyIn, setFinal, setStack, startGame, toChips, toggleOut,
 } from '../poker.js'
 
@@ -66,15 +66,27 @@ test('the starting stack: followed before the first hand unless set by hand, nev
   g = setStack({ ...g, phase: 'setup' }, 2000)
   assert.deepEqual(g.players.map(p => p.buyIn), [5000, 500])
   assert.equal(g.stack, 2000)
-  assert.equal(rebuy(g, id(g, 'Amy')).players[0].buyIn, 7000)
+  assert.equal(totalIn(borrow(g, id(g, 'Amy'), g.stack), id(g, 'Amy')), 7000)
 })
 
-test('a rebuy adds one starting stack and seats the player again', () => {
-  let g = startGame(table('Amy', 'Bo', 'Cy'))
+test('a loan from the bank is recorded line by line and kept apart from the starting chips', () => {
+  let g = nextHand(startGame(table('Amy', 'Bo', 'Cy')))
   g = toggleOut(g, id(g, 'Bo'))
-  g = rebuy(g, id(g, 'Bo'))
-  assert.equal(g.players[1].buyIn, 2000)
-  assert.equal(g.players[1].out, false)
+  g = borrow(g, id(g, 'Bo'), 1000)
+  g = borrow(nextHand(g), id(g, 'Bo'), '500')
+  assert.deepEqual(g.loans, [
+    { id: 1, player: id(g, 'Bo'), amount: 1000, hand: 2 },
+    { id: 2, player: id(g, 'Bo'), amount: 500, hand: 3 },
+  ])
+  assert.equal(g.players[1].buyIn, 1000, 'the starting chips themselves do not move')
+  assert.equal(borrowed(g, id(g, 'Bo')), 1500)
+  assert.equal(totalIn(g, id(g, 'Bo')), 2500)
+  assert.equal(g.players[1].out, false, 'borrowing seats the player again')
+  assert.equal(borrow(g, id(g, 'Bo'), 0), g, 'a loan of nothing is not recorded')
+  assert.equal(borrow(g, 999, 100), g)
+  g = removeLoan(g, 1)
+  assert.equal(totalIn(g, id(g, 'Bo')), 1500)
+  assert.equal(borrow(g, id(g, 'Amy'), 200).loans.at(-1).id, 3)
 })
 
 test('blinds: three or more players, the two seats after the button', () => {
@@ -149,13 +161,14 @@ test('blind sizes are whole chips', () => {
 
 test('results: nets, totals and who gives whom, in chips', () => {
   let g = startGame(table('Amy', 'Bo', 'Cy', 'Di'))
-  g = rebuy(g, id(g, 'Di'))                      // Di is in for 2000
+  g = borrow(g, id(g, 'Di'), 1000)               // Di: 1000 to start, 1000 borrowed
   assert.equal(results(g).complete, false)
   assert.deepEqual(results(g).transfers, [])
   g = count(g, { Amy: 2600, Bo: 1400, Cy: 0, Di: 1000 })
   const r = results(g)
   assert.equal(r.complete, true)
   assert.equal(r.totalBuyIn, 5000)
+  assert.deepEqual(r.rows.find(x => x.name === 'Di'), { id: id(g, 'Di'), name: 'Di', start: 1000, loans: 1000, buyIn: 2000, final: 1000, net: -1000 })
   assert.equal(r.totalFinal, 5000)
   assert.equal(r.diff, 0)
   assert.deepEqual(r.ranked.map(x => [x.name, x.net]), [['Amy', 1600], ['Bo', 400], ['Cy', -1000], ['Di', -1000]])
@@ -181,7 +194,8 @@ test('results: a miscount is reported, not hidden', () => {
 
 test('rematch keeps the people and clears the night', () => {
   let g = count(nextHand(startGame(table('Amy', 'Bo'))), { Amy: 2000, Bo: 0 })
-  g = rematch(rebuy(g, id(g, 'Bo')))
+  g = rematch(borrow(g, id(g, 'Bo'), 1000))
+  assert.deepEqual(g.loans, [])
   assert.equal(g.phase, 'setup')
   assert.equal(g.hand, 0)
   assert.deepEqual(g.players.map(p => [p.name, p.buyIn, p.final]), [['Amy', 1000, null], ['Bo', 1000, null]])
@@ -189,7 +203,7 @@ test('rematch keeps the people and clears the night', () => {
 })
 
 test('a stored game survives a reload; anything unreadable starts fresh', () => {
-  const g = count(nextHand(startGame(table('Amy', 'Bo', 'Cy'))), { Amy: 1200 })
+  const g = borrow(count(nextHand(startGame(table('Amy', 'Bo', 'Cy'))), { Amy: 1200 }), 2, 750)
   assert.deepEqual(parseStored(JSON.stringify(g)), g)
   assert.deepEqual(parseStored('not json'), newGame())
   assert.deepEqual(parseStored(JSON.stringify({ v: 2, players: [] })), newGame())

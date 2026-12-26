@@ -16,7 +16,7 @@ export const MAX_NAME = 12
 export const MAX_CHIPS = 99_999_999
 
 export function newGame() {
-  return { v: 1, phase: 'setup', stack: 1000, sb: 5, bb: 10, players: [], hand: 0, button: null, seats: null, history: [], nextId: 1 }
+  return { v: 1, phase: 'setup', stack: 1000, sb: 5, bb: 10, players: [], hand: 0, button: null, seats: null, history: [], loans: [], nextId: 1 }
 }
 
 /** What a chip field holds: a whole number from 0 up, whatever was typed. */
@@ -33,7 +33,7 @@ const patchPlayer = (game, id, patch) => ({
 
 /** The starting stack. Before the first hand, a player whose chips were not
  *  set by hand follows it. Once a hand has been played the buy-ins are chips
- *  already bought: the new stack only sizes later rebuys and new players. */
+ *  already bought: the new stack is only the default for later loans and new players. */
 export function setStack(game, value) {
   const stack = toChips(value)
   if (game.hand > 0) return { ...game, stack }
@@ -55,13 +55,32 @@ export function addPlayer(game, rawName) {
 }
 
 export function removePlayer(game, id) {
-  return { ...game, players: game.players.filter(p => p.id !== id), button: game.button === id ? null : game.button, seats: null }
+  return { ...game, players: game.players.filter(p => p.id !== id), button: game.button === id ? null : game.button, seats: null,
+    loans: (game.loans || []).filter(l => l.player !== id) }
 }
 
 export const setBuyIn = (game, id, value) => patchPlayer(game, id, () => ({ buyIn: toChips(value), custom: true }))
 
-/** One more starting stack for a player who bought back in. */
-export const rebuy = (game, id) => patchPlayer(game, id, p => ({ buyIn: Math.min(p.buyIn + game.stack, MAX_CHIPS), out: false }))
+/** A player out of chips borrows from the bank. Every loan is kept as its own
+ *  line (who, how many, in which hand) and counts toward that player's
+ *  starting chips; the chips actually in front of them are counted apart, at
+ *  the end. Borrowing seats the player again. A loan of 0 is not a loan. */
+export function borrow(game, id, value) {
+  const amount = toChips(value)
+  if (!amount || !game.players.some(p => p.id === id)) return game
+  const loans = game.loans || []
+  const loan = { id: loans.reduce((m, l) => Math.max(m, l.id), 0) + 1, player: id, amount, hand: game.hand }
+  return { ...patchPlayer(game, id, () => ({ out: false })), loans: [...loans, loan] }
+}
+
+/** Take back a loan entered by mistake. */
+export const removeLoan = (game, loanId) => ({ ...game, loans: (game.loans || []).filter(l => l.id !== loanId) })
+
+/** What a player has borrowed so far. */
+export const borrowed = (game, id) => (game.loans || []).reduce((sum, l) => sum + (l.player === id ? l.amount : 0), 0)
+
+/** Starting chips including loans: everything the player was handed. */
+export const totalIn = (game, id) => (game.players.find(p => p.id === id)?.buyIn ?? 0) + borrowed(game, id)
 
 /** The chips a player holds at the end; an emptied field is "not counted yet". */
 export const setFinal = (game, id, value) =>
@@ -117,7 +136,9 @@ export function startGame(game) {
 export function nextHand(game) {
   if (game.hand < 1) return game
   const now = blindSeats(game)
-  const button = nextSeated(game, now?.button ?? game.button) ?? game.button
+  // From the stored dealer; a hand that never had two seated has none, and
+  // then from the button's owner, so a fallback shown meanwhile is not counted twice.
+  const button = nextSeated(game, game.seats ? now.button : game.button) ?? game.button
   const history = [...(game.history || []), { button: game.button, seats: game.seats }].slice(-500)
   return { ...game, hand: game.hand + 1, button, seats: seatsFor(game, button), history }
 }
@@ -142,21 +163,22 @@ export function rematch(game) {
     button: null,
     seats: null,
     history: [],
+    loans: [],
     players: game.players.map(p => ({ ...p, buyIn: game.stack, custom: false, final: null, out: false })),
   }
 }
 
-/** The end of the night. `diff` is counted chips minus bought chips: zero
- *  when the table adds up. `transfers` is who gives whom, in chips, and is
- *  only worked out once every player's stack has been counted. */
+/** The end of the night. Per player: `start` (starting chips), `loans`
+ *  (borrowed), `buyIn` (the two together), `final` (chips actually held)
+ *  and `net` = final - buyIn. `diff` is counted chips minus chips handed
+ *  out: zero when the table adds up. `transfers` is who gives whom, in
+ *  chips, and is only worked out once every player's stack has been counted. */
 export function results(game) {
-  const rows = game.players.map(p => ({
-    id: p.id,
-    name: p.name,
-    buyIn: p.buyIn,
-    final: p.final,
-    net: p.final === null ? null : p.final - p.buyIn,
-  }))
+  const rows = game.players.map(p => {
+    const loans = borrowed(game, p.id)
+    const buyIn = p.buyIn + loans
+    return { id: p.id, name: p.name, start: p.buyIn, loans, buyIn, final: p.final, net: p.final === null ? null : p.final - buyIn }
+  })
   const complete = rows.length > 0 && rows.every(r => r.final !== null)
   const totalBuyIn = rows.reduce((sum, r) => sum + r.buyIn, 0)
   const totalFinal = rows.reduce((sum, r) => sum + (r.final ?? 0), 0)
@@ -167,7 +189,8 @@ export function results(game) {
         .map(tx => ({ from: name[tx.from], to: name[tx.to], amount: tx.amount }))
     : []
   const ranked = [...rows].sort((a, b) => (b.net ?? -Infinity) - (a.net ?? -Infinity))
-  return { rows, ranked, complete, totalBuyIn, totalFinal, diff, transfers }
+  const totalLoans = rows.reduce((sum, r) => sum + r.loans, 0)
+  return { rows, ranked, complete, totalBuyIn, totalLoans, totalFinal, diff, transfers }
 }
 
 /** A stored game, or a fresh one when there is none or it cannot be read. */
@@ -187,10 +210,13 @@ export function parseStored(text) {
     const ids = new Set(players.map(p => p.id))
     const okSeats = (x) => (x && ['button', 'sb', 'bb'].every(k => ids.has(x[k])) ? { button: x.button, sb: x.sb, bb: x.bb } : null)
     const history = (Array.isArray(g.history) ? g.history : []).slice(-500).map(h => ({ button: h?.button ?? null, seats: okSeats(h?.seats) }))
+    const loans = (Array.isArray(g.loans) ? g.loans : [])
+      .filter(l => l && ids.has(l.player) && toChips(l.amount) > 0)
+      .map((l, i) => ({ id: i + 1, player: l.player, amount: toChips(l.amount), hand: Math.max(0, Math.floor(Number(l.hand) || 0)) }))
     const nextId = Math.max(Number(g.nextId) || 1, ...players.map(p => p.id + 1))
     return {
       v: 1, phase: g.phase, stack: toChips(g.stack), sb: toChips(g.sb), bb: toChips(g.bb),
-      players, hand: Math.max(0, Math.floor(Number(g.hand) || 0)), button: g.button ?? null, seats: okSeats(g.seats), history, nextId,
+      players, hand: Math.max(0, Math.floor(Number(g.hand) || 0)), button: g.button ?? null, seats: okSeats(g.seats), history, loans, nextId,
     }
   } catch { return newGame() }
 }

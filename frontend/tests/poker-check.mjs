@@ -1,5 +1,5 @@
 // Poker chip scorer in the browser: a whole night at /fun/poker. Setup, the
-// blinds moving hand by hand, a rebuy, a player leaving the table, the count,
+// blinds moving hand by hand, loans from the bank, a player leaving the table, the count,
 // who gives whom, a miscount, a reload and both resets. No backend is used
 // by the page; the mocked API only signs the visitor in. 390 and 1440, zh
 // and en, light and dark. Also checks that no money wording is on the page.
@@ -105,10 +105,31 @@ async function run(browser, base, { width, height, lang, theme }) {
   check(`${tag} previous undoes it`, (await text('.pk-hand__no'))[0] === tr('handNo', { n: 1 }) && (await seats())[0] === NAMES[0])
   await page.locator('.pk-hand__actions .pk-main').click()
 
-  // Seat 4 buys back in; seat 3 leaves the table and is skipped.
+  // Seat 4 borrows from the bank twice (one default stack, then 500 typed in,
+  // 1,500 by mistake and taken back); seat 3 leaves the table.
   const row = (i) => page.locator('.pk-row--play').nth(i)
+  const borrowN = async (i, amount) => {
+    await row(i).locator('.pk-row__actions .btn').first().click()
+    if (amount !== undefined) await fill(row(i).locator('.pk-borrow .pk-num'), amount)
+    await row(i).locator('.pk-borrow .btn').first().click()
+  }
+  check(`${tag} no loans yet`, (await text('.pk-empty')).includes(tr('noLoans')))
+  await borrowN(3)
+  await borrowN(3, 1500)
+  await borrowN(3, 500)
+  check(`${tag} each loan is a line: who and how many`,
+    JSON.stringify(await page.$$eval('.pk-loans li', els => els.map(li => `${li.querySelector('.pk-loans__name').textContent}:${li.querySelector('strong').textContent}`)))
+      === JSON.stringify([`${NAMES[3]}:2,000`, `${NAMES[3]}:1,500`, `${NAMES[3]}:500`]))
+  await page.locator('.pk-loans li').nth(1).locator('.pk-icon-btn').click()
+  check(`${tag} a loan entered by mistake can be taken back`, (await page.locator('.pk-loans li').count()) === 2)
+  check(`${tag} starting chips and loans are shown apart, with the total`,
+    (await row(3).locator('.pk-row__sub').textContent()).trim() === tr('startPlusLoans', { start: '2,000', loans: '2,500' })
+    && (await row(3).locator('.pk-total').textContent()).trim() === '4,500')
   await row(3).locator('.pk-row__actions .btn').first().click()
-  check(`${tag} a rebuy adds one stack`, (await row(3).locator('.pk-num').inputValue()) === '4000')
+  await fill(row(3).locator('.pk-borrow .pk-num'), 0)
+  await row(3).locator('.pk-borrow .btn').first().click()
+  check(`${tag} a loan of 0 is refused`, (await page.locator('.pk-loans li').count()) === 2)
+  await row(3).locator('.pk-borrow .btn').nth(1).click()
   await row(2).locator('.pk-row__actions .btn').nth(1).click()
   check(`${tag} leaving the table does not change this hand`, JSON.stringify(await seats()) === JSON.stringify([NAMES[1], NAMES[2], NAMES[3]]), (await seats()).join(','))
   await page.locator('.pk-hand__actions .pk-main').click()
@@ -126,19 +147,21 @@ async function run(browser, base, { width, height, lang, theme }) {
   await page.reload()
   await page.waitForSelector('.pk-hand')
   check(`${tag} a reload keeps the hand and the buy-ins`,
-    (await text('.pk-hand__no'))[0] === tr('handNo', { n: 3 }) && (await seats())[0] === NAMES[3] && (await row(3).locator('.pk-num').inputValue()) === '4000')
+    (await text('.pk-hand__no'))[0] === tr('handNo', { n: 3 }) && (await seats())[0] === NAMES[3] && (await row(3).locator('.pk-total').textContent()).trim() === '4,500' && (await page.locator('.pk-loans li').count()) === 2)
 
-  // Settle: 10,000 chips bought. Count them.
+  // Settle: 8,000 to start and 2,500 borrowed. Count them.
   await page.locator('.pk-foot .pk-main').click()
   await page.waitForSelector('.pk-row--settle')
   check(`${tag} nothing is worked out before the count`, !(await page.$('.pk-transfers')) && (await text('.pk-check strong'))[0] === tr('check.pending'))
   const finals = page.locator('.pk-row--settle .pk-num')
-  const FINALS = [5200, 2800, 0, 1900]
+  const FINALS = [5200, 2800, 0, 2400]
   for (let i = 0; i < 4; i++) await fill(finals.nth(i), FINALS[i])
   check(`${tag} a miscount is named`, (await text('.pk-check strong'))[0] === tr('check.short', { n: '100' }), (await text('.pk-check strong'))[0])
   check(`${tag} a miscount carries a warning over the result`, (await text('.pk-warn')).length === 1)
   await shot('05-miscount')
-  await fill(finals.nth(3), 2000)
+  await fill(finals.nth(3), 2500)
+  check(`${tag} settle shows starting chips with loans apart from chips held`,
+    (await page.locator('.pk-row--settle').nth(3).locator('.pk-row__sub').textContent()).trim() === tr('startWithLoans', { n: '4,500', loans: '2,500' }))
   check(`${tag} the count adds up`, (await text('.pk-check strong'))[0] === tr('check.ok'))
   check(`${tag} no warning when it adds up`, (await text('.pk-warn')).length === 0)
   const nets = await text('.pk-rank .pk-net')
@@ -165,7 +188,7 @@ async function run(browser, base, { width, height, lang, theme }) {
   check(`${tag} no money wording on any tab`, !hit, hit ? hit[0] : '')
   await fill(page.locator('.pk-fields .pk-num').nth(0), 3000)
   check(`${tag} a new stack mid-game leaves chips already bought`,
-    JSON.stringify(await page.$$eval('.pk-row .pk-num', els => els.map(e => e.value))) === JSON.stringify(['2000', '2000', '2000', '4000']))
+    JSON.stringify(await page.$$eval('.pk-row .pk-num', els => els.map(e => e.value))) === JSON.stringify(['2000', '2000', '2000', '2000']))
   await fill(page.locator('.pk-fields .pk-num').nth(0), 2000)
   check(`${tag} a started game cannot drop a player from setup`, (await page.locator('.pk-icon-btn').count()) === 0)
 
