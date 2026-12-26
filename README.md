@@ -25,7 +25,7 @@ A private web platform for close friends — tools, community, and games in one 
 | **[MBTI](Doc/mbti.md)** | 25 or 60 statements on a five-point scale, scored to four letters plus A / T; earlier results stay in a list |
 | **[Cheese Thief](Doc/cheese-thief.md)** | Party game for 4–8 people at one table, one phone each: secret roles and dice, a night of six hours led by the host phone's voice (eyes open only in your hour), host-adjustable pace, the thief's accomplices, a simultaneous vote and a card flip |
 | **[Online Gomoku](Doc/gomoku.md)** | Five in a Row with a friend on a bamboo board: both get ready, pick then confirm, thinking clocks, one undo by agreement, resign, two minutes to come back after a drop, results and a rematch with colours swapped; others can watch |
-| **[Travel Planner](Doc/travel.md)** | Multi-day itineraries with a shareable plan id; public guides that anyone can browse by country and city and members can copy from |
+| **[Travel Planner](Doc/travel.md)** | Multi-day itineraries with a shareable plan id; public guides that anyone can browse by country and city and members can copy from; each guide's text is in the page source, with a sitemap, for search engines and AI assistants |
 | **Memo** | Personal memo & task tracker: tasks, birthdays, a shopping list and projects in titled sections; High / Low priority memos sit in tinted boxes |
 | **[Bill Split](Doc/bill.md)** | Split a bill, shareable by id; expenses fold by month with a time filter, balances always count everything; members (accounts and guests) in one table, with rename and access control |
 | **CSV Workspace** | Upload, preview, and summarise CSV / Excel files |

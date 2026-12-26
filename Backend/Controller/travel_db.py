@@ -57,6 +57,9 @@ class TravelPlan(Base):
     # Where the trip goes, checked by travel_guide_db.check_place. Optional.
     country    = Column(String(2))
     city       = Column(String(60))
+    # A few words about the trip, for the people on it. Optional. A public guide
+    # has its own and never reads this one.
+    intro      = Column(String(200))
 
 
 class TravelPlanMember(Base):
@@ -130,6 +133,8 @@ def _migrate_columns():
             conn.execute(_text(
                 'UPDATE travel_plans SET (country, city) = (SELECT country, city FROM travel_guides g '
                 'WHERE g.plan_id = travel_plans.id) WHERE id IN (SELECT plan_id FROM travel_guides)'))
+        if 'intro' not in cols:
+            conn.execute(_text('ALTER TABLE travel_plans ADD COLUMN intro VARCHAR(200)'))
 
 
 # ── Serialisers ───────────────────────────────────────────────────────────────
@@ -158,6 +163,7 @@ def _plan_dict(p, entries=None, bill_id=None):
         'num_days':   p.num_days,
         'country':    p.country or '',
         'city':       p.city or '',
+        'intro':      p.intro or '',
         'created_at': p.created_at.isoformat() if p.created_at else None,
         'bill_id':    bill_id if bill_id is not None else getattr(p, 'bill_id', None),
         'entries':    [_entry_dict(e) for e in (entries or [])],
@@ -166,7 +172,7 @@ def _plan_dict(p, entries=None, bill_id=None):
 
 # ── Plan helpers ──────────────────────────────────────────────────────────────
 
-def create_plan(name, username, country='', city=''):
+def create_plan(name, username, country='', city='', intro=''):
     """Create a plan and the bill that will hold its shared expenses.
 
     Every plan gets a bill up front (id equal to the plan id). Giving them the
@@ -177,7 +183,7 @@ def create_plan(name, username, country='', city=''):
     with Session() as s:
         pid = new_plan_id(s)
         plan = TravelPlan(id=pid, name=name, created_by=username, num_days=1, bill_id=pid,
-                          country=country or None, city=city or None)
+                          country=country or None, city=city or None, intro=intro or None)
         s.add(plan)
         s.commit()
         s.refresh(plan)
@@ -291,8 +297,9 @@ def is_member(plan_id, username):
             plan_id=plan.id, username=username).first() is not None
 
 
-def update_plan(plan_id, name=None, num_days=None, place=None):
-    """`place` is (country, city), already checked; ('', '') clears it."""
+def update_plan(plan_id, name=None, num_days=None, place=None, intro=None):
+    """`place` is (country, city) and `intro` a text, already checked; empty
+    clears them, None leaves them alone."""
     with Session() as s:
         plan = s.get(TravelPlan, plan_id.upper())
         if not plan:
@@ -301,6 +308,8 @@ def update_plan(plan_id, name=None, num_days=None, place=None):
             plan.name = name
         if place is not None:
             plan.country, plan.city = (p or None for p in place)
+        if intro is not None:
+            plan.intro = intro or None
         if num_days is not None:
             # A longer trip from before the limit may still shrink day by day.
             plan.num_days = max(1, min(int(num_days), max(MAX_DAYS, plan.num_days)))

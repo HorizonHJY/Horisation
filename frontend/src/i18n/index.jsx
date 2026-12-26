@@ -90,12 +90,15 @@ export { pick, errText }
 /**
  * Set document.title from a dict key.
  * Call at the top of a page component: usePageTitle('nav.market')
+ * `text` wins over the key: the name of the thing the page shows, once loaded.
+ * Leaving the page puts the plain name back, for pages that set no title.
  */
-export function usePageTitle(titleKey) {
+export function usePageTitle(titleKey, text) {
   const { t } = useI18n()
   useEffect(() => {
-    const page = titleKey ? t(titleKey) : null
+    const page = text || (titleKey ? t(titleKey) : null)
     document.title = page ? `${page} — Arch Bay` : 'Arch Bay'
+    return () => { document.title = 'Arch Bay' }
   })
 }
 

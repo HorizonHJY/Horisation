@@ -7047,6 +7047,8 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* Same place on both tabs; the :not()s out-rank the narrow shell's centring. */
 .page-shell--narrow > .tg-tabs.tp-switch:not(.page-head):not(.position-fixed) { margin-inline: 0; }
 .tp-planhead { flex: 1 1 200px; overflow-wrap: anywhere; }
+.tp-planhead__intro { margin: 8px 0 0; max-width: 68ch; line-height: 1.5; }
+.tp-plan__intro { margin-top: 4px; font-size: .88rem; }
 .tg-tabs .tp-switch__btn { min-height: var(--tap-min, 44px); text-decoration: none; }
 .tg-search { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .tg-search .form-select { flex: 1 1 140px; min-width: 0; max-width: 236px; min-height: 44px; font-size: 1rem; }
