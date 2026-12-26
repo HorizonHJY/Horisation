@@ -17,7 +17,7 @@ from flask import Flask
 
 from Backend.Controller import market_db, public_pages, travel_db, travel_guide_db
 from Backend.Service import site_intro
-from Backend.Service.place_names import COUNTRY_NAMES, STATE_NAMES_ZH, place_label
+from Backend.Service.place_names import COUNTRY_NAMES, REGION_NAMES_ZH, STATE_NAMES_ZH, place_label
 from tests.test_travel_guides import (   # noqa: F401  (fixtures)
     add_entry, alice, bob, carol, new_plan, post_guide, publish, r2, root, trip, visitor)
 from tests.test_travel_guides import app as guides_app   # noqa: F401
@@ -64,7 +64,7 @@ def test_the_whole_guide_is_in_the_source(alice, visitor, trip):
     head, body = html.split('</head>')
     assert '<title>Kyoto — Arch Bay</title>' in head
     assert f'<link rel="canonical" href="https://horizonyhj.com/travel/guides/{gid}" />' in head
-    assert 'content="日本 Kyoto · Kyoto, Japan · 2 天 2 days。Two slow days"' in head
+    assert 'content="日本 京都府 · Kyoto, Japan · 2 天 2 days。Two slow days"' in head
     for once in ('<title>', 'name="description"', 'og:title', 'og:description', 'og:type', 'twitter:title',
                  'twitter:description', 'og:image'):
         assert head.count(once) == 1, once
@@ -138,6 +138,19 @@ def test_private_things_never_appear(alice, visitor, trip):
     html = everything(visitor, publish(alice, trip))
     for private in (trip, trip.lower(), 'alice', 'bob', 'SECRET-77', 'EXPENSE-ramen', '4321', 'Left over'):
         assert private not in html, private
+
+
+def test_a_trips_own_introduction_stays_with_the_trip(alice, visitor, trip):
+    def say(text):
+        assert alice.put(f'/api/travel/plans/{trip}', json={'intro': text}).status_code == 200
+    say('TRIP-ONLY before')
+    assert 'TRIP-ONLY' not in everything(visitor)
+    gid = publish(alice, trip, intro='For everyone')
+    say('TRIP-ONLY after')
+    html = everything(visitor, gid)
+    assert 'For everyone' in html and 'TRIP-ONLY' not in html
+    publish(alice, trip)   # the guide's introduction taken out: the trip's does not step in
+    assert 'TRIP-ONLY' not in everything(visitor, gid)
 
 
 def test_notes_only_when_the_owner_shows_them(alice, visitor, trip):
@@ -272,4 +285,8 @@ def test_place_names_cover_what_can_be_published():
     for state in travel_guide_db.US_STATES:
         assert f'"{state}": "{STATE_NAMES_ZH[state]}"' in zh
     assert place_label('US', 'Arkansas') == '美国 阿肯色州 · Arkansas, United States'
+    regions = (FRONTEND / 'src/i18n/regions.js').read_text(encoding='utf-8').split('REGIONS = {')[1].split('\n}')[0]
+    assert regions.count('=') == sum(len(r) for c, r in REGION_NAMES_ZH.items() if c != 'US') > 1000
+    assert place_label('CN', 'Fujian') == '中国 福建省 · Fujian, China'
+    assert place_label('CN', '福建') == '中国 福建 · 福建, China'   # typed, and shown as typed
     assert place_label('XX', 'Oz') == 'XX Oz · Oz, XX' and place_label('JP', '') == '日本 · Japan'

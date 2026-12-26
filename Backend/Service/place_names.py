@@ -1,12 +1,18 @@
 """
 place_names.py
-Country and US state names for pages the server writes itself (public_pages.py).
+Country, US state and region names for pages the server writes itself (public_pages.py).
 
 The app names places in the browser (frontend/src/lib/countries.js, Intl). A page
 read without JavaScript cannot, and the database holds only the ISO code and the
-state's English name. Same names as the browser's; test_public_pages.py checks
-that every listed place is here.
+state's or region's English name. Same names as the browser's; regions are read
+from the browser's own list. test_public_pages.py checks that every listed place
+is here.
 """
+
+import re
+from pathlib import Path
+
+_REGIONS_JS = Path(__file__).resolve().parents[2] / 'frontend/src/i18n/regions.js'
 
 # code: (Chinese, English)
 COUNTRY_NAMES = {
@@ -49,11 +55,25 @@ STATE_NAMES_ZH = {
 }
 
 
+def _regions():
+    """{country: {English: Chinese}} out of the generated regions.js. Without the
+    file a region is only written in English."""
+    try:
+        text = _REGIONS_JS.read_text(encoding='utf-8')
+    except OSError:
+        return {}
+    return {code: dict(r.split('=') for r in rows.split('|'))
+            for code, rows in re.findall(r'^  ([A-Z]{2}): "(.*)",$', text, re.M)}
+
+
+REGION_NAMES_ZH = {'US': STATE_NAMES_ZH, **_regions()}
+
+
 def place_label(country, city):
     """'日本 京都 · 京都, Japan': both languages, because a reader without
     JavaScript cannot switch. An unlisted place is written as it is stored."""
     zh, en = COUNTRY_NAMES.get(country, (country, country))
-    city_zh = STATE_NAMES_ZH.get(city, city) if country == 'US' else city
+    city_zh = REGION_NAMES_ZH.get(country, {}).get(city, city)
     if not city:
         return f'{zh} · {en}'
     return f'{zh} {city_zh} · {city}, {en}'
