@@ -25,6 +25,15 @@ def _parse_spent_at(value):
 
 # ── Plans ─────────────────────────────────────────────────────────────────────
 
+def _place(data, *kept):
+    """(country, city) from a JSON body, or None when it names neither."""
+    if 'country' not in data and 'city' not in data:
+        return None
+    place = tuple(' '.join(str(data.get(k) or '').split()) for k in ('country', 'city'))
+    guides.check_place(*place, *kept)
+    return place
+
+
 @travel_bp.route('/plans', methods=['POST'])
 @login_required
 def create_plan():
@@ -32,7 +41,7 @@ def create_plan():
     name = data.get('name', '').strip()
     if not name:
         return jsonify({'ok': False, 'error': 'Plan name is required.'}), 400
-    plan = travel_db.create_plan(name, request.current_user['username'])
+    plan = travel_db.create_plan(name, request.current_user['username'], *(_place(data) or ()))
     return jsonify({'ok': True, 'plan': plan}), 201
 
 
@@ -100,8 +109,11 @@ def update_plan(plan_id):
     num_days = data.get('num_days')
     if name == '':
         return jsonify({'ok': False, 'error': 'Plan name cannot be empty.'}), 400
-    ok = travel_db.update_plan(plan_id, name=name, num_days=num_days)
-    if not ok:
+    old = travel_db.get_plan(plan_id)
+    if old:
+        place = _place(data, (old['country'], old['city']))
+        travel_db.update_plan(plan_id, name=name, num_days=num_days, place=place)
+    else:
         return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
     plan = travel_db.get_plan(plan_id)
     return jsonify({'ok': True, 'plan': plan})
@@ -124,6 +136,7 @@ _GUIDE_ERRORS = {
     'BAD_DAY':             ('Pick a day that is there.', 400),
     'GUIDE_COUNTRY_REQUIRED': ('Choose the country.', 400),
     'GUIDE_CITY_REQUIRED': ('Enter the destination city.', 400),
+    'GUIDE_STATE_REQUIRED': ('Choose a US state.', 400),
     'GUIDE_TEXT_TOO_LONG': ('The city or the introduction is too long.', 400),
     'GUIDE_EMPTY':         ('Add something to the trip before publishing it.', 400),
     'NOT_PLAN_OWNER':      ('Only the owner can publish a plan.', 403),
@@ -336,6 +349,9 @@ def _plan_bill(plan_id):
     return bill
 
 
+# Who is on the trip is edited through the bill's own member routes
+# (/api/bill/bills/<bill_id>/...), which decide who may rename or remove.
+
 @travel_bp.route('/plans/<plan_id>/bill', methods=['GET'])
 @login_required
 def get_plan_bill(plan_id):
@@ -343,53 +359,6 @@ def get_plan_bill(plan_id):
     if not bill:
         return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
     return jsonify({'ok': True, 'bill': bill})
-
-
-@travel_bp.route('/plans/<plan_id>/bill/participants', methods=['POST'])
-@login_required
-def add_plan_participant(plan_id):
-    from Backend.Controller import bill_db
-    bill = _plan_bill(plan_id)
-    if not bill:
-        return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
-    if bill_db.is_closed(bill['id']):
-        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
-    data = request.get_json() or {}
-    name = (data.get('name') or '').strip()
-    if not name:
-        return jsonify({'ok': False, 'error': 'Name is required.'}), 400
-    from Backend.Controller.market_db import db_get_user, get_friends
-    candidates = {m['username']: m for m in
-                  bill.get('members', []) + travel_db.plan_members(plan_id)}
-    for username in get_friends(request.current_user['username']):
-        if username not in candidates:
-            user = db_get_user(username)
-            if user:
-                candidates[username] = user
-    matches = [u for u in candidates if u.casefold() == name.casefold()]
-    if not matches:
-        matches = [u for u, member in candidates.items()
-                   if (member.get('display_name') or '').casefold() == name.casefold()]
-    if len(matches) != 1:
-        return jsonify({'ok': False, 'error': 'User not found in your friends or trip members'}), 400
-    linked = matches[0]
-    bill_db.add_participant(bill['id'], linked, username=linked)
-    travel_db.add_plan_member(plan_id, linked)
-    bill_db.add_bill_member(bill['id'], linked)
-    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill['id']), 'linked': linked})
-
-
-@travel_bp.route('/plans/<plan_id>/bill/participants/<name>', methods=['DELETE'])
-@login_required
-def remove_plan_participant(plan_id, name):
-    from Backend.Controller import bill_db
-    bill = _plan_bill(plan_id)
-    if not bill:
-        return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
-    if bill_db.is_closed(bill['id']):
-        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
-    bill_db.remove_participant(bill['id'], name)
-    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill['id'])})
 
 
 @travel_bp.route('/plans/<plan_id>/bill/expenses', methods=['POST'])
@@ -467,30 +436,6 @@ def delete_plan_expense(plan_id, expense_id):
     if not ok:
         return jsonify({'ok': False, 'error': 'Expense not found.'}), 404
     return jsonify({'ok': True, 'bill': bill_db.get_bill(bill['id'])})
-
-
-@travel_bp.route('/friends', methods=['GET'])
-@login_required
-def plan_friend_options():
-    """Friends for the participant picker — name to offer as a datalist.
-
-    The picker still takes free text (Horizon's call): the group is not only
-    friends, and typing "妈妈" must work. This is a convenience list, not a
-    constraint.
-    """
-    from Backend.Controller import market_db
-    from Backend.Controller.user_manager import user_manager
-    me = request.current_user['username']
-    users = user_manager._load_users()
-    out = []
-    for username in market_db.get_friends(me):
-        _, u = user_manager._find_user(users, username)
-        if u:
-            out.append({
-                'username':     u.get('username'),
-                'display_name': u.get('display_name', u.get('username')),
-            })
-    return jsonify({'ok': True, 'friends': out})
 
 
 # ── Settlement state (travel plan's bill) ─────────────────────────────────────

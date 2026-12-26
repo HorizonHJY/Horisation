@@ -30,7 +30,7 @@ const browser = await launchBrowser(chromium)
 
 const TRIP = {
   zh: {
-    name: '京都三日慢慢走', city: '京都', intro: '第一次去京都，不赶路，每天留一段散步的时间。', mine: '我的关西行', keep: '大阪城公园', entries: [
+    name: '京都三日慢慢走', city: '京都', intro: '第一次去京都，不赶路，每天留一段散步的时间。', mine: '我的关西行', us: '阿肯色温泉', region: '福建', regionLabel: '中国 福建', guest: '小王', keep: '大阪城公园', entries: [
       [1, 'transport', '关西机场到京都站', '09:30', '11:00', '京都府京都市下京区東塩小路町', '订单号 SECRET-77'],
       [1, 'lunch', '锦市场吃小吃', '12:00', '13:30', '京都市中京区錦小路通', '玉子烧排队半小时，值得。'],
       [1, 'attraction', '清水寺', '15:00', '17:30', '京都市東山区清水1丁目294', ''],
@@ -38,7 +38,7 @@ const TRIP = {
       [2, 'dinner', '先斗町晚饭', '18:30', '', '', ''], [2, 'leisure', '鸭川边散步', '', '', '', '']],
   },
   en: {
-    name: 'Kyoto, three slow days', city: 'Kyoto', intro: 'A first visit without rushing, with time to walk every day.', mine: 'My Kansai trip', keep: 'Osaka Castle Park', entries: [
+    name: 'Kyoto, three slow days', city: 'Kyoto', intro: 'A first visit without rushing, with time to walk every day.', mine: 'My Kansai trip', us: 'Arkansas hot springs', region: 'Fujian', regionLabel: 'Fujian, China', guest: 'Sam', keep: 'Osaka Castle Park', entries: [
       [1, 'transport', 'Kansai Airport to Kyoto Station', '09:30', '11:00', 'Higashishiokoji-cho, Shimogyo-ku, Kyoto', 'Booking SECRET-77'],
       [1, 'lunch', 'Snacks at Nishiki Market', '12:00', '13:30', 'Nishikikoji-dori, Nakagyo-ku, Kyoto', 'Half an hour in line for the omelette, worth it.'],
       [1, 'attraction', 'Kiyomizu-dera', '15:00', '17:30', '1-294 Kiyomizu, Higashiyama-ku, Kyoto', ''],
@@ -87,13 +87,86 @@ async function run(width, lang) {
   // Owner: publish.
   const a = await open(width, lang, owner)
   const planId = await maker(a.context)(T.name, 3, T.entries)
+  // The trip says where it goes: named in the list, changed from the trip itself.
+  await a.page.goto(`${base}/travel`)
+  const row = a.page.locator('.tp-plan', { hasText: planId })
+  await row.getByRole('button', { name: D.editPlanAria.replace('{name}', T.name) }).click()
+  const edit = a.page.getByRole('dialog')
+  await edit.locator('#tp-country').selectOption('CN')
+  await edit.locator('#tp-city-own').fill(T.region)
+  await shot(a.page, '01-edit-trip')
+  await edit.locator('button[type="submit"]').click()
+  await edit.waitFor({ state: 'detached' })
+  await row.getByText(T.regionLabel).waitFor()
+  await shot(a.page, '02-trip-list')
   await a.page.goto(`${base}/travel?join=${planId}`)
+  await a.page.locator('.tp-planhead').getByText(T.regionLabel).waitFor()
+  await shot(a.page, '03-trip')
+  await a.page.getByRole('button', { name: D.editPlan, exact: true }).click()
+  assert.equal(await edit.locator('#tp-country').inputValue(), 'CN')
+  await edit.locator('#tp-country').selectOption('')
+  await edit.locator('button[type="submit"]').click()
+  await edit.waitFor({ state: 'detached' })
+  assert.equal(await a.page.locator('.tp-planhead').innerText(), T.name, 'the place can be cleared')
+
+  // Members: Bill Split's panel, on the trip's own bill.
+  await a.page.getByRole('tab', { name: D.tab.members }).click()
+  const people = a.page.locator('.bill-members')
+  await people.locator('tbody tr').first().waitFor()
+  const B = (lang === 'zh' ? zh : en).bill.members
+  await people.getByRole('textbox').fill(T.guest)
+  await people.getByRole('button', { name: B.addName }).click()
+  await people.locator('tbody tr').nth(1).waitFor()
+  const joiner = await browser.newContext()
+  await joiner.request.post(`${base}/api/auth/login`, { data: { username: reader[0], password: reader[1] } })
+  assert.equal((await joiner.request.post(`${base}/api/travel/plans/${planId}/save`, { data: {} })).status(), 200)
+  await a.page.getByRole('tab', { name: D.tab.plan }).click()
+  await a.page.getByRole('tab', { name: D.tab.members }).click()
+  await people.locator('tbody tr').nth(2).waitFor()
+  await a.page.locator('.tp-toast').waitFor({ state: 'detached' })
+  await shot(a.page, '04-members')
+  assert.equal(await people.locator('tbody tr').nth(0).getByRole('button').count(), 1, 'the owner row has no controls')
+  // Whoever saved the trip from its link gets a name to split on from the same picker.
+  await people.getByRole('button', { name: B.fromFriends }).click()
+  await people.locator('.bill-friends__row input').first().check()
+  await people.locator('.bill-friends__actions .btn-primary').click()
+  await people.locator('.bill-friends__panel').waitFor({ state: 'detached' })
+  a.page.once('dialog', d => d.accept())
+  await people.getByRole('button', { name: B.removeAria.replace('{name}', 'Leo') }).click()
+  await a.page.waitForFunction(() => document.querySelectorAll('.bill-members tbody tr').length === 2)
+  const theirs = await (await joiner.request.get(`${base}/api/travel/my`)).json()
+  assert.ok(!theirs.plans.some(p => p.id === planId), 'and is off the trip when removed')
+  await joiner.close()
+  await a.page.getByRole('tab', { name: D.tab.plan }).click()
+
   await a.page.getByRole('button', { name: D.guide.open }).click()
   const dialog = a.page.getByRole('dialog').first()
   const start = dialog.getByRole('button', { name: D.guide.start, exact: true })
   await start.waitFor()
   assert.equal(await start.isDisabled(), true, 'the city is required')
-  await dialog.locator('#tg-country').selectOption(country)
+  // Real clicks and keys, as a person picks: every choice can be changed or cleared.
+  const pick = async (box, index) => {
+    await box.click()
+    await a.page.keyboard.press('Home')
+    for (let i = 0; i < index; i++) await a.page.keyboard.press('ArrowDown')
+    await a.page.keyboard.press('Enter')
+    await a.page.waitForFunction(([id, i]) => document.getElementById(id)?.selectedIndex === i, [await box.getAttribute('id'), index])
+  }
+  const [land, place] = [dialog.locator('#tg-country'), dialog.locator('#tg-city')]
+  const codes = await land.locator('option').evaluateAll(os => os.map(o => o.value))
+  assert.ok(codes.length < 60 && codes.includes('US') && !codes.includes('EG'), 'a short list of countries')
+  await pick(land, codes.indexOf('US'))
+  assert.equal(await place.locator('option').count(), 52, '50 states, D.C. and the empty choice')
+  assert.equal(await dialog.locator('#tg-city-own').count(), 0, 'a state is chosen, not typed')
+  await pick(place, 3)
+  assert.equal(await start.isDisabled(), false)
+  await shot(a.page, '0-publish-us')
+  await pick(place, 5)
+  await pick(place, 0)
+  assert.equal(await start.isDisabled(), true, 'the state can be cleared')
+  await pick(land, 0)
+  assert.equal(await place.count(), 0, 'so can the country')
+  await land.selectOption(country)
   // A country without guides goes straight to typing; one with guides offers its cities first.
   if (await dialog.locator('#tg-city').count()) await dialog.locator('#tg-city').selectOption({ label: D.guide.otherCity })
   await dialog.locator('#tg-city-own').fill(city)
@@ -107,6 +180,9 @@ async function run(width, lang) {
   await start.click()
   await dialog.getByRole('button', { name: D.guide.update }).waitFor()
   await shot(a.page, '2-published')
+  const usTrip = await maker(a.context)(`${T.us} ${tag}`, 1, [[1, 'attraction', 'Hot Springs', '', '', '', '']])
+  const usGuide = await a.context.request.post(`${base}/api/travel/plans/${usTrip}/guide`, { multipart: { country: 'US', city: 'Arkansas' } })
+  assert.equal(usGuide.status(), 200)
   const guidePath = await dialog.getByRole('link', { name: D.guide.view }).getAttribute('href')
   assert.ok(!guidePath.includes(planId))
 
@@ -121,6 +197,16 @@ async function run(width, lang) {
   const box = s.page.getByRole('search', { name: D.guides.search }).getByRole('combobox')
   assert.equal(await box.nth(1).isDisabled(), true, 'the country comes first')
   assert.ok((await box.nth(0).locator('option').count()) < 10, 'only countries that have a guide')
+  const clear = s.page.getByRole('button', { name: D.guides.clear, exact: true })
+  assert.equal(await clear.count(), 0, 'nothing to clear yet')
+  await box.nth(0).selectOption('US')
+  assert.deepEqual(await box.nth(1).locator('option').allTextContents(), [D.guides.allStates, D.states.Arkansas])
+  await box.nth(1).selectOption('Arkansas')
+  await s.page.locator('.tg-card', { hasText: `${T.us} ${tag}` }).first().waitFor()
+  await shot(s.page, '3a-search-us')
+  await clear.click()
+  await s.page.waitForURL(`${base}/travel/guides`)
+  assert.equal(await box.nth(0).inputValue(), '')
   await box.nth(0).selectOption(country)
   await box.nth(1).selectOption(city)
   await s.page.waitForFunction(() => document.querySelectorAll('.tg-card').length === 1)

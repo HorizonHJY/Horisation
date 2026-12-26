@@ -14,8 +14,12 @@ The plan ID **edits**. No public response may contain it.
 ## Publishing
 
 - Only the trip's creator can publish. Copies and new trips are not public.
-- A country and a city are required. The dialog offers the cities that already
-  have a guide in that country, or a new one can be typed (60 characters). A cover photo (16:9 crop) and a
+- A country and a city are required. The countries are the US, common Asian
+  destinations and Europe (`COUNTRIES`). In the US the second choice is a state,
+  all 50 and D.C. (`US_STATES`). Elsewhere the dialog offers the cities that already
+  have a guide in that country, or a new one can be typed (60 characters). Every
+  choice can be changed or set back to empty. A guide published under a place no
+  longer listed stays readable, and its owner can update it as it is. A cover photo (16:9 crop) and a
   one-line introduction (200) are optional. An empty trip cannot be published.
 - One guide per trip. *Update guide* takes a new snapshot; the dialog says when
   the trip has changed since. *Unpublish* removes the guide and its cover.
@@ -33,9 +37,28 @@ An admin or horizon can take a guide down on its page, and put it back. Until
 then nobody else sees it, and the owner can neither update nor unpublish it.
 Deleting the whole trip still removes it, with the record of the take-down.
 
+## Editing a trip
+
+*Edit trip* (on the trip, and the pencil in the list) changes its name and where it
+goes: country, then city or region, shown as 中国 福建 / Fujian, China. Both are
+optional until the trip is published. Days and entries are edited on the itinerary.
+Whoever could rename a trip before can edit it. The place is `travel_plans.country`
+and `city`; publishing writes it to the trip and the guide together, a later change
+marks the guide as out of date, and a trip copied from a guide starts with its place.
+
+## Members
+
+The Members tab is Bill Split's panel (`BillMembersPanel.jsx`) on the trip's own
+bill, through the same `/api/bill` routes, so the same rules hold: only the creator
+renames guests or removes people, and an account may remove itself. The trip and its
+bill have one list of people: adding a friend puts the trip in their list, removing
+them takes it out, and whoever saved the trip from its link is on the table and can
+be given a name to split on.
+
 ## Finding a guide
 
-Two dropdowns, country then city, that list only places with a guide. There is
+Two dropdowns, country then city (state in the US), that list only places with a
+guide, and a Clear button once a country is chosen. There is
 no free-text search. The country is stored as an ISO code and named by the
 browser in the reader's language (`lib/countries.js`); the city is shown as typed,
 so 京都 and Kyoto are two entries.
@@ -70,7 +93,7 @@ links a copy to its guide afterwards.
 `GET /api/travel/plans/<id>` adds `is_public`. `PUT /api/travel/plans/<id>` keeps a
 trip at 30 days; one that was already longer can only shrink.
 
-Errors carry `code`: `INVALID_JSON`, `BAD_DAY`, `GUIDE_COUNTRY_REQUIRED`, `GUIDE_CITY_REQUIRED`,
+Errors carry `code`: `INVALID_JSON`, `BAD_DAY`, `GUIDE_COUNTRY_REQUIRED`, `GUIDE_CITY_REQUIRED`, `GUIDE_STATE_REQUIRED`,
 `GUIDE_TEXT_TOO_LONG`, `GUIDE_EMPTY` and the image codes 400; `NOT_PLAN_OWNER`,
 `GUIDE_TAKEN_DOWN` 403; `PLAN_NOT_FOUND`, `ENTRY_NOT_FOUND`, `GUIDE_NOT_FOUND`
 404; `PLAN_FULL` 409; `COVER_UPLOAD_FAILED` 502.

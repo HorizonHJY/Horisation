@@ -6,15 +6,15 @@ import { api } from '../api'
 import { roundCents } from '../lib/roundCents'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import ExpenseForm from '../components/ExpenseForm'
-import MemberChips from '../components/MemberChips'
+import BillMembersPanel from '../components/BillMembersPanel'
+import PlanDialog from '../components/PlanDialog'
 import GuidePublishDialog from '../components/GuidePublishDialog'
 import TravelTabs from '../components/TravelTabs'
 import ExpenseDateGroups from '../components/ExpenseDateGroups'
 import ExpensePie from '../components/ExpensePie'
 import SettlementList from '../components/SettlementList'
 import { categoryColor, categoryLabelKey } from '../lib/expenseCategories'
-import { isImeEnter } from '../lib/enterSubmit'
-import { useI18n } from '../i18n/index.jsx'
+import { errText, useI18n } from '../i18n/index.jsx'
 import {
   DndContext,
   closestCenter,
@@ -31,6 +31,7 @@ import {
   arrayMove,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { placeLabel } from '../lib/countries'
 import { mapsUrl } from '../lib/maps'
 
 // ── Entry type config ─────────────────────────────────────────────────────────
@@ -512,47 +513,29 @@ function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
 }
 
 // ── Plan View ─────────────────────────────────────────────────────────────────
-function PlanParticipants({ plan, showToast, onLinked }) {
+/* The trip's people are its bill's people, so this is Bill Split's panel. */
+function PlanMembers({ plan, showToast, onChanged }) {
   const { t } = useI18n()
-  const [bill, setBill]     = useState(null)
-  const [friends, setFriends] = useState([])
-  useEffect(() => {
-    let alive = true
-    api.get(`/api/travel/plans/${plan.id}/bill`).then(d => { if (alive && d.ok) setBill(d.bill) })
-    api.get('/api/travel/friends').then(d => { if (alive && d.ok) setFriends(d.friends || []) })
-    return () => { alive = false }
-  }, [plan.id])
-  if (!bill) return <p className="text-muted small">{t('travel.participants.loading')}</p>
-  if (bill.closed_at) {
-    return (
-      <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-        {bill.participants.map(p => (
-          <span key={p} className="badge" style={{ background: '#eef2f7', color: '#334155', fontSize: '.8rem' }}>{p}</span>
-        ))}
-      </div>
-    )
+  const [bill, setBill] = useState(null)
+  const [error, setError] = useState('')
+  async function load() {
+    const d = await api.get(`/api/travel/plans/${plan.id}/bill`)
+    if (d.ok) setBill(d.bill)
+    else setError(errText(d, t))
   }
-  return (
-    <ParticipantPicker
-      planId={plan.id}
-      participants={bill.participants}
-      friends={friends}
-      onRefresh={(b) => setBill(b)}
-      onLinked={onLinked}
-      showToast={showToast}
-    />
-  )
+  useEffect(() => { load() }, [plan.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (error) return <div className="alert alert-danger" role="alert">{error}</div>
+  if (!bill) return <p className="text-muted small">{t('common.loading')}</p>
+  return <BillMembersPanel bill={bill} showToast={showToast} onRefresh={() => { load(); onChanged() }} />
 }
 
 function PlanView({ plan: initPlan, onBack, showToast }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const navigate = useNavigate()
   const [plan, setPlan]               = useState(initPlan)
   const [activeDay, setActiveDay]     = useState(1)
   const [entryModal, setEntryModal]   = useState(null)
-  const [editingName, setEditingName] = useState(false)
-  const [nameInput, setNameInput]     = useState(initPlan.name)
-  const [saving, setSaving]           = useState(false)
+  const [editing, setEditing]         = useState(false)
   const [reordering, setReordering]   = useState(false)
   // Pending destructive action: { kind: 'entry', entry } | { kind: 'day', day, count }
   const [confirm, setConfirm]         = useState(null)
@@ -579,15 +562,6 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
       if (b.time_start) return 1
       return 0
     })
-
-  async function saveName() {
-    if (!nameInput.trim()) return
-    setSaving(true)
-    const d = await api.put(`/api/travel/plans/${plan.id}`, { name: nameInput.trim() })
-    setSaving(false)
-    if (d.ok) { setPlan(p => ({ ...p, name: nameInput.trim() })); setEditingName(false) }
-    else showToast(d.error || t('travel.saveFailed'), 'danger')
-  }
 
   async function saveToMine() {
     const d = await api.post(`/api/travel/plans/${plan.id}/save`, {})
@@ -705,47 +679,35 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
         </div>
       </div>
       <div className="d-flex align-items-center flex-wrap gap-2 mb-3">
-        {editingName ? (
-          <div className="d-flex align-items-center gap-2 flex-grow-1">
-            <input
-              className="form-control form-control-sm fw-bold"
-              style={{ maxWidth: 260, fontSize: '1.1rem' }}
-              value={nameInput}
-              autoFocus
-              aria-label={t('travel.planName')}
-              onChange={e => setNameInput(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && !isImeEnter(e)) saveName(); if (e.key === 'Escape') setEditingName(false) }}
-            />
-            <button className="btn btn-sm btn-primary tp-ibtn" onClick={saveName} disabled={saving} aria-label={t('travel.saveName')}>
-              {saving ? <span className="spinner-border spinner-border-sm" /> : <i className="fas fa-check" />}
-            </button>
-            <button className="btn btn-sm btn-outline-secondary tp-ibtn" onClick={() => setEditingName(false)} aria-label={t('common.cancel')}>
-              <i className="fas fa-times" />
-            </button>
-          </div>
-        ) : (
-          <h5
-            className="mb-0 fw-bold d-flex align-items-center gap-1 min-w-0"
-            style={{ cursor: 'pointer', overflowWrap: 'anywhere' }}
-            onClick={() => setEditingName(true)}
-            title={t('travel.editNameHint')}
-          >
-            {plan.name}
-            <i className="fas fa-pen text-muted ms-1" style={{ fontSize: '0.7rem', opacity: 0.5 }} />
-          </h5>
-        )}
+        <div className="min-w-0 tp-planhead">
+          <h5 className="mb-0 fw-bold">{plan.name}</h5>
+          {plan.country && (
+            <span className="text-muted small">
+              <i className="fas fa-map-marker-alt me-1" aria-hidden="true" />{placeLabel(plan.country, plan.city, lang, t)}
+            </span>
+          )}
+        </div>
+        <div className="d-flex align-items-center gap-2">
+        <button type="button" className="btn btn-sm btn-outline-secondary tp-ibtn" onClick={() => setEditing(true)}>
+          <i className="fas fa-pen me-1" aria-hidden="true" />{t('travel.editPlan')}
+        </button>
         {plan.is_owner ? (
-          <button type="button" className={`btn btn-sm ms-auto tp-ibtn ${plan.is_public ? 'btn-primary' : 'btn-outline-primary'}`}
+          <button type="button" className={`btn btn-sm tp-ibtn ${plan.is_public ? 'btn-primary' : 'btn-outline-primary'}`}
             onClick={() => setPublishing(true)}>
             <i className="fas fa-globe me-1" aria-hidden="true" />{t(plan.is_public ? 'travel.guide.isPublic' : 'travel.guide.open')}
           </button>
         ) : plan.is_public && (
-          <span className="tg-public ms-auto"><i className="fas fa-globe me-1" aria-hidden="true" />{t('travel.guide.isPublic')}</span>
+          <span className="tg-public"><i className="fas fa-globe me-1" aria-hidden="true" />{t('travel.guide.isPublic')}</span>
         )}
+        </div>
       </div>
       {publishing && (
         <GuidePublishDialog plan={plan} showToast={showToast} onClose={() => setPublishing(false)}
-          onChange={is_public => setPlan(p => ({ ...p, is_public }))} />
+          onChange={change => setPlan(p => ({ ...p, ...change }))} />
+      )}
+      {editing && (
+        <PlanDialog plan={plan} onClose={() => setEditing(false)}
+          onSaved={saved => { setPlan(p => ({ ...p, ...saved })); setEditing(false); showToast(t('travel.updated')) }} />
       )}
       {plan.is_owner === false && !plan.saved && (
         <div className="mb-3">
@@ -774,22 +736,13 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
       <div className="tp-context">
         {view === 'plan'
           ? <>{t('travel.days', { count: plan.num_days, n: plan.num_days })}{t('common.listSep')}{t('travel.ctx.entries', { count: plan.entries.length, n: plan.entries.length })}</>
-          : view === 'expenses'
-            ? <>{t('travel.ctx.expenses')}</>
-            : <>{t('travel.ctx.members', { count: plan.members?.length || 0, n: plan.members?.length || 0 })}</>}
+          : view === 'expenses' && t('travel.ctx.expenses')}
       </div>
       <div className="tp-rule" />
 
       {view === 'members' ? (
-        <div>
-          <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-            <MemberChips members={plan.members} showToast={showToast} />
-          </div>
-          <div className="text-muted small mb-1">{t('travel.membersAndParticipants')}</div>
-          <PlanParticipants plan={plan} showToast={showToast}
-            onLinked={() => api.get(`/api/travel/plans/${plan.id}`).then(d => { if (d.ok) setPlan(d.plan) })} />
-          <p className="text-muted small mb-0">{t('travel.membersHint')}</p>
-        </div>
+        <PlanMembers plan={plan} showToast={showToast}
+          onChanged={() => api.get(`/api/travel/plans/${plan.id}`).then(d => { if (d.ok) setPlan(d.plan) })} />
       ) : view === 'expenses' ? (
         <ExpenseTab plan={plan} showToast={showToast} />
       ) : (
@@ -947,92 +900,6 @@ function calcSettlement(participants, expenses) {
     if (Math.abs(d.bal) < 0.01) di++
   }
   return txns
-}
-
-/* Participant picker: names must resolve to friends or existing trip members. */
-function ParticipantPicker({ planId, participants, friends, onRefresh, onLinked, showToast }) {
-  const { t } = useI18n()
-  const [name, setName] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [open, setOpen] = useState(false)
-
-  async function add() {
-    const n = name.trim()
-    if (!n) return
-    if (participants.includes(n)) { showToast(t('travel.participants.duplicate'), 'warning'); return }
-    setBusy(true)
-    const d = await api.post(`/api/travel/plans/${planId}/bill/participants`, { name: n })
-    setBusy(false)
-    if (d.ok) {
-      setName('')
-      onRefresh(d.bill)
-      if (d.linked && onLinked) onLinked()
-    }
-    else showToast(d.error || t('travel.addFailed'), 'danger')
-  }
-
-  async function remove(p) {
-    const d = await api.delete(`/api/travel/plans/${planId}/bill/participants/${encodeURIComponent(p)}`)
-    if (d.ok) onRefresh(d.bill)
-    else showToast(d.error || t('travel.deleteFailed'), 'danger')
-  }
-
-  return (
-    <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-      {participants.map(p => (
-        <span key={p} className="badge d-inline-flex align-items-center gap-1"
-          style={{ background: '#eef2f7', color: '#334155', fontWeight: 500, fontSize: '.8rem', padding: '.4em .6em' }}>
-          {p}
-          <button className="btn btn-link btn-sm p-0 text-danger tp-ibtn" style={{ lineHeight: 1 }}
-            onClick={() => remove(p)} title={t('travel.participants.remove', { name: p })} aria-label={t('travel.participants.remove', { name: p })}>
-            <i className="fas fa-times" style={{ fontSize: '.6rem' }} />
-          </button>
-        </span>
-      ))}
-      <div className="tp-picker input-group input-group-sm" style={{ maxWidth: 240 }}>
-        <input
-          className="form-control"
-          placeholder={t('travel.participants.placeholder')}
-          value={name}
-          autoComplete="off"
-          onFocus={() => setOpen(true)}
-          onChange={e => { setName(e.target.value); setOpen(true) }}
-          onKeyDown={e => { if (e.key === 'Enter' && !isImeEnter(e)) { e.preventDefault(); add(); setOpen(false) } }}
-        />
-        <button className="btn btn-outline-secondary tp-ibtn" type="button"
-          onClick={() => setOpen(o => !o)} aria-label={t('travel.participants.pickFriend')}>
-          <i className={`fas fa-chevron-${open ? 'up' : 'down'}`} style={{ fontSize: '.7rem' }} />
-        </button>
-        <button className="btn btn-outline-primary tp-ibtn" onClick={add} disabled={busy} aria-label={t('travel.participants.add')}>
-          <i className="fas fa-plus" />
-        </button>
-        {open && (() => {
-          const q = name.trim()
-          const options = friends.filter(f => {
-            const dedupKey = f.display_name || f.username   // unique per friend
-            if (participants.includes(dedupKey) || participants.includes(f.username)) return false
-            return !q || dedupKey.includes(q) || (f.username || '').includes(q)
-          })
-          return (
-            <div className="tp-picker__panel" role="listbox" aria-label={t('travel.participants.friends')}>
-              {options.length === 0
-                ? <div className="tp-picker__empty">{q ? t('travel.participants.noMatch') : t('travel.participants.noFriends')}</div>
-                : options.map(f => {
-                    const dn = f.display_name || t('common.member')
-                    return (
-                      <button key={f.username} type="button" role="option" className="tp-picker__opt"
-                        onMouseDown={e => e.preventDefault()}
-                        onClick={() => { setName(dn); setOpen(false) }}>
-                        {dn}
-                      </button>
-                    )
-                  })}
-            </div>
-          )
-        })()}
-      </div>
-    </div>
-  )
 }
 
 function ExpenseTab({ plan, showToast }) {
@@ -1208,13 +1075,11 @@ function ExpenseTab({ plan, showToast }) {
 
 // ── Home (landing) ────────────────────────────────────────────────────────────
 function PlanHome({ onOpenPlan, openingId, showToast }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [myPlans, setMyPlans]         = useState([])
   const [loadingMy, setLoadingMy]     = useState(true)
-  const [creating, setCreating]       = useState(false)
-  const [newName, setNewName]         = useState('')
   const [loadId, setLoadId]           = useState('')
-  const [showCreate, setShowCreate]   = useState(false)
+  const [dialog, setDialog]           = useState(null)   // { plan }: edit it, or null for a new one
   const [confirmPlan, setConfirmPlan] = useState(null)
   const [deleting, setDeleting]       = useState(false)
   const loadingPlan = !!openingId
@@ -1225,16 +1090,6 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
       setLoadingMy(false)
     })
   }, [])
-
-  async function handleCreate(e) {
-    e.preventDefault()
-    if (!newName.trim()) return
-    setCreating(true)
-    const d = await api.post('/api/travel/plans', { name: newName.trim() })
-    setCreating(false)
-    if (d.ok) onOpenPlan(d.plan)
-    else showToast(d.error || t('travel.createFailed'), 'danger')
-  }
 
   async function handleLoad(e) {
     e.preventDefault()
@@ -1264,25 +1119,9 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
             <h6 className="fw-bold mb-3">
               <i className="fas fa-plus-circle text-primary me-2" />{t('travel.home.createTitle')}
             </h6>
-            {showCreate ? (
-              <form onSubmit={handleCreate} className="d-flex flex-column gap-2">
-                <input
-                  className="form-control" autoFocus
-                  placeholder={t('travel.home.namePlaceholder')}
-                  value={newName} onChange={e => setNewName(e.target.value)}
-                />
-                <div className="d-flex gap-2">
-                  <button className="btn btn-primary flex-grow-1" type="submit" disabled={creating}>
-                    {creating ? <span className="spinner-border spinner-border-sm" /> : <><i className="fas fa-map me-1" />{t('travel.home.create')}</>}
-                  </button>
-                  <button className="btn btn-outline-secondary" type="button" onClick={() => { setShowCreate(false); setNewName('') }}>{t('common.cancel')}</button>
-                </div>
-              </form>
-            ) : (
-              <button className="btn btn-primary w-100" onClick={() => setShowCreate(true)}>
-                <i className="fas fa-plus me-2" />{t('travel.home.newPlan')}
-              </button>
-            )}
+            <button className="btn btn-primary w-100" onClick={() => setDialog({ plan: null })}>
+              <i className="fas fa-plus me-2" />{t('travel.home.newPlan')}
+            </button>
 
             <hr />
 
@@ -1331,12 +1170,19 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
                   >
                     <div className="flex-grow-1 min-w-0" style={{ minWidth: 0 }}>
                       <div className="fw-medium text-truncate">{p.name}</div>
-                      <div className="text-muted small d-flex align-items-center gap-2">
+                      <div className="text-muted small d-flex flex-wrap align-items-center column-gap-2">
+                        {p.country && <span><i className="fas fa-map-marker-alt me-1" style={{ opacity: 0.4 }} />{placeLabel(p.country, p.city, lang, t)}</span>}
                         <span><i className="fas fa-calendar-alt me-1" style={{ opacity: 0.4 }} />{t('travel.days', { count: p.num_days, n: p.num_days })}</span>
                         <span><i className="fas fa-key me-1" style={{ opacity: 0.4 }} /><code style={{ fontSize: '0.7rem', letterSpacing: 1 }}>{p.id}</code></span>
                       </div>
                     </div>
                     {openingId === p.id && <span className="spinner-border spinner-border-sm text-muted flex-shrink-0" aria-label={t('travel.opening')} />}
+                    <button
+                      className="btn btn-xs btn-outline-secondary flex-shrink-0 tp-ibtn"
+                      style={{ fontSize: '.7rem', padding: '2px 7px' }}
+                      onClick={e => { e.stopPropagation(); setDialog({ plan: p }) }}
+                      aria-label={t('travel.editPlanAria', { name: p.name })}
+                    ><i className="fas fa-pen" /></button>
                     <button
                       className="btn btn-xs btn-outline-danger flex-shrink-0 tp-ibtn"
                       style={{ fontSize: '.7rem', padding: '2px 7px' }}
@@ -1351,6 +1197,15 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
         </div>
       </div>
 
+      {dialog && (
+        <PlanDialog plan={dialog.plan} onClose={() => setDialog(null)}
+          onSaved={saved => {
+            setDialog(null)
+            if (!dialog.plan) { onOpenPlan(saved); return }
+            setMyPlans(prev => prev.map(p => p.id === saved.id ? { ...p, name: saved.name, country: saved.country, city: saved.city } : p))
+            showToast(t('travel.updated'))
+          }} />
+      )}
       {confirmPlan && (
         <ConfirmDialog
           title={t('travel.confirm.planTitle')}
