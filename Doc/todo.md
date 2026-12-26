@@ -34,7 +34,7 @@ Items below were checked against the code on 2026-12-11 (base `e5840b8`, 1.0.44)
 | Low | Read the first `ai_usage` rows | Needs the production database, not the code. One look at latency / tokens / cost and at the first ratings and 准/不准 verdicts. |
 | Low | Tarot: what is still open | History page shipped (`/tarot/history`). Still not built: other spreads (Celtic Cross); Chinese for Waite's long text (the deck has `name_zh` + `keywords_zh` only). Reversed cards stay out by the owner's call. |
 | Medium | Horoscope (每日星座运势) | Shelved 2026-10-19 pending MBTI feedback; nothing in the code yet. Plan: profile birthday → derived zodiac; home-page card below weather, collapsed by default; AI feature `horoscope`, cached per (zodiac, date). |
-| Low | Feature voting: star backlog | The Home feature poll shipped in 1.0.20 (`poll_controller.py`: one active poll, three options + one custom answer, horizon posts). The bigger idea — a standing backlog anyone can star, flipping to "building" at 50 stars — is not built and stays shelved (2026-10-19). |
+| Low | Feature voting: star backlog | The Home feature poll shipped in 1.0.20 (`poll_controller.py`: one active poll, single or multiple choice, 2–6 options + one custom answer, horizon posts). The bigger idea — a standing backlog anyone can star, flipping to "building" at 50 stars — is not built and stays shelved (2026-10-19). |
 | Shelved | Meetup in non-listing chats | Horizon decided 2026-12-09 not to build this. Direct friend chats keep the normal composer without Meetup. |
 
 ---

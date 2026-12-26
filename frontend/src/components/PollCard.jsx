@@ -6,8 +6,11 @@ import { fmtCountdown } from '../lib/countdown'
 /**
  * Home feature voting — the one active poll, for signed-in members.
  *
- * Before voting the card is open: the question, the three fixed options,
+ * Before voting the card is open: the question, the fixed options (2–6),
  * any option another member wrote in, and an "Other" line to write your own.
+ * On a multiple-choice poll (`poll.multiple`) the options are checkboxes and
+ * "Other" can be ticked together with them; it is still one ballot, sent once.
+ * Totals and percentages count people, so there they can pass 100% together.
  * Counts stay hidden until the reader has voted (the server withholds them;
  * horizon always gets them). After voting the card folds to the question
  * alone; "View results" opens my choice, the total and the list
@@ -25,7 +28,7 @@ import { fmtCountdown } from '../lib/countdown'
 export default function PollCard() {
   const { t } = useI18n()
   const [poll, setPoll]     = useState(undefined)   // undefined = loading, null = none
-  const [choice, setChoice] = useState(null)        // option id | 'other'
+  const [picks, setPicks]   = useState([])          // option ids and/or 'other'
   const [custom, setCustom] = useState('')
   const [busy, setBusy]     = useState(false)
   const [error, setError]   = useState('')
@@ -45,15 +48,27 @@ export default function PollCard() {
   if (!poll) return null
 
   const ended = left === 0
+  const multiple = Boolean(poll.multiple)
   const voted = Boolean(poll.my_vote)
-  const total = poll.total_votes || 0
-  const myOption = voted ? poll.options.find(o => o.id === poll.my_vote) : null
+  const total = poll.total_votes || 0               // people, not ticks
+  const myVotes = poll.my_votes || (voted ? [poll.my_vote] : [])
+  const myText = poll.options.filter(o => myVotes.includes(o.id)).map(o => o.text).join(t('polls.choiceSep'))
+  const other = picks.includes('other')
+  const optRole = multiple ? 'checkbox' : 'radio'
+  const dotClass = 'poll-opt__dot' + (multiple ? ' poll-opt__dot--check' : '')
+
+  function pick(id) {
+    setError('')
+    if (!multiple) setPicks([id])
+    else setPicks(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]))
+  }
 
   async function submit(e) {
     e.preventDefault()
-    if (busy || !choice || ended) return
-    const body = choice === 'other' ? { text: custom.trim() } : { option_id: choice }
-    if (choice === 'other' && !body.text) { setError(t('errors.CUSTOM_REQUIRED')); return }
+    if (busy || !picks.length || ended) return
+    const body = { option_ids: picks.filter(id => id !== 'other') }
+    if (other) body.text = custom.trim()
+    if (other && !body.text) { setError(t('errors.CUSTOM_REQUIRED')); return }
     setBusy(true); setError('')
     try {
       const d = await api.post(`/api/polls/${poll.id}/vote`, body)
@@ -66,7 +81,11 @@ export default function PollCard() {
       if (d && (d.code === 'POLL_CLOSED' || d.code === 'POLL_NOT_FOUND' || d.code === 'ALREADY_VOTED')) {
         const cur = await api.get('/api/polls/current')
         const next = cur && cur.ok ? cur.poll : null
-        if (next) setPoll(next)
+        if (next) {
+          setPoll(next)
+          // Another poll took its place: the old ticks mean nothing there.
+          if (next.id !== poll.id) { setPicks([]); setCustom('') }
+        }
         setError(errText(d, t, 'polls.errorGeneric'))
         return
       }
@@ -117,13 +136,16 @@ export default function PollCard() {
               <>
                 <div className="poll-summary__meta">
                   <span className="poll-summary__mine">
-                    {t('polls.votedLine', { choice: myOption ? myOption.text : '' })}
+                    {t('polls.votedLine', { choice: myText })}
                   </span>
-                  <span className="poll-summary__total">{t('polls.totalVotes', { count: total })}</span>
+                  <span className="poll-summary__total">
+                    {t(multiple ? 'polls.totalVoters' : 'polls.totalVotes', { count: total })}
+                  </span>
                 </div>
+                {multiple && <p className="poll-multi-note">{t('polls.multiResultsNote')}</p>}
                 <ul className="poll-results" aria-label={t('polls.resultsAria')}>
                   {poll.options.map(o => (
-                    <ResultRow key={o.id} option={o} total={total} mine={o.id === poll.my_vote} t={t} />
+                    <ResultRow key={o.id} option={o} total={total} mine={myVotes.includes(o.id)} t={t} />
                   ))}
                 </ul>
               </>
@@ -132,18 +154,19 @@ export default function PollCard() {
         ) : (
           <form onSubmit={submit} className="poll-form">
             <p className="poll-card__q">{poll.question}</p>
-            <div className="poll-opts" role="radiogroup" aria-label={t('polls.optionsAria')}>
+            {multiple && <p className="poll-multi-note">{t('polls.multiHint')}</p>}
+            <div className="poll-opts" role={multiple ? 'group' : 'radiogroup'} aria-label={t('polls.optionsAria')}>
               {poll.options.map(o => (
                 <button
                   key={o.id}
                   type="button"
-                  role="radio"
-                  aria-checked={choice === o.id}
-                  className={'poll-opt' + (choice === o.id ? ' poll-opt--on' : '')}
-                  onClick={() => { setChoice(o.id); setError('') }}
+                  role={optRole}
+                  aria-checked={picks.includes(o.id)}
+                  className={'poll-opt' + (picks.includes(o.id) ? ' poll-opt--on' : '')}
+                  onClick={() => pick(o.id)}
                   disabled={busy || ended}
                 >
-                  <span className="poll-opt__dot" aria-hidden="true" />
+                  <span className={dotClass} aria-hidden="true" />
                   <span className="poll-opt__text">{o.text}</span>
                   {o.is_custom && <span className="poll-opt__tag">{t('polls.customTag')}</span>}
                   {poll.counts_visible && typeof o.votes === 'number' && (
@@ -153,18 +176,18 @@ export default function PollCard() {
               ))}
               <button
                 type="button"
-                role="radio"
-                aria-checked={choice === 'other'}
-                className={'poll-opt' + (choice === 'other' ? ' poll-opt--on' : '')}
-                onClick={() => { setChoice('other'); setError('') }}
+                role={optRole}
+                aria-checked={other}
+                className={'poll-opt' + (other ? ' poll-opt--on' : '')}
+                onClick={() => pick('other')}
                 disabled={busy || ended || poll.my_custom_submitted}
               >
-                <span className="poll-opt__dot" aria-hidden="true" />
+                <span className={dotClass} aria-hidden="true" />
                 <span className="poll-opt__text">{t('polls.other')}</span>
               </button>
             </div>
 
-            {choice === 'other' && !ended && (
+            {other && !ended && (
               <div className="poll-other">
                 <label htmlFor={inputId} className="visually-hidden">{t('polls.other')}</label>
                 <input
@@ -183,11 +206,11 @@ export default function PollCard() {
             {error && <div className="poll-error" role="alert">{error}</div>}
 
             <div className="poll-actions">
-              <span className="poll-actions__note">{t('polls.oneVote')}</span>
+              <span className="poll-actions__note">{t(multiple ? 'polls.oneBallot' : 'polls.oneVote')}</span>
               <button
                 type="submit"
                 className="btn btn-primary btn-sm poll-submit"
-                disabled={busy || ended || !choice || (choice === 'other' && !custom.trim())}
+                disabled={busy || ended || !picks.length || (other && !custom.trim())}
               >
                 {busy ? t('polls.voting') : t('polls.vote')}
               </button>
@@ -231,7 +254,7 @@ function ResultRow({ option, total, mine, t }) {
           {option.is_custom && <span className="poll-opt__tag">{t('polls.customTag')}</span>}
           {mine && <span className="poll-opt__tag poll-opt__tag--mine">{t('polls.mineTag')}</span>}
         </span>
-        <span className="poll-result__count">{t('polls.votes', { count: votes })}</span>
+        <span className="poll-result__count">{t('polls.votesPct', { count: votes, pct })}</span>
       </div>
       <div className="poll-bar" aria-hidden="true">
         <div className="poll-bar__fill" style={{ width: `${pct}%` }} />
