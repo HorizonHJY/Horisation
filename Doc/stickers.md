@@ -26,6 +26,7 @@
 - 对浏览器来说它就是一个普通的字，所以拼音输入、光标、选中、删除、撤销都是原生的，没有改写，也不会删掉半个。
 - 这个字符只在输入框里用，发送时换成 `[cat:<id>]`，不会存进消息。
 - 选表情用 `execCommand('insertText')` 插入，这样能撤销。手机上输入框没有焦点（表情面板占着键盘的位置），改成直接改内容。
+- 脚本插入文字时，浏览器不会像打字那样滚到光标；手机上单行输入框一失焦还会跳回开头。所以选完、粘贴或剪切后由 `lib/revealCaret.js` 滚动输入框，让光标和刚选的表情露出来，留言板露出整行（小图比光标高，只露出光标会切掉底边）。
 - 正在打拼音时选表情，先把没打完的字母留下，再插入。
 - 复制和剪切时换成名字，因为别的地方没有这个字体。粘贴时，中英文名字和 `[cat:…]` 代码都换回小图，其余只留纯文字。
 - 字体里是彩色矢量（COLR v0，Safari、Chrome、Edge、Firefox 都支持；只有 Safari／iOS 17.0 和 17.1 有缺陷，会显示成单色剪影或空白，17.2 已修复），约 115 KB，第一次打开面板时才下载。`unicode-range` 限定了范围，不影响别的字。
@@ -39,6 +40,7 @@
 | `frontend/public/stickers/cat/<id>.webp` | 图片，128 px，共约 74 KB |
 | `frontend/src/lib/stickers.js` | 表情清单和顺序、代码／字符／名字互转、长度 |
 | `frontend/src/components/Stickers.jsx` / `.css` | 共用的显示、按钮、面板和输入框逻辑（`useStickerInput`） |
+| `frontend/src/lib/revealCaret.js` | 把输入框滚到光标所在的位置 |
 | `frontend/src/components/cat-stickers.woff` | 输入框用的字体，由脚本生成，不要手改 |
 | `scripts/build_sticker_font.py` | 从图片生成字体；需要 fontTools、Pillow、numpy、opencv-python-headless |
 | `frontend/src/i18n/en.js` / `zh.js` 的 `stickers` | 名字 |
@@ -55,5 +57,5 @@
 ## 测试
 
 - `tests/test_stickers.py`：前后端名字和图片一致、字体和图片及顺序一致、推送显示名字、内容过滤不误伤、三处存取原样。
-- `frontend/src/lib/__tests__/stickers.test.js`：拆分、互转、长度。
-- `frontend/tests/cat-stickers-check.mjs`：浏览器检查和截图，三处 × 390／1440 × 浅色／深色。电脑宽度还会测输入框：拼音、前后和中间打字、选中、删除、撤销、复制剪切粘贴、回车、字数上限。真手机的键盘测不了，要用真机看。截图写到 `SHOT_DIR`，不进仓库。
+- `frontend/src/lib/__tests__/stickers.test.js`：拆分、互转、长度。`revealCaret.test.js`：滚动位置的计算。
+- `frontend/tests/cat-stickers-check.mjs`：浏览器检查和截图，三处 × 390／1440 × 浅色／深色。电脑宽度还会测输入框：拼音、前后和中间打字、选中、删除、撤销、复制剪切粘贴、回车、字数上限。两种宽度都会测：字比输入框长时，在末尾和中间选表情，表情和光标都看得见。真手机的键盘测不了，要用真机看。截图写到 `SHOT_DIR`，不进仓库。

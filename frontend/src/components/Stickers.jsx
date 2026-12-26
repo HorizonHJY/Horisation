@@ -4,6 +4,7 @@ import {
   STICKERS, composerMax, encodeStickers, nameStickers, splitStickers,
   stickerChar, stickerLabel, stickerName, stickerSrc, typeStickers,
 } from '../lib/stickers'
+import { revealCaret } from '../lib/revealCaret'
 import './Stickers.css'
 
 /* The one renderer, picker and composer hook for cat stickers. Friend chat,
@@ -60,8 +61,13 @@ const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches
 
 /* An edit made the way typing makes it: at the selection, within maxLength,
    with an input event, and undoable. Setting the value instead would empty the
-   field's undo history. False when the browser did not do it. */
-const edit = (command, text) => Boolean(document.execCommand?.(command, false, text))
+   field's undo history. False when the browser did not do it. Unlike typing,
+   it leaves the field where it was scrolled. */
+const edit = (el, command, text) => {
+  const done = Boolean(document.execCommand?.(command, false, text))
+  if (done) revealCaret(el, el.selectionEnd)
+  return done
+}
 
 /** Sticker behaviour for one composer. Spread `fieldProps` on the field, whose
  *  class must include `stk-field`, and render `note` beside it. Send `stored`,
@@ -81,15 +87,33 @@ export function useStickerInput({ inputRef, value, setValue, max, onFull }) {
   // which would bring the keyboard up over the picker.
   useLayoutEffect(() => {
     const el = inputRef.current
-    if (moveTo.current !== null && document.activeElement === el) el.setSelectionRange(moveTo.current, moveTo.current)
+    const at = moveTo.current
     moveTo.current = null
+    if (!el || at === null) return
+    if (document.activeElement === el) el.setSelectionRange(at, at)
+    revealCaret(el, at)
   }, [value])   // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** The selection: the field's own, or while it is blurred the last one. */
+  const selection = (el) => {
+    const end = el.value.length
+    return document.activeElement === el ? [el.selectionStart, el.selectionEnd]
+      : left.current.value === el.value ? left.current.at
+      : [end, end]
+  }
+
   const toggle = () => {
-    // On touch the picker takes the keyboard's place.
-    if (!open && isTouch()) inputRef.current?.blur()
-    // So the first sticker picked does not wait for the font.
-    if (!open) document.fonts?.load('16px "Arch Bay Stickers"', stickerChar(STICKERS[0])).catch(() => {})
+    const el = inputRef.current
+    if (!open && el) {
+      // On touch the picker takes the keyboard's place.
+      if (isTouch()) { el.blur(); revealCaret(el, selection(el)[1]) }
+      // So the first sticker picked does not wait for the font. One picked
+      // sooner grows when the font comes.
+      const font = '16px "Arch Bay Stickers"', char = stickerChar(STICKERS[0])
+      if (document.fonts?.check(font, char) === false) {
+        document.fonts.load(font, char).then(() => { if (inputRef.current === el) revealCaret(el, selection(el)[1]) }, () => {})
+      }
+    }
     setOpen(!open)
   }
 
@@ -97,7 +121,8 @@ export function useStickerInput({ inputRef, value, setValue, max, onFull }) {
     const caret = start + text.length
     left.current = { value: el.value.slice(0, start) + text + el.value.slice(end), at: [caret, caret] }
     // The same text again renders nothing, and would leave this for a later edit.
-    if (left.current.value !== value) moveTo.current = caret
+    if (left.current.value === value) revealCaret(el, caret)
+    else moveTo.current = caret
     setValue(left.current.value)
   }
   const insert = (id) => {
@@ -110,15 +135,13 @@ export function useStickerInput({ inputRef, value, setValue, max, onFull }) {
       el.setSelectionRange(...left.current.at)
     }
     const text = el.value
-    const at = document.activeElement === el ? [el.selectionStart, el.selectionEnd]
-      : left.current.value === text ? left.current.at
-      : [text.length, text.length]
+    const at = selection(el)
     const char = stickerChar(id)
     if (encodeStickers(text.slice(0, at[0]) + char + text.slice(at[1])).length > max) { onFull?.(); return }
     if (isTouch()) { replace(el, at, char); return }
     el.focus()
     el.setSelectionRange(...at)
-    if (!edit('insertText', char)) replace(el, at, char)
+    if (!edit(el, 'insertText', char)) replace(el, at, char)
   }
 
   // Outside this site nothing draws the character, so a copy carries names,
@@ -130,13 +153,13 @@ export function useStickerInput({ inputRef, value, setValue, max, onFull }) {
     if (named === picked) return
     e.preventDefault()
     e.clipboardData.setData('text/plain', named)
-    if (e.type === 'cut' && !edit('delete')) replace(el, [el.selectionStart, el.selectionEnd], '')
+    if (e.type === 'cut' && !edit(el, 'delete')) replace(el, [el.selectionStart, el.selectionEnd], '')
   }
   const onPaste = (e) => {
     const plain = e.clipboardData.getData('text/plain')
     const typed = typeStickers(plain)
     // Left to the browser, the names stay words here but still send as stickers.
-    if (typed !== plain && edit('insertText', typed)) e.preventDefault()
+    if (typed !== plain && edit(e.currentTarget, 'insertText', typed)) e.preventDefault()
   }
 
   const onBlur = (e) => {

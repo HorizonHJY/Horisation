@@ -6,7 +6,8 @@
 // [cat:…] codes, and the conversation draws them. With a mouse and keyboard
 // the field is also put through what a text field must do: pinyin input,
 // typing around a sticker, selection, deletion, undo, copy, cut, paste, Enter,
-// the length limit. Nowhere may a raw [cat:…] code be visible, and nothing may
+// the length limit. With more text than the field shows, the sticker just
+// picked and the caret must be in view. Nowhere may a raw [cat:…] code be visible, and nothing may
 // widen the page. A phone's own keyboard cannot be tested here.
 //
 // Env: PLAYWRIGHT_MODULE, CHROME_PATH, TEST_URL, SHOT_DIR
@@ -174,6 +175,54 @@ async function checkField({ page, field, place, max, pick, lang, got }) {
   assert.equal(await field.evaluate(el => el.matches(':placeholder-shown')), true, 'placeholder')
 }
 
+/** More text than the field shows: a sticker picked at the end or in the
+ *  middle is in view afterwards, wherever the field was scrolled before. */
+async function checkInView({ page, field, place, pick, openPicker, shot }) {
+  const board = place === 'board'
+  const axis = board ? 'scrollTop' : 'scrollLeft'
+  const read = () => field.evaluate((el, k) => el[k], axis)
+  const scrollTo = v => field.evaluate((el, [k, to]) => { el[k] = to; return el[k] }, [axis, v])
+  const start = async (value, caret, from) => {
+    await field.fill(value)
+    await field.evaluate((el, i) => { el.focus(); el.setSelectionRange(i, i) }, caret)
+    await openPicker()
+    await scrollTo(from)
+  }
+  const words = '一二三四五六七八九十'
+
+  // At the end, three in a row: the field is as far along as it goes.
+  const long = board ? '一\n二\n三\n' : words.repeat(12)
+  await start(long, long.length, 0)
+  for (const id of ['cry', 'eat', 'cool']) await pick(id)
+  const end = await read()
+  await page.screenshot({ path: shot })
+  const furthest = await scrollTo(1e6)
+  assert.ok(furthest > 8, 'the text fits, so this proves nothing')
+  assert.ok(furthest - end <= 2, `picked at the end, ${furthest - end}px out of view`)
+
+  // In the middle. The browser scrolls to the caret when a letter is typed, so
+  // if it has to move then, the caret was out of view.
+  const middle = words.repeat(30)
+  for (const from of [0, 1e6]) {
+    await start(board ? middle.slice(0, 200) : middle, board ? 100 : 150, from)
+    await pick('cry')
+    const mine = await read()
+    await field.evaluate((el, i) => { el.focus({ preventScroll: true }); el.setSelectionRange(i, i) }, board ? 101 : 151)
+    await page.keyboard.type('x')
+    const typed = await read()
+    assert.ok(Math.abs(typed - mine) <= 2, `picked in the middle, from ${from}: ${mine}, typing moves it to ${typed}`)
+  }
+  if (board) for (const from of [0, 1e6]) {
+    await start('一\n'.repeat(9) + '一', 9, from)   // the end of the fifth line
+    await pick('cry')
+    const cut = await field.evaluate(el => {
+      const c = getComputedStyle(el), line = parseFloat(c.lineHeight), top = parseFloat(c.paddingTop) + 4 * line
+      return { above: el.scrollTop - top, below: top + line - el.scrollTop - el.clientHeight }
+    })
+    assert.ok(cut.above <= 1 && cut.below <= 1, `the line is cut off, from ${from}: ${JSON.stringify(cut)}`)
+  }
+}
+
 async function run(place, width, theme, lang) {
   const P = PLACES[place]
   const tag = `${place}-${width}-${theme}-${lang}`
@@ -268,11 +317,13 @@ async function run(place, width, theme, lang) {
       await checkField({ page, field, place, max: P.max, pick, lang, got })
     }
 
-    // What goes to Horizon: words and stickers together in the field.
     const openPicker = async () => {
       await page.locator(`${P.scope} .stk-toggle[aria-expanded=false]`).click({ timeout: 500 }).catch(() => {})
       await page.waitForTimeout(300)
     }
+    await checkInView({ page, field, place, pick, openPicker, shot: path.join(OUT, `${tag}-4-long.png`) })
+
+    // What goes to Horizon: words and stickers together in the field.
     const words = lang === 'zh' ? ['开完会就去吃饭', '快点'] : ['Lunch right after this', 'hurry']
     await field.fill(words[0] + EAT + COOL + words[1] + CRY)
     await openPicker()
