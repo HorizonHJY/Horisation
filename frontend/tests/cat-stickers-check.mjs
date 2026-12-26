@@ -87,16 +87,14 @@ async function checkField({ page, field, place, max, pick, lang, got }) {
     await field.evaluate(el => [el.value, el.selectionStart, el.selectionEnd]),
     [value, ...[caret].flat().length === 2 ? caret : [caret, caret]], what)
   const press = async (...keys) => { for (const k of keys) await page.keyboard.press(k) }
-  const start = async (value, caret) => {
-    await field.fill(value)
-    await field.evaluate((el, at) => { el.focus(); el.setSelectionRange(at, at) }, caret)
-  }
+  const caretTo = at => field.evaluate((el, i) => { el.focus(); el.setSelectionRange(i, i) }, at)
+  const start = async (value, caret) => { await field.fill(value); await caretTo(caret) }
 
   // Undo and redo, then typing on both sides and between two stickers.
   await start('ab', 1)
   await pick('cry');                       await is(`a${CRY}b`, 2, 'insert')
-  await press('Control+z');                await is('ab', 1, 'undo a sticker')
-  await press('Control+Shift+z');          assert.equal(await field.inputValue(), `a${CRY}b`, 'redo')
+  await press('ControlOrMeta+z');                await is('ab', 1, 'undo a sticker')
+  await press('ControlOrMeta+Shift+z');          assert.equal(await field.inputValue(), `a${CRY}b`, 'redo')
   await start(`a${CRY}b`, 2)
   await pick('eat')
   await press('ArrowLeft', 'x');           await is(`a${CRY}x${EAT}b`, 3, 'type between')
@@ -105,11 +103,11 @@ async function checkField({ page, field, place, max, pick, lang, got }) {
   // Selecting and deleting take whole stickers.
   await press('Shift+ArrowRight');         await is(`ay${CRY}x${EAT}b`, [2, 3], 'select one')
   await press('z');                        await is(`ayzx${EAT}b`, 3, 'type over it')
-  await press('End', 'ArrowLeft', 'Backspace'); await is('ayzxb', 4, 'Backspace')
-  await press('Control+z');                assert.equal(await field.inputValue(), `ayzx${EAT}b`, 'undo a deletion')
+  await caretTo(5); await press('Backspace');   await is('ayzxb', 4, 'Backspace')
+  await press('ControlOrMeta+z');                assert.equal(await field.inputValue(), `ayzx${EAT}b`, 'undo a deletion')
   await start(`${CRY}${EAT}`, 0)
   await press('Delete');                   await is(EAT, 0, 'Delete')
-  await press('Control+a'); await pick('cry'); await is(CRY, 1, 'over a selection')
+  await press('ControlOrMeta+a'); await pick('cry'); await is(CRY, 1, 'over a selection')
 
   // Pinyin: the half-typed letters, the word, and Enter while composing.
   const ime = await page.context().newCDPSession(page)
@@ -128,18 +126,18 @@ async function checkField({ page, field, place, max, pick, lang, got }) {
   // Copy and cut carry names; pasting them, or plain text, gives them back.
   await withClipboard(async () => {
     const copied = () => page.evaluate(() => navigator.clipboard.readText())
-    const put = text => page.evaluate(v => navigator.clipboard.writeText(v), text)
+    const putClip = text => page.evaluate(v => navigator.clipboard.writeText(v), text)
     await start(`a${CRY}b`, 0)
-    await press('Control+a', 'Control+c')
+    await press('ControlOrMeta+a', 'ControlOrMeta+c')
     assert.equal(await copied(), `a${cry}b`, 'copy')
-    await press('End', 'Control+v');       await is(`a${CRY}ba${CRY}b`, 6, 'paste')
-    await press('Control+z');              assert.equal(await field.inputValue(), `a${CRY}b`, 'undo a paste')
-    await press('Control+a', 'Control+x'); await is('', 0, 'cut')
+    await caretTo(3); await press('ControlOrMeta+v');       await is(`a${CRY}ba${CRY}b`, 6, 'paste')
+    await press('ControlOrMeta+z');              assert.equal(await field.inputValue(), `a${CRY}b`, 'undo a paste')
+    await press('ControlOrMeta+a', 'ControlOrMeta+x'); await is('', 0, 'cut')
     assert.equal(await copied(), `a${cry}b`, 'cut')
-    await press('Control+z');              assert.equal(await field.inputValue(), `a${CRY}b`, 'undo a cut')
-    await put('1\n[Eating cat][猫猫大哭][cat:cry][cat:nope]')
+    await press('ControlOrMeta+z');              assert.equal(await field.inputValue(), `a${CRY}b`, 'undo a cut')
+    await putClip('1\n[Eating cat][猫猫大哭][cat:cry][cat:nope]')
     await start('', 0)
-    await press('Control+v')
+    await press('ControlOrMeta+v')
     const pasted = await field.inputValue()
     assert.ok(pasted.endsWith(`${EAT}${CRY}${CRY}[cat:nope]`), `paste names and codes: ${JSON.stringify(pasted)}`)
     assert.equal(pasted.includes('\n'), place === 'board', 'line breaks')
@@ -147,7 +145,7 @@ async function checkField({ page, field, place, max, pick, lang, got }) {
       'text/html': new Blob(['<b>bold</b><img src="/stickers/cat/cry.webp">'], { type: 'text/html' }),
       'text/plain': new Blob(['bold'], { type: 'text/plain' }) })]))
     await start('', 0)
-    await press('Control+v');              await is('bold', 4, 'only text is pasted')
+    await press('ControlOrMeta+v');              await is('bold', 4, 'only text is pasted')
   })
 
   // The limit counts what is stored: nine characters for [cat:cry].

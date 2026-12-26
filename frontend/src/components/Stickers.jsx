@@ -96,14 +96,19 @@ export function useStickerInput({ inputRef, value, setValue, max, onFull }) {
   const replace = (el, [start, end], text) => {
     const caret = start + text.length
     left.current = { value: el.value.slice(0, start) + text + el.value.slice(end), at: [caret, caret] }
-    moveTo.current = caret
+    // The same text again renders nothing, and would leave this for a later edit.
+    if (left.current.value !== value) moveTo.current = caret
     setValue(left.current.value)
   }
   const insert = (id) => {
     const el = inputRef.current
     if (!el) return
     // Half-typed pinyin is settled first, or the sticker would replace it.
-    if (composing.current) el.blur()
+    if (composing.current) {
+      el.blur()
+      el.focus()
+      el.setSelectionRange(...left.current.at)
+    }
     const text = el.value
     const at = document.activeElement === el ? [el.selectionStart, el.selectionEnd]
       : left.current.value === text ? left.current.at

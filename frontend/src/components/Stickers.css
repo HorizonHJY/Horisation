@@ -12,7 +12,7 @@
 
 /* In a text field a sticker is one character and this font draws it: see
    lib/stickers.js. The range keeps it off every other character, and unloaded
-   until a sticker is typed. Built by scripts/build_sticker_font.py. */
+   until the picker opens or a sticker is typed. Built by scripts/build_sticker_font.py. */
 @font-face {
   font-family: 'Arch Bay Stickers';
   src: url('./cat-stickers.woff') format('woff');

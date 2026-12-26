@@ -10,7 +10,8 @@ from frontend/public/stickers/cat/<id>.webp. Run it again whenever either
 changes; tests/test_stickers.py fails when the font is behind.
 
 The format is COLR/CPAL version 0, flat coloured layers, because that is the
-one colour-font format Safari, Chrome, Edge and Firefox all draw. Each picture
+one colour-font format Safari, Chrome, Edge and Firefox all draw (all but Safari
+17.0 and 17.1, which had a bug). Each picture
 is cut into LAYERS shades, darkest at the bottom; a layer covers its own shade
 and every lighter one, so no gap can show between two of them.
 
