@@ -361,7 +361,7 @@ Levels: 新村民 0 / 老村民 100 / 村民代表 450 / 村委委员 1500 / 村
 
 ### Who Is the Undercover `/api/undercover/`
 - `POST /rooms` · `POST /rooms/<code>/join` · `GET /rooms/<code>` · `POST /rooms/<code>/start|reveal|leave`
-- 表：`uc_rooms`、`uc_players`；题库 `Backend/data/undercover_words.json`
+- 表：`uc_rooms`、`uc_players`；题库 `Backend/data/undercover_words.json`（90 组，没有英文版；每组 `[平民词, 卧底词]`，每个词全库只出现一次、最多 6 个字，检查在 `tests/test_undercover_words.py`）
 - 页面 `/fun/undercover`
 
 ### Cheese Thief `/api/cheese-thief/` (奶酪大盗)
