@@ -33,6 +33,7 @@ import {
   Sprout,
   VenetianMask,
   Rat,
+  Spade,
   UserCog,
   ServerCog,
   History,
@@ -90,6 +91,7 @@ export const NAV_SECTIONS = [
       { to: '/fun/truth-or-dare',  icon: Sparkles, label: 'nav.truthOrDare', dockLabel: 'nav.dock.truthOrDare' },
       { to: '/fun/undercover',     icon: VenetianMask, label: 'nav.undercover', dockLabel: 'nav.dock.undercover' },
       { to: '/fun/cheese-thief',   icon: Rat, label: 'nav.cheeseThief', dockLabel: 'nav.dock.cheeseThief' },
+      { to: '/fun/poker',          icon: Spade, label: 'nav.poker', dockLabel: 'nav.dock.poker' },
     ],
   },
   {

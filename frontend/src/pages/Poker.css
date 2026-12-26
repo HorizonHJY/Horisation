@@ -1,0 +1,146 @@
+/* Texas Hold'em chip scorer (/fun/poker). Tokens only, so the dark theme
+   follows without a rule of its own. Buttons, fields, tabs, toast and the
+   confirm dialog are the shared ones; this file lays the cards and rows out. */
+.pk-page { --page-body-max: 640px; padding-bottom: 72px; }
+
+.pk-tabs { width: 100%; margin-bottom: 16px; }
+
+.pk-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  margin-bottom: 14px;
+}
+.pk-card__title {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  margin: 0 0 14px;
+  font-size: 15px; font-weight: 600; color: var(--text-primary);
+}
+.pk-card__title--sub { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-soft); }
+.pk-card__count { font-family: var(--font-body); font-size: 12.5px; font-weight: 400; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+.pk-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pk-fields--two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-soft); }
+.pk-field { display: flex; flex-direction: column; gap: 6px; margin: 0; min-width: 0; }
+.pk-field__label { font-size: 12.5px; color: var(--text-secondary); }
+
+.pk-num {
+  min-height: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;            /* 16px: iOS does not zoom the page on focus */
+}
+
+.pk-rows { list-style: none; margin: 0; padding: 0; }
+.pk-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 112px 44px;
+  align-items: center; gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border-soft);
+}
+.pk-row:first-child { border-top: 0; padding-top: 0; }
+.pk-row__seat { font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; text-align: center; }
+.pk-row__name {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  min-width: 0;
+  font-size: 15px; color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.pk-row__sub { flex-basis: 100%; font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+.pk-row--play { grid-template-columns: minmax(0, 1fr) 104px auto; }
+.pk-row--play.is-out .pk-row__name { color: var(--text-muted); }
+.pk-row__actions { display: flex; gap: 6px; }
+.pk-row__actions .btn { min-height: 44px; min-width: 56px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.pk-row--settle { grid-template-columns: minmax(0, 1fr) 120px 76px; }
+
+.pk-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px;
+  border: 0; border-radius: var(--radius-sm); background: transparent;
+  color: var(--text-muted); cursor: pointer;
+}
+.pk-icon-btn:hover { background: var(--bg-subtle); color: var(--danger-text); }
+
+.pk-tag {
+  flex: none;
+  font-size: 11.5px; line-height: 1; padding: 4px 7px; border-radius: 999px;
+  color: var(--accent-text); background: var(--accent-soft);
+}
+.pk-tag--button { color: var(--bg-surface); background: var(--text-primary); }
+.pk-tag--out { color: var(--text-muted); background: var(--bg-subtle); }
+
+.pk-add { display: flex; gap: 8px; margin-top: 14px; }
+.pk-add .form-control { min-height: 44px; font-size: 16px; min-width: 0; }
+.pk-add__btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; white-space: nowrap; }
+
+.pk-hint { margin: 12px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--text-muted); }
+.pk-hint--top { margin: -6px 0 12px; }
+.pk-empty { margin: 0; padding: 8px 0; font-size: 14px; color: var(--text-muted); }
+.pk-warn { margin: 0 0 10px; font-size: 13px; color: var(--warning-text); }
+
+.pk-foot { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin-top: 18px; }
+.pk-foot--row { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+.pk-foot--row .btn { flex: 1 1 auto; min-height: 44px; }
+.pk-main { min-height: 48px; font-size: 16px; font-weight: 600; }
+.pk-foot .pk-hint { text-align: center; }
+
+/* The hand card */
+.pk-hand__no {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-size: 30px; line-height: 1.1; font-weight: 600; color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.pk-seats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; }
+.pk-seat { background: var(--bg-subtle); border-radius: var(--radius-md); padding: 10px 12px; min-width: 0; }
+.pk-seat dt { font-size: 12px; font-weight: 400; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.pk-seat dd { margin: 4px 0 0; }
+.pk-seat__name { display: block; font-size: 17px; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.pk-seat__amt { display: block; margin-top: 2px; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.pk-hand__actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; }
+.pk-hand__actions .btn { min-height: 48px; }
+
+/* Settlement */
+.pk-net { text-align: right; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.pk-net.is-up { color: var(--success-text); }
+.pk-net.is-down { color: var(--danger-text); }
+
+.pk-check {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px;
+  margin-top: 14px; padding: 10px 12px;
+  border-radius: var(--radius-md); background: var(--bg-subtle);
+  font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums;
+}
+.pk-check strong { margin-left: auto; font-weight: 600; color: var(--text-secondary); }
+.pk-check.is-ok strong { color: var(--success-text); }
+.pk-check.is-off strong { color: var(--danger-text); }
+
+.pk-rank { list-style: none; margin: 0; padding: 0; }
+.pk-rank li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; }
+.pk-rank li + li { border-top: 1px solid var(--border-soft); }
+.pk-rank__name { font-size: 15px; color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; }
+
+.pk-transfers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pk-transfers li {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: var(--radius-md); background: var(--bg-subtle);
+}
+.pk-transfers__who { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; font-size: 15px; color: var(--text-primary); overflow-wrap: anywhere; }
+.pk-transfers__who svg { flex: none; color: var(--text-muted); }
+.pk-transfers strong { flex: none; font-size: 16px; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 480px) {
+  .pk-card { padding: 14px; }
+  .pk-fields { gap: 8px; }
+  .pk-row { grid-template-columns: 18px minmax(0, 1fr) 96px 44px; gap: 8px; }
+  /* Name on its own line, the count and its two buttons under it. */
+  .pk-row--play { grid-template-columns: minmax(0, 1fr) auto; }
+  .pk-row--play .pk-row__name { grid-column: 1 / -1; }
+  .pk-row--settle { grid-template-columns: minmax(0, 1fr) 104px 64px; }
+  .pk-seat { padding: 9px 10px; }
+  .pk-seat__name { font-size: 16px; }
+}

@@ -37,7 +37,7 @@ const GROUPS = [
   { key: 'trade',   path: '/market',            bar: ['/market', '/tasks', '/sublets', '/fx'], active: 0 },
   { key: 'social',  path: '/feedback',          bar: ['/friends', '/groups', '/feedback', '/places'], active: 2 },
   { key: 'fun',     path: '/bazi',              bar: ['/tarot', '/bazi', '/mbti', '/pet', '/farm'], active: 1 },
-  { key: 'game',    path: '/fun/truth-or-dare', bar: ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief'], active: 1 },
+  { key: 'game',    path: '/fun/truth-or-dare', bar: ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief', '/fun/poker'], active: 1 },
   { key: 'toolkit', path: '/hormemo',           bar: ['/hormemo', '/travel', '/bill-split'], active: 0 },
 ]
 
@@ -366,7 +366,7 @@ async function asides() {
 }
 async function roles() {
   for (const [name, role, loggedIn, route, want] of [
-    ['role user: four games', 'user', true, '/fun/undercover', '/fun/gomoku-online,/fun/truth-or-dare,/fun/undercover,/fun/cheese-thief'],
+    ['role user: five games', 'user', true, '/fun/undercover', '/fun/gomoku-online,/fun/truth-or-dare,/fun/undercover,/fun/cheese-thief,/fun/poker'],
     ['role user: two tools', 'user', true, '/travel', '/hormemo,/travel'],
     ['role user: Farm, no Pet', 'user', true, '/tarot', '/tarot,/bazi,/mbti,/farm'],
     ['guest on the board: no bar', null, false, '/feedback', null],
