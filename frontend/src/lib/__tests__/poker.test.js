@@ -55,13 +55,18 @@ test('players: trimmed, unique whatever the case, capped', () => {
   assert.equal(removePlayer(g, id(g, 'Amy')).players.length, MAX_PLAYERS - 1)
 })
 
-test('changing the starting stack moves players still on the default, in setup only', () => {
+test('the starting stack: followed before the first hand unless set by hand, never after', () => {
   let g = table('Amy', 'Bo')
-  g = setBuyIn(g, id(g, 'Bo'), 2500)
-  g = setStack(g, 2000)
-  assert.deepEqual(g.players.map(p => p.buyIn), [2000, 2500])
-  g = setStack(startGame(g), 3000)
-  assert.deepEqual(g.players.map(p => p.buyIn), [2000, 2500])
+  g = setBuyIn(g, id(g, 'Bo'), 500)
+  // Typed digit by digit: 5, 50, 500, 5000. Bo's own 500 is not mistaken for the default.
+  for (const typed of ['5', '50', '500', '5000']) g = setStack(g, typed)
+  assert.deepEqual(g.players.map(p => p.buyIn), [5000, 500])
+  // Mid-game, from either tab: chips already bought stay as they are.
+  g = nextHand(startGame(g))
+  g = setStack({ ...g, phase: 'setup' }, 2000)
+  assert.deepEqual(g.players.map(p => p.buyIn), [5000, 500])
+  assert.equal(g.stack, 2000)
+  assert.equal(rebuy(g, id(g, 'Amy')).players[0].buyIn, 7000)
 })
 
 test('a rebuy adds one starting stack and seats the player again', () => {
@@ -93,20 +98,48 @@ test('blinds: heads-up, the button posts the small blind', () => {
   assert.deepEqual(names(g, blindSeats(g)), { button: 'Bo', sb: 'Bo', bb: 'Amy' })
 })
 
-test('blinds skip a player who left the table', () => {
+test('leaving the table changes the next hand, not this one', () => {
   let g = startGame(table('Amy', 'Bo', 'Cy', 'Di'))
   g = toggleOut(g, id(g, 'Bo'))
-  assert.deepEqual(names(g, blindSeats(g)), { button: 'Amy', sb: 'Cy', bb: 'Di' })
+  assert.deepEqual(names(g, blindSeats(g)), { button: 'Amy', sb: 'Bo', bb: 'Cy' })
   g = nextHand(g)
   assert.deepEqual(names(g, blindSeats(g)), { button: 'Cy', sb: 'Di', bb: 'Amy' })
-  // The button's own player leaves: it sits with the next one still seated.
+  // The dealer busts and leaves before "next hand": the button goes to the
+  // next seat once, not twice.
   g = toggleOut(g, id(g, 'Cy'))
+  assert.deepEqual(names(g, blindSeats(g)), { button: 'Cy', sb: 'Di', bb: 'Amy' })
+  g = nextHand(g)
   assert.deepEqual(names(g, blindSeats(g)), { button: 'Di', sb: 'Di', bb: 'Amy' })
   g = nextHand(g)
   assert.deepEqual(names(g, blindSeats(g)), { button: 'Amy', sb: 'Amy', bb: 'Di' })
-  g = toggleOut(g, id(g, 'Di'))
+})
+
+test('the dealer leaving, four at the table: nobody is skipped', () => {
+  let g = nextHand(nextHand(startGame(table('A', 'B', 'C', 'D'))))
+  assert.deepEqual(names(g, blindSeats(g)), { button: 'C', sb: 'D', bb: 'A' })
+  g = nextHand(toggleOut(g, id(g, 'C')))
+  assert.deepEqual(names(g, blindSeats(g)), { button: 'D', sb: 'A', bb: 'B' })
+})
+
+test('fewer than two seated: no blinds until someone is back', () => {
+  let g = startGame(table('Amy', 'Bo', 'Cy'))
+  g = toggleOut(toggleOut(g, id(g, 'Bo')), id(g, 'Cy'))
+  g = nextHand(g)
+  assert.equal(g.hand, 2)
   assert.equal(blindSeats(g), null)
-  assert.equal(nextHand(g).hand, g.hand + 1)
+  g = toggleOut(g, id(g, 'Cy'))
+  assert.deepEqual(names(g, blindSeats(g)), { button: 'Amy', sb: 'Amy', bb: 'Cy' })
+})
+
+test('previous hand is a true undo, whoever sat down or left since', () => {
+  let g = nextHand(startGame(table('Amy', 'Bo', 'Cy', 'Di')))
+  const before = blindSeats(g)
+  g = nextHand(g)
+  g = toggleOut(g, id(g, 'Amy'))
+  g = prevHand(g)
+  assert.equal(g.hand, 2)
+  assert.deepEqual(blindSeats(g), before)
+  assert.deepEqual(names(g, blindSeats(prevHand(g))), { button: 'Amy', sb: 'Bo', bb: 'Cy' })
 })
 
 test('blind sizes are whole chips', () => {

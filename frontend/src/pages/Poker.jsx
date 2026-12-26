@@ -37,7 +37,10 @@ function ChipInput({ value, onChange, id, label, className = '', placeholder }) 
       placeholder={placeholder}
       value={value ?? ''}
       onFocus={e => e.target.select()}
-      onChange={e => onChange(e.target.value.replace(/[^0-9]/g, ''))}
+      onChange={e => onChange(e.target.value
+        .replace(/[\uFF10-\uFF19]/g, d => String(d.charCodeAt(0) - 0xFF10))   // full-width digits from a CJK keyboard
+        .replace(/[.\u3002].*$/, '')                                          // whole chips: drop a pasted fraction
+        .replace(/[^0-9]/g, ''))}
     />
   )
 }
@@ -232,7 +235,8 @@ export default function Poker() {
                             onClick={() => setGame(g => rebuy(g, p.id))}>
                       {t('games.poker.rebuy', { n: chips(game.stack) })}
                     </button>
-                    <button type="button" className="btn btn-sm btn-outline-secondary" aria-pressed={p.out}
+                    <button type="button" className="btn btn-sm btn-outline-secondary"
+                            aria-label={t(p.out ? 'games.poker.sitInOf' : 'games.poker.sitOutOf', { name: p.name })}
                             onClick={() => setGame(g => toggleOut(g, p.id))}>
                       {t(p.out ? 'games.poker.sitIn' : 'games.poker.sitOut')}
                     </button>
@@ -241,6 +245,7 @@ export default function Poker() {
               ))}
             </ul>
             {addRow}
+            <p className="pk-hint">{t('games.poker.sitOutHint')}</p>
           </section>
 
           <div className="pk-foot">

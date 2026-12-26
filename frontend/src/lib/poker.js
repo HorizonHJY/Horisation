@@ -16,7 +16,7 @@ export const MAX_NAME = 12
 export const MAX_CHIPS = 99_999_999
 
 export function newGame() {
-  return { v: 1, phase: 'setup', stack: 1000, sb: 5, bb: 10, players: [], hand: 0, button: null, nextId: 1 }
+  return { v: 1, phase: 'setup', stack: 1000, sb: 5, bb: 10, players: [], hand: 0, button: null, seats: null, history: [], nextId: 1 }
 }
 
 /** What a chip field holds: a whole number from 0 up, whatever was typed. */
@@ -31,15 +31,13 @@ const patchPlayer = (game, id, patch) => ({
   players: game.players.map(p => (p.id === id ? { ...p, ...patch(p) } : p)),
 })
 
-/** The starting stack. A player still on the old default follows it. */
+/** The starting stack. Before the first hand, a player whose chips were not
+ *  set by hand follows it. Once a hand has been played the buy-ins are chips
+ *  already bought: the new stack only sizes later rebuys and new players. */
 export function setStack(game, value) {
   const stack = toChips(value)
-  const inSetup = game.phase === 'setup'
-  return {
-    ...game,
-    stack,
-    players: game.players.map(p => (inSetup && p.buyIn === game.stack ? { ...p, buyIn: stack } : p)),
-  }
+  if (game.hand > 0) return { ...game, stack }
+  return { ...game, stack, players: game.players.map(p => (p.custom ? p : { ...p, buyIn: stack })) }
 }
 
 export function setBlinds(game, { sb = game.sb, bb = game.bb }) {
@@ -52,15 +50,15 @@ export function addPlayer(game, rawName) {
   if (!name) return { game, error: 'EMPTY' }
   if (game.players.length >= MAX_PLAYERS) return { game, error: 'FULL' }
   if (game.players.some(p => p.name.toLowerCase() === name.toLowerCase())) return { game, error: 'DUPLICATE' }
-  const player = { id: game.nextId, name, buyIn: game.stack, final: null, out: false }
+  const player = { id: game.nextId, name, buyIn: game.stack, custom: false, final: null, out: false }
   return { game: { ...game, players: [...game.players, player], nextId: game.nextId + 1 }, error: null }
 }
 
 export function removePlayer(game, id) {
-  return { ...game, players: game.players.filter(p => p.id !== id), button: game.button === id ? null : game.button }
+  return { ...game, players: game.players.filter(p => p.id !== id), button: game.button === id ? null : game.button, seats: null }
 }
 
-export const setBuyIn = (game, id, value) => patchPlayer(game, id, () => ({ buyIn: toChips(value) }))
+export const setBuyIn = (game, id, value) => patchPlayer(game, id, () => ({ buyIn: toChips(value), custom: true }))
 
 /** One more starting stack for a player who bought back in. */
 export const rebuy = (game, id) => patchPlayer(game, id, p => ({ buyIn: Math.min(p.buyIn + game.stack, MAX_CHIPS), out: false }))
@@ -74,58 +72,63 @@ export const toggleOut = (game, id) => patchPlayer(game, id, p => ({ out: !p.out
 
 const seated = (game) => game.players.filter(p => !p.out)
 
-/* The seat the button is on, as an index into the seated players. When the
-   button's owner has left the table (or the game), it sits with the next
-   player still seated after their place. */
-function buttonIndex(game, seats) {
-  if (!seats.length) return -1
-  const at = seats.findIndex(p => p.id === game.button)
-  if (at >= 0) return at
-  const from = game.players.findIndex(p => p.id === game.button)
-  if (from < 0) return 0
-  for (let step = 1; step <= game.players.length; step++) {
-    const p = game.players[(from + step) % game.players.length]
-    const i = seats.findIndex(s => s.id === p.id)
-    if (i >= 0) return i
-  }
-  return 0
-}
-
-/** Who has the button and who posts the blinds this hand: player ids, or
- *  null when fewer than two are seated. Heads-up, the button is the small
- *  blind. */
-export function blindSeats(game) {
+/* Who posts what with the button on `buttonId`, among the players seated
+   right now: player ids, or null when fewer than two are seated. Heads-up,
+   the button is the small blind. */
+function seatsFor(game, buttonId) {
   const seats = seated(game)
-  if (seats.length < 2) return null
-  const b = buttonIndex(game, seats)
+  const b = seats.findIndex(p => p.id === buttonId)
+  if (seats.length < 2 || b < 0) return null
   const at = (k) => seats[(b + k) % seats.length].id
   if (seats.length === 2) return { button: at(0), sb: at(0), bb: at(1) }
   return { button: at(0), sb: at(1), bb: at(2) }
 }
 
+/* The first seated player after `fromId`'s place at the table, going round
+   in seat order. `fromId` itself may have left the table. */
+function nextSeated(game, fromId) {
+  const n = game.players.length
+  const from = game.players.findIndex(p => p.id === fromId)
+  for (let step = 1; step <= n; step++) {
+    const p = game.players[(from + step + n) % n]
+    if (!p.out) return p.id
+  }
+  return null
+}
+
+/** Who has the button and who posts the blinds this hand. Fixed when the
+ *  hand starts: a player who leaves or comes back during a hand changes the
+ *  next hand, not this one. Null when fewer than two were seated; then it is
+ *  worked out as soon as two are. */
+export function blindSeats(game) {
+  if (game.hand < 1) return null
+  return game.seats ?? seatsFor(game, seated(game).some(p => p.id === game.button) ? game.button : nextSeated(game, game.button))
+}
+
 export function startGame(game) {
   if (game.players.length < 2) return game
   if (game.hand > 0) return { ...game, phase: 'play' }
-  return { ...game, phase: 'play', hand: 1, button: game.players[0].id }
+  const button = (seated(game)[0] ?? game.players[0]).id
+  return { ...game, phase: 'play', hand: 1, button, seats: seatsFor(game, button), history: [] }
 }
 
-function moveButton(game, step) {
-  const seats = seated(game)
-  if (seats.length < 2) return game.button
-  // Always one seat on from the button the table is looking at.
-  const b = buttonIndex(game, seats)
-  return seats[(b + step + seats.length) % seats.length].id
-}
-
+/** The button moves to the next seated player after its owner's place, so a
+ *  dealer who has just left the table does not make it skip anyone. */
 export function nextHand(game) {
   if (game.hand < 1) return game
-  return { ...game, hand: game.hand + 1, button: moveButton(game, 1) }
+  const now = blindSeats(game)
+  const button = nextSeated(game, now?.button ?? game.button) ?? game.button
+  const history = [...(game.history || []), { button: game.button, seats: game.seats }].slice(-500)
+  return { ...game, hand: game.hand + 1, button, seats: seatsFor(game, button), history }
 }
 
-/** Undo for a mis-tap on "next hand". */
+/** Undo for a mis-tap on "next hand": the hand before, exactly as it was. */
 export function prevHand(game) {
   if (game.hand <= 1) return game
-  return { ...game, hand: game.hand - 1, button: moveButton(game, -1) }
+  const history = [...(game.history || [])]
+  const last = history.pop()
+  if (!last) return { ...game, hand: game.hand - 1, history }
+  return { ...game, hand: game.hand - 1, button: last.button, seats: last.seats, history }
 }
 
 export const goTo = (game, phase) => ({ ...game, phase })
@@ -137,7 +140,9 @@ export function rematch(game) {
     phase: 'setup',
     hand: 0,
     button: null,
-    players: game.players.map(p => ({ ...p, buyIn: game.stack, final: null, out: false })),
+    seats: null,
+    history: [],
+    players: game.players.map(p => ({ ...p, buyIn: game.stack, custom: false, final: null, out: false })),
   }
 }
 
@@ -175,13 +180,17 @@ export function parseStored(text) {
       id: Number.isInteger(p.id) ? p.id : i + 1,
       name: String(p.name ?? '').slice(0, MAX_NAME),
       buyIn: toChips(p.buyIn),
+      custom: !!p.custom,
       final: p.final === null || p.final === undefined ? null : toChips(p.final),
       out: !!p.out,
     }))
+    const ids = new Set(players.map(p => p.id))
+    const okSeats = (x) => (x && ['button', 'sb', 'bb'].every(k => ids.has(x[k])) ? { button: x.button, sb: x.sb, bb: x.bb } : null)
+    const history = (Array.isArray(g.history) ? g.history : []).slice(-500).map(h => ({ button: h?.button ?? null, seats: okSeats(h?.seats) }))
     const nextId = Math.max(Number(g.nextId) || 1, ...players.map(p => p.id + 1))
     return {
       v: 1, phase: g.phase, stack: toChips(g.stack), sb: toChips(g.sb), bb: toChips(g.bb),
-      players, hand: Math.max(0, Math.floor(Number(g.hand) || 0)), button: g.button ?? null, nextId,
+      players, hand: Math.max(0, Math.floor(Number(g.hand) || 0)), button: g.button ?? null, seats: okSeats(g.seats), history, nextId,
     }
   } catch { return newGame() }
 }

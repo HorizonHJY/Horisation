@@ -82,6 +82,14 @@ async function run(browser, base, { width, height, lang, theme }) {
   await page.keyboard.press('Enter')
   check(`${tag} a duplicate name is refused`, (await page.locator('.pk-row').count()) === 4)
   await page.fill('#pk-name', '')
+  // A player's own chips survive the stack being retyped digit by digit.
+  await fill(page.locator('.pk-row .pk-num').nth(1), 500)
+  await fields.nth(0).fill('')
+  await fields.nth(0).pressSequentially('5000')
+  check(`${tag} retyping the stack keeps a hand-set buy-in`,
+    JSON.stringify(await page.$$eval('.pk-row .pk-num', els => els.map(e => e.value))) === JSON.stringify(['5000', '500', '5000', '5000']))
+  await fill(page.locator('.pk-row .pk-num').nth(1), 2000)
+  await fill(fields.nth(0), 2000)
   await overflow('setup')
   await shot('02-setup')
 
@@ -102,7 +110,9 @@ async function run(browser, base, { width, height, lang, theme }) {
   await row(3).locator('.pk-row__actions .btn').first().click()
   check(`${tag} a rebuy adds one stack`, (await row(3).locator('.pk-num').inputValue()) === '4000')
   await row(2).locator('.pk-row__actions .btn').nth(1).click()
-  check(`${tag} a player away from the table is skipped`, JSON.stringify(await seats()) === JSON.stringify([NAMES[1], NAMES[3], NAMES[0]]), (await seats()).join(','))
+  check(`${tag} leaving the table does not change this hand`, JSON.stringify(await seats()) === JSON.stringify([NAMES[1], NAMES[2], NAMES[3]]), (await seats()).join(','))
+  await page.locator('.pk-hand__actions .pk-main').click()
+  check(`${tag} the next hand skips the player who left`, JSON.stringify(await seats()) === JSON.stringify([NAMES[3], NAMES[0], NAMES[1]]), (await seats()).join(','))
   await overflow('game')
   await shot('03-game')
 
@@ -116,7 +126,7 @@ async function run(browser, base, { width, height, lang, theme }) {
   await page.reload()
   await page.waitForSelector('.pk-hand')
   check(`${tag} a reload keeps the hand and the buy-ins`,
-    (await text('.pk-hand__no'))[0] === tr('handNo', { n: 2 }) && (await row(3).locator('.pk-num').inputValue()) === '4000')
+    (await text('.pk-hand__no'))[0] === tr('handNo', { n: 3 }) && (await seats())[0] === NAMES[3] && (await row(3).locator('.pk-num').inputValue()) === '4000')
 
   // Settle: 10,000 chips bought. Count them.
   await page.locator('.pk-foot .pk-main').click()
@@ -153,6 +163,10 @@ async function run(browser, base, { width, height, lang, theme }) {
   await tab(0); seen.push(await page.innerText('.pk-page'))
   const hit = seen.join('\n').match(MONEY)
   check(`${tag} no money wording on any tab`, !hit, hit ? hit[0] : '')
+  await fill(page.locator('.pk-fields .pk-num').nth(0), 3000)
+  check(`${tag} a new stack mid-game leaves chips already bought`,
+    JSON.stringify(await page.$$eval('.pk-row .pk-num', els => els.map(e => e.value))) === JSON.stringify(['2000', '2000', '2000', '4000']))
+  await fill(page.locator('.pk-fields .pk-num').nth(0), 2000)
   check(`${tag} a started game cannot drop a player from setup`, (await page.locator('.pk-icon-btn').count()) === 0)
 
   // Switching language from the top bar, no reload: the copy changes, the table stays.
