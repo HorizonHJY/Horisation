@@ -1,8 +1,8 @@
 {
-  "version": "1.0.97",
-  "display": "1.0.97",
-  "git_sha": "14df710",
-  "released_at": "2026-12-26T02:05:11Z",
-  "summary_zh": "首页投票现在可以设成多选，每个投票有 2 到 6 个选项，多选时自己写的选项可以和其他选项一起投。",
-  "summary_en": "Home polls can now be multiple choice, with 2 to 6 options, and you can add your own option alongside the others you pick."
+  "version": "1.0.98",
+  "display": "1.0.98",
+  "git_sha": "160ca6d",
+  "released_at": "2026-12-26T02:23:10Z",
+  "summary_zh": "谁是卧底新增 60 组词，现在共 90 组。",
+  "summary_en": "Who Is the Undercover has 60 new word pairs, 90 in total."
 }
