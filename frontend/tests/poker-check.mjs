@@ -116,7 +116,9 @@ async function run(browser, base, { width, height, lang, theme }) {
   check(`${tag} no loans yet`, (await text('.pk-empty')).includes(tr('noLoans')))
   await borrowN(3)
   await borrowN(3, 1500)
-  await borrowN(3, 500)
+  await row(3).locator('.pk-row__actions .btn').first().click()
+  await row(3).locator('.pk-borrow .pk-num').fill('500')
+  await page.keyboard.press('Enter')
   check(`${tag} each loan is a line: who and how many`,
     JSON.stringify(await page.$$eval('.pk-loans li', els => els.map(li => `${li.querySelector('.pk-loans__name').textContent}:${li.querySelector('strong').textContent}`)))
       === JSON.stringify([`${NAMES[3]}:2,000`, `${NAMES[3]}:1,500`, `${NAMES[3]}:500`]))

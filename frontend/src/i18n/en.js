@@ -3584,9 +3584,9 @@ const en = {
       "chipsN": "{n} chips",
       "chipsOnly": "Chips only.",
       "rematch": "Same players again",
-      "rematchConfirm": "The players stay. Buy-ins and counts are cleared, and the game starts again from hand 1.",
+      "rematchConfirm": "The players stay. Starting chips go back to the default, loans and counts are cleared, and the game starts again from hand 1.",
       "reset": "Clear everything",
-      "resetConfirm": "Players, buy-ins and results are all removed. This cannot be undone."
+      "resetConfirm": "Players, starting chips, loans and results are all removed. This cannot be undone."
     },
     "truthOrDare": {
       "title": "Truth or Dare",

@@ -27,7 +27,7 @@ function load() {
 
 /* A whole-chip field. Text with a numeric keypad rather than type=number: no
    spinner, no "e", no minus, and the scroll wheel cannot change a count. */
-function ChipInput({ value, onChange, id, label, className = '', placeholder }) {
+function ChipInput({ value, onChange, id, label, className = '', placeholder, onEnter, autoFocus = false }) {
   return (
     <input
       id={id}
@@ -36,7 +36,9 @@ function ChipInput({ value, onChange, id, label, className = '', placeholder }) 
       aria-label={label}
       placeholder={placeholder}
       value={value ?? ''}
+      autoFocus={autoFocus}
       onFocus={e => e.target.select()}
+      onKeyDown={onEnter ? (e => { if (e.key === 'Enter' && !isImeEnter(e)) onEnter() }) : undefined}
       onChange={e => onChange(e.target.value
         .replace(/[\uFF10-\uFF19]/g, d => String(d.charCodeAt(0) - 0xFF10))   // full-width digits from a CJK keyboard
         .replace(/[.\u3002\uFF0E].*$/, '')                                          // whole chips: drop a pasted fraction
@@ -75,6 +77,7 @@ export default function Poker() {
 
   const open = (phase) => {
     if (phase !== 'setup' && !enough) { showToast(t('games.poker.needTwo'), 'warning'); return }
+    setLoan(null)   // a half-entered loan does not follow the host to another tab
     setGame(g => (phase === 'play' ? startGame(g) : goTo(g, phase)))
   }
 
@@ -259,6 +262,7 @@ export default function Poker() {
                         <ChipInput
                           value={loan.amount} label={t('games.poker.loanAmountOf', { name: p.name })}
                           onChange={v => setLoan({ id: p.id, amount: v })}
+                          onEnter={lend} autoFocus
                         />
                         <button type="button" className="btn btn-primary" onClick={lend}>{t('games.poker.loanConfirm')}</button>
                         <button type="button" className="btn btn-outline-secondary" onClick={() => setLoan(null)}>{t('common.cancel')}</button>
@@ -404,14 +408,14 @@ export default function Poker() {
         <ConfirmDialog
           title={t('games.poker.rematch')} message={t('games.poker.rematchConfirm')}
           confirmLabel={t('games.poker.rematch')} destructive={false}
-          onConfirm={() => { setGame(rematch); setConfirm(null) }} onClose={() => setConfirm(null)}
+          onConfirm={() => { setGame(rematch); setLoan(null); setConfirm(null) }} onClose={() => setConfirm(null)}
         />
       )}
       {confirm === 'reset' && (
         <ConfirmDialog
           title={t('games.poker.reset')} message={t('games.poker.resetConfirm')}
           confirmLabel={t('games.poker.reset')}
-          onConfirm={() => { setGame(newGame()); setConfirm(null) }} onClose={() => setConfirm(null)}
+          onConfirm={() => { setGame(newGame()); setLoan(null); setConfirm(null) }} onClose={() => setConfirm(null)}
         />
       )}
       <Toast toast={toast} />

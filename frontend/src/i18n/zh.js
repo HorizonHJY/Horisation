@@ -3534,9 +3534,9 @@ const zh = {
       "chipsN": "{n} 筹码",
       "chipsOnly": "这里只算筹码。",
       "rematch": "原班人马再来",
-      "rematchConfirm": "保留玩家名单，买入和清点结果清零，从第 1 局重新开始。",
+      "rematchConfirm": "保留玩家名单。初始筹码回到默认值，借款记录和清点结果清空，从第 1 局重新开始。",
       "reset": "全部清空",
-      "resetConfirm": "玩家、买入和结果都会清掉，不能恢复。"
+      "resetConfirm": "玩家、初始筹码、借款记录和结果都会清掉，不能恢复。"
     },
     "truthOrDare": {
       "title": "真心话 · 大冒险",
