@@ -123,15 +123,17 @@ def list_places(is_admin=False):
     return [{'country': c, 'cities': [places[c][k] for k in sorted(places[c])]} for c in sorted(places)]
 
 
-def list_guides(country='', city='', offset=0, viewer=None, is_admin=False):
+def list_guides(country='', cities=(), offset=0, viewer=None, is_admin=False):
     """(cards, has_more), newest first. An admin also sees what was taken
-    down, or there would be no way back to it."""
+    down, or there would be no way back to it. `cities` are spellings of the
+    same place: a region from the list and what somebody typed for it."""
+    keys = {c.casefold() for c in cities if c}
     with travel_db.Session() as s:
         q = _listed(s, is_admin)
         if country:
             q = q.filter(TravelGuide.country == country)
-        if city:
-            q = q.filter(TravelGuide.city_key == city.casefold())
+        if keys:
+            q = q.filter(TravelGuide.city_key.in_(keys))
         rows = q.order_by(TravelGuide.updated_at.desc(), TravelGuide.id).offset(offset).limit(PAGE_SIZE + 1).all()
         return [_card(s, g, viewer, is_admin) for g in rows[:PAGE_SIZE]], len(rows) > PAGE_SIZE
 

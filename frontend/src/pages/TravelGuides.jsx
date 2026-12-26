@@ -6,7 +6,7 @@ import { pageIcon } from '../nav'
 import FramedPhoto from '../components/FramedPhoto'
 import { PageHead } from '../components/PageShell'
 import TravelTabs from '../components/TravelTabs'
-import { countryOptions, placeLabel, placeOptions } from '../lib/countries'
+import { countryOptions, placeGroups, placeLabel, placeOptions, regionFor } from '../lib/countries'
 import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
 
 function GuideCard({ guide: g }) {
@@ -37,10 +37,15 @@ export default function TravelGuides() {
   const [params, setParams] = useSearchParams()   // so coming back from a guide keeps the search
   const country = params.get('country') || ''
   const city = country ? params.get('city') || '' : ''
-  const [places, setPlaces] = useState([])
+  const [places, setPlaces] = useState(null)    // null: loading
   const [data, setData] = useState(null)      // { guides, has_more } | { error }
   const [loadingMore, setLoadingMore] = useState(false)
-  const query = new URLSearchParams({ ...(country && { country }), ...(city && { city }) }).toString()
+  // One entry for a place, whichever way its guides spell it.
+  const chosen = regionFor(country, city) || city
+  const groups = placeGroups(country, places?.find(p => p.country === country)?.cities || [])
+  const spellings = groups.find(g => g.value === chosen)?.cities || (city ? [city] : [])
+  const query = new URLSearchParams([...(country ? [['country', country]] : []), ...spellings.map(c => ['city', c])]).toString()
+  const ready = !city || places !== null
   const shown = useRef(query)
   shown.current = query
   const url = offset => `/api/travel/guides?${query}&offset=${offset}`
@@ -48,21 +53,22 @@ export default function TravelGuides() {
 
   useEffect(() => {
     let alive = true
-    api.get('/api/travel/guides/places').then(d => { if (alive && d.ok) setPlaces(d.places) })
+    api.get('/api/travel/guides/places').then(d => { if (alive) setPlaces(d.ok ? d.places : []) })
     return () => { alive = false }
   }, [])
 
   useEffect(() => {
+    if (!ready) return undefined
     let alive = true
     api.get(url(0)).then(d => { if (alive) setData(d.ok ? d : { error: errText(d, t) }) })
     return () => { alive = false }
-  }, [query]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [query, ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Only places that have a guide. One that lost its last guide stays while it
   // is chosen, so the box never shows something other than the search.
   const having = (list, value) => (!value || list.includes(value) ? list : [...list, value])
-  const countries = countryOptions(having(places.map(p => p.country), country), lang)
-  const cities = having(places.find(p => p.country === country)?.cities || [], city)
+  const countries = countryOptions(having((places || []).map(p => p.country), country), lang)
+  const cities = having(groups.map(g => g.value), chosen)
 
   async function more() {
     setLoadingMore(true)
@@ -84,7 +90,7 @@ export default function TravelGuides() {
             <option value="">{t('travel.guides.allCountries')}</option>
             {countries.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
           </select>
-          <select className="form-select" aria-label={t(country === 'US' ? 'travel.guide.state' : 'travel.guide.city')} value={city} disabled={!country}
+          <select className="form-select" aria-label={t(country === 'US' ? 'travel.guide.state' : 'travel.guide.city')} value={chosen} disabled={!country}
             onChange={e => search(e.target.value ? { country, city: e.target.value } : { country })}>
             <option value="">{t(country === 'US' ? 'travel.guides.allStates' : 'travel.guides.allCities')}</option>
             {placeOptions(country, cities, lang, t).map(c => <option key={c.value} value={c.value}>{c.name}</option>)}
