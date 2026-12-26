@@ -25,6 +25,7 @@ Base = declarative_base()
 
 # Unambiguous uppercase alphanumeric chars (no 0/O, 1/I/L)
 _ID_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+MAX_DAYS = 30   # the planner stops adding days here
 
 
 def _gen_plan_id():
@@ -53,6 +54,9 @@ class TravelPlan(Base):
     # looked up by convention so an old plan without one reads as None, not as
     # a missing bill to chase.
     bill_id    = Column(String(10), nullable=True)
+    # Where the trip goes, checked by travel_guide_db.check_place. Optional.
+    country    = Column(String(2))
+    city       = Column(String(60))
 
 
 class TravelPlanMember(Base):
@@ -86,6 +90,8 @@ class TravelEntry(Base):
 
 def init_travel_db():
     """Create tables if they don't exist. Called once on app startup."""
+    from Backend.Controller import travel_guide_db
+    travel_guide_db.init_guides()
     Base.metadata.create_all(engine)
     _migrate_columns()
     # A plan's expenses live on a bill. Legacy plans were created before
@@ -113,9 +119,17 @@ def _migrate_columns():
     """
     from sqlalchemy import text as _text
     with engine.begin() as conn:
+        conn.execute(_text('BEGIN IMMEDIATE'))   # several workers boot at once
         cols = {row[1] for row in conn.execute(_text('PRAGMA table_info(travel_plans)'))}
         if 'bill_id' not in cols:
             conn.execute(_text('ALTER TABLE travel_plans ADD COLUMN bill_id VARCHAR(10)'))
+        if 'country' not in cols:
+            conn.execute(_text('ALTER TABLE travel_plans ADD COLUMN country VARCHAR(2)'))
+            conn.execute(_text('ALTER TABLE travel_plans ADD COLUMN city VARCHAR(60)'))
+            # Once only: a published trip already said where it goes.
+            conn.execute(_text(
+                'UPDATE travel_plans SET (country, city) = (SELECT country, city FROM travel_guides g '
+                'WHERE g.plan_id = travel_plans.id) WHERE id IN (SELECT plan_id FROM travel_guides)'))
 
 
 # ── Serialisers ───────────────────────────────────────────────────────────────
@@ -142,6 +156,8 @@ def _plan_dict(p, entries=None, bill_id=None):
         'name':       p.name,
         'created_by': p.created_by,
         'num_days':   p.num_days,
+        'country':    p.country or '',
+        'city':       p.city or '',
         'created_at': p.created_at.isoformat() if p.created_at else None,
         'bill_id':    bill_id if bill_id is not None else getattr(p, 'bill_id', None),
         'entries':    [_entry_dict(e) for e in (entries or [])],
@@ -150,7 +166,7 @@ def _plan_dict(p, entries=None, bill_id=None):
 
 # ── Plan helpers ──────────────────────────────────────────────────────────────
 
-def create_plan(name, username):
+def create_plan(name, username, country='', city=''):
     """Create a plan and the bill that will hold its shared expenses.
 
     Every plan gets a bill up front (id equal to the plan id). Giving them the
@@ -160,7 +176,8 @@ def create_plan(name, username):
     from Backend.Controller import bill_db
     with Session() as s:
         pid = new_plan_id(s)
-        plan = TravelPlan(id=pid, name=name, created_by=username, num_days=1, bill_id=pid)
+        plan = TravelPlan(id=pid, name=name, created_by=username, num_days=1, bill_id=pid,
+                          country=country or None, city=city or None)
         s.add(plan)
         s.commit()
         s.refresh(plan)
@@ -274,15 +291,19 @@ def is_member(plan_id, username):
             plan_id=plan.id, username=username).first() is not None
 
 
-def update_plan(plan_id, name=None, num_days=None):
+def update_plan(plan_id, name=None, num_days=None, place=None):
+    """`place` is (country, city), already checked; ('', '') clears it."""
     with Session() as s:
         plan = s.get(TravelPlan, plan_id.upper())
         if not plan:
             return False
         if name is not None:
             plan.name = name
+        if place is not None:
+            plan.country, plan.city = (p or None for p in place)
         if num_days is not None:
-            plan.num_days = max(1, int(num_days))
+            # A longer trip from before the limit may still shrink day by day.
+            plan.num_days = max(1, min(int(num_days), max(MAX_DAYS, plan.num_days)))
         s.commit()
         return True
 

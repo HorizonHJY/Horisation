@@ -92,10 +92,33 @@ columns (inspect; only when one is missing, take the write lock, inspect again,
 No index on `kind` or `status`: two or three values each, small table. Rolling the
 code back leaves `kind` in place; its default covers inserts that do not send it.
 
+### Table: `travel_plans`, place columns
+
+`country` VARCHAR(2) and `city` VARCHAR(60), both nullable: where the trip goes. Added 2026-12-25 by
+`travel_db._migrate_columns`, which also copies the place of a guide that was already published, once.
+
+### Table: `travel_guides`
+
+Owned by `travel_guide_db.py`. Added 2026-12-25 (`CREATE … IF NOT EXISTS`, safe from several workers).
+One row per published trip; a snapshot, so nothing here follows the trip until the owner updates it.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | VARCHAR(16) PK | 16 random hex characters, not the plan id |
+| plan_id | VARCHAR(10) UNIQUE | Internal only: the plan id can edit and is never sent out |
+| author | VARCHAR(64) | Username, internal only; readers get the display name |
+| country | VARCHAR(2) | ISO 3166-1 code |
+| city_key | VARCHAR(180) | `city` casefolded; what the search matches |
+| title, city, intro, num_days | | `title` is the trip's name at publishing |
+| cover_key, cover_url | TEXT NULL | R2 prefix `guides/` |
+| entries | TEXT | JSON list in reading order: `id`, day, type, times, name, address, and `notes` only with `show_notes` |
+| show_notes, taken_down | BOOLEAN | `taken_down` is set by an admin |
+| created_at, updated_at | DATETIME | Naive UTC; the list sorts by `updated_at` |
+
 ### Farm tables
 
 Owned by `Backend/Controller/farm_db.py`; `init_farm_db()` runs after pet init.
-Nine additive tables in the same WAL database; no existing columns are altered
+Ten additive tables in the same WAL database; no existing columns are altered
 and no `farm_daily_xp` table exists. Primary keys/indexes below are the only
 farm keys; no new PII fields or cross-user read endpoints are introduced.
 All DateTime fields are naive UTC; `day` is Chicago YYYY-MM-DD.
@@ -111,6 +134,7 @@ All DateTime fields are naive UTC; `day` is Chicago YYYY-MM-DD.
 | `farm_steals` | **id INTEGER AUTOINCREMENT**; thief, owner VARCHAR(100), slot, crop_seq INTEGER, crop VARCHAR(16), day VARCHAR(10), created_at DATETIME NOT NULL; amount INTEGER NOT NULL DEFAULT 1 | `uq_farm_steal(thief,owner,slot,crop_seq)` UNIQUE; `ix_farm_steals_thief_day(thief,day)` |
 | `farm_log` | **id INTEGER AUTOINCREMENT**; owner, actor VARCHAR(100), kind VARCHAR(16), created_at DATETIME NOT NULL; slot INTEGER NULL, crop VARCHAR(16) NULL; amount INTEGER NOT NULL DEFAULT 0 | `ix_farm_log_owner(owner,created_at)` |
 | `farm_daily_prices` | **day VARCHAR(10), crop VARCHAR(16)**; price INTEGER NOT NULL; is_hot INTEGER NOT NULL DEFAULT 0 | Composite PK |
+| `farm_purchases` | **owner VARCHAR(100), token VARCHAR(64)**; item VARCHAR(64), bought TEXT (JSON), cost INTEGER, created_at DATETIME NOT NULL. One row per completed purchase since 2026-12-25; never purged, since a deleted number could charge again | Composite PK |
 
 All primary key columns are NOT NULL. `farm_plots` is bounded to 12 per user;
 warehouse/items/unlocks are bounded by the configured crop/item sets. Future

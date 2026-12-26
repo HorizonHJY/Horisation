@@ -206,7 +206,9 @@ const LINTED_FILES = [
   'components/ExpenseForm.jsx',
   'components/ExpensePie.jsx',
   'components/LoadingOverlay.jsx',
-  'components/MemberChips.jsx',
+  'components/BillMembersPanel.jsx',
+  'components/PlaceFields.jsx',
+  'components/PlanDialog.jsx',
   'components/PushToggle.jsx',
   'components/ReadingFeedback.jsx',
   'components/SettlementList.jsx',
@@ -214,6 +216,10 @@ const LINTED_FILES = [
   'components/UpdatePrompt.jsx',
   'components/WeatherChart.jsx',
   'components/ZodiacPill.jsx',
+  'components/GuidePublishDialog.jsx',
+  'components/TravelTabs.jsx',
+  'pages/TravelGuide.jsx',
+  'pages/TravelGuides.jsx',
   'pages/AdminUsers.jsx',
   'pages/Bazi.jsx',
   'pages/BaziAsk.jsx',
@@ -416,13 +422,15 @@ const FOREIGN_CODES = [
                        // their en + zh text is asserted in lib/__tests__/username.test.js.
                        'USERNAME_REQUIRED', 'USERNAME_TOO_SHORT', 'USERNAME_TOO_LONG', 'USERNAME_INVALID_CHARS',
                        'USERNAME_TAKEN', 'INVITE_REQUIRED', 'INVITE_INVALID', 'SIGNUP_FIELDS_REQUIRED',
-                       'CREDENTIALS_REQUIRED', 'INVALID_ROLE', 'REGISTRATION_FAILED']
+                       'CREDENTIALS_REQUIRED', 'INVALID_ROLE', 'REGISTRATION_FAILED',
+                       // Extend an invite code (auth_controller.py); text asserted in lib/__tests__/inviteDates.test.js.
+                       'INVITE_CODE_NOT_FOUND', 'INVITE_DATE_INVALID', 'INVITE_DATE_ORDER']
 
 function backendErrorCodes() {
   const codes = new Set(DYNAMIC_CODES)
   for (const file of ['market_controller.py', 'market_db.py', 'feedback_controller.py', 'r2_manager.py', 'poll_controller.py', 'poll_db.py', 'memos_controller.py', 'places_controller.py', 'places_db.py',
                       'birthdays_controller.py', 'birthdays_db.py', 'farm_controller.py', 'farm_db.py',
-                      'announcement_controller.py', 'announcement_db.py', 'mbti_controller.py', 'market_task_controller.py',
+                      'announcement_controller.py', 'announcement_db.py', 'travel_controller.py', 'travel_db.py', 'travel_guide_db.py', 'mbti_controller.py', 'market_task_controller.py',
                       '../Service/recurrence.py', '../Service/gomoku.py', 'gomoku_db.py', 'game_controller.py']) {
     const src = readFileSync(resolve(BACKEND_DIR, file), 'utf8')
     for (const m of src.matchAll(/_err\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
@@ -437,6 +445,7 @@ function backendErrorCodes() {
     for (const m of src.matchAll(/super\(\)\.__init__\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/GomokuError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/FarmError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
+    for (const m of src.matchAll(/GuideError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/PlaceError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/jsonify\([^\n]*\bcode\s*=\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/_FieldError\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])

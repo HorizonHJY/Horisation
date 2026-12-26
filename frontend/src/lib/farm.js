@@ -93,13 +93,17 @@ export const isWilting = (plot, now = Date.now()) => {
 }
 
 /** Detail lines for the hover bubble and the menu, as i18n keys + params so the
- *  two surfaces cannot drift apart. Times are seconds; the caller formats them. */
-export function plotDetails(plot, now = Date.now()) {
+ *  two surfaces cannot drift apart. Times are seconds; the caller formats them.
+ *  A visitor is told when protection ends or that they took their one, and never
+ *  the yield, even if a payload carried it. */
+export function plotDetails(plot, now = Date.now(), visitor = false) {
   const state = plotState(plot, now)
   if (!plot.crop) return [{ key: state === 'withered_cleared' ? 'farm.state.withered_cleared' : 'farm.detail.tapEmpty' }]
   if (state === 'checking') return [{ key: 'farm.menu.checking' }]
   if (state === 'ripe') {
-    const lines = [{ key: 'farm.yield', params: { n: plot.yield_left } }]
+    const guarded = visitor ? secondsLeft(plot.protected_until, now) : 0
+    const lines = !visitor ? [{ key: 'farm.yield', params: { n: plot.yield_left } }]
+      : plot.stolen_by_me ? [{ key: 'farm.taken' }] : guarded > 0 ? [{ key: 'farm.detail.protected', seconds: guarded }] : []
     const left = plot.wither_at ? secondsLeft(plot.wither_at, now) : 0
     if (left > 0) lines.push({ key: isWilting(plot, now) ? 'farm.detail.wilting' : 'farm.detail.witherIn', seconds: left })
     return lines

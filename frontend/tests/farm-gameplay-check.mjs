@@ -165,7 +165,14 @@ async function run(lang, width, theme) {
   await page.reload(); await page.locator('.farm-land').first().waitFor()
   assert.equal(await button.count(), 0, `${tag}: no ripe plot, no button`)
   await tab('friends'); await page.getByRole('button', { name: dict.visit, exact: true }).click()
-  await page.locator('.farm-plot-action').first().waitFor()
+  await page.locator('[data-steal-all]').waitFor()
+  // Phone, tablet and desktop: the friend's button is centred under the field.
+  const was = page.viewportSize()
+  for (const wide of [was, { width: 768, height: 1024 }, was]) {
+    await page.setViewportSize(wide)
+    const off = await page.evaluate(() => { const mid = q => { const b = document.querySelector(q).getBoundingClientRect(); return b.left + b.width / 2 }; return Math.abs(mid('[data-steal-all]') - mid('.farm-scene')) })
+    assert.ok(off <= 12, `${tag}: steal all is ${off}px off centre at ${wide.width}`)
+  }
   assert.equal(await button.count(), 0, `${tag}: never on a friend's farm`)
 
   // ── Shop ──

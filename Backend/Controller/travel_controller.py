@@ -1,13 +1,14 @@
 """
 travel_controller.py
 Flask Blueprint for the Travel Planner feature.
-All routes require login. Plans are shared by plan ID — anyone with the
-ID can view and edit (lightweight collaboration model).
+Plans are shared by plan ID — anyone signed in with the ID can view and edit
+(lightweight collaboration model). Published guides are read-only copies that
+need no account to browse; everything else requires login.
 """
 
-from flask import Blueprint, request, jsonify
-from Backend.Controller.auth_controller import login_required
-from Backend.Controller import travel_db
+from flask import Blueprint, current_app, request, jsonify
+from Backend.Controller.auth_controller import admin_required, login_optional, login_required
+from Backend.Controller import r2_manager, travel_db, travel_guide_db as guides
 
 travel_bp = Blueprint('travel', __name__, url_prefix='/api/travel')
 
@@ -24,6 +25,15 @@ def _parse_spent_at(value):
 
 # ── Plans ─────────────────────────────────────────────────────────────────────
 
+def _place(data, *kept):
+    """(country, city) from a JSON body, or None when it names neither."""
+    if 'country' not in data and 'city' not in data:
+        return None
+    place = tuple(' '.join(str(data.get(k) or '').split()) for k in ('country', 'city'))
+    guides.check_place(*place, *kept)
+    return place
+
+
 @travel_bp.route('/plans', methods=['POST'])
 @login_required
 def create_plan():
@@ -31,7 +41,7 @@ def create_plan():
     name = data.get('name', '').strip()
     if not name:
         return jsonify({'ok': False, 'error': 'Plan name is required.'}), 400
-    plan = travel_db.create_plan(name, request.current_user['username'])
+    plan = travel_db.create_plan(name, request.current_user['username'], *(_place(data) or ()))
     return jsonify({'ok': True, 'plan': plan}), 201
 
 
@@ -51,6 +61,7 @@ def get_plan(plan_id):
     me = request.current_user['username']
     plan['is_owner'] = plan.get('created_by') == me
     plan['saved']    = travel_db.is_member(plan_id, me)
+    plan['is_public'] = guides.is_public(plan_id)
     return jsonify({'ok': True, 'plan': plan})
 
 
@@ -98,8 +109,11 @@ def update_plan(plan_id):
     num_days = data.get('num_days')
     if name == '':
         return jsonify({'ok': False, 'error': 'Plan name cannot be empty.'}), 400
-    ok = travel_db.update_plan(plan_id, name=name, num_days=num_days)
-    if not ok:
+    old = travel_db.get_plan(plan_id)
+    if old:
+        place = _place(data, (old['country'], old['city']))
+        travel_db.update_plan(plan_id, name=name, num_days=num_days, place=place)
+    else:
         return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
     plan = travel_db.get_plan(plan_id)
     return jsonify({'ok': True, 'plan': plan})
@@ -111,7 +125,143 @@ def delete_plan(plan_id):
     ok = travel_db.delete_plan(plan_id, request.current_user['username'])
     if not ok:
         return jsonify({'ok': False, 'error': 'Plan not found or permission denied.'}), 404
+    _drop_cover(guides.forget_plan(plan_id))
     return jsonify({'ok': True})
+
+
+# ── Public guides ─────────────────────────────────────────────────────────────
+
+_GUIDE_ERRORS = {
+    'INVALID_JSON':        ('Send a JSON object.', 400),
+    'BAD_DAY':             ('Pick a day that is there.', 400),
+    'GUIDE_COUNTRY_REQUIRED': ('Choose the country.', 400),
+    'GUIDE_CITY_REQUIRED': ('Enter the destination city.', 400),
+    'GUIDE_STATE_REQUIRED': ('Choose a US state.', 400),
+    'GUIDE_TEXT_TOO_LONG': ('The city or the introduction is too long.', 400),
+    'GUIDE_EMPTY':         ('Add something to the trip before publishing it.', 400),
+    'NOT_PLAN_OWNER':      ('Only the owner can publish a plan.', 403),
+    'GUIDE_TAKEN_DOWN':    ('An admin took this guide down.', 403),
+    'GUIDE_NOT_FOUND':     ('This guide is not available.', 404),
+    'PLAN_NOT_FOUND':      ('Plan not found.', 404),
+    'ENTRY_NOT_FOUND':     ('That entry is no longer in the guide.', 404),
+    'PLAN_FULL':           ('A plan cannot have that many days.', 409),
+    'COVER_UPLOAD_FAILED': ('Cover upload failed.', 502),
+}
+
+
+@travel_bp.errorhandler(guides.GuideError)
+def _guide_error(e):
+    message, status = _GUIDE_ERRORS[e.code]
+    return jsonify({'ok': False, 'code': e.code, 'error': message, 'params': e.params}), status
+
+
+def _drop_cover(key):
+    """Best effort: a stray image is not worth failing the request for."""
+    if not key:
+        return
+    try:
+        if not r2_manager.delete_image(key):
+            current_app.logger.warning('Guide cover cleanup failed')
+    except Exception:
+        current_app.logger.warning('Guide cover cleanup failed', exc_info=True)
+
+
+def _viewer():
+    user = getattr(request, 'current_user', None) or {}
+    return user.get('username'), user.get('role') in ('admin', 'horizon')
+
+
+@travel_bp.route('/plans/<plan_id>/guide', methods=['GET'])
+@login_required
+def my_guide(plan_id):
+    return jsonify({'ok': True, 'guide': guides.owner_view(plan_id, request.current_user['username'])})
+
+
+@travel_bp.route('/plans/<plan_id>/guide', methods=['POST'])
+@login_required
+def publish_guide(plan_id):
+    """Form fields country (two letters), city, intro, show_notes ('1'), remove_cover ('1') and an
+    optional file `cover`. Publishes, or updates the guide that is there."""
+    me = request.current_user['username']
+    country, city, intro = (' '.join(request.form.get(k, '').split()) for k in ('country', 'city', 'intro'))
+    guides.check_publish(plan_id, me, country, city, intro)
+    cover, file = None, request.files.get('cover')
+    if file and file.filename:
+        problem = r2_manager.check_image(file)
+        if problem:
+            code, message, params = problem
+            return jsonify({'ok': False, 'code': code, 'error': message, 'params': params}), 400
+        try:
+            cover = r2_manager.upload_image(file.stream, file.filename, prefix='guides')
+        except Exception:
+            current_app.logger.exception('Guide cover upload failed')
+            raise guides.GuideError('COVER_UPLOAD_FAILED')
+    try:
+        old = guides.publish(plan_id, me, country, city, intro, request.form.get('show_notes') == '1',
+                             cover, request.form.get('remove_cover') == '1')
+    except Exception:
+        _drop_cover(cover and cover[0])
+        raise
+    _drop_cover(old)
+    return jsonify({'ok': True, 'guide': guides.owner_view(plan_id, me)})
+
+
+@travel_bp.route('/plans/<plan_id>/guide', methods=['DELETE'])
+@login_required
+def unpublish_guide(plan_id):
+    _drop_cover(guides.unpublish(plan_id, request.current_user['username']))
+    return jsonify({'ok': True})
+
+
+@travel_bp.route('/guides', methods=['GET'])
+@login_optional
+def list_guides():
+    """Open to visitors. ?country= and ?city= as /guides/places gives them; ?offset=."""
+    offset = max(0, min(request.args.get('offset', 0, type=int), 100_000))
+    items, more = guides.list_guides(request.args.get('country', ''), request.args.get('city', ''), offset, *_viewer())
+    return jsonify({'ok': True, 'guides': items, 'has_more': more})
+
+
+@travel_bp.route('/guides/places', methods=['GET'])
+@login_optional
+def list_guide_places():
+    """`places`: where there are guides, for the search. `countries`: every
+    code a guide can be published under."""
+    return jsonify({'ok': True, 'places': guides.list_places(_viewer()[1]), 'countries': guides.COUNTRIES})
+
+
+@travel_bp.route('/guides/<guide_id>', methods=['GET'])
+@login_optional
+def get_guide(guide_id):
+    return jsonify({'ok': True, 'guide': guides.get_guide(guide_id, *_viewer())})
+
+
+@travel_bp.route('/guides/<guide_id>/taken-down', methods=['PUT'])
+@admin_required
+def take_down_guide(guide_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get('taken_down'), bool):
+        raise guides.GuideError('INVALID_JSON')
+    guides.set_taken_down(guide_id, data['taken_down'])
+    return jsonify({'ok': True})
+
+
+@travel_bp.route('/guides/<guide_id>/copy', methods=['POST'])
+@login_required
+def copy_guide(guide_id):
+    """{plan_id?, name?, day?, entry_id?, to_day?}, see travel_guide_db.copy_from."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise guides.GuideError('INVALID_JSON')
+    for key in ('day', 'entry_id', 'to_day'):
+        if data.get(key) is not None and type(data[key]) is not int:
+            raise guides.GuideError('BAD_DAY')
+    for key in ('plan_id', 'name'):
+        if data.get(key) is not None and not isinstance(data[key], str):
+            raise guides.GuideError('INVALID_JSON')
+    plan = guides.copy_from(guide_id, request.current_user['username'], data.get('plan_id'),
+                            data.get('name') or '', data.get('day'), data.get('entry_id'), data.get('to_day'))
+    return jsonify({'ok': True, 'plan': plan}), 201
 
 
 # ── Entries ───────────────────────────────────────────────────────────────────
@@ -199,6 +349,9 @@ def _plan_bill(plan_id):
     return bill
 
 
+# Who is on the trip is edited through the bill's own member routes
+# (/api/bill/bills/<bill_id>/...), which decide who may rename or remove.
+
 @travel_bp.route('/plans/<plan_id>/bill', methods=['GET'])
 @login_required
 def get_plan_bill(plan_id):
@@ -206,53 +359,6 @@ def get_plan_bill(plan_id):
     if not bill:
         return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
     return jsonify({'ok': True, 'bill': bill})
-
-
-@travel_bp.route('/plans/<plan_id>/bill/participants', methods=['POST'])
-@login_required
-def add_plan_participant(plan_id):
-    from Backend.Controller import bill_db
-    bill = _plan_bill(plan_id)
-    if not bill:
-        return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
-    if bill_db.is_closed(bill['id']):
-        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
-    data = request.get_json() or {}
-    name = (data.get('name') or '').strip()
-    if not name:
-        return jsonify({'ok': False, 'error': 'Name is required.'}), 400
-    from Backend.Controller.market_db import db_get_user, get_friends
-    candidates = {m['username']: m for m in
-                  bill.get('members', []) + travel_db.plan_members(plan_id)}
-    for username in get_friends(request.current_user['username']):
-        if username not in candidates:
-            user = db_get_user(username)
-            if user:
-                candidates[username] = user
-    matches = [u for u in candidates if u.casefold() == name.casefold()]
-    if not matches:
-        matches = [u for u, member in candidates.items()
-                   if (member.get('display_name') or '').casefold() == name.casefold()]
-    if len(matches) != 1:
-        return jsonify({'ok': False, 'error': 'User not found in your friends or trip members'}), 400
-    linked = matches[0]
-    bill_db.add_participant(bill['id'], linked, username=linked)
-    travel_db.add_plan_member(plan_id, linked)
-    bill_db.add_bill_member(bill['id'], linked)
-    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill['id']), 'linked': linked})
-
-
-@travel_bp.route('/plans/<plan_id>/bill/participants/<name>', methods=['DELETE'])
-@login_required
-def remove_plan_participant(plan_id, name):
-    from Backend.Controller import bill_db
-    bill = _plan_bill(plan_id)
-    if not bill:
-        return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
-    if bill_db.is_closed(bill['id']):
-        return jsonify({'ok': False, 'error': 'Ledger is closed.'}), 409
-    bill_db.remove_participant(bill['id'], name)
-    return jsonify({'ok': True, 'bill': bill_db.get_bill(bill['id'])})
 
 
 @travel_bp.route('/plans/<plan_id>/bill/expenses', methods=['POST'])
@@ -330,30 +436,6 @@ def delete_plan_expense(plan_id, expense_id):
     if not ok:
         return jsonify({'ok': False, 'error': 'Expense not found.'}), 404
     return jsonify({'ok': True, 'bill': bill_db.get_bill(bill['id'])})
-
-
-@travel_bp.route('/friends', methods=['GET'])
-@login_required
-def plan_friend_options():
-    """Friends for the participant picker — name to offer as a datalist.
-
-    The picker still takes free text (Horizon's call): the group is not only
-    friends, and typing "妈妈" must work. This is a convenience list, not a
-    constraint.
-    """
-    from Backend.Controller import market_db
-    from Backend.Controller.user_manager import user_manager
-    me = request.current_user['username']
-    users = user_manager._load_users()
-    out = []
-    for username in market_db.get_friends(me):
-        _, u = user_manager._find_user(users, username)
-        if u:
-            out.append({
-                'username':     u.get('username'),
-                'display_name': u.get('display_name', u.get('username')),
-            })
-    return jsonify({'ok': True, 'friends': out})
 
 
 # ── Settlement state (travel plan's bill) ─────────────────────────────────────

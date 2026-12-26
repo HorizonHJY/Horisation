@@ -22,8 +22,8 @@ const cropRows = [
   ['rapeseed','oil',12,30,800,null], ['sunflower','cash',16,40,1500,null], ['cotton','cash',24,60,3000,null],
   ['strawberry','fruit',3,4,null,2], ['watermelon','fruit',6,15,null,3], ['grape','fruit',10,25,null,4], ['mango','fruit',20,50,null,5], ['durian','fruit',48,500,null,6],
 ]
-async function setup(context, lang, tutorial = false) {
-  await mockApi(context, { user: { username: 'hidden_owner', display_name: 'Reader', role: 'horizon', lang } })
+async function setup(context, lang, tutorial = false, role = 'horizon') {
+  await mockApi(context, { user: { username: 'hidden_owner', display_name: 'Reader', role, lang } })
   const crops = cropRows.map(([slug,category,hours,seed,unlock_price,unlock_level], i) => ({ slug, category, hours, seed, unlock_price, unlock_level, yield: 10, base_price: i+1, today_price: i+1, is_hot: slug === 'wheat', unlocked: slug !== 'rapeseed', planted_now: ['carrot','sunflower','durian'].includes(slug) ? 1 : 0, limit: null, tree: ['mango','durian'].includes(slug) }))
   const me = { plots: [plot(0), plot(1,'wheat','growing', { ready_at: iso(2300) }), plot(2,'carrot','ripe'), plot(3,'sunflower','ripe',{ protected_until: iso(1800000) }), plot(4,'durian','ripe',{ wither_at:null, durian:{ fruits_taken:2, next_fruit_at:iso(-3600000), cycle_ready:true } }), plot(5,'soybean','growing')], coins:5000, level:6, warehouse_count:23, warehouse_cap:200, unlocked:crops.filter(c=>c.unlocked).map(c=>c.slug), free_seeds:{durian:0}, items:{fertilizer:2}, steals_today:0, steal_cap:10, today:'2026-12-19' }
   let stock = [{crop:'carrot',quantity:10,today_price:1,is_hot:false},{crop:'wheat',quantity:8,today_price:2,is_hot:true},{crop:'grape',quantity:5,today_price:10,is_hot:false}]
@@ -69,12 +69,17 @@ async function setup(context, lang, tutorial = false) {
       const crop=me.plots[body.slot].crop; if(tutorial)me.level=2; if(tutorial)stock=[{crop,quantity:10,today_price:1,is_hot:false}]; me.plots[body.slot]=plot(body.slot); me.warehouse_count+=10
       return reply({...me,gained:10,crop,farm_xp_awarded:true,xp_delta:5})
     }
-    if (endpoint === 'steal' && denied) return reply({ok:false,code:'FARM_NOT_VISIBLE'},404)
-    if (endpoint === 'steal') { visitor.plots[body.slot].stealable=false;visitor.plots[body.slot].stolen_by_me=true;visitor.steals_today++;me.steals_today++;me.warehouse_count++;return reply({gained:1,crop:'carrot',yield_left_hidden:true,steals_today:me.steals_today,warehouse_count:me.warehouse_count,farm_xp_awarded:false,xp_delta:0}) }
+    if (endpoint === 'steal_all' && denied) return reply({ok:false,code:'FARM_NOT_VISIBLE'},404)
+    if (endpoint === 'steal_all') {
+      const stolen=visitor.plots.filter(p=>p.stealable).map(p=>({slot:p.slot,crop:p.crop,gained:1}))
+      visitor.plots.forEach(p=>{if(p.stealable){p.stealable=false;p.stolen_by_me=true}});visitor.steals_today+=stolen.length;me.steals_today=visitor.steals_today;me.warehouse_count+=stolen.length
+      return reply({stolen,skipped:[{slot:1,code:'PROTECTED'},{slot:2,code:'ALREADY_STOLEN'}],gained:stolen.length,steals_today:me.steals_today,warehouse_count:me.warehouse_count,farm_xp_awarded:false,xp_delta:0})
+    }
     if (endpoint === 'sell' && failSell) { failSell=false; return reply({ok:false,code:'NOT_ENOUGH_STOCK',params:{crop:'carrot',have:0}},400) }
     if (endpoint === 'sell') { const coins=stock.reduce((sum,i)=>sum+i.quantity*i.today_price,0);stock=[];me.warehouse_count=0;me.coins+=coins;return reply({...me,coins_gained:coins,sold:body.items}) }
     if (endpoint === 'use_item') { me.items.fertilizer--;me.plots[body.slot].fertilizer_used=1;return reply({...me,new_ready_at:me.plots[body.slot].ready_at}) }
     if (endpoint === 'buy') {
+      assert.match(body.token||'',/^[0-9a-f]{32}$/,'every purchase carries its number')
       if (body.item_type === 'plot') { me.plots.push(plot(me.plots.length));me.coins-=100 }
       if (body.item_type === 'fertilizer') { me.items.fertilizer++;me.coins-=20 }
       if (body.item_type === 'unlock') { me.unlocked.push(body.crop);crops.find(c=>c.slug===body.crop).unlocked=true;me.coins-=800 }
@@ -82,7 +87,7 @@ async function setup(context, lang, tutorial = false) {
     }
     throw new Error(`Unhandled farm mock: ${req.method()} ${endpoint}`)
   })
-  return {requests,expectedFailures,failPrices:()=>{failPrices=true},setPricesDay:day=>{me.today=day},setTutorialReady:()=>{tutorialReady=true},deny:()=>{denied=true},setReady:()=>{ready=true},failHarvest:()=>{failHarvest=true},setCoins:n=>{me.coins=n},noPlantFailure:()=>{failPlant=false},unlockAll:()=>{crops.forEach(c=>{c.unlocked=true});me.unlocked=crops.map(c=>c.slug)},setPlot:(slot,value)=>{me.plots[slot]=value},addTheft:()=>{logEvents=[{id:9,actor:FRIEND,actor_display:'Friend Name',kind:'steal',slot:5,crop:'soybean',amount:1,created_at:iso(0)},...logEvents]},setPits:()=>{me.tree_pits=[{slot:12,level:5,crops:['mango'],unlocked:true},{slot:13,level:6,crops:['durian'],unlocked:false}];me.plots=me.plots.filter(p=>p.slot<12).map(p=>p.crop==='durian'?plot(p.slot):p).concat({...plot(12),kind:'tree'})},setTwelve:()=>{while(me.plots.length<12)me.plots.push(plot(me.plots.length));me.plots[11]=plot(11,null,'withered_cleared')}}
+  return {requests,expectedFailures,failPrices:()=>{failPrices=true},setPricesDay:day=>{me.today=day},setTutorialReady:()=>{tutorialReady=true},deny:()=>{denied=true},restock:()=>{Object.assign(visitor.plots[4],{stealable:true,stolen_by_me:false})},setReady:()=>{ready=true},failHarvest:()=>{failHarvest=true},setCoins:n=>{me.coins=n},noPlantFailure:()=>{failPlant=false},unlockAll:()=>{crops.forEach(c=>{c.unlocked=true});me.unlocked=crops.map(c=>c.slug)},setPlot:(slot,value)=>{me.plots[slot]=value},addTheft:()=>{logEvents=[{id:9,actor:FRIEND,actor_display:'Friend Name',kind:'steal',slot:5,crop:'soybean',amount:1,created_at:iso(0)},...logEvents]},setPits:()=>{me.tree_pits=[{slot:12,level:5,crops:['mango'],unlocked:true},{slot:13,level:6,crops:['durian'],unlocked:false}];me.plots=me.plots.filter(p=>p.slot<12).map(p=>p.crop==='durian'?plot(p.slot):p).concat({...plot(12),kind:'tree'})},setTwelve:()=>{while(me.plots.length<12)me.plots.push(plot(me.plots.length));me.plots[11]=plot(11,null,'withered_cleared')}}
 }
 async function layout(page,label) {
   // Measure settled colors after shared button enable/disable transitions.
@@ -231,7 +236,7 @@ async function run(lang,width,theme) {
     assert.equal(await page.locator('.farm-land[data-slot="1"] .farm-plot-tap').evaluate(el=>el===document.activeElement),true,`${tag}: focus returns to the plot`)
     const before=mock.requests.filter(r=>r.endpoint==='me').length
     mock.setReady()
-    await page.evaluate(()=>window.__hzFakeSocket.receive('farm_ripe',{count:1,slots:[1],day:'2026-12-19'}))
+    await page.evaluate(()=>window.__hzFakeSocket.receive('farm_stolen',{count:1}))
     await page.locator('.farm-land[data-slot="1"][data-state="ripe"]').waitFor()
     assert.ok(mock.requests.filter(r=>r.endpoint==='me').length>before)
     if (width===1440) {
@@ -336,6 +341,7 @@ async function run(lang,width,theme) {
     assert.equal(await page.locator('.farm-celebrate').evaluate(el=>getComputedStyle(el).pointerEvents),'none')
     await page.locator('.farm-shop .farm-row').filter({hasText:T.fertilizerInfo.replace('{minutes}','60').replace('{n}','1')}).getByRole('button').click();await settled()
     await page.locator('.farm-shop .farm-row').filter({hasText:T.nextPlot.replace('{n}','7')}).getByRole('button').click();await settled()
+    assert.equal(new Set(mock.requests.filter(r=>r.endpoint==='buy').map(r=>r.body.token)).size,3,'three purchases, three numbers')
     assert.equal(mock.requests.filter(r=>r.endpoint==='buy').length,3)
     await tab('prices')
     await page.locator('.farm-prices tbody tr').first().waitFor()
@@ -381,21 +387,38 @@ async function run(lang,width,theme) {
     await layout(page,tag+'-friends')
     await page.getByRole('button',{name:T.visit,exact:true}).first().click()
     await page.locator('.farm-grid').waitFor()
-    assert.equal(await page.locator('[data-slot="1"] button').isDisabled(),true)
-    assert.equal(await page.locator('[data-slot="2"] button').isDisabled(),true)
-    assert.ok((await page.locator('[data-slot="2"]').textContent()).includes(T.taken))
+    // The friend's farm is the owner's own field: same scene and land, one button, nothing on the plots.
+    const stealAll=page.locator('[data-steal-all]')
+    assert.equal(await page.locator('.farm-scene .farm-land[data-slot]').count(),6)
+    assert.equal(await page.locator('.farm-scene button:not(.farm-plot-tap)').count(),0,'no button of its own on a plot')
+    assert.equal((await stealAll.innerText()).trim(),T.stealAll.button)
+    const inView=await page.evaluate(()=>{const b=document.querySelector('[data-steal-all]').getBoundingClientRect(),d=document.querySelector('.glass-dock')?.getBoundingClientRect();return{bottom:b.bottom,limit:Math.min(innerHeight,d?.height?d.top:innerHeight)}})
+    assert.ok(inView.bottom<=inView.limit,`${tag}: steal all is not covered ${JSON.stringify(inView)}`)
     await layout(page,tag+'-visitor');await shot('visitor')
-    await page.locator('[data-slot="0"] button').evaluate(b=>{b.click();b.click()})
-    await page.waitForFunction(label=>document.querySelector('.farm-notice')?.textContent.includes(label),T.gained.replace('{n}','1').replace('{crop}',T.crop.carrot));await settled()
-    assert.equal(mock.requests.filter(r=>r.endpoint==='steal').length,1)
-    assert.equal(await page.locator('[data-slot="0"] button').isDisabled(),true)
+    // A tap opens the same bubble as at home, never the plot menu.
+    await page.locator('.farm-land[data-slot="2"] .farm-hit').click({force:true})
+    await page.locator('.farm-land--peek[data-slot="2"] .farm-plot-tip').waitFor()
+    assert.ok((await page.locator('.farm-land--peek .farm-plot-tip').innerText()).includes(T.taken))
+    assert.equal(await menu(page).count(),0)
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('.farm-land--peek').count(),0)
+    await stealAll.evaluate(b=>{b.click();b.click()})
+    const took=T.stealAll.done.replace('{n}','2').split('{crops}')[0]
+    await page.waitForFunction(text=>document.querySelector('.farm-harvest-all-result')?.textContent.includes(text),took);await settled()
+    assert.deepEqual(mock.requests.filter(r=>r.endpoint==='steal_all').map(r=>r.body),[{owner:FRIEND}],'one guarded request')
+    assert.equal(await stealAll.isDisabled(),true)
+    const answer=await page.evaluate(()=>{const box=q=>document.querySelector(q)?.getBoundingClientRect(),r=box('.farm-harvest-all-result'),d=box('.glass-dock');return{top:r.top,bottom:r.bottom,scene:box('.farm-scene').bottom,limit:Math.min(innerHeight,d?.height?d.top:innerHeight)}})
+    assert.ok(answer.top>=answer.scene&&answer.bottom<=answer.limit,`${tag}: the answer is off the land and in view ${JSON.stringify(answer)}`)
+    assert.ok((await page.locator('#farm-steal-note').innerText()).includes(D.errors.NOTHING_TO_STEAL),'the note says why the button is off')
+    await layout(page,tag+'-visitor-after');await shot('visitor-after')
+    mock.restock()
     await page.getByRole('button',{name:T.backFriends,exact:true}).click()
     await page.getByRole('button',{name:T.visit,exact:true}).last().click()
     await page.locator('.farm-grid').waitFor()
     assert.ok((await page.locator('.farm-panel h2').textContent()).includes(D.common.member))
     await layout(page,tag+'-nameless')
     mock.deny()
-    await page.locator('[data-slot="4"] button').click();await settled()
+    await stealAll.click();await settled()
     await page.getByRole('alert').filter({hasText:D.errors.FARM_NOT_VISIBLE}).waitFor()
     assert.equal(await page.locator('.farm-grid').count(),0,'Revoked friend access clears cached plots')
     await tab('log')
@@ -491,7 +514,7 @@ async function tutorialFlow(lang,width,theme) {
     await tool(page,'hand').click({force:true})
     assert.equal(mock.requests.filter(r=>r.endpoint==='harvest').length,0)
     mock.setTutorialReady()
-    await page.evaluate(()=>window.__hzFakeSocket.receive('farm_ripe',{count:1}))
+    await page.evaluate(()=>window.__hzFakeSocket.receive('farm_stolen',{count:1}))
     await guide('harvest').waitFor()
     await layout(page,tag+'-ripe')
     await page.screenshot({path:path.join(out,tag+'-ripe.png'),fullPage:true})
@@ -866,30 +889,67 @@ async function priceRefresh() {
     } finally { await context.close() }
   }
 }
-async function closedBetaGate() {
-  for (const role of ['user', 'admin']) for (const width of [390, 1440]) {
+// A purchase whose answer never arrives: locked while waiting, said plainly,
+// and the next press repeats the same number instead of buying again.
+async function purchaseRetry() {
+  for (const [width, lang] of [[390, 'zh'], [1440, 'en']]) {
     const context = await browser.newContext({ viewport: { width, height: 900 } })
     try {
-      await mockApi(context, { user: { username: 'beta-reader', display_name: 'Reader', role } })
+      await setup(context, lang)
+      const page = await context.newPage(), T = lang === 'zh' ? zh.farm : en.farm
+      const sent = []; let release, step = 0
+      await context.route('**/api/farm/buy', async route => {
+        sent.push(route.request().postDataJSON()); step++
+        if (step === 1) { await new Promise(done => { release = done }); return route.abort() }
+        return route.fallback()
+      })
+      await quietInit(page, lang)
+      await page.goto(server.base + '/farm', { waitUntil: 'networkidle' })
+      await page.locator('[data-farm-tab="shop"]').click()
+      const button = page.locator('[data-shop-item="fertilizer"] button')
+      await button.evaluate(el => { el.click(); el.click(); el.click() })
+      await page.waitForFunction(() => document.querySelector('[data-shop-item="fertilizer"] button').disabled)
+      assert.equal(await button.innerText(), T.buying)
+      assert.equal(await page.locator('.farm-shop button:not([data-xp-guide]):not(:disabled)').count(), 0, 'every buy button waits')
+      if (width === 390) await page.screenshot({ path: path.join(out, `purchase-wait-${width}.png`) })
+      release()
+      await page.locator('.farm-notice').getByText(T.purchaseUnknown).waitFor()
+      assert.equal(await page.locator('[data-shop-item="fertilizer"] .farm-shop-result').innerText(), T.purchaseUnknown, 'said next to the button too')
+      assert.equal(sent.length, 1, 'three taps, one request')
+      await page.screenshot({ path: path.join(out, `purchase-unknown-${width}.png`) })
+      await button.click(); await page.locator('.farm-notice').getByText(T.saved, { exact: true }).waitFor()
+      assert.equal(sent[1].token, sent[0].token, 'the same purchase is repeated')
+      await button.click(); await page.waitForFunction(() => !document.querySelector('[data-shop-item="fertilizer"] button').disabled)
+      await page.waitForTimeout(300)
+      assert.equal(sent.length, 3); assert.notEqual(sent[2].token, sent[0].token, 'a new purchase gets a new number')
+      console.log('PASS purchase retry', width)
+    } finally { await context.close() }
+  }
+}
+async function memberGate() {
+  for (const role of ['user', 'admin', null]) for (const width of [390, 1440]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 } })
+    try {
+      if (role) await setup(context, 'en', false, role)
+      else await mockApi(context, { loggedIn: false, user: null })
       const farmRequests = [], errors = []
       context.on('request', req => { if (new URL(req.url()).pathname.startsWith('/api/farm/')) farmRequests.push(req.url()) })
       const page = await context.newPage()
       page.on('pageerror', e => errors.push(e.message))
-      page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
       await quietInit(page, 'en')
       await page.goto(server.base + '/farm', { waitUntil: 'networkidle' })
-      assert.equal(new URL(page.url()).pathname, '/home', `${role}-${width}: farm redirects`)
-      assert.equal(await page.locator('a[href="/farm"]').count(), 0, 'farm entry hidden')
-      assert.equal(await page.locator('.farm-page').count(), 0, 'farm never mounts')
-      assert.ok((await page.locator('#root').innerText()).trim(), 'redirect has content')
-      assert.deepEqual(farmRequests, [], 'denied users do not read farm APIs')
-      assert.deepEqual(errors, [], 'no browser errors')
-      console.log('PASS closed beta', role, width)
+      assert.equal(await page.locator('.farm-page').count(), role ? 1 : 0, `${role}-${width}`)
+      if (role) assert.ok(await page.locator('a[href="/farm"]').count(), 'farm entry shown')
+      else { assert.notEqual(new URL(page.url()).pathname, '/farm'); assert.deepEqual(farmRequests, [], 'a guest reads no farm API') }
+      assert.equal(await page.locator('a[href="/pet"]').count(), 0, 'pet stays hidden')
+      if (role) { await page.goto(server.base + '/pet', { waitUntil: 'networkidle' }); assert.equal(new URL(page.url()).pathname, '/home', 'pet still redirects') }
+      assert.deepEqual(errors, [], 'no page errors')
+      console.log('PASS farm gate', role || 'guest', width)
     } finally { await context.close() }
   }
 }
 // FARM_ONLY=zh-390-dark runs one combination while iterating; the gate is the full matrix.
 const only=process.env.FARM_ONLY
-try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='phases')await phases(); if(!only||only==='fit')await fitCase(); if(!only||only==='focus')await focusCase(); if(!only||only==='pits')await pitCase(); if(!only||only==='still')await stillCase(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await closedBetaGate()} }
+try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='phases')await phases(); if(!only||only==='fit')await fitCase(); if(!only||only==='focus')await focusCase(); if(!only||only==='pits')await pitCase(); if(!only||only==='still')await stillCase(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await purchaseRetry(); await memberGate()} }
 finally { await browser.close();await server.stop();await fs.writeFile(path.join(out,'report.json'),JSON.stringify(reports,null,2)+'\n');await fs.writeFile(path.join(out,'layout-report.json'),JSON.stringify(layoutReports,null,2)+'\n');await fs.writeFile(path.join(out,'menu-report.json'),JSON.stringify(menuReports,null,2)+'\n');await fs.writeFile(path.join(out,'tutorial-report.json'),JSON.stringify(tutorialReports,null,2)+'\n') }
-console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; 1 motion-on case, 2 narrow-phone menu cases, skip/reload and uproot guide cases, 2 price retry/poll cases and 4 closed-beta gates passed; screenshots: ${path.relative(process.cwd(),out)}`)
+console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; 1 motion-on case, 2 narrow-phone menu cases, skip/reload and uproot guide cases, 2 price retry/poll cases, 2 lost-answer purchases and 6 member/guest gates passed; screenshots: ${path.relative(process.cwd(),out)}`)

@@ -20,12 +20,12 @@ A private web platform for close friends — tools, community, and games in one 
 | **Friends** | Chats-first messages page (two panes on desktop): every conversation incl. non-friends, friend requests, and separately-approved contact sharing |
 | **Groups** | Group chat, independent of the friend graph |
 | **Tarot** | 78-card Rider–Waite–Smith deck: shuffle, choose your own three, past / present / future, tap a card to look closer. Shuffle happens server-side. Optional AI reading of the three together (DeepSeek, quota per person per day) with a 1–5 fit rating |
-| **[Farm](Doc/farm.md)** | Horizon-only closed beta: a drawn day/dusk/night farm scene (hills, barn, fence, one tilled field), crops that grow in visible stages, a ring menu on each plot (plant, fertilize, dig up, harvest), first-harvest guide, big shop/warehouse cards, one-tap harvest of every ripe plot, clear unlock requirements with an XP guide, friend visits and a daily price board with 1-week / 1-month history |
+| **[Farm](Doc/farm.md)** | Open to every signed-in member: a drawn day/dusk/night farm scene (hills, barn, fence, one tilled field), crops that grow in visible stages, a ring menu on each plot (plant, fertilize, dig up, harvest), first-harvest guide, big shop/warehouse cards, one-tap harvest of every ripe plot, clear unlock requirements with an XP guide, friend visits on the same drawn field with one-tap steal-all and a daily price board with 1-week / 1-month history |
 | **[MBTI](Doc/mbti.md)** | 25 or 60 statements on a five-point scale, scored to four letters plus A / T; earlier results stay in a list |
 | **[Cheese Thief](Doc/cheese-thief.md)** | Party game for 4–8 people at one table, one phone each: secret roles and dice, a night of six hours led by the host phone's voice (eyes open only in your hour), host-adjustable pace, the thief's accomplices, a simultaneous vote and a card flip |
 | **[Online Gomoku](Doc/gomoku.md)** | Five in a Row with a friend on a bamboo board: both get ready, pick then confirm, thinking clocks, one undo by agreement, resign, two minutes to come back after a drop, results and a rematch with colours swapped; others can watch |
+| **[Travel Planner](Doc/travel.md)** | Multi-day itineraries with a shareable plan id; public guides that anyone can browse by country and city and members can copy from |
 | **Memo** | Personal memo & task tracker: tasks, birthdays, a shopping list and projects in titled sections; High / Low priority memos sit in tinted boxes |
-| **Travel Planner** | Multi-day itineraries with a shareable plan id |
 | **[Bill Split](Doc/bill.md)** | Split a bill, shareable by id; expenses fold by month with a time filter, balances always count everything; members (accounts and guests) in one table, with rename and access control |
 | **CSV Workspace** | Upload, preview, and summarise CSV / Excel files |
 | **Profile / Admin** | Profile editing; user management and market categories for admins |
@@ -83,6 +83,7 @@ Pulls latest code, installs deps, builds frontend, restarts service.
 | [Doc/announcements.md](Doc/announcements.md) | Site notices, visibility, shared seen state and admin API |
 | [Doc/polls.md](Doc/polls.md) | Home feature voting: rules, counting, tables and API |
 | [Doc/holidays.md](Doc/holidays.md) | Holiday themes: the date table, the mount points, how to add one, the preview parameter |
+| [Doc/travel.md](Doc/travel.md) | Travel Planner: sharing vs publishing, public guides, copying, API |
 | [Doc/bill.md](Doc/bill.md) | Bill Split page: month groups, time filter, balances, files and tests |
 | [Doc/gomoku.md](Doc/gomoku.md) | Online Gomoku: rules, socket events, files and tests |
 | [Doc/cheese-thief.md](Doc/cheese-thief.md) | Cheese Thief party game: flow, rules, no-leak API, tables and tests |

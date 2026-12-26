@@ -96,7 +96,9 @@ public surfaces — Home, Market, Message Board, Tasks, Tarot, BaZi — without 
 account, and the site says so at that moment rather than walling the door up front. When a guest
 clicks a gated action, they get a sign-up prompt over the page they are on; they are never bounced
 to `/login` for merely looking. The private surfaces — Memo, Travel Planner, Bill Split, Friends,
-Groups, Profile, Admin — stay invisible to guests and bounce to `/login`. Rationale: the circle is
+Groups, Profile, Admin — stay invisible to guests and bounce to `/login`. One exception, confirmed
+2026-12-25: a trip its owner publishes as a **public guide** can be browsed without signing in;
+copying from it needs an account. Rationale: the circle is
 still invitation-only, but there is nothing secret in the public shelves, and a visitor who can see
 the market before signing up is a warmer joiner than one stopped at a login form. Guests see the
 public pages only; `Tarot` and `BaZi` show the deck and the chart form but withhold the reading.
@@ -204,11 +206,15 @@ until the owner says otherwise.
 - 开关：`Backend/Controller/pet_controller.py` 的 `PET_CLOSED_BETA`；置 False 即全员开放。
 - 测试内容统一放在 `/pet` 页面内，不在其他页面露出入口。
 
-## 农场（封闭测试）
+## 农场（全员开放）
 
-Confirmed 2026-12-20: 与 Pet 一致，仅 `role = horizon` 可见农场入口、访问 `/farm`
-及 `/api/farm/*`；其余已登录角色的 API 请求返回 403。
-后端开关为 `farm_controller.FARM_CLOSED_BETA`；置 False 开放 API，届时同步移除前端导航和页面角色门禁。
+Confirmed 2026-12-25: 农场对所有登录用户开放；没登录的人不能进。宠物仍只有 `role = horizon` 能进；
+农场经验说明里喂猫、摸猫两条对所有人照常显示。（2026-12-20 起曾为仅 `horizon` 可见的封闭测试。）
+
+Confirmed 2026-12-25: 农场购买不能重复扣金币：等结果时按钮锁住；每次购买有唯一编号，同一编号只扣一次；
+扣钱和发货要么都成功，要么都不发生。
+
+Confirmed 2026-12-25: 作物成熟不给任何人发提醒（推送和站内都不发）；被偷菜的通知保留。
 
 ## 留言板配色（2026-11-18）
 - 解锁条件：等级 ≥ 2（老村民）。

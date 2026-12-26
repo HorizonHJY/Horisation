@@ -130,16 +130,6 @@ def test_uproot_owner_isolation_and_auth(client, farm):
     assert client.post('/api/farm/uproot', json={'slot': 0, 'crop_seq': 1}).status_code == 401
 
 
-@pytest.mark.parametrize('role', ['user', 'vip', 'svip', 'admin'])
-def test_uproot_closed_beta_403(client, farm, monkeypatch, role):
-    client.post('/api/farm/plant', json={'slot': 0, 'crop': 'carrot'})
-    monkeypatch.setattr(auth_controller.user_manager, 'validate_session',
-                        lambda token: {'username': 'a', 'role': role} if token else None)
-    response = client.post('/api/farm/uproot', json={'slot': 0, 'crop_seq': 1})
-    assert response.status_code == 403
-    assert db.get_me('a')['plots'][0]['crop'] == 'carrot'
-
-
 def test_uproot_shares_the_write_limiter(client, farm):
     cap = db.cfg.WRITE_RATE[0]
     for _ in range(cap):
