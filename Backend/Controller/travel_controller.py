@@ -34,6 +34,16 @@ def _place(data, *kept):
     return place
 
 
+def _intro(data):
+    """The introduction from a JSON body on one line, or None when it has none."""
+    if 'intro' not in data:
+        return None
+    intro = ' '.join(str(data['intro'] or '').split())
+    if len(intro) > guides.INTRO_MAX:
+        raise guides.GuideError('GUIDE_TEXT_TOO_LONG')
+    return intro
+
+
 @travel_bp.route('/plans', methods=['POST'])
 @login_required
 def create_plan():
@@ -41,7 +51,8 @@ def create_plan():
     name = data.get('name', '').strip()
     if not name:
         return jsonify({'ok': False, 'error': 'Plan name is required.'}), 400
-    plan = travel_db.create_plan(name, request.current_user['username'], *(_place(data) or ()))
+    country, city = _place(data) or ('', '')
+    plan = travel_db.create_plan(name, request.current_user['username'], country, city, _intro(data) or '')
     return jsonify({'ok': True, 'plan': plan}), 201
 
 
@@ -112,7 +123,7 @@ def update_plan(plan_id):
     old = travel_db.get_plan(plan_id)
     if old:
         place = _place(data, (old['country'], old['city']))
-        travel_db.update_plan(plan_id, name=name, num_days=num_days, place=place)
+        travel_db.update_plan(plan_id, name=name, num_days=num_days, place=place, intro=_intro(data))
     else:
         return jsonify({'ok': False, 'error': 'Plan not found.'}), 404
     plan = travel_db.get_plan(plan_id)
@@ -216,9 +227,10 @@ def unpublish_guide(plan_id):
 @travel_bp.route('/guides', methods=['GET'])
 @login_optional
 def list_guides():
-    """Open to visitors. ?country= and ?city= as /guides/places gives them; ?offset=."""
+    """Open to visitors. ?country= and ?city= as /guides/places gives them (repeat
+    ?city= for the spellings of one place); ?offset=."""
     offset = max(0, min(request.args.get('offset', 0, type=int), 100_000))
-    items, more = guides.list_guides(request.args.get('country', ''), request.args.get('city', ''), offset, *_viewer())
+    items, more = guides.list_guides(request.args.get('country', ''), request.args.getlist('city'), offset, *_viewer())
     return jsonify({'ok': True, 'guides': items, 'has_more': more})
 
 

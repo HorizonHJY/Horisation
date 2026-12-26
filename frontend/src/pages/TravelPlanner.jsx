@@ -686,6 +686,7 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
               <i className="fas fa-map-marker-alt me-1" aria-hidden="true" />{placeLabel(plan.country, plan.city, lang, t)}
             </span>
           )}
+          {plan.intro && <p className="tp-planhead__intro">{plan.intro}</p>}
         </div>
         <div className="d-flex align-items-center gap-2">
         <button type="button" className="btn btn-sm btn-outline-secondary tp-ibtn" onClick={() => setEditing(true)}>
@@ -1175,6 +1176,7 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
                         <span><i className="fas fa-calendar-alt me-1" style={{ opacity: 0.4 }} />{t('travel.days', { count: p.num_days, n: p.num_days })}</span>
                         <span><i className="fas fa-key me-1" style={{ opacity: 0.4 }} /><code style={{ fontSize: '0.7rem', letterSpacing: 1 }}>{p.id}</code></span>
                       </div>
+                      {p.intro && <div className="tp-plan__intro text-truncate">{p.intro}</div>}
                     </div>
                     {openingId === p.id && <span className="spinner-border spinner-border-sm text-muted flex-shrink-0" aria-label={t('travel.opening')} />}
                     <button
@@ -1202,7 +1204,7 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
           onSaved={saved => {
             setDialog(null)
             if (!dialog.plan) { onOpenPlan(saved); return }
-            setMyPlans(prev => prev.map(p => p.id === saved.id ? { ...p, name: saved.name, country: saved.country, city: saved.city } : p))
+            setMyPlans(prev => prev.map(p => p.id === saved.id ? { ...p, name: saved.name, country: saved.country, city: saved.city, intro: saved.intro } : p))
             showToast(t('travel.updated'))
           }} />
       )}

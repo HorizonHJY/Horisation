@@ -1,12 +1,14 @@
 import React, { useState } from 'react'
 import { useI18n } from '../i18n'
-import { US_STATES, countryOptions, placeOptions } from '../lib/countries'
+import { countryOptions, placeChoices, placeOptions, regionFor } from '../lib/countries'
 
 const OTHER = '\u0000other'   // no place can be called this
 
-/* Country, then the city or region: a state in the US, elsewhere one that has
-   a guide already or a new one to type. `where` is /api/travel/guides/places;
-   `kept` is the place already saved, offered even when the lists have moved on. */
+/* Country, then the state, province or the like from a fixed list, one that has
+   a guide already, or (not in the US) one to type. A saved place that means a
+   listed one, typed in Chinese say, shows as that one and stays as it is stored.
+   `where` is /api/travel/guides/places; `kept` is the place already saved,
+   offered even when the lists have moved on. */
 export default function PlaceFields({ id, value, onChange, where, kept, required = false }) {
   const { t, lang } = useI18n()
   const [typing, setTyping] = useState(false)
@@ -14,8 +16,9 @@ export default function PlaceFields({ id, value, onChange, where, kept, required
   const withOwn = (list, own) => (!own || list.includes(own) ? list : [...list, own])
   const inUS = country === 'US'
   const known = where.places.find(p => p.country === country)?.cities || []
-  const cities = inUS ? withOwn(US_STATES, kept?.country === 'US' && kept.city) : known
-  const own = !inUS && (typing || !cities.length || (city !== '' && !cities.includes(city)))
+  const cities = country ? placeChoices(country, known, kept?.country === country && kept.city) : []
+  const picked = cities.includes(city) ? city : regionFor(country, city)
+  const own = !inUS && (typing || !cities.length || (city !== '' && !picked))
   const star = required ? ' *' : ''
   return (
     <>
@@ -31,7 +34,7 @@ export default function PlaceFields({ id, value, onChange, where, kept, required
             {t(inUS ? 'travel.guide.state' : 'travel.guide.city')}{star}
           </label>
           {cities.length > 0 && (
-            <select id={`${id}-city`} className={`form-select ${own ? 'mb-2' : 'mb-3'}`} required={required} value={own ? OTHER : city}
+            <select id={`${id}-city`} className={`form-select ${own ? 'mb-2' : 'mb-3'}`} required={required} value={own ? OTHER : picked}
               onChange={e => {
                 const other = e.target.value === OTHER
                 setTyping(other)
