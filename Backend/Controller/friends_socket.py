@@ -98,7 +98,11 @@ def on_chat_send(data):
     # worker, via the shared online registry). Fire-and-forget so a slow
     # push service can never block a chat send.
     if not online_registry.is_online(to_user):
-        preview = content if len(content) <= 80 else content[:77] + '...'
+        from Backend.Service.stickers import clip, to_words
+        reader = market_db.db_get_user(to_user) or {}
+        lang = reader.get('lang') or 'en'
+        preview = (to_words(content, lang) if len(content) <= 80
+                   else to_words(clip(content, 77), lang) + '...')
         user = market_db.db_get_user(sender) or {}
         display = (user.get('display_name') or '').strip() or 'Someone'
         _schedule_push(to_user, {

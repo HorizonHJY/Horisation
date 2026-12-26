@@ -179,6 +179,7 @@ const LINTED_FILES = [
   'components/ReviewComposer.jsx',
   'components/MeetupTimePicker.jsx',
   'components/Modal.jsx',
+  'components/Stickers.jsx',
   'components/ModuleShell.jsx',
   'components/RepeatModal.jsx',
   'components/BirthdayPane.jsx',

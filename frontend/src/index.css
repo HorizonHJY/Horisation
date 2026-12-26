@@ -3297,7 +3297,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 .fr-compose { display: flex; gap: 8px; padding: 12px 16px; background: var(--bg-surface); border-top: 1px solid var(--border-medium); }
 .fr-compose__in {
-  flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--border-medium); border-radius: var(--radius-md);
+  flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--border-medium); border-radius: var(--radius-md);
   background: var(--bg-surface); color: var(--text-primary); font-size: .95rem;
 }
 .fr-compose__in::placeholder { color: var(--text-muted); }
@@ -3359,7 +3359,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   .fr-shell.is-chat .fr-compose:focus-within { padding-bottom: 12px; }
   /* Panel open: it is the bottom edge now, so it takes the home-indicator
      clearance and the composer goes back to its plain padding. */
-  .fr-shell.is-chat .fr-compose:has(+ .fr-plus-wrap.is-open) { padding-bottom: 12px; }
+  .fr-shell.is-chat .fr-compose:has(~ .fr-plus-wrap.is-open) { padding-bottom: 12px; }
   .fr-shell.is-chat .fr-plus-menu { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
   /* iOS zooms the whole page when a focused field's text is under 16px, and
      never zooms back. That zoom was what pushed the bubbles off the right

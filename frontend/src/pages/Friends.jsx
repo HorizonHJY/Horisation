@@ -15,6 +15,8 @@ import { parseTs } from '../i18n/fmt'
 import { useAuth, useNotifications } from '../App'
 import { mbtiChipClass, mbtiLabel } from '../lib/mbti'
 import { isImeEnter } from '../lib/enterSubmit'
+import { StickerPicker, StickerText, StickerToggle, useStickerInput } from '../components/Stickers'
+import { parseJoinUrl, splitLinks } from '../lib/chatText'
 
 /**
  * Friends — really the messages page.
@@ -98,22 +100,14 @@ function listTime(isoStr, t, fmt) {
 }
 
 // ── Message rendering ──────────────────────────────────────────────────────────
-function parseJoinUrl(text) {
-  const m = text.match(/https?:\/\/[^\s]*(\/(travel|bill-split))\?join=([A-Z0-9]+)/i)
-  if (!m) return null
-  return { type: m[2], code: m[3].toUpperCase(), url: text.match(/https?:\/\/[^\s]+/)[0] }
-}
-
 function renderContent(text, isMe) {
-  const urlRegex = /(https?:\/\/[^\s]+)/g
-  const parts = text.split(urlRegex)
-  return parts.map((part, i) =>
-    urlRegex.test(part)
+  return splitLinks(text).map((part, i) =>
+    /^https?:\/\/\S/.test(part)
       ? <a key={i} href={part} target="_blank" rel="noopener noreferrer"
           style={{ color: isMe ? '#d4eaff' : 'var(--accent-text)', textDecoration: 'underline', wordBreak: 'break-all' }}>
           {part}
         </a>
-      : part
+      : <StickerText key={i} text={part} />
   )
 }
 
@@ -969,6 +963,11 @@ export default function Friends() {
   }, [])
   useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
 
+  const stickers = useStickerInput({ inputRef, value: chatInput, setValue: setChatInput, max: 1000,
+    onFull: () => flash(t('stickers.full'), 'warning') })
+  const stickersUsed = useRef(false)   // the pictures load on first open, not with the chat
+  if (stickers.open) stickersUsed.current = true
+
   // ── Phone keyboard: follow the visual viewport ───────────────────────────
   // iOS never resizes the layout viewport for the keyboard (the
   // interactive-widget hint in index.html is ignored there), so the fixed
@@ -1445,6 +1444,7 @@ export default function Friends() {
     seenTail.current = null          // the pill count belongs to one conversation too
     setNewBelow(0)
     setChatInput('')                 // a draft belongs to one conversation
+    stickers.setOpen(false)
     clearUnread(person.username)
     setConversations(prev => prev.map(c => c.username === person.username ? { ...c, unread: 0 } : c))
     api.post(`/api/friends/${person.username}/read`)
@@ -1485,6 +1485,7 @@ export default function Friends() {
     if (!activeChat) return
     const onKey = (e) => {
       if (e.key !== 'Escape') return
+      if (stickers.open) { stickers.setOpen(false); return }
       const target = e.target
       const inCompose = target && target === inputRef.current && target.value
       if (inCompose) return
@@ -1492,7 +1493,7 @@ export default function Friends() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [activeChat])
+  }, [activeChat, stickers.open])
 
   // Leaving the page entirely counts as closing the conversation.
   useEffect(() => () => {
@@ -1760,8 +1761,9 @@ export default function Friends() {
 
   const sendMessage = async () => {
     if (!activeChat) return
-    const text = chatInput.trim()
+    const text = stickers.stored.trim()
     if (!text && !interestDraft) return
+    if (stickers.over) { flash(t('stickers.full'), 'warning'); return }
 
     // If the user has an interest draft attached, post that first so the
     // interest bubble lands before any free-form note. The backend writes the
@@ -2136,7 +2138,7 @@ export default function Friends() {
                             <span className="fr-conv__name">{c.display_name}</span>
                             <span className="fr-conv__time">{listTime(c.last_at, t, fmt)}</span>
                           </span>
-                          <span className="fr-conv__last">{previewText(c.last_content, c.last_sender === user.username, t, fmt)}</span>
+                          <span className="fr-conv__last"><StickerText text={previewText(c.last_content, c.last_sender === user.username, t, fmt)} /></span>
                           {!c.is_friend && (
                             <span className="fr-chip fr-chip--warn fr-chip--xs">
                               <i className="fas fa-user-plus" aria-hidden="true" />{t('friends.chats.notFriends')}
@@ -2565,6 +2567,7 @@ export default function Friends() {
                         onClick={() => {
                           // Opening swaps the keyboard for the panel, as in WeChat.
                           if (!chatMenuOpen) inputRef.current?.blur()
+                          stickers.setOpen(false)
                           setChatMenuOpen(o => !o)
                         }}
                         disabled={uploadingImage}
@@ -2574,22 +2577,22 @@ export default function Friends() {
                     ? <i className="fas fa-spinner fa-spin" aria-hidden="true" />
                     : <i className={`fas ${chatMenuOpen ? 'fa-xmark' : 'fa-plus'}`} aria-hidden="true" />}
                 </button>
+                <StickerToggle open={stickers.open} controls="fr-stickers"
+                               onToggle={() => { setChatMenuOpen(false); stickers.toggle() }} />
                 <input
-                  ref={inputRef}
-                  className="fr-compose__in"
+                  ref={inputRef} {...stickers.fieldProps}
+                  className="fr-compose__in stk-field"
                   placeholder={t('friends.pane.placeholder')}
                   aria-label={t('friends.pane.messageTo', { name: activeChat.display_name })}
-                  value={chatInput}
-                  onChange={e => setChatInput(e.target.value)}
                   onKeyDown={e => {
                     if (e.key !== 'Enter' || isImeEnter(e)) return
                     e.preventDefault()
                     sendMessage()
                   }}
-                  onFocus={() => setChatMenuOpen(false)}
-                  maxLength={1000}
+                  onFocus={() => { setChatMenuOpen(false); stickers.fieldProps.onFocus() }}
                   enterKeyHint="send"
                 />
+                {stickers.note}
                 <button type="button" className="btn btn-primary" onClick={sendMessage} disabled={!chatInput.trim() && !interestDraft}>
                   <i className="fas fa-paper-plane" aria-hidden="true" /><span className="d-none d-sm-inline ms-1">{t('friends.pane.send')}</span>
                 </button>
@@ -2631,6 +2634,15 @@ export default function Friends() {
                       <span>{partnerContactState.card || contactStatusMap[activeChat.username] === 'approved' ? t('friends.pane.theirContact') : t('friends.pane.askContact')}</span>
                     </button>
                   </div>
+                </div>
+              </div>
+              {/* Stickers use the same panel; only one of the two is open at a time. */}
+              <div className={`fr-plus-wrap fr-plus-wrap--stickers${stickers.open ? ' is-open' : ''}`}
+                   aria-hidden={!stickers.open}
+                   inert={stickers.open ? undefined : ''}
+                   onTransitionEnd={onPlusPanelSettled}>
+                <div className="fr-plus-wrap__in">
+                  {stickersUsed.current && <StickerPicker id="fr-stickers" onPick={stickers.insert} />}
                 </div>
               </div>
             </>

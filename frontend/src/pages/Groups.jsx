@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { useLocation } from 'react-router-dom'
@@ -13,6 +13,7 @@ import FramedPhoto from '../components/FramedPhoto'
 import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
 import { useLoading } from '../components/LoadingOverlay'
 import { useSocketEvent } from '../components/SocketProvider'
+import { StickerPicker, StickerText, StickerToggle, useStickerInput } from '../components/Stickers'
 import './Groups.css'
 
 const VISIBILITY_CODES = ['public', 'private']
@@ -508,6 +509,9 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
   const [detail, setDetail] = useState(group)
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState('')
+  const draftRef = useRef(null)
+  const stickers = useStickerInput({ inputRef: draftRef, value: draft, setValue: setDraft, max: 1000,
+    onFull: () => showToast(t('stickers.full'), 'warning') })
   const [editing, setEditing] = useState(false)
   const [showMembers, setShowMembers] = useState(false)
   const [showInvite, setShowInvite] = useState(false)
@@ -552,6 +556,19 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
 
   useEffect(() => { msgEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages.length])
 
+  // The picker takes height from the message list. A reader at the newest
+  // message stays there; one scrolled up is left where they are.
+  const listRef = useRef(null)
+  const atNewest = useRef(false)
+  const toggleStickers = () => {
+    const el = listRef.current
+    atNewest.current = !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 40
+    stickers.toggle()
+  }
+  useLayoutEffect(() => {
+    if (stickers.open && atNewest.current) listRef.current.scrollTop = listRef.current.scrollHeight
+  }, [stickers.open])
+
   const loadRequests = useCallback(async () => {
     if (!isOwner) return
     const r = await api.get(`/api/groups/${detail.id}/requests`)
@@ -561,8 +578,9 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
   useEffect(() => { if (showRequests) loadRequests() }, [showRequests, loadRequests])
 
   const sendMsg = async () => {
-    const content = draft.trim()
+    const content = stickers.stored.trim()
     if (!content) return
+    if (stickers.over) { showToast(t('stickers.full'), 'warning'); return }
     const r = await api.post(`/api/groups/${detail.id}/messages`, { content })
     if (r.ok) { setDraft(''); loadMessages() }
     else showToast(errText(r, t, 'groups.actionFailed'), 'danger')
@@ -747,7 +765,7 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
             )}
           </div>
 
-          <div className="gr-chat__msgs">
+          <div className="gr-chat__msgs" ref={listRef}>
             {messages.length === 0 ? (
               <div className="gr-empty">{t('groups.noMessages')}</div>
             ) : messages.map((m, i) => {
@@ -767,7 +785,7 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
                     )}
                     <div className="gr-msg__body">
                       {!isMe && showHeader && <div className="gr-msg__sender">{senderLabel}</div>}
-                      <div className="gr-msg__bubble">{m.content}</div>
+                      <div className="gr-msg__bubble"><StickerText text={m.content} /></div>
                     </div>
                     {isMe && <div className="gr-msg__time gr-msg__time--me">{fmt.time(m.created_at)}</div>}
                     {!isMe && (
@@ -786,17 +804,19 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
           </div>
 
           <div className="gr-chat__input">
+            <StickerToggle open={stickers.open} controls="gr-stickers" onToggle={toggleStickers} />
             <input
-              value={draft}
-              onChange={e => setDraft(e.target.value)}
+              ref={draftRef} {...stickers.fieldProps} className="stk-field"
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !isImeEnter(e)) { e.preventDefault(); sendMsg() } }}
-              placeholder={t('groups.placeholder')} maxLength={1000}
+              placeholder={t('groups.placeholder')}
               aria-label={t('groups.inputAria')} />
+            {stickers.note}
             <button type="button" className="btn btn-primary" onClick={sendMsg}
                     aria-label={t('groups.sendAria')}>
               <i className="fas fa-paper-plane" aria-hidden="true" />
             </button>
           </div>
+          {stickers.open && <StickerPicker id="gr-stickers" reveal onPick={stickers.insert} />}
         </section>
       )}
 

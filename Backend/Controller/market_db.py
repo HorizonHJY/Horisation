@@ -27,6 +27,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import declarative_base, sessionmaker, relationship
 
 from Backend.Service.recurrence import advance_due, parse_days
+from Backend.Service.stickers import clip as clip_stickers
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DB_PATH  = os.path.join(BASE_DIR, '_data', 'market.db')
@@ -1214,7 +1215,7 @@ def get_messages(page: int = 1, per_page: int = BOARD_PAGE_SIZE, exclusion=None,
                     ref = s.query(Message).filter_by(id=rep.reply_to_id).first()
                     if ref and (exclusion is None or exclusion.allows('message', ref.id, ref.username)):
                         rd['reply_to'] = _msg_dict(ref, viewer)
-                        rd['reply_to']['content'] = ref.content[:200]
+                        rd['reply_to']['content'] = clip_stickers(ref.content, 200)
                 m['top_replies'].append(rd)
             result.append(m)
         return {'messages': result, 'total': total, 'page': page, 'per_page': per_page}
@@ -1237,7 +1238,7 @@ def get_replies(thread_id: str, exclusion=None, viewer=None) -> list:
                 ref = s.query(Message).filter_by(id=r.reply_to_id).first()
                 if ref and (exclusion is None or exclusion.allows('message', ref.id, ref.username)):
                     d['reply_to'] = _msg_dict(ref, viewer)
-                    d['reply_to']['content'] = ref.content[:200]
+                    d['reply_to']['content'] = clip_stickers(ref.content, 200)
             result.append(d)
         return result
 

@@ -4172,6 +4172,31 @@ const en = {
       "day": "Day",
       "price": "Coins each"
     }
+  },
+  "stickers": {
+    "title": "Cat stickers",
+    "open": "Open cat stickers",
+    "close": "Close cat stickers",
+    "full": "This message is at its length limit.",
+    "cat": {
+      "smile": "Smiling cat",
+      "laugh": "Laughing cat",
+      "cry": "Crying cat",
+      "sad": "Sad cat",
+      "stars": "Starry eyed cat",
+      "smirk": "Smirking cat",
+      "dunno": "Puzzled cat",
+      "shock": "Shocked cat",
+      "angry": "Angry cat",
+      "ears": "Grumpy cat",
+      "meh": "Unimpressed cat",
+      "awkward": "Awkward cat",
+      "sleep": "Sleeping cat",
+      "yawn": "Yawning cat",
+      "eat": "Eating cat",
+      "peek": "Peeking cat",
+      "cool": "Cool cat"
+    }
   }
 }
 export default en
