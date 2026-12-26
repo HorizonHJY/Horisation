@@ -1,8 +1,8 @@
 {
-  "version": "1.0.96",
-  "display": "1.0.96",
-  "git_sha": "bc73c25",
-  "released_at": "2026-12-26T00:32:52Z",
-  "summary_zh": "旅行：行程可以随时编辑名称和目的地；国家列表只留美国和常去的亚洲、欧洲，美国直接选州，选错了可以重新选；行程的成员页改成和分账一样。",
-  "summary_en": "Travel: edit a trip's name and destination at any time. The country list is now the US plus popular places in Asia and Europe, US trips pick a state, and a choice can be cleared. A trip's Members tab now works like Bill Split's."
+  "version": "1.0.97",
+  "display": "1.0.97",
+  "git_sha": "14df710",
+  "released_at": "2026-12-26T02:05:11Z",
+  "summary_zh": "首页投票现在可以设成多选，每个投票有 2 到 6 个选项，多选时自己写的选项可以和其他选项一起投。",
+  "summary_en": "Home polls can now be multiple choice, with 2 to 6 options, and you can add your own option alongside the others you pick."
 }
