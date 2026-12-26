@@ -77,6 +77,32 @@ change. A day and an entry can also start a new trip. A trip holds at most 30
 days (`MAX_DAYS`); a copy that would pass that is refused as a whole. Nothing
 links a copy to its guide afterwards.
 
+## Readable without JavaScript
+
+`public_pages.py` serves `/travel/guides` and `/travel/guides/<id>`. The answer
+is the built `index.html` with the guide's title, description and canonical
+address in the head and its text inside `#root`. Everybody gets the same HTML.
+
+- **People see the page they always saw.** A small script in the head hides the
+  text before it is drawn, and React replaces it. With scripts off, the text shows.
+- **Only what a visitor can open.** It reads `travel_guide_db` as a visitor, even
+  for an admin, so the field lists there decide what is public. A new public
+  field shows up here only if `_guide_body` is changed too.
+- **Gone guides** (unpublished, taken down, never there) get the plain shell with
+  `noindex`, and are out of the sitemap and `llms.txt` at once.
+- **User text is escaped**: `_e()` for HTML, `_md()` for `llms.txt`.
+- **If filling a page fails**, the plain shell is served and the error is logged.
+- `/sitemap.xml` lists every visible guide. `/llms.txt` describes the site to AI
+  assistants and lists the same guides.
+- `/robots.txt` lets search crawlers in, and the ones that fetch a page to answer
+  a question. `NO_TRAINING_BOTS` keeps `GPTBot` and `ClaudeBot` out; empty it to
+  allow training. `/api/` stays open: a crawler that runs the app needs it.
+- Place names come from `place_names.py`, the English and Chinese names of every
+  place one can publish under. A new country or region goes there too; a test
+  fails if a country or state is missing.
+
+Not done: link-preview pictures per guide, structured data, other pages.
+
 ## API
 
 | Method | Route | Auth | |
@@ -104,5 +130,7 @@ Errors carry `code`: `INVALID_JSON`, `BAD_DAY`, `GUIDE_COUNTRY_REQUIRED`, `GUIDE
   `travel_guide_db.py`; table in [data_storage.md](data_storage.md#table-travel_guides).
 - `frontend/src/pages/TravelPlanner.jsx`, `TravelGuides.jsx`, `TravelGuide.jsx`;
   `components/TravelTabs.jsx`, `GuidePublishDialog.jsx`.
+- `public_pages.py`, `Backend/Service/place_names.py` — the page source, sitemap, `robots.txt`,
+  `llms.txt`; tests in `tests/test_public_pages.py`.
 - `tests/test_travel_guides.py`; live browser check
   `frontend/tests/travel-guides-check.mjs`.
