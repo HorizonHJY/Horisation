@@ -289,7 +289,7 @@
 .gk-card__vs { font-family: var(--font-display); font-size: .85rem; color: var(--text-muted); }
 .gk-card__foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .gk-card__foot > span { flex: 1; font-size: .82rem; color: var(--text-secondary); }
-.gk-empty { padding: 34px 0; text-align: center; color: var(--text-secondary); }
+.gk-empty { padding: 36px 0; text-align: center; color: var(--text-secondary); }
 .gk-empty__board { display: flex; justify-content: center; gap: 0; margin-bottom: 16px; }
 .gk-empty__board svg + svg { margin-left: -12px; margin-top: 16px; }
 
