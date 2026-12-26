@@ -290,7 +290,7 @@
 /* ── Chat ─────────────────────────────────────────────────────────────────── */
 .gr-chat {
   display: flex; flex-direction: column;
-  background: var(--bg-card, #fff);
+  background: var(--bg-surface);
   border: 1px solid var(--border-soft, #e5e7eb);
   border-radius: 14px;
   overflow: hidden;
@@ -301,11 +301,11 @@
   display: flex; flex-wrap: wrap; gap: .3rem;
   padding: .6rem .9rem;
   border-bottom: 1px solid var(--border-soft, #eef1f5);
-  background: #fafbfc;
+  background: var(--bg-surface);
 }
 .gr-member-chip {
   display: inline-flex; align-items: center; gap: .3rem;
-  background: #fff;
+  background: var(--bg-surface);
   border: 1px solid var(--border-soft, #e5e7eb);
   border-radius: 999px;
   padding: 2px 8px;
@@ -330,7 +330,7 @@
 .gr-msg__body { max-width: 68%; }
 .gr-msg__sender { font-size: .72rem; color: #9ca3af; margin-bottom: 3px; }
 .gr-msg__bubble {
-  background: #fff;
+  background: var(--bg-surface);
   border: 1px solid var(--border-soft, #eef1f5);
   border-radius: 12px;
   padding: 6px 12px;
@@ -357,22 +357,24 @@
 }
 .gr-msg__reply:hover { color: #1976f2; text-decoration: underline; }
 .gr-chat__input {
-  display: flex; gap: .5rem;
+  display: flex; align-items: center; gap: .5rem;
   padding: .75rem 1rem;
-  background: #fff;
+  background: var(--bg-surface);
   border-top: 1px solid var(--border-soft, #e5e7eb);
 }
 .gr-chat__input input {
-  flex: 1;
+  flex: 1; min-width: 0;
   border: 1px solid var(--border-soft, #d1d5db);
   border-radius: 20px;
   padding: 7px 14px;
   font-size: .9rem;
   outline: none;
+  background: var(--bg-surface); color: var(--text-primary);
 }
 .gr-chat__input input:focus { border-color: #1976f2; }
 .gr-chat__input input:focus-visible { outline: 2px solid #1976f2; outline-offset: 1px; }
 .gr-chat__input .btn { border-radius: 20px; padding: 7px 16px; }
+.gr-chat .stk-picker { flex: 0 0 auto; border-top: 1px solid var(--border-soft, #e5e7eb); }
 
 /* ── Members & requests lists (modal) ─────────────────────────────────────── */
 .gr-member-list, .gr-req-list {

@@ -1,0 +1,62 @@
+/* ── Cat stickers (components/Stickers.jsx) ───────────────────────────────
+   A sticker is a character in the line: sized in em, dropped a little below
+   the baseline so a round head sits level with the words beside it. */
+.stk {
+  display: inline-block;
+  width: 1.95em; height: 1.95em;
+  margin: 0 1px;
+  vertical-align: -.55em;
+  object-fit: contain;
+  -webkit-user-drag: none;
+}
+
+/* One-line rows (the chat list) keep their height. */
+.fr-conv__last .stk { width: 1.4em; height: 1.4em; vertical-align: -.3em; }
+
+.stk-toggle {
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent;
+  color: var(--text-secondary); font-size: 1.3rem; cursor: pointer;
+}
+
+.stk-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+  gap: 4px;
+  padding: 12px 16px;
+}
+.stk-picker__item {
+  height: 48px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 12px; background: transparent; cursor: pointer;
+}
+/* A tap leaves :hover on, so touch screens get no hover colours. */
+@media (hover: hover) {
+  .stk-toggle:hover { color: var(--text-primary); background: var(--bg-subtle); }
+  .stk-picker__item:hover { background: var(--accent-soft); }
+  [data-theme="dark"] .stk-toggle:hover,
+  [data-theme="dark"] .stk-picker__item:hover { background: rgba(255, 255, 255, .12); }
+}
+.stk-toggle[aria-expanded="true"] { color: var(--accent-text); background: var(--accent-soft); }
+/* --accent-soft is a light-theme tint, invisible on dark surfaces. */
+[data-theme="dark"] .stk-toggle[aria-expanded="true"] { background: rgba(255, 255, 255, .12); }
+.stk-picker__item:active { transform: scale(.92); }
+@media (min-width: 768px) {
+  .stk-picker { grid-template-columns: repeat(auto-fill, 52px); }
+}
+
+/* Friend chat: the picker sits in the '+' panel's place (.fr-plus-wrap). */
+.fr-plus-wrap .stk-picker {
+  border-top: 1px solid var(--border-medium);
+  opacity: 0; transform: translateY(-10px);
+  transition: opacity 180ms ease-out, transform 220ms ease-out;
+}
+.fr-plus-wrap.is-open .stk-picker { opacity: 1; transform: none; }
+@media (max-width: 1023.98px) {
+  .fr-shell.is-chat .stk-picker { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fr-plus-wrap .stk-picker { transition: none; transform: none; opacity: 1; }
+}

@@ -4110,6 +4110,31 @@ const zh = {
       "day": "日期",
       "price": "单价（金币）"
     }
+  },
+  "stickers": {
+    "title": "猫猫表情",
+    "open": "打开猫猫表情",
+    "close": "收起猫猫表情",
+    "full": "这条消息已经到字数上限了。",
+    "cat": {
+      "smile": "猫猫微笑",
+      "laugh": "猫猫笑哭",
+      "cry": "猫猫大哭",
+      "sad": "猫猫委屈",
+      "stars": "猫猫星星眼",
+      "smirk": "猫猫坏笑",
+      "dunno": "猫猫不知道",
+      "shock": "猫猫震惊",
+      "angry": "猫猫生气",
+      "ears": "猫猫飞机耳",
+      "meh": "猫猫无语",
+      "awkward": "猫猫尴尬",
+      "sleep": "猫猫睡觉",
+      "yawn": "猫猫哈欠",
+      "eat": "猫猫干饭",
+      "peek": "猫猫暗中观察",
+      "cool": "猫猫耍酷"
+    }
   }
 }
 export default zh

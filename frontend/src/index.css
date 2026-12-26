@@ -3359,7 +3359,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   .fr-shell.is-chat .fr-compose:focus-within { padding-bottom: 12px; }
   /* Panel open: it is the bottom edge now, so it takes the home-indicator
      clearance and the composer goes back to its plain padding. */
-  .fr-shell.is-chat .fr-compose:has(+ .fr-plus-wrap.is-open) { padding-bottom: 12px; }
+  .fr-shell.is-chat .fr-compose:has(~ .fr-plus-wrap.is-open) { padding-bottom: 12px; }
   .fr-shell.is-chat .fr-plus-menu { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
   /* iOS zooms the whole page when a focused field's text is under 16px, and
      never zooms back. That zoom was what pushed the bubbles off the right

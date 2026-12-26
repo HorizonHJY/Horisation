@@ -16,6 +16,7 @@ from sqlalchemy.orm import sessionmaker
 
 from Backend.Controller import market_db, mbti_db, moderation_db
 from Backend.Service.content_filter import check as content_blocked
+from Backend.Service.stickers import clip, to_words
 from Backend.Service.visibility import exclude_for
 from Backend.Service.zodiac import zodiac_for
 from tests.test_meetup_lifecycle import _lift
@@ -44,6 +45,7 @@ def board(tmp_path, monkeypatch):
                  wraps=wraps, session=session, request=request, jsonify=jsonify,
                  market_db=market_db, mbti_db=mbti_db, zodiac_for=zodiac_for,
                  exclude_for=exclude_for, content_blocked=content_blocked,
+                 clip=clip, to_words=to_words,
                  user_manager=manager, COLOR_MIN_LEVEL=2,
                  xp_db=SimpleNamespace(get_xp=lambda user: 100, level_for=lambda xp: {'level': 2}),
                  feedback_bp=Blueprint('board_test', __name__, url_prefix='/api/feedback'),

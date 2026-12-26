@@ -14,6 +14,7 @@ A private web platform for close friends — tools, community, and games in one 
 | **Market** | Second-hand trading — listings with photos, categories, and a two-step deal flow (interest → seller accepts → buyer confirms received). My Listings exports as a PDF document or one long image, drawn on the server; the PDF has a cover and one page per item, and the seller picks its file name and which contact details (address, phone, WeChat) go on the cover, none by default |
 | [**Tasks**](Doc/plans/2026-12-24-tasks-offer-help.md) | Task board with two kinds of post: *Need help* (a job with a bounty) and *I can help* (a service you offer, closed and reopened by you). Filter by kind, message the poster directly |
 | [**Message Board**](Doc/data_storage.md#table-messages-message-board) | Threaded replies and likes; optional anonymous posts |
+| [**Cat stickers**](Doc/stickers.md) | 17 stickers of Horizon's cat, sent inline in friend chat, group chat and the Message Board |
 | [**Holiday themes**](Doc/holidays.md) | Seasonal decoration on the top bar, sidebar and sign-in page; on and off by date (Christmas, 21–27 December; Spring Festival, New Year's Eve to the sixth day) |
 | [**Site announcements**](Doc/announcements.md) | Horizon-curated bilingual notices, cross-device unread banner and guest-readable Home card |
 | **[Feature voting](Doc/polls.md)** | One Horizon-published poll on the Home page: single or multiple choice, 2–6 options plus one written in by each member, anonymous, one ballot each, results after voting |
@@ -82,6 +83,7 @@ Pulls latest code, installs deps, builds frontend, restarts service.
 | [Doc/navigation.md](Doc/navigation.md) | Menu groups (Trade, Social, Fun, Party Games, Utilities) and the phone's bottom glass switcher |
 | [Doc/announcements.md](Doc/announcements.md) | Site notices, visibility, shared seen state and admin API |
 | [Doc/polls.md](Doc/polls.md) | Home feature voting: rules, counting, tables and API |
+| [Doc/stickers.md](Doc/stickers.md) | Cat stickers: how they are stored and drawn, how to add one, tests |
 | [Doc/holidays.md](Doc/holidays.md) | Holiday themes: the date table, the mount points, how to add one, the preview parameter |
 | [Doc/travel.md](Doc/travel.md) | Travel Planner: sharing vs publishing, public guides, copying, API |
 | [Doc/bill.md](Doc/bill.md) | Bill Split page: month groups, time filter, balances, files and tests |

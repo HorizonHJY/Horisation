@@ -8,6 +8,7 @@ import ZodiacPill from '../components/ZodiacPill'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import { parseTs } from '../i18n/fmt'
 import { mbtiBadgeClass } from '../lib/mbti'
+import { StickerPicker, StickerText, StickerToggle, useStickerInput } from '../components/Stickers'
 import { BOARD_PAGE_SIZE, columnCount, dealColumns, pageCount } from '../lib/boardColumns'
 
 /* Message Board.
@@ -35,6 +36,8 @@ function useColumns(ref) {
   }, [ref])
   return cols
 }
+
+const MAX_LEN = 500   // same as feedback_controller, counted on the stored text
 
 /** Within a day: a relative phrase in the reader's language; older: the date. */
 function timeAgo(isoStr, fmt) {
@@ -159,7 +162,7 @@ function QuoteBlock({ replyTo }) {
         WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
         whiteSpace: 'pre-wrap',
       }}>
-        {replyTo.content}
+        <StickerText text={replyTo.content} />
       </p>
     </div>
   )
@@ -211,7 +214,7 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
       </div>
 
       <p className="mb-1 ms-1" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6, fontSize: isReply ? '.9rem' : '1rem' }}>
-        {m.content}
+        <StickerText text={m.content} />
       </p>
 
       <div className="d-flex align-items-center flex-wrap gap-3 ms-1">
@@ -258,6 +261,10 @@ export default function Feedback() {
   const [colorKey, setColorKey] = useState('default')
   const [anonymous, setAnonymous] = useState(false)
   const [anonLeft, setAnonLeft] = useState(null)
+
+  const stickers = useStickerInput({ inputRef: textareaRef, value: content, setValue: setContent, max: MAX_LEN,
+    onFull: () => flash(t('stickers.full'), 'warning') })
+  const { stored } = stickers
 
   const totalPages = pageCount(total, perPage)
   const isAdmin = user?.role_info?.permissions?.includes('admin')
@@ -313,7 +320,7 @@ export default function Feedback() {
     if (!content.trim()) return
     setPosting(true)
     const d = await api.post('/api/feedback/messages', {
-      content:     content.trim(),
+      content:     stored.trim(),
       reply_to_id: replyTo ? replyTo.id : null,
       color_key:   !anonymous && canColor ? colorKey : 'default',
       anonymous,
@@ -321,6 +328,7 @@ export default function Feedback() {
     setPosting(false)
     if (d.ok) {
       setContent('')
+      stickers.setOpen(false)
       setColorKey('default')
       setAnonymous(false)
       setAnonLeft(d.anon_left ?? null)
@@ -563,7 +571,7 @@ export default function Feedback() {
             style={{ background: 'var(--bg-subtle)', borderLeft: '3px solid var(--border-medium)', fontSize: '.85rem' }}>
             <div className="flex-grow-1 overflow-hidden">
               <span className="fw-semibold">{t('board.replyingTo', { name: replyName })}</span>
-              <p className="mb-0 text-muted text-truncate">{replyTo.content}</p>
+              <p className="mb-0 text-muted text-truncate"><StickerText text={replyTo.content} /></p>
             </div>
             <button type="button" className="btn btn-sm btn-link text-muted p-0 flex-shrink-0"
               onClick={() => setReplyTo(null)} title={t('board.cancelReply')} aria-label={t('board.cancelReply')}>
@@ -580,6 +588,7 @@ export default function Feedback() {
               onClick={() => { setAnonymous(a => !a); setColorKey('default') }}>
               <i className={'fas ' + (anonymous ? 'fa-check' : 'fa-user-secret')} aria-hidden="true" />{t('board.anonToggle')}
             </button>}
+            <StickerToggle open={stickers.open} controls="fb-stickers" onToggle={stickers.toggle} />
             {/* What anonymous means, for screen readers. The visible preview
                 block is gone; the pressed button carries the state. */}
             {user && <span className="visually-hidden">
@@ -592,13 +601,13 @@ export default function Feedback() {
             className="form-control border-0 mb-2" rows={3}
             placeholder={replyTo ? t('board.replyPlaceholder', { name: replyName }) : t('board.placeholder')}
             aria-label={replyTo ? t('board.replyPlaceholder', { name: replyName }) : t('board.placeholder')}
-            maxLength={500} value={content}
-            onChange={e => setContent(e.target.value)}
+            {...stickers.fieldProps}
             style={{ resize: 'none', background: 'var(--bg-surface)', borderRadius: 8 }} />
+          {stickers.open && <StickerPicker id="fb-stickers" reveal onPick={stickers.insert} />}
           <div className="d-flex justify-content-between align-items-center">
-            <span className="text-muted small">{t('board.counter', { n: content.length, max: 500 })}</span>
+            <span className="text-muted small">{t('board.counter', { n: stored.length, max: MAX_LEN })}</span>
             <button className="btn btn-primary btn-sm px-4"
-              disabled={posting || !content.trim()}>
+              disabled={posting || !content.trim() || stickers.over}>
               {posting
                 ? <span className="spinner-border spinner-border-sm" aria-hidden="true" />
                 : <span><i className={'fas ' + (replyTo ? 'fa-reply' : 'fa-paper-plane') + ' me-1'} aria-hidden="true" />{t(replyTo ? 'board.reply' : 'board.post')}</span>

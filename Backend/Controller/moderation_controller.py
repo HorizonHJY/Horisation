@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from Backend.Controller import market_db, market_task_db, moderation_db as db
 from Backend.Controller.auth_controller import admin_required, login_required
+from Backend.Service.stickers import clip, to_words
 
 moderation_bp = Blueprint('moderation', __name__, url_prefix='/api/moderation')
 
@@ -37,7 +38,7 @@ def _target(kind, target_id):
             return None
         return {'owner': getattr(row, owner_field),
                 'is_anonymous': kind == 'message' and bool(row.is_anonymous),
-                'preview': (getattr(row, preview_field) or '')[:80],
+                'preview': to_words(clip(getattr(row, preview_field) or '', 80)),
                 'room_key': getattr(row, 'room_key', None),
                 'group_id': getattr(row, 'group_id', None),
                 'profile_user': getattr(row, 'profile_user', None)}
