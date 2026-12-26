@@ -36,7 +36,7 @@ function caretAt(el, style, at) {
   return first && { x: first.left - from.left, middle: first.top + first.height / 2 - from.top }
 }
 
-export function revealCaret(el, at) {
+function reveal(el, at) {
   const style = getComputedStyle(el)
   const caret = caretAt(el, style, at)
   if (!caret) return
@@ -51,4 +51,10 @@ export function revealCaret(el, at) {
     el.scrollLeft = nearestScroll(el.scrollLeft, el.clientWidth - px('paddingLeft') - px('paddingRight'),
       caret.x - room, caret.x + room)
   }
+}
+
+export function revealCaret(el, at) {
+  // The character before the caret can be the last on the line above.
+  if (at > 0) reveal(el, at - 1)
+  reveal(el, at)
 }

@@ -221,6 +221,21 @@ async function checkInView({ page, field, place, pick, openPicker, shot }) {
     })
     assert.ok(cut.above <= 1 && cut.below <= 1, `the line is cut off, from ${from}: ${JSON.stringify(cut)}`)
   }
+  // A sticker that ends the second line, with the caret already on the third.
+  if (board) for (const from of [0, 1e6]) {
+    const fit = await field.evaluate(el => {
+      const c = getComputedStyle(el)
+      return Math.floor((el.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight)) / parseFloat(c.fontSize))
+    })
+    const at = 2 * fit - 2
+    await start('字'.repeat(Math.min(8 * fit, 400)), at, from)
+    await pick('cry')
+    const mine = await read()
+    await field.evaluate((el, i) => { el.focus({ preventScroll: true }); el.setSelectionRange(i, i) }, at)
+    await page.keyboard.type('x')
+    const typed = await read()
+    assert.ok(Math.abs(typed - mine) <= 2, `the sticker ends a line out of view, from ${from}: ${mine}, typing before it moves it to ${typed}`)
+  }
 }
 
 async function run(place, width, theme, lang) {
