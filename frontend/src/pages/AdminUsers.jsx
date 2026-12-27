@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { pageIcon } from '../nav'
 import PageShell, { PageIcon } from '../components/PageShell'
+import { SearchBox } from '../components/ModuleShell'
 import { useAuth } from '../App'
 import { useNavigate } from 'react-router-dom'
 import HandLoader from '../components/HandLoader'
@@ -274,10 +275,8 @@ export default function AdminUsers() {
     }
   }
 
-  const filtered = users.filter(u =>
-    u.username.toLowerCase().includes(search.toLowerCase()) ||
-    u.display_name.toLowerCase().includes(search.toLowerCase())
-  )
+  const q = search.trim().toLowerCase()
+  const filtered = users.filter(u => `${u.username}\n${u.display_name}`.toLowerCase().includes(q))
 
   return (
     <PageShell>
@@ -322,15 +321,7 @@ export default function AdminUsers() {
         ))}
       </div>
 
-      {/* Search */}
-      <div className="mb-3">
-        <input
-          className="form-control"
-          placeholder={t('admin.searchPlaceholder')}
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
-      </div>
+      <SearchBox className="mb-3" value={search} onChange={setSearch} placeholder={t('admin.searchPlaceholder')} />
 
       {/* User list — one set of rows, three layouts. The card is a size
           container; .ulist CSS picks compact / split / wide from the card's own

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PageIcon } from '../components/PageShell'
+import { TabBar } from '../components/ModuleShell'
 import { pageIcon } from '../nav'
 import { api } from '../api'
 import { useI18n } from '../i18n/index.jsx'
@@ -351,14 +352,8 @@ export default function Bazi() {
           <h1 className="bazi__title"><PageIcon icon={pageIcon('/bazi')} inline />{t('nav.bazi')}<span>{t('bazi.titleLatin')}</span></h1>
           <p className="bazi__sub">{t('bazi.subtitle')}</p>
         </header>
-        <div className="bz-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === 'cast'}
-            className={`bz-tab${tab === 'cast' ? ' is-on' : ''}`} onClick={() => setTab('cast')}>{t('bazi.tab.cast')}</button>
-          <button type="button" role="tab" aria-selected={tab === 'compat'}
-            className={`bz-tab${tab === 'compat' ? ' is-on' : ''}`} onClick={() => setTab('compat')}>{t('bazi.tab.compat')}</button>
-          <button type='button' role='tab' aria-selected={tab === 'ask'}
-            className={'bz-tab' + (tab === 'ask' ? ' is-on' : '')} onClick={() => setTab('ask')}>{t('bazi.tab.ask')}</button>
-        </div>
+        <TabBar name="bazi-tab" label={t('nav.bazi')} value={tab} onChange={setTab}
+                tabs={Object.keys(PANELS).map(key => ({ key, label: t(`bazi.tab.${key}`) }))} />
         <Panel />
       </div>
     </div>

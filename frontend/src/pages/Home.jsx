@@ -54,19 +54,10 @@ export default function Home() {
         fontSize: '1.3rem',
         letterSpacing: '-0.01em',
         color: 'var(--text-primary)',
-        marginBottom: 4,
+        marginBottom: 16,
       }}>
         {t('home.quickAccess.title')}
       </h5>
-      <p style={{
-        fontFamily: "'Noto Serif SC', serif",
-        fontStyle: 'italic',
-        color: 'var(--text-muted)',
-        fontSize: '.92rem',
-        marginBottom: 18,
-      }}>
-        {t('home.quickAccess.subtitle')}
-      </p>
 
       <div className="row g-3">
         {FEATURES.map(({ icon, color, title, desc, to }) => (

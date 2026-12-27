@@ -84,14 +84,12 @@ export default function Undercover() {
         <div className="uc-lobby">
           <div className="uc-lobby__card">
             <h3>{t('games.undercover.createTitle')}</h3>
-            <p>{t('games.undercover.createHint')}</p>
             <button className="uc-btn uc-btn--primary" onClick={create} disabled={loading}>
               {t('games.undercover.createBtn')}
             </button>
           </div>
           <div className="uc-lobby__card">
             <h3>{t('games.undercover.joinTitle')}</h3>
-            <p>{t('games.undercover.joinHint')}</p>
             <input className="uc-input" value={code} maxLength={8}
                    onChange={e => setCode(e.target.value.toUpperCase())}
                    placeholder={t('games.undercover.joinPlaceholder')} />

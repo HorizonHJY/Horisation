@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { pageIcon } from '../nav'
 import PageShell from '../components/PageShell'
+import { TabBar } from '../components/ModuleShell'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api } from '../api'
@@ -779,15 +780,8 @@ export default function Profile() {
         {user?.role === 'horizon' && pet !== undefined && <PetCard pet={pet} />}
       </div>
 
-      <div className='radio-inputs profile-tabs mb-4' role='radiogroup' aria-label={t('profile.sectionsAria')}>
-        {TABS.map(({ key, labelKey }) => (
-          <label className='radio' key={key}>
-            <input type='radio' name='settings-tab' checked={tab === key}
-              onChange={e => { setTab(key); e.currentTarget.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }} />
-            <span className='name'>{t(labelKey)}</span>
-          </label>
-        ))}
-      </div>
+      <TabBar name='settings-tab' label={t('profile.sectionsAria')} value={tab} onChange={setTab}
+              tabs={TABS.map(({ key, labelKey }) => ({ key, label: t(labelKey) }))} />
       {settingsError && <div className='alert alert-danger' role='alert'>{settingsError}</div>}
       <div className='d-flex flex-column gap-4'>
         {tab === 'Contact' && (

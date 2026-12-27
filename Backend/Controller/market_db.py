@@ -919,11 +919,10 @@ def db_list_users() -> List[dict]:
 
 
 def db_search_users(q: str) -> List[dict]:
-    pattern = f'%{q}%'
     with Session() as s:
         rows = s.query(User).filter(
-            (User.username.ilike(pattern)) |
-            (User.display_name.ilike(pattern))
+            User.username.icontains(q, autoescape=True) |
+            User.display_name.icontains(q, autoescape=True)
         ).limit(20).all()
         return [_user_to_dict(u) for u in rows]
 

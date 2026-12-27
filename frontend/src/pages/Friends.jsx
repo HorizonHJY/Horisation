@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
+import { SearchBox, TabBar } from '../components/ModuleShell'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import AddFriendButton from '../components/AddFriendButton'
@@ -1117,8 +1118,23 @@ export default function Friends() {
     if (tab === 'chats')    { loadConversations(); loadFriends() }
     if (tab === 'requests') loadPending()
     if (tab === 'add')      loadSentRequests()
-    else { setSearchQuery(''); setSearchResults([]) }
+    else setSearchQuery('')
   }, [tab])
+
+  // Search as they type, a moment after the last key.
+  useEffect(() => {
+    const q = searchQuery.trim()
+    setSearching(q.length >= 2)
+    if (q.length < 2) { setSearchResults([]); return }
+    let stale = false
+    const id = setTimeout(async () => {
+      const d = await api.get(`/api/friends/users?q=${encodeURIComponent(q)}`)
+      if (stale) return
+      if (d.ok) setSearchResults(d.users)
+      setSearching(false)
+    }, 250)
+    return () => { stale = true; clearTimeout(id) }
+  }, [searchQuery])
 
   // Refresh when the user comes back to the tab.
   useEffect(() => {
@@ -1908,8 +1924,8 @@ export default function Friends() {
   const requestCount = pending.length + contactReqs.length
   const totalUnread  = conversations.reduce((n, c) => n + (c.unread || 0), 0)
 
-  const visibleConvos  = conversations.filter(c => !chatFilter ||
-    `${c.display_name} ${c.username}`.toLowerCase().includes(chatFilter.toLowerCase()))
+  const matchesFilter  = p => `${p.display_name} ${p.username}`.toLowerCase().includes(chatFilter.trim().toLowerCase())
+  const visibleConvos  = conversations.filter(matchesFilter)
   const visibleFriends = friends.filter(f => !friendFilter ||
     `${f.display_name} ${f.username}`.toLowerCase().includes(friendFilter.toLowerCase()))
 
@@ -1922,8 +1938,7 @@ export default function Friends() {
   const convoUsernames = new Set(conversations.map(c => c.username))
   const friendsNoChat  = friends
     .filter(f => !convoUsernames.has(f.username))
-    .filter(f => !chatFilter ||
-      `${f.display_name} ${f.username}`.toLowerCase().includes(chatFilter.toLowerCase()))
+    .filter(matchesFilter)
   const sortedConvos   = visibleConvos.toSorted(
     (a, b) => parseTs(b.last_at || 0) - parseTs(a.last_at || 0))
   const sortedFriendsNoChat = friendsNoChat.sort(
@@ -2096,18 +2111,11 @@ export default function Friends() {
       <div className={`fr-shell${activeChat ? ' is-chat' : ''}`}>
         {/* ── Left rail ─────────────────────────────────────────────────────── */}
         <div className="fr-rail">
-          <div className="fr-tabs" role="tablist" aria-label={t('friends.tabs.aria')}>
-            {[
-              { key: 'chats',    label: t('friends.tabs.chats'),    count: totalUnread },
-              { key: 'requests', label: t('friends.tabs.requests'), count: requestCount },
-              { key: 'add',      label: t('friends.tabs.add') },
-            ].map(tabItem => (
-              <button key={tabItem.key} type="button" role="tab" aria-selected={tab === tabItem.key}
-                      className="fr-tab" onClick={() => setTab(tabItem.key)}>
-                {tabItem.label}{tabItem.count > 0 && <span className="fr-tab__dot">{tabItem.count > 99 ? '99+' : tabItem.count}</span>}
-              </button>
-            ))}
-          </div>
+          <TabBar name="friends-tab" label={t('friends.tabs.aria')} value={tab} onChange={setTab} className="" tabs={[
+            { key: 'chats',    label: t('friends.tabs.chats'),    badge: totalUnread },
+            { key: 'requests', label: t('friends.tabs.requests'), badge: requestCount },
+            { key: 'add',      label: t('friends.tabs.add') },
+          ]} />
 
           {loading ? (
             <div className="text-center py-5"><HandLoader /></div>
@@ -2115,8 +2123,7 @@ export default function Friends() {
           ) : tab === 'chats' ? (
             <>
               {conversations.length > 4 && (
-                <input className="fr-search" placeholder={t('friends.chats.searchPeople')} aria-label={t('friends.chats.searchPeople')}
-                       value={chatFilter} onChange={e => setChatFilter(e.target.value)} />
+                <SearchBox value={chatFilter} onChange={setChatFilter} placeholder={t('friends.chats.searchPeople')} />
               )}
               <div className="fr-list" role="list">
                 {peopleEmpty ? (
@@ -2258,24 +2265,11 @@ export default function Friends() {
                 if (status !== 'friend') setSentSet(s => new Set([...s, username]))
                 else loadFriends()
               }} />
-              <form className="d-flex gap-2 mb-3" onSubmit={async (e) => {
-                e.preventDefault()
-                if (searchQuery.trim().length < 2) return
-                setSearching(true)
-                const d = await api.get(`/api/friends/users?q=${encodeURIComponent(searchQuery.trim())}`)
-                if (d.ok) setSearchResults(d.users)
-                setSearching(false)
-              }}>
-                <input className="fr-search mb-0" placeholder={t('friends.add.searchPlaceholder')} aria-label={t('friends.chats.searchPeople')}
-                       value={searchQuery} onChange={e => setSearchQuery(e.target.value)} minLength={2} />
-                <button className="btn btn-primary flex-shrink-0" type="submit" disabled={searching} aria-label={t('friends.add.search')}>
-                  {searching ? <span className="spinner-border spinner-border-sm" /> : <i className="fas fa-search" aria-hidden="true" />}
-                </button>
-              </form>
+              <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder={t('friends.add.searchPlaceholder')} />
               {searchResults.length === 0 && !searching && (
                 <div className="fr-empty">
                   <i className="fas fa-user-plus" aria-hidden="true" />
-                  <p>{searchQuery.length >= 2 ? t('friends.add.noOne') : t('friends.add.typeMore')}</p>
+                  <p>{searchQuery.trim().length >= 2 ? t('friends.add.noOne') : t('friends.add.typeMore')}</p>
                 </div>
               )}
               {searchResults.map(u => {

@@ -22,7 +22,7 @@ export function HarvestFlight({ effect }) {
   useEffect(() => { // after the summary has scrolled itself into view, so the path is measured on the final page
     setFlight(null)
     if (effect?.action !== 'harvest' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const to = document.querySelector('[data-farm-tab="warehouse"]')?.getBoundingClientRect()
+    const to = document.querySelector('.farm-ui [data-tab="warehouse"]')?.getBoundingClientRect()
     if (!to) return
     const sources = effect.from ? effect.from.slice(0, 6) : Array(4).fill({ slot: effect.slot, crop: effect.crop })
     setFlight({ id: effect.id, paths: sources.flatMap(({ slot, crop }) => {

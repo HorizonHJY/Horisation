@@ -430,7 +430,6 @@ const en = {
   "fx": {
     "postAction": "post an exchange listing",
     "title": "FX",
-    "subtitle": "Live exchange rate plus a board for exchange offers. Post what you want to swap and DM the other side directly.",
     "tabs": {
       "browse": "Browse",
       "mine": "My Posts",
@@ -597,7 +596,6 @@ const en = {
     },
     "add": {
       "searchPlaceholder": "Search by username or name",
-      "search": "Search",
       "noOne": "No one by that name.",
       "typeMore": "Type at least 2 characters.",
       "openChatWith": "Open chat with {name}",
@@ -785,7 +783,6 @@ const en = {
   },
   "groups": {
     "title": "Groups",
-    "subtitle": "Find interest circles, create your own, meet your people.",
     "new": "New group",
     "loading": "Loading…",
     "empty": "No groups yet. Create one to get started.",
@@ -831,7 +828,6 @@ const en = {
     },
     "discover": {
       "searchPlaceholder": "Search groups…",
-      "searchAria": "Search groups",
       "allCategories": "All",
       "noResults": "No groups match your search.",
       "empty": "No public groups yet. Start one!"
@@ -926,7 +922,6 @@ const en = {
       "invite": "Invite friends",
       "inviteTitle": "Invite friends",
       "inviteSubmit": "Invite selected friends",
-      "inviteHint": "Select friends to add to this group.",
       "inviteEmpty": "No friends to invite.",
       "inviteLoading": "Loading friends…",
       "inviteError": "Could not invite friends. Please try again.",
@@ -1043,8 +1038,6 @@ const en = {
       "closed": "Closed"
     },
     "searchPlaceholder": "Search tasks…",
-    "searchLabel": "Search tasks",
-    "clearSearch": "Clear search",
     "filter": {
       "kind": "Type",
       "category": "Category",
@@ -1127,7 +1120,6 @@ const en = {
   },
   "sublets": {
     "title": "Housing",
-    "subtitle": "Sublets and landlord rentals: apartment, rent, dates, layout, area, furnishing and a description.",
     "tabs": {
       "browse": "Browse",
       "mine": "My Listings",
@@ -1234,8 +1226,7 @@ const en = {
   "home": {
     "friend": "friend",
     "quickAccess": {
-      "title": "Quick Access",
-      "subtitle": "Everyday tools, one tap away"
+      "title": "Quick Access"
     },
     "features": {
       "market": {
@@ -1489,6 +1480,7 @@ const en = {
     "save": "Save",
     "edit": "Edit",
     "loading": "Loading…",
+    "clearSearch": "Clear search",
     "selectAll": "Select all",
     "cannotUndo": "This cannot be undone.",
     "back": "Back",
@@ -1908,9 +1900,7 @@ const en = {
         "myListings": "My Listings",
         "meetup": "Schedule"
       },
-      "searchLabel": "Search listings",
       "searchPlaceholder": "Search listings…",
-      "clearSearch": "Clear search",
       "category": "Category",
       "delivery": "Delivery",
       "justListed": "Just listed",
@@ -3315,8 +3305,7 @@ const en = {
     "tabsLabel": "Members, itinerary or expenses",
     "ctx": {
       "entries_one": "{n} entry",
-      "entries_other": "{n} entries",
-      "expenses": "Log an expense; who owes whom is worked out for you."
+      "entries_other": "{n} entries"
     },
     "addDay": "Add a day",
     "addEntry": "Add entry",
@@ -3567,12 +3556,9 @@ const en = {
       },
       "legend": "At the table",
       "title": "Cheese Thief",
-      "tagline": "A table of 4 to 8, one phone each.",
       "createTitle": "Open a table",
-      "createHint": "You host. Send friends the room code or the link.",
       "createBtn": "Create room",
       "joinTitle": "Join a table",
-      "joinHint": "Enter the 6-character code from the host.",
       "joinPlaceholder": "e.g. K7M2QX",
       "joinBtn": "Join",
       "needCode": "Enter a room code first.",
@@ -3792,10 +3778,8 @@ const en = {
       "startFailed": "Could not start.",
       "revealFailed": "Could not reveal.",
       "createTitle": "Create a room",
-      "createHint": "Bring friends in; three or more to play.",
       "createBtn": "Create room",
       "joinTitle": "Join a room",
-      "joinHint": "Enter the 6-character code the host gave you.",
       "joinPlaceholder": "e.g. K7M2QX",
       "joinBtn": "Join",
       "leaveRoom": "Leave room",
