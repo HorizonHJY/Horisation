@@ -58,7 +58,6 @@ const zh = {
     "menuShortcut": "菜单  [",
     "waiting": "{count} 条待处理",
     "darkMode": "切换深色模式",
-    "profile": "个人资料",
     "publicProfile": "公开资料",
     "logout": "退出登录",
     "language": "语言",

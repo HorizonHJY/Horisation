@@ -40,14 +40,16 @@ const vite = await createServer({
 })
 after(() => vite.close())
 const { default: Sidebar } = await vite.ssrLoadModule('/src/components/Sidebar.jsx')
+const { default: Profile } = await vite.ssrLoadModule('/src/pages/Profile.jsx')
+const { LoadingProvider } = await vite.ssrLoadModule('/src/components/LoadingOverlay.jsx')
 const { default: PushToggle } = await vite.ssrLoadModule('/src/components/PushToggle.jsx')
 const { AuthContext, NotificationsContext } = await vite.ssrLoadModule('/src/App.jsx')
 const { LangProvider } = await vite.ssrLoadModule('/src/i18n/index.jsx')
 const { registerServiceWorker } = await vite.ssrLoadModule('/src/pwa/badgeClient.js')
 const user = { username: 'horizon', role: 'horizon', role_info: { permissions: ['admin'] } }
-const render = (Component) => renderToStaticMarkup(
-  React.createElement(StaticRouter, { location: '/home' },
-    React.createElement(AuthContext.Provider, { value: { user } },
+const render = (Component, as = user, location = '/home') => renderToStaticMarkup(
+  React.createElement(StaticRouter, { location },
+    React.createElement(AuthContext.Provider, { value: { user: as } },
       React.createElement(NotificationsContext.Provider, { value: { badgeTotal: 0, marketNew: 0 } },
         React.createElement(LangProvider, { user: null }, React.createElement(Component)),
       ),
@@ -55,12 +57,15 @@ const render = (Component) => renderToStaticMarkup(
   ),
 )
 
-test('native hides both admin links without hiding member navigation', () => {
-  globalThis.window = {}
-  const browser = render(Sidebar)
-  assert.ok(browser.includes('href="/admin"'))
-  assert.ok(browser.includes('href="/admin/system"'))
+test('the admin links live in Settings, on the web only; the sidebar keeps member navigation', () => {
+  const Settings = () => React.createElement(LoadingProvider, null, React.createElement(Profile))
+  globalThis.window = { location: { hash: '' } }
+  assert.ok(!render(Sidebar).includes('href="/admin'))
+  assert.ok(render(Settings, user, '/profile#admin').includes('href="/admin/system"'))
+  const member = render(Settings, { ...user, role_info: { permissions: ['read'] } }, '/profile#admin')
+  assert.ok(!member.includes('data-tab="Admin"') && !member.includes('href="/admin'))
   window.Capacitor = { isNativePlatform: () => true }
+  assert.ok(!render(Settings).includes('data-tab="Admin"'))
   const native = render(Sidebar)
   assert.ok(!native.includes('href="/admin'))
   for (const path of ['/home', '/market', '/friends', '/profile']) {

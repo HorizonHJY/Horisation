@@ -103,11 +103,11 @@ for (const width of [390, 1440]) {
         // Every control in the bar is still the top element at its centre.
         const blocked = await page.evaluate(() => {
           const bad = []
-          for (const el of document.querySelectorAll('.topbar button, .topbar input, .topbar [data-bs-toggle]')) {
+          for (const el of document.querySelectorAll('.topbar button, .topbar input, .topbar-user')) {
             const r = el.getBoundingClientRect()
             if (!r.width) continue
             const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-            if (!top || !(el === top || el.contains(top) || top.contains(el) || top.closest('.toggle-container, .dropdown, button'))) {
+            if (!top || !(el === top || el.contains(top) || top.contains(el) || top.closest('.toggle-container, button'))) {
               bad.push(el.className || el.tagName)
             }
           }
@@ -115,8 +115,9 @@ for (const width of [390, 1440]) {
         })
         assert.deepEqual(blocked, [])
         await shot(page, `${holiday}-topbar-${width}-${theme}`)
-        // The user menu still opens with the decoration in place.
-        await page.click('.topbar [data-bs-toggle="dropdown"]')
+        // The avatar still opens Settings with the decoration in place.
+        await page.click('.topbar-user')
+        await page.waitForURL('**/profile')
         assert.deepEqual(errors.pageerrors, [])
         await context.close()
       })
