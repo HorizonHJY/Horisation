@@ -50,7 +50,7 @@ try {
         }, native)
         await page.goto(server.base + '/home', { waitUntil: 'networkidle' })
         assert.ok(await page.locator('#root').innerText())
-        assert.equal(await page.locator('.sidebar a[href^="/admin"]').count(), native ? 0 : 2)
+        assert.equal(await page.locator('.sidebar a[href^="/admin"]').count(), 0)
         if (native) {
           assert.equal(await page.locator('.push-prompt').count(), 0)
           for (const route of ['/admin', '/admin/system', '/admin/not-a-page']) {
@@ -65,20 +65,29 @@ try {
           await page.locator('.push-prompt').waitFor({ state: 'detached' })
           assert.equal(await page.evaluate(() => window.pushCalls.permission), 1)
           assert.equal(await page.evaluate(() => window.pushCalls.subscribe), 1)
-          await page.getByRole('button', { name: 'Open the menu' }).click()
-          await page.locator('.sidebar a[href="/admin"]').click()
-          await page.waitForURL('**/admin')
-          if (viewport.width < 768) await page.getByRole('button', { name: 'Open the menu' }).click()
-          await page.locator('.sidebar a[href="/admin/system"]').click()
-          await page.waitForURL('**/admin/system')
+          for (const route of ['/admin', '/admin/system']) {
+            await page.locator('.topbar-user').click()
+            await page.waitForURL('**/profile')
+            await page.locator('[data-tab="Admin"]').click()
+            assert.equal(await page.locator('.settings-links a[href^="/admin"]').count(), 2)
+            await page.locator(`.settings-links a[href="${route}"]`).click()
+            await page.waitForURL('**' + route)
+            assert.equal(await page.locator('.sidebar-footer .nav-item.active').count(), 1)
+          }
         }
         await page.goto(server.base + '/profile', { waitUntil: 'networkidle' })
         await page.locator('.radio-inputs .radio').nth(2).click()
         assert.equal(await page.locator('#enable-notifications').count(), native ? 0 : 1)
+        assert.equal(await page.locator('[data-tab="Admin"]').count(), native ? 0 : 1)
+        assert.equal(await page.locator('.page-shell a[href="/u/horizon"]').count(), 1)
         if (native) {
           assert.deepEqual(await page.evaluate(() => window.pushCalls), { register: 0, ready: 0, permission: 0, subscribe: 0 })
         }
         if (screenshots) await page.screenshot({ path: `${screenshots}/${native ? 'native' : 'browser'}-${width}.png`, fullPage: true })
+        // One Log Out, on every tab, and it lands on the sign-in page.
+        await page.getByRole('button', { name: 'Log Out' }).click()
+        await page.waitForURL('**/login')
+        assert.equal(new URL(page.url()).search, '')
         assert.deepEqual(errors.pageerrors, [])
         assert.deepEqual(errors.consoleErrors, [])
         console.log(`PASS ${native ? 'native' : 'browser'} ${width}: admin routes/nav, push UI/effects, nonempty DOM, no JS errors`)

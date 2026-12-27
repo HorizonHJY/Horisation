@@ -40,6 +40,8 @@ const vite = await createServer({
 })
 after(() => vite.close())
 const { default: Sidebar } = await vite.ssrLoadModule('/src/components/Sidebar.jsx')
+const { default: Profile } = await vite.ssrLoadModule('/src/pages/Profile.jsx')
+const { LoadingProvider } = await vite.ssrLoadModule('/src/components/LoadingOverlay.jsx')
 const { default: PushToggle } = await vite.ssrLoadModule('/src/components/PushToggle.jsx')
 const { AuthContext, NotificationsContext } = await vite.ssrLoadModule('/src/App.jsx')
 const { LangProvider } = await vite.ssrLoadModule('/src/i18n/index.jsx')
@@ -55,12 +57,13 @@ const render = (Component) => renderToStaticMarkup(
   ),
 )
 
-test('native hides both admin links without hiding member navigation', () => {
-  globalThis.window = {}
-  const browser = render(Sidebar)
-  assert.ok(browser.includes('href="/admin"'))
-  assert.ok(browser.includes('href="/admin/system"'))
+test('the admin links live in Settings, on the web only; the sidebar keeps member navigation', () => {
+  const Settings = () => React.createElement(LoadingProvider, null, React.createElement(Profile))
+  globalThis.window = { location: { hash: '' } }
+  assert.ok(!render(Sidebar).includes('href="/admin'))
+  assert.ok(render(Settings).includes('data-tab="Admin"'))
   window.Capacitor = { isNativePlatform: () => true }
+  assert.ok(!render(Settings).includes('data-tab="Admin"'))
   const native = render(Sidebar)
   assert.ok(!native.includes('href="/admin'))
   for (const path of ['/home', '/market', '/friends', '/profile']) {

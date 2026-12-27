@@ -57,7 +57,6 @@ const en = {
     "menuShortcut": "Menu  [",
     "waiting": "{count} waiting",
     "darkMode": "Toggle dark mode",
-    "profile": "Profile",
     "publicProfile": "Public profile",
     "logout": "Log Out",
     "language": "Language",

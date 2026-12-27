@@ -2,12 +2,13 @@ import React, { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { pageIcon } from '../nav'
 import PageShell from '../components/PageShell'
 import { TabBar } from '../components/ModuleShell'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
 import ImageCropModal from '../components/ImageCropModal'
 import { useI18n } from '../i18n'
+import { isNativeApp } from '../lib/platform'
 import { validatePassword } from '../utils'
 import Cat from '../components/CatArt'
 import PushToggle from '../components/PushToggle'
@@ -24,6 +25,11 @@ const TABS = [
   { key: 'Account', labelKey: 'profile.tabs.account' },
   { key: 'Contact', labelKey: 'profile.tabs.contact' },
   { key: 'System',  labelKey: 'profile.tabs.system' },
+]
+const ADMIN_TAB = { key: 'Admin', labelKey: 'nav.admin' }   // web only: the app ships without the admin pages
+const ADMIN_PAGES = [
+  ['/admin',        'nav.userManagement'],
+  ['/admin/system', 'nav.system'],
 ]
 
 // Keep in sync with Backend/Controller/market_db.py :: GENDERS.
@@ -232,6 +238,9 @@ export default function Profile() {
   const { withLoading } = useLoading()
   const { user, login, logout } = useAuth()
   const { t, lang, fmt } = useI18n()
+  const navigate = useNavigate()
+  const isAdmin = !isNativeApp() && user?.role_info?.permissions?.includes('admin')
+  const tabs = isAdmin ? [...TABS, ADMIN_TAB] : TABS
 
   // Account is the first tab; the Friends page links here with #contact.
   const [tab, setTab] = useState(() =>
@@ -574,7 +583,11 @@ export default function Profile() {
   const currentAvatar = avatarPreview ?? user.avatar_url
 
   return (
-    <PageShell title={t('profile.settingsTitle')} icon={pageIcon('/profile')}>
+    <PageShell title={t('profile.settingsTitle')} icon={pageIcon('/profile')} actions={user.username && (
+      <Link to={`/u/${user.username}`} className='btn btn-outline-secondary'>
+        <i className='fas fa-id-card me-2' aria-hidden='true' />{t('shell.publicProfile')}
+      </Link>
+    )}>
 
       {msg && <div role='status' className={'alert alert-' + msg.type + ' py-2'}>{msg.text}</div>}
 
@@ -781,7 +794,7 @@ export default function Profile() {
       </div>
 
       <TabBar name='settings-tab' label={t('profile.sectionsAria')} value={tab} onChange={setTab}
-              tabs={TABS.map(({ key, labelKey }) => ({ key, label: t(labelKey) }))} />
+              tabs={tabs.map(({ key, labelKey }) => ({ key, label: t(labelKey) }))} />
       {settingsError && <div className='alert alert-danger' role='alert'>{settingsError}</div>}
       <div className='d-flex flex-column gap-4'>
         {tab === 'Contact' && (
@@ -875,6 +888,20 @@ export default function Profile() {
           <PushToggle />
           <AppVersionCard />
         </>}
+        {tab === 'Admin' && (
+          <nav className='card settings-links' aria-label={t('nav.admin')}>
+            {ADMIN_PAGES.map(([to, labelKey]) => {
+              const Icon = pageIcon(to)
+              return (
+                <Link key={to} to={to} className='settings-links__row'>
+                  <Icon size={20} strokeWidth={1.75} aria-hidden='true' />
+                  <span>{t(labelKey)}</span>
+                  <i className='fas fa-chevron-right settings-links__chev' aria-hidden='true' />
+                </Link>
+              )
+            })}
+          </nav>
+        )}
         {tab === 'Account' && <>
         {/* Account info */}
         <div className='card p-4'>
@@ -954,6 +981,10 @@ export default function Profile() {
         </div>
 
         </>}
+
+        <button type='button' className='btn btn-outline-danger align-self-start' onClick={() => { logout(); navigate('/login') }}>
+          <i className='fas fa-sign-out-alt me-2' aria-hidden='true' />{t('shell.logout')}
+        </button>
       </div>
     </PageShell>
   )

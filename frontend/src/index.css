@@ -324,7 +324,7 @@ h1, h2, h3, h4, h5, h6,
   font-weight: 500;
 }
 .nav-item i { width: 16px; text-align: center; font-size: .9rem; opacity: .85; }
-/* The pinned footer (Settings, Log Out). .sidebar is a flex column and
+/* The pinned footer (Settings). .sidebar is a flex column and
    .sidebar-nav takes the slack, so this stays put while the map scrolls. */
 .sidebar-footer {
   flex-shrink: 0;
@@ -348,6 +348,11 @@ h1, h2, h3, h4, h5, h6,
   background: var(--accent-solid); color: #fff;
   display: flex; align-items: center; justify-content: center;
   font-weight: 600; font-size: .9rem; cursor: pointer;
+}
+.topbar-user {
+  display: flex; align-items: center; gap: 8px;
+  min-height: var(--tap-min);
+  text-decoration: none;
 }
 .user-name {
   font-weight: 500; font-size: .92rem;
