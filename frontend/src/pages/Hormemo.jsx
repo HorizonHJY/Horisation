@@ -3,7 +3,8 @@ import { api } from '../api'
 import { useLocation, useNavigate } from 'react-router-dom'
 import BirthdayPane from '../components/BirthdayPane'
 import { useI18n, usePageTitle, errText } from '../i18n'
-import HandLoader from '../components/HandLoader'
+import { Toast, useToast } from '../components/ModuleShell'
+import LoadState, { useLoad } from '../components/LoadState'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import RepeatModal from '../components/RepeatModal'
 import { isImeEnter } from '../lib/enterSubmit'
@@ -18,6 +19,7 @@ const TYPE_ICON = {
   errand: 'fa-shopping-bag', grocery: 'fa-shopping-cart', bill: 'fa-file-invoice-dollar', health: 'fa-heartbeat',
   social: 'fa-user-friends', idea: 'fa-lightbulb', reminder: 'fa-bell',
 }
+const NONE = []
 const PRIORITIES = ['low', 'normal', 'high']
 
 // Left rail: the calendar views the backend already answers natively (today /
@@ -185,34 +187,24 @@ export default function Hormemo() {
   const navigate = useNavigate()
   const birthdayRoute = location.pathname === '/hormemo/birthdays'
   usePageTitle(birthdayRoute ? 'birthday.title' : 'nav.memo')
-  const [memos, setMemos]     = useState([])
   const [lists, setLists]     = useState([])
   // view: one of SMART_VIEWS keys, or null when a project/list is selected
   const [view, setView]       = useState(birthdayRoute ? 'birthdays' : 'inbox')
   const [listId, setListId]   = useState(null)   // null = not filtering by list
   const [typeFilter, setTypeFilter] = useState('')
-  const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState(null)
   const [form, setForm]       = useState(EMPTY_FORM)
   const [adding, setAdding]   = useState(false)
-  const [toast, setToast]     = useState(null)
+  const [toast, showToast] = useToast(2500)
+  const list = useLoad(d => d.memos || [], showToast)
+  const { data, load, reload: loadMemos } = list
+  const memos = data || NONE
   const [confirm, setConfirm] = useState(null)   // { kind: 'memo' | 'list', item }
   const [renaming, setRenaming] = useState(null) // list being renamed
   const [newListOpen, setNewListOpen] = useState(false)
   const navRef = useRef(null)
-  const loadSeq = useRef(0)
   const addInputRef = useRef(null)
   const focusAfterEdit = useRef(null)            // memo id whose edit button gets focus back
-  const toastTimer = useRef(null)
-
-  // One timer at a time: a quick second action must not have the first
-  // action's timeout wipe its toast early.
-  const showToast = (msg, type = 'success') => {
-    clearTimeout(toastTimer.current)
-    setToast({ msg, type })
-    toastTimer.current = setTimeout(() => setToast(null), 2500)
-  }
-  useEffect(() => () => clearTimeout(toastTimer.current), [])
 
   const shopping = view === 'grocery' && listId === null
   // The shopping list has one type, so it has no filter; the inbox never holds
@@ -221,22 +213,16 @@ export default function Hormemo() {
   const filterTypes = inInbox ? TYPES.filter(ty => ty !== 'grocery') : TYPES
   const activeType = shopping || !filterTypes.includes(typeFilter) ? '' : typeFilter
 
-  const loadMemos = async () => {
-    const seq = ++loadSeq.current
+  const loadLists = async () => { const d = await api.get('/api/memos/lists'); if (d.ok) setLists(d.lists || []) }
+
+  useEffect(() => {
     if (birthdayRoute || view === 'birthdays') return
-    setLoading(true)
     const params = new URLSearchParams()
     if (listId !== null) params.set('list_id', listId)
     else if (view) params.set('view', view)
     if (activeType) params.set('type', activeType)
-    const d = await api.get('/api/memos/?' + params.toString())
-    if (seq !== loadSeq.current) return   // a newer view was opened meanwhile
-    if (d.ok) setMemos(d.memos || [])
-    setLoading(false)
-  }
-  const loadLists = async () => { const d = await api.get('/api/memos/lists'); if (d.ok) setLists(d.lists || []) }
-
-  useEffect(() => { loadMemos() }, [view, listId, typeFilter, birthdayRoute])
+    load('/api/memos/?' + params)
+  }, [view, listId, activeType, birthdayRoute, load])
   useEffect(() => {
     setView(v => birthdayRoute ? 'birthdays' : v === 'birthdays' ? 'inbox' : v)
     if (birthdayRoute) setListId(null)
@@ -461,7 +447,7 @@ export default function Hormemo() {
 
   return (
     <>
-      {toast && <div className={`alert alert-${toast.type} app-toast`} role="alert" aria-live="assertive">{toast.msg}</div>}
+      <Toast toast={toast} assertive />
 
       <div className="hm-shell">
         {/* ── Left rail ─────────────────────────────────────────── */}
@@ -598,8 +584,8 @@ export default function Hormemo() {
           </div>
 
           {/* List */}
-          {loading ? (
-            <div className="text-center p-5"><HandLoader /></div>
+          {!data ? (
+            <LoadState of={list} />
           ) : memos.length === 0 ? (
             <div className="hm-empty">
               <i className="fas fa-inbox" />

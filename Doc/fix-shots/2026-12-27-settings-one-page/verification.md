@@ -15,6 +15,8 @@
 | `interaction-smoke` | 24/28；没过的是市场出价 4 项，main 上同样没过 |
 | 390／1440 截图 | 改前改后，浅色和深色，都看过 |
 
+合入 1.1.04（PR #91）后重跑过 `npm test`、构建、`platform-smoke`、`route-smoke`，结果同上。
+
 没验证的：真 iPhone 和 Safari；`nav-profile-check` 要连带测试账号的后端，没有跑；线上站点。
 
 ## 评审

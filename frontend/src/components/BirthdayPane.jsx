@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useI18n, errText } from '../i18n'
-import HandLoader from './HandLoader'
+import { Toast, useToast } from './ModuleShell'
+import LoadState, { useLoad } from './LoadState'
 import Modal, { ConfirmDialog } from './Modal'
 import { groupBirthdays } from '../lib/birthdayGroups'
 import { isImeEnter } from '../lib/enterSubmit'
@@ -151,7 +152,7 @@ function BirthdayModal({ birthday, onSaved, onClose }) {
               )}
               {needsLeapYear && !leapReady && <p className="hm-bday-muted" role="status">{t('birthday.loadingLeap')}</p>}
               {needsLeapYear && leapReady && leapInfo.error && (
-                <div role="alert">{leapInfo.error} <button type="button" className="btn btn-outline-secondary" onClick={() => setRetry(n => n + 1)}>{t('birthday.retry')}</button></div>
+                <div role="alert">{leapInfo.error} <button type="button" className="btn btn-outline-secondary" onClick={() => setRetry(n => n + 1)}>{t('common.retry')}</button></div>
               )}
               <div className="hm-bday-field">
                 <label htmlFor="hm-bday-friend">{t('birthday.linkFriend')}</label>
@@ -181,32 +182,21 @@ function BirthdayModal({ birthday, onSaved, onClose }) {
 
 export default function BirthdayPane() {
   const { t, fmt, lang } = useI18n()
-  const [birthdays, setBirthdays] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [reload, setReload] = useState(0)
+  const [toast, showToast] = useToast()
+  const list = useLoad(d => d.birthdays || [], showToast)
+  const { data: birthdays, setData: setBirthdays, load } = list
   const [modal, setModal] = useState(null)
   const [deleting, setDeleting] = useState(null)
   const [deleteError, setDeleteError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState('')
   const addRef = useRef(null)
-  useEffect(() => {
-    let active = true
-    setLoading(true); setError('')
-    api.get('/api/birthdays').then(d => {
-      if (!active) return
-      if (d.ok) setBirthdays(d.birthdays || [])
-      else setError(errText(d, t))
-      setLoading(false)
-    })
-    return () => { active = false }
-  }, [reload, t])
+  useEffect(() => { load('/api/birthdays') }, [load])
 
   const saved = (birthday, edited) => {
     setModal(null)
-    setBirthdays(rows => edited ? rows.map(r => r.id === birthday.id ? birthday : r) : [...rows, birthday])
-    setNotice(t(edited ? 'birthday.toast.updated' : 'birthday.toast.added'))
+    if (!birthdays) list.reload()   // added while the list had not loaded
+    else setBirthdays(rows => edited ? rows.map(r => r.id === birthday.id ? birthday : r) : [...rows, birthday])
+    showToast(t(edited ? 'birthday.toast.updated' : 'birthday.toast.added'))
   }
   const remove = async () => {
     if (busy) return
@@ -215,23 +205,23 @@ export default function BirthdayPane() {
     setBusy(false)
     if (!d.ok) { setDeleteError(errText(d, t)); return }
     setBirthdays(rows => rows.filter(r => r.id !== deleting.id)); setDeleting(null)
-    setNotice(t('birthday.toast.deleted'))
+    showToast(t('birthday.toast.deleted'))
     requestAnimationFrame(() => addRef.current?.focus())
   }
-  const groups = groupBirthdays(birthdays)
+  const groups = groupBirthdays(birthdays || [])
   return (
     <div className="hm-bday-pane">
       <header className="hm-head hm-bday-head">
         <h1 className="hm-head__title">{t('birthday.title')}</h1>
         <div className="hm-bday-tools">
-          {birthdays.some(b => b.convertible) && <a className="btn btn-outline-secondary" href="/api/birthdays.ics" download>{t('birthday.addAllCalendar')}</a>}
+          {birthdays?.some(b => b.convertible) && <a className="btn btn-outline-secondary" href="/api/birthdays.ics" download>{t('birthday.addAllCalendar')}</a>}
           <button ref={addRef} type="button" className="btn btn-primary hm-bday-add" onClick={() => setModal({})}>{t('birthday.add')}</button>
         </div>
       </header>
       <p className="hm-bday-muted hm-bday-import">{t('birthday.importHint')}</p>
-      {notice && <p className="hm-bday-notice" role="status">{notice}</p>}
-      {loading ? <HandLoader /> : error ? (
-        <div className="hm-bday-error" role="alert">{error} <button type="button" className="btn btn-outline-secondary" onClick={() => setReload(n => n + 1)}>{t('birthday.retry')}</button></div>
+      <Toast toast={toast} />
+      {!birthdays ? (
+        <LoadState of={list} />
       ) : !birthdays.length ? <p className="hm-empty">{t('birthday.empty')}</p> : groups.map(g => (
         <section key={g.key} className="hm-bday-section" data-section={g.key}>
           <h2 className="hm-group-h">{t(`birthday.sections.${g.key}`)}</h2>
