@@ -15,7 +15,7 @@
 //   with the ZIP bytes, and the success toast shows;
 // - a mocked 403 JSON body shows the translated error toast, no download;
 // - a 200 whose body is not a ZIP shows the error toast, no download;
-// - an admin (not horizon) never sees the button;
+// - an admin (not horizon) never sees the button, nor the market Share beside it;
 // - zero pageerror / console error throughout. Screenshots in SHOT_DIR.
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -27,6 +27,7 @@ import {
 const OUT = process.env.SHOT_DIR || path.join(os.tmpdir(), 'hz-export-boards-shots')
 await fs.mkdir(OUT, { recursive: true })
 
+const SHARE = { en: 'Share the whole market', zh: '分享整个集市' }
 const T = {
   en: { btn: 'Export display boards', ok: 'Display boards downloaded.', fail: 'Could not export the display boards.',
         forbidden: 'Only Horizon can do that.', all: 'All', week: 'Past week', month: 'Past 30 days',
@@ -52,6 +53,7 @@ async function scenario({ lang, width, user = USER, exportRoute, expect, preset 
   const name = `${expect}/${preset} ${lang}@${width}${user === USER ? '' : ' role=' + user.role}`
   const context = await browser.newContext({ viewport: VIEWPORTS[width], acceptDownloads: true, timezoneId: 'Asia/Tokyo' })
   await mockApi(context, { user })
+  await context.route('**/api/market/my/funnel', json({ ok: true, funnels: {} }))
   // Horizon owns nothing: the My Listings bar never renders.
   await context.route('**/api/market/my', json({ ok: true, listings: [] }))
   await context.route('**/api/market/listings*', json({ ok: true, listings: LISTINGS, total: 2, has_more: false }))
@@ -77,6 +79,9 @@ async function scenario({ lang, width, user = USER, exportRoute, expect, preset 
     const btn = page.locator('[data-export-boards]')
     const n = await btn.count()
     result.visible = n ? 'yes' : 'no'
+    // The whole-market Share sits beside it, for the same role.
+    const share = page.locator('.page-head').getByRole('button', { name: SHARE[lang], exact: true })
+    if (await share.count() !== (expect === 'hidden' ? 0 : 1)) bad('share button: wrong for this role')
     if (expect === 'hidden') {
       if (n) bad('button visible to non-horizon')
       if (await page.locator('.market-mine-bar').count()) bad('mine bar rendered with no own listings')
