@@ -148,10 +148,11 @@ def _intro_body():
         + [f'<p><a href="{LIST_PATH}">公开旅行攻略 Public travel guides</a></p>'])
 
 
-def _fill(shell, title, description, url, kind, body,
+def _fill(shell, title, description, url, kind, body='',
           image=f'{SITE}/og-default.png', square=False, more=()):
     """The built index.html with this page's head tags and its text in #root.
     `image` is a full address, PNG or JPEG: preview cards take nothing else."""
+    body = body or f'<h1>{_e(title)}</h1>\n<p>{_e(description)}</p>'
     head, end, rest = shell.partition('</head>')
     if not end or _ROOT not in rest:
         raise ValueError('index.html has no </head> or no #root')
@@ -249,7 +250,6 @@ def profile_page(username):
         title = f"{_one_line(u['display_name']) or username} 的主页"
         about = _one_line(u.get('bio')) or SUMMARY_ZH
         return _fill(shell, title, about, f'{SITE}/u/{quote(username)}', 'profile',
-                     f'<h1>{_e(title)}</h1>\n<p>{_e(about)}</p>',
                      image=_avatar(u['avatar_url']), square=True, more=(_NOINDEX,))
     return _page(make)
 
@@ -267,8 +267,7 @@ def listing_page(listing_id):
         about = ('This listing is paused for now.' if paused
                  else _clip(_one_line(item['description']), 120) or f'For sale on Arch Bay — {price}.')
         photo = {} if paused or not item['images'] else {'image': item['images'][0]['url']}
-        return _fill(shell, title, about, f'{SITE}/market/l/{listing_id}', 'product',
-                     f'<h1>{_e(title)}</h1>\n<p>{_e(about)}</p>', **photo,
+        return _fill(shell, title, about, f'{SITE}/market/l/{listing_id}', 'product', **photo,
                      more=(f'<meta property="product:price:amount" content="{item["price"]}" />',))
     return _page(make)
 
@@ -283,7 +282,6 @@ def trip_page(plan_id):
         title = f"{_one_line(plan['name']) or '旅行规划'} · Travel Planner"
         about = f"{plan['num_days'] or 1} 天行程 · Arch Bay"
         return _fill(shell, title, about, f"{SITE}/t/{plan['id']}", 'article',
-                     f'<h1>{_e(title)}</h1>\n<p>{_e(about)}</p>',
                      image=f'{SITE}/travel-og.png', more=(_NOINDEX,))
     return _page(make)
 
