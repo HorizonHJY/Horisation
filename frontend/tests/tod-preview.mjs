@@ -12,7 +12,7 @@ const server = await ensureServer()
 async function capture(width, dark, movie) {
   const viewport = { width, height: width === 390 ? 844 : 900 }
   const context = await browser.newContext({
-    viewport,
+    viewport, serviceWorkers: 'block',
     ...(movie && { recordVideo: { dir, size: viewport } }),
   })
   await mockApi(context, { user: { ...USER, display_name: 'Guest' } })
@@ -70,7 +70,10 @@ async function capture(width, dark, movie) {
 }
 
 try {
-  await Promise.all([390, 1440].flatMap(width => [false, true].map(dark => capture(width, dark))))
+  for (const width of [390, 1440]) {
+    await capture(width, false)
+    await capture(width, true)
+  }
   await capture(390, false, 'walk')
   await capture(390, false, 'flip')
 } finally {

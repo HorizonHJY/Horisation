@@ -29,7 +29,8 @@ const check = (name, ok, detail = '') => {
 
 async function run(browser, base, { width, height, lang, theme }) {
   const tag = `${width}-${lang}-${theme}`
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: width < 500 ? 2 : 1 })
+  // Keep the PWA worker from intercepting requests before the API mocks.
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height }, deviceScaleFactor: width < 500 ? 2 : 1 })
   await mockApi(context)
   await context.route('**/api/tod/prompts*', json((route) => {
     const level = new URL(route.request().url()).searchParams.get('level')
@@ -39,7 +40,10 @@ async function run(browser, base, { width, height, lang, theme }) {
   const errors = collectErrors(page)
   await quietInit(page, lang, theme)
   await page.goto(`${base}/fun/truth-or-dare`)
-  await page.waitForSelector('.tod-level')
+  await page.waitForSelector('.tod-level').catch(async error => {
+    console.error(tag, page.url(), await page.locator('body').innerText(), errors)
+    throw error
+  })
 
   const click = (sel) => page.evaluate(s => document.querySelector(s).click(), sel)
   const TRUTH = '.tod-card:not(.tod-card--dare)'
@@ -148,12 +152,12 @@ const { chromium } = await loadPlaywright()
 const server = await ensureServer()
 const browser = await launchBrowser(chromium)
 try {
-  await Promise.all([
+  for (const c of [
     { width: 390, height: 844, lang: 'zh', theme: 'light' },
     { width: 1440, height: 900, lang: 'zh', theme: 'light' },
     { width: 390, height: 844, lang: 'en', theme: 'dark' },
     { width: 1440, height: 900, lang: 'en', theme: 'light' },
-  ].map(c => run(browser, server.base, c)))
+  ]) await run(browser, server.base, c)
 } finally {
   await browser.close()
   await server.stop()

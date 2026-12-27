@@ -39,9 +39,12 @@ jobs:
           ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5197 --strictPort &
           trap 'kill $!' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$TEST_URL" >/dev/null
-          node tests/tod-deal-check.mjs
+          result=0
+          node tests/tod-deal-check.mjs || result=$?
           SHOT_DIR="$RUNNER_TEMP/tod" node tests/tod-preview.mjs
+          exit "$result"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: truth-or-dare-preview
           path: ${{ runner.temp }}/tod
