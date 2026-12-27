@@ -1,8 +1,8 @@
 {
-  "version": "1.1.04",
-  "display": "1.1.04",
-  "git_sha": "0c81b84",
-  "released_at": "2026-12-27T19:36:10Z",
-  "summary_zh": "列表刷新后会留在原来的位置；没加载出来时会直接告诉你，并可以点「重试」；页面加载时不再往下跳。",
-  "summary_en": "Lists keep your place when they refresh, a failed load now says so and offers Retry, and pages no longer jump while loading."
+  "version": "1.1.05",
+  "display": "1.1.05",
+  "git_sha": "2956c4e",
+  "released_at": "2026-12-27T20:25:13Z",
+  "summary_zh": "真心话 · 大冒险可以看天气选难度，选好后，点跳动的爱心说真心话，或点雷雨接受大冒险。",
+  "summary_en": "Pick a difficulty by its weather, then tap the beating heart for Truth or the thunderstorm for Dare."
 }
