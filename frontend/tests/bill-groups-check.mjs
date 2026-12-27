@@ -111,7 +111,7 @@ try {
         const heads = page.locator('.exp-date-group__head')
         const rows = page.locator('.exp-date-group__body > .card')
         const chip = r => page.locator('.exp-range').getByRole('button', { name: x.range[r], exact: true })
-        const tab = key => page.locator('.btn.flex-fill', { hasText: dict.bill.tab[key] })
+        const tab = key => page.locator('.radio-inputs .radio', { hasText: dict.bill.tab[key] })
         const openLabels = async () => page.locator('.exp-date-group__head[aria-expanded="true"] .exp-date-group__date').allInnerTexts()
 
         // ── Default: All, newest month only ─────────────────────────────────

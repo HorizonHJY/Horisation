@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { api } from '../api'
-import { Stage, Weather, Trail } from './tod/Scenes'
+import { Stage, Weather } from './tod/Scenes'
 import './tod/game.css'
 import { useI18n } from '../i18n'
 import { translate } from '../i18n/dict.js'
@@ -38,13 +38,11 @@ export default function TruthOrDare() {
   const [tags, setTags]         = useState([])
   const [toast, setToast]       = useState(null)
   const [left, setLeft]         = useState(null)
-  const [target, setTarget] = useState(null)
   const [reaction, setReaction] = useState(null)
   const [hidden, setHidden] = useState(document.hidden)
   const [offscreen, setOffscreen] = useState(false)
   const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const paused = hidden || offscreen || reduced
-  const entry = useRef(null)
   const page = useRef(null)
   const tickRef = useRef(null)
   const { cards } = game
@@ -63,7 +61,6 @@ export default function TruthOrDare() {
       document.removeEventListener('visibilitychange', visibility)
       motion.removeEventListener('change', change)
       observer.disconnect()
-      clearTimeout(entry.current)
       clearInterval(tickRef.current)
     }
   }, [])
@@ -92,13 +89,8 @@ export default function TruthOrDare() {
 
   const chooseLevel = async (key) => {
     if (loading) return
-    setTarget(key)
     setLoading(true)
-    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 360
-    const [d] = await Promise.all([
-      api.get(`/api/tod/prompts?level=${key}`),
-      new Promise(resolve => { entry.current = setTimeout(resolve, delay) }),
-    ])
+    const d = await api.get(`/api/tod/prompts?level=${key}`)
     setLoading(false)
     if (!d.ok || !d.prompts?.length) {
       setToast(t('games.truthOrDare.loadFailed'))
@@ -177,31 +169,24 @@ export default function TruthOrDare() {
           {LEVELS.map(key => (
             <button key={key} className={'tod-level tod-' + key}
                     disabled={loading}
-                    onPointerEnter={() => !loading && setTarget(key)}
-                    onPointerLeave={() => !loading && setTarget(null)}
-                    onFocus={() => !loading && setTarget(key)}
-                    onBlur={() => !loading && setTarget(null)}
                     onClick={() => chooseLevel(key)}>
               <Weather level={key} />
               <span className="tod-level__name">{t(`games.truthOrDare.level.${key}`)}</span>
             </button>
           ))}
         </div>
-        <Trail target={target} entering={loading} paused={paused} />
         {notice}
       </div>
     )
   }
 
-
   return (
     <div {...shell}>
       <PageHead
         title={t('games.truthOrDare.title')} icon={pageIcon('/fun/truth-or-dare')}
-        sub={t(`games.truthOrDare.level.${level}`)}
         actions={(
-          <button className="tod-back" onClick={() => { setTarget(null); setLevel(null); clearInterval(tickRef.current) }}>
-            {`← ${t('games.truthOrDare.changeLevel')}`}
+          <button className="tod-back" onClick={() => { setLevel(null); clearInterval(tickRef.current) }}>
+            {`← ${t(`games.truthOrDare.level.${level}`)} · ${t('games.truthOrDare.changeLevel')}`}
           </button>
         )}
       />
@@ -260,7 +245,6 @@ export default function TruthOrDare() {
         <span className="tod-count">{t('games.truthOrDare.usedCount', { n: drawn })}</span>
       </div>
 
-      <Trail level={level} />
       {notice}
     </div>
   )

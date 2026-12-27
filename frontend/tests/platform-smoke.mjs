@@ -73,7 +73,7 @@ try {
           await page.waitForURL('**/admin/system')
         }
         await page.goto(server.base + '/profile', { waitUntil: 'networkidle' })
-        await page.locator('.profile-tabs label').nth(2).click()
+        await page.locator('.radio-inputs .radio').nth(2).click()
         assert.equal(await page.locator('#enable-notifications').count(), native ? 0 : 1)
         if (native) {
           assert.deepEqual(await page.evaluate(() => window.pushCalls), { register: 0, ready: 0, permission: 0, subscribe: 0 })

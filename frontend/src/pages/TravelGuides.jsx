@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
-import { errText, useI18n, usePageTitle } from '../i18n'
+import { useI18n, usePageTitle } from '../i18n'
 import { pageIcon } from '../nav'
 import FramedPhoto from '../components/FramedPhoto'
 import { PageHead } from '../components/PageShell'
+import LoadState, { useLoad } from '../components/LoadState'
 import TravelTabs from '../components/TravelTabs'
 import { countryOptions, placeGroups, placeLabel, placeOptions, regionFor } from '../lib/countries'
 import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
@@ -39,7 +40,8 @@ export default function TravelGuides() {
   const country = params.get('country') || ''
   const city = country ? params.get('city') || '' : ''
   const [places, setPlaces] = useState(null)    // null: loading
-  const [data, setData] = useState(null)      // { guides, has_more } | { error }
+  const list = useLoad(d => d)                  // { guides, has_more }
+  const { data, setData, load } = list
   const [loadingMore, setLoadingMore] = useState(false)
   // One entry for a place, whichever way its guides spell it.
   const chosen = regionFor(country, city) || city
@@ -58,12 +60,7 @@ export default function TravelGuides() {
     return () => { alive = false }
   }, [])
 
-  useEffect(() => {
-    if (!ready) return undefined
-    let alive = true
-    api.get(url(0)).then(d => { if (alive) setData(d.ok ? d : { error: errText(d, t) }) })
-    return () => { alive = false }
-  }, [query, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ready) load(url(0)) }, [query, ready, load]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Only places that have a guide. One that lost its last guide stays while it
   // is chosen, so the box never shows something other than the search.
@@ -103,8 +100,7 @@ export default function TravelGuides() {
           )}
         </div>
       )}
-      {!data ? <p className="text-muted">{t('common.loading')}</p>
-        : data.error ? <div className="alert alert-danger" role="alert">{data.error}</div>
+      {!data ? <LoadState of={list} />
         : data.guides.length === 0 ? <p className="tg-empty" role="status">{t(query ? 'travel.guides.noMatch' : 'travel.guides.empty')}</p>
         : <div className="tg-grid">{data.guides.map(g => <GuideCard key={g.id} guide={g} />)}</div>}
       {data?.has_more && (

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PageIcon } from '../components/PageShell'
+import { TabBar } from '../components/ModuleShell'
 import { pageIcon } from '../nav'
 import { api } from '../api'
 import { useI18n } from '../i18n/index.jsx'
 import HandLoader from '../components/HandLoader'
+import LoadState, { useLoad } from '../components/LoadState'
 import BaziCompat from './BaziCompat'
 import BaziAsk from './BaziAsk'
 
@@ -53,10 +55,13 @@ function CastForm({ cities, initial, onCast, busy }) {
   const { t } = useI18n()
   const [f, setF] = useState(initial || { date: '', time: '', place: '', gender: '', longitude: '', utc_offset: '8' })
   const known = cities.some(c => c.name === f.place)
+  // Asked only once the place is typed out, so the form does not jump on every key.
+  const [placeDone, setPlaceDone] = useState(Boolean(f.place))
   const set = (k) => (e) => setF(prev => ({ ...prev, [k]: e.target.value }))
 
   const submit = (e) => {
     e.preventDefault()
+    if (!known && !placeDone) { setPlaceDone(true); return }
     const body = { date: f.date, time: f.time, place: f.place.trim(), gender: f.gender, utc_offset: Number(f.utc_offset || 8) }
     if (!known) body.longitude = Number(f.longitude)
     onCast(body, f)
@@ -75,7 +80,7 @@ function CastForm({ cities, initial, onCast, busy }) {
         </label>
         <label className="bz-field">
           <span>{t('bazi.form.place')}<small>{t('bazi.form.placeHint')}</small></span>
-          <input list="bz-cities" required value={f.place} onChange={set('place')} placeholder={t('bazi.form.placePlaceholder')} autoComplete="off" />
+          <input list="bz-cities" required value={f.place} onChange={set('place')} onBlur={() => setPlaceDone(true)} placeholder={t('bazi.form.placePlaceholder')} autoComplete="off" />
           <datalist id="bz-cities">{cities.map(c => <option key={c.name} value={c.name} />)}</datalist>
         </label>
         <fieldset className="bz-field bz-field--gender">
@@ -91,7 +96,7 @@ function CastForm({ cities, initial, onCast, busy }) {
         </fieldset>
       </div>
 
-      {f.place && !known && (
+      {placeDone && f.place && !known && (
         <div className="bz-form__extra">
           <p>{t('bazi.form.unknownPlace', { place: f.place })}</p>
           <div className="bz-form__grid">
@@ -351,14 +356,8 @@ export default function Bazi() {
           <h1 className="bazi__title"><PageIcon icon={pageIcon('/bazi')} inline />{t('nav.bazi')}<span>{t('bazi.titleLatin')}</span></h1>
           <p className="bazi__sub">{t('bazi.subtitle')}</p>
         </header>
-        <div className="bz-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === 'cast'}
-            className={`bz-tab${tab === 'cast' ? ' is-on' : ''}`} onClick={() => setTab('cast')}>{t('bazi.tab.cast')}</button>
-          <button type="button" role="tab" aria-selected={tab === 'compat'}
-            className={`bz-tab${tab === 'compat' ? ' is-on' : ''}`} onClick={() => setTab('compat')}>{t('bazi.tab.compat')}</button>
-          <button type='button' role='tab' aria-selected={tab === 'ask'}
-            className={'bz-tab' + (tab === 'ask' ? ' is-on' : '')} onClick={() => setTab('ask')}>{t('bazi.tab.ask')}</button>
-        </div>
+        <TabBar name="bazi-tab" label={t('nav.bazi')} value={tab} onChange={setTab}
+                tabs={Object.keys(PANELS).map(key => ({ key, label: t(`bazi.tab.${key}`) }))} />
         <Panel />
       </div>
     </div>
@@ -374,7 +373,8 @@ function BaziCast() {
   const [editing, setEditing] = useState(false)
   const [formInit, setFormInit] = useState(null)
   const [error, setError] = useState('')
-  const [history, setHistory] = useState(null)   // null until first opened
+  const past = useLoad(d => d.items)
+  const { data: history, setData: setHistory } = past
   const [showHistory, setShowHistory] = useState(false)
   const pollRef = useRef(null)
   const pollStart = useRef(0)
@@ -405,12 +405,8 @@ function BaziCast() {
 
   const stopPoll = () => { clearTimeout(pollRef.current); pollRef.current = null }
 
-  const loadHistory = async () => {
-    const d = await api.get('/api/bazi/readings')
-    if (d.ok) setHistory(d.items)
-  }
   const toggleHistory = () => {
-    if (!showHistory) loadHistory()
+    if (!showHistory) past.load('/api/bazi/readings')
     setShowHistory(v => !v)
   }
   const open = async (rid) => {
@@ -483,7 +479,7 @@ function BaziCast() {
       </div>
       {showHistory && (
         <section className="bz-histbox" aria-label={t('bazi.hist.aria')}>
-          {history ? <History items={history} currentId={item?.id} onOpen={open} onHide={hide} /> : <HandLoader />}
+          {history ? <History items={history} currentId={item?.id} onOpen={open} onHide={hide} /> : <LoadState of={past} />}
         </section>
       )}
 

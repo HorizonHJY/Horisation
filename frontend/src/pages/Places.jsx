@@ -332,7 +332,7 @@ export default function Places() {
     {pending ? <p className="pl-empty" role="status">{t('common.loading')}</p>
       : loadError ? <div className="pl-empty" role="alert">
         <p>{loadError.status === 404 ? t('places.notFound') : errText(loadError, t)}</p>
-        {!placeId && <button className="btn btn-secondary" onClick={() => setReload(n => n + 1)}>{t('places.retry')}</button>}
+        {!placeId && <button className="btn btn-secondary" onClick={() => setReload(n => n + 1)}>{t('common.retry')}</button>}
       </div>
       : placeId ? <PlaceDetail place={data.place} weights={data.rating_weights} />
       : !groups.length ? <p className="pl-empty">{t('places.empty')}</p>

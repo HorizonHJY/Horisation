@@ -185,7 +185,6 @@
 .ct-entry__cards { display: grid; gap: 12px; }
 .ct-card { padding: 16px; border-radius: 16px; background: var(--ct-raised); border: 1.5px solid var(--ct-line); display: grid; gap: 10px; }
 .ct-card h2 { margin: 0; font-size: 18px; color: var(--ct-text); }
-.ct-card p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ct-text-2); }
 .ct-joinrow { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
 .ct-input {
   min-width: 0; min-height: 46px; padding: 0 14px; border-radius: 13px;
@@ -410,7 +409,6 @@
   .ct-entry__cards { gap: 16px; }
   .ct-card { padding: 22px; }
   .ct-card h2 { font-size: 20px; }
-  .ct-card p { font-size: 15px; }
   .ct-code__value { font-size: 44px; }
   .ct-seat__name { font-size: 15.5px; }
   .ct-how li { font-size: 15.5px; }

@@ -1,8 +1,8 @@
 {
-  "version": "1.1.02",
-  "display": "1.1.02",
-  "git_sha": "2bddd27",
-  "released_at": "2026-12-26T08:54:49Z",
-  "summary_zh": "好友聊天、群聊和留言板可以发猫猫表情了，一共 17 个，点输入框旁边的笑脸就能选，可以和文字混着发。",
-  "summary_en": "You can now send cat stickers in friend chats, group chats and the Message Board. Tap the smiley next to the text box to pick from 17, and mix them with your text."
+  "version": "1.1.04",
+  "display": "1.1.04",
+  "git_sha": "0c81b84",
+  "released_at": "2026-12-27T19:36:10Z",
+  "summary_zh": "列表刷新后会留在原来的位置；没加载出来时会直接告诉你，并可以点「重试」；页面加载时不再往下跳。",
+  "summary_en": "Lists keep your place when they refresh, a failed load now says so and offers Retry, and pages no longer jump while loading."
 }

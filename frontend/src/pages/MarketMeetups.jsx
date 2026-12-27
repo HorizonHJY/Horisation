@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import HandLoader from '../components/HandLoader'
+import LoadState, { useLoad } from '../components/LoadState'
 import { ConfirmDialog } from '../components/Modal'
 import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
 import { useI18n, errText } from '../i18n'
@@ -113,8 +113,8 @@ export default function MarketMeetups({ user, showToast }) {
   const { t, fmt } = useI18n()
   const navigate = useNavigate()
   const me = user?.username
-  const [rows, setRows]       = useState(null)       // null = loading
-  const [error, setError]     = useState('')
+  const list = useLoad(d => d.meetups || [], showToast)
+  const { data: rows } = list
   const [busyId, setBusyId]   = useState(null)
   const [reschedule, setReschedule] = useState(null)  // meetup row
   const [cancelTarget, setCancelTarget] = useState(null)
@@ -124,18 +124,15 @@ export default function MarketMeetups({ user, showToast }) {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
 
-  const load = useCallback(async () => {
-    const d = await api.get('/api/market/meetups/mine')
-    if (d.ok) { setRows(d.meetups || []); setError('') }
-    else { setRows([]); setError(errText(d, t, 'market.meetups.loadFailed')) }
-  }, [t])
+  const load = () => list.load('/api/market/meetups/mine')
 
-  useEffect(() => { if (me) load() }, [me, load])
   useEffect(() => {
+    if (!me) return
+    load()
     const onVisible = () => { if (document.visibilityState === 'visible') load() }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [load])
+  }, [me]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const groups = useMemo(() => groupMeetups(rows || [], Date.now()), [rows])
   const say = (msg, type) => showToast ? showToast(msg, type) : null
@@ -204,15 +201,14 @@ export default function MarketMeetups({ user, showToast }) {
     } finally { setCancelBusy(false) }
   }
 
-  if (rows === null) return <div className="py-5 d-flex justify-content-center"><HandLoader /></div>
+  if (rows === null) return <LoadState of={list} />
 
   const rowProps = { me, onOpenChat: openChat, onReschedule: setReschedule, onCancel: setCancelTarget, onRespond: respond }
   const empty = !groups.upcoming.length && !groups.pending.length && !groups.history.length
 
   return (
     <section className="meetup-agenda" aria-label={t('market.meetups.aria')}>
-      {error && <p className="text-danger small">{error}</p>}
-      {empty && !error && (
+      {empty && (
         <div className="meetup-agenda__empty">
           <i className="fas fa-calendar-check" aria-hidden="true" />
           <p>{t('market.meetups.empty')}</p>

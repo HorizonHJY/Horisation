@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api } from '../api'
@@ -10,7 +10,8 @@ import { PageHead } from '../components/PageShell'
 import { placeLabel } from '../lib/countries'
 import { mapsUrl } from '../lib/maps'
 import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
-import { Toast, TypeBadge } from './TravelPlanner'
+import { Toast, useToast } from '../components/ModuleShell'
+import { TypeBadge } from './TravelPlanner'
 
 const MAX_DAYS = 30
 const NEW_PLAN = 'new'
@@ -156,8 +157,7 @@ export default function TravelGuide() {
   const [busy, setBusy] = useState(false)
   const [copying, setCopying] = useState(null)
   const [lastPlan, setLastPlan] = useState('')
-  const [toast, setToast] = useState(null)
-  const toastTimer = useRef(null)
+  const [toast, showToast] = useToast()
   const path = `/api/travel/guides/${encodeURIComponent(guideId)}`
   usePageTitle('travel.guides.tab', guide?.title)   // the server writes the same one (public_pages.py)
 
@@ -169,19 +169,13 @@ export default function TravelGuide() {
     return () => { alive = false }
   }, [path])
 
-  function showToast(msg, type = 'success') {
-    clearTimeout(toastTimer.current)
-    setToast({ msg, type })
-    toastTimer.current = setTimeout(() => setToast(null), 2600)
-  }
-
   // Reading is open; copying needs an account. The page survives the sign-in.
   function signedIn() {
     if (user) return true
     navigate(`/login?next=${encodeURIComponent(location.pathname)}`)
     return false
   }
-  const open = what => { if (signedIn()) { setToast(null); setCopying(what) } }
+  const open = what => { if (signedIn()) setCopying(what) }
 
   async function copyAll() {
     if (!signedIn()) return
@@ -218,7 +212,7 @@ export default function TravelGuide() {
   return (
     <>
       <div className="page-shell page-shell--narrow tg-page" style={{ '--page-body-max': '960px' }}>
-        <Toast toast={toast} />
+        <Toast toast={toast} assertive />
         {back}
         <PageHead title={guide.title} icon={pageIcon('/travel')}
           sub={[placeLabel(guide.country, guide.city, lang, t), t('travel.days', { count: guide.num_days, n: guide.num_days }),

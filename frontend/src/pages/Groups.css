@@ -3,41 +3,8 @@
 /* The list fills the page shell; an open group keeps a reading width. */
 .gr-page--room > * { max-width: 1120px; margin-inline: auto; }
 
-.gr-toast {
-  position: fixed;
-  top: 72px;
-  right: 1rem;
-  z-index: 1055;
-  min-width: 220px;
-  max-width: 360px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
-}
-
 /* ── Filters ──────────────────────────────────────────────────────────────── */
-.gr-filters { display: flex; flex-direction: column; gap: .6rem; margin-bottom: 1rem; }
-.gr-search { max-width: 480px; }
-.gr-cats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .4rem;
-}
-.gr-cat {
-  background: var(--bg-card, #fff);
-  border: 1px solid var(--border-soft, #e5e7eb);
-  border-radius: 999px;
-  padding: 4px 12px;
-  font-size: .82rem;
-  color: var(--text-muted, #4b5563);
-  cursor: pointer;
-  transition: background .12s, color .12s, border-color .12s;
-}
-.gr-cat:hover { background: #f3f4f6; }
-.gr-cat--on {
-  background: #1976f2;
-  border-color: #1976f2;
-  color: #fff;
-}
-.gr-cat--on:hover { background: #1563d1; border-color: #1563d1; }
+.gr-filters { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
 
 /* ── Grid & card ──────────────────────────────────────────────────────────── */
 .gr-grid {

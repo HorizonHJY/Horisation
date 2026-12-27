@@ -84,7 +84,6 @@ const en = {
     "total": "Overall",
     "score": "Rating",
     "weight": "{n}% of total",
-    "retry": "Try again",
     "part": {
       "rating_value": "Price",
       "rating_taste": "Taste",
@@ -197,7 +196,6 @@ const en = {
     "cannotConvert": "Cannot convert date",
     "empty": "No birthdays yet.",
     "loadingLeap": "Checking leap month…",
-    "retry": "Try again",
     "importHint": "Download the .ics file, then open it in Calendar to import. Lunar birthdays cover 10 years; re-import to extend them.",
     "sections": {
       "today": "Today",
@@ -430,7 +428,6 @@ const en = {
   "fx": {
     "postAction": "post an exchange listing",
     "title": "FX",
-    "subtitle": "Live exchange rate plus a board for exchange offers. Post what you want to swap and DM the other side directly.",
     "tabs": {
       "browse": "Browse",
       "mine": "My Posts",
@@ -523,7 +520,6 @@ const en = {
       "body": "To keep scams out, the site has to know you are a trusted member first. Once approved you can post exchange offers here. Members who reach Lv.3 qualify automatically.",
       "contactAdmin": "Ask the admin"
     },
-    "loadFailed": "Could not load exchange posts.",
     "postFailed": "Could not post.",
     "saveFailed": "Could not save.",
     "postingLabel": "Posting exchange…",
@@ -597,7 +593,6 @@ const en = {
     },
     "add": {
       "searchPlaceholder": "Search by username or name",
-      "search": "Search",
       "noOne": "No one by that name.",
       "typeMore": "Type at least 2 characters.",
       "openChatWith": "Open chat with {name}",
@@ -785,11 +780,8 @@ const en = {
   },
   "groups": {
     "title": "Groups",
-    "subtitle": "Find interest circles, create your own, meet your people.",
     "new": "New group",
-    "loading": "Loading…",
     "empty": "No groups yet. Create one to get started.",
-    "loadFailed": "Could not load groups.",
     "memberCount_one": "{n} member",
     "memberCount_other": "{n} members",
     "memberCountMax": "{n} / {max}",
@@ -831,7 +823,6 @@ const en = {
     },
     "discover": {
       "searchPlaceholder": "Search groups…",
-      "searchAria": "Search groups",
       "allCategories": "All",
       "noResults": "No groups match your search.",
       "empty": "No public groups yet. Start one!"
@@ -888,7 +879,6 @@ const en = {
       "descHint": "Up to 500 characters.",
       "category": "Category",
       "categoryPlaceholder": "e.g. Hiking, Cooking, Study",
-      "categoryHint": "Pick the closest category — people filter the lobby by it.",
       "recruit": "Who you are looking for",
       "recruitPlaceholder": "Who should join? Any rules?",
       "recruitHint": "Up to 200 characters.",
@@ -926,7 +916,6 @@ const en = {
       "invite": "Invite friends",
       "inviteTitle": "Invite friends",
       "inviteSubmit": "Invite selected friends",
-      "inviteHint": "Select friends to add to this group.",
       "inviteEmpty": "No friends to invite.",
       "inviteLoading": "Loading friends…",
       "inviteError": "Could not invite friends. Please try again.",
@@ -1043,8 +1032,6 @@ const en = {
       "closed": "Closed"
     },
     "searchPlaceholder": "Search tasks…",
-    "searchLabel": "Search tasks",
-    "clearSearch": "Clear search",
     "filter": {
       "kind": "Type",
       "category": "Category",
@@ -1127,7 +1114,6 @@ const en = {
   },
   "sublets": {
     "title": "Housing",
-    "subtitle": "Sublets and landlord rentals: apartment, rent, dates, layout, area, furnishing and a description.",
     "tabs": {
       "browse": "Browse",
       "mine": "My Listings",
@@ -1218,7 +1204,6 @@ const en = {
       "errLeaseMonths": "Lease term must be an integer between 1 and 60.",
       "errImages": "Up to {max} photos."
     },
-    "loadFailed": "Could not load listings.",
     "postFailed": "Could not post the listing.",
     "postingLabel": "Posting listing…",
     "savingLabel": "Saving listing…",
@@ -1234,8 +1219,7 @@ const en = {
   "home": {
     "friend": "friend",
     "quickAccess": {
-      "title": "Quick Access",
-      "subtitle": "Everyday tools, one tap away"
+      "title": "Quick Access"
     },
     "features": {
       "market": {
@@ -1489,6 +1473,7 @@ const en = {
     "save": "Save",
     "edit": "Edit",
     "loading": "Loading…",
+    "clearSearch": "Clear search",
     "selectAll": "Select all",
     "cannotUndo": "This cannot be undone.",
     "back": "Back",
@@ -1505,6 +1490,9 @@ const en = {
     "saving": "Saving…",
     "optional": "optional",
     "listSep": ", ",
+    "loadFailed": "This didn't load.",
+    "retry": "Try again",
+    "refreshFailed": "Couldn't refresh. You're seeing the earlier version.",
     "networkRetry": "Network blip — try again.",
     "member": "Member",
     "saveImageNoImage": "No image to save.",
@@ -1765,7 +1753,6 @@ const en = {
       "contactPlaceholder": "WeChat / phone / anything you'd rather share here",
       "posting": "Posting…",
       "postingLabel": "Posting wanted…",
-      "loadFailed": "Could not load wanted posts.",
       "allCategories": "All categories",
       "emptyMine": "You haven't posted anything you're looking for yet.",
       "emptyBrowse": "No one is looking for anything right now.",
@@ -1790,7 +1777,6 @@ const en = {
       "addCalendar": "Add to Calendar",
       "reschedule": "Reschedule",
       "withdraw": "Withdraw",
-      "loadFailed": "Could not load meetups.",
       "deleteFailed": "Could not delete history.",
       "deleted_one": "{n} deleted.",
       "deleted_other": "{n} deleted.",
@@ -1908,9 +1894,7 @@ const en = {
         "myListings": "My Listings",
         "meetup": "Schedule"
       },
-      "searchLabel": "Search listings",
       "searchPlaceholder": "Search listings…",
-      "clearSearch": "Clear search",
       "category": "Category",
       "delivery": "Delivery",
       "justListed": "Just listed",
@@ -1923,9 +1907,7 @@ const en = {
       "total_other": " · {n} total listings",
       "loadMore": "Load more",
       "end": "End of listings",
-      "loadFailed": "Could not load listings.",
       "loadMoreFailed": "Could not load more listings.",
-      "loadMineFailed": "Could not load your listings.",
       "loadDetailFailed": "Could not load this listing."
     },
     "filters": {
@@ -2158,7 +2140,6 @@ const en = {
       "turnOver": "Turn it over"
     },
     "page": {
-      "deckLoadFailed": "Could not load the deck.",
       "drawFailed": "The cards would not come.",
       "pickFailed": "The card would not turn over. Shuffle again.",
       "readyLead": "Close your eyes. Hold your question, and say it to yourself three times.",
@@ -2189,7 +2170,6 @@ const en = {
       "rateLabel": "Rate this reading",
       "rateStarAria": "Rate {n}",
       "oneSmallThing": "The one small thing suggested then",
-      "loadFailed": "Could not load your readings.",
       "title": "History",
       "subtitle": "Past spreads — every reading you asked for",
       "newReading": "New reading",
@@ -3315,8 +3295,7 @@ const en = {
     "tabsLabel": "Members, itinerary or expenses",
     "ctx": {
       "entries_one": "{n} entry",
-      "entries_other": "{n} entries",
-      "expenses": "Log an expense; who owes whom is worked out for you."
+      "entries_other": "{n} entries"
     },
     "addDay": "Add a day",
     "addEntry": "Add entry",
@@ -3348,13 +3327,11 @@ const en = {
       "planBtn": "Delete trip"
     },
     "exp": {
-      "loadFailed": "Could not load expenses.",
       "descRequired": "Please enter a description.",
       "amountRequired": "Please enter a valid amount.",
       "payerRequired": "Please choose who paid.",
       "splitRequired": "Please choose at least one person to split with.",
       "recorded": "Recorded.",
-      "unavailable": "Expenses are not available right now.",
       "byCategory": "By category",
       "byPayer": "By payer",
       "closed": "This book was closed on {date}. Expenses can no longer be added or edited.",
@@ -3498,7 +3475,6 @@ const en = {
       "goneBody": "It may have been unpublished, or the link is wrong."
     },
     "journal": {
-      "loadFailed": "Could not load the trip.",
       "back": "Back to trip",
       "print": "Print / Save as PDF",
       "kicker": "TRAVEL JOURNAL",
@@ -3567,12 +3543,9 @@ const en = {
       },
       "legend": "At the table",
       "title": "Cheese Thief",
-      "tagline": "A table of 4 to 8, one phone each.",
       "createTitle": "Open a table",
-      "createHint": "You host. Send friends the room code or the link.",
       "createBtn": "Create room",
       "joinTitle": "Join a table",
-      "joinHint": "Enter the 6-character code from the host.",
       "joinPlaceholder": "e.g. K7M2QX",
       "joinBtn": "Join",
       "needCode": "Enter a room code first.",
@@ -3792,10 +3765,8 @@ const en = {
       "startFailed": "Could not start.",
       "revealFailed": "Could not reveal.",
       "createTitle": "Create a room",
-      "createHint": "Bring friends in; three or more to play.",
       "createBtn": "Create room",
       "joinTitle": "Join a room",
-      "joinHint": "Enter the 6-character code the host gave you.",
       "joinPlaceholder": "e.g. K7M2QX",
       "joinBtn": "Join",
       "leaveRoom": "Leave room",

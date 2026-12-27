@@ -35,11 +35,11 @@ async function capture(width, dark, movie) {
     await page.locator('.tod-level.tod-' + level).click()
     await page.waitForSelector('.tod-table')
   }
-  if (movie === 'walk') {
-    await page.waitForTimeout(10300)
+  if (movie === 'weather') {
+    await page.waitForTimeout(6600)
   } else if (movie === 'flip') {
     await choose('ice')
-    await page.waitForTimeout(800)
+    await page.waitForTimeout(3200)
     await page.locator('.tod-card__inner').first().click()
     await page.waitForTimeout(1200)
     await page.locator('.tod-card__inner').last().click()
@@ -74,7 +74,7 @@ try {
     await capture(width, false)
     await capture(width, true)
   }
-  await capture(390, false, 'walk')
+  await capture(390, false, 'weather')
   await capture(390, false, 'flip')
 } finally {
   await browser.close()
