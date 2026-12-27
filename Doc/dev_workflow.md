@@ -123,14 +123,15 @@ Once the change is approved:
    in `.trash/` (itself ignored) — the root `node_modules/` + `package*.json`
    are a dev-only playwright install, not part of the app.
 3. **`npm run build`** in `frontend/` — must pass.
-4. **Write the commit message as *why*, not *what*.**
+4. **Write the record in the commit body** (原因、改法、验证): `CLAUDE.md` →
+   `Before Every Push`.
 5. **`git push origin main`** — this triggers the GitHub Actions deploy to EC2
    (`.github/workflows/deploy.yml`, `paths-ignore` for docs-only pushes).
 6. **Report**: commit hash, screenshots for each surface (attached to the PR,
    not committed — see `CLAUDE.md` 文档规则 5), deploy note, and whether any
    leftover dev processes should be killed.
 
-Documentation updates (log structure, status lines, README feature table, new-domain
+Documentation updates (README feature table, new-domain
 docs, evidence paths) follow `CLAUDE.md` → `Before Every Push — update the docs`;
 do that before step 5.
 
@@ -173,7 +174,7 @@ measurements yourself, and don't take its word for build status.
 ## 4. 动手的约定
 - 后端 Flask + SQLAlchemy；加字段用启动时 `ALTER TABLE`，旧库只增不改。
 - 前端 React + Vite；样式进 `index.css`，不引新依赖。
-- 文档规则见 `CLAUDE.md` 的「Before Every Push — update the docs」一节（log 结构、状态更新、README 功能表、新领域文档、证据写法）；每次 push 前按那一节执行。
+- 文档规则见 `CLAUDE.md` 的「Before Every Push — update the docs」一节（提交正文、谁写 log、README 功能表、新领域文档、证据写法）；每次 push 前按那一节执行。
 
 ## 5. 本地验证
 1. `git fetch`，确认 HEAD 等于 `origin/main`。
@@ -186,7 +187,7 @@ measurements yourself, and don't take its word for build status.
 1. 还原所有调试改动（proxy、端口、临时脚本）。
 2. 精确 `git add` 本次相关文件；不提交 `_shots`、`node_modules`、临时文件，也不提交测试和验收的截图、录屏、样例 PDF（贴到 PR 里）。
 3. 版本号不用自己升，也不要在 PR 里改 `release.json`。PR 描述里写好「用户可见更新」（中文、英文各一句）和一行评审记录（`Reviewed-by: <评审人> — <结论>` 或 `Unreviewed: <作者模型>`），合并进 main 后部署流程自动把版本号加一、把这两句写进 `release.json`、测试构建通过后提交回 main，再部署这个新版本，见下面「自动发版」。docs-only / 不带产品改动的提交在提交信息里单独一行写 `[no-release]`。`release.json` 是版本的唯一来源：构建时写进前端包（设置页的备用值），部署成功后写进 `app_releases` 表（失败的部署不写），设置页和 System 页显示的都是这张表的最新一条。`frontend/package.json` 的 `version` 只是占位，不是网站版本。
-4. commit 信息写「为什么」，不是「改了什么」。
+4. 提交正文写原因、改法、验证，不改 `Doc/log.md`（`CLAUDE.md` 文档规则 1）。
 5. push `main`，触发 GitHub Actions 部署 EC2。
 6. 等 Actions 成功，并核对线上 bundle hash 与本地 `dist` 一致；System 页 Version 区应该跟着到新版本。
 
@@ -276,7 +277,7 @@ Actions 绿了不等于用户能看到。
 
 - 不管代码是 Codex、Sonnet、DeepSeek 还是主 agent 写的，commit + push 之前都要把这次 diff 发给一个隔离上下文的 Claude Sonnet 子代理。
 - 子代理只看 diff / 改动文件清单、这次要做什么、约束；不允许改代码。
-- 输出 P1 / P2，P1 必须修完再发布；P2 记进 log 或 todo。
+- 输出 P1 / P2，P1 必须修完再发布；P2 写进提交的「遗留」或 `Doc/todo.md`。
 - 纯文档、纯错别字可以跳过，但要在汇报里说明跳过了。
 - Sonnet 不可用（额度/认证）时停手并说明，不许静默发布。
 - 汇报里必须写：reviewer 是谁、结论是什么、P1 修了什么。

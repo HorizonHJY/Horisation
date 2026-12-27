@@ -1,9 +1,11 @@
 #!/bin/bash
 # PreToolUse hook (Bash): stop a `git push` from this repo when the commits
-# about to go out change code but no .md file. See "Before Every Push" in
-# CLAUDE.md for which docs to update.
+# about to go out change code and
+#   - none of them has a 「验证：」 line in its body, or
+#   - one of them edits Doc/log.md (only the CTO's daily review writes it).
+# See "Before Every Push" in CLAUDE.md.
 #
-# Bypass for a change that truly needs no doc: put [no-docs] in a commit
+# Bypass for a change that truly needs no record: put [no-docs] in a commit
 # message in the range being pushed.
 #
 # Registered twice: in this repo's .claude/settings.json (sessions started in
@@ -31,26 +33,30 @@ print(int(push), int(here))
 
 [ "$CMD_IS_PUSH" = "1" ] && [ "$CMD_TOUCHES_REPO" = "1" ] || exit 0
 
-UP="$(git -C "$REPO" rev-parse --verify -q '@{u}' 2>/dev/null || echo origin/main)"
-FILES="$(git -C "$REPO" diff --name-only "$UP"..HEAD 2>/dev/null)"
-[ -n "$FILES" ] || exit 0
+# Only the commits this push adds: not merges, and nothing origin already has.
+new_commits() { git -C "$REPO" log --no-merges "$@" HEAD --not --remotes=origin 2>/dev/null; }
 
-if git -C "$REPO" log --format=%B "$UP"..HEAD | grep -q '\[no-docs\]'; then
-  exit 0
-fi
+FILES="$(new_commits --name-only --format= | sort -u)"
+CODE="$(echo "$FILES" | grep -v -E '^$|\.md$|^Doc/|^\.impeccable/|^\.claude/')"
+[ -n "$CODE" ] || exit 0
 
-CODE="$(echo "$FILES" | grep -v -E '\.md$|^Doc/|^\.impeccable/|^\.claude/')"
-DOCS="$(echo "$FILES" | grep -E '\.md$')"
+BODY="$(new_commits --format=%B)"
+echo "$BODY" | grep -q '\[no-docs\]' && exit 0
 
-if [ -n "$CODE" ] && [ -z "$DOCS" ]; then
+WHY=""
+echo "$BODY" | grep -q -E '^验证(：|:)' ||
+  WHY="  - no commit has a 「验证：」 line: write 原因、改法、验证 in the commit body"
+echo "$FILES" | grep -q -x 'Doc/log.md' &&
+  WHY="$WHY${WHY:+
+}  - a commit edits Doc/log.md: only the CTO writes it, take that change out"
+
+if [ -n "$WHY" ]; then
   {
-    echo "Push blocked: these commits change code but no .md file."
-    echo "Update the docs first (CLAUDE.md → \"Before Every Push\"):"
-    echo "  - Doc/log.md — always: Latest Summary + decision row if a choice was made"
-    echo "  - CLAUDE.md — if routes, files, tables or conventions changed"
-    echo "  - PRODUCT.md — if a product decision was confirmed"
-    echo "  - Doc/ai_service.md — if anything under Backend/Service/ai/ or tarot changed"
-    echo "Commit the docs, then push again. If no doc truly applies, add [no-docs] to a commit message."
+    echo "Push blocked (CLAUDE.md → \"Before Every Push\"):"
+    echo "$WHY"
+    echo "Fix the commits, then push again. Also check the docs this change touches:"
+    echo "CLAUDE.md, PRODUCT.md, Doc/ai_service.md, the area's Doc/*.md."
+    echo "If the change truly needs no record, add [no-docs] to a commit message."
     echo "Code files in this push:"
     echo "$CODE" | sed 's/^/  /'
   } >&2
