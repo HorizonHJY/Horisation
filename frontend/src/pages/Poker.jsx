@@ -145,7 +145,7 @@ export default function Poker() {
       <PageHead title={t('games.poker.title')} icon={pageIcon('/fun/poker')} sub={t('games.poker.sub')} />
 
       <TabBar
-        name="pk-phase" className="pk-tabs"
+        name="pk-phase" label={t('games.poker.title')} className="pk-tabs"
         value={game.phase} onChange={open}
         tabs={['setup', 'play', 'settle'].map(key => ({ key, label: t(`games.poker.tab.${key}`) }))}
       />
