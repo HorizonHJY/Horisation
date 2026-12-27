@@ -109,7 +109,7 @@ async function check(width, lang, dict, theme) {
   const shot = async (state) => {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${state}: page overflow`)
     assert.doesNotMatch(await page.locator('#root').innerText(), /acct-/, `${state}: username leaked`)
-    await page.locator('.alert.position-fixed').waitFor({ state: 'hidden' })
+    await page.locator('.app-toast').waitFor({ state: 'hidden' })
     await page.evaluate(() => Promise.all(document.getAnimations()
       .filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {}))))
     await page.screenshot({ path: path.join(SHOTS, `${state}-${lang}-${width}${theme === 'dark' ? '-dark' : ''}.png`) })

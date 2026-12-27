@@ -4,7 +4,7 @@ import { pageIcon } from '../nav'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useI18n, pick } from '../i18n'
-import HandLoader from '../components/HandLoader'
+import LoadState, { useLoad } from '../components/LoadState'
 import Modal from '../components/Modal'
 import TarotReading from '../components/TarotReading'
 
@@ -325,11 +325,13 @@ function Inspector({ entry, index, count, fromRect, onClose, onStep, reducedMoti
   )
 }
 
+const NONE = []
 export default function Tarot() {
   const { t, lang } = useI18n()
-  const [deck, setDeck] = useState([])
+  const deckLoad = useLoad(d => d.cards)
+  const { load } = deckLoad
+  const deck = deckLoad.data || NONE
   const [positions, setPositions] = useState([])
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   // ready → shuffling → choosing → done
@@ -365,17 +367,12 @@ export default function Tarot() {
 
   // ── Load the deck ───────────────────────────────────────────
   useEffect(() => {
-    api.get('/api/tarot/deck').then(d => {
-      if (d.ok) {
-        setDeck(d.cards || [])
-        setRemaining(d.cards || [])
-        setPositions(d.positions || [])
-      } else {
-        setError(d.error || t('tarot.page.deckLoadFailed'))
-      }
-      setLoading(false)
+    load('deck', async () => {
+      const d = await api.get('/api/tarot/deck')
+      if (d.ok) { setRemaining(d.cards); setPositions(d.positions || []) }
+      return d
     })
-  }, [t])
+  }, [load])
 
   // ── Row count follows the viewport ──────────────────────────
   useEffect(() => {
@@ -395,7 +392,7 @@ export default function Tarot() {
     ro.observe(el)
     setDeckWidth(el.getBoundingClientRect().width)
     return () => ro.disconnect()
-  }, [loading])
+  }, [deck])
 
   const cardWidth = Math.max(52, Math.min(96, deckWidth / 13))
 
@@ -619,10 +616,10 @@ export default function Tarot() {
     }
   }, [reducedMotion])
 
-  if (loading) {
+  if (!deckLoad.data) {
     return (
       <div className="tarot">
-        <div className="tarot__inner text-center py-5"><HandLoader /></div>
+        <div className="tarot__inner"><LoadState of={deckLoad} /></div>
       </div>
     )
   }

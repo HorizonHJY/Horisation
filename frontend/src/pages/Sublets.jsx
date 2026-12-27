@@ -1,13 +1,13 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
-import { Chips, TabBar } from '../components/ModuleShell'
+import { Chips, TabBar, Toast, useToast } from '../components/ModuleShell'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
 import { useAuth } from '../App'
 import Modal, { ConfirmDialog } from '../components/Modal'
-import HandLoader from '../components/HandLoader'
+import LoadState, { useLoad } from '../components/LoadState'
 import { useI18n, usePageTitle } from '../i18n'
 
 /* Sublets — short-term apartment rentals.
@@ -143,11 +143,7 @@ function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen,
                   <img
                     src={sublet.images[imgIndex].url}
                     alt={t('sublets.detail.photoAlt', { name: sublet.apartment, index: imgIndex + 1, total: sublet.images.length })}
-                    style={{
-                      width: '100%', maxHeight: 380, objectFit: 'contain',
-                      background: 'var(--bg-page)', borderRadius: 'var(--radius-md)',
-                      border: '1px solid var(--border-soft)', display: 'block',
-                    }}
+                    className="detail-photo"
                   />
                 </div>
                 {sublet.images.length > 1 && (
@@ -496,56 +492,37 @@ export default function Sublets() {
 
   const [subTab, setSubTab] = useState('browse')
   const [typeFilter, setTypeFilter] = useState('all')
-  const [loading, setLoading] = useState(true)
-  const [items, setItems] = useState([])
-  const [myItems, setMyItems] = useState([])
-  const [error, setError] = useState('')
+  const [toast, showToast] = useToast()
   const [posting, setPosting] = useState(false)
   const [detail, setDetail] = useState(null)
   const [editing, setEditing] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(null)
 
-  const loadBrowse = useCallback(async () => {
-    setLoading(true); setError('')
-    const d = await api.get('/api/market/sublets')
-    if (d.ok) setItems(d.items || []); else setError(d.error || t('sublets.loadFailed'))
-    setLoading(false)
-  }, [t])
-
-  const loadMine = useCallback(async () => {
-    if (!user) return
-    setLoading(true); setError('')
-    const d = await api.get('/api/market/sublets/mine')
-    if (d.ok) setMyItems(d.items || []); else setError(d.error || t('sublets.loadFailed'))
-    setLoading(false)
-  }, [user, t])
-
-  useEffect(() => {
-    if (subTab === 'browse') loadBrowse()
-    if (subTab === 'mine')   loadMine()
-  }, [subTab, loadBrowse, loadMine])
+  // Refreshing the list that is showing keeps it on screen, and the place in it.
+  const list = useLoad(d => d.items || [], showToast)
+  const { load, reload } = list
+  const url = `/api/market/sublets${subTab === 'mine' ? '/mine' : ''}`
+  useEffect(() => { if (subTab !== 'create') load(url) }, [subTab, url, load])
 
   const submitNew = async (fd) => {
     if (posting) return
-    setPosting(true); setError('')
+    setPosting(true)
     const d = await withLoading(api.upload('/api/market/sublets', fd), { label: t('sublets.postingLabel') })
     setPosting(false)
-    if (!d.ok) { setError(d.error || t('sublets.postFailed')); return }
-    setSubTab('mine'); loadMine()
+    if (!d.ok) { showToast(d.error || t('sublets.postFailed'), 'danger'); return }
+    setSubTab('mine')
   }
 
   const markTaken = async (s) => {
     const d = await api.post(`/api/market/sublets/${s.id}/taken`)
-    if (!d.ok) { setError(d.error); return }
-    if (subTab === 'browse') loadBrowse()
-    loadMine()
+    if (!d.ok) { showToast(d.error, 'danger'); return }
+    reload()
   }
 
   const reopen = async (s) => {
     const d = await api.post(`/api/market/sublets/${s.id}/reopen`)
-    if (!d.ok) { setError(d.error); return }
-    if (subTab === 'browse') loadBrowse()
-    loadMine()
+    if (!d.ok) { showToast(d.error, 'danger'); return }
+    reload()
   }
 
   const confirmThenDelete = (s) => { setDetail(null); setConfirmDelete(s) }
@@ -553,18 +530,17 @@ export default function Sublets() {
     const s = confirmDelete; setConfirmDelete(null)
     if (!s) return
     const d = await api.delete(`/api/market/sublets/${s.id}`)
-    if (!d.ok) { setError(d.error); return }
-    if (subTab === 'browse') loadBrowse()
-    loadMine()
+    if (!d.ok) { showToast(d.error, 'danger'); return }
+    reload()
   }
 
-  const rawList = subTab === 'mine' ? myItems : items
-  const list = typeFilter === 'all'
-    ? rawList
-    : rawList.filter(x => (LISTING_TYPES.includes(x.listing_type) ? x.listing_type : 'sublet') === typeFilter)
+  const shown = typeFilter === 'all'
+    ? list.data
+    : list.data?.filter(x => (LISTING_TYPES.includes(x.listing_type) ? x.listing_type : 'sublet') === typeFilter)
 
   return (
     <div className="sl-page page-shell">
+      <Toast toast={toast} assertive />
       <PageHead title={t('sublets.title')} icon={pageIcon('/sublets')} />
 
       <TabBar name="sl-subtab" label={t('sublets.title')} tabs={SUB_TABS} value={subTab} onChange={setSubTab} />
@@ -574,17 +550,15 @@ export default function Sublets() {
                options={['all', ...LISTING_TYPES].map(key => ({ key, label: t(`sublets.types.${key}`) }))} />
       )}
 
-      {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
-
       {subTab === 'create' ? (
         <SubletForm
           onSubmit={submitNew}
           busy={posting}
           onCancel={() => setSubTab('browse')}
         />
-      ) : loading ? (
-        <div className="text-center py-5"><HandLoader /></div>
-      ) : list.length === 0 ? (
+      ) : !shown ? (
+        <LoadState of={list} />
+      ) : shown.length === 0 ? (
         <div className="sl-empty text-center py-5">
           <i className="fas fa-building fa-2x mb-3 text-muted" aria-hidden="true" />
           <p className="text-muted mb-3">
@@ -601,7 +575,7 @@ export default function Sublets() {
         </div>
       ) : (
         <div className="sl-grid">
-          {list.map(s => (
+          {shown.map(s => (
             <SubletCard key={s.id} s={s} me={me} onOpen={setDetail} />
           ))}
         </div>
@@ -631,8 +605,8 @@ export default function Sublets() {
                 <SubletEditForm
                   sublet={editing}
                   onCancel={() => setEditing(null)}
-                  onSaved={() => { setEditing(null); loadMine(); if (subTab === 'browse') loadBrowse() }}
-                  onError={setError}
+                  onSaved={() => { setEditing(null); reload() }}
+                  onError={msg => showToast(msg, 'danger')}
                 />
               </div>
             </>

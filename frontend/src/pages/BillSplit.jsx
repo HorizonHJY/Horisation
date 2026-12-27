@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { PageIcon } from '../components/PageShell'
-import { Chips, TabBar } from '../components/ModuleShell'
+import { Chips, TabBar, Toast, useToast } from '../components/ModuleShell'
+import LoadState, { useLoad } from '../components/LoadState'
 import { pageIcon } from '../nav'
 import { api } from '../api'
 import { roundCents } from '../lib/roundCents'
@@ -62,16 +63,6 @@ function calcSettlement(participants, expenses) {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-function Toast({ msg, type }) {
-  if (!msg) return null
-  return (
-    <div className={`alert alert-${type} position-fixed end-0 m-3 shadow`}
-      style={{ top: 'calc(60px + env(safe-area-inset-top, 0px))', zIndex: 9999, minWidth: 220, maxWidth: 'calc(100vw - 2rem)', overflowWrap: 'anywhere', fontSize: '.875rem' }}>
-      {msg}
-    </div>
-  )
-}
-
 function CurrencyBadge({ amount, positive }) {
   return (
     <span style={{ fontFamily: 'monospace', color: positive ? '#10b981' : '#ef4444', fontWeight: 700 }}>
@@ -349,7 +340,6 @@ function SettlementPanel({ bill, onRefresh, showToast }) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function BillSplit() {
   const { t, fmt } = useI18n()
-  const [bills, setBills]         = useState([])
   const [selectedId, setSelected] = useState(null)
   const [bill, setBill]           = useState(null)
   const [tab, setTab]             = useState('expenses')
@@ -360,19 +350,15 @@ export default function BillSplit() {
   const [creating, setCreating]   = useState(false)
   const [joining, setJoining]     = useState(false)
   const [loading, setLoading]     = useState(false)
-  const [toast, setToast]         = useState(null)
+  const [toast, showToast]        = useToast(2500)
+  const list                      = useLoad(d => d.bills, showToast)
+  // A share link opens a bill, so the list does not show first.
+  const [opening, setOpening]     = useState(() => !!new URLSearchParams(window.location.search).get('join'))
   const [editingName, setEditingName] = useState(false)
   const [editNameVal, setEditNameVal] = useState('')
 
-  const showToast = useCallback((msg, type = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 2500)
-  }, [])
-
-  const loadMyBills = useCallback(async () => {
-    const d = await api.get('/api/bill/my')
-    if (d.ok) setBills(d.bills)
-  }, [])
+  const { data: bills, load } = list
+  const loadMyBills = useCallback(() => load('/api/bill/my'), [load])
 
   const loadBill = useCallback(async (id) => {
     const d = await api.get(`/api/bill/bills/${id}`)
@@ -435,6 +421,7 @@ export default function BillSplit() {
       window.history.replaceState({}, '', window.location.pathname)
       // Opening a share link joins the bill, so it also lands in my own list.
       api.post(`/api/bill/bills/${upper}/join`, {}).then(d => {
+        setOpening(false)
         if (d.ok) {
           setSelected(d.bill.id); setBill(d.bill); setTab('expenses')
           loadMyBills()
@@ -462,7 +449,7 @@ export default function BillSplit() {
   if (!selectedId || !bill) {
     return (
       <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '640px' }}>
-        <Toast {...(toast || { msg: null, type: 'success' })} />
+        <Toast toast={toast} />
 
         <div className="page-head">
           <h1 className="page-title"><PageIcon icon={pageIcon('/bill-split')} /><span>{t('nav.billSplit')}</span></h1>
@@ -501,7 +488,7 @@ export default function BillSplit() {
           </div>
         )}
 
-        {bills.length === 0 ? (
+        {opening || !bills ? <LoadState of={opening ? {} : list} /> : bills.length === 0 ? (
           <div className="text-center py-5 text-muted">
             <i className="fas fa-receipt fa-2x mb-3 d-block opacity-25" />
             <p className="small">{t('bill.list.empty')}</p>
@@ -561,7 +548,7 @@ export default function BillSplit() {
 
   return (
     <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '640px' }}>
-      <Toast {...(toast || { msg: null, type: 'success' })} />
+      <Toast toast={toast} />
 
       {/* Header */}
       <div className="d-flex align-items-center gap-2 mb-3">

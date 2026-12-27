@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useI18n, pick } from '../i18n'
 import ReadingFeedback from '../components/ReadingFeedback'
-import HandLoader from '../components/HandLoader'
+import LoadState, { useLoad } from '../components/LoadState'
 
 /**
  * Past spreads — every reading of yours that was interpreted, newest first.
@@ -155,24 +155,27 @@ function Row({ item: initial }) {
 
 export default function TarotHistory() {
   const { t } = useI18n()
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(true)
+  const list = useLoad(d => d.readings)
+  const { data: items, setData, load } = list
+  const [busy, setBusy] = useState(false)
   const [more, setMore] = useState(false)
   const [error, setError] = useState('')
 
-  const load = useCallback(async (before) => {
-    setLoading(true)
-    const q = new URLSearchParams({ limit: String(PAGE) })
-    if (before) q.set('before', before)
-    const d = await api.get(`/api/tarot/readings?${q}`)
-    setLoading(false)
-    if (!d.ok) { setError(d.error || t('tarot.hist.loadFailed')); return }
-    setItems(prev => (before ? [...prev, ...d.readings] : d.readings))
+  const page = useCallback(async (before) => {
+    const d = await api.get(`/api/tarot/readings?${new URLSearchParams({ limit: PAGE, ...(before && { before }) })}`)
     // A full page might have more behind it; a short one is the end.
-    setMore(d.readings.length === PAGE)
-  }, [t])
+    if (d.ok) setMore(d.readings.length === PAGE)
+    return d
+  }, [])
+  const older = async () => {
+    setBusy(true); setError('')
+    const d = await page(items.at(-1).read_at)
+    setBusy(false)
+    if (d.ok) setData(rows => [...rows, ...d.readings])
+    else setError(t('common.loadFailed'))
+  }
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load('readings', page) }, [load, page])
 
   return (
     <div className="tarot">
@@ -187,9 +190,8 @@ export default function TarotHistory() {
           </Link>
         </div>
 
-        {error && <div className="alert alert-danger" role="alert">{error}</div>}
-
-        {!loading && !error && items.length === 0 && (
+        {!items && <LoadState of={list} />}
+        {items?.length === 0 && (
           <div className="tarot-hist__empty">
             <p>{t('tarot.hist.empty')}</p>
             <Link to="/tarot" className="tarot__btn">{t('tarot.page.start')}</Link>
@@ -197,17 +199,17 @@ export default function TarotHistory() {
         )}
 
         <div className="tarot-hist__list">
-          {items.map(item => <Row key={item.id} item={item} />)}
+          {items?.map(item => <Row key={item.id} item={item} />)}
         </div>
 
-        {loading && <div className="text-center py-4"><HandLoader /></div>}
-
-        {!loading && more && (
+        {error && <p className="text-center" role="alert">{error}</p>}
+        {more && (
           <div className="tarot__actions">
             <button
               type="button"
               className="tarot__btn tarot__btn--quiet"
-              onClick={() => load(items[items.length - 1]?.read_at)}
+              onClick={older}
+              disabled={busy}
             >
               {t('tarot.hist.older')}
             </button>

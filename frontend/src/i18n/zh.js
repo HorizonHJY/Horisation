@@ -85,7 +85,6 @@ const zh = {
     "total": "总分",
     "score": "评分",
     "weight": "占 {n}%",
-    "retry": "重试",
     "part": {
       "rating_value": "价格",
       "rating_taste": "味道",
@@ -197,7 +196,6 @@ const zh = {
     "cannotConvert": "无法换算日期",
     "empty": "还没有记录生日。",
     "loadingLeap": "正在查询闰月…",
-    "retry": "重试",
     "importHint": "下载 .ics 文件后，用「日历」打开并导入。农历生日包含未来 10 年，请重新导入以延长。",
     "sections": {
       "today": "今天",
@@ -522,7 +520,6 @@ const zh = {
       "body": "平台需要确认你是可信用户，避免诈骗。获得资质后，你就可以在这里发布换汇帖。等级升到「村民代表」(Lv.3) 的村民也自动获得资格。",
       "contactAdmin": "联系管理员申请"
     },
-    "loadFailed": "无法加载换汇信息。",
     "postFailed": "发布失败。",
     "saveFailed": "保存失败。",
     "postingLabel": "正在发布换汇…",
@@ -782,9 +779,7 @@ const zh = {
   "groups": {
     "title": "群组",
     "new": "建群",
-    "loading": "加载中…",
     "empty": "还没有群，建一个开始吧",
-    "loadFailed": "加载群组失败。",
     "memberCount_one": "{n} 位成员",
     "memberCount_other": "{n} 位成员",
     "memberCountMax": "{n} / {max}",
@@ -1205,7 +1200,6 @@ const zh = {
       "errLeaseMonths": "租期应为 1–60 之间的整数。",
       "errImages": "最多上传 {max} 张图片。"
     },
-    "loadFailed": "无法加载房源信息。",
     "postFailed": "发布失败。",
     "postingLabel": "正在发布房源…",
     "savingLabel": "正在保存房源…",
@@ -1489,6 +1483,9 @@ const zh = {
     "saving": "保存中…",
     "optional": "选填",
     "listSep": "、",
+    "loadFailed": "没加载出来。",
+    "retry": "重试",
+    "refreshFailed": "没刷新成功，现在看到的是刚才的内容。",
     "networkRetry": "网络开小差了，请重试。",
     "member": "成员",
     "saveImageNoImage": "没有可保存的图片。",
@@ -1742,7 +1739,6 @@ const zh = {
       "contactPlaceholder": "微信 / 电话 / 其他想留在这里的联系方式",
       "posting": "发布中…",
       "postingLabel": "正在发布求购…",
-      "loadFailed": "无法加载求购信息。",
       "allCategories": "全部分类",
       "emptyMine": "你还没有发布过求购。",
       "emptyBrowse": "目前没有人在求购。",
@@ -1767,7 +1763,6 @@ const zh = {
       "addCalendar": "加入日历",
       "reschedule": "改时间",
       "withdraw": "撤回",
-      "loadFailed": "无法加载见面安排。",
       "deleteFailed": "无法删除历史记录。",
       "deleted": "已删除 {n} 条。",
       "skipped": " 跳过 {n} 条（不可用或已不是历史记录）。",
@@ -1884,9 +1879,7 @@ const zh = {
       "total": " · 共 {n} 件商品",
       "loadMore": "加载更多",
       "end": "已显示全部商品",
-      "loadFailed": "无法加载商品。",
       "loadMoreFailed": "无法加载更多商品。",
-      "loadMineFailed": "无法加载你的商品。",
       "loadDetailFailed": "无法加载此商品。"
     },
     "filters": {
@@ -2112,7 +2105,6 @@ const zh = {
       "turnOver": "翻面"
     },
     "page": {
-      "deckLoadFailed": "牌组加载失败。",
       "drawFailed": "抽牌失败，再试一次。",
       "pickFailed": "这张牌没能翻开，请重新洗牌。",
       "readyLead": "闭上眼，心中想着你的问题，默念三次。",
@@ -2143,7 +2135,6 @@ const zh = {
       "rateLabel": "重新评分",
       "rateStarAria": "给 {n} 分",
       "oneSmallThing": "当时建议的一件小事",
-      "loadFailed": "历史记录加载失败。",
       "title": "历史",
       "subtitle": "历史牌阵 — 你解读过的每一次",
       "newReading": "抽新牌",
@@ -3284,13 +3275,11 @@ const zh = {
       "planBtn": "删除行程"
     },
     "exp": {
-      "loadFailed": "费用加载失败",
       "descRequired": "请填写描述",
       "amountRequired": "请填写有效金额",
       "payerRequired": "请选择付款人",
       "splitRequired": "请至少选择一位分摊人",
       "recorded": "已记录",
-      "unavailable": "费用记录暂不可用。",
       "byCategory": "按类别",
       "byPayer": "按付款人",
       "closed": "账簿已于 {date} 关闭，不能再记账或改账。",
@@ -3433,7 +3422,6 @@ const zh = {
       "goneBody": "它可能已经取消公开，或者链接不对。"
     },
     "journal": {
-      "loadFailed": "行程加载失败",
       "back": "返回行程",
       "print": "打印 / 存为 PDF",
       "kicker": "TRAVEL JOURNAL",

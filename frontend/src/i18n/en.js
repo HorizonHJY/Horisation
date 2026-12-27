@@ -84,7 +84,6 @@ const en = {
     "total": "Overall",
     "score": "Rating",
     "weight": "{n}% of total",
-    "retry": "Try again",
     "part": {
       "rating_value": "Price",
       "rating_taste": "Taste",
@@ -197,7 +196,6 @@ const en = {
     "cannotConvert": "Cannot convert date",
     "empty": "No birthdays yet.",
     "loadingLeap": "Checking leap month…",
-    "retry": "Try again",
     "importHint": "Download the .ics file, then open it in Calendar to import. Lunar birthdays cover 10 years; re-import to extend them.",
     "sections": {
       "today": "Today",
@@ -522,7 +520,6 @@ const en = {
       "body": "To keep scams out, the site has to know you are a trusted member first. Once approved you can post exchange offers here. Members who reach Lv.3 qualify automatically.",
       "contactAdmin": "Ask the admin"
     },
-    "loadFailed": "Could not load exchange posts.",
     "postFailed": "Could not post.",
     "saveFailed": "Could not save.",
     "postingLabel": "Posting exchange…",
@@ -784,9 +781,7 @@ const en = {
   "groups": {
     "title": "Groups",
     "new": "New group",
-    "loading": "Loading…",
     "empty": "No groups yet. Create one to get started.",
-    "loadFailed": "Could not load groups.",
     "memberCount_one": "{n} member",
     "memberCount_other": "{n} members",
     "memberCountMax": "{n} / {max}",
@@ -1209,7 +1204,6 @@ const en = {
       "errLeaseMonths": "Lease term must be an integer between 1 and 60.",
       "errImages": "Up to {max} photos."
     },
-    "loadFailed": "Could not load listings.",
     "postFailed": "Could not post the listing.",
     "postingLabel": "Posting listing…",
     "savingLabel": "Saving listing…",
@@ -1496,6 +1490,9 @@ const en = {
     "saving": "Saving…",
     "optional": "optional",
     "listSep": ", ",
+    "loadFailed": "This didn't load.",
+    "retry": "Try again",
+    "refreshFailed": "Couldn't refresh. You're seeing the earlier version.",
     "networkRetry": "Network blip — try again.",
     "member": "Member",
     "saveImageNoImage": "No image to save.",
@@ -1756,7 +1753,6 @@ const en = {
       "contactPlaceholder": "WeChat / phone / anything you'd rather share here",
       "posting": "Posting…",
       "postingLabel": "Posting wanted…",
-      "loadFailed": "Could not load wanted posts.",
       "allCategories": "All categories",
       "emptyMine": "You haven't posted anything you're looking for yet.",
       "emptyBrowse": "No one is looking for anything right now.",
@@ -1781,7 +1777,6 @@ const en = {
       "addCalendar": "Add to Calendar",
       "reschedule": "Reschedule",
       "withdraw": "Withdraw",
-      "loadFailed": "Could not load meetups.",
       "deleteFailed": "Could not delete history.",
       "deleted_one": "{n} deleted.",
       "deleted_other": "{n} deleted.",
@@ -1910,9 +1905,7 @@ const en = {
       "total_other": " · {n} total listings",
       "loadMore": "Load more",
       "end": "End of listings",
-      "loadFailed": "Could not load listings.",
       "loadMoreFailed": "Could not load more listings.",
-      "loadMineFailed": "Could not load your listings.",
       "loadDetailFailed": "Could not load this listing."
     },
     "filters": {
@@ -2145,7 +2138,6 @@ const en = {
       "turnOver": "Turn it over"
     },
     "page": {
-      "deckLoadFailed": "Could not load the deck.",
       "drawFailed": "The cards would not come.",
       "pickFailed": "The card would not turn over. Shuffle again.",
       "readyLead": "Close your eyes. Hold your question, and say it to yourself three times.",
@@ -2176,7 +2168,6 @@ const en = {
       "rateLabel": "Rate this reading",
       "rateStarAria": "Rate {n}",
       "oneSmallThing": "The one small thing suggested then",
-      "loadFailed": "Could not load your readings.",
       "title": "History",
       "subtitle": "Past spreads — every reading you asked for",
       "newReading": "New reading",
@@ -3331,13 +3322,11 @@ const en = {
       "planBtn": "Delete trip"
     },
     "exp": {
-      "loadFailed": "Could not load expenses.",
       "descRequired": "Please enter a description.",
       "amountRequired": "Please enter a valid amount.",
       "payerRequired": "Please choose who paid.",
       "splitRequired": "Please choose at least one person to split with.",
       "recorded": "Recorded.",
-      "unavailable": "Expenses are not available right now.",
       "byCategory": "By category",
       "byPayer": "By payer",
       "closed": "This book was closed on {date}. Expenses can no longer be added or edited.",
@@ -3481,7 +3470,6 @@ const en = {
       "goneBody": "It may have been unpublished, or the link is wrong."
     },
     "journal": {
-      "loadFailed": "Could not load the trip.",
       "back": "Back to trip",
       "print": "Print / Save as PDF",
       "kicker": "TRAVEL JOURNAL",

@@ -102,7 +102,7 @@ async function check(width, lang, dict, theme) {
   await shot('add-custom')
   await input.press('Enter')
   await panel.getByText('Sam', { exact: true }).waitFor()
-  await page.locator('.alert.position-fixed').waitFor({ state: 'hidden' })
+  await page.locator('.app-toast').waitFor({ state: 'hidden' })
   await rows.filter({ hasText: 'Jamie' }).locator('.btn-outline-secondary').click()
   const draft = panel.locator('.bill-members__input')
   await draft.fill('James')
@@ -116,7 +116,7 @@ async function check(width, lang, dict, theme) {
   await rows.filter({ hasText: 'Alex' }).locator('.btn-outline-danger').click()
   assert.equal(await confirmation, dict.bill.members.removeAccountConfirm.replace('{name}', 'Alex'))
   await panel.getByText('Alex').waitFor({ state: 'hidden' })
-  await page.locator('.alert.position-fixed').waitFor({ state: 'hidden' })
+  await page.locator('.app-toast').waitFor({ state: 'hidden' })
   await shot('delete')
 
   /* Somebody else's ledger. Only its creator renames guests or removes other
