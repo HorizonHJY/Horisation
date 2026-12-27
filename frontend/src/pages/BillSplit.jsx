@@ -352,7 +352,7 @@ export default function BillSplit() {
   const [toast, showToast]        = useToast(2500)
   const list                      = useLoad(d => d.bills, showToast)
   // A share link opens a bill, so the list does not show first.
-  const [opening, setOpening]     = useState(() => new URLSearchParams(window.location.search).has('join'))
+  const [opening, setOpening]     = useState(() => !!new URLSearchParams(window.location.search).get('join'))
   const [copied, setCopied]       = useState(false)
   const [editingName, setEditingName] = useState(false)
   const [editNameVal, setEditNameVal] = useState('')

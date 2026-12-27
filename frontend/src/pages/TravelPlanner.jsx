@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
-import { TabBar } from '../components/ModuleShell'
+import { TabBar, Toast, useToast } from '../components/ModuleShell'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { roundCents } from '../lib/roundCents'
@@ -73,15 +73,6 @@ function useMediaQuery(query) {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-export function Toast({ toast }) {
-  if (!toast) return null
-  return (
-    <div className={`alert alert-${toast.type} app-toast tp-toast`} role="alert" aria-live="assertive">
-      {toast.msg}
-    </div>
-  )
-}
-
 export function TypeBadge({ type }) {
   const { t } = useI18n()
   const ty = TYPE_MAP[type] || TYPE_MAP['other']
@@ -1198,18 +1189,11 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
 export default function TravelPlanner() {
   const { t } = useI18n()
   // A share link opens a trip, so the list does not show first.
-  const [view, setView]   = useState(() => new URLSearchParams(window.location.search).has('join') ? 'opening' : 'home')
+  const [view, setView]   = useState(() => new URLSearchParams(window.location.search).get('join') ? 'opening' : 'home')
   const [plan, setPlan]   = useState(null)
-  const [toast, setToast] = useState(null)
+  const [toast, showToast] = useToast()
   const [openingId, setOpeningId] = useState(null)
   const location = useLocation()
-  const toastTimer = useRef(null)
-
-  function showToast(msg, type = 'success') {
-    clearTimeout(toastTimer.current)
-    setToast({ msg, type })
-    toastTimer.current = setTimeout(() => setToast(null), 2600)
-  }
 
   function openPlan(p, notFoundMsg = t('travel.loadFailed')) {
     // Always fetch from API — my-plans list returns entries:[] regardless of real data
@@ -1234,7 +1218,7 @@ export default function TravelPlanner() {
 
   return (
     <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '960px' }}>
-      <Toast toast={toast} />
+      <Toast toast={toast} assertive />
       <PageHead title={t('nav.travel')} icon={pageIcon('/travel')} />
       {view === 'opening' && <LoadState of={{}} />}
       {view === 'home' && <TravelTabs />}

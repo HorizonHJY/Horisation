@@ -525,11 +525,13 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
 
   useEffect(() => { loadMessages() }, [loadMessages])
 
+  // Polling starts once messages are in: until then the loader or Retry stays put.
+  const polling = isMember && chat.data !== null
   useEffect(() => {
-    if (!isMember) return
+    if (!polling) return
     const timer = setInterval(loadMessages, MESSAGE_POLL_MS)
     return () => clearInterval(timer)
-  }, [isMember, loadMessages])
+  }, [polling, loadMessages])
 
   // A reader at the newest message stays there when one arrives or the picker
   // takes height; one scrolled up is left where they are.

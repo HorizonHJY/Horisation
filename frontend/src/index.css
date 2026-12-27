@@ -1561,6 +1561,8 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   margin: 0;
   box-shadow: var(--shadow-md);
 }
+/* The alert tints are see-through; over a list the text needs a solid back. */
+.app-toast::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--bg-surface); border-radius: inherit; }
 /* On a phone the submit button sits at the bottom of a scrolled form, so a
    top-anchored toast fires where nobody is looking. */
 @media (max-width: 600px) {
@@ -6957,9 +6959,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   justify-content: center;
   gap: 6px;
 }
-
-/* The alert tints are see-through; over a list the text needs a solid back. */
-.tp-toast::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--bg-surface); border-radius: inherit; }
 
 /* Public travel guides (/travel/guides) and the owner's publish dialog. */
 .tp-planhead { flex: 1 1 200px; overflow-wrap: anywhere; }

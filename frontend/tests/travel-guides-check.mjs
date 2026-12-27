@@ -128,7 +128,7 @@ async function run(width, lang) {
   await a.page.locator('[data-tab="plan"]').click()
   await a.page.locator('[data-tab="members"]').click()
   await people.locator('tbody tr').nth(2).waitFor()
-  await a.page.locator('.tp-toast').waitFor({ state: 'detached' })
+  await a.page.locator('.app-toast').waitFor({ state: 'detached' })
   await shot(a.page, '04-members')
   assert.equal(await people.locator('tbody tr').nth(0).getByRole('button').count(), 1, 'the owner row has no controls')
   // Whoever saved the trip from its link gets a name to split on from the same picker.

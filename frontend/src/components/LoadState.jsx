@@ -1,6 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react'
 import { api } from '../api'
-import { useI18n } from '../i18n'
+import { errText, useI18n } from '../i18n'
 import HandLoader from './HandLoader'
 
 /** One thing a page reads from the server. `data` is null until an answer
@@ -28,8 +28,8 @@ export function useLoad(pick, showToast) {
     else showToast?.(t('common.refreshFailed'), 'danger')
   }, [])
 
-  const setData = useCallback(next => setState(s => ({ data: typeof next === 'function' ? next(s.data) : next })), [])
-  return { ...state, load, setData, reload: () => load(...last.current) }
+  const setData = useCallback(next => setState(s => ({ ...s, data: typeof next === 'function' ? next(s.data) : next })), [])
+  return { ...state, load, setData, reload: () => last.current.length && load(...last.current) }
 }
 
 /** Stands where the content will be: the loader, or "didn't load" with Retry. */
@@ -39,7 +39,7 @@ export default function LoadState({ of: { failed, reload } }) {
     <div className="text-center py-5">
       {failed ? (
         <div role="alert">
-          <p className="text-muted">{[403, 404].includes(failed.status) ? failed.error : t('common.loadFailed')}</p>
+          <p className="text-muted">{[403, 404].includes(failed.status) ? errText(failed, t, 'common.loadFailed') : t('common.loadFailed')}</p>
           <button type="button" className="btn btn-outline-secondary" onClick={reload}>{t('common.retry')}</button>
         </div>
       ) : <HandLoader />}

@@ -293,7 +293,7 @@ export default function Feedback() {
   const load = (p) => board.load('messages', async () => {
     const d = await api.get('/api/feedback/messages?page=' + p)
     if (d.ok) {
-      setTotal(typeof d.total === 'number' ? d.total : d.messages.length)
+      setTotal(typeof d.total === 'number' ? d.total : (d.messages || []).length)
       setPerPage(Number(d.per_page) > 0 ? Number(d.per_page) : BOARD_PAGE_SIZE)
       setPage(p)
       setExpanded({})

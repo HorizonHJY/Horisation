@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
-import { SearchBox, TabBar } from '../components/ModuleShell'
+import { SearchBox, TabBar, Toast, useToast } from '../components/ModuleShell'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import AddFriendButton from '../components/AddFriendButton'
@@ -940,9 +940,8 @@ export default function Friends() {
   // nudge them to fill one first, since the other side will see a blank card.
   // Shape: { reqId, fromUser } | null
   const [approvePrompt, setApprovePrompt] = useState(null)
-  const [toast, setToast]             = useState(null)
+  const [toast, flash]                = useToast()
   const [loading, setLoading]         = useState(false)
-  const toastTimer = useRef(null)
   // ─ Meetup state ─
   const [meetupPickerOpen, setMeetupPickerOpen] = useState(false)
   const [offerSheetOpen, setOfferSheetOpen] = useState(false)
@@ -958,13 +957,6 @@ export default function Friends() {
   // The accepted/pending card whose Cancel is awaiting confirmation.
   const [meetupCancelTarget, setMeetupCancelTarget] = useState(null)
   const [meetupCancelBusy, setMeetupCancelBusy] = useState(false)
-
-  const flash = useCallback((msg, type = 'success') => {
-    if (toastTimer.current) clearTimeout(toastTimer.current)
-    setToast({ msg, type })
-    toastTimer.current = setTimeout(() => setToast(null), 3000)
-  }, [])
-  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
 
   const stickers = useStickerInput({ inputRef, value: chatInput, setValue: setChatInput, max: 1000,
     onFull: () => flash(t('stickers.full'), 'warning') })
@@ -1958,9 +1950,7 @@ export default function Friends() {
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
     <div className={`fr-page page-shell${activeChat ? ' is-chat' : ''}`}>
-      {toast && (
-        <div className={`alert alert-${toast.type} app-toast`} role="alert" aria-live="assertive">{toast.msg}</div>
-      )}
+      <Toast toast={toast} assertive />
 
       {shareOpen && (
         <Modal onClose={() => setShareOpen(false)} title={t('friends.contact.shareTitle')} className="share-contact-modal" scrollable={false}>
