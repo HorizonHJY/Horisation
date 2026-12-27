@@ -225,7 +225,7 @@ PR 自己不写版本号，也不改 `release.json`。合并进 main 后，`depl
 
 **为什么是这个组合**
 - 必须通过的检查只选 `Frontend tests and build`，因为它每个 PR 都跑。被路径过滤跳过的检查会一直停在等待，PR 就合并不了；`pytest (Python 3.11)` 有路径过滤，所以不选它，照旧看结果。
-- 个人仓库不能把 GitHub Actions 机器人加进例外名单。所以 `deploy.yml` 推送升版本的提交前，先把它放到临时分支 `release-pending`，给它记上同名的通过状态，再推 main。这个状态是真的：同一次运行刚跑完同样的测试和构建。
+- 别的个人仓库试过，GitHub Actions 机器人加不进例外名单。所以 `deploy.yml` 推送升版本的提交前，先把它放到临时分支 `release-pending`，给它记上同名的通过状态，再推 main。这个状态是真的：同一次运行刚跑完同样的测试和构建。
 
 **顺序**
 1. 合并带 `frontend-tests.yml` 的 PR。
@@ -239,11 +239,11 @@ PR 自己不写版本号，也不改 `release.json`。合并进 main 后，`depl
    - **Require status checks to pass**：勾上，Add checks 里加 **Frontend tests and build**，来源选 Any source
    - 其他都不勾。特别是 **Require a pull request before merging**（会挡住发版机器人）和 **Require branches to be up to date before merging**（每次发版都会让所有 PR 变旧）
    - Create
-4. 下一次发版盯着看完。如果「Publish the release commit」这一步被拒绝，什么都不会部署：把 Enforcement status 改成 Disabled，再重跑这次运行。
+4. 下一次发版盯着看完。如果「Publish the release commit」这一步被拒绝，什么都不会部署：把 Enforcement status 改成 Disabled，再重跑这次运行。仓库里如果留下 `release-pending` 分支，删掉就行。
 
-**打开以后**：不能再直接推 main，只改文档也要走 PR。手动发版的提交也一样：先推到分支开 PR，检查变绿后把同一个提交推上 main。
+**打开以后**：例外名单是空的，仓库主人也不例外；急着绕过只能先把规则改成 Disabled。不能再直接推 main，只改文档也要走 PR。手动发版的提交也一样：先推到分支开 PR，检查变绿后把同一个提交推上 main。
 
-依据：GitHub 文档 [Troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks)、[About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)。例外名单那一条是别的个人仓库的实测结果（[记录](https://github.com/TMHSDigital/Blender-Developer-Tools/issues/192)），这个仓库没有试过。
+依据：GitHub 文档 [Troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks)、[About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)。例外名单那一条的实测记录在[这里](https://github.com/TMHSDigital/Blender-Developer-Tools/issues/192)，这个仓库没有试过。
 
 ### 版本号检查（2026-12-23）
 
