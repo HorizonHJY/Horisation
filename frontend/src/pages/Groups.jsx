@@ -519,8 +519,8 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
     if (d.gid === detail.id) refreshDetail(true)
   })
 
-  const loadMessages = useCallback(() => {
-    if (isMember) load(`/api/groups/${detail.id}/messages`)
+  const loadMessages = useCallback(async () => {
+    if (isMember) await load(`/api/groups/${detail.id}/messages`)
   }, [detail.id, isMember, load])
 
   useEffect(() => { loadMessages() }, [loadMessages])
@@ -529,7 +529,13 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
   const polling = isMember && chat.data !== null
   useEffect(() => {
     if (!polling) return
-    const timer = setInterval(loadMessages, MESSAGE_POLL_MS)
+    let busy = false   // on a slow line, wait for one answer before asking again
+    const timer = setInterval(async () => {
+      if (busy) return
+      busy = true
+      await loadMessages()
+      busy = false
+    }, MESSAGE_POLL_MS)
     return () => clearInterval(timer)
   }, [polling, loadMessages])
 

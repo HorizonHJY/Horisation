@@ -28,7 +28,7 @@ export function useLoad(pick, showToast) {
     else showToast?.(t('common.refreshFailed'), 'danger')
   }, [])
 
-  const setData = useCallback(next => setState(s => ({ ...s, data: typeof next === 'function' ? next(s.data) : next })), [])
+  const setData = useCallback(next => setState(s => ({ ...s, data: (typeof next === 'function' ? next(s.data) : next) ?? null })), [])
   return { ...state, load, setData, reload: () => last.current.length && load(...last.current) }
 }
 
