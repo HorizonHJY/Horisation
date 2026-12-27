@@ -770,7 +770,7 @@ h1, h2, h3, h4, h5, h6,
 }
 .search input::placeholder { color: var(--text-muted); }
 .search input::-webkit-search-cancel-button { display: none; }
-.search button { width: 44px; height: 100%; border: 0; border-radius: 50%; background: none; color: inherit; }
+.search button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: inherit; }
 .search button:hover { color: var(--text-primary); }
 
 /* ═══════════════════════════════════════════════════════════
@@ -798,7 +798,7 @@ h1, h2, h3, h4, h5, h6,
   background: var(--bg-surface); color: var(--text-primary); font-weight: 600;
 }
 .radio-inputs input:focus-visible + .name { outline: 2px solid var(--focus-outline); outline-offset: -3px; }
-.radio-inputs input:disabled + .name { opacity: .6; cursor: not-allowed; }
+.radio-inputs input:disabled + .name { cursor: not-allowed; }
 .radio-inputs__badge {
   min-width: 18px; padding: 0 5px; border-radius: 9px;
   background: var(--danger); color: #fff;

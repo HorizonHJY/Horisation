@@ -1130,6 +1130,7 @@ export default function Friends() {
     const id = setTimeout(async () => {
       const d = await api.get(`/api/friends/users?q=${encodeURIComponent(q)}`)
       if (stale) return
+      if (!d.ok) flash(d.error, 'danger')
       setSearchResults(d.ok ? d.users : [])
       setSearching(false)
     }, 250)
