@@ -1,0 +1,41 @@
+name: Frontend Tests
+
+# The frontend unit tests and the build, on every pull request. No path filter
+# on purpose: this check is meant to be required before a merge, and GitHub
+# leaves a required check waiting forever when a filter skips its workflow.
+# npm test also covers scripts/ and deploy.yml. After a merge deploy.yml runs
+# the same three commands, so there is no push trigger.
+on: pull_request
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request supersedes a run still in flight.
+concurrency:
+  group: frontend-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    # The name main's protection asks for. deploy.yml reports it too.
+    name: Frontend tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Test and build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run build

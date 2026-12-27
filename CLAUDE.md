@@ -649,7 +649,8 @@ the entry point.
   admin "Download DB" button) has every user's password in the clear. Highest-value fix.
 - `SECRET_KEY` hardcoded in `app.py` → should come from the environment
 - SQLite single-writer under concurrent writes → PostgreSQL when scale warrants
-- CI/CD exists: `.github/workflows/deploy.yml` SSHs to EC2 and runs `~/deploy.sh` on push to `main` — **except** pushes that only touch `*.md`, `Doc/**` or `.impeccable/**` (`paths-ignore`), which restart nothing. The run starts by releasing (`scripts/auto-release.mjs`, then `scripts/check-release-bump.mjs`): it assigns the next `release.json` version from the merged PR's description, and code that still has no new version is not deployed
+- CI/CD exists: `.github/workflows/deploy.yml` SSHs to EC2 and runs `~/deploy.sh` on push to `main` — **except** pushes that only touch `*.md`, `Doc/**`, `.impeccable/**`, `.github/**` or `LICENSE` (`paths-ignore`), which restart nothing. The run starts by releasing (`scripts/auto-release.mjs`, then `scripts/check-release-bump.mjs`): it assigns the next `release.json` version from the merged PR's description, and code that still has no new version is not deployed
+- Checks on a PR: `frontend-tests.yml` (`npm test` + build, every PR) and `backend-tests.yml` (pytest, skipped when only docs or `frontend/**` changed). `main` has no branch protection yet; how to turn it on is in `Doc/dev_workflow.md`, 「main 的分支保护」
 
 ---
 

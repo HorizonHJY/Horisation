@@ -180,7 +180,7 @@ measurements yourself, and don't take its word for build status.
 2. 后端：`LOCAL_DEV=1`，端口 5100（macOS 占用 5000）。
 3. 前端：vite 5199；临时把 `vite.config.js` 的 proxy 指到 5100，**做完改回 5000**。
 4. 用 Playwright 在 390 / 834 / 1440 截图，自己用视觉检查一遍。
-5. `npm run build` 必须通过。
+5. `npm test` 和 `npm run build` 必须通过。开了 PR 以后 GitHub 每次推送都会再跑一遍（`Frontend tests and build`），评审和验收看那个结果，不用再手动跑。
 
 ## 6. 收尾上线
 1. 还原所有调试改动（proxy、端口、临时脚本）。
@@ -200,7 +200,7 @@ PR 自己不写版本号，也不改 `release.json`。合并进 main 后，`depl
    - 都齐了：版本号加一（1.0.76 → 1.0.77），写进 `release.json`，在运行里以 `github-actions[bot]` 提交 `chore(release): 1.0.77`，这时还没有推。
 2. **检查**（`check-release-bump.mjs`，见下一节）。
 3. **测试和构建**（`npm ci`、`npm test`、`npm run build`）。
-4. **推送升版本的提交到 main**。测试和构建过了才推，所以构建失败不会在版本历史里留下一个没上线的号。
+4. **推送升版本的提交到 main**（先记上通过状态，见「main 的分支保护」）。测试和构建过了才推，所以构建失败不会在版本历史里留下一个没上线的号。
 5. **上传并部署**。服务器部署的是这次运行发版、测试、构建的那个提交（`DEPLOY_SHA`），不是当时 main 的最新提交。
 
 任何一步失败：不部署，线上不变。缺评审记录或缺说明时，把 PR 描述补好，在 Actions 里重跑这次运行即可（描述是运行时现读的）。
@@ -214,10 +214,36 @@ PR 自己不写版本号，也不改 `release.json`。合并进 main 后，`depl
 - **不要在 PR 里改 `release.json` 的版本号**。带着版本号进来的 PR，合并后部署会一直被拒绝（后面再合并别的 PR 也一样），因为它的代码没有被检查过说明和评审记录。出路是有人看过它带进来的改动后，直接在 main 上手动发一版，见下面「手动发版」。1.0.76 那次（`e7a5dee`）是最后一个在 PR 里手动升的号，作为起点放行，按提交认，不按版本号认。
 - **手动发版**（直接在 main 上）：`release.mjs` 要求 main 最新提交的信息里有评审记录，GitHub 合并按钮不会加，所以先补一个空提交写明评审了什么：`git commit --allow-empty -m "Reviewed-by: <评审人> — <结论>"`，再跑 `node scripts/release.mjs --zh "…" --en "…"`，提交 `release.json`，push。直接推到 main 的升版本提交本身没有脚本检查，靠这个约定。
 - 不经 PR 直接推到 main 的代码：提交信息里要有评审记录，推上去以后补不了，只能手动发版；如果它是最新的未发版改动，自动发版会停下并提示手动跑 `node scripts/release.mjs --zh "…" --en "…"`（要求 HEAD 带评审记录），提交 `release.json` 再推。
-- 机器人用工作流自带的 token 推送，这种推送不会再触发新的运行。main 目前没有分支保护；以后加保护时要给 `github-actions[bot]` 留推送权限，否则发版会失败（不会部署）。
+- 机器人用工作流自带的 token 推送，这种推送不会再触发新的运行。开了分支保护以后它也要带着通过的检查才推得上去，见下面「main 的分支保护」。
 - `release.json` 里的 `git_sha` 是被发布的那个合并提交，不是机器人的升版本提交（提交没法记录自己的号）。
 - 服务器上的 `scripts/deploy.sh` 没有收到 `DEPLOY_SHA` 时（手动在服务器上跑）仍然拉 `origin/main`。
 - 本地演练：`GITHUB_REPOSITORY=<owner/repo> GITHUB_TOKEN=$(gh auth token) node scripts/auto-release.mjs --dry-run`，只读，不写文件。
+
+### main 的分支保护（2026-12-27 写好，还没打开）
+
+目标：前端测试或构建没过的 PR 合并不了，自动发版照常。只有 Horizon 能在网页上开。
+
+**为什么是这个组合**
+- 必须通过的检查只选 `Frontend tests and build`，因为它每个 PR 都跑。被路径过滤跳过的检查会一直停在等待，PR 就合并不了；`pytest (Python 3.11)` 有路径过滤，所以不选它，照旧看结果。
+- 个人仓库不能把 GitHub Actions 机器人加进例外名单。所以 `deploy.yml` 推送升版本的提交前，先把它放到临时分支 `release-pending`，给它记上同名的通过状态，再推 main。这个状态是真的：同一次运行刚跑完同样的测试和构建。
+
+**顺序**
+1. 合并带 `frontend-tests.yml` 的 PR。
+2. 已经开着的 PR 各点一次「Update branch」，或者推一个新提交，让新检查跑起来。没跑过的 PR 在打开保护后会停在等待。
+3. 仓库 Settings → Rules → Rulesets → New ruleset → New branch ruleset：
+   - Ruleset name：`main`
+   - Enforcement status：**Active**
+   - Bypass list：留空
+   - Target branches：Add target → **Include default branch**
+   - **Restrict deletions**、**Block force pushes**：保持勾选
+   - **Require status checks to pass**：勾上，Add checks 里加 **Frontend tests and build**，来源选 Any source
+   - 其他都不勾。特别是 **Require a pull request before merging**（会挡住发版机器人）和 **Require branches to be up to date before merging**（每次发版都会让所有 PR 变旧）
+   - Create
+4. 下一次发版盯着看完。如果「Publish the release commit」这一步被拒绝，什么都不会部署：把 Enforcement status 改成 Disabled，再重跑这次运行。
+
+**打开以后**：不能再直接推 main，只改文档也要走 PR。手动发版的提交也一样：先推到分支开 PR，检查变绿后把同一个提交推上 main。
+
+依据：GitHub 文档 [Troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks)、[About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)。例外名单那一条是别的个人仓库的实测结果（[记录](https://github.com/TMHSDigital/Blender-Developer-Tools/issues/192)），这个仓库没有试过。
 
 ### 版本号检查（2026-12-23）
 

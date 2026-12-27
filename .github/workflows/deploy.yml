@@ -16,10 +16,11 @@ on:
       - 'LICENSE'
 
 # The release step commits the version bump back to main and reads the merged
-# pull request's description.
+# pull request's description. statuses: see "Publish the release commit".
 permissions:
   contents: write
   pull-requests: read
+  statuses: write
 
 # One deploy at a time. A run that waited works from the tip of main as it is
 # when its turn comes, so two merges in a row cannot take the same number.
@@ -79,10 +80,20 @@ jobs:
       # with this token starts no second run. If main moved meanwhile the push
       # is refused and nothing is deployed; re-run, or let the run of the newer
       # merge release both.
+      # When main requires the "Frontend tests and build" check, it wants it on
+      # this commit too, and a personal repository cannot exempt the bot. This
+      # run has just done those tests and that build, so it says so on the
+      # commit, which has to be on GitHub first: hence the throwaway branch.
       - name: Publish the release commit
         id: released
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+            git push --force origin HEAD:refs/heads/release-pending
+            gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$(git rev-parse HEAD)" \
+              -f state=success -f context='Frontend tests and build'
+            git push origin --delete release-pending
             git push origin HEAD:main || {
               echo "::error::The release commit was not pushed (see git's message above). Nothing was deployed. Re-run this run."
               exit 1
