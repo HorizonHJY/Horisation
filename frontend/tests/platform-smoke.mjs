@@ -73,9 +73,12 @@ try {
             await page.locator(`.settings-links a[href="${route}"]`).click()
             await page.waitForURL('**' + route)
             assert.equal(await page.locator('.sidebar-footer .nav-item.active').count(), 1)
+            await page.goBack()
+            await page.locator('.settings-links').waitFor()
           }
         }
-        await page.goto(server.base + '/profile', { waitUntil: 'networkidle' })
+        await page.goto(server.base + '/profile#contact', { waitUntil: 'networkidle' })
+        assert.ok(await page.locator('[data-tab="Contact"] input').isChecked())
         await page.locator('.radio-inputs .radio').nth(2).click()
         assert.equal(await page.locator('#enable-notifications').count(), native ? 0 : 1)
         assert.equal(await page.locator('[data-tab="Admin"]').count(), native ? 0 : 1)

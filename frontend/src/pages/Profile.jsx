@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { pageIcon } from '../nav'
 import PageShell from '../components/PageShell'
 import { TabBar } from '../components/ModuleShell'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
@@ -242,9 +242,11 @@ export default function Profile() {
   const isAdmin = !isNativeApp() && user?.role_info?.permissions?.includes('admin')
   const tabs = isAdmin ? [...TABS, ADMIN_TAB] : TABS
 
-  // Account is the first tab; the Friends page links here with #contact.
-  const [tab, setTab] = useState(() =>
-    typeof window !== 'undefined' && window.location.hash === '#contact' ? 'Contact' : 'Account')
+  // The tab lives in the address (#contact, #admin): the Friends page links to
+  // one, and Back from an admin page returns to the tab it was opened from.
+  const { search, hash } = useLocation()
+  const tab = tabs.find(({ key }) => '#' + key.toLowerCase() === hash)?.key ?? 'Account'
+  const openTab = (key) => navigate({ search, hash: key.toLowerCase() }, { replace: true })
   const [settings, setSettings] = useState(null)
   const [settingsError, setSettingsError] = useState('')
   const [friends, setFriends] = useState([])
@@ -322,8 +324,7 @@ export default function Profile() {
   // Jumping here from the Friends page (#contact) should land the eye on
   // the phone / WeChat fields, not on the avatar at the top.
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    if (window.location.hash !== '#contact') return
+    if (hash !== '#contact') return
     const t = setTimeout(() => {
       contactSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }, 50)
@@ -332,9 +333,8 @@ export default function Profile() {
 
   const contactEmpty = !(contactForm.phone || '').trim() && !(contactForm.wechat || '').trim()
   const scrollToContact = () => {
-    setTab('Contact')
+    openTab('Contact')
     setTimeout(() => contactSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
-    try { history.replaceState(null, '', '#contact') } catch { /* ignore */ }
   }
 
   // Close the avatar picker on outside click / Escape; hand focus back.
@@ -793,7 +793,7 @@ export default function Profile() {
         {user?.role === 'horizon' && pet !== undefined && <PetCard pet={pet} />}
       </div>
 
-      <TabBar name='settings-tab' label={t('profile.sectionsAria')} value={tab} onChange={setTab}
+      <TabBar name='settings-tab' label={t('profile.sectionsAria')} value={tab} onChange={openTab}
               tabs={tabs.map(({ key, labelKey }) => ({ key, label: t(labelKey) }))} />
       {settingsError && <div className='alert alert-danger' role='alert'>{settingsError}</div>}
       <div className='d-flex flex-column gap-4'>
