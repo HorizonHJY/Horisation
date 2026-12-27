@@ -1482,7 +1482,7 @@ const en = {
     "sending": "Sending…",
     "free": "Free",
     "share": "Share",
-    "copyLink": "Copy link",
+    "linkCopied": "Link copied — paste it anywhere.",
     "message": "Message",
     "select": "Select",
     "skip": "Skip",
@@ -1832,7 +1832,7 @@ const en = {
       "pause": "Pause listing",
       "restore": "Restore",
       "messageSeller": "Message seller",
-      "copyShare": "Copy share link for {title}",
+      "share": "Share: {title}",
       "deleteListing": "Delete listing: {title}",
       "adminDelete": "Delete (as admin): {title}",
       "messageAbout": "Message the seller about {title}",
@@ -1849,7 +1849,6 @@ const en = {
     "detail": {
       "backToMarket": "Back to Market",
       "savePhoto": "Save to Photos",
-      "shareListing": "Share this listing",
       "photoAlt": "{title} — photo {index} of {total}",
       "showPhoto": "Show photo {index}",
       "pausedTitle": "This listing is paused",
@@ -1859,8 +1858,7 @@ const en = {
       "savePhotoAria": "Save this photo",
       "photos": "Photos",
       "posted": "Posted {date}",
-      "unavailable": "Listing unavailable",
-      "linkCopied": "Link copied — paste it anywhere."
+      "unavailable": "Listing unavailable"
     },
     "seller": {
       "viewProfile": "View profile →",
@@ -2186,8 +2184,7 @@ const en = {
     "notFound": "User not found.",
     "goBack": "Go back",
     "editProfile": "Edit",
-    "copyLink": "Copy link",
-    "linkCopied": "Copied!",
+    "pageTitle": "{name}'s page",
     "marketReviewsTitle": "Marketplace reviews",
     "levelTitle": "Level {level}",
     "nativeTitle": "Registered for over a year",
@@ -2828,8 +2825,7 @@ const en = {
     },
     "detail": {
       "renameFailed": "Could not rename.",
-      "meta": "{people} · {items} · share code",
-      "copied": "Copied"
+      "meta": "{people} · {items} · share code"
     }
   },
   "bazi": {
@@ -3262,8 +3258,7 @@ const en = {
       "address": "Address",
       "notes": "Notes"
     },
-    "copyShareLink": "Copy share link",
-    "linkCopied": "Link copied",
+    "shareTrip": "Share this trip",
     "dragToReorder": "Drag to reorder",
     "drag": "Drag",
     "noTime": "No time set",
@@ -3549,9 +3544,7 @@ const en = {
       "joinBtn": "Join",
       "needCode": "Enter a room code first.",
       "roomCode": "Room code",
-      "copyLink": "Copy link",
       "copyCode": "Copy code",
-      "linkCopied": "Link copied",
       "codeCopied": "Code copied",
       "copyFailed": "Could not copy. Read the code out instead.",
       "hostTag": "Host",

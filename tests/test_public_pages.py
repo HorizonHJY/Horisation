@@ -1,5 +1,6 @@
-"""What a public guide looks like without JavaScript, and what never gets into
-the page source, sitemap.xml, robots.txt or llms.txt.
+"""What a public guide looks like without JavaScript, what never gets into the
+page source, sitemap.xml, robots.txt or llms.txt, and the preview cards of a
+profile, a listing and a trip.
 
 Run:  python -m pytest tests/test_public_pages.py -q
 The guides are published through the real API (fixtures of test_travel_guides);
@@ -15,7 +16,7 @@ from pathlib import Path
 import pytest
 from flask import Flask
 
-from Backend.Controller import market_db, public_pages, travel_db, travel_guide_db
+from Backend.Controller import auth_controller, market_db, moderation_db, public_pages, travel_db, travel_guide_db
 from Backend.Service import site_intro
 from Backend.Service.place_names import COUNTRY_NAMES, REGION_NAMES_ZH, STATE_NAMES_ZH, place_label
 from tests.test_travel_guides import (   # noqa: F401  (fixtures)
@@ -66,7 +67,7 @@ def test_the_whole_guide_is_in_the_source(alice, visitor, trip):
     assert f'<link rel="canonical" href="https://horizonyhj.com/travel/guides/{gid}" />' in head
     assert 'content="日本 京都府 · Kyoto, Japan · 2 天 2 days。Two slow days"' in head
     for once in ('<title>', 'name="description"', 'og:title', 'og:description', 'og:type', 'twitter:title',
-                 'twitter:description', 'og:image'):
+                 'twitter:description', 'og:image', 'twitter:image', 'twitter:card'):
         assert head.count(once) == 1, once
     inside = body.split('<div id="root">')[1].split('</main></div>')[0]
     # In reading order: day 1 by time, the untimed walk last, then day 2.
@@ -79,7 +80,7 @@ def test_the_whole_guide_is_in_the_source(alice, visitor, trip):
 def test_everything_the_app_needs_is_still_in_the_shell(alice, visitor, trip):
     html = page(visitor, publish(alice, trip))
     kept = [line for line in shell().splitlines()
-            if line.strip() and not re.search(r'<title>|name="description"|(og|twitter):(title|description|type)|id="root"', line)]
+            if line.strip() and not re.search(r'<title>|name="description"|(og|twitter):(title|description|type|image|card)|id="root"', line)]
     at = [html.index(line) for line in kept]
     assert at == sorted(at) and len(kept) > 20
 
@@ -290,3 +291,139 @@ def test_place_names_cover_what_can_be_published():
     assert place_label('CN', 'Fujian') == '中国 福建省 · Fujian, China'
     assert place_label('CN', '福建') == '中国 福建 · 福建, China'   # typed, and shown as typed
     assert place_label('XX', 'Oz') == 'XX Oz · Oz, XX' and place_label('JP', '') == '日本 · Japan'
+
+
+# ── Cards of a shared profile, listing and trip ───────────────────────────────
+
+SITE = 'https://horizonyhj.com'
+WECHAT = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Mobile/15E148 MicroMessenger/8.0.50'
+
+
+@pytest.fixture
+def people(app, monkeypatch):
+    """Add a person or a listing; both live in the temporary database."""
+    engine = travel_db.engine
+    for mod in (market_db, moderation_db):
+        monkeypatch.setattr(mod, 'engine', engine)
+        monkeypatch.setattr(mod, 'Session', travel_db.Session)
+    market_db.Base.metadata.create_all(engine)
+    moderation_db.Base.metadata.create_all(engine)
+
+    def add(row):
+        with travel_db.Session() as s:
+            s.add(row)
+            s.commit()
+            return getattr(row, 'id', None)
+    return add
+
+
+def person(username='mia', **kw):
+    return market_db.User(**{'username': username, 'display_name': 'Mia', 'password': 'PW-1', 'email': 'e@x.test',
+                             'phone': '314-555', 'wechat': 'wx-mia', **kw})
+
+
+def listing(photo='https://img.x/chair.jpg', **kw):
+    row = market_db.Listing(**{'seller_username': 'mia', 'title': 'Oak chair', 'description': 'Used one year',
+                               'price': 45.0, 'category': 'home', 'contact': 'CONTACT-9', **kw})
+    if photo:
+        row.images = [market_db.ListingImage(r2_url=photo, r2_key='k')]
+    return row
+
+
+def hide(kind, target):
+    with travel_db.Session() as s:
+        s.add(moderation_db.HiddenContent(target_type=kind, target_id=target, hidden_by='root'))
+        s.commit()
+
+
+def card(c, path):
+    """The preview tags of a page: {name: content}. Each may be there once."""
+    head = get(c, path).split('</head>')[0]
+    tags = re.findall(r'<meta (?:name|property)="([^"]+)" content="([^"]*)"', head)
+    names = [n for n, _ in tags]
+    assert len(names) == len(set(names)), names
+    return {n: unescape(v) for n, v in tags}
+
+
+def test_a_profile_card_has_the_name_and_the_avatar(people, visitor):
+    people(person(bio='Weekend hiker', avatar_url='https://img.x/avatars/mia.jpg'))
+    got = card(visitor, '/u/mia')
+    assert got['og:title'] == got['twitter:title'] == 'Mia 的主页'
+    assert got['og:description'] == 'Weekend hiker' and got['og:url'] == f'{SITE}/u/mia'
+    assert got['og:image'] == got['twitter:image'] == 'https://img.x/avatars/mia.jpg'
+    assert got['twitter:card'] == 'summary' and got['robots'] == 'noindex'
+    html = get(visitor, '/u/mia')
+    assert '<title>Mia 的主页 — Arch Bay</title>' in html
+    for private in ('PW-1', 'e@x.test', '314-555', 'wx-mia'):
+        assert private not in html, private
+
+
+def test_a_built_in_avatar_is_sent_as_png(people, visitor):
+    people(person(avatar_url='/avatars/fox.svg'))
+    assert card(visitor, '/u/mia')['og:image'] == f'{SITE}/avatars/fox.png'
+    for preset in auth_controller.AVATAR_PRESETS:   # run scripts/build_avatar_png.sh after adding one
+        assert (FRONTEND / f'public/avatars/{preset}.png').read_bytes().startswith(b'\x89PNG'), preset
+
+
+def test_a_profile_without_picture_bio_or_name(people, visitor):
+    people(person(display_name=''))
+    got = card(visitor, '/u/mia')
+    assert got['og:title'] == 'mia 的主页' and got['og:description'] == site_intro.SUMMARY_ZH
+    assert got['og:image'] == f'{SITE}/android-chrome-512x512.png'
+    assert (FRONTEND / 'public/android-chrome-512x512.png').exists()
+
+
+def test_a_listing_card(people, visitor):
+    people(person())
+    path = f'/market/l/{people(listing())}'
+    got = card(visitor, path)
+    assert got['og:title'] == 'Oak chair · $45' and got['og:description'] == 'Used one year'
+    assert got['og:image'] == 'https://img.x/chair.jpg' and got['twitter:card'] == 'summary_large_image'
+    assert got['og:type'] == 'product' and got['product:price:amount'] == '45.0' and 'robots' not in got
+    assert 'CONTACT-9' not in get(visitor, path)
+    plain = card(visitor, f"/market/l/{people(listing(photo=None, description='', price=12.5))}")
+    assert plain['og:description'] == 'For sale on Arch Bay — $12.50.' and plain['og:image'] == f'{SITE}/og-default.png'
+
+
+def test_a_paused_listing_shows_its_title_and_price_only(people, visitor):
+    people(person())
+    path = f"/market/l/{people(listing(status='paused'))}"
+    assert card(visitor, path)['og:title'] == 'Oak chair · $45'
+    assert 'Used one year' not in get(visitor, path) and 'chair.jpg' not in get(visitor, path)
+
+
+def test_a_trip_card_has_the_name_and_the_days_only(alice, visitor, trip, people):
+    got = card(visitor, f'/t/{trip}')
+    assert got['og:title'] == 'Kyoto · Travel Planner' and got['og:description'] == '2 天行程 · Arch Bay'
+    assert got['og:image'] == f'{SITE}/travel-og.png' and got['robots'] == 'noindex'
+    for private in ('alice', 'Temple', 'SECRET-77', 'EXPENSE-ramen'):
+        assert private not in get(visitor, f'/t/{trip}'), private
+
+
+def test_nothing_to_show(people, visitor):
+    people(person())
+    gone, sold_by_hidden = people(listing()), people(listing(seller_username='zed'))
+    people(person('zed'))
+    hide('listing', gone)
+    hide('user', 'zed')
+    for path in ('/u/nobody', '/u/zed', '/market/l/nope', f'/market/l/{gone}', f'/market/l/{sold_by_hidden}', '/t/NOPE'):
+        html = get(visitor, path)
+        assert 'noindex' in html and '<div id="root"></div>' in html and 'Oak chair' not in html, path
+
+
+def test_wechat_opens_the_app_like_everyone_else(people, visitor, trip):
+    """Its browser says MicroMessenger. It used to be taken for a crawler and
+    got a page that reloaded itself for ever (listing) or an empty one (trip)."""
+    people(person())
+    for path in ('/u/mia', f'/market/l/{people(listing())}', f'/t/{trip}'):
+        html = visitor.get(path, headers={'User-Agent': WECHAT}).get_data(as_text=True)
+        assert html == get(visitor, path)
+        assert '/src/main.jsx' in html and 'http-equiv="refresh"' not in html
+
+
+def test_a_name_cannot_break_out_of_the_card(people, visitor):
+    people(person(display_name=EVIL, bio=EVIL))
+    for path in ('/u/mia', f'/market/l/{people(listing(title=EVIL, description=EVIL))}'):
+        html = get(visitor, path)
+        assert '<script>alert' not in html and '<img src=x' not in html
+        assert EVIL in card(visitor, path)['og:title']

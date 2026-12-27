@@ -29,7 +29,8 @@ const check = (name, ok, detail = '') => {
 
 async function run(browser, base, { width, height, lang, theme }) {
   const tag = `${width}-${lang}-${theme}`
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: width < 500 ? 2 : 1 })
+  // Keep the PWA worker from intercepting requests before the API mocks.
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height }, deviceScaleFactor: width < 500 ? 2 : 1 })
   await mockApi(context)
   await context.route('**/api/tod/prompts*', json((route) => {
     const level = new URL(route.request().url()).searchParams.get('level')
@@ -39,7 +40,10 @@ async function run(browser, base, { width, height, lang, theme }) {
   const errors = collectErrors(page)
   await quietInit(page, lang, theme)
   await page.goto(`${base}/fun/truth-or-dare`)
-  await page.waitForSelector('.tod-level')
+  await page.waitForSelector('.tod-level').catch(async error => {
+    console.error(tag, page.url(), await page.locator('body').innerText(), errors)
+    throw error
+  })
 
   const click = (sel) => page.evaluate(s => document.querySelector(s).click(), sel)
   const TRUTH = '.tod-card:not(.tod-card--dare)'
@@ -69,6 +73,7 @@ async function run(browser, base, { width, height, lang, theme }) {
   // A few rounds elsewhere first: leaving a level and coming back keeps the record.
   await chooseLevel('ice')
   await shot('1-face-down')
+  check(`${tag} face-down prompts stay out of the DOM`, await page.locator('.tod-card__text').count() === 0)
   const ice = await flipBoth()
   await shot('2-turned-over')
   let clipped = 0
@@ -83,7 +88,8 @@ async function run(browser, base, { width, height, lang, theme }) {
     const cards = await flipBoth()
     ice.push(...cards)
     seen.push(...cards)
-    if (await page.$$eval('.tod-card__front', els => els.some(e => e.scrollHeight > e.clientHeight + 1))) clipped += 1
+    if (await page.$$eval('.tod-card__front, .tod-card__inner', els => els.some(e =>
+      e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1))) clipped += 1
   }
   check(`${tag} the whole level, none twice`, new Set(seen).size === seen.length && ice.length === size * 2, `${new Set(seen).size}/${seen.length}`)
   check(`${tag} text fits the card`, clipped === 0, `${clipped} clipped`)
@@ -104,6 +110,37 @@ async function run(browser, base, { width, height, lang, theme }) {
   }
   check(`${tag} eight swaps in one round, none twice`, new Set(round).size === round.length)
 
+  // A fixed pair makes timer, rating and worst-case wrapping deterministic.
+  const longest = BANK.reduce((a, b) => a.text.length >= b.text.length ? a : b)
+  const prompts = ['truth', 'dare'].map(kind => ({
+    id: 'fixture-' + kind, kind, level: 'ice', text: longest.text, timer: kind === 'dare' ? 2 : null,
+  }))
+  await context.route('**/api/tod/prompts*', json({ ok: true, prompts, my_ratings: {} }))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await chooseLevel('ice')
+  const bottom = () => page.locator('.tod-foot').evaluate(e => e.getBoundingClientRect().top + scrollY)
+  const before = await bottom()
+  await page.locator('.tod-card__inner').first().press('Enter')
+  await page.locator('.tod-card__inner').last().press('Space')
+  await page.waitForSelector('.tod-timer')
+  check(`${tag} longest prompts fit`, await page.$$eval('.tod-card__inner, .tod-card__front', els =>
+    els.every(e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1)))
+  check(`${tag} controls stay put`, Math.abs(await bottom() - before) <= 1)
+  // Let the media-query event and React's cleanup commit before reading animations.
+  await page.waitForSelector('.tod-page[data-paused="true"]')
+  const animations = await page.locator('.tod-page').evaluate(e =>
+    e.getAnimations({ subtree: true }).map(a => a.animationName || a.transitionProperty || a.playState))
+  check(`${tag} reduced motion`, !animations.length, animations.join(', '))
+  await page.waitForSelector('.tod-timer.is-done')
+  await page.locator('.tod-mini--done').first().click()
+  await page.locator('.tod-star').last().click()
+  await page.locator('.tod-tag').last().click()
+  const saved = page.waitForRequest('**/api/tod/rate')
+  await page.locator('.tod-submit').click()
+  const rating = (await saved).postDataJSON()
+  check(`${tag} translated rating preserves wire value`, rating.rating === 5 &&
+    rating.prompt_id === prompts[0].id && rating.tags[0] === translate('zh', 'games.truthOrDare.tag.fun'))
+
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   check(`${tag} no horizontal overflow`, wide <= 0, `${wide}px`)
   const all = [...errors.pageerrors, ...errors.consoleErrors]
@@ -115,12 +152,12 @@ const { chromium } = await loadPlaywright()
 const server = await ensureServer()
 const browser = await launchBrowser(chromium)
 try {
-  await Promise.all([
+  for (const c of [
     { width: 390, height: 844, lang: 'zh', theme: 'light' },
     { width: 1440, height: 900, lang: 'zh', theme: 'light' },
     { width: 390, height: 844, lang: 'en', theme: 'dark' },
     { width: 1440, height: 900, lang: 'en', theme: 'light' },
-  ].map(c => run(browser, server.base, c)))
+  ]) await run(browser, server.base, c)
 } finally {
   await browser.close()
   await server.stop()

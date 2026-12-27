@@ -1,8 +1,8 @@
 {
-  "version": "1.1.04",
-  "display": "1.1.04",
-  "git_sha": "0c81b84",
-  "released_at": "2026-12-27T19:36:10Z",
-  "summary_zh": "列表刷新后会留在原来的位置；没加载出来时会直接告诉你，并可以点「重试」；页面加载时不再往下跳。",
-  "summary_en": "Lists keep your place when they refresh, a failed load now says so and offers Retry, and pages no longer jump while loading."
+  "version": "1.1.06",
+  "display": "1.1.06",
+  "git_sha": "d16ba67",
+  "released_at": "2026-12-27T21:54:19Z",
+  "summary_zh": "点「分享」会打开手机的分享面板，个人主页发给朋友时会带上头像和名字；在微信里打开商品和旅行链接也不再卡住。",
+  "summary_en": "Share now opens your phone's share sheet, profile links show the person's picture and name, and listing and trip links open properly inside WeChat."
 }

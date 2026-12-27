@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Check, Copy, Crown, Eye, Link2, LogOut, Minus, Moon, Plus, Volume2, VolumeX } from 'lucide-react'
+import { Check, Copy, Crown, Eye, LogOut, Minus, Moon, Plus, Share2, Volume2, VolumeX } from 'lucide-react'
 import { PageHead } from '../components/PageShell'
 import { pageIcon } from '../nav'
 import KitchenScene from '../components/cheese/KitchenScene'
 import { ACCESSORIES, CheeseMark, Die, MouseHead } from '../components/cheese/MouseArt'
 import { api } from '../api'
 import { useAuth } from '../App'
+import ShareButton from '../components/ShareButton'
 import { useI18n } from '../i18n'
 import {
   SETTING_KEYS, betterSample, cleanCode, clockSample, cueFor, fmtClock, fmtSetting, iWon, nameOf, phaseProgress,
-  pollMs, sceneFor, seatOf, secondsLeft, shareUrl, stepAt, stepValue, tapKey,
+  pollMs, sceneFor, seatOf, secondsLeft, sharePath, stepAt, stepValue, tapKey,
 } from '../lib/cheeseThief'
 import * as sound from '../lib/cheeseSound'
 import './CheeseThief.css'
@@ -211,7 +212,7 @@ export default function CheeseThief() {
     await post('settings', { [key]: value }, 'tapFailed')
     setBusy(false)
   }
-  const copy = (text, done) => navigator.clipboard?.writeText(text).then(() => setToast(tx(done)), () => setToast(tx('copyFailed')))
+  const copyCode = () => navigator.clipboard?.writeText(room.code).then(() => setToast(tx('codeCopied')), () => setToast(tx('copyFailed')))
 
   // ── the peek and the thief's choice: the only taps of the night ──
   const key = tapKey(room)
@@ -479,10 +480,9 @@ export default function CheeseThief() {
           <span className="ct-code__label">{tx('roomCode')}</span>
           <strong className="ct-code__value">{room.code}</strong>
           <div className="ct-code__actions">
-            <button type="button" className="ct-chip" onClick={() => copy(shareUrl(window.location.origin, room.code), 'linkCopied')}>
-              <Link2 size={15} strokeWidth={1.75} /> {tx('copyLink')}
-            </button>
-            <button type="button" className="ct-chip" onClick={() => copy(room.code, 'codeCopied')}>
+            <ShareButton className="ct-chip" path={sharePath(room.code)} name={t('nav.cheeseThief')}
+              icon={<Share2 size={15} strokeWidth={1.75} />} />
+            <button type="button" className="ct-chip" onClick={copyCode}>
               <Copy size={15} strokeWidth={1.75} /> {tx('copyCode')}
             </button>
           </div>
