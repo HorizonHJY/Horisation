@@ -1,8 +1,8 @@
 {
-  "version": "1.1.05",
-  "display": "1.1.05",
-  "git_sha": "2956c4e",
-  "released_at": "2026-12-27T20:25:13Z",
-  "summary_zh": "真心话 · 大冒险可以看天气选难度，选好后，点跳动的爱心说真心话，或点雷雨接受大冒险。",
-  "summary_en": "Pick a difficulty by its weather, then tap the beating heart for Truth or the thunderstorm for Dare."
+  "version": "1.1.06",
+  "display": "1.1.06",
+  "git_sha": "d16ba67",
+  "released_at": "2026-12-27T21:54:19Z",
+  "summary_zh": "点「分享」会打开手机的分享面板，个人主页发给朋友时会带上头像和名字；在微信里打开商品和旅行链接也不再卡住。",
+  "summary_en": "Share now opens your phone's share sheet, profile links show the person's picture and name, and listing and trip links open properly inside WeChat."
 }
