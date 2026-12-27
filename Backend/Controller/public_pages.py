@@ -4,7 +4,7 @@ What a reader without JavaScript gets: search engines, AI assistants, anyone who
 opens "view source", and the app that draws a preview card for a shared link.
 
 The home page (/ and /home), /travel/guides, /travel/guides/<id>, /u/<username>,
-/market/l/<id> and /t/<id> are the same index.html everybody gets, with the
+/market, /market/l/<id> and /t/<id> are the same index.html everybody gets, with the
 page's title, description and picture in the head and its text inside #root.
 React replaces what is in #root when it starts, and the text is hidden as soon
 as scripts run, so people see the page they always saw. Everyone gets the same
@@ -252,6 +252,14 @@ def profile_page(username):
         return _fill(shell, title, about, f'{SITE}/u/{quote(username)}', 'profile',
                      image=_avatar(u['avatar_url']), square=True, more=(_NOINDEX,))
     return _page(make)
+
+
+@public_pages_bp.route('/market', strict_slashes=False)
+def market_page():
+    return _page(lambda shell: _fill(
+        shell, '圣路易斯二手集市 St. Louis second-hand market',
+        '看看大家在卖什么，不用账号就能逛。See what people nearby are selling. No account needed to browse.',
+        f'{SITE}/market', 'website', image=f'{SITE}/market-og.png'))
 
 
 @public_pages_bp.route('/market/l/<listing_id>', strict_slashes=False)

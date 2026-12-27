@@ -265,7 +265,8 @@ def test_the_home_page_wins_over_the_catch_all():
     a.add_url_rule('/<path:path>', 'shell')
     match = a.url_map.bind('x').match
     assert match('/')[0] == match('/home')[0] == 'public_pages.home_page'
-    assert match('/market')[0] == 'shell'
+    assert match('/market')[0] == 'public_pages.market_page'
+    assert match('/board')[0] == 'shell'
 
 
 # ── People keep their page ────────────────────────────────────────────────────
@@ -371,6 +372,16 @@ def test_a_profile_without_picture_bio_or_name(people, visitor):
     assert got['og:title'] == 'mia 的主页' and got['og:description'] == site_intro.SUMMARY_ZH
     assert got['og:image'] == f'{SITE}/android-chrome-512x512.png'
     assert (FRONTEND / 'public/android-chrome-512x512.png').exists()
+
+
+def test_the_market_card(visitor):
+    for path in ('/market', '/market/', '/market?tab=wanted'):
+        got = card(visitor, path)
+        assert got['og:title'] == got['twitter:title'] == '圣路易斯二手集市 St. Louis second-hand market'
+        assert got['og:url'] == f'{SITE}/market' and 'robots' not in got
+        assert got['og:image'] == got['twitter:image'] == f'{SITE}/market-og.png'
+        assert got['twitter:card'] == 'summary_large_image' and '换汇' not in str(got)
+    assert (FRONTEND / 'public/market-og.png').read_bytes().startswith(b'\x89PNG')
 
 
 def test_a_listing_card(people, visitor):

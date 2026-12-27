@@ -1861,6 +1861,7 @@ const zh = {
       "howTitle": "集市使用指南",
       "startBrowsing": "知道了，开始逛逛！",
       "howItWorks": "使用指南",
+      "shareMarket": "分享整个集市",
       "tabs": {
         "browse": "逛集市",
         "wanted": "求购",
