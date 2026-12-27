@@ -258,7 +258,7 @@ def profile_page(username):
 def market_page():
     return _page(lambda shell: _fill(
         shell, '圣路易斯二手集市 St. Louis second-hand market',
-        '看看大家在卖什么，不用账号就能逛。See what people nearby are selling. No account needed to browse.',
+        '',   # Horizon wants the card without a line under the title
         f'{SITE}/market', 'website', image=f'{SITE}/market-og.png'))
 
 

@@ -378,6 +378,7 @@ def test_the_market_card(visitor):
     for path in ('/market', '/market/', '/market?tab=wanted'):
         got = card(visitor, path)
         assert got['og:title'] == got['twitter:title'] == '圣路易斯二手集市 St. Louis second-hand market'
+        assert got['description'] == got['og:description'] == got['twitter:description'] == ''
         assert got['og:url'] == f'{SITE}/market' and 'robots' not in got
         assert got['og:image'] == got['twitter:image'] == f'{SITE}/market-og.png'
         assert got['twitter:card'] == 'summary_large_image' and '换汇' not in str(got)
