@@ -7840,7 +7840,7 @@ button.fr-chip:hover { filter: brightness(.96); }
    a phone and pushed the first card halfway down the screen. */
 /* Horizon's share and category-boards buttons, in the Market title row. */
 .market-boards-btn { font-size: .78rem; padding: .2rem .6rem; white-space: nowrap; }
-@media (pointer: coarse) { .market-boards-btn { min-width: var(--tap-min); min-height: var(--tap-min); } }
+@media (pointer: coarse) { .market-boards-btn { min-width: var(--tap-min); min-height: var(--tap-min); padding-inline: .45rem; } }
 
 .market-mine-bar {
   display: flex;
