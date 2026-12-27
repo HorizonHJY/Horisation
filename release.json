@@ -1,8 +1,8 @@
 {
-  "version": "1.1.07",
-  "display": "1.1.07",
-  "git_sha": "742404f",
-  "released_at": "2026-12-27T22:06:24Z",
-  "summary_zh": "设置、公开资料和退出登录都放到了同一页，点右上角的头像就能进。",
-  "summary_en": "Settings, your public profile and Log Out now live on one page; tap your avatar to open it."
+  "version": "1.1.08",
+  "display": "1.1.08",
+  "git_sha": "69dd016",
+  "released_at": "2026-12-27T23:50:06Z",
+  "summary_zh": "分享集市链接时，预览卡片有了自己的标题和图片。",
+  "summary_en": "Shared market links now show their own title and picture."
 }
