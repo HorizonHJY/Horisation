@@ -95,13 +95,7 @@ export default function ProfileListingDetail({ listing: seed, categoryLabel = (s
                   <img
                     src={images[Math.min(imgIndex, images.length - 1)].url}
                     alt={t('market.detail.photoAlt', { title: listing.title, index: fmt.number(imgIndex + 1), total: fmt.number(images.length) })}
-                    style={{
-                      width: '100%', maxHeight: 380, objectFit: 'contain',
-                      background: 'var(--bg-page)',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid var(--border-soft)',
-                      display: 'block',
-                    }}
+                    className="detail-photo"
                   />
                   {sold && (
                     <div aria-hidden="true" style={{

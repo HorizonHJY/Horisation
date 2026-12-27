@@ -217,7 +217,7 @@ Horisation/
     Message Board, Places),
     For Fun → Tarot, Party Games → Online Gomoku, Toolkit → Memo, Travel Planner
   - `vip` and above additionally see: Toolkit → Bill Split
-  - Users with `admin` permission: the Admin section
+  - Users with `admin` permission: the Admin tab in Settings (`/profile#admin`), not a sidebar section
   - A section only renders if at least one of its items is visible
 
 ---

@@ -16,9 +16,7 @@
 .farm-header, .farm-panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .farm-wallet { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; justify-content: flex-end; font-size: .85rem; }
 .farm-wallet strong { font-size: 1.05rem; flex-basis: 100%; text-align: right; }
-.farm-tabs { display: flex; gap: 4px; margin-top: 24px; overflow-x: auto; padding: 4px; background: var(--bg-subtle); border-radius: 12px; }
-.farm-tabs button { flex: 1 0 auto; border-color: transparent; background: transparent; }
-.farm-tabs button[aria-pressed="true"] { background: var(--bg-surface); border-color: var(--border-medium); }
+.farm-ui > .radio-inputs { margin-top: 24px; }
 .farm-notice { min-height: 30px; padding: 6px 0; color: var(--text-primary); font-size: .9rem; }
 .farm-panel { min-height: 280px; }
 .farm-panel-heading { margin-bottom: 12px; }
@@ -40,8 +38,6 @@
   .farm-page { padding: 20px 0 32px; }
   .farm-header { align-items: flex-start; }
   .farm-wallet { max-width: 53%; gap: 5px 9px; font-size: .75rem; }
-  .farm-tabs { gap: 0; }
-  .farm-tabs button { padding: 8px 9px; font-size: .8rem; }
   .farm-row { flex-wrap: wrap; padding: 12px; gap: 10px; }
   .farm-panel-heading { align-items: flex-start; }
   .farm-panel-heading > button { max-width: 50%; font-size: .8rem; }
@@ -97,7 +93,7 @@
 @media (max-width: 900px) { .farm-shop-rows, .farm-stock-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 575px) {
   .farm-scene { --farm-band: 76px; margin-inline: -18px; padding: calc(var(--farm-band) + 12px) 13px 40px; border-radius: 20px; }
-  .farm-tabs { margin-top: 12px; }
+  .farm-ui > .radio-inputs { margin-top: 12px; }
   .farm-notice { min-height: 24px; padding: 3px 0; }
   .farm-ui .farm-plot-tap { padding: 12px 7px; }
   .farm-shop-rows, .farm-stock-grid { grid-template-columns: minmax(0, 1fr); }
@@ -304,7 +300,7 @@
   .farm-dirt i { animation: farm-dirt .5s ease-out calc(var(--n) * 25ms) both; }
   .farm-fx--uproot svg { animation: farm-uproot .55s ease-in both; }
   .farm-flight span { animation: farm-fly .85s cubic-bezier(.35, 0, .55, 1) calc(var(--n) * 75ms) both; }
-  .farm-wallet .farm-bump, .farm-ui .farm-tab--catch { animation: farm-bump .45s ease-out .8s; }
+  .farm-wallet .farm-bump, .farm-tabs--catch [data-tab="warehouse"] { animation: farm-bump .45s ease-out .8s; }
   .farm-pending svg { animation: farm-spin .9s linear infinite; }
   .farm-menu--placed .farm-menu-btn, .farm-menu--placed .farm-menu-centre { animation: farm-menu-pop .15s ease-out backwards; }
   .farm-menu-caption, .farm-bubble, .farm-celebrate { animation: farm-fade .2s ease-out backwards; }
@@ -321,7 +317,7 @@
 /* Desktop: the scene takes the height the rest of the page leaves (--scene-rest, measured in FarmScene; 358px until then), and the field takes what the sky leaves, so every plot is on one screen, also with a banner or the guide above it or a bar below it. */
 @media (min-width: 1024px) {
   .farm-page--field { padding-bottom: 0; }
-  .farm-page--field .farm-tabs { margin-top: 14px; }
+  .farm-page--field > .radio-inputs { margin-top: 14px; }
   .farm-page--field .farm-notice { min-height: 28px; padding: 3px 0; }
   .farm-page--field .farm-tutorial { padding: 8px 16px; margin-bottom: 12px; }
   .farm-scene { --screen: 100vh; --scene-h: clamp(300px, calc(var(--screen) - var(--scene-rest, 358px)), 640px); --farm-band: max(calc(var(--scene-h) * .28), calc((100vw - 72px) / 13.8)); padding: calc(var(--farm-band) + 12px) 28px 26px; } /* the band never gets so low that the drawn landscape (1400 units either side) stops short of a wide, short frame */

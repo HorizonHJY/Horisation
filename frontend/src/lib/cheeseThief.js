@@ -101,8 +101,8 @@ export function nameOf(players, username) {
   return p ? (p.display_name || p.username) : (username || '')
 }
 
-export function shareUrl(origin, code) {
-  return `${origin}${ROUTE}?room=${encodeURIComponent(code)}`
+export function sharePath(code) {
+  return `${ROUTE}?room=${encodeURIComponent(code)}`
 }
 
 export function cleanCode(raw) {

@@ -1,22 +1,16 @@
 import React from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth, useTheme, useFeature } from '../App'
-import { api } from '../api'
 import { useI18n, LangSwitch } from '../i18n'
+import { SETTINGS_ITEM } from '../nav'
 import HolidayDecor from '../holiday/HolidayDecor'
 
 export default function Topbar({ onMenuClick, menuButtonVisible = true }) {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
   const { isDark, toggleTheme } = useTheme()
   const canToggleTheme = useFeature('darkMode')
   const { t } = useI18n()
   const navigate = useNavigate()
-
-  const handleLogout = async () => {
-    await api.post('/api/auth/logout')
-    logout()
-    navigate('/login')
-  }
 
   return (
     <div className="topbar">
@@ -81,48 +75,28 @@ export default function Topbar({ onMenuClick, menuButtonVisible = true }) {
               </div>
             </div>
           )}
-          <div className="dropdown">
-            <div
-              className="d-flex align-items-center gap-2"
-              data-bs-toggle="dropdown"
-              style={{ cursor: 'pointer' }}
-            >
-              <span className="user-name">{user.display_name}</span>
-              {user.avatar_url ? (
-                <img
-                  src={user.avatar_url}
-                  alt={user.display_name}
-                  className="user-avatar"
-                  width="32" height="32"
-                  style={{ objectFit: 'cover' }}
-                />
-              ) : (
-                <div className="user-avatar">
-                  {user.display_name?.[0]?.toUpperCase()}
-                </div>
-              )}
-            </div>
-            <ul className="dropdown-menu dropdown-menu-end">
-              <li>
-                <button className="dropdown-item" onClick={() => navigate('/profile')}>
-                  <i className="fas fa-user me-2" />{t('shell.profile')}
-                </button>
-              </li>
-              {user.username && (
-                <li>
-                  <button className="dropdown-item" onClick={() => navigate(`/u/${user.username}`)}>
-                    <i className="fas fa-id-card me-2" />{t('shell.publicProfile')}
-                  </button>
-                </li>
-              )}
-              <li><hr className="dropdown-divider" /></li>
-              <li>
-                <button className="dropdown-item text-danger" onClick={handleLogout}>
-                  <i className="fas fa-sign-out-alt me-2" />{t('shell.logout')}
-                </button>
-              </li>
-            </ul>
-          </div>
+          {/* One way in: the settings page holds the rest (public profile, log out). */}
+          <Link
+            to={SETTINGS_ITEM.to}
+            className="topbar-user"
+            aria-label={`${user.display_name} · ${t(SETTINGS_ITEM.label)}`}
+            title={t(SETTINGS_ITEM.label)}
+          >
+            <span className="user-name">{user.display_name}</span>
+            {user.avatar_url ? (
+              <img
+                src={user.avatar_url}
+                alt=""
+                className="user-avatar"
+                width="32" height="32"
+                style={{ objectFit: 'cover' }}
+              />
+            ) : (
+              <span className="user-avatar">
+                {user.display_name?.[0]?.toUpperCase()}
+              </span>
+            )}
+          </Link>
         </div>
       )}
     </div>

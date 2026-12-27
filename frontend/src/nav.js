@@ -105,7 +105,8 @@ export const NAV_SECTIONS = [
 ]
 
 /* Settings is not a section: the sidebar pins it in the footer under the
-   scrollable map, next to Log Out, so it is always one tap away. Signed-in
+   scrollable map, and the avatar in the topbar opens the same page. It also
+   holds the public profile link, the admin links and Log Out. Signed-in
    only; a guest has nothing to set. */
 export const SETTINGS_ITEM = { to: '/profile', icon: Settings, label: 'nav.settings' }
 

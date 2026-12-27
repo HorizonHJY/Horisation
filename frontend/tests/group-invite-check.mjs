@@ -92,7 +92,7 @@ try {
       assert.deepEqual(posts, ['friend-private-a', 'friend-private-b'])
       assert.equal(group.member_count, 3)
       const expectedToast = dict.groups.room.inviteDone.replace('{n}', '1').replace('{skipped}', '1')
-      assert.equal(await page.locator('.gr-toast').innerText(), expectedToast)
+      assert.equal(await page.locator('.app-toast').innerText(), expectedToast)
       assert.ok(detailReads >= 2, 'detail did not refresh after inviting')
 
       // All failures retain a localized error; raw server text is never displayed.
@@ -183,7 +183,7 @@ try {
       await failedPreview
       await page.waitForLoadState('networkidle')
       assert.equal(await page.locator('.gr-room').count(), 0, 'failed link should stay on list')
-      assert.equal(await page.locator('.gr-toast').count(), 0, 'failed link should be silent')
+      assert.equal(await page.locator('.app-toast').count(), 0, 'failed link should be silent')
 
       const requests = []
       page.on('request', r => { if (r.url().includes('/api/groups/')) requests.push(r.url()) })

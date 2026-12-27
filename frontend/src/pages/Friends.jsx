@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
+import { SearchBox, TabBar, Toast, useToast } from '../components/ModuleShell'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import HandLoader from '../components/HandLoader'
+import LoadState from '../components/LoadState'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
 import { useI18n, errText } from '../i18n'
@@ -336,7 +338,7 @@ function renderMessageContent(content, isMe, navigate, ctx) {
          style={{ display: 'block', lineHeight: 0 }}
          title={imgTitle}>
         <img src={imgUrl} alt={imgAlt} loading="lazy"
-             style={{ maxWidth: 240, maxHeight: 240, borderRadius: 8,
+             style={{ height: 180, maxWidth: 240, borderRadius: 8,   /* fixed, so the chat does not move when it arrives */
                       display: 'block', objectFit: 'cover' }}
              onError={e => {
                const el = e.currentTarget
@@ -914,6 +916,7 @@ export default function Friends() {
   const [sentSet, setSentSet]         = useState(new Set())
   const [activeChat, setActiveChat]   = useState(null)
   const [chatHistory, setChatHistory] = useState([])
+  const [chatLoad, setChatLoad]       = useState(null)   // { failed } until the first page of a chat is here
   const [chatHasMore, setChatHasMore] = useState(false)
   const [chatLoadingOlder, setChatLoadingOlder] = useState(false)
   const [chatInput, setChatInput]     = useState('')
@@ -937,9 +940,8 @@ export default function Friends() {
   // nudge them to fill one first, since the other side will see a blank card.
   // Shape: { reqId, fromUser } | null
   const [approvePrompt, setApprovePrompt] = useState(null)
-  const [toast, setToast]             = useState(null)
+  const [toast, flash]                = useToast()
   const [loading, setLoading]         = useState(false)
-  const toastTimer = useRef(null)
   // ─ Meetup state ─
   const [meetupPickerOpen, setMeetupPickerOpen] = useState(false)
   const [offerSheetOpen, setOfferSheetOpen] = useState(false)
@@ -955,13 +957,6 @@ export default function Friends() {
   // The accepted/pending card whose Cancel is awaiting confirmation.
   const [meetupCancelTarget, setMeetupCancelTarget] = useState(null)
   const [meetupCancelBusy, setMeetupCancelBusy] = useState(false)
-
-  const flash = useCallback((msg, type = 'success') => {
-    if (toastTimer.current) clearTimeout(toastTimer.current)
-    setToast({ msg, type })
-    toastTimer.current = setTimeout(() => setToast(null), 3000)
-  }, [])
-  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
 
   const stickers = useStickerInput({ inputRef, value: chatInput, setValue: setChatInput, max: 1000,
     onFull: () => flash(t('stickers.full'), 'warning') })
@@ -1117,8 +1112,24 @@ export default function Friends() {
     if (tab === 'chats')    { loadConversations(); loadFriends() }
     if (tab === 'requests') loadPending()
     if (tab === 'add')      loadSentRequests()
-    else { setSearchQuery(''); setSearchResults([]) }
+    else setSearchQuery('')
   }, [tab])
+
+  // Search as they type, a moment after the last key.
+  useEffect(() => {
+    const q = searchQuery.trim()
+    setSearching(q.length >= 2)
+    if (q.length < 2) { setSearchResults([]); return }
+    let stale = false
+    const id = setTimeout(async () => {
+      const d = await api.get(`/api/friends/users?q=${encodeURIComponent(q)}`)
+      if (stale) return
+      if (!d.ok) flash(d.error, 'danger')
+      setSearchResults(d.ok ? d.users : null)
+      setSearching(false)
+    }, 250)
+    return () => { stale = true; clearTimeout(id) }
+  }, [searchQuery])
 
   // Refresh when the user comes back to the tab.
   useEffect(() => {
@@ -1423,6 +1434,17 @@ export default function Friends() {
     } else flash(d.error, 'danger')
   }
 
+  const loadHistory = async (person) => {
+    setChatLoad({})
+    const d = await api.get(`/api/friends/${person.username}/history?limit=50`)
+    if (activeChatRef.current?.username !== person.username) return   // another chat was opened meanwhile
+    setChatLoad(d.ok ? null : { failed: d })
+    if (d.ok) {
+      setChatHistory(d.messages)
+      setChatHasMore(!!d.has_more)
+    }
+  }
+
   const openChat = async (person) => {
     activeChatRef.current = person
     activeChatForLoad.current = person
@@ -1448,11 +1470,7 @@ export default function Friends() {
     clearUnread(person.username)
     setConversations(prev => prev.map(c => c.username === person.username ? { ...c, unread: 0 } : c))
     api.post(`/api/friends/${person.username}/read`)
-    const d = await api.get(`/api/friends/${person.username}/history?limit=50`)
-    if (d.ok) {
-      setChatHistory(d.messages)
-      setChatHasMore(!!d.has_more)
-    }
+    await loadHistory(person)
     // preventScroll: a plain focus() scrolls every overflow-hidden ancestor
     // to reveal the input, which drags the shell's content out of frame.
     // Only with a real pointer: on a phone a programmatic focus raises no
@@ -1908,8 +1926,8 @@ export default function Friends() {
   const requestCount = pending.length + contactReqs.length
   const totalUnread  = conversations.reduce((n, c) => n + (c.unread || 0), 0)
 
-  const visibleConvos  = conversations.filter(c => !chatFilter ||
-    `${c.display_name} ${c.username}`.toLowerCase().includes(chatFilter.toLowerCase()))
+  const matchesFilter  = p => `${p.display_name} ${p.username}`.toLowerCase().includes(chatFilter.trim().toLowerCase())
+  const visibleConvos  = conversations.filter(matchesFilter)
   const visibleFriends = friends.filter(f => !friendFilter ||
     `${f.display_name} ${f.username}`.toLowerCase().includes(friendFilter.toLowerCase()))
 
@@ -1922,8 +1940,7 @@ export default function Friends() {
   const convoUsernames = new Set(conversations.map(c => c.username))
   const friendsNoChat  = friends
     .filter(f => !convoUsernames.has(f.username))
-    .filter(f => !chatFilter ||
-      `${f.display_name} ${f.username}`.toLowerCase().includes(chatFilter.toLowerCase()))
+    .filter(matchesFilter)
   const sortedConvos   = visibleConvos.toSorted(
     (a, b) => parseTs(b.last_at || 0) - parseTs(a.last_at || 0))
   const sortedFriendsNoChat = friendsNoChat.sort(
@@ -1933,9 +1950,7 @@ export default function Friends() {
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
     <div className={`fr-page page-shell${activeChat ? ' is-chat' : ''}`}>
-      {toast && (
-        <div className={`alert alert-${toast.type} app-toast`} role="alert" aria-live="assertive">{toast.msg}</div>
-      )}
+      <Toast toast={toast} assertive />
 
       {shareOpen && (
         <Modal onClose={() => setShareOpen(false)} title={t('friends.contact.shareTitle')} className="share-contact-modal" scrollable={false}>
@@ -2096,18 +2111,11 @@ export default function Friends() {
       <div className={`fr-shell${activeChat ? ' is-chat' : ''}`}>
         {/* ── Left rail ─────────────────────────────────────────────────────── */}
         <div className="fr-rail">
-          <div className="fr-tabs" role="tablist" aria-label={t('friends.tabs.aria')}>
-            {[
-              { key: 'chats',    label: t('friends.tabs.chats'),    count: totalUnread },
-              { key: 'requests', label: t('friends.tabs.requests'), count: requestCount },
-              { key: 'add',      label: t('friends.tabs.add') },
-            ].map(tabItem => (
-              <button key={tabItem.key} type="button" role="tab" aria-selected={tab === tabItem.key}
-                      className="fr-tab" onClick={() => setTab(tabItem.key)}>
-                {tabItem.label}{tabItem.count > 0 && <span className="fr-tab__dot">{tabItem.count > 99 ? '99+' : tabItem.count}</span>}
-              </button>
-            ))}
-          </div>
+          <TabBar name="friends-tab" label={t('friends.tabs.aria')} value={tab} onChange={setTab} className="" tabs={[
+            { key: 'chats',    label: t('friends.tabs.chats'),    badge: totalUnread },
+            { key: 'requests', label: t('friends.tabs.requests'), badge: requestCount },
+            { key: 'add',      label: t('friends.tabs.add') },
+          ]} />
 
           {loading ? (
             <div className="text-center py-5"><HandLoader /></div>
@@ -2115,8 +2123,7 @@ export default function Friends() {
           ) : tab === 'chats' ? (
             <>
               {conversations.length > 4 && (
-                <input className="fr-search" placeholder={t('friends.chats.searchPeople')} aria-label={t('friends.chats.searchPeople')}
-                       value={chatFilter} onChange={e => setChatFilter(e.target.value)} />
+                <SearchBox value={chatFilter} onChange={setChatFilter} placeholder={t('friends.chats.searchPeople')} />
               )}
               <div className="fr-list" role="list">
                 {peopleEmpty ? (
@@ -2258,27 +2265,14 @@ export default function Friends() {
                 if (status !== 'friend') setSentSet(s => new Set([...s, username]))
                 else loadFriends()
               }} />
-              <form className="d-flex gap-2 mb-3" onSubmit={async (e) => {
-                e.preventDefault()
-                if (searchQuery.trim().length < 2) return
-                setSearching(true)
-                const d = await api.get(`/api/friends/users?q=${encodeURIComponent(searchQuery.trim())}`)
-                if (d.ok) setSearchResults(d.users)
-                setSearching(false)
-              }}>
-                <input className="fr-search mb-0" placeholder={t('friends.add.searchPlaceholder')} aria-label={t('friends.chats.searchPeople')}
-                       value={searchQuery} onChange={e => setSearchQuery(e.target.value)} minLength={2} />
-                <button className="btn btn-primary flex-shrink-0" type="submit" disabled={searching} aria-label={t('friends.add.search')}>
-                  {searching ? <span className="spinner-border spinner-border-sm" /> : <i className="fas fa-search" aria-hidden="true" />}
-                </button>
-              </form>
-              {searchResults.length === 0 && !searching && (
+              <SearchBox className="my-3" value={searchQuery} onChange={setSearchQuery} placeholder={t('friends.add.searchPlaceholder')} />
+              {searchResults?.length === 0 && !searching && (
                 <div className="fr-empty">
                   <i className="fas fa-user-plus" aria-hidden="true" />
-                  <p>{searchQuery.length >= 2 ? t('friends.add.noOne') : t('friends.add.typeMore')}</p>
+                  <p>{searchQuery.trim().length >= 2 ? t('friends.add.noOne') : t('friends.add.typeMore')}</p>
                 </div>
               )}
-              {searchResults.map(u => {
+              {searchResults?.map(u => {
                 const friend  = isFriend(u.username)
                 const waiting = sentSet.has(u.username)
                 return (
@@ -2422,7 +2416,8 @@ export default function Friends() {
 
 
               <div className="fr-msgs" ref={msgsRef} onScroll={onMsgsScroll}>
-                {chatHistory.length === 0 && (
+                {chatLoad && <LoadState of={{ ...chatLoad, reload: () => loadHistory(activeChat) }} />}
+                {!chatLoad && chatHistory.length === 0 && (
                   <div className="fr-empty my-auto"><p>{t('friends.pane.noMessages')}</p></div>
                 )}
                 {chatHistory.length > 0 && (chatHasMore || chatLoadingOlder) && (

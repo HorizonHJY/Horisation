@@ -1,9 +1,8 @@
 import React, { forwardRef, useEffect, useState } from 'react'
-import { NavLink, useNavigate, useLocation } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { useAuth, useNotifications } from '../App'
 import { navAllowed } from '../lib/navDock'
-import { isNativeApp } from '../lib/platform'
 import { NAV_SECTIONS, SETTINGS_ITEM } from '../nav'
 import { readRecent, recordVisit, labelFor } from '../recent'
 import { useI18n } from '../i18n'
@@ -84,15 +83,13 @@ const Sidebar = forwardRef(function Sidebar(
   { isOpen, onClose, docked, onCollapse, hidden },
   ref,
 ) {
-  const { user, logout } = useAuth()
+  const { user } = useAuth()
   const { t } = useI18n()
   // Messages you have not read plus people waiting on an answer from you.
   // `marketNew` is independent of that total: it only tints the Market item.
   const { badgeTotal, marketNew } = useNotifications()
-  const navigate = useNavigate()
   const location = useLocation()
 
-  const isAdmin   = !isNativeApp() && user?.role_info?.permissions?.includes('admin')
   const SettingsIcon = SETTINGS_ITEM.icon
 
   /* Recently visited — recorded on every route change, read on render. The
@@ -152,12 +149,6 @@ const Sidebar = forwardRef(function Sidebar(
     .filter(p => p !== '/home' && p !== '/profile' && !isCurrent(p))
     .slice(0, 3)
     .map(path => ({ path, label: labelFor(path), item: navItemFor(path) }))
-
-  function handleLogout() {
-    logout()
-    navigate('/login')
-    onClose?.()
-  }
 
   return (
     <div
@@ -267,47 +258,20 @@ const Sidebar = forwardRef(function Sidebar(
             ))}
           </NavSection>
         ))}
-
-        {isAdmin && (
-          <NavSection
-            id="admin"
-            title={t('nav.admin')}
-            collapsed={collapsed.has('admin')}
-            onToggle={() => toggleSection('admin')}
-            hasActive={containsActive(['/admin'])}
-            count={0}
-          >
-            <NavLink to="/admin" end onClick={onClose} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
-              <i className="fas fa-users-cog" />
-              <span>{t('nav.userManagement')}</span>
-            </NavLink>
-            <NavLink to="/admin/system" onClick={onClose} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}>
-              <i className="fas fa-cogs" />
-              <span>{t('nav.system')}</span>
-            </NavLink>
-          </NavSection>
-        )}
-
       </div>
 
-      {/* Footer: pinned under the scrollable map. Settings sits here rather
-          than in a section so it never scrolls out of reach. */}
+      {/* Footer: pinned under the scrollable map, so Settings never scrolls
+          out of reach. The admin pages open from Settings, so it is lit there too. */}
       <div className="nav-section sidebar-footer">
         {user ? (
-          <>
-            <NavLink
-              to={SETTINGS_ITEM.to}
-              onClick={onClose}
-              className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-            >
-              <SettingsIcon size={16} strokeWidth={1.75} aria-hidden="true" />
-              <span>{t(SETTINGS_ITEM.label)}</span>
-            </NavLink>
-            <button className="nav-item w-100 border-0 bg-transparent text-start" onClick={handleLogout}>
-              <i className="fas fa-sign-out-alt" />
-              <span>{t('shell.logout')}</span>
-            </button>
-          </>
+          <NavLink
+            to={SETTINGS_ITEM.to}
+            onClick={onClose}
+            className={({ isActive }) => `nav-item${isActive || containsActive(['/admin']) ? ' active' : ''}`}
+          >
+            <SettingsIcon size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span>{t(SETTINGS_ITEM.label)}</span>
+          </NavLink>
         ) : (
           <>
             <NavLink

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { PageIcon } from '../components/PageShell'
+import { Chips, TabBar, Toast, useToast } from '../components/ModuleShell'
+import LoadState, { useLoad } from '../components/LoadState'
 import { pageIcon } from '../nav'
 import { api } from '../api'
 import { roundCents } from '../lib/roundCents'
@@ -11,6 +13,7 @@ import ExpenseDateGroups from '../components/ExpenseDateGroups'
 import ExpensePie from '../components/ExpensePie'
 import SettlementList from '../components/SettlementList'
 import Modal from '../components/Modal'
+import ShareButton from '../components/ShareButton'
 import { useI18n } from '../i18n'
 
 /* A date-only string is noon UTC, not midnight, so the local calendar day is
@@ -60,16 +63,6 @@ function calcSettlement(participants, expenses) {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-function Toast({ msg, type }) {
-  if (!msg) return null
-  return (
-    <div className={`alert alert-${type} position-fixed end-0 m-3 shadow`}
-      style={{ top: 'calc(60px + env(safe-area-inset-top, 0px))', zIndex: 9999, minWidth: 220, maxWidth: 'calc(100vw - 2rem)', overflowWrap: 'anywhere', fontSize: '.875rem' }}>
-      {msg}
-    </div>
-  )
-}
-
 function CurrencyBadge({ amount, positive }) {
   return (
     <span style={{ fontFamily: 'monospace', color: positive ? '#10b981' : '#ef4444', fontWeight: 700 }}>
@@ -147,14 +140,8 @@ function ExpensesPanel({ bill, onRefresh, range, setRange, toggled, setToggled }
       )}
       {bill.expenses.length > 0 && (
         <div className="exp-range">
-          <div className="cat-chips" role="group" aria-label={t('bill.expenses.rangeLabel')}>
-            {RANGES.map(r => (
-              <button key={r} type="button" className={`cat-chip${range === r ? ' is-on' : ''}`}
-                aria-pressed={range === r} onClick={() => setRange(r)}>
-                {t(`bill.expenses.range.${r}`)}
-              </button>
-            ))}
-          </div>
+          <Chips label={t('bill.expenses.rangeLabel')} value={range} onChange={setRange}
+                 options={RANGES.map(key => ({ key, label: t(`bill.expenses.range.${key}`) }))} />
           {/* Always mounted: a live region is only read out when its text changes. */}
           <p className="exp-range__hint" role="status">
             {range !== 'all' && t('bill.expenses.rangeHint', { shown: shown.length, n: bill.expenses.length })}
@@ -353,7 +340,6 @@ function SettlementPanel({ bill, onRefresh, showToast }) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function BillSplit() {
   const { t, fmt } = useI18n()
-  const [bills, setBills]         = useState([])
   const [selectedId, setSelected] = useState(null)
   const [bill, setBill]           = useState(null)
   const [tab, setTab]             = useState('expenses')
@@ -364,20 +350,15 @@ export default function BillSplit() {
   const [creating, setCreating]   = useState(false)
   const [joining, setJoining]     = useState(false)
   const [loading, setLoading]     = useState(false)
-  const [toast, setToast]         = useState(null)
-  const [copied, setCopied]       = useState(false)
+  const [toast, showToast]        = useToast(2500)
+  const list                      = useLoad(d => d.bills, showToast)
+  // A share link opens a bill, so the list does not show first.
+  const [opening, setOpening]     = useState(() => !!new URLSearchParams(window.location.search).get('join'))
   const [editingName, setEditingName] = useState(false)
   const [editNameVal, setEditNameVal] = useState('')
 
-  const showToast = useCallback((msg, type = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 2500)
-  }, [])
-
-  const loadMyBills = useCallback(async () => {
-    const d = await api.get('/api/bill/my')
-    if (d.ok) setBills(d.bills)
-  }, [])
+  const { data: bills, load } = list
+  const loadMyBills = useCallback(() => load('/api/bill/my'), [load])
 
   const loadBill = useCallback(async (id) => {
     const d = await api.get(`/api/bill/bills/${id}`)
@@ -432,14 +413,6 @@ export default function BillSplit() {
     if (selectedId === id) setSelected(null)
   }
 
-  function copyCode(id) {
-    const url = window.location.origin + '/bill-split?join=' + id
-    navigator.clipboard.writeText(url).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    })
-  }
-
   // Auto-load if URL contains ?join=CODE
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get('join')
@@ -448,6 +421,7 @@ export default function BillSplit() {
       window.history.replaceState({}, '', window.location.pathname)
       // Opening a share link joins the bill, so it also lands in my own list.
       api.post(`/api/bill/bills/${upper}/join`, {}).then(d => {
+        setOpening(false)
         if (d.ok) {
           setSelected(d.bill.id); setBill(d.bill); setTab('expenses')
           loadMyBills()
@@ -475,7 +449,7 @@ export default function BillSplit() {
   if (!selectedId || !bill) {
     return (
       <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '640px' }}>
-        <Toast {...(toast || { msg: null, type: 'success' })} />
+        <Toast toast={toast} />
 
         <div className="page-head">
           <h1 className="page-title"><PageIcon icon={pageIcon('/bill-split')} /><span>{t('nav.billSplit')}</span></h1>
@@ -514,7 +488,7 @@ export default function BillSplit() {
           </div>
         )}
 
-        {bills.length === 0 ? (
+        {opening || !bills ? <LoadState of={opening ? {} : list} /> : bills.length === 0 ? (
           <div className="text-center py-5 text-muted">
             <i className="fas fa-receipt fa-2x mb-3 d-block opacity-25" />
             <p className="small">{t('bill.list.empty')}</p>
@@ -567,14 +541,14 @@ export default function BillSplit() {
 
   // ── Bill detail view ────────────────────────────────────────────────────────
   const tabs = [
-    { key: 'participants', labelKey: 'bill.tab.members',    icon: 'fa-users' },
-    { key: 'expenses',     labelKey: 'bill.tab.expenses',   icon: 'fa-list-ul' },
-    { key: 'settlement',   labelKey: 'bill.tab.settlement', icon: 'fa-balance-scale' },
+    { key: 'participants', label: t('bill.tab.members'),    icon: 'fa-users' },
+    { key: 'expenses',     label: t('bill.tab.expenses'),   icon: 'fa-list-ul' },
+    { key: 'settlement',   label: t('bill.tab.settlement'), icon: 'fa-balance-scale' },
   ]
 
   return (
     <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '640px' }}>
-      <Toast {...(toast || { msg: null, type: 'success' })} />
+      <Toast toast={toast} />
 
       {/* Header */}
       <div className="d-flex align-items-center gap-2 mb-3">
@@ -601,24 +575,15 @@ export default function BillSplit() {
               items: t('bill.items', { count: bill.expenses.length, n: bill.expenses.length }),
             })}{' '}
             <strong style={{ fontFamily: 'monospace', letterSpacing: '.1em', color: '#3b82f6' }}>{bill.id}</strong>
-            <button type="button" className="btn btn-link btn-sm p-0 ms-1 align-baseline text-decoration-none"
-              style={{ fontSize: '.72rem' }} onClick={() => copyCode(bill.id)}>
-              {copied ? t('bill.detail.copied') : t('common.copyLink')}
-            </button>
+            <ShareButton path={`/bill-split?join=${bill.id}`} name={bill.name}
+              className="btn btn-link btn-sm p-0 ms-2 align-baseline text-primary text-decoration-none" />
           </span>
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="d-flex gap-1 mb-3 p-1 rounded-3" style={{ background: 'var(--bg-subtle)' }}>
-        {tabs.map(tb => (
-          <button key={tb.key}
-            className={`btn btn-sm flex-fill ${tab === tb.key ? 'btn-white shadow-sm' : ''}`}
-            style={{ borderRadius: 8, fontWeight: tab === tb.key ? 600 : 400, background: tab === tb.key ? 'var(--bg-surface)' : 'transparent', border: 'none' }}
-            onClick={() => setTab(tb.key)}>
-            <i className={`fas ${tb.icon} me-1`} />{t(tb.labelKey)}
-          </button>
-        ))}
+      {/* The title above is held to the reading width, so the switch is too. */}
+      <div>
+        <TabBar name="bill-tab" label={t('nav.billSplit')} value={tab} onChange={setTab} tabs={tabs} />
       </div>
 
       {tab === 'participants' && <BillMembersPanel bill={bill} onRefresh={() => loadBill(bill.id)} showToast={showToast} />}

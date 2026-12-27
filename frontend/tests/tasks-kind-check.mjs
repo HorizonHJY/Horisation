@@ -185,7 +185,7 @@ try {
       await gp.waitForFunction(() => document.querySelectorAll('.market-card').length === 6)
       assert.equal(await gp.getByRole('dialog').count(), 0, 'browsing must not prompt')
       if (await gp.evaluate(() => matchMedia('(pointer: coarse)').matches)) {
-        const low = await gp.locator('.tasks-pill').evaluateAll(els => els.filter(el => el.getBoundingClientRect().height < 44).length)
+        const low = await gp.locator('.cat-chip').evaluateAll(els => els.filter(el => el.getBoundingClientRect().height < 44).length)
         assert.equal(low, 0, 'filter buttons under 44px on touch')
       } else assert.equal(width, 1440, 'the phone run must be a coarse pointer')
       await message(gp.locator('.market-card')).first().click()

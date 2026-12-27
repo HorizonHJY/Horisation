@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   ROUTE, pollMs, clockSample, betterSample, secondsLeft, phaseProgress, fmtClock,
-  sceneFor, stepAt, cueFor, stepValue, fmtSetting, seatOf, nameOf, shareUrl, cleanCode, iWon, tapKey,
+  sceneFor, stepAt, cueFor, stepValue, fmtSetting, seatOf, nameOf, sharePath, cleanCode, iWon, tapKey,
 } from '../cheeseThief.js'
 
 test('polling: 3 s while waiting, talking and on the result; 1 s otherwise', () => {
@@ -94,7 +94,7 @@ test('roster helpers, link and code', () => {
   assert.equal(nameOf(players, 'a'), 'Ann')
   assert.equal(nameOf(players, 'b'), 'b')
   assert.equal(nameOf(players, 'gone'), 'gone')
-  assert.equal(shareUrl('https://x.test', 'AB12'), `https://x.test${ROUTE}?room=AB12`)
+  assert.equal(sharePath('AB12'), `${ROUTE}?room=AB12`)
   assert.equal(cleanCode(' kg-l2 ea!'), 'KGL2EA')
 })
 
