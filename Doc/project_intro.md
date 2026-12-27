@@ -198,25 +198,23 @@ Horisation/
 
 ## UI / Responsiveness
 
-- **Desktop (≥ 768px)** — since 2026-09-20 the sidebar is **closed by default** and nothing
-  of it is on screen but the ☰ button at the top-left of the topbar. Click it (or press
-  `[`) and the sidebar docks at 240px with the content moving over; the `«` in its header
-  closes it. No hover zone, no icon rail, no breadcrumb. The choice is remembered per
-  browser in `localStorage['archbay.nav']`. Opening and closing snap rather than animate —
-  a deliberate click gets a deliberate result, and a 240px reflow of the whole page is not
-  worth animating.
+- **Desktop (≥ 768px)** — the sidebar is docked at 240px and, since 2026-12-27, **open by
+  default from 1024px**. The `«` in its header closes it, the ☰ at the top-left (or `[`)
+  opens it. No hover zone, no icon rail, no breadcrumb. The choice is remembered per
+  browser in `localStorage['archbay.nav']` and wins over the default. Opening and closing
+  snap rather than animate: a 240px reflow of the whole page is not worth animating.
   (History: a hover-revealed 14px "spine" with a breadcrumb shipped 2026-09-11 and was
   rejected by the owner nine days later. The button pattern is what ChatGPT does.)
 - **Mobile (< 768px)**: the same ☰ opens a slide-in drawer with a scrim; navigating
   anywhere closes it. On a group's pages a floating glass bar at the bottom switches
-  between that group's three main pages (see `Doc/navigation.md`).
+  between that group's pages (see `Doc/navigation.md`).
 - The whole map lives in `frontend/src/nav.js`; the sidebar renders it. Items are gated
   **per item** (`canAccess(role, item.feature)`); an item with no `feature` key is open
   to everyone:
-  - All members: Main (Home), Trade (Market, Tasks, Housing, FX), Social (Friends, Groups,
-    Message Board, Places),
-    For Fun → Tarot, Party Games → Online Gomoku, Toolkit → Memo, Travel Planner
-  - `vip` and above additionally see: Toolkit → Bill Split
+  - All members: Home, Community (Market, Tasks, Housing, FX), Social (Friends, Groups,
+    Message Board, Places), Fun → Tests, Games, Party (each a page of picture cards),
+    Tools (Memo, Travel Planner)
+  - `vip` and above additionally see: Tools → Bill Split
   - Users with `admin` permission: the Admin tab in Settings (`/profile#admin`), not a sidebar section
   - A section only renders if at least one of its items is visible
 

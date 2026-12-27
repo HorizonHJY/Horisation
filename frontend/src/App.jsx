@@ -20,6 +20,7 @@ import Hormemo from './pages/Hormemo'
 import Profile from './pages/Profile'
 import AdminUsers from './pages/AdminUsers'
 import SystemManagement from './pages/SystemManagement'
+import FunGroup from './pages/FunGroup'
 import OnlineGomoku from './pages/fun/OnlineGomoku'
 import Market from './pages/Market'
 import Sublets from './pages/Sublets'
@@ -570,6 +571,9 @@ export default function App() {
             <Route path="/profile"           element={<PrivateRoute><Profile /></PrivateRoute>} />
             <Route path="/admin"             element={<WebOnlyRoute><PrivateRoute><AdminUsers /></PrivateRoute></WebOnlyRoute>} />
             <Route path="/admin/system"      element={<WebOnlyRoute><PrivateRoute><SystemManagement /></PrivateRoute></WebOnlyRoute>} />
+            <Route path="/fun/tests"         element={<FunGroup group="tests" />} />
+            <Route path="/fun/games"         element={<PrivateRoute><FunGroup group="games" /></PrivateRoute>} />
+            <Route path="/fun/party"         element={<PrivateRoute><FunGroup group="party" /></PrivateRoute>} />
             <Route path="/fun/gomoku-online" element={<PrivateRoute><OnlineGomoku /></PrivateRoute>} />
             <Route path="/fun/truth-or-dare" element={<PrivateRoute><React.Suspense fallback={null}><TruthOrDare /></React.Suspense></PrivateRoute>} />
             <Route path="/fun/undercover" element={<PrivateRoute><Undercover /></PrivateRoute>} />

@@ -39,15 +39,16 @@ const links = (html) => [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>/g)].map(
 test('one labelled nav with every page of the group', () => {
   const html = render('/tasks')
   assert.equal((html.match(/<nav /g) || []).length, 1)
-  assert.match(html, /aria-label="Trade pages"/)
-  assert.match(html, /data-group="trade"/)
+  assert.match(html, /aria-label="Community pages"/)
+  assert.match(html, /data-group="community"/)
   assert.deepEqual(links(html).map(l => l.href), ['/market', '/tasks', '/sublets', '/fx'])
-  assert.equal(links(render('/farm')).length, 5)
+  assert.deepEqual(links(render('/farm')).map(l => l.href), ['/pet', '/farm', '/fun/gomoku-online'])
+  assert.deepEqual(links(render('/fun/games')).map(l => l.href), ['/fun/tests', '/fun/games', '/fun/party'])
 })
 
 test('an icon without visible text still has its full name', () => {
   const names = links(render('/fun/undercover')).map(l => l.tag.match(/aria-label="([^"]+)"/)?.[1])
-  assert.deepEqual(names, ['Online Gomoku', 'Truth or Dare', 'Who Is Undercover', 'Cheese Thief'])
+  assert.deepEqual(names, ['Truth or Dare', 'Who Is Undercover', 'Cheese Thief'])
 })
 
 test('the current page, and only it, is marked', () => {
@@ -72,9 +73,9 @@ test('a role without Bill Split gets the other two tools', () => {
 })
 
 test('more than five pages: all of them, in a row that scrolls, five slots wide', () => {
-  const items = NAV_SECTIONS.filter(s => ['trade', 'toolkit'].includes(s.key)).flatMap(s => s.items)
+  const items = NAV_SECTIONS.filter(s => ['community', 'toolkit'].includes(s.key)).flatMap(s => s.items)
   const bar = (n) => renderToStaticMarkup(React.createElement(StaticRouter, { location: '/' },
-    React.createElement(LangProvider, { user: null }, React.createElement(DockBar, { dock: { key: 'k', title: 'nav.trade', items: items.slice(0, n), activeIndex: 3 } }))))
+    React.createElement(LangProvider, { user: null }, React.createElement(DockBar, { dock: { key: 'k', title: 'nav.community', items: items.slice(0, n), activeIndex: 3 } }))))
   assert.equal(links(bar(7)).length, 7)
   assert.match(bar(7), /glass-dock__row is-scroll/)
   assert.match(bar(7), /--dock-slots:5/)
@@ -86,8 +87,8 @@ test('the pill is told which place to take', () => {
 })
 
 test('short names are used where the menu name is long', () => {
-  const game = render('/fun/undercover')
-  assert.ok(game.includes('>Gomoku</span>') && game.includes('>Undercover</span>'))
+  const party = render('/fun/undercover')
+  assert.ok(party.includes('>Truth</span>') && party.includes('>Undercover</span>'))
   assert.ok(render('/travel').includes('>Travel</span>'))
 })
 

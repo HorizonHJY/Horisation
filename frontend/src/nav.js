@@ -1,14 +1,18 @@
 /**
- * The site's map, in one place.
+ * The site's map, in one place: the sidebar and the phone's bottom switcher
+ * both render it (lib/navDock.js decides who sees what).
  *
- * The sidebar renders it. It lives here rather than inside Sidebar.jsx so
- * that anything else that ever needs the map reads the same one.
+ * Five sections at most, Home included; five entries at most in each. Past
+ * that, a section holds groups (an item with its own `items`, five at most):
+ * the sidebar lists the groups only, and a group's page is where one of its
+ * pages is picked (pages/FunGroup.jsx). A new feature goes into a section
+ * that exists. The rules: Doc/navigation.md.
  *
  * `feature` gates an item through features.js; an item without one is open
- * to every member. Sections with nothing visible are not rendered.
- * Every item of a group is also on the phone's bottom switcher
- * (lib/navDock.js). `dockLabel` is a shorter name for that narrow slot, at
- * most about 70 px wide; keep it a part of the full label.
+ * to every member. A section or group with nothing visible is not rendered.
+ * `dockLabel` is a shorter name for the switcher's narrow slot, at most
+ * about 70 px wide; keep it a part of the full label. A section's `icon` is
+ * for the phone; the sidebar shows its title only.
  */
 
 import {
@@ -36,6 +40,12 @@ import {
   UserCog,
   ServerCog,
   History,
+  ShoppingBag,
+  MessagesSquare,
+  Clover,
+  Wrench,
+  Gamepad2,
+  PartyPopper,
 } from 'lucide-react'
 
 /* `guest` says whether a signed-out visitor can open this page. The sidebar
@@ -45,14 +55,13 @@ import {
    it is not a security gate. */
 export const NAV_SECTIONS = [
   {
-    key: 'main', title: 'nav.main',
+    key: 'main', title: 'nav.home', icon: Home,
     items: [
       { to: '/home',  icon: Home,     label: 'nav.home',  guest: true },
     ],
   },
-  /* Trade and Social were one "Community" group until 2026-12-24. */
   {
-    key: 'trade', title: 'nav.trade',
+    key: 'community', title: 'nav.community', icon: ShoppingBag,
     items: [
       { to: '/market',   icon: Store,         label: 'nav.market',        guest: true },
       { to: '/tasks',    icon: Megaphone,     label: 'nav.tasks',         guest: true },
@@ -61,7 +70,7 @@ export const NAV_SECTIONS = [
     ],
   },
   {
-    key: 'social', title: 'nav.social',
+    key: 'social', title: 'nav.social', icon: MessagesSquare,
     items: [
       { to: '/friends',  icon: UserRound,     label: 'nav.friends' },
       { to: '/groups',   icon: Users,         label: 'nav.groups' },
@@ -69,31 +78,41 @@ export const NAV_SECTIONS = [
       { to: '/places',   icon: MapPin,        label: 'nav.places' },
     ],
   },
-  /* For Fun sits above Game: the solo pages (tarot, BaZi, MBTI) are opened
-     far more often than the multiplayer rooms, so they get the shorter reach. */
+  /* `card` names the page's picture (public/fun/<card>.webp) and its line of
+     text (nav.card.<card>) on the group's page. */
   {
-    key: 'fun', title: 'nav.fun',
+    key: 'fun', title: 'nav.fun', icon: Clover,
     items: [
-      { to: '/tarot',             icon: Moon,     label: 'nav.tarot',         guest: true },
-      { to: '/bazi',              icon: Sparkles, label: 'nav.bazi',          guest: true },
-      { to: '/mbti',              icon: Brain,    label: 'nav.mbti',          guest: true },
-      /* Pet is a horizon-only closed beta; mirror PET_CLOSED_BETA here and
-         in App.jsx when opening it. Farm is open to every member. */
-      { to: '/pet',               icon: Cat,      label: 'nav.pet',           roleOnly: 'horizon' },
-      { to: '/farm',              icon: Sprout,   label: 'nav.farm' },
+      {
+        key: 'tests', to: '/fun/tests', icon: Brain, label: 'nav.tests',
+        items: [
+          { to: '/tarot', icon: Moon,     label: 'nav.tarot', card: 'tarot', guest: true },
+          { to: '/bazi',  icon: Sparkles, label: 'nav.bazi',  card: 'bazi',  guest: true },
+          { to: '/mbti',  icon: Brain,    label: 'nav.mbti',  card: 'mbti',  guest: true },
+        ],
+      },
+      {
+        key: 'games', to: '/fun/games', icon: Gamepad2, label: 'nav.games',
+        items: [
+          /* Pet is a horizon-only closed beta; mirror PET_CLOSED_BETA here and
+             in App.jsx when opening it. Farm is open to every member. */
+          { to: '/pet',               icon: Cat,    label: 'nav.pet',    card: 'pet', roleOnly: 'horizon' },
+          { to: '/farm',              icon: Sprout, label: 'nav.farm',   card: 'farm' },
+          { to: '/fun/gomoku-online', icon: Globe,  label: 'nav.gomoku', card: 'gomoku', dockLabel: 'nav.dock.gomoku' },
+        ],
+      },
+      {
+        key: 'party', to: '/fun/party', icon: PartyPopper, label: 'nav.party',
+        items: [
+          { to: '/fun/truth-or-dare', icon: Sparkles,     label: 'nav.truthOrDare', card: 'truth-or-dare', dockLabel: 'nav.dock.truthOrDare' },
+          { to: '/fun/undercover',    icon: VenetianMask, label: 'nav.undercover',  card: 'undercover',    dockLabel: 'nav.dock.undercover' },
+          { to: '/fun/cheese-thief',  icon: Rat,          label: 'nav.cheeseThief', card: 'cheese-thief',  dockLabel: 'nav.dock.cheeseThief' },
+        ],
+      },
     ],
   },
   {
-    key: 'game', title: 'nav.game',
-    items: [
-      { to: '/fun/gomoku-online',  icon: Globe,  label: 'nav.gomoku', dockLabel: 'nav.dock.gomoku' },
-      { to: '/fun/truth-or-dare',  icon: Sparkles, label: 'nav.truthOrDare', dockLabel: 'nav.dock.truthOrDare' },
-      { to: '/fun/undercover',     icon: VenetianMask, label: 'nav.undercover', dockLabel: 'nav.dock.undercover' },
-      { to: '/fun/cheese-thief',   icon: Rat, label: 'nav.cheeseThief', dockLabel: 'nav.dock.cheeseThief' },
-    ],
-  },
-  {
-    key: 'toolkit', title: 'nav.toolkit',
+    key: 'toolkit', title: 'nav.toolkit', icon: Wrench,
     items: [
       { to: '/hormemo',    icon: ClipboardList, label: 'nav.memo' },
       { to: '/travel',     icon: Route,         label: 'nav.travel', dockLabel: 'nav.dock.travel', guest: true },
@@ -101,6 +120,9 @@ export const NAV_SECTIONS = [
     ],
   },
 ]
+
+/** Every entry of the map in one list: a group, then its pages. */
+export const NAV_ITEMS = NAV_SECTIONS.flatMap(s => s.items.flatMap(i => [i, ...(i.items || [])]))
 
 /* Settings is not a section: the sidebar pins it in the footer under the
    scrollable map, and the avatar in the topbar opens the same page. It also
@@ -122,16 +144,12 @@ const EXTRA_PAGE_ICONS = {
 export function pageIcon(path) {
   if (EXTRA_PAGE_ICONS[path]) return EXTRA_PAGE_ICONS[path]
   if (path === SETTINGS_ITEM.to) return SETTINGS_ITEM.icon
-  for (const section of NAV_SECTIONS) {
-    const item = section.items.find(i => i.to === path)
-    if (item) return item.icon
-  }
-  return null
+  return NAV_ITEMS.find(i => i.to === path)?.icon || null
 }
 
 /** Every route that has a page title, for the checks. */
 export const TITLED_ROUTES = [
-  ...NAV_SECTIONS.flatMap(s => s.items.map(i => i.to)).filter(to => to !== '/home' && to !== '/hormemo'),
+  ...NAV_ITEMS.map(i => i.to).filter(to => to !== '/home' && to !== '/hormemo'),
   SETTINGS_ITEM.to,
   ...Object.keys(EXTRA_PAGE_ICONS),
 ]
