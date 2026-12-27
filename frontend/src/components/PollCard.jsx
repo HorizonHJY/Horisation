@@ -23,9 +23,9 @@ import { fmtCountdown } from '../lib/countdown'
  * server closes the poll on its next read, so the card is gone on reload.
  *
  * The card renders nothing while loading, when there is no active poll, or
- * when the API fails, so the home page never waits on it.
+ * when the API fails. `onReady` tells the home page the first answer is in.
  */
-export default function PollCard() {
+export default function PollCard({ onReady }) {
   const { t } = useI18n()
   const [poll, setPoll]     = useState(undefined)   // undefined = loading, null = none
   const [picks, setPicks]   = useState([])          // option ids and/or 'other'
@@ -40,10 +40,11 @@ export default function PollCard() {
     let cancelled = false
     api.get('/api/polls/current').then(d => {
       if (cancelled) return
-      setPoll(d && d.ok && d.poll ? d.poll : null)
-    }).catch(() => { if (!cancelled) setPoll(null) })
+      setPoll(d.ok && d.poll ? d.poll : null)
+      onReady()
+    })
     return () => { cancelled = true }
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!poll) return null
 

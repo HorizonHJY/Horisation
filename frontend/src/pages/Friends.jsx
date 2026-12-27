@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
-import { SearchBox, TabBar } from '../components/ModuleShell'
+import { SearchBox, TabBar, Toast, useToast } from '../components/ModuleShell'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import HandLoader from '../components/HandLoader'
+import LoadState from '../components/LoadState'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
 import { useI18n, errText } from '../i18n'
@@ -337,7 +338,7 @@ function renderMessageContent(content, isMe, navigate, ctx) {
          style={{ display: 'block', lineHeight: 0 }}
          title={imgTitle}>
         <img src={imgUrl} alt={imgAlt} loading="lazy"
-             style={{ maxWidth: 240, maxHeight: 240, borderRadius: 8,
+             style={{ height: 180, maxWidth: 240, borderRadius: 8,   /* fixed, so the chat does not move when it arrives */
                       display: 'block', objectFit: 'cover' }}
              onError={e => {
                const el = e.currentTarget
@@ -915,6 +916,7 @@ export default function Friends() {
   const [sentSet, setSentSet]         = useState(new Set())
   const [activeChat, setActiveChat]   = useState(null)
   const [chatHistory, setChatHistory] = useState([])
+  const [chatLoad, setChatLoad]       = useState(null)   // { failed } until the first page of a chat is here
   const [chatHasMore, setChatHasMore] = useState(false)
   const [chatLoadingOlder, setChatLoadingOlder] = useState(false)
   const [chatInput, setChatInput]     = useState('')
@@ -938,9 +940,8 @@ export default function Friends() {
   // nudge them to fill one first, since the other side will see a blank card.
   // Shape: { reqId, fromUser } | null
   const [approvePrompt, setApprovePrompt] = useState(null)
-  const [toast, setToast]             = useState(null)
+  const [toast, flash]                = useToast()
   const [loading, setLoading]         = useState(false)
-  const toastTimer = useRef(null)
   // ─ Meetup state ─
   const [meetupPickerOpen, setMeetupPickerOpen] = useState(false)
   const [offerSheetOpen, setOfferSheetOpen] = useState(false)
@@ -956,13 +957,6 @@ export default function Friends() {
   // The accepted/pending card whose Cancel is awaiting confirmation.
   const [meetupCancelTarget, setMeetupCancelTarget] = useState(null)
   const [meetupCancelBusy, setMeetupCancelBusy] = useState(false)
-
-  const flash = useCallback((msg, type = 'success') => {
-    if (toastTimer.current) clearTimeout(toastTimer.current)
-    setToast({ msg, type })
-    toastTimer.current = setTimeout(() => setToast(null), 3000)
-  }, [])
-  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
 
   const stickers = useStickerInput({ inputRef, value: chatInput, setValue: setChatInput, max: 1000,
     onFull: () => flash(t('stickers.full'), 'warning') })
@@ -1131,7 +1125,7 @@ export default function Friends() {
       const d = await api.get(`/api/friends/users?q=${encodeURIComponent(q)}`)
       if (stale) return
       if (!d.ok) flash(d.error, 'danger')
-      setSearchResults(d.ok ? d.users : [])
+      setSearchResults(d.ok ? d.users : null)
       setSearching(false)
     }, 250)
     return () => { stale = true; clearTimeout(id) }
@@ -1440,6 +1434,17 @@ export default function Friends() {
     } else flash(d.error, 'danger')
   }
 
+  const loadHistory = async (person) => {
+    setChatLoad({})
+    const d = await api.get(`/api/friends/${person.username}/history?limit=50`)
+    if (activeChatRef.current?.username !== person.username) return   // another chat was opened meanwhile
+    setChatLoad(d.ok ? null : { failed: d })
+    if (d.ok) {
+      setChatHistory(d.messages)
+      setChatHasMore(!!d.has_more)
+    }
+  }
+
   const openChat = async (person) => {
     activeChatRef.current = person
     activeChatForLoad.current = person
@@ -1465,11 +1470,7 @@ export default function Friends() {
     clearUnread(person.username)
     setConversations(prev => prev.map(c => c.username === person.username ? { ...c, unread: 0 } : c))
     api.post(`/api/friends/${person.username}/read`)
-    const d = await api.get(`/api/friends/${person.username}/history?limit=50`)
-    if (d.ok) {
-      setChatHistory(d.messages)
-      setChatHasMore(!!d.has_more)
-    }
+    await loadHistory(person)
     // preventScroll: a plain focus() scrolls every overflow-hidden ancestor
     // to reveal the input, which drags the shell's content out of frame.
     // Only with a real pointer: on a phone a programmatic focus raises no
@@ -1949,9 +1950,7 @@ export default function Friends() {
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
     <div className={`fr-page page-shell${activeChat ? ' is-chat' : ''}`}>
-      {toast && (
-        <div className={`alert alert-${toast.type} app-toast`} role="alert" aria-live="assertive">{toast.msg}</div>
-      )}
+      <Toast toast={toast} assertive />
 
       {shareOpen && (
         <Modal onClose={() => setShareOpen(false)} title={t('friends.contact.shareTitle')} className="share-contact-modal" scrollable={false}>
@@ -2267,13 +2266,13 @@ export default function Friends() {
                 else loadFriends()
               }} />
               <SearchBox className="my-3" value={searchQuery} onChange={setSearchQuery} placeholder={t('friends.add.searchPlaceholder')} />
-              {searchResults.length === 0 && !searching && (
+              {searchResults?.length === 0 && !searching && (
                 <div className="fr-empty">
                   <i className="fas fa-user-plus" aria-hidden="true" />
                   <p>{searchQuery.trim().length >= 2 ? t('friends.add.noOne') : t('friends.add.typeMore')}</p>
                 </div>
               )}
-              {searchResults.map(u => {
+              {searchResults?.map(u => {
                 const friend  = isFriend(u.username)
                 const waiting = sentSet.has(u.username)
                 return (
@@ -2417,7 +2416,8 @@ export default function Friends() {
 
 
               <div className="fr-msgs" ref={msgsRef} onScroll={onMsgsScroll}>
-                {chatHistory.length === 0 && (
+                {chatLoad && <LoadState of={{ ...chatLoad, reload: () => loadHistory(activeChat) }} />}
+                {!chatLoad && chatHistory.length === 0 && (
                   <div className="fr-empty my-auto"><p>{t('friends.pane.noMessages')}</p></div>
                 )}
                 {chatHistory.length > 0 && (chatHasMore || chatLoadingOlder) && (

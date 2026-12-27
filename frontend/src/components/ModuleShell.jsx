@@ -26,12 +26,10 @@ export function useToast(duration = 4000) {
   return [toast, show]
 }
 
-/* `inline` parks the toast in the page flow (Market puts it right under the
-   tab bar) instead of fixed over the avatar and menu in the top-right. */
-export function Toast({ toast, inline = false, assertive = false }) {
+export function Toast({ toast, assertive = false }) {
   if (!toast) return null
   return (
-    <div className={`alert alert-${toast.type} app-toast${inline ? ' app-toast--inline' : ''}`} role={assertive ? 'alert' : 'status'} aria-live={assertive ? 'assertive' : 'polite'}>
+    <div className={`alert alert-${toast.type} app-toast`} role={assertive ? 'alert' : 'status'} aria-live={assertive ? 'assertive' : 'polite'}>
       {toast.msg}
     </div>
   )
@@ -112,13 +110,13 @@ export function Chips({ label, options, value, onChange, className = '' }) {
  *  tabs, where the eye already is; a fixed toast does not care about order. */
 export default function ModuleShell({
   tabs, tabName, label, tab, onTab,
-  toast = null, inlineToast = false, assertiveToast = false,
+  toast = null, assertiveToast = false,
   children,
 }) {
   return (
     <>
       <TabBar name={tabName} label={label} tabs={tabs} value={tab} onChange={onTab} />
-      <Toast toast={toast} inline={inlineToast} assertive={assertiveToast} />
+      <Toast toast={toast} assertive={assertiveToast} />
       {children}
     </>
   )

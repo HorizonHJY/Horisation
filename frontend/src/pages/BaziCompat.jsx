@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { useI18n } from '../i18n/index.jsx'
 import HandLoader from '../components/HandLoader'
+import LoadState, { useLoad } from '../components/LoadState'
 
 /**
  * BaZi compatibility — pick two of your own charts, see how they fit.
@@ -389,7 +390,8 @@ function History({ items, currentId, onOpen, onHide }) {
 export default function BaziCompat() {
   const { t } = useI18n()
   const [mine, setMine] = useState([])          // the reader's own charts (list_mine)
-  const [history, setHistory] = useState(null)  // past pairings (null = not loaded)
+  const past = useLoad(d => d.items)
+  const { data: history, setData: setHistory } = past
   const [showHistory, setShowHistory] = useState(false)
   const [selfId, setSelfId] = useState('')
   const [otherId, setOtherId] = useState('')
@@ -425,12 +427,8 @@ export default function BaziCompat() {
 
   const stopPoll = () => { clearTimeout(pollRef.current); pollRef.current = null }
 
-  const loadHistory = async () => {
-    const d = await api.get('/api/bazi/compat/readings')
-    if (d.ok) setHistory(d.items)
-  }
   const toggleHistory = () => {
-    if (!showHistory) loadHistory()
+    if (!showHistory) past.load('/api/bazi/compat/readings')
     setShowHistory(v => !v)
   }
 
@@ -510,7 +508,7 @@ export default function BaziCompat() {
 
       {showHistory && (
         <section className="bz-histbox" aria-label={t('bazi.compat.histAria')}>
-          {history ? <History items={history} currentId={item?.id} onOpen={open} onHide={hide} /> : <HandLoader />}
+          {history ? <History items={history} currentId={item?.id} onOpen={open} onHide={hide} /> : <LoadState of={past} />}
         </section>
       )}
 

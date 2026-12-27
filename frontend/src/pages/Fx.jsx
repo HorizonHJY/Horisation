@@ -1,14 +1,14 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
-import { TabBar } from '../components/ModuleShell'
+import { TabBar, Toast, useToast } from '../components/ModuleShell'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
 import { useAuth } from '../App'
 import { useI18n, usePageTitle } from '../i18n'
 import Modal, { ConfirmDialog } from '../components/Modal'
-import HandLoader from '../components/HandLoader'
+import LoadState, { useLoad } from '../components/LoadState'
 
 /* FX — currency-exchange info board + live USD↔CNY rate.
    The platform does not broker trades — every page surface carries a
@@ -559,11 +559,8 @@ export default function Fx() {
   const [rate, setRate]           = useState(null)
   const [history, setHistory]     = useState(null)
   const [rateLoading, setRL]      = useState(true)
-  const [items, setItems]         = useState([])
-  const [myItems, setMyItems]     = useState([])
-  const [loading, setLoading]     = useState(true)
   const [posting, setPosting]     = useState(false)
-  const [error, setError]         = useState('')
+  const [toast, showToast] = useToast()
   const [detail, setDetail]       = useState(null)
   const [editing, setEditing]     = useState(null)
   const [confirmDel, setConfirmDel] = useState(null)
@@ -576,70 +573,55 @@ export default function Fx() {
     ])
     setRate(r); setHistory(h); setRL(false)
   }, [])
-
-  const loadBrowse = useCallback(async () => {
-    setLoading(true); setError('')
-    const d = await api.get('/api/market/fx')
-    if (d.ok) setItems(d.items || []); else setError(d.error || t('fx.loadFailed'))
-    setLoading(false)
-  }, [t])
-
-  const loadMine = useCallback(async () => {
-    if (!user) return
-    setLoading(true); setError('')
-    const d = await api.get('/api/market/fx/mine')
-    if (d.ok) setMyItems(d.items || []); else setError(d.error || t('fx.loadFailed'))
-    setLoading(false)
-  }, [user, t])
-
   useEffect(() => { loadRate() }, [loadRate])
-  useEffect(() => {
-    if (subTab === 'browse') loadBrowse()
-    if (subTab === 'mine')   loadMine()
-  }, [subTab, loadBrowse, loadMine])
+
+  // Refreshing the list that is showing keeps it on screen, and the place in it.
+  const list = useLoad(d => d.items || [], showToast)
+  const { load, reload } = list
+  const url = `/api/market/fx${subTab === 'mine' ? '/mine' : ''}`
+  useEffect(() => { if (subTab !== 'create') load(url) }, [subTab, url, load])
 
   const submitNew = async (payload) => {
     if (posting) return
     if (!requireAuth(t('fx.postAction'))) return
-    setPosting(true); setError('')
+    setPosting(true)
     const d = await withLoading(api.post('/api/market/fx', payload), { label: t('fx.postingLabel') })
     setPosting(false)
-    if (!d.ok) { setError(d.error || t('fx.postFailed')); return }
-    setSubTab('mine'); loadMine()
+    if (!d.ok) { showToast(d.error || t('fx.postFailed'), 'danger'); return }
+    setSubTab('mine')
   }
 
   const saveEdit = async (payload) => {
     if (!editing) return
-    setPosting(true); setError('')
+    setPosting(true)
     const d = await api.put(`/api/market/fx/${editing.id}`, payload)
     setPosting(false)
-    if (!d.ok) { setError(d.error || t('fx.saveFailed')); return }
-    setEditing(null); loadMine(); if (subTab === 'browse') loadBrowse()
+    if (!d.ok) { showToast(d.error || t('fx.saveFailed'), 'danger'); return }
+    setEditing(null); reload()
   }
 
   const markDone = async (p) => {
     const d = await api.post(`/api/market/fx/${p.id}/done`)
-    if (!d.ok) { setError(d.error); return }
-    loadMine(); if (subTab === 'browse') loadBrowse()
+    if (!d.ok) { showToast(d.error, 'danger'); return }
+    reload()
   }
   const reopen = async (p) => {
     const d = await api.post(`/api/market/fx/${p.id}/reopen`)
-    if (!d.ok) { setError(d.error); return }
-    loadMine(); if (subTab === 'browse') loadBrowse()
+    if (!d.ok) { showToast(d.error, 'danger'); return }
+    reload()
   }
   const askDelete = (p) => { setDetail(null); setConfirmDel(p) }
   const doDelete = async () => {
     const p = confirmDel; setConfirmDel(null)
     if (!p) return
     const d = await api.delete(`/api/market/fx/${p.id}`)
-    if (!d.ok) { setError(d.error); return }
-    loadMine(); if (subTab === 'browse') loadBrowse()
+    if (!d.ok) { showToast(d.error, 'danger'); return }
+    reload()
   }
-
-  const list = subTab === 'mine' ? myItems : items
 
   return (
     <div className="fx-page page-shell">
+      <Toast toast={toast} assertive />
       <PageHead title={t('fx.title')} icon={pageIcon('/fx')} />
 
       <RateCard rate={rate} history={history} loading={rateLoading} onRefresh={loadRate} />
@@ -648,17 +630,15 @@ export default function Fx() {
 
       <TabBar name="fx-subtab" label={t('fx.title')} tabs={SUB_TABS} value={subTab} onChange={setSubTab} className="my-4" />
 
-      {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
-
       {subTab === 'create' ? (
         canPost ? (
           <FxForm onSubmit={submitNew} busy={posting} onCancel={() => setSubTab('browse')} />
         ) : (
           <FxApplyCard />
         )
-      ) : loading ? (
-        <div className="text-center py-5"><HandLoader /></div>
-      ) : list.length === 0 ? (
+      ) : list.data === null ? (
+        <LoadState of={list} />
+      ) : list.data.length === 0 ? (
         <div className="fx-empty text-center py-5">
           <i className="fas fa-money-bill-transfer fa-2x mb-3 text-muted" aria-hidden="true" />
           <p className="text-muted mb-3">
@@ -673,7 +653,7 @@ export default function Fx() {
         </div>
       ) : (
         <div className="fx-grid">
-          {list.map(p => <FxCard key={p.id} p={p} onOpen={setDetail} />)}
+          {list.data.map(p => <FxCard key={p.id} p={p} onOpen={setDetail} />)}
         </div>
       )}
 
