@@ -69,6 +69,7 @@ async function run(browser, base, { width, height, lang, theme }) {
   // A few rounds elsewhere first: leaving a level and coming back keeps the record.
   await chooseLevel('ice')
   await shot('1-face-down')
+  check(`${tag} face-down prompts stay out of the DOM`, await page.locator('.tod-card__text').count() === 0)
   const ice = await flipBoth()
   await shot('2-turned-over')
   let clipped = 0
@@ -83,7 +84,8 @@ async function run(browser, base, { width, height, lang, theme }) {
     const cards = await flipBoth()
     ice.push(...cards)
     seen.push(...cards)
-    if (await page.$$eval('.tod-card__front', els => els.some(e => e.scrollHeight > e.clientHeight + 1))) clipped += 1
+    if (await page.$$eval('.tod-card__front, .tod-card__inner', els => els.some(e =>
+      e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1))) clipped += 1
   }
   check(`${tag} the whole level, none twice`, new Set(seen).size === seen.length && ice.length === size * 2, `${new Set(seen).size}/${seen.length}`)
   check(`${tag} text fits the card`, clipped === 0, `${clipped} clipped`)
@@ -103,6 +105,33 @@ async function run(browser, base, { width, height, lang, theme }) {
     round.push(await page.$eval(`${TRUTH} .tod-card__text`, e => e.textContent))
   }
   check(`${tag} eight swaps in one round, none twice`, new Set(round).size === round.length)
+
+  // A fixed pair makes timer, rating and worst-case wrapping deterministic.
+  const longest = BANK.reduce((a, b) => a.text.length >= b.text.length ? a : b)
+  const prompts = ['truth', 'dare'].map(kind => ({
+    id: 'fixture-' + kind, kind, level: 'ice', text: longest.text, timer: kind === 'dare' ? 2 : null,
+  }))
+  await context.route('**/api/tod/prompts*', json({ ok: true, prompts, my_ratings: {} }))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await chooseLevel('ice')
+  const bottom = () => page.locator('.tod-foot').evaluate(e => e.getBoundingClientRect().top + scrollY)
+  const before = await bottom()
+  await page.locator('.tod-card__inner').first().press('Enter')
+  await page.locator('.tod-card__inner').last().press('Space')
+  await page.waitForSelector('.tod-timer')
+  check(`${tag} longest prompts fit`, await page.$$eval('.tod-card__inner, .tod-card__front', els =>
+    els.every(e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1)))
+  check(`${tag} controls stay put`, Math.abs(await bottom() - before) <= 1)
+  check(`${tag} reduced motion`, await page.locator('.tod-page').evaluate(e => !e.getAnimations({ subtree: true }).length))
+  await page.waitForSelector('.tod-timer.is-done')
+  await page.locator('.tod-mini--done').first().click()
+  await page.locator('.tod-star').last().click()
+  await page.locator('.tod-tag').last().click()
+  const saved = page.waitForRequest('**/api/tod/rate')
+  await page.locator('.tod-submit').click()
+  const rating = (await saved).postDataJSON()
+  check(`${tag} translated rating preserves wire value`, rating.rating === 5 &&
+    rating.prompt_id === prompts[0].id && rating.tags[0] === translate('zh', 'games.truthOrDare.tag.fun'))
 
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   check(`${tag} no horizontal overflow`, wide <= 0, `${wide}px`)

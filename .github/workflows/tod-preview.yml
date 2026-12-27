@@ -1,0 +1,39 @@
+name: Truth or Dare preview
+on:
+  pull_request:
+    paths:
+      - frontend/src/pages/TruthOrDare.jsx
+      - frontend/src/pages/tod/**
+      - frontend/tests/tod-*.mjs
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Prepare browser and Chinese fonts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Check deals and record the two stages
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
+          node tests/tod-deal-check.mjs
+          SHOT_DIR="$RUNNER_TEMP/tod" node tests/tod-preview.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: truth-or-dare-preview
+          path: ${{ runner.temp }}/tod
+          retention-days: 14
