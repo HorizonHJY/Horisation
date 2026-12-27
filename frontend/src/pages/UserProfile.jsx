@@ -4,6 +4,7 @@ import { api } from '../api'
 import AddFriendButton from '../components/AddFriendButton'
 import { useAuth } from '../App'
 import HandLoader from '../components/HandLoader'
+import { TabBar } from '../components/ModuleShell'
 import { fmtDateJoin } from '../utils'
 import ReviewComposer from '../components/ReviewComposer'
 import Cat from '../components/CatArt'
@@ -376,22 +377,10 @@ export default function UserProfile() {
 
       {/* ── Reviews + Wall ─────────────────────────────────────────── */}
       <div className="card p-3 mt-4">
-        <div className="btn-group btn-group-sm mb-3" role="tablist" style={{ alignSelf: 'flex-start' }}>
-          <button
-            className={`btn ${tab === 'reviews' ? 'btn-primary' : 'btn-outline-secondary'}`}
-            onClick={() => setTab('reviews')}
-          >
-            <i className="fas fa-star me-1" aria-hidden="true" />
-            {rating ? t('profile.tabs.reviewsWithCount', { count: rating.count }) : t('profile.tabs.reviews')}
-          </button>
-          <button
-            className={`btn ${tab === 'wall' ? 'btn-primary' : 'btn-outline-secondary'}`}
-            onClick={() => setTab('wall')}
-          >
-            <i className="fas fa-comment-dots me-1" aria-hidden="true" />
-            {wall.length ? t('profile.tabs.wallWithCount', { count: wall.length }) : t('profile.tabs.wall')}
-          </button>
-        </div>
+        <TabBar name="user-tab" label={profile?.display_name || username} value={tab} onChange={setTab} className="mb-3" tabs={[
+          { key: 'reviews', icon: 'fa-star', label: rating ? t('profile.tabs.reviewsWithCount', { count: rating.count }) : t('profile.tabs.reviews') },
+          { key: 'wall', icon: 'fa-comment-dots', label: wall.length ? t('profile.tabs.wallWithCount', { count: wall.length }) : t('profile.tabs.wall') },
+        ]} />
 
         {tab === 'reviews' && (
           <div>

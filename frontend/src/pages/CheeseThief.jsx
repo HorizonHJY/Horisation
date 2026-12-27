@@ -444,12 +444,10 @@ export default function CheeseThief() {
         <div className="ct-entry__cards">
           <section className="ct-card">
             <h2>{tx('createTitle')}</h2>
-            <p>{tx('createHint')}</p>
             <button type="button" className="ct-btn ct-btn--primary" onClick={create} disabled={busy}>{tx('createBtn')}</button>
           </section>
           <section className="ct-card">
             <h2>{tx('joinTitle')}</h2>
-            <p>{tx('joinHint')}</p>
             <div className="ct-joinrow">
               <input className="ct-input" value={code} maxLength={8} inputMode="text" autoCapitalize="characters"
                      autoComplete="off" spellCheck={false} aria-label={tx('roomCode')}
@@ -750,7 +748,6 @@ export default function CheeseThief() {
     <div className="ct page-shell">
       <PageHead
         title={tx('title')} icon={pageIcon('/fun/cheese-thief')}
-        sub={tx('tagline')}
         actions={room && (
           <div className="ct-headactions">
             <button type="button" className="ct-iconbtn ct-iconbtn--text" onClick={leave}>

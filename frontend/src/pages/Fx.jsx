@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
+import { TabBar } from '../components/ModuleShell'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
@@ -639,22 +640,13 @@ export default function Fx() {
 
   return (
     <div className="fx-page page-shell">
-      <PageHead title={t('fx.title')} icon={pageIcon('/fx')} sub={t('fx.subtitle')} />
+      <PageHead title={t('fx.title')} icon={pageIcon('/fx')} />
 
       <RateCard rate={rate} history={history} loading={rateLoading} onRefresh={loadRate} />
 
       <Disclaimer />
 
-      <div className="radio-inputs my-4">
-        {SUB_TABS.map(tab => (
-          <label className="radio" key={tab.key}>
-            <input type="radio" name="fx-subtab"
-                   checked={subTab === tab.key}
-                   onChange={() => setSubTab(tab.key)} />
-            <span className="name">{tab.label}</span>
-          </label>
-        ))}
-      </div>
+      <TabBar name="fx-subtab" label={t('fx.title')} tabs={SUB_TABS} value={subTab} onChange={setSubTab} className="my-4" />
 
       {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
 

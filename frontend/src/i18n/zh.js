@@ -430,7 +430,6 @@ const zh = {
   "fx": {
     "postAction": "发布换汇信息",
     "title": "换汇",
-    "subtitle": "实时汇率 + 换汇信息板。发布你的换汇意向，直接私信联系对方。",
     "tabs": {
       "browse": "浏览",
       "mine": "我的发布",
@@ -596,7 +595,6 @@ const zh = {
     },
     "add": {
       "searchPlaceholder": "按用户名或昵称搜索",
-      "search": "搜索",
       "noOne": "没有找到这个人。",
       "typeMore": "至少输入 2 个字符。",
       "openChatWith": "打开与 {name} 的聊天",
@@ -783,7 +781,6 @@ const zh = {
   },
   "groups": {
     "title": "群组",
-    "subtitle": "发现兴趣圈子，建自己的群，遇见同好。",
     "new": "建群",
     "loading": "加载中…",
     "empty": "还没有群，建一个开始吧",
@@ -829,7 +826,6 @@ const zh = {
     },
     "discover": {
       "searchPlaceholder": "搜索群组…",
-      "searchAria": "搜索群组",
       "allCategories": "全部",
       "noResults": "没有匹配的群组。",
       "empty": "还没有公开群，来开一个吧！"
@@ -886,7 +882,6 @@ const zh = {
       "descHint": "最多 500 字。",
       "category": "分类",
       "categoryPlaceholder": "比如徒步、美食、学习",
-      "categoryHint": "选一个最接近的分类，其他人通过它筛选。",
       "recruit": "想找谁",
       "recruitPlaceholder": "想找怎样的人加入？有什么群规？",
       "recruitHint": "最多 200 字。",
@@ -924,7 +919,6 @@ const zh = {
       "invite": "邀请好友",
       "inviteTitle": "邀请好友",
       "inviteSubmit": "邀请所选好友",
-      "inviteHint": "选择要加入这个群的好友。",
       "inviteEmpty": "暂无可邀请的好友。",
       "inviteLoading": "正在加载好友…",
       "inviteError": "无法邀请好友，请重试。",
@@ -1039,8 +1033,6 @@ const zh = {
       "closed": "已关闭"
     },
     "searchPlaceholder": "搜索任务…",
-    "searchLabel": "搜索任务",
-    "clearSearch": "清除搜索",
     "filter": {
       "kind": "类型",
       "category": "分类",
@@ -1123,7 +1115,6 @@ const zh = {
   },
   "sublets": {
     "title": "房源",
-    "subtitle": "转租与房东直租：公寓名称、租金、日期、房型、区域、家具、描述。",
     "tabs": {
       "browse": "浏览",
       "mine": "我的房源",
@@ -1230,8 +1221,7 @@ const zh = {
   "home": {
     "friend": "朋友",
     "quickAccess": {
-      "title": "常用功能",
-      "subtitle": "常用功能 — 一键直达"
+      "title": "常用功能"
     },
     "features": {
       "market": {
@@ -1482,6 +1472,7 @@ const zh = {
     "save": "保存",
     "edit": "编辑",
     "loading": "加载中…",
+    "clearSearch": "清空搜索",
     "selectAll": "全选",
     "cannotUndo": "此操作无法撤销。",
     "back": "返回",
@@ -1885,9 +1876,7 @@ const zh = {
         "myListings": "我的商品",
         "meetup": "预约时间"
       },
-      "searchLabel": "搜索商品",
       "searchPlaceholder": "搜索商品…",
-      "clearSearch": "清空搜索",
       "category": "分类",
       "delivery": "交付方式",
       "justListed": "最新发布",
@@ -3269,8 +3258,7 @@ const zh = {
     "saveToMine": "保存到我的行程",
     "tabsLabel": "成员、行程或费用",
     "ctx": {
-      "entries": "{n} 个安排",
-      "expenses": "记一笔，自动算清谁该给谁"
+      "entries": "{n} 个安排"
     },
     "addDay": "添加一天",
     "addEntry": "添加项目",
@@ -3516,12 +3504,9 @@ const zh = {
       },
       "legend": "桌上的老鼠",
       "title": "奶酪大盗",
-      "tagline": "4 到 8 人围坐一桌，一人一部手机。",
       "createTitle": "开一桌",
-      "createHint": "你当房主，把房间码或链接发给朋友。",
       "createBtn": "创建房间",
       "joinTitle": "加入一桌",
-      "joinHint": "输入房主给的 6 位房间码。",
       "joinPlaceholder": "如 K7M2QX",
       "joinBtn": "加入",
       "needCode": "先输入房间码。",
@@ -3738,10 +3723,8 @@ const zh = {
       "startFailed": "开始失败",
       "revealFailed": "揭晓失败",
       "createTitle": "创建房间",
-      "createHint": "拉朋友进来，3 人起。",
       "createBtn": "创建房间",
       "joinTitle": "加入房间",
-      "joinHint": "输入房主给你的 6 位房间码。",
       "joinPlaceholder": "例如 K7M2QX",
       "joinBtn": "加入",
       "leaveRoom": "离开房间",

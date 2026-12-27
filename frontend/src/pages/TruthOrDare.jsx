@@ -140,10 +140,9 @@ export default function TruthOrDare() {
     <div className="tod-page page-shell page-shell--narrow">
       <PageHead
         title={t('games.truthOrDare.title')} icon={pageIcon('/fun/truth-or-dare')}
-        sub={t(`games.truthOrDare.level.${level}`)}
         actions={(
           <button className="tod-back" onClick={() => { setLevel(null); clearInterval(tickRef.current) }}>
-            {`← ${t('games.truthOrDare.changeLevel')}`}
+            {`← ${t(`games.truthOrDare.level.${level}`)} · ${t('games.truthOrDare.changeLevel')}`}
           </button>
         )}
       />

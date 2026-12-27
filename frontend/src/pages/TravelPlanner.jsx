@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
+import { TabBar } from '../components/ModuleShell'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { roundCents } from '../lib/roundCents'
@@ -717,28 +718,16 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
           </button>
         </div>
       )}
-      {/* Plan / Expenses switch. A segmented control rather than a pill pair:
-          the two panels below look nothing alike, and the switch should say
-          which one you are in before you scroll. */}
-      <div className="tp-switch" role="tablist" aria-label={t('travel.tabsLabel')}>
-        {[{ k: 'members', labelKey: 'travel.tab.members', icon: 'fa-users' }, { k: 'plan', labelKey: 'travel.tab.plan', icon: 'fa-route' }, { k: 'expenses', labelKey: 'travel.tab.expenses', icon: 'fa-receipt' }].map(tab => (
-          <button
-            key={tab.k}
-            role="tab"
-            aria-selected={view === tab.k}
-            className={`tp-switch__btn${view === tab.k ? ' is-on' : ''}`}
-            onClick={() => setView(tab.k)}
-          >
-            <i className={`fas ${tab.icon}`} aria-hidden="true" />
-            {t(tab.labelKey)}
-          </button>
-        ))}
-      </div>
-      <div className="tp-context">
-        {view === 'plan'
-          ? <>{t('travel.days', { count: plan.num_days, n: plan.num_days })}{t('common.listSep')}{t('travel.ctx.entries', { count: plan.entries.length, n: plan.entries.length })}</>
-          : view === 'expenses' && t('travel.ctx.expenses')}
-      </div>
+      <TabBar name="trip-view" label={t('travel.tabsLabel')} value={view} onChange={setView} tabs={[
+        { key: 'members', label: t('travel.tab.members'), icon: 'fa-users' },
+        { key: 'plan', label: t('travel.tab.plan'), icon: 'fa-route' },
+        { key: 'expenses', label: t('travel.tab.expenses'), icon: 'fa-receipt' },
+      ]} />
+      {view === 'plan' && (
+        <div className="tp-context">
+          {t('travel.days', { count: plan.num_days, n: plan.num_days })}{t('common.listSep')}{t('travel.ctx.entries', { count: plan.entries.length, n: plan.entries.length })}
+        </div>
+      )}
       <div className="tp-rule" />
 
       {view === 'members' ? (

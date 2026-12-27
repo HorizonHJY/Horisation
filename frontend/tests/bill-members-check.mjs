@@ -67,7 +67,7 @@ async function check(width, lang, dict, theme) {
   async function open() {
     await page.goto(server.base + '/bill-split', { waitUntil: 'networkidle' })
     await page.getByText(bill.name, { exact: true }).click()
-    await page.getByRole('button', { name: dict.bill.tab.members }).click()
+    await page.locator('[data-tab="participants"]').click()
     await panel.waitFor()
   }
   async function shot(state) {

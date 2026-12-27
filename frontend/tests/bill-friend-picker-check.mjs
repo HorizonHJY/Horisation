@@ -103,7 +103,7 @@ async function check(width, lang, dict, theme) {
   const openMembers = async () => {
     await page.goto(server.base + '/bill-split', { waitUntil: 'networkidle' })
     await page.getByText('Group dinner', { exact: true }).click()
-    await page.getByRole('button', { name: dict.bill.tab.members }).click()
+    await page.locator('[data-tab="participants"]').click()
     await pick.waitFor()
   }
   const shot = async (state) => {

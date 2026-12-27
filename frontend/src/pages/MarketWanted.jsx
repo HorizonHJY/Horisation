@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { TabBar } from '../components/ModuleShell'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
 import { ConfirmDialog } from '../components/Modal'
@@ -294,16 +295,7 @@ export default function MarketWanted({ categories, user }) {
 
   return (
     <div className="market-wanted">
-      <div className="radio-inputs mb-4">
-        {SUB_TABS(user, t).map(tab => (
-          <label className="radio" key={tab.key}>
-            <input type="radio" name="wanted-subtab"
-                   checked={subTab === tab.key}
-                   onChange={() => setSubTab(tab.key)} />
-            <span className="name">{tab.label}</span>
-          </label>
-        ))}
-      </div>
+      <TabBar name="wanted-subtab" label={t('market.browse.tabs.wanted')} tabs={SUB_TABS(user, t)} value={subTab} onChange={setSubTab} />
 
       {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
 

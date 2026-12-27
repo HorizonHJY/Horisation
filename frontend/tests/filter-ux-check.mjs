@@ -87,7 +87,7 @@ async function layoutChecks(page, ctx) {
     }).slice(0, 5).map(el => `${el.tagName}.${el.className}`.slice(0, 60))
     const sideScroll = [...document.querySelectorAll('main *, .page *')].filter(el => {
       const cs = getComputedStyle(el)
-      return /auto|scroll/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1 && !el.classList.contains('radio-inputs--scroll')
+      return /auto|scroll/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1 && !el.classList.contains('radio-inputs')
     }).map(el => `${el.tagName}.${el.className}`.slice(0, 60))
     return { scrollW: document.scrollingElement.scrollWidth, vw, wide, sideScroll,
              oldBars: document.querySelectorAll('.market-filter-scroll, .market-filter-chips').length,

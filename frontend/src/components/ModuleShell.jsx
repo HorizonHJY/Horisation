@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
+import { NavLink } from 'react-router-dom'
 import { useI18n } from '../i18n'
 
-/* ModuleShell — the pieces every tabbed module page (Market, Tasks) used to
-   carry as private copies: the toast hook and its alert, the radio-pill tab
-   bar, and the search box. Markup and class names are the ones index.css
-   already styles (`.radio-inputs`, `.search`, `.app-toast`); nothing here
-   adds a style. Every label is passed in already translated, so this file
-   never reaches into a page's dictionary namespace. */
+/* ModuleShell — the pieces pages share instead of keeping private copies: the
+   toast, the section switch (TabBar), the search box (SearchBox) and the filter
+   pills (Chips). Their look lives in index.css (`.radio-inputs`, `.search`,
+   `.cat-chips`), so one change there reaches every page. Labels are passed in
+   already translated. */
 
 // ── Toast ─────────────────────────────────────────────────────────────────────
 /** [toast, show]. `show(msg, type)` replaces any toast still on screen and
@@ -38,25 +38,33 @@ export function Toast({ toast, inline = false, assertive = false }) {
 }
 
 // ── Tab bar ───────────────────────────────────────────────────────────────────
-/** The radio-pill switcher. `tabs` is [{ key, label, badge? }]; a numeric
- *  `badge` renders as the red count pill after the label. `scroll` lets the
- *  row pan on a phone instead of wrapping (Market's five tabs). */
-export function TabBar({ name, tabs, value, onChange, scroll = false, className = 'mb-4' }) {
+/** The one section switch of the site. `tabs` is [{ key, label, icon?, badge?,
+ *  to?, end? }]: `icon` is a Font Awesome name, a numeric `badge` is the red
+ *  count after the label, and tabs with a `to` are links to other pages. */
+export function TabBar({ name, tabs, value, onChange, label, disabled, className = 'mb-4' }) {
   const { fmt } = useI18n()
+  const inner = tab => (
+    <span className="name">
+      {tab.icon && <i className={`fas ${tab.icon}`} aria-hidden="true" />}
+      {tab.label}
+      {tab.badge > 0 && <span className="radio-inputs__badge">{tab.badge > 99 ? '99+' : fmt.number(tab.badge)}</span>}
+    </span>
+  )
+  if (tabs[0].to) return (
+    <nav className={`radio-inputs ${className}`} aria-label={label}>
+      {tabs.map(tab => <NavLink className="radio" key={tab.key} to={tab.to} end={tab.end}>{inner(tab)}</NavLink>)}
+    </nav>
+  )
+  const pick = (e, key) => {
+    onChange(key)
+    e.currentTarget.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
   return (
-    <div className={`radio-inputs${scroll ? ' radio-inputs--scroll' : ''} ${className}`.trim()}>
+    <div className={`radio-inputs ${className}`} role="radiogroup" aria-label={label}>
       {tabs.map(tab => (
-        <label className="radio" key={tab.key}>
-          <input
-            type="radio"
-            name={name}
-            checked={value === tab.key}
-            onChange={() => onChange(tab.key)}
-          />
-          <span className="name">
-            {tab.label}
-            {tab.badge ? <span className="badge rounded-pill ms-1" style={{ background: '#c0392b', color: '#fff', fontSize: '.7rem', verticalAlign: 'middle' }}>{fmt.number(tab.badge)}</span> : null}
-          </span>
+        <label className="radio" key={tab.key} data-tab={tab.key}>
+          <input type="radio" name={name} checked={value === tab.key} disabled={disabled} onChange={e => pick(e, tab.key)} />
+          {inner(tab)}
         </label>
       ))}
     </div>
@@ -64,29 +72,36 @@ export function TabBar({ name, tabs, value, onChange, scroll = false, className 
 }
 
 // ── Search box ────────────────────────────────────────────────────────────────
-/** One text field with a decorative magnifier and a clear button that only
- *  shows while there is text. `label` names the field for screen readers;
- *  `clearLabel` is the clear button's accessible name. */
-export function SearchBox({ id, value, onChange, placeholder, label, clearLabel, className = '' }) {
+/** The one search box of the site. The placeholder is also its accessible
+ *  name; the clear button only shows while there is text. */
+export function SearchBox({ id, value, onChange, placeholder, className = '' }) {
+  const { t } = useI18n()
+  const clear = e => { onChange(''); e.currentTarget.previousElementSibling.focus() }
   return (
-    <div className={`search ${className}`.trim()}>
-      <label className="visually-hidden" htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        className="search__input"
-        type="search"
-        placeholder={placeholder}
-        value={value}
-        onChange={e => onChange(e.target.value)}
-      />
-      <span className="search__button" aria-hidden="true">
-        <i className="fas fa-search" aria-hidden="true" />
-      </span>
+    <div className={`search ${className}`}>
+      <i className="fas fa-search" aria-hidden="true" />
+      <input id={id} type="search" placeholder={placeholder} aria-label={placeholder}
+             value={value} onChange={e => onChange(e.target.value)} />
       {value && (
-        <button className="search__clear" type="button" onClick={() => onChange('')} aria-label={clearLabel}>
+        <button type="button" onClick={clear} aria-label={t('common.clearSearch')}>
           <i className="fas fa-times" aria-hidden="true" />
         </button>
       )}
+    </div>
+  )
+}
+
+// ── Filter chips ──────────────────────────────────────────────────────────────
+/** One row of pick-one filter pills. `options` is [{ key, label, icon? }]. */
+export function Chips({ label, options, value, onChange, className = '' }) {
+  return (
+    <div className={`cat-chips ${className}`} role="group" aria-label={label}>
+      {options.map(o => (
+        <button key={o.key} type="button" className={`cat-chip${value === o.key ? ' is-on' : ''}`}
+                aria-pressed={value === o.key} onClick={() => onChange(o.key)}>
+          {o.icon && <i className={`fas ${o.icon}`} aria-hidden="true" />}{o.label}
+        </button>
+      ))}
     </div>
   )
 }
@@ -96,13 +111,13 @@ export function SearchBox({ id, value, onChange, placeholder, label, clearLabel,
  *  tab. The toast sits between the two so an inline toast lands under the
  *  tabs, where the eye already is; a fixed toast does not care about order. */
 export default function ModuleShell({
-  tabs, tabName, tab, onTab, scrollTabs = false, tabsClassName,
+  tabs, tabName, label, tab, onTab,
   toast = null, inlineToast = false, assertiveToast = false,
   children,
 }) {
   return (
     <>
-      <TabBar name={tabName} tabs={tabs} value={tab} onChange={onTab} scroll={scrollTabs} className={tabsClassName} />
+      <TabBar name={tabName} label={label} tabs={tabs} value={tab} onChange={onTab} />
       <Toast toast={toast} inline={inlineToast} assertive={assertiveToast} />
       {children}
     </>

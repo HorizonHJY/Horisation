@@ -115,7 +115,7 @@ async function run(width, lang) {
   assert.equal(await a.page.locator('.tp-planhead__intro').innerText(), T.intro, 'the introduction stays')
 
   // Members: Bill Split's panel, on the trip's own bill.
-  await a.page.getByRole('tab', { name: D.tab.members }).click()
+  await a.page.locator('[data-tab="members"]').click()
   const people = a.page.locator('.bill-members')
   await people.locator('tbody tr').first().waitFor()
   const B = (lang === 'zh' ? zh : en).bill.members
@@ -125,8 +125,8 @@ async function run(width, lang) {
   const joiner = await browser.newContext()
   await joiner.request.post(`${base}/api/auth/login`, { data: { username: reader[0], password: reader[1] } })
   assert.equal((await joiner.request.post(`${base}/api/travel/plans/${planId}/save`, { data: {} })).status(), 200)
-  await a.page.getByRole('tab', { name: D.tab.plan }).click()
-  await a.page.getByRole('tab', { name: D.tab.members }).click()
+  await a.page.locator('[data-tab="plan"]').click()
+  await a.page.locator('[data-tab="members"]').click()
   await people.locator('tbody tr').nth(2).waitFor()
   await a.page.locator('.tp-toast').waitFor({ state: 'detached' })
   await shot(a.page, '04-members')
@@ -142,7 +142,7 @@ async function run(width, lang) {
   const theirs = await (await joiner.request.get(`${base}/api/travel/my`)).json()
   assert.ok(!theirs.plans.some(p => p.id === planId), 'and is off the trip when removed')
   await joiner.close()
-  await a.page.getByRole('tab', { name: D.tab.plan }).click()
+  await a.page.locator('[data-tab="plan"]').click()
 
   await a.page.getByRole('button', { name: D.guide.open }).click()
   const dialog = a.page.getByRole('dialog').first()

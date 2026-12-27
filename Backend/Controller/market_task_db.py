@@ -126,10 +126,9 @@ def get_all_tasks(category: str = '', search: str = '', kind: str = '') -> list[
         if kind:
             q = q.filter(Task.kind == kind)
         if search:
-            pattern = f'%{search}%'
             q = q.filter(
-                Task.title.ilike(pattern) |
-                Task.description.ilike(pattern)
+                Task.title.icontains(search, autoescape=True) |
+                Task.description.icontains(search, autoescape=True)
             )
         rows = q.order_by(Task.created_at.desc()).all()
         return _enrich_tasks(rows)

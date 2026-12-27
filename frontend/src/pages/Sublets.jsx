@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
+import { Chips, TabBar } from '../components/ModuleShell'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
@@ -564,31 +565,13 @@ export default function Sublets() {
 
   return (
     <div className="sl-page page-shell">
-      <PageHead title={t('sublets.title')} icon={pageIcon('/sublets')} sub={t('sublets.subtitle')} />
+      <PageHead title={t('sublets.title')} icon={pageIcon('/sublets')} />
 
-      <div className="radio-inputs mb-4">
-        {SUB_TABS.map(t => (
-          <label className="radio" key={t.key}>
-            <input type="radio" name="sl-subtab"
-                   checked={subTab === t.key}
-                   onChange={() => setSubTab(t.key)} />
-            <span className="name">{t.label}</span>
-          </label>
-        ))}
-      </div>
+      <TabBar name="sl-subtab" label={t('sublets.title')} tabs={SUB_TABS} value={subTab} onChange={setSubTab} />
 
       {subTab !== 'create' && (
-        <div className="sl-type-filter mb-3" role="tablist" aria-label={t('sublets.form.typeLabel')}>
-          {['all', ...LISTING_TYPES].map(code => (
-            <button key={code} type="button"
-                    className={`btn btn-sm ${typeFilter === code ? 'btn-primary' : 'btn-outline-primary'}`}
-                    style={{ marginRight: 6 }}
-                    aria-pressed={typeFilter === code}
-                    onClick={() => setTypeFilter(code)}>
-              {t(`sublets.types.${code}`)}
-            </button>
-          ))}
-        </div>
+        <Chips className="mb-4" label={t('sublets.form.typeLabel')} value={typeFilter} onChange={setTypeFilter}
+               options={['all', ...LISTING_TYPES].map(key => ({ key, label: t(`sublets.types.${key}`) }))} />
       )}
 
       {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}

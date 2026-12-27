@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
+import { Chips, SearchBox, TabBar } from '../components/ModuleShell'
 import { useLocation } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
@@ -251,7 +252,6 @@ function GroupForm({ initial, categories = [], busy, submitLabel, savingLabel, o
             </option>
           ))}
         </select>
-        <small className="gr-form__hint">{t('groups.form.categoryHint')}</small>
       </div>
 
       <div className="gr-form__row">
@@ -462,7 +462,6 @@ function InviteFriendsModal({ detail, onClose, onInvited, showToast }) {
                     aria-label={t('common.close')} onClick={close} />
           </div>
           <div className="modal-body">
-            <p className="gr-form__hint">{t('groups.room.inviteHint')}</p>
             {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
             {loading ? (
               <div className="gr-empty" role="status">{t('groups.room.inviteLoading')}</div>
@@ -1128,41 +1127,19 @@ export default function Groups() {
   return (
     <div className="gr-page gr-page--list page-shell">
       <Toast toast={toast} />
-      <PageHead title={t('groups.title')} icon={pageIcon('/groups')} sub={t('groups.subtitle')} />
+      <PageHead title={t('groups.title')} icon={pageIcon('/groups')} />
 
-      <div className="radio-inputs mb-3">
-        {TABS.map(x => (
-          <label className="radio" key={x.key}>
-            <input type="radio" name="gr-tab"
-                   checked={tab === x.key}
-                   onChange={() => setTab(x.key)} />
-            <span className="name">{x.label}</span>
-          </label>
-        ))}
-      </div>
+      <TabBar name="gr-tab" label={t('groups.title')} tabs={TABS} value={tab} onChange={setTab} />
 
       {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
 
       {tab === 'discover' && (
         <div className="gr-filters">
-          <input className="form-control gr-search" type="search"
-                 value={search} onChange={e => setSearch(e.target.value)}
-                 placeholder={t('groups.discover.searchPlaceholder')}
-                 aria-label={t('groups.discover.searchAria')} />
-          <div className="gr-cats">
-            <button type="button"
-                    className={`gr-cat${!category ? ' gr-cat--on' : ''}`}
-                    onClick={() => setCategory('')}>
-              {t('groups.discover.allCategories')}
-            </button>
-            {categoryList.map(c => (
-              <button type="button" key={c.slug}
-                      className={`gr-cat${category === c.slug ? ' gr-cat--on' : ''}`}
-                      onClick={() => setCategory(c.slug)}>
-                {(lang === 'zh' && c.label_zh) || c.label}
-              </button>
-            ))}
-          </div>
+          <SearchBox value={search} onChange={setSearch} placeholder={t('groups.discover.searchPlaceholder')} />
+          <Chips label={t('groups.form.category')} value={category} onChange={setCategory} options={[
+            { key: '', label: t('groups.discover.allCategories') },
+            ...categoryList.map(c => ({ key: c.slug, label: (lang === 'zh' && c.label_zh) || c.label })),
+          ]} />
         </div>
       )}
 

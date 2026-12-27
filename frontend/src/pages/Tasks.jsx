@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
 import HandLoader from '../components/HandLoader'
-import ModuleShell, { useToast, SearchBox } from '../components/ModuleShell'
+import ModuleShell, { useToast, Chips, SearchBox } from '../components/ModuleShell'
 import { useI18n, usePageTitle, errText } from '../i18n'
 
 /* Tasks — the bounty board: requests ("need help", with a bounty) and
@@ -758,7 +758,7 @@ export default function Tasks() {
       )}
 
       <ModuleShell
-        tabName="task-tab"
+        tabName="task-tab" label={t('nav.tasks')}
         tabs={[
           { key: 'browse', label: t('tasks.tabs.browse') },
           { key: 'my',     label: t('tasks.tabs.mine') },
@@ -780,60 +780,14 @@ export default function Tasks() {
                 value={searchQuery}
                 onChange={setSearchQuery}
                 placeholder={t('tasks.searchPlaceholder')}
-                label={t('tasks.searchLabel')}
-                clearLabel={t('tasks.clearSearch')}
               />
 
-              {/* Kind pills */}
-              <div className="d-flex gap-2 align-items-center flex-wrap mb-2" role="group" aria-label={t('tasks.filter.kind')}>
-                <span className="text-muted small me-1" style={{ whiteSpace: 'nowrap' }} aria-hidden="true">{t('tasks.filter.kind')}</span>
-                {[{ code: '', labelKey: 'tasks.filter.all' }, ...TASK_KINDS].map(k => (
-                  <button
-                    key={k.code}
-                    type="button"
-                    onClick={() => setKindFilter(k.code)}
-                    className={`btn btn-sm tasks-pill ${kindFilter === k.code ? 'btn-primary' : 'btn-outline-secondary'}`}
-                    style={{ borderRadius: 20, whiteSpace: 'nowrap' }}
-                    aria-pressed={kindFilter === k.code}
-                  >
-                    {t(k.labelKey)}
-                  </button>
-                ))}
-              </div>
-
-              {/* Category pills */}
-              <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-                <div className="d-flex gap-2 align-items-center" style={{ width: 'max-content', paddingBottom: 2 }}>
-                  <span className="text-muted small me-1" style={{ whiteSpace: 'nowrap' }}>{t('tasks.filter.category')}</span>
-                  <button
-                    type="button"
-                    onClick={() => setCategoryFilter('')}
-                    className={`btn btn-sm tasks-pill ${!categoryFilter ? 'btn-primary' : 'btn-outline-secondary'}`}
-                    style={{ borderRadius: 20, whiteSpace: 'nowrap' }}
-                    aria-pressed={!categoryFilter}
-                  >
-                    {t('tasks.filter.all')}
-                  </button>
-                  {categories.map(c => {
-                    const active = categoryFilter === c.slug
-                    return (
-                      <button
-                        key={c.slug}
-                        type="button"
-                        onClick={() => setCategoryFilter(active ? '' : c.slug)}
-                        className={`btn btn-sm tasks-pill ${active ? 'btn-primary' : 'btn-outline-secondary'}`}
-                        style={{
-                          borderRadius: 20, whiteSpace: 'nowrap',
-                          ...(active ? {} : { borderColor: `${c.color}40`, color: c.color }),
-                        }}
-                        aria-pressed={active}
-                      >
-                        <i className={`fas ${c.icon} me-1`} aria-hidden="true" />{categoryLabel(t, c.slug)}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
+              <Chips className="mb-2" label={t('tasks.filter.kind')} value={kindFilter} onChange={setKindFilter}
+                     options={[{ code: '', labelKey: 'tasks.filter.all' }, ...TASK_KINDS].map(k => ({ key: k.code, label: t(k.labelKey) }))} />
+              <Chips label={t('tasks.filter.category')} value={categoryFilter} onChange={setCategoryFilter} options={[
+                { key: '', label: t('tasks.filter.all') },
+                ...categories.map(c => ({ key: c.slug, icon: c.icon, label: categoryLabel(t, c.slug) })),
+              ]} />
             </div>
           )}
 
