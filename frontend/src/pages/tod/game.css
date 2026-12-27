@@ -101,7 +101,7 @@
 }
 .tod-random .tod-weather::before { top: 5px; left: 5px; background: var(--sky); box-shadow: 6px 6px var(--sky), 12px 12px var(--sky); }
 .tod-random .tod-weather::after { display: none; }
-.tod-random::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(120deg,#c1f9ff99,#ff764866); animation: tod-sky 4s infinite alternate; }
+.tod-view.tod-random::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(120deg,#c1f9ff99,#ff764866); animation: tod-sky 4s infinite alternate; }
 
 /* The prompt, actor and controls have independent reserved tracks. */
 .tod-page .tod-table { max-width: 720px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -169,14 +169,13 @@
 .tod-card--dare .tod-set { background: url('./stage.svg') center / 100% 100%; }
 .tod-card--dare .tod-player {
   position: absolute;
-  bottom: 32%;
+  bottom: 31%;
   left: 8%;
   width: 36%;
   height: 76%;
 }
-.tod-card--dare .sprout { width: 100%; }
-.tod-card--dare .tod-player > span { display: grid; align-items: end; }
-.tod-card--dare .tod-player .sprout { height: auto; margin-bottom: 0; max-height: 100%; }
+.tod-card--dare .tod-player > span { height: 100%; }
+.tod-card--dare .sprout { width: 100%; height: 100%; }
 .tod-card--dare.is-flipped .tod-player { transform: translate(115%, 13%); animation: tod-leap .55s ease-out; }
 .is-flipped .tod-bubble { animation: tod-say .32s ease-out; }
 .tod-card--dare.is-flipped .tod-bubble { animation: tod-reveal .36s ease-out; }
@@ -278,7 +277,7 @@
 .walking .sprout-body { animation: tod-bob .23s ease-in-out infinite; }
 .tod-card:not(.is-flipped) .sprout-head { animation: tod-shy 3.4s infinite; }
 .tod-card--dare:not(.is-flipped) .sprout-body { animation: tod-ready 1.5s infinite; }
-.tod-cheer { animation: tod-cheer .55s ease; }
+.tod-cheer { animation: tod-cheer .55s ease; transform-origin: center bottom; }
 .tod-relief { animation: tod-relief .5s ease; transform-origin: bottom; }
 @keyframes tod-step {
   0%,100% { transform: rotate(-32deg); }
@@ -298,10 +297,14 @@
 @keyframes tod-say { from { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.04); } }
 @keyframes tod-reveal { from { transform: translateX(-24px) rotate(-6deg); opacity: 0; } }
 @keyframes tod-leap { from { transform: none; } 48% { transform: translate(56%,-37%) rotate(15deg); } to { transform: translate(115%,13%); } }
-@keyframes tod-cheer { 30%,70% { transform: translateY(-14px) rotate(8deg); } 50% { transform: translateY(0); } }
+@keyframes tod-cheer { 30%,70% { transform: translateY(-12px) rotate(4deg); } 50% { transform: translateY(0); } }
 @keyframes tod-relief { 45% { transform: rotate(-10deg) scaleY(.76); } }
+@media (max-width: 360px) {
+  .tod-page .tod-card__inner { min-height: 348px; }
+}
 .tod-page[data-paused="true"] *, .tod-page[data-paused="true"] *::before,
 .tod-page[data-paused="true"] *::after { animation-play-state: paused !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  .tod-page *, .tod-page *::before, .tod-page *::after { animation: none !important; transition: none !important; }
+  .tod-page .tod-level:hover, .tod-page .tod-card:not(.is-flipped) .tod-card__inner:hover { transform: none; }
+  .tod-page, .tod-page *, .tod-page *::before, .tod-page *::after { animation: none !important; transition: none !important; }
 }

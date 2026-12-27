@@ -122,7 +122,11 @@ async function run(browser, base, { width, height, lang, theme }) {
   check(`${tag} longest prompts fit`, await page.$$eval('.tod-card__inner, .tod-card__front', els =>
     els.every(e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1)))
   check(`${tag} controls stay put`, Math.abs(await bottom() - before) <= 1)
-  check(`${tag} reduced motion`, await page.locator('.tod-page').evaluate(e => !e.getAnimations({ subtree: true }).length))
+  // Let the media-query event and React's cleanup commit before reading animations.
+  await page.waitForSelector('.tod-page[data-paused="true"]')
+  const animations = await page.locator('.tod-page').evaluate(e =>
+    e.getAnimations({ subtree: true }).map(a => a.animationName || a.transitionProperty || a.playState))
+  check(`${tag} reduced motion`, !animations.length, animations.join(', '))
   await page.waitForSelector('.tod-timer.is-done')
   await page.locator('.tod-mini--done').first().click()
   await page.locator('.tod-star').last().click()

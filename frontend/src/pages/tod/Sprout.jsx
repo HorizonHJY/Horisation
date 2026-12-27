@@ -3,7 +3,7 @@ import React, { useId } from 'react'
 export default function Sprout({ mic, hot }) {
   const id = useId()
   return (
-    <svg className="sprout" viewBox="0 0 110 120" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <svg className="sprout" viewBox="0 0 110 120" preserveAspectRatio="xMidYMax meet" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id={id + "hood"} x2=".4" y2="1"><stop stopColor="#ffef90"/><stop offset=".52" stopColor="#ffbb38"/><stop offset="1" stopColor="#e67723"/></linearGradient>
         <linearGradient id={id + "face"} x2=".3" y2="1"><stop stopColor="#ffdda9"/><stop offset=".27" stopColor="#fff6d8"/><stop offset="1" stopColor="#ffebbe"/></linearGradient>
