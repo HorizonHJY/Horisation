@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { TYPE_MAP } from './TravelPlanner'
+import LoadState, { useLoad } from '../components/LoadState'
 import ExpensePie from '../components/ExpensePie'
 import { categoryLabelKey } from '../lib/expenseCategories'
 import { useI18n } from '../i18n/index.jsx'
@@ -27,22 +28,17 @@ export default function TravelJournal() {
   const { t, fmt } = useI18n()
   const { planId } = useParams()
   const navigate = useNavigate()
-  const [plan, setPlan] = useState(null)
-  const [bill, setBill] = useState(null)
-  const [error, setError] = useState('')
+  const trip = useLoad(d => d)
+  const { load } = trip
+  const { plan, bill } = trip.data || {}
 
+  // Printed as the record of the trip, so it never shows without its expenses.
   useEffect(() => {
-    let alive = true
-    api.get(`/api/travel/plans/${planId}`).then(d => {
-      if (!alive) return
-      if (d.ok) setPlan(d.plan)
-      else setError(d.error || t('travel.journal.loadFailed'))
+    load(planId, async () => {
+      const [p, b] = await Promise.all(['', '/bill'].map(part => api.get(`/api/travel/plans/${planId}${part}`)))
+      return p.ok && b.ok ? { ok: true, plan: p.plan, bill: b.bill } : p.ok ? b : p
     })
-    api.get(`/api/travel/plans/${planId}/bill`).then(d => {
-      if (alive && d.ok) setBill(d.bill)
-    })
-    return () => { alive = false }
-  }, [planId])
+  }, [planId, load])
 
   const days = useMemo(() => {
     if (!plan) return []
@@ -70,8 +66,7 @@ export default function TravelJournal() {
     () => ((bill && bill.expenses) || []).reduce((s, e) => s + (parseFloat(e.amount) || 0), 0),
     [bill])
 
-  if (error) return <div className="journal-error">{error}</div>
-  if (!plan) return <div className="journal-error">{t('common.loading')}</div>
+  if (!plan) return <LoadState of={trip} />
 
   const people = (plan.members || []).map(m => m.display_name).filter(Boolean)
 

@@ -1343,6 +1343,11 @@ img.framed-photo.framed-photo--fit {
 
 /* PWA-only chip over the hero photo. The dark pill has enough contrast
    against any uploaded photo; backdrop-blur softens busy backgrounds. */
+/* The big photo of a listing or a home. The box is there before the picture. */
+.detail-photo {
+  display: block; width: 100%; aspect-ratio: 1; max-height: 380px; object-fit: contain;
+  background: var(--bg-page); border: 1px solid var(--border-soft); border-radius: var(--radius-md);
+}
 .market-detail__save-photo {
   position: absolute;
   right: 10px;
@@ -1567,17 +1572,6 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
     max-width: none;
     text-align: center;
   }
-}
-/* Market variant: in the page flow directly under the tab bar, so feedback
-   shows inside the content box instead of over the avatar/menu corner. The
-   double class outranks the phone rule above. */
-.app-toast.app-toast--inline {
-  position: static;
-  top: auto; right: auto; left: auto; bottom: auto;
-  max-width: none;
-  margin: -.5rem 0 1rem;
-  box-shadow: none;
-  text-align: left;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -5595,7 +5589,9 @@ button.fr-chip:hover { filter: brightness(.96); }
   padding: 8px 10px 4px;
 }
 .fx-spark--empty {
-  text-align: center; color: var(--text-muted); font-size: .85rem; padding: 18px;
+  /* The chart's own height, so nothing below moves when it arrives. */
+  box-sizing: content-box; aspect-ratio: 4 / 1; padding: 8px 10px 26px;
+  display: grid; place-items: center; color: var(--text-muted); font-size: .85rem;
 }
 .fx-spark svg { width: 100%; height: auto; display: block; }
 .fx-spark__legend {
@@ -5912,6 +5908,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   flex-direction: column;
   gap: var(--space-module);
 }
+.home-stack--waiting > :not(.home-weather) { visibility: hidden; }
 .home-weather { display: flex; flex-direction: column; }
 
 /* ═══════════════════════════════════════════════════════════
@@ -7286,7 +7283,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* Travel journal: cover + one A4 page per day, timeline on the left. */
 .journal { background: #e9e4da; min-height: 100vh; padding: 24px 16px 48px; }
 .journal-toolbar { display: flex; justify-content: flex-end; gap: 8px; max-width: 210mm; margin: 0 auto 16px; }
-.journal-error { padding: 40px; text-align: center; color: #5a5a5a; }
 .journal-page {
   width: 210mm; min-height: 297mm; background: #fbf9f4; color: #1a1a1a;
   margin: 0 auto 20px; padding: 18mm 18mm 16mm; position: relative;
@@ -8323,7 +8319,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 .hm-bday-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .hm-bday-muted, .hm-bday-secondary, .hm-bday-note { color: var(--text-secondary); }
 .hm-bday-import { font-size: .85rem; max-width: 65ch; margin: 0 0 20px; }
-.hm-bday-notice { padding: 8px 12px; border: 1px solid var(--border-medium); border-radius: 8px; }
 .hm-bday-list { list-style: none; margin: 0; padding: 0; }
 .hm-bday-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px 12px; padding: 16px 0; border-bottom: 1px solid var(--border-soft); align-items: start; }
 .hm-bday-avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--bg-page); border: 1px solid var(--border-medium); font-weight: 600; }

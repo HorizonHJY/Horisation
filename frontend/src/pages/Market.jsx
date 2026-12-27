@@ -6,7 +6,7 @@ import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
 import AddFriendButton from '../components/AddFriendButton'
 import { useAuth, useNotifications } from '../App'
-import HandLoader from '../components/HandLoader'
+import LoadState, { useLoad } from '../components/LoadState'
 import FramedPhoto from '../components/FramedPhoto'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import { saveImage, isStandalone } from '../utils/saveImage'
@@ -44,6 +44,7 @@ function reservedLabel(t, listing, currentUser, fmt) {
   return enumLabel(t, 'status', 'reserved')
 }
 
+const NONE = []
 const EMPTY_FORM = {
   title: '', description: '', price: '', original_price: '',
   category: 'clothing',
@@ -1041,13 +1042,7 @@ function ListingDetailModal({
                   <img
                     src={listing.images[imgIndex].url}
                     alt={t('market.detail.photoAlt', { title: listing.title, index: fmt.number(imgIndex + 1), total: fmt.number(listing.images.length) })}
-                    style={{
-                      width: '100%', maxHeight: 380, objectFit: 'contain',
-                      background: 'var(--bg-page)',
-                      borderRadius: 'var(--radius-md)',
-                      border: '1px solid var(--border-soft)',
-                      display: 'block',
-                    }}
+                    className="detail-photo"
                   />
                   {standalone && (
                     <button
@@ -1370,8 +1365,9 @@ function SellerListingCard({ listing, categoryLabel, onOpen, funnel }) {
   )
 }
 
-function SellerModal({ seller, listings, loading, funnels, categoryLabel, onClose, onReachOut, onOpenListing, onViewProfile }) {
+function SellerModal({ seller, list, funnels, categoryLabel, onClose, onReachOut, onOpenListing, onViewProfile }) {
   const { t, fmt } = useI18n()
+  const listings = list.data
   return (
     <Modal onClose={onClose} title={seller.display_name || t('common.member')} size="modal-lg">
       {({ titleId }) => (
@@ -1400,9 +1396,7 @@ function SellerModal({ seller, listings, loading, funnels, categoryLabel, onClos
           </div>
 
           <div className="modal-body">
-            {loading ? (
-              <div className="text-center py-4"><HandLoader /></div>
-            ) : (
+            {!listings ? <LoadState of={list} /> : (
               <>
                 <p className="small mb-3" style={{ color: 'var(--text-muted)' }}>
                   <i className="fas fa-store me-1" aria-hidden="true" />
@@ -2211,8 +2205,6 @@ export default function Market() {
   const formErrId = useId()
 
   const [categories, setCategories] = useState(FALLBACK_CATEGORIES)
-  const [listings, setListings]     = useState([])
-  const [myListings, setMy]         = useState([])
   const [mineStatus, setMineStatus] = useState('all')
   // Date order inside each status group. Deliberately not persisted: the
   // owner comes back to "what is new", not to last week's choice.
@@ -2223,7 +2215,6 @@ export default function Market() {
   const [myFunnels, setMyFunnels]   = useState({})
   // Survives closing/reopening the modal while this Market page stays mounted.
   const clickedListings = useRef(new Set())
-  const [loading, setLoading]       = useState(false)
   const [browseHasMore, setBrowseHasMore] = useState(false)
   const [browseLoadingMore, setBrowseLoadingMore] = useState(false)
   const [browseTotal, setBrowseTotal] = useState(null)
@@ -2235,17 +2226,21 @@ export default function Market() {
   const [autofilling, setAutofilling] = useState(false)
   const [autofillHint, setAutofillHint] = useState('')
   const [toast, showToast]          = useToast()
+  const browse     = useLoad(d => enrichWithIcon(d.listings, categories), showToast)
+  const mine       = useLoad(d => enrichWithIcon(d.listings, categories), showToast)
+  const sellerList = useLoad(d => enrichWithIcon(d.listings, categories), showToast)
+  const listings   = browse.data || NONE
+  const myListings = mine.data || NONE
+  const { setData: setListings } = browse
+  const { setData: setMy } = mine
   const [friendsMap, setFriendsMap] = useState({})
   const [editListing, setEditListing]       = useState(null)
   const [detailListing, setDetailListing]   = useState(null)
   const [offerListing, setOfferListing] = useState(null)
   const [buyerOffers, setBuyerOffers] = useState([])
-  const [offersError, setOffersError] = useState('')
   const [offerNow, setOfferNow] = useState(Date.now)
   const [withdrawBusy, setWithdrawBusy] = useState(null)
   const [sellerInfo, setSellerInfo]         = useState(null)
-  const [sellerListings, setSellerListings] = useState([])
-  const [sellerLoading, setSellerLoading]   = useState(false)
   const [showExport, setShowExport]   = useState(false)
   // null = every active listing; {ids, skipped} = the picks from select mode.
   const [exportSelection, setExportSelection] = useState(null)
@@ -2292,7 +2287,6 @@ export default function Market() {
     } finally {
       clearTimeout(timer)
       setExportingBoards(false)
-      // Market's inline toast must be visible after either success or failure.
       setShowBoardsRange(false)
     }
   }
@@ -2367,19 +2361,11 @@ export default function Market() {
   const pendingOfferTotal = myListings.reduce((n, l) => n + (Number(l.pending_offer_count) || 0), 0)
 
   useEffect(() => {
-    let cancelled = false
     setBuyerOffers([])
-    setMy([])
-    setOffersError('')
-    if (user && tabRef.current !== 'mylistings') api.get('/api/market/my').then(d => {
-      if (!cancelled && d.ok) setMy(enrichWithIcon(d.listings || [], categories))
-    })
-    if (user) api.get('/api/market/offers/mine?role=buyer').then(d => {
-      if (cancelled) return
-      if (d.ok) setBuyerOffers(d.offers || [])
-      else setOffersError(errText(d, t, 'market.offer.loadFailed'))
-    })
-    return () => { cancelled = true }
+    setMy(null)
+    // The tab badge counts offers on your own listings, whichever tab is open.
+    if (user && tabRef.current !== 'mylistings') loadMine()
+    refreshBuyerOffers()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.username])
 
@@ -2393,8 +2379,8 @@ export default function Market() {
   async function refreshBuyerOffers() {
     if (!user) return
     const d = await api.get('/api/market/offers/mine?role=buyer')
-    if (d.ok) { setBuyerOffers(d.offers || []); setOffersError('') }
-    else setOffersError(errText(d, t, 'market.offer.loadFailed'))
+    if (d.ok) setBuyerOffers(d.offers || [])
+    else showToast(errText(d, t, 'market.offer.loadFailed'), 'danger')
   }
 
   function openOfferChat(listing) {
@@ -2424,8 +2410,8 @@ export default function Market() {
           slug: c.slug, label: c.label, label_zh: c.label_zh || '', icon: c.icon || 'fa-tag',
         }))
         setCategories(cats)
-        setListings(prev => enrichWithIcon(prev, cats))
-        setMy(prev => enrichWithIcon(prev, cats))
+        setListings(prev => prev && enrichWithIcon(prev, cats))
+        setMy(prev => prev && enrichWithIcon(prev, cats))
       }
     })
   }, [])
@@ -2433,17 +2419,9 @@ export default function Market() {
   // Filters are no longer wiped on every return to Browse — they live in the URL.
   useEffect(() => {
     if (tab === 'browse')     loadBrowse()
-    if (tab === 'mylistings') { loadMine(); loadPendingReviews() }
+    if (tab === 'mylistings') loadMine()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab])
-
-  // On hard refresh with ?tab=mylistings, user is null on first render so
-  // loadPendingReviews returns early. Re-run once user is available.
-  useEffect(() => {
-    if (!user) return
-    if (tab === 'mylistings') loadPendingReviews()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user])
+  }, [tab, user?.username])
 
   useEffect(() => {
     const onVisible = () => {
@@ -2462,31 +2440,28 @@ export default function Market() {
   }
 
   const BROWSE_PAGE_SIZE = 100
+  const shownRef = useRef(0)
+  shownRef.current = listings.length
 
-  async function loadBrowse() {
-    setLoading(true)
+  function loadBrowse() {
     /* A guest has no friends list on the server and must not trigger the 401
        prompt just by opening Market. The friends-map is a nicety (badges on
        the seller row), so an empty map is fine for signed-out browsing. */
-    const [listRes, friendsRes] = await Promise.all([
-      api.get(`/api/market/listings?limit=${BROWSE_PAGE_SIZE}&offset=0`),
-      user ? api.get('/api/friends/list') : Promise.resolve({ ok: true, friends: [] }),
-    ])
-
-    const fMap = {}
-    if (friendsRes.ok) friendsRes.friends.forEach(f => { fMap[f.username] = f })
-    setFriendsMap(fMap)
-
-    if (listRes.ok) {
-      setListings(enrichWithIcon(listRes.listings, categories))
-      setBrowseHasMore(!!listRes.has_more)
-      setBrowseTotal(typeof listRes.total === 'number' ? listRes.total : null)
-    }
-    // A failed fetch used to fall through to "No listings yet. Be the first to
-    // post!", making an outage look like an empty market.
-    else showToast(t('market.browse.loadFailed'), 'danger')
-
-    setLoading(false)
+    if (user) api.get('/api/friends/list').then(d => {
+      if (d.ok) setFriendsMap(Object.fromEntries(d.friends.map(f => [f.username, f])))
+    })
+    browse.load('browse', async () => {
+      // A refresh reads every page already on screen, so "load more" is not undone.
+      const pages = Math.max(1, Math.ceil(shownRef.current / BROWSE_PAGE_SIZE))
+      const answers = await Promise.all(Array.from({ length: pages }, (_, i) =>
+        api.get(`/api/market/listings?limit=${BROWSE_PAGE_SIZE}&offset=${i * BROWSE_PAGE_SIZE}`)))
+      const failed = answers.find(d => !d.ok)
+      if (failed) return failed
+      const { has_more, total } = answers.at(-1)
+      setBrowseHasMore(!!has_more)
+      setBrowseTotal(typeof total === 'number' ? total : null)
+      return { ok: true, listings: [...new Map(answers.flatMap(d => d.listings).map(l => [l.id, l])).values()] }
+    })
   }
 
   async function loadMoreBrowse() {
@@ -2508,20 +2483,20 @@ export default function Market() {
     setBrowseLoadingMore(false)
   }
 
-  async function loadMine() {
-    setLoading(true)
-    const [d, funnelData] = await Promise.all([
-      api.get('/api/market/my'),
-      api.get('/api/market/my/funnel'),
-    ])
-    setMyFunnels(funnelData.ok ? funnelData.funnels : {})
-    if (d.ok) {
-      setMy(enrichWithIcon(d.listings, categories))
-      const currentIds = new Set(d.listings.map(l => l.id))
-      setSelectedIds(prev => new Set([...prev].filter(id => currentIds.has(id))))
-    }
-    else showToast(t('market.browse.loadMineFailed'), 'danger')
-    setLoading(false)
+  function loadMine() {
+    mine.load('mine', async () => {
+      const [d, funnelData] = await Promise.all([
+        api.get('/api/market/my'),
+        api.get('/api/market/my/funnel'),
+        loadPendingReviews(),   // its banner sits above the list, so they show together
+      ])
+      if (funnelData.ok) setMyFunnels(funnelData.funnels)
+      if (d.ok) {
+        const currentIds = new Set(d.listings.map(l => l.id))
+        setSelectedIds(prev => new Set([...prev].filter(id => currentIds.has(id))))
+      }
+      return d
+    })
   }
 
   async function loadPendingReviews() {
@@ -2551,8 +2526,8 @@ export default function Market() {
       if (d.ok) {
         if (!alreadyCounted) sessionStorage.setItem(key, '1')
         setDetailListing(d.listing)
-        setListings(prev => prev.map(l => l.id === listingId ? { ...l, view_count: d.listing.view_count } : l))
-        setMy(prev => prev.map(l => l.id === listingId ? { ...l, view_count: d.listing.view_count } : l))
+        setListings(prev => prev?.map(l => l.id === listingId ? { ...l, view_count: d.listing.view_count } : l))
+        setMy(prev => prev?.map(l => l.id === listingId ? { ...l, view_count: d.listing.view_count } : l))
       } else if (d.status === 404) {
         setDetailListing({ id: listingId, status: 'removed' })
       } else {
@@ -2565,7 +2540,7 @@ export default function Market() {
   }, [listingId, refreshTick])
 
   useEffect(() => {
-    if (!sellerUsername) { setSellerInfo(null); setSellerListings([]); return }
+    if (!sellerUsername) { setSellerInfo(null); return }
     if (sellerUsername === user?.username) {
       navigate(`/market?tab=mylistings`, { replace: true })
       return
@@ -2581,18 +2556,13 @@ export default function Market() {
         display_name: fromListing?.seller_display || sellerUsername,
         avatar_url: fromListing?.seller_avatar || null,
       })
-      setSellerLoading(true)
-      const [profileRes, listRes] = await Promise.all([
-        api.get(`/api/auth/users/${sellerUsername}/public`),
-        api.get(`/api/market/user/${sellerUsername}`),
-      ])
+      sellerList.load(`/api/market/user/${sellerUsername}`)
+      const profileRes = await api.get(`/api/auth/users/${sellerUsername}/public`)
       if (cancelled) return
       // Canonical profile wins, so Market, Friends and /u/:username agree.
       if (profileRes.ok && profileRes.user) {
         setSellerInfo(prev => ({ ...prev, ...profileRes.user, username: sellerUsername }))
       }
-      if (listRes.ok) setSellerListings(enrichWithIcon(listRes.listings, categories))
-      setSellerLoading(false)
     })()
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2891,8 +2861,8 @@ export default function Market() {
   // Patch the row in place first so the badge and buttons flip without a
   // round trip, then re-fetch so counts and ordering catch up.
   function patchListingLocal(updated) {
-    setListings(prev => prev.map(l => l.id === updated.id ? { ...l, ...updated } : l))
-    setMy(prev => prev.map(l => l.id === updated.id ? { ...l, ...updated } : l))
+    setListings(prev => prev?.map(l => l.id === updated.id ? { ...l, ...updated } : l))
+    setMy(prev => prev?.map(l => l.id === updated.id ? { ...l, ...updated } : l))
     setDetailListing(prev => prev && prev.id === updated.id ? { ...prev, ...updated } : prev)
   }
 
@@ -2995,8 +2965,8 @@ export default function Market() {
     if (action === 'delete') {
       setSelectedIds(new Set())
       const gone = new Set(done)
-      setMy(prev => prev.filter(l => !gone.has(l.id)))
-      setListings(prev => prev.filter(l => !gone.has(l.id)))
+      setMy(prev => prev?.filter(l => !gone.has(l.id)))
+      setListings(prev => prev?.filter(l => !gone.has(l.id)))
       if (listingId && gone.has(listingId)) navigate(`/market${location.search}`, { replace: true })
     } else {
       const rows = d.listings || done.map(id => ({ id, status: action === 'pause' ? 'paused' : 'active' }))
@@ -3082,6 +3052,7 @@ export default function Market() {
     return out
   }, [myListings])
 
+  const shownList   = tab === 'mylistings' ? mine : browse
   const displayList = tab === 'mylistings' ? mineVisible : filteredBrowse
 
   return (
@@ -3126,8 +3097,7 @@ export default function Market() {
         <SellerModal
           seller={sellerInfo}
           funnels={sellerInfo.username === user?.username ? myFunnels : {}}
-          listings={sellerListings}
-          loading={sellerLoading}
+          list={sellerList}
           categoryLabel={categoryLabel}
           onClose={closeOverlay}
           onReachOut={(listing) => handleReachOut(listing, sellerInfo.username)}
@@ -3222,8 +3192,6 @@ export default function Market() {
       </div>
       {showOnboarding && <OnboardingModal onClose={dismissOnboarding} />}
 
-      {/* Feedback lands where the eye already is: under the tabs, inside the
-          content box, not fixed over the avatar/menu corner (inlineToast). */}
       <ModuleShell
         tabName="market-tab" label={t('nav.market')}
         tabs={[
@@ -3236,12 +3204,11 @@ export default function Market() {
         tab={tab}
         onTab={setTab}
         toast={toast}
-        inlineToast
         assertiveToast
       >
 
       {tab === 'wanted' && (
-        <MarketWanted categories={categories} user={user} />
+        <MarketWanted categories={categories} user={user} showToast={showToast} />
       )}
 
       {tab === 'meetup' && user && (
@@ -3251,7 +3218,6 @@ export default function Market() {
       {(tab === 'browse' || tab === 'mylistings') && (
         <>
           {tab === 'browse' && user && <>
-            {offersError && <p className="field-error" role="alert">{offersError}</p>}
             {pendingBuyerOffers.length > 0 && (
               <details className="meetup-agenda__group meetup-agenda__history mb-3">
                 <summary className="meetup-agenda__h">
@@ -3298,7 +3264,7 @@ export default function Market() {
                 <FilterTrigger schema={filterSchema} value={filters} open={filterOpen} onClick={() => setFilterOpen(true)} />
               </div>
 
-              {hasActiveFilters && !loading && (
+              {hasActiveFilters && browse.data && (
                 <FilterChips
                   schema={filterSchema}
                   value={filters}
@@ -3519,8 +3485,8 @@ export default function Market() {
             </div>
           )}
 
-          {loading ? (
-            <div className="text-center py-5"><HandLoader /></div>
+          {!shownList.data ? (
+            <LoadState of={shownList} />
           ) : displayList.length === 0 ? (
             <div className="text-center py-5" style={{ color: 'var(--text-muted)' }}>
               <i className="fas fa-box-open fa-3x mb-3" aria-hidden="true" />
@@ -3596,7 +3562,7 @@ export default function Market() {
               hands pages of 100 newest-first; this control pulls the next
               batch and stays silent when no more exist. Client-side filters
               still work against whatever has been loaded. */}
-          {tab === 'browse' && !loading && displayList.length > 0 && (
+          {tab === 'browse' && displayList.length > 0 && (
             <div className="text-center py-3">
               {browseHasMore ? (
                 <button type="button" className="btn btn-outline-secondary"

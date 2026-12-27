@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
-import { Chips, SearchBox, TabBar } from '../components/ModuleShell'
+import { Chips, SearchBox, TabBar, Toast, useToast } from '../components/ModuleShell'
 import { useLocation } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
@@ -10,6 +10,7 @@ import { parseTs } from '../i18n/fmt'
 import { isImeEnter } from '../lib/enterSubmit'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import ImageCropModal from '../components/ImageCropModal'
+import LoadState, { useLoad } from '../components/LoadState'
 import FramedPhoto from '../components/FramedPhoto'
 import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
 import { useLoading } from '../components/LoadingOverlay'
@@ -35,27 +36,6 @@ function Avatar({ display, avatar, size = 38 }) {
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontWeight: 700, fontSize: size * 0.4, flexShrink: 0,
     }}>{display?.[0]?.toUpperCase() || '?'}</div>
-  )
-}
-
-function useToast() {
-  const [toast, setToast] = useState(null)
-  const timer = useRef(null)
-  const show = useCallback((msg, type = 'success') => {
-    if (timer.current) clearTimeout(timer.current)
-    setToast({ msg, type })
-    timer.current = setTimeout(() => setToast(null), 4000)
-  }, [])
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
-  return [toast, show]
-}
-
-function Toast({ toast }) {
-  if (!toast) return null
-  return (
-    <div className={`alert alert-${toast.type} gr-toast`} role="alert" aria-live="assertive">
-      {toast.msg}
-    </div>
   )
 }
 
@@ -506,7 +486,8 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
   const { t, fmt, lang } = useI18n()
   const { withLoading } = useLoading()
   const [detail, setDetail] = useState(group)
-  const [messages, setMessages] = useState([])
+  const chat = useLoad(d => d.messages || [])   // read every few seconds, so a failed refresh stays quiet
+  const { data: messages, load } = chat
   const [draft, setDraft] = useState('')
   const draftRef = useRef(null)
   const stickers = useStickerInput({ inputRef: draftRef, value: draft, setValue: setDraft, max: 1000,
@@ -519,7 +500,6 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
   const [confirmArchive, setConfirmArchive] = useState(false)
   const [confirmKick, setConfirmKick] = useState(null)
   const [confirmLeave, setConfirmLeave] = useState(false)
-  const msgEndRef = useRef(null)
   const isMember = detail.my_status === 'member' || detail.owner === me
   const isOwner  = me && detail.owner === me
 
@@ -539,11 +519,9 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
     if (d.gid === detail.id) refreshDetail(true)
   })
 
-  const loadMessages = useCallback(async () => {
-    if (!isMember) return
-    const r = await api.get(`/api/groups/${detail.id}/messages`)
-    if (r.ok) setMessages(r.messages || [])
-  }, [detail.id, isMember])
+  const loadMessages = useCallback(() => {
+    if (isMember) load(`/api/groups/${detail.id}/messages`)
+  }, [detail.id, isMember, load])
 
   useEffect(() => { loadMessages() }, [loadMessages])
 
@@ -553,20 +531,13 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
     return () => clearInterval(timer)
   }, [isMember, loadMessages])
 
-  useEffect(() => { msgEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages.length])
-
-  // The picker takes height from the message list. A reader at the newest
-  // message stays there; one scrolled up is left where they are.
+  // A reader at the newest message stays there when one arrives or the picker
+  // takes height; one scrolled up is left where they are.
   const listRef = useRef(null)
-  const atNewest = useRef(false)
-  const toggleStickers = () => {
-    const el = listRef.current
-    atNewest.current = !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 40
-    stickers.toggle()
-  }
+  const atNewest = useRef(true)
   useLayoutEffect(() => {
-    if (stickers.open && atNewest.current) listRef.current.scrollTop = listRef.current.scrollHeight
-  }, [stickers.open])
+    if (atNewest.current && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight
+  }, [messages, stickers.open])
 
   const loadRequests = useCallback(async () => {
     if (!isOwner) return
@@ -581,7 +552,7 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
     if (!content) return
     if (stickers.over) { showToast(t('stickers.full'), 'warning'); return }
     const r = await api.post(`/api/groups/${detail.id}/messages`, { content })
-    if (r.ok) { setDraft(''); loadMessages() }
+    if (r.ok) { setDraft(''); atNewest.current = true; loadMessages() }
     else showToast(errText(r, t, 'groups.actionFailed'), 'danger')
   }
 
@@ -764,8 +735,9 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
             )}
           </div>
 
-          <div className="gr-chat__msgs" ref={listRef}>
-            {messages.length === 0 ? (
+          <div className="gr-chat__msgs" ref={listRef}
+               onScroll={({ currentTarget: el }) => { atNewest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40 }}>
+            {!messages ? <LoadState of={chat} /> : messages.length === 0 ? (
               <div className="gr-empty">{t('groups.noMessages')}</div>
             ) : messages.map((m, i) => {
               const prev = messages[i - 1]
@@ -799,11 +771,10 @@ function GroupRoom({ group, me, categories = [], onBack, onChanged, showToast })
                 </div>
               )
             })}
-            <div ref={msgEndRef} />
           </div>
 
           <div className="gr-chat__input">
-            <StickerToggle open={stickers.open} controls="gr-stickers" onToggle={toggleStickers} />
+            <StickerToggle open={stickers.open} controls="gr-stickers" onToggle={stickers.toggle} />
             <input
               ref={draftRef} {...stickers.fieldProps} className="stk-field"
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !isImeEnter(e)) { e.preventDefault(); sendMsg() } }}
@@ -988,17 +959,17 @@ export default function Groups() {
   const me = user?.username || null
 
   const [tab, setTab] = useState('discover')
-  const [lobby, setLobby] = useState({ groups: [], categories: [] })
   const [categoryList, setCategoryList] = useState([])
-  const [mine, setMine] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
   const [category, setCategory] = useState('')
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [active, setActive] = useState(null)
   const [creating, setCreating] = useState(false)
   const [toast, showToast] = useToast()
+  const lobby = useLoad(d => d.groups || [], showToast)
+  const mine = useLoad(d => d.groups || [], showToast)
+  const { load: loadLobbyUrl } = lobby
+  const { load: loadMineUrl, setData: setMine } = mine
 
   useEffect(() => {
     const params = new URLSearchParams(location.search)
@@ -1024,19 +995,12 @@ export default function Groups() {
     return () => clearTimeout(id)
   }, [search])
 
-  const loadLobby = useCallback(async () => {
-    setLoading(true); setError('')
+  const loadLobby = useCallback(() => {
     const params = new URLSearchParams()
     if (category) params.set('category', category)
     if (debouncedSearch) params.set('q', debouncedSearch)
-    const q = params.toString()
-    const d = await api.get(`/api/groups/lobby${q ? `?${q}` : ''}`)
-    if (d.ok) {
-      setLobby({ groups: d.groups || [], categories: d.categories || [] })
-      if (Array.isArray(d.categories) && d.categories.length) setCategoryList(d.categories)
-    } else setError(errText(d, t, 'groups.loadFailed'))
-    setLoading(false)
-  }, [category, debouncedSearch, t])
+    loadLobbyUrl(`/api/groups/lobby?${params}`)
+  }, [category, debouncedSearch, loadLobbyUrl])
 
   useEffect(() => {
     let cancelled = false
@@ -1046,20 +1010,12 @@ export default function Groups() {
     return () => { cancelled = true }
   }, [])
 
-  const loadMine = useCallback(async () => {
-    if (!user) { setMine([]); return }
-    setLoading(true); setError('')
-    const d = await api.get('/api/groups')
-    if (d.ok) setMine(d.groups || [])
-    else setError(errText(d, t, 'groups.loadFailed'))
-    setLoading(false)
-  }, [user, t])
+  const loadMine = useCallback(() => (user ? loadMineUrl('/api/groups') : setMine([])), [user, loadMineUrl, setMine])
 
   useEffect(() => {
     if (active) return
     if (tab === 'discover') loadLobby()
     else if (tab === 'mine') loadMine()
-    else setLoading(false)
   }, [tab, active, loadLobby, loadMine])
 
   useSocketEvent('group_added', () => {
@@ -1105,7 +1061,7 @@ export default function Groups() {
   if (active) {
     return (
       <div className="gr-page gr-page--room page-shell">
-        <Toast toast={toast} />
+        <Toast toast={toast} assertive />
         <GroupRoom
           key={active.id}
           group={active}
@@ -1122,16 +1078,14 @@ export default function Groups() {
     )
   }
 
-  const list = tab === 'mine' ? mine : lobby.groups
+  const list = tab === 'mine' ? mine : lobby
 
   return (
     <div className="gr-page gr-page--list page-shell">
-      <Toast toast={toast} />
+      <Toast toast={toast} assertive />
       <PageHead title={t('groups.title')} icon={pageIcon('/groups')} />
 
       <TabBar name="gr-tab" label={t('groups.title')} tabs={TABS} value={tab} onChange={setTab} />
-
-      {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
 
       {tab === 'discover' && (
         <div className="gr-filters">
@@ -1152,9 +1106,7 @@ export default function Groups() {
           onSubmit={createGroup}
           onCancel={() => setTab('discover')}
         />
-      ) : loading ? (
-        <div className="gr-empty">{t('groups.loading')}</div>
-      ) : list.length === 0 ? (
+      ) : !list.data ? <LoadState of={list} /> : list.data.length === 0 ? (
         <div className="gr-empty gr-empty--state">
           <i className="fas fa-user-group" aria-hidden="true" />
           <p>{t(tab === 'mine' ? 'groups.mine.empty'
@@ -1168,7 +1120,7 @@ export default function Groups() {
         </div>
       ) : (
         <div className="gr-grid">
-          {list.map(g => <GroupCard key={g.id} g={g} categories={categoryList} onOpen={openGroup} />)}
+          {list.data.map(g => <GroupCard key={g.id} g={g} categories={categoryList} onOpen={openGroup} />)}
         </div>
       )}
     </div>

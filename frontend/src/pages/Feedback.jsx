@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
+import { Toast, useToast } from '../components/ModuleShell'
+import LoadState, { useLoad } from '../components/LoadState'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
@@ -244,7 +246,17 @@ export default function Feedback() {
   const { t }                  = useI18n()
   usePageTitle('nav.messageBoard')
   const textareaRef            = useRef()
-  const [messages, setMsgs]    = useState([])
+  const [toast, flash]         = useToast(3000)
+  // Defensive: each row has the two array fields the UI iterates over, so a
+  // server shape change can never white-screen the render.
+  const board                  = useLoad(d => (Array.isArray(d.messages) ? d.messages : []).map(m => ({
+    ...m,
+    top_replies: Array.isArray(m.top_replies) ? m.top_replies : [],
+    reply_count: typeof m.reply_count === 'number' ? m.reply_count : 0,
+    color_key: m.color_key || 'default',
+  })), flash)
+  const messages               = board.data || []
+  const setMsgs                = board.setData
   const [page, setPage]        = useState(1)
   const [total, setTotal]      = useState(0)
   const [perPage, setPerPage]  = useState(BOARD_PAGE_SIZE)
@@ -255,7 +267,6 @@ export default function Feedback() {
   const [replyTo, setReplyTo]  = useState(null)  // { id, display_name, content, topLevelId }
   const [posting, setPosting]  = useState(false)
   const [pendingDel, setPending] = useState(null)
-  const [toast, setToast]      = useState(null)
   const [colors, setColors]    = useState([{ key: 'default' }])
   const [canColor, setCanColor] = useState(false)
   const [colorKey, setColorKey] = useState('default')
@@ -278,35 +289,20 @@ export default function Feedback() {
     }
   }, []) // eslint-disable-line
 
-  const load = async (p) => {
-    try {
-      const d = await api.get('/api/feedback/messages?page=' + p)
-      if (d && d.ok) {
-        // Defensive: make sure each row has the two array fields the UI
-        // iterates over, so a server shape change can never white-screen
-        // the render.
-        const safe = Array.isArray(d.messages) ? d.messages.map(m => ({
-          ...m,
-          top_replies: Array.isArray(m.top_replies) ? m.top_replies : [],
-          reply_count: typeof m.reply_count === 'number' ? m.reply_count : 0,
-          color_key: m.color_key || 'default',
-        })) : []
-        setMsgs(safe)
-        setTotal(typeof d.total === 'number' ? d.total : safe.length)
-        setPerPage(Number(d.per_page) > 0 ? Number(d.per_page) : BOARD_PAGE_SIZE)
-        setPage(p)
-        setExpanded({})
-        if (Array.isArray(d.colors) && d.colors.length > 0) setColors(d.colors)
-        setCanColor(!!d.can_color)
-        setAnonLeft(d.anon_left ?? null)
-      }
-    } catch (_) { /* keep whatever is on screen */ }
-  }
-
-  const flash = (msg, type = 'success') => {
-    setToast({ msg, type })
-    setTimeout(() => setToast(null), 3000)
-  }
+  // One key for every page: the page on screen stays until the next one is here.
+  const load = (p) => board.load('messages', async () => {
+    const d = await api.get('/api/feedback/messages?page=' + p)
+    if (d.ok) {
+      setTotal(typeof d.total === 'number' ? d.total : d.messages.length)
+      setPerPage(Number(d.per_page) > 0 ? Number(d.per_page) : BOARD_PAGE_SIZE)
+      setPage(p)
+      setExpanded({})
+      if (Array.isArray(d.colors) && d.colors.length > 0) setColors(d.colors)
+      setCanColor(!!d.can_color)
+      setAnonLeft(d.anon_left ?? null)
+    }
+    return d
+  })
 
   // ── Reply ─────────────────────────────────────────────────────────────────────
   const startReply = (m, topLevelId) => {
@@ -336,7 +332,8 @@ export default function Feedback() {
       setReplyTo(null)
       if (!capturedReply) {
         // New top-level: prepend and adjust total
-        setMsgs(prev => [{ ...d.message, reply_count: 0, top_replies: [] }, ...prev.slice(0, perPage - 1)])
+        if (!board.data) board.reload()   // posted while the list had not loaded
+        else setMsgs(prev => [{ ...d.message, reply_count: 0, top_replies: [] }, ...prev.slice(0, perPage - 1)])
         setTotal(t => t + 1)
       } else {
         // Reply: reload page to get updated reply counts + ordering
@@ -361,10 +358,10 @@ export default function Feedback() {
 
     if (!topLevelId) {
       // top-level message
-      setMsgs(prev => prev.map(patch))
+      setMsgs(prev => prev?.map(patch))
     } else {
       // reply — update in top_replies and/or expanded
-      setMsgs(prev => prev.map(m =>
+      setMsgs(prev => prev?.map(m =>
         m.id === topLevelId
           ? { ...m, top_replies: m.top_replies.map(patch) }
           : m
@@ -398,10 +395,10 @@ export default function Feedback() {
 
     // Optimistic remove
     if (!topLevelId) {
-      setMsgs(prev => prev.filter(m => m.id !== msgId))
+      setMsgs(prev => prev?.filter(m => m.id !== msgId))
       setTotal(t => t - 1)
     } else {
-      setMsgs(prev => prev.map(m =>
+      setMsgs(prev => prev?.map(m =>
         m.id === topLevelId
           ? { ...m,
               reply_count: Math.max(0, m.reply_count - 1),
@@ -434,7 +431,7 @@ export default function Feedback() {
       })
       setTotal(t => t + 1)
     } else {
-      setMsgs(prev => prev.map(m => {
+      setMsgs(prev => prev?.map(m => {
         if (m.id !== topLevelId) return m
         const next = [...m.top_replies, msg]
         next.sort((a, b) => (b.like_count - a.like_count) || parseTs(a.created_at) - parseTs(b.created_at))
@@ -544,10 +541,7 @@ export default function Feedback() {
   return (
     <div className="page-shell page-shell--narrow fb-page">
 
-      {toast && (
-        <div className={'alert alert-' + toast.type + ' position-fixed top-0 end-0 m-3'}
-          style={{ zIndex: 9999 }} role="status">{toast.msg}</div>
-      )}
+      <Toast toast={toast} />
 
       {pendingDel && (
         <div className="alert alert-dark d-flex align-items-center gap-3 position-fixed bottom-0 start-50 translate-middle-x mb-4"
@@ -623,7 +617,7 @@ export default function Feedback() {
           wrapper is always mounted so its width can be measured before the
           first message arrives. */}
       <div ref={listRef} className="fb-list-wrap">
-        {messages.length === 0 ? (
+        {!board.data ? <LoadState of={board} /> : messages.length === 0 ? (
           <div className="text-center text-muted py-5">
             <i className="fas fa-comment-slash fa-3x mb-3" aria-hidden="true" />
             <p>{t('board.empty')}</p>

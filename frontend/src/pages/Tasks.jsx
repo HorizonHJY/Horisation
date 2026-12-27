@@ -4,7 +4,7 @@ import PageShell from '../components/PageShell'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
-import HandLoader from '../components/HandLoader'
+import LoadState, { useLoad } from '../components/LoadState'
 import ModuleShell, { useToast, Chips, SearchBox } from '../components/ModuleShell'
 import { useI18n, usePageTitle, errText } from '../i18n'
 
@@ -578,15 +578,15 @@ export default function Tasks() {
   usePageTitle('nav.tasks')
 
   const [tab, setTab] = useState('browse')
-  const [tasks, setTasks] = useState([])
-  const [myTasks, setMyTasks] = useState([])
-  const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [kindFilter, setKindFilter] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   // Shorter than Market's 4 s: a task toast is one short line.
   const [toast, showToast] = useToast(2800)
+  const browse = useLoad(d => d.tasks, showToast)
+  const mine = useLoad(d => d.tasks, showToast)
+  const shown = tab === 'my' ? mine : browse
   const [editTask, setEditTask] = useState(null)
   const [friendsMap, setFriendsMap] = useState({})
   // The listener below is registered once, so it reads the live tab and user here.
@@ -619,26 +619,15 @@ export default function Tasks() {
     setCategoryFilter('')
   }
 
-  async function loadBrowse() {
-    setLoading(true)
-    const [tasksRes, friendsRes] = await Promise.all([
-      api.get('/api/market/tasks/'),
-      // A guest has no friends list, and the 401 would open the sign-up prompt.
-      user ? api.get('/api/friends/list') : { ok: false },
-    ])
-    if (friendsRes.ok) {
-      setFriendsMap(Object.fromEntries(friendsRes.friends.map(f => [f.username, f])))
-    }
-    if (tasksRes.ok) setTasks(tasksRes.tasks)
-    setLoading(false)
+  function loadBrowse() {
+    // A guest has no friends list, and the 401 would open the sign-up prompt.
+    if (user) api.get('/api/friends/list').then(d => {
+      if (d.ok) setFriendsMap(Object.fromEntries(d.friends.map(f => [f.username, f])))
+    })
+    return browse.load('/api/market/tasks/')
   }
 
-  async function loadMine() {
-    setLoading(true)
-    const d = await api.get('/api/market/tasks/my')
-    if (d.ok) setMyTasks(d.tasks)
-    setLoading(false)
-  }
+  const loadMine = () => mine.load('/api/market/tasks/my')
 
   async function handleCreate(data) {
     setSubmitting(true)
@@ -733,7 +722,7 @@ export default function Tasks() {
   }
 
   // Filter tasks
-  const filteredTasks = tasks.filter(task => {
+  const filteredTasks = browse.data?.filter(task => {
     const matchKind = !kindFilter || kindOf(task).code === kindFilter
     const matchCat = !categoryFilter || task.category === categoryFilter
     const q = searchQuery.trim().toLowerCase()
@@ -743,7 +732,7 @@ export default function Tasks() {
     return matchKind && matchCat && matchSearch
   })
 
-  const activeTasks = tab === 'my' ? myTasks : filteredTasks
+  const activeTasks = tab === 'my' ? mine.data : filteredTasks
 
   return (
     <PageShell title={t('nav.tasks')} icon={pageIcon('/tasks')}>
@@ -791,8 +780,8 @@ export default function Tasks() {
             </div>
           )}
 
-          {loading ? (
-            <div className="text-center py-5"><HandLoader /></div>
+          {!activeTasks ? (
+            <LoadState of={shown} />
           ) : activeTasks.length === 0 ? (
             <div className="text-center py-5 text-muted">
               <i className="fas fa-tasks fa-3x mb-3" aria-hidden="true" />

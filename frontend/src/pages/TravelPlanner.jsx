@@ -10,12 +10,13 @@ import ExpenseForm from '../components/ExpenseForm'
 import BillMembersPanel from '../components/BillMembersPanel'
 import PlanDialog from '../components/PlanDialog'
 import GuidePublishDialog from '../components/GuidePublishDialog'
+import LoadState, { useLoad } from '../components/LoadState'
 import TravelTabs from '../components/TravelTabs'
 import ExpenseDateGroups from '../components/ExpenseDateGroups'
 import ExpensePie from '../components/ExpensePie'
 import SettlementList from '../components/SettlementList'
 import { categoryColor, categoryLabelKey } from '../lib/expenseCategories'
-import { errText, useI18n } from '../i18n/index.jsx'
+import { useI18n } from '../i18n/index.jsx'
 import {
   DndContext,
   closestCenter,
@@ -516,18 +517,11 @@ function EntryModal({ planId, dayNumber, entry, onClose, onSaved, showToast }) {
 // ── Plan View ─────────────────────────────────────────────────────────────────
 /* The trip's people are its bill's people, so this is Bill Split's panel. */
 function PlanMembers({ plan, showToast, onChanged }) {
-  const { t } = useI18n()
-  const [bill, setBill] = useState(null)
-  const [error, setError] = useState('')
-  async function load() {
-    const d = await api.get(`/api/travel/plans/${plan.id}/bill`)
-    if (d.ok) setBill(d.bill)
-    else setError(errText(d, t))
-  }
-  useEffect(() => { load() }, [plan.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (error) return <div className="alert alert-danger" role="alert">{error}</div>
-  if (!bill) return <p className="text-muted small">{t('common.loading')}</p>
-  return <BillMembersPanel bill={bill} showToast={showToast} onRefresh={() => { load(); onChanged() }} />
+  const list = useLoad(d => d.bill, showToast)
+  const { data: bill, load, reload } = list
+  useEffect(() => { load(`/api/travel/plans/${plan.id}/bill`) }, [plan.id, load])
+  if (!bill) return <LoadState of={list} />
+  return <BillMembersPanel bill={bill} showToast={showToast} onRefresh={() => { reload(); onChanged() }} />
 }
 
 function PlanView({ plan: initPlan, onBack, showToast }) {
@@ -894,8 +888,8 @@ function calcSettlement(participants, expenses) {
 
 function ExpenseTab({ plan, showToast }) {
   const { t, fmt } = useI18n()
-  const [bill, setBill]       = useState(null)
-  const [loading, setLoading] = useState(true)
+  const list = useLoad(d => d.bill)
+  const { data: bill, setData: setBill, load } = list
   const [adding, setAdding]   = useState(false)
   const [editing, setEditing] = useState(null)
   const [form, setForm]       = useState({ desc: '', amount: '', paidBy: '', splitAmong: [] })
@@ -903,17 +897,12 @@ function ExpenseTab({ plan, showToast }) {
   const [showDetail, setShowDetail] = useState(false)
 
   useEffect(() => {
-    let alive = true
-    api.get(`/api/travel/plans/${plan.id}/bill`).then(d => {
-      if (!alive) return
-      if (d.ok) {
-        setBill(d.bill)
-        setForm(f => ({ ...f, paidBy: d.bill.participants[0] || '', splitAmong: [...d.bill.participants] }))
-      } else showToast(d.error || t('travel.exp.loadFailed'), 'danger')
-      setLoading(false)
+    load(`/api/travel/plans/${plan.id}/bill`, async () => {
+      const d = await api.get(`/api/travel/plans/${plan.id}/bill`)
+      if (d.ok) setForm(f => ({ ...f, paidBy: d.bill.participants[0] || '', splitAmong: [...d.bill.participants] }))
+      return d
     })
-    return () => { alive = false }
-  }, [plan.id])
+  }, [plan.id, load])
 
   function applyBill(b) {
     setBill(b)
@@ -956,8 +945,7 @@ function ExpenseTab({ plan, showToast }) {
     else showToast(d.error || t('travel.deleteFailed'), 'danger')
   }
 
-  if (loading) return <p className="text-muted small">{t('common.loading')}</p>
-  if (!bill) return <p className="text-muted small">{t('travel.exp.unavailable')}</p>
+  if (!bill) return <LoadState of={list} />
 
   const total = bill.expenses.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0)
 
@@ -1066,20 +1054,15 @@ function ExpenseTab({ plan, showToast }) {
 // ── Home (landing) ────────────────────────────────────────────────────────────
 function PlanHome({ onOpenPlan, openingId, showToast }) {
   const { t, lang } = useI18n()
-  const [myPlans, setMyPlans]         = useState([])
-  const [loadingMy, setLoadingMy]     = useState(true)
+  const list = useLoad(d => d.plans)
+  const { data: myPlans, setData: setMyPlans, load } = list
   const [loadId, setLoadId]           = useState('')
   const [dialog, setDialog]           = useState(null)   // { plan }: edit it, or null for a new one
   const [confirmPlan, setConfirmPlan] = useState(null)
   const [deleting, setDeleting]       = useState(false)
   const loadingPlan = !!openingId
 
-  useEffect(() => {
-    api.get('/api/travel/my').then(d => {
-      if (d.ok) setMyPlans(d.plans)
-      setLoadingMy(false)
-    })
-  }, [])
+  useEffect(() => { load('/api/travel/my') }, [load])
 
   async function handleLoad(e) {
     e.preventDefault()
@@ -1141,9 +1124,7 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
             <i className="fas fa-suitcase text-primary me-2" />{t('travel.myPlans')}
           </div>
           <div className="card-body pt-2 p-0">
-            {loadingMy ? (
-              <div className="text-center py-4 text-muted"><span className="spinner-border spinner-border-sm" /></div>
-            ) : myPlans.length === 0 ? (
+            {!myPlans ? <LoadState of={list} /> : myPlans.length === 0 ? (
               <div className="text-center py-5 text-muted small">
                 <i className="fas fa-plane fa-2x mb-2 d-block" style={{ opacity: 0.2 }} />
                 {t('travel.home.empty')}
@@ -1216,7 +1197,8 @@ function PlanHome({ onOpenPlan, openingId, showToast }) {
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function TravelPlanner() {
   const { t } = useI18n()
-  const [view, setView]   = useState('home')
+  // A share link opens a trip, so the list does not show first.
+  const [view, setView]   = useState(() => new URLSearchParams(window.location.search).has('join') ? 'opening' : 'home')
   const [plan, setPlan]   = useState(null)
   const [toast, setToast] = useState(null)
   const [openingId, setOpeningId] = useState(null)
@@ -1235,7 +1217,7 @@ export default function TravelPlanner() {
     api.get(`/api/travel/plans/${p.id}`).then(d => {
       setOpeningId(null)
       if (d.ok) { setPlan(d.plan); setView('plan') }
-      else showToast(d.error && d.status !== 404 ? d.error : notFoundMsg, 'danger')
+      else { setView('home'); showToast(d.error && d.status !== 404 ? d.error : notFoundMsg, 'danger') }
     })
   }
 
@@ -1254,6 +1236,7 @@ export default function TravelPlanner() {
     <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '960px' }}>
       <Toast toast={toast} />
       <PageHead title={t('nav.travel')} icon={pageIcon('/travel')} />
+      {view === 'opening' && <LoadState of={{}} />}
       {view === 'home' && <TravelTabs />}
       {view === 'home' && <PlanHome onOpenPlan={openPlan} openingId={openingId} showToast={showToast} />}
       {view === 'plan' && plan && (

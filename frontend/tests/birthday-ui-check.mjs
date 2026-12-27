@@ -93,7 +93,7 @@ async function layout(page, label) {
       const fg = blend(rgb(getComputedStyle(el).color), bg)
       return (Math.max(luminance(fg), luminance(bg)) + .05) / (Math.min(luminance(fg), luminance(bg)) + .05)
     }
-    const text = [...document.querySelectorAll('.hm-bday-name, .hm-bday-primary, .hm-bday-secondary, .hm-bday-note, .hm-bday-countdown span, .hm-bday-countdown small, .hm-bday-pane h1, .hm-bday-pane h2, .hm-bday-import, .hm-bday-notice, .hm-bday-actions a, .hm-bday-actions button, .hm-bday-tools .btn, .hm-bday-form label, .hm-bday-form legend, .hm-bday-form small, .hm-bday-form .btn')].filter(e => e.getClientRects().length && e.textContent.trim())
+    const text = [...document.querySelectorAll('.hm-bday-name, .hm-bday-primary, .hm-bday-secondary, .hm-bday-note, .hm-bday-countdown span, .hm-bday-countdown small, .hm-bday-pane h1, .hm-bday-pane h2, .hm-bday-import, .hm-bday-actions a, .hm-bday-actions button, .hm-bday-tools .btn, .hm-bday-form label, .hm-bday-form legend, .hm-bday-form small, .hm-bday-form .btn')].filter(e => e.getClientRects().length && e.textContent.trim())
     return {
       root: !!document.querySelector('#root')?.textContent.trim(), theme: document.documentElement.dataset.theme, overflow: document.documentElement.scrollWidth > innerWidth + 1,
       clipped: [...document.querySelectorAll('.hm-bday-pane, .hm-bday-row, .hm-bday-form, .hm-bday-field')].filter(e => {
@@ -276,9 +276,9 @@ async function run({ lang, width, theme }) {
   await layout(page, `${tag}/empty`)
   mock.setFailLoad(true)
   await page.reload({ waitUntil: 'networkidle' })
-  await page.locator('.hm-bday-error').waitFor()
+  await page.locator('.hm-bday-pane [role="alert"]').waitFor()
   mock.setFailLoad(false)
-  await page.locator('.hm-bday-error button').click()
+  await page.locator('.hm-bday-pane [role="alert"] button').click()
   await page.getByText(T.empty, { exact: true }).waitFor()
   assert.deepEqual(errors, [], `${tag}: page/console errors`)
   reports.push({ tag, indexLayout, formLayout, errors })
