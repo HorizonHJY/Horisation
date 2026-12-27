@@ -1,8 +1,8 @@
 {
-  "version": "1.1.03",
-  "display": "1.1.03",
-  "git_sha": "b7a0c17",
-  "released_at": "2026-12-27T18:45:44Z",
-  "summary_zh": "全站的搜索框和切换栏统一成同一种样式，页面上多余的说明文字也清理掉了。",
-  "summary_en": "Search boxes and section tabs now look and work the same on every page, and extra explanatory text is gone."
+  "version": "1.1.04",
+  "display": "1.1.04",
+  "git_sha": "0c81b84",
+  "released_at": "2026-12-27T19:36:10Z",
+  "summary_zh": "列表刷新后会留在原来的位置；没加载出来时会直接告诉你，并可以点「重试」；页面加载时不再往下跳。",
+  "summary_en": "Lists keep your place when they refresh, a failed load now says so and offers Retry, and pages no longer jump while loading."
 }
