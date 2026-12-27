@@ -1476,7 +1476,7 @@ const zh = {
     "sending": "发送中…",
     "free": "免费",
     "share": "分享",
-    "copyLink": "复制链接",
+    "linkCopied": "链接已复制，可以粘贴分享。",
     "message": "发消息",
     "select": "选择",
     "skip": "跳过",
@@ -1816,7 +1816,7 @@ const zh = {
       "pause": "暂时下架",
       "restore": "恢复上架",
       "messageSeller": "联系卖家",
-      "copyShare": "复制“{title}”的分享链接",
+      "share": "分享“{title}”",
       "deleteListing": "删除商品：{title}",
       "adminDelete": "以管理员身份删除：{title}",
       "messageAbout": "就“{title}”联系卖家",
@@ -1831,7 +1831,6 @@ const zh = {
     "detail": {
       "backToMarket": "返回集市",
       "savePhoto": "保存到相册",
-      "shareListing": "分享此商品",
       "photoAlt": "{title} — 第 {index} 张，共 {total} 张",
       "showPhoto": "显示第 {index} 张图片",
       "pausedTitle": "此商品已暂时下架",
@@ -1841,8 +1840,7 @@ const zh = {
       "savePhotoAria": "保存此图片",
       "photos": "图片",
       "posted": "发布于 {date}",
-      "unavailable": "商品不可用",
-      "linkCopied": "链接已复制，可以粘贴分享。"
+      "unavailable": "商品不可用"
     },
     "seller": {
       "viewProfile": "查看主页 →",
@@ -2154,8 +2152,7 @@ const zh = {
     "notFound": "用户不存在。",
     "goBack": "返回",
     "editProfile": "编辑",
-    "copyLink": "复制链接",
-    "linkCopied": "已复制！",
+    "pageTitle": "{name} 的主页",
     "marketReviewsTitle": "集市评价",
     "levelTitle": "等级 {level}",
     "nativeTitle": "注册满一年",
@@ -2787,8 +2784,7 @@ const zh = {
     },
     "detail": {
       "renameFailed": "改名失败",
-      "meta": "{people} · {items} · 分享码",
-      "copied": "已复制"
+      "meta": "{people} · {items} · 分享码"
     }
   },
   "bazi": {
@@ -3218,8 +3214,7 @@ const zh = {
       "address": "地址",
       "notes": "备注"
     },
-    "copyShareLink": "复制分享链接",
-    "linkCopied": "已复制链接",
+    "shareTrip": "分享这趟旅行",
     "dragToReorder": "拖拽排序",
     "drag": "拖拽",
     "noTime": "未定时间",
@@ -3499,9 +3494,7 @@ const zh = {
       "joinBtn": "加入",
       "needCode": "先输入房间码。",
       "roomCode": "房间码",
-      "copyLink": "复制链接",
       "copyCode": "复制房间码",
-      "linkCopied": "链接已复制",
       "codeCopied": "房间码已复制",
       "copyFailed": "复制不了，请手动抄一下房间码。",
       "hostTag": "房主",
