@@ -41,7 +41,7 @@ import Bazi from './pages/Bazi'
 import Mbti from './pages/Mbti'
 import Pet from './pages/Pet'
 import Farm from './pages/Farm'
-import TruthOrDare from './pages/TruthOrDare'
+const TruthOrDare = React.lazy(() => import('./pages/TruthOrDare'))
 import Undercover from './pages/Undercover'
 import CheeseThief from './pages/CheeseThief'
 
@@ -571,7 +571,7 @@ export default function App() {
             <Route path="/admin"             element={<WebOnlyRoute><PrivateRoute><AdminUsers /></PrivateRoute></WebOnlyRoute>} />
             <Route path="/admin/system"      element={<WebOnlyRoute><PrivateRoute><SystemManagement /></PrivateRoute></WebOnlyRoute>} />
             <Route path="/fun/gomoku-online" element={<PrivateRoute><OnlineGomoku /></PrivateRoute>} />
-            <Route path="/fun/truth-or-dare" element={<PrivateRoute><TruthOrDare /></PrivateRoute>} />
+            <Route path="/fun/truth-or-dare" element={<PrivateRoute><React.Suspense fallback={null}><TruthOrDare /></React.Suspense></PrivateRoute>} />
             <Route path="/fun/undercover" element={<PrivateRoute><Undercover /></PrivateRoute>} />
             <Route path="/fun/cheese-thief" element={<PrivateRoute><CheeseThief /></PrivateRoute>} />
             <Route path="/friends"           element={<PrivateRoute><Friends /></PrivateRoute>} />
