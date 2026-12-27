@@ -111,13 +111,13 @@ export function Chips({ label, options, value, onChange, className = '' }) {
  *  tab. The toast sits between the two so an inline toast lands under the
  *  tabs, where the eye already is; a fixed toast does not care about order. */
 export default function ModuleShell({
-  tabs, tabName, tab, onTab,
+  tabs, tabName, label, tab, onTab,
   toast = null, inlineToast = false, assertiveToast = false,
   children,
 }) {
   return (
     <>
-      <TabBar name={tabName} tabs={tabs} value={tab} onChange={onTab} />
+      <TabBar name={tabName} label={label} tabs={tabs} value={tab} onChange={onTab} />
       <Toast toast={toast} inline={inlineToast} assertive={assertiveToast} />
       {children}
     </>

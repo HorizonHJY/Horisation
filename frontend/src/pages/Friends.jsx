@@ -1130,7 +1130,7 @@ export default function Friends() {
     const id = setTimeout(async () => {
       const d = await api.get(`/api/friends/users?q=${encodeURIComponent(q)}`)
       if (stale) return
-      if (d.ok) setSearchResults(d.users)
+      setSearchResults(d.ok ? d.users : [])
       setSearching(false)
     }, 250)
     return () => { stale = true; clearTimeout(id) }
@@ -2265,7 +2265,7 @@ export default function Friends() {
                 if (status !== 'friend') setSentSet(s => new Set([...s, username]))
                 else loadFriends()
               }} />
-              <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder={t('friends.add.searchPlaceholder')} />
+              <SearchBox className="my-3" value={searchQuery} onChange={setSearchQuery} placeholder={t('friends.add.searchPlaceholder')} />
               {searchResults.length === 0 && !searching && (
                 <div className="fr-empty">
                   <i className="fas fa-user-plus" aria-hidden="true" />

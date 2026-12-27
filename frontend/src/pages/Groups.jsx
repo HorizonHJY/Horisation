@@ -252,7 +252,6 @@ function GroupForm({ initial, categories = [], busy, submitLabel, savingLabel, o
             </option>
           ))}
         </select>
-        <small className="gr-form__hint">{t('groups.form.categoryHint')}</small>
       </div>
 
       <div className="gr-form__row">

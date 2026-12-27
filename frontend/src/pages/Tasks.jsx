@@ -758,7 +758,7 @@ export default function Tasks() {
       )}
 
       <ModuleShell
-        tabName="task-tab"
+        tabName="task-tab" label={t('nav.tasks')}
         tabs={[
           { key: 'browse', label: t('tasks.tabs.browse') },
           { key: 'my',     label: t('tasks.tabs.mine') },

@@ -882,7 +882,6 @@ const zh = {
       "descHint": "最多 500 字。",
       "category": "分类",
       "categoryPlaceholder": "比如徒步、美食、学习",
-      "categoryHint": "选一个最接近的分类，其他人通过它筛选。",
       "recruit": "想找谁",
       "recruitPlaceholder": "想找怎样的人加入？有什么群规？",
       "recruitHint": "最多 200 字。",

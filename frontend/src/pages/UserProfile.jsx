@@ -377,7 +377,7 @@ export default function UserProfile() {
 
       {/* ── Reviews + Wall ─────────────────────────────────────────── */}
       <div className="card p-3 mt-4">
-        <TabBar name="user-tab" value={tab} onChange={setTab} className="mb-3" tabs={[
+        <TabBar name="user-tab" label={profile?.display_name || username} value={tab} onChange={setTab} className="mb-3" tabs={[
           { key: 'reviews', icon: 'fa-star', label: rating ? t('profile.tabs.reviewsWithCount', { count: rating.count }) : t('profile.tabs.reviews') },
           { key: 'wall', icon: 'fa-comment-dots', label: wall.length ? t('profile.tabs.wallWithCount', { count: wall.length }) : t('profile.tabs.wall') },
         ]} />

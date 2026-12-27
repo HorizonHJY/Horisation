@@ -884,7 +884,6 @@ const en = {
       "descHint": "Up to 500 characters.",
       "category": "Category",
       "categoryPlaceholder": "e.g. Hiking, Cooking, Study",
-      "categoryHint": "Pick the closest category — people filter the lobby by it.",
       "recruit": "Who you are looking for",
       "recruitPlaceholder": "Who should join? Any rules?",
       "recruitHint": "Up to 200 characters.",

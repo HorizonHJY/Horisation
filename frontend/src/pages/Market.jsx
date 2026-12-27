@@ -3225,7 +3225,7 @@ export default function Market() {
       {/* Feedback lands where the eye already is: under the tabs, inside the
           content box, not fixed over the avatar/menu corner (inlineToast). */}
       <ModuleShell
-        tabName="market-tab"
+        tabName="market-tab" label={t('nav.market')}
         tabs={[
           { key: 'browse',     label: t('market.browse.tabs.browse') },
           { key: 'wanted',     label: t('market.browse.tabs.wanted') },
