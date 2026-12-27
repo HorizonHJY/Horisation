@@ -1886,6 +1886,7 @@ const en = {
       "howTitle": "How Market works",
       "startBrowsing": "Got it, let's browse!",
       "howItWorks": "How it works",
+      "shareMarket": "Share the whole market",
       "tabs": {
         "browse": "Browse",
         "wanted": "Wanted",
