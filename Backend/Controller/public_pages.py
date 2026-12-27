@@ -1,33 +1,37 @@
 """
 public_pages.py
-What a reader without JavaScript gets: search engines, AI assistants, or anyone
-who opens "view source".
+What a reader without JavaScript gets: search engines, AI assistants, anyone who
+opens "view source", and the app that draws a preview card for a shared link.
 
-The home page (/ and /home), /travel/guides and /travel/guides/<id> are the same
-index.html everybody gets, with the page's title and description in the head and
-its text inside #root: the site's introduction (site_intro.py), or the guide.
+The home page (/ and /home), /travel/guides, /travel/guides/<id>, /u/<username>,
+/market/l/<id> and /t/<id> are the same index.html everybody gets, with the
+page's title, description and picture in the head and its text inside #root.
 React replaces what is in #root when it starts, and the text is hidden as soon
 as scripts run, so people see the page they always saw. Everyone gets the same
-HTML; nothing here looks at the User-Agent.
+HTML; nothing here looks at the User-Agent. (WeChat's own browser names itself
+like a crawler: a page only for crawlers is what people there would get.)
 
 /sitemap.xml, /robots.txt and /llms.txt are built from the same guides on every
 request, so a guide that is unpublished or taken down is gone from them at once.
 
-Everything is read through travel_guide_db as a visitor, whoever is asking. Its
-field lists decide what is public; this file adds no field of its own. Guide
-text is written by users: every value goes through _e() (HTML) or _md().
+Everything is read as a visitor, whoever is asking. For guides the field lists
+of travel_guide_db decide what is public; a profile, a listing and a trip show
+only what their function names here. The text is written by users: every value
+goes through _e() (HTML) or _md().
 """
 
 import re
 from datetime import datetime, timezone
 from html import escape
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, Response, current_app
 
-from Backend.Controller import travel_guide_db as guides
+from Backend.Controller import market_db, travel_db, travel_guide_db as guides
 from Backend.Service.place_names import place_label
 from Backend.Service.site_intro import INTRO, SUMMARY_EN, SUMMARY_ZH
+from Backend.Service.visibility import exclude_for
 
 public_pages_bp = Blueprint('public_pages', __name__)
 
@@ -47,10 +51,14 @@ TYPES = {   # as travel.type in the dictionaries
 }
 _REPLACED = re.compile(
     r'\s*(?:<title>.*?</title>'
-    r'|<meta\s+(?:name="(?:description|twitter:title|twitter:description)"'
-    r'|property="og:(?:title|description|type)")[^>]*>)', re.S)
+    r'|<meta\s+(?:name="(?:description|twitter:(?:title|description|image|card))"'
+    r'|property="og:(?:title|description|type|image)")[^>]*>)', re.S)
 _ROOT = '<div id="root">'
 _CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]')   # not allowed in HTML
+
+
+class _Gone(Exception):
+    """Nothing here for a visitor: never there, taken down or hidden."""
 
 
 def _e(value):
@@ -140,8 +148,10 @@ def _intro_body():
         + [f'<p><a href="{LIST_PATH}">公开旅行攻略 Public travel guides</a></p>'])
 
 
-def _fill(shell, title, description, url, kind, body):
-    """The built index.html with this page's head tags and its text in #root."""
+def _fill(shell, title, description, url, kind, body,
+          image=f'{SITE}/og-default.png', square=False, more=()):
+    """The built index.html with this page's head tags and its text in #root.
+    `image` is a full address, PNG or JPEG: preview cards take nothing else."""
     head, end, rest = shell.partition('</head>')
     if not end or _ROOT not in rest:
         raise ValueError('index.html has no </head> or no #root')
@@ -153,8 +163,12 @@ def _fill(shell, title, description, url, kind, body):
         f'<meta property="og:description" content="{_e(description)}" />',
         f'<meta property="og:type" content="{kind}" />',
         f'<meta property="og:url" content="{_e(url)}" />',
+        f'<meta property="og:image" content="{_e(image)}" />',
+        f'<meta name="twitter:card" content="{"summary" if square else "summary_large_image"}" />',
         f'<meta name="twitter:title" content="{_e(title)}" />',
         f'<meta name="twitter:description" content="{_e(description)}" />',
+        f'<meta name="twitter:image" content="{_e(image)}" />',
+        *more,
         # Only a browser that runs scripts hides the text, before it is drawn.
         '<style>.has-js .plain-page{display:none}</style>',
         "<script>document.documentElement.classList.add('has-js')</script>",
@@ -172,6 +186,9 @@ def _respond(text, mimetype='text/html'):
     return resp
 
 
+_NOINDEX = '<meta name="robots" content="noindex" />'
+
+
 def _page(make):
     """`make(shell)` returns the filled page. If that fails, people still get the
     plain shell, which is all the app needs."""
@@ -179,9 +196,9 @@ def _page(make):
         shell = f.read()
     try:
         return _respond(make(shell))
-    except guides.GuideError:
+    except (guides.GuideError, _Gone):
         # Gone, taken down or never there: the app says so. Keep it out of search.
-        return _respond(shell.replace('</head>', '  <meta name="robots" content="noindex" />\n  </head>', 1))
+        return _respond(shell.replace('</head>', f'  {_NOINDEX}\n  </head>', 1))
     except Exception:
         current_app.logger.exception('Public page fell back to the plain shell')
         return _respond(shell)
@@ -209,6 +226,66 @@ def guide_list_page():
         shell, '公开旅行攻略 Public travel guides',
         'Arch Bay 用户分享的旅行攻略，按天列出时间、地点和地址。Day-by-day travel guides shared by Arch Bay members.',
         SITE + LIST_PATH, 'website', _list_body(guides.list_guides()[0])))
+
+
+# ── Shared links ──────────────────────────────────────────────────────────────
+# A person's page and a trip stay out of search engines: whoever shares one means
+# to show it to the people they send it to.
+
+def _avatar(url):
+    """The profile picture as preview cards can draw it. The built-in ones are
+    SVG, so each has a PNG twin (scripts/build_avatar_png.sh)."""
+    if url and url.startswith('/avatars/'):
+        return SITE + url.replace('.svg', '.png')
+    return url or f'{SITE}/android-chrome-512x512.png'
+
+
+@public_pages_bp.route('/u/<username>', strict_slashes=False)
+def profile_page(username):
+    def make(shell):
+        u = market_db.db_get_user(username)
+        if not u or username in exclude_for(None).hidden.get('user', ()):
+            raise _Gone
+        title = f"{_one_line(u['display_name']) or username} 的主页"
+        about = _one_line(u.get('bio')) or SUMMARY_ZH
+        return _fill(shell, title, about, f'{SITE}/u/{quote(username)}', 'profile',
+                     f'<h1>{_e(title)}</h1>\n<p>{_e(about)}</p>',
+                     image=_avatar(u['avatar_url']), square=True, more=(_NOINDEX,))
+    return _page(make)
+
+
+@public_pages_bp.route('/market/l/<listing_id>', strict_slashes=False)
+def listing_page(listing_id):
+    def make(shell):
+        item = market_db.get_listing(listing_id)
+        if not item or not exclude_for(None).allows('listing', listing_id, item['seller_username']):
+            raise _Gone
+        price = f"${item['price']:.2f}".removesuffix('.00')
+        title = f"{_one_line(item['title'])} · {price}"
+        # Paused: title and price only, as the API tells a visitor.
+        paused = item['status'] == 'paused'
+        about = ('This listing is paused for now.' if paused
+                 else _clip(_one_line(item['description']), 120) or f'For sale on Arch Bay — {price}.')
+        photo = {} if paused or not item['images'] else {'image': item['images'][0]['url']}
+        return _fill(shell, title, about, f'{SITE}/market/l/{listing_id}', 'product',
+                     f'<h1>{_e(title)}</h1>\n<p>{_e(about)}</p>', **photo,
+                     more=(f'<meta property="product:price:amount" content="{item["price"]}" />',))
+    return _page(make)
+
+
+@public_pages_bp.route('/t/<plan_id>', strict_slashes=False)
+def trip_page(plan_id):
+    """The name and the number of days, for whoever has the link. Nothing else."""
+    def make(shell):
+        plan = travel_db.get_plan(plan_id)
+        if not plan:
+            raise _Gone
+        title = f"{_one_line(plan['name']) or '旅行规划'} · Travel Planner"
+        about = f"{plan['num_days'] or 1} 天行程 · Arch Bay"
+        return _fill(shell, title, about, f"{SITE}/t/{plan['id']}", 'article',
+                     f'<h1>{_e(title)}</h1>\n<p>{_e(about)}</p>',
+                     image=f'{SITE}/travel-og.png', more=(_NOINDEX,))
+    return _page(make)
 
 
 # ── Files for crawlers ────────────────────────────────────────────────────────

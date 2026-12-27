@@ -15,7 +15,8 @@ import ExpenseDateGroups from '../components/ExpenseDateGroups'
 import ExpensePie from '../components/ExpensePie'
 import SettlementList from '../components/SettlementList'
 import { categoryColor, categoryLabelKey } from '../lib/expenseCategories'
-import { errText, useI18n } from '../i18n/index.jsx'
+import ShareButton from '../components/ShareButton'
+import { errText, useI18n, usePageTitle } from '../i18n/index.jsx'
 import {
   DndContext,
   closestCenter,
@@ -91,32 +92,6 @@ export function TypeBadge({ type }) {
     >
       <i className={`fas ${ty.icon}`} style={{ fontSize: '0.65rem' }} />
       {t(ty.labelKey)}
-    </span>
-  )
-}
-
-function CopyBadge({ planId }) {
-  const { t } = useI18n()
-  const [copied, setCopied] = useState(false)
-  function copy() {
-    const url = window.location.origin + '/t/' + planId
-    navigator.clipboard.writeText(url).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1800)
-    })
-  }
-  return (
-    <span
-      onClick={copy}
-      className="badge bg-secondary user-select-none tp-ibtn"
-      style={{ cursor: 'pointer', fontSize: '0.85rem', letterSpacing: 2, padding: '5px 10px' }}
-      title={t('travel.copyShareLink')}
-      role="button"
-      tabIndex={0}
-      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); copy() } }}
-    >
-      <i className={`fas ${copied ? 'fa-check' : 'fa-share-alt'} me-1`} style={{ fontSize: '0.7rem' }} />
-      {copied ? t('travel.linkCopied') : planId}
     </span>
   )
 }
@@ -676,7 +651,8 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
             onClick={() => navigate(`/t/${plan.id}/journal`)}>
             <i className="fas fa-book-open me-1" aria-hidden="true" />{t('travel.openJournal')}
           </button>
-          <CopyBadge planId={plan.id} />
+          <ShareButton path={`/t/${plan.id}`} name={plan.name} title={t('travel.shareTrip')}
+            className="btn btn-sm btn-outline-secondary tp-ibtn gap-1">{plan.id}</ShareButton>
         </div>
       </div>
       <div className="d-flex align-items-center flex-wrap gap-2 mb-3">
@@ -1218,6 +1194,7 @@ export default function TravelPlanner() {
   const { t } = useI18n()
   const [view, setView]   = useState('home')
   const [plan, setPlan]   = useState(null)
+  usePageTitle('nav.travel', plan?.name)
   const [toast, setToast] = useState(null)
   const [openingId, setOpeningId] = useState(null)
   const location = useLocation()

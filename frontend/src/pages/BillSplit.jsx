@@ -12,6 +12,7 @@ import ExpenseDateGroups from '../components/ExpenseDateGroups'
 import ExpensePie from '../components/ExpensePie'
 import SettlementList from '../components/SettlementList'
 import Modal from '../components/Modal'
+import ShareButton from '../components/ShareButton'
 import { useI18n } from '../i18n'
 
 /* A date-only string is noon UTC, not midnight, so the local calendar day is
@@ -360,7 +361,6 @@ export default function BillSplit() {
   const [joining, setJoining]     = useState(false)
   const [loading, setLoading]     = useState(false)
   const [toast, setToast]         = useState(null)
-  const [copied, setCopied]       = useState(false)
   const [editingName, setEditingName] = useState(false)
   const [editNameVal, setEditNameVal] = useState('')
 
@@ -425,14 +425,6 @@ export default function BillSplit() {
     await api.delete(`/api/bill/bills/${id}`)
     await loadMyBills()
     if (selectedId === id) setSelected(null)
-  }
-
-  function copyCode(id) {
-    const url = window.location.origin + '/bill-split?join=' + id
-    navigator.clipboard.writeText(url).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    })
   }
 
   // Auto-load if URL contains ?join=CODE
@@ -596,10 +588,8 @@ export default function BillSplit() {
               items: t('bill.items', { count: bill.expenses.length, n: bill.expenses.length }),
             })}{' '}
             <strong style={{ fontFamily: 'monospace', letterSpacing: '.1em', color: '#3b82f6' }}>{bill.id}</strong>
-            <button type="button" className="btn btn-link btn-sm p-0 ms-1 align-baseline text-decoration-none"
-              style={{ fontSize: '.72rem' }} onClick={() => copyCode(bill.id)}>
-              {copied ? t('bill.detail.copied') : t('common.copyLink')}
-            </button>
+            <ShareButton path={`/bill-split?join=${bill.id}`} name={bill.name}
+              className="btn btn-link btn-sm p-0 ms-2 align-baseline text-primary text-decoration-none" />
           </span>
         </div>
       </div>

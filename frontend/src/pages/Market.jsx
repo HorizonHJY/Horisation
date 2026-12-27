@@ -18,6 +18,7 @@ import { groupOffers } from '../lib/offers'
 import { parseTs } from '../i18n/fmt'
 import FilterSheet, { FilterTrigger, FilterChips } from '../components/FilterSheet'
 import ModuleShell, { useToast, SearchBox } from '../components/ModuleShell'
+import ShareButton from '../components/ShareButton'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import {
   FALLBACK_CATEGORIES, CONDITION_CODES, DELIVERY_CODES, LISTING_STATUS_CODES, REVIEW_TAG_CODES,
@@ -592,7 +593,7 @@ function ListingCard({
   // one toggle and the owner action row is hidden so a tap can't land on
   // Delete by accident.
   selectable = false, selected = false, onToggleSelect,
-  onShare = null,
+  canShare = false,
 }) {
   const { t, fmt } = useI18n()
   const isMine     = listing.seller_username === currentUser
@@ -770,15 +771,9 @@ function ListingCard({
               <i className="fas fa-undo" aria-hidden="true" />{t('market.card.restore')}
             </button>
           )}
-          {onShare && (
-            <button
-              className="market-card__btn"
-              onClick={onShare}
-              aria-label={t('market.card.copyShare', { title: listing.title })}
-              title={t('market.detail.shareListing')}
-            >
-              <i className="fas fa-share-nodes" aria-hidden="true" />{t('common.share')}
-            </button>
+          {canShare && (
+            <ShareButton path={`/market/l/${listing.id}`} name={listing.title} className="market-card__btn"
+              aria-label={t('market.card.share', { title: listing.title })} />
           )}
           <button
             className="market-card__btn market-card__btn--danger"
@@ -937,8 +932,8 @@ function SellerOfferStrip({ listing, now, onResponded, showToast }) {
 
 // ── Listing Detail Modal ──────────────────────────────────────────────────────
 function ListingDetailModal({
-  listing, currentUser, categoryLabel, shareUrl, clickedListings, dateOnly = false, isHorizon = false,
-  onClose, onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick, onCopyLink,
+  listing, currentUser, categoryLabel, clickedListings, dateOnly = false, isHorizon = false,
+  onClose, onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick,
   onReserve, onUnreserve, onPause, onUnpause, showToast, pendingOffer, offerNow, onMakeOffer, onOfferChat, onOfferResponded,
 }) {
   const { t, fmt } = useI18n()
@@ -1220,13 +1215,8 @@ function ListingDetailModal({
 
           <div className="modal-footer" style={{ gap: 8 }}>
             {/* The whole point of a shared friend graph: hand someone the item. */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', flex: '0 0 auto', gap: 2 }}>
-              <span style={{ fontSize: '.68rem', color: 'var(--text-muted)', lineHeight: 1.3 }}>{t('market.detail.shareListing')}</span>
-              <button className="market-card__btn"
-                onClick={() => onCopyLink(shareUrl)}>
-                <i className="fas fa-link" aria-hidden="true" />{t('common.copyLink')}
-              </button>
-            </div>
+            <ShareButton path={`/market/l/${listing.id}`} name={listing.title}
+              className="market-card__btn" style={{ flex: '0 0 auto' }} />
 
             {isHorizon && !isMine && (
               <div style={{ display: 'flex', gap: 8, flex: 1, flexWrap: 'wrap' }}>
@@ -2189,7 +2179,6 @@ function OnboardingModal({ onClose }) {
 }
 
 export default function Market() {
-  usePageTitle('nav.market')
   const { t, lang, fmt } = useI18n()
   const { withLoading } = useLoading()
   const { user, requireAuth } = useAuth()
@@ -2238,6 +2227,7 @@ export default function Market() {
   const [friendsMap, setFriendsMap] = useState({})
   const [editListing, setEditListing]       = useState(null)
   const [detailListing, setDetailListing]   = useState(null)
+  usePageTitle('nav.market', detailListing?.title)
   const [offerListing, setOfferListing] = useState(null)
   const [buyerOffers, setBuyerOffers] = useState([])
   const [offersError, setOffersError] = useState('')
@@ -2602,17 +2592,6 @@ export default function Market() {
   const openDetail   = (id, context = tab) => navigate(`/market/l/${id}${detailSearchFor(context, location.search)}`)
   const openSeller   = (username) => navigate(`/market/u/${username}${location.search}`)
   const closeOverlay = () => navigate(`/market${location.search}`)
-
-  const shareUrlFor = (id) => `${window.location.origin}/market/l/${id}`
-
-  async function handleCopyLink(url) {
-    try {
-      await navigator.clipboard.writeText(url)
-      showToast(t('market.detail.linkCopied'))
-    } catch {
-      showToast(url, 'info')
-    }
-  }
 
   // ── Images ──────────────────────────────────────────────────────────────────
   function handleFileChange(e) {
@@ -3094,7 +3073,6 @@ export default function Market() {
           clickedListings={clickedListings}
           currentUser={user?.username}
           categoryLabel={categoryLabel}
-          shareUrl={shareUrlFor(detailListing.id)}
           dateOnly={tab === 'mylistings'}
           onClose={closeOverlay}
           onSold={handleSold}
@@ -3103,7 +3081,6 @@ export default function Market() {
           onEdit={setEditListing}
           onReachOut={handleReachOut}
           onSellerClick={openSeller}
-          onCopyLink={handleCopyLink}
           onReserve={reserveListing}
           onUnreserve={unreserveListing}
           onPause={pauseListing}
@@ -3419,11 +3396,10 @@ export default function Market() {
                       <i className="fas fa-check-square" aria-hidden="true" />
                       <span className="market-mine-bar__lbl">{t('common.select')}</span>
                     </button>
-                    <button type="button" title={t('market.mine.shareMyPage')} aria-label={t('market.mine.shareMyPage')}
-                            onClick={() => handleCopyLink(`${window.location.origin}/u/${user.username}`)}>
-                      <i className="fas fa-share-nodes" aria-hidden="true" />
+                    <ShareButton className="" path={`/u/${user.username}`} name={t('profile.pageTitle', { name: user.display_name })}
+                      title={t('market.mine.shareMyPage')} aria-label={t('market.mine.shareMyPage')}>
                       <span className="market-mine-bar__lbl">{t('common.share')}</span>
-                    </button>
+                    </ShareButton>
                     <button type="button" title={t('market.mine.exportImage')} aria-label={t('market.mine.exportImage')}
                             onClick={() => { setExportSelection(null); setShowExport(true) }}>
                       <i className="fas fa-download" aria-hidden="true" />
@@ -3579,7 +3555,7 @@ export default function Market() {
                         onUnreserve={mineHere ? unreserveListing : null}
                         onPause={mineHere ? pauseListing   : null}
                         onUnpause={mineHere ? unpauseListing : null}
-                        onShare={mineHere && l.status === 'active' ? () => handleCopyLink(shareUrlFor(l.id)) : null}
+                        canShare={mineHere && l.status === 'active'}
                         selectable={tab === 'mylistings' && selectMode}
                         selected={selectedIds.has(l.id)}
                         onToggleSelect={toggleSelected}
