@@ -7,9 +7,12 @@ The guides are published through the real API (fixtures of test_travel_guides);
 the shell is the real frontend/index.html.
 """
 
+import json
 import re
 import shutil
 import xml.etree.ElementTree as ET
+from datetime import datetime
+from urllib.parse import parse_qsl
 from html import unescape
 from pathlib import Path
 
@@ -374,7 +377,25 @@ def test_a_profile_without_picture_bio_or_name(people, visitor):
     assert (FRONTEND / 'public/android-chrome-512x512.png').exists()
 
 
-def test_the_market_card(visitor):
+@pytest.mark.parametrize('instant,query,expected', json.loads(
+    Path(__file__).with_name('arch_dates.json').read_text()))
+def test_market_calendar(instant, query, expected):
+    image = public_pages._market_image(datetime.fromisoformat(instant), dict(parse_qsl(query.lstrip('?'))))
+    assert image == (f'market-og-{expected}.png' if expected else 'market-og.png')
+
+
+def test_the_market_card(visitor, monkeypatch):
+    class Christmas(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 25, 12, tzinfo=tz)
+
+    monkeypatch.setattr(public_pages, 'datetime', Christmas)
+    for season in ('spring', 'summer', 'autumn', 'winter'):
+        got = card(visitor, '/market?holiday=none&season=' + season)
+        name = f'market-og-{season}.png'
+        assert got['og:image'] == got['twitter:image'] == f'{SITE}/{name}'
+        assert (FRONTEND / 'public' / name).read_bytes().startswith(b'\x89PNG')
     for path in ('/market', '/market/', '/market?tab=wanted'):
         got = card(visitor, path)
         assert got['og:title'] == got['twitter:title'] == '圣路易斯二手集市 St. Louis second-hand market'

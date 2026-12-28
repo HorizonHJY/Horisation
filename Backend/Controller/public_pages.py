@@ -20,13 +20,15 @@ only what their function names here. The text is written by users: every value
 goes through _e() (HTML) or _md().
 """
 
+import json
 import re
 from datetime import datetime, timezone
 from html import escape
+from pathlib import Path
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
-from flask import Blueprint, Response, current_app
+from flask import Blueprint, Response, current_app, request
 
 from Backend.Controller import market_db, travel_db, travel_guide_db as guides
 from Backend.Service.place_names import place_label
@@ -254,12 +256,41 @@ def profile_page(username):
     return _page(make)
 
 
+_CALENDAR = json.loads((Path(__file__).resolve().parents[2] /
+                        'frontend/src/holiday/calendar.json').read_text(encoding='utf-8'))
+_SEASONS = ('winter', 'spring', 'summer', 'autumn')
+
+
+def _market_image(now, args):
+    """Mirror seasonAt using the same Chicago holiday table. Never interpolate raw query text."""
+    day = now.astimezone(ZoneInfo('America/Chicago')).date()
+    iso = day.isoformat()
+    holiday = args.get('holiday')
+    season = args.get('season')
+    if holiday in _CALENDAR or season == 'none':
+        return 'market-og.png'
+    if holiday != 'none':
+        for entry in _CALENDAR.values():
+            if 'yearly' in entry:
+                start, end = entry['yearly']
+                md = iso[5:]
+                active = start <= md <= end if start <= end else md >= start or md <= end
+            else:
+                span = entry['dates'].get(str(day.year))
+                active = span and span[0] <= iso <= span[1]
+            if active:
+                return 'market-og.png'
+    if season not in _SEASONS:
+        season = _SEASONS[day.month // 3 % 4]
+    return f'market-og-{season}.png'
+
+
 @public_pages_bp.route('/market', strict_slashes=False)
 def market_page():
     return _page(lambda shell: _fill(
         shell, '圣路易斯二手集市 St. Louis second-hand market',
         '',   # Horizon wants the card without a line under the title
-        f'{SITE}/market', 'website', image=f'{SITE}/market-og.png'))
+        f'{SITE}/market', 'website', image=f'{SITE}/{_market_image(datetime.now(timezone.utc), request.args)}'))
 
 
 @public_pages_bp.route('/market/l/<listing_id>', strict_slashes=False)

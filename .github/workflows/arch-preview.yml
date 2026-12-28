@@ -1,0 +1,50 @@
+name: Arch Bay seasonal preview
+on:
+  pull_request:
+    paths:
+      - frontend/src/components/arch/**
+      - frontend/tests/arch-check.mjs
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Prepare browser and Chinese fonts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1 bootstrap@5.3.2 @fortawesome/fontawesome-free@6.4.0 @fontsource/playfair-display@6.0.1 @fontsource/inter@6.0.1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Check the arch and record both placements
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
+          ./node_modules/.bin/vite build --config tests/vite.chatpill.config.js
+          d="$RUNNER_TEMP/pw/node_modules"
+          cp "$d"/bootstrap/dist/css/bootstrap.min.css "$d"/bootstrap/dist/js/bootstrap.bundle.min.js dist/
+          cp "$d"/@fortawesome/fontawesome-free/css/all.min.css dist/
+          cp -r "$d"/@fortawesome/fontawesome-free/webfonts "$d"/@fontsource/{inter,playfair-display} dist/
+          sed -i -e 's|https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/[^/]*/|/|g' \
+            -e 's|https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/|/|g' \
+            -e '/fonts.google/d' -e '/fonts.gstatic/d' \
+            -e '/<\/head>/i <link rel="stylesheet" href="/playfair-display/latin-700.css"/><link rel="stylesheet" href="/playfair-display/latin-800.css"/><link rel="stylesheet" href="/inter/latin-400.css"/>' dist/index.html
+          export TEST_URL=http://127.0.0.1:5197
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5197 --strictPort &
+          trap 'kill $!' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$TEST_URL" >/dev/null
+          SHOT_DIR="$RUNNER_TEMP/arch" RECORD_ARCH=1 node tests/arch-check.mjs
+          cp public/market-og*.png "$RUNNER_TEMP/arch/"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arch-bay-preview
+          path: ${{ runner.temp }}/arch
+          retention-days: 14

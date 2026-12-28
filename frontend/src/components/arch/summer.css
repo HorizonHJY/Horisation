@@ -1,0 +1,7 @@
+.arch-fly { animation: arch-fly 8s ease-in-out infinite; }
+@keyframes arch-fly {
+  0%, 100% { transform: translate(0,6px) rotate(18deg); opacity: .99; }
+  23% { transform: translate(8px,-7px) rotate(6deg); opacity: .54; }
+  48% { transform: translate(0,3px) rotate(-24deg); opacity: 1; }
+  76% { transform: translate(-7px,-6px) rotate(-8deg); opacity: .68; }
+}

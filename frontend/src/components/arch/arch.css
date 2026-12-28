@@ -1,0 +1,13 @@
+.arch-mark { overflow: hidden; pointer-events: none; }
+.arch-mark[data-season="summer"] .arch-base,
+[data-theme="dark"] .sidebar .arch-mark[data-season] .arch-base {
+  stroke: #b2d6ca;
+  stroke-width: 2;
+  paint-order: stroke fill;
+}
+.sidebar .arch-mark[data-season] .arch-base { stroke-width: 4; }
+[data-theme="dark"] .sidebar .arch-night { display: none; }
+.arch-mark[data-paused] * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .arch-mark, .arch-mark * { animation: none !important; transition: none !important; }
+}

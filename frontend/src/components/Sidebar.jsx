@@ -6,16 +6,7 @@ import { holds, isUnder, navAllowed } from '../lib/navDock'
 import { NAV_SECTIONS, SETTINGS_ITEM } from '../nav'
 import { useI18n } from '../i18n'
 import HolidayDecor from '../holiday/HolidayDecor'
-
-export function ArchMark({ className, style }) {
-  return (
-    <svg viewBox="0 0 160 130" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} style={style} aria-hidden="true">
-      <path d="M14 118 C14 118 14 34 80 16 C146 34 146 118 146 118 L128 118 C128 118 128 50 80 34 C32 50 32 118 32 118 Z" fill="currentColor"/>
-      <path d="M48 118 C48 92 112 92 112 118 Z" fill="currentColor"/>
-      <ellipse cx="80" cy="120" rx="66" ry="6" fill="currentColor" opacity="0.15"/>
-    </svg>
-  )
-}
+import ArchMark from './arch/ArchMark'
 
 /* Which sections the viewer has folded shut, per browser. Only folded keys
    are kept, so every section starts open. */
@@ -130,7 +121,7 @@ const Sidebar = forwardRef(function Sidebar(
     >
       <div className="logo">
         <Link to="/home" onClick={onClose} className="logo__home" aria-label={`Arch Bay, ${t('nav.home')}`}>
-          <ArchMark style={{ height: 40, width: 'auto' }} />
+          <ArchMark slot="menu" hidden={hidden} />
           <span className="brand-wordmark" style={{ fontSize: '1.25rem' }}>Arch Bay</span>
         </Link>
         {!docked && isOpen && (
