@@ -79,6 +79,10 @@ try {
       await page.waitForSelector('.arch-mark[data-paused]', { state: 'attached' })
       assert.ok((await states()).every(s => s === 'paused'))
       await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.waitForFunction(() => {
+        const mark = document.querySelector(".arch-mark")
+        return matchMedia("(prefers-reduced-motion: reduce)").matches && !mark.getAnimations({ subtree: true }).length
+      })
       assert.deepEqual(await states(), [])
       if (!menu && width === 1440 && process.env.EXPORT_CARDS) await exportCard(page, season)
       await context.close()

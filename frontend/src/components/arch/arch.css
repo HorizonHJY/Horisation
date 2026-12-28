@@ -9,5 +9,5 @@
 [data-theme="dark"] .sidebar .arch-night { display: none; }
 .arch-mark[data-paused] * { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
-  .arch-mark * { animation: none !important; }
+  .arch-mark, .arch-mark * { animation: none !important; transition: none !important; }
 }
