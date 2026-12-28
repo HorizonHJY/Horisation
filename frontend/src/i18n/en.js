@@ -14,8 +14,6 @@ const en = {
     "fx": "FX",
     "tasks": "Tasks",
     "messageBoard": "Message Board",
-    "friends": "Friends",
-    "groups": "Groups",
     "tarot": "Tarot",
     "bazi": "BaZi",
     "mbti": "MBTI",
@@ -24,29 +22,39 @@ const en = {
     "truthOrDare": "Truth or Dare",
     "undercover": "Who Is Undercover",
     "cheeseThief": "Cheese Thief",
+    "poker": "Poker Chips",
     "memo": "Memo",
     "travel": "Travel Planner",
     "billSplit": "Bill Split",
     "settings": "Settings",
-    "main": "Main",
-    "trade": "Trade",
+    "community": "Community",
     "social": "Social",
     "fun": "Fun",
-    "game": "Party Games",
-    "toolkit": "Utilities",
-    "recent": "Recent",
+    "tests": "Tests",
+    "games": "Games",
+    "party": "Party",
+    "toolkit": "Tools",
     "admin": "Admin",
     "userManagement": "User Management",
     "system": "System",
     "farm": "Farm",
+    "card": {
+      "tarot": "Hold a question and turn three cards",
+      "bazi": "Your four pillars, a match with someone, and questions",
+      "mbti": "25 or 60 statements to find your type",
+      "pet": "Adopt a cat, then feed, play and brush every day",
+      "farm": "Plant, harvest and visit your friends' farms",
+      "gomoku": "Open a room and play a friend",
+      "truth-or-dare": "Pick a level and take turns",
+      "undercover": "Everyone gets a word; find the one that differs",
+      "cheese-thief": "4 to 8 players, and someone took the cheese",
+      "poker": "Keep the chip count for a game at a real table"
+    },
     "dock": {
-      "gomoku": "Gomoku",
-      "undercover": "Undercover",
       "travel": "Travel",
-      "messageBoard": "Board",
-      "truthOrDare": "Truth",
-      "cheeseThief": "Cheese"
-    }
+      "messageBoard": "Board"
+    },
+    "chats": "Chats"
   },
   "shell": {
     "dock": "{group} pages",
@@ -57,7 +65,6 @@ const en = {
     "menuShortcut": "Menu  [",
     "waiting": "{count} waiting",
     "darkMode": "Toggle dark mode",
-    "profile": "Profile",
     "publicProfile": "Public profile",
     "logout": "Log Out",
     "language": "Language",
@@ -84,7 +91,6 @@ const en = {
     "total": "Overall",
     "score": "Rating",
     "weight": "{n}% of total",
-    "retry": "Try again",
     "part": {
       "rating_value": "Price",
       "rating_taste": "Taste",
@@ -197,7 +203,6 @@ const en = {
     "cannotConvert": "Cannot convert date",
     "empty": "No birthdays yet.",
     "loadingLeap": "Checking leap month…",
-    "retry": "Try again",
     "importHint": "Download the .ics file, then open it in Calendar to import. Lunar birthdays cover 10 years; re-import to extend them.",
     "sections": {
       "today": "Today",
@@ -430,7 +435,6 @@ const en = {
   "fx": {
     "postAction": "post an exchange listing",
     "title": "FX",
-    "subtitle": "Live exchange rate plus a board for exchange offers. Post what you want to swap and DM the other side directly.",
     "tabs": {
       "browse": "Browse",
       "mine": "My Posts",
@@ -523,7 +527,6 @@ const en = {
       "body": "To keep scams out, the site has to know you are a trusted member first. Once approved you can post exchange offers here. Members who reach Lv.3 qualify automatically.",
       "contactAdmin": "Ask the admin"
     },
-    "loadFailed": "Could not load exchange posts.",
     "postFailed": "Could not post.",
     "saveFailed": "Could not save.",
     "postingLabel": "Posting exchange…",
@@ -537,6 +540,12 @@ const en = {
     }
   },
   "friends": {
+    "addMenu": {
+      "aria": "Add",
+      "friend": "Add a friend",
+      "findGroup": "Find a group",
+      "newGroup": "New group"
+    },
     "online": "online",
     "offline": "offline",
     "notAFriend": " · not a friend",
@@ -544,12 +553,6 @@ const en = {
     "yesterday": "Yesterday",
     "you": "You",
     "youPrefix": "You: ",
-    "tabs": {
-      "aria": "Friends sections",
-      "chats": "Chats",
-      "requests": "Requests",
-      "add": "Add"
-    },
     "addBtn": {
       "loading": "Loading",
       "sending": "Sending",
@@ -574,12 +577,14 @@ const en = {
       "mutual_other": "{n} mutual friends"
     },
     "chats": {
-      "searchPeople": "Search people",
-      "empty": "No conversations yet.",
-      "emptyHint": "Open a friend and say hello, or wait for someone to Reach Out on Market.",
-      "notFriends": "Not friends",
-      "noMessagesSection": "Friends · no messages yet",
-      "sayHello": "Say hello"
+      "empty": "No chats yet.",
+      "emptyHint": "Tap the plus above to add a friend or find a group.",
+      "notFriends": "Not friends yet",
+      "noMessagesSection": "Friends without messages",
+      "sayHello": "Say hello",
+      "search": "Search friends and groups",
+      "noMatch": "No matches.",
+      "from": "{name}: "
     },
     "requests": {
       "empty": "Nothing waiting on you.",
@@ -587,17 +592,22 @@ const en = {
       "wantsToBeFriends": "wants to be friends",
       "accept": "Accept",
       "decline": "Decline",
-      "contactSection": "Wants to see your contact",
+      "contactSection": "Contact requests",
       "askedContact": "asked to see your phone, WeChat, address",
       "share": "Share",
       "notNow": "Not now",
-      "sharedSection": "People who can see your contact",
+      "sharedSection": "Contact details you share",
       "canSee": "can see your contact details",
-      "stopSharing": "Stop sharing"
+      "stopSharing": "Stop sharing",
+      "title": "Requests",
+      "friendLine": "{name} wants to be friends",
+      "groupLine": "{name} wants to join {group}",
+      "contactLine": "{name} wants to see your contact",
+      "groupSection": "Group requests",
+      "wantsToJoin": "wants to join {group}"
     },
     "add": {
       "searchPlaceholder": "Search by username or name",
-      "search": "Search",
       "noOne": "No one by that name.",
       "typeMore": "Type at least 2 characters.",
       "openChatWith": "Open chat with {name}",
@@ -608,7 +618,6 @@ const en = {
     },
     "menu": {
       "moreFor": "More for {name}",
-      "openChat": "Open chat",
       "viewProfile": "View profile",
       "removeFriend": "Remove friend",
       "addFriend": "Add friend"
@@ -784,20 +793,14 @@ const en = {
     }
   },
   "groups": {
-    "title": "Groups",
-    "subtitle": "Find interest circles, create your own, meet your people.",
     "new": "New group",
-    "loading": "Loading…",
     "empty": "No groups yet. Create one to get started.",
-    "loadFailed": "Could not load groups.",
     "memberCount_one": "{n} member",
     "memberCount_other": "{n} members",
     "memberCountMax": "{n} / {max}",
     "peopleCount_one": "{n} person",
     "peopleCount_other": "{n} people",
     "ownerLine": "Owner {owner} · {people}",
-    "today": "Today",
-    "yesterday": "Yesterday",
     "pickEmpty": "Select a group to start chatting",
     "addMembers": "Add members",
     "rename": "Rename",
@@ -808,9 +811,7 @@ const en = {
     "kick": "Remove from group",
     "reply": "Reply",
     "noMessages": "No messages yet",
-    "placeholder": "Type a message…",
     "inputAria": "Group message input",
-    "sendAria": "Send message",
     "createTitle": "Create group",
     "namePlaceholder": "Group name (up to 50 characters)",
     "cancel": "Cancel",
@@ -824,21 +825,11 @@ const en = {
     "addBtn": "Add",
     "renameTitle": "Rename group",
     "save": "Save",
-    "tab": {
-      "discover": "Discover",
-      "mine": "My groups",
-      "create": "Create"
-    },
     "discover": {
       "searchPlaceholder": "Search groups…",
-      "searchAria": "Search groups",
       "allCategories": "All",
       "noResults": "No groups match your search.",
       "empty": "No public groups yet. Start one!"
-    },
-    "mine": {
-      "empty": "You haven’t joined any group yet. Browse Discover to find one.",
-      "browse": "Browse groups"
     },
     "card": {
       "openAria": "Open group {name}",
@@ -888,7 +879,6 @@ const en = {
       "descHint": "Up to 500 characters.",
       "category": "Category",
       "categoryPlaceholder": "e.g. Hiking, Cooking, Study",
-      "categoryHint": "Pick the closest category — people filter the lobby by it.",
       "recruit": "Who you are looking for",
       "recruitPlaceholder": "Who should join? Any rules?",
       "recruitHint": "Up to 200 characters.",
@@ -910,28 +900,23 @@ const en = {
       "savingEdit": "Saving…"
     },
     "room": {
-      "back": "Back to groups",
       "category": "Category",
       "description": "About",
       "recruit": "Looking for",
       "ownerLabel": "Owner",
       "members": "Members",
-      "viewMembers": "View members",
-      "requests": "Requests",
       "pendingRequests_one": "{n} pending request",
       "pendingRequests_other": "{n} pending requests",
-      "noPending": "No pending requests.",
       "accept": "Accept",
       "decline": "Decline",
       "invite": "Invite friends",
       "inviteTitle": "Invite friends",
       "inviteSubmit": "Invite selected friends",
-      "inviteHint": "Select friends to add to this group.",
       "inviteEmpty": "No friends to invite.",
       "inviteLoading": "Loading friends…",
       "inviteError": "Could not invite friends. Please try again.",
       "inviteDone": "Invited {n}, skipped {skipped}.",
-      "editSettings": "Edit settings",
+      "editSettings": "Group settings",
       "archive": "Archive group",
       "archiveConfirm": "The group will be hidden from everyone. Members and messages are kept, so this is not a delete — you can still open it from the admin view later.",
       "archiveTitle": "Archive group",
@@ -939,7 +924,8 @@ const en = {
       "kickTitle": "Remove member",
       "editTitle": "Edit group",
       "coverAlt": "Cover of {name}",
-      "joinedAt": "Joined {date}"
+      "joinedAt": "Joined {date}",
+      "about": "About this group"
     },
     "join": {
       "joinNow": "Join group",
@@ -966,7 +952,8 @@ const en = {
       "memberRemoved": "Member removed.",
       "coverUpdated": "Cover updated.",
       "coverRemoved": "Cover removed."
-    }
+    },
+    "find": "Find a group"
   },
   "board": {
     "anonLeft_one": "{count} anonymous post left today",
@@ -1043,8 +1030,6 @@ const en = {
       "closed": "Closed"
     },
     "searchPlaceholder": "Search tasks…",
-    "searchLabel": "Search tasks",
-    "clearSearch": "Clear search",
     "filter": {
       "kind": "Type",
       "category": "Category",
@@ -1127,7 +1112,6 @@ const en = {
   },
   "sublets": {
     "title": "Housing",
-    "subtitle": "Sublets and landlord rentals: apartment, rent, dates, layout, area, furnishing and a description.",
     "tabs": {
       "browse": "Browse",
       "mine": "My Listings",
@@ -1218,7 +1202,6 @@ const en = {
       "errLeaseMonths": "Lease term must be an integer between 1 and 60.",
       "errImages": "Up to {max} photos."
     },
-    "loadFailed": "Could not load listings.",
     "postFailed": "Could not post the listing.",
     "postingLabel": "Posting listing…",
     "savingLabel": "Saving listing…",
@@ -1234,8 +1217,7 @@ const en = {
   "home": {
     "friend": "friend",
     "quickAccess": {
-      "title": "Quick Access",
-      "subtitle": "Everyday tools, one tap away"
+      "title": "Quick Access"
     },
     "features": {
       "market": {
@@ -1489,6 +1471,7 @@ const en = {
     "save": "Save",
     "edit": "Edit",
     "loading": "Loading…",
+    "clearSearch": "Clear search",
     "selectAll": "Select all",
     "cannotUndo": "This cannot be undone.",
     "back": "Back",
@@ -1498,13 +1481,16 @@ const en = {
     "sending": "Sending…",
     "free": "Free",
     "share": "Share",
-    "copyLink": "Copy link",
+    "linkCopied": "Link copied — paste it anywhere.",
     "message": "Message",
     "select": "Select",
     "skip": "Skip",
     "saving": "Saving…",
     "optional": "optional",
     "listSep": ", ",
+    "loadFailed": "This didn't load.",
+    "retry": "Try again",
+    "refreshFailed": "Couldn't refresh. You're seeing the earlier version.",
     "networkRetry": "Network blip — try again.",
     "member": "Member",
     "saveImageNoImage": "No image to save.",
@@ -1765,7 +1751,6 @@ const en = {
       "contactPlaceholder": "WeChat / phone / anything you'd rather share here",
       "posting": "Posting…",
       "postingLabel": "Posting wanted…",
-      "loadFailed": "Could not load wanted posts.",
       "allCategories": "All categories",
       "emptyMine": "You haven't posted anything you're looking for yet.",
       "emptyBrowse": "No one is looking for anything right now.",
@@ -1790,7 +1775,6 @@ const en = {
       "addCalendar": "Add to Calendar",
       "reschedule": "Reschedule",
       "withdraw": "Withdraw",
-      "loadFailed": "Could not load meetups.",
       "deleteFailed": "Could not delete history.",
       "deleted_one": "{n} deleted.",
       "deleted_other": "{n} deleted.",
@@ -1847,7 +1831,7 @@ const en = {
       "pause": "Pause listing",
       "restore": "Restore",
       "messageSeller": "Message seller",
-      "copyShare": "Copy share link for {title}",
+      "share": "Share: {title}",
       "deleteListing": "Delete listing: {title}",
       "adminDelete": "Delete (as admin): {title}",
       "messageAbout": "Message the seller about {title}",
@@ -1864,7 +1848,6 @@ const en = {
     "detail": {
       "backToMarket": "Back to Market",
       "savePhoto": "Save to Photos",
-      "shareListing": "Share this listing",
       "photoAlt": "{title} — photo {index} of {total}",
       "showPhoto": "Show photo {index}",
       "pausedTitle": "This listing is paused",
@@ -1874,8 +1857,7 @@ const en = {
       "savePhotoAria": "Save this photo",
       "photos": "Photos",
       "posted": "Posted {date}",
-      "unavailable": "Listing unavailable",
-      "linkCopied": "Link copied — paste it anywhere."
+      "unavailable": "Listing unavailable"
     },
     "seller": {
       "viewProfile": "View profile →",
@@ -1901,6 +1883,7 @@ const en = {
       "howTitle": "How Market works",
       "startBrowsing": "Got it, let's browse!",
       "howItWorks": "How it works",
+      "shareMarket": "Share the whole market",
       "tabs": {
         "browse": "Browse",
         "wanted": "Wanted",
@@ -1908,9 +1891,7 @@ const en = {
         "myListings": "My Listings",
         "meetup": "Schedule"
       },
-      "searchLabel": "Search listings",
       "searchPlaceholder": "Search listings…",
-      "clearSearch": "Clear search",
       "category": "Category",
       "delivery": "Delivery",
       "justListed": "Just listed",
@@ -1923,9 +1904,7 @@ const en = {
       "total_other": " · {n} total listings",
       "loadMore": "Load more",
       "end": "End of listings",
-      "loadFailed": "Could not load listings.",
       "loadMoreFailed": "Could not load more listings.",
-      "loadMineFailed": "Could not load your listings.",
       "loadDetailFailed": "Could not load this listing."
     },
     "filters": {
@@ -2158,7 +2137,6 @@ const en = {
       "turnOver": "Turn it over"
     },
     "page": {
-      "deckLoadFailed": "Could not load the deck.",
       "drawFailed": "The cards would not come.",
       "pickFailed": "The card would not turn over. Shuffle again.",
       "readyLead": "Close your eyes. Hold your question, and say it to yourself three times.",
@@ -2189,7 +2167,6 @@ const en = {
       "rateLabel": "Rate this reading",
       "rateStarAria": "Rate {n}",
       "oneSmallThing": "The one small thing suggested then",
-      "loadFailed": "Could not load your readings.",
       "title": "History",
       "subtitle": "Past spreads — every reading you asked for",
       "newReading": "New reading",
@@ -2207,8 +2184,7 @@ const en = {
     "notFound": "User not found.",
     "goBack": "Go back",
     "editProfile": "Edit",
-    "copyLink": "Copy link",
-    "linkCopied": "Copied!",
+    "pageTitle": "{name}'s page",
     "marketReviewsTitle": "Marketplace reviews",
     "levelTitle": "Level {level}",
     "nativeTitle": "Registered for over a year",
@@ -2849,8 +2825,7 @@ const en = {
     },
     "detail": {
       "renameFailed": "Could not rename.",
-      "meta": "{people} · {items} · share code",
-      "copied": "Copied"
+      "meta": "{people} · {items} · share code"
     }
   },
   "bazi": {
@@ -3283,8 +3258,7 @@ const en = {
       "address": "Address",
       "notes": "Notes"
     },
-    "copyShareLink": "Copy share link",
-    "linkCopied": "Link copied",
+    "shareTrip": "Share this trip",
     "dragToReorder": "Drag to reorder",
     "drag": "Drag",
     "noTime": "No time set",
@@ -3315,8 +3289,7 @@ const en = {
     "tabsLabel": "Members, itinerary or expenses",
     "ctx": {
       "entries_one": "{n} entry",
-      "entries_other": "{n} entries",
-      "expenses": "Log an expense; who owes whom is worked out for you."
+      "entries_other": "{n} entries"
     },
     "addDay": "Add a day",
     "addEntry": "Add entry",
@@ -3348,13 +3321,11 @@ const en = {
       "planBtn": "Delete trip"
     },
     "exp": {
-      "loadFailed": "Could not load expenses.",
       "descRequired": "Please enter a description.",
       "amountRequired": "Please enter a valid amount.",
       "payerRequired": "Please choose who paid.",
       "splitRequired": "Please choose at least one person to split with.",
       "recorded": "Recorded.",
-      "unavailable": "Expenses are not available right now.",
       "byCategory": "By category",
       "byPayer": "By payer",
       "closed": "This book was closed on {date}. Expenses can no longer be added or edited.",
@@ -3498,7 +3469,6 @@ const en = {
       "goneBody": "It may have been unpublished, or the link is wrong."
     },
     "journal": {
-      "loadFailed": "Could not load the trip.",
       "back": "Back to trip",
       "print": "Print / Save as PDF",
       "kicker": "TRAVEL JOURNAL",
@@ -3514,6 +3484,82 @@ const en = {
   },
   "games": {
     "you": " (You)",
+    "poker": {
+      "title": "Poker Chips",
+      "sub": "A scoreboard for a game at a real table. Chips only, no cards dealt.",
+      "tab": { "setup": "Setup", "play": "Game", "settle": "Settle" },
+      "chipsTitle": "Chips and blinds",
+      "stack": "Starting chips",
+      "sb": "Small blind",
+      "bb": "Big blind",
+      "playersTitle": "Players",
+      "playerCount": "{n} / {max}",
+      "noPlayers": "No players yet. Add them in seat order.",
+      "playerName": "Player name",
+      "addPlayer": "Add",
+      "fromFriends": "From friends",
+      "friendsEmpty": "No friends left to pick. You have none yet, or they are all at the table.",
+      "friendsAdded": "Friends added: {n}.",
+      "friendsSkipped": "Not added: {names}. The name is already at the table, or the table is full.",
+      "seatHint": "Type a name or pick from your friends. Add players clockwise in seat order; the blinds move in that order. Each player's starting chips can be changed.",
+      "buyInOf": "Starting chips of {name}",
+      "removeOf": "Remove {name}",
+      "start": "Start hand 1",
+      "backToTable": "Back to the game",
+      "needTwo": "Add at least two players.",
+      "error": { "DUPLICATE": "That name is already at the table.", "FULL": "{max} players at most." },
+      "handNo": "Hand {n}",
+      "role": { "button": "Dealer", "sb": "Small blind", "bb": "Big blind" },
+      "tag": { "button": "D", "sb": "SB", "bb": "BB", "out": "Away" },
+      "notEnoughSeated": "Fewer than two players are seated, so no blinds.",
+      "prevHand": "Previous",
+      "nextHand": "Next hand",
+      "buyInsTitle": "Chips",
+      "totalBuyIn": "Starting chips in all {n}",
+      "startOnly": "Starting chips {n}",
+      "startPlusLoans": "Start {start} + loans {loans}",
+      "startWithLoans": "Starting chips {n} (loans {loans} included)",
+      "totalInOf": "Starting chips of {name}, loans included: {n}",
+      "borrow": "Borrow",
+      "borrowOf": "{name} borrows chips from the bank",
+      "loanAmountOf": "How many chips {name} borrows",
+      "loanConfirm": "Record",
+      "loanZero": "A loan must be more than 0.",
+      "loansTitle": "Loans",
+      "loansTotal": "Lent in all {n}",
+      "noLoans": "Nobody has borrowed from the bank yet.",
+      "loansHint": "A player out of chips can borrow from the bank. Each loan is listed here and counts toward that player's starting chips.",
+      "removeLoanOf": "Take back the {n} {name} borrowed",
+      "netHow": "Held {final} − starting (loans included) {start}",
+      "sitOut": "Sit out",
+      "sitIn": "Sit in",
+      "sitOutOf": "{name} sits out",
+      "sitInOf": "{name} sits in",
+      "sitOutHint": "Sitting out or back in counts from the next hand. This hand's blinds stay as they are.",
+      "toSettle": "End and settle",
+      "countTitle": "Count the chips",
+      "countHint": "Enter the chips each player actually holds. Enter 0 for a player with none. Result = chips held minus starting chips (loans included).",
+      "finalPlaceholder": "Chips held",
+      "finalOf": "Chips {name} holds",
+      "totalCounted": "Chips held in all {n}",
+      "check": {
+        "pending": "Some players are not counted",
+        "ok": "Adds up",
+        "over": "{n} too many, count again",
+        "short": "{n} missing, count again"
+      },
+      "resultTitle": "Won and lost",
+      "transfersTitle": "Who gives whom",
+      "transfersOff": "The chips do not add up, so part of the result below cannot be paired.",
+      "noTransfers": "Nobody needs to give any chips.",
+      "gives": "gives",
+      "chipsN": "{n} chips",
+      "chipsOnly": "Chips only.",
+      "rematch": "Same players again",
+      "rematchConfirm": "The players stay. Starting chips go back to the default, loans and counts are cleared, and the game starts again from hand 1.",
+      "reset": "Clear everything",
+      "resetConfirm": "Players, starting chips, loans and results are all removed. This cannot be undone."
+    },
     "truthOrDare": {
       "title": "Truth or Dare",
       "level": {
@@ -3567,19 +3613,14 @@ const en = {
       },
       "legend": "At the table",
       "title": "Cheese Thief",
-      "tagline": "A table of 4 to 8, one phone each.",
       "createTitle": "Open a table",
-      "createHint": "You host. Send friends the room code or the link.",
       "createBtn": "Create room",
       "joinTitle": "Join a table",
-      "joinHint": "Enter the 6-character code from the host.",
       "joinPlaceholder": "e.g. K7M2QX",
       "joinBtn": "Join",
       "needCode": "Enter a room code first.",
       "roomCode": "Room code",
-      "copyLink": "Copy link",
       "copyCode": "Copy code",
-      "linkCopied": "Link copied",
       "codeCopied": "Code copied",
       "copyFailed": "Could not copy. Read the code out instead.",
       "hostTag": "Host",
@@ -3792,10 +3833,8 @@ const en = {
       "startFailed": "Could not start.",
       "revealFailed": "Could not reveal.",
       "createTitle": "Create a room",
-      "createHint": "Bring friends in; three or more to play.",
       "createBtn": "Create room",
       "joinTitle": "Join a room",
-      "joinHint": "Enter the 6-character code the host gave you.",
       "joinPlaceholder": "e.g. K7M2QX",
       "joinBtn": "Join",
       "leaveRoom": "Leave room",

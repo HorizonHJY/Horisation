@@ -4,7 +4,7 @@
 // class, size, position), saves a screenshot, and prints one table.
 //
 //   PLAYWRIGHT_MODULE=… CHROME_PATH=… [WIDTHS=1440,390] [LANGS=en] [PREFIX=after] \
-//   [STRICT=1] [DATA=1] [THEME=dark] [ONLY=market,groups] node tests/page-shell-check.mjs
+//   [STRICT=1] [DATA=1] [THEME=dark] [ONLY=market,places] node tests/page-shell-check.mjs
 //
 // STRICT=1 turns the table into assertions (exit 1 on a miss):
 // - no horizontal page overflow, no pageerror / console error;
@@ -32,15 +32,15 @@ await fs.mkdir(OUT, { recursive: true })
 // to the edges of the content area, so the outer block is wider than it).
 export const PAGES = [
   ['market', '/market'], ['sublets', '/sublets'], ['fx', '/fx'], ['feedback', '/feedback'], ['tasks', '/tasks'],
-  ['groups', '/groups'], ['places', '/places'], ['bazi', '/bazi'], ['mbti', '/mbti'], ['pet', '/pet'], ['farm', '/farm'],
-  ['truth-or-dare', '/fun/truth-or-dare'], ['undercover', '/fun/undercover'],
+  ['places', '/places'], ['bazi', '/bazi'], ['mbti', '/mbti'], ['pet', '/pet'], ['farm', '/farm'],
+  ['fun-tests', '/fun/tests'], ['fun-games', '/fun/games'], ['fun-party', '/fun/party'], ['truth-or-dare', '/fun/truth-or-dare'], ['undercover', '/fun/undercover'],
   ['friends', '/friends'], ['tarot', '/tarot'], ['hormemo', '/hormemo'], ['travel', '/travel'], ['travel-guides', '/travel/guides'],
   ['bill-split', '/bill-split'], ['gomoku', '/fun/gomoku-online'], ['profile', '/profile'], ['tarot-history', '/tarot/history'],
   ['admin', '/admin'], ['system', '/admin/system'],
 ]
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null
 
-// DATA=1: a dozen listings, groups and places, so the card pages are judged
+// DATA=1: a dozen listings and places, so the card pages are judged
 // with cards on them and not as empty states.
 const cover = (hue) => 'data:image/svg+xml,' + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="hsl(${hue} 35% 62%)"/><circle cx="470" cy="150" r="90" fill="hsl(${hue} 45% 78%)"/><rect y="330" width="640" height="150" fill="hsl(${hue} 30% 42%)"/></svg>`)
@@ -54,12 +54,6 @@ async function seed(context) {
   }))
   await context.route('**/api/market/listings*', json({ ok: true, listings, total: listings.length, has_more: false }))
   await context.route('**/api/market/categories', json({ ok: true, categories: [{ slug: 'furniture', label: 'Furniture', label_zh: '家具', icon: 'fa-couch', order: 1, active: true }] }))
-  const groups = N.slice(0, 8).map(i => ({
-    id: `00000000-0000-4000-8000-00000000000${i}`, name: ['Sunday hikers', 'Board games', 'Hot pot club', 'Badminton'][i % 4], description: 'Every other weekend, all levels welcome.',
-    category: '', cover_url: cover(200 + i * 20), visibility: 'public', join_policy: 'open', my_status: i % 3 ? null : 'member',
-    member_count: 3 + i, max_members: 20, members: [], owner: 'mia', owner_display: 'Mia', recruit: null, pending_requests: 0,
-  }))
-  await context.route('**/api/groups/lobby*', json({ ok: true, groups, categories: [] }))
   const places = N.slice(0, 8).map(i => ({
     id: `p${i}`, title: ['Soup dumpling house', 'Forest Park loop', 'Night market', 'Tea room'][i % 4], subtitle: 'Worth the drive', category: 'restaurant', cuisine: 'chinese',
     price_per_person: 25, score: null, top_dishes: [], published: true, cover_url: cover(20 + i * 25), created_at: '2026-12-01T00:00:00', summary: '', body: '', address: '',

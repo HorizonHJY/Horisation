@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { api } from '../api'
-import HandLoader from '../components/HandLoader'
+import { Stage, Weather } from './tod/Scenes'
+import './tod/game.css'
 import { useI18n } from '../i18n'
 import { translate } from '../i18n/dict.js'
 import { deal, markSeen, newGame, swapCard } from '../lib/todDeal'
@@ -37,10 +38,34 @@ export default function TruthOrDare() {
   const [tags, setTags]         = useState([])
   const [toast, setToast]       = useState(null)
   const [left, setLeft]         = useState(null)
+  const [reaction, setReaction] = useState(null)
+  const [hidden, setHidden] = useState(document.hidden)
+  const [offscreen, setOffscreen] = useState(false)
+  const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const paused = hidden || offscreen || reduced
+  const page = useRef(null)
   const tickRef = useRef(null)
   const { cards } = game
 
-  useEffect(() => () => clearInterval(tickRef.current), [])
+  useEffect(() => {
+    const visibility = () => setHidden(document.hidden)
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const change = () => setReduced(motion.matches)
+    motion.addEventListener('change', change)
+    document.addEventListener('visibilitychange', visibility)
+    const observer = new IntersectionObserver(([item]) => {
+      setOffscreen(!item.isIntersecting)
+    })
+    observer.observe(page.current)
+    return () => {
+      document.removeEventListener('visibilitychange', visibility)
+      motion.removeEventListener('change', change)
+      observer.disconnect()
+      clearInterval(tickRef.current)
+    }
+  }, [])
+
+  const react = (kind, name) => setReaction(prev => ({ kind, name, id: (prev?.id || 0) + 1 }))
   useEffect(() => {
     if (!toast) return
     const id = setTimeout(() => setToast(null), 2600)
@@ -55,6 +80,7 @@ export default function TruthOrDare() {
   }
 
   const dealFrom = (src) => {
+    setReaction(null)
     place(deal(game, src))
     setFlipped({ truth: false, dare: false })
     setRatingFor(null); setStars(0); setTags([]); setLeft(null)
@@ -62,11 +88,15 @@ export default function TruthOrDare() {
   }
 
   const chooseLevel = async (key) => {
-    setLevel(key); setLoading(true)
-    const q = key === 'random' ? 'random' : key
-    const d = await api.get(`/api/tod/prompts?level=${q}`)
+    if (loading) return
+    setLoading(true)
+    const d = await api.get(`/api/tod/prompts?level=${key}`)
     setLoading(false)
-    if (!d.ok) { setToast(d.error || t('games.truthOrDare.loadFailed')); return }
+    if (!d.ok || !d.prompts?.length) {
+      setToast(t('games.truthOrDare.loadFailed'))
+      return
+    }
+    setLevel(key)
     setPool(d.prompts || [])
     setMyRatings(d.my_ratings || {})
     dealFrom(d.prompts || [])
@@ -76,18 +106,18 @@ export default function TruthOrDare() {
     clearInterval(tickRef.current)
     if (!prompt?.timer) { setLeft(null); return }
     setLeft(prompt.timer)
+    const end = Date.now() + prompt.timer * 1000
     tickRef.current = setInterval(() => {
-      setLeft(s => {
-        if (s === null) return null
-        if (s <= 1) { clearInterval(tickRef.current); return 0 }
-        return s - 1
-      })
+      const remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+      setLeft(remaining)
+      if (!remaining) clearInterval(tickRef.current)
     }, 1000)
   }
 
   const flip = async (kind) => {
     if (flipped[kind] || !cards[kind]) return
     const prompt = cards[kind]
+    setReaction(null)
     setFlipped(f => ({ ...f, [kind]: true }))
     setGame(g => markSeen(g, prompt))
     setDrawn(n => n + 1)
@@ -97,6 +127,7 @@ export default function TruthOrDare() {
   }
 
   const swap = (kind) => {
+    react(kind, 'tod-relief')
     place(swapCard(game, pool, kind))
     setFlipped(f => ({ ...f, [kind]: false }))
     setRatingFor(null); setStars(0); setTags([])
@@ -104,10 +135,15 @@ export default function TruthOrDare() {
   }
 
   const openRating = (kind) => {
+    react(kind, 'tod-cheer')
     setRatingFor(kind)
     setStars(myRatings[cards[kind].id] || 0)
     setTags([])
   }
+
+  useEffect(() => {
+    if (ratingFor) page.current?.querySelector('.tod-rate')?.scrollIntoView({ block: 'nearest' })
+  }, [ratingFor])
 
   const submitRating = async () => {
     if (!ratingFor || !stars) return
@@ -119,31 +155,38 @@ export default function TruthOrDare() {
     setToast(t(d.xp_awarded ? 'games.truthOrDare.recorded' : 'games.truthOrDare.ratingUpdated'))
   }
 
+  const shell = {
+    ref: page, className: 'tod-page page-shell page-shell--narrow',
+    'data-paused': paused,
+  }
+  const notice = toast && <div className="tod-toast" role="status">{toast}</div>
+
   if (!level) {
     return (
-      <div className="tod-page page-shell page-shell--narrow">
+      <div {...shell}>
         <PageHead title={t('games.truthOrDare.title')} icon={pageIcon('/fun/truth-or-dare')} />
-        <div className="tod-levels">
+        <div className="tod-levels" aria-busy={loading}>
           {LEVELS.map(key => (
-            <button key={key} className="tod-level" onClick={() => chooseLevel(key)}>
+            <button key={key} className={'tod-level tod-' + key}
+                    disabled={loading}
+                    onClick={() => chooseLevel(key)}>
+              <Weather level={key} />
               <span className="tod-level__name">{t(`games.truthOrDare.level.${key}`)}</span>
             </button>
           ))}
         </div>
+        {notice}
       </div>
     )
   }
 
-  if (loading) return <HandLoader fullPage />
-
   return (
-    <div className="tod-page page-shell page-shell--narrow">
+    <div {...shell}>
       <PageHead
         title={t('games.truthOrDare.title')} icon={pageIcon('/fun/truth-or-dare')}
-        sub={t(`games.truthOrDare.level.${level}`)}
         actions={(
           <button className="tod-back" onClick={() => { setLevel(null); clearInterval(tickRef.current) }}>
-            {`← ${t('games.truthOrDare.changeLevel')}`}
+            {`← ${t(`games.truthOrDare.level.${level}`)} · ${t('games.truthOrDare.changeLevel')}`}
           </button>
         )}
       />
@@ -156,21 +199,10 @@ export default function TruthOrDare() {
             <div className={'tod-card' + (isFlipped ? ' is-flipped' : '') + (kind === 'dare' ? ' tod-card--dare' : '')}
                  key={kind}>
               <button className="tod-card__inner" onClick={() => flip(kind)} disabled={!p}
-                      aria-label={t(kind === 'truth' ? 'games.truthOrDare.flipTruth' : 'games.truthOrDare.flipDare')}>
-                <span className="tod-card__face tod-card__back">
-                  <span className="tod-card__mark">{t(kind === 'truth' ? 'games.truthOrDare.truthMark' : 'games.truthOrDare.dareMark')}</span>
-                  <span className="tod-card__label">{t(`games.truthOrDare.${kind}`)}</span>
-                  <span className="tod-card__tap">{t('games.truthOrDare.tapToFlip')}</span>
-                </span>
-                <span className="tod-card__face tod-card__front">
-                  <span className="tod-card__kind">{t(`games.truthOrDare.${kind}`)}</span>
-                  <span className="tod-card__text">{p?.text}</span>
-                  {kind === 'dare' && left !== null && (
-                    <span className={'tod-timer' + (left === 0 ? ' is-done' : '')}>
-                      {left === 0 ? t('games.truthOrDare.timeUp') : t('games.truthOrDare.seconds', { n: left })}
-                    </span>
-                  )}
-                </span>
+                      aria-disabled={isFlipped}
+                      aria-label={isFlipped ? undefined : t(kind === 'truth' ? 'games.truthOrDare.flipTruth' : 'games.truthOrDare.flipDare')}>
+                <Stage kind={kind} prompt={p} flipped={isFlipped} left={left} t={t}
+                       reaction={reaction?.kind === kind ? reaction : null} />
               </button>
 
               {isFlipped && (
@@ -179,42 +211,41 @@ export default function TruthOrDare() {
                   <button className="tod-mini tod-mini--done" onClick={() => openRating(kind)}>{t('common.done')}</button>
                 </div>
               )}
-
-              {ratingFor === kind && (
-                <div className="tod-rate">
-                  <div className="tod-rate__q">{t('games.truthOrDare.rateQ')}</div>
-                  <div className="tod-rate__stars">
-                    {[1, 2, 3, 4, 5].map(n => (
-                      <button key={n} className={'tod-star' + (n <= stars ? ' is-on' : '')}
-                              onClick={() => setStars(n)} aria-label={t('games.truthOrDare.starLabel', { count: n, n })}>★</button>
-                    ))}
-                  </div>
-                  <div className="tod-rate__tags">
-                    {TAG_CODES.map(code => {
-                      const value = tagWire(code)
-                      return (
-                      <button key={code}
-                              className={'tod-tag' + (tags.includes(value) ? ' is-on' : '')}
-                              onClick={() => setTags(v => v.includes(value) ? v.filter(x => x !== value) : [...v, value])}>
-                        {t(`games.truthOrDare.tag.${code}`)}
-                      </button>
-                      )
-                    })}
-                  </div>
-                  <button className="tod-submit" disabled={!stars} onClick={submitRating}>{t('games.truthOrDare.submit')}</button>
-                </div>
-              )}
             </div>
           )
         })}
       </div>
 
+      {ratingFor && (
+        <div className="tod-rate" role="group" aria-label={t(`games.truthOrDare.${ratingFor}`)}>
+          <div className="tod-rate__q">{t('games.truthOrDare.rateQ')}</div>
+          <div className="tod-rate__stars">
+            {[1, 2, 3, 4, 5].map(n => (
+              <button key={n} className={'tod-star' + (n <= stars ? ' is-on' : '')}
+                      aria-pressed={n === stars} onClick={() => setStars(n)} aria-label={t('games.truthOrDare.starLabel', { count: n, n })}>★</button>
+            ))}
+          </div>
+          <div className="tod-rate__tags">
+            {TAG_CODES.map(code => {
+              const value = tagWire(code)
+              return (
+              <button key={code}
+                      className={'tod-tag' + (tags.includes(value) ? ' is-on' : '')}
+                      aria-pressed={tags.includes(value)} onClick={() => setTags(v => v.includes(value) ? v.filter(x => x !== value) : [...v, value])}>
+                {t(`games.truthOrDare.tag.${code}`)}
+              </button>
+              )
+            })}
+          </div>
+          <button className="tod-submit" disabled={!stars} onClick={submitRating}>{t('games.truthOrDare.submit')}</button>
+        </div>
+      )}
       <div className="tod-foot">
         <button className="tod-reset" onClick={() => dealFrom(pool)}>{t('games.truthOrDare.redeal')}</button>
         <span className="tod-count">{t('games.truthOrDare.usedCount', { n: drawn })}</span>
       </div>
 
-      {toast && <div className="tod-toast">{toast}</div>}
+      {notice}
     </div>
   )
 }

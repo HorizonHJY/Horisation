@@ -95,3 +95,12 @@ def test_route_requires_session_and_ignores_viewer_parameter(monkeypatch):
     assert response.status_code == 200
     assert response.get_json() == {'ok': True, 'suggestions': []}
     assert calls == ['viewer']
+
+
+def test_user_search_takes_wildcards_literally(graph):
+    user, _, _ = graph
+    user('amy_lee'); user('amyxlee')
+    names = lambda q: [u['username'] for u in db.db_search_users(q)]
+    assert names('MY_L') == ['amy_lee']
+    assert names('%') == []
+    assert sorted(names('lee')) == ['amy_lee', 'amyxlee']

@@ -119,7 +119,7 @@ async function open(lang, width, theme, { motion = 'reduce', height, ...options 
   await page.goto(`${server.base}/farm`)
   await page.locator('.farm-land').first().waitFor()
   const t = (key, vars) => translate(lang, key, vars)
-  return { context, page, state, t, dict: (lang === 'zh' ? zh : en).farm, tab: key => page.locator(`[data-farm-tab="${key}"]`).click(),
+  return { context, page, state, t, dict: (lang === 'zh' ? zh : en).farm, tab: key => page.locator(`[data-tab="${key}"]`).click(),
     done: async label => { assert.deepEqual(errors.pageerrors, [], label); assert.deepEqual(errors.consoleErrors, [], label); await context.close() } }
 }
 
@@ -296,7 +296,7 @@ try {
     await page.locator('[data-harvest-all]').click()
     await page.locator('.farm-flight').first().waitFor({ state: 'attached' })
     assert.equal(await page.locator('.farm-flight span').count(), 2)
-    const basket = await page.locator('[data-farm-tab="warehouse"]').boundingBox()
+    const basket = await page.locator('[data-tab="warehouse"]').boundingBox()
     const ends = await page.locator('.farm-flight span').evaluateAll(els => els.map(e => { const a = e.getAnimations()[0]; a.pause(); a.currentTime = a.effect.getComputedTiming().endTime - .01; const r = e.getBoundingClientRect(); a.play(); return [r.left + r.width / 2, r.top + r.height / 2] }))
     for (const [x, y] of ends) assert.ok(x >= basket.x && x <= basket.x + basket.width && y >= basket.y && y <= basket.y + basket.height, `fruit lands on the Warehouse tab: ${x},${y}`)
     await page.locator('.farm-flight').first().waitFor({ state: 'detached' })

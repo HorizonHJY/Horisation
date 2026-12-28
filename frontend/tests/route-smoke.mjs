@@ -38,6 +38,7 @@ const PUBLIC_ONLY = new Set(['/login', '/register'])
 const REDIRECTS = {
   '/': '/home',
   '/t/:planId': '/travel',
+  '/groups': '/friends',
   '*': '/home',
 }
 

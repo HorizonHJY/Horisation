@@ -20,13 +20,13 @@ import Hormemo from './pages/Hormemo'
 import Profile from './pages/Profile'
 import AdminUsers from './pages/AdminUsers'
 import SystemManagement from './pages/SystemManagement'
+import FunGroup from './pages/FunGroup'
 import OnlineGomoku from './pages/fun/OnlineGomoku'
 import Market from './pages/Market'
 import Sublets from './pages/Sublets'
 import Fx from './pages/Fx'
 import Feedback from './pages/Feedback'
 import Friends from './pages/Friends'
-import Groups from './pages/Groups'
 import Places from './pages/Places'
 import UserProfile from './pages/UserProfile'
 import TravelPlanner from './pages/TravelPlanner'
@@ -41,9 +41,10 @@ import Bazi from './pages/Bazi'
 import Mbti from './pages/Mbti'
 import Pet from './pages/Pet'
 import Farm from './pages/Farm'
-import TruthOrDare from './pages/TruthOrDare'
+const TruthOrDare = React.lazy(() => import('./pages/TruthOrDare'))
 import Undercover from './pages/Undercover'
 import CheeseThief from './pages/CheeseThief'
+import Poker from './pages/Poker'
 
 const WeatherPreview = import.meta.env.DEV ? React.lazy(() => import('./pages/dev/WeatherPreview')) : null
 const FarmPreview = import.meta.env.DEV ? React.lazy(() => import('./pages/dev/FarmPreview')) : null
@@ -95,8 +96,10 @@ function NotificationsProvider({ children }) {
   const { socket } = useSocket()
   const location = useLocation()
   const [unreadMap, setUnreadMap]           = useState({})
+  const [groupUnread, setGroupUnread]       = useState({})   // group id -> count
   const [friendRequests, setFriendRequests] = useState([])
   const [contactRequests, setContactRequests] = useState([])
+  const [groupRequests, setGroupRequests]   = useState([])   // people asking to join a group you own
   // New-listing counter for the sidebar Market item. Reset on login/logout
   // and whenever the viewer actually visits /market (see clearMarketNew).
   const [marketNew, setMarketNew]           = useState(0)
@@ -132,8 +135,10 @@ function NotificationsProvider({ children }) {
     const d = await api.get('/api/friends/notifications')
     if (!d.ok) return
     setUnreadMap(d.unread?.by_friend || {})
+    setGroupUnread({ ...d.unread?.by_group, [window.__hzActiveGroup]: 0 })
     setFriendRequests(d.friend_requests || [])
     setContactRequests(d.contact_requests || [])
+    setGroupRequests(d.group_requests || [])
   }, [user])
 
   const refreshPendingReviews = useCallback(async () => {
@@ -145,6 +150,7 @@ function NotificationsProvider({ children }) {
   useEffect(() => {
     if (!user) {
       setUnreadMap({}); setFriendRequests([]); setContactRequests([])
+      setGroupUnread({}); setGroupRequests([])
       setMarketNew(0)
       setPendingReviews(0)
       return
@@ -193,6 +199,10 @@ function NotificationsProvider({ children }) {
       if (window.__hzActiveChatWith === msg.sender) return
       setUnreadMap(prev => ({ ...prev, [msg.sender]: (prev[msg.sender] || 0) + 1 }))
     }
+    const onGroupMessage = (msg) => {
+      // Ask instead of adding one: the writer may be someone this user has hidden.
+      if (window.__hzActiveGroup !== msg.group_id) refresh()
+    }
     const onFriendAccepted = () => refresh()
     const onMarketNew = (payload) => {
       // Server already filters out the seller, but keep a client-side guard
@@ -208,6 +218,9 @@ function NotificationsProvider({ children }) {
     socket.on('contact_request_incoming', onContactRequest)
     socket.on('contact_request_resolved', onContactResolved)
     socket.on('chat_message', onChatMessage)
+    socket.on('group_message', onGroupMessage)
+    socket.on('group_added', refresh)
+    socket.on('group_join_request', refresh)
     socket.on('friend_accepted', onFriendAccepted)
     const onDealReviewPending = () => { refreshPendingReviews() }
     const onMarketSeen = () => setMarketNew(0)
@@ -221,6 +234,9 @@ function NotificationsProvider({ children }) {
       socket.off('contact_request_incoming', onContactRequest)
       socket.off('contact_request_resolved', onContactResolved)
       socket.off('chat_message', onChatMessage)
+      socket.off('group_message', onGroupMessage)
+      socket.off('group_added', refresh)
+      socket.off('group_join_request', refresh)
       socket.off('friend_accepted', onFriendAccepted)
       socket.off('market_seen', onMarketSeen)
       socket.off('market_listing_new', onMarketNew)
@@ -230,6 +246,10 @@ function NotificationsProvider({ children }) {
 
   const clearUnread = useCallback((username) => {
     setUnreadMap(prev => { const n = { ...prev }; delete n[username]; return n })
+  }, [])
+
+  const clearGroupUnread = useCallback((id) => {
+    setGroupUnread(prev => { const n = { ...prev }; delete n[id]; return n })
   }, [])
 
   const bumpUnread = useCallback((username) => {
@@ -245,15 +265,19 @@ function NotificationsProvider({ children }) {
     setFriendRequests(prev => prev.filter(r => r.id !== id))
   }, [])
 
+  const dismissGroupRequest = useCallback((id) => {
+    setGroupRequests(prev => prev.filter(r => r.id !== id))
+  }, [])
+
   /** The pending contact request from one person, if there is one. */
   const contactRequestFrom = useCallback(
     (username) => contactRequests.find(r => r.from_user === username) || null,
     [contactRequests])
 
-  const total = Object.values(unreadMap).reduce((a, b) => a + b, 0)
+  const total = [...Object.values(unreadMap), ...Object.values(groupUnread)].reduce((a, b) => a + b, 0)
   // What the sidebar shows: messages you have not read plus people waiting on
   // an answer from you. A pending request is as actionable as a message.
-  const badgeTotal = total + friendRequests.length + contactRequests.length
+  const badgeTotal = total + friendRequests.length + contactRequests.length + groupRequests.length
 
   // Mirror the in-app badge to the OS app icon when installed as a PWA.
   // No-op in a browser tab on platforms that don't honor the Badging API.
@@ -261,12 +285,12 @@ function NotificationsProvider({ children }) {
 
   return (
     <NotificationsContext.Provider value={{
-      unreadMap, total, badgeTotal,
-      friendRequests, contactRequests,
+      unreadMap, groupUnread, total, badgeTotal,
+      friendRequests, contactRequests, groupRequests,
       marketNew, clearMarketNew,
       pendingReviews, refreshPendingReviews,
-      refresh, clearUnread, bumpUnread,
-      dismissContactRequest, dismissFriendRequest, contactRequestFrom,
+      refresh, clearUnread, bumpUnread, clearGroupUnread,
+      dismissContactRequest, dismissFriendRequest, dismissGroupRequest, contactRequestFrom,
     }}>
       {children}
     </NotificationsContext.Provider>
@@ -378,7 +402,7 @@ function AuthProvider({ children }) {
 }
 
 // ── Route Guards ─────────────────────────────────────────────────
-/* The private pages — Memo, Travel, Bill Split, Friends, Groups, Profile,
+/* The private pages — Memo, Travel, Bill Split, Chats, Profile,
    admin. A guest here bounces to /login. */
 function PrivateRoute({ children }) {
   const { user } = useAuth()
@@ -391,6 +415,12 @@ function PrivateRoute({ children }) {
     return <Navigate to={`/login?next=${next}`} state={{ from: location }} replace />
   }
   return children
+}
+
+/* Groups live in Chats now. Old links and push notifications (/groups?g=…)
+   land there with the same group open. */
+function ToChat() {
+  return <Navigate to={`/friends${useLocation().search}`} replace />
 }
 
 /* The public pages — Home, Market, Message Board, Tasks, Tarot, BaZi — plus
@@ -570,12 +600,16 @@ export default function App() {
             <Route path="/profile"           element={<PrivateRoute><Profile /></PrivateRoute>} />
             <Route path="/admin"             element={<WebOnlyRoute><PrivateRoute><AdminUsers /></PrivateRoute></WebOnlyRoute>} />
             <Route path="/admin/system"      element={<WebOnlyRoute><PrivateRoute><SystemManagement /></PrivateRoute></WebOnlyRoute>} />
+            <Route path="/fun/tests"         element={<FunGroup group="tests" />} />
+            <Route path="/fun/games"         element={<PrivateRoute><FunGroup group="games" /></PrivateRoute>} />
+            <Route path="/fun/party"         element={<PrivateRoute><FunGroup group="party" /></PrivateRoute>} />
             <Route path="/fun/gomoku-online" element={<PrivateRoute><OnlineGomoku /></PrivateRoute>} />
-            <Route path="/fun/truth-or-dare" element={<PrivateRoute><TruthOrDare /></PrivateRoute>} />
+            <Route path="/fun/truth-or-dare" element={<PrivateRoute><React.Suspense fallback={null}><TruthOrDare /></React.Suspense></PrivateRoute>} />
             <Route path="/fun/undercover" element={<PrivateRoute><Undercover /></PrivateRoute>} />
             <Route path="/fun/cheese-thief" element={<PrivateRoute><CheeseThief /></PrivateRoute>} />
+            <Route path="/fun/poker" element={<PrivateRoute><Poker /></PrivateRoute>} />
             <Route path="/friends"           element={<PrivateRoute><Friends /></PrivateRoute>} />
-            <Route path="/groups"            element={<PrivateRoute><Groups /></PrivateRoute>} />
+            <Route path="/groups"            element={<PrivateRoute><ToChat /></PrivateRoute>} />
             <Route path="/places"            element={<PrivateRoute><Places /></PrivateRoute>} />
             <Route path="/places/:placeId"   element={<PrivateRoute><Places /></PrivateRoute>} />
             <Route path="/travel"            element={<TravelRoute />} />

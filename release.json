@@ -1,8 +1,8 @@
 {
-  "version": "1.1.02",
-  "display": "1.1.02",
-  "git_sha": "2bddd27",
-  "released_at": "2026-12-26T08:54:49Z",
-  "summary_zh": "好友聊天、群聊和留言板可以发猫猫表情了，一共 17 个，点输入框旁边的笑脸就能选，可以和文字混着发。",
-  "summary_en": "You can now send cat stickers in friend chats, group chats and the Message Board. Tap the smiley next to the text box to pick from 17, and mix them with your text."
+  "version": "1.1.12",
+  "display": "1.1.12",
+  "git_sha": "4ab0d49",
+  "released_at": "2026-12-28T02:48:48Z",
+  "summary_zh": "好友和群组合成了一个「聊天」，按最新消息排在一起；群也有未读数字了，所有请求都在列表第一行。",
+  "summary_en": "Friends and groups are now one Chats list, sorted by latest message. Groups show unread counts, and all requests sit in the first row."
 }

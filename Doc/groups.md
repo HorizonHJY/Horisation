@@ -1,6 +1,6 @@
 # Horisation — Groups（群组）设计文档
 
-Last updated: 2026-08-22
+Last updated: 2026-12-28
 
 ---
 
@@ -59,7 +59,7 @@ Last updated: 2026-08-22
 
 | Method | Path | 说明 | 权限 |
 |--------|------|------|------|
-| GET | `/api/groups` | 我加入的群列表 | login_required |
+| GET | `/api/groups` | 我加入的群列表，每个带 `last_sender`、`last_sender_display`、`last_content`、`last_at` | login_required |
 | POST | `/api/groups` | 建组 `{name}`，建完自动加入(owner) | login_required |
 | GET | `/api/groups/<id>` | 群详情 + 成员列表 | 成员 |
 | PUT | `/api/groups/<id>` | 改群名 `{name}` | owner |
@@ -67,6 +67,7 @@ Last updated: 2026-08-22
 | GET | `/api/groups/<id>/messages` | 群聊历史 | 成员 |
 | POST | `/api/groups/<id>/messages` | 发消息 `{content}` | 成员 |
 | POST | `/api/groups/<id>/members` | 拉人 `{username}` | owner |
+| POST | `/api/groups/<id>/read` | 标记这个群已读（`group_members.last_read_at`） | 成员 |
 | DELETE | `/api/groups/<id>/members/<username>` | 踢人 / 退出 | owner 踢人；本人可退出 |
 
 入参校验：群名非空且 ≤50；消息非空且 ≤1000；username 必须存在且非本人（拉人）。
@@ -75,11 +76,10 @@ Last updated: 2026-08-22
 
 ## 前端设计
 
-- 新页面 `frontend/src/pages/Groups.jsx`，路由 `/groups`
-- 在 `Sidebar.jsx` 加大纲入口
-- 功能：群列表、建群弹窗、进群、拉人搜索（复用 `search_users` 思路）、群聊界面
-- 移动端适配：遵循 `Doc/mobile_ux_principles.md`（消息输入区底部固定、列表可滚动）
-- 实时性：先做轮询拉取消息（简单可靠），Socket 实时可作为后续增强
+- 2026-12-28 起没有单独的群组页，群和好友在同一个「聊天」里（`/friends`）。`/groups`、`/groups?g=<id>` 会转过去。
+- `frontend/src/pages/Groups.jsx` 只留右边那一栏的内容：群聊、找群、建群；列表在 `Friends.jsx`，两边共用的头部、菜单、发送按钮在 `components/ChatParts.jsx`。
+- 成员、邀请、群设置、群资料、退出或归档都在群聊右上角的 `···` 里；入群申请在列表第一行的「请求」里。
+- 新消息走 socket `group_message`，前端收到后重新拉列表和消息。
 
 ---
 
@@ -92,6 +92,6 @@ Last updated: 2026-08-22
 
 ## 封面显示（2026-12-23）
 
-- 群组卡片和房间头图的图片框都是 16:9。形状接近的封面铺满；铺满会切掉超过 10% 的（4:3、方图、竖图）改为完整显示，空白处用同一张图的模糊版铺底（共用 `FramedPhoto`，传 `COVER_ASPECT` / `COVER_MAX_CROPPED`）。
+- 找群的卡片和群资料里的封面，图片框都是 16:9。形状接近的封面铺满；铺满会切掉超过 10% 的（4:3、方图、竖图）改为完整显示，空白处用同一张图的模糊版铺底（共用 `FramedPhoto`，传 `COVER_ASPECT` / `COVER_MAX_CROPPED`）。
 - 在浏览器里按图片真实宽高判断，不改上传和后端，旧封面不用重传。
 - 「已加入」「审核中」「已满」标签在图片上层；没有封面时仍是占位图标。

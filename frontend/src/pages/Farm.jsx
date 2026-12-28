@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { PageIcon } from '../components/PageShell'
+import { TabBar } from '../components/ModuleShell'
 import { pageIcon } from '../nav'
 import { Volume2, VolumeX } from 'lucide-react'
 import { api } from '../api'
@@ -278,7 +279,9 @@ export default function Farm() {
       {me && <div className="farm-wallet"><WalletCoins coins={me.coins} effect={effect} label={n => t('farm.coins', { n })} /><span>{t('farm.level', { n: me.level })}</span><span key={me.warehouse_count} className={effect?.action === 'harvest' ? 'farm-bump' : undefined}>{t('farm.capacity', { n: me.warehouse_count, cap: me.warehouse_cap })}</span>
         <button type="button" className="farm-sound" aria-pressed={soundOn} aria-label={t(soundOn ? 'farm.sound.on' : 'farm.sound.off')} title={t(soundOn ? 'farm.sound.on' : 'farm.sound.off')} onClick={toggleSound}>{soundOn ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}</button></div>}
     </header>
-    <div className="farm-tabs" role="group" aria-label={t('nav.farm')}>{TABS.map(key => <button key={key} data-farm-tab={key} className={key === 'warehouse' && effect?.action === 'harvest' ? 'farm-tab--catch' : undefined} aria-pressed={key === tab} disabled={busy} onClick={() => { setTab(key); setNotice(''); setBatch(null); if (key !== 'friends') setVisiting(null) }}>{t(`farm.tabs.${key}`)}</button>)}</div>
+    <TabBar name="farm-tab" label={t('nav.farm')} disabled={busy} className={effect?.action === 'harvest' ? 'farm-tabs--catch' : ''}
+      tabs={TABS.map(key => ({ key, label: t(`farm.tabs.${key}`) }))} value={tab}
+      onChange={key => { setTab(key); setNotice(''); setBatch(null); if (key !== 'friends') setVisiting(null) }} />
     <div className="farm-notice" role="status" aria-live="polite">{notice}</div>
     <FarmEffects effect={effect} />
     <HarvestFlight effect={effect} />

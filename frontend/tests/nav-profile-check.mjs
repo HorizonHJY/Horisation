@@ -1,8 +1,8 @@
 // Browser checks for the three 2026-12-07 fixes, against a real Flask + Vite
 // stack (no API mocks; see README.md for the seed and ports):
 //
-//  A. Sidebar: the page you are on is not repeated under Recent — the active
-//     nav label appears exactly once in the sidebar; Home stays pinned.
+//  A. Sidebar (1440) and the phone's bar (390): the page you are on is listed
+//     once, under its section, and is the only one lit.
 //  B. Admin → Invite Codes: quick link scrolls to the section; a rejected
 //     create keeps the modal open and shows the server message inside it; a
 //     good create closes the modal, refreshes the table and scrolls to it;
@@ -46,8 +46,6 @@ async function newPage({ lang, width, login, nav = 'closed' }) {
   await page.addInitScript(({ l, nav }) => {
     localStorage.setItem('archbay.lang', l); localStorage.setItem('market_onboarding_seen', '1')
     localStorage.setItem('theme', 'light'); localStorage.setItem('archbay.nav', nav)
-    // (A fresh context starts with no archbay.recent; do not clear it here —
-    // init scripts run on every navigation and would erase the memory.)
   }, { l: lang, nav })
   if (login) {
     const r = await context.request.post(`${BASE}/api/auth/login`, { data: { username: login.user, password: login.pass } })
@@ -58,63 +56,36 @@ async function newPage({ lang, width, login, nav = 'closed' }) {
   return { context, page, noise }
 }
 
-// ── A. Sidebar: no duplicate of the current page under Recent ───────────────
+// ── A. The current page once: in the sidebar under its section; on a phone in
+//       the bar, its section marked in the menu ─────────────────────────────
 async function navFlow({ lang, width }) {
   const ctx = `nav ${lang}@${width}`
   const d = DICT[lang]
   const { context, page, noise } = await newPage({ lang, width, login: { user: 'seller', pass: 'seller-pass' }, nav: 'open' })
   try {
-    // Visit Market, then Friends, then Market again: Market is now both the
-    // most recent entry and the current page.
     await page.goto(`${BASE}/market`)
-    await page.locator('.sidebar').waitFor()
-    await page.goto(`${BASE}/friends`)
-    await page.locator('.sidebar').waitFor()
-    await page.goto(`${BASE}/market`)
-    const sidebar = page.locator('.sidebar')
-    await sidebar.waitFor()
-    if (width === 390) {
-      await page.getByRole('button', { name: d.shell.openMenu }).click()
-      await page.locator('.sidebar.sidebar-open').waitFor()
+    const phone = width === 390
+    await page.locator(phone ? '.glass-dock' : '.sidebar').waitFor()
+    if (phone) {
+      await page.locator('.glass-dock__logo').click()
+      await page.locator('.dock-menu').waitFor()
+      const row = await page.locator('.dock-menu__row[aria-current]').allTextContents()
+      if (row.join() !== d.nav.community) fail(ctx, `menu row marked: ${JSON.stringify(row)}`)
     }
-    const items = await sidebar.locator('.nav-item').evaluateAll(els => els.map(el => ({
-      text: el.textContent.trim(), active: el.classList.contains('active'),
-      section: el.closest('.nav-section')?.querySelector('.nav-title__text')?.textContent.trim() || '',
+    const items = await page.locator(phone ? '.glass-dock__item' : '.sidebar .nav-item').evaluateAll(els => els.map(el => ({
+      text: el.textContent.trim(), active: el.hasAttribute('aria-current'),
+      section: (el.closest('.nav-section')?.querySelector('.nav-title__text') || document.querySelector('.glass-dock__where'))?.textContent.trim() || '',
     })))
     const market = items.filter(i => i.text === d.nav.market)
     if (market.length !== 1) fail(ctx, `Market label appears ${market.length} times: ${JSON.stringify(market)}`)
     if (!market[0]?.active) fail(ctx, 'Market item is not marked active')
-    if (market[0]?.section !== d.nav.trade) fail(ctx, `Market sits under "${market[0]?.section}", not ${d.nav.trade}`)
-    const recent = items.filter(i => i.section === d.nav.recent).map(i => i.text)
-    if (recent[0] !== d.nav.home) fail(ctx, `Home is not first under Recent: ${recent}`)
-    if (!recent.includes(d.nav.friends)) fail(ctx, `Friends (the previous page) missing from Recent: ${recent}`)
-    if (recent.includes(d.nav.market)) fail(ctx, `Market still under Recent: ${recent}`)
-    // The active label appears once anywhere in the sidebar. (Other recent
-    // pages are meant to appear twice — that is what Recent is for.)
+    if (market[0]?.section !== d.nav.community) fail(ctx, `Market sits under "${market[0]?.section}", not ${d.nav.community}`)
+    if (!phone && items[0]?.text !== d.nav.home) fail(ctx, `Home is not the first row: ${items[0]?.text}`)
     const actives = items.filter(i => i.active)
     if (actives.length !== 1) fail(ctx, `active items: ${JSON.stringify(actives)}`)
-    // Leave Market: it must come back under Recent (the memory was not erased).
-    await page.goto(`${BASE}/friends`)
-    await sidebar.waitFor()
-    if (width === 390) {
-      await page.getByRole('button', { name: d.shell.openMenu }).click()
-      await page.locator('.sidebar.sidebar-open').waitFor()
-    }
-    const after = await sidebar.locator('.nav-item').evaluateAll(els => els.map(el => ({
-      text: el.textContent.trim(), section: el.closest('.nav-section')?.querySelector('.nav-title__text')?.textContent.trim() || '',
-    })))
-    const recentAfter = after.filter(i => i.section === d.nav.recent).map(i => i.text)
-    if (!recentAfter.includes(d.nav.market)) fail(ctx, `Market did not return to Recent after leaving: ${recentAfter}`)
-    if (recentAfter.includes(d.nav.friends)) fail(ctx, `Friends (now current) under Recent: ${recentAfter}`)
-    await page.goto(`${BASE}/market`)
-    await sidebar.waitFor()
-    if (width === 390) {
-      await page.getByRole('button', { name: d.shell.openMenu }).click()
-      await page.locator('.sidebar.sidebar-open').waitFor()
-    }
     await page.waitForTimeout(300)
     await page.screenshot({ path: path.join(OUT, `nav-fix-${lang}-${width}.png`) })
-    checks.push({ ctx, recent, recentAfter, marketCount: market.length })
+    checks.push({ ctx, marketCount: market.length })
   } catch (e) {
     fail(ctx, e.message)
     await page.screenshot({ path: path.join(OUT, `nav-fix-FAIL-${lang}-${width}.png`) }).catch(() => {})

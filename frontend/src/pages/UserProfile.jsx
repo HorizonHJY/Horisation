@@ -4,13 +4,15 @@ import { api } from '../api'
 import AddFriendButton from '../components/AddFriendButton'
 import { useAuth } from '../App'
 import HandLoader from '../components/HandLoader'
+import { TabBar } from '../components/ModuleShell'
 import { fmtDateJoin } from '../utils'
 import ReviewComposer from '../components/ReviewComposer'
 import Cat from '../components/CatArt'
 import ZodiacPill from '../components/ZodiacPill'
 import ProfileListings from '../components/ProfileListings'
 import ProfileListingDetail from '../components/ProfileListingDetail'
-import { useI18n } from '../i18n'
+import ShareButton from '../components/ShareButton'
+import { useI18n, usePageTitle } from '../i18n'
 import { REVIEW_TAG_CODES, reviewTagLabel, categoryName, FALLBACK_CATEGORIES } from '../lib/marketEnums'
 import { mbtiBadgeClass, mbtiLabel } from '../lib/mbti'
 
@@ -22,10 +24,11 @@ export default function UserProfile() {
   const { t, lang }       = useI18n()
   const isGuest           = !me
   const [profile, setProfile]   = useState(null)
+  const pageTitle               = profile ? t('profile.pageTitle', { name: profile.display_name }) : ''
+  usePageTitle(null, pageTitle)
   const [listings, setListings] = useState([])
   const [loading, setLoading]   = useState(true)
   const [notFound, setNotFound] = useState(false)
-  const [copied, setCopied]     = useState(false)
   const [mbti, setMbti]         = useState(null)
   const [pet, setPet]           = useState(null)      // {breed,name,stage,bond,touched_today} or null
   const [petting, setPetting]   = useState(false)
@@ -102,12 +105,6 @@ export default function UserProfile() {
     loadWall()
     loadPending()
   }, [username, loadReviews, loadWall, loadPending])
-
-  const copyLink = () => {
-    navigator.clipboard.writeText(`${window.location.origin}/u/${username}`)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
 
   async function submitReview(payload) {
     if (!rateFor) return
@@ -256,10 +253,7 @@ export default function UserProfile() {
                 <i className="fas fa-pen me-1" aria-hidden="true" />{t('profile.editProfile')}
               </button>
             )}
-            <button className="btn btn-outline-secondary btn-sm" onClick={copyLink}>
-              <i className={`fas ${copied ? 'fa-check' : 'fa-link'} me-1`} aria-hidden="true" />
-              {copied ? t('profile.linkCopied') : t('profile.copyLink')}
-            </button>
+            <ShareButton path={`/u/${username}`} name={pageTitle} />
           </div>
         </div>
 
@@ -376,22 +370,10 @@ export default function UserProfile() {
 
       {/* ── Reviews + Wall ─────────────────────────────────────────── */}
       <div className="card p-3 mt-4">
-        <div className="btn-group btn-group-sm mb-3" role="tablist" style={{ alignSelf: 'flex-start' }}>
-          <button
-            className={`btn ${tab === 'reviews' ? 'btn-primary' : 'btn-outline-secondary'}`}
-            onClick={() => setTab('reviews')}
-          >
-            <i className="fas fa-star me-1" aria-hidden="true" />
-            {rating ? t('profile.tabs.reviewsWithCount', { count: rating.count }) : t('profile.tabs.reviews')}
-          </button>
-          <button
-            className={`btn ${tab === 'wall' ? 'btn-primary' : 'btn-outline-secondary'}`}
-            onClick={() => setTab('wall')}
-          >
-            <i className="fas fa-comment-dots me-1" aria-hidden="true" />
-            {wall.length ? t('profile.tabs.wallWithCount', { count: wall.length }) : t('profile.tabs.wall')}
-          </button>
-        </div>
+        <TabBar name="user-tab" label={profile?.display_name || username} value={tab} onChange={setTab} className="mb-3" tabs={[
+          { key: 'reviews', icon: 'fa-star', label: rating ? t('profile.tabs.reviewsWithCount', { count: rating.count }) : t('profile.tabs.reviews') },
+          { key: 'wall', icon: 'fa-comment-dots', label: wall.length ? t('profile.tabs.wallWithCount', { count: wall.length }) : t('profile.tabs.wall') },
+        ]} />
 
         {tab === 'reviews' && (
           <div>

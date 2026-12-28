@@ -105,7 +105,7 @@ export const json = (body, status = 200) => (route) =>
 
 /** Register the baseline mocks. Later `context.route` calls win, so callers add specifics after this. */
 export async function mockApi(context, { loggedIn = true, user = USER } = {}) {
-  await context.route('**/api/**', json({ ok: true, ...EMPTY_LISTS, result: null, release: null, count: 0, total: 0, unread: { total: 0, by_friend: {} } }))
+  await context.route('**/api/**', json({ ok: true, ...EMPTY_LISTS, result: null, release: null, count: 0, total: 0, unread: { total: 0, by_friend: {} }, funnels: {} }))
   await context.route('**/api/auth/check-session', json(loggedIn
     ? { ok: true, logged_in: true, local_dev: false, user }
     : { ok: true, logged_in: false, local_dev: false }))
@@ -161,4 +161,10 @@ export function printTable(rows, columns) {
   console.log(line(columns))
   console.log(widths.map(w => '-'.repeat(w)).join('  '))
   for (const r of rows) console.log(line(columns.map(c => r[c])))
+}
+
+/** On Chats: the round + beside the search box. 0 add a friend, 1 find a group, 2 new group. */
+export async function chatsPlus(page, item) {
+  await page.locator('.fr-more--add button').first().click()
+  await page.locator('.fr-more--add .fr-menu__item').nth(item).click()
 }

@@ -88,8 +88,7 @@ Images are stored in Cloudflare R2; only the public URL is kept in the database.
 | Hormemo | `/hormemo` | All | Personal memo / task tracker (CRUD, priority, tags) |
 | Market | `/market` | All | Second-hand trading — browse, post listings with images, Reach Out to sellers, seller profile modal. My Listings can be exported as one tall image, or its `/u/<username>` page link copied (that page still needs login — the site is invite-only). Categories (slug/label/order/active) stored in DB and configurable via System Management. Currency: USD ($). |
 | Message Board | `/feedback` | All | Community message board, all users can post |
-| Friends | `/friends` | All | Messages page, Teams-style two panes on desktop. Chats (default) lists every DM incl. non-friends; Friends with a text chip for contact-sharing state and a ··· menu; Requests; Add. Contact sharing with approval flow |
-| Groups | `/groups` | All | Build a group by username, independent of the friend graph; group chat. See `Doc/groups.md` |
+| Chats | `/friends` | All | People and groups in one list, two panes on desktop. Covers non-friends too (Market Reach Out), friend / group-join / contact requests, contact sharing with approval, finding and making groups. `/groups` redirects here. See `Doc/groups.md` |
 | Tasks | `/tasks` | All | Bounty / task board |
 | Tarot | `/tarot` | All | 78-card Rider–Waite–Smith deck: shuffle, choose your own three, past / present / future, tap a card to look closer, then an optional AI reading of the three together (DeepSeek; user 1 / vip 3 / admin ∞ per Chicago day) with a 1–5 fit rating. Server-side shuffle; the AI reads the spread the server drew, by id. `horizon`-only 09-08 → 09-10, open to everyone since |
 | Profile | `/profile` | All | Update display name, email, password, avatar, contact info (with hide toggle) |
@@ -178,7 +177,7 @@ Horisation/
 │           ├── Hormemo.jsx
 │           ├── Market.jsx            # Browse / My Listings / Post Item; seller modal; Reach Out
 │           ├── Feedback.jsx
-│           ├── Friends.jsx           # Messages page: Chats (all DMs) / Friends / Requests / Add, two panes on desktop
+│           ├── Friends.jsx           # Chats: people and groups in one list, two panes on desktop
 │           ├── Profile.jsx
 │           ├── AdminUsers.jsx
 │           ├── UnderDevelopment.jsx
@@ -198,26 +197,24 @@ Horisation/
 
 ## UI / Responsiveness
 
-- **Desktop (≥ 768px)** — since 2026-09-20 the sidebar is **closed by default** and nothing
-  of it is on screen but the ☰ button at the top-left of the topbar. Click it (or press
-  `[`) and the sidebar docks at 240px with the content moving over; the `«` in its header
-  closes it. No hover zone, no icon rail, no breadcrumb. The choice is remembered per
-  browser in `localStorage['archbay.nav']`. Opening and closing snap rather than animate —
-  a deliberate click gets a deliberate result, and a 240px reflow of the whole page is not
-  worth animating.
+- **Desktop (≥ 768px)** — the sidebar is docked at 240px and, since 2026-12-27, **open by
+  default from 1024px**. The `«` in its header closes it, the ☰ at the top-left (or `[`)
+  opens it. No hover zone, no icon rail, no breadcrumb. The choice is remembered per
+  browser in `localStorage['archbay.nav']` and wins over the default. Opening and closing
+  snap rather than animate: a 240px reflow of the whole page is not worth animating.
   (History: a hover-revealed 14px "spine" with a breadcrumb shipped 2026-09-11 and was
   rejected by the owner nine days later. The button pattern is what ChatGPT does.)
-- **Mobile (< 768px)**: the same ☰ opens a slide-in drawer with a scrim; navigating
-  anywhere closes it. On a group's pages a floating glass bar at the bottom switches
-  between that group's three main pages (see `Doc/navigation.md`).
-- The whole map lives in `frontend/src/nav.js`; the sidebar renders it. Items are gated
+- **Mobile (< 768px)**: a floating glass bar at the bottom of every page, no ☰ and no
+  drawer. The logo at its left raises a menu with the sections and Settings; the rest of
+  the bar switches between the section's pages (see `Doc/navigation.md`).
+- The whole map lives in `frontend/src/nav.js`; the sidebar and the bar render it. Items are gated
   **per item** (`canAccess(role, item.feature)`); an item with no `feature` key is open
   to everyone:
-  - All members: Main (Home), Trade (Market, Tasks, Housing, FX), Social (Friends, Groups,
-    Message Board, Places),
-    For Fun → Tarot, Party Games → Online Gomoku, Toolkit → Memo, Travel Planner
-  - `vip` and above additionally see: Toolkit → Bill Split
-  - Users with `admin` permission: the Admin section
+  - All members: Home, Community (Market, Tasks, Housing, FX), Social (Chats, Message Board,
+    Places), Fun → Tests, Games, Party (each a page of picture cards),
+    Tools (Memo, Travel Planner)
+  - `vip` and above additionally see: Tools → Bill Split
+  - Users with `admin` permission: the Admin tab in Settings (`/profile#admin`), not a sidebar section
   - A section only renders if at least one of its items is visible
 
 ---

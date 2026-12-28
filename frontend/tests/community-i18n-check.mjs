@@ -1,6 +1,6 @@
 // Friends and Groups i18n screenshot check.
 // Mocks the auth session and the /api endpoints each page calls on open,
-// then screenshots /friends and /groups at 390 and 1440 in both languages.
+// then screenshots Chats (/friends) at 390 and 1440 in both languages.
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -74,7 +74,7 @@ async function mock(context) {
 
 const browser = await chromium.launch({ headless: true, executablePath: EXE })
 
-for (const [page_name, route] of [['friends', '/friends'], ['groups', '/groups']]) {
+for (const [page_name, route] of [['friends', '/friends']]) {
   for (const lang of ['en', 'zh']) {
     for (const width of [390, 1440]) {
       const context = await browser.newContext({

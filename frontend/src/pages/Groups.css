@@ -1,43 +1,12 @@
-/* Groups v2 — discover, join, chat */
+/* Groups: find, join, about, members. The conversation itself uses .fr-* (index.css). */
 
-/* The list fills the page shell; an open group keeps a reading width. */
-.gr-page--room > * { max-width: 1120px; margin-inline: auto; }
-
-.gr-toast {
-  position: fixed;
-  top: 72px;
-  right: 1rem;
-  z-index: 1055;
-  min-width: 220px;
-  max-width: 360px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
-}
+/* Everything here sits in the right pane of Chats, under its header. */
+.gr-pane { flex: 1; min-height: 0; overflow: auto; padding: 16px; }
+.gr-pane > * { max-width: 1120px; margin-inline: auto; }
+.gr-pane > .gr-form { max-width: 640px; padding: 0; border: 0; background: none; }
 
 /* ── Filters ──────────────────────────────────────────────────────────────── */
-.gr-filters { display: flex; flex-direction: column; gap: .6rem; margin-bottom: 1rem; }
-.gr-search { max-width: 480px; }
-.gr-cats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .4rem;
-}
-.gr-cat {
-  background: var(--bg-card, #fff);
-  border: 1px solid var(--border-soft, #e5e7eb);
-  border-radius: 999px;
-  padding: 4px 12px;
-  font-size: .82rem;
-  color: var(--text-muted, #4b5563);
-  cursor: pointer;
-  transition: background .12s, color .12s, border-color .12s;
-}
-.gr-cat:hover { background: #f3f4f6; }
-.gr-cat--on {
-  background: #1976f2;
-  border-color: #1976f2;
-  color: #fff;
-}
-.gr-cat--on:hover { background: #1563d1; border-color: #1563d1; }
+.gr-filters { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
 
 /* ── Grid & card ──────────────────────────────────────────────────────────── */
 .gr-grid {
@@ -48,26 +17,14 @@
 @media (max-width: 480px) {
   .gr-grid { grid-template-columns: 1fr; gap: .75rem; }
 }
-/* Desktop list: the same column size as Places (token in index.css). The
-   page shell gives both lists the full content width; the room view keeps
-   its 1120px reading width. */
-@media (min-width: 992px) {
-  .gr-page--list .gr-grid { grid-template-columns: repeat(auto-fill, minmax(var(--card-list-col), 1fr)); gap: 1.25rem; }
-  .gr-page--list .gr-card__body { gap: .45rem; padding: 1.05rem 1.15rem 1.2rem; }
-  .gr-page--list .gr-card__title { font-size: 1.2rem; }
-  .gr-page--list .gr-card__cat { font-size: .9rem; }
-  .gr-page--list .gr-card__desc { font-size: 1rem; line-height: 1.4; min-height: 2.8em; }
-  .gr-page--list .gr-card__chip { font-size: .8rem; padding: 4px 10px; top: 10px; left: 10px; }
-  .gr-page--list .gr-pill { font-size: .8rem; padding: 4px 10px; }
-}
 
 .gr-card {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   text-align: left;
-  background: var(--bg-card, #fff);
-  border: 1px solid var(--border-soft, #e5e7eb);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
   border-radius: 14px;
   overflow: hidden;
   cursor: pointer;
@@ -115,17 +72,17 @@
 .gr-card__title {
   font-weight: 700;
   font-size: 1rem;
-  color: var(--text-strong, #111827);
+  color: var(--text-primary);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .gr-card__cat {
   font-size: .78rem;
-  color: var(--text-muted, #6b7280);
+  color: var(--text-muted);
   display: inline-flex; align-items: center; gap: .3rem;
 }
 .gr-card__desc {
   font-size: .85rem;
-  color: var(--text-strong, #374151);
+  color: var(--text-primary);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -144,29 +101,29 @@
   font-size: .7rem; font-weight: 600;
   padding: 3px 8px;
   border-radius: 999px;
-  background: #f3f4f6; color: #4b5563;
+  background: var(--badge-neutral-bg); color: var(--badge-neutral-fg);
 }
-.gr-pill--public { background: #dcfce7; color: #166534; }
-.gr-pill--private { background: #fef3c7; color: #854d0e; }
-.gr-pill--open { background: #dbeafe; color: #1d4ed8; }
-.gr-pill--request { background: #ede9fe; color: #6d28d9; }
-.gr-pill--invite { background: #fee2e2; color: #991b1b; }
+.gr-pill--public { background: var(--badge-good-bg); color: var(--badge-good-fg); }
+.gr-pill--private { background: var(--badge-warn-bg); color: var(--badge-warn-fg); }
+.gr-pill--open { background: var(--badge-info-bg); color: var(--badge-info-fg); }
+.gr-pill--request { background: var(--badge-interest-bg); color: var(--badge-interest-fg); }
+.gr-pill--invite { background: var(--badge-neutral-bg); color: var(--badge-neutral-fg); }
 
 /* ── Empty & loading ──────────────────────────────────────────────────────── */
 .gr-empty {
-  color: var(--text-muted, #9ca3af);
+  color: var(--text-muted);
   font-size: .9rem;
   text-align: center;
   padding: 2.4rem 1rem;
 }
-.gr-empty--state i { font-size: 2.6rem; color: #d1d5db; display: block; margin-bottom: .75rem; }
+.gr-empty--state i { font-size: 2.6rem; color: var(--text-muted); display: block; margin-bottom: .75rem; }
 .gr-empty--state p { margin: 0 0 .9rem; }
 
 /* ── Form ─────────────────────────────────────────────────────────────────── */
 .gr-form {
   display: flex; flex-direction: column; gap: 1rem;
-  background: var(--bg-card, #fff);
-  border: 1px solid var(--border-soft, #e5e7eb);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
   border-radius: 14px;
   padding: 1.25rem;
   max-width: 720px;
@@ -175,10 +132,10 @@
 .gr-form__label {
   font-size: .85rem;
   font-weight: 600;
-  color: var(--text-strong, #1f2937);
+  color: var(--text-primary);
   margin: 0;
 }
-.gr-form__hint { font-size: .75rem; color: var(--text-muted, #6b7280); }
+.gr-form__hint { font-size: .75rem; color: var(--text-muted); }
 .gr-form__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -189,209 +146,52 @@
 }
 .gr-form__cover-preview {
   width: 128px; height: 72px;
-  border: 1px dashed var(--border-soft, #d1d5db);
+  border: 1px dashed var(--border-soft);
   border-radius: 10px;
-  background: #f9fafb;
+  background: var(--bg-subtle);
   display: flex; align-items: center; justify-content: center;
   overflow: hidden;
   flex-shrink: 0;
-  color: #9ca3af;
+  color: var(--text-muted);
   font-size: 1.4rem;
 }
 .gr-form__cover-preview img { width: 100%; height: 100%; object-fit: cover; }
 .gr-form__cover-controls { display: flex; flex-direction: column; gap: .4rem; flex: 1; min-width: 0; }
 .gr-form__actions { display: flex; justify-content: flex-end; gap: .5rem; }
 
-/* ── Room ─────────────────────────────────────────────────────────────────── */
-.gr-room {
-  display: flex; flex-direction: column; gap: 1rem;
-}
-.gr-room__back {
-  display: flex; align-items: center;
-}
-.gr-room__back-btn { padding: 0; font-size: .9rem; }
-.gr-room__hero {
-  display: flex;
-  gap: 1rem;
-  background: var(--bg-card, #fff);
-  border: 1px solid var(--border-soft, #e5e7eb);
-  border-radius: 14px;
-  overflow: hidden;
-  padding: 0;
-}
-/* 16:9 like the lobby card and the upload crop, so the chosen crop is what
-   shows. A frame around the photo (FramedPhoto): a cover of another shape is
-   shown whole over its blurred copy. */
-.gr-room__cover {
-  position: relative;
-  overflow: hidden;
-  width: 240px;
-  height: auto;
-  aspect-ratio: 16 / 9;
-  align-self: flex-start;
-  flex-shrink: 0;
-  background: linear-gradient(135deg, #e3eafc 0%, #d9e4f3 100%);
-}
-.gr-room__cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.gr-room__cover--ph {
-  display: flex; align-items: center; justify-content: center;
-  color: var(--accent-text); font-size: 2.6rem;
-}
-.gr-room__hero-body {
-  display: flex; flex-direction: column; gap: .4rem;
-  padding: 1rem 1.25rem; min-width: 0;
-}
-.gr-room__badges { display: flex; flex-wrap: wrap; gap: .3rem; }
-.gr-room__title { margin: .2rem 0 .1rem; font-size: 1.4rem; font-weight: 700; word-break: break-word; }
-.gr-room__owner {
-  display: flex; flex-wrap: wrap; gap: .5rem; align-items: center;
-  font-size: .85rem; color: var(--text-muted, #4b5563);
-}
-.gr-room__members-btn { padding: 0; color: #1976f2; font-size: .85rem; }
-.gr-room__about {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 1rem;
-  background: var(--bg-card, #fff);
-  border: 1px solid var(--border-soft, #e5e7eb);
-  border-radius: 14px;
-  padding: 1rem 1.25rem;
-}
-.gr-room__about-h { font-size: .78rem; font-weight: 700; color: var(--text-muted, #6b7280); text-transform: uppercase; letter-spacing: .04em; margin-bottom: .3rem; }
-.gr-room__about-b { font-size: .92rem; color: var(--text-strong, #1f2937); white-space: pre-wrap; word-break: break-word; }
-.gr-room__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+/* What a group says about itself: the pane for a non-member, a dialog for a member */
+.gr-about__cover { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-md); }
+.gr-about__cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gr-about__pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.gr-about dl { margin: 0; }
+.gr-about dt { font-size: .78rem; font-weight: 600; color: var(--text-muted); }
+.gr-about dd { margin: 4px 0 16px; font-size: .92rem; white-space: pre-wrap; word-break: break-word; }
 
-.gr-badge {
-  display: inline-flex; align-items: center; justify-content: center;
-  margin-left: .35rem;
-  min-width: 18px; height: 18px; padding: 0 5px;
-  border-radius: 999px;
-  background: #ef4444; color: #fff;
-  font-size: .7rem; font-weight: 700;
-}
-
-/* ── Join panel ───────────────────────────────────────────────────────────── */
-.gr-join {
-  display: flex; flex-direction: column; gap: .5rem;
-  background: var(--bg-card, #fff);
-  border: 1px solid var(--border-soft, #e5e7eb);
-  border-radius: 14px;
-  padding: 1rem 1.25rem;
-}
+.gr-join { display: flex; flex-direction: column; gap: 8px; }
 .gr-join--pending {
-  flex-direction: row; align-items: center; gap: .6rem;
-  background: #fff7ed; border-color: #fde68a; color: #92400e;
-  font-size: .9rem;
+  flex-direction: row; align-items: center; padding: 12px 16px; border-radius: var(--radius-md);
+  background: var(--badge-warn-bg); color: var(--badge-warn-fg); font-size: .9rem;
 }
 .gr-join--pending button { margin-left: auto; }
-.gr-join--muted { color: var(--text-muted, #6b7280); font-size: .9rem; }
+.gr-join--muted { color: var(--text-muted); font-size: .9rem; }
 .gr-join--form .gr-form__actions { justify-content: flex-start; }
 
-/* ── Chat ─────────────────────────────────────────────────────────────────── */
-.gr-chat {
-  display: flex; flex-direction: column;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-soft, #e5e7eb);
-  border-radius: 14px;
-  overflow: hidden;
-  min-height: 420px;
-  max-height: 68vh;
-}
-.gr-chat__members {
-  display: flex; flex-wrap: wrap; gap: .3rem;
-  padding: .6rem .9rem;
-  border-bottom: 1px solid var(--border-soft, #eef1f5);
-  background: var(--bg-surface);
-}
-.gr-member-chip {
-  display: inline-flex; align-items: center; gap: .3rem;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-soft, #e5e7eb);
-  border-radius: 999px;
-  padding: 2px 8px;
-  font-size: .75rem;
-}
-.gr-member-chip__name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gr-chat__msgs {
-  flex: 1;
-  overflow-y: auto;
-  padding: 1rem;
-  display: flex; flex-direction: column;
-}
-.gr-date { text-align: center; color: #9ca3af; font-size: .72rem; margin: .6rem 0 .4rem; }
-.gr-msg {
-  display: flex;
-  gap: .5rem;
-  margin-bottom: .55rem;
-  align-items: flex-end;
-}
-.gr-msg--mine { flex-direction: row-reverse; }
-.gr-msg__avatar { padding-bottom: 2px; }
-.gr-msg__body { max-width: 68%; }
-.gr-msg__sender { font-size: .72rem; color: #9ca3af; margin-bottom: 3px; }
-.gr-msg__bubble {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-soft, #eef1f5);
-  border-radius: 12px;
-  padding: 6px 12px;
-  font-size: .9rem;
-  word-break: break-word; white-space: pre-wrap;
-}
-.gr-msg--mine .gr-msg__bubble {
-  background: #1976f2;
-  color: #fff;
-  border-color: #1976f2;
-}
-.gr-msg__time {
-  font-size: .68rem; color: #b0b7c3;
-  display: flex; align-items: flex-end;
-  padding-bottom: 3px;
-}
-.gr-msg__time--me { flex-direction: row-reverse; }
-.gr-msg__reply {
-  border: none; background: none;
-  color: #9ca3af;
-  font-size: .68rem;
-  cursor: pointer;
-  padding: 0;
-}
-.gr-msg__reply:hover { color: #1976f2; text-decoration: underline; }
-.gr-chat__input {
-  display: flex; align-items: center; gap: .5rem;
-  padding: .75rem 1rem;
-  background: var(--bg-surface);
-  border-top: 1px solid var(--border-soft, #e5e7eb);
-}
-.gr-chat__input input {
-  flex: 1; min-width: 0;
-  border: 1px solid var(--border-soft, #d1d5db);
-  border-radius: 20px;
-  padding: 5px 14px;
-  font-size: .9rem;
-  outline: none;
-  background: var(--bg-surface); color: var(--text-primary);
-}
-.gr-chat__input input:focus { border-color: #1976f2; }
-.gr-chat__input input:focus-visible { outline: 2px solid #1976f2; outline-offset: 1px; }
-.gr-chat__input .btn { border-radius: 20px; padding: 7px 16px; }
-.gr-chat .stk-picker { flex: 0 0 auto; border-top: 1px solid var(--border-soft, #e5e7eb); }
-
-/* ── Members & requests lists (modal) ─────────────────────────────────────── */
-.gr-member-list, .gr-req-list {
+/* ── Members (modal) ─────────────────────────────────────── */
+.gr-member-list {
   list-style: none; padding: 0; margin: 0;
   display: flex; flex-direction: column; gap: .5rem;
 }
-.gr-member-row, .gr-req-row {
+.gr-member-row {
   display: flex; align-items: center; gap: .7rem;
   padding: .6rem .3rem;
-  border-bottom: 1px solid var(--border-soft, #f3f4f6);
+  border-bottom: 1px solid var(--border-soft);
 }
-.gr-member-row:last-child, .gr-req-row:last-child { border-bottom: none; }
+.gr-member-row:last-child { border-bottom: none; }
 .gr-member-row__meta { flex: 1; min-width: 0; }
 .gr-member-row__name { font-weight: 600; font-size: .9rem; display: flex; gap: .4rem; align-items: center; }
 .gr-member-row__owner {
   font-size: .68rem;
-  background: #fef3c7; color: #92400e;
+  background: var(--badge-warn-bg); color: var(--badge-warn-fg);
   padding: 1px 6px; border-radius: 999px;
   font-weight: 700;
 }
@@ -400,18 +200,4 @@
 .gr-invite-row input { flex-shrink: 0; }
 .gr-invite-row__name { font-weight: 600; overflow-wrap: anywhere; }
 .gr-invite-row:has(input:disabled) { cursor: not-allowed; opacity: .6; }
-.gr-member-row__sub { font-size: .75rem; color: var(--text-muted, #6b7280); }
-
-.gr-req-row__body { flex: 1; min-width: 0; }
-.gr-req-row__name { font-weight: 600; font-size: .9rem; }
-.gr-req-row__sub { font-size: .75rem; color: var(--text-muted, #6b7280); }
-.gr-req-row__msg { margin-top: .3rem; font-size: .8rem; color: var(--text-strong, #374151); background: #f9fafb; border-radius: 8px; padding: .3rem .5rem; }
-.gr-req-row__actions { display: flex; gap: .3rem; flex-shrink: 0; }
-
-/* ── Responsive ───────────────────────────────────────────────────────────── */
-@media (max-width: 640px) {
-  .gr-room__hero { flex-direction: column; }
-  .gr-room__cover { width: 100%; height: auto; }
-  .gr-room__hero-body { padding: 1rem; }
-  .gr-chat { max-height: none; }
-}
+.gr-member-row__sub { font-size: .75rem; color: var(--text-muted); }

@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import LoadState, { useLoad } from '../components/LoadState'
+import { TabBar } from '../components/ModuleShell'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
 import { ConfirmDialog } from '../components/Modal'
@@ -210,15 +212,11 @@ function WantedPostForm({ categories, initial, onSubmit, onCancel, busy }) {
 }
 
 // ── Main panel ────────────────────────────────────────────────────
-export default function MarketWanted({ categories, user }) {
+export default function MarketWanted({ categories, user, showToast }) {
   const { t, lang } = useI18n()
   const { withLoading } = useLoading()
   const navigate = useNavigate()
   const [subTab, setSubTab] = useState('browse')
-  const [loading, setLoading] = useState(true)
-  const [items, setItems] = useState([])
-  const [myItems, setMyItems] = useState([])
-  const [error, setError] = useState('')
   const [posting, setPosting] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(null)
   const filterSchema = useMemo(() => wantedBrowseSchema({ t, lang, categories }), [t, lang, categories])
@@ -227,26 +225,11 @@ export default function MarketWanted({ categories, user }) {
   const filterCount = countActive(filterSchema, filters)
   const categoryFilter = filters.category
 
-  const loadBrowse = useCallback(async () => {
-    setLoading(true); setError('')
-    const q = categoryFilter ? `?category=${encodeURIComponent(categoryFilter)}` : ''
-    const d = await api.get(`/api/market/wanted${q}`)
-    if (d.ok) setItems(d.items || []); else setError(errText(d, t, 'market.wanted.loadFailed'))
-    setLoading(false)
-  }, [categoryFilter, t])
-
-  const loadMine = useCallback(async () => {
-    if (!user) return
-    setLoading(true); setError('')
-    const d = await api.get('/api/market/wanted/mine')
-    if (d.ok) setMyItems(d.items || []); else setError(errText(d, t, 'market.wanted.loadFailed'))
-    setLoading(false)
-  }, [user, t])
-
-  useEffect(() => {
-    if (subTab === 'browse') loadBrowse()
-    if (subTab === 'mine') loadMine()
-  }, [subTab, loadBrowse, loadMine])
+  // Refreshing the list that is showing keeps it on screen, and the place in it.
+  const list = useLoad(d => d.items || [], showToast)
+  const { load, reload } = list
+  const url = `/api/market/wanted${subTab === 'mine' ? '/mine' : categoryFilter ? `?category=${encodeURIComponent(categoryFilter)}` : ''}`
+  useEffect(() => { if (subTab !== 'create') load(url) }, [subTab, url, load])
 
   const reachOut = (w) => {
     // Open the DM with the buyer, same mechanism Market's "Reach Out" uses.
@@ -260,14 +243,14 @@ export default function MarketWanted({ categories, user }) {
 
   const fulfill = async (w) => {
     const d = await api.post(`/api/market/wanted/${w.id}/fulfilled`)
-    if (!d.ok) { setError(errText(d, t)); return }
-    loadMine(); if (subTab === 'browse') loadBrowse()
+    if (!d.ok) { showToast(errText(d, t), 'danger'); return }
+    reload()
   }
 
   const reopen = async (w) => {
     const d = await api.post(`/api/market/wanted/${w.id}/reopen`)
-    if (!d.ok) { setError(errText(d, t)); return }
-    loadMine(); if (subTab === 'browse') loadBrowse()
+    if (!d.ok) { showToast(errText(d, t), 'danger'); return }
+    reload()
   }
 
   const confirmThenDelete = (w) => setConfirmDelete(w)
@@ -275,37 +258,25 @@ export default function MarketWanted({ categories, user }) {
     const w = confirmDelete; setConfirmDelete(null)
     if (!w) return
     const d = await api.delete(`/api/market/wanted/${w.id}`)
-    if (!d.ok) { setError(errText(d, t)); return }
-    loadMine(); if (subTab === 'browse') loadBrowse()
+    if (!d.ok) { showToast(errText(d, t), 'danger'); return }
+    reload()
   }
 
   const submitNew = async (body) => {
     if (posting) return
-    setPosting(true); setError('')
+    setPosting(true)
     const d = await withLoading(api.post('/api/market/wanted', body), { label: t('market.wanted.postingLabel') })
     setPosting(false)
-    if (!d.ok) { setError(errText(d, t)); return }
-    setSubTab('mine'); loadMine()
+    if (!d.ok) { showToast(errText(d, t), 'danger'); return }
+    setSubTab('mine')
   }
 
-  const browseVisible = useMemo(() => items.filter(w => wantedMatches(w, filters)), [items, filters])
-  const list = subTab === 'mine' ? myItems : browseVisible
+  const shown = subTab === 'mine' ? list.data : list.data?.filter(w => wantedMatches(w, filters))
   const me = user?.username
 
   return (
     <div className="market-wanted">
-      <div className="radio-inputs mb-4">
-        {SUB_TABS(user, t).map(tab => (
-          <label className="radio" key={tab.key}>
-            <input type="radio" name="wanted-subtab"
-                   checked={subTab === tab.key}
-                   onChange={() => setSubTab(tab.key)} />
-            <span className="name">{tab.label}</span>
-          </label>
-        ))}
-      </div>
-
-      {error && <div className="alert alert-danger py-2" role="alert">{error}</div>}
+      <TabBar name="wanted-subtab" label={t('market.browse.tabs.wanted')} tabs={SUB_TABS(user, t)} value={subTab} onChange={setSubTab} />
 
       {subTab === 'browse' && (
         <div className="market-toolbar mb-3">
@@ -328,9 +299,9 @@ export default function MarketWanted({ categories, user }) {
         <WantedPostForm categories={categories}
                         onSubmit={submitNew} busy={posting}
                         onCancel={() => setSubTab('browse')} />
-      ) : loading ? (
-        <div className="text-center py-4"><div className="spinner-border" role="status" /></div>
-      ) : list.length === 0 ? (
+      ) : !shown ? (
+        <LoadState of={list} />
+      ) : shown.length === 0 ? (
         <div className="empty-state py-5 text-center">
           <i className="fas fa-search fa-2x mb-3 text-muted" aria-hidden="true" />
           <p className="text-muted">
@@ -350,7 +321,7 @@ export default function MarketWanted({ categories, user }) {
         </div>
       ) : (
         <div className="wanted-grid">
-          {list.map(w => (
+          {shown.map(w => (
             <WantedCard key={w.id} w={w} categories={categories} me={me}
                         onReachOut={reachOut} onFulfill={fulfill}
                         onReopen={reopen} onDelete={confirmThenDelete} />

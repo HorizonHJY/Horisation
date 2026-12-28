@@ -23,7 +23,7 @@
 //     (fourteen with four players); a phone that is asleep cannot press a tile
 //   • asleep and awake night boards have the same tiles in the same places,
 //     the same background, and differ in only a small share of pixels
-//   • the phone's bottom switcher is away from the deal to the last vote, back
+//   • the phone's bottom bar is away from the deal to the last vote, back
 //     in the lobby and on the result, and a toast rides above it
 //   • the result on screen is the result the API reports
 // It also writes night-pair.png: one asleep and one awake phone side by side.
@@ -121,16 +121,16 @@ for (let i = 2; i < N; i++) {
   await p.page.locator('.ct-code__value').waitFor()
 }
 await host.page.locator(`.ct-roster .ct-seat:not(.ct-seat--empty) >> nth=${N - 1}`).waitFor({ timeout: 8000 })
-// The bottom switcher: there in the lobby, and the page's toast clears it.
+// The bottom bar: there in the lobby, and the page's toast clears it.
 const dockIs = (p, want) => p.page.waitForFunction((up) => {
   const bar = document.querySelector('.glass-dock')
   return bar && bar.classList.contains('is-away') === !up && bar.hasAttribute('inert') === !up
-}, want === 'up', { timeout: 4000 }).catch(() => { throw new Error(`${p.username}: the bottom switcher should be ${want}`) })
+}, want === 'up', { timeout: 4000 }).catch(() => { throw new Error(`${p.username}: the bottom bar should be ${want}`) })
 await Promise.all(players.map(p => dockIs(p, 'up')))
 await players[2].page.locator('.ct-code__actions .ct-chip').last().click()
 await players[2].page.locator('.ct-toast').waitFor({ timeout: 3000 })
 const [toastEnd, dockTop] = await players[2].page.evaluate(() => [document.querySelector('.ct-toast').getBoundingClientRect().bottom, document.querySelector('.glass-dock').getBoundingClientRect().top])
-assert.ok(toastEnd <= dockTop, `the toast (${toastEnd}) ends above the switcher (${dockTop})`)
+assert.ok(toastEnd <= dockTop, `the toast (${toastEnd}) ends above the bar (${dockTop})`)
 // The host shortens the hour one step; a guest sees it and cannot change it.
 assert.equal(await players[2].page.locator('.ct-step').count(), 0, 'guests have no controls')
 assert.equal(await host.page.locator('.ct-step').count(), 3)

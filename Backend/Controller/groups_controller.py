@@ -95,8 +95,12 @@ def _require_member(gid: str, username: str):
 @login_required
 def my_groups():
     me = request.current_user['username']
-    groups = market_db.get_my_groups(me)
+    from Backend.Service.visibility import exclude_for
+    groups = market_db.get_my_groups(me, exclude_for(me))
     _attach_owner_display(groups)
+    users = user_manager._load_users()
+    for g in groups:
+        g['last_sender_display'] = _display_name_only(user_manager._find_user(users, g['last_sender'])[1])
     return jsonify({'ok': True, 'groups': groups})
 
 
@@ -270,7 +274,23 @@ def send_message(gid):
     if check(content):
         return jsonify({'ok': False, 'error': 'Content is not allowed.', 'code': 'CONTENT_BLOCKED'}), 422
     m = market_db.post_group_message(gid, me, content)
+    # Only a nudge to ask again: what each member may see is worked out by the
+    # list and the unread count, so blocks need no second check here.
+    for member in market_db.get_group_members(gid):
+        if member['username'] != me:
+            _notify(member['username'], 'group_message', {'group_id': gid})
     return jsonify({'ok': True, 'message': m}), 201
+
+
+@groups_bp.route('/<gid>/read', methods=['POST'])
+@login_required
+def mark_read(gid):
+    me = request.current_user['username']
+    _, err = _require_member(gid, me)
+    if err:
+        return err
+    market_db.mark_group_read(gid, me)
+    return jsonify({'ok': True})
 
 
 @groups_bp.route('/lobby', methods=['GET'])

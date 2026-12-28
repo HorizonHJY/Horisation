@@ -3,7 +3,7 @@
 On a holiday the shell wears a decoration; the day after, it is gone. Nothing
 is switched on by hand and there is no user setting.
 
-Only three places are decorated: the top bar, the sidebar and the sign-in page.
+Only three places are decorated: the top bar, the sidebar (desktop only) and the sign-in page.
 The main content area is never touched.
 
 ## Holidays

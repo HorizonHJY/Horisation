@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Check, Copy, Crown, Eye, Link2, LogOut, Minus, Moon, Plus, Volume2, VolumeX } from 'lucide-react'
+import { Check, Copy, Crown, Eye, LogOut, Minus, Moon, Plus, Share2, Volume2, VolumeX } from 'lucide-react'
 import { PageHead } from '../components/PageShell'
 import { pageIcon } from '../nav'
 import KitchenScene from '../components/cheese/KitchenScene'
 import { ACCESSORIES, CheeseMark, Die, MouseHead } from '../components/cheese/MouseArt'
 import { api } from '../api'
 import { useAuth } from '../App'
+import ShareButton from '../components/ShareButton'
 import { useI18n } from '../i18n'
 import {
   SETTING_KEYS, betterSample, cleanCode, clockSample, cueFor, fmtClock, fmtSetting, iWon, nameOf, phaseProgress,
-  pollMs, sceneFor, seatOf, secondsLeft, shareUrl, stepAt, stepValue, tapKey,
+  pollMs, sceneFor, seatOf, secondsLeft, sharePath, stepAt, stepValue, tapKey,
 } from '../lib/cheeseThief'
 import * as sound from '../lib/cheeseSound'
 import './CheeseThief.css'
@@ -211,7 +212,7 @@ export default function CheeseThief() {
     await post('settings', { [key]: value }, 'tapFailed')
     setBusy(false)
   }
-  const copy = (text, done) => navigator.clipboard?.writeText(text).then(() => setToast(tx(done)), () => setToast(tx('copyFailed')))
+  const copyCode = () => navigator.clipboard?.writeText(room.code).then(() => setToast(tx('codeCopied')), () => setToast(tx('copyFailed')))
 
   // ── the peek and the thief's choice: the only taps of the night ──
   const key = tapKey(room)
@@ -444,12 +445,10 @@ export default function CheeseThief() {
         <div className="ct-entry__cards">
           <section className="ct-card">
             <h2>{tx('createTitle')}</h2>
-            <p>{tx('createHint')}</p>
             <button type="button" className="ct-btn ct-btn--primary" onClick={create} disabled={busy}>{tx('createBtn')}</button>
           </section>
           <section className="ct-card">
             <h2>{tx('joinTitle')}</h2>
-            <p>{tx('joinHint')}</p>
             <div className="ct-joinrow">
               <input className="ct-input" value={code} maxLength={8} inputMode="text" autoCapitalize="characters"
                      autoComplete="off" spellCheck={false} aria-label={tx('roomCode')}
@@ -481,10 +480,9 @@ export default function CheeseThief() {
           <span className="ct-code__label">{tx('roomCode')}</span>
           <strong className="ct-code__value">{room.code}</strong>
           <div className="ct-code__actions">
-            <button type="button" className="ct-chip" onClick={() => copy(shareUrl(window.location.origin, room.code), 'linkCopied')}>
-              <Link2 size={15} strokeWidth={1.75} /> {tx('copyLink')}
-            </button>
-            <button type="button" className="ct-chip" onClick={() => copy(room.code, 'codeCopied')}>
+            <ShareButton className="ct-chip" path={sharePath(room.code)} name={t('nav.cheeseThief')}
+              icon={<Share2 size={15} strokeWidth={1.75} />} />
+            <button type="button" className="ct-chip" onClick={copyCode}>
               <Copy size={15} strokeWidth={1.75} /> {tx('copyCode')}
             </button>
           </div>
@@ -742,7 +740,7 @@ export default function CheeseThief() {
   }
 
   const stageMode = !room ? 'entry' : room.status !== 'playing' || !room.in_room ? 'lobby' : phaseName
-  // From the deal to the last vote the phone's bottom switcher steps aside
+  // From the deal to the last vote the phone's bottom bar steps aside
   // (DOCK_OBSTACLES in GlassDock.jsx looks for this class).
   const inRound = live && room.in_room
 
@@ -750,7 +748,6 @@ export default function CheeseThief() {
     <div className="ct page-shell">
       <PageHead
         title={tx('title')} icon={pageIcon('/fun/cheese-thief')}
-        sub={tx('tagline')}
         actions={room && (
           <div className="ct-headactions">
             <button type="button" className="ct-iconbtn ct-iconbtn--text" onClick={leave}>

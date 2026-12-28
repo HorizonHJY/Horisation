@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { useI18n } from '../i18n/index.jsx'
-import HandLoader from '../components/HandLoader'
+import LoadState, { useLoad } from '../components/LoadState'
 import { isImeEnter } from '../lib/enterSubmit'
 
 const POLL_GIVE_UP_MS = 4 * 60 * 1000
@@ -9,7 +9,8 @@ const MAX_Q = 300
 
 export default function BaziAsk() {
   const { t } = useI18n()
-  const [items, setItems] = useState(null)   // read charts, newest first
+  const charts = useLoad(d => (d.items || []).filter(h => h.state === 'done'))   // read charts, newest first
+  const { data: items, load } = charts
   const [sel, setSel] = useState(null)        // the chosen chart one-liner
   const [turns, setTurns] = useState([])
   const [error, setError] = useState('')
@@ -37,16 +38,10 @@ export default function BaziAsk() {
   }
 
   useEffect(() => {
-    api.get('/api/bazi/readings').then(d => {
-      if (d.ok) {
-        const read = (d.items || []).filter(h => h.state === 'done')
-        setItems(read)
-        if (read.length) openChart(read[0])
-      } else setError(d.error || t('bazi.qa.loadError'))
-    })
+    load('/api/bazi/readings')
     return () => Object.values(timers.current).forEach(clearTimeout)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [load])
+  useEffect(() => { if (items?.length) openChart(items[0]) }, [items]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const busy = turns.some(t2 => t2.state === 'pending')
 
@@ -76,7 +71,7 @@ export default function BaziAsk() {
   const lastKey = turns.length + ':' + (turns[turns.length - 1]?.state || '')
   useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight }, [lastKey])
 
-  if (items === null) return <div className='text-center py-5'><HandLoader /></div>
+  if (!items) return <LoadState of={charts} />
 
   if (items.length === 0) {
     return <p className='bz-fine'>{t('bazi.qa.empty')}</p>

@@ -73,6 +73,16 @@ export function makeFmt(lang) {
       } catch { return String(iso) }
     },
 
+    /** Short weekday ("Fri" / "周五"). */
+    weekday(iso) {
+      if (!iso) return ''
+      try {
+        const d = parseTs(iso)
+        if (Number.isNaN(d.getTime())) return String(iso)
+        return new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: TZ }).format(d)
+      } catch { return String(iso) }
+    },
+
     /** Weekday + month + day without the year ("Mon, Dec 8" / "12月8日周一"). */
     weekdayDate(iso) {
       if (!iso) return ''

@@ -12,11 +12,13 @@ export default function AnnouncementsProvider({ children }) {
   const { user } = useAuth()
   const username = user?.username
   const [rows, setRows] = useState([])
+  const [ready, setReady] = useState(false)   // the first answer is in
   const generation = useRef(0)
   const refresh = useCallback(async () => {
     const request = ++generation.current
     const data = await api.get('/api/announcements')
     if (request === generation.current && data.ok) setRows(data.announcements || [])
+    setReady(true)
   }, [username])
   const clearUnread = useCallback((seenAt) => {
     ++generation.current // An older in-flight snapshot must not resurrect dismissed rows.
@@ -44,5 +46,5 @@ export default function AnnouncementsProvider({ children }) {
   useSocketEvent('announcement_archived', refresh)
   useSocketEvent('connect', refresh)
   useSocketEvent('announcements_seen', payload => clearUnread(payload?.seen_at))
-  return <AnnouncementsContext.Provider value={{ rows, dismiss }}>{children}</AnnouncementsContext.Provider>
+  return <AnnouncementsContext.Provider value={{ rows, ready, dismiss }}>{children}</AnnouncementsContext.Provider>
 }

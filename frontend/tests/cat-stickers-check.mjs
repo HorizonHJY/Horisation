@@ -54,7 +54,7 @@ const POSTS = [
 
 const PLACES = {
   friends: { url: '/friends', max: 1000, field: '.fr-compose__in', send: '.fr-compose .btn-primary', scope: '.fr-shell', drawn: '.fr-msg .stk' },
-  group: { url: `/groups?g=${GID}`, max: 1000, field: '.gr-chat__input input', send: '.gr-chat__input .btn-primary', scope: '.gr-chat', drawn: '.gr-msg__bubble .stk' },
+  group: { url: `/groups?g=${GID}`, max: 1000, field: '.fr-compose__in', send: '.fr-compose .btn-primary', scope: '.fr-shell', drawn: '.fr-msg .stk' },
   board: { url: '/feedback', max: 500, field: '.fb-page textarea', send: '.fb-page form .btn-primary', scope: '.fb-page', drawn: '.fb-msg .stk' },
 }
 
@@ -271,7 +271,7 @@ async function run(place, width, theme, lang) {
     await page.goto(server.base + P.url, { waitUntil: 'networkidle' })
     if (place === 'friends') {
       assert.equal(await page.locator('.fr-conv__last .stk').count(), 3, 'chat list preview not drawn')
-      await page.locator('.fr-conv').first().click()
+      await page.locator('.fr-conv:has(.stk)').first().click()
     }
     await page.locator(P.drawn).first().waitFor({ timeout: 8000 })
     // Drawn, at the size of the words around it, and no code left as text.

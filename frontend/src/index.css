@@ -52,12 +52,12 @@
   --accent-solid:       #304E42;   /* 9.15:1 with #fff */
   --accent-solid-hover: #27413a;   /* 11.03:1 with #fff */
 
-  /* Glass dock (components/GlassDock.css): the phone's bottom switcher.
+  /* Glass dock (components/GlassDock.css): the phone's bottom bar.
      Tint = the thin wash over the page behind; edge = the lit rim (dim: where
      the light misses it); sheen/glow = light inside the glass; rim = the dark
      hairline; thumb = the raised pill under the current page. */
-  --dock-tint-hi:      rgba(255, 255, 255, 0.26);
-  --dock-tint-lo:      rgba(255, 255, 255, 0.18);
+  --dock-tint-hi:      rgba(255, 255, 255, 0.38);
+  --dock-tint-lo:      rgba(255, 255, 255, 0.34);
   --dock-edge:         rgba(255, 255, 255, 0.95);
   --dock-edge-dim:     rgba(255, 255, 255, 0.35);
   --dock-sheen:        rgba(255, 255, 255, 0.42);
@@ -70,7 +70,11 @@
   --dock-thumb-edge:   rgba(255, 255, 255, 0.90);
   --dock-thumb-shadow: rgba(26, 26, 26, 0.12);
   --dock-ink:          #1f2321;
-  --dock-ink-active:   #1f4033;   /* a step darker than --accent-text: the pill is see-through */
+  --dock-ink-active:   #173227;   /* a deep --accent-text: the logo stands on the bare glass */
+  --dock-line:         rgba(26, 26, 26, 0.18);
+  --dock-menu-hi:      rgba(255, 255, 255, 0.80);
+  --dock-menu-lo:      rgba(255, 255, 255, 0.70);
+  --dock-veil:         rgba(20, 28, 24, 0.22);
   --dock-count-ink:    #ffffff;   /* on --danger, 5.44:1, in both themes */
 
   /* Sidebar palette (light, flat) */
@@ -123,6 +127,7 @@
   /* Shadow (very subtle — flat-first design) */
   --shadow-sm:      0 1px 2px rgba(0, 0, 0, 0.03);
   --shadow-md:      0 2px 8px rgba(0, 0, 0, 0.04);
+  --shadow-lift:    0 1px 6px rgba(0, 0, 0, 0.12);
 
   /* Typography */
   --font-display:   'Playfair Display', 'Noto Serif SC', Georgia, serif;
@@ -238,6 +243,7 @@ h1, h2, h3, h4, h5, h6,
   border-bottom: 1px solid var(--border-soft);
   color: var(--text-primary);
 }
+.logo__home { display: flex; align-items: center; gap: inherit; color: inherit; text-decoration: none; }
 .sidebar .logo svg { color: var(--brand-arch); }
 .sidebar .logo i { color: var(--accent); margin-right: 8px; }
 .sidebar-collapse {
@@ -323,7 +329,7 @@ h1, h2, h3, h4, h5, h6,
   font-weight: 500;
 }
 .nav-item i { width: 16px; text-align: center; font-size: .9rem; opacity: .85; }
-/* The pinned footer (Settings, Log Out). .sidebar is a flex column and
+/* The pinned footer (Settings). .sidebar is a flex column and
    .sidebar-nav takes the slack, so this stays put while the map scrolls. */
 .sidebar-footer {
   flex-shrink: 0;
@@ -348,9 +354,14 @@ h1, h2, h3, h4, h5, h6,
   display: flex; align-items: center; justify-content: center;
   font-weight: 600; font-size: .9rem; cursor: pointer;
 }
+.topbar-user {
+  display: flex; align-items: center; gap: 16px;
+  min-height: var(--tap-min);
+  text-decoration: none;
+}
 .user-name {
   font-weight: 500; font-size: .92rem;
-  color: var(--text-secondary); margin-right: 10px;
+  color: var(--text-secondary);
 }
 
 /* Main content */
@@ -401,13 +412,14 @@ h1, h2, h3, h4, h5, h6,
   max-width: var(--page-body-max);
 }
 /* Centring is not optional: a block's own `margin: 12px 0` must not pull it
-   back to the left edge. */
-.page-shell--narrow > :not(.page-head):not(.position-fixed):not(.app-toast) { margin-inline: auto; }
+   back to the left edge. The section switch is the exception: it stays at
+   the left under the title, where every full-width page has it. */
+.page-shell--narrow > :not(.page-head):not(.radio-inputs):not(.position-fixed):not(.app-toast) { margin-inline: auto; }
 
 /* ═══ Desktop sidebar: open or closed, on a button ═══════════
-   Closed is the default and closed means gone — no rail, no hover zone,
-   nothing but the menu button at the top-left of the page. Open docks the
-   panel and the content moves over. The panel slides and the page follows
+   Open is the default: the panel docks and the content moves over. Closed
+   means gone: no rail, no hover zone, nothing but the menu button at the
+   top-left of the page. The panel slides and the page follows
    on the same curve, so the eye sees one movement, not a panel arriving
    after the content has already jumped. Reduced motion shortens it to a
    blink via the global rule. Phone rules further down are untouched. */
@@ -418,7 +430,6 @@ h1, h2, h3, h4, h5, h6,
   .shell[data-nav="closed"] .sidebar       { transform: translateX(-100%); }
   .shell[data-nav="closed"] .topbar        { left: 0; }
   .shell[data-nav="closed"] .main-content  { margin-left: 0; }
-  .hamburger-btn { display: inline-block; }   /* it was phone-only; now it is the opener */
 }
 
 /* ═══ Page-header utility ═════════════════════════════════ */
@@ -750,83 +761,61 @@ h1, h2, h3, h4, h5, h6,
 }
 
 /* ═══════════════════════════════════════════════════════════
-   Search bar (preserved, lightly retuned)
+   Search box — the only one (SearchBox in ModuleShell.jsx)
    ═══════════════════════════════════════════════════════════ */
-.search { display: flex; align-items: center; }
-.search__input {
-  font-family: inherit;
-  font-size: inherit;
-  border: 1px solid var(--border-medium);
-  color: var(--text-secondary);
-  padding: 5px 10px;
-  border-radius: var(--radius-sm);
-  margin-right: -1.5rem;
-  height: 32px;
-  width: 15rem;
-  background: var(--bg-surface);
+.search {
+  display: flex; align-items: center;
+  width: 100%; max-width: 480px; height: 44px;
+  padding-left: 16px;
+  border: 1px solid var(--border-medium); border-radius: 999px;
+  background: var(--bg-surface); color: var(--text-muted);
+  box-shadow: var(--shadow-lift);
 }
-.search__input::-webkit-input-placeholder {
-  font-weight: 400;
-  color: var(--text-muted);
-  font-size: 14px;
+.search:focus-within { border-color: var(--focus-outline); box-shadow: 0 0 0 1px var(--focus-outline); }
+.search input {
+  flex: 1; min-width: 0; height: 100%; margin-left: 12px; padding: 0;
+  border: 0; outline: 0; background: none; -webkit-appearance: none; appearance: none;
+  color: var(--text-primary); font-size: 16px;
 }
-.search__input:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; border-color: var(--text-primary); }
-.search__button {
-  border: none; background: transparent;
-  margin-top: 0.1em; cursor: pointer;
-  color: var(--text-muted); padding: 0 0.5rem;
-}
-.search__button:hover { color: var(--text-primary); }
-.search__clear {
-  border: none; background: transparent; cursor: pointer;
-  color: var(--text-muted); font-size: 0.8rem;
-  padding: 0 0.4rem; margin-left: 0.3rem;
-}
-.search__clear:hover { color: var(--text-secondary); }
+.search input::placeholder { color: var(--text-muted); }
+.search input::-webkit-search-cancel-button { display: none; }
+.search button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: inherit; }
+.search button:hover { color: var(--text-primary); }
 
 /* ═══════════════════════════════════════════════════════════
-   Radio tab switcher (preserved, retuned)
+   Section switch — the only one (TabBar in ModuleShell.jsx).
+   One line that scrolls sideways when the labels do not fit.
    ═══════════════════════════════════════════════════════════ */
 .radio-inputs {
-  position: relative;
-  display: flex; flex-wrap: wrap;
+  display: flex; overflow-x: auto; scrollbar-width: none;
+  width: 100%; padding: 4px;
   border-radius: var(--radius-md);
-  background-color: var(--bg-subtle);
-  box-sizing: border-box;
-  padding: 0.25rem;
-  width: 300px;
+  background: var(--bg-subtle);
   font-size: 14px;
 }
-.radio-inputs .radio { flex: 1 1 auto; text-align: center; }
-.radio-inputs .radio input { display: none; }
-.radio-inputs .radio .name {
-  display: flex; cursor: pointer;
-  align-items: center; justify-content: center;
-  border-radius: var(--radius-sm); border: none;
-  padding: .5rem 0;
-  color: var(--text-secondary);
-  transition: background-color .15s ease-in-out, border-color .15s ease-in-out, color .15s ease-in-out;
-  font-family: var(--font-body);
+.radio-inputs::-webkit-scrollbar { display: none; }
+.radio-inputs .radio { position: relative; flex: 1 0 auto; text-decoration: none; }
+.radio-inputs input { position: absolute; opacity: 0; pointer-events: none; }
+.radio-inputs .name {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: var(--tap-min); padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary); white-space: nowrap; cursor: pointer;
+  transition: background-color .15s ease-in-out, color .15s ease-in-out;
 }
-.radio-inputs .radio input:checked + .name {
-  background-color: var(--bg-surface);
-  font-weight: 600;
-  color: var(--text-primary);
+.radio-inputs input:checked + .name, .radio-inputs .active .name {
+  background: var(--bg-surface); color: var(--text-primary); font-weight: 600;
 }
-/* Opt-in for rows with five or more tabs (Market): one scrolling line
-   instead of a 300px box the labels wrap and jam inside. Same recipe as
-   the Profile settings tabs. */
-.radio-inputs--scroll {
-  width: 100%; max-width: 100%;
-  flex-wrap: nowrap; overflow-x: auto;
-  scrollbar-width: none;
+.radio-inputs input:focus-visible + .name { outline: 2px solid var(--focus-outline); outline-offset: -3px; }
+.radio-inputs input:disabled + .name { cursor: not-allowed; }
+.radio-inputs__badge {
+  min-width: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--danger); color: #fff;
+  font-size: 11px; font-weight: 600; line-height: 18px; text-align: center;
 }
-.radio-inputs--scroll::-webkit-scrollbar { display: none; }
-.radio-inputs--scroll .radio { flex: 1 0 auto; }
-.radio-inputs--scroll .radio .name { padding-inline: .55rem; font-size: 13px; white-space: nowrap; }
 @media (min-width: 720px) {
-  .radio-inputs--scroll { width: max-content; }
-  .radio-inputs--scroll .radio .name { padding-inline: 1rem; font-size: inherit; }
+  .radio-inputs { width: max-content; min-width: 300px; max-width: 100%; }
+  .radio-inputs .name { min-height: 40px; padding: 0 16px; }
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1317,7 +1306,6 @@ img.framed-photo.framed-photo--fit {
   .market-card__action { gap: 0.5rem; }
   /* Destructive action gets its own row so a mis-tap cannot reach it. */
   .market-card__btn--danger { flex-basis: 100%; }
-  .tasks-pill { min-height: var(--tap-min); }
 }
 .market-card__btn:hover {
   border-color: var(--mc-focus);
@@ -1364,6 +1352,11 @@ img.framed-photo.framed-photo--fit {
 
 /* PWA-only chip over the hero photo. The dark pill has enough contrast
    against any uploaded photo; backdrop-blur softens busy backgrounds. */
+/* The big photo of a listing or a home. The box is there before the picture. */
+.detail-photo {
+  display: block; width: 100%; aspect-ratio: 1; max-height: 380px; object-fit: contain;
+  background: var(--bg-page); border: 1px solid var(--border-soft); border-radius: var(--radius-md);
+}
 .market-detail__save-photo {
   position: absolute;
   right: 10px;
@@ -1542,8 +1535,8 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 }
 .env-ribbon__tag i { font-size: 0.62rem; opacity: .85; }
 
-/* Stays centred at every width: the topbar puts the hamburger on the left and
-   the theme toggle plus user menu on the right, so the middle is the one strip
+/* Stays centred at every width: the topbar puts the menu button (phone: the site's name) on the left and
+   the theme toggle plus the avatar on the right, so the middle is the one strip
    that is free on both phone and desktop. */
 
 /* ════════════════════════════════════════════════════════════
@@ -1577,6 +1570,8 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   margin: 0;
   box-shadow: var(--shadow-md);
 }
+/* The alert tints are see-through; over a list the text needs a solid back. */
+.app-toast::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--bg-surface); border-radius: inherit; }
 /* On a phone the submit button sits at the bottom of a scrolled form, so a
    top-anchored toast fires where nobody is looking. */
 @media (max-width: 600px) {
@@ -1588,17 +1583,6 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
     max-width: none;
     text-align: center;
   }
-}
-/* Market variant: in the page flow directly under the tab bar, so feedback
-   shows inside the content box instead of over the avatar/menu corner. The
-   double class outranks the phone rule above. */
-.app-toast.app-toast--inline {
-  position: static;
-  top: auto; right: auto; left: auto; bottom: auto;
-  max-width: none;
-  margin: -.5rem 0 1rem;
-  box-shadow: none;
-  text-align: left;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1796,6 +1780,10 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   --dock-thumb-shadow: rgba(0, 0, 0, 0.28);
   --dock-ink:          #eaf0f7;
   --dock-ink-active:   #d3f0e2;   /* lighter than --accent-text: it sits on the lit pill */
+  --dock-line:         rgba(255, 255, 255, 0.20);
+  --dock-menu-hi:      rgba(38, 50, 72, 0.84);
+  --dock-menu-lo:      rgba(24, 33, 52, 0.82);
+  --dock-veil:         rgba(4, 8, 18, 0.46);
   --star-hi:         #ffd978;
   --star-lo:         #dd9a2b;
   --star-edge:       #dd9a2b;
@@ -1928,8 +1916,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
     padding-left: clamp(1.5rem, 5vw, 4rem);
   }
 }
-/* The menu button. Opens the drawer on a phone, docks the sidebar on a
-   desktop. Sits at the far left of the topbar on both. */
+/* Desktop: the button that docks the sidebar, far left in the topbar. */
 .hamburger-btn {
   background: none; border: 1px solid transparent; border-radius: 7px;
   color: var(--text-secondary);
@@ -1941,22 +1928,20 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 .hamburger-btn:hover { background: var(--bg-subtle); color: var(--text-primary); }
 .hamburger-btn:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
 
+/* Phone: the site's name in the same place. */
+.topbar-name { flex: none; display: flex; align-items: center; min-height: var(--tap-min); font-size: 1.2rem; text-decoration: none; }
+.topbar .btn { white-space: nowrap; }
+
 /* ═══════════════════════════════════════════════════════════
-   Mobile responsive sidebar
+   Phone: no sidebar, the page takes the whole width
    ═══════════════════════════════════════════════════════════ */
 @media (max-width: 767.98px) {
-  .sidebar {
-    transform: translateX(-100%);
-    transition: transform 0.25s ease;
-    z-index: 200;
-  }
-  .sidebar.sidebar-open { transform: translateX(0); }
-  .sidebar-overlay {
-    position: fixed; inset: 0;
-    background: rgba(0,0,0,0.45);
-    z-index: 199;
-  }
   .topbar { left: 0; }
+  /* A long name gives way. On a holiday the drawing needs its room, and on the
+     smallest phones there is none: the picture stands alone. */
+  .topbar > .d-flex, .topbar-user { min-width: 0; }
+  .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html[data-holiday] .user-name { display: none; }
   .main-content { margin-left: 0; }
   .page-content { padding: 22px 18px; }
   .page-title { font-size: 1.7rem; }
@@ -1964,6 +1949,8 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   .hero-block h2,
   .hero-block .hero-title { font-size: 1.6rem; }
 }
+@media (max-width: 374.98px) { .user-name { display: none; } }
+@media (max-width: 344.98px) { .topbar-name.is-guest { display: none; } }   /* sign in and register need the room */
 
 
 /* ═══════════════════════════════════════════════════════════
@@ -3064,30 +3051,19 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 .fr-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
 
 /* rail header */
-.fr-tabs { display: flex; gap: 2px; margin: 12px 12px 8px; padding: 3px; background: var(--bg-subtle); border-radius: var(--radius-md); }
-.fr-tab {
-  flex: 1; border: 0; background: none; padding: 7px 0; border-radius: var(--radius-sm);
-  color: var(--text-secondary); font-size: .85rem; white-space: nowrap;
-}
-.fr-tab[aria-selected="true"] { background: var(--bg-surface); color: var(--text-primary); font-weight: 600; }
-.fr-tab__dot {
-  display: inline-block; margin-left: 5px; min-width: 16px; height: 16px; padding: 0 4px;
-  border-radius: 8px; background: var(--danger); color: #fff;
-  font-size: .65rem; font-weight: 600; line-height: 16px; vertical-align: 1px;
-}
-.fr-search {
-  display: block; width: calc(100% - 24px); margin: 0 12px 8px; padding: 7px 10px;
-  background: var(--bg); border: 1px solid var(--border-medium); border-radius: var(--radius-md);
-  color: var(--text-primary); font-size: .85rem;
-}
-.fr-search::placeholder { color: var(--text-muted); }
-.fr-search.mb-0 { margin: 0; width: auto; flex: 1; }
+.fr-rail__top { flex: none; display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 12px; }
+.fr-rail__top > .search { flex: 1; width: auto; min-width: 0; margin: 0; }
+.fr-rail__top > b { font-size: 1rem; }
+.fr-rail__back { border: 0; color: var(--text-secondary); }
 .fr-list { overflow: auto; overflow-x: hidden; padding: 4px 8px 8px; flex: 1; min-height: 0; }
 .fr-sec { padding: 10px 12px 4px; color: var(--text-muted); font-size: .7rem; font-weight: 600;  }
 
 /* avatar with presence dot */
 .fr-av { position: relative; display: inline-flex; flex: none; }
-.fr-av__fallback { border-radius: 50%; background: var(--accent-solid); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.fr-av > img, .fr-av__fallback { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.fr-av--square > img, .fr-av--square > .fr-av__fallback { border-radius: 24%; }
+.fr-av__fallback { background: var(--accent-solid); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.fr-bell { width: 44px; height: 44px; border-radius: 50%; background: var(--bg-subtle); color: var(--accent-text); display: flex; align-items: center; justify-content: center; }
 .fr-av__dot { position: absolute; bottom: 1px; right: 1px; width: 11px; height: 11px; border-radius: 50%; background: #22c55e; border: 2px solid var(--bg-surface); }
 
 /* conversation row — the whole row is the button */
@@ -3135,12 +3111,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   font-size: .75rem; font-weight: 600; white-space: nowrap; line-height: 1.2;
 }
 .fr-chip--xs { padding: 2px 7px; font-size: .68rem; margin-top: 3px; }
-/* In the rail the chip sits beside the name, and the rail is only 340px. A
-   four-word chip there pushed "Fanfan0315" to "Fanfa…" at every width from
-   768px up. The word moves into title/aria-label and the icon stands for it;
-   the chat header still shows the words, where there is room. */
 .fr-row__acts .fr-chip { padding: 5px 8px; }
-.fr-row__acts .fr-chip--word { display: none; }
 .fr-chip--good    { background: var(--badge-good-bg);    color: var(--badge-good-fg); }
 .fr-chip--info    { background: var(--badge-info-bg);    color: var(--badge-info-fg); }
 .fr-chip--warn    { background: var(--badge-warn-bg);    color: var(--badge-warn-fg); }
@@ -3155,6 +3126,10 @@ button.fr-chip:hover { filter: brightness(.96); }
   display: flex; align-items: center; justify-content: center;
 }
 .fr-more__btn:hover { background: var(--bg-subtle); }
+.fr-more--add .fr-more__btn { width: 40px; height: 40px; border-radius: 50%; }
+.fr-more--add .fr-more__btn[aria-expanded="true"] { background: var(--accent-solid); border-color: transparent; color: #fff; }
+.fr-more--add .fr-menu { top: 48px; min-width: 180px; }
+.fr-more--add .fr-menu__item { padding: 12px; font-size: .95rem; }
 /* On touch a row's two controls are both under --tap-min: the chip is 26px
    tall, the ··· a 32px square. --xs is a label inside a row, not a target. */
 @media (pointer: coarse) {
@@ -3167,7 +3142,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   background: var(--bg-surface); border: 1px solid var(--border-medium); border-radius: var(--radius-md);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .12); text-align: left;
 }
-.fr-menu__sec { display: block; padding: 8px 10px 2px; color: var(--text-muted); font-size: .68rem;  }
 .fr-menu__item {
   display: flex; gap: 9px; align-items: center; width: 100%; padding: 8px 10px;
   border: 0; border-radius: 6px; background: none; color: var(--text-primary); font-size: .85rem; text-align: left;
@@ -3193,7 +3167,8 @@ button.fr-chip:hover { filter: brightness(.96); }
    instructional text needs its own row — left padding, right-aligned action. */
 .fr-banner--slim { padding: 6px 16px; border-bottom: 1px solid var(--border-soft); background: transparent; justify-content: flex-end; }
 .fr-ph__who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.fr-ph__who > b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-ph__title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fr-ph__title > b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fr-back { display: none; border: 0; color: var(--text-secondary); padding: 4px 8px; }
 /* Desktop-visible close button on the chat pane. Hidden on phone because
    the pane IS the screen there and the back arrow (.fr-back) does the job. */
@@ -3216,6 +3191,10 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-size: .9rem; line-height: 1.45; word-break: break-word; align-self: flex-start;
 }
 .fr-msg.is-me { align-self: flex-end; background: var(--accent-solid); color: #fff; border-color: transparent; border-radius: 14px 14px 4px 14px; }
+.fr-from { align-self: flex-start; display: flex; gap: 8px; max-width: 78%; }
+.fr-from > div { display: flex; flex-direction: column; min-width: 0; }
+.fr-from b { margin: 0 0 4px 4px; font-size: .75rem; font-weight: 600; color: var(--text-muted); }
+.fr-from .fr-msg { max-width: 100%; }
 .fr-msg.is-pending { opacity: .62; }
 .fr-msg.is-failed  { border-color: var(--danger, #e14b4b); box-shadow: 0 0 0 1px var(--danger, #e14b4b) inset; }
 .fr-msg__retry {
@@ -3370,13 +3349,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   .fr-back { display: inline-flex; }
   /* Phone uses the back arrow; the desktop X would duplicate it. */
   .fr-close { display: none; }
-  /* A phone row has no room for the chip at all — the name truncated to
-     "Fanfa…" in 390px. The contact chip goes and the same action sits in the
-     ··· menu (see personMenu). Only the contact chip: "Add friend" and
-     "Not friends" are the only word for what that row offers. */
-  .fr-chip--contact { display: none; }
-  .fr-msg { max-width: 84%; }
-  .fr-tab { font-size: .8rem; }
+  .fr-msg, .fr-from { max-width: 84%; }
   .fr-menu { min-width: 230px; }
 }
 
@@ -3645,8 +3618,14 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* The head and the tabs run the width of the paper; what a tab shows (a form,
    a chart, a long reading) is held to a reading width and centred. */
 .bazi__inner { position: relative; z-index: 1; }
-:where(.bazi__inner) > :where(:not(.bazi__head, .bz-tabs)) { max-width: 1080px; }
-.bazi__inner > :not(.bazi__head):not(.bz-tabs) { margin-inline: auto; }
+:where(.bazi__inner) > :where(:not(.bazi__head, .radio-inputs)) { max-width: 1080px; }
+.bazi__inner > :not(.bazi__head):not(.radio-inputs) { margin-inline: auto; }
+
+/* The shared switch, in the page's paper colours. */
+.bazi .radio-inputs {
+  --bg-subtle: var(--bz-line); --bg-surface: #fbf6ea;
+  --text-primary: var(--bz-cinnabar); --text-secondary: var(--bz-ink-2); --focus-outline: var(--bz-ink);
+}
 
 .bz-el--wood { color: var(--bz-wood); }   .bz-bg--wood { background: var(--bz-wood); }
 .bz-el--fire { color: var(--bz-fire); }   .bz-bg--fire { background: var(--bz-fire); }
@@ -4079,19 +4058,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   display: flex; flex-direction: column; gap: .5rem;
 }
 .guest-prompt__actions .btn { width: 100%; }
-
-/* ── 八字 Tab 切换 ─────────────────────────────────────────────── */
-.bz-tabs {
-  display: flex; gap: 0; margin: 0 0 20px; border-bottom: 1px solid var(--bz-line);
-}
-.bz-tab {
-  background: transparent; border: 0; padding: 10px 22px;
-  font-family: var(--font-head, serif); font-size: 1.02rem; letter-spacing: .2em;
-  color: var(--bz-ink-2); cursor: pointer; border-bottom: 2px solid transparent;
-  margin-bottom: -1px; transition: color .15s, border-color .15s;
-}
-.bz-tab:hover { color: var(--bz-ink); }
-.bz-tab.is-on { color: var(--bz-cinnabar); border-bottom-color: var(--bz-cinnabar); }
 
 /* ── 八字合盘 ──────────────────────────────────────────────────── */
 .bzc { position: relative; }
@@ -5640,7 +5606,9 @@ button.fr-chip:hover { filter: brightness(.96); }
   padding: 8px 10px 4px;
 }
 .fx-spark--empty {
-  text-align: center; color: var(--text-muted); font-size: .85rem; padding: 18px;
+  /* The chart's own height, so nothing below moves when it arrives. */
+  box-sizing: content-box; aspect-ratio: 4 / 1; padding: 8px 10px 26px;
+  display: grid; place-items: center; color: var(--text-muted); font-size: .85rem;
 }
 .fx-spark svg { width: 100%; height: auto; display: block; }
 .fx-spark__legend {
@@ -5957,6 +5925,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   flex-direction: column;
   gap: var(--space-module);
 }
+.home-stack--waiting > :not(.home-weather) { visibility: hidden; }
 .home-weather { display: flex; flex-direction: column; }
 
 /* ═══════════════════════════════════════════════════════════
@@ -6704,211 +6673,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   .export-footer .btn-sm { padding-left: .5rem; padding-right: .5rem; }
 }
 
-/* ── Truth or Dare ──────────────────────────────────────────────────────── */
-.tod-page { --page-body-max: 920px; padding-bottom: 72px; }
-.tod-sub {
-  color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.7;
-  max-width: 460px;
-  margin: 0 auto;
-}
-.tod-back {
-  border: 0; background: transparent; padding: 4px 0;
-  color: var(--text-secondary); font-size: 13px; cursor: pointer;
-}
-.tod-back:hover { color: var(--accent-text); }
-
-.tod-levels {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-  max-width: 420px;
-  margin: 32px auto 0;
-}
-.tod-level {
-  display: flex; align-items: center; justify-content: center;
-  padding: 16px 18px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-medium);
-  border-radius: 10px;
-  text-align: left;
-  cursor: pointer;
-  min-height: 64px;
-  transition: border-color .18s ease, transform .18s ease;
-}
-.tod-level:hover { border-color: var(--accent); transform: translateY(-2px); }
-.tod-level__name { font-size: 17px; color: var(--text-primary); font-weight: 600; }
-.tod-level__hint { font-size: 12.5px; color: var(--text-muted); line-height: 1.5; }
-
-.tod-table {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 14px;
-  margin: 30px auto 0;
-  max-width: 560px;
-}
-.tod-card { flex: 1 1 0; max-width: 250px; perspective: 1200px; }
-.tod-card__inner {
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 5 / 7;
-  border: 0; padding: 0; background: transparent;
-  cursor: pointer;
-  transform-style: preserve-3d;
-  transition: transform .55s cubic-bezier(.2, .8, .2, 1);
-}
-.tod-card.is-flipped .tod-card__inner { transform: rotateY(180deg); }
-.tod-card__face {
-  position: absolute; inset: 0;
-  display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
-  padding: 18px;
-  border-radius: 12px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-medium);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  box-shadow: 0 14px 34px rgba(26, 26, 26, .07);
-}
-.tod-card__back { gap: 8px; }
-.tod-card__mark {
-  font-family: var(--font-display, 'Playfair Display', Georgia, serif);
-  font-size: 52px;
-  color: var(--accent-text);
-  line-height: 1;
-}
-.tod-card--dare .tod-card__mark { color: #b06a5a; }
-.tod-card__label { font-size: 14px; color: var(--text-primary); letter-spacing: .16em; }
-.tod-card__tap { font-size: 11px; color: var(--text-muted); margin-top: 10px; letter-spacing: .1em; }
-.tod-card__front {
-  transform: rotateY(180deg);
-  justify-content: space-between;
-  align-items: stretch;
-  text-align: left;
-  padding: 16px 15px;
-}
-.tod-card__kind {
-  font-size: 10.5px; letter-spacing: .22em; color: var(--text-muted);
-  text-transform: uppercase;
-}
-.tod-card__text {
-  flex: 1;
-  display: flex; align-items: center;
-  font-size: 15.5px; line-height: 1.75;
-  color: var(--text-primary);
-}
-.tod-timer {
-  align-self: flex-end;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 15px; color: var(--accent-text);
-}
-.tod-timer.is-done { color: #b06a5a; }
-
-.tod-card__actions {
-  display: flex; gap: 8px; justify-content: center; margin-top: 10px;
-}
-.tod-mini {
-  border: 1px solid var(--border-medium);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  font-size: 12px; padding: 8px 12px; border-radius: 999px;
-  cursor: pointer; min-height: 36px;
-}
-.tod-mini:hover { border-color: var(--accent); color: var(--accent-text); }
-.tod-mini--done { background: var(--accent-solid); border-color: var(--accent-solid); color: #fff; }
-
-.tod-rate {
-  margin-top: 10px; padding: 12px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-soft);
-  border-radius: 10px;
-}
-.tod-rate__q { font-size: 12.5px; color: var(--text-secondary); margin-bottom: 8px; }
-.tod-rate__stars { display: flex; gap: 4px; }
-.tod-star {
-  border: 0; background: transparent; cursor: pointer;
-  font-size: 24px; line-height: 1; color: var(--border-medium);
-  padding: 2px; min-width: 34px; min-height: 38px;
-}
-.tod-star.is-on { color: #d9a13b; }
-.tod-rate__tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
-.tod-tag {
-  border: 1px solid var(--border-soft);
-  background: transparent; color: var(--text-muted);
-  font-size: 11.5px; padding: 5px 10px; border-radius: 999px; cursor: pointer;
-}
-.tod-tag.is-on { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
-.tod-submit {
-  width: 100%; min-height: 40px;
-  border: 0; border-radius: 8px;
-  background: var(--accent-solid); color: #fff;
-  font-size: 13px; cursor: pointer;
-}
-.tod-submit:disabled { opacity: .45; cursor: default; }
-
-.tod-foot {
-  display: flex; align-items: center; justify-content: center;
-  gap: 14px; margin-top: 26px;
-}
-.tod-reset {
-  border: 1px solid var(--border-medium); background: transparent;
-  color: var(--text-secondary); font-size: 12.5px;
-  padding: 9px 16px; border-radius: 999px; cursor: pointer;
-}
-.tod-reset:hover { border-color: var(--accent); color: var(--accent-text); }
-.tod-count { font-size: 11.5px; color: var(--text-muted); }
-
-.tod-toast {
-  position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
-  background: var(--text-primary); color: var(--bg);
-  font-size: 13px; padding: 10px 16px; border-radius: 999px;
-  z-index: 60;
-}
-
-@media (max-width: 420px) {
-  .tod-page { padding-bottom: 64px; }
-  .tod-table { gap: 10px; }
-  .tod-card__mark { font-size: 42px; }
-  .tod-card__text { font-size: 14px; line-height: 1.7; }
-  .tod-star { min-width: 30px; }
-}
-
-/* Travel planner: the Plan / Expenses switch. A segmented control reads as
-   "two different panels" where two loose pills read as one filter row. */
-.tp-switch {
-  display: flex;
-  gap: 4px;
-  max-width: 360px;
-  margin: 0 0 10px;
-  padding: 4px;
-  background: var(--bg-subtle);
-  border-radius: 999px;
-}
-.tp-switch__btn {
-  flex: 1;
-  min-height: 40px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 13.5px;
-  cursor: pointer;
-}
-.tp-switch__btn.is-on {
-  background: var(--bg-surface);
-  border-color: var(--border-soft);
-  color: var(--text-primary);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(26, 26, 26, .06);
-}
 .tp-context { font-size: 12px; color: var(--text-muted); margin: 0 0 14px; }
 .tp-rule { height: 1px; background: var(--border-soft); margin: 0 0 16px; }
 
@@ -6931,8 +6695,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   background: var(--bg-surface); border: 1px solid var(--border-soft);
   border-radius: 12px; padding: 20px;
 }
-.uc-lobby__card h3 { font-size: 17px; color: var(--text-primary); margin: 0 0 6px; }
-.uc-lobby__card p { font-size: 12.5px; color: var(--text-muted); margin: 0 0 14px; }
+.uc-lobby__card h3 { font-size: 17px; color: var(--text-primary); margin: 0 0 14px; }
 
 .uc-input {
   width: 100%; min-height: 42px; margin-bottom: 10px;
@@ -7039,17 +6802,10 @@ button.fr-chip:hover { filter: brightness(.96); }
   gap: 6px;
 }
 
-/* The alert tints are see-through; over a list the text needs a solid back. */
-.tp-toast::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--bg-surface); border-radius: inherit; }
-
 /* Public travel guides (/travel/guides) and the owner's publish dialog. */
-.tg-tabs.tp-switch { margin: 0 0 16px; }
-/* Same place on both tabs; the :not()s out-rank the narrow shell's centring. */
-.page-shell--narrow > .tg-tabs.tp-switch:not(.page-head):not(.position-fixed) { margin-inline: 0; }
 .tp-planhead { flex: 1 1 200px; overflow-wrap: anywhere; }
 .tp-planhead__intro { margin: 8px 0 0; max-width: 68ch; line-height: 1.5; }
 .tp-plan__intro { margin-top: 4px; font-size: .88rem; }
-.tg-tabs .tp-switch__btn { min-height: var(--tap-min, 44px); text-decoration: none; }
 .tg-search { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .tg-search .form-select { flex: 1 1 140px; min-width: 0; max-width: 236px; min-height: 44px; font-size: 1rem; }
 .tg-search .form-select:disabled { opacity: .5; }
@@ -7119,15 +6875,12 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 /* Access lists on bills and trips: avatar chip, profile link, quick add. */
 
-/* Market post form: categories as a scrollable row of chips, not a select. */
-.cat-chips {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: thin;
-}
+/* Pick-one filter pills (Chips in ModuleShell.jsx): one line that scrolls on a
+   phone, wrapped from tablet up. */
+.cat-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.cat-chips::-webkit-scrollbar { display: none; }
+@media (min-width: 720px) { .cat-chips { flex-wrap: wrap; } }
+@media (pointer: coarse) { .cat-chips .cat-chip { min-height: var(--tap-min); } }
 .cat-chip {
   flex: 0 0 auto;
   min-height: 36px;
@@ -7354,8 +7107,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 /* Time filter above a bill's expense list; the pills are the shared .cat-chip. */
 .exp-range { margin-bottom: 12px; }
-.exp-range .cat-chips { flex-wrap: wrap; padding-bottom: 0; }
-@media (pointer: coarse) { .exp-range .cat-chip, .exp-range__empty .btn { min-height: var(--tap-min); } }
+@media (pointer: coarse) { .exp-range__empty .btn { min-height: var(--tap-min); } }
 /* Four pills on one line at 390 in both languages. */
 @media (max-width: 600px) {
   .exp-range .cat-chips { gap: 6px; }
@@ -7372,7 +7124,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* Travel journal: cover + one A4 page per day, timeline on the left. */
 .journal { background: #e9e4da; min-height: 100vh; padding: 24px 16px 48px; }
 .journal-toolbar { display: flex; justify-content: flex-end; gap: 8px; max-width: 210mm; margin: 0 auto 16px; }
-.journal-error { padding: 40px; text-align: center; color: #5a5a5a; }
 .journal-page {
   width: 210mm; min-height: 297mm; background: #fbf9f4; color: #1a1a1a;
   margin: 0 auto 20px; padding: 18mm 18mm 16mm; position: relative;
@@ -7440,7 +7191,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   /* Page margins belong to @page, so every printed page keeps them even when
      one continuous day flow runs past page one. */
   @page { size: A4; margin: 16mm 18mm; }
-  .sidebar, .topbar, .journal-toolbar { display: none !important; }
+  .sidebar, .topbar, .dock, .journal-toolbar { display: none !important; }
   .main-content { margin-left: 0 !important; padding-top: 0 !important; min-height: 0 !important; }
   .page-content { padding: 0 !important; }
   .journal { background: none; padding: 0; min-height: 0; }
@@ -7965,7 +7716,6 @@ button.fr-chip:hover { filter: brightness(.96); }
    no horizontal scrolling. Used by Market Browse and Wanted. */
 .market-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .market-toolbar__search { flex: 1 1 220px; min-width: 0; }
-.market-toolbar__search .search__input { flex: 1 1 auto; min-width: 0; width: 100%; }
 .market-toolbar__chips { margin-top: 0; flex: 1 1 auto; }
 
 .filter-trigger {
@@ -8098,8 +7848,9 @@ button.fr-chip:hover { filter: brightness(.96); }
    One row: a collapsed filter button on the left, three equal icon actions
    on the right. The old chips row and text toolbar cost two extra rows on
    a phone and pushed the first card halfway down the screen. */
-/* Horizon's category-boards export, in the Market title row. */
+/* Horizon's share and category-boards buttons, in the Market title row. */
 .market-boards-btn { font-size: .78rem; padding: .2rem .6rem; white-space: nowrap; }
+@media (pointer: coarse) { .market-boards-btn { min-width: var(--tap-min); min-height: var(--tap-min); padding-inline: .45rem; } }
 
 .market-mine-bar {
   display: flex;
@@ -8235,22 +7986,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   .fr-msg.is-flash > :first-child { animation: none; box-shadow: 0 0 0 2px var(--badge-good-fg); }
 }
 
-/* "Contact available" bar above the message list. One compact row in
-   normal flow (never over a message); not rendered when there is nothing
-   to open. Colours come from the good badge pair so dark mode follows. */
-.fr-contact-bar {
-  flex: 0 0 auto; display: flex; align-items: center; gap: 8px; width: 100%;
-  padding: 6px 14px; min-height: 34px; border: 0; text-align: left;
-  background: var(--badge-good-bg); color: var(--badge-good-fg);
-  border-bottom: 1px solid var(--border-soft); font-size: .8rem; line-height: 1.3; cursor: pointer;
-}
-.fr-contact-bar:hover { filter: brightness(.97); }
-.fr-contact-bar > i:first-child { flex-shrink: 0; }
-.fr-contact-bar__text { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; color: var(--text-primary); white-space: nowrap; overflow: hidden; }
-.fr-contact-bar__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.fr-contact-bar__what { color: var(--text-muted); font-size: .74rem; overflow: hidden; text-overflow: ellipsis; }
-.fr-contact-bar__cta { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: .76rem; }
-@media (max-width: 420px) { .fr-contact-bar__what { display: none; } }
 
 /* My Listings icon buttons: a short label under each icon so the icon
    does not have to be guessed. */
@@ -8293,9 +8028,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   .market-mine-bar__lbl { font-size: inherit; color: inherit; }
   .market-mine-bar__sort > i { font-size: .85rem; }
 }
-
-.sidebar-close-mobile { display: grid; }
-.sidebar-close-mobile i { font-size: .95rem; }
 
 /* Contact sheets stay narrow on a phone instead of filling the screen. */
 .modal-dialog.contact-modal { max-width: 360px; }
@@ -8410,7 +8142,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 .hm-bday-tools { display: flex; flex-wrap: wrap; gap: 8px; }
 .hm-bday-muted, .hm-bday-secondary, .hm-bday-note { color: var(--text-secondary); }
 .hm-bday-import { font-size: .85rem; max-width: 65ch; margin: 0 0 20px; }
-.hm-bday-notice { padding: 8px 12px; border: 1px solid var(--border-medium); border-radius: 8px; }
 .hm-bday-list { list-style: none; margin: 0; padding: 0; }
 .hm-bday-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px 12px; padding: 16px 0; border-bottom: 1px solid var(--border-soft); align-items: start; }
 .hm-bday-avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--bg-page); border: 1px solid var(--border-medium); font-weight: 600; }

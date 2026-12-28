@@ -211,16 +211,16 @@ async function run(lang,width,theme) {
     assert.equal(await page.evaluate(()=>localStorage.getItem('farm.sound.v1')),'off')
     await sound.click()
     assert.equal(await page.evaluate(()=>localStorage.getItem('farm.sound.v1')),'on')
-    const tabColors = await page.locator('.farm-tabs').evaluate(el => ({
-      active: getComputedStyle(el.querySelector('[aria-pressed="true"]')).backgroundColor,
-      inactive: getComputedStyle(el.querySelector('[aria-pressed="false"]')).backgroundColor,
+    const tabColors = await page.locator('.farm-ui > .radio-inputs').evaluate(el => ({
+      active: getComputedStyle(el.querySelector('input:checked + .name')).backgroundColor,
+      inactive: getComputedStyle(el.querySelector('input:not(:checked) + .name')).backgroundColor,
     }))
     assert.notEqual(tabColors.active, tabColors.inactive, `${tag}: shared exclusions preserve active-tab styling`)
     const shot=async suffix=>page.screenshot({path:path.join(out,`${tag}-${suffix}.png`),fullPage:true})
     await layout(page,tag)
     await shot('my')
     const tab=async key=>{
-      await page.locator('.farm-tabs button').filter({hasText:T.tabs[key]}).click()
+      await page.locator(`[data-tab="${key}"]`).click()
       assert.equal(await page.locator('.farm-notice').innerText(), '', `${tag}: tab switch clears stale notice`)
     }
     const settled=()=>page.waitForFunction(()=>document.querySelector('.farm-panel')?.getAttribute('aria-busy')==='false')
@@ -437,7 +437,7 @@ async function run(lang,width,theme) {
     await layout(page,tag+'-menu-full-hover')
     await menu(page).getByRole('button',{name:T.menu.goSell,exact:true}).click()
     await menu(page).waitFor({state:'detached'})
-    assert.equal(await page.locator('[data-farm-tab="warehouse"]').getAttribute('aria-pressed'),'true')
+    assert.equal(await page.locator('[data-tab="warehouse"] input').isChecked(),true)
     await tab('my')
     mock.setTwelve();mock.addTheft()
     await page.evaluate(()=>window.__hzFakeSocket.receive('farm_stolen',{thief_display:'Friend Name',count:1}))
@@ -675,7 +675,7 @@ async function stillCase() {
         assert.deepEqual((await farmMotion(page)).running,[],'harvest feedback stands still')
         assert.equal(await page.locator('.farm-flight').count(),0,'no fruit flies')
         await closeMenu(page)
-        for (const tab of ['friends','warehouse','shop','prices','log','my']) { await page.locator(`[data-farm-tab="${tab}"]`).click(); await page.waitForTimeout(250); assert.deepEqual((await farmMotion(page)).running,[],`${tab}: still`) }
+        for (const tab of ['friends','warehouse','shop','prices','log','my']) { await page.locator(`[data-tab="${tab}"]`).click(); await page.waitForTimeout(250); assert.deepEqual((await farmMotion(page)).running,[],`${tab}: still`) }
       }
       await page.emulateMedia({reducedMotion:'no-preference'}); await page.waitForTimeout(100)
       assert.ok((await farmMotion(page)).running.length>0,'motion comes back with the setting')
@@ -735,7 +735,7 @@ async function focusCase() {
       await page.addInitScript(theme=>{localStorage.setItem('theme',theme);localStorage.setItem('farm.stolenSeen.v1:hidden_owner','9')},theme)
       await page.clock.setFixedTime(new Date(at)); await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
       await page.locator(`.farm-scene--${phase}`).waitFor()
-      await page.locator('[data-farm-tab="log"]').focus(); await page.keyboard.press('Tab')
+      await page.locator('[data-tab="my"] input').focus(); await page.keyboard.press('Tab')
       assert.equal(await page.evaluate(()=>document.activeElement.closest('.farm-land')?.dataset.slot),'0','Tab reaches the first plot')
       const ring=await page.evaluate(()=>{const el=document.activeElement.querySelector('.farm-ring');let filtered=false;for(let n=el;n;n=n.parentElement)if(getComputedStyle(n).filter!=='none')filtered=true;return {opacity:getComputedStyle(el).opacity,filtered,strokes:[getComputedStyle(el,'::before').backgroundColor,getComputedStyle(el,'::after').backgroundColor]}})
       assert.deepEqual(ring,{opacity:'1',filtered:false,strokes:['rgb(255, 246, 216)','rgb(23, 58, 41)']},`${theme} ${phase}: focus ring`)
@@ -828,8 +828,8 @@ async function narrowCases() {
       await page.screenshot({path:path.join(out,`${tag}-menu-coins-short.png`)})
       await menu(page).getByRole('button',{name:T.menu.goWarehouse,exact:true}).click()
       await menu(page).waitFor({state:'detached'})
-      assert.equal(await page.locator('[data-farm-tab="warehouse"]').getAttribute('aria-pressed'),'true')
-      await page.locator('[data-farm-tab="my"]').click()
+      assert.equal(await page.locator('[data-tab="warehouse"] input').isChecked(),true)
+      await page.locator('[data-tab="my"]').click()
       // Six hours before withering: the crop droops and the menu says how long is left.
       assert.match(await page.locator('.farm-land[data-slot="2"] .farm-crop-plant').first().getAttribute('style')||'',/skew/,`${tag}: wilting crop droops`)
       await openPlot(page,2)
@@ -874,7 +874,7 @@ async function priceRefresh() {
       await quietInit(page,'en')
       await page.clock.install()
       await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
-      await page.getByRole('button',{name:en.farm.tabs.prices,exact:true}).click()
+      await page.locator('[data-tab="prices"]').click()
       await page.getByRole('alert').filter({hasText:'Prices unavailable'}).waitFor()
       await page.getByRole('button',{name:en.farm.retry,exact:true}).click()
       await page.locator('.farm-prices tbody tr').first().waitFor()
@@ -905,7 +905,7 @@ async function purchaseRetry() {
       })
       await quietInit(page, lang)
       await page.goto(server.base + '/farm', { waitUntil: 'networkidle' })
-      await page.locator('[data-farm-tab="shop"]').click()
+      await page.locator('[data-tab="shop"]').click()
       const button = page.locator('[data-shop-item="fertilizer"] button')
       await button.evaluate(el => { el.click(); el.click(); el.click() })
       await page.waitForFunction(() => document.querySelector('[data-shop-item="fertilizer"] button').disabled)
@@ -939,8 +939,10 @@ async function memberGate() {
       await quietInit(page, 'en')
       await page.goto(server.base + '/farm', { waitUntil: 'networkidle' })
       assert.equal(await page.locator('.farm-page').count(), role ? 1 : 0, `${role}-${width}`)
-      if (role) assert.ok(await page.locator('a[href="/farm"]').count(), 'farm entry shown')
-      else { assert.notEqual(new URL(page.url()).pathname, '/farm'); assert.deepEqual(farmRequests, [], 'a guest reads no farm API') }
+      if (role) {   // the way in is the card on the games page
+        await page.goto(server.base + '/fun/games', { waitUntil: 'networkidle' })
+        assert.ok(await page.locator('a[href="/farm"]').count(), 'farm entry shown')
+      } else { assert.notEqual(new URL(page.url()).pathname, '/farm'); assert.deepEqual(farmRequests, [], 'a guest reads no farm API') }
       assert.equal(await page.locator('a[href="/pet"]').count(), 0, 'pet stays hidden')
       if (role) { await page.goto(server.base + '/pet', { waitUntil: 'networkidle' }); assert.equal(new URL(page.url()).pathname, '/home', 'pet still redirects') }
       assert.deepEqual(errors, [], 'no page errors')

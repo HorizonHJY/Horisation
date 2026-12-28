@@ -15,8 +15,6 @@ const zh = {
     "fx": "换汇",
     "tasks": "任务",
     "messageBoard": "留言板",
-    "friends": "好友",
-    "groups": "群组",
     "tarot": "塔罗",
     "bazi": "八字",
     "mbti": "MBTI",
@@ -25,29 +23,39 @@ const zh = {
     "truthOrDare": "真心话大冒险",
     "undercover": "谁是卧底",
     "cheeseThief": "奶酪大盗",
+    "poker": "德州扑克计分",
     "memo": "备忘录",
     "travel": "旅行计划",
     "billSplit": "分账",
     "settings": "设置",
-    "main": "主要",
-    "trade": "交易",
+    "community": "社区",
     "social": "社交",
-    "fun": "找乐子",
-    "game": "聚会小游戏",
-    "toolkit": "实用小工具",
-    "recent": "最近访问",
+    "fun": "玩乐",
+    "tests": "测试",
+    "games": "游戏",
+    "party": "聚会",
+    "toolkit": "工具",
     "admin": "管理",
     "userManagement": "用户管理",
     "system": "系统",
     "farm": "农场",
+    "card": {
+      "tarot": "想一个问题，翻三张牌",
+      "bazi": "按生日排四柱，可以合盘，也可以提问",
+      "mbti": "25 题或 60 题，看看你是哪一型",
+      "pet": "领养一只猫，每天喂食、陪玩、梳毛",
+      "farm": "种菜、收菜，也能去好友的农场看看",
+      "gomoku": "开一间房，和朋友下一盘",
+      "truth-or-dare": "选好难度，轮流抽真心话或大冒险",
+      "undercover": "每人一张词卡，找出词不一样的那个人",
+      "cheese-thief": "4 到 8 人，夜里有人偷走了奶酪",
+      "poker": "线下打德扑，用手机记筹码和借款"
+    },
     "dock": {
-      "gomoku": "五子棋",
-      "undercover": "谁是卧底",
       "travel": "旅行",
-      "messageBoard": "留言板",
-      "truthOrDare": "真心话",
-      "cheeseThief": "奶酪大盗"
-    }
+      "messageBoard": "留言板"
+    },
+    "chats": "聊天"
   },
   "shell": {
     "dock": "{group}页面切换",
@@ -58,7 +66,6 @@ const zh = {
     "menuShortcut": "菜单  [",
     "waiting": "{count} 条待处理",
     "darkMode": "切换深色模式",
-    "profile": "个人资料",
     "publicProfile": "公开资料",
     "logout": "退出登录",
     "language": "语言",
@@ -85,7 +92,6 @@ const zh = {
     "total": "总分",
     "score": "评分",
     "weight": "占 {n}%",
-    "retry": "重试",
     "part": {
       "rating_value": "价格",
       "rating_taste": "味道",
@@ -197,7 +203,6 @@ const zh = {
     "cannotConvert": "无法换算日期",
     "empty": "还没有记录生日。",
     "loadingLeap": "正在查询闰月…",
-    "retry": "重试",
     "importHint": "下载 .ics 文件后，用「日历」打开并导入。农历生日包含未来 10 年，请重新导入以延长。",
     "sections": {
       "today": "今天",
@@ -430,7 +435,6 @@ const zh = {
   "fx": {
     "postAction": "发布换汇信息",
     "title": "换汇",
-    "subtitle": "实时汇率 + 换汇信息板。发布你的换汇意向，直接私信联系对方。",
     "tabs": {
       "browse": "浏览",
       "mine": "我的发布",
@@ -523,7 +527,6 @@ const zh = {
       "body": "平台需要确认你是可信用户，避免诈骗。获得资质后，你就可以在这里发布换汇帖。等级升到「村民代表」(Lv.3) 的村民也自动获得资格。",
       "contactAdmin": "联系管理员申请"
     },
-    "loadFailed": "无法加载换汇信息。",
     "postFailed": "发布失败。",
     "saveFailed": "保存失败。",
     "postingLabel": "正在发布换汇…",
@@ -537,6 +540,12 @@ const zh = {
     }
   },
   "friends": {
+    "addMenu": {
+      "aria": "添加",
+      "friend": "加好友",
+      "findGroup": "找群",
+      "newGroup": "建群"
+    },
     "online": "在线",
     "offline": "离线",
     "notAFriend": " · 非好友",
@@ -544,12 +553,6 @@ const zh = {
     "yesterday": "昨天",
     "you": "你",
     "youPrefix": "你：",
-    "tabs": {
-      "aria": "好友分区",
-      "chats": "聊天",
-      "requests": "请求",
-      "add": "添加"
-    },
     "addBtn": {
       "loading": "加载中",
       "sending": "发送中",
@@ -573,12 +576,14 @@ const zh = {
       "mutual": "{n} 位共同好友"
     },
     "chats": {
-      "searchPeople": "搜索联系人",
-      "empty": "还没有对话。",
-      "emptyHint": "打开一位好友打个招呼，或者等有人在集市联系你。",
-      "notFriends": "非好友",
-      "noMessagesSection": "好友 · 还没有消息",
-      "sayHello": "打个招呼"
+      "empty": "还没有聊天。",
+      "emptyHint": "点上面的加号，加好友或者找个群。",
+      "notFriends": "还不是好友",
+      "noMessagesSection": "没有消息的好友",
+      "sayHello": "打个招呼吧",
+      "search": "搜索好友和群组",
+      "noMatch": "没有找到。",
+      "from": "{name}："
     },
     "requests": {
       "empty": "没有待处理的请求。",
@@ -586,17 +591,22 @@ const zh = {
       "wantsToBeFriends": "想加你为好友",
       "accept": "接受",
       "decline": "拒绝",
-      "contactSection": "想看你的联系方式",
+      "contactSection": "联系方式请求",
       "askedContact": "想看你的电话、微信和地址",
       "share": "分享",
       "notNow": "暂不",
-      "sharedSection": "可以看到你联系方式的人",
+      "sharedSection": "已分享的联系方式",
       "canSee": "可以看到你的联系方式",
-      "stopSharing": "停止分享"
+      "stopSharing": "停止分享",
+      "title": "请求",
+      "friendLine": "{name}想加你为好友",
+      "groupLine": "{name}想加入「{group}」",
+      "contactLine": "{name}想看你的联系方式",
+      "groupSection": "入群申请",
+      "wantsToJoin": "想加入「{group}」"
     },
     "add": {
       "searchPlaceholder": "按用户名或昵称搜索",
-      "search": "搜索",
       "noOne": "没有找到这个人。",
       "typeMore": "至少输入 2 个字符。",
       "openChatWith": "打开与 {name} 的聊天",
@@ -607,7 +617,6 @@ const zh = {
     },
     "menu": {
       "moreFor": "关于 {name} 的更多操作",
-      "openChat": "打开聊天",
       "viewProfile": "查看主页",
       "removeFriend": "删除好友",
       "addFriend": "加好友"
@@ -636,7 +645,7 @@ const zh = {
       "removeAttached": "移除附带商品并清空消息",
       "remove": "移除",
       "moreActions": "更多操作",
-      "placeholder": "输入消息…",
+      "placeholder": "写消息…",
       "messageTo": "给 {name} 发消息",
       "send": "发送",
       "photos": "照片",
@@ -782,20 +791,14 @@ const zh = {
     }
   },
   "groups": {
-    "title": "群组",
-    "subtitle": "发现兴趣圈子，建自己的群，遇见同好。",
     "new": "建群",
-    "loading": "加载中…",
     "empty": "还没有群，建一个开始吧",
-    "loadFailed": "加载群组失败。",
     "memberCount_one": "{n} 位成员",
     "memberCount_other": "{n} 位成员",
     "memberCountMax": "{n} / {max}",
     "peopleCount_one": "{n} 人",
     "peopleCount_other": "{n} 人",
     "ownerLine": "群主 {owner} · {people}",
-    "today": "今天",
-    "yesterday": "昨天",
     "pickEmpty": "选择一个群开始聊天",
     "addMembers": "拉人",
     "rename": "改名",
@@ -806,9 +809,7 @@ const zh = {
     "kick": "移出群聊",
     "reply": "回复",
     "noMessages": "还没有消息",
-    "placeholder": "输入消息…",
     "inputAria": "群消息输入框",
-    "sendAria": "发送消息",
     "createTitle": "创建群组",
     "namePlaceholder": "群组名称（最多 50 字）",
     "cancel": "取消",
@@ -822,21 +823,11 @@ const zh = {
     "addBtn": "拉入",
     "renameTitle": "修改群名",
     "save": "保存",
-    "tab": {
-      "discover": "发现",
-      "mine": "我的群",
-      "create": "建群"
-    },
     "discover": {
       "searchPlaceholder": "搜索群组…",
-      "searchAria": "搜索群组",
       "allCategories": "全部",
       "noResults": "没有匹配的群组。",
       "empty": "还没有公开群，来开一个吧！"
-    },
-    "mine": {
-      "empty": "还没有加入任何群，去发现页找一个吧。",
-      "browse": "浏览群组"
     },
     "card": {
       "openAria": "打开群组 {name}",
@@ -886,7 +877,6 @@ const zh = {
       "descHint": "最多 500 字。",
       "category": "分类",
       "categoryPlaceholder": "比如徒步、美食、学习",
-      "categoryHint": "选一个最接近的分类，其他人通过它筛选。",
       "recruit": "想找谁",
       "recruitPlaceholder": "想找怎样的人加入？有什么群规？",
       "recruitHint": "最多 200 字。",
@@ -908,28 +898,23 @@ const zh = {
       "savingEdit": "保存中…"
     },
     "room": {
-      "back": "返回群组",
       "category": "分类",
       "description": "简介",
       "recruit": "想找",
       "ownerLabel": "群主",
       "members": "成员",
-      "viewMembers": "查看成员",
-      "requests": "申请",
       "pendingRequests_one": "{n} 条待处理申请",
       "pendingRequests_other": "{n} 条待处理申请",
-      "noPending": "没有待处理的申请。",
       "accept": "通过",
       "decline": "拒绝",
-      "invite": "邀请好友",
+      "invite": "邀请",
       "inviteTitle": "邀请好友",
       "inviteSubmit": "邀请所选好友",
-      "inviteHint": "选择要加入这个群的好友。",
       "inviteEmpty": "暂无可邀请的好友。",
       "inviteLoading": "正在加载好友…",
       "inviteError": "无法邀请好友，请重试。",
       "inviteDone": "已邀请 {n} 人，跳过 {skipped} 人。",
-      "editSettings": "编辑设置",
+      "editSettings": "群设置",
       "archive": "归档群",
       "archiveConfirm": "这个群会被隐藏，成员和聊天记录都会保留，所以这不是删除，管理员视图里还能找到它。",
       "archiveTitle": "归档群组",
@@ -937,7 +922,8 @@ const zh = {
       "kickTitle": "移出成员",
       "editTitle": "编辑群组",
       "coverAlt": "{name} 的封面",
-      "joinedAt": "加入于 {date}"
+      "joinedAt": "加入于 {date}",
+      "about": "群资料"
     },
     "join": {
       "joinNow": "加入群",
@@ -964,7 +950,8 @@ const zh = {
       "memberRemoved": "成员已移除。",
       "coverUpdated": "封面已更新。",
       "coverRemoved": "封面已删除。"
-    }
+    },
+    "find": "找群"
   },
   "board": {
     "anonLeft": "今天还可发 {count} 条匿名留言",
@@ -1039,8 +1026,6 @@ const zh = {
       "closed": "已关闭"
     },
     "searchPlaceholder": "搜索任务…",
-    "searchLabel": "搜索任务",
-    "clearSearch": "清除搜索",
     "filter": {
       "kind": "类型",
       "category": "分类",
@@ -1123,7 +1108,6 @@ const zh = {
   },
   "sublets": {
     "title": "房源",
-    "subtitle": "转租与房东直租：公寓名称、租金、日期、房型、区域、家具、描述。",
     "tabs": {
       "browse": "浏览",
       "mine": "我的房源",
@@ -1214,7 +1198,6 @@ const zh = {
       "errLeaseMonths": "租期应为 1–60 之间的整数。",
       "errImages": "最多上传 {max} 张图片。"
     },
-    "loadFailed": "无法加载房源信息。",
     "postFailed": "发布失败。",
     "postingLabel": "正在发布房源…",
     "savingLabel": "正在保存房源…",
@@ -1230,8 +1213,7 @@ const zh = {
   "home": {
     "friend": "朋友",
     "quickAccess": {
-      "title": "常用功能",
-      "subtitle": "常用功能 — 一键直达"
+      "title": "常用功能"
     },
     "features": {
       "market": {
@@ -1482,6 +1464,7 @@ const zh = {
     "save": "保存",
     "edit": "编辑",
     "loading": "加载中…",
+    "clearSearch": "清空搜索",
     "selectAll": "全选",
     "cannotUndo": "此操作无法撤销。",
     "back": "返回",
@@ -1491,13 +1474,16 @@ const zh = {
     "sending": "发送中…",
     "free": "免费",
     "share": "分享",
-    "copyLink": "复制链接",
+    "linkCopied": "链接已复制，可以粘贴分享。",
     "message": "发消息",
     "select": "选择",
     "skip": "跳过",
     "saving": "保存中…",
     "optional": "选填",
     "listSep": "、",
+    "loadFailed": "没加载出来。",
+    "retry": "重试",
+    "refreshFailed": "没刷新成功，现在看到的是刚才的内容。",
     "networkRetry": "网络开小差了，请重试。",
     "member": "成员",
     "saveImageNoImage": "没有可保存的图片。",
@@ -1751,7 +1737,6 @@ const zh = {
       "contactPlaceholder": "微信 / 电话 / 其他想留在这里的联系方式",
       "posting": "发布中…",
       "postingLabel": "正在发布求购…",
-      "loadFailed": "无法加载求购信息。",
       "allCategories": "全部分类",
       "emptyMine": "你还没有发布过求购。",
       "emptyBrowse": "目前没有人在求购。",
@@ -1776,7 +1761,6 @@ const zh = {
       "addCalendar": "加入日历",
       "reschedule": "改时间",
       "withdraw": "撤回",
-      "loadFailed": "无法加载见面安排。",
       "deleteFailed": "无法删除历史记录。",
       "deleted": "已删除 {n} 条。",
       "skipped": " 跳过 {n} 条（不可用或已不是历史记录）。",
@@ -1830,7 +1814,7 @@ const zh = {
       "pause": "暂时下架",
       "restore": "恢复上架",
       "messageSeller": "联系卖家",
-      "copyShare": "复制“{title}”的分享链接",
+      "share": "分享“{title}”",
       "deleteListing": "删除商品：{title}",
       "adminDelete": "以管理员身份删除：{title}",
       "messageAbout": "就“{title}”联系卖家",
@@ -1845,7 +1829,6 @@ const zh = {
     "detail": {
       "backToMarket": "返回集市",
       "savePhoto": "保存到相册",
-      "shareListing": "分享此商品",
       "photoAlt": "{title} — 第 {index} 张，共 {total} 张",
       "showPhoto": "显示第 {index} 张图片",
       "pausedTitle": "此商品已暂时下架",
@@ -1855,8 +1838,7 @@ const zh = {
       "savePhotoAria": "保存此图片",
       "photos": "图片",
       "posted": "发布于 {date}",
-      "unavailable": "商品不可用",
-      "linkCopied": "链接已复制，可以粘贴分享。"
+      "unavailable": "商品不可用"
     },
     "seller": {
       "viewProfile": "查看主页 →",
@@ -1878,6 +1860,7 @@ const zh = {
       "howTitle": "集市使用指南",
       "startBrowsing": "知道了，开始逛逛！",
       "howItWorks": "使用指南",
+      "shareMarket": "分享整个集市",
       "tabs": {
         "browse": "逛集市",
         "wanted": "求购",
@@ -1885,9 +1868,7 @@ const zh = {
         "myListings": "我的商品",
         "meetup": "预约时间"
       },
-      "searchLabel": "搜索商品",
       "searchPlaceholder": "搜索商品…",
-      "clearSearch": "清空搜索",
       "category": "分类",
       "delivery": "交付方式",
       "justListed": "最新发布",
@@ -1897,9 +1878,7 @@ const zh = {
       "total": " · 共 {n} 件商品",
       "loadMore": "加载更多",
       "end": "已显示全部商品",
-      "loadFailed": "无法加载商品。",
       "loadMoreFailed": "无法加载更多商品。",
-      "loadMineFailed": "无法加载你的商品。",
       "loadDetailFailed": "无法加载此商品。"
     },
     "filters": {
@@ -2125,7 +2104,6 @@ const zh = {
       "turnOver": "翻面"
     },
     "page": {
-      "deckLoadFailed": "牌组加载失败。",
       "drawFailed": "抽牌失败，再试一次。",
       "pickFailed": "这张牌没能翻开，请重新洗牌。",
       "readyLead": "闭上眼，心中想着你的问题，默念三次。",
@@ -2156,7 +2134,6 @@ const zh = {
       "rateLabel": "重新评分",
       "rateStarAria": "给 {n} 分",
       "oneSmallThing": "当时建议的一件小事",
-      "loadFailed": "历史记录加载失败。",
       "title": "历史",
       "subtitle": "历史牌阵 — 你解读过的每一次",
       "newReading": "抽新牌",
@@ -2174,8 +2151,7 @@ const zh = {
     "notFound": "用户不存在。",
     "goBack": "返回",
     "editProfile": "编辑",
-    "copyLink": "复制链接",
-    "linkCopied": "已复制！",
+    "pageTitle": "{name} 的主页",
     "marketReviewsTitle": "集市评价",
     "levelTitle": "等级 {level}",
     "nativeTitle": "注册满一年",
@@ -2807,8 +2783,7 @@ const zh = {
     },
     "detail": {
       "renameFailed": "改名失败",
-      "meta": "{people} · {items} · 分享码",
-      "copied": "已复制"
+      "meta": "{people} · {items} · 分享码"
     }
   },
   "bazi": {
@@ -3238,8 +3213,7 @@ const zh = {
       "address": "地址",
       "notes": "备注"
     },
-    "copyShareLink": "复制分享链接",
-    "linkCopied": "已复制链接",
+    "shareTrip": "分享这趟旅行",
     "dragToReorder": "拖拽排序",
     "drag": "拖拽",
     "noTime": "未定时间",
@@ -3269,8 +3243,7 @@ const zh = {
     "saveToMine": "保存到我的行程",
     "tabsLabel": "成员、行程或费用",
     "ctx": {
-      "entries": "{n} 个安排",
-      "expenses": "记一笔，自动算清谁该给谁"
+      "entries": "{n} 个安排"
     },
     "addDay": "添加一天",
     "addEntry": "添加项目",
@@ -3301,13 +3274,11 @@ const zh = {
       "planBtn": "删除行程"
     },
     "exp": {
-      "loadFailed": "费用加载失败",
       "descRequired": "请填写描述",
       "amountRequired": "请填写有效金额",
       "payerRequired": "请选择付款人",
       "splitRequired": "请至少选择一位分摊人",
       "recorded": "已记录",
-      "unavailable": "费用记录暂不可用。",
       "byCategory": "按类别",
       "byPayer": "按付款人",
       "closed": "账簿已于 {date} 关闭，不能再记账或改账。",
@@ -3450,7 +3421,6 @@ const zh = {
       "goneBody": "它可能已经取消公开，或者链接不对。"
     },
     "journal": {
-      "loadFailed": "行程加载失败",
       "back": "返回行程",
       "print": "打印 / 存为 PDF",
       "kicker": "TRAVEL JOURNAL",
@@ -3464,6 +3434,82 @@ const zh = {
   },
   "games": {
     "you": "（你）",
+    "poker": {
+      "title": "德州扑克计分",
+      "sub": "线下打牌用的记分板。只记筹码，不发牌。",
+      "tab": { "setup": "设置", "play": "牌局", "settle": "结算" },
+      "chipsTitle": "筹码与盲注",
+      "stack": "初始筹码",
+      "sb": "小盲注",
+      "bb": "大盲注",
+      "playersTitle": "玩家",
+      "playerCount": "{n} / {max}",
+      "noPlayers": "还没有玩家。按座位顺序一个个加进来。",
+      "playerName": "玩家名字",
+      "addPlayer": "添加",
+      "fromFriends": "从好友里选",
+      "friendsEmpty": "没有可选的好友了。还没加好友，或者他们都已经在桌上。",
+      "friendsAdded": "已添加 {n} 位好友。",
+      "friendsSkipped": "没有加上：{names}。名字已经在桌上，或者人数满了。",
+      "seatHint": "可以直接输入名字，也可以从好友里选。按座位顺时针的顺序添加，盲注就按这个顺序轮。每个人的初始筹码可以单独改。",
+      "buyInOf": "{name}的初始筹码",
+      "removeOf": "移除{name}",
+      "start": "开始第 1 局",
+      "backToTable": "回到牌局",
+      "needTwo": "至少要两位玩家。",
+      "error": { "DUPLICATE": "已经有这个名字了。", "FULL": "最多 {max} 位玩家。" },
+      "handNo": "第 {n} 局",
+      "role": { "button": "庄家", "sb": "小盲", "bb": "大盲" },
+      "tag": { "button": "庄", "sb": "小盲", "bb": "大盲", "out": "离桌" },
+      "notEnoughSeated": "在座的不到两人，没法轮盲注。",
+      "prevHand": "上一局",
+      "nextHand": "下一局",
+      "buyInsTitle": "筹码",
+      "totalBuyIn": "初始筹码合计 {n}",
+      "startOnly": "初始筹码 {n}",
+      "startPlusLoans": "初始 {start} + 借款 {loans}",
+      "startWithLoans": "初始筹码 {n}（含借款 {loans}）",
+      "totalInOf": "{name}的初始筹码（含借款）{n}",
+      "borrow": "借筹码",
+      "borrowOf": "{name}向银行借筹码",
+      "loanAmountOf": "{name}这次借多少",
+      "loanConfirm": "记一笔",
+      "loanZero": "借款数量要大于 0。",
+      "loansTitle": "借款记录",
+      "loansTotal": "共借出 {n}",
+      "noLoans": "还没有人向银行借筹码。",
+      "loansHint": "谁输光了可以向银行借。每一笔都记在这里，并算进他的初始筹码。",
+      "removeLoanOf": "撤销{name}借的 {n}",
+      "netHow": "实际 {final} − 初始（含借款）{start}",
+      "sitOut": "离桌",
+      "sitIn": "回桌",
+      "sitOutOf": "{name}离桌",
+      "sitInOf": "{name}回桌",
+      "sitOutHint": "离桌和回桌从下一局开始算，这一局的盲注不变。",
+      "toSettle": "结束，去结算",
+      "countTitle": "清点筹码",
+      "countHint": "填每个人手上的实际筹码。输光的填 0。输赢 = 实际筹码 − 初始筹码（含借款）。",
+      "finalPlaceholder": "实际筹码",
+      "finalOf": "{name}的实际筹码",
+      "totalCounted": "实际筹码合计 {n}",
+      "check": {
+        "pending": "还有人没填",
+        "ok": "对得上",
+        "over": "多出 {n}，再数一遍",
+        "short": "少了 {n}，再数一遍"
+      },
+      "resultTitle": "输赢",
+      "transfersTitle": "谁给谁",
+      "transfersOff": "筹码总数对不上，下面的结果有一部分没法配平。",
+      "noTransfers": "没有人需要给筹码。",
+      "gives": "给",
+      "chipsN": "{n} 筹码",
+      "chipsOnly": "这里只算筹码。",
+      "rematch": "原班人马再来",
+      "rematchConfirm": "保留玩家名单。初始筹码回到默认值，借款记录和清点结果清空，从第 1 局重新开始。",
+      "reset": "全部清空",
+      "resetConfirm": "玩家、初始筹码、借款记录和结果都会清掉，不能恢复。"
+    },
     "truthOrDare": {
       "title": "真心话 · 大冒险",
       "level": {
@@ -3516,19 +3562,14 @@ const zh = {
       },
       "legend": "桌上的老鼠",
       "title": "奶酪大盗",
-      "tagline": "4 到 8 人围坐一桌，一人一部手机。",
       "createTitle": "开一桌",
-      "createHint": "你当房主，把房间码或链接发给朋友。",
       "createBtn": "创建房间",
       "joinTitle": "加入一桌",
-      "joinHint": "输入房主给的 6 位房间码。",
       "joinPlaceholder": "如 K7M2QX",
       "joinBtn": "加入",
       "needCode": "先输入房间码。",
       "roomCode": "房间码",
-      "copyLink": "复制链接",
       "copyCode": "复制房间码",
-      "linkCopied": "链接已复制",
       "codeCopied": "房间码已复制",
       "copyFailed": "复制不了，请手动抄一下房间码。",
       "hostTag": "房主",
@@ -3738,10 +3779,8 @@ const zh = {
       "startFailed": "开始失败",
       "revealFailed": "揭晓失败",
       "createTitle": "创建房间",
-      "createHint": "拉朋友进来，3 人起。",
       "createBtn": "创建房间",
       "joinTitle": "加入房间",
-      "joinHint": "输入房主给你的 6 位房间码。",
       "joinPlaceholder": "例如 K7M2QX",
       "joinBtn": "加入",
       "leaveRoom": "离开房间",

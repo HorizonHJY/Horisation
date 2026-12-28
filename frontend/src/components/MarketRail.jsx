@@ -15,7 +15,7 @@ function RailPhoto({ src }) {
   return <FramedPhoto src={src} alt="" loading="lazy" onError={() => setFailedSrc(src)} />
 }
 
-export default function MarketRail() {
+export default function MarketRail({ onReady }) {
   const { t, fmt } = useI18n()
   const [items, setItems]   = useState(null)   // null = loading, [] = empty, [...] = loaded
   const [seed,  setSeed]    = useState(0)
@@ -24,12 +24,9 @@ export default function MarketRail() {
     let cancelled = false
     api.get(`/api/market/rail?seed=${s}`).then(d => {
       if (cancelled) return
-      if (d && d.ok && Array.isArray(d.items)) {
-        setItems(d.items)
-      } else {
-        setItems([])
-      }
-    }).catch(() => { if (!cancelled) setItems([]) })
+      setItems(d.ok && Array.isArray(d.items) ? d.items : [])
+      onReady()
+    })
     return () => { cancelled = true }
   }, [])
 

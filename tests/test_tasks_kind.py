@@ -307,3 +307,18 @@ def test_a_new_database_matches_a_migrated_one(engine):
     market_task_db.init_task_db()
     column = {c['name']: c for c in inspect(engine).get_columns('tasks')}['kind']
     assert column['nullable'] is False and column['default'] == "'request'"
+
+
+# ── Search ────────────────────────────────────────────────────────────────
+
+def test_search_finds_the_text_anywhere_and_takes_wildcards_literally(api):
+    post(api, title='Airport ride', description='Any weekend')
+    post(api, title='Split 50% off', description='plain')
+
+    def found(q):
+        return [t['title'] for t in api('GET', query_string={'search': q}).json['tasks']]
+
+    assert found('PORT') == ['Airport ride']
+    assert found('week') == ['Airport ride']
+    assert found('%') == ['Split 50% off']
+    assert found('_') == []
