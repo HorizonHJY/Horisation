@@ -1,5 +1,5 @@
-// The phone's glass dock (components/GlassDock.jsx) and the Trade / Social
-// split, in a real browser. Mocked API, no Flask.
+// The phone's glass dock (components/GlassDock.jsx) and the sidebar's five
+// sections, in a real browser. Mocked API, no Flask.
 //
 //   PLAYWRIGHT_MODULE=/abs/playwright-core/index.mjs CHROME_PATH=/abs/chrome \
 //   node tests/glass-dock-check.mjs
@@ -16,7 +16,8 @@
 //   and the current page is brought to the middle;
 // - ink on black, white, coloured and patterned backgrounds, from the pixels
 //   the browser drew: names 4.5:1, icons 3:1, both themes;
-// - 1440: no bar; the sidebar lists Trade and Social;
+// - 1440: no bar; the sidebar is open on a first visit, lists the sections
+//   all unfolded, and lights the group of the current page; a fold is kept;
 // - Home: no bar; roles and guests get the pages their menu has;
 // - the bar leaves for the drawer, a focused text field, the Market batch
 //   bar and an open chat, and comes back;
@@ -34,10 +35,12 @@ const DICT = { en, zh }
 
 // group -> the page to stand on, and what the bar must offer there
 const GROUPS = [
-  { key: 'trade',   path: '/market',            bar: ['/market', '/tasks', '/sublets', '/fx'], active: 0 },
+  { key: 'community', path: '/market',          bar: ['/market', '/tasks', '/sublets', '/fx'], active: 0 },
   { key: 'social',  path: '/feedback',          bar: ['/friends', '/groups', '/feedback', '/places'], active: 2 },
-  { key: 'fun',     path: '/bazi',              bar: ['/tarot', '/bazi', '/mbti', '/pet', '/farm'], active: 1 },
-  { key: 'game',    path: '/fun/truth-or-dare', bar: ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief', '/fun/poker'], active: 1 },
+  { key: 'fun',     path: '/fun/games',         bar: ['/fun/tests', '/fun/games', '/fun/party'], active: 1 },
+  { key: 'tests',   path: '/bazi',              bar: ['/tarot', '/bazi', '/mbti'], active: 1 },
+  { key: 'games',   path: '/farm',              bar: ['/pet', '/farm', '/fun/gomoku-online'], active: 1 },
+  { key: 'party',   path: '/fun/truth-or-dare', bar: ['/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief', '/fun/poker'], active: 0 },
   { key: 'toolkit', path: '/hormemo',           bar: ['/hormemo', '/travel', '/bill-split'], active: 0 },
 ]
 
@@ -140,7 +143,7 @@ async function groups(theme) {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await sleep(250)
       const b = await dockState(page)
       check(`${tag}: last block clear of the bar`, b.lastBottom === null || b.lastBottom <= b.rect.top + 0.5, `last=${Math.round(b.lastBottom)} barTop=${Math.round(b.rect.top)}`)
-      if (g.key === 'fun') check(`${tag}: BaZi's paper runs under the bar`, b.pageEndGap <= 0, `gap=${b.pageEndGap}`)
+      if (g.key === 'tests') check(`${tag}: BaZi's paper runs under the bar`, b.pageEndGap <= 0, `gap=${b.pageEndGap}`)
     }
     const e = page.__errors
     check(`${tag}: no errors`, e.pageerrors.length + e.consoleErrors.length === 0, [...e.pageerrors, ...e.consoleErrors].join(' | ').slice(0, 200))
@@ -155,14 +158,25 @@ async function desktop(theme) {
   await mockApi(context); await seed(context)
   for (const g of GROUPS) {
     const tag = `${g.key} 1440 ${theme}`
-    const page = await open(context, g.path, { theme, lang: 'zh',
-      init: () => { localStorage.setItem('archbay.nav', 'open'); localStorage.setItem('archbay.nav.collapsed', '[]') } })
+    const page = await open(context, g.path, { theme, lang: 'zh', init: () => localStorage.removeItem('archbay.nav') })
     check(`${tag}: no bar on a desktop`, await dockState(page) === null)
-    const titles = await page.locator('.sidebar .nav-title__text').allTextContents()
-    check(`${tag}: menu has Trade and Social`, titles.includes(zh.nav.trade) && titles.includes(zh.nav.social), titles.join(' / '))
+    check(`${tag}: sidebar open on a first visit`, await page.locator('.sidebar').evaluate(el => el.getBoundingClientRect().left === 0 && !el.inert))
+    const titles = page.locator('.sidebar .nav-title--toggle')
+    check(`${tag}: four titled sections, all unfolded`, (await titles.allTextContents()).join() === ['community', 'social', 'fun', 'toolkit'].map(k => zh.nav[k]).join()
+      && (await titles.evaluateAll(els => els.every(el => el.getAttribute('aria-expanded') === 'true'))), (await titles.allTextContents()).join(' / '))
+    const lit = await page.locator('.sidebar .nav-item.active').evaluateAll(els => els.map(el => el.getAttribute('href')))
+    check(`${tag}: one row lit, the page's own or its group's`, lit.join() === (/^(tests|games|party)$/.test(g.key) ? `/fun/${g.key}` : g.path), lit.join(' '))
+    if (g.key === 'community') {
+      const fold = async () => { await page.reload({ waitUntil: 'load' }); await titles.first().waitFor(); return titles.evaluateAll(els => els.map(el => el.getAttribute('aria-expanded')).join()) }
+      await titles.nth(2).click()
+      check(`${tag}: a folded section stays folded`, await fold() === 'true,true,false,true')
+      await titles.nth(2).click()
+      check(`${tag}: and unfolded again`, await fold() === 'true,true,true,true')
+      await page.mouse.move(700, 500); await sleep(500)
+    }
     const e = page.__errors
     check(`${tag}: no errors`, e.pageerrors.length + e.consoleErrors.length === 0, [...e.pageerrors, ...e.consoleErrors].join(' | ').slice(0, 200))
-    if (g.key === 'trade') await page.screenshot({ path: path.join(OUT, `desktop-1440-${theme}.png`) })
+    if (g.key === 'community') await page.screenshot({ path: path.join(OUT, `desktop-1440-${theme}.png`) })
     await page.close()
   }
   await context.close()
@@ -203,7 +217,7 @@ async function scrolling() {
     const page = await context.newPage()
     await page.route('**/src/nav.js*', async (route) => {
       const res = await route.fetch()
-      const extra = `\n{ const of = k => NAV_SECTIONS.find(s => s.key === k).items; of('trade').slice(0, ${n - 5}).forEach((x, i) => of('fun').push({ ...x, to: '/extra-' + i })) }\n`
+      const extra = `\n{ const [tests, games, party] = NAV_SECTIONS.find(s => s.key === 'fun').items; tests.items.push(...[...games.items, ...party.items].slice(0, ${n - 3})) }\n`
       await route.fulfill({ response: res, body: await res.text() + extra })
     })
     page.__errors = collectErrors(page)
@@ -237,10 +251,10 @@ async function scrolling() {
     check(`${n} pages: no errors`, e.pageerrors.length + e.consoleErrors.length === 0, [...e.pageerrors, ...e.consoleErrors].join(' | ').slice(0, 300))
     await page.close()
   }
-  const page = await open(context, '/tarot')
+  const page = await open(context, '/market')
   await page.setViewportSize({ width: 320, height: 640 }); await settle()
   const d = await dockState(page)
-  check('5 pages at 320 px: tap targets', d.slots.length === 5 && d.slots.every(x => x.w >= 44 && x.h >= 44), d.slots[0].w.toFixed(1))
+  check('4 pages at 320 px: tap targets', d.slots.length === 4 && d.slots.every(x => x.w >= 44 && x.h >= 44), d.slots[0].w.toFixed(1))
   await context.close()
 }
 
@@ -296,15 +310,16 @@ async function menus() {
   await mockApi(context); await seed(context)
   // the menu on a phone, both languages
   for (const lang of ['zh', 'en']) {
-    const page = await open(context, '/market', { lang, init: () => localStorage.setItem('archbay.nav.collapsed', '[]') })
+    const page = await open(context, '/market', { lang })
     await page.getByRole('button', { name: DICT[lang].shell.openMenu }).click()
     await page.locator('.sidebar.sidebar-open').waitFor(); await sleep(450)
     const items = await page.locator('.sidebar .nav-item').evaluateAll(els => els.map(el => ({
       text: el.textContent.trim(), section: el.closest('.nav-section')?.querySelector('.nav-title__text')?.textContent.trim() || '' })))
     const under = (title) => items.filter(i => i.section === title).map(i => i.text)
     const n = DICT[lang].nav
-    check(`menu ${lang}: Trade group`, under(n.trade).join() === [n.market, n.tasks, n.sublets, n.fx].join(), under(n.trade).join(' / '))
-    check(`menu ${lang}: Social group`, under(n.social).map(s => s.replace(/\d+$/, '')).join() === [n.friends, n.groups, n.messageBoard, n.places].join(), under(n.social).join(' / '))
+    check(`menu ${lang}: Community`, under(n.community).join() === [n.market, n.tasks, n.sublets, n.fx].join(), under(n.community).join(' / '))
+    check(`menu ${lang}: Fun lists its three groups only`, under(n.fun).join() === [n.tests, n.games, n.party].join(), under(n.fun).join(' / '))
+    check(`menu ${lang}: Social`, under(n.social).map(s => s.replace(/\d+$/, '')).join() === [n.friends, n.groups, n.messageBoard, n.places].join(), under(n.social).join(' / '))
     const behind = await dockState(page)
     check(`menu ${lang}: bar steps aside for the drawer, page keeps its spacer`, !!behind && behind.away && !behind.visible && behind.bodyClass.includes('has-dock') && !behind.bodyClass.includes('dock-up'), behind ? behind.bodyClass : 'unmounted')
     await page.screenshot({ path: path.join(OUT, `menu-390-${lang}.png`) })
@@ -342,7 +357,7 @@ async function asides() {
       const wrap = document.createElement('div'); wrap.className = 'fb-page'; host.append(wrap)
       const out = {}
       for (const [name, cls, parent] of [['app toast', 'app-toast', host], ['game toast', 'tod-toast', host], ['pet toast', 'pet-toast', host], ['board undo bar', 'position-fixed bottom-0 mb-4', wrap]]) {
-        const el = document.createElement('div'); el.className = cls; el.textContent = 'x'; parent.append(el)
+        const el = document.createElement('div'); el.className = cls; el.textContent = 'x'; el.style.position = 'fixed'; parent.append(el)   // a game's own CSS isn't loaded on /market
         const r = el.getBoundingClientRect(); out[name] = Math.round(top - r.bottom); el.remove()
       }
       wrap.remove(); return out
@@ -366,9 +381,10 @@ async function asides() {
 }
 async function roles() {
   for (const [name, role, loggedIn, route, want] of [
-    ['role user: five games', 'user', true, '/fun/undercover', '/fun/gomoku-online,/fun/truth-or-dare,/fun/undercover,/fun/cheese-thief,/fun/poker'],
+    ['role user: party games', 'user', true, '/fun/undercover', '/fun/truth-or-dare,/fun/undercover,/fun/cheese-thief,/fun/poker'],
     ['role user: two tools', 'user', true, '/travel', '/hormemo,/travel'],
-    ['role user: Farm, no Pet', 'user', true, '/tarot', '/tarot,/bazi,/mbti,/farm'],
+    ['role user: Farm, no Pet', 'user', true, '/farm', '/farm,/fun/gomoku-online'],
+    ['guest on Tests: no bar, only one group', null, false, '/fun/tests', null],
     ['guest on the board: no bar', null, false, '/feedback', null],
     ['guest on Market: four pages', null, false, '/market', '/market,/tasks,/sublets,/fx'],
   ]) {

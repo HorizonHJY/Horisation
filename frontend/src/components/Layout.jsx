@@ -12,11 +12,10 @@ import useDragScroll from '../hooks/useDragScroll'
 /**
  * The shell.
  *
- * Desktop: the sidebar is closed by default and opens on a button — the one
- * at the top-left of the page when it is closed, the one in the sidebar's
- * own header when it is open. Open, it docks and the content moves over;
- * closed, nothing of it remains. No hover, no rail: a menu you asked for or
- * no menu. `[` does the same from the keyboard. The choice is remembered.
+ * Desktop: the sidebar is docked and open. The button in its header closes
+ * it, the one at the top-left of the page opens it again; closed, nothing of
+ * it remains (no hover, no rail). `[` does the same from the keyboard. The
+ * choice is remembered. Below 1024px (a tablet held upright) it starts closed.
  *
  * Phone: the hamburger and the slide-in drawer, plus the glass dock at the
  * bottom of a group's pages (GlassDock). The dock is not rendered on a
@@ -27,7 +26,9 @@ const DESKTOP = '(min-width: 768px)'
 const NAV_KEY = 'archbay.nav'          // 'open' | 'closed'
 
 function readOpen() {
-  try { return localStorage.getItem(NAV_KEY) === 'open' } catch { return false }
+  let saved = null
+  try { saved = localStorage.getItem(NAV_KEY) } catch { /* private mode */ }
+  return saved ? saved === 'open' : window.matchMedia('(min-width: 1024px)').matches
 }
 
 export default function Layout() {

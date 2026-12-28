@@ -1,10 +1,9 @@
-import React, { forwardRef, useEffect, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import React, { forwardRef, useState } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { useAuth, useNotifications } from '../App'
-import { navAllowed } from '../lib/navDock'
+import { holds, isUnder, navAllowed } from '../lib/navDock'
 import { NAV_SECTIONS, SETTINGS_ITEM } from '../nav'
-import { readRecent, recordVisit, labelFor } from '../recent'
 import { useI18n } from '../i18n'
 import HolidayDecor from '../holiday/HolidayDecor'
 
@@ -18,26 +17,31 @@ export function ArchMark({ className, style }) {
   )
 }
 
-/* Which sections the viewer has folded shut. Every section starts open; the
-   set only ever holds keys the viewer collapsed, so a new section is open
-   by default on every device. */
-const COLLAPSED_KEY = 'archbay.nav.collapsed'
+/* Which sections the viewer has folded shut, per browser. Only folded keys
+   are kept, so every section starts open. */
+const FOLDED_KEY = 'archbay.nav.folded'
 
-function readCollapsed() {
+function readFolded() {
   try {
-    const raw = localStorage.getItem(COLLAPSED_KEY)
-    const list = raw ? JSON.parse(raw) : ['game', 'fun']
-    const keys = Array.isArray(list) ? list.filter(k => typeof k === 'string') : []
-    // "Community" became Trade + Social on 2026-12-24: a viewer who had it
-    // folded keeps both halves folded.
-    return new Set(keys.flatMap(k => (k === 'community' ? ['trade', 'social'] : [k])))
-  } catch {
-    return new Set()
-  }
+    const list = JSON.parse(localStorage.getItem(FOLDED_KEY))
+    return new Set(Array.isArray(list) ? list : [])
+  } catch { return new Set() }
 }
 
-function writeCollapsed(set) {
-  try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...set])) } catch { /* private mode */ }
+function NavRow({ item, current, count = 0, onClick }) {
+  const { t } = useI18n()
+  const { to, icon: Icon, label } = item
+  return (
+    <Link to={to} onClick={onClick} className={`nav-item${current ? ' active' : ''}`} aria-current={current ? 'page' : undefined}>
+      <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+      <span>{t(label)}</span>
+      {count > 0 && (
+        <span className="badge bg-danger ms-auto" style={{ fontSize: '.65rem', minWidth: 18 }}>
+          {count > 99 ? '99+' : count}
+        </span>
+      )}
+    </Link>
+  )
 }
 
 /**
@@ -88,67 +92,30 @@ const Sidebar = forwardRef(function Sidebar(
   // Messages you have not read plus people waiting on an answer from you.
   // `marketNew` is independent of that total: it only tints the Market item.
   const { badgeTotal, marketNew } = useNotifications()
-  const location = useLocation()
-
-  const SettingsIcon = SETTINGS_ITEM.icon
-
-  /* Recently visited — recorded on every route change, read on render. The
-     event lets a mounted sidebar refresh when a poll-less navigation lands. */
-  const [recent, setRecent] = useState(() => readRecent())
-  useEffect(() => { recordVisit(location.pathname) }, [location.pathname])
-  useEffect(() => {
-    const sync = () => setRecent(readRecent())
-    window.addEventListener('archbay:recent', sync)
-    return () => window.removeEventListener('archbay:recent', sync)
-  }, [])
+  const { pathname } = useLocation()
 
   /* Each item is gated on its own flag by `navAllowed` (lib/navDock.js),
      the one gate the phone's bottom switcher uses too. It reads the same
      FEATURES map the routes do, so the sidebar and FeatureRoute cannot
      disagree. A guest (no user) only sees items marked `guest: true`. */
-  const allowed = (item) => navAllowed(item, user)
-
-  // A remembered path only shows if the *current* viewer may open it. The
-  // recent list is nav-shaped, so reuse the same gate rather than trust it
-  // (a guest who signs out must not keep a Memo shortcut).
-  const navItemFor = (path) =>
-    NAV_SECTIONS.flatMap(s => s.items).find(i => i.to === path)
-
-  const sections = NAV_SECTIONS
-    .filter(s => s.key !== 'main')
-    .map(s => ({ ...s, items: s.items.filter(allowed) }))
+  const [home, ...sections] = NAV_SECTIONS
+    .map(s => ({ ...s, items: s.items.filter(item => navAllowed(item, user)) }))
     .filter(s => s.items.length > 0)
 
-  /* Folded sections, by key. Any section can fold; the set is per browser. */
-  const [collapsed, setCollapsed] = useState(() => readCollapsed())
-  const toggleSection = (key) => setCollapsed(prev => {
-    const next = new Set(prev)
-    if (next.has(key)) next.delete(key); else next.add(key)
-    writeCollapsed(next)
-    return next
-  })
-
-  // Is the page we are on inside this list of paths? Used to mark a folded
-  // section's title so the current page is never simply gone from the map.
-  const containsActive = (paths) =>
-    paths.some(p => location.pathname === p || location.pathname.startsWith(p + '/'))
+  const [folded, setFolded] = useState(readFolded)
+  const toggleSection = (key) => {
+    const next = new Set(folded)
+    if (!next.delete(key)) next.add(key)
+    setFolded(next)
+    try { localStorage.setItem(FOLDED_KEY, JSON.stringify([...next])) } catch { /* private mode */ }
+  }
 
   // The red counts that sit on Friends and Market; summed per section so a
-  // folded Trade or Social still says something is waiting.
+  // folded one still says something is waiting.
   const countFor = (to) => (to === '/friends' ? badgeTotal : to === '/market' ? marketNew : 0)
-  const visibleRecent = recent.filter(p => { const it = navItemFor(p); return it && allowed(it) })
-  const homeItem = NAV_SECTIONS.flatMap(s => s.items).find(i => i.to === '/home')
-  const HomeIcon = homeItem?.icon
-  // The page you are on is not a place you "recently visited": it already
-  // sits highlighted in its own section, and showing it twice read as a
-  // duplicate (Market appeared under Recent and under its own group at once).
-  // Dropping it here, not from storage, means it comes back the moment
-  // you leave. Home is pinned above the list, so it is never a duplicate.
-  const isCurrent = (p) => location.pathname === p || location.pathname.startsWith(p + '/')
-  const recentItems = visibleRecent
-    .filter(p => p !== '/home' && p !== '/profile' && !isCurrent(p))
-    .slice(0, 3)
-    .map(path => ({ path, label: labelFor(path), item: navItemFor(path) }))
+  const row = (item) => (
+    <NavRow key={item.to} item={item} current={holds(item, pathname)} count={countFor(item.to)} onClick={onClose} />
+  )
 
   return (
     <div
@@ -162,8 +129,10 @@ const Sidebar = forwardRef(function Sidebar(
       {...(hidden ? { inert: '' } : {})}
     >
       <div className="logo">
-        <ArchMark style={{ height: 40, width: 'auto' }} />
-        <span className="brand-wordmark" style={{ fontSize: '1.25rem' }}>Arch Bay</span>
+        <Link to="/home" onClick={onClose} className="logo__home" aria-label={`Arch Bay, ${t('nav.home')}`}>
+          <ArchMark style={{ height: 40, width: 'auto' }} />
+          <span className="brand-wordmark" style={{ fontSize: '1.25rem' }}>Arch Bay</span>
+        </Link>
         {!docked && isOpen && (
           <button
             type="button"
@@ -189,73 +158,18 @@ const Sidebar = forwardRef(function Sidebar(
       </div>
 
       <div className="sidebar-nav">
-        <NavSection
-          id="recent"
-          title={t('nav.recent')}
-          collapsed={collapsed.has('recent')}
-          onToggle={() => toggleSection('recent')}
-          hasActive={containsActive(['/home', ...recentItems.map(r => r.path)])}
-          count={0}
-        >
-          {homeItem && HomeIcon && (
-            <NavLink
-              to="/home"
-              onClick={onClose}
-              className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-            >
-              <HomeIcon size={16} strokeWidth={1.75} aria-hidden="true" />
-              <span>{t('nav.home')}</span>
-            </NavLink>
-          )}
-          {recentItems.map(({ path, label, item }) => {
-            const Icon = item?.icon
-            return (
-              <NavLink
-                key={path}
-                to={path}
-                onClick={onClose}
-                className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-              >
-                {Icon
-                  ? <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
-                  : <i className="fas fa-clock-rotate-left" aria-hidden="true" />}
-                <span>{t(label)}</span>
-              </NavLink>
-            )
-          })}
-        </NavSection>
-
+        <div className="nav-section">{home.items.map(row)}</div>
         {sections.map(({ key, title, items }) => (
           <NavSection
             key={key}
             id={key}
             title={t(title)}
-            collapsed={collapsed.has(key)}
+            collapsed={folded.has(key)}
             onToggle={() => toggleSection(key)}
-            hasActive={containsActive(items.map(i => i.to))}
+            hasActive={items.some(i => holds(i, pathname))}
             count={items.reduce((n, i) => n + countFor(i.to), 0)}
           >
-            {items.map(({ to, icon: Icon, label }) => (
-              <NavLink
-                key={label}
-                to={to}
-                onClick={onClose}
-                className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
-              >
-                <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span>{t(label)}</span>
-                {to === '/friends' && badgeTotal > 0 && (
-                  <span className="badge bg-danger ms-auto" style={{ fontSize: '.65rem', minWidth: 18 }}>
-                    {badgeTotal > 99 ? '99+' : badgeTotal}
-                  </span>
-                )}
-                {to === '/market' && marketNew > 0 && (
-                  <span className="badge bg-danger ms-auto" style={{ fontSize: '.65rem', minWidth: 18 }}>
-                    {marketNew > 99 ? '99+' : marketNew}
-                  </span>
-                )}
-              </NavLink>
-            ))}
+            {items.map(row)}
           </NavSection>
         ))}
       </div>
@@ -264,14 +178,7 @@ const Sidebar = forwardRef(function Sidebar(
           out of reach. The admin pages open from Settings, so it is lit there too. */}
       <div className="nav-section sidebar-footer">
         {user ? (
-          <NavLink
-            to={SETTINGS_ITEM.to}
-            onClick={onClose}
-            className={({ isActive }) => `nav-item${isActive || containsActive(['/admin']) ? ' active' : ''}`}
-          >
-            <SettingsIcon size={16} strokeWidth={1.75} aria-hidden="true" />
-            <span>{t(SETTINGS_ITEM.label)}</span>
-          </NavLink>
+          <NavRow item={SETTINGS_ITEM} current={holds(SETTINGS_ITEM, pathname) || isUnder(pathname, '/admin')} onClick={onClose} />
         ) : (
           <>
             <NavLink

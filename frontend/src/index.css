@@ -239,6 +239,7 @@ h1, h2, h3, h4, h5, h6,
   border-bottom: 1px solid var(--border-soft);
   color: var(--text-primary);
 }
+.logo__home { display: flex; align-items: center; gap: inherit; color: inherit; text-decoration: none; }
 .sidebar .logo svg { color: var(--brand-arch); }
 .sidebar .logo i { color: var(--accent); margin-right: 8px; }
 .sidebar-collapse {
@@ -412,9 +413,9 @@ h1, h2, h3, h4, h5, h6,
 .page-shell--narrow > :not(.page-head):not(.radio-inputs):not(.position-fixed):not(.app-toast) { margin-inline: auto; }
 
 /* ═══ Desktop sidebar: open or closed, on a button ═══════════
-   Closed is the default and closed means gone — no rail, no hover zone,
-   nothing but the menu button at the top-left of the page. Open docks the
-   panel and the content moves over. The panel slides and the page follows
+   Open is the default: the panel docks and the content moves over. Closed
+   means gone: no rail, no hover zone, nothing but the menu button at the
+   top-left of the page. The panel slides and the page follows
    on the same curve, so the eye sees one movement, not a panel arriving
    after the content has already jumped. Reduced motion shortens it to a
    blink via the global rule. Phone rules further down are untouched. */

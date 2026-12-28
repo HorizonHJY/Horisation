@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { NAV_SECTIONS, SETTINGS_ITEM, TITLED_ROUTES, pageIcon } from '../../nav.js'
+import { NAV_ITEMS, SETTINGS_ITEM, TITLED_ROUTES, pageIcon } from '../../nav.js'
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const pages = ['pages', 'pages/fun'].flatMap(dir =>
@@ -11,7 +11,7 @@ const pages = ['pages', 'pages/fun'].flatMap(dir =>
 
 test('every titled route has an icon, and it is the sidebar one', () => {
   for (const route of TITLED_ROUTES) assert.ok(pageIcon(route), `${route} has no icon`)
-  for (const item of [...NAV_SECTIONS.flatMap(s => s.items), SETTINGS_ITEM]) assert.equal(pageIcon(item.to), item.icon, item.to)
+  for (const item of [...NAV_ITEMS, SETTINGS_ITEM]) assert.equal(pageIcon(item.to), item.icon, item.to)
   assert.equal(pageIcon('/no-such-page'), null)
 })
 
@@ -22,7 +22,7 @@ test('every PageHead and titled PageShell passes an icon from pageIcon()', () =>
       // A multi-line head: look at the tag's own props, up to its first `actions` / `after` / close.
       const tag = text.slice(m.index, m.index + 400).split(/\n\s*(?:actions|after|sub)=|\/>/)[0]
       heads++
-      assert.match(tag, /icon=\{pageIcon\('\/[a-z/-]+'\)\}/, `${file}: ${tag.split('\n')[0].trim()}`)
+      assert.match(tag, /icon=\{pageIcon\(('\/[a-z/-]+'|group\.to)\)\}/, `${file}: ${tag.split('\n')[0].trim()}`)
     }
   }
   assert.ok(heads >= 17, `only ${heads} page heads found`)

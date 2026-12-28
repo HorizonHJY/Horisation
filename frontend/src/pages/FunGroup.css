@@ -1,0 +1,31 @@
+/* The picture cards of /fun/tests, /fun/games and /fun/party. */
+.fun-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.fun-cards:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.fun-card {
+  display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-lg);
+  background: var(--bg-surface); box-shadow: var(--shadow-md);
+  color: var(--text-primary); text-decoration: none;
+  transition: transform .2s, box-shadow .2s;
+}
+.fun-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
+.fun-card:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
+.fun-card img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; object-fit: cover; }
+.fun-card__text { display: block; padding: 16px 16px 20px; }
+.fun-card__name { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; }
+.fun-card__name svg { flex: none; color: var(--accent-text); }
+.fun-card__name svg:last-child { margin-inline-start: auto; color: var(--text-muted); }
+.fun-card__line { display: block; margin-top: 4px; color: var(--text-secondary); font-size: .88rem; line-height: 1.5; }
+
+/* Four pictures side by side need the width; before that, two rows of two. */
+@media (max-width: 1279px) {
+  .fun-cards:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* A phone, or a tablet with the sidebar open: picture on the left, one card a row. */
+@media (max-width: 991px) {
+  .fun-cards, .fun-cards:has(> :nth-child(4):last-child) { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .fun-card { flex-direction: row; align-items: stretch; }
+  .fun-card img { flex: none; width: 40%; max-width: 240px; min-height: 100%; }
+  .fun-card__text { flex: 1; min-width: 0; align-self: center; padding: 16px 12px; }
+}

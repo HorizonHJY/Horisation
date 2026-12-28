@@ -226,8 +226,7 @@ node tests/nav-profile-check.mjs
 ```
 
 Sidebar (en + zh, 390 + 1440, signed in): on Market the Market label is in
-the sidebar exactly once and active, Home is first under Recent, the page
-visited before is listed, Market returns to Recent after leaving. Admin
+the sidebar exactly once and active, and Home is the first row. Admin
 (390 + 1440): the Invite Codes quick link scrolls the section into view; a
 duplicate code gets 409 and the modal stays open with the server message
 inside; the code is trimmed before sending; a good create closes the modal
