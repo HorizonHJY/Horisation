@@ -349,6 +349,9 @@ test('deploy.yml: release at the tip of main, gate, build, then push, then deplo
   assert.deepEqual(order, [...order].sort((a, b) => a - b), 'steps are in this order')
   assert.match(yml.slice(0, order[1]), /GITHUB_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/)
   assert.doesNotMatch(yml, /auto-release\.mjs --push/)
+  // main's protection asks for this one check, on pull requests and on the release commit
+  const check = /name: (Frontend .+)/.exec(readFileSync(join(ROOT, '.github/workflows/frontend-tests.yml'), 'utf-8').split('jobs:')[1])[1]
+  assert.ok(order[3] < at(`context='${check}'`) && at(`context='${check}'`) < order[4])
   assert.match(yml, /DEPLOY_SHA: \$\{\{ steps\.released\.outputs\.sha \}\}/)
   assert.match(yml, /envs: DEPLOY_SHA/)
   const deploy = readFileSync(join(ROOT, 'scripts/deploy.sh'), 'utf-8')
