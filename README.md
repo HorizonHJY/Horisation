@@ -15,6 +15,7 @@ A private web platform for close friends — tools, community, and games in one 
 | [**Tasks**](Doc/plans/2026-12-24-tasks-offer-help.md) | Task board with two kinds of post: *Need help* (a job with a bounty) and *I can help* (a service you offer, closed and reopened by you). Filter by kind, message the poster directly |
 | [**Message Board**](Doc/data_storage.md#table-messages-message-board) | Threaded replies and likes; optional anonymous posts |
 | [**Cat stickers**](Doc/stickers.md) | 17 stickers of Horizon's cat, sent inline in friend chat, group chat and the Message Board |
+| [**Seasonal arch**](Doc/holidays.md#seasonal-arch) | Seasonal sign-in and menu artwork, with a matching Market link preview. Registration keeps the original mark. |
 | [**Holiday themes**](Doc/holidays.md) | Seasonal decoration on the top bar, sidebar and sign-in page; on and off by date (Christmas, 21–27 December; Spring Festival, New Year's Eve to the sixth day) |
 | [**Site announcements**](Doc/announcements.md) | Horizon-curated bilingual notices, cross-device unread banner and guest-readable Home card |
 | **[Feature voting](Doc/polls.md)** | One Horizon-published poll on the Home page: single or multiple choice, 2–6 options plus one written in by each member, anonymous, one ballot each, results after voting |

@@ -19,26 +19,26 @@ existing tokens (`--accent`, `--accent-text`, `--accent-solid`, `--brand-arch`,
 only, under `html[data-holiday="springFestival"]`. The content area keeps
 the site's green.
 
-**Every year:** add the next year's line to `dates` in `config.js`. A year
+**Every year:** add the next year's line to `dates` in `calendar.json`. A year
 that is not listed shows nothing. The dates are looked up, not computed.
 
 ## How it is built
 
 | File | Role |
 |---|---|
-| `frontend/src/holiday/config.js` | **The table.** One entry per holiday: `id`, its days (`yearly` or `dates` by year) and `load`, a dynamic import of its decoration module. |
+| `frontend/src/holiday/config.js` | **The table.** Dates come from `calendar.json`, shared with Flask. One entry per holiday: `id`, its days (`yearly` or `dates` by year) and `load`, a dynamic import of its decoration module. |
 | `frontend/src/holiday/active.js` | **The one decision.** `activeHoliday()` returns the id that is on now, or `null`. Pure functions, no React. |
 | `frontend/src/holiday/HolidayDecor.jsx` | `<HolidayDecor slot="topbar" />` (also `sidebar`, `login`). Renders nothing on an ordinary day. On a holiday it imports the module and renders the part for its slot inside a wrapper with `aria-hidden` and no pointer events. It also sets `data-holiday="<id>"` on `<html>`. |
 | `frontend/src/holiday/<id>/` | The drawings and their CSS. The module exports any of `topbar`, `sidebar`, `login`. |
 
 The mount points are one line each in `Topbar.jsx`, `Sidebar.jsx` and `Login.jsx`.
 
-On an ordinary day no decoration file is downloaded: each holiday is its own
+On an ordinary day no holiday file is downloaded: each holiday is its own
 chunk (Christmas: about 16 kB of JS and 6 kB of CSS before gzip).
 
 ## Adding a holiday
 
-1. Add an entry to `config.js`. Use `yearly: ['MM-DD', 'MM-DD']` for fixed
+1. Add the dates to `calendar.json` and the loader to `config.js`. Use `yearly: ['MM-DD', 'MM-DD']` for fixed
    days, or `dates: { 2027: ['2027-02-05', '2027-02-11'] }` for a holiday that
    moves. A year that is not listed has no holiday.
 2. Add `frontend/src/holiday/<id>/index.jsx` that exports the parts, and its CSS.
@@ -84,3 +84,24 @@ absent, no holiday file is requested on an ordinary day, the bar keeps its
 height, nothing overflows sideways, every control still takes its own clicks,
 the moving part stays inside its track, and nothing moves under reduced motion.
 Set `SHOT_DIR` to write screenshots.
+
+## Seasonal arch
+
+Login and Sidebar use the same `components/arch/ArchMark.jsx` as Register.
+Register stays plain. The menu uses three moving groups at 40 px high.
+Only the current artwork loads. A hidden tab or closed menu pauses it.
+Reduced motion keeps the still illustration. Loading failures leave the base SVG.
+
+Chicago seasons begin on March 1, June 1, September 1 and December 1.
+Use `?season=spring|summer|autumn|winter|none` on login, a menu page or
+`/market`. Unknown values follow the calendar. A holiday always wins.
+To see summer during Christmas use `?holiday=none&season=summer`.
+The holiday override still belongs to the tab. The season belongs to the URL,
+including a local next destination on login. A crawler has no tab storage.
+
+Only the market landing page changes its OG/Twitter image. The four
+1200×630 PNGs use the component in reduced motion over the original right-hand
+mark. From frontend, run `node tests/arch-check.mjs` with the same browser
+environment as the holiday check. Set `EXPORT_CARDS=1` to rebuild the four
+product PNGs. Keep SHOT_DIR outside git. The PR workflow uploads
+`arch-bay-preview` with screenshots, desktop recordings and five cards.

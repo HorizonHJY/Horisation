@@ -1,0 +1,9 @@
+.arch-drift { animation: arch-drift 8s linear infinite; }
+@keyframes arch-drift {
+  0% { transform: translate(0,12px) rotate(-58deg); opacity: 0; }
+  16% { transform: translate(11px,30px) rotate(-18deg); opacity: 1; }
+  38% { transform: translate(0,53px) rotate(48deg); }
+  61% { transform: translate(-12px,78px) rotate(27deg); }
+  83% { transform: translate(6px,97px) rotate(80deg); opacity: 1; }
+  100% { transform: translate(0,112px) rotate(120deg); opacity: 0; }
+}

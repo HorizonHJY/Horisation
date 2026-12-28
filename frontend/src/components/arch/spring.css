@@ -1,0 +1,13 @@
+.arch-bloom { animation: arch-open 8s ease-in-out infinite; }
+.arch-petal { opacity: 0; animation: arch-shed 8s linear infinite; }
+@keyframes arch-open {
+  0%, 100% { transform: rotate(23deg) scale(.24); }
+  15%, 62%, 87% { transform: rotate(-6deg) scale(1); }
+  38%, 76% { transform: rotate(5deg) scale(.96); }
+}
+@keyframes arch-shed {
+  22% { opacity: 0; transform: translate(0,0); }
+  34% { opacity: 1; transform: translate(16px,28px) rotate(70deg); }
+  51% { opacity: .9; transform: translate(-12px,70px) rotate(165deg); }
+  73%, 100% { opacity: 0; transform: translate(12px,110px) rotate(300deg); }
+}

@@ -1,0 +1,6 @@
+.arch-breeze { opacity: .5; animation: arch-breeze 4s ease-in-out infinite; }
+@keyframes arch-breeze {
+  0% { transform: translateX(-6px) scaleX(.85); opacity: 0; }
+  50% { opacity: .65; }
+  100% { transform: translateX(14px) scaleX(.95); opacity: 0; }
+}

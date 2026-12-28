@@ -1,3 +1,4 @@
+import ArchMark from '../components/arch/ArchMark'
 import React, { useRef, useState } from 'react'
 import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../App'
@@ -103,12 +104,7 @@ export default function Login() {
             className="login-header"
             style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}
           >
-            <svg viewBox="0 0 160 130" fill="none" xmlns="http://www.w3.org/2000/svg"
-                 style={{ width: 'clamp(64px, 10vw, 96px)', height: 'auto', marginBottom: 'clamp(0.5rem, 2vh, 1.25rem)', color: 'var(--brand-arch, #304E42)' }}>
-              <path d="M14 118 C14 118 14 34 80 16 C146 34 146 118 146 118 L128 118 C128 118 128 50 80 34 C32 50 32 118 32 118 Z" fill="currentColor"/>
-              <path d="M48 118 C48 92 112 92 112 118 Z" fill="currentColor"/>
-              <ellipse cx="80" cy="120" rx="66" ry="6" fill="currentColor" opacity="0.15"/>
-            </svg>
+            <ArchMark slot="login" />
             <h1 style={{
               fontFamily: "'Playfair Display', serif",
               fontWeight: 800,

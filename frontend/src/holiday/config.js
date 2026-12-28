@@ -1,5 +1,7 @@
+import calendar from './calendar.json' with { type: 'json' }
+
 /**
- * The holiday table: the one place a holiday is declared.
+ * The holiday table: dates shared with the market card live in calendar.json.
  *
  * To add a holiday, add one entry here and one folder with its decorations.
  * Nothing else changes — `active.js` decides, `HolidayDecor.jsx` mounts.
@@ -17,16 +19,14 @@
 export const HOLIDAYS = [
   {
     id: 'christmas',
-    yearly: ['12-21', '12-27'],
+    ...calendar.christmas,
     load: () => import('./christmas/index.jsx'),
   },
   {
     // New Year's Eve to the sixth day. Dates are looked up, never computed;
     // add next year's line when the year turns. 2027: New Year is 6 February.
     id: 'springFestival',
-    dates: {
-      2027: ['2027-02-05', '2027-02-11'],
-    },
+    ...calendar.springFestival,
     load: () => import('./springFestival/index.jsx'),
   },
 ]
