@@ -16,7 +16,7 @@ test('Community is split into Trade and Social; the other groups are untouched',
   assert.deepEqual(section('trade').items.map(i => i.to), ['/market', '/tasks', '/sublets', '/fx'])
   assert.deepEqual(section('social').items.map(i => i.to), ['/friends', '/groups', '/feedback', '/places'])
   assert.deepEqual(section('fun').items.map(i => i.to), ['/tarot', '/bazi', '/mbti', '/pet', '/farm'])
-  assert.deepEqual(section('game').items.map(i => i.to), ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief'])
+  assert.deepEqual(section('game').items.map(i => i.to), ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief', '/fun/poker'])
   assert.deepEqual(section('toolkit').items.map(i => i.to), ['/hormemo', '/travel', '/bill-split'])
 })
 
@@ -96,7 +96,7 @@ test('Online Gomoku is open to every signed-in role, and to no guest', () => {
   for (const role of ['horizon', 'admin', 'svip', 'vip', 'user']) {
     assert.ok(navAllowed(item, user(role)), `${role}: in the menu`)
     const d = dockFor('/fun/gomoku-online', user(role))
-    assert.deepEqual(paths(d), ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief'], role)
+    assert.deepEqual(paths(d), ['/fun/gomoku-online', '/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief', '/fun/poker'], role)
     assert.equal(d.activeIndex, 0, role)
   }
   assert.equal(navAllowed(item, null), false)

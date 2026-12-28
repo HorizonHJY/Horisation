@@ -229,6 +229,7 @@ const LINTED_FILES = [
   'pages/Hormemo.jsx',
   'pages/Mbti.jsx',
   'pages/Pet.jsx',
+  'pages/Poker.jsx',
   'pages/Profile.jsx',
   'pages/Register.jsx',
   'pages/SystemManagement.jsx',
