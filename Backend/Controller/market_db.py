@@ -615,6 +615,7 @@ def _migrate_group_columns():
         'group_messages': {
             'kind': "VARCHAR(10) NOT NULL DEFAULT 'text'", 'deleted_at': 'DATETIME',
         },
+        'group_members': {'last_read_at': 'DATETIME'},
     }
     with engine.connect() as conn:
         # Begin once, before inspecting or changing the SQLite schema.
@@ -629,6 +630,11 @@ def _migrate_group_columns():
                 if name in ('visibility', 'join_policy'):
                     legacy = 'private' if name == 'visibility' else 'invite'
                     conn.execute(text(f'UPDATE groups SET {name} = :legacy'), {'legacy': legacy})
+                if name == 'last_read_at':
+                    # Counting starts now: everything said before this column
+                    # existed would otherwise turn up as unread on day one.
+                    conn.execute(text('UPDATE group_members SET last_read_at = :now'),
+                                 {'now': datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S.%f')})
 
         if conn.dialect.name == 'sqlite':
             conn.execute(text(
@@ -2427,6 +2433,7 @@ class GroupMember(Base):
     username   = Column(String(100), nullable=False, index=True)
     role       = Column(String(20),  nullable=False, default='member')  # owner / member
     joined_at  = Column(DateTime,    nullable=False, default=lambda: datetime.now(timezone.utc))
+    last_read_at = Column(DateTime)  # NULL = never opened; unread then counts from joined_at
 
 
 class GroupMessage(Base):
@@ -2696,11 +2703,46 @@ def create_group(name, owner, **settings):
         return _group_card(s, g, owner)
 
 
-def get_my_groups(username):
+def _visible_group_texts(s, columns, exclude):
+    """What members wrote: no system lines, nothing deleted, nothing hidden from this viewer."""
+    query = s.query(*columns).filter(GroupMessage.kind == 'text', GroupMessage.deleted_at.is_(None))
+    return exclude.query(query, 'group_message', GroupMessage.id, GroupMessage.sender)
+
+
+def get_my_groups(username, exclude):
+    """The groups a user is in, each with its last message and unread count for the chat list."""
+    unread = get_group_unread_counts(username, exclude)
     with Session() as s:
-        rows = s.query(Group).join(GroupMember, GroupMember.group_id == Group.id).filter(
+        rows = s.query(Group, GroupMember.joined_at).join(GroupMember, GroupMember.group_id == Group.id).filter(
             GroupMember.username == username, Group.archived_at.is_(None)).order_by(Group.created_at.desc()).all()
-        return [_group_card(s, g, username) for g in rows]
+        result = []
+        for g, joined_at in rows:
+            last = _visible_group_texts(s, [GroupMessage], exclude).filter(
+                GroupMessage.group_id == g.id).order_by(GroupMessage.created_at.desc(), GroupMessage.id.desc()).first()
+            result.append(dict(
+                _group_card(s, g, username), unread=unread.get(g.id, 0),
+                last_sender=last.sender if last else None, last_content=last.content if last else None,
+                # A group nobody has written in yet takes the place of the day you joined.
+                last_at=_fmt_ct(last.created_at if last else joined_at)))
+        return result
+
+
+def get_group_unread_counts(username, exclude):
+    """{group_id: messages from others since this member last had the group open}."""
+    with Session() as s:
+        rows = _visible_group_texts(s, [GroupMessage.group_id, func.count()], exclude).join(
+            GroupMember, GroupMember.group_id == GroupMessage.group_id).join(
+            Group, Group.id == GroupMessage.group_id).filter(
+            GroupMember.username == username, GroupMessage.sender != username, Group.archived_at.is_(None),
+            GroupMessage.created_at > func.coalesce(GroupMember.last_read_at, GroupMember.joined_at),
+        ).group_by(GroupMessage.group_id).all()
+        return dict(tuple(r) for r in rows)
+
+
+def mark_group_read(gid, username):
+    with _group_write() as s:
+        s.query(GroupMember).filter_by(group_id=gid, username=username).update(
+            {'last_read_at': datetime.utcnow()})
 
 
 def get_group(gid):
@@ -2849,6 +2891,15 @@ def get_group_requests(gid, owner):
         _owner_group(s, gid, owner)
         return [_group_request_to_dict(r) for r in s.query(GroupJoinRequest).filter_by(
             group_id=gid, status='pending').order_by(GroupJoinRequest.created_at).all()]
+
+
+def get_owned_group_requests(owner):
+    """Everyone waiting to get into any group this user owns, for the one Requests list."""
+    with Session() as s:
+        rows = s.query(GroupJoinRequest, Group.name).join(Group, Group.id == GroupJoinRequest.group_id).filter(
+            Group.owner == owner, Group.archived_at.is_(None),
+            GroupJoinRequest.status == 'pending').order_by(GroupJoinRequest.created_at).all()
+        return [dict(_group_request_to_dict(r), from_user=r.username, group_name=name) for r, name in rows]
 
 
 def decide_group_request(gid, rid, owner, action):
