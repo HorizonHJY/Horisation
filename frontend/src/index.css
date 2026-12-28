@@ -3051,14 +3051,19 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 .fr-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
 
 /* rail header */
-.fr-rail .radio-inputs { flex: none; width: auto; min-width: 0; margin: 12px 12px 8px; }
-.fr-rail > .search { flex: none; width: auto; margin: 0 12px 8px; }
+.fr-rail__top { flex: none; display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 12px; }
+.fr-rail__top > .search { flex: 1; width: auto; min-width: 0; margin: 0; }
+.fr-rail__top > b { font-size: 1rem; }
+.fr-rail__back { border: 0; color: var(--text-secondary); }
 .fr-list { overflow: auto; overflow-x: hidden; padding: 4px 8px 8px; flex: 1; min-height: 0; }
 .fr-sec { padding: 10px 12px 4px; color: var(--text-muted); font-size: .7rem; font-weight: 600;  }
 
 /* avatar with presence dot */
 .fr-av { position: relative; display: inline-flex; flex: none; }
-.fr-av__fallback { border-radius: 50%; background: var(--accent-solid); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.fr-av > img, .fr-av__fallback { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.fr-av--square > img, .fr-av--square > .fr-av__fallback { border-radius: 24%; }
+.fr-av__fallback { background: var(--accent-solid); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.fr-bell { width: 44px; height: 44px; border-radius: 50%; background: var(--bg-subtle); color: var(--accent-text); display: flex; align-items: center; justify-content: center; }
 .fr-av__dot { position: absolute; bottom: 1px; right: 1px; width: 11px; height: 11px; border-radius: 50%; background: #22c55e; border: 2px solid var(--bg-surface); }
 
 /* conversation row — the whole row is the button */
@@ -3106,12 +3111,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   font-size: .75rem; font-weight: 600; white-space: nowrap; line-height: 1.2;
 }
 .fr-chip--xs { padding: 2px 7px; font-size: .68rem; margin-top: 3px; }
-/* In the rail the chip sits beside the name, and the rail is only 340px. A
-   four-word chip there pushed "Fanfan0315" to "Fanfa…" at every width from
-   768px up. The word moves into title/aria-label and the icon stands for it;
-   the chat header still shows the words, where there is room. */
 .fr-row__acts .fr-chip { padding: 5px 8px; }
-.fr-row__acts .fr-chip--word { display: none; }
 .fr-chip--good    { background: var(--badge-good-bg);    color: var(--badge-good-fg); }
 .fr-chip--info    { background: var(--badge-info-bg);    color: var(--badge-info-fg); }
 .fr-chip--warn    { background: var(--badge-warn-bg);    color: var(--badge-warn-fg); }
@@ -3126,6 +3126,10 @@ button.fr-chip:hover { filter: brightness(.96); }
   display: flex; align-items: center; justify-content: center;
 }
 .fr-more__btn:hover { background: var(--bg-subtle); }
+.fr-more--add .fr-more__btn { width: 40px; height: 40px; border-radius: 50%; }
+.fr-more--add .fr-more__btn[aria-expanded="true"] { background: var(--accent-solid); border-color: transparent; color: #fff; }
+.fr-more--add .fr-menu { top: 46px; min-width: 180px; }
+.fr-more--add .fr-menu__item { padding: 12px; font-size: .95rem; }
 /* On touch a row's two controls are both under --tap-min: the chip is 26px
    tall, the ··· a 32px square. --xs is a label inside a row, not a target. */
 @media (pointer: coarse) {
@@ -3138,7 +3142,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   background: var(--bg-surface); border: 1px solid var(--border-medium); border-radius: var(--radius-md);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .12); text-align: left;
 }
-.fr-menu__sec { display: block; padding: 8px 10px 2px; color: var(--text-muted); font-size: .68rem;  }
 .fr-menu__item {
   display: flex; gap: 9px; align-items: center; width: 100%; padding: 8px 10px;
   border: 0; border-radius: 6px; background: none; color: var(--text-primary); font-size: .85rem; text-align: left;
@@ -3164,7 +3167,8 @@ button.fr-chip:hover { filter: brightness(.96); }
    instructional text needs its own row — left padding, right-aligned action. */
 .fr-banner--slim { padding: 6px 16px; border-bottom: 1px solid var(--border-soft); background: transparent; justify-content: flex-end; }
 .fr-ph__who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.fr-ph__who > b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-ph__title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.fr-ph__title > b { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fr-back { display: none; border: 0; color: var(--text-secondary); padding: 4px 8px; }
 /* Desktop-visible close button on the chat pane. Hidden on phone because
    the pane IS the screen there and the back arrow (.fr-back) does the job. */
@@ -3187,6 +3191,10 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-size: .9rem; line-height: 1.45; word-break: break-word; align-self: flex-start;
 }
 .fr-msg.is-me { align-self: flex-end; background: var(--accent-solid); color: #fff; border-color: transparent; border-radius: 14px 14px 4px 14px; }
+.fr-from { align-self: flex-start; display: flex; gap: 8px; max-width: 78%; }
+.fr-from > div { display: flex; flex-direction: column; min-width: 0; }
+.fr-from b { margin: 0 0 4px 2px; font-size: .75rem; font-weight: 600; color: var(--text-muted); }
+.fr-from .fr-msg { max-width: 100%; }
 .fr-msg.is-pending { opacity: .62; }
 .fr-msg.is-failed  { border-color: var(--danger, #e14b4b); box-shadow: 0 0 0 1px var(--danger, #e14b4b) inset; }
 .fr-msg__retry {
@@ -3341,12 +3349,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   .fr-back { display: inline-flex; }
   /* Phone uses the back arrow; the desktop X would duplicate it. */
   .fr-close { display: none; }
-  /* A phone row has no room for the chip at all — the name truncated to
-     "Fanfa…" in 390px. The contact chip goes and the same action sits in the
-     ··· menu (see personMenu). Only the contact chip: "Add friend" and
-     "Not friends" are the only word for what that row offers. */
-  .fr-chip--contact { display: none; }
-  .fr-msg { max-width: 84%; }
+  .fr-msg, .fr-from { max-width: 84%; }
   .fr-menu { min-width: 230px; }
 }
 
@@ -7983,22 +7986,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   .fr-msg.is-flash > :first-child { animation: none; box-shadow: 0 0 0 2px var(--badge-good-fg); }
 }
 
-/* "Contact available" bar above the message list. One compact row in
-   normal flow (never over a message); not rendered when there is nothing
-   to open. Colours come from the good badge pair so dark mode follows. */
-.fr-contact-bar {
-  flex: 0 0 auto; display: flex; align-items: center; gap: 8px; width: 100%;
-  padding: 6px 14px; min-height: 34px; border: 0; text-align: left;
-  background: var(--badge-good-bg); color: var(--badge-good-fg);
-  border-bottom: 1px solid var(--border-soft); font-size: .8rem; line-height: 1.3; cursor: pointer;
-}
-.fr-contact-bar:hover { filter: brightness(.97); }
-.fr-contact-bar > i:first-child { flex-shrink: 0; }
-.fr-contact-bar__text { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; color: var(--text-primary); white-space: nowrap; overflow: hidden; }
-.fr-contact-bar__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.fr-contact-bar__what { color: var(--text-muted); font-size: .74rem; overflow: hidden; text-overflow: ellipsis; }
-.fr-contact-bar__cta { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: .76rem; }
-@media (max-width: 420px) { .fr-contact-bar__what { display: none; } }
 
 /* My Listings icon buttons: a short label under each icon so the icon
    does not have to be guessed. */

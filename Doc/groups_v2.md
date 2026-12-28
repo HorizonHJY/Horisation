@@ -30,7 +30,9 @@ All routes below are relative to `/api/groups`, require login, and retain `{ok: 
 - `GET /admin/groups`: admin-only paginated management list, including private and archived groups.
 - `POST /admin/groups/:gid/archive`: admin-only archive.
 
-Notifications use the existing `user_<username>` Socket.IO rooms: `group_join_request` to the owner and `group_join_request_resolved` to the applicant. Delivery is best effort after DB commit; group-chat socket rooms are not part of P1.
+- `POST /:gid/read`: member-only, marks the group read. Unread counts leave out your own messages, system lines, deleted messages and anyone you hid; they come with `GET /api/groups` and as `unread.by_group` in `/api/friends/notifications`, which also carries `group_requests` (pending requests for the groups you own).
+
+Notifications use the existing `user_<username>` Socket.IO rooms: `group_join_request` to the owner and `group_join_request_resolved` to the applicant. A new message sends `group_message` `{group_id}` to every other member as a nudge to refetch. Delivery is best effort after DB commit.
 
 ## Verification and known limits
 

@@ -14,8 +14,6 @@ const en = {
     "fx": "FX",
     "tasks": "Tasks",
     "messageBoard": "Message Board",
-    "friends": "Friends",
-    "groups": "Groups",
     "tarot": "Tarot",
     "bazi": "BaZi",
     "mbti": "MBTI",
@@ -55,7 +53,8 @@ const en = {
     "dock": {
       "travel": "Travel",
       "messageBoard": "Board"
-    }
+    },
+    "chats": "Chats"
   },
   "shell": {
     "dock": "{group} pages",
@@ -541,6 +540,12 @@ const en = {
     }
   },
   "friends": {
+    "addMenu": {
+      "aria": "Add",
+      "friend": "Add a friend",
+      "findGroup": "Find a group",
+      "newGroup": "New group"
+    },
     "online": "online",
     "offline": "offline",
     "notAFriend": " · not a friend",
@@ -548,12 +553,6 @@ const en = {
     "yesterday": "Yesterday",
     "you": "You",
     "youPrefix": "You: ",
-    "tabs": {
-      "aria": "Friends sections",
-      "chats": "Chats",
-      "requests": "Requests",
-      "add": "Add"
-    },
     "addBtn": {
       "loading": "Loading",
       "sending": "Sending",
@@ -578,12 +577,14 @@ const en = {
       "mutual_other": "{n} mutual friends"
     },
     "chats": {
-      "searchPeople": "Search people",
-      "empty": "No conversations yet.",
-      "emptyHint": "Open a friend and say hello, or wait for someone to Reach Out on Market.",
-      "notFriends": "Not friends",
-      "noMessagesSection": "Friends · no messages yet",
-      "sayHello": "Say hello"
+      "empty": "No chats yet.",
+      "emptyHint": "Tap the plus above to add a friend or find a group.",
+      "notFriends": "Not friends yet",
+      "noMessagesSection": "Friends without messages",
+      "sayHello": "Say hello",
+      "search": "Search friends and groups",
+      "noMatch": "No matches.",
+      "from": "{name}: "
     },
     "requests": {
       "empty": "Nothing waiting on you.",
@@ -591,13 +592,19 @@ const en = {
       "wantsToBeFriends": "wants to be friends",
       "accept": "Accept",
       "decline": "Decline",
-      "contactSection": "Wants to see your contact",
+      "contactSection": "Contact requests",
       "askedContact": "asked to see your phone, WeChat, address",
       "share": "Share",
       "notNow": "Not now",
-      "sharedSection": "People who can see your contact",
+      "sharedSection": "Contact details you share",
       "canSee": "can see your contact details",
-      "stopSharing": "Stop sharing"
+      "stopSharing": "Stop sharing",
+      "title": "Requests",
+      "friendLine": "{name} wants to be friends",
+      "groupLine": "{name} wants to join {group}",
+      "contactLine": "{name} wants to see your contact",
+      "groupSection": "Group requests",
+      "wantsToJoin": "wants to join {group}"
     },
     "add": {
       "searchPlaceholder": "Search by username or name",
@@ -611,7 +618,6 @@ const en = {
     },
     "menu": {
       "moreFor": "More for {name}",
-      "openChat": "Open chat",
       "viewProfile": "View profile",
       "removeFriend": "Remove friend",
       "addFriend": "Add friend"
@@ -787,7 +793,6 @@ const en = {
     }
   },
   "groups": {
-    "title": "Groups",
     "new": "New group",
     "empty": "No groups yet. Create one to get started.",
     "memberCount_one": "{n} member",
@@ -796,8 +801,6 @@ const en = {
     "peopleCount_one": "{n} person",
     "peopleCount_other": "{n} people",
     "ownerLine": "Owner {owner} · {people}",
-    "today": "Today",
-    "yesterday": "Yesterday",
     "pickEmpty": "Select a group to start chatting",
     "addMembers": "Add members",
     "rename": "Rename",
@@ -808,9 +811,7 @@ const en = {
     "kick": "Remove from group",
     "reply": "Reply",
     "noMessages": "No messages yet",
-    "placeholder": "Type a message…",
     "inputAria": "Group message input",
-    "sendAria": "Send message",
     "createTitle": "Create group",
     "namePlaceholder": "Group name (up to 50 characters)",
     "cancel": "Cancel",
@@ -824,20 +825,11 @@ const en = {
     "addBtn": "Add",
     "renameTitle": "Rename group",
     "save": "Save",
-    "tab": {
-      "discover": "Discover",
-      "mine": "My groups",
-      "create": "Create"
-    },
     "discover": {
       "searchPlaceholder": "Search groups…",
       "allCategories": "All",
       "noResults": "No groups match your search.",
       "empty": "No public groups yet. Start one!"
-    },
-    "mine": {
-      "empty": "You haven’t joined any group yet. Browse Discover to find one.",
-      "browse": "Browse groups"
     },
     "card": {
       "openAria": "Open group {name}",
@@ -908,17 +900,13 @@ const en = {
       "savingEdit": "Saving…"
     },
     "room": {
-      "back": "Back to groups",
       "category": "Category",
       "description": "About",
       "recruit": "Looking for",
       "ownerLabel": "Owner",
       "members": "Members",
-      "viewMembers": "View members",
-      "requests": "Requests",
       "pendingRequests_one": "{n} pending request",
       "pendingRequests_other": "{n} pending requests",
-      "noPending": "No pending requests.",
       "accept": "Accept",
       "decline": "Decline",
       "invite": "Invite friends",
@@ -928,7 +916,7 @@ const en = {
       "inviteLoading": "Loading friends…",
       "inviteError": "Could not invite friends. Please try again.",
       "inviteDone": "Invited {n}, skipped {skipped}.",
-      "editSettings": "Edit settings",
+      "editSettings": "Group settings",
       "archive": "Archive group",
       "archiveConfirm": "The group will be hidden from everyone. Members and messages are kept, so this is not a delete — you can still open it from the admin view later.",
       "archiveTitle": "Archive group",
@@ -936,7 +924,8 @@ const en = {
       "kickTitle": "Remove member",
       "editTitle": "Edit group",
       "coverAlt": "Cover of {name}",
-      "joinedAt": "Joined {date}"
+      "joinedAt": "Joined {date}",
+      "about": "About this group"
     },
     "join": {
       "joinNow": "Join group",
@@ -963,7 +952,8 @@ const en = {
       "memberRemoved": "Member removed.",
       "coverUpdated": "Cover updated.",
       "coverRemoved": "Cover removed."
-    }
+    },
+    "find": "Find a group"
   },
   "board": {
     "anonLeft_one": "{count} anonymous post left today",

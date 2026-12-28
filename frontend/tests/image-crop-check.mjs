@@ -22,7 +22,7 @@ import path from 'node:path'
 import en from '../src/i18n/en.js'
 import zh from '../src/i18n/zh.js'
 import {
-  HERE, REPO, USER, VIEWPORTS, collectErrors, ensureServer, json, launchBrowser, loadPlaywright,
+  HERE, REPO, USER, VIEWPORTS, chatsPlus, collectErrors, ensureServer, json, launchBrowser, loadPlaywright,
   mockApi, printTable, quietInit,
 } from './smoke-lib.mjs'
 
@@ -156,6 +156,7 @@ async function covers(page, base, name, result) {
   const real = COVERS.filter(c => c[1])
   // ── Groups lobby cards ──
   await page.goto(base + '/groups', { waitUntil: 'networkidle' })
+  await chatsPlus(page, 1)
   await page.locator('.gr-card').nth(COVERS.length - 1).waitFor()
   for (const [i, [key, , expect]] of real.entries()) {
     const card = page.locator('.gr-card').nth(i)
@@ -166,16 +167,18 @@ async function covers(page, base, name, result) {
   await noOverflow('groups lobby')
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.screenshot({ path: path.join(OUT, `${pre}-groups-cards-${name}.png`), fullPage: true })
-  // ── Group room header ──
+  // ── What a group says about itself ──
   for (const [i, [key, , expect]] of real.entries()) {
     await page.goto(`${base}/groups?g=${GROUPS[i].id}`, { waitUntil: 'networkidle' })
-    const cover = page.locator('.gr-room__cover')
+    const cover = page.locator('.gr-about__cover')
+    if (await page.locator('.fr-ph .fr-more__btn').count()) {
+      await page.locator('.fr-ph .fr-more__btn').click()
+      await page.locator('.fr-menu__item', { hasText: DICT[name.slice(0, 2)].groups.room.about }).click()
+    }
     await cover.waitFor()
     await checkCover(page, cover, expect, `group room ${key}`)
     if (!BEFORE) {
-      const w = (await cover.boundingBox()).width
-      if (page.viewportSize().width > 640) assert.ok(Math.abs(w - 240) < 1, `group room cover is ${w}px wide`)
-      else assert.ok(w > 300, `group room cover is ${w}px wide on a phone`)
+      assert.ok((await cover.boundingBox()).width > 300, 'the cover is shown large')
       assert.equal(await cover.locator('img.framed-photo').getAttribute('alt'), DICT[name.slice(0, 2)].groups.room.coverAlt.replace('{name}', GROUPS[i].name))
     }
     await noOverflow(`group room ${key}`)
@@ -307,7 +310,7 @@ async function scenario(lang, width) {
 
     // ── Groups cover, 16:9, keyboard ──
     await page.goto(server.base + '/groups', { waitUntil: 'networkidle' })
-    await page.locator('.radio-inputs .radio').last().click()
+    await chatsPlus(page, 2)
     await page.locator('.gr-form input[type="file"]').setInputFiles(PORTRAIT)
     dialog = await cropDialog(page, T)
     await dialog.locator('.crop-frame').focus()

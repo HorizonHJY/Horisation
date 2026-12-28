@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import en from '../src/i18n/en.js'
 import zh from '../src/i18n/zh.js'
-import { ME, collectErrors, ensureServer, json, launchBrowser, loadPlaywright, mockApi, printTable, quietInit } from './smoke-lib.mjs'
+import { ME, chatsPlus, collectErrors, ensureServer, json, launchBrowser, loadPlaywright, mockApi, printTable, quietInit } from './smoke-lib.mjs'
 
 const OUT = process.env.SHOT_DIR || path.join(os.tmpdir(), 'hz-desktop-polish-shots')
 const ASSERT = !process.env.SHOTS_ONLY
@@ -129,15 +129,13 @@ try {
         await c.route('**/api/groups/lobby*', json({ ok: true, groups: list }))
       })
       await page.goto(server.base + '/groups', { waitUntil: 'networkidle' })
+      await chatsPlus(page, 1)
       await page.locator('.gr-card').first().waitFor()
       const card = await box(page.locator('.gr-card').first())
       const grid = await box(page.locator('.gr-grid'))
       const title = await px(page.locator('.gr-card__title').first(), 'fontSize')
-      const desc = await px(page.locator('.gr-card__desc').first(), 'fontSize')
       if (desktop) {
-        check(card.width >= 320, `group card ${card.width}`)
-        check(title >= 18 && desc >= 15, `group type ${title}/${desc}`)
-        check(grid.width > width * 0.85, `groups grid uses the content area: ${grid.width}`)
+        check(card.width >= 260, `group card ${card.width}`)
         if (!many) check(card.width < grid.width * 0.6, `a lone group card is not stretched: ${card.width}`)
       } else check(Math.abs(card.width - grid.width) < 1, 'phone group card is full width')
       if (many) {

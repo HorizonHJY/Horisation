@@ -96,8 +96,7 @@ Gotchas that cost time:
   `urllib` + `http.cookiejar` snippet is reliable.
 - Log in **twice-ish**: a `401` in the log right after startup is often just a
   request racing the server; retry.
-- The Friends page defaults to the **Chats** tab (often empty). Click the
-  **Friends** tab before measuring the friend rows.
+- Chats (`/friends`) is one list: friends with no messages sit at its very end.
 - Measure, don't eyeball: compare `scrollWidth` vs `clientWidth` for
   truncation, and `getBoundingClientRect()` for tap targets. A screenshot
   review is a sanity check, not proof.

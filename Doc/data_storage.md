@@ -440,6 +440,7 @@ A lease, not a log: rows go away on disconnect, or by themselves after a crash. 
 | username | TEXT | 成员 username, indexed |
 | role | TEXT | `owner` / `member` |
 | joined_at | DATETIME | UTC |
+| last_read_at | DATETIME | UTC，上次打开这个群的时间；空 = 没打开过，未读从 joined_at 算起。加这一列时老成员都填当时的时间 |
 
 > `group_id + username` 唯一。owner 同时是 member 表里 role=owner 的一行。
 > 独立概念：群组成员 ≠ 好友关系，拉人只校验用户存在，不校验 friendship。

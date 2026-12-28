@@ -24,7 +24,6 @@ import {
   Megaphone,
   MessageSquare,
   UserRound,
-  Users,
   MapPin,
   Globe,
   Moon,
@@ -73,8 +72,7 @@ export const NAV_SECTIONS = [
   {
     key: 'social', title: 'nav.social', icon: MessagesSquare,
     items: [
-      { to: '/friends',  icon: UserRound,     label: 'nav.friends' },
-      { to: '/groups',   icon: Users,         label: 'nav.groups' },
+      { to: '/friends',  icon: UserRound,     label: 'nav.chats' },
       { to: '/feedback', icon: MessageSquare, label: 'nav.messageBoard',  dockLabel: 'nav.dock.messageBoard', guest: true },
       { to: '/places',   icon: MapPin,        label: 'nav.places' },
     ],
