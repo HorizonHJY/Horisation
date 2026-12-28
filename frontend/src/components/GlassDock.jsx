@@ -1,15 +1,20 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import DockRow, { ROW_FIT } from './DockRow'
-import { dockFor } from '../lib/navDock'
+import ArchMark from './ArchMark'
+import DockItem from './DockItem'
+import DockMenu from './DockMenu'
+import { countIn, dockFor } from '../lib/navDock'
 import { useI18n } from '../i18n'
 import './GlassDock.css'
 
 /**
- * The phone's bottom switcher: a floating glass bar with every page of the
- * group you are in that you may open. Which pages, and whether there is a
- * bar at all, is decided by lib/navDock.js from the same map and the same
- * permission gate as the sidebar. Never rendered on a desktop width.
+ * The phone's navigation: one floating glass bar on every page.
+ *
+ * Left, always: the logo, with the name of the section you are in under it.
+ * A tap raises the menu (DockMenu): Home, the sections, Settings.
+ * Right: inside a section its pages, the current one raised with its name;
+ * elsewhere the sections, all named. What shows for whom is lib/navDock.js,
+ * the same map and the same gate as the sidebar. Never on a desktop width.
  *
  * It steps aside (slides away, leaves the tab order) while something else
  * owns the bottom of the screen: an open chat, a chat input on the page, the
@@ -33,10 +38,9 @@ const TYPING = `textarea, [contenteditable="true"], input${NO_KEYBOARD.map(t => 
 const KEYBOARD_MIN = 140   // px the visual viewport must lose before it counts as a keyboard
 
 /** True while an obstacle is on the page, a text field has focus or the keyboard is up. */
-function useDockObstructed(enabled, forced) {
+function useDockObstructed() {
   const [obstructed, setObstructed] = useState(false)
   useEffect(() => {
-    if (!enabled) { setObstructed(false); return }
     let frame = 0
     const check = () => {
       frame = 0
@@ -61,50 +65,75 @@ function useDockObstructed(enabled, forced) {
       document.removeEventListener('focusout', schedule)
       window.visualViewport?.removeEventListener('resize', schedule)
     }
-  }, [enabled])
-  return obstructed || forced
-}
-
-/** The bar itself, given its pages. */
-export function DockBar({ dock, counts = {}, away = false }) {
-  const { t } = useI18n()
-  const { items, activeIndex } = dock
-  return (
-    <nav
-      className={`glass-dock${away ? ' is-away' : ''}`}
-      aria-label={t('shell.dock', { group: t(dock.title) })}
-      data-group={dock.key}
-      style={{ '--dock-slots': Math.min(items.length, ROW_FIT) }}
-      {...(away ? { inert: '' } : {})}
-    >
-      <DockRow key={dock.key} items={items} activeIndex={activeIndex} counts={counts} away={away} />
-    </nav>
-  )
+  }, [])
+  return obstructed
 }
 
 /**
- * @param user        the signed-in user, or null for a guest
- * @param counts      { [path]: number } — red counts, same numbers as the sidebar
- * @param suppressed  no bar at all (desktop width): nothing is rendered
- * @param away        step aside for now (the phone drawer is open): the bar
- *                    stays mounted, so closing the drawer does not replay its
- *                    entrance or change the page's height
+ * @param user    the signed-in user, or null for a guest
+ * @param counts  { [path]: number }: red counts, same numbers as the sidebar
  */
-export default function GlassDock({ user, counts = {}, suppressed = false, away = false }) {
+export default function GlassDock({ user, counts = {} }) {
+  const { t } = useI18n()
   const { pathname } = useLocation()
-  const dock = suppressed ? null : dockFor(pathname, user)
-  const obstructed = useDockObstructed(!!dock, away)
-  const shown = !!dock && !obstructed
+  const [open, setOpen] = useState(false)
+  const dock = useRef(null)
+  const logo = useRef(null)
+  const away = useDockObstructed()
+  const { key, label, items, activeIndex, menu } = dockFor(pathname, user)
+  const sum = (list) => list.reduce((n, i) => n + countIn(i, counts), 0)
+  const elsewhere = sum(menu) - sum(items)   // waits in a section this bar does not show
 
   // Pages and toasts make room through two body classes (see GlassDock.css):
-  // has-dock = this page has a bar, dock-up = the bar is on screen right now.
-  const exists = !!dock
+  // has-dock = there is a bar, dock-up = it is on screen right now.
   useEffect(() => {
-    document.body.classList.toggle('has-dock', exists)
-    document.body.classList.toggle('dock-up', shown)
+    document.body.classList.add('has-dock')
+    document.body.classList.toggle('dock-up', !away)
     return () => document.body.classList.remove('has-dock', 'dock-up')
-  }, [exists, shown])
+  }, [away])
+  // The menu is out of reach once shut: focus inside it goes back to the logo.
+  const close = () => {
+    if (dock.current.querySelector('.dock-menu').contains(document.activeElement)) logo.current.focus({ preventScroll: true })
+    setOpen(false)
+  }
+  useEffect(close, [pathname, away])
 
-  if (!dock) return null
-  return <DockBar dock={dock} counts={counts} away={obstructed} />
+  return (
+    <div
+      ref={dock}
+      className={`dock${open ? ' is-open' : ''}`}
+      onKeyDown={e => { if (open && e.key === 'Escape') { setOpen(false); logo.current.focus() } }}
+      onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}
+    >
+      <div className="dock__veil" onClick={close} onTouchMove={close} />
+      <div className={`glass-dock${away ? ' is-away' : ''}`} data-section={key} {...(away ? { inert: '' } : {})}>
+        <button
+          ref={logo}
+          type="button"
+          className="glass-dock__logo"
+          onClick={() => (open ? close() : setOpen(true))}
+          aria-expanded={open}
+          aria-controls="dock-menu"
+          aria-label={[t(label), t(open ? 'shell.closeMenu' : 'shell.openMenu'), elsewhere > 0 && t('shell.waiting', { count: elsewhere })].filter(Boolean).join(', ')}
+        >
+          <ArchMark small />
+          {elsewhere > 0 && <i className="glass-dock__dot" />}
+          <span key={label} className="glass-dock__where">{t(label)}</span>
+        </button>
+        <nav
+          key={activeIndex < 0 ? 'sections' : key}
+          className={`glass-dock__pages${activeIndex < 0 ? ' is-sections' : ''}`}
+          aria-label={t('shell.dock', { group: t(label) })}
+          style={{ '--dock-slots': items.length }}
+          onClick={close}
+        >
+          {activeIndex >= 0 && (
+            <span className="glass-dock__thumb" aria-hidden="true" style={{ transform: `translateX(${activeIndex * 100}%)` }} />
+          )}
+          {items.map((item, i) => <DockItem key={item.to} item={item} active={i === activeIndex} count={countIn(item, counts)} />)}
+        </nav>
+      </div>
+      <DockMenu rows={menu} current={key} counts={counts} open={open} onPick={close} />
+    </div>
+  )
 }

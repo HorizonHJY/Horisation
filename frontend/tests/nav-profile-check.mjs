@@ -1,8 +1,8 @@
 // Browser checks for the three 2026-12-07 fixes, against a real Flask + Vite
 // stack (no API mocks; see README.md for the seed and ports):
 //
-//  A. Sidebar: the page you are on is listed once, under its section, and is
-//     the only row lit; Home is the first row.
+//  A. Sidebar (1440) and the phone's bar (390): the page you are on is listed
+//     once, under its section, and is the only one lit.
 //  B. Admin → Invite Codes: quick link scrolls to the section; a rejected
 //     create keeps the modal open and shows the server message inside it; a
 //     good create closes the modal, refreshes the table and scrolls to it;
@@ -56,28 +56,31 @@ async function newPage({ lang, width, login, nav = 'closed' }) {
   return { context, page, noise }
 }
 
-// ── A. Sidebar: the current page once, under its section ────────────────────
+// ── A. The current page once: in the sidebar under its section; on a phone in
+//       the bar, its section marked in the menu ─────────────────────────────
 async function navFlow({ lang, width }) {
   const ctx = `nav ${lang}@${width}`
   const d = DICT[lang]
   const { context, page, noise } = await newPage({ lang, width, login: { user: 'seller', pass: 'seller-pass' }, nav: 'open' })
   try {
     await page.goto(`${BASE}/market`)
-    const sidebar = page.locator('.sidebar')
-    await sidebar.waitFor()
-    if (width === 390) {
-      await page.getByRole('button', { name: d.shell.openMenu }).click()
-      await page.locator('.sidebar.sidebar-open').waitFor()
+    const phone = width === 390
+    await page.locator(phone ? '.glass-dock' : '.sidebar').waitFor()
+    if (phone) {
+      await page.locator('.glass-dock__logo').click()
+      await page.locator('.dock-menu').waitFor()
+      const row = await page.locator('.dock-menu__row[aria-current]').allTextContents()
+      if (row.join() !== d.nav.community) fail(ctx, `menu row marked: ${JSON.stringify(row)}`)
     }
-    const items = await sidebar.locator('.nav-item').evaluateAll(els => els.map(el => ({
-      text: el.textContent.trim(), active: el.classList.contains('active'),
-      section: el.closest('.nav-section')?.querySelector('.nav-title__text')?.textContent.trim() || '',
+    const items = await page.locator(phone ? '.glass-dock__item' : '.sidebar .nav-item').evaluateAll(els => els.map(el => ({
+      text: el.textContent.trim(), active: el.hasAttribute('aria-current'),
+      section: (el.closest('.nav-section')?.querySelector('.nav-title__text') || document.querySelector('.glass-dock__where'))?.textContent.trim() || '',
     })))
     const market = items.filter(i => i.text === d.nav.market)
     if (market.length !== 1) fail(ctx, `Market label appears ${market.length} times: ${JSON.stringify(market)}`)
     if (!market[0]?.active) fail(ctx, 'Market item is not marked active')
     if (market[0]?.section !== d.nav.community) fail(ctx, `Market sits under "${market[0]?.section}", not ${d.nav.community}`)
-    if (items[0]?.text !== d.nav.home) fail(ctx, `Home is not the first row: ${items[0]?.text}`)
+    if (!phone && items[0]?.text !== d.nav.home) fail(ctx, `Home is not the first row: ${items[0]?.text}`)
     const actives = items.filter(i => i.active)
     if (actives.length !== 1) fail(ctx, `active items: ${JSON.stringify(actives)}`)
     await page.waitForTimeout(300)

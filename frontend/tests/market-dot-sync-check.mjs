@@ -40,26 +40,23 @@ try {
         localStorage.setItem('theme', theme)
         localStorage.setItem('archbay.market.seen', '1970-01-01T00:00:00Z')
       }, theme)
-      const marketLink = page.locator('.nav-item[href="/market"]')
-      const badge = marketLink.locator('.badge')
+      // A phone shows the count in the menu that the bar's logo raises, a desktop in the sidebar.
+      const phone = viewport.width < 768
+      const marketLink = page.locator(phone ? '.dock-menu__row[href="/market"]' : '.nav-item[href="/market"]')
+      const badge = marketLink.locator(phone ? '.dock-menu__count' : '.badge')
+      const waitForCount = async (n) => { await badge.getByText(String(n), { exact: true }).waitFor() }
       const receive = (event, payload = {}) => page.evaluate(
         ({ event, payload }) => window.__hzFakeSocket.receive(event, payload), { event, payload },
       )
-      const openSidebar = async () => {
-        if (await page.locator('.sidebar').getAttribute('inert') !== null) {
-          await page.locator('.hamburger-btn').click()
-        }
-        await page.waitForFunction(() => {
-          const sidebar = document.querySelector('.sidebar')
-          const rect = sidebar.getBoundingClientRect()
-          return !sidebar.hasAttribute('inert') && rect.left >= 0 && rect.right <= innerWidth
-        })
+      const openMenu = async () => {
+        const shut = phone ? '.dock:not(.is-open)' : '.sidebar[inert]'
+        if (await page.locator(shut).count()) await page.locator(phone ? '.glass-dock__logo' : '.hamburger-btn').click()
         await marketLink.waitFor({ state: 'visible' })
       }
       try {
         await page.goto(server.base + '/feedback', { waitUntil: 'networkidle' })
-        await openSidebar()
-        await page.waitForFunction(() => document.querySelector('.nav-item[href="/market"] .badge')?.textContent === '2')
+        await openMenu()
+        await waitForCount(2)
         assert.equal(await badge.isVisible(), true, 'badge visible at this viewport')
         assert.equal(await page.evaluate(() => localStorage.getItem('archbay.market.seen')), null)
         assert.ok(requests.snapshots.length > 0)
@@ -86,7 +83,7 @@ try {
         const snapshotsBefore = requests.snapshots.length
         count = 3
         await receive('connect')
-        await page.waitForFunction(() => document.querySelector('.nav-item[href="/market"] .badge')?.textContent === '3')
+        await waitForCount(3)
         assert.ok(requests.snapshots.length > snapshotsBefore)
         await Promise.all([
           page.waitForResponse(response => response.url().endsWith('/api/market/seen') && response.request().method() === 'POST'),
@@ -95,7 +92,7 @@ try {
         await page.waitForURL('**/market')
         await page.waitForFunction(() => document.querySelector('.market-page') || location.pathname === '/market')
         assert.ok(requests.seen.length > 0, 'entry posts seen')
-        await openSidebar()
+        await openMenu()
         await badge.waitFor({ state: 'detached' })
         const seenBefore = requests.seen.length
         await Promise.all([

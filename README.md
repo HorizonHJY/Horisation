@@ -81,7 +81,7 @@ Pulls latest code, installs deps, builds frontend, restarts service.
 |------|----------|
 | `Doc/project_intro.md` | Full architecture & feature overview |
 | `Doc/data_storage.md` | How and where data is stored |
-| [Doc/navigation.md](Doc/navigation.md) | The five sections, the rules for adding a page, and the phone's bottom glass switcher |
+| [Doc/navigation.md](Doc/navigation.md) | The five sections, the rules for adding a page, and the phone's glass bar at the bottom |
 | [Doc/announcements.md](Doc/announcements.md) | Site notices, visibility, shared seen state and admin API |
 | [Doc/polls.md](Doc/polls.md) | Home feature voting: rules, counting, tables and API |
 | [Doc/stickers.md](Doc/stickers.md) | Cat stickers: how they are stored and drawn, how to add one, tests |

@@ -740,7 +740,7 @@ export default function CheeseThief() {
   }
 
   const stageMode = !room ? 'entry' : room.status !== 'playing' || !room.in_room ? 'lobby' : phaseName
-  // From the deal to the last vote the phone's bottom switcher steps aside
+  // From the deal to the last vote the phone's bottom bar steps aside
   // (DOCK_OBSTACLES in GlassDock.jsx looks for this class).
   const inRound = live && room.in_room
 

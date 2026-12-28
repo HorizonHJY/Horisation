@@ -53,13 +53,8 @@ const en = {
       "poker": "Keep the chip count for a game at a real table"
     },
     "dock": {
-      "gomoku": "Gomoku",
-      "undercover": "Undercover",
       "travel": "Travel",
-      "messageBoard": "Board",
-      "truthOrDare": "Truth",
-      "cheeseThief": "Cheese",
-      "poker": "Poker"
+      "messageBoard": "Board"
     }
   },
   "shell": {

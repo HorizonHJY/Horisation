@@ -2,11 +2,11 @@ import React from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n'
 
-const fmtCount = (n) => (n > 99 ? '99+' : String(n))
+export const fmtCount = (n) => (n > 99 ? '99+' : String(n))
 
 /**
- * One page on the dock. Only the current one shows its name; the others are
- * an icon whose name is read out (`aria-label`, the full menu name).
+ * One place on the dock. Inside a section only the current one shows its
+ * name; the others are an icon whose name is read out (`aria-label`).
  */
 export default function DockItem({ item, active, count = 0 }) {
   const { t } = useI18n()

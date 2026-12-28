@@ -1,18 +1,18 @@
 /**
- * The site's map, in one place: the sidebar and the phone's bottom switcher
- * both render it (lib/navDock.js decides who sees what).
+ * The site's map, in one place: the sidebar and the phone's bottom bar both
+ * render it (lib/navDock.js decides who sees what).
  *
  * Five sections at most, Home included; five entries at most in each. Past
  * that, a section holds groups (an item with its own `items`, five at most):
- * the sidebar lists the groups only, and a group's page is where one of its
- * pages is picked (pages/FunGroup.jsx). A new feature goes into a section
- * that exists. The rules: Doc/navigation.md.
+ * the sidebar and the bar list the groups only, and a group's page is where
+ * one of its pages is picked (pages/FunGroup.jsx). A new feature goes into
+ * a section that exists. The rules: Doc/navigation.md.
  *
  * `feature` gates an item through features.js; an item without one is open
  * to every member. A section or group with nothing visible is not rendered.
- * `dockLabel` is a shorter name for the switcher's narrow slot, at most
- * about 70 px wide; keep it a part of the full label. A section's `icon` is
- * for the phone; the sidebar shows its title only.
+ * `dockLabel` is a shorter name for the bar's narrow slot, at most about
+ * 70 px wide; keep it a part of the full label. A section's `icon` is for
+ * the phone; the sidebar shows its title only.
  */
 
 import {
@@ -99,16 +99,16 @@ export const NAV_SECTIONS = [
              in App.jsx when opening it. Farm is open to every member. */
           { to: '/pet',               icon: Cat,    label: 'nav.pet',    card: 'pet', roleOnly: 'horizon' },
           { to: '/farm',              icon: Sprout, label: 'nav.farm',   card: 'farm' },
-          { to: '/fun/gomoku-online', icon: Globe,  label: 'nav.gomoku', card: 'gomoku', dockLabel: 'nav.dock.gomoku' },
+          { to: '/fun/gomoku-online', icon: Globe,  label: 'nav.gomoku', card: 'gomoku' },
         ],
       },
       {
         key: 'party', to: '/fun/party', icon: PartyPopper, label: 'nav.party',
         items: [
-          { to: '/fun/truth-or-dare', icon: Sparkles,     label: 'nav.truthOrDare', card: 'truth-or-dare', dockLabel: 'nav.dock.truthOrDare' },
-          { to: '/fun/undercover',    icon: VenetianMask, label: 'nav.undercover',  card: 'undercover',    dockLabel: 'nav.dock.undercover' },
-          { to: '/fun/cheese-thief',  icon: Rat,          label: 'nav.cheeseThief', card: 'cheese-thief',  dockLabel: 'nav.dock.cheeseThief' },
-          { to: '/fun/poker',         icon: Spade,        label: 'nav.poker',       card: 'poker',         dockLabel: 'nav.dock.poker' },
+          { to: '/fun/truth-or-dare', icon: Sparkles,     label: 'nav.truthOrDare', card: 'truth-or-dare' },
+          { to: '/fun/undercover',    icon: VenetianMask, label: 'nav.undercover',  card: 'undercover' },
+          { to: '/fun/cheese-thief',  icon: Rat,          label: 'nav.cheeseThief', card: 'cheese-thief' },
+          { to: '/fun/poker',         icon: Spade,        label: 'nav.poker',       card: 'poker' },
         ],
       },
     ],
@@ -127,7 +127,8 @@ export const NAV_SECTIONS = [
 export const NAV_ITEMS = NAV_SECTIONS.flatMap(s => s.items.flatMap(i => [i, ...(i.items || [])]))
 
 /* Settings is not a section: the sidebar pins it in the footer under the
-   scrollable map, and the avatar in the topbar opens the same page. It also
+   scrollable map, the phone's bar lists it last in its menu, and the avatar
+   in the topbar opens the same page. It also
    holds the public profile link, the admin links and Log Out. Signed-in
    only; a guest has nothing to set. */
 export const SETTINGS_ITEM = { to: '/profile', icon: Settings, label: 'nav.settings' }

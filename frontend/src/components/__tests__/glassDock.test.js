@@ -13,8 +13,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { StaticRouter } from 'react-router-dom/server.js'
 import { createServer } from 'vite'
 
-import { NAV_SECTIONS } from '../../nav.js'
-
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')   // frontend/
 const vite = await createServer({
   configFile: resolve(ROOT, 'vite.config.js'),
@@ -25,7 +23,7 @@ const vite = await createServer({
   optimizeDeps: { noDiscovery: true, include: [] },
 })
 after(() => vite.close())
-const { default: GlassDock, DockBar, DOCK_OBSTACLES } = await vite.ssrLoadModule('/src/components/GlassDock.jsx')
+const { default: GlassDock, DOCK_OBSTACLES } = await vite.ssrLoadModule('/src/components/GlassDock.jsx')
 const { LangProvider } = await vite.ssrLoadModule('/src/i18n/index.jsx')
 
 const HORIZON = { username: 'horizon', role: 'horizon' }
@@ -34,75 +32,72 @@ const render = (path, props = {}) => renderToStaticMarkup(
     React.createElement(LangProvider, { user: null },
       React.createElement(GlassDock, { user: HORIZON, ...props }))),
 )
+// the bar comes first in the markup, then the menu its logo raises
+const parts = (html) => { const at = html.indexOf('<nav id="dock-menu"'); return { bar: html.slice(0, at), menu: html.slice(at) } }
 const links = (html) => [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>/g)].map(m => ({ href: m[1], tag: m[0] }))
+const inBar = (html) => links(parts(html).bar), inMenu = (html) => links(parts(html).menu)
+const logo = (html) => html.match(/<button[^>]*class="glass-dock__logo"[^>]*>/)[0]
 
-test('one labelled nav with every page of the group', () => {
+test('in a section: its pages in one labelled nav, its name under the logo', () => {
   const html = render('/tasks')
-  assert.equal((html.match(/<nav /g) || []).length, 1)
-  assert.match(html, /aria-label="Community pages"/)
-  assert.match(html, /data-group="community"/)
-  assert.deepEqual(links(html).map(l => l.href), ['/market', '/tasks', '/sublets', '/fx'])
-  assert.deepEqual(links(render('/farm')).map(l => l.href), ['/pet', '/farm', '/fun/gomoku-online'])
-  assert.deepEqual(links(render('/fun/games')).map(l => l.href), ['/fun/tests', '/fun/games', '/fun/party'])
+  assert.match(html, /<nav class="glass-dock__pages" aria-label="Community pages"/)
+  assert.match(html, /data-section="community"/)
+  assert.match(html, /glass-dock__where">Community</)
+  assert.deepEqual(inBar(html).map(l => l.href), ['/market', '/tasks', '/sublets', '/fx'])
+  assert.deepEqual(inBar(render('/farm')).map(l => l.href), ['/fun/tests', '/fun/games', '/fun/party'])
 })
 
-test('an icon without visible text still has its full name', () => {
-  const names = links(render('/fun/undercover')).map(l => l.tag.match(/aria-label="([^"]+)"/)?.[1])
-  assert.deepEqual(names, ['Truth or Dare', 'Who Is Undercover', 'Cheese Thief', 'Poker Chips'])
+test('the current page, and only it, is marked, and the pill stands on it', () => {
+  const html = render('/sublets')
+  for (const mark of ['aria-current="page"', 'is-active']) assert.deepEqual(inBar(html).filter(l => l.tag.includes(mark)).map(l => l.href), ['/sublets'])
+  assert.match(html, /glass-dock__thumb" aria-hidden="true" style="transform:translateX\(200%\)"/)
+  assert.deepEqual(inBar(render('/farm')).filter(l => l.tag.includes('is-active')).map(l => l.href), ['/fun/games'])
 })
 
-test('the current page, and only it, is marked', () => {
-  const html = render('/fx')
-  assert.deepEqual(links(html).filter(l => l.tag.includes('aria-current="page"')).map(l => l.href), ['/fx'])
-  assert.deepEqual(links(html).filter(l => l.tag.includes('is-active')).map(l => l.href), ['/fx'])
+test('on Home and in Settings: the sections, none marked, no pill', () => {
+  for (const [path, name] of [['/home', 'Home'], ['/profile', 'Settings'], ['/admin/system', 'Settings'], ['/u/mia', 'Home']]) {
+    const html = render(path)
+    assert.match(html, /glass-dock__pages is-sections/, path)
+    assert.ok(html.includes(`glass-dock__where">${name}<`), path)
+    assert.deepEqual(inBar(html).map(l => l.tag.match(/aria-label="([^"]+)"/)[1]), ['Community', 'Social', 'Fun', 'Tools'], path)
+    assert.ok(!html.includes('glass-dock__thumb') && !parts(html).bar.includes('aria-current'), path)
+  }
 })
 
-test('counts show on their page only, are read out, and are capped at 99+', () => {
-  const html = render('/feedback', { counts: { '/friends': 3, '/market': 0 } })
-  const friends = links(html).find(l => l.href === '/friends').tag
-  assert.match(friends, /aria-label="Friends, 3 waiting"/)
-  assert.equal((html.match(/glass-dock__count/g) || []).length, 1)
-  assert.match(html, /glass-dock__count" aria-hidden="true">3</)
+test('the menu: Home, every section, Settings; the row you are in marked; shut and out of reach at first', () => {
+  const html = render('/friends')
+  assert.deepEqual(inMenu(html).map(l => l.href), ['/home', '/market', '/friends', '/fun/tests', '/hormemo', '/profile'])
+  assert.deepEqual(inMenu(html).filter(l => l.tag.includes('aria-current')).map(l => l.href), ['/friends'])
+  assert.match(html, /<nav id="dock-menu"[^>]*inert=""/)
+  assert.match(logo(html), /aria-expanded="false" aria-controls="dock-menu" aria-label="Social, Open the menu"/)
+})
+
+test('counts: on their page, on their section, capped at 99+, and a dot on the logo for what is elsewhere', () => {
+  const counts = { '/friends': 3, '/market': 0 }
+  const there = render('/feedback', { counts })
+  assert.match(inBar(there).find(l => l.href === '/friends').tag, /aria-label="Friends, 3 waiting"/)
+  assert.equal((parts(there).bar.match(/glass-dock__count/g) || []).length, 1)
+  assert.ok(!there.includes('glass-dock__dot'))
+  const elsewhere = render('/market', { counts })
+  assert.match(elsewhere, /glass-dock__dot/)
+  assert.match(logo(elsewhere), /aria-label="Community, Open the menu, 3 waiting"/)
+  assert.match(parts(elsewhere).menu, /dock-menu__count" aria-label="3 waiting">3</)
+  const home = render('/home', { counts })
+  assert.match(inBar(home).find(l => l.href === '/friends').tag, /aria-label="Social, 3 waiting"/)
+  assert.ok(!home.includes('glass-dock__dot'))
   assert.match(render('/market', { counts: { '/market': 250 } }), />99\+</)
 })
 
-test('a role without Bill Split gets the other two tools', () => {
+test('a role without Bill Split gets the other two tools; a guest gets no Settings', () => {
   const html = render('/travel', { user: { username: 'u', role: 'user' } })
-  assert.deepEqual(links(html).map(l => l.href), ['/hormemo', '/travel'])
+  assert.deepEqual(inBar(html).map(l => l.href), ['/hormemo', '/travel'])
   assert.match(html, /--dock-slots:2/)
+  assert.ok(!inMenu(render('/market', { user: null })).some(l => l.href === '/profile'))
 })
 
-test('more than five pages: all of them, in a row that scrolls, five slots wide', () => {
-  const items = NAV_SECTIONS.filter(s => ['community', 'toolkit'].includes(s.key)).flatMap(s => s.items)
-  const bar = (n) => renderToStaticMarkup(React.createElement(StaticRouter, { location: '/' },
-    React.createElement(LangProvider, { user: null }, React.createElement(DockBar, { dock: { key: 'k', title: 'nav.community', items: items.slice(0, n), activeIndex: 3 } }))))
-  assert.equal(links(bar(7)).length, 7)
-  assert.match(bar(7), /glass-dock__row is-scroll/)
-  assert.match(bar(7), /--dock-slots:5/)
-  assert.ok(!bar(5).includes('is-scroll'))
-})
-
-test('the pill is told which place to take', () => {
-  assert.match(render('/sublets'), /glass-dock__thumb" aria-hidden="true" style="transform:translateX\(200%\)"/)
-})
-
-test('short names are used where the menu name is long', () => {
-  const party = render('/fun/undercover')
-  assert.ok(party.includes('>Truth</span>') && party.includes('>Undercover</span>'))
+test('short names are used where the menu name is long, the full one is read out', () => {
   assert.ok(render('/travel').includes('>Travel</span>'))
-})
-
-test('nothing is rendered on Home, when suppressed, or with one page left', () => {
-  assert.equal(render('/home'), '')
-  assert.equal(render('/profile'), '')
-  assert.equal(render('/market', { suppressed: true }), '')
-  assert.equal(render('/feedback', { user: null }), '')
-})
-
-test('away keeps the bar mounted but out of reach (the phone drawer)', () => {
-  const html = render('/market', { away: true })
-  assert.match(html, /class="glass-dock is-away"/)
-  assert.match(html, /<nav [^>]*inert=""/)
+  assert.match(inBar(render('/feedback'))[2].tag, /aria-label="Message Board"/)
 })
 
 test('the obstacle list names the chat, the group input and the batch bar', () => {
@@ -115,7 +110,7 @@ test('the stylesheet keeps its promises', () => {
   // real glass: blur, and the standard property after the prefixed one
   // Literal values, never var(): some iPhone Safari versions drop a custom
   // property in -webkit-backdrop-filter. Light on the base rule, dark on its own.
-  const light = 'blur(5px) saturate(190%) contrast(0.56) brightness(1.28)', darkBlur = 'blur(5px) saturate(190%) brightness(0.42)'
+  const light = 'blur(5px) saturate(190%) contrast(0.46) brightness(1.34)', darkBlur = 'blur(5px) saturate(190%) brightness(0.42)'
   const base = css.slice(css.indexOf('\n.glass-dock {'), css.indexOf('\n}', css.indexOf('\n.glass-dock {')))
   assert.ok(base.includes(`\n  -webkit-backdrop-filter: ${light};\n  backdrop-filter: ${light};`), 'light blur, prefixed first')
   const darkRule = css.match(/\[data-theme="dark"\] \.glass-dock \{([^}]*)\}/)[1]
@@ -133,13 +128,13 @@ test('the stylesheet keeps its promises', () => {
   assert.match(css, /@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\)/)
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/)
   // phone only, clear of the home indicator
-  assert.match(css, /@media \(min-width: 768px\) \{\s*\.glass-dock \{ display: none; \}/)
+  assert.match(css, /@media \(min-width: 768px\) \{\s*\.dock \{ display: none; \}/)
   assert.match(css, /bottom: calc\(var\(--dock-gap\) \+ env\(safe-area-inset-bottom, 0px\)\)/)
   // the page makes room
   assert.match(css, /body\.has-dock \.page-content::after/)
   // every colour is a token defined for both themes; no literal in the component sheet
   assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(css), 'no colour literals in GlassDock.css')
-  const used = [...new Set([...css.matchAll(/var\((--dock-(?:tint|edge|sheen|glow|rim|shadow|thumb|ink)[a-z-]*)/g)].map(m => m[1]))]
+  const used = [...new Set([...css.matchAll(/var\((--dock-(?:tint|edge|sheen|glow|rim|shadow|thumb|ink|line|menu|veil)[a-z-]*)/g)].map(m => m[1]))]
   assert.ok(used.length >= 10)
   const dark = tokens.slice(tokens.indexOf('[data-theme="dark"] {'))
   for (const name of used) {
