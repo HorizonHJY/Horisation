@@ -673,30 +673,32 @@ whichever of these the change touched, and commit them in the same push:
 
 | Doc | Update when |
 |-----|-------------|
-| `Doc/log.md` | **Always.** Insert the dated entry directly under the *Latest Summary* heading (not at the top of the file) and rewrite *Current Status* as the five fixed lines — see the rules below. |
+| The commit body | **Always.** 原因、改法、验证, plus 决定 and 遗留 when there are any: Horizon_agent `constitution/coding.md` Rule 3. `Doc/log.md` is not yours to edit — see rule 1. |
 | `CLAUDE.md` | A route, file, table, column or convention changed — the *Key Files* and *API Endpoints* tables must match the code. |
 | `PRODUCT.md` | Horizon confirmed a product decision ("Confirmed YYYY-MM-DD: …"). |
 | `Doc/ai_service.md` | Anything under `Backend/Service/ai/` or the tarot flow changed. |
 | Other `Doc/*.md` | The doc that owns the area (`groups.md`, `server.md`, `data_storage.md`, `mobile_ux_principles.md`, `dev_workflow.md`, `todo.md`). |
 
-### 文档规则（2026-12-19）
+### 文档规则（2026-12-19，日志部分 2026-12-27 改）
 
-1. **`Doc/log.md` 结构**：新条目一律插在「Latest Summary」标题正下方，不要写到文件顶部。每次发版重写「Current Status」，固定五行：线上版本、进行中、阻塞、下一步、更新日期。超过一个月的条目移到 `Doc/log-archive/年-月.md`（如 `Doc/log-archive/2026-12.md`）。
-2. **状态更新**：负责合并或发版的会话，要把对应条目里的「本地／未发布」改成「1.0.XX · 提交号 · 已上线」，不用「Release N+1」这类代号。每个版本至少一条日志。
+1. **`Doc/log.md` 只由 CTO 写**：PR 不改它。这条规则合并前已经开的 PR 保留已有条目，照常合并；要 rebase 的，在提交信息里加 `[no-docs]`。改动记在提交正文里，CTO 每天复盘时读当天的提交和分支，写成日志（步骤见 Horizon_agent `agents/cto.md` 的 Daily log）。当天的改动看 `git log`。新条目插在「Latest Summary」标题正下方。「Current Status」固定五行：线上版本、进行中、阻塞、下一步、更新日期（后面跟「已读到 `提交号`」）。超过一个月的条目移到 `Doc/log-archive/年-月.md`（如 `Doc/log-archive/2026-12.md`）。
+2. **状态写法**：条目标题写「已合并 · 未上线」或「1.0.XX · 提交号 · 已上线」，不用「Release N+1」这类代号；没合并的分支只在「进行中」写一行，标「未合并」。每个版本至少一条日志。
 3. **入口文件**：加或删一个用户能看到的功能时，同时更新 `README.md` 的功能表，每行链接到该功能的文档；删功能时也删掉本文件（`CLAUDE.md`）里对应的接口说明。
 4. **新领域**：没有对应文档时，新建 `Doc/<领域>.md` 并加进 `README.md` 的 Project Docs 目录。计划文件放进仓库的 `Doc/plans/`，不引用仓库外的路径。
 5. **证据写法（2026-12-24 改）**：测试和验收的图片不进仓库，放到 PR 里。
    - 截图、录屏、样例 PDF 不提交进 git。贴在 PR 描述或评论里，或者作为 CI 附件。本地先存到仓库外的目录；测试脚本默认写 `Doc/fix-shots/` 的，用 `SHOT_DIR` / `SHOTS_DIR` 指到仓库外，或者不要 `git add` 这些文件。
-   - 文字结论照旧留在仓库：结果写 `Doc/log.md`，只写结果和数字；测量数字和评审结论写 `Doc/fix-shots/<日期>-<主题>/verification.md`，这个目录以后只放文字文件。要指向图片时写 PR 链接，不写 `/tmp`、`/Users` 路径和运行编号。
+   - 文字结论照旧留在仓库：结果写进提交的「验证」，只写结果和数字；测量数字和评审结论写 `Doc/fix-shots/<日期>-<主题>/verification.md`，这个目录以后只放文字文件。要指向图片时写 PR 链接，不写 `/tmp`、`/Users` 路径和运行编号。
    - 上线前仍然要把 390 和 1440 的截图发给 Horizon 看，等他点头。
    - 产品本身要用的图片（`frontend/public/`、`frontend/src/` 里的图）不受影响。
    - 手上的工具没法把图片传到 PR 时，在 PR 里写明，并提一个可行的做法（例如让 CI 上传附件，或者把图直接发给 Horizon），不要改成提交进仓库。
    - 仓库里已有的旧截图先保留，不删，也不改写历史。
 
-A PreToolUse hook (`.claude/hooks/docs-before-push.sh`) blocks a `git push` whose
-commits change code but no `.md` file. It can only check that *some* doc moved,
-not that the right one did — that part is on you. For a change that truly needs
-no doc, put `[no-docs]` in a commit message.
+A PreToolUse hook (`.claude/hooks/docs-before-push.sh`) blocks a `git push`
+whose new commits change code if none of them has a 「验证：」 line, or if one also
+edits `Doc/log.md`. It cannot check that the record is true, that the right docs
+moved, or who is pushing — that part is on you. Commit and push in separate
+commands: it cannot see a commit made in the same command. For a change that
+truly needs no record, put `[no-docs]` in a commit message.
 
 ---
 
@@ -713,7 +715,7 @@ TREE=$(GIT_INDEX_FILE=/tmp/commit_index git write-tree)
 
 # 2. Create the commit object and advance the branch
 HEAD_SHA=$(cat .git/refs/heads/main)
-COMMIT=$(git commit-tree $TREE -p $HEAD_SHA -m "type(scope): message")
+COMMIT=$(git commit-tree $TREE -p $HEAD_SHA -F /tmp/commit_msg.txt)  # the file holds the subject and 原因、改法、验证
 echo $COMMIT > .git/refs/heads/main
 
 # 3. ALWAYS restore the default index afterward
