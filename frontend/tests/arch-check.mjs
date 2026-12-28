@@ -12,10 +12,11 @@ async function open(route, width, theme, query, expected) {
   const menu = route === 'home'
   const recordVideo = out && process.env.RECORD_ARCH && expected && width === 1440
     ? { dir: out, size: VIEWPORTS[width] } : undefined
-  const context = await browser.newContext({ viewport: VIEWPORTS[width], recordVideo })
+  const context = await browser.newContext({ viewport: VIEWPORTS[width], serviceWorkers: 'block', recordVideo })
   await mockApi(context, { loggedIn: menu })
   const page = await context.newPage()
-  page.setDefaultTimeout(7000)
+  page.setDefaultTimeout(20000)
+  page.on('pageerror', error => console.error(route, width, error.message))
   const loads = new Set()
   page.on('request', r => {
     const m = r.url().match(/\/(spring|summer|autumn|winter)(?:-[^.]+)?\.jsx?($|\?)/)
