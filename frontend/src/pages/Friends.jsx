@@ -1,59 +1,43 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
-import { SearchBox, TabBar, Toast, useToast } from '../components/ModuleShell'
+import { SearchBox, Toast, useToast } from '../components/ModuleShell'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
+import { Avatar, ChatHead, RowMenu, SendButton, StickerPanel, dayLabel, listTime } from '../components/ChatParts'
 import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import HandLoader from '../components/HandLoader'
 import LoadState from '../components/LoadState'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
-import { useI18n, errText } from '../i18n'
+import { useI18n, usePageTitle, errText } from '../i18n'
 import OfferSheet from '../components/OfferSheet'
 import { isOfferExpired } from '../lib/offers'
 import { parseTs } from '../i18n/fmt'
 import { useAuth, useNotifications } from '../App'
 import { mbtiChipClass, mbtiLabel } from '../lib/mbti'
 import { isImeEnter } from '../lib/enterSubmit'
-import { StickerPicker, StickerText, StickerToggle, useStickerInput } from '../components/Stickers'
+import { StickerText, StickerToggle, useStickerInput } from '../components/Stickers'
 import { parseJoinUrl, splitLinks } from '../lib/chatText'
+import { GroupCreate, GroupFinder, GroupPane, displayNameOr, useGroupCategories } from './Groups'
 
 /**
- * Friends — really the messages page.
+ * Chats: friends and groups in one list, the open one beside it.
  *
- * Two panes on a desktop, like Teams: the left rail holds four tabs (Chats,
- * Friends, Requests, Add) and the right pane holds the open conversation. On
- * a phone it is one pane at a time — list, tap, chat with a back arrow.
- *
- * Chats is the default and lists every conversation, newest first, including
- * people who are not friends (Market's Reach Out lets anyone write). Before
- * 2026-09-21 a non-friend's message raised the badge but had no row anywhere
- * to open it from.
- *
- * The contact-sharing state is one text chip with four values. Everything
- * else about a person lives behind "···", written as a full sentence — the
- * old row had five unlabelled icons, two of them the same eye meaning
- * opposite things.
+ * On a desktop the list is on the left and the conversation on the right; on
+ * a phone it is one at a time. The list holds, in this order: requests waiting
+ * for an answer, every conversation by last message (friends, groups, and
+ * people who are not friends, since Market lets anyone write), then the
+ * friends nobody has written to yet. The + adds a friend, finds a group or
+ * starts one. The group side of the pane is in Groups.jsx.
  */
+
+const GROUP_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 // Single-pane breakpoint; must match the `@media (max-width: 1023.98px)`
 // block in index.css that turns an open chat into a fixed full-screen pane.
 const SINGLE_PANE = '(max-width: 1023.98px)'
-
-function Avatar({ display, avatar, size = 40, online = false }) {
-  const { t } = useI18n()
-  const inner = avatar
-    ? <img src={avatar} alt="" style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover' }} />
-    : <div className="fr-av__fallback" style={{ width: size, height: size, fontSize: size * 0.4 }}>{display?.[0]?.toUpperCase() || '?'}</div>
-  return (
-    <span className="fr-av" style={{ width: size, height: size }}>
-      {inner}
-      {online && <span className="fr-av__dot" aria-label={t('friends.online')} />}
-    </span>
-  )
-}
 
 // MBTI chip next to the chat header's name. Null if the peer has no result or
 // hasn't opted into friends/public visibility — the server does the filtering.
@@ -71,34 +55,6 @@ function PeerMbtiChip({ username }) {
   return (
     <span className={`mbti-chip ${mbtiChipClass(m.type)}`} title={m.type_card?.nick || m.type}>{mbtiLabel(m)}</span>
   )
-}
-
-// ── Time helpers (St. Louis) ───────────────────────────────────────────────────
-const CT = { timeZone: 'America/Chicago' }
-
-function isSameCtDay(a, b) {
-  return a.toLocaleDateString('en-US', CT) === b.toLocaleDateString('en-US', CT)
-}
-
-// Day separators inside the open chat: today / yesterday / month-day.
-function cstDateLabel(isoStr, t, fmt) {
-  const d = parseTs(isoStr)
-  const now = new Date()
-  if (isSameCtDay(d, now)) return t('friends.today')
-  const yest = new Date(now); yest.setDate(yest.getDate() - 1)
-  if (isSameCtDay(d, yest)) return t('friends.yesterday')
-  return fmt.date(isoStr, 'long')
-}
-
-// Time column of the Chats list: today → short time, yesterday → "Yesterday", else short date.
-function listTime(isoStr, t, fmt) {
-  if (!isoStr) return ''
-  const d = parseTs(isoStr)
-  const now = new Date()
-  if (isSameCtDay(d, now)) return fmt.time(isoStr)
-  const yest = new Date(now); yest.setDate(yest.getDate() - 1)
-  if (isSameCtDay(d, yest)) return t('friends.yesterday')
-  return fmt.monthDay(isoStr)
 }
 
 // ── Message rendering ──────────────────────────────────────────────────────────
@@ -793,49 +749,6 @@ function previewText(content, isMine, t, fmt) {
   return (isMine ? t('friends.youPrefix') : '') + body
 }
 
-// ── "···" menu ─────────────────────────────────────────────────────────────────
-/* A small popover of full sentences. Outside click and Escape close it; the
-   items are real buttons so the keyboard reaches them. */
-function RowMenu({ label, items, align = 'right' }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef(null)
-  useEffect(() => {
-    if (!open) return
-    const onDoc = (e) => { if (!ref.current?.contains(e.target)) setOpen(false) }
-    const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', onDoc)
-    document.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey) }
-  }, [open])
-  return (
-    <span className="fr-more" ref={ref}>
-      <button type="button" className="fr-more__btn" aria-haspopup="menu" aria-expanded={open}
-              aria-label={label} onClick={() => setOpen(o => !o)}>
-        <i className="fas fa-ellipsis-h" aria-hidden="true" />
-      </button>
-      {open && (
-        <div className="fr-menu" role="menu" style={align === 'left' ? { left: 0, right: 'auto' } : undefined}>
-          {items.map((it, i) => it.section
-            ? <small key={i} className="fr-menu__sec">{it.section}</small>
-            : (
-              <button key={i} type="button" role="menuitem"
-                      className={`fr-menu__item${it.danger ? ' is-danger' : ''}`}
-                      onClick={() => { setOpen(false); it.onClick() }}>
-                <i className={`fas ${it.icon}`} aria-hidden="true" />{it.label}
-              </button>
-            ))}
-        </div>
-      )}
-    </span>
-  )
-}
-
-/* The contact-sharing chip. One of four things, always in words.
-   `fr-chip--contact` marks all four so the phone rule can drop them — a
-   contact chip is the only chip a row can do without (see personMenu).
-   `fr-chip--word` is the label span: in the narrow rail the word collapses
-   and the icon carries the meaning (title + aria-label keep it readable),
-   while the chat header keeps the full text. */
 function FriendSuggestions({ onStatusChange }) {
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -888,27 +801,51 @@ function FriendSuggestions({ onStatusChange }) {
   )
 }
 
+/** One line of the list. `children` sits under the last message. */
+function ChatRow({ avatar, name, time, last, count = 0, current, onClick, children }) {
+  return (
+    <button type="button" role="listitem" className={`fr-conv${count > 0 ? ' is-unread' : ''}`}
+            aria-current={current ? 'true' : undefined} onClick={onClick}>
+      {avatar}
+      <span className="fr-conv__body">
+        <span className="fr-conv__top">
+          <span className="fr-conv__name">{name}</span>
+          {time && <span className="fr-conv__time">{time}</span>}
+        </span>
+        <span className="fr-conv__last">{last}</span>
+        {children}
+      </span>
+      {count > 0 && <span className="fr-conv__count">{count > 99 ? '99+' : count}</span>}
+    </button>
+  )
+}
+
 export default function Friends() {
   const { user } = useAuth()
   const { t, fmt } = useI18n()
   const {
-    unreadMap, clearUnread,
-    friendRequests: pending, contactRequests: contactReqs,
-    dismissFriendRequest, dismissContactRequest, contactRequestFrom,
+    clearUnread, groupUnread,
+    friendRequests: pending, contactRequests: contactReqs, groupRequests,
+    dismissFriendRequest, dismissContactRequest, dismissGroupRequest, contactRequestFrom,
     refresh: refreshNotifications,
   } = useNotifications()
+  usePageTitle('nav.chats')
   const { socket } = useSocket()
   const location      = useLocation()
   const navigate      = useNavigate()
   const msgsRef       = useRef(null)
   const inputRef      = useRef(null)
   const activeChatRef = useRef(null)   // mirror of activeChat for socket handler
-  const tabRef        = useRef('chats')
+  const viewRef       = useRef('list')
 
-  const [tab, setTab]                 = useState('chats')
+  const [view, setView]               = useState('list')   // what the rail shows: 'list' | 'requests' | 'add'
+  // The right pane when it is not a friend's chat:
+  // { kind: 'group', group, from? } | { kind: 'find' } | { kind: 'create' }
+  const [side, setSide]               = useState(null)
+  const [groups, setGroups]           = useState([])
+  const categories                    = useGroupCategories()
   const [conversations, setConversations] = useState([])
   const [friends, setFriends]         = useState([])
-  const [friendFilter, setFriendFilter] = useState('')
   const [chatFilter, setChatFilter]   = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState([])
@@ -941,7 +878,7 @@ export default function Friends() {
   // Shape: { reqId, fromUser } | null
   const [approvePrompt, setApprovePrompt] = useState(null)
   const [toast, flash]                = useToast()
-  const [loading, setLoading]         = useState(false)
+  const [loading, setLoading]         = useState(true)
   // ─ Meetup state ─
   const [meetupPickerOpen, setMeetupPickerOpen] = useState(false)
   const [offerSheetOpen, setOfferSheetOpen] = useState(false)
@@ -960,8 +897,6 @@ export default function Friends() {
 
   const stickers = useStickerInput({ inputRef, value: chatInput, setValue: setChatInput, max: 1000,
     onFull: () => flash(t('stickers.full'), 'warning') })
-  const stickersUsed = useRef(false)   // the pictures load on first open, not with the chat
-  if (stickers.open) stickersUsed.current = true
 
   // ── Phone keyboard: follow the visual viewport ───────────────────────────
   // iOS never resizes the layout viewport for the keyboard (the
@@ -1044,11 +979,11 @@ export default function Friends() {
   // Opening a chat on a phone: the pane is fixed to the screen, so any scroll
   // the page kept from the list (or from an earlier keyboard pan) would only
   // show as page background under the composer. Start from the top.
-  const activeChatUser = activeChat?.username
+  const paneKey = activeChat?.username || side?.group?.id || side?.kind
   useEffect(() => {
-    if (!activeChatUser) return
+    if (!paneKey) return
     if (window.matchMedia('(max-width: 1023.98px)').matches && window.scrollY) window.scrollTo(0, 0)
-  }, [activeChatUser])
+  }, [paneKey])
 
   const friendSet = new Set(friends.map(f => f.username))
   const isFriend  = (username) => friendSet.has(username)
@@ -1058,6 +993,14 @@ export default function Friends() {
     const d = await api.get('/api/friends/conversations')
     if (d.ok) setConversations(d.conversations)
   }
+
+  async function loadGroups() {
+    const d = await api.get('/api/groups')
+    if (d.ok) setGroups(d.groups)
+  }
+  useSocketEvent('group_message', loadGroups)
+  useSocketEvent('group_added', loadGroups)
+  useSocketEvent('group_join_request_resolved', loadGroups)
 
   async function loadFriends() {
     const [fRes, cRes, sRes] = await Promise.all([
@@ -1097,23 +1040,17 @@ export default function Friends() {
     }
   }
 
-  // Friends and contact state are needed by every tab (the chip in the chat
-  // header, the "not friends" banner), so they load once up front.
-  useEffect(() => {
-    setLoading(true)
-    Promise.all([loadConversations(), loadFriends()]).finally(() => setLoading(false))
-  }, [])
+  // The list needs all three: conversations, groups, and the friends nobody
+  // has written to yet. Friends also decide the "not friends" banner.
+  const loadList = () => Promise.all([loadConversations(), loadGroups(), loadFriends()])
 
   useEffect(() => {
-    tabRef.current = tab
-    // Chats is a merged list of conversations and friends, so both have
-    // to come down before the "no messages yet" friends can show up
-    // underneath the conversation rows.
-    if (tab === 'chats')    { loadConversations(); loadFriends() }
-    if (tab === 'requests') loadPending()
-    if (tab === 'add')      loadSentRequests()
+    viewRef.current = view
+    if (view === 'list')     loadList().finally(() => setLoading(false))
+    if (view === 'requests') loadPending()
+    if (view === 'add')      loadSentRequests()
     else setSearchQuery('')
-  }, [tab])
+  }, [view])
 
   // Search as they type, a moment after the last key.
   useEffect(() => {
@@ -1135,10 +1072,9 @@ export default function Friends() {
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return
-      loadConversations()
       refreshOffers().catch(() => {})
-      if (tabRef.current === 'chats')    loadFriends()
-      if (tabRef.current === 'requests') loadPending()
+      loadList()
+      if (viewRef.current === 'requests') loadPending()
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
@@ -1408,6 +1344,17 @@ export default function Friends() {
     })
   }, [])
 
+  // Links from notifications and shared group links: ?with=<username>, ?g=<group id>.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const who = params.get('with')
+    const gid = params.get('g')
+    if (who == null && gid == null) return
+    navigate(location.pathname, { replace: true })
+    if (who) openChat(who)
+    else if (GROUP_ID.test(gid)) openGroupById(gid)
+  }, [location.search])
+
   // ── Actions ─────────────────────────────────────────────────────────────────
   const sendRequest = async (toUser) => {
     const d = await api.post('/api/friends/requests', { to_user: toUser })
@@ -1445,7 +1392,26 @@ export default function Friends() {
     }
   }
 
-  const openChat = async (person) => {
+  /** Show a group, the group finder or the new-group form instead of a friend. */
+  const openSide = (next) => {
+    closeChat()
+    setSide(next)
+  }
+
+  const openGroupById = async (gid) => {
+    let d = await api.get(`/api/groups/${gid}`)
+    if (!d.ok) d = await api.get(`/api/groups/${gid}/preview`)
+    if (d.ok) openSide({ kind: 'group', group: d.group })   // a group that is gone leaves the list as it is
+  }
+
+  /** `who` is a person ({ username, display_name, … }) or just a username. */
+  const openChat = async (who) => {
+    let person = who
+    if (typeof who === 'string') {
+      const d = await api.get(`/api/auth/users/${encodeURIComponent(who)}/public`)
+      person = d.ok ? d.user : { username: who, display_name: who }
+    }
+    setSide(null)
     activeChatRef.current = person
     activeChatForLoad.current = person
     // NotificationsProvider listens for every message app-wide; this tells it
@@ -1487,6 +1453,7 @@ export default function Friends() {
     activeChatForLoad.current = null
     window.__hzActiveChatWith = null
     setActiveChat(null)
+    setSide(null)
     setInterestDraft(null)
     setOfferSheetOpen(false)
     setChatHistory([])
@@ -1496,22 +1463,18 @@ export default function Friends() {
     setNewBelow(0)
   }
 
-  // Escape closes the open chat without touching the message compose: when
-  // the compose has focus, let it keep its native behaviour (clear IME,
-  // close autocomplete) and only close on empty.
+  // Escape closes the open pane, but never while a field with text in it has
+  // focus, and never a half-filled new-group form.
   useEffect(() => {
-    if (!activeChat) return
+    if (!paneKey || side?.kind === 'create') return
     const onKey = (e) => {
       if (e.key !== 'Escape') return
-      if (stickers.open) { stickers.setOpen(false); return }
-      const target = e.target
-      const inCompose = target && target === inputRef.current && target.value
-      if (inCompose) return
+      if (e.target?.value) return
       closeChat()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [activeChat, stickers.open])
+  }, [paneKey, side?.kind])
 
   // Leaving the page entirely counts as closing the conversation.
   useEffect(() => () => {
@@ -1867,7 +1830,7 @@ export default function Friends() {
     const d = await api.put(`/api/friends/contact/requests/${reqId}`, { action: 'revoke' })
     if (d.ok) {
       setSharedContacts(prev => prev.filter(r => r.id !== reqId))
-      flash(`${fromUser} can no longer see your contact.`)
+      flash(t('friends.toast.revoked', { name: fromUser }))
     } else flash(d.error, 'danger')
   }
 
@@ -1910,10 +1873,9 @@ export default function Friends() {
     } else flash(d.error, 'danger')
   }
 
-  // The "···" for one person, shared by the Friends row and the chat header.
-  const personMenu = (p, { inChat = false } = {}) => {
-    const items = inChat ? [] : [{ label: t('friends.menu.openChat'), icon: 'fa-comment-dots', onClick: () => openChat(p) }]
-    items.push({ label: t('friends.menu.viewProfile'), icon: 'fa-user', onClick: () => navigate(`/u/${p.username}`) })
+  // The "···" in the chat header.
+  const personMenu = (p) => {
+    const items = [{ label: t('friends.menu.viewProfile'), icon: 'fa-user', onClick: () => navigate(`/u/${p.username}`) }]
     if (isFriend(p.username)) {
       items.push({ label: t('friends.menu.removeFriend'), icon: 'fa-user-minus', danger: true,
                    onClick: () => setConfirmUnfriend(p) })
@@ -1923,33 +1885,55 @@ export default function Friends() {
     return items
   }
 
-  const requestCount = pending.length + contactReqs.length
-  const totalUnread  = conversations.reduce((n, c) => n + (c.unread || 0), 0)
+  const decideGroupRequest = async (req, action) => {
+    const d = await api.post(`/api/groups/${req.group_id}/requests/${req.id}`, { action })
+    if (!d.ok) { flash(d.error, 'danger'); return }
+    dismissGroupRequest(req.id)
+    flash(t(action === 'accept' ? 'groups.toast.requestAccepted' : 'groups.toast.requestDeclined'))
+    loadGroups()
+  }
 
-  const matchesFilter  = p => `${p.display_name} ${p.username}`.toLowerCase().includes(chatFilter.trim().toLowerCase())
-  const visibleConvos  = conversations.filter(matchesFilter)
-  const visibleFriends = friends.filter(f => !friendFilter ||
-    `${f.display_name} ${f.username}`.toLowerCase().includes(friendFilter.toLowerCase()))
+  // Everyone waiting on an answer, newest first; the first one is the line
+  // under Requests in the list. `line` is its wording.
+  const requests = [
+    ...pending.map(r => ({ ...r, line: 'friends.requests.friendLine' })),
+    ...groupRequests.map(r => ({ ...r, line: 'friends.requests.groupLine' })),
+    ...contactReqs.map(r => ({ ...r, line: 'friends.requests.contactLine' })),
+  ].sort((a, b) => parseTs(b.created_at) - parseTs(a.created_at))
 
-  // Chats + Friends live in one list under the Chats tab now: everyone
-  // the user can talk to shows up here. The two rails below are the
-  // runtime sort of that list — conversation rows (anyone with a message
-  // history) by last activity, then friends with no messages at the bottom
-  // under a "no messages yet" divider. The old Friends tab is gone; its
-  // management actions (unfriend / view contact) live in the row menu.
-  const convoUsernames = new Set(conversations.map(c => c.username))
-  const friendsNoChat  = friends
-    .filter(f => !convoUsernames.has(f.username))
-    .filter(matchesFilter)
-  const sortedConvos   = visibleConvos.toSorted(
-    (a, b) => parseTs(b.last_at || 0) - parseTs(a.last_at || 0))
-  const sortedFriendsNoChat = friendsNoChat.sort(
-    (a, b) => (a.display_name || a.username).localeCompare(b.display_name || b.username))
-  const peopleEmpty = sortedConvos.length === 0 && sortedFriendsNoChat.length === 0
+  const requestSections = [
+    { title: 'friends.requests.friendRequests', rows: pending,
+      sub: r => r.message || t('friends.requests.wantsToBeFriends'),
+      yes: 'friends.requests.accept',  onYes: r => respond(r.id, 'accept'),
+      no: 'friends.requests.decline',  onNo: r => respond(r.id, 'reject') },
+    { title: 'friends.requests.groupSection', rows: groupRequests,
+      sub: r => <>{t('friends.requests.wantsToJoin', { group: r.group_name })}{r.message && <><br />{r.message}</>}</>,
+      yes: 'groups.room.accept',       onYes: r => decideGroupRequest(r, 'accept'),
+      no: 'groups.room.decline',       onNo: r => decideGroupRequest(r, 'decline') },
+    { title: 'friends.requests.contactSection', rows: contactReqs,
+      sub: () => t('friends.requests.askedContact'),
+      yes: 'friends.requests.share',   onYes: r => respondContact(r.id, 'approve', r.from_user),
+      no: 'friends.requests.notNow',   onNo: r => respondContact(r.id, 'decline', r.from_user) },
+    { title: 'friends.requests.sharedSection', rows: sharedContacts,
+      sub: () => t('friends.requests.canSee'),
+      no: 'friends.requests.stopSharing', onNo: r => revokeContact(r.id, r.from_display || r.from_user) },
+  ]
+
+  // One list: friends and groups together by last message, then the friends
+  // nobody has written to yet.
+  const matches = (...names) => names.join(' ').toLowerCase().includes(chatFilter.trim().toLowerCase())
+  const chats = [
+    ...conversations.filter(c => matches(c.display_name, c.username)),
+    ...groups.filter(g => matches(g.name)).map(group => ({ group, last_at: group.last_at })),
+  ].sort((a, b) => parseTs(b.last_at || 0) - parseTs(a.last_at || 0))
+  const talkedTo = new Set(conversations.map(c => c.username))
+  const friendsNoChat = friends
+    .filter(f => !talkedTo.has(f.username) && matches(f.display_name, f.username))
+    .sort((a, b) => a.display_name.localeCompare(b.display_name))
 
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
-    <div className={`fr-page page-shell${activeChat ? ' is-chat' : ''}`}>
+    <div className={`fr-page page-shell${activeChat || side ? ' is-chat' : ''}`}>
       <Toast toast={toast} assertive />
 
       {shareOpen && (
@@ -1997,7 +1981,7 @@ export default function Friends() {
                 {contactModal.shared_at && (
                   <div className="fr-sub pt-2">
                     <i className="fas fa-id-card me-1" aria-hidden="true" />
-                    {t('friends.contact.sharedInChat', { date: cstDateLabel(contactModal.shared_at, t, fmt) })}
+                    {t('friends.contact.sharedInChat', { date: dayLabel(contactModal.shared_at, t, fmt) })}
                   </div>
                 )}
                 {[
@@ -2106,156 +2090,109 @@ export default function Friends() {
         />
       )}
 
-      <PageHead title={t('nav.friends')} icon={pageIcon('/friends')} />
+      <PageHead title={t('nav.chats')} icon={pageIcon('/friends')} />
 
-      <div className={`fr-shell${activeChat ? ' is-chat' : ''}`}>
+      <div className={`fr-shell${activeChat || side ? ' is-chat' : ''}`}>
         {/* ── Left rail ─────────────────────────────────────────────────────── */}
         <div className="fr-rail">
-          <TabBar name="friends-tab" label={t('friends.tabs.aria')} value={tab} onChange={setTab} className="" tabs={[
-            { key: 'chats',    label: t('friends.tabs.chats'),    badge: totalUnread },
-            { key: 'requests', label: t('friends.tabs.requests'), badge: requestCount },
-            { key: 'add',      label: t('friends.tabs.add') },
-          ]} />
+          {view === 'list' ? (
+            <div className="fr-rail__top">
+              <SearchBox value={chatFilter} onChange={setChatFilter} placeholder={t('friends.chats.search')} />
+              <RowMenu className="fr-more--add" icon="fa-plus" label={t('friends.addMenu.aria')} items={[
+                { icon: 'fa-user-plus', label: t('friends.addMenu.friend'), onClick: () => setView('add') },
+                { icon: 'fa-search', label: t('friends.addMenu.findGroup'), onClick: () => openSide({ kind: 'find' }) },
+                { icon: 'fa-users', label: t('friends.addMenu.newGroup'), onClick: () => openSide({ kind: 'create' }) },
+              ]} />
+            </div>
+          ) : (
+            <div className="fr-rail__top">
+              <button type="button" className="btn btn-sm fr-rail__back" onClick={() => setView('list')} aria-label={t('friends.pane.back')}>
+                <i className="fas fa-arrow-left" aria-hidden="true" />
+              </button>
+              <b>{t(view === 'requests' ? 'friends.requests.title' : 'friends.addMenu.friend')}</b>
+            </div>
+          )}
 
           {loading ? (
             <div className="text-center py-5"><HandLoader /></div>
 
-          ) : tab === 'chats' ? (
-            <>
-              {conversations.length > 4 && (
-                <SearchBox value={chatFilter} onChange={setChatFilter} placeholder={t('friends.chats.searchPeople')} />
+          ) : view === 'list' ? (
+            <div className="fr-list" role="list">
+              {!chatFilter.trim() && (
+                <ChatRow avatar={<span className="fr-bell"><i className="fas fa-bell" aria-hidden="true" /></span>}
+                         name={t('friends.requests.title')} count={requests.length}
+                         last={requests[0] ? t(requests[0].line, { name: requests[0].from_display || requests[0].from_user, group: requests[0].group_name })
+                                           : t('friends.requests.empty')}
+                         onClick={() => setView('requests')} />
               )}
-              <div className="fr-list" role="list">
-                {peopleEmpty ? (
-                  <div className="fr-empty">
-                    <i className="fas fa-comment-dots" aria-hidden="true" />
-                    <p>{t('friends.chats.empty')}</p>
-                    <p className="fr-sub">{t('friends.chats.emptyHint')}</p>
-                  </div>
-                ) : (
-                  <>
-                    {sortedConvos.map(c => (
-                      <button key={c.username} type="button" role="listitem"
-                              className={`fr-conv${c.unread > 0 ? ' is-unread' : ''}`}
-                              aria-current={activeChat?.username === c.username ? 'true' : undefined}
-                              onClick={() => openChat(c)}>
-                        <Avatar display={c.display_name} avatar={c.avatar_url} size={44} online={onlineSet.has(c.username)} />
-                        <span className="fr-conv__body">
-                          <span className="fr-conv__top">
-                            <span className="fr-conv__name">{c.display_name}</span>
-                            <span className="fr-conv__time">{listTime(c.last_at, t, fmt)}</span>
-                          </span>
-                          <span className="fr-conv__last"><StickerText text={previewText(c.last_content, c.last_sender === user.username, t, fmt)} /></span>
-                          {!c.is_friend && (
-                            <span className="fr-chip fr-chip--warn fr-chip--xs">
-                              <i className="fas fa-user-plus" aria-hidden="true" />{t('friends.chats.notFriends')}
-                            </span>
-                          )}
-                        </span>
-                        {c.unread > 0 && <span className="fr-conv__count">{c.unread > 99 ? '99+' : c.unread}</span>}
-                      </button>
-                    ))}
-                    {sortedFriendsNoChat.length > 0 && (
-                      <>
-                        {sortedConvos.length > 0 && (
-                          <div className="fr-sec">{t('friends.chats.noMessagesSection')}</div>
-                        )}
-                        {sortedFriendsNoChat.map(f => (
-                          <button key={f.username} type="button" role="listitem"
-                                  className="fr-conv"
-                                  aria-current={activeChat?.username === f.username ? 'true' : undefined}
-                                  onClick={() => openChat(f)}>
-                            <Avatar display={f.display_name} avatar={f.avatar_url} size={44} online={onlineSet.has(f.username)} />
-                            <span className="fr-conv__body">
-                              <span className="fr-conv__top">
-                                <span className="fr-conv__name">{f.display_name}</span>
-                              </span>
-                              <span className="fr-conv__last" style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                                {t('friends.chats.sayHello')}
-                              </span>
-                            </span>
-                          </button>
-                        ))}
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
-            </>
+              {chats.map(c => c.group ? (
+                <ChatRow key={c.group.id} current={side?.group?.id === c.group.id}
+                         avatar={<Avatar square display={c.group.name} avatar={c.group.cover_url} size={44} />}
+                         name={c.group.name} time={listTime(c.last_at, t, fmt)} count={groupUnread[c.group.id]}
+                         last={c.group.last_content
+                           ? <>{c.group.last_sender === user.username ? t('friends.youPrefix') : t('friends.chats.from', { name: displayNameOr(c.group.last_sender_display, t('groups.neutralLabel')) })}
+                               <StickerText text={c.group.last_content} /></>
+                           : t('groups.noMessages')}
+                         onClick={() => openSide({ kind: 'group', group: c.group })} />
+              ) : (
+                <ChatRow key={c.username} current={activeChat?.username === c.username}
+                         avatar={<Avatar display={c.display_name} avatar={c.avatar_url} size={44} online={onlineSet.has(c.username)} />}
+                         name={c.display_name} time={listTime(c.last_at, t, fmt)} count={c.unread}
+                         last={<StickerText text={previewText(c.last_content, c.last_sender === user.username, t, fmt)} />}
+                         onClick={() => openChat(c)}>
+                  {!c.is_friend && (
+                    <span className="fr-chip fr-chip--warn fr-chip--xs">
+                      <i className="fas fa-user-plus" aria-hidden="true" />{t('friends.chats.notFriends')}
+                    </span>
+                  )}
+                </ChatRow>
+              ))}
+              {friendsNoChat.length > 0 && <div className="fr-sec">{t('friends.chats.noMessagesSection')}</div>}
+              {friendsNoChat.map(f => (
+                <ChatRow key={f.username} current={activeChat?.username === f.username}
+                         avatar={<Avatar display={f.display_name} avatar={f.avatar_url} size={44} online={onlineSet.has(f.username)} />}
+                         name={f.display_name} last={<i>{t('friends.chats.sayHello')}</i>}
+                         onClick={() => openChat(f)} />
+              ))}
+              {chats.length + friendsNoChat.length === 0 && (
+                <div className="fr-empty">
+                  <i className="fas fa-comment-dots" aria-hidden="true" />
+                  <p>{t(chatFilter.trim() ? 'friends.chats.noMatch' : 'friends.chats.empty')}</p>
+                  {!chatFilter.trim() && <p className="fr-sub">{t('friends.chats.emptyHint')}</p>}
+                </div>
+              )}
+            </div>
 
-          ) : tab === 'requests' ? (
+          ) : view === 'requests' ? (
             <div className="fr-list">
-              {pending.length === 0 && contactReqs.length === 0 && sharedContacts.length === 0 ? (
+              {requestSections.every(s => s.rows.length === 0) && (
                 <div className="fr-empty">
                   <i className="fas fa-bell" aria-hidden="true" />
                   <p>{t('friends.requests.empty')}</p>
                 </div>
-              ) : (
-                <>
-                  {pending.length > 0 && (
-                    <>
-                      <div className="fr-sec">{t('friends.requests.friendRequests')}</div>
-                      {pending.map(r => (
-                        <div key={r.id} className="fr-row fr-row--stack">
-                          <span className="fr-row__hit fr-row__hit--static">
-                            <Avatar display={r.from_display || r.from_user} avatar={r.from_avatar} size={44} />
-                            <span className="fr-row__body">
-                              <span className="fr-row__name">{r.from_display || r.from_user}</span>
-                              <span className="fr-sub">{r.message || t('friends.requests.wantsToBeFriends')}</span>
-                            </span>
-                          </span>
-                          <span className="fr-row__acts">
-                            <button type="button" className="btn btn-sm btn-primary" onClick={() => respond(r.id, 'accept')}>{t('friends.requests.accept')}</button>
-                            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => respond(r.id, 'reject')}>{t('friends.requests.decline')}</button>
-                          </span>
-                        </div>
-                      ))}
-                    </>
-                  )}
-                  {contactReqs.length > 0 && (
-                    <>
-                      <div className="fr-sec">{t('friends.requests.contactSection')}</div>
-                      {contactReqs.map(r => (
-                        <div key={r.id} className="fr-row fr-row--stack">
-                          <span className="fr-row__hit fr-row__hit--static">
-                            <Avatar display={r.from_display || r.from_user} avatar={r.from_avatar} size={44} />
-                            <span className="fr-row__body">
-                              <span className="fr-row__name">{r.from_display || r.from_user}</span>
-                              <span className="fr-sub">{t('friends.requests.askedContact')}</span>
-                            </span>
-                          </span>
-                          <span className="fr-row__acts">
-                            <button type="button" className="btn btn-sm btn-primary" onClick={() => respondContact(r.id, 'approve', r.from_user)}>{t('friends.requests.share')}</button>
-                            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => respondContact(r.id, 'decline', r.from_user)}>{t('friends.requests.notNow')}</button>
-                          </span>
-                        </div>
-                      ))}
-                    </>
-                  )}
-                  {sharedContacts.length > 0 && (
-                    <>
-                      <div className="fr-sec">{t('friends.requests.sharedSection')}</div>
-                      {sharedContacts.map(r => (
-                        <div key={r.id} className="fr-row fr-row--stack">
-                          <span className="fr-row__hit fr-row__hit--static">
-                            <Avatar display={r.from_display || r.from_user} avatar={r.from_avatar} size={44} />
-                            <span className="fr-row__body">
-                              <span className="fr-row__name">{r.from_display || r.from_user}</span>
-                              <span className="fr-sub">{t('friends.requests.canSee')}</span>
-                            </span>
-                          </span>
-                          <span className="fr-row__acts">
-                            <button type="button" className="btn btn-sm btn-outline-secondary"
-                                    onClick={() => revokeContact(r.id, r.from_display || r.from_user)}>
-                              <i className="fas fa-eye-slash me-1" aria-hidden="true" />{t('friends.requests.stopSharing')}
-                            </button>
-                          </span>
-                        </div>
-                      ))}
-                    </>
-                  )}
-                </>
               )}
+              {requestSections.filter(s => s.rows.length > 0).map(s => (
+                <React.Fragment key={s.title}>
+                  <div className="fr-sec">{t(s.title)}</div>
+                  {s.rows.map(r => (
+                    <div key={r.id} className="fr-row fr-row--stack">
+                      <span className="fr-row__hit fr-row__hit--static">
+                        <Avatar display={r.from_display || r.from_user} avatar={r.from_avatar} size={44} />
+                        <span className="fr-row__body">
+                          <span className="fr-row__name">{r.from_display || r.from_user}</span>
+                          <span className="fr-sub">{s.sub(r)}</span>
+                        </span>
+                      </span>
+                      <span className="fr-row__acts">
+                        {s.yes && (
+                          <button type="button" className="btn btn-sm btn-primary" onClick={() => s.onYes(r)}>{t(s.yes)}</button>
+                        )}
+                        <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => s.onNo(r)}>{t(s.no)}</button>
+                      </span>
+                    </div>
+                  ))}
+                </React.Fragment>
+              ))}
             </div>
 
           ) : (
@@ -2307,38 +2244,32 @@ export default function Friends() {
 
         {/* ── Right pane ────────────────────────────────────────────────────── */}
         <div className="fr-pane">
-          {!activeChat ? (
+          {side?.kind === 'group' ? (
+            <GroupPane key={side.group.id} group={groups.find(g => g.id === side.group.id) || side.group}
+                       categories={categories} showToast={flash} onChanged={loadGroups}
+                       onClose={() => side.from ? openSide({ kind: side.from }) : closeChat()} />
+          ) : side?.kind === 'find' ? (
+            <GroupFinder categories={categories} showToast={flash} onClose={closeChat}
+                         onOpen={group => openSide({ kind: 'group', group, from: 'find' })} />
+          ) : side?.kind === 'create' ? (
+            <GroupCreate categories={categories} showToast={flash} onClose={closeChat}
+                         onCreated={group => { loadGroups(); openSide({ kind: 'group', group }) }} />
+          ) : !activeChat ? (
             <div className="fr-empty fr-empty--pane">
               <i className="fas fa-comment-dots" aria-hidden="true" />
               <p>{t('friends.pane.pick')}</p>
             </div>
           ) : (
             <>
-              <div className="fr-ph">
-                <button type="button" className="btn btn-sm fr-back" onClick={closeChat} aria-label={t('friends.pane.back')}>
-                  <i className="fas fa-arrow-left" aria-hidden="true" />
-                </button>
-                <Avatar display={activeChat.display_name} avatar={activeChat.avatar_url} size={36} online={onlineSet.has(activeChat.username)} />
-                <div className="fr-ph__who">
-                  <span className="d-inline-flex align-items-center gap-2">
-                    <b>{activeChat.display_name}</b>
-                    <PeerMbtiChip username={activeChat.username} />
-                  </span>
-                  <span className="fr-sub">
-                    {onlineSet.has(activeChat.username) ? t('friends.online') : t('friends.offline')}
-                    {!isFriend(activeChat.username) && t('friends.notAFriend')}
-                  </span>
-                </div>
-                <RowMenu label={t('friends.menu.moreFor', { name: activeChat.display_name })} items={personMenu(activeChat, { inChat: true })} />
-                {/* Desktop-only close: on phone the pane IS the screen so the
-                    back arrow (.fr-back above) stands in; here, the chat is
-                    one of two panes, Esc closes it as well. */}
-                <button type="button" className="btn btn-sm fr-close"
-                        onClick={closeChat} aria-label={t('friends.pane.close')}
-                        title={t('friends.pane.closeHint')}>
-                  <i className="fas fa-times" aria-hidden="true" />
-                </button>
-              </div>
+              <ChatHead avatar={<Avatar display={activeChat.display_name} avatar={activeChat.avatar_url} size={36} online={onlineSet.has(activeChat.username)} />}
+                        title={activeChat.display_name}
+                        sub={<>
+                          {onlineSet.has(activeChat.username) ? t('friends.online') : t('friends.offline')}
+                          {!isFriend(activeChat.username) && t('friends.notAFriend')}
+                        </>}
+                        menu={personMenu(activeChat)} onClose={closeChat}>
+                <PeerMbtiChip username={activeChat.username} />
+              </ChatHead>
 
               {!isFriend(activeChat.username) && (
                 <div className="fr-banner fr-banner--slim" role="status">
@@ -2451,7 +2382,7 @@ export default function Friends() {
                   let lastDate = null
                   return chatHistory.flatMap(m => {
                     const isMe = m.sender === user.username
-                    const dateLabel = cstDateLabel(m.created_at, t, fmt)
+                    const dateLabel = dayLabel(m.created_at, t, fmt)
                     const items = []
                     if (dateLabel !== lastDate) {
                       lastDate = dateLabel
@@ -2588,9 +2519,7 @@ export default function Friends() {
                   enterKeyHint="send"
                 />
                 {stickers.note}
-                <button type="button" className="btn btn-primary" onClick={sendMessage} disabled={!chatInput.trim() && !interestDraft}>
-                  <i className="fas fa-paper-plane" aria-hidden="true" /><span className="d-none d-sm-inline ms-1">{t('friends.pane.send')}</span>
-                </button>
+                <SendButton onClick={sendMessage} disabled={!chatInput.trim() && !interestDraft} />
               </div>
               {/* The panel sits below the composer, where the keyboard would be
                   (the WeChat layout Horizon chose 2026-12-12): opening it lifts
@@ -2632,14 +2561,7 @@ export default function Friends() {
                 </div>
               </div>
               {/* Stickers use the same panel; only one of the two is open at a time. */}
-              <div className={`fr-plus-wrap fr-plus-wrap--stickers${stickers.open ? ' is-open' : ''}`}
-                   aria-hidden={!stickers.open}
-                   inert={stickers.open ? undefined : ''}
-                   onTransitionEnd={onPlusPanelSettled}>
-                <div className="fr-plus-wrap__in">
-                  {stickersUsed.current && <StickerPicker id="fr-stickers" onPick={stickers.insert} />}
-                </div>
-              </div>
+              <StickerPanel id="fr-stickers" stickers={stickers} onSettled={onPlusPanelSettled} />
             </>
           )}
         </div>

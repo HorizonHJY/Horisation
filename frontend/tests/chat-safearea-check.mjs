@@ -57,7 +57,7 @@ const FRIENDS = CONVOS.map(c => ({ username: c.username, display_name: c.display
 
 async function mock(context) {
   const json = (body) => (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
-  await context.route('**/api/**', json({ ok: true, requests: [], friends: [], conversations: [], messages: [], suggestions: [], users: [], online: [], deals: [], result: null }))
+  await context.route('**/api/**', json({ ok: true, requests: [], friends: [], conversations: [], groups: [], messages: [], suggestions: [], users: [], online: [], deals: [], result: null }))
   await context.route('**/api/auth/check-session', json({ ok: true, logged_in: true, local_dev: false, user: USER }))
   await context.route('**/api/friends/notifications', json({ ok: true, unread: { total: 0, by_friend: {} }, friend_requests: [], contact_requests: [] }))
   await context.route('**/api/friends/conversations', json({ ok: true, conversations: CONVOS }))

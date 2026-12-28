@@ -75,7 +75,7 @@ test('the menu: Home, every section, Settings; the row you are in marked; shut a
 test('counts: on their page, on their section, capped at 99+, and a dot on the logo for what is elsewhere', () => {
   const counts = { '/friends': 3, '/market': 0 }
   const there = render('/feedback', { counts })
-  assert.match(inBar(there).find(l => l.href === '/friends').tag, /aria-label="Friends, 3 waiting"/)
+  assert.match(inBar(there).find(l => l.href === '/friends').tag, /aria-label="Chats, 3 waiting"/)
   assert.equal((parts(there).bar.match(/glass-dock__count/g) || []).length, 1)
   assert.ok(!there.includes('glass-dock__dot'))
   const elsewhere = render('/market', { counts })
@@ -97,11 +97,11 @@ test('a role without Bill Split gets the other two tools; a guest gets no Settin
 
 test('short names are used where the menu name is long, the full one is read out', () => {
   assert.ok(render('/travel').includes('>Travel</span>'))
-  assert.match(inBar(render('/feedback'))[2].tag, /aria-label="Message Board"/)
+  assert.match(inBar(render('/feedback'))[1].tag, /aria-label="Message Board"/)
 })
 
-test('the obstacle list names the chat, the group input and the batch bar', () => {
-  for (const sel of ['.fr-page.is-chat', '.gr-chat__input', '.market-bulk-bar', '.gk-room', '.ct-stage.is-round']) assert.ok(DOCK_OBSTACLES.includes(sel), sel)
+test('the obstacle list names the chat, the batch bar and the game rooms', () => {
+  for (const sel of ['.fr-page.is-chat', '.market-bulk-bar', '.gk-room', '.ct-stage.is-round']) assert.ok(DOCK_OBSTACLES.includes(sel), sel)
 })
 
 test('the stylesheet keeps its promises', () => {

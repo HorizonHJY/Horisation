@@ -2,7 +2,7 @@
 import ast
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 from io import BytesIO
 from pathlib import Path
@@ -17,6 +17,7 @@ from sqlalchemy.orm import sessionmaker
 
 from Backend import Controller
 from Backend.Controller import market_db as db, r2_manager, moderation_db
+from Backend.Service.visibility import exclude_for
 
 online_registry = SimpleNamespace(is_online=Mock())
 socketio = SimpleNamespace(emit=Mock(), start_background_task=Mock())
@@ -319,6 +320,67 @@ def test_message_soft_delete_and_incremental_cursor(api):
     assert call('DELETE', f'/{gid}/messages/{first["id"]}', user='admin').status_code == 200
 
 
+def test_chat_list_last_message_and_unread(api):
+    call, notify = api
+    call.users['alice']['display_name'] = 'Ally'
+    gid = create(api, join_policy='open')
+    def mine(user):
+        return next(g for g in call('GET', user=user).json['groups'] if g['id'] == gid)
+    def unread(user):
+        return db.get_group_unread_counts(user, exclude_for(user)).get(gid, 0)
+    def say(user, content):
+        return call('POST', f'/{gid}/messages', user=user, json={'content': content}).json['message']['id']
+
+    say('owner', 'before alice came')
+    assert call('POST', f'/{gid}/join', user='alice').status_code == 201
+    # Neither the history from before you joined nor a "joined" line is unread.
+    assert (unread('alice'), mine('alice')['last_content']) == (0, 'before alice came')
+
+    notify.reset_mock()
+    first, last = say('alice', 'hi'), say('alice', 'anyone here?')
+    assert [c.args for c in notify.call_args_list] == [('owner', 'group_message', {'group_id': gid})] * 2
+    row = mine('owner')
+    assert (unread('owner'), row['last_sender'], row['last_sender_display'], row['last_content']) == (
+        2, 'alice', 'Ally', 'anyone here?')
+    assert unread('alice') == 0  # your own words are never unread
+
+    call('DELETE', f'/{gid}/messages/{last}', user='alice')
+    assert (unread('owner'), mine('owner')['last_content']) == (1, 'hi')
+    moderation_db.block('owner', 'alice')
+    assert (unread('owner'), mine('owner')['last_content']) == (0, 'before alice came')
+    moderation_db.unblock('owner', 'alice')
+
+    assert call('POST', f'/{gid}/read', user='bob').status_code == 403
+    assert call('POST', f'/{gid}/read').status_code == 200
+    assert unread('owner') == 0
+    say('alice', 'again')
+    assert db.get_group_unread_counts('owner', exclude_for('owner')) == {gid: 1}
+    call('POST', f'/{gid}/archive')
+    assert db.get_group_unread_counts('owner', exclude_for('owner')) == {}
+
+
+def test_quiet_group_is_dated_by_the_day_you_joined(api):
+    call, _ = api
+    gid = create(api)
+    group = call('GET').json['groups'][0]
+    assert group['id'] == gid and group['last_content'] is None and group['last_sender_display'] == ''
+    assert abs(datetime.now(timezone.utc) - datetime.fromisoformat(group['last_at'])) < timedelta(minutes=1)
+
+
+def test_requests_for_every_owned_group_in_one_list(api):
+    call, _ = api
+    first, second = create(api), create(api, name='Board games')
+    call('POST', f'/{first}/join', user='alice', json={'message': 'hello'})
+    call('POST', f'/{second}/join', user='bob')
+    rows = db.get_owned_group_requests('owner')
+    assert [(r['from_user'], r['group_name'], r['message']) for r in rows] == [
+        ('alice', 'Walking club', 'hello'), ('bob', 'Board games', '')]
+    assert db.get_owned_group_requests('alice') == []
+    call('POST', f'/{first}/requests/{rows[0]["id"]}', json={'action': 'accept'})
+    call('POST', f'/{second}/archive')
+    assert db.get_owned_group_requests('owner') == []
+
+
 def test_cover_validation_replacement_delete_and_failure(api, monkeypatch):
     call, _ = api
     gid = create(api)
@@ -423,11 +485,22 @@ def test_legacy_migration_keeps_privacy_and_new_sql_defaults(monkeypatch, tmp_pa
         conn.execute(text('CREATE TABLE group_messages (id VARCHAR(36) PRIMARY KEY, group_id VARCHAR(36), sender VARCHAR(100), content TEXT, created_at DATETIME)'))
         conn.execute(text("INSERT INTO groups VALUES ('legacy', 'Old', 'owner', CURRENT_TIMESTAMP)"))
         conn.execute(text("INSERT INTO group_messages VALUES ('m', 'legacy', 'owner', 'hello', CURRENT_TIMESTAMP)"))
+        conn.execute(text('CREATE TABLE group_members (id VARCHAR(36) PRIMARY KEY, group_id VARCHAR(36), username VARCHAR(100), role VARCHAR(20), joined_at DATETIME)'))
+        conn.execute(text("INSERT INTO group_members VALUES ('gm', 'legacy', 'alice', 'member', '2020-01-01 00:00:00.000000')"))
     db.Base.metadata.create_all(engine)
     db._migrate_group_columns()
     assert db.get_group('legacy')['visibility'] == 'private'
     assert db.get_group('legacy')['join_policy'] == 'invite'
     assert db.get_group_messages('legacy')[0]['kind'] == 'text'
+    # What was said before unread counts existed is not news.
+    assert db.get_group_unread_counts('alice', exclude_for('alice')) == {}
+    db._migrate_group_columns()
+    db.post_group_message('legacy', 'alice', 'mine')
+    with db.Session() as s:
+        s.add(db.GroupMember(group_id='legacy', username='owner'))
+        s.commit()
+    db.post_group_message('legacy', 'owner', 'new')
+    assert db.get_group_unread_counts('alice', exclude_for('alice')) == {'legacy': 1}
     new = db.create_group('New', 'owner')
     with engine.begin() as conn:
         conn.execute(text("INSERT INTO groups (id,name,owner,created_at) VALUES ('raw','Raw','owner',CURRENT_TIMESTAMP)"))

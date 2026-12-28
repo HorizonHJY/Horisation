@@ -18,8 +18,7 @@ A private web platform for close friends — tools, community, and games in one 
 | [**Holiday themes**](Doc/holidays.md) | Seasonal decoration on the top bar, sidebar and sign-in page; on and off by date (Christmas, 21–27 December; Spring Festival, New Year's Eve to the sixth day) |
 | [**Site announcements**](Doc/announcements.md) | Horizon-curated bilingual notices, cross-device unread banner and guest-readable Home card |
 | **[Feature voting](Doc/polls.md)** | One Horizon-published poll on the Home page: single or multiple choice, 2–6 options plus one written in by each member, anonymous, one ballot each, results after voting |
-| **Friends** | Chats-first messages page (two panes on desktop): every conversation incl. non-friends, friend requests, and separately-approved contact sharing |
-| **Groups** | Group chat, independent of the friend graph |
+| **Chats** | Friends and groups in one list, newest first (two panes on desktop): non-friends too, one Requests row for friend, group-join and contact requests, separately-approved contact sharing, finding and making groups |
 | **Tarot** | 78-card Rider–Waite–Smith deck: shuffle, choose your own three, past / present / future, tap a card to look closer. Shuffle happens server-side. Optional AI reading of the three together (DeepSeek, quota per person per day) with a 1–5 fit rating |
 | **[Farm](Doc/farm.md)** | Open to every signed-in member: a drawn day/dusk/night farm scene (hills, barn, fence, one tilled field), crops that grow in visible stages, a ring menu on each plot (plant, fertilize, dig up, harvest), first-harvest guide, big shop/warehouse cards, one-tap harvest of every ripe plot, clear unlock requirements with an XP guide, friend visits on the same drawn field with one-tap steal-all and a daily price board with 1-week / 1-month history |
 | **[MBTI](Doc/mbti.md)** | 25 or 60 statements on a five-point scale, scored to four letters plus A / T; earlier results stay in a list |

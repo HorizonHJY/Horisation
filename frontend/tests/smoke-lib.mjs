@@ -162,3 +162,9 @@ export function printTable(rows, columns) {
   console.log(widths.map(w => '-'.repeat(w)).join('  '))
   for (const r of rows) console.log(line(columns.map(c => r[c])))
 }
+
+/** On Chats: the round + beside the search box. 0 add a friend, 1 find a group, 2 new group. */
+export async function chatsPlus(page, item) {
+  await page.locator('.fr-more--add button').first().click()
+  await page.locator('.fr-more--add .fr-menu__item').nth(item).click()
+}

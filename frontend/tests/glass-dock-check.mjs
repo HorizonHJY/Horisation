@@ -42,7 +42,7 @@ const BARS = [
   { key: 'home',      path: '/home',       bar: SECTIONS, active: -1 },
   { key: 'settings',  path: '/profile',    bar: SECTIONS, active: -1 },
   { key: 'community', path: '/market',     bar: ['/market', '/tasks', '/sublets', '/fx'], active: 0 },
-  { key: 'social',    path: '/feedback',   bar: ['/friends', '/groups', '/feedback', '/places'], active: 2 },
+  { key: 'social',    path: '/feedback',   bar: ['/friends', '/feedback', '/places'], active: 1 },
   { key: 'fun',       path: '/fun/games',  bar: FUN, active: 1 },
   { key: 'fun',       path: '/bazi',       bar: FUN, active: 0 },
   { key: 'fun',       path: '/fun/undercover', bar: FUN, active: 2 },
@@ -240,7 +240,7 @@ async function switching() {
   await page.close()
 
   const p = await open(context, '/places')
-  check(`Places: on the bar and marked`, (await dockState(p))?.active === 3); await p.close()
+  check(`Places: on the bar and marked`, (await dockState(p))?.active === 2); await p.close()
   await context.close()
 }
 
@@ -373,9 +373,6 @@ async function asides() {
     check(`batch bar: bar steps aside`, (await dockState(page)).away)
     await page.evaluate(() => document.getElementById('probe').remove()); await settle()
     check(`batch bar gone: bar is back`, (await dockState(page)).visible)
-    await page.evaluate(() => { const b = document.createElement('div'); b.className = 'gr-chat__input'; b.id = 'probe'; document.querySelector('.page-content').append(b) }); await settle()
-    check(`group chat input: bar steps aside`, (await dockState(page)).away)
-    await page.evaluate(() => document.getElementById('probe').remove()); await settle()
     // things pinned to the bottom ride above the bar
     const lifted = await page.evaluate(() => {
       const top = document.querySelector('.glass-dock').getBoundingClientRect().top

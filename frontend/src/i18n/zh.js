@@ -15,8 +15,6 @@ const zh = {
     "fx": "换汇",
     "tasks": "任务",
     "messageBoard": "留言板",
-    "friends": "好友",
-    "groups": "群组",
     "tarot": "塔罗",
     "bazi": "八字",
     "mbti": "MBTI",
@@ -56,7 +54,8 @@ const zh = {
     "dock": {
       "travel": "旅行",
       "messageBoard": "留言板"
-    }
+    },
+    "chats": "聊天"
   },
   "shell": {
     "dock": "{group}页面切换",
@@ -541,6 +540,12 @@ const zh = {
     }
   },
   "friends": {
+    "addMenu": {
+      "aria": "添加",
+      "friend": "加好友",
+      "findGroup": "找群",
+      "newGroup": "建群"
+    },
     "online": "在线",
     "offline": "离线",
     "notAFriend": " · 非好友",
@@ -548,12 +553,6 @@ const zh = {
     "yesterday": "昨天",
     "you": "你",
     "youPrefix": "你：",
-    "tabs": {
-      "aria": "好友分区",
-      "chats": "聊天",
-      "requests": "请求",
-      "add": "添加"
-    },
     "addBtn": {
       "loading": "加载中",
       "sending": "发送中",
@@ -577,12 +576,14 @@ const zh = {
       "mutual": "{n} 位共同好友"
     },
     "chats": {
-      "searchPeople": "搜索联系人",
-      "empty": "还没有对话。",
-      "emptyHint": "打开一位好友打个招呼，或者等有人在集市联系你。",
-      "notFriends": "非好友",
-      "noMessagesSection": "好友 · 还没有消息",
-      "sayHello": "打个招呼"
+      "empty": "还没有聊天。",
+      "emptyHint": "点上面的加号，加好友或者找个群。",
+      "notFriends": "还不是好友",
+      "noMessagesSection": "没有消息的好友",
+      "sayHello": "打个招呼吧",
+      "search": "搜索好友和群组",
+      "noMatch": "没有找到。",
+      "from": "{name}："
     },
     "requests": {
       "empty": "没有待处理的请求。",
@@ -590,13 +591,19 @@ const zh = {
       "wantsToBeFriends": "想加你为好友",
       "accept": "接受",
       "decline": "拒绝",
-      "contactSection": "想看你的联系方式",
+      "contactSection": "联系方式请求",
       "askedContact": "想看你的电话、微信和地址",
       "share": "分享",
       "notNow": "暂不",
-      "sharedSection": "可以看到你联系方式的人",
+      "sharedSection": "已分享的联系方式",
       "canSee": "可以看到你的联系方式",
-      "stopSharing": "停止分享"
+      "stopSharing": "停止分享",
+      "title": "请求",
+      "friendLine": "{name}想加你为好友",
+      "groupLine": "{name}想加入「{group}」",
+      "contactLine": "{name}想看你的联系方式",
+      "groupSection": "入群申请",
+      "wantsToJoin": "想加入「{group}」"
     },
     "add": {
       "searchPlaceholder": "按用户名或昵称搜索",
@@ -610,7 +617,6 @@ const zh = {
     },
     "menu": {
       "moreFor": "关于 {name} 的更多操作",
-      "openChat": "打开聊天",
       "viewProfile": "查看主页",
       "removeFriend": "删除好友",
       "addFriend": "加好友"
@@ -639,7 +645,7 @@ const zh = {
       "removeAttached": "移除附带商品并清空消息",
       "remove": "移除",
       "moreActions": "更多操作",
-      "placeholder": "输入消息…",
+      "placeholder": "写消息…",
       "messageTo": "给 {name} 发消息",
       "send": "发送",
       "photos": "照片",
@@ -785,7 +791,6 @@ const zh = {
     }
   },
   "groups": {
-    "title": "群组",
     "new": "建群",
     "empty": "还没有群，建一个开始吧",
     "memberCount_one": "{n} 位成员",
@@ -794,8 +799,6 @@ const zh = {
     "peopleCount_one": "{n} 人",
     "peopleCount_other": "{n} 人",
     "ownerLine": "群主 {owner} · {people}",
-    "today": "今天",
-    "yesterday": "昨天",
     "pickEmpty": "选择一个群开始聊天",
     "addMembers": "拉人",
     "rename": "改名",
@@ -806,9 +809,7 @@ const zh = {
     "kick": "移出群聊",
     "reply": "回复",
     "noMessages": "还没有消息",
-    "placeholder": "输入消息…",
     "inputAria": "群消息输入框",
-    "sendAria": "发送消息",
     "createTitle": "创建群组",
     "namePlaceholder": "群组名称（最多 50 字）",
     "cancel": "取消",
@@ -822,20 +823,11 @@ const zh = {
     "addBtn": "拉入",
     "renameTitle": "修改群名",
     "save": "保存",
-    "tab": {
-      "discover": "发现",
-      "mine": "我的群",
-      "create": "建群"
-    },
     "discover": {
       "searchPlaceholder": "搜索群组…",
       "allCategories": "全部",
       "noResults": "没有匹配的群组。",
       "empty": "还没有公开群，来开一个吧！"
-    },
-    "mine": {
-      "empty": "还没有加入任何群，去发现页找一个吧。",
-      "browse": "浏览群组"
     },
     "card": {
       "openAria": "打开群组 {name}",
@@ -906,27 +898,23 @@ const zh = {
       "savingEdit": "保存中…"
     },
     "room": {
-      "back": "返回群组",
       "category": "分类",
       "description": "简介",
       "recruit": "想找",
       "ownerLabel": "群主",
       "members": "成员",
-      "viewMembers": "查看成员",
-      "requests": "申请",
       "pendingRequests_one": "{n} 条待处理申请",
       "pendingRequests_other": "{n} 条待处理申请",
-      "noPending": "没有待处理的申请。",
       "accept": "通过",
       "decline": "拒绝",
-      "invite": "邀请好友",
+      "invite": "邀请",
       "inviteTitle": "邀请好友",
       "inviteSubmit": "邀请所选好友",
       "inviteEmpty": "暂无可邀请的好友。",
       "inviteLoading": "正在加载好友…",
       "inviteError": "无法邀请好友，请重试。",
       "inviteDone": "已邀请 {n} 人，跳过 {skipped} 人。",
-      "editSettings": "编辑设置",
+      "editSettings": "群设置",
       "archive": "归档群",
       "archiveConfirm": "这个群会被隐藏，成员和聊天记录都会保留，所以这不是删除，管理员视图里还能找到它。",
       "archiveTitle": "归档群组",
@@ -934,7 +922,8 @@ const zh = {
       "kickTitle": "移出成员",
       "editTitle": "编辑群组",
       "coverAlt": "{name} 的封面",
-      "joinedAt": "加入于 {date}"
+      "joinedAt": "加入于 {date}",
+      "about": "群资料"
     },
     "join": {
       "joinNow": "加入群",
@@ -961,7 +950,8 @@ const zh = {
       "memberRemoved": "成员已移除。",
       "coverUpdated": "封面已更新。",
       "coverRemoved": "封面已删除。"
-    }
+    },
+    "find": "找群"
   },
   "board": {
     "anonLeft": "今天还可发 {count} 条匿名留言",

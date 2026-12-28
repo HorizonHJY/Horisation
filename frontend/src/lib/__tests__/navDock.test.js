@@ -19,7 +19,7 @@ const SECTIONS = ['/market', '/friends', '/fun/tests', '/hormemo']   // where a 
 test('the map: five sections, Home included', () => {
   assert.deepEqual(NAV_SECTIONS.map(s => s.key), ['main', 'community', 'social', 'fun', 'toolkit'])
   assert.deepEqual(section('community').items.map(i => i.to), ['/market', '/tasks', '/sublets', '/fx'])
-  assert.deepEqual(section('social').items.map(i => i.to), ['/friends', '/groups', '/feedback', '/places'])
+  assert.deepEqual(section('social').items.map(i => i.to), ['/friends', '/feedback', '/places'])
   assert.deepEqual(section('fun').items.map(i => i.to), GROUPS)
   assert.deepEqual(section('toolkit').items.map(i => i.to), ['/hormemo', '/travel', '/bill-split'])
   assert.deepEqual(group('tests').items.map(i => i.to), ['/tarot', '/bazi', '/mbti'])
@@ -83,7 +83,7 @@ test('in a section: its entries in menu order, the current one marked, its name 
     assert.deepEqual([d.key, d.label, d.activeIndex], [s.key, s.title, i], item.to)
     assert.deepEqual(paths(d), s.items.map(x => x.to), item.to)
   })
-  assert.equal(dockFor('/places/42', h).activeIndex, 3, 'a page below counts as its parent')
+  assert.equal(dockFor('/places/42', h).activeIndex, 2, 'a page below counts as its parent')
 })
 
 test('a test, a game or a party game shows the three groups, its own marked', () => {

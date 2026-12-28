@@ -358,12 +358,16 @@ def get_notifications():
     """
     me        = request.current_user['username']
     from Backend.Service.visibility import exclude_for
-    by_friend = market_db.get_unread_counts(me, hidden=exclude_for(me).hidden.get('private_message', set()))
+    exclude   = exclude_for(me)
+    by_friend = market_db.get_unread_counts(me, hidden=exclude.hidden.get('private_message', set()))
+    by_group  = market_db.get_group_unread_counts(me, exclude)
     return jsonify({
         'ok': True,
-        'unread': {'total': sum(by_friend.values()), 'by_friend': by_friend},
+        'unread': {'total': sum(by_friend.values()) + sum(by_group.values()),
+                   'by_friend': by_friend, 'by_group': by_group},
         'friend_requests':  _with_sender_identity(market_db.get_pending_requests(me)),
         'contact_requests': _with_sender_identity(market_db.get_contact_requests_received(me)),
+        'group_requests':   _with_sender_identity(market_db.get_owned_group_requests(me)),
     })
 
 
