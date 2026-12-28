@@ -54,13 +54,8 @@ const zh = {
       "poker": "线下打德扑，用手机记筹码和借款"
     },
     "dock": {
-      "gomoku": "五子棋",
-      "undercover": "谁是卧底",
       "travel": "旅行",
-      "messageBoard": "留言板",
-      "truthOrDare": "真心话",
-      "cheeseThief": "奶酪大盗",
-      "poker": "扑克计分"
+      "messageBoard": "留言板"
     }
   },
   "shell": {

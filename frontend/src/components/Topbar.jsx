@@ -5,7 +5,12 @@ import { useI18n, LangSwitch } from '../i18n'
 import { SETTINGS_ITEM } from '../nav'
 import HolidayDecor from '../holiday/HolidayDecor'
 
-export default function Topbar({ onMenuClick, menuButtonVisible = true }) {
+/**
+ * On a phone the bar starts with the site's name (the menu is the bar at the
+ * bottom, GlassDock). On a desktop it starts with the button that opens the
+ * sidebar, and with nothing while the sidebar is open.
+ */
+export default function Topbar({ onPhone = false, onMenuClick }) {
   const { user } = useAuth()
   const { isDark, toggleTheme } = useTheme()
   const canToggleTheme = useFeature('darkMode')
@@ -14,10 +19,9 @@ export default function Topbar({ onMenuClick, menuButtonVisible = true }) {
 
   return (
     <div className="topbar">
-      {/* One control on both form factors: opens the drawer on a phone,
-          docks the sidebar on a desktop. Absent while the desktop sidebar is
-          open — the close button is in the sidebar's own header then. */}
-      {menuButtonVisible && (
+      {onPhone ? (
+        <Link to="/home" className="brand-wordmark topbar-name" aria-label={`Arch Bay, ${t('nav.home')}`}>Arch Bay</Link>
+      ) : onMenuClick && (
         <button
           className="hamburger-btn"
           onClick={onMenuClick}
@@ -28,7 +32,7 @@ export default function Topbar({ onMenuClick, menuButtonVisible = true }) {
         </button>
       )}
       {/* Nothing on an ordinary day. On a holiday it fills the free space
-          between the menu button and the controls, and stays inside it. */}
+          between what is on the left and the controls, and stays inside it. */}
       <HolidayDecor slot="topbar" />
       <span className="me-auto" />
       {!user && (

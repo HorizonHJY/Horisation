@@ -41,7 +41,7 @@
 | `frontend/src/pages/Poker.jsx`、`Poker.css` | 页面。页签、提示、确认框、按钮和输入框都用现成的共享组件 |
 | `frontend/src/lib/poker.js` | 整桌状态和算术（加人、初始筹码、借款、盲注轮转、输赢、存取），纯函数 |
 | `frontend/src/lib/settle.js` | `settleBalances`：由每人的余额算出谁给谁。和分账页、旅行计划的 `calcSettlement`、后端 `bill_db.compute_settlement` 是同一个算法；那三处现在各有一份自己的循环，这次没有动，以后要改配对办法时先把它们换成调用这个函数 |
-| 文案 | `games.poker.*`、`nav.poker`、`nav.dock.poker`、`nav.card.poker`（中英文） |
+| 文案 | `games.poker.*`、`nav.poker`、`nav.card.poker`（中英文） |
 | `frontend/public/fun/poker.webp` | 「聚会」页上这张卡的图 |
 
 ## 测试

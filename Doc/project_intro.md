@@ -205,10 +205,10 @@ Horisation/
   snap rather than animate: a 240px reflow of the whole page is not worth animating.
   (History: a hover-revealed 14px "spine" with a breadcrumb shipped 2026-09-11 and was
   rejected by the owner nine days later. The button pattern is what ChatGPT does.)
-- **Mobile (< 768px)**: the same ☰ opens a slide-in drawer with a scrim; navigating
-  anywhere closes it. On a group's pages a floating glass bar at the bottom switches
-  between that group's pages (see `Doc/navigation.md`).
-- The whole map lives in `frontend/src/nav.js`; the sidebar renders it. Items are gated
+- **Mobile (< 768px)**: a floating glass bar at the bottom of every page, no ☰ and no
+  drawer. The logo at its left raises a menu with the sections and Settings; the rest of
+  the bar switches between the section's pages (see `Doc/navigation.md`).
+- The whole map lives in `frontend/src/nav.js`; the sidebar and the bar render it. Items are gated
   **per item** (`canAccess(role, item.feature)`); an item with no `feature` key is open
   to everyone:
   - All members: Home, Community (Market, Tasks, Housing, FX), Social (Friends, Groups,

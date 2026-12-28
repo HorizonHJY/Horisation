@@ -50,7 +50,7 @@ try {
         }, native)
         await page.goto(server.base + '/home', { waitUntil: 'networkidle' })
         assert.ok(await page.locator('#root').innerText())
-        assert.equal(await page.locator('.sidebar a[href^="/admin"]').count(), 0)
+        assert.equal(await page.locator('.sidebar a[href^="/admin"], .dock a[href^="/admin"]').count(), 0)
         if (native) {
           assert.equal(await page.locator('.push-prompt').count(), 0)
           for (const route of ['/admin', '/admin/system', '/admin/not-a-page']) {
@@ -72,7 +72,7 @@ try {
             assert.equal(await page.locator('.settings-links a[href^="/admin"]').count(), 2)
             await page.locator(`.settings-links a[href="${route}"]`).click()
             await page.waitForURL('**' + route)
-            assert.equal(await page.locator('.sidebar-footer .nav-item.active').count(), 1)
+            assert.equal(await page.locator(viewport.width < 768 ? '.dock-menu__row[aria-current][href="/profile"]' : '.sidebar-footer .nav-item.active').count(), 1)
             await page.goBack()
             await page.locator('.settings-links').waitFor()
           }

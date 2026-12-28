@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════
-   Glass dock: the phone's bottom switcher (GlassDock.jsx)
+   Glass dock: the phone's bottom bar (GlassDock.jsx)
 
    Layers, back to front:
      1. backdrop: the page behind, lightly blurred so shapes and colours
@@ -11,28 +11,32 @@
         along the bottom, an inner glow where the glass is thickest
      4. rim (::after): a hairline that is bright where the light hits it
      5. pill: the raised drop under the current page
-     6. icons; the name of the current page only
-   Colours are the --dock-* tokens in index.css (light and dark).
+     6. icons; the name of the current page (of every section, outside them)
+   The menu the logo raises is the same glass, thicker, so its text reads
+   over anything. Colours are the --dock-* tokens in index.css (light and
+   dark).
    ═══════════════════════════════════════════════════════════ */
 
-.glass-dock {
+.dock {
   --dock-h: 64px;
   --dock-gap: 8px;       /* air between the bar and the home indicator */
-  --dock-side: 12px;     /* inside, left and right of the slots */
+  --dock-out: 12px;      /* between the bar and the sides of the screen */
+  --dock-side: 12px;     /* inside, left and right of the pages */
+  --dock-logo: 74px;
   --dock-grow: 7px;      /* how far the pill reaches past its slot, each side */
   --dock-fill: linear-gradient(180deg, var(--dock-tint-hi), var(--dock-tint-lo));
+  --dock-fill-menu: linear-gradient(180deg, var(--dock-menu-hi), var(--dock-menu-lo));
   --dock-slide: .42s cubic-bezier(.3, 1.3, .5, 1);
+}
+/* The smallest phones: every slot keeps 44 px. */
+@media (max-width: 350px) {
+  .dock { --dock-out: 6px; --dock-side: 6px; --dock-logo: 66px; --dock-grow: 3px; letter-spacing: -.04em; }
+}
 
+.glass-dock,
+.dock-menu {
   position: fixed;
-  left: 50%;
-  bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom, 0px));
-  z-index: 90;           /* over the page; under the topbar (99), drawer (199+) and every dialog */
-  transform: translateX(-50%);
   box-sizing: border-box;
-  width: min(calc(100% - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), calc(var(--dock-slots, 5) * 92px + 2 * var(--dock-side)));
-  height: var(--dock-h);
-  border-radius: 999px;
-  background: var(--dock-fill);
   box-shadow:
     0 0 0 .5px var(--dock-rim),
     0 1px 3px var(--dock-shadow-near),
@@ -40,6 +44,17 @@
   isolation: isolate;
   user-select: none;
   -webkit-user-select: none;
+}
+.glass-dock {
+  display: flex;
+  left: 50%;
+  bottom: calc(var(--dock-gap) + env(safe-area-inset-bottom, 0px));
+  z-index: 90;           /* over the page; under the topbar (99) and every dialog */
+  transform: translateX(-50%);
+  width: min(calc(100% - 2 * var(--dock-out) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)), 480px);
+  height: var(--dock-h);
+  border-radius: 999px;
+  background: var(--dock-fill);
   animation: glass-dock-in .36s cubic-bezier(.2, .8, .2, 1);
   transition: transform .28s cubic-bezier(.2, .8, .2, 1), opacity .2s ease, visibility 0s;
   /* Written out, not var(): some iPhone Safari versions ignore a custom
@@ -48,8 +63,8 @@
      the CSS minifier drops one.
      contrast + brightness lift pure black to a mid grey and leave white
      white; measured by tests/glass-dock-check.mjs ("ink on ..."). */
-  -webkit-backdrop-filter: blur(5px) saturate(190%) contrast(0.56) brightness(1.28);
-  backdrop-filter: blur(5px) saturate(190%) contrast(0.56) brightness(1.28);
+  -webkit-backdrop-filter: blur(5px) saturate(190%) contrast(0.46) brightness(1.34);
+  backdrop-filter: blur(5px) saturate(190%) contrast(0.46) brightness(1.34);
 }
 /* Dark: the page behind is dimmed. BaZi and Tarot keep a light paper palette
    in dark mode and would otherwise wash the labels out. */
@@ -59,7 +74,9 @@
 }
 
 .glass-dock::before,
-.glass-dock::after {
+.glass-dock::after,
+.dock-menu::before,
+.dock-menu::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -67,7 +84,8 @@
   border-radius: inherit;
   pointer-events: none;
 }
-.glass-dock::before {
+.glass-dock::before,
+.dock-menu::before {
   background:
     radial-gradient(70% 90% at 12% -20%, var(--dock-sheen), transparent 70%),
     radial-gradient(60% 60% at 88% 122%, var(--dock-sheen), transparent 72%);
@@ -78,7 +96,8 @@
 }
 /* The rim: a 1px ring cut out of a diagonal gradient, so it catches light at
    the top left and bottom right and nearly vanishes between. */
-.glass-dock::after {
+.glass-dock::after,
+.dock-menu::after {
   padding: 1px;
   background: linear-gradient(115deg, var(--dock-edge), var(--dock-edge-dim) 34%, var(--dock-edge-dim) 66%, var(--dock-edge));
   -webkit-mask: linear-gradient(black, black) content-box, linear-gradient(black, black);
@@ -100,40 +119,76 @@
   to   { opacity: 1; transform: translate(-50%, 0); }
 }
 
-/* ── The row ───────────────────────────────────── */
-.glass-dock__track {
-  position: absolute;
-  inset: 0;
+/* ── The logo ──────────────────────────────────────────────
+   Not a slot: solid, set apart by a hairline, the name of the section under
+   it in the site's green. */
+.glass-dock__logo {
+  position: relative;
   z-index: 1;
-  border-radius: inherit;
-  overflow: hidden;
+  flex: none;
+  width: var(--dock-logo);
+  padding: 0 0 0 6px;
+  border: 0;
+  background: none;
+  border-radius: 32px 12px 12px 32px;
+  color: var(--dock-ink-active);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
-/* Pages slide out under the curve of the glass instead of being cut. */
-.glass-dock__row.is-scroll {
-  -webkit-mask-image: linear-gradient(90deg, transparent 2px, black 26px, black calc(100% - 26px), transparent calc(100% - 2px));
-  mask-image: linear-gradient(90deg, transparent 2px, black 26px, black calc(100% - 26px), transparent calc(100% - 2px));
+.glass-dock__logo::after {
+  content: '';
+  position: absolute;
+  inset: 16px 0 16px auto;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, var(--dock-line) 25%, var(--dock-line) 75%, transparent);
+}
+.glass-dock__logo:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: -5px; }
+.glass-dock__logo svg {
+  position: absolute;
+  top: 10px;
+  left: calc(50% + 3px);
+  width: 32px;
+  margin-left: -16px;
+  transition: transform var(--dock-slide);
+}
+.glass-dock__logo:active svg { transform: scale(.92); }
+.is-open .glass-dock__logo svg { transform: translateY(-3px) scale(1.08); }
+.glass-dock__where {
+  position: absolute;
+  left: 6px;
+  right: 0;
+  bottom: 8px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+  animation: glass-dock-where .28s ease;
+}
+@keyframes glass-dock-where { from { opacity: 0; transform: translateY(5px); } }
+/* Something waits in a section this bar does not show. */
+.glass-dock__dot {
+  position: absolute;
+  top: 8px;
+  left: calc(50% + 14px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 1.5px var(--dock-thumb-edge);
 }
 
-.glass-dock__line {
+/* ── The pages ───────────────────────────────────── */
+.glass-dock__pages {
   position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
   display: flex;
-  height: 100%;
   margin: 0 var(--dock-side);
+  animation: glass-dock-pages .3s cubic-bezier(.2, .9, .3, 1);
 }
-.glass-dock__row .glass-dock__item { flex: 1 0 0; }
-.glass-dock__row.is-scroll {
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-.glass-dock__row.is-scroll::-webkit-scrollbar { display: none; }
-/* 5.4 slots across: the cut-off sixth icon says there is more */
-.glass-dock__row.is-scroll .glass-dock__line { width: max-content; min-width: 0; }
-.glass-dock__row.is-scroll .glass-dock__item,
-.glass-dock__row.is-scroll .glass-dock__thumb {
-  flex: none;
-  width: calc((min(100vw, 508px) - 48px) / 5.4);
-}
+@keyframes glass-dock-pages { from { opacity: 0; transform: translateX(-10px); } }
 
 /* ── The pill: slides to the current page's place ──────── */
 .glass-dock__thumb {
@@ -141,14 +196,15 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: calc(100% / var(--dock-slots, 5));
+  width: calc(100% / var(--dock-slots));
   transition: transform var(--dock-slide);
   pointer-events: none;
 }
 .glass-dock__thumb::before {
   content: '';
   position: absolute;
-  inset: 5px calc(-1 * var(--dock-grow));
+  /* a little past its slot; with one or two pages the slots are wide and it stays a drop */
+  inset: 5px max(-1 * var(--dock-grow), 50% - 52px);
   border-radius: 27px;
   background: linear-gradient(180deg, var(--dock-thumb-hi), var(--dock-thumb-lo));
   box-shadow:
@@ -160,9 +216,10 @@
 }
 
 /* ── Items ─────────────────────────────────────────────────
-   The whole slot is the tap target: at least 53 x 64 px on a 320 px phone. */
+   The whole slot is the tap target: at least 44 px wide on a 320 px phone. */
 .glass-dock__item {
   position: relative;
+  flex: 1 0 0;
   min-width: 44px;
   display: grid;
   place-items: center;
@@ -210,6 +267,10 @@
   transition: opacity .16s ease, transform var(--dock-slide);
 }
 .glass-dock__item.is-active .glass-dock__label { opacity: 1; transform: translate(-50%, 0); }
+/* The sections: none is current, so all of them are named. */
+.is-sections .glass-dock__icon { transform: translateY(-9px); }
+.is-sections .glass-dock__item:active .glass-dock__icon { transform: translateY(-9px) scale(.9); }
+.is-sections .glass-dock__label { opacity: 1; transform: translate(-50%, 0); font-weight: 500; }
 
 .glass-dock__count {
   position: absolute;
@@ -228,9 +289,107 @@
   box-shadow: 0 0 0 1.5px var(--dock-thumb-edge);
 }
 
+/* ── The menu ──────────────────────────────────────────────
+   Rises out of the logo. The page behind steps back under a light veil. */
+.dock__veil {
+  position: fixed;
+  inset: 0;
+  z-index: 100;          /* over the topbar; the open bar and the menu are over it */
+  background: var(--dock-veil);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .22s ease;
+}
+.is-open .dock__veil { opacity: 1; pointer-events: auto; }
+.dock-menu {
+  left: max(var(--dock-out) + env(safe-area-inset-left, 0px), 50% - 240px);
+  bottom: calc(var(--dock-gap) + var(--dock-h) + 8px + env(safe-area-inset-bottom, 0px));
+  z-index: 101;
+  width: 208px;
+  border-radius: 28px;
+  transform-origin: 37px calc(100% + 40px);
+  transform: translateY(12px) scale(.6);
+  opacity: 0;
+  visibility: hidden;
+  transition: transform .2s ease-in, opacity .16s ease, visibility 0s .2s;
+}
+.is-open .dock-menu {
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  transition: transform .4s cubic-bezier(.25, 1.25, .5, 1), opacity .16s ease, visibility 0s;
+}
+.is-open .glass-dock { z-index: 101; }
+.dock-menu,
+.is-open .glass-dock {
+  background: var(--dock-fill-menu);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+}
+.dock-menu__list {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  max-height: calc(100vh - 160px);
+  max-height: calc(100dvh - var(--topbar-h) - var(--dock-h) - 32px - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.dock-menu__row {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 20px;
+  color: var(--dock-ink);
+  font-weight: 500;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+.dock-menu__row:hover { color: var(--dock-ink); }
+.dock-menu__row:active { background: var(--dock-thumb-lo); }
+.dock-menu__row:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: -2px; }
+.is-open .dock-menu__row { animation: dock-menu-row .34s cubic-bezier(.2, .9, .3, 1) backwards calc(var(--i) * 24ms); }
+@keyframes dock-menu-row { from { opacity: 0; transform: translateY(18px); } }
+.dock-menu__row[aria-current] {
+  color: var(--dock-ink-active);
+  font-weight: 700;
+  background: linear-gradient(180deg, var(--dock-thumb-hi), var(--dock-thumb-lo));
+  box-shadow:
+    0 1px 2px var(--dock-thumb-shadow),
+    0 4px 12px var(--dock-thumb-shadow),
+    inset 0 1px 0 var(--dock-thumb-edge),
+    inset 0 0 0 .5px var(--dock-thumb-edge);
+}
+.dock-menu__row.is-apart { margin-top: 17px; }
+.dock-menu__row.is-apart::before {
+  content: '';
+  position: absolute;
+  inset: -9px 16px auto;
+  height: 1px;
+  background: var(--dock-line);
+}
+.dock-menu__count {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--dock-count-ink);
+  font-size: var(--text-xs);
+  line-height: 20px;
+  text-align: center;
+}
+
 /* ── Making room ───────────────────────────────────────────
-   `has-dock`: this page has a bar (even while it has stepped aside), so the
-   page ends with a spacer and its last row is never under the glass.
+   `has-dock`: there is a bar (even while it has stepped aside), so the page
+   ends with a spacer and its last row is never under the glass.
    `dock-up`: the bar is on screen, so bottom toasts ride above it. */
 body.has-dock, body.dock-up {
   --dock-clear: calc(64px + 8px + 16px + env(safe-area-inset-bottom, 0px));
@@ -266,7 +425,7 @@ body.dock-up .fb-page > .position-fixed.bottom-0 { bottom: calc(var(--dock-clear
 
 /* Never on a desktop width, whatever the shell rendered. */
 @media (min-width: 768px) {
-  .glass-dock { display: none; }
+  .dock { display: none; }
   body.has-dock .page-content::after { content: none; }
 }
 
@@ -275,24 +434,29 @@ body.dock-up .fb-page > .position-fixed.bottom-0 { bottom: calc(var(--dock-clear
    contrast: a solid surface with an ordinary border and shadow, and a
    solid tinted pill. Same layout, same hit areas. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass-dock { --dock-fill: var(--bg-surface); border: 1px solid var(--border-medium); }
-  .glass-dock::before, .glass-dock::after { display: none; }
+  .dock { --dock-fill: var(--bg-surface); --dock-fill-menu: var(--bg-surface); }
+  .glass-dock, .dock-menu { border: 1px solid var(--border-medium); }
+  .glass-dock::before, .glass-dock::after, .dock-menu::before, .dock-menu::after { display: none; }
   .glass-dock__thumb::before { background: var(--accent-soft); box-shadow: none; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .glass-dock { --dock-fill: var(--bg-surface); border: 1px solid var(--border-medium); }
+  .dock { --dock-fill: var(--bg-surface); --dock-fill-menu: var(--bg-surface); }
+  .glass-dock, .dock-menu { border: 1px solid var(--border-medium); }
+  .dock-menu,
+  .is-open .glass-dock,
   .glass-dock,
   [data-theme="dark"] .glass-dock {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-  .glass-dock::before, .glass-dock::after { display: none; }
+  .glass-dock::before, .glass-dock::after, .dock-menu::before, .dock-menu::after { display: none; }
   .glass-dock__thumb::before { background: var(--accent-soft); box-shadow: none; }
 }
 /* The site-wide rule (index.css) already cuts every transition to .08s; here
-   the entrance, the overshoot and the press effect go too. A row that
-   scrolls jumps into place (DockRow.jsx). */
+   the entrances, the overshoot and the press effect go too. */
 @media (prefers-reduced-motion: reduce) {
-  .glass-dock { --dock-slide: .08s linear; animation: none; }
+  .dock { --dock-slide: .08s linear; }
+  .glass-dock, .glass-dock__pages, .glass-dock__where, .is-open .dock-menu__row { animation: none; }
+  .dock-menu { transform: none; }
   .glass-dock__item:not(.is-active):active .glass-dock__icon { transform: none; }
 }

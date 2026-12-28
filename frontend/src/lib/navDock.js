@@ -1,13 +1,11 @@
 /**
- * Who may see a nav item, and what the phone's bottom switcher shows.
+ * Who may see a nav item, and what the phone's bottom bar shows.
  *
- * Pure: no React, no DOM. The sidebar and the dock both ask `navAllowed`, so
+ * Pure: no React, no DOM. The sidebar and the bar both ask `navAllowed`, so
  * the two can never disagree about a role, a feature flag or a guest.
  */
-import { NAV_SECTIONS } from '../nav.js'
+import { NAV_SECTIONS, SETTINGS_ITEM } from '../nav.js'
 import { canAccess } from '../features.js'
-
-export const DOCK_MIN = 2   // one page is nothing to switch between
 
 /** The sidebar's gate. A guest (no user) only sees items marked `guest`; a
  *  group shows while one of its pages does. */
@@ -31,29 +29,40 @@ export function holds(item, pathname) {
   return isUnder(pathname, item.to) || !!item.items?.some(i => isUnder(pathname, i.to))
 }
 
-/** The section whose page `pathname` is, or null (Home, Profile, Admin…). */
-export function sectionFor(pathname, sections = NAV_SECTIONS) {
-  return sections.find(s => s.items.some(i => holds(i, pathname))) || null
+/** The sections as tap targets: each with the entries the viewer may open,
+ *  and the address of the first one. Empty sections are dropped. */
+export function sectionsFor(user, sections = NAV_SECTIONS) {
+  return sections.flatMap(s => {
+    const items = s.items.filter(i => navAllowed(i, user))
+    return items.length ? [{ ...s, items, to: items[0].to, label: s.title }] : []
+  })
 }
 
+/** Is `pathname` one of the settings pages? The admin pages open from Settings. */
+export const inSettings = (pathname) => isUnder(pathname, SETTINGS_ITEM.to) || isUnder(pathname, '/admin')
+
 /**
- * What the dock shows on `pathname` for `user`: the pages of the group it is
- * in, or the entries of its section when it is in no group (a group's own
- * page is an entry, so there the dock switches between the groups).
+ * The phone's bottom bar on `pathname` for `user`.
  *
- * null when the page belongs to no section, when the viewer may not open the
- * page itself, or when fewer than two entries are left after the permission
- * gate. Every entry the viewer may open is there, in menu order, so the
- * current page always is: `activeIndex` is never -1.
+ * `label`  the name under the logo: the section you are in; outside every
+ *          section Settings or Home.
+ * `items`  inside a section its entries (a Fun game lights its group);
+ *          elsewhere the sections themselves, with `activeIndex` -1.
+ * `menu`   what the logo raises: Home, the sections, and Settings for a
+ *          member. `key` is the row you are in.
  */
 export function dockFor(pathname, user, sections = NAV_SECTIONS) {
-  const section = sectionFor(pathname, sections)
-  if (!section) return null
-  const entry = section.items.find(i => holds(i, pathname))
-  const list = isUnder(pathname, entry.to) ? section : entry
-  const here = list.items.find(i => isUnder(pathname, i.to))
-  if (!navAllowed(here, user)) return null
-  const items = list.items.filter(i => navAllowed(i, user))
-  if (items.length < DOCK_MIN) return null
-  return { key: list.key, title: list.title || list.label, items, activeIndex: items.indexOf(here) }
+  const menu = sectionsFor(user, sections)
+  if (user) menu.push({ ...SETTINGS_ITEM, key: 'settings' })
+  const [home, ...rest] = menu
+  const here = rest.find(s => s.items?.some(i => holds(i, pathname)))
+  if (here) {
+    return { key: here.key, label: here.label, items: here.items, activeIndex: here.items.findIndex(i => holds(i, pathname)), menu }
+  }
+  const at = inSettings(pathname) && user ? menu.at(-1) : home
+  return { key: at.key, label: at.label, items: rest.filter(s => s.items), activeIndex: -1, menu }
 }
+
+/** What waits on an entry or anywhere in it, from the red counts by path. */
+export const countIn = (entry, counts) =>
+  entry.items ? entry.items.reduce((n, i) => n + countIn(i, counts), 0) : counts[entry.to] || 0

@@ -212,7 +212,7 @@ one used post, shows the filtered empty state with Clear filters. Writes
 `filter-ux-wanted-*`, `filter-ux-wanted-sheet-*`, `filter-ux-wanted-empty-*`
 and `filter-ux-checks.json`.
 
-# Sidebar Recent, invite codes, profile groups + guest detail checks
+# Navigation, invite codes, profile groups + guest detail checks
 
 Same stack as the export checks (seed, Flask 5100, Vite 5187). The admin
 part also wants a long user table (20+ rows) so the quick-link scroll can
@@ -225,8 +225,8 @@ SHOT_DIR=../Doc/fix-shots/YYYYMMDD \
 node tests/nav-profile-check.mjs
 ```
 
-Sidebar (en + zh, 390 + 1440, signed in): on Market the Market label is in
-the sidebar exactly once and active, and Home is the first row. Admin
+Navigation (en + zh, signed in): on Market the Market label is listed exactly
+once and active, in the sidebar at 1440 and in the bottom bar at 390. Admin
 (390 + 1440): the Invite Codes quick link scrolls the section into view; a
 duplicate code gets 409 and the modal stays open with the server message
 inside; the code is trimmed before sending; a good create closes the modal

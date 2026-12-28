@@ -1,21 +1,12 @@
-import React, { forwardRef, useState } from 'react'
+import React, { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { useAuth, useNotifications } from '../App'
-import { holds, isUnder, navAllowed } from '../lib/navDock'
-import { NAV_SECTIONS, SETTINGS_ITEM } from '../nav'
+import ArchMark from './ArchMark'
+import { holds, inSettings, sectionsFor } from '../lib/navDock'
+import { SETTINGS_ITEM } from '../nav'
 import { useI18n } from '../i18n'
 import HolidayDecor from '../holiday/HolidayDecor'
-
-export function ArchMark({ className, style }) {
-  return (
-    <svg viewBox="0 0 160 130" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} style={style} aria-hidden="true">
-      <path d="M14 118 C14 118 14 34 80 16 C146 34 146 118 146 118 L128 118 C128 118 128 50 80 34 C32 50 32 118 32 118 Z" fill="currentColor"/>
-      <path d="M48 118 C48 92 112 92 112 118 Z" fill="currentColor"/>
-      <ellipse cx="80" cy="120" rx="66" ry="6" fill="currentColor" opacity="0.15"/>
-    </svg>
-  )
-}
 
 /* Which sections the viewer has folded shut, per browser. Only folded keys
    are kept, so every section starts open. */
@@ -28,11 +19,11 @@ function readFolded() {
   } catch { return new Set() }
 }
 
-function NavRow({ item, current, count = 0, onClick }) {
+function NavRow({ item, current, count = 0 }) {
   const { t } = useI18n()
   const { to, icon: Icon, label } = item
   return (
-    <Link to={to} onClick={onClick} className={`nav-item${current ? ' active' : ''}`} aria-current={current ? 'page' : undefined}>
+    <Link to={to} className={`nav-item${current ? ' active' : ''}`} aria-current={current ? 'page' : undefined}>
       <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
       <span>{t(label)}</span>
       {count > 0 && (
@@ -79,14 +70,11 @@ function NavSection({ id, title, collapsed, onToggle, hasActive, count, children
 }
 
 /**
- * The navigation panel. On a phone it is the slide-in drawer it always was.
- * On a desktop it is either docked (open) or gone (closed); the button in
- * its header closes it, the one in the topbar opens it. See Layout.
+ * The desktop's navigation panel; a phone has the bar at the bottom instead
+ * (GlassDock). Either docked (open) or gone (closed): the button in its
+ * header closes it, the one in the topbar opens it. See Layout.
  */
-const Sidebar = forwardRef(function Sidebar(
-  { isOpen, onClose, docked, onCollapse, hidden },
-  ref,
-) {
+export default function Sidebar({ open, onCollapse }) {
   const { user } = useAuth()
   const { t } = useI18n()
   // Messages you have not read plus people waiting on an answer from you.
@@ -95,12 +83,10 @@ const Sidebar = forwardRef(function Sidebar(
   const { pathname } = useLocation()
 
   /* Each item is gated on its own flag by `navAllowed` (lib/navDock.js),
-     the one gate the phone's bottom switcher uses too. It reads the same
+     the one gate the phone's bottom bar uses too. It reads the same
      FEATURES map the routes do, so the sidebar and FeatureRoute cannot
      disagree. A guest (no user) only sees items marked `guest: true`. */
-  const [home, ...sections] = NAV_SECTIONS
-    .map(s => ({ ...s, items: s.items.filter(item => navAllowed(item, user)) }))
-    .filter(s => s.items.length > 0)
+  const [home, ...sections] = sectionsFor(user)
 
   const [folded, setFolded] = useState(readFolded)
   const toggleSection = (key) => {
@@ -114,56 +100,43 @@ const Sidebar = forwardRef(function Sidebar(
   // folded one still says something is waiting.
   const countFor = (to) => (to === '/friends' ? badgeTotal : to === '/market' ? marketNew : 0)
   const row = (item) => (
-    <NavRow key={item.to} item={item} current={holds(item, pathname)} count={countFor(item.to)} onClick={onClose} />
+    <NavRow key={item.to} item={item} current={holds(item, pathname)} count={countFor(item.to)} />
   )
 
   return (
     <div
-      ref={ref}
-      className={`sidebar d-flex flex-column${isOpen ? ' sidebar-open' : ''}`}
+      className="sidebar d-flex flex-column"
       style={{ height: '100vh' }}
       aria-label={t('shell.navigation')}
-      // Off-screen on a desktop, its links must not be in the tab order —
-      // or Tab walks through a menu nobody can see. React 18 wants the
-      // attribute as an empty string, not a boolean.
-      {...(hidden ? { inert: '' } : {})}
+      // Off-screen, its links must not be in the tab order, or Tab walks
+      // through a menu nobody can see. React 18 wants the attribute as an
+      // empty string, not a boolean.
+      {...(open ? {} : { inert: '' })}
     >
       <div className="logo">
-        <Link to="/home" onClick={onClose} className="logo__home" aria-label={`Arch Bay, ${t('nav.home')}`}>
+        <Link to="/home" className="logo__home" aria-label={`Arch Bay, ${t('nav.home')}`}>
           <ArchMark style={{ height: 40, width: 'auto' }} />
           <span className="brand-wordmark" style={{ fontSize: '1.25rem' }}>Arch Bay</span>
         </Link>
-        {!docked && isOpen && (
-          <button
-            type="button"
-            className="sidebar-collapse sidebar-close-mobile"
-            onClick={onClose}
-            aria-label={t('shell.closeMenu')}
-          >
-            <i className="fas fa-xmark" aria-hidden="true" />
-          </button>
-        )}
-        {/* Desktop only: the way to close it lives on the thing being closed. */}
-        {docked && (
-          <button
-            type="button"
-            className="sidebar-collapse"
-            onClick={onCollapse}
-            aria-label={t('shell.closeMenu')}
-            title={t('shell.closeShortcut')}
-          >
-            <i className="fas fa-angles-left" aria-hidden="true" />
-          </button>
-        )}
+        {/* The way to close it lives on the thing being closed. */}
+        <button
+          type="button"
+          className="sidebar-collapse"
+          onClick={onCollapse}
+          aria-label={t('shell.closeMenu')}
+          title={t('shell.closeShortcut')}
+        >
+          <i className="fas fa-angles-left" aria-hidden="true" />
+        </button>
       </div>
 
       <div className="sidebar-nav">
         <div className="nav-section">{home.items.map(row)}</div>
-        {sections.map(({ key, title, items }) => (
+        {sections.map(({ key, label, items }) => (
           <NavSection
             key={key}
             id={key}
-            title={t(title)}
+            title={t(label)}
             collapsed={folded.has(key)}
             onToggle={() => toggleSection(key)}
             hasActive={items.some(i => holds(i, pathname))}
@@ -178,12 +151,11 @@ const Sidebar = forwardRef(function Sidebar(
           out of reach. The admin pages open from Settings, so it is lit there too. */}
       <div className="nav-section sidebar-footer">
         {user ? (
-          <NavRow item={SETTINGS_ITEM} current={holds(SETTINGS_ITEM, pathname) || isUnder(pathname, '/admin')} onClick={onClose} />
+          <NavRow item={SETTINGS_ITEM} current={inSettings(pathname)} />
         ) : (
           <>
             <NavLink
               to="/login"
-              onClick={onClose}
               className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
             >
               <i className="fas fa-sign-in-alt" />
@@ -191,7 +163,6 @@ const Sidebar = forwardRef(function Sidebar(
             </NavLink>
             <NavLink
               to="/register"
-              onClick={onClose}
               className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
             >
               <i className="fas fa-user-plus" />
@@ -203,6 +174,4 @@ const Sidebar = forwardRef(function Sidebar(
       <HolidayDecor slot="sidebar" />
     </div>
   )
-})
-
-export default Sidebar
+}
