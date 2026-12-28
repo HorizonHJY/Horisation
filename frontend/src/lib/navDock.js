@@ -49,7 +49,8 @@ export const inSettings = (pathname) => isUnder(pathname, SETTINGS_ITEM.to) || i
  * `items`  inside a section its entries (a Fun game lights its group);
  *          elsewhere the sections themselves, with `activeIndex` -1.
  * `menu`   what the logo raises: Home, the sections, and Settings for a
- *          member. `key` is the row you are in.
+ *          member. `key` is the row you are in; null on a page that is
+ *          none of them (someone's public profile).
  */
 export function dockFor(pathname, user, sections = NAV_SECTIONS) {
   const menu = sectionsFor(user, sections)
@@ -60,7 +61,8 @@ export function dockFor(pathname, user, sections = NAV_SECTIONS) {
     return { key: here.key, label: here.label, items: here.items, activeIndex: here.items.findIndex(i => holds(i, pathname)), menu }
   }
   const at = inSettings(pathname) && user ? menu.at(-1) : home
-  return { key: at.key, label: at.label, items: rest.filter(s => s.items), activeIndex: -1, menu }
+  const key = at !== home || isUnder(pathname, home.to) ? at.key : null
+  return { key, label: at.label, items: rest.filter(s => s.items), activeIndex: -1, menu }
 }
 
 /** What waits on an entry or anywhere in it, from the red counts by path. */

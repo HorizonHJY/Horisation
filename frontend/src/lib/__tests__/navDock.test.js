@@ -97,7 +97,7 @@ test('a test, a game or a party game shows the three groups, its own marked', ()
 })
 
 test('outside every section: the four sections, none marked, each on its first page', () => {
-  for (const [p, key] of [['/home', 'main'], ['/u/mia', 'main'], ['/fun', 'main'], ['/profile', 'settings'], ['/admin/system', 'settings']]) {
+  for (const [p, key] of [['/home', 'main'], ['/u/mia', null], ['/fun', null], ['/profile', 'settings'], ['/admin/system', 'settings']]) {
     const d = dockFor(p, user('horizon'))
     assert.deepEqual([d.key, paths(d).join(), d.activeIndex], [key, SECTIONS.join(), -1], p)
   }

@@ -14,11 +14,12 @@
 //   targets of 44 px (320 too), the page's last block clear of the bar;
 // - a tap switches the page and moves no icon;
 // - the logo raises the menu: rows, counts, the one you are in; a row, the
-//   veil, a scroll, Escape and a second tap put it away;
+//   veil, a scroll, Escape, the current place and a second tap put it away;
 // - ink on black, white, coloured and patterned backgrounds, from the pixels
 //   the browser drew: names 4.5:1, icons 3:1, both themes, bar and menu;
 // - 1440: no bar; the sidebar is open on a first visit, lists the sections
 //   all unfolded, and lights the group of the current page; a fold is kept;
+// - a guest's top bar fits the smallest phones;
 // - roles and guests get the pages the sidebar gives them;
 // - the bar leaves for a focused text field, the Market batch bar and an
 //   open chat, and comes back;
@@ -165,7 +166,7 @@ async function bars(theme) {
 }
 // The smallest phones, in the language with the long names.
 async function small() {
-  for (const width of [320, 360]) {
+  for (const width of [320, 345, 360]) {
     const context = await browser.newContext({ viewport: { width, height: 640 }, deviceScaleFactor: 2 })
     await mockApi(context); await seed(context)
     for (const g of BARS) {
@@ -179,6 +180,15 @@ async function small() {
       await page.close()
     }
     await context.close()
+    for (const lang of ['zh', 'en']) {
+      const ctx = await browser.newContext({ viewport: { width, height: 640 } })
+      await mockApi(ctx, { loggedIn: false, user: null }); await seed(ctx)
+      const page = await open(ctx, '/market', { lang, init: () => localStorage.setItem('archbay.guest', '1') })
+      const bar = await page.locator('.topbar').evaluate(el => [Math.round(Math.max(...[...el.querySelectorAll('button')].map(x => x.getBoundingClientRect().right))), el.clientWidth - 12, Math.max(...[...el.querySelectorAll('a, button, span')].map(x => x.getBoundingClientRect().height)), el.offsetHeight])
+      check(`guest's top bar at ${width}, ${lang}`, bar[0] <= bar[1] && bar[2] <= bar[3], bar.join(' '))
+      await page.screenshot({ path: path.join(OUT, `guest-${width}-${lang}.png`) })
+      await ctx.close()
+    }
   }
 }
 
@@ -271,7 +281,10 @@ async function menu() {
     await logo.click(); await settle(); await page.locator('.dock__veil').dispatchEvent('touchmove'); await settle()
     check(`${tag}: a scroll shuts it`, !(await state(page)).open)
     await logo.click(); await settle(); await page.locator('.dock-menu a[href="/market"]').click(); await settle()
+    check(`${tag}: shut by a tap, the focus is back on the logo`, /glass-dock__logo/.test((await state(page)).focus))
     check(`${tag}: the page you are on just shuts it`, !(await state(page)).open && new URL(page.url()).pathname === '/market')
+    await logo.click(); await settle(); await page.locator('.glass-dock__item[aria-current]').click(); await settle()
+    check(`${tag}: so does the current place on the bar`, !(await state(page)).open)
     await logo.click(); await settle(); await page.locator('.dock-menu a[href="/friends"]').click(); await settle(); m = await state(page)
     const d = await dockState(page)
     check(`${tag}: another row opens its section`, !m.open && !m.dot && new URL(page.url()).pathname === '/friends' && d.where === n.social && d.active === 0, page.url())

@@ -20,7 +20,7 @@ export default function Topbar({ onPhone = false, onMenuClick }) {
   return (
     <div className="topbar">
       {onPhone ? (
-        <Link to="/home" className="brand-wordmark topbar-name" aria-label={`Arch Bay, ${t('nav.home')}`}>Arch Bay</Link>
+        <Link to="/home" className={`brand-wordmark topbar-name${user ? '' : ' is-guest'}`} aria-label={`Arch Bay, ${t('nav.home')}`}>Arch Bay</Link>
       ) : onMenuClick && (
         <button
           className="hamburger-btn"

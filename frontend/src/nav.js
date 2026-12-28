@@ -11,7 +11,7 @@
  * `feature` gates an item through features.js; an item without one is open
  * to every member. A section or group with nothing visible is not rendered.
  * `dockLabel` is a shorter name for the bar's narrow slot, at most about
- * 60 px wide; keep it a part of the full label. A section's `icon` is for
+ * 70 px wide; keep it a part of the full label. A section's `icon` is for
  * the phone; the sidebar shows its title only.
  */
 

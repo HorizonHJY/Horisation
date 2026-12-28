@@ -52,7 +52,7 @@
   --accent-solid:       #304E42;   /* 9.15:1 with #fff */
   --accent-solid-hover: #27413a;   /* 11.03:1 with #fff */
 
-  /* Glass dock (components/GlassDock.css): the phone's bottom switcher.
+  /* Glass dock (components/GlassDock.css): the phone's bottom bar.
      Tint = the thin wash over the page behind; edge = the lit rim (dim: where
      the light misses it); sheen/glow = light inside the glass; rim = the dark
      hairline; thumb = the raised pill under the current page. */
@@ -1930,6 +1930,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 
 /* Phone: the site's name in the same place. */
 .topbar-name { flex: none; display: flex; align-items: center; min-height: var(--tap-min); font-size: 1.2rem; text-decoration: none; }
+.topbar .btn { white-space: nowrap; }
 
 /* ═══════════════════════════════════════════════════════════
    Phone: no sidebar, the page takes the whole width
@@ -1949,6 +1950,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   .hero-block .hero-title { font-size: 1.6rem; }
 }
 @media (max-width: 374.98px) { .user-name { display: none; } }
+@media (max-width: 344.98px) { .topbar-name.is-guest { display: none; } }   /* sign in and register need the room */
 
 
 /* ═══════════════════════════════════════════════════════════

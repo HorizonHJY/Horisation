@@ -77,6 +77,7 @@ export default function GlassDock({ user, counts = {} }) {
   const { t } = useI18n()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
+  const dock = useRef(null)
   const logo = useRef(null)
   const away = useDockObstructed()
   const { key, label, items, activeIndex, menu } = dockFor(pathname, user)
@@ -90,21 +91,27 @@ export default function GlassDock({ user, counts = {} }) {
     document.body.classList.toggle('dock-up', !away)
     return () => document.body.classList.remove('has-dock', 'dock-up')
   }, [away])
-  useEffect(() => { setOpen(false) }, [pathname, away])
+  // The menu is out of reach once shut: focus inside it goes back to the logo.
+  const close = () => {
+    if (dock.current.querySelector('.dock-menu').contains(document.activeElement)) logo.current.focus({ preventScroll: true })
+    setOpen(false)
+  }
+  useEffect(close, [pathname, away])
 
   return (
     <div
+      ref={dock}
       className={`dock${open ? ' is-open' : ''}`}
       onKeyDown={e => { if (open && e.key === 'Escape') { setOpen(false); logo.current.focus() } }}
       onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}
     >
-      <div className="dock__veil" onClick={() => setOpen(false)} onTouchMove={() => setOpen(false)} />
+      <div className="dock__veil" onClick={close} onTouchMove={close} />
       <div className={`glass-dock${away ? ' is-away' : ''}`} data-section={key} {...(away ? { inert: '' } : {})}>
         <button
           ref={logo}
           type="button"
           className="glass-dock__logo"
-          onClick={() => setOpen(o => !o)}
+          onClick={() => (open ? close() : setOpen(true))}
           aria-expanded={open}
           aria-controls="dock-menu"
           aria-label={[t(label), t(open ? 'shell.closeMenu' : 'shell.openMenu'), elsewhere > 0 && t('shell.waiting', { count: elsewhere })].filter(Boolean).join(', ')}
@@ -118,6 +125,7 @@ export default function GlassDock({ user, counts = {} }) {
           className={`glass-dock__pages${activeIndex < 0 ? ' is-sections' : ''}`}
           aria-label={t('shell.dock', { group: t(label) })}
           style={{ '--dock-slots': items.length }}
+          onClick={close}
         >
           {activeIndex >= 0 && (
             <span className="glass-dock__thumb" aria-hidden="true" style={{ transform: `translateX(${activeIndex * 100}%)` }} />
@@ -125,7 +133,7 @@ export default function GlassDock({ user, counts = {} }) {
           {items.map((item, i) => <DockItem key={item.to} item={item} active={i === activeIndex} count={countIn(item, counts)} />)}
         </nav>
       </div>
-      <DockMenu rows={menu} current={key} counts={counts} open={open} onPick={() => setOpen(false)} />
+      <DockMenu rows={menu} current={key} counts={counts} open={open} onPick={close} />
     </div>
   )
 }
