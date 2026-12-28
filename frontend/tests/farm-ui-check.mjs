@@ -874,7 +874,7 @@ async function priceRefresh() {
       await quietInit(page,'en')
       await page.clock.install()
       await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
-      await page.getByRole('button',{name:en.farm.tabs.prices,exact:true}).click()
+      await page.locator('[data-tab="prices"]').click()
       await page.getByRole('alert').filter({hasText:'Prices unavailable'}).waitFor()
       await page.getByRole('button',{name:en.farm.retry,exact:true}).click()
       await page.locator('.farm-prices tbody tr').first().waitFor()
@@ -939,8 +939,10 @@ async function memberGate() {
       await quietInit(page, 'en')
       await page.goto(server.base + '/farm', { waitUntil: 'networkidle' })
       assert.equal(await page.locator('.farm-page').count(), role ? 1 : 0, `${role}-${width}`)
-      if (role) assert.ok(await page.locator('a[href="/farm"]').count(), 'farm entry shown')
-      else { assert.notEqual(new URL(page.url()).pathname, '/farm'); assert.deepEqual(farmRequests, [], 'a guest reads no farm API') }
+      if (role) {   // the way in is the card on the games page
+        await page.goto(server.base + '/fun/games', { waitUntil: 'networkidle' })
+        assert.ok(await page.locator('a[href="/farm"]').count(), 'farm entry shown')
+      } else { assert.notEqual(new URL(page.url()).pathname, '/farm'); assert.deepEqual(farmRequests, [], 'a guest reads no farm API') }
       assert.equal(await page.locator('a[href="/pet"]').count(), 0, 'pet stays hidden')
       if (role) { await page.goto(server.base + '/pet', { waitUntil: 'networkidle' }); assert.equal(new URL(page.url()).pathname, '/home', 'pet still redirects') }
       assert.deepEqual(errors, [], 'no page errors')
