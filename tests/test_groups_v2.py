@@ -326,31 +326,33 @@ def test_chat_list_last_message_and_unread(api):
     gid = create(api, join_policy='open')
     def mine(user):
         return next(g for g in call('GET', user=user).json['groups'] if g['id'] == gid)
+    def unread(user):
+        return db.get_group_unread_counts(user, exclude_for(user)).get(gid, 0)
     def say(user, content):
         return call('POST', f'/{gid}/messages', user=user, json={'content': content}).json['message']['id']
 
     say('owner', 'before alice came')
     assert call('POST', f'/{gid}/join', user='alice').status_code == 201
     # Neither the history from before you joined nor a "joined" line is unread.
-    assert (mine('alice')['unread'], mine('alice')['last_content']) == (0, 'before alice came')
+    assert (unread('alice'), mine('alice')['last_content']) == (0, 'before alice came')
 
     notify.reset_mock()
     first, last = say('alice', 'hi'), say('alice', 'anyone here?')
     assert [c.args for c in notify.call_args_list] == [('owner', 'group_message', {'group_id': gid})] * 2
     row = mine('owner')
-    assert (row['unread'], row['last_sender'], row['last_sender_display'], row['last_content']) == (
+    assert (unread('owner'), row['last_sender'], row['last_sender_display'], row['last_content']) == (
         2, 'alice', 'Ally', 'anyone here?')
-    assert mine('alice')['unread'] == 0  # your own words are never unread
+    assert unread('alice') == 0  # your own words are never unread
 
     call('DELETE', f'/{gid}/messages/{last}', user='alice')
-    assert (mine('owner')['unread'], mine('owner')['last_content']) == (1, 'hi')
+    assert (unread('owner'), mine('owner')['last_content']) == (1, 'hi')
     moderation_db.block('owner', 'alice')
-    assert (mine('owner')['unread'], mine('owner')['last_content']) == (0, 'before alice came')
+    assert (unread('owner'), mine('owner')['last_content']) == (0, 'before alice came')
     moderation_db.unblock('owner', 'alice')
 
     assert call('POST', f'/{gid}/read', user='bob').status_code == 403
     assert call('POST', f'/{gid}/read').status_code == 200
-    assert mine('owner')['unread'] == 0
+    assert unread('owner') == 0
     say('alice', 'again')
     assert db.get_group_unread_counts('owner', exclude_for('owner')) == {gid: 1}
     call('POST', f'/{gid}/archive')

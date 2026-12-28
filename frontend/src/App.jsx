@@ -135,7 +135,7 @@ function NotificationsProvider({ children }) {
     const d = await api.get('/api/friends/notifications')
     if (!d.ok) return
     setUnreadMap(d.unread?.by_friend || {})
-    setGroupUnread(d.unread?.by_group || {})
+    setGroupUnread({ ...d.unread?.by_group, [window.__hzActiveGroup]: 0 })
     setFriendRequests(d.friend_requests || [])
     setContactRequests(d.contact_requests || [])
     setGroupRequests(d.group_requests || [])
@@ -200,8 +200,8 @@ function NotificationsProvider({ children }) {
       setUnreadMap(prev => ({ ...prev, [msg.sender]: (prev[msg.sender] || 0) + 1 }))
     }
     const onGroupMessage = (msg) => {
-      if (!msg || window.__hzActiveGroup === msg.group_id) return
-      setGroupUnread(prev => ({ ...prev, [msg.group_id]: (prev[msg.group_id] || 0) + 1 }))
+      // Ask instead of adding one: the writer may be someone this user has hidden.
+      if (window.__hzActiveGroup !== msg.group_id) refresh()
     }
     const onFriendAccepted = () => refresh()
     const onMarketNew = (payload) => {

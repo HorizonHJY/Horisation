@@ -94,6 +94,13 @@ export function SendButton({ onClick, disabled }) {
 export function StickerPanel({ id, stickers, onSettled }) {
   const used = useRef(false)
   if (stickers.open) used.current = true
+  const { open, setOpen } = stickers
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }   // the chat stays
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, setOpen])
   return (
     <div className={`fr-plus-wrap fr-plus-wrap--stickers${stickers.open ? ' is-open' : ''}`}
          aria-hidden={!stickers.open}

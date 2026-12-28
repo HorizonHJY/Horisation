@@ -1,6 +1,6 @@
 # Horisation — Groups（群组）设计文档
 
-Last updated: 2026-08-22
+Last updated: 2026-12-28
 
 ---
 
@@ -59,7 +59,7 @@ Last updated: 2026-08-22
 
 | Method | Path | 说明 | 权限 |
 |--------|------|------|------|
-| GET | `/api/groups` | 我加入的群列表，每个带 `unread`、`last_sender`、`last_sender_display`、`last_content`、`last_at` | login_required |
+| GET | `/api/groups` | 我加入的群列表，每个带 `last_sender`、`last_sender_display`、`last_content`、`last_at` | login_required |
 | POST | `/api/groups` | 建组 `{name}`，建完自动加入(owner) | login_required |
 | GET | `/api/groups/<id>` | 群详情 + 成员列表 | 成员 |
 | PUT | `/api/groups/<id>` | 改群名 `{name}` | owner |

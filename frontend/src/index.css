@@ -3128,7 +3128,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fr-more__btn:hover { background: var(--bg-subtle); }
 .fr-more--add .fr-more__btn { width: 40px; height: 40px; border-radius: 50%; }
 .fr-more--add .fr-more__btn[aria-expanded="true"] { background: var(--accent-solid); border-color: transparent; color: #fff; }
-.fr-more--add .fr-menu { top: 46px; min-width: 180px; }
+.fr-more--add .fr-menu { top: 48px; min-width: 180px; }
 .fr-more--add .fr-menu__item { padding: 12px; font-size: .95rem; }
 /* On touch a row's two controls are both under --tap-min: the chip is 26px
    tall, the ··· a 32px square. --xs is a label inside a row, not a target. */
@@ -3193,7 +3193,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fr-msg.is-me { align-self: flex-end; background: var(--accent-solid); color: #fff; border-color: transparent; border-radius: 14px 14px 4px 14px; }
 .fr-from { align-self: flex-start; display: flex; gap: 8px; max-width: 78%; }
 .fr-from > div { display: flex; flex-direction: column; min-width: 0; }
-.fr-from b { margin: 0 0 4px 2px; font-size: .75rem; font-weight: 600; color: var(--text-muted); }
+.fr-from b { margin: 0 0 4px 4px; font-size: .75rem; font-weight: 600; color: var(--text-muted); }
 .fr-from .fr-msg { max-width: 100%; }
 .fr-msg.is-pending { opacity: .62; }
 .fr-msg.is-failed  { border-color: var(--danger, #e14b4b); box-shadow: 0 0 0 1px var(--danger, #e14b4b) inset; }

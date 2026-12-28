@@ -42,7 +42,7 @@ function categoryLabel(categories, slug, lang) {
   return (lang === 'zh' && found.label_zh) || found.label
 }
 
-function displayNameOr(name, fallback) {
+export function displayNameOr(name, fallback) {
   const text = typeof name === 'string' ? name.trim() : ''
   return text || fallback
 }
@@ -539,8 +539,8 @@ export function GroupPane({ group, categories, onClose, onChanged, showToast }) 
     if (r.ok) setDetail(prev => ({ ...prev, ...r.group }))
   }, [detail.id, isMember])
 
-  // The list's card has no members or requests; the whole group is read on opening, and again when its count moves.
-  useEffect(() => { refreshDetail() }, [refreshDetail, group.member_count, group.pending_count])
+  // The list's card has no members or requests; the whole group is read on opening, and again when someone joins or leaves.
+  useEffect(() => { refreshDetail() }, [refreshDetail, group.member_count])
   useSocketEvent('group_added', (d) => { if (d.gid === detail.id) refreshDetail(true) })
 
   const loadMessages = useCallback(async () => {

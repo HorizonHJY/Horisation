@@ -20,7 +20,7 @@ import { mbtiChipClass, mbtiLabel } from '../lib/mbti'
 import { isImeEnter } from '../lib/enterSubmit'
 import { StickerText, StickerToggle, useStickerInput } from '../components/Stickers'
 import { parseJoinUrl, splitLinks } from '../lib/chatText'
-import { GroupCreate, GroupFinder, GroupPane, useGroupCategories } from './Groups'
+import { GroupCreate, GroupFinder, GroupPane, displayNameOr, useGroupCategories } from './Groups'
 
 /**
  * Chats: friends and groups in one list, the open one beside it.
@@ -1000,6 +1000,7 @@ export default function Friends() {
   }
   useSocketEvent('group_message', loadGroups)
   useSocketEvent('group_added', loadGroups)
+  useSocketEvent('group_join_request_resolved', loadGroups)
 
   async function loadFriends() {
     const [fRes, cRes, sRes] = await Promise.all([
@@ -1468,13 +1469,12 @@ export default function Friends() {
     if (!paneKey || side?.kind === 'create') return
     const onKey = (e) => {
       if (e.key !== 'Escape') return
-      if (stickers.open) { stickers.setOpen(false); return }
       if (e.target?.value) return
       closeChat()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [paneKey, side?.kind, stickers.open])
+  }, [paneKey, side?.kind])
 
   // Leaving the page entirely counts as closing the conversation.
   useEffect(() => () => {
@@ -2130,7 +2130,7 @@ export default function Friends() {
                          avatar={<Avatar square display={c.group.name} avatar={c.group.cover_url} size={44} />}
                          name={c.group.name} time={listTime(c.last_at, t, fmt)} count={groupUnread[c.group.id]}
                          last={c.group.last_content
-                           ? <>{c.group.last_sender === user.username ? t('friends.youPrefix') : t('friends.chats.from', { name: c.group.last_sender_display })}
+                           ? <>{c.group.last_sender === user.username ? t('friends.youPrefix') : t('friends.chats.from', { name: displayNameOr(c.group.last_sender_display, t('groups.neutralLabel')) })}
                                <StickerText text={c.group.last_content} /></>
                            : t('groups.noMessages')}
                          onClick={() => openSide({ kind: 'group', group: c.group })} />

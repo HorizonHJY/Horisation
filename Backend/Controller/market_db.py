@@ -2710,8 +2710,7 @@ def _visible_group_texts(s, columns, exclude):
 
 
 def get_my_groups(username, exclude):
-    """The groups a user is in, each with its last message and unread count for the chat list."""
-    unread = get_group_unread_counts(username, exclude)
+    """The groups a user is in, each with its last message for the chat list."""
     with Session() as s:
         rows = s.query(Group, GroupMember.joined_at).join(GroupMember, GroupMember.group_id == Group.id).filter(
             GroupMember.username == username, Group.archived_at.is_(None)).order_by(Group.created_at.desc()).all()
@@ -2720,8 +2719,8 @@ def get_my_groups(username, exclude):
             last = _visible_group_texts(s, [GroupMessage], exclude).filter(
                 GroupMessage.group_id == g.id).order_by(GroupMessage.created_at.desc(), GroupMessage.id.desc()).first()
             result.append(dict(
-                _group_card(s, g, username), unread=unread.get(g.id, 0),
-                last_sender=last.sender if last else None, last_content=last.content if last else None,
+                _group_card(s, g, username), last_sender=last.sender if last else None,
+                last_content=last.content if last else None,
                 # A group nobody has written in yet takes the place of the day you joined.
                 last_at=_fmt_ct(last.created_at if last else joined_at)))
         return result
