@@ -1,8 +1,8 @@
 {
-  "version": "1.1.08",
-  "display": "1.1.08",
-  "git_sha": "69dd016",
-  "released_at": "2026-12-27T23:50:06Z",
-  "summary_zh": "分享集市链接时，预览卡片有了自己的标题和图片。",
-  "summary_en": "Shared market links now show their own title and picture."
+  "version": "1.1.09",
+  "display": "1.1.09",
+  "git_sha": "19e0a3c",
+  "released_at": "2026-12-28T00:03:59Z",
+  "summary_zh": "聚会小游戏里多了「德州扑克计分」：线下打牌时用一部手机记筹码，设好初始筹码和大小盲，最后告诉你谁赢谁输、谁该给谁多少筹码。",
+  "summary_en": "Party Games has a new Poker Chips scoreboard for games at a real table: set starting chips and blinds, track each hand's dealer and blinds, and see who won, who lost and who gives whom how many chips."
 }
