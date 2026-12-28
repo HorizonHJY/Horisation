@@ -1,8 +1,8 @@
 {
-  "version": "1.1.11",
-  "display": "1.1.11",
-  "git_sha": "3df51bf",
-  "released_at": "2026-12-28T01:30:00Z",
-  "summary_zh": "手机每一页底部都有了同一条玻璃导航栏，点最左边的拱门就能切换首页、社区、社交、玩乐和工具。",
-  "summary_en": "Every page on your phone now has the same glass bar at the bottom; tap the arch on the left to switch between Home, Community, Social, Fun and Tools."
+  "version": "1.1.12",
+  "display": "1.1.12",
+  "git_sha": "4ab0d49",
+  "released_at": "2026-12-28T02:48:48Z",
+  "summary_zh": "好友和群组合成了一个「聊天」，按最新消息排在一起；群也有未读数字了，所有请求都在列表第一行。",
+  "summary_en": "Friends and groups are now one Chats list, sorted by latest message. Groups show unread counts, and all requests sit in the first row."
 }
