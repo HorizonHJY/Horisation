@@ -48,7 +48,7 @@ test('one labelled nav with every page of the group', () => {
 
 test('an icon without visible text still has its full name', () => {
   const names = links(render('/fun/undercover')).map(l => l.tag.match(/aria-label="([^"]+)"/)?.[1])
-  assert.deepEqual(names, ['Truth or Dare', 'Who Is Undercover', 'Cheese Thief'])
+  assert.deepEqual(names, ['Truth or Dare', 'Who Is Undercover', 'Cheese Thief', 'Poker Chips'])
 })
 
 test('the current page, and only it, is marked', () => {

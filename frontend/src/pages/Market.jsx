@@ -3145,6 +3145,13 @@ export default function Market() {
       <div className="page-head">
         <h1 className="page-title"><PageIcon icon={pageIcon('/market')} /><span>{t('nav.market')}</span></h1>
         <div className="page-head__actions">
+          {/* Horizon only. My Listings has its own Share, for the seller's page. */}
+          {isHorizon && tab === 'browse' && (
+            <ShareButton path="/market" name={t('nav.market')} className="btn btn-outline-secondary btn-sm market-boards-btn"
+                         title={t('market.browse.shareMarket')} aria-label={t('market.browse.shareMarket')}>
+              <span className="d-none d-sm-inline">{t('common.share')}</span>
+            </ShareButton>
+          )}
           {/* Horizon's whole-market export lives in the title row, not the
               My Listings bar: that bar only renders when the viewer owns a
               listing, and this export has nothing to do with own listings. */}

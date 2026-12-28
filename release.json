@@ -1,8 +1,8 @@
 {
-  "version": "1.1.07",
-  "display": "1.1.07",
-  "git_sha": "742404f",
-  "released_at": "2026-12-27T22:06:24Z",
-  "summary_zh": "设置、公开资料和退出登录都放到了同一页，点右上角的头像就能进。",
-  "summary_en": "Settings, your public profile and Log Out now live on one page; tap your avatar to open it."
+  "version": "1.1.09",
+  "display": "1.1.09",
+  "git_sha": "19e0a3c",
+  "released_at": "2026-12-28T00:03:59Z",
+  "summary_zh": "聚会小游戏里多了「德州扑克计分」：线下打牌时用一部手机记筹码，设好初始筹码和大小盲，最后告诉你谁赢谁输、谁该给谁多少筹码。",
+  "summary_en": "Party Games has a new Poker Chips scoreboard for games at a real table: set starting chips and blinds, track each hand's dealer and blinds, and see who won, who lost and who gives whom how many chips."
 }

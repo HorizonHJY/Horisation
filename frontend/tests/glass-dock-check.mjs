@@ -40,7 +40,7 @@ const GROUPS = [
   { key: 'fun',     path: '/fun/games',         bar: ['/fun/tests', '/fun/games', '/fun/party'], active: 1 },
   { key: 'tests',   path: '/bazi',              bar: ['/tarot', '/bazi', '/mbti'], active: 1 },
   { key: 'games',   path: '/farm',              bar: ['/pet', '/farm', '/fun/gomoku-online'], active: 1 },
-  { key: 'party',   path: '/fun/truth-or-dare', bar: ['/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief'], active: 0 },
+  { key: 'party',   path: '/fun/truth-or-dare', bar: ['/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief', '/fun/poker'], active: 0 },
   { key: 'toolkit', path: '/hormemo',           bar: ['/hormemo', '/travel', '/bill-split'], active: 0 },
 ]
 
@@ -381,7 +381,7 @@ async function asides() {
 }
 async function roles() {
   for (const [name, role, loggedIn, route, want] of [
-    ['role user: party games', 'user', true, '/fun/undercover', '/fun/truth-or-dare,/fun/undercover,/fun/cheese-thief'],
+    ['role user: party games', 'user', true, '/fun/undercover', '/fun/truth-or-dare,/fun/undercover,/fun/cheese-thief,/fun/poker'],
     ['role user: two tools', 'user', true, '/travel', '/hormemo,/travel'],
     ['role user: Farm, no Pet', 'user', true, '/farm', '/farm,/fun/gomoku-online'],
     ['guest on Tests: no bar, only one group', null, false, '/fun/tests', null],
