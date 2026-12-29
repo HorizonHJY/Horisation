@@ -125,20 +125,26 @@ export function menuModel({ plot, me, crops = [], now = Date.now(), busy = false
   const pit = pitOf(plot, me)
   const trees = new Set((me.tree_pits || []).flatMap(p => p.crops))
   const fits = c => pit ? pit.crops.includes(c.slug) : !(c.tree || trees.has(c.slug))
+  const soilPct = me.soils?.[plot.soil || 0]?.hours_pct ?? 100
   const seeds = empty ? crops.filter(c => c.seed != null && me.unlocked.includes(c.slug) && fits(c)).map(c => {
     const free = (me.free_seeds?.[c.slug] || 0) > 0 || c.seed === 0
     const price = free ? 0 : c.seed
-    const seed = { slug: c.slug, price, free, hours: c.hours, disabled: false, reason: null }
+    const seed = { slug: c.slug, price, free, hours: c.hours * soilPct / 100, disabled: false, reason: null }
     if (c.limit != null && c.planted_now >= c.limit) Object.assign(seed, off('limit'), { limit: c.limit })
     else if (me.coins < price) Object.assign(seed, off('coins'), { short: price - me.coins })
     if (busy) seed.disabled = true
     return seed
   }) : []
+  // One soil level at a time, for the field only and once all of it is owned. The next crop gains, not this one.
+  const next = !pit && me.soils?.[(plot.soil || 0) + 1]
+  const missing = MAX_PLOTS - fieldPlots(me.plots).length
+  const upgrade = next ? { level: (plot.soil || 0) + 1, price: next.price, bonus: next.bonus, faster: 100 - next.hours_pct,
+    ...(missing > 0 ? { ...off('plots'), missing } : me.coins < next.price ? { ...off('coins'), short: next.price - me.coins } : { disabled: busy, reason: null }) } : null
   const growing = state === 'growing'
   const count = me.items?.fertilizer || 0
   const fertilizer = growing ? { count, ...(plot.fertilizer_used ? off('used') : count < 1 ? off('none') : { disabled: busy, reason: null }) } : null
   return {
-    state, seeds, fertilizer,
+    state, seeds, fertilizer, upgrade,
     shovel: growing ? { disabled: busy, reason: null } : off(state === 'ripe' ? 'ripe' : state === 'checking' ? 'checking' : 'empty'),
     hand: state === 'ripe' ? { disabled: busy, reason: null } : off(state === 'checking' ? 'checking' : empty ? 'empty' : 'growing'),
     close: { disabled: false },
@@ -179,5 +185,5 @@ export const plotName = (plot, t) => isPit(plot) ? t('farm.pit.name') : t('farm.
 export function plotLabel(plot, now, t) {
   const state = plotState(plot, now)
   const status = plot.crop && state === 'growing' ? t(`farm.stage.${growthInfo(plot, now).stage}`) : t(`farm.state.${state}`)
-  return [plotName(plot, t), plot.crop && t(`farm.crop.${plot.crop}`), status].filter(Boolean).join(' · ')
+  return [plotName(plot, t), plot.soil > 0 && t(`farm.soil.${plot.soil}`), plot.crop && t(`farm.crop.${plot.crop}`), status].filter(Boolean).join(' · ')
 }

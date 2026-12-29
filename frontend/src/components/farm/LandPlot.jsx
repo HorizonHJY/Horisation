@@ -26,8 +26,14 @@ const foot = plant => [plant.x * 1.2, plant.y * .6, 60 * plant.k]
 // Just sown: a few seeds pressed into a patch of darker, turned soil in the middle of the plot.
 const SEEDS = [[42, 44, 20], [55, 40, -30], [50, 53, 65], [62, 51, 10], [46, 60, -50], [58, 62, 35]]
 const NONE = []
-const Soil = memo(function Soil({ waste = false, plants = NONE, sown = false }) {
-  const c = waste ? { left: '#8a6340', right: '#5f4229', low: '#4b3320', top: '#8cc268', rim: '#c4e59c', seam: '#5d8f48' } : { left: '#7d5636', right: '#553822', low: '#3d2816', top: '#b58a5d', rim: '#d3a878', seam: '#3f2917' }
+// Better soil is the same drawing in a deeper brown: every earth colour times the level's red, green and blue share.
+const EARTH = { left: '#7d5636', right: '#553822', low: '#3d2816', top: '#b58a5d', rim: '#d3a878', seam: '#3f2917', bed: '#4a2f1b', dip: '#87593a', ridge: '#a5744c', crest: '#c1905f', light: '#dcb27f',
+  clod: '#4d311c', clodTop: '#a97c55', crumb: '#e3bd8e', crumbLow: '#6f472b', hill: '#b5855a', hillLow: '#6b4529', patch: '#7a5233' }
+const DEPTH = [[1, 1, 1], [.92, .69, .59], [.64, .53, .48], [.37, .27, .22]]
+const deepen = (hex, depth) => `#${depth.map((k, i) => Math.round(parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) * k).toString(16).padStart(2, '0')).join('')}`
+const SOILS = DEPTH.map(depth => Object.fromEntries(Object.entries(EARTH).map(([part, hex]) => [part, deepen(hex, depth)])))
+const Soil = memo(function Soil({ waste = false, level = 0, plants = NONE, sown = false }) {
+  const c = waste ? { left: '#8a6340', right: '#5f4229', low: '#4b3320', top: '#8cc268', rim: '#c4e59c', seam: '#5d8f48' } : SOILS[level] || SOILS.at(-1)
   return <svg className="farm-soil" viewBox="0 0 120 76" preserveAspectRatio="none" aria-hidden="true" focusable="false">
     <path d="M0 44 L60 75 L120 44 L127 49 L66 82 L-1 49Z" fill="#17300f" opacity=".3" />
     <path d="M0 30 L60 60 V76 L0 46Z" fill={c.left} /><path d="M120 30 L60 60 V76 L120 46Z" fill={c.right} />
@@ -37,13 +43,13 @@ const Soil = memo(function Soil({ waste = false, plants = NONE, sown = false }) 
       <rect width="100" height="100" fill={c.top} />
       {waste ? <>
         <g fill="#a5d580" opacity=".75"><ellipse cx="22" cy="24" rx="19" ry="12" /><ellipse cx="70" cy="16" rx="15" ry="8" /><ellipse cx="56" cy="60" rx="17" ry="11" /></g><g fill="#6ea653" opacity=".8"><ellipse cx="82" cy="42" rx="14" ry="10" /><ellipse cx="26" cy="78" rx="18" ry="10" /><ellipse cx="80" cy="84" rx="14" ry="8" /></g>
-      </> : <g transform="translate(4 4) scale(.92)"><rect x="-1.5" y="-1.5" width="103" height="103" rx="5" fill="#4a2f1b" />{ROWS.map(y => <React.Fragment key={y}>
-        <path d={band(y, y + 14)} fill="#87593a" /><path d={band(y, y + 10)} fill="#a5744c" /><path d={band(y, y + 4.5)} fill="#c1905f" /><path d={wave(y + .6)} fill="none" stroke="#dcb27f" strokeWidth="1.3" opacity=".85" />
+      </> : <g transform="translate(4 4) scale(.92)"><rect x="-1.5" y="-1.5" width="103" height="103" rx="5" fill={c.bed} />{ROWS.map(y => <React.Fragment key={y}>
+        <path d={band(y, y + 14)} fill={c.dip} /><path d={band(y, y + 10)} fill={c.ridge} /><path d={band(y, y + 4.5)} fill={c.crest} /><path d={wave(y + .6)} fill="none" stroke={c.light} strokeWidth="1.3" opacity=".85" />
       </React.Fragment>)}</g>}
-      {!waste && <><g fill="#4d311c">{CLODS.map(([x, y, r]) => <ellipse key={x} cx={x + .8} cy={y + .8} rx={r * 1.15} ry={r * 1.1} />)}</g><g fill="#a97c55">{CLODS.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r * .8} />)}</g>
-        <g fill="#e3bd8e" opacity=".8">{CRUMBS.map(([x, y]) => <circle key={x} cx={x} cy={y} r=".9" />)}</g><g fill="#6f472b" opacity=".7">{CRUMBS.map(([x, y]) => <circle key={x} cx={(x + 9) % 98 + 1} cy={y + 4} r="1.1" />)}</g></>}
+      {!waste && <><g fill={c.clod}>{CLODS.map(([x, y, r]) => <ellipse key={x} cx={x + .8} cy={y + .8} rx={r * 1.15} ry={r * 1.1} />)}</g><g fill={c.clodTop}>{CLODS.map(([x, y, r]) => <circle key={x} cx={x} cy={y} r={r * .8} />)}</g>
+        <g fill={c.crumb} opacity=".8">{CRUMBS.map(([x, y]) => <circle key={x} cx={x} cy={y} r=".9" />)}</g><g fill={c.crumbLow} opacity=".7">{CRUMBS.map(([x, y]) => <circle key={x} cx={(x + 9) % 98 + 1} cy={y + 4} r="1.1" />)}</g></>}
     </g>
-    {sown && <g transform={LAY}><g className="farm-seeds"><ellipse cx="52" cy="51" rx="22" ry="18" fill="#3f2917" opacity=".3" /><ellipse cx="51" cy="50" rx="18" ry="14" fill="#7a5233" opacity=".6" />
+    {sown && <g transform={LAY}><g className="farm-seeds"><ellipse cx="52" cy="51" rx="22" ry="18" fill={c.seam} opacity=".3" /><ellipse cx="51" cy="50" rx="18" ry="14" fill={c.patch} opacity=".6" />
       {SEEDS.map(([x, y, a]) => <g key={x} transform={`rotate(${a} ${x} ${y})`}><ellipse cx={x + 1} cy={y + 1.2} rx="4.4" ry="2.9" fill="#24160b" opacity=".5" /><ellipse cx={x} cy={y} rx="4.2" ry="2.7" fill="#40240f" /><ellipse cx={x - 1} cy={y - .8} rx="2" ry=".9" fill="#a8733f" /></g>)}</g></g>}
     {waste && <><path d="M0 30 L60 60 L120 30 V34 l-6 5 -4 -1 -7 6 -5 -1 -7 5 -4 -1 -7 6 -6 0 -7 5 -7 6 -6 -6 -7 -2 -6 -6 -7 -1 -6 -6 -7 -1 -7 -5 -4 1 -6 -6 -4 1 L0 34Z" fill="#6a9f50" /><path d="M0 30 L60 60 L60 65 l-6 -5 -7 -2 -6 -6 -7 -1 -6 -6 -7 -1 -7 -5 -4 1 -6 -6 -4 1Z" fill="#7db45f" />
       <g>{[[30, 31], [68, 13], [92, 31], [50, 45]].map(([x, y]) => <g key={x}><ellipse cx={x} cy={y} rx="2.6" ry="1.9" fill="#fffaf0" /><circle cx={x} cy={y} r=".9" fill="#f2b632" /></g>)}</g></>}
@@ -57,14 +63,15 @@ const Soil = memo(function Soil({ waste = false, plants = NONE, sown = false }) 
   </svg>
 })
 // Soil pushed up where each stem goes in, drawn over the plant's foot in the ridge's own colours, so the plant comes out of the furrow instead of standing on it. A tree shows the start of two roots.
-const Hills = memo(function Hills({ plants }) {
+const Hills = memo(function Hills({ plants, level }) {
+  const c = SOILS[level] || SOILS.at(-1)
   return <svg className="farm-lip" viewBox="0 0 120 76" preserveAspectRatio="none" aria-hidden="true" focusable="false">
     {plants.filter(plant => plant.hill > 0).map(plant => { const [x, y, k] = foot(plant), w = k * plant.hill; return <g key={plant.n}>
       {plant.tree && <g fill="none" strokeWidth={w * .34} strokeLinecap="round"><path d={`M${x - w * .3} ${y - .6} Q${x - w * .9} ${y + .2} ${x - w * 1.35} ${y + w * .3}`} stroke="#8a6642" /><path d={`M${x + w * .3} ${y - .6} Q${x + w * .9} ${y + .4} ${x + w * 1.3} ${y + w * .34}`} stroke="#5f4229" /></g>}
-      <path d={`M${x - w} ${y - .2} Q${x} ${y + w * .95} ${x + w} ${y - .2} Q${x} ${y - w * .2} ${x - w} ${y - .2}Z`} fill="#87593a" />
-      <path d={`M${x - w * .92} ${y - .1} Q${x - w * .1} ${y + w * .62} ${x + w * .7} ${y} Q${x} ${y - w * .2} ${x - w * .92} ${y - .1}Z`} fill="#b5855a" />
-      <path d={`M${x - w * .8} ${y + .1} Q${x - w * .4} ${y + w * .3} ${x - w * .05} ${y + w * .32}`} fill="none" stroke="#dcb27f" strokeWidth={Math.min(.9, w * .2)} strokeLinecap="round" />
-      <circle cx={x + w * 1.15} cy={y + w * .25} r={w * .16} fill="#6b4529" /></g> })}
+      <path d={`M${x - w} ${y - .2} Q${x} ${y + w * .95} ${x + w} ${y - .2} Q${x} ${y - w * .2} ${x - w} ${y - .2}Z`} fill={c.dip} />
+      <path d={`M${x - w * .92} ${y - .1} Q${x - w * .1} ${y + w * .62} ${x + w * .7} ${y} Q${x} ${y - w * .2} ${x - w * .92} ${y - .1}Z`} fill={c.hill} />
+      <path d={`M${x - w * .8} ${y + .1} Q${x - w * .4} ${y + w * .3} ${x - w * .05} ${y + w * .32}`} fill="none" stroke={c.light} strokeWidth={Math.min(.9, w * .2)} strokeLinecap="round" />
+      <circle cx={x + w * 1.15} cy={y + w * .25} r={w * .16} fill={c.hillLow} /></g> })}
   </svg>
 })
 const STAR = 'M0 -7 Q1.2 -1.2 7 0 Q1.2 1.2 0 7 Q-1.2 1.2 -7 0 Q-1.2 -1.2 0 -7Z'
@@ -85,6 +92,7 @@ export default function LandPlot({ plot, now, busy, visitor, peek, pending, acti
   const state = plotState(plot, now)
   const info = growthInfo(plot, now)
   const stage = fieldStage(plot, now)
+  const level = plot.soil || 0
   // Steps a crop goes through on the plot: seeds, then each growth stage.
   const index = !plot.crop ? -1 : stage === 'sown' ? 0 : (info?.index ?? 0) + 1
   const plants = useMemo(() => cropField(plot.crop, stage), [plot.crop, stage])
@@ -105,7 +113,7 @@ export default function LandPlot({ plot, now, busy, visitor, peek, pending, acti
   if (pit != null) pos = PIT_POS
   const classes = ['farm-plot', 'farm-land', pitClass(pit), highlight && 'farm-tutorial-target', active && 'farm-land--active', peek && 'farm-land--peek', grew && 'farm-land--grew',
     pending && 'farm-land--pending', plotEffect && `farm-land--fx-${plotEffect.action}`].filter(Boolean).join(' ')
-  return <article className={classes} data-slot={plot.slot} data-state={state} data-stage={stage} style={{ '--farm-i': plot.slot, ...pos }}>
+  return <article className={classes} data-slot={plot.slot} data-state={state} data-stage={stage} data-soil={pit == null ? level : undefined} style={{ '--farm-i': plot.slot, ...pos }}>
     <button type="button" className="farm-plot-tap" aria-label={plotLabel(plot, now, t)} aria-describedby={tipId} aria-haspopup={visitor ? undefined : 'dialog'} aria-expanded={visitor ? peek : active}
       aria-disabled={busy || undefined} aria-busy={pending || undefined} onClick={() => { if (!busy) onOpen(plot.slot) }}>
       <span className="farm-hit" />
@@ -115,9 +123,9 @@ export default function LandPlot({ plot, now, busy, visitor, peek, pending, acti
         <TreeGround empty={!plot.crop} shade={!plot.crop ? 0 : stage === 'ripe' || info?.mature ? 1 : stage === 'growing' ? .7 : stage === 'sprout' ? .34 : .2} />
         {plot.crop && <TreeArt crop={plot.crop} stage={stage} mature={info?.mature} wilt={isWilting(plot, now)} />}
       </> : <>
-        <Soil plants={plants} sown={stage === 'sown'} />
+        <Soil level={level} plants={plants} sown={stage === 'sown'} />
         <FieldCrop crop={plot.crop} stage={stage} plants={plants} wilt={isWilting(plot, now)} mature={info?.mature} />
-        {plants.length > 0 && <Hills plants={plants} />}
+        {plants.length > 0 && <Hills plants={plants} level={level} />}
         {state === 'ripe' && <Glints />}
       </>}
       <PlotRing />
@@ -127,6 +135,7 @@ export default function LandPlot({ plot, now, busy, visitor, peek, pending, acti
     <div className="farm-plot-tip" role="tooltip" id={tipId}>
       {plot.crop && <strong>{t(`farm.crop.${plot.crop}`)} · {t(state === 'growing' ? `farm.stage.${info.stage}` : `farm.state.${state}`)}</strong>}
       {plotDetails(plot, now, visitor).map(line => <span key={line.key}>{detailText(line, t)}</span>)}
+      {level > 0 && <span>{t(`farm.soil.${level}`)}</span>}
     </div>
     {bubble && <div className="farm-bubble" role="status">{bubble}</div>}
     <FarmEffects effect={plotEffect} plot />

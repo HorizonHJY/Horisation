@@ -34,6 +34,14 @@ PLOT_PRICES = {6: 100, 7: 200, 8: 400, 9: 800, 10: 1500, 11: 3000}
 # limit (the 3-per-crop cap was removed 2026-12-24); a tree's limit is its pit.
 TREE_PITS = {12: dict(level=5, crops=('mango',)), 13: dict(level=6, crops=('durian',))}
 TREE_CROPS = frozenset(slug for pit in TREE_PITS.values() for slug in pit['crops'])
+# A field plot's soil, by level: the coins that raise it here from the level
+# below, produce added to every crop, percent of the crop's growth time.
+SOILS = (
+    dict(price=0, bonus=0, hours_pct=100),
+    dict(price=2500, bonus=1, hours_pct=100),
+    dict(price=8000, bonus=2, hours_pct=90),
+    dict(price=25000, bonus=3, hours_pct=80),
+)
 WITHER_HOURS = 48
 PROTECT_MINUTES = 30
 WAREHOUSE_CAP = 200
@@ -74,8 +82,13 @@ def validate_config():
                for slot, pit in TREE_PITS.items())
     assert sum(len(pit['crops']) for pit in TREE_PITS.values()) == len(TREE_CROPS)
     assert all((CROPS[slug]['unlock_level'] or 0) <= pit['level'] for pit in TREE_PITS.values() for slug in pit['crops'])
+    assert SOILS[0] == dict(price=0, bonus=0, hours_pct=100)
+    for below, soil in zip(SOILS, SOILS[1:]):
+        assert all(type(value) is int for value in soil.values())
+        assert soil['price'] > below['price'] and soil['bonus'] >= below['bonus']
+        assert 0 < soil['hours_pct'] <= below['hours_pct']
     assert 0 < PRICE_JITTER[0] <= PRICE_JITTER[1] and HOT_SALE_MULT >= 1
-    assert WAREHOUSE_CAP >= max(c['yield'] for c in CROPS.values())
+    assert WAREHOUSE_CAP >= max(c['yield'] for c in CROPS.values()) + SOILS[-1]['bonus']
 
 
 validate_config()
