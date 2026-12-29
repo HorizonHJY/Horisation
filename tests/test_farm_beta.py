@@ -12,7 +12,7 @@ def _as_role(monkeypatch, role):
 
 def _calls(client):
     rules = [r for r in client.application.url_map.iter_rules() if r.endpoint.startswith('farm.')]
-    assert len(rules) == 17
+    assert len(rules) == 18
     for rule in rules:
         method = next(iter(rule.methods - {'HEAD', 'OPTIONS'}))
         yield rule.rule.replace('<username>', 'b'), method, {} if method == 'POST' else None

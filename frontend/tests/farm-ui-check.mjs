@@ -17,6 +17,7 @@ const reports = [], layoutReports = [], tutorialReports = [], menuReports = []
 const FRIEND = 'hidden_friend_handle', NAMELESS = 'hidden_nameless_handle'
 const iso = offset => new Date(Date.now() + offset).toISOString()
 const plot = (slot, crop = null, state = 'empty', extra = {}) => ({ slot, crop, state, planted_at: iso(-3600000), ready_at: crop ? iso(state === 'ripe' ? -3600000 : 3600000) : null, wither_at: crop ? iso(170000000) : null, yield_total: 10, yield_left: 10, crop_seq: 1, fertilizer_used: 0, protected_until: iso(-1800000), ...extra })
+const SOILS = [[0,0,100],[2500,1,100],[8000,2,90],[25000,3,80]].map(([price,bonus,hours_pct])=>({price,bonus,hours_pct}))
 const cropRows = [
   ['carrot','veg',1,0,0,null], ['wheat','grain',2,2,50,null], ['soybean','oil',4,10,150,null], ['corn','grain',8,20,400,null],
   ['rapeseed','oil',12,30,800,null], ['sunflower','cash',16,40,1500,null], ['cotton','cash',24,60,3000,null],
@@ -25,7 +26,7 @@ const cropRows = [
 async function setup(context, lang, tutorial = false, role = 'horizon') {
   await mockApi(context, { user: { username: 'hidden_owner', display_name: 'Reader', role, lang } })
   const crops = cropRows.map(([slug,category,hours,seed,unlock_price,unlock_level], i) => ({ slug, category, hours, seed, unlock_price, unlock_level, yield: 10, base_price: i+1, today_price: i+1, is_hot: slug === 'wheat', unlocked: slug !== 'rapeseed', planted_now: ['carrot','sunflower','durian'].includes(slug) ? 1 : 0, limit: null, tree: ['mango','durian'].includes(slug) }))
-  const me = { plots: [plot(0), plot(1,'wheat','growing', { ready_at: iso(2300) }), plot(2,'carrot','ripe'), plot(3,'sunflower','ripe',{ protected_until: iso(1800000) }), plot(4,'durian','ripe',{ wither_at:null, durian:{ fruits_taken:2, next_fruit_at:iso(-3600000), cycle_ready:true } }), plot(5,'soybean','growing')], coins:5000, level:6, warehouse_count:23, warehouse_cap:200, unlocked:crops.filter(c=>c.unlocked).map(c=>c.slug), free_seeds:{durian:0}, items:{fertilizer:2}, steals_today:0, steal_cap:10, today:'2026-12-19' }
+  const me = { plots: [plot(0), plot(1,'wheat','growing', { ready_at: iso(2300) }), plot(2,'carrot','ripe'), plot(3,'sunflower','ripe',{ protected_until: iso(1800000) }), plot(4,'durian','ripe',{ wither_at:null, durian:{ fruits_taken:2, next_fruit_at:iso(-3600000), cycle_ready:true } }), plot(5,'soybean','growing')], coins:5000, level:6, soils:SOILS, warehouse_count:23, warehouse_cap:200, unlocked:crops.filter(c=>c.unlocked).map(c=>c.slug), free_seeds:{durian:0}, items:{fertilizer:2}, steals_today:0, steal_cap:10, today:'2026-12-19' }
   let stock = [{crop:'carrot',quantity:10,today_price:1,is_hot:false},{crop:'wheat',quantity:8,today_price:2,is_hot:true},{crop:'grape',quantity:5,today_price:10,is_hot:false}]
   if (tutorial) {
     Object.assign(me, { plots: Array.from({length:6}, (_,slot)=>plot(slot,null,'empty',{crop_seq:0})), coins:0, level:1, warehouse_count:0, unlocked:['carrot'], items:{fertilizer:0} })
@@ -57,6 +58,12 @@ async function setup(context, lang, tutorial = false, role = 'horizon') {
     await new Promise(r=>setTimeout(r,160))
     if (endpoint === 'plant' && failPlant) { failPlant=false; return reply({ok:false,code:'PIT_WRONG_CROP'},400) }
     if (endpoint === 'plant') { const at=me.plots.findIndex(p=>p.slot===body.slot); me.plots[at]={...plot(body.slot,body.crop,'growing',tutorial?{planted_at:iso(0),ready_at:iso(60000),seconds_to_ready:60}:{}),...(me.plots[at].kind?{kind:me.plots[at].kind}:{})}; crops.find(c=>c.slug===body.crop).planted_now++; return reply({...me,planted:me.plots[at]}) }
+    if (endpoint === 'upgrade_plot') {
+      const current=me.plots[body.slot],level=(current.soil||0)+1
+      if (level!==body.soil+1) return reply({ok:false,code:'PLOT_CHANGED'},409)
+      me.coins-=SOILS[level].price; me.plots[body.slot]={...current,soil:level}
+      return reply({...me,upgraded:{slot:body.slot,soil:level},cost:SOILS[level].price})
+    }
     if (endpoint === 'uproot') {
       const current=me.plots[body.slot]
       if (!current.crop) return reply({ok:false,code:'PLOT_EMPTY'},400)
@@ -794,6 +801,77 @@ async function pitCase() {
   }
   console.log('PASS tree pits')
 }
+// Soil levels: four browns in one field, one level per confirmed upgrade, and a plain word when it cannot be done yet.
+async function soilCase() {
+  for (const [lang,width,height] of [['zh',390,844],['en',320,568],['en',1440,900]]) for (const theme of ['light','dark']) {
+    const context=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'})
+    try {
+      const mock=await setup(context,lang),D=lang==='zh'?zh:en,T=D.farm,tag=`soil-${lang}-${width}-${theme}`
+      const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));await quietInit(page,lang)
+      await page.addInitScript(theme=>{localStorage.setItem('theme',theme);localStorage.setItem('farm.stolenSeen.v1:hidden_owner','9')},theme)
+      const button=tool(page,'upgrade'),sent=()=>mock.requests.filter(r=>r.endpoint==='upgrade_plot').map(r=>r.body)
+      const label=(key,level,extra={})=>Object.entries({soil:T.soil[level],price:SOILS[level].price,...extra}).reduce((text,[name,value])=>text.replace(`{${name}}`,value),T.menu[key])
+      const alert=()=>menu(page).getByRole('alert').innerText()
+      await page.goto(server.base+'/farm',{waitUntil:'networkidle'})
+      await page.locator('.farm-land[data-slot="0"]').waitFor()
+      await openPlot(page,0)
+      assert.equal(await button.getAttribute('aria-disabled'),'true')
+      await button.click({force:true})
+      assert.equal(await alert(),D.errors.NEED_ALL_PLOTS.replace('{n}','6'))
+      assert.equal(await page.evaluate(()=>document.activeElement?.dataset.tool),'upgrade','focus stays on the button')
+      mock.setTwelve();for (let i=0;i<12;i++) mock.setPlot(i,plot(i,i%4===3?'carrot':i%4===1?'wheat':null,i%4===3?'ripe':i%4===1?'growing':'empty',{soil:Math.floor(i/3)}));mock.setCoins(10500)
+      await page.reload({waitUntil:'networkidle'})
+      assert.deepEqual(await page.locator('.farm-land[data-soil]').evaluateAll(els=>els.map(e=>Number(e.dataset.soil))),[0,0,0,1,1,1,2,2,2,3,3,3])
+      const browns=await page.locator('.farm-land[data-soil]').evaluateAll(els=>els.map(e=>e.querySelector('.farm-soil rect').getAttribute('fill')))
+      assert.deepEqual(browns.map(c=>browns.indexOf(c)),[0,0,0,3,3,3,6,6,6,9,9,9],`${tag}: one brown per level ${browns}`)
+      const light=[0,3,6,9].map(i=>parseInt(browns[i].slice(1,3),16)+parseInt(browns[i].slice(3,5),16)+parseInt(browns[i].slice(5,7),16))
+      assert.ok(light.every((n,i)=>!i||n<light[i-1]*.85),`${tag}: each level is clearly darker ${light}`)
+      await page.screenshot({path:path.join(out,`${tag}.png`)})
+      // A growing crop: the first tap explains, a double tap is one tap, the second pays once.
+      await openPlot(page,1)
+      assert.equal(await button.innerText(),label('upgrade',1))
+      await layout(page,tag+'-menu');await menuGeometry(page,tag+'-menu',0);await page.screenshot({path:path.join(out,`${tag}-menu.png`)})
+      await button.dblclick()
+      assert.deepEqual(sent(),[],'a double tap does not pay')
+      assert.equal(await button.innerText(),label('upgradeYes',1))
+      assert.equal(await alert(),label('upgradeConfirm',1,{n:1})+T.menu.upgradeNext)
+      await page.evaluate(()=>getSelection().removeAllRanges());await layout(page,tag+'-confirm');await menuGeometry(page,tag+'-confirm',0);await page.screenshot({path:path.join(out,`${tag}-confirm.png`)})
+      await page.waitForTimeout(600);await button.click()
+      await page.locator('.farm-land[data-slot="1"][data-soil="1"]').waitFor()
+      assert.deepEqual(sent(),[{slot:1,soil:0}])
+      // The next level is a new decision with its own price; now it needs 8000 and 8000 are left.
+      await page.waitForFunction(text=>document.querySelector('.farm-menu [data-tool="upgrade"]')?.innerText===text,label('upgrade',2))
+      await button.click()
+      assert.equal(await alert(),label('upgradeConfirm',2,{n:2})+T.menu.upgradeFaster.replace('{n}','10')+T.menu.upgradeNext)
+      await menuGeometry(page,tag+'-confirm-long',0)
+      await closeMenu(page)
+      assert.equal(sent().length,1,'closing the menu cancels')
+      // Black soil to golden costs 25000: greyed, with what is missing.
+      await openPlot(page,6)
+      assert.equal(await button.innerText(),label('upgradeShort',3,{n:17000}));assert.equal(await button.getAttribute('aria-disabled'),'true')
+      await button.click({force:true})
+      assert.equal(await alert(),T.menu.needCoins.replace('{n}','17000'))
+      await layout(page,tag+'-short');await menuGeometry(page,tag+'-short');await page.screenshot({path:path.join(out,`${tag}-short.png`)})
+      await closeMenu(page)
+      await page.locator('.farm-land[data-slot="9"]').evaluate(e=>e.scrollIntoView({block:'center'}));await openPlot(page,9)
+      assert.equal(await button.count(),0,'the best soil has no upgrade')
+      await closeMenu(page)
+      // Another device was faster: nothing is paid, and the menu shows the level the plot has now.
+      mock.setCoins(33000);await page.reload({waitUntil:'networkidle'});await openPlot(page,3)
+      mock.setPlot(3,plot(3,null,'empty',{soil:2}))
+      await button.click();await page.waitForTimeout(600);await button.click()
+      await page.waitForFunction(text=>document.querySelector('.farm-menu [data-tool="upgrade"]')?.innerText===text,label('upgrade',3))
+      assert.equal(await alert(),D.errors.PLOT_CHANGED)
+      // The last level takes the button away: focus stays in the menu, so Escape still closes it.
+      await button.click();await page.waitForTimeout(600);await button.click();await button.waitFor({state:'detached'})
+      assert.deepEqual(sent(),[{slot:1,soil:0},{slot:3,soil:1},{slot:3,soil:2}])
+      assert.ok(await page.evaluate(()=>document.querySelector('.farm-menu').contains(document.activeElement)),'focus stays in the menu')
+      await page.keyboard.press('Escape');await menu(page).waitFor({state:'detached'})
+      assert.deepEqual(errors,[])
+      console.log('PASS soil',lang,width,theme)
+    } finally { await context.close() }
+  }
+}
 // Narrow phones, the coins-short path and the last-twelve-hours wilt.
 async function narrowCases() {
   for (const [lang,width,height,mode] of [['zh',360,740,'ring'],['en',320,568,'scroll']]) {
@@ -952,6 +1030,6 @@ async function memberGate() {
 }
 // FARM_ONLY=zh-390-dark runs one combination while iterating; the gate is the full matrix.
 const only=process.env.FARM_ONLY
-try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='phases')await phases(); if(!only||only==='fit')await fitCase(); if(!only||only==='focus')await focusCase(); if(!only||only==='pits')await pitCase(); if(!only||only==='still')await stillCase(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await purchaseRetry(); await memberGate()} }
+try { for(const lang of ['en','zh'])for(const width of [390,1440])for(const theme of ['light','dark']){if(only&&only!==`${lang}-${width}-${theme}`)continue;await run(lang,width,theme);console.log('PASS',lang,width,theme);await tutorialFlow(lang,width,theme);console.log('PASS tutorial',lang,width,theme)} if(!only||only==='soil')await soilCase(); if(!only||only==='phases')await phases(); if(!only||only==='fit')await fitCase(); if(!only||only==='focus')await focusCase(); if(!only||only==='pits')await pitCase(); if(!only||only==='still')await stillCase(); if(!only||only==='motion')await motionCase(); if(!only||only==='narrow')await narrowCases(); if(!only||only==='rest'){await skipGuide(); await uprootGuide(); await priceRefresh(); await purchaseRetry(); await memberGate()} }
 finally { await browser.close();await server.stop();await fs.writeFile(path.join(out,'report.json'),JSON.stringify(reports,null,2)+'\n');await fs.writeFile(path.join(out,'layout-report.json'),JSON.stringify(layoutReports,null,2)+'\n');await fs.writeFile(path.join(out,'menu-report.json'),JSON.stringify(menuReports,null,2)+'\n');await fs.writeFile(path.join(out,'tutorial-report.json'),JSON.stringify(tutorialReports,null,2)+'\n') }
-console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; 1 motion-on case, 2 narrow-phone menu cases, skip/reload and uproot guide cases, 2 price retry/poll cases, 2 lost-answer purchases and 6 member/guest gates passed; screenshots: ${path.relative(process.cwd(),out)}`)
+console.log(`${reports.length}/8 farm UI combinations and ${tutorialReports.length}/8 full tutorials passed; 1 motion-on case, 2 narrow-phone menu cases, 6 soil cases, skip/reload and uproot guide cases, 2 price retry/poll cases, 2 lost-answer purchases and 6 member/guest gates passed; screenshots: ${path.relative(process.cwd(),out)}`)

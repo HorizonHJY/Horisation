@@ -120,11 +120,11 @@ carry `farm_xp_awarded` and `xp_delta` (5 or 0). No second XP guard table exists
 
 All ten tables are additive in the shared `_data/market.db`, with their own
 SQLAlchemy engine and WAL mode. `init_farm_db()` runs `create_all()` followed
-by the guarded `_migrate_columns()` seam (still empty in PR2), after `init_pet_db()`.
+by the guarded `_migrate_columns()` seam (first used for `soil`, 2026-12-29), after `init_pet_db()`.
 
 | Table | Key / purpose |
 | --- | --- |
-| `farm_plots` | `(owner, slot)`; crop timestamps, yield, sequence, fertilizer flag, durian cycles, ready notification sequence |
+| `farm_plots` | `(owner, slot)`; crop timestamps, yield, sequence, fertilizer flag, durian cycles, ready notification sequence, soil level |
 | `farm_coins` | `owner`; nonnegative balance |
 | `farm_coin_ledger` | Autoincrement `id`; owner, delta, kind/ref, balance_after, created_at |
 | `farm_warehouse` | `(owner, crop)`; produce quantity |
@@ -168,7 +168,7 @@ Identity comes exclusively from `request.current_user`, never the request body.
 
 | Method | Route | Response / input |
 | --- | --- | --- |
-| GET | `/api/farm/me` | `plots, coins, level, warehouse_count, warehouse_cap, unlocked, free_seeds, items, steals_today, steal_cap, today` |
+| GET | `/api/farm/me` | `plots (each with soil 0–3), soils:[{price,bonus,hours_pct}], coins, level, warehouse_count, warehouse_cap, unlocked, free_seeds, items, steals_today, steal_cap, today` |
 | GET | `/api/farm/shop` | `categories:[{key,items:[...]}], prices_day`; crop prices/unlocks/planted counts/limits, fertilizer and next plot; plus `progress`, `levels`, `xp_sources` |
 | GET | `/api/farm/prices` | Read-only `day,items:[{slug,zh,en,category,price,prev_price,is_hot}]` for all 12 crops; prices in coins per crop, Chicago business day |
 | GET | `/api/farm/prices/history?crop=&days=7\|30` | Read-only `crop,days,today,points:[{day,price}]`, oldest first, from the first stored day at the earliest, ending today; 400 `UNKNOWN_CROP` / `BAD_RANGE` |
@@ -181,6 +181,7 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | POST | `/api/farm/steal` | `{owner,slot}` → `gained:1,crop,yield_left_hidden:true,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; never the owner's yield |
 | POST | `/api/farm/steal_all` | `{owner}` → `stolen:[{slot,crop,gained:1}],skipped:[{slot,code}],gained,steals_today,warehouse_count,farm_xp_awarded,xp_delta`; nothing taken: 429 `DAILY_LIMIT`, 409 `WAREHOUSE_FULL` or 400 `NOTHING_TO_STEAL` |
 | POST | `/api/farm/use_item` | `{item_type:'fertilizer',slot}` → updated Me + `new_ready_at` |
+| POST | `/api/farm/upgrade_plot` | `{slot,soil}` (`soil` = the level the plot has now) → updated Me + `upgraded:{slot,soil},cost` |
 | POST | `/api/farm/uproot` | `{slot,crop_seq}` → updated Me + `uprooted:{slot,crop}`; growing crops only, nothing refunded |
 | GET | `/api/farm/friends` | `friends:[{username,display_name,avatar_url,has_ripe,ripe_count}]`, ripe first; no blocked pairs |
 | GET | `/api/farm/u/<username>` | `owner:{username,display_name},plots,steals_today,steal_cap`; friends only, no self |
@@ -467,6 +468,55 @@ and re-measures on resize, scroll and when the tile or the scene changes size. T
 - Everything stops under `prefers-reduced-motion: reduce`, when the tab is hidden and when the scene
   is scrolled out of view, by the rules that were already there.
 - Not in this round: weather.
+
+## Soil levels (2026-12-29)
+
+Each field plot has a soil level, bought one step at a time. Rules and prices
+agreed by Horizon; plan:
+[plans/2026-12-29-farm-land-upgrade.md](plans/2026-12-29-farm-land-upgrade.md).
+
+| `soil` | Name | Price | Yield | Growing time |
+| --- | --- | --- | --- | --- |
+| 0 | 黄土 Plain | — | 10 | 100% |
+| 1 | 红土 Red | 2,500 | 11 | 100% |
+| 2 | 黑土 Black | 8,000 | 12 | 90% |
+| 3 | 金土 Golden | 25,000 | 13 | 80% |
+
+- `farm_config.SOILS` holds the numbers (`price`, `bonus`, `hours_pct`);
+  `validate_config` checks them. The page reads them from `me.soils`, so a price
+  changes in one place.
+- All 12 field plots must be owned first. No account level, no skipped step, no
+  refund, no downgrade. Tree pits have no soil level.
+- `plant()` is the only place the level is used: it sets `yield_total` and
+  `ready_at`. A crop in the ground is never touched; the next planting gains.
+  The first carrot still takes 60 seconds. Fertilizer never sets `ready_at` before
+  `planted_at`, which matters for a carrot on black or golden soil.
+- `soil` belongs to the plot, not to the crop: harvest, uproot and wither leave it
+  (`_clear_values`). Theft rules are unchanged: one per friend, the owner keeps half.
+- `POST /upgrade_plot {slot, soil}` sends the level the player sees. Debit, ledger
+  row (`kind='upgrade_plot'`, `ref='<slot>:<new level>'`) and the conditional
+  UPDATE run in one `BEGIN IMMEDIATE` transaction, so two taps or two devices pay
+  once and the second gets `PLOT_CHANGED`.
+- `_migrate_columns` adds `farm_plots.soil INTEGER NOT NULL DEFAULT 0`: existing
+  plots become plain soil, coins and crops stay as they are. The previous version
+  of the app still runs on the migrated table.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BAD_SLOT` | slot is not an integer |
+| 400 | `PIT_NO_SOIL` | a tree pit |
+| 404 | `PLOT_LOCKED` | plot not bought |
+| 409 | `PLOT_CHANGED` | `soil` is not the current level |
+| 400 | `SOIL_MAX` | already golden |
+| 400 | `NEED_ALL_PLOTS` | fewer than 12 field plots; `n` is how many are missing |
+| 402 | `INSUFFICIENT_COINS` | `{need,have}` |
+
+On the page: the plot menu shows the next level and its price under the tools;
+greyed with what is missing when it cannot be bought, gone at the last level. The
+first tap says price and effect, the second (after 0.5 s, within 8 s) pays. The land is
+the same drawing at every level: `LandPlot` multiplies its earth colours by
+`DEPTH`, so each level is a deeper brown, by day and by night, also on a
+friend's farm. Browser check: `FARM_ONLY=soil` in `farm-ui-check.mjs`.
 
 ## Harvest all, unlock guide and price history (2026-12-24, local / unreleased)
 
