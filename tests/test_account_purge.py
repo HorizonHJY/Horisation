@@ -14,7 +14,7 @@ from sqlalchemy import Boolean, Date, DateTime, Float, Integer, create_engine, t
 from sqlalchemy.orm import sessionmaker
 
 import Backend.Controller as controllers
-from Backend.Controller import auth_controller, friends_controller, market_db
+from Backend.Controller import auth_controller, friends_controller, market_db, moderation_db
 from Backend.Controller.user_manager import user_manager
 from Backend.Service import account_purge
 from Backend.Service.account_purge import KEEP, NO_ACCOUNT, PURGE, SPECIAL, TOMBSTONE_NAME, purge_user
@@ -42,6 +42,10 @@ def db(tmp_path, monkeypatch):
     engine = create_engine(f'sqlite:///{tmp_path}/purge.db', connect_args={'check_same_thread': False})
     monkeypatch.setattr(market_db, 'engine', engine)
     monkeypatch.setattr(market_db, 'Session', sessionmaker(bind=engine))
+    # moderation_db took its own references to both when it was imported;
+    # without this the chat routes would read the machine's real database.
+    monkeypatch.setattr(moderation_db, 'engine', engine)
+    monkeypatch.setattr(moderation_db, 'Session', sessionmaker(bind=engine))
     monkeypatch.setattr(account_purge, 'BASE_DIR', str(tmp_path))
     for base in _bases():
         base.metadata.create_all(engine)
