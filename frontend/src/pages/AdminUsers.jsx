@@ -10,6 +10,7 @@ import { useI18n, errText } from '../i18n/index.jsx'
 import { validatePassword } from '../utils'
 import { EXTEND_DAYS, addDays, codeStatus, utcToday } from '../lib/inviteDates'
 import InviteExtendModal from '../components/InviteExtendModal'
+import AdminReports from '../components/AdminReports'
 import { USERNAME_MIN, USERNAME_MAX, usernameProblem } from '../lib/username'
 
 const ROLES = ['horizon', 'admin', 'svip', 'vip', 'user']
@@ -492,6 +493,8 @@ export default function AdminUsers() {
           <div className="text-center py-4 text-muted small">{t('admin.noMatch')}</div>
         )}
       </div>
+
+      <AdminReports onNote={flash} />
 
       {/* ── Invite Codes Section (horizon only) ── */}
       {isHorizon && (

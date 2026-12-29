@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { SearchBox, Toast, useToast } from '../components/ModuleShell'
+import { useReportMenu } from '../components/ReportMenu'
+import { chatBlockState } from '../lib/moderation'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar, ChatHead, RowMenu, SendButton, StickerPanel, dayLabel, listTime } from '../components/ChatParts'
@@ -878,6 +880,9 @@ export default function Friends() {
   // Shape: { reqId, fromUser } | null
   const [approvePrompt, setApprovePrompt] = useState(null)
   const [toast, flash]                = useToast()
+  // Blocks: the server says a pair is blocked, my own list says who did it.
+  const [myBlocks, setMyBlocks]       = useState([])
+  const [chatBlocked, setChatBlocked] = useState(false)
   const [loading, setLoading]         = useState(true)
   // ─ Meetup state ─
   const [meetupPickerOpen, setMeetupPickerOpen] = useState(false)
@@ -1383,12 +1388,14 @@ export default function Friends() {
 
   const loadHistory = async (person) => {
     setChatLoad({})
+    setChatBlocked(false)
     const d = await api.get(`/api/friends/${person.username}/history?limit=50`)
     if (activeChatRef.current?.username !== person.username) return   // another chat was opened meanwhile
     setChatLoad(d.ok ? null : { failed: d })
     if (d.ok) {
       setChatHistory(d.messages)
       setChatHasMore(!!d.has_more)
+      setChatBlocked(!!d.blocked)
     }
   }
 
@@ -1873,6 +1880,32 @@ export default function Friends() {
     } else flash(d.error, 'danger')
   }
 
+  const loadBlocks = useCallback(async () => {
+    const d = await api.get('/api/moderation/blocks')
+    if (d.ok) setMyBlocks(d.blocks || [])
+  }, [])
+  useEffect(() => { loadBlocks() }, [loadBlocks])
+
+  const blockState = chatBlockState(chatBlocked, activeChat?.username, myBlocks)
+  // Report and block for the person in the open chat; rows join the "···" menu.
+  const moderation = useReportMenu({
+    target: activeChat ? { type: 'user', id: activeChat.username } : null,
+    owner: activeChat?.username,
+    ownerName: activeChat?.display_name || activeChat?.username,
+    blocked: blockState === 'mine',
+    onDone: flash,
+    onBlockChange: (_name, on) => { setChatBlocked(on); loadBlocks(); loadConversations() },
+  })
+  const unblockChat = async () => {
+    const d = await api.delete(`/api/moderation/blocks/${encodeURIComponent(activeChat.username)}`)
+    if (!d.ok) { flash(t('moderation.block.errors.generic'), 'danger'); return }
+    await loadBlocks()
+    // The other side may have blocked too: ask the server what holds now.
+    const h = await api.get(`/api/friends/${activeChat.username}/history?limit=1`)
+    setChatBlocked(h.ok ? !!h.blocked : false)
+    flash(t('moderation.block.undone', { name: activeChat.display_name || activeChat.username }))
+  }
+
   // The "···" in the chat header.
   const personMenu = (p) => {
     const items = [{ label: t('friends.menu.viewProfile'), icon: 'fa-user', onClick: () => navigate(`/u/${p.username}`) }]
@@ -1935,6 +1968,7 @@ export default function Friends() {
   return (
     <div className={`fr-page page-shell${activeChat || side ? ' is-chat' : ''}`}>
       <Toast toast={toast} assertive />
+      {moderation.dialogs}
 
       {shareOpen && (
         <Modal onClose={() => setShareOpen(false)} title={t('friends.contact.shareTitle')} className="share-contact-modal" scrollable={false}>
@@ -2267,7 +2301,7 @@ export default function Friends() {
                           {onlineSet.has(activeChat.username) ? t('friends.online') : t('friends.offline')}
                           {!isFriend(activeChat.username) && t('friends.notAFriend')}
                         </>}
-                        menu={personMenu(activeChat)} onClose={closeChat}>
+                        menu={[...personMenu(activeChat), ...moderation.items]} onClose={closeChat}>
                 <PeerMbtiChip username={activeChat.username} />
               </ChatHead>
 
@@ -2481,7 +2515,18 @@ export default function Friends() {
                   </button>
                 </div>
               )}
-              <div className="fr-compose">
+              {blockState && (
+                <div className="fr-blocked" role="status">
+                  <i className="fas fa-ban" aria-hidden="true" />
+                  <span>{t(blockState === 'mine' ? 'moderation.block.youBlocked' : 'moderation.block.blockedYou')}</span>
+                  {blockState === 'mine' && (
+                    <button type="button" className="btn btn-sm btn-outline-secondary" onClick={unblockChat}>
+                      {t('moderation.block.unblock')}
+                    </button>
+                  )}
+                </div>
+              )}
+              <div className={`fr-compose${blockState ? ' is-blocked' : ''}`}>
                 <input
                   ref={chatFileRef}
                   type="file"

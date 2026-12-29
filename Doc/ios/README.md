@@ -12,7 +12,7 @@
 
 ## PR4–PR7 按这个顺序做（计划 §3.9）
 
-4. **PR4** — 3.4 前端：ReportMenu、聊天被拉黑状态、Profile 拉黑列表、Admin 举报处理页（需 390/1440 截图）
+4. **PR4** — 3.4 前端：ReportMenu、聊天被拉黑状态、Profile 拉黑列表、Admin 举报处理页（需 390/1440 截图）。**界面已做（2026-12-29，和外壳在同一个 PR）**：入口在商品详情、求购、任务、租房详情、留言板、个人主页、主页留言、评价、私聊和群聊；检查脚本 `frontend/tests/moderation-live-check.mjs`。
 5. **PR5** — 3.3 注销账号：tombstone + purge、`DELETE /api/auth/account`、Profile UI、测试
 6. **PR6** — 3.5 使用条款/隐私政策页、注册同意、老用户重新同意、AI 首次使用同意（需 Horizon 签文案，可与 PR4–5 并行）
 7. **PR7** — 3.7 审核账号种子脚本、`Doc/` 更新、发版
@@ -30,14 +30,14 @@ Horizon 12-28 要求先把能装到 iPad / Mac mini 上的版本做出来，所�
   - 没装 `@capacitor/app`：Socket.IO 回到前台会自己重连，重连后前端会重新拉未读。
   - 状态栏用 Capacitor 内置的 SystemBars，没装 `@capacitor/status-bar`。
 - 还没做：原生推送、签名打包和 TestFlight 上传的 CI、通用链接。都要等开发者账号。
-- **外壳不等于可以提交审核**：PR4–PR7（举报界面、注销账号、条款页、审核账号）仍是提交前必须的。
+- **外壳不等于可以提交审核**：PR5–PR7（注销账号、条款页、审核账号）仍是提交前必须的。
 
 ## 和计划不一样的地方
 
 - 计划说 Phase 1 一次发 1.0.53；实际拆成三次：1.0.53（PR1）、1.0.59（PR2）、1.0.63 + 1.0.64（PR3）。
 - PR1 的评审由 Opus 5 做（Horizon 当时授权替代 Fable 门禁），不是计划里写的 Fable 5.1；评审发现「停用账号的滑动会话未撤销」P1，已在 `43831aa` 修复。
 - PR1 顺带加了 `SESSION_TTL_DAYS` 启动校验、把 `test:platform` 并进门禁；PR3 多合入两个修复提交（`d5fff51`、`539d6a6`，报价/Meetup 的先写后拦和词表重试）。
-- PR4–PR7 尚未开工；计划里的 3.5 Terms/Privacy 页面、`Doc/GLOSSARY.md`、`Doc/decisions/` 都还不存在。
+- PR4 的界面已做，PR5–PR7 尚未开工；计划里的 3.5 Terms/Privacy 页面、`Doc/GLOSSARY.md`、`Doc/decisions/` 都还不存在。
 
 ## 等 Horizon
 

@@ -8207,3 +8207,49 @@ button.fr-chip:hover { filter: brightness(.96); }
 .ann-details + .ann-details { border-top: 1px solid var(--border-soft); margin-top: .75rem; padding-top: .75rem; }
 .ann-details summary { cursor: pointer; padding-block: .3rem; overflow-wrap: anywhere; }
 .ann-unread { display: inline-block; width: .5rem; height: .5rem; margin-right: .5rem; border-radius: 50%; background: var(--accent); }
+
+/* ── Report and block (components/ReportMenu.jsx, AdminReports.jsx, BlockedPeople.jsx) ── */
+.report-menu {
+  flex-shrink: 0; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none;
+  color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; position: relative;
+}
+.report-menu:hover { background: var(--bg-subtle); color: var(--text-primary); }
+/* 32px to look at, 44px to hit. */
+.report-menu::after { content: ""; position: absolute; inset: -6px; }
+.report-sheet__rows { display: grid; gap: 4px; padding: 8px; }
+.report-sheet__rows .fr-menu__item { min-height: 48px; padding: 10px 12px; font-size: .95rem; }
+.report-reasons { border: 0; padding: 0; margin: 0 0 14px; display: grid; gap: 6px; }
+.report-reasons__legend { float: none; width: auto; margin: 0 0 8px; font-size: .92rem; font-weight: 600; color: var(--text-primary); }
+.report-reason {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; margin: 0;
+  border: 1px solid var(--border-medium); border-radius: var(--radius-md); cursor: pointer; font-size: .92rem;
+}
+.report-reason.is-on { border-color: var(--accent); background: var(--bg-subtle); }
+.report-reason input { flex-shrink: 0; margin: 0; }
+.report-dialog__hint { margin: 10px 0 0; font-size: .8rem; color: var(--text-muted); }
+.report-dialog__error { margin: 10px 0 0; font-size: .85rem; color: var(--danger-text); }
+
+.fr-blocked {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px;
+  background: var(--bg-surface); border-top: 1px solid var(--border-medium); color: var(--text-secondary); font-size: .88rem;
+}
+.fr-blocked > span { flex: 1; min-width: 180px; }
+.fr-compose.is-blocked { display: none; }
+@media (max-width: 767.98px) {
+  .fr-shell.is-chat .fr-blocked { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+}
+
+.blocked-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.blocked-list__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.blocked-list__name { min-width: 0; overflow-wrap: anywhere; }
+
+.report-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.report-row { padding: 14px 16px; gap: 6px; }
+.report-row.is-overdue { border-color: var(--danger-text); }
+.report-row__meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.report-row__age { margin-left: auto; font-size: .8rem; color: var(--text-muted); }
+.report-row__age.is-overdue { color: var(--danger-text); font-weight: 600; }
+.report-row__preview { margin: 4px 0 0; font-size: .95rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.report-row__who, .report-row__closed { margin: 0; font-size: .8rem; color: var(--text-muted); }
+.report-row__note { margin: 0; padding: 6px 10px; border-left: 3px solid var(--border-medium); font-size: .85rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.report-row__actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }

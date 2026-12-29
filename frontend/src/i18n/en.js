@@ -3028,7 +3028,116 @@ const en = {
     "networkError": "Network error — check your connection",
     "updating": "Site is updating"
   },
+  "moderation": {
+    "menu": "Report or block",
+    "report": {
+      "action": "Report",
+      "title": "Report this",
+      "why": "What is wrong with it?",
+      "reasons": {
+        "spam": "Spam or advertising",
+        "scam": "Scam or fraud",
+        "harassment": "Harassment or bullying",
+        "sexual": "Sexual content",
+        "violence": "Violence or threats",
+        "illegal": "Illegal goods or activity",
+        "privacy": "Shares someone's private information",
+        "other": "Something else"
+      },
+      "note": "Anything to add? (optional)",
+      "hint": "Reports are reviewed within 24 hours. The person you report is not told who reported them.",
+      "submit": "Send report",
+      "done": "Report sent. Thank you.",
+      "already": "You already reported this. We have it.",
+      "errors": {
+        "SELF_REPORT": "You cannot report your own content.",
+        "TARGET_NOT_FOUND": "This is no longer here.",
+        "INVALID_REPORT": "Pick a reason and try again.",
+        "generic": "Could not send the report. Try again."
+      }
+    },
+    "block": {
+      "action": "Block {name}",
+      "undo": "Unblock {name}",
+      "unblock": "Unblock",
+      "confirmTitle": "Block {name}?",
+      "confirmBody": "You will stop seeing their posts and listings, and neither of you can message the other. They are not told. You can unblock them in Settings.",
+      "confirm": "Block",
+      "done": "{name} is blocked.",
+      "undone": "{name} is unblocked.",
+      "youBlocked": "You blocked this person. Neither of you can send messages here.",
+      "blockedYou": "You cannot send messages in this chat.",
+      "listTitle": "Blocked people",
+      "listHint": "They cannot message you, and you do not see what they post.",
+      "errors": {
+        "SELF_BLOCK": "You cannot block yourself.",
+        "ROOT_ACCOUNT": "This account cannot be blocked.",
+        "USER_NOT_FOUND": "This account no longer exists.",
+        "generic": "Could not update the block. Try again."
+      }
+    }
+  },
   "admin": {
+    "reports": {
+      "heading": "Reports",
+      "showClosed": "Show handled",
+      "sla": "Answer each report within 24 hours. Oldest first.",
+      "empty": "No reports waiting.",
+      "overdue": "over 24 hours",
+      "gone": "Already removed",
+      "by": "Reported by {name}",
+      "about": "Posted by {name}",
+      "age": {
+        "now": "Just now",
+        "hours_one": "{count} hour ago",
+        "hours_other": "{count} hours ago",
+        "days_one": "{count} day ago",
+        "days_other": "{count} days ago"
+      },
+      "types": {
+        "listing": "Listing",
+        "wanted": "Wanted post",
+        "sublet": "Housing post",
+        "task": "Task",
+        "message": "Board message",
+        "wall_post": "Wall post",
+        "private_message": "Private message",
+        "group_message": "Group message",
+        "review": "Review",
+        "user": "Person"
+      },
+      "actions": {
+        "ignore": "Ignore",
+        "hide": "Hide",
+        "delete": "Delete",
+        "suspend": "Suspend account"
+      },
+      "confirm": {
+        "ignore": "Ignore this report?",
+        "hide": "Hide this content?",
+        "delete": "Delete this content?",
+        "suspend": "Suspend this account?"
+      },
+      "confirmBody": {
+        "ignore": "Nothing changes for the content. The report is closed.",
+        "hide": "Nobody but its author and admins will see it. The report is closed.",
+        "delete": "The content is removed for good. The report is closed."
+      },
+      "suspendFor": "The person cannot sign in for:",
+      "days_one": "{count} day",
+      "days_other": "{count} days",
+      "resolved": "Report handled.",
+      "closedAs": "Handled: {action}",
+      "errors": {
+        "REPORT_CLOSED": "Someone already handled this report.",
+        "REPORT_NOT_FOUND": "This report no longer exists.",
+        "ROOT_ACCOUNT": "This account cannot be suspended.",
+        "TARGET_NOT_FOUND": "The account no longer exists.",
+        "INVALID_DAYS": "Pick between 1 and 365 days.",
+        "INVALID_ACTION": "This action does not apply here.",
+        "generic": "Could not handle the report. Try again."
+      }
+    },
     "col": {
       "who": "Name",
       "handle": "Username",

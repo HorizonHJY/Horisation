@@ -2986,7 +2986,116 @@ const zh = {
     "networkError": "网络错误 — 请检查网络连接",
     "updating": "网站正在更新"
   },
+  "moderation": {
+    "menu": "举报或拉黑",
+    "report": {
+      "action": "举报",
+      "title": "举报这条内容",
+      "why": "它有什么问题？",
+      "reasons": {
+        "spam": "垃圾信息或广告",
+        "scam": "诈骗",
+        "harassment": "骚扰或欺凌",
+        "sexual": "色情内容",
+        "violence": "暴力或威胁",
+        "illegal": "违法物品或行为",
+        "privacy": "泄露他人隐私",
+        "other": "其他"
+      },
+      "note": "还有要补充的吗？（选填）",
+      "hint": "我们会在 24 小时内处理举报。被举报的人不会知道是谁举报的。",
+      "submit": "提交举报",
+      "done": "举报已提交，谢谢。",
+      "already": "你已经举报过这条内容，我们收到了。",
+      "errors": {
+        "SELF_REPORT": "不能举报自己的内容。",
+        "TARGET_NOT_FOUND": "这条内容已经不在了。",
+        "INVALID_REPORT": "请选一个原因再试。",
+        "generic": "举报没有提交成功，请再试一次。"
+      }
+    },
+    "block": {
+      "action": "拉黑 {name}",
+      "undo": "取消拉黑 {name}",
+      "unblock": "取消拉黑",
+      "confirmTitle": "拉黑 {name}？",
+      "confirmBody": "你不会再看到对方发的内容和商品，你们也不能互相发消息。对方不会收到通知。之后可以在设置里取消。",
+      "confirm": "拉黑",
+      "done": "已拉黑 {name}。",
+      "undone": "已取消拉黑 {name}。",
+      "youBlocked": "你已拉黑对方，双方都不能在这里发消息。",
+      "blockedYou": "你无法在这个聊天里发消息。",
+      "listTitle": "已拉黑的人",
+      "listHint": "他们不能给你发消息，你也看不到他们发的内容。",
+      "errors": {
+        "SELF_BLOCK": "不能拉黑自己。",
+        "ROOT_ACCOUNT": "这个账号不能拉黑。",
+        "USER_NOT_FOUND": "这个账号已经不存在。",
+        "generic": "操作没有成功，请再试一次。"
+      }
+    }
+  },
   "admin": {
+    "reports": {
+      "heading": "举报",
+      "showClosed": "显示已处理",
+      "sla": "每条举报要在 24 小时内处理，最早的排在前面。",
+      "empty": "没有待处理的举报。",
+      "overdue": "已超过 24 小时",
+      "gone": "内容已被删除",
+      "by": "举报人：{name}",
+      "about": "发布人：{name}",
+      "age": {
+        "now": "刚刚",
+        "hours_one": "{count} 小时前",
+        "hours_other": "{count} 小时前",
+        "days_one": "{count} 天前",
+        "days_other": "{count} 天前"
+      },
+      "types": {
+        "listing": "商品",
+        "wanted": "求购",
+        "sublet": "租房",
+        "task": "任务",
+        "message": "留言板",
+        "wall_post": "主页留言",
+        "private_message": "私信",
+        "group_message": "群消息",
+        "review": "评价",
+        "user": "用户"
+      },
+      "actions": {
+        "ignore": "忽略",
+        "hide": "隐藏",
+        "delete": "删除",
+        "suspend": "停用账号"
+      },
+      "confirm": {
+        "ignore": "忽略这条举报？",
+        "hide": "隐藏这条内容？",
+        "delete": "删除这条内容？",
+        "suspend": "停用这个账号？"
+      },
+      "confirmBody": {
+        "ignore": "内容不会有任何变化，举报关闭。",
+        "hide": "只有作者和管理员还能看到它，举报关闭。",
+        "delete": "内容会被永久删除，举报关闭。"
+      },
+      "suspendFor": "对方在这段时间内无法登录：",
+      "days_one": "{count} 天",
+      "days_other": "{count} 天",
+      "resolved": "举报已处理。",
+      "closedAs": "已处理：{action}",
+      "errors": {
+        "REPORT_CLOSED": "这条举报已经有人处理了。",
+        "REPORT_NOT_FOUND": "这条举报已经不存在。",
+        "ROOT_ACCOUNT": "这个账号不能停用。",
+        "TARGET_NOT_FOUND": "这个账号已经不存在。",
+        "INVALID_DAYS": "请选 1 到 365 天。",
+        "INVALID_ACTION": "这个操作不适用于这条举报。",
+        "generic": "处理没有成功，请再试一次。"
+      }
+    },
     "col": {
       "who": "姓名",
       "handle": "用户名",
