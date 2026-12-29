@@ -1,8 +1,8 @@
 {
-  "version": "1.1.12",
-  "display": "1.1.12",
-  "git_sha": "4ab0d49",
-  "released_at": "2026-12-28T02:48:48Z",
-  "summary_zh": "好友和群组合成了一个「聊天」，按最新消息排在一起；群也有未读数字了，所有请求都在列表第一行。",
-  "summary_en": "Friends and groups are now one Chats list, sorted by latest message. Groups show unread counts, and all requests sit in the first row."
+  "version": "1.1.13",
+  "display": "1.1.13",
+  "git_sha": "dd5b2d4",
+  "released_at": "2026-12-29T22:18:53Z",
+  "summary_zh": "宠物页（内测中）的奶牛猫换了新样子，会散步、舔毛、玩毛线球、打滚和睡觉，点一下空地它就会走过来。",
+  "summary_en": "In the pet page's closed test, the Tuxedo cat has a new look: it strolls, grooms, plays with yarn, rolls over and naps. Tap the floor and it walks over."
 }
