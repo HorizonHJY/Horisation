@@ -825,6 +825,8 @@ def get_user_public(username):
     u = db_get_user(username)
     if not u:
         return jsonify({'ok': False, 'error': 'User not found'}), 404
+    if u.get('role') == 'deleted':
+        return jsonify({'ok': False, 'code': 'USER_DELETED', 'error': 'This account was deleted'}), 404
     from Backend.Service.visibility import exclude_for
     viewer = request.current_user
     exclusions = exclude_for(viewer['username'] if viewer else None)
@@ -956,6 +958,43 @@ def delete_user_wall(username, post_id):
     if not ok:
         return jsonify({'ok': False, 'error': 'Not found or not allowed'}), 404
     return jsonify({'ok': True})
+
+
+# One attempt per person every 10 seconds, per worker: a wrong password here
+# is a password guess like any other.
+_DELETE_THROTTLE_SECONDS = 10
+_delete_attempts = {}
+
+
+@auth_bp.route('/account', methods=['DELETE'])
+@login_required
+def delete_own_account():
+    """A member deletes their own account. Body `{password}`. Immediate and
+    final (D1): see Backend/Service/account_purge.py for what goes and stays."""
+    import time
+    from Backend.Service.account_purge import purge_user
+    username = request.current_user['username']
+    if username == 'horizon':
+        return jsonify({'ok': False, 'code': 'ROOT_ACCOUNT', 'error': 'This account cannot be deleted'}), 403
+    now = time.time()
+    if now - _delete_attempts.get(username, 0) < _DELETE_THROTTLE_SECONDS:
+        return jsonify({'ok': False, 'code': 'TOO_MANY', 'error': 'Wait a moment and try again'}), 429
+    _delete_attempts[username] = now
+    body = request.get_json(silent=True)
+    password = body.get('password') if isinstance(body, dict) else None
+    if not isinstance(password, str) or not password:
+        return jsonify({'ok': False, 'code': 'INVALID_PASSWORD', 'error': 'Password is incorrect'}), 401
+    ok, _ = user_manager.authenticate_user(username, password)
+    if not ok:
+        return jsonify({'ok': False, 'code': 'INVALID_PASSWORD', 'error': 'Password is incorrect'}), 401
+    report = purge_user(username)
+    if not report['ok']:
+        return jsonify({'ok': False, 'code': report.get('code', 'DELETE_FAILED'),
+                        'error': 'Could not delete the account'}), 400
+    _delete_attempts.pop(username, None)
+    session.clear()
+    return jsonify({'ok': True, 'purged': {'deleted': report['deleted'],
+                                           'transferred': len(report['transferred'])}})
 
 
 @auth_bp.route('/users/<username>', methods=['DELETE'])

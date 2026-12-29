@@ -36,6 +36,7 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `Backend/Controller/csvcontroller.py` | `/api/csv/*` — upload, preview, summary |
 | `Backend/Controller/memos_controller.py` | `/api/memos/*` — per-user memo CRUD; validates `type` (`MEMO_TYPES`), `due_date`, and the repeat fields; `/complete` returns `next_memo`. Type `grocery` is the shopping list: `?view=grocery` lists the open ones and `?view=inbox` excludes them |
 | `Backend/Service/username.py` | **The username rule for new accounts, in one place**: `A-Z a-z 0-9 _`, 3–20 (`USERNAME_MIN` / `USERNAME_MAX`). `username_problem(name)` → `(code, params)` or None; `ascii_lower` folds A–Z only, matching SQLite's `lower()`. Both ways of making an account (`signup()`, admin `register()`) reach it through `user_manager.create_user_coded`, which then calls `market_db.db_create_user_if_free`: the case-insensitive duplicate check and the insert share one `BEGIN IMMEDIATE` transaction. **Existing accounts are never checked against it** (older Chinese / punctuated usernames keep signing in). No Flask, no DB; tests in `tests/test_username_rules.py`; read-only count of existing names outside the rule: `scripts/audit_usernames.py`. Mirrored for instant feedback in `frontend/src/lib/username.js`. |
+| `Backend/Service/account_purge.py` | **Deleting an account, the one way** (2026-12-29, decision D1 in `Doc/ios/decisions.md`). `purge_user(username)` → report `{ok, code?, deleted: {table: rows}, transferred, files}`; called by `DELETE /api/auth/account` and by the admin delete (`user_manager.delete_user`). One transaction over the shared SQLite file: tables in `PURGE` lose the account's rows (listings and housing posts with their R2 photos, readings, memos, cat, farm, friends, blocks…; BaZi rows are really deleted here, unlike the page's hide); tables in `KEEP` stay and resolve to the tombstone (board messages with the cached name overwritten, chats, reviews, deals; live meetups are cancelled); groups, trips and bills pass to the earliest other member or are deleted when there is none; a bill line that stays is unlinked from the account. The `user` row stays as a tombstone: role `deleted` (no permissions, cannot sign in), personal fields cleared, display name 已注销用户, **the username is never free again**. R2 objects and the notes file go after the commit, best effort. `is_deleted(username)` makes a chat with a tombstone read-only (`blocked` + `deleted` in `/conversations` and `/history`). **A new table must be added to `PURGE`, `KEEP`, `NO_ACCOUNT` or `SPECIAL`**: `tests/test_account_purge.py` walks every declared table and fails on an unclassified one. Page: `components/DeleteAccount.jsx` in Settings → Account (password + a typed word; `lib/deleteAccount.js`); live browser check `frontend/tests/delete-account-live-check.mjs`. |
 | `Backend/Service/recurrence.py` | Pure date maths for repeating memos: `normalize_repeat` (validation → error codes) and `advance_due` (every N days / weekday set, anchored on the due date, floored at Chicago today). No Flask, no DB; table-driven tests in `tests/test_recurrence.py`. |
 | `Backend/Controller/notes_controller.py` | `/api/notes/*` — per-user notes |
 | `Backend/Controller/market_controller.py` | `/api/market/*` — marketplace listings, 72-hour price offers and chat cards |
@@ -281,7 +282,8 @@ only its six-character id; changing who is on it does not.
 | PUT | `/users/<u>/status` | admin | Activate/deactivate |
 | PUT | `/users/<u>/profile` | admin | Edit name/email |
 | PUT | `/users/<u>/password` | admin | Reset password |
-| DELETE | `/users/<u>` | admin | Delete user |
+| DELETE | `/users/<u>` | admin | Delete user: the same purge and tombstone as `/account`. 400 for `horizon`, an unknown or an already deleted account |
+| DELETE | `/account` | login | Delete my own account, at once and for good. `{password}` → `{ok, purged: {deleted, transferred}}`; the session ends. 401 `INVALID_PASSWORD`, 403 `ROOT_ACCOUNT` (`horizon`), 429 `TOO_MANY` (one attempt per 10 s per person, per worker). `GET /users/<u>/public` then answers 404 `USER_DELETED` |
 
 ### Announcements `/api/announcements` and `/api/admin/announcements`
 
@@ -641,6 +643,7 @@ the entry point.
 | `svip` | 70 | read, write |
 | `vip` | 60 | read, write |
 | `user` | 10 | read |
+| `deleted` | 0 | none: the tombstone of a deleted account, cannot sign in |
 
 ---
 

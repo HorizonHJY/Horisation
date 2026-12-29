@@ -395,6 +395,7 @@ const zh = {
     "or": "或",
     "guest": "以访客身份浏览",
     "invalidCredentials": "用户名或密码错误",
+    "accountDeleted": "你的账号已注销。",
     "connectionError": "连接失败，请重试。",
     "credentialsRequired": "请输入用户名和密码。",
     "loginFailed": "服务器登录出错，请稍后再试。",
@@ -2142,6 +2143,29 @@ const zh = {
     }
   },
   "profile": {
+    "deleteAccount": {
+      "title": "注销账号",
+      "intro": "删除你的账号和你发布的内容，无法恢复。",
+      "open": "注销我的账号",
+      "lead": "注销会立刻生效，而且无法恢复：",
+      "bullet": {
+        "listings": "你发布的商品、求购、房源和任务会被删除，照片一并删除。",
+        "readings": "你的塔罗和八字记录、备忘录、测试结果、小猫和农场会被删除。",
+        "messages": "你发出的消息和评价会保留给收到的人，显示为「已注销用户」。",
+        "shared": "你创建的群、行程和账单会转给另一位成员；没有其他成员的会被删除。",
+        "username": "你的用户名永久作废，包括你自己在内，谁都不能再注册。"
+      },
+      "password": "你的密码",
+      "typeToConfirm": "输入「{word}」确认",
+      "confirmWord": "注销",
+      "confirm": "注销我的账号",
+      "errors": {
+        "INVALID_PASSWORD": "密码不对。",
+        "ROOT_ACCOUNT": "这个账号不能注销。",
+        "TOO_MANY": "请过几秒再试。",
+        "generic": "注销没有成功，什么都没有改动。"
+      }
+    },
     "listings": "在售商品",
     "sold": "已售出",
     "empty": "还没有商品。",
@@ -3025,6 +3049,7 @@ const zh = {
       "undone": "已取消拉黑 {name}。",
       "youBlocked": "你已拉黑对方，双方都不能在这里发消息。",
       "blockedYou": "你无法在这个聊天里发消息。",
+      "accountDeleted": "对方已注销账号，聊天记录仍可查看。",
       "listTitle": "已拉黑的人",
       "listHint": "他们不能给你发消息，你也看不到他们发的内容。",
       "errors": {
@@ -3138,6 +3163,8 @@ const zh = {
     "deleteUser": "删除 {name}",
     "actionsFor": "{name} 的操作",
     "noMatch": "没有匹配的用户。",
+    "deletedAccounts_one": "已注销账号 {count} 个，用户名保留、不能再注册。",
+    "deletedAccounts_other": "已注销账号 {count} 个，用户名保留、不能再注册。",
     "roleUpdated": "{name} 的角色已更新。",
     "fxQualified": "{name} 已获得换汇发帖权限。",
     "fxRevoked": "{name} 的换汇发帖权限已撤销。",

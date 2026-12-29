@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import BlockedPeople from '../components/BlockedPeople'
+import DeleteAccount from '../components/DeleteAccount'
 import { pageIcon } from '../nav'
 import PageShell from '../components/PageShell'
 import { TabBar } from '../components/ModuleShell'
@@ -991,6 +992,8 @@ export default function Profile() {
           )}
         </div>
 
+        <DeleteAccount username={user.username}
+                       onDeleted={() => { logout(); navigate('/login', { state: { deleted: true } }) }} />
         </>}
 
         <button type='button' className='btn btn-outline-danger align-self-start' onClick={() => { logout(); navigate('/login') }}>

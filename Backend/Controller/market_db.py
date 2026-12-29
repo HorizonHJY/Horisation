@@ -927,6 +927,7 @@ def db_list_users() -> List[dict]:
 def db_search_users(q: str) -> List[dict]:
     with Session() as s:
         rows = s.query(User).filter(
+            User.role != 'deleted',
             User.username.icontains(q, autoescape=True) |
             User.display_name.icontains(q, autoescape=True)
         ).limit(20).all()

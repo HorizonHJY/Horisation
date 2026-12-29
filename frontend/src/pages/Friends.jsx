@@ -883,6 +883,7 @@ export default function Friends() {
   // Blocks: the server says a pair is blocked, my own list says who did it.
   const [myBlocks, setMyBlocks]       = useState([])
   const [chatBlocked, setChatBlocked] = useState(false)
+  const [chatGone, setChatGone] = useState(false)       // the other account was deleted
   const [loading, setLoading]         = useState(true)
   // ─ Meetup state ─
   const [meetupPickerOpen, setMeetupPickerOpen] = useState(false)
@@ -1389,6 +1390,7 @@ export default function Friends() {
   const loadHistory = async (person) => {
     setChatLoad({})
     setChatBlocked(false)
+    setChatGone(false)
     const d = await api.get(`/api/friends/${person.username}/history?limit=50`)
     if (activeChatRef.current?.username !== person.username) return   // another chat was opened meanwhile
     setChatLoad(d.ok ? null : { failed: d })
@@ -1396,6 +1398,7 @@ export default function Friends() {
       setChatHistory(d.messages)
       setChatHasMore(!!d.has_more)
       setChatBlocked(!!d.blocked)
+      setChatGone(!!d.deleted)
     }
   }
 
@@ -2518,7 +2521,7 @@ export default function Friends() {
               {blockState && (
                 <div className="fr-blocked" role="status">
                   <i className="fas fa-ban" aria-hidden="true" />
-                  <span>{t(blockState === 'mine' ? 'moderation.block.youBlocked' : 'moderation.block.blockedYou')}</span>
+                  <span>{t(chatGone ? 'moderation.block.accountDeleted' : blockState === 'mine' ? 'moderation.block.youBlocked' : 'moderation.block.blockedYou')}</span>
                   {blockState === 'mine' && (
                     <button type="button" className="btn btn-sm btn-outline-secondary" onClick={unblockChat}>
                       {t('moderation.block.unblock')}

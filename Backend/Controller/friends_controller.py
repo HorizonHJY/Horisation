@@ -180,8 +180,9 @@ def get_conversations():
         _, u = user_manager._find_user(users, c['username'])
         if not u:
             continue                      # a deleted account's room: nothing to open
+        gone = u.get('role') == 'deleted'     # the tombstone: history stays, no new messages
         result.append({**_enrich_user(u), **c, 'is_friend': c['username'] in friends,
-                       'blocked': c['username'] in blocked})
+                       'blocked': gone or c['username'] in blocked, 'deleted': gone})
     return jsonify({'ok': True, 'conversations': result})
 
 
@@ -482,7 +483,9 @@ def get_history(username):
     exclusion = exclude_for(me)
     page = market_db.get_chat_history(me, username, limit=limit, before_id=before,
                                      hidden=exclusion.hidden.get('private_message', set()))
-    return jsonify({'ok': True, **page, 'blocked': username in exclusion.users})
+    from Backend.Service.account_purge import is_deleted
+    gone = is_deleted(username)
+    return jsonify({'ok': True, **page, 'blocked': gone or username in exclusion.users, 'deleted': gone})
 
 
 # ── Chat image upload ─────────────────────────────────────────────────────────

@@ -80,7 +80,7 @@ export const api = {
   post:   (path, body)   => request(path, { method: 'POST',   body: JSON.stringify(body) }),
   put:    (path, body)   => request(path, { method: 'PUT',    body: JSON.stringify(body) }),
   patch:  (path, body)   => request(path, { method: 'PATCH',  body: JSON.stringify(body) }),
-  delete: (path)         => request(path, { method: 'DELETE' }),
+  delete: (path, body)   => request(path, body === undefined ? { method: 'DELETE' } : { method: 'DELETE', body: JSON.stringify(body) }),
 
   // Multipart (file upload) — no JSON header
   upload: async (path, formData) => {

@@ -77,7 +77,8 @@ def on_chat_send(data):
         emit('chat_error', {'message': 'Session unavailable.', 'code': 'INVALID_SESSION', 'client_id': client_id})
         return
     from Backend.Controller.moderation_db import blocked_pairs
-    if to_user in blocked_pairs(sender):
+    from Backend.Service.account_purge import is_deleted
+    if to_user in blocked_pairs(sender) or is_deleted(to_user):
         emit('chat_error', {'message': 'Messaging unavailable.', 'code': 'BLOCKED', 'client_id': client_id})
         return
 
@@ -152,7 +153,8 @@ def send_system_card(sender: str, to_user: str, kind: str, payload: dict) -> 'di
     even when its socket is down. Blocked pairs emit chat_error and save nothing.
     """
     from Backend.Controller.moderation_db import blocked_pairs
-    if to_user in blocked_pairs(sender):
+    from Backend.Service.account_purge import is_deleted
+    if to_user in blocked_pairs(sender) or is_deleted(to_user):
         socketio.emit('chat_error', {'message': 'Messaging unavailable.', 'code': 'BLOCKED'},
                       room=f'user_{sender}')
         return None

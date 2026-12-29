@@ -177,6 +177,11 @@ export default function Login() {
                     keyboard up, the top of the card is off screen. The key
                     remounts the box on every failure so it replays its shake
                     and screen readers announce it again. */}
+                {location.state?.deleted && !errorKey && (
+                  <div role="status" className="alert alert-secondary py-2 small mb-3" data-account-deleted>
+                    {t('auth.accountDeleted')}
+                  </div>
+                )}
                 {errorKey && (
                   <div
                     key={failures}

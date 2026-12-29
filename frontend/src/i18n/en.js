@@ -395,6 +395,7 @@ const en = {
     "or": "or",
     "guest": "Continue as guest",
     "invalidCredentials": "Invalid username or password",
+    "accountDeleted": "Your account has been deleted.",
     "connectionError": "Connection error. Please try again.",
     "credentialsRequired": "Enter both your username and password.",
     "loginFailed": "Sign-in failed on the server. Please try again in a moment.",
@@ -2175,6 +2176,29 @@ const en = {
     }
   },
   "profile": {
+    "deleteAccount": {
+      "title": "Delete account",
+      "intro": "Removes your account and what you posted. This cannot be undone.",
+      "open": "Delete my account",
+      "lead": "Deleting your account is immediate and cannot be undone:",
+      "bullet": {
+        "listings": "Your listings, wanted posts, housing posts and tasks are deleted, with their photos.",
+        "readings": "Your tarot and BaZi readings, memos, test results, cat and farm are deleted.",
+        "messages": "Messages and reviews you sent stay for the people who received them, shown as from a deleted account.",
+        "shared": "Groups, trips and bills you created pass to another member; ones with nobody else are deleted.",
+        "username": "Your username is retired. Nobody, including you, can register it again."
+      },
+      "password": "Your password",
+      "typeToConfirm": "Type {word} to confirm",
+      "confirmWord": "DELETE",
+      "confirm": "Delete my account",
+      "errors": {
+        "INVALID_PASSWORD": "That password is not right.",
+        "ROOT_ACCOUNT": "This account cannot be deleted.",
+        "TOO_MANY": "Wait a few seconds and try again.",
+        "generic": "Could not delete the account. Nothing was changed."
+      }
+    },
     "listings": "Listings",
     "sold": "Sold",
     "empty": "No listings yet.",
@@ -3067,6 +3091,7 @@ const en = {
       "undone": "{name} is unblocked.",
       "youBlocked": "You blocked this person. Neither of you can send messages here.",
       "blockedYou": "You cannot send messages in this chat.",
+      "accountDeleted": "This account was deleted. You can still read the conversation.",
       "listTitle": "Blocked people",
       "listHint": "They cannot message you, and you do not see what they post.",
       "errors": {
@@ -3180,6 +3205,8 @@ const en = {
     "deleteUser": "Delete {name}",
     "actionsFor": "Actions for {name}",
     "noMatch": "No users match.",
+    "deletedAccounts_one": "{count} deleted account. Its username stays reserved.",
+    "deletedAccounts_other": "{count} deleted accounts. Their usernames stay reserved.",
     "roleUpdated": "{name} role updated.",
     "fxQualified": "{name} FX qualified.",
     "fxRevoked": "{name} FX revoked.",

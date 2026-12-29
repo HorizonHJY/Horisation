@@ -8253,3 +8253,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .report-row__who, .report-row__closed { margin: 0; font-size: .8rem; color: var(--text-muted); }
 .report-row__note { margin: 0; padding: 6px 10px; border-left: 3px solid var(--border-medium); font-size: .85rem; color: var(--text-secondary); overflow-wrap: anywhere; }
 .report-row__actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+
+/* ── Delete account (components/DeleteAccount.jsx) ── */
+.delete-account { border-color: var(--danger-text); }
+.delete-account__list { margin: 0 0 16px; padding-left: 1.1rem; display: grid; gap: 6px; font-size: .9rem; color: var(--text-secondary); }
