@@ -1,4 +1,7 @@
-import React from 'react'
+import React, { useLayoutEffect, useRef } from 'react'
+import { LOOKS } from '../lib/cat3d'
+import { poseAt } from '../lib/catClips'
+import { catCanvasStyle, paintCat } from './CatCanvas'
 
 /**
  * The ten cats, as one inline SVG.
@@ -7,12 +10,15 @@ import React from 'react'
  *
  * One body is drawn once (ears, head, body, paws, face); each breed is a
  * palette plus an optional pattern layer painted over it (stripes, patches,
- * a tuxedo bib, Siamese points, a Ragdoll cap). Flat fills only, no
+ * Siamese points, a Ragdoll cap). Flat fills only, no
  * gradients, readable on cream. The stage is not a second drawing: a kitten
  * is the same cat scaled down with a bigger head and the tail straight up,
  * an old friend sits a little larger with the tail wrapped round the paws
  * and the eyes half closed. Keep it that way — three drawings per breed
  * would be thirty files to keep in step.
+ *
+ * A breed in lib/cat3d.js :: LOOKS is drawn by that renderer instead, so its
+ * still picture is the same cat that walks around /pet.
  */
 
 // ── Palettes ─────────────────────────────────────────────────────────────
@@ -24,7 +30,6 @@ export const PALETTES = {
   golden:  { coat: '#dfb16a', belly: '#f2dcb0', ear: '#e8b4a4', eye: '#5c9a64', line: '#7a5a2a', pattern: 'shaded', ink: { a: '#b9843a' } },
   silver:  { coat: '#d8dce2', belly: '#f1f3f5', ear: '#e6b9b9', eye: '#5c9a64', line: '#6f7781', pattern: 'shaded', ink: { a: '#8e99a6' } },
   orange:  { coat: '#e39a4a', belly: '#f4d7a9', ear: '#e9b4a0', eye: '#d79a3a', line: '#7a4a1c', pattern: 'tabby',  ink: { a: '#b8641e' } },
-  tuxedo:  { coat: '#2b2b2b', belly: '#f6f3ec', ear: '#8a6a6a', eye: '#d7c03a', line: '#8a8a8a', pattern: 'tuxedo', ink: { a: '#f6f3ec' } },
   black:   { coat: '#2b2b2b', belly: '#363636', ear: '#6e5555', eye: '#c9c93a', line: '#9a9a9a' },
   tabby:   { coat: '#a38a67', belly: '#d9c9a7', ear: '#e3b3a3', eye: '#9ab63a', line: '#4a3b2a', pattern: 'tabby',  ink: { a: '#4d3d2c' } },
   ragdoll: { coat: '#efe6d8', belly: '#f8f3ea', ear: '#8c7a6d', eye: '#5f93c9', line: '#6b5f55', pattern: 'ragdoll', ink: { a: '#8c7a6d' } },
@@ -110,13 +115,6 @@ function HeadPattern({ p }) {
           <path d={EAR_L_IN} fill={p.ear} opacity="0.7" /><path d={EAR_R_IN} fill={p.ear} opacity="0.5" />
         </g>
       )
-    case 'tuxedo':
-      return (
-        <g fill={ink.a}>
-          <path d="M100 86 C90 86 84 92 84 100 C84 110 92 116 100 116 C108 116 116 110 116 100 C116 92 110 86 100 86 Z" />
-          <path d="M96 58 L100 46 L104 58 L102 82 L98 82 Z" />
-        </g>
-      )
     case 'siamese':
       return (
         <g fill={ink.a}>
@@ -172,13 +170,33 @@ function Face({ p, stage }) {
   )
 }
 
+// `--cat` lets a stylesheet resize it, as `svg { width }` does for the drawn breeds.
+function RenderedCat({ look, stage, size, className, label }) {
+  const ref = useRef(null)
+  const u = stage === 'kitten' ? 0.204 : 0.24        // one cat unit, as a share of the box
+  const box = `var(--cat, ${size}px)`
+  useLayoutEffect(() => {
+    const pose = poseAt('sit', 0)
+    if (stage === 'elder') { pose.open = 0; pose.joy = 1 }
+    paintCat(ref.current, pose, look, size * u * Math.max(2, window.devicePixelRatio || 1))
+  }, [look, stage, size, u])
+  return (
+    <span className={className} role="img" aria-label={label}
+          style={{ display: 'block', position: 'relative', width: box, height: box }}>
+      <canvas ref={ref} style={catCanvasStyle(u * 100, '%')} />
+    </span>
+  )
+}
+
 export default function Cat({ breed = 'blue', stage = 'adult', size = 200, className, title }) {
+  const label = title || `${breed} cat, ${TAILS[stage] ? stage : 'adult'}`
+  if (LOOKS[breed]) return <RenderedCat look={LOOKS[breed]} stage={stage} size={size} className={className} label={label} />
   const p = PALETTES[breed] || PALETTES.blue
   const st = TAILS[stage] ? stage : 'adult'
   const tail = TAILS[st]
-  const dark = breed === 'black' || breed === 'tuxedo'
+  const dark = breed === 'black'
   const pointInk = p.pattern === 'siamese' || p.pattern === 'ragdoll' ? p.ink.a : null
-  const pawFill  = p.pattern === 'tuxedo' ? p.belly : p.pattern === 'siamese' ? pointInk : p.coat
+  const pawFill  = p.pattern === 'siamese' ? pointInk : p.coat
   const tailFill = pointInk || p.coat
 
   // One scale for the whole cat; a kitten's head sits a little large on its
@@ -193,7 +211,7 @@ export default function Cat({ breed = 'blue', stage = 'adult', size = 200, class
       className={className}
       width={size} height={size}
       viewBox="0 0 200 200"
-      role="img" aria-label={title || `${breed} cat, ${st}`}
+      role="img" aria-label={label}
       style={{ display: 'block', overflow: 'visible' }}
     >
       <g transform={`translate(100 184) scale(${scale}) translate(-100 -184)`}>

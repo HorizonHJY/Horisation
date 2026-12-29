@@ -1,0 +1,384 @@
+/**
+ * A small software 3D renderer for the pet-page cat: ellipsoids on a rig → RGBA pixels.
+ * No WebGL and no DOM, so every browser and Node (tests, previews) get the same picture.
+ * The cat is built facing +z, y up, one unit ≈ half a head. The coat and face are painted
+ * per pixel in the cat's own coordinates, so turning, foreshortening and paws in front of
+ * the face come for free. A different cat = a different `look`.
+ */
+export const BOX = { w: 7, h: 6.2, ground: 1.25 }    // the canvas, in cat units
+const CAM = 0.33                                       // camera tilt, looking down (rad)
+const CS = Math.cos(CAM), SN = Math.sin(CAM)
+const OUT = 0.062                                      // outline width
+const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v)
+const step = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t) }
+const lerp = (a, b, t) => a + (b - a) * t
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
+const norm = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+const mul = (m, v) => [0, 1, 2].map(i => m[0][i] * v[0] + m[1][i] * v[1] + m[2][i] * v[2])   // m = three axes
+const ID = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+
+/** Rotation axes for yaw (about y), then pitch (nose up), then roll. */
+function rot(yaw, pitch, roll) {
+  const [a, b, c, d, e, f] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch), Math.cos(roll), Math.sin(roll)]
+  const Y = (v) => [a * v[0] + b * v[2], v[1], -b * v[0] + a * v[2]]
+  const P = (v) => [v[0], c * v[1] + d * v[2], -d * v[1] + c * v[2]]
+  const R = (v) => [e * v[0] - f * v[1], f * v[0] + e * v[1], v[2]]
+  return ID.map(v => Y(P(R(v))))
+}
+
+/** The rig: pose numbers → a list of ellipsoids {c centre, m axes, r radii, k canonical centre, g group}. */
+function build(p) {
+  const out = []
+  const put = (c, m, r, k, g = 0, solid = true) => out.push({ c, m, r, k, g, solid })
+  // A tube along a quadratic curve; canon(t) is where that slice sits on the standing cat.
+  const tube = (a, b, c, n, rad, canon, side = [1, 0, 0], solid = true) => {
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, s = 1 - t
+      const q = [0, 1, 2].map(j => s * s * a[j] + 2 * s * t * b[j] + t * t * c[j])
+      const T = norm([0, 1, 2].map(j => 2 * s * (b[j] - a[j]) + 2 * t * (c[j] - b[j])))
+      const U = norm(cross(T, side))
+      put(q, [norm(cross(U, T)), U, T], rad(t), canon(t), 0, solid)
+    }
+  }
+  const hip = [p.hx, p.hy, p.hz], chest = [p.cx, p.cy, p.cz]
+  const mid = [p.bend, (p.hy + p.cy) / 2 + p.arch, (p.hz + p.cz) / 2]
+  tube(hip, mid, chest, 8, t => {
+    const r = 0.66 - 0.1 * t + 0.11 * Math.sin(t * Math.PI)
+    return [r * p.fat, r * (0.98 - 0.02 * t), r]
+  }, t => [0, 1.02, lerp(-0.72, 0.62, t)])
+  // Legs: joint on the trunk → knee → paw.
+  const leg = (x, y, z, sx, front) => {
+    const j = front ? [p.cx + sx * 0.3, p.cy - 0.12, p.cz + 0.04] : [p.hx + sx * 0.36, p.hy - 0.1, p.hz - 0.02]
+    const f = [x, y, z]
+    const knee = [(j[0] + x) / 2 + sx * 0.05, (j[1] + y) / 2, (j[2] + z) / 2 + (front ? -0.03 : 0.1)]
+    const kz = front ? 0.62 : -0.72
+    tube(j, knee, f, 7, t => { const r = front ? lerp(0.31, 0.215, t) : lerp(0.44, 0.215, Math.sqrt(t)); return [r, r, r * (1.6 - 0.8 * t * t)] },
+      t => [sx * 0.34, lerp(0.8, 0.2, t), kz, 1])
+    const fwd = norm([sx * 0.06, clamp((y - 0.2) * 0.5, -0.6, 0.9), 1])
+    const X = norm(cross([0, 1, 0], fwd))
+    put(add(f, fwd, 0.1), [X, cross(fwd, X), fwd], [0.25, 0.19, 0.29], [sx * 0.34, 0.1, kz + 0.1])
+  }
+  leg(p.ax, p.ay, p.az, 1, true); leg(p.bx, p.by, p.bz, -1, true)
+  leg(p.dx, p.dy, p.dz, 1, false); leg(p.ex, p.ey, p.ez, -1, false)
+  // Tail: a chain that keeps turning by tc (up) and tw (sideways) from its base direction.
+  let q = add(hip, [0, 0.3, -0.42]), up = p.tp, sw = p.ts
+  for (let i = 0; i <= 17; i++) {
+    const t = i / 17, r = 0.225 - 0.03 * t
+    const d = [Math.sin(sw) * Math.cos(up), Math.sin(up), -Math.cos(sw) * Math.cos(up)], X = [Math.cos(sw), 0, Math.sin(sw)]
+    put(q, [X, cross(d, X), d], [r, r, r * (i === 17 ? 1 : 1.7)], [0, 9, t], 0, false)
+    q = add(q, d, 0.125)
+    up += p.tc / 17; sw += p.tw / 17
+  }
+  // Head and ears, in the head's own frame.
+  const H = rot(p.hY, p.hP, p.hR), hc = add(chest, [p.nx, p.ny, p.nz])
+  const hp = (c, r, m = ID, k = c) => put(add(hc, mul(H, c)), m.map(v => mul(H, v)), r, k, 1)
+  hp([0, 0.04, 0], [1.02, 0.84, 0.84]); hp([0.32, -0.17, 0.1], [0.76, 0.68, 0.76]); hp([-0.32, -0.17, 0.1], [0.76, 0.68, 0.76])
+  hp([0, -0.36, 0.5], [0.4, 0.27, 0.42])
+  for (const s of [1, -1]) {
+    const spread = 0.42 + p.eo + (s > 0 ? p.el : p.er)
+    const E = rot(s * 0.5, -0.12 - p.eb, -s * spread)
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14, w = lerp(0.42, 0.13, Math.pow(t, 1.15))
+      const o = add([s * 0.54, 0.38, -0.02], mul(E, [-s * 0.06 * t, t * 0.68, 0]))
+      put(add(hc, mul(H, o)), E.map(v => mul(H, v)), [w, 0.17, lerp(0.24, 0.1, t)], [s * 20 - s * 0.06 * t, t * 0.68, 0], 1, false)
+    }
+  }
+  // A ball of yarn, group 2, painted by its own winding.
+  if (p.ball) {
+    const m = rot(0, -p.bs, 0)
+    put([p.bax, 0.34, p.baz], m, [0.34, 0.34, 0.34], [0, 0, 0], 2, false)
+  }
+  return out
+}
+
+const yarn = (x, y, z) => {
+  const a = Math.abs(x) > 0.17 ? y + z * 0.4 : Math.abs(y) > 0.15 ? z - x * 0.5 : x + y * 0.3
+  return 0.5 + 0.5 * Math.sin(a * 62)
+}
+
+/** Little floating marks: hearts and Z's, [kind, x, y, size, alpha] in cat units on the canvas. */
+function mark([kind, mx, my, s, al], L, data, W, H, ox, oy, px) {
+  const x0 = Math.floor(ox + (mx - s * 1.3) * px), x1 = Math.ceil(ox + (mx + s * 1.3) * px)
+  const y0 = Math.floor(oy - (my + s * 1.3) * px), y1 = Math.ceil(oy - (my - s * 1.3) * px)
+  for (let j = Math.max(0, y0); j <= Math.min(H - 1, y1); j++) for (let i = Math.max(0, x0); i <= Math.min(W - 1, x1); i++) {
+    let x = ((i + 0.5 - ox) / px - mx) / s, y = ((oy - j - 0.5) / px - my) / s, d
+    const aa = 0.75 / px / s
+    if (kind === 'heart') {
+      const ax = Math.abs(x); y += 0.12
+      d = ax + y > 0.72 ? Math.hypot(ax - 0.4, y - 0.36) - 0.5 : Math.hypot(...((q) => [ax - q, y + 0.62 - q])(Math.max(0, (ax + y + 0.62) / 2))) * Math.sign(ax - y - 0.62)
+    } else {
+      x -= y * 0.12
+      const diag = Math.abs((x - y) * 0.707)
+      d = Math.max(Math.min(Math.abs(Math.abs(y) - 0.55), Math.abs(y) < 0.55 ? diag : 9), Math.abs(x) - 0.55) - 0.15
+    }
+    const f = step(aa, -aa, d), e = step(0.17 + aa, 0.17 - aa, d) * al
+    if (e <= 0) continue
+    const o = (j * W + i) * 4, a0 = data[o + 3] / 255, a = e + a0 * (1 - e), c = kind === 'heart' ? L.heart : L.line
+    for (let k = 0; k < 3; k++) data[o + k] = ((255 + (c[k] - 255) * f) * e + data[o + k] * a0 * (1 - e)) / a
+    data[o + 3] = a * 255
+  }
+}
+
+/** How dark the fur is (0–1) at one body or tail point, in canonical coordinates. */
+const coat = (L, x, y, z, w) => (y > 5 ? L.tail(z) : L.body(x, y, z, w))
+
+const C = [0, 0, 0]
+const mix = (c, k) => { if (k > 0) for (let i = 0; i < 3; i++) C[i] += (c[i] - C[i]) * (k > 1 ? 1 : k) }
+
+/** The face, painted on the head in its own coordinates; aa = one pixel. Everything sits at z > 0. */
+function face(p, L, x, y, z, aa) {
+  const ink = L.line
+  // cheeks: two short whiskers a side
+  const ax = Math.abs(x)
+  for (let i = 0; i < 2; i++) {
+    const t = (ax - 0.72) / 0.24, wy = -0.4 - i * 0.13 - t * (0.02 + i * 0.03)
+    if (t > 0 && t < 1) mix(ink, 0.5 * step(aa + 0.012, 0.012 - aa, Math.abs(y - wy)))
+  }
+  if (z < 0.1) return
+  for (const s of [-1, 1]) {
+    const ex = x - s * L.eye.x, ey = y - L.eye.y, rx = L.eye.rx, ry = L.eye.ry
+    if (Math.abs(ex) > rx + 0.1 || Math.abs(ey) > ry + 0.12) continue
+    const open = clamp(p.open)
+    if (open < 0.16 + 0.5 * p.joy) {                               // closed: one drawn arc, down for sleep, up for joy
+      const u = ex / (rx * 0.86), d = Math.abs(ey + 0.04 - lerp(-1, 1, p.joy) * 0.12 * (0.55 - u * u))
+      if (Math.abs(u) < 1.05) mix(ink, step(0.034 + aa, 0.034 - aa, d * 0.85) * step(1.05, 0.96, Math.abs(u)))
+      continue
+    }
+    const k = Math.hypot(ex / rx, ey / ry), a2 = aa / rx
+    const lid = ry * (2 * open - 1) + 0.1 * (1 - (ex / rx) ** 2) * (1 - open)   // upper lid line
+    const vis = step(aa, -aa, ey - lid) * step(-ry * 1.4, -ry * 1.4 + 0.01, ey)
+    if (k > 1 + a2 * 2) continue
+    const inside = step(1 + a2, 1 - a2, k)
+    if (vis > 0) {
+      const inkRing = step(0.86 - a2, 0.86 + a2, k)
+      const v = clamp((ey / ry + 1) / 2)
+      const save = [C[0], C[1], C[2]]
+      mix(L.iris[0], 1); mix(L.iris[1], step(0.95, 0.35, v)); mix(L.iris[2], step(0.5, 0.05, v) * 0.9)
+      const gx = p.gx * 0.2, gy = p.gy * 0.2
+      const pk = Math.hypot((ex / rx - gx) / (0.62 * p.pupil), (ey / ry - gy) / (0.66 * Math.max(p.pupil, 0.75)))
+      mix(L.iris[0], 0.6 * step(1.35, 0.95, pk))
+      mix(L.pupil, step(1 + a2, 1 - a2, pk))
+      mix([255, 255, 255], step(1 + a2 * 4, 1 - a2 * 4, Math.hypot((ex / rx + 0.24 - gx * 0.6) / 0.2, (ey / ry - 0.3 - gy * 0.6) / 0.2)))
+      mix([255, 236, 214], 0.75 * step(1 + a2 * 6, 1 - a2 * 6, Math.hypot((ex / rx - 0.24 - gx * 0.6) / 0.1, (ey / ry + 0.3 - gy * 0.6) / 0.1)))
+      mix(L.pupil, 0.35 * step(0.12, 0, lid - ey))     // the lid's shadow
+      mix(ink, inkRing)
+      const o = inside * vis
+      for (let i = 0; i < 3; i++) C[i] = save[i] + (C[i] - save[i]) * o
+    }
+    mix(ink, inside * step(0.03 + aa, 0.03 - aa, Math.abs(ey - lid)) * (open < 0.97 ? 1 : 0))
+  }
+  // nose, mouth
+  const ny = y - L.nose
+  const m = p.mouth, my = ny + 0.13
+  if (m > 0.03) {
+    const mw = 0.14 + 0.07 * m, mh = 0.07 + 0.17 * m, cy = my + mh * 0.85
+    const k = Math.hypot(x / mw, cy / (mh * (cy > 0 ? 0.75 : 1)))
+    if (k < 1.3) {
+      mix(ink, step(1.16 + aa * 6, 1.16 - aa * 6, k))
+      mix(L.mouth, step(1 + aa * 5, 1 - aa * 5, k))
+      mix(L.tongue, step(1 + aa * 5, 1 - aa * 5, k) * step(1.05, 0.95, Math.hypot(x / (mw * 0.8), (cy + mh * 0.85) / (mh * 0.8))))
+    }
+  }
+  if (ax < 0.3 && ny < 0.02 && ny > -0.4) {            // the soft ω, and the short line above it
+    const u = (ax - 0.095) / 0.1, d = Math.abs(my + 0.05 * (1 - u * u))
+    if (ax < 0.2) mix(ink, step(0.021 + aa, 0.021 - aa, d) * step(0.2, 0.185, ax))
+    if (ny > -0.14) mix(ink, step(0.019 + aa, 0.019 - aa, ax))
+  }
+  const nk = Math.hypot(x / 0.115, (ny - 0.012 * (1 - (x / 0.1) ** 2)) / 0.068)
+  if (nk < 1.5) {
+    mix(ink, step(1.2 + aa * 9, 1.2 - aa * 9, nk)); mix(L.noseC, step(0.96 + aa * 9, 0.96 - aa * 9, nk))
+    mix([255, 226, 226], 0.9 * step(1.2, 0.6, Math.hypot((x + 0.035) / 0.04, (ny - 0.03) / 0.018)))
+  }
+}
+
+let buf = null
+/**
+ * Draw one frame. `px` = pixels per cat unit; returns { data, w, h } with straight-alpha RGBA.
+ * The buffers are reused, so copy `data` before the next call if you need to keep it.
+ */
+export function render(p, L, px) {
+  const W = Math.round(BOX.w * px), H = Math.round(BOX.h * px), N = W * H
+  if (!buf || buf.N !== N) {
+    buf = { N, data: new Uint8ClampedArray(N * 4), D: new Float32Array(N), Z: new Float32Array(N), G: new Uint8Array(N), A: new Float32Array(N * 7), S: new Float32Array(N) }
+  }
+  const { data, D, Z, G, A, S } = buf
+  data.fill(0); D.fill(9); Z.fill(-99); A.fill(0); S.fill(0)
+  const ox = W / 2, oy = H - BOX.ground * px, aa = 0.75 / px
+
+  // Rig → world → camera. The lowest point always touches the floor; p.y is the jump on top.
+  const R = rot(p.yaw, p.pitch, p.roll), prims = build(p)
+  let low = 99
+  for (const e of prims) {
+    e.c = mul(R, add(e.c, [0, -0.9, 0])); e.m = e.m.map(v => mul(R, v))
+    e.ey = Math.hypot(e.m[0][1] * e.r[0], e.m[1][1] * e.r[1], e.m[2][1] * e.r[2])
+    if (e.solid) low = Math.min(low, e.c[1] - e.ey)
+  }
+  const box = [W, H, 0, 0]
+  for (const e of prims) {
+    let [x, y, z] = e.c; y += p.y - low
+    if (e.g === 2) y = e.r[1]
+    else y = Math.max(y, e.ey)                 // the tail rests on the floor, never under it
+    // soft contact shadow, light from the upper left
+    const hgt = Math.max(0, y - e.ey), sa = (e.solid ? 0.1 : e.g ? 0 : 0.05) * Math.exp(-hgt * 1.3)
+    if (sa > 0.01) {
+      const rx = (Math.max(e.r[0], e.r[2]) * 1.25 + hgt * 0.15), ry = rx * 0.5
+      const gx = x + 0.12 + hgt * 0.12, gy = -z * SN - 0.02
+      const x0 = Math.max(0, Math.floor(ox + (gx - rx) * px)), x1 = Math.min(W - 1, Math.ceil(ox + (gx + rx) * px))
+      const y0 = Math.max(0, Math.floor(oy - (gy + ry) * px)), y1 = Math.min(H - 1, Math.ceil(oy - (gy - ry) * px))
+      for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+        const u = ((i + 0.5 - ox) / px - gx) / rx, v = ((oy - j - 0.5) / px - gy) / ry, q = 1 - u * u - v * v
+        if (q > 0) { const n = j * W + i; S[n] += (1 - S[n]) * sa * q * q }
+      }
+      box[0] = Math.min(box[0], x0); box[1] = Math.min(box[1], y0); box[2] = Math.max(box[2], x1); box[3] = Math.max(box[3], y1)
+    }
+    e.v = [x, y * CS - z * SN, y * SN + z * CS]
+    e.a = e.m.map((m, i) => [m[0] / e.r[i], (m[1] * CS - m[2] * SN) / e.r[i], (m[1] * SN + m[2] * CS) / e.r[i]])
+    const pad = OUT + 2 * aa, hx = Math.hypot(...e.m.map((m, i) => m[0] * e.r[i])) + pad
+    const hy = Math.hypot(...e.m.map((m, i) => (m[1] * CS - m[2] * SN) * e.r[i])) + pad
+    e.b = [Math.max(0, Math.floor(ox + (e.v[0] - hx) * px)), Math.max(0, Math.floor(oy - (e.v[1] + hy) * px)),
+      Math.min(W - 1, Math.ceil(ox + (e.v[0] + hx) * px)), Math.min(H - 1, Math.ceil(oy - (e.v[1] - hy) * px))]
+    box[0] = Math.min(box[0], e.b[0]); box[1] = Math.min(box[1], e.b[1]); box[2] = Math.max(box[2], e.b[2]); box[3] = Math.max(box[3], e.b[3])
+  }
+
+  // Pass 0: nearest surface + distance to the silhouette. Pass 1: blend the surfaces close behind it.
+  // On screen an ellipsoid is q = d·Md < 1 around its centre, and its front is z = √((1 - q)/vv) - b/vv.
+  for (let pass = 0; pass < 2; pass++) for (const e of prims) {
+    const [a0, a1, a2] = e.a, vv = a0[2] * a0[2] + a1[2] * a1[2] + a2[2] * a2[2], soft = e.g ? 0.16 : 0.34, g = e.g, ez = e.v[2]
+    const bx = (a0[0] * a0[2] + a1[0] * a1[2] + a2[0] * a2[2]) / vv, by = (a0[1] * a0[2] + a1[1] * a1[2] + a2[1] * a2[2]) / vv
+    const xx = a0[0] * a0[0] + a1[0] * a1[0] + a2[0] * a2[0] - bx * bx * vv, yy = a0[1] * a0[1] + a1[1] * a1[1] + a2[1] * a2[1] - by * by * vv
+    const xy = a0[0] * a0[1] + a1[0] * a1[1] + a2[0] * a2[1] - bx * by * vv
+    // canonical y and z along this slice: a leg hangs down, the tail only has its length
+    const [y1, y2, z1, z2] = e.k[3] ? [0, -e.r[2], e.r[1], 0] : [e.r[1], 0, 0, e.k[1] === 9 ? 0 : e.r[2]]
+    for (let j = e.b[1]; j <= e.b[3]; j++) {
+      const dy = (oy - j - 0.5) / px - e.v[1]
+      let i0 = e.b[0], i1 = e.b[2]
+      if (pass) {                                      // the exact span of this row
+        const h = xy * xy * dy * dy - xx * (yy * dy * dy - 1)
+        if (h <= 0) continue
+        const r = Math.sqrt(h), c = ox + e.v[0] * px - 0.5
+        i0 = Math.max(i0, Math.ceil(c + (-xy * dy - r) / xx * px)); i1 = Math.min(i1, Math.floor(c + (-xy * dy + r) / xx * px))
+      }
+      let n = j * W + i0, dx = (i0 + 0.5 - ox) / px - e.v[0]
+      for (let i = i0; i <= i1; i++, n++, dx += 1 / px) {
+        if (pass && G[n] !== g) continue
+        const gx = xx * dx + xy * dy, gy = xy * dx + yy * dy, q = gx * dx + gy * dy
+        if (q >= 4) continue
+        if (!pass) {
+          if (q < 1) {
+            const z = ez + Math.sqrt((1 - q) / vv) - bx * dx - by * dy
+            if (z > Z[n]) { Z[n] = z; G[n] = g }
+          }
+          if (q < 0.6) D[n] = -0.2
+          else if (D[n] > -0.2) {
+            const d = (q - 1) / (1 + 1 / Math.sqrt(q)) / Math.sqrt(gx * gx + gy * gy)
+            if (d < D[n]) D[n] = d
+          }
+        } else if (q < 1) {
+          const z = Math.sqrt((1 - q) / vv) - bx * dx - by * dy, w = 1 - (Z[n] - z - ez) / soft
+          if (w > 0) {
+            const k = w * w * w, o = n * 7
+            const l0 = a0[0] * dx + a0[1] * dy + a0[2] * z, l1 = a1[0] * dx + a1[1] * dy + a1[2] * z, l2 = a2[0] * dx + a2[1] * dy + a2[2] * z
+            const nx = a0[0] * l0 + a1[0] * l1 + a2[0] * l2, ny = a0[1] * l0 + a1[1] * l1 + a2[1] * l2, nz = a0[2] * l0 + a1[2] * l1 + a2[2] * l2
+            const nl = k / Math.sqrt(nx * nx + ny * ny + nz * nz)
+            A[o] += nx * nl; A[o + 1] += ny * nl; A[o + 2] += nz * nl; A[o + 6] += k
+            A[o + 3] += k * (e.k[0] + l0 * e.r[0]); A[o + 4] += k * (e.k[1] + l1 * y1 + l2 * y2); A[o + 5] += k * (e.k[2] + l1 * z1 + l2 * z2)
+          }
+        }
+      }
+    }
+  }
+
+  // Shade.
+  const around = (r) => [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, q = r * (i & 1 ? 1 : 0.55); return Math.round(Math.cos(a) * q) + Math.round(Math.sin(a) * q) * W })
+  const near = around(Math.max(1.5, 0.05 * px)), wide = around(0.17 * px)
+  for (let j = box[1]; j <= box[3]; j++) for (let i = box[0]; i <= box[2]; i++) {
+    const n = j * W + i, d = D[n], body = step(OUT + aa, OUT - aa, d), sh = S[n]
+    if (body <= 0 && sh <= 0) continue
+    let dark = 0
+    if (A[n * 7 + 6] > 0) {
+      const o = n * 7, k = 1 / A[o + 6], z = Z[n]
+      let nx = A[o] * k, ny = A[o + 1] * k, nz = A[o + 2] * k
+      const nl = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz + 1e-6); nx *= nl; ny *= nl; nz *= nl
+      const x = A[o + 3] * k, y = A[o + 4] * k, zc = A[o + 5] * k, head = G[n] === 1
+      const ear = head && Math.abs(x) > 10
+      dark = G[n] === 2 ? 0 : ear ? L.ear(x > 0 ? 1 : -1, y) : head ? L.head(x, y, zc, aa) : coat(L, x, y, zc, aa)
+      // light: broad and soft from the upper left, cool lilac in the shade
+      const lit = clamp(0.56 - 0.3 * nx + 0.42 * ny + 0.2 * nz), rim = step(0.55, 0.05, nz)
+      for (let c = 0; c < 3; c++) {
+        const w = lerp(L.white[1][c], L.white[0][c], step(0.12, 0.8, lit)), b = lerp(L.black[1][c], L.black[0][c], step(0.1, 0.95, lit))
+        C[c] = w + (b - w) * dark
+      }
+      if (G[n] === 2) { const s = yarn(x, y, zc) * (0.55 + 0.45 * lit); for (let c = 0; c < 3; c++) C[c] = lerp(L.yarn[1][c], L.yarn[0][c], s) }
+      if (ear) {                                       // pink inner ear on the front face
+        const ex = Math.abs(Math.abs(x) - 20 + 0.03), t = y / 0.68
+        mix(L.pink, step(0.02, 0.1, zc) * step(0.02, -0.05, ex - lerp(0.3, 0.03, clamp(t + 0.02))) * step(0.92, 0.8, t) * 0.95)
+      }
+      mix(L.shade, 0.16 * rim * (1 - dark))
+      if (head && !ear) face(p, L, x, y, zc, aa)
+      // creases: a line and a soft shadow where something nearer overlaps this point
+      let line = 0, occ = 0
+      const slope = Math.min(2.5, Math.sqrt(nx * nx + ny * ny) / Math.max(nz, 0.1))
+      for (let r = 0; r < 8; r++) {                    // empty pixels are at z = -99, so they never count
+        const m = n + near[r], f = n + wide[r]
+        if (Z[m] > z) line = Math.max(line, G[m] !== G[n] ? step(0, 0.06, Z[m] - z) : step(0.2, 0.42, Z[m] - z - slope * 0.045))
+        if (Z[f] > z) occ += step(0.05, 0.75, Z[f] - z - slope * 0.1)
+      }
+      mix(L.shade2, 0.09 * occ * (1 - dark * 0.4))
+      mix(L.line, line * lerp(0.72, 0.6, dark))
+    }
+    // outline: brown on the white fur, near black beside the patches
+    const o = n * 4, edge = A[n * 7 + 6] > 0 ? step(-aa, aa, d) : 1
+    if (edge > 0 && body > 0) {
+      let k = dark
+      if (A[n * 7 + 6] <= 0) k = nearDark(n, W, L, A, G, Math.ceil(OUT * px) + 1)
+      for (let c = 0; c < 3; c++) C[c] = lerp(C[c], lerp(L.line[c], L.lineDark[c], k), edge)
+    }
+    const al = body + sh * (1 - body)
+    for (let c = 0; c < 3; c++) data[o + c] = (C[c] * body + L.shadow[c] * sh * (1 - body)) / al
+    data[o + 3] = al * 255
+  }
+  for (const m of p.marks || []) mark(m, L, data, W, H, ox, oy, px)
+  return { data, w: W, h: H }
+}
+
+/** Fur darkness of the closest painted pixel, for the outline just outside it. */
+function nearDark(n, W, L, A, G, r) {
+  for (let s = 1; s <= r; s++) for (let i = 0; i < 9; i++) {
+    const m = n + s * (i % 3 - 1 + (Math.floor(i / 3) - 1) * W), k = A[m * 7 + 6]
+    if (k > 0) {
+      const x = A[m * 7 + 3] / k, y = A[m * 7 + 4] / k, z = A[m * 7 + 5] / k
+      if (G[m] === 2) return 0
+      return G[m] ? (Math.abs(x) > 10 ? L.ear(Math.sign(x), y) : L.head(x, y, z, 0.04)) : coat(L, x, y, z, 0.04)
+    }
+  }
+  return 0
+}
+
+/**
+ * The breeds this renderer can draw, by slug. A breed missing here keeps its flat drawing
+ * (CatArt, CatLive), so adding one = adding its look.
+ * tuxedo: white, dark patch by the left ear, dot on the forehead, two patches on the left hip, dark tail.
+ */
+export const LOOKS = { tuxedo: {
+  white: [[255, 253, 250], [205, 191, 201]], black: [[92, 80, 84], [40, 33, 37]],
+  shade: [196, 178, 192], shade2: [120, 92, 104], line: [112, 78, 76], lineDark: [40, 32, 36], shadow: [92, 70, 52],
+  heart: [232, 104, 112], yarn: [[244, 150, 122], [176, 74, 66]],
+  pink: [222, 152, 156], noseC: [233, 142, 148], mouth: [146, 52, 62], tongue: [240, 142, 146],
+  iris: [[122, 62, 18], [214, 134, 32], [250, 196, 88]], pupil: [26, 18, 20],
+  eye: { x: 0.46, y: -0.1, rx: 0.265, ry: 0.3 }, nose: -0.36,
+  head(x, y, z, a) {
+    const wave = 0.028 * Math.sin(x * 17) + 0.016 * Math.sin(x * 31 + 1)
+    const d = Math.min((0.62 * (x - 0.46) + (y - 0.36)) * 0.85 + wave, (x + 0.02 - 0.1 * (0.8 - y)) * 1.0)
+    const dot = 1 - Math.hypot((x + 0.17 - y * 0.02) / 0.062, (y - 0.5) / 0.1)
+    return Math.max(step(-a, a, d), z > 0 ? step(-a * 9, a * 9, dot) : 0)
+  },
+  ear: (s, y) => (s > 0 ? step(0.34, 0.24, y) : 0),
+  body(x, y, z, a) {                                   // two patches on the left hip and thigh, the rest is white
+    const wave = 0.022 * Math.sin(y * 9 + z * 5) + 0.012 * Math.sin(z * 19 - y * 8)
+    const hip = 0.33 - Math.hypot((x - 0.6) * 0.7, (y - 1.3) * 1.05, (z + 0.3) * 0.86)
+    const thigh = 0.23 - Math.hypot((x - 0.72) * 0.7, (y - 0.52) * 0.9, z + 0.92)
+    return step(-a, a, Math.max(hip, thigh) + wave)
+  },
+  tail: () => 1,
+} }

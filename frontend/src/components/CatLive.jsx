@@ -1,17 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { LOOKS } from '../lib/cat3d'
+import { ONCE, SPEED, mix, poseAt } from '../lib/catClips'
 import { PALETTES } from './CatArt'
+import { catCanvasStyle, paintCat } from './CatCanvas'
 
 /**
  * The cat that lives inside the pet page.
  *
  *   <CatLive breed="calico" stageRef={stageRef} size={140} />
  *
- * Side-view cat, one body with movable groups (head, ears, tail, four legs).
- * The ten breeds reuse CatArt's palette table — same coat / belly / ear / eye
+ * Two drawings share one state machine. A breed in lib/cat3d.js :: LOOKS is
+ * rendered on a canvas and has every clip in lib/catClips.js; the others keep
+ * the flat drawing below, with walk / sit / sleep / pounce only.
+ *
+ * Flat drawing: side-view cat, one body with movable groups (head, ears, tail, four legs).
+ * The other breeds reuse CatArt's palette table — same coat / belly / ear / eye
  * colours, same pattern names, so adding a new breed in one place changes
  * both the still cards and the live cat.
  *
- * A single rAF loop drives a four-state machine (idle, walk, sit, sleep) and
+ * A single rAF loop drives the state machine (idle, walk, sit, sleep, …) and
  * writes `transform: translate3d` on the wrapper — no layout work per frame.
  * Legs, tail and breathing are CSS keyframes keyed on the state class. The
  * loop skips while `document.hidden`, stops at idle under
@@ -20,6 +27,16 @@ import { PALETTES } from './CatArt'
 
 const CAT_W = 160
 const CAT_H = 120
+
+// ── The rendered cat ──────────────────────────────────────────────────────
+const RESTS = ['idle', 'sit', 'lie']
+const TRICKS = ['groom', 'play', 'stretch', 'roll', 'spin', 'pounce', 'meow']
+const FRAME_MS = 1000 / 30
+const FADE_MS = 280
+const SLOW_MS = 14          // average frame time that lowers the resolution; under 70 % of it raises it
+const MAX_PX = 64           // canvas pixels per cat unit, at best …
+const MIN_PX = 36           // … and at worst, which is also where a cold start begins
+const oneOf = (list) => list[Math.floor(Math.random() * list.length)]
 
 // ── Pattern overlays ──────────────────────────────────────────────────────
 // Short, side-view versions of the ones CatArt paints over its seated cat.
@@ -45,10 +62,6 @@ function BodyPattern({ p }) {
           <path d="M50 70 C56 62 70 62 74 72 C70 84 58 86 50 80 Z" fill={ink.a} />
           <path d="M92 64 C104 60 114 68 110 82 C102 86 92 82 90 74 Z" fill={ink.b} />
         </g>
-      )
-    case 'tuxedo':
-      return (
-        <ellipse cx="80" cy="84" rx="30" ry="9" fill={ink.a} />
       )
     case 'ragdoll':
       return (
@@ -88,7 +101,7 @@ function CatSvg({ p, mode }) {
   const closedEye = mode === 'sleep'
   const squint = mode === 'pounce'
   const dark = p.coat === '#2b2b2b'
-  const pawFill = p.pattern === 'tuxedo' ? p.belly : p.pattern === 'siamese' ? (p.ink?.a || p.coat) : p.coat
+  const pawFill = p.pattern === 'siamese' ? (p.ink?.a || p.coat) : p.coat
   const tailFill = p.pattern === 'siamese' || p.pattern === 'ragdoll' ? (p.ink?.a || p.coat) : p.coat
   const noseFill = p.pattern === 'siamese' ? '#2b2220' : '#d98a8a'
   const whiskerInk = dark ? '#cfcfcf' : p.line
@@ -170,18 +183,26 @@ export default function CatLive({ breed = 'blue', stageRef, size = 140 }) {
   const [mode, setMode] = useState('idle')
   const modeRef = useRef('idle')
   // Position in stage pixels (top-left of the cat box).
-  const posRef = useRef({ x: 0, y: 0, tx: 0, ty: 0, dir: 1 })
+  const posRef = useRef({ x: 0, y: 0, tx: 0, ty: 0, dir: 1, stageH: 1 })
   const timeRef = useRef({ last: 0, lastInteract: 0, nextDecision: 0 })
   const reducedRef = useRef(false)
-  const catW = size
-  const catH = Math.round(size * (CAT_H / CAT_W))
+  const look = LOOKS[breed]
+  const canvasRef = useRef(null)
+  const drawRef = useRef({ px: MIN_PX, at: 0, ms: SLOW_MS / 2 })
+  const unit = size / 3.1                       // CSS pixels per cat unit
+  const catW = look ? size * 1.25 : size
+  const catH = look ? size * 1.25 : Math.round(size * (CAT_H / CAT_W))
+  // The loop below lives as long as the cat, so it reads the size from here.
+  const boxRef = useRef(null)
+  boxRef.current = { catW, catH, unit }
 
   const setModeBoth = (m) => { modeRef.current = m; setMode(m) }
 
   const applyTransform = () => {
     const p = posRef.current
     if (wrapRef.current) {
-      wrapRef.current.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`
+      const depth = look ? ` scale(${0.8 + 0.25 * (p.y + boxRef.current.catH) / p.stageH})` : ''
+      wrapRef.current.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)${depth}`
     }
     if (flipRef.current) {
       flipRef.current.style.transform = `scaleX(${p.dir})`
@@ -195,17 +216,41 @@ export default function CatLive({ breed = 'blue', stageRef, size = 140 }) {
     return { w: r.width, h: r.height }
   }
 
+  // One frame of the rendered cat. A new clip or direction fades in from the last pose drawn.
+  const draw = (ts) => {
+    const d = drawRef.current, clip = modeRef.current, { dir } = posRef.current
+    const still = reducedRef.current
+    const px = Math.min(still ? MAX_PX : d.px, boxRef.current.unit * Math.max(1.3, window.devicePixelRatio || 1))
+    const key = clip + dir
+    if (key !== d.key) { d.key = key; d.since = ts; d.from = d.pose }
+    else if (still ? px === d.drawnPx : ts - d.at < FRAME_MS - 4) return
+    const age = ts - d.since, k = Math.min(1, age / FADE_MS)
+    d.pose = poseAt(clip, still ? 0 : age / 1000, dir)
+    if (k < 1 && d.from && !still) d.pose = mix(d.from, d.pose, k * k * (3 - 2 * k))
+    d.at = ts
+    d.drawnPx = px
+    const start = performance.now()
+    paintCat(canvasRef.current, d.pose, look, px)
+    applyTransform()                            // body and feet move in the same frame
+    d.ms += (performance.now() - start - d.ms) * 0.1
+    if (d.ms > SLOW_MS) d.px = Math.max(MIN_PX, px * 0.95)
+    else if (d.ms < SLOW_MS * 0.7) d.px = Math.min(MAX_PX, px * 1.02)
+  }
+
   const clampTarget = (x, y) => {
     const { w, h } = stageBox()
-    const m = 8
+    const { catW, catH, unit: u } = boxRef.current
+    const m = 8, side = look ? u * 0.6 : m      // room for the tail
+    posRef.current.stageH = h
     return {
-      x: Math.max(m, Math.min(w - catW - m, x)),
+      x: Math.max(side, Math.min(w - catW - side, x)),
       y: Math.max(m, Math.min(h - catH - m, y)),
     }
   }
 
   const pickRoam = () => {
     const { w, h } = stageBox()
+    const { catW, catH } = boxRef.current
     const m = 12
     const nx = m + Math.random() * Math.max(10, w - catW - m * 2)
     const ny = m + Math.random() * Math.max(10, h - catH - m * 2)
@@ -224,8 +269,7 @@ export default function CatLive({ breed = 'blue', stageRef, size = 140 }) {
     // Start near the centre.
     const { w, h } = stageBox()
     const p = posRef.current
-    p.x = Math.max(8, w / 2 - catW / 2)
-    p.y = Math.max(8, h / 2 - catH / 2)
+    Object.assign(p, clampTarget(w / 2 - catW / 2, h / 2 - catH / 2))
     p.tx = p.x
     p.ty = p.y
     applyTransform()
@@ -236,6 +280,10 @@ export default function CatLive({ breed = 'blue', stageRef, size = 140 }) {
     timeRef.current.nextDecision = now + 1500
 
     let rafId = 0
+    let shown = true                            // no drawing while the stage is scrolled away
+    const io = look && 'IntersectionObserver' in window
+      ? new IntersectionObserver(([e]) => { shown = e.isIntersecting }) : null
+    if (stageRef.current) io?.observe(stageRef.current)
     const tick = (ts) => {
       const t = timeRef.current
       const dt = Math.min(60, ts - t.last)
@@ -243,12 +291,12 @@ export default function CatLive({ breed = 'blue', stageRef, size = 140 }) {
       if (!document.hidden) {
         const curMode = modeRef.current
 
-        if (curMode === 'walk' && !reducedRef.current) {
+        if (SPEED[curMode] && !reducedRef.current) {
           const pp = posRef.current
           const dx = pp.tx - pp.x
           const dy = pp.ty - pp.y
           const dist = Math.hypot(dx, dy)
-          const speed = 55 // px/s
+          const speed = look ? SPEED[curMode] * boxRef.current.unit : 55 // px/s
           const step = speed * dt / 1000
           if (dist < step + 0.5) {
             pp.x = pp.tx; pp.y = pp.ty
@@ -259,7 +307,7 @@ export default function CatLive({ breed = 'blue', stageRef, size = 140 }) {
             pp.y += dy / dist * step
             pp.dir = dx >= 0 ? 1 : -1
           }
-          applyTransform()
+          if (!look) applyTransform()
         }
 
         if (ts >= t.nextDecision) {
@@ -272,15 +320,23 @@ export default function CatLive({ breed = 'blue', stageRef, size = 140 }) {
             t.nextDecision = ts + 8000 + Math.random() * 12000
           } else if (curMode === 'sleep') {
             // wake up eventually
-            setModeBoth('idle')
+            setModeBoth(look ? 'stretch' : 'idle')
             t.lastInteract = ts // reset timer so sleep is not immediate
-            t.nextDecision = ts + 2500 + Math.random() * 3500
+            t.nextDecision = ts + (look ? ONCE.stretch * 1000 : 2500 + Math.random() * 3500)
+          } else if (look && !RESTS.includes(curMode)) {
+            // Rest between one trick or walk and the next.
+            setModeBoth(oneOf(RESTS))
+            t.nextDecision = ts + 2500 + Math.random() * 4000
           } else {
             const r = Math.random()
             if (r < 0.55) {
               pickRoam()
               setModeBoth('walk')
               t.nextDecision = ts + 18000 // safety: give up and re-decide
+            } else if (look) {
+              const trick = oneOf(TRICKS)
+              setModeBoth(trick)
+              t.nextDecision = ts + ONCE[trick] * 1000
             } else if (r < 0.8) {
               setModeBoth('sit')
               t.nextDecision = ts + 3000 + Math.random() * 4000
@@ -291,6 +347,7 @@ export default function CatLive({ breed = 'blue', stageRef, size = 140 }) {
             applyTransform()
           }
         }
+        if (look && shown) draw(ts)
       }
       rafId = requestAnimationFrame(tick)
     }
@@ -318,6 +375,7 @@ export default function CatLive({ breed = 'blue', stageRef, size = 140 }) {
       cancelAnimationFrame(rafId)
       document.removeEventListener('visibilitychange', onVis)
       ro?.disconnect()
+      io?.disconnect()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -330,6 +388,7 @@ export default function CatLive({ breed = 'blue', stageRef, size = 140 }) {
       if (reducedRef.current) return
       if (e.target.closest('[data-cat-live]')) return
       const r = stage.getBoundingClientRect()
+      const { catW, catH } = boxRef.current
       const x = e.clientX - r.left - catW / 2
       const y = e.clientY - r.top - catH / 2
       const c = clampTarget(x, y)
@@ -338,7 +397,7 @@ export default function CatLive({ breed = 'blue', stageRef, size = 140 }) {
       p.dir = p.tx > p.x ? 1 : -1
       timeRef.current.lastInteract = performance.now()
       timeRef.current.nextDecision = performance.now() + 18000
-      setModeBoth('walk')
+      setModeBoth(look && Math.hypot(p.tx - p.x, p.ty - p.y) > 220 ? 'run' : 'walk')
       applyTransform()
     }
     stage.addEventListener('click', onStageClick)
@@ -349,7 +408,14 @@ export default function CatLive({ breed = 'blue', stageRef, size = 140 }) {
   const onCatPointer = (e) => {
     e.stopPropagation()
     if (reducedRef.current) return
-    timeRef.current.lastInteract = performance.now()
+    const now = performance.now()
+    timeRef.current.lastInteract = now
+    if (look) {                                 // a sleeping cat wakes up, any other one enjoys it
+      const clip = modeRef.current === 'sleep' ? 'stretch' : 'love'
+      setModeBoth(clip)
+      timeRef.current.nextDecision = now + ONCE[clip] * 1000
+      return
+    }
     setModeBoth('pounce')
     // Clear to idle after a beat; the decision timer handles what comes next.
     window.setTimeout(() => {
@@ -373,13 +439,14 @@ export default function CatLive({ breed = 'blue', stageRef, size = 140 }) {
         left: 0,
         width: catW,
         height: catH,
+        transformOrigin: '50% 100%',
         willChange: 'transform',
         cursor: 'pointer',
         touchAction: 'manipulation',
       }}
       onClick={onCatPointer}
     >
-      <div
+      {look ? <canvas ref={canvasRef} style={catCanvasStyle(unit)} /> : <div
         ref={flipRef}
         className="catlive__flip"
         style={{
@@ -390,7 +457,7 @@ export default function CatLive({ breed = 'blue', stageRef, size = 140 }) {
         }}
       >
         <CatSvg p={p} mode={mode} />
-      </div>
+      </div>}
     </div>
   )
 }
