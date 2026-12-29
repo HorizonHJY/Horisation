@@ -1,5 +1,6 @@
 # 使用条款与隐私政策（草稿，待 Horizon 确认）
 
+> 2026-12-29：全文已写进 `frontend/src/i18n/legal.zh.js` 和 `legal.en.js`，以那两个文件为准；本文件保留作要点清单。
 > 状态：**草稿**。由计划第 3.5 节的要求整理，还没经过 Horizon 签字；PR6 合并前要定稿。
 > 覆盖：使用条款 / 隐私政策，中英文各一份（正式文件将放 `frontend/src/content/terms.{zh,en}.md` 与 `privacy.{zh,en}.md`）。
 

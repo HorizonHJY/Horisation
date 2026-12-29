@@ -17,6 +17,7 @@ A private web platform for close friends — tools, community, and games in one 
 | [**Message Board**](Doc/data_storage.md#table-messages-message-board) | Threaded replies and likes; optional anonymous posts |
 | [**Report and block**](Doc/ios/README.md) | Report a listing, post, message or person from its `···` button; block someone so neither side sees or messages the other; admins answer reports in User Management |
 | [**Delete account**](Doc/ios/README.md) | Settings → Account: a member deletes their own account with their password; their posts and personal records go, messages others received stay under 已注销用户 |
+| [**Terms and privacy**](Doc/ios/README.md) | `/terms` and `/privacy`, open to everyone, in Chinese and English; sign-up asks for agreement, older accounts are asked once, and the first AI reading asks before anything is sent to the AI provider. |
 | [**Cat stickers**](Doc/stickers.md) | 17 stickers of Horizon's cat, sent inline in friend chat, group chat and the Message Board |
 | [**Holiday themes**](Doc/holidays.md) | Seasonal decoration on the top bar, sidebar and sign-in page; on and off by date (Christmas, 21–27 December; Spring Festival, New Year's Eve to the sixth day) |
 | [**Site announcements**](Doc/announcements.md) | Horizon-curated bilingual notices, cross-device unread banner and guest-readable Home card |

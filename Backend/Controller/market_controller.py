@@ -7,7 +7,7 @@ Listing metadata is stored in SQLite via market_db.py.
 
 from flask import Blueprint, request, jsonify, Response
 
-from Backend.Controller.auth_controller import login_required, login_optional, admin_required
+from Backend.Controller.auth_controller import login_required, login_optional, admin_required, ai_consent_required
 from Backend.Controller import market_db, r2_manager, xp_db
 from Backend.Controller.user_manager import user_manager
 from Backend.Service import export_card, export_collection, export_pdf
@@ -1397,6 +1397,7 @@ _AUTOFILL_ALLOWED_MIMES = {'image/jpeg', 'image/png', 'image/webp'}
 
 @market_bp.route('/autofill', methods=['POST'])
 @login_required
+@ai_consent_required
 def autofill_listing_route():
     """Read one photo, return a listing draft. Imports kept lazy so a missing
     AI config does not break the Market blueprint at startup."""
