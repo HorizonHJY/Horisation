@@ -11,7 +11,7 @@ import EnvRibbon from './components/EnvRibbon'
 import UpdatePrompt from './components/UpdatePrompt'
 import SocketProvider, { useSocket } from './components/SocketProvider'
 import { canAccess } from './features'
-import { isNativeApp } from './lib/platform'
+import { isNativeApp, syncNativeStatusBar } from './lib/platform'
 import { LangProvider, useI18n } from './i18n'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -65,6 +65,7 @@ function ThemeProvider({ children }) {
     // otherwise dark pages keep a stark white chrome. Values match --bg above.
     const meta = document.querySelector('meta[name="theme-color"]')
     if (meta) meta.setAttribute('content', isDark ? '#0f172a' : '#ffffff')
+    syncNativeStatusBar(isDark)
   }, [isDark])
 
   const toggleTheme = () => setIsDark(d => !d)

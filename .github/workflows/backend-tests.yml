@@ -13,6 +13,7 @@ on:
       - 'frontend/**'
       - '.impeccable/**'
       - 'LICENSE'
+      - 'ios-app/**'
   pull_request:
     paths-ignore:
       - '**.md'
@@ -20,6 +21,7 @@ on:
       - 'frontend/**'
       - '.impeccable/**'
       - 'LICENSE'
+      - 'ios-app/**'
 
 # A newer push to the same branch supersedes a run still in flight.
 permissions:

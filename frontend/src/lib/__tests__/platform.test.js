@@ -1,6 +1,6 @@
 import { test, after, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { isNativeApp } from '../platform.js'
+import { isNativeApp, syncNativeStatusBar } from '../platform.js'
 
 const originalWindow = globalThis.window
 afterEach(() => {
@@ -24,6 +24,31 @@ test('only an explicit native platform result enables the App flag', () => {
   assert.equal(isNativeApp(), false)
   window.Capacitor.isNativePlatform = () => 'true'
   assert.equal(isNativeApp(), false)
+})
+
+test('status bar style goes to the shell only inside the App', () => {
+  delete globalThis.window
+  assert.equal(syncNativeStatusBar(true), null)
+  globalThis.window = { Capacitor: { isNativePlatform: () => false } }
+  assert.equal(syncNativeStatusBar(true), null)
+
+  const calls = []
+  globalThis.window = { Capacitor: {
+    isNativePlatform: () => true,
+    nativePromise: (...args) => { calls.push(args); return Promise.reject(new Error('old shell')) },
+  } }
+  assert.equal(syncNativeStatusBar(true), 'DARK')
+  assert.equal(syncNativeStatusBar(false), 'LIGHT')
+  assert.deepEqual(calls, [
+    ['SystemBars', 'setStyle', { style: 'DARK' }],
+    ['SystemBars', 'setStyle', { style: 'LIGHT' }],
+  ])
+
+  // A shell without the bridge call, or one that throws, must not break the page.
+  globalThis.window = { Capacitor: { isNativePlatform: () => true } }
+  assert.equal(syncNativeStatusBar(true), 'DARK')
+  window.Capacitor.nativePromise = () => { throw new Error('boom') }
+  assert.equal(syncNativeStatusBar(true), null)
 })
 
 // Use the same Vite SSR rendering pattern as the component regression tests.

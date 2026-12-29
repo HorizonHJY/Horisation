@@ -10,6 +10,7 @@ A private web platform for close friends — tools, community, and games in one 
 
 | Feature | Description |
 |---------|-------------|
+| [**iOS App shell**](ios-app/README.md) | A thin Capacitor wrapper that opens the live site as an iPhone / iPad App; built and installed from Xcode. Not on the App Store yet: what is left is in [Doc/ios](Doc/ios/README.md) |
 | [**Navigation**](Doc/navigation.md) | Five sections: Home, Community, Social, Fun (Tests, Games, Party) and Tools. On a phone, a floating glass bar at the bottom switches between the pages of the current section |
 | **Market** | Second-hand trading — listings with photos, categories, and a two-step deal flow (interest → seller accepts → buyer confirms received). My Listings exports as a PDF document or one long image, drawn on the server; the PDF has a cover and one page per item, and the seller picks its file name and which contact details (address, phone, WeChat) go on the cover, none by default |
 | [**Tasks**](Doc/plans/2026-12-24-tasks-offer-help.md) | Task board with two kinds of post: *Need help* (a job with a bounty) and *I can help* (a service you offer, closed and reopened by you). Filter by kind, message the poster directly |

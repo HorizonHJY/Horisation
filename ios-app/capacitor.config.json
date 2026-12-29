@@ -1,0 +1,21 @@
+{
+  "appId": "com.horizonyhj.archbay",
+  "appName": "Arch Bay",
+  "webDir": "www",
+  "server": {
+    "url": "https://horizonyhj.com",
+    "cleartext": false,
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "contentInset": "never",
+    "allowsLinkPreview": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 250
+    }
+  }
+}

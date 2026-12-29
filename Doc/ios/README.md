@@ -17,7 +17,20 @@
 6. **PR6** — 3.5 使用条款/隐私政策页、注册同意、老用户重新同意、AI 首次使用同意（需 Horizon 签文案，可与 PR4–5 并行）
 7. **PR7** — 3.7 审核账号种子脚本、`Doc/` 更新、发版
 
-之后是 Phase 2：Capacitor 外壳（`ios/` 工程、Xcode、隐私清单、推送等，见计划 §4）。
+## Phase 2 外壳（2026-12-28 提前做了，为了能上机测试）
+
+Horizon 12-28 要求先把能装到 iPad / Mac mini 上的版本做出来，所以外壳排到了 PR4–PR7 前面。它在 [`ios-app/`](../../ios-app/README.md)，安装和测试步骤也在那份 README 里。
+
+- Capacitor 9（当时的最新主版本），Swift Package，不用 CocoaPods；最低 iOS 16。
+- 直接加载 `https://horizonyhj.com`；打不开时显示包里的离线页。
+- 有：图标和启动图、相机 / 相册权限说明、隐私清单、`ITSAppUsesNonExemptEncryption = NO`、状态栏文字跟随站内深浅色。
+- 和计划 §4、§5 不一样的地方：
+  - 目录是 `ios-app/`（自带 `package.json`），不在仓库根目录，网站的依赖里没有 Capacitor。
+  - 没装 `@capacitor/keyboard`：不装时 WKWebView 的键盘行为和主屏幕 PWA 一样，聊天页现有的 `visualViewport` 处理是按那个行为调好的。真机上有问题再加。
+  - 没装 `@capacitor/app`：Socket.IO 回到前台会自己重连，重连后前端会重新拉未读。
+  - 状态栏用 Capacitor 内置的 SystemBars，没装 `@capacitor/status-bar`。
+- 还没做：原生推送、签名打包和 TestFlight 上传的 CI、通用链接。都要等开发者账号。
+- **外壳不等于可以提交审核**：PR4–PR7（举报界面、注销账号、条款页、审核账号）仍是提交前必须的。
 
 ## 和计划不一样的地方
 
@@ -29,8 +42,8 @@
 ## 等 Horizon
 
 - Apple Developer 账号（D7 个人账号）—— 未注册
-- Bundle ID 待确认（计划建议 `com.horizonyhj.archbay`）
-- App 显示名称 —— 未定
+- Bundle ID 待确认（外壳里先用了计划建议的 `com.horizonyhj.archbay`）
+- App 显示名称 —— 未定（外壳里先用了 `Arch Bay`）
 - `support@horizonyhj.com` 邮箱 —— 未建（目前域名没有 MX 记录）
 - Xcode 未安装（本机只有 CommandLineTools）
 - 条款/隐私文案签字（PR6 合并前必须）

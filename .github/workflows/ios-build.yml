@@ -1,0 +1,59 @@
+name: iOS shell build
+
+# Compiles the Capacitor shell in ios-app/ for the iOS Simulator, unsigned, so
+# a change there is known to build before anyone opens Xcode. It uploads
+# nothing to Apple and needs no secrets. macOS minutes cost ten times Linux
+# ones on a private repository, hence the path filter.
+on:
+  pull_request:
+    paths:
+      - 'ios-app/**'
+      - '.github/workflows/ios-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build for iOS Simulator
+    runs-on: macos-26
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ios-app/package-lock.json
+
+      - name: Install and sync
+        working-directory: ios-app
+        run: |
+          npm ci
+          npx cap sync ios
+
+      - name: Build
+        working-directory: ios-app/ios/App
+        run: |
+          xcodebuild -version
+          xcodebuild -project App.xcodeproj -scheme App \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build
+
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArchBay-simulator-app
+          path: ios-app/ios/App/build/Build/Products/Debug-iphonesimulator/App.app
+          retention-days: 7
