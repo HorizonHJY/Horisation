@@ -1,8 +1,8 @@
 {
-  "version": "1.1.20",
-  "display": "1.1.20",
-  "git_sha": "5139aa09",
-  "released_at": "2026-12-30T06:27:13Z",
-  "summary_zh": "塔罗有新牌面了：第一次翻牌送一张，连续翻牌第 3、5、7 天各再送一张，在塔罗页的「牌组」里选用。",
-  "summary_en": "New tarot card faces: your first flip wins one, days 3, 5 and 7 of a streak each win another, and you choose which to use in Deck on the Tarot page."
+  "version": "1.1.21",
+  "display": "1.1.21",
+  "git_sha": "f482000d",
+  "released_at": "2026-12-30T14:19:55Z",
+  "summary_zh": "塔罗抽牌更顺了：抽走一张后旁边的牌会归位，抽完三张剩下的牌会叠成整齐的一叠，抽到的牌也会真正翻过来。",
+  "summary_en": "Smoother tarot draws: the cards beside the one you take settle back, the rest of the deck gathers into one neat pile after your third card, and each card now really turns over."
 }
