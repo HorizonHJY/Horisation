@@ -1,8 +1,8 @@
 {
-  "version": "1.1.15",
-  "display": "1.1.15",
-  "git_sha": "3f03522",
-  "released_at": "2026-12-30T04:08:19Z",
-  "summary_zh": "德扑入口换上了黑桃皇家同花顺和叠放的拱门筹码。",
-  "summary_en": "The poker tile now features a royal flush in spades and stacked Gateway Arch chips."
+  "version": "1.1.16",
+  "display": "1.1.16",
+  "git_sha": "349dd7c",
+  "released_at": "2026-12-30T04:31:13Z",
+  "summary_zh": "星座徽章现在只显示图标，更简洁了。",
+  "summary_en": "Zodiac badges now show just the symbol, for a cleaner look."
 }
