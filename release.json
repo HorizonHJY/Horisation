@@ -1,8 +1,8 @@
 {
-  "version": "1.1.26",
-  "display": "1.1.26",
-  "git_sha": "3ddc9fa5",
-  "released_at": "2026-12-30T18:46:48Z",
-  "summary_zh": "语言和外观移到设置里，外观可以选浅色、深色或跟随系统；手机上二级页面的左上角有了返回键。",
-  "summary_en": "Language and appearance now live in Settings, with a choice of light, dark or system. On a phone, pages below the first level have a back button at the top left."
+  "version": "1.1.27",
+  "display": "1.1.27",
+  "git_sha": "520e121d",
+  "released_at": "2026-12-30T19:25:24Z",
+  "summary_zh": "春节顶栏的梅花桩铺满整条顶栏，舞狮从左跳到右，跳出去后马上从左边接着跳。",
+  "summary_en": "The Spring Festival lion dance now has posts along the whole top bar. The lion hops from left to right, leaps out, and comes straight back in on the left."
 }
