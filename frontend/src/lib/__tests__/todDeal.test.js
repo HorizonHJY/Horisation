@@ -57,7 +57,7 @@ test('changing level keeps the record, random included', () => {
   let game = newGame()
   // 20 rounds in each of the four modes, back and forth.
   for (let i = 0; i < 80; i++) {
-    const pool = [BANK.filter(p => p.level !== 'adult'), level('ice'), level('normal'), level('adult')][i % 4]
+    const pool = [BANK, level('ice'), level('normal'), level('adult')][i % 4]
     const next = deal(game, pool, random)
     assert.deepEqual(next.reshuffled, [])
     for (const card of Object.values(next.game.cards)) {

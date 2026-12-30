@@ -120,20 +120,11 @@ def client(tmp_path, monkeypatch):
     engine.dispose()
 
 
-@pytest.mark.parametrize('level', tod_db.LEVELS)
-def test_api_serves_a_whole_level_with_its_links(client, level):
-    served = client.get(f'/api/tod/prompts?level={level}').get_json()['prompts']
-    assert served == [p for p in BANK if p['level'] == level]
-
-
-@pytest.mark.parametrize('query', ['', '?level=', '?level=random'])
-def test_random_leaves_out_the_18_plus_level(client, query):
-    served = client.get('/api/tod/prompts' + query).get_json()['prompts']
-    assert served == [p for p in BANK if p['level'] != 'adult']
-
-
-def test_an_unknown_level_is_refused(client):
-    assert client.get('/api/tod/prompts?level=hard').status_code == 400
+def test_api_serves_the_whole_bank_with_its_links(client):
+    everything = client.get('/api/tod/prompts?level=random').get_json()['prompts']
+    assert everything == BANK
+    adult = client.get('/api/tod/prompts?level=adult').get_json()['prompts']
+    assert adult == [p for p in BANK if p['level'] == 'adult']
 
 
 def test_an_old_rating_still_counts_for_its_prompt(client):

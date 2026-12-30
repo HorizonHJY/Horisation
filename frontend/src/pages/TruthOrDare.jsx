@@ -18,7 +18,9 @@ import { deal, markSeen, newGame, swapCard } from '../lib/todDeal'
 
 const LEVELS = ['ice', 'normal', 'adult', 'random']
 
-/* The 18+ level asks once per device. Without storage it asks every time. */
+/* These two deal 18+ cards. The first tap on either asks, once per device;
+   without storage it asks every time. */
+const HAS_ADULT = ['adult', 'random']
 const ADULT_KEY = 'archbay.tod.adult_ok'
 const adultOk = () => { try { return localStorage.getItem(ADULT_KEY) === '1' } catch { return false } }
 const saveAdultOk = () => { try { localStorage.setItem(ADULT_KEY, '1') } catch { /* asks again next time */ } }
@@ -36,7 +38,7 @@ export default function TruthOrDare() {
   const [pool, setPool]         = useState([])
   const [myRatings, setMyRatings] = useState({})
   const [loading, setLoading]   = useState(false)
-  const [askAdult, setAskAdult] = useState(false)
+  const [asking, setAsking]     = useState(null)   // level waiting for the 18+ yes
   const [game, setGame]         = useState(newGame)
   const [drawn, setDrawn]       = useState(0)
   const [flipped, setFlipped]   = useState({ truth: false, dare: false })
@@ -177,7 +179,7 @@ export default function TruthOrDare() {
             {LEVELS.map(key => (
               <button key={key} className={'tod-level tod-' + key}
                       disabled={loading}
-                      onClick={() => (key === 'adult' && !adultOk() ? setAskAdult(true) : chooseLevel(key))}>
+                      onClick={() => (HAS_ADULT.includes(key) && !adultOk() ? setAsking(key) : chooseLevel(key))}>
                 <Weather level={key} />
                 <span className="tod-level__name">{t(`games.truthOrDare.level.${key}`)}</span>
               </button>
@@ -186,14 +188,14 @@ export default function TruthOrDare() {
           {notice}
         </div>
         {/* Outside .tod-page, whose button reset would strip the dialog's own buttons. */}
-        {askAdult && (
+        {asking && (
           <ConfirmDialog
             title={t('games.truthOrDare.adultTitle')}
             message={t('games.truthOrDare.adultMsg')}
             confirmLabel={t('games.truthOrDare.adultYes')}
             destructive={false}
-            onClose={() => setAskAdult(false)}
-            onConfirm={() => { saveAdultOk(); setAskAdult(false); chooseLevel('adult') }}
+            onClose={() => setAsking(null)}
+            onConfirm={() => { saveAdultOk(); setAsking(null); chooseLevel(asking) }}
           />
         )}
       </>

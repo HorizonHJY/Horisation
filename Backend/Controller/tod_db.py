@@ -33,7 +33,6 @@ Session = sessionmaker(bind=engine)
 Base = declarative_base()
 
 LEVELS = ('ice', 'normal', 'adult')
-RANDOM_LEVELS = ('ice', 'normal')   # 18+ is dealt only when it is picked by name
 KINDS  = ('truth', 'dare')
 
 # A prompt this weak, with enough votes, stops being dealt.
@@ -113,12 +112,11 @@ def hidden_ids() -> set[str]:
             if st['count'] >= HIDE_MIN and st['avg'] < HIDE_AVG}
 
 
-def prompts_for(level: str) -> list[dict]:
-    """Prompts the deal pool may use. `level` is one of LEVELS or 'random'."""
-    levels = RANDOM_LEVELS if level == 'random' else (level,)
+def prompts_for(level: str | None) -> list[dict]:
+    """Prompts the deal pool may use. `level` None means every level."""
     hidden = hidden_ids()
     return [p for p in load_bank()
-            if p['id'] not in hidden and p['level'] in levels]
+            if p['id'] not in hidden and (level is None or p['level'] == level)]
 
 
 def get_prompt(prompt_id: str) -> dict | None:

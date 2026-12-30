@@ -3663,8 +3663,8 @@ const en = {
         "adult": "18+",
         "random": "Random"
       },
-      "adultTitle": "Open the 18+ level?",
-      "adultMsg": "These cards are about adult topics, and some are suggestive. Everyone playing must be 18 or older.",
+      "adultTitle": "This level has 18+ cards",
+      "adultMsg": "Some cards here are about adult topics and can be suggestive. Everyone playing must be 18 or older.",
       "adultYes": "Everyone is 18+",
       "tag": {
         "plain": "Too plain",
