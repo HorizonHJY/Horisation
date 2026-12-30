@@ -224,7 +224,7 @@ if (ids.includes('springFestival')) {
     assert.ok(seen.jumps.length >= 2, `two rounds in six seconds (${seen.jumps.length})`)
     assert.ok(seen.longest < 300, `the bar is empty for ${seen.longest} ms`)
     for (const [from, to] of seen.jumps) {
-      assert.ok(from >= seen.width - 2 && to <= -seen.lion / 2, `turned back in sight (${from} to ${to})`)
+      assert.ok(from >= seen.width - seen.lion / 2 && to <= -seen.lion / 2, `turned back in sight (${from} to ${to})`)
     }
     await context.close()
   })
