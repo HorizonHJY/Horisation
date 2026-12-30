@@ -55,7 +55,7 @@ def test_ready_alone_or_as_a_watcher_does_not_start():
     g.set_ready(room, 'ann', True, T0)
     assert room['status'] == 'waiting'
     assert code(g.set_ready, room, 'eve', True, T0) == 'GOMOKU_NOT_SEATED'
-    g.sit(room, 'bob')
+    g.sit(room, 'bob', T0)
     assert room['ready'] == [], 'a new opponent means getting ready again'
 
 
@@ -303,10 +303,24 @@ def test_new_opponent_after_a_game_starts_clean():
     now = play(room, WIN)
     g.leave(room, 'ann', now)
     assert room['status'] == 'finished' and room['result'], 'the one who stays still sees the result'
-    g.sit(room, 'eve')
+    g.sit(room, 'eve', T0)
     assert room['status'] == 'waiting' and room['result'] is None and room['moves'] == []
     assert g.black_of(room) == 'bob'
-    assert code(g.sit, room, 'zed') == 'GOMOKU_ROOM_FULL'
+    assert code(g.sit, room, 'zed', T0) == 'GOMOKU_ROOM_FULL'
+
+
+def test_alone_the_seat_is_kept_long_enough_to_send_the_link():
+    room = make_room()
+    g.leave(room, 'bob', T0)
+    g.set_away(room, 'ann', T0)
+    g.settle(room, T0 + g.ALONE_MS - 1)
+    assert g.seats(room) == ['ann']
+    g.sit(room, 'eve', T0 + g.ALONE_MS - 1)   # with company the shorter wait starts, from now
+    assert g.away_left(room, 'ann', T0 + g.ALONE_MS) == g.GRACE_MS - 1
+    g.settle(room, T0 + g.ALONE_MS)
+    assert g.seats(room) == ['ann', 'eve']
+    g.settle(room, T0 + g.ALONE_MS + g.GRACE_MS)
+    assert g.seats(room) == ['eve']
 
 
 def test_kick_rules():

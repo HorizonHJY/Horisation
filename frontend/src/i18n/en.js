@@ -3977,6 +3977,30 @@ const en = {
         "create": "Create",
         "noRooms": "No rooms yet. Create one and invite a friend.",
         "opening": "Opening the room…",
+        "tabs": {
+          "rooms": "Rooms",
+          "ranks": "Leaderboard"
+        },
+        "mode": {
+          "label": "Game type",
+          "ranked": "Ranked",
+          "casual": "Casual"
+        },
+        "noPoints": "No points",
+        "points": "{n} pts",
+        "record": "{wins}W {losses}L",
+        "place": "#{n}",
+        "noPlace": "Unranked",
+        "rank": {
+          "bronze": "Bronze",
+          "silver": "Silver",
+          "gold": "Gold",
+          "platinum": "Platinum",
+          "emerald": "Emerald",
+          "diamond": "Diamond",
+          "master": "Master",
+          "king": "Challenger"
+        },
         "vs": "vs",
         "state": {
           "waiting": "Open seat",
@@ -3984,6 +4008,7 @@ const en = {
           "playing": "Playing"
         },
         "join": "Join",
+        "shareRoom": "Share room",
         "watch": "Watch",
         "reEnter": "Back to the room",
         "backToGame": "Back to the game",
@@ -3992,7 +4017,6 @@ const en = {
         "backWithin": "come back within {time}",
         "watchers_one": "{count} watching",
         "watchers_other": "{count} watching",
-        "stopWatching": "Stop watching",
         "leaveRoom": "Leave",
         "spectating": "You are watching",
         "kick": "Remove",
@@ -4005,7 +4029,7 @@ const en = {
         "waitingJoin": "Waiting for an opponent to join",
         "prepareTitle": "Ready to play?",
         "ready": "Ready",
-        "notReady": "Waiting for ready",
+        "notReady": "Not ready",
         "getReady": "I'm ready",
         "unready": "Not ready yet",
         "pressReady": "The game starts when you are both ready.",

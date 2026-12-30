@@ -203,7 +203,7 @@ export default function Login() {
 
               <p className="text-center mt-3 mb-0" style={{ fontSize: '.85rem', color: 'var(--text-muted)' }}>
                 {t('auth.newHere')}{' '}
-                <Link to="/register" style={{ color: 'var(--accent-text)', fontWeight: 600, textDecoration: 'underline' }}>{t('auth.registerInvite')}</Link>
+                <Link to={{ pathname: '/register', search: location.search }} state={location.state} style={{ color: 'var(--accent-text)', fontWeight: 600, textDecoration: 'underline' }}>{t('auth.registerInvite')}</Link>
               </p>
 
               {/* #aaa on this card was 2.32:1. The page is data-theme="light",

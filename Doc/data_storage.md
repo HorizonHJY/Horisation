@@ -366,6 +366,18 @@ Completing a repeating memo (`POST /api/memos/<id>/complete`) marks the row comp
 
 A lease, not a log: rows go away on disconnect, or by themselves after a crash. See `Doc/gomoku.md`.
 
+### Table: `gomoku_scores` (points of ranked gomoku games)
+
+| Column | Type | Description |
+|--------|------|-------------|
+| room_id, game_no, username | TEXT, INTEGER, TEXT | Primary key: one player's side of one game, so a game pays once |
+| opponent | TEXT | The other player; with `day` it counts the games of a pair |
+| day | TEXT | Chicago date on which the game started |
+| won | BOOLEAN | |
+| delta | INTEGER | Points gained or lost (0 for a win against someone who quit at once, or a loss at 0 points) |
+
+Added 2026-12-30 by `gomoku_db.init_gomoku_db()`. The only record of points: a person's total is the sum of their rows. Rows stay when the room is deleted. See `Doc/gomoku.md`.
+
 ---
 
 ### Table: `friend_requests`

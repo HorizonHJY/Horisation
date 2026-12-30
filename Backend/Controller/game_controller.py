@@ -2,7 +2,7 @@
 game_controller.py
 Online Gomoku over Socket.IO. Thin on purpose: who is asking, which rule to
 run, who to tell. Rules: Backend/Service/gomoku.py. Storage, presence and
-deadlines: gomoku_db.py.
+deadlines: gomoku_db.py. The leaderboard is the one plain HTTP route.
 
 Every event answers its sender through the Socket.IO ack, `{ok: true, ...}` or
 `{ok: false, code}`; the client translates the code. Everyone in a room then
@@ -18,10 +18,11 @@ disconnect arrives through socketio_instance.on_disconnect.
 from functools import wraps
 import logging
 
-from flask import Blueprint, request, session
+from flask import Blueprint, jsonify, request, session
 from flask_socketio import join_room, leave_room
 
 from Backend.Controller import gomoku_db as db
+from Backend.Controller.auth_controller import login_required
 from Backend.Controller.socketio_instance import on_disconnect, socketio, user_for_sid
 from Backend.Controller.user_manager import user_manager
 from Backend.Service import gomoku
@@ -156,7 +157,7 @@ def on_create(username, data):
     name = name.strip() if isinstance(name, str) else ''
     if name and content_blocked(name):
         raise gomoku.GomokuError('CONTENT_BLOCKED')
-    room_id, left = db.create_room(name, username)
+    room_id, left = db.create_room(name, username, 'ranked' if data.get('mode') == 'ranked' else 'casual')
     before = _open(room_id, username)
     _broadcast(room_id, before, *left)
     return {'room_id': room_id}
@@ -184,6 +185,12 @@ def on_open(username, data):
 def on_close(username, data):
     """The page no longer shows a room. For a player this is a drop, not a loss."""
     _gone(request.sid)
+
+
+@game_bp.route('/leaderboard', methods=['GET'])
+@login_required
+def api_leaderboard():
+    return jsonify({'ok': True, **db.leaderboard(request.current_user['username'])})
 
 
 # ── In a room ─────────────────────────────────────────────────────────────────
