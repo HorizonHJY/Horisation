@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { WeatherCardView } from '../../components/WeatherCard'
-import { SCENES, SCENE_CODES } from '../../lib/weatherScene'
+import { CONDITIONS, SCENE_CODES } from '../../lib/weatherScene'
 import { useTempUnit } from '../../lib/weatherUnit'
 import { LangSwitch, useI18n } from '../../i18n'
 
@@ -32,7 +32,7 @@ export default function WeatherPreview() {
         onChange={(e) => select(e.target.value)}
       >
         <option value="">All</option>
-        {SCENES.map((s) => (
+        {CONDITIONS.map((s) => (
           <option key={s}>{s}</option>
         ))}
       </select>
@@ -43,16 +43,15 @@ export default function WeatherPreview() {
           gridTemplateColumns: only ? '1fr' : 'repeat(auto-fill,minmax(min(340px,100%),1fr))',
         }}
       >
-        {(only ? [only] : SCENES).map((id) => {
-          const scene = night && ['clear', 'partly-cloudy'].includes(id) ? id + '-night' : id
-          const codes = SCENE_CODES[scene.replace(/-night$/, '')]
+        {(only ? [only] : CONDITIONS).map((id) => {
+          const scene = night ? id + '-night' : id
+          const codes = SCENE_CODES[id]
           return (
             <div key={id}>
               {scene} · {codes.join(', ') || (id === 'haze' ? 'preview only' : '0–3 + wind')}
               <WeatherCardView
                 data={data}
                 scene={scene}
-                night={scene.endsWith('-night')}
                 unit={unit}
                 onToggleUnit={toggle}
               />

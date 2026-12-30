@@ -1245,27 +1245,7 @@ const zh = {
     }
   },
   "home": {
-    "friend": "朋友",
-    "quickAccess": {
-      "title": "常用功能"
-    },
-    "features": {
-      "market": {
-        "title": "市场",
-        "descMember": "浏览并发布二手挂单。",
-        "descGuest": "浏览二手挂单。"
-      },
-      "messageBoard": {
-        "title": "留言板",
-        "descMember": "与大家聊天、分享。",
-        "descGuest": "看看社区的最新动态。"
-      },
-      "tarot": {
-        "title": "塔罗",
-        "descMember": "抽三张牌，问一个问题。",
-        "descGuest": "看看牌面和一次解读是怎么回事。"
-      }
-    }
+    "friend": "朋友"
   },
   "weather": {
     "loading": "天气加载中…",
@@ -2642,7 +2622,6 @@ const zh = {
     "endsIn": "剩余 {time}",
     "ended": "投票已结束",
     "title": "功能投票",
-    "subtitle": "你的选择决定我们接下来做什么",
     "other": "其他",
     "otherPlaceholder": "写下你的想法（最多 80 字）",
     "otherHint": "你的想法会成为一个大家都能投的选项。",

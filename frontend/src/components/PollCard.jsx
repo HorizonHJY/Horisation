@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { api } from '../api'
 import { useI18n, errText } from '../i18n'
+import HomeCard from './HomeCard'
 import { fmtCountdown } from '../lib/countdown'
 
 /**
@@ -99,61 +100,58 @@ export default function PollCard({ onReady }) {
   }
 
   return (
-    <section className="card poll-card" aria-label={t('polls.title')}>
-      <div className="card-body p-3 p-sm-4">
-        <div className="poll-card__head">
-          <i className="fas fa-check-to-slot poll-card__icon" aria-hidden="true" />
-          <span className="poll-card__title">{t('polls.title')}</span>
-          <span className="poll-card__sub">{t('polls.subtitle')}</span>
-          <span className="poll-card__meta">
-            <span className="poll-anon">
-              <i className="fas fa-user-secret me-1" aria-hidden="true" />
-              {t('polls.anonymous')}
+    <HomeCard
+      art="ballot"
+      title={t('polls.title')}
+      className="poll-card"
+      aria-label={t('polls.title')}
+      meta={(
+        <span className="poll-card__meta">
+          <span className="home-tag">{t('polls.anonymous')}</span>
+          {left !== null && (
+            <span className="home-tag" role="timer" aria-live="off">
+              {ended ? t('polls.ended') : t('polls.endsIn', { time: fmtCountdown(left) })}
             </span>
-            {left !== null && (
-              <span className={'poll-timer' + (ended ? ' poll-timer--ended' : '')} role="timer" aria-live="off">
-                <i className="far fa-clock me-1" aria-hidden="true" />
-                {ended ? t('polls.ended') : t('polls.endsIn', { time: fmtCountdown(left) })}
-              </span>
-            )}
-          </span>
-        </div>
-
-        {voted ? (
-          <>
-            <button
-              type="button"
-              className="poll-summary"
-              aria-expanded={open}
-              onClick={() => setOpen(v => !v)}
-            >
-              <span className="poll-summary__q">{poll.question}</span>
-              <span className="poll-summary__toggle">
-                {open ? t('polls.hideResults') : t('polls.showResults')}
-                <i className={`fas ${open ? 'fa-chevron-up' : 'fa-chevron-down'} ms-1`} aria-hidden="true" />
-              </span>
-            </button>
-            {open && (
-              <>
-                <div className="poll-summary__meta">
-                  <span className="poll-summary__mine">
-                    {t('polls.votedLine', { choice: myText })}
-                  </span>
-                  <span className="poll-summary__total">
-                    {t(multiple ? 'polls.totalVoters' : 'polls.totalVotes', { count: total })}
-                  </span>
-                </div>
-                {multiple && <p className="poll-multi-note">{t('polls.multiResultsNote')}</p>}
-                <ul className="poll-results" aria-label={t('polls.resultsAria')}>
-                  {poll.options.map(o => (
-                    <ResultRow key={o.id} option={o} total={total} mine={myVotes.includes(o.id)} t={t} />
-                  ))}
-                </ul>
-              </>
-            )}
-          </>
-        ) : (
-          <form onSubmit={submit} className="poll-form">
+          )}
+        </span>
+      )}
+    >
+      {voted ? (
+        <>
+          <button
+            type="button"
+            className="poll-summary"
+            aria-expanded={open}
+            onClick={() => setOpen(v => !v)}
+          >
+            <span className="poll-summary__q">{poll.question}</span>
+            <span className="poll-summary__toggle">
+              {open ? t('polls.hideResults') : t('polls.showResults')}
+              <i className={`fas ${open ? 'fa-chevron-up' : 'fa-chevron-down'} ms-1`} aria-hidden="true" />
+            </span>
+          </button>
+          {open && (
+            <>
+              <div className="poll-summary__meta">
+                <span className="poll-summary__mine">
+                  {t('polls.votedLine', { choice: myText })}
+                </span>
+                <span className="poll-summary__total">
+                  {t(multiple ? 'polls.totalVoters' : 'polls.totalVotes', { count: total })}
+                </span>
+              </div>
+              {multiple && <p className="poll-multi-note">{t('polls.multiResultsNote')}</p>}
+              <ul className="poll-results" aria-label={t('polls.resultsAria')}>
+                {poll.options.map(o => (
+                  <ResultRow key={o.id} option={o} total={total} mine={myVotes.includes(o.id)} t={t} />
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      ) : (
+        <form onSubmit={submit} className="poll-form">
+          <div className="home-branch">
             <p className="poll-card__q">{poll.question}</p>
             {multiple && <p className="poll-multi-note">{t('polls.multiHint')}</p>}
             <div className="poll-opts" role={multiple ? 'group' : 'radiogroup'} aria-label={t('polls.optionsAria')}>
@@ -169,7 +167,7 @@ export default function PollCard({ onReady }) {
                 >
                   <span className={dotClass} aria-hidden="true" />
                   <span className="poll-opt__text">{o.text}</span>
-                  {o.is_custom && <span className="poll-opt__tag">{t('polls.customTag')}</span>}
+                  {o.is_custom && <span className="home-tag">{t('polls.customTag')}</span>}
                   {poll.counts_visible && typeof o.votes === 'number' && (
                     <span className="poll-opt__count">{t('polls.votes', { count: o.votes })}</span>
                   )}
@@ -187,39 +185,39 @@ export default function PollCard({ onReady }) {
                 <span className="poll-opt__text">{t('polls.other')}</span>
               </button>
             </div>
+          </div>
 
-            {other && !ended && (
-              <div className="poll-other">
-                <label htmlFor={inputId} className="visually-hidden">{t('polls.other')}</label>
-                <input
-                  id={inputId}
-                  className="form-control"
-                  maxLength={80}
-                  value={custom}
-                  placeholder={t('polls.otherPlaceholder')}
-                  onChange={e => { setCustom(e.target.value); setError('') }}
-                  autoFocus
-                />
-                <div className="poll-other__hint">{t('polls.otherHint')}</div>
-              </div>
-            )}
-
-            {error && <div className="poll-error" role="alert">{error}</div>}
-
-            <div className="poll-actions">
-              <span className="poll-actions__note">{t(multiple ? 'polls.oneBallot' : 'polls.oneVote')}</span>
-              <button
-                type="submit"
-                className="btn btn-primary btn-sm poll-submit"
-                disabled={busy || ended || !picks.length || (other && !custom.trim())}
-              >
-                {busy ? t('polls.voting') : t('polls.vote')}
-              </button>
+          {other && !ended && (
+            <div className="poll-other">
+              <label htmlFor={inputId} className="visually-hidden">{t('polls.other')}</label>
+              <input
+                id={inputId}
+                className="form-control"
+                maxLength={80}
+                value={custom}
+                placeholder={t('polls.otherPlaceholder')}
+                onChange={e => { setCustom(e.target.value); setError('') }}
+                autoFocus
+              />
+              <div className="poll-other__hint">{t('polls.otherHint')}</div>
             </div>
-          </form>
-        )}
-      </div>
-    </section>
+          )}
+
+          {error && <div className="poll-error" role="alert">{error}</div>}
+
+          <div className="poll-actions">
+            <span className="poll-actions__note">{t(multiple ? 'polls.oneBallot' : 'polls.oneVote')}</span>
+            <button
+              type="submit"
+              className="btn btn-primary poll-submit"
+              disabled={busy || ended || !picks.length || (other && !custom.trim())}
+            >
+              {busy ? t('polls.voting') : t('polls.vote')}
+            </button>
+          </div>
+        </form>
+      )}
+    </HomeCard>
   )
 }
 
@@ -252,8 +250,8 @@ function ResultRow({ option, total, mine, t }) {
       <div className="poll-result__row">
         <span className="poll-result__text">
           {option.text}
-          {option.is_custom && <span className="poll-opt__tag">{t('polls.customTag')}</span>}
-          {mine && <span className="poll-opt__tag poll-opt__tag--mine">{t('polls.mineTag')}</span>}
+          {option.is_custom && <span className="home-tag">{t('polls.customTag')}</span>}
+          {mine && <span className="home-tag">{t('polls.mineTag')}</span>}
         </span>
         <span className="poll-result__count">{t('polls.votesPct', { count: votes, pct })}</span>
       </div>
