@@ -491,7 +491,7 @@ function StreakRow({ streak, nextIn, t }) {
       {nextIn != null && (
         <Link to="/tarot/deck" className="streak-gift">
           <i className="fas fa-gift" aria-hidden="true" />
-          <span>{t('tarot.faces.next', { count: nextIn })}<small>{t('tarot.faces.short')}</small></span>
+          <span>{t('tarot.faces.next', { count: nextIn })}</span>
           <i className="fas fa-chevron-right" aria-hidden="true" />
         </Link>
       )}

@@ -29,7 +29,6 @@ export default function FaceReward({ cards, onClose }) {
               </figure>
             ))}
           </div>
-          <p className="face-reward__hint">{t('tarot.faces.wonHint')}</p>
           <div className="face-reward__actions">
             <button type="button" className="face-btn" onClick={onClose}>{t('tarot.faces.keep')}</button>
             <Link to="/tarot/deck" className="face-btn face-btn--quiet">{t('tarot.faces.seeDeck')}</Link>

@@ -70,6 +70,7 @@ export const countIn = (entry, counts) =>
 
 /* Pages under another one that the nav map does not hold. */
 const UNDER = [
+  [/^\/tarot\/album/, '/tarot/deck', 'tarot.faces.title'],
   [/^\/tarot\/./, '/tarot', 'nav.tarot'],
   [/^\/places\/./, '/places', 'nav.places'],
   [/^\/travel\/guides\/./, '/travel/guides', 'travel.guides.tab'],

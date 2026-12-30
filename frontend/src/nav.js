@@ -40,6 +40,7 @@ import {
   UserCog,
   ServerCog,
   History,
+  BookImage,
   PlayingCardsFan,
   ShoppingBag,
   MessagesSquare,
@@ -138,6 +139,7 @@ const EXTRA_PAGE_ICONS = {
   '/admin/system': ServerCog,
   '/tarot/history': History,
   '/tarot/deck': PlayingCardsFan,
+  '/tarot/album': BookImage,
   '/terms': FileText,
   '/privacy': ShieldCheck,
 }

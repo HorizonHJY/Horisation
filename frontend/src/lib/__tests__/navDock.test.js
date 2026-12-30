@@ -160,6 +160,7 @@ test('the back button: a page under another one leads to it, a page on the dock 
   for (const path of [...GROUPS, '/home', '/profile', '/travel/guides', '/places', '/friends']) assert.equal(to(path), null, path)
   assert.equal(to('/tarot/history'), '/tarot')
   assert.equal(to('/tarot/deck'), '/tarot')
+  assert.equal(to('/tarot/album'), '/tarot/deck')
   assert.equal(to('/places/42'), '/places')
   assert.equal(to('/travel/guides/AB12'), '/travel/guides')
   assert.equal(to('/t/AB12/journal'), '/t/AB12')
