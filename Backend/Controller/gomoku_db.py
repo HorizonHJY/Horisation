@@ -9,7 +9,7 @@ last one, and an empty room is deleted. What stays of a ranked game is its
 `game_presence` holds one row per socket that has a room open. It is a lease:
 the process that owns the socket renews it, so rows left behind by a crash or
 a restart run out by themselves and work with more than one worker. A player
-whose last row is gone is "away"; the two-minute deadline counts from there.
+whose last row is gone is "away"; the deadline counts from there.
 """
 
 from contextlib import contextmanager
@@ -205,7 +205,7 @@ def public(room, now=None) -> dict:
         'black': gomoku.black_of(room),
         'white': gomoku.other(room, gomoku.black_of(room)),
         'ready': room['ready'],
-        'away': {u: max(0, since + gomoku.GRACE_MS - now) for u, since in room['away'].items()},
+        'away': {u: max(0, gomoku.away_left(room, u, now)) for u in room['away']},
         'moves': room['moves'],
         'turn': gomoku.turn_of(room),
         'turn_ms': gomoku.turn_elapsed(room, now) if playing else 0,
@@ -339,12 +339,13 @@ def create_room(name, username, mode='casual'):
 
 
 def sit(room_id, username):
-    with _settled_first(room_id, now_ms()), _write_session() as s:
+    now = now_ms()
+    with _settled_first(room_id, now), _write_session() as s:
         row = s.get(GameRoom, str(room_id or ''))
         if row is None:
             raise gomoku.GomokuError('GOMOKU_ROOM_GONE')
         room = _load(row)
-        gomoku.sit(room, username)
+        gomoku.sit(room, username, now)
         left = _give_up_other_seats(s, username, keep=row.id)
         _store(s, row, room)
         return left

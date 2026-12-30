@@ -574,12 +574,10 @@ def test_points_are_paid_even_if_the_room_goes_with_the_game(store):
     for sid, user in (('s1', 'ann'), ('s2', 'bob')):
         db.enter(sid, room_id, user)
         db.apply(room_id, gomoku.set_ready, user, True, timed=True)
-    # Ann's Leave has run out and bob's connection has been gone too long: both seats empty at once.
-    store['now'] += 1
+    # The check comes late: ann's Leave has run out and bob has been gone too long, both seats empty at once.
     db.detach('s2')
-    store['now'] += gomoku.GRACE_MS - gomoku.LEAVE_MS
     db.apply(room_id, gomoku.leave, 'ann', timed=True)
-    store['now'] += gomoku.LEAVE_MS
+    store['now'] += gomoku.ALONE_MS
     db.sweep()
     assert db.get_room(room_id) is None and scores() == [(1, 'ann', 0), (1, 'bob', 0)]
 

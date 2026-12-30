@@ -4008,6 +4008,7 @@ const en = {
           "playing": "Playing"
         },
         "join": "Join",
+        "shareRoom": "Share room",
         "watch": "Watch",
         "reEnter": "Back to the room",
         "backToGame": "Back to the game",

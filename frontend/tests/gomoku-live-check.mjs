@@ -6,9 +6,10 @@
 //   TEST_URL            the instance, e.g. http://127.0.0.1:5411
 //   GK_ACCOUNTS         JSON file {"username": "password", ...}, three accounts
 //                       of any role (the page is open to every member)
-//   GK_PART             'game' (default) or 'timeout'. The second one waits for
-//                       the absence deadline, so run it against an instance
+//   GK_PART             'game' (default), 'link' or 'timeout'. The last one waits
+//                       for the absence deadline, so run it against an instance
 //                       started with a short gomoku.GRACE_MS
+//   GK_INVITE           a valid invite code; 'link' then also signs up a member
 //   GK_WIDTH, GK_LANG, GK_THEME   390 | 1440, zh | en, light | dark
 //   SHOT_DIR            where images go (default: the OS temp directory;
 //                       screenshots are not kept in the repo)
@@ -33,19 +34,21 @@ const browser = await launchBrowser(chromium)
 const problems = [], passed = []
 const ok = (label) => { passed.push(label); console.log('  ok', label) }
 
-async function open(i) {
-  const [username, password] = accounts[i]
+async function open(i, signedIn = true) {
+  const [username, password] = accounts[i] || [`new${Date.now()}`, 'Test-1234']
   const context = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, deviceScaleFactor: 2, isMobile: phone, hasTouch: phone })
   await context.addInitScript(([l, th]) => {
     if (!location.href.startsWith('http')) return
     localStorage.setItem('archbay.lang', l); localStorage.setItem('theme', th); localStorage.setItem('archbay.nav', 'closed')
     localStorage.setItem('archbay.push_prompt.snoozed_until', String(Date.now() + 864e5))
   }, [lang, theme])
-  const login = await context.request.post(`${base}/api/auth/login`, { data: { username, password } })
-  assert.equal(login.status(), 200, `login ${username}`)
-  await context.request.put(`${base}/api/auth/accept-terms`)   // the consent gate
-  await context.request.patch(`${base}/api/auth/me/settings`, { data: { lang } })
-  const p = { username, context, page: null, sockets: [] }
+  if (signedIn) {
+    const login = await context.request.post(`${base}/api/auth/login`, { data: { username, password } })
+    assert.equal(login.status(), 200, `login ${username}`)
+    await context.request.put(`${base}/api/auth/accept-terms`)   // the consent gate
+    await context.request.patch(`${base}/api/auth/me/settings`, { data: { lang } })
+  }
+  const p = { username, password, context, page: null, sockets: [] }
   p.newPage = async () => {
     p.page = await context.newPage()
     // Straight through to the server, but the check can cut the line.
@@ -83,15 +86,19 @@ async function start(a, b) {
   for (const p of [a, b]) await act(p, 'ready')
   for (const p of [a, b]) await p.page.locator('[data-status="playing"]').waitFor()
 }
-async function newRoom(a, b) {
-  await lobby(a); await lobby(b)
+async function emptyRoom(a) {
+  await lobby(a)
   await a.page.locator('.page-head__actions .btn-primary').click()
   await a.page.locator('.gk-create [data-tab="casual"]').click()
   await a.page.locator('.gk-create [data-tab="ranked"]').click()
   await shot(a, '0-create')
   await a.page.locator('.gk-create button[type=submit]').click()
   await a.page.locator('[data-testid="prepare"]').waitFor()
-  const id = new URL(a.page.url()).searchParams.get('room')
+  return new URL(a.page.url()).searchParams.get('room')
+}
+async function newRoom(a, b) {
+  await lobby(b)
+  const id = await emptyRoom(a)
   await b.page.locator(`[data-room="${id}"] .btn-primary`).click()
   await b.page.locator('[data-act="ready"]').waitFor()
   await a.page.locator('[data-act="ready"]').waitFor()
@@ -107,7 +114,7 @@ const inRoom = (p, id) => p.page.goto(`${base}/fun/gomoku-online?room=${id}`)
 // A run that stopped half way leaves its players seated for two minutes.
 async function giveUpOldSeat(p) {
   await lobby(p)
-  await p.page.locator('.gk-rooms, .gk-empty').waitFor()
+  await p.page.locator('.gk-rooms > *, .gk-empty, [data-testid="mine"]').first().waitFor()
   if (!await p.page.locator('[data-testid="mine"]').count()) return
   await p.page.locator('[data-testid="mine"] .btn-primary').click()
   await p.page.locator('[data-status]').waitFor()
@@ -117,7 +124,7 @@ async function giveUpOldSeat(p) {
   await sleep(4000)
 }
 
-const [a, b, w] = await Promise.all([0, 1, 2].map(open))
+const [a, b, w] = await Promise.all([0, 1, 2].map(i => open(i)))
 const [had, bHad] = [await myPoints(a), await myPoints(b)]   // up to 10 games a day count for these two
 const loss = Math.min(15, bHad)
 try {
@@ -138,6 +145,77 @@ try {
     await a.newPage(); await inRoom(a, id)
     await a.page.locator('[data-result="lose"][data-reason="timeout"]').waitFor()
     ok('the one who dropped sees the loss')
+  } else if (process.env.GK_PART === 'link') {
+    // ── the share button: the room's address, to anyone with an account ──
+    await a.context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await a.page.addInitScript(() => { navigator.share = undefined })
+    const id = await emptyRoom(a)
+    await act(a, 'share')
+    await a.page.locator('.app-toast').waitFor()
+    await sleep(300); await shot(a, '12-share')
+    const link = await a.page.evaluate(() => navigator.clipboard.readText())
+    assert.equal(link, `${base}/fun/gomoku-online?room=${id}`)
+    ok('Share copies the address of the room')
+
+    // ── signed out: login, over to sign-up and back, then the room ──
+    const at = p => { const u = new URL(p.page.url()); return u.pathname + (u.searchParams.get('next') || u.search) }
+    const out1 = await open(1, false)
+    await out1.page.goto(link)
+    await out1.page.locator('a[href^="/register"]').click()
+    await out1.page.locator('#reg-username').waitFor()
+    assert.equal(at(out1), `/register/fun/gomoku-online?room=${id}`)
+    await out1.page.locator('a[href^="/login"]').click()
+    await out1.page.locator('input[autocomplete="username"]').fill(out1.username)
+    assert.equal(at(out1), `/login/fun/gomoku-online?room=${id}`)
+    await out1.page.locator('input[type="password"]').fill(out1.password)
+    await out1.page.locator('form button[type="submit"]').click()
+    await out1.page.locator('[data-act="join"]').waitFor()
+    assert.equal(out1.page.url(), link)
+    await sleep(300); await shot(out1, '13-by-link')
+    ok('a member who was signed out lands in the room, also by way of the sign-up page')
+    await act(out1, 'join')
+    await start(a, out1)
+    ok('Join takes the free seat and the game starts')
+
+    // ── a full room, during a game and after it ──
+    await w.page.goto(link)
+    await w.page.locator('[data-status="playing"]').waitFor()
+    assert.equal(await w.page.locator('[data-act="join"], [data-act="confirm"]').count(), 0)
+    ok('a full room: the link shows the game')
+    await act(out1, 'resign'); await out1.page.locator('.modal-footer .btn-danger').click()
+    await w.page.locator('[data-status="finished"]').waitFor()
+    assert.equal(await w.page.locator('[data-act="join"]').count(), 0)
+    await out1.page.locator('[data-result]').waitFor()
+    await out1.page.keyboard.press('Escape')
+    await act(out1, 'leave')
+    await w.page.keyboard.press('Escape')   // the result it was watching
+    await w.page.locator('[data-act="join"]').waitFor()
+    ok('Join appears once a seat is free')
+
+    if (process.env.GK_INVITE) {
+      const fresh = await open(-1, false)
+      await fresh.page.goto(link)
+      await fresh.page.locator('a[href^="/register"]').click()
+      for (const [key, value] of [['invite_code', process.env.GK_INVITE], ['username', fresh.username], ['password', fresh.password], ['confirm', fresh.password]]) await fresh.page.locator(`#reg-${key}`).fill(value)
+      await fresh.page.locator('#reg-agree').check()
+      await fresh.page.locator('form button[type="submit"]').click()
+      await fresh.page.locator('[data-act="join"]').waitFor()
+      assert.equal(fresh.page.url(), link)
+      ok('a new member lands in the room after signing up')
+    }
+    await act(w, 'join')
+    await a.page.locator('[data-result]').waitFor({ state: 'detached' })
+    await a.page.locator('[data-act="ready"]').waitFor()
+    ok('someone already signed in joins from the link')
+
+    // ── the room is gone ──
+    await act(w, 'leave'); await w.page.locator('.gk-lobby').waitFor()
+    await a.page.locator('[data-act="share"]').waitFor()
+    await act(a, 'leave'); await a.page.locator('.gk-lobby').waitFor()
+    await w.page.goto(link)
+    await w.page.locator('.gk-lobby').waitFor(); await w.page.locator('.app-toast').waitFor()
+    await shot(w, '14-gone')
+    ok('a room that is gone: a message and the lobby')
   } else {
     // ── create, join, get ready ──
     const id = await newRoom(a, b)

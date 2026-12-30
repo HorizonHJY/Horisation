@@ -3951,6 +3951,7 @@ const zh = {
           "playing": "对局中"
         },
         "join": "加入",
+        "shareRoom": "分享房间",
         "watch": "观战",
         "reEnter": "回到房间",
         "backToGame": "回到对局",

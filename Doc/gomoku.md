@@ -1,12 +1,14 @@
 # Online Gomoku / 线上五子棋
 
 Page `/fun/gomoku-online`, open to every signed-in member since 2026-12-25 (before that:
-horizon, admin, svip). A visitor who is not signed in is sent to the login page. Two friends play on a bamboo board, others can watch.
+horizon, admin, svip). A visitor who is not signed in is sent to the login page
+and comes back to the same address, a shared room included, after signing in or up. Two friends play on a bamboo board, others can watch.
 No history, no XP. A ranked game is worth points, see below. One person can also play the computer, see below.
 
 ## A game, from the players' side
 
-1. Create a room, *Ranked* or *Casual*; someone joins from the lobby. **Both press Ready**, then the
+1. Create a room, *Ranked* or *Casual*; someone joins from the lobby
+   or from the link that *Share room* gives while the seat is free. **Both press Ready**, then the
    start banner shows and the clock runs. Black moves first.
 2. You are always at the bottom, your opponent on top, each with a name and a
    stone of their colour. A watcher sees black below and white above and cannot
@@ -28,7 +30,7 @@ All in `Backend/Service/gomoku.py`, with the server's clock.
 | Resign | After a second question |
 | Leave during a game | 3 s warning with *Keep playing*; then you are out and have lost. While one player's 3 s run the other cannot start leaving |
 | Leave outside a game | Free. The room stays in the lobby; if the host left, the one who stayed is host. An empty room is deleted |
-| Refresh, closed page, lost network, another page of the site | Not leaving: the game freezes, the seat is kept for 2 minutes (`GRACE_MS`), the opponent sees a countdown, and the lobby offers *Back to the game*. Not back in time = lost |
+| Refresh, closed page, lost network, another page of the site | Not leaving: the game freezes, the seat is kept for 2 minutes (`GRACE_MS`), the opponent sees a countdown, and the lobby offers *Back to the game*. Not back in time = lost. Someone alone in a room has 10 minutes (`ALONE_MS`): sharing the link means going to another app; the 2 minutes start when somebody sits down |
 | Both away at the deadline | Nobody wins, the room is deleted |
 | Remove a player | Host only, outside a game |
 | One seat per person | Sitting down elsewhere gives up an idle seat; during a game it is refused |
@@ -73,7 +75,7 @@ deactivated accounts are left out.
 | `Backend/Service/gomoku_rank.py` | Points, ranks and which game counts: numbers and four small functions |
 | `Backend/Controller/gomoku_db.py` | Load a room, settle what is overdue, apply one rule, store and pay; each write under `BEGIN IMMEDIATE`. Presence leases, lobby list, leaderboard, additive migration |
 | `Backend/Controller/game_controller.py` | The socket events below, the leaderboard route and the one-second worker that settles deadlines |
-| `frontend/src/pages/fun/OnlineGomoku.jsx` / `.css` | Lobby and leaderboard (`?tab=ranks`); `?room=<id>` opens the room, so a refresh returns to it |
+| `frontend/src/pages/fun/OnlineGomoku.jsx` / `.css` | Lobby and leaderboard (`?tab=ranks`); `?room=<id>` opens the room, so a refresh returns to it, and it is what *Share room* shares: whoever opens it watches, with *Join* while a seat is free |
 | `frontend/src/components/gomoku/` | `useGomoku` (socket and state), `Room`, `GomokuBoard`, `PlayerBar`, `Stone`, `Clock`, `Dialogs`, `Rank` (the rank stones, drawn as SVG), `Leaderboard` |
 | `frontend/src/lib/gomoku.js` | Cell names, clock text, sides, nearest crossing |
 | `frontend/src/lib/gomokuArt.js` | The bamboo, tatami, walnut and the ink brush, drawn on canvas; no image files |

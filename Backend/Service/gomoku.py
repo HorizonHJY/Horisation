@@ -18,6 +18,7 @@ move n is its parity and the board is always derived from `moves`.
 SIZE = 15
 CELLS = SIZE * SIZE
 GRACE_MS = 120_000    # a dropped player keeps the seat this long
+ALONE_MS = 600_000    # alone in the room: time to send the link in another app
 LEAVE_MS = 3_000      # pressing Leave in a game: time to change your mind
 
 DIRECTIONS = ((1, 0), (0, 1), (1, 1), (1, -1))
@@ -178,12 +179,13 @@ def _clear_game(room):
 
 # ── Before a game ─────────────────────────────────────────────────────────────
 
-def sit(room, username):
+def sit(room, username, now):
     if username in seats(room):
         return
     if room['player2'] is not None or is_playing(room):
         raise GomokuError('GOMOKU_ROOM_FULL')
     room['player2'] = username
+    room['away'] = dict.fromkeys(room['away'], now)   # company now: the shorter wait starts here
     _clear_game(room)
     room.update(status='waiting', ready=[], next_black=None)
 
@@ -321,9 +323,14 @@ def set_back(room, username, now):
         room['turn_started'] = now
 
 
+def away_left(room, username, now) -> int:
+    """How long the seat of someone who is away is still kept."""
+    return room['away'][username] + (GRACE_MS if len(seats(room)) == 2 else ALONE_MS) - now
+
+
 def is_due(room, now) -> bool:
     return bool(room['leave'] and room['leave']['at'] <= now) or any(
-        since + GRACE_MS <= now for since in room['away'].values())
+        away_left(room, u, now) <= 0 for u in room['away'])
 
 
 def settle(room, now):
@@ -332,7 +339,7 @@ def settle(room, now):
         leaver = room['leave']['by']
         _finish(room, now, 'leave', winner=other(room, leaver))
         _vacate(room, leaver)
-    expired = [u for u in seats(room) if room['away'].get(u, now) + GRACE_MS <= now]
+    expired = [u for u in seats(room) if u in room['away'] and away_left(room, u, now) <= 0]
     if expired and is_playing(room):
         # Both gone (a server restart, say): nobody won.
         _finish(room, now, 'timeout', winner=None if len(expired) == 2 else other(room, expired[0]))
