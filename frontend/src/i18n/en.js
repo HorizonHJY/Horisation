@@ -643,6 +643,10 @@ const en = {
       "react": {
         "like": "Like",
         "heart": "Heart",
+        "laugh": "Laugh",
+        "wow": "Surprised",
+        "sad": "Sad",
+        "angry": "Angry",
         "question": "Question"
       }
     },

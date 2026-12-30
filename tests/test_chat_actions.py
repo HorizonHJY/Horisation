@@ -102,6 +102,8 @@ def test_private_reaction_is_one_a_person(api):
     react(api, message['id'], 'question')
     assert {(r['username'], r['emoji']) for r in history(api)[message['id']]['reactions']} == {
         ('alice', 'question'), ('bob', 'heart')}
+    for emoji in market_db.REACTIONS:
+        assert react(api, message['id'], emoji).status_code == 200
     react(api, message['id'], None)
     assert history(api)[message['id']]['reactions'] == [{'username': 'bob', 'emoji': 'heart'}]
     assert market_db.get_unread_counts('bob') == {}   # a reaction is not a new message

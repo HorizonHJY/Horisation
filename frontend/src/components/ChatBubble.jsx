@@ -1,13 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useI18n } from '../i18n'
+import REACTIONS from '../lib/reactions.json'
 import { nameStickers, typeStickers } from '../lib/stickers'
 
 /* A message in a chat with a friend or a group: the bubble, the message it
    answers, its reactions, and the menu that a long press opens. */
 
-/** Reaction codes as the server stores them (market_db.REACTIONS). */
-const REACTIONS = { like: '👍', heart: '❤️', question: '❓' }
 const HOLD_MS = 450        // before Android's own long press (500), so only one of them acts
 const HOLD_SLACK = 10      // px a resting finger may drift; more is a scroll
 
@@ -92,7 +91,7 @@ export function ChatBubble({ message, isMe, me, nameOf, quote, onQuote, actions,
   )
 }
 
-/** Three reactions over the message's actions, next to the bubble and inside the message column. */
+/** The reactions over the message's actions, next to the bubble and inside the message column. */
 function MessageMenu({ bubble, isMe, takeFocus, mine, onReact, actions, onClose }) {
   const { t } = useI18n()
   const ref = useRef(null)

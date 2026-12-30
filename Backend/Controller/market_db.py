@@ -2698,7 +2698,9 @@ def _group_card(s, g, username):
     return result
 
 
-REACTIONS = ('like', 'heart', 'question')
+# Shared with the site, which draws them. Ids are stored: add freely, never rename or drop.
+with open(os.path.join(BASE_DIR, 'frontend', 'src', 'lib', 'reactions.json'), encoding='utf-8') as _f:
+    REACTIONS = tuple(json.load(_f))
 
 
 def add_message_context(model, room, messages, allows, hidden_users=frozenset()):

@@ -325,7 +325,7 @@ def _push_reply(gid, me, message):
 @groups_bp.route('/<gid>/messages/<mid>/reaction', methods=['PUT'])
 @login_required
 def react_to_message(gid, mid):
-    """Body: {emoji: 'like' | 'heart' | 'question' | null}. null takes it back."""
+    """Body: {emoji: one of market_db.REACTIONS | null}. null takes it back."""
     from Backend.Service.visibility import exclude_for
     me = request.current_user['username']
     emoji = _body().get('emoji', '')

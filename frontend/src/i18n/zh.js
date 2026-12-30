@@ -642,6 +642,10 @@ const zh = {
       "react": {
         "like": "赞",
         "heart": "爱心",
+        "laugh": "大笑",
+        "wow": "惊讶",
+        "sad": "难过",
+        "angry": "生气",
         "question": "疑问"
       }
     },

@@ -573,7 +573,7 @@ Deterministic — no AI call. Users may re-take; latest row is "current".
 | GET | `/conversations` | **The Chats list.** Every DM room the caller is in — friends and non-friends — with the other person's identity, `is_friend`, `last_sender` / `last_content` / `last_at`, `unread`; newest first. Added 2026-09-21: before it, a non-friend's message raised the badge but had no row anywhere to open it from. |
 | GET | `/notifications` | **Snapshot the client asks for on every socket connect and on a 5-min fallback timer**: unread counts (`unread.by_friend`, `unread.by_group`), pending friend requests, pending contact requests, requests to join groups you own (`group_requests`), all with sender identity attached. This is what makes state self-heal after a reconnect. |
 | DELETE | `/messages/<id>` | Recall your own private message, any time. The row stays with `deleted_at`; every chat API then returns it with empty content. Not for `[sys:` cards. 404 `MESSAGE_GONE` for anything that is not yours or already gone. |
-| PUT | `/messages/<id>/reaction` | `{emoji: 'like'\|'heart'\|'question'\|null}`: one reaction per person per message (another one replaces it, null takes it back). |
+| PUT | `/messages/<id>/reaction` | `{emoji: <id in frontend/src/lib/reactions.json>\|null}`: one reaction per person per message (another one replaces it, null takes it back). |
 | GET | `/unread` | Unread message counts only. Superseded by `/notifications`; kept but unused by the SPA. |
 | GET | `/requests/pending` | Pending friend requests. Same — superseded, still served. |
 
