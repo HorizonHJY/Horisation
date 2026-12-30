@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useState, useRef } from 'react'
+import LegalLinks from '../components/LegalText'
 import { pageIcon } from '../nav'
 import PageShell from '../components/PageShell'
 import { TabBar } from '../components/ModuleShell'
@@ -885,6 +886,7 @@ export default function Profile() {
         {tab === 'System' && <>
           <PushToggle />
           <AppVersionCard />
+          <LegalLinks className="mt-3" />
         </>}
         {tab === 'Admin' && (
           <nav className='card settings-links' aria-label={t('nav.admin')}>

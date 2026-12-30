@@ -168,6 +168,7 @@ try {
       await page.locator('form button[type="submit"]').click()
       check(row, 'submit blocked for a bad name', (await page.locator('[role="alert"]').innerText()).trim() === t('errors.USERNAME_TOO_SHORT', limits))
       await username.fill('Horizon')
+      await page.locator('#reg-agree').check()
       await page.locator('form button[type="submit"]').click()
       await page.waitForFunction((want) => document.querySelector('[role="alert"]')?.innerText.trim() === want,
         t('errors.USERNAME_TAKEN'), { timeout: 5000 }).catch(() => {})

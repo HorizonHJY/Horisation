@@ -26,7 +26,7 @@ socketio = SimpleNamespace(emit=Mock(), start_background_task=Mock())
 @pytest.fixture
 def api(monkeypatch, tmp_path):
     engine = create_engine(f'sqlite:///{tmp_path / "groups.db"}')
-    for model in (db.Group, db.GroupMember, db.GroupMessage, db.GroupJoinRequest):
+    for model in (db.Group, db.GroupMember, db.GroupMessage, db.GroupJoinRequest, db.MessageReaction):
         model.__table__.create(engine)
     monkeypatch.setattr(db, 'engine', engine)
     monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
@@ -523,7 +523,7 @@ def test_curated_slugs_only_pass_validation():
 
 def test_migration_rewrites_legacy_categories_to_other(monkeypatch, tmp_path):
     engine = create_engine(f'sqlite:///{tmp_path / "legacy.db"}')
-    for model in (db.Group, db.GroupMember, db.GroupMessage, db.GroupJoinRequest):
+    for model in (db.Group, db.GroupMember, db.GroupMessage, db.GroupJoinRequest, db.MessageReaction):
         model.__table__.create(engine)
     monkeypatch.setattr(db, 'engine', engine)
     monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))

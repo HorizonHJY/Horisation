@@ -583,6 +583,9 @@ const en = {
       "empty": "No chats yet.",
       "emptyHint": "Tap the plus above to add a friend or find a group.",
       "notFriends": "Not friends yet",
+      "groupsSection": "Groups",
+      "privateSection": "Private chats",
+      "repliedToYou": "[Replied to you]",
       "noMessagesSection": "Friends without messages",
       "sayHello": "Say hello",
       "search": "Search friends and groups",
@@ -624,6 +627,31 @@ const en = {
       "viewProfile": "View profile",
       "removeFriend": "Remove friend",
       "addFriend": "Add friend"
+    },
+    "msg": {
+      "actions": "Message actions",
+      "reply": "Reply",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Could not copy. Try again.",
+      "recall": "Recall",
+      "youRecalled": "You recalled a message",
+      "theyRecalled": "They recalled a message",
+      "replyTo": "Reply to {name}",
+      "cancelReply": "Cancel reply",
+      "quoteGone": "Original message is not available",
+      "quoteNotLoaded": "That message is older. Scroll up to find it.",
+      "reactedBy": "{emoji}: {names}",
+      "failed": "That did not work. Try again.",
+      "react": {
+        "like": "Like",
+        "heart": "Heart",
+        "laugh": "Laugh",
+        "wow": "Surprised",
+        "sad": "Sad",
+        "angry": "Angry",
+        "question": "Question"
+      }
     },
     "pane": {
       "pick": "Select a conversation to start chatting",
@@ -812,7 +840,7 @@ const en = {
     "leave": "Leave",
     "ownerBadge": "Owner",
     "kick": "Remove from group",
-    "reply": "Reply",
+    "recalledBy": "{name} recalled a message",
     "noMessages": "No messages yet",
     "inputAria": "Group message input",
     "createTitle": "Create group",
@@ -2617,6 +2645,8 @@ const en = {
     "INVITE_DATE_INVALID": "Pick a valid date.",
     "INVITE_DATE_ORDER": "The new end date cannot be before the start date.",
     "SIGNUP_FIELDS_REQUIRED": "Fill in the invite code, username and password.",
+    "TERMS_REQUIRED": "You need to be 18 or older and agree to the Terms of Use and the Privacy Policy.",
+    "AI_CONSENT_REQUIRED": "Agree to the AI notice first.",
     "CREDENTIALS_REQUIRED": "Fill in the username and password.",
     "INVALID_ROLE": "That role does not exist.",
     "REGISTRATION_FAILED": "The account could not be created on the server. Please try again in a moment.",
@@ -3058,6 +3088,36 @@ const en = {
     "requestFailed": "Request failed",
     "networkError": "Network error — check your connection",
     "updating": "Site is updating"
+  },
+  "legal": {
+    "terms": "Terms of Use",
+    "privacy": "Privacy Policy",
+    "linksLabel": "Terms and privacy",
+    "updated": "Last updated {date}",
+    "loadFailed": "This page did not load. Check your connection and try again.",
+    "agree": {
+      "before": "I am 18 or older and agree to the ",
+      "between": " and the ",
+      "after": "."
+    },
+    "gate": {
+      "title": "Before you go on",
+      "body": "Arch Bay now has Terms of Use and a Privacy Policy. Please read them and agree to continue using your account.",
+      "agree": "I agree",
+      "failed": "That did not save. Try again.",
+      "back": "Back to Arch Bay"
+    },
+    "ai": {
+      "title": "Readings are written by an AI service",
+      "body": "To do this, Arch Bay sends what you enter to a third-party AI provider (currently DeepSeek).",
+      "sent": "Sent: your question, the birth details and gender you enter for BaZi (and the other person's in a compatibility reading), or the photo you pick for a listing.",
+      "notSent": "Not sent: your username, your profile or your contact details.",
+      "once": "You are asked this once. It covers tarot, BaZi and filling in a listing from a photo.",
+      "readPrivacy": "Read the Privacy Policy",
+      "agree": "Agree and continue",
+      "decline": "Not now",
+      "failed": "That did not save. Try again."
+    }
   },
   "admin": {
     "col": {
@@ -3603,9 +3663,12 @@ const en = {
       "level": {
         "ice": "Easy",
         "normal": "Normal",
-        "adult": "Hard",
+        "adult": "18+",
         "random": "Random"
       },
+      "adultTitle": "This level has 18+ cards",
+      "adultMsg": "Some cards here are about adult topics and can be suggestive. Everyone playing must be 18 or older.",
+      "adultYes": "Everyone is 18+",
       "tag": {
         "plain": "Too plain",
         "awkward": "A bit awkward",

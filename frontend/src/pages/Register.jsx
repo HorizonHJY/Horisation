@@ -5,11 +5,12 @@ import { api } from '../api'
 import FlowerCanvas from '../components/FlowerCanvas'
 import { validatePassword } from '../utils'
 import { useI18n, LangSwitch, errText } from '../i18n'
+import { AgreeSentence, LegalDialog } from '../components/LegalText'
 import { USERNAME_MIN, USERNAME_MAX, usernameProblem, usernameStatus, checkFromResponse } from '../lib/username'
 
 // The register card is a frosted white panel in both themes (like the sign-in
-// card), so the hint colours are pinned to the light palette values.
-const CARD_TOKENS = { '--text-muted': '#666666', '--danger-text': '#c0392b', '--success-text': '#1e7e3c' }
+// card), so its colours are pinned to the light palette values.
+const CARD_TOKENS = { color: '#1a1a1a', '--accent-text': '#304E42', '--text-muted': '#666666', '--danger-text': '#c0392b', '--success-text': '#1e7e3c' }
 const TONE_COLOR = { hint: 'var(--text-muted)', wait: 'var(--text-muted)', ok: 'var(--success-text)', bad: 'var(--danger-text)' }
 const TONE_ICON = { ok: 'fa-check-circle', bad: 'fa-exclamation-circle' }
 const HINT_STYLE = { fontSize: '.8rem', lineHeight: 1.45, marginTop: '.35rem', overflowWrap: 'anywhere' }
@@ -23,6 +24,8 @@ export default function Register() {
   // code), not a string, so switching language re-renders it.
   const [error, setError]     = useState(null)
   const [loading, setLoading] = useState(false)
+  const [agreed, setAgreed]   = useState(false)
+  const [reading, setReading] = useState(null)   // 'terms' | 'privacy'
   // The last answer from /api/auth/username-available, with the exact
   // name + invite code it was asked for; an answer for anything else is stale.
   const [check, setCheck]     = useState(null)
@@ -72,6 +75,7 @@ export default function Register() {
       return setError({ key: `errors.${problem.code}`, params: problem.params })
     }
     if (form.password !== form.confirm) return setError({ key: 'auth.passwordMismatch' })
+    if (!agreed) return setError({ key: 'errors.TERMS_REQUIRED' })
     const pwErr = validatePassword(form.password)
     if (pwErr) return setError({ key: pwErr })
     setLoading(true)
@@ -81,6 +85,7 @@ export default function Register() {
         display_name: form.display_name.trim(),
         password:     form.password,
         invite_code:  form.invite_code.trim(),
+        accepted_terms: agreed,
       })
       if (data.ok) {
         login(data.user)
@@ -147,7 +152,7 @@ export default function Register() {
         </div>
 
         <div style={{ pointerEvents: 'auto', width: '100%', maxWidth: 600 }}>
-          <div style={{
+          <div data-theme="light" data-bs-theme="light" style={{
             background: 'rgba(255,255,255,0.80)',
             backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
             borderRadius: 16, padding: 'clamp(1rem, 4vw, 2rem) clamp(1rem, 4vw, 2rem) clamp(0.8rem, 3vw, 1.75rem)',
@@ -219,6 +224,14 @@ export default function Register() {
                 </div>
               ))}
 
+              <div className="form-check legal-agree mb-3">
+                <input id="reg-agree" type="checkbox" className="form-check-input"
+                       checked={agreed} onChange={e => setAgreed(e.target.checked)}
+                       aria-invalid={error?.key === 'errors.TERMS_REQUIRED' || undefined}
+                       aria-describedby={error ? 'reg-error' : undefined} />
+                <label htmlFor="reg-agree" className="form-check-label"><AgreeSentence onOpen={setReading} /></label>
+              </div>
+
               {/* Next to the button, as on the sign-in page: the form is taller
                   than a phone screen, and an error at the top would be off it. */}
               {error && (
@@ -245,6 +258,7 @@ export default function Register() {
         </div>
       </div>
 
+      {reading && <LegalDialog doc={reading} onClose={() => setReading(null)} />}
     </>
   )
 }

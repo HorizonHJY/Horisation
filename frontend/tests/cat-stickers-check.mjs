@@ -286,7 +286,7 @@ async function run(place, width, theme, lang) {
     await field.fill('ab')
     await field.evaluate(el => { el.focus(); el.setSelectionRange(1, 1) })
     await page.locator(`${P.scope} .stk-toggle`).click()
-    const items = page.locator('.stk-picker__item')
+    const items = page.locator('.stk-picker > .stk-picker__item')
     assert.equal(await items.count(), STICKERS.length)
     await page.waitForFunction(() => [...document.querySelectorAll('.stk-picker img')].every(i => i.complete && i.naturalWidth))
     await page.waitForTimeout(300)

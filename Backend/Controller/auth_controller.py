@@ -90,6 +90,27 @@ def horizon_required(f):
     return decorated_function
 
 
+def ai_consent_required(f):
+    """For a route that sends what the member typed or uploaded to the AI
+    provider: 428 AI_CONSENT_REQUIRED until they have agreed once
+    (PUT /api/auth/ai-consent). Goes under @login_required.
+
+    Read from the account row on every call, so agreeing on one device
+    counts on the others at once. A session always has a row; a caller
+    without one is not stopped here.
+    """
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        from .market_db import db_get_user
+        row = db_get_user((getattr(request, 'current_user', None) or {}).get('username') or '')
+        if row is not None and not row.get('ai_consent'):
+            return jsonify({'ok': False, 'code': 'AI_CONSENT_REQUIRED',
+                            'error': 'Agree to the AI notice first'}), 428
+        return f(*args, **kwargs)
+
+    return decorated_function
+
+
 def admin_required(f):
     """管理员权限验证装饰器"""
     @wraps(f)
@@ -188,6 +209,7 @@ def _account_error(code, params=None, http_status=400):
 _ACCOUNT_MESSAGES = {
     'INVALID_JSON': 'Invalid JSON data',
     'SIGNUP_FIELDS_REQUIRED': 'Username, password and invite code are required',
+    'TERMS_REQUIRED': 'You must be 18 or older and agree to the Terms and the Privacy Policy',
     'CREDENTIALS_REQUIRED': 'Username and password required',
     'INVITE_REQUIRED': 'Invite code is required',
     'INVITE_INVALID': 'Invalid or expired invite code',
@@ -354,6 +376,30 @@ def username_available():
         return _account_error('LOOKUP_FAILED', http_status=500)
 
 
+def _consent_route(kind):
+    from .market_db import db_mark_consent
+    username = request.current_user['username']
+    if not db_mark_consent(username, kind):
+        return jsonify({'ok': False, 'code': 'USER_NOT_FOUND', 'error': 'User not found'}), 404
+    token = session.get('session_token')
+    return jsonify({'ok': True, 'user': user_manager.validate_session(token)})
+
+
+@auth_bp.route('/accept-terms', methods=['PUT'])
+@login_required
+def accept_terms():
+    """An account from before the Terms agrees to them (the consent gate)."""
+    return _consent_route('terms')
+
+
+@auth_bp.route('/ai-consent', methods=['PUT'])
+@login_required
+def ai_consent():
+    """One-time agreement that questions, birth data and photos sent to the
+    AI features are processed by the AI provider."""
+    return _consent_route('ai')
+
+
 @auth_bp.route('/signup', methods=['POST'])
 def signup():
     """Public self-registration — requires a valid invite code.
@@ -361,7 +407,7 @@ def signup():
     Failures carry `code` (errors.<code> on the page). The password sentence
     is the one exception: the page checks the same rule before submitting.
     """
-    from .market_db import validate_invite_code
+    from .market_db import validate_invite_code, db_mark_consent
     try:
         data = request.get_json(silent=True)
         if not isinstance(data, dict):
@@ -373,6 +419,10 @@ def signup():
 
         if not username or not password or not invite_code:
             return _account_error('SIGNUP_FIELDS_REQUIRED')
+        # The box on the form: 18 or older, Terms and Privacy Policy. Only
+        # the JSON value true counts.
+        if data.get('accepted_terms') is not True:
+            return _account_error('TERMS_REQUIRED')
         pw_err = _validate_password(password)
         if pw_err:
             return jsonify({'ok': False, 'error': pw_err}), 400
@@ -390,6 +440,7 @@ def signup():
         )
         if not success:
             return _account_error(code, params, 409 if code == 'USERNAME_TAKEN' else 400)
+        db_mark_consent(username, 'terms')
 
         # Auto-login
         session_token = user_manager.create_session(username)

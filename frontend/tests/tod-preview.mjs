@@ -33,6 +33,11 @@ async function capture(width, dark, movie) {
   }
   const choose = async level => {
     await page.locator('.tod-level.tod-' + level).click()
+    if (level === 'adult') {
+      await page.waitForSelector('[role="dialog"]')
+      await shot('adult-confirm')
+      await page.locator('[role="dialog"] .btn-primary').click()
+    }
     await page.waitForSelector('.tod-table')
   }
   if (movie === 'weather') {

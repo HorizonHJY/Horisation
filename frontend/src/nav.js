@@ -47,6 +47,8 @@ import {
   Wrench,
   Gamepad2,
   PartyPopper,
+  FileText,
+  ShieldCheck,
 } from 'lucide-react'
 
 /* `guest` says whether a signed-out visitor can open this page. The sidebar
@@ -138,6 +140,8 @@ const EXTRA_PAGE_ICONS = {
   '/admin/system': ServerCog,
   '/tarot/history': History,
   '/tarot/deck': PlayingCardsFan,
+  '/terms': FileText,
+  '/privacy': ShieldCheck,
 }
 
 /** The icon a page shows beside its title: the same one the sidebar shows

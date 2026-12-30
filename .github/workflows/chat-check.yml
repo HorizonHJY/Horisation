@@ -1,0 +1,61 @@
+# The iOS app shows the live site, so a web change reaches it without a new
+# package. This runs the chat on an iPhone-sized touch page, in Chromium and in
+# WebKit (the engine the app uses), for every change to the front end.
+name: Chat check
+on:
+  pull_request:
+    paths:
+      - frontend/**
+      - .github/workflows/chat-check.yml
+permissions:
+  contents: read
+jobs:
+  chat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+        shell: bash   # with pipefail
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Prepare browsers and Chinese fonts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1 bootstrap@5.3.2 @fortawesome/fontawesome-free@6.4.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium webkit
+          sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji
+      - name: Build with a mock socket and local copies of the CDN files
+        run: |
+          ./node_modules/.bin/vite build --config tests/vite.chatpill.config.js
+          cp "$RUNNER_TEMP"/pw/node_modules/bootstrap/dist/{css/bootstrap.min.css,js/bootstrap.bundle.min.js} dist/
+          cp -r "$RUNNER_TEMP/pw/node_modules/@fortawesome/fontawesome-free" dist/fa
+          sed -i -e 's|https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/[^/]*/|/|g' -e '/fonts.googleapis.com/d' -e 's|https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/|/fa/|' dist/index.html
+      - name: Start the site
+        run: |
+          pw="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
+          {
+            echo "PLAYWRIGHT_MODULE=$pw"
+            echo "CHROME_PATH=$(node -e 'import(process.argv[1]).then(p => console.log(p.chromium.executablePath()))' "$pw")"
+            echo "TEST_URL=http://127.0.0.1:5197"
+            echo "SHOT_DIR=$RUNNER_TEMP/chat"
+          } >> "$GITHUB_ENV"
+          nohup ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5197 --strictPort > /dev/null 2>&1 &
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5197 > /dev/null
+      - name: Sections, quotes, reactions, recall, long press (Chromium)
+        run: node tests/chat-actions-check.mjs
+      - name: Sections, quotes, reactions, recall, long press (WebKit)
+        if: ${{ !cancelled() }}
+        run: BROWSER=webkit node tests/chat-actions-check.mjs
+      - name: New-message pill
+        if: ${{ !cancelled() }}
+        run: node tests/chat-new-pill-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chat-screenshots
+          path: ${{ runner.temp }}/chat
+          retention-days: 14

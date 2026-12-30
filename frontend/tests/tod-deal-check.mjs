@@ -70,6 +70,33 @@ async function run(browser, base, { width, height, lang, theme }) {
     await page.screenshot({ path: path.join(SHOTS, `${tag}-${name}.png`) })
   }
 
+  // 18+ and Random share one question: nothing is fetched before a yes, and
+  // a yes on either is remembered for both.
+  const adult = page.locator('.tod-level.tod-adult')
+  const mixed = page.locator('.tod-level.tod-random')
+  let fetched = 0
+  const count = r => { if (r.url().includes('/api/tod/prompts')) fetched += 1 }
+  page.on('request', count)
+  check(`${tag} the adult level says 18+`, (await adult.innerText()).trim() === '18+')
+  for (const tile of [adult, mixed]) {
+    await tile.click()
+    await page.waitForSelector('[role="dialog"]')
+    if (tile === adult) await shot('0-adult-confirm')
+    await page.locator('[role="dialog"] .btn-secondary').click()
+    await page.waitForSelector('[role="dialog"]', { state: 'detached' })
+  }
+  check(`${tag} cancel stays on the levels, nothing fetched`, fetched === 0 && await adult.isVisible())
+  await mixed.click()
+  await page.locator('[role="dialog"] .btn-primary').click()
+  await page.waitForSelector('.tod-table')
+  for (const tile of [adult, mixed]) {
+    await click('.tod-back')
+    await tile.click()
+    await page.waitForSelector('.tod-table, [role="dialog"]')
+  }
+  check(`${tag} one yes covers both`, fetched === 3 && await page.locator('[role="dialog"]').count() === 0, `${fetched} fetches`)
+  page.off('request', count)
+
   // A few rounds elsewhere first: leaving a level and coming back keeps the record.
   await chooseLevel('ice')
   await shot('1-face-down')

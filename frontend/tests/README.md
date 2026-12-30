@@ -418,3 +418,27 @@ PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/gomoku-live-check.mjs
 
 `GK_PART=timeout` checks the loss after a drop; start that server with a short
 `gomoku.GRACE_MS`. Runs in parallel need one server (database) each.
+
+# Chat actions check
+
+Groups and private chats in two sections, quotes, reactions, recall and the
+long press. Two API-shaped chats and two groups come from `chat-fixtures.mjs`.
+
+```sh
+BROWSER=chromium node tests/chat-actions-check.mjs   # or BROWSER=webkit
+```
+
+Takes `PLAYWRIGHT_MODULE`, `CHROME_PATH`, `TEST_URL` and `SHOT_DIR` like the two
+gates above (leave `CHROME_PATH` out for WebKit). iPhone 390 light/dark, iPad 834
+and desktop 1440 light/dark, zh and en: a tap or a scroll does not open the menu, a
+long press does without marking text or following the quote under the finger; the
+menu stays inside the message column and every row can be hit, also at the height
+left by the keyboard; the fold survives a reload; a reply carries its quote both
+ways; a recall also empties the quotes of that message; touch targets are 44px;
+no sideways scroll; no console error. In WebKit the finger is dispatched events,
+because Playwright drives only taps there.
+
+`.github/workflows/chat-check.yml` runs it in both engines on every pull request
+that touches `frontend/`, and keeps the screenshots for 14 days. The iOS app shows
+the live site, so this is what keeps a web change from breaking the chat there.
+It does not replace a look on a real iPhone.

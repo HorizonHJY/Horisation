@@ -582,6 +582,9 @@ const zh = {
       "empty": "还没有聊天。",
       "emptyHint": "点上面的加号，加好友或者找个群。",
       "notFriends": "还不是好友",
+      "groupsSection": "群聊",
+      "privateSection": "私聊",
+      "repliedToYou": "[回复了你]",
       "noMessagesSection": "没有消息的好友",
       "sayHello": "打个招呼吧",
       "search": "搜索好友和群组",
@@ -623,6 +626,31 @@ const zh = {
       "viewProfile": "查看主页",
       "removeFriend": "删除好友",
       "addFriend": "加好友"
+    },
+    "msg": {
+      "actions": "消息操作",
+      "reply": "回复",
+      "copy": "复制",
+      "copied": "已复制",
+      "copyFailed": "没能复制，请重试。",
+      "recall": "撤回",
+      "youRecalled": "你撤回了一条消息",
+      "theyRecalled": "对方撤回了一条消息",
+      "replyTo": "回复 {name}",
+      "cancelReply": "取消回复",
+      "quoteGone": "原消息已不可见",
+      "quoteNotLoaded": "原消息比较早，往上翻就能看到。",
+      "reactedBy": "{emoji}：{names}",
+      "failed": "操作没有成功，请重试。",
+      "react": {
+        "like": "赞",
+        "heart": "爱心",
+        "laugh": "大笑",
+        "wow": "惊讶",
+        "sad": "难过",
+        "angry": "生气",
+        "question": "疑问"
+      }
     },
     "pane": {
       "pick": "选一个对话开始聊天",
@@ -810,7 +838,7 @@ const zh = {
     "leave": "退出",
     "ownerBadge": "群主",
     "kick": "移出群聊",
-    "reply": "回复",
+    "recalledBy": "{name} 撤回了一条消息",
     "noMessages": "还没有消息",
     "inputAria": "群消息输入框",
     "createTitle": "创建群组",
@@ -2581,6 +2609,8 @@ const zh = {
     "INVITE_DATE_INVALID": "请选择一个有效的日期。",
     "INVITE_DATE_ORDER": "新的截止日期不能早于生效日期。",
     "SIGNUP_FIELDS_REQUIRED": "请填写邀请码、用户名和密码。",
+    "TERMS_REQUIRED": "需要年满 18 岁并同意使用条款和隐私政策。",
+    "AI_CONSENT_REQUIRED": "请先同意 AI 服务说明。",
     "CREDENTIALS_REQUIRED": "请填写用户名和密码。",
     "INVALID_ROLE": "没有这个角色。",
     "REGISTRATION_FAILED": "服务器创建账号时出错，请稍后再试。",
@@ -3014,6 +3044,36 @@ const zh = {
     "requestFailed": "请求失败",
     "networkError": "网络错误 — 请检查网络连接",
     "updating": "网站正在更新"
+  },
+  "legal": {
+    "terms": "使用条款",
+    "privacy": "隐私政策",
+    "linksLabel": "条款和隐私",
+    "updated": "最后更新：{date}",
+    "loadFailed": "页面没有加载出来，请检查网络后重试。",
+    "agree": {
+      "before": "我已年满 18 岁，并同意",
+      "between": "和",
+      "after": "。"
+    },
+    "gate": {
+      "title": "继续之前",
+      "body": "Arch Bay 现在有了使用条款和隐私政策。请阅读并同意后继续使用你的账号。",
+      "agree": "我同意",
+      "failed": "没有保存成功，请再试一次。",
+      "back": "回到 Arch Bay"
+    },
+    "ai": {
+      "title": "解读由 AI 服务生成",
+      "body": "要完成这一步，Arch Bay 会把你输入的内容发给第三方 AI 服务商（目前是 DeepSeek）。",
+      "sent": "会发送：你的问题、你为八字填写的出生信息和性别（合盘时还有对方的），或你为商品选的照片。",
+      "notSent": "不会发送：你的用户名、个人资料和联系方式。",
+      "once": "只问这一次，适用于塔罗、八字和用照片自动填写商品。",
+      "readPrivacy": "查看隐私政策",
+      "agree": "同意并继续",
+      "decline": "暂不",
+      "failed": "没有保存成功，请再试一次。"
+    }
   },
   "admin": {
     "col": {
@@ -3551,9 +3611,12 @@ const zh = {
       "level": {
         "ice": "简单",
         "normal": "普通",
-        "adult": "困难",
+        "adult": "18+",
         "random": "随机"
       },
+      "adultTitle": "会抽到 18+ 的题",
+      "adultMsg": "这一档有成人话题，有些题比较暧昧。一起玩的人都要年满 18 岁。",
+      "adultYes": "都已满 18 岁",
       "tag": {
         "plain": "太普通",
         "awkward": "有点尴尬",

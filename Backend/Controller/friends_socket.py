@@ -83,7 +83,10 @@ def on_chat_send(data):
 
     ua, ub   = market_db._friend_pair(sender, to_user)
     room_key = f'{ua}:{ub}'
-    msg      = market_db.save_chat_message(room_key, sender, content)
+    from Backend.Service.visibility import exclude_for
+    reply_to = data.get('reply_to')
+    msg      = market_db.save_chat_message(room_key, sender, content, reply_to if isinstance(reply_to, str) else None,
+                                           exclude_for(sender).hidden['private_message'])
 
     # Only the sender needs the client_id — the recipient has no pending bubble
     # to swap. Keeping it out of the recipient payload avoids leaking a tag
@@ -111,6 +114,12 @@ def on_chat_send(data):
             'url':   f'/friends?with={sender}',
             'tag':   f'chat-{sender}-{to_user}',
         }, sender=sender)
+
+
+def emit_chat_update(msg: dict) -> None:
+    """A message changed (reaction or recall): both sides replace their copy."""
+    for username in msg['room_key'].split(':'):
+        socketio.emit('chat_message_update', msg, room=f'user_{username}')
 
 
 # ── Push helpers called from friends_controller ───────────────────────────────

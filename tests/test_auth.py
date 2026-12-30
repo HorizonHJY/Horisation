@@ -236,7 +236,7 @@ def test_admin_register_keeps_a_given_display_name(client, manager):
 def test_signup_defaults_display_name_to_username(client, monkeypatch):
     monkeypatch.setattr(market_db, 'validate_invite_code', lambda code: True)
     r = client.post('/api/auth/signup', json={'username': 'joiner', 'password': GOOD_PW,
-                                              'invite_code': 'any'})
+                                              'invite_code': 'any', 'accepted_terms': True})
     assert r.status_code == 200, r.get_json()
     assert r.get_json()['user']['display_name'] == 'joiner'
     assert market_db.db_get_user('joiner')['display_name'] == 'joiner'
@@ -484,6 +484,7 @@ def test_signup_sets_a_persistent_cookie(real_session_client, monkeypatch):
     monkeypatch.setattr(market_db, 'validate_invite_code', lambda code: True)
     response = real_session_client.post('/api/auth/signup', json={
         'username': 'new_session_user', 'password': GOOD_PW, 'invite_code': 'any',
+        'accepted_terms': True,
     })
     assert response.status_code == 200
     assert 'Expires=' in response.headers['Set-Cookie']

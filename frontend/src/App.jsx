@@ -15,6 +15,9 @@ import { isNativeApp } from './lib/platform'
 import { LangProvider, useI18n } from './i18n'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import Legal from './pages/Legal'
+import ConsentGate from './components/ConsentGate'
+import AiConsent from './components/AiConsent'
 import Home from './pages/Home'
 import Hormemo from './pages/Hormemo'
 import Profile from './pages/Profile'
@@ -200,6 +203,8 @@ function NotificationsProvider({ children }) {
       if (window.__hzActiveChatWith === msg.sender) return
       setUnreadMap(prev => ({ ...prev, [msg.sender]: (prev[msg.sender] || 0) + 1 }))
     }
+    // A recalled message no longer counts as unread.
+    const onChatUpdate = (msg) => { if (msg.deleted_at) refresh() }
     const onGroupMessage = (msg) => {
       // Ask instead of adding one: the writer may be someone this user has hidden.
       if (window.__hzActiveGroup !== msg.group_id) refresh()
@@ -219,6 +224,7 @@ function NotificationsProvider({ children }) {
     socket.on('contact_request_incoming', onContactRequest)
     socket.on('contact_request_resolved', onContactResolved)
     socket.on('chat_message', onChatMessage)
+    socket.on('chat_message_update', onChatUpdate)
     socket.on('group_message', onGroupMessage)
     socket.on('group_added', refresh)
     socket.on('group_join_request', refresh)
@@ -235,6 +241,7 @@ function NotificationsProvider({ children }) {
       socket.off('contact_request_incoming', onContactRequest)
       socket.off('contact_request_resolved', onContactResolved)
       socket.off('chat_message', onChatMessage)
+      socket.off('chat_message_update', onChatUpdate)
       socket.off('group_message', onGroupMessage)
       socket.off('group_added', refresh)
       socket.off('group_join_request', refresh)
@@ -561,6 +568,8 @@ export default function App() {
       <ThemeProvider>
       <AuthProvider>
       <SignUpPrompt />
+      <ConsentGate />
+      <AiConsent />
       <SessionProviders>
         <Routes>
           <Route path="/login"    element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
@@ -571,6 +580,8 @@ export default function App() {
              no bounce, and let it sit inside Layout for the nav shell. */}
           <Route element={<Layout />}>
             <Route path="/u/:username" element={<UserProfile />} />
+            <Route path="/terms" element={<Legal doc="terms" />} />
+            <Route path="/privacy" element={<Legal doc="privacy" />} />
             <Route path="/travel/guides" element={<TravelGuides />} />
             <Route path="/travel/guides/:guideId" element={<TravelGuide />} />
           </Route>

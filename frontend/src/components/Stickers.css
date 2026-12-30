@@ -45,6 +45,9 @@
   display: flex; align-items: center; justify-content: center;
   border: 0; border-radius: 12px; background: transparent; cursor: pointer;
 }
+/* The everyday emoji: always one row, above the cats. */
+.stk-picker__emoji { grid-column: 1 / -1; display: flex; gap: 4px; }
+.stk-picker__emoji > .stk-picker__item { flex: 1; max-width: 52px; font-size: 1.75rem; line-height: 1; }
 /* A tap leaves :hover on, so touch screens get no hover colours. */
 @media (hover: hover) {
   .stk-toggle:hover { color: var(--text-primary); background: var(--bg-subtle); }
