@@ -3,10 +3,10 @@ import { NavLink } from 'react-router-dom'
 import { useI18n } from '../i18n'
 
 /* ModuleShell — the pieces pages share instead of keeping private copies: the
-   toast, the section switch (TabBar), the search box (SearchBox) and the filter
-   pills (Chips). Their look lives in index.css (`.radio-inputs`, `.search`,
-   `.cat-chips`), so one change there reaches every page. Labels are passed in
-   already translated. */
+   toast, the section switch (TabBar), the search box (SearchBox), the date
+   order button (SortToggle) and the filter pills (Chips). Their look lives in
+   index.css (`.radio-inputs`, `.search`, `.sort-toggle`, `.cat-chips`), so one
+   change there reaches every page. Labels are passed in already translated. */
 
 // ── Toast ─────────────────────────────────────────────────────────────────────
 /** [toast, show]. `show(msg, type)` replaces any toast still on screen and
@@ -86,6 +86,22 @@ export function SearchBox({ id, value, onChange, placeholder, className = '' }) 
         </button>
       )}
     </div>
+  )
+}
+
+// ── Date order ────────────────────────────────────────────────────────────────
+/** Newest / oldest first in one button: it names the order in force, the arrow
+ *  shows its direction, and a tap reverses it. `value` is 'newest' | 'oldest'. */
+export function SortToggle({ value, onChange }) {
+  const { t } = useI18n()
+  const oldest = value === 'oldest'
+  const order = t(oldest ? 'common.sortOldest' : 'common.sortNewest')
+  return (
+    <button type="button" className="sort-toggle" onClick={() => onChange(oldest ? 'newest' : 'oldest')}
+            title={t('common.sortLabel')} aria-label={t('common.sortToggle', { order })}>
+      <i className={`fas ${oldest ? 'fa-arrow-up-short-wide' : 'fa-arrow-down-wide-short'}`} aria-hidden="true" />
+      {order}
+    </button>
   )
 }
 

@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { pageIcon } from '../nav'
 import PageShell, { PageIcon } from '../components/PageShell'
-import { SearchBox } from '../components/ModuleShell'
+import { SearchBox, SortToggle } from '../components/ModuleShell'
 import { useAuth } from '../App'
 import { useNavigate } from 'react-router-dom'
 import HandLoader from '../components/HandLoader'
 import { api } from '../api'
 import { useI18n, errText } from '../i18n/index.jsx'
+import { parseTs } from '../i18n/fmt'
 import { validatePassword } from '../utils'
 import { EXTEND_DAYS, addDays, codeStatus, utcToday } from '../lib/inviteDates'
 import InviteExtendModal from '../components/InviteExtendModal'
@@ -44,6 +45,7 @@ export default function AdminUsers() {
   const [users, setUsers]     = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch]   = useState('')
+  const [sort, setSort]       = useState('newest')
   const [msg, setMsg]         = useState(null)
 
   // Create user modal state
@@ -276,7 +278,11 @@ export default function AdminUsers() {
   }
 
   const q = search.trim().toLowerCase()
-  const filtered = users.filter(u => `${u.username}\n${u.display_name}`.toLowerCase().includes(q))
+  const dir = sort === 'oldest' ? 1 : -1
+  // By join date; an account without one stays at the end in both orders.
+  const filtered = users
+    .filter(u => `${u.username}\n${u.display_name}`.toLowerCase().includes(q))
+    .sort((a, b) => !a.created_at - !b.created_at || dir * (parseTs(a.created_at) - parseTs(b.created_at)) || 0)
 
   return (
     <PageShell>
@@ -321,7 +327,10 @@ export default function AdminUsers() {
         ))}
       </div>
 
-      <SearchBox className="mb-3" value={search} onChange={setSearch} placeholder={t('admin.searchPlaceholder')} />
+      <div className="d-flex gap-2 mb-3">
+        <SearchBox value={search} onChange={setSearch} placeholder={t('admin.searchPlaceholder')} />
+        <SortToggle value={sort} onChange={setSort} />
+      </div>
 
       {/* User list — one set of rows, three layouts. The card is a size
           container; .ulist CSS picks compact / split / wide from the card's own
@@ -345,9 +354,17 @@ export default function AdminUsers() {
               <div key={u.username} className={`ulist__row${u.is_active ? '' : ' is-inactive'}`} role="row" style={{ '--i': Math.min(i + 1, 12) }}>
                 <div className="ulist__who" role="cell">
                   <span className="ulist__avatar" aria-hidden="true">{u.display_name?.[0]?.toUpperCase()}</span>
-                  <span className="ulist__name">{u.display_name}</span>
-                  {/* Inline in compact; splits out into its own column when wide */}
-                  <span className="ulist__handle-inline">@{u.username}</span>
+                  {/* @handle and the join date sit with the name until each
+                      gets a column of its own (split, then wide) */}
+                  <div className="ulist__id">
+                    <span className="ulist__name">{u.display_name}</span>
+                    <span className="ulist__handle-inline">@{u.username}</span>
+                    {u.created_at && (
+                      <time className="ulist__date-inline" dateTime={u.created_at}>
+                        {t('admin.joined', { date: fmt.date(u.created_at, 'short') })}
+                      </time>
+                    )}
+                  </div>
                 </div>
 
                 <div className="ulist__handle" role="cell">@{u.username}</div>

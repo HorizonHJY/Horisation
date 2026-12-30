@@ -17,7 +17,7 @@ import OfferSheet from '../components/OfferSheet'
 import { groupOffers } from '../lib/offers'
 import { parseTs } from '../i18n/fmt'
 import FilterSheet, { FilterTrigger, FilterChips } from '../components/FilterSheet'
-import ModuleShell, { useToast, SearchBox } from '../components/ModuleShell'
+import ModuleShell, { useToast, SearchBox, SortToggle } from '../components/ModuleShell'
 import ShareButton from '../components/ShareButton'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import {
@@ -3024,7 +3024,6 @@ export default function Market() {
     () => sortMyListings(filterMyListings(myListings, mineStatus), mineSort),
     [myListings, mineStatus, mineSort],
   )
-  const mineSortKey = mineSort === 'oldest' ? 'market.mine.sortOldest' : 'market.mine.sortNewest'
   const mineCounts = useMemo(() => {
     const out = { all: myListings.length, active: 0, reserved: 0, paused: 0, sold: 0, removed: 0 }
     for (const l of myListings) if (out[l.status] != null) out[l.status] += 1
@@ -3351,17 +3350,7 @@ export default function Market() {
                       <span>{enumLabel(t, 'status', mineStatus)}</span>
                       <span className="market-mine-bar__count tnum">{fmt.number(mineCounts[mineStatus])}</span>
                     </button>
-                    {/* One button, not a Newest | Oldest segmented pair: two
-                        segments are 140px and overflow the 390px row. This
-                        names the order in force; the arrow shows its direction. */}
-                    <button type="button" className="market-mine-bar__sort"
-                            onClick={() => setMineSort(mineSort === 'newest' ? 'oldest' : 'newest')}
-                            title={t('market.mine.sortLabel')}
-                            aria-label={t('market.mine.sortToggle', { order: t(mineSortKey) })}>
-                      <i className={`fas ${mineSort === 'oldest' ? 'fa-arrow-up-short-wide' : 'fa-arrow-down-wide-short'}`}
-                         aria-hidden="true" />
-                      <span>{t(mineSortKey)}</span>
-                    </button>
+                    <SortToggle value={mineSort} onChange={setMineSort} />
                   </div>
                   <div className="market-mine-bar__actions">
                     <button type="button" title={t('market.mine.selectListings')} aria-label={t('market.mine.selectListings')}
