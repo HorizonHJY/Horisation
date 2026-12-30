@@ -461,7 +461,7 @@ const deck = async ({ page, context, check }) => {
   check(await page.locator('.face-tile').count() === DECK.length, 'not every card is in the grid')
   await tile(0).click()
   await page.locator('.face-option').nth(1).click()
-  await page.locator('.face-option[aria-pressed="true"]').nth(0).locator(`img[src$="/${DECK[0].img}"]`).waitFor({ timeout: 3_000 })
+  await page.locator('.face-option[aria-pressed="true"]').locator(`img[src="/tarot/${DECK[0].img}"]`).waitFor({ timeout: 3_000 })
   await page.keyboard.press('Escape')
   check(await tile(0).locator(`img[src="/tarot/${DECK[0].img}"]`).count() === 1, 'the grid kept the other face')
   await tile(1).click()
