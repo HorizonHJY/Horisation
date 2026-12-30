@@ -185,7 +185,7 @@ export default function TarotHistory() {
             <h1 className="tarot__title"><PageIcon icon={pageIcon('/tarot/history')} inline />{t('tarot.hist.title')}</h1>
             <p className="tarot__subtitle">{t('tarot.hist.subtitle')}</p>
           </div>
-          <Link to="/tarot" className="tarot__head-link">
+          <Link to="/tarot" className="tarot__head-link back-on-desktop">
             <i className="fas fa-arrow-left" aria-hidden="true" /> {t('tarot.hist.newReading')}
           </Link>
         </div>

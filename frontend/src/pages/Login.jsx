@@ -63,7 +63,7 @@ export default function Login() {
 
   return (
     /* Outer shell - fixed fullscreen background */
-    <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#f5f4f0' }}>
+    <div data-theme="light" data-bs-theme="light" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#f5f4f0' }}>
       <div style={{ position: 'absolute', top: '0.75rem', right: '1rem', zIndex: 10 }}>
         <LangSwitch />
       </div>
@@ -206,9 +206,8 @@ export default function Login() {
                 <Link to="/register" style={{ color: 'var(--accent-text)', fontWeight: 600, textDecoration: 'underline' }}>{t('auth.registerInvite')}</Link>
               </p>
 
-              {/* #aaa on this card was 2.32:1. The palette tokens are pinned to
-                  their light values on .login-form-wrap, because the card stays
-                  white in dark mode; both themes measure 5.74:1 here. */}
+              {/* #aaa on this card was 2.32:1. The page is data-theme="light",
+                  because the card stays white in dark mode; both themes measure 5.74:1 here. */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '1rem 0 0.75rem', color: 'var(--text-muted)', fontSize: '.75rem' }}>
                 <span style={{ flex: 1, height: 1, background: 'var(--border-medium)' }} />
                 <span>{t('auth.or')}</span>

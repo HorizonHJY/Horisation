@@ -65,7 +65,6 @@ const zh = {
     "openMenu": "打开菜单",
     "menuShortcut": "菜单  [",
     "waiting": "{count} 条待处理",
-    "darkMode": "切换深色模式",
     "publicProfile": "公开资料",
     "logout": "退出登录",
     "language": "语言",
@@ -77,7 +76,14 @@ const zh = {
     "later": "稍后",
     "underDevTitle": "正在开发中",
     "underDevBody": "这部分还在建设中，稍后再来看看！",
-    "backHome": "返回首页"
+    "backHome": "返回首页",
+    "backTo": "返回{page}",
+    "theme": {
+      "title": "外观",
+      "light": "浅色",
+      "dark": "深色",
+      "system": "跟随系统"
+    }
   },
   "places": {
     "add": "+ 新增",

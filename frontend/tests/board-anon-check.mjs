@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { USER, VIEWPORTS, collectErrors, ensureServer, launchBrowser, loadPlaywright, mockApi, quietInit } from './smoke-lib.mjs'
+import { USER, VIEWPORTS, collectErrors, ensureServer, launchBrowser, loadPlaywright, mockApi, quietInit, switchLang } from './smoke-lib.mjs'
 const OUT = process.env.SHOT_DIR || path.join(os.tmpdir(), 'hz-board-anonymous-shots')
 await fs.mkdir(OUT, { recursive: true })
 const AUTHOR = 'secret_author_handle'
@@ -115,9 +115,9 @@ try {
       assert.ok((await page.locator('textarea').getAttribute('placeholder')).includes(T[lang].anonymous))
       // Reply labels are UI translations, not a cached display-name snapshot.
       for (const next of [lang === 'en' ? 'zh' : 'en', lang]) {
-        await page.locator('.lang-switch-btn').click()
-        await page.getByRole('menuitemradio', { name: next === 'zh' ? '中文' : 'English', exact: true }).click()
+        await switchLang(page, next)
         await page.waitForFunction(value => document.documentElement.lang === value, next)
+        await page.locator('.fb-msg').filter({ hasText: 'New anonymous note' }).getByRole('button', { name: T[next].reply, exact: true }).click()
         assert.ok((await page.locator('textarea').getAttribute('placeholder')).includes(T[next].anonymous))
       }
       await toggle.click()

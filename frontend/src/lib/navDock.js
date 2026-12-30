@@ -4,7 +4,7 @@
  * Pure: no React, no DOM. The sidebar and the bar both ask `navAllowed`, so
  * the two can never disagree about a role, a feature flag or a guest.
  */
-import { NAV_SECTIONS, SETTINGS_ITEM } from '../nav.js'
+import { NAV_ITEMS, NAV_SECTIONS, SETTINGS_ITEM } from '../nav.js'
 import { canAccess } from '../features.js'
 
 /** The sidebar's gate. A guest (no user) only sees items marked `guest`; a
@@ -67,3 +67,26 @@ export function dockFor(pathname, user, sections = NAV_SECTIONS) {
 /** What waits on an entry or anywhere in it, from the red counts by path. */
 export const countIn = (entry, counts) =>
   entry.items ? entry.items.reduce((n, i) => n + countIn(i, counts), 0) : counts[entry.to] || 0
+
+/* Pages under another one that the nav map does not hold. */
+const UNDER = [
+  [/^\/tarot\/./, '/tarot', 'nav.tarot'],
+  [/^\/places\/./, '/places', 'nav.places'],
+  [/^\/travel\/guides\/./, '/travel/guides', 'travel.guides.tab'],
+  [/^\/admin/, '/profile#admin', SETTINGS_ITEM.label],
+]
+
+/**
+ * Where the phone's back button leads from `pathname`: `{ to, label }`, or
+ * null on a page that is on the dock itself. A page of a group goes to the
+ * group. `previous` means the page you came from, with `to` as the fallback.
+ */
+export function parentOf(pathname) {
+  if (['/u', '/terms', '/privacy'].some(p => isUnder(pathname, p))) return { to: '/home', previous: true }
+  const trip = pathname.match(/^(\/t\/[^/]+)\/journal/)
+  if (trip) return { to: trip[1], label: 'nav.travel' }
+  const hit = UNDER.find(([re]) => re.test(pathname))
+  if (hit) return { to: hit[1], label: hit[2] }
+  const group = NAV_ITEMS.find(i => i.items?.some(p => p.to === pathname))
+  return group ? { to: group.to, label: group.label } : null
+}
