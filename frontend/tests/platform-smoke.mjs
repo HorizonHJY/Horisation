@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import {
   VIEWPORTS, collectErrors, ensureServer, launchBrowser, loadPlaywright,
-  mockApi, quietInit, json,
+  mockApi, quietInit, json, openSettings,
 } from './smoke-lib.mjs'
 
 const { chromium } = await loadPlaywright()
@@ -66,7 +66,7 @@ try {
           assert.equal(await page.evaluate(() => window.pushCalls.permission), 1)
           assert.equal(await page.evaluate(() => window.pushCalls.subscribe), 1)
           for (const route of ['/admin', '/admin/system']) {
-            await page.locator('.topbar-user').click()
+            await openSettings(page)
             await page.waitForURL('**/profile')
             await page.locator('[data-tab="Admin"]').click()
             assert.equal(await page.locator('.settings-links a[href^="/admin"]').count(), 2)

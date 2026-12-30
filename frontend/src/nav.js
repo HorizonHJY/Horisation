@@ -127,7 +127,7 @@ export const NAV_ITEMS = NAV_SECTIONS.flatMap(s => s.items.flatMap(i => [i, ...(
 
 /* Settings is not a section: the sidebar pins it in the footer under the
    scrollable map, the phone's bar lists it last in its menu, and the avatar
-   in the topbar opens the same page. It also
+   in the topbar (its menu, on a phone) opens the same page. It also
    holds the public profile link, the admin links and Log Out. Signed-in
    only; a guest has nothing to set. */
 export const SETTINGS_ITEM = { to: '/profile', icon: Settings, label: 'nav.settings' }

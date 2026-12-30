@@ -73,7 +73,7 @@ export default function TravelJournal() {
   return (
     <div className="journal">
       <div className="journal-toolbar">
-        <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => navigate(-1)}>
+        <button type="button" className="btn btn-outline-secondary btn-sm back-on-desktop" onClick={() => navigate(-1)}>
           <i className="fas fa-arrow-left me-1" />{t('travel.journal.back')}
         </button>
         <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>

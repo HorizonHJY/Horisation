@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 
 import { NAV_ITEMS, NAV_SECTIONS } from '../../nav.js'
-import { navAllowed, holds, sectionsFor, dockFor, countIn, inSettings, isUnder } from '../navDock.js'
+import { navAllowed, holds, sectionsFor, dockFor, countIn, inSettings, isUnder, parentOf } from '../navDock.js'
 import { translate } from '../../i18n/dict.js'
 
 const user = (role) => ({ username: role, role })
@@ -151,4 +151,20 @@ test('navAllowed: guest flag, feature flag, roleOnly', () => {
   assert.equal(navAllowed({ to: '/x', feature: 'billSplit' }, user('vip')), true)
   assert.equal(navAllowed({ to: '/x', roleOnly: 'horizon' }, user('admin')), false)
   assert.equal(navAllowed({ to: '/x', roleOnly: 'horizon' }, user('horizon')), true)
+})
+
+test('the back button: a page under another one leads to it, a page on the dock leads nowhere', () => {
+  const to = (path) => parentOf(path)?.to ?? null
+  for (const i of NAV_ITEMS) {
+    if (!i.items) assert.equal(to(i.to), NAV_ITEMS.find(g => g.items?.includes(i))?.to ?? null, i.to)
+  }
+  for (const path of [...GROUPS, '/home', '/profile', '/travel/guides', '/places', '/friends']) assert.equal(to(path), null, path)
+  assert.equal(to('/tarot/history'), '/tarot')
+  assert.equal(to('/tarot/deck'), '/tarot')
+  assert.equal(to('/places/42'), '/places')
+  assert.equal(to('/travel/guides/AB12'), '/travel/guides')
+  assert.equal(to('/t/AB12/journal'), '/t/AB12')
+  assert.equal(to('/admin'), '/profile#admin')
+  assert.equal(to('/admin/system'), '/profile#admin')
+  assert.deepEqual(parentOf('/u/lin'), { to: '/home', previous: true })
 })

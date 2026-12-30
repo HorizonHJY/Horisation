@@ -28,7 +28,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import {
-  USER, VIEWPORTS, collectErrors, ensureServer, json, launchBrowser, loadPlaywright, mockApi, printTable, quietInit,
+  USER, VIEWPORTS, collectErrors, ensureServer, json, launchBrowser, loadPlaywright, mockApi, printTable, quietInit, switchLang,
 } from './smoke-lib.mjs'
 
 const OUT = process.env.SHOT_DIR || path.join(os.tmpdir(), 'hz-export-pdf-shots')
@@ -267,8 +267,7 @@ async function scenario({ lang, width, share = width === 390 }) {
     // 7. Language switch in place: the dialog is relabelled, the page is not reloaded.
     const otherLang = lang === 'en' ? 'zh' : 'en'
     await page.evaluate(() => { window.__sameDocument = true })
-    await page.locator('.lang-switch-btn').first().click()
-    await page.getByRole('menu').getByText(t.other, { exact: true }).click()
+    await switchLang(page, otherLang)
     const o = T[otherLang]
     const again = bulk.getByRole('button', { name: o.exportSel, exact: true })
     await again.waitFor({ timeout: 5000 }).catch(() => bad('page not relabelled after the switch'))

@@ -174,3 +174,23 @@ export async function chatsPlus(page, item) {
   await page.locator('.fr-more--add button').first().click()
   await page.locator('.fr-more--add .fr-menu__item').nth(item).click()
 }
+
+/** Switch the language the way a person does: the avatar's menu on a signed-in
+ *  phone, the globe in the top bar everywhere else. */
+export async function switchLang(page, to) {
+  const name = to === 'zh' ? '中文' : 'English'
+  if (await page.locator('.avatar-menu').count()) {
+    await page.locator('.avatar-menu > .topbar-user').click()
+    await page.locator('.avatar-menu__panel').getByRole('button', { name, exact: true }).click()
+    await page.keyboard.press('Escape')
+  } else {
+    await page.locator('.lang-switch-btn:visible').first().click()
+    await page.getByRole('menuitemradio', { name, exact: true }).click()
+  }
+}
+
+/** Open Settings from the top bar: a row of the avatar's menu on a phone. */
+export async function openSettings(page) {
+  await page.locator('.topbar-user').click()
+  if (await page.locator('.avatar-menu').count()) await page.locator('.avatar-menu__row[href="/profile"]').click()
+}

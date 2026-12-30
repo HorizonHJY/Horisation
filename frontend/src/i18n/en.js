@@ -76,7 +76,10 @@ const en = {
     "later": "Later",
     "underDevTitle": "Under Development",
     "underDevBody": "This section is currently being built. Check back soon!",
-    "backHome": "Back to Home"
+    "backHome": "Back to Home",
+    "backTo": "Back to {page}",
+    "darkTheme": "Dark mode",
+    "accountMenu": "Account menu"
   },
   "places": {
     "add": "+ Add place",

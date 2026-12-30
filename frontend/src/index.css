@@ -1950,8 +1950,50 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 .hamburger-btn:hover { background: var(--bg-subtle); color: var(--text-primary); }
 .hamburger-btn:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
 
-/* Phone: the site's name in the same place. */
-.topbar-name { flex: none; display: flex; align-items: center; min-height: var(--tap-min); font-size: 1.2rem; text-decoration: none; }
+/* Phone: the back button in the same place (BackButton.jsx). The disc is
+   small, the tap is not. */
+.back-button {
+  flex: none; display: grid; place-items: center;
+  min-width: var(--tap-min); min-height: var(--tap-min);
+  margin-left: -6px; padding: 0; border: 0; background: none;
+}
+.back-button__disc {
+  width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--bg-surface); border: 1px solid var(--border-medium);
+  box-shadow: var(--shadow-md); color: var(--accent-text);
+}
+.back-button__disc svg { margin-left: -2px; }
+.back-button:active .back-button__disc { background: var(--bg-subtle); }
+.back-button:focus-visible { outline: none; }
+.back-button:focus-visible .back-button__disc { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
+/* A Gomoku room is left with its own button, which also gives up the seat. */
+:root:has(.gk-room) .back-button { display: none; }
+
+/* Phone: the avatar's menu (AvatarMenu.jsx). */
+.avatar-menu { position: relative; min-width: 0; }
+.avatar-menu > .topbar-user { max-width: 100%; padding: 0; border: 0; background: none; }
+.avatar-menu > .topbar-user:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; border-radius: 999px; }
+.avatar-menu__away { position: fixed; inset: 0; }
+.avatar-menu__panel {
+  position: absolute; top: calc(100% + 12px); right: 0;
+  width: 264px; padding: 8px;
+  background: var(--bg-surface); border: 1px solid var(--border-medium);
+  border-radius: var(--radius-lg); box-shadow: 0 12px 28px rgb(0 0 0 / .16);
+}
+.avatar-menu__row {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 48px; padding: 0 12px;
+  border-radius: var(--radius-md);
+  color: var(--text-primary); font-weight: 500; text-decoration: none;
+}
+.avatar-menu__row > svg { flex: none; color: var(--accent-text); }
+.avatar-menu__row > span { flex: 1; }
+a.avatar-menu__row:active { background: var(--bg-subtle); }
+/* The lever stands up out of its base, so its row is taller. */
+.avatar-menu__row--lever { min-height: 72px; }
+.avatar-menu__row--lever .toggle-container { margin: 32px 8px 0 0; }
+
 .topbar .btn { white-space: nowrap; }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1962,6 +2004,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   /* A long name gives way. On a holiday the drawing needs its room, and on the
      smallest phones there is none: the picture stands alone. */
   .topbar > .d-flex, .topbar-user { min-width: 0; }
+  .back-on-desktop { display: none !important; }   /* the page's own back button; the top bar has one here */
   .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   html[data-holiday] .user-name { display: none; }
   .main-content { margin-left: 0; }
@@ -1972,7 +2015,6 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   .hero-block .hero-title { font-size: 1.6rem; }
 }
 @media (max-width: 374.98px) { .user-name { display: none; } }
-@media (max-width: 344.98px) { .topbar-name.is-guest { display: none; } }   /* sign in and register need the room */
 
 
 /* ═══════════════════════════════════════════════════════════
@@ -4982,32 +5024,32 @@ button.fr-chip:hover { filter: brightness(.96); }
   position: relative;
   display: inline-flex;
   flex: 0 0 auto;
-  background: #eef0fb;
+  background: var(--bg-subtle);
   border-radius: 999px;
   padding: 3px;
 }
 .lang-toggle__thumb {
   position: absolute;
   top: 3px; bottom: 3px; left: 3px;
-  width: 78px;
-  background: #6366f1;
+  width: 64px;
+  background: var(--accent-solid);
   border-radius: 999px;
   transition: transform 180ms ease;
 }
-.lang-toggle[data-lang='en'] .lang-toggle__thumb { transform: translateX(78px); }
+.lang-toggle[data-lang='en'] .lang-toggle__thumb { transform: translateX(64px); }
 .lang-toggle button {
   position: relative; z-index: 1;
-  width: 78px;
+  width: 64px;
   border: 0; background: transparent;
-  padding: 6px 0;
+  min-height: 38px; padding: 0;
   text-align: center;
   font-size: 0.8rem; font-weight: 600;
   cursor: pointer;
-  color: #6366f1;
+  color: var(--text-secondary);
   transition: color 180ms ease;
 }
 .lang-toggle button.is-on { color: #fff; }
-.lang-toggle button:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; border-radius: 999px; }
+.lang-toggle button:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; border-radius: 999px; }
 
 @media (prefers-reduced-motion: reduce) {
   .lang-toggle__thumb, .lang-toggle button { transition: none; }
