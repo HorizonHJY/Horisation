@@ -530,20 +530,41 @@ Index: `(username, created_at)`.
 ### Table: `tarot_faces` (塔罗升级版牌面)
 
 > Added 2026-12-30. Created at startup by `init_tarot_db()`；只新建这张表，不改旧表、不回填。
-> 一行 = 某人赢得的一张墨彩系列牌面。没有行 = 显示经典牌面。发奖规则在 `tarot_controller.py`（`FACE_STREAK_DAYS`）。
+> 一行 = 某人赢得的一张墨彩系列牌面。没有行 = 显示经典牌面。发奖规则在 `tarot_controller.py`（`FACE_STREAK_DAYS`）。抽到已有的牌不写这里，写 `tarot_spares`。
 
 | Column | Type | Notes |
 |--------|------|-------|
 | id | INTEGER | PK |
 | username | TEXT | 所有者 |
 | card_id | TEXT | 牌 id，例 `m17`；图是 `frontend/public/tarot/upgraded/<card_id>.jpg` |
-| ref | TEXT | 因为什么得到：`first`（第一次翻牌）或连签当天 `YYYY-MM-DD`（America/Chicago） |
+| ref | TEXT | 因为什么得到：`first`（第一次翻牌）、连签当天 `YYYY-MM-DD`（America/Chicago），或 `g<tarot_spares.id>`（好友送的） |
 | in_use | BOOLEAN | 用墨彩系列还是经典牌面，默认用墨彩，可在 `/tarot/deck` 改 |
 | created_at | DATETIME | UTC |
 
-`UNIQUE(username, card_id)`：同一张不会送两次。`UNIQUE(username, ref)`：同一个理由只送一次，重复请求和并发都靠它挡。
+`UNIQUE(username, card_id)`：同一张不会送两次。`UNIQUE(username, ref)`：同一个理由只送一次。发奖和送牌都在 `BEGIN IMMEDIATE` 写锁里，两张表一起看 `ref`，重复请求和并发不会多给。
 
 **Managed by:** `Backend/Controller/tarot_db.py`；API 见 `POST /api/tarot/daily/reveal`（发奖）、`GET /api/tarot/faces`、`PUT /api/tarot/faces/<card_id>`。
+
+---
+
+### Table: `tarot_spares` (多出来的塔罗牌，可以送好友)
+
+> Created at startup by `init_tarot_db()`；新表，`tarot_faces` 不动、不回填。
+> 一行 = 一张多出来的牌：连签抽到了已有的牌，或好友送来一张已有的牌。送出后这一行留着，`given_to` 记下给了谁。
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | PK；送牌时用它指明是哪一张 |
+| username | TEXT | 抽到或收到这张的人 |
+| card_id | TEXT | 牌 id |
+| ref | TEXT | 同 `tarot_faces.ref` |
+| created_at | DATETIME | UTC |
+| given_to | TEXT | 送给了谁；NULL = 还在手里 |
+| given_at | DATETIME | UTC；NULL = 还在手里 |
+
+`UNIQUE(username, ref)`。好友还没有这张牌时，送出会给对方写一行 `tarot_faces`；已经有了就写一行 `tarot_spares`，对方可以再送。
+
+**Managed by:** `Backend/Controller/tarot_db.py`；API 见 `POST /api/tarot/spares/<id>/give`。
 
 ---
 

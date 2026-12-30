@@ -182,6 +182,7 @@
 .face-group span { margin-left: 4px; font-size: .86rem; font-weight: 400; color: var(--text-secondary); }
 .face-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 24px 20px; }
 .face-tile {
+  position: relative;
   display: flex; flex-direction: column; min-width: 0;
   padding: 0; border: 0; background: none;
   font-family: var(--font-serif-cn); font-size: .92rem;
@@ -198,6 +199,13 @@
 }
 .face-tile:hover img { transform: translateY(-4px); }
 .face-tile i { margin-right: 4px; font-size: .7em; color: var(--accent-text); }
+.face-tile__count {
+  position: absolute; top: 8px; right: 8px; z-index: 1;
+  min-width: 32px; padding: 4px 8px;
+  border: 1px solid #ffda94; border-radius: 999px;
+  background: #1a122ce0; color: #ffda94;
+  font: 600 .8rem/1.2 var(--font-serif-cn);
+}
 
 /* Dialogs: the gift, and choosing a face */
 .face-dialog .modal-content { border: 0; border-radius: 18px; overflow-x: hidden; overflow-y: auto; }
@@ -213,7 +221,6 @@
 .face-reward__card .tarot-flip__inner { animation: face-turn .9s .35s cubic-bezier(.2, .7, .2, 1) backwards; }
 .face-reward__card img { width: 100%; height: 100%; object-fit: cover; }
 .face-reward__card figcaption { margin-top: 12px; font: 600 1.05rem var(--font-serif-cn); }
-.face-reward__hint { margin: 0 0 24px; font: .92rem/1.6 var(--font-serif-cn); color: var(--t-ink-dim); }
 .face-reward__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 @keyframes face-turn { from { transform: rotateY(0); } }
 
@@ -233,6 +240,27 @@
 .face-option i { margin-right: 4px; color: var(--accent-text); }
 .face-option[aria-pressed="true"] { border-color: var(--accent-text); box-shadow: 0 0 0 1px var(--accent-text); color: var(--text-primary); font-weight: 600; }
 .face-picker__note { margin: 16px 0 0; text-align: center; font: .86rem/1.6 var(--font-serif-cn); color: var(--text-secondary); }
+.face-picker__give { display: block; width: 100%; min-height: 44px; margin-top: 16px; }
+
+/* A spare card for a friend: the dialog, and the card it leaves in the chat */
+.face-give { display: grid; justify-items: center; gap: 16px; text-align: center; }
+.face-give__card { width: 96px; aspect-ratio: 7 / 12; object-fit: cover; border-radius: 6px; box-shadow: 0 8px 24px #160d2940; }
+.face-give.is-given .face-give__card { width: 144px; }
+.face-give .bill-friends__panel { width: 100%; border: 0; padding: 0; text-align: left; }
+.face-give .bill-friends__actions { margin-top: 16px; }
+.tarot-gift {
+  display: flex; align-items: center; gap: 16px;
+  min-width: 232px; padding: 12px 20px 12px 12px;
+  font-family: var(--font-serif-cn);
+  text-decoration: none !important;
+}
+.tarot-gift img { width: 64px; aspect-ratio: 7 / 12; object-fit: cover; border-radius: 4px; }
+.tarot-gift span { display: grid; gap: 4px; }
+.tarot-gift small { color: var(--t-ink-dim); font-size: .8rem; }
+.tarot-gift b { font-size: 1.05rem; }
+.tarot-gift em { margin-top: 8px; color: var(--t-gilt); font-size: .86rem; font-style: normal; }
+.tarot-gift:hover { color: var(--t-ink); }
+.tarot-gift:hover em { text-decoration: underline; }
 
 @media (max-width: 767.98px) {
   .tarot-table .tarot__head-links { margin: 0; }
