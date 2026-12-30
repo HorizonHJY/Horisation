@@ -1,8 +1,8 @@
 {
-  "version": "1.1.16",
-  "display": "1.1.16",
-  "git_sha": "349dd7c",
-  "released_at": "2026-12-30T04:31:13Z",
-  "summary_zh": "星座徽章现在只显示图标，更简洁了。",
-  "summary_en": "Zodiac badges now show just the symbol, for a cleaner look."
+  "version": "1.1.17",
+  "display": "1.1.17",
+  "git_sha": "873de22",
+  "released_at": "2026-12-30T04:33:07Z",
+  "summary_zh": "用户管理在手机上也能看到加入日期，并且可以按日期排序。",
+  "summary_en": "User management now shows join dates on phones and can be sorted by date."
 }
