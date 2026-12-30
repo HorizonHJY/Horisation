@@ -152,13 +152,16 @@ if (process.env.RECORD && OUT) {
   // What it costs a slow phone: script time per second with the CPU held back four times.
   for (const breed of [null, 'tuxedo']) {
     const { context, page } = await open({ breed }), cdp = await context.newCDPSession(page)
+    await page.evaluate(() => { window.drawn = 0; window.ImageData = class extends ImageData { constructor(...a) { super(...a); window.drawn++ } } })
     await cdp.send('Performance.enable')
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
-    const spent = async () => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'ScriptDuration').value
-    for (let i = 0; i < (breed ? 8 : 2); i++) {
-      const before = await spent()
+    const spent = async () => [(await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'ScriptDuration').value, await page.evaluate(() => window.drawn)]
+    for (let i = 0; i < 9; i++) {
+      const [ms, n] = await spent()
       await sleep(3000)
-      console.log(`4x slower CPU, ${(await look(page)).cats || 'no cat'}: script ${Math.round((await spent() - before) / 3 * 1000)} ms per second`)
+      const [ms2, n2] = await spent()
+      const at = await page.evaluate(() => [...document.querySelectorAll('.pet-lane__cat')].find(c => c.style.visibility !== 'hidden')?.parentElement.className.slice(19) || 'no cat')
+      console.log(`4x slower CPU, ${at}: script ${Math.round((ms2 - ms) / 3 * 1000)} ms and ${Math.round((n2 - n) / 3)} pictures drawn per second`)
     }
     await context.close()
   }
