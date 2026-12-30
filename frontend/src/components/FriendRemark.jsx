@@ -10,6 +10,8 @@ export default function FriendRemark({ friend, onSaved, onClose }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  const close = () => { if (!busy) onClose() }
+
   const save = async (e) => {
     e.preventDefault()
     if (busy) return
@@ -22,7 +24,7 @@ export default function FriendRemark({ friend, onSaved, onClose }) {
   }
 
   return (
-    <Modal onClose={onClose} title={t('friends.remark.title')} scrollable={false}>
+    <Modal onClose={close} title={t('friends.remark.title')} scrollable={false}>
       {({ titleId }) => (
         <form onSubmit={save}>
           <div className="modal-header">
@@ -34,7 +36,7 @@ export default function FriendRemark({ friend, onSaved, onClose }) {
             {error && <p className="small text-danger mt-2 mb-0" role="alert">{error}</p>}
           </div>
           <div className="modal-footer">
-            <button type="button" className="btn btn-outline-secondary" onClick={onClose}>{t('common.cancel')}</button>
+            <button type="button" className="btn btn-outline-secondary" onClick={close} disabled={busy}>{t('common.cancel')}</button>
             <button type="submit" className="btn btn-primary" disabled={busy}>{t('common.save')}</button>
           </div>
         </form>

@@ -2481,6 +2481,7 @@ const zh = {
     "REPEAT_NEEDS_DATE": "重复的备忘需要截止日期。",
     "REPEAT_DATE_NOT_IN_DAYS": "截止日期必须落在所选的星期上。",
     "GENERIC": "出了点问题，请重试。",
+    "NOT_FRIENDS": "你们现在不是好友。",
     "LOGIN_REQUIRED": "请先登录。",
     "INVALID_SESSION": "登录已过期，请重新登录。",
     "SLUG_LABEL_REQUIRED": "slug 和英文名称不能为空。",

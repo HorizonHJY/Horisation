@@ -2517,6 +2517,7 @@ const en = {
     "REPEAT_NEEDS_DATE": "A repeating memo needs a due date.",
     "REPEAT_DATE_NOT_IN_DAYS": "The due date must fall on one of the chosen weekdays.",
     "GENERIC": "Something went wrong. Please try again.",
+    "NOT_FRIENDS": "You two are not friends any more.",
     "LOGIN_REQUIRED": "Please sign in first.",
     "INVALID_SESSION": "Your session has expired. Please sign in again.",
     "SLUG_LABEL_REQUIRED": "Slug and English name are required.",

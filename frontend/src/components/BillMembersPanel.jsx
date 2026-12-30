@@ -13,8 +13,8 @@ import BillMembersTable from './BillMembersTable'
 /* Adding friends does two things the manual name input cannot: it links real
    accounts, and it hands those accounts access to the ledger. Several can go
    in at once, and one who cannot be added does not hold up the rest. The list
-   shows the friend's display name only — a username is a login, not
-   a label — and a blank display name reads as a neutral "member". */
+   shows my remark for the friend, else their display name (a username is a
+   login, not a label), and a blank display name reads as a neutral "member". */
 function FriendPicker({ bill, busy, setBusy, onRefresh, onClose, showToast }) {
   const { t } = useI18n()
   const [friends, setFriends]   = useState([])
@@ -51,7 +51,7 @@ function FriendPicker({ bill, busy, setBusy, onRefresh, onClose, showToast }) {
      still carries the server's legacy username fallback, so reading it would
      label this row with a login. `??` keeps a tab served by an older build
      working. */
-  const labelOf = (f) => (f?.remark || (f?.display_name_raw ?? f?.display_name) || '').trim() || t('common.member')
+  const labelOf = (f) => (friends.find(x => x.username === f?.username)?.remark || (f?.display_name_raw ?? f?.display_name) || '').trim() || t('common.member')
 
   function toggle(username) {
     setRefused([])

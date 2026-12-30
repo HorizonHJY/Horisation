@@ -142,8 +142,8 @@ def get_friends():
     ledger every member of that bill reads, so it uses the raw field and
     falls back to the neutral "Member" itself.
 
-    `remark` is the caller's private name for that friend. This is the only
-    response that carries it; whatever other people will read keeps the
+    `remark` is the caller's private name for that friend. No
+    other read carries it; whatever other people will read keeps the
     friend's own name.
     """
     me      = request.current_user['username']
@@ -211,7 +211,7 @@ def set_remark(username):
     if len(remark) > market_db.FRIEND_REMARK_MAX:
         return jsonify({'ok': False, 'error': f'At most {market_db.FRIEND_REMARK_MAX} characters.'}), 400
     if not market_db.set_friend_remark(request.current_user['username'], username, remark):
-        return jsonify({'ok': False, 'error': 'Not friends'}), 403
+        return jsonify({'ok': False, 'code': 'NOT_FRIENDS', 'error': 'Not friends'}), 403
     return jsonify({'ok': True, 'remark': remark})
 
 

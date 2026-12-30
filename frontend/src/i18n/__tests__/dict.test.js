@@ -427,7 +427,9 @@ const FOREIGN_CODES = [
                        'USERNAME_TAKEN', 'INVITE_REQUIRED', 'INVITE_INVALID', 'SIGNUP_FIELDS_REQUIRED', 'TERMS_REQUIRED', 'AI_CONSENT_REQUIRED',
                        'CREDENTIALS_REQUIRED', 'INVALID_ROLE', 'REGISTRATION_FAILED',
                        // Extend an invite code (auth_controller.py); text asserted in lib/__tests__/inviteDates.test.js.
-                       'INVITE_CODE_NOT_FOUND', 'INVITE_DATE_INVALID', 'INVITE_DATE_ORDER']
+                       'INVITE_CODE_NOT_FOUND', 'INVITE_DATE_INVALID', 'INVITE_DATE_ORDER',
+                       // Remark on someone who is no longer a friend (friends_controller.py).
+                       'NOT_FRIENDS']
 
 function backendErrorCodes() {
   const codes = new Set(DYNAMIC_CODES)

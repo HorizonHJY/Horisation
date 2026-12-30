@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
-from Backend.Controller import market_db, pet_db, tarot_db
+from Backend.Controller import friends_socket, market_db, pet_db, tarot_db
 from Backend.Controller.socketio_instance import socketio
 from tests.test_moderation import api  # noqa: F401  (fixture)
 
@@ -67,6 +67,8 @@ def test_no_other_read_carries_it(remarked, monkeypatch, user):
 def test_nothing_pushed_or_sent_carries_it(remarked, monkeypatch):
     sent = []
     real = socketio.emit
+    monkeypatch.setattr(friends_socket.online_registry, 'is_online', lambda u: False)
+    monkeypatch.setattr(friends_socket, '_schedule_push', lambda *a, **kw: sent.append(('push', a)))
     monkeypatch.setattr(socketio, 'emit', lambda event, payload=None, **kw: (
         sent.append((event, payload)), real(event, payload, **kw))[1])
     write(remarked, REMARK)
@@ -76,7 +78,7 @@ def test_nothing_pushed_or_sent_carries_it(remarked, monkeypatch):
     client.emit('chat_send', {'to_user': 'bob', 'content': 'Hi'})
     client.disconnect()
     remarked('POST', '/api/friends/bob/contact/request')
-    assert sent and REMARK not in repr(sent)
+    assert {'push', 'chat_message'} <= {kind for kind, _ in sent} and REMARK not in repr(sent)
 
 
 def test_unfriending_leaves_nothing_behind(remarked):
