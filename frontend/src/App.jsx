@@ -631,8 +631,8 @@ export default function App() {
             <Route path="/t/:planId/journal"  element={<PrivateRoute><TravelJournal /></PrivateRoute>} />
             <Route path="/bill-split"        element={<PrivateRoute><FeatureRoute feature="billSplit"><BillSplit /></FeatureRoute></PrivateRoute>} />
             <Route path="/tarot/history"     element={<PrivateRoute><TarotHistory /></PrivateRoute>} />
-            <Route path="/tarot/deck"        element={<PrivateRoute><TarotDeck /></PrivateRoute>} />
-            <Route path="/tarot/album"       element={<PrivateRoute><TarotDeck album /></PrivateRoute>} />
+            <Route path="/tarot/deck"        element={<PrivateRoute><TarotDeck key="deck" /></PrivateRoute>} />
+            <Route path="/tarot/album"       element={<PrivateRoute><TarotDeck key="album" album /></PrivateRoute>} />
             <Route path="/pet"               element={<PrivateRoute><Pet /></PrivateRoute>} />
             <Route path="/farm"              element={<PrivateRoute><Farm /></PrivateRoute>} />
           </Route>

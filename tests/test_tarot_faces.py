@@ -67,7 +67,10 @@ def test_every_listed_face_has_its_file_and_every_file_is_listed():
     for folder, ext in (('upgraded', 'jpg'), ('silhouette', 'webp'), ('thumb/upgraded', 'webp')):
         files = os.listdir(os.path.join(ROOT, 'frontend', 'public', 'tarot', folder))
         assert sorted(files) == sorted(f'{i}.{ext}' for i in tarot_controller.UPGRADED_FACES)
-    assert set(tarot_controller.UPGRADED_FACES) <= {c['id'] for c in tarot_controller._deck()}
+    deck = tarot_controller._deck()
+    assert set(tarot_controller.UPGRADED_FACES) <= {c['id'] for c in deck}
+    thumbs = {f for f in os.listdir(os.path.join(ROOT, 'frontend', 'public', 'tarot', 'thumb')) if f.endswith('.webp')}
+    assert thumbs == {c['img'].replace('.jpg', '.webp') for c in deck}
 
 
 def test_two_weeks_in_a_row(reader):

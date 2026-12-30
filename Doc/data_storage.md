@@ -538,7 +538,7 @@ Index: `(username, created_at)`.
 | username | TEXT | 所有者 |
 | card_id | TEXT | 牌 id，例 `m17`；图是 `frontend/public/tarot/upgraded/<card_id>.jpg` |
 | ref | TEXT | 因为什么得到：`first`（第一次翻牌）或连签当天 `YYYY-MM-DD`（America/Chicago） |
-| in_use | BOOLEAN | 用墨彩系列还是经典牌面，默认用墨彩，可在 `/tarot/deck` 改 |
+| in_use | BOOLEAN | 用墨彩系列还是经典牌面，默认用墨彩，可在 `/tarot/deck` 和 `/tarot/album` 改 |
 | created_at | DATETIME | UTC |
 
 `UNIQUE(username, card_id)`：同一张不会送两次。`UNIQUE(username, ref)`：同一个理由只送一次，重复请求和并发都靠它挡。
@@ -658,7 +658,8 @@ Backend/data/
 frontend/public/tarot/
 ├── *.jpg                ← 78 Rider–Waite–Smith scans, ~7.6 MB (git tracked, served by Nginx)
 ├── upgraded/*.jpg       ← upgraded card faces by card id, 78 files, 20 MB (git tracked)
-└── silhouette/*.webp    ← the same 78 as grey silhouettes, 0.25 MB (git tracked)
+├── silhouette/*.webp    ← the same 78 as grey silhouettes, 0.25 MB (git tracked)
+└── thumb/, thumb/upgraded/ ← small WebP copies of both series for /tarot/album, 156 files, 3.1 MB (git tracked)
 
 Cloudflare R2 bucket: horisation-market
 ├── listings/<id>/<img>.jpg
