@@ -37,12 +37,14 @@ for (const [width, theme, seconds] of [
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92 })
   await sleep(seconds * 1000)
   await cdp.send('Page.stopScreencast')
+  if (frames.length < 2) throw new Error(`No frames at ${width} ${theme}`)
 
   const name = (i) => `${String(i).padStart(5, '0')}.jpg`
   await Promise.all(frames.map((f, i) => fs.writeFile(path.join(dir, name(i)), f.data, 'base64')))
   await fs.writeFile(path.join(dir, 'frames.txt'), frames.slice(0, -1)
     .map((f, i) => `file ${name(i)}\nduration ${(frames[i + 1].at - f.at).toFixed(4)}\n`).join(''))
-  console.log(`${path.basename(dir)}: ${frames.length} frames in ${seconds} s`)
+  const track = await page.evaluate(() => document.querySelector('.holiday-decor [data-phase]')?.clientWidth)
+  console.log(`${path.basename(dir)}: ${frames.length} frames in ${seconds} s, track ${track} px`)
   await context.close()
 }
 await browser.close()

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { layoutFestival, lionPose, offstage, BAR_H, LIFT } from '../springFestival/layout.js'
+import { layoutFestival, lionPose, offstage, BAR_H, LIFT, LION } from '../springFestival/layout.js'
 
 test('the posts run from one string of firecrackers to the other', () => {
   for (const [width, phone] of [[1100, false], [304, true]]) {
@@ -16,7 +16,7 @@ test('the lion leaves on the right and comes in on the left, out of sight at bot
     const l = layoutFestival(width, phone)
     const { enter, exit } = offstage(l)
     assert.ok(enter.x + l.lion.w <= 0)
-    assert.ok(exit.x >= width)
+    assert.ok(exit.x - (LION.chaser / LION.w) * l.lion.w >= width - 0.01, 'its firecrackers still show')
   }
 })
 

@@ -78,7 +78,7 @@ function Lion() {
       <path d="M10 15.6 C18 9.6 32 8 46 13.6" stroke="#fff7e6" strokeWidth="2.7" strokeLinecap="round" strokeDasharray=".1 3.3" fill="none" />
 
       {/* the head */}
-      <g className="sf-head">
+      <g>
         <path d="M43.4 8.6 C40.4 4.6 42 1.4 46.6 2.6 C46.6 5 47 6.6 48.4 8 Z" fill="url(#sf-gold)" stroke="#b07a14" strokeWidth=".4" />
         <path d="M42 16.6 C42 8 49 2.6 57 3.4 C65 4.2 70.4 10.6 69.6 18 C69 24 65 27.4 60 28 C50 29 42 25 42 16.6 Z" fill="url(#sf-head)" />
         <path d="M53.4 5 C53.6 1.2 57.4 .6 58.6 4.6 Z" fill="url(#sf-gold)" stroke="#b07a14" strokeWidth=".4" />

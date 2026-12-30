@@ -23,11 +23,11 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - name: Prepare the browser and Chinese fonts
+      - name: Prepare the browser and Chinese fonts, and ffmpeg
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1 bootstrap@5.3.2 @fortawesome/fontawesome-free@6.4.0
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
-          sudo apt-get install -y fonts-noto-cjk
+          sudo apt-get install -y fonts-noto-cjk ffmpeg
       - name: Build with a mock socket and local copies of the CDN files
         run: |
           ./node_modules/.bin/vite build --config tests/vite.chatpill.config.js
@@ -49,7 +49,12 @@ jobs:
         run: node tests/holiday-ui-check.mjs
       - name: Record the top bar
         if: ${{ !cancelled() }}
-        run: node tests/holiday-preview.mjs
+        run: |
+          node tests/holiday-preview.mjs
+          for d in "$SHOT_DIR"/*/; do
+            ffmpeg -v error -f concat -i "$d/frames.txt" -pix_fmt yuv420p "${d%/}.mp4"
+            rm -r "$d"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

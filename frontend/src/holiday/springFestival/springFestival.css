@@ -62,8 +62,7 @@ html[data-holiday="springFestival"][data-theme="dark"] .sidebar {
 }
 .sf-lion__arc { width: 100%; height: 100%; }
 .sf-lion__art { display: block; width: 100%; height: 100%; overflow: visible; }
-.sf-head, .sf-jaw, .sf-leg, .sf-tail, .sf-chaser { transform-box: fill-box; }
-.sf-head { transform-origin: 20% 80%; }
+.sf-jaw, .sf-leg, .sf-tail, .sf-chaser { transform-box: fill-box; }
 .sf-jaw { transform-origin: 0 0; }
 .sf-leg { transform-origin: 50% 0; }
 .sf-tail { transform-origin: 100% 100%; }

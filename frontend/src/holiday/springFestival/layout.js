@@ -24,7 +24,7 @@ export function layoutFestival(width, phone) {
   // One post per pair of feet: the spacing is the distance between them.
   const lionW = Math.round(58 * scale)
   const spacing = ((LION.front - LION.rear) / LION.w) * lionW
-  const edge = crackerW + (compact ? 2 : 10)
+  const edge = crackerW + 2
 
   const count = Math.floor((width - 2 * edge) / spacing)
   if (count < 2) return { mode: 'none' }
