@@ -48,6 +48,8 @@ class User(Base):
     role            = Column(String(50),  nullable=False, default='user')
     email           = Column(String(200), default='')
     lang            = Column(String(2), nullable=False, default='', server_default='')
+    theme           = Column(String(6), nullable=False, default='', server_default='')
+    temp_unit       = Column(String(1), nullable=False, default='', server_default='')
     display_name    = Column(String(100), default='')
     is_active       = Column(Boolean, default=True)
     avatar_url      = Column(String(500), nullable=True)
@@ -494,6 +496,8 @@ def _migrate_columns():
         "ALTER TABLE listings ADD COLUMN condition TEXT NOT NULL DEFAULT 'new'",
         "ALTER TABLE friend_requests ADD COLUMN message TEXT",
         "ALTER TABLE user ADD COLUMN lang VARCHAR(2) NOT NULL DEFAULT ''",
+        "ALTER TABLE user ADD COLUMN theme VARCHAR(6) NOT NULL DEFAULT ''",
+        "ALTER TABLE user ADD COLUMN temp_unit VARCHAR(1) NOT NULL DEFAULT ''",
         "ALTER TABLE user ADD COLUMN contact_hidden BOOLEAN DEFAULT 0",
         "ALTER TABLE user ADD COLUMN contact_visibility VARCHAR(16) NOT NULL DEFAULT 'private'",
         "ALTER TABLE user ADD COLUMN address2 VARCHAR(200) NOT NULL DEFAULT ''",
@@ -847,6 +851,8 @@ def _user_to_dict(u: User) -> dict:
         'role':            u.role,
         'email':           u.email or '',
         'lang':            u.lang,
+        'theme':           u.theme,
+        'temp_unit':       u.temp_unit,
         'display_name':    u.display_name or u.username,
         'is_active':       u.is_active,
         'suspended_until': u.suspended_until,
@@ -1041,6 +1047,8 @@ def db_recent_online(limit: int = 10) -> List[dict]:
 
 
 CONTACT_FIELDS = {'phone': 50, 'wechat': 200, 'address': 200, 'address2': 200, 'postal_code': 20}
+# Settings picked from a fixed list and saved on the account; '' = never chosen.
+CHOICE_FIELDS = {'lang': ('en', 'zh'), 'theme': ('light', 'dark', 'system'), 'temp_unit': ('c', 'f')}
 
 
 def get_contact_settings(username: str) -> dict:
@@ -1055,7 +1063,7 @@ def get_contact_settings(username: str) -> dict:
             summary = ', '.join(v.display_name or v.username for v in viewers)
         return {
             **{key: getattr(u, key) or '' for key in CONTACT_FIELDS},
-            'lang': u.lang,
+            **{key: getattr(u, key) for key in CHOICE_FIELDS},
             'contact_visibility': visibility,
             'allowed': [v.username for v in viewers],
             'audience_summary': summary,
@@ -1066,10 +1074,11 @@ def update_contact_settings(username: str, data: dict) -> dict:
     if not isinstance(data, dict):
         raise ValueError('Settings must be an object')
     fields = {}
-    if 'lang' in data:
-        if data['lang'] not in ('en', 'zh', ''):
-            raise ValueError('lang must be en, zh, or empty string (unset)')
-        fields['lang'] = data['lang']
+    for key, choices in CHOICE_FIELDS.items():
+        if key in data:
+            if not isinstance(data[key], str) or data[key] not in ('', *choices):
+                raise ValueError(f"{key} must be one of {', '.join(choices)}, or empty (unset)")
+            fields[key] = data[key]
     for key, limit in CONTACT_FIELDS.items():
         if key in data:
             if not isinstance(data[key], str) or len(data[key]) > limit:
