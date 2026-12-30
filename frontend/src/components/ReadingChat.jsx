@@ -9,7 +9,8 @@ import { useI18n } from '../i18n'
  *   • drawer  — fixed sheet with scrim and close button (bazi still opens
  *     the questions from a button)
  *   • inline  — rendered straight into the document flow, no overlay, no
- *     close, no slide; sits under the reading so the input is already there
+ *     close, no slide; sits under the reading so the input is already there.
+ *     `plain` leaves out the empty line and the character count (home card)
  *
  * Turn shape, identical for tarot and bazi:
  *   { id, question, answer, state: 'pending' | 'done' | 'error', error }
@@ -20,7 +21,7 @@ const MAX_Q = 300
 export default function ReadingChat({
   open, onClose, title, subtitle, turns = [],
   onSend, busy = false, placeholder, footnote,
-  inline = false, starterQuestions = [],
+  inline = false, plain = false, starterQuestions = [],
 }) {
   const { t } = useI18n()
   const resolvedTitle = title ?? t('readingChat.defaultTitle')
@@ -79,7 +80,7 @@ export default function ReadingChat({
   const body = (
     <>
       <div className="rc__list" ref={listRef} aria-live="polite">
-        {turns.length === 0 && (
+        {turns.length === 0 && !plain && (
           <p className="rc__empty">
             {inline ? t('readingChat.emptyInline') : t('readingChat.emptyDrawer')}
           </p>
@@ -133,9 +134,9 @@ export default function ReadingChat({
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !isImeEnter(e)) send(e) }}
         />
         <div className="rc__row">
-          <span className="rc__hint">{q.length}/{MAX_Q}</span>
+          {!plain && <span className="rc__hint">{q.length}/{MAX_Q}</span>}
           <button type="submit" className="rc__send" disabled={busy || !q.trim()}>
-            {busy ? t('readingChat.sendingLabel') : t('readingChat.send')}
+            {lastState === 'pending' ? t('readingChat.sendingLabel') : t('readingChat.send')}
           </button>
         </div>
         {err && <p className="rc__a--err" role="alert">{err}</p>}

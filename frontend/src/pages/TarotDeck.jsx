@@ -6,6 +6,7 @@ import { pageIcon } from '../nav'
 import LoadState, { useLoad } from '../components/LoadState'
 import Modal from '../components/Modal'
 import { PageIcon } from '../components/PageShell'
+import StreakDays from '../components/StreakDays'
 
 /**
  * Two pages over the same 78 cards. The deck in use: each card with the face it
@@ -20,22 +21,11 @@ const upgradedSrc = f => f.upgraded_img || `silhouette/${f.id}.webp`
 /** The album shows 156 small cards, so it takes them from thumb/. */
 const thumb = src => (src.startsWith('silhouette/') ? src : `thumb/${src.replace('.jpg', '.webp')}`)
 
-/** The seven days of a round, with a small card on the days that win one. */
 function Streak({ step, due, next_in: nextIn, reward_days: rewardDays }) {
   const { t } = useI18n()
-  const label = [step > 0 && t('tarot.faces.stepAria', { n: step }), t('tarot.faces.short')].filter(Boolean).join(' · ')
   return (
     <section className="tarot-night daily-night face-streak">
-      <ol className="face-streak__days" aria-label={label}>
-        {[1, 2, 3, 4, 5, 6, 7].map(d => (
-          <li key={d} className={`face-streak__day${d <= step ? ' is-on' : ''}${rewardDays.includes(d) ? ' is-reward' : ''}`}>
-            <span className="face-streak__mark" aria-hidden="true">
-              {d <= step && <i className="fas fa-check" />}
-            </span>
-            {t('tarot.faces.day', { n: d })}
-          </li>
-        ))}
-      </ol>
+      <StreakDays step={step} rewardDays={rewardDays} />
       {nextIn == null && <p className="face-streak__all">{t('tarot.faces.all')}</p>}
       {due && <Link to="/home" className="face-btn">{t('tarot.faces.goFlip')}</Link>}
     </section>

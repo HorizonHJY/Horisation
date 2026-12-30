@@ -5999,22 +5999,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 .poll-bar__fill { height: 100%; background: var(--accent-text); border-radius: 999px; transition: width .25s ease; }
 .poll-result__text .home-tag { margin-left: 8px; }
 
-/* Daily card footer: the streak and the last seven days */
-.xp-streak {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border-medium);
-  font-family: var(--font-serif-cn); font-size: .82rem; color: var(--text-secondary);
-}
-.xp-streak__label { font-weight: 600; color: var(--text-primary); }
-.xp-streak__dots { display: inline-flex; gap: 7px; align-items: center; }
-.xp-dot {
-  width: 10px; height: 10px; border-radius: 50%;
-  background: transparent; border: 1.5px solid var(--border-medium);
-}
-.xp-dot--on { background: var(--accent); border-color: var(--accent); }
-.xp-dot--today { box-shadow: 0 0 0 2px var(--accent-soft); }
-.xp-dot--today:not(.xp-dot--on) { border-style: dashed; border-color: var(--accent); }
-
 /* ── 电子猫 (the cat: /pet, the profile card, the visitor's pat) ─────────────
    Cream, ink, powder blue and the serif. The stage is a cream disc; the
    chores are three big buttons that go quiet once done for the day. */
