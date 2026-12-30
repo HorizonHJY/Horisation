@@ -5,7 +5,7 @@ import React from 'react'
    `PageHead`: an <h1 class="page-title"> at the left edge, an optional line
    under it, and the page's own actions at the right. The frame and the title
    never narrow. Every title carries the page's icon, the one the sidebar
-   shows for it. A page whose content is a form, a questionnaire or long text
+   shows for it (the three Fun group pages have none). A page whose content is a form, a questionnaire or long text
    adds `page-shell--narrow` (and may set `--page-body-max`): everything under
    the head is then held to that width and centred, the head is not.
    Styles: index.css, "Page shell". Check: tests/page-shell-check.mjs. */

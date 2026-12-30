@@ -15,6 +15,8 @@ export const KIND = {
   tarot: 'surface', 'tarot-history': 'surface', 'tarot-deck': 'surface', bazi: 'surface',
   hormemo: 'app', farm: 'width-only',
 }
+// The Fun group pages: no title icon, and on a phone the title sits higher.
+const COVERS = new Set(['fun-tests', 'fun-games', 'fun-party'])
 const DESKTOP = 992
 const TITLE_PX = { desktop: 33.6, phone: 27.2 }   // .page-title: 2.1rem / 1.7rem
 // The title icon, in em of the title's own font size (index.css, PageIcon).
@@ -45,7 +47,8 @@ export function strictProblems(rows) {
     if (r.errors) out.push(`${where}: ${r.errors} console / page error(s)`)
     if (r.overflow && kind !== 'surface') out.push(`${where}: horizontal overflow`)
     if (kind === 'app') continue
-    out.push(...iconProblems(r, where))
+    if (!COVERS.has(r.page)) out.push(...iconProblems(r, where))
+    else if (r.icons) out.push(`${where}: ${r.icons} icon(s) in the title, expected none`)
     if (kind === 'surface') {
       if (r.h1 !== 1) out.push(`${where}: ${r.h1} visible h1`)
       if (r.page !== 'tarot-history' && Math.abs(r.tLeft) > 1) out.push(`${where}: title starts ${r.tLeft}px from the content edge`)
@@ -59,6 +62,7 @@ export function strictProblems(rows) {
     const want = width >= 768 ? TITLE_PX.desktop : TITLE_PX.phone
     if (Math.abs(r.size - want) > 0.2) out.push(`${where}: title ${r.size}px, expected ${want}px`)
     if (Math.abs(r.tLeft) > 1) out.push(`${where}: title starts ${r.tLeft}px from the content edge`)
+    if (COVERS.has(r.page) && width < 768) continue
     const key = r.at
     tops[key] ??= []
     tops[key].push([r.page, r.tTop])
