@@ -605,8 +605,9 @@ export function GroupPane({ group, categories, onClose, onChanged, showToast }) 
 
   const changeMessage = async (request) => {
     const r = await request
-    if (r.ok) await loadMessages()
-    else fail(r)
+    if (!r.ok) { fail(r); return }
+    loadMessages()
+    onChanged()   // the list may be showing the message that was recalled
   }
   // Someone recalled the message while it was being answered.
   const replyGone = !!replyTo && !!messages?.find(m => m.id === replyTo.id)?.deleted_at
@@ -704,7 +705,7 @@ export function GroupPane({ group, categories, onClose, onChanged, showToast }) 
                             quote={m.reply_to && quoteOf(m.reply_to)}
                             onQuote={() => { if (jumpToMessage(m.reply_to.id)) atNewest.current = false }}
                             onReact={emoji => changeMessage(api.put(`/api/groups/${detail.id}/messages/${m.id}/reaction`, { emoji }))}
-                            actions={messageActions(t, {
+                            actions={m.kind !== 'system' && messageActions(t, {
                               text: m.content,
                               notify: showToast,
                               onReply: () => { setReplyTo(m); draftRef.current?.focus({ preventScroll: true }) },

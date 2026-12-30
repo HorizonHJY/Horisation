@@ -865,6 +865,8 @@ export default function Friends() {
   const [chatLoadingOlder, setChatLoadingOlder] = useState(false)
   const [chatInput, setChatInput]     = useState('')
   const [replyTo, setReplyTo]         = useState(null)   // the message being answered
+  const replyToRef                    = useRef(null)
+  replyToRef.current = replyTo
   // Interest card attached to the next outgoing message. Set when the buyer
   // reaches out from a listing; cleared when they send or cancel. Only sent
   // to the server when the user hits send — never on mount, so closing the
@@ -1820,6 +1822,7 @@ export default function Friends() {
       flash(t('friends.toast.imageTooLarge'), 'danger'); return
     }
     setUploadingImage(true)
+    const answering = replyTo
     try {
       const form = new FormData()
       form.append('image', file)
@@ -1828,9 +1831,10 @@ export default function Friends() {
       if (!d.ok) { flash(d.error || t('friends.toast.uploadFailed'), 'danger'); return }
       // Treat an image like a text message: optimistic bubble + watchdog.
       const content  = `[img]${d.url}`
-      const clientId = insertPending(activeChat, content, replyTo)
-      emitChat(activeChat, content, clientId, replyTo?.id)
-      setReplyTo(null)
+      const reply = replyToRef.current === answering ? answering : null   // cancelled or sent with other words meanwhile
+      const clientId = insertPending(activeChat, content, reply)
+      emitChat(activeChat, content, clientId, reply?.id)
+      if (reply) setReplyTo(null)
     } catch (e) {
       flash(t('friends.toast.uploadFailed'), 'danger')
     } finally {
@@ -2160,7 +2164,7 @@ export default function Friends() {
                          onClick={() => setView('requests')} />
               )}
               {groupRows.length > 0 && (
-                <button type="button" className="fr-sec fr-sec--fold" onClick={foldGroups} aria-expanded={showGroups}>
+                <button type="button" className="fr-sec fr-sec--fold" onClick={foldGroups} aria-expanded={showGroups} disabled={!!chatFilter.trim()}>
                   <i className="fas fa-chevron-down" aria-hidden="true" />{t('friends.chats.groupsSection')}
                   {!showGroups && groupsUnread > 0 && <UnreadCount count={groupsUnread} />}
                 </button>

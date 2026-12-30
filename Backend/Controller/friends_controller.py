@@ -392,10 +392,10 @@ def recall_message(mid):
 @login_required
 def react_to_message(mid):
     """Body: {emoji: 'like' | 'heart' | 'question' | null}. null takes it back."""
-    emoji = (request.get_json(silent=True) or {}).get('emoji')
-    if emoji is not None and emoji not in market_db.REACTIONS:
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or body.get('emoji', '') not in (None, *market_db.REACTIONS):
         return jsonify({'ok': False, 'error': 'Unknown reaction'}), 400
-    return _update_message(mid, emoji=emoji)
+    return _update_message(mid, emoji=body['emoji'])
 
 
 @friends_bp.route('/<username>/read', methods=['POST'])

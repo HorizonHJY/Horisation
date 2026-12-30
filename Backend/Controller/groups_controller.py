@@ -295,6 +295,10 @@ def send_message(gid):
         return jsonify({'ok': False, 'error': 'Content is not allowed.', 'code': 'CONTENT_BLOCKED'}), 422
     m = market_db.post_group_message(gid, me, content, reply_to)
     _tell_members(gid, me)
+    from Backend.Service.visibility import exclude_for
+    excluded = exclude_for(me)
+    market_db.add_message_context(market_db.GroupMessage, gid, [m],
+        lambda mid, sender: excluded.allows('group_message', mid, sender))
     if reply_to:
         _push_reply(gid, me, m)
     return jsonify({'ok': True, 'message': m}), 201
@@ -303,10 +307,6 @@ def send_message(gid):
 def _push_reply(gid, me, message):
     """An ordinary group message only counts as unread; an answer to you is also a push."""
     from Backend.Service.stickers import clip, to_words
-    from Backend.Service.visibility import exclude_for
-    excluded = exclude_for(me)
-    market_db.add_message_context(market_db.GroupMessage, gid, [message],
-        lambda mid, sender: excluded.allows('group_message', mid, sender))
     author = message['reply_to']['sender']
     if not author or author == me or not market_db.is_group_member(gid, author):
         return
@@ -326,11 +326,12 @@ def _push_reply(gid, me, message):
 @login_required
 def react_to_message(gid, mid):
     """Body: {emoji: 'like' | 'heart' | 'question' | null}. null takes it back."""
+    from Backend.Service.visibility import exclude_for
     me = request.current_user['username']
-    emoji = _body().get('emoji')
-    if emoji is not None and emoji not in market_db.REACTIONS:
+    emoji = _body().get('emoji', '')
+    if emoji not in (None, *market_db.REACTIONS):
         raise market_db.GroupError('Unknown reaction')
-    market_db.react_to_group_message(gid, mid, me, emoji)
+    market_db.react_to_group_message(gid, mid, me, emoji, exclude_for(me))
     _tell_members(gid, me)
     return jsonify({'ok': True})
 

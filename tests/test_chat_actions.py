@@ -110,6 +110,10 @@ def test_private_reaction_is_one_a_person(api):
 def test_private_actions_are_closed_to_everyone_else(api):
     message = say('alice', 'Hello')
     assert react(api, message['id'], 'fire').status_code == 400
+    react(api, message['id'], 'like')
+    for body in ({'json': [1]}, {'json': {}}, {'data': 'x'}):    # none of these takes the reaction back
+        assert api('PUT', f"/api/friends/messages/{message['id']}/reaction", **body).status_code == 400
+    assert history(api)[message['id']]['reactions']
     assert react(api, message['id'], 'like', 'carol').status_code == 404
     assert api('DELETE', f"/api/friends/messages/{message['id']}", user='carol').status_code == 404
     assert react(api, message['id'], 'like', None).status_code == 401
@@ -210,7 +214,11 @@ def test_group_quotes_and_reactions_hide_people_you_blocked(api, group):
     rude = group.send('Rude', 'bob').json['message']
     quoting = group.send('Really?', 'carol', rude['id']).json['message']
     group('PUT', f"/messages/{quoting['id']}/reaction", 'bob', json={'emoji': 'like'})
+    mine = group.send('Nice day').json['message']
+    assert mine['reply_to'] is None and mine['reactions'] == []
     api('POST', '/api/moderation/blocks/bob')
+    for mid, user in ((mine['id'], 'bob'), (rude['id'], 'alice')):
+        assert group('PUT', f'/messages/{mid}/reaction', user, json={'emoji': 'like'}).status_code == 404
     seen = group.read()
     assert rude['id'] not in seen
     assert seen[quoting['id']]['reply_to'] == {'id': rude['id'], 'sender': None, 'content': None, 'sender_display': ''}

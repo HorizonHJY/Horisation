@@ -20,8 +20,8 @@ const { base, stop } = await ensureServer()
 const browser = await launchBrowser(pw[BROWSER] || pw.default[BROWSER])
 let passed = 0
 const failures = []
-const LONG = '植物园'      // the long message from Mia
-const MINE = '可以啊'
+const LONG = 121      // the long message from Mia
+const MINE = 122      // my short answer, quoted by the message pushed below
 
 for (const { name, width, height, touch, theme, lang } of [
   { name: 'iphone', width: 390, height: 844, touch: true, theme: 'light', lang: 'zh' },
@@ -48,7 +48,7 @@ for (const { name, width, height, touch, theme, lang } of [
   await quietInit(page, lang, theme)
   const shot = (what) => page.screenshot({ path: path.join(OUT, `${name}-${what}.png`) })
   const fits = async (where) => check(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${where}: the page is wider than the screen`)
-  const bubble = (text) => page.locator('.fr-msg', { hasText: text }).last()
+  const bubble = (id) => page.locator(`#fr-msg-${id}`)
   const press = (sel) => touch ? sel.tap() : sel.click()
 
   /** A finger on the bubble for `ms`, `drift` px lower at the end. Real input in Chromium; WebKit's driver has only taps, so events there. */
@@ -65,10 +65,11 @@ for (const { name, width, height, touch, theme, lang } of [
       await send('touchEnd')
       await cdp.detach()
     } else {
+      // As on iOS, a touchend that nobody prevented is followed by a click under the finger.
       const send = (type, dy = 0) => target.evaluate((el, [type, x, y]) => {
         const e = new Event(type, { bubbles: true, cancelable: true })
         e.touches = type === 'touchend' ? [] : [{ clientX: x, clientY: y }]
-        el.dispatchEvent(e)
+        if (el.dispatchEvent(e) && type === 'touchend') el.click()
       }, [type, x, y - dy])
       await send('touchstart')
       if (drift) await send('touchmove', drift)
@@ -77,9 +78,9 @@ for (const { name, width, height, touch, theme, lang } of [
     }
     await sleep(80)
   }
-  const openMenu = async (text) => {
-    if (touch) await finger(bubble(text))
-    else { await bubble(text).hover(); await bubble(text).locator('.fr-msg__more').click() }
+  const openMenu = async (id) => {
+    if (touch) await finger(bubble(id))
+    else { await bubble(id).hover(); await bubble(id).locator('.fr-msg__more').click() }
     await page.waitForSelector('.fr-act__menu')
   }
   const pick = (n) => press(page.locator('.fr-act .fr-menu__item').nth(n))    // reply, copy, recall
@@ -105,6 +106,9 @@ for (const { name, width, height, touch, theme, lang } of [
     await page.waitForSelector('.fr-sec--fold')
     check(!(await rows()).includes('周末爬山'), 'the fold is forgotten after a reload')
     await press(page.locator('.fr-sec--fold'))
+    await page.locator('.fr-rail .search input').fill('周末')
+    check(await page.locator('.fr-sec--fold').isDisabled(), 'the heading can be folded while searching, with nothing to see')
+    await page.locator('.fr-rail .search input').fill('')
 
     // ── A private chat ──
     await press(page.locator('.fr-conv', { hasText: 'Mia' }).last())
@@ -161,30 +165,33 @@ for (const { name, width, height, touch, theme, lang } of [
     const sent = await page.evaluate(() => window.__hzFakeSocket.emitted.filter(e => e.event === 'chat_send').at(-1)?.args[0])
     check(sent?.reply_to === 121 && sent.content === 'OK 123', `the reply was sent without its quote: ${JSON.stringify(sent)}`)
     check(await page.locator('.fr-draft__reply').count() === 0, 'the reply bar stays after sending')
-    check(await bubble('OK 123').locator('.fr-quote').count() === 1, 'the sent reply shows no quote')
+    check(await page.locator('.fr-msg', { hasText: 'OK 123' }).locator('.fr-quote').count() === 1, 'the sent reply shows no quote')
 
     // The other side: a reply comes in, then that message is recalled.
     const push = (event, m) => page.evaluate(([event, m]) => window.__hzFakeSocket.receive(event, m), [event, m])
-    const msg = { id: 900, sender: 'mia', room_key: `${ME}:mia`, content: 'see you', created_at: new Date().toISOString(), deleted_at: null, reactions: [], reply_to: { id: 122, sender: ME, content: MINE } }
+    const msg = { id: 900, sender: 'mia', room_key: `${ME}:mia`, content: 'see you', created_at: new Date().toISOString(), deleted_at: null, reactions: [], reply_to: { id: 122, sender: ME, content: '可以啊' } }
     await push('chat_message', msg)
     await sleep(150)
-    check(await bubble('see you').locator('.fr-quote', { hasText: MINE }).count() === 1, 'an incoming reply shows no quote')
+    check(await bubble(900).locator('.fr-quote', { hasText: '可以啊' }).count() === 1, 'an incoming reply shows no quote')
     await push('chat_message_update', { ...msg, reactions: [{ username: 'mia', emoji: 'heart' }] })
     await sleep(100)
-    check(await bubble('see you').locator('.fr-react').count() === 1, 'a reaction from the other side does not show live')
+    check(await bubble(900).locator('.fr-react').count() === 1, 'a reaction from the other side does not show live')
 
     // Recall your own; it goes from the quote as well.
-    await openMenu('see you')
+    await openMenu(900)
+    if (!touch) {
+      await page.keyboard.press('Shift+Tab')
+      check(await page.evaluate(() => document.activeElement.matches('.fr-act .fr-menu__item:last-child')), 'Tab leaves the menu')
+    }
     await page.keyboard.press('Escape')
     await sleep(80)
     check(await page.locator('.fr-act').count() === 0 && await page.locator('.fr-compose').count() === 1, 'Escape closes more than the menu')
-    const mine = page.locator('#fr-msg-122')
-    if (touch) await finger(mine); else { await mine.hover(); await mine.locator('.fr-msg__more').click() }
+    await openMenu(MINE)
     check(await page.locator('.fr-act .fr-menu__item').count() === 3, 'your own message has no recall')
     await pick(2)
     await page.waitForFunction(() => document.querySelectorAll('.fr-recalled').length === 2)
     check(last()[0] === 'DELETE' && last()[1] === '/api/friends/messages/122', `recall not sent: ${last()}`)
-    check(await bubble('see you').locator('.fr-quote:disabled').count() === 1, 'a quote still shows the recalled text')
+    check(await bubble(900).locator('.fr-quote:disabled').count() === 1, 'a quote still shows the recalled text')
     await push('chat_message_update', { ...msg, content: '', deleted_at: new Date().toISOString() })
     await page.waitForFunction(() => document.querySelectorAll('.fr-recalled').length === 3)
     await sleep(100)
@@ -210,7 +217,7 @@ for (const { name, width, height, touch, theme, lang } of [
     await shot('7-group')
     await press(page.locator('.fr-quote').first())
     check(await page.waitForSelector('#fr-msg-3.is-flash', { timeout: 2000 }).then(() => true, () => false), 'a quote does not lead to its message')
-    await openMenu('南门')
+    await openMenu(1)
     check(await page.locator('.fr-act .fr-menu__item').count() === 2, "someone else's message can be recalled")
     check(await inside(), 'group: part of the menu is out of reach')
     await pick(0)

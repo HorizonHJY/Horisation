@@ -28,10 +28,10 @@ export async function loadPlaywright() {
   process.exit(2)
 }
 
-export async function launchBrowser(chromium) {
+export async function launchBrowser(engine) {
   const opts = { headless: true }
-  if (process.env.CHROME_PATH) opts.executablePath = process.env.CHROME_PATH
-  return chromium.launch(opts)
+  if (process.env.CHROME_PATH && engine.name() === 'chromium') opts.executablePath = process.env.CHROME_PATH
+  return engine.launch(opts)
 }
 
 /** Start Vite unless TEST_URL points at a running server. Returns { base, stop }. */

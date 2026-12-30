@@ -118,11 +118,14 @@ function MessageMenu({ bubble, isMe, takeFocus, mine, onReact, actions, onClose 
   leaving.current = leave
   useEffect(() => {
     if (takeFocus) ref.current.querySelector('button').focus({ preventScroll: true })
-    // Capture, so that Escape closes this menu and not the chat under it.
+    // Capture, so that Escape closes this menu and not the chat under it. Tab and the arrows stay in the menu.
     const onKey = (e) => {
-      if (e.key !== 'Escape') return
-      e.stopPropagation()
-      leaving.current()
+      if (e.key === 'Escape') { e.stopPropagation(); leaving.current(); return }
+      if (!/^(Tab|Arrow)/.test(e.key)) return
+      e.preventDefault()
+      const items = [...ref.current.querySelectorAll('button')]
+      const step = e.shiftKey || /Up|Left/.test(e.key) ? items.length - 1 : 1
+      items[(items.indexOf(document.activeElement) + step) % items.length].focus()
     }
     const onResize = () => leaving.current()
     document.addEventListener('keydown', onKey, true)

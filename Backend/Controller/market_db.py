@@ -2712,7 +2712,10 @@ def add_message_context(model, room, messages, allows, hidden_users=frozenset())
         quoted = {q.id: q for q in s.query(model).filter(model.id.in_(reply_ids))
                   if q.deleted_at is None and allows(q.id, q.sender)} if reply_ids else {}
         reactions = {}
-        for r in s.query(MessageReaction).filter_by(room=room).order_by(MessageReaction.created_at):
+        rows = s.query(MessageReaction).filter_by(room=room)
+        if len(messages) == 1:   # one message sent or changed: not the whole room's reactions
+            rows = rows.filter_by(message_id=messages[0]['id'])
+        for r in rows.order_by(MessageReaction.created_at):
             if r.username not in hidden_users:
                 reactions.setdefault(r.message_id, []).append({'username': r.username, 'emoji': r.emoji})
         for m in messages:
@@ -3007,10 +3010,12 @@ def post_group_message(gid, sender, content, reply_to=None):
         return _group_msg_to_dict(m)
 
 
-def react_to_group_message(gid, mid, username, emoji):
+def react_to_group_message(gid, mid, username, emoji, exclude):
+    """Only to a message this member can see: not a hidden one or a blocked person's."""
     with _group_write() as s:
         _active_membership(s, gid, username)
-        if not s.query(GroupMessage).filter_by(id=mid, group_id=gid, kind='text', deleted_at=None).first():
+        m = s.query(GroupMessage).filter_by(id=mid, group_id=gid, kind='text', deleted_at=None).first()
+        if not m or not exclude.allows('group_message', m.id, m.sender):
             raise GroupError('Message not found', 404)
         _set_reaction(s, mid, gid, username, emoji)
 
