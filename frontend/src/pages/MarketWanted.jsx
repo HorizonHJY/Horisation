@@ -6,6 +6,7 @@ import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
 import { ConfirmDialog } from '../components/Modal'
 import FilterSheet, { FilterTrigger, FilterChips } from '../components/FilterSheet'
+import ReportMenu from '../components/ReportMenu'
 import { useI18n, errText } from '../i18n'
 import { WANTED_CONDITION_CODES, enumLabel, categoryName } from '../lib/marketEnums'
 import { wantedBrowseSchema, wantedMatches } from '../lib/marketFilters'
@@ -55,7 +56,7 @@ function categoryLabel(categories, slug, lang, t) {
 }
 
 // ── Card ──────────────────────────────────────────────────────────
-function WantedCard({ w, categories, me, onReachOut, onFulfill, onReopen, onDelete }) {
+function WantedCard({ w, categories, me, onReachOut, onFulfill, onReopen, onDelete, onNote, onBlocked }) {
   const { t, lang, fmt } = useI18n()
   const cat = categoryLabel(categories, w.category, lang, t)
   const isMine = me && me === w.buyer
@@ -69,6 +70,9 @@ function WantedCard({ w, categories, me, onReachOut, onFulfill, onReopen, onDele
           <i className={`fas ${cat.icon} me-1`} aria-hidden="true" />
           {cat.name}
         </span>
+        <ReportMenu target={{ type: 'wanted', id: w.id }} owner={w.buyer}
+                    ownerName={w.buyer_display || t('common.member')}
+                    onDone={onNote} onBlockChange={onBlocked} />
       </header>
 
       <div className="wanted-card__meta">
@@ -324,7 +328,8 @@ export default function MarketWanted({ categories, user, showToast }) {
           {shown.map(w => (
             <WantedCard key={w.id} w={w} categories={categories} me={me}
                         onReachOut={reachOut} onFulfill={fulfill}
-                        onReopen={reopen} onDelete={confirmThenDelete} />
+                        onReopen={reopen} onDelete={confirmThenDelete}
+                        onNote={showToast} onBlocked={() => list.reload()} />
           ))}
         </div>
       )}

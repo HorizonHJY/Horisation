@@ -291,3 +291,19 @@ Set to **Full** or **Full (strict)**
 - Only ports 80 and 443 open publicly
 - SSH restricted to specific IP
 - Gunicorn not exposed to internet
+
+## App Store 审核账号
+
+审核员登录用的两个账号和一些示例内容，由 `scripts/seed_review_account.py` 准备。在服务器的项目目录里用网站的 Python 运行：
+
+```bash
+cd ~/Horisation
+REVIEW_PASSWORD='自己定一个密码' ~/venv311/bin/python scripts/seed_review_account.py
+```
+
+- 会建 `appreview`、`appreview2`（普通用户，条款和 AI 说明已同意，审核员不会被弹窗挡住）、邀请码 `APPREVIEW`（一年）、每人一件带照片的商品、每人一条留言、互为好友和六句聊天、一条主页留言。
+- 可以重复运行：已经有的不会再建一份。
+- 不设 `REVIEW_PASSWORD` 时生成一个随机密码，只打印这一次，把它填进 App Store Connect。已有账号的密码不变，要换就加 `--reset-password`。
+- 照片要传到 R2；服务器上没有 R2 配置时加 `--no-photos`，或者看输出里的 WARNING。
+- 审核结束后 `--deactivate` 停用两个账号，下次送审前 `--activate`。
+- 邀请码没有「只能用一次」的功能，审核结束后在 用户管理 → 邀请码 里删掉 `APPREVIEW`。

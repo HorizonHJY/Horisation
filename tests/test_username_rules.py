@@ -63,7 +63,7 @@ def _legacy(username, password=PW, role='user'):
 def _signup(client, username, display_name='', invite=INVITE, password=PW):
     return client.post('/api/auth/signup', json={
         'username': username, 'display_name': display_name,
-        'password': password, 'invite_code': invite})
+        'password': password, 'invite_code': invite, 'accepted_terms': True})
 
 
 def _usernames():
@@ -182,7 +182,7 @@ def test_signup_submits_are_rate_limited_per_invite_code_across_clients(app, mon
     monkeypatch.setattr(auth_controller, '_SIGNUP_PER_INVITE', 4)
     _legacy('taken_name')
     codes = [app.test_client().post('/api/auth/signup', headers={'CF-Connecting-IP': f'198.51.100.{i}'}, json={
-        'username': 'taken_name', 'password': PW, 'invite_code': INVITE}).get_json()['code'] for i in range(6)]
+        'username': 'taken_name', 'password': PW, 'invite_code': INVITE, 'accepted_terms': True}).get_json()['code'] for i in range(6)]
     assert codes == ['USERNAME_TAKEN'] * 4 + ['RATE_LIMITED'] * 2
 
 
@@ -198,7 +198,7 @@ def test_a_flood_of_made_up_clients_neither_grows_the_table_nor_locks_people_out
     assert _check(client, 'some_name', headers={'CF-Connecting-IP': '192.0.2.77'}).status_code == 429
     # A real person arriving from a new address during the flood still gets in.
     r = app.test_client().post('/api/auth/signup', headers={'CF-Connecting-IP': '192.0.2.1'}, json={
-        'username': 'real_friend', 'password': PW, 'invite_code': INVITE})
+        'username': 'real_friend', 'password': PW, 'invite_code': INVITE, 'accepted_terms': True})
     assert r.status_code == 200 and r.get_json()['user']['username'] == 'real_friend'
 
 

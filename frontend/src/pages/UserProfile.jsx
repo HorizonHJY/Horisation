@@ -4,7 +4,8 @@ import { api } from '../api'
 import AddFriendButton from '../components/AddFriendButton'
 import { useAuth } from '../App'
 import HandLoader from '../components/HandLoader'
-import { TabBar } from '../components/ModuleShell'
+import { TabBar, Toast, useToast } from '../components/ModuleShell'
+import ReportMenu from '../components/ReportMenu'
 import { fmtDateJoin } from '../utils'
 import ReviewComposer from '../components/ReviewComposer'
 import Cat from '../components/CatArt'
@@ -53,11 +54,24 @@ export default function UserProfile() {
   const [wallDraft, setDraft] = useState('')
   const [wallSaving, setWallSaving] = useState(false)
   const [wallErr, setWallErr] = useState('')
+  const [toast, showToast] = useToast()
+  const [blockedByMe, setBlockedByMe] = useState(false)
 
   const loadReviews = useCallback(async () => {
     const r = await api.get(`/api/auth/users/${username}/reviews`)
     if (r.ok) setReviewsData({ avg: r.avg, count: r.count, reviews: r.reviews || [] })
   }, [username])
+
+  // Whether I blocked this person: decides Block or Unblock in the menu.
+  useEffect(() => {
+    setBlockedByMe(false)
+    if (!me || me.isGuest || me.username === username) return
+    let live = true
+    api.get('/api/moderation/blocks').then(r => {
+      if (live && r.ok) setBlockedByMe((r.blocks || []).some(b => b.username === username))
+    })
+    return () => { live = false }
+  }, [username, me?.username])
 
   const loadWall = useCallback(async () => {
     const r = await api.get(`/api/auth/users/${username}/wall`)
@@ -254,6 +268,14 @@ export default function UserProfile() {
               </button>
             )}
             <ShareButton path={`/u/${username}`} name={pageTitle} />
+            <ReportMenu
+              target={{ type: 'user', id: username }}
+              owner={username}
+              ownerName={profile.display_name || username}
+              blocked={blockedByMe}
+              onDone={showToast}
+              onBlockChange={(_, on) => setBlockedByMe(on)}
+            />
           </div>
         </div>
 
@@ -421,7 +443,7 @@ export default function UserProfile() {
                   {t('profile.reviews.summary', { avg: rating.avg, count: rating.count })}
                 </div>
                 {reviewsData.reviews.map(r => (
-                  <ReviewItem key={r.id} review={r} />
+                  <ReviewItem key={r.id} review={r} onNote={showToast} />
                 ))}
               </div>
             )}
@@ -475,6 +497,7 @@ export default function UserProfile() {
                     post={p}
                     canDelete={!!me && (me.username === p.author || me.role === 'admin')}
                     onDelete={() => removeWall(p.id)}
+                    onNote={showToast}
                   />
                 ))}
               </div>
@@ -482,11 +505,12 @@ export default function UserProfile() {
           </div>
         )}
       </div>
+      <Toast toast={toast} />
     </div>
   )
 }
 
-function ReviewItem({ review }) {
+function ReviewItem({ review, onNote }) {
   const { t } = useI18n()
   // Codes from the server; rows written before the code migration may still
   // arrive as Chinese text and reviewTagLabel maps those too.
@@ -517,7 +541,11 @@ function ReviewItem({ review }) {
             <span style={{ color: '#ddd' }}>{'★'.repeat(5 - review.rating)}</span>
           </span>
         </div>
-        <span className="small text-muted">{fmtDateJoin(review.created_at)}</span>
+        <div className="d-flex align-items-center gap-2">
+          <span className="small text-muted">{fmtDateJoin(review.created_at)}</span>
+          <ReportMenu target={{ type: 'review', id: review.id }} owner={review.from_user}
+                      ownerName={review.from_display || review.from_user} onDone={onNote} />
+        </div>
       </div>
       {review.listing_title && (
         <div className="small text-muted mt-1">
@@ -551,7 +579,7 @@ function WallDeleteButton({ onDelete }) {
   )
 }
 
-function WallItem({ post, canDelete, onDelete }) {
+function WallItem({ post, canDelete, onDelete, onNote }) {
   return (
     <div className="p-2 rounded d-flex gap-2" style={{ background: '#fff', border: '1px solid var(--border-soft, #e8e2d4)' }}>
       {post.author_avatar
@@ -569,6 +597,8 @@ function WallItem({ post, canDelete, onDelete }) {
           </Link>
           <div className="d-flex align-items-center gap-2">
             <span className="small text-muted">{fmtDateJoin(post.created_at)}</span>
+            <ReportMenu target={{ type: 'wall_post', id: post.id }} owner={post.author}
+                        ownerName={post.author_display || post.author} onDone={onNote} />
             {canDelete && (
               <WallDeleteButton onDelete={onDelete} />
             )}

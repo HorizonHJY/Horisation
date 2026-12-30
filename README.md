@@ -10,10 +10,14 @@ A private web platform for close friends — tools, community, and games in one 
 
 | Feature | Description |
 |---------|-------------|
+| [**iOS App shell**](ios-app/README.md) | A thin Capacitor wrapper that opens the live site as an iPhone / iPad App; built and installed from Xcode. Not on the App Store yet: what is left is in [Doc/ios](Doc/ios/README.md) |
 | [**Navigation**](Doc/navigation.md) | Five sections: Home, Community, Social, Fun (Tests, Games, Party) and Tools. On a phone, a floating glass bar at the bottom switches between the pages of the current section |
 | **Market** | Second-hand trading — listings with photos, categories, and a two-step deal flow (interest → seller accepts → buyer confirms received). My Listings exports as a PDF document or one long image, drawn on the server; the PDF has a cover and one page per item, and the seller picks its file name and which contact details (address, phone, WeChat) go on the cover, none by default |
 | [**Tasks**](Doc/plans/2026-12-24-tasks-offer-help.md) | Task board with two kinds of post: *Need help* (a job with a bounty) and *I can help* (a service you offer, closed and reopened by you). Filter by kind, message the poster directly |
 | [**Message Board**](Doc/data_storage.md#table-messages-message-board) | Threaded replies and likes; optional anonymous posts |
+| [**Report and block**](Doc/ios/README.md) | Report a listing, post, message or person from its `···` button; block someone so neither side sees or messages the other; admins answer reports in User Management |
+| [**Delete account**](Doc/ios/README.md) | Settings → Account: a member deletes their own account with their password; their posts and personal records go, messages others received stay under 已注销用户 |
+| [**Terms and privacy**](Doc/ios/README.md) | `/terms` and `/privacy`, open to everyone, in Chinese and English; sign-up asks for agreement, older accounts are asked once, and the first AI reading asks before anything is sent to the AI provider. |
 | [**Cat stickers**](Doc/stickers.md) | 17 stickers of Horizon's cat, sent inline in friend chat, group chat and the Message Board |
 | [**Holiday themes**](Doc/holidays.md) | Seasonal decoration on the top bar, sidebar and sign-in page; on and off by date (Christmas, 21–27 December; Spring Festival, New Year's Eve to the sixth day) |
 | [**Site announcements**](Doc/announcements.md) | Horizon-curated bilingual notices, cross-device unread banner and guest-readable Home card |

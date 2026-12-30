@@ -13,6 +13,7 @@ import { useLoading } from '../components/LoadingOverlay'
 import { useSocketEvent } from '../components/SocketProvider'
 import { Avatar, ChatHead, SendButton, StickerPanel, dayLabel } from '../components/ChatParts'
 import { StickerText, StickerToggle, useStickerInput } from '../components/Stickers'
+import { ReportDialog } from '../components/ReportMenu'
 import './Groups.css'
 
 const VISIBILITY_CODES = ['public', 'private']
@@ -635,6 +636,7 @@ export function GroupPane({ group, categories, onClose, onChanged, showToast }) 
   }
 
   const closeDialog = () => setDialog(null)
+  const [reporting, setReporting] = useState(null)   // the group message being reported
   const menu = isMember && [
     { icon: 'fa-users', label: t('groups.room.members'), onClick: () => setDialog('members') },
     isOwner && { icon: 'fa-user-plus', label: t('groups.room.invite'), onClick: () => setDialog('invite') },
@@ -684,7 +686,9 @@ export function GroupPane({ group, categories, onClose, onChanged, showToast }) 
                   <small>
                     {fmt.time(m.created_at)}
                     {!isMe && <> · <button type="button" className="fr-msg__retry"
-                      onClick={() => { setDraft(`@${m.sender} `); draftRef.current?.focus() }}>{t('groups.reply')}</button></>}
+                      onClick={() => { setDraft(`@${m.sender} `); draftRef.current?.focus() }}>{t('groups.reply')}</button>
+                      {' · '}<button type="button" className="fr-msg__retry"
+                      onClick={() => setReporting(m)}>{t('moderation.report.action')}</button></>}
                   </small>
                 </div>
               )
@@ -716,6 +720,11 @@ export function GroupPane({ group, categories, onClose, onChanged, showToast }) 
             <SendButton onClick={sendMsg} disabled={!draft.trim()} />
           </div>
           <StickerPanel id="gr-stickers" stickers={stickers} onSettled={keepNewest} />
+          {reporting && (
+            <ReportDialog target={{ type: 'group_message', id: reporting.id }}
+                          onClose={() => setReporting(null)}
+                          onDone={(line) => { setReporting(null); showToast(line) }} />
+          )}
         </>
       )}
 

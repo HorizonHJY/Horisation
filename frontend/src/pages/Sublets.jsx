@@ -9,6 +9,7 @@ import { useAuth } from '../App'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import LoadState, { useLoad } from '../components/LoadState'
 import { useI18n, usePageTitle } from '../i18n'
+import ReportMenu from '../components/ReportMenu'
 
 /* Sublets — short-term apartment rentals.
    Three sub-tabs: Browse / My Sublets / Post.
@@ -117,7 +118,7 @@ function SubletCard({ s, me, onOpen }) {
 }
 
 // ── Detail modal ─────────────────────────────────────────────────
-function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen, onDelete }) {
+function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen, onDelete, onNote, onBlocked }) {
   const { t, fmt } = useI18n()
   const [imgIndex, setImgIndex] = useState(0)
   const isMine  = me && me === sublet.owner_username
@@ -133,7 +134,15 @@ function SubletDetailModal({ sublet, me, onClose, onEdit, onMarkTaken, onReopen,
             <h5 className="modal-title fw-semibold" id={titleId}>
               {sublet.apartment}
             </h5>
-            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
+            <ReportMenu
+              className="ms-auto"
+              target={{ type: 'sublet', id: sublet.id }}
+              owner={sublet.owner_username}
+              ownerName={sublet.owner_display || sublet.owner_username}
+              onDone={onNote}
+              onBlockChange={onBlocked}
+            />
+            <button type="button" className="btn-close ms-2" aria-label={t('common.close')} onClick={onClose} />
           </div>
 
           <div className="modal-body">
@@ -590,6 +599,8 @@ export default function Sublets() {
           onMarkTaken={markTaken}
           onReopen={reopen}
           onDelete={confirmThenDelete}
+          onNote={showToast}
+          onBlocked={() => { setDetail(null); list.reload() }}
         />
       )}
 

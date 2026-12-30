@@ -395,6 +395,7 @@ const en = {
     "or": "or",
     "guest": "Continue as guest",
     "invalidCredentials": "Invalid username or password",
+    "accountDeleted": "Your account has been deleted.",
     "connectionError": "Connection error. Please try again.",
     "credentialsRequired": "Enter both your username and password.",
     "loginFailed": "Sign-in failed on the server. Please try again in a moment.",
@@ -2175,6 +2176,29 @@ const en = {
     }
   },
   "profile": {
+    "deleteAccount": {
+      "title": "Delete account",
+      "intro": "Removes your account and what you posted. This cannot be undone.",
+      "open": "Delete my account",
+      "lead": "Deleting your account is immediate and cannot be undone:",
+      "bullet": {
+        "listings": "Your listings, wanted posts, housing posts and tasks are deleted, with their photos.",
+        "readings": "Your tarot and BaZi readings, memos, test results, cat and farm are deleted.",
+        "messages": "Messages and reviews you sent stay for the people who received them, shown as from a deleted account.",
+        "shared": "Groups, trips and bills you created pass to another member; ones with nobody else are deleted.",
+        "username": "Your username is retired. Nobody, including you, can register it again."
+      },
+      "password": "Your password",
+      "typeToConfirm": "Type {word} to confirm",
+      "confirmWord": "DELETE",
+      "confirm": "Delete my account",
+      "errors": {
+        "INVALID_PASSWORD": "That password is not right.",
+        "ROOT_ACCOUNT": "This account cannot be deleted.",
+        "TOO_MANY": "Wait a few seconds and try again.",
+        "generic": "Could not delete the account. Nothing was changed."
+      }
+    },
     "listings": "Listings",
     "sold": "Sold",
     "empty": "No listings yet.",
@@ -2589,6 +2613,8 @@ const en = {
     "INVITE_DATE_INVALID": "Pick a valid date.",
     "INVITE_DATE_ORDER": "The new end date cannot be before the start date.",
     "SIGNUP_FIELDS_REQUIRED": "Fill in the invite code, username and password.",
+    "TERMS_REQUIRED": "You need to be 18 or older and agree to the Terms of Use and the Privacy Policy.",
+    "AI_CONSENT_REQUIRED": "Agree to the AI notice first.",
     "CREDENTIALS_REQUIRED": "Fill in the username and password.",
     "INVALID_ROLE": "That role does not exist.",
     "REGISTRATION_FAILED": "The account could not be created on the server. Please try again in a moment.",
@@ -3031,7 +3057,147 @@ const en = {
     "networkError": "Network error — check your connection",
     "updating": "Site is updating"
   },
+  "legal": {
+    "terms": "Terms of Use",
+    "privacy": "Privacy Policy",
+    "linksLabel": "Terms and privacy",
+    "updated": "Last updated {date}",
+    "loadFailed": "This page did not load. Check your connection and try again.",
+    "agree": {
+      "before": "I am 18 or older and agree to the ",
+      "between": " and the ",
+      "after": "."
+    },
+    "gate": {
+      "title": "Before you go on",
+      "body": "Arch Bay now has Terms of Use and a Privacy Policy. Please read them and agree to continue using your account.",
+      "agree": "I agree",
+      "failed": "That did not save. Try again.",
+      "back": "Back to Arch Bay"
+    },
+    "ai": {
+      "title": "Readings are written by an AI service",
+      "body": "To do this, Arch Bay sends what you enter to a third-party AI provider (currently DeepSeek).",
+      "sent": "Sent: your question, the birth details you enter for BaZi, or the photo you pick for a listing.",
+      "notSent": "Not sent: your username, your profile or your contact details.",
+      "once": "You are asked this once. It covers tarot, BaZi and filling in a listing from a photo.",
+      "readPrivacy": "Read the Privacy Policy",
+      "agree": "Agree and continue",
+      "decline": "Not now",
+      "failed": "That did not save. Try again."
+    }
+  },
+  "moderation": {
+    "menu": "Report or block",
+    "report": {
+      "action": "Report",
+      "title": "Report this",
+      "why": "What is wrong with it?",
+      "reasons": {
+        "spam": "Spam or advertising",
+        "scam": "Scam or fraud",
+        "harassment": "Harassment or bullying",
+        "sexual": "Sexual content",
+        "violence": "Violence or threats",
+        "illegal": "Illegal goods or activity",
+        "privacy": "Shares someone's private information",
+        "other": "Something else"
+      },
+      "note": "Anything to add? (optional)",
+      "hint": "Reports are reviewed within 24 hours. The person you report is not told who reported them.",
+      "submit": "Send report",
+      "done": "Report sent. Thank you.",
+      "already": "You already reported this. We have it.",
+      "errors": {
+        "SELF_REPORT": "You cannot report your own content.",
+        "TARGET_NOT_FOUND": "This is no longer here.",
+        "INVALID_REPORT": "Pick a reason and try again.",
+        "generic": "Could not send the report. Try again."
+      }
+    },
+    "block": {
+      "action": "Block {name}",
+      "undo": "Unblock {name}",
+      "unblock": "Unblock",
+      "confirmTitle": "Block {name}?",
+      "confirmBody": "You will stop seeing their posts and listings, and neither of you can message the other. They are not told. You can unblock them in Settings.",
+      "confirm": "Block",
+      "done": "{name} is blocked.",
+      "undone": "{name} is unblocked.",
+      "youBlocked": "You blocked this person. Neither of you can send messages here.",
+      "blockedYou": "You cannot send messages in this chat.",
+      "accountDeleted": "This account was deleted. You can still read the conversation.",
+      "listTitle": "Blocked people",
+      "listHint": "They cannot message you, and you do not see what they post.",
+      "errors": {
+        "SELF_BLOCK": "You cannot block yourself.",
+        "ROOT_ACCOUNT": "This account cannot be blocked.",
+        "USER_NOT_FOUND": "This account no longer exists.",
+        "generic": "Could not update the block. Try again."
+      }
+    }
+  },
   "admin": {
+    "reports": {
+      "heading": "Reports",
+      "showClosed": "Show handled",
+      "sla": "Answer each report within 24 hours. Oldest first.",
+      "empty": "No reports waiting.",
+      "overdue": "over 24 hours",
+      "gone": "Already removed",
+      "by": "Reported by {name}",
+      "about": "Posted by {name}",
+      "age": {
+        "now": "Just now",
+        "hours_one": "{count} hour ago",
+        "hours_other": "{count} hours ago",
+        "days_one": "{count} day ago",
+        "days_other": "{count} days ago"
+      },
+      "types": {
+        "listing": "Listing",
+        "wanted": "Wanted post",
+        "sublet": "Housing post",
+        "task": "Task",
+        "message": "Board message",
+        "wall_post": "Wall post",
+        "private_message": "Private message",
+        "group_message": "Group message",
+        "review": "Review",
+        "user": "Person"
+      },
+      "actions": {
+        "ignore": "Ignore",
+        "hide": "Hide",
+        "delete": "Delete",
+        "suspend": "Suspend account"
+      },
+      "confirm": {
+        "ignore": "Ignore this report?",
+        "hide": "Hide this content?",
+        "delete": "Delete this content?",
+        "suspend": "Suspend this account?"
+      },
+      "confirmBody": {
+        "ignore": "Nothing changes for the content. The report is closed.",
+        "hide": "Nobody but its author and admins will see it. The report is closed.",
+        "delete": "The content is removed for good. The report is closed."
+      },
+      "suspendFor": "The person cannot sign in for:",
+      "days_one": "{count} day",
+      "days_other": "{count} days",
+      "resolved": "Report handled.",
+      "closedAs": "Handled: {action}",
+      "errors": {
+        "REPORT_CLOSED": "Someone already handled this report.",
+        "REPORT_NOT_FOUND": "This report no longer exists.",
+        "ROOT_ACCOUNT": "This account cannot be suspended.",
+        "TARGET_NOT_FOUND": "The account no longer exists.",
+        "INVALID_DAYS": "Pick between 1 and 365 days.",
+        "INVALID_ACTION": "This action does not apply here.",
+        "generic": "Could not handle the report. Try again."
+      }
+    },
     "col": {
       "who": "Name",
       "handle": "Username",
@@ -3074,6 +3240,8 @@ const en = {
     "deleteUser": "Delete {name}",
     "actionsFor": "Actions for {name}",
     "noMatch": "No users match.",
+    "deletedAccounts_one": "{count} deleted account. Its username stays reserved.",
+    "deletedAccounts_other": "{count} deleted accounts. Their usernames stay reserved.",
     "roleUpdated": "{name} role updated.",
     "fxQualified": "{name} FX qualified.",
     "fxRevoked": "{name} FX revoked.",

@@ -10,6 +10,7 @@ import { useI18n, errText } from '../i18n/index.jsx'
 import { validatePassword } from '../utils'
 import { EXTEND_DAYS, addDays, codeStatus, utcToday } from '../lib/inviteDates'
 import InviteExtendModal from '../components/InviteExtendModal'
+import AdminReports from '../components/AdminReports'
 import { USERNAME_MIN, USERNAME_MAX, usernameProblem } from '../lib/username'
 
 const ROLES = ['horizon', 'admin', 'svip', 'vip', 'user']
@@ -276,7 +277,11 @@ export default function AdminUsers() {
   }
 
   const q = search.trim().toLowerCase()
-  const filtered = users.filter(u => `${u.username}\n${u.display_name}`.toLowerCase().includes(q))
+  // A deleted account stays as a row that only reserves its username: it is
+  // counted under the list, never edited.
+  const live = users.filter(u => u.role !== 'deleted')
+  const deletedCount = users.length - live.length
+  const filtered = live.filter(u => `${u.username}\n${u.display_name}`.toLowerCase().includes(q))
 
   return (
     <PageShell>
@@ -307,7 +312,7 @@ export default function AdminUsers() {
       {/* Stats */}
       <div className="row g-3 mb-4">
         {[
-          ['admin.stats.total',  users.length,                                                      'fa-users',      'primary'],
+          ['admin.stats.total',  live.length,                                                       'fa-users',      'primary'],
           ['admin.stats.active', users.filter(u => u.is_active).length,                             'fa-user-check', 'success'],
           ['admin.stats.admins', users.filter(u => ['horizon','admin'].includes(u.role)).length,    'fa-user-shield','warning'],
         ].map(([labelKey, val, icon, color]) => (
@@ -492,6 +497,11 @@ export default function AdminUsers() {
           <div className="text-center py-4 text-muted small">{t('admin.noMatch')}</div>
         )}
       </div>
+      {deletedCount > 0 && (
+        <p className="small text-muted mt-2 mb-0" data-deleted-accounts>{t('admin.deletedAccounts', { count: deletedCount })}</p>
+      )}
+
+      <AdminReports onNote={flash} />
 
       {/* ── Invite Codes Section (horizon only) ── */}
       {isHorizon && (

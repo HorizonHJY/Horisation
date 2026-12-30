@@ -7,6 +7,7 @@ import { useAuth } from '../App'
 import LoadState, { useLoad } from '../components/LoadState'
 import ModuleShell, { useToast, Chips, SearchBox } from '../components/ModuleShell'
 import { useI18n, usePageTitle, errText } from '../i18n'
+import ReportMenu from '../components/ReportMenu'
 
 /* Tasks — the bounty board: requests ("need help", with a bounty) and
    offers ("I can help", with the helper's own fee, 0 = free / negotiable).
@@ -116,7 +117,7 @@ function PosterAvatar({ username, displayName, avatarUrl, size = 28, onClick }) 
 
 
 /* ── Task Card ──────────────────────────────────────────────────────── */
-function TaskCard({ task, currentUser, onEdit, onDelete, onInProgress, onComplete, onOfferStatus, onPosterClick, onMessage }) {
+function TaskCard({ task, currentUser, onEdit, onDelete, onInProgress, onComplete, onOfferStatus, onPosterClick, onMessage, onNote, onBlocked }) {
   const { t, fmt } = useI18n()
   const isMine = task.poster_username === currentUser
   const cat    = CATEGORY_MAP[task.category] || CATEGORY_MAP.other
@@ -221,10 +222,19 @@ function TaskCard({ task, currentUser, onEdit, onDelete, onInProgress, onComplet
       {/* Actions */}
       <div className="market-card__action">
         {!isMine && (
-          <button type="button" className="market-card__btn market-card__btn--reach" onClick={() => onMessage(task)}
-            aria-label={t('tasks.card.messageAria', { name: task.poster_display || t('common.member') })}>
-            <i className="fas fa-paper-plane" aria-hidden="true" />{t('tasks.card.message')}
-          </button>
+          <>
+            <button type="button" className="market-card__btn market-card__btn--reach" onClick={() => onMessage(task)}
+              aria-label={t('tasks.card.messageAria', { name: task.poster_display || t('common.member') })}>
+              <i className="fas fa-paper-plane" aria-hidden="true" />{t('tasks.card.message')}
+            </button>
+            <ReportMenu
+              target={{ type: 'task', id: task.id }}
+              owner={task.poster_username}
+              ownerName={task.poster_display || task.poster_username}
+              onDone={onNote}
+              onBlockChange={onBlocked}
+            />
+          </>
         )}
         {isMine && offer && (
           <>
@@ -817,6 +827,8 @@ export default function Tasks() {
                     onOfferStatus={handleOfferStatus}
                     onPosterClick={openPosterChat}
                     onMessage={handleMessage}
+                    onNote={showToast}
+                    onBlocked={() => browse.reload()}
                   />
                 </div>
               ))}

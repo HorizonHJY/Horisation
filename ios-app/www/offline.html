@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arch Bay</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f7f5f0; --ink: #1f2a26; --muted: #5d6a64; --accent: #304e42; --on-accent: #fff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f172a; --ink: #f1f5f9; --muted: #b6c2d1; --accent: #9fd3bd; --on-accent: #0f172a; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+    background: var(--bg); color: var(--ink);
+    font: 17px/1.5 -apple-system, "PingFang SC", system-ui, sans-serif; text-align: center;
+  }
+  svg { width: 96px; height: auto; color: var(--accent); }
+  h1 { font-size: 22px; margin: 24px 0 8px; }
+  p { margin: 0 0 4px; color: var(--muted); max-width: 22em; }
+  button {
+    margin-top: 28px; min-height: 48px; padding: 0 28px; border: 0; border-radius: 999px;
+    background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600;
+  }
+  button:disabled { opacity: .6; }
+</style>
+</head>
+<body>
+  <svg viewBox="6 8 148 118" fill="none" aria-hidden="true">
+    <path d="M10 122 C10 122 10 30 80 12 C150 30 150 122 150 122 L126 122 C126 122 126 52 80 35 C34 52 34 122 34 122 Z" fill="currentColor"/>
+    <path d="M53 122 C53 92 107 92 107 122 Z" fill="currentColor"/>
+  </svg>
+  <h1 id="title">Can't reach Arch Bay</h1>
+  <p id="line">Check your connection, then try again.</p>
+  <button id="retry" type="button">Try again</button>
+<script>
+(function () {
+  var HOME = 'https://horizonyhj.com/';
+  var zh = /^zh/i.test(navigator.language || '');
+  try { var l = localStorage.getItem('archbay.lang'); if (l === 'zh') zh = true; if (l === 'en') zh = false; } catch (e) {}
+  if (zh) {
+    document.documentElement.lang = 'zh';
+    document.getElementById('title').textContent = '连不上 Arch Bay';
+    document.getElementById('line').textContent = '请检查网络，然后重试。';
+    document.getElementById('retry').textContent = '重试';
+  }
+  var btn = document.getElementById('retry');
+  function go() { btn.disabled = true; location.replace(HOME); }
+  btn.addEventListener('click', go);
+  // Back online on its own: return without a tap.
+  window.addEventListener('online', go);
+})();
+</script>
+</body>
+</html>

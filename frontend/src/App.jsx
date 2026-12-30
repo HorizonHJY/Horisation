@@ -11,10 +11,13 @@ import EnvRibbon from './components/EnvRibbon'
 import UpdatePrompt from './components/UpdatePrompt'
 import SocketProvider, { useSocket } from './components/SocketProvider'
 import { canAccess } from './features'
-import { isNativeApp } from './lib/platform'
+import { isNativeApp, syncNativeStatusBar } from './lib/platform'
 import { LangProvider, useI18n } from './i18n'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import Legal from './pages/Legal'
+import ConsentGate from './components/ConsentGate'
+import AiConsent from './components/AiConsent'
 import Home from './pages/Home'
 import Hormemo from './pages/Hormemo'
 import Profile from './pages/Profile'
@@ -65,6 +68,7 @@ function ThemeProvider({ children }) {
     // otherwise dark pages keep a stark white chrome. Values match --bg above.
     const meta = document.querySelector('meta[name="theme-color"]')
     if (meta) meta.setAttribute('content', isDark ? '#0f172a' : '#ffffff')
+    syncNativeStatusBar(isDark)
   }, [isDark])
 
   const toggleTheme = () => setIsDark(d => !d)
@@ -560,6 +564,8 @@ export default function App() {
       <ThemeProvider>
       <AuthProvider>
       <SignUpPrompt />
+      <ConsentGate />
+      <AiConsent />
       <SessionProviders>
         <Routes>
           <Route path="/login"    element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
@@ -570,6 +576,8 @@ export default function App() {
              no bounce, and let it sit inside Layout for the nav shell. */}
           <Route element={<Layout />}>
             <Route path="/u/:username" element={<UserProfile />} />
+            <Route path="/terms" element={<Legal doc="terms" />} />
+            <Route path="/privacy" element={<Legal doc="privacy" />} />
             <Route path="/travel/guides" element={<TravelGuides />} />
             <Route path="/travel/guides/:guideId" element={<TravelGuide />} />
           </Route>

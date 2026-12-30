@@ -6,6 +6,7 @@ import LoadState, { useLoad } from '../components/LoadState'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../App'
+import ReportMenu from '../components/ReportMenu'
 import ZodiacPill from '../components/ZodiacPill'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import { parseTs } from '../i18n/fmt'
@@ -188,7 +189,7 @@ function AnonymousAvatar({ size = 36 }) {
     style={{ width: size, height: size }} aria-hidden="true"><i className="fas fa-user-secret" /></span>
 }
 
-function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply, onDelete, navigate }) {
+function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply, onDelete, onNote, onBlocked, navigate }) {
   const { t, fmt } = useI18n()
   const isMine = m.is_mine ?? (m.username === currentUser)
   const ck = m.is_anonymous ? 'default' : (m.color_key || 'default')
@@ -235,6 +236,15 @@ function MsgCard({ m, topLevelId, currentUser, isAdmin, isReply, onLike, onReply
             <i className="fas fa-trash-alt" aria-hidden="true" />
           </button>
         )}
+        <ReportMenu
+          className="ms-auto"
+          target={{ type: 'message', id: m.id }}
+          owner={m.is_anonymous ? undefined : m.username}
+          ownerName={m.display_name}
+          mine={isMine}
+          onDone={onNote}
+          onBlockChange={onBlocked}
+        />
       </div>
     </div>
   )
@@ -480,7 +490,7 @@ export default function Feedback() {
   }
 
   const replyName = replyTo?.is_anonymous ? t('common.anonymous') : replyTo?.display_name
-  const sharedProps = { currentUser: user?.username, isAdmin, navigate }
+  const sharedProps = { currentUser: user?.username, isAdmin, navigate, onNote: flash, onBlocked: () => board.reload() }
 
   // One top-level message with its replies. Shared by both layouts.
   const renderMessage = (m) => {

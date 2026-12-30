@@ -53,6 +53,7 @@ async function open(width, lang, account) {
   if (account) {
     const r = await context.request.post(`${base}/api/auth/login`, { data: { username: account[0], password: account[1] } })
     assert.equal(r.status(), 200, `login ${account[0]}`)
+    await context.request.put(`${base}/api/auth/accept-terms`)   // the consent gate
     await context.request.patch(`${base}/api/auth/me/settings`, { data: { lang } })
   }
   const page = await context.newPage()

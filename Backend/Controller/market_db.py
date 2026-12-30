@@ -845,7 +845,23 @@ def _user_to_dict(u: User) -> dict:
         'birthday':        u.birthday.isoformat() if u.birthday else '',
         'zodiac_visible':  bool(u.zodiac_visible),
         'created_at':      u.created_at.isoformat() if u.created_at else '',
+        'terms_accepted':  u.terms_accepted_at is not None,
+        'ai_consent':      u.ai_consent_at is not None,
     }
+
+
+def db_mark_consent(username: str, kind: str) -> bool:
+    """Record that a member agreed: `kind` is 'terms' or 'ai'.
+
+    The first time stays: agreeing again does not move the date. False when
+    there is no such account."""
+    column = {'terms': 'terms_accepted_at', 'ai': 'ai_consent_at'}[kind]
+    with engine.begin() as conn:
+        conn.execute(text(
+            f'UPDATE user SET {column} = :now WHERE username = :u AND {column} IS NULL'
+        ), {'now': datetime.utcnow(), 'u': username})
+        return conn.execute(text('SELECT 1 FROM user WHERE username = :u'),
+                            {'u': username}).first() is not None
 
 
 def db_create_user(username: str, password: str, role: str,
@@ -927,6 +943,7 @@ def db_list_users() -> List[dict]:
 def db_search_users(q: str) -> List[dict]:
     with Session() as s:
         rows = s.query(User).filter(
+            User.role != 'deleted',
             User.username.icontains(q, autoescape=True) |
             User.display_name.icontains(q, autoescape=True)
         ).limit(20).all()

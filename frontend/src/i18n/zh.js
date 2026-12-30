@@ -395,6 +395,7 @@ const zh = {
     "or": "或",
     "guest": "以访客身份浏览",
     "invalidCredentials": "用户名或密码错误",
+    "accountDeleted": "你的账号已注销。",
     "connectionError": "连接失败，请重试。",
     "credentialsRequired": "请输入用户名和密码。",
     "loginFailed": "服务器登录出错，请稍后再试。",
@@ -2142,6 +2143,29 @@ const zh = {
     }
   },
   "profile": {
+    "deleteAccount": {
+      "title": "注销账号",
+      "intro": "删除你的账号和你发布的内容，无法恢复。",
+      "open": "注销我的账号",
+      "lead": "注销会立刻生效，而且无法恢复：",
+      "bullet": {
+        "listings": "你发布的商品、求购、房源和任务会被删除，照片一并删除。",
+        "readings": "你的塔罗和八字记录、备忘录、测试结果、小猫和农场会被删除。",
+        "messages": "你发出的消息和评价会保留给收到的人，显示为「已注销用户」。",
+        "shared": "你创建的群、行程和账单会转给另一位成员；没有其他成员的会被删除。",
+        "username": "你的用户名永久作废，包括你自己在内，谁都不能再注册。"
+      },
+      "password": "你的密码",
+      "typeToConfirm": "输入「{word}」确认",
+      "confirmWord": "注销",
+      "confirm": "注销我的账号",
+      "errors": {
+        "INVALID_PASSWORD": "密码不对。",
+        "ROOT_ACCOUNT": "这个账号不能注销。",
+        "TOO_MANY": "请过几秒再试。",
+        "generic": "注销没有成功，什么都没有改动。"
+      }
+    },
     "listings": "在售商品",
     "sold": "已售出",
     "empty": "还没有商品。",
@@ -2555,6 +2579,8 @@ const zh = {
     "INVITE_DATE_INVALID": "请选择一个有效的日期。",
     "INVITE_DATE_ORDER": "新的截止日期不能早于生效日期。",
     "SIGNUP_FIELDS_REQUIRED": "请填写邀请码、用户名和密码。",
+    "TERMS_REQUIRED": "需要年满 18 岁并同意使用条款和隐私政策。",
+    "AI_CONSENT_REQUIRED": "请先同意 AI 服务说明。",
     "CREDENTIALS_REQUIRED": "请填写用户名和密码。",
     "INVALID_ROLE": "没有这个角色。",
     "REGISTRATION_FAILED": "服务器创建账号时出错，请稍后再试。",
@@ -2989,7 +3015,147 @@ const zh = {
     "networkError": "网络错误 — 请检查网络连接",
     "updating": "网站正在更新"
   },
+  "legal": {
+    "terms": "使用条款",
+    "privacy": "隐私政策",
+    "linksLabel": "条款和隐私",
+    "updated": "最后更新：{date}",
+    "loadFailed": "页面没有加载出来，请检查网络后重试。",
+    "agree": {
+      "before": "我已年满 18 岁，并同意",
+      "between": "和",
+      "after": "。"
+    },
+    "gate": {
+      "title": "继续之前",
+      "body": "Arch Bay 现在有了使用条款和隐私政策。请阅读并同意后继续使用你的账号。",
+      "agree": "我同意",
+      "failed": "没有保存成功，请再试一次。",
+      "back": "回到 Arch Bay"
+    },
+    "ai": {
+      "title": "解读由 AI 服务生成",
+      "body": "要完成这一步，Arch Bay 会把你输入的内容发给第三方 AI 服务商（目前是 DeepSeek）。",
+      "sent": "会发送：你的问题、你为八字填写的出生信息，或你为商品选的照片。",
+      "notSent": "不会发送：你的用户名、个人资料和联系方式。",
+      "once": "只问这一次，适用于塔罗、八字和用照片自动填写商品。",
+      "readPrivacy": "查看隐私政策",
+      "agree": "同意并继续",
+      "decline": "暂不",
+      "failed": "没有保存成功，请再试一次。"
+    }
+  },
+  "moderation": {
+    "menu": "举报或拉黑",
+    "report": {
+      "action": "举报",
+      "title": "举报这条内容",
+      "why": "它有什么问题？",
+      "reasons": {
+        "spam": "垃圾信息或广告",
+        "scam": "诈骗",
+        "harassment": "骚扰或欺凌",
+        "sexual": "色情内容",
+        "violence": "暴力或威胁",
+        "illegal": "违法物品或行为",
+        "privacy": "泄露他人隐私",
+        "other": "其他"
+      },
+      "note": "还有要补充的吗？（选填）",
+      "hint": "我们会在 24 小时内处理举报。被举报的人不会知道是谁举报的。",
+      "submit": "提交举报",
+      "done": "举报已提交，谢谢。",
+      "already": "你已经举报过这条内容，我们收到了。",
+      "errors": {
+        "SELF_REPORT": "不能举报自己的内容。",
+        "TARGET_NOT_FOUND": "这条内容已经不在了。",
+        "INVALID_REPORT": "请选一个原因再试。",
+        "generic": "举报没有提交成功，请再试一次。"
+      }
+    },
+    "block": {
+      "action": "拉黑 {name}",
+      "undo": "取消拉黑 {name}",
+      "unblock": "取消拉黑",
+      "confirmTitle": "拉黑 {name}？",
+      "confirmBody": "你不会再看到对方发的内容和商品，你们也不能互相发消息。对方不会收到通知。之后可以在设置里取消。",
+      "confirm": "拉黑",
+      "done": "已拉黑 {name}。",
+      "undone": "已取消拉黑 {name}。",
+      "youBlocked": "你已拉黑对方，双方都不能在这里发消息。",
+      "blockedYou": "你无法在这个聊天里发消息。",
+      "accountDeleted": "对方已注销账号，聊天记录仍可查看。",
+      "listTitle": "已拉黑的人",
+      "listHint": "他们不能给你发消息，你也看不到他们发的内容。",
+      "errors": {
+        "SELF_BLOCK": "不能拉黑自己。",
+        "ROOT_ACCOUNT": "这个账号不能拉黑。",
+        "USER_NOT_FOUND": "这个账号已经不存在。",
+        "generic": "操作没有成功，请再试一次。"
+      }
+    }
+  },
   "admin": {
+    "reports": {
+      "heading": "举报",
+      "showClosed": "显示已处理",
+      "sla": "每条举报要在 24 小时内处理，最早的排在前面。",
+      "empty": "没有待处理的举报。",
+      "overdue": "已超过 24 小时",
+      "gone": "内容已被删除",
+      "by": "举报人：{name}",
+      "about": "发布人：{name}",
+      "age": {
+        "now": "刚刚",
+        "hours_one": "{count} 小时前",
+        "hours_other": "{count} 小时前",
+        "days_one": "{count} 天前",
+        "days_other": "{count} 天前"
+      },
+      "types": {
+        "listing": "商品",
+        "wanted": "求购",
+        "sublet": "租房",
+        "task": "任务",
+        "message": "留言板",
+        "wall_post": "主页留言",
+        "private_message": "私信",
+        "group_message": "群消息",
+        "review": "评价",
+        "user": "用户"
+      },
+      "actions": {
+        "ignore": "忽略",
+        "hide": "隐藏",
+        "delete": "删除",
+        "suspend": "停用账号"
+      },
+      "confirm": {
+        "ignore": "忽略这条举报？",
+        "hide": "隐藏这条内容？",
+        "delete": "删除这条内容？",
+        "suspend": "停用这个账号？"
+      },
+      "confirmBody": {
+        "ignore": "内容不会有任何变化，举报关闭。",
+        "hide": "只有作者和管理员还能看到它，举报关闭。",
+        "delete": "内容会被永久删除，举报关闭。"
+      },
+      "suspendFor": "对方在这段时间内无法登录：",
+      "days_one": "{count} 天",
+      "days_other": "{count} 天",
+      "resolved": "举报已处理。",
+      "closedAs": "已处理：{action}",
+      "errors": {
+        "REPORT_CLOSED": "这条举报已经有人处理了。",
+        "REPORT_NOT_FOUND": "这条举报已经不存在。",
+        "ROOT_ACCOUNT": "这个账号不能停用。",
+        "TARGET_NOT_FOUND": "这个账号已经不存在。",
+        "INVALID_DAYS": "请选 1 到 365 天。",
+        "INVALID_ACTION": "这个操作不适用于这条举报。",
+        "generic": "处理没有成功，请再试一次。"
+      }
+    },
     "col": {
       "who": "姓名",
       "handle": "用户名",
@@ -3032,6 +3198,8 @@ const zh = {
     "deleteUser": "删除 {name}",
     "actionsFor": "{name} 的操作",
     "noMatch": "没有匹配的用户。",
+    "deletedAccounts_one": "已注销账号 {count} 个，用户名保留、不能再注册。",
+    "deletedAccounts_other": "已注销账号 {count} 个，用户名保留、不能再注册。",
     "roleUpdated": "{name} 的角色已更新。",
     "fxQualified": "{name} 已获得换汇发帖权限。",
     "fxRevoked": "{name} 的换汇发帖权限已撤销。",

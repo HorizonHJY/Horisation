@@ -5,6 +5,7 @@ import { api } from '../api'
 import FlowerCanvas from '../components/FlowerCanvas'
 import { useI18n, LangSwitch } from '../i18n'
 import { loginErrorKey } from '../lib/loginError'
+import LegalLinks from '../components/LegalText'
 import HolidayDecor from '../holiday/HolidayDecor'
 
 export default function Login() {
@@ -177,6 +178,11 @@ export default function Login() {
                     keyboard up, the top of the card is off screen. The key
                     remounts the box on every failure so it replays its shake
                     and screen readers announce it again. */}
+                {location.state?.deleted && !errorKey && (
+                  <div role="status" className="alert alert-secondary py-2 small mb-3" data-account-deleted>
+                    {t('auth.accountDeleted')}
+                  </div>
+                )}
                 {errorKey && (
                   <div
                     key={failures}
@@ -222,6 +228,7 @@ export default function Login() {
               >
                 {t('auth.guest')}
               </button>
+              <LegalLinks className="mt-3" />
             </div>
           </div>
 

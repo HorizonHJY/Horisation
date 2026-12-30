@@ -45,8 +45,7 @@ import {
   Clover,
   Wrench,
   Gamepad2,
-  PartyPopper,
-} from 'lucide-react'
+  PartyPopper, FileText, ShieldCheck } from 'lucide-react'
 
 /* `guest` says whether a signed-out visitor can open this page. The sidebar
    drops guest-only hidden items; the public server endpoints behind them
@@ -136,6 +135,8 @@ const EXTRA_PAGE_ICONS = {
   '/admin': UserCog,
   '/admin/system': ServerCog,
   '/tarot/history': History,
+  '/terms': FileText,
+  '/privacy': ShieldCheck,
 }
 
 /** The icon a page shows beside its title: the same one the sidebar shows

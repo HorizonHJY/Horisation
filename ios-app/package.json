@@ -1,0 +1,19 @@
+{
+  "name": "archbay-ios",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Arch Bay iOS shell (Capacitor). Loads https://horizonyhj.com; the web app itself lives in ../frontend.",
+  "scripts": {
+    "sync": "cap sync ios",
+    "open": "cap open ios",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/splash-screen": "9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

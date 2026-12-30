@@ -14,6 +14,7 @@ on:
       - '.impeccable/**'
       - '.github/**'
       - 'LICENSE'
+      - 'ios-app/**'
 
 # The release step commits the version bump back to main and reads the merged
 # pull request's description. statuses: see "Publish the release commit".

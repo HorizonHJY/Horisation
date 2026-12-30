@@ -70,6 +70,14 @@ class UserManager:
             'name': '普通用户',
             'sectors': ['general'],
             'permissions': ['read']
+        },
+        # A deleted account's tombstone (Backend/Service/account_purge.py):
+        # no permission at all, cannot sign in, the username stays taken.
+        'deleted': {
+            'level': 0,
+            'name': '已注销用户',
+            'sectors': [],
+            'permissions': []
         }
     }
 
@@ -371,11 +379,17 @@ class UserManager:
         return True, f"Password for {username} has been reset"
 
     def delete_user(self, username: str) -> Tuple[bool, str]:
-        if username == 'horizon':
-            return False, "Cannot delete the root admin account"
-        if not market_db.db_delete_user(username):
-            return False, "User not found"
-        return True, f"User {username} deleted"
+        """Admin delete. Same path as a member deleting their own account:
+        the data is purged and the row stays as a tombstone, so nothing is
+        left pointing at a user that no longer exists."""
+        from Backend.Service.account_purge import purge_user
+        report = purge_user(username)
+        if report['ok']:
+            return True, f"User {username} deleted"
+        return False, {
+            'ROOT_ACCOUNT': "Cannot delete the root admin account",
+            'ALREADY_DELETED': "User is already deleted",
+        }.get(report.get('code'), "User not found")
 
     def _public_user_dict(self, u: dict) -> dict:
         return {
@@ -409,6 +423,11 @@ class UserManager:
         d['birthday']       = u.get('birthday', '') or ''
         d['zodiac']         = zodiac_for(d['birthday'])
         d['zodiac_visible'] = bool(u.get('zodiac_visible', True))
+        # Terms and the AI notice (Doc/ios decisions D4, D5). `needs_terms`
+        # puts the consent gate in front of the app; `ai_consent` is what the
+        # AI routes check.
+        d['needs_terms']    = not u.get('terms_accepted', False)
+        d['ai_consent']     = bool(u.get('ai_consent', False))
         return d
 
 

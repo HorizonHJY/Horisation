@@ -30,7 +30,7 @@ export const SKIP_TAG = '[no-release]'
 // Mirror of `paths-ignore` in .github/workflows/deploy.yml. A push made only
 // of these never starts the workflow; inside a mixed push they still deploy
 // nothing. The test suite reads deploy.yml and fails if the two lists differ.
-export const DEPLOY_PATHS_IGNORE = ['**.md', 'Doc/**', '.impeccable/**', '.github/**', 'LICENSE']
+export const DEPLOY_PATHS_IGNORE = ['**.md', 'Doc/**', '.impeccable/**', '.github/**', 'LICENSE', 'ios-app/**']
 
 /** True when a change to `path` is something a deploy would ship. */
 export function isDeployable(path) {

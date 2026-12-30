@@ -1,4 +1,7 @@
 import React, { useEffect, useLayoutEffect, useState, useRef } from 'react'
+import BlockedPeople from '../components/BlockedPeople'
+import DeleteAccount from '../components/DeleteAccount'
+import LegalLinks from '../components/LegalText'
 import { pageIcon } from '../nav'
 import PageShell from '../components/PageShell'
 import { TabBar } from '../components/ModuleShell'
@@ -241,6 +244,12 @@ export default function Profile() {
   const navigate = useNavigate()
   const isAdmin = !isNativeApp() && user?.role_info?.permissions?.includes('admin')
   const tabs = isAdmin ? [...TABS, ADMIN_TAB] : TABS
+  // Reports waiting for an admin: the red count on the Admin tab.
+  const [openReports, setOpenReports] = useState(0)
+  useEffect(() => {
+    if (!isAdmin) return
+    api.get('/api/moderation/admin/reports/count').then(r => { if (r.ok) setOpenReports(r.open || 0) })
+  }, [isAdmin])
 
   // The tab lives in the address (#contact, #admin): the Friends page links to
   // one, and Back from an admin page returns to the tab it was opened from.
@@ -794,7 +803,7 @@ export default function Profile() {
       </div>
 
       <TabBar name='settings-tab' label={t('profile.sectionsAria')} value={tab} onChange={openTab}
-              tabs={tabs.map(({ key, labelKey }) => ({ key, label: t(labelKey) }))} />
+              tabs={tabs.map(({ key, labelKey }) => ({ key, label: t(labelKey), badge: key === 'Admin' ? openReports : 0 }))} />
       {settingsError && <div className='alert alert-danger' role='alert'>{settingsError}</div>}
       <div className='d-flex flex-column gap-4'>
         {tab === 'Contact' && (
@@ -884,9 +893,11 @@ export default function Profile() {
             </form>
           </section>
         )}
+        {tab === 'Contact' && <BlockedPeople />}
         {tab === 'System' && <>
           <PushToggle />
           <AppVersionCard />
+          <LegalLinks className="mt-3" />
         </>}
         {tab === 'Admin' && (
           <nav className='card settings-links' aria-label={t('nav.admin')}>
@@ -896,6 +907,9 @@ export default function Profile() {
                 <Link key={to} to={to} className='settings-links__row'>
                   <Icon size={20} strokeWidth={1.75} aria-hidden='true' />
                   <span>{t(labelKey)}</span>
+                  {to === '/admin' && openReports > 0 && (
+                    <span className='badge text-bg-danger tnum' data-open-reports>{openReports}</span>
+                  )}
                   <i className='fas fa-chevron-right settings-links__chev' aria-hidden='true' />
                 </Link>
               )
@@ -980,6 +994,8 @@ export default function Profile() {
           )}
         </div>
 
+        <DeleteAccount username={user.username}
+                       onDeleted={() => { logout(); navigate('/login', { state: { deleted: true } }) }} />
         </>}
 
         <button type='button' className='btn btn-outline-danger align-self-start' onClick={() => { logout(); navigate('/login') }}>

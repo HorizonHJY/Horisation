@@ -19,6 +19,7 @@ import { parseTs } from '../i18n/fmt'
 import FilterSheet, { FilterTrigger, FilterChips } from '../components/FilterSheet'
 import ModuleShell, { useToast, SearchBox } from '../components/ModuleShell'
 import ShareButton from '../components/ShareButton'
+import ReportMenu from '../components/ReportMenu'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import {
   FALLBACK_CATEGORIES, CONDITION_CODES, DELIVERY_CODES, LISTING_STATUS_CODES, REVIEW_TAG_CODES,
@@ -1027,7 +1028,13 @@ function ListingDetailModal({
                 style={{ fontSize: '1.15rem', fontFamily: 'var(--font-display)' }}>
               {listing.title || t('market.detail.unavailable')}
             </h5>
-            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
+            {listing.id && (
+              <ReportMenu className="ms-auto" target={{ type: 'listing', id: listing.id }}
+                          owner={listing.seller_username}
+                          ownerName={listing.seller_display || t('common.member')}
+                          onDone={showToast} onBlockChange={onClose} />
+            )}
+            <button type="button" className="btn-close ms-2" aria-label={t('common.close')} onClick={onClose} />
           </div>
 
           <div className="modal-body">
