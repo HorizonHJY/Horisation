@@ -3929,6 +3929,10 @@ const zh = {
       "undo": "悔棋",
       "reset": "重置",
       "lastMove": "上一手：{stone}落在（{row}, {col}）",
+      "computer": {
+        "title": "人机对战",
+        "name": "电脑"
+      },
       "online": {
         "title": "在线五子棋",
         "defaultRoomName": "{name} 的对局",

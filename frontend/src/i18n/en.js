@@ -3986,6 +3986,10 @@ const en = {
       "undo": "Undo",
       "reset": "Reset",
       "lastMove": "Last move: {stone} at ({row}, {col})",
+      "computer": {
+        "title": "Vs Computer",
+        "name": "Computer"
+      },
       "online": {
         "title": "Online Gomoku",
         "defaultRoomName": "{name}'s Game",

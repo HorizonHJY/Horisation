@@ -2,6 +2,7 @@ import React from 'react'
 import { Crown, UserPlus, WifiOff } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { clock } from '../../lib/gomoku'
+import { COMPUTER } from '../../lib/gomokuLocal'
 import Clock from './Clock'
 import { Bowl, StoneIcon } from './Stone'
 
@@ -45,7 +46,7 @@ export default function PlayerBar({ room, side, name, isMe, place, onKick }) {
           <StoneIcon color={color} size={22} />
           <span className="gk-player__text">{username ? name : t('games.gomoku.online.seatOpenShort')}</span>
           {isMe && <span className="gk-player__me">{t('games.gomoku.online.me')}</span>}
-          {room.host === username && username && <Crown size={14} className="gk-player__host" aria-label={t('games.gomoku.online.host')} />}
+          {room.host === username && username && username !== COMPUTER && <Crown size={14} className="gk-player__host" aria-label={t('games.gomoku.online.host')} />}
         </div>
         <div className="gk-player__status">
           {tone === 'away' && <WifiOff size={13} aria-hidden="true" />}
