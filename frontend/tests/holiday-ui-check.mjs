@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { HOLIDAYS } from '../src/holiday/config.js'
-import { ensureServer, mockApi, quietInit, collectErrors, VIEWPORTS, printTable, sleep, openSettings } from './smoke-lib.mjs'
+import { ensureServer, mockApi, quietInit, collectErrors, VIEWPORTS, printTable, sleep } from './smoke-lib.mjs'
 
 if (!process.env.CHROME_PATH || !process.env.PLAYWRIGHT_MODULE) {
   throw new Error('Set CHROME_PATH to full Chromium and PLAYWRIGHT_MODULE to the installed Playwright module')
@@ -104,11 +104,11 @@ for (const width of [390, 1440]) {
         // Every control in the bar is still the top element at its centre.
         const blocked = await page.evaluate(() => {
           const bad = []
-          for (const el of document.querySelectorAll('.topbar button, .topbar input, .topbar-user')) {
+          for (const el of document.querySelectorAll('.topbar button, .topbar-user')) {
             const r = el.getBoundingClientRect()
             if (!r.width) continue
             const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-            if (!top || !(el === top || el.contains(top) || top.contains(el) || top.closest('.toggle-container, button'))) {
+            if (!top || !(el === top || el.contains(top) || top.contains(el) || top.closest('button'))) {
               bad.push(el.className || el.tagName)
             }
           }
@@ -117,7 +117,7 @@ for (const width of [390, 1440]) {
         assert.deepEqual(blocked, [])
         await shot(page, `${holiday}-topbar-${width}-${theme}`)
         // The avatar still opens Settings with the decoration in place.
-        await openSettings(page)
+        await page.locator('.topbar-user').click()
         await page.waitForURL('**/profile')
         assert.deepEqual(errors.pageerrors, [])
         await context.close()
@@ -178,7 +178,7 @@ for (const holiday of ids) {
       const track = await rect(page, '.holiday-decor[data-slot="topbar"] [data-phase]')
       if (!track) { await context.close(); return }        // this holiday has nothing that moves
       const left = await rect(page, '.hamburger-btn, .back-button')
-      const controls = await rect(page, '.topbar > .d-flex, .topbar > .avatar-menu')
+      const controls = await rect(page, '.topbar > .topbar-user')
       if (width === 1440 || route !== '/home') assert.ok(track.left >= left.right - 0.5, `track starts under what is on the left (${track.left} < ${left.right})`)
       assert.ok(track.right - track.left >= (width === 390 ? 240 : 60), `track has room to run (${track.right - track.left})`)
       assert.ok(track.right <= controls.left + 0.5, `track reaches the controls (${track.right} > ${controls.left})`)

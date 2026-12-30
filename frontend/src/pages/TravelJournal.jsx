@@ -71,7 +71,7 @@ export default function TravelJournal() {
   const people = (plan.members || []).map(m => m.display_name).filter(Boolean)
 
   return (
-    <div className="journal">
+    <div className="journal" data-theme="light" data-bs-theme="light">
       <div className="journal-toolbar">
         <button type="button" className="btn btn-outline-secondary btn-sm back-on-desktop" onClick={() => navigate(-1)}>
           <i className="fas fa-arrow-left me-1" />{t('travel.journal.back')}

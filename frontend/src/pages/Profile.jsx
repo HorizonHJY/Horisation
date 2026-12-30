@@ -13,6 +13,7 @@ import { isNativeApp } from '../lib/platform'
 import { validatePassword } from '../utils'
 import Cat from '../components/CatArt'
 import PushToggle from '../components/PushToggle'
+import DisplaySettings from '../components/DisplaySettings'
 import ZodiacPill from '../components/ZodiacPill'
 import { mbtiBadgeClass, mbtiLabel } from '../lib/mbti'
 import { shownVersion, sortReleasesDesc, summaryOf } from '../lib/release'
@@ -884,6 +885,7 @@ export default function Profile() {
           </section>
         )}
         {tab === 'System' && <>
+          <DisplaySettings />
           <PushToggle />
           <AppVersionCard />
           <LegalLinks className="mt-3" />

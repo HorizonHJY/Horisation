@@ -223,7 +223,7 @@ async function run(browser, base, { width, height, lang, theme }) {
   await fill(page.locator('.pk-fields .pk-num').nth(0), 2000)
   check(`${tag} a started game cannot drop a player from setup`, (await page.locator('.pk-icon-btn').count()) === 0)
 
-  // Switching language from the top bar, no reload: the copy changes, the table stays.
+  // Switching language in Settings, no reload: the copy changes, the table stays.
   const other = lang === 'zh' ? 'en' : 'zh'
   await switchLang(page, other)
   await page.waitForFunction((want) => document.querySelector('h1.page-title')?.textContent === want, translate(other, 'games.poker.title'))

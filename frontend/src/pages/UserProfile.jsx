@@ -259,11 +259,8 @@ export default function UserProfile() {
 
         {isGuest && (
           <div
-            className="mt-3 d-flex align-items-center justify-content-between gap-2 flex-wrap"
-            style={{
-              background: '#fbf6ec', border: '1px solid #e3d8be',
-              borderRadius: 8, padding: '8px 12px',
-            }}
+            className="cream-panel mt-3 d-flex align-items-center justify-content-between gap-2 flex-wrap"
+            style={{ borderRadius: 8, padding: '8px 12px' }}
           >
             <span className="small text-muted">
               <i className="fas fa-lock me-1" aria-hidden="true" />
@@ -378,9 +375,7 @@ export default function UserProfile() {
         {tab === 'reviews' && (
           <div>
             {pendingDeals.length > 0 && (
-              <div className="mb-3 p-3" style={{
-                background: '#fbf6ec', border: '1px solid #e3d8be', borderRadius: 10,
-              }}>
+              <div className="cream-panel mb-3 p-3">
                 <div className="fw-semibold small mb-2">
                   <i className="fas fa-pen-to-square me-1" aria-hidden="true" />
                   {t('profile.reviews.pendingHead')}
@@ -493,7 +488,7 @@ function ReviewItem({ review }) {
   const tags = Array.isArray(review.tags) ? review.tags : []
   if (review.hidden) {
     return (
-      <div className="p-2 rounded" style={{ background: '#faf7f0', border: '1px solid #ece3cf' }}>
+      <div className="cream-panel p-2">
         <div className="d-flex align-items-center justify-content-between">
           <span className="small text-muted">
             <i className="fas fa-eye-slash me-1" aria-hidden="true" />
@@ -506,7 +501,7 @@ function ReviewItem({ review }) {
     )
   }
   return (
-    <div className="p-2 rounded" style={{ background: '#fff', border: '1px solid var(--border-soft, #e8e2d4)' }}>
+    <div className="p-2 rounded" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-soft)' }}>
       <div className="d-flex align-items-center justify-content-between">
         <div className="d-flex align-items-center gap-2">
           <span className="fw-semibold small">
@@ -553,7 +548,7 @@ function WallDeleteButton({ onDelete }) {
 
 function WallItem({ post, canDelete, onDelete }) {
   return (
-    <div className="p-2 rounded d-flex gap-2" style={{ background: '#fff', border: '1px solid var(--border-soft, #e8e2d4)' }}>
+    <div className="p-2 rounded d-flex gap-2" style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-soft)' }}>
       {post.author_avatar
         ? <img src={post.author_avatar} alt="" width={32} height={32} style={{ borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
         : <span style={{

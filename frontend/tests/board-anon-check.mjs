@@ -117,6 +117,7 @@ try {
       for (const next of [lang === 'en' ? 'zh' : 'en', lang]) {
         await switchLang(page, next)
         await page.waitForFunction(value => document.documentElement.lang === value, next)
+        await page.locator('.fb-msg').filter({ hasText: 'New anonymous note' }).getByRole('button', { name: T[next].reply, exact: true }).click()
         assert.ok((await page.locator('textarea').getAttribute('placeholder')).includes(T[next].anonymous))
       }
       await toggle.click()

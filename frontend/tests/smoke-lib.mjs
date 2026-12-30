@@ -175,22 +175,20 @@ export async function chatsPlus(page, item) {
   await page.locator('.fr-more--add .fr-menu__item').nth(item).click()
 }
 
-/** Switch the language the way a person does: the avatar's menu on a signed-in
- *  phone, the globe in the top bar everywhere else. */
+/** Switch the language the way a person does: the globe for a guest, Settings →
+ *  System for a member, who then goes back to the same page without a reload
+ *  (it mounts again, so what was not saved is gone). */
 export async function switchLang(page, to) {
-  const name = to === 'zh' ? '中文' : 'English'
-  if (await page.locator('.avatar-menu').count()) {
-    await page.locator('.avatar-menu > .topbar-user').click()
-    await page.locator('.avatar-menu__panel').getByRole('button', { name, exact: true }).click()
-    await page.keyboard.press('Escape')
-  } else {
-    await page.locator('.lang-switch-btn:visible').first().click()
-    await page.getByRole('menuitemradio', { name, exact: true }).click()
+  const globe = page.locator('.lang-switch-btn:visible').first()
+  if (await globe.count()) {
+    await globe.click()
+    await page.getByRole('menuitemradio', { name: to === 'zh' ? '中文' : 'English', exact: true }).click()
+    return
   }
-}
-
-/** Open Settings from the top bar: a row of the avatar's menu on a phone. */
-export async function openSettings(page) {
+  const from = page.url()
   await page.locator('.topbar-user').click()
-  if (await page.locator('.avatar-menu').count()) await page.locator('.avatar-menu__row[href="/profile"]').click()
+  await page.locator('[data-tab="System"]').click()
+  await page.locator(`.display-settings [data-tab="${to}"]`).click()
+  await page.goBack()
+  await page.waitForURL(from)
 }
