@@ -18,14 +18,15 @@ export default function Home() {
   const { t } = useI18n()
   // Announcements, poll and shelf have no height until they answer, so what is
   // under the weather shows once all have, or after 2 s if one is slow.
+  // Today's card is not waited for.
   const { ready } = useAnnouncements()
   const [waiting, setWaiting] = useState(user ? 2 : 1)
   const onReady = () => setWaiting(n => n - 1)
   useEffect(() => { const id = setTimeout(() => setWaiting(-1), 2000); return () => clearTimeout(id) }, [])
   const settled = waiting < 0 || (ready && waiting === 0)
 
-  // One DOM order at every width: greeting + weather, announcements and poll,
-  // the shelf, today's tarot card. MarketRail keeps its own loading/empty
+  // One DOM order at every width: greeting + weather, today's tarot card,
+  // announcements and poll, the shelf. MarketRail keeps its own loading/empty
   // handling and renders nothing when the shelf is empty.
   return (
     <div className={`home-stack${settled ? '' : ' home-stack--waiting'}`}>
@@ -34,12 +35,11 @@ export default function Home() {
         <WeatherCard />
       </div>
 
+      {user && <DailyCard />}
       <AnnouncementsCard />
       {user && <PollCard onReady={onReady} />}
 
       <MarketRail onReady={onReady} />
-
-      {user && <DailyCard />}
     </div>
   )
 }

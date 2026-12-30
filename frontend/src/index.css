@@ -5732,9 +5732,8 @@ button.fr-chip:hover { filter: brightness(.96); }
   .fx-form__dir   { grid-template-columns: 1fr; }
 }
 
-/* ===== Market rail on Home ("Today's shelf") ================================
-   Three slots — hot / fresh / rotate — chosen once per day. Desktop: three
-   equal columns. Phone: horizontal scroll with snap, no body overflow. */
+/* ===== Market rail on Home ("Today's shelf"): the head. The stack under it
+   is in components/SwipeDeck.css. */
 .market-rail__head {
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; margin-bottom: 16px;
@@ -5748,105 +5747,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .market-rail__all:hover { color: var(--accent-solid-hover); }
 .market-rail__all i { font-size: .72rem; margin-left: 2px; }
-
-.market-rail__actions {
-  display: flex; align-items: center; gap: 14px;
-  white-space: nowrap;
-}
-.market-rail__shuffle {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  color: var(--text-muted);
-  font-size: .85rem;
-  cursor: pointer;
-  font-family: inherit;
-}
-.market-rail__shuffle:hover { color: var(--text-primary); }
-
-/* The slot tag (.home-tag) sits on the photo's top right, on paper. */
-.market-rail__slot { position: absolute; top: 8px; right: 8px; background: var(--bg-surface); pointer-events: none; }
-
-.market-rail__track {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.market-rail__card {
-  display: flex; flex-direction: column;
-  padding: 8px;
-  background: var(--bg-surface);
-  border: 1px solid var(--home-line);
-  border-radius: 20px;
-  overflow: hidden;
-  text-decoration: none;
-  color: inherit;
-  transition: transform .15s, box-shadow .15s, border-color .15s;
-  min-width: 0;
-}
-.market-rail__card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(26, 26, 26, .08);
-  border-color: var(--accent-soft);
-}
-.market-rail__thumb {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 4 / 5;
-  border-radius: 12px;
-  background: var(--bg-subtle);
-  overflow: hidden;
-}
-.market-rail__thumb img {
-  width: 100%; height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.market-rail__thumb .placeholder-icon {
-  position: absolute; inset: 0;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 2.2rem; color: var(--text-muted);
-}
-.market-rail__body {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline;
-  gap: 4px 12px;
-  padding: 12px 8px 8px;
-}
-.market-rail__price {
-  grid-column: 1 / -1;
-  font: 700 28px/32px var(--font-display);
-  font-variant-numeric: lining-nums;
-  color: var(--text-primary);
-}
-.market-rail__name, .market-rail__seller {
-  line-height: 24px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.market-rail__name { font-size: 15px; color: var(--text-primary); }
-.market-rail__seller { max-width: 120px; font-size: 12px; color: var(--text-muted); }
-
-/* Phone (<=600px): the first photo is near full width so the shelf reads as
-   the main thing on the page; the second card peeks in by about a fifth and
-   invites a swipe. The track scrolls on its own and never widens the page. */
-@media (max-width: 600px) {
-  .market-rail__track {
-    display: flex;
-    grid-template-columns: none;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    gap: 12px;
-    margin-right: -18px; padding-right: 18px;   /* runs to the screen edge */
-    -webkit-overflow-scrolling: touch;
-  }
-  .market-rail__card {
-    flex: 0 0 78%;
-    max-width: 78%;
-    scroll-snap-align: start;
-  }
-}
 
 /* The home page owns the vertical rhythm: every top-level module is separated
    by one token, and the cards themselves carry no bottom margin. */

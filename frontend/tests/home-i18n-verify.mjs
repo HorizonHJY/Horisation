@@ -28,7 +28,7 @@ async function mock(context) {
   await context.route('**/api/**', r => r.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }),
   }))
-  await context.route('**/api/market/rail*', r => r.fulfill({
+  await context.route('**/api/market/rail/deck', r => r.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify(RAIL),
   }))
   await context.route('**/api/weather/**', r => r.fulfill({

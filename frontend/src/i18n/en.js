@@ -1568,10 +1568,17 @@ const en = {
         "no": "Fixed price"
       }
     },
+    "swipe": {
+      "skip": "Skip",
+      "save": "Save",
+      "undo": "Undo last card",
+      "done": "That's all for today",
+      "again": "Go again",
+      "toMarket": "Open Market",
+      "saveFailed": "Couldn't save it. Please try again."
+    },
     "rail": {
       "title": "Today's shelf",
-      "shuffle": "Shuffle",
-      "shuffleAria": "Shuffle the rotating picks",
       "all": "All",
       "cardAria": "{title} — {price}"
     },
@@ -1845,6 +1852,7 @@ const en = {
       "pause": "Pause listing",
       "restore": "Restore",
       "messageSeller": "Message seller",
+      "favorite": "Save",
       "share": "Share: {title}",
       "deleteListing": "Delete listing: {title}",
       "adminDelete": "Delete (as admin): {title}",
@@ -1903,7 +1911,8 @@ const en = {
         "wanted": "Wanted",
         "post": "Post Item",
         "myListings": "My Listings",
-        "meetup": "Schedule"
+        "meetup": "Schedule",
+        "favorites": "Saved"
       },
       "searchPlaceholder": "Search listings…",
       "category": "Category",
@@ -2010,6 +2019,7 @@ const en = {
       "noMatches": "No listings match your search.",
       "clearFilters": "Clear filters",
       "postListing": "Post a Listing",
+      "favorites": "Nothing saved yet.",
       "mine": "You haven't posted anything yet.",
       "browse": "Nothing up for grabs right now."
     },

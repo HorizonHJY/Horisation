@@ -291,6 +291,19 @@ both write endpoints accept an optional `label_zh`.
 
 ---
 
+### Table: `listing_favorites`
+
+A member's saved listings (the heart on a listing, a right swipe on `/market/swipe`). Private: only that member reads their rows; no seller-facing payload carries who saved or how many.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | PK, autoincrement |
+| username | TEXT | Who saved. `UNIQUE(username, listing_id)`, which is also its index |
+| listing_id | TEXT (UUID) | → listings.id, indexed. No FK: rows are deleted with the listing (`delete_listing`) and with the account (`db_delete_user`) |
+| created_at | DATETIME | UTC; the saved list is newest first |
+
+---
+
 ### Table: `messages` (Message Board)
 
 | Column | Type | Notes |

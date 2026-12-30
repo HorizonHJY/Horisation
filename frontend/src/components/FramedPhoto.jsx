@@ -10,7 +10,7 @@ import { photoFit, FRAME_ASPECT, MAX_CROPPED } from '../lib/photoFit'
  * show. Read at load time, so photos uploaded before this existed get it too.
  *
  *   frame       the frame's width / height. Default 4:5, the listing card
- *               (`.market-card__img`, `.market-rail__thumb`).
+ *               (`.market-card__img`).
  *   maxCropped  the share of the photo that filling may hide before it is
  *               shown whole instead. Default a third.
  *
