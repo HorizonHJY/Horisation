@@ -1,8 +1,8 @@
 {
-  "version": "1.1.34",
-  "display": "1.1.34",
-  "git_sha": "19b2feac",
-  "released_at": "2026-12-30T23:02:17Z",
-  "summary_zh": "春节顶栏换上手绘朱砂醒狮，跳桩时会蓄力、转头眨眼和抖须拜年。",
-  "summary_en": "The Spring Festival header features a hand-drawn vermilion lion that leaps between posts, turns to blink and bows in greeting."
+  "version": "1.1.35",
+  "display": "1.1.35",
+  "git_sha": "c0ea2e83",
+  "released_at": "2026-12-30T23:28:46Z",
+  "summary_zh": "首页今日摊位换成了一摞卡片，点进去左滑看下一件、右滑收藏，收藏的商品在集市的「收藏」里。",
+  "summary_en": "Today's shelf on the home page is now a stack of cards: open it, swipe left for the next item or right to save it, and find what you saved under Saved in the Market."
 }
