@@ -6384,8 +6384,8 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* Someone else's page: their cat and the pat */
 /* `.card` is a flex column in Bootstrap; this one is a row. */
 .pet-visit.card { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 14px 16px; flex-wrap: wrap; }
-.pet-visit__art { flex: 0 0 auto; width: 96px; height: 96px; border-radius: 50%; background: var(--bg-subtle); display: grid; place-items: center; }
-.pet-visit__art svg { width: 80px; height: 80px; }
+.pet-visit__art { --cat: 80px; flex: 0 0 auto; width: 96px; height: 96px; border-radius: 50%; background: var(--bg-subtle); display: grid; place-items: center; }
+.pet-visit__art svg { width: var(--cat); height: var(--cat); }
 .pet-visit__body { flex: 1 1 160px; min-width: 0; }
 .pet-visit__name { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pet-visit__breed { font-size: .84rem; color: var(--text-muted); }
@@ -6401,8 +6401,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .pet-touch:hover:not(:disabled) { background: var(--accent); color: #fff; }
 .pet-touch.is-done, .pet-touch:disabled { background: var(--bg-subtle); border-color: var(--border-soft); color: var(--text-muted); cursor: default; }
 @media (max-width: 575.98px) {
-  .pet-visit__art { width: 72px; height: 72px; }
-  .pet-visit__art svg { width: 60px; height: 60px; }
+  .pet-visit__art { --cat: 60px; width: 72px; height: 72px; }
   .pet-touch { width: 100%; flex-direction: row; gap: 8px; }
   .pet-touch i { margin: 0; }
 }

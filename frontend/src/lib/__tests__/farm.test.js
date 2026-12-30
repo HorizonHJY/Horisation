@@ -46,7 +46,7 @@ test("a friend's plot says what is growing and when, never how much", () => {
   assert.ok(!JSON.stringify(plotDetails(ripe, now, true)).includes('987654'))
 })
 test('every farm API error and crop name resolves in both languages', () => {
-  const codes = 'FARM_NOT_VISIBLE BAD_SLOT PLOT_LOCKED PLOT_NOT_EMPTY UNKNOWN_CROP CROP_LOCKED TREE_NEEDS_PIT PIT_WRONG_CROP INSUFFICIENT_COINS RATE_LIMITED NOT_RIPE PLOT_EMPTY WAREHOUSE_FULL ALREADY_HARVESTED SELF_STEAL PROTECTED ALREADY_STOLEN OWNER_PROTECTED NOTHING_TO_STEAL DAILY_LIMIT BAD_ITEMS NOT_ENOUGH_STOCK BAD_ITEM ALREADY_UNLOCKED MAX_PLOTS LEVEL_ONLY_CROP ALREADY_RIPE ITEM_ALREADY_USED NO_ITEM'.split(' ')
+  const codes = 'FARM_NOT_VISIBLE BAD_SLOT PLOT_LOCKED PLOT_NOT_EMPTY UNKNOWN_CROP CROP_LOCKED TREE_NEEDS_PIT PIT_WRONG_CROP INSUFFICIENT_COINS RATE_LIMITED NOT_RIPE PLOT_EMPTY WAREHOUSE_FULL ALREADY_HARVESTED SELF_STEAL PROTECTED ALREADY_STOLEN OWNER_PROTECTED NOTHING_TO_STEAL DAILY_LIMIT BAD_ITEMS NOT_ENOUGH_STOCK BAD_ITEM ALREADY_UNLOCKED MAX_PLOTS LEVEL_ONLY_CROP ALREADY_RIPE ITEM_ALREADY_USED NO_ITEM PIT_NO_SOIL SOIL_MAX NEED_ALL_PLOTS'.split(' ')
   for (const lang of ['en', 'zh']) {
     for (const code of codes) assert.notEqual(translate(lang, `errors.${code}`), `errors.${code}`)
     for (const crop of 'carrot wheat soybean corn rapeseed sunflower cotton strawberry watermelon grape mango durian'.split(' ')) assert.notEqual(translate(lang, `farm.crop.${crop}`), `farm.crop.${crop}`)
@@ -193,6 +193,27 @@ test('menu: growing offers fertilizer and the shovel, ripe only the hand, checki
   const checking = menuModel({ plot: grow('wheat', 3600000, 0), me, crops, now })
   assert.deepEqual([checking.state, checking.seeds.length, checking.fertilizer, checking.shovel.reason, checking.hand.reason, checking.close.disabled], ['checking', 0, null, 'checking', 'checking', false])
 })
+test('menu: soil goes up one level at a time, only in a field that is all owned', () => {
+  const soils = [{ price: 0, bonus: 0, hours_pct: 100 }, { price: 2500, bonus: 1, hours_pct: 100 }, { price: 8000, bonus: 2, hours_pct: 90 }, { price: 25000, bonus: 3, hours_pct: 80 }]
+  const plots = Array.from({ length: 12 }, (_, slot) => ({ slot, crop: null, state: 'empty' })), pit = { slot: 12, kind: 'tree', crop: null, state: 'empty' }
+  const me = { coins: 8000, unlocked: ['wheat'], items: {}, soils, plots: [...plots, pit], tree_pits: [{ slot: 12, crops: ['mango'] }] }
+  const up = (plot, change) => menuModel({ plot, me: { ...me, ...change }, now }).upgrade
+  assert.deepEqual(up(plots[0]), { level: 1, price: 2500, bonus: 1, faster: 0, disabled: false, reason: null })
+  assert.deepEqual(up({ ...plots[0], soil: 1 }), { level: 2, price: 8000, bonus: 2, faster: 10, disabled: false, reason: null })
+  const short = up({ ...plots[0], soil: 2 })
+  assert.deepEqual([short.disabled, short.reason, short.short], [true, 'coins', 17000])
+  assert.equal(up({ ...plots[0], soil: 3 }), null)
+  assert.equal(up(pit), null)
+  // A tree pit is not one of the twelve.
+  const early = up(plots[0], { plots: [...plots.slice(0, 11), pit] })
+  assert.deepEqual([early.disabled, early.reason, early.missing], [true, 'plots', 1])
+  assert.equal(up(plots[0], { soils: undefined }), null)
+  assert.equal(menuModel({ plot: plots[0], me, now, busy: true }).upgrade.disabled, true)
+  // The hours beside a seed are the ones this soil will take.
+  const crops = [{ slug: 'wheat', seed: 2, hours: 2 }]
+  assert.deepEqual([0, 1, 2, 3].map(soil => menuModel({ plot: { ...plots[0], soil }, me, crops, now }).seeds[0].hours), [2, 2, 1.8, 1.6])
+  assert.equal(plotLabel({ ...plots[0], soil: 3 }, now, key => key), 'farm.plot · farm.soil.3 · farm.state.empty')
+})
 test('stolen bubbles report only thefts newer than the watermark, one per plot', () => {
   const events = [
     { id: 9, kind: 'steal', actor: 'bo', actor_display: 'Bo', slot: 1, amount: 1 },
@@ -215,6 +236,6 @@ test('a bubble for several thieves counts everyone once in both languages', () =
   assert.equal(translate('en', 'farm.stolenBubble', { name: 'Bo', n: 1 }), 'Bo took 1')
 })
 test('every new farm string exists in both languages', () => {
-  const keys = 'farm.stage.sprout farm.stage.growing farm.stage.ripe farm.detail.tapEmpty farm.detail.toNext farm.detail.toRipe farm.detail.witherIn farm.detail.wilting farm.menu.checking farm.locked.label farm.stolenBubble farm.stolenBubbleMany farm.sound.on farm.sound.off farm.scene.dusk farm.fx.uproot farm.fx.unlock errors.PLOT_CHANGED'.split(' ')
+  const keys = 'farm.stage.sprout farm.stage.growing farm.stage.ripe farm.detail.tapEmpty farm.detail.toNext farm.detail.toRipe farm.detail.witherIn farm.detail.wilting farm.menu.checking farm.locked.label farm.stolenBubble farm.stolenBubbleMany farm.sound.on farm.sound.off farm.scene.dusk farm.fx.uproot farm.fx.unlock farm.soil.1 farm.soil.2 farm.soil.3 farm.upgraded farm.menu.upgrade farm.menu.upgradeShort farm.menu.upgradeYes farm.menu.upgradeConfirm farm.menu.upgradeFaster farm.menu.upgradeNext farm.menu.upgradeFinal errors.PLOT_CHANGED'.split(' ')
   for (const lang of ['en', 'zh']) for (const key of keys) assert.notEqual(translate(lang, key), key, lang + ' ' + key)
 })

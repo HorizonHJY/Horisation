@@ -2638,6 +2638,9 @@ const en = {
     "LEVEL_ONLY_CROP": "This crop unlocks through your platform level.",
     "ALREADY_RIPE": "This crop is already ripe.",
     "PLOT_CHANGED": "This plot has changed. Your farm has been refreshed.",
+    "PIT_NO_SOIL": "A tree pit cannot be upgraded.",
+    "SOIL_MAX": "This plot already has the best soil.",
+    "NEED_ALL_PLOTS": "Unlock all 12 field plots before upgrading. {n} to go.",
     "ITEM_ALREADY_USED": "Fertilizer was already used for this cycle.",
     "NO_ITEM": "You have no fertilizer. Visit the shop.",
     "NOTHING_RIPE": "Nothing is ripe yet.",
@@ -4191,6 +4194,7 @@ const en = {
       "mango": "Mango",
       "durian": "Durian Tree"
     },
+    "soil": { "1": "Red soil", "2": "Black soil", "3": "Golden soil" },
     "cat": {
       "veg": "Vegetables",
       "grain": "Grains",
@@ -4245,6 +4249,7 @@ const en = {
     "xp": "+{n} XP",
     "sold": "Earned {n} coins",
     "saved": "Farm updated.",
+    "upgraded": "Upgraded to {soil}.",
     "retry": "Try again",
     "coins": "{n} coins",
     "level": "Level {n}",
@@ -4294,7 +4299,14 @@ const en = {
       "noFertilizer": "No fertilizer left. Buy some in the Shop.",
       "fertilizerUsed": "Fertilizer was already used this cycle.",
       "shovel": { "ripe": "It is ripe — harvest it instead.", "empty": "Nothing is planted here.", "checking": "Checking whether it is ripe…" },
-      "hand": { "growing": "Not ripe yet.", "empty": "Nothing to harvest yet.", "checking": "Checking whether it is ripe…" }
+      "hand": { "growing": "Not ripe yet.", "empty": "Nothing to harvest yet.", "checking": "Checking whether it is ripe…" },
+      "upgrade": "Upgrade to {soil} · {price} coins",
+      "upgradeShort": "{soil} · {price} ({n} short)",
+      "upgradeYes": "Confirm · {price} coins",
+      "upgradeConfirm": "{soil} for {price} coins: {n} more per harvest than plain soil",
+      "upgradeFaster": ", {n}% faster growth",
+      "upgradeNext": ". Starts with the next crop. No refunds.",
+      "upgradeFinal": ". No refunds."
     },
     "locked": { "label": "Wild ground · Plot {n} is locked. Go to the Shop", "visitor": "Wild ground · Plot {n} is locked" },
     "pit": { "name": "Tree pit", "menuTitle": "Tree pit actions", "logSteal": "{name} took {n} {crop} from the tree pit.", "locked": "Tree pit · opens at level {level}", "lockedNotice": "Reach level {level} to plant {crop} in this pit.", "shopHint": "Grows in a tree pit beside the field" },

@@ -1,7 +1,7 @@
 // Geometry for the farm plot menu. Pure numbers: x grows right, y grows down,
 // everything is relative to the menu centre (the tapped plot).
 
-export const RADIAL = { button: 52, gap: 6, outerR: 140, innerR: 82, toolR: 114, maxOuter: 7, maxInner: 5, margin: 8, caption: 92, minButton: 44 }
+export const RADIAL = { button: 52, gap: 6, outerR: 140, innerR: 82, toolR: 114, maxOuter: 7, maxInner: 5, margin: 8, caption: 140, minButton: 44 }
 
 const polar = (r, degrees) => ({ x: Math.round(r * Math.cos(degrees * Math.PI / 180) * 100) / 100, y: Math.round(-r * Math.sin(degrees * Math.PI / 180) * 100) / 100 })
 

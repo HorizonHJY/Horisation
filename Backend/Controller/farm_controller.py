@@ -171,6 +171,14 @@ def plant(owner, data):
     return jsonify(ok=True, **farm_db.plant(owner, data.get('slot'), data.get('crop')))
 
 
+@farm_bp.route('/upgrade_plot', methods=['POST'])
+@login_required
+@_horizon_only
+@_farm_write
+def upgrade_plot(owner, data):
+    return jsonify(ok=True, **farm_db.upgrade_plot(owner, data.get('slot'), data.get('soil')))
+
+
 @farm_bp.route('/uproot', methods=['POST'])
 @login_required
 @_horizon_only

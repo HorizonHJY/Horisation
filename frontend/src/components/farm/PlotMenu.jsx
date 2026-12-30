@@ -24,14 +24,14 @@ function safeArea() {
  * It renders the latest `plot` on every tick, so a crop that ripens while the
  * menu is open lights the hand by itself.
  */
-export default function PlotMenu({ plot, me, crops, now, busy, error, lastCrop, notice, guide, onPlant, onHarvest, onUproot, onFertilize, onGoWarehouse, onClose }) {
+export default function PlotMenu({ plot, me, crops, now, busy, error, lastCrop, notice, guide, onPlant, onHarvest, onUproot, onFertilize, onUpgrade, onGoWarehouse, onClose }) {
   const { t } = useI18n()
   const model = menuModel({ plot, me, crops, now, busy })
   const ringCount = model.seeds.length || (model.fertilizer ? 1 : 0)
   const [measured, setMeasured] = useState(null)
   const [hint, setHint] = useState(null)
   const [peek, setPeek] = useState(null)
-  const [armed, setArmed] = useState(false)
+  const [armed, setArmed] = useState(null) // the tool ('shovel' or 'upgrade') whose next tap counts
   const root = useRef(null)
   const armedAt = useRef(0)
   const title = isPit(plot) ? t('farm.pit.menuTitle') : t('farm.menu.title', { n: plot.slot + 1 })
@@ -67,10 +67,10 @@ export default function PlotMenu({ plot, me, crops, now, busy, error, lastCrop, 
   const spot = centre && measured.rect && { left: measured.rect.left - centre.x, top: measured.rect.top - centre.y, width: measured.rect.width, height: measured.rect.height }
 
   // A new plot state or a write in flight makes an old explanation stale.
-  useEffect(() => { setHint(null); setArmed(false); setPeek(null) }, [model.state, plot.crop_seq, busy])
+  useEffect(() => { setHint(null); setArmed(null); setPeek(null) }, [model.state, plot.crop_seq, plot.soil, busy])
   useEffect(() => {
     if (!armed) return
-    const timer = setTimeout(() => setArmed(false), 3000)
+    const timer = setTimeout(() => setArmed(null), armed === 'upgrade' ? 8000 : 3000)
     return () => clearTimeout(timer)
   }, [armed])
   const placed = !!layout
@@ -85,15 +85,15 @@ export default function PlotMenu({ plot, me, crops, now, busy, error, lastCrop, 
   }, [placed]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A control that had focus can leave with its state (fertilizer when the crop
-  // ripens, seeds after planting fails over). Focus must stay inside the dialog,
+  // ripens, seeds after planting fails over, the upgrade at the best soil). Focus must stay inside the dialog,
   // or Escape and the focus trap stop working.
   useLayoutEffect(() => {
     if (!placed || root.current?.contains(document.activeElement)) return
     root.current?.querySelector(model.state === 'ripe' ? '[data-tool="hand"]' : '[data-tool="close"]')?.focus({ preventScroll: true })
-  }, [placed, model.state, ringCount])
+  }, [placed, model.state, ringCount, !!model.upgrade])
 
   const sell = { label: t('farm.menu.goWarehouse'), run: onGoWarehouse }
-  const explain = (text, cta) => { setArmed(false); setHint({ text, cta }) }
+  const explain = (text, cta) => { setArmed(null); setHint({ text, cta }) }
   const seedPrice = seed => seed.free ? t('farm.menu.free') : t('farm.cost', { n: seed.price })
   const pickSeed = seed => {
     if (busy) return
@@ -106,14 +106,24 @@ export default function PlotMenu({ plot, me, crops, now, busy, error, lastCrop, 
     if (model.fertilizer.reason) return explain(t(model.fertilizer.reason === 'used' ? 'farm.menu.fertilizerUsed' : 'farm.menu.noFertilizer'))
     onFertilize()
   }
+  // Two taps for what cannot be taken back. A double tap is one decision, not two: give the warning time to be read.
+  const confirmed = name => {
+    if (armed !== name) { setHint(null); armedAt.current = Date.now(); setArmed(name); return false }
+    if (Date.now() - armedAt.current < 500) return false
+    setArmed(null)
+    return true
+  }
   const shovel = () => {
     if (busy) return
     if (model.shovel.reason) return explain(t(`farm.menu.shovel.${model.shovel.reason}`))
-    if (!armed) { setHint(null); armedAt.current = Date.now(); return setArmed(true) }
-    // A double tap is one decision, not two: give the warning time to be read.
-    if (Date.now() - armedAt.current < 500) return
-    setArmed(false)
-    onUproot(plot.crop_seq)
+    if (confirmed('shovel')) onUproot(plot.crop_seq)
+  }
+  const up = guide ? null : model.upgrade
+  const upgrade = () => {
+    if (busy) return
+    if (up.reason === 'plots') return explain(t('errors.NEED_ALL_PLOTS', { n: up.missing }))
+    if (up.reason === 'coins') return explain(t('farm.menu.needCoins', { n: up.short }), sell)
+    if (confirmed('upgrade')) onUpgrade(up.level - 1)
   }
   const hand = () => {
     if (busy) return
@@ -125,7 +135,9 @@ export default function PlotMenu({ plot, me, crops, now, busy, error, lastCrop, 
   const serverError = error && (error.code === 'WAREHOUSE_FULL' ? { text: t('farm.menu.warehouseFull'), cta: { label: t('farm.menu.goSell'), run: onGoWarehouse } }
     : error.code === 'INSUFFICIENT_COINS' && error.params?.need != null ? { text: t('farm.menu.needCoins', { n: error.params.need - error.params.have }), cta: sell }
     : { text: error.text })
-  const alert = armed ? { text: t(plot.crop === 'durian' ? 'farm.menu.uprootConfirmDurian' : 'farm.menu.uprootConfirm') } : hint || serverError
+  const alert = armed === 'upgrade' && up ? { calm: true, text: t('farm.menu.upgradeConfirm', { price: up.price, soil: t(`farm.soil.${up.level}`), n: up.bonus })
+      + (up.faster ? t('farm.menu.upgradeFaster', { n: up.faster }) : '') + t(plot.crop ? 'farm.menu.upgradeNext' : 'farm.menu.upgradeFinal') }
+    : armed === 'shovel' ? { text: t(plot.crop === 'durian' ? 'farm.menu.uprootConfirmDurian' : 'farm.menu.uprootConfirm') } : hint || serverError
   // Announced: only what just happened. The countdown lines change every second
   // and stay outside the live region.
   const status = alert ? null : busy ? t('farm.menu.working') : notice
@@ -157,16 +169,19 @@ export default function PlotMenu({ plot, me, crops, now, busy, error, lastCrop, 
         <FlaskConical size={22} aria-hidden="true" /><span className="farm-menu-price">×{model.fertilizer.count}</span>
       </button>}
       {layout && <>
-        <button type="button" data-tool="shovel" className={`farm-menu-btn farm-menu-tool${armed ? ' farm-menu-btn--armed' : ''}`} style={at(layout.tools.shovel)}
-          aria-label={armed ? t('farm.menu.uprootConfirm') : t('farm.menu.uproot')} aria-disabled={model.shovel.disabled || undefined} onClick={shovel}><Shovel size={24} aria-hidden="true" /></button>
+        <button type="button" data-tool="shovel" className={`farm-menu-btn farm-menu-tool${armed === 'shovel' ? ' farm-menu-btn--armed' : ''}`} style={at(layout.tools.shovel)}
+          aria-label={armed === 'shovel' ? t('farm.menu.uprootConfirm') : t('farm.menu.uproot')} aria-disabled={model.shovel.disabled || undefined} onClick={shovel}><Shovel size={24} aria-hidden="true" /></button>
         <button type="button" data-tool="close" className="farm-menu-btn farm-menu-tool" style={at(layout.tools.close)} aria-label={t('farm.menu.close')}
           aria-disabled={busy || undefined} onClick={() => { if (!busy) onClose() }}><X size={24} aria-hidden="true" /></button>
         <button type="button" data-tool="hand" className={`farm-menu-btn farm-menu-tool${model.hand.disabled ? '' : ' farm-menu-btn--primary'}${guide === 'harvest' && !model.hand.disabled ? ' farm-menu-btn--guide' : ''}`} style={at(layout.tools.hand)}
           aria-label={t('farm.harvest')} aria-disabled={model.hand.disabled || undefined} onClick={hand}><Hand size={24} aria-hidden="true" /></button>
       </>}
       {layout && <div className="farm-menu-caption" style={{ top: layout.tools.close.y + 36, width: Math.min(300, layout.box.right - layout.box.left) }}>
-        {alert && <p role="alert">{alert.text}</p>}
+        {alert && <p role="alert" data-calm={alert.calm}>{alert.text}</p>}
         {alert?.cta && <button type="button" className="farm-menu-cta" onClick={alert.cta.run}>{alert.cta.label}</button>}
+        {up && <button type="button" data-tool="upgrade" className="farm-menu-cta" aria-disabled={up.disabled || undefined} onClick={upgrade}>
+          {t(armed === 'upgrade' ? 'farm.menu.upgradeYes' : up.reason === 'coins' ? 'farm.menu.upgradeShort' : 'farm.menu.upgrade', { soil: t(`farm.soil.${up.level}`), price: up.price, n: up.short })}
+        </button>}
         <div role="status" aria-live="polite">{status && <p>{status}</p>}</div>
         {lines.length > 0 && <div className="farm-menu-lines">{lines.map((line, i) => <p key={i}>{line}</p>)}</div>}
       </div>}

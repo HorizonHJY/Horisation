@@ -50,6 +50,8 @@ class FarmPlot(Base):
     next_fruit_at = Column(DateTime)
     # Unused since the ripe reminder was removed (2026-12-25); kept, not dropped.
     notified_ready_seq = Column(Integer, nullable=False, default=0, server_default='0')
+    # Level in cfg.SOILS. It belongs to the land, not to the crop on it.
+    soil = Column(Integer, nullable=False, default=0, server_default='0')
     updated_at = Column(DateTime, nullable=False, default=_utcnow)
     __table_args__ = (Index('ix_farm_plots_ready', 'ready_at'),)
 
@@ -161,8 +163,10 @@ def init_farm_db():
 
 
 def _migrate_columns():
-    """Additive migration seam; MVP has no existing columns to migrate."""
-    migrations = ()  # Future entries: (table, column, guarded ALTER TABLE SQL).
+    """Columns added after a table first shipped. Additive; changes no row."""
+    migrations = (
+        ('farm_plots', 'soil', 'ALTER TABLE farm_plots ADD COLUMN soil INTEGER NOT NULL DEFAULT 0'),
+    )
     with engine.begin() as conn:
         for table, column, ddl in migrations:
             columns = {r[1] for r in conn.execute(text(f'PRAGMA table_info({table})'))}
@@ -360,6 +364,7 @@ def _missed_cycles(row, now):
 
 
 def _clear_values(now):
+    """An empty plot. `soil` stays: it is the land's, and it was paid for."""
     return dict(crop=None, planted_at=None, ready_at=None, wither_at=None,
                 yield_total=0, yield_left=0, fertilizer_used=0, fruits_taken=0,
                 next_fruit_at=None, updated_at=now)
@@ -410,7 +415,7 @@ def _plot_dict(row, now):
     ready = row.next_fruit_at if row.crop == 'durian' else row.ready_at
     protected = ready + timedelta(minutes=cfg.PROTECT_MINUTES) if ready else None
     data = {key: getattr(row, key) for key in (
-        'slot', 'crop', 'yield_total', 'yield_left', 'crop_seq', 'fertilizer_used')}
+        'slot', 'soil', 'crop', 'yield_total', 'yield_left', 'crop_seq', 'fertilizer_used')}
     data['kind'] = 'tree' if row.slot in cfg.TREE_PITS else 'field'
     data.update({key: _iso(getattr(row, key)) for key in ('planted_at', 'ready_at', 'wither_at')})
     data.update(state=plot_state(row, now),
@@ -443,6 +448,7 @@ def _me_snapshot(s, owner, level, day):
         'steal_cap': cfg.STEAL_DAILY_CAP, 'today': day,
         'tree_pits': [{'slot': slot, 'level': pit['level'], 'crops': list(pit['crops']), 'unlocked': level >= pit['level']}
                       for slot, pit in cfg.TREE_PITS.items()],
+        'soils': cfg.SOILS,
     }
 
 
@@ -601,6 +607,35 @@ def buy_fertilizer(owner, quantity=1, token=None):
     return _purchase(owner, token, f'fertilizer:{quantity}', run)
 
 
+def upgrade_plot(owner, slot, soil):
+    """Raise one field plot by one soil level. `soil` is the level the page shows:
+    a repeated tap still names the old one, so it is refused and never charged.
+    A growing crop keeps its yield and times; `plant` reads the level."""
+    _validate_slot(slot)
+    if slot in cfg.TREE_PITS:
+        raise FarmError('PIT_NO_SOIL', 'A tree pit cannot be upgraded.')
+    day, level = today_key(), _level(owner)
+    with _write_session() as s:
+        _prepare(s, owner, level, day)
+        now = _utcnow()
+        row = _get_plot(s, owner, slot, now)
+        if type(soil) is not int or row.soil != soil:
+            raise FarmError('PLOT_CHANGED', 'This plot has changed. Your farm has been refreshed.', 409)
+        if soil + 1 >= len(cfg.SOILS):
+            raise FarmError('SOIL_MAX', 'This plot already has the best soil.')
+        missing = cfg.MAX_PLOTS - _field_count(s, owner)
+        if missing:
+            raise FarmError('NEED_ALL_PLOTS', 'Buy every field plot first.', n=missing)
+        cost = cfg.SOILS[soil + 1]['price']
+        _debit(s, owner, cost, 'upgrade_plot', f'{slot}:{soil + 1}')
+        changed = s.execute(update(FarmPlot).where(
+            FarmPlot.owner == owner, FarmPlot.slot == slot, FarmPlot.soil == soil,
+        ).values(soil=soil + 1, updated_at=now))
+        if changed.rowcount != 1:
+            raise FarmError('PLOT_CHANGED', 'This plot has changed. Your farm has been refreshed.', 409)
+        return {**_me_snapshot(s, owner, level, day), 'upgraded': {'slot': slot, 'soil': soil + 1}, 'cost': cost}
+
+
 def _validate_slot(slot):
     if type(slot) is not int or not (0 <= slot < cfg.MAX_PLOTS or slot in cfg.TREE_PITS):
         raise FarmError('BAD_SLOT', 'Slot must be a field plot from 0 to 11 or a tree pit.')
@@ -645,13 +680,15 @@ def plant(owner, slot, slug):
             _debit(s, owner, c['seed'], 'buy_seed', slug)
         first_carrot = slug == 'carrot' and s.scalar(select(FarmPlot.slot).where(
             FarmPlot.owner == owner, FarmPlot.crop_seq != 0).limit(1)) is None
-        ready = now + (timedelta(seconds=60) if first_carrot else timedelta(hours=c['hours']))
+        soil = cfg.SOILS[row.soil]
+        ready = now + (timedelta(seconds=60) if first_carrot else timedelta(hours=c['hours']) * soil['hours_pct'] / 100)
+        total = c['yield'] + soil['bonus']
         changed = s.execute(update(FarmPlot).where(
             FarmPlot.owner == owner, FarmPlot.slot == slot, FarmPlot.crop.is_(None),
             FarmPlot.crop_seq == row.crop_seq).values(
                 crop=slug, planted_at=now, ready_at=ready,
                 wither_at=None if slug == 'durian' else ready + timedelta(hours=cfg.WITHER_HOURS),
-                yield_total=c['yield'], yield_left=c['yield'], crop_seq=FarmPlot.crop_seq + 1,
+                yield_total=total, yield_left=total, crop_seq=FarmPlot.crop_seq + 1,
                 fertilizer_used=0, fruits_taken=0, next_fruit_at=ready if slug == 'durian' else None,
                 updated_at=now))
         if changed.rowcount != 1:
@@ -784,7 +821,8 @@ def use_fertilizer(owner, slot):
             FarmItem.quantity >= 1).values(quantity=FarmItem.quantity - 1))
         if used.rowcount != 1:
             raise FarmError('NO_ITEM', 'No fertilizer in inventory.')
-        delta = timedelta(minutes=cfg.FERTILIZER['minutes'])
+        # A carrot on better soil grows in less than the fertilizer's hour: never ripe before it was planted.
+        delta = min(timedelta(minutes=cfg.FERTILIZER['minutes']), ready - row.planted_at)
         values = dict(fertilizer_used=1, updated_at=now)
         if row.crop == 'durian':
             values['next_fruit_at'] = ready - delta

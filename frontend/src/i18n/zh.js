@@ -2604,6 +2604,9 @@ const zh = {
     "LEVEL_ONLY_CROP": "这种作物需要提升平台等级来解锁。",
     "ALREADY_RIPE": "作物已经成熟了。",
     "PLOT_CHANGED": "这块地已经变了，农场已刷新。",
+    "PIT_NO_SOIL": "树坑不能升级。",
+    "SOIL_MAX": "这块地已经是最好的土地了。",
+    "NEED_ALL_PLOTS": "先解锁全部 12 块地才能升级，还差 {n} 块。",
     "ITEM_ALREADY_USED": "这一茬已经施过肥了。",
     "NO_ITEM": "没有化肥了，请前往商店购买。",
     "NOTHING_RIPE": "还没有成熟的作物。",
@@ -4135,6 +4138,7 @@ const zh = {
       "mango": "芒果",
       "durian": "榴莲树"
     },
+    "soil": { "1": "红土", "2": "黑土", "3": "金土" },
     "cat": {
       "veg": "蔬菜",
       "grain": "粮食",
@@ -4188,6 +4192,7 @@ const zh = {
     "xp": "+{n} 经验",
     "sold": "获得 {n} 金币",
     "saved": "农场已更新。",
+    "upgraded": "这块地升级成了{soil}。",
     "retry": "重试",
     "coins": "{n} 金币",
     "level": "等级 {n}",
@@ -4237,7 +4242,14 @@ const zh = {
       "noFertilizer": "没有化肥了，可以去商店买",
       "fertilizerUsed": "这一轮已经施过肥了",
       "shovel": { "ripe": "已经成熟了，直接收获吧", "empty": "这块地还没种东西", "checking": "正在确认是否成熟" },
-      "hand": { "growing": "还没成熟", "empty": "还没有可以收的", "checking": "正在确认是否成熟" }
+      "hand": { "growing": "还没成熟", "empty": "还没有可以收的", "checking": "正在确认是否成熟" },
+      "upgrade": "升级成{soil} · {price} 金币",
+      "upgradeShort": "升级成{soil} · {price} 金币，还差 {n}",
+      "upgradeYes": "确认升级 · {price} 金币",
+      "upgradeConfirm": "花 {price} 金币升级成{soil}：每次比黄土多收 {n} 个",
+      "upgradeFaster": "，生长快 {n}%",
+      "upgradeNext": "。现在这一茬不变，下次种植生效。不能退。",
+      "upgradeFinal": "。不能退。"
     },
     "locked": { "label": "荒地 · 地块 {n} 未解锁，去商店", "visitor": "荒地 · 地块 {n} 未解锁" },
     "pit": { "name": "树坑", "menuTitle": "树坑操作", "logSteal": "{name}从树坑拿走了 {n} 个{crop}。", "locked": "树坑 · {level} 级解锁", "lockedNotice": "升到 {level} 级，这个树坑就能种{crop}。", "shopHint": "种在田边的树坑里" },

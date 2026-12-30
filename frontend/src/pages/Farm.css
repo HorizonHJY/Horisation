@@ -237,9 +237,12 @@
 .farm-menu-caption > div { display: grid; gap: 4px; justify-items: center; }
 .farm-ui .farm-menu-caption p { margin: 0; padding: 6px 12px; border: 1px solid var(--border-medium); border-radius: 12px; background: var(--bg-surface); color: var(--text-primary); font-size: .8rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .farm-ui .farm-menu-caption p[role="alert"] { border-color: var(--danger-text); font-weight: 650; }
+.farm-ui .farm-menu-caption p[data-calm] { border-color: var(--border-medium); font-weight: 500; }
 .farm-ui .farm-menu-cta { background: var(--accent-solid); border-color: var(--accent-solid); color: var(--bg-surface); }
 .farm-ui .farm-menu .farm-menu-cta:hover:not(:disabled) { background: var(--accent-solid-hover); border-color: var(--accent-solid-hover); }
 [data-theme="dark"] .farm-ui .farm-menu .farm-menu-cta, [data-theme="dark"] .farm-ui .farm-menu .farm-menu-cta:hover:not(:disabled) { background: var(--accent-text); border-color: var(--accent-text); color: var(--bg-page); }
+
+.farm-ui .farm-menu .farm-menu-cta[aria-disabled="true"], .farm-ui .farm-menu .farm-menu-cta[aria-disabled="true"]:hover { background: linear-gradient(var(--bg-subtle), var(--bg-subtle)) var(--bg-surface); border-color: var(--border-medium); color: var(--text-secondary); }
 
 @keyframes farm-tree-sway { from { transform: rotate(-.7deg); } to { transform: rotate(.7deg); } }
 @keyframes farm-sway { from { transform: rotate(-2.6deg); } to { transform: rotate(2.6deg); } }

@@ -129,7 +129,7 @@ All DateTime fields are naive UTC; `day` is Chicago YYYY-MM-DD.
 
 | Table | Columns / primary key | Named indexes |
 | --- | --- | --- |
-| `farm_plots` | **owner VARCHAR(100), slot INTEGER**; crop VARCHAR(16) NULL; planted_at, ready_at, wither_at, next_fruit_at DATETIME NULL; yield_total, yield_left, crop_seq, fertilizer_used, fruits_taken, notified_ready_seq INTEGER NOT NULL DEFAULT 0; updated_at DATETIME NOT NULL | `ix_farm_plots_ready(ready_at)` |
+| `farm_plots` | **owner VARCHAR(100), slot INTEGER**; crop VARCHAR(16) NULL; planted_at, ready_at, wither_at, next_fruit_at DATETIME NULL; yield_total, yield_left, crop_seq, fertilizer_used, fruits_taken, notified_ready_seq, soil (level 0–3, added 2026-12-29 by `_migrate_columns`) INTEGER NOT NULL DEFAULT 0; updated_at DATETIME NOT NULL | `ix_farm_plots_ready(ready_at)` |
 | `farm_coins` | **owner VARCHAR(100)**; balance INTEGER NOT NULL DEFAULT 0; updated_at DATETIME NOT NULL | PK only |
 | `farm_coin_ledger` | **id INTEGER AUTOINCREMENT**; owner VARCHAR(100), delta INTEGER, kind VARCHAR(16), balance_after INTEGER, created_at DATETIME NOT NULL; ref VARCHAR(64) NULL | `ix_farm_ledger_owner(owner, created_at)` |
 | `farm_warehouse` | **owner VARCHAR(100), crop VARCHAR(16)**; quantity INTEGER NOT NULL DEFAULT 0 | Composite PK |

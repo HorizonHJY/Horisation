@@ -1,8 +1,8 @@
 {
-  "version": "1.1.12",
-  "display": "1.1.12",
-  "git_sha": "4ab0d49",
-  "released_at": "2026-12-28T02:48:48Z",
-  "summary_zh": "好友和群组合成了一个「聊天」，按最新消息排在一起；群也有未读数字了，所有请求都在列表第一行。",
-  "summary_en": "Friends and groups are now one Chats list, sorted by latest message. Groups show unread counts, and all requests sit in the first row."
+  "version": "1.1.14",
+  "display": "1.1.14",
+  "git_sha": "0d9ca41",
+  "released_at": "2026-12-29T22:25:14Z",
+  "summary_zh": "农场的地买齐后可以升级了，依次是红土、黑土、金土，收得更多，黑土和金土长得更快。",
+  "summary_en": "Once you own all your farm plots, you can upgrade their soil for bigger harvests, and the top two levels grow crops faster too."
 }
