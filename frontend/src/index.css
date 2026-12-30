@@ -3,8 +3,10 @@
    Inspired by Login page: Playfair Display + soft cream + flat cards
    ═══════════════════════════════════════════════════════════════════ */
 
-/* ── Design tokens ─────────────────────────────────────────── */
-:root {
+/* ── Design tokens ───────────────────────────────────────────
+   Again inside a data-theme="light" container: sign-in and sign-up never go
+   dark, so everything there has to read the light values. */
+:root, [data-theme="light"] {
   /* Layout */
   --sidebar-w:      240px;
   /* The installed iPhone app draws under the status bar (viewport-fit=cover),
@@ -158,7 +160,7 @@ body {
 /* Bootstrap ships its own blue for bare links and for anything that reads
    --bs-primary directly. Point those at the accent instead of overriding
    each component, or a stray <a> stays Bootstrap blue on a green page. */
-:root {
+:root, [data-theme="light"] {
   --bs-link-color:           var(--accent-text);
   --bs-link-hover-color:     var(--accent-hover);
   --bs-link-color-rgb:       48, 78, 66;
@@ -209,6 +211,9 @@ h1, h2, h3, h4, h5, h6,
   letter-spacing: -0.015em;
   color: var(--text-primary);
 }
+
+/* A note on cream: sign-in prompt, reviews to write, a hidden review. */
+.cream-panel { background: #fbf6ec; border: 1px solid #e3d8be; border-radius: 10px; }
 
 /* ── Brand mark (sidebar logo text) ────────────────────────── */
 .brand-wordmark {
@@ -1557,8 +1562,8 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 }
 .env-ribbon__tag i { font-size: 0.62rem; opacity: .85; }
 
-/* Stays centred at every width: the topbar puts the menu button (phone: the site's name) on the left and
-   the theme toggle plus the avatar on the right, so the middle is the one strip
+/* Stays centred at every width: the topbar puts the menu button (phone: the back button) on the left and
+   the avatar on the right, so the middle is the one strip
    that is free on both phone and desktop. */
 
 /* ════════════════════════════════════════════════════════════
@@ -1662,115 +1667,6 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 .gomoku-stone.win   { box-shadow: 0 0 0 3px #f59e0b, 2px 2px 4px rgba(0,0,0,.4); }
 
 /* ═══════════════════════════════════════════════════════════
-   Theme toggle (preserved)
-   ═══════════════════════════════════════════════════════════ */
-.toggle-container {
-  --knob-size: 1.75em;
-  display: flex;
-  justify-content: center;
-  position: relative;
-}
-.toggle-input {
-  position: absolute; z-index: 2;
-  bottom: 132.5%;
-  border-radius: 50%;
-  transform: rotate(-25deg);
-  transform-origin: 50% 4.75em;
-  width: var(--knob-size);
-  height: var(--knob-size);
-  opacity: 0;
-  font: inherit;
-  transition: transform .24s cubic-bezier(.65, 1.35, .5, 1);
-  cursor: pointer;
-}
-.toggle-input:checked { transform: rotate(25deg); }
-.toggle-handle-wrapper {
-  position: absolute; z-index: 1;
-  bottom: -135%;
-  -webkit-mask-image: linear-gradient(to bottom, #000 62.125%, transparent 50%);
-  mask-image: linear-gradient(to bottom, #000 62.125%, transparent 50%);
-  width: 200%;
-  overflow: hidden;
-}
-.toggle-handle {
-  display: flex; flex-direction: column; align-items: center;
-  transform: rotate(-25deg);
-  transform-origin: bottom center;
-  transition: transform .24s cubic-bezier(.65, 1.35, .5, 1);
-}
-.toggle-input:checked + .toggle-handle-wrapper > .toggle-handle {
-  transform: rotate(25deg);
-}
-.toggle-handle-knob {
-  position: relative; z-index: 1;
-  border-radius: 50%;
-  width: var(--knob-size); height: var(--knob-size);
-  background-image: radial-gradient(farthest-corner at 70% 30%, #fedee2 4%, #d63534 12% 24%, #a81a1a 50% 65%, #d63534 75%);
-  transition: transform .24s cubic-bezier(.65, 1.35, .5, 1);
-}
-.toggle-input:checked + .toggle-handle-wrapper .toggle-handle-knob {
-  transform: rotate(-90deg);
-}
-.toggle-handle-knob::after {
-  content: ''; position: absolute;
-  top: 0; left: 0;
-  border-radius: inherit;
-  width: 100%; height: 100%;
-  box-shadow: inset 0 0 8px 2px rgb(255 255 255 / .4);
-  opacity: 0;
-  transition: opacity .2s;
-}
-@media (hover: hover) {
-  .toggle-input:hover + .toggle-handle-wrapper .toggle-handle-knob::after,
-  .toggle-input:focus-visible + .toggle-handle-wrapper .toggle-handle-knob::after {
-    opacity: 1;
-  }
-}
-.toggle-handle-bar-wrapper { position: relative; width: .5em; height: 3em; }
-.toggle-handle-bar {
-  position: absolute;
-  top: calc(var(--knob-size) / 2 * -1);
-  left: 0;
-  width: 100%;
-  height: calc(100% + var(--knob-size) / 2);
-  background-image: linear-gradient(to right, #777475, #a4a4a4, #fff 45% 55%, #a4a4a4, #777475);
-  background-position-x: .06125em;
-  transition: background-position-x .24s cubic-bezier(.65, 1.35, .5, 1);
-  box-shadow: inset 0 1em .25em rgb(0 0 0 / .4);
-}
-.toggle-input:checked + .toggle-handle-wrapper .toggle-handle-bar {
-  background-position-x: -.06125em;
-}
-.toggle-base {
-  position: relative;
-  border-radius: 3.125em;
-  padding: .25em;
-  width: 3.5em; height: 1.125em;
-  background-color: #fff;
-  background-image: linear-gradient(to bottom, #fff, #d7d7d7);
-  box-shadow: 0 -.25em .5em #fff, 0 .25em .5em #d7d7d7;
-}
-.toggle-base-inside {
-  position: relative;
-  border-radius: inherit;
-  width: 100%; height: 100%;
-  background-image: linear-gradient(to bottom, #a6a6a6, #7d7d7d);
-  box-shadow: inset 0 .0625em rgb(255 255 255 / .2), inset 0 -.03125em rgb(255 255 255 / 1), inset 0 -.0625em .25em rgb(0 0 0 / .1);
-}
-.toggle-base-inside::after {
-  content: ''; position: absolute;
-  border-radius: inherit;
-  width: 100%; height: 100%;
-  background-image: linear-gradient(to bottom, #5ab054, #438c3c);
-  box-shadow: inherit;
-  opacity: 0;
-  /* The lever's overshoot curve is physics; on opacity it only clamps at 1 and
-     reads as a stutter. The energized underlay just fades. */
-  transition: opacity .24s cubic-bezier(.22, 1, .36, 1);
-}
-.toggle-input:checked ~ .toggle-base .toggle-base-inside::after { opacity: 1; }
-
-/* ═══════════════════════════════════════════════════════════
    Dark theme overrides
    ═══════════════════════════════════════════════════════════ */
 [data-theme="dark"] {
@@ -1811,6 +1707,8 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   --star-edge:       #dd9a2b;
   --star-empty:      #2d3f56;
   --star-empty-edge: #7f90a8;
+  --bs-link-color-rgb: 143, 196, 173;
+  --bs-link-hover-color-rgb: 172, 214, 195;
   --accent-text:    #8fc4ad;   /* 7.43:1 on surface · 9.07:1 on page */
   --danger-text:    #f0a094;   /* 7.08:1 on surface */
   --success-text:   #7fd4a3;
@@ -1822,6 +1720,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 [data-theme="dark"] .sidebar { background: var(--bg-surface); border-color: var(--border-soft); }
 [data-theme="dark"] .sidebar .logo { color: var(--text-primary); }
 [data-theme="dark"] .brand-wordmark { color: var(--text-primary); }
+[data-theme="dark"] .cream-panel { background: var(--bg-subtle); border-color: var(--border-medium); }
 [data-theme="dark"] .card,
 [data-theme="dark"] .stat-card,
 [data-theme="dark"] .hero-block { background: var(--bg-surface); border-color: var(--border-soft); }
@@ -1896,6 +1795,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 
 /* Light overrides for elements rendered inside data-theme="light" container
    (e.g. Login page form when global theme is dark) */
+[data-theme="light"] { color-scheme: light; color: var(--text-primary); }
 [data-theme="light"] .form-label                         { color: rgba(5, 6, 15, 0.6); }
 [data-theme="light"] .form-control,
 [data-theme="light"] .form-select                        { background-color: rgba(5, 6, 15, 0.04); border-color: transparent; color: #05060f; }
@@ -1910,17 +1810,6 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 [data-theme="light"] .login-input:focus                  { border-color: #05060f; background-color: rgba(5, 6, 15, 0.04); box-shadow: none; }
 [data-theme="light"] .login-icon                         { color: rgba(5, 6, 15, 0.4); }
 [data-theme="light"] .login-group:focus-within .login-icon { color: #05060f; }
-
-/* The sign-in card is a frosted white panel in BOTH themes — the login page
-   never goes dark. Anything inside it that reads a palette token must read
-   the light value, or dark mode paints #a3b1c6 on white (1.97:1 measured).
-   These are the light values verbatim, so light mode is unchanged. */
-.login-form-wrap {
-  --text-muted:    #666666;              /* 5.74:1 on the 80% white card */
-  --accent-text:   #304E42;              /* 9.15:1 */
-  --accent-hover:  #27413a;
-  --border-medium: rgba(26, 26, 26, 0.12);
-}
 
 /* ═══════════════════════════════════════════════════════════
    Login page responsive (preserved)
@@ -1950,8 +1839,26 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 .hamburger-btn:hover { background: var(--bg-subtle); color: var(--text-primary); }
 .hamburger-btn:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
 
-/* Phone: the site's name in the same place. */
-.topbar-name { flex: none; display: flex; align-items: center; min-height: var(--tap-min); font-size: 1.2rem; text-decoration: none; }
+/* Phone: the back button in the same place (BackButton.jsx). The disc is
+   small, the tap is not. */
+.back-button {
+  flex: none; display: grid; place-items: center;
+  min-width: var(--tap-min); min-height: var(--tap-min);
+  margin-left: -6px; padding: 0; border: 0; background: none;
+}
+.back-button__disc {
+  width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--bg-surface); border: 1px solid var(--border-medium);
+  box-shadow: var(--shadow-md); color: var(--accent-text);
+}
+.back-button__disc svg { margin-left: -2px; }
+.back-button:active .back-button__disc { background: var(--bg-subtle); }
+.back-button:focus-visible { outline: none; }
+.back-button:focus-visible .back-button__disc { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
+/* A Gomoku room is left with its own button, which also gives up the seat. */
+:root:has(.gk-room) .back-button { display: none; }
+
 .topbar .btn { white-space: nowrap; }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1962,6 +1869,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   /* A long name gives way. On a holiday the drawing needs its room, and on the
      smallest phones there is none: the picture stands alone. */
   .topbar > .d-flex, .topbar-user { min-width: 0; }
+  .back-on-desktop { display: none !important; }   /* the page's own back button; the top bar has one here */
   .user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   html[data-holiday] .user-name { display: none; }
   .main-content { margin-left: 0; }
@@ -1972,7 +1880,6 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   .hero-block .hero-title { font-size: 1.6rem; }
 }
 @media (max-width: 374.98px) { .user-name { display: none; } }
-@media (max-width: 344.98px) { .topbar-name.is-guest { display: none; } }   /* sign in and register need the room */
 
 
 /* ═══════════════════════════════════════════════════════════
@@ -5078,43 +4985,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   .bza-chip, .bza-chat__send { transition: none; }
 }
 
-/* Language slider — 中文 / English. One sliding thumb over two halves. */
-.lang-toggle {
-  position: relative;
-  display: inline-flex;
-  flex: 0 0 auto;
-  background: #eef0fb;
-  border-radius: 999px;
-  padding: 3px;
-}
-.lang-toggle__thumb {
-  position: absolute;
-  top: 3px; bottom: 3px; left: 3px;
-  width: 78px;
-  background: #6366f1;
-  border-radius: 999px;
-  transition: transform 180ms ease;
-}
-.lang-toggle[data-lang='en'] .lang-toggle__thumb { transform: translateX(78px); }
-.lang-toggle button {
-  position: relative; z-index: 1;
-  width: 78px;
-  border: 0; background: transparent;
-  padding: 6px 0;
-  text-align: center;
-  font-size: 0.8rem; font-weight: 600;
-  cursor: pointer;
-  color: #6366f1;
-  transition: color 180ms ease;
-}
-.lang-toggle button.is-on { color: #fff; }
-.lang-toggle button:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; border-radius: 999px; }
-
-@media (prefers-reduced-motion: reduce) {
-  .lang-toggle__thumb, .lang-toggle button { transition: none; }
-}
-
-
 /* Profile avatar — click to open the picker (title/aria-label carry the hint;
    the old "Change" overlay and the extra button said the same thing twice). */
 .profile-avatar {
@@ -7328,6 +7198,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   .sidebar, .topbar, .dock, .journal-toolbar { display: none !important; }
   .main-content { margin-left: 0 !important; padding-top: 0 !important; min-height: 0 !important; }
   .page-content { padding: 0 !important; }
+  body { background: #fff !important; }
   .journal { background: none; padding: 0; min-height: 0; }
   .journal-page {
     width: auto; min-height: 0; margin: 0; padding: 0;

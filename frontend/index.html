@@ -17,6 +17,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="theme-color" content="#F7F7F7" />
     <meta name="description" content="圣路易斯的社区平台：买卖二手，分享旅行攻略，认识身边的人。A community platform in St. Louis: buy and sell second-hand, share travel guides, meet people nearby." />
+    <!-- First-frame theme, same rule as src/lib/theme.js: no white flash before a dark page. -->
+    <script>(function(){try{var s=localStorage.getItem('archbay.theme')||(localStorage.getItem('theme')==='dark'?'dark':'system');if(s==='dark'||s==='system'&&matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.dataset.theme='dark';document.documentElement.dataset.bsTheme='dark';}}catch(e){}})();</script>
     <!-- First-frame lang: set html[lang] and data-lang before React mounts to avoid CJK reflow. -->
     <script>(function(){try{var l=localStorage.getItem('archbay.lang');if(l==='en'||l==='zh'){document.documentElement.lang=l;document.documentElement.dataset.lang=l;}}catch(e){}})();</script>
     <meta property="og:site_name" content="Arch Bay" />

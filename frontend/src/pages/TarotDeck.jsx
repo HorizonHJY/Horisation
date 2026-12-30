@@ -107,7 +107,7 @@ export default function TarotDeck() {
             <h1 className="tarot__title"><PageIcon icon={pageIcon('/tarot/deck')} inline />{t('tarot.faces.title')}</h1>
             <p className="tarot__subtitle">{t('tarot.faces.subtitle')}</p>
           </div>
-          <Link to="/tarot" className="tarot__head-link">
+          <Link to="/tarot" className="tarot__head-link back-on-desktop">
             <i className="fas fa-arrow-left" aria-hidden="true" /> {t('tarot.page.title')}
           </Link>
         </div>

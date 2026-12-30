@@ -1,6 +1,6 @@
 // MBTI five-point test: mocked API, en/zh at 390/1440.
-// Pass = 25 questions with five labelled options, back / next, a language
-// switch and the keyboard all keep the answers; the submitted body is 1..5 plus
+// Pass = 25 questions with five labelled options, back / next and the
+// keyboard all keep the answers; the submitted body is 1..5 plus
 // the bank version; a new result reads INFP-T with five bars, an old one INFP
 // with four; every earlier result opens from the list and leads back.
 //
@@ -171,18 +171,6 @@ try {
       await page.keyboard.press('Enter'); await at(2)
       assert.equal(await page.evaluate(() => document.activeElement.getAttribute('role')), 'radio')
       await page.keyboard.press('Space'); await at(3)
-
-      // Switching the language mid-quiz keeps the question and the answers.
-      const other = lang === 'en' ? zh : en
-      await page.locator('.topbar button').filter({ has: page.locator('.fa-globe, .lucide-globe, svg.lucide-globe') }).first().click()
-      const menuItem = page.getByRole('menuitemradio').or(page.getByRole('menuitem')).filter({ hasText: lang === 'en' ? '中文' : 'English' })
-      if (await menuItem.count()) await menuItem.first().click()
-      await page.getByRole('radio', { name: other.mbti.scale[5], exact: true }).waitFor()
-      assert.equal(await statement.innerText(), lang === 'en' ? questions[3].statement : questions[3].statement_en)
-      await page.locator('.topbar button').filter({ has: page.locator('.fa-globe, .lucide-globe, svg.lucide-globe') }).first().click()
-      const backItem = page.getByRole('menuitemradio').or(page.getByRole('menuitem')).filter({ hasText: lang === 'en' ? 'English' : '中文' })
-      if (await backItem.count()) await backItem.first().click()
-      await label(5).waitFor()
 
       // The last answer is only selected: it can be changed, by tap or by
       // Enter, and nothing is sent until "see my result".

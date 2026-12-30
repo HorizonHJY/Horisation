@@ -210,7 +210,7 @@ async function run({ lang, width, role, theme }) {
     await page.getByText(T.notFound, { exact: true }).waitFor()
   }
   if (role === 'horizon') {
-    await page.locator('.pl-page a[href="/places"]').click()
+    await page.locator('.back-button, .pl-page a[href="/places"]:visible').click()
     await page.locator('.pl-write').click()
     await page.locator('.pl-form').waitFor()
     assert.equal(await page.locator('.modal-lg').count(), 1)

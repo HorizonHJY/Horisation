@@ -12,7 +12,7 @@
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import {
-  collectErrors, ensureServer, launchBrowser, loadPlaywright, mockApi, quietInit,
+  collectErrors, ensureServer, launchBrowser, loadPlaywright, mockApi, quietInit, switchLang,
 } from './smoke-lib.mjs'
 import { translate } from '../src/i18n/dict.js'
 
@@ -223,10 +223,9 @@ async function run(browser, base, { width, height, lang, theme }) {
   await fill(page.locator('.pk-fields .pk-num').nth(0), 2000)
   check(`${tag} a started game cannot drop a player from setup`, (await page.locator('.pk-icon-btn').count()) === 0)
 
-  // Switching language from the top bar, no reload: the copy changes, the table stays.
+  // Switching language in Settings, no reload: the copy changes, the table stays.
   const other = lang === 'zh' ? 'en' : 'zh'
-  await page.locator('.lang-switch-btn:visible').click()
-  await page.locator('.dropdown-menu:visible').getByText(other === 'zh' ? '中文' : 'English').click()
+  await switchLang(page, other)
   await page.waitForFunction((want) => document.querySelector('h1.page-title')?.textContent === want, translate(other, 'games.poker.title'))
   check(`${tag} language switch keeps the table`, (await page.locator('.pk-row').count()) === 4 && (await text('.pk-row__name'))[0] === NAMES[0])
   await shot('07-switched')

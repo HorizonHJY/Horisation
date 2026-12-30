@@ -193,7 +193,7 @@ export default function TravelGuide() {
   }
 
   const back = (
-    <Link className="btn btn-sm btn-outline-secondary tp-ibtn tg-back" to="/travel/guides">
+    <Link className="btn btn-sm btn-outline-secondary tp-ibtn tg-back back-on-desktop" to="/travel/guides">
       <i className="fas fa-arrow-left me-1" aria-hidden="true" />{t('travel.guides.tab')}
     </Link>
   )

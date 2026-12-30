@@ -174,3 +174,21 @@ export async function chatsPlus(page, item) {
   await page.locator('.fr-more--add button').first().click()
   await page.locator('.fr-more--add .fr-menu__item').nth(item).click()
 }
+
+/** Switch the language the way a person does: the globe for a guest, Settings →
+ *  System for a member, who then goes back to the same page without a reload
+ *  (it mounts again, so what was not saved is gone). */
+export async function switchLang(page, to) {
+  const globe = page.locator('.lang-switch-btn:visible').first()
+  if (await globe.count()) {
+    await globe.click()
+    await page.getByRole('menuitemradio', { name: to === 'zh' ? '中文' : 'English', exact: true }).click()
+    return
+  }
+  const from = page.url()
+  await page.locator('.topbar-user').click()
+  await page.locator('[data-tab="System"]').click()
+  await page.locator(`.display-settings [data-tab="${to}"]`).click()
+  await page.goBack()
+  await page.waitForURL(from)
+}

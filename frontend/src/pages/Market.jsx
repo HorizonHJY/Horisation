@@ -3277,7 +3277,7 @@ export default function Market() {
 
           {/* ── Seller review prompt: shown immediately after Mark Sold ─────── */}
           {tab === 'mylistings' && reviewDeal && (
-            <div className="mb-3" style={{ border: '1px solid #d4c89a', borderRadius: 10, background: '#fdf8ec', padding: '1rem' }}>
+            <div className="cream-panel mb-3 p-3">
               <div className="fw-semibold small mb-2">
                 <i className="fas fa-star me-1" style={{ color: '#d6a73a' }} aria-hidden="true" />
                 {t('market.review.dealDone', { name: reviewDeal.counterpart?.display_name || reviewDeal.counterpart?.username })}
@@ -3294,7 +3294,7 @@ export default function Market() {
 
           {/* ── Pending reviews banner: buyer + seller deals awaiting review ── */}
           {tab === 'mylistings' && !reviewDeal && pendingReviews.length > 0 && (
-            <div className="mb-3 p-3" style={{ background: '#fbf6ec', border: '1px solid #e3d8be', borderRadius: 10 }}>
+            <div className="cream-panel mb-3 p-3">
               <div className="fw-semibold small mb-2">
                 <i className="fas fa-pen-to-square me-1" aria-hidden="true" />
                 {t('market.review.pendingTitle', { count: pendingReviews.length })}
