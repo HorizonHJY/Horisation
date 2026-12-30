@@ -4,7 +4,7 @@ import { LOOKS, lookOf } from '../lib/cat3d'
 import { mix, poseAt } from '../lib/catClips'
 import { useMyPet } from '../lib/myPet'
 import { advance, newCat, place, stepOf } from '../lib/petRounds'
-import { catCanvasStyle, paintCat } from './CatCanvas'
+import { catCanvasStyle, catImage, putCat } from './CatCanvas'
 import './PetCompanion.css'
 
 /**
@@ -18,9 +18,12 @@ import './PetCompanion.css'
  * guest or a member without a cat, and on /pet, where the cat itself is.
  */
 const UNIT = 13                // CSS px per cat unit: about 40 px tall on its feet
-const MIN_WIDTH = UNIT * 7     // a shorter lane has no room to run
+const MIN_WIDTH = UNIT * 6     // a shorter lane has no room to run
 const LEAP = 44                // px from the end of the bar where it takes off
 const RUN_MS = 1000 / 30, NAP_MS = 1000 / 10, WAIT_MS = 500
+// The clips that repeat, as seconds and frames a round. Each frame is drawn once and
+// kept, so a cat asleep on every page costs next to nothing.
+const LOOP = { sleep: [3.6, 36], run: [0.42, 14] }
 const FADE_S = { sleep: 0.9, stretch: 0.5 }
 
 const cat = newCat()
@@ -33,6 +36,7 @@ function Lane({ spot, breed, stage }) {
     const track = trackRef.current, box = boxRef.current
     const look = lookOf(breed, stage), pace = look.shape.z * look.shape.size
     const still = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const kept = new Map()
     let timer = 0, frame = 0, last = 0, key = '', from = null, pose = null
 
     // A closed sidebar and a dock that stepped aside are inert. Standing still, the cat only naps.
@@ -53,9 +57,17 @@ function Lane({ spot, breed, stage }) {
 
       const { clip } = stepOf(cat, alone), w = track.clientWidth, x = cat.x * w
       if (key !== clip + cat.dir) { key = clip + cat.dir; from = pose }
-      const now = poseAt(clip, still.matches ? 1.2 : cat.age, cat.dir), k = cat.age / (FADE_S[clip] || 0.28)
-      pose = from && k < 1 ? mix(from, now, k * k * (3 - 2 * k)) : now
-      paintCat(canvasRef.current, pose, look, UNIT * Math.min(3, Math.max(2, window.devicePixelRatio || 1)))
+      const [s, n] = LOOP[clip] || [], i = Math.floor((cat.age % s) / s * n)
+      const now = poseAt(clip, still.matches ? 1.2 : s ? i * s / n : cat.age, cat.dir), k = cat.age / (FADE_S[clip] || 0.28)
+      const fading = from && k < 1, px = UNIT * Math.min(3, Math.max(2, window.devicePixelRatio || 1))
+      pose = fading ? mix(from, now, k * k * (3 - 2 * k)) : now
+      const id = !fading && s && !still.matches && `${key} ${i} ${px}`
+      let image = kept.get(id)
+      if (!image) {
+        image = catImage(pose, look, px, !!id)
+        if (id) kept.set(id, image)
+      }
+      putCat(canvasRef.current, image)
       const end = Math.min(x, w - x)            // the bar on a phone has round ends: leap off them
       const y = spot === 'nav' && end < LEAP ? Math.sin((LEAP - end) / LEAP * Math.PI / 2) * UNIT : 0
       box.style.transform = `translate3d(${x}px, ${-y}px, 0)`

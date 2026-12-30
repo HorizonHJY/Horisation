@@ -12,9 +12,15 @@ export const catCanvasStyle = (u, css = 'px') => ({
   pointerEvents: 'none',
 })
 
-/** Paint one pose; `px` = canvas pixels per cat unit. */
-export function paintCat(canvas, pose, look, px) {
+/** One pose as an image; `px` = canvas pixels per cat unit. The renderer reuses its pixels: `keep` copies them. */
+export function catImage(pose, look, px, keep = false) {
   const { data, w, h } = render(pose, look, px)
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
-  canvas.getContext('2d').putImageData(new ImageData(data, w, h), 0, 0)
+  return new ImageData(keep ? data.slice() : data, w, h)
 }
+
+export function putCat(canvas, image) {
+  if (canvas.width !== image.width || canvas.height !== image.height) { canvas.width = image.width; canvas.height = image.height }
+  canvas.getContext('2d').putImageData(image, 0, 0)
+}
+
+export const paintCat = (canvas, pose, look, px) => putCat(canvas, catImage(pose, look, px))

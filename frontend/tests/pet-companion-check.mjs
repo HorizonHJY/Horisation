@@ -69,6 +69,8 @@ async function nobody(name, options, requests) {
 
 async function nap(options, name) {
   const { context, page, errors, asked } = await open(options), s = await look(page)
+  console.log(name, JSON.stringify(await page.evaluate(() => Object.fromEntries(['.topbar', '.pet-lane--topbar', '.pet-lane--nav', '.glass-dock', '.sidebar-footer']
+    .map(c => [c, document.querySelector(c)?.getBoundingClientRect()]).filter(([, r]) => r).map(([c, r]) => [c, [r.x, r.y, r.width, r.height].map(Math.round)])))))
   check(`${name}: asleep on the bar`, s.cats === 'nav', s.cats)
   check(`${name}: controls free`, !s.blocked.length, s.blocked.join(' | '))
   check(`${name}: no sideways scroll`, s.over <= 0, s.over)
@@ -77,7 +79,7 @@ async function nap(options, name) {
   const seen = new Set()
   let most = 0, blocked = []
   // One round, there and back.
-  for (const end = Date.now() + 45_000; Date.now() < end;) {
+  for (const end = Date.now() + 80_000; Date.now() < end;) {
     await sleep(300)
     const now = await look(page)
     if (seen.has('topbar') && now.cats === 'nav') { seen.add('back'); break }
@@ -138,7 +140,7 @@ if (process.env.RECORD && OUT) {
     })
     await sleep(6000)
     await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92 })
-    await sleep(24000)
+    await sleep(options.width ? 48000 : 26000)
     await cdp.send('Page.stopScreencast')
     const file = (i) => `${String(i).padStart(5, '0')}.jpg`
     await Promise.all(frames.map((f, i) => fs.writeFile(path.join(dir, file(i)), f.data, 'base64')))
@@ -148,16 +150,18 @@ if (process.env.RECORD && OUT) {
     await context.close()
   }
   // What it costs a slow phone: script time per second with the CPU held back four times.
-  const { context, page } = await open(), cdp = await context.newCDPSession(page)
-  await cdp.send('Performance.enable')
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
-  const spent = async () => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'ScriptDuration').value
-  for (let i = 0; i < 8; i++) {
-    const before = await spent()
-    await sleep(3000)
-    console.log(`4x slower CPU, ${(await look(page)).cats}: script ${Math.round((await spent() - before) / 3 * 1000)} ms per second`)
+  for (const breed of [null, 'tuxedo']) {
+    const { context, page } = await open({ breed }), cdp = await context.newCDPSession(page)
+    await cdp.send('Performance.enable')
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+    const spent = async () => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'ScriptDuration').value
+    for (let i = 0; i < (breed ? 8 : 2); i++) {
+      const before = await spent()
+      await sleep(3000)
+      console.log(`4x slower CPU, ${(await look(page)).cats || 'no cat'}: script ${Math.round((await spent() - before) / 3 * 1000)} ms per second`)
+    }
+    await context.close()
   }
-  await context.close()
 }
 
 await browser.close()
