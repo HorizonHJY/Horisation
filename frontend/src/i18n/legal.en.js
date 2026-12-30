@@ -61,7 +61,7 @@ export default {
           'Contact details you choose to enter: email, phone, WeChat, address, postal code.',
           'What you post: trade posts of every kind, housing posts, tasks, board messages, reviews, votes, travel plans and guides, and the photos that go with them. Most photos are kept as you upload them, with any time or place recorded inside the file.',
           'What happens between you and other members: friends, blocks, reports, price offers, meetups and deals.',
-          'Messages: private chats and group chats. They are stored on the server so both sides can read them later. They are not end-to-end encrypted.',
+          'Messages: private chats and group chats, with emoji reactions and which message you replied to. They are stored on the server so both sides can read them later. They are not end-to-end encrypted.',
           'Personal tools: memos, notes, birthdays, bills, tarot and BaZi readings (including the birth date, time, place and gender you enter, and the other person\'s in a compatibility reading), test results, game progress.',
           'Use of the site: when you were last active, your sign-in sessions, how often you use the AI features, your points, and which listings you opened. When a visitor who is not signed in opens a listing, the view is recorded with a code worked out from the IP address. The server\'s access log may hold IP addresses.',
           'Notifications: if you turn them on, the address your device gives us for sending them, and the type of browser.',
@@ -94,7 +94,7 @@ export default {
         'Arch Bay itself uses two: one keeps you signed in, one remembers your language. Other preferences, such as the theme, are kept in your browser. There are no tracking cookies.',
       ] },
       { h: '6. Deleting things and closing your account', body: [
-        'You can delete most of what you post, and photos of listings and housing posts go with them. You cannot delete private messages, tarot readings, reviews and votes yourself yet; write to us and we will handle it. Deleted BaZi and compatibility readings, group messages and profile wall posts are only no longer shown; the record stays on the server.',
+        'You can delete most of what you post, and photos of listings and housing posts go with them. You cannot delete tarot readings, reviews and votes yourself yet; write to us and we will handle it. Messages you recall in private and group chats, and BaZi readings, compatibility readings and profile wall posts you delete, are only no longer shown; the record stays on the server.',
         'To close your account, write to us with your username. We confirm that it is you and then close it.',
         [
           'The account itself is removed: username, password, profile and contact details.',
