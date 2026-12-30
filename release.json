@@ -1,8 +1,8 @@
 {
-  "version": "1.1.35",
-  "display": "1.1.35",
-  "git_sha": "c0ea2e83",
-  "released_at": "2026-12-30T23:28:46Z",
-  "summary_zh": "首页今日摊位换成了一摞卡片，点进去左滑看下一件、右滑收藏，收藏的商品在集市的「收藏」里。",
-  "summary_en": "Today's shelf on the home page is now a stack of cards: open it, swipe left for the next item or right to save it, and find what you saved under Saved in the Market."
+  "version": "1.1.36",
+  "display": "1.1.36",
+  "git_sha": "85b625bc",
+  "released_at": "2026-12-30T23:38:39Z",
+  "summary_zh": "首页今日一签底部换成 7 天签到进度，和牌组里的一样，点一下就能进牌组；追问更清爽，深色下也更好看。",
+  "summary_en": "The daily card on the home page now shows the same 7-day streak as your deck, and tapping it opens the deck. Follow-up questions look cleaner, in dark mode too."
 }
