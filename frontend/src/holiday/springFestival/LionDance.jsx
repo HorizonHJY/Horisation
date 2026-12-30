@@ -1,10 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { layoutFestival, lionPose, LIFT } from './layout.js'
+import { layoutFestival, lionPose, offstage, LIFT } from './layout.js'
 
 /**
- * The Spring Festival top bar: a lion dance hopping along a row of
- * plum-blossom posts with a little string of firecrackers bouncing after it,
- * two lanterns, and a string of firecrackers going off at each end.
+ * The Spring Festival top bar: a lion dance hopping along plum-blossom posts
+ * from the left end to the right with a little string of firecrackers bouncing
+ * after it, two lanterns, and a string of firecrackers going off at each end.
+ * It leaps out of the bar on the right and in again on the left, round after
+ * round.
  *
  * Everything is inside the free space between the menu button and the
  * controls, and clipped to it. With "reduce motion" on nothing moves.
@@ -13,9 +15,7 @@ import { layoutFestival, lionPose, LIFT } from './layout.js'
 
 const HOP_MS = 430
 const LAND_MS = 170
-const TURN_REST_MS = 2600     // at the far end, before coming back
-const REST_MS = 20000         // at home between trips
-const FIRST_REST_MS = 4000
+const LEAP_MS = 600           // out of the bar on the right, and in on the left
 
 function Lion() {
   return (
@@ -161,7 +161,6 @@ function Crackers({ side, w }) {
 export default function LionDance() {
   const trackRef = useRef(null)
   const lionRef = useRef(null)
-  const flipRef = useRef(null)
   const arcRef = useRef(null)
   const [layout, setLayout] = useState({ mode: 'none' })
 
@@ -187,73 +186,65 @@ export default function LionDance() {
 
   useEffect(() => {
     const lion = lionRef.current
-    const flip = flipRef.current
     const arc = arcRef.current
     const track = trackRef.current
-    if (!lion || !flip || !arc || !track || count < 2 || !window.matchMedia) return undefined
+    if (!lion || !arc || !track || count < 2 || !window.matchMedia) return undefined
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let stopped = false
+    const { enter, exit } = offstage(layout)
     let timer = null
     let jump = null
     const wait = (ms) => new Promise((resolve) => { timer = setTimeout(resolve, ms) })
 
-    const stand = (i, animate) => {
-      const { x, y, tilt } = lionPose(layout, i)
-      lion.style.transition = animate ? `transform ${HOP_MS}ms cubic-bezier(.4, 0, .5, 1)` : 'none'
+    const stand = ({ x, y, tilt }, transition = 'none') => {
+      lion.style.transition = transition
       lion.style.transform = `translate3d(${x}px, ${-y}px, 0) rotate(${tilt}deg)`
     }
-    const face = (dir) => { flip.style.transform = dir < 0 ? 'scaleX(-1)' : 'none' }
 
-    async function hopTo(i) {
+    async function hop(pose, ms = HOP_MS, easing = 'cubic-bezier(.4, 0, .5, 1)') {
       track.dataset.phase = 'hop'
-      stand(i, true)
+      stand(pose, `transform ${ms}ms ${easing}`)
       const lift = LIFT * layout.scale
       jump = arc.animate?.(
         [{ transform: 'translateY(0)' }, { transform: `translateY(${-lift}px)`, offset: 0.45 }, { transform: 'translateY(0)' }],
-        { duration: HOP_MS, easing: 'ease-in-out' },
+        { duration: ms, easing: 'ease-in-out' },
       ) || null
-      await wait(HOP_MS)
+      await wait(ms)
+    }
+    async function land() {
       track.dataset.phase = 'land'
       await wait(LAND_MS)
+      while (document.hidden) await wait(1000)
     }
 
+    // Stopping clears the timer the loop waits on, so it never goes further.
     async function loop() {
-      const last = count - 2
-      let rest = FIRST_REST_MS
-      while (!stopped) {
-        track.dataset.phase = 'rest'
-        await wait(rest)
-        rest = REST_MS
-        while (!stopped && document.hidden) await wait(1000)
-        for (let i = 1; i <= last && !stopped; i++) await hopTo(i)
-        if (stopped) break
-        track.dataset.phase = 'greet'
-        await wait(TURN_REST_MS)
-        if (stopped) break
-        face(-1)
-        for (let i = last - 1; i >= 0 && !stopped; i--) await hopTo(i)
-        if (stopped) break
-        face(1)
+      for (;;) {
+        stand(enter)
+        void lion.offsetWidth                     // apply the jump before leaping in
+        await hop(lionPose(layout, 0), LEAP_MS, 'ease-out')
+        await land()
+        for (let i = 1; i <= count - 2; i++) {
+          await hop(lionPose(layout, i))
+          await land()
+        }
+        await hop(exit, LEAP_MS, 'ease-in')
       }
     }
 
-    const start = () => {
-      stopped = true
+    const stop = () => {
       clearTimeout(timer)
       jump?.cancel()
-      stand(0, false)
-      face(1)
+    }
+    const start = () => {
+      stop()
+      stand(lionPose(layout, 0))
       track.dataset.phase = 'rest'
-      if (reduce.matches) return
-      stopped = false
-      loop()
+      if (!reduce.matches) loop()
     }
     start()
     reduce.addEventListener?.('change', start)
     return () => {
-      stopped = true
-      clearTimeout(timer)
-      jump?.cancel()
+      stop()
       reduce.removeEventListener?.('change', start)
     }
   }, [layout, count])
@@ -287,9 +278,7 @@ export default function LionDance() {
           {layout.lanterns.map((x, i) => <Lantern key={i} x={x} w={layout.lanternW} />)}
           {layout.posts.map((p, i) => <Post key={i} x={p.x} h={p.h} w={postW} />)}
           <div className="sf-lion" ref={lionRef} style={{ width: layout.lion.w, height: layout.lion.h }}>
-            <div className="sf-lion__flip" ref={flipRef}>
-              <div className="sf-lion__arc" ref={arcRef}><Lion /></div>
-            </div>
+            <div className="sf-lion__arc" ref={arcRef}><Lion /></div>
           </div>
         </>
       )}

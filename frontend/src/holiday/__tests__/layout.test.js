@@ -1,18 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { layoutFestival, lionPose, BAR_H, LIFT } from '../springFestival/layout.js'
+import { layoutFestival, lionPose, offstage, BAR_H, LIFT } from '../springFestival/layout.js'
 
-test('a wide bar: posts on the left, lanterns beside them, nothing overlaps', () => {
-  const l = layoutFestival(1100, false)
-  assert.equal(l.mode, 'wide')
-  assert.ok(l.posts.length >= 8)
-  const postsRight = l.posts[l.posts.length - 1].x + l.spacing / 2
-  assert.ok(l.lanterns[0] >= postsRight, 'first lantern is clear of the posts')
-  assert.ok(l.lanterns[1] >= l.lanterns[0] + l.lanternW, 'lanterns do not overlap')
-  assert.ok(l.lanterns[1] + l.lanternW <= 1100 - l.crackerW, 'second lantern is clear of the firecrackers')
+test('the posts run from one string of firecrackers to the other', () => {
+  for (const [width, phone] of [[1100, false], [304, true]]) {
+    const l = layoutFestival(width, phone)
+    const left = l.posts[0].x - l.spacing / 2 - l.crackerW
+    const right = width - l.crackerW - (l.posts[l.posts.length - 1].x + l.spacing / 2)
+    assert.ok(left < l.spacing && right < l.spacing, `gap at an end: ${left}, ${right}`)
+  }
 })
 
-test('a phone gap: smaller, lanterns above, still two lanterns', () => {
+test('the lion leaves on the right and comes in on the left, out of sight at both ends', () => {
+  for (const [width, phone] of [[1100, false], [304, true], [62, true]]) {
+    const l = layoutFestival(width, phone)
+    const { enter, exit } = offstage(l)
+    assert.ok(enter.x + l.lion.w <= 0)
+    assert.ok(exit.x >= width)
+  }
+})
+
+test('a phone gap: smaller, still two lanterns', () => {
   const l = layoutFestival(62, true)
   assert.equal(l.mode, 'compact')
   assert.ok(l.posts.length >= 3, 'three posts, so there is one hop')
