@@ -9,14 +9,11 @@ and unreleased too; see [Plot menu and growth stages](#plot-menu-and-growth-stag
 
 Every signed-in role can use `/farm` and `/api/farm/*`. Guests cannot: the API
 answers 401 and the page sits behind `PrivateRoute`, so a visitor is sent to
-sign in. Pet stays horizon-only.
+sign in.
 
 `farm_controller.FARM_CLOSED_BETA = False`. Setting it to `True` closes the API
-to everyone but `horizon` again (403); the page and menu gates (`RoleRoute` in
-`App.jsx`, `roleOnly` in `nav.js`) would have to be put back with it.
-
-The XP guide lists the two Pet rules for everyone, although only `horizon` can
-open Pet (Horizon 2026-12-25: leave them as they are).
+to everyone but `horizon` again (403); the page and menu gates (a role check on
+the route in `App.jsx`, `roleOnly` in `nav.js`) would have to be put back with it.
 
 Approved design: [implementation plan](plans/farm-implementation-plan.md), with
 [Horizon's final parameters](plans/farm-final-decisions.md). The literal schema
@@ -541,8 +538,7 @@ Plan and full contract: [plan](plans/2026-12-24-farm-harvest-all-prices.md).
   player has and how much is missing. A blocked button is `aria-disabled` with
   `aria-describedby` on that text, so it stays focusable; it sends nothing.
   `XpGuide.jsx` is the shared `Modal`. A new XP rule needs a `farm.xpGuide.kind.*`
-  text in both languages (unit-tested). The two Pet rules are
-  shown to everyone (Horizon 2026-12-25).
+  text in both languages (unit-tested).
 - **Price history.** `GET /prices/history` reads stored rows and computes the days
   nobody opened the farm with the same pure `daily_prices(day)`, without writing.
   The series starts on the earliest stored day (any crop), so it can be shorter than

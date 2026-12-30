@@ -472,20 +472,11 @@ function FeatureRoute({ feature, children }) {
   return children
 }
 
-/* Role gate used by the Pet closed beta. Keeps non-horizon members on /home
-   instead of showing an empty page or a 403 wall; the backend enforces the
-   same gate behind /api/pet/* (see pet_controller.PET_CLOSED_BETA). */
 function TravelShareRedirect() {
   const { planId } = useParams()
   // The server renders the crawler card for /t/<id>; a person's browser lands
   // here, and the planner already knows how to open ?join=<id>.
   return <Navigate to={`/travel?join=${planId}`} replace />
-}
-
-function RoleRoute({ role, children }) {
-  const { user } = useAuth()
-  if (user?.role !== role) return <Navigate to="/home" replace />
-  return children
 }
 
 /* Both of these need the signed-in user, so they sit inside AuthProvider.
@@ -630,7 +621,7 @@ export default function App() {
             <Route path="/bill-split"        element={<PrivateRoute><FeatureRoute feature="billSplit"><BillSplit /></FeatureRoute></PrivateRoute>} />
             <Route path="/tarot/history"     element={<PrivateRoute><TarotHistory /></PrivateRoute>} />
             <Route path="/tarot/deck"        element={<PrivateRoute><TarotDeck /></PrivateRoute>} />
-            <Route path="/pet"               element={<PrivateRoute><RoleRoute role="horizon"><Pet /></RoleRoute></PrivateRoute>} />
+            <Route path="/pet"               element={<PrivateRoute><Pet /></PrivateRoute>} />
             <Route path="/farm"              element={<PrivateRoute><Farm /></PrivateRoute>} />
           </Route>
 

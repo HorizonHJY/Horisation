@@ -1,4 +1,4 @@
-"""电子猫: one cat each, chores once a day, decay on read, nothing ever dies.
+"""电子猫: one cat at a time, chores once a day, decay on read, nothing ever dies.
 
 Run:  python -m pytest tests/test_pet.py -q
 The database is a temp SQLite file; the session check is faked.
@@ -15,6 +15,7 @@ from sqlalchemy.orm import sessionmaker
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from Backend.Controller import auth_controller, pet_controller, pet_db, xp_db   # noqa: E402
+from Backend.Service.visibility import Exclusion   # noqa: E402
 
 
 @pytest.fixture
@@ -31,12 +32,9 @@ def db(tmp_path, monkeypatch):
 @pytest.fixture
 def client(db, monkeypatch):
     users = {'tok-a': {'username': 'a', 'role': 'user'}, 'tok-b': {'username': 'b', 'role': 'user'}}
+    monkeypatch.setattr(pet_controller, 'exclude_for', lambda viewer: Exclusion(frozenset({'blocker'}), {}))
     monkeypatch.setattr(auth_controller.user_manager, 'validate_session', users.get)
     monkeypatch.setattr(pet_db, 'today_key', lambda: '2026-11-11')
-    # These tests cover the routes and the XP bookkeeping, not the closed
-    # beta gate; with the gate on, every 'user' role gets a 403 before the
-    # handler runs.
-    monkeypatch.setattr(pet_controller, 'PET_CLOSED_BETA', False)
     app = Flask(__name__)
     app.secret_key = 'test'
     app.register_blueprint(pet_controller.pet_bp)
@@ -56,7 +54,7 @@ def test_adopt_once_and_rename_keeps_breed(db):
     pet, err = pet_db.adopt('a', 'calico', '  花  花 ', day='2026-11-01')
     assert err is None and pet['name'] == '花 花' and pet['breed'] == 'calico'
     assert pet['stage'] == 'kitten' and pet['bond'] == 20
-    again, err = pet_db.adopt('a', 'black', 'x', day='2026-11-01')
+    again, err = pet_db.adopt('a', 'tuxedo', 'x', day='2026-11-01')
     assert again is None and 'already' in err
     assert pet_db.get_pet('a', '2026-11-01')['breed'] == 'calico'
     # rename keeps the breed
@@ -68,11 +66,12 @@ def test_name_limits(db):
     assert pet_db.adopt('a', 'blue', '', day='2026-11-01')[1]
     assert pet_db.adopt('a', 'blue', 'x' * 13, day='2026-11-01')[1]
     assert pet_db.adopt('a', 'blue', 'x' * 12, day='2026-11-01')[1] is None
-    assert pet_db.adopt('b', 'unicorn', 'x', day='2026-11-01')[1]
+    for gone in ('unicorn', 'ragdoll'):                              # never on the list, taken off it
+        assert pet_db.adopt('b', gone, 'x', day='2026-11-01')[1]
 
 
 def test_care_once_a_day_and_meters_move(db):
-    pet_db.adopt('a', 'orange', '橘子', day='2026-11-01')
+    pet_db.adopt('a', 'calico', '橘子', day='2026-11-01')
     pet, err, applied = pet_db.care('a', 'feed', day='2026-11-01')
     assert applied and pet['hunger'] == 100 and pet['today']['feed'] is True
     pet, err, applied = pet_db.care('a', 'feed', day='2026-11-01')
@@ -96,14 +95,27 @@ def test_decay_is_computed_on_read_and_never_below_zero(db):
 
 
 def test_stage_only_goes_up(db):
-    pet_db.adopt('a', 'siamese', '阿暹', day='2026-11-01')
+    pet_db.adopt('a', 'tuxedo', '奶牛', day='2026-11-01')
     # brush daily: +12 - 8 per day net +4 → bond climbs
+    assert pet_db.stage_for(39) == 'kitten' and pet_db.stage_for(40) == pet_db.stage_for(100) == 'adult'
     for i in range(1, 25):
         pet, _, _ = pet_db.care('a', 'brush', day=f'2026-11-{i:02d}')
-    assert pet['bond'] >= 80 and pet['stage'] == 'elder'
+    assert pet['bond'] >= 80 and pet['stage'] == 'adult'
     # vanish for two months: meters fall, title stays
     later = pet_db.get_pet('a', '2027-02-01')
-    assert later['bond'] == 0 and later['stage'] == 'elder'
+    assert later['bond'] == 0 and later['stage'] == 'adult'
+
+
+def test_a_cat_saved_as_an_old_friend_is_an_adult(db):
+    pet_db.adopt('a', 'calico', '花卷', day='2026-11-01')
+    pet_db.care('a', 'feed', day='2026-11-01')
+    with pet_db.Session() as s:                                      # there used to be a third stage
+        s.query(pet_db.Pet).update({'stage_max': 2, 'bond': 90})
+        s.commit()
+    pet = pet_db.get_pet('a', '2026-11-01')
+    assert (pet['stage'], pet['stage_zh'], pet['bond'], pet['level_left']) == ('adult', '成年', 90, 5)
+    assert pet_db.care('a', 'brush', day='2026-11-01')[0]['stage'] == 'adult'
+    assert pet_db.touch('a', 'b', day='2026-11-01')[0]['stage'] == 'adult'
 
 
 def test_change_breed_keeps_everything_else(db, monkeypatch):
@@ -114,16 +126,51 @@ def test_change_breed_keeps_everything_else(db, monkeypatch):
             pet_db.care('a', action, day=day)
     before = pet_db.get_pet('a')
     assert before['level'] == 2
-    after, err = pet_db.update('a', breed='ragdoll')
-    changed = {'breed', 'breed_zh', 'breed_en'}
-    assert err is None and after['breed'] == 'ragdoll' and after['breed_zh'] == '布偶'
-    assert {k: v for k, v in after.items() if k not in changed} == \
-           {k: v for k, v in before.items() if k not in changed}
-    for bad in ('unicorn', '', ['black']):
+    after, err = pet_db.update('a', breed='calico')
+    assert err is None and after == {**before, 'breed': 'calico'}
+    for bad in ('unicorn', 'ragdoll', '', ['blue']):
         assert pet_db.update('a', breed=bad)[1]
-    assert pet_db.update('a', name='x' * 13, breed='black')[1]      # all or nothing
-    assert pet_db.get_pet('a')['breed'] == 'ragdoll'
-    assert pet_db.update('nobody', breed='black') == (None, 'No cat yet.')
+    assert pet_db.update('a', name='x' * 13, breed='blue')[1]       # all or nothing
+    assert pet_db.get_pet('a')['breed'] == 'calico'
+    assert pet_db.update('nobody', breed='blue') == (None, 'No cat yet.')
+
+
+def test_a_cat_of_a_retired_breed_keeps_everything_until_its_owner_picks_another(db):
+    pet_db.adopt('a', 'blue', '布偶', day='2026-11-01')
+    pet_db.care('a', 'feed', day='2026-11-01')
+    with pet_db.Session() as s:                                      # adopted before the list got shorter
+        s.query(pet_db.Pet).update({'breed': 'ragdoll'})
+        s.commit()
+    before = pet_db.get_pet('a', '2026-11-01')
+    assert before['breed'] == 'ragdoll' and pet_db.public_card('a', 'b')['breed'] == 'ragdoll'
+    assert pet_db.care('a', 'play', day='2026-11-01')[2] and pet_db.touch('a', 'b', day='2026-11-01')[2]
+    after, err = pet_db.update('a', breed='tuxedo')
+    assert err is None and after['breed'] == 'tuxedo' and after['name'] == '布偶'
+    assert after['level_left'] == before['level_left'] - 2
+
+
+def test_abandon_starts_over_and_leaves_other_cats_alone(db):
+    for who in ('a', 'b'):
+        pet_db.adopt(who, 'blue', who, day='2026-11-01')
+        for day in ('2026-11-01', '2026-11-02'):
+            for action in pet_db.CARE:
+                pet_db.care(who, action, day=day)
+    pet_db.touch('a', 'b', day='2026-11-02')
+    pet_db.touch('b', 'a', day='2026-11-02')
+    other = pet_db.get_pet('b', '2026-11-02')
+    assert pet_db.get_pet('a', '2026-11-02')['level'] == 2
+
+    pet_db.abandon('a')
+    pet_db.abandon('a')                                              # again: nothing to do, no error
+    pet_db.abandon('nobody')
+    assert pet_db.get_pet('a') is None and pet_db.public_card('a', 'b') is None
+    assert pet_db.get_pet('b', '2026-11-02') == other                # and a's pat on it still counts
+    assert pet_db.public_card('b', 'a', '2026-11-02')['touched_today'] is True
+
+    fresh, err = pet_db.adopt('a', 'calico', '新来的', day='2026-11-02')
+    assert err is None and (fresh['level'], fresh['level_left'], fresh['stage']) == (1, 6, 'kitten')
+    assert fresh['today'] == {'feed': False, 'play': False, 'brush': False}
+    assert pet_db.touch('a', 'b', day='2026-11-02')[2] is True       # the visitor can meet the new cat
 
 
 @pytest.mark.parametrize('points, expected', [
@@ -134,7 +181,7 @@ def test_level_table(points, expected):
     assert pet_db.level_for(points) == expected
 
 
-def test_level_counts_care_and_pats_and_never_drops(db):
+def test_level_counts_care_and_pats_and_neglect_keeps_it(db):
     pet_db.adopt('a', 'blue', '灰灰', day='2026-11-01')
     pet_db.adopt('b', 'blue', '别家', day='2026-11-01')
     for action in ('feed', 'play', 'brush', 'feed'):                # the repeat counts once
@@ -150,7 +197,7 @@ def test_level_counts_care_and_pats_and_never_drops(db):
 
 
 def test_touch_once_per_visitor_per_day_not_self(db):
-    pet_db.adopt('a', 'ragdoll', '布布', day='2026-11-01')
+    pet_db.adopt('a', 'calico', '布布', day='2026-11-01')
     card, err, applied = pet_db.touch('a', 'b', day='2026-11-01')
     assert applied and card['bond'] == 21 and card['touched_today'] is True
     card, err, applied = pet_db.touch('a', 'b', day='2026-11-01')
@@ -170,7 +217,7 @@ def test_routes_pay_xp_once(client):
 
     r = client.post('/api/pet/adopt', json={'breed': 'tuxedo', 'name': '奶牛'})
     assert r.status_code == 201
-    r = client.post('/api/pet/adopt', json={'breed': 'black', 'name': 'x'})
+    r = client.post('/api/pet/adopt', json={'breed': 'blue', 'name': 'x'})
     assert r.status_code == 409
 
     for action in ('feed', 'play', 'brush'):
@@ -184,10 +231,10 @@ def test_routes_pay_xp_once(client):
     me = client.get('/api/pet/me').get_json()['pet']
     assert me['today'] == {'feed': True, 'play': True, 'brush': True}
 
-    r = client.patch('/api/pet/me', json={'breed': 'siamese'}).get_json()
-    assert r['pet']['breed'] == 'siamese' and r['pet']['name'] == '奶牛' and r['pet']['level_left'] == 3
-    r = client.patch('/api/pet/me', json={'name': '小暹'}).get_json()
-    assert r['pet']['breed'] == 'siamese' and r['pet']['name'] == '小暹'
+    r = client.patch('/api/pet/me', json={'breed': 'calico'}).get_json()
+    assert r['pet']['breed'] == 'calico' and r['pet']['name'] == '奶牛' and r['pet']['level_left'] == 3
+    r = client.patch('/api/pet/me', json={'name': '小花'}).get_json()
+    assert r['pet']['breed'] == 'calico' and r['pet']['name'] == '小花'
     assert client.patch('/api/pet/me', json={'breed': 'dog'}).status_code == 400
     assert client.patch('/api/pet/me', json={}).status_code == 400
 
@@ -202,5 +249,42 @@ def test_routes_pay_xp_once(client):
     assert xp_db.get_xp('b') == 1
     assert client.post('/api/pet/pet', json={'username': 'ghost'}).status_code == 404
     # b has no cat: care says so
-    assert client.patch('/api/pet/me', json={'breed': 'black'}).status_code == 404
+    assert client.patch('/api/pet/me', json={'breed': 'blue'}).status_code == 404
     assert client.post('/api/pet/care', json={'action': 'feed'}).status_code == 404
+
+
+def test_abandoning_never_pays_the_same_chore_or_pat_twice(client):
+    adopt = lambda: client.post('/api/pet/adopt', json={'breed': 'blue', 'name': '灰灰'}).status_code   # noqa: E731
+    care = lambda: client.post('/api/pet/care', json={'action': 'feed'}).get_json()                      # noqa: E731
+    pat = lambda: client.post('/api/pet/pet', json={'username': 'a'}).get_json()                         # noqa: E731
+    assert adopt() == 201 and care()['xp_added'] is True
+    client.as_user('tok-b')
+    assert pat()['xp_added'] is True
+    client.as_user('tok-a')
+
+    for _ in range(2):                                               # a double tap is harmless
+        r = client.delete('/api/pet/me')
+        assert r.status_code == 200 and r.get_json() == {'ok': True}
+    assert client.get('/api/pet/me').get_json()['pet'] is None
+    assert client.post('/api/pet/care', json={'action': 'feed'}).status_code == 404
+
+    assert adopt() == 201
+    again = care()
+    assert again['applied'] is True and again['xp_added'] is False and again['pet']['level_left'] == 5
+    client.as_user('tok-b')
+    again = pat()
+    assert again['applied'] is True and again['xp_added'] is False
+    assert (xp_db.get_xp('a'), xp_db.get_xp('b')) == (2, 1)
+
+    # b's own request never reaches a's cat, and a guest reaches nobody's
+    assert client.delete('/api/pet/me').status_code == 200
+    client.as_user('none')
+    assert client.delete('/api/pet/me').status_code == 401
+    client.as_user('tok-a')
+    assert client.get('/api/pet/me').get_json()['pet']['name'] == '灰灰'
+
+
+def test_a_blocked_member_cannot_pat(client):
+    pet_db.adopt('blocker', 'blue', '灰灰')
+    assert client.post('/api/pet/pet', json={'username': 'blocker'}).status_code == 404
+    assert xp_db.get_xp('a') == 0

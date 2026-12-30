@@ -1019,10 +1019,11 @@ async function memberGate() {
       assert.equal(await page.locator('.farm-page').count(), role ? 1 : 0, `${role}-${width}`)
       if (role) {   // the way in is the card on the games page
         await page.goto(server.base + '/fun/games', { waitUntil: 'networkidle' })
-        assert.ok(await page.locator('a[href="/farm"]').count(), 'farm entry shown')
-      } else { assert.notEqual(new URL(page.url()).pathname, '/farm'); assert.deepEqual(farmRequests, [], 'a guest reads no farm API') }
-      assert.equal(await page.locator('a[href="/pet"]').count(), 0, 'pet stays hidden')
-      if (role) { await page.goto(server.base + '/pet', { waitUntil: 'networkidle' }); assert.equal(new URL(page.url()).pathname, '/home', 'pet still redirects') }
+        for (const to of ['/farm', '/pet']) assert.ok(await page.locator(`a[href="${to}"]`).count(), `${to} entry shown`)
+      } else {
+        assert.equal(await page.locator('a[href="/pet"]').count(), 0, 'no pet entry for a guest')
+        assert.notEqual(new URL(page.url()).pathname, '/farm'); assert.deepEqual(farmRequests, [], 'a guest reads no farm API')
+      }
       assert.deepEqual(errors, [], 'no page errors')
       console.log('PASS farm gate', role || 'guest', width)
     } finally { await context.close() }

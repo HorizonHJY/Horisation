@@ -894,17 +894,12 @@ def get_user_public(username):
     zodiac = zodiac_for(u.get('birthday'))
     if zodiac and u.get('zodiac_visible', True):
         out['zodiac'] = zodiac
-    # The cat, if there is one. Absent key when there is none. While the pet
-    # section is in closed beta (see pet_controller.PET_CLOSED_BETA) the field
-    # is only surfaced to the owner; other members must not even learn that a
-    # cat exists.
-    from Backend.Controller.pet_controller import PET_CLOSED_BETA
-    viewer = request.current_user
     from .market_db import has_contact_access, CONTACT_FIELDS
     if has_contact_access(viewer['username'] if viewer else None, username):
         out['contact'] = {key: u.get(key, '') or '' for key in CONTACT_FIELDS}
-    if not PET_CLOSED_BETA or (viewer and viewer.get('role') == 'horizon'):
-        pet = pet_db.public_card(username, viewer['username'] if viewer else None)
+    # The cat, for signed-in members only; no key when there is none.
+    if viewer and exclusions.allows('user', username, username):
+        pet = pet_db.public_card(username, viewer['username'])
         if pet:
             out['pet'] = pet
     return jsonify({'ok': True, 'user': out})

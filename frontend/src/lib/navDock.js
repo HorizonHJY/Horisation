@@ -13,8 +13,7 @@ export function navAllowed(item, user) {
   if (item.items) return item.items.some(i => navAllowed(i, user))
   if (!user && !item.guest) return false
   if (item.feature && !canAccess(user?.role, item.feature)) return false
-  // roleOnly pins an item to one role: closed betas the backend gates the
-  // same way (Pet while PET_CLOSED_BETA).
+  // roleOnly pins an item to one role: closed betas the backend gates the same way.
   if (item.roleOnly && user?.role !== item.roleOnly) return false
   return true
 }

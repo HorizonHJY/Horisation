@@ -1,6 +1,6 @@
 """
 pet_db.py
-电子猫 (the virtual cat). One cat per person, ten breeds, three meters, three
+电子猫 (the virtual cat). One cat at a time, six breeds, three meters, three
 chores a day, and a visitor's pat. Two tables:
 
   pets              — one row per owner. Name and breed can both change; it
@@ -14,21 +14,23 @@ chores a day, and a visitor's pat. Two tables:
                       by the owner, `touch` by a visitor. The second insert
                       hits the constraint and nothing is paid.
 
-Rules the code keeps, by decision (PRODUCT.md 2026-11-11):
-  - the cat never dies, never loses a stage, never resets. Neglect only
-    lowers the meters; care brings them back.
-  - stage is read off bond alone: 幼崽 < 40, 成年 40–79, 老友 ≥ 80. Because
+Rules the code keeps, by decision (PRODUCT.md 2026-11-11, 2026-12-30):
+  - the cat never dies and never loses a stage. Neglect only lowers the
+    meters; care brings them back. Only its owner can end it: abandon()
+    deletes the cat and its interactions, and the next one starts at level 1.
+  - stage is read off bond alone: 幼崽 < 40, 成年 ≥ 40. Because
     bond only decays to 0 and never below, and the stage is recomputed,
-    a cat can in principle step back from 老友 to 成年 after a long absence;
+    a cat can in principle step back from 成年 to 幼崽 after a long absence;
     the floor rule below stops that: the highest stage reached is remembered
     and shown — the meter may drop, the title does not.
   - XP: each chore pays +2 through xp_db (`pet_care`, 3/day), a visitor's
     touch pays the visitor +1 (`pet_touch`, 3/day). Both ride the existing
-    (username, kind, ref) idempotency.
+    (username, kind, ref) idempotency, so a new cat on the same day can be
+    cared for again but never pays the same chore twice.
 
 Level (1–10) counts this cat's pet_interactions rows: every chore and every
-pat is one point. It is computed, never stored, and rows are never deleted,
-so it cannot go down and a change of breed does not touch it.
+pat is one point. It is computed, never stored, and only abandon() deletes
+rows, so nothing else lowers it and a change of breed does not touch it.
 
 Days are America/Chicago business days, the same clock as the daily card.
 """
@@ -46,20 +48,10 @@ from Backend.Service.ai.service import today_key
 
 
 # ── The fixed tables ─────────────────────────────────────────────────────────
-# slug -> (中文, English). The slug is what the row stores and the SVG keys on.
-BREEDS = {
-    'blue':    ('蓝猫',   'British Blue'),
-    'calico':  ('三花',   'Calico'),
-    'golden':  ('金渐层', 'Golden Shaded'),
-    'silver':  ('银渐层', 'Silver Shaded'),
-    'orange':  ('橘猫',   'Orange Tabby'),
-    'tuxedo':  ('奶牛猫', 'Tuxedo'),
-    'black':   ('黑猫',   'Black Cat'),
-    'tabby':   ('狸花',   'Chinese Li Hua'),
-    'ragdoll': ('布偶',   'Ragdoll'),
-    'siamese': ('暹罗',   'Siamese'),
-}
-BREED_ORDER = list(BREEDS)
+# The breeds a member can choose; names live in the dictionaries (pet.breed.<slug>)
+# and drawings in cat3d.js :: LOOKS. A cat of a breed taken off this list keeps its row
+# as it was until its owner picks another.
+BREEDS = ('blue', 'tuxedo', 'calico', 'golden', 'black', 'siamese')
 
 MAX_NAME_CHARS = 12
 
@@ -78,7 +70,6 @@ START = {'hunger': 70, 'mood': 70, 'bond': 20}
 STAGES = [
     ('kitten', '幼崽', 'Kitten', 0),
     ('adult',  '成年', 'Grown',  40),
-    ('elder',  '老友', 'Old friend', 80),
 ]
 MAX_LEVEL = 10
 
@@ -185,17 +176,17 @@ def clean_name(name) -> Optional[str]:
 
 
 def mood_line(p: dict) -> str:
-    """One sentence for the profile card, from the lowest meter."""
+    """Which sentence the page shows (dictionary key pet.line.<this>), from the lowest meter."""
     h, m, b = p['hunger'], p['mood'], p['bond']
     if h < 30:
-        return '肚子饿了，想吃饭'
+        return 'hungry'
     if m < 30:
-        return '有点蔫，想玩一会儿'
+        return 'bored'
     if b < 30:
-        return '还在认生，多梳梳毛'
+        return 'shy'
     if min(h, m, b) >= 80:
-        return '吃饱了，正在打呼噜'
-    return '今天状态不错'
+        return 'purring'
+    return 'fine'
 
 
 # ── Reads ────────────────────────────────────────────────────────────────────
@@ -212,11 +203,10 @@ def _settle(s, row: Pet, day: str) -> None:
 
 
 def _row_dict(s, row: Pet) -> dict:
-    stage_idx = max(int(row.stage_max or 0), STAGE_INDEX[stage_for(row.bond)])
-    zh, en = BREEDS.get(row.breed, (row.breed, row.breed))
+    # Rows written when there was a third stage hold a 2: that cat is an adult.
+    stage_idx = min(max(int(row.stage_max or 0), STAGE_INDEX[stage_for(row.bond)]), len(STAGES) - 1)
     out = {
-        'breed': row.breed, 'breed_zh': zh, 'breed_en': en,
-        'name': row.name,
+        'breed': row.breed, 'name': row.name,
         'hunger': int(row.hunger), 'mood': int(row.mood), 'bond': int(row.bond),
         'created_at': row.created_at.isoformat() if row.created_at else None,
     }
@@ -259,7 +249,7 @@ def public_card(owner: str, viewer: Optional[str] = None, day: Optional[str] = N
             return None
         _settle(s, row, day)
         d = _row_dict(s, row)
-        out = {k: d[k] for k in ('breed', 'breed_zh', 'breed_en', 'name', 'stage', 'stage_zh', 'stage_en', 'level', 'bond')}
+        out = {k: d[k] for k in ('breed', 'name', 'stage', 'stage_zh', 'stage_en', 'level', 'bond')}
         out['touched_today'] = bool(viewer) and 'touch' in _done_today(s, owner, viewer, day)
         return out
 
@@ -267,10 +257,10 @@ def public_card(owner: str, viewer: Optional[str] = None, day: Optional[str] = N
 # ── Writes ───────────────────────────────────────────────────────────────────
 
 def adopt(username: str, breed: str, name: str, day: Optional[str] = None) -> tuple[Optional[dict], Optional[str]]:
-    """(pet, None) on success; (None, error) otherwise. One cat per person, ever."""
+    """(pet, None) on success; (None, error) otherwise. One cat at a time."""
     day = day or today_key()
     if breed not in BREEDS:
-        return None, 'Pick one of the ten breeds.'
+        return None, 'Pick one of the breeds on the list.'
     name = clean_name(name)
     if not name:
         return None, f'Name is 1 to {MAX_NAME_CHARS} characters.'
@@ -288,8 +278,8 @@ def adopt(username: str, breed: str, name: str, day: Optional[str] = None) -> tu
 
 def update(username: str, name=None, breed=None) -> tuple[Optional[dict], Optional[str]]:
     """Change the name, the breed, or both. Everything else stays as it is."""
-    if breed is not None and breed not in BREED_ORDER:
-        return None, 'Pick one of the ten breeds.'
+    if breed is not None and breed not in BREEDS:
+        return None, 'Pick one of the breeds on the list.'
     if name is not None or breed is None:
         name = clean_name(name)
         if not name:
@@ -302,6 +292,15 @@ def update(username: str, name=None, breed=None) -> tuple[Optional[dict], Option
         row.breed = breed or row.breed
         s.commit()
     return get_pet(username), None
+
+
+def abandon(username: str) -> None:
+    """弃养: the cat goes, and its interactions with it, so the level starts over with the
+    next one. No cat is already the end state, so a second call changes nothing."""
+    with Session() as s:
+        s.query(PetInteraction).filter(PetInteraction.owner == username).delete()
+        s.query(Pet).filter(Pet.username == username).delete()
+        s.commit()
 
 
 def _record(s, owner: str, actor: str, kind: str, day: str) -> bool:

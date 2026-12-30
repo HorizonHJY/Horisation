@@ -1,11 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LOOKS, render } from '../cat3d.js'
+import { readFileSync } from 'node:fs'
+import en from '../../i18n/en.js'
+import zh from '../../i18n/zh.js'
+import { LOOKS, lookOf, render } from '../cat3d.js'
 import { CLIPS, ONCE, STAND, mix, poseAt } from '../catClips.js'
 
-const look = LOOKS.tuxedo
+test('the breeds a member can pick are the ones the server takes, each with a name in both languages', () => {
+  const server = readFileSync(new URL('../../../../Backend/Controller/pet_db.py', import.meta.url), 'utf8')
+  const [, list] = server.match(/^BREEDS = \((.*)\)$/m)
+  assert.deepEqual(Object.keys(LOOKS), [...list.matchAll(/'(\w+)'/g)].map(m => m[1]))
+  for (const dict of [zh, en]) assert.deepEqual(Object.keys(dict.pet.breed), Object.keys(LOOKS))
+})
 
-test('every clip draws a whole cat, both ways, that never touches the canvas edge', () => {
+for (const breed of Object.keys(LOOKS)) for (const stage of ['kitten', 'adult']) test(`${breed}, ${stage}: every clip draws a whole cat, both ways, that never touches the canvas edge`, () => {
+  const look = lookOf(breed, stage)
   for (const clip of Object.keys(CLIPS)) for (const dir of [1, -1]) for (const share of [0, 0.3, 0.55, 0.8]) {
     const pose = poseAt(clip, share * (ONCE[clip] ?? 6), dir)
     for (const key of Object.keys(STAND)) assert.ok(Number.isFinite(pose[key]), `${clip}: ${key}`)
@@ -17,7 +26,7 @@ test('every clip draws a whole cat, both ways, that never touches the canvas edg
       solid++
       if (n < w || n >= w * (h - 1) || n % w === 0 || n % w === w - 1) edge++
     }
-    assert.ok(solid > w * h * 0.08, `${at}: ${solid} pixels`)
+    assert.ok(solid > w * h * 0.06, `${at}: ${solid} pixels`)
     assert.equal(edge, 0, at)
   }
 })
