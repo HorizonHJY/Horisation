@@ -4,6 +4,7 @@ import { useAuth, useTheme, useFeature } from '../App'
 import { useI18n, LangSwitch } from '../i18n'
 import { SETTINGS_ITEM } from '../nav'
 import HolidayDecor from '../holiday/HolidayDecor'
+import PetCompanion from './PetCompanion'
 
 /**
  * On a phone the bar starts with the site's name (the menu is the bar at the
@@ -31,9 +32,9 @@ export default function Topbar({ onPhone = false, onMenuClick }) {
           <i className="fas fa-bars" aria-hidden="true" />
         </button>
       )}
-      {/* Nothing on an ordinary day. On a holiday it fills the free space
-          between what is on the left and the controls, and stays inside it. */}
-      <HolidayDecor slot="topbar" />
+      {/* The holiday's decoration, or on an ordinary day the member's cat. Either fills
+          the free space between what is on the left and the controls, and stays inside it. */}
+      <HolidayDecor slot="topbar"><PetCompanion spot="topbar" user={user} /></HolidayDecor>
       <span className="me-auto" />
       {!user && (
         <div className="d-flex align-items-center gap-1">

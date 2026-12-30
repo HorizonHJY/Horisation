@@ -10,6 +10,8 @@ import Modal, { ConfirmDialog } from '../components/Modal'
 import { useToast } from '../components/ModuleShell'
 import { useI18n } from '../i18n'
 import { LOOKS } from '../lib/cat3d'
+import { setMyPet } from '../lib/myPet'
+import { useAuth } from '../App'
 
 /**
  * /pet — the virtual cat.
@@ -275,6 +277,7 @@ export default function Pet() {
   const { t } = useI18n()
   const [pet, setPet] = useState(null)
   const [state, setState] = useState('loading')   // loading | ok | error
+  const { user } = useAuth()
 
   useEffect(() => {
     let cancelled = false
@@ -286,6 +289,8 @@ export default function Pet() {
     })
     return () => { cancelled = true }
   }, [])
+  // The cat in the shell follows: adopted, renamed, another breed, given up.
+  useEffect(() => { if (state === 'ok') setMyPet(user.username, pet) }, [state, pet, user.username])
 
   if (state === 'loading') return <HandLoader fullPage />
 
