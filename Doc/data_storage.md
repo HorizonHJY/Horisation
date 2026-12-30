@@ -291,6 +291,19 @@ both write endpoints accept an optional `label_zh`.
 
 ---
 
+### Table: `listing_favorites`
+
+A member's saved listings (the heart on a listing, a right swipe on `/market/swipe`). Private: only that member reads their rows; no seller-facing payload carries who saved or how many.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | PK, autoincrement |
+| username | TEXT | Who saved. `UNIQUE(username, listing_id)`, which is also its index |
+| listing_id | TEXT (UUID) | → listings.id, indexed. No FK: rows are deleted with the listing (`delete_listing`) and with the account (`db_delete_user`) |
+| created_at | DATETIME | UTC; the saved list is newest first |
+
+---
+
 ### Table: `messages` (Message Board)
 
 | Column | Type | Notes |
@@ -365,6 +378,18 @@ Completing a repeating memo (`POST /api/memos/<id>/complete`) marks the row comp
 | seen_at | BIGINT | Epoch ms. Renewed by the process that owns the socket; a row older than 45 s is dead |
 
 A lease, not a log: rows go away on disconnect, or by themselves after a crash. See `Doc/gomoku.md`.
+
+### Table: `gomoku_scores` (points of ranked gomoku games)
+
+| Column | Type | Description |
+|--------|------|-------------|
+| room_id, game_no, username | TEXT, INTEGER, TEXT | Primary key: one player's side of one game, so a game pays once |
+| opponent | TEXT | The other player; with `day` it counts the games of a pair |
+| day | TEXT | Chicago date on which the game started |
+| won | BOOLEAN | |
+| delta | INTEGER | Points gained or lost (0 for a win against someone who quit at once, or a loss at 0 points) |
+
+Added 2026-12-30 by `gomoku_db.init_gomoku_db()`. The only record of points: a person's total is the sum of their rows. Rows stay when the room is deleted. See `Doc/gomoku.md`.
 
 ---
 

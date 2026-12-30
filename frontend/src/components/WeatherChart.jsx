@@ -25,20 +25,11 @@ function wmoInfo(code) {
   }
   return { sym: symbols[c] ?? symbols[c.split('-')[0]], key: condKey(c) }
 }
-export default function WeatherChart() {
+export default function WeatherChart({ data }) {
   const { t } = useI18n()
-  const [data, setData] = useState(null)
-  const [err, setErr] = useState('')
   const [unit] = useTempUnit()
   const wrapRef = useRef(null)
   const [width, setWidth] = useState(0)
-
-  useEffect(() => {
-    fetch('/api/weather/history', { credentials: 'include' })
-      .then((r) => r.json())
-      .then((d) => (d.ok ? setData(d) : setErr(d.error || 'failed')))
-      .catch(() => setErr('failed'))
-  }, [])
 
   // Keep the chart responsive to its wrapper width — Plotly's `autosize` works,
   // but only re-measures on window.resize, not on sidebar toggles.
@@ -51,8 +42,8 @@ export default function WeatherChart() {
     return () => ro.disconnect()
   }, [data])
 
-  if (err) return <div className="small text-muted py-3">{t('weather.chartFailed')}</div>
-  if (!data) return <div className="small text-muted py-3">{t('weather.trendLoading')}</div>
+  if (!data) return <div className="weather-chart small text-muted">{t('weather.trendLoading')}</div>
+  if (!data.ok) return <div className="weather-chart small text-muted">{t('weather.chartFailed')}</div>
 
   const pts = data.points || []
   const dates = pts.map((p) => p.date)

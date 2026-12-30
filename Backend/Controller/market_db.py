@@ -24,7 +24,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import aliased, declarative_base, sessionmaker, relationship
+from sqlalchemy.orm import aliased, declarative_base, selectinload, sessionmaker, relationship
 
 from Backend.Service.recurrence import advance_due, parse_days
 from Backend.Service.stickers import clip as clip_stickers
@@ -268,6 +268,21 @@ class ListingClick(Base):
     source     = Column(String(20), nullable=False)
     ip_hash    = Column(String(32), nullable=True)
     created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
+
+
+class ListingFavorite(Base):
+    """A member's saved listing. Private: only that member reads it, the
+    seller never learns who or how many."""
+    __tablename__ = 'listing_favorites'
+
+    id         = Column(Integer, primary_key=True, autoincrement=True)
+    username   = Column(String(100), nullable=False)    # the unique constraint is its index
+    listing_id = Column(String(36), nullable=False, index=True)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        UniqueConstraint('username', 'listing_id', name='uq_listing_favorites_user_listing'),
+    )
 
 
 class Category(Base):
@@ -973,11 +988,14 @@ def db_update_user(username: str, **fields) -> bool:
 
 
 def db_delete_user(username: str) -> bool:
+    from .gomoku_db import GomokuScore   # it imports this module
     with Session() as s:
         u = s.query(User).filter_by(username=username).first()
         if not u:
             return False
         s.query(UserSeenMark).filter_by(username=username).delete()
+        s.query(GomokuScore).filter_by(username=username).delete()   # whoever takes the name next starts at 0
+        s.query(ListingFavorite).filter_by(username=username).delete()
         s.delete(u)
         s.commit()
         return True
@@ -1508,16 +1526,49 @@ def count_listings(status: str = 'active', exclusion=None) -> int:
 # Only the rotate slot depends on seed; hot/fresh are stable across seeds.
 
 def _rail_candidates(s) -> list[Listing]:
-    """Active listings that have at least one image, in a single query.
-    `images` is eager-loaded via the relationship so the slot picks do not
-    N+1 the DB."""
+    """Active listings that have at least one image. `images` is eager-loaded
+    (one extra query), so neither this filter nor `_listing_to_dict` reads
+    them one listing at a time."""
     rows = (s.query(Listing)
+              .options(selectinload(Listing.images))
               .filter(Listing.status == 'active')
               .all())
-    # Keep only rows with an image. Falling back on the relationship (already
-    # loaded for `_listing_to_dict`) avoids a separate join and matches what
-    # the old `/listings` filter did client-side.
     return [r for r in rows if r.images]
+
+
+def _days_on_rail(s, day: str) -> dict:
+    """Days each listing spent on the rail (any slot) in the 14 days up to `day`."""
+    from datetime import timedelta
+    try:
+        cutoff_day = (datetime.strptime(day, '%Y-%m-%d') - timedelta(days=13)).strftime('%Y-%m-%d')
+    except ValueError:
+        cutoff_day = day
+    rows = (s.query(RailImpression.listing_id, func.count(func.distinct(RailImpression.day)))
+             .filter(RailImpression.day >= cutoff_day)
+             .group_by(RailImpression.listing_id)
+             .all())
+    return {lid: int(c or 0) for lid, c in rows}
+
+
+def _rotate_key(day: str, seed: int, days_on_rail: dict):
+    """The rotate order: fewest rail-days, fewest views, hash tie-break."""
+    import hashlib
+
+    def key(r):
+        h = hashlib.sha256(f'{day}|{seed}|{r.id}'.encode('utf-8')).hexdigest()
+        return (days_on_rail.get(r.id, 0), r.view_count or 0, int(h[:16], 16))
+    return key
+
+
+def rail_deck_rest(day: str, skip_ids, exclusion=None, viewer=None, limit=None) -> list[dict]:
+    """The first `limit` rail candidates outside `skip_ids`, not `viewer`'s
+    own, in the rotate order of seed 0: what follows the three picks in the
+    swipe deck. `slot` is None."""
+    with Session() as s:
+        rows = [r for r in _rail_candidates(s) if r.id not in skip_ids and r.seller_username != viewer
+                and (exclusion is None or exclusion.allows('listing', r.id, r.seller_username))]
+        rows.sort(key=_rotate_key(day, 0, _days_on_rail(s, day)))
+        return _rail_dicts(s, [(None, r) for r in rows[:limit]])
 
 
 def pick_rail_items(day: str, seed: int = 0, exclusion=None) -> list[dict]:
@@ -1525,7 +1576,6 @@ def pick_rail_items(day: str, seed: int = 0, exclusion=None) -> list[dict]:
     local YYYY-MM-DD string the caller computed; keeping that outside the
     model keeps the helper timezone-agnostic and easy to test.
     """
-    import hashlib
     from datetime import timedelta
 
     with Session() as s:
@@ -1535,17 +1585,7 @@ def pick_rail_items(day: str, seed: int = 0, exclusion=None) -> list[dict]:
         if not candidates:
             return []
 
-        # Impression counts over the last 14 days (including today), per listing.
-        try:
-            cutoff_day = (datetime.strptime(day, '%Y-%m-%d') - timedelta(days=13)).strftime('%Y-%m-%d')
-        except ValueError:
-            cutoff_day = day
-        impressions_rows = (s.query(RailImpression.listing_id,
-                                     func.count(func.distinct(RailImpression.day)))
-                              .filter(RailImpression.day >= cutoff_day)
-                              .group_by(RailImpression.listing_id)
-                              .all())
-        days_on_rail = {lid: int(c or 0) for lid, c in impressions_rows}
+        days_on_rail = _days_on_rail(s, day)
 
         # No-repeat windows are per slot (last three days, today included).
         # Counting impressions from every slot here was the bug: with ~19
@@ -1573,10 +1613,6 @@ def pick_rail_items(day: str, seed: int = 0, exclusion=None) -> list[dict]:
                       s.query(RailImpression.listing_id, func.max(RailImpression.day))
                       .filter(RailImpression.slot == 'fresh')
                       .group_by(RailImpression.listing_id).all()}
-
-        def _hash_tiebreak(listing_id: str) -> int:
-            h = hashlib.sha256(f'{day}|{seed}|{listing_id}'.encode('utf-8')).hexdigest()
-            return int(h[:16], 16)
 
         picked: list[tuple[str, Listing]] = []
         used_ids: set[str] = set()
@@ -1629,14 +1665,7 @@ def pick_rail_items(day: str, seed: int = 0, exclusion=None) -> list[dict]:
 
         # rotate: fewest rail-days (last 14) → fewest views → hash tie-break.
         remaining = [r for r in candidates if r.id not in used_ids]
-        rotate_sorted = sorted(
-            remaining,
-            key=lambda r: (
-                days_on_rail.get(r.id, 0),
-                r.view_count or 0,
-                _hash_tiebreak(r.id),
-            ),
-        )
+        rotate_sorted = sorted(remaining, key=_rotate_key(day, seed, days_on_rail))
         if rotate_sorted:
             picked.append(('rotate', rotate_sorted[0]))
             used_ids.add(rotate_sorted[0].id)
@@ -1859,6 +1888,49 @@ def get_profile_listings_by_user(username: str) -> list[dict]:
                 .order_by(case((Listing.status == 'sold', 1), else_=0), Listing.created_at.desc())\
                 .all()
         return _enrich_listings(rows, s)
+
+
+# ── Favourites ────────────────────────────────────────────────────────────────
+
+def add_favorite(username: str, listing_id: str) -> bool:
+    """Idempotent: saving twice keeps the first row and its date. False when
+    the listing was deleted meanwhile, so no row outlives it."""
+    with Session() as s:
+        s.execute(text('BEGIN IMMEDIATE'))
+        if not s.get(Listing, listing_id):
+            return False
+        if not s.query(ListingFavorite).filter_by(username=username, listing_id=listing_id).first():
+            s.add(ListingFavorite(username=username, listing_id=listing_id))
+        s.commit()
+        return True
+
+
+def remove_favorite(username: str, listing_id: str) -> None:
+    with Session() as s:
+        s.query(ListingFavorite).filter_by(username=username, listing_id=listing_id).delete()
+        s.commit()
+
+
+def favorite_ids(username: str) -> set:
+    with Session() as s:
+        return {lid for (lid,) in s.query(ListingFavorite.listing_id).filter_by(username=username)}
+
+
+def is_favorite(username: str, listing_id: str) -> bool:
+    with Session() as s:
+        return s.query(ListingFavorite.id).filter_by(username=username, listing_id=listing_id).first() is not None
+
+
+def get_favorites(username: str, exclusion=None) -> list[dict]:
+    """What `username` saved, newest saved first. Sold stays (PROFILE_STATUSES)
+    so a saved item does not vanish silently; paused and removed never show."""
+    with Session() as s:
+        q = (s.query(Listing).join(ListingFavorite, ListingFavorite.listing_id == Listing.id)
+              .filter(ListingFavorite.username == username, Listing.status.in_(PROFILE_STATUSES))
+              .order_by(ListingFavorite.created_at.desc(), ListingFavorite.id.desc()))
+        if exclusion is not None:
+            q = exclusion.query(q, 'listing', Listing.id, Listing.seller_username)
+        return _enrich_listings(q.all(), s)
 
 
 def create_listing(seller: str, title: str, description: str,
@@ -2120,6 +2192,7 @@ def delete_listing(listing_id: str, seller: str, allow_any: bool = False) -> Opt
         if not row:
             return None
         r2_keys = [img.r2_key for img in row.images]
+        s.query(ListingFavorite).filter_by(listing_id=listing_id).delete()
         s.delete(row)
         s.commit()
         return r2_keys

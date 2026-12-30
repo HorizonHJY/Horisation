@@ -283,7 +283,7 @@ def _daily_payload(row, by_id: dict) -> dict:
         'text': row.text,
         'source': row.source,
         'revealed': row.revealed_at is not None,
-        'faces': {'due': status['due'], 'next_in': status['next_in']},
+        'faces': {'due': status['due'], 'step': status['step'], 'reward_days': FACE_STREAK_DAYS},
     }
 
 

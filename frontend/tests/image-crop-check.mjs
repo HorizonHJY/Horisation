@@ -1,6 +1,6 @@
 // Portrait-photo display + upload crop check: 390/1440 × en/zh.
 //
-//   frames  Home shelf and Market cards are 4:5; a portrait photo fills
+//   frames  Market cards are 4:5; there and in the Home stack a portrait photo fills
 //           (object-fit: cover), a landscape one is shown whole over a blurred
 //           copy of itself (FramedPhoto)
 //   covers  Groups card + room header and Places card + detail hero are 16:9;
@@ -216,7 +216,7 @@ async function scenario(lang, width) {
   await context.route('**/api/market/my', json({ ok: true, listings: [] }))
   await context.route('**/api/market/listings*', json({ ok: true, listings: LISTINGS, total: 3, has_more: false }))
   await context.route('**/api/market/categories', json({ ok: true, categories: CATEGORIES }))
-  await context.route('**/api/market/rail*', json({ ok: true, items: LISTINGS }))
+  await context.route('**/api/market/rail/deck', json({ ok: true, items: LISTINGS }))
   await context.route('**/api/places/categories', json({ ok: true, categories: [{ slug: 'restaurant' }], cuisines: [{ slug: 'chinese' }] }))
   await context.route('**/api/places', json({ ok: true, categories: [{ slug: 'restaurant' }], cuisines: [{ slug: 'chinese' }], places: PLACES }))
   await context.route(/\/api\/places\/p\d$/, (route) => json({ ok: true, place: PLACES[Number(route.request().url().slice(-1))] })(route))
@@ -256,12 +256,11 @@ async function scenario(lang, width) {
       { bg: true, fit: 'contain', blurred: true, inside: true },
     ]
     await page.goto(server.base + '/home', { waitUntil: 'networkidle' })
-    await page.locator('.market-rail__thumb img.framed-photo--fit').waitFor()
-    const rail = await ratio('.market-rail__thumb')
-    assert.ok(Math.abs(rail.ratio - 0.8) < 0.01, `rail frame ratio ${rail.ratio}`)
+    await page.locator('.swipe-face__photo img.framed-photo--fit').waitFor()
+    const rail = await ratio('.swipe-face__photo')
     assert.equal(rail.fit, 'cover')
     result.rail = rail.ratio.toFixed(3)
-    assert.deepEqual(await framed('.market-rail__thumb'), EXPECT_FRAMED, 'rail: portrait fills, landscape is whole')
+    assert.deepEqual(await framed('.swipe-face__photo'), EXPECT_FRAMED, 'rail: portrait fills, landscape is whole')
     await page.locator('.market-rail').scrollIntoViewIfNeeded()
     await page.screenshot({ path: path.join(OUT, `home-rail-${name}.png`) })
 

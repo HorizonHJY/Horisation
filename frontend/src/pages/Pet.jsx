@@ -62,7 +62,7 @@ function BreedPicker({ value, stage, onPick }) {
 }
 
 /** Tapping a card is the change: it is free and can be undone the same way. */
-function BreedChange({ pet, setPet, lead, onDone }) {
+function BreedChange({ pet, setPet, onDone }) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(false)
@@ -80,9 +80,7 @@ function BreedChange({ pet, setPet, lead, onDone }) {
 
   return (
     <>
-      {err
-        ? <p className="pet-lead pet-error" role="alert">{t('pet.breedFailed')}</p>
-        : <p className="pet-lead">{lead}</p>}
+      {err && <p className="pet-error" role="alert">{t('pet.breedFailed')}</p>}
       <BreedPicker value={pet.breed} stage={pet.stage} onPick={pick} />
     </>
   )
@@ -99,7 +97,7 @@ function BreedDialog({ pet, setPet, onClose }) {
             <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
           </div>
           <div className="modal-body">
-            <BreedChange pet={pet} setPet={setPet} lead={t('pet.changeBreedLead')} onDone={onClose} />
+            <BreedChange pet={pet} setPet={setPet} onDone={onClose} />
           </div>
         </>
       )}
@@ -113,7 +111,7 @@ function Retired({ pet, setPet }) {
   return (
     <section aria-labelledby="pet-retired-title">
       <h2 id="pet-retired-title" className="pet-h">{t('pet.retiredTitle', { name: pet.name })}</h2>
-      <BreedChange pet={pet} setPet={setPet} lead={t('pet.retiredLead')} />
+      <BreedChange pet={pet} setPet={setPet} />
     </section>
   )
 }
@@ -185,8 +183,6 @@ function Home({ pet, setPet }) {
     setEditing(false)
   }
 
-  const allDone = ACTIONS.every(a => pet.today?.[a.key])
-
   return (
     <section className="pet-home" aria-labelledby="pet-name-title">
       <div className="pet-stage" data-stage={pet.stage} ref={stageRef} aria-hidden="true">
@@ -222,7 +218,6 @@ function Home({ pet, setPet }) {
           <span className="pet-title__breed">{t(`pet.breed.${pet.breed}`)}</span>
           <button type="button" className="pet-title__swap" onClick={() => setChoosing(true)}>{t('pet.changeBreed')}</button>
         </div>
-        <p className="pet-line">{t(`pet.line.${pet.line}`)}</p>
       </div>
 
       <div className="pet-meters">
@@ -251,7 +246,6 @@ function Home({ pet, setPet }) {
       <p className="pet-done">
         {pet.level_left ? t('pet.levelNext', { n: pet.level_left, level: pet.level + 1 }) : t('pet.levelMax')}
       </p>
-      {allDone && <p className="pet-done">{t('pet.allDone')}</p>}
 
       <button type="button" className="pet-abandon" onClick={() => setLeaving(true)}>{t('pet.abandon')}</button>
 

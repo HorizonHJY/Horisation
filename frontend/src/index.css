@@ -16,7 +16,12 @@
   --topbar-h:       calc(60px + var(--safe-top));
   --nav-slide:      .28s cubic-bezier(.2, .8, .2, 1);   /* desktop sidebar open/close */
   /* Vertical rhythm between home page modules. */
-  --space-module:   28px;
+  --space-module:   32px;
+  /* Home cards: the outline, the thin line sub-items hang on, the small tags. */
+  --home-line:      #e4dccb;
+  --home-branch:    #d8cdb8;
+  --home-tag-bg:    #f3ecdc;
+  --home-tag-ink:   #5b4f40;   /* 6.7:1 on the tag */
 
   /* Surfaces */
   --bg:             #f7f5f0;          /* page background — warm cream */
@@ -455,18 +460,6 @@ h1, h2, h3, h4, h5, h6,
   box-shadow: none;
 }
 
-/* Clickable card (e.g. Home quick-access) — CSS-driven hover, keyboard + a11y friendly */
-.card-hover {
-  display: block;
-  transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
-}
-.card-hover:hover,
-.card-hover:focus-visible {
-  border-color: var(--border-medium);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-md);
-  text-decoration: none;
-}
 .card-header {
   background: transparent;
   border-bottom: 1px solid var(--border-soft);
@@ -1680,6 +1673,10 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   --text-muted:     #a3b1c6;   /* 4.94:1 on subtle — #94a3b8 was 4.19 */
   --border-soft:    rgba(255, 255, 255, 0.06);
   --border-medium:  rgba(255, 255, 255, 0.14);
+  --home-line:      rgba(255, 255, 255, 0.12);
+  --home-branch:    #4b5f7a;
+  --home-tag-bg:    #2d3f56;
+  --home-tag-ink:   #c8d3e1;
   --sidebar-bg:     #1e293b;
   --sidebar-hover:  #2d3f56;
   --sidebar-active: rgba(143, 196, 173, 0.18);
@@ -4394,34 +4391,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 
 /* ── Hero weather greeting (home) ───────────────────────────────── */
-.home-greeting { margin: 0 0 12px; font-size: clamp(1.5rem, 4.5vw, 2rem); }
-.wg-trend-toggle {
-  margin-top: 8px;
-  align-self: flex-start;
-  padding: 4px 10px;
-  background: transparent;
-  border: 1px solid var(--border, #e5e7eb);
-  border-radius: 14px;
-  font-size: .76rem;
-  color: var(--text-secondary, #475569);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  transition: background .15s, border-color .15s;
-}
-.wg-trend-toggle:hover {
-  background: rgba(0, 0, 0, .03);
-  border-color: var(--text-muted, #94a3b8);
-}
-.wg-trend-caret { font-size: .9em; line-height: 1; }
-.weather-chart {
-  margin-top: 10px;
-  padding: 8px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border, #e5e7eb);
-  border-radius: 8px;
-}
+.home-greeting { margin: 0 0 16px; font-size: clamp(1.5rem, 4.5vw, 2rem); }
 .weather-strip {
   display: grid;
   grid-auto-flow: column;
@@ -5762,27 +5732,11 @@ button.fr-chip:hover { filter: brightness(.96); }
   .fx-form__dir   { grid-template-columns: 1fr; }
 }
 
-/* ===== Market rail on Home ("Today's shelf") ================================
-   Three slots — hot / fresh / rotate — chosen once per day. Desktop: three
-   equal columns. Phone: horizontal scroll with snap, no body overflow. */
-/* The shelf sits directly under the weather card, which already carries a
-   28px bottom margin, so the rail takes no top margin and spaces the quick
-   access grid below it instead. */
-.market-rail {
-  margin-top: 0;
-  margin-bottom: 0;
-}
+/* ===== Market rail on Home ("Today's shelf"): the head. The stack under it
+   is in components/SwipeDeck.css. */
 .market-rail__head {
-  display: flex; align-items: flex-end; justify-content: space-between;
-  gap: 12px; margin-bottom: 14px;
-}
-.market-rail__title {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.3rem;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-  margin: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 16px;
 }
 .market-rail__all {
   color: var(--accent-text);
@@ -5790,130 +5744,9 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-size: .9rem;
   font-weight: 600;
   white-space: nowrap;
-  padding-bottom: 2px;
 }
 .market-rail__all:hover { color: var(--accent-solid-hover); }
 .market-rail__all i { font-size: .72rem; margin-left: 2px; }
-
-.market-rail__actions {
-  display: flex; align-items: center; gap: 14px;
-  white-space: nowrap;
-}
-.market-rail__shuffle {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  color: var(--text-muted);
-  font-size: .85rem;
-  cursor: pointer;
-  font-family: inherit;
-}
-.market-rail__shuffle:hover { color: var(--text-primary); }
-
-/* Slot tag sits on the top-right of the thumbnail: thin-line ink, no
-   colour block, so the photo keeps the stage. */
-.market-rail__slot {
-  position: absolute;
-  top: 8px; right: 8px;
-  padding: 1px 6px;
-  font-size: .7rem;
-  line-height: 1.4;
-  color: var(--text-primary);
-  background: rgba(255, 255, 255, .88);
-  border: 1px solid var(--border-soft);
-  border-radius: 4px;
-  letter-spacing: .02em;
-  pointer-events: none;
-}
-
-.market-rail__track {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.market-rail__card {
-  display: flex; flex-direction: column;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  text-decoration: none;
-  color: inherit;
-  transition: transform .15s, box-shadow .15s, border-color .15s;
-  min-width: 0;
-}
-.market-rail__card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(26, 26, 26, .08);
-  border-color: var(--accent-soft);
-}
-.market-rail__thumb {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 4 / 5;
-  background: var(--bg-subtle);
-  overflow: hidden;
-}
-.market-rail__thumb img {
-  width: 100%; height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.market-rail__thumb .placeholder-icon {
-  position: absolute; inset: 0;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 2.2rem; color: var(--text-muted);
-}
-.market-rail__body {
-  padding: 10px 12px 12px;
-  display: flex; flex-direction: column; gap: 2px;
-  min-width: 0;
-}
-.market-rail__price {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.15rem;
-  color: var(--text-primary);
-}
-.market-rail__name {
-  font-size: .88rem;
-  color: var(--text-primary);
-  line-height: 1.35;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.market-rail__seller {
-  font-size: .75rem;
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Phone (<=600px): the first photo is near full width so the shelf reads as
-   the main thing on the page; the second card peeks in by about a fifth and
-   invites a swipe. The track scrolls on its own and never widens the page. */
-@media (max-width: 600px) {
-  .market-rail__track {
-    display: flex;
-    grid-template-columns: none;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-left: 4px;
-    gap: 12px;
-    padding-bottom: 6px;
-    margin: 0 -4px;
-    padding-left: 4px; padding-right: 4px;
-    -webkit-overflow-scrolling: touch;
-  }
-  .market-rail__card {
-    flex: 0 0 78%;
-    max-width: 78%;
-    scroll-snap-align: start;
-  }
-}
 
 /* The home page owns the vertical rhythm: every top-level module is separated
    by one token, and the cards themselves carry no bottom margin. */
@@ -5923,7 +5756,31 @@ button.fr-chip:hover { filter: brightness(.96); }
   gap: var(--space-module);
 }
 .home-stack--waiting > :not(.home-weather) { visibility: hidden; }
-.home-weather { display: flex; flex-direction: column; }
+.home-title {
+  margin: 0;
+  font: 700 20px/28px var(--font-display);
+  font-variant-numeric: lining-nums;
+  color: var(--text-primary);
+}
+.home-tag {
+  flex: none; padding: 4px 8px; border-radius: 6px;
+  background: var(--home-tag-bg); color: var(--home-tag-ink);
+  font-size: 12px; font-weight: 500; line-height: 16px; font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* components/HomeCard.jsx. Sub-items hang under the 40px icon: `.home-branch`
+   draws the line, their text starts at 52px (icon + 12). */
+.home-card {
+  padding: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--home-line);
+  border-radius: 20px;
+}
+.home-card__head { display: flex; align-items: center; gap: 12px; }
+.home-card__head .home-title { flex: 1; min-width: 0; }
+.home-branch { position: relative; margin-top: 8px; }
+.home-branch::before { content: ''; position: absolute; left: 19.5px; top: 0; bottom: 24px; width: 1px; background: var(--home-branch); }
+@media (min-width: 768px) { .home-card { padding: 24px; } }
 
 /* ═══════════════════════════════════════════════════════════
    Travel planner (phone-first fixes)
@@ -6070,86 +5927,56 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* ═══════════════════════════════════════════════════════════
    Home poll card (feature voting)
    ═══════════════════════════════════════════════════════════ */
-.poll-card {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-soft);
-  border-radius: 12px;
-  overflow: hidden;
+.poll-card .home-title { min-width: max-content; }   /* no room: the tags stack, not the title */
+.poll-card__meta { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+@media (max-width: 374.98px) {
+  .poll-card .home-title { min-width: 0; }
+  .poll-card__meta { flex-direction: column; align-items: flex-end; }
 }
-.poll-card__head {
-  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
-  margin-bottom: 12px; color: var(--text-muted);
-}
-.poll-card__icon { color: var(--accent); font-size: .95rem; align-self: center; }
-.poll-card__title {
-  font-family: 'Playfair Display', serif; font-weight: 700; font-size: .95rem;
-  letter-spacing: .02em; color: var(--text-primary);
-}
-.poll-card__sub { font-family: var(--font-serif-cn); font-style: italic; font-size: .82rem; }
-.poll-card__meta {
-  display: inline-flex; align-items: center; gap: 6px 10px; flex-wrap: wrap;
-  margin-left: auto; font-size: .78rem;
-}
-.poll-anon, .poll-timer {
-  display: inline-flex; align-items: center; padding: 1px 8px; line-height: 1.6;
-  border-radius: 999px; border: 1px solid var(--border-medium);
-  color: var(--text-secondary); white-space: nowrap;
-}
-.poll-timer { font-variant-numeric: tabular-nums; }
-.poll-timer--ended { color: var(--text-muted); border-style: dashed; }
 .poll-card__q {
-  font-family: 'Playfair Display', serif; font-weight: 700;
-  font-size: clamp(1rem, 3.6vw, 1.15rem); line-height: 1.3;
-  color: var(--text-primary); margin: 0 0 12px;
+  margin: 0; padding: 0 0 4px 52px;
+  font: 700 18px/28px var(--font-display);
+  color: var(--text-primary);
 }
-.poll-opts { display: flex; flex-direction: column; gap: 8px; }
 .poll-opt {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px;
-  padding: 9px 12px; text-align: left; font-family: inherit; font-size: .92rem;
-  color: var(--text-primary); background: var(--bg-surface);
-  border: 1px solid var(--border-medium); border-radius: 10px; cursor: pointer;
-  transition: border-color .15s ease, background .15s ease;
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0;
+  text-align: left; font-family: inherit; font-size: 15px; line-height: 24px;
+  color: var(--text-primary); background: none; border: 0; cursor: pointer;
 }
-.poll-opt:hover:not(:disabled) { border-color: var(--text-muted); }
-.poll-opt:disabled { opacity: .55; cursor: not-allowed; }
-.poll-opt--on { border-color: var(--accent); background: var(--accent-soft); }
+.poll-opt:disabled { cursor: not-allowed; }
+.poll-opt:disabled .poll-opt__text { opacity: .55; }
 .poll-opt__dot {
-  flex: 0 0 auto; width: 16px; height: 16px; border-radius: 50%;
-  border: 1.5px solid var(--border-medium); background: transparent;
+  position: relative; flex: none; width: 20px; height: 20px; margin: 0 14px 0 10px;
+  background: var(--bg-surface); border: 1.5px solid var(--text-muted); border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--bg-surface);   /* a gap in the branch line */
 }
-.poll-opt--on .poll-opt__dot { border-color: var(--accent); box-shadow: inset 0 0 0 4px var(--accent); }
+.poll-opt:hover:not(:disabled) .poll-opt__dot { border-color: var(--accent-text); }
+.poll-opt--on .poll-opt__dot { border-color: var(--accent); box-shadow: 0 0 0 4px var(--bg-surface), inset 0 0 0 4px var(--accent); }
 /* Multiple choice: a square with a tick, so the shape says "pick several". */
 .poll-opt__dot--check { display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; }
-.poll-opt--on .poll-opt__dot--check { background: var(--accent); box-shadow: none; }
+.poll-opt--on .poll-opt__dot--check { background: var(--accent); }
 .poll-opt--on .poll-opt__dot--check::after {
   content: ''; width: 4px; height: 8px; margin-top: -2px;
   border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
-.poll-multi-note { margin: 0 0 10px; font-size: .82rem; color: var(--text-secondary); }
+.poll-multi-note { margin: 0 0 4px; font-size: .82rem; color: var(--text-secondary); }
 .poll-summary__meta + .poll-multi-note { margin: 6px 0 0; }
-.poll-opt__text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.poll-opt__tag {
-  flex: 0 0 auto; margin-left: 6px; padding: 1px 7px; font-size: .68rem; line-height: 1.5;
-  border-radius: 999px; border: 1px solid var(--border-medium); color: var(--text-muted);
-  white-space: nowrap;
-}
-.poll-opt__tag--mine { border-color: var(--accent); color: var(--accent); }
+.poll-opt__text { flex: 1 1 auto; min-width: 0; padding: 12px 0; overflow-wrap: anywhere; }
+.poll-opt + .poll-opt .poll-opt__text { box-shadow: 0 -1px var(--border-soft); }
+.poll-form :is(.poll-multi-note, .poll-other, .poll-error, .poll-actions) { padding-left: 52px; }
 .poll-opt__count { flex: 0 0 auto; font-size: .78rem; color: var(--text-muted); white-space: nowrap; }
 .poll-other { margin-top: 10px; }
 .poll-other__hint { margin-top: 6px; font-size: .78rem; color: var(--text-muted); }
 .poll-error { margin-top: 10px; font-size: .85rem; color: var(--danger, #b42318); }
-.poll-actions {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  margin-top: 14px;
-}
-.poll-actions__note { font-size: .78rem; color: var(--text-muted); flex: 1 1 160px; min-width: 0; }
-.poll-submit { flex: 0 0 auto; min-width: 96px; }
+.poll-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.poll-actions__note { flex: 1; min-width: 0; font-size: 12px; line-height: 18px; color: var(--text-muted); }
+.poll-submit { flex: none; min-width: 88px; height: 44px; border-radius: 12px; font-size: 15px; }
 
 /* After voting: one folded line; results open under it. */
 .poll-summary {
-  display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 4px; width: 100%; margin-top: 12px; padding: 12px;
   text-align: left; font-family: inherit; color: var(--text-primary);
-  background: var(--bg-subtle); border: 1px solid var(--border-soft); border-radius: 10px;
+  background: var(--bg-subtle); border: 0; border-radius: 12px;
   cursor: pointer;
 }
 .poll-summary__q { font-family: 'Playfair Display', serif; font-weight: 700; font-size: 1rem; line-height: 1.3; }
@@ -6169,35 +5996,17 @@ button.fr-chip:hover { filter: brightness(.96); }
 .poll-result--mine .poll-result__text { font-weight: 600; }
 .poll-result__count { flex: 0 0 auto; color: var(--text-muted); font-size: .82rem; white-space: nowrap; }
 .poll-bar { height: 6px; border-radius: 999px; background: var(--bg-subtle); overflow: hidden; }
-.poll-bar__fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width .25s ease; }
-.poll-result--mine .poll-bar__fill { background: var(--accent); }
-
-/* Daily card footer: the streak and the last seven days */
-.xp-streak {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border-medium);
-  font-family: var(--font-serif-cn); font-size: .82rem; color: var(--text-secondary);
-}
-.xp-streak__label { font-weight: 600; color: var(--text-primary); }
-.xp-streak__dots { display: inline-flex; gap: 7px; align-items: center; }
-.xp-dot {
-  width: 10px; height: 10px; border-radius: 50%;
-  background: transparent; border: 1.5px solid var(--border-medium);
-}
-.xp-dot--on { background: var(--accent); border-color: var(--accent); }
-.xp-dot--today { box-shadow: 0 0 0 2px var(--accent-soft); }
-.xp-dot--today:not(.xp-dot--on) { border-style: dashed; border-color: var(--accent); }
+.poll-bar__fill { height: 100%; background: var(--accent-text); border-radius: 999px; transition: width .25s ease; }
+.poll-result__text .home-tag { margin-left: 8px; }
 
 /* ── 电子猫 (the cat: /pet, the profile card, the visitor's pat) ─────────────
    Cream, ink, powder blue and the serif. The stage is a cream disc; the
    chores are three big buttons that go quiet once done for the day. */
 .pet-h {
   font-family: var(--font-display); font-weight: 700; font-size: 1.5rem;
-  margin: 0 0 4px; color: var(--text-primary);
+  margin: 0 0 16px; color: var(--text-primary);
 }
-.pet-lead { color: var(--text-secondary); margin: 0 0 16px; }
 .pet-error { color: var(--danger-text); font-size: .84rem; }
-.pet-lead.pet-error { font-size: inherit; }
 
 /* The breeds: three to a row, on the page and in the dialog */
 .pet-breeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -6271,11 +6080,8 @@ button.fr-chip:hover { filter: brightness(.96); }
   border-radius: 16px; background: var(--bg-surface); border: 1px solid var(--border-soft);
   box-shadow: 0 24px 56px rgba(50, 28, 12, .28);
 }
-.pet-shop__card .pet-h { margin-bottom: 8px; outline: 0; }
-.pet-shop__card .pet-lead { margin-bottom: 24px; }
+.pet-shop__card .pet-h { outline: 0; }
 .is-phone .pet-shop__card { left: 16px; right: 16px; top: auto; bottom: 16px; width: auto; padding: 20px; transform: none; }
-.is-phone .pet-shop__card .pet-lead { margin-bottom: 16px; }
-.pet-shop__label { display: block; margin-bottom: 8px; font-size: .9rem; font-weight: 500; }
 .pet-shop__card .form-control, .pet-shop__buttons .btn { min-height: var(--tap-min); }
 .pet-shop__meta { display: flex; gap: 12px; margin: 4px 0 16px; font-size: .78rem; color: var(--text-muted); }
 .pet-shop__buttons { display: flex; gap: 12px; }
@@ -6326,7 +6132,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   white-space: nowrap; line-height: 1.3;
 }
 .pet-pill--sm { font-size: .72rem; padding: 1px 8px; font-weight: 600; }
-.pet-line { font-family: var(--font-serif-cn); color: var(--text-secondary); margin: 0; font-size: .95rem; }
 
 /* Three thin meters */
 .pet-meters { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 10px; margin: 18px auto 0; }
@@ -6362,7 +6167,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 .pet-action.is-done i { color: var(--success-text); }
 .pet-action.is-done .pet-action__zh { color: var(--success-text); }
 .pet-done { font-family: var(--font-serif-cn); color: var(--text-muted); font-size: .86rem; margin: 16px 0 0; text-align: center; }
-.pet-done + .pet-done { margin-top: 4px; }
 .pet-abandon {
   min-height: var(--tap-min); margin-top: 32px; padding: 0 16px; border: 0; background: transparent;
   color: var(--text-muted); font-size: .84rem; cursor: pointer;
@@ -6373,20 +6177,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   background: var(--text-primary); color: var(--bg-surface); padding: 8px 16px; border-radius: 999px;
   font-size: .9rem; font-weight: 600; z-index: 1080; box-shadow: var(--shadow-md);
 }
-
-/* My Profile: the small card that opens /pet */
-.pet-card {
-  display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 12px;
-  border-radius: var(--radius-md); background: var(--bg-subtle); color: var(--text-primary);
-  text-decoration: none; border: 1px solid transparent; transition: border-color .15s ease;
-}
-.pet-card:hover { color: var(--text-primary); text-decoration: none; border-color: var(--border-medium); }
-.pet-card__art { flex: 0 0 auto; width: 64px; height: 64px; border-radius: 50%; background: var(--bg-surface); display: grid; place-items: center; }
-.pet-card__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.pet-card__name { font-weight: 700; font-family: var(--font-display); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pet-card__line { font-family: var(--font-serif-cn); font-size: .84rem; color: var(--text-secondary); }
-.pet-card__chev { color: var(--text-muted); font-size: .8rem; }
-.pet-card--empty .pet-card__art { opacity: .85; }
 
 /* Someone else's page: their cat and the pat */
 /* `.card` is a flex column in Bootstrap; this one is a row. */
@@ -6413,7 +6203,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 
 [data-theme="dark"] .pet-stage,
 [data-theme="dark"] .pet-breed__art,
-[data-theme="dark"] .pet-card__art,
 [data-theme="dark"] .pet-visit__art { background: #efeae0; }   /* the cats are drawn for cream */
 
 /* ── Message Board colour palette ─────────────────────────────────
@@ -8199,9 +7988,27 @@ button.fr-chip:hover { filter: brightness(.96); }
 @container announcement (max-width: 600px) { .ann-banner-body { display: none; } }
 @media (pointer: coarse) { .ann-banner button { min-height: 44px; min-width: 44px; } }
 .ann-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.ann-details + .ann-details { border-top: 1px solid var(--border-soft); margin-top: .75rem; padding-top: .75rem; }
-.ann-details summary { cursor: pointer; padding-block: .3rem; overflow-wrap: anywhere; }
-.ann-unread { display: inline-block; width: .5rem; height: .5rem; margin-right: .5rem; border-radius: 50%; background: var(--accent); }
+.ann-details summary {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto 12px; align-items: center;
+  gap: 0 12px; min-height: 48px; padding: 8px 0 8px 52px;
+  font-size: 15px; font-weight: 500; line-height: 24px; cursor: pointer; list-style: none;
+}
+.ann-details summary::-webkit-details-marker { display: none; }
+/* The dot on the branch line; an unread one is red. */
+.ann-details summary::before, .ann-unread {
+  content: ''; position: absolute; left: 16px; top: 20px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent-text); box-shadow: 0 0 0 4px var(--bg-surface);
+}
+.ann-details summary .ann-unread { background: var(--danger-text); }
+.ann-details .fa-chevron-down { color: var(--text-muted); font-size: 12px; }
+.ann-details[open] .fa-chevron-down { transform: rotate(180deg); }
+.ann-date { color: var(--text-muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.ann-details > :not(summary) { margin: 0 24px 16px 52px; }
+@media (max-width: 767.98px) {
+  .ann-details summary { grid-template-columns: minmax(0, 1fr) 12px; }
+  .ann-date { grid-area: 2 / 1; line-height: 16px; }
+  .ann-details .fa-chevron-down { grid-area: 1 / 2 / 3; }
+}
 
 /* ── Terms, Privacy and the two agreements (components/LegalText.jsx,
       ConsentGate.jsx, AiConsent.jsx; pages/Legal.jsx) ── */

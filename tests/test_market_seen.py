@@ -11,7 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from Backend.Controller import auth_controller, market_controller, market_db, socketio_instance
+from Backend.Controller import auth_controller, gomoku_db, market_controller, market_db, socketio_instance
 from Backend.Service.visibility import Exclusion
 
 
@@ -20,7 +20,7 @@ def ctx(tmp_path, monkeypatch):
     engine = create_engine(f'sqlite:///{tmp_path}/market.db')
     monkeypatch.setattr(market_db, 'engine', engine)
     monkeypatch.setattr(market_db, 'Session', sessionmaker(bind=engine))
-    market_db.Base.metadata.create_all(engine)
+    market_db.Base.metadata.create_all(engine)   # gomoku_db's tables too: a deleted account takes its points along
     with market_db.Session() as s:
         s.add_all([market_db.User(username=name, password='test', role=role)
                    for name, role in [('a', 'user'), ('b', 'user'), ('admin', 'admin')]])

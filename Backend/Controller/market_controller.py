@@ -395,17 +395,10 @@ def _filter_by_listed_range(listings, from_s, to_s):
     return [listing for listing in listings if start <= datetime.fromisoformat(listing['created_at']) < end]
 
 
-@market_bp.route('/rail', methods=['GET'])
-@login_optional
-def home_rail():
+def _rail_choice(seed: int):
+    """(day, items): today's three picks for `seed`, from the cached choice
+    when it still holds; a fresh pick records its impressions."""
     import time
-    try:
-        seed = int(request.args.get('seed', 0))
-    except (TypeError, ValueError):
-        seed = 0
-    # Clamp seed to a small non-negative range so nobody uses the parameter
-    # as a way to iterate the whole catalogue through the rail endpoint.
-    seed = max(0, min(seed, 9999))
     day = _chicago_today()
 
     now = time.time()
@@ -416,7 +409,7 @@ def home_rail():
     if cached and cached[0] > now:
         items = market_db.get_rail_items(cached[1])
         if items is not None:
-            return jsonify({'ok': True, 'day': day, 'seed': seed, 'items': items})
+            return day, items
 
     items = market_db.pick_rail_items(day, seed=seed, exclusion=exclusion)
     # Record an impression per slot shown today. Idempotent via UNIQUE
@@ -431,7 +424,72 @@ def home_rail():
         if expires_at <= now:
             _RAIL_CACHE.pop(key, None)
     _RAIL_CACHE[cache_key] = (now + _RAIL_CACHE_TTL, slots)
+    return day, items
+
+
+@market_bp.route('/rail', methods=['GET'])
+@login_optional
+def home_rail():
+    try:
+        seed = int(request.args.get('seed', 0))
+    except (TypeError, ValueError):
+        seed = 0
+    # Clamp seed to a small non-negative range so nobody uses the parameter
+    # as a way to iterate the whole catalogue through the rail endpoint.
+    seed = max(0, min(seed, 9999))
+    day, items = _rail_choice(seed)
     return jsonify({'ok': True, 'day': day, 'seed': seed, 'items': items})
+
+
+DECK_MAX = 30
+
+
+@market_bp.route('/rail/deck', methods=['GET'])
+@login_optional
+def rail_deck():
+    """The swipe deck: the rail's three picks (seed 0), then every other
+    candidate in the rotate order. Only the three record impressions. What is
+    personal (own listings, already saved) is dropped after the selection,
+    so nobody's favourites move the shared rotation."""
+    day, picks = _rail_choice(0)
+    me = request.current_user['username'] if request.current_user else None
+    saved = market_db.favorite_ids(me) if me else set()
+    items = [it for it in picks if it['seller_username'] != me and it['id'] not in saved]
+    items += market_db.rail_deck_rest(day, {it['id'] for it in picks} | saved, _exclusion(), me, DECK_MAX - len(items))
+    return jsonify({'ok': True, 'day': day, 'items': items})
+
+
+# ── Favourites (private to the member who saved) ──────────────────────────────
+
+@market_bp.route('/listings/<listing_id>/favorite', methods=['PUT'])
+@login_required
+def add_favorite(listing_id):
+    me      = request.current_user['username']
+    listing = market_db.get_listing(listing_id)
+    if not listing or not _exclusion().allows('listing', listing_id, listing['seller_username']):
+        return _err('LISTING_NOT_FOUND', 'Listing not found.', 404)
+    if listing['status'] not in ('active', 'reserved'):
+        return _err('LISTING_UNAVAILABLE', 'Listing is not available.')
+    if listing['seller_username'] == me:
+        return _err('OWN_LISTING', 'That is your own listing.')
+    if not market_db.add_favorite(me, listing_id):
+        return _err('LISTING_NOT_FOUND', 'Listing not found.', 404)
+    return jsonify({'ok': True, 'favorited': True})
+
+
+@market_bp.route('/listings/<listing_id>/favorite', methods=['DELETE'])
+@login_required
+def remove_favorite(listing_id):
+    market_db.remove_favorite(request.current_user['username'], listing_id)
+    return jsonify({'ok': True, 'favorited': False})
+
+
+@market_bp.route('/favorites', methods=['GET'])
+@login_required
+def my_favorites():
+    me = request.current_user['username']
+    rows = market_db.get_favorites(me, exclusion=_exclusion())
+    return jsonify({'ok': True, 'listings': [{**_for_viewer(l, me), 'favorited': True} for l in rows]})
 
 
 # ── Get single listing ────────────────────────────────────────────────────────
@@ -444,6 +502,16 @@ def _redact_reserved_for(listing, me):
         listing = {**listing, 'reserved_for': None, 'agreed_price': None}
     elif listing and listing.get('reserved_for'):
         listing = {**listing, 'reserved_for_display': market_db.db_display_name(listing['reserved_for'])}
+    return listing
+
+
+def _for_viewer(listing, me):
+    """A listing as `me` may read it in a list or a detail. Who it is held
+    for is redacted; a sold listing is a track record, not an offer, so
+    nobody but the seller gets its contact text. Guests included."""
+    listing = _redact_reserved_for(listing, me)
+    if listing['status'] == 'sold' and me != listing['seller_username']:
+        listing = {**listing, 'contact': ''}
     return listing
 
 
@@ -460,13 +528,9 @@ def get_listing(listing_id):
     if not listing or not _exclusion().allows('listing', listing_id, listing['seller_username']):
         return _err('LISTING_NOT_FOUND', 'Listing not found.', 404)
     me = request.current_user['username'] if request.current_user else None
-    listing = _redact_reserved_for(listing, me)
-    # A sold listing is a track record, not an offer: nobody but the seller
-    # needs the contact text any more. Same policy as the profile list
-    # (user_listings), so a card opened from /u/<name> cannot leak what the
-    # list already withheld. Guests included.
-    if listing['status'] == 'sold' and me != listing['seller_username']:
-        listing = {**listing, 'contact': ''}
+    listing = _for_viewer(listing, me)
+    if me and me != listing['seller_username']:
+        listing['favorited'] = market_db.is_favorite(me, listing_id)
     if listing['status'] == 'paused':
         # A paused listing is still linked from chat cards and share links.
         # The seller sees the full record; everyone else gets a stub that
@@ -1075,13 +1139,8 @@ def user_listings(username):
     is the seller or that buyer.
     """
     me = request.current_user['username'] if request.current_user else None
-    out = []
-    for l in _visible(market_db.get_profile_listings_by_user(username), 'listing', 'seller_username'):
-        l = _redact_reserved_for(l, me)
-        if l['status'] == 'sold' and me != l['seller_username']:
-            l = {**l, 'contact': ''}
-        out.append(l)
-    return jsonify({'ok': True, 'listings': out})
+    rows = _visible(market_db.get_profile_listings_by_user(username), 'listing', 'seller_username')
+    return jsonify({'ok': True, 'listings': [_for_viewer(l, me) for l in rows]})
 
 
 @market_bp.route('/listings/<listing_id>/click', methods=['POST'])

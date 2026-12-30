@@ -1,8 +1,7 @@
 // Home → Market rail placement check.
-// One DOM order at every width: the weather card, the shelf, the quick access
-// cards, then the member cards — and the page never widens. At 390 the shelf
-// scroll-snaps horizontally showing ~1.2 cards (the first photo is near full
-// width, the second peeks in); at 1440 it is a 3-column grid.
+// One DOM order at every width: the weather card, the daily card, the poll,
+// then the shelf — and the page never widens. The shelf is one fanned stack
+// (StallStack) linking to /market/swipe.
 // Writes home-rail-<lang>-<width>.png and prints the measurements.
 //
 // Env: PLAYWRIGHT_MODULE, CHROME_PATH, TEST_URL (default :5188), SHOT_DIR
@@ -51,7 +50,7 @@ async function mock(context) {
   await context.route('**/api/tarot/daily/reveal', json({ ok: true }))
   await context.route('**/api/tarot/daily/**', json({ ok: true, items: [] }))
   await context.route('**/api/tarot/daily*', json(DAILY))
-  await context.route('**/api/market/rail*', json(RAIL))
+  await context.route('**/api/market/rail/deck', json(RAIL))
   await context.route('**/api/polls/current', json(POLL))
   await context.route('**/api/weather/**', json({ ok: true, days: [] }))
   await context.route('**/api/weather', json(WEATHER))
@@ -85,9 +84,8 @@ for (const lang of ['zh', 'en']) {
       localStorage.setItem('archbay.guest', '1')
     }, lang)
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })
-    await page.waitForSelector('.home-stack > .market-rail .market-rail__card', { timeout: 10_000 })
+    await page.waitForSelector('.home-stack > .market-rail .swipe-card--0', { timeout: 10_000 })
     await page.waitForSelector('.home-stack > .home-weather .awc-section .awc-card', { timeout: 10_000 })
-    await page.waitForSelector('.home-stack > .home-quick h5', { timeout: 10_000 })
     await page.waitForSelector('.home-stack > .poll-card', { timeout: 10_000 })
     await page.waitForSelector('.home-stack > .card .tarot-flip', { timeout: 10_000 })
     await page.waitForTimeout(500)
@@ -98,23 +96,15 @@ for (const lang of ['zh', 'en']) {
       const stack = document.querySelector('.home-stack')
       const hero = stack.querySelector('.home-weather')
       const rail = stack.querySelector('.market-rail')
-      const quick = stack.querySelector('.home-quick')
       const poll = stack.querySelector('.poll-card')
       const dailyCard = stack.querySelector('.tarot-flip')?.closest('.card')
-      const quickHead = quick.querySelector('h5')
-      const quickGrid = quick.querySelector('.row')
       const rowGap = parseFloat(getComputedStyle(stack).rowGap) || 0
-      const track = rail.querySelector('.market-rail__track')
-      const cards = [...track.querySelectorAll('.market-rail__card')]
-      const ts = getComputedStyle(track)
-      const trackW = track.clientWidth
-      const cardW = cards[0].getBoundingClientRect().width
-      const gap = parseFloat(ts.columnGap || ts.gap) || 0
-      const first = cards[0].querySelector('.market-rail__price')
-      const seller = cards[0].querySelector('.market-rail__seller')
+      const top0 = rail.querySelector('.swipe-card--0')
+      const first = top0.querySelector('.swipe-face__price')
+      const seller = top0.querySelector('.swipe-face__seller')
       const visible = (el) => {
         const r = el.getBoundingClientRect()
-        const tr = track.getBoundingClientRect()
+        const tr = top0.getBoundingClientRect()
         return r.width > 0 && r.height > 0 && r.left >= tr.left - 1 && r.right <= tr.right + 1
       }
       return {
@@ -123,18 +113,12 @@ for (const lang of ['zh', 'en']) {
         railTop: top(rail), railBottom: bottom(rail),
         dailyTop: dailyCard ? top(dailyCard) : null,
         dailyBottom: dailyCard ? bottom(dailyCard) : null,
-        quickTop: top(quickHead), quickBottom: bottom(quickGrid),
-        lastChildClass: stack.lastElementChild?.className || '',
+        railIsLast: stack.lastElementChild === rail,
         rowGap,
-        gapAfterHero: poll ? top(poll) - bottom(hero) : null,
-        gapAfterPoll: poll && rail ? top(rail) - bottom(poll) : null,
-        gapAfterRail: rail && dailyCard ? top(dailyCard) - bottom(rail) : null,
-        gapAfterDaily: dailyCard ? top(quick) - bottom(dailyCard) : null,
-        quickCards: quickGrid.querySelectorAll('.card').length,
-        quickIcons: quickGrid.querySelectorAll('.rounded-circle i.fas').length,
-        quickDescs: [...quickGrid.querySelectorAll('.card-body p')]
-          .filter(p => (p.textContent || '').trim().length > 0).length,
-        railTitleTag: rail.querySelector('.market-rail__title')?.tagName || null,
+        gapAfterHero: dailyCard ? top(dailyCard) - bottom(hero) : null,
+        gapAfterDaily: dailyCard ? top(poll) - bottom(dailyCard) : null,
+        gapAfterPoll: top(rail) - bottom(poll),
+        railTitleTag: rail.querySelector('.home-title')?.tagName || null,
         hasRailSub: !!rail.querySelector('.market-rail__sub'),
         hasIllus: !!document.querySelector('.awc-card'),
         hasTempBig: !!document.querySelector('.awc-temp'),
@@ -142,13 +126,7 @@ for (const lang of ['zh', 'en']) {
         hasTrendToggle: !!document.querySelector('.wg-trend-toggle'),
         hasLinks: !!stack.querySelector('.home-links'),
         h1Count: document.querySelectorAll('h1').length,
-        trackDisplay: ts.display,
-        snapType: ts.scrollSnapType,
-        overflowX: ts.overflowX,
-        cardSnap: getComputedStyle(cards[0]).scrollSnapAlign,
-        trackW, cardW: Math.round(cardW), gap,
-        cardsVisible: +(trackW / (cardW + gap)).toFixed(2),
-        trackScrollable: track.scrollWidth > track.clientWidth,
+        stackHref: top0.getAttribute('href'),
         priceText: first.textContent, priceVisible: visible(first),
         sellerText: seller.textContent, sellerVisible: visible(seller),
         docScrollW: document.documentElement.scrollWidth,
@@ -162,28 +140,20 @@ for (const lang of ['zh', 'en']) {
     check(m.docScrollW <= m.docClientW, `page overflow ${m.docScrollW} > ${m.docClientW}`)
     check(m.bodyScrollW <= m.docClientW, `body overflow ${m.bodyScrollW} > ${m.docClientW}`)
     check(m.priceVisible && m.sellerVisible, 'price/seller not visible on first card')
-    // Shared at both widths: greeting + weather → poll → shelf → daily tarot
-    // → quick access, with one module gap between each block.
-    check(m.heroBottom <= m.pollTop, `weather block bottom (${m.heroBottom}) not above poll (${m.pollTop})`)
-    check(m.pollBottom <= m.railTop, `poll bottom (${m.pollBottom}) not above rail (${m.railTop})`)
+    // Shared at both widths: greeting + weather → daily tarot → poll → shelf,
+    // with one module gap between each block.
     check(m.dailyTop !== null, 'daily tarot card not rendered')
-    check(m.dailyBottom === null || m.railBottom <= m.dailyTop,
-      `rail bottom (${m.railBottom}) not above daily card (${m.dailyTop})`)
-    check(m.dailyBottom === null || m.dailyBottom <= m.quickTop,
-      `daily card bottom (${m.dailyBottom}) not above quick access heading (${m.quickTop})`)
-    check(/\bhome-quick\b/.test(m.lastChildClass), `quick access is not the last module (${m.lastChildClass})`)
-    check(m.rowGap === 28, `module gap token is ${m.rowGap}px, expected 28px`)
+    check(m.dailyTop === null || m.heroBottom <= m.dailyTop, `weather block bottom (${m.heroBottom}) not above daily card (${m.dailyTop})`)
+    check(m.dailyBottom === null || m.dailyBottom <= m.pollTop, `daily card bottom (${m.dailyBottom}) not above poll (${m.pollTop})`)
+    check(m.pollBottom <= m.railTop, `poll bottom (${m.pollBottom}) not above rail (${m.railTop})`)
+    check(m.railIsLast, 'the shelf is not the last module')
+    check(m.rowGap === 32, `module gap token is ${m.rowGap}px, expected 32px`)
     check(m.gapAfterHero === null || Math.abs(m.gapAfterHero - m.rowGap) <= 1,
-      `weather→poll gap ${m.gapAfterHero}px != module gap ${m.rowGap}px`)
-    check(m.gapAfterPoll === null || Math.abs(m.gapAfterPoll - m.rowGap) <= 1,
-      `poll→rail gap ${m.gapAfterPoll}px != module gap ${m.rowGap}px`)
-    check(m.gapAfterRail === null || Math.abs(m.gapAfterRail - m.rowGap) <= 1,
-      `rail→daily gap ${m.gapAfterRail}px != module gap ${m.rowGap}px`)
+      `weather→daily gap ${m.gapAfterHero}px != module gap ${m.rowGap}px`)
     check(m.gapAfterDaily === null || Math.abs(m.gapAfterDaily - m.rowGap) <= 1,
-      `daily→quick gap ${m.gapAfterDaily}px != module gap ${m.rowGap}px`)
-    check(m.quickCards === 3, `expected 3 quick access cards, found ${m.quickCards}`)
-    check(m.quickIcons === 3, `expected 3 coloured round icons, found ${m.quickIcons}`)
-    check(m.quickDescs === 3, `expected 3 card descriptions, found ${m.quickDescs}`)
+      `daily→poll gap ${m.gapAfterDaily}px != module gap ${m.rowGap}px`)
+    check(Math.abs(m.gapAfterPoll - m.rowGap) <= 1,
+      `poll→rail gap ${m.gapAfterPoll}px != module gap ${m.rowGap}px`)
     check(m.hasIllus, 'weather illustration box missing')
     check(m.hasTempBig, 'large temperature missing')
     check(m.hasFeels, 'feels-like line missing')
@@ -192,32 +162,11 @@ for (const lang of ['zh', 'en']) {
     check(!m.hasRailSub, 'rail subtitle still rendered')
     check(m.railTitleTag === 'H2', `rail title tag ${m.railTitleTag}`)
     check(m.h1Count === 1, `expected exactly one h1, found ${m.h1Count}`)
-    if (width === 390) {
-      check(m.snapType.startsWith('x'), `snap-type ${m.snapType}`)
-      check(m.cardSnap === 'start', `card snap ${m.cardSnap}`)
-      check(m.trackScrollable, 'track not scrollable')
-      check(m.cardsVisible >= 1.1 && m.cardsVisible <= 1.35, `cards visible ${m.cardsVisible}`)
-    } else {
-      check(m.trackDisplay === 'grid', `track display ${m.trackDisplay}`)
-      check(!m.trackScrollable, 'desktop track should not scroll')
-    }
+    check(m.stackHref === '/market/swipe', `stack links to ${m.stackHref}`)
     check(errors.length === 0, `console errors: ${errors.join(' | ')}`)
     check(badUrls.length === 0, `failed requests: ${badUrls.join(' | ')}`)
 
-    // Swipe once on the phone and confirm the track snapped to the second card.
-    let snapped = null
-    if (width === 390) {
-      snapped = await page.evaluate(async () => {
-        const track = document.querySelector('.market-rail__track')
-        const card = track.querySelector('.market-rail__card')
-        track.scrollBy({ left: card.getBoundingClientRect().width * 0.7, behavior: 'instant' })
-        await new Promise(r => setTimeout(r, 400))
-        return Math.round(track.scrollLeft)
-      })
-      await page.evaluate(() => document.querySelector('.market-rail__track').scrollTo({ left: 0, behavior: 'instant' }))
-    }
-
-    report.push({ lang, width, ...m, errors, badUrls, snappedScrollLeft: snapped })
+    report.push({ lang, width, ...m, errors, badUrls })
     const shot = `home-rail-${lang}-${width}.png`
     await page.screenshot({ path: path.join(OUT, shot), fullPage: true })
     if (width === 390) {

@@ -1247,27 +1247,7 @@ const zh = {
     }
   },
   "home": {
-    "friend": "朋友",
-    "quickAccess": {
-      "title": "常用功能"
-    },
-    "features": {
-      "market": {
-        "title": "市场",
-        "descMember": "浏览并发布二手挂单。",
-        "descGuest": "浏览二手挂单。"
-      },
-      "messageBoard": {
-        "title": "留言板",
-        "descMember": "与大家聊天、分享。",
-        "descGuest": "看看社区的最新动态。"
-      },
-      "tarot": {
-        "title": "塔罗",
-        "descMember": "抽三张牌，问一个问题。",
-        "descGuest": "看看牌面和一次解读是怎么回事。"
-      }
-    }
+    "friend": "朋友"
   },
   "weather": {
     "loading": "天气加载中…",
@@ -1583,10 +1563,17 @@ const zh = {
         "no": "不议价"
       }
     },
+    "swipe": {
+      "skip": "跳过",
+      "save": "收藏",
+      "undo": "撤销上一张",
+      "done": "今天的看完了",
+      "again": "再看一遍",
+      "toMarket": "去集市",
+      "saveFailed": "收藏没成功，请再试一次。"
+    },
     "rail": {
       "title": "今日摊位",
-      "shuffle": "换一批",
-      "shuffleAria": "换一批轮换商品",
       "all": "全部",
       "cardAria": "{title} — {price}"
     },
@@ -1850,6 +1837,7 @@ const zh = {
       "pause": "暂时下架",
       "restore": "恢复上架",
       "messageSeller": "联系卖家",
+      "favorite": "收藏",
       "share": "分享“{title}”",
       "deleteListing": "删除商品：{title}",
       "adminDelete": "以管理员身份删除：{title}",
@@ -1902,7 +1890,8 @@ const zh = {
         "wanted": "求购",
         "post": "发布商品",
         "myListings": "我的商品",
-        "meetup": "预约时间"
+        "meetup": "预约时间",
+        "favorites": "收藏"
       },
       "searchPlaceholder": "搜索商品…",
       "category": "分类",
@@ -1999,6 +1988,7 @@ const zh = {
       "noMatches": "没有符合搜索条件的商品。",
       "clearFilters": "清除筛选",
       "postListing": "发布商品",
+      "favorites": "还没有收藏。",
       "mine": "你还没有发布商品。",
       "browse": "暂时没有在售商品。"
     },
@@ -2068,21 +2058,9 @@ const zh = {
       "hiddenHint": "点击卡牌，翻开今天这一张。",
       "revealCta": "翻开",
       "revealAria": "翻开今天的塔罗牌",
-      "streakLabel": "🔥 连续 {days} 天",
-      "streakEmpty": "今天抽一张，开始记录",
-      "streakAria": "连续签到 {days} 天",
-      "streakAriaEmpty": "还没有连续记录",
-      "chatTitle": "追问今日一签",
-      "chatSubtitle": "就今天这张牌继续问（每天 3 条）",
       "chatCollapsedLabel": "追问今日一签",
-      "chatCollapsedCount": "还可问 {remaining} 次",
-      "chatCollapsedExhausted": "今日 3 次已用完",
-      "chatToggleExpand": "展开追问",
-      "chatToggleCollapse": "收起追问",
       "placeholder": "接着问今天这张牌…",
       "placeholderExhausted": "今天的追问已用完，明天再来",
-      "remaining": "今天还可以追问 {remaining} 次 / 共 {limit} 次。",
-      "exhausted": "今天的 3 次追问已用完，明天再来。",
       "sendError": "没有发出去，再试一次。",
       "starter1": "这张牌今天在提醒我什么？",
       "starter2": "今天该主动还是等？"
@@ -2169,7 +2147,6 @@ const zh = {
       "day": "第 {n} 天",
       "stepAria": "连续翻牌，这一轮的第 {n} 天",
       "short": "第 3、5、7 天都有",
-      "next": "再连续翻 {count} 天，送你一张墨彩系列",
       "dueToday": "今天翻牌，送你一张墨彩系列",
       "all": "墨彩系列已经全部集齐",
       "goFlip": "去翻今天的牌",
@@ -2224,10 +2201,7 @@ const zh = {
       "pettedToday": "今天摸过了",
       "petIt": "摸一下",
       "failed": "无法摸摸它。",
-      "xpDelta": "+{delta} 经验",
-      "adoptHint": "领养一只小猫，每天陪它玩一会儿",
-      "kittenTitle": "一只小猫",
-      "adopt": "领养一只猫"
+      "xpDelta": "+{delta} 经验"
     },
     "account": {
       "bioPlaceholder": "写一句话介绍自己",
@@ -2655,7 +2629,6 @@ const zh = {
     "endsIn": "剩余 {time}",
     "ended": "投票已结束",
     "title": "功能投票",
-    "subtitle": "你的选择决定我们接下来做什么",
     "other": "其他",
     "otherPlaceholder": "写下你的想法（最多 80 字）",
     "otherHint": "你的想法会成为一个大家都能投的选项。",
@@ -3247,13 +3220,6 @@ const zh = {
       "black": "黑猫",
       "siamese": "暹罗"
     },
-    "line": {
-      "hungry": "肚子饿了，想吃饭",
-      "bored": "有点蔫，想玩一会儿",
-      "shy": "还在认生，多梳梳毛",
-      "purring": "吃饱了，正在打呼噜",
-      "fine": "今天状态不错"
-    },
     "meter": {
       "hunger": "饱食",
       "mood": "心情",
@@ -3270,14 +3236,7 @@ const zh = {
       "sign": "宠物店",
       "open": "打开{breed}的柜门",
       "meow": "喵",
-      "lead": {
-        "browse": "每人一只，点开柜门就能带一只回家。",
-        "pick": "{breed}看到你了，正朝你喵喵叫。",
-        "open": "柜门开了，它走出来了。",
-        "name": "给它起个名字，就能带回家。"
-      },
       "title": "带{breed}回家？",
-      "note": "它是 1 级的小猫，会慢慢长大。",
       "back": "再看看",
       "take": "带它回家"
     },
@@ -3291,10 +3250,8 @@ const zh = {
     "catName": "猫的名字",
     "rename": "改名",
     "changeBreed": "换品种",
-    "changeBreedLead": "点一下就换，等级、名字和亲密都保留。",
     "breedFailed": "没换成，请再试一次。",
     "retiredTitle": "给{name}选个新品种",
-    "retiredLead": "原来的品种下架了。选一只，等级、名字和亲密都保留。",
     "abandon": "弃养",
     "abandonTitle": "弃养{name}？",
     "abandonLead": "等级归零，{name}找不回来。之后可以重新领一只小猫，从 1 级开始。",
@@ -3304,7 +3261,6 @@ const zh = {
     "levelMax": "已经满级",
     "levelUp": "升到 {n} 级了",
     "doneToday": "今天已完成",
-    "allDone": "今天三件事都做完了，明天再来。",
     "loadFailed": "加载你的猫失败，请稍后再试。"
   },
   "travel": {
@@ -3954,6 +3910,30 @@ const zh = {
         "create": "创建",
         "noRooms": "还没有房间，建一个叫朋友来吧。",
         "opening": "正在进入房间…",
+        "tabs": {
+          "rooms": "房间",
+          "ranks": "排行榜"
+        },
+        "mode": {
+          "label": "对局类型",
+          "ranked": "排位",
+          "casual": "娱乐"
+        },
+        "noPoints": "不计分",
+        "points": "{n} 分",
+        "record": "{wins} 胜 {losses} 负",
+        "place": "第 {n} 名",
+        "noPlace": "未上榜",
+        "rank": {
+          "bronze": "青铜",
+          "silver": "白银",
+          "gold": "黄金",
+          "platinum": "白金",
+          "emerald": "翡翠",
+          "diamond": "钻石",
+          "master": "大师",
+          "king": "王者"
+        },
         "vs": "对",
         "state": {
           "waiting": "等对手",
@@ -3961,6 +3941,7 @@ const zh = {
           "playing": "对局中"
         },
         "join": "加入",
+        "shareRoom": "分享房间",
         "watch": "观战",
         "reEnter": "回到房间",
         "backToGame": "回到对局",
@@ -3968,7 +3949,6 @@ const zh = {
         "mineRoom": "你在一个房间里有座位",
         "backWithin": "{time} 内回来接着下",
         "watchers": "{count} 人观战",
-        "stopWatching": "停止观战",
         "leaveRoom": "退出",
         "spectating": "你在观战",
         "kick": "请出",

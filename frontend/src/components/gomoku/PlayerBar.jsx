@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n'
 import { clock } from '../../lib/gomoku'
 import { COMPUTER } from '../../lib/gomokuLocal'
 import Clock from './Clock'
+import { Rank } from './Rank'
 import { Bowl, StoneIcon } from './Stone'
 
 export function Avatar({ person, name, size = 40 }) {
@@ -49,6 +50,7 @@ export default function PlayerBar({ room, side, name, isMe, place, onKick }) {
           {room.host === username && username && username !== COMPUTER && <Crown size={14} className="gk-player__host" aria-label={t('games.gomoku.online.host')} />}
         </div>
         <div className="gk-player__status">
+          <Rank person={room.people[username]} />
           {tone === 'away' && <WifiOff size={13} aria-hidden="true" />}
           {tone === 'turn' && <span className="gk-pulse" aria-hidden="true" />}
           {status}

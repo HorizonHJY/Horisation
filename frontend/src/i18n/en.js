@@ -1251,27 +1251,7 @@ const en = {
     }
   },
   "home": {
-    "friend": "friend",
-    "quickAccess": {
-      "title": "Quick Access"
-    },
-    "features": {
-      "market": {
-        "title": "Market",
-        "descMember": "Browse and post second-hand listings.",
-        "descGuest": "Browse second-hand listings."
-      },
-      "messageBoard": {
-        "title": "Message Board",
-        "descMember": "Chat and share with everyone.",
-        "descGuest": "Read the latest from the community."
-      },
-      "tarot": {
-        "title": "Tarot",
-        "descMember": "Draw three cards and ask a question.",
-        "descGuest": "See the deck and how a reading works."
-      }
-    }
+    "friend": "friend"
   },
   "weather": {
     "loading": "Loading weather…",
@@ -1590,10 +1570,17 @@ const en = {
         "no": "Fixed price"
       }
     },
+    "swipe": {
+      "skip": "Skip",
+      "save": "Save",
+      "undo": "Undo last card",
+      "done": "That's all for today",
+      "again": "Go again",
+      "toMarket": "Open Market",
+      "saveFailed": "Couldn't save it. Please try again."
+    },
     "rail": {
       "title": "Today's shelf",
-      "shuffle": "Shuffle",
-      "shuffleAria": "Shuffle the rotating picks",
       "all": "All",
       "cardAria": "{title} — {price}"
     },
@@ -1867,6 +1854,7 @@ const en = {
       "pause": "Pause listing",
       "restore": "Restore",
       "messageSeller": "Message seller",
+      "favorite": "Save",
       "share": "Share: {title}",
       "deleteListing": "Delete listing: {title}",
       "adminDelete": "Delete (as admin): {title}",
@@ -1925,7 +1913,8 @@ const en = {
         "wanted": "Wanted",
         "post": "Post Item",
         "myListings": "My Listings",
-        "meetup": "Schedule"
+        "meetup": "Schedule",
+        "favorites": "Saved"
       },
       "searchPlaceholder": "Search listings…",
       "category": "Category",
@@ -2032,6 +2021,7 @@ const en = {
       "noMatches": "No listings match your search.",
       "clearFilters": "Clear filters",
       "postListing": "Post a Listing",
+      "favorites": "Nothing saved yet.",
       "mine": "You haven't posted anything yet.",
       "browse": "Nothing up for grabs right now."
     },
@@ -2101,21 +2091,9 @@ const en = {
       "hiddenHint": "Tap the card to turn it over.",
       "revealCta": "Turn over",
       "revealAria": "Reveal today's tarot card",
-      "streakLabel": "🔥 {days}-day streak",
-      "streakEmpty": "Draw one today to start a streak",
-      "streakAria": "{days}-day drawing streak",
-      "streakAriaEmpty": "No drawing streak yet",
-      "chatTitle": "Ask about today's card",
-      "chatSubtitle": "Keep it about this card (3 per day)",
       "chatCollapsedLabel": "Ask about today's card",
-      "chatCollapsedCount": "{remaining} left",
-      "chatCollapsedExhausted": "All 3 questions used",
-      "chatToggleExpand": "Open follow-up",
-      "chatToggleCollapse": "Close follow-up",
       "placeholder": "Ask about today's card…",
       "placeholderExhausted": "You've used today's 3 questions. Come back tomorrow.",
-      "remaining": "{remaining} of {limit} questions left today.",
-      "exhausted": "You've used all 3 follow-ups for today. Come back tomorrow.",
       "sendError": "Could not send. Please try again.",
       "starter1": "What is this card reminding me of today?",
       "starter2": "Should I take the lead or wait today?"
@@ -2202,8 +2180,6 @@ const en = {
       "day": "Day {n}",
       "stepAria": "Flipping in a row: day {n} of this round",
       "short": "Days 3, 5 and 7 each win one",
-      "next_one": "Flip {count} more day in a row to win an Ink series card",
-      "next_other": "Flip {count} more days in a row to win an Ink series card",
       "dueToday": "Flip today and win an Ink series card",
       "all": "You have the whole Ink series",
       "goFlip": "Go to today's card",
@@ -2259,10 +2235,7 @@ const en = {
       "pettedToday": "Petted today",
       "petIt": "Pet it",
       "failed": "Could not pet it.",
-      "xpDelta": "+{delta} XP",
-      "adoptHint": "Adopt a kitten — pet it every day.",
-      "kittenTitle": "A kitten",
-      "adopt": "Adopt a cat"
+      "xpDelta": "+{delta} XP"
     },
     "account": {
       "bioPlaceholder": "Write a one-liner about yourself",
@@ -2691,7 +2664,6 @@ const en = {
     "endsIn": "Ends in {time}",
     "ended": "Voting has ended",
     "title": "Feature voting",
-    "subtitle": "Your pick shapes what we build next",
     "other": "Other",
     "otherPlaceholder": "Write your own (up to 80 characters)",
     "otherHint": "Your idea becomes an option everyone can vote for.",
@@ -3291,13 +3263,6 @@ const en = {
       "black": "Black",
       "siamese": "Siamese"
     },
-    "line": {
-      "hungry": "Hungry, time to eat",
-      "bored": "A bit low, wants to play",
-      "shy": "Still shy, brush it more",
-      "purring": "Full and purring",
-      "fine": "Doing well today"
-    },
     "meter": {
       "hunger": "Full",
       "mood": "Mood",
@@ -3314,14 +3279,7 @@ const en = {
       "sign": "Pet Shop",
       "open": "{breed}: open the cabinet",
       "meow": "Meow",
-      "lead": {
-        "browse": "One kitten each. Tap a cabinet door.",
-        "pick": "{breed} has seen you and is meowing.",
-        "open": "The door is open, out it comes.",
-        "name": "Give your kitten a name to take it home."
-      },
       "title": "Take the {breed} kitten home?",
-      "note": "A level 1 kitten that grows up with you.",
       "back": "Keep looking",
       "take": "Take it home"
     },
@@ -3335,10 +3293,8 @@ const en = {
     "catName": "Cat name",
     "rename": "Rename",
     "changeBreed": "Change breed",
-    "changeBreedLead": "Tap one to change. Level, name and bond all stay.",
     "breedFailed": "Could not change the breed. Try again.",
     "retiredTitle": "Pick a new breed for {name}",
-    "retiredLead": "Its old breed is gone. Pick one: level, name and bond all stay.",
     "abandon": "Abandon",
     "abandonTitle": "Abandon {name}?",
     "abandonLead": "The level is lost and {name} cannot come back. You can then adopt a new kitten, starting at level 1.",
@@ -3348,7 +3304,6 @@ const en = {
     "levelMax": "Top level reached",
     "levelUp": "Level {n} reached",
     "doneToday": "Done today",
-    "allDone": "All three done today. Come back tomorrow.",
     "loadFailed": "Could not load your cat. Try again later."
   },
   "travel": {
@@ -4011,6 +3966,30 @@ const en = {
         "create": "Create",
         "noRooms": "No rooms yet. Create one and invite a friend.",
         "opening": "Opening the room…",
+        "tabs": {
+          "rooms": "Rooms",
+          "ranks": "Leaderboard"
+        },
+        "mode": {
+          "label": "Game type",
+          "ranked": "Ranked",
+          "casual": "Casual"
+        },
+        "noPoints": "No points",
+        "points": "{n} pts",
+        "record": "{wins}W {losses}L",
+        "place": "#{n}",
+        "noPlace": "Unranked",
+        "rank": {
+          "bronze": "Bronze",
+          "silver": "Silver",
+          "gold": "Gold",
+          "platinum": "Platinum",
+          "emerald": "Emerald",
+          "diamond": "Diamond",
+          "master": "Master",
+          "king": "Challenger"
+        },
         "vs": "vs",
         "state": {
           "waiting": "Open seat",
@@ -4018,6 +3997,7 @@ const en = {
           "playing": "Playing"
         },
         "join": "Join",
+        "shareRoom": "Share room",
         "watch": "Watch",
         "reEnter": "Back to the room",
         "backToGame": "Back to the game",
@@ -4026,7 +4006,6 @@ const en = {
         "backWithin": "come back within {time}",
         "watchers_one": "{count} watching",
         "watchers_other": "{count} watching",
-        "stopWatching": "Stop watching",
         "leaveRoom": "Leave",
         "spectating": "You are watching",
         "kick": "Remove",
@@ -4039,7 +4018,7 @@ const en = {
         "waitingJoin": "Waiting for an opponent to join",
         "prepareTitle": "Ready to play?",
         "ready": "Ready",
-        "notReady": "Waiting for ready",
+        "notReady": "Not ready",
         "getReady": "I'm ready",
         "unready": "Not ready yet",
         "pressReady": "The game starts when you are both ready.",

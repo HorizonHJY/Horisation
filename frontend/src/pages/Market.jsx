@@ -8,6 +8,7 @@ import AddFriendButton from '../components/AddFriendButton'
 import { useAuth, useNotifications } from '../App'
 import LoadState, { useLoad } from '../components/LoadState'
 import FramedPhoto from '../components/FramedPhoto'
+import SellerAvatar from '../components/SellerAvatar'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import { saveImage, isStandalone } from '../utils/saveImage'
 import MarketWanted from './MarketWanted'
@@ -27,6 +28,7 @@ import {
 import { DELIVERY_ICON, marketBrowseSchema, listingMatches, justListedCutoff } from '../lib/marketFilters'
 import { MINE_SORT_DEFAULT, filterMyListings, sortMyListings, listingDateOnly } from '../lib/myListings'
 import { fromParams, toParams, countActive } from '../lib/filterState'
+import { sellerChatState } from '../lib/sellerChat'
 import { PDF_EXT, cleanExportName, dispositionName, requestedExportName } from '../lib/exportFile'
 
 /* Enums are codes; their text lives at market.enum.<group>.<code> and shows
@@ -192,31 +194,6 @@ function PriceDisplay({ listing, large = false, inlineDelivery = false }) {
       <span className="tnum" style={{ fontSize: bigSz, fontWeight: 600 }}>{fmt.money(price)}</span>
       <Struck />
     </div>
-  )
-}
-
-// ── Seller Avatar ─────────────────────────────────────────────────────────────
-function SellerAvatar({ username, displayName, avatarUrl, size = 28 }) {
-  const style = { width: size, height: size, borderRadius: '50%', flexShrink: 0 }
-  const name = displayName || username || 'Unknown'
-
-  if (avatarUrl) {
-    return <img src={avatarUrl} alt="" style={{ ...style, objectFit: 'cover' }} />
-  }
-  return (
-    <span
-      aria-hidden="true"
-      style={{
-        ...style,
-        /* --accent-text, not --accent: white on #6b9cdb is 2.84:1 and this
-           initial stands in for a real person across every module. */
-        background: 'var(--accent-text)', color: '#fff',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontWeight: 700, fontSize: size * 0.42,
-      }}
-    >
-      {name[0]?.toUpperCase() || '?'}
-    </span>
   )
 }
 
@@ -934,7 +911,7 @@ function SellerOfferStrip({ listing, now, onResponded, showToast }) {
 // ── Listing Detail Modal ──────────────────────────────────────────────────────
 function ListingDetailModal({
   listing, currentUser, categoryLabel, clickedListings, dateOnly = false, isHorizon = false,
-  onClose, onSold, onRestore, onDelete, onEdit, onReachOut, onSellerClick,
+  onClose, onSold, onRestore, onDelete, onEdit, onReachOut, onFavorite, onSellerClick,
   onReserve, onUnreserve, onPause, onUnpause, showToast, pendingOffer, offerNow, onMakeOffer, onOfferChat, onOfferResponded,
 }) {
   const { t, fmt } = useI18n()
@@ -1212,6 +1189,14 @@ function ListingDetailModal({
             {/* The whole point of a shared friend graph: hand someone the item. */}
             <ShareButton path={`/market/l/${listing.id}`} name={listing.title}
               className="market-card__btn" style={{ flex: '0 0 auto' }} />
+            {!isMine && (listing.favorited || ['active', 'reserved'].includes(listing.status)) && (
+              <button type="button" className="market-card__btn" style={{ flex: '0 0 auto' }}
+                aria-pressed={!!listing.favorited} onClick={() => onFavorite(listing)}
+                aria-label={t('market.card.favorite')}>
+                <i className={`${listing.favorited ? 'fas' : 'far'} fa-heart`} aria-hidden="true"
+                  style={listing.favorited ? { color: 'var(--accent-text)' } : undefined} />
+              </button>
+            )}
 
             {isHorizon && !isMine && (
               <div style={{ display: 'flex', gap: 8, flex: 1, flexWrap: 'wrap' }}>
@@ -2218,6 +2203,7 @@ export default function Market() {
   const browse     = useLoad(d => enrichWithIcon(d.listings, categories), showToast)
   const mine       = useLoad(d => enrichWithIcon(d.listings, categories), showToast)
   const sellerList = useLoad(d => enrichWithIcon(d.listings, categories), showToast)
+  const favorites  = useLoad(d => enrichWithIcon(d.listings, categories), showToast)
   const listings   = browse.data || NONE
   const myListings = mine.data || NONE
   const { setData: setListings } = browse
@@ -2311,7 +2297,7 @@ export default function Market() {
   // ?tab=create falls back to Browse rather than rendering a blank panel.
   const rawTab         = searchParams.get('tab') || 'browse'
   // Wanted is public-browsable; mylistings / create / meetup are owner-only.
-  const tab            = (!user && (rawTab === 'mylistings' || rawTab === 'create' || rawTab === 'meetup')) ? 'browse' : rawTab
+  const tab            = (!user && ['mylistings', 'create', 'meetup', 'favorites'].includes(rawTab)) ? 'browse' : rawTab
   const searchQuery    = searchParams.get('q') || ''
   // Browse filters: one schema (category / condition / delivery / just
   // listed) read from and written to the query string. `cond=new` is now
@@ -2402,22 +2388,25 @@ export default function Market() {
         setCategories(cats)
         setListings(prev => prev && enrichWithIcon(prev, cats))
         setMy(prev => prev && enrichWithIcon(prev, cats))
+        favorites.setData(prev => prev && enrichWithIcon(prev, cats))
       }
     })
   }, [])
 
   // Filters are no longer wiped on every return to Browse — they live in the URL.
+  function loadTab() {
+    if (tabRef.current === 'browse')     loadBrowse()
+    if (tabRef.current === 'mylistings') loadMine()
+    if (tabRef.current === 'favorites')  favorites.load('/api/market/favorites')
+  }
   useEffect(() => {
-    if (tab === 'browse')     loadBrowse()
-    if (tab === 'mylistings') loadMine()
+    loadTab()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, user?.username])
 
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState !== 'visible') return
-      if (tabRef.current === 'browse')          loadBrowse()
-      else if (tabRef.current === 'mylistings') loadMine()
+      if (document.visibilityState === 'visible') loadTab()
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
@@ -2498,8 +2487,7 @@ export default function Market() {
   // After any listing mutation, re-fetch the current tab and whatever overlay is open.
   async function reloadAfterMutation() {
     refreshBuyerOffers()
-    if (tabRef.current === 'browse')          loadBrowse()
-    else if (tabRef.current === 'mylistings') loadMine()
+    loadTab()
     setRefreshTick(t => t + 1)
   }
 
@@ -2962,40 +2950,29 @@ export default function Market() {
        the action, so the sign-up prompt reads as an answer to the tap. */
     if (!requireAuth(t('market.card.messageSeller'))) return
     const username = sellerName ?? listing?.seller_username
-    let chatPartner = friendsMap[username]
-    if (!chatPartner) {
-      if (listing && listing.seller_display) {
-        chatPartner = {
-          username,
-          display_name: listing.seller_display || t('common.member'),
-          avatar_url:   listing.seller_avatar  || null,
-        }
-      } else if (sellerInfo && sellerInfo.username === username) {
-        chatPartner = { ...sellerInfo }
-      } else {
-        chatPartner = { username, display_name: username, avatar_url: null }
-      }
-    }
+    const partner = friendsMap[username]
+      || (!listing?.seller_display && sellerInfo?.username === username ? { ...sellerInfo } : null)
+    // When the buyer came from a specific listing, Friends gets a draft
+    // reference to the item (lib/sellerChat.js): a card above the composer the
+    // buyer can preview or cancel; nothing is sent until they hit send.
+    // Previously this POSTed right here, so closing the chat without saying
+    // anything still left a bubble behind — users complained about that.
+    navigate('/friends', { state: sellerChatState(listing, user?.username, username, partner) })
+  }
 
-    // When the buyer came from a specific listing, hand the Friends page a
-    // draft reference to the item. Friends.jsx renders a card above the
-    // composer so the buyer can preview or cancel before anything is sent;
-    // the API call only happens when the user actually hits send. Previously
-    // this POSTed right here, so closing the chat without saying anything
-    // still left a bubble behind — users complained about that.
-    const openChatState = { openChat: chatPartner }
-    if (listing?.id && user && listing.seller_username !== user.username) {
-      // The draft card already carries the title and price; leave text optional.
-      openChatState.interestDraft = {
-        listingId:  listing.id,
-        title:      listing.title,
-        price:      listing.price,
-        imageUrl:   listing.images?.[0]?.url || listing.image_url || null,
-        category:   listing.category,
-        prefill:    '',
-      }
-    }
-    navigate('/friends', { state: openChatState })
+  // Saving is private to the saver; the seller is never told. Optimistic.
+  const favoriteBusy = useRef(false)
+  async function toggleFavorite(listing) {
+    if (favoriteBusy.current || !requireAuth(t('market.swipe.save'))) return
+    favoriteBusy.current = true
+    const favorited = !listing.favorited
+    setDetailListing(prev => prev && prev.id === listing.id ? { ...prev, favorited } : prev)
+    const d = await api[favorited ? 'put' : 'delete'](`/api/market/listings/${listing.id}/favorite`)
+    favoriteBusy.current = false
+    if (!d.ok) {
+      setDetailListing(prev => prev && prev.id === listing.id ? { ...prev, favorited: !favorited } : prev)
+      showToast(errText(d, t, 'market.swipe.saveFailed'), 'danger')
+    } else if (tabRef.current === 'favorites') loadTab()
   }
 
   // ── Filters ─────────────────────────────────────────────────────────────────
@@ -3030,8 +3007,8 @@ export default function Market() {
     return out
   }, [myListings])
 
-  const shownList   = tab === 'mylistings' ? mine : browse
-  const displayList = tab === 'mylistings' ? mineVisible : filteredBrowse
+  const shownList   = tab === 'mylistings' ? mine : tab === 'favorites' ? favorites : browse
+  const displayList = tab === 'mylistings' ? mineVisible : tab === 'favorites' ? (favorites.data || NONE) : filteredBrowse
 
   return (
     <div className="page-shell">
@@ -3050,6 +3027,7 @@ export default function Market() {
           onDelete={setPendingDelete}
           onEdit={setEditListing}
           onReachOut={handleReachOut}
+          onFavorite={toggleFavorite}
           onSellerClick={openSeller}
           onReserve={reserveListing}
           onUnreserve={unreserveListing}
@@ -3182,6 +3160,7 @@ export default function Market() {
           { key: 'wanted',     label: t('market.browse.tabs.wanted') },
           user && { key: 'create',     label: t('market.browse.tabs.post') },
           user && { key: 'mylistings', label: t('market.browse.tabs.myListings'), badge: (() => { const ids = new Set(pendingReviews.map(d => d.id)); if (reviewDeal && !ids.has(reviewDeal.id)) ids.add(reviewDeal.id); return (ids.size + pendingOfferTotal) || null })() },
+          user && { key: 'favorites',  label: t('market.browse.tabs.favorites') },
           user && { key: 'meetup',     label: t('market.browse.tabs.meetup') },
         ].filter(Boolean)}
         tab={tab}
@@ -3198,7 +3177,7 @@ export default function Market() {
         <MarketMeetups user={user} showToast={showToast} />
       )}
 
-      {(tab === 'browse' || tab === 'mylistings') && (
+      {(tab === 'browse' || tab === 'mylistings' || tab === 'favorites') && (
         <>
           {tab === 'browse' && user && <>
             {pendingBuyerOffers.length > 0 && (
@@ -3469,6 +3448,8 @@ export default function Market() {
                     {t('market.empty.clearFilters')}
                   </button>
                 </>
+              ) : tab === 'favorites' ? (
+                <p>{t('market.empty.favorites')}</p>
               ) : (
                 <>
                   <p>{tab === 'mylistings'

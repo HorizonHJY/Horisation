@@ -68,7 +68,7 @@ class OfferLifecycleTest(unittest.TestCase):
         _lift('auth_controller.py', ['login_required', 'login_optional'], self.scope)
         _lift('market_controller.py', ['_exclusion', '_visible'], self.scope)
         _lift('market_controller.py', OFFER_HELPERS + ['_FieldError', '_field_err', '_validate_listing_fields',
-              '_redact_reserved_for', 'get_listing', 'user_listings', '_delete_one', '_pause_one', '_unpause_one', 'update_listing', 'mark_sold', 'delete_listing',
+              '_redact_reserved_for', '_for_viewer', 'get_listing', 'user_listings', '_delete_one', '_pause_one', '_unpause_one', 'update_listing', 'mark_sold', 'delete_listing',
               'pause_listing_route', 'bulk_listings_route', 'unreserve_listing_route', 'my_listings'] + OFFER_ROUTES,
               self.scope)
         app = Flask(__name__)

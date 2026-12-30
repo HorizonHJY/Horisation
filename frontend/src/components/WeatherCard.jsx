@@ -1,23 +1,17 @@
-/*
-From Uiverse.io by zanina-yassine - https://uiverse.io/zanina-yassine/neat-starfish-50
-MIT License, Copyright (c) zanina-yassine (Yassine Zanina)
-
-From Uiverse.io by sahilxkhadka - https://uiverse.io/sahilxkhadka/rotten-sloth-50
-MIT License, Copyright (c) sahilxkhadka (Sahil Khadka)
-*/
 import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react'
 import { useI18n } from '../i18n'
 
-import WeatherScene from './WeatherScene'
+import ArchScene from './ArchScene'
+import TempDots from './TempDots'
 import './WeatherCard.css'
-import { sceneFor, conditionFromWmo, isNight, condKey } from '../lib/weatherScene'
+import { sceneFor, sceneArt, conditionFromWmo, isNight, condKey } from '../lib/weatherScene'
 import { temperature, useTempUnit } from '../lib/weatherUnit'
 
 // Plotly is ~130 kB, so the 30-day chart is still lazy — nothing renders
 // unless the user opens it.
 const WeatherChart = lazy(() => import('./WeatherChart'))
 
-export function WeatherCardView({ data, scene, night, unit, onToggleUnit, now = new Date() }) {
+export function WeatherCardView({ data, scene, unit, onToggleUnit, now = new Date() }) {
   const { t, fmt } = useI18n()
   const hi = temperature(data.tomorrow, 'high', unit),
     lo = temperature(data.tomorrow, 'low', unit)
@@ -26,9 +20,8 @@ export function WeatherCardView({ data, scene, night, unit, onToggleUnit, now = 
   const c = t('weather.unitC'),
     f = t('weather.unitF')
   return (
-    <div className="awc-card" data-scene={scene} data-night={night && scene.endsWith('-night')}>
-      {scene === 'thunderstorm' && <div className="awc-flash" />}
-      <WeatherScene scene={scene} />
+    <div className="awc-card" data-light={sceneArt(scene).light}>
+      <ArchScene scene={scene} />
       <div className="awc-text">
         <div className="awc-head">
           {fmt.weekdayDate(now.toISOString())} · {t(condKey(scene.replace(/-night$/, '')))}
@@ -42,18 +35,16 @@ export function WeatherCardView({ data, scene, night, unit, onToggleUnit, now = 
             })}
           </div>
         </div>
-        <div className="awc-foot">
-          <span className="awc-temp">{temperature(data, 'temp', unit)}°</span>
-          <button
-            className="awc-unit"
-            type="button"
-            onClick={onToggleUnit}
-            aria-label={t('weather.unitSwitchTo', { unit: unit === 'c' ? f : c })}
-          >
-            {unit === 'c' ? c : f}
-          </button>
-        </div>
+        <span className="awc-temp">{temperature(data, 'temp', unit)}<sup>°</sup></span>
       </div>
+      <button
+        className="awc-unit"
+        type="button"
+        onClick={onToggleUnit}
+        aria-label={t('weather.unitSwitchTo', { unit: unit === 'c' ? f : c })}
+      >
+        {unit === 'c' ? c : f}
+      </button>
     </div>
   )
 }
@@ -68,6 +59,12 @@ export default function WeatherCard() {
   const [weather, setWeather] = useState(null)
   const [failed, setFailed] = useState(false)
   const [showChart, setShowChart] = useState(false)
+  const [history, setHistory] = useState(null)      // the dots and the chart read the same answer
+  useEffect(() => {
+    fetch('/api/weather/history', { credentials: 'include' })
+      .then((r) => r.json())
+      .then(setHistory, () => setHistory({ ok: false }))
+  }, [])
 
   const fetchWeather = useCallback(async () => {
     try {
@@ -97,7 +94,6 @@ export default function WeatherCard() {
         <WeatherCardView
           data={weather}
           now={now}
-          night={night}
           unit={unit}
           onToggleUnit={toggle}
           scene={sceneFor({
@@ -108,7 +104,7 @@ export default function WeatherCard() {
           })}
         />
       ) : (
-        <div className="awc-card">{t(failed ? 'weather.unavailable' : 'weather.loading')}</div>
+        <div className="awc-card" data-light="day"><p className="awc-text">{t(failed ? 'weather.unavailable' : 'weather.loading')}</p></div>
       )}
       <button
         type="button"
@@ -117,13 +113,12 @@ export default function WeatherCard() {
         aria-expanded={showChart}
       >
         {showChart ? t('weather.trendHide') : t('weather.trendShow')}
-        <span className="wg-trend-caret" aria-hidden="true">
-          {showChart ? '⌃' : '⌄'}
-        </span>
+        <i className={`fas ${showChart ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden="true" />
+        <TempDots points={history?.points} />
       </button>
       {showChart && (
-        <Suspense fallback={<div className="small text-muted py-3">{t('weather.trendLoading')}</div>}>
-          <WeatherChart />
+        <Suspense fallback={<div className="weather-chart small text-muted">{t('weather.trendLoading')}</div>}>
+          <WeatherChart data={history} />
         </Suspense>
       )}
     </section>

@@ -175,20 +175,6 @@ def clean_name(name) -> Optional[str]:
     return name
 
 
-def mood_line(p: dict) -> str:
-    """Which sentence the page shows (dictionary key pet.line.<this>), from the lowest meter."""
-    h, m, b = p['hunger'], p['mood'], p['bond']
-    if h < 30:
-        return 'hungry'
-    if m < 30:
-        return 'bored'
-    if b < 30:
-        return 'shy'
-    if min(h, m, b) >= 80:
-        return 'purring'
-    return 'fine'
-
-
 # ── Reads ────────────────────────────────────────────────────────────────────
 
 def _settle(s, row: Pet, day: str) -> None:
@@ -213,7 +199,6 @@ def _row_dict(s, row: Pet) -> dict:
     out.update(_stage_dict(stage_idx))
     points = s.query(func.count(PetInteraction.id)).filter(PetInteraction.owner == row.username).scalar()
     out['level'], out['level_left'] = level_for(points)
-    out['line'] = mood_line(out)
     return out
 
 

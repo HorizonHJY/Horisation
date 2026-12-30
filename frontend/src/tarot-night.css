@@ -32,6 +32,7 @@
   --text-primary: var(--t-ink);
   --text-secondary: var(--t-ink-dim);
   --text-muted: var(--t-gilt);
+  --focus-outline: var(--t-gilt);
   background-size: cover, cover;
   background-position: center, right bottom;
 }
@@ -110,27 +111,14 @@
   text-decoration: none !important;
 }
 .face-btn:hover { background: var(--t-ink); border-color: var(--t-ink); color: var(--t-night); }
-.face-btn:focus-visible, .face-tile:focus-visible, .face-option:focus-visible, .streak-gift:focus-visible {
+.face-btn:focus-visible, .face-tile:focus-visible, .face-option:focus-visible {
   outline: 2px solid var(--focus-outline);
   outline-offset: 4px;
 }
-.face-btn:focus-visible { outline-color: var(--t-gilt); }
 .face-btn--quiet { background: #160d29bf; border-color: var(--t-edge); color: var(--t-ink); }
 
-/* Home: what today's flip or the streak brings */
+/* Home: what today's flip brings */
 .daily-gift { display: block; margin-top: 4px; color: var(--t-gilt); font-weight: 600; }
-.streak-gift {
-  display: flex; align-items: center; gap: 12px;
-  min-height: 44px;
-  margin-top: 12px;
-  font-family: var(--font-serif-cn); font-size: .86rem;
-  color: var(--text-primary);
-  text-decoration: none;
-}
-.streak-gift:hover span { text-decoration: underline; }
-.streak-gift span { flex: 1; min-width: 0; line-height: 1.5; }
-.streak-gift .fa-gift { color: var(--accent-text); }
-.streak-gift .fa-chevron-right { color: var(--text-muted); font-size: .72rem; }
 
 /* The seven-day path */
 .face-streak {
@@ -150,7 +138,7 @@
 }
 .face-streak__day + .face-streak__day::before {    /* the thread between two days */
   content: '';
-  position: absolute; right: 50%; bottom: 42px;
+  position: absolute; right: 50%; bottom: 48px;
   width: 100%; height: 1px;
   background: var(--t-edge);
 }
@@ -175,6 +163,46 @@
 .is-on .face-streak__mark { background: var(--t-gilt); border-color: var(--t-gilt); }
 .is-on.is-reward, .is-on { color: var(--t-ink); }
 .face-streak__all { margin: 0; font: 600 1.1rem/1.5 var(--font-serif-cn); color: var(--t-gilt); }
+
+/* The river keeps its size and place whatever is open below it, then sinks into the night */
+.daily-night--long { background: linear-gradient(#1a122c 40%, #21153a); overflow: hidden; isolation: isolate; }
+.daily-night__scene {
+  position: absolute; top: 0; left: 0; right: 0; z-index: -1; height: 300px;
+  background: linear-gradient(#17102b38, #160d255e), url('./assets/tarot/river.webp') right bottom / cover;
+  -webkit-mask: linear-gradient(#000 62%, #0000); mask: linear-gradient(#000 62%, #0000);
+}
+@media (max-width: 767.98px) { .daily-night__scene { height: 288px; background-size: cover, auto 100%; } }
+
+/* Home: the same path on the daily card, then one quiet line that opens the questions */
+.daily-night .daily-streak { display: block; margin-top: 32px; color: inherit; border-radius: 8px; }
+.daily-night .daily-streak, .daily-night .daily-streak:hover { text-decoration: none !important; }
+.daily-ask { margin-top: 16px; text-align: center; }
+.daily-ask__toggle {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 16px;
+  border: 0; background: none;
+  font: .86rem var(--font-serif-cn);
+  color: var(--t-ink-dim);
+}
+.daily-ask__toggle i { font-size: .6rem; }
+.daily-ask__toggle[aria-disabled] { opacity: .6; cursor: default; }
+.daily-ask .rc { margin: 4px 0 0; padding-top: 4px; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; color: var(--t-ink); text-align: left; font-family: var(--font-serif-cn); }
+.daily-ask .rc__list { padding: 0 0 16px; }
+.daily-ask .rc__list:empty { display: none; }
+.daily-ask .rc__q { background: #ffda9426; color: var(--t-ink); }
+.daily-ask .rc__a { padding: 0; border: 0; border-radius: 0; background: none; color: var(--t-ink-dim); }
+.daily-ask .rc__a--err { margin: 12px 0 0; background: none; color: #ffb9a3; }
+.daily-ask .rc__form { padding: 0; border: 0; }
+.daily-ask .rc__starters { gap: 8px; margin-bottom: 12px; }
+.daily-ask .rc__starter { position: relative; min-height: 36px; padding: 4px 16px; border-color: var(--t-edge); background: none; color: var(--t-ink); font-size: .82rem; }
+.daily-ask .rc__starter::after { content: ''; position: absolute; left: 0; right: 0; top: -5px; bottom: -5px; }   /* 44px to touch, border included */
+.daily-ask .rc__starter:hover:not(:disabled) { background: #ffda941f; border-color: var(--t-gilt); }
+.daily-ask .rc__input { display: block; padding: 12px 16px; border-color: #d8af7466; background: #ffffff12; color: var(--t-ink); font-size: 16px; }
+.daily-ask .rc__input::placeholder { color: var(--t-ink-dim); opacity: .75; }
+.daily-ask .rc__input:focus { outline-color: var(--t-gilt); }
+.daily-ask .rc__row { justify-content: flex-end; margin-top: 12px; }
+.daily-ask .rc__send { min-height: 44px; padding: 8px 24px; background: var(--t-gilt); color: var(--t-night); font-weight: 500; }
+@media (min-width: 768px) { .daily-ask .rc { max-width: 640px; margin-left: auto; margin-right: auto; } }
 
 /* The collection */
 .face-group { margin: 40px 0 8px; font: 600 1.1rem var(--font-serif-cn); color: var(--text-primary); }
