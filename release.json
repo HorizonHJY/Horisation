@@ -1,8 +1,8 @@
 {
-  "version": "1.1.24",
-  "display": "1.1.24",
-  "git_sha": "a958f90a",
-  "released_at": "2026-12-30T16:45:10Z",
-  "summary_zh": "真心话大冒险的成人题标成了「18+」，第一次玩「18+」或「随机」时会先确认一次。",
-  "summary_en": "The adult level in Truth or Dare is now labelled 18+, and the first time you open it or Random you are asked to confirm once."
+  "version": "1.1.26",
+  "display": "1.1.26",
+  "git_sha": "3ddc9fa5",
+  "released_at": "2026-12-30T18:46:48Z",
+  "summary_zh": "语言和外观移到设置里，外观可以选浅色、深色或跟随系统；手机上二级页面的左上角有了返回键。",
+  "summary_en": "Language and appearance now live in Settings, with a choice of light, dark or system. On a phone, pages below the first level have a back button at the top left."
 }

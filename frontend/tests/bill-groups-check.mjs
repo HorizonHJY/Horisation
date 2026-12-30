@@ -1,7 +1,7 @@
 // Bill expenses by month, with a time filter: mocked API, en/zh at 390/1440.
 // Pass = only the newest month is open by default, every filter shows exactly
 // the entries on or after its cutoff, months fold from mouse and keyboard, the
-// empty state leads back to All, the language switches in place, and the
+// empty state leads back to All, the months read in the other language after a switch, and the
 // balances and settlement read the same under every filter.
 //
 //   PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/bill-groups-check.mjs
@@ -17,7 +17,7 @@ import { makeFmt } from '../src/i18n/fmt.js'
 import { EXPENSE_CATEGORIES } from '../src/lib/expenseCategories.js'
 import {
   ME, REPO, VIEWPORTS, collectErrors, ensureServer, json, launchBrowser,
-  loadPlaywright, mockApi, quietInit,
+  loadPlaywright, mockApi, quietInit, switchLang,
 } from './smoke-lib.mjs'
 
 const SHOTS = path.resolve(REPO, 'Doc/fix-shots/2026-12-24-bill-month-groups')
@@ -222,17 +222,15 @@ try {
         assert.equal(await chip('all').getAttribute('aria-pressed'), 'true')
         assert.deepEqual(await openLabels(), [label('2026-12')])
 
-        // ── Language switches in place, filter and folds kept ───────────────
-        await chip('3m').click()
-        await heads.nth(1).click()
+        // ── Language switched in Settings: back on the bill, no reload ──────
         await page.evaluate(() => { window.__sameDocument = true })
         const other = lang === 'en' ? 'zh' : 'en'
         const od = { en, zh }[other]
-        await page.getByRole('button', { name: dict.shell.switchLanguage }).first().click()
-        await page.getByRole('menuitemradio', { name: other === 'zh' ? '中文' : 'English' }).click()
+        await switchLang(page, other)
+        await page.getByText('Apartment 2026', { exact: true }).click()
         await page.locator('.exp-range').getByRole('button', { name: od.bill.expenses.range['3m'], exact: true }).waitFor()
         assert.equal(await page.evaluate(() => window.__sameDocument), true, 'reloaded')
-        assert.deepEqual(await openLabels(), ['2026-12', '2026-11'].map(m => makeFmt(other).monthYear(`${m}-01`)))
+        assert.deepEqual(await openLabels(), [makeFmt(other).monthYear('2026-12-01')])
 
         assert.deepEqual(errors.pageerrors, [])
         assert.deepEqual(errors.consoleErrors, [])

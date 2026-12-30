@@ -104,11 +104,11 @@ for (const width of [390, 1440]) {
         // Every control in the bar is still the top element at its centre.
         const blocked = await page.evaluate(() => {
           const bad = []
-          for (const el of document.querySelectorAll('.topbar button, .topbar input, .topbar-user, .topbar-name')) {
+          for (const el of document.querySelectorAll('.topbar button, .topbar-user')) {
             const r = el.getBoundingClientRect()
             if (!r.width) continue
             const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
-            if (!top || !(el === top || el.contains(top) || top.contains(el) || top.closest('.toggle-container, button'))) {
+            if (!top || !(el === top || el.contains(top) || top.contains(el) || top.closest('button'))) {
               bad.push(el.className || el.tagName)
             }
           }
@@ -117,7 +117,7 @@ for (const width of [390, 1440]) {
         assert.deepEqual(blocked, [])
         await shot(page, `${holiday}-topbar-${width}-${theme}`)
         // The avatar still opens Settings with the decoration in place.
-        await page.click('.topbar-user')
+        await page.locator('.topbar-user').click()
         await page.waitForURL('**/profile')
         assert.deepEqual(errors.pageerrors, [])
         await context.close()
@@ -170,17 +170,17 @@ for (const width of [390, 1440]) {
 }
 
 // ── The moving part stays between the left end of the bar (menu button; phone: the
-//    site's name) and the controls ──
+//    back button, on a page that has one) and the controls ──
 for (const holiday of ids) {
-  for (const width of [390, 1440]) {
-    await check(`${holiday} ${width} run stays in its track`, async () => {
-      const { context, page } = await open({ holiday, width, theme: 'light', lang: 'en' })
+  for (const [width, route] of [[390, '/home'], [390, '/fun/undercover'], [1440, '/home']]) {
+    await check(`${holiday} ${width} ${route} run stays in its track`, async () => {
+      const { context, page } = await open({ holiday, width, theme: 'light', lang: 'en', route })
       const track = await rect(page, '.holiday-decor[data-slot="topbar"] [data-phase]')
       if (!track) { await context.close(); return }        // this holiday has nothing that moves
-      const left = await rect(page, '.hamburger-btn, .topbar-name')
-      const controls = await rect(page, '.topbar > .d-flex')
-      assert.ok(track.left >= left.right - 0.5, `track starts under what is on the left (${track.left} < ${left.right})`)
-      assert.ok(track.right - track.left >= 60, `track has room to run (${track.right - track.left})`)
+      const left = await rect(page, '.hamburger-btn, .back-button')
+      const controls = await rect(page, '.topbar > .topbar-user')
+      if (width === 1440 || route !== '/home') assert.ok(track.left >= left.right - 0.5, `track starts under what is on the left (${track.left} < ${left.right})`)
+      assert.ok(track.right - track.left >= (width === 390 ? 240 : 60), `track has room to run (${track.right - track.left})`)
       assert.ok(track.right <= controls.left + 0.5, `track reaches the controls (${track.right} > ${controls.left})`)
       assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.holiday-decor [data-phase]')).overflow), 'hidden')
       await context.close()

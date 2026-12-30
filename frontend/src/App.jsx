@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { api, setLoginRequiredHandler } from './api'
+import { savedTheme, saveTheme } from './lib/theme'
 import { setUnread as setPwaBadge } from './pwa/badgeClient'
 
 import Layout from './components/Layout'
@@ -57,24 +58,34 @@ const FarmPreview = import.meta.env.DEV ? React.lazy(() => import('./pages/dev/F
 export const ThemeContext = createContext(null)
 export const useTheme = () => useContext(ThemeContext)
 
+const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
+
 function ThemeProvider({ children }) {
-  const [isDark, setIsDark] = useState(() => localStorage.getItem('theme') === 'dark')
+  const [theme, setThemeState] = useState(() => savedTheme())
+  const [deviceDark, setDeviceDark] = useState(() => darkQuery().matches)
+  const isDark = theme === 'system' ? deviceDark : theme === 'dark'
+
+  useEffect(() => {
+    const query = darkQuery()
+    const onChange = (e) => setDeviceDark(e.matches)
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [])
 
   useEffect(() => {
     const t = isDark ? 'dark' : 'light'
     document.documentElement.setAttribute('data-theme', t)
     document.documentElement.setAttribute('data-bs-theme', t)
-    localStorage.setItem('theme', t)
     // Keep the browser UI (address bar / status bar) in step with the page,
     // otherwise dark pages keep a stark white chrome. Values match --bg above.
     const meta = document.querySelector('meta[name="theme-color"]')
     if (meta) meta.setAttribute('content', isDark ? '#0f172a' : '#ffffff')
   }, [isDark])
 
-  const toggleTheme = () => setIsDark(d => !d)
+  const setTheme = (next) => { saveTheme(next); setThemeState(next) }
 
   return (
-    <ThemeContext.Provider value={{ isDark, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, setTheme, isDark }}>
       {children}
     </ThemeContext.Provider>
   )
