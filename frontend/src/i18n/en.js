@@ -2190,6 +2190,7 @@ const en = {
     },
     "faces": {
       "title": "Deck",
+      "album": "Album",
       "day": "Day {n}",
       "stepAria": "Flipping in a row: day {n} of this round",
       "short": "Days 3, 5 and 7 each win one",
@@ -2198,13 +2199,11 @@ const en = {
       "dueToday": "Flip today and win an Ink series card",
       "all": "You have the whole Ink series",
       "goFlip": "Go to today's card",
-      "won": "Won",
       "locked": "Not yet",
       "upgraded": "Ink series",
-      "classic": "Classic",
+      "classic": "Classic series",
       "wonTitle_one": "You won {count} Ink series card",
       "wonTitle_other": "You won {count} Ink series cards",
-      "wonHint": "From now on, your draws show the Ink series face.",
       "keep": "Keep it",
       "seeDeck": "See my deck"
     },

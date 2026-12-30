@@ -8,11 +8,17 @@ import Modal from '../components/Modal'
 import { PageIcon } from '../components/PageShell'
 
 /**
- * The deck: every card with the face it shows this person, and the choice, per
- * card, between the Ink series face and the classic one. A face not won yet is
- * a grey silhouette. The server swaps the image everywhere the card is drawn,
- * so this page only shows and sets the choice.
+ * Two pages over the same 78 cards. The deck in use: each card with the face it
+ * shows this person. The album: each series on its own, with how much of it is
+ * collected; a face not won yet is a grey silhouette. Tapping a card on either
+ * one picks its face. The server swaps the image everywhere the card is drawn,
+ * so these pages only show and set the choice.
  */
+
+const upgradedSrc = f => f.upgraded_img || `silhouette/${f.id}.webp`
+
+/** The album shows 156 small cards, so it takes them from thumb/. */
+const thumb = src => (src.startsWith('silhouette/') ? src : `thumb/${src.replace('.jpg', '.webp')}`)
 
 /** The seven days of a round, with a small card on the days that win one. */
 function Streak({ step, due, next_in: nextIn, reward_days: rewardDays }) {
@@ -69,7 +75,7 @@ function FacePicker({ face, onChange, onClose }) {
                 disabled={upgraded && !face.won}
                 onClick={() => choose(upgraded)}
               >
-                <img src={`/tarot/${!upgraded ? face.img : face.upgraded_img || `silhouette/${face.id}.webp`}`} alt="" draggable="false" />
+                <img src={`/tarot/${!upgraded ? face.img : upgradedSrc(face)}`} alt="" draggable="false" />
                 <span>
                   {face.in_use === upgraded && <i className="fas fa-check" aria-hidden="true" />}
                   {upgraded && !face.won && <i className="fas fa-lock" role="img" aria-label={t('tarot.faces.locked')} />}
@@ -85,7 +91,33 @@ function FacePicker({ face, onChange, onClose }) {
   )
 }
 
-export default function TarotDeck() {
+function Album({ faces, onOpen }) {
+  const { t, lang } = useI18n()
+  return [['classic', f => f.img, () => true], ['upgraded', upgradedSrc, f => f.won]].map(([series, src, owned]) => {
+    const got = faces.filter(owned).length
+    return (
+      <section key={series}>
+        <h2 className="face-group">{t(`tarot.faces.${series}`)} <span>{got} / {faces.length}</span></h2>
+        <div className="face-progress" aria-hidden="true"><i style={{ width: `${100 * got / faces.length}%` }} /></div>
+        <div className="face-grid face-grid--small">
+          {faces.map(f => (
+            <button
+              type="button"
+              key={f.id}
+              className="face-tile"
+              aria-label={[pick(f, lang, 'name'), !owned(f) && t('tarot.faces.locked')].filter(Boolean).join(' · ')}
+              onClick={() => onOpen(f.id)}
+            >
+              <img src={`/tarot/${thumb(src(f))}`} alt="" loading="lazy" draggable="false" />
+            </button>
+          ))}
+        </div>
+      </section>
+    )
+  })
+}
+
+export default function TarotDeck({ album = false }) {
   const { t, lang } = useI18n()
   const deck = useLoad(d => d)
   const { data, setData, load } = deck
@@ -98,25 +130,30 @@ export default function TarotDeck() {
     <div className="tarot">
       <div className="tarot__inner">
         <div className="tarot__head">
-          <h1 className="tarot__title"><PageIcon icon={pageIcon('/tarot/deck')} inline />{t('tarot.faces.title')}</h1>
-          <Link to="/tarot" className="tarot__head-link">
-            <i className="fas fa-arrow-left" aria-hidden="true" /> {t('tarot.page.title')}
-          </Link>
+          {album
+            ? <h1 className="tarot__title"><PageIcon icon={pageIcon('/tarot/album')} inline />{t('tarot.faces.album')}</h1>
+            : <h1 className="tarot__title"><PageIcon icon={pageIcon('/tarot/deck')} inline />{t('tarot.faces.title')}</h1>}
+          <div className="tarot__head-links">
+            {!album && (
+              <Link to="/tarot/album" className="tarot__head-link">
+                <i className="fas fa-book-open" aria-hidden="true" /> {t('tarot.faces.album')}
+              </Link>
+            )}
+            <Link to={album ? '/tarot/deck' : '/tarot'} className="tarot__head-link">
+              <i className="fas fa-arrow-left" aria-hidden="true" /> {t(album ? 'tarot.faces.title' : 'tarot.page.title')}
+            </Link>
+          </div>
         </div>
 
-        {!data ? <LoadState of={deck} /> : (
+        {!data ? <LoadState of={deck} /> : album ? <Album faces={data.faces} onOpen={setOpenId} /> : (
           <>
             <Streak {...data} />
 
-            <h2 className="face-group">{t('tarot.faces.upgraded')} <span>{data.faces.filter(f => f.won).length} / {data.faces.length}</span></h2>
             <div className="face-grid">
               {data.faces.map(f => (
                 <button type="button" key={f.id} className="face-tile" onClick={() => setOpenId(f.id)}>
                   <img src={`/tarot/${f.in_use ? f.upgraded_img : f.img}`} alt="" loading="lazy" draggable="false" />
-                  <span>
-                    {f.won && <i className="fas fa-star" role="img" aria-label={t('tarot.faces.won')} />}
-                    {pick(f, lang, 'name')}
-                  </span>
+                  <span>{pick(f, lang, 'name')}</span>
                 </button>
               ))}
             </div>

@@ -64,7 +64,7 @@ def reader(tmp_path, monkeypatch):
 
 
 def test_every_listed_face_has_its_file_and_every_file_is_listed():
-    for folder, ext in (('upgraded', 'jpg'), ('silhouette', 'webp')):
+    for folder, ext in (('upgraded', 'jpg'), ('silhouette', 'webp'), ('thumb/upgraded', 'webp')):
         files = os.listdir(os.path.join(ROOT, 'frontend', 'public', 'tarot', folder))
         assert sorted(files) == sorted(f'{i}.{ext}' for i in tarot_controller.UPGRADED_FACES)
     assert set(tarot_controller.UPGRADED_FACES) <= {c['id'] for c in tarot_controller._deck()}

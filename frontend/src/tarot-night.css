@@ -129,7 +129,6 @@
 }
 .streak-gift:hover span { text-decoration: underline; }
 .streak-gift span { flex: 1; min-width: 0; line-height: 1.5; }
-.streak-gift small { display: block; color: var(--text-secondary); font-size: .78rem; }
 .streak-gift .fa-gift { color: var(--accent-text); }
 .streak-gift .fa-chevron-right { color: var(--text-muted); font-size: .72rem; }
 
@@ -178,9 +177,13 @@
 .face-streak__all { margin: 0; font: 600 1.1rem/1.5 var(--font-serif-cn); color: var(--t-gilt); }
 
 /* The collection */
-.face-group { margin: 40px 0 16px; font: 600 1.1rem var(--font-serif-cn); color: var(--text-primary); }
+.face-group { margin: 40px 0 8px; font: 600 1.1rem var(--font-serif-cn); color: var(--text-primary); }
 .face-group span { margin-left: 4px; font-size: .86rem; font-weight: 400; color: var(--text-secondary); }
-.face-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 24px 20px; }
+.face-progress { height: 4px; margin-bottom: 20px; border-radius: 999px; background: var(--border-soft); overflow: hidden; }
+.face-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #a8792f, #e6bf72); }
+.face-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 24px 20px; margin-top: 32px; }
+.face-grid--small { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 12px; margin-top: 0; }
+.face-grid--small .face-tile img { margin: 0; border-radius: 6px; box-shadow: 0 4px 12px #1a122c33; }
 .face-tile {
   display: flex; flex-direction: column; min-width: 0;
   padding: 0; border: 0; background: none;
@@ -197,7 +200,6 @@
   transition: transform .2s;
 }
 .face-tile:hover img { transform: translateY(-4px); }
-.face-tile i { margin-right: 4px; font-size: .7em; color: var(--accent-text); }
 
 /* Dialogs: the gift, and choosing a face */
 .face-dialog .modal-content { border: 0; border-radius: 18px; overflow-x: hidden; overflow-y: auto; }
@@ -207,13 +209,12 @@
   background-image: linear-gradient(#17102be6 72px, #160d255e 40%), url('./assets/tarot/river.webp');
 }
 .face-reward .face-dialog__title { color: var(--t-gilt); }
-.face-reward__cards { display: flex; justify-content: center; gap: 20px; margin: 24px 0 16px; }
+.face-reward__cards { display: flex; justify-content: center; gap: 20px; margin: 24px 0; }
 .face-reward__card { flex: 0 1 min(220px, 28vh); margin: 0; }
 .face-reward__card .tarot-flip { aspect-ratio: 7 / 12; }
 .face-reward__card .tarot-flip__inner { animation: face-turn .9s .35s cubic-bezier(.2, .7, .2, 1) backwards; }
 .face-reward__card img { width: 100%; height: 100%; object-fit: cover; }
 .face-reward__card figcaption { margin-top: 12px; font: 600 1.05rem var(--font-serif-cn); }
-.face-reward__hint { margin: 0 0 24px; font: .92rem/1.6 var(--font-serif-cn); color: var(--t-ink-dim); }
 .face-reward__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 @keyframes face-turn { from { transform: rotateY(0); } }
 
@@ -239,6 +240,7 @@
   .tarot__head-links i { display: none; }
   .face-streak { padding: 24px 16px; }
   .face-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; }
+  .face-grid--small { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .face-reward__card .tarot-flip__inner { animation: none; }

@@ -2157,6 +2157,7 @@ const zh = {
     },
     "faces": {
       "title": "牌组",
+      "album": "图鉴",
       "day": "第 {n} 天",
       "stepAria": "连续翻牌，这一轮的第 {n} 天",
       "short": "第 3、5、7 天都有",
@@ -2164,12 +2165,10 @@ const zh = {
       "dueToday": "今天翻牌，送你一张墨彩系列",
       "all": "墨彩系列已经全部集齐",
       "goFlip": "去翻今天的牌",
-      "won": "已获得",
       "locked": "还没获得",
       "upgraded": "墨彩系列",
-      "classic": "经典牌面",
+      "classic": "经典系列",
       "wonTitle": "送你 {count} 张墨彩系列",
-      "wonHint": "以后翻到，显示的就是墨彩系列。",
       "keep": "收下",
       "seeDeck": "去牌组看看"
     },
