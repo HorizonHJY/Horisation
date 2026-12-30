@@ -36,7 +36,7 @@ import secrets
 from flask import Blueprint, jsonify, request
 
 from Backend.Controller.auth_controller import login_required, login_optional, ai_consent_required
-from Backend.Controller import tarot_db, xp_db
+from Backend.Controller import friends_socket, market_db, moderation_db, tarot_db, xp_db
 from Backend.Controller.socketio_instance import socketio
 from Backend.Service.ai import ai, today_key
 from Backend.Service.ai.prompts.tarot import MAX_DAILY_FOLLOWUP_CHARS, MAX_FOLLOWUP_CHARS, MAX_QUESTION_CHARS
@@ -249,17 +249,15 @@ def _face_status(username: str, day: str) -> dict:
     `step`: the day of their streak within its round of seven, 0–7.
     `refs`: what today's flip still wins, for tarot_db.win_faces.
     `due`: turning today's card over wins one; False once it is face up.
-    `next_in`: days until the next one after today; None once they have them all.
+    `next_in`: days until the next one after today.
     """
     streak = xp_db.streak_info(username, day)
     step = streak['streak_days'] % 7
     if step == 0 and streak['streak_days'] and streak['today_drawn']:
         step = 7
-    mine = tarot_db.list_faces(username)
-    if {f.card_id for f in mine} >= set(UPGRADED_FACES):
-        return {'step': step, 'refs': [], 'due': False, 'next_in': None}
+    paid = {f.ref for f in tarot_db.list_faces(username) + tarot_db.list_spares(username)}
     refs = ['first'] + ([day] if streak['today_drawn'] and step in FACE_STREAK_DAYS else [])
-    refs = [r for r in refs if r not in {f.ref for f in mine}]
+    refs = [r for r in refs if r not in paid]
     row = tarot_db.get_daily(username, day)
     due = bool(refs) and not (row and row.revealed_at)
     next_in = next(d - step for d in (*FACE_STREAK_DAYS, 7 + FACE_STREAK_DAYS[0]) if d > step)
@@ -368,7 +366,8 @@ def daily_reveal():
     The state is on the server so the phone, the laptop and the home-screen
     app agree; other open tabs hear it over the socket and flip at once.
     `won` is the upgraded faces this flip earned: one for the first flip ever,
-    one on days 3, 5 and 7 of a streak. Nothing is ever paid twice, and a
+    one on days 3, 5 and 7 of a streak. `spare` is set on a card they already
+    had: the id to give it away with. Nothing is ever paid twice, and a
     repeated call names the same faces again: the client only repeats a flip
     whose answer it never got.
     404 before /daily has drawn today's card.
@@ -381,8 +380,9 @@ def daily_reveal():
     # Pay first: if this fails the card stays face down, and the client sends the flip again.
     tarot_db.win_faces(username, _face_status(username, day)['refs'], UPGRADED_FACES)
     row = tarot_db.reveal_daily(username, day)
-    won = [f.card_id for f in tarot_db.list_faces(username)
-           if f.created_at >= row.created_at and f.card_id in UPGRADED_FACES]
+    today = lambda f: f.ref in ('first', day) and f.created_at >= row.created_at    # noqa: E731
+    won = [(f.card_id, None) for f in tarot_db.list_faces(username) if today(f)]
+    won += [(f.card_id, f.id) for f in tarot_db.list_spares(username) if today(f) and not f.given_to]
     try:
         socketio.emit('tarot_daily_revealed', {'day': day}, room=f'user_{username}')
     except Exception:
@@ -391,7 +391,7 @@ def daily_reveal():
     return jsonify({
         'ok': True,
         'daily': _daily_payload(row, by_id),
-        'won': [_face_payload(by_id[i]) for i in won],
+        'won': [{**_face_payload(by_id[i]), 'spare': spare} for i, spare in won],
     })
 
 
@@ -406,15 +406,19 @@ def _face_payload(card: dict) -> dict:
 @login_required
 def faces():
     """Every card that has an upgraded face: which ones are won, which are in
-    use, and where the streak stands."""
+    use, the ids of the `spares` to give away, and where the streak stands."""
     username, _role = _me()
+    spares = {}
+    for f in tarot_db.list_spares(username):
+        if not f.given_to:
+            spares.setdefault(f.card_id, []).append(f.id)
     status = _face_status(username, today_key())
     mine = {f.card_id: f.in_use for f in tarot_db.list_faces(username)}
     by_id = {c['id']: c for c in _deck()}
     return jsonify({
         'ok': True,
         'faces': [{**_face_payload(by_id[i]), 'won': i in mine, 'in_use': mine.get(i, False),
-                   **({} if i in mine else {'upgraded_img': None})}
+                   'spares': spares.get(i, []), **({} if i in mine else {'upgraded_img': None})}
                   for i in UPGRADED_FACES],
         'reward_days': FACE_STREAK_DAYS,
         'step': status['step'],
@@ -434,6 +438,42 @@ def use_face(card_id):
     if not tarot_db.use_face(username, card_id, body['in_use']):
         return jsonify({'ok': False, 'code': 'FACE_NOT_WON', 'error': 'You have not won this face'}), 404
     return jsonify({'ok': True})
+
+
+@tarot_bp.route('/spares/<int:spare_id>/give', methods=['POST'])
+@login_required
+def give_spare(spare_id):
+    """Body: { to: username } — a friend. Theirs at once, and a card in the
+    chat tells them. The id names one copy, so a repeated request gives nothing
+    more and sends no second card."""
+    me, _role = _me()
+    body = request.get_json(silent=True)
+    to = body.get('to') if isinstance(body, dict) else None
+    if not isinstance(to, str) or not market_db.are_friends(me, to) or not market_db.db_get_user(to):
+        return jsonify({'ok': False, 'code': 'NOT_FRIENDS', 'error': 'You can only give a card to a friend'}), 403
+    if to in moderation_db.blocked_pairs(me):
+        return jsonify({'ok': False, 'code': 'BLOCKED', 'error': 'Interaction unavailable.'}), 403
+    card_id, new = tarot_db.give_spare(spare_id, me, to)
+    if card_id is None:
+        return jsonify({'ok': False, 'code': 'SPARE_GONE', 'error': 'You no longer have this spare card'}), 409
+    if new:
+        try:
+            _tell_friend(me, to, next(c for c in _deck() if c['id'] == card_id))
+        except Exception:       # the card is theirs already; only the message is lost
+            log.exception('tarot gift card %s to %s failed', spare_id, to)
+    return jsonify({'ok': True})
+
+
+def _tell_friend(me: str, to: str, card: dict) -> None:
+    friends_socket.send_system_card(me, to, 'tarot_gift', _face_payload(card))
+    zh = (market_db.db_get_user(to) or {}).get('lang') == 'zh'
+    who = (request.current_user.get('display_name') or '').strip() or 'Someone'
+    friends_socket._push_if_offline(to, {
+        'title': f'{who} · Arch Bay',
+        'body':  f"送你一张塔罗牌：{card['name_zh']}" if zh else f"Gave you a tarot card: {card['name']}",
+        'url':   f'/friends?with={me}',
+        'tag':   f'chat-{me}-{to}',
+    }, sender=me)
 
 
 # ── Daily card follow-ups ────────────────────────────────────────────

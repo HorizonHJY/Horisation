@@ -16,6 +16,7 @@ never get one are data too — how many people drew and did not ask.
 import json
 import secrets
 import uuid
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text, UniqueConstraint, create_engine, event, Index, text
@@ -361,17 +362,21 @@ def reveal_daily(username: str, day: str) -> TarotDaily | None:
 
 
 # ── Upgraded card faces (牌组) ───────────────────────────────────────────────
-# One row per face a person has won. `ref` says what it was won for: 'first'
-# (their first flip) or the business day a streak reward fell on. The two
-# unique constraints are the whole idempotency story: one card is won once,
-# one reason pays once.
+# `tarot_faces` holds one row per face a person has, `tarot_spares` one row per
+# extra copy, the only thing they can give away. `ref` says what a copy came
+# from: 'first' (their first flip), the business day a streak reward fell on,
+# or g<id>, the spare a friend gave them. One ref pays once across both tables;
+# win_faces and give_spare hold SQLite's write lock while they check.
+
+REPEAT_PERCENT = 30      # chance that a win is a card they already have
+
 
 class TarotFace(Base):
     __tablename__ = 'tarot_faces'
     id         = Column(Integer, primary_key=True, autoincrement=True)
     username   = Column(String(64), nullable=False)
     card_id    = Column(String(8),  nullable=False)
-    ref        = Column(String(10), nullable=False)      # 'first' | YYYY-MM-DD
+    ref        = Column(String(10), nullable=False)      # 'first' | YYYY-MM-DD | g<spare id>
     in_use     = Column(Boolean,    nullable=False, default=True)   # False = shows the classic face
     created_at = Column(DateTime,   default=_utcnow)
 
@@ -381,32 +386,81 @@ class TarotFace(Base):
     )
 
 
-def list_faces(username: str) -> list[TarotFace]:
+class TarotSpare(Base):
+    __tablename__ = 'tarot_spares'
+    id         = Column(Integer, primary_key=True, autoincrement=True)
+    username   = Column(String(64), nullable=False)
+    card_id    = Column(String(8),  nullable=False)
+    ref        = Column(String(10), nullable=False)      # as in tarot_faces
+    created_at = Column(DateTime,   default=_utcnow)
+    given_to   = Column(String(64), nullable=True)       # NULL = still theirs to give
+    given_at   = Column(DateTime,   nullable=True)
+
+    __table_args__ = (UniqueConstraint('username', 'ref', name='uq_tarot_spare_ref'),)
+
+
+@contextmanager
+def _write():
+    """One read-check-write at a time, across the workers."""
     with Session() as s:
-        rows = s.query(TarotFace).filter(TarotFace.username == username).order_by(TarotFace.id).all()
-        for r in rows:
-            s.expunge(r)
+        s.execute(text('BEGIN IMMEDIATE'))
+        yield s
+        s.commit()
+
+
+def _rows(model, username: str) -> list:
+    with Session() as s:
+        rows = s.query(model).filter(model.username == username).order_by(model.id).all()
+        s.expunge_all()
         return rows
 
 
+def list_faces(username: str) -> list[TarotFace]:
+    return _rows(TarotFace, username)
+
+
+def list_spares(username: str) -> list[TarotSpare]:
+    """Every spare they ever got, given away or not: a given one keeps its ref paid."""
+    return _rows(TarotSpare, username)
+
+
 def win_faces(username: str, refs: list[str], pool: tuple[str, ...]) -> list[str]:
-    """One random card out of `pool` that they do not have yet, per ref.
-    Returns the card ids won by this call; a ref already paid wins nothing."""
+    """One random card out of `pool` per ref: a new one, or REPEAT_PERCENT of
+    the time a spare of one they have. The first is always new, and once they
+    have them all every win is a spare. Returns the card ids won by this call;
+    a ref already paid wins nothing."""
     won = []
-    for ref in refs:
-        mine = {f.card_id for f in list_faces(username)}
-        left = [c for c in pool if c not in mine]
-        if not left:
-            break
-        card_id = secrets.choice(left)
-        with Session() as s:
-            s.add(TarotFace(username=username, card_id=card_id, ref=ref))
-            try:
-                s.commit()
-            except IntegrityError:      # paid already, or by a request racing this one
+    with _write() as s:
+        rows = [r for m in (TarotFace, TarotSpare) for r in s.query(m).filter(m.username == username)]
+        paid = {r.ref for r in rows}
+        mine = {r.card_id for r in rows if isinstance(r, TarotFace)}
+        for ref in refs:
+            if ref in paid:
                 continue
-        won.append(card_id)
+            have = [c for c in pool if c in mine]
+            new = [c for c in pool if c not in mine]
+            repeat = have and (not new or (ref != 'first' and secrets.randbelow(100) < REPEAT_PERCENT))
+            card_id = secrets.choice(have if repeat else new)
+            s.add((TarotSpare if repeat else TarotFace)(username=username, card_id=card_id, ref=ref))
+            mine.add(card_id)
+            won.append(card_id)
     return won
+
+
+def give_spare(spare_id: int, giver: str, to: str) -> tuple[str | None, bool]:
+    """Move a spare to `to`: their first copy of that card, or a spare of theirs.
+    Returns (card id, given by this call). Asking again for the same friend
+    changes nothing; (None, False) when it is not the giver's to give."""
+    with _write() as s:
+        spare = s.get(TarotSpare, spare_id)
+        if spare is None or spare.username != giver or spare.given_to not in (None, to):
+            return None, False
+        if spare.given_to:
+            return spare.card_id, False
+        spare.given_to, spare.given_at = to, _utcnow()
+        has = s.query(TarotFace).filter_by(username=to, card_id=spare.card_id).first()
+        s.add((TarotSpare if has else TarotFace)(username=to, card_id=spare.card_id, ref=f'g{spare_id}'))
+        return spare.card_id, True
 
 
 def use_face(username: str, card_id: str, in_use: bool) -> bool:
