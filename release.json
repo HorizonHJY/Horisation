@@ -1,8 +1,8 @@
 {
-  "version": "1.1.27",
-  "display": "1.1.27",
-  "git_sha": "520e121d",
-  "released_at": "2026-12-30T19:25:24Z",
-  "summary_zh": "春节顶栏的梅花桩铺满整条顶栏，舞狮从左跳到右，跳出去后马上从左边接着跳。",
-  "summary_en": "The Spring Festival lion dance now has posts along the whole top bar. The lion hops from left to right, leaps out, and comes straight back in on the left."
+  "version": "1.1.28",
+  "display": "1.1.28",
+  "git_sha": "ae56253c",
+  "released_at": "2026-12-30T20:00:05Z",
+  "summary_zh": "娱乐页的 10 张封面换成了新画的图，页面标题也更简洁。",
+  "summary_en": "The 10 covers on the Fun pages have new artwork, under a simpler page title."
 }
