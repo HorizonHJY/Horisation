@@ -26,7 +26,7 @@ const TITLE = { terms: lang === 'zh' ? '\u4f7f\u7528\u6761\u6b3e' : 'Terms of Us
 
 const { chromium } = await loadPlaywright()
 const browser = await launchBrowser(chromium)
-const problems = [], passed = []
+const problems = [], passed = [], opened = []
 const ok = (label) => { passed.push(label); console.log('  ok', label) }
 
 async function open(account) {
@@ -42,6 +42,7 @@ async function open(account) {
     await context.request.patch(`${base}/api/auth/me/settings`, { data: { lang } })
   }
   const page = await context.newPage()
+  opened.push(page)
   const who = account?.username || 'visitor'
   page.on('pageerror', e => problems.push(`${who}: ${e.message}`))
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|WebSocket/.test(m.text())) problems.push(`${who}: ${m.text().slice(0, 200)}`) })
@@ -94,6 +95,7 @@ try {
   await visitor.page.locator('#reg-confirm').fill(PASSWORD)
   const box = visitor.page.locator('#reg-agree')
   assert.equal(await box.isChecked(), false, 'the box starts empty')
+  assert.equal(await visitor.page.locator('.legal-agree').evaluate(el => getComputedStyle(el).color), 'rgb(26, 26, 26)', 'dark text on the white card, in both themes')
   let signups = 0
   visitor.page.on('request', r => { if (r.url().endsWith('/api/auth/signup')) signups++ })
   await visitor.page.locator('form button[type="submit"]').click()
@@ -132,13 +134,10 @@ try {
   await gate.locator('[data-legal-open="privacy"]').click()
   const over = older.page.locator('.legal-dialog')
   await over.locator('.legal-text[data-legal="privacy"] section').first().waitFor()
-  const stack = await older.page.evaluate(() => {
-    const z = sel => Number(getComputedStyle(document.querySelector(sel).closest('.modal')).zIndex)
-    return [z('.consent-gate'), z('.legal-dialog')]
-  })
-  assert.ok(stack[1] > stack[0], `the document sits above the gate (${stack})`)
+  assert.equal(await older.page.locator('.modal').count(), 1, 'the document takes the place of the gate')
   await over.locator('.modal-footer .btn-primary').click()
   await over.waitFor({ state: 'detached' })
+  await gate.waitFor()
   await older.page.goto(`${base}/terms`)
   await older.page.locator('.legal-text').waitFor()
   assert.equal(await gate.count(), 0, 'the document page is readable before agreeing')
@@ -180,6 +179,12 @@ try {
   ok('the first reading asks once, and goes on after a yes')
 } catch (e) {
   problems.push(e.stack || String(e))
+  // What the last page showed when it stopped.
+  const page = opened.at(-1)
+  if (page) {
+    problems.push(`stopped at ${page.url()}: ${(await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 400)}`)
+    await page.screenshot({ path: path.join(out, `${tag}-stopped.png`) })
+  }
 } finally {
   await browser.close()
 }

@@ -3079,7 +3079,7 @@ const en = {
     "ai": {
       "title": "Readings are written by an AI service",
       "body": "To do this, Arch Bay sends what you enter to a third-party AI provider (currently DeepSeek).",
-      "sent": "Sent: your question, the birth details you enter for BaZi (and the other person's in a compatibility reading), or the photo you pick for a listing.",
+      "sent": "Sent: your question, the birth details and gender you enter for BaZi (and the other person's in a compatibility reading), or the photo you pick for a listing.",
       "notSent": "Not sent: your username, your profile or your contact details.",
       "once": "You are asked this once. It covers tarot, BaZi and filling in a listing from a photo.",
       "readPrivacy": "Read the Privacy Policy",

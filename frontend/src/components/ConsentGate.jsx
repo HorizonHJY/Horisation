@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
 import Modal from './Modal'
-import { AgreeSentence } from './LegalText'
+import { AgreeSentence, LegalDialog } from './LegalText'
 import { api } from '../api'
 import { useAuth } from '../App'
 import { errText, useI18n } from '../i18n'
@@ -10,14 +10,16 @@ import { showConsentGate } from '../lib/legal'
 
 /* An account from before the Terms (or one an admin made) agrees once before
    going on. Nothing closes it but agreeing or signing out; the two documents
-   open over it. New accounts agree on the sign-up form and never see this. */
+   open in its place. New accounts agree on the sign-up form and never see this. */
 export default function ConsentGate() {
   const { t } = useI18n()
   const { user, login, logout } = useAuth()
   const { pathname } = useLocation()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [reading, setReading] = useState(null)
   if (!showConsentGate(user, pathname)) return null
+  if (reading) return <LegalDialog doc={reading} onClose={() => setReading(null)} />
 
   const agree = async () => {
     setBusy(true)
@@ -29,7 +31,7 @@ export default function ConsentGate() {
   }
 
   return createPortal(
-    <Modal onClose={() => {}} title={t('legal.gate.title')} dismissOnBackdrop={false} className="consent-gate">
+    <Modal onClose={() => {}} title={t('legal.gate.title')} dismissOnBackdrop={false} className="consent-gate" backdropClassName="modal-over">
       {({ titleId }) => (
         <>
           <div className="modal-header">
@@ -37,8 +39,8 @@ export default function ConsentGate() {
           </div>
           <div className="modal-body">
             <p>{t('legal.gate.body')}</p>
-            <p className="mb-0"><AgreeSentence /></p>
-            {error && <p className="small text-danger mt-3 mb-0" role="alert">{error}</p>}
+            <p className="mb-0"><AgreeSentence onOpen={setReading} /></p>
+            {error && <p className="small mt-3 mb-0" style={{ color: 'var(--danger-text)' }} role="alert">{error}</p>}
           </div>
           <div className="modal-footer">
             <button type="button" className="btn btn-secondary" onClick={logout} disabled={busy}>{t('shell.logout')}</button>

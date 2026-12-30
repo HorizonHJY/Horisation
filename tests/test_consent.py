@@ -167,12 +167,14 @@ def test_every_ai_call_site_is_behind_the_agreement():
     """A route that starts a model call with the member's own input must
     carry the decorator. The daily card sends only the card it drew."""
     import ast
-    import inspect
+    import os
 
     exempt = {'daily'}
     found = set()
-    for module in (tarot_controller, bazi_controller, bazi_compat_controller, market_controller):
-        tree = ast.parse(inspect.getsource(module))
+    folder = os.path.dirname(tarot_controller.__file__)
+    for module in sorted(f for f in os.listdir(folder) if f.endswith('_controller.py')):
+        with open(os.path.join(folder, module), encoding='utf8') as f:
+            tree = ast.parse(f.read())
         runners = set()      # helpers that call ai.run in the background
         functions = [n for n in tree.body if isinstance(n, ast.FunctionDef)]
 
@@ -194,6 +196,6 @@ def test_every_ai_call_site_is_behind_the_agreement():
             if not any('.route(' in d for d in decorators):
                 continue
             if calls_ai(fn, runners) and fn.name not in exempt:
-                found.add((module.__name__, fn.name))
-                assert 'ai_consent_required' in decorators, f'{module.__name__}.{fn.name}'
+                found.add((module, fn.name))
+                assert 'ai_consent_required' in decorators, f'{module}: {fn.name}'
     assert len(found) == len(AI_ROUTES), sorted(found)

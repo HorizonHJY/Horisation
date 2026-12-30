@@ -8273,8 +8273,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 .legal-agree { font-size: .85rem; line-height: 1.5; }
 .legal-agree .form-check-input { width: 1.15em; height: 1.15em; }
 .ai-consent__list { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; font-size: .9rem; color: var(--text-secondary); }
-/* The gate and the AI question sit above an open dialog of the page; a
-   document opened from either sits above both. */
-.modal:has(.consent-gate), .modal:has(.ai-consent) { z-index: 1090; }
-.modal:has(.legal-dialog) { z-index: 1095; }
+/* The gate, the AI question and a document sit above an open dialog of the page. */
+.modal-over { z-index: 1090; background: rgba(0, 0, 0, .5); }
 .legal-nowrap { white-space: nowrap; }

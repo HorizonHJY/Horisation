@@ -37,6 +37,7 @@ export default function AiConsent() {
   }, [settle])
 
   if (!open) return null
+  if (reading) return <LegalDialog doc="privacy" onClose={() => setReading(false)} />
 
   const agree = async () => {
     setBusy(true)
@@ -50,7 +51,7 @@ export default function AiConsent() {
   const decline = () => settle(false)
 
   return createPortal(
-    <Modal onClose={busy ? () => {} : decline} title={t('legal.ai.title')} dismissOnBackdrop={false} className="ai-consent">
+    <Modal onClose={busy ? () => {} : decline} title={t('legal.ai.title')} dismissOnBackdrop={false} className="ai-consent" backdropClassName="modal-over">
       {({ titleId }) => (
         <>
           <div className="modal-header">
@@ -65,7 +66,7 @@ export default function AiConsent() {
               <li>{t('legal.ai.once')}</li>
             </ul>
             <button type="button" className="legal-inline" onClick={() => setReading(true)}>{t('legal.ai.readPrivacy')}</button>
-            {error && <p className="small text-danger mt-3 mb-0" role="alert">{error}</p>}
+            {error && <p className="small mt-3 mb-0" style={{ color: 'var(--danger-text)' }} role="alert">{error}</p>}
           </div>
           <div className="modal-footer">
             <button type="button" className="btn btn-secondary" onClick={decline} disabled={busy}>{t('legal.ai.decline')}</button>
@@ -73,7 +74,6 @@ export default function AiConsent() {
               {t('legal.ai.agree')}
             </button>
           </div>
-          {reading && <LegalDialog doc="privacy" onClose={() => setReading(false)} />}
         </>
       )}
     </Modal>,

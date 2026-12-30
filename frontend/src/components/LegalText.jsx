@@ -26,7 +26,7 @@ export function LegalText({ doc, headingLevel = 2 }) {
   const { t, fmt } = useI18n()
   const { content, failed } = useLegalDoc(doc)
   const H = `h${headingLevel}`
-  if (failed) return <p className="text-danger" role="alert">{t('legal.loadFailed')}</p>
+  if (failed) return <p style={{ color: 'var(--danger-text)' }} role="alert">{t('legal.loadFailed')}</p>
   if (!content) return <p className="text-muted" aria-busy="true">{t('common.loading')}</p>
   return (
     <div className="legal-text" data-legal={doc}>
@@ -44,11 +44,12 @@ export function LegalText({ doc, headingLevel = 2 }) {
   )
 }
 
-/** One document in a dialog, over whatever opened it. */
+/** One document in a dialog. The gate and the AI question show it in their
+ *  own place, never on top of themselves. */
 export function LegalDialog({ doc, onClose }) {
   const { t } = useI18n()
   return createPortal(
-    <Modal onClose={onClose} title={t(`legal.${doc}`)} size="modal-lg" className="legal-dialog">
+    <Modal onClose={onClose} title={t(`legal.${doc}`)} size="modal-lg" className="legal-dialog" backdropClassName="modal-over">
       {({ titleId }) => (
         <>
           <div className="modal-header">
@@ -67,12 +68,11 @@ export function LegalDialog({ doc, onClose }) {
 }
 
 /** "I am 18 or older and agree to the Terms and the Privacy Policy", the two
- *  names opening their dialogs. Used beside the sign-up box and in the gate. */
-export function AgreeSentence() {
+ *  names calling `onOpen(doc)`. Used beside the sign-up box and in the gate. */
+export function AgreeSentence({ onOpen }) {
   const { t } = useI18n()
-  const [open, setOpen] = useState(null)
   const name = doc => (
-    <button type="button" className="legal-inline" data-legal-open={doc} onClick={() => setOpen(doc)}>
+    <button type="button" className="legal-inline" data-legal-open={doc} onClick={() => onOpen(doc)}>
       {t(`legal.${doc}`)}
     </button>
   )
@@ -81,7 +81,6 @@ export function AgreeSentence() {
       {t('legal.agree.before')}{name('terms')}{t('legal.agree.between')}
       {/* The closing full stop never starts a line of its own. */}
       <span className="legal-nowrap">{name('privacy')}{t('legal.agree.after')}</span>
-      {open && <LegalDialog doc={open} onClose={() => setOpen(null)} />}
     </>
   )
 }

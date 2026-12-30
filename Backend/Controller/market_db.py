@@ -856,12 +856,14 @@ def db_mark_consent(username: str, kind: str) -> bool:
     The first time stays: agreeing again does not move the date. False when
     there is no such account."""
     column = {'terms': 'terms_accepted_at', 'ai': 'ai_consent_at'}[kind]
-    with engine.begin() as conn:
-        conn.execute(text(
-            f'UPDATE user SET {column} = :now WHERE username = :u AND {column} IS NULL'
-        ), {'now': datetime.utcnow(), 'u': username})
-        return conn.execute(text('SELECT 1 FROM user WHERE username = :u'),
-                            {'u': username}).first() is not None
+    with Session() as s:
+        u = s.query(User).filter_by(username=username).first()
+        if not u:
+            return False
+        if getattr(u, column) is None:
+            setattr(u, column, datetime.utcnow())
+            s.commit()
+        return True
 
 
 def db_create_user(username: str, password: str, role: str,

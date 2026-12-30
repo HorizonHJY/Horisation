@@ -6,10 +6,13 @@ on:
     paths:
       - .github/workflows/consent-check.yml
       - Backend/Controller/auth_controller.py
+      - Backend/Controller/user_manager.py
       - frontend/src/api.js
       - frontend/src/components/AiConsent.jsx
       - frontend/src/components/ConsentGate.jsx
       - frontend/src/components/LegalText.jsx
+      - frontend/src/components/Modal.jsx
+      - frontend/src/lib/legal.js
       - frontend/src/i18n/legal.*.js
       - frontend/src/pages/Legal.jsx
       - frontend/src/pages/Login.jsx
