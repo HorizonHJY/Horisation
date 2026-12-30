@@ -5,7 +5,7 @@ import { useAuth } from '../App'
 import PageShell from '../components/PageShell'
 import { useI18n } from '../i18n'
 import { navAllowed } from '../lib/navDock'
-import { NAV_ITEMS, pageIcon } from '../nav'
+import { NAV_ITEMS } from '../nav'
 import './FunGroup.css'
 
 /** /fun/tests, /fun/games, /fun/party: one group of the map (nav.js) as
@@ -15,7 +15,7 @@ export default function FunGroup({ group: key }) {
   const { t } = useI18n()
   const group = NAV_ITEMS.find(i => i.key === key)
   return (
-    <PageShell title={t(group.label)} icon={pageIcon(group.to)}>
+    <PageShell title={t(group.label)} className="fun-group">
       <div className="fun-cards">
         {group.items.filter(i => navAllowed(i, user)).map(({ to, icon: Icon, label, card }) => (
           <Link key={to} to={to} className="fun-card">

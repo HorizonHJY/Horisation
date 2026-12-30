@@ -145,7 +145,8 @@ const EXTRA_PAGE_ICONS = {
 /** The icon a page shows beside its title: the same one the sidebar shows
  *  for that route, so a page is recognised by one picture everywhere. Every
  *  page title takes its icon from here (PageHead's `icon`, or `PageIcon` on a
- *  page that draws its own title); none picks a glyph of its own. */
+ *  page that draws its own title); none picks a glyph of its own. The Fun
+ *  group pages have no title icon. */
 export function pageIcon(path) {
   if (EXTRA_PAGE_ICONS[path]) return EXTRA_PAGE_ICONS[path]
   if (path === SETTINGS_ITEM.to) return SETTINGS_ITEM.icon
