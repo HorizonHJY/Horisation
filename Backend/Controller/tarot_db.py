@@ -14,11 +14,12 @@ never get one are data too — how many people drew and did not ask.
 """
 
 import json
+import secrets
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text, UniqueConstraint, create_engine, event, Index, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import sessionmaker, declarative_base
 
 
@@ -74,7 +75,14 @@ class TarotReading(Base):
 
 
 def init_tarot_db() -> None:
-    Base.metadata.create_all(engine)
+    # Production starts four workers at once; the ones that lose the race to
+    # create a new table find it there and must still boot.
+    for table in Base.metadata.sorted_tables:
+        try:
+            table.create(engine, checkfirst=True)
+        except OperationalError as exc:
+            if 'already exists' not in str(exc):
+                raise
     # create_all does not add columns to a table that already exists.
     with engine.begin() as c:
         cols = {row[1] for row in c.execute(text('PRAGMA table_info(tarot_readings)'))}
@@ -350,6 +358,65 @@ def reveal_daily(username: str, day: str) -> TarotDaily | None:
             s.refresh(r)
         s.expunge(r)
         return r
+
+
+# ── Upgraded card faces (牌组) ───────────────────────────────────────────────
+# One row per face a person has won. `ref` says what it was won for: 'first'
+# (their first flip) or the business day a streak reward fell on. The two
+# unique constraints are the whole idempotency story: one card is won once,
+# one reason pays once.
+
+class TarotFace(Base):
+    __tablename__ = 'tarot_faces'
+    id         = Column(Integer, primary_key=True, autoincrement=True)
+    username   = Column(String(64), nullable=False)
+    card_id    = Column(String(8),  nullable=False)
+    ref        = Column(String(10), nullable=False)      # 'first' | YYYY-MM-DD
+    in_use     = Column(Boolean,    nullable=False, default=True)   # False = shows the classic face
+    created_at = Column(DateTime,   default=_utcnow)
+
+    __table_args__ = (
+        UniqueConstraint('username', 'card_id', name='uq_tarot_face_card'),
+        UniqueConstraint('username', 'ref', name='uq_tarot_face_ref'),
+    )
+
+
+def list_faces(username: str) -> list[TarotFace]:
+    with Session() as s:
+        rows = s.query(TarotFace).filter(TarotFace.username == username).order_by(TarotFace.id).all()
+        for r in rows:
+            s.expunge(r)
+        return rows
+
+
+def win_faces(username: str, refs: list[str], pool: tuple[str, ...]) -> list[str]:
+    """One random card out of `pool` that they do not have yet, per ref.
+    Returns the card ids won by this call; a ref already paid wins nothing."""
+    won = []
+    for ref in refs:
+        mine = {f.card_id for f in list_faces(username)}
+        left = [c for c in pool if c not in mine]
+        if not left:
+            break
+        card_id = secrets.choice(left)
+        with Session() as s:
+            s.add(TarotFace(username=username, card_id=card_id, ref=ref))
+            try:
+                s.commit()
+            except IntegrityError:      # paid already, or by a request racing this one
+                continue
+        won.append(card_id)
+    return won
+
+
+def use_face(username: str, card_id: str, in_use: bool) -> bool:
+    """Show the won face or the classic one. False when they have not won it."""
+    with Session() as s:
+        n = (s.query(TarotFace)
+              .filter(TarotFace.username == username, TarotFace.card_id == card_id)
+              .update({'in_use': in_use}))
+        s.commit()
+        return n == 1
 
 
 def daily_stats(today: str, days: int = 7) -> dict:

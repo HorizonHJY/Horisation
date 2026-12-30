@@ -12,7 +12,7 @@
 //   (Memo): it has no page title, so no title icon either. Farm is measured
 //   for width and for its title icon; its header is its own.
 export const KIND = {
-  tarot: 'surface', 'tarot-history': 'surface', bazi: 'surface',
+  tarot: 'surface', 'tarot-history': 'surface', 'tarot-deck': 'surface', bazi: 'surface',
   hormemo: 'app', farm: 'width-only',
 }
 const DESKTOP = 992

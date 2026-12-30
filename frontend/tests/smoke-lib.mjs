@@ -118,6 +118,12 @@ export async function mockApi(context, { loggedIn = true, user = USER } = {}) {
     return { ok: true, user: { username, display_name: username[0].toUpperCase() + username.slice(1), avatar_url: null, role: 'user', bio: '' } }
   }))
   await context.route('**/api/tarot/deck', json({ ok: true, count: DECK.length, cards: DECK, positions: POSITIONS }))
+  await context.route('**/api/tarot/faces', json({
+    ok: true, reward_days: [3, 5, 7], step: 4, due: false, next_in: 1,
+    faces: DECK.filter(c => c.arcana === 'major').map((c, i) => ({
+      id: c.id, name: c.name, name_zh: c.name_zh, img: c.img, upgraded_img: `upgraded/${c.id}.jpg`, won: i % 3 === 0, in_use: i % 3 === 0,
+    })),
+  }))
   const guide = { id: 'guide-1', title: 'Smoke trip', country: 'JP', city: 'Kyoto', intro: '', cover_url: null, num_days: 1, shared_by: 'Mia', updated_at: '2026-12-25T18:00:00', mine: false }
   await context.route('**/api/travel/guides?*', json({ ok: true, guides: [guide], has_more: false }))
   await context.route('**/api/travel/guides/places', json({ ok: true, places: [{ country: 'JP', cities: ['Kyoto'] }], countries: ['JP', 'US'] }))
