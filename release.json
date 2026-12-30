@@ -1,8 +1,8 @@
 {
-  "version": "1.1.31",
-  "display": "1.1.31",
-  "git_sha": "30ceba9b",
-  "released_at": "2026-12-30T22:12:50Z",
-  "summary_zh": "首页换了新样子：天气卡里的圣路易斯拱门会随天气和昼夜动起来，各块排得更整齐。",
-  "summary_en": "The home page has a new look: the Gateway Arch in the weather card now moves with the weather and the time of day, and every section lines up more cleanly."
+  "version": "1.1.32",
+  "display": "1.1.32",
+  "git_sha": "3edbef40",
+  "released_at": "2026-12-30T22:46:20Z",
+  "summary_zh": "在线五子棋有了排位局、八个段位和排行榜，房间也能分享链接，叫朋友来下。",
+  "summary_en": "Online Gomoku now has ranked games, eight ranks and a leaderboard, and you can share a link to your room to invite friends."
 }
