@@ -10,9 +10,18 @@
 | 其中 `tests/test_chat_actions.py`（新） | 20 项：引用、反应、撤回、别人的消息撤不了、屏蔽和被隐藏的消息、未读、推送、旧库迁移 |
 | 前端 `npm test` | 437 通过，0 失败；i18n 检查干净，预算未改 |
 | `npm run build` | 通过 |
-| `chat-actions-check.mjs`（新，Chromium 和 WebKit） | 在 PR 的 Chat check 里跑，结果见 PR |
+| `chat-actions-check.mjs`（新，在 PR 的 Chat check 里跑） | Chromium 192 通过，WebKit 192 通过，都是 0 失败（提交 d0d1ddbe）：iPhone 390、iPad 834、电脑 1440，深浅两色，中英两种 |
+| `chat-new-pill-check.mjs` | 通过 |
+| 在 Chrome 里看样子 | 390 和 1440，浅色和深色，用真实样式加静态页面；改掉两处：群聊引用里的名字没对齐，回复条贴住了输入栏 |
+
+## 独立评审（另一个模型）
+
+第一轮前后端各一份，结论都是先不要合并；共两个必须改的问题：群聊加反应没有遵守屏蔽；WebKit 测试误用了 Chromium 的程序。第二轮又查出用键盘打开菜单时焦点没有进去。都已改好，最后一轮（到 d0d1ddbe）结论是 SHIP，没有剩下必须改的问题。
 
 ## 没有验证到的
+
+- 输入栏、iPhone 键盘、安全区三项旧检查（`chat-composer-ui`、`chat-keyboard`、`chat-safearea`）在 main 上就不通过，没有放进 CI，要另开 PR 更新。
+- 图片消息长按不再出现 iOS 自带的「存储图像」，点开原图后仍可以存。
 
 - 没有在真 iPhone 上看过。WebKit 里的长按是脚本发出的触摸事件，不是手指。
 - 没有用线上数据库的副本试过迁移，只用测试造的旧库。迁移只加列和新表，旧版本代码在新库上照常运行。
