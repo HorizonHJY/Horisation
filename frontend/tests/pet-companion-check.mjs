@@ -20,7 +20,7 @@ const browser = await launchBrowser((await loadPlaywright()).chromium)
 let failed = 0
 const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${ok ? '' : extra}`) }
 
-async function open({ width = 390, theme = 'light', lang = 'zh', breed = 'tuxedo', loggedIn = true, nav = 'open', holiday = 'none', to = '/market', motion = 'no-preference' } = {}) {
+async function open({ width = 390, theme = 'light', lang = 'zh', breed = 'tuxedo', loggedIn = true, nav = 'open', holiday = 'none', to = '/home', motion = 'no-preference' } = {}) {
   const context = await browser.newContext({ viewport: VIEWPORTS[width], deviceScaleFactor: width === 390 ? 3 : 2, reducedMotion: motion })
   await mockApi(context, { loggedIn })
   let asked = 0
@@ -30,7 +30,10 @@ async function open({ width = 390, theme = 'light', lang = 'zh', breed = 'tuxedo
   })
   const page = await context.newPage(), errors = collectErrors(page)
   await quietInit(page, lang, theme)
-  await page.addInitScript((nav) => localStorage.setItem('archbay.nav', nav), nav)
+  await page.addInitScript(([nav, guest]) => {
+    localStorage.setItem('archbay.nav', nav)
+    if (guest) localStorage.setItem('archbay.guest', '1')
+  }, [nav, !loggedIn])
   await page.goto(`${server.base}${to}?holiday=${holiday}`, { waitUntil: 'networkidle' })
   await sleep(700)
   return { context, page, errors, asked: () => asked }
@@ -51,14 +54,14 @@ const look = (page) => page.evaluate(() => {
     cats: cats.map(c => c.parentElement.className.replace('pet-lane pet-lane--', '')).join(),
     at: cats[0]?.style.transform, pixels: cats[0]?.firstChild.toDataURL(),
     blocked, over: document.documentElement.scrollWidth - innerWidth,
-    bar: document.querySelector('.topbar').offsetHeight,
+    bar: document.querySelector('.topbar')?.offsetHeight,
   }
 })
 const shot = (page, name) => OUT && page.screenshot({ path: path.join(OUT, `${name}.png`) })
 
 async function nobody(name, options, requests) {
   const { context, page, asked } = await open(options), s = await look(page)
-  check(`${name}: nothing`, s.lanes === 0, s.lanes)
+  check(`${name}: nothing`, s.bar > 0 && s.lanes === 0, `${s.bar} ${s.lanes}`)
   if (requests !== undefined) check(`${name}: ${requests} request`, asked() === requests, asked())
   await context.close()
   return s
@@ -92,7 +95,7 @@ async function nap(options, name) {
 
 const none = await nobody('no cat 390', { breed: null }, 1)
 await nobody('no cat 1440', { breed: null, width: 1440 })
-await nobody('guest', { loggedIn: false }, 0)
+await nobody('guest', { loggedIn: false, to: '/market' }, 0)
 await nobody('/pet', { to: '/pet' })
 const [phone] = await Promise.all([
   nap({}, '390-light-zh'),
