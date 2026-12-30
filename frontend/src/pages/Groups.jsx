@@ -603,11 +603,11 @@ export function GroupPane({ group, categories, onClose, onChanged, showToast }) 
     onChanged()
   }
 
-  const changeMessage = async (request) => {
+  const changeMessage = async (request, then) => {
     const r = await request
     if (!r.ok) { fail(r); return }
     loadMessages()
-    onChanged()   // the list may be showing the message that was recalled
+    then?.()
   }
   // Someone recalled the message while it was being answered.
   const replyGone = !!replyTo && !!messages?.find(m => m.id === replyTo.id)?.deleted_at
@@ -709,7 +709,7 @@ export function GroupPane({ group, categories, onClose, onChanged, showToast }) 
                               text: m.content,
                               notify: showToast,
                               onReply: () => { setReplyTo(m); draftRef.current?.focus({ preventScroll: true }) },
-                              onRecall: isMe && (() => changeMessage(api.delete(`/api/groups/${detail.id}/messages/${m.id}`))),
+                              onRecall: isMe && (() => changeMessage(api.delete(`/api/groups/${detail.id}/messages/${m.id}`), onChanged)),   // the list may show it
                             })}>
                   <StickerText text={m.content} />
                   <small>{fmt.time(m.created_at)}</small>

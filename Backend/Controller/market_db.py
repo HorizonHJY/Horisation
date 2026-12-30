@@ -2712,10 +2712,9 @@ def add_message_context(model, room, messages, allows, hidden_users=frozenset())
         quoted = {q.id: q for q in s.query(model).filter(model.id.in_(reply_ids))
                   if q.deleted_at is None and allows(q.id, q.sender)} if reply_ids else {}
         reactions = {}
-        rows = s.query(MessageReaction).filter_by(room=room)
-        if len(messages) == 1:   # one message sent or changed: not the whole room's reactions
-            rows = rows.filter_by(message_id=messages[0]['id'])
-        for r in rows.order_by(MessageReaction.created_at):
+        shown = [m['id'] for m in messages]
+        for r in s.query(MessageReaction).filter(MessageReaction.room == room, MessageReaction.message_id.in_(shown)) \
+                .order_by(MessageReaction.created_at) if shown else ():
             if r.username not in hidden_users:
                 reactions.setdefault(r.message_id, []).append({'username': r.username, 'emoji': r.emoji})
         for m in messages:

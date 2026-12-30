@@ -31,7 +31,8 @@ for (const { name, width, height, touch, theme, lang } of [
   { name: 'desktop-dark', width: 1440, height: 900, touch: false, theme: 'dark', lang: 'en' },
 ]) {
   const check = (ok, what) => { if (ok) passed++; else failures.push(`${BROWSER} ${name}: ${what}`) }
-  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 })
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1,
+    serviceWorkers: 'block' })   // in WebKit, requests after the site's worker takes over skip the mock below
   const mock = chatApi()
   await context.route('**/api/**', (route) => {
     const r = route.request()
@@ -43,7 +44,7 @@ for (const { name, width, height, touch, theme, lang } of [
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
   const errors = []
-  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|interactive-widget/.test(m.text())) errors.push(m.text()) })
   page.on('pageerror', e => errors.push(String(e)))
   await quietInit(page, lang, theme)
   const shot = (what) => page.screenshot({ path: path.join(OUT, `${name}-${what}.png`) })

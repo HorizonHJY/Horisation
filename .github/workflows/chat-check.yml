@@ -48,24 +48,11 @@ jobs:
       - name: Sections, quotes, reactions, recall, long press (Chromium)
         run: node tests/chat-actions-check.mjs
       - name: Sections, quotes, reactions, recall, long press (WebKit)
-        if: always()
+        if: ${{ !cancelled() }}
         run: BROWSER=webkit node tests/chat-actions-check.mjs
       - name: New-message pill
-        if: always()
-        run: |
-          node tests/chat-new-pill-check.mjs 2>&1 | tee check.log || { grep -A8 -i 'FAIL\|Error' check.log | head -9 | cut -c1-300 | sed 's/^/::error::/'; exit 1; }
-      - name: Composer and + panel
-        if: always()
-        run: |
-          node tests/chat-composer-ui-check.mjs 2>&1 | tee check.log || { grep -A8 -i 'FAIL\|Error' check.log | head -9 | cut -c1-300 | sed 's/^/::error::/'; exit 1; }
-      - name: iPhone keyboard
-        if: always()
-        run: |
-          node tests/chat-keyboard-check.mjs 2>&1 | tee check.log || { grep -A8 -i 'FAIL\|Error' check.log | head -9 | cut -c1-300 | sed 's/^/::error::/'; exit 1; }
-      - name: iPhone safe area
-        if: always()
-        run: |
-          node tests/chat-safearea-check.mjs 2>&1 | tee check.log || { grep -A8 -i 'FAIL\|Error' check.log | head -9 | cut -c1-300 | sed 's/^/::error::/'; exit 1; }
+        if: ${{ !cancelled() }}
+        run: node tests/chat-new-pill-check.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

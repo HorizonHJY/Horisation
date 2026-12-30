@@ -96,7 +96,7 @@ export function ChatBubble({ message, isMe, me, nameOf, quote, onQuote, actions,
 function MessageMenu({ bubble, isMe, takeFocus, mine, onReact, actions, onClose }) {
   const { t } = useI18n()
   const ref = useRef(null)
-  const [at, setAt] = useState({ visibility: 'hidden' })
+  const [at, setAt] = useState({ opacity: 0 })   // not visibility: a hidden button can't take the focus
 
   useLayoutEffect(() => {
     // The column ends above the composer and the keyboard, so a menu inside it is always reachable.

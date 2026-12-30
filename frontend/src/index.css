@@ -3084,7 +3084,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 12px;
   border: 0; border-radius: var(--radius-md); background: none; text-align: left;
 }
-.fr-sec--fold:hover { background: var(--bg-subtle); }
+.fr-sec--fold:enabled:hover { background: var(--bg-subtle); }
 .fr-sec--fold > i { width: 12px; transition: transform .15s ease-out; }
 .fr-sec--fold[aria-expanded="false"] > i { transform: rotate(-90deg); }
 .fr-sec--fold > .fr-conv__count { margin-left: auto; }

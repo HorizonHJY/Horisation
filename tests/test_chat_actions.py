@@ -203,6 +203,8 @@ def test_group_reactions(api, group, pushed):
         ('bob', 'heart'), ('carol', 'like')}
     assert ('group_message', 'user_alice', {'group_id': group.gid}) in pushed
     assert react('fire', 'bob') == 400
+    assert group('PUT', f"/messages/{message['id']}/reaction", 'bob', json=[1]).status_code == 400
+    assert len(group.read()[message['id']]['reactions']) == 2
     assert react('like', 'boss') == 403    # not a member
     assert react(None, 'bob') == 200
     group('DELETE', f"/messages/{message['id']}")
