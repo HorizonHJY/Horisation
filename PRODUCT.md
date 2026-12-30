@@ -126,11 +126,11 @@ wears 土著, which is not a level. Reaching 村民代表 unlocks FX posting wit
 the level is the track record that stamp stood in for. **No leaderboard**: the number is yours to
 see, the title is what others see, and nobody is ranked against a friend.
 
-Confirmed 2026-11-11: **电子猫 is a companion, not a chore.** Every member may adopt one cat (ten breeds,
+Confirmed 2026-11-11: **电子猫 is a companion, not a chore.** Every member may adopt one cat (six breeds,
 name ≤ 12 characters; name and breed both changeable). Three meters — full, mood, bond — fall a
 little each day and three once-a-day chores (feed, play, brush) lift them; each chore pays +2 经验. Bond
-alone decides the stage (幼崽 / 成年 / 老友), and the stage never goes back down. **The cat never dies,
-never resets, and nobody is punished for staying away**: a long absence only lowers the meters, and
+alone decides the stage (幼崽 / 成年), and the stage never goes back down. **The cat never dies,
+and nobody is punished for staying away**: a long absence only lowers the meters, and
 ordinary care brings them back. Visitors see the cat on the public page and may pat it once a day
 (+1 bond to the cat, +1 经验 to the visitor); a member cannot pat their own. No leaderboard, no
 notifications nagging anyone to come back. Rationale: the circle should have a small, warm reason to
@@ -141,6 +141,16 @@ in another coat: name, meters, stage and level all carry over, free, as often as
 has a level, which later decides its body size (next phase, not built). How the level rises, waiting for
 the owner's OK: every chore and every visitor's pat is one point, level L starts at 3·L·(L−1) points
 (6, 18, 36 … 270), top level 10, about three months at three chores a day. It never goes down.
+
+Confirmed 2026-12-30: **six cats, a pet shop, open to everyone, and a way to start over.** The page offers only
+the cats that exist in the new drawing (蓝猫, 梵色 which is the site mascot, 三花, 金渐层, 黑猫, 暹罗); the other
+breeds and the old flat drawings are gone, and a breed comes back when it is drawn this way. A cat is a kitten or
+an adult; there is no old age. Adoption happens in a pet shop: open a cabinet, name the kitten, take it home. The
+shop front is a picture that can be swapped without touching the code around it. Every signed-in member can use `/pet`.
+弃养 asks once more, then the cat is gone for good, its level is lost, and the owner adopts a new kitten that
+starts at level 1. 经验 already earned stays, and no chore or pat pays twice on the same day. Chosen by the
+builder, waiting for the owner's OK: a cat of a retired breed keeps its name, level and bond, and its owner
+picks one of the six on the next visit.
 
 Confirmed 2026-11-19: **The home shelf shows three faces a day, not a live feed.** The home page's
 market strip (`Today's shelf · 今日摊位`) picks exactly three listings per local day — one by views
@@ -208,15 +218,9 @@ No formal standard has been adopted. One accessibility commitment is already rec
 history: the accent color was chosen to hold WCAG AA (4.5:1) contrast. Treat AA as the working floor
 until the owner says otherwise.
 
-## 宠物系统（封闭测试）
-- 状态：仅对 `role = horizon` 开放，其余角色看不到入口、进不去页面、调用接口返回 403。
-- 开关：`Backend/Controller/pet_controller.py` 的 `PET_CLOSED_BETA`；置 False 即全员开放。
-- 测试内容统一放在 `/pet` 页面内，不在其他页面露出入口。
-
 ## 农场（全员开放）
 
-Confirmed 2026-12-25: 农场对所有登录用户开放；没登录的人不能进。宠物仍只有 `role = horizon` 能进；
-农场经验说明里喂猫、摸猫两条对所有人照常显示。（2026-12-20 起曾为仅 `horizon` 可见的封闭测试。）
+Confirmed 2026-12-25: 农场对所有登录用户开放；没登录的人不能进。（2026-12-20 起曾为仅 `horizon` 可见的封闭测试。）
 
 Confirmed 2026-12-25: 农场购买不能重复扣金币：等结果时按钮锁住；每次购买有唯一编号，同一编号只扣一次；
 扣钱和发货要么都成功，要么都不发生。

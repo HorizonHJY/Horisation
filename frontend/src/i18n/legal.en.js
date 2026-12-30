@@ -82,7 +82,7 @@ export default {
       ] },
       { h: '4. What others can see', body: [
         'Profiles, trade posts, housing posts, tasks, board messages, reviews and published travel guides are public: visitors who are not signed in can see them too. Your profile shows your username, display name, photo, bio, level, the date you joined and your zodiac sign (you can hide the sign in Settings). Your birthday and gender are not shown.',
-        'Others can see whether you are online. Friends can see your farm and your MBTI result; you can keep the MBTI result to yourself or make it public.',
+        'Others can see whether you are online. Signed-in members can see your virtual cat (name, breed and level) on your profile. Friends can see your farm and your MBTI result; you can keep the MBTI result to yourself or make it public.',
         'Everyone in a group, including people who join later, can read its messages.',
         'Bills and travel plans: any signed-in member who has the code can open and change them. A trip\'s share link shows its name and number of days to anyone.',
         'Photos are stored at public web addresses: anyone who has the address can open one, including photos sent in chats.',

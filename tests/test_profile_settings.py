@@ -66,11 +66,10 @@ class ProfileSettingsTest(unittest.TestCase):
         app.register_blueprint(scope['auth_bp'])
         app.register_blueprint(scope['friends_bp'])
         self.client = app.test_client()
-        # Unrelated public XP/pet cards are not under test.
+        # Unrelated public XP cards are not under test.
         stubs = {
             'xp_db': SimpleNamespace(public_summary=lambda *args: {}),
-            'pet_db': SimpleNamespace(public_card=lambda *args: None),
-            'pet_controller': SimpleNamespace(PET_CLOSED_BETA=True),
+            'pet_db': SimpleNamespace(public_card=lambda owner, viewer: {'name': 'Mochi'}),
         }
         self.modules = patch.dict(sys.modules, {f'Backend.Controller.{k}': v for k, v in stubs.items()})
         self.modules.start()
@@ -104,6 +103,12 @@ class ProfileSettingsTest(unittest.TestCase):
     def save(self, data):
         self.as_user('owner')
         return self.client.patch('/api/auth/me/settings', json=data)
+
+    def test_only_members_who_are_not_blocked_see_the_cat(self):
+        self.assertNotIn('pet', self.public(None))
+        self.assertEqual(self.public('friend')['pet'], {'name': 'Mochi'})
+        moderation_db.block('owner', 'friend')
+        self.assertNotIn('pet', self.public('friend'))
 
     def test_language_defaults_for_orm_and_raw_inserts(self):
         self.assertEqual(db.db_get_user('owner')['lang'], '')

@@ -128,11 +128,10 @@ test('entries the viewer may not open are dropped, by the sidebar gate', () => {
   }
 })
 
-test('Farm and Online Gomoku are open to every signed-in role, Pet to horizon, none to a guest', () => {
+test('Pet, Farm and Online Gomoku are open to every signed-in role, none to a guest', () => {
   const item = (to) => NAV_ITEMS.find(i => i.to === to)
   for (const role of ['horizon', 'admin', 'svip', 'vip', 'user']) {
-    for (const to of ['/farm', '/fun/gomoku-online']) assert.ok(navAllowed(item(to), user(role)), `${role}: ${to}`)
-    assert.equal(navAllowed(item('/pet'), user(role)), role === 'horizon', role)
+    for (const to of ['/pet', '/farm', '/fun/gomoku-online']) assert.ok(navAllowed(item(to), user(role)), `${role}: ${to}`)
   }
   for (const to of ['/farm', '/fun/gomoku-online', '/pet']) assert.equal(navAllowed(item(to), null), false, to)
 })

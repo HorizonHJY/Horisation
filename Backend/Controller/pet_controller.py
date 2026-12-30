@@ -6,55 +6,26 @@ the meters, the once-a-day constraint and the decay live in pet_db.
   GET   /api/pet/me          my cat + meters + stage + level + what is done today
   POST  /api/pet/adopt       {breed, name}
   PATCH /api/pet/me          {name?, breed?}   change the name, the breed or both
+  DELETE /api/pet/me         abandon the cat; the next one starts at level 1
   POST  /api/pet/care        {action: feed|play|brush}
   POST  /api/pet/pet         {username}         a visitor's pat, once a day
-  GET   /api/pet/breeds      the ten breeds, for the adoption picker
 """
-
-from functools import wraps
 
 from flask import Blueprint, jsonify, request
 
 from Backend.Controller.auth_controller import login_required
 from Backend.Controller import pet_db, xp_db
+from Backend.Service.visibility import exclude_for
 
 pet_bp = Blueprint('pet', __name__, url_prefix='/api/pet')
-
-# Closed beta: the pet section is open to horizon only while the mechanic
-# is still being validated with the owner. Flip this to False to open it
-# to every member; nothing else in this module needs to change.
-PET_CLOSED_BETA = True
-
-
-def _horizon_only(f):
-    """403 everyone but horizon while PET_CLOSED_BETA is on.
-
-    Sits inside @login_required, so request.current_user is already set.
-    """
-    @wraps(f)
-    def wrapper(*args, **kwargs):
-        if PET_CLOSED_BETA and request.current_user.get('role') != 'horizon':
-            return jsonify({'ok': False, 'error': 'Pet is in closed testing.'}), 403
-        return f(*args, **kwargs)
-    return wrapper
 
 
 def _me() -> str:
     return request.current_user['username']
 
 
-@pet_bp.route('/breeds', methods=['GET'])
-@login_required
-@_horizon_only
-def breeds():
-    return jsonify({'ok': True, 'breeds': [
-        {'slug': slug, 'zh': zh, 'en': en} for slug, (zh, en) in pet_db.BREEDS.items()
-    ], 'max_name': pet_db.MAX_NAME_CHARS})
-
-
 @pet_bp.route('/me', methods=['GET'])
 @login_required
-@_horizon_only
 def me():
     pet = pet_db.get_pet(_me())
     return jsonify({'ok': True, 'pet': pet})
@@ -62,7 +33,6 @@ def me():
 
 @pet_bp.route('/adopt', methods=['POST'])
 @login_required
-@_horizon_only
 def adopt():
     data = request.get_json(silent=True) or {}
     pet, err = pet_db.adopt(_me(), str(data.get('breed') or ''), data.get('name'))
@@ -74,7 +44,6 @@ def adopt():
 
 @pet_bp.route('/me', methods=['PATCH'])
 @login_required
-@_horizon_only
 def update():
     data = request.get_json(silent=True) or {}
     pet, err = pet_db.update(_me(), data.get('name'), data.get('breed'))
@@ -83,9 +52,15 @@ def update():
     return jsonify({'ok': True, 'pet': pet})
 
 
+@pet_bp.route('/me', methods=['DELETE'])
+@login_required
+def abandon():
+    pet_db.abandon(_me())
+    return jsonify({'ok': True})
+
+
 @pet_bp.route('/care', methods=['POST'])
 @login_required
-@_horizon_only
 def care():
     data = request.get_json(silent=True) or {}
     action = str(data.get('action') or '')
@@ -104,7 +79,6 @@ def care():
 
 @pet_bp.route('/pet', methods=['POST'])
 @login_required
-@_horizon_only
 def touch():
     data = request.get_json(silent=True) or {}
     owner = str(data.get('username') or '').strip()
@@ -113,6 +87,8 @@ def touch():
         return jsonify({'ok': False, 'error': 'Who?'}), 400
     if owner == actor:
         return jsonify({'ok': False, 'error': 'That is your own cat.'}), 403
+    if not exclude_for(actor).allows('user', owner, owner):      # blocked either way, or hidden
+        return jsonify({'ok': False, 'error': 'User not found'}), 404
     card, err, applied = pet_db.touch(owner, actor)
     if err:
         return jsonify({'ok': False, 'error': err}), 404

@@ -96,9 +96,7 @@ export const NAV_SECTIONS = [
       {
         key: 'games', to: '/fun/games', icon: Gamepad2, label: 'nav.games',
         items: [
-          /* Pet is a horizon-only closed beta; mirror PET_CLOSED_BETA here and
-             in App.jsx when opening it. Farm is open to every member. */
-          { to: '/pet',               icon: Cat,    label: 'nav.pet',    card: 'pet', roleOnly: 'horizon' },
+          { to: '/pet',               icon: Cat,    label: 'nav.pet',    card: 'pet' },
           { to: '/farm',              icon: Sprout, label: 'nav.farm',   card: 'farm' },
           { to: '/fun/gomoku-online', icon: Globe,  label: 'nav.gomoku', card: 'gomoku' },
         ],

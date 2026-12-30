@@ -108,7 +108,7 @@ function PetCard({ pet }) {
   if (!pet) {
     return (
       <Link to='/pet' className='pet-card pet-card--empty'>
-        <span className='pet-card__art'><Cat breed='orange' stage='kitten' size={56} title={t('profile.pet.kittenTitle')} /></span>
+        <span className='pet-card__art'><Cat breed='tuxedo' stage='kitten' size={56} title={t('profile.pet.kittenTitle')} /></span>
         <span className='pet-card__body'>
           <span className='pet-card__name'>{t('profile.pet.adopt')}</span>
           <span className='pet-card__line'>{t('profile.pet.adoptHint')}</span>
@@ -122,7 +122,7 @@ function PetCard({ pet }) {
       <span className='pet-card__art'><Cat breed={pet.breed} stage={pet.stage} size={56} title={pet.name} /></span>
       <span className='pet-card__body'>
         <span className='pet-card__name'>{pet.name} <span className='pet-pill pet-pill--sm'>Lv.{pet.level} · {lang === 'zh' ? (pet.stage_zh || pet.stage_en) : (pet.stage_en || pet.stage_zh)}</span></span>
-        <span className='pet-card__line'>{pet.line}</span>
+        <span className='pet-card__line'>{t(`pet.line.${pet.line}`)}</span>
       </span>
       <i className='fas fa-chevron-right pet-card__chev' aria-hidden='true' />
     </Link>
@@ -790,7 +790,7 @@ export default function Profile() {
         </div>
 
         {xp && <XpProgress xp={xp} />}
-        {user?.role === 'horizon' && pet !== undefined && <PetCard pet={pet} />}
+        {pet !== undefined && <PetCard pet={pet} />}
       </div>
 
       <TabBar name='settings-tab' label={t('profile.sectionsAria')} value={tab} onChange={openTab}

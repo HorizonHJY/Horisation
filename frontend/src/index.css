@@ -6195,47 +6195,91 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-family: var(--font-display); font-weight: 700; font-size: 1.5rem;
   margin: 0 0 4px; color: var(--text-primary);
 }
-.pet-h__zh { font-family: var(--font-serif-cn); font-size: .95rem; font-weight: 500; color: var(--text-muted); margin-left: 8px; }
 .pet-lead { color: var(--text-secondary); margin: 0 0 16px; }
 .pet-error { color: var(--danger-text); font-size: .84rem; }
 .pet-lead.pet-error { font-size: inherit; }
 
-/* Adoption: ten cards in one horizontal strip */
-.pet-breeds {
-  display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px;
-  scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-}
+/* The breeds: three to a row, on the page and in the dialog */
+.pet-breeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .pet-breed {
-  flex: 0 0 auto; width: 128px; scroll-snap-align: start;
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 12px 8px 10px; border-radius: var(--radius-lg);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 16px 0 12px; border-radius: var(--radius-lg);
   background: var(--bg-surface); border: 1.5px solid var(--border-soft);
-  color: var(--text-primary); cursor: pointer;
+  color: var(--text-primary); cursor: pointer; overflow: hidden;   /* the cat's canvas is wider than its card */
   transition: border-color .15s ease, transform .15s ease, background .15s ease;
 }
 .pet-breed:hover { border-color: var(--border-medium); transform: translateY(-2px); }
 .pet-breed.is-picked { border-color: var(--accent-text); background: var(--accent-soft); }
 .pet-breed__art {
-  display: grid; place-items: center; width: 100px; height: 100px; border-radius: 50%;
+  --cat: 88px; display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%;
   background: var(--bg-subtle);
 }
-.pet-breed__en { font-size: .84rem; font-weight: 600; margin-top: 6px; white-space: nowrap; }
-/* In the dialog: every breed in view, three a row on a phone, two rows of five wider */
-.modal-body .pet-breeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; overflow: visible; padding: 0; }
-.modal-body .pet-breed { width: auto; padding-inline: 0; overflow: hidden; }   /* the drawn cat's canvas is wider than its card */
-.modal-body .pet-breed__art { width: 88px; height: 88px; }
-.modal-body .pet-breed__en { white-space: normal; }
-@media (min-width: 992px) { .modal-body .pet-breeds { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; } }
-.pet-breed__zh { font-family: var(--font-serif-cn); font-size: .78rem; color: var(--text-muted); }
+.pet-breed__en { font-size: .84rem; font-weight: 600; }
+@media (min-width: 576px) { .pet-breed__art { --cat: 128px; width: 144px; height: 144px; } }
 
-.pet-adopt__form { margin-top: 14px; max-width: 440px; }
-.pet-adopt__label { font-weight: 500; font-size: .9rem; margin-bottom: 6px; display: block; }
-.pet-adopt__row { display: flex; gap: 10px; }
-.pet-adopt__input { flex: 1 1 auto; min-width: 0; min-height: var(--tap-min); }
-.pet-adopt__btn { flex: 0 0 auto; min-height: var(--tap-min); padding-inline: 22px; }
-.pet-adopt__meta { display: flex; align-items: center; gap: 12px; margin-top: 6px; min-height: 1.3em; }
-.pet-adopt__count { font-size: .78rem; color: var(--text-muted); }
+/* The pet shop (components/PetShop.jsx). Everything inside the scene is in the units of the
+   picture (lib/petShop.js); one transform fits it to the page and moves in on a cabinet. */
+.pet-shop { max-width: none; --night: #b3a08c; --wall: linear-gradient(#efe3cb, #dcc9a6); }
+[data-theme="dark"] .pet-shop { --night: #46548a; --wall: linear-gradient(#262d45, #1a2036); }
+[data-theme="dark"] .pet-shop:not(.is-browse) { --night: #3c4678; }
+.pet-shop__frame { position: relative; margin: 0 auto; }
+[data-theme="dark"] .pet-shop__frame:not(.is-near) { background: radial-gradient(closest-side, rgba(255, 196, 120, .16), transparent); }
+.pet-shop__frame.is-near {
+  overflow: hidden; border-radius: 24px; background: var(--wall);
+  box-shadow: 0 0 0 2px #4a3222, 0 16px 40px rgba(50, 28, 12, .22);
+}
+.pet-shop__scene { position: relative; transform-origin: 0 0; opacity: 0; transition: transform .9s cubic-bezier(.3, 0, .2, 1), opacity .3s ease; }
+.pet-shop__scene.is-ready { opacity: 1; }
+.pet-shop__front, .pet-shop__door, .pet-shop__shade { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; }
+.pet-shop__sign, .pet-shop__plate {
+  position: absolute; display: grid; place-items: center; white-space: nowrap;
+  font-family: var(--font-serif-cn); font-weight: 700; line-height: 1;
+}
+.pet-shop__sign { color: #f5dfa8; font-size: 31px; letter-spacing: .32em; text-indent: .32em; text-shadow: 0 1px 0 #7d5418, 0 2px 4px rgba(10, 20, 14, .7); }
+.pet-shop__plate { color: #2f1d12; font-size: 16px; }
+.is-phone .pet-shop__sign { font-size: 22px; }
+.is-phone .pet-shop__plate { font-size: 13px; }
+:lang(en) .pet-shop__sign { letter-spacing: 0; text-indent: 0; transform: scale(.86); }   /* clear of the paws */
+.pet-shop__cell { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; }
+.pet-shop__cell:disabled { cursor: default; }
+.pet-shop__cell:focus-visible { outline: 3px solid #ffd873; outline-offset: 2px; z-index: 1; }
+.pet-shop__cell.is-picked { z-index: 3; }              /* above the shade: this one stays lit */
+.is-pick .pet-shop__cell.is-picked { box-shadow: 0 0 0 2px #ffe08f, 0 0 24px 4px rgba(255, 208, 110, .75); }
+.pet-shop__cat { position: absolute; left: 50%; top: 0; transform-origin: 0 100%; transition: transform .6s ease .3s; }
+.pet-shop__cat::before {
+  content: ""; position: absolute; left: calc(var(--u) * -.9); bottom: calc(var(--u) * -.14);
+  width: calc(var(--u) * 1.9); height: calc(var(--u) * .34);
+  background: radial-gradient(closest-side, rgba(48, 24, 10, .5), transparent);
+}
+@media (prefers-reduced-motion: reduce) { .pet-shop__cat { transition-delay: 0s; } }
+.is-near .is-picked .pet-shop__cat { transform: translateY(7%) scale(1.12); }
+.pet-shop__door { transform-origin: 0 50%; transition: transform .8s cubic-bezier(.4, 0, .2, 1); }
+@media (hover: hover) { .is-browse .pet-shop__cell:hover .pet-shop__door { transform: perspective(900px) rotateY(-16deg); } }
+.is-near .is-picked .pet-shop__door { transform: perspective(900px) rotateY(-116deg); }
+.pet-shop__meow {
+  position: absolute; right: 6%; top: -4%; padding: 6px 12px; border-radius: 16px 16px 16px 4px;
+  background: #fffaf0; border: 1.5px solid #38241a; color: #38241a;
+  font-family: var(--font-serif-cn); font-size: 14px; font-weight: 700; line-height: 1;
+}
+.pet-shop__shade {
+  z-index: 2; pointer-events: none; mix-blend-mode: multiply; background-color: var(--night);
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%; opacity: 0; transition: opacity .3s ease;
+}
+[data-theme="dark"] .pet-shop__shade, .pet-shop:not(.is-browse) .pet-shop__shade { opacity: 1; }
+.pet-shop__card {
+  position: absolute; right: 40px; top: 50%; width: 360px; padding: 24px; transform: translateY(-50%);
+  border-radius: 16px; background: var(--bg-surface); border: 1px solid var(--border-soft);
+  box-shadow: 0 24px 56px rgba(50, 28, 12, .28);
+}
+.pet-shop__card .pet-h { margin-bottom: 8px; outline: 0; }
+.pet-shop__card .pet-lead { margin-bottom: 24px; }
+.is-phone .pet-shop__card { left: 16px; right: 16px; top: auto; bottom: 16px; width: auto; padding: 20px; transform: none; }
+.is-phone .pet-shop__card .pet-lead { margin-bottom: 16px; }
+.pet-shop__label { display: block; margin-bottom: 8px; font-size: .9rem; font-weight: 500; }
+.pet-shop__card .form-control, .pet-shop__buttons .btn { min-height: var(--tap-min); }
+.pet-shop__meta { display: flex; gap: 12px; margin: 4px 0 16px; font-size: .78rem; color: var(--text-muted); }
+.pet-shop__buttons { display: flex; gap: 12px; }
+.pet-shop__buttons .btn { flex: 1; }
 
 /* The cat at home */
 .pet-home { position: relative; display: flex; flex-direction: column; align-items: center; }
@@ -6249,63 +6293,13 @@ button.fr-chip:hover { filter: brightness(.96); }
   box-shadow: inset 0 0 0 1px rgba(0,0,0,.04), inset 0 -40px 60px -40px rgba(120, 100, 60, .18);
   contain: layout paint;
 }
-.pet-stage__art { width: 75%; height: 75%; }
 @media (max-width: 575.98px) {
   .pet-stage { height: 300px; }
 }
 
 /* The live cat inside the stage */
 .catlive { user-select: none; -webkit-user-select: none; }
-.catlive__flip svg { pointer-events: none; }
-.catlive__body-g { transform-origin: 80px 90px; animation: catlive-breathe 2.6s ease-in-out infinite; }
-.catlive__tail-g { transform-origin: 30px 72px; animation: catlive-tail 2.6s ease-in-out infinite; }
-.catlive__head { transition: transform .25s ease; }
-@keyframes catlive-breathe {
-  0%, 100% { transform: scale(1); }
-  50%      { transform: scale(1.015, 1.025); }
-}
-@keyframes catlive-tail {
-  0%, 100% { transform: rotate(-3deg); }
-  50%      { transform: rotate(6deg); }
-}
-@keyframes catlive-leg-a {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-3px); }
-}
-@keyframes catlive-leg-b {
-  0%, 100% { transform: translateY(-3px); }
-  50%      { transform: translateY(0); }
-}
-.catlive--walk .catlive__leg--fl,
-.catlive--walk .catlive__leg--br { animation: catlive-leg-a .32s linear infinite; }
-.catlive--walk .catlive__leg--fr,
-.catlive--walk .catlive__leg--bl { animation: catlive-leg-b .32s linear infinite; }
-.catlive--walk .catlive__tail-g { animation-duration: 1.2s; }
 
-/* Sit: body settles, front legs tuck. */
-.catlive--sit .catlive__body-g { transform: translateY(4px) scaleY(1.06); }
-.catlive--sit .catlive__leg--fl,
-.catlive--sit .catlive__leg--fr { transform: translateY(6px); opacity: .25; }
-.catlive--sit .catlive__tail-g { animation-duration: 4s; }
-
-/* Sleep: head rests, breathing slows, eyes closed (drawn as an arc by CatSvg). */
-.catlive--sleep .catlive__body-g { animation-duration: 4.5s; }
-.catlive--sleep .catlive__head   { transform: translate(-2px, 10px) rotate(-10deg); }
-.catlive--sleep .catlive__leg--fl,
-.catlive--sleep .catlive__leg--fr { opacity: 0; }
-.catlive--sleep .catlive__tail-g  { animation-duration: 6s; }
-
-/* A tiny pounce when the cat is clicked. */
-.catlive--pounce .catlive__body-g { transform: scale(1.1, .9); }
-.catlive--pounce .catlive__head   { transform: translateY(2px); }
-
-@media (prefers-reduced-motion: reduce) {
-  .catlive__body-g,
-  .catlive__tail-g,
-  .catlive--walk .catlive__leg { animation: none !important; }
-  .catlive__head,
-  .catlive__flip { transition: none !important; }
-}
 .pet-title { text-align: center; width: 100%; }
 .pet-title__name {
   font-family: var(--font-display); font-weight: 700; font-size: 1.7rem; margin: 0;
@@ -6338,7 +6332,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 .pet-meters { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 10px; margin: 18px auto 0; }
 .pet-meter__row { display: flex; justify-content: space-between; align-items: baseline; font-size: .84rem; color: var(--text-secondary); }
 .pet-meter__label { font-weight: 600; color: var(--text-primary); }
-.pet-meter__zh { font-family: var(--font-serif-cn); font-weight: 500; color: var(--text-muted); margin-left: 4px; }
 .pet-meter__num { font-family: var(--font-display); font-weight: 700; color: var(--text-primary); }
 .pet-meter__bar { height: 6px; border-radius: 999px; background: var(--bg-subtle); overflow: hidden; margin-top: 4px; }
 .pet-meter__fill {
@@ -6370,6 +6363,11 @@ button.fr-chip:hover { filter: brightness(.96); }
 .pet-action.is-done .pet-action__zh { color: var(--success-text); }
 .pet-done { font-family: var(--font-serif-cn); color: var(--text-muted); font-size: .86rem; margin: 16px 0 0; text-align: center; }
 .pet-done + .pet-done { margin-top: 4px; }
+.pet-abandon {
+  min-height: var(--tap-min); margin-top: 32px; padding: 0 16px; border: 0; background: transparent;
+  color: var(--text-muted); font-size: .84rem; cursor: pointer;
+}
+.pet-abandon:hover { color: var(--danger-text); text-decoration: underline; }
 .pet-toast {
   position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
   background: var(--text-primary); color: var(--bg-surface); padding: 8px 16px; border-radius: 999px;
@@ -6394,7 +6392,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* `.card` is a flex column in Bootstrap; this one is a row. */
 .pet-visit.card { display: flex; flex-direction: row; align-items: center; gap: 14px; padding: 14px 16px; flex-wrap: wrap; }
 .pet-visit__art { --cat: 80px; flex: 0 0 auto; width: 96px; height: 96px; border-radius: 50%; background: var(--bg-subtle); display: grid; place-items: center; }
-.pet-visit__art svg { width: var(--cat); height: var(--cat); }
 .pet-visit__body { flex: 1 1 160px; min-width: 0; }
 .pet-visit__name { font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pet-visit__breed { font-size: .84rem; color: var(--text-muted); }
@@ -6406,7 +6403,6 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-weight: 600; cursor: pointer; transition: background .15s ease;
 }
 .pet-touch i { font-size: .9rem; margin-bottom: 2px; }
-.pet-touch__zh { font-family: var(--font-serif-cn); font-size: .72rem; font-weight: 500; }
 .pet-touch:hover:not(:disabled) { background: var(--accent); color: #fff; }
 .pet-touch.is-done, .pet-touch:disabled { background: var(--bg-subtle); border-color: var(--border-soft); color: var(--text-muted); cursor: default; }
 @media (max-width: 575.98px) {
