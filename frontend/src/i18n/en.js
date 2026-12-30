@@ -628,8 +628,12 @@ const en = {
     "menu": {
       "moreFor": "More for {name}",
       "viewProfile": "View profile",
+      "remark": "Edit private name",
       "removeFriend": "Remove friend",
       "addFriend": "Add friend"
+    },
+    "remark": {
+      "title": "Private name"
     },
     "msg": {
       "actions": "Message actions",

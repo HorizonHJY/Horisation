@@ -51,7 +51,7 @@ function FriendPicker({ bill, busy, setBusy, onRefresh, onClose, showToast }) {
      still carries the server's legacy username fallback, so reading it would
      label this row with a login. `??` keeps a tab served by an older build
      working. */
-  const labelOf = (f) => ((f?.display_name_raw ?? f?.display_name) || '').trim() || t('common.member')
+  const labelOf = (f) => (f?.remark || (f?.display_name_raw ?? f?.display_name) || '').trim() || t('common.member')
 
   function toggle(username) {
     setRefused([])

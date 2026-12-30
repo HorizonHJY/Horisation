@@ -9,6 +9,7 @@ import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
 import ImageCropModal from '../components/ImageCropModal'
 import { useI18n } from '../i18n'
+import { nameForMe } from '../lib/friendName'
 import { isNativeApp } from '../lib/platform'
 import { validatePassword } from '../utils'
 import Cat from '../components/CatArt'
@@ -222,9 +223,9 @@ function PersonChip({ person }) {
     <span className='contact-access__person'>
       {person.avatar_url
         ? <img src={person.avatar_url} alt='' width='32' height='32' className='contact-access__avatar' />
-        : <span className='contact-access__avatar contact-access__avatar--initial' aria-hidden='true'>{person.display_name?.[0]?.toUpperCase()}</span>}
+        : <span className='contact-access__avatar contact-access__avatar--initial' aria-hidden='true'>{nameForMe(person)?.[0]?.toUpperCase()}</span>}
       <span className='contact-access__name'>
-        <span className='fw-medium'>{person.display_name || t('common.member')}</span>
+        <span className='fw-medium'>{nameForMe(person) || t('common.member')}</span>
         {person.stale && <span className='text-muted small'> · {t('profile.contact.noLongerFriend')}</span>}
       </span>
     </span>
@@ -852,7 +853,7 @@ export default function Profile() {
                         <li className='contact-access__row' key={p.username}>
                           <PersonChip person={p} />
                           <button type='button' className='btn btn-sm btn-outline-secondary' onClick={() => revokeFriend(p.username)}
-                            aria-label={t('profile.contact.removeAria', { name: p.display_name })}>{t('profile.contact.remove')}</button>
+                            aria-label={t('profile.contact.removeAria', { name: nameForMe(p) })}>{t('profile.contact.remove')}</button>
                         </li>
                       ))}
                     </ul>
@@ -869,7 +870,7 @@ export default function Profile() {
                         <li className='contact-access__row' key={p.username}>
                           <PersonChip person={p} />
                           <button type='button' className='btn btn-sm btn-outline-primary' onClick={() => allowFriend(p.username)}
-                            aria-label={t('profile.contact.addAria', { name: p.display_name })}>{t('profile.contact.add')}</button>
+                            aria-label={t('profile.contact.addAria', { name: nameForMe(p) })}>{t('profile.contact.add')}</button>
                         </li>
                       ))}
                     </ul>

@@ -627,8 +627,12 @@ const zh = {
     "menu": {
       "moreFor": "关于 {name} 的更多操作",
       "viewProfile": "查看主页",
+      "remark": "设置备注",
       "removeFriend": "删除好友",
       "addFriend": "加好友"
+    },
+    "remark": {
+      "title": "好友备注"
     },
     "msg": {
       "actions": "消息操作",

@@ -8,6 +8,7 @@ import { Avatar, ChatHead, RowMenu, SendButton, StickerPanel, dayLabel, listTime
 import { ChatBubble, RecalledLine, ReplyBar, messageActions, useJumpToMessage } from '../components/ChatBubble'
 import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
+import FriendRemark from '../components/FriendRemark'
 import HandLoader from '../components/HandLoader'
 import LoadState from '../components/LoadState'
 import Modal, { ConfirmDialog } from '../components/Modal'
@@ -15,6 +16,7 @@ import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } 
 import { useI18n, usePageTitle, errText } from '../i18n'
 import OfferSheet from '../components/OfferSheet'
 import { isOfferExpired } from '../lib/offers'
+import { nameForMe } from '../lib/friendName'
 import { parseTs } from '../i18n/fmt'
 import { useAuth, useNotifications } from '../App'
 import { mbtiChipClass, mbtiLabel } from '../lib/mbti'
@@ -882,6 +884,7 @@ export default function Friends() {
   const [sharedContacts, setSharedContacts] = useState([])  // approved contact reqs where I am to_user
   // contactStatusMap: { [username]: 'pending' | 'approved' | 'declined' | 'hidden' }
   const [contactStatusMap, setContactStatusMap] = useState({})
+  const [remarkFor, setRemarkFor] = useState(null)               // the friend whose remark is being written
   const [confirmUnfriend, setConfirmUnfriend] = useState(null)   // { username, display_name }
   // Someone clicked Share but has no phone/WeChat on their own profile:
   // nudge them to fill one first, since the other side will see a blank card.
@@ -995,8 +998,11 @@ export default function Friends() {
     if (window.matchMedia('(max-width: 1023.98px)').matches && window.scrollY) window.scrollTo(0, 0)
   }, [paneKey])
 
-  const friendSet = new Set(friends.map(f => f.username))
-  const isFriend  = (username) => friendSet.has(username)
+  const friendOf = new Map(friends.map(f => [f.username, f]))
+  const isFriend = (username) => friendOf.has(username)
+  /** What this screen calls someone: my remark for a friend, else their own name. */
+  const nameOf = (p) => nameForMe({ ...p, remark: friendOf.get(p.username)?.remark })
+  const senderOf = (r) => nameOf({ username: r.from_user, display_name: r.from_display || r.from_user })
 
   // ── Data loaders ────────────────────────────────────────────────────────────
   async function loadConversations() {
@@ -1625,7 +1631,7 @@ export default function Friends() {
       const sys = parseSystemMessage(card.content)
       if (scroll) scrollToMessage(card.id)
       setContactModal({
-        name: sys.data.owner_name || activeChat.display_name,
+        name: nameOf(activeChat),
         ...(sys.data.fields || {}),
         shared_at: card.created_at,
       })
@@ -1846,7 +1852,7 @@ export default function Friends() {
   const showContact = async (person) => {
     const d = await api.get(`/api/friends/${person.username}/contact`)
     if (d.ok) setContactModal({
-      name: person.display_name,
+      name: nameOf(person),
       phone: d.phone, wechat: d.wechat,
       address: d.address, address2: d.address2, postal_code: d.postal_code,
     })
@@ -1904,6 +1910,7 @@ export default function Friends() {
   const personMenu = (p) => {
     const items = [{ label: t('friends.menu.viewProfile'), icon: 'fa-user', onClick: () => navigate(`/u/${p.username}`) }]
     if (isFriend(p.username)) {
+      items.push({ label: t('friends.menu.remark'), icon: 'fa-pen', onClick: () => setRemarkFor(friendOf.get(p.username)) })
       items.push({ label: t('friends.menu.removeFriend'), icon: 'fa-user-minus', danger: true,
                    onClick: () => setConfirmUnfriend(p) })
     } else if (!sentSet.has(p.username)) {
@@ -1943,13 +1950,13 @@ export default function Friends() {
       no: 'friends.requests.notNow',   onNo: r => respondContact(r.id, 'decline', r.from_user) },
     { title: 'friends.requests.sharedSection', rows: sharedContacts,
       sub: () => t('friends.requests.canSee'),
-      no: 'friends.requests.stopSharing', onNo: r => revokeContact(r.id, r.from_display || r.from_user) },
+      no: 'friends.requests.stopSharing', onNo: r => revokeContact(r.id, senderOf(r)) },
   ]
 
   const matches = (...names) => names.join(' ').toLowerCase().includes(chatFilter.trim().toLowerCase())
   const newestFirst = (a, b) => parseTs(b.last_at || 0) - parseTs(a.last_at || 0)
   const groupRows = groups.filter(g => matches(g.name)).sort(newestFirst)
-  const chatRows  = conversations.filter(c => matches(c.display_name, c.username)).sort(newestFirst)
+  const chatRows  = conversations.filter(c => matches(nameOf(c), c.display_name, c.username)).sort(newestFirst)
   // Looking for something shows every match, folded or not.
   const showGroups   = !groupsFolded || !!chatFilter.trim()
   const groupsUnread = groupRows.reduce((n, g) => n + (groupUnread[g.id] || 0), 0)
@@ -1959,10 +1966,10 @@ export default function Friends() {
   }
   const talkedTo = new Set(conversations.map(c => c.username))
   const friendsNoChat = friends
-    .filter(f => !talkedTo.has(f.username) && matches(f.display_name, f.username))
-    .sort((a, b) => a.display_name.localeCompare(b.display_name))
+    .filter(f => !talkedTo.has(f.username) && matches(nameOf(f), f.display_name, f.username))
+    .sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
 
-  const chatNameOf = (username) => username === user.username ? t('friends.you') : activeChat.display_name
+  const chatNameOf = (username) => username === user.username ? t('friends.you') : nameOf(activeChat)
   /** What a bubble or the reply bar shows of another message. */
   const quoteOf = ({ sender, content }) => ({
     name: chatNameOf(sender),
@@ -2047,10 +2054,15 @@ export default function Friends() {
         </Modal>
       )}
 
+      {remarkFor && (
+        <FriendRemark friend={remarkFor} onClose={() => setRemarkFor(null)}
+                      onSaved={remark => setFriends(prev => prev.map(f => f.username === remarkFor.username ? { ...f, remark } : f))} />
+      )}
+
       {confirmUnfriend && (
         <ConfirmDialog
           title={t('friends.unfriend.title')}
-          message={t('friends.unfriend.message', { name: confirmUnfriend.display_name })}
+          message={t('friends.unfriend.message', { name: nameOf(confirmUnfriend) })}
           confirmLabel={t('friends.unfriend.confirm')}
           onConfirm={unfriend}
           onClose={() => setConfirmUnfriend(null)}
@@ -2159,7 +2171,7 @@ export default function Friends() {
               {!chatFilter.trim() && (
                 <ChatRow avatar={<span className="fr-bell"><i className="fas fa-bell" aria-hidden="true" /></span>}
                          name={t('friends.requests.title')} count={requests.length}
-                         last={requests[0] ? t(requests[0].line, { name: requests[0].from_display || requests[0].from_user, group: requests[0].group_name })
+                         last={requests[0] ? t(requests[0].line, { name: senderOf(requests[0]), group: requests[0].group_name })
                                            : t('friends.requests.empty')}
                          onClick={() => setView('requests')} />
               )}
@@ -2183,8 +2195,8 @@ export default function Friends() {
               {groupRows.length > 0 && chatRows.length > 0 && <div className="fr-sec">{t('friends.chats.privateSection')}</div>}
               {chatRows.map(c => (
                 <ChatRow key={c.username} current={activeChat?.username === c.username}
-                         avatar={<Avatar display={c.display_name} avatar={c.avatar_url} size={44} online={onlineSet.has(c.username)} />}
-                         name={c.display_name} time={listTime(c.last_at, t, fmt)} count={c.unread}
+                         avatar={<Avatar display={nameOf(c)} avatar={c.avatar_url} size={44} online={onlineSet.has(c.username)} />}
+                         name={nameOf(c)} time={listTime(c.last_at, t, fmt)} count={c.unread}
                          last={<StickerText text={previewText(c.last_content, c.last_sender === user.username, t, fmt)} />}
                          onClick={() => openChat(c)}>
                   {!c.is_friend && (
@@ -2197,8 +2209,8 @@ export default function Friends() {
               {friendsNoChat.length > 0 && <div className="fr-sec">{t('friends.chats.noMessagesSection')}</div>}
               {friendsNoChat.map(f => (
                 <ChatRow key={f.username} current={activeChat?.username === f.username}
-                         avatar={<Avatar display={f.display_name} avatar={f.avatar_url} size={44} online={onlineSet.has(f.username)} />}
-                         name={f.display_name} last={<i>{t('friends.chats.sayHello')}</i>}
+                         avatar={<Avatar display={nameOf(f)} avatar={f.avatar_url} size={44} online={onlineSet.has(f.username)} />}
+                         name={nameOf(f)} last={<i>{t('friends.chats.sayHello')}</i>}
                          onClick={() => openChat(f)} />
               ))}
               {groupRows.length + chatRows.length + friendsNoChat.length === 0 && (
@@ -2224,9 +2236,9 @@ export default function Friends() {
                   {s.rows.map(r => (
                     <div key={r.id} className="fr-row fr-row--stack">
                       <span className="fr-row__hit fr-row__hit--static">
-                        <Avatar display={r.from_display || r.from_user} avatar={r.from_avatar} size={44} />
+                        <Avatar display={senderOf(r)} avatar={r.from_avatar} size={44} />
                         <span className="fr-row__body">
-                          <span className="fr-row__name">{r.from_display || r.from_user}</span>
+                          <span className="fr-row__name">{senderOf(r)}</span>
                           <span className="fr-sub">{s.sub(r)}</span>
                         </span>
                       </span>
@@ -2262,10 +2274,10 @@ export default function Friends() {
                 return (
                   <div key={u.username} className="fr-row">
                     <button type="button" className="fr-row__hit" onClick={() => openChat(u)}
-                            aria-label={t('friends.add.openChatWith', { name: u.display_name })}>
-                      <Avatar display={u.display_name} avatar={u.avatar_url} size={44} />
+                            aria-label={t('friends.add.openChatWith', { name: nameOf(u) })}>
+                      <Avatar display={nameOf(u)} avatar={u.avatar_url} size={44} />
                       <span className="fr-row__body">
-                        <span className="fr-row__name">{u.display_name}</span>
+                        <span className="fr-row__name">{nameOf(u)}</span>
                         <span className="fr-sub">{u.username}</span>
                       </span>
                     </button>
@@ -2278,7 +2290,7 @@ export default function Friends() {
                               <i className="fas fa-user-plus" aria-hidden="true" />{t('friends.add.addFriend')}
                             </button>}
                       <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => openChat(u)}
-                              aria-label={t('friends.add.message', { name: u.display_name })}>
+                              aria-label={t('friends.add.message', { name: nameOf(u) })}>
                         <i className="fas fa-comment-dots" aria-hidden="true" />
                       </button>
                     </span>
@@ -2308,8 +2320,8 @@ export default function Friends() {
             </div>
           ) : (
             <>
-              <ChatHead avatar={<Avatar display={activeChat.display_name} avatar={activeChat.avatar_url} size={36} online={onlineSet.has(activeChat.username)} />}
-                        title={activeChat.display_name}
+              <ChatHead avatar={<Avatar display={nameOf(activeChat)} avatar={activeChat.avatar_url} size={36} online={onlineSet.has(activeChat.username)} />}
+                        title={nameOf(activeChat)}
                         sub={<>
                           {onlineSet.has(activeChat.username) ? t('friends.online') : t('friends.offline')}
                           {!isFriend(activeChat.username) && t('friends.notAFriend')}
@@ -2337,7 +2349,7 @@ export default function Friends() {
                 return (
                   <div className="fr-banner" role="status">
                     <i className="fas fa-address-card" aria-hidden="true" />
-                    <span><strong>{activeChat.display_name}</strong> {t('friends.pane.askedContactBanner')}</span>
+                    <span><strong>{nameOf(activeChat)}</strong> {t('friends.pane.askedContactBanner')}</span>
                     <span className="d-flex gap-2 ms-auto flex-shrink-0">
                       <button type="button" className="btn btn-sm btn-primary"
                               onClick={() => respondContact(req.id, 'approve', req.from_user)}>{t('friends.requests.share')}</button>
@@ -2569,7 +2581,7 @@ export default function Friends() {
                   ref={inputRef} {...stickers.fieldProps}
                   className="fr-compose__in stk-field"
                   placeholder={t('friends.pane.placeholder')}
-                  aria-label={t('friends.pane.messageTo', { name: activeChat.display_name })}
+                  aria-label={t('friends.pane.messageTo', { name: nameOf(activeChat) })}
                   onKeyDown={e => {
                     if (e.key !== 'Enter' || isImeEnter(e)) return
                     e.preventDefault()

@@ -60,7 +60,7 @@ export default {
           'Account: username, password, display name, what you add to your profile (photo, bio, gender, birthday), and when you agreed to the Terms and to the AI notice.',
           'Contact details you choose to enter: email, phone, WeChat, address, postal code.',
           'What you post: trade posts of every kind, housing posts, tasks, board messages, reviews, votes, travel plans and guides, and the photos that go with them. Most photos are kept as you upload them, with any time or place recorded inside the file.',
-          'What happens between you and other members: friends, blocks, reports, price offers, meetups and deals.',
+          'What happens between you and other members: friends, the private names you give them (never shown to them), blocks, reports, price offers, meetups and deals.',
           'Messages: private chats and group chats, with emoji reactions and which message you replied to. They are stored on the server so both sides can read them later. They are not end-to-end encrypted.',
           'Personal tools: memos, notes, birthdays, bills, tarot and BaZi readings (including the birth date, time, place and gender you enter, and the other person\'s in a compatibility reading), test results, game progress.',
           'Use of the site: when you were last active, your sign-in sessions, how often you use the AI features, your points, and which listings you opened. When a visitor who is not signed in opens a listing, the view is recorded with a code worked out from the IP address. The server\'s access log may hold IP addresses.',

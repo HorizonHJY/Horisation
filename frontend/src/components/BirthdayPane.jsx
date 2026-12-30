@@ -6,6 +6,7 @@ import { Toast, useToast } from './ModuleShell'
 import LoadState, { useLoad } from './LoadState'
 import Modal, { ConfirmDialog } from './Modal'
 import { groupBirthdays } from '../lib/birthdayGroups'
+import { nameForMe } from '../lib/friendName'
 import { isImeEnter } from '../lib/enterSubmit'
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1)
@@ -159,7 +160,7 @@ function BirthdayModal({ birthday, onSaved, onClose }) {
                 <select id="hm-bday-friend" name="linked_username" className="form-select" value={form.linked_username} onChange={e => change('linked_username', e.target.value)}>
                   <option value="">{t('birthday.none')}</option>
                   {form.linked_username && !friends.some(f => f.username === form.linked_username) && <option value={form.linked_username}>{t('common.member')}</option>}
-                  {friends.map(f => <option key={f.username} value={f.username}>{f.display_name || t('common.member')}</option>)}
+                  {friends.map(f => <option key={f.username} value={f.username}>{nameForMe(f) || t('common.member')}</option>)}
                 </select>
                 {friendError && <small role="status">{friendError}</small>}
               </div>
