@@ -45,6 +45,7 @@ for (const lang of langs) {
       data: { username: LOGIN.user, password: LOGIN.pass },
     })
     if (!r.ok()) { problems.push(`login ${lang} ${width}: ${r.status()}`); continue }
+    await context.request.put(`${BASE}/api/auth/accept-terms`)   // the consent gate
     await context.request.patch(`${BASE}/api/auth/me/settings`, { data: { lang } })
 
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle' })

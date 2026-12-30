@@ -5,6 +5,7 @@ import { api } from '../api'
 import FlowerCanvas from '../components/FlowerCanvas'
 import { useI18n, LangSwitch } from '../i18n'
 import { loginErrorKey } from '../lib/loginError'
+import LegalLinks from '../components/LegalText'
 import HolidayDecor from '../holiday/HolidayDecor'
 
 export default function Login() {
@@ -222,6 +223,7 @@ export default function Login() {
               >
                 {t('auth.guest')}
               </button>
+              <LegalLinks className="mt-3" />
             </div>
           </div>
 

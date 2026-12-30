@@ -850,7 +850,25 @@ def _user_to_dict(u: User) -> dict:
         'birthday':        u.birthday.isoformat() if u.birthday else '',
         'zodiac_visible':  bool(u.zodiac_visible),
         'created_at':      u.created_at.isoformat() if u.created_at else '',
+        'terms_accepted':  u.terms_accepted_at is not None,
+        'ai_consent':      u.ai_consent_at is not None,
     }
+
+
+def db_mark_consent(username: str, kind: str) -> bool:
+    """Record that a member agreed: `kind` is 'terms' or 'ai'.
+
+    The first time stays: agreeing again does not move the date. False when
+    there is no such account."""
+    column = {'terms': 'terms_accepted_at', 'ai': 'ai_consent_at'}[kind]
+    with Session() as s:
+        u = s.query(User).filter_by(username=username).first()
+        if not u:
+            return False
+        if getattr(u, column) is None:
+            setattr(u, column, datetime.utcnow())
+            s.commit()
+        return True
 
 
 def db_create_user(username: str, password: str, role: str,

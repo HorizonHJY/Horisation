@@ -67,6 +67,7 @@ async function newPage({ lang, width }) {
   }, { l: lang })
   const r = await context.request.post(`${BASE}/api/auth/login`, { data: { username: LOGIN.user, password: LOGIN.pass } })
   if (!r.ok()) throw new Error(`login ${LOGIN.user}: ${r.status()}`)
+  await context.request.put(`${BASE}/api/auth/accept-terms`)   // the consent gate
   await context.request.patch(`${BASE}/api/auth/me/settings`, { data: { lang } })
   const noise = () => errors.filter(e => !/socket\.io|net::ERR_FAILED|Failed to load resource|WebSocket|manifest|sw\.js|cdn\.jsdelivr|fonts/.test(e))
   return { context, page, noise }

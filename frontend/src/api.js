@@ -30,7 +30,30 @@ function failure(message, status, extra = {}) {
 let onLoginRequired = null
 export function setLoginRequiredHandler(fn) { onLoginRequired = fn }
 
+/* A route that sends the member's own words or photo to the AI provider
+   answers 428 AI_CONSENT_REQUIRED until they have agreed once. The app asks
+   (components/AiConsent.jsx sets this hook, and resolves true once the
+   agreement is saved) and the same request then goes out again, so no page
+   has to know about it. Declined, or no hook: the 428 comes back as an
+   ordinary failure. */
+let onAiConsentRequired = null
+export function setAiConsentHandler(fn) { onAiConsentRequired = fn }
+
+export const needsAiConsent = (status, body) => status === 428 && body?.code === 'AI_CONSENT_REQUIRED'
+
+async function withAiConsent(send) {
+  const first = await send()
+  if (!needsAiConsent(first.status, first) || !onAiConsentRequired) return first
+  const agreed = await onAiConsentRequired()
+  // Declined: the pages show `error` as it comes, so say it in their language.
+  return agreed ? send() : { ...first, error: msg('errors.AI_CONSENT_REQUIRED') }
+}
+
 async function request(path, options = {}) {
+  return withAiConsent(() => requestOnce(path, options))
+}
+
+async function requestOnce(path, options = {}) {
   let res
   try {
     res = await fetch(BASE + path, {
@@ -83,7 +106,10 @@ export const api = {
   delete: (path)         => request(path, { method: 'DELETE' }),
 
   // Multipart (file upload) — no JSON header
-  upload: async (path, formData) => {
+  upload: (path, formData) => withAiConsent(() => uploadOnce(path, formData)),
+}
+
+async function uploadOnce(path, formData) {
     let res
     try {
       res = await fetch(BASE + path, { method: 'POST', credentials: 'include', body: formData })
@@ -102,5 +128,4 @@ export const api = {
     } catch {
       return failure(`HTTP ${res.status}`)
     }
-  },
 }

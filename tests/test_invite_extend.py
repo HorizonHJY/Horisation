@@ -100,7 +100,7 @@ def test_extended_end_matches_a_code_created_with_the_same_date(client, code):
 
 
 def test_an_expired_code_signs_people_up_again(client, code):
-    signup = {'username': 'new_friend', 'password': PW, 'invite_code': 'OLD'}
+    signup = {'username': 'new_friend', 'password': PW, 'invite_code': 'OLD', 'accepted_terms': True}
     r = client.post('/api/auth/signup', json=signup)
     assert r.status_code == 403 and r.get_json()['code'] == 'INVITE_INVALID'
     _login(client)

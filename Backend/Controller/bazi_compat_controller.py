@@ -23,7 +23,7 @@ import logging
 import re
 from flask import Blueprint, jsonify, request
 
-from Backend.Controller.auth_controller import login_required
+from Backend.Controller.auth_controller import login_required, ai_consent_required
 from Backend.Controller import bazi_db, bazi_compat_db
 from Backend.Controller.socketio_instance import socketio
 from Backend.Service.ai import ai, today_key
@@ -108,6 +108,7 @@ def _run_reading(rid: str, username: str, role: str | None, chart_a: dict, chart
 
 @bazi_compat_bp.route('/reading', methods=['POST'])
 @login_required
+@ai_consent_required
 def start_reading():
     rid = str((request.get_json(silent=True) or {}).get('reading_id') or '').strip()
     if not rid:
@@ -178,6 +179,7 @@ def _run_followup(fid: str, username: str, role: str | None, payload: dict) -> N
 
 @bazi_compat_bp.route('/readings/<rid>/ask', methods=['POST'])
 @login_required
+@ai_consent_required
 def ask(rid):
     q = _CONTROL.sub('', str((request.get_json(silent=True) or {}).get('question') or '')).strip()
     if not q:
