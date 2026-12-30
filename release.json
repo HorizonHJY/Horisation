@@ -1,8 +1,8 @@
 {
-  "version": "1.1.24",
-  "display": "1.1.24",
-  "git_sha": "a958f90a",
-  "released_at": "2026-12-30T16:45:10Z",
-  "summary_zh": "真心话大冒险的成人题标成了「18+」，第一次玩「18+」或「随机」时会先确认一次。",
-  "summary_en": "The adult level in Truth or Dare is now labelled 18+, and the first time you open it or Random you are asked to confirm once."
+  "version": "1.1.25",
+  "display": "1.1.25",
+  "git_sha": "5af00fb1",
+  "released_at": "2026-12-30T18:12:46Z",
+  "summary_zh": "宠物页开放给所有人：六只新画的小猫住进了宠物店，点开柜门就能领一只回家；也可以弃养，再重新领一只。",
+  "summary_en": "The pet page is open to everyone. Six newly drawn kittens live in the pet shop: open a cabinet to take one home, or give yours up and start again with a new one."
 }
