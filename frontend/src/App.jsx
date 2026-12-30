@@ -37,6 +37,7 @@ import BillSplit from './pages/BillSplit'
 import Tasks from './pages/Tasks'
 import Tarot from './pages/Tarot'
 import TarotHistory from './pages/TarotHistory'
+import TarotDeck from './pages/TarotDeck'
 import Bazi from './pages/Bazi'
 import Mbti from './pages/Mbti'
 import Pet from './pages/Pet'
@@ -617,6 +618,7 @@ export default function App() {
             <Route path="/t/:planId/journal"  element={<PrivateRoute><TravelJournal /></PrivateRoute>} />
             <Route path="/bill-split"        element={<PrivateRoute><FeatureRoute feature="billSplit"><BillSplit /></FeatureRoute></PrivateRoute>} />
             <Route path="/tarot/history"     element={<PrivateRoute><TarotHistory /></PrivateRoute>} />
+            <Route path="/tarot/deck"        element={<PrivateRoute><TarotDeck /></PrivateRoute>} />
             <Route path="/pet"               element={<PrivateRoute><RoleRoute role="horizon"><Pet /></RoleRoute></PrivateRoute>} />
             <Route path="/farm"              element={<PrivateRoute><Farm /></PrivateRoute>} />
           </Route>

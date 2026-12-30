@@ -17,9 +17,12 @@
 //         the unsent flip is parked in localStorage under the signed-in
 //         person's key so a reload (server still says face down) re-sends it
 //         once and shows the card face up.
+//  gift   the flip that wins an upgraded face: the dialog opens with the won
+//         face, Esc closes it, and the home card wears that face with the
+//         countdown moved on.
 //
 //   npm run test:interaction
-//   PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/interaction-smoke.mjs [--only tarot,chat,boundary,daily]
+//   PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/interaction-smoke.mjs [--only tarot,chat,boundary,daily,gift]
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import en from '../src/i18n/en.js'
@@ -394,12 +397,35 @@ const daily = async ({ page, context, check, errs }) => {
   return `flip ${Math.round(flipMs)}ms, ${posts.length} POSTs incl. re-send`
 }
 
+// The flip that wins a face: the gift dialog comes up, Esc closes it, and the
+// card behind it now wears the new face with the countdown moved on.
+const gift = async ({ page, context, check }) => {
+  const card = DECK[0]
+  const day = (img, faces) => ({ day: DAILY_DAY, card: { ...card, img }, upright: true, text: 'smoke', source: 'fallback', revealed: img !== card.img, faces })
+  const upgraded_img = `upgraded/${card.id}.jpg`
+  await context.route('**/api/tarot/daily', json({ ok: true, daily: day(card.img, { due: true, next_in: 1 }) }))
+  await context.route('**/api/tarot/daily/followups', json({ ok: true, day: DAILY_DAY, followups: [], quota: { used: 0, limit: 3, remaining: 3 } }))
+  await context.route('**/api/auth/xp', json({ ok: true, xp: 0, level: 1, streak_days: 1, week: [] }))
+  await context.route('**/api/tarot/daily/reveal', json({ ok: true, won: [{ ...card, upgraded_img }], daily: day(upgraded_img, { due: false, next_in: 2 }) }))
+  await page.goto(server.base + '/home', { waitUntil: 'networkidle' })
+  check(await page.locator('.daily-gift').count() === 1, 'no gift line on the face-down card')
+  await page.locator('button.tarot-flip').evaluate(el => el.click())
+  await page.waitForSelector('.face-reward', { timeout: 5_000 })
+  check(await page.locator(`.face-reward img[src$="${upgraded_img}"]`).count() === 1, 'won face not in the dialog')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.face-reward', { state: 'detached', timeout: 3_000 })
+  check(await page.locator(`button.tarot-flip img[src$="${upgraded_img}"]`).count() === 1, 'home card kept the classic face')
+  check((await page.locator('.streak-gift').innerText()).includes('2'), 'countdown did not move on')
+  return 'dialog, new face, countdown'
+}
+
 try {
   for (const width of [390, 1440]) {
     await scenario('tarot', width, tarot)
     await scenario('chat', width, chat)
     await scenario('boundary', width, boundary)
     await scenario('daily', width, daily)
+    await scenario('gift', width, gift)
     for (const lang of ['en', 'zh']) {
       await scenario('weather', width, weather, lang)
       await scenario('offers-market', width, offersMarket, lang)

@@ -40,6 +40,7 @@ import {
   UserCog,
   ServerCog,
   History,
+  PlayingCardsFan,
   ShoppingBag,
   MessagesSquare,
   Clover,
@@ -136,6 +137,7 @@ const EXTRA_PAGE_ICONS = {
   '/admin': UserCog,
   '/admin/system': ServerCog,
   '/tarot/history': History,
+  '/tarot/deck': PlayingCardsFan,
 }
 
 /** The icon a page shows beside its title: the same one the sidebar shows

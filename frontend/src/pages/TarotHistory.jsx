@@ -93,7 +93,7 @@ function Row({ item: initial }) {
       <summary className="tarot-hist__summary">
         <div className="tarot-hist__cards" aria-hidden="true">
           {spread.map(e => (
-            <img key={e.position.key} src={`/tarot/${e.card.img}`} alt="" draggable="false" />
+            <img key={e.position.key} src={`/tarot/${e.card.img}`} alt="" loading="lazy" draggable="false" />
           ))}
         </div>
         <div className="tarot-hist__meta">

@@ -666,9 +666,14 @@ export default function Tarot() {
               <h1 className="tarot__title"><PageIcon icon={pageIcon('/tarot')} inline />{t('tarot.page.title')}</h1>
               <p className="tarot__subtitle">{t('tarot.page.subtitle')}</p>
             </div>
-            <Link to="/tarot/history" className="tarot__head-link">
-              <i className="fas fa-clock-rotate-left" aria-hidden="true" /> {t('tarot.page.history')}
-            </Link>
+            <div className="tarot__head-links">
+              <Link to="/tarot/deck" className="tarot__head-link">
+                <i className="fas fa-layer-group" aria-hidden="true" /> {t('tarot.faces.title')}
+              </Link>
+              <Link to="/tarot/history" className="tarot__head-link">
+                <i className="fas fa-clock-rotate-left" aria-hidden="true" /> {t('tarot.page.history')}
+              </Link>
+            </div>
           </div>
 
           {error && <div className="alert alert-danger" role="alert">{error}</div>}

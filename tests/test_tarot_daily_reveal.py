@@ -28,6 +28,8 @@ def ctx(tmp_path, monkeypatch):
              'tok-b': {'username': 'b', 'role': 'user'}}
     monkeypatch.setattr(auth_controller.user_manager, 'validate_session', users.get)
     monkeypatch.setattr(tarot_controller.xp_db, 'award_daily_sign', lambda *a, **kw: None)
+    monkeypatch.setattr(tarot_controller.xp_db, 'streak_info',
+                        lambda *a: {'streak_days': 1, 'today_drawn': True})
     emitted = []
     monkeypatch.setattr(tarot_controller.socketio, 'emit',
                         lambda event, data, room=None: emitted.append((event, data, room)))

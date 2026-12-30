@@ -57,6 +57,14 @@ _DECK_PATH = os.path.join(
 
 _deck_cache = None
 
+# Cards with an upgraded face, at frontend/public/tarot/upgraded/<id>.jpg. New
+# art: drop the file there and add its id here. Every other card shows the
+# classic scan and is never given as a reward.
+UPGRADED_FACES = tuple(f'm{n:02d}' for n in range(22))
+# Days of the streak that win a face, counted in rounds of seven: 3, 5, 7,
+# then 10, 12, 14 and so on.
+FACE_STREAK_DAYS = (3, 5, 7)
+
 # Control characters other than newline/tab have no place in a question.
 _CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]')
 
@@ -68,6 +76,17 @@ def _deck() -> list:
         with open(_DECK_PATH, encoding='utf-8') as f:
             _deck_cache = json.load(f)
     return _deck_cache
+
+
+def _upgraded_img(card_id: str) -> str:
+    return f'upgraded/{card_id}.jpg'
+
+
+def _dress(username: str, cards: list) -> list:
+    """The cards as this person sees them: `img` is the upgraded face where
+    they have won it and use it. Stored spreads keep the classic `img`."""
+    use = {f.card_id for f in tarot_db.list_faces(username) if f.in_use and f.card_id in UPGRADED_FACES}
+    return [{**c, 'img': _upgraded_img(c['id'])} if c['id'] in use else c for c in cards]
 
 
 def _me() -> tuple[str, str | None]:
@@ -145,6 +164,7 @@ def pick():
     if not tarot_db.append_pick(rid, row.spread_json, spread + [entry]):
         return jsonify({'ok': False, 'error': 'Another pick landed first. Try again.'}), 409
 
+    entry = {**entry, 'card': _dress(username, [entry['card']])[0]}
     return jsonify({'ok': True, 'pick': entry, 'done': len(spread) + 1 == len(POSITIONS)})
 
 
@@ -221,9 +241,35 @@ def reading():
 
 # ── Daily card (今日一签) ─────────────────────────────────────────────────
 
+def _face_status(username: str, day: str) -> dict:
+    """Where this person stands with the upgraded faces today.
+
+    `step`: the day of their streak within its round of seven, 0–7.
+    `refs`: what today's flip still wins, for tarot_db.win_faces.
+    `due`: turning today's card over wins one; False once it is face up.
+    `next_in`: days until the next one after today; None once they have them all.
+    """
+    streak = xp_db.streak_info(username, day)
+    step = streak['streak_days'] % 7
+    if step == 0 and streak['streak_days'] and streak['today_drawn']:
+        step = 7
+    mine = tarot_db.list_faces(username)
+    if {f.card_id for f in mine} >= set(UPGRADED_FACES):
+        return {'step': step, 'refs': [], 'due': False, 'next_in': None}
+    refs = ['first'] + ([day] if streak['today_drawn'] and step in FACE_STREAK_DAYS else [])
+    refs = [r for r in refs if r not in {f.ref for f in mine}]
+    row = tarot_db.get_daily(username, day)
+    due = bool(refs) and not (row and row.revealed_at)
+    next_in = next(d - step for d in (*FACE_STREAK_DAYS, 7 + FACE_STREAK_DAYS[0]) if d > step)
+    if 'first' in refs and not due:     # today was flipped before faces existed: tomorrow pays it
+        next_in = 1
+    return {'step': step, 'refs': refs, 'due': due, 'next_in': next_in}
+
+
 def _daily_payload(row, by_id: dict) -> dict:
     """Shape the DB row for the home page, joining in img/name_zh from the deck."""
-    card = by_id.get(row.card_id) or {}
+    card = _dress(row.username, [by_id[row.card_id]])[0] if row.card_id in by_id else {}
+    status = _face_status(row.username, row.day)
     return {
         'day': row.day,
         'card': {
@@ -237,6 +283,7 @@ def _daily_payload(row, by_id: dict) -> dict:
         'text': row.text,
         'source': row.source,
         'revealed': row.revealed_at is not None,
+        'faces': {'due': status['due'], 'next_in': status['next_in']},
     }
 
 
@@ -318,20 +365,72 @@ def daily_reveal():
 
     The state is on the server so the phone, the laptop and the home-screen
     app agree; other open tabs hear it over the socket and flip at once.
+    `won` is the upgraded faces this flip earned: one for the first flip ever,
+    one on days 3, 5 and 7 of a streak. Nothing is ever paid twice, and a
+    repeated call names the same faces again: the client only repeats a flip
+    whose answer it never got.
     404 before /daily has drawn today's card.
     """
     username, _role = _me()
     day = today_key()
-    row = tarot_db.reveal_daily(username, day)
-    if row is None:
+    if tarot_db.get_daily(username, day) is None:
         return jsonify({'ok': False, 'code': 'DAILY_NOT_DRAWN',
                         'error': "Today's card has not been drawn yet"}), 404
+    # Pay first: if this fails the card stays face down, and the client sends the flip again.
+    tarot_db.win_faces(username, _face_status(username, day)['refs'], UPGRADED_FACES)
+    row = tarot_db.reveal_daily(username, day)
+    won = [f.card_id for f in tarot_db.list_faces(username)
+           if f.created_at >= row.created_at and f.card_id in UPGRADED_FACES]
     try:
         socketio.emit('tarot_daily_revealed', {'day': day}, room=f'user_{username}')
     except Exception:
         log.exception('tarot daily reveal push %s/%s failed', username, day)
     by_id = {c['id']: c for c in _deck()}
-    return jsonify({'ok': True, 'daily': _daily_payload(row, by_id)})
+    return jsonify({
+        'ok': True,
+        'daily': _daily_payload(row, by_id),
+        'won': [_face_payload(by_id[i]) for i in won],
+    })
+
+
+# ── Upgraded faces (牌组) ─────────────────────────────────────────────────
+
+def _face_payload(card: dict) -> dict:
+    return {'id': card['id'], 'name': card['name'], 'name_zh': card['name_zh'],
+            'img': card['img'], 'upgraded_img': _upgraded_img(card['id'])}
+
+
+@tarot_bp.route('/faces', methods=['GET'])
+@login_required
+def faces():
+    """Every card that has an upgraded face: which ones are won, which are in
+    use, and where the streak stands."""
+    username, _role = _me()
+    status = _face_status(username, today_key())
+    mine = {f.card_id: f.in_use for f in tarot_db.list_faces(username)}
+    by_id = {c['id']: c for c in _deck()}
+    return jsonify({
+        'ok': True,
+        'faces': [{**_face_payload(by_id[i]), 'won': i in mine, 'in_use': mine.get(i, False)}
+                  for i in UPGRADED_FACES],
+        'reward_days': FACE_STREAK_DAYS,
+        'step': status['step'],
+        'due': status['due'],
+        'next_in': status['next_in'],
+    })
+
+
+@tarot_bp.route('/faces/<card_id>', methods=['PUT'])
+@login_required
+def use_face(card_id):
+    """Body: { in_use: bool } — the upgraded face, or back to the classic one."""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not isinstance(body.get('in_use'), bool):
+        return jsonify({'ok': False, 'code': 'INVALID_JSON', 'error': 'in_use must be true or false'}), 400
+    username, _role = _me()
+    if not tarot_db.use_face(username, card_id, body['in_use']):
+        return jsonify({'ok': False, 'code': 'FACE_NOT_WON', 'error': 'You have not won this face'}), 404
+    return jsonify({'ok': True})
 
 
 # ── Daily card follow-ups ────────────────────────────────────────────
@@ -498,7 +597,11 @@ def history():
         limit = max(1, min(50, int(request.args.get('limit', 20))))
     except ValueError:
         limit = 20
-    return jsonify({'ok': True, 'readings': tarot_db.list_readings(username, limit=limit, before=before)})
+    readings = tarot_db.list_readings(username, limit=limit, before=before)
+    cards = iter(_dress(username, [e['card'] for r in readings for e in r['spread']]))
+    for r in readings:
+        r['spread'] = [{**e, 'card': next(cards)} for e in r['spread']]
+    return jsonify({'ok': True, 'readings': readings})
 
 
 # ── Follow-up questions ──────────────────────────────────────────────────────

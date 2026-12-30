@@ -4,6 +4,7 @@ import { api } from '../api'
 import { useAuth } from '../App'
 import { useI18n } from '../i18n'
 import { pendingKey, readPending, writePending, clearPending, resolveRevealed } from '../lib/dailyReveal'
+import FaceReward from './FaceReward'
 import ReadingChat from './ReadingChat'
 import { useSocketEvent } from './SocketProvider'
 
@@ -35,6 +36,7 @@ export default function DailyCard() {
   // cannot carry one account's flip into another's; lib/dailyReveal.js
   // decides who wins on load.
   const [revealed, setRevealed] = useState(false)
+  const [won, setWon] = useState(null)   // upgraded faces this flip earned
   const storage = typeof window !== 'undefined' ? window.localStorage : null
   const revealSent = useRef(false)
   // Fire-and-forget: the animation never waits on this. Sent once per flip;
@@ -43,8 +45,15 @@ export default function DailyCard() {
     if (revealSent.current) return
     revealSent.current = true
     Promise.resolve(api.post('/api/tarot/daily/reveal')).then((r) => {
-      if (r && r.ok) clearPending(storage)
-      else revealSent.current = false
+      if (!r || !r.ok) { revealSent.current = false; return }
+      clearPending(storage)
+      if (!r.won?.length) return
+      r.won.forEach(c => { new Image().src = `/tarot/${c.upgraded_img}` })
+      // Today's card finishes turning (.55s) before the gift comes up.
+      setTimeout(() => {
+        setWon(r.won)
+        setState({ loading: false, daily: r.daily, error: false })   // its face and the countdown may have changed
+      }, 900)
     }).catch(() => { revealSent.current = false })
   }, [storage])
   const markRevealedByServer = useCallback(() => {
@@ -264,6 +273,9 @@ export default function DailyCard() {
                   margin: '4px 0 12px',
                 }}>
                   {t('tarot.daily.hiddenHint')}
+                  {state.daily.faces?.due && (
+                    <strong className="daily-gift"><i className="fas fa-gift" aria-hidden="true" /> {t('tarot.faces.dueToday')}</strong>
+                  )}
                 </p>
                 <button
                   type="button"
@@ -337,7 +349,7 @@ export default function DailyCard() {
 
       {revealed && (
         <div className="px-3 px-sm-4 pb-3 pb-sm-4">
-          {streak && <StreakRow streak={streak} t={t} />}
+          {streak && <StreakRow streak={streak} nextIn={state.daily.faces?.next_in} t={t} />}
 
           {/* Inline follow-up chat, collapsed by default. The disclosure row
               shows title + remaining count; the ReadingChat (starter chips,
@@ -378,6 +390,7 @@ export default function DailyCard() {
           </DailyChatDisclosure>
         </div>
       )}
+      {won && <FaceReward cards={won} onClose={() => setWon(null)} />}
     </div>
   )
 }
@@ -450,8 +463,9 @@ function DailyChatDisclosure({ open, onToggle, label, countLine, toggleAria, bus
 
 
 /** N-day drawing streak + the last seven days as dots (today rightmost).
- *  Someone with no streak gets an invitation instead of a zero. */
-function StreakRow({ streak, t }) {
+ *  Someone with no streak gets an invitation instead of a zero. `nextIn` is
+ *  how many days until the streak wins the next upgraded card face. */
+function StreakRow({ streak, nextIn, t }) {
   const days = streak.streak_days || 0
   const week = streak.week || []
   const last = week.length - 1
@@ -459,20 +473,29 @@ function StreakRow({ streak, t }) {
     ? t('tarot.daily.streakAria', { days })
     : t('tarot.daily.streakAriaEmpty')
   return (
-    <div className="xp-streak" aria-label={aria}>
-      {days > 0
-        ? <span className="xp-streak__label">{t('tarot.daily.streakLabel', { days })}</span>
-        : <span>{t('tarot.daily.streakEmpty')}</span>}
-      <span className="xp-streak__dots" aria-hidden="true">
-        {week.map((d, i) => (
-          <span
-            key={d.day}
-            className={'xp-dot' + (d.drawn ? ' xp-dot--on' : '') + (i === last ? ' xp-dot--today' : '')}
-            title={d.day}
-          />
-        ))}
-      </span>
-    </div>
+    <>
+      <div className="xp-streak" aria-label={aria}>
+        {days > 0
+          ? <span className="xp-streak__label">{t('tarot.daily.streakLabel', { days })}</span>
+          : <span>{t('tarot.daily.streakEmpty')}</span>}
+        <span className="xp-streak__dots" aria-hidden="true">
+          {week.map((d, i) => (
+            <span
+              key={d.day}
+              className={'xp-dot' + (d.drawn ? ' xp-dot--on' : '') + (i === last ? ' xp-dot--today' : '')}
+              title={d.day}
+            />
+          ))}
+        </span>
+      </div>
+      {nextIn != null && (
+        <Link to="/tarot/deck" className="streak-gift">
+          <i className="fas fa-gift" aria-hidden="true" />
+          <span>{t('tarot.faces.next', { count: nextIn })}<small>{t('tarot.faces.short')}</small></span>
+          <i className="fas fa-chevron-right" aria-hidden="true" />
+        </Link>
+      )}
+    </>
   )
 }
 
