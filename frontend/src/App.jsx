@@ -27,6 +27,7 @@ import SystemManagement from './pages/SystemManagement'
 import FunGroup from './pages/FunGroup'
 import OnlineGomoku from './pages/fun/OnlineGomoku'
 import Market from './pages/Market'
+import MarketSwipe from './pages/MarketSwipe'
 import Sublets from './pages/Sublets'
 import Fx from './pages/Fx'
 import Feedback from './pages/Feedback'
@@ -598,6 +599,7 @@ export default function App() {
                 into a group chat and survive a reload. All three render the
                 same page; Market opens the matching overlay from the params. */}
             <Route path="/market"                    element={<Market />} />
+            <Route path="/market/swipe"              element={<MarketSwipe />} />
             <Route path="/market/l/:listingId"       element={<Market />} />
             <Route path="/market/u/:sellerUsername"  element={<Market />} />
             <Route path="/sublets"                   element={<Sublets />} />

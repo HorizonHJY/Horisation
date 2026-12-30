@@ -306,7 +306,7 @@ test('migrated PR-A/PR-C files contain no bare English UI strings', () => {
 test('Market browse/card/detail/seller surfaces contain no bare English UI copy', () => {
   const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8')
   const sections = [
-    ['function PriceDisplay(', '// ── Seller Avatar'],
+    ['function PriceDisplay(', '// ── Delivery badge'],
     ['function ListingCard(', '// ── Buyer Picker Modal'],
     ['function OnboardingModal(', 'export default function Market()'],
     ['<h1 className="page-title', '{/* ── Seller review prompt'],

@@ -1561,10 +1561,17 @@ const zh = {
         "no": "不议价"
       }
     },
+    "swipe": {
+      "skip": "跳过",
+      "save": "收藏",
+      "undo": "撤销上一张",
+      "done": "今天的看完了",
+      "again": "再看一遍",
+      "toMarket": "去集市",
+      "saveFailed": "收藏没成功，请再试一次。"
+    },
     "rail": {
       "title": "今日摊位",
-      "shuffle": "换一批",
-      "shuffleAria": "换一批轮换商品",
       "all": "全部",
       "cardAria": "{title} — {price}"
     },
@@ -1828,6 +1835,7 @@ const zh = {
       "pause": "暂时下架",
       "restore": "恢复上架",
       "messageSeller": "联系卖家",
+      "favorite": "收藏",
       "share": "分享“{title}”",
       "deleteListing": "删除商品：{title}",
       "adminDelete": "以管理员身份删除：{title}",
@@ -1880,7 +1888,8 @@ const zh = {
         "wanted": "求购",
         "post": "发布商品",
         "myListings": "我的商品",
-        "meetup": "预约时间"
+        "meetup": "预约时间",
+        "favorites": "收藏"
       },
       "searchPlaceholder": "搜索商品…",
       "category": "分类",
@@ -1977,6 +1986,7 @@ const zh = {
       "noMatches": "没有符合搜索条件的商品。",
       "clearFilters": "清除筛选",
       "postListing": "发布商品",
+      "favorites": "还没有收藏。",
       "mine": "你还没有发布商品。",
       "browse": "暂时没有在售商品。"
     },

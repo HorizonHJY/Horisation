@@ -166,5 +166,5 @@ test('the back button: a page under another one leads to it, a page on the dock 
   assert.equal(to('/t/AB12/journal'), '/t/AB12')
   assert.equal(to('/admin'), '/profile#admin')
   assert.equal(to('/admin/system'), '/profile#admin')
-  for (const p of ['/u/lin', '/terms', '/privacy']) assert.deepEqual(parentOf(p), { to: '/home', previous: true })
+  for (const p of ['/u/lin', '/terms', '/privacy', '/market/swipe']) assert.deepEqual(parentOf(p), { to: '/home', previous: true })
 })

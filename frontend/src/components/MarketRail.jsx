@@ -1,28 +1,19 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { useAuth } from '../App'
 import { useI18n } from '../i18n'
-import FramedPhoto from './FramedPhoto'
-import { RAIL_SLOT_CODES, enumLabel } from '../lib/marketEnums'
-
-// The placeholder covers both "no photo" and "the photo failed to load"
-// (deleted from storage while this page was open, or a network error).
-function RailPhoto({ src }) {
-  const [failedSrc, setFailedSrc] = useState(null)
-  if (!src || failedSrc === src) {
-    return <i className="fas fa-image placeholder-icon" aria-hidden="true" />
-  }
-  return <FramedPhoto src={src} alt="" loading="lazy" onError={() => setFailedSrc(src)} />
-}
+import StallStack from './StallStack'
+import { chicagoDay, readRound, remaining } from '../lib/swipe'
 
 export default function MarketRail({ onReady }) {
-  const { t, fmt } = useI18n()
-  const [items, setItems]   = useState(null)   // null = loading, [] = empty, [...] = loaded
-  const [seed,  setSeed]    = useState(0)
+  const { t } = useI18n()
+  const { user } = useAuth()
+  const [items, setItems] = useState(null)   // null = loading
 
-  const load = useCallback((s) => {
+  useEffect(() => {
     let cancelled = false
-    api.get(`/api/market/rail?seed=${s}`).then(d => {
+    api.get('/api/market/rail/deck').then(d => {
       if (cancelled) return
       setItems(d.ok && Array.isArray(d.items) ? d.items : [])
       onReady()
@@ -30,60 +21,19 @@ export default function MarketRail({ onReady }) {
     return () => { cancelled = true }
   }, [])
 
-  useEffect(() => load(seed), [seed, load])
-
-  if (!items || items.length === 0) return null
+  if (!items?.length) return null
+  // The top card is the one /market/swipe opens on.
+  const left = remaining(items, readRound(chicagoDay(), user?.username))
 
   return (
     <section className="market-rail" aria-label={t('market.rail.title')}>
       <div className="market-rail__head">
-        {/* h2 under the greeting h1: the shelf is the page's main section, and
-            the italic "A fresh pick every day" subtitle said nothing the three
-            photos below it do not already say. */}
         <h2 className="home-title">{t('market.rail.title')}</h2>
-        <div className="market-rail__actions">
-          <button
-            type="button"
-            className="market-rail__shuffle"
-            onClick={() => setSeed(s => s + 1)}
-            aria-label={t('market.rail.shuffleAria')}
-          >
-            {t('market.rail.shuffle')}
-          </button>
-          <Link to="/market" className="market-rail__all">
-            {t('market.rail.all')} <i className="fas fa-arrow-right" aria-hidden="true" />
-          </Link>
-        </div>
+        <Link to="/market" className="market-rail__all">
+          {t('market.rail.all')} <i className="fas fa-arrow-right" aria-hidden="true" />
+        </Link>
       </div>
-
-      <div className="market-rail__track">
-        {items.map(l => {
-          const firstImg = l.images?.[0]?.url
-          return (
-          <Link
-            key={l.id}
-            to={`/market/l/${l.id}?from=rail`}
-            className="market-rail__card"
-            aria-label={t('market.rail.cardAria', { title: l.title, price: fmt.money(l.price) })}
-          >
-            <div className="market-rail__thumb">
-              <RailPhoto src={firstImg} />
-              {RAIL_SLOT_CODES.includes(l.slot) && (
-                <span className="market-rail__slot home-tag">
-                  {enumLabel(t, 'railSlot', l.slot)}
-                </span>
-              )}
-            </div>
-            <div className="market-rail__body">
-              <div className="market-rail__price tnum">{fmt.money(l.price)}</div>
-              <div className="market-rail__name" title={l.title}>{l.title}</div>
-              <div className="market-rail__seller">
-                {l.seller_display || t('common.member')}
-              </div>
-            </div>
-          </Link>
-        )})}
-      </div>
+      <StallStack items={left.length ? left : items} />
     </section>
   )
 }

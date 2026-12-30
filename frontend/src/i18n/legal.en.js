@@ -63,7 +63,7 @@ export default {
           'What happens between you and other members: friends, blocks, reports, price offers, meetups and deals.',
           'Messages: private chats and group chats, with emoji reactions and which message you replied to. They are stored on the server so both sides can read them later. They are not end-to-end encrypted.',
           'Personal tools: memos, notes, birthdays, bills, tarot and BaZi readings (including the birth date, time, place and gender you enter, and the other person\'s in a compatibility reading), test results, game progress, and for ranked Gomoku games the opponent, the day, who won and the points.',
-          'Use of the site: when you were last active, your sign-in sessions, how often you use the AI features, your points, and which listings you opened. When a visitor who is not signed in opens a listing, the view is recorded with a code worked out from the IP address. The server\'s access log may hold IP addresses.',
+          'Use of the site: when you were last active, your sign-in sessions, how often you use the AI features, your points, and which listings you opened or saved. Only you can see what you saved: the seller is not told who saved a listing, or how many did. When a visitor who is not signed in opens a listing, the view is recorded with a code worked out from the IP address. The server\'s access log may hold IP addresses.',
           'Notifications: if you turn them on, the address your device gives us for sending them, and the type of browser.',
         ],
       ] },
@@ -91,13 +91,13 @@ export default {
         'The operator and admins can access stored data to run the site, and read private messages only when someone reports a problem to us or when safety or the law requires it.',
       ] },
       { h: '5. Cookies', body: [
-        'Arch Bay itself uses two: one keeps you signed in, one remembers your language. Other preferences, such as the theme, are kept in your browser. There are no tracking cookies.',
+        'Arch Bay itself uses two: one keeps you signed in, one remembers your language. Other preferences, such as the theme, and the listings you skipped or saved in Today\'s shelf that day, are kept in your browser. There are no tracking cookies.',
       ] },
       { h: '6. Deleting things and closing your account', body: [
         'You can delete most of what you post, and photos of listings and housing posts go with them. You cannot delete tarot readings, reviews and votes yourself yet; write to us and we will handle it. Messages you recall in private and group chats, and BaZi readings, compatibility readings and profile wall posts you delete, are only no longer shown; the record stays on the server.',
         'To close your account, write to us with your username. We confirm that it is you and then close it.',
         [
-          'The account itself is removed: username, password, profile, contact details and your Gomoku points.',
+          'The account itself is removed: username, password, profile, contact details, your Gomoku points and your saved listings.',
           'Your profile photo, posts, messages and other records are not removed with it automatically, and what stays still carries your username. To have them removed too, say so in your email.',
           'Your messages in groups stay, so that other people\'s conversations remain whole. Private chats disappear from the other person\'s list.',
         ],

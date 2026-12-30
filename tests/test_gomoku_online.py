@@ -644,6 +644,7 @@ def test_a_deleted_account_takes_its_points_along(store, monkeypatch):
     give('ann', 120)
     monkeypatch.setattr(market_db, 'Session', db.Session)
     market_db.UserSeenMark.__table__.create(db.engine)
+    market_db.ListingFavorite.__table__.create(db.engine)
     assert market_db.db_delete_user('ann')
     with db.Session() as s:
         assert s.query(db.GomokuScore).count() == 0
