@@ -10,11 +10,10 @@ const VIP_AND_ABOVE = ['horizon', 'admin', 'svip', 'vip']
    entry is gone rather than expanded to name all five roles — a flag that
    lists every role is a gate that does nothing, and the next person has to
    read it to find that out. Open features simply carry no flag: see Market,
-   Tasks, Message Board, Friends, Groups, since 2026-09-20 Travel Planner, and
-   since 2026-12-25 Online Gomoku. */
+   Tasks, Message Board, Friends, Groups, since 2026-09-20 Travel Planner,
+   since 2026-12-25 Online Gomoku, and since 2026-12-30 dark mode. */
 export const FEATURES = {
-  darkMode:      ['horizon'],
-  billSplit:     VIP_AND_ABOVE,
+  billSplit: VIP_AND_ABOVE,
 }
 
 export function canAccess(userRole, feature) {

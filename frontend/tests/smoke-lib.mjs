@@ -121,7 +121,7 @@ export async function mockApi(context, { loggedIn = true, user = USER } = {}) {
   await context.route('**/api/tarot/faces', json({
     ok: true, reward_days: [3, 5, 7], step: 4, due: false, next_in: 1,
     faces: DECK.map((c, i) => ({
-      id: c.id, name: c.name, name_zh: c.name_zh, img: c.img, upgraded_img: i % 3 ? null : `upgraded/${c.id}.jpg`, won: i % 3 === 0, in_use: i % 3 === 0, spares: [],
+      id: c.id, name: c.name, name_zh: c.name_zh, img: c.img, upgraded_img: i % 3 ? null : `upgraded/${c.id}.jpg`, won: i % 3 === 0, in_use: i % 3 === 0, spares: i ? [] : [7],
     })),
   }))
   const guide = { id: 'guide-1', title: 'Smoke trip', country: 'JP', city: 'Kyoto', intro: '', cover_url: null, num_days: 1, shared_by: 'Mia', updated_at: '2026-12-25T18:00:00', mine: false }
@@ -173,4 +173,22 @@ export function printTable(rows, columns) {
 export async function chatsPlus(page, item) {
   await page.locator('.fr-more--add button').first().click()
   await page.locator('.fr-more--add .fr-menu__item').nth(item).click()
+}
+
+/** Switch the language the way a person does: the globe for a guest, Settings →
+ *  System for a member, who then goes back to the same page without a reload
+ *  (it mounts again, so what was not saved is gone). */
+export async function switchLang(page, to) {
+  const globe = page.locator('.lang-switch-btn:visible').first()
+  if (await globe.count()) {
+    await globe.click()
+    await page.getByRole('menuitemradio', { name: to === 'zh' ? '中文' : 'English', exact: true }).click()
+    return
+  }
+  const from = page.url()
+  await page.locator('.topbar-user').click()
+  await page.locator('[data-tab="System"]').click()
+  await page.locator(`.display-settings [data-tab="${to}"]`).click()
+  await page.goBack()
+  await page.waitForURL(from)
 }

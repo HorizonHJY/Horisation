@@ -720,12 +720,12 @@ function ContactRequestCard({ data, me, status, onRespond }) {
 function TarotGiftCard({ data, mine }) {
   const { t, lang } = useI18n()
   return (
-    <Link to="/tarot/deck" className="tarot-gift tarot-night daily-night">
+    <Link to="/tarot/album" className="tarot-gift tarot-night daily-night">
       <img src={`/tarot/${data.upgraded_img}`} alt="" draggable="false" />
       <span>
         <small>{t(mine ? 'tarot.faces.giftSent' : 'tarot.faces.giftGot')}</small>
         <b>{pick(data, lang, 'name')}</b>
-        {!mine && <em>{t('tarot.faces.seeDeck')}</em>}
+        {!mine && <em>{t('tarot.faces.seeAlbum')}</em>}
       </span>
     </Link>
   )

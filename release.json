@@ -1,8 +1,8 @@
 {
-  "version": "1.1.25",
-  "display": "1.1.25",
-  "git_sha": "5af00fb1",
-  "released_at": "2026-12-30T18:12:46Z",
-  "summary_zh": "宠物页开放给所有人：六只新画的小猫住进了宠物店，点开柜门就能领一只回家；也可以弃养，再重新领一只。",
-  "summary_en": "The pet page is open to everyone. Six newly drawn kittens live in the pet shop: open a cabinet to take one home, or give yours up and start again with a new one."
+  "version": "1.1.26",
+  "display": "1.1.26",
+  "git_sha": "3ddc9fa5",
+  "released_at": "2026-12-30T18:46:48Z",
+  "summary_zh": "语言和外观移到设置里，外观可以选浅色、深色或跟随系统；手机上二级页面的左上角有了返回键。",
+  "summary_en": "Language and appearance now live in Settings, with a choice of light, dark or system. On a phone, pages below the first level have a back button at the top left."
 }

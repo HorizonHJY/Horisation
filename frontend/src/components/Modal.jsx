@@ -39,7 +39,7 @@ export function useScrollLock(enabled = true) {
       body.style.overflowY = 'scroll'
       restoreScroll = () => {
         Object.assign(body.style, prev)
-        window.scrollTo(0, y)
+        window.scrollTo({ top: y, behavior: 'instant' })      // Bootstrap makes it smooth, so the next lock would read 0
       }
     }
     // Modals and the loading overlay can finish in either order.

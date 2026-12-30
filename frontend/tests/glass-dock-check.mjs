@@ -176,14 +176,14 @@ async function small() {
       check(`${tag}: tap targets`, d.slots.every(x => x.w >= 44 && x.h >= 44) && d.rect.left >= 6 && d.rect.right <= d.vw - 6, d.slots[0].w.toFixed(1))
       check(`${tag}: names fit`, namesFit(d), showNames(d))
       check(`${tag}: the page is no wider than the screen`, d.docW <= width || g.path === '/bazi', d.docW)   // BaZi's painted hills are wider than that by themselves
-      check(`${tag}: the top bar keeps one line`, await page.locator('.topbar-name').evaluate(el => el.getBoundingClientRect().height <= 60 && el.scrollWidth <= el.clientWidth + 1))
+      check(`${tag}: the top bar keeps one line`, await page.locator('.topbar').evaluate(el => el.scrollWidth <= el.clientWidth && [...el.querySelectorAll('button')].every(b => b.getBoundingClientRect().height <= 60)))
       await page.close()
     }
     await context.close()
     for (const lang of ['zh', 'en']) {
       const ctx = await browser.newContext({ viewport: { width, height: 640 } })
       await mockApi(ctx, { loggedIn: false, user: null }); await seed(ctx)
-      const page = await open(ctx, '/market', { lang, init: () => localStorage.setItem('archbay.guest', '1') })
+      const page = await open(ctx, '/tarot', { lang, init: () => localStorage.setItem('archbay.guest', '1') })
       const bar = await page.locator('.topbar').evaluate(el => [Math.round(Math.max(...[...el.querySelectorAll('button')].map(x => x.getBoundingClientRect().right))), el.clientWidth - 12, Math.max(...[...el.querySelectorAll('a, button, span')].map(x => x.getBoundingClientRect().height)), el.offsetHeight])
       check(`guest's top bar at ${width}, ${lang}`, bar[0] <= bar[1] && bar[2] <= bar[3], bar.join(' '))
       await page.screenshot({ path: path.join(OUT, `guest-${width}-${lang}.png`) })

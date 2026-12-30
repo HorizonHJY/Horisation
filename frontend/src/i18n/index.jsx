@@ -102,6 +102,9 @@ export function usePageTitle(titleKey, text) {
   })
 }
 
+/** The languages, each in its own name: never translated. */
+export const LANG_NAMES = [['zh', '中文'], ['en', 'English']]
+
 /**
  * Globe icon dropdown — rendered only when canSwitch is true.
  * Menu items are always in their own language (CN/EN), never translated.
@@ -143,28 +146,19 @@ export function LangSwitch({ className = '' }) {
             role="menu"
             style={{ zIndex: 1000, minWidth: '8rem' }}
           >
-            <li>
-              <button
-                type="button"
-                role="menuitemradio"
-                className={`dropdown-item${lang === 'zh' ? ' active' : ''}`}
-                onClick={() => choose('zh')}
-                aria-checked={lang === 'zh'}
-              >
-                {lang === 'zh' && <i className="fas fa-check me-2" aria-hidden="true" />}中文
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                role="menuitemradio"
-                className={`dropdown-item${lang === 'en' ? ' active' : ''}`}
-                onClick={() => choose('en')}
-                aria-checked={lang === 'en'}
-              >
-                {lang === 'en' && <i className="fas fa-check me-2" aria-hidden="true" />}English
-              </button>
-            </li>
+            {LANG_NAMES.map(([code, name]) => (
+              <li key={code}>
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  className={`dropdown-item${lang === code ? ' active' : ''}`}
+                  aria-checked={lang === code}
+                  onClick={() => choose(code)}
+                >
+                  {lang === code && <i className="fas fa-check me-2" aria-hidden="true" />}{name}
+                </button>
+              </li>
+            ))}
           </ul>
         </>
       )}

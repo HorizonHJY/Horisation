@@ -64,7 +64,6 @@ const en = {
     "openMenu": "Open the menu",
     "menuShortcut": "Menu  [",
     "waiting": "{count} waiting",
-    "darkMode": "Toggle dark mode",
     "publicProfile": "Public profile",
     "logout": "Log Out",
     "language": "Language",
@@ -76,7 +75,14 @@ const en = {
     "later": "Later",
     "underDevTitle": "Under Development",
     "underDevBody": "This section is currently being built. Check back soon!",
-    "backHome": "Back to Home"
+    "backHome": "Back to Home",
+    "backTo": "Back to {page}",
+    "theme": {
+      "title": "Appearance",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    }
   },
   "places": {
     "add": "+ Add place",
@@ -2191,6 +2197,7 @@ const en = {
     },
     "faces": {
       "title": "Deck",
+      "album": "Album",
       "day": "Day {n}",
       "stepAria": "Flipping in a row: day {n} of this round",
       "short": "Days 3, 5 and 7 each win one",
@@ -2199,10 +2206,9 @@ const en = {
       "dueToday": "Flip today and win an Ink series card",
       "all": "You have the whole Ink series",
       "goFlip": "Go to today's card",
-      "won": "Won",
       "locked": "Not yet",
       "upgraded": "Ink series",
-      "classic": "Classic",
+      "classic": "Classic series",
       "wonTitle_one": "You won {count} Ink series card",
       "wonTitle_other": "You won {count} Ink series cards",
       "wonAgain": "{name} again",
@@ -2214,7 +2220,8 @@ const en = {
       "giftGot": "A card for you",
       "giftSent": "You gave a card",
       "keep": "Keep it",
-      "seeDeck": "See my deck"
+      "seeDeck": "See my deck",
+      "seeAlbum": "See my album"
     },
     "hist": {
       "notRated": "Not rated",

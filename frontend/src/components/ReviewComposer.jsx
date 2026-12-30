@@ -37,7 +37,7 @@ export default function ReviewComposer({ deal, tags, onCancel, onSubmit }) {
   return (
     <form
       className="mb-3 p-3"
-      style={{ background: '#fff', border: '1px solid var(--border-soft, #e8e2d4)', borderRadius: 10 }}
+      style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-soft)', borderRadius: 10 }}
       onSubmit={handleSubmit}
     >
       <div className="fw-semibold small mb-2">

@@ -450,7 +450,8 @@ const gift = async ({ page, context, check }) => {
 }
 
 // 牌组: a won card switches to its classic face; one not won yet offers only a
-// silhouette, and the real face is never loaded.
+// silhouette. 图鉴 lists both series, each with its own count, and ×2 on a card
+// with a spare, which can be given away. The face not won is never loaded.
 const deck = async ({ page, context, check }) => {
   const loaded = []
   page.on('request', r => loaded.push(r.url()))
@@ -460,14 +461,25 @@ const deck = async ({ page, context, check }) => {
   check(await page.locator('.face-tile').count() === DECK.length, 'not every card is in the grid')
   await tile(0).click()
   await page.locator('.face-option').nth(1).click()
-  await page.locator('.face-option[aria-pressed="true"]').nth(0).locator(`img[src$="/${DECK[0].img}"]`).waitFor({ timeout: 3_000 })
+  await page.locator('.face-option[aria-pressed="true"]').locator(`img[src="/tarot/${DECK[0].img}"]`).waitFor({ timeout: 3_000 })
   await page.keyboard.press('Escape')
   check(await tile(0).locator(`img[src="/tarot/${DECK[0].img}"]`).count() === 1, 'the grid kept the other face')
   await tile(1).click()
   check(await page.locator('.face-option').first().isDisabled(), 'a face not won can be chosen')
   check(await page.locator(`.face-option img[src$="silhouette/${DECK[1].id}.webp"]`).count() === 1, 'no silhouette')
+  await page.keyboard.press('Escape')
+  await page.locator('a[href="/tarot/album"]').click()
+  await page.locator('.face-progress').nth(1).waitFor({ timeout: 3_000 })
+  const counts = (await page.locator('.face-group span').allInnerTexts()).join()
+  check(counts === `${DECK.length} / ${DECK.length},${Math.ceil(DECK.length / 3)} / ${DECK.length}`, `album counts ${counts}`)
+  check(await tile(DECK.length + 1).locator(`img[src$="silhouette/${DECK[1].id}.webp"]`).count() === 1, 'the album shows a face not won')
+  check((await page.locator('.face-tile__count').allInnerTexts()).join() === '×2', 'the spare is not marked')
+  await tile(DECK.length).click()
+  await page.locator('.face-picker__give').click()
+  await page.locator('.face-give').waitFor({ timeout: 3_000 })
+  check(await page.evaluate(() => parseInt(document.body.style.top)) < 0, 'the page jumped to the top behind the dialog')
   check(!loaded.some(u => u.includes(`upgraded/${DECK[1].id}`)), 'the hidden face was loaded')
-  return 'switch, silhouette'
+  return 'switch, silhouette, album, give'
 }
 
 try {
