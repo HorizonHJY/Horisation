@@ -1,14 +1,16 @@
 import React, { useCallback, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Eye, Plus } from 'lucide-react'
+import { Bot, Eye, Plus } from 'lucide-react'
 import { pageIcon } from '../../nav'
 import { useAuth } from '../../App'
 import { errText, useI18n } from '../../i18n'
 import { isImeEnter } from '../../lib/enterSubmit'
 import { clock, seated } from '../../lib/gomoku'
+import { LEVELS } from '../../lib/gomokuAi'
 import { PageHead } from '../../components/PageShell'
 import { Toast, useToast } from '../../components/ModuleShell'
 import Clock from '../../components/gomoku/Clock'
+import ComputerGame from '../../components/gomoku/ComputerGame'
 import { Avatar } from '../../components/gomoku/PlayerBar'
 import Room from '../../components/gomoku/Room'
 import { StoneDefs, StoneIcon } from '../../components/gomoku/Stone'
@@ -16,12 +18,13 @@ import useGomoku from '../../components/gomoku/useGomoku'
 import './OnlineGomoku.css'
 
 /** /fun/gomoku-online: the lobby, and with `?room=<id>` one room. The room id
- *  is in the address so that a refresh comes back to the same game. */
+ *  is in the address so that a refresh comes back to the same game.
+ *  `?ai=<level>` is a game against the computer, all in this browser. */
 export default function OnlineGomoku() {
   const { user } = useAuth()
   const { t } = useI18n()
   const [params, setParams] = useSearchParams()
-  const roomId = params.get('room')
+  const roomId = params.get('room'), level = params.get('ai')
   const [toast, show] = useToast()
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
@@ -56,12 +59,13 @@ export default function OnlineGomoku() {
   }
   const create = () => act('game_create', { name: name.trim() })
 
-  if (roomId) {
+  if (roomId || Object.keys(LEVELS).includes(level)) {
     return (
       <>
         <StoneDefs />
         <Toast toast={toast} />
-        {room ? <Room room={room} me={me} connected={connected} send={send} leaving={leaving} onExit={exit} say={say} />
+        {!roomId ? <ComputerGame key={level} user={user} level={level} leaving={leaving} onExit={exit} say={say} />
+          : room ? <Room room={room} me={me} connected={connected} send={send} leaving={leaving} onExit={exit} say={say} />
           : <div className="page-shell"><p className="gk-loading" role="status">{t('games.gomoku.online.opening')}</p></div>}
       </>
     )
@@ -78,9 +82,14 @@ export default function OnlineGomoku() {
       <PageHead
         title={t('games.gomoku.online.title')} icon={pageIcon('/fun/gomoku-online')}
         actions={!mine && (
-          <button type="button" className="btn btn-primary" disabled={!connected} onClick={() => setCreating(true)}>
-            <Plus size={18} className="me-1" aria-hidden="true" />{t('games.gomoku.online.createRoom')}
-          </button>
+          <>
+            <button type="button" className="btn btn-primary" disabled={!connected} onClick={() => setCreating(true)}>
+              <Plus size={18} className="me-1" aria-hidden="true" />{t('games.gomoku.online.createRoom')}
+            </button>
+            <button type="button" className="btn btn-outline-secondary" data-act="computer" onClick={() => setParams({ ai: 'easy' })}>
+              <Bot size={18} className="me-1" aria-hidden="true" />{t('games.gomoku.computer.title')}
+            </button>
+          </>
         )}
       />
 

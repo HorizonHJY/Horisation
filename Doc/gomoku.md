@@ -2,7 +2,7 @@
 
 Page `/fun/gomoku-online`, open to every signed-in member since 2026-12-25 (before that:
 horizon, admin, svip). A visitor who is not signed in is sent to the login page. Two friends play on a bamboo board, others can watch.
-No history, no points, no XP.
+No history, no points, no XP. One person can also play the computer, see below.
 
 ## A game, from the players' side
 
@@ -87,10 +87,31 @@ The server checks that a socket is signed in, not its role: `features.js` hides
 the page from vip and user, but the events themselves are open to any member, as
 before.
 
+## Playing the computer
+
+The second button in the lobby (`?ai=easy`). The whole game runs in the browser:
+no room on the server, no game event, no LLM call.
+
+- `lib/gomokuLocal.js` keeps the room in the shape the server sends, so `Room`,
+  the board, the bars, the sounds and the result are the ones above. The player
+  has black in the first game and the colours swap on *Play again*. One undo per
+  game, agreed at once.
+- `lib/gomokuAi.js` picks the move by scoring. For every free crossing it reads
+  the line through it in four directions, once with a stone of its own and once
+  with one of the other side: five, open four, four or open three, down to a
+  lone two. Its own shapes count full, the other side's half, and the highest
+  crossing wins; equal ones are drawn at random. So it takes a win first, then
+  blocks a four, then an open three. It looks no move ahead.
+- `LEVELS` maps a level to its function; `?ai=<level>` accepts its keys.
+- The game is kept in `sessionStorage` (`gomoku.computer.v1.<level>`): a
+  refresh or a walk back to the lobby does not lose it (only the running turn's
+  clock starts again), closing the tab does.
+
 ## Tests
 
 - `tests/test_gomoku_rules.py`, `tests/test_gomoku_online.py` (real Socket.IO
   test clients, races, migration from the old table).
-- `frontend/src/lib/__tests__/gomoku.test.js`.
+- `frontend/src/lib/__tests__/gomoku.test.js`; `gomokuAi.test.js` (wins, blocks,
+  edges, full board, speed) and `gomokuLocal.test.js` for the computer.
 - `frontend/tests/gomoku-live-check.mjs`: two players and a watcher in separate
   browser sessions against a running local server; see `frontend/tests/README.md`.
