@@ -90,7 +90,6 @@ async function nap(options, name) {
   return s
 }
 
-// Two pages at a time at most: a dozen at once crash the renderer on a CI machine.
 const none = await nobody('no cat 390', { breed: null }, 1)
 await nobody('no cat 1440', { breed: null, width: 1440 })
 await nobody('guest', { loggedIn: false }, 0)

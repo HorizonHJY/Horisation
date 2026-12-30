@@ -39,6 +39,8 @@ jobs:
       - name: Check and record
         run: |
           export PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
+          # The full Chromium: the headless shell Playwright picks by itself crashes on this app.
+          export CHROME_PATH="$(node -e 'import(process.argv[1]).then(p => console.log(p.chromium.executablePath()))' "$PLAYWRIGHT_MODULE")"
           export TEST_URL=http://127.0.0.1:5197 SHOT_DIR="$RUNNER_TEMP/pet" RECORD=1
           ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5197 --strictPort > /dev/null &
           trap 'kill $!' EXIT
@@ -46,6 +48,7 @@ jobs:
           result=0
           node tests/pet-companion-check.mjs || result=$?
           for d in "$SHOT_DIR"/*/; do
+            [ -d "$d" ] || continue
             ffmpeg -v error -f concat -i "$d/frames.txt" -vf 'scale=trunc(iw/2)*2:trunc(ih/2)*2' -pix_fmt yuv420p "${d%/}.mp4"
             rm -r "$d"
           done
