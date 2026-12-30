@@ -765,7 +765,7 @@ h1, h2, h3, h4, h5, h6,
    ═══════════════════════════════════════════════════════════ */
 .search {
   display: flex; align-items: center;
-  width: 100%; max-width: 480px; height: 44px;
+  width: 100%; min-width: 0; max-width: 480px; height: 44px;
   padding-left: 16px;
   border: 1px solid var(--border-medium); border-radius: 999px;
   background: var(--bg-surface); color: var(--text-muted);
@@ -781,6 +781,28 @@ h1, h2, h3, h4, h5, h6,
 .search input::-webkit-search-cancel-button { display: none; }
 .search button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: inherit; }
 .search button:hover { color: var(--text-primary); }
+
+/* Date order button — the only one (SortToggle in ModuleShell.jsx). One button,
+   not a Newest | Oldest pair: two segments do not fit a 390px toolbar. */
+.sort-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 36px;                    /* a flex row beside .search stretches it to match */
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-medium);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: .82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sort-toggle > i { color: var(--text-muted); font-size: .78rem; }
+.sort-toggle:active { transform: translateY(1px); }
+/* Not on touch: the hover sticks after a tap and reads as switched on. */
+@media (hover: hover) { .sort-toggle:hover { background: var(--bg-subtle); } }
 
 /* ═══════════════════════════════════════════════════════════
    Section switch — the only one (TabBar in ModuleShell.jsx).
@@ -3358,10 +3380,11 @@ button.fr-chip:hover { filter: brightness(.96); }
    One set of rows, three layouts, picked by the card's own width
    (container query), not the viewport — so opening the sidebar is
    what moves it, on the same page at the same window size.
-     compact  < 640px   one line: avatar · name @handle · dot · role · ···
+     compact  < 640px   avatar · name @handle · dot · role · ···, with the
+                        join date on a second line under the name
      split   >= 640px   @handle splits out into a column; icon header row;
                         status gets words; actions come out of the ··· menu
-     wide    >= 1180px  + email and joined columns
+     wide    >= 1180px  + email and joined columns (the second line goes)
    When a layout flips, every cell replays a short blur-in. The animation
    name differs per layout, so the browser restarts it on the flip; --i
    (row index, set inline) staggers it top to bottom. Fill is `backwards`
@@ -3426,11 +3449,12 @@ button.fr-chip:hover { filter: brightness(.96); }
   background: var(--accent-soft); color: var(--accent-text);
   font-weight: 700; font-size: .9rem;
 }
+.ulist__id { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
 /* The name keeps its full width and only truncates when it alone cannot
    fit; the inline @handle takes whatever is left. (Shrinking both by flex
    ratio cut a fraction of a pixel off short names and ellipsized them.) */
 .ulist__name {
-  flex: 0 0 auto; max-width: calc(100% - 44px);   /* 44 = avatar + gap */
+  flex: 0 0 auto; max-width: 100%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-weight: 600;
 }
@@ -3439,6 +3463,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--text-muted); font-size: .85rem;
 }
+.ulist__date-inline { flex: 0 0 100%; color: var(--text-muted); font-size: .78rem; }
 .ulist__row.is-inactive .ulist__name   { color: var(--text-muted); }
 .ulist__row.is-inactive .ulist__avatar { background: var(--bg-subtle); color: var(--text-muted); }
 
@@ -3534,10 +3559,11 @@ button.fr-chip:hover { filter: brightness(.96); }
 @container ulist (min-width: 1180px) {
   .ulist__head,
   .ulist__row {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.6fr) 7.5rem 6.5rem 7.5rem var(--ulist-act);
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.6fr) 7.5rem 6.5rem 9.5rem var(--ulist-act);
     grid-template-areas: "who handle email role status date actions";
   }
   .ulist__email, .ulist__date { display: block; }
+  .ulist__date-inline { display: none; }
 }
 
 /* ── the snap ── */
@@ -7880,25 +7906,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 .market-mine-bar__group > * { flex: 0 0 auto; }
 .market-mine-bar__actions { flex: 0 0 auto; }
 
-/* Newest / Oldest in one pill: it names the order in force and reverses on
-   tap. Two segments read better but do not fit beside the status pill and
-   the three actions on a 390px row. */
-.market-mine-bar__sort {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border-medium);
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  font-size: .82rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.market-mine-bar__sort > i { color: var(--text-muted); font-size: .78rem; }
-.market-mine-bar__sort:active { transform: translateY(1px); }
 .market-mine-bar__filter,
 .market-mine-bar__text-btn {
   display: inline-flex;
@@ -8006,7 +8013,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 @media (min-width: 992px) {
   .market-mine-bar { gap: 12px; }
   .market-mine-bar__filter,
-  .market-mine-bar__sort,
+  .market-mine-bar .sort-toggle,
   .market-mine-bar__text-btn,
   .market-mine-bar__actions button {
     height: 42px;
@@ -8022,10 +8029,9 @@ button.fr-chip:hover { filter: brightness(.96); }
     border-radius: 999px;
   }
   .market-mine-bar__actions button:hover,
-  .market-mine-bar__filter:hover,
-  .market-mine-bar__sort:hover { background: var(--bg-subtle); }
+  .market-mine-bar__filter:hover { background: var(--bg-subtle); }
   .market-mine-bar__lbl { font-size: inherit; color: inherit; }
-  .market-mine-bar__sort > i { font-size: .85rem; }
+  .market-mine-bar .sort-toggle > i { font-size: .85rem; }
 }
 
 /* Contact sheets stay narrow on a phone instead of filling the screen. */
