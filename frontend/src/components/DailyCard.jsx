@@ -175,16 +175,16 @@ export default function DailyCard() {
       style={{
         background: 'var(--bg-surface)',
         border: '1px solid var(--border-soft)',
-        borderRadius: 12,
+        borderRadius: 18,
         overflow: 'hidden',
       }}
     >
-      <div className="card-body p-3 p-sm-4">
+      <div className="card-body p-3 p-sm-4 tarot-night daily-night">
         <div
           className="d-flex align-items-center gap-2 mb-3"
           style={{ color: 'var(--text-muted)' }}
         >
-          <i className="fas fa-moon" style={{ color: '#8b5fbf', fontSize: '.95rem' }} />
+          <i className="fas fa-moon" style={{ color: 'var(--t-gilt)', fontSize: '.95rem' }} />
           <span style={{
             fontFamily: "'Playfair Display', serif",
             fontWeight: 700,
@@ -203,7 +203,7 @@ export default function DailyCard() {
           </span>
         </div>
 
-        <div className="d-flex gap-3 gap-sm-4 align-items-stretch">
+        <div className="d-flex gap-3 gap-sm-4 align-items-center">
           <button
             type="button"
             className={`tarot-flip${revealed ? ' is-revealed' : ''}`}
@@ -223,9 +223,7 @@ export default function DailyCard() {
             }}
           >
             <span className="tarot-flip__inner">
-              <span className="tarot-flip__face tarot-flip__back" aria-hidden="true">
-                <span className="tarot-flip__moon">☾</span>
-              </span>
+              <span className="tarot-flip__face tarot-flip__back" aria-hidden="true" />
               <span className="tarot-flip__face tarot-flip__front" aria-hidden={revealed ? undefined : true}>
                 {card.img && (
                   <img
@@ -274,11 +272,12 @@ export default function DailyCard() {
                   style={{
                     fontFamily: "'Noto Serif SC', serif",
                     fontSize: '.86rem',
-                    color: '#fff',
-                    background: '#8b5fbf',
+                    color: 'var(--t-night)',
+                    background: 'var(--t-gilt)',
+                    minHeight: 44,
                     border: 0,
                     borderRadius: 999,
-                    padding: '5px 16px',
+                    padding: '8px 20px',
                   }}
                 >
                   {t('tarot.daily.revealCta')}
@@ -322,7 +321,7 @@ export default function DailyCard() {
                     style={{
                       fontFamily: "'Noto Serif SC', serif",
                       fontSize: '.86rem',
-                      color: '#8b5fbf',
+                      color: 'var(--t-gilt)',
                       textDecoration: 'none',
                       fontWeight: 500,
                     }}
@@ -334,49 +333,51 @@ export default function DailyCard() {
             )}
           </div>
         </div>
-
-        {revealed && (<>
-        {streak && <StreakRow streak={streak} t={t} />}
-
-        {/* Inline follow-up chat, collapsed by default. The disclosure row
-            shows title + remaining count; the ReadingChat (starter chips,
-            input, messages) only renders once the reader opens it, so the
-            daily card is compact on the home feed. */}
-        <DailyChatDisclosure
-          open={chatOpen}
-          // Block the collapse while a question is still being answered so
-          // the pending state stays visible and the reader is not left
-          // wondering whether the reply is lost.
-          busy={chatBusy}
-          onToggle={() => {
-            if (chatOpen && chatBusy) return
-            setChatOpen(v => !v)
-          }}
-          label={t('tarot.daily.chatCollapsedLabel')}
-          countLine={exhausted
-            ? t('tarot.daily.chatCollapsedExhausted')
-            : t('tarot.daily.chatCollapsedCount', {
-                remaining: Math.max(0, remaining),
-                limit: DAILY_FOLLOWUP_LIMIT,
-              })}
-          toggleAria={chatOpen
-            ? t('tarot.daily.chatToggleCollapse')
-            : t('tarot.daily.chatToggleExpand')}
-        >
-          <ReadingChat
-            inline
-            title={t('tarot.daily.chatTitle')}
-            subtitle={t('tarot.daily.chatSubtitle')}
-            turns={turns}
-            onSend={sendQuestion}
-            busy={chatBusy || exhausted}
-            starterQuestions={exhausted ? [] : starters}
-            placeholder={exhausted ? t('tarot.daily.placeholderExhausted') : t('tarot.daily.placeholder')}
-            footnote={limitLine}
-          />
-        </DailyChatDisclosure>
-        </>)}
       </div>
+
+      {revealed && (
+        <div className="px-3 px-sm-4 pb-3 pb-sm-4">
+          {streak && <StreakRow streak={streak} t={t} />}
+
+          {/* Inline follow-up chat, collapsed by default. The disclosure row
+              shows title + remaining count; the ReadingChat (starter chips,
+              input, messages) only renders once the reader opens it, so the
+              daily card is compact on the home feed. */}
+          <DailyChatDisclosure
+            open={chatOpen}
+            // Block the collapse while a question is still being answered so
+            // the pending state stays visible and the reader is not left
+            // wondering whether the reply is lost.
+            busy={chatBusy}
+            onToggle={() => {
+              if (chatOpen && chatBusy) return
+              setChatOpen(v => !v)
+            }}
+            label={t('tarot.daily.chatCollapsedLabel')}
+            countLine={exhausted
+              ? t('tarot.daily.chatCollapsedExhausted')
+              : t('tarot.daily.chatCollapsedCount', {
+                  remaining: Math.max(0, remaining),
+                  limit: DAILY_FOLLOWUP_LIMIT,
+                })}
+            toggleAria={chatOpen
+              ? t('tarot.daily.chatToggleCollapse')
+              : t('tarot.daily.chatToggleExpand')}
+          >
+            <ReadingChat
+              inline
+              title={t('tarot.daily.chatTitle')}
+              subtitle={t('tarot.daily.chatSubtitle')}
+              turns={turns}
+              onSend={sendQuestion}
+              busy={chatBusy || exhausted}
+              starterQuestions={exhausted ? [] : starters}
+              placeholder={exhausted ? t('tarot.daily.placeholderExhausted') : t('tarot.daily.placeholder')}
+              footnote={limitLine}
+            />
+          </DailyChatDisclosure>
+        </div>
+      )}
     </div>
   )
 }
