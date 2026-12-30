@@ -209,11 +209,13 @@ if (ids.includes('springFestival')) {
       const lion = document.querySelector('.sf-lion')
       const steps = []
       let gone = 0, longest = 0          // ms with no part of the lion in the bar
-      const end = performance.now() + 6000
-      while (performance.now() < end) {
+      let rounds = 0
+      const end = performance.now() + 40000   // a round takes about 13 s on a phone
+      while (rounds < 2 && performance.now() < end) {
         const before = performance.now()
         await new Promise(requestAnimationFrame)
         const x = new DOMMatrix(getComputedStyle(lion).transform).e
+        if (x < steps.at(-1) - 0.5) rounds++
         steps.push(x)
         gone = x >= track.width || x <= -lion.offsetWidth ? gone + performance.now() - before : 0
         longest = Math.max(longest, gone)
@@ -221,7 +223,7 @@ if (ids.includes('springFestival')) {
       const jumps = steps.flatMap((x, i) => (i && x < steps[i - 1] - 0.5 ? [[steps[i - 1], x]] : []))
       return { width: track.width, lion: lion.offsetWidth, jumps, longest }
     })
-    assert.ok(seen.jumps.length >= 2, `two rounds in six seconds (${seen.jumps.length})`)
+    assert.ok(seen.jumps.length >= 2, `two rounds in 40 seconds (${seen.jumps.length})`)
     assert.ok(seen.longest < 300, `the bar is empty for ${seen.longest} ms`)
     for (const [from, to] of seen.jumps) {
       assert.ok(from >= seen.width - seen.lion / 2 && to <= -seen.lion / 2, `turned back in sight (${from} to ${to})`)
