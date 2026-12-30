@@ -530,7 +530,7 @@ Index: `(username, created_at)`.
 ### Table: `tarot_faces` (塔罗升级版牌面)
 
 > Added 2026-12-30. Created at startup by `init_tarot_db()`；只新建这张表，不改旧表、不回填。
-> 一行 = 某人赢得的一张新牌面。没有行 = 显示经典牌面。发奖规则在 `tarot_controller.py`（`FACE_STREAK_DAYS`）。
+> 一行 = 某人赢得的一张墨彩系列牌面。没有行 = 显示经典牌面。发奖规则在 `tarot_controller.py`（`FACE_STREAK_DAYS`）。
 
 | Column | Type | Notes |
 |--------|------|-------|
@@ -538,7 +538,7 @@ Index: `(username, created_at)`.
 | username | TEXT | 所有者 |
 | card_id | TEXT | 牌 id，例 `m17`；图是 `frontend/public/tarot/upgraded/<card_id>.jpg` |
 | ref | TEXT | 因为什么得到：`first`（第一次翻牌）或连签当天 `YYYY-MM-DD`（America/Chicago） |
-| in_use | BOOLEAN | 用新牌面还是经典牌面，默认用新的，可在 `/tarot/deck` 改 |
+| in_use | BOOLEAN | 用墨彩系列还是经典牌面，默认用墨彩，可在 `/tarot/deck` 改 |
 | created_at | DATETIME | UTC |
 
 `UNIQUE(username, card_id)`：同一张不会送两次。`UNIQUE(username, ref)`：同一个理由只送一次，重复请求和并发都靠它挡。
@@ -657,7 +657,8 @@ Backend/data/
 
 frontend/public/tarot/
 ├── *.jpg                ← 78 Rider–Waite–Smith scans, ~7.6 MB (git tracked, served by Nginx)
-└── upgraded/*.jpg       ← upgraded card faces by card id, 22 files, 5.3 MB (git tracked)
+├── upgraded/*.jpg       ← upgraded card faces by card id, 78 files, 20 MB (git tracked)
+└── silhouette/*.webp    ← the same 78 as grey silhouettes, 0.25 MB (git tracked)
 
 Cloudflare R2 bucket: horisation-market
 ├── listings/<id>/<img>.jpg

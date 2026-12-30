@@ -58,9 +58,10 @@ _DECK_PATH = os.path.join(
 _deck_cache = None
 
 # Cards with an upgraded face, at frontend/public/tarot/upgraded/<id>.jpg. New
-# art: drop the file there and add its id here. Every other card shows the
-# classic scan and is never given as a reward.
-UPGRADED_FACES = tuple(f'm{n:02d}' for n in range(22))
+# art: drop the file there, its grey stand-in in silhouette/<id>.webp, and add
+# its id here. Every other card shows the classic scan and is never a reward.
+UPGRADED_FACES = (*(f'm{n:02d}' for n in range(22)),
+                  *(f'{suit}{n:02d}' for suit in 'cswp' for n in range(1, 15)))
 # Days of the streak that win a face, counted in rounds of seven: 3, 5, 7,
 # then 10, 12, 14 and so on.
 FACE_STREAK_DAYS = (3, 5, 7)
@@ -412,7 +413,8 @@ def faces():
     by_id = {c['id']: c for c in _deck()}
     return jsonify({
         'ok': True,
-        'faces': [{**_face_payload(by_id[i]), 'won': i in mine, 'in_use': mine.get(i, False)}
+        'faces': [{**_face_payload(by_id[i]), 'won': i in mine, 'in_use': mine.get(i, False),
+                   **({} if i in mine else {'upgraded_img': None})}
                   for i in UPGRADED_FACES],
         'reward_days': FACE_STREAK_DAYS,
         'step': status['step'],

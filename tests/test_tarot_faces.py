@@ -64,15 +64,18 @@ def reader(tmp_path, monkeypatch):
 
 
 def test_every_listed_face_has_its_file_and_every_file_is_listed():
-    folder = os.path.join(ROOT, 'frontend', 'public', 'tarot', 'upgraded')
-    assert sorted(os.listdir(folder)) == sorted(f'{i}.jpg' for i in tarot_controller.UPGRADED_FACES)
+    for folder, ext in (('upgraded', 'jpg'), ('silhouette', 'webp')):
+        files = os.listdir(os.path.join(ROOT, 'frontend', 'public', 'tarot', folder))
+        assert sorted(files) == sorted(f'{i}.{ext}' for i in tarot_controller.UPGRADED_FACES)
     assert set(tarot_controller.UPGRADED_FACES) <= {c['id'] for c in tarot_controller._deck()}
 
 
 def test_two_weeks_in_a_row(reader):
     a = reader()
     assert [a.won(n) for n in range(1, 15)] == [1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1]
-    assert sum(f['won'] for f in a.faces()['faces']) == 7    # seven different cards
+    faces = a.faces()['faces']
+    assert sum(f['won'] for f in faces) == 7                 # seven different cards
+    assert all(bool(f['upgraded_img']) == f['won'] for f in faces)   # no preview of the others
 
 
 def test_a_broken_streak_keeps_faces_and_starts_over(reader):
@@ -128,7 +131,8 @@ def test_due_before_the_first_flip(reader):
 
 def test_nothing_left_to_win(reader):
     a = reader()
-    tarot_db.win_faces('a', [str(i) for i in range(22)], tarot_controller.UPGRADED_FACES)
+    pool = tarot_controller.UPGRADED_FACES
+    tarot_db.win_faces('a', [str(i) for i in range(len(pool))], pool)
     r = a.flip(1)
     assert r['won'] == [] and r['daily']['faces'] == {'due': False, 'next_in': None}
 
@@ -145,7 +149,7 @@ def test_two_devices_at_once_win_one(reader):
 def test_won_face_shows_everywhere_until_switched_back(reader):
     a, b = reader('a'), reader('b')
     tarot_db.win_faces('a', ['first'], ('m00',))
-    tarot_db.win_faces('b', ['first'], ('m01',))             # else b's flip wins a random face, m00 once in 22
+    tarot_db.win_faces('b', ['first'], ('m01',))             # else b's flip wins a random face, sometimes m00
     img = lambda who: who.flip(2)['daily']['card']['img']    # noqa: E731
     assert img(a) == 'upgraded/m00.jpg'
     assert img(b) == 'm00.jpg'                               # only for the person who won it

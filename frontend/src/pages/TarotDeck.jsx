@@ -8,17 +8,19 @@ import Modal from '../components/Modal'
 import { PageIcon } from '../components/PageShell'
 
 /**
- * The deck: the upgraded card faces this person has won, and the choice, per
- * card, between the new face and the classic one. The server swaps the image
- * everywhere the card is drawn, so this page only shows and sets the choice.
+ * The deck: every card with the face it shows this person, and the choice, per
+ * card, between the Ink series face and the classic one. A face not won yet is
+ * a grey silhouette. The server swaps the image everywhere the card is drawn,
+ * so this page only shows and sets the choice.
  */
 
 /** The seven days of a round, with a small card on the days that win one. */
 function Streak({ step, due, next_in: nextIn, reward_days: rewardDays }) {
   const { t } = useI18n()
+  const label = [step > 0 && t('tarot.faces.stepAria', { n: step }), t('tarot.faces.short')].filter(Boolean).join(' · ')
   return (
     <section className="tarot-night daily-night face-streak">
-      <ol className="face-streak__days" aria-label={step ? t('tarot.faces.stepAria', { n: step }) : undefined}>
+      <ol className="face-streak__days" aria-label={label}>
         {[1, 2, 3, 4, 5, 6, 7].map(d => (
           <li key={d} className={`face-streak__day${d <= step ? ' is-on' : ''}${rewardDays.includes(d) ? ' is-reward' : ''}`}>
             <span className="face-streak__mark" aria-hidden="true">
@@ -28,13 +30,8 @@ function Streak({ step, due, next_in: nextIn, reward_days: rewardDays }) {
           </li>
         ))}
       </ol>
-      <div>
-        <p className="face-streak__next">
-          {nextIn == null ? t('tarot.faces.all') : due ? t('tarot.faces.due') : t('tarot.faces.next', { count: nextIn })}
-        </p>
-        <p className="face-streak__rule">{t('tarot.faces.rule')}</p>
-        {due && <Link to="/home" className="face-btn">{t('tarot.faces.goFlip')}</Link>}
-      </div>
+      {nextIn == null && <p className="face-streak__all">{t('tarot.faces.all')}</p>}
+      {due && <Link to="/home" className="face-btn">{t('tarot.faces.goFlip')}</Link>}
     </section>
   )
 }
@@ -69,19 +66,19 @@ function FacePicker({ face, onChange, onClose }) {
                 type="button"
                 className="face-option"
                 aria-pressed={face.in_use === upgraded}
+                disabled={upgraded && !face.won}
                 onClick={() => choose(upgraded)}
               >
-                <img src={`/tarot/${upgraded ? face.upgraded_img : face.img}`} alt="" draggable="false" />
+                <img src={`/tarot/${!upgraded ? face.img : face.upgraded_img || `silhouette/${face.id}.webp`}`} alt="" draggable="false" />
                 <span>
                   {face.in_use === upgraded && <i className="fas fa-check" aria-hidden="true" />}
+                  {upgraded && !face.won && <i className="fas fa-lock" role="img" aria-label={t('tarot.faces.locked')} />}
                   {t(upgraded ? 'tarot.faces.upgraded' : 'tarot.faces.classic')}
                 </span>
               </button>
             ))}
           </div>
-          <p className="face-picker__note" role={failed ? 'alert' : undefined}>
-            {t(failed ? 'tarot.feedback.saveFailed' : 'tarot.faces.pickHint')}
-          </p>
+          {failed && <p className="face-picker__note" role="alert">{t('tarot.feedback.saveFailed')}</p>}
         </div>
       )}
     </Modal>
@@ -95,18 +92,13 @@ export default function TarotDeck() {
   const [openId, setOpenId] = useState(null)
   useEffect(() => { load('/api/tarot/faces') }, [load])
 
-  const won = data?.faces.filter(f => f.won) || []
-  const locked = data?.faces.filter(f => !f.won) || []
-  const open = won.find(f => f.id === openId)
+  const open = data?.faces.find(f => f.id === openId)
 
   return (
     <div className="tarot">
       <div className="tarot__inner">
         <div className="tarot__head">
-          <div>
-            <h1 className="tarot__title"><PageIcon icon={pageIcon('/tarot/deck')} inline />{t('tarot.faces.title')}</h1>
-            <p className="tarot__subtitle">{t('tarot.faces.subtitle')}</p>
-          </div>
+          <h1 className="tarot__title"><PageIcon icon={pageIcon('/tarot/deck')} inline />{t('tarot.faces.title')}</h1>
           <Link to="/tarot" className="tarot__head-link">
             <i className="fas fa-arrow-left" aria-hidden="true" /> {t('tarot.page.title')}
           </Link>
@@ -116,31 +108,18 @@ export default function TarotDeck() {
           <>
             <Streak {...data} />
 
-            <h2 className="face-group">{t('tarot.faces.won')} <span>{won.length} / {data.faces.length}</span></h2>
-            {won.length === 0 && <p className="face-empty">{t('tarot.faces.empty')}</p>}
+            <h2 className="face-group">{t('tarot.faces.upgraded')} <span>{data.faces.filter(f => f.won).length} / {data.faces.length}</span></h2>
             <div className="face-grid">
-              {won.map(f => (
+              {data.faces.map(f => (
                 <button type="button" key={f.id} className="face-tile" onClick={() => setOpenId(f.id)}>
                   <img src={`/tarot/${f.in_use ? f.upgraded_img : f.img}`} alt="" loading="lazy" draggable="false" />
-                  <span className="face-tile__name">{pick(f, lang, 'name')}</span>
-                  <span className="face-tile__state">{t(f.in_use ? 'tarot.faces.upgraded' : 'tarot.faces.classic')}</span>
+                  <span>
+                    {f.won && <i className="fas fa-star" role="img" aria-label={t('tarot.faces.won')} />}
+                    {pick(f, lang, 'name')}
+                  </span>
                 </button>
               ))}
             </div>
-
-            {locked.length > 0 && (
-              <>
-                <h2 className="face-group">{t('tarot.faces.locked')} <span>{locked.length}</span></h2>
-                <div className="face-grid">
-                  {locked.map(f => (
-                    <div key={f.id} className="face-tile is-locked">
-                      <span className="face-tile__back" aria-hidden="true" />
-                      <span className="face-tile__name">{pick(f, lang, 'name')}</span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
           </>
         )}
       </div>

@@ -135,12 +135,12 @@
 
 /* The seven-day path */
 .face-streak {
-  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center;
-  gap: 24px 48px;
-  margin-top: 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 24px;
+  margin-top: 32px;
   padding: 32px;
+  background-size: cover;
 }
-.face-streak__days { display: flex; margin: 0; padding: 0; list-style: none; }
+.face-streak__days { display: flex; width: 100%; margin: 0; padding: 0; list-style: none; }
 .face-streak__day {
   position: relative;
   flex: 1; min-width: 0;
@@ -175,14 +175,11 @@
 }
 .is-on .face-streak__mark { background: var(--t-gilt); border-color: var(--t-gilt); }
 .is-on.is-reward, .is-on { color: var(--t-ink); }
-.face-streak__next { margin: 0 0 8px; font: 600 1.1rem/1.5 var(--font-serif-cn); color: var(--t-gilt); }
-.face-streak__rule { margin: 0; font: .86rem/1.7 var(--font-serif-cn); color: var(--t-ink-dim); }
-.face-streak .face-btn { margin-top: 16px; }
+.face-streak__all { margin: 0; font: 600 1.1rem/1.5 var(--font-serif-cn); color: var(--t-gilt); }
 
 /* The collection */
 .face-group { margin: 40px 0 16px; font: 600 1.1rem var(--font-serif-cn); color: var(--text-primary); }
 .face-group span { margin-left: 4px; font-size: .86rem; font-weight: 400; color: var(--text-secondary); }
-.face-empty { color: var(--text-secondary); font-family: var(--font-serif-cn); }
 .face-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 24px 20px; }
 .face-tile {
   display: flex; flex-direction: column; min-width: 0;
@@ -191,17 +188,16 @@
   color: var(--text-primary);
   text-align: center;
 }
-.face-tile img, .face-tile__back {
+.face-tile img {
   width: 100%; aspect-ratio: 7 / 12;
   object-fit: cover;
   margin-bottom: 8px;
   border-radius: 8px;
   box-shadow: 0 8px 20px #1a122c40;
+  transition: transform .2s;
 }
-.face-tile__back { background: var(--t-back); opacity: .5; box-shadow: none; }
-.face-tile img { transition: transform .2s; }
-button.face-tile:hover img { transform: translateY(-4px); }
-.face-tile__state, .face-tile.is-locked { color: var(--text-secondary); font-size: .8rem; }
+.face-tile:hover img { transform: translateY(-4px); }
+.face-tile i { margin-right: 4px; font-size: .7em; color: var(--accent-text); }
 
 /* Dialogs: the gift, and choosing a face */
 .face-dialog .modal-content { border: 0; border-radius: 18px; overflow-x: hidden; overflow-y: auto; }
@@ -223,7 +219,7 @@ button.face-tile:hover img { transform: translateY(-4px); }
 
 .face-picker { padding: 24px; }
 .face-picker__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.face-picker__options { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0 16px; }
+.face-picker__options { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
 .face-option {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
   padding: 8px 8px 12px;
@@ -233,21 +229,21 @@ button.face-tile:hover img { transform: translateY(-4px); }
   font: .92rem var(--font-serif-cn);
 }
 .face-option img { width: 100%; aspect-ratio: 7 / 12; object-fit: cover; border-radius: 6px; }
+.face-option:disabled { border-style: dashed; color: var(--text-muted); cursor: default; }
 .face-option i { margin-right: 4px; color: var(--accent-text); }
 .face-option[aria-pressed="true"] { border-color: var(--accent-text); box-shadow: 0 0 0 1px var(--accent-text); color: var(--text-primary); font-weight: 600; }
-.face-picker__note { margin: 0; text-align: center; font: .86rem/1.6 var(--font-serif-cn); color: var(--text-secondary); }
+.face-picker__note { margin: 16px 0 0; text-align: center; font: .86rem/1.6 var(--font-serif-cn); color: var(--text-secondary); }
 
 @media (max-width: 767.98px) {
   .tarot-table .tarot__head-links { margin: 0; }
   .tarot__head-links i { display: none; }
-  .face-streak { grid-template-columns: 1fr; padding: 24px 16px; }
+  .face-streak { padding: 24px 16px; }
   .face-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .face-reward__card .tarot-flip__inner { animation: none; }
   .face-tile img { transition: none; }
 }
-@supports not (aspect-ratio: 1) {     /* Safari 14: these two have no picture of their own to give them a height */
-  .face-tile__back { height: 180px; }
+@supports not (aspect-ratio: 1) {     /* Safari 14: this one has no picture of its own to give it a height */
   .face-reward__card .tarot-flip { height: 300px; }
 }
