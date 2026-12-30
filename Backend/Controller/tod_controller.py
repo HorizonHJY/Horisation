@@ -24,10 +24,8 @@ def _me() -> str:
 @tod_bp.route('/prompts', methods=['GET'])
 @login_required
 def list_prompts():
-    level = (request.args.get('level') or '').strip().lower()
-    if level in ('', 'random'):
-        level = None
-    elif level not in tod_db.LEVELS:
+    level = (request.args.get('level') or '').strip().lower() or 'random'
+    if level != 'random' and level not in tod_db.LEVELS:
         return jsonify({'ok': False, 'error': 'Unknown level.'}), 400
 
     return jsonify({

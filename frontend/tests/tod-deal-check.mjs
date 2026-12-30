@@ -34,7 +34,7 @@ async function run(browser, base, { width, height, lang, theme }) {
   await mockApi(context)
   await context.route('**/api/tod/prompts*', json((route) => {
     const level = new URL(route.request().url()).searchParams.get('level')
-    return { ok: true, prompts: BANK.filter(p => level === 'random' || p.level === level), my_ratings: {} }
+    return { ok: true, prompts: BANK.filter(p => level === 'random' ? p.level !== 'adult' : p.level === level), my_ratings: {} }
   }))
   const page = await context.newPage()
   const errors = collectErrors(page)
@@ -69,6 +69,27 @@ async function run(browser, base, { width, height, lang, theme }) {
     await page.waitForTimeout(700)   // let the card finish turning
     await page.screenshot({ path: path.join(SHOTS, `${tag}-${name}.png`) })
   }
+
+  // 18+ asks once: nothing is fetched before a yes, and a yes is remembered.
+  const adult = page.locator('.tod-level.tod-adult')
+  let asked = 0
+  const count = r => { if (r.url().includes('level=adult')) asked += 1 }
+  page.on('request', count)
+  check(`${tag} the adult level says 18+`, (await adult.innerText()).trim() === '18+')
+  await adult.click()
+  await page.waitForSelector('[role="dialog"]')
+  await shot('0-adult-confirm')
+  await page.locator('[role="dialog"] .btn-secondary').click()
+  await page.waitForSelector('[role="dialog"]', { state: 'detached' })
+  check(`${tag} cancel stays on the levels, no 18+ prompts fetched`, asked === 0 && await adult.isVisible())
+  await adult.click()
+  await page.locator('[role="dialog"] .btn-primary').click()
+  await page.waitForSelector('.tod-table')
+  await click('.tod-back')
+  await adult.click()
+  await page.waitForSelector('.tod-table, [role="dialog"]')
+  check(`${tag} a yes is remembered`, asked === 2 && await page.locator('[role="dialog"]').count() === 0, `${asked} fetches`)
+  page.off('request', count)
 
   // A few rounds elsewhere first: leaving a level and coming back keeps the record.
   await chooseLevel('ice')

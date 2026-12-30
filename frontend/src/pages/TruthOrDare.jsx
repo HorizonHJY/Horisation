@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { pageIcon } from '../nav'
+import { ConfirmDialog } from '../components/Modal'
 import { PageHead } from '../components/PageShell'
 import { api } from '../api'
 import { Stage, Weather } from './tod/Scenes'
@@ -17,6 +18,11 @@ import { deal, markSeen, newGame, swapCard } from '../lib/todDeal'
 
 const LEVELS = ['ice', 'normal', 'adult', 'random']
 
+/* The 18+ level asks once per device. Without storage it asks every time. */
+const ADULT_KEY = 'archbay.tod.adult_ok'
+const adultOk = () => { try { return localStorage.getItem(ADULT_KEY) === '1' } catch { return false } }
+const saveAdultOk = () => { try { localStorage.setItem(ADULT_KEY, '1') } catch { /* asks again next time */ } }
+
 /* A rating tag is both a chip on screen and a value in tod_db, where ratings
    are tallied per tag. The label is translated, but the stored value stays
    the Chinese wording the table already holds, whatever the UI language, so
@@ -30,6 +36,7 @@ export default function TruthOrDare() {
   const [pool, setPool]         = useState([])
   const [myRatings, setMyRatings] = useState({})
   const [loading, setLoading]   = useState(false)
+  const [askAdult, setAskAdult] = useState(false)
   const [game, setGame]         = useState(newGame)
   const [drawn, setDrawn]       = useState(0)
   const [flipped, setFlipped]   = useState({ truth: false, dare: false })
@@ -163,20 +170,33 @@ export default function TruthOrDare() {
 
   if (!level) {
     return (
-      <div {...shell}>
-        <PageHead title={t('games.truthOrDare.title')} icon={pageIcon('/fun/truth-or-dare')} />
-        <div className="tod-levels" aria-busy={loading}>
-          {LEVELS.map(key => (
-            <button key={key} className={'tod-level tod-' + key}
-                    disabled={loading}
-                    onClick={() => chooseLevel(key)}>
-              <Weather level={key} />
-              <span className="tod-level__name">{t(`games.truthOrDare.level.${key}`)}</span>
-            </button>
-          ))}
+      <>
+        <div {...shell}>
+          <PageHead title={t('games.truthOrDare.title')} icon={pageIcon('/fun/truth-or-dare')} />
+          <div className="tod-levels" aria-busy={loading}>
+            {LEVELS.map(key => (
+              <button key={key} className={'tod-level tod-' + key}
+                      disabled={loading}
+                      onClick={() => (key === 'adult' && !adultOk() ? setAskAdult(true) : chooseLevel(key))}>
+                <Weather level={key} />
+                <span className="tod-level__name">{t(`games.truthOrDare.level.${key}`)}</span>
+              </button>
+            ))}
+          </div>
+          {notice}
         </div>
-        {notice}
-      </div>
+        {/* Outside .tod-page, whose button reset would strip the dialog's own buttons. */}
+        {askAdult && (
+          <ConfirmDialog
+            title={t('games.truthOrDare.adultTitle')}
+            message={t('games.truthOrDare.adultMsg')}
+            confirmLabel={t('games.truthOrDare.adultYes')}
+            destructive={false}
+            onClose={() => setAskAdult(false)}
+            onConfirm={() => { saveAdultOk(); setAskAdult(false); chooseLevel('adult') }}
+          />
+        )}
+      </>
     )
   }
 

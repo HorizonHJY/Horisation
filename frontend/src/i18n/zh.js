@@ -3608,9 +3608,12 @@ const zh = {
       "level": {
         "ice": "简单",
         "normal": "普通",
-        "adult": "困难",
+        "adult": "18+",
         "random": "随机"
       },
+      "adultTitle": "进入 18+？",
+      "adultMsg": "这一档是成人话题，有些题比较暧昧。一起玩的人都要年满 18 岁。",
+      "adultYes": "都已满 18 岁",
       "tag": {
         "plain": "太普通",
         "awkward": "有点尴尬",
