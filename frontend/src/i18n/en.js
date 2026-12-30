@@ -1249,27 +1249,7 @@ const en = {
     }
   },
   "home": {
-    "friend": "friend",
-    "quickAccess": {
-      "title": "Quick Access"
-    },
-    "features": {
-      "market": {
-        "title": "Market",
-        "descMember": "Browse and post second-hand listings.",
-        "descGuest": "Browse second-hand listings."
-      },
-      "messageBoard": {
-        "title": "Message Board",
-        "descMember": "Chat and share with everyone.",
-        "descGuest": "Read the latest from the community."
-      },
-      "tarot": {
-        "title": "Tarot",
-        "descMember": "Draw three cards and ask a question.",
-        "descGuest": "See the deck and how a reading works."
-      }
-    }
+    "friend": "friend"
   },
   "weather": {
     "loading": "Loading weather…",
@@ -2678,7 +2658,6 @@ const en = {
     "endsIn": "Ends in {time}",
     "ended": "Voting has ended",
     "title": "Feature voting",
-    "subtitle": "Your pick shapes what we build next",
     "other": "Other",
     "otherPlaceholder": "Write your own (up to 80 characters)",
     "otherHint": "Your idea becomes an option everyone can vote for.",

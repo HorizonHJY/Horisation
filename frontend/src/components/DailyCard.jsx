@@ -193,7 +193,7 @@ export default function DailyCard() {
           className="d-flex align-items-center gap-2 mb-3"
           style={{ color: 'var(--text-muted)' }}
         >
-          <i className="fas fa-moon" style={{ color: 'var(--t-gilt)', fontSize: '.95rem' }} />
+          <img src="/home/tarot.webp" alt="" width="28" height="28" draggable="false" />
           <span style={{
             fontFamily: "'Playfair Display', serif",
             fontWeight: 700,

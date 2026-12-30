@@ -40,7 +40,7 @@ export default function MarketRail({ onReady }) {
         {/* h2 under the greeting h1: the shelf is the page's main section, and
             the italic "A fresh pick every day" subtitle said nothing the three
             photos below it do not already say. */}
-        <h2 className="market-rail__title">{t('market.rail.title')}</h2>
+        <h2 className="home-title">{t('market.rail.title')}</h2>
         <div className="market-rail__actions">
           <button
             type="button"
@@ -69,7 +69,7 @@ export default function MarketRail({ onReady }) {
             <div className="market-rail__thumb">
               <RailPhoto src={firstImg} />
               {RAIL_SLOT_CODES.includes(l.slot) && (
-                <span className={`market-rail__slot market-rail__slot--${l.slot}`}>
+                <span className="market-rail__slot home-tag">
                   {enumLabel(t, 'railSlot', l.slot)}
                 </span>
               )}

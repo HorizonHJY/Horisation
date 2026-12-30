@@ -16,9 +16,7 @@ export const SCENE_CODES = {
   'snow-heavy': [75, 86],
 }
 export const CONDITIONS = Object.keys(SCENE_CODES)
-export const SCENES = CONDITIONS.flatMap((c) =>
-  ['clear', 'partly-cloudy'].includes(c) ? [c, c + '-night'] : [c],
-)
+export const SCENES = CONDITIONS.flatMap((c) => [c, c + '-night'])
 export const conditionFromWmo = (code) =>
   CONDITIONS.find((c) => SCENE_CODES[c].includes(code)) ?? 'overcast'
 export const condKey = (c) => 'weather.cond.' + c.replace(/-(.)/g, (_, x) => x.toUpperCase())
@@ -26,7 +24,34 @@ export const applyWind = (c, wind, gust) =>
   ['clear', 'partly-cloudy', 'overcast'].includes(c) && (wind >= 40 || gust >= 60) ? 'windy' : c
 export function sceneFor({ wmo, wind, gust, night }) {
   const c = applyWind(conditionFromWmo(wmo), wind, gust)
-  return night && ['clear', 'partly-cloudy'].includes(c) ? c + '-night' : c
+  return night ? c + '-night' : c
+}
+const FALL = {
+  'rain-light': ['rain2'],
+  'rain-moderate': ['rain2', 'rain1'],
+  'rain-heavy': ['rain2', 'rain1', 'rain1'],
+  thunderstorm: ['rain2', 'rain1'],
+  sleet: ['rain2', 'snow2'],
+  hail: ['rain2', 'hail'],
+  'snow-light': ['snow3', 'snow2'],
+  'snow-moderate': ['snow3', 'snow2', 'snow1'],
+  'snow-heavy': ['snow3', 'snow2', 'snow2', 'snow1'],
+}
+/** Which paintings ArchScene lays together for a scene: the light everything is
+ *  painted in, the ground (night has a snowy one), the clouds, what falls. */
+export function sceneArt(scene) {
+  const c = scene.replace(/-night$/, '')
+  const night = c !== scene
+  const snow = /^(snow|sleet)/.test(c)
+  const fair = /^(clear|partly|windy|haze)/.test(c)
+  const light = night ? 'night' : snow ? 'snow' : fair ? 'day' : 'rain'
+  return {
+    light,
+    ground: night && snow ? 'nightsnow' : light,
+    clouds: c === 'clear' ? null : night && !fair ? 'deck' : light,
+    fair,
+    fall: FALL[c] ?? [],
+  }
 }
 function minutes(value) {
   const m = /T([01]\d|2[0-3]):([0-5]\d)/.exec(value)
