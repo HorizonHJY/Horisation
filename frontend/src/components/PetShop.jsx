@@ -2,9 +2,10 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { useI18n } from '../i18n'
 import { LOOKS, lookOf } from '../lib/cat3d'
-import { CLIPS, ONCE, STAND, mix, poseAt } from '../lib/catClips'
+import { CLIPS, ONCE, STAND, mix } from '../lib/catClips'
 import { DOOR, SHOPS } from '../lib/petShop'
-import { catCanvasStyle, paintCat } from './CatCanvas'
+import KittenWorker from '../lib/kittenWorker?worker'
+import { catCanvasStyle, paintCat, putCat } from './CatCanvas'
 
 /**
  * Adoption at the pet shop: every breed is a kitten in its own cabinet.
@@ -15,53 +16,94 @@ import { catCanvasStyle, paintCat } from './CatCanvas'
  * (the card). The shop front is a picture described in lib/petShop.js; the cats are the site's own
  * renderer. Under `prefers-reduced-motion` a tap goes straight to the card.
  */
-const sit = (yaw, more) => ({ ...STAND, ...CLIPS.sit(0), yaw, ...more })
-const AT_HOME = {
-  blue: sit(-0.35),
-  tuxedo: sit(0.12, { hR: 0.12 }),
-  calico: poseAt('play', 0.3),
-  golden: { ...STAND, hP: 0.05, tp: 0.75, ts: 0.5, tw: 0.8, tc: 1, yaw: 0.45, hY: -0.3 },
-  black: sit(-0.1, { hR: -0.1 }),
-  siamese: sit(0.5, { hY: -0.35 }),
+const HOME = {                 // what it does when nobody asks: `rest` on a loop, a trick now and then; `still` is the picture under reduced motion
+  blue: { yaw: -0.35, tricks: ['groom', 'meow'] },
+  tuxedo: { yaw: 0.12, tricks: ['meow', 'groom'] },
+  calico: { yaw: 0.8, tricks: ['play'], still: 'play' },
+  golden: { yaw: 0.45, rest: 'idle', tricks: ['groom', 'meow'], tail: 0.75 },
+  black: { yaw: -0.1, tricks: ['play', 'groom'] },
+  siamese: { yaw: 0.5, tricks: ['groom', 'meow'] },
 }
-const FACING = sit(0)
-const OUT = { ...STAND, hP: 0.02, tp: 1.1, ts: 0.6, tw: 0.9, tc: 1, yaw: 0.3, hY: -0.25 }
-const HAPPY = sit(0, { joy: 1, open: 0, hR: 0.14 })
-const KITTENS = Object.keys(LOOKS).map(slug => ({ slug, look: lookOf(slug, 'kitten'), pose: AT_HOME[slug] || FACING }))
+const ASKED = {                // what the picked one does instead
+  pick: s => CLIPS.meow(s),
+  out: s => ({ ...CLIPS.idle(s), tp: 1.1, yaw: 0.3 }),
+  happy: s => ({ ...CLIPS.sit(s), joy: 1, open: 0, hR: 0.14 }),
+}
+const KITTENS = Object.keys(LOOKS).map(slug => ({ slug, look: lookOf(slug, 'kitten'), home: { rest: 'sit', yaw: 0, tricks: ['groom', 'meow'], ...HOME[slug] } }))
 
 const NEXT = { pick: ['open', 800], open: ['name', 900] }
 const FADE_S = 0.28
-const FRAME_MS = 1000 / 30
-const MOVING_PX = 44          // canvas pixels per cat unit while it moves; a still one is drawn at full size
+const DRAW_MS = 12             // one drawing may take this long; a slower phone gets fewer pixels, down to 40 a cat unit
 const isStill = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-/** One kitten: a still picture that fades to a new pose, by way of `clip` when it has one. */
-function Kitten({ look, pose, clip, unit, zoom }) {
-  const ref = useRef(null)
-  const drawn = useRef(null)
+/**
+ * All six live at once, each on its own clock. Two workers draw them, the picked one first and then the one
+ * that has waited longest, so the page itself stays free: a slow phone gets fewer, coarser pictures, never a stall.
+ * `ask(slug)` → what that kitten was asked to do (a key of ASKED), `full(slug)` → pixels per cat unit.
+ */
+function useKittens(canvases, ask, full, shown) {
+  const live = useRef(null)
+  live.current = { ask, full }
+  const cats = useRef(null)
+  cats.current ||= KITTENS.map(k => ({ ...k, at: 0, until: 0 }))
+
+  const poseOf = (c, ts, still) => {
+    const { rest, tricks, yaw, tail } = c.home, asked = live.current.ask(c.slug)
+    if (asked !== c.asked || ts >= c.until) {
+      const trick = !still && c.clip === rest && !c.asked && !asked
+      c.clip = trick ? tricks[Math.floor(Math.random() * tricks.length)] : (still && c.home.still) || rest
+      c.asked = asked; c.since = ts; c.from = c.pose
+      c.phase = still ? 1.3 : trick ? 0 : Math.random() * 60
+      // The first tricks come soon after the doors are on screen, then every few seconds.
+      c.until = asked || still ? Infinity : ts + 1000 * (trick ? ONCE[c.clip] : (c.from ? 2 : 0.3) + Math.random() * 4)
+    }
+    const s = (ts - c.since) / 1000
+    const now = asked ? { ...STAND, ...ASKED[asked](s) }
+      : { ...STAND, ...CLIPS[c.clip](s + c.phase), yaw, ...(tail && c.clip === rest && { tp: tail }) }
+    c.at = ts
+    return (c.pose = c.from && s < FADE_S && !still ? mix(c.from, now, s / FADE_S) : now)
+  }
+
   useLayoutEffect(() => {
-    const full = Math.min(120, unit * zoom * 2)     // twice is sharp enough, and six are drawn at once
-    const paint = (p, px) => { drawn.current = p; paintCat(ref.current, p, look, px) }
-    const from = drawn.current
-    if (!from || isStill()) { paint(pose, full); return undefined }
-    const act = (s) => ({ ...STAND, ...CLIPS[clip](s), yaw: pose.yaw })
-    const long = clip ? ONCE[clip] : 0
-    let id = 0, start = 0, last = 0
+    if (!shown || isStill()) return undefined
+    const all = [...cats.current]
+    let fine = 40, cost = 0      // pixels per cat unit this device keeps up with; ms per pixel², measured
+    all.forEach(c => { c.busy = false; paintCat(canvases.current[c.slug], poseOf(c, performance.now()), c.look, fine) })
+    const free = [new KittenWorker(), new KittenWorker()], workers = [...free]
+    workers.forEach(w => {
+      w.onmessage = ({ data }) => {
+        free.push(w)
+        all.find(c => c.slug === data.slug).busy = false
+        putCat(canvases.current[data.slug], data)
+        const ms = data.ms / data.px ** 2
+        cost += (ms - cost) * (cost ? 0.05 : 1)
+        const can = Math.sqrt(DRAW_MS / cost)
+        if (Math.abs(can - fine) > 6) fine = Math.max(40, 8 * Math.round(can / 8))
+      }
+    })
     const tick = (ts) => {
-      start = start || ts
-      const s = (ts - start) / 1000
-      if (s >= long + FADE_S) { paint(pose, full); return }
-      if (ts - last > FRAME_MS - 4) {
-        last = ts
-        const now = s < long ? act(s) : clip ? mix(act(long), pose, (s - long) / FADE_S) : pose
-        paint(s < FADE_S ? mix(from, now, s / FADE_S) : now, Math.min(full, MOVING_PX))
+      all.sort((a, b) => !!b.asked - !!a.asked || a.at - b.at)
+      for (const c of all) {
+        if (!free.length) break
+        if (c.busy || ts - c.at < (c.clip === c.home.rest && !c.asked ? 46 : 29)) continue      // resting: 20 a second is plenty
+        c.busy = true
+        const pose = poseOf(c, ts)
+        free.pop().postMessage({ slug: c.slug, pose, px: Math.min(fine * (c.asked ? 2 : 1), live.current.full(c.slug)) })
       }
       id = requestAnimationFrame(tick)
     }
-    id = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(id)
-  }, [look, pose, clip, unit, zoom])
-  return <canvas ref={ref} style={catCanvasStyle(unit)} />
+    let id = requestAnimationFrame(tick)
+    return () => { cancelAnimationFrame(id); workers.forEach(w => w.terminate()) }
+  }, [shown])
+  useLayoutEffect(() => {
+    if (!shown || !isStill()) return
+    cats.current.forEach(c => {
+      const px = full(c.slug)
+      if (c.still === ask(c.slug) + px) return           // nothing changed for this one
+      paintCat(canvases.current[c.slug], poseOf(c, 0, true), c.look, px)
+      c.still = c.asked + px
+    })
+  })
 }
 
 const place = (x, y, w, h) => ({ left: x, top: y, width: w, height: h })
@@ -72,7 +114,6 @@ export default function PetShop({ maxName, onAdopted }) {
   const [ready, setReady] = useState(false)         // the picture of the shop is in
   const [step, setStep] = useState('browse')
   const [breed, setBreed] = useState(null)
-  const [trick, setTrick] = useState(null)          // the kitten that moves while you look around
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -80,6 +121,7 @@ export default function PetShop({ maxName, onAdopted }) {
   const titleRef = useRef(null)
   const nameRef = useRef(null)
   const cellRefs = useRef({})
+  const catRefs = useRef({})
 
   useLayoutEffect(() => {
     const measure = () => setWidth(w => rootRef.current?.clientWidth || w)
@@ -92,12 +134,6 @@ export default function PetShop({ maxName, onAdopted }) {
 
   useEffect(() => {
     if (step === 'name') titleRef.current?.focus()
-    if (step === 'browse' && !isStill()) {
-      const id = setInterval(() => setTrick({
-        slug: KITTENS[Math.floor(Math.random() * KITTENS.length)].slug, clip: Math.random() < 0.5 ? 'groom' : 'meow',
-      }), 4000)
-      return () => clearInterval(id)
-    }
     if (!NEXT[step]) return undefined
     const id = setTimeout(() => setStep(NEXT[step][0]), NEXT[step][1])
     return () => clearTimeout(id)
@@ -105,7 +141,7 @@ export default function PetShop({ maxName, onAdopted }) {
 
   const pick = (slug) => {
     if (step !== 'browse') return
-    setBreed(slug); setTrick(null); setErr(''); setName('')
+    setBreed(slug); setErr(''); setName('')
     setStep(isStill() ? 'name' : 'pick')
   }
   const back = () => {
@@ -135,6 +171,9 @@ export default function PetShop({ maxName, onAdopted }) {
   const zoom = near ? (phone ? 1.62 : 1.78) : 1
   const unit = cell.h * 0.262                       // one cat unit
   const label = (slug) => t(`pet.breed.${slug}`)
+  useKittens(catRefs,
+    slug => (slug !== picked ? null : step === 'pick' ? 'pick' : step === 'name' && name.trim() ? 'happy' : 'out'),
+    slug => Math.min(120, unit * fit * (slug === picked ? zoom : 1) * 2), width > 0)
 
   // Moving in puts the picked cabinet beside the card, or above it on a phone.
   let move = 'translate(0px, 0px)'
@@ -155,8 +194,6 @@ export default function PetShop({ maxName, onAdopted }) {
   return (
     <section ref={rootRef} className={`pet-shop is-${step}${phone ? ' is-phone' : ''}`} aria-label={t('pet.shop.sign')}
              onKeyDown={e => { if (e.key === 'Escape' && step === 'name') back() }}>
-      <p className="pet-lead" aria-live="polite">{t(`pet.shop.lead.${step}`, { breed: breed ? label(breed) : '' })}</p>
-
       {width > 0 && <div className={'pet-shop__frame' + (near ? ' is-near' : '')} style={{ width: shop.w * fit, height: shop.h * fit }}>
         <div className={'pet-shop__scene' + (ready ? ' is-ready' : '')}
              style={{ width: shop.w, height: shop.h, transform: `${move} scale(${fit * zoom})` }}>
@@ -166,16 +203,14 @@ export default function PetShop({ maxName, onAdopted }) {
             <span key={slug} className="pet-shop__plate" aria-hidden="true"
                   style={place(cells[i][0] + (cell.w - plate.w) / 2, cells[i][1] + cell.h + plate.gap, plate.w, plate.h)}>{label(slug)}</span>
           ))}
-          {KITTENS.map(({ slug, look, pose }, i) => {
+          {KITTENS.map(({ slug }, i) => {
             const mine = slug === picked
             return (
               <button key={slug} type="button" ref={el => { cellRefs.current[slug] = el }}
                       className={'pet-shop__cell' + (mine ? ' is-picked' : '')} style={place(...cells[i], cell.w, cell.h)}
                       aria-label={t('pet.shop.open', { breed: label(slug) })} disabled={!!picked && (!mine || near)} onClick={() => pick(slug)}>
                 <span className="pet-shop__cat" style={{ height: cell.h * 0.915, '--u': `${unit}px` }}>
-                  <Kitten look={look} unit={unit} zoom={fit * (mine ? zoom : 1)}
-                          pose={!mine ? pose : step === 'pick' ? FACING : step === 'name' && name.trim() ? HAPPY : OUT}
-                          clip={mine ? (step === 'pick' ? 'meow' : null) : trick?.slug === slug && !picked ? trick.clip : null} />
+                  <canvas ref={el => { catRefs.current[slug] = el }} style={catCanvasStyle(unit)} />
                 </span>
                 <img className="pet-shop__door" src={DOOR} alt="" />
                 {mine && step === 'pick' && <span className="pet-shop__meow">{t('pet.shop.meow')}</span>}
@@ -188,8 +223,7 @@ export default function PetShop({ maxName, onAdopted }) {
         {step === 'name' && (
           <form className="pet-shop__card" onSubmit={submit}>
             <h2 className="pet-h" ref={titleRef} tabIndex={-1}>{t('pet.shop.title', { breed: label(breed) })}</h2>
-            <p className="pet-lead">{t('pet.shop.note')}</p>
-            <label className="pet-shop__label" htmlFor="pet-name">{t('pet.nameLabel')}</label>
+            <label className="visually-hidden" htmlFor="pet-name">{t('pet.nameLabel')}</label>
             <input id="pet-name" ref={nameRef} className="form-control" value={name} maxLength={maxName}
                    placeholder={t('pet.namePlaceholder')} autoComplete="off" onChange={e => { setName(e.target.value); setErr('') }} />
             <div className="pet-shop__meta">

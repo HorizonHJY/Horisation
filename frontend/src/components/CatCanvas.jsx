@@ -13,8 +13,10 @@ export const catCanvasStyle = (u, css = 'px') => ({
 })
 
 /** Paint one pose; `px` = canvas pixels per cat unit. */
-export function paintCat(canvas, pose, look, px) {
-  const { data, w, h } = render(pose, look, px)
+export const paintCat = (canvas, pose, look, px) => putCat(canvas, render(pose, look, px))
+
+/** Put a rendered picture on a canvas. */
+export function putCat(canvas, { data, w, h }) {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
   canvas.getContext('2d').putImageData(new ImageData(data, w, h), 0, 0)
 }

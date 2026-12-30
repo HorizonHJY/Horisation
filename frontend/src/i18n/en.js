@@ -2254,10 +2254,7 @@ const en = {
       "pettedToday": "Petted today",
       "petIt": "Pet it",
       "failed": "Could not pet it.",
-      "xpDelta": "+{delta} XP",
-      "adoptHint": "Adopt a kitten — pet it every day.",
-      "kittenTitle": "A kitten",
-      "adopt": "Adopt a cat"
+      "xpDelta": "+{delta} XP"
     },
     "account": {
       "bioPlaceholder": "Write a one-liner about yourself",
@@ -3284,13 +3281,6 @@ const en = {
       "black": "Black",
       "siamese": "Siamese"
     },
-    "line": {
-      "hungry": "Hungry, time to eat",
-      "bored": "A bit low, wants to play",
-      "shy": "Still shy, brush it more",
-      "purring": "Full and purring",
-      "fine": "Doing well today"
-    },
     "meter": {
       "hunger": "Full",
       "mood": "Mood",
@@ -3307,14 +3297,7 @@ const en = {
       "sign": "Pet Shop",
       "open": "{breed}: open the cabinet",
       "meow": "Meow",
-      "lead": {
-        "browse": "One kitten each. Tap a cabinet door.",
-        "pick": "{breed} has seen you and is meowing.",
-        "open": "The door is open, out it comes.",
-        "name": "Give your kitten a name to take it home."
-      },
       "title": "Take the {breed} kitten home?",
-      "note": "A level 1 kitten that grows up with you.",
       "back": "Keep looking",
       "take": "Take it home"
     },
@@ -3328,10 +3311,8 @@ const en = {
     "catName": "Cat name",
     "rename": "Rename",
     "changeBreed": "Change breed",
-    "changeBreedLead": "Tap one to change. Level, name and bond all stay.",
     "breedFailed": "Could not change the breed. Try again.",
     "retiredTitle": "Pick a new breed for {name}",
-    "retiredLead": "Its old breed is gone. Pick one: level, name and bond all stay.",
     "abandon": "Abandon",
     "abandonTitle": "Abandon {name}?",
     "abandonLead": "The level is lost and {name} cannot come back. You can then adopt a new kitten, starting at level 1.",
@@ -3341,7 +3322,6 @@ const en = {
     "levelMax": "Top level reached",
     "levelUp": "Level {n} reached",
     "doneToday": "Done today",
-    "allDone": "All three done today. Come back tomorrow.",
     "loadFailed": "Could not load your cat. Try again later."
   },
   "travel": {
