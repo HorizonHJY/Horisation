@@ -3,7 +3,8 @@
 The rules are in Backend/Service/gomoku.py and know nothing about SQLite. A
 room is one `game_rooms` row: its own columns plus `state`, a JSON object with
 everything else about the game. There is no history: a new game overwrites the
-last one, and an empty room is deleted.
+last one, and an empty room is deleted. What stays of a ranked game is its
+`gomoku_scores` rows, written with the move or deadline that ended it.
 
 `game_presence` holds one row per socket that has a room open. It is a lease:
 the process that owns the socket renews it, so rows left behind by a crash or
@@ -12,17 +13,20 @@ whose last row is gone is "away"; the two-minute deadline counts from there.
 """
 
 from contextlib import contextmanager
+from datetime import datetime
 import json
 import time
 import uuid
 
-from sqlalchemy import BigInteger, Column, String, inspect, text
+from sqlalchemy import BigInteger, Boolean, Column, Integer, String, func, inspect, text
 
 from Backend.Controller.market_db import Base, GameRoom, Session, User, engine
-from Backend.Service import gomoku
+from Backend.Service import gomoku, gomoku_rank
+from Backend.Service.ai.service import BUSINESS_TZ
 
 LEASE_MS = 45_000     # a presence row not renewed for this long is dead
 MAX_NAME = 50
+LEADERS = 100
 
 
 class GamePresence(Base):
@@ -34,12 +38,26 @@ class GamePresence(Base):
     seen_at = Column(BigInteger, nullable=False)   # epoch ms
 
 
+class GomokuScore(Base):
+    """One player's side of one game that counted. The key pays a game once."""
+    __tablename__ = 'gomoku_scores'
+
+    room_id = Column(String(36), primary_key=True)
+    game_no = Column(Integer, primary_key=True)
+    username = Column(String(100), primary_key=True, index=True)
+    opponent = Column(String(100), nullable=False)
+    day = Column(String(10), nullable=False)       # business day the game started
+    won = Column(Boolean, nullable=False)
+    delta = Column(Integer, nullable=False)
+
+
 def now_ms() -> int:
     return int(time.time() * 1000)
 
 
 # ── Schema ────────────────────────────────────────────────────────────────────
 
+_TABLES = [GameRoom.__table__, GamePresence.__table__, GomokuScore.__table__]
 _ROOM_COLUMNS = (
     ('state', "TEXT NOT NULL DEFAULT '{}'"),
     ('rev', 'INTEGER NOT NULL DEFAULT 0'),
@@ -48,17 +66,17 @@ _ROOM_COLUMNS = (
 
 def _missing_room_columns(conn) -> list:
     seen = inspect(conn)
-    if not seen.has_table('game_rooms') or not seen.has_table('game_presence'):
+    if not all(seen.has_table(t.name) for t in _TABLES):
         return list(_ROOM_COLUMNS)
     existing = {c['name'] for c in seen.get_columns('game_rooms')}
     return [(name, ddl) for name, ddl in _ROOM_COLUMNS if name not in existing]
 
 
 def init_gomoku_db():
-    """Create `game_presence`, add what an older `game_rooms` lacks. Safe to re-run.
+    """Create the tables that are missing, add what an older `game_rooms` lacks. Safe to re-run.
 
     Everything is read again under the write lock, so workers starting together
-    cannot both create the table or add a column. Rooms from before have an empty `state` and
+    cannot both create a table or add a column. Rooms from before have an empty `state` and
     load as a waiting room; with nobody connected they expire on their own.
     """
     with engine.connect() as conn:
@@ -67,7 +85,7 @@ def init_gomoku_db():
     with engine.connect() as conn:
         if conn.dialect.name == 'sqlite':
             conn.exec_driver_sql('BEGIN IMMEDIATE')
-        Base.metadata.create_all(conn, tables=[GameRoom.__table__, GamePresence.__table__])
+        Base.metadata.create_all(conn, tables=_TABLES)
         for name, ddl in _missing_room_columns(conn):
             conn.execute(text(f'ALTER TABLE game_rooms ADD COLUMN {name} {ddl}'))
         conn.commit()
@@ -95,8 +113,42 @@ def _load(row) -> dict:
     return room
 
 
+def _points(s, names) -> dict:
+    total = dict(s.query(GomokuScore.username, func.sum(GomokuScore.delta))
+                 .filter(GomokuScore.username.in_(names)).group_by(GomokuScore.username))
+    return {u: total.get(u, 0) for u in names}
+
+
+def _day(ms) -> str:
+    return datetime.fromtimestamp(ms / 1000, BUSINESS_TZ).date().isoformat()
+
+
+def _counts(s, room, a, b, points, at) -> bool:
+    """Whether a game between these two, started at `at`, is worth points."""
+    if room['mode'] != 'ranked':
+        return False
+    played = s.query(GomokuScore).filter_by(username=a, opponent=b, day=_day(at)).count()
+    return gomoku_rank.may_score(points[a], points[b], played)
+
+
+def _pay(s, room):
+    """The game just ended: write its points, and into the result for everyone to see."""
+    result = room['result']
+    black, white = result['black'], result['white']
+    points = _points(s, (black, white))
+    if not result['winner'] or not _counts(s, room, black, white, points, room['started_at']):
+        return
+    result['points'] = gomoku_rank.deltas(result, points)
+    for username, delta in result['points'].items():
+        s.add(GomokuScore(room_id=room['id'], game_no=room['game_no'], username=username,
+                          opponent=white if username == black else black, day=_day(room['started_at']),
+                          won=username == result['winner'], delta=delta))
+
+
 def _store(s, row, room):
     """Write the room back, or delete it once both seats are empty."""
+    if row.status == 'playing' and room['status'] == 'finished':
+        _pay(s, room)
     if not gomoku.seats(room):
         s.query(GamePresence).filter_by(room_id=row.id).delete()
         s.delete(row)
@@ -118,12 +170,17 @@ def _present(s, room_id) -> set:
 
 
 def _with_people(s, room, now) -> dict:
-    """The room plus what only the database knows: names and who is watching."""
+    """The room plus what only the database knows: names, ranks and who is watching."""
     result = room['result'] or {}
     names = {u for u in (*gomoku.seats(room), result.get('black'), result.get('white')) if u}
+    points = _points(s, names)
     room['people'] = {
-        u.username: {'display_name': u.display_name or '', 'avatar_url': u.avatar_url}
+        u.username: {'display_name': u.display_name or '', 'avatar_url': u.avatar_url,
+                     'points': points[u.username], 'rank': gomoku_rank.rank_of(points[u.username])}
         for u in s.query(User).filter(User.username.in_(names))}
+    pair = gomoku.seats(room)
+    room['counts'] = len(pair) < 2 or _counts(
+        s, room, *pair, points, room['started_at'] if gomoku.is_playing(room) else now)
     room['watchers'] = len(_present(s, room['id']) - set(gomoku.seats(room)))
     return room
 
@@ -139,6 +196,7 @@ def public(room, now=None) -> dict:
     leave = room['leave']
     return {
         'id': room['id'], 'name': room['name'], 'rev': room['rev'],
+        'mode': room['mode'], 'counts': room['counts'],
         'status': room['status'], 'game_no': room['game_no'],
         'host': room['host'], 'player2': room['player2'],
         'people': {u: room['people'].get(u, {'display_name': '', 'avatar_url': None})
@@ -166,7 +224,7 @@ def public(room, now=None) -> dict:
 def summary(room) -> dict:
     """One line of the lobby."""
     view = public(room)
-    return {k: view[k] for k in ('id', 'name', 'status', 'host', 'player2', 'people', 'black', 'white',
+    return {k: view[k] for k in ('id', 'name', 'mode', 'status', 'host', 'player2', 'people', 'black', 'white',
                                  'away', 'watchers')} | {'move_count': len(room['moves'])}
 
 
@@ -176,6 +234,24 @@ def get_room(room_id):
     with Session() as s:
         row = s.get(GameRoom, str(room_id or ''))
         return _with_people(s, _load(row), now_ms()) if row else None
+
+
+def leaderboard(username) -> dict:
+    """The best LEADERS people who have a game that counted, and the asker."""
+    points = func.sum(GomokuScore.delta).label('points')
+    wins = func.sum(GomokuScore.won, type_=Integer).label('wins')
+    with Session() as s:
+        found = (s.query(User.username, User.display_name, User.avatar_url, points, wins,
+                         (func.count() - wins).label('losses'))
+                 .join(GomokuScore, GomokuScore.username == User.username)
+                 .filter(User.is_active.is_(True))
+                 .group_by(User.username).order_by(points.desc(), wins.desc(), User.username).all())
+        rows = [{**row._mapping, 'place': n, 'rank': gomoku_rank.rank_of(row.points)}
+                for n, row in enumerate(found, 1)]
+    me = next((r for r in rows if r['username'] == username),
+              {'username': username, 'place': None, 'points': 0, 'rank': gomoku_rank.rank_of(0),
+               'wins': 0, 'losses': 0})
+    return {'rows': rows[:LEADERS], 'me': me}
 
 
 def list_rooms() -> list:
@@ -252,13 +328,13 @@ def _give_up_other_seats(s, username, keep=None) -> list:
     return changed
 
 
-def create_room(name, username):
+def create_room(name, username, mode='casual'):
     """Returns (room id, ids of rooms the person left to open it)."""
     with _write_session() as s:
         left = _give_up_other_seats(s, username)
         room_id = str(uuid.uuid4())
         s.add(GameRoom(id=room_id, name=name[:MAX_NAME], host=username, status='waiting',
-                       state=json.dumps(gomoku.new_state()), rev=1))
+                       state=json.dumps({**gomoku.new_state(), 'mode': mode}), rev=1))
         return room_id, left
 
 

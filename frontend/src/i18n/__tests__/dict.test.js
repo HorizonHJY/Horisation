@@ -245,7 +245,9 @@ const LINTED_FILES = [
   'components/gomoku/ComputerGame.jsx',
   'components/gomoku/Dialogs.jsx',
   'components/gomoku/GomokuBoard.jsx',
+  'components/gomoku/Leaderboard.jsx',
   'components/gomoku/PlayerBar.jsx',
+  'components/gomoku/Rank.jsx',
   'components/gomoku/Room.jsx',
 ]
 const USER_FACING_ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'label']

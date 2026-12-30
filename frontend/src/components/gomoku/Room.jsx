@@ -8,6 +8,7 @@ import { createGomokuSound } from '../../lib/gomokuSound'
 import { ConfirmDialog } from '../Modal'
 import Clock from './Clock'
 import { LeaveDialog, ResultDialog } from './Dialogs'
+import { Mode } from './Rank'
 import GomokuBoard from './GomokuBoard'
 import PlayerBar from './PlayerBar'
 import { StoneIcon } from './Stone'
@@ -156,13 +157,14 @@ export default function Room({ room, me, connected, send, leaving, onExit, say }
     <div className="gk-room page-shell" data-status={room.status} style={{ '--gk-table': `url("${tableTexture(isDark)}")` }} onPointerDownCapture={() => sound.unlock()}>
       <header className="gk-head">
         <h1 className="gk-head__name">{room.name || t('games.gomoku.online.defaultRoomName', { name: nameOf(room.host) })}</h1>
-        {room.watchers > 0 && <span className="gk-head__watch"><Eye size={15} aria-hidden="true" /> {t('games.gomoku.online.watchers', { count: room.watchers })}</span>}
+        <Mode room={room} />
+        {room.watchers > 0 && <span className="gk-head__watch tnum" role="img" aria-label={t('games.gomoku.online.watchers', { count: room.watchers })}><Eye size={15} aria-hidden="true" /> {room.watchers}</span>}
         <button type="button" className="gk-btn gk-btn--quiet gk-btn--icon" aria-pressed={soundOn} aria-label={t(soundOn ? 'games.gomoku.online.soundOff' : 'games.gomoku.online.soundOn')}
           onClick={() => { sound.setOn(!soundOn); setSoundOn(!soundOn); sound.unlock() }}>
           {soundOn ? <Volume2 size={19} /> : <VolumeX size={19} />}
         </button>
         <button type="button" className="gk-btn gk-btn--quiet" data-act="leave" disabled={isSeated && (busy || !connected)} onClick={leave}>
-          <LogOut size={17} aria-hidden="true" /> {t(isSeated ? 'games.gomoku.online.leaveRoom' : 'games.gomoku.online.stopWatching')}
+          <LogOut size={17} aria-hidden="true" /> {t('games.gomoku.online.leaveRoom')}
         </button>
       </header>
 

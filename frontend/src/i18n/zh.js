@@ -3920,6 +3920,30 @@ const zh = {
         "create": "创建",
         "noRooms": "还没有房间，建一个叫朋友来吧。",
         "opening": "正在进入房间…",
+        "tabs": {
+          "rooms": "房间",
+          "ranks": "排行榜"
+        },
+        "mode": {
+          "label": "对局类型",
+          "ranked": "排位",
+          "casual": "娱乐"
+        },
+        "noPoints": "不计分",
+        "points": "{n} 分",
+        "record": "{wins} 胜 {losses} 负",
+        "place": "第 {n} 名",
+        "noPlace": "未上榜",
+        "rank": {
+          "bronze": "青铜",
+          "silver": "白银",
+          "gold": "黄金",
+          "platinum": "白金",
+          "emerald": "翡翠",
+          "diamond": "钻石",
+          "master": "大师",
+          "king": "王者"
+        },
         "vs": "对",
         "state": {
           "waiting": "等对手",
@@ -3934,7 +3958,6 @@ const zh = {
         "mineRoom": "你在一个房间里有座位",
         "backWithin": "{time} 内回来接着下",
         "watchers": "{count} 人观战",
-        "stopWatching": "停止观战",
         "leaveRoom": "退出",
         "spectating": "你在观战",
         "kick": "请出",

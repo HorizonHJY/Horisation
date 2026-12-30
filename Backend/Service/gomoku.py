@@ -32,6 +32,7 @@ class GomokuError(ValueError):
 def new_state() -> dict:
     """Everything about a room that is not one of its own columns."""
     return {
+        'mode': 'casual',       # or 'ranked': set when the room is made, worth points
         'black': None,          # username playing black in the current / last game
         'next_black': None,     # set after a game, so the pair swaps colours
         'ready': [],            # usernames

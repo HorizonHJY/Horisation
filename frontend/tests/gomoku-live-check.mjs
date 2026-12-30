@@ -86,6 +86,9 @@ async function start(a, b) {
 async function newRoom(a, b) {
   await lobby(a); await lobby(b)
   await a.page.locator('.page-head__actions .btn-primary').click()
+  await a.page.locator('.gk-create [data-tab="casual"]').click()
+  await a.page.locator('.gk-create [data-tab="ranked"]').click()
+  await shot(a, '0-create')
   await a.page.locator('.gk-create button[type=submit]').click()
   await a.page.locator('[data-testid="prepare"]').waitFor()
   const id = new URL(a.page.url()).searchParams.get('room')
@@ -94,6 +97,11 @@ async function newRoom(a, b) {
   await a.page.locator('[data-act="ready"]').waitFor()
   return id
 }
+async function myPoints(p) {
+  const got = await p.context.request.get(`${base}/api/game/leaderboard`)
+  return (await got.json()).me.points
+}
+const gains = p => p.page.locator('.gk-gain').allInnerTexts()   // black, white
 const inRoom = (p, id) => p.page.goto(`${base}/fun/gomoku-online?room=${id}`)
 
 // A run that stopped half way leaves its players seated for two minutes.
@@ -110,6 +118,8 @@ async function giveUpOldSeat(p) {
 }
 
 const [a, b, w] = await Promise.all([0, 1, 2].map(open))
+const [had, bHad] = [await myPoints(a), await myPoints(b)]   // up to 10 games a day count for these two
+const loss = Math.min(15, bHad)
 try {
   for (const p of [a, b]) await giveUpOldSeat(p)
   if (process.env.GK_PART === 'timeout') {
@@ -132,6 +142,9 @@ try {
     // ── create, join, get ready ──
     const id = await newRoom(a, b)
     ok('create and join')
+    assert.equal(await a.page.locator('.gk-mode').getAttribute('data-mode'), 'ranked')
+    assert.equal(await a.page.locator('.gk-player .gk-rank').count(), 2)
+    ok('a ranked room, a rank beside each player')
     assert.equal(await stones(a), 0); assert.equal(await a.page.locator('[data-status]').getAttribute('data-status'), 'waiting')
     await inRoom(w, id)
     await w.page.locator('[data-testid="prepare"]').waitFor()
@@ -158,7 +171,7 @@ try {
     assert.ok(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= (phone ? 844 : 900), 'board on screen')
     assert.ok(button.y >= box.y + box.height || button.x >= box.x + box.width, 'confirm does not cover the board')
     assert.ok(button.y + button.height <= (phone ? 844 : 900), 'confirm on screen')
-    assert.ok(await a.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scroll')
+    assert.ok(await a.page.evaluate(() => document.documentElement.scrollWidth) <= width, 'no sideways scroll')
     const allOnScreen = async (h) => {
       for (const el of ['.gk-board__svg', '[data-place="bottom"]', '[data-act="confirm"]', '[data-act="undo"]', '[data-act="resign"]']) {
         const r = await a.page.locator(el).boundingBox()
@@ -258,6 +271,9 @@ try {
     await Promise.all([a.page.locator('[data-result="win"]').waitFor(), b.page.locator('[data-result="lose"]').waitFor(), w.page.locator('[data-result="watch"]').waitFor()])
     await sleep(900); await shot(a, '8-win'); await shot(b, '9-lose')
     ok('the winning five are marked, each side gets its result')
+    for (const p of [a, b, w]) assert.deepEqual(await gains(p), ['+25', loss ? `−${loss}` : '+0'])
+    assert.deepEqual([await myPoints(a), await myPoints(b)], [had + 25, bHad - loss])
+    ok('the winner gains 25, the loser gives up to 15')
 
     // ── rematch, swapped, resign ──
     await a.page.locator('.gk-paper__actions .gk-btn--main').click()
@@ -270,6 +286,9 @@ try {
     await act(b, 'resign'); await b.page.locator('.modal-footer .btn-danger').click()
     await a.page.locator('[data-reason="resign"][data-result="win"]').waitFor()
     ok('resign, after a second question')
+    assert.equal((await gains(a))[1], '+0')
+    assert.equal(await myPoints(a), had + 25)
+    ok('resigning an empty board pays the other nothing')
 
     // ── the host walks out of a game: the room stays with the other one ──
     await b.page.locator('[data-reason="resign"]').waitFor()
@@ -285,6 +304,15 @@ try {
     assert.equal(await w.page.locator(`[data-room="${id}"] .btn-primary`).count(), 1)
     ok(`leaving loses after ${(took / 1000).toFixed(1)} s, the room stays in the lobby`)
     await shot(w, '10-lobby')
+    await w.page.locator('.radio-inputs [data-tab="ranks"]').click()
+    await w.page.locator('.gk-board-list li').first().waitFor()
+    assert.ok(await w.page.evaluate(() => document.documentElement.scrollWidth) <= width, 'no sideways scroll')
+    const listed = await w.page.locator('.gk-board-list__score strong').allInnerTexts()
+    assert.deepEqual(listed.map(Number), listed.map(Number).sort((x, y) => y - x))
+    await sleep(200); await shot(w, '11-ranks')
+    await w.page.reload(); await w.page.locator('[data-testid="my-rank"]').waitFor()
+    await w.page.locator('.radio-inputs [data-tab="rooms"]').click()
+    ok('the leaderboard, highest first, survives a refresh')
 
     // ── the new host removes a newcomer; the last one out closes the room ──
     await b.page.locator('.gk-paper__actions .gk-btn--main').click()

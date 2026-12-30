@@ -973,11 +973,13 @@ def db_update_user(username: str, **fields) -> bool:
 
 
 def db_delete_user(username: str) -> bool:
+    from .gomoku_db import GomokuScore   # it imports this module
     with Session() as s:
         u = s.query(User).filter_by(username=username).first()
         if not u:
             return False
         s.query(UserSeenMark).filter_by(username=username).delete()
+        s.query(GomokuScore).filter_by(username=username).delete()   # whoever takes the name next starts at 0
         s.delete(u)
         s.commit()
         return True

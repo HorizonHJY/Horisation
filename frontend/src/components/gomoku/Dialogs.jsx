@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n'
 import { clock, outcome } from '../../lib/gomoku'
 import Modal from '../Modal'
 import Clock from './Clock'
+import { Rank, signed } from './Rank'
 import { StoneIcon } from './Stone'
 
 const LEAVES = Array.from({ length: 14 }, (_, i) => i)
@@ -38,6 +39,7 @@ export function LeaveDialog({ room, onStay }) {
 export function ResultDialog({ room, me, nameOf, canRematch, nextColor, busy, onRematch, onStay, onLobby }) {
   const { t } = useI18n()
   const { result } = room
+  const mine = result.points?.[me] !== undefined && room.people[me]
   const kind = outcome(result, me)
   const neutral = kind === 'watch'
   const title = neutral ? t('games.gomoku.online.winsName', { name: nameOf(result.winner) }) : t(`games.gomoku.online.result.${kind}`)
@@ -54,11 +56,16 @@ export function ResultDialog({ room, me, nameOf, canRematch, nextColor, busy, on
           <dl className="gk-tally">
             {['black', 'white'].map(color => (
               <div key={color} className={result.winner && result[color] === result.winner ? 'is-winner' : ''}>
-                <dt><StoneIcon color={color} size={24} /><span>{nameOf(result[color])}</span></dt>
+                <dt>
+                  <StoneIcon color={color} size={24} /><span>{nameOf(result[color])}</span>
+                  {result.points && <b className={`gk-gain tnum${result.points[result[color]] ? '' : ' is-zero'}`} data-gain={color}>{signed(result.points[result[color]])}</b>}
+                </dt>
                 <dd className="tnum">{clock(result.used[color])}<small>{t('games.gomoku.online.thinkingTime')}</small></dd>
               </div>
             ))}
             <div className="gk-tally__moves"><dt>{t('games.gomoku.online.moveTotal')}</dt><dd className="tnum">{result.moves}</dd></div>
+            {mine && <div data-testid="my-points"><dt><Rank person={mine} size={24} /></dt><dd className="tnum">{t('games.gomoku.online.points', { n: mine.points })}</dd></div>}
+            {room.mode === 'ranked' && !result.points && <div><dt>{t('games.gomoku.online.mode.ranked')}</dt><dd>{t('games.gomoku.online.noPoints')}</dd></div>}
           </dl>
           <div className="gk-paper__actions">
             {canRematch && <button type="button" className="gk-btn gk-btn--main gk-btn--wide" onClick={onRematch} disabled={busy}>{t('games.gomoku.online.rematch')}</button>}
