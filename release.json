@@ -1,8 +1,8 @@
 {
-  "version": "1.1.18",
-  "display": "1.1.18",
-  "git_sha": "060038a",
-  "released_at": "2026-12-30T04:34:59Z",
-  "summary_zh": "宠物页（内测中）的猫现在可以换品种，还有了 1 到 10 级，多照顾就会升级，换品种等级也保留。",
-  "summary_en": "In the pet page's closed test, you can now change your cat's breed, and cats have levels from 1 to 10 that rise with care and stay when the breed changes."
+  "version": "1.1.19",
+  "display": "1.1.19",
+  "git_sha": "a5b27f93",
+  "released_at": "2026-12-30T05:09:04Z",
+  "summary_zh": "首页每日一签和塔罗三张牌阵换上深紫河岸夜景与金色星盘牌背，翻开的牌仍沿用经典画面。",
+  "summary_en": "The daily draw and three-card spread now share a purple riverscape and a gold astrolabe card back. Revealed cards keep their classic artwork."
 }
