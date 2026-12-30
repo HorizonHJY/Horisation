@@ -409,6 +409,10 @@ class UserManager:
         d['birthday']       = u.get('birthday', '') or ''
         d['zodiac']         = zodiac_for(d['birthday'])
         d['zodiac_visible'] = bool(u.get('zodiac_visible', True))
+        # `needs_terms` puts the consent gate in front of the app;
+        # `ai_consent` is what the AI routes check.
+        d['needs_terms']    = not u.get('terms_accepted', False)
+        d['ai_consent']     = bool(u.get('ai_consent', False))
         return d
 
 

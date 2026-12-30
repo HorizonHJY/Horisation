@@ -5,6 +5,7 @@ import { api } from '../api'
 import FlowerCanvas from '../components/FlowerCanvas'
 import { validatePassword } from '../utils'
 import { useI18n, LangSwitch, errText } from '../i18n'
+import LegalLinks, { AgreeSentence } from '../components/LegalText'
 import { USERNAME_MIN, USERNAME_MAX, usernameProblem, usernameStatus, checkFromResponse } from '../lib/username'
 
 // The register card is a frosted white panel in both themes (like the sign-in
@@ -23,6 +24,7 @@ export default function Register() {
   // code), not a string, so switching language re-renders it.
   const [error, setError]     = useState(null)
   const [loading, setLoading] = useState(false)
+  const [agreed, setAgreed]   = useState(false)
   // The last answer from /api/auth/username-available, with the exact
   // name + invite code it was asked for; an answer for anything else is stale.
   const [check, setCheck]     = useState(null)
@@ -72,6 +74,7 @@ export default function Register() {
       return setError({ key: `errors.${problem.code}`, params: problem.params })
     }
     if (form.password !== form.confirm) return setError({ key: 'auth.passwordMismatch' })
+    if (!agreed) return setError({ key: 'errors.TERMS_REQUIRED' })
     const pwErr = validatePassword(form.password)
     if (pwErr) return setError({ key: pwErr })
     setLoading(true)
@@ -81,6 +84,7 @@ export default function Register() {
         display_name: form.display_name.trim(),
         password:     form.password,
         invite_code:  form.invite_code.trim(),
+        accepted_terms: agreed,
       })
       if (data.ok) {
         login(data.user)
@@ -219,6 +223,12 @@ export default function Register() {
                 </div>
               ))}
 
+              <div className="form-check legal-agree mb-3">
+                <input id="reg-agree" type="checkbox" className="form-check-input"
+                       checked={agreed} onChange={e => setAgreed(e.target.checked)} />
+                <label htmlFor="reg-agree" className="form-check-label"><AgreeSentence /></label>
+              </div>
+
               {/* Next to the button, as on the sign-in page: the form is taller
                   than a phone screen, and an error at the top would be off it. */}
               {error && (
@@ -241,6 +251,7 @@ export default function Register() {
               {t('auth.haveAccount')}{' '}
               <Link to="/login" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>{t('auth.signIn')}</Link>
             </p>
+            <LegalLinks className="mt-3" />
           </div>
         </div>
       </div>

@@ -2578,6 +2578,8 @@ const zh = {
     "INVITE_DATE_INVALID": "请选择一个有效的日期。",
     "INVITE_DATE_ORDER": "新的截止日期不能早于生效日期。",
     "SIGNUP_FIELDS_REQUIRED": "请填写邀请码、用户名和密码。",
+    "TERMS_REQUIRED": "需要年满 18 岁并同意使用条款和隐私政策。",
+    "AI_CONSENT_REQUIRED": "请先同意 AI 服务说明。",
     "CREDENTIALS_REQUIRED": "请填写用户名和密码。",
     "INVALID_ROLE": "没有这个角色。",
     "REGISTRATION_FAILED": "服务器创建账号时出错，请稍后再试。",
@@ -3011,6 +3013,36 @@ const zh = {
     "requestFailed": "请求失败",
     "networkError": "网络错误 — 请检查网络连接",
     "updating": "网站正在更新"
+  },
+  "legal": {
+    "terms": "使用条款",
+    "privacy": "隐私政策",
+    "linksLabel": "条款和隐私",
+    "updated": "最后更新：{date}",
+    "loadFailed": "页面没有加载出来，请检查网络后重试。",
+    "agree": {
+      "before": "我已年满 18 岁，并同意",
+      "between": "和",
+      "after": "。"
+    },
+    "gate": {
+      "title": "继续之前",
+      "body": "Arch Bay 现在有了使用条款和隐私政策。请阅读并同意后继续使用你的账号。",
+      "agree": "我同意",
+      "failed": "没有保存成功，请再试一次。",
+      "back": "回到 Arch Bay"
+    },
+    "ai": {
+      "title": "解读由 AI 服务生成",
+      "body": "要完成这一步，Arch Bay 会把你输入的内容发给第三方 AI 服务商（目前是 DeepSeek）。",
+      "sent": "会发送：你的问题、你为八字填写的出生信息（合盘时还有对方的），或你为商品选的照片。",
+      "notSent": "不会发送：你的用户名、个人资料和联系方式。",
+      "once": "只问这一次，适用于塔罗、八字和用照片自动填写商品。",
+      "readPrivacy": "查看隐私政策",
+      "agree": "同意并继续",
+      "decline": "暂不",
+      "failed": "没有保存成功，请再试一次。"
+    }
   },
   "admin": {
     "col": {

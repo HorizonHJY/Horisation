@@ -74,6 +74,7 @@ async function open(i, { viaLoginForm = false } = {}) {
   const setup = viaLoginForm ? await browser.newContext() : context
   const r = await setup.request.post(`${base}/api/auth/login`, { data: { username, password } })
   assert.equal(r.status(), 200, `login ${username}`)
+  await setup.request.put(`${base}/api/auth/accept-terms`)   // the consent gate
   await setup.request.patch(`${base}/api/auth/me/settings`, { data: { lang } })
   if (viaLoginForm) await setup.close()
   return { i, username, password, context, page }

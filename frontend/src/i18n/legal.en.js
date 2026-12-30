@@ -1,0 +1,112 @@
+/* Terms of Use and Privacy Policy, English. Loaded only by
+   components/LegalText.jsx. A section's `body` is a list of blocks: a string
+   is a paragraph, an array is a bulleted list. Keep legal.zh.js in step,
+   section by section, and change LEGAL_UPDATED in lib/legal.js when the
+   meaning changes. */
+export default {
+  terms: {
+    title: 'Terms of Use',
+    intro: 'Arch Bay (horizonyhj.com) is a small, invitation-only community run by one person for friends and classmates. By creating an account or using Arch Bay you agree to these terms.',
+    sections: [
+      { h: '1. Who can use Arch Bay', body: [
+        'You must be 18 or older. You confirm this when you sign up; an account from before these terms confirms it the next time it is used.',
+        'An account needs an invite code. One person, one account. Keep your password to yourself: what happens under your account is your responsibility.',
+      ] },
+      { h: '2. What you post', body: [
+        'Listings, wanted posts, housing posts, tasks, board messages, chat messages, reviews, travel guides and photos are written by members. You keep the rights to what you post, and you allow Arch Bay to store it and show it to the people who can see it.',
+        'Only post what you have the right to post, and only things that are true to the best of your knowledge.',
+      ] },
+      { h: '3. What is not allowed', body: [
+        'These have no place on Arch Bay:',
+        [
+          'anything illegal, or the sale of illegal or dangerous goods',
+          'harassment, threats, hate speech, or sexual content involving anyone',
+          'fraud, fake listings, impersonating someone else',
+          'spam, or collecting other members\' information',
+          'posting another person\'s private information without their consent',
+          'trying to break, overload or get around the security of the site',
+        ],
+        'If you see something like this, please write to us. Content that breaks these terms can be removed, and the account that posted it can be suspended or closed.',
+      ] },
+      { h: '4. Deals between members', body: [
+        'Every deal on the site is arranged between members. Arch Bay is not a party to it, handles no payment, and does not guarantee any item, person or deal. Meet in a safe place and use your own judgment.',
+        'Prices posted by members and market figures shown on the site are for reference only and are not financial advice.',
+      ] },
+      { h: '5. Tarot, BaZi and tests', body: [
+        'Tarot, BaZi and personality tests are for fun and are not medical, legal, financial or psychological advice. Tarot and BaZi readings are written by an AI model.',
+        'To write a reading, your question and, for BaZi, the birth details you enter are sent to a third-party AI provider. You are asked once before the first time. See the Privacy Policy.',
+      ] },
+      { h: '6. Your account', body: [
+        'You can write to us at any time to have your account closed. What is removed and what stays is described in the Privacy Policy.',
+        'An account that breaks these terms can be suspended or closed.',
+      ] },
+      { h: '7. The service', body: [
+        'Arch Bay is a personal project offered as it is, free of charge. It can change, be unavailable, or lose data. To the extent the law allows, the operator is not liable for losses that come from using it or from dealings between members.',
+      ] },
+      { h: '8. Changes', body: [
+        'When these terms change, the new version is posted here with its date. If the change matters, a site announcement tells you.',
+      ] },
+      { h: '9. Contact', body: [
+        'Questions, content problems and requests: support@horizonyhj.com',
+      ] },
+    ],
+  },
+  privacy: {
+    title: 'Privacy Policy',
+    intro: 'This page says what Arch Bay keeps about you, who else handles it, and how you remove it. Arch Bay shows no ads, does not track you across other sites, and does not sell or share personal data for marketing.',
+    sections: [
+      { h: '1. What we keep', body: [
+        [
+          'Account: username, password, display name, what you add to your profile (photo, bio, gender, birthday), and when you agreed to the Terms and to the AI notice.',
+          'Contact details you choose to enter: email, phone, WeChat, address, postal code.',
+          'What you post: trade posts of every kind, housing posts, tasks, board messages, reviews, votes, travel plans and guides, and the photos that go with them.',
+          'Messages: private chats and group chats. They are stored on the server so both sides can read them later. They are not end-to-end encrypted.',
+          'Private tools: memos, notes, birthdays, bills, tarot and BaZi readings (including the birth date, time and place you enter, and the other person\'s in a compatibility reading), test results, game progress.',
+          'Use of the site: when you were last active, your sign-in sessions, how often you use the AI features, your points, and which listings you opened. When a visitor who is not signed in opens a listing, we keep a code worked out from the IP address, not the address itself.',
+          'Notifications: if you turn them on, the address your device gives us for sending them.',
+        ],
+      ] },
+      { h: '2. What we use it for', body: [
+        'To run the features you use, show your posts to others, deliver messages and notifications, keep the site safe, handle problems people report to us, and learn which features are used and whether readings are any good. Nothing else.',
+      ] },
+      { h: '3. Who else handles your data', body: [
+        [
+          'Amazon Web Services hosts the server and the database.',
+          'Cloudflare carries the traffic to the site and stores uploaded photos (Cloudflare R2).',
+          'AI provider (currently DeepSeek): receives your tarot question, your BaZi birth details (and the other person\'s in a compatibility reading) and follow-up questions, and a listing photo when you ask for a listing to be filled in for you. Its servers may be in another country. Nothing you enter is sent until you have agreed once, and your username is not attached.',
+          'Push services such as Apple, Google and Mozilla deliver notifications to your device if you turn them on.',
+          'Google Fonts, jsDelivr and cdnjs provide fonts and page styles. Your browser loads them directly, so they can see your IP address.',
+        ],
+        'There are no advertising or analytics companies.',
+      ] },
+      { h: '4. What others can see', body: [
+        'Profiles, trade posts, housing posts, tasks, board messages, reviews and published travel guides are public: visitors who are not signed in can see them too. Your profile shows your username, display name, photo, bio, level, the date you joined and your zodiac sign (you can hide the sign in Settings). Your birthday and gender are not shown.',
+        'Contact details start out visible only to you. You can show them to people you pick, or make them public; public includes visitors who are not signed in.',
+        'An anonymous board post hides your name from others; the operator can still tell who posted it.',
+        'The operator can access stored data to run the site, and reads private messages only when someone reports a problem to us or when safety or the law requires it.',
+      ] },
+      { h: '5. Cookies', body: [
+        'There are two: one keeps you signed in, one remembers your language. Other preferences, such as the theme, are kept in your browser. There are no tracking cookies.',
+      ] },
+      { h: '6. Deleting things and closing your account', body: [
+        'You can delete most of what you post, and photos of listings and housing posts go with them. Private messages cannot be deleted yet. Deleted BaZi charts, group messages and profile wall posts are only no longer shown; the record stays on the server.',
+        'To close your account, write to us with your username. We confirm that it is you and then close it.',
+        [
+          'The account itself is removed: username, password, profile and contact details.',
+          'Your posts, messages and other records are not removed with it automatically. To have them removed too, say so in your email, or delete them yourself first.',
+          'Messages in other people\'s chats and groups stay, so that their conversations remain whole.',
+        ],
+        'Copies of the database kept for backup may still hold deleted data.',
+      ] },
+      { h: '7. Your choices', body: [
+        'You can change who sees your contact details, turn notifications off, and write to us for a copy of your data or to have it corrected or deleted.',
+      ] },
+      { h: '8. Age', body: [
+        'Arch Bay is for adults. We do not knowingly keep an account for anyone under 18; tell us and we will remove it.',
+      ] },
+      { h: '9. Changes and contact', body: [
+        'A new version is posted here with its date. Questions and requests: support@horizonyhj.com',
+      ] },
+    ],
+  },
+}

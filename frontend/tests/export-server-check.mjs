@@ -63,6 +63,7 @@ async function newPage({ lang, width, share, login }) {
   if (login) {
     const r = await context.request.post(`${BASE}/api/auth/login`, { data: { username: login.user, password: login.pass } })
     if (!r.ok()) throw new Error(`login ${login.user}: ${r.status()}`)
+    await context.request.put(`${BASE}/api/auth/accept-terms`)   // the consent gate
     // The server-side language wins over localStorage for a user who can
     // switch, so pin it to the scenario's language.
     await context.request.patch(`${BASE}/api/auth/me/settings`, { data: { lang } })

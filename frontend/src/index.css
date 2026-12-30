@@ -8258,3 +8258,23 @@ button.fr-chip:hover { filter: brightness(.96); }
 .ann-details + .ann-details { border-top: 1px solid var(--border-soft); margin-top: .75rem; padding-top: .75rem; }
 .ann-details summary { cursor: pointer; padding-block: .3rem; overflow-wrap: anywhere; }
 .ann-unread { display: inline-block; width: .5rem; height: .5rem; margin-right: .5rem; border-radius: 50%; background: var(--accent); }
+
+/* ── Terms, Privacy and the two agreements (components/LegalText.jsx,
+      ConsentGate.jsx, AiConsent.jsx; pages/Legal.jsx) ── */
+.legal-text { font-size: .95rem; line-height: 1.7; color: var(--text-primary); overflow-wrap: anywhere; }
+.legal-text__updated { font-size: .8rem; color: var(--text-muted); }
+.legal-text__h { font-size: 1.05rem; font-weight: 600; margin: 32px 0 8px; }
+.legal-text ul { padding-left: 20px; display: grid; gap: 8px; }
+.legal-links { display: flex; justify-content: center; gap: 8px; font-size: .8rem; color: var(--text-muted); }
+.legal-links a { color: var(--text-muted); text-decoration: underline; min-height: 24px; display: inline-flex; align-items: center; }
+.legal-links a:hover { color: var(--accent-text); }
+.legal-page .legal-links { justify-content: flex-start; }
+.legal-inline { border: 0; padding: 0; background: none; font: inherit; color: var(--accent-text); font-weight: 600; text-decoration: underline; cursor: pointer; }
+.legal-agree { font-size: .85rem; line-height: 1.5; }
+.legal-agree .form-check-input { width: 1.15em; height: 1.15em; }
+.ai-consent__list { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; font-size: .9rem; color: var(--text-secondary); }
+/* The gate and the AI question sit above an open dialog of the page; a
+   document opened from either sits above both. */
+.modal:has(.consent-gate), .modal:has(.ai-consent) { z-index: 1090; }
+.modal:has(.legal-dialog) { z-index: 1095; }
+.legal-nowrap { white-space: nowrap; }

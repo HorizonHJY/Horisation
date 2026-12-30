@@ -35,7 +35,7 @@ import secrets
 
 from flask import Blueprint, jsonify, request
 
-from Backend.Controller.auth_controller import login_required, login_optional
+from Backend.Controller.auth_controller import login_required, login_optional, ai_consent_required
 from Backend.Controller import tarot_db, xp_db
 from Backend.Controller.socketio_instance import socketio
 from Backend.Service.ai import ai, today_key
@@ -170,6 +170,7 @@ def pick():
 
 @tarot_bp.route('/reading', methods=['POST'])
 @login_required
+@ai_consent_required
 def reading():
     """Interpret a spread the server drew.
 
@@ -464,6 +465,7 @@ def _run_daily_followup(fid: str, username: str, role: str | None, payload: dict
 
 @tarot_bp.route('/daily/ask', methods=['POST'])
 @login_required
+@ai_consent_required
 def daily_ask():
     """Body: { question }. A question about today's daily card.
     Answered in the background; poll GET /daily/followups/<id>.
@@ -627,6 +629,7 @@ def _run_followup(fid: str, username: str, role: str | None, payload: dict) -> N
 
 @tarot_bp.route('/readings/<rid>/ask', methods=['POST'])
 @login_required
+@ai_consent_required
 def ask(rid):
     """Body: { question }. A question about a spread already read.
     Answered in the background; poll GET /followups/<id>."""

@@ -2614,6 +2614,8 @@ const en = {
     "INVITE_DATE_INVALID": "Pick a valid date.",
     "INVITE_DATE_ORDER": "The new end date cannot be before the start date.",
     "SIGNUP_FIELDS_REQUIRED": "Fill in the invite code, username and password.",
+    "TERMS_REQUIRED": "You need to be 18 or older and agree to the Terms of Use and the Privacy Policy.",
+    "AI_CONSENT_REQUIRED": "Agree to the AI notice first.",
     "CREDENTIALS_REQUIRED": "Fill in the username and password.",
     "INVALID_ROLE": "That role does not exist.",
     "REGISTRATION_FAILED": "The account could not be created on the server. Please try again in a moment.",
@@ -3055,6 +3057,36 @@ const en = {
     "requestFailed": "Request failed",
     "networkError": "Network error — check your connection",
     "updating": "Site is updating"
+  },
+  "legal": {
+    "terms": "Terms of Use",
+    "privacy": "Privacy Policy",
+    "linksLabel": "Terms and privacy",
+    "updated": "Last updated {date}",
+    "loadFailed": "This page did not load. Check your connection and try again.",
+    "agree": {
+      "before": "I am 18 or older and agree to the ",
+      "between": " and the ",
+      "after": "."
+    },
+    "gate": {
+      "title": "Before you go on",
+      "body": "Arch Bay now has Terms of Use and a Privacy Policy. Please read them and agree to continue using your account.",
+      "agree": "I agree",
+      "failed": "That did not save. Try again.",
+      "back": "Back to Arch Bay"
+    },
+    "ai": {
+      "title": "Readings are written by an AI service",
+      "body": "To do this, Arch Bay sends what you enter to a third-party AI provider (currently DeepSeek).",
+      "sent": "Sent: your question, the birth details you enter for BaZi (and the other person's in a compatibility reading), or the photo you pick for a listing.",
+      "notSent": "Not sent: your username, your profile or your contact details.",
+      "once": "You are asked this once. It covers tarot, BaZi and filling in a listing from a photo.",
+      "readPrivacy": "Read the Privacy Policy",
+      "agree": "Agree and continue",
+      "decline": "Not now",
+      "failed": "That did not save. Try again."
+    }
   },
   "admin": {
     "col": {
