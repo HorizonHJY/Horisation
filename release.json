@@ -1,8 +1,8 @@
 {
-  "version": "1.1.30",
-  "display": "1.1.30",
-  "git_sha": "b0f93dc1",
-  "released_at": "2026-12-30T21:40:51Z",
-  "summary_zh": "五子棋可以和电脑下了，一个人也能玩。",
-  "summary_en": "You can now play Gomoku against the computer, no friend needed."
+  "version": "1.1.31",
+  "display": "1.1.31",
+  "git_sha": "30ceba9b",
+  "released_at": "2026-12-30T22:12:50Z",
+  "summary_zh": "首页换了新样子：天气卡里的圣路易斯拱门会随天气和昼夜动起来，各块排得更整齐。",
+  "summary_en": "The home page has a new look: the Gateway Arch in the weather card now moves with the weather and the time of day, and every section lines up more cleanly."
 }
