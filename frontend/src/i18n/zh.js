@@ -546,6 +546,7 @@ const zh = {
     }
   },
   "friends": {
+    "searchFriends": "搜索好友",
     "addMenu": {
       "aria": "添加",
       "friend": "加好友",
@@ -784,6 +785,7 @@ const zh = {
       "contactCard": "📇 联系方式卡片",
       "contactRequest": "📇 联系方式请求",
       "contactDeclined": "📇 联系方式请求已拒绝",
+      "tarotGift": "🎴 塔罗牌：{name}",
       "interested": "🛒 感兴趣：{title}",
       "photo": "📷 照片",
       "offer": "出价：{amount} · {title}"
@@ -2179,8 +2181,17 @@ const zh = {
       "upgraded": "墨彩系列",
       "classic": "经典系列",
       "wonTitle": "送你 {count} 张墨彩系列",
+      "wonAgain": "又抽到了「{name}」",
+      "give": "送给好友",
+      "giveTitle": "把「{name}」送给谁？",
+      "giveIt": "送出",
+      "giveNone": "还没有好友。",
+      "given": "已送给 {who}",
+      "giftGot": "送给你一张牌",
+      "giftSent": "你送出了一张牌",
       "keep": "收下",
-      "seeDeck": "去牌组看看"
+      "seeDeck": "去牌组看看",
+      "seeAlbum": "去图鉴看看"
     },
     "hist": {
       "notRated": "未评分",
@@ -2461,6 +2472,7 @@ const zh = {
     "ANON_LIMIT_REACHED": "每天最多可发 {max} 条匿名留言。",
     "CONTENT_BLOCKED": "此内容已被屏蔽。",
     "BLOCKED": "暂时无法互动。",
+    "SPARE_GONE": "这张牌已经送出去了。",
     "BAD_BIRTHDAY": "请填写有效的公历生日和姓名。",
     "BAD_LUNAR_DATE": "请选择与出生农历年份相符的日期和闰月。",
     "BIRTHDAY_NOT_FOUND": "找不到此生日记录。",

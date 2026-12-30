@@ -1,4 +1,5 @@
-"""Upgraded tarot faces: first flip and streak days 3, 5 and 7 each win one.
+"""Upgraded tarot faces: first flip and streak days 3, 5 and 7 each win one,
+sometimes one they already have, which they can give to a friend.
 
 Run:  python -m pytest tests/test_tarot_faces.py -q
 """
@@ -16,7 +17,8 @@ from sqlalchemy.orm import sessionmaker
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from Backend.Controller import auth_controller, tarot_controller, tarot_db, xp_db   # noqa: E402
+from Backend.Controller import (   # noqa: E402
+    auth_controller, friends_socket, market_db, moderation_db, tarot_controller, tarot_db, xp_db)
 
 START = date(2026, 12, 1)
 
@@ -43,6 +45,13 @@ class Reader:
     def faces(self):
         return self.http.get('/api/tarot/faces').get_json()
 
+    def spares(self):
+        return {f['id']: f['spares'] for f in self.faces()['faces'] if f['spares']}
+
+    def give(self, spare, to):
+        r = self.http.post(f'/api/tarot/spares/{spare}/give', json={'to': to})
+        return r.status_code, r.get_json().get('code')
+
 
 @pytest.fixture
 def reader(tmp_path, monkeypatch):
@@ -52,6 +61,7 @@ def reader(tmp_path, monkeypatch):
         monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
     tarot_db.init_tarot_db()
     xp_db.init_xp_db()
+    monkeypatch.setattr(tarot_db, 'REPEAT_PERCENT', 0)      # the odds have tests of their own
     clock = {'day': START.isoformat()}
     monkeypatch.setattr(tarot_controller, 'today_key', lambda: clock['day'])
     monkeypatch.setattr(auth_controller.user_manager, 'validate_session',
@@ -132,12 +142,14 @@ def test_due_before_the_first_flip(reader):
     assert tarot_controller._daily_payload(row, by_id)['faces']['due'] is True
 
 
-def test_nothing_left_to_win(reader):
+def test_with_every_card_won_the_streak_still_pays_spares(reader):
     a = reader()
     pool = tarot_controller.UPGRADED_FACES
-    tarot_db.win_faces('a', [str(i) for i in range(len(pool))], pool)
-    r = a.flip(1)
-    assert r['won'] == [] and r['daily']['faces'] == {'due': False, 'next_in': None}
+    tarot_db.win_faces('a', [f'x{i}' for i in range(len(pool))], pool)
+    assert sum(f['won'] for f in a.faces()['faces']) == len(pool)
+    (card,) = a.flip(1)['won']
+    assert a.spares() == {card['id']: [card['spare']]}
+    assert a.faces()['next_in'] == 2
 
 
 def test_two_devices_at_once_win_one(reader):
@@ -193,11 +205,22 @@ def test_first_start_on_an_old_database_with_four_workers(reader):
     a.flip(1)
     before = tarot_db.get_daily('a', START.isoformat()).revealed_at
     for _ in range(5):
-        tarot_db.TarotFace.__table__.drop(tarot_db.engine)
+        for model in (tarot_db.TarotFace, tarot_db.TarotSpare):
+            model.__table__.drop(tarot_db.engine)
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(lambda _: tarot_db.init_tarot_db(), range(4)))
     assert tarot_db.get_daily('a', START.isoformat()).revealed_at == before
     assert a.won(1) == 1      # flipped before the release: the next reveal call pays the gift
+
+
+def test_cards_won_before_spares_existed_stay(reader):
+    a = reader()
+    a.flip(1)
+    before = [(f.id, f.card_id, f.ref, f.in_use, f.created_at) for f in tarot_db.list_faces('a')]
+    tarot_db.TarotSpare.__table__.drop(tarot_db.engine)
+    tarot_db.init_tarot_db()
+    assert [(f.id, f.card_id, f.ref, f.in_use, f.created_at) for f in tarot_db.list_faces('a')] == before
+    assert a.won(2) == 0 and a.won(3) == 1
 
 
 def test_flipped_before_the_release_is_paid_on_the_next_flip(reader):
@@ -231,3 +254,140 @@ def test_a_failed_payment_leaves_the_card_face_down(reader, monkeypatch):
             a.flip(3)
     assert tarot_db.get_daily('a', a.clock['day']).revealed_at is None
     assert a.won(3) == 1
+
+
+# ── Repeats ─────────────────────────────────────────────────────────────
+
+def test_the_odds(reader, monkeypatch):
+    """The first card is always new; after that 30 rolls in 100 are a repeat."""
+    reader()
+    monkeypatch.setattr(tarot_db, 'REPEAT_PERCENT', 30)
+    spares = []
+    for roll in range(100):
+        monkeypatch.setattr(tarot_db.secrets, 'randbelow', lambda n, roll=roll: roll)
+        tarot_db.win_faces(f'u{roll}', ['first', '2026-12-01'], ('m00', 'm01'))
+        spares.append(len(tarot_db.list_spares(f'u{roll}')))
+        assert len(tarot_db.list_faces(f'u{roll}')) == 2 - spares[-1]
+    assert spares == [1] * 30 + [0] * 70
+
+
+def test_the_first_card_is_new_even_after_a_gift(friends, monkeypatch):
+    a, _b, _c, _sent = friends
+    a.give(a.spares()['m00'][0], 'b')
+    monkeypatch.setattr(tarot_db, 'REPEAT_PERCENT', 100)
+    assert tarot_db.win_faces('b', ['first'], ('m00', 'm01')) == ['m01']
+
+
+def test_a_repeat_is_paid_once_and_named_again(reader, monkeypatch):
+    a = reader()
+    first = a.flip(1)['won'][0]
+    a.flip(2)
+    monkeypatch.setattr(tarot_db, 'REPEAT_PERCENT', 100)
+    won = a.flip(3)['won']
+    assert [(c['id'], c['spare']) for c in won] == [(first['id'], a.spares()[first['id']][0])]
+    assert first['spare'] is None
+    assert a.flip(3)['won'] == won and a.faces()['due'] is False
+    assert len(tarot_db.list_spares('a')) == 1
+
+
+def test_two_devices_at_once_win_one_repeat(reader, monkeypatch):
+    reader()
+    pool = tarot_controller.UPGRADED_FACES
+    tarot_db.win_faces('a', ['first'], pool)
+    monkeypatch.setattr(tarot_db, 'REPEAT_PERCENT', 50)       # the same reason must not pay in both tables
+    with ThreadPoolExecutor(8) as ex:
+        won = list(ex.map(lambda _: tarot_db.win_faces('a', ['2026-12-01'], pool), range(8)))
+    assert sum(map(len, won)) == 1
+    assert len(tarot_db.list_faces('a')) + len(tarot_db.list_spares('a')) == 2
+
+
+# ── Giving a spare to a friend ─────────────────────────────────────────
+
+@pytest.fixture
+def friends(reader, monkeypatch):
+    """a has m00 twice; a and b are friends, c is a stranger. `sent` is the chat."""
+    sent = []
+    monkeypatch.setattr(market_db, 'are_friends', lambda x, y: {x, y} == {'a', 'b'})
+    monkeypatch.setattr(market_db, 'db_get_user', lambda u: {'lang': 'zh'})
+    monkeypatch.setattr(moderation_db, 'blocked_pairs', lambda u: frozenset())
+    monkeypatch.setattr(friends_socket, 'send_system_card', lambda *a: sent.append(a))
+    monkeypatch.setattr(friends_socket, '_push_if_offline', lambda to, payload, **kw: sent.append((to, payload['body'])))
+    tarot_db.win_faces('a', ['first'], ('m00',))
+    tarot_db.win_faces('a', ['2026-11-30'], ('m00',))
+    a, b, c = (reader(n) for n in 'abc')
+    return a, b, c, sent
+
+
+def test_a_friend_gets_the_card_at_once(friends):
+    a, b, _c, sent = friends
+    (spare,) = a.spares()['m00']
+    assert a.give(spare, 'b') == (200, None)
+    assert a.spares() == {} and [f.card_id for f in tarot_db.list_faces('a')] == ['m00']
+    assert [(f['id'], f['in_use']) for f in b.faces()['faces'] if f['won']] == [('m00', True)]
+    assert [m[:3] for m in sent] == [('a', 'b', 'tarot_gift'), ('b', '送你一张塔罗牌：愚者')]
+    assert sent[0][3]['upgraded_img'] == 'upgraded/m00.jpg'
+    # The gift is not a flip's reward, and the friend's own first flip still pays.
+    assert [c['id'] for c in b.flip(1)['won']] != ['m00'] and len(tarot_db.list_faces('b')) == 2
+
+
+def test_the_same_request_again_gives_nothing_more(friends):
+    a, b, _c, sent = friends
+    (spare,) = a.spares()['m00']
+    with ThreadPoolExecutor(8) as ex:
+        assert {r for r in ex.map(lambda _: tarot_db.give_spare(spare, 'a', 'b')[1], range(8))} == {True, False}
+    assert len(tarot_db.list_faces('b')) == 1 and tarot_db.list_spares('b') == []
+    assert a.give(spare, 'b') == (200, None)
+    assert sent == [] and len(tarot_db.list_faces('b')) == 1
+
+
+def test_one_spare_cannot_go_to_two_friends(friends):
+    a, _b, _c, _sent = friends
+    (spare,) = a.spares()['m00']
+    with ThreadPoolExecutor(8) as ex:
+        given = list(ex.map(lambda n: tarot_db.give_spare(spare, 'a', f'f{n}')[1], range(8)))
+    assert given.count(True) == 1
+    assert sum(len(tarot_db.list_faces(f'f{n}')) for n in range(8)) == 1
+    assert a.give(spare, 'b') == (409, 'SPARE_GONE')
+
+
+def test_a_friend_who_has_it_gets_a_spare_to_pass_on(friends, monkeypatch):
+    a, b, c, _sent = friends
+    tarot_db.win_faces('b', ['first'], ('m00',))
+    a.give(a.spares()['m00'][0], 'b')
+    (spare,) = b.spares()['m00']
+    monkeypatch.setattr(market_db, 'are_friends', lambda x, y: True)
+    assert b.give(spare, 'a') == (200, None)
+    assert len(a.spares()['m00']) == 1 and b.spares() == {}
+
+
+def test_only_your_own_spare_and_only_to_a_friend(friends, monkeypatch):
+    a, b, c, sent = friends
+    (spare,) = a.spares()['m00']
+    for to in ('c', 'a', 'nobody', '', None, ['b']):
+        assert a.give(spare, to) == (403, 'NOT_FRIENDS')
+    assert b.give(spare, 'a') == (409, 'SPARE_GONE')          # someone else's
+    assert a.give(999, 'b') == (409, 'SPARE_GONE')
+    monkeypatch.setattr(moderation_db, 'blocked_pairs', lambda u: frozenset({'b'}))
+    assert a.give(spare, 'b') == (403, 'BLOCKED')
+    monkeypatch.setattr(market_db, 'db_get_user', lambda u: None)     # account deleted, friendship row left
+    assert a.give(spare, 'b') == (403, 'NOT_FRIENDS')
+    assert a.spares()['m00'] == [spare] and sent == []
+    with a.http.session_transaction() as s:
+        s.clear()
+    assert a.give(spare, 'b')[0] == 401
+
+
+def test_the_gift_stands_when_the_message_fails(friends, monkeypatch):
+    a, b, _c, _sent = friends
+    monkeypatch.setattr(friends_socket, 'send_system_card', lambda *_: 1 / 0)
+    assert a.give(a.spares()['m00'][0], 'b') == (200, None)
+    assert len(tarot_db.list_faces('b')) == 1
+
+
+def test_a_given_spare_does_not_pay_its_day_again(reader, monkeypatch):
+    a = reader()
+    a.flip(1), a.flip(2)
+    monkeypatch.setattr(tarot_db, 'REPEAT_PERCENT', 100)
+    (card,) = a.flip(3)['won']
+    tarot_db.give_spare(card['spare'], 'a', 'b')
+    assert a.flip(3)['won'] == [] and a.spares() == {}

@@ -546,6 +546,7 @@ const en = {
     }
   },
   "friends": {
+    "searchFriends": "Search friends",
     "addMenu": {
       "aria": "Add",
       "friend": "Add a friend",
@@ -786,6 +787,7 @@ const en = {
       "contactCard": "📇 Contact card",
       "contactRequest": "📇 Contact request",
       "contactDeclined": "📇 Contact request declined",
+      "tarotGift": "🎴 Tarot card: {name}",
       "interested": "🛒 Interested in: {title}",
       "photo": "📷 Photo",
       "offer": "Offer: {amount} on {title}"
@@ -2214,8 +2216,17 @@ const en = {
       "classic": "Classic series",
       "wonTitle_one": "You won {count} Ink series card",
       "wonTitle_other": "You won {count} Ink series cards",
+      "wonAgain": "{name} again",
+      "give": "Give to a friend",
+      "giveTitle": "Who gets {name}?",
+      "giveIt": "Give",
+      "giveNone": "No friends yet.",
+      "given": "Given to {who}",
+      "giftGot": "A card for you",
+      "giftSent": "You gave a card",
       "keep": "Keep it",
-      "seeDeck": "See my deck"
+      "seeDeck": "See my deck",
+      "seeAlbum": "See my album"
     },
     "hist": {
       "notRated": "Not rated",
@@ -2497,6 +2508,7 @@ const en = {
     "ANON_LIMIT_REACHED": "You can post up to {max} anonymous messages a day.",
     "CONTENT_BLOCKED": "This content is blocked.",
     "BLOCKED": "Interaction unavailable.",
+    "SPARE_GONE": "This card has already been given away.",
     "BAD_BIRTHDAY": "Choose a valid solar birthday and name.",
     "BAD_LUNAR_DATE": "Choose a valid lunar date and leap month for that birth year.",
     "BIRTHDAY_NOT_FOUND": "This birthday could not be found.",
