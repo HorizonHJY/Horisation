@@ -3113,6 +3113,16 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 .fr-rail__back { border: 0; color: var(--text-secondary); }
 .fr-list { overflow: auto; overflow-x: hidden; padding: 4px 8px 8px; flex: 1; min-height: 0; }
 .fr-sec { padding: 10px 12px 4px; color: var(--text-muted); font-size: .7rem; font-weight: 600;  }
+/* A section heading that folds what is under it; the whole line is the button. */
+.fr-sec--fold {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 12px;
+  border: 0; border-radius: var(--radius-md); background: none; text-align: left;
+}
+.fr-sec--fold:enabled:hover { background: var(--bg-subtle); }
+.fr-sec--fold > i { width: 12px; transition: transform .15s ease-out; }
+.fr-sec--fold[aria-expanded="false"] > i { transform: rotate(-90deg); }
+.fr-sec--fold > .fr-conv__count { margin-left: auto; }
+@media (pointer: coarse) { .fr-sec--fold { min-height: var(--tap-min); } }
 
 /* avatar with presence dot */
 .fr-av { position: relative; display: inline-flex; flex: none; }
@@ -3136,6 +3146,7 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 .fr-conv__time { flex: none; font-size: .72rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .fr-conv__last { display: block; margin-top: 2px; font-size: .8rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fr-conv.is-unread .fr-conv__last { color: var(--text-primary); }
+.fr-conv__reply { color: var(--danger-text); font-weight: 600; }
 .fr-conv__count {
   min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
   background: var(--danger); color: #fff; font-size: .7rem; font-weight: 600;
@@ -3249,7 +3260,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fr-msg.is-me { align-self: flex-end; background: var(--accent-solid); color: #fff; border-color: transparent; border-radius: 14px 14px 4px 14px; }
 .fr-from { align-self: flex-start; display: flex; gap: 8px; max-width: 78%; }
 .fr-from > div { display: flex; flex-direction: column; min-width: 0; }
-.fr-from b { margin: 0 0 4px 4px; font-size: .75rem; font-weight: 600; color: var(--text-muted); }
+.fr-from > div > b { margin: 0 0 4px 4px; font-size: .75rem; font-weight: 600; color: var(--text-muted); }
 .fr-from .fr-msg { max-width: 100%; }
 .fr-msg.is-pending { opacity: .62; }
 .fr-msg.is-failed  { border-color: var(--danger, #e14b4b); box-shadow: 0 0 0 1px var(--danger, #e14b4b) inset; }
@@ -3260,6 +3271,59 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .fr-msg__retry:hover { opacity: 1; }
 .fr-msg > small { display: block; font-size: .65rem; opacity: .65; margin-top: 3px; text-align: right; font-variant-numeric: tabular-nums; }
+/* The message this one answers: a tinted block at the top of the bubble. */
+.fr-quote {
+  display: block; width: 100%; margin: 0 0 8px; padding: 6px 10px;
+  border: 0; border-radius: var(--radius-sm); background: var(--bg-subtle); color: inherit;
+  font-size: .78rem; line-height: 1.4; text-align: left;
+}
+.fr-msg.is-me:not(.fr-msg--card) > .fr-quote { background: rgba(255, 255, 255, .18); }
+.fr-quote > b { display: block; font-weight: 600; }
+.fr-quote > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.fr-quote:disabled { opacity: .75; }
+
+/* Reactions, one pill for each kind. */
+.fr-reacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.fr-react {
+  position: relative; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px;
+  border: 1px solid var(--border-medium); border-radius: 999px;
+  background: var(--bg-surface); color: var(--text-primary);
+  font-size: .75rem; line-height: 1; font-variant-numeric: tabular-nums;
+}
+.fr-react::after { content: ''; position: absolute; inset: -10px -4px; }   /* a thumb's worth of target */
+.fr-react[aria-pressed="true"] { border-color: var(--accent-solid); background: var(--sidebar-active); }
+
+.fr-recalled { align-self: center; margin: 4px 0; font-size: .75rem; color: var(--text-muted); text-align: center; }
+
+/* A message's menu. With a mouse a ··· shows beside the bubble. On touch a long
+   press opens it, so the browser must not start marking text or preview a link
+   under the same finger; the ··· stays for screen readers. */
+.fr-msg { position: relative; }
+.fr-msg__more {
+  position: absolute; top: 50%; left: 100%; width: 32px; height: 32px; margin: -16px 4px 0;
+  border: 0; border-radius: 50%; background: none; color: var(--text-muted); opacity: 0;
+}
+.fr-msg.is-me > .fr-msg__more { left: auto; right: 100%; }
+.fr-msg:hover > .fr-msg__more, .fr-msg__more:focus-visible, .fr-msg__more[aria-expanded="true"] { opacity: 1; }
+.fr-msg__more:hover { background: var(--bg-subtle); color: var(--text-primary); }
+.fr-msg.is-held { filter: brightness(.94); }
+@media (pointer: coarse) {
+  .fr-msg { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .fr-msg input, .fr-msg textarea { -webkit-user-select: text; user-select: text; }
+  .fr-msg__more { width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+}
+.fr-act { position: fixed; inset: 0; z-index: 1070; touch-action: none; }
+.fr-act__menu {
+  position: absolute; max-width: calc(100vw - 16px); padding: 6px;
+  background: var(--bg-surface); border: 1px solid var(--border-medium); border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18); -webkit-user-select: none; user-select: none;
+}
+.fr-act__reacts { display: flex; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--border-soft); }
+.fr-act__reacts > button { flex: 1 1 auto; width: 44px; height: 44px; min-width: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; font-size: 1.4rem; line-height: 1; }
+.fr-act__reacts > button:hover { background: var(--bg-subtle); }
+.fr-act__reacts > button[aria-checked="true"] { background: var(--sidebar-active); }
+@media (pointer: coarse) { .fr-act .fr-menu__item { min-height: var(--tap-min); font-size: .95rem; } }
+
 /* "↓ n new messages" — last child of .fr-msgs. Sticky to the scrollport's
    bottom edge, so it floats over the list while the reader is scrolled up
    and never leaves the message column (the composer sits below the column,
@@ -3287,7 +3351,7 @@ button.fr-chip:hover { filter: brightness(.96); }
    cancel. Not sent until the send button fires. */
 .fr-draft {
   display: flex; align-items: stretch; gap: 0;
-  margin: 8px 16px 0;
+  margin: 8px 16px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-md);
@@ -3300,6 +3364,9 @@ button.fr-chip:hover { filter: brightness(.96); }
   background: none; border: 0; text-align: left; color: inherit; cursor: pointer;
 }
 .fr-draft__link:hover { background: rgba(0,0,0,.04); }
+.fr-draft__reply { flex: 1; min-width: 0; padding: 8px 12px; font-size: .8rem; color: var(--text-muted); }
+.fr-draft__reply > b { display: block; font-weight: 600; color: var(--text-primary); }
+.fr-draft__reply > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fr-draft__img {
   width: 44px; height: 44px; flex: 0 0 auto;
   border-radius: 6px; object-fit: cover;
@@ -8026,16 +8093,17 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fr-msg--card.is-me { background: transparent; color: var(--text-primary); }
 .fr-msg--card > small { color: var(--text-muted); }
 
-/* "Open that card": a one-shot ring when Ask contact / the contact bar
-   scrolls an existing [sys:contact] card into view. */
-.fr-msg.is-flash > :first-child { animation: fr-msg-flash 1.6s ease-out; border-radius: 12px; }
+/* "Open that message": a one-shot ring when a quote, Ask contact or the
+   contact bar scrolls a message into view. A card draws its own edge. */
+.fr-msg--card.is-flash > :first-child { animation: fr-msg-flash 1.6s ease-out; border-radius: 12px; }
+.fr-msg.is-flash:not(.fr-msg--card) { animation: fr-msg-flash 1.6s ease-out; }
 @keyframes fr-msg-flash {
   0%   { box-shadow: 0 0 0 0 var(--badge-good-fg); }
   30%  { box-shadow: 0 0 0 4px var(--badge-good-fg); }
   100% { box-shadow: 0 0 0 0 transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fr-msg.is-flash > :first-child { animation: none; box-shadow: 0 0 0 2px var(--badge-good-fg); }
+  .fr-msg--card.is-flash > :first-child, .fr-msg.is-flash:not(.fr-msg--card) { animation: none; box-shadow: 0 0 0 2px var(--badge-good-fg); }
 }
 
 

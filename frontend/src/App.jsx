@@ -203,6 +203,8 @@ function NotificationsProvider({ children }) {
       if (window.__hzActiveChatWith === msg.sender) return
       setUnreadMap(prev => ({ ...prev, [msg.sender]: (prev[msg.sender] || 0) + 1 }))
     }
+    // A recalled message no longer counts as unread.
+    const onChatUpdate = (msg) => { if (msg.deleted_at) refresh() }
     const onGroupMessage = (msg) => {
       // Ask instead of adding one: the writer may be someone this user has hidden.
       if (window.__hzActiveGroup !== msg.group_id) refresh()
@@ -222,6 +224,7 @@ function NotificationsProvider({ children }) {
     socket.on('contact_request_incoming', onContactRequest)
     socket.on('contact_request_resolved', onContactResolved)
     socket.on('chat_message', onChatMessage)
+    socket.on('chat_message_update', onChatUpdate)
     socket.on('group_message', onGroupMessage)
     socket.on('group_added', refresh)
     socket.on('group_join_request', refresh)
@@ -238,6 +241,7 @@ function NotificationsProvider({ children }) {
       socket.off('contact_request_incoming', onContactRequest)
       socket.off('contact_request_resolved', onContactResolved)
       socket.off('chat_message', onChatMessage)
+      socket.off('chat_message_update', onChatUpdate)
       socket.off('group_message', onGroupMessage)
       socket.off('group_added', refresh)
       socket.off('group_join_request', refresh)

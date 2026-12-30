@@ -24,7 +24,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import declarative_base, sessionmaker, relationship
+from sqlalchemy.orm import aliased, declarative_base, sessionmaker, relationship
 
 from Backend.Service.recurrence import advance_due, parse_days
 from Backend.Service.stickers import clip as clip_stickers
@@ -519,6 +519,10 @@ def _migrate_columns():
         "ALTER TABLE user ADD COLUMN terms_accepted_at DATETIME",
         "ALTER TABLE user ADD COLUMN ai_consent_at DATETIME",
         "ALTER TABLE user ADD COLUMN suspended_until DATETIME",
+
+        # Quoted replies and recall in private chat.
+        "ALTER TABLE private_chat_messages ADD COLUMN reply_to_id VARCHAR(36)",
+        "ALTER TABLE private_chat_messages ADD COLUMN deleted_at DATETIME",
     ]
     with Session() as s:
         for stmt in stmts:
@@ -614,6 +618,7 @@ def _migrate_group_columns():
         },
         'group_messages': {
             'kind': "VARCHAR(10) NOT NULL DEFAULT 'text'", 'deleted_at': 'DATETIME',
+            'reply_to_id': 'VARCHAR(36)',
         },
         'group_members': {'last_read_at': 'DATETIME'},
     }
@@ -2465,6 +2470,7 @@ class GroupMessage(Base):
 
     kind = Column(String(10), nullable=False, default='text', server_default='text')
     deleted_at = Column(DateTime)
+    reply_to_id = Column(String(36))
 
 
 class GroupJoinRequest(Base):
@@ -2513,6 +2519,19 @@ class PrivateChatMessage(Base):
     sender     = Column(String(100),  nullable=False)
     content    = Column(Text,         nullable=False)
     created_at = Column(DateTime,     nullable=False, default=lambda: datetime.now(timezone.utc))
+    reply_to_id = Column(String(36))
+    deleted_at  = Column(DateTime)  # recalled; the text stays for reports, no chat API returns it
+
+
+class MessageReaction(Base):
+    """One person's one reaction to a chat message, private or group."""
+    __tablename__ = 'message_reactions'
+
+    message_id = Column(String(36),  primary_key=True)
+    username   = Column(String(100), primary_key=True)
+    room       = Column(String(201), nullable=False, index=True)  # room_key, or the group's id
+    emoji      = Column(String(10),  nullable=False)              # one of REACTIONS
+    created_at = Column(DateTime,    nullable=False, default=datetime.utcnow)
 
 
 class ContactRequest(Base):
@@ -2697,10 +2716,47 @@ def _group_card(s, g, username):
     return result
 
 
+# Shared with the site, which draws them. Ids are stored: add freely, never rename or drop.
+with open(os.path.join(BASE_DIR, 'frontend', 'src', 'lib', 'reactions.json'), encoding='utf-8') as _f:
+    REACTIONS = tuple(json.load(_f))
+
+
+def add_message_context(model, room, messages, allows, hidden_users=frozenset()):
+    """Give each message dict `reply_to`, the message it answers, and `reactions`.
+
+    `allows(id, sender)` says whether this viewer may see a quoted message. One
+    that is recalled, hidden or gone keeps its place with no sender or text.
+    """
+    reply_ids = {m['reply_to_id'] for m in messages if m['reply_to_id']}
+    with Session() as s:
+        quoted = {q.id: q for q in s.query(model).filter(model.id.in_(reply_ids))
+                  if q.deleted_at is None and allows(q.id, q.sender)} if reply_ids else {}
+        reactions = {}
+        shown = [m['id'] for m in messages]
+        for r in s.query(MessageReaction).filter(MessageReaction.room == room, MessageReaction.message_id.in_(shown)) \
+                .order_by(MessageReaction.created_at) if shown else ():
+            if r.username not in hidden_users:
+                reactions.setdefault(r.message_id, []).append({'username': r.username, 'emoji': r.emoji})
+        for m in messages:
+            reply_id = m.pop('reply_to_id')
+            q = quoted.get(reply_id)
+            m['reply_to'] = {'id': reply_id, 'sender': q and q.sender, 'content': q and q.content} if reply_id else None
+            m['reactions'] = [] if m['deleted_at'] else reactions.get(m['id'], [])
+    return messages
+
+
+def _set_reaction(s, message_id, room, username, emoji):
+    """`emoji` None takes the reaction back; another one replaces it."""
+    if emoji:
+        s.merge(MessageReaction(message_id=message_id, username=username, room=room, emoji=emoji))
+    else:
+        s.query(MessageReaction).filter_by(message_id=message_id, username=username).delete()
+
+
 def _group_msg_to_dict(m):
     return {'id': m.id, 'group_id': m.group_id, 'sender': m.sender,
             'content': m.content if m.deleted_at is None else '', 'kind': m.kind,
-            'created_at': m.created_at.isoformat(),
+            'created_at': m.created_at.isoformat(), 'reply_to_id': m.reply_to_id,
             'deleted_at': m.deleted_at.isoformat() if m.deleted_at else None}
 
 
@@ -2732,27 +2788,35 @@ def get_my_groups(username, exclude):
     with Session() as s:
         rows = s.query(Group, GroupMember.joined_at).join(GroupMember, GroupMember.group_id == Group.id).filter(
             GroupMember.username == username, Group.archived_at.is_(None)).order_by(Group.created_at.desc()).all()
+        mine = aliased(GroupMessage)
+        replied = {gid for gid, in _unread_group_texts(s, [GroupMessage.group_id], username, exclude).join(
+            mine, mine.id == GroupMessage.reply_to_id).filter(mine.sender == username).distinct()}
         result = []
         for g, joined_at in rows:
             last = _visible_group_texts(s, [GroupMessage], exclude).filter(
                 GroupMessage.group_id == g.id).order_by(GroupMessage.created_at.desc(), GroupMessage.id.desc()).first()
             result.append(dict(
                 _group_card(s, g, username), last_sender=last.sender if last else None,
-                last_content=last.content if last else None,
+                last_content=last.content if last else None, replied_to_me=g.id in replied,
                 # A group nobody has written in yet takes the place of the day you joined.
                 last_at=_fmt_ct(last.created_at if last else joined_at)))
         return result
 
 
+def _unread_group_texts(s, columns, username, exclude):
+    """Messages from others since this member last had each group open."""
+    return _visible_group_texts(s, columns, exclude).join(
+        GroupMember, GroupMember.group_id == GroupMessage.group_id).join(
+        Group, Group.id == GroupMessage.group_id).filter(
+        GroupMember.username == username, GroupMessage.sender != username, Group.archived_at.is_(None),
+        GroupMessage.created_at > func.coalesce(GroupMember.last_read_at, GroupMember.joined_at))
+
+
 def get_group_unread_counts(username, exclude):
-    """{group_id: messages from others since this member last had the group open}."""
+    """{group_id: unread messages}, for the groups that have any."""
     with Session() as s:
-        rows = _visible_group_texts(s, [GroupMessage.group_id, func.count()], exclude).join(
-            GroupMember, GroupMember.group_id == GroupMessage.group_id).join(
-            Group, Group.id == GroupMessage.group_id).filter(
-            GroupMember.username == username, GroupMessage.sender != username, Group.archived_at.is_(None),
-            GroupMessage.created_at > func.coalesce(GroupMember.last_read_at, GroupMember.joined_at),
-        ).group_by(GroupMessage.group_id).all()
+        rows = _unread_group_texts(s, [GroupMessage.group_id, func.count()], username, exclude).group_by(
+            GroupMessage.group_id).all()
         return dict(tuple(r) for r in rows)
 
 
@@ -2863,6 +2927,7 @@ def delete_group(gid):
             return False
         for model in (GroupJoinRequest, GroupMember, GroupMessage):
             s.query(model).filter_by(group_id=gid).delete()
+        s.query(MessageReaction).filter_by(room=gid).delete()
         s.delete(g)
         return True
 
@@ -2947,15 +3012,31 @@ def get_group_messages(gid, after=None):
         return [_group_msg_to_dict(m) for m in query.order_by(GroupMessage.created_at, GroupMessage.id).all()]
 
 
-def post_group_message(gid, sender, content):
+def _active_membership(s, gid, username):
+    _active_group(s, gid)
+    if not s.query(GroupMember).filter_by(group_id=gid, username=username).first():
+        raise GroupError('Not a group member', 403)
+
+
+def post_group_message(gid, sender, content, reply_to=None):
     with _group_write() as s:
-        _active_group(s, gid)
-        if not s.query(GroupMember).filter_by(group_id=gid, username=sender).first():
-            raise GroupError('Not a group member', 403)
-        m = GroupMessage(group_id=gid, sender=sender, content=content.strip())
+        _active_membership(s, gid, sender)
+        if reply_to and not s.query(GroupMessage).filter_by(id=reply_to, group_id=gid, kind='text').first():
+            raise GroupError('Message not found', 404)
+        m = GroupMessage(group_id=gid, sender=sender, content=content.strip(), reply_to_id=reply_to)
         s.add(m)
         s.flush()
         return _group_msg_to_dict(m)
+
+
+def react_to_group_message(gid, mid, username, emoji, exclude):
+    """Only to a message this member can see: not a hidden one or a blocked person's."""
+    with _group_write() as s:
+        _active_membership(s, gid, username)
+        m = s.query(GroupMessage).filter_by(id=mid, group_id=gid, kind='text', deleted_at=None).first()
+        if not m or not exclude.allows('group_message', m.id, m.sender):
+            raise GroupError('Message not found', 404)
+        _set_reaction(s, mid, gid, username, emoji)
 
 
 def delete_group_message(gid, mid, username, *, admin=False):
@@ -3177,23 +3258,56 @@ def get_chat_history(a: str, b: str, limit: int = 50,
         rows = rows[:limit]
         rows.reverse()
         return {
-            'messages': [
-                {'id': r.id, 'room_key': r.room_key, 'sender': r.sender,
-                 'content': r.content, 'created_at': _fmt_ct(r.created_at)}
-                for r in rows
-            ],
+            'messages': _chat_msgs_to_dicts(room_key, rows, hidden),
             'has_more': has_more,
         }
 
 
-def save_chat_message(room_key: str, sender: str, content: str) -> dict:
-    msg = PrivateChatMessage(id=str(uuid.uuid4()), room_key=room_key, sender=sender, content=content)
+def _chat_msgs_to_dicts(room_key, rows, hidden=None):
+    """Private messages of one room as its two members see them; `hidden` holds ids a moderator hid."""
+    messages = [{'id': r.id, 'room_key': r.room_key, 'sender': r.sender,
+                 'content': r.content if r.deleted_at is None else '', 'created_at': _fmt_ct(r.created_at),
+                 'deleted_at': r.deleted_at and _fmt_ct(r.deleted_at), 'reply_to_id': r.reply_to_id} for r in rows]
+    return add_message_context(PrivateChatMessage, room_key, messages, lambda mid, _: mid not in (hidden or ()))
+
+
+def save_chat_message(room_key: str, sender: str, content: str, reply_to=None, hidden=None) -> dict:
+    """`reply_to` is the id of the message this one answers; one from another room is dropped."""
     with Session() as s:
+        if reply_to and not s.query(PrivateChatMessage).filter_by(id=reply_to, room_key=room_key).first():
+            reply_to = None
+        msg = PrivateChatMessage(id=str(uuid.uuid4()), room_key=room_key, sender=sender,
+                                 content=content, reply_to_id=reply_to)
         s.add(msg)
         s.commit()
         s.refresh(msg)
-        return {'id': msg.id, 'room_key': msg.room_key, 'sender': msg.sender,
-                'content': msg.content, 'created_at': _fmt_ct(msg.created_at)}
+        return _chat_msgs_to_dicts(room_key, [msg], hidden)[0]
+
+
+def update_chat_message(message_id, username, exclude, *, recall=False, emoji=None):
+    """Recall a message, or set `username`'s reaction to it (None takes it back).
+
+    Returns the message as the chat now shows it, or None when there is no such
+    message for them: another room's, hidden, already recalled or, for a recall,
+    not their own words. Cards the server wrote cannot be recalled, and a
+    blocked pair cannot react to each other.
+    """
+    hidden = exclude.hidden['private_message']
+    with _group_write() as s:
+        m = s.get(PrivateChatMessage, message_id)
+        if not m or m.deleted_at or m.id in hidden or username not in m.room_key.split(':'):
+            return None
+        if recall:
+            if m.sender != username or m.content.startswith('[sys:'):
+                return None
+            m.deleted_at = datetime.utcnow()
+        elif exclude.users.intersection(m.room_key.split(':')):
+            return None
+        else:
+            _set_reaction(s, m.id, m.room_key, username, emoji)
+        s.flush()
+        s.expunge(m)
+    return _chat_msgs_to_dicts(m.room_key, [m], hidden)[0]
 
 
 # ── Contact request helpers ────────────────────────────────────────────────────
@@ -3393,6 +3507,7 @@ def get_unread_counts(username: str, hidden=None) -> dict:
                 PrivateChatMessage.room_key == room_key,
                 PrivateChatMessage.sender   == other,
                 PrivateChatMessage.created_at > last_read,
+                PrivateChatMessage.deleted_at.is_(None),
             )
             if hidden:
                 unread = unread.filter(~PrivateChatMessage.id.in_(hidden))
@@ -3429,9 +3544,11 @@ def get_conversations(username: str, hidden=None) -> list:
             user_a, user_b = parts
             other = user_b if user_a == username else user_a
             messages = s.query(PrivateChatMessage).filter_by(room_key=room_key)
-            visible = messages.filter(~PrivateChatMessage.id.in_(hidden)) if hidden else messages
+            visible = messages.filter(PrivateChatMessage.deleted_at.is_(None))
+            if hidden:
+                visible = visible.filter(~PrivateChatMessage.id.in_(hidden))
             last = visible.order_by(PrivateChatMessage.created_at.desc()).first()
-            # Keep the room even when moderation hid its only message.
+            # Keep the room even when its only message was hidden or recalled.
             hidden_room = last is None
             if hidden_room:
                 last = messages.order_by(PrivateChatMessage.created_at.desc()).first()
