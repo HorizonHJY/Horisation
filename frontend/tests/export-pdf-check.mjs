@@ -264,11 +264,13 @@ async function scenario({ lang, width, share = width === 390 }) {
     if (!aborts && !aborted.length) bad('close did not abort the request')
     release(); hold = null
 
-    // 7. Language switch in place: the dialog is relabelled, the page is not reloaded.
+    // 7. Language switch, no reload: the page comes back unselected, relabelled.
     const otherLang = lang === 'en' ? 'zh' : 'en'
     await page.evaluate(() => { window.__sameDocument = true })
     await switchLang(page, otherLang)
     const o = T[otherLang]
+    await page.locator('.market-mine-bar__actions button').first().click()
+    await page.getByRole('button', { name: o.all, exact: true }).click()
     const again = bulk.getByRole('button', { name: o.exportSel, exact: true })
     await again.waitFor({ timeout: 5000 }).catch(() => bad('page not relabelled after the switch'))
     await again.click()
