@@ -90,38 +90,39 @@ async function nap(options, name) {
   return s
 }
 
-const [none, phone] = await Promise.all([
-  nobody('no cat 390', { breed: null }, 1),
+// Two pages at a time at most: a dozen at once crash the renderer on a CI machine.
+const none = await nobody('no cat 390', { breed: null }, 1)
+await nobody('no cat 1440', { breed: null, width: 1440 })
+await nobody('guest', { loggedIn: false }, 0)
+await nobody('/pet', { to: '/pet' })
+const [phone] = await Promise.all([
   nap({}, '390-light-zh'),
-  nobody('no cat 1440', { breed: null, width: 1440 }),
-  nobody('guest', { loggedIn: false }, 0),
-  nobody('/pet', { to: '/pet' }),
+  nap({ width: 1440, theme: 'dark', lang: 'en', breed: 'golden' }, '1440-dark-en'),
+])
+await Promise.all([
   nap({ theme: 'dark', lang: 'en', breed: 'black' }, '390-dark-en'),
   nap({ width: 1440 }, '1440-light-zh'),
-  nap({ width: 1440, theme: 'dark', lang: 'en', breed: 'golden' }, '1440-dark-en'),
-  (async () => {
-    const { context, page } = await open({ holiday: 'christmas' }), s = await look(page)
-    check('holiday: only the nap', s.lanes === 1 && s.cats === 'nav', s.cats)
-    check('holiday: its drawing keeps the top bar', await page.locator('.topbar .holiday-decor').count() === 1)
-    await shot(page, 'holiday-390')
-    await context.close()
-  })(),
-  (async () => {
-    const { context, page } = await open({ width: 1440, nav: 'closed' })
-    await sleep(6000)
-    const s = await look(page)
-    check('sidebar closed: in the top bar', s.cats === 'topbar', s.cats)
-    await shot(page, 'sidebar-closed-1440')
-    await context.close()
-  })(),
-  (async () => {
-    const { context, page } = await open({ motion: 'reduce' }), a = await look(page)
-    await sleep(3000)
-    const b = await look(page)
-    check('reduced motion: one still cat', a.cats === 'nav' && b.cats === 'nav' && a.at === b.at && a.pixels === b.pixels)
-    await context.close()
-  })(),
 ])
+for (const [options, wait, expected, name] of [
+  [{ holiday: 'christmas' }, 0, 'nav', 'holiday-390'],
+  [{ width: 1440, holiday: 'springFestival' }, 0, 'nav', 'holiday-1440'],
+  [{ width: 1440, nav: 'closed' }, 6000, 'topbar', 'sidebar-closed-1440'],
+]) {
+  const { context, page } = await open(options)
+  await sleep(wait)
+  const s = await look(page), decor = await page.locator('.topbar .holiday-decor').count()
+  check(`${name}: in the right place`, s.cats === expected, s.cats)
+  check(`${name}: the holiday has the top bar`, options.holiday ? decor === 1 && s.lanes === 1 : decor === 0, `${decor} ${s.lanes}`)
+  await shot(page, name)
+  await context.close()
+}
+{
+  const { context, page } = await open({ motion: 'reduce' }), a = await look(page)
+  await sleep(3000)
+  const b = await look(page)
+  check('reduced motion: one still cat', a.cats === 'nav' && b.cats === 'nav' && a.at === b.at && a.pixels === b.pixels)
+  await context.close()
+}
 check('the top bar keeps its height', none.bar === phone.bar, `${none.bar} ${phone.bar}`)
 
 if (process.env.RECORD && OUT) {
