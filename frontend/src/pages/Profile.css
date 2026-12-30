@@ -72,6 +72,12 @@
 }
 
 /* ── System settings ──────────────────────────────────────────────────── */
+.display-settings { gap: 24px; }
+.display-settings__row { display: flex; flex-direction: column; gap: 8px; }
+@media (min-width: 720px) {
+  .display-settings__row { flex-direction: row; align-items: center; justify-content: space-between; }
+  .display-settings__row .radio-inputs { width: 320px; }
+}
 .version-row {
   display: flex;
   align-items: center;

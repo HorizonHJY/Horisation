@@ -64,7 +64,6 @@ const en = {
     "openMenu": "Open the menu",
     "menuShortcut": "Menu  [",
     "waiting": "{count} waiting",
-    "darkMode": "Toggle dark mode",
     "publicProfile": "Public profile",
     "logout": "Log Out",
     "language": "Language",
@@ -76,7 +75,14 @@ const en = {
     "later": "Later",
     "underDevTitle": "Under Development",
     "underDevBody": "This section is currently being built. Check back soon!",
-    "backHome": "Back to Home"
+    "backHome": "Back to Home",
+    "backTo": "Back to {page}",
+    "theme": {
+      "title": "Appearance",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    }
   },
   "places": {
     "add": "+ Add place",

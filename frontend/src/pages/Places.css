@@ -1,6 +1,6 @@
 /* Groups' card / hero recipe, using shared light and dark theme tokens. */
 .pl-page { color: var(--text-primary); }
-.pl-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+.pl-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
 .pl-section { margin-block-end: 2rem; }
 .pl-section h2 { font-size: 1.3rem; margin-block-end: 1rem; }
 .pl-subhead { display: flex; align-items: center; gap: .5rem; font-size: 1rem; margin-block: 1.25rem .75rem; }

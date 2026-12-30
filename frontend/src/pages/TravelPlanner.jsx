@@ -11,6 +11,7 @@ import BillMembersPanel from '../components/BillMembersPanel'
 import PlanDialog from '../components/PlanDialog'
 import GuidePublishDialog from '../components/GuidePublishDialog'
 import LoadState, { useLoad } from '../components/LoadState'
+import { usePageBack } from '../components/BackButton'
 import TravelTabs from '../components/TravelTabs'
 import ExpenseDateGroups from '../components/ExpenseDateGroups'
 import ExpensePie from '../components/ExpensePie'
@@ -493,6 +494,7 @@ function PlanMembers({ plan, showToast, onChanged }) {
 function PlanView({ plan: initPlan, onBack, showToast }) {
   const { t, lang } = useI18n()
   const navigate = useNavigate()
+  usePageBack(onBack, 'travel.myPlans')
   const [plan, setPlan]               = useState(initPlan)
   const [activeDay, setActiveDay]     = useState(1)
   const [entryModal, setEntryModal]   = useState(null)
@@ -622,10 +624,10 @@ function PlanView({ plan: initPlan, onBack, showToast }) {
       {/* Plan header: back + share on one row, the name below so a long
           title never pushes the share code off a phone screen */}
       <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
-        <button className="btn btn-sm btn-outline-secondary tp-ibtn" onClick={onBack}>
+        <button className="btn btn-sm btn-outline-secondary tp-ibtn back-on-desktop" onClick={onBack}>
           <i className="fas fa-arrow-left me-1" />{t('travel.myPlans')}
         </button>
-        <div className="d-flex align-items-center gap-2">
+        <div className="d-flex align-items-center gap-2 ms-auto">
           {reordering && (
             <span className="text-muted small">
               <span className="spinner-border spinner-border-sm me-1" style={{ width: 10, height: 10 }} />

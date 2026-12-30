@@ -139,7 +139,7 @@ export default function TarotDeck({ album = false }) {
                 <i className="fas fa-book-open" aria-hidden="true" /> {t('tarot.faces.album')}
               </Link>
             )}
-            <Link to={album ? '/tarot/deck' : '/tarot'} className="tarot__head-link">
+            <Link to={album ? '/tarot/deck' : '/tarot'} className="tarot__head-link back-on-desktop">
               <i className="fas fa-arrow-left" aria-hidden="true" /> {t(album ? 'tarot.faces.title' : 'tarot.page.title')}
             </Link>
           </div>
