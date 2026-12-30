@@ -744,9 +744,7 @@ export default function Profile() {
                         onClick={toggleZodiac}
                       >
                         <i className={'fas ' + (zodiacWorn ? 'fa-check-square text-primary' : 'fa-square text-muted')} />
-                        <span className={'zodiac-pill zodiac-pill--sm'}>
-                          <span className='zodiac-pill__sym' aria-hidden='true'>{user.zodiac.symbol}</span>{lang === 'zh' ? (user.zodiac.name_zh || user.zodiac.name) : user.zodiac.name}
-                        </span>
+                        <ZodiacPill zodiac={user.zodiac} small />
                         <span className='fw-medium'>{t('profile.badges.zodiac')}</span>
                         <span className='badge-picker__state'>{savingZodiac ? t('common.saving') : zodiacWorn ? t('profile.badges.wearing') : t('profile.badges.wear')}</span>
                       </button>

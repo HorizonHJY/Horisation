@@ -7,13 +7,11 @@ import { useI18n } from '../i18n'
 export default function ZodiacPill({ zodiac, small, onRemove }) {
   const { t, lang } = useI18n()
   if (!zodiac) return null
-  // The server sends both names; show the one for the current language and
-  // keep the other as the hover title.
+  // Only the symbol shows; the name stays for hover and screen readers.
   const name = lang === 'zh' ? (zodiac.name_zh || zodiac.name) : (zodiac.name || zodiac.name_zh)
-  const other = lang === 'zh' ? zodiac.name : zodiac.name_zh
   return (
-    <span className={'zodiac-pill' + (small ? ' zodiac-pill--sm' : '')} title={other}>
-      <span className='zodiac-pill__sym' aria-hidden='true'>{zodiac.symbol}</span>{name}
+    <span className={'zodiac-pill' + (small ? ' zodiac-pill--sm' : '')} title={name}>
+      <span className='zodiac-pill__sym' role='img' aria-label={name}>{zodiac.symbol}</span>
       {onRemove && (
         <button type='button' className='zodiac-pill__x' onClick={onRemove}
                 aria-label={t('profile.badges.hideZodiac')} title={t('profile.badges.hideZodiac')}>
