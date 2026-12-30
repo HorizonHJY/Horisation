@@ -12,6 +12,7 @@ import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
 import { useLoading } from '../components/LoadingOverlay'
 import { useSocketEvent } from '../components/SocketProvider'
 import { Avatar, ChatHead, SendButton, StickerPanel, dayLabel } from '../components/ChatParts'
+import { ChatBubble, RecalledLine, ReplyBar, messageActions, useJumpToMessage } from '../components/ChatBubble'
 import { StickerText, StickerToggle, useStickerInput } from '../components/Stickers'
 import './Groups.css'
 
@@ -529,6 +530,8 @@ export function GroupPane({ group, categories, onClose, onChanged, showToast }) 
   const draftRef = useRef(null)
   const stickers = useStickerInput({ inputRef: draftRef, value: draft, setValue: setDraft, max: 1000,
     onFull: () => showToast(t('stickers.full'), 'warning') })
+  const [replyTo, setReplyTo] = useState(null)   // the message being answered
+  const [flashId, jumpToMessage] = useJumpToMessage()
   const [dialog, setDialog] = useState(null)   // 'members' | 'invite' | 'edit' | 'about' | 'leave' | 'archive'
   const [confirmKick, setConfirmKick] = useState(null)
   const isOwner  = detail.owner === me
@@ -583,7 +586,7 @@ export function GroupPane({ group, categories, onClose, onChanged, showToast }) 
   const keepNewest = () => {
     if (atNewest.current && listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight
   }
-  useLayoutEffect(keepNewest, [messages, stickers.open])
+  useLayoutEffect(keepNewest, [messages, stickers.open, replyTo])
 
   const fail = (d) => showToast(errText(d, t, 'groups.actionFailed'), 'danger')
 
@@ -591,13 +594,31 @@ export function GroupPane({ group, categories, onClose, onChanged, showToast }) 
     const content = stickers.stored.trim()
     if (!content) return
     if (stickers.over) { showToast(t('stickers.full'), 'warning'); return }
-    const r = await api.post(`/api/groups/${detail.id}/messages`, { content })
+    const r = await api.post(`/api/groups/${detail.id}/messages`, { content, reply_to: replyTo?.id })
     if (!r.ok) { fail(r); return }
     setDraft('')
+    setReplyTo(null)
     atNewest.current = true
     loadMessages()
     onChanged()
   }
+
+  const changeMessage = async (request) => {
+    const r = await request
+    if (r.ok) await loadMessages()
+    else fail(r)
+  }
+  // Someone recalled the message while it was being answered.
+  const replyGone = !!replyTo && !!messages?.find(m => m.id === replyTo.id)?.deleted_at
+  useEffect(() => { if (replyGone) setReplyTo(null) }, [replyGone])
+
+  const nameOf = (username) => username === me ? t('friends.you')
+    : displayNameOr(detail.members?.find(m => m.username === username)?.display_name, t('groups.neutralLabel'))
+  /** What a bubble or the reply bar shows of another message. */
+  const quoteOf = ({ sender, sender_display, content }) => ({
+    name: sender === me ? t('friends.you') : displayNameOr(sender_display, t('groups.neutralLabel')),
+    text: content == null ? null : <StickerText text={content} />,
+  })
 
   const applyEdit = async ({ fields, coverFile, removeExistingCover }) => {
     const d = await withLoading((async () => {
@@ -678,24 +699,31 @@ export function GroupPane({ group, categories, onClose, onChanged, showToast }) 
               const newDay = !prev || dayLabel(prev.created_at, t, fmt) !== day
               const isMe = m.sender === me
               const sender = displayNameOr(m.sender_display, t('groups.neutralLabel'))
-              const bubble = (
-                <div className={`fr-msg${isMe ? ' is-me' : ''}`}>
+              const bubble = !m.deleted_at && (
+                <ChatBubble message={m} isMe={isMe} me={me} nameOf={nameOf} className={flashId === m.id ? 'is-flash' : ''}
+                            quote={m.reply_to && quoteOf(m.reply_to)}
+                            onQuote={() => { if (jumpToMessage(m.reply_to.id)) atNewest.current = false }}
+                            onReact={emoji => changeMessage(api.put(`/api/groups/${detail.id}/messages/${m.id}/reaction`, { emoji }))}
+                            actions={messageActions(t, {
+                              text: m.content,
+                              notify: showToast,
+                              onReply: () => { setReplyTo(m); draftRef.current?.focus({ preventScroll: true }) },
+                              onRecall: isMe && (() => changeMessage(api.delete(`/api/groups/${detail.id}/messages/${m.id}`))),
+                            })}>
                   <StickerText text={m.content} />
-                  <small>
-                    {fmt.time(m.created_at)}
-                    {!isMe && <> · <button type="button" className="fr-msg__retry"
-                      onClick={() => { setDraft(`@${m.sender} `); draftRef.current?.focus() }}>{t('groups.reply')}</button></>}
-                  </small>
-                </div>
+                  <small>{fmt.time(m.created_at)}</small>
+                </ChatBubble>
               )
               return (
                 <React.Fragment key={m.id}>
                   {newDay && <div className="fr-day">{day}</div>}
-                  {isMe ? bubble : (
+                  {!bubble ? (
+                    <RecalledLine>{isMe ? t('friends.msg.youRecalled') : t('groups.recalledBy', { name: sender })}</RecalledLine>
+                  ) : isMe ? bubble : (
                     <div className="fr-from">
                       <Avatar display={sender} avatar={m.sender_avatar} size={32} />
                       <div>
-                        {(newDay || prev.sender !== m.sender) && <b>{sender}</b>}
+                        {(newDay || prev.sender !== m.sender || prev.deleted_at) && <b>{sender}</b>}
                         {bubble}
                       </div>
                     </div>
@@ -705,6 +733,7 @@ export function GroupPane({ group, categories, onClose, onChanged, showToast }) 
             })}
           </div>
 
+          {replyTo && <ReplyBar {...quoteOf(replyTo)} onCancel={() => setReplyTo(null)} />}
           <div className="fr-compose">
             <StickerToggle open={stickers.open} controls="gr-stickers" onToggle={stickers.toggle} />
             <input

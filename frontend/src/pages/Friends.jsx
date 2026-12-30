@@ -5,6 +5,7 @@ import { SearchBox, Toast, useToast } from '../components/ModuleShell'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar, ChatHead, RowMenu, SendButton, StickerPanel, dayLabel, listTime } from '../components/ChatParts'
+import { ChatBubble, RecalledLine, ReplyBar, messageActions, useJumpToMessage } from '../components/ChatBubble'
 import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import HandLoader from '../components/HandLoader'
@@ -27,12 +28,13 @@ import { GroupCreate, GroupFinder, GroupPane, displayNameOr, useGroupCategories 
  *
  * On a desktop the list is on the left and the conversation on the right; on
  * a phone it is one at a time. The list holds, in this order: requests waiting
- * for an answer, every conversation by last message (friends, groups, and
- * people who are not friends, since Market lets anyone write), then the
- * friends nobody has written to yet. The + adds a friend, finds a group or
+ * for an answer, the groups (a section that folds), the private chats
+ * (friends, and people who are not, since Market lets anyone write), then the
+ * friends nobody has written to yet. Each section is by last message. The + adds a friend, finds a group or
  * starts one. The group side of the pane is in Groups.jsx.
  */
 
+const GROUPS_FOLDED_KEY = 'chats.groupsFolded'
 const GROUP_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 // Single-pane breakpoint; must match the `@media (max-width: 1023.98px)`
@@ -801,6 +803,8 @@ function FriendSuggestions({ onStatusChange }) {
   )
 }
 
+const UnreadCount = ({ count }) => <span className="fr-conv__count">{count > 99 ? '99+' : count}</span>
+
 /** One line of the list. `children` sits under the last message. */
 function ChatRow({ avatar, name, time, last, count = 0, current, onClick, children }) {
   return (
@@ -815,7 +819,7 @@ function ChatRow({ avatar, name, time, last, count = 0, current, onClick, childr
         <span className="fr-conv__last">{last}</span>
         {children}
       </span>
-      {count > 0 && <span className="fr-conv__count">{count > 99 ? '99+' : count}</span>}
+      {count > 0 && <UnreadCount count={count} />}
     </button>
   )
 }
@@ -843,6 +847,9 @@ export default function Friends() {
   // { kind: 'group', group, from? } | { kind: 'find' } | { kind: 'create' }
   const [side, setSide]               = useState(null)
   const [groups, setGroups]           = useState([])
+  const [groupsFolded, setGroupsFolded] = useState(() => {
+    try { return localStorage.getItem(GROUPS_FOLDED_KEY) === '1' } catch { return false }
+  })
   const categories                    = useGroupCategories()
   const [conversations, setConversations] = useState([])
   const [friends, setFriends]         = useState([])
@@ -857,6 +864,7 @@ export default function Friends() {
   const [chatHasMore, setChatHasMore] = useState(false)
   const [chatLoadingOlder, setChatLoadingOlder] = useState(false)
   const [chatInput, setChatInput]     = useState('')
+  const [replyTo, setReplyTo]         = useState(null)   // the message being answered
   // Interest card attached to the next outgoing message. Set when the buyer
   // reaches out from a listing; cleared when they send or cancel. Only sent
   // to the server when the user hits send — never on mount, so closing the
@@ -1080,6 +1088,22 @@ export default function Friends() {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
 
+  /** A message of the open chat was recalled or got a reaction, here or on the other side. */
+  const applyMessageUpdate = (msg) => {
+    setChatHistory(h => h.map(m => m.id === msg.id ? msg
+      : msg.deleted_at && m.reply_to?.id === msg.id ? { ...m, reply_to: { id: msg.id, sender: null, content: null } }
+      : m))
+    if (!msg.deleted_at) return
+    setReplyTo(r => r?.id === msg.id ? null : r)
+    loadConversations()
+  }
+
+  const changeMessage = async (request) => {
+    const d = await request
+    if (d.ok) applyMessageUpdate(d.message)
+    else flash(errText(d, t, 'friends.msg.failed'), 'danger')
+  }
+
   // ── Socket ──────────────────────────────────────────────────────────────────
   /* The connection itself is owned by SocketProvider and lives for the whole
      session; this page only attaches the handlers it needs and detaches them
@@ -1168,6 +1192,7 @@ export default function Friends() {
     socket.on('online_list', onOnline)
     socket.on('friend_accepted', onAccepted)
     socket.on('chat_message', onChatMessage)
+    socket.on('chat_message_update', applyMessageUpdate)
     socket.on('chat_error', onChatError)
     socket.on('contact_request_resolved', onContactResolved)
 
@@ -1176,6 +1201,7 @@ export default function Friends() {
       socket.off('online_list', onOnline)
       socket.off('friend_accepted', onAccepted)
       socket.off('chat_message', onChatMessage)
+      socket.off('chat_message_update', applyMessageUpdate)
       socket.off('chat_error', onChatError)
       socket.off('contact_request_resolved', onContactResolved)
     }
@@ -1432,6 +1458,7 @@ export default function Friends() {
     seenTail.current = null          // the pill count belongs to one conversation too
     setNewBelow(0)
     setChatInput('')                 // a draft belongs to one conversation
+    setReplyTo(null)
     stickers.setOpen(false)
     clearUnread(person.username)
     setConversations(prev => prev.map(c => c.username === person.username ? { ...c, unread: 0 } : c))
@@ -1483,11 +1510,11 @@ export default function Friends() {
     pendingTimers.current.clear()
   }, [])
 
-  const emitChat = (chat, content, clientId) => {
+  const emitChat = (chat, content, clientId, replyId) => {
     // A failed emit (socket not connected) leaves the pending bubble
     // without an echo — the watchdog flips it to failed after the timeout.
     try {
-      socket?.emit('chat_send', { to_user: chat.username, content, client_id: clientId })
+      socket?.emit('chat_send', { to_user: chat.username, content, client_id: clientId, reply_to: replyId })
     } catch (_) { /* handled by watchdog */ }
     const timer = setTimeout(() => {
       pendingTimers.current.delete(clientId)
@@ -1579,18 +1606,11 @@ export default function Friends() {
 
   // Scroll a message into view and pulse it, so "open that card" lands the
   // reader on the card rather than only on a sheet.
-  const [highlightId, setHighlightId] = useState(null)
-  const highlightTimer = useRef(null)
-  useEffect(() => () => { if (highlightTimer.current) clearTimeout(highlightTimer.current) }, [])
+  const [highlightId, jumpToMessage] = useJumpToMessage()
   const scrollToMessage = (msgId) => {
-    const el = document.getElementById(`fr-msg-${msgId}`)
-    if (!el) return false
-    stickToBottom.current = false
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    setHighlightId(msgId)
-    if (highlightTimer.current) clearTimeout(highlightTimer.current)
-    highlightTimer.current = setTimeout(() => setHighlightId(null), 1800)
-    return true
+    const found = jumpToMessage(msgId)
+    if (found) stickToBottom.current = false
+    return found
   }
 
   // Open the partner's contact as a sheet. A card in the chat is the source
@@ -1723,7 +1743,7 @@ export default function Friends() {
     return true
   }
 
-  const insertPending = (chat, content) => {
+  const insertPending = (chat, content, reply = null) => {
     const clientId  = `c-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     const createdAt = new Date().toISOString()
     const row = {
@@ -1734,6 +1754,7 @@ export default function Friends() {
       room_key: [user.username, chat.username].sort().join(':'),
       content,
       created_at: createdAt,
+      reply_to: reply && { id: reply.id, sender: reply.sender, content: reply.content },
     }
     setChatHistory(h => [...h, row])
     stickToBottom.current = true
@@ -1769,8 +1790,9 @@ export default function Friends() {
     }
 
     if (text) {
-      const clientId = insertPending(activeChat, text)
-      emitChat(activeChat, text, clientId)
+      const clientId = insertPending(activeChat, text, replyTo)
+      emitChat(activeChat, text, clientId, replyTo?.id)
+      setReplyTo(null)
     }
     setChatInput('')
   }
@@ -1783,7 +1805,7 @@ export default function Friends() {
     setChatHistory(h => h.map(m => m._client_id === clientId
       ? { ...m, _state: 'sending', _error: undefined }
       : m))
-    emitChat(activeChat, row.content, clientId)
+    emitChat(activeChat, row.content, clientId, row.reply_to?.id)
   }
 
   const [uploadingImage, setUploadingImage] = useState(false)
@@ -1806,8 +1828,9 @@ export default function Friends() {
       if (!d.ok) { flash(d.error || t('friends.toast.uploadFailed'), 'danger'); return }
       // Treat an image like a text message: optimistic bubble + watchdog.
       const content  = `[img]${d.url}`
-      const clientId = insertPending(activeChat, content)
-      emitChat(activeChat, content, clientId)
+      const clientId = insertPending(activeChat, content, replyTo)
+      emitChat(activeChat, content, clientId, replyTo?.id)
+      setReplyTo(null)
     } catch (e) {
       flash(t('friends.toast.uploadFailed'), 'danger')
     } finally {
@@ -1919,17 +1942,28 @@ export default function Friends() {
       no: 'friends.requests.stopSharing', onNo: r => revokeContact(r.id, r.from_display || r.from_user) },
   ]
 
-  // One list: friends and groups together by last message, then the friends
-  // nobody has written to yet.
   const matches = (...names) => names.join(' ').toLowerCase().includes(chatFilter.trim().toLowerCase())
-  const chats = [
-    ...conversations.filter(c => matches(c.display_name, c.username)),
-    ...groups.filter(g => matches(g.name)).map(group => ({ group, last_at: group.last_at })),
-  ].sort((a, b) => parseTs(b.last_at || 0) - parseTs(a.last_at || 0))
+  const newestFirst = (a, b) => parseTs(b.last_at || 0) - parseTs(a.last_at || 0)
+  const groupRows = groups.filter(g => matches(g.name)).sort(newestFirst)
+  const chatRows  = conversations.filter(c => matches(c.display_name, c.username)).sort(newestFirst)
+  // Looking for something shows every match, folded or not.
+  const showGroups   = !groupsFolded || !!chatFilter.trim()
+  const groupsUnread = groupRows.reduce((n, g) => n + (groupUnread[g.id] || 0), 0)
+  const foldGroups = () => {
+    setGroupsFolded(!groupsFolded)
+    try { localStorage.setItem(GROUPS_FOLDED_KEY, groupsFolded ? '0' : '1') } catch { /* private mode */ }
+  }
   const talkedTo = new Set(conversations.map(c => c.username))
   const friendsNoChat = friends
     .filter(f => !talkedTo.has(f.username) && matches(f.display_name, f.username))
     .sort((a, b) => a.display_name.localeCompare(b.display_name))
+
+  const chatNameOf = (username) => username === user.username ? t('friends.you') : activeChat.display_name
+  /** What a bubble or the reply bar shows of another message. */
+  const quoteOf = ({ sender, content }) => ({
+    name: chatNameOf(sender),
+    text: content == null ? null : <StickerText text={previewText(content, false, t, fmt)} />,
+  })
 
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
@@ -2125,16 +2159,25 @@ export default function Friends() {
                                            : t('friends.requests.empty')}
                          onClick={() => setView('requests')} />
               )}
-              {chats.map(c => c.group ? (
-                <ChatRow key={c.group.id} current={side?.group?.id === c.group.id}
-                         avatar={<Avatar square display={c.group.name} avatar={c.group.cover_url} size={44} />}
-                         name={c.group.name} time={listTime(c.last_at, t, fmt)} count={groupUnread[c.group.id]}
-                         last={c.group.last_content
-                           ? <>{c.group.last_sender === user.username ? t('friends.youPrefix') : t('friends.chats.from', { name: displayNameOr(c.group.last_sender_display, t('groups.neutralLabel')) })}
-                               <StickerText text={c.group.last_content} /></>
+              {groupRows.length > 0 && (
+                <button type="button" className="fr-sec fr-sec--fold" onClick={foldGroups} aria-expanded={showGroups}>
+                  <i className="fas fa-chevron-down" aria-hidden="true" />{t('friends.chats.groupsSection')}
+                  {!showGroups && groupsUnread > 0 && <UnreadCount count={groupsUnread} />}
+                </button>
+              )}
+              {showGroups && groupRows.map(g => (
+                <ChatRow key={g.id} current={side?.group?.id === g.id}
+                         avatar={<Avatar square display={g.name} avatar={g.cover_url} size={44} />}
+                         name={g.name} time={listTime(g.last_at, t, fmt)} count={groupUnread[g.id]}
+                         last={g.last_content
+                           ? <>{g.replied_to_me && groupUnread[g.id] > 0 && <b className="fr-conv__reply">{t('friends.chats.repliedToYou')} </b>}
+                               {g.last_sender === user.username ? t('friends.youPrefix') : t('friends.chats.from', { name: displayNameOr(g.last_sender_display, t('groups.neutralLabel')) })}
+                               <StickerText text={g.last_content} /></>
                            : t('groups.noMessages')}
-                         onClick={() => openSide({ kind: 'group', group: c.group })} />
-              ) : (
+                         onClick={() => openSide({ kind: 'group', group: g })} />
+              ))}
+              {groupRows.length > 0 && chatRows.length > 0 && <div className="fr-sec">{t('friends.chats.privateSection')}</div>}
+              {chatRows.map(c => (
                 <ChatRow key={c.username} current={activeChat?.username === c.username}
                          avatar={<Avatar display={c.display_name} avatar={c.avatar_url} size={44} online={onlineSet.has(c.username)} />}
                          name={c.display_name} time={listTime(c.last_at, t, fmt)} count={c.unread}
@@ -2154,7 +2197,7 @@ export default function Friends() {
                          name={f.display_name} last={<i>{t('friends.chats.sayHello')}</i>}
                          onClick={() => openChat(f)} />
               ))}
-              {chats.length + friendsNoChat.length === 0 && (
+              {groupRows.length + chatRows.length + friendsNoChat.length === 0 && (
                 <div className="fr-empty">
                   <i className="fas fa-comment-dots" aria-hidden="true" />
                   <p>{t(chatFilter.trim() ? 'friends.chats.noMatch' : 'friends.chats.empty')}</p>
@@ -2388,6 +2431,10 @@ export default function Friends() {
                       lastDate = dateLabel
                       items.push(<div key={`sep-${m.id}`} className="fr-day">{dateLabel}</div>)
                     }
+                    if (m.deleted_at) {
+                      items.push(<RecalledLine key={m.id}>{t(isMe ? 'friends.msg.youRecalled' : 'friends.msg.theyRecalled')}</RecalledLine>)
+                      return items
+                    }
                     const sysMsg = parseSystemMessage(m.content)
                     const isCard = !!parseJoinUrl(m.content) ||
                       (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update'].includes(sysMsg.kind))
@@ -2396,9 +2443,17 @@ export default function Friends() {
                                    : state === 'failed'  ? ' is-failed'
                                    : ''
                     items.push(
-                      <div key={m.id} id={`fr-msg-${m.id}`}
-                           className={`fr-msg${isMe ? ' is-me' : ''}${stateCls}${isCard ? ' fr-msg--card' : ''}${highlightId === m.id ? ' is-flash' : ''}`}
-                           style={isCard ? { padding: 0 } : undefined}>
+                      <ChatBubble key={m.id} message={m} isMe={isMe} me={user.username} nameOf={chatNameOf}
+                           className={`${stateCls}${isCard ? ' fr-msg--card' : ''}${highlightId === m.id ? ' is-flash' : ''}`}
+                           quote={m.reply_to && quoteOf(m.reply_to)}
+                           onQuote={() => scrollToMessage(m.reply_to.id) || flash(t('friends.msg.quoteNotLoaded'), 'info')}
+                           onReact={emoji => changeMessage(api.put(`/api/friends/messages/${m.id}/reaction`, { emoji }))}
+                           actions={(!state || state === 'sent') && messageActions(t, {
+                             text: sysMsg || parseImageMessage(m.content) ? null : m.content,
+                             notify: flash,
+                             onReply: () => { setReplyTo(m); inputRef.current?.focus({ preventScroll: true }) },
+                             onRecall: isMe && !sysMsg && (() => changeMessage(api.delete(`/api/friends/messages/${m.id}`))),
+                           })}>
                         {renderMessageContent(m.content, isMe, navigate,
                           { t, me: user.username, partner: activeChat?.username, sendText, flash, onMeetupRespond, meetupStatus,
                             offerStatus, onOfferRespond, onOfferWithdraw: offer => updateOffer(offer, 'withdraw'),
@@ -2418,7 +2473,7 @@ export default function Friends() {
                             </>
                           )}
                         </small>
-                      </div>
+                      </ChatBubble>
                     )
                     return items
                   })
@@ -2481,6 +2536,7 @@ export default function Friends() {
                   </button>
                 </div>
               )}
+              {replyTo && <ReplyBar {...quoteOf(replyTo)} onCancel={() => setReplyTo(null)} />}
               <div className="fr-compose">
                 <input
                   ref={chatFileRef}

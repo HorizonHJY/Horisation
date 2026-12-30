@@ -580,6 +580,9 @@ const en = {
       "empty": "No chats yet.",
       "emptyHint": "Tap the plus above to add a friend or find a group.",
       "notFriends": "Not friends yet",
+      "groupsSection": "Groups",
+      "privateSection": "Private chats",
+      "repliedToYou": "[Replied to you]",
       "noMessagesSection": "Friends without messages",
       "sayHello": "Say hello",
       "search": "Search friends and groups",
@@ -621,6 +624,27 @@ const en = {
       "viewProfile": "View profile",
       "removeFriend": "Remove friend",
       "addFriend": "Add friend"
+    },
+    "msg": {
+      "actions": "Message actions",
+      "reply": "Reply",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Could not copy. Try again.",
+      "recall": "Recall",
+      "youRecalled": "You recalled a message",
+      "theyRecalled": "They recalled a message",
+      "replyTo": "Reply to {name}",
+      "cancelReply": "Cancel reply",
+      "quoteGone": "Original message is not available",
+      "quoteNotLoaded": "That message is older. Scroll up to find it.",
+      "reactedBy": "{emoji}: {names}",
+      "failed": "That did not work. Try again.",
+      "react": {
+        "like": "Like",
+        "heart": "Heart",
+        "question": "Question"
+      }
     },
     "pane": {
       "pick": "Select a conversation to start chatting",
@@ -809,7 +833,7 @@ const en = {
     "leave": "Leave",
     "ownerBadge": "Owner",
     "kick": "Remove from group",
-    "reply": "Reply",
+    "recalledBy": "{name} recalled a message",
     "noMessages": "No messages yet",
     "inputAria": "Group message input",
     "createTitle": "Create group",

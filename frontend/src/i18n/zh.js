@@ -579,6 +579,9 @@ const zh = {
       "empty": "还没有聊天。",
       "emptyHint": "点上面的加号，加好友或者找个群。",
       "notFriends": "还不是好友",
+      "groupsSection": "群聊",
+      "privateSection": "私聊",
+      "repliedToYou": "[回复了你]",
       "noMessagesSection": "没有消息的好友",
       "sayHello": "打个招呼吧",
       "search": "搜索好友和群组",
@@ -620,6 +623,27 @@ const zh = {
       "viewProfile": "查看主页",
       "removeFriend": "删除好友",
       "addFriend": "加好友"
+    },
+    "msg": {
+      "actions": "消息操作",
+      "reply": "回复",
+      "copy": "复制",
+      "copied": "已复制",
+      "copyFailed": "没能复制，请重试。",
+      "recall": "撤回",
+      "youRecalled": "你撤回了一条消息",
+      "theyRecalled": "对方撤回了一条消息",
+      "replyTo": "回复 {name}",
+      "cancelReply": "取消回复",
+      "quoteGone": "原消息已不可见",
+      "quoteNotLoaded": "原消息比较早，往上翻就能看到。",
+      "reactedBy": "{emoji}：{names}",
+      "failed": "操作没有成功，请重试。",
+      "react": {
+        "like": "赞",
+        "heart": "爱心",
+        "question": "疑问"
+      }
     },
     "pane": {
       "pick": "选一个对话开始聊天",
@@ -807,7 +831,7 @@ const zh = {
     "leave": "退出",
     "ownerBadge": "群主",
     "kick": "移出群聊",
-    "reply": "回复",
+    "recalledBy": "{name} 撤回了一条消息",
     "noMessages": "还没有消息",
     "inputAria": "群消息输入框",
     "createTitle": "创建群组",

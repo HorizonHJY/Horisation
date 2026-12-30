@@ -24,8 +24,10 @@ All routes below are relative to `/api/groups`, require login, and retain `{ok: 
 - `DELETE /:gid/join`: withdraw caller's pending request, returning `{my_status: "none"}`.
 - `GET /:gid/requests`: owner-only `{requests}` pending list, including `display_name` and `avatar_url`.
 - `POST /:gid/requests/:rid`: owner-only `{action: "accept" | "decline"}`, returns `{request}`. Accepted requests emit a persisted `kind=system` join message. Requests cannot be decided under another group's ID.
-- `GET /:gid/messages?after=:message_id`: member-only creation cursor, ordered by `(created_at, id)`; cursor must belong to this group. No cursor returns complete history. Messages include `kind` and `deleted_at`.
-- `DELETE /:gid/messages/:mid`: sender (current member), owner or admin. System messages may only be deleted by owner/admin. Soft-deleted rows remain stored; returned content is blank.
+- `GET /:gid/messages?after=:message_id`: member-only creation cursor, ordered by `(created_at, id)`; cursor must belong to this group. No cursor returns complete history. Messages include `kind`, `deleted_at`, `reply_to` (`{id, sender, sender_display, content}` or null; sender and content are null when the quoted message is deleted or its sender is hidden from you) and `reactions` (`[{username, emoji}]`).
+- `POST /:gid/messages`: `{content, reply_to?}`; `reply_to` is a text message of this group, otherwise 404. The person replied to gets a push that says so when they are offline, and `replied_to_me` on the group in `GET /` until they open it.
+- `PUT /:gid/messages/:mid/reaction`: member-only `{emoji: "like" | "heart" | "question" | null}`; one per person per message.
+- `DELETE /:gid/messages/:mid`: sender (current member), owner or admin. System messages may only be deleted by owner/admin. Soft-deleted rows remain stored; returned content is blank. Members get the `group_message` nudge, so an open chat shows the recall at once.
 - `POST /:gid/archive`: owner archive.
 - `GET /admin/groups`: admin-only paginated management list, including private and archived groups.
 - `POST /admin/groups/:gid/archive`: admin-only archive.
