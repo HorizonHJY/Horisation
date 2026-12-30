@@ -371,6 +371,33 @@ def get_notifications():
     })
 
 
+def _update_message(mid, **change):
+    from Backend.Service.visibility import exclude_for
+    from .friends_socket import emit_chat_update
+    me  = request.current_user['username']
+    msg = market_db.update_chat_message(mid, me, exclude_for(me), **change)
+    if not msg:
+        return jsonify({'ok': False, 'error': 'Message not found', 'code': 'MESSAGE_GONE'}), 404
+    emit_chat_update(msg)
+    return jsonify({'ok': True, 'message': msg})
+
+
+@friends_bp.route('/messages/<mid>', methods=['DELETE'])
+@login_required
+def recall_message(mid):
+    return _update_message(mid, recall=True)
+
+
+@friends_bp.route('/messages/<mid>/reaction', methods=['PUT'])
+@login_required
+def react_to_message(mid):
+    """Body: {emoji: one of market_db.REACTIONS | null}. null takes it back."""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or body.get('emoji', '') not in (None, *market_db.REACTIONS):
+        return jsonify({'ok': False, 'error': 'Unknown reaction'}), 400
+    return _update_message(mid, emoji=body['emoji'])
+
+
 @friends_bp.route('/<username>/read', methods=['POST'])
 @login_required
 def mark_read(username):

@@ -403,6 +403,20 @@ A lease, not a log: rows go away on disconnect, or by themselves after a crash. 
 | sender | TEXT | Sender username |
 | content | TEXT | Max 1000 chars |
 | created_at | DATETIME | UTC |
+| reply_to_id | TEXT | 引用的那条消息，空 = 没有引用。2026-12-30 加 |
+| deleted_at | DATETIME | 撤回时间，空 = 没撤回。原文留着，只给处理举报用，聊天接口不返回。2026-12-30 加 |
+
+### Table: `message_reactions`
+
+| Column | Type | Notes |
+|--------|------|-------|
+| message_id | TEXT (UUID) | PK，私聊或群聊消息 |
+| username | TEXT | PK，一个人对一条消息只有一个反应 |
+| room | TEXT | `room_key` 或群 id，indexed；删群时一起删 |
+| emoji | TEXT | `frontend/src/lib/reactions.json` 里的 id，只加不改名 |
+| created_at | DATETIME | UTC |
+
+> 2026-12-30 加，启动时自动建表。旧消息没有反应，也没有引用。
 
 ---
 
@@ -454,6 +468,7 @@ A lease, not a log: rows go away on disconnect, or by themselves after a crash. 
 | sender | TEXT | 发送者 username |
 | content | TEXT | max 1000 chars |
 | created_at | DATETIME | UTC |
+| reply_to_id | TEXT | 引用的那条消息，空 = 没有引用。2026-12-30 加 |
 
 **Managed by:** `Backend/Controller/market_db.py` group helpers + `Backend/Controller/groups_controller.py` (`/api/groups`).
 See `Doc/groups.md` for API design.

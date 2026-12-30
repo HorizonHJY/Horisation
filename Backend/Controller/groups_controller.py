@@ -43,6 +43,35 @@ def _notify(username, event, payload):
         current_app.logger.warning('Group notification delivery failed', exc_info=True)
 
 
+def _push_if_offline(username, sender, payload):
+    """Web Push for someone with no open tab; it never fails the request."""
+    try:
+        from . import online_registry
+        from .socketio_instance import socketio
+        if online_registry.is_online(username):
+            return
+        logger = current_app.logger
+
+        def _push():
+            try:
+                from .push_controller import notify_push
+                notify_push(username, payload, sender=sender)
+            except Exception:
+                logger.warning('Group push delivery failed', exc_info=True)
+
+        socketio.start_background_task(_push)
+    except Exception:
+        current_app.logger.warning('Group push scheduling failed', exc_info=True)
+
+
+def _tell_members(gid, me):
+    """Only a nudge to ask again: what each member may see is worked out by the
+    list and the unread count, so blocks need no second check here."""
+    for member in market_db.get_group_members(gid):
+        if member['username'] != me:
+            _notify(member['username'], 'group_message', {'group_id': gid})
+
+
 def _delete_cover_object(key):
     if key:
         try:
@@ -187,29 +216,13 @@ def add_member(gid):
     if not market_db.add_group_member(gid, username, owner=me):
         return jsonify({'ok': False, 'error': 'Already a member'}), 400
     _notify(username, 'group_added', {'gid': gid, 'name': group['name']})
-    try:
-        from . import online_registry
-        from .socketio_instance import socketio
-        if not online_registry.is_online(username):
-            _, inviter = user_manager._find_user(users, me)
-            payload = {
-                'title': group['name'],
-                'body': f"{_display_name_only(inviter) or 'A member'} added you to a group.",
-                'url': f'/groups?g={gid}',
-                'tag': f'group-{gid}',
-            }
-            logger = current_app.logger
-
-            def _push():
-                try:
-                    from .push_controller import notify_push
-                    notify_push(username, payload, sender=me)
-                except Exception:
-                    logger.warning('Group push delivery failed', exc_info=True)
-
-            socketio.start_background_task(_push)
-    except Exception:
-        current_app.logger.warning('Group push scheduling failed', exc_info=True)
+    _, inviter = user_manager._find_user(users, me)
+    _push_if_offline(username, me, {
+        'title': group['name'],
+        'body': f"{_display_name_only(inviter) or 'A member'} added you to a group.",
+        'url': f'/groups?g={gid}',
+        'tag': f'group-{gid}',
+    })
     return jsonify({'ok': True, 'member': _enrich_user(u)}), 201
 
 
@@ -247,11 +260,16 @@ def get_messages(gid):
     excluded = exclude_for(me)
     msgs = [m for m in market_db.get_group_messages(gid, after=request.args.get('after'))
             if excluded.allows('group_message', m['id'], m['sender'])]
+    market_db.add_message_context(market_db.GroupMessage, gid, msgs,
+        lambda mid, sender: excluded.allows('group_message', mid, sender), excluded.users)
     users = user_manager._load_users()
     for m in msgs:
         _, u = user_manager._find_user(users, m['sender'])
         m['sender_display'] = _display_name_only(u)
         m['sender_avatar']  = u.get('avatar_url') if u else None
+        if m['reply_to']:
+            m['reply_to']['sender_display'] = _display_name_only(
+                user_manager._find_user(users, m['reply_to']['sender'] or '')[1])
     return jsonify({'ok': True, 'messages': msgs})
 
 
@@ -262,9 +280,11 @@ def send_message(gid):
     _, err = _require_member(gid, me)
     if err:
         return err
-    content = _body().get('content', '')
+    content, reply_to = _body().get('content', ''), _body().get('reply_to')
     if not isinstance(content, str):
         raise market_db.GroupError('content must be text')
+    if reply_to is not None and not isinstance(reply_to, str):
+        raise market_db.GroupError('reply_to must be a message id')
     content = content.strip()
     if not content:
         return jsonify({'ok': False, 'error': 'content required'}), 400
@@ -273,13 +293,47 @@ def send_message(gid):
     from Backend.Service.content_filter import check
     if check(content):
         return jsonify({'ok': False, 'error': 'Content is not allowed.', 'code': 'CONTENT_BLOCKED'}), 422
-    m = market_db.post_group_message(gid, me, content)
-    # Only a nudge to ask again: what each member may see is worked out by the
-    # list and the unread count, so blocks need no second check here.
-    for member in market_db.get_group_members(gid):
-        if member['username'] != me:
-            _notify(member['username'], 'group_message', {'group_id': gid})
+    m = market_db.post_group_message(gid, me, content, reply_to)
+    _tell_members(gid, me)
+    from Backend.Service.visibility import exclude_for
+    excluded = exclude_for(me)
+    market_db.add_message_context(market_db.GroupMessage, gid, [m],
+        lambda mid, sender: excluded.allows('group_message', mid, sender))
+    if reply_to:
+        _push_reply(gid, me, m)
     return jsonify({'ok': True, 'message': m}), 201
+
+
+def _push_reply(gid, me, message):
+    """An ordinary group message only counts as unread; an answer to you is also a push."""
+    from Backend.Service.stickers import clip, to_words
+    author = message['reply_to']['sender']
+    if not author or author == me or not market_db.is_group_member(gid, author):
+        return
+    users = user_manager._load_users()
+    name = _display_name_only(user_manager._find_user(users, me)[1])
+    zh = (user_manager._find_user(users, author)[1] or {}).get('lang') == 'zh'
+    text = to_words(clip(message['content'], 77), 'zh' if zh else 'en')
+    _push_if_offline(author, me, {
+        'title': market_db.get_group(gid)['name'],
+        'body': f"{name or '有人'}回复了你：{text}" if zh else f"{name or 'Someone'} replied to you: {text}",
+        'url': f'/groups?g={gid}',
+        'tag': f'group-reply-{gid}',
+    })
+
+
+@groups_bp.route('/<gid>/messages/<mid>/reaction', methods=['PUT'])
+@login_required
+def react_to_message(gid, mid):
+    """Body: {emoji: one of market_db.REACTIONS | null}. null takes it back."""
+    from Backend.Service.visibility import exclude_for
+    me = request.current_user['username']
+    emoji = _body().get('emoji', '')
+    if emoji not in (None, *market_db.REACTIONS):
+        raise market_db.GroupError('Unknown reaction')
+    market_db.react_to_group_message(gid, mid, me, emoji, exclude_for(me))
+    _tell_members(gid, me)
+    return jsonify({'ok': True})
 
 
 @groups_bp.route('/<gid>/read', methods=['POST'])
@@ -405,6 +459,7 @@ def decide(gid, rid):
 def delete_message(gid, mid):
     me = request.current_user['username']
     market_db.delete_group_message(gid, mid, me, admin=user_manager.check_permission(me, 'admin'))
+    _tell_members(gid, me)
     return jsonify({'ok': True})
 
 

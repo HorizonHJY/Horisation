@@ -4,6 +4,7 @@ import {
   STICKERS, composerMax, encodeStickers, nameStickers, splitStickers,
   stickerChar, stickerLabel, stickerName, stickerSrc, typeStickers,
 } from '../lib/stickers'
+import REACTIONS from '../lib/reactions.json'
 import { revealCaret } from '../lib/revealCaret'
 import './Stickers.css'
 
@@ -37,22 +38,26 @@ export function StickerToggle({ open, onToggle, className = '', controls }) {
   )
 }
 
-/** `reveal`: scroll the page to it on open, where the page itself scrolls. */
+/** The reactions as ordinary emoji, then the cats. `onPick` gets the text to insert.
+ *  `reveal`: scroll the page to it on open, where the page itself scrolls. */
 export function StickerPicker({ id, onPick, reveal = false }) {
   const { t } = useI18n()
   const box = useRef(null)
   useEffect(() => { if (reveal) box.current.scrollIntoView({ block: 'nearest' }) }, [reveal])
+  const item = (key, name, text, face) => (
+    <button key={key} type="button" className="stk-picker__item"
+            /* Keep the caret where it is: a tap must not blur the input. */
+            onMouseDown={e => e.preventDefault()}
+            onClick={() => onPick(text)}
+            aria-label={name} title={name}>{face}</button>
+  )
   return (
     <div ref={box} id={id} className="stk-picker" role="group" aria-label={t('stickers.title')}>
-      {STICKERS.map(s => (
-        <button key={s} type="button" className="stk-picker__item"
-                /* Keep the caret where it is: a tap must not blur the input. */
-                onMouseDown={e => e.preventDefault()}
-                onClick={() => onPick(s)}
-                aria-label={stickerName(t, s)} title={stickerName(t, s)}>
-          <img src={stickerSrc(s)} alt="" width="36" height="36" draggable="false" />
-        </button>
-      ))}
+      <div className="stk-picker__emoji">
+        {Object.entries(REACTIONS).map(([e, face]) => item(e, t(`friends.msg.react.${e}`), face, face))}
+      </div>
+      {STICKERS.map(s => item(s, stickerName(t, s), stickerChar(s),
+        <img src={stickerSrc(s)} alt="" width="36" height="36" draggable="false" />))}
     </div>
   )
 }
@@ -125,7 +130,7 @@ export function useStickerInput({ inputRef, value, setValue, max, onFull }) {
     else moveTo.current = caret
     setValue(left.current.value)
   }
-  const insert = (id) => {
+  const insert = (picked) => {
     const el = inputRef.current
     if (!el) return
     // Half-typed pinyin is settled first, or the sticker would replace it.
@@ -136,12 +141,11 @@ export function useStickerInput({ inputRef, value, setValue, max, onFull }) {
     }
     const text = el.value
     const at = selection(el)
-    const char = stickerChar(id)
-    if (encodeStickers(text.slice(0, at[0]) + char + text.slice(at[1])).length > max) { onFull?.(); return }
-    if (isTouch()) { replace(el, at, char); return }
+    if (encodeStickers(text.slice(0, at[0]) + picked + text.slice(at[1])).length > max) { onFull?.(); return }
+    if (isTouch()) { replace(el, at, picked); return }
     el.focus()
     el.setSelectionRange(...at)
-    if (!edit(el, 'insertText', char)) replace(el, at, char)
+    if (!edit(el, 'insertText', picked)) replace(el, at, picked)
   }
 
   // Outside this site nothing draws the character, so a copy carries names,

@@ -95,7 +95,23 @@ Two cautions:
 - Exclude labels that merely sit inside a bigger target (`.fr-chip--xs` is the
   "Not friends" word inside a conversation button — 44px there wrecks the row).
 
-### 8. Icon-only Needs Words Elsewhere
+### 8. Long Press on iOS
+
+Safari and the app's WebView have their own long press: they mark text, show a
+callout, and after the finger lifts still send a click to whatever is under it.
+What the chat does (`components/ChatBubble.jsx`):
+
+- On `pointer: coarse` the bubble has `user-select: none` and
+  `-webkit-touch-callout: none`. Copy moves into the menu.
+- Moving more than 10px cancels the press, so scrolling never opens the menu.
+- `touchend` after a press calls `preventDefault()`: without it the click lands
+  on a quote or a link, or on the menu that just opened under the finger.
+- A mouse has no long press: `···` beside the bubble on hover and on focus opens
+  the same menu, which also keeps it reachable by keyboard.
+
+`tests/chat-actions-check.mjs` guards all four.
+
+### 9. Icon-only Needs Words Elsewhere
 
 When a label collapses to an icon, the words must survive in `title` and
 `aria-label`. On a chip the words also stay in the `···` menu, so the action is
