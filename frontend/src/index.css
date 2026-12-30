@@ -6201,6 +6201,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .pet-h__zh { font-family: var(--font-serif-cn); font-size: .95rem; font-weight: 500; color: var(--text-muted); margin-left: 8px; }
 .pet-lead { color: var(--text-secondary); margin: 0 0 16px; }
 .pet-error { color: var(--danger-text); font-size: .84rem; }
+.pet-lead.pet-error { font-size: inherit; }
 
 /* Adoption: ten cards in one horizontal strip */
 .pet-breeds {
@@ -6224,6 +6225,11 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .pet-breed.is-picked .pet-breed__art { background: var(--bg-surface); }
 .pet-breed__en { font-size: .84rem; font-weight: 600; margin-top: 6px; white-space: nowrap; }
+/* In the dialog: every breed in view, three a row on a phone, two rows of five wider */
+.modal-body .pet-breeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; overflow: visible; padding: 0; }
+.modal-body .pet-breed { width: auto; padding-inline: 0; }
+.modal-body .pet-breed__art { width: 88px; height: 88px; }
+@media (min-width: 992px) { .modal-body .pet-breeds { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; } }
 .pet-breed__zh { font-family: var(--font-serif-cn); font-size: .78rem; color: var(--text-muted); }
 
 .pet-adopt__form { margin-top: 14px; max-width: 440px; }
@@ -6315,8 +6321,13 @@ button.fr-chip:hover { filter: brightness(.96); }
 .pet-title__pencil:hover { background: var(--bg-subtle); color: var(--text-primary); }
 .pet-title__edit { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; }
 .pet-title__input { width: 200px; min-height: 40px; text-align: center; font-family: var(--font-display); font-weight: 700; }
-.pet-title__meta { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.pet-title__meta { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pet-title__breed { font-size: .84rem; color: var(--text-muted); }
+.pet-title__swap {
+  min-height: var(--tap-min); padding: 0 4px; border: 0; background: transparent;
+  color: var(--accent-text); font-size: .84rem; font-weight: 600; cursor: pointer;
+}
+.pet-title__swap:hover { text-decoration: underline; }
 .pet-pill {
   display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px;
   background: var(--bg-subtle); border: 1px solid var(--border-medium);
@@ -6324,7 +6335,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   white-space: nowrap; line-height: 1.3;
 }
 .pet-pill--sm { font-size: .72rem; padding: 1px 8px; font-weight: 600; }
-.pet-line { font-family: var(--font-serif-cn); color: var(--text-secondary); margin: 8px 0 0; font-size: .95rem; }
+.pet-line { font-family: var(--font-serif-cn); color: var(--text-secondary); margin: 0; font-size: .95rem; }
 
 /* Three thin meters */
 .pet-meters { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 10px; margin: 18px auto 0; }
@@ -6360,7 +6371,8 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .pet-action.is-done i { color: var(--success-text); }
 .pet-action.is-done .pet-action__zh { color: var(--success-text); }
-.pet-done { font-family: var(--font-serif-cn); color: var(--text-muted); font-size: .86rem; margin: 14px 0 0; text-align: center; }
+.pet-done { font-family: var(--font-serif-cn); color: var(--text-muted); font-size: .86rem; margin: 16px 0 0; text-align: center; }
+.pet-done + .pet-done { margin-top: 4px; }
 .pet-toast {
   position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
   background: var(--text-primary); color: var(--bg-surface); padding: 8px 16px; border-radius: 999px;

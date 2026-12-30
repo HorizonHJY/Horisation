@@ -3,9 +3,9 @@ pet_controller.py
 /api/pet/* — the virtual cat. Thin: validation and the XP hand-off live here,
 the meters, the once-a-day constraint and the decay live in pet_db.
 
-  GET   /api/pet/me          my cat + meters + stage + what is done today
+  GET   /api/pet/me          my cat + meters + stage + level + what is done today
   POST  /api/pet/adopt       {breed, name}
-  PATCH /api/pet/me          {name}             rename; the breed is fixed
+  PATCH /api/pet/me          {name?, breed?}   change the name, the breed or both
   POST  /api/pet/care        {action: feed|play|brush}
   POST  /api/pet/pet         {username}         a visitor's pat, once a day
   GET   /api/pet/breeds      the ten breeds, for the adoption picker
@@ -75,9 +75,9 @@ def adopt():
 @pet_bp.route('/me', methods=['PATCH'])
 @login_required
 @_horizon_only
-def rename():
+def update():
     data = request.get_json(silent=True) or {}
-    pet, err = pet_db.rename(_me(), data.get('name'))
+    pet, err = pet_db.update(_me(), data.get('name'), data.get('breed'))
     if err:
         return jsonify({'ok': False, 'error': err}), 404 if err == 'No cat yet.' else 400
     return jsonify({'ok': True, 'pet': pet})

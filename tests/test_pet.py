@@ -52,7 +52,7 @@ def client(db, monkeypatch):
 
 # ── pet_db ───────────────────────────────────────────────────────────────────
 
-def test_adopt_once_and_breed_is_fixed(db):
+def test_adopt_once_and_rename_keeps_breed(db):
     pet, err = pet_db.adopt('a', 'calico', '  花  花 ', day='2026-11-01')
     assert err is None and pet['name'] == '花 花' and pet['breed'] == 'calico'
     assert pet['stage'] == 'kitten' and pet['bond'] == 20
@@ -60,7 +60,7 @@ def test_adopt_once_and_breed_is_fixed(db):
     assert again is None and 'already' in err
     assert pet_db.get_pet('a', '2026-11-01')['breed'] == 'calico'
     # rename keeps the breed
-    renamed, err = pet_db.rename('a', '小黑')
+    renamed, err = pet_db.update('a', name='小黑')
     assert err is None and renamed['name'] == '小黑' and renamed['breed'] == 'calico'
 
 
@@ -106,6 +106,49 @@ def test_stage_only_goes_up(db):
     assert later['bond'] == 0 and later['stage'] == 'elder'
 
 
+def test_change_breed_keeps_everything_else(db, monkeypatch):
+    monkeypatch.setattr(pet_db, 'today_key', lambda: '2026-11-03')
+    pet_db.adopt('a', 'tuxedo', '奶牛', day='2026-11-01')
+    for day in ('2026-11-01', '2026-11-02'):
+        for action in pet_db.CARE:
+            pet_db.care('a', action, day=day)
+    before = pet_db.get_pet('a')
+    assert before['level'] == 2
+    after, err = pet_db.update('a', breed='ragdoll')
+    changed = {'breed', 'breed_zh', 'breed_en'}
+    assert err is None and after['breed'] == 'ragdoll' and after['breed_zh'] == '布偶'
+    assert {k: v for k, v in after.items() if k not in changed} == \
+           {k: v for k, v in before.items() if k not in changed}
+    for bad in ('unicorn', '', ['black']):
+        assert pet_db.update('a', breed=bad)[1]
+    assert pet_db.update('a', name='x' * 13, breed='black')[1]      # all or nothing
+    assert pet_db.get_pet('a')['breed'] == 'ragdoll'
+    assert pet_db.update('nobody', breed='black') == (None, 'No cat yet.')
+
+
+@pytest.mark.parametrize('points, expected', [
+    (0, (1, 6)), (5, (1, 1)), (6, (2, 12)), (17, (2, 1)), (18, (3, 18)),
+    (269, (9, 1)), (270, (10, None)), (9999, (10, None)),
+])
+def test_level_table(points, expected):
+    assert pet_db.level_for(points) == expected
+
+
+def test_level_counts_care_and_pats_and_never_drops(db):
+    pet_db.adopt('a', 'blue', '灰灰', day='2026-11-01')
+    pet_db.adopt('b', 'blue', '别家', day='2026-11-01')
+    for action in ('feed', 'play', 'brush', 'feed'):                # the repeat counts once
+        pet_db.care('a', action, day='2026-11-01')
+    for visitor in ('b', 'c'):
+        pet_db.touch('a', visitor, day='2026-11-01')
+    assert pet_db.get_pet('a', '2026-11-01')['level_left'] == 1
+    card, _, _ = pet_db.touch('a', 'd', day='2026-11-01')
+    assert card['level'] == 2
+    later = pet_db.get_pet('a', '2027-11-01')                       # a year away
+    assert (later['level'], later['level_left'], later['hunger']) == (2, 12, 0)
+    assert pet_db.get_pet('b', '2026-11-01')['level'] == 1          # patting others is not care
+
+
 def test_touch_once_per_visitor_per_day_not_self(db):
     pet_db.adopt('a', 'ragdoll', '布布', day='2026-11-01')
     card, err, applied = pet_db.touch('a', 'b', day='2026-11-01')
@@ -141,6 +184,13 @@ def test_routes_pay_xp_once(client):
     me = client.get('/api/pet/me').get_json()['pet']
     assert me['today'] == {'feed': True, 'play': True, 'brush': True}
 
+    r = client.patch('/api/pet/me', json={'breed': 'siamese'}).get_json()
+    assert r['pet']['breed'] == 'siamese' and r['pet']['name'] == '奶牛' and r['pet']['level_left'] == 3
+    r = client.patch('/api/pet/me', json={'name': '小暹'}).get_json()
+    assert r['pet']['breed'] == 'siamese' and r['pet']['name'] == '小暹'
+    assert client.patch('/api/pet/me', json={'breed': 'dog'}).status_code == 400
+    assert client.patch('/api/pet/me', json={}).status_code == 400
+
     # self-pat is refused before anything is touched
     assert client.post('/api/pet/pet', json={'username': 'a'}).status_code == 403
 
@@ -152,4 +202,5 @@ def test_routes_pay_xp_once(client):
     assert xp_db.get_xp('b') == 1
     assert client.post('/api/pet/pet', json={'username': 'ghost'}).status_code == 404
     # b has no cat: care says so
+    assert client.patch('/api/pet/me', json={'breed': 'black'}).status_code == 404
     assert client.post('/api/pet/care', json={'action': 'feed'}).status_code == 404

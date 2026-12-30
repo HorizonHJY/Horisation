@@ -287,7 +287,7 @@ export default function UserProfile() {
           <div className="pet-visit__body">
             <div className="pet-visit__name">
               {pet.name}
-              <span className="pet-pill pet-pill--sm">{pet.stage_en} · {pet.stage_zh}</span>
+              <span className="pet-pill pet-pill--sm">Lv.{pet.level} · {pet.stage_en} · {pet.stage_zh}</span>
             </div>
             <div className="pet-visit__breed">{pet.breed_en} · {pet.breed_zh}</div>
             {petNote && <div className="pet-visit__note" role="status">{petNote}</div>}
