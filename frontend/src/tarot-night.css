@@ -1,0 +1,97 @@
+/* One print from the home flip through the fan, flight and inspector portal. */
+.tarot, .tarot-inspect__backdrop, .daily-night {
+  --t-back: #281334 url('./assets/tarot/astrolabe.webp') center / 100% 100% no-repeat;
+}
+.tarot-flip__back { background: var(--t-back); border-color: #d1a65f; }
+.tarot-flip__back::after, .tarot__card::after, .tarot__flyer::after,
+.tarot__face--back::after, .tarot-inspect__face--back::after { content: none; }
+
+/* Only the draw area is permanently dark. History, chat and readings still
+   inherit the user's theme. The scrim keeps long text readable on the river. */
+.tarot-night {
+  --t-night: #1a122c;
+  --t-ink: #fff5df;
+  --t-ink-dim: #ebdfef;
+  --t-gilt: #ffda94;
+  --t-edge: #d8af7499;
+  position: relative;
+  color: var(--t-ink);
+  background: linear-gradient(#17102b38, #160d255e),
+              var(--t-night) url('./assets/tarot/river.webp') center bottom / 100% 100% no-repeat;
+  border-radius: 18px;
+}
+.tarot-night::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #edc47a70;
+  border-radius: 13px;
+  pointer-events: none;
+}
+.daily-night {
+  --text-primary: var(--t-ink);
+  --text-secondary: var(--t-ink-dim);
+  --text-muted: var(--t-gilt);
+  background-size: cover, cover;
+  background-position: center, right bottom;
+}
+.daily-night .tarot-flip:focus-visible, .daily-night .btn:focus-visible {
+  outline: 2px solid var(--t-gilt);
+  outline-offset: 3px;
+}
+.daily-night .tarot-flip__face { border-radius: 5px; }
+.daily-night a:hover { text-decoration: underline !important; }
+
+.tarot-table { padding: 28px 32px 36px; }
+.tarot-table .tarot__title { color: var(--t-gilt); font-size: clamp(1.45rem, 3vw, 2rem); }
+.tarot-table .page-head__icon { color: inherit; }
+.tarot-table .tarot__head-link { margin-right: 12%; background: #160d29c7; }
+.tarot-table .tarot__subtitle { margin-bottom: 16px; }
+.tarot-table .tarot__instruction { min-height: 60px; margin-bottom: 8px; }
+.tarot-table .tarot__deck { margin-bottom: 38px; --t-row-gap: -12px; }
+.tarot-table .tarot__slot--empty .tarot__slot-frame {
+  background: #160d29a6;
+  border-style: solid;
+  color: var(--t-edge);
+}
+.tarot-table .tarot__slot--empty .tarot__slot-frame::after {
+  content: '';
+  width: 22%;
+  aspect-ratio: 1;
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  background: currentColor;
+  clip-path: polygon(50% 0, 60% 39%, 100% 50%, 60% 61%, 50% 100%, 40% 61%, 0 50%, 40% 39%);
+}
+.tarot-table .tarot__slot--next .tarot__slot-frame {
+  color: var(--t-gilt);
+  background: #583b7466;
+  box-shadow: 0 0 16px #ffdf902e;
+}
+.tarot-table .tarot__actions { margin-top: 8px; }
+.tarot-table .tarot__slot-label { font-size: clamp(.72rem, 2.4vw, .88rem); letter-spacing: .05em; }
+.tarot-table .tarot__card-name { text-shadow: 0 1px 4px var(--t-night); }
+.tarot-table .tarot__btn {
+  background: var(--t-gilt);
+  color: var(--t-night);
+  border-radius: 999px;
+  min-height: 44px;
+}
+.tarot-table .tarot__btn--quiet {
+  background: #160d29bf;
+  color: var(--t-ink);
+  border-color: var(--t-edge);
+}
+.tarot-table .tarot__btn:hover:not(:disabled) {
+  color: var(--t-night);
+  background: var(--t-ink);
+  border-color: var(--t-ink);
+}
+@media (max-width: 767.98px) {
+  .tarot-table { padding: 24px 18px; background-size: cover, auto 100%; }
+  .tarot-table .tarot__deck { --t-row-gap: -16px; }
+  .tarot-table .tarot__head { gap: 8px; }
+  .tarot-table .tarot__head-link { margin: 0; }
+  .daily-night { background-size: cover, auto 100%; background-position: center, right bottom; }
+}

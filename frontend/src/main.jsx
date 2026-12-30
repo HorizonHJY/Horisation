@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import './index.css'
+import './tarot-night.css'
 import { registerServiceWorker } from './pwa/badgeClient'
 
 ReactDOM.createRoot(document.getElementById('root')).render(

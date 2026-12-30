@@ -660,157 +660,159 @@ export default function Tarot() {
   return (
     <div className="tarot">
       <div className="tarot__inner">
-        <div className="tarot__head">
-          <div>
-            <h1 className="tarot__title"><PageIcon icon={pageIcon('/tarot')} inline />{t('tarot.page.title')}</h1>
-            <p className="tarot__subtitle">{t('tarot.page.subtitle')}</p>
-          </div>
-          <Link to="/tarot/history" className="tarot__head-link">
-            <i className="fas fa-clock-rotate-left" aria-hidden="true" /> {t('tarot.page.history')}
-          </Link>
-        </div>
-
-        {error && <div className="alert alert-danger" role="alert">{error}</div>}
-
-        {/* Live, because during the choosing phase this line is the only place
-            the count of cards left to take is reported. */}
-        <div className="tarot__instruction" aria-live="polite">
-          <p className="tarot__instruction-lead">{instruction.lead}</p>
-          <p className="tarot__instruction-sub">{instruction.sub}</p>
-        </div>
-
-        {/* The deck. Face-down cards carry no information, so the whole thing
-            is one labelled group rather than 78 announcements. */}
-        <div
-          ref={deckElRef}
-          className={`tarot__deck tarot__deck--${deckState}`}
-          style={{
-            '--card-w': `${cardWidth.toFixed(1)}px`,
-            '--card-h': `${(cardWidth * CARD_RATIO).toFixed(1)}px`,
-            '--rows': rowCount,
-            // The rows must not separate before the last staggered card has
-            // finished arriving, so they wait out the whole stagger tail.
-            '--tail': `${deck.length * RIFFLE_STAGGER_MS}ms`,
-          }}
-          role={phase === 'choosing' ? 'group' : undefined}
-          aria-label={phase === 'choosing'
-            ? t('tarot.page.deckAria', { n: remaining.length })
-            : undefined}
-          onKeyDown={onDeckKeyDown}
-        >
-          {rows.map((row, r) => (
-            <div
-              className="tarot__row"
-              key={r}
-              style={{ '--r': r }}
-              onPointerDown={(e) => onRowPointerDown(e, row)}
-            >
-              {row.map((card, i) => {
-                const seat = seats.get(card.id)
-                if (!seat) return null
-                return (
-                  <button
-                    type="button"
-                    key={card.id}
-                    data-seat={seat.flat}
-                    data-card-id={card.id}
-                    className="tarot__card"
-                    style={{
-                      ...seat,
-                      '--i': seat.flat,
-                      '--jitter': `${jitter(seat.flat, 2.6).toFixed(2)}deg`,
-                      '--stack-y': `${(-seat.flat * 0.13).toFixed(2)}px`,
-                      '--split-x': `${seat.flat < deck.length / 2 ? -78 : 78}px`,
-                    }}
-                    tabIndex={phase === 'choosing' && seat.flat === focusSeatIndex ? 0 : -1}
-                    disabled={phase !== 'choosing'}
-                    aria-label={t('tarot.page.takeCardAria', { i: i + 1, r: r + 1 })}
-                    onMouseEnter={(e) => partNeighbours(e.currentTarget.parentElement, seat.flat, true)}
-                    onMouseLeave={(e) => partNeighbours(e.currentTarget.parentElement, seat.flat, false)}
-                    onFocus={() => setFocusSeatIndex(seat.flat)}
-                    onClick={(e) => takeCard(card, e.currentTarget)}
-                  />
-                )
-              })}
+        <div className="tarot-night tarot-table">
+          <div className="tarot__head">
+            <div>
+              <h1 className="tarot__title"><PageIcon icon={pageIcon('/tarot')} inline />{t('tarot.page.title')}</h1>
+              <p className="tarot__subtitle">{t('tarot.page.subtitle')}</p>
             </div>
-          ))}
-        </div>
+            <Link to="/tarot/history" className="tarot__head-link">
+              <i className="fas fa-clock-rotate-left" aria-hidden="true" /> {t('tarot.page.history')}
+            </Link>
+          </div>
 
-        <div className="tarot__spread">
-          {positions.map((pos, i) => {
-            const card = slots[i]
-            const revealed = revealedCount > i
-            // Face up, it becomes a control: this is where you go to actually
-            // look at the card rather than at a 132px thumbnail of it.
-            const Frame = revealed ? 'button' : 'div'
-            return (
+          {error && <div className="alert alert-danger" role="alert">{error}</div>}
+
+          {/* Live, because during the choosing phase this line is the only place
+              the count of cards left to take is reported. */}
+          <div className="tarot__instruction" aria-live="polite">
+            <p className="tarot__instruction-lead">{instruction.lead}</p>
+            <p className="tarot__instruction-sub">{instruction.sub}</p>
+          </div>
+
+          {/* The deck. Face-down cards carry no information, so the whole thing
+              is one labelled group rather than 78 announcements. */}
+          <div
+            ref={deckElRef}
+            className={`tarot__deck tarot__deck--${deckState}`}
+            style={{
+              '--card-w': `${cardWidth.toFixed(1)}px`,
+              '--card-h': `${(cardWidth * CARD_RATIO).toFixed(1)}px`,
+              '--rows': rowCount,
+              // The rows must not separate before the last staggered card has
+              // finished arriving, so they wait out the whole stagger tail.
+              '--tail': `${deck.length * RIFFLE_STAGGER_MS}ms`,
+            }}
+            role={phase === 'choosing' ? 'group' : undefined}
+            aria-label={phase === 'choosing'
+              ? t('tarot.page.deckAria', { n: remaining.length })
+              : undefined}
+            onKeyDown={onDeckKeyDown}
+          >
+            {rows.map((row, r) => (
               <div
-                key={pos.key}
-                className={[
-                  'tarot__slot',
-                  card ? 'tarot__slot--dealt' : 'tarot__slot--empty',
-                  revealed ? 'tarot__slot--revealed' : '',
-                  phase === 'choosing' && i === chosen ? 'tarot__slot--next' : '',
-                ].join(' ')}
+                className="tarot__row"
+                key={r}
+                style={{ '--r': r }}
+                onPointerDown={(e) => onRowPointerDown(e, row)}
               >
-                <Frame
-                  className="tarot__slot-frame"
-                  ref={el => { slotRefs.current[i] = el }}
-                  {...(revealed ? {
-                    type: 'button',
-                    'aria-label': t('tarot.page.lookCloserAria', {
-                      name: pick(card.card, lang, 'name'),
-                      pos: pick(pos, lang),
-                    }),
-                    onClick: (e) => inspect(i, e.currentTarget),
-                  } : {})}
-                >
-                  {/* Before a card lands the slot is an empty place on the
-                      cloth, not a card lying face down. */}
-                  {card && (
-                    <div className="tarot__flipper">
-                      <div className="tarot__face tarot__face--back" />
-                      <div className="tarot__face tarot__face--front">
-                        <img
-                          src={`/tarot/${card.card.img}`}
-                          alt={revealed ? pick(card.card, lang, 'name') : ''}
-                          draggable="false"
-                        />
-                      </div>
-                    </div>
-                  )}
-                </Frame>
-                <div className="tarot__slot-label">
-                  {pick(pos, lang)}
-                </div>
-                <div className="tarot__card-name">
-                  {revealed && card ? pick(card.card, lang, 'name') : ''}
-                </div>
+                {row.map((card, i) => {
+                  const seat = seats.get(card.id)
+                  if (!seat) return null
+                  return (
+                    <button
+                      type="button"
+                      key={card.id}
+                      data-seat={seat.flat}
+                      data-card-id={card.id}
+                      className="tarot__card"
+                      style={{
+                        ...seat,
+                        '--i': seat.flat,
+                        '--jitter': `${jitter(seat.flat, 2.6).toFixed(2)}deg`,
+                        '--stack-y': `${(-seat.flat * 0.13).toFixed(2)}px`,
+                        '--split-x': `${seat.flat < deck.length / 2 ? -78 : 78}px`,
+                      }}
+                      tabIndex={phase === 'choosing' && seat.flat === focusSeatIndex ? 0 : -1}
+                      disabled={phase !== 'choosing'}
+                      aria-label={t('tarot.page.takeCardAria', { i: i + 1, r: r + 1 })}
+                      onMouseEnter={(e) => partNeighbours(e.currentTarget.parentElement, seat.flat, true)}
+                      onMouseLeave={(e) => partNeighbours(e.currentTarget.parentElement, seat.flat, false)}
+                      onFocus={() => setFocusSeatIndex(seat.flat)}
+                      onClick={(e) => takeCard(card, e.currentTarget)}
+                    />
+                  )
+                })}
               </div>
-            )
-          })}
-        </div>
+            ))}
+          </div>
 
-        <div className="tarot__actions">
-          {phase === 'choosing' ? (
-            /* Quiet, because the instruction above is what you should be
-               reading — but someone who changed their mind after one card
-               should not have to reload the page to start over. */
-            <button type="button" className="tarot__btn tarot__btn--quiet" onClick={shuffle}>
-              {t('tarot.page.startOver')}
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="tarot__btn"
-              onClick={shuffle}
-              disabled={phase === 'shuffling'}
-            >
-              {phase === 'shuffling' ? t('tarot.page.shufflingBtn')
-                : phase === 'ready' ? t('tarot.page.start')
-                  : t('tarot.page.askAgain')}
-            </button>
-          )}
+          <div className="tarot__spread">
+            {positions.map((pos, i) => {
+              const card = slots[i]
+              const revealed = revealedCount > i
+              // Face up, it becomes a control: this is where you go to actually
+              // look at the card rather than at a 132px thumbnail of it.
+              const Frame = revealed ? 'button' : 'div'
+              return (
+                <div
+                  key={pos.key}
+                  className={[
+                    'tarot__slot',
+                    card ? 'tarot__slot--dealt' : 'tarot__slot--empty',
+                    revealed ? 'tarot__slot--revealed' : '',
+                    phase === 'choosing' && i === chosen ? 'tarot__slot--next' : '',
+                  ].join(' ')}
+                >
+                  <Frame
+                    className="tarot__slot-frame"
+                    ref={el => { slotRefs.current[i] = el }}
+                    {...(revealed ? {
+                      type: 'button',
+                      'aria-label': t('tarot.page.lookCloserAria', {
+                        name: pick(card.card, lang, 'name'),
+                        pos: pick(pos, lang),
+                      }),
+                      onClick: (e) => inspect(i, e.currentTarget),
+                    } : {})}
+                  >
+                    {/* Before a card lands the slot is an empty place on the
+                        cloth, not a card lying face down. */}
+                    {card && (
+                      <div className="tarot__flipper">
+                        <div className="tarot__face tarot__face--back" />
+                        <div className="tarot__face tarot__face--front">
+                          <img
+                            src={`/tarot/${card.card.img}`}
+                            alt={revealed ? pick(card.card, lang, 'name') : ''}
+                            draggable="false"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </Frame>
+                  <div className="tarot__slot-label">
+                    {pick(pos, lang)}
+                  </div>
+                  <div className="tarot__card-name">
+                    {revealed && card ? pick(card.card, lang, 'name') : ''}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="tarot__actions">
+            {phase === 'choosing' ? (
+              /* Quiet, because the instruction above is what you should be
+                 reading — but someone who changed their mind after one card
+                 should not have to reload the page to start over. */
+              <button type="button" className="tarot__btn tarot__btn--quiet" onClick={shuffle}>
+                {t('tarot.page.startOver')}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="tarot__btn"
+                onClick={shuffle}
+                disabled={phase === 'shuffling'}
+              >
+                {phase === 'shuffling' ? t('tarot.page.shufflingBtn')
+                  : phase === 'ready' ? t('tarot.page.start')
+                    : t('tarot.page.askAgain')}
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Each card's reading arrives as that card turns over, so you read
