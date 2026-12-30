@@ -5,23 +5,26 @@ import { api } from '../api'
 import HandLoader from '../components/HandLoader'
 import Cat from '../components/CatArt'
 import CatLive from '../components/CatLive'
-import Modal from '../components/Modal'
+import PetShop from '../components/PetShop'
+import Modal, { ConfirmDialog } from '../components/Modal'
 import { useToast } from '../components/ModuleShell'
 import { useI18n } from '../i18n'
+import { LOOKS } from '../lib/cat3d'
 
 /**
  * /pet — the virtual cat.
  *
- * Two states: no cat yet (pick one of ten breeds, give it a name, adopt) and
- * a cat (the big drawing, three meters, three chores). Name and breed can
- * both change later; the level and everything else stay with the cat. Every
+ * Two states: no cat yet (the pet shop, components/PetShop.jsx) and a cat (the
+ * big drawing, three meters, three chores). Name and breed can both change
+ * later; the level and everything else stay with the cat until its owner
+ * abandons it, which leads back to adoption and a kitten at level 1. Every
  * number on this page comes from the server — the decay is computed there
  * on read — so a reload is always the truth.
  */
 
 // Breed slugs mirror Backend/Controller/pet_db.py :: BREEDS; the server
 // validates. The visible name comes from the dictionary (pet.breed.<slug>).
-const BREEDS = ['blue', 'calico', 'golden', 'silver', 'orange', 'tuxedo', 'black', 'tabby', 'ragdoll', 'siamese']
+const BREEDS = Object.keys(LOOKS)
 const MAX_NAME = 12
 
 const METERS = ['hunger', 'mood', 'bond']
@@ -37,8 +40,8 @@ export function stageLabel(pet, lang) {
   return (lang === 'zh' ? pet.stage_zh : pet.stage_en) || pet.stage_en || ''
 }
 
-// ── Breeds: the ten cards, for adopting and for changing breed later ───────
-function BreedPicker({ value, stage = 'kitten', onPick }) {
+// ── Breeds: the cards, for changing the breed later ────────────────────────
+function BreedPicker({ value, stage, onPick }) {
   const { t } = useI18n()
   return (
     <div className="pet-breeds" role="group" aria-label={t('pet.breedGroup')}>
@@ -50,7 +53,7 @@ function BreedPicker({ value, stage = 'kitten', onPick }) {
           className={'pet-breed' + (value === slug ? ' is-picked' : '')}
           onClick={() => onPick(slug)}
         >
-          <span className="pet-breed__art"><Cat breed={slug} stage={stage} size={88} title={t(`pet.breed.${slug}`)} /></span>
+          <span className="pet-breed__art"><Cat breed={slug} stage={stage} size={128} title={t(`pet.breed.${slug}`)} /></span>
           <span className="pet-breed__en">{t(`pet.breed.${slug}`)}</span>
         </button>
       ))}
@@ -59,22 +62,34 @@ function BreedPicker({ value, stage = 'kitten', onPick }) {
 }
 
 /** Tapping a card is the change: it is free and can be undone the same way. */
-function BreedDialog({ pet, setPet, onClose }) {
+function BreedChange({ pet, setPet, lead, onDone }) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(false)
 
   const pick = async (breed) => {
     if (busy) return
-    if (breed === pet.breed) { onClose(); return }
+    if (breed === pet.breed) { onDone(); return }
     setBusy(true)
     const d = await api.patch('/api/pet/me', { breed })
     setBusy(false)
     if (!d.ok) { setErr(true); return }
     setPet(d.pet)
-    onClose()
+    onDone?.()
   }
 
+  return (
+    <>
+      {err
+        ? <p className="pet-lead pet-error" role="alert">{t('pet.breedFailed')}</p>
+        : <p className="pet-lead">{lead}</p>}
+      <BreedPicker value={pet.breed} stage={pet.stage} onPick={pick} />
+    </>
+  )
+}
+
+function BreedDialog({ pet, setPet, onClose }) {
+  const { t } = useI18n()
   return (
     <Modal onClose={onClose} title={t('pet.changeBreed')} size="modal-lg">
       {({ titleId }) => (
@@ -84,10 +99,7 @@ function BreedDialog({ pet, setPet, onClose }) {
             <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
           </div>
           <div className="modal-body">
-            {err
-              ? <p className="pet-lead pet-error" role="alert">{t('pet.breedFailed')}</p>
-              : <p className="pet-lead">{t('pet.changeBreedLead')}</p>}
-            <BreedPicker value={pet.breed} stage={pet.stage} onPick={pick} />
+            <BreedChange pet={pet} setPet={setPet} lead={t('pet.changeBreedLead')} onDone={onClose} />
           </div>
         </>
       )}
@@ -95,59 +107,13 @@ function BreedDialog({ pet, setPet, onClose }) {
   )
 }
 
-// ── Adoption ───────────────────────────────────────────────────────────────
-function Adopt({ onAdopted }) {
+/** The cat's breed was taken off the list: its owner picks another, the rest of the cat stays. */
+function Retired({ pet, setPet }) {
   const { t } = useI18n()
-  const [breed, setBreed] = useState(null)
-  const [name, setName] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState('')
-  const nameRef = useRef(null)
-
-  const pick = (slug) => { setBreed(slug); setErr(''); setTimeout(() => nameRef.current?.focus(), 0) }
-
-  const submit = async (e) => {
-    e.preventDefault()
-    setErr('')
-    if (!breed) { setErr(t('pet.pickBreedFirst')); return }
-    const n = name.trim()
-    if (!n) { setErr(t('pet.giveName')); nameRef.current?.focus(); return }
-    setBusy(true)
-    const d = await api.post('/api/pet/adopt', { breed, name: n })
-    setBusy(false)
-    if (!d.ok) { setErr(d.error || t('pet.adoptFailed')); return }
-    onAdopted(d.pet)
-  }
-
   return (
-    <section className="pet-adopt" aria-labelledby="pet-adopt-title">
-      <h2 id="pet-adopt-title" className="pet-h">{t('pet.adoptTitle')}</h2>
-      <p className="pet-lead">{t('pet.adoptLead')}</p>
-
-      <BreedPicker value={breed} onPick={pick} />
-
-      <form className="pet-adopt__form" onSubmit={submit}>
-        <label className="pet-adopt__label" htmlFor="pet-name">{t('pet.nameLabel')}</label>
-        <div className="pet-adopt__row">
-          <input
-            id="pet-name"
-            ref={nameRef}
-            className="form-control pet-adopt__input"
-            value={name}
-            maxLength={MAX_NAME}
-            placeholder={t('pet.namePlaceholder')}
-            autoComplete="off"
-            onChange={e => { setName(e.target.value); setErr('') }}
-          />
-          <button type="submit" className="btn btn-primary pet-adopt__btn" disabled={busy}>
-            {busy ? <span className="spinner-border spinner-border-sm" /> : t('pet.adopt')}
-          </button>
-        </div>
-        <div className="pet-adopt__meta">
-          <span className="pet-adopt__count">{name.trim().length}/{MAX_NAME}</span>
-          {err && <span className="pet-error" role="alert">{err}</span>}
-        </div>
-      </form>
+    <section aria-labelledby="pet-retired-title">
+      <h2 id="pet-retired-title" className="pet-h">{t('pet.retiredTitle', { name: pet.name })}</h2>
+      <BreedChange pet={pet} setPet={setPet} lead={t('pet.retiredLead')} />
     </section>
   )
 }
@@ -176,6 +142,7 @@ function Home({ pet, setPet }) {
   const [draft, setDraft] = useState(pet.name)
   const [nameErr, setNameErr] = useState('')
   const [choosing, setChoosing] = useState(false)   // the breed dialog
+  const [leaving, setLeaving] = useState(false)     // the abandon dialog
   const [stageSize, setStageSize] = useState(140)
   const editRef = useRef(null)
   const stageRef = useRef(null)
@@ -192,10 +159,18 @@ function Home({ pet, setPet }) {
     setBusy(action)
     const d = await api.post('/api/pet/care', { action })
     setBusy(null)
-    if (!d.ok) { flash(d.error || t('pet.careFailed')); return }
+    if (!d.ok) { flash(t('pet.careFailed')); return }
     setPet(d.pet)
     if (d.pet.level > pet.level) flash(t('pet.levelUp', { n: d.pet.level }))
     else if (d.applied) flash(d.xp_added ? t('pet.xpAdded', { n: d.xp_delta }) : t('common.done'))
+  }
+
+  const abandon = async () => {
+    setBusy('abandon')
+    const d = await api.delete('/api/pet/me')
+    setBusy(null)
+    if (!d.ok) { setLeaving(false); flash(t('pet.abandonFailed')); return }
+    setPet(null)
   }
 
   const startEdit = () => { setDraft(pet.name); setNameErr(''); setEditing(true); setTimeout(() => editRef.current?.focus(), 0) }
@@ -205,7 +180,7 @@ function Home({ pet, setPet }) {
     if (!n) { setNameErr(t('pet.nameEmpty')); return }
     if (n === pet.name) { setEditing(false); return }
     const d = await api.patch('/api/pet/me', { name: n })
-    if (!d.ok) { setNameErr(d.error || t('pet.renameFailed')); return }
+    if (!d.ok) { setNameErr(t('pet.renameFailed')); return }
     setPet(d.pet)
     setEditing(false)
   }
@@ -215,7 +190,7 @@ function Home({ pet, setPet }) {
   return (
     <section className="pet-home" aria-labelledby="pet-name-title">
       <div className="pet-stage" data-stage={pet.stage} ref={stageRef} aria-hidden="true">
-        <CatLive key={pet.breed} breed={pet.breed} stageRef={stageRef} size={stageSize} />
+        <CatLive key={pet.breed + pet.stage} breed={pet.breed} stage={pet.stage} stageRef={stageRef} size={stageSize} />
       </div>
 
       <div className="pet-title">
@@ -247,7 +222,7 @@ function Home({ pet, setPet }) {
           <span className="pet-title__breed">{t(`pet.breed.${pet.breed}`)}</span>
           <button type="button" className="pet-title__swap" onClick={() => setChoosing(true)}>{t('pet.changeBreed')}</button>
         </div>
-        <p className="pet-line">{pet.line}</p>
+        <p className="pet-line">{t(`pet.line.${pet.line}`)}</p>
       </div>
 
       <div className="pet-meters">
@@ -278,6 +253,18 @@ function Home({ pet, setPet }) {
       </p>
       {allDone && <p className="pet-done">{t('pet.allDone')}</p>}
 
+      <button type="button" className="pet-abandon" onClick={() => setLeaving(true)}>{t('pet.abandon')}</button>
+
+      {leaving && (
+        <ConfirmDialog
+          title={t('pet.abandonTitle', { name: pet.name })}
+          message={t('pet.abandonLead', { name: pet.name })}
+          confirmLabel={t('pet.abandonConfirm')}
+          busy={busy === 'abandon'}
+          onConfirm={abandon}
+          onClose={() => setLeaving(false)}
+        />
+      )}
       {choosing && <BreedDialog pet={pet} setPet={setPet} onClose={() => setChoosing(false)} />}
       {toast && <div className="pet-toast" role="status" aria-live="polite">{toast.msg}</div>}
     </section>
@@ -306,7 +293,8 @@ export default function Pet() {
     <div className="pet-page page-shell page-shell--narrow">
       <PageHead title={t('nav.pet')} icon={pageIcon('/pet')} />
       {state === 'error' && <div className="alert alert-danger py-2">{t('pet.loadFailed')}</div>}
-      {state === 'ok' && (pet ? <Home pet={pet} setPet={setPet} /> : <Adopt onAdopted={setPet} />)}
+      {state === 'ok' && !pet && <PetShop maxName={MAX_NAME} onAdopted={setPet} />}
+      {pet && (LOOKS[pet.breed] ? <Home pet={pet} setPet={setPet} /> : <Retired pet={pet} setPet={setPet} />)}
     </div>
   )
 }

@@ -82,7 +82,6 @@ class AccountFieldsTest(unittest.TestCase):
         stubs = {
             'xp_db': SimpleNamespace(public_summary=lambda *args: {}),
             'pet_db': SimpleNamespace(public_card=lambda *args: None),
-            'pet_controller': SimpleNamespace(PET_CLOSED_BETA=True),
         }
         self.modules = patch.dict(sys.modules, {f'Backend.Controller.{k}': v for k, v in stubs.items()})
         self.modules.start()

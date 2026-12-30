@@ -15,6 +15,7 @@ import ShareButton from '../components/ShareButton'
 import { useI18n, usePageTitle } from '../i18n'
 import { REVIEW_TAG_CODES, reviewTagLabel, categoryName, FALLBACK_CATEGORIES } from '../lib/marketEnums'
 import { mbtiBadgeClass, mbtiLabel } from '../lib/mbti'
+import { LOOKS } from '../lib/cat3d'
 
 export default function UserProfile() {
   const { username }      = useParams()
@@ -93,10 +94,7 @@ export default function UserProfile() {
       if (c && c.ok && Array.isArray(c.categories) && c.categories.length) setCategories(c.categories)
       if (!u || !u.ok || !u.user) { setNotFound(true); setLoading(false); return }
       setProfile(u.user)
-      // Pet is in closed beta; the server already withholds the field from
-      // other roles, but belt-and-braces: never render it unless the viewer
-      // is horizon. See pet_controller.PET_CLOSED_BETA.
-      setPet(me?.role === 'horizon' ? (u.user.pet || null) : null)
+      setPet(u.user.pet || null)
       if (l && l.ok) setListings(l.listings)
       if (m && m.ok && m.result) setMbti({ ...m.result, type_card: m.type_card })
       setLoading(false)
@@ -287,9 +285,9 @@ export default function UserProfile() {
           <div className="pet-visit__body">
             <div className="pet-visit__name">
               {pet.name}
-              <span className="pet-pill pet-pill--sm">Lv.{pet.level} · {pet.stage_en} · {pet.stage_zh}</span>
+              <span className="pet-pill pet-pill--sm">Lv.{pet.level} · {lang === 'zh' ? pet.stage_zh : pet.stage_en}</span>
             </div>
-            <div className="pet-visit__breed">{pet.breed_en} · {pet.breed_zh}</div>
+            {LOOKS[pet.breed] && <div className="pet-visit__breed">{t(`pet.breed.${pet.breed}`)}</div>}
             {petNote && <div className="pet-visit__note" role="status">{petNote}</div>}
           </div>
           {!isMe && (
