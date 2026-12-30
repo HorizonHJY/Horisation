@@ -1,8 +1,8 @@
 {
-  "version": "1.1.17",
-  "display": "1.1.17",
-  "git_sha": "873de22",
-  "released_at": "2026-12-30T04:33:07Z",
-  "summary_zh": "用户管理在手机上也能看到加入日期，并且可以按日期排序。",
-  "summary_en": "User management now shows join dates on phones and can be sorted by date."
+  "version": "1.1.18",
+  "display": "1.1.18",
+  "git_sha": "060038a",
+  "released_at": "2026-12-30T04:34:59Z",
+  "summary_zh": "宠物页（内测中）的猫现在可以换品种，还有了 1 到 10 级，多照顾就会升级，换品种等级也保留。",
+  "summary_en": "In the pet page's closed test, you can now change your cat's breed, and cats have levels from 1 to 10 that rise with care and stay when the breed changes."
 }
