@@ -2193,10 +2193,7 @@ const zh = {
       "pettedToday": "今天摸过了",
       "petIt": "摸一下",
       "failed": "无法摸摸它。",
-      "xpDelta": "+{delta} 经验",
-      "adoptHint": "领养一只小猫，每天陪它玩一会儿",
-      "kittenTitle": "一只小猫",
-      "adopt": "领养一只猫"
+      "xpDelta": "+{delta} 经验"
     },
     "account": {
       "bioPlaceholder": "写一句话介绍自己",
@@ -3213,13 +3210,6 @@ const zh = {
       "black": "黑猫",
       "siamese": "暹罗"
     },
-    "line": {
-      "hungry": "肚子饿了，想吃饭",
-      "bored": "有点蔫，想玩一会儿",
-      "shy": "还在认生，多梳梳毛",
-      "purring": "吃饱了，正在打呼噜",
-      "fine": "今天状态不错"
-    },
     "meter": {
       "hunger": "饱食",
       "mood": "心情",
@@ -3236,14 +3226,7 @@ const zh = {
       "sign": "宠物店",
       "open": "打开{breed}的柜门",
       "meow": "喵",
-      "lead": {
-        "browse": "每人一只，点开柜门就能带一只回家。",
-        "pick": "{breed}看到你了，正朝你喵喵叫。",
-        "open": "柜门开了，它走出来了。",
-        "name": "给它起个名字，就能带回家。"
-      },
       "title": "带{breed}回家？",
-      "note": "它是 1 级的小猫，会慢慢长大。",
       "back": "再看看",
       "take": "带它回家"
     },
@@ -3257,10 +3240,8 @@ const zh = {
     "catName": "猫的名字",
     "rename": "改名",
     "changeBreed": "换品种",
-    "changeBreedLead": "点一下就换，等级、名字和亲密都保留。",
     "breedFailed": "没换成，请再试一次。",
     "retiredTitle": "给{name}选个新品种",
-    "retiredLead": "原来的品种下架了。选一只，等级、名字和亲密都保留。",
     "abandon": "弃养",
     "abandonTitle": "弃养{name}？",
     "abandonLead": "等级归零，{name}找不回来。之后可以重新领一只小猫，从 1 级开始。",
@@ -3270,7 +3251,6 @@ const zh = {
     "levelMax": "已经满级",
     "levelUp": "升到 {n} 级了",
     "doneToday": "今天已完成",
-    "allDone": "今天三件事都做完了，明天再来。",
     "loadFailed": "加载你的猫失败，请稍后再试。"
   },
   "travel": {

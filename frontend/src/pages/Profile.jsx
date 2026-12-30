@@ -11,7 +11,6 @@ import ImageCropModal from '../components/ImageCropModal'
 import { useI18n } from '../i18n'
 import { isNativeApp } from '../lib/platform'
 import { validatePassword } from '../utils'
-import Cat from '../components/CatArt'
 import PushToggle from '../components/PushToggle'
 import DisplaySettings from '../components/DisplaySettings'
 import ZodiacPill from '../components/ZodiacPill'
@@ -98,34 +97,6 @@ function XpProgress({ xp }) {
         {xp.streak_days > 0 && <> · {t('profile.xp.streak', { count: xp.streak_days, n: fmt.number(xp.streak_days) })}</>}
       </div>
     </div>
-  )
-}
-
-/** The cat on My Profile: a small card that opens /pet. Without a cat it is
- *  the invitation to adopt one. */
-function PetCard({ pet }) {
-  const { t, lang } = useI18n()
-  if (!pet) {
-    return (
-      <Link to='/pet' className='pet-card pet-card--empty'>
-        <span className='pet-card__art'><Cat breed='tuxedo' stage='kitten' size={56} title={t('profile.pet.kittenTitle')} /></span>
-        <span className='pet-card__body'>
-          <span className='pet-card__name'>{t('profile.pet.adopt')}</span>
-          <span className='pet-card__line'>{t('profile.pet.adoptHint')}</span>
-        </span>
-        <i className='fas fa-chevron-right pet-card__chev' aria-hidden='true' />
-      </Link>
-    )
-  }
-  return (
-    <Link to='/pet' className='pet-card'>
-      <span className='pet-card__art'><Cat breed={pet.breed} stage={pet.stage} size={56} title={pet.name} /></span>
-      <span className='pet-card__body'>
-        <span className='pet-card__name'>{pet.name} <span className='pet-pill pet-pill--sm'>Lv.{pet.level} · {lang === 'zh' ? (pet.stage_zh || pet.stage_en) : (pet.stage_en || pet.stage_zh)}</span></span>
-        <span className='pet-card__line'>{t(`pet.line.${pet.line}`)}</span>
-      </span>
-      <i className='fas fa-chevron-right pet-card__chev' aria-hidden='true' />
-    </Link>
   )
 }
 
@@ -281,12 +252,10 @@ export default function Profile() {
   const badgeBtnRef = useRef(null)
   const badgePanelRef = useRef(null)
   const [xp, setXp] = useState(null)   // GET /api/auth/xp; null until it lands or if it fails
-  const [pet, setPet] = useState(undefined)   // undefined = not loaded; null = no cat
 
   useEffect(() => {
     let cancelled = false
     api.get('/api/auth/xp').then(d => { if (!cancelled && d.ok) setXp(d) })
-    api.get('/api/pet/me').then(d => { if (!cancelled && d.ok) setPet(d.pet || null) })
     return () => { cancelled = true }
   }, [])
 
@@ -790,7 +759,6 @@ export default function Profile() {
         </div>
 
         {xp && <XpProgress xp={xp} />}
-        {pet !== undefined && <PetCard pet={pet} />}
       </div>
 
       <TabBar name='settings-tab' label={t('profile.sectionsAria')} value={tab} onChange={openTab}
