@@ -19,7 +19,7 @@ export default function FunGroup({ group: key }) {
       <div className="fun-cards">
         {group.items.filter(i => navAllowed(i, user)).map(({ to, icon: Icon, label, card }) => (
           <Link key={to} to={to} className="fun-card">
-            <img src={`/fun/${card}.webp`} width="720" height="432" alt="" />
+            <img src={`/fun/${card}.webp?v=2`} width="960" height="576" alt="" />
             <span className="fun-card__text">
               <span className="fun-card__name">
                 <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
