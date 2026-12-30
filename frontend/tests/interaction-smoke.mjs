@@ -119,6 +119,8 @@ async function scenario(name, width, fn, lang = 'en') {
   await context.close()
 }
 
+// A taken card must leave nothing behind it: no card still up, no neighbour still parted.
+const STRAY = '.tarot__card.is-raised, .tarot__card[style*="--push-x"]'
 const tarot = async ({ page, context, check, errs }) => {
   const state = mockTarot(context)
   await page.goto(server.base + '/tarot', { waitUntil: 'networkidle' })
@@ -132,15 +134,43 @@ const tarot = async ({ page, context, check, errs }) => {
   const rootAfterStart = await page.evaluate(() => document.getElementById('root').innerText.trim().length)
   check(rootAfterStart > 0, '#root blank after Start')
 
+  // A finger on the first card still in the fan, as events on the element: the
+  // fan overlaps on purpose, so a real pointer would hit a neighbour. `dx` is
+  // how far it slides before release. Returns how many cards were up meanwhile.
+  const finger = (dx) => page.locator('.tarot__card:not([disabled])').first().evaluate((el, dx) => {
+    const r = el.getBoundingClientRect()
+    const at = { bubbles: true, cancelable: true, pointerType: 'touch', clientX: r.left + 4, clientY: r.top + 20 }
+    el.dispatchEvent(new PointerEvent('pointerdown', { ...at, buttons: 1 }))
+    if (dx) el.dispatchEvent(new PointerEvent('pointermove', { ...at, buttons: 1, clientX: at.clientX + dx }))
+    const up = document.querySelectorAll('.tarot__card.is-raised').length
+    el.dispatchEvent(new PointerEvent('pointerup', { ...at, clientX: at.clientX + dx }))
+    el.dispatchEvent(new MouseEvent('click', { ...at, detail: 1, clientX: at.clientX + dx }))
+    return up
+  }, dx)
+
+  check(await finger(40) === 1, 'a sliding finger did not keep exactly one card up')
+  await sleep(150)
+  check(state.picks.length === 0, 'a slide took a card')
+  check(await page.locator(STRAY).count() === 0, 'a slide left a card raised or pushed aside')
+
   for (let i = 0; i < POSITIONS.length; i++) {
-    // Take the first card still in the fan. The fan overlaps on purpose, so a
-    // pointer click would hit a neighbour; the element's own click() reaches
-    // takeCard(card, el) for exactly this card, as the row's nearest-card
-    // pointerdown fallback does for a finger. Then wait for it to land and turn.
-    await page.locator('.tarot__card:not([disabled])').first().evaluate(el => el.click())
+    // Tap the first card still in the fan, then wait for it to land and turn.
+    check(await finger(0) === 1, `tap ${i + 1} did not raise exactly one card`)
     await page.waitForFunction((n) => document.querySelectorAll('.tarot__slot--revealed').length >= n, i + 1, { timeout: 15_000 })
     await sleep(150)
+    check(await page.locator(STRAY).count() === 0, `pick ${i + 1} left a card raised or pushed aside`)
+    if (i === 0) {
+      // One card up: stepping on from it has nowhere to go, least of all to
+      // a slot with no card yet (that used to take the whole page down).
+      await page.click('.tarot__slot-frame:not([disabled])')
+      await page.keyboard.press('ArrowRight')
+      check(await page.locator('.tarot-inspect__name').count() === 1, 'stepping past the only face-up card lost the inspector')
+      await page.keyboard.press('Escape')
+      await page.waitForSelector('.tarot-inspect', { state: 'detached', timeout: 5_000 })
+    }
   }
+  check(await page.locator('.tarot__deck--gathered').count() === 1, 'deck not gathered after the third card')
+  check(await page.locator(STRAY).count() === 0, 'a card raised or pushed aside in the gathered pile')
   const revealed = await page.locator('.tarot__slot--revealed').count()
   const entries = await page.locator('.tarot__entry').count()
   const labels = await page.locator('.tarot__slot-label').allInnerTexts()

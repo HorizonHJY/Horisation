@@ -48,7 +48,7 @@
 .tarot-table .tarot__head-link { background: #160d29c7; }
 .tarot-table .tarot__subtitle { margin-bottom: 16px; }
 .tarot-table .tarot__instruction { min-height: 60px; margin-bottom: 8px; }
-.tarot-table .tarot__deck { margin-bottom: 38px; --t-row-gap: -12px; }
+.tarot-table .tarot__deck { --t-deck-gap: 38px; --t-row-gap: -12px; }
 .tarot-table .tarot__slot--empty .tarot__slot-frame {
   background: #160d29a6;
   border-style: solid;

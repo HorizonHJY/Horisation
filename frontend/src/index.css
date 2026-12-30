@@ -2078,21 +2078,24 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 }
 
 /* ── The deck ─────────────────────────────────────────────── */
-/* Rows are absolutely placed and moved with transform, so the deck box never
-   changes height: the pile, the riffle and the open fan all happen inside one
-   reserved space and the page below never shifts. */
+/* Rows are absolutely placed and moved with transform, so the pile, the riffle
+   and the open fan all happen inside one box of one height, and the page below
+   does not shift while you choose. Only the closing beat gives space back, and
+   through the margins, not the height (see --gathered). */
 .tarot__deck {
   --t-row-h: calc(var(--card-h) + 34px);
   --t-row-gap: 10px;
   --t-deck-h: calc(var(--t-row-h) * var(--rows) + var(--t-row-gap) * (var(--rows) - 1));
+  --t-row-stack-y: calc((var(--t-deck-h) - var(--t-row-h)) / 2);   /* empty height above the pile, and below */
+  --t-deck-gap: 46px;
   position: relative;
   height: var(--t-deck-h);
-  margin: 0 auto 46px;
+  margin: 0 auto var(--t-deck-gap);
   max-width: 1040px;
+  transition: margin .7s cubic-bezier(.16, 1, .3, 1), filter .6s ease-out;
 }
 .tarot__row {
   --t-row-open-y: calc((var(--t-row-h) + var(--t-row-gap)) * var(--r));
-  --t-row-stack-y: calc((var(--t-deck-h) - var(--t-row-h)) / 2);
   position: absolute;
   left: 0; right: 0; top: 0;
   height: var(--t-row-h);
@@ -2120,11 +2123,11 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   box-shadow: 0 8px 20px rgba(26,26,26,.14);
   z-index: var(--i, 0);
   cursor: default;
-  /* Position, hover lift and the parting of neighbours all resolve into one
+  /* Position, lift and the parting of neighbours all resolve into one
      transform, so nothing here touches layout. */
   transform:
     translate(-50%, 0)
-    translate(calc(var(--x) + var(--push-x, 0px)), calc(var(--y) + var(--lift, 0px)))
+    translate(calc(var(--x) + var(--part, 0px)), calc(var(--y) + var(--lift, 0px)))
     rotate(var(--rot))
     scale(var(--scale, 1));
   transition:
@@ -2160,34 +2163,64 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 .tarot__deck--gathered .tarot__row:last-child .tarot__card:last-child {
   box-shadow: 0 14px 28px rgba(26, 26, 26, .18);
 }
-/* Closing beat: the deck collects itself and steps back so the three cards
-   face up are the brightest thing left on the cloth. Staggered from the top of
-   the pile down, the way a deck is actually swept together. */
+/* Closing beat: once the last card has turned over, the deck collects itself
+   and steps back so the three cards face up are the brightest thing left on
+   the cloth. Staggered from the top of the pile down, the way a deck is
+   actually swept together, and the room the fan took closes with it: the box
+   keeps its height (the next shuffle starts from this pile, in this box) and
+   hands the empty half above and the empty half below back as margin. */
+.tarot__deck--gathered {
+  --t-gather-wait: .75s;       /* the turn of the last card: .tarot__flipper */
+  margin-top: calc(-1 * var(--t-row-stack-y));
+  margin-bottom: calc(var(--t-deck-gap) - var(--t-row-stack-y));
+  /* Dimmed as one object. Opacity per card lets every card show through the
+     one above it, and the pile turns to smoke. */
+  filter: brightness(.6);
+  pointer-events: none;        /* the box now lies over its neighbours */
+  transition-delay: var(--t-gather-wait);
+}
+.tarot__deck--gathered .tarot__row { transition-delay: var(--t-gather-wait); }
 .tarot__deck--gathered .tarot__card {
-  opacity: .34;
   transition:
     transform .75s cubic-bezier(.16, 1, .3, 1),
-    opacity .6s ease-out;
-  transition-delay: calc(var(--i) * 3ms);
+    box-shadow .75s ease-out;
+  transition-delay: calc(var(--t-gather-wait) + var(--i) * 3ms);
 }
 
 /* Choosing. The card under the hand rises clear of the fan, warms, and the
    three cards either side of it lean away to open a gap — the whole point is
-   that you can see which one you are about to take. */
-.tarot__deck--open .tarot__card { cursor: pointer; }
-.tarot__deck--open .tarot__card:hover,
-.tarot__deck--open .tarot__card:focus-visible {
+   that you can see which one you are about to take. Which card that is comes
+   from the page (`is-raised`), not from :hover, which a touch screen leaves
+   stuck on whatever ends up under the last tap. */
+.tarot__deck--open { touch-action: pan-y pinch-zoom; }   /* sideways belongs to the fan, up and down (and zoom) to the page */
+.tarot__deck--open .tarot__card {
+  cursor: pointer;
+  /* Only an open fan parts, whatever is still written on a card: a pile can
+     never be knocked out of square by it. */
+  --part: var(--push-x, 0px);
+}
+.tarot__deck--open .tarot__card.is-raised {
   --lift: -34px;
   --scale: 1.09;
   z-index: 300;
   box-shadow: 0 18px 38px rgba(26,26,26,.22), 0 0 0 1px var(--t-gilt);
   filter: brightness(1.04);
 }
+/* The keyboard's card. A rule of its own: Safari 14 does not know
+   :focus-visible and throws away any selector list that contains it. */
 .tarot__deck--open .tarot__card:focus-visible {
+  --lift: -34px;
+  --scale: 1.09;
+  z-index: 300;
+  box-shadow: 0 18px 38px rgba(26,26,26,.22), 0 0 0 1px var(--t-gilt);
+  filter: brightness(1.04);
   outline: 2px solid var(--t-ink);
   outline-offset: 3px;
 }
-.tarot__deck--open .tarot__card:active { --lift: -22px; --scale: 1.03; }
+/* Pressing down is a mouse's gesture; under a finger the card is already up. */
+@media (hover: hover) and (pointer: fine) {
+  .tarot__deck--open .tarot__card:active { --lift: -22px; --scale: 1.03; }
+}
 
 /* ── The shuffle ──────────────────────────────────────────── */
 /* Squared pile → riffle → riffle again → the deck opens. The halves are set
@@ -2255,7 +2288,10 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   min-width: 0;
   text-align: center;
 }
+/* A button from the start (disabled until the card is face up), so `block`:
+   an inline-block leaves the line's descender gap under the frame. */
 .tarot__slot-frame {
+  display: block;
   position: relative;
   width: 100%;
   aspect-ratio: 350 / 600;
@@ -3009,15 +3045,13 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
    chosen from, the card under the cursor still lights up and still comes
    forward, and the reading still arrives. Only the travel is gone. */
 @media (prefers-reduced-motion: reduce) {
+  .tarot__deck,
   .tarot__card,
   .tarot__row,
   .tarot__flipper,
   .tarot__entry { animation: none !important; transition: none !important; }
-  .tarot__deck--open .tarot__card:hover,
-  .tarot__deck--open .tarot__card:focus-visible {
-    --lift: 0px;
-    --scale: 1;
-  }
+  .tarot__deck--open .tarot__card.is-raised { --lift: 0px; --scale: 1; }
+  .tarot__deck--open .tarot__card:focus-visible { --lift: 0px; --scale: 1; }
   .tarot__entry { opacity: 1; transform: none; }
 
   /* The card still enlarges and still turns over — those are the point. What
