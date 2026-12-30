@@ -1,8 +1,8 @@
 {
-  "version": "1.1.29",
-  "display": "1.1.29",
-  "git_sha": "f4855e39",
-  "released_at": "2026-12-30T21:34:05Z",
-  "summary_zh": "塔罗「墨彩系列」扩充到全部 78 张；新增「图鉴」，可以看经典系列和墨彩系列各收集了多少，点任何一张都能换牌面。",
-  "summary_en": "The tarot Ink series now covers all 78 cards, and the new Album shows how much of the Classic and Ink series you have collected. Tap any card to choose its face."
+  "version": "1.1.30",
+  "display": "1.1.30",
+  "git_sha": "b0f93dc1",
+  "released_at": "2026-12-30T21:40:51Z",
+  "summary_zh": "五子棋可以和电脑下了，一个人也能玩。",
+  "summary_en": "You can now play Gomoku against the computer, no friend needed."
 }
