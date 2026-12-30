@@ -546,6 +546,7 @@ const zh = {
     }
   },
   "friends": {
+    "searchFriends": "搜索好友",
     "addMenu": {
       "aria": "添加",
       "friend": "加好友",

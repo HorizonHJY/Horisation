@@ -6985,11 +6985,20 @@ button.fr-chip:hover { filter: brightness(.96); }
 .bill-friends__panel {
   background: var(--bg-surface); color: var(--text-primary);
   border: 1px solid var(--border-medium); border-radius: var(--radius-md); padding: 12px;
+  min-width: 0;                        /* the search box's natural width is wider than a phone's column */
 }
 .bill-friends__msg { font-size: .85rem; color: var(--text-secondary); margin: 0 0 8px; }
 .bill-friends__pick { min-width: 0; margin: 0; padding: 0; border: 0; }
 .bill-friends__legend { float: none; margin: 0 0 4px; font-size: .85rem; font-weight: 600; }
-.bill-friends__list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; }
+/* --rows is the length of the unfiltered list, so a search does not shrink it
+   and move the box being typed in. */
+.bill-friends__list {
+  --list-max: 280px;
+  list-style: none; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain;
+  min-height: min(var(--rows, 0) * 49px, var(--list-max)); max-height: var(--list-max);
+}
+.bill-friends__pick .search { margin-bottom: 8px; }
+.bill-friends__none { padding: 12px 4px; font-size: .92rem; color: var(--text-secondary); }
 .bill-friends__list li + li { border-top: 1px solid var(--border-soft); }
 .bill-friends__row {
   display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 4px;

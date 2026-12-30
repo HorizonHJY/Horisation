@@ -546,6 +546,7 @@ const en = {
     }
   },
   "friends": {
+    "searchFriends": "Search friends",
     "addMenu": {
       "aria": "Add",
       "friend": "Add a friend",

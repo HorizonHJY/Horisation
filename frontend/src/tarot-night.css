@@ -249,6 +249,7 @@
 .face-give__card { width: 96px; aspect-ratio: 7 / 12; object-fit: cover; border-radius: 6px; box-shadow: 0 8px 24px #160d2940; }
 .face-give.is-given .face-give__card { width: 144px; }
 .face-give .bill-friends__panel { width: 100%; border: 0; padding: 0; text-align: left; }
+.face-give .bill-friends__list { --list-max: clamp(144px, 100dvh - 456px, 280px); }      /* 送出 stays in view on a short phone */
 .face-give .bill-friends__actions { margin-top: 16px; }
 .tarot-gift {
   display: flex; align-items: center; gap: 16px;
