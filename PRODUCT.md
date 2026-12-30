@@ -126,7 +126,7 @@ the level is the track record that stamp stood in for. **No leaderboard**: the n
 see, the title is what others see, and nobody is ranked against a friend.
 
 Confirmed 2026-11-11: **电子猫 is a companion, not a chore.** Every member may adopt one cat (ten breeds,
-breed fixed at adoption, name ≤ 12 characters and changeable). Three meters — full, mood, bond — fall a
+name ≤ 12 characters; name and breed both changeable). Three meters — full, mood, bond — fall a
 little each day and three once-a-day chores (feed, play, brush) lift them; each chore pays +2 经验. Bond
 alone decides the stage (幼崽 / 成年 / 老友), and the stage never goes back down. **The cat never dies,
 never resets, and nobody is punished for staying away**: a long absence only lowers the meters, and
@@ -134,6 +134,12 @@ ordinary care brings them back. Visitors see the cat on the public page and may 
 (+1 bond to the cat, +1 经验 to the visitor); a member cannot pat their own. No leaderboard, no
 notifications nagging anyone to come back. Rationale: the circle should have a small, warm reason to
 open the site, not a guilt mechanic.
+
+Confirmed 2026-12-30: **the breed can be changed at any time, and the level stays.** It is the same cat
+in another coat: name, meters, stage and level all carry over, free, as often as they like. The cat also
+has a level, which later decides its body size (next phase, not built). How the level rises, waiting for
+the owner's OK: every chore and every visitor's pat is one point, level L starts at 3·L·(L−1) points
+(6, 18, 36 … 270), top level 10, about three months at three chores a day. It never goes down.
 
 Confirmed 2026-11-19: **The home shelf shows three faces a day, not a live feed.** The home page's
 market strip (`Today's shelf · 今日摊位`) picks exactly three listings per local day — one by views

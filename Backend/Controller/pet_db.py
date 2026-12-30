@@ -3,8 +3,8 @@ pet_db.py
 电子猫 (the virtual cat). One cat per person, ten breeds, three meters, three
 chores a day, and a visitor's pat. Two tables:
 
-  pets              — one row per owner. breed is fixed at adoption; name can
-                      change. hunger / mood / bond are 0–100 and are stored as
+  pets              — one row per owner. Name and breed can both change; it
+                      stays the same cat. hunger / mood / bond are 0–100 and are stored as
                       of `last_decay_day`: every read first rolls the meters
                       forward by the days elapsed (DECAY per day each), so
                       there is no scheduler and a cat that nobody opened for a
@@ -26,6 +26,10 @@ Rules the code keeps, by decision (PRODUCT.md 2026-11-11):
     touch pays the visitor +1 (`pet_touch`, 3/day). Both ride the existing
     (username, kind, ref) idempotency.
 
+Level (1–10) counts this cat's pet_interactions rows: every chore and every
+pat is one point. It is computed, never stored, and rows are never deleted,
+so it cannot go down and a change of breed does not touch it.
+
 Days are America/Chicago business days, the same clock as the daily card.
 """
 
@@ -33,7 +37,7 @@ from datetime import date, datetime, timezone
 from typing import Optional
 
 from sqlalchemy import (
-    Column, DateTime, Integer, String, UniqueConstraint, create_engine, event,
+    Column, DateTime, Integer, String, UniqueConstraint, create_engine, event, func,
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import declarative_base, sessionmaker
@@ -76,6 +80,8 @@ STAGES = [
     ('adult',  '成年', 'Grown',  40),
     ('elder',  '老友', 'Old friend', 80),
 ]
+MAX_LEVEL = 10
+
 STAGE_INDEX = {s[0]: i for i, s in enumerate(STAGES)}
 
 # XP rule names, see xp_db.RULES
@@ -143,6 +149,15 @@ def stage_for(bond: int) -> str:
     return cur
 
 
+def level_for(points: int) -> tuple[int, Optional[int]]:
+    """(level, points still missing for the next one — None at the top).
+    Level L starts at 3·L·(L−1) points: 6, 18, 36, 60 … 270."""
+    level = 1
+    while level < MAX_LEVEL and points >= 3 * level * (level + 1):
+        level += 1
+    return level, None if level == MAX_LEVEL else 3 * level * (level + 1) - points
+
+
 def _stage_dict(idx: int) -> dict:
     slug, zh, en, floor = STAGES[idx]
     return {'stage': slug, 'stage_zh': zh, 'stage_en': en}
@@ -196,7 +211,7 @@ def _settle(s, row: Pet, day: str) -> None:
     s.commit()
 
 
-def _row_dict(row: Pet) -> dict:
+def _row_dict(s, row: Pet) -> dict:
     stage_idx = max(int(row.stage_max or 0), STAGE_INDEX[stage_for(row.bond)])
     zh, en = BREEDS.get(row.breed, (row.breed, row.breed))
     out = {
@@ -206,6 +221,8 @@ def _row_dict(row: Pet) -> dict:
         'created_at': row.created_at.isoformat() if row.created_at else None,
     }
     out.update(_stage_dict(stage_idx))
+    points = s.query(func.count(PetInteraction.id)).filter(PetInteraction.owner == row.username).scalar()
+    out['level'], out['level_left'] = level_for(points)
     out['line'] = mood_line(out)
     return out
 
@@ -225,7 +242,7 @@ def get_pet(username: str, day: Optional[str] = None) -> Optional[dict]:
         if row is None:
             return None
         _settle(s, row, day)
-        out = _row_dict(row)
+        out = _row_dict(s, row)
         done = _done_today(s, username, username, day)
         out['today'] = {k: (k in done) for k in CARE}
         out['day'] = day
@@ -233,7 +250,7 @@ def get_pet(username: str, day: Optional[str] = None) -> Optional[dict]:
 
 
 def public_card(owner: str, viewer: Optional[str] = None, day: Optional[str] = None) -> Optional[dict]:
-    """What a public profile shows: breed, name, stage, bond — and whether this
+    """What a public profile shows: breed, name, stage, level, bond — and whether this
     viewer has already touched it today. None if the person has no cat."""
     day = day or today_key()
     with Session() as s:
@@ -241,8 +258,8 @@ def public_card(owner: str, viewer: Optional[str] = None, day: Optional[str] = N
         if row is None:
             return None
         _settle(s, row, day)
-        d = _row_dict(row)
-        out = {k: d[k] for k in ('breed', 'breed_zh', 'breed_en', 'name', 'stage', 'stage_zh', 'stage_en', 'bond')}
+        d = _row_dict(s, row)
+        out = {k: d[k] for k in ('breed', 'breed_zh', 'breed_en', 'name', 'stage', 'stage_zh', 'stage_en', 'level', 'bond')}
         out['touched_today'] = bool(viewer) and 'touch' in _done_today(s, owner, viewer, day)
         return out
 
@@ -269,15 +286,20 @@ def adopt(username: str, breed: str, name: str, day: Optional[str] = None) -> tu
     return get_pet(username, day), None
 
 
-def rename(username: str, name: str) -> tuple[Optional[dict], Optional[str]]:
-    name = clean_name(name)
-    if not name:
-        return None, f'Name is 1 to {MAX_NAME_CHARS} characters.'
+def update(username: str, name=None, breed=None) -> tuple[Optional[dict], Optional[str]]:
+    """Change the name, the breed, or both. Everything else stays as it is."""
+    if breed is not None and breed not in BREED_ORDER:
+        return None, 'Pick one of the ten breeds.'
+    if name is not None or breed is None:
+        name = clean_name(name)
+        if not name:
+            return None, f'Name is 1 to {MAX_NAME_CHARS} characters.'
     with Session() as s:
         row = s.get(Pet, username)
         if row is None:
             return None, 'No cat yet.'
-        row.name = name
+        row.name = name or row.name
+        row.breed = breed or row.breed
         s.commit()
     return get_pet(username), None
 

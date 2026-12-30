@@ -5,14 +5,16 @@ import { api } from '../api'
 import HandLoader from '../components/HandLoader'
 import Cat from '../components/CatArt'
 import CatLive from '../components/CatLive'
+import Modal from '../components/Modal'
+import { useToast } from '../components/ModuleShell'
 import { useI18n } from '../i18n'
 
 /**
  * /pet — the virtual cat.
  *
  * Two states: no cat yet (pick one of ten breeds, give it a name, adopt) and
- * a cat (the big drawing, three meters, three chores). The breed is fixed at
- * adoption; the name can change from the little pencil beside it. Every
+ * a cat (the big drawing, three meters, three chores). Name and breed can
+ * both change later; the level and everything else stay with the cat. Every
  * number on this page comes from the server — the decay is computed there
  * on read — so a reload is always the truth.
  */
@@ -33,6 +35,64 @@ const ACTIONS = [
 export function stageLabel(pet, lang) {
   if (!pet) return ''
   return (lang === 'zh' ? pet.stage_zh : pet.stage_en) || pet.stage_en || ''
+}
+
+// ── Breeds: the ten cards, for adopting and for changing breed later ───────
+function BreedPicker({ value, stage = 'kitten', onPick }) {
+  const { t } = useI18n()
+  return (
+    <div className="pet-breeds" role="group" aria-label={t('pet.breedGroup')}>
+      {BREEDS.map(slug => (
+        <button
+          key={slug}
+          type="button"
+          aria-pressed={value === slug}
+          className={'pet-breed' + (value === slug ? ' is-picked' : '')}
+          onClick={() => onPick(slug)}
+        >
+          <span className="pet-breed__art"><Cat breed={slug} stage={stage} size={88} title={t(`pet.breed.${slug}`)} /></span>
+          <span className="pet-breed__en">{t(`pet.breed.${slug}`)}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Tapping a card is the change: it is free and can be undone the same way. */
+function BreedDialog({ pet, setPet, onClose }) {
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(false)
+
+  const pick = async (breed) => {
+    if (busy) return
+    if (breed === pet.breed) { onClose(); return }
+    setBusy(true)
+    const d = await api.patch('/api/pet/me', { breed })
+    setBusy(false)
+    if (!d.ok) { setErr(true); return }
+    setPet(d.pet)
+    onClose()
+  }
+
+  return (
+    <Modal onClose={onClose} title={t('pet.changeBreed')} size="modal-lg">
+      {({ titleId }) => (
+        <>
+          <div className="modal-header">
+            <h5 className="modal-title fw-semibold" id={titleId}>{t('pet.changeBreed')}</h5>
+            <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
+          </div>
+          <div className="modal-body">
+            {err
+              ? <p className="pet-lead pet-error" role="alert">{t('pet.breedFailed')}</p>
+              : <p className="pet-lead">{t('pet.changeBreedLead')}</p>}
+            <BreedPicker value={pet.breed} stage={pet.stage} onPick={pick} />
+          </div>
+        </>
+      )}
+    </Modal>
+  )
 }
 
 // ── Adoption ───────────────────────────────────────────────────────────────
@@ -64,21 +124,7 @@ function Adopt({ onAdopted }) {
       <h2 id="pet-adopt-title" className="pet-h">{t('pet.adoptTitle')}</h2>
       <p className="pet-lead">{t('pet.adoptLead')}</p>
 
-      <div className="pet-breeds" role="radiogroup" aria-label={t('pet.breedGroup')}>
-        {BREEDS.map(slug => (
-          <button
-            key={slug}
-            type="button"
-            role="radio"
-            aria-checked={breed === slug}
-            className={'pet-breed' + (breed === slug ? ' is-picked' : '')}
-            onClick={() => pick(slug)}
-          >
-            <span className="pet-breed__art"><Cat breed={slug} stage="kitten" size={88} title={t(`pet.breed.${slug}`)} /></span>
-            <span className="pet-breed__en">{t(`pet.breed.${slug}`)}</span>
-          </button>
-        ))}
-      </div>
+      <BreedPicker value={breed} onPick={pick} />
 
       <form className="pet-adopt__form" onSubmit={submit}>
         <label className="pet-adopt__label" htmlFor="pet-name">{t('pet.nameLabel')}</label>
@@ -125,10 +171,11 @@ function Meter({ label, value }) {
 function Home({ pet, setPet }) {
   const { t, lang } = useI18n()
   const [busy, setBusy] = useState(null)       // action key while saving
-  const [toast, setToast] = useState(null)
+  const [toast, flash] = useToast(2200)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(pet.name)
   const [nameErr, setNameErr] = useState('')
+  const [choosing, setChoosing] = useState(false)   // the breed dialog
   const [stageSize, setStageSize] = useState(140)
   const editRef = useRef(null)
   const stageRef = useRef(null)
@@ -140,8 +187,6 @@ function Home({ pet, setPet }) {
     return () => window.removeEventListener('resize', pick)
   }, [])
 
-  const flash = (text) => { setToast(text); setTimeout(() => setToast(null), 2200) }
-
   const care = async (action) => {
     if (busy || pet.today?.[action]) return
     setBusy(action)
@@ -149,7 +194,8 @@ function Home({ pet, setPet }) {
     setBusy(null)
     if (!d.ok) { flash(d.error || t('pet.careFailed')); return }
     setPet(d.pet)
-    if (d.applied) flash(d.xp_added ? t('pet.xpAdded', { n: d.xp_delta }) : t('common.done'))
+    if (d.pet.level > pet.level) flash(t('pet.levelUp', { n: d.pet.level }))
+    else if (d.applied) flash(d.xp_added ? t('pet.xpAdded', { n: d.xp_delta }) : t('common.done'))
   }
 
   const startEdit = () => { setDraft(pet.name); setNameErr(''); setEditing(true); setTimeout(() => editRef.current?.focus(), 0) }
@@ -169,7 +215,7 @@ function Home({ pet, setPet }) {
   return (
     <section className="pet-home" aria-labelledby="pet-name-title">
       <div className="pet-stage" data-stage={pet.stage} ref={stageRef} aria-hidden="true">
-        <CatLive breed={pet.breed} stageRef={stageRef} size={stageSize} />
+        <CatLive key={pet.breed} breed={pet.breed} stageRef={stageRef} size={stageSize} />
       </div>
 
       <div className="pet-title">
@@ -197,8 +243,9 @@ function Home({ pet, setPet }) {
         )}
         {nameErr && <div className="pet-error" role="alert">{nameErr}</div>}
         <div className="pet-title__meta">
-          <span className="pet-pill">{stageLabel(pet, lang)}</span>
+          <span className="pet-pill">Lv.{pet.level} · {stageLabel(pet, lang)}</span>
           <span className="pet-title__breed">{t(`pet.breed.${pet.breed}`)}</span>
+          <button type="button" className="pet-title__swap" onClick={() => setChoosing(true)}>{t('pet.changeBreed')}</button>
         </div>
         <p className="pet-line">{pet.line}</p>
       </div>
@@ -226,9 +273,13 @@ function Home({ pet, setPet }) {
           )
         })}
       </div>
+      <p className="pet-done">
+        {pet.level_left ? t('pet.levelNext', { n: pet.level_left, level: pet.level + 1 }) : t('pet.levelMax')}
+      </p>
       {allDone && <p className="pet-done">{t('pet.allDone')}</p>}
 
-      {toast && <div className="pet-toast" role="status" aria-live="polite">{toast}</div>}
+      {choosing && <BreedDialog pet={pet} setPet={setPet} onClose={() => setChoosing(false)} />}
+      {toast && <div className="pet-toast" role="status" aria-live="polite">{toast.msg}</div>}
     </section>
   )
 }

@@ -119,7 +119,7 @@ function PetCard({ pet }) {
     <Link to='/pet' className='pet-card'>
       <span className='pet-card__art'><Cat breed={pet.breed} stage={pet.stage} size={56} title={pet.name} /></span>
       <span className='pet-card__body'>
-        <span className='pet-card__name'>{pet.name} <span className='pet-pill pet-pill--sm'>{lang === 'zh' ? (pet.stage_zh || pet.stage_en) : (pet.stage_en || pet.stage_zh)}</span></span>
+        <span className='pet-card__name'>{pet.name} <span className='pet-pill pet-pill--sm'>Lv.{pet.level} · {lang === 'zh' ? (pet.stage_zh || pet.stage_en) : (pet.stage_en || pet.stage_zh)}</span></span>
         <span className='pet-card__line'>{pet.line}</span>
       </span>
       <i className='fas fa-chevron-right pet-card__chev' aria-hidden='true' />
