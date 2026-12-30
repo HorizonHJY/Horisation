@@ -1,8 +1,8 @@
 {
-  "version": "1.1.32",
-  "display": "1.1.32",
-  "git_sha": "3edbef40",
-  "released_at": "2026-12-30T22:46:20Z",
-  "summary_zh": "在线五子棋有了排位局、八个段位和排行榜，房间也能分享链接，叫朋友来下。",
-  "summary_en": "Online Gomoku now has ranked games, eight ranks and a leaderboard, and you can share a link to your room to invite friends."
+  "version": "1.1.33",
+  "display": "1.1.33",
+  "git_sha": "cb1b3800",
+  "released_at": "2026-12-30T22:48:50Z",
+  "summary_zh": "宠物店里的六只小猫现在都会动了，页面也更清爽；设置页不再显示宠物卡片。",
+  "summary_en": "All six kittens in the pet shop now move, the pages are less cluttered, and the settings page no longer shows the pet card."
 }
