@@ -6218,17 +6218,17 @@ button.fr-chip:hover { filter: brightness(.96); }
   transition: border-color .15s ease, transform .15s ease, background .15s ease;
 }
 .pet-breed:hover { border-color: var(--border-medium); transform: translateY(-2px); }
-.pet-breed.is-picked { border-color: var(--accent); background: var(--accent-soft); }
+.pet-breed.is-picked { border-color: var(--accent-text); background: var(--accent-soft); }
 .pet-breed__art {
   display: grid; place-items: center; width: 100px; height: 100px; border-radius: 50%;
   background: var(--bg-subtle);
 }
-.pet-breed.is-picked .pet-breed__art { background: var(--bg-surface); }
 .pet-breed__en { font-size: .84rem; font-weight: 600; margin-top: 6px; white-space: nowrap; }
 /* In the dialog: every breed in view, three a row on a phone, two rows of five wider */
 .modal-body .pet-breeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; overflow: visible; padding: 0; }
-.modal-body .pet-breed { width: auto; padding-inline: 0; }
+.modal-body .pet-breed { width: auto; padding-inline: 0; overflow: hidden; }   /* the drawn cat's canvas is wider than its card */
 .modal-body .pet-breed__art { width: 88px; height: 88px; }
+.modal-body .pet-breed__en { white-space: normal; }
 @media (min-width: 992px) { .modal-body .pet-breeds { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; } }
 .pet-breed__zh { font-family: var(--font-serif-cn); font-size: .78rem; color: var(--text-muted); }
 
