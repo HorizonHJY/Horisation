@@ -3660,9 +3660,12 @@ const en = {
       "level": {
         "ice": "Easy",
         "normal": "Normal",
-        "adult": "Hard",
+        "adult": "18+",
         "random": "Random"
       },
+      "adultTitle": "This level has 18+ cards",
+      "adultMsg": "Some cards here are about adult topics and can be suggestive. Everyone playing must be 18 or older.",
+      "adultYes": "Everyone is 18+",
       "tag": {
         "plain": "Too plain",
         "awkward": "A bit awkward",

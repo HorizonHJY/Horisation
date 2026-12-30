@@ -145,6 +145,7 @@ def test_two_devices_at_once_win_one(reader):
 def test_won_face_shows_everywhere_until_switched_back(reader):
     a, b = reader('a'), reader('b')
     tarot_db.win_faces('a', ['first'], ('m00',))
+    tarot_db.win_faces('b', ['first'], ('m01',))             # else b's flip wins a random face, m00 once in 22
     img = lambda who: who.flip(2)['daily']['card']['img']    # noqa: E731
     assert img(a) == 'upgraded/m00.jpg'
     assert img(b) == 'm00.jpg'                               # only for the person who won it
