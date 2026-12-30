@@ -34,7 +34,7 @@ export default {
       ] },
       { h: '5. Tarot, BaZi and tests', body: [
         'Tarot, BaZi and personality tests are for fun and are not medical, legal, financial or psychological advice. Tarot and BaZi readings are written by an AI model.',
-        'To write a reading, your question and, for BaZi, the birth details you enter are sent to a third-party AI provider. You are asked once before the first time. See the Privacy Policy.',
+        'To write a reading, your question and, for BaZi, the birth details and gender you enter are sent to a third-party AI provider. You are asked once before the first time. See the Privacy Policy.',
       ] },
       { h: '6. Your account', body: [
         'You can write to us at any time to have your account closed. What is removed and what stays is described in the Privacy Policy.',
@@ -63,7 +63,7 @@ export default {
           'What happens between you and other members: friends, blocks, reports, price offers, meetups and deals.',
           'Messages: private chats and group chats. They are stored on the server so both sides can read them later. They are not end-to-end encrypted.',
           'Personal tools: memos, notes, birthdays, bills, tarot and BaZi readings (including the birth date, time, place and gender you enter, and the other person\'s in a compatibility reading), test results, game progress.',
-          'Use of the site: when you were last active, your sign-in sessions, how often you use the AI features, your points, and which listings you opened. When a visitor who is not signed in opens a listing, we keep a code worked out from the IP address, not the address itself.',
+          'Use of the site: when you were last active, your sign-in sessions, how often you use the AI features, your points, and which listings you opened. When a visitor who is not signed in opens a listing, the view is recorded with a code worked out from the IP address. The server\'s access log may hold IP addresses.',
           'Notifications: if you turn them on, the address your device gives us for sending them, and the type of browser.',
         ],
       ] },
@@ -83,21 +83,22 @@ export default {
       { h: '4. What others can see', body: [
         'Profiles, trade posts, housing posts, tasks, board messages, reviews and published travel guides are public: visitors who are not signed in can see them too. Your profile shows your username, display name, photo, bio, level, the date you joined and your zodiac sign (you can hide the sign in Settings). Your birthday and gender are not shown.',
         'Others can see whether you are online. Friends can see your farm and your MBTI result; you can keep the MBTI result to yourself or make it public.',
+        'Everyone in a group, including people who join later, can read its messages.',
         'Bills and travel plans: any signed-in member who has the code can open and change them. A trip\'s share link shows its name and number of days to anyone.',
         'Photos are stored at public web addresses: anyone who has the address can open one, including photos sent in chats.',
-        'Contact details start out visible only to you. You can show them to people you pick, or make them public; public includes visitors who are not signed in. Contact details you send in a chat stay in that chat.',
+        'Contact details start out visible only to you. You can show them to people you pick, or make them public; public includes visitors who are not signed in. Contact details you send in a chat stay in that chat; those you write in a wanted or housing post are public with it.',
         'An anonymous board post hides your name from others; the operator can still tell who posted it.',
-        'The operator and admins can access stored data to run the site, and reads private messages only when someone reports a problem to us or when safety or the law requires it.',
+        'The operator and admins can access stored data to run the site, and read private messages only when someone reports a problem to us or when safety or the law requires it.',
       ] },
       { h: '5. Cookies', body: [
-        'There are two: one keeps you signed in, one remembers your language. Other preferences, such as the theme, are kept in your browser. There are no tracking cookies.',
+        'Arch Bay itself uses two: one keeps you signed in, one remembers your language. Other preferences, such as the theme, are kept in your browser. There are no tracking cookies.',
       ] },
       { h: '6. Deleting things and closing your account', body: [
         'You can delete most of what you post, and photos of listings and housing posts go with them. You cannot delete private messages, tarot readings, reviews and votes yourself yet; write to us and we will handle it. Deleted BaZi and compatibility readings, group messages and profile wall posts are only no longer shown; the record stays on the server.',
         'To close your account, write to us with your username. We confirm that it is you and then close it.',
         [
           'The account itself is removed: username, password, profile and contact details.',
-          'Your profile photo, posts, messages and other records are not removed with it automatically. To have them removed too, say so in your email.',
+          'Your profile photo, posts, messages and other records are not removed with it automatically, and what stays still carries your username. To have them removed too, say so in your email.',
           'Your messages in groups stay, so that other people\'s conversations remain whole. Private chats disappear from the other person\'s list.',
         ],
         'Copies of the database kept for backup may still hold deleted data.',

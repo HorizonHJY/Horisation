@@ -182,8 +182,9 @@ try {
   // What the last page showed when it stopped.
   const page = opened.at(-1)
   if (page) {
-    problems.push(`stopped at ${page.url()}: ${(await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 400)}`)
-    await page.screenshot({ path: path.join(out, `${tag}-stopped.png`) })
+    const text = await page.locator('body').innerText().catch(err => err.message.split('\n')[0])
+    problems.push(`stopped at ${page.url()}: ${text.replace(/\s+/g, ' ').slice(0, 400)}`)
+    await page.screenshot({ path: path.join(out, `${tag}-stopped.png`) }).catch(() => {})
   }
 } finally {
   await browser.close()

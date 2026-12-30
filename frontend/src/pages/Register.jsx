@@ -152,7 +152,7 @@ export default function Register() {
         </div>
 
         <div style={{ pointerEvents: 'auto', width: '100%', maxWidth: 600 }}>
-          <div style={{
+          <div data-theme="light" data-bs-theme="light" style={{
             background: 'rgba(255,255,255,0.80)',
             backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
             borderRadius: 16, padding: 'clamp(1rem, 4vw, 2rem) clamp(1rem, 4vw, 2rem) clamp(0.8rem, 3vw, 1.75rem)',
