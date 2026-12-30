@@ -1,4 +1,7 @@
-/* The picture cards of /fun/tests, /fun/games and /fun/party. */
+/* The picture cards of /fun/tests, /fun/games and /fun/party.
+   The title has no icon and sits close to its cards. */
+.fun-group .page-head { margin-bottom: 8px; }
+@media (max-width: 767.98px) { .fun-group { --page-shell-top: 0px; } }
 .fun-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .fun-cards:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .fun-card {

@@ -1,5 +1,6 @@
 // Pure helpers for the Online Gomoku page. The rules live on the server
-// (Backend/Service/gomoku.py); nothing here decides a move, a win or a time.
+// (Backend/Service/gomoku.py), or in gomokuLocal.js against the computer;
+// nothing here decides a move, a win or a time.
 
 export const SIZE = 15
 export const CELL = 40           // board drawing units between two lines

@@ -242,6 +242,7 @@ const LINTED_FILES = [
   'pages/Undercover.jsx',
   'pages/fun/Gomoku.jsx',
   'pages/fun/OnlineGomoku.jsx',
+  'components/gomoku/ComputerGame.jsx',
   'components/gomoku/Dialogs.jsx',
   'components/gomoku/GomokuBoard.jsx',
   'components/gomoku/PlayerBar.jsx',

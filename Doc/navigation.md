@@ -30,7 +30,7 @@
 | `party` 聚会 | `/fun/party` | 真心话大冒险、谁是卧底、奶酪大盗、德州扑克计分 | 登录后 |
 
 - 每个玩法原来的地址都没变，新增的只有上面三个。
-- 卡片图片在 `frontend/public/fun/<card>.webp`（720 × 432），文案是 `nav.card.<card>`。
+- 卡片图片在 `frontend/public/fun/<card>.webp`（960 × 576），文案是 `nav.card.<card>`。换图时把 `FunGroup.jsx` 里图片地址的 `?v=` 加一，免得有人还看到缓存里的旧图。
 - 电脑左边宽 240px。窗口宽 1024px 以上默认打开，更窄默认收起；手动开关过的按 `localStorage['archbay.nav']` 里记的来。
 - 大类默认全部展开。手动折叠的记在 `localStorage['archbay.nav.folded']`；以前的 `archbay.nav.collapsed` 不再读取。
 - 左边不再有「最近」一栏（`recent.js` 已删）。

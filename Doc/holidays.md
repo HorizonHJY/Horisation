@@ -11,7 +11,7 @@ The main content area is never touched.
 | id | Days (America/Chicago, both ends included) | Top bar | Sidebar | Sign-in page |
 |---|---|---|---|---|
 | `christmas` | 21–27 December, every year | Santa's sleigh pulled by reindeer, a thin string of lights | A little snow at the bottom | A small tree on the card's top-right corner |
-| `springFestival` | New Year's Eve to the sixth day, listed by year. 2027: 5–11 February | A lion dance hopping along plum-blossom posts with firecrackers bouncing after it, two lanterns, a string of firecrackers going off at each end | Red tone only | A 福 on the card's top-right corner |
+| `springFestival` | New Year's Eve to the sixth day, listed by year. 2027: 5–11 February | A lion dance hopping along plum-blossom posts that run the length of the bar, with firecrackers bouncing after it; it leaps out on the right and in again on the left, round after round. Two lanterns, a string of firecrackers going off at each end | Red tone only | A 福 on the card's top-right corner |
 
 Spring Festival also turns the three surfaces red. It does so by giving the
 existing tokens (`--accent`, `--accent-text`, `--accent-solid`, `--brand-arch`,
@@ -83,4 +83,6 @@ and 1440, light and dark, English and Chinese: the decoration is present or
 absent, no holiday file is requested on an ordinary day, the bar keeps its
 height, nothing overflows sideways, every control still takes its own clicks,
 the moving part stays inside its track, and nothing moves under reduced motion.
-Set `SHOT_DIR` to write screenshots.
+Set `SHOT_DIR` to write screenshots. `tests/holiday-preview.mjs` records the top bar.
+A pull request that touches the holiday files runs both
+(`.github/workflows/holiday-preview.yml`) and keeps the result as an artifact.

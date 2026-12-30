@@ -60,10 +60,9 @@ html[data-holiday="springFestival"][data-theme="dark"] .sidebar {
   transform-origin: 50% 100%;
   will-change: transform;
 }
-.sf-lion__flip, .sf-lion__arc { width: 100%; height: 100%; }
+.sf-lion__arc { width: 100%; height: 100%; }
 .sf-lion__art { display: block; width: 100%; height: 100%; overflow: visible; }
-.sf-head, .sf-jaw, .sf-leg, .sf-tail, .sf-chaser { transform-box: fill-box; }
-.sf-head { transform-origin: 20% 80%; }
+.sf-jaw, .sf-leg, .sf-tail, .sf-chaser { transform-box: fill-box; }
 .sf-jaw { transform-origin: 0 0; }
 .sf-leg { transform-origin: 50% 0; }
 .sf-tail { transform-origin: 100% 100%; }
@@ -80,9 +79,6 @@ html[data-holiday="springFestival"][data-theme="dark"] .sidebar {
 .sf-track[data-phase="land"] .sf-chaser { animation: sf-chase .3s ease-in-out infinite; }
 .sf-track[data-phase="hop"] .sf-chaser__spark,
 .sf-track[data-phase="land"] .sf-chaser__spark { animation: sf-spark .2s steps(2, end) infinite; }
-/* At the far end: a shake of the head before turning back. */
-.sf-track[data-phase="greet"] .sf-head { animation: sf-greet .52s ease-in-out 4; }
-.sf-track[data-phase="greet"] .sf-tail { animation: sf-wag .3s ease-in-out 6; }
 
 @keyframes sf-wag {
   0%, 100% { transform: rotate(0deg); }
@@ -95,11 +91,6 @@ html[data-holiday="springFestival"][data-theme="dark"] .sidebar {
 @keyframes sf-spark {
   0%   { opacity: 1; transform: scale(.7) rotate(0deg); }
   100% { opacity: .2; transform: scale(1.25) rotate(40deg); }
-}
-@keyframes sf-greet {
-  0%, 100% { transform: rotate(0deg); }
-  30%      { transform: rotate(-9deg); }
-  70%      { transform: rotate(7deg); }
 }
 
 /* ── Lanterns: hang from the top edge and sway a little ───────────────────*/

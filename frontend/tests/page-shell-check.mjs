@@ -12,7 +12,7 @@
 //   content area's left edge, at the shared size, at the same top as every
 //   other page of the same kind;
 // - the page's outer block fills the content area (no page-level max-width);
-// - every page title starts with one icon, the sidebar's icon for that route,
+// - every page title (not the Fun group pages) starts with one icon, the sidebar's icon for that route,
 //   at the same size and gap relative to the title and centred on its text.
 //   A crop of each title is saved as <PREFIX>-title-<page>-<lang>-<width>.png.
 import fs from 'node:fs/promises'
