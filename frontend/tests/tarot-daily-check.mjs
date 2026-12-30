@@ -3,12 +3,10 @@
 // Seed: tests/seed-tarot-daily-check.py (user: tarotdaily / tarot-pass with
 // today's daily card and one answered follow-up). Flask on 5100, Vite on 5187.
 //
-// Signs in and navigates to Home; the DailyCard renders inline ReadingChat
-// under the card. Four shots at (zh, en) x (390, 1440) as
-// tarot-daily-<lang>-<width>.png. Smoke-check: card is on screen, the
-// footnote shows the per-day counter, both starter chips exist on empty
-// state. No AI needed (AI_ENABLED=0; new posts go through the fallback
-// that still enqueues the row).
+// Signs in, turns the card over on Home and opens its follow-ups. Four shots at
+// (zh, en) x (390, 1440) as tarot-daily-<lang>-<width>.png. Smoke-check: the
+// card, its streak strip and the answered follow-up are on screen. No AI needed
+// (AI_ENABLED=0).
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -55,6 +53,8 @@ for (const lang of langs) {
     } catch (e) {
       problems.push(`no Today's Card ${lang} ${width}`)
     }
+    await page.locator('button.tarot-flip').click()
+    await page.locator('.daily-ask__toggle').click()
     // Let the chat mount and load its history.
     await page.waitForTimeout(1500)
 
@@ -62,10 +62,8 @@ for (const lang of langs) {
     await page.screenshot({ path: path.join(OUT, fname), fullPage: true })
     console.log('wrote', fname)
 
-    // Smoke: counter line and the answered turn.
-    const body = await page.textContent('body')
-    const hasCounter = /追问.*(\d)\s*次/.test(body) || /today/i.test(body)
-    if (!hasCounter) problems.push(`no counter line ${lang} ${width}`)
+    if (await page.locator('.daily-streak').count() !== 1) problems.push(`no streak strip ${lang} ${width}`)
+    if (await page.locator('.daily-ask .rc__turn').count() !== 1) problems.push(`no answered follow-up ${lang} ${width}`)
 
     await context.close()
   }
