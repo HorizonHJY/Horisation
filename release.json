@@ -1,8 +1,8 @@
 {
-  "version": "1.1.14",
-  "display": "1.1.14",
-  "git_sha": "0d9ca41",
-  "released_at": "2026-12-29T22:25:14Z",
-  "summary_zh": "农场的地买齐后可以升级了，依次是红土、黑土、金土，收得更多，黑土和金土长得更快。",
-  "summary_en": "Once you own all your farm plots, you can upgrade their soil for bigger harvests, and the top two levels grow crops faster too."
+  "version": "1.1.15",
+  "display": "1.1.15",
+  "git_sha": "3f03522",
+  "released_at": "2026-12-30T04:08:19Z",
+  "summary_zh": "德扑入口换上了黑桃皇家同花顺和叠放的拱门筹码。",
+  "summary_en": "The poker tile now features a royal flush in spades and stacked Gateway Arch chips."
 }
