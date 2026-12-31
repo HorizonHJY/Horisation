@@ -3,7 +3,7 @@
 // shortcuts), repeat chip + summary, priority colour on the check ring plus
 // High / Low chips (three distinct colours, text contrast >= 4.5:1 in light
 // and dark), type chip (icon-only at 390, icon + text at 1440, title set),
-// type filter (request carries type=), date sections in Inbox but not in
+// type filter (request carries type=), date sections in To do but not in
 // Today, the ConfirmDialog on delete, no Refresh button, Enter / Esc in the
 // edit row, and that nothing overflows the page at either width. STRICT=1
 // also fails on the alignment checks (rail / heading / add row / task rows).
@@ -40,7 +40,7 @@ const memo = (id, content, extra = {}) => ({
   list_id: null, list_name: null, repeat_kind: 'none', repeat_interval: 1, repeat_days: null,
   completed_at: null, created_at: ts, updated_at: ts, ...extra,
 })
-// Sections expected in Inbox: overdue (m1), today (m2, m6), tomorrow (m3), later (m7), no date (m4, m5).
+// Sections expected in To do: overdue (m1), today (m2, m6), tomorrow (m3), later (m7), no date (m4, m5).
 const MEMOS = [
   memo('m1', '交房租', { due_date: shift(-2), due_time: '09:00', priority: 'high', type: 'bill' }),
   memo('m2', '健身 45 分钟', { due_date: shift(0), type: 'fitness', repeat_kind: 'weekdays', repeat_interval: 1, repeat_days: [1, 3, 5] }),
@@ -61,8 +61,8 @@ const LISTS = [
   { id: 'l2', name: 'A project with a very long name that must not stretch the row', color: '#2563eb', sort_order: 1, created_at: ts },
 ]
 const TEXT = {
-  zh: { due: '截止', today: '今天', weekly: '每周一、周三、周五', every2: '每 2 天', completed: '已完成', inbox: '收件箱', high: '高', low: '低', typeStudy: '学习', filterAll: '全部类型', sections: ['任务', '重要日子', '采买', '项目'], shopping: '购物清单' },
-  en: { due: 'Due', today: 'Today', weekly: 'Weekly: Mon, Wed, Fri', every2: 'Every 2 days', completed: 'Completed', inbox: 'Inbox', high: 'High', low: 'Low', typeStudy: 'Study', filterAll: 'All types', sections: ['Tasks', 'Important dates', 'Shopping', 'Projects'], shopping: 'Shopping list' },
+  zh: { due: '截止', today: '今天', weekly: '每周一、周三、周五', every2: '每 2 天', completed: '已完成', inbox: '待办', high: '高', low: '低', typeStudy: '学习', filterAll: '全部类型', sections: ['任务', '重要日子', '采买', '项目'], shopping: '购物清单' },
+  en: { due: 'Due', today: 'Today', weekly: 'Weekly: Mon, Wed, Fri', every2: 'Every 2 days', completed: 'Completed', inbox: 'To do', high: 'High', low: 'Low', typeStudy: 'Study', filterAll: 'All types', sections: ['Tasks', 'Important dates', 'Shopping', 'Projects'], shopping: 'Shopping list' },
 }
 
 async function mock(context, lang) {
@@ -245,7 +245,7 @@ async function run({ lang, width, theme }) {
   check(near(m.dueChip.y, m.addTime.y), `due chip y ${m.dueChip.y} vs time y ${m.addTime.y}`)
   check(m.typeOptions.length === 11 && m.typeOptions.includes('grocery') && m.typeOptions[0] === 'general' && m.typeOptions.includes('study') && m.typeOptions.includes('bill'), `type options ${m.typeOptions.join(',')}`)
   check(m.filterOptions[0] === T.filterAll && m.filterOptions.length === 11, `filter options ${m.filterOptions.slice(0, 3).join('|')} (${m.filterOptions.length})`)
-  // Inbox sections: overdue / today / tomorrow / later / no date (no "week" bucket in the mock).
+  // To do sections: overdue / today / tomorrow / later / no date (no "week" bucket in the mock).
   check(m.groups.length === 5, `inbox sections: ${m.groups.join(' | ')}`)
   check(JSON.stringify(m.groupCounts) === JSON.stringify([1, 2, 1, 1, 2]), `section sizes ${JSON.stringify(m.groupCounts)}`)
   // Repeat summaries on the rows (title of the repeat icon).
