@@ -1,8 +1,8 @@
 {
-  "version": "1.1.48",
-  "display": "1.1.48",
-  "git_sha": "c9d28a5c",
-  "released_at": "2026-12-31T19:37:48Z",
-  "summary_zh": "没登录时在旅行攻略页点「我的行程」，会先弹出注册和登录提示，不再直接跳走；登录后直接到你的行程。",
-  "summary_en": "Tapping My Trips on the travel guides without an account now asks you to sign up or sign in first instead of jumping away, and signing in takes you to your trips."
+  "version": "1.1.49",
+  "display": "1.1.49",
+  "git_sha": "84ff2101",
+  "released_at": "2026-12-31T20:40:32Z",
+  "summary_zh": "连签可能抽到已有的塔罗牌，多出来的可以在「图鉴」里送给好友。",
+  "summary_en": "A flipping streak can now bring a tarot card you already have, and you can give the spare to a friend from your album."
 }
