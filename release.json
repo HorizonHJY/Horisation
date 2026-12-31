@@ -1,8 +1,8 @@
 {
-  "version": "1.1.44",
-  "display": "1.1.44",
-  "git_sha": "1c69e678",
-  "released_at": "2026-12-31T14:12:30Z",
-  "summary_zh": "备忘录换了新页面：今天、明天、本周一眼看到，重要日子和采买清单分开放，添加时日期、重要程度和标签就在键盘上面，还能设每月和每年重复。",
-  "summary_en": "Memo has a new page: today, tomorrow and this week at a glance, special days and shopping kept apart, date, priority and tags right above the keyboard, and monthly or yearly repeats."
+  "version": "1.1.45",
+  "display": "1.1.45",
+  "git_sha": "98a41d84",
+  "released_at": "2026-12-31T15:55:53Z",
+  "summary_zh": "好去处的餐厅可以按价格、味道、分量打分了，总分和每条评论的右上角都会盖上评定的戳。",
+  "summary_en": "You can now rate restaurants in Places on price, taste and portion, and the overall score is worked out for you."
 }
