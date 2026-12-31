@@ -1,8 +1,8 @@
 {
-  "version": "1.1.45",
-  "display": "1.1.45",
-  "git_sha": "98a41d84",
-  "released_at": "2026-12-31T15:55:53Z",
-  "summary_zh": "好去处的餐厅可以按价格、味道、分量打分了，总分和每条评论的右上角都会盖上评定的戳。",
-  "summary_en": "You can now rate restaurants in Places on price, taste and portion, and the overall score is worked out for you."
+  "version": "1.1.46",
+  "display": "1.1.46",
+  "git_sha": "1b2cf008",
+  "released_at": "2026-12-31T17:03:47Z",
+  "summary_zh": "好去处的餐厅列表上也能看到评定的戳了，手机上点右上角的图标可以选一行两个或一行一个。",
+  "summary_en": "On your phone, tap the icon at the top right of the restaurant list in Places to show one or two restaurants per row."
 }
