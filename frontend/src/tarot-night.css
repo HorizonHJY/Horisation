@@ -45,7 +45,6 @@
 
 .tarot-table { padding: 28px 32px 36px; }
 .tarot-table .tarot__title { color: var(--t-gilt); font-size: clamp(1.45rem, 3vw, 2rem); }
-.tarot-table .page-head__icon { color: inherit; }
 .tarot-table .tarot__head-link { background: #160d29c7; }
 .tarot-table .tarot__subtitle { margin-bottom: 16px; }
 .tarot-table .tarot__instruction { min-height: 60px; margin-bottom: 8px; }

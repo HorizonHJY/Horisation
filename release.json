@@ -1,8 +1,8 @@
 {
-  "version": "1.1.37",
-  "display": "1.1.37",
-  "git_sha": "6a968ba9",
-  "released_at": "2026-12-31T03:51:50Z",
-  "summary_zh": "外观和温度单位现在跟着账号走，换设备登录也一样；没选过外观的人默认看到浅色。",
-  "summary_en": "Your appearance and temperature unit now follow your account to every device you sign in on, and anyone who hasn't chosen an appearance sees light."
+  "version": "1.1.38",
+  "display": "1.1.38",
+  "git_sha": "ca13f3e8",
+  "released_at": "2026-12-31T04:30:37Z",
+  "summary_zh": "页面标题和玩乐卡片的名字前面不再放小图标，看起来更干净。",
+  "summary_en": "Page titles and the Fun cards no longer carry a small icon, for a cleaner look."
 }

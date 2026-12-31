@@ -1,6 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { PageIcon } from '../components/PageShell'
-import { pageIcon } from '../nav'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useI18n, pick } from '../i18n'
@@ -182,7 +180,7 @@ export default function TarotHistory() {
       <div className="tarot__inner tarot-hist">
         <div className="tarot__head">
           <div>
-            <h1 className="tarot__title"><PageIcon icon={pageIcon('/tarot/history')} inline />{t('tarot.hist.title')}</h1>
+            <h1 className="tarot__title">{t('tarot.hist.title')}</h1>
             <p className="tarot__subtitle">{t('tarot.hist.subtitle')}</p>
           </div>
           <Link to="/tarot" className="tarot__head-link back-on-desktop">

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Heart, MessageCircle, Undo2, X } from 'lucide-react'
 import { api } from '../api'
-import { pageIcon } from '../nav'
 import { useAuth } from '../App'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import PageShell from '../components/PageShell'
@@ -120,7 +119,7 @@ function Round() {
     </button>
   )
   return (
-    <PageShell title={t('market.rail.title')} icon={pageIcon('/market')} actions={savedLink} className="swipe-page">
+    <PageShell title={t('market.rail.title')} actions={savedLink} className="swipe-page">
       <Toast toast={toast} assertive />
       {!deck.data ? <LoadState of={deck} /> : (
         <>
