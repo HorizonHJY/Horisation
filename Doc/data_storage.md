@@ -199,6 +199,30 @@ rules. Cover replacement commits its new key before cleaning the old R2 object;
 DB failure cleans the new object, and entry deletion cleans its stored cover.
 See [Places](places.md) for API, field limits and test instructions.
 
+### Tables: `place_comments`, `place_comment_votes`
+
+Same module, created by the same `create_all`. Rows go with their place or comment.
+
+`place_comments`: one per member and place, unique index `ux_place_comments_place_user(place_id, username)`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | VARCHAR(36) | UUID PK |
+| place_id | VARCHAR(36) NOT NULL | `places.id` |
+| username | VARCHAR(100) NOT NULL | Author |
+| score | REAL NOT NULL | 0–5, in 0.5 steps; part of the place's total |
+| text | VARCHAR(500) NOT NULL | Plain text |
+| created_at / updated_at | DATETIME NOT NULL | UTC |
+
+`place_comment_votes`: PK `(comment_id, username)`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| comment_id | VARCHAR(36) | `place_comments.id` |
+| username | VARCHAR(100) | Voter. Only the `horizon` role can read it; everyone else gets counts |
+| value | INTEGER NOT NULL | 1 like, -1 dislike; taking it back deletes the row |
+| created_at | DATETIME NOT NULL | UTC |
+
 ---
 
 ### Table: `user`
@@ -293,7 +317,7 @@ both write endpoints accept an optional `label_zh`.
 
 ### Table: `listing_favorites`
 
-A member's saved listings (the heart on a listing, a right swipe on `/market/swipe`). Private: only that member reads their rows; no seller-facing payload carries who saved or how many.
+A member's saved listings (the heart on a listing, a right swipe on `/market/swipe`). Who saved is private: only that member reads their rows. How many saved a listing is public: every listing dict carries `favorite_count` (`Listing.favorite_count`, a correlated count read in the listing's own SELECT).
 
 | Column | Type | Notes |
 |--------|------|-------|
@@ -438,7 +462,7 @@ Added 2026-12-30 by `gomoku_db.init_gomoku_db()`. The only record of points: a p
 | message_id | TEXT (UUID) | PK，私聊或群聊消息 |
 | username | TEXT | PK，一个人对一条消息只有一个反应 |
 | room | TEXT | `room_key` 或群 id，indexed；删群时一起删 |
-| emoji | TEXT | `frontend/src/lib/reactions.json` 里的 id，只加不改名 |
+| emoji | TEXT | `frontend/src/lib/reactions.json` 里的 id，或 `moreReactions.json` 里的字符（加号里的），只加不改名 |
 | created_at | DATETIME | UTC |
 
 > 2026-12-30 加，启动时自动建表。旧消息没有反应，也没有引用。

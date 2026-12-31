@@ -109,6 +109,17 @@ def test_private_reaction_is_one_a_person(api):
     assert market_db.get_unread_counts('bob') == {}   # a reaction is not a new message
 
 
+def test_the_reactions_behind_the_plus_fit_the_column_and_are_the_only_ones(api):
+    message = say('bob', 'Hello')
+    size = market_db.MessageReaction.emoji.type.length
+    assert len(set(market_db.REACTIONS)) == len(market_db.REACTIONS)
+    assert max(map(len, market_db.REACTIONS)) <= size
+    assert react(api, message['id'], '🔥').json['message']['reactions'] == [{'username': 'alice', 'emoji': '🔥'}]
+    for other in ('hi', '', '🔥🔥', '👍', '👍🏽', '👨‍👩‍👧', ' 🔥', ['🔥'], 7):   # 👍 is stored as its id
+        assert react(api, message['id'], other).status_code == 400
+    assert history(api)[message['id']]['reactions'] == [{'username': 'alice', 'emoji': '🔥'}]
+
+
 def test_private_actions_are_closed_to_everyone_else(api):
     message = say('alice', 'Hello')
     assert react(api, message['id'], 'fire').status_code == 400
@@ -205,6 +216,8 @@ def test_group_reactions(api, group, pushed):
         ('bob', 'heart'), ('carol', 'like')}
     assert ('group_message', 'user_alice', {'group_id': group.gid}) in pushed
     assert react('fire', 'bob') == 400
+    assert react('🎉', 'bob') == 200
+    assert {'username': 'bob', 'emoji': '🎉'} in group.read()[message['id']]['reactions']
     assert group('PUT', f"/messages/{message['id']}/reaction", 'bob', json=[1]).status_code == 400
     assert len(group.read()[message['id']]['reactions']) == 2
     assert react('like', 'boss') == 403    # not a member

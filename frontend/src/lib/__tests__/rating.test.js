@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { starAt, weightedScore } from '../rating.js'
+import { starAt, verdictTier, weightedScore } from '../rating.js'
 
 // Same cases as tests/test_places.py, so the preview matches the saved total.
 const weights = { rating_value: 25, rating_taste: 50, rating_portion: 25 }
@@ -25,4 +25,9 @@ test('a click picks the half star under it', () => {
   assert.equal(starAt(100, 100), 5)
   assert.equal(starAt(-3, 100), 0.5)
   assert.equal(starAt(120, 100), 5)
+})
+
+test('the verdict follows the number shown, to one decimal', () => {
+  const tiers = { top: [5, 4.8, 4.76], great: [4.74, 4.4, 4.35], good: [4.34, 3.8, 3.76], fair: [3.74, 3, 2.96], poor: [2.94, 0] }
+  for (const [tier, scores] of Object.entries(tiers)) for (const n of scores) assert.equal(verdictTier(n), tier, String(n))
 })

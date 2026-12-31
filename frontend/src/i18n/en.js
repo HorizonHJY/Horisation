@@ -85,9 +85,9 @@ const en = {
     }
   },
   "places": {
+    "all": "All",
     "add": "+ Add place",
     "edit": "Edit place",
-    "back": "Back to Places",
     "empty": "No places yet.",
     "notFound": "This place could not be found.",
     "draft": "Unpublished",
@@ -96,7 +96,26 @@ const en = {
     "topDishes": "Top dishes",
     "total": "Overall",
     "score": "Rating",
-    "weight": "{n}% of total",
+    "verdict": {
+      "top": "",
+      "great": "",
+      "good": "",
+      "fair": "",
+      "poor": ""
+    },
+    "comments": {
+      "title": "Comments",
+      "write": "Write a comment",
+      "editMine": "Edit my comment",
+      "post": "Post",
+      "more": "More",
+      "showAll": "Show all {n}",
+      "fold": "Show less",
+      "like": "Like",
+      "dislike": "Dislike",
+      "votes": "Who liked and disliked",
+      "deleteTitle": "Delete this comment?"
+    },
     "part": {
       "rating_value": "Price",
       "rating_taste": "Taste",
@@ -128,6 +147,26 @@ const en = {
     "deleted": "Place deleted.",
     "deleteTitle": "Delete place?",
     "deleteBody": "This place and its cover will be permanently removed.",
+    "import": {
+      "open": "Import",
+      "text": "Restaurants",
+      "preview": "Preview",
+      "edit": "Edit text",
+      "create": "Add {n}",
+      "done": "Done",
+      "line": "Line {n}",
+      "group": {
+        "error": "To fix",
+        "skipped": "Same name, skipped",
+        "new": "To add",
+        "added": "Added"
+      },
+      "problem": {
+        "BAD_LINE": "Write it as: name | cuisine | address",
+        "BAD_CUISINE": "No such cuisine",
+        "BAD_PLACE": "Name is empty or over 80 characters, or the address is over 200"
+      }
+    },
     "field": {
       "category": "Category",
       "cuisine": "Cuisine",
@@ -165,6 +204,32 @@ const en = {
       "easy": "Easy",
       "moderate": "Moderate",
       "hard": "Hard"
+    }
+  },
+  "moderation": {
+    "report": {
+      "action": "Report",
+      "title": "Report this",
+      "why": "What is wrong with it?",
+      "submit": "Send report",
+      "done": "Report sent. Thank you.",
+      "already": "You already reported this. We have it.",
+      "reasons": {
+        "spam": "Spam or advertising",
+        "scam": "Scam or fraud",
+        "harassment": "Harassment or bullying",
+        "sexual": "Sexual content",
+        "violence": "Violence or threats",
+        "illegal": "Illegal goods or activity",
+        "privacy": "Shares someone's private information",
+        "other": "Something else"
+      },
+      "errors": {
+        "SELF_REPORT": "You cannot report your own content.",
+        "TARGET_NOT_FOUND": "This is no longer here.",
+        "INVALID_REPORT": "Pick a reason and try again.",
+        "generic": "Could not send the report. Try again."
+      }
     }
   },
   "rating": {
@@ -640,6 +705,7 @@ const en = {
       "quoteGone": "Original message is not available",
       "quoteNotLoaded": "That message is older. Scroll up to find it.",
       "reactedBy": "{emoji}: {names}",
+      "moreReactions": "More emoji",
       "failed": "That did not work. Try again.",
       "react": {
         "like": "Like",
@@ -1567,13 +1633,13 @@ const en = {
       "skip": "Skip",
       "save": "Save",
       "undo": "Undo last card",
-      "done": "That's all for today",
-      "again": "Go again",
+      "more": "See more",
+      "again": "Look again",
       "toMarket": "Open Market",
       "saveFailed": "Couldn't save it. Please try again."
     },
     "rail": {
-      "title": "Today's shelf",
+      "title": "Today's picks",
       "all": "All",
       "cardAria": "{title} — {price}"
     },
@@ -1858,6 +1924,8 @@ const en = {
       "sellerListings": "View listings from {name}",
       "views_one": "{n} view",
       "views_other": "{n} views",
+      "favorites_one": "{n} save",
+      "favorites_other": "{n} saves",
       "reviews_one": "{n} review",
       "reviews_other": "{n} reviews",
       "reservedForYouAt": "Reserved for you · {amount}"
@@ -2469,6 +2537,12 @@ const en = {
     "COVER_UPLOAD_FAILED": "Cover upload failed. Please try again.",
     "BAD_PLACE": "Check the fields, length limits and numeric ranges.",
     "PLACE_NOT_FOUND": "Place not found.",
+    "BAD_COMMENT": "Give a score and write 1 to 500 characters.",
+    "COMMENT_NOT_FOUND": "This comment is no longer here.",
+    "COMMENT_HIDDEN": "Your comment was hidden, so it cannot be changed.",
+    "BAD_VOTE": "That did not go through. Try again.",
+    "OWN_COMMENT": "You cannot vote on your own comment.",
+    "BAD_IMPORT": "Paste 1 to {max} lines at a time.",
     "BAD_CUISINE": "Choose a cuisine for restaurants only.",
     "BAD_CATEGORY": "Choose a valid category.",
     "BAD_DUE_TIME": "Time must be HH:MM (24-hour).",

@@ -1,0 +1,19 @@
+/* The word and the brush ring beside a total. To change the lettering, swap
+   verdict.woff2 for a subset of another font with the same characters:
+     pyftsubset <font>.ttf --text=夯顶级人上拉完了NPC --flavor=woff2
+   Now Ma Shan Zheng, SIL Open Font License 1.1 (OFL.txt). */
+@font-face { font-family: 'Verdict'; src: url('./verdict.woff2') format('woff2'); font-display: block; }
+.verdict {
+  --ink: #b3372b;
+  position: relative; flex: none; display: grid; place-items: center;
+  width: 88px; height: 88px; transform: rotate(-7deg);
+  color: var(--ink); font-family: 'Verdict', cursive; font-size: 23px; line-height: 1; white-space: nowrap;
+}
+.verdict::before {
+  content: ''; position: absolute; inset: 0; background: currentColor;
+  -webkit-mask: url('./ring.svg') center / contain no-repeat; mask: url('./ring.svg') center / contain no-repeat;
+}
+.verdict[data-tier="top"] { font-size: 54px; }
+.verdict[data-tier="great"] { font-size: 33px; }
+.verdict[data-tier="fair"] { font-size: 40px; }
+[data-theme="dark"] .verdict { --ink: #ee8a78; }

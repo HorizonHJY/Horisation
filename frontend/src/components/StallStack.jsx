@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import SwipeDeck from './SwipeDeck'
 
-/** Today's shelf on the home page: the swipe stack, still, fanned out like a
+/** Today's picks on the home page: the swipe stack, still, fanned out like a
  *  hand of cards, as one link to /market/swipe. `items` are the deck's
  *  listings, top first. The fan opens once when it first scrolls into view. */
 export default function StallStack({ items }) {

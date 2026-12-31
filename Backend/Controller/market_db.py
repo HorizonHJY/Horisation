@@ -24,7 +24,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import aliased, declarative_base, selectinload, sessionmaker, relationship
+from sqlalchemy.orm import aliased, column_property, declarative_base, selectinload, sessionmaker, relationship
 
 from Backend.Service.recurrence import advance_due, parse_days
 from Backend.Service.stickers import clip as clip_stickers
@@ -273,8 +273,8 @@ class ListingClick(Base):
 
 
 class ListingFavorite(Base):
-    """A member's saved listing. Private: only that member reads it, the
-    seller never learns who or how many."""
+    """A member's saved listing. Who saved is private: only that member reads
+    the row. How many saved a listing is public (`Listing.favorite_count`)."""
     __tablename__ = 'listing_favorites'
 
     id         = Column(Integer, primary_key=True, autoincrement=True)
@@ -285,6 +285,17 @@ class ListingFavorite(Base):
     __table_args__ = (
         UniqueConstraint('username', 'listing_id', name='uq_listing_favorites_user_listing'),
     )
+
+
+# How many members saved a listing, read with every Listing row in its own
+# SELECT. Correlated to the listing only, so a join with ListingFavorite
+# (get_favorites) still counts every saver.
+Listing.favorite_count = column_property(
+    select(func.count(ListingFavorite.id))
+    .where(ListingFavorite.listing_id == Listing.id)
+    .correlate_except(ListingFavorite)
+    .scalar_subquery(),
+)
 
 
 class Category(Base):
@@ -995,7 +1006,8 @@ def db_update_user(username: str, **fields) -> bool:
 
 
 def db_delete_user(username: str) -> bool:
-    from .gomoku_db import GomokuScore   # it imports this module
+    from .gomoku_db import GomokuScore   # these import this module
+    from .places_db import PlaceCommentVote
     with Session() as s:
         u = s.query(User).filter_by(username=username).first()
         if not u:
@@ -1003,6 +1015,7 @@ def db_delete_user(username: str) -> bool:
         s.query(UserSeenMark).filter_by(username=username).delete()
         s.query(GomokuScore).filter_by(username=username).delete()   # whoever takes the name next starts at 0
         s.query(ListingFavorite).filter_by(username=username).delete()
+        s.query(PlaceCommentVote).filter_by(username=username).delete()
         s.delete(u)
         s.commit()
         return True
@@ -1209,6 +1222,7 @@ def _listing_to_dict(listing: Listing, seller_user: 'User | None' = None) -> dic
         'status':           listing.status,
         'reserved_for':     getattr(listing, 'reserved_for', None) or None,
         'view_count':       listing.view_count or 0,
+        'favorite_count':   listing.favorite_count or 0,
         'click_count':      listing.click_count or 0,
         'created_at':       listing.created_at.isoformat(),
         'updated_at':       listing.updated_at.isoformat(),
@@ -1526,7 +1540,7 @@ def count_listings(status: str = 'active', exclusion=None) -> int:
         return query.count()
 
 
-# ── Home rail (Today's shelf) ───────────────────────────────────────────
+# ── Home rail (Today's picks) ───────────────────────────────────────────
 # Three deterministic slots chosen once per (day, seed):
 #   hot    — active + has image, highest view_count (ties: newer wins)
 #   fresh  — active + has image, newest created_at (not already hot)
@@ -2799,9 +2813,12 @@ def _group_card(s, g, username):
     return result
 
 
-# Shared with the site, which draws them. Ids are stored: add freely, never rename or drop.
-with open(os.path.join(BASE_DIR, 'frontend', 'src', 'lib', 'reactions.json'), encoding='utf-8') as _f:
-    REACTIONS = tuple(json.load(_f))
+# Shared with the site, which draws them: the seven by id, then the ones behind the +, stored
+# as the character itself. Both are stored: add freely, never rename or drop.
+REACTIONS = ()
+for _name in ('reactions.json', 'moreReactions.json'):
+    with open(os.path.join(BASE_DIR, 'frontend', 'src', 'lib', _name), encoding='utf-8') as _f:
+        REACTIONS += tuple(json.load(_f))
 
 
 def add_message_context(model, room, messages, allows, hidden_users=frozenset()):

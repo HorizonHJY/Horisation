@@ -86,9 +86,9 @@ const zh = {
     }
   },
   "places": {
+    "all": "全部",
     "add": "+ 新增",
     "edit": "编辑好去处",
-    "back": "返回好去处",
     "empty": "暂无好去处。",
     "notFound": "找不到这个好去处。",
     "draft": "未发布",
@@ -97,7 +97,26 @@ const zh = {
     "topDishes": "推荐菜",
     "total": "总分",
     "score": "评分",
-    "weight": "占 {n}%",
+    "verdict": {
+      "top": "夯",
+      "great": "顶级",
+      "good": "人上人",
+      "fair": "NPC",
+      "poor": "拉完了"
+    },
+    "comments": {
+      "title": "评论",
+      "write": "写评论",
+      "editMine": "修改我的评论",
+      "post": "发布",
+      "more": "更多",
+      "showAll": "展开全部 {n} 条",
+      "fold": "收起",
+      "like": "赞",
+      "dislike": "踩",
+      "votes": "谁点的赞和踩",
+      "deleteTitle": "删除这条评论？"
+    },
     "part": {
       "rating_value": "价格",
       "rating_taste": "味道",
@@ -129,6 +148,26 @@ const zh = {
     "deleted": "好去处已删除。",
     "deleteTitle": "删除好去处？",
     "deleteBody": "此条目及其封面将被永久删除。",
+    "import": {
+      "open": "批量导入",
+      "text": "店铺",
+      "preview": "预览",
+      "edit": "修改文字",
+      "create": "新建 {n} 家",
+      "done": "完成",
+      "line": "第 {n} 行",
+      "group": {
+        "error": "要改",
+        "skipped": "同名，跳过",
+        "new": "新建",
+        "added": "已新建"
+      },
+      "problem": {
+        "BAD_LINE": "要写成：店名 | 菜系 | 地址",
+        "BAD_CUISINE": "没有这个菜系",
+        "BAD_PLACE": "店名是空的或超过 80 字，或者地址超过 200 字"
+      }
+    },
     "field": {
       "category": "分类",
       "cuisine": "菜系",
@@ -166,6 +205,32 @@ const zh = {
       "easy": "简单",
       "moderate": "中等",
       "hard": "困难"
+    }
+  },
+  "moderation": {
+    "report": {
+      "action": "举报",
+      "title": "举报这条内容",
+      "why": "它有什么问题？",
+      "submit": "提交举报",
+      "done": "举报已提交，谢谢。",
+      "already": "你已经举报过这条内容，我们收到了。",
+      "reasons": {
+        "spam": "垃圾信息或广告",
+        "scam": "诈骗",
+        "harassment": "骚扰或欺凌",
+        "sexual": "色情内容",
+        "violence": "暴力或威胁",
+        "illegal": "违法物品或行为",
+        "privacy": "泄露他人隐私",
+        "other": "其他"
+      },
+      "errors": {
+        "SELF_REPORT": "不能举报自己的内容。",
+        "TARGET_NOT_FOUND": "这条内容已经不在了。",
+        "INVALID_REPORT": "请选一个原因再试。",
+        "generic": "举报没有提交成功，请再试一次。"
+      }
     }
   },
   "rating": {
@@ -639,6 +704,7 @@ const zh = {
       "quoteGone": "原消息已不可见",
       "quoteNotLoaded": "原消息比较早，往上翻就能看到。",
       "reactedBy": "{emoji}：{names}",
+      "moreReactions": "更多表情",
       "failed": "操作没有成功，请重试。",
       "react": {
         "like": "赞",
@@ -1560,13 +1626,13 @@ const zh = {
       "skip": "跳过",
       "save": "收藏",
       "undo": "撤销上一张",
-      "done": "今天的看完了",
+      "more": "看更多",
       "again": "再看一遍",
       "toMarket": "去集市",
       "saveFailed": "收藏没成功，请再试一次。"
     },
     "rail": {
-      "title": "今日摊位",
+      "title": "今日推荐",
       "all": "全部",
       "cardAria": "{title} — {price}"
     },
@@ -1840,6 +1906,7 @@ const zh = {
       "open": "打开商品：{title}{status}",
       "sellerListings": "查看 {name} 的商品",
       "views": "{n} 次浏览",
+      "favorites": "{n} 次收藏",
       "reviews": "{n} 条评价",
       "reservedForYouAt": "已为你预留 · {amount}"
     },
@@ -2434,6 +2501,12 @@ const zh = {
     "COVER_UPLOAD_FAILED": "封面上传失败，请重试。",
     "BAD_PLACE": "请检查字段、长度限制和数值范围。",
     "PLACE_NOT_FOUND": "找不到这个好去处。",
+    "BAD_COMMENT": "请打分并写下 1 到 500 个字。",
+    "COMMENT_NOT_FOUND": "这条评论已经不在了。",
+    "COMMENT_HIDDEN": "你的评论已被隐藏，不能再改。",
+    "BAD_VOTE": "没点成功，请再试一次。",
+    "OWN_COMMENT": "不能给自己的评论点赞或踩。",
+    "BAD_IMPORT": "一次贴 1 到 {max} 行。",
     "BAD_CUISINE": "餐厅必须选择菜系，其他分类不设菜系。",
     "BAD_CATEGORY": "请选择有效分类。",
     "BAD_DUE_TIME": "时间必须是 HH:MM（24 小时制）。",

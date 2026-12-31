@@ -629,6 +629,7 @@ export default function App() {
             <Route path="/friends"           element={<PrivateRoute><Friends /></PrivateRoute>} />
             <Route path="/groups"            element={<PrivateRoute><ToChat /></PrivateRoute>} />
             <Route path="/places"            element={<PrivateRoute><Places /></PrivateRoute>} />
+            <Route path="/places/c/:section" element={<PrivateRoute><Places /></PrivateRoute>} />
             <Route path="/places/:placeId"   element={<PrivateRoute><Places /></PrivateRoute>} />
             <Route path="/travel"            element={<TravelRoute />} />
             <Route path="/t/:planId"          element={<PrivateRoute><TravelShareRedirect /></PrivateRoute>} />

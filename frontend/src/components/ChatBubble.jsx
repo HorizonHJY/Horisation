@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useI18n } from '../i18n'
 import REACTIONS from '../lib/reactions.json'
+import MORE_REACTIONS from '../lib/moreReactions.json'
 import { nameStickers, typeStickers } from '../lib/stickers'
 
 /* A message in a chat with a friend or a group: the bubble, the message it
@@ -9,6 +10,10 @@ import { nameStickers, typeStickers } from '../lib/stickers'
 
 const HOLD_MS = 450        // before Android's own long press (500), so only one of them acts
 const HOLD_SLACK = 10      // px a resting finger may drift; more is a scroll
+
+/* A reaction from the + is stored as the character itself, and a screen reader knows its name. */
+const faceOf = (emoji) => REACTIONS[emoji] || emoji
+const nameOfFace = (t, emoji) => REACTIONS[emoji] ? t(`friends.msg.react.${emoji}`) : emoji
 
 /**
  * `message` needs id, reply_to and reactions; `isMe` puts it on the right.
@@ -51,7 +56,7 @@ export function ChatBubble({ message, isMe, me, nameOf, quote, onQuote, actions,
     },
   }
 
-  const counts = Object.keys(REACTIONS)
+  const counts = [...new Set([...Object.keys(REACTIONS), ...(message.reactions || []).map(r => r.emoji)])]
     .map(emoji => ({ emoji, by: (message.reactions || []).filter(r => r.emoji === emoji).map(r => nameOf(r.username)) }))
     .filter(r => r.by.length > 0)
 
@@ -67,11 +72,11 @@ export function ChatBubble({ message, isMe, me, nameOf, quote, onQuote, actions,
       {counts.length > 0 && (
         <span className="fr-reacts">
           {counts.map(({ emoji, by }) => {
-            const who = t('friends.msg.reactedBy', { emoji: t(`friends.msg.react.${emoji}`), names: by.join(t('common.listSep')) })
+            const who = t('friends.msg.reactedBy', { emoji: nameOfFace(t, emoji), names: by.join(t('common.listSep')) })
             return (
               <button key={emoji} type="button" className="fr-react" onClick={() => react(emoji)}
                       aria-pressed={mine === emoji} aria-label={who} title={who}>
-                {REACTIONS[emoji]}{by.length > 1 && <span>{by.length}</span>}
+                {faceOf(emoji)}{by.length > 1 && <span>{by.length}</span>}
               </button>
             )
           })}
@@ -96,20 +101,23 @@ function MessageMenu({ bubble, isMe, takeFocus, mine, onReact, actions, onClose 
   const { t } = useI18n()
   const ref = useRef(null)
   const [at, setAt] = useState({ opacity: 0 })   // not visibility: a hidden button can't take the focus
+  const [more, setMore] = useState(false)
 
   useLayoutEffect(() => {
     // The column ends above the composer and the keyboard, so a menu inside it is always reachable.
     const box = bubble.current.getBoundingClientRect()
     const column = bubble.current.closest('.fr-msgs').getBoundingClientRect()
-    const { offsetWidth: w, offsetHeight: h } = ref.current
+    const maxHeight = column.height - 16
+    const w = ref.current.offsetWidth
+    const h = Math.min(ref.current.offsetHeight, maxHeight)
     const above = box.top - h - 8
     const below = box.bottom + 8
-    const top = above >= column.top + 8 ? above
-      : below + h <= column.bottom - 8 ? below
-      : Math.max(column.top + 8, column.bottom - h - 8)
+    // Once open it stays where it is, so that the + does not move away from under the finger.
+    const want = at.top ?? (above >= column.top + 8 ? above : below)
+    const top = Math.max(column.top + 8, Math.min(want, column.bottom - h - 8))
     const left = isMe ? box.right - w : box.left
-    setAt({ top, left: Math.max(8, Math.min(left, window.innerWidth - w - 8)) })
-  }, [bubble, isMe])
+    setAt({ top, maxHeight, left: Math.max(8, Math.min(left, window.innerWidth - w - 8)) })
+  }, [bubble, isMe, more])
 
   const opener = useRef(document.activeElement)
   const leave = () => { onClose(); if (takeFocus) opener.current?.focus({ preventScroll: true }) }
@@ -123,7 +131,8 @@ function MessageMenu({ bubble, isMe, takeFocus, mine, onReact, actions, onClose 
       if (!/^(Tab|Arrow)/.test(e.key)) return
       e.preventDefault()
       const items = [...ref.current.querySelectorAll('button')]
-      const step = e.shiftKey || /Up|Left/.test(e.key) ? items.length - 1 : 1
+      const row = /Up|Down/.test(e.key) && ref.current.querySelector('.fr-act__more') ? 8 : 1
+      const step = e.shiftKey || /Up|Left/.test(e.key) ? items.length - row : row
       items[(items.indexOf(document.activeElement) + step) % items.length].focus()
     }
     const onResize = () => leaving.current()
@@ -133,6 +142,10 @@ function MessageMenu({ bubble, isMe, takeFocus, mine, onReact, actions, onClose 
   }, [takeFocus])
 
   const pick = (act) => () => { leave(); act() }
+  const face = (emoji) => (
+    <button key={emoji} type="button" role="menuitemcheckbox" aria-checked={mine === emoji}
+            aria-label={nameOfFace(t, emoji)} onClick={pick(() => onReact(emoji))}>{faceOf(emoji)}</button>
+  )
   // Portal events bubble to the bubble in React; without this the menu would hold and click its own message.
   const own = Object.fromEntries(['onTouchStart', 'onTouchMove', 'onTouchEnd', 'onClick'].map(k => [k, e => e.stopPropagation()]))
   return createPortal(
@@ -140,12 +153,13 @@ function MessageMenu({ bubble, isMe, takeFocus, mine, onReact, actions, onClose 
          onMouseDown={e => { e.preventDefault(); if (e.target === e.currentTarget) leave() }}>
       <div ref={ref} className="fr-act__menu" role="menu" aria-label={t('friends.msg.actions')} style={at}>
         <div className="fr-act__reacts">
-          {Object.entries(REACTIONS).map(([emoji, face]) => (
-            <button key={emoji} type="button" role="menuitemcheckbox" aria-checked={mine === emoji}
-                    aria-label={t(`friends.msg.react.${emoji}`)} onClick={pick(() => onReact(emoji))}>{face}</button>
-          ))}
+          {Object.keys(REACTIONS).map(face)}
+          <button type="button" role="menuitem" aria-expanded={more} aria-label={t('friends.msg.moreReactions')}
+                  onClick={() => setMore(!more)}>
+            <i className="fas fa-plus" aria-hidden="true" />
+          </button>
         </div>
-        {actions.map(a => (
+        {more ? <div className="fr-act__more">{MORE_REACTIONS.map(face)}</div> : actions.map(a => (
           <button key={a.label} type="button" role="menuitem"
                   className={`fr-menu__item${a.danger ? ' is-danger' : ''}`} onClick={pick(a.onClick)}>
             <i className={`fas ${a.icon}`} aria-hidden="true" />{a.label}

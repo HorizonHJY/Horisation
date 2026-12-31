@@ -13,7 +13,7 @@ from flask import Blueprint, Flask, current_app, jsonify, request, session
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import sessionmaker
 
-from Backend.Controller import places_db as db, r2_manager
+from Backend.Controller import gomoku_db, market_db, moderation_db, places_db as db, r2_manager
 
 controller = SimpleNamespace(r2_manager=r2_manager)
 
@@ -21,6 +21,7 @@ USERS = {
     'h': {'username': 'curator', 'role': 'horizon'},
     'u': {'username': 'horizon', 'role': 'user'},  # Role, not username, grants access.
     'a': {'username': 'admin', 'role': 'admin'},
+    'm': {'username': 'mei', 'role': 'user'},
 }
 
 
@@ -30,6 +31,13 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(db, 'engine', engine)
     monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
     db.init_places_db()
+    # Comments join the authors' names and skip blocked or hidden content.
+    monkeypatch.setattr(moderation_db, 'Session', db.Session)
+    monkeypatch.setattr(market_db, 'Session', db.Session)
+    market_db.Base.metadata.create_all(engine)   # gomoku_db's tables too: closing an account clears them
+    moderation_db.Base.metadata.create_all(engine)
+    with db.Session.begin() as s:
+        s.add(market_db.User(username='mei', display_name='Mei', password='x'))
     # Compile the real decorators/routes without importing UserManager, whose
     # singleton bootstraps default users in the on-disk application database.
     scope = dict(__name__='Backend.Controller.test_places_routes', wraps=wraps,
@@ -328,16 +336,17 @@ def test_migration_from_the_old_table_keeps_data_and_reruns(client, tmp_path, mo
         conn.exec_driver_sql('CREATE INDEX ix_places_category_sort ON places (category, sort_order)')
         conn.exec_driver_sql(f"INSERT INTO places VALUES ({','.join('?' * len(old))})", old)
         old_columns = [c['name'] for c in inspect(conn).get_columns('places')]
+    market_db.Base.metadata.create_all(engine)   # the detail page joins users and moderation
     monkeypatch.setattr(db, 'engine', engine)
     monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
     # Several workers start together, then a restart.
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(lambda _: db._migrate_columns(), range(4)))
+        list(pool.map(lambda _: db.init_places_db(), range(4)))
     db.init_places_db()
     # A normal start takes no write lock: it works while another writer holds it.
     with engine.connect() as writer:
         writer.exec_driver_sql('BEGIN IMMEDIATE')
-        db._migrate_columns()
+        db.init_places_db()
         writer.rollback()
     columns = [c['name'] for c in inspect(engine).get_columns('places')]
     assert columns == old_columns + ['price_per_person', 'rating_value', 'rating_taste', 'rating_portion', 'top_dishes']
@@ -426,3 +435,158 @@ def test_cleanup_failure_does_not_undo_db_commit(client, monkeypatch):
     assert client.delete(f'/api/places/{pid}').status_code == 200
     with pytest.raises(db.PlaceError):
         db.get_place(pid, True)
+
+
+def comment(c, pid, token, score=4, text='Good soup'):
+    c.as_user(token)
+    response = c.put(f'/api/places/{pid}/comment', json={'score': score, 'text': text})
+    assert response.status_code == 200, response.json
+    return next(x for x in response.json['comments'] if x['username'] == USERS[token]['username'])
+
+
+def total(c, pid):
+    return c.get(f'/api/places/{pid}').json['place']['score']
+
+
+def test_total_weighs_horizon_as_five_members(client):
+    pid = create(client, rating_taste=5)['id']
+    comment(client, pid, 'm', 2)
+    comment(client, pid, 'u', 3)
+    place = client.get(f'/api/places/{pid}').json['place']
+    assert place['score'] == pytest.approx((5 * 5 + 2 + 3) / 7)
+    assert place['host_score'] == 5 and place['comment_count'] == 2
+    assert client.get('/api/places').json['places'][0]['score'] == place['score']
+    # Horizon's own comment is shown, but his score is not counted a second time.
+    comment(client, pid, 'h', 0)
+    assert total(client, pid) == place['score']
+    # An edit of the entry answers with the same total.
+    assert client.put(f'/api/places/{pid}', json={'title': 'New'}).json['place']['score'] == place['score']
+
+
+def test_total_without_a_horizon_score_is_the_members_mean(client):
+    pid = create(client)['id']
+    assert total(client, pid) is None
+    comment(client, pid, 'm', 2)
+    comment(client, pid, 'u', 3)
+    assert total(client, pid) == 2.5
+
+
+def test_one_comment_each_edited_in_place_and_deleted_with_its_score(client):
+    pid = create(client, rating_taste=5)['id']
+    first = comment(client, pid, 'm', 2)
+    again = comment(client, pid, 'm', 3, '  Better now  ')
+    assert again['id'] == first['id'] and again['created_at'] == first['created_at']
+    assert (again['score'], again['text'], again['display_name']) == (3, 'Better now', 'Mei')
+    path = f"/api/places/comments/{first['id']}"
+    for token in ('u', 'a'):       # neither another member nor an admin
+        client.as_user(token)
+        assert client.delete(path).json['code'] == 'COMMENT_NOT_FOUND'
+    client.as_user('m')
+    response = client.delete(path)
+    assert response.json['comments'] == [] and response.json['place']['score'] == 5
+
+
+@pytest.mark.parametrize('body', [{'text': 'no score'}, {'score': 4}, {'score': 4, 'text': '  '}, {'score': 4, 'text': 7},
+    {'score': 4.2, 'text': 'x'}, {'score': 6, 'text': 'x'}, {'score': -1, 'text': 'x'}, {'score': True, 'text': 'x'},
+    {'score': 4, 'text': 'x' * (db.COMMENT_LIMIT + 1)}])
+def test_a_comment_needs_words_and_a_score(client, body):
+    pid = create(client)['id']
+    client.as_user('m')
+    response = client.put(f'/api/places/{pid}/comment', json=body)
+    assert response.status_code == 400 and response.json['code'] == 'BAD_COMMENT'
+    assert client.get(f'/api/places/{pid}').json['comments'] == []
+
+
+def test_comments_follow_the_entry(client):
+    hidden = create(client, published=0)['id']
+    client.as_user('m')
+    assert client.put(f'/api/places/{hidden}/comment', json={'score': 4, 'text': 'x'}).status_code == 404
+    client.as_user()
+    pid = create(client)['id']
+    cid = comment(client, pid, 'm')['id']
+    client.as_user('u')
+    client.put(f'/api/places/comments/{cid}/vote', json={'value': 1})
+    client.as_user()
+    client.put(f'/api/places/{pid}', json={'published': 0})
+    client.as_user('u')
+    assert client.put(f'/api/places/comments/{cid}/vote', json={'value': -1}).status_code == 404
+    client.as_user()
+    client.delete(f'/api/places/{pid}')
+    with db.Session() as s:
+        assert s.query(db.PlaceComment).count() == s.query(db.PlaceCommentVote).count() == 0
+
+
+def test_votes_count_but_only_horizon_sees_whose(client):
+    pid = create(client)['id']
+    first, second = comment(client, pid, 'm'), comment(client, pid, 'a')
+    assert [c['id'] for c in client.get(f'/api/places/{pid}').json['comments']] == [second['id'], first['id']]
+    path = f"/api/places/comments/{first['id']}/vote"
+    client.as_user('u')
+    for value, likes, dislikes in ((1, 1, 0), (1, 1, 0), (-1, 0, 1), (0, 0, 0), (1, 1, 0)):
+        voted = client.put(path, json={'value': value}).json['comment']
+        assert (voted['likes'], voted['dislikes'], voted['my_vote']) == (likes, dislikes, value)
+    client.as_user('m')
+    assert client.put(path, json={'value': 1}).json['code'] == 'OWN_COMMENT'
+    response = client.get(f'/api/places/{pid}')
+    assert [c['id'] for c in response.json['comments']] == [first['id'], second['id']]   # most liked first
+    assert response.json['comments'][0]['my_vote'] == 0 and response.json['comments'][0]['likes'] == 1
+    assert 'horizon' not in response.get_data(as_text=True)   # the voter's username
+    for token, status in (('m', 403), ('a', 403), (None, 401)):
+        client.as_user(token)
+        assert client.get(path + 's').status_code == status
+    client.as_user()
+    assert [(v['username'], v['value']) for v in client.get(path + 's').json['votes']] == [('horizon', 1)]
+
+
+@pytest.mark.parametrize('value', [2, True, '1', None, 0.5])
+def test_bad_vote(client, value):
+    pid = create(client)['id']
+    cid = comment(client, pid, 'm')['id']
+    client.as_user('u')
+    assert client.put(f'/api/places/comments/{cid}/vote', json={'value': value}).json['code'] == 'BAD_VOTE'
+
+
+def test_blocked_and_hidden_comments(client):
+    pid = create(client, rating_taste=5)['id']
+    cid = comment(client, pid, 'm', 1)['id']
+    comment(client, pid, 'u', 5)
+    with db.Session.begin() as s:
+        s.add(moderation_db.Block(blocker='horizon', blocked='mei'))
+    client.as_user('u')
+    response = client.get(f'/api/places/{pid}').json
+    # A block hides the words from one person; the total stays the same for all.
+    assert [c['username'] for c in response['comments']] == ['horizon']
+    assert response['place']['score'] == pytest.approx(31 / 7)
+    assert client.put(f'/api/places/comments/{cid}/vote', json={'value': 1}).status_code == 404
+    moderation_db.hide('place_comment', cid, 'curator', None)
+    client.as_user('a')
+    response = client.get(f'/api/places/{pid}').json
+    assert [c['username'] for c in response['comments']] == ['horizon']
+    assert response['place']['score'] == 5 and response['place']['comment_count'] == 1
+    # Its author can neither edit it nor delete it to post it again.
+    client.as_user('m')
+    r = client.put(f'/api/places/{pid}/comment', json={'score': 5, 'text': 'Again'})
+    assert (r.status_code, r.json['code']) == (403, 'COMMENT_HIDDEN')
+    assert client.delete(f'/api/places/comments/{cid}').status_code == 404
+
+
+def test_a_draft_place_keeps_its_comments_and_a_closed_account_takes_its_votes(client):
+    pid = create(client)['id']
+    cid = comment(client, pid, 'a')['id']
+    client.as_user('m')
+    client.put(f'/api/places/comments/{cid}/vote', json={'value': -1})
+    client.as_user()
+    client.put(f'/api/places/{pid}', json={'published': 0})
+    client.as_user('a')
+    assert client.delete(f'/api/places/comments/{cid}').status_code == 404
+    client.as_user()
+    assert client.get(f'/api/places/{pid}').json['comments'][0]['dislikes'] == 1
+    assert market_db.db_delete_user('mei')
+    assert client.get(f'/api/places/{pid}').json['comments'][0]['dislikes'] == 0
+
+
+@pytest.mark.parametrize('method,path', [('PUT', '/x/comment'), ('DELETE', '/comments/x'), ('PUT', '/comments/x/vote'),
+    ('GET', '/comments/x/votes')])
+def test_comment_routes_require_login(client, method, path):
+    client.as_user(None)
+    assert client.open('/api/places' + path, method=method, json={}).status_code == 401

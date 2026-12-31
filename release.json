@@ -1,8 +1,8 @@
 {
-  "version": "1.1.38",
-  "display": "1.1.38",
-  "git_sha": "ca13f3e8",
-  "released_at": "2026-12-31T04:30:37Z",
-  "summary_zh": "页面标题和玩乐卡片的名字前面不再放小图标，看起来更干净。",
-  "summary_en": "Page titles and the Fun cards no longer carry a small icon, for a cleaner look."
+  "version": "1.1.43",
+  "display": "1.1.43",
+  "git_sha": "8930d012",
+  "released_at": "2026-12-31T13:56:54Z",
+  "summary_zh": "备忘录里的「收件箱」改叫「待办」，里面的内容不变。",
+  "summary_en": "The memo “Inbox” is now called “To do”; everything in it stays the same."
 }
