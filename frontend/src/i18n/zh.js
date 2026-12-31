@@ -94,6 +94,8 @@ const zh = {
     "draft": "未发布",
     "openMap": "在地图中打开（新窗口）",
     "perPerson": "人均 ${n}",
+    "oneColumn": "一行一个",
+    "twoColumns": "一行两个",
     "topDishes": "推荐菜",
     "total": "总分",
     "score": "评分",

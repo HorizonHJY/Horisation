@@ -93,6 +93,8 @@ const en = {
     "draft": "Unpublished",
     "openMap": "Open in Maps (new window)",
     "perPerson": "${n} per person",
+    "oneColumn": "One per row",
+    "twoColumns": "Two per row",
     "topDishes": "Top dishes",
     "total": "Overall",
     "score": "Rating",

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronRight, MessageCircle } from 'lucide-react'
+import { ChevronRight, LayoutGrid, MessageCircle, StretchHorizontal } from 'lucide-react'
 import { api } from '../api'
 import { useAuth } from '../App'
 import { useI18n, usePageTitle, errText } from '../i18n'
@@ -29,6 +29,11 @@ const NUM_FIELDS = {
   distance_km: { min: 0, step: 'any' }, duration_min: { min: 0, max: 2147483647, step: 1 },
 }
 const DISHES = 3, DISH_LIMIT = 60
+const COLUMNS_KEY = 'archbay.places.columns'   // restaurants to a row on a phone: '1' | '2'
+
+function readColumns() {
+  try { return localStorage.getItem(COLUMNS_KEY) === '1' ? 1 : 2 } catch { return 2 }
+}
 
 function Cover({ place, hero = false }) {
   return <div className={hero ? 'pl-hero' : 'pl-card__image'}>
@@ -52,6 +57,7 @@ function PlaceCard({ place }) {
           <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" />
           <span className="visually-hidden">{t('places.comments.title')}</span> {fmt.number(place.comment_count)}
         </span>}
+        <Verdict score={place.score} />
       </div>}
       {place.subtitle && <p className="pl-card__subtitle" lang="en">{place.subtitle}</p>}
       {!place.published && <span className="pl-pill">{t('places.draft')}</span>}
@@ -73,7 +79,7 @@ function Sections({ groups }) {
 }
 
 /** /places/c/:section. Restaurants: by cuisine, all of them or one. */
-function Section({ group }) {
+function Section({ group, columns }) {
   const { t, fmt } = useI18n()
   const [params, setParams] = useSearchParams()
   const cards = rows => rows.map(place => <PlaceCard key={place.id} place={place} />)
@@ -83,7 +89,7 @@ function Section({ group }) {
   return <>
     <TabBar name="cuisine" className="pl-filter" label={t('places.field.cuisine')} tabs={tabs} value={picked[0]?.slug ?? ''}
       onChange={cuisine => setParams(cuisine ? { cuisine } : {}, { replace: true })} />
-    <div className="pl-shelves">{(picked.length ? picked : group.cuisines).map(c =>
+    <div className={`pl-shelves is-${columns}-up`}>{(picked.length ? picked : group.cuisines).map(c =>
       <section key={c.slug} data-cuisine={c.slug} style={{ '--n': c.places.length }}>
         <h2>{t(`places.cuisine.${c.slug}`)} <span className="pl-count">{fmt.number(c.places.length)}</span></h2>
         <div>{cards(c.places)}</div>
@@ -308,6 +314,12 @@ export default function Places() {
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
   const [toast, showToast] = useToast()
+  const [columns, setColumns] = useState(readColumns)
+  const switchColumns = () => {
+    const next = columns === 2 ? 1 : 2
+    setColumns(next)
+    try { localStorage.setItem(COLUMNS_KEY, next) } catch { /* private mode */ }
+  }
   useEffect(() => {
     let cancelled = false
     setLoading(true); setLoadError(null); setFormOpen(false); setDeleteOpen(false); setImportOpen(false)
@@ -357,10 +369,16 @@ export default function Places() {
     <header className="pl-header page-head">
       {placeId && <Link to={back.to} className="btn btn-secondary back-on-desktop">{t('shell.backTo', { page: t(back.label) })}</Link>}
       {!placeId && <h1 className="page-title">{t(title)}</h1>}
-      {canWrite && !pending && !loadError && <div className="pl-actions">
-        {!placeId && (!section || known === 'restaurant') && <button type="button" className="btn btn-outline-secondary" onClick={() => setImportOpen(true)}>{t('places.import.open')}</button>}
-        <button type="button" className="btn btn-primary pl-write" onClick={() => setFormOpen(true)}>{t(placeId ? 'common.edit' : 'places.add')}</button>
-        {placeId && <button type="button" className="btn btn-danger pl-delete" onClick={() => setDeleteOpen(true)}>{t('common.delete')}</button>}
+      {!pending && !loadError && <div className="pl-actions">
+        {canWrite && <>
+          {!placeId && (!section || known === 'restaurant') && <button type="button" className="btn btn-outline-secondary" onClick={() => setImportOpen(true)}>{t('places.import.open')}</button>}
+          <button type="button" className="btn btn-primary pl-write" onClick={() => setFormOpen(true)}>{t(placeId ? 'common.edit' : 'places.add')}</button>
+          {placeId && <button type="button" className="btn btn-danger pl-delete" onClick={() => setDeleteOpen(true)}>{t('common.delete')}</button>}
+        </>}
+        {group?.cuisines.length > 0 && <button type="button" className="btn btn-outline-secondary pl-columns"
+          aria-label={t(columns === 2 ? 'places.oneColumn' : 'places.twoColumns')} onClick={switchColumns}>
+          {columns === 2 ? <StretchHorizontal size={20} strokeWidth={1.75} aria-hidden="true" /> : <LayoutGrid size={20} strokeWidth={1.75} aria-hidden="true" />}
+        </button>}
       </div>}
     </header>
     {pending ? <p className="pl-empty" role="status">{t('common.loading')}</p>
@@ -373,7 +391,7 @@ export default function Places() {
         <PlaceComments place={data.place} weights={data.rating_weights} comments={data.comments} showToast={showToast} onChange={result => setData(prev => ({ ...prev, ...result }))} />
       </>
       : !(section ? group : groups.length) ? <p className="pl-empty">{t('places.empty')}</p>
-      : section ? <Section group={group} /> : <Sections groups={groups} />}
+      : section ? <Section group={group} columns={columns} /> : <Sections groups={groups} />}
     {canWrite && !pending && formOpen && <Modal title={t(placeId ? 'places.edit' : 'places.add')} size="modal-lg" onClose={closeForm}>
       {({ titleId }) => <>
         <div className="modal-header"><h2 id={titleId} className="modal-title">{t(placeId ? 'places.edit' : 'places.add')}</h2>

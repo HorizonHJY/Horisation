@@ -46,7 +46,7 @@ const initial = [
   // Given out of order on purpose: the page sorts by total.
   make('c4', 'restaurant', { created_at: '2026-12-20T12:00:00Z' }),
   make('c3', 'restaurant', { rating_taste: 0 }),
-  make('c2', 'restaurant', { rating: 3.5, price_per_person: 12 }),
+  make('c2', 'restaurant', { title: 'The Old Market Street Hand-Pulled Noodle House', rating: 3.5, price_per_person: 12 }),
   make('c1', 'restaurant', { rating_value: 4.5, rating_taste: 5, rating_portion: 4, price_per_person: 1250 }),
   make('c0', 'restaurant', { rating_value: 4, rating_taste: 5, price_per_person: 25, cover_url: cover,
     comments: [comment(1, 3), comment(2, 2, { text: 'Two\nlines' }), comment(3, 1, { score: 4.5 }), comment(4, 0)],
@@ -217,8 +217,54 @@ async function run({ lang, width, role, theme }) {
   assert.deepEqual(await page.locator('.pl-card__count').allInnerTexts().then(a => a.map(s => s.trim().split(/\s+/).pop())), ['4'])
   assert.equal(await page.locator('a[href="/places/c0"] .pl-card__badge').innerText(), T.perPerson.replace('{n}', '25'))
   assert.equal(await page.locator('a[href="/places/c0"] .stars .visually-hidden').textContent(), aria(T.total, '4.8'))
-  const indexLayout = await layout(page, `${tag}/index`)
-  assert.equal(indexLayout.columns, width === 390 ? 2 : 3, `${tag}: expected mobile 2 / desktop 3 columns`)
+  // The verdict is Chinese only.
+  const stamps = scope => page.locator(`${scope} .verdict`).evaluateAll(nodes => nodes.map(e => [e.alt, e.complete && e.naturalWidth]))
+  const words = (...scores) => lang === 'zh' ? scores.map(n => [T.verdict[verdictTier(n)], 384]) : []
+  const covered = () => page.evaluate(() => {   // words or controls under a stamp, by the box of the words themselves
+    const hit = []
+    for (const stamp of document.querySelectorAll('.verdict')) {
+      const s = stamp.getBoundingClientRect(), card = stamp.closest('.pl-card, .pl-rating, .pc li, .score-total')
+      const inset = s.width * .14   // the corners of a tilted round stamp's box are empty
+      for (const e of card.querySelectorAll('.pl-card__title, .pl-card__count, b, time, p, button, .stars__svg, .stars__n, .star-input__row, .score-total__label, .pl-rating__label, li > span:not(.stars)')) {
+        const range = document.createRange(); range.selectNodeContents(e)
+        for (const r of e.matches('button, svg') ? [e.getBoundingClientRect()] : range.getClientRects()) {
+          if (r.width && r.right > s.left + inset && r.left < s.right - inset && r.bottom > s.top + inset && r.top < s.bottom - inset) hit.push(e.className || e.tagName)
+        }
+      }
+    }
+    return hit
+  })
+  // Every scored card has its stamp; a phone switches between two and one to a row, and remembers it.
+  const listed = async columns => {
+    await page.waitForFunction(() => [...document.querySelectorAll('.verdict')].every(e => e.naturalWidth))
+    assert.equal((await layout(page, `${tag}/index-${columns}`)).columns, columns, `${tag}: expected ${columns} columns`)
+    assert.deepEqual(await stamps('.pl-card'), words(4.8, 4.6, 3.5, 0))
+    assert.deepEqual(await covered(), [], `${tag}: a stamp covers something in the list`)
+  }
+  const columnsButton = page.locator('.pl-columns')
+  if (width === 390) {
+    await listed(2)
+    assert.equal(await columnsButton.innerText(), '')
+    const box = await columnsButton.boundingBox()
+    assert.ok(box.width >= 44 && box.height >= 44, `${tag}: column button too small`)
+    await page.getByRole('button', { name: T.oneColumn, exact: true }).click()
+    await listed(1)
+    await page.screenshot({ path: path.join(out, `${tag}-index-one.png`), fullPage: true })
+    await page.reload()
+    await page.locator('.pl-card').first().waitFor()
+    await listed(1)
+    await page.getByRole('button', { name: T.twoColumns, exact: true }).click()
+    await listed(2)
+  } else {
+    await listed(3)
+    assert.equal(await columnsButton.isVisible(), false)
+    for (const narrow of [660, 1024]) {   // no button either
+      await page.setViewportSize({ width: narrow, height: 900 })
+      await listed(narrow === 660 ? 2 : 3)
+      assert.equal(await columnsButton.isVisible(), false)
+    }
+    await page.setViewportSize({ width, height: 900 })
+  }
   await page.screenshot({ path: path.join(out, `${tag}-index.png`), fullPage: true })
   // Reader primary action: card navigation.
   await page.locator('a[href="/places/c0"]').click()
@@ -246,26 +292,9 @@ async function run({ lang, width, role, theme }) {
   assert.equal(await page.locator('.pl-write').count(), role === 'horizon' ? 1 : 0)
   assert.equal(await page.locator('.pl-delete').count(), role === 'horizon' ? 1 : 0)
   await layout(page, `${tag}/detail`)
-  // The verdict is Chinese only.
-  const stamps = scope => page.locator(`${scope} .verdict`).evaluateAll(nodes => nodes.map(e => [e.alt, e.complete && e.naturalWidth]))
-  const words = (...scores) => lang === 'zh' ? scores.map(n => [T.verdict[verdictTier(n)], 384]) : []
   await page.waitForFunction(() => [...document.querySelectorAll('.verdict')].every(e => e.naturalWidth))
   assert.deepEqual(await stamps('.pl-rating'), words(4.8))
   assert.deepEqual(await stamps('.pc li'), words(5, 5, 4.5))
-  const covered = () => page.evaluate(() => {   // words or controls under a stamp, by the box of the words themselves
-    const hit = []
-    for (const stamp of document.querySelectorAll('.verdict')) {
-      const s = stamp.getBoundingClientRect(), card = stamp.closest('.pl-rating, .pc li, .score-total')
-      const inset = s.width * .14   // the corners of a tilted round stamp's box are empty
-      for (const e of card.querySelectorAll('b, time, p, button, .stars__svg, .stars__n, .star-input__row, .score-total__label, .pl-rating__label, li > span:not(.stars)')) {
-        const range = document.createRange(); range.selectNodeContents(e)
-        for (const r of e.matches('button, svg') ? [e.getBoundingClientRect()] : range.getClientRects()) {
-          if (r.width && r.right > s.left + inset && r.left < s.right - inset && r.bottom > s.top + inset && r.top < s.bottom - inset) hit.push(e.className || e.tagName)
-        }
-      }
-    }
-    return hit
-  })
   assert.deepEqual(await covered(), [], `${tag}: a stamp covers something`)
   // Comments: three show, the rest fold; one vote each way, then none.
   const items = page.locator('.pc li'), C = T.comments
@@ -341,6 +370,11 @@ async function run({ lang, width, role, theme }) {
   await mine.waitFor({ state: 'detached' })
   assert.ok((await page.locator('.pc-write').innerText()).trim().endsWith(C.write))
   // Direct link, independent of index-page navigation / state.
+  await page.goto(`${base}/places/c/trail`, { waitUntil: 'networkidle' })
+  await page.locator('.pl-card').waitFor()
+  assert.equal((await stamps('.pl-card')).length, words(4.5).length)
+  assert.deepEqual(await covered(), [], `${tag}: a stamp covers something in the trails`)
+  assert.equal(await columnsButton.count(), 0, 'only the restaurants switch columns')
   await page.goto(`${base}/places/trail`, { waitUntil: 'networkidle' })
   await page.locator('.pl-detail__title').waitFor()
   assert.equal(await page.locator('.pl-detail__title').innerText(), 'English place trail')
@@ -479,7 +513,7 @@ async function run({ lang, width, role, theme }) {
   assert.equal(await page.locator('.fun-card').count(), 0)
   assert.equal(await page.locator('[role="dialog"]').count(), 0)
   assert.deepEqual(errors, [], `${tag}: page / console errors`)
-  reports.push({ tag, heroWidth: detailLayout.heroWidth, detailWidth: detailLayout.detailWidth, indexColumns: indexLayout.columns, pageErrors: errors.length, consoleErrors: errors.length, status: 'PASS' })
+  reports.push({ tag, heroWidth: detailLayout.heroWidth, detailWidth: detailLayout.detailWidth, pageErrors: errors.length, consoleErrors: errors.length, status: 'PASS' })
   await context.close()
 }
 
