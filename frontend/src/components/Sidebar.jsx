@@ -7,6 +7,7 @@ import { holds, inSettings, sectionsFor } from '../lib/navDock'
 import { SETTINGS_ITEM } from '../nav'
 import { useI18n } from '../i18n'
 import HolidayDecor from '../holiday/HolidayDecor'
+import PetCompanion from './PetCompanion'
 
 /* Which sections the viewer has folded shut, per browser. Only folded keys
    are kept, so every section starts open. */
@@ -146,6 +147,8 @@ export default function Sidebar({ open, onCollapse }) {
           </NavSection>
         ))}
       </div>
+
+      <PetCompanion spot="nav" user={user} />
 
       {/* Footer: pinned under the scrollable map, so Settings never scrolls
           out of reach. The admin pages open from Settings, so it is lit there too. */}

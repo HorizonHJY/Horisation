@@ -10,6 +10,7 @@ import { activeHoliday } from './active'
  * Renders nothing on an ordinary day and downloads nothing either: the
  * decoration module is imported only once a holiday is on. What it draws is
  * decoration only — no pointer events, hidden from assistive technology.
+ * `children` are what the slot shows on an ordinary day.
  */
 
 function currentHoliday() {
@@ -40,7 +41,7 @@ function loadHoliday(id) {
 
 const RECHECK_MS = 15 * 60 * 1000
 
-export default function HolidayDecor({ slot }) {
+export default function HolidayDecor({ slot, children = null }) {
   const [id, setId] = useState(currentHoliday)
   const [mod, setMod] = useState(() => (id ? modules.get(id) || null : null))
 
@@ -68,6 +69,7 @@ export default function HolidayDecor({ slot }) {
     else delete root.dataset.holiday
   }, [id, mod])
 
+  if (!id) return children
   const Part = id && mod ? mod[slot] : null
   if (!Part) return null
   return (
