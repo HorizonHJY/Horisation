@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import ArchMark from './ArchMark'
 import DockItem from './DockItem'
 import DockMenu from './DockMenu'
+import PetCompanion from './PetCompanion'
 import { countIn, dockFor } from '../lib/navDock'
 import { useI18n } from '../i18n'
 import './GlassDock.css'
@@ -131,6 +132,7 @@ export default function GlassDock({ user, counts = {} }) {
           )}
           {items.map((item, i) => <DockItem key={item.to} item={item} active={i === activeIndex} count={countIn(item, counts)} />)}
         </nav>
+        <PetCompanion spot="nav" user={user} />
       </div>
       <DockMenu rows={menu} current={key} counts={counts} open={open} onPick={close} />
     </div>

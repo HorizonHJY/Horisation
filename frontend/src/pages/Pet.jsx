@@ -9,6 +9,8 @@ import Modal, { ConfirmDialog } from '../components/Modal'
 import { useToast } from '../components/ModuleShell'
 import { useI18n } from '../i18n'
 import { LOOKS } from '../lib/cat3d'
+import { setMyPet } from '../lib/myPet'
+import { useAuth } from '../App'
 
 /**
  * /pet — the virtual cat.
@@ -268,13 +270,16 @@ export default function Pet() {
   const { t } = useI18n()
   const [pet, setPet] = useState(null)
   const [state, setState] = useState('loading')   // loading | ok | error
+  const { user } = useAuth()
+  // The cat in the shell follows every change, also one that lands after this page is left.
+  const show = (next) => { setPet(next); setMyPet(user.username, next) }
 
   useEffect(() => {
     let cancelled = false
     api.get('/api/pet/me').then(d => {
       if (cancelled) return
       if (!d.ok) { setState('error'); return }
-      setPet(d.pet)
+      show(d.pet)
       setState('ok')
     })
     return () => { cancelled = true }
@@ -286,8 +291,8 @@ export default function Pet() {
     <div className="pet-page page-shell page-shell--narrow">
       <PageHead title={t('nav.pet')} />
       {state === 'error' && <div className="alert alert-danger py-2">{t('pet.loadFailed')}</div>}
-      {state === 'ok' && !pet && <PetShop maxName={MAX_NAME} onAdopted={setPet} />}
-      {pet && (LOOKS[pet.breed] ? <Home pet={pet} setPet={setPet} /> : <Retired pet={pet} setPet={setPet} />)}
+      {state === 'ok' && !pet && <PetShop maxName={MAX_NAME} onAdopted={show} />}
+      {pet && (LOOKS[pet.breed] ? <Home pet={pet} setPet={show} /> : <Retired pet={pet} setPet={show} />)}
     </div>
   )
 }

@@ -444,3 +444,10 @@ because Playwright drives only taps there.
 that touches `frontend/`, and keeps the screenshots for 14 days. The iOS app shows
 the live site, so this is what keeps a web change from breaking the chat there.
 It does not replace a look on a real iPhone.
+
+# The cat in the shell (`pet-companion-check.mjs`)
+
+A member's cat on the navigation bar and in the top bar, at 390 and 1440; what it
+checks is listed at the top of the file. Takes the same variables as the checks
+above, plus `RECORD=1` to write one round as frames for `ffmpeg`.
+`.github/workflows/pet-preview.yml` runs both and keeps the result for 14 days.
