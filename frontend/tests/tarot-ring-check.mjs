@@ -31,6 +31,7 @@ async function scenario(name, width, fn, { theme = 'light', video, ...options } 
   const view = VIEWS[width]
   const context = await browser.newContext({
     ...view, ...options,
+    serviceWorkers: 'block',        // sw.js sets the app badge; headless Chromium kills the page for it
     ...(video && SHOTS && { recordVideo: { dir: SHOTS, size: view.viewport } }),
   })
   await mockApi(context, { user: { ...USER, lang: 'zh' } })
@@ -92,7 +93,7 @@ async function scenario(name, width, fn, { theme = 'light', video, ...options } 
     check(!errs.consoleErrors.length, `console: ${errs.consoleErrors[0]}`)
   } catch (e) {
     problems.push(`threw: ${String(e.message || e).split('\n')[0]} ${errs.pageerrors[0] || ''}`)
-    await hand.shot(`${name}-failure`)
+    if (SHOTS) await hand.shot(`${name}-failure`).catch(() => {})
   }
   rows.push({ scenario: name, width, theme, result: problems.length ? 'FAIL' : 'PASS', detail: problems.join(' | ') || detail })
   await context.close()

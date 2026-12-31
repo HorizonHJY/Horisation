@@ -91,7 +91,8 @@ const rows = []
 
 async function scenario(name, width, fn, lang = 'en') {
   if (only && !only.has(name)) return
-  const context = await browser.newContext({ viewport: VIEWPORTS[width] })
+  // sw.js sets the app badge; headless Chromium kills the page for it.
+  const context = await browser.newContext({ viewport: VIEWPORTS[width], serviceWorkers: 'block' })
   await mockApi(context)
   const page = await context.newPage()
   page.setDefaultTimeout(10_000)
