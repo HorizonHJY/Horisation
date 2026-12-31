@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { pageIcon } from '../nav'
 import PageShell from '../components/PageShell'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
@@ -735,7 +734,7 @@ export default function Tasks() {
   const activeTasks = tab === 'my' ? mine.data : filteredTasks
 
   return (
-    <PageShell title={t('nav.tasks')} icon={pageIcon('/tasks')}>
+    <PageShell title={t('nav.tasks')}>
       {/* Edit modal */}
       {editTask && (
         <TaskEditModal

@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { pageIcon } from '../nav'
-import PageShell, { PageIcon } from '../components/PageShell'
+import PageShell from '../components/PageShell'
 import { SearchBox, SortToggle } from '../components/ModuleShell'
 import { useAuth } from '../App'
 import { useNavigate } from 'react-router-dom'
@@ -287,7 +286,7 @@ export default function AdminUsers() {
   return (
     <PageShell>
       <div className="page-head">
-        <h1 className="page-title"><PageIcon icon={pageIcon('/admin')} /><span>{t('nav.userManagement')}</span></h1>
+        <h1 className="page-title">{t('nav.userManagement')}</h1>
         <div className="page-head__actions">
           {/* The Invite Codes section sits under a long user table; this
               link is how horizon gets there without scrolling past everyone. */}

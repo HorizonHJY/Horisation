@@ -1,7 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Bot, Eye, Plus } from 'lucide-react'
-import { pageIcon } from '../../nav'
 import { useAuth } from '../../App'
 import { errText, useI18n } from '../../i18n'
 import { isImeEnter } from '../../lib/enterSubmit'
@@ -85,7 +84,7 @@ export default function OnlineGomoku() {
       <StoneDefs />
       <Toast toast={toast} />
       <PageHead
-        title={t('games.gomoku.online.title')} icon={pageIcon('/fun/gomoku-online')}
+        title={t('games.gomoku.online.title')}
         actions={!mine && (
           <>
             <button type="button" className="btn btn-primary" disabled={!connected} onClick={() => { setParams({}, { replace: true }); setCreating(true) }}>

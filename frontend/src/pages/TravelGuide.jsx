@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../App'
 import { api } from '../api'
 import { errText, useI18n, usePageTitle } from '../i18n'
-import { pageIcon } from '../nav'
 import FramedPhoto from '../components/FramedPhoto'
 import Modal from '../components/Modal'
 import { PageHead } from '../components/PageShell'
@@ -201,7 +200,7 @@ export default function TravelGuide() {
     return (
       <div className="page-shell">
         {back}
-        <PageHead title={t('travel.guides.goneTitle')} icon={pageIcon('/travel')}
+        <PageHead title={t('travel.guides.goneTitle')}
           sub={failed.status === 404 ? t('travel.guides.goneBody') : errText(failed, t)} />
       </div>
     )
@@ -214,7 +213,7 @@ export default function TravelGuide() {
       <div className="page-shell page-shell--narrow tg-page" style={{ '--page-body-max': '960px' }}>
         <Toast toast={toast} assertive />
         {back}
-        <PageHead title={guide.title} icon={pageIcon('/travel')}
+        <PageHead title={guide.title}
           sub={[placeLabel(guide.country, guide.city, lang, t), t('travel.days', { count: guide.num_days, n: guide.num_days }),
             guide.shared_by && t('travel.guides.by', { name: guide.shared_by }), fmt.date(guide.updated_at)].filter(Boolean).join(' · ')}
           actions={!user ? (
