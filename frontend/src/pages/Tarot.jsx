@@ -389,7 +389,7 @@ export default function Tarot() {
 
   // A button that was pressed can leave with its phase; the keyboard goes on from the next one.
   useEffect(() => {
-    const next = { shuffling: '.tarot__grip', done: '.tarot__btn' }[phase]
+    const next = { shuffling: '.tarot__grip', done: '.tarot__actions .tarot__btn' }[phase]
     if (next && document.activeElement === document.body) document.querySelector(next)?.focus({ preventScroll: true })
   }, [phase])
 

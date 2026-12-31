@@ -196,7 +196,7 @@ await scenario('keyboard', 1440, async ({ page, grip, picks, check, shot }) => {
     await page.waitForFunction(k => document.querySelectorAll('.tarot__slot--revealed').length > k, i)
   }
   await sleep(200)
-  check(await page.locator('.tarot__btn').evaluate(el => el === document.activeElement), 'the last card lost the focus')
+  check(await page.locator('.tarot__actions .tarot__btn').evaluate(el => el === document.activeElement), 'the last card lost the focus')
   await page.keyboard.press('Enter')
   await sleep(200)
   check(await grip.evaluate(el => el === document.activeElement), 'drawing again lost the focus')
