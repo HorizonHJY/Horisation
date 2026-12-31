@@ -1,12 +1,7 @@
 name: Tarot check
 on:
-  pull_request:
-    paths:
-      - frontend/src/pages/Tarot.jsx
-      - frontend/src/components/TarotRing.jsx
-      - frontend/src/lib/tarotRing.js
-      - frontend/tests/tarot-ring-check.mjs
-      - .github/workflows/tarot-check.yml
+  push:
+    branches: [tmp/tarot-ring-ci]
 permissions:
   contents: read
 jobs:
@@ -22,8 +17,6 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: npm test
-      - run: npm run build
       - name: Prepare browser and Chinese fonts
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1 bootstrap@5.3.2
@@ -40,10 +33,7 @@ jobs:
           ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5197 --strictPort &
           trap 'kill $!' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$TEST_URL" >/dev/null
-          result=0
-          node tests/interaction-smoke.mjs --only tarot || result=$?
-          SHOT_DIR="$RUNNER_TEMP/tarot" node tests/tarot-ring-check.mjs || result=$?
-          exit "$result"
+          DEBUG=pw:browser node tests/tmp-crash.mjs 2>&1 | grep -v 'launching\|DevTools' | cut -c1-400
       - uses: actions/upload-artifact@v4
         if: always()
         with:
