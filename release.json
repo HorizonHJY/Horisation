@@ -1,8 +1,8 @@
 {
-  "version": "1.1.49",
-  "display": "1.1.49",
-  "git_sha": "84ff2101",
-  "released_at": "2026-12-31T20:40:32Z",
-  "summary_zh": "连签可能抽到已有的塔罗牌，多出来的可以在「图鉴」里送给好友。",
-  "summary_en": "A flipping streak can now bring a tarot card you already have, and you can give the spare to a friend from your album."
+  "version": "1.1.50",
+  "display": "1.1.50",
+  "git_sha": "d23ce3c2",
+  "released_at": "2026-12-31T21:15:32Z",
+  "summary_zh": "首页「今日推荐」的卡片，往上滑回去时会收起，再滑下来时重新展开。",
+  "summary_en": "Today's picks on the home page now fold up when you scroll back up, and fan out again when you scroll down."
 }
