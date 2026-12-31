@@ -1,8 +1,8 @@
 {
-  "version": "1.1.43",
-  "display": "1.1.43",
-  "git_sha": "8930d012",
-  "released_at": "2026-12-31T13:56:54Z",
-  "summary_zh": "备忘录里的「收件箱」改叫「待办」，里面的内容不变。",
-  "summary_en": "The memo “Inbox” is now called “To do”; everything in it stays the same."
+  "version": "1.1.44",
+  "display": "1.1.44",
+  "git_sha": "1c69e678",
+  "released_at": "2026-12-31T14:12:30Z",
+  "summary_zh": "备忘录换了新页面：今天、明天、本周一眼看到，重要日子和采买清单分开放，添加时日期、重要程度和标签就在键盘上面，还能设每月和每年重复。",
+  "summary_en": "Memo has a new page: today, tomorrow and this week at a glance, special days and shopping kept apart, date, priority and tags right above the keyboard, and monthly or yearly repeats."
 }
