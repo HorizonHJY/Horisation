@@ -14,7 +14,9 @@ on:
       - frontend/src/lib/catClips.js
       - frontend/src/lib/petRounds.js
       - frontend/src/lib/myPet.js
+      - frontend/src/pages/MarketSwipe.jsx
       - frontend/tests/pet-companion-check.mjs
+      - frontend/tests/smoke-lib.mjs
       - .github/workflows/pet-preview.yml
 permissions:
   contents: read

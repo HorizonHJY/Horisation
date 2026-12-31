@@ -18,13 +18,13 @@ const ROUNDS = {
   topbar: [{ clip: 'run', to: 0.5 }, { clip: 'sit', s: 4 }, { clip: 'run', to: 1 }],
 }
 const NAP = 1                         // the nap's place in the nav round
-const DOOR = { nav: 1, topbar: 0 }    // the end it comes in from
+const DOOR = { nav: 2, topbar: -1 }   // the end it comes in from; `advance` brings it to just out of sight
 const other = (spot) => (spot === 'nav' ? 'topbar' : 'nav')
 
 /** Put the cat somewhere: asleep on the navigation bar, or coming into the top bar. */
 export const place = (cat, spot) => Object.assign(cat, spot === 'nav'
   ? { spot, i: NAP, x: PERCH, dir: 1, age: 0 }
-  : { spot, i: 0, x: -0.15, dir: 1, age: 0 })   // out of sight, also on a phone
+  : { spot, i: 0, x: DOOR[spot], dir: 1, age: 0 })
 
 export const newCat = () => ({ ...place({}, 'nav'), age: NAP_S - FIRST_NAP_S })
 
@@ -41,6 +41,7 @@ export function stepOf(cat, alone) {
 export function advance(cat, dt, { width, pace = 1, alone = false }) {
   const step = stepOf(cat, alone)
   cat.age += dt
+  cat.x = Math.min(1 + OUT / width, Math.max(-OUT / width, cat.x))
   if (step.to === undefined) {
     if (cat.age < step.s || (alone && cat.spot === 'nav')) return
   } else {
@@ -54,5 +55,5 @@ export function advance(cat, dt, { width, pace = 1, alone = false }) {
   if (++cat.i < ROUNDS[cat.spot].length) return
   cat.i = 0
   if (!alone) cat.spot = other(cat.spot)
-  cat.x = DOOR[cat.spot] ? 1 + OUT / width : -OUT / width
+  cat.x = DOOR[cat.spot]
 }

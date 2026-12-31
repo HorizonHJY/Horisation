@@ -34,13 +34,17 @@ test('it changes lanes only out of sight, and never strays further', () => {
   let last = { ...cat }
   watch(cat, 200, false, (c) => {
     if (c.spot !== last.spot) for (const { x } of [c, last]) assert.ok(x < -0.05 || x > 1.05, `in view at ${x}`)
-    assert.ok(Math.abs(c.x - 0.5) < 0.62, `x ${c.x}`)
+    else assert.ok(Math.abs(c.x - 0.5) < 0.62, `x ${c.x}`)
     last = { ...c }
   })
 })
 
-test('sent to the top bar at once, it still comes in from out of sight', () => {
-  assert.ok(place({}, 'topbar').x * 229 / 13 < -2.6)   // the narrowest lane, on a phone
+test('it comes in from just out of sight, however wide the lane is', () => {
+  for (const width of [17, 77]) {
+    const cat = place({}, 'topbar')
+    advance(cat, 1e-6, { width })
+    assert.equal(Math.round(cat.x * width * 100), -260)
+  }
 })
 
 test('with no top bar to go to it sleeps on, with no navigation bar it naps in the top bar', () => {

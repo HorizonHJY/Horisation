@@ -51,9 +51,9 @@ function Lane({ spot, breed, stage }) {
         if (still.matches) place(cat, spot)
         else advance(cat, dt, { width: track.clientWidth / UNIT, pace, alone })
       }
-      const here = cat.spot === spot
+      const here = cat.spot === spot && open()
       box.style.visibility = here ? '' : 'hidden'
-      if (!here || !open()) { pose = null; return WAIT_MS }
+      if (!here) { pose = null; return WAIT_MS }
 
       const { clip } = stepOf(cat, alone), w = track.clientWidth, x = cat.x * w
       if (key !== clip + cat.dir) { key = clip + cat.dir; from = pose; kept.clear() }
@@ -98,8 +98,8 @@ function Lane({ spot, breed, stage }) {
 }
 
 export default function PetCompanion({ spot, user }) {
-  const pet = useMyPet(user?.username)
   const { pathname } = useLocation()
+  const pet = useMyPet(user?.username, pathname)
   if (!pet || !LOOKS[pet.breed] || pathname === '/pet') return null
   return <Lane spot={spot} breed={pet.breed} stage={pet.stage} />
 }
