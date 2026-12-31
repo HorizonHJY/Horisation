@@ -1,8 +1,8 @@
 {
-  "version": "1.1.39",
-  "display": "1.1.39",
-  "git_sha": "c30c5005",
-  "released_at": "2026-12-31T05:21:30Z",
-  "summary_zh": "首页「今日摊位」改名「今日推荐」，一次看五件，看完可以看更多、再看一遍或者去集市；商品上能看到被收藏了多少次。",
-  "summary_en": "Today's shelf is now Today's picks: five at a time, then see more, look again or open Market, and listings show how many people saved them."
+  "version": "1.1.40",
+  "display": "1.1.40",
+  "git_sha": "db75172f",
+  "released_at": "2026-12-31T05:30:02Z",
+  "summary_zh": "聊天里长按消息，表情后面多了一个加号，点开能选更多表情。",
+  "summary_en": "Press and hold a message in a chat and tap the new + after the reactions to pick from more emoji."
 }
