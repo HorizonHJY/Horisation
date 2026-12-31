@@ -1,6 +1,4 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, useId } from 'react'
-import { PageIcon } from '../components/PageShell'
-import { pageIcon } from '../nav'
 import { useNavigate, useParams, useSearchParams, useLocation, Link } from 'react-router-dom'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
@@ -3120,7 +3118,7 @@ export default function Market() {
       )}
 
       <div className="page-head">
-        <h1 className="page-title"><PageIcon icon={pageIcon('/market')} /><span>{t('nav.market')}</span></h1>
+        <h1 className="page-title">{t('nav.market')}</h1>
         <div className="page-head__actions">
           {/* Horizon only. My Listings has its own Share, for the seller's page. */}
           {isHorizon && tab === 'browse' && (
