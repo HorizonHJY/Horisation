@@ -1897,10 +1897,6 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
       rgba(48, 78, 66, .08) 5px 10px),
     var(--bg-subtle);
 
-  /* Kept in step with RIFFLE_MS in Tarot.jsx — the component waits this long
-     before it lets you touch the deck. */
-  --t-riffle:   1500ms;
-
   position: relative;
   min-height: calc(100vh - var(--topbar-h));
   margin: -32px -36px;                 /* bleed past .page-content padding */
@@ -1951,89 +1947,88 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   font-size: .98rem;
 }
 
-/* ── What to do right now ─────────────────────────────────── */
-/* One line changes per phase. A fixed height keeps the deck from stepping up
-   and down the page every time the wording changes under it. */
-.tarot__instruction {
-  min-height: 74px;
-  margin: 0 0 22px;
+/* The one line above the deck. It fades once the shuffle starts and keeps its
+   height, so nothing below it moves. */
+.tarot__lead {
+  min-height: 60px;
+  margin: 0 0 8px;
   text-align: center;
-}
-.tarot__instruction-lead {
-  margin: 0 0 4px;
   font-size: clamp(1.05rem, 2.6vw, 1.35rem);
   color: var(--t-ink);
   letter-spacing: .01em;
+  transition: opacity .4s ease-out, visibility .4s;
 }
-.tarot__instruction-sub {
-  margin: 0;
-  font-family: var(--font-serif-cn);
-  font-size: .88rem;
-  color: var(--t-ink-dim);
-}
+.tarot__lead--gone { opacity: 0; visibility: hidden; }
 
 /* ── The deck ─────────────────────────────────────────────── */
-/* Rows are absolutely placed and moved with transform, so the pile, the riffle
-   and the open fan all happen inside one box of one height, and the page below
-   does not shift while you choose. Only the closing beat gives space back, and
-   through the margins, not the height (see --gathered). */
-.tarot__deck {
-  --t-row-h: calc(var(--card-h) + 34px);
-  --t-row-gap: 10px;
-  --t-deck-h: calc(var(--t-row-h) * var(--rows) + var(--t-row-gap) * (var(--rows) - 1));
-  --t-row-stack-y: calc((var(--t-deck-h) - var(--t-row-h)) / 2);   /* empty height above the pile, and below */
-  --t-deck-gap: 46px;
-  position: relative;
-  height: var(--t-deck-h);
-  margin: 0 auto var(--t-deck-gap);
-  max-width: 1040px;
-  transition: margin .7s cubic-bezier(.16, 1, .3, 1), filter .6s ease-out;
+/* The pile, the riffle and the ring are drawn on one canvas (TarotRing) inside
+   a box of one height, so the page below does not shift while you choose. */
+.tarot__deck { position: relative; margin-bottom: 24px; }
+.tarot__deck--choosing {
+  touch-action: pan-y pinch-zoom;   /* sideways belongs to the ring, up and down (and zoom) to the page */
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
 }
-.tarot__row {
-  --t-row-open-y: calc((var(--t-row-h) + var(--t-row-gap)) * var(--r));
+.tarot__ring {
   position: absolute;
-  left: 0; right: 0; top: 0;
-  height: var(--t-row-h);
-  transform: translateY(var(--t-row-open-y));
-  transition: transform .7s cubic-bezier(.16, 1, .3, 1);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: opacity .6s ease-out .75s;
 }
-.tarot__deck--stacked .tarot__row,
-.tarot__deck--gathered .tarot__row { transform: translateY(var(--t-row-stack-y)); }
-
-.tarot__card {
-  --x: var(--seat-x, 0px);
-  --y: var(--seat-y, 0px);
-  --rot: var(--seat-rot, 0deg);
-
+/* Closing beat: the deck collects itself and steps back, so the three cards
+   face up are the brightest thing left on the cloth. */
+.tarot__deck--done .tarot__ring { opacity: .55; }
+/* Nothing to see but the focus ring: it lies exactly on the drawn card. */
+.tarot__grip {
   position: absolute;
-  left: 50%; top: 17px;
-  width: var(--card-w);
-  height: var(--card-h);
+  left: 50%;
+  transform: translateX(-50%);
   padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
   appearance: none;
   -webkit-appearance: none;
-  border-radius: 7px;
-  border: 1px solid var(--t-edge);
-  background: var(--t-back);
-  box-shadow: 0 8px 20px rgba(26,26,26,.14);
-  z-index: var(--i, 0);
-  cursor: default;
-  /* Position, lift and the parting of neighbours all resolve into one
-     transform, so nothing here touches layout. */
-  transform:
-    translate(-50%, 0)
-    translate(calc(var(--x) + var(--part, 0px)), calc(var(--y) + var(--lift, 0px)))
-    rotate(var(--rot))
-    scale(var(--scale, 1));
-  transition:
-    transform .42s cubic-bezier(.16, 1, .3, 1),
-    box-shadow .28s ease-out,
-    filter .28s ease-out;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
 }
-/* The gilt lattice line, on every face-down card wherever it appears — in the
-   deck, in the air, and in a slot. Without this the card visibly changes
-   design halfway through its own flight. */
-.tarot__card::after,
+.tarot__grip[aria-disabled] { cursor: default; }
+.tarot__grip:focus-visible { outline: 2px solid var(--t-ink); outline-offset: 5px; }
+
+/* Three seconds without a tap, and an arrow draws itself toward the pile. */
+.tarot__hint {
+  position: absolute;
+  left: 50%;
+  pointer-events: none;
+  color: var(--t-gilt);
+  animation: tarot-hint-lean 1.4s ease-in-out 4s infinite alternate;
+}
+.tarot__hint text {
+  fill: currentColor;
+  font: italic 20px var(--font-display);
+  opacity: 0;
+  animation: tarot-hint-text .5s ease-out 3s forwards;
+}
+.tarot__hint path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;                 /* a round cap shows even on a dash of no length */
+  animation: tarot-hint-draw .6s ease-out 3.2s forwards;
+}
+.tarot__hint path + path { animation-duration: .25s; animation-delay: 3.75s; }
+@keyframes tarot-hint-text { to { opacity: 1; } }
+@keyframes tarot-hint-draw { 1% { opacity: 1; } to { opacity: 1; stroke-dashoffset: 0; } }
+@keyframes tarot-hint-lean { to { transform: translate(-4px, 2px); } }
+
+/* The gilt lattice line, on every face-down card, in the air and in a slot.
+   Without this the card visibly changes design halfway through its own flight. */
 .tarot__flyer::after,
 .tarot__face--back::after {
   content: '';
@@ -2042,121 +2037,6 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   border-radius: 4px;
   pointer-events: none;
 }
-.tarot__deck--stacked .tarot__card,
-.tarot__deck--gathered .tarot__card {
-  --x: 0px;
-  --y: var(--stack-y, 0px);
-  --rot: var(--jitter, 0deg);
-  /* 78 cards land on the same spot, and 78 drop shadows on the same spot add
-     up to a cloud. Squared into a pile they only need the thin line
-     that separates one card from the one under it. */
-  box-shadow: 0 1px 2px rgba(26, 26, 26, .18);
-}
-/* The pile as a whole still sits on the cloth, so the card on top of it —
-   and only that one — casts the real shadow. */
-.tarot__deck--stacked .tarot__row:last-child .tarot__card:last-child,
-.tarot__deck--gathered .tarot__row:last-child .tarot__card:last-child {
-  box-shadow: 0 14px 28px rgba(26, 26, 26, .18);
-}
-/* Closing beat: once the last card has turned over, the deck collects itself
-   and steps back so the three cards face up are the brightest thing left on
-   the cloth. Staggered from the top of the pile down, the way a deck is
-   actually swept together, and the room the fan took closes with it: the box
-   keeps its height (the next shuffle starts from this pile, in this box) and
-   hands the empty half above and the empty half below back as margin. */
-.tarot__deck--gathered {
-  --t-gather-wait: .75s;       /* the turn of the last card: .tarot__flipper */
-  margin-top: calc(-1 * var(--t-row-stack-y));
-  margin-bottom: calc(var(--t-deck-gap) - var(--t-row-stack-y));
-  /* Dimmed as one object. Opacity per card lets every card show through the
-     one above it, and the pile turns to smoke. */
-  filter: brightness(.6);
-  pointer-events: none;        /* the box now lies over its neighbours */
-  transition-delay: var(--t-gather-wait);
-}
-.tarot__deck--gathered .tarot__row { transition-delay: var(--t-gather-wait); }
-.tarot__deck--gathered .tarot__card {
-  transition:
-    transform .75s cubic-bezier(.16, 1, .3, 1),
-    box-shadow .75s ease-out;
-  transition-delay: calc(var(--t-gather-wait) + var(--i) * 3ms);
-}
-
-/* Choosing. The card under the hand rises clear of the fan, warms, and the
-   three cards either side of it lean away to open a gap — the whole point is
-   that you can see which one you are about to take. Which card that is comes
-   from the page (`is-raised`), not from :hover, which a touch screen leaves
-   stuck on whatever ends up under the last tap. */
-.tarot__deck--open { touch-action: pan-y pinch-zoom; }   /* sideways belongs to the fan, up and down (and zoom) to the page */
-.tarot__deck--open .tarot__card {
-  cursor: pointer;
-  /* Only an open fan parts, whatever is still written on a card: a pile can
-     never be knocked out of square by it. */
-  --part: var(--push-x, 0px);
-}
-.tarot__deck--open .tarot__card.is-raised {
-  --lift: -34px;
-  --scale: 1.09;
-  z-index: 300;
-  box-shadow: 0 18px 38px rgba(26,26,26,.22), 0 0 0 1px var(--t-gilt);
-  filter: brightness(1.04);
-}
-/* The keyboard's card. A rule of its own: Safari 14 does not know
-   :focus-visible and throws away any selector list that contains it. */
-.tarot__deck--open .tarot__card:focus-visible {
-  --lift: -34px;
-  --scale: 1.09;
-  z-index: 300;
-  box-shadow: 0 18px 38px rgba(26,26,26,.22), 0 0 0 1px var(--t-gilt);
-  filter: brightness(1.04);
-  outline: 2px solid var(--t-ink);
-  outline-offset: 3px;
-}
-/* Pressing down is a mouse's gesture; under a finger the card is already up. */
-@media (hover: hover) and (pointer: fine) {
-  .tarot__deck--open .tarot__card:active { --lift: -22px; --scale: 1.03; }
-}
-
-/* ── The shuffle ──────────────────────────────────────────── */
-/* Squared pile → riffle → riffle again → the deck opens. The halves are set
-   per card (`--split-x`), so the two sides genuinely come apart and interleave
-   rather than the whole block sliding sideways. */
-@keyframes tarot-riffle {
-  0%, 6% {
-    transform: translate(-50%, 0) translate(0px, var(--stack-y)) rotate(var(--jitter));
-  }
-  16% {
-    transform: translate(-50%, 0) translate(var(--split-x), calc(var(--stack-y) - 20px))
-               rotate(calc(var(--jitter) + 5deg));
-  }
-  32% {
-    transform: translate(-50%, 0) translate(0px, var(--stack-y)) rotate(var(--jitter));
-  }
-  44% {
-    transform: translate(-50%, 0) translate(calc(var(--split-x) * .62), calc(var(--stack-y) - 13px))
-               rotate(calc(var(--jitter) - 4deg));
-  }
-  58%, 64% {
-    transform: translate(-50%, 0) translate(0px, var(--stack-y)) rotate(var(--jitter));
-  }
-  100% {
-    transform: translate(-50%, 0) translate(var(--seat-x), var(--seat-y)) rotate(var(--seat-rot));
-  }
-}
-@keyframes tarot-row-open {
-  0%, 70% { transform: translateY(var(--t-row-stack-y)); }
-  100%    { transform: translateY(var(--t-row-open-y)); }
-}
-.tarot__deck--shuffling .tarot__card {
-  animation: tarot-riffle var(--t-riffle) cubic-bezier(.4, 0, .2, 1) both;
-  animation-delay: calc(var(--i) * 5ms);
-  will-change: transform;      /* only while it is actually moving */
-}
-.tarot__deck--shuffling .tarot__row {
-  animation: tarot-row-open calc(var(--t-riffle) + var(--tail, 0ms))
-             cubic-bezier(.16, 1, .3, 1) both;
-}
-
 /* ── The card in the air ──────────────────────────────────── */
 .tarot__flyer {
   position: fixed;
@@ -2936,18 +2816,16 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 
 /* The riffle and the flight ARE the interaction here, so shortening them is
    not an answer — land the cards and skip the theatre instead. What survives
-   is everything that still says something: the deck is still dealt out to be
-   chosen from, the card under the cursor still lights up and still comes
-   forward, and the reading still arrives. Only the travel is gone. */
+   is everything that still says something: the ring still turns under the hand,
+   its front card still faces you and lights up, and the reading still arrives.
+   Only the travel is gone. */
 @media (prefers-reduced-motion: reduce) {
-  .tarot__deck,
-  .tarot__card,
-  .tarot__row,
+  .tarot__lead,
+  .tarot__ring,
   .tarot__flipper,
   .tarot__entry { animation: none !important; transition: none !important; }
-  .tarot__deck--open .tarot__card.is-raised { --lift: 0px; --scale: 1; }
-  .tarot__deck--open .tarot__card:focus-visible { --lift: 0px; --scale: 1; }
   .tarot__entry { opacity: 1; transform: none; }
+  .tarot__hint, .tarot__hint * { animation: none; opacity: 1; stroke-dashoffset: 0; }
 
   /* The card still enlarges and still turns over — those are the point. What
      goes is the tilt that follows the pointer and the light that moves with

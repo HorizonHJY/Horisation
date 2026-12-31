@@ -5,7 +5,8 @@ import { useI18n, pick } from '../i18n'
 import LoadState, { useLoad } from '../components/LoadState'
 import Modal from '../components/Modal'
 import TarotReading from '../components/TarotReading'
-import { createRaise, cardAt } from '../lib/tarotFan'
+import TarotRing from '../components/TarotRing'
+import { OPEN } from '../lib/tarotRing'
 
 /**
  * Three-card spread — past, present, future.
@@ -19,9 +20,9 @@ import { createRaise, cardAt } from '../lib/tarotFan'
  * screen that moves.
  *
  * On which card is "yours": the one you touch. The shuffle happens on the
- * server and its order stays there; the fan is laid out in the static deck
- * order, so a seat tells you nothing. Touching a card sends its seat to
- * /pick, and the server turns over whatever it shuffled into that seat.
+ * server and its order stays there; the ring (components/TarotRing) stands in
+ * the static deck order, so a seat tells you nothing. Touching a card sends its
+ * seat to /pick, and the server turns over whatever it shuffled into that seat.
  *
  * Cards: Rider-Waite-Smith scans from metabismuth/tarot-json (MIT); the deck
  * is public domain in the US. Card text is Waite's Pictorial Key (1911).
@@ -29,57 +30,10 @@ import { createRaise, cardAt } from '../lib/tarotFan'
 
 const POSITION_COUNT = 3
 
-/* Layout. A single arc of 78 cards leaves each one a sliver too thin to aim
-   at, so the deck breaks into rows — two on a wide screen, three otherwise. */
-const WIDE_QUERY = '(min-width: 900px)'
-const ROWS_WIDE = 2
-const ROWS_NARROW = 3
-
-/* Arc shape, per row. Rotating every card about one distant origin makes a
-   wheel; a real spread is a wide shallow arc, so the three quantities are
-   computed separately: position spreads evenly, the curve is a parabola on
-   top of it, and the tilt is proportional to distance from the middle. */
-const ARC_LIFT_PX = 30      // how far a row's ends rise above its centre
-const ARC_TILT_DEG = 13     // tilt of the outermost card in a row
-const CARD_RATIO = 600 / 350
-
 /* Timings. The shuffle is deliberately long — it is the one authored moment
    on this page, and a reader who shuffles in 200ms is not shuffling. */
-const RIFFLE_MS = 1500
-const RIFFLE_STAGGER_MS = 5
 const FLIGHT_MS = 620
 const SETTLE_MS = 320             // a landed card turns over after this beat
-const SLIDE_PX = 8                // a press that travels this far is a slide, not a tap or a click
-
-/** Stable per-card jitter, so the idle pile looks hand-squared and does not
- *  reshuffle itself on every render the way Math.random() would. */
-function jitter(i, spread) {
-  const n = Math.sin((i + 1) * 12.9898) * 43758.5453
-  return ((n - Math.floor(n)) - 0.5) * 2 * spread
-}
-
-/** Split 78 cards into `rows` near-equal rows, order preserved. */
-function splitRows(items, rows) {
-  const out = []
-  let start = 0
-  for (let r = 0; r < rows; r++) {
-    const size = Math.ceil((items.length - start) / (rows - r))
-    out.push(items.slice(start, start + size))
-    start += size
-  }
-  return out
-}
-
-/** Resting transform of one card, as CSS custom properties. */
-function seatStyle(indexInRow, rowLength, rowWidth, cardWidth) {
-  const t = rowLength > 1 ? indexInRow / (rowLength - 1) - 0.5 : 0   // -0.5 … +0.5
-  const span = Math.max(0, rowWidth - cardWidth)
-  return {
-    '--seat-x': `${(t * span).toFixed(1)}px`,
-    '--seat-y': `${(t * t * 4 * ARC_LIFT_PX).toFixed(1)}px`,
-    '--seat-rot': `${(t * 2 * ARC_TILT_DEG).toFixed(2)}deg`,
-  }
-}
 
 /* Tilt range when you hold a card up to the light. Past about 15° the
    foreshortening starts to fight the artwork instead of describing a surface. */
@@ -336,27 +290,19 @@ export default function Tarot() {
 
   // ready → shuffling → choosing → done
   const [phase, setPhase] = useState('ready')
-  const [remaining, setRemaining] = useState([])   // cards still face down in the fan
+  const [remaining, setRemaining] = useState([])   // cards still face down in the ring, in deck order
   // Per slot: {} while the card lies face down waiting for its answer, then
   // the pick, then the pick with `revealed`.
   const [slots, setSlots] = useState([])
   const setSlot = (i, v) => setSlots(prev => Object.assign([...prev], { [i]: v }))
   const [flight, setFlight] = useState(null)       // the card currently in the air
-  const [rowCount, setRowCount] = useState(ROWS_WIDE)
-  const [deckWidth, setDeckWidth] = useState(0)
-
-  const [focusSeatIndex, setFocusSeatIndex] = useState(0)   // roving tab stop
   const [inspecting, setInspecting] = useState(null)        // { index, fromRect }
 
   const picksRef = useRef([])        // per slot: the /pick request for the card flying there
   const [readingId, setReadingId] = useState(null)   // the server's record of this spread
-  const deckElRef = useRef(null)
   const slotRefs = useRef([])
   const flyerRef = useRef(null)
   const timers = useRef([])
-  const restoreFocusRef = useRef(false)
-  const [lift] = useState(createRaise)   // the one card that is up, and its parted neighbours
-  const touchRef = useRef(null)          // the press on the fan: { row, x, y, el, slid }; el only for a finger
 
   const clearTimers = useCallback(() => {
     timers.current.forEach(clearTimeout)
@@ -378,49 +324,6 @@ export default function Tarot() {
     })
   }, [load])
 
-  // ── Row count follows the viewport ──────────────────────────
-  useEffect(() => {
-    const mq = window.matchMedia(WIDE_QUERY)
-    const apply = () => setRowCount(mq.matches ? ROWS_WIDE : ROWS_NARROW)
-    apply()
-    mq.addEventListener('change', apply)
-    return () => mq.removeEventListener('change', apply)
-  }, [])
-
-  /* Seats are computed in pixels, so every position lives in `transform` and
-     nothing in the fan touches layout. That needs the measured width. */
-  useEffect(() => {
-    const el = deckElRef.current
-    if (!el) return
-    const ro = new ResizeObserver(([entry]) => setDeckWidth(entry.contentRect.width))
-    ro.observe(el)
-    setDeckWidth(el.getBoundingClientRect().width)
-    return () => ro.disconnect()
-  }, [deck])
-
-  const cardWidth = Math.max(52, Math.min(96, deckWidth / 13))
-
-  /* Rows are dealt once and then only thinned, so a card never changes row.
-     Seats are derived from each card's index among the cards *still there* in
-     its row: taking one closes the gap from both sides, the base transition
-     carries it, and the other rows do not move. */
-  const dealt = useMemo(() => splitRows(deck, rowCount), [deck, rowCount])
-  const rows = useMemo(() => {
-    const left = new Set(remaining.map(c => c.id))
-    return dealt.map(row => row.filter(c => left.has(c.id)))
-  }, [dealt, remaining])
-
-  const seats = useMemo(() => {
-    const map = new Map()
-    let flat = 0
-    rows.forEach(row => {
-      row.forEach((card, i) => {
-        map.set(card.id, { ...seatStyle(i, row.length, deckWidth, cardWidth), flat: flat++ })
-      })
-    })
-    return map
-  }, [rows, deckWidth, cardWidth])
-
   // ── Shuffle ─────────────────────────────────────────────────
   const shuffle = useCallback(async () => {
     if (phase === 'shuffling') return
@@ -429,25 +332,24 @@ export default function Tarot() {
     // still in the air is dropped, and land() ignores answers to old picks.
     picksRef.current = []
     setFlight(null)
-    lift(null)
     setError('')
     setSlots([])
     setRemaining(deck)
-    setFocusSeatIndex(0)
     setPhase('shuffling')
 
     // Fetched while the riffle plays, so the request has nowhere to show.
-    const d = await api.post('/api/tarot/draw')
+    const [d] = await Promise.all([
+      api.post('/api/tarot/draw'),
+      new Promise(done => timers.current.push(setTimeout(done, reducedMotion ? 0 : OPEN * 1000))),
+    ])
     if (!d.ok) {
       setError(d.error || t('tarot.page.drawFailed'))
       setPhase('ready')
       return
     }
     setReadingId(d.reading_id || null)
-
-    const wait = reducedMotion ? 0 : RIFFLE_MS + deck.length * RIFFLE_STAGGER_MS
-    timers.current.push(setTimeout(() => setPhase('choosing'), wait))
-  }, [phase, deck, reducedMotion, clearTimers, lift, t])
+    setPhase('choosing')
+  }, [phase, deck, reducedMotion, clearTimers, t])
 
   // ── Picking a card ──────────────────────────────────────────
   /* Each card turns over the moment it lands — you see what you took before
@@ -485,18 +387,19 @@ export default function Tarot() {
     if (revealedCount === POSITION_COUNT) setPhase('done')
   }, [revealedCount])
 
-  const takeCard = useCallback((card, el, byKeyboard) => {
+  /** True when the card was taken: the ring then closes over its place. */
+  const takeCard = (index, el) => {
     // One card in the air at a time, or two fast clicks would both aim at the
     // same slot and the second would overwrite the first.
-    if (phase !== 'choosing' || flight) return
+    if (phase !== 'choosing' || flight) return false
     // Counted from requests sent, not cards landed — a card waiting on the
     // server has not landed yet, but its slot is spoken for.
     const slotIndex = picksRef.current.length
-    if (slotIndex >= POSITION_COUNT) return
+    if (slotIndex >= POSITION_COUNT) return false
 
+    const card = remaining[index]
     const target = slotRefs.current[slotIndex]
     const round = picksRef.current
-    lift(null)
     // The seat is the card's place in the static deck layout, which is what
     // the server's shuffled order is indexed by.
     const send = () => api.post('/api/tarot/pick', {
@@ -507,51 +410,41 @@ export default function Tarot() {
     // waits for the answer to the one before; after a refusal none is sent.
     round[slotIndex] = slotIndex ? round[slotIndex - 1].then(d => d?.ok && send()) : send()
 
-    /* The card that was taken is about to unmount, and with it the deck's only
-       tab stop — leaving a keyboard user on <body> with no way back in. The
-       card behind it slides into the vacated seat, so the tab stop stays at
-       that seat, and if the pick came from the keyboard the focus follows it.
-       Only then: a mouse or a finger did not ask for a focus ring on the next
-       card, and after the last pick there is nothing left to move to. */
-    restoreFocusRef.current = !!byKeyboard && slotIndex < POSITION_COUNT - 1
-    setFocusSeatIndex(i => Math.max(0, Math.min(i, remaining.length - 2)))
     setRemaining(prev => prev.filter(c => c.id !== card.id))
 
-    if (reducedMotion || !el || !target) {
+    if (reducedMotion || !target) {
       land(slotIndex, round)
-      return
+      return true
     }
 
     /* FLIP: the card is measured where the hand left it and animated to the
-       slot, so the card that lands is visibly the card that was touched.
-       Measured by centre, not by corner — getBoundingClientRect on a tilted
-       card returns its bounding box, which is wider than the card itself. */
+       slot, so the card that lands is visibly the card that was touched. */
     const from = el.getBoundingClientRect()
     const to = target.getBoundingClientRect()
     const w = el.offsetWidth
     const h = el.offsetHeight
     setFlight({
       slotIndex, round, w, h,
-      rot: parseFloat(getComputedStyle(el).getPropertyValue('--seat-rot')) || 0,
       from: { cx: from.left + from.width / 2, cy: from.top + from.height / 2 },
       to: { cx: to.left + to.width / 2, cy: to.top + to.height / 2, scale: to.width / w },
     })
-  }, [phase, flight, reducedMotion, land, lift, readingId, deck, remaining.length])
+    return true
+  }
 
   useLayoutEffect(() => {
     if (!flight || !flyerRef.current) return
-    const { from, to, rot, w, h, slotIndex, round } = flight
+    const { from, to, w, h, slotIndex, round } = flight
     const place = (cx, cy) => `translate(${cx - w / 2}px, ${cy - h / 2}px)`
     const anim = flyerRef.current.animate([
-      { transform: `${place(from.cx, from.cy)} rotate(${rot}deg) scale(1)` },
+      { transform: `${place(from.cx, from.cy)} scale(1)` },
       // A shallow rise between the two, so the card travels over the cloth
       // rather than sliding along it.
       {
         offset: 0.5,
         transform: `${place((from.cx + to.cx) / 2, (from.cy + to.cy) / 2 - 46)}`
-          + ` rotate(${rot * 0.35}deg) scale(${(1 + to.scale) / 2 * 1.06})`,
+          + ` scale(${(1 + to.scale) / 2 * 1.06})`,
       },
-      { transform: `${place(to.cx, to.cy)} rotate(0deg) scale(${to.scale})` },
+      { transform: `${place(to.cx, to.cy)} scale(${to.scale})` },
     ], { duration: FLIGHT_MS, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' })
 
     let done = false
@@ -566,12 +459,6 @@ export default function Tarot() {
     const guard = setTimeout(finish, FLIGHT_MS + 400)
     return () => { clearTimeout(guard); anim.cancel() }
   }, [flight, land])
-
-  useEffect(() => {
-    if (!restoreFocusRef.current) return
-    restoreFocusRef.current = false
-    deckElRef.current?.querySelector(`[data-seat="${focusSeatIndex}"]`)?.focus()
-  }, [remaining, focusSeatIndex])
 
   /** Open one of the three face-up cards, out of the slot it is lying in. */
   const inspect = useCallback((i, el) => {
@@ -588,86 +475,6 @@ export default function Tarot() {
     setInspecting({ index: next, fromRect: slotRefs.current[next]?.getBoundingClientRect() ?? null })
   }
 
-  // ── Keyboard: one roving stop for the whole deck ────────────
-  const focusSeat = useCallback((flatIndex) => {
-    const el = deckElRef.current?.querySelector(`[data-seat="${flatIndex}"]`)
-    if (el) { setFocusSeatIndex(flatIndex); el.focus() }
-  }, [])
-
-  const onDeckKeyDown = useCallback((e) => {
-    if (phase !== 'choosing') return
-    const total = remaining.length
-    if (!total) return
-    const perRow = Math.ceil(total / rowCount)
-    const cur = focusSeatIndex
-    const go = (n) => { e.preventDefault(); focusSeat(Math.max(0, Math.min(total - 1, n))) }
-
-    if (e.key === 'ArrowRight') go(cur + 1)
-    else if (e.key === 'ArrowLeft') go(cur - 1)
-    else if (e.key === 'ArrowDown') go(cur + perRow)
-    else if (e.key === 'ArrowUp') go(cur - perRow)
-    else if (e.key === 'Home') go(0)
-    else if (e.key === 'End') go(total - 1)
-  }, [phase, remaining.length, rowCount, focusSeatIndex, focusSeat])
-
-  // ── Pointer: one raised card, for mouse and finger alike ───
-  /* The card under the hand rises and its neighbours part (lib/tarotFan).
-     Nothing comes up unless a card can still be taken. Written straight to
-     the elements — no re-render per move. */
-  const raise = (el) => lift(
-    phase === 'choosing' && picksRef.current.length < POSITION_COUNT ? el : null,
-    !reducedMotion)
-
-  const cardUnder = (rowEl, x) => {
-    const r = rowEl.getBoundingClientRect()
-    return rowEl.children[cardAt(x, r.left, r.width, cardWidth, rowEl.children.length)]
-  }
-
-  // Pointer events, not mouse events and not :hover: after a tap iOS leaves
-  // both on whatever ends up under the finger, and that card would hang.
-  const onDeckPointerOver = (e) => {
-    if (e.pointerType === 'mouse') raise(e.target.closest('.tarot__card'))
-  }
-
-  /* A finger raises the card it presses, carries the raise along as it slides
-     sideways (vertical is the page's scroll: touch-action), and lowers it on
-     release. Aiming at a 20px sliver is an unfair ask, so a press that misses
-     every card counts for the one showing at that x. */
-  const onDeckPointerDown = (e) => {
-    const rowEl = e.target.closest('.tarot__row')
-    const el = rowEl && e.pointerType !== 'mouse' && (e.target.closest('.tarot__card') || cardUnder(rowEl, e.clientX))
-    touchRef.current = rowEl && { row: rowEl, x: e.clientX, y: e.clientY, el, slid: false }
-    if (el) raise(el)
-  }
-  const onDeckPointerMove = (e) => {
-    const g = touchRef.current
-    if (!g || !e.buttons) return
-    // Either axis: a mouse dragged up or down a card is no more a click than
-    // one dragged along the row.
-    if (!g.slid && Math.hypot(e.clientX - g.x, e.clientY - g.y) < SLIDE_PX) return
-    g.slid = true
-    if (g.el) raise(cardUnder(g.row, e.clientX))    // a mouse's raise follows pointerover
-  }
-  const onDeckPointerUp = (e) => {
-    if (e.pointerType !== 'mouse') raise(null)
-  }
-
-  /* Taking is a click, never a press: a press may be the start of a scroll or
-     of a slide. A finger takes the card it pressed — by release that card has
-     risen and the point under the finger may be a neighbour. A mouse takes
-     the card under it, or the one at that x if it misses. Neither takes
-     anything after a slide: a drag ends in a click on whatever both ends
-     share, here the row. */
-  const onDeckClick = (e) => {
-    const g = e.detail ? touchRef.current : null      // detail 0: the keyboard
-    touchRef.current = null
-    if (g?.slid) return
-    const rowEl = e.target.closest('.tarot__row')
-    const el = g?.el || rowEl && (e.target.closest('.tarot__card') || cardUnder(rowEl, e.clientX))
-    const card = el && deck.find(c => String(c.id) === el.dataset.cardId)
-    if (card) takeCard(card, el, !e.detail && el === document.activeElement)
-  }
-
   if (!deckLoad.data) {
     return (
       <div className="tarot">
@@ -677,39 +484,6 @@ export default function Tarot() {
   }
 
   const chosen = slots.filter(Boolean).length
-  const nextPosition = positions[chosen]
-  /* The deck leads until the cards are chosen, then it has to get out of the
-     way: three cards face up are the page now, and 75 face-down ones are the
-     brightest thing on it. So it gathers itself back into a pile and dims —
-     which also leaves it where the next shuffle starts. */
-  const deckState =
-    phase === 'ready' ? 'stacked'
-      : phase === 'shuffling' ? 'shuffling'
-        : phase === 'choosing' ? 'open'
-          : 'gathered'
-
-  const instruction = {
-    // The whole instruction is here, above the button, so that by the time
-    // you reach "Start" you have already done the part that matters.
-    ready: {
-      lead: t('tarot.page.readyLead'),
-      sub: t('tarot.page.readySub'),
-    },
-    shuffling: { lead: t('tarot.page.shufflingLead'), sub: '' },
-    choosing: {
-      lead: chosen === 0
-        ? t('tarot.page.takeThree')
-        : t('tarot.page.toGo', { n: POSITION_COUNT - chosen }),
-      sub: nextPosition
-        ? t('tarot.page.nextIs', { pos: pick(nextPosition, lang) })
-        : '',
-    },
-    // The cards are worth looking at properly, and nothing else on the page
-    // says so — the slot is small enough to read as finished.
-    done: { lead: t('tarot.page.doneLead'), sub: t('tarot.page.doneSub') },
-    // Three down and the count has nothing left to say, so the line moves on
-    // without waiting for the last card to turn.
-  }[phase === 'choosing' && chosen === POSITION_COUNT ? 'done' : phase]
 
   return (
     <div className="tarot">
@@ -732,72 +506,16 @@ export default function Tarot() {
 
           {error && <div className="alert alert-danger" role="alert">{error}</div>}
 
-          {/* Live, because during the choosing phase this line is the only place
-              the count of cards left to take is reported. */}
-          <div className="tarot__instruction" aria-live="polite">
-            <p className="tarot__instruction-lead">{instruction.lead}</p>
-            <p className="tarot__instruction-sub">{instruction.sub}</p>
-          </div>
+          <p className={`tarot__lead${phase === 'ready' ? '' : ' tarot__lead--gone'}`}>{t('tarot.page.readyLead')}</p>
 
-          {/* The deck. Face-down cards carry no information, so the whole thing
-              is one labelled group rather than 78 announcements. */}
-          <div
-            ref={deckElRef}
-            className={`tarot__deck tarot__deck--${deckState}`}
-            style={{
-              '--card-w': `${cardWidth.toFixed(1)}px`,
-              '--card-h': `${(cardWidth * CARD_RATIO).toFixed(1)}px`,
-              '--rows': rowCount,
-              // The rows must not separate before the last staggered card has
-              // finished arriving, so they wait out the whole stagger tail.
-              '--tail': `${deck.length * RIFFLE_STAGGER_MS}ms`,
-            }}
-            role={phase === 'choosing' ? 'group' : undefined}
-            aria-label={phase === 'choosing'
-              ? t('tarot.page.deckAria', { n: remaining.length })
-              : undefined}
-            onKeyDown={onDeckKeyDown}
-            onPointerOver={onDeckPointerOver}
-            onPointerLeave={() => raise(null)}
-            onPointerDown={onDeckPointerDown}
-            onPointerMove={onDeckPointerMove}
-            onPointerUp={onDeckPointerUp}
-            onPointerCancel={onDeckPointerUp}
-            onClick={onDeckClick}
-          >
-            {rows.map((row, r) => (
-              <div
-                className="tarot__row"
-                key={r}
-                style={{ '--r': r }}
-              >
-                {row.map((card, i) => {
-                  const seat = seats.get(card.id)
-                  if (!seat) return null
-                  return (
-                    <button
-                      type="button"
-                      key={card.id}
-                      data-seat={seat.flat}
-                      data-card-id={card.id}
-                      className="tarot__card"
-                      style={{
-                        ...seat,
-                        '--i': seat.flat,
-                        '--jitter': `${jitter(seat.flat, 2.6).toFixed(2)}deg`,
-                        '--stack-y': `${(-seat.flat * 0.13).toFixed(2)}px`,
-                        '--split-x': `${seat.flat < deck.length / 2 ? -78 : 78}px`,
-                      }}
-                      tabIndex={phase === 'choosing' && seat.flat === focusSeatIndex ? 0 : -1}
-                      disabled={phase !== 'choosing'}
-                      aria-label={t('tarot.page.takeCardAria', { i: i + 1, r: r + 1 })}
-                      onFocus={() => setFocusSeatIndex(seat.flat)}
-                    />
-                  )
-                })}
-              </div>
-            ))}
-          </div>
+          <TarotRing
+            total={deck.length}
+            phase={phase}
+            onShuffle={shuffle}
+            onTake={takeCard}
+            takeLabel={positions[chosen] && t('tarot.page.takeAria', { pos: pick(positions[chosen], lang), n: remaining.length })}
+            reducedMotion={reducedMotion}
+          />
 
           <div className="tarot__spread">
             {positions.map((pos, i) => {
@@ -859,23 +577,13 @@ export default function Tarot() {
           </div>
 
           <div className="tarot__actions">
-            {phase === 'choosing' ? (
-              /* Quiet, because the instruction above is what you should be
-                 reading — but someone who changed their mind after one card
-                 should not have to reload the page to start over. */
-              <button type="button" className="tarot__btn tarot__btn--quiet" onClick={shuffle}>
-                {t('tarot.page.startOver')}
-              </button>
-            ) : (
+            {(phase === 'choosing' || phase === 'done') && (
               <button
                 type="button"
-                className="tarot__btn"
+                className={`tarot__btn${phase === 'done' ? '' : ' tarot__btn--quiet'}`}
                 onClick={shuffle}
-                disabled={phase === 'shuffling'}
               >
-                {phase === 'shuffling' ? t('tarot.page.shufflingBtn')
-                  : phase === 'ready' ? t('tarot.page.start')
-                    : t('tarot.page.askAgain')}
+                {t(phase === 'done' ? 'tarot.page.askAgain' : 'tarot.page.startOver')}
               </button>
             )}
           </div>
@@ -944,8 +652,7 @@ export default function Tarot() {
           style={{
             width: flight.w,
             height: flight.h,
-            transform: `translate(${flight.from.cx - flight.w / 2}px, ${flight.from.cy - flight.h / 2}px)`
-              + ` rotate(${flight.rot}deg)`,
+            transform: `translate(${flight.from.cx - flight.w / 2}px, ${flight.from.cy - flight.h / 2}px)`,
           }}
         />
       )}
