@@ -1,8 +1,8 @@
 {
-  "version": "1.1.47",
-  "display": "1.1.47",
-  "git_sha": "d56f0c54",
-  "released_at": "2026-12-31T17:46:00Z",
-  "summary_zh": "手机首页天气卡里的轮船开得快了一些。",
-  "summary_en": "The riverboat on the home page weather card now moves a little faster on phones."
+  "version": "1.1.48",
+  "display": "1.1.48",
+  "git_sha": "c9d28a5c",
+  "released_at": "2026-12-31T19:37:48Z",
+  "summary_zh": "没登录时在旅行攻略页点「我的行程」，会先弹出注册和登录提示，不再直接跳走；登录后直接到你的行程。",
+  "summary_en": "Tapping My Trips on the travel guides without an account now asks you to sign up or sign in first instead of jumping away, and signing in takes you to your trips."
 }
