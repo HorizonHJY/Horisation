@@ -11,7 +11,9 @@ errors, and actions follow the selected English/Chinese interface language.
 - `/places` has one picture card per section: Restaurants, Trails, Guides, with the number of
   entries. Empty sections are omitted; an empty collection shows one empty state.
   Section pictures: `frontend/public/places/<slug>.webp`.
-- `/places/c/restaurant` has a cuisine switch (All, then the cuisines that have entries).
+- `/places/c/restaurant` has a cuisine switch (All, then the cuisines that have entries). On a phone an
+  icon button at the top right switches between two and one restaurant to a row; the choice stays in
+  that browser (`archbay.places.columns`, two by default).
   Trails and Guides are one grid.
 - Restaurants have cuisine subsections in the server enum's fixed order: Chinese,
   Japanese, Korean, Thai & Vietnamese, American, Mexican, Italian, Brunch & Café,
@@ -19,8 +21,8 @@ errors, and actions follow the selected English/Chinese interface language.
 - Within each subsection: highest total first, unrated last, newer first on a tie. The
   unrounded total is compared. The same rule is in `places_db.list_places` and
   `lib/placeGroups.js`. There is no manual order.
-- Cards show a 16:9 cover (4:3 for restaurants on a phone; no cover: the section's picture), title, total (stars and number),
-  subtitle, and the price per person or difficulty.
+- Cards show a 16:9 cover (4:3 for restaurants two to a row on a phone; no cover: the section's picture), title, total (stars and number),
+  subtitle, and the price per person or difficulty. In Chinese the verdict stamp sits at the right of the score.
   A cover far from 16:9 (filling would hide more than a tenth: 4:3, square, portrait) is shown
   whole over a blurred copy of itself, on the card and in the detail hero (`FramedPhoto`);
   the price / difficulty badge stays on top. Covers uploaded before the crop dialog need no re-upload.
@@ -44,7 +46,7 @@ errors, and actions follow the selected English/Chinese interface language.
   `(HOST_WEIGHT × host_score + sum of members' scores) / (HOST_WEIGHT + members)`, with
   `HOST_WEIGHT = 5` in `places_db.py`: Horizon counts as five members. With only one side
   scored, the total is that side. The curator's own comment and hidden comments do not count.
-- **Verdict**, Chinese interface only, a tilted stamp over the top right corner of the total's
+- **Verdict**, Chinese interface only, a tilted stamp on the list cards and over the top right corner of the total's
   card, of each comment and of the total in the forms: 夯 from 4.8, 顶级
   from 4.4, 人上人 from 3.8, NPC from 3.0, 拉完了 below, judged on the one-decimal number shown.
   Tiers: `verdictTier` in `lib/rating.js`; words: `places.verdict.*` (empty in English, so
@@ -169,15 +171,15 @@ CHROME_PATH='<full Chromium executable>' PLAYWRIGHT_MODULE='<installed Playwrigh
 `frontend/tests/places-import-check.mjs` (same env) walks the import: paste, preview, add, fix the wrong line.
 
 The UI check mocks API data and covers 390/1440 × en/zh × horizon/member ×
-light/dark: section cards, grouping, counts, comments (fold, vote, report, who voted, write,
+light/dark: section cards, grouping, counts, list stamps, the column button, comments (fold, vote, report, who voted, write,
 edit, delete), verdict, role controls, modal closed by default,
 create/edit/confirm-delete, star input by pointer and keyboard, live total, category switching, invalid/failed cover, addressable
 detail, unpublished/missing 404, empty state, map link, no overflow,
 nonempty roots, zero JavaScript page/console errors, and text contrast ≥4.5:1.
 Expected mocked 404/502 network-resource errors are excluded, not JS errors.
 
-**Responsive decision:** at 390px restaurants go **two to a row** (a lone one in its cuisine
-fills the row), other sections one. On desktop restaurants go three to a row and small
+**Responsive decision:** at 390px restaurants go **two to a row** (cuisines with
+a single place share a row) or, with the button in the title row, one; other sections one. On desktop restaurants go three to a row and small
 cuisines share a row. Since 2026-12-24 the other desktop lists use the content area like Market
 (the page shell gives the full content width; the shared column token
 `--card-list-col` in `index.css` is also used by Groups): 320px minimum columns, **four columns at 1440px, five at 1920px**, a lone

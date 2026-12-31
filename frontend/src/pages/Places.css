@@ -1,6 +1,7 @@
 /* Groups' card / hero recipe, using shared light and dark theme tokens. */
 .pl-page { color: var(--text-primary); }
 .pl-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
+.pl-actions:empty { display: none; }
 .pl-count { font-family: var(--font-body); font-size: .9rem; font-weight: 500; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .pl-filter { margin-block: 8px 32px; }
 /* Cuisines side by side: each takes as many columns as it has places, so one
@@ -22,6 +23,10 @@
 .pl-card__subtitle { margin-top: 8px; }
 .pl-card__meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
 .pl-card__count { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); font-size: .9rem; line-height: 1; font-variant-numeric: tabular-nums; }
+/* The stamp sits at the right of the score; the comment count moves under the stars. */
+.pl-card__meta:has(.verdict) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 12px 4px; }
+.pl-card__meta .verdict { --stamp: 64px; grid-area: 1 / 2 / span 2; margin: -8px -8px -12px 0; }
+@media (min-width: 1200px) { .pl-card__meta .verdict { --stamp: 80px; } }
 .pl-empty { text-align: center; color: var(--text-secondary); padding: 2.4rem 1rem; }
 .pl-detail { border: 1px solid var(--border-soft); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow: hidden; background: var(--bg-surface); }
 /* The hero is the whole 16:9 cover the author cropped: a narrower detail
@@ -60,6 +65,9 @@
 .pl-form { display: flex; flex-direction: column; gap: 1.75rem; color: var(--text-primary); }
 .pl-form .form-control, .pl-form .form-select { font-size: 1rem; min-height: 48px; min-width: 0; border-color: var(--text-secondary); }
 .pl-form .btn, .pl-header .btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; }
+/* Phones only: a wider screen keeps its own number of columns. */
+.pl-columns.btn { width: 48px; padding: 0; }
+@media (min-width: 640.02px) { .pl-columns.btn { display: none; } }
 .pl-fieldset { display: flex; flex-direction: column; gap: 1rem; min-width: 0; margin: 0; padding: 0; border: 0; }
 .pl-fieldset legend { float: none; width: 100%; margin: 0 0 1rem; padding-block-end: .45rem; border-bottom: 1px solid var(--border-medium); font-size: 1.1rem; font-weight: 700; }
 .pl-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
@@ -86,12 +94,21 @@
 @media (max-width: 640px) {
   .pl-filter { margin-block: 0 24px; }
   .pl-shelves .pl-card__subtitle { display: none; }
-  .pl-shelves .pl-card__image { aspect-ratio: 4 / 3; }
-  .pl-shelves .pl-card__body { flex: 1; display: flex; flex-direction: column; padding: 12px 12px 16px; }
-  .pl-shelves .pl-card__title { font-size: .95rem; }
-  .pl-shelves .pl-card__meta { margin-top: auto; padding-top: 8px; font-size: .8rem; }
-  .pl-shelves .pl-card__count { font-size: .8rem; }
-  .pl-shelves .pl-card__count svg { width: 14px; height: 14px; }
+  .pl-shelves .pl-card__body { flex: 1; display: flex; flex-direction: column; }
+  .is-1-up { --cols: 1; --gap: 20px; }
+  .is-1-up .pl-card__body { padding: 16px 16px 20px; }
+  .is-1-up .pl-card__title { font-size: 1.125rem; }
+  .is-1-up .pl-card__meta .verdict { --stamp: 88px; }
+  .is-2-up .pl-card__image { aspect-ratio: 4 / 3; }
+  .is-2-up .pl-card__body { padding: 12px 12px 16px; }
+  .is-2-up .pl-card__title { font-size: .95rem; }
+  .is-2-up .pl-card__meta { margin-top: auto; padding-top: 8px; font-size: .8rem; }
+  .is-2-up .pl-card__count { font-size: .8rem; }
+  .is-2-up .pl-card__count svg { width: 14px; height: 14px; }
+  /* Two to a row there is no room beside the number: the stamp sits under it. */
+  .is-2-up .pl-card__meta:has(.verdict) { gap: 4px; }
+  .is-2-up .pl-card__meta .stars { grid-column: 1 / -1; }
+  .is-2-up .pl-card__meta .verdict { --stamp: 60px; grid-area: 2 / 2; margin: 0 -4px -8px 0; }
   .pl-rating { grid-template-columns: 1fr auto; row-gap: 20px; padding: 20px 16px; }
   .pl-rating .verdict { --stamp: 116px; grid-area: 1 / 2; margin: -40px -28px 0 8px; }
   .pl-rating__parts { grid-area: 2 / 1 / auto / -1; margin: 0; padding: 20px 0 0; border-inline-start: 0; border-block-start: 1px solid var(--border-medium); }
