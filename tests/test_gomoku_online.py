@@ -12,7 +12,7 @@ from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from Backend.Controller import friends_socket, game_controller as ctl, gomoku_db as db, market_db, socketio_instance
+from Backend.Controller import friends_socket, game_controller as ctl, gomoku_db as db, market_db, places_db, socketio_instance
 from Backend.Service import gomoku, gomoku_rank
 
 WIN = [0, 15, 1, 16, 2, 17, 3, 18, 4]
@@ -645,6 +645,7 @@ def test_a_deleted_account_takes_its_points_along(store, monkeypatch):
     monkeypatch.setattr(market_db, 'Session', db.Session)
     market_db.UserSeenMark.__table__.create(db.engine)
     market_db.ListingFavorite.__table__.create(db.engine)
+    places_db.PlaceCommentVote.__table__.create(db.engine)
     assert market_db.db_delete_user('ann')
     with db.Session() as s:
         assert s.query(db.GomokuScore).count() == 0

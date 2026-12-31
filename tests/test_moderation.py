@@ -10,7 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from Backend.Controller import (auth_controller, feedback_controller, friends_controller,
                                 groups_controller, market_controller, market_db,
                                 market_task_controller, market_task_db, mbti_db, moderation_db,
-                                moderation_controller, xp_db)
+                                moderation_controller, places_db, xp_db)
 from Backend.Controller.user_manager import user_manager
 from Backend.Controller import friends_socket
 from Backend.Controller.socketio_instance import socketio
@@ -495,3 +495,19 @@ def test_export_card_filters_hidden_listings_before_render(api, monkeypatch):
     response = api('GET', '/api/market/export-card.png')
     assert response.status_code == 400 and response.json['code'] == 'NO_ACTIVE_LISTINGS'
     assert len(rendered) == 2
+
+
+def test_place_comment_can_be_reported_and_deleted(api, monkeypatch):
+    monkeypatch.setattr(places_db, 'Session', api.sessions)
+    places_db.Base.metadata.create_all(api.sessions.kw['bind'])
+    place = places_db.create_place({'category': 'trail', 'title': 'Park'}, 'horizon')['id']
+    places_db.save_comment(place, 'bob', {'score': 1, 'text': 'Buy my course'})
+    cid = places_db.list_comments(place, 'alice')[0]['id']
+    places_db.vote_comment(cid, 'alice', -1)
+    response = report(api, 'place_comment', cid)
+    assert response.status_code == 201 and response.json['report']['target_owner'] == 'bob'
+    assert report(api, 'place_comment', cid, user='bob').status_code == 400   # your own
+    assert report(api, 'place_comment', 'gone').status_code == 404
+    assert resolve(api, response.json['report']['id'], 'delete').status_code == 200
+    assert places_db.list_comments(place, 'alice') == [] and places_db.list_votes(cid) == []
+    assert places_db.get_place(place)['score'] is None

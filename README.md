@@ -11,9 +11,10 @@ A private web platform for close friends — tools, community, and games in one 
 | Feature | Description |
 |---------|-------------|
 | [**Navigation**](Doc/navigation.md) | Five sections: Home, Community, Social, Fun (Tests, Games, Party) and Tools. On a phone, a floating glass bar at the bottom switches between the pages of the current section |
-| **Market** | Second-hand trading — listings with photos, categories, and a two-step deal flow (interest → seller accepts → buyer confirms received). My Listings exports as a PDF document or one long image, drawn on the server; the PDF has a cover and one page per item, and the seller picks its file name and which contact details (address, phone, WeChat) go on the cover, none by default. Today's shelf opens as a swipe deck (`/market/swipe`): left skips, right saves to a private Saved tab |
+| **Market** | Second-hand trading — listings with photos, categories, and a two-step deal flow (interest → seller accepts → buyer confirms received). My Listings exports as a PDF document or one long image, drawn on the server; the PDF has a cover and one page per item, and the seller picks its file name and which contact details (address, phone, WeChat) go on the cover, none by default. Today's picks opens as a swipe deck (`/market/swipe`): left skips, right saves to a private Saved tab |
 | [**Tasks**](Doc/plans/2026-12-24-tasks-offer-help.md) | Task board with two kinds of post: *Need help* (a job with a bounty) and *I can help* (a service you offer, closed and reopened by you). Filter by kind, message the poster directly |
 | [**Message Board**](Doc/data_storage.md#table-messages-message-board) | Threaded replies and likes; optional anonymous posts |
+| **[Places](Doc/places.md)** | Restaurants, trails and guides picked by Horizon, one section each, restaurants grouped by cuisine; members add one scored comment per place, and like or dislike others'. The total counts Horizon's score as five members |
 | **Terms and privacy** | `/terms` and `/privacy`, open to everyone, in Chinese and English; sign-up asks for agreement, older accounts are asked once, and the first AI reading asks before anything is sent to the AI provider. |
 | [**Cat stickers**](Doc/stickers.md) | 17 stickers of Horizon's cat, sent inline in friend chat, group chat and the Message Board |
 | [**Holiday themes**](Doc/holidays.md) | Seasonal decoration on the top bar, sidebar and sign-in page; on and off by date (Christmas, 21–27 December; Spring Festival, New Year's Eve to the sixth day) |
@@ -28,7 +29,7 @@ A private web platform for close friends — tools, community, and games in one 
 | **[Poker Chips](Doc/poker.md)** | Scoreboard for Texas Hold'em played at a real table, on one phone: starting chips and blinds, hand counter with dealer and blinds rotation, recorded loans from the bank, and at the end who won, who lost and who gives whom how many chips. Chips only: no cards dealt, no money |
 | **[Online Gomoku](Doc/gomoku.md)** | Five in a Row with a friend on a bamboo board: both get ready, pick then confirm, thinking clocks, one undo by agreement, resign, two minutes to come back after a drop, results and a rematch with colours swapped; others can watch. Ranked games win points, eight ranks and a leaderboard; casual ones do not. Or play the computer |
 | **[Travel Planner](Doc/travel.md)** | Multi-day itineraries with a shareable plan id; public guides that anyone can browse by country and city and members can copy from; each guide's text is in the page source, with a sitemap, for search engines and AI assistants |
-| **Memo** | Personal memo & task tracker: tasks, birthdays, a shopping list and projects in titled sections; High / Low priority memos sit in tinted boxes |
+| **Memo** | Personal memo & task tracker: Today, Tomorrow, This week and all to-dos, birthdays, a shopping list and your own projects; due date and time, priority, tags and repeats are set from the bar above the keyboard |
 | **[Bill Split](Doc/bill.md)** | Split a bill, shareable by id; expenses fold by month with a time filter, balances always count everything; members (accounts and guests) in one table, with rename and access control |
 | **CSV Workspace** | Upload, preview, and summarise CSV / Excel files |
 | **Profile / Admin** | Profile editing; user management and market categories for admins |
@@ -87,6 +88,7 @@ Pulls latest code, installs deps, builds frontend, restarts service.
 | [Doc/polls.md](Doc/polls.md) | Home feature voting: rules, counting, tables and API |
 | [Doc/stickers.md](Doc/stickers.md) | Cat stickers: how they are stored and drawn, how to add one, tests |
 | [Doc/holidays.md](Doc/holidays.md) | Holiday themes: the date table, the mount points, how to add one, the preview parameter |
+| [Doc/places.md](Doc/places.md) | Places: sections, the total, comments, likes, API |
 | [Doc/travel.md](Doc/travel.md) | Travel Planner: sharing vs publishing, public guides, copying, API |
 | [Doc/bill.md](Doc/bill.md) | Bill Split page: month groups, time filter, balances, files and tests |
 | [Doc/gomoku.md](Doc/gomoku.md) | Online Gomoku: rules, socket events, files and tests |

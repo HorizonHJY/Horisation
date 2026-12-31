@@ -2,11 +2,9 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { pick, useI18n } from '../i18n'
-import { pageIcon } from '../nav'
 import GiveFace from '../components/GiveFace'
 import LoadState, { useLoad } from '../components/LoadState'
 import Modal from '../components/Modal'
-import { PageIcon } from '../components/PageShell'
 import StreakDays from '../components/StreakDays'
 
 /**
@@ -131,8 +129,8 @@ export default function TarotDeck({ album = false }) {
       <div className="tarot__inner">
         <div className="tarot__head">
           {album
-            ? <h1 className="tarot__title"><PageIcon icon={pageIcon('/tarot/album')} inline />{t('tarot.faces.album')}</h1>
-            : <h1 className="tarot__title"><PageIcon icon={pageIcon('/tarot/deck')} inline />{t('tarot.faces.title')}</h1>}
+            ? <h1 className="tarot__title">{t('tarot.faces.album')}</h1>
+            : <h1 className="tarot__title">{t('tarot.faces.title')}</h1>}
           <div className="tarot__head-links">
             {!album && (
               <Link to="/tarot/album" className="tarot__head-link">

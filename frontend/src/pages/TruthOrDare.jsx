@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { pageIcon } from '../nav'
 import { ConfirmDialog } from '../components/Modal'
 import { PageHead } from '../components/PageShell'
 import { api } from '../api'
@@ -174,7 +173,7 @@ export default function TruthOrDare() {
     return (
       <>
         <div {...shell}>
-          <PageHead title={t('games.truthOrDare.title')} icon={pageIcon('/fun/truth-or-dare')} />
+          <PageHead title={t('games.truthOrDare.title')} />
           <div className="tod-levels" aria-busy={loading}>
             {LEVELS.map(key => (
               <button key={key} className={'tod-level tod-' + key}
@@ -205,7 +204,7 @@ export default function TruthOrDare() {
   return (
     <div {...shell}>
       <PageHead
-        title={t('games.truthOrDare.title')} icon={pageIcon('/fun/truth-or-dare')}
+        title={t('games.truthOrDare.title')}
         actions={(
           <button className="tod-back" onClick={() => { setLevel(null); clearInterval(tickRef.current) }}>
             {`← ${t(`games.truthOrDare.level.${level}`)} · ${t('games.truthOrDare.changeLevel')}`}

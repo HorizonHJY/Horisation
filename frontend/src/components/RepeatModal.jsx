@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import Modal from './Modal'
 import { useI18n } from '../i18n'
-import { EMPTY_REPEAT, ISO_WEEKDAYS, MAX_DAYS, isoWeekday, readRepeat } from '../lib/memoRepeat'
+import { ISO_WEEKDAYS, MAX_DAYS, isoWeekday, readRepeat } from '../lib/memoRepeat'
 import { localISO } from '../lib/memoGroups'
 
 // Module-scope so re-renders (typing in the N box) do not remount the radio
@@ -16,9 +16,8 @@ function Option({ id, choice, setChoice, children }) {
 }
 
 /**
- * Repeat picker for a memo, Apple-Calendar style: does not repeat / every
- * day / every N days / weekly on chosen weekdays. The only place a repeat
- * rule is edited; the chips in the add and edit rows open it.
+ * The repeat rules the add bar has no single word for: every N days, or
+ * weekly on chosen weekdays.
  *
  * `value`   { repeat_kind, repeat_interval, repeat_days } (server or form shape)
  * `dueDate` YYYY-MM-DD used to pre-tick the weekday of the due date
@@ -27,13 +26,10 @@ function Option({ id, choice, setChoice, children }) {
 export default function RepeatModal({ value, dueDate, onSave, onClose }) {
   const { t, fmt } = useI18n()
   const init = readRepeat(value)
-  const initialChoice = init.repeat_kind === 'days'
-    ? (init.repeat_interval > 1 ? 'everyN' : 'daily')
-    : init.repeat_kind
-  const [choice, setChoice] = useState(initialChoice)          // none | daily | everyN | weekdays
+  const [choice, setChoice] = useState(init.repeat_kind === 'weekdays' ? 'weekdays' : 'everyN')
   const [n, setN] = useState(init.repeat_kind === 'days' && init.repeat_interval > 1 ? init.repeat_interval : 2)
   const dueWd = isoWeekday(dueDate) || isoWeekday(localISO())
-  const [days, setDays] = useState(init.repeat_days.length ? init.repeat_days : (dueWd ? [dueWd] : []))
+  const [days, setDays] = useState(init.repeat_kind === 'weekdays' && init.repeat_days.length ? init.repeat_days : (dueWd ? [dueWd] : []))
 
   const toggleDay = (d) => setDays(ds => (ds.includes(d) ? ds.filter(x => x !== d) : [...ds, d].sort()))
   const nNum = parseInt(n, 10)
@@ -43,9 +39,7 @@ export default function RepeatModal({ value, dueDate, onSave, onClose }) {
 
   const save = () => {
     if (invalid) return
-    if (choice === 'none') onSave(EMPTY_REPEAT)
-    else if (choice === 'daily') onSave({ repeat_kind: 'days', repeat_interval: 1, repeat_days: [] })
-    else if (choice === 'everyN') onSave({ repeat_kind: 'days', repeat_interval: nNum, repeat_days: [] })
+    if (choice === 'everyN') onSave({ repeat_kind: 'days', repeat_interval: nNum, repeat_days: [] })
     else onSave({ repeat_kind: 'weekdays', repeat_interval: 1, repeat_days: days })
   }
   const onKeyDown = (e) => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); save() } }
@@ -53,7 +47,7 @@ export default function RepeatModal({ value, dueDate, onSave, onClose }) {
   const opt = { choice, setChoice }
 
   return (
-    <Modal onClose={onClose} title={t('memo.repeat.title')} scrollable={false} className="hm-repeat-modal">
+    <Modal onClose={onClose} title={t('memo.repeat.title')} scrollable={false} className="hm-repeat-modal" backdropClassName="modal-over">
       {({ titleId }) => (
         <div onKeyDown={onKeyDown}>
           <div className="modal-header">
@@ -61,8 +55,6 @@ export default function RepeatModal({ value, dueDate, onSave, onClose }) {
             <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
           </div>
           <div className="modal-body hm-repeat">
-            <Option id="none" {...opt}>{t('memo.repeat.none')}</Option>
-            <Option id="daily" {...opt}>{t('memo.repeat.daily')}</Option>
             <Option id="everyN" {...opt}>
               {t('memo.repeat.everyNDays')}
               {choice === 'everyN' && (
@@ -92,7 +84,6 @@ export default function RepeatModal({ value, dueDate, onSave, onClose }) {
               </div>
             )}
             {badDays && <p className="hm-repeat__err" role="alert">{t('memo.repeat.needsDays')}</p>}
-            <p className="hm-repeat__hint">{t('memo.repeat.hint')}</p>
           </div>
           <div className="modal-footer">
             <button type="button" className="btn btn-secondary" onClick={onClose}>{t('common.cancel')}</button>

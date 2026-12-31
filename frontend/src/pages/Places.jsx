@@ -1,36 +1,43 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { PageIcon } from '../components/PageShell'
-import { pageIcon } from '../nav'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { ChevronRight, LayoutGrid, MessageCircle, StretchHorizontal } from 'lucide-react'
 import { api } from '../api'
 import { useAuth } from '../App'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import Modal, { ConfirmDialog } from '../components/Modal'
+import PlacesImport from '../components/PlacesImport'
 import ImageCropModal from '../components/ImageCropModal'
 import FramedPhoto from '../components/FramedPhoto'
 import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
-import { Toast, useToast } from '../components/ModuleShell'
+import { TabBar, Toast, useToast } from '../components/ModuleShell'
+import { usePageBack } from '../components/BackButton'
+import PlaceComments from '../components/PlaceComments'
+import Verdict from '../components/verdict/Verdict'
+import ScoreInput from '../components/ScoreInput'
 import StarRating, { StarInput } from '../components/StarRating'
 import { groupPlaces } from '../lib/placeGroups'
 import { mapsUrl } from '../lib/maps'
-import { weightedScore } from '../lib/rating'
+import { PARTS, weightedScore } from '../lib/rating'
+import './FunGroup.css'   // the sections are the same picture cards
 import './Places.css'
 
-const ICONS = { restaurant: 'utensils', trail: 'person-hiking', guide: 'book-open' }
+const SECTIONS = ['restaurant', 'trail', 'guide']
 const DIFFICULTIES = ['easy', 'moderate', 'hard']
 const TEXT_FIELDS = { title: 80, subtitle: 80, summary: 200, body: null, address: 200 }
 const NUM_FIELDS = {
   price_per_person: { min: 1, max: 9999, step: 1, inputMode: 'numeric' },
   distance_km: { min: 0, step: 'any' }, duration_min: { min: 0, max: 2147483647, step: 1 },
 }
-const PARTS = ['rating_value', 'rating_taste', 'rating_portion']
 const DISHES = 3, DISH_LIMIT = 60
+const COLUMNS_KEY = 'archbay.places.columns'   // restaurants to a row on a phone: '1' | '2'
+
+function readColumns() {
+  try { return localStorage.getItem(COLUMNS_KEY) === '1' ? 1 : 2 } catch { return 2 }
+}
 
 function Cover({ place, hero = false }) {
   return <div className={hero ? 'pl-hero' : 'pl-card__image'}>
-    {place.cover_url
-      ? <FramedPhoto src={place.cover_url} alt="" loading={hero ? 'eager' : 'lazy'} frame={COVER_ASPECT} maxCropped={COVER_MAX_CROPPED} />
-      : <i className={`fas fa-${ICONS[place.category] || ICONS.guide}`} aria-hidden="true" />}
+    <FramedPhoto src={place.cover_url || `/places/${place.category}.webp`} alt="" loading={hero ? 'eager' : 'lazy'} frame={COVER_ASPECT} maxCropped={COVER_MAX_CROPPED} />
   </div>
 }
 
@@ -44,40 +51,76 @@ function PlaceCard({ place }) {
     {badge && <span className="pl-card__badge">{badge}</span>}
     <div className="pl-card__body">
       <h3 className="pl-card__title" lang="en">{place.title}</h3>
-      {place.score != null && <StarRating className="pl-card__stars" value={place.score}
-        label={t(place.category === 'restaurant' ? 'places.total' : 'places.score')} />}
+      {place.score != null && <div className="pl-card__meta">
+        <StarRating value={place.score} label={t('places.total')} />
+        {place.comment_count > 0 && <span className="pl-card__count">
+          <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" />
+          <span className="visually-hidden">{t('places.comments.title')}</span> {fmt.number(place.comment_count)}
+        </span>}
+        <Verdict score={place.score} />
+      </div>}
       {place.subtitle && <p className="pl-card__subtitle" lang="en">{place.subtitle}</p>}
       {!place.published && <span className="pl-pill">{t('places.draft')}</span>}
     </div>
   </Link>
 }
 
-function PlaceRating({ place, weights }) {
+/** /places: one picture card per section. */
+function Sections({ groups }) {
   const { t, fmt } = useI18n()
+  return <div className="fun-cards">{groups.map(({ slug, places }) => <Link key={slug} to={`/places/c/${slug}`} className="fun-card">
+    <img src={`/places/${slug}.webp`} width="960" height="576" alt="" />
+    <span className="fun-card__text"><span className="fun-card__name">
+      <span>{t(`places.cat.${slug}`)}</span>
+      <span className="pl-count">{fmt.number(places.length)}</span>
+      <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+    </span></span>
+  </Link>)}</div>
+}
+
+/** /places/c/:section. Restaurants: by cuisine, all of them or one. */
+function Section({ group, columns }) {
+  const { t, fmt } = useI18n()
+  const [params, setParams] = useSearchParams()
+  const cards = rows => rows.map(place => <PlaceCard key={place.id} place={place} />)
+  if (!group.cuisines.length) return <div className="pl-grid">{cards(group.places)}</div>
+  const picked = group.cuisines.filter(c => c.slug === params.get('cuisine'))
+  const tabs = [{ key: '', label: t('places.all') }, ...group.cuisines.map(c => ({ key: c.slug, label: t(`places.cuisine.${c.slug}`) }))]
+  return <>
+    <TabBar name="cuisine" className="pl-filter" label={t('places.field.cuisine')} tabs={tabs} value={picked[0]?.slug ?? ''}
+      onChange={cuisine => setParams(cuisine ? { cuisine } : {}, { replace: true })} />
+    <div className={`pl-shelves is-${columns}-up`}>{(picked.length ? picked : group.cuisines).map(c =>
+      <section key={c.slug} data-cuisine={c.slug} style={{ '--n': c.places.length }}>
+        <h2>{t(`places.cuisine.${c.slug}`)} <span className="pl-count">{fmt.number(c.places.length)}</span></h2>
+        <div>{cards(c.places)}</div>
+      </section>)}</div>
+  </>
+}
+
+function PlaceRating({ place }) {
+  const { t } = useI18n()
   if (place.score == null) return null
   const parts = place.category === 'restaurant' && PARTS.some(key => place[key] != null) ? PARTS : []
-  const sum = parts.reduce((n, key) => n + (place[key] == null ? 0 : weights?.[key] ?? 0), 0)
-  const label = t(place.category === 'restaurant' ? 'places.total' : 'places.score')
-  return <section className={`pl-rating${parts.length ? '' : ' pl-rating--single'}`} aria-label={t('places.section.rating')}>
+  return <section className="pl-rating" aria-label={t('places.section.rating')}>
     <div className="pl-rating__total">
-      <span className="pl-rating__label" aria-hidden="true">{label}</span>
-      <StarRating value={place.score} label={label} />
+      <span className="pl-rating__label" aria-hidden="true">{t('places.total')}</span>
+      <StarRating value={place.score} label={t('places.total')} />
     </div>
+    <Verdict score={place.score} />
     {parts.length > 0 && <ul className="pl-rating__parts">
       {parts.map(key => <li key={key}>
-        <span className="pl-rating__name">{t(`places.part.${key}`)}
-          {key === 'rating_value' && <small>{t('places.valueHint')}</small>}</span>
+        <span>{t(`places.part.${key}`)}</span>
         {place[key] == null ? <span className="pl-rating__none">{t('rating.none')}</span>
           : <StarRating value={place[key]} label={t(`places.part.${key}`)} />}
-        <span className="pl-rating__weight">{place[key] != null && sum > 0
-          && t('places.weight', { n: fmt.number(Math.round(100 * weights[key] / sum)) })}</span>
       </li>)}
     </ul>}
   </section>
 }
 
-function PlaceDetail({ place, weights }) {
+function PlaceDetail({ place }) {
   const { t, fmt } = useI18n()
+  const navigate = useNavigate()
+  usePageBack(() => navigate(`/places/c/${place.category}`), `places.cat.${place.category}`)
   return <article className="pl-detail">
     <Cover place={place} hero />
     <div className="pl-detail__body">
@@ -98,7 +141,7 @@ function PlaceDetail({ place, weights }) {
         {place.distance_km != null && <span>{t('places.distanceValue', { n: fmt.number(place.distance_km) })}</span>}
         {place.duration_min != null && <span>{t('places.durationValue', { n: fmt.number(place.duration_min) })}</span>}
       </div>
-      <PlaceRating place={place} weights={weights} />
+      <PlaceRating place={place} />
       {place.top_dishes?.length > 0 && <section className="pl-dishes">
         <h2>{t('places.topDishes')}</h2>
         <ol>{place.top_dishes.map((dish, n) => <li key={n} lang="en">{dish}</li>)}</ol>
@@ -109,10 +152,10 @@ function PlaceDetail({ place, weights }) {
   </article>
 }
 
-function PlaceForm({ initial, categories, cuisines, weights, busy, onSubmit, onCancel }) {
+function PlaceForm({ initial, category, categories, cuisines, weights, busy, onSubmit, onCancel }) {
   const { t, fmt } = useI18n()
   const [form, setForm] = useState(() => ({
-    category: initial?.category || 'restaurant', cuisine: initial?.cuisine || cuisines[0]?.slug || '',
+    category: initial?.category || category || 'restaurant', cuisine: initial?.cuisine || cuisines[0]?.slug || '',
     ...Object.fromEntries(Object.keys(TEXT_FIELDS).map(k => [k, initial?.[k] || ''])),
     ...Object.fromEntries(Object.keys(NUM_FIELDS).map(k => [k, initial?.[k] ?? ''])),
     ...Object.fromEntries([...PARTS, 'rating'].map(k => [k, initial?.[k] ?? null])),
@@ -177,10 +220,7 @@ function PlaceForm({ initial, categories, cuisines, weights, busy, onSubmit, onC
   </div>
   const restaurant = form.category === 'restaurant', trail = form.category === 'trail'
   const setValue = (key, value) => setForm(prev => ({ ...prev, [key]: value }))
-  const starField = (key, label, hint) => <StarInput key={key} id={`pl-${key}`} label={label} hint={hint}
-    value={form[key]} onChange={value => setValue(key, value)} />
   const legacy = initial?.category === 'restaurant' ? initial.rating : null
-  const parts = weightedScore(form, weights), total = parts ?? legacy
   const weightSum = PARTS.reduce((sum, key) => sum + (weights?.[key] ?? 0), 0)
   const section = (key, body) => <fieldset className="pl-fieldset" data-section={key}>
     <legend>{t(key === 'dishes' ? 'places.topDishes' : `places.section.${key}`)}</legend>{body}
@@ -217,18 +257,12 @@ function PlaceForm({ initial, categories, cuisines, weights, busy, onSubmit, onC
       </div>
     </>)}
     {section('rating', restaurant ? <>
-      {PARTS.map(key => starField(key, t(`places.part.${key}`), key === 'rating_value' ? t('places.valueHint') : null))}
-      <div className="pl-total">
-        <span className="pl-total__label" aria-hidden="true">{t('places.total')}</span>
-        <output htmlFor={PARTS.map(key => `pl-${key}`).join(' ')} aria-live="polite">
-          {total == null ? <span className="pl-total__none">{t('rating.none')}</span>
-            : <StarRating value={total} label={t('places.total')} />}
-        </output>
+      <ScoreInput id="pl" value={form} weights={weights} fallback={legacy} hints={{ rating_value: t('places.valueHint') }} onChange={setValue}>
         <p className="pl-hint">{t('places.totalHint', { weights: PARTS.map(key => t('places.weightItem', {
           label: t(`places.part.${key}`), n: fmt.number(Math.round(100 * (weights?.[key] ?? 0) / (weightSum || 1))),
-        })).join(' · ') })}{parts == null && legacy != null && ` ${t('places.legacyHint', { n: fmt.decimal(legacy) })}`}</p>
-      </div>
-    </> : starField('rating', t('places.field.rating')))}
+        })).join(' · ') })}{weightedScore(form, weights) == null && legacy != null && ` ${t('places.legacyHint', { n: fmt.decimal(legacy) })}`}</p>
+      </ScoreInput>
+    </> : <StarInput id="pl-rating" label={t('places.field.rating')} value={form.rating} onChange={value => setValue('rating', value)} />)}
     {restaurant && section('dishes', <>
       <p className="pl-hint" id="pl-dish-hint">{t('places.dishHint')}</p>
       {form.dishes.map((dish, n) => <div className="pl-dish" key={n}>
@@ -262,31 +296,40 @@ function PlaceForm({ initial, categories, cuisines, weights, busy, onSubmit, onC
 
 export default function Places() {
   const { user } = useAuth()
-  const { t, fmt } = useI18n()
-  const { placeId } = useParams()
+  const { t } = useI18n()
+  const { placeId, section } = useParams()
   const navigate = useNavigate()
   const canWrite = user?.role === 'horizon'
-  usePageTitle('nav.places')
-  const [data, setData] = useState({ places: [], categories: [], cuisines: [], rating_weights: null, place: null })
+  const known = SECTIONS.find(slug => slug === section)
+  const title = known ? `places.cat.${known}` : 'nav.places'
+  usePageTitle(title)
+  const [data, setData] = useState({ places: [], categories: [], cuisines: [], rating_weights: null, place: null, comments: [] })
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
   const [loadedRoute, setLoadedRoute] = useState(null)
   const pending = loading || loadedRoute !== (placeId || '')
   const [formOpen, setFormOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
   const [toast, showToast] = useToast()
+  const [columns, setColumns] = useState(readColumns)
+  const switchColumns = () => {
+    const next = columns === 2 ? 1 : 2
+    setColumns(next)
+    try { localStorage.setItem(COLUMNS_KEY, next) } catch { /* private mode */ }
+  }
   useEffect(() => {
     let cancelled = false
-    setLoading(true); setLoadError(null); setFormOpen(false); setDeleteOpen(false)
+    setLoading(true); setLoadError(null); setFormOpen(false); setDeleteOpen(false); setImportOpen(false)
     const load = async () => {
       const [result, enums] = placeId
         ? await Promise.all([api.get(`/api/places/${encodeURIComponent(placeId)}`), api.get('/api/places/categories')])
         : [await api.get('/api/places'), null]
       if (cancelled) return
       if (!result.ok || (enums && !enums.ok)) setLoadError(!result.ok ? result : enums)
-      else setData({ places: [], place: null, ...result, ...(enums || {}) })
+      else setData({ places: [], place: null, comments: [], ...result, ...(enums || {}) })
       setLoadedRoute(placeId || '')
       setLoading(false)
     }
@@ -316,17 +359,26 @@ export default function Places() {
     const result = await api.delete(`/api/places/${placeId}`)
     setBusy(false)
     if (!result.ok) { showToast(errText(result, t), 'danger'); return }
-    setDeleteOpen(false); showToast(t('places.deleted')); navigate('/places')
+    setDeleteOpen(false); showToast(t('places.deleted')); navigate(`/places/c/${data.place.category}`)
   }
   const groups = groupPlaces(data.places, data.categories, data.cuisines)
-  const cards = rows => <div className="pl-grid">{rows.map(place => <PlaceCard key={place.id} place={place} />)}</div>
+  const group = groups.find(g => g.slug === section)
+  const back = data.place && !pending && !loadError ? { to: `/places/c/${data.place.category}`, label: `places.cat.${data.place.category}` } : { to: '/places', label: 'nav.places' }
   return <div className="pl-page page-shell">
     <Toast toast={toast} />
     <header className="pl-header page-head">
-      {placeId ? <Link to="/places" className="btn btn-secondary back-on-desktop">{t('places.back')}</Link> : <h1 className="page-title"><PageIcon icon={pageIcon('/places')} /><span>{t('nav.places')}</span></h1>}
-      {canWrite && !pending && !loadError && <div className="pl-actions">
-        <button type="button" className="btn btn-primary pl-write" onClick={() => setFormOpen(true)}>{t(placeId ? 'common.edit' : 'places.add')}</button>
-        {placeId && <button type="button" className="btn btn-danger pl-delete" onClick={() => setDeleteOpen(true)}>{t('common.delete')}</button>}
+      {placeId && <Link to={back.to} className="btn btn-secondary back-on-desktop">{t('shell.backTo', { page: t(back.label) })}</Link>}
+      {!placeId && <h1 className="page-title">{t(title)}</h1>}
+      {!pending && !loadError && <div className="pl-actions">
+        {canWrite && <>
+          {!placeId && (!section || known === 'restaurant') && <button type="button" className="btn btn-outline-secondary" onClick={() => setImportOpen(true)}>{t('places.import.open')}</button>}
+          <button type="button" className="btn btn-primary pl-write" onClick={() => setFormOpen(true)}>{t(placeId ? 'common.edit' : 'places.add')}</button>
+          {placeId && <button type="button" className="btn btn-danger pl-delete" onClick={() => setDeleteOpen(true)}>{t('common.delete')}</button>}
+        </>}
+        {group?.cuisines.length > 0 && <button type="button" className="btn btn-outline-secondary pl-columns"
+          aria-label={t(columns === 2 ? 'places.oneColumn' : 'places.twoColumns')} onClick={switchColumns}>
+          {columns === 2 ? <StretchHorizontal size={20} strokeWidth={1.75} aria-hidden="true" /> : <LayoutGrid size={20} strokeWidth={1.75} aria-hidden="true" />}
+        </button>}
       </div>}
     </header>
     {pending ? <p className="pl-empty" role="status">{t('common.loading')}</p>
@@ -334,24 +386,22 @@ export default function Places() {
         <p>{loadError.status === 404 ? t('places.notFound') : errText(loadError, t)}</p>
         {!placeId && <button className="btn btn-secondary" onClick={() => setReload(n => n + 1)}>{t('common.retry')}</button>}
       </div>
-      : placeId ? <PlaceDetail place={data.place} weights={data.rating_weights} />
-      : !groups.length ? <p className="pl-empty">{t('places.empty')}</p>
-      : groups.map(group => <section className="pl-section" key={group.slug} data-category={group.slug}>
-        <h2>{t(`places.cat.${group.slug}`)}</h2>
-        {group.slug === 'restaurant' ? group.cuisines.map(cuisine => <section key={cuisine.slug} data-cuisine={cuisine.slug}>
-          <h3 className="pl-subhead">{t(`places.cuisine.${cuisine.slug}`)} <span>{fmt.number(cuisine.places.length)}</span></h3>
-          {cards(cuisine.places)}
-        </section>) : cards(group.places)}
-      </section>)}
+      : placeId ? <>
+        <PlaceDetail key={data.place.category} place={data.place} />
+        <PlaceComments place={data.place} weights={data.rating_weights} comments={data.comments} showToast={showToast} onChange={result => setData(prev => ({ ...prev, ...result }))} />
+      </>
+      : !(section ? group : groups.length) ? <p className="pl-empty">{t('places.empty')}</p>
+      : section ? <Section group={group} columns={columns} /> : <Sections groups={groups} />}
     {canWrite && !pending && formOpen && <Modal title={t(placeId ? 'places.edit' : 'places.add')} size="modal-lg" onClose={closeForm}>
       {({ titleId }) => <>
         <div className="modal-header"><h2 id={titleId} className="modal-title">{t(placeId ? 'places.edit' : 'places.add')}</h2>
           <button type="button" className="btn-close" aria-label={t('common.close')} disabled={busy} onClick={closeForm} />
         </div>
-        <div className="modal-body"><PlaceForm initial={placeId ? data.place : null} categories={data.categories} cuisines={data.cuisines} weights={data.rating_weights}
+        <div className="modal-body"><PlaceForm initial={placeId ? data.place : null} category={known} categories={data.categories} cuisines={data.cuisines} weights={data.rating_weights}
           busy={busy} onSubmit={save} onCancel={closeForm} /></div>
       </>}
     </Modal>}
+    {canWrite && !pending && importOpen && <PlacesImport onClose={added => { setImportOpen(false); if (added) setReload(n => n + 1) }} />}
     {canWrite && !pending && deleteOpen && <ConfirmDialog title={t('places.deleteTitle')} message={t('places.deleteBody')}
       itemName={data.place.title} busy={busy} onConfirm={remove} onClose={() => setDeleteOpen(false)} />}
   </div>

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Plus, Users, X } from 'lucide-react'
-import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { TabBar, Toast, useToast } from '../components/ModuleShell'
 import { ConfirmDialog } from '../components/Modal'
@@ -142,7 +141,7 @@ export default function Poker() {
 
   return (
     <div className="pk-page page-shell page-shell--narrow">
-      <PageHead title={t('games.poker.title')} icon={pageIcon('/fun/poker')} sub={t('games.poker.sub')} />
+      <PageHead title={t('games.poker.title')} sub={t('games.poker.sub')} />
 
       <TabBar
         name="pk-phase" label={t('games.poker.title')} className="pk-tabs"

@@ -59,11 +59,11 @@ export default {
         [
           'Account: username, password, display name, what you add to your profile (photo, bio, gender, birthday), and when you agreed to the Terms and to the AI notice.',
           'Contact details you choose to enter: email, phone, WeChat, address, postal code.',
-          'What you post: trade posts of every kind, housing posts, tasks, board messages, reviews, votes, travel plans and guides, and the photos that go with them. Most photos are kept as you upload them, with any time or place recorded inside the file.',
+          'What you post: trade posts of every kind, housing posts, tasks, board messages, reviews, comments and scores in Places, votes, travel plans and guides, and the photos that go with them. Most photos are kept as you upload them, with any time or place recorded inside the file.',
           'What happens between you and other members: friends, blocks, reports, price offers, meetups and deals.',
           'Messages: private chats and group chats, with emoji reactions and which message you replied to. They are stored on the server so both sides can read them later. They are not end-to-end encrypted.',
           'Personal tools: memos, notes, birthdays, bills, tarot and BaZi readings (including the birth date, time, place and gender you enter, and the other person\'s in a compatibility reading), test results, game progress, and for ranked Gomoku games the opponent, the day, who won and the points.',
-          'Use of the site: when you were last active, your sign-in sessions, how often you use the AI features, your points, and which listings you opened or saved. Only you can see what you saved: the seller is not told who saved a listing, or how many did. When a visitor who is not signed in opens a listing, the view is recorded with a code worked out from the IP address. The server\'s access log may hold IP addresses.',
+          'Use of the site: when you were last active, your sign-in sessions, how often you use the AI features, your points, and which listings you opened or saved. Only you can see what you saved, and the seller is not told who saved a listing. How many members saved a listing is shown on it to everyone. Your likes and dislikes on comments in Places are kept too: others see only the counts, and the operator can look up who they came from. When a visitor who is not signed in opens a listing, the view is recorded with a code worked out from the IP address. The server\'s access log may hold IP addresses.',
           'Notifications: if you turn them on, the address your device gives us for sending them, and the type of browser.',
         ],
       ] },
@@ -82,7 +82,7 @@ export default {
       ] },
       { h: '4. What others can see', body: [
         'Profiles, trade posts, housing posts, tasks, board messages, reviews and published travel guides are public: visitors who are not signed in can see them too. Your profile shows your username, display name, photo, bio, level, the date you joined and your zodiac sign (you can hide the sign in Settings). Your birthday and gender are not shown.',
-        'Others can see whether you are online. Signed-in members can see your virtual cat (name, breed and level) on your profile, and your Gomoku rank, points, wins and losses. Friends can see your farm and your MBTI result; you can keep the MBTI result to yourself or make it public.',
+        'Others can see whether you are online. Signed-in members can see your comments and scores in Places, your virtual cat (name, breed and level) on your profile, and your Gomoku rank, points, wins and losses. Friends can see your farm and your MBTI result; you can keep the MBTI result to yourself or make it public.',
         'Everyone in a group, including people who join later, can read its messages.',
         'Bills and travel plans: any signed-in member who has the code can open and change them. A trip\'s share link shows its name and number of days to anyone.',
         'Photos are stored at public web addresses: anyone who has the address can open one, including photos sent in chats.',
@@ -91,13 +91,13 @@ export default {
         'The operator and admins can access stored data to run the site, and read private messages only when someone reports a problem to us or when safety or the law requires it.',
       ] },
       { h: '5. Cookies', body: [
-        'Arch Bay itself uses two: one keeps you signed in, one remembers your language. Other preferences, such as the theme, and the listings you skipped or saved in Today\'s shelf that day, are kept in your browser. There are no tracking cookies.',
+        'Arch Bay itself uses two: one keeps you signed in, one remembers your language. Other preferences, such as appearance, and the listings you skipped or saved in Today\'s picks that day, are kept in your browser; when you are signed in, your language, appearance and temperature unit are also saved to your account, so they match on every device. There are no tracking cookies.',
       ] },
       { h: '6. Deleting things and closing your account', body: [
-        'You can delete most of what you post, and photos of listings and housing posts go with them. You cannot delete tarot readings, reviews and votes yourself yet; write to us and we will handle it. Messages you recall in private and group chats, and BaZi readings, compatibility readings and profile wall posts you delete, are only no longer shown; the record stays on the server.',
+        'You can delete most of what you post, and photos of listings and housing posts go with them. Deleting a comment in Places also deletes its score and the likes and dislikes it got. You cannot delete tarot readings, reviews and votes yourself yet; write to us and we will handle it. Messages you recall in private and group chats, and BaZi readings, compatibility readings and profile wall posts you delete, are only no longer shown; the record stays on the server.',
         'To close your account, write to us with your username. We confirm that it is you and then close it.',
         [
-          'The account itself is removed: username, password, profile, contact details, your Gomoku points and your saved listings.',
+          'The account itself is removed: username, password, profile, contact details, your Gomoku points, your saved listings and your likes and dislikes in Places.',
           'Your profile photo, posts, messages and other records are not removed with it automatically, and what stays still carries your username. To have them removed too, say so in your email.',
           'Your messages in groups stay, so that other people\'s conversations remain whole. Private chats disappear from the other person\'s list.',
         ],

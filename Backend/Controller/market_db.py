@@ -24,7 +24,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import aliased, declarative_base, selectinload, sessionmaker, relationship
+from sqlalchemy.orm import aliased, column_property, declarative_base, selectinload, sessionmaker, relationship
 
 from Backend.Service.recurrence import advance_due, parse_days
 from Backend.Service.stickers import clip as clip_stickers
@@ -48,6 +48,8 @@ class User(Base):
     role            = Column(String(50),  nullable=False, default='user')
     email           = Column(String(200), default='')
     lang            = Column(String(2), nullable=False, default='', server_default='')
+    theme           = Column(String(6), nullable=False, default='', server_default='')
+    temp_unit       = Column(String(1), nullable=False, default='', server_default='')
     display_name    = Column(String(100), default='')
     is_active       = Column(Boolean, default=True)
     avatar_url      = Column(String(500), nullable=True)
@@ -271,8 +273,8 @@ class ListingClick(Base):
 
 
 class ListingFavorite(Base):
-    """A member's saved listing. Private: only that member reads it, the
-    seller never learns who or how many."""
+    """A member's saved listing. Who saved is private: only that member reads
+    the row. How many saved a listing is public (`Listing.favorite_count`)."""
     __tablename__ = 'listing_favorites'
 
     id         = Column(Integer, primary_key=True, autoincrement=True)
@@ -283,6 +285,17 @@ class ListingFavorite(Base):
     __table_args__ = (
         UniqueConstraint('username', 'listing_id', name='uq_listing_favorites_user_listing'),
     )
+
+
+# How many members saved a listing, read with every Listing row in its own
+# SELECT. Correlated to the listing only, so a join with ListingFavorite
+# (get_favorites) still counts every saver.
+Listing.favorite_count = column_property(
+    select(func.count(ListingFavorite.id))
+    .where(ListingFavorite.listing_id == Listing.id)
+    .correlate_except(ListingFavorite)
+    .scalar_subquery(),
+)
 
 
 class Category(Base):
@@ -342,9 +355,10 @@ class Memo(Base):
     # on every read.
     list_id      = Column(String(36), nullable=True, index=True)
     list_name    = Column(String(120), nullable=True)
-    # Repeat (Apple-Calendar style). kind: none | days | weekdays.
-    # interval: every N days (days) or every N weeks (weekdays).
-    # days: ISO weekdays as a sorted comma string ('1,3,5'), weekdays only.
+    # Repeat (Apple-Calendar style). kind: none | days | weekdays | months.
+    # interval: every N days, weeks (weekdays) or months (12 = yearly).
+    # days: ISO weekdays as a sorted comma string ('1,3,5'), or for months the
+    # one day of the month.
     # Completing a repeating memo marks this row done and inserts the next
     # occurrence (see complete_memo / Backend/Service/recurrence.py).
     repeat_kind     = Column(String(10), nullable=False, default='none', server_default='none')
@@ -494,6 +508,8 @@ def _migrate_columns():
         "ALTER TABLE listings ADD COLUMN condition TEXT NOT NULL DEFAULT 'new'",
         "ALTER TABLE friend_requests ADD COLUMN message TEXT",
         "ALTER TABLE user ADD COLUMN lang VARCHAR(2) NOT NULL DEFAULT ''",
+        "ALTER TABLE user ADD COLUMN theme VARCHAR(6) NOT NULL DEFAULT ''",
+        "ALTER TABLE user ADD COLUMN temp_unit VARCHAR(1) NOT NULL DEFAULT ''",
         "ALTER TABLE user ADD COLUMN contact_hidden BOOLEAN DEFAULT 0",
         "ALTER TABLE user ADD COLUMN contact_visibility VARCHAR(16) NOT NULL DEFAULT 'private'",
         "ALTER TABLE user ADD COLUMN address2 VARCHAR(200) NOT NULL DEFAULT ''",
@@ -847,6 +863,8 @@ def _user_to_dict(u: User) -> dict:
         'role':            u.role,
         'email':           u.email or '',
         'lang':            u.lang,
+        'theme':           u.theme,
+        'temp_unit':       u.temp_unit,
         'display_name':    u.display_name or u.username,
         'is_active':       u.is_active,
         'suspended_until': u.suspended_until,
@@ -988,7 +1006,8 @@ def db_update_user(username: str, **fields) -> bool:
 
 
 def db_delete_user(username: str) -> bool:
-    from .gomoku_db import GomokuScore   # it imports this module
+    from .gomoku_db import GomokuScore   # these import this module
+    from .places_db import PlaceCommentVote
     with Session() as s:
         u = s.query(User).filter_by(username=username).first()
         if not u:
@@ -996,6 +1015,7 @@ def db_delete_user(username: str) -> bool:
         s.query(UserSeenMark).filter_by(username=username).delete()
         s.query(GomokuScore).filter_by(username=username).delete()   # whoever takes the name next starts at 0
         s.query(ListingFavorite).filter_by(username=username).delete()
+        s.query(PlaceCommentVote).filter_by(username=username).delete()
         s.delete(u)
         s.commit()
         return True
@@ -1041,6 +1061,8 @@ def db_recent_online(limit: int = 10) -> List[dict]:
 
 
 CONTACT_FIELDS = {'phone': 50, 'wechat': 200, 'address': 200, 'address2': 200, 'postal_code': 20}
+# Settings picked from a fixed list and saved on the account; '' = never chosen.
+CHOICE_FIELDS = {'lang': ('en', 'zh'), 'theme': ('light', 'dark', 'system'), 'temp_unit': ('c', 'f')}
 
 
 def get_contact_settings(username: str) -> dict:
@@ -1055,7 +1077,7 @@ def get_contact_settings(username: str) -> dict:
             summary = ', '.join(v.display_name or v.username for v in viewers)
         return {
             **{key: getattr(u, key) or '' for key in CONTACT_FIELDS},
-            'lang': u.lang,
+            **{key: getattr(u, key) for key in CHOICE_FIELDS},
             'contact_visibility': visibility,
             'allowed': [v.username for v in viewers],
             'audience_summary': summary,
@@ -1066,10 +1088,11 @@ def update_contact_settings(username: str, data: dict) -> dict:
     if not isinstance(data, dict):
         raise ValueError('Settings must be an object')
     fields = {}
-    if 'lang' in data:
-        if data['lang'] not in ('en', 'zh', ''):
-            raise ValueError('lang must be en, zh, or empty string (unset)')
-        fields['lang'] = data['lang']
+    for key, choices in CHOICE_FIELDS.items():
+        if key in data:
+            if not isinstance(data[key], str) or data[key] not in ('', *choices):
+                raise ValueError(f"{key} must be one of {', '.join(choices)}, or empty (unset)")
+            fields[key] = data[key]
     for key, limit in CONTACT_FIELDS.items():
         if key in data:
             if not isinstance(data[key], str) or len(data[key]) > limit:
@@ -1199,6 +1222,7 @@ def _listing_to_dict(listing: Listing, seller_user: 'User | None' = None) -> dic
         'status':           listing.status,
         'reserved_for':     getattr(listing, 'reserved_for', None) or None,
         'view_count':       listing.view_count or 0,
+        'favorite_count':   listing.favorite_count or 0,
         'click_count':      listing.click_count or 0,
         'created_at':       listing.created_at.isoformat(),
         'updated_at':       listing.updated_at.isoformat(),
@@ -1516,7 +1540,7 @@ def count_listings(status: str = 'active', exclusion=None) -> int:
         return query.count()
 
 
-# ── Home rail (Today's shelf) ───────────────────────────────────────────
+# ── Home rail (Today's picks) ───────────────────────────────────────────
 # Three deterministic slots chosen once per (day, seed):
 #   hot    — active + has image, highest view_count (ties: newer wins)
 #   fresh  — active + has image, newest created_at (not already hot)
@@ -2214,7 +2238,7 @@ def _memo_to_dict(memo: Memo) -> dict:
         'list_name':    memo.list_name,
         'repeat_kind':     memo.repeat_kind or 'none',
         'repeat_interval': memo.repeat_interval or 1,
-        'repeat_days':     parse_days(memo.repeat_days) if memo.repeat_kind == 'weekdays' else None,
+        'repeat_days':     parse_days(memo.repeat_days, memo.repeat_kind),
         'completed_at': memo.completed_at.isoformat() if memo.completed_at else None,
         'created_at':   memo.created_at.isoformat(),
         'updated_at':   memo.updated_at.isoformat(),
@@ -2440,14 +2464,14 @@ def complete_memo(memo_id: str, username: str) -> tuple:
             s.commit()
             return True, None
         nxt = None
-        if row.repeat_kind in ('days', 'weekdays') and row.due_date:
+        if row.repeat_kind in ('days', 'weekdays', 'months') and row.due_date:
             try:
                 due = _date_cls.fromisoformat(str(row.due_date)[:10])
             except ValueError:
                 due = None
             if due is not None:
                 next_due = advance_due(due, row.repeat_kind, row.repeat_interval or 1,
-                                       parse_days(row.repeat_days) or [], _chicago_today())
+                                       parse_days(row.repeat_days, row.repeat_kind) or [], _chicago_today())
                 nxt = Memo(
                     id=str(uuid.uuid4()),
                     username=row.username,
@@ -2789,9 +2813,12 @@ def _group_card(s, g, username):
     return result
 
 
-# Shared with the site, which draws them. Ids are stored: add freely, never rename or drop.
-with open(os.path.join(BASE_DIR, 'frontend', 'src', 'lib', 'reactions.json'), encoding='utf-8') as _f:
-    REACTIONS = tuple(json.load(_f))
+# Shared with the site, which draws them: the seven by id, then the ones behind the +, stored
+# as the character itself. Both are stored: add freely, never rename or drop.
+REACTIONS = ()
+for _name in ('reactions.json', 'moreReactions.json'):
+    with open(os.path.join(BASE_DIR, 'frontend', 'src', 'lib', _name), encoding='utf-8') as _f:
+        REACTIONS += tuple(json.load(_f))
 
 
 def add_message_context(model, room, messages, allows, hidden_users=frozenset()):

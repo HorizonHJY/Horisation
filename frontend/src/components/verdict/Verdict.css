@@ -1,0 +1,12 @@
+/* Where it sits is up to the card it is on: negative margins there, so the text
+   beside it keeps clear of it. */
+.verdict { width: var(--stamp, 88px); height: var(--stamp, 88px); transform: rotate(var(--tilt, -14deg)); pointer-events: none; }
+/* The brush red is too dark on a dark page: the coral the artist drew for it. */
+[data-theme="dark"] .verdict { filter: contrast(.61) brightness(1.78) saturate(.93); }
+.verdict--press { animation: verdict-press .28s cubic-bezier(.3, 0, .6, 1); }
+/* No larger than this: it lands near a phone's right edge, and past it the page would jump sideways. */
+@keyframes verdict-press {
+  from { opacity: 0; scale: 1.2; }
+  70% { opacity: 1; scale: .92; }
+}
+@media (prefers-reduced-motion: reduce) { .verdict--press { animation: none; } }

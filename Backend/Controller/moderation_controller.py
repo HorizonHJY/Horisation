@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from flask import Blueprint, jsonify, request
 from sqlalchemy.exc import IntegrityError
 
-from Backend.Controller import market_db, market_task_db, moderation_db as db
+from Backend.Controller import market_db, market_task_db, moderation_db as db, places_db
 from Backend.Controller.auth_controller import admin_required, login_required
 from Backend.Service.stickers import clip, to_words
 
@@ -21,6 +21,7 @@ _TARGETS = {
     'private_message': (market_db.PrivateChatMessage, 'sender', 'content'),
     'group_message': (market_db.GroupMessage, 'sender', 'content'),
     'review': (market_db.Review, 'from_user', 'note'),
+    'place_comment': (places_db.PlaceComment, 'username', 'text'),
     'user': (market_db.User, 'username', 'display_name'),
 }
 
@@ -135,6 +136,8 @@ def _delete_content(kind, target_id, target):
         market_db.delete_wall_post(target['profile_user'], target_id, owner, is_admin=True)
     elif kind == 'group_message':
         market_db.delete_group_message(target['group_id'], target_id, owner, admin=True)
+    elif kind == 'place_comment':
+        places_db.delete_comment(target_id)
     else:  # No owner-side delete exists for private messages or reviews.
         model = _TARGETS[kind][0]
         with market_db.Session.begin() as session:

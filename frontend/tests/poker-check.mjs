@@ -67,7 +67,7 @@ async function run(browser, base, { width, height, lang, theme }) {
   const fill = async (locator, value) => { await locator.fill(String(value)) }
 
   check(`${tag} title`, (await text('h1.page-title'))[0] === tr('title'))
-  check(`${tag} title has the page icon`, !!(await page.$('h1.page-title svg')))
+  check(`${tag} title has no icon`, !(await page.$('h1.page-title svg')))
   check(`${tag} start is disabled with nobody at the table`, await page.locator('.pk-foot .pk-main').isDisabled())
   await shot('01-empty')
 

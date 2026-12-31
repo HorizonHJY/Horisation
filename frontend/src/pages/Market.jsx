@@ -1,6 +1,4 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, useId } from 'react'
-import { PageIcon } from '../components/PageShell'
-import { pageIcon } from '../nav'
 import { useNavigate, useParams, useSearchParams, useLocation, Link } from 'react-router-dom'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
@@ -34,6 +32,27 @@ import { PDF_EXT, cleanExportName, dispositionName, requestedExportName } from '
 /* Enums are codes; their text lives at market.enum.<group>.<code> and shows
    one language at a time (PRODUCT.md, 2026-12-07). Server categories carry
    `label` / `label_zh` and go through categoryName(). */
+
+/** Views and saves of a listing, each an icon and its number, none at 0.
+ *  `text` spells the count out (the detail); a card keeps it for screen readers. */
+function ListingCounts({ listing, text, style }) {
+  const { t, fmt } = useI18n()
+  const counts = [['fa-eye', 'views', listing.view_count], ['fa-heart', 'favorites', listing.favorite_count]].filter(c => c[2] > 0)
+  if (!counts.length) return null
+  return (
+    <span className="tnum" style={{ display: 'inline-flex', gap: 8, whiteSpace: 'nowrap', ...style }}>
+      {counts.map(([icon, key, n]) => {
+        const label = t(`market.card.${key}`, { count: n, n: fmt.number(n) })
+        return (
+          <span key={key}>
+            <i className={`fas ${icon} me-1`} aria-hidden="true" />
+            {text ? label : <><span aria-hidden="true">{fmt.number(n)}</span><span className="visually-hidden">{label}</span></>}
+          </span>
+        )
+      })}
+    </span>
+  )
+}
 
 // Badge copy for a reserved listing. The API only sends `reserved_for` to
 // the seller and to that buyer, so anyone else just sees "Reserved".
@@ -651,13 +670,7 @@ function ListingCard({
             {reservedLabel(t, listing, currentUser, fmt)}
           </span>
         )}
-        {listing.view_count > 0 && (
-          <span className="tnum" style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', whiteSpace: 'nowrap', marginLeft: 'auto' }}>
-            <i className="fas fa-eye me-1" aria-hidden="true" />
-            <span aria-hidden="true">{fmt.number(listing.view_count)}</span>
-            <span className="visually-hidden">{t('market.card.views', { count: listing.view_count, n: fmt.number(listing.view_count) })}</span>
-          </span>
-        )}
+        <ListingCounts listing={listing} style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginLeft: 'auto' }} />
       </div>
 
       <p className="market-card__desc">{listing.description}</p>
@@ -1170,12 +1183,7 @@ function ListingDetailModal({
                   {t('market.detail.posted', {
                     date: dateOnly ? listingDateOnly(listing.created_at) : fmt.date(listing.created_at),
                   })}
-                  {listing.view_count > 0 && (
-                    <span className="ms-2 tnum">
-                      <i className="fas fa-eye me-1" aria-hidden="true" />
-                      {t('market.card.views', { count: listing.view_count, n: fmt.number(listing.view_count) })}
-                    </span>
-                  )}
+                  <ListingCounts listing={listing} text style={{ marginLeft: 8 }} />
                 </span>
               </span>
               <i className="fas fa-chevron-right ms-auto" aria-hidden="true" style={{ fontSize: '.75rem', color: 'var(--text-muted)' }} />
@@ -2504,8 +2512,9 @@ export default function Market() {
       if (d.ok) {
         if (!alreadyCounted) sessionStorage.setItem(key, '1')
         setDetailListing(d.listing)
-        setListings(prev => prev?.map(l => l.id === listingId ? { ...l, view_count: d.listing.view_count } : l))
-        setMy(prev => prev?.map(l => l.id === listingId ? { ...l, view_count: d.listing.view_count } : l))
+        const counts = l => (l.id === listingId ? { ...l, view_count: d.listing.view_count, favorite_count: d.listing.favorite_count } : l)
+        setListings(prev => prev?.map(counts))
+        setMy(prev => prev?.map(counts))
       } else if (d.status === 404) {
         setDetailListing({ id: listingId, status: 'removed' })
       } else {
@@ -2960,17 +2969,22 @@ export default function Market() {
     navigate('/friends', { state: sellerChatState(listing, user?.username, username, partner) })
   }
 
-  // Saving is private to the saver; the seller is never told. Optimistic.
+  // Who saved is private; the count is on the listing for everyone. Optimistic.
   const favoriteBusy = useRef(false)
   async function toggleFavorite(listing) {
     if (favoriteBusy.current || !requireAuth(t('market.swipe.save'))) return
     favoriteBusy.current = true
     const favorited = !listing.favorited
-    setDetailListing(prev => prev && prev.id === listing.id ? { ...prev, favorited } : prev)
+    const set = (favorited) => {
+      const count = l => (l.id === listing.id ? { ...l, favorite_count: Math.max(0, (l.favorite_count || 0) + (favorited ? 1 : -1)) } : l)
+      setDetailListing(prev => prev && prev.id === listing.id ? { ...count(prev), favorited } : prev)
+      setListings(prev => prev?.map(count))
+    }
+    set(favorited)
     const d = await api[favorited ? 'put' : 'delete'](`/api/market/listings/${listing.id}/favorite`)
     favoriteBusy.current = false
     if (!d.ok) {
-      setDetailListing(prev => prev && prev.id === listing.id ? { ...prev, favorited: !favorited } : prev)
+      set(!favorited)
       showToast(errText(d, t, 'market.swipe.saveFailed'), 'danger')
     } else if (tabRef.current === 'favorites') loadTab()
   }
@@ -3120,7 +3134,7 @@ export default function Market() {
       )}
 
       <div className="page-head">
-        <h1 className="page-title"><PageIcon icon={pageIcon('/market')} /><span>{t('nav.market')}</span></h1>
+        <h1 className="page-title">{t('nav.market')}</h1>
         <div className="page-head__actions">
           {/* Horizon only. My Listings has its own Share, for the seller's page. */}
           {isHorizon && tab === 'browse' && (

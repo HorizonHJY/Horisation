@@ -8,6 +8,7 @@ import PushPromptBanner from './PushPromptBanner'
 import GlassDock from './GlassDock'
 import { useAuth, useNotifications } from '../App'
 import useDragScroll from '../hooks/useDragScroll'
+import { useMedia } from '../hooks/useMedia'
 
 /**
  * The shell.
@@ -33,18 +34,10 @@ function readOpen() {
 export default function Layout() {
   useDragScroll()
   const [open, setOpen] = useState(readOpen)
-  const [isDesktop, setIsDesktop] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia(DESKTOP).matches)
+  const isDesktop = useMedia(DESKTOP)
   const { user } = useAuth()
   // Same two counts the sidebar shows on Friends and Market.
   const { badgeTotal, marketNew } = useNotifications()
-
-  useEffect(() => {
-    const mq = window.matchMedia(DESKTOP)
-    const apply = () => setIsDesktop(mq.matches)
-    mq.addEventListener('change', apply)
-    return () => mq.removeEventListener('change', apply)
-  }, [])
 
   const toggle = useCallback(() => {
     setOpen(o => {

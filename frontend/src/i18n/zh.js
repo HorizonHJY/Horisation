@@ -86,18 +86,39 @@ const zh = {
     }
   },
   "places": {
+    "all": "全部",
     "add": "+ 新增",
     "edit": "编辑好去处",
-    "back": "返回好去处",
     "empty": "暂无好去处。",
     "notFound": "找不到这个好去处。",
     "draft": "未发布",
     "openMap": "在地图中打开（新窗口）",
     "perPerson": "人均 ${n}",
+    "oneColumn": "一行一个",
+    "twoColumns": "一行两个",
     "topDishes": "推荐菜",
     "total": "总分",
     "score": "评分",
-    "weight": "占 {n}%",
+    "verdict": {
+      "top": "夯",
+      "great": "顶级",
+      "good": "人上人",
+      "fair": "NPC",
+      "poor": "拉完了"
+    },
+    "comments": {
+      "title": "评论",
+      "write": "写评论",
+      "editMine": "修改我的评论",
+      "post": "发布",
+      "more": "更多",
+      "showAll": "展开全部 {n} 条",
+      "fold": "收起",
+      "like": "赞",
+      "dislike": "踩",
+      "votes": "谁点的赞和踩",
+      "deleteTitle": "删除这条评论？"
+    },
     "part": {
       "rating_value": "价格",
       "rating_taste": "味道",
@@ -129,6 +150,26 @@ const zh = {
     "deleted": "好去处已删除。",
     "deleteTitle": "删除好去处？",
     "deleteBody": "此条目及其封面将被永久删除。",
+    "import": {
+      "open": "批量导入",
+      "text": "店铺",
+      "preview": "预览",
+      "edit": "修改文字",
+      "create": "新建 {n} 家",
+      "done": "完成",
+      "line": "第 {n} 行",
+      "group": {
+        "error": "要改",
+        "skipped": "同名，跳过",
+        "new": "新建",
+        "added": "已新建"
+      },
+      "problem": {
+        "BAD_LINE": "要写成：店名 | 菜系 | 地址",
+        "BAD_CUISINE": "没有这个菜系",
+        "BAD_PLACE": "店名是空的或超过 80 字，或者地址超过 200 字"
+      }
+    },
     "field": {
       "category": "分类",
       "cuisine": "菜系",
@@ -168,6 +209,32 @@ const zh = {
       "hard": "困难"
     }
   },
+  "moderation": {
+    "report": {
+      "action": "举报",
+      "title": "举报这条内容",
+      "why": "它有什么问题？",
+      "submit": "提交举报",
+      "done": "举报已提交，谢谢。",
+      "already": "你已经举报过这条内容，我们收到了。",
+      "reasons": {
+        "spam": "垃圾信息或广告",
+        "scam": "诈骗",
+        "harassment": "骚扰或欺凌",
+        "sexual": "色情内容",
+        "violence": "暴力或威胁",
+        "illegal": "违法物品或行为",
+        "privacy": "泄露他人隐私",
+        "other": "其他"
+      },
+      "errors": {
+        "SELF_REPORT": "不能举报自己的内容。",
+        "TARGET_NOT_FOUND": "这条内容已经不在了。",
+        "INVALID_REPORT": "请选一个原因再试。",
+        "generic": "举报没有提交成功，请再试一次。"
+      }
+    }
+  },
   "rating": {
     "aria": "{label}：{n} 星，满分 5 星",
     "value": "{n} 星，满分 5 星",
@@ -176,7 +243,6 @@ const zh = {
     "clearAria": "清空：{label}"
   },
   "birthday": {
-    "title": "生日",
     "add": "+ 生日",
     "edit": "编辑",
     "delete": "删除",
@@ -209,7 +275,6 @@ const zh = {
     "cannotConvert": "无法换算日期",
     "empty": "还没有记录生日。",
     "loadingLeap": "正在查询闰月…",
-    "importHint": "下载 .ics 文件后，用「日历」打开并导入。农历生日包含未来 10 年，请重新导入以延长。",
     "sections": {
       "today": "今天",
       "week": "7 天内",
@@ -269,20 +334,55 @@ const zh = {
     }
   },
   "memo": {
-    "views": "备忘录视图",
-    "due": "截止",
-    "dueTime": "截止时间",
-    "pickDate": "选择日期",
-    "dueToday": "今天",
-    "dueTomorrow": "明天",
-    "dueClear": "清除",
+    "add": "添加",
+    "edit": "编辑备忘",
+    "save": "完成",
+    "whatToDo": "要做什么？",
+    "whatToBuy": "买什么？",
+    "due": "日期和时间",
+    "time": "时间",
+    "noTime": "不设",
+    "priority": "重要程度",
+    "tags": "标签",
+    "allTags": "全部",
+    "newTag": "新标签",
+    "project": "项目",
+    "projects": "项目",
+    "noProject": "不放项目",
+    "newProject": "新建项目",
+    "editProject": "编辑项目",
+    "projectName": "项目名称",
+    "color": "颜色 {n}",
+    "deleteProject": "删除项目",
+    "deleteProjectConfirm": "里面的备忘会留在「全部待办」。",
+    "projectDeleted": "项目已删除。",
+    "delete": "删除备忘",
+    "deleteConfirm": "这条备忘会被删除。",
+    "complete": "完成 {name}",
+    "done": "已完成 {n}",
+    "added": "备忘已添加！",
+    "updated": "备忘已更新。",
+    "deleted": "备忘已删除。",
+    "completedNext": "已完成，下一次：{date}",
+    "deleteFailed": "删除失败",
+    "deleteRepeatConfirm": "这条和它以后的重复都会删除。",
     "view": {
-      "inbox": "收件箱",
       "today": "今天",
       "tomorrow": "明天",
       "week": "本周",
-      "planned": "已计划",
-      "completed": "已完成"
+      "all": "全部待办",
+      "birthdays": "重要日子",
+      "shopping": "采买清单"
+    },
+    "date": {
+      "today": "今天",
+      "tomorrow": "明天",
+      "yesterday": "昨天",
+      "saturday": "周六",
+      "nextSaturday": "下周六",
+      "nextMonday": "下周一",
+      "prevMonth": "上个月",
+      "nextMonth": "下个月"
     },
     "types": {
       "general": "一般",
@@ -302,54 +402,16 @@ const zh = {
       "normal": "普通",
       "high": "高"
     },
-    "contentRequired": "内容不能为空。",
-    "added": "备忘已添加！",
-    "deleted": "备忘已删除。",
-    "updated": "备忘已更新。",
-    "completedNext": "已完成，下一次：{date}",
-    "createListFailed": "清单创建失败",
-    "renameList": "重命名清单",
-    "listName": "清单名称",
-    "renameFailed": "重命名失败",
-    "deleteList": "删除清单",
-    "deleteListConfirm": "里面的备忘会移到收件箱。",
-    "deleteFailed": "删除失败",
-    "deleteMemo": "删除备忘",
-    "deleteMemoConfirm": "这条备忘会被删除。",
-    "deleteRepeatConfirm": "只删除这一次，下一次会保留。",
-    "list": "清单",
-    "memos": "备忘",
-    "sections": {
-      "tasks": "任务",
-      "dates": "重要日子",
-      "shopping": "采买"
-    },
-    "shoppingList": "购物清单",
-    "addShoppingItem": "添加要买的东西…",
-    "movedToShopping": "已放进购物清单。",
-    "movedFromShopping": "已移出购物清单。",
-    "projects": "项目",
-    "rename": "重命名",
-    "renameAria": "重命名 {name}",
-    "deleteAria": "删除 {name}",
-    "newProject": "新项目…",
-    "newProjectAria": "新项目名称",
-    "createProject": "创建项目",
-    "addProject": "项目",
-    "active": "进行中",
-    "done": "已完成",
-    "addMemo": "添加备忘",
-    "addTask": "添加一条任务…",
-    "typeLabel": "类型",
-    "priorityLabel": "优先级",
-    "typeFilter": "类型",
-    "allTypes": "全部类型",
-    "clearFilter": "清除",
-    "markActive": "标记为进行中",
-    "complete": "完成",
     "repeat": {
       "title": "重复",
-      "none": "不重复",
+      "choice": {
+        "none": "无",
+        "daily": "每天",
+        "weekly": "每周",
+        "monthly": "每月",
+        "yearly": "每年",
+        "custom": "自定"
+      },
       "daily": "每天",
       "everyNDays": "每 N 天",
       "everyNDaysInput": "天数",
@@ -359,28 +421,28 @@ const zh = {
       "summaryWeekdays": "每{days}",
       "daySeparator": "、",
       "needsDays": "至少选一个星期。",
-      "hint": "重复的备忘需要截止日期；完成后会自动生成下一条。"
+      "monthly": "每月",
+      "yearly": "每年",
+      "summaryMonths": "每 {n} 个月"
     },
     "group": {
-      "overdue": "逾期",
+      "overdue": "已过期",
       "today": "今天",
       "tomorrow": "明天",
-      "week": "7 天内",
+      "week": "本周",
       "later": "以后",
-      "nodate": "无日期"
+      "nodate": "没有日期"
     },
     "empty": {
-      "inbox": "收件箱是空的。",
-      "today": "今天没有到期的备忘。",
-      "tomorrow": "明天没有到期的备忘。",
-      "week": "本周没有到期的备忘。",
-      "planned": "还没有排期的备忘。",
-      "completed": "还没有完成的备忘。",
-      "grocery": "购物清单是空的。",
-      "list": "这个项目还是空的。",
-      "filtered": "这里没有这个类型的备忘。"
+      "today": "今天没有待办。",
+      "tomorrow": "明天没有待办。",
+      "week": "本周没有待办。",
+      "all": "还没有待办。",
+      "shopping": "采买清单是空的。",
+      "project": "这个项目还是空的。"
     }
   },
+
   "errorBoundary": {
     "title": "页面出错了",
     "body": "这个页面遇到了错误，无法显示。刷新一般就能恢复。",
@@ -645,6 +707,7 @@ const zh = {
       "quoteGone": "原消息已不可见",
       "quoteNotLoaded": "原消息比较早，往上翻就能看到。",
       "reactedBy": "{emoji}：{names}",
+      "moreReactions": "更多表情",
       "failed": "操作没有成功，请重试。",
       "react": {
         "like": "赞",
@@ -1567,13 +1630,13 @@ const zh = {
       "skip": "跳过",
       "save": "收藏",
       "undo": "撤销上一张",
-      "done": "今天的看完了",
+      "more": "看更多",
       "again": "再看一遍",
       "toMarket": "去集市",
       "saveFailed": "收藏没成功，请再试一次。"
     },
     "rail": {
-      "title": "今日摊位",
+      "title": "今日推荐",
       "all": "全部",
       "cardAria": "{title} — {price}"
     },
@@ -1847,6 +1910,7 @@ const zh = {
       "open": "打开商品：{title}{status}",
       "sellerListings": "查看 {name} 的商品",
       "views": "{n} 次浏览",
+      "favorites": "{n} 次收藏",
       "reviews": "{n} 条评价",
       "reservedForYouAt": "已为你预留 · {amount}"
     },
@@ -2452,6 +2516,12 @@ const zh = {
     "COVER_UPLOAD_FAILED": "封面上传失败，请重试。",
     "BAD_PLACE": "请检查字段、长度限制和数值范围。",
     "PLACE_NOT_FOUND": "找不到这个好去处。",
+    "BAD_COMMENT": "请打分并写下 1 到 500 个字。",
+    "COMMENT_NOT_FOUND": "这条评论已经不在了。",
+    "COMMENT_HIDDEN": "你的评论已被隐藏，不能再改。",
+    "BAD_VOTE": "没点成功，请再试一次。",
+    "OWN_COMMENT": "不能给自己的评论点赞或踩。",
+    "BAD_IMPORT": "一次贴 1 到 {max} 行。",
     "BAD_CUISINE": "餐厅必须选择菜系，其他分类不设菜系。",
     "BAD_CATEGORY": "请选择有效分类。",
     "BAD_DUE_TIME": "时间必须是 HH:MM（24 小时制）。",

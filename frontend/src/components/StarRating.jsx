@@ -39,9 +39,9 @@ export default function StarRating({ value, label, className = '' }) {
  * Half-star picker. A native range input carries the keyboard and screen
  * reader behaviour (arrows, Home / End); a click or tap anywhere on the stars
  * picks that half. Empty is null, not 0: the clear button or Delete goes back
- * to it, and clicking a lone half star again gives 0.
+ * to it, and clicking a lone half star again gives 0. `required` has no button.
  */
-export function StarInput({ id, label, hint, value, onChange }) {
+export function StarInput({ id, label, hint, value, required = false, onChange }) {
   const { t, fmt } = useI18n()
   const [hover, setHover] = useState(null)
   const inputRef = useRef(null)
@@ -80,7 +80,7 @@ export function StarInput({ id, label, hint, value, onChange }) {
       <span className={`star-input__n${value == null ? ' is-empty' : ''}`} aria-hidden="true">
         {value == null ? t('rating.none') : fmt.decimal(value)}
       </span>
-      {value != null && <button type="button" className="star-input__clear" onClick={clear}
+      {!required && value != null && <button type="button" className="star-input__clear" onClick={clear}
         aria-label={t('rating.clearAria', { label })}>{t('rating.clear')}</button>}
     </div>
   </div>

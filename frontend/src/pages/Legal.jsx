@@ -4,7 +4,6 @@ import { PageHead } from '../components/PageShell'
 import LegalLinks, { LegalText } from '../components/LegalText'
 import { useAuth } from '../App'
 import { useI18n, usePageTitle } from '../i18n'
-import { pageIcon } from '../nav'
 
 /* /terms and /privacy: open to everyone, signed in or not. */
 export default function Legal({ doc }) {
@@ -15,8 +14,8 @@ export default function Legal({ doc }) {
   return (
     <div className="page-shell page-shell--narrow legal-page">
       {doc === 'terms'
-        ? <PageHead title={t('legal.terms')} icon={pageIcon('/terms')} />
-        : <PageHead title={t('legal.privacy')} icon={pageIcon('/privacy')} />}
+        ? <PageHead title={t('legal.terms')} />
+        : <PageHead title={t('legal.privacy')} />}
       <LegalText doc={doc} />
       {user?.needs_terms && (
         <button type="button" className="btn btn-primary mt-2" data-legal-continue onClick={() => navigate('/home')}>

@@ -199,6 +199,31 @@ rules. Cover replacement commits its new key before cleaning the old R2 object;
 DB failure cleans the new object, and entry deletion cleans its stored cover.
 See [Places](places.md) for API, field limits and test instructions.
 
+### Tables: `place_comments`, `place_comment_votes`
+
+Same module, created by the same `create_all`. Rows go with their place or comment.
+
+`place_comments`: one per member and place, unique index `ux_place_comments_place_user(place_id, username)`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | VARCHAR(36) | UUID PK |
+| place_id | VARCHAR(36) NOT NULL | `places.id` |
+| username | VARCHAR(100) NOT NULL | Author |
+| score | REAL NOT NULL | 0–5; part of the place's total. Restaurants: weighted mean of the three below; trails and guides: typed, in 0.5 steps |
+| rating_value / rating_taste / rating_portion | REAL | Restaurants: 0–5, in 0.5 steps. NULL on trails, guides and comments from before 2026-12-31 (columns added at start-up by `_migrate_columns`) |
+| text | VARCHAR(500) NOT NULL | Plain text |
+| created_at / updated_at | DATETIME NOT NULL | UTC |
+
+`place_comment_votes`: PK `(comment_id, username)`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| comment_id | VARCHAR(36) | `place_comments.id` |
+| username | VARCHAR(100) | Voter. Only the `horizon` role can read it; everyone else gets counts |
+| value | INTEGER NOT NULL | 1 like, -1 dislike; taking it back deletes the row |
+| created_at | DATETIME NOT NULL | UTC |
+
 ---
 
 ### Table: `user`
@@ -293,7 +318,7 @@ both write endpoints accept an optional `label_zh`.
 
 ### Table: `listing_favorites`
 
-A member's saved listings (the heart on a listing, a right swipe on `/market/swipe`). Private: only that member reads their rows; no seller-facing payload carries who saved or how many.
+A member's saved listings (the heart on a listing, a right swipe on `/market/swipe`). Who saved is private: only that member reads their rows. How many saved a listing is public: every listing dict carries `favorite_count` (`Listing.favorite_count`, a correlated count read in the listing's own SELECT).
 
 | Column | Type | Notes |
 |--------|------|-------|
@@ -332,16 +357,16 @@ Public responses (including nested reply/quote shapes) scrub username/display na
 | id | TEXT (UUID) | PK |
 | username | TEXT | Indexed |
 | content | TEXT | Memo body |
-| type | TEXT | Fixed enum `market_db.MEMO_TYPES`: general / study / fitness / work / errand / grocery / bill / health / social / idea / reminder. `grocery` (added 2026-12-24, no migration) is the shopping list: `view=grocery` returns the open ones, `view=inbox` leaves them out, date and project views keep them. Unknown values are rejected with 400 `BAD_TYPE`; the retired `todo` was folded into `general` by `_migrate_memo_repeat` |
+| type | TEXT | Fixed enum `market_db.MEMO_TYPES`: general / study / fitness / work / errand / grocery / bill / health / social / idea / reminder. `grocery` (added 2026-12-24, no migration) is the shopping list: `view=grocery` returns the open ones, `view=inbox` leaves them out, date and project views keep them. Since 2026-12-31 the page no longer asks for a type: new rows are `general` or `grocery`, an older row's type is shown as a tag and is set to `general` only when that tag is removed. Unknown values are rejected with 400 `BAD_TYPE`; the retired `todo` was folded into `general` by `_migrate_memo_repeat` |
 | priority | TEXT | low / normal / high |
 | status | TEXT | active / completed |
 | tags | TEXT | JSON array |
 | due_date | TEXT | Optional `YYYY-MM-DD` (400 `BAD_DUE_DATE` otherwise). The today / tomorrow / week views compare it to the **America/Chicago** calendar date |
 | due_time | TEXT | Optional `HH:MM` wall-clock time, copied verbatim to the next occurrence of a repeating memo |
-| list_id / list_name | TEXT | Project the memo belongs to (`memo_lists.id`) + denormalised name; NULL = Inbox |
-| repeat_kind | TEXT | `none` (default) / `days` / `weekdays` — Apple-Calendar style repeat |
-| repeat_interval | INTEGER | `days`: every N days (1–365, N=1 is daily); `weekdays`: every N weeks (1–52, UI exposes 1). Normalised to 1 when `repeat_kind='none'` |
-| repeat_days | TEXT | `weekdays` only: sorted ISO weekdays as a comma string (`1,3,5`, 1=Mon … 7=Sun); NULL for other kinds. Returned to clients as a JSON list |
+| list_id / list_name | TEXT | Project the memo belongs to (`memo_lists.id`) + denormalised name; NULL = the To do view (待办, API value `inbox`) |
+| repeat_kind | TEXT | `none` (default) / `days` / `weekdays` / `months` — Apple-Calendar style repeat. `months` was added 2026-12-31 without a migration |
+| repeat_interval | INTEGER | `days`: every N days (1–365, N=1 is daily); `weekdays`: every N weeks (1–52, UI exposes 1); `months`: every N months (1–12, 12 = yearly). Normalised to 1 when `repeat_kind='none'` |
+| repeat_days | TEXT | `weekdays` only: sorted ISO weekdays as a comma string (`1,3,5`, 1=Mon … 7=Sun). `months`: the one day of the month it is anchored on (`31`), so a short month uses its last day and the next one goes back. NULL for the other kinds. Returned to clients as a JSON list |
 | completed_at | DATETIME | Set when status → completed |
 | created_at / updated_at | DATETIME | UTC |
 
@@ -438,7 +463,7 @@ Added 2026-12-30 by `gomoku_db.init_gomoku_db()`. The only record of points: a p
 | message_id | TEXT (UUID) | PK，私聊或群聊消息 |
 | username | TEXT | PK，一个人对一条消息只有一个反应 |
 | room | TEXT | `room_key` 或群 id，indexed；删群时一起删 |
-| emoji | TEXT | `frontend/src/lib/reactions.json` 里的 id，只加不改名 |
+| emoji | TEXT | `frontend/src/lib/reactions.json` 里的 id，或 `moreReactions.json` 里的字符（加号里的），只加不改名 |
 | created_at | DATETIME | UTC |
 
 > 2026-12-30 加，启动时自动建表。旧消息没有反应，也没有引用。

@@ -66,9 +66,12 @@ Technical constraints future work must respect:
 - Feature visibility is gated twice: backend role permissions and the frontend `FEATURES` map in
   `frontend/src/features.js`.
 
-Decided 2026-12-30: appearance is light, dark or "follow the device", chosen in Settings, with
-"follow the device" as the default. Dark mode is therefore a product surface for everyone, guests
-included.
+Decided 2026-12-30: appearance is light, dark or "follow the device", chosen in Settings. Dark
+mode is therefore a product surface for everyone, guests included.
+
+Confirmed 2026-12-30 (Horizon), replacing that day's first default: anyone who never chose sees
+light, whatever their device uses, a visitor opening a shared link included. The choice, like the
+temperature unit, is saved on the account, so it is the same on every device.
 
 Confirmed 2026-09-07: the marketplace uses a two-step trade flow rather than a bare
 active/sold toggle. A buyer expresses interest, the seller accepts (the listing becomes
@@ -153,7 +156,7 @@ builder, waiting for the owner's OK: a cat of a retired breed keeps its name, le
 picks one of the six on the next visit.
 
 Confirmed 2026-11-19: **The home shelf shows three faces a day, not a live feed.** The home page's
-market strip (`Today's shelf · 今日摊位`) picks exactly three listings per local day — one by views
+market strip (`Today's picks · 今日推荐`) picks exactly three listings per local day — one by views
 (热门), one newest (上新), one least-shown-recently (轮换) — stays the same on refresh, and offers a
 `换一批` that only re-rolls the rotate slot. Rationale: with inventory thin, a live "just listed" rail
 froze on the same three items for weeks; a daily deterministic pick guarantees a fresh face without

@@ -2,19 +2,18 @@ import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } fro
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Heart, MessageCircle, Undo2, X } from 'lucide-react'
 import { api } from '../api'
-import { pageIcon } from '../nav'
 import { useAuth } from '../App'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import PageShell from '../components/PageShell'
 import LoadState, { useLoad } from '../components/LoadState'
 import { Toast, useToast } from '../components/ModuleShell'
 import SwipeDeck from '../components/SwipeDeck'
-import { chicagoDay, readRound, writeRound, remaining } from '../lib/swipe'
+import { chicagoDay, readRound, writeRound, remaining, dealt, deal, returning, replay, seen } from '../lib/swipe'
 import { sellerChatState } from '../lib/sellerChat'
 
-/** /market/swipe: today's shelf one card at a time. Left skips (kept in this
- *  browser for the day), right saves to favourites, a tap opens the listing.
- *  Another account starts from its own round. */
+/** /market/swipe: today's picks one card at a time, five to a round. Left
+ *  skips (kept in this browser for the day), right saves to favourites, a tap
+ *  opens the listing. Another account starts from its own round. */
 export default function MarketSwipe() {
   const { user } = useAuth()
   return <Round key={user?.username || ''} />
@@ -44,6 +43,7 @@ function Round() {
   const round = useSyncExternalStore(watch, () => roundOf(who))
   const [last, setLast] = useState(null)          // the one swipe Undo takes back
   const puts = useRef({})                         // id → the save on its way, resolving to whether it held
+  const kept = useRef(new Set())                  // ids a replay took out of `saved`: still favourites
   const done = useRef(null)
   const had = useRef(false)
   const update = (change) => {
@@ -54,12 +54,16 @@ function Round() {
 
   // Keyed by the day: past midnight the loader comes back, then the new day's deck.
   useEffect(() => { deck.load(round.day, () => api.get('/api/market/rail/deck')) }, [round.day])   // eslint-disable-line react-hooks/exhaustive-deps
-  const cards = useMemo(() => remaining(deck.data || [], round, first), [deck.data, round, first])
+  const left = useMemo(() => remaining(deck.data || [], round, first), [deck.data, round, first])
+  const cards = useMemo(() => dealt(deck.data || [], round, first), [deck.data, round, first])
   const top = cards[0]
 
-  const without = (r, id) => ({ ...r, skipped: r.skipped.filter(x => x !== id), saved: r.saved.filter(s => s.id !== id) })
-  const save = (r, item) => ({ ...r, skipped: without(r, item.id).skipped, saved: [...without(r, item.id).saved, { id: item.id, url: item.images?.[0]?.url }] })
-  const skip = (r, id) => ({ ...r, saved: without(r, id).saved, skipped: [...without(r, id).skipped, id] })
+  const without = (r, id) => {
+    const i = r.saved.findIndex(s => s.id === id)   // saved before the latest five: `from` follows
+    return { ...r, from: i >= 0 && i < r.from ? r.from - 1 : r.from, skipped: r.skipped.filter(x => x !== id), saved: r.saved.filter(s => s.id !== id) }
+  }
+  const save = (r, item) => ({ ...without(r, item.id), saved: [...without(r, item.id).saved, { id: item.id, url: item.images?.[0]?.url }] })
+  const skip = (r, id) => ({ ...without(r, id), skipped: [...without(r, id).skipped, id] })
   const onSwipe = (item, dir) => {
     setLast({ item, dir })
     if (dir === 'left') return update(r => skip(r, item.id))
@@ -67,7 +71,8 @@ function Round() {
     const put = puts.current[item.id] = api.put(`/api/market/listings/${item.id}/favorite`).then(d => {
       if (puts.current[item.id] !== put) return d.ok   // saved again since: that request decides
       delete puts.current[item.id]
-      if (d.ok || !saved(item.id)) return d.ok
+      // Undone since: silent. Un-swiped by a replay: no favourite after all.
+      if (d.ok || (!saved(item.id) && !kept.current.delete(item.id))) return d.ok
       showToast(errText(d, t, 'market.swipe.saveFailed'), 'danger')
       // Gone for good: it stays out of the deck. Otherwise the card comes back.
       update(r => (GONE.includes(d.status) ? skip(r, item.id) : without(r, item.id)))
@@ -79,8 +84,9 @@ function Round() {
     const { item, dir } = last
     setLast(null)
     update(r => without(r, item.id))
-    // Saved again while its first request was out: that save stands.
-    if (dir === 'left' || !(await (puts.current[item.id] ?? true)) || saved(item.id)) return
+    // Saved again while its first request was out: that save stands. So does a
+    // favourite from before a replay.
+    if (dir === 'left' || kept.current.has(item.id) || !(await (puts.current[item.id] ?? true)) || saved(item.id)) return
     const d = await api.delete(`/api/market/listings/${item.id}/favorite`)
     if (d.ok) return
     showToast(errText(d, t, 'market.swipe.saveFailed'), 'danger')
@@ -91,7 +97,11 @@ function Round() {
   const message = () => {
     if (requireAuth(t('market.card.messageSeller'))) navigate('/friends', { state: sellerChatState(top, user.username) })
   }
-  const again = () => { setLast(null); update(r => ({ ...r, skipped: [] })) }
+  const more = () => { setLast(null); update(r => deal(r)) }
+  const again = (all) => { setLast(null); roundOf(who).saved.forEach(s => kept.current.add(s.id)); update(r => replay(deck.data, r, all)) }
+  // The home stack showed a card that is not in the hand: the next five start with it.
+  const beyond = !!left[0] && left[0].id === first && top !== left[0]
+  useEffect(() => { if (beyond) update(r => deal(r)) }, [beyond])   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onKey = (e) => {
@@ -104,8 +114,12 @@ function Round() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  // The last card took the focus with it.
-  useEffect(() => { if (had.current && !top) done.current?.focus(); had.current = !!top }, [top])
+  // The last card took the focus with it, and so did the choice that dealt again.
+  useEffect(() => {
+    if (had.current && !top) done.current?.focus()
+    else if (had.current === false && top) deckRef.current.focus()
+    had.current = deck.data ? !!top : null
+  }, [top, deck.data])
 
   const savedLink = (
     <Link to="/market?tab=favorites" className="swipe-btn swipe-btn--sm" aria-label={t('market.browse.tabs.favorites')}
@@ -113,14 +127,25 @@ function Round() {
       <Heart size={20} aria-hidden="true" />
     </Link>
   )
-  const fan = round.saved.slice(-5)
+  const fan = top ? [] : seen(deck.data || [], round)
+  // New cards left: more, and the five again. None left: the day again.
+  const fresh = left.length > 0
+  const [onward, second] = top ? [] : [
+    fresh && { onClick: more, children: t('market.swipe.more') },
+    returning(deck.data || [], round, !fresh).length > 0 && { onClick: () => again(!fresh), children: t('market.swipe.again') },
+  ].filter(Boolean)
+  const toMarket = (primary) => (
+    <Link to="/market" className={`btn ${primary ? 'btn-primary' : 'btn-outline-secondary'}`} ref={primary ? done : undefined}>
+      {t('market.swipe.toMarket')}
+    </Link>
+  )
   const undoButton = (
     <button type="button" className="swipe-btn swipe-btn--sm" onClick={undo} disabled={!last} aria-label={t('market.swipe.undo')}>
       <Undo2 size={20} aria-hidden="true" />
     </button>
   )
   return (
-    <PageShell title={t('market.rail.title')} icon={pageIcon('/market')} actions={savedLink} className="swipe-page">
+    <PageShell title={t('market.rail.title')} actions={savedLink} className="swipe-page">
       <Toast toast={toast} assertive />
       {!deck.data ? <LoadState of={deck} /> : (
         <>
@@ -130,16 +155,20 @@ function Round() {
               <div className="swipe-done">
                 {fan.length > 0 && (
                   <div className="swipe-done__fan" aria-hidden="true">
-                    {fan.map((s, i) => <img key={s.id} src={s.url} alt="" style={{ '--i': i - (fan.length - 1) / 2 }} />)}
+                    {fan.map((url, i) => <img key={i} src={url} alt="" style={{ '--i': i - (fan.length - 1) / 2 }} />)}
                   </div>
                 )}
-                <h2 className="swipe-done__title" tabIndex={-1} ref={done}>{t('market.swipe.done')}</h2>
                 <div className="swipe-done__actions">
-                  {last && undoButton}
-                  {round.skipped.length > 0 && (
-                    <button type="button" className="btn btn-outline-secondary" onClick={again}>{t('market.swipe.again')}</button>
+                  <div>
+                    {last && undoButton}
+                    {onward ? <button type="button" className="btn btn-primary" ref={done} {...onward} /> : toMarket(true)}
+                  </div>
+                  {onward && (
+                    <div>
+                      {second && <button type="button" className="btn btn-outline-secondary" {...second} />}
+                      {toMarket()}
+                    </div>
                   )}
-                  <Link to="/market" className="btn btn-primary">{t('market.swipe.toMarket')}</Link>
                 </div>
               </div>
             )}

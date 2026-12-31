@@ -85,18 +85,39 @@ const en = {
     }
   },
   "places": {
+    "all": "All",
     "add": "+ Add place",
     "edit": "Edit place",
-    "back": "Back to Places",
     "empty": "No places yet.",
     "notFound": "This place could not be found.",
     "draft": "Unpublished",
     "openMap": "Open in Maps (new window)",
     "perPerson": "${n} per person",
+    "oneColumn": "One per row",
+    "twoColumns": "Two per row",
     "topDishes": "Top dishes",
     "total": "Overall",
     "score": "Rating",
-    "weight": "{n}% of total",
+    "verdict": {
+      "top": "",
+      "great": "",
+      "good": "",
+      "fair": "",
+      "poor": ""
+    },
+    "comments": {
+      "title": "Comments",
+      "write": "Write a comment",
+      "editMine": "Edit my comment",
+      "post": "Post",
+      "more": "More",
+      "showAll": "Show all {n}",
+      "fold": "Show less",
+      "like": "Like",
+      "dislike": "Dislike",
+      "votes": "Who liked and disliked",
+      "deleteTitle": "Delete this comment?"
+    },
     "part": {
       "rating_value": "Price",
       "rating_taste": "Taste",
@@ -128,6 +149,26 @@ const en = {
     "deleted": "Place deleted.",
     "deleteTitle": "Delete place?",
     "deleteBody": "This place and its cover will be permanently removed.",
+    "import": {
+      "open": "Import",
+      "text": "Restaurants",
+      "preview": "Preview",
+      "edit": "Edit text",
+      "create": "Add {n}",
+      "done": "Done",
+      "line": "Line {n}",
+      "group": {
+        "error": "To fix",
+        "skipped": "Same name, skipped",
+        "new": "To add",
+        "added": "Added"
+      },
+      "problem": {
+        "BAD_LINE": "Write it as: name | cuisine | address",
+        "BAD_CUISINE": "No such cuisine",
+        "BAD_PLACE": "Name is empty or over 80 characters, or the address is over 200"
+      }
+    },
     "field": {
       "category": "Category",
       "cuisine": "Cuisine",
@@ -167,6 +208,32 @@ const en = {
       "hard": "Hard"
     }
   },
+  "moderation": {
+    "report": {
+      "action": "Report",
+      "title": "Report this",
+      "why": "What is wrong with it?",
+      "submit": "Send report",
+      "done": "Report sent. Thank you.",
+      "already": "You already reported this. We have it.",
+      "reasons": {
+        "spam": "Spam or advertising",
+        "scam": "Scam or fraud",
+        "harassment": "Harassment or bullying",
+        "sexual": "Sexual content",
+        "violence": "Violence or threats",
+        "illegal": "Illegal goods or activity",
+        "privacy": "Shares someone's private information",
+        "other": "Something else"
+      },
+      "errors": {
+        "SELF_REPORT": "You cannot report your own content.",
+        "TARGET_NOT_FOUND": "This is no longer here.",
+        "INVALID_REPORT": "Pick a reason and try again.",
+        "generic": "Could not send the report. Try again."
+      }
+    }
+  },
   "rating": {
     "aria": "{label}: {n} out of 5 stars",
     "value": "{n} out of 5 stars",
@@ -175,7 +242,6 @@ const en = {
     "clearAria": "Clear: {label}"
   },
   "birthday": {
-    "title": "Birthdays",
     "add": "+ Birthday",
     "edit": "Edit",
     "delete": "Delete",
@@ -209,7 +275,6 @@ const en = {
     "cannotConvert": "Cannot convert date",
     "empty": "No birthdays yet.",
     "loadingLeap": "Checking leap month…",
-    "importHint": "Download the .ics file, then open it in Calendar to import. Lunar birthdays cover 10 years; re-import to extend them.",
     "sections": {
       "today": "Today",
       "week": "Within 7 days",
@@ -269,20 +334,55 @@ const en = {
     }
   },
   "memo": {
-    "views": "Memo views",
-    "due": "Due",
-    "dueTime": "Due time",
-    "pickDate": "Pick a date",
-    "dueToday": "Today",
-    "dueTomorrow": "Tomorrow",
-    "dueClear": "Clear",
+    "add": "Add",
+    "edit": "Edit memo",
+    "save": "Done",
+    "whatToDo": "What needs doing?",
+    "whatToBuy": "What to buy?",
+    "due": "Date and time",
+    "time": "Time",
+    "noTime": "None",
+    "priority": "Priority",
+    "tags": "Tags",
+    "allTags": "All",
+    "newTag": "New tag",
+    "project": "Project",
+    "projects": "Projects",
+    "noProject": "No project",
+    "newProject": "New project",
+    "editProject": "Edit project",
+    "projectName": "Project name",
+    "color": "Color {n}",
+    "deleteProject": "Delete project",
+    "deleteProjectConfirm": "Its memos stay in All to-dos.",
+    "projectDeleted": "Project deleted.",
+    "delete": "Delete memo",
+    "deleteConfirm": "This memo will be deleted.",
+    "complete": "Complete {name}",
+    "done": "Completed {n}",
+    "added": "Memo added!",
+    "updated": "Memo updated.",
+    "deleted": "Memo deleted.",
+    "completedNext": "Done. Next: {date}",
+    "deleteFailed": "Could not delete",
+    "deleteRepeatConfirm": "This memo and its repeats will be deleted.",
     "view": {
-      "inbox": "Inbox",
       "today": "Today",
       "tomorrow": "Tomorrow",
-      "week": "This Week",
-      "planned": "Planned",
-      "completed": "Completed"
+      "week": "This week",
+      "all": "All to-dos",
+      "birthdays": "Special days",
+      "shopping": "Shopping list"
+    },
+    "date": {
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "yesterday": "Yesterday",
+      "saturday": "Saturday",
+      "nextSaturday": "Next Sat",
+      "nextMonday": "Next Mon",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month"
     },
     "types": {
       "general": "General",
@@ -302,54 +402,16 @@ const en = {
       "normal": "Normal",
       "high": "High"
     },
-    "contentRequired": "Content is required.",
-    "added": "Memo added!",
-    "deleted": "Memo deleted.",
-    "updated": "Memo updated.",
-    "completedNext": "Done. Next: {date}",
-    "createListFailed": "Could not create list",
-    "renameList": "Rename list",
-    "listName": "List name",
-    "renameFailed": "Could not rename",
-    "deleteList": "Delete list",
-    "deleteListConfirm": "Its memos move to Inbox.",
-    "deleteFailed": "Could not delete",
-    "deleteMemo": "Delete memo",
-    "deleteMemoConfirm": "This memo will be removed.",
-    "deleteRepeatConfirm": "Only this occurrence is removed. The next one stays.",
-    "list": "List",
-    "memos": "Memos",
-    "sections": {
-      "tasks": "Tasks",
-      "dates": "Important dates",
-      "shopping": "Shopping"
-    },
-    "shoppingList": "Shopping list",
-    "addShoppingItem": "Add something to buy…",
-    "movedToShopping": "Added to the shopping list.",
-    "movedFromShopping": "Moved off the shopping list.",
-    "projects": "Projects",
-    "rename": "Rename",
-    "renameAria": "Rename {name}",
-    "deleteAria": "Delete {name}",
-    "newProject": "New project…",
-    "newProjectAria": "New project name",
-    "createProject": "Create project",
-    "addProject": "Project",
-    "active": "active",
-    "done": "done",
-    "addMemo": "Add memo",
-    "addTask": "Add a task…",
-    "typeLabel": "Type",
-    "priorityLabel": "Priority",
-    "typeFilter": "Type",
-    "allTypes": "All types",
-    "clearFilter": "Clear",
-    "markActive": "Mark active",
-    "complete": "Complete",
     "repeat": {
       "title": "Repeat",
-      "none": "Does not repeat",
+      "choice": {
+        "none": "None",
+        "daily": "Daily",
+        "weekly": "Weekly",
+        "monthly": "Monthly",
+        "yearly": "Yearly",
+        "custom": "Custom"
+      },
       "daily": "Every day",
       "everyNDays": "Every N days",
       "everyNDaysInput": "Number of days",
@@ -359,28 +421,28 @@ const en = {
       "summaryWeekdays": "Weekly: {days}",
       "daySeparator": ", ",
       "needsDays": "Pick at least one weekday.",
-      "hint": "A repeating memo needs a due date; completing it creates the next one."
+      "monthly": "Every month",
+      "yearly": "Every year",
+      "summaryMonths": "Every {n} months"
     },
     "group": {
       "overdue": "Overdue",
       "today": "Today",
       "tomorrow": "Tomorrow",
-      "week": "Next 7 days",
+      "week": "This week",
       "later": "Later",
       "nodate": "No date"
     },
     "empty": {
-      "inbox": "Inbox is empty.",
       "today": "Nothing due today.",
       "tomorrow": "Nothing due tomorrow.",
       "week": "Nothing due this week.",
-      "planned": "No scheduled memos.",
-      "completed": "Nothing completed yet.",
-      "grocery": "Your shopping list is empty.",
-      "list": "This project is empty.",
-      "filtered": "No memos of this type here."
+      "all": "No to-dos yet.",
+      "shopping": "The shopping list is empty.",
+      "project": "This project is empty."
     }
   },
+
   "errorBoundary": {
     "title": "Something went wrong",
     "body": "This page hit an error and could not be drawn. Reloading usually fixes it.",
@@ -646,6 +708,7 @@ const en = {
       "quoteGone": "Original message is not available",
       "quoteNotLoaded": "That message is older. Scroll up to find it.",
       "reactedBy": "{emoji}: {names}",
+      "moreReactions": "More emoji",
       "failed": "That did not work. Try again.",
       "react": {
         "like": "Like",
@@ -1574,13 +1637,13 @@ const en = {
       "skip": "Skip",
       "save": "Save",
       "undo": "Undo last card",
-      "done": "That's all for today",
-      "again": "Go again",
+      "more": "See more",
+      "again": "Look again",
       "toMarket": "Open Market",
       "saveFailed": "Couldn't save it. Please try again."
     },
     "rail": {
-      "title": "Today's shelf",
+      "title": "Today's picks",
       "all": "All",
       "cardAria": "{title} — {price}"
     },
@@ -1865,6 +1928,8 @@ const en = {
       "sellerListings": "View listings from {name}",
       "views_one": "{n} view",
       "views_other": "{n} views",
+      "favorites_one": "{n} save",
+      "favorites_other": "{n} saves",
       "reviews_one": "{n} review",
       "reviews_other": "{n} reviews",
       "reservedForYouAt": "Reserved for you · {amount}"
@@ -2487,6 +2552,12 @@ const en = {
     "COVER_UPLOAD_FAILED": "Cover upload failed. Please try again.",
     "BAD_PLACE": "Check the fields, length limits and numeric ranges.",
     "PLACE_NOT_FOUND": "Place not found.",
+    "BAD_COMMENT": "Give a score and write 1 to 500 characters.",
+    "COMMENT_NOT_FOUND": "This comment is no longer here.",
+    "COMMENT_HIDDEN": "Your comment was hidden, so it cannot be changed.",
+    "BAD_VOTE": "That did not go through. Try again.",
+    "OWN_COMMENT": "You cannot vote on your own comment.",
+    "BAD_IMPORT": "Paste 1 to {max} lines at a time.",
     "BAD_CUISINE": "Choose a cuisine for restaurants only.",
     "BAD_CATEGORY": "Choose a valid category.",
     "BAD_DUE_TIME": "Time must be HH:MM (24-hour).",
