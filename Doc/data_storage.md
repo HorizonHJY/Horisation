@@ -199,6 +199,30 @@ rules. Cover replacement commits its new key before cleaning the old R2 object;
 DB failure cleans the new object, and entry deletion cleans its stored cover.
 See [Places](places.md) for API, field limits and test instructions.
 
+### Tables: `place_comments`, `place_comment_votes`
+
+Same module, created by the same `create_all`. Rows go with their place or comment.
+
+`place_comments`: one per member and place, unique index `ux_place_comments_place_user(place_id, username)`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | VARCHAR(36) | UUID PK |
+| place_id | VARCHAR(36) NOT NULL | `places.id` |
+| username | VARCHAR(100) NOT NULL | Author |
+| score | REAL NOT NULL | 0–5, in 0.5 steps; part of the place's total |
+| text | VARCHAR(500) NOT NULL | Plain text |
+| created_at / updated_at | DATETIME NOT NULL | UTC |
+
+`place_comment_votes`: PK `(comment_id, username)`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| comment_id | VARCHAR(36) | `place_comments.id` |
+| username | VARCHAR(100) | Voter. Only the `horizon` role can read it; everyone else gets counts |
+| value | INTEGER NOT NULL | 1 like, -1 dislike; taking it back deletes the row |
+| created_at | DATETIME NOT NULL | UTC |
+
 ---
 
 ### Table: `user`

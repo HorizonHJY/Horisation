@@ -16,7 +16,7 @@ Drunken Fish | 寿司 | 1 Maryland Plaza, St. Louis, MO 63108
 Blueprint Coffee | 早午餐咖啡 | 6225 Delmar Blvd, St. Louis, MO 63130`
 const place = (id, title, cuisine, address) => ({ id, category: 'restaurant', cuisine, title, subtitle: '', summary: '', body: '',
   address, cover_url: null, top_dishes: [], score: null, rating: null, published: 1, created_at: '2026-12-10T12:00:00Z' })
-const ENUMS = { ok: true, categories: [{ slug: 'restaurant' }], cuisines: Object.keys(en.places.cuisine).map(slug => ({ slug })),
+const ENUMS = { ok: true, categories: ['restaurant', 'trail', 'guide'].map(slug => ({ slug })), cuisines: Object.keys(en.places.cuisine).map(slug => ({ slug })),
   rating_weights: { rating_value: 25, rating_taste: 50, rating_portion: 25 } }
 const LISTED = place('listed', 'Mai Lee', 'thai_viet', '8396 Musick Memorial Dr, St. Louis, MO 63144')
 // What the server answers for a text (tests/test_places_import.py covers the real rules).
@@ -51,12 +51,15 @@ async function run({ lang, width, theme, role = 'horizon' }) {
   const shot = name => page.screenshot({ path: path.join(out, `${tag}-${name}.png`) })
   const button = name => page.getByRole('button', { name, exact: true })
   const headings = () => page.locator('.pl-import h3').allInnerTexts()
-  await page.goto(`${server.base}/places`, { waitUntil: 'networkidle' })
-  await page.locator('.pl-card').first().waitFor()
-  if (role !== 'horizon') {
-    assert.equal(await button(T.open).count(), 0, `${role} has no import`)
-    return context.close()
+  // It adds restaurants: on the first page and theirs, not in the other sections.
+  for (const [route, shown] of [['/places', 1], ['/places/c/trail', 0], ['/places/c/restaurant', 1]]) {
+    await page.goto(server.base + route, { waitUntil: 'networkidle' })
+    await page.locator('.pl-count, .pl-empty').first().waitFor()
+    assert.equal(await button(T.open).count(), role === 'horizon' ? shown : 0, `${role} import on ${route}`)
+    if (role === 'horizon' && route === '/places') await shot('0-sections')
   }
+  await page.locator('.pl-card').first().waitFor()
+  if (role !== 'horizon') return context.close()
   const fits = async step => assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('html, .pl-header, .modal-content, .pl-import, .pl-import li')]
     .filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className || e.tagName)), [], `${tag}/${step}: overflow`)
   await fits('entry'); await shot('1-entry')

@@ -20,7 +20,7 @@ from sqlalchemy.orm import sessionmaker
 
 from Backend.Controller import market_controller as mc
 from Backend.Controller import market_db as db
-from Backend.Controller import moderation_db, xp_db
+from Backend.Controller import moderation_db, places_db, xp_db
 
 DAY = '2026-12-10'
 
@@ -52,6 +52,7 @@ def site(tmp_path, monkeypatch):
     db.Base.metadata.create_all(engine)
     moderation_db.init_moderation_db()
     xp_db.Base.metadata.create_all(engine)
+    places_db.Base.metadata.create_all(engine)
     for name in ('seller', 'buyer', 'other'):
         db.db_create_user(name, 'secret-password', 'user', display_name=name.title())
         db.db_create_session(name, name, datetime.utcnow() + timedelta(days=1))
