@@ -4,6 +4,7 @@ import { api } from '../api'
 import { useAuth } from '../App'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import Modal, { ConfirmDialog } from '../components/Modal'
+import PlacesImport from '../components/PlacesImport'
 import ImageCropModal from '../components/ImageCropModal'
 import FramedPhoto from '../components/FramedPhoto'
 import { COVER_ASPECT, COVER_MAX_CROPPED } from '../lib/photoFit'
@@ -272,12 +273,13 @@ export default function Places() {
   const pending = loading || loadedRoute !== (placeId || '')
   const [formOpen, setFormOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [reload, setReload] = useState(0)
   const [toast, showToast] = useToast()
   useEffect(() => {
     let cancelled = false
-    setLoading(true); setLoadError(null); setFormOpen(false); setDeleteOpen(false)
+    setLoading(true); setLoadError(null); setFormOpen(false); setDeleteOpen(false); setImportOpen(false)
     const load = async () => {
       const [result, enums] = placeId
         ? await Promise.all([api.get(`/api/places/${encodeURIComponent(placeId)}`), api.get('/api/places/categories')])
@@ -323,6 +325,7 @@ export default function Places() {
     <header className="pl-header page-head">
       {placeId ? <Link to="/places" className="btn btn-secondary back-on-desktop">{t('places.back')}</Link> : <h1 className="page-title">{t('nav.places')}</h1>}
       {canWrite && !pending && !loadError && <div className="pl-actions">
+        {!placeId && <button type="button" className="btn btn-outline-secondary" onClick={() => setImportOpen(true)}>{t('places.import.open')}</button>}
         <button type="button" className="btn btn-primary pl-write" onClick={() => setFormOpen(true)}>{t(placeId ? 'common.edit' : 'places.add')}</button>
         {placeId && <button type="button" className="btn btn-danger pl-delete" onClick={() => setDeleteOpen(true)}>{t('common.delete')}</button>}
       </div>}
@@ -350,6 +353,7 @@ export default function Places() {
           busy={busy} onSubmit={save} onCancel={closeForm} /></div>
       </>}
     </Modal>}
+    {canWrite && !pending && importOpen && <PlacesImport onClose={added => { setImportOpen(false); if (added) setReload(n => n + 1) }} />}
     {canWrite && !pending && deleteOpen && <ConfirmDialog title={t('places.deleteTitle')} message={t('places.deleteBody')}
       itemName={data.place.title} busy={busy} onConfirm={remove} onClose={() => setDeleteOpen(false)} />}
   </div>

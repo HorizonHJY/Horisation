@@ -129,6 +129,26 @@ const zh = {
     "deleted": "好去处已删除。",
     "deleteTitle": "删除好去处？",
     "deleteBody": "此条目及其封面将被永久删除。",
+    "import": {
+      "open": "批量导入",
+      "text": "店铺",
+      "preview": "预览",
+      "edit": "修改文字",
+      "create": "新建 {n} 家",
+      "done": "完成",
+      "line": "第 {n} 行",
+      "group": {
+        "error": "要改",
+        "skipped": "同名，跳过",
+        "new": "新建",
+        "added": "已新建"
+      },
+      "problem": {
+        "BAD_LINE": "要写成：店名 | 菜系 | 地址",
+        "BAD_CUISINE": "没有这个菜系",
+        "BAD_PLACE": "店名是空的或超过 80 字，或者地址超过 200 字"
+      }
+    },
     "field": {
       "category": "分类",
       "cuisine": "菜系",
@@ -2441,6 +2461,7 @@ const zh = {
     "COVER_UPLOAD_FAILED": "封面上传失败，请重试。",
     "BAD_PLACE": "请检查字段、长度限制和数值范围。",
     "PLACE_NOT_FOUND": "找不到这个好去处。",
+    "BAD_IMPORT": "一次贴 1 到 {max} 行。",
     "BAD_CUISINE": "餐厅必须选择菜系，其他分类不设菜系。",
     "BAD_CATEGORY": "请选择有效分类。",
     "BAD_DUE_TIME": "时间必须是 HH:MM（24 小时制）。",
