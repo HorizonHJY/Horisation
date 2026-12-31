@@ -4,6 +4,7 @@ import { api } from '../api'
 import { useAuth, useNotifications } from '../App'
 import { useI18n } from '../i18n'
 import { isImeEnter } from '../lib/enterSubmit'
+import { nameForMe } from '../lib/friendName'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import ImageCropModal from '../components/ImageCropModal'
 import LoadState, { useLoad } from '../components/LoadState'
@@ -426,7 +427,7 @@ function InviteFriendsModal({ detail, onClose, onInvited, showToast }) {
             ) : (
               <ul className="gr-member-list">
                 {eligible.map(friend => {
-                  const name = displayNameOr(friend.display_name, t('common.member'))
+                  const name = displayNameOr(nameForMe(friend), t('common.member'))
                   return (
                     <li key={friend.username}>
                       <label className="gr-member-row gr-invite-row">

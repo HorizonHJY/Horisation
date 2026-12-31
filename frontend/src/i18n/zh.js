@@ -690,8 +690,12 @@ const zh = {
     "menu": {
       "moreFor": "关于 {name} 的更多操作",
       "viewProfile": "查看主页",
+      "remark": "设置备注",
       "removeFriend": "删除好友",
       "addFriend": "加好友"
+    },
+    "remark": {
+      "title": "好友备注"
     },
     "msg": {
       "actions": "消息操作",
@@ -2499,7 +2503,6 @@ const zh = {
     "ANON_LIMIT_REACHED": "每天最多可发 {max} 条匿名留言。",
     "CONTENT_BLOCKED": "此内容已被屏蔽。",
     "BLOCKED": "暂时无法互动。",
-    "NOT_FRIENDS": "只能送给好友。",
     "SPARE_GONE": "这张牌已经送出去了。",
     "BAD_BIRTHDAY": "请填写有效的公历生日和姓名。",
     "BAD_LUNAR_DATE": "请选择与出生农历年份相符的日期和闰月。",
@@ -2527,6 +2530,7 @@ const zh = {
     "REPEAT_NEEDS_DATE": "重复的备忘需要截止日期。",
     "REPEAT_DATE_NOT_IN_DAYS": "截止日期必须落在所选的星期上。",
     "GENERIC": "出了点问题，请重试。",
+    "NOT_FRIENDS": "你们现在不是好友。",
     "LOGIN_REQUIRED": "请先登录。",
     "INVALID_SESSION": "登录已过期，请重新登录。",
     "SLUG_LABEL_REQUIRED": "slug 和英文名称不能为空。",

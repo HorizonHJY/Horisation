@@ -431,7 +431,7 @@ const FOREIGN_CODES = [
                        'CREDENTIALS_REQUIRED', 'INVALID_ROLE', 'REGISTRATION_FAILED',
                        // Extend an invite code (auth_controller.py); text asserted in lib/__tests__/inviteDates.test.js.
                        'INVITE_CODE_NOT_FOUND', 'INVITE_DATE_INVALID', 'INVITE_DATE_ORDER',
-                       // Give a spare tarot card to a friend (tarot_controller.py).
+                       // Give a spare tarot card to a friend (tarot_controller.py) or name one (friends_controller.py).
                        'NOT_FRIENDS', 'SPARE_GONE']
 
 function backendErrorCodes() {

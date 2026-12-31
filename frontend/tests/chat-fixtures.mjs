@@ -73,7 +73,7 @@ export function chatApi() {
     if (path === '/api/auth/check-session') return { ok: true, logged_in: true, local_dev: false, user: USER }
     if (path === '/api/friends/notifications') return { ok: true, unread: { total: 0, by_friend: {}, by_group: { [GROUP]: 2 } }, friend_requests: [], contact_requests: [] }
     if (path === '/api/friends/conversations') return { ok: true, conversations: ['mia', 'leo'].map(convo) }
-    if (path === '/api/friends/list') return { ok: true, friends: ['mia', 'leo', 'ana'].map(u => ({ username: u, display_name: NAMES[u], avatar_url: null, contact_access: false })) }
+    if (path === '/api/friends/list') return { ok: true, friends: ['mia', 'leo', 'ana'].map(u => ({ username: u, display_name: NAMES[u], remark: u === 'leo' ? '攀岩搭子' : '', avatar_url: null, contact_access: false })) }
     if ((hit = path.match(/^\/api\/friends\/(mia|leo)\/history$/))) return { ok: true, messages: rooms[hit[1]].map(priv), has_more: false }
     if ((hit = path.match(/^\/api\/friends\/messages\/(\d+)(\/reaction)?$/))) {
       const r = change(rooms.mia, hit[1], method, path, body)

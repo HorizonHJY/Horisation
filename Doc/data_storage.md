@@ -439,6 +439,7 @@ Added 2026-12-30 by `gomoku_db.init_gomoku_db()`. The only record of points: a p
 | user_a | TEXT | Lexicographically smaller username |
 | user_b | TEXT | Lexicographically larger username |
 | created_at | DATETIME | UTC |
+| remark_a / remark_b | VARCHAR(30), nullable | What `user_a` calls `user_b`, and the other way round. Private to the writer: read only through `get_friend_remarks(owner)`. They go with the row on unfriend; deleting an account clears both on its rows. |
 
 > `user_a <= user_b` always — use `_friend_pair(a, b)` helper to normalise before querying.
 
