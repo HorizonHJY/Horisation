@@ -293,7 +293,7 @@ both write endpoints accept an optional `label_zh`.
 
 ### Table: `listing_favorites`
 
-A member's saved listings (the heart on a listing, a right swipe on `/market/swipe`). Private: only that member reads their rows; no seller-facing payload carries who saved or how many.
+A member's saved listings (the heart on a listing, a right swipe on `/market/swipe`). Who saved is private: only that member reads their rows. How many saved a listing is public: every listing dict carries `favorite_count` (`Listing.favorite_count`, a correlated count read in the listing's own SELECT).
 
 | Column | Type | Notes |
 |--------|------|-------|
