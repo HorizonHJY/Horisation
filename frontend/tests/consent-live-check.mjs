@@ -78,7 +78,6 @@ try {
     const text = visitor.page.locator(`.legal-text[data-legal="${doc}"]`)
     await text.waitFor()
     assert.equal((await visitor.page.locator('h1.page-title').innerText()).trim(), TITLE[doc])
-    assert.ok(await visitor.page.locator('h1.page-title svg').count(), `${doc} title has its icon`)
     assert.ok(await text.locator('section').count() >= 9, `${doc} has its sections`)
     assert.ok((await text.innerText()).includes('support@horizonyhj.com'))
     await noMissingKeys(visitor, doc)

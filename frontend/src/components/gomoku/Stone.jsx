@@ -1,4 +1,5 @@
 import React, { memo } from 'react'
+import { rankGradients } from './Rank'
 
 /* One go stone, drawn: slate for black, clamshell for white. The gradients
    live once per page in <StoneDefs>; every stone refers to them. */
@@ -37,6 +38,7 @@ export function StoneDefs() {
           <stop offset=".8" stopColor="#2a1402" stopOpacity=".26" />
           <stop offset="1" stopColor="#2a1402" stopOpacity="0" />
         </radialGradient>
+        {rankGradients}
         <clipPath id="gk-disc"><circle r={R - .6} /></clipPath>
       </defs>
     </svg>

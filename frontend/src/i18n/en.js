@@ -85,18 +85,39 @@ const en = {
     }
   },
   "places": {
+    "all": "All",
     "add": "+ Add place",
     "edit": "Edit place",
-    "back": "Back to Places",
     "empty": "No places yet.",
     "notFound": "This place could not be found.",
     "draft": "Unpublished",
     "openMap": "Open in Maps (new window)",
     "perPerson": "${n} per person",
+    "oneColumn": "One per row",
+    "twoColumns": "Two per row",
     "topDishes": "Top dishes",
     "total": "Overall",
     "score": "Rating",
-    "weight": "{n}% of total",
+    "verdict": {
+      "top": "",
+      "great": "",
+      "good": "",
+      "fair": "",
+      "poor": ""
+    },
+    "comments": {
+      "title": "Comments",
+      "write": "Write a comment",
+      "editMine": "Edit my comment",
+      "post": "Post",
+      "more": "More",
+      "showAll": "Show all {n}",
+      "fold": "Show less",
+      "like": "Like",
+      "dislike": "Dislike",
+      "votes": "Who liked and disliked",
+      "deleteTitle": "Delete this comment?"
+    },
     "part": {
       "rating_value": "Price",
       "rating_taste": "Taste",
@@ -128,6 +149,26 @@ const en = {
     "deleted": "Place deleted.",
     "deleteTitle": "Delete place?",
     "deleteBody": "This place and its cover will be permanently removed.",
+    "import": {
+      "open": "Import",
+      "text": "Restaurants",
+      "preview": "Preview",
+      "edit": "Edit text",
+      "create": "Add {n}",
+      "done": "Done",
+      "line": "Line {n}",
+      "group": {
+        "error": "To fix",
+        "skipped": "Same name, skipped",
+        "new": "To add",
+        "added": "Added"
+      },
+      "problem": {
+        "BAD_LINE": "Write it as: name | cuisine | address",
+        "BAD_CUISINE": "No such cuisine",
+        "BAD_PLACE": "Name is empty or over 80 characters, or the address is over 200"
+      }
+    },
     "field": {
       "category": "Category",
       "cuisine": "Cuisine",
@@ -167,6 +208,32 @@ const en = {
       "hard": "Hard"
     }
   },
+  "moderation": {
+    "report": {
+      "action": "Report",
+      "title": "Report this",
+      "why": "What is wrong with it?",
+      "submit": "Send report",
+      "done": "Report sent. Thank you.",
+      "already": "You already reported this. We have it.",
+      "reasons": {
+        "spam": "Spam or advertising",
+        "scam": "Scam or fraud",
+        "harassment": "Harassment or bullying",
+        "sexual": "Sexual content",
+        "violence": "Violence or threats",
+        "illegal": "Illegal goods or activity",
+        "privacy": "Shares someone's private information",
+        "other": "Something else"
+      },
+      "errors": {
+        "SELF_REPORT": "You cannot report your own content.",
+        "TARGET_NOT_FOUND": "This is no longer here.",
+        "INVALID_REPORT": "Pick a reason and try again.",
+        "generic": "Could not send the report. Try again."
+      }
+    }
+  },
   "rating": {
     "aria": "{label}: {n} out of 5 stars",
     "value": "{n} out of 5 stars",
@@ -175,7 +242,6 @@ const en = {
     "clearAria": "Clear: {label}"
   },
   "birthday": {
-    "title": "Birthdays",
     "add": "+ Birthday",
     "edit": "Edit",
     "delete": "Delete",
@@ -209,7 +275,6 @@ const en = {
     "cannotConvert": "Cannot convert date",
     "empty": "No birthdays yet.",
     "loadingLeap": "Checking leap month…",
-    "importHint": "Download the .ics file, then open it in Calendar to import. Lunar birthdays cover 10 years; re-import to extend them.",
     "sections": {
       "today": "Today",
       "week": "Within 7 days",
@@ -269,20 +334,55 @@ const en = {
     }
   },
   "memo": {
-    "views": "Memo views",
-    "due": "Due",
-    "dueTime": "Due time",
-    "pickDate": "Pick a date",
-    "dueToday": "Today",
-    "dueTomorrow": "Tomorrow",
-    "dueClear": "Clear",
+    "add": "Add",
+    "edit": "Edit memo",
+    "save": "Done",
+    "whatToDo": "What needs doing?",
+    "whatToBuy": "What to buy?",
+    "due": "Date and time",
+    "time": "Time",
+    "noTime": "None",
+    "priority": "Priority",
+    "tags": "Tags",
+    "allTags": "All",
+    "newTag": "New tag",
+    "project": "Project",
+    "projects": "Projects",
+    "noProject": "No project",
+    "newProject": "New project",
+    "editProject": "Edit project",
+    "projectName": "Project name",
+    "color": "Color {n}",
+    "deleteProject": "Delete project",
+    "deleteProjectConfirm": "Its memos stay in All to-dos.",
+    "projectDeleted": "Project deleted.",
+    "delete": "Delete memo",
+    "deleteConfirm": "This memo will be deleted.",
+    "complete": "Complete {name}",
+    "done": "Completed {n}",
+    "added": "Memo added!",
+    "updated": "Memo updated.",
+    "deleted": "Memo deleted.",
+    "completedNext": "Done. Next: {date}",
+    "deleteFailed": "Could not delete",
+    "deleteRepeatConfirm": "This memo and its repeats will be deleted.",
     "view": {
-      "inbox": "Inbox",
       "today": "Today",
       "tomorrow": "Tomorrow",
-      "week": "This Week",
-      "planned": "Planned",
-      "completed": "Completed"
+      "week": "This week",
+      "all": "All to-dos",
+      "birthdays": "Special days",
+      "shopping": "Shopping list"
+    },
+    "date": {
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "yesterday": "Yesterday",
+      "saturday": "Saturday",
+      "nextSaturday": "Next Sat",
+      "nextMonday": "Next Mon",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month"
     },
     "types": {
       "general": "General",
@@ -302,54 +402,16 @@ const en = {
       "normal": "Normal",
       "high": "High"
     },
-    "contentRequired": "Content is required.",
-    "added": "Memo added!",
-    "deleted": "Memo deleted.",
-    "updated": "Memo updated.",
-    "completedNext": "Done. Next: {date}",
-    "createListFailed": "Could not create list",
-    "renameList": "Rename list",
-    "listName": "List name",
-    "renameFailed": "Could not rename",
-    "deleteList": "Delete list",
-    "deleteListConfirm": "Its memos move to Inbox.",
-    "deleteFailed": "Could not delete",
-    "deleteMemo": "Delete memo",
-    "deleteMemoConfirm": "This memo will be removed.",
-    "deleteRepeatConfirm": "Only this occurrence is removed. The next one stays.",
-    "list": "List",
-    "memos": "Memos",
-    "sections": {
-      "tasks": "Tasks",
-      "dates": "Important dates",
-      "shopping": "Shopping"
-    },
-    "shoppingList": "Shopping list",
-    "addShoppingItem": "Add something to buy…",
-    "movedToShopping": "Added to the shopping list.",
-    "movedFromShopping": "Moved off the shopping list.",
-    "projects": "Projects",
-    "rename": "Rename",
-    "renameAria": "Rename {name}",
-    "deleteAria": "Delete {name}",
-    "newProject": "New project…",
-    "newProjectAria": "New project name",
-    "createProject": "Create project",
-    "addProject": "Project",
-    "active": "active",
-    "done": "done",
-    "addMemo": "Add memo",
-    "addTask": "Add a task…",
-    "typeLabel": "Type",
-    "priorityLabel": "Priority",
-    "typeFilter": "Type",
-    "allTypes": "All types",
-    "clearFilter": "Clear",
-    "markActive": "Mark active",
-    "complete": "Complete",
     "repeat": {
       "title": "Repeat",
-      "none": "Does not repeat",
+      "choice": {
+        "none": "None",
+        "daily": "Daily",
+        "weekly": "Weekly",
+        "monthly": "Monthly",
+        "yearly": "Yearly",
+        "custom": "Custom"
+      },
       "daily": "Every day",
       "everyNDays": "Every N days",
       "everyNDaysInput": "Number of days",
@@ -359,28 +421,28 @@ const en = {
       "summaryWeekdays": "Weekly: {days}",
       "daySeparator": ", ",
       "needsDays": "Pick at least one weekday.",
-      "hint": "A repeating memo needs a due date; completing it creates the next one."
+      "monthly": "Every month",
+      "yearly": "Every year",
+      "summaryMonths": "Every {n} months"
     },
     "group": {
       "overdue": "Overdue",
       "today": "Today",
       "tomorrow": "Tomorrow",
-      "week": "Next 7 days",
+      "week": "This week",
       "later": "Later",
       "nodate": "No date"
     },
     "empty": {
-      "inbox": "Inbox is empty.",
       "today": "Nothing due today.",
       "tomorrow": "Nothing due tomorrow.",
       "week": "Nothing due this week.",
-      "planned": "No scheduled memos.",
-      "completed": "Nothing completed yet.",
-      "grocery": "Your shopping list is empty.",
-      "list": "This project is empty.",
-      "filtered": "No memos of this type here."
+      "all": "No to-dos yet.",
+      "shopping": "The shopping list is empty.",
+      "project": "This project is empty."
     }
   },
+
   "errorBoundary": {
     "title": "Something went wrong",
     "body": "This page hit an error and could not be drawn. Reloading usually fixes it.",
@@ -650,6 +712,7 @@ const en = {
       "quoteGone": "Original message is not available",
       "quoteNotLoaded": "That message is older. Scroll up to find it.",
       "reactedBy": "{emoji}: {names}",
+      "moreReactions": "More emoji",
       "failed": "That did not work. Try again.",
       "react": {
         "like": "Like",
@@ -1255,27 +1318,7 @@ const en = {
     }
   },
   "home": {
-    "friend": "friend",
-    "quickAccess": {
-      "title": "Quick Access"
-    },
-    "features": {
-      "market": {
-        "title": "Market",
-        "descMember": "Browse and post second-hand listings.",
-        "descGuest": "Browse second-hand listings."
-      },
-      "messageBoard": {
-        "title": "Message Board",
-        "descMember": "Chat and share with everyone.",
-        "descGuest": "Read the latest from the community."
-      },
-      "tarot": {
-        "title": "Tarot",
-        "descMember": "Draw three cards and ask a question.",
-        "descGuest": "See the deck and how a reading works."
-      }
-    }
+    "friend": "friend"
   },
   "weather": {
     "loading": "Loading weather…",
@@ -1594,10 +1637,17 @@ const en = {
         "no": "Fixed price"
       }
     },
+    "swipe": {
+      "skip": "Skip",
+      "save": "Save",
+      "undo": "Undo last card",
+      "more": "See more",
+      "again": "Look again",
+      "toMarket": "Open Market",
+      "saveFailed": "Couldn't save it. Please try again."
+    },
     "rail": {
-      "title": "Today's shelf",
-      "shuffle": "Shuffle",
-      "shuffleAria": "Shuffle the rotating picks",
+      "title": "Today's picks",
       "all": "All",
       "cardAria": "{title} — {price}"
     },
@@ -1871,6 +1921,7 @@ const en = {
       "pause": "Pause listing",
       "restore": "Restore",
       "messageSeller": "Message seller",
+      "favorite": "Save",
       "share": "Share: {title}",
       "deleteListing": "Delete listing: {title}",
       "adminDelete": "Delete (as admin): {title}",
@@ -1881,6 +1932,8 @@ const en = {
       "sellerListings": "View listings from {name}",
       "views_one": "{n} view",
       "views_other": "{n} views",
+      "favorites_one": "{n} save",
+      "favorites_other": "{n} saves",
       "reviews_one": "{n} review",
       "reviews_other": "{n} reviews",
       "reservedForYouAt": "Reserved for you · {amount}"
@@ -1929,7 +1982,8 @@ const en = {
         "wanted": "Wanted",
         "post": "Post Item",
         "myListings": "My Listings",
-        "meetup": "Schedule"
+        "meetup": "Schedule",
+        "favorites": "Saved"
       },
       "searchPlaceholder": "Search listings…",
       "category": "Category",
@@ -2036,6 +2090,7 @@ const en = {
       "noMatches": "No listings match your search.",
       "clearFilters": "Clear filters",
       "postListing": "Post a Listing",
+      "favorites": "Nothing saved yet.",
       "mine": "You haven't posted anything yet.",
       "browse": "Nothing up for grabs right now."
     },
@@ -2105,21 +2160,9 @@ const en = {
       "hiddenHint": "Tap the card to turn it over.",
       "revealCta": "Turn over",
       "revealAria": "Reveal today's tarot card",
-      "streakLabel": "🔥 {days}-day streak",
-      "streakEmpty": "Draw one today to start a streak",
-      "streakAria": "{days}-day drawing streak",
-      "streakAriaEmpty": "No drawing streak yet",
-      "chatTitle": "Ask about today's card",
-      "chatSubtitle": "Keep it about this card (3 per day)",
       "chatCollapsedLabel": "Ask about today's card",
-      "chatCollapsedCount": "{remaining} left",
-      "chatCollapsedExhausted": "All 3 questions used",
-      "chatToggleExpand": "Open follow-up",
-      "chatToggleCollapse": "Close follow-up",
       "placeholder": "Ask about today's card…",
       "placeholderExhausted": "You've used today's 3 questions. Come back tomorrow.",
-      "remaining": "{remaining} of {limit} questions left today.",
-      "exhausted": "You've used all 3 follow-ups for today. Come back tomorrow.",
       "sendError": "Could not send. Please try again.",
       "starter1": "What is this card reminding me of today?",
       "starter2": "Should I take the lead or wait today?"
@@ -2206,8 +2249,6 @@ const en = {
       "day": "Day {n}",
       "stepAria": "Flipping in a row: day {n} of this round",
       "short": "Days 3, 5 and 7 each win one",
-      "next_one": "Flip {count} more day in a row to win an Ink series card",
-      "next_other": "Flip {count} more days in a row to win an Ink series card",
       "dueToday": "Flip today and win an Ink series card",
       "all": "You have the whole Ink series",
       "goFlip": "Go to today's card",
@@ -2263,10 +2304,7 @@ const en = {
       "pettedToday": "Petted today",
       "petIt": "Pet it",
       "failed": "Could not pet it.",
-      "xpDelta": "+{delta} XP",
-      "adoptHint": "Adopt a kitten — pet it every day.",
-      "kittenTitle": "A kitten",
-      "adopt": "Adopt a cat"
+      "xpDelta": "+{delta} XP"
     },
     "account": {
       "bioPlaceholder": "Write a one-liner about yourself",
@@ -2517,6 +2555,12 @@ const en = {
     "COVER_UPLOAD_FAILED": "Cover upload failed. Please try again.",
     "BAD_PLACE": "Check the fields, length limits and numeric ranges.",
     "PLACE_NOT_FOUND": "Place not found.",
+    "BAD_COMMENT": "Give a score and write 1 to 500 characters.",
+    "COMMENT_NOT_FOUND": "This comment is no longer here.",
+    "COMMENT_HIDDEN": "Your comment was hidden, so it cannot be changed.",
+    "BAD_VOTE": "That did not go through. Try again.",
+    "OWN_COMMENT": "You cannot vote on your own comment.",
+    "BAD_IMPORT": "Paste 1 to {max} lines at a time.",
     "BAD_CUISINE": "Choose a cuisine for restaurants only.",
     "BAD_CATEGORY": "Choose a valid category.",
     "BAD_DUE_TIME": "Time must be HH:MM (24-hour).",
@@ -2695,7 +2739,6 @@ const en = {
     "endsIn": "Ends in {time}",
     "ended": "Voting has ended",
     "title": "Feature voting",
-    "subtitle": "Your pick shapes what we build next",
     "other": "Other",
     "otherPlaceholder": "Write your own (up to 80 characters)",
     "otherHint": "Your idea becomes an option everyone can vote for.",
@@ -3295,13 +3338,6 @@ const en = {
       "black": "Black",
       "siamese": "Siamese"
     },
-    "line": {
-      "hungry": "Hungry, time to eat",
-      "bored": "A bit low, wants to play",
-      "shy": "Still shy, brush it more",
-      "purring": "Full and purring",
-      "fine": "Doing well today"
-    },
     "meter": {
       "hunger": "Full",
       "mood": "Mood",
@@ -3318,14 +3354,7 @@ const en = {
       "sign": "Pet Shop",
       "open": "{breed}: open the cabinet",
       "meow": "Meow",
-      "lead": {
-        "browse": "One kitten each. Tap a cabinet door.",
-        "pick": "{breed} has seen you and is meowing.",
-        "open": "The door is open, out it comes.",
-        "name": "Give your kitten a name to take it home."
-      },
       "title": "Take the {breed} kitten home?",
-      "note": "A level 1 kitten that grows up with you.",
       "back": "Keep looking",
       "take": "Take it home"
     },
@@ -3339,10 +3368,8 @@ const en = {
     "catName": "Cat name",
     "rename": "Rename",
     "changeBreed": "Change breed",
-    "changeBreedLead": "Tap one to change. Level, name and bond all stay.",
     "breedFailed": "Could not change the breed. Try again.",
     "retiredTitle": "Pick a new breed for {name}",
-    "retiredLead": "Its old breed is gone. Pick one: level, name and bond all stay.",
     "abandon": "Abandon",
     "abandonTitle": "Abandon {name}?",
     "abandonLead": "The level is lost and {name} cannot come back. You can then adopt a new kitten, starting at level 1.",
@@ -3352,7 +3379,6 @@ const en = {
     "levelMax": "Top level reached",
     "levelUp": "Level {n} reached",
     "doneToday": "Done today",
-    "allDone": "All three done today. Come back tomorrow.",
     "loadFailed": "Could not load your cat. Try again later."
   },
   "travel": {
@@ -4015,6 +4041,30 @@ const en = {
         "create": "Create",
         "noRooms": "No rooms yet. Create one and invite a friend.",
         "opening": "Opening the room…",
+        "tabs": {
+          "rooms": "Rooms",
+          "ranks": "Leaderboard"
+        },
+        "mode": {
+          "label": "Game type",
+          "ranked": "Ranked",
+          "casual": "Casual"
+        },
+        "noPoints": "No points",
+        "points": "{n} pts",
+        "record": "{wins}W {losses}L",
+        "place": "#{n}",
+        "noPlace": "Unranked",
+        "rank": {
+          "bronze": "Bronze",
+          "silver": "Silver",
+          "gold": "Gold",
+          "platinum": "Platinum",
+          "emerald": "Emerald",
+          "diamond": "Diamond",
+          "master": "Master",
+          "king": "Challenger"
+        },
         "vs": "vs",
         "state": {
           "waiting": "Open seat",
@@ -4022,6 +4072,7 @@ const en = {
           "playing": "Playing"
         },
         "join": "Join",
+        "shareRoom": "Share room",
         "watch": "Watch",
         "reEnter": "Back to the room",
         "backToGame": "Back to the game",
@@ -4030,7 +4081,6 @@ const en = {
         "backWithin": "come back within {time}",
         "watchers_one": "{count} watching",
         "watchers_other": "{count} watching",
-        "stopWatching": "Stop watching",
         "leaveRoom": "Leave",
         "spectating": "You are watching",
         "kick": "Remove",
@@ -4043,7 +4093,7 @@ const en = {
         "waitingJoin": "Waiting for an opponent to join",
         "prepareTitle": "Ready to play?",
         "ready": "Ready",
-        "notReady": "Waiting for ready",
+        "notReady": "Not ready",
         "getReady": "I'm ready",
         "unready": "Not ready yet",
         "pressReady": "The game starts when you are both ready.",

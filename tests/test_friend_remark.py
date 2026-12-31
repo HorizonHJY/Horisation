@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
-from Backend.Controller import friends_socket, market_db, pet_db, tarot_db
+from Backend.Controller import friends_socket, market_db, pet_db, places_db, tarot_db
 from Backend.Controller.socketio_instance import socketio
 from tests.test_moderation import api  # noqa: F401  (fixture)
 
@@ -92,6 +92,7 @@ def test_unfriending_leaves_nothing_behind(remarked):
 def test_deleting_an_account_clears_what_was_written_on_both_sides(remarked):
     write(remarked, '阿丽', user='bob', friend='alice')
     write(remarked, '同学', friend='carol')
+    places_db.PlaceCommentVote.__table__.create(market_db.engine)   # cleared with the account too
     assert market_db.db_delete_user('bob')
     assert market_db.get_friend_remarks('bob') == {}
     assert market_db.get_friend_remarks('alice') == {'carol': '同学'}

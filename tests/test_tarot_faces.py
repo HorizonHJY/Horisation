@@ -112,9 +112,13 @@ def test_what_the_page_is_told(reader):
     a = reader()
     assert a.faces()['step'] == 0
     faces = a.flip(1)['daily']['faces']
-    assert faces == {'due': False, 'next_in': 2}
-    assert [a.flip(n)['daily']['faces']['next_in'] for n in range(2, 9)] == [1, 2, 1, 2, 1, 3, 2]
-    assert a.faces()['step'] == 1                            # day 8 = day 1 of the next round
+    assert faces == {'due': False, 'step': 1, 'reward_days': [3, 5, 7]}
+    steps = []
+    for n in range(2, 9):
+        steps.append(a.flip(n)['daily']['faces']['step'])
+        assert a.faces()['next_in'] == [1, 2, 1, 2, 1, 3, 2][n - 2]
+    assert steps == [2, 3, 4, 5, 6, 7, 1]                    # day 8 = day 1 of the next round
+    assert a.http.get('/api/tarot/daily').get_json()['daily']['faces']['step'] == 1   # the home page reads the same
     a.clock['day'] = (START + timedelta(days=8)).isoformat()   # day 9, not drawn yet
     assert a.faces()['step'] == 1
 

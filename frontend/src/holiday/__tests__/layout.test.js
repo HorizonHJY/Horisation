@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { layoutFestival, lionPose, offstage, BAR_H, LIFT, LION } from '../springFestival/layout.js'
+import { layoutFestival, lionPose, offstage, dancePlan, dancePose, BAR_H, LIFT, LION } from '../springFestival/layout.js'
 
 test('the posts run from one string of firecrackers to the other', () => {
   for (const [width, phone] of [[1100, false], [304, true]]) {
@@ -58,4 +58,45 @@ test('the lion tilts with the two posts it stands on', () => {
   const down = lionPose(l, 1)    // 14 → 7
   assert.ok(up.tilt < 0 && down.tilt > 0)
   assert.equal(up.y, 11.5)
+})
+
+test('the dancers land on pairs of posts and face the audience once per loop', () => {
+  for (const [width, phone] of [[46, true], [62, true], [286, true], [1232, false]]) {
+    const layout = layoutFestival(width, phone)
+    const plan = dancePlan(layout)
+    const landings = plan.hops.slice(0, -1)
+    assert.equal(landings.filter(h => h.hold > 2).length, 1)
+    for (const hop of landings) {
+      const pose = dancePose(plan, hop.start + hop.flight)
+      const post = Math.round((pose.x - lionPose(layout, 0).x) / layout.spacing)
+      assert.ok(Math.abs(pose.y + pose.slope * plan.unit - layout.posts[post].h) < .01)
+      assert.ok(Math.abs(pose.y - pose.slope * plan.unit - layout.posts[post + 1].h) < .01)
+    }
+    const face = dancePose(plan, plan.show + .51)
+    assert.equal(face.turn, 0)
+    assert.equal(face.blink, 1)
+    assert.equal(dancePose(plan, plan.show + 1).x, face.x)
+    assert.ok(dancePose(plan, plan.show + .72).shake > .5)
+    assert.ok(dancePose(plan, plan.show + .87).shake < -.5)
+    assert.equal(dancePose(plan, plan.show + 2.4).turn, 1)
+  }
+})
+
+test('rightward at 60 fps, horn inside the bar, less than 300 ms offscreen', () => {
+  for (const [width, phone] of [[46, true], [148, true], [286, true], [300, false], [1232, false]]) {
+    const layout = layoutFestival(width, phone)
+    const plan = dancePlan(layout)
+    let previous = -Infinity
+    let blank = 0
+    for (let t = 0; t < plan.duration; t += 1 / 60) {
+      const pose = dancePose(plan, t)
+      assert.ok(pose.x >= previous)
+      previous = pose.x
+      const top = pose.y + (149 + Math.abs(pose.pitch) * 42 - pose.headY) * plan.unit
+      assert.ok(top <= BAR_H)
+      if (pose.x + layout.lion.w <= 0 || pose.x >= width) blank += 1000 / 60
+    }
+    assert.ok(blank < 300, `${width}px: ${blank}ms`)
+    assert.deepEqual(dancePose(plan, plan.duration), dancePose(plan, 0))
+  }
 })

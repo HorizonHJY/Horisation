@@ -1,9 +1,9 @@
 import React, { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import LegalLinks from '../components/LegalText'
-import { pageIcon } from '../nav'
 import PageShell from '../components/PageShell'
 import { TabBar } from '../components/ModuleShell'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ServerCog, UserCog } from 'lucide-react'
 import { useAuth } from '../App'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
@@ -12,7 +12,6 @@ import { useI18n } from '../i18n'
 import { nameForMe } from '../lib/friendName'
 import { isNativeApp } from '../lib/platform'
 import { validatePassword } from '../utils'
-import Cat from '../components/CatArt'
 import PushToggle from '../components/PushToggle'
 import DisplaySettings from '../components/DisplaySettings'
 import ZodiacPill from '../components/ZodiacPill'
@@ -31,8 +30,8 @@ const TABS = [
 ]
 const ADMIN_TAB = { key: 'Admin', labelKey: 'nav.admin' }   // web only: the app ships without the admin pages
 const ADMIN_PAGES = [
-  ['/admin',        'nav.userManagement'],
-  ['/admin/system', 'nav.system'],
+  ['/admin',        'nav.userManagement', UserCog],
+  ['/admin/system', 'nav.system',         ServerCog],
 ]
 
 // Keep in sync with Backend/Controller/market_db.py :: GENDERS.
@@ -99,34 +98,6 @@ function XpProgress({ xp }) {
         {xp.streak_days > 0 && <> · {t('profile.xp.streak', { count: xp.streak_days, n: fmt.number(xp.streak_days) })}</>}
       </div>
     </div>
-  )
-}
-
-/** The cat on My Profile: a small card that opens /pet. Without a cat it is
- *  the invitation to adopt one. */
-function PetCard({ pet }) {
-  const { t, lang } = useI18n()
-  if (!pet) {
-    return (
-      <Link to='/pet' className='pet-card pet-card--empty'>
-        <span className='pet-card__art'><Cat breed='tuxedo' stage='kitten' size={56} title={t('profile.pet.kittenTitle')} /></span>
-        <span className='pet-card__body'>
-          <span className='pet-card__name'>{t('profile.pet.adopt')}</span>
-          <span className='pet-card__line'>{t('profile.pet.adoptHint')}</span>
-        </span>
-        <i className='fas fa-chevron-right pet-card__chev' aria-hidden='true' />
-      </Link>
-    )
-  }
-  return (
-    <Link to='/pet' className='pet-card'>
-      <span className='pet-card__art'><Cat breed={pet.breed} stage={pet.stage} size={56} title={pet.name} /></span>
-      <span className='pet-card__body'>
-        <span className='pet-card__name'>{pet.name} <span className='pet-pill pet-pill--sm'>Lv.{pet.level} · {lang === 'zh' ? (pet.stage_zh || pet.stage_en) : (pet.stage_en || pet.stage_zh)}</span></span>
-        <span className='pet-card__line'>{t(`pet.line.${pet.line}`)}</span>
-      </span>
-      <i className='fas fa-chevron-right pet-card__chev' aria-hidden='true' />
-    </Link>
   )
 }
 
@@ -282,12 +253,10 @@ export default function Profile() {
   const badgeBtnRef = useRef(null)
   const badgePanelRef = useRef(null)
   const [xp, setXp] = useState(null)   // GET /api/auth/xp; null until it lands or if it fails
-  const [pet, setPet] = useState(undefined)   // undefined = not loaded; null = no cat
 
   useEffect(() => {
     let cancelled = false
     api.get('/api/auth/xp').then(d => { if (!cancelled && d.ok) setXp(d) })
-    api.get('/api/pet/me').then(d => { if (!cancelled && d.ok) setPet(d.pet || null) })
     return () => { cancelled = true }
   }, [])
 
@@ -586,7 +555,7 @@ export default function Profile() {
   const currentAvatar = avatarPreview ?? user.avatar_url
 
   return (
-    <PageShell title={t('profile.settingsTitle')} icon={pageIcon('/profile')} actions={user.username && (
+    <PageShell title={t('profile.settingsTitle')} actions={user.username && (
       <Link to={`/u/${user.username}`} className='btn btn-outline-secondary'>
         <i className='fas fa-id-card me-2' aria-hidden='true' />{t('shell.publicProfile')}
       </Link>
@@ -791,7 +760,6 @@ export default function Profile() {
         </div>
 
         {xp && <XpProgress xp={xp} />}
-        {pet !== undefined && <PetCard pet={pet} />}
       </div>
 
       <TabBar name='settings-tab' label={t('profile.sectionsAria')} value={tab} onChange={openTab}
@@ -893,16 +861,13 @@ export default function Profile() {
         </>}
         {tab === 'Admin' && (
           <nav className='card settings-links' aria-label={t('nav.admin')}>
-            {ADMIN_PAGES.map(([to, labelKey]) => {
-              const Icon = pageIcon(to)
-              return (
-                <Link key={to} to={to} className='settings-links__row'>
-                  <Icon size={20} strokeWidth={1.75} aria-hidden='true' />
-                  <span>{t(labelKey)}</span>
-                  <i className='fas fa-chevron-right settings-links__chev' aria-hidden='true' />
-                </Link>
-              )
-            })}
+            {ADMIN_PAGES.map(([to, labelKey, Icon]) => (
+              <Link key={to} to={to} className='settings-links__row'>
+                <Icon size={20} strokeWidth={1.75} aria-hidden='true' />
+                <span>{t(labelKey)}</span>
+                <i className='fas fa-chevron-right settings-links__chev' aria-hidden='true' />
+              </Link>
+            ))}
           </nav>
         )}
         {tab === 'Account' && <>

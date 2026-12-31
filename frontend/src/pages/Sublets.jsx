@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
-import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { Chips, TabBar, Toast, useToast } from '../components/ModuleShell'
 import { Link } from 'react-router-dom'
@@ -541,7 +540,7 @@ export default function Sublets() {
   return (
     <div className="sl-page page-shell">
       <Toast toast={toast} assertive />
-      <PageHead title={t('sublets.title')} icon={pageIcon('/sublets')} />
+      <PageHead title={t('sublets.title')} />
 
       <TabBar name="sl-subtab" label={t('sublets.title')} tabs={SUB_TABS} value={subTab} onChange={setSubTab} />
 

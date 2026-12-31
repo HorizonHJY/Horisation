@@ -1,8 +1,7 @@
 """Seed for the tarot daily follow-up browser check.
 
 Creates `tarotdaily` / `tarot-pass` (role horizon, so zh is available) and
-seeds today's daily card plus two historical follow-ups so the chat shows
-the empty-state starters, the loaded turns, and the counter.
+seeds today's daily card plus one answered follow-up.
 
 Run with the same interpreter as Flask (python3.11 locally):
     LOCAL_DEV=1 python3.11 frontend/tests/seed-tarot-daily-check.py

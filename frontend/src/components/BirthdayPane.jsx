@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useI18n, errText } from '../i18n'
 import { Toast, useToast } from './ModuleShell'
+import { PageHead } from './PageShell'
 import LoadState, { useLoad } from './LoadState'
 import Modal, { ConfirmDialog } from './Modal'
 import { groupBirthdays } from '../lib/birthdayGroups'
@@ -181,7 +182,8 @@ function BirthdayModal({ birthday, onSaved, onClose }) {
   )
 }
 
-export default function BirthdayPane() {
+/** `as`: the title's heading level. `onCount` hears how many there are. */
+export default function BirthdayPane({ as, onCount }) {
   const { t, fmt, lang } = useI18n()
   const [toast, showToast] = useToast()
   const list = useLoad(d => d.birthdays || [], showToast)
@@ -192,6 +194,7 @@ export default function BirthdayPane() {
   const [busy, setBusy] = useState(false)
   const addRef = useRef(null)
   useEffect(() => { load('/api/birthdays') }, [load])
+  useEffect(() => { if (birthdays) onCount(birthdays.length) }, [birthdays, onCount])
 
   const saved = (birthday, edited) => {
     setModal(null)
@@ -212,20 +215,16 @@ export default function BirthdayPane() {
   const groups = groupBirthdays(birthdays || [])
   return (
     <div className="hm-bday-pane">
-      <header className="hm-head hm-bday-head">
-        <h1 className="hm-head__title">{t('birthday.title')}</h1>
-        <div className="hm-bday-tools">
-          {birthdays?.some(b => b.convertible) && <a className="btn btn-outline-secondary" href="/api/birthdays.ics" download>{t('birthday.addAllCalendar')}</a>}
-          <button ref={addRef} type="button" className="btn btn-primary hm-bday-add" onClick={() => setModal({})}>{t('birthday.add')}</button>
-        </div>
-      </header>
-      <p className="hm-bday-muted hm-bday-import">{t('birthday.importHint')}</p>
+      <PageHead as={as} title={t('memo.view.birthdays')} actions={<>
+        {birthdays?.some(b => b.convertible) && <a className="btn btn-outline-secondary" href="/api/birthdays.ics" download>{t('birthday.addAllCalendar')}</a>}
+        <button ref={addRef} type="button" className="btn btn-primary hm-bday-add" onClick={() => setModal({})}>{t('birthday.add')}</button>
+      </>} />
       <Toast toast={toast} />
       {!birthdays ? (
         <LoadState of={list} />
       ) : !birthdays.length ? <p className="hm-empty">{t('birthday.empty')}</p> : groups.map(g => (
-        <section key={g.key} className="hm-bday-section" data-section={g.key}>
-          <h2 className="hm-group-h">{t(`birthday.sections.${g.key}`)}</h2>
+        <section key={g.key} className="hm-section hm-bday-section" data-section={g.key}>
+          <h2 className="hm-group">{t(`birthday.sections.${g.key}`)}</h2>
           <ul className="hm-bday-list">
             {g.items.map(b => {
               const lunar = b.calendar === 'lunar'

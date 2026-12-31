@@ -1,7 +1,7 @@
 import React from 'react'
 import { useTheme } from '../App'
 import { useI18n, LANG_NAMES } from '../i18n'
-import { THEMES } from '../lib/theme'
+import { THEMES } from '../lib/displaySettings'
 import { TabBar } from './ModuleShell'
 
 /** Settings → System: language and appearance, on every screen size. */

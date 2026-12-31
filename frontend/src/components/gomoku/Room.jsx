@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Eye, Flag, LogOut, Undo2, Volume2, VolumeX } from 'lucide-react'
+import { Check, Eye, Flag, LogOut, Share2, Undo2, Volume2, VolumeX } from 'lucide-react'
 import { useTheme } from '../../App'
 import { useI18n } from '../../i18n'
 import { cellName, clock, colorOfMove, lostSeat, outcome, seated, sides } from '../../lib/gomoku'
 import { brushTexture, tableTexture } from '../../lib/gomokuArt'
 import { createGomokuSound } from '../../lib/gomokuSound'
 import { ConfirmDialog } from '../Modal'
+import ShareButton from '../ShareButton'
 import Clock from './Clock'
 import { LeaveDialog, ResultDialog } from './Dialogs'
+import { Mode } from './Rank'
 import GomokuBoard from './GomokuBoard'
 import PlayerBar from './PlayerBar'
 import { StoneIcon } from './Stone'
@@ -30,6 +32,7 @@ export default function Room({ room, me, connected, send, leaving, onExit, say }
   useEffect(() => () => sound.close(), [sound])
 
   const nameOf = useCallback(u => (u && room.people[u]?.display_name) || t('common.member'), [room.people, t])
+  const roomName = room.name || t('games.gomoku.online.defaultRoomName', { name: nameOf(room.host) })
   const isSeated = seated(room, me)
   const playing = room.status === 'playing'
   const opponent = isSeated ? (room.host === me ? room.player2 : room.host) : null
@@ -105,10 +108,16 @@ export default function Room({ room, me, connected, send, leaving, onExit, say }
 
   // ── The strip under the board: what I can do now ──────────────────────────
   let actions
-  if (!isSeated) {
+  if (!isSeated && !playing && !room.player2) {
+    // Whoever comes by a shared link lands here, not in the lobby.
+    actions = <button type="button" className="gk-btn gk-btn--main gk-btn--wide" data-act="join" disabled={busy || !connected} onClick={() => ask('game_sit')}>{t('games.gomoku.online.join')}</button>
+  } else if (!isSeated) {
     actions = <p className="gk-hint"><Eye size={16} aria-hidden="true" /> {t('games.gomoku.online.spectating')}</p>
   } else if (!playing) {
-    actions = !opponent ? <p className="gk-hint">{t('games.gomoku.online.waitingJoin')}</p> : room.status === 'waiting' ? (
+    actions = !opponent ? (
+      <ShareButton path={`/fun/gomoku-online?room=${room.id}`} name={roomName} className="gk-btn gk-btn--main gk-btn--wide" data-act="share"
+        icon={<Share2 size={18} aria-hidden="true" />}>{t('games.gomoku.online.shareRoom')}</ShareButton>
+    ) : room.status === 'waiting' ? (
       <p className="gk-hint">{t(iAmReady ? 'games.gomoku.online.waitReady' : 'games.gomoku.online.pressReady', { name: nameOf(opponent) })}</p>
     ) : (
       <>
@@ -155,14 +164,15 @@ export default function Room({ room, me, connected, send, leaving, onExit, say }
   return (
     <div className="gk-room page-shell" data-status={room.status} style={{ '--gk-table': `url("${tableTexture(isDark)}")` }} onPointerDownCapture={() => sound.unlock()}>
       <header className="gk-head">
-        <h1 className="gk-head__name">{room.name || t('games.gomoku.online.defaultRoomName', { name: nameOf(room.host) })}</h1>
-        {room.watchers > 0 && <span className="gk-head__watch"><Eye size={15} aria-hidden="true" /> {t('games.gomoku.online.watchers', { count: room.watchers })}</span>}
+        <h1 className="gk-head__name">{roomName}</h1>
+        <Mode room={room} />
+        {room.watchers > 0 && <span className="gk-head__watch tnum" role="img" aria-label={t('games.gomoku.online.watchers', { count: room.watchers })}><Eye size={15} aria-hidden="true" /> {room.watchers}</span>}
         <button type="button" className="gk-btn gk-btn--quiet gk-btn--icon" aria-pressed={soundOn} aria-label={t(soundOn ? 'games.gomoku.online.soundOff' : 'games.gomoku.online.soundOn')}
           onClick={() => { sound.setOn(!soundOn); setSoundOn(!soundOn); sound.unlock() }}>
           {soundOn ? <Volume2 size={19} /> : <VolumeX size={19} />}
         </button>
         <button type="button" className="gk-btn gk-btn--quiet" data-act="leave" disabled={isSeated && (busy || !connected)} onClick={leave}>
-          <LogOut size={17} aria-hidden="true" /> {t(isSeated ? 'games.gomoku.online.leaveRoom' : 'games.gomoku.online.stopWatching')}
+          <LogOut size={17} aria-hidden="true" /> {t('games.gomoku.online.leaveRoom')}
         </button>
       </header>
 

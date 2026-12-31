@@ -195,6 +195,7 @@ const LINTED_FILES = [
   'pages/Friends.jsx',
   'pages/Groups.jsx',
   'pages/Places.jsx',
+  'components/PlacesImport.jsx',
   // Home i18n: Home page and its widgets.
   'pages/Home.jsx',
   'components/PushPromptBanner.jsx',
@@ -245,7 +246,9 @@ const LINTED_FILES = [
   'components/gomoku/ComputerGame.jsx',
   'components/gomoku/Dialogs.jsx',
   'components/gomoku/GomokuBoard.jsx',
+  'components/gomoku/Leaderboard.jsx',
   'components/gomoku/PlayerBar.jsx',
+  'components/gomoku/Rank.jsx',
   'components/gomoku/Room.jsx',
 ]
 const USER_FACING_ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'label']
@@ -304,7 +307,7 @@ test('migrated PR-A/PR-C files contain no bare English UI strings', () => {
 test('Market browse/card/detail/seller surfaces contain no bare English UI copy', () => {
   const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8')
   const sections = [
-    ['function PriceDisplay(', '// ── Seller Avatar'],
+    ['function PriceDisplay(', '// ── Delivery badge'],
     ['function ListingCard(', '// ── Buyer Picker Modal'],
     ['function OnboardingModal(', 'export default function Market()'],
     ['<h1 className="page-title', '{/* ── Seller review prompt'],

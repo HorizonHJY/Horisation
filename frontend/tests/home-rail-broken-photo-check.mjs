@@ -1,4 +1,4 @@
-// Home → Market rail: a photo that fails to load shows the placeholder icon,
+// Home → shelf stack: a photo that fails to load shows the placeholder icon,
 // centred in the frame, never the browser's broken-image glyph. The other
 // cards keep their photos and nothing overflows at 390 / 1440, zh / en,
 // light / dark. All API calls are mocked.
@@ -34,7 +34,7 @@ async function run(lang, width, theme) {
   })
   await context.route('**/socket.io/**', r => r.abort())
   await context.route('**/api/**', json({ ok: true }))
-  await context.route('**/api/market/rail*', json(RAIL))
+  await context.route('**/api/market/rail/deck', json(RAIL))
   await context.route('**/api/auth/check-session', json({ ok: true, logged_in: false }))
   await context.route('https://photos.test/**', r => r.request().url().includes('gone')
     ? r.fulfill({ status: 404, body: '' })
@@ -54,7 +54,7 @@ async function run(lang, width, theme) {
   await rail.scrollIntoViewIfNeeded()
   await page.waitForTimeout(1200)
   const m = await page.evaluate(() => {
-    const [first, second] = document.querySelectorAll('.market-rail__thumb')
+    const [first, second] = document.querySelectorAll('.swipe-face__photo')
     const icon = first.querySelector('.placeholder-icon')
     const mid = (r) => [r.left + r.width / 2, r.top + r.height / 2]
     let off = null
@@ -65,7 +65,7 @@ async function run(lang, width, theme) {
     return {
       brokenImgs: first.querySelectorAll('img').length, icon: !!icon, off,
       iconSize: icon ? parseFloat(getComputedStyle(icon).fontSize) : 0,
-      slotLabel: !!first.querySelector('.market-rail__slot'),
+      slotLabel: !!first.querySelector('.swipe-face__slot'),
       secondLoaded: (second.querySelector('img.framed-photo')?.naturalWidth || 0) > 0,
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     }

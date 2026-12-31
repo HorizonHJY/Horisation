@@ -201,6 +201,10 @@ async function run(width, lang) {
   await s.page.goto(`${base}/travel/guides`)
   await s.page.locator('.tg-card').first().waitFor()
   assert.equal(new URL(s.page.url()).pathname, '/travel/guides', 'no bounce to sign-in')
+  await s.page.getByRole('link', { name: D.myPlans, exact: true }).click()
+  await s.page.locator('.guest-prompt').waitFor()   // asks here, does not jump to /login
+  assert.equal(new URL(s.page.url()).pathname, '/travel/guides')
+  await s.page.locator('.guest-prompt button').last().click()
   await shot(s.page, '3-list')
   const box = s.page.getByRole('search', { name: D.guides.search }).getByRole('combobox')
   assert.equal(await box.nth(1).isDisabled(), true, 'the country comes first')

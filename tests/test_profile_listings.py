@@ -74,7 +74,7 @@ class ProfileListingsTest(unittest.TestCase):
         _lift('auth_controller.py', ['login_optional'], scope)
         scope['_err'] = lambda code, msg, status=400: (jsonify({'ok': False, 'code': code, 'error': msg}), status)
         _lift('market_controller.py', ['_exclusion', '_visible'], scope)
-        _lift('market_controller.py', ['_redact_reserved_for', 'user_listings', 'get_listing'], scope)
+        _lift('market_controller.py', ['_redact_reserved_for', '_for_viewer', 'user_listings', 'get_listing'], scope)
         app = Flask(__name__)
         app.secret_key = 'test-only'
         app.register_blueprint(scope['market_bp'])

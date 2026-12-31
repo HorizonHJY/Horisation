@@ -1,8 +1,8 @@
 {
-  "version": "1.1.30",
-  "display": "1.1.30",
-  "git_sha": "b0f93dc1",
-  "released_at": "2026-12-30T21:40:51Z",
-  "summary_zh": "五子棋可以和电脑下了，一个人也能玩。",
-  "summary_en": "You can now play Gomoku against the computer, no friend needed."
+  "version": "1.1.49",
+  "display": "1.1.49",
+  "git_sha": "84ff2101",
+  "released_at": "2026-12-31T20:40:32Z",
+  "summary_zh": "连签可能抽到已有的塔罗牌，多出来的可以在「图鉴」里送给好友。",
+  "summary_en": "A flipping streak can now bring a tarot card you already have, and you can give the spare to a friend from your album."
 }

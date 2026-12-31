@@ -1,0 +1,46 @@
+.pc { margin-top: 32px; }
+.pc h2, .pc-votes h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 16px; }
+.pc h2 { font-size: 1.25rem; font-weight: 700; line-height: 24px; }
+.pc h2 span, .pc-votes h3 span { font-family: var(--font-body); font-size: .9rem; font-weight: 500; color: var(--text-secondary); }
+.pc-quiet { min-height: 48px; padding-inline: 16px; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); }
+.pc-quiet:hover { color: var(--text-primary); }
+.pc :is(.pc-quiet, .pc-write, .pc-votes-row button):focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
+
+.pc-write { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: none; text-align: start; }
+.pc-write > span:last-child { flex: 1; display: flex; align-items: center; height: 48px; padding-inline: 16px; border: 1px solid var(--border-medium); border-radius: var(--radius-lg); background: var(--bg-surface); color: var(--text-secondary); }
+.pc-form { display: grid; gap: 16px; padding: 20px 24px 24px; border: 1px solid var(--border-soft); border-radius: var(--radius-lg); background: var(--bg-surface); box-shadow: var(--shadow-md); }
+.pc-form .star-input { justify-content: flex-start; gap: 0 24px; }
+.pc-form .star-input + .star-input { margin-top: -12px; }
+.pc-form .star-input__label { flex: none; }
+.pc-form .star-input__row { display: flex; gap: 12px; }
+.pc-form .score-total { width: 100%; max-width: 400px; }
+.pc-form textarea.form-control:is(*, :hover, :focus) { padding: 12px 16px; border-color: var(--border-medium); background: var(--bg-surface); font-size: 1rem; line-height: 1.6; resize: none; }
+.pc-form__actions { display: flex; justify-content: flex-end; gap: 8px; }
+.pc-form .btn { min-width: 96px; min-height: 48px; }
+
+.pc ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; list-style: none; margin: 32px 0 0; padding: 0; }
+.pc li { display: flex; gap: 12px; padding: 16px 16px 4px; border: 1px solid var(--border-soft); border-radius: var(--radius-lg); background: var(--bg-surface); }
+.pc li:nth-child(even) { --tilt: -6deg; }
+.pc li .verdict { float: right; margin: -32px -24px 0 4px; }
+.pc li > div { flex: 1; min-width: 0; }
+.pc-head { display: flex; align-items: center; gap: 8px; height: 24px; margin-bottom: 4px; }
+.pc-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-head time { flex: none; color: var(--text-secondary); font-size: .85rem; }
+.pc .fr-more { margin-inline-start: auto; }
+.pc .fr-more__btn:is(*, :hover) { width: 44px; height: 44px; padding: 0; border: 0; background: none; }
+/* Upwards: below the last comment it would open under the dock. */
+.pc .fr-menu { top: auto; bottom: 100%; min-width: 180px; }
+.pc .fr-menu__item { min-height: var(--tap-min); font-size: .95rem; }
+.pc li .stars { font-size: .9rem; }
+.pc li p { margin: 8px 0 0; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
+.pc-votes-row { display: flex; gap: 4px; margin-inline: -12px; }
+.pc-votes-row > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: var(--tap-min); height: 44px; padding-inline: 12px; border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); font-size: .9rem; font-variant-numeric: tabular-nums; }
+.pc-votes-row > button:hover:enabled { color: var(--text-primary); }
+.pc-votes-row button[aria-pressed="true"] { color: var(--accent-text); font-weight: 700; }
+.pc-votes-row button[aria-pressed="true"] svg { fill: var(--accent-soft); stroke-width: 2.25; }
+.pc-fold { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 16px; }
+
+.pc-votes { display: grid; gap: 24px; align-content: start; }
+.pc-votes h3 { align-items: center; margin-bottom: 8px; font-size: 1rem; }
+.pc-votes p { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0; }
+@media (max-width: 640px) { .pc-form { padding: 16px; } }
