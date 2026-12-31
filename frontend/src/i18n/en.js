@@ -128,6 +128,26 @@ const en = {
     "deleted": "Place deleted.",
     "deleteTitle": "Delete place?",
     "deleteBody": "This place and its cover will be permanently removed.",
+    "import": {
+      "open": "Import",
+      "text": "Restaurants",
+      "preview": "Preview",
+      "edit": "Edit text",
+      "create": "Add {n}",
+      "done": "Done",
+      "line": "Line {n}",
+      "group": {
+        "error": "To fix",
+        "skipped": "Same name, skipped",
+        "new": "To add",
+        "added": "Added"
+      },
+      "problem": {
+        "BAD_LINE": "Write it as: name | cuisine | address",
+        "BAD_CUISINE": "No such cuisine",
+        "BAD_PLACE": "Name is empty or over 80 characters, or the address is over 200"
+      }
+    },
     "field": {
       "category": "Category",
       "cuisine": "Cuisine",
@@ -2474,6 +2494,7 @@ const en = {
     "COVER_UPLOAD_FAILED": "Cover upload failed. Please try again.",
     "BAD_PLACE": "Check the fields, length limits and numeric ranges.",
     "PLACE_NOT_FOUND": "Place not found.",
+    "BAD_IMPORT": "Paste 1 to {max} lines at a time.",
     "BAD_CUISINE": "Choose a cuisine for restaurants only.",
     "BAD_CATEGORY": "Choose a valid category.",
     "BAD_DUE_TIME": "Time must be HH:MM (24-hour).",

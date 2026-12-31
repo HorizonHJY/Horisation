@@ -1,0 +1,9 @@
+.pl-import textarea { font-size: 1rem; line-height: 1.75; border-color: var(--text-secondary); }
+.pl-import__groups { display: grid; gap: 24px; outline: none; }
+.pl-import h3 { margin: 0 0 8px; font-size: 1.1rem; font-weight: 700; }
+.pl-import h3 span { color: var(--text-secondary); font-size: .9rem; font-weight: 400; }
+.pl-import ul { list-style: none; margin: 0; padding: 0; }
+.pl-import li { display: grid; gap: 4px; padding-block: 12px; border-top: 1px solid var(--border-medium); overflow-wrap: anywhere; }
+.pl-import li span { color: var(--text-secondary); font-size: .9rem; }
+.pl-import li .pl-import__problem { color: var(--danger-text); }
+.pl-import + .modal-footer .btn { min-height: var(--tap-min); }
