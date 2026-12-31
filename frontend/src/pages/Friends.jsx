@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { PageHead } from '../components/PageShell'
 import { SearchBox, Toast, useToast } from '../components/ModuleShell'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { Avatar, ChatHead, RowMenu, SendButton, StickerPanel, dayLabel, listTime } from '../components/ChatParts'
 import { ChatBubble, RecalledLine, ReplyBar, messageActions, useJumpToMessage } from '../components/ChatBubble'
@@ -11,7 +11,7 @@ import HandLoader from '../components/HandLoader'
 import LoadState from '../components/LoadState'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
-import { useI18n, usePageTitle, errText } from '../i18n'
+import { pick, useI18n, usePageTitle, errText } from '../i18n'
 import OfferSheet from '../components/OfferSheet'
 import { isOfferExpired } from '../lib/offers'
 import { parseTs } from '../i18n/fmt'
@@ -88,8 +88,9 @@ function parseImageMessage(text) {
 //   contact_request        — "may I see your contact?" with Accept / Deny
 //   contact                — the owner's stored contact fields (a share, or an Accept)
 //   contact_request_update — a Deny, folded back into the request card
+//   tarot_gift             — a spare tarot card given to this friend
 const SYS_KINDS = ['interest', 'reserved', 'offer_update', 'offer', 'meetup_update', 'meetup',
-                   'contact_request_update', 'contact_request', 'contact']
+                   'contact_request_update', 'contact_request', 'contact', 'tarot_gift']
 function parseSystemMessage(text) {
   if (typeof text !== 'string' || !text.startsWith('[sys:')) return null
   const kind = SYS_KINDS.find(k => text.startsWith(`[sys:${k}]`))
@@ -360,6 +361,9 @@ function renderMessageContent(content, isMe, navigate, ctx) {
                           status={ctx?.contactStatus?.[sys.data.request_id]}
                           onRespond={ctx?.onContactRespond} />
     )
+  }
+  if (sys && sys.kind === 'tarot_gift') {
+    return <TarotGiftCard data={sys.data} mine={isMe} />
   }
   if (sys && sys.kind === 'contact_request_update') {
     return <ContactDeclinedLine data={sys.data} me={ctx?.me} />
@@ -712,6 +716,20 @@ function ContactRequestCard({ data, me, status, onRespond }) {
   )
 }
 
+function TarotGiftCard({ data, mine }) {
+  const { t, lang } = useI18n()
+  return (
+    <Link to="/tarot/album" className="tarot-gift tarot-night daily-night">
+      <img src={`/tarot/${data.upgraded_img}`} alt="" draggable="false" />
+      <span>
+        <small>{t(mine ? 'tarot.faces.giftSent' : 'tarot.faces.giftGot')}</small>
+        <b>{pick(data, lang, 'name')}</b>
+        {!mine && <em>{t('tarot.faces.seeAlbum')}</em>}
+      </span>
+    </Link>
+  )
+}
+
 function ContactDeclinedLine({ data, me }) {
   const { t } = useI18n()
   const mine = data.responder === me
@@ -726,7 +744,7 @@ function ContactDeclinedLine({ data, me }) {
 
 // One line for the Chats list. A share card reads as what it is, not as a URL;
 // an image reads as a photo rather than its raw url.
-function sysPreview(sys, t, fmt) {
+function sysPreview(sys, t, fmt, lang) {
   switch (sys.kind) {
     case 'reserved':               return t('friends.preview.reserved', { title: sys.data.title })
     case 'offer':
@@ -736,14 +754,15 @@ function sysPreview(sys, t, fmt) {
     case 'contact':                return sys.data.scope === 'address' ? t('friends.preview.addressCard') : t('friends.preview.contactCard')
     case 'contact_request':        return t('friends.preview.contactRequest')
     case 'contact_request_update': return t('friends.preview.contactDeclined')
+    case 'tarot_gift':             return t('friends.preview.tarotGift', { name: pick(sys.data, lang, 'name') })
     default:                       return t('friends.preview.interested', { title: sys.data.title })
   }
 }
-function previewText(content, isMine, t, fmt) {
+function previewText(content, isMine, t, fmt, lang) {
   const sys  = parseSystemMessage(content)
   const img  = sys ? null : parseImageMessage(content)
   const join = sys || img ? null : parseJoinUrl(content)
-  const body = sys  ? sysPreview(sys, t, fmt)
+  const body = sys  ? sysPreview(sys, t, fmt, lang)
               : img  ? t('friends.preview.photo')
               : join ? t(join.type === 'travel' ? 'friends.card.travelInvite' : 'friends.card.billInvite')
               : content
@@ -825,7 +844,7 @@ function ChatRow({ avatar, name, time, last, count = 0, current, onClick, childr
 
 export default function Friends() {
   const { user } = useAuth()
-  const { t, fmt } = useI18n()
+  const { t, fmt, lang } = useI18n()
   const {
     clearUnread, groupUnread,
     friendRequests: pending, contactRequests: contactReqs, groupRequests,
@@ -1965,7 +1984,7 @@ export default function Friends() {
   /** What a bubble or the reply bar shows of another message. */
   const quoteOf = ({ sender, content }) => ({
     name: chatNameOf(sender),
-    text: content == null ? null : <StickerText text={previewText(content, false, t, fmt)} />,
+    text: content == null ? null : <StickerText text={previewText(content, false, t, fmt, lang)} />,
   })
 
   // ── Render ──────────────────────────────────────────────────────────────────
@@ -2184,7 +2203,7 @@ export default function Friends() {
                 <ChatRow key={c.username} current={activeChat?.username === c.username}
                          avatar={<Avatar display={c.display_name} avatar={c.avatar_url} size={44} online={onlineSet.has(c.username)} />}
                          name={c.display_name} time={listTime(c.last_at, t, fmt)} count={c.unread}
-                         last={<StickerText text={previewText(c.last_content, c.last_sender === user.username, t, fmt)} />}
+                         last={<StickerText text={previewText(c.last_content, c.last_sender === user.username, t, fmt, lang)} />}
                          onClick={() => openChat(c)}>
                   {!c.is_friend && (
                     <span className="fr-chip fr-chip--warn fr-chip--xs">
@@ -2440,7 +2459,7 @@ export default function Friends() {
                     }
                     const sysMsg = parseSystemMessage(m.content)
                     const isCard = !!parseJoinUrl(m.content) ||
-                      (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update'].includes(sysMsg.kind))
+                      (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update', 'tarot_gift'].includes(sysMsg.kind))
                     const state  = m._state
                     const stateCls = state === 'sending' ? ' is-pending'
                                    : state === 'failed'  ? ' is-failed'

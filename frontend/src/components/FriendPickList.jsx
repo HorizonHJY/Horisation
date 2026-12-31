@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api'
 import { useI18n } from '../i18n'
+import { SearchBox } from './ModuleShell'
 
 /* Pick several of your friends from a list. It reads `/api/friends/list`,
    shows display names with avatars and hands the chosen ones to the caller;
@@ -11,15 +12,23 @@ import { useI18n } from '../i18n'
    mixes in share-link accounts and reports per-person refusals from the
    server; moving it onto this list is a follow-up.
 
+   The search box filters by the name shown. With several picks, one the search
+   hides still counts, and the button says how many. `single` picks one friend,
+   and a new search drops the pick, so nobody out of view is chosen; `action`
+   replaces the bill's button label.
+
    A display name only: a username is a login, not a label. A blank display
    name reads as a neutral "member". */
 export const friendLabel = (f, fallback) =>
   ((f?.display_name_raw ?? f?.display_name) || '').trim() || fallback
 
-export default function FriendPickList({ id, taken = [], max = Infinity, emptyText, hint, onAdd, onClose }) {
+export default function FriendPickList({
+  id, taken = [], max = Infinity, single = false, action, busy = false, emptyText, hint, onAdd, onClose,
+}) {
   const { t } = useI18n()
   const [friends, setFriends] = useState([])
   const [selected, setSelected] = useState([])          // usernames, in the order picked
+  const [query, setQuery] = useState('')
   const [state, setState] = useState('loading')         // loading | ready | error
 
   /* Mounted only while open, so every open reads the list again. */
@@ -34,10 +43,12 @@ export default function FriendPickList({ id, taken = [], max = Infinity, emptyTe
   }, [])
 
   const eligible = friends.filter(f => !taken.includes(f.username))
+  const shown = eligible.filter(f => friendLabel(f, t('common.member')).toLowerCase().includes(query.trim().toLowerCase()))
   const chosen = selected.map(u => eligible.find(f => f.username === u)).filter(Boolean)
   const full = chosen.length >= max
 
-  const toggle = (username) => setSelected(prev => (prev.includes(username)
+  const search = (text) => { setQuery(text); if (single) setSelected([]) }
+  const toggle = (username) => setSelected(prev => (single ? [username] : prev.includes(username)
     ? prev.filter(u => u !== username) : [...prev, username]))
 
   return (
@@ -47,14 +58,17 @@ export default function FriendPickList({ id, taken = [], max = Infinity, emptyTe
       {state === 'ready' && eligible.length === 0 && <p className="bill-friends__msg" role="status">{emptyText}</p>}
       {state === 'ready' && eligible.length > 0 && (
         <fieldset className="bill-friends__pick">
-          <legend className="bill-friends__legend">{t('bill.members.pickFriends')}</legend>
-          <ul className="bill-friends__list">
-            {eligible.map(f => {
+          {!single && <legend className="bill-friends__legend">{t('bill.members.pickFriends')}</legend>}
+          <SearchBox value={query} onChange={search} placeholder={t('friends.searchFriends')} />
+          <ul className="bill-friends__list" style={{ '--rows': eligible.length }}>
+            {!shown.length && <li className="bill-friends__none"><span role="status">{t('friends.chats.noMatch')}</span></li>}
+            {shown.map(f => {
               const on = selected.includes(f.username)
               return (
                 <li key={f.username}>
                   <label className="bill-friends__row">
-                    <input type="checkbox" checked={on} disabled={!on && full} onChange={() => toggle(f.username)} />
+                    <input type={single ? 'radio' : 'checkbox'} name={single ? 'friend' : undefined} checked={on}
+                           disabled={!on && full} onChange={() => toggle(f.username)} />
                     <img className="bill-friends__avatar" src={f.avatar_url || '/avatars/fox.svg'} alt="" />
                     <span className="bill-friends__name">{friendLabel(f, t('common.member'))}</span>
                   </label>
@@ -67,9 +81,9 @@ export default function FriendPickList({ id, taken = [], max = Infinity, emptyTe
       {hint && <p className="bill-friends__hint">{hint}</p>}
       <div className="bill-friends__actions">
         <button type="button" className="btn btn-outline-secondary" onClick={onClose}>{t('common.cancel')}</button>
-        <button type="button" className="btn btn-primary" disabled={!chosen.length}
+        <button type="button" className="btn btn-primary" disabled={busy || !chosen.length}
                 onClick={() => onAdd(chosen.map(f => ({ username: f.username, name: friendLabel(f, t('common.member')) })))}>
-          {chosen.length ? t('bill.members.addSelected', { n: chosen.length }) : t('bill.members.add')}
+          {action || (chosen.length ? t('bill.members.addSelected', { n: chosen.length }) : t('bill.members.add'))}
         </button>
       </div>
     </div>

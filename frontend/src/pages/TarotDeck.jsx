@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { pick, useI18n } from '../i18n'
+import GiveFace from '../components/GiveFace'
 import LoadState, { useLoad } from '../components/LoadState'
 import Modal from '../components/Modal'
 import StreakDays from '../components/StreakDays'
@@ -9,8 +10,9 @@ import StreakDays from '../components/StreakDays'
 /**
  * Two pages over the same 78 cards. The deck in use: each card with the face it
  * shows this person. The album: each series on its own, with how much of it is
- * collected; a face not won yet is a grey silhouette. Tapping a card on either
- * one picks its face. The server swaps the image everywhere the card is drawn,
+ * collected and ×N on a face they have more than once; a face not won yet is a
+ * grey silhouette. Tapping a card on either one picks its face, or gives a spare
+ * of it to a friend. The server swaps the image everywhere the card is drawn,
  * so these pages only show and set the choice.
  */
 
@@ -19,18 +21,18 @@ const upgradedSrc = f => f.upgraded_img || `silhouette/${f.id}.webp`
 /** The album shows 156 small cards, so it takes them from thumb/. */
 const thumb = src => (src.startsWith('silhouette/') ? src : `thumb/${src.replace('.jpg', '.webp')}`)
 
-function Streak({ step, due, next_in: nextIn, reward_days: rewardDays }) {
+function Streak({ step, due, all, reward_days: rewardDays }) {
   const { t } = useI18n()
   return (
     <section className="tarot-night daily-night face-streak">
       <StreakDays step={step} rewardDays={rewardDays} />
-      {nextIn == null && <p className="face-streak__all">{t('tarot.faces.all')}</p>}
+      {all && <p className="face-streak__all">{t('tarot.faces.all')}</p>}
       {due && <Link to="/home" className="face-btn">{t('tarot.faces.goFlip')}</Link>}
     </section>
   )
 }
 
-function FacePicker({ face, onChange, onClose }) {
+function FacePicker({ face, onChange, onGive, onClose }) {
   const { t, lang } = useI18n()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -73,6 +75,11 @@ function FacePicker({ face, onChange, onClose }) {
             ))}
           </div>
           {failed && <p className="face-picker__note" role="alert">{t('tarot.feedback.saveFailed')}</p>}
+          {face.spares.length > 0 && (
+            <button type="button" className="btn btn-primary face-picker__give" onClick={onGive}>
+              <i className="fas fa-gift" aria-hidden="true" /> {t('tarot.faces.give')}
+            </button>
+          )}
         </div>
       )}
     </Modal>
@@ -81,7 +88,8 @@ function FacePicker({ face, onChange, onClose }) {
 
 function Album({ faces, onOpen }) {
   const { t, lang } = useI18n()
-  return [['classic', f => f.img, () => true], ['upgraded', upgradedSrc, f => f.won]].map(([series, src, owned]) => {
+  const copies = f => f.spares.length > 0 && `×${f.spares.length + 1}`
+  return [['classic', f => f.img, () => true, () => false], ['upgraded', upgradedSrc, f => f.won, copies]].map(([series, src, owned, count]) => {
     const got = faces.filter(owned).length
     return (
       <section key={series}>
@@ -93,10 +101,11 @@ function Album({ faces, onOpen }) {
               type="button"
               key={f.id}
               className="face-tile"
-              aria-label={[pick(f, lang, 'name'), !owned(f) && t('tarot.faces.locked')].filter(Boolean).join(' · ')}
+              aria-label={[pick(f, lang, 'name'), !owned(f) && t('tarot.faces.locked'), count(f)].filter(Boolean).join(' · ')}
               onClick={() => onOpen(f.id)}
             >
               <img src={`/tarot/${thumb(src(f))}`} alt="" loading="lazy" draggable="false" />
+              {count(f) && <span className="face-tile__count">{count(f)}</span>}
             </button>
           ))}
         </div>
@@ -110,6 +119,7 @@ export default function TarotDeck({ album = false }) {
   const deck = useLoad(d => d)
   const { data, setData, load } = deck
   const [openId, setOpenId] = useState(null)
+  const [giving, setGiving] = useState(null)      // the card and the copy of it to give
   useEffect(() => { load('/api/tarot/faces') }, [load])
 
   const open = data?.faces.find(f => f.id === openId)
@@ -135,7 +145,7 @@ export default function TarotDeck({ album = false }) {
 
         {!data ? <LoadState of={deck} /> : album ? <Album faces={data.faces} onOpen={setOpenId} /> : (
           <>
-            <Streak {...data} />
+            <Streak {...data} all={data.faces.every(f => f.won)} />
 
             <div className="face-grid">
               {data.faces.map(f => (
@@ -153,9 +163,11 @@ export default function TarotDeck({ album = false }) {
         <FacePicker
           face={open}
           onChange={next => setData(d => ({ ...d, faces: d.faces.map(f => (f.id === next.id ? next : f)) }))}
+          onGive={() => { setOpenId(null); setGiving({ face: open, spare: open.spares[0] }) }}
           onClose={() => setOpenId(null)}
         />
       )}
+      {giving && <GiveFace {...giving} onGiven={() => load('/api/tarot/faces')} onClose={() => setGiving(null)} />}
     </div>
   )
 }

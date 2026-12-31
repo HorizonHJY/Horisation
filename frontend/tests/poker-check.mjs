@@ -97,6 +97,12 @@ async function run(browser, base, { width, height, lang, theme }) {
     && !(await page.innerText('#pk-friends')).includes('login_'))
   await overflow('friend list')
   await shot('08-friends')
+  await page.locator('#pk-friends input[type=search]').fill(FRIENDS[0].display_name)
+  await overflow('friend search')
+  check(`${tag} a search narrows the friend list`, await page.locator('#pk-friends .bill-friends__row').count() === 1)
+  await page.locator('#pk-friends input[type=checkbox]').check()
+  await page.locator('#pk-friends input[type=search]').fill('')
+  check(`${tag} a pick made in a search is kept`, await page.locator('#pk-friends input:checked').count() === 1)
   for (const box of await page.locator('#pk-friends input[type=checkbox]').all()) await box.check()
   await page.locator('#pk-friends .bill-friends__actions .btn-primary').click()
   check(`${tag} one friend seated, the name clash left out`,

@@ -453,12 +453,14 @@ const gift = async ({ page, context, check }) => {
 }
 
 // 牌组: a won card switches to its classic face; one not won yet offers only a
-// silhouette. 图鉴 lists both series, each with its own count. The face not won
-// is never loaded on either page.
+// silhouette. 图鉴 lists both series, each with its own count, and ×2 on a card
+// with a spare, which can be given to one of many friends. The face not won is never loaded.
 const deck = async ({ page, context, check }) => {
   const loaded = []
   page.on('request', r => loaded.push(r.url()))
   await context.route('**/api/tarot/faces/*', json({ ok: true }))
+  await context.route('**/api/tarot/spares/*/give', json({ ok: true }))
+  await context.route('**/api/friends/list', json({ ok: true, friends: Array.from({ length: 100 }, (_, i) => ({ username: `login_${i}`, display_name: `Friend ${i}` })) }))
   await page.goto(server.base + '/tarot/deck', { waitUntil: 'networkidle' })
   const tile = (i) => page.locator('.face-tile').nth(i)
   check(await page.locator('.face-tile').count() === DECK.length, 'not every card is in the grid')
@@ -476,8 +478,32 @@ const deck = async ({ page, context, check }) => {
   const counts = (await page.locator('.face-group span').allInnerTexts()).join()
   check(counts === `${DECK.length} / ${DECK.length},${Math.ceil(DECK.length / 3)} / ${DECK.length}`, `album counts ${counts}`)
   check(await tile(DECK.length + 1).locator(`img[src$="silhouette/${DECK[1].id}.webp"]`).count() === 1, 'the album shows a face not won')
+  check((await page.locator('.face-tile__count').allInnerTexts()).join() === '×2', 'the spare is not marked')
+  await tile(DECK.length).click()
+  await page.locator('.face-picker__give').click()
+  await page.locator('.face-give').waitFor({ timeout: 3_000 })
+  check(await page.evaluate(() => parseInt(document.body.style.top)) < 0, 'the page jumped to the top behind the dialog')
+  const send = page.locator('.face-give .btn-primary')
+  const search = page.locator('.face-give input[type=search]')
+  const rows = page.locator('.face-give .bill-friends__row')
+  await rows.nth(99).waitFor({ timeout: 3_000 })
+  const at = await search.boundingBox()
+  const box = await send.boundingBox()
+  check(box.y + box.height <= page.viewportSize().height, 'a long friend list pushes the send button off the screen')
+  await search.fill('friend 57')
+  check((await rows.allInnerTexts()).join() === 'Friend 57', 'the search did not narrow the list')
+  check((await search.boundingBox()).y === at.y, 'the search box moved while typing')
+  await rows.first().click()
+  check(await send.isEnabled(), 'a friend found by search cannot be picked')
+  await search.fill('friend 58')
+  await search.fill('')
+  check(await send.isDisabled(), 'a friend the search hid would still get the card')
+  await search.fill('friend 58')
+  await rows.first().click()
+  const [sent] = await Promise.all([page.waitForRequest('**/api/tarot/spares/*/give'), send.click()])
+  check(sent.postDataJSON().to === 'login_58', `the card went to ${sent.postData()}`)
   check(!loaded.some(u => u.includes(`upgraded/${DECK[1].id}`)), 'the hidden face was loaded')
-  return 'switch, silhouette, album'
+  return 'switch, silhouette, album, give, search'
 }
 
 try {
