@@ -52,8 +52,9 @@ async function scenario(name, width, fn, { theme = 'light', video, ...options } 
   const problems = []
   const check = (ok, msg) => { if (!ok) problems.push(msg) }
   const grip = page.locator('.tarot__grip')
+  const cdp = await context.newCDPSession(page)
   const hand = {
-    picks, server409, grip,
+    picks, server409, grip, cdp,
     shot: (tag) => SHOTS && page.screenshot({ path: path.join(SHOTS, `${width}-${theme}-${tag}.png`) }),
     async front() { const b = await grip.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] },
     async shuffle() {
@@ -71,13 +72,22 @@ async function scenario(name, width, fn, { theme = 'light', video, ...options } 
       await page.mouse.up()
       await sleep(500)
     },
-    async flick(px = 130) {
+    /** A finger on the phone, the mouse on the desktop: 130 px in a tenth of a
+     *  second by the events' own clock, however slowly the runner draws. */
+    async flick(px = 130, py = 0) {
       const [x, y] = await hand.front()
-      await page.mouse.move(x + px / 2, y)
-      await page.mouse.down()
-      for (let i = 1; i <= 6; i++) { await page.mouse.move(x + px / 2 - px * i / 6, y); await sleep(12) }
-      await page.mouse.up()
+      const start = Date.now() / 1000 - 0.12
+      const at = (i) => [x + px / 2 - px * i / 6, y + py / 2 - py * i / 6]
+      const send = (kind, i) => {
+        const [cx, cy] = at(i)
+        const timestamp = start + 0.016 * i
+        return view.hasTouch
+          ? cdp.send('Input.dispatchTouchEvent', { type: `touch${kind}`, timestamp, touchPoints: kind === 'End' ? [] : [{ x: cx, y: cy }] })
+          : cdp.send('Input.dispatchMouseEvent', { type: { Start: 'mousePressed', Move: 'mouseMoved', End: 'mouseReleased' }[kind], timestamp, x: cx, y: cy, button: 'left', buttons: kind === 'End' ? 0 : 1, clickCount: 1 })
+      }
+      await Promise.all([send('Start', 0), ...[1, 2, 3, 4, 5, 6].map(i => send('Move', i)), send('End', 6)])
     },
+    tap: (x, y) => (view.hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)),
     async take() {
       const n = await page.locator('.tarot__slot--revealed').count()
       await grip.click()
@@ -115,8 +125,8 @@ for (const width of [390, 1440, 3440]) for (const theme of ['light', 'dark']) {
     await shot('3-one-taken')
     await take()                                    // the card that closed the gap: seat 4
     await drag(-10)
-    await take()                                    // back past the two that left: ten places, seat 72
-    check(new Set(picks.map(p => p.seat)).size === 3 && picks[1].seat === 4 && picks[2].seat === 72, `seats ${picks.map(p => p.seat)}`)
+    await take()                                    // back past the two that left: ten places, seat 71
+    check(new Set(picks.map(p => p.seat)).size === 3 && picks[1].seat === 4 && picks[2].seat === 71, `seats ${picks.map(p => p.seat)}`)
     await sleep(2500)
     await shot('4-done')
     check(await page.locator('.tarot__entry').count() === 3, 'not three readings')
@@ -137,24 +147,35 @@ for (const width of [390, 1440]) {
     check(picks[0].seat > (flicks > 1 ? rolled[1] * 1.6 : 4), `went ${rolled[1]} cards, then ${rolled[2]}`)
     return `${picks[0].seat} cards`
   })
-  await scenario('tap beside', width, async ({ page, shuffle, front, take, picks, check }) => {
+  await scenario('tap beside', width, async ({ page, shuffle, front, tap, take, picks, check }) => {
     await shuffle()
     const [x, y] = await front()
     const size = sizeFor(await page.locator('.tarot__deck').evaluate(el => el.clientWidth))
-    await page.mouse.click(x + place(3, DECK.length, size).x, y)
+    await tap(x + place(3, DECK.length, size).x, y)
     await sleep(700)
     check(picks.length === 0, 'the tap beside the front card took one')
     await take()
     check(picks[0].seat === 3, `the third card along was seat ${picks[0].seat}`)
   })
 }
-await scenario('a press stops the roll', 390, async ({ page, shuffle, flick, front, picks, check }) => {
+await scenario('a press stops the roll', 390, async ({ shuffle, flick, front, tap, picks, check }) => {
   await shuffle()
   await flick()
   await sleep(250)
-  await page.mouse.click(...await front())
+  await tap(...await front())
   await sleep(900)
   check(picks.length === 0, 'the press that stopped the ring took a card')
+})
+await scenario('up and down is the page', 390, async ({ page, shuffle, flick, take, picks, check }) => {
+  await shuffle()
+  const before = await page.evaluate(() => scrollY)
+  await flick(0, 160)
+  await sleep(1200)
+  const after = await page.evaluate(() => scrollY)
+  check(after > before + 40, `a swipe up over the ring scrolled ${after - before}px`)
+  await page.evaluate(() => scrollTo(0, 0))
+  await take()
+  check(picks[0].seat === 0, `the ring moved to seat ${picks[0].seat}`)
 })
 await scenario('keyboard', 1440, async ({ page, grip, picks, check, shot }) => {
   await grip.focus()
@@ -168,7 +189,18 @@ await scenario('keyboard', 1440, async ({ page, grip, picks, check, shot }) => {
   await page.waitForSelector('.tarot__slot--revealed')
   check(picks[0].seat === 3, `three to the right was seat ${picks[0].seat}`)
   check(await grip.evaluate(el => el === document.activeElement), 'taking a card lost the focus')
-  return await grip.getAttribute('aria-label')
+  const label = await grip.getAttribute('aria-label')
+  for (let i = 1; i < 3; i++) {
+    await sleep(900)
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(k => document.querySelectorAll('.tarot__slot--revealed').length > k, i)
+  }
+  await sleep(200)
+  check(await page.locator('.tarot__btn').evaluate(el => el === document.activeElement), 'the last card lost the focus')
+  await page.keyboard.press('Enter')
+  await sleep(200)
+  check(await grip.evaluate(el => el === document.activeElement), 'drawing again lost the focus')
+  return label
 })
 await scenario('seat taken', 390, async ({ page, shuffle, grip, take, server409, picks, check, shot }) => {
   await shuffle()
@@ -197,20 +229,26 @@ await scenario('reduced motion', 390, async ({ page, grip, drag, take, picks, ch
 
 // ── Frames while the ring rolls ──
 for (const [width, slow] of [[390, 1], [390, 4], [390, 6], [1440, 1], [3440, 1]]) {
-  await scenario(`frames, CPU /${slow}`, width, async ({ page, context, shuffle, flick }) => {
+  await scenario(`frames, CPU /${slow}`, width, async ({ page, cdp, shuffle, flick, check }) => {
+    const frames = (ms) => page.evaluate(async (ms) => {
+      const f = []
+      const start = performance.now()
+      for (let last = start; last - start < ms;) {
+        const now = await new Promise(requestAnimationFrame)
+        f.push(now - last); last = now
+      }
+      f.sort((a, b) => a - b)
+      return [f[f.length >> 1], f[Math.floor(f.length * 0.95)]].map(ms => Math.round(ms))
+    }, ms)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow })
+    const idle = await frames(1500)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
     await shuffle()
-    await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: slow })
-    await page.evaluate(() => {
-      window.frames = []
-      let last = 0
-      requestAnimationFrame(function tick(now) { if (last) window.frames.push(now - last); last = now; requestAnimationFrame(tick) })
-    })
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow })
     await flick()
-    await page.evaluate(() => { window.frames.length = 0 })
-    await sleep(2500)
-    const f = (await page.evaluate(() => window.frames)).sort((a, b) => a - b)
-    const at = q => f[Math.floor(f.length * q)]
-    return `${Math.round(1000 / at(0.5))} fps median, 95% of frames within ${at(0.95).toFixed(0)} ms, longest ${f.at(-1).toFixed(0)} ms`
+    const roll = await frames(2000)
+    if (slow === 1) check(roll[0] <= 34, `half the frames took over ${roll[0]} ms`)
+    return `ms a frame, median / 95%: pile ${idle.join(' / ')}, rolling ${roll.join(' / ')}`
   })
 }
 

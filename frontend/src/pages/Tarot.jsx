@@ -387,6 +387,12 @@ export default function Tarot() {
     if (revealedCount === POSITION_COUNT) setPhase('done')
   }, [revealedCount])
 
+  // A button that was pressed can leave with its phase; the keyboard goes on from the next one.
+  useEffect(() => {
+    const next = { shuffling: '.tarot__grip', done: '.tarot__btn' }[phase]
+    if (next && document.activeElement === document.body) document.querySelector(next)?.focus({ preventScroll: true })
+  }, [phase])
+
   /** True when the card was taken: the ring then closes over its place. */
   const takeCard = (index, el) => {
     // One card in the air at a time, or two fast clicks would both aim at the

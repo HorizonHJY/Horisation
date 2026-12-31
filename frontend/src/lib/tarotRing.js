@@ -50,6 +50,7 @@ export const frontOf = (pos, n) => mod(Math.round(pos), n)
 export const CARD_PX = 48           // a drag this long brings the next card round
 const MAX_SPEED = 45                // cards per second
 const EASE = 3.2
+export const STEP_S = 0.32          // one card along, or settling square on one
 
 /** Let go at `pos` with `v` cards per second: the card it stops on, and when.
  *  It always stops square on a card. */
@@ -58,7 +59,7 @@ export function coast(pos, v) {
   const s = Math.min(4, 0.8 + 0.14 * speed)
   const to = Math.round(pos + Math.sign(v) * speed * s / EASE)
   const way = (to - pos) * Math.sign(v)
-  return speed < 1.5 || way <= 0 ? { from: pos, to: Math.round(pos), s: 0.32 } : { from: pos, to, s: EASE * way / speed }
+  return speed < 1.5 || way <= 0 ? { from: pos, to: Math.round(pos), s: STEP_S } : { from: pos, to, s: EASE * way / speed }
 }
 export const coastAt = ({ from, to, s }, t) => from + (to - from) * (1 - (1 - clamp(t / s)) ** EASE)
 

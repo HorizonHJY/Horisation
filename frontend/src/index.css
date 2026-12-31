@@ -1975,11 +1975,19 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
-  transition: opacity .6s ease-out .75s;
+  transition: opacity .6s ease-out;
 }
 /* Closing beat: the deck collects itself and steps back, so the three cards
    face up are the brightest thing left on the cloth. */
-.tarot__deck--done .tarot__ring { opacity: .55; }
+.tarot__deck--done .tarot__ring { opacity: .55; transition-delay: .75s; }
+/* A phone shows the front of the ring: its sides run out into the dark. */
+@media (max-width: 447px) {
+  .tarot__ring {
+    --fade: linear-gradient(90deg, rgb(0 0 0 / .12), rgb(0 0 0 / .8) 9%, #000 20% 80%, rgb(0 0 0 / .8) 91%, rgb(0 0 0 / .12));
+    -webkit-mask-image: var(--fade);
+    mask-image: var(--fade);
+  }
+}
 /* Nothing to see but the focus ring: it lies exactly on the drawn card. */
 .tarot__grip {
   position: absolute;
@@ -2825,7 +2833,8 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   .tarot__flipper,
   .tarot__entry { animation: none !important; transition: none !important; }
   .tarot__entry { opacity: 1; transform: none; }
-  .tarot__hint, .tarot__hint * { animation: none; opacity: 1; stroke-dashoffset: 0; }
+  .tarot__hint { animation: none; }
+  .tarot__hint * { animation-duration: 0s !important; }
 
   /* The card still enlarges and still turns over — those are the point. What
      goes is the tilt that follows the pointer and the light that moves with

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import astrolabe from '../assets/tarot/astrolabe.webp'
 import {
-  CARD_PX, OPEN, RIFFLED, clamp, coast, coastAt, frontOf, place, riffle, seats, sizeFor, smooth, unfold,
+  CARD_PX, OPEN, RIFFLED, STEP_S, clamp, coast, coastAt, frontOf, place, riffle, seats, sizeFor, smooth, unfold,
 } from '../lib/tarotRing'
 
 /* Every card of a deck drawn on one canvas: 78 elements that move and change
@@ -13,6 +13,7 @@ const BELOW = 36
 const TILT = 0.36      // seen from a little above: a card's far edge sits higher
 const CLOSE = 2.5      // the ring folds up this much faster than it unfolds
 const GAP_S = 0.6      // the time a taken card's place takes to close
+const SHADES = 24
 const GATHER_WAIT = 0.75   // the turn of the last card: .tarot__flipper
 
 const loose = Array.from({ length: 78 }, (_, i) => {    // a hand-squared pile, the same one every time
@@ -28,7 +29,27 @@ function rounded(g, x, y, w, h, r) {     // roundRect() is newer than the oldest
   g.closePath()
 }
 
-/** The card and its light and shade, each painted once at screen resolution. */
+function put(g, { el, x, y, w, h }, alpha = 1) {
+  if (alpha < 0.01) return
+  g.globalAlpha = alpha
+  g.drawImage(el, x, y, w, h)
+}
+
+/** The pile around the origin, squared up (t = 0) or being riffled. */
+function stack(g, { face, shadow }, n, t) {
+  for (let i = 0; i < n; i++) {
+    const { x, y, rot } = riffle(i, n, t)
+    g.save()
+    g.translate(x, y - i * 0.13)
+    g.rotate(loose[i] + rot * Math.PI / 180)
+    if (i === 0 || i === n - 1) put(g, shadow, i ? 0.4 : 1)
+    put(g, face)
+    g.restore()
+  }
+}
+
+/** The card, the pile, and their light and shade, each painted once at screen
+ *  resolution. Without `back` (it did not load) the card is plain. */
 function paintSprites(back, { w, h }, scale) {
   const sprite = (margin, paint) => {
     const el = document.createElement('canvas')
@@ -49,37 +70,44 @@ function paintSprites(back, { w, h }, scale) {
     rounded(g, 0, 0, w, h, 7); g.save(); g.clip()
     g.fillStyle = '#281334'; g.fillRect(0, 0, w, h)
     g.imageSmoothingQuality = 'high'
-    g.drawImage(back, 1, 1, w - 2, h - 2); g.restore()
+    if (back) g.drawImage(back, 1, 1, w - 2, h - 2)
+    g.restore()
     line(g, 'rgba(216, 175, 116, .6)', -0.5)
   }
-  return {
+  const dark = (g) => { rounded(g, 0, 0, w, h, 7); g.fillStyle = '#0f0a20'; g.fill() }
+  const side = (g) => {
+    const shade = g.createLinearGradient(0, 0, w, 0)
+    shade.addColorStop(0, 'rgba(15, 10, 32, 0)'); shade.addColorStop(1, '#0f0a20')
+    rounded(g, 0, 0, w, h, 7); g.fillStyle = shade; g.fill()
+  }
+  const sprites = {
     face: sprite(2, face),
     lit: sprite(2, g => { face(g); line(g, '#ffda94', 0.5) }),
     glow: cast(36, 'rgba(255, 206, 122, .5)', 0, 22),
     shadow: cast(48, 'rgba(12, 10, 18, .5)', 14, 28),
-    dark: sprite(0, g => { rounded(g, 0, 0, w, h, 7); g.fillStyle = '#0f0a20'; g.fill() }),
-    side: sprite(0, g => {
-      const shade = g.createLinearGradient(0, 0, w, 0)
-      shade.addColorStop(0, 'rgba(15, 10, 32, 0)'); shade.addColorStop(1, '#0f0a20')
-      rounded(g, 0, 0, w, h, 7); g.fillStyle = shade; g.fill()
-    }),
+    dark: sprite(0, dark),
+    side: sprite(0, side),
     foot: sprite(0, g => {
       const shade = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2)
       shade.addColorStop(0, 'rgba(0, 0, 0, .6)'); shade.addColorStop(1, 'rgba(0, 0, 0, 0)')
       g.fillStyle = shade; g.fillRect(0, 0, w, w)
     }),
   }
+  sprites.pile = sprite(72, g => { g.translate(w / 2, h / 2); stack(g, sprites, loose.length, 0) })
+  // All but the front card stand at one angle, so a card and its shade are one picture.
+  const shades = []
+  sprites.shaded = (dim, sideOn) => shades[Math.round(dim * SHADES)] ??= sprite(2, g => {
+    face(g)
+    g.globalAlpha = 0.6 * dim; dark(g)
+    g.globalAlpha = sideOn; side(g)
+  })
+  return sprites
 }
 
 /** One frame. `ring` is the state kept by the component below. */
 function paint(g, ring) {
   const { size, sprites, width, height, scale, t, n, pos, gap, turn, glow } = ring
   const mid = width / 2
-  const put = ({ el, x, y, w, h }, alpha = 1) => {
-    if (alpha < 0.01) return
-    g.globalAlpha = alpha
-    g.drawImage(el, x, y, w, h)
-  }
   const halo = (y, r, stops) => {
     const light = g.createRadialGradient(mid, y, 0, mid, y, r)
     stops.forEach(([at, color]) => light.addColorStop(at, color))
@@ -96,13 +124,9 @@ function paint(g, ring) {
     const breath = ring.awake * (0.5 - Math.cos(ring.clock * 2 * Math.PI / 4.4) / 2)
     halo(size.pile + ABOVE, 112 * size.w / 84, [
       [0, `rgba(255, 218, 148, ${0.24 * breath})`], [0.5, `rgba(255, 218, 148, ${0.08 * breath})`], [1, 'rgba(255, 218, 148, 0)']])
-    const k = 1 + 0.07 * breath
-    for (let i = 0; i < n; i++) {
-      const { x, y, rot } = riffle(i, n, t)
-      origin(mid + x * k, size.pile + (y - i * 0.13) * k, loose[i] + rot * Math.PI / 180, k)
-      if (i === 0 || i === n - 1) put(sprites.shadow, i ? 0.4 : 1)
-      put(sprites.face)
-    }
+    origin(mid, size.pile, 0, 1 + 0.07 * breath)
+    if (t) stack(g, sprites, n, t)
+    else put(g, sprites.pile)
     return
   }
 
@@ -114,7 +138,7 @@ function paint(g, ring) {
   const cards = seats(n, pos, gap).map((seat, i) => {
     const u = seat * unfold(seat, n, t)
     return { i, u, ...place(u, n + (gap ? gap.open : 0), size, turn, open) }
-  }).sort((a, b) => a.z - b.z || a.i - b.i)
+  }).filter(c => Math.abs(c.x) < mid + size.w / 2).sort((a, b) => a.z - b.z || a.i - b.i)
 
   for (const { x, y, s, yaw } of cards) {                   // where they stand on the cloth
     const w = (size.w * Math.cos(yaw) + 28) * s
@@ -129,24 +153,18 @@ function paint(g, ring) {
     const dim = Math.min(0.8, (1 - s) * 0.8 + 0.16 * sin * sin + 0.1 * glow * (1 - lit)) * shown
     origin(mid + x, size.front + y + (size.pile - i * 0.13 - size.front) * (1 - moved), loose[i] * (1 - moved))
     g.transform(k * cos, -k * sin * TILT, 0, k, 0, 0)
-    put(sprites.glow, lit)
+    put(g, sprites.glow, lit)
     if (sin > 0.05) {                                       // the thin edge that faces you
       const edge = 1.7 * size.w / 84 * sin / cos
       g.globalAlpha = 1 - 1.1 * (1 - s); g.fillStyle = '#b8926a'
       g.fillRect(-size.w / 2 - edge, -size.h / 2 + 3, edge + 1, size.h - 6)
     }
-    put(sprites.face)
-    put(sprites.lit, lit)
-    put(sprites.dark, 0.6 * dim)
-    put(sprites.side, Math.min(0.92, 0.4 * dim + 0.42 * sin * shown))
-  }
-
-  if (width < size.radius * 1.6) {                          // a phone: the sides run out into the dark
-    g.setTransform(scale, 0, 0, scale, 0, 0)
-    const edge = g.createLinearGradient(0, 0, width, 0)
-    ;[[0, 0.12], [0.09, 0.8], [0.2, 1], [0.8, 1], [0.91, 0.8], [1, 0.12]].forEach(([at, a]) => edge.addColorStop(at, `rgba(0, 0, 0, ${a})`))
-    g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.fillStyle = edge
-    g.fillRect(0, 0, width, height)
+    const sideOn = Math.min(0.92, 0.4 * dim + 0.42 * sin * shown)
+    if (shown === 1 && Math.abs(u) >= 1) { put(g, sprites.shaded(dim, sideOn)); continue }
+    put(g, sprites.face)
+    put(g, sprites.lit, lit)
+    put(g, sprites.dark, 0.6 * dim)
+    put(g, sprites.side, sideOn)
   }
 }
 
@@ -175,7 +193,7 @@ export default function TarotRing({ total, phase, onShuffle, onTake, takeLabel, 
     n: total, pos: 0, gap: null,
     roll: null, drag: null,
     turn: 1, glow: 0,      // both let go while the ring rolls
-    awake: 0, clock: 0, wait: 0,
+    awake: 0, clock: 0, wait: 0, seen: true,
     restart() { Object.assign(this, { fold: false, t: 0, n: total, pos: 0, gap: null, roll: null }) },
     wake() {},
   }
@@ -245,7 +263,7 @@ export default function TarotRing({ total, phase, onShuffle, onTake, takeLabel, 
       if (ring.awake || easing || ring.t !== rest || ring.roll || ring.gap || ring.drag) ring.wake()
     }
     ring.wake = () => {
-      if (id || !ring.sprites) return
+      if (id || !ring.sprites || !ring.seen) return
       if (performance.now() - last > 100) last = performance.now()
       id = requestAnimationFrame(step)
     }
@@ -254,11 +272,13 @@ export default function TarotRing({ total, phase, onShuffle, onTake, takeLabel, 
       const room = boxRef.current.clientWidth
       const next = sizeFor(room)
       const scale = Math.min(3, window.devicePixelRatio || 1)
+      const same = ring.sprites && ring.size === next && ring.scale === scale
+      if (same && ring.room === room) return
       Object.assign(ring, {
-        size: next, scale,
+        room, size: next, scale,
         width: Math.min(room + 2 * BLEED, next.radius * 2),
         height: next.box + ABOVE + BELOW,
-        sprites: image.complete && image.naturalWidth ? paintSprites(image, next, scale) : null,
+        sprites: same ? ring.sprites : image.complete ? paintSprites(image.naturalWidth ? image : null, next, scale) : null,
       })
       const el = canvasRef.current
       el.width = Math.round(ring.width * scale); el.height = Math.round(ring.height * scale)
@@ -266,23 +286,25 @@ export default function TarotRing({ total, phase, onShuffle, onTake, takeLabel, 
       setSize(next)
       ring.wake()
     }
-    image.onload = fit
+    image.onload = image.onerror = fit
     image.src = astrolabe
     const watch = new ResizeObserver(fit)
     watch.observe(boxRef.current)
-    return () => { watch.disconnect(); cancelAnimationFrame(id); image.onload = null; ring.wake = () => {} }
+    const view = new IntersectionObserver(([{ isIntersecting }]) => { ring.seen = isIntersecting; ring.wake() })
+    view.observe(canvasRef.current)
+    return () => { watch.disconnect(); view.disconnect(); cancelAnimationFrame(id); image.onload = image.onerror = null; ring.wake = () => {} }
   }, [ring])
 
   // ── The hand ─────────────────────────────────────────────────
   const live = () => phase === 'choosing' && ring.t === OPEN
-  const rollTo = (to) => { ring.roll = { from: ring.pos, to, s: 0.32, at: 0 }; ring.wake() }
+  const rollTo = (to) => { ring.roll = { from: ring.pos, to, s: STEP_S, at: 0 }; ring.wake() }
 
   const onPointerDown = (e) => {
     if (e.button || !e.isPrimary || !live()) return
     // Held, the ring stops. What it was doing counts again if this is one more flick.
     const speed = ring.roll ? (coastAt(ring.roll, ring.roll.at + 0.01) - ring.pos) / 0.01 : 0
     ring.drag = { id: e.pointerId, x0: e.clientX, x: e.clientX, at: e.timeStamp, from: ring.pos, v: 0, speed, since: e.timeStamp }
-    ring.spoiled = !!ring.roll      // a press that stops the ring is not a tap on a card
+    ring.spoiled = !!ring.roll && Math.abs(ring.roll.to - ring.pos) > 0.5   // a press that stops the ring is not a tap on a card
     ring.roll = null
   }
   const onPointerMove = (e) => {
@@ -305,7 +327,7 @@ export default function TarotRing({ total, phase, onShuffle, onTake, takeLabel, 
     const d = ring.drag
     if (d?.id !== e.pointerId) return
     ring.drag = null
-    if (!ring.spoiled) return
+    if (!ring.spoiled && Number.isInteger(ring.pos)) return
     let v = e.timeStamp - d.at > 80 ? 0 : d.v                      // held still, then let go: no flick
     if (v * d.speed > 0 && e.timeStamp - d.since < 400) v += d.speed
     ring.roll = { ...coast(ring.pos, e.type === 'pointerup' ? v : 0), at: 0 }
@@ -315,7 +337,8 @@ export default function TarotRing({ total, phase, onShuffle, onTake, takeLabel, 
   const onPress = (e) => {
     if (phase === 'ready') return onShuffle()
     if (!live() || (e.detail && ring.spoiled)) return             // detail 0: the keyboard
-    if (ring.roll) { ring.pos = ring.roll.to; ring.roll = null }   // Enter while an arrow key's step still runs
+    if (ring.roll?.s > STEP_S) return                             // Enter while it still rolls: not a card you have seen
+    if (ring.roll) { ring.pos = ring.roll.to; ring.roll = null }
     const at = frontOf(ring.pos, ring.n)
     if (!onTake(at, e.currentTarget)) return
     ring.n -= 1
@@ -340,6 +363,7 @@ export default function TarotRing({ total, phase, onShuffle, onTake, takeLabel, 
   }
 
   const ready = phase === 'ready'
+  const choosing = phase === 'choosing'
   return (
     <div
       ref={boxRef}
@@ -350,6 +374,7 @@ export default function TarotRing({ total, phase, onShuffle, onTake, takeLabel, 
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
+      onPointerLeave={onPointerEnd}
       onClick={onBoxClick}
     >
       <canvas ref={canvasRef} className="tarot__ring" style={{ top: -ABOVE }} aria-hidden="true" />
@@ -357,8 +382,8 @@ export default function TarotRing({ total, phase, onShuffle, onTake, takeLabel, 
         <button
           type="button"
           className="tarot__grip"
-          style={{ width: size.w, height: size.h, top: (ready ? size.pile : size.front) - size.h / 2 }}
-          aria-label={phase === 'choosing' ? takeLabel : t('tarot.page.shuffleAria')}
+          style={{ width: size.w, height: size.h, top: (choosing ? size.front : size.pile) - size.h / 2 }}
+          aria-label={(choosing && takeLabel) || t('tarot.page.shuffleAria')}
           aria-disabled={phase === 'shuffling' || undefined}   // not `disabled`: that drops the keyboard's place
           onClick={onPress}
           onKeyDown={onKeyDown}
