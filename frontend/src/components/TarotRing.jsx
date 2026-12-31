@@ -220,7 +220,7 @@ export default function TarotRing({ total, phase, onShuffle, onTake, takeLabel, 
 
     const step = (now) => {
       id = 0
-      const dt = clamp((now - last) / 1000, 0, 0.05)
+      const dt = Math.max(0, now - last) / 1000            // however slow the frames, the page's own timers don't wait
       last = now
       const still = ring.reducedMotion
       const toward = (key, want, s) => {
@@ -260,11 +260,11 @@ export default function TarotRing({ total, phase, onShuffle, onTake, takeLabel, 
       ring.clock = ring.awake ? ring.clock + dt : 0
 
       paint(g, ring)
-      if (ring.awake || easing || ring.t !== rest || ring.roll || ring.gap || ring.drag) ring.wake()
+      if (ring.seen && (ring.awake || easing || ring.t !== rest || ring.roll || ring.gap || ring.drag)) id = requestAnimationFrame(step)
     }
     ring.wake = () => {
       if (id || !ring.sprites || !ring.seen) return
-      if (performance.now() - last > 100) last = performance.now()
+      last = performance.now()
       id = requestAnimationFrame(step)
     }
 

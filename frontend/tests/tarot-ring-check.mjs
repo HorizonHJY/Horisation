@@ -243,7 +243,7 @@ await scenario('reduced motion', 390, async ({ page, grip, drag, take, picks, ch
 
 // ── Frames while the ring rolls ──
 for (const [width, slow] of [[390, 1], [390, 4], [390, 6], [1440, 1], [3440, 1]]) {
-  await scenario(`frames, CPU /${slow}`, width, async ({ page, cdp, shuffle, flick, check }) => {
+  await scenario(`frames, CPU /${slow}`, width, async ({ page, cdp, shuffle, flick, take, picks, check }) => {
     const frames = (ms) => page.evaluate(async (ms) => {
       const f = []
       const start = performance.now()
@@ -256,11 +256,13 @@ for (const [width, slow] of [[390, 1], [390, 4], [390, 6], [1440, 1], [3440, 1]]
     }, ms)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow })
     const idle = await frames(1500)
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
     await shuffle()
-    await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow })
     await flick()
     const roll = await frames(2000)
+    await sleep(2500)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    await take()
+    check(picks[0].seat > 4, `the flick went ${picks[0].seat} cards`)
     if (slow === 1) check(roll[0] <= 34, `half the frames took over ${roll[0]} ms`)
     return `ms a frame, median / 95%: pile ${idle.join(' / ')}, rolling ${roll.join(' / ')}`
   })
