@@ -66,16 +66,16 @@ export default function Modal({
 }) {
   const { t } = useI18n()
   const dialogRef = useRef(null)
-  const restoreRef = useRef(null)
+  const restoreRef = useRef(globalThis.document?.activeElement)   // for an autoFocus field inside, which takes the focus before any effect runs
   const generatedId = useId()
   const titleId = titleIdProp || `modal-title-${generatedId}`
 
   useScrollLock()
 
-  // Remember what had focus, move focus into the dialog, put it back on close.
+  // Move focus into the dialog, put it back on close.
   useEffect(() => {
-    restoreRef.current = document.activeElement
     const node = dialogRef.current
+    if (!node?.contains(document.activeElement)) restoreRef.current = document.activeElement
     if (node) {
       const first = node.querySelector(FOCUSABLE)
       ;(first || node).focus({ preventScroll: true })
