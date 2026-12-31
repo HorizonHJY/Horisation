@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import SwipeDeck from './SwipeDeck'
 
 const OPEN = 0.6   // how much of the stack is on screen when it opens
-const FOLD = 0.4   // and when it folds; the gap keeps a resting finger from flipping it
+const FOLD = 0.5   // and when it folds; the gap keeps a resting finger from flipping it
 
 /** Today's picks on the home page: the swipe stack, still, fanned out like a
  *  hand of cards, as one link to /market/swipe. `items` are the deck's

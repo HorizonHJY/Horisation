@@ -21,11 +21,10 @@ jobs:
       - name: Prepare the browser and Chinese fonts, and ffmpeg
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1 bootstrap@5.3.2 @fortawesome/fontawesome-free@6.4.0
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium webkit
           sudo apt-get install -y fonts-noto-cjk ffmpeg
       - name: Build with a mock socket and local copies of the CDN files
         run: |
-          sed -i 's/^const FOLD = 0.4/const FOLD = window.__fold || 0.4/' src/components/StallStack.jsx
           ./node_modules/.bin/vite build --config tests/vite.chatpill.config.js
           cp "$RUNNER_TEMP"/pw/node_modules/bootstrap/dist/{css/bootstrap.min.css,js/bootstrap.bundle.min.js} dist/
           cp -r "$RUNNER_TEMP/pw/node_modules/@fortawesome/fontawesome-free" dist/fa
@@ -44,6 +43,8 @@ jobs:
       - name: Preview
         run: |
           node tests/fold-preview.mjs
+          node tests/home-rail-placement-check.mjs > /tmp/place.txt || { cat /tmp/place.txt; exit 1; }
+          echo PLACEMENT ok
           for d in "$SHOT_DIR"/*/; do
             ffmpeg -v error -f concat -i "$d/frames.txt" -vf fps=60 -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart "${d%/}.mp4"
             rm -r "$d"
