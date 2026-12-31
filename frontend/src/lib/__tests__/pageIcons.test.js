@@ -25,7 +25,7 @@ test('no page head is given an icon', () => {
 test('a page that draws its own title opens it with the words', () => {
   let titles = 0
   for (const [file, text] of pages) {
-    for (const m of text.matchAll(/<h1\b[^>]*className="(?:page-title|tarot__title|bazi__title)"[^>]*>(.{0,60})/g)) {
+    for (const m of text.matchAll(/<h1\b[^>]*>(.{0,60})/g)) {
       titles++
       assert.doesNotMatch(m[1], /^\s*<(?:[A-Z]|i\b|svg\b)/, `${file}: ${m[1]}`)
     }
