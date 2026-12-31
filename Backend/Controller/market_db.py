@@ -24,7 +24,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import aliased, declarative_base, selectinload, sessionmaker, relationship
+from sqlalchemy.orm import aliased, column_property, declarative_base, selectinload, sessionmaker, relationship
 
 from Backend.Service.recurrence import advance_due, parse_days
 from Backend.Service.stickers import clip as clip_stickers
@@ -273,8 +273,8 @@ class ListingClick(Base):
 
 
 class ListingFavorite(Base):
-    """A member's saved listing. Private: only that member reads it, the
-    seller never learns who or how many."""
+    """A member's saved listing. Who saved is private: only that member reads
+    the row. How many saved a listing is public (`Listing.favorite_count`)."""
     __tablename__ = 'listing_favorites'
 
     id         = Column(Integer, primary_key=True, autoincrement=True)
@@ -285,6 +285,17 @@ class ListingFavorite(Base):
     __table_args__ = (
         UniqueConstraint('username', 'listing_id', name='uq_listing_favorites_user_listing'),
     )
+
+
+# How many members saved a listing, read with every Listing row in its own
+# SELECT. Correlated to the listing only, so a join with ListingFavorite
+# (get_favorites) still counts every saver.
+Listing.favorite_count = column_property(
+    select(func.count(ListingFavorite.id))
+    .where(ListingFavorite.listing_id == Listing.id)
+    .correlate_except(ListingFavorite)
+    .scalar_subquery(),
+)
 
 
 class Category(Base):
@@ -1208,6 +1219,7 @@ def _listing_to_dict(listing: Listing, seller_user: 'User | None' = None) -> dic
         'status':           listing.status,
         'reserved_for':     getattr(listing, 'reserved_for', None) or None,
         'view_count':       listing.view_count or 0,
+        'favorite_count':   listing.favorite_count or 0,
         'click_count':      listing.click_count or 0,
         'created_at':       listing.created_at.isoformat(),
         'updated_at':       listing.updated_at.isoformat(),
@@ -1525,7 +1537,7 @@ def count_listings(status: str = 'active', exclusion=None) -> int:
         return query.count()
 
 
-# ── Home rail (Today's shelf) ───────────────────────────────────────────
+# ── Home rail (Today's picks) ───────────────────────────────────────────
 # Three deterministic slots chosen once per (day, seed):
 #   hot    — active + has image, highest view_count (ties: newer wins)
 #   fresh  — active + has image, newest created_at (not already hot)

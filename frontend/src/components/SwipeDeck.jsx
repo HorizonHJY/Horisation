@@ -71,7 +71,8 @@ const REST = { dx: 0, dy: 0, rot: 0, vx: 0 }
  * width or on a flick it leaves; `onSwipe(item, 'left' | 'right')` then runs
  * at once and the caller drops the item from `items`. `canSwipe(item, dir)`
  * returning false springs it back. The ref's `swipe(dir)` does the same for a
- * button or a key. A tap opens the listing.
+ * button or a key, its `focus()` moves the focus to the top card. A tap opens
+ * the listing.
  *
  * Still (`to` given): nothing moves, every card is a link to `to` carrying
  * the top card's id as `state.top`, and two more show so the home page can
@@ -118,7 +119,7 @@ const SwipeDeck = forwardRef(function SwipeDeck({ items, onSwipe, canSwipe, to, 
     setPose(REST)
     onSwipe(item, dir)
   }
-  useImperativeHandle(ref, () => ({ swipe }))
+  useImperativeHandle(ref, () => ({ swipe, focus: () => root.current.querySelector('.swipe-card--0')?.focus() }))
 
   const onPointerDown = (e) => {
     dragged.current = false

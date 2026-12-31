@@ -1565,13 +1565,13 @@ const zh = {
       "skip": "跳过",
       "save": "收藏",
       "undo": "撤销上一张",
-      "done": "今天的看完了",
+      "more": "看更多",
       "again": "再看一遍",
       "toMarket": "去集市",
       "saveFailed": "收藏没成功，请再试一次。"
     },
     "rail": {
-      "title": "今日摊位",
+      "title": "今日推荐",
       "all": "全部",
       "cardAria": "{title} — {price}"
     },
@@ -1845,6 +1845,7 @@ const zh = {
       "open": "打开商品：{title}{status}",
       "sellerListings": "查看 {name} 的商品",
       "views": "{n} 次浏览",
+      "favorites": "{n} 次收藏",
       "reviews": "{n} 条评价",
       "reservedForYouAt": "已为你预留 · {amount}"
     },

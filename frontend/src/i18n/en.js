@@ -1572,13 +1572,13 @@ const en = {
       "skip": "Skip",
       "save": "Save",
       "undo": "Undo last card",
-      "done": "That's all for today",
-      "again": "Go again",
+      "more": "See more",
+      "again": "Look again",
       "toMarket": "Open Market",
       "saveFailed": "Couldn't save it. Please try again."
     },
     "rail": {
-      "title": "Today's shelf",
+      "title": "Today's picks",
       "all": "All",
       "cardAria": "{title} — {price}"
     },
@@ -1863,6 +1863,8 @@ const en = {
       "sellerListings": "View listings from {name}",
       "views_one": "{n} view",
       "views_other": "{n} views",
+      "favorites_one": "{n} save",
+      "favorites_other": "{n} saves",
       "reviews_one": "{n} review",
       "reviews_other": "{n} reviews",
       "reservedForYouAt": "Reserved for you · {amount}"

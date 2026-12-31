@@ -5732,7 +5732,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   .fx-form__dir   { grid-template-columns: 1fr; }
 }
 
-/* ===== Market rail on Home ("Today's shelf"): the head. The stack under it
+/* ===== Market rail on Home ("Today's picks"): the head. The stack under it
    is in components/SwipeDeck.css. */
 .market-rail__head {
   display: flex; align-items: center; justify-content: space-between;
