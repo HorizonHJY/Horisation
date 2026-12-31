@@ -202,6 +202,20 @@ await scenario('keyboard', 1440, async ({ page, grip, picks, check, shot }) => {
   check(await grip.evaluate(el => el === document.activeElement), 'drawing again lost the focus')
   return label
 })
+await scenario('started over out of sight', 1440, async ({ page, shuffle, take, picks, check }) => {
+  await shuffle()
+  await take()
+  await page.evaluate(() => scrollTo(0, 720))
+  await page.locator('.tarot__actions .tarot__btn').focus()
+  await page.keyboard.press('Enter')
+  await sleep(OPEN * 1000 + 600)
+  await page.evaluate(() => scrollTo(0, 0))
+  await sleep(OPEN * 1000 + 900)                    // the shuffle waited for you
+  await page.keyboard.press('ArrowLeft')
+  await sleep(600)
+  await take()
+  check(picks.length === 1 && picks[0].seat === DECK.length - 1, `one to the left was seat ${picks[0]?.seat}`)
+}, { viewport: { width: 1440, height: 420 } })
 await scenario('seat taken', 390, async ({ page, shuffle, grip, take, server409, picks, check, shot }) => {
   await shuffle()
   server409.seat = 0

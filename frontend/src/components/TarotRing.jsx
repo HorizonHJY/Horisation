@@ -97,7 +97,7 @@ function paintSprites(back, { w, h }, scale) {
   // All but the front card stand at one angle, so a card and its shade are one picture.
   const shades = []
   sprites.shaded = (dim, sideOn) => shades[Math.round(dim * SHADES)] ??= sprite(2, g => {
-    face(g)
+    g.save(); g.translate(w / 2, h / 2); put(g, sprites.face); g.restore()
     g.globalAlpha = 0.6 * dim; dark(g)
     g.globalAlpha = sideOn; side(g)
   })
@@ -202,7 +202,7 @@ export default function TarotRing({ total, phase, onShuffle, onTake, takeLabel, 
 
   useEffect(() => {
     if (phase === 'shuffling') {
-      ring.fold = ring.t > RIFFLED          // started over: back to the pile first
+      ring.fold = ring.seen && ring.t > RIFFLED          // started over: back to the pile first
       if (!ring.fold) ring.restart()
     }
     ring.wait = phase === 'done' && !ring.reducedMotion ? GATHER_WAIT : 0
@@ -290,13 +290,13 @@ export default function TarotRing({ total, phase, onShuffle, onTake, takeLabel, 
     image.src = astrolabe
     const watch = new ResizeObserver(fit)
     watch.observe(boxRef.current)
-    const view = new IntersectionObserver(([{ isIntersecting }]) => { ring.seen = isIntersecting; ring.wake() })
+    const view = new IntersectionObserver((seen) => { ring.seen = seen.at(-1).isIntersecting; ring.wake() })
     view.observe(canvasRef.current)
     return () => { watch.disconnect(); view.disconnect(); cancelAnimationFrame(id); image.onload = image.onerror = null; ring.wake = () => {} }
   }, [ring])
 
   // ── The hand ─────────────────────────────────────────────────
-  const live = () => phase === 'choosing' && ring.t === OPEN
+  const live = () => phase === 'choosing' && ring.t === OPEN && !ring.fold
   const rollTo = (to) => { ring.roll = { from: ring.pos, to, s: STEP_S, at: 0 }; ring.wake() }
 
   const onPointerDown = (e) => {
