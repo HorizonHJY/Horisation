@@ -317,7 +317,7 @@ both write endpoints accept an optional `label_zh`.
 
 ### Table: `listing_favorites`
 
-A member's saved listings (the heart on a listing, a right swipe on `/market/swipe`). Private: only that member reads their rows; no seller-facing payload carries who saved or how many.
+A member's saved listings (the heart on a listing, a right swipe on `/market/swipe`). Who saved is private: only that member reads their rows. How many saved a listing is public: every listing dict carries `favorite_count` (`Listing.favorite_count`, a correlated count read in the listing's own SELECT).
 
 | Column | Type | Notes |
 |--------|------|-------|
@@ -462,7 +462,7 @@ Added 2026-12-30 by `gomoku_db.init_gomoku_db()`. The only record of points: a p
 | message_id | TEXT (UUID) | PK，私聊或群聊消息 |
 | username | TEXT | PK，一个人对一条消息只有一个反应 |
 | room | TEXT | `room_key` 或群 id，indexed；删群时一起删 |
-| emoji | TEXT | `frontend/src/lib/reactions.json` 里的 id，只加不改名 |
+| emoji | TEXT | `frontend/src/lib/reactions.json` 里的 id，或 `moreReactions.json` 里的字符（加号里的），只加不改名 |
 | created_at | DATETIME | UTC |
 
 > 2026-12-30 加，启动时自动建表。旧消息没有反应，也没有引用。

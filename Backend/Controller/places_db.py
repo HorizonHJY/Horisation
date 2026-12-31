@@ -1,10 +1,11 @@
 """Curated places in market.db (English only, written by Horizon) and what
 members add to them: one scored comment each, with likes and dislikes."""
 import math
+import unicodedata
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Column, DateTime, Float, Index, Integer, String, Text, func, inspect
+from sqlalchemy import JSON, Column, DateTime, Float, Index, Integer, String, Text, func, inspect, text as sql_text
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import declarative_base, sessionmaker
 
@@ -102,7 +103,13 @@ class PlaceCommentVote(Base):
 
 
 def init_places_db():
-    Base.metadata.create_all(engine)
+    if set(Base.metadata.tables) - set(inspect(engine).get_table_names()):
+        with engine.connect() as conn:
+            # Several workers start at once: one creates the tables, the rest find them.
+            if conn.dialect.name == 'sqlite':
+                conn.exec_driver_sql('BEGIN IMMEDIATE')
+            Base.metadata.create_all(conn)
+            conn.commit()
     _migrate_columns()
 
 
@@ -130,9 +137,9 @@ def _migrate_columns():
 
 
 class PlaceError(Exception):
-    def __init__(self, code, message, status=400):
+    def __init__(self, code, message, status=400, params=None):
         super().__init__(message)
-        self.code, self.status = code, status
+        self.code, self.status, self.params = code, status, params
 
 
 def host_score(place):
@@ -293,6 +300,52 @@ def create_place(payload, created_by):
         s.add(row)
         s.commit()
         return _serialize(row, {})
+
+
+def _name_key(name):
+    return ' '.join(unicodedata.normalize('NFKC', name).casefold().split())
+
+
+MAX_IMPORT = 200
+_CUISINE_BY_NAME = {_name_key(name): c['slug'] for c in CUISINES for name in c.values()}
+
+
+def import_places(text, created_by, save=False):
+    """Restaurants from pasted text, one `name | cuisine | address` per line.
+
+    Returns one result per line: `new`, `skipped` (that name is already listed,
+    or earlier in the text) or `error`. Only with `save` are the new ones
+    created, all in one transaction; the rest never block them."""
+    lines = [(n, line.strip()) for n, line in enumerate(text.split('\n'), 1) if line.strip()] if isinstance(text, str) else []
+    if not 0 < len(lines) <= MAX_IMPORT:
+        raise PlaceError('BAD_IMPORT', f'Send 1 to {MAX_IMPORT} lines of text.', params={'max': MAX_IMPORT})
+    results = []
+    with Session() as s:
+        if save:
+            s.execute(sql_text('BEGIN IMMEDIATE'))   # Two saves at once must not both miss a name.
+        seen = {_name_key(title) for title, in s.query(Place.title)}
+        for number, line in lines:
+            parts = [part.strip() for part in line.replace('｜', '|').split('|')]
+            result = {'line': number, 'text': line}
+            results.append(result)
+            if len(parts) not in (2, 3):
+                result.update(status='error', code='BAD_LINE')
+                continue
+            try:
+                data = _validate({'category': 'restaurant', 'title': parts[0],
+                                  'cuisine': _CUISINE_BY_NAME.get(_name_key(parts[1])), 'address': ''.join(parts[2:])})
+            except PlaceError as error:
+                result.update(status='error', code=error.code)
+                continue
+            key = _name_key(data['title'])
+            result.update({k: data[k] for k in ('title', 'cuisine', 'address')}, status='skipped' if key in seen else 'new')
+            if key not in seen:
+                seen.add(key)
+                if save:
+                    s.add(Place(**data, created_by=created_by))
+        if save:
+            s.commit()
+    return results
 
 
 def update_place(place_id, payload):

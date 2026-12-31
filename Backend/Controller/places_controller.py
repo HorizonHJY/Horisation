@@ -10,7 +10,8 @@ places_bp = Blueprint('places', __name__, url_prefix='/api/places')
 
 @places_bp.errorhandler(db.PlaceError)
 def _place_error(error):
-    return jsonify(ok=False, code=error.code, error=str(error)), error.status
+    params = {'params': error.params} if error.params else {}
+    return jsonify(ok=False, code=error.code, error=str(error), **params), error.status
 
 
 def _body():
@@ -89,6 +90,15 @@ def comment_votes(comment_id):
 @horizon_required
 def create():
     return jsonify(ok=True, place=db.create_place(_body(), request.current_user['username'])), 201
+
+
+@places_bp.route('/import', methods=['POST'])
+@horizon_required
+def import_text():
+    """Preview by default; `save: true` creates the new ones."""
+    body = _body()
+    return jsonify(ok=True, results=db.import_places(
+        body.get('text'), request.current_user['username'], save=body.get('save') is True))
 
 
 @places_bp.route('/<place_id>', methods=['PUT'])

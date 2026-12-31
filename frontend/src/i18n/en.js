@@ -147,6 +147,26 @@ const en = {
     "deleted": "Place deleted.",
     "deleteTitle": "Delete place?",
     "deleteBody": "This place and its cover will be permanently removed.",
+    "import": {
+      "open": "Import",
+      "text": "Restaurants",
+      "preview": "Preview",
+      "edit": "Edit text",
+      "create": "Add {n}",
+      "done": "Done",
+      "line": "Line {n}",
+      "group": {
+        "error": "To fix",
+        "skipped": "Same name, skipped",
+        "new": "To add",
+        "added": "Added"
+      },
+      "problem": {
+        "BAD_LINE": "Write it as: name | cuisine | address",
+        "BAD_CUISINE": "No such cuisine",
+        "BAD_PLACE": "Name is empty or over 80 characters, or the address is over 200"
+      }
+    },
     "field": {
       "category": "Category",
       "cuisine": "Cuisine",
@@ -690,6 +710,7 @@ const en = {
       "quoteGone": "Original message is not available",
       "quoteNotLoaded": "That message is older. Scroll up to find it.",
       "reactedBy": "{emoji}: {names}",
+      "moreReactions": "More emoji",
       "failed": "That did not work. Try again.",
       "react": {
         "like": "Like",
@@ -1617,13 +1638,13 @@ const en = {
       "skip": "Skip",
       "save": "Save",
       "undo": "Undo last card",
-      "done": "That's all for today",
-      "again": "Go again",
+      "more": "See more",
+      "again": "Look again",
       "toMarket": "Open Market",
       "saveFailed": "Couldn't save it. Please try again."
     },
     "rail": {
-      "title": "Today's shelf",
+      "title": "Today's picks",
       "all": "All",
       "cardAria": "{title} — {price}"
     },
@@ -1908,6 +1929,8 @@ const en = {
       "sellerListings": "View listings from {name}",
       "views_one": "{n} view",
       "views_other": "{n} views",
+      "favorites_one": "{n} save",
+      "favorites_other": "{n} saves",
       "reviews_one": "{n} review",
       "reviews_other": "{n} reviews",
       "reservedForYouAt": "Reserved for you · {amount}"
@@ -2524,6 +2547,7 @@ const en = {
     "COMMENT_HIDDEN": "Your comment was hidden, so it cannot be changed.",
     "BAD_VOTE": "That did not go through. Try again.",
     "OWN_COMMENT": "You cannot vote on your own comment.",
+    "BAD_IMPORT": "Paste 1 to {max} lines at a time.",
     "BAD_CUISINE": "Choose a cuisine for restaurants only.",
     "BAD_CATEGORY": "Choose a valid category.",
     "BAD_DUE_TIME": "Time must be HH:MM (24-hour).",

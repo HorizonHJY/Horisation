@@ -346,7 +346,7 @@ def mark_market_seen():
     return jsonify({'ok': True, **payload, 'count': 0})
 
 
-# ── Home rail (Today's shelf / 今日摄位) ────────────────────────────────────────
+# ── Home rail (Today's picks / 今日推荐) ────────────────────────────────────────
 # Three slots — hot / fresh / rotate — chosen once per (day, seed). Open to
 # guests. Same day + same seed returns the same three; a different seed only
 # moves the rotate slot. The *choice* is cached in-process for ~5 min so a
@@ -459,7 +459,7 @@ def rail_deck():
     return jsonify({'ok': True, 'day': day, 'items': items})
 
 
-# ── Favourites (private to the member who saved) ──────────────────────────────
+# ── Favourites (who saved is private; the count is on the listing) ────────────
 
 @market_bp.route('/listings/<listing_id>/favorite', methods=['PUT'])
 @login_required

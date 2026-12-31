@@ -341,12 +341,12 @@ def test_migration_from_the_old_table_keeps_data_and_reruns(client, tmp_path, mo
     monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
     # Several workers start together, then a restart.
     with ThreadPoolExecutor(4) as pool:
-        list(pool.map(lambda _: db._migrate_columns(), range(4)))
+        list(pool.map(lambda _: db.init_places_db(), range(4)))
     db.init_places_db()
     # A normal start takes no write lock: it works while another writer holds it.
     with engine.connect() as writer:
         writer.exec_driver_sql('BEGIN IMMEDIATE')
-        db._migrate_columns()
+        db.init_places_db()
         writer.rollback()
     columns = [c['name'] for c in inspect(engine).get_columns('places')]
     assert columns == old_columns + ['price_per_person', 'rating_value', 'rating_taste', 'rating_portion', 'top_dishes']

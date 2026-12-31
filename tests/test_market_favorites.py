@@ -2,8 +2,9 @@
 
 Run:  python -m pytest tests/test_market_favorites.py -q
 
-- saving is idempotent, private to the saver, refused on your own, a missing,
-  blocked, hidden or unavailable listing;
+- saving is idempotent, refused on your own, a missing, blocked, hidden or
+  unavailable listing; who saved is private, how many is on every listing
+  dict (`favorite_count`) at no extra query per listing;
 - the saved list is newest saved first, keeps reserved and sold, drops paused
   and deleted, and its rows go with the listing or the account;
 - the deck opens with exactly what `/rail` (seed 0) shows, continues in the
@@ -14,7 +15,7 @@ from datetime import datetime, timedelta
 
 import pytest
 from flask import Flask
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from Backend.Controller import market_controller as mc
@@ -126,8 +127,40 @@ def test_favourites_are_private(site):
     site.call('other', 'PUT', f'/listings/{lid}/favorite')
     assert _rows() == 2
     after = [site.call('seller', 'GET', path) for path in paths]
-    assert after == before                       # a second saver changes nothing the seller reads
-    assert 'favor' not in str(after).lower() and 'buyer' not in str(after).lower()
+    assert before[1]['listing']['favorite_count'] == 1 and after[1]['listing']['favorite_count'] == 2
+    count = lambda payloads: str(payloads).replace("'favorite_count': 2", "'favorite_count': 1")
+    assert count(after) == count(before)         # a second saver changes the count and nothing else
+    assert 'buyer' not in str(after).lower() and 'other' not in str(after).lower()   # never who
+
+
+def test_every_listing_dict_carries_how_many_saved(site):
+    a, b = _listing(name='A', views=9), _listing(name='B')
+    site.call('buyer', 'PUT', f'/listings/{a}/favorite')
+    site.call('other', 'PUT', f'/listings/{a}/favorite')
+    counts = lambda who, path: {l['id']: l['favorite_count'] for l in site.call(who, 'GET', path)['listings']}
+    assert counts(None, '/listings') == counts('seller', '/my') == {a: 2, b: 0}
+    assert counts('buyer', '/favorites') == {a: 2}           # every saver, not only the one joined on
+    assert site.call(None, 'GET', f'/listings/{a}?track=0')['listing']['favorite_count'] == 2
+    assert {it['id']: it['favorite_count'] for it in site.call(None, 'GET', '/rail/deck')['items']} == {a: 2, b: 0}
+    site.call('other', 'DELETE', f'/listings/{a}/favorite')
+    assert counts(None, '/listings')[a] == 1
+    site.call('seller', 'POST', f'/listings/{a}/pause')      # the stranger's stub of a paused listing is unchanged
+    assert 'favorite_count' not in site.call('buyer', 'GET', f'/listings/{a}')['listing']
+
+
+def test_the_count_costs_no_query_per_listing(site):
+    def counting():                              # statements that read listing_favorites
+        seen = []
+        note = lambda conn, cursor, statement, *rest: seen.append(statement)
+        event.listen(db.engine, 'before_cursor_execute', note)
+        listings = site.call(None, 'GET', '/listings')['listings']
+        event.remove(db.engine, 'before_cursor_execute', note)
+        return len(listings), sum('listing_favorites' in statement for statement in seen)
+    _listing(name='L0')
+    _, one = counting()
+    for i in range(1, 9):
+        _listing(name=f'L{i}')
+    assert counting() == (9, one) and one <= 2     # the page and its total
 
 
 def test_blocked_and_hidden_listings_cannot_be_saved_or_read_back(site):

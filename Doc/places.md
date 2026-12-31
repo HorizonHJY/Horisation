@@ -78,6 +78,13 @@ Only `role === 'horizon'` sees write controls, and every write API independently
 requires that exact role (an admin or a user named `horizon` is not sufficient).
 
 - The index header has one **+ Add place** entry. Its large modal starts closed.
+- **Import** (index header, `components/PlacesImport.jsx`): paste text, preview, add. One
+  restaurant per line, `name | cuisine | address` (`|` or `｜`, address optional). The cuisine
+  is its Chinese label, English label or slug from `CUISINES`, any case or width. A name already listed,
+  or earlier in the text, is skipped (case, width and spacing ignored); a wrong line is marked
+  with its number and reason and does not hold up the rest. New ones are published at once, with
+  no cover or rating, in one transaction. At most 200 lines (`MAX_IMPORT`). The server reads the
+  text for the preview and again on saving, so sending the same text twice adds nothing.
 - The detail header has one **Edit** and one **Delete** entry. Deletion uses the
   shared confirmation dialog. No System Management entry.
 - The form has sections: basics, address and price, rating, top dishes, content, cover and
@@ -113,6 +120,7 @@ image errors can include translation `params`.
 | PUT | `/api/places/comments/<id>/vote` | login | `{value: 1, -1 or 0}`; `comment` |
 | GET | `/api/places/comments/<id>/votes` | horizon | `votes`: who and which |
 | POST | `/api/places` (also trailing slash) | horizon | 201, `place` |
+| POST | `/api/places/import` | horizon | body `text`, `save` (default false: preview only); `results`, one per line: `line`, `text`, `status` (`new` / `skipped` / `error`), then `title`, `cuisine`, `address`, or `code` (`BAD_LINE`, `BAD_CUISINE`, `BAD_PLACE`) |
 | PUT | `/api/places/<id>` | horizon | `place` (partial update) |
 | DELETE | `/api/places/<id>` | horizon | `ok`; removes stored cover, comments and votes |
 | POST | `/api/places/<id>/cover` | horizon | multipart `cover`; `place` |
@@ -128,7 +136,7 @@ Restaurant-only fields on a trail or guide are `BAD_PLACE`. `link_url`, `price_l
 Validation runs on merged values for PUT, so partial updates cannot bypass it.
 
 Codes: `HORIZON_REQUIRED`, `COMMENT_HIDDEN` (403), `PLACE_NOT_FOUND`, `COMMENT_NOT_FOUND` (404), `BAD_CATEGORY`,
-`BAD_CUISINE`, `BAD_PLACE`, `BAD_COMMENT`, `BAD_VOTE`, `OWN_COMMENT`, `INVALID_JSON`, `IMAGE_REQUIRED`,
+`BAD_CUISINE`, `BAD_PLACE`, `BAD_IMPORT` (`params.max`), `BAD_COMMENT`, `BAD_VOTE`, `OWN_COMMENT`, `INVALID_JSON`, `IMAGE_REQUIRED`,
 `IMAGE_TYPE`, `IMAGE_TOO_LARGE` (400), `COVER_UPLOAD_FAILED` (502).
 
 ## Storage and verification
@@ -148,6 +156,8 @@ npm run build
 # From the repo root (starts isolated Vite with the shared fake socket):
 CHROME_PATH='<full Chromium executable>' PLAYWRIGHT_MODULE='<installed Playwright module>' node frontend/tests/places-ui-check.mjs
 ```
+
+`frontend/tests/places-import-check.mjs` (same env) walks the import: paste, preview, add, fix the wrong line.
 
 The UI check mocks API data and covers 390/1440 × en/zh × horizon/member ×
 light/dark: section cards, grouping, counts, comments (fold, vote, report, who voted, write,

@@ -148,6 +148,26 @@ const zh = {
     "deleted": "好去处已删除。",
     "deleteTitle": "删除好去处？",
     "deleteBody": "此条目及其封面将被永久删除。",
+    "import": {
+      "open": "批量导入",
+      "text": "店铺",
+      "preview": "预览",
+      "edit": "修改文字",
+      "create": "新建 {n} 家",
+      "done": "完成",
+      "line": "第 {n} 行",
+      "group": {
+        "error": "要改",
+        "skipped": "同名，跳过",
+        "new": "新建",
+        "added": "已新建"
+      },
+      "problem": {
+        "BAD_LINE": "要写成：店名 | 菜系 | 地址",
+        "BAD_CUISINE": "没有这个菜系",
+        "BAD_PLACE": "店名是空的或超过 80 字，或者地址超过 200 字"
+      }
+    },
     "field": {
       "category": "分类",
       "cuisine": "菜系",
@@ -689,6 +709,7 @@ const zh = {
       "quoteGone": "原消息已不可见",
       "quoteNotLoaded": "原消息比较早，往上翻就能看到。",
       "reactedBy": "{emoji}：{names}",
+      "moreReactions": "更多表情",
       "failed": "操作没有成功，请重试。",
       "react": {
         "like": "赞",
@@ -1610,13 +1631,13 @@ const zh = {
       "skip": "跳过",
       "save": "收藏",
       "undo": "撤销上一张",
-      "done": "今天的看完了",
+      "more": "看更多",
       "again": "再看一遍",
       "toMarket": "去集市",
       "saveFailed": "收藏没成功，请再试一次。"
     },
     "rail": {
-      "title": "今日摊位",
+      "title": "今日推荐",
       "all": "全部",
       "cardAria": "{title} — {price}"
     },
@@ -1890,6 +1911,7 @@ const zh = {
       "open": "打开商品：{title}{status}",
       "sellerListings": "查看 {name} 的商品",
       "views": "{n} 次浏览",
+      "favorites": "{n} 次收藏",
       "reviews": "{n} 条评价",
       "reservedForYouAt": "已为你预留 · {amount}"
     },
@@ -2489,6 +2511,7 @@ const zh = {
     "COMMENT_HIDDEN": "你的评论已被隐藏，不能再改。",
     "BAD_VOTE": "没点成功，请再试一次。",
     "OWN_COMMENT": "不能给自己的评论点赞或踩。",
+    "BAD_IMPORT": "一次贴 1 到 {max} 行。",
     "BAD_CUISINE": "餐厅必须选择菜系，其他分类不设菜系。",
     "BAD_CATEGORY": "请选择有效分类。",
     "BAD_DUE_TIME": "时间必须是 HH:MM（24 小时制）。",
