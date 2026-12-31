@@ -379,10 +379,11 @@ function AuthProvider({ children }) {
     setGuest(true)
   }, [])
   /* `action` is a short noun the modal names in its sentence
-     ("to post, you need an account"); it is UI copy, not a permission check. */
-  const requireAuth = useCallback((action) => {
+     ("to post, you need an account"); it is UI copy, not a permission check.
+     `next` is where signing in or registering from the prompt lands. */
+  const requireAuth = useCallback((action, next) => {
     if (user) return true
-    setSignUpPrompt({ action: action || null })
+    setSignUpPrompt({ action: action || null, next })
     return false
   }, [user])
   const dismissSignUpPrompt = useCallback(() => setSignUpPrompt(null), [])
@@ -523,7 +524,7 @@ function SignUpPrompt() {
   const go = (path) => {
     dismissSignUpPrompt()
     if (expired) logout()
-    navigate(path)
+    navigate(signUpPrompt.next ? `${path}?next=${encodeURIComponent(signUpPrompt.next)}` : path)
   }
   return (
     <div

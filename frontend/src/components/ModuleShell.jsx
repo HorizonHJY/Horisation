@@ -37,8 +37,9 @@ export function Toast({ toast, assertive = false }) {
 
 // ── Tab bar ───────────────────────────────────────────────────────────────────
 /** The one section switch of the site. `tabs` is [{ key, label, icon?, badge?,
- *  to?, end? }]: `icon` is a Font Awesome name, a numeric `badge` is the red
- *  count after the label, and tabs with a `to` are links to other pages. */
+ *  to?, end?, onClick? }]: `icon` is a Font Awesome name, a numeric `badge` is the red
+ *  count after the label, and tabs with a `to` are links to other pages (`end`
+ *  and `onClick` are for those). */
 export function TabBar({ name, tabs, value, onChange, label, disabled, className = 'mb-4' }) {
   const { fmt } = useI18n()
   const inner = tab => (
@@ -50,7 +51,7 @@ export function TabBar({ name, tabs, value, onChange, label, disabled, className
   )
   if (tabs[0].to) return (
     <nav className={`radio-inputs ${className}`} aria-label={label}>
-      {tabs.map(tab => <NavLink className="radio" key={tab.key} to={tab.to} end={tab.end}>{inner(tab)}</NavLink>)}
+      {tabs.map(tab => <NavLink className="radio" key={tab.key} to={tab.to} end={tab.end} onClick={tab.onClick}>{inner(tab)}</NavLink>)}
     </nav>
   )
   const pick = (e, key) => {
