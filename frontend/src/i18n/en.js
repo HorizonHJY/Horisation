@@ -691,8 +691,12 @@ const en = {
     "menu": {
       "moreFor": "More for {name}",
       "viewProfile": "View profile",
+      "remark": "Edit private name",
       "removeFriend": "Remove friend",
       "addFriend": "Add friend"
+    },
+    "remark": {
+      "title": "Private name"
     },
     "msg": {
       "actions": "Message actions",
@@ -2542,7 +2546,6 @@ const en = {
     "ANON_LIMIT_REACHED": "You can post up to {max} anonymous messages a day.",
     "CONTENT_BLOCKED": "This content is blocked.",
     "BLOCKED": "Interaction unavailable.",
-    "NOT_FRIENDS": "You can only give cards to friends.",
     "SPARE_GONE": "This card has already been given away.",
     "BAD_BIRTHDAY": "Choose a valid solar birthday and name.",
     "BAD_LUNAR_DATE": "Choose a valid lunar date and leap month for that birth year.",
@@ -2570,6 +2573,7 @@ const en = {
     "REPEAT_NEEDS_DATE": "A repeating memo needs a due date.",
     "REPEAT_DATE_NOT_IN_DAYS": "The due date must fall on one of the chosen weekdays.",
     "GENERIC": "Something went wrong. Please try again.",
+    "NOT_FRIENDS": "You two are not friends any more.",
     "LOGIN_REQUIRED": "Please sign in first.",
     "INVALID_SESSION": "Your session has expired. Please sign in again.",
     "SLUG_LABEL_REQUIRED": "Slug and English name are required.",

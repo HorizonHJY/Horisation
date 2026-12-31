@@ -19,7 +19,7 @@ export default function GiveFace({ face, spare, onGiven, onClose }) {
     setBusy(true); setError('')
     const d = await api.post(`/api/tarot/spares/${spare}/give`, { to: friend.username })
     setBusy(false)
-    if (d.ok) setGiven(friend.name)
+    if (d.ok) setGiven(friend.remark || friend.name)
     else setError(errText(d, t))
     if (d.ok || d.code === 'SPARE_GONE') onGiven?.()      // the deck behind is out of date
   }

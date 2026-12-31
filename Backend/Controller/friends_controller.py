@@ -141,9 +141,14 @@ def get_friends():
     label: the bill friend picker feeds the chosen person straight into a
     ledger every member of that bill reads, so it uses the raw field and
     falls back to the neutral "Member" itself.
+
+    `remark` is the caller's private name for that friend. No
+    other read carries it; whatever other people will read keeps the
+    friend's own name.
     """
     me      = request.current_user['username']
     friends = market_db.get_friends(me)
+    remarks = market_db.get_friend_remarks(me)
     users   = user_manager._load_users()
     result  = []
     for username in friends:
@@ -151,6 +156,7 @@ def get_friends():
         if u:
             result.append({**_enrich_user(u),
                            'display_name_raw': market_db.db_display_name(username),
+                           'remark': remarks.get(username, ''),
                            'contact_access': market_db.has_contact_access(me, username)})
     return jsonify({'ok': True, 'friends': result})
 
@@ -192,6 +198,21 @@ def unfriend(username):
     if not market_db.remove_friend(me, username):
         return jsonify({'ok': False, 'error': 'Not friends'}), 404
     return jsonify({'ok': True})
+
+
+@friends_bp.route('/<username>/remark', methods=['PUT'])
+@login_required
+def set_remark(username):
+    """Set the caller's private name for a friend; an empty one clears it."""
+    remark = (request.get_json(silent=True) or {}).get('remark')
+    if not isinstance(remark, str):
+        return jsonify({'ok': False, 'error': 'remark must be text'}), 400
+    remark = ' '.join(remark.split())
+    if len(remark) > market_db.FRIEND_REMARK_MAX:
+        return jsonify({'ok': False, 'error': f'At most {market_db.FRIEND_REMARK_MAX} characters.'}), 400
+    if not market_db.set_friend_remark(request.current_user['username'], username, remark):
+        return jsonify({'ok': False, 'code': 'NOT_FRIENDS', 'error': 'Not friends'}), 403
+    return jsonify({'ok': True, 'remark': remark})
 
 
 @friends_bp.route('/<username>/contact', methods=['GET'])

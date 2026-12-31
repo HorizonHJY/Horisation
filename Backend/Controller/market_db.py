@@ -554,6 +554,10 @@ def _migrate_columns():
         # Quoted replies and recall in private chat.
         "ALTER TABLE private_chat_messages ADD COLUMN reply_to_id VARCHAR(36)",
         "ALTER TABLE private_chat_messages ADD COLUMN deleted_at DATETIME",
+
+        # Private remarks on a friend, one per side of the pair.
+        "ALTER TABLE friendships ADD COLUMN remark_a VARCHAR(30)",
+        "ALTER TABLE friendships ADD COLUMN remark_b VARCHAR(30)",
     ]
     with Session() as s:
         for stmt in stmts:
@@ -1013,6 +1017,8 @@ def db_delete_user(username: str) -> bool:
         if not u:
             return False
         s.query(UserSeenMark).filter_by(username=username).delete()
+        s.query(Friendship).filter(or_(Friendship.user_a == username, Friendship.user_b == username)).update(
+            {'remark_a': None, 'remark_b': None}, synchronize_session=False)
         s.query(GomokuScore).filter_by(username=username).delete()   # whoever takes the name next starts at 0
         s.query(ListingFavorite).filter_by(username=username).delete()
         s.query(PlaceCommentVote).filter_by(username=username).delete()
@@ -2599,6 +2605,9 @@ class FriendRequest(Base):
                         onupdate=lambda: datetime.now(timezone.utc))
 
 
+FRIEND_REMARK_MAX = 30
+
+
 class Friendship(Base):
     __tablename__ = 'friendships'
 
@@ -2606,6 +2615,10 @@ class Friendship(Base):
     user_a     = Column(String(100), nullable=False, index=True)  # lexicographically smaller
     user_b     = Column(String(100), nullable=False, index=True)
     created_at = Column(DateTime,    nullable=False, default=lambda: datetime.now(timezone.utc))
+    # What each side calls the other. Private to its writer: read them only
+    # through get_friend_remarks. They leave with the row on unfriend.
+    remark_a   = Column(String(FRIEND_REMARK_MAX))  # user_a's name for user_b
+    remark_b   = Column(String(FRIEND_REMARK_MAX))  # user_b's name for user_a
 
 
 class PrivateChatMessage(Base):
@@ -3230,6 +3243,24 @@ def get_friends(username: str) -> list:
             (Friendship.user_a == username) | (Friendship.user_b == username)
         ).all()
         return [r.user_b if r.user_a == username else r.user_a for r in rows]
+
+
+def get_friend_remarks(owner: str) -> dict:
+    """{friend: remark} as `owner` wrote them. Only `owner` may ever see it."""
+    with Session() as s:
+        rows = s.query(Friendship).filter(or_(Friendship.user_a == owner, Friendship.user_b == owner)).all()
+        both = [(r.user_b, r.remark_a) if r.user_a == owner else (r.user_a, r.remark_b) for r in rows]
+        return {friend: remark for friend, remark in both if remark}
+
+
+def set_friend_remark(owner: str, friend: str, remark: str) -> bool:
+    """Write or clear (`''`) what `owner` calls `friend`. False if not friends."""
+    ua, ub = _friend_pair(owner, friend)
+    with Session() as s:
+        n = s.query(Friendship).filter_by(user_a=ua, user_b=ub).update(
+            {'remark_a' if owner == ua else 'remark_b': remark or None})
+        s.commit()
+        return n > 0
 
 
 def get_friend_suggestions(username: str, limit: int = 10) -> list:

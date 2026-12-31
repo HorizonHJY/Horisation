@@ -109,6 +109,10 @@ for (const { name, width, height, touch, theme, lang } of [
     await press(page.locator('.fr-sec--fold'))
     await page.locator('.fr-rail .search input').fill('周末')
     check(await page.locator('.fr-sec--fold').isDisabled(), 'the heading can be folded while searching, with nothing to see')
+    for (const q of ['攀岩', 'Leo']) {                 // my remark for a friend, and their own name
+      await page.locator('.fr-rail .search input').fill(q)
+      check(await page.locator('.fr-conv', { hasText: '攀岩搭子' }).count() === 1, `searching ${q} does not find the friend`)
+    }
     await page.locator('.fr-rail .search input').fill('')
 
     // ── A private chat ──
