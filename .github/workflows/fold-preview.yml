@@ -21,7 +21,7 @@ jobs:
       - name: Prepare the browser and Chinese fonts, and ffmpeg
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1 bootstrap@5.3.2 @fortawesome/fontawesome-free@6.4.0
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium webkit
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
           sudo apt-get install -y fonts-noto-cjk ffmpeg
       - name: Build with a mock socket and local copies of the CDN files
         run: |

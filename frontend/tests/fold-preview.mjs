@@ -30,39 +30,19 @@ async function open(browser, { w = 390, h = 844, guest = false, poll = false, re
   await sleep(1500)
   return { c, p }
 }
-const probe = p => p.evaluate(async () => {
-  const q = s => document.querySelector(s), st = q('.stall-stack'), tick = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 20))))
-  const go = async y => { scrollTo({ top: y, behavior: 'instant' }); await tick() }
-  const at = () => { const r = st.getBoundingClientRect(), box = s => { const e = q(s)?.getBoundingClientRect(); return e && [Math.round(e.top), Math.round(e.bottom)] }
-    return { y: Math.round(scrollY), open: st.classList.contains('is-seen'), stack: [Math.round(r.top), Math.round(r.bottom)], onScreen: +(Math.max(0, Math.min(innerHeight, r.bottom) - Math.max(0, r.top)) / r.height).toFixed(2), weather: box('.awc-card'), tarot: (e => e && [Math.round(e.top), Math.round(e.bottom)])(q('.daily-ask')?.parentElement.closest('.home-stack > *, [class*=daily-card], .soft-card')?.getBoundingClientRect()), rail: box('.market-rail__head'), dockTop: Math.round(q('.glass-dock')?.getBoundingClientRect().top || 0) } }
-  const out = { load: at() }; const max = document.documentElement.scrollHeight - innerHeight
-  let y = 0; for (; y <= max; y += 6) { await go(y); if (st.classList.contains('is-seen')) break } out.opened = at()
-  await go(max); out.bottom = at()
-  for (y = max; y >= 0; y -= 6) { await go(y); if (!st.classList.contains('is-seen')) break } out.folded = at()
-  // A finger resting at the fold point: 30px either way, ten times.
-  let flips = 0; const mo = new MutationObserver(m => { flips += m.length }); mo.observe(st, { attributes: true, attributeFilter: ['class'] })
-  const y0 = scrollY; for (let i = 0; i < 10; i++) { await go(y0 + 30); await go(Math.max(0, y0 - 30)) } out.flipsWhileJittering = flips
-  await go(0); out.top = at(); await go(max); out.again = at().open
-  // Leaving over the top: make the page longer.
-  st.closest('.home-stack').style.paddingBottom = '2000px'; await go(max + 1500); out.overTheTop = at(); mo.disconnect()
-  return out
-})
-for (const engine of ['chromium', 'webkit']) {
-  const b = await pw[engine].launch(engine === 'chromium' ? { executablePath: process.env.CHROME_PATH } : {})
-  await Promise.all([['member', {}], ['mini', { w: 375, h: 667 }], ['member+poll', { poll: true }], ['member-safari', { h: 664 }], ['guest', { guest: true }], ['guest-safari', { guest: true, h: 664 }], ['member-big', { w: 430, h: 932 }], ['guest-big', { w: 430, h: 932, guest: true }], ['landscape', { w: 844, h: 340 }], ['desktop', { w: 1440, h: 900, mobile: false }], ['reduced', { reduce: true }]].map(async ([n, o]) => {
-    const { c, p } = await open(b, { ...o, dpr: 1 })
-    const r = await probe(p)
-    if (n === 'reduced') { await p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await sleep(300); r.turnedAtTop = await p.evaluate(() => getComputedStyle(document.querySelector('.stall-stack .swipe-card--1')).transform) }
-    console.log(engine, n, JSON.stringify(r)); await c.close()
-  }))
-  await b.close()
+// One finger: down, a smooth move over d px, a short rest, up (so there is no fling).
+const finger = cdp => async (d, speed) => {
+  const y0 = d < 0 ? 720 : 180, ms = Math.abs(d) / speed * 1000, t0 = performance.now(), pt = y => [{ x: 30, y: Math.round(y) }]
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(y0) })
+  for (let k = 0; k < 1;) { k = Math.min(1, (performance.now() - t0) / ms); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(y0 + d * (3 * k * k - 2 * k * k * k)) }); await sleep(8) }
+  await sleep(120); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 const b = await pw.chromium.launch({ executablePath: process.env.CHROME_PATH })
 {
   const { c, p } = await open(b), cdp = await c.newCDPSession(p)
   await p.evaluate(() => { const st = document.querySelector('.stall-stack'), a = n => { const m = new DOMMatrix(getComputedStyle(st.querySelector('.swipe-card--' + n)).transform); return +(Math.atan2(m.b, m.a) * 180 / Math.PI).toFixed(3) }
     window.__t = []; const t0 = performance.now(); (function f() { window.__t.push([Math.round(performance.now() - t0), +scrollY.toFixed(1), +st.classList.contains('is-seen'), a(1), a(2)]); requestAnimationFrame(f) })() })
-  const swipe = (d, speed) => cdp.send('Input.synthesizeScrollGesture', { x: 195, y: d < 0 ? 640 : 260, yDistance: d, speed, gestureSourceType: 'touch', preventFling: true })
+  const swipe = finger(cdp)
   await sleep(700)
   for (let i = 0; i < 2; i++) { await swipe(-420, 620); await swipe(-420, 620); await sleep(1300); await swipe(330, 420); await sleep(700); await swipe(400, 520); await swipe(200, 520); await sleep(800) }
   await swipe(-420, 620); await swipe(-420, 620); await sleep(1500)
@@ -78,7 +58,7 @@ for (const [name, o] of [['fold', {}]]) {
   const frames = []
   cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => { frames.push({ data, at: metadata.timestamp }); cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {}) })
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 90 })
-  const swipe = (d, speed) => cdp.send('Input.synthesizeScrollGesture', { x: 195, y: d < 0 ? 640 : 260, yDistance: d, speed, gestureSourceType: 'touch', preventFling: true })
+  const swipe = finger(cdp)
   await sleep(700)
   for (let i = 0; i < 2; i++) { await swipe(-420, 620); await swipe(-420, 620); await sleep(1300); await swipe(330, 420); await sleep(700); await swipe(400, 520); await swipe(200, 520); await sleep(800) }
   await swipe(-420, 620); await swipe(-420, 620); await sleep(1500)
