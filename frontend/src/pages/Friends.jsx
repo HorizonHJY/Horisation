@@ -2214,7 +2214,7 @@ export default function Friends() {
               {chatRows.map(c => (
                 <ChatRow key={c.username} current={activeChat?.username === c.username}
                          avatar={<Avatar display={nameOf(c)} avatar={c.avatar_url} size={44} online={onlineSet.has(c.username)} />}
-                         name={nameOf(c)} time={listTime(c.last_at, t, fmt, lang)} count={c.unread}
+                         name={nameOf(c)} time={listTime(c.last_at, t, fmt)} count={c.unread}
                          last={<StickerText text={previewText(c.last_content, c.last_sender === user.username, t, fmt, lang)} />}
                          onClick={() => openChat(c)}>
                   {!c.is_friend && (

@@ -172,6 +172,16 @@ for (const lang of ['zh', 'en']) {
     if (width === 390) {
       await page.evaluate(() => document.querySelector('.market-rail').scrollIntoView({ block: 'start' }))
       await page.screenshot({ path: path.join(OUT, `home-rail-${lang}-390-strip.png`), fullPage: false })
+      // The fan: open down here, folded once back up at the weather, open again.
+      for (const [y, open] of [[1e4, true], [0, false], [1e4, true]]) {
+        await page.evaluate(top => window.scrollTo({ top, behavior: 'instant' }), y)
+        await page.waitForTimeout(800)
+        const [seen, turn] = await page.evaluate(() => [
+          !!document.querySelector('.stall-stack.is-seen'),
+          getComputedStyle(document.querySelector('.stall-stack .swipe-card--1')).transform.split(',')[1] > 0.01,
+        ])
+        check(seen === open && turn === open, `fan at ${y ? 'the bottom' : 'the top'}: is-seen ${seen}, turned ${turn}`)
+      }
     }
     await context.close()
   }
