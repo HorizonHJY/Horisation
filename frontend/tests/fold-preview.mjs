@@ -16,7 +16,7 @@ async function open(browser, { w = 390, h = 844, guest = false, poll = false, re
   const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block', locale: 'zh-CN', timezoneId: 'America/Chicago', reducedMotion: reduce ? 'reduce' : 'no-preference' })
   await mockApi(c, { loggedIn: !guest, user })
   await mockWeather(c)
-  await c.route('**/api/tarot/daily', json({ ok: true, daily: { day: '2026-12-31', card: { ...sun }, upright: true, revealed: true, source: 'ai', text: '今天适合把搁着的事摊开来说。先做最小的一件，剩下的会跟着动起来。' } }))
+  await c.route('**/api/tarot/daily', json({ ok: true, daily: { day: '2026-12-31', card: { ...sun }, upright: true, revealed: true, faces: { due: false, step: 3, reward_days: [3, 5, 7] }, source: 'ai', text: '今天适合把搁着的事摊开来说。先做最小的一件，剩下的会跟着动起来。' } }))
   await c.route('**/api/market/rail/deck', json({ ok: true, items, limit: 5 }))
   await c.route('**/api/polls/current', json(poll ? POLL : { ok: true, poll: null }))
   await c.route('https://raw.githubusercontent.com/**', r => r.fulfill({ contentType: 'image/jpeg', body: pics[r.request().url()] }))
@@ -34,7 +34,7 @@ const probe = p => p.evaluate(async () => {
   const q = s => document.querySelector(s), st = q('.stall-stack'), tick = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 20))))
   const go = async y => { scrollTo({ top: y, behavior: 'instant' }); await tick() }
   const at = () => { const r = st.getBoundingClientRect(), box = s => { const e = q(s)?.getBoundingClientRect(); return e && [Math.round(e.top), Math.round(e.bottom)] }
-    return { y: Math.round(scrollY), open: st.classList.contains('is-seen'), stack: [Math.round(r.top), Math.round(r.bottom)], onScreen: +(Math.max(0, Math.min(innerHeight, r.bottom) - Math.max(0, r.top)) / r.height).toFixed(2), weather: box('.awc-card'), tarot: box('.tarot-flip'), dockTop: Math.round(q('.glass-dock')?.getBoundingClientRect().top || 0) } }
+    return { y: Math.round(scrollY), open: st.classList.contains('is-seen'), stack: [Math.round(r.top), Math.round(r.bottom)], onScreen: +(Math.max(0, Math.min(innerHeight, r.bottom) - Math.max(0, r.top)) / r.height).toFixed(2), weather: box('.awc-card'), tarot: (e => e && [Math.round(e.top), Math.round(e.bottom)])(q('.daily-ask')?.parentElement.closest('.home-stack > *, [class*=daily-card], .soft-card')?.getBoundingClientRect()), rail: box('.market-rail__head'), dockTop: Math.round(q('.glass-dock')?.getBoundingClientRect().top || 0) } }
   const out = { load: at() }; const max = document.documentElement.scrollHeight - innerHeight
   let y = 0; for (; y <= max; y += 6) { await go(y); if (st.classList.contains('is-seen')) break } out.opened = at()
   await go(max); out.bottom = at()
@@ -49,7 +49,7 @@ const probe = p => p.evaluate(async () => {
 })
 for (const engine of ['chromium', 'webkit']) {
   const b = await pw[engine].launch(engine === 'chromium' ? { executablePath: process.env.CHROME_PATH } : {})
-  await Promise.all([['member', {}], ['member+poll', { poll: true }], ['member-safari', { h: 664 }], ['guest', { guest: true }], ['guest-safari', { guest: true, h: 664 }], ['member-big', { w: 430, h: 932 }], ['guest-big', { w: 430, h: 932, guest: true }], ['landscape', { w: 844, h: 340 }], ['desktop', { w: 1440, h: 900, mobile: false }], ['reduced', { reduce: true }]].map(async ([n, o]) => {
+  await Promise.all([['member', {}], ['mini', { w: 375, h: 667 }], ['member+poll', { poll: true }], ['member-safari', { h: 664 }], ['guest', { guest: true }], ['guest-safari', { guest: true, h: 664 }], ['member-big', { w: 430, h: 932 }], ['guest-big', { w: 430, h: 932, guest: true }], ['landscape', { w: 844, h: 340 }], ['desktop', { w: 1440, h: 900, mobile: false }], ['reduced', { reduce: true }]].map(async ([n, o]) => {
     const { c, p } = await open(b, { ...o, dpr: 1 })
     const r = await probe(p)
     if (n === 'reduced') { await p.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await sleep(300); r.turnedAtTop = await p.evaluate(() => getComputedStyle(document.querySelector('.stall-stack .swipe-card--1')).transform) }
@@ -57,9 +57,22 @@ for (const engine of ['chromium', 'webkit']) {
   }))
   await b.close()
 }
-// Recordings: a finger-like scroll on the compositor.
 const b = await pw.chromium.launch({ executablePath: process.env.CHROME_PATH })
-for (const [name, o] of [['fold40', { fold: 0.4 }], ['fold50', { fold: 0.5 }]]) {
+{
+  const { c, p } = await open(b), cdp = await c.newCDPSession(p)
+  await p.evaluate(() => { const st = document.querySelector('.stall-stack'), a = n => { const m = new DOMMatrix(getComputedStyle(st.querySelector('.swipe-card--' + n)).transform); return +(Math.atan2(m.b, m.a) * 180 / Math.PI).toFixed(3) }
+    window.__t = []; const t0 = performance.now(); (function f() { window.__t.push([Math.round(performance.now() - t0), +scrollY.toFixed(1), +st.classList.contains('is-seen'), a(1), a(2)]); requestAnimationFrame(f) })() })
+  const swipe = (d, speed) => cdp.send('Input.synthesizeScrollGesture', { x: 195, y: d < 0 ? 640 : 260, yDistance: d, speed, gestureSourceType: 'touch', preventFling: true })
+  await sleep(700)
+  for (let i = 0; i < 2; i++) { await swipe(-420, 620); await swipe(-420, 620); await sleep(1300); await swipe(330, 420); await sleep(700); await swipe(400, 520); await swipe(200, 520); await sleep(800) }
+  await swipe(-420, 620); await swipe(-420, 620); await sleep(1500)
+  const t = await p.evaluate(() => window.__t)
+  let toggles = 0; t.forEach((r, i) => { if (i && r[2] !== t[i - 1][2]) toggles++ })
+  console.log('TRACE', t.length, 'frames', toggles, 'toggles'); for (let i = 0; i < t.length; i += 60) console.log('T ' + t.slice(i, i + 60).map(r => r.join(',')).join(';'))
+  await c.close()
+}
+// Recordings: a finger-like scroll on the compositor.
+for (const [name, o] of [['fold', {}]]) {
   const { c, p } = await open(b, o)
   const cdp = await c.newCDPSession(p), dir = path.join(OUT, name); await fs.mkdir(dir, { recursive: true })
   const frames = []
@@ -67,8 +80,8 @@ for (const [name, o] of [['fold40', { fold: 0.4 }], ['fold50', { fold: 0.5 }]]) 
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 90 })
   const swipe = (d, speed) => cdp.send('Input.synthesizeScrollGesture', { x: 195, y: d < 0 ? 640 : 260, yDistance: d, speed, gestureSourceType: 'touch', preventFling: true })
   await sleep(700)
-  for (let i = 0; i < 2; i++) { await swipe(-300, 520); await swipe(-260, 520); await sleep(1300); await swipe(230, 380); await sleep(500); await swipe(330, 480); await sleep(900) }
-  await swipe(-300, 520); await swipe(-260, 520); await sleep(1500)
+  for (let i = 0; i < 2; i++) { await swipe(-420, 620); await swipe(-420, 620); await sleep(1300); await swipe(330, 420); await sleep(700); await swipe(400, 520); await swipe(200, 520); await sleep(800) }
+  await swipe(-420, 620); await swipe(-420, 620); await sleep(1500)
   await cdp.send('Page.stopScreencast')
   const nm = i => String(i).padStart(5, '0') + '.jpg'
   await Promise.all(frames.map((f, i) => fs.writeFile(path.join(dir, nm(i)), f.data, 'base64')))
