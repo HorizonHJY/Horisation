@@ -614,8 +614,7 @@ export default function App() {
             <Route path="/mbti"              element={<Mbti />} />
 
             {/* Members only: these use the real auth guard */}
-            <Route path="/hormemo"           element={<PrivateRoute><Hormemo /></PrivateRoute>} />
-            <Route path="/hormemo/birthdays" element={<PrivateRoute><Hormemo /></PrivateRoute>} />
+            <Route path="/hormemo/:view?"    element={<PrivateRoute><Hormemo /></PrivateRoute>} />
             <Route path="/profile"           element={<PrivateRoute><Profile /></PrivateRoute>} />
             <Route path="/admin"             element={<WebOnlyRoute><PrivateRoute><AdminUsers /></PrivateRoute></WebOnlyRoute>} />
             <Route path="/admin/system"      element={<WebOnlyRoute><PrivateRoute><SystemManagement /></PrivateRoute></WebOnlyRoute>} />

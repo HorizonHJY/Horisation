@@ -11,15 +11,16 @@ import React from 'react'
    Styles: index.css, "Page shell". Check: tests/page-shell-check.mjs. */
 
 /** `after` renders inside the h1 after the title (a count badge, a Latin
- *  sub-label); `actions` sits at the right. */
-export function PageHead({ title, sub, after, actions, className = '' }) {
+ *  sub-label); `actions` sits at the right. `as="h2"` is for the open item's
+ *  head on a page that shows a list and the item side by side. */
+export function PageHead({ title, sub, after, actions, className = '', as: Title = 'h1' }) {
   return (
     <header className={`page-head ${className}`.trim()}>
       <div className="page-head__text">
-        <h1 className="page-title">
+        <Title className="page-title">
           <span>{title}</span>
           {after}
-        </h1>
+        </Title>
         {sub && <p className="page-head__sub">{sub}</p>}
       </div>
       {actions && <div className="page-head__actions">{actions}</div>}

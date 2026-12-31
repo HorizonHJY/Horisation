@@ -356,16 +356,16 @@ Public responses (including nested reply/quote shapes) scrub username/display na
 | id | TEXT (UUID) | PK |
 | username | TEXT | Indexed |
 | content | TEXT | Memo body |
-| type | TEXT | Fixed enum `market_db.MEMO_TYPES`: general / study / fitness / work / errand / grocery / bill / health / social / idea / reminder. `grocery` (added 2026-12-24, no migration) is the shopping list: `view=grocery` returns the open ones, `view=inbox` leaves them out, date and project views keep them. Unknown values are rejected with 400 `BAD_TYPE`; the retired `todo` was folded into `general` by `_migrate_memo_repeat` |
+| type | TEXT | Fixed enum `market_db.MEMO_TYPES`: general / study / fitness / work / errand / grocery / bill / health / social / idea / reminder. `grocery` (added 2026-12-24, no migration) is the shopping list: `view=grocery` returns the open ones, `view=inbox` leaves them out, date and project views keep them. Since 2026-12-31 the page no longer asks for a type: new rows are `general` or `grocery`, an older row's type is shown as a tag and is set to `general` only when that tag is removed. Unknown values are rejected with 400 `BAD_TYPE`; the retired `todo` was folded into `general` by `_migrate_memo_repeat` |
 | priority | TEXT | low / normal / high |
 | status | TEXT | active / completed |
 | tags | TEXT | JSON array |
 | due_date | TEXT | Optional `YYYY-MM-DD` (400 `BAD_DUE_DATE` otherwise). The today / tomorrow / week views compare it to the **America/Chicago** calendar date |
 | due_time | TEXT | Optional `HH:MM` wall-clock time, copied verbatim to the next occurrence of a repeating memo |
 | list_id / list_name | TEXT | Project the memo belongs to (`memo_lists.id`) + denormalised name; NULL = the To do view (待办, API value `inbox`) |
-| repeat_kind | TEXT | `none` (default) / `days` / `weekdays` — Apple-Calendar style repeat |
-| repeat_interval | INTEGER | `days`: every N days (1–365, N=1 is daily); `weekdays`: every N weeks (1–52, UI exposes 1). Normalised to 1 when `repeat_kind='none'` |
-| repeat_days | TEXT | `weekdays` only: sorted ISO weekdays as a comma string (`1,3,5`, 1=Mon … 7=Sun); NULL for other kinds. Returned to clients as a JSON list |
+| repeat_kind | TEXT | `none` (default) / `days` / `weekdays` / `months` — Apple-Calendar style repeat. `months` was added 2026-12-31 without a migration |
+| repeat_interval | INTEGER | `days`: every N days (1–365, N=1 is daily); `weekdays`: every N weeks (1–52, UI exposes 1); `months`: every N months (1–12, 12 = yearly). Normalised to 1 when `repeat_kind='none'` |
+| repeat_days | TEXT | `weekdays` only: sorted ISO weekdays as a comma string (`1,3,5`, 1=Mon … 7=Sun). `months`: the one day of the month it is anchored on (`31`), so a short month uses its last day and the next one goes back. NULL for the other kinds. Returned to clients as a JSON list |
 | completed_at | DATETIME | Set when status → completed |
 | created_at / updated_at | DATETIME | UTC |
 

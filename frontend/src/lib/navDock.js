@@ -73,6 +73,7 @@ const UNDER = [
   [/^\/tarot\/album/, '/tarot/deck', 'tarot.faces.title'],
   [/^\/tarot\/./, '/tarot', 'nav.tarot'],
   [/^\/places\/./, '/places', 'nav.places'],
+  [/^\/hormemo\/./, '/hormemo', 'nav.memo'],
   [/^\/travel\/guides\/./, '/travel/guides', 'travel.guides.tab'],
   [/^\/admin/, '/profile#admin', SETTINGS_ITEM.label],
 ]

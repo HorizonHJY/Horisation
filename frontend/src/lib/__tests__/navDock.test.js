@@ -162,6 +162,7 @@ test('the back button: a page under another one leads to it, a page on the dock 
   assert.equal(to('/tarot/deck'), '/tarot')
   assert.equal(to('/tarot/album'), '/tarot/deck')
   assert.equal(to('/places/42'), '/places')
+  assert.equal(to('/hormemo/today'), '/hormemo')
   assert.equal(to('/travel/guides/AB12'), '/travel/guides')
   assert.equal(to('/t/AB12/journal'), '/t/AB12')
   assert.equal(to('/admin'), '/profile#admin')
