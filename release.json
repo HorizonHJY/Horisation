@@ -1,8 +1,8 @@
 {
-  "version": "1.1.36",
-  "display": "1.1.36",
-  "git_sha": "85b625bc",
-  "released_at": "2026-12-30T23:38:39Z",
-  "summary_zh": "首页今日一签底部换成 7 天签到进度，和牌组里的一样，点一下就能进牌组；追问更清爽，深色下也更好看。",
-  "summary_en": "The daily card on the home page now shows the same 7-day streak as your deck, and tapping it opens the deck. Follow-up questions look cleaner, in dark mode too."
+  "version": "1.1.37",
+  "display": "1.1.37",
+  "git_sha": "6a968ba9",
+  "released_at": "2026-12-31T03:51:50Z",
+  "summary_zh": "外观和温度单位现在跟着账号走，换设备登录也一样；没选过外观的人默认看到浅色。",
+  "summary_en": "Your appearance and temperature unit now follow your account to every device you sign in on, and anyone who hasn't chosen an appearance sees light."
 }
