@@ -44,21 +44,30 @@ errors, and actions follow the selected English/Chinese interface language.
   `(HOST_WEIGHT × host_score + sum of members' scores) / (HOST_WEIGHT + members)`, with
   `HOST_WEIGHT = 5` in `places_db.py`: Horizon counts as five members. With only one side
   scored, the total is that side. The curator's own comment and hidden comments do not count.
-- **Verdict**, Chinese interface only, beside the total on the detail page: 夯 from 4.8, 顶级
+- **Verdict**, Chinese interface only, a tilted stamp over the top right corner of the total's
+  card, of each comment and of the total in the forms: 夯 from 4.8, 顶级
   from 4.4, 人上人 from 3.8, NPC from 3.0, 拉完了 below, judged on the one-decimal number shown.
   Tiers: `verdictTier` in `lib/rating.js`; words: `places.verdict.*` (empty in English, so
-  nothing shows). `components/verdict/` holds the circle and the font, a subset of Ma Shan
-  Zheng (SIL OFL 1.1) with just these glyphs. To change the font replace `verdict.woff2`;
-  a new word also needs its glyphs added there.
+  nothing shows). `components/verdict/` holds one picture per tier with the word drawn in it:
+  `top.webp`, `great.webp`, `good.webp`, `fair.webp`, `poor.webp`. **To change the art, replace
+  those files** (square, transparent, 384 px, 夯 filling the frame and the rest 8% smaller) and nothing else.
+  Two are drawings without words, so the word is every picture's `alt`. Dark mode lightens them in CSS.
 - Shown to one decimal, sorted unrounded.
 - `components/StarRating.jsx`: `StarRating` (read-only) and `StarInput` (a native range
   input behind the stars: arrows, Home/End, Delete to empty; click or tap for halves; a
-  lone half star clicked again gives 0). Colours are the `--star-*` tokens in `index.css`.
+  lone half star clicked again gives 0). `components/ScoreInput.jsx` puts them together, for Horizon's
+  form and the comments: the three parts and their live total, or one score. Colours are the `--star-*` tokens in `index.css`.
 
 ## Comments
 
-- One comment per member and place, 1–500 characters, always with a 0–5 score in half
-  stars. Posting again edits it. Deleting it removes its score and its votes.
+- One comment per member and place, 1–500 characters, always with a 0–5 score.
+  Posting again edits it. Deleting it removes its score and its votes.
+- Restaurants: the member rates price, taste and portion in half stars, **all three**, and the
+  server works out the score with the same `RATING_WEIGHTS`; a sent `score` is ignored. Trails
+  and guides: one score in half stars. The score is stored with the comment, so changing the
+  weights later changes only comments posted or edited after that.
+- A restaurant comment from before 2026-12-31 has one score and no parts. It counts and shows as
+  before, and its words can be edited without rating again; giving all three parts replaces the score.
 - Most liked first, then newest. Three show; one button opens and closes the rest.
 - Like or dislike others' comments, not your own. Pages and the member API give only the
   counts and your own vote. Horizon can see who voted (`…` menu, `GET …/votes`).
@@ -115,7 +124,7 @@ image errors can include translation `params`.
 | GET | `/api/places` (also trailing slash) | login | `categories`, `cuisines`, `rating_weights`, `places` |
 | GET | `/api/places/categories` | login | `categories`, `cuisines`, `rating_weights` |
 | GET | `/api/places/<id>` | login | `place`, `comments`, or 404 |
-| PUT | `/api/places/<id>/comment` | login | `{score, text}`; `place`, `comments` |
+| PUT | `/api/places/<id>/comment` | login | restaurants `{rating_value, rating_taste, rating_portion, text}`, others `{score, text}`; `place`, `comments` |
 | DELETE | `/api/places/comments/<id>` | author or horizon | `place`, `comments` |
 | PUT | `/api/places/comments/<id>/vote` | login | `{value: 1, -1 or 0}`; `comment` |
 | GET | `/api/places/comments/<id>/votes` | horizon | `votes`: who and which |
@@ -143,7 +152,7 @@ Codes: `HORIZON_REQUIRED`, `COMMENT_HIDDEN` (403), `PLACE_NOT_FOUND`, `COMMENT_N
 
 `Backend/Controller/places_db.py` owns the additive `places`, `place_comments` and `place_comment_votes` tables and
 `ix_places_category_sort(category, sort_order)` in the shared `market.db` engine.
-`init_places_db()` runs `create_all`, then `_migrate_columns()` adds the 2026-12-25 columns to an
+`init_places_db()` runs `create_all`, then `_migrate_columns()` adds the columns in `NEW_COLUMNS` to an
 older table. It only adds, takes the write lock first, and is safe to re-run.
 R2 covers use the `places/` prefix. See [data storage](data_storage.md#table-places).
 

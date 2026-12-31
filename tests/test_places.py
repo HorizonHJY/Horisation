@@ -325,6 +325,9 @@ OLD_SCHEMA = """CREATE TABLE places (
     distance_km FLOAT, duration_min INTEGER, difficulty VARCHAR(10), sort_order INTEGER DEFAULT '0' NOT NULL,
     published INTEGER DEFAULT '1' NOT NULL, created_by VARCHAR(100) NOT NULL, created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL, PRIMARY KEY (id))"""
+OLD_COMMENTS = """CREATE TABLE place_comments (
+    id VARCHAR(36) NOT NULL, place_id VARCHAR(36) NOT NULL, username VARCHAR(100) NOT NULL, score FLOAT NOT NULL,
+    text VARCHAR(500) NOT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, PRIMARY KEY (id))"""
 
 
 def test_migration_from_the_old_table_keeps_data_and_reruns(client, tmp_path, monkeypatch):
@@ -336,6 +339,8 @@ def test_migration_from_the_old_table_keeps_data_and_reruns(client, tmp_path, mo
         conn.exec_driver_sql('CREATE INDEX ix_places_category_sort ON places (category, sort_order)')
         conn.exec_driver_sql(f"INSERT INTO places VALUES ({','.join('?' * len(old))})", old)
         old_columns = [c['name'] for c in inspect(conn).get_columns('places')]
+        conn.exec_driver_sql(OLD_COMMENTS)
+        conn.exec_driver_sql("INSERT INTO place_comments VALUES ('c1', 'r1', 'mei', 2, 'Old words', '2026-01-01 00:00:00.000000', '2026-01-01 00:00:00.000000')")
     market_db.Base.metadata.create_all(engine)   # the detail page joins users and moderation
     monkeypatch.setattr(db, 'engine', engine)
     monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
@@ -355,8 +360,10 @@ def test_migration_from_the_old_table_keeps_data_and_reruns(client, tmp_path, mo
         with engine.connect() as conn:
             return conn.exec_driver_sql(f"SELECT {','.join(old_columns)} FROM places").one()
     assert tuple(stored()) == old
-    p = client.get('/api/places/r1').json['place']
-    assert p['score'] == 4.5 and p['price_per_person'] is None and p['top_dishes'] == []
+    response = client.get('/api/places/r1').json
+    p, words = response['place'], response['comments'][0]
+    assert (words['score'], words['text'], words['rating_value'], words['rating_taste'], words['rating_portion']) == (2, 'Old words', None, None, None)
+    assert p['host_score'] == 4.5 and p['score'] == pytest.approx((5 * 4.5 + 2) / 6) and p['price_per_person'] is None and p['top_dishes'] == []
     # A later edit leaves the retired columns alone, even if an old page sends them.
     response = client.put('/api/places/r1', json={'title': 'New', 'link_url': '', 'price_level': None, 'sort_order': 0,
                                                   'price_per_person': 25, 'top_dishes': ['Soup']})
@@ -437,9 +444,14 @@ def test_cleanup_failure_does_not_undo_db_commit(client, monkeypatch):
         db.get_place(pid, True)
 
 
+def parts(score):
+    """The three parts of a restaurant, all the same: the total is that score."""
+    return dict.fromkeys(db.RATING_WEIGHTS, score)
+
+
 def comment(c, pid, token, score=4, text='Good soup'):
     c.as_user(token)
-    response = c.put(f'/api/places/{pid}/comment', json={'score': score, 'text': text})
+    response = c.put(f'/api/places/{pid}/comment', json={**parts(score), 'text': text})
     assert response.status_code == 200, response.json
     return next(x for x in response.json['comments'] if x['username'] == USERS[token]['username'])
 
@@ -486,9 +498,9 @@ def test_one_comment_each_edited_in_place_and_deleted_with_its_score(client):
     assert response.json['comments'] == [] and response.json['place']['score'] == 5
 
 
-@pytest.mark.parametrize('body', [{'text': 'no score'}, {'score': 4}, {'score': 4, 'text': '  '}, {'score': 4, 'text': 7},
-    {'score': 4.2, 'text': 'x'}, {'score': 6, 'text': 'x'}, {'score': -1, 'text': 'x'}, {'score': True, 'text': 'x'},
-    {'score': 4, 'text': 'x' * (db.COMMENT_LIMIT + 1)}])
+@pytest.mark.parametrize('body', [{'text': 'no score'}, parts(4), {**parts(4), 'text': '  '}, {**parts(4), 'text': 7},
+    *({**parts(4), 'rating_taste': bad, 'text': 'x'} for bad in (4.2, 6, -1, True, '4', None)),
+    {'score': 4, 'text': 'a total without its parts'}, {**parts(4), 'text': 'x' * (db.COMMENT_LIMIT + 1)}])
 def test_a_comment_needs_words_and_a_score(client, body):
     pid = create(client)['id']
     client.as_user('m')
@@ -497,10 +509,60 @@ def test_a_comment_needs_words_and_a_score(client, body):
     assert client.get(f'/api/places/{pid}').json['comments'] == []
 
 
+def test_a_restaurant_comment_is_scored_on_the_same_parts_and_weights(client):
+    given = {'rating_value': 2, 'rating_taste': 5, 'rating_portion': 3.5}
+    pid = create(client, **given)['id']
+    client.as_user('m')
+    response = client.put(f'/api/places/{pid}/comment', json={**given, 'score': 0, 'text': 'Nice'}).json   # a sent total is ignored
+    mine = response['comments'][0]
+    assert {key: mine[key] for key in given} == given
+    assert mine['score'] == response['place']['host_score'] == (25 * 2 + 50 * 5 + 25 * 3.5) / 100
+
+
+@pytest.mark.parametrize('category', ['trail', 'guide'])
+def test_trail_and_guide_comments_keep_one_score(client, category):
+    pid = create(client, category=category, cuisine=None)['id']
+    client.as_user('m')
+    path = f'/api/places/{pid}/comment'
+    mine = client.put(path, json={**parts(1), 'score': 4.5, 'text': 'Nice'}).json['comments'][0]
+    assert mine['score'] == 4.5 and [mine[key] for key in db.RATING_WEIGHTS] == [None] * 3
+    for bad in (None, 4.2, 6, True):
+        assert client.put(path, json={**parts(4), 'score': bad, 'text': 'x'}).json['code'] == 'BAD_COMMENT'
+
+
+def test_a_restaurant_comment_can_be_reworded_after_the_place_becomes_a_trail(client):
+    pid = create(client)['id']
+    client.as_user('m')
+    path = f'/api/places/{pid}/comment'
+    score = client.put(path, json={**parts(4.5), 'rating_value': 4, 'text': 'x'}).json['comments'][0]['score']
+    assert score == 4.375
+    client.as_user('h')
+    assert client.put(f'/api/places/{pid}', json={'category': 'trail', 'cuisine': None}).status_code == 200
+    client.as_user('m')
+    assert client.put(path, json={'score': score, 'text': 'New words'}).json['comments'][0]['score'] == score
+    assert client.put(path, json={'score': 4.125, 'text': 'x'}).json['code'] == 'BAD_COMMENT'
+
+
+def test_a_comment_from_before_the_parts_keeps_its_score_until_it_gets_them(client):
+    pid = create(client, rating_taste=5)['id']
+    with db.Session.begin() as s:
+        s.add(db.PlaceComment(place_id=pid, username='mei', score=2, text='Old'))
+    assert total(client, pid) == pytest.approx(27 / 6)
+    client.as_user('m')
+    path = f'/api/places/{pid}/comment'
+    mine = client.put(path, json={'text': 'New words'}).json['comments'][0]
+    assert (mine['score'], mine['text'], mine['rating_taste']) == (2, 'New words', None)
+    # A page still open from before the parts: refused, not a new score quietly dropped.
+    assert client.put(path, json={'score': 5, 'text': 'x'}).json['code'] == 'BAD_COMMENT'
+    assert client.put(path, json={'rating_taste': 4, 'text': 'x'}).json['code'] == 'BAD_COMMENT'
+    assert client.put(path, json={**parts(4), 'text': 'x'}).json['comments'][0]['score'] == 4
+    assert client.put(path, json={'text': 'x'}).json['code'] == 'BAD_COMMENT'   # it has its parts now
+
+
 def test_comments_follow_the_entry(client):
     hidden = create(client, published=0)['id']
     client.as_user('m')
-    assert client.put(f'/api/places/{hidden}/comment', json={'score': 4, 'text': 'x'}).status_code == 404
+    assert client.put(f'/api/places/{hidden}/comment', json={**parts(4), 'text': 'x'}).status_code == 404
     client.as_user()
     pid = create(client)['id']
     cid = comment(client, pid, 'm')['id']
@@ -565,7 +627,7 @@ def test_blocked_and_hidden_comments(client):
     assert response['place']['score'] == 5 and response['place']['comment_count'] == 1
     # Its author can neither edit it nor delete it to post it again.
     client.as_user('m')
-    r = client.put(f'/api/places/{pid}/comment', json={'score': 5, 'text': 'Again'})
+    r = client.put(f'/api/places/{pid}/comment', json={**parts(5), 'text': 'Again'})
     assert (r.status_code, r.json['code']) == (403, 'COMMENT_HIDDEN')
     assert client.delete(f'/api/places/comments/{cid}').status_code == 404
 

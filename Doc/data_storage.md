@@ -210,7 +210,8 @@ Same module, created by the same `create_all`. Rows go with their place or comme
 | id | VARCHAR(36) | UUID PK |
 | place_id | VARCHAR(36) NOT NULL | `places.id` |
 | username | VARCHAR(100) NOT NULL | Author |
-| score | REAL NOT NULL | 0–5, in 0.5 steps; part of the place's total |
+| score | REAL NOT NULL | 0–5; part of the place's total. Restaurants: weighted mean of the three below; trails and guides: typed, in 0.5 steps |
+| rating_value / rating_taste / rating_portion | REAL | Restaurants: 0–5, in 0.5 steps. NULL on trails, guides and comments from before 2026-12-31 (columns added at start-up by `_migrate_columns`) |
 | text | VARCHAR(500) NOT NULL | Plain text |
 | created_at / updated_at | DATETIME NOT NULL | UTC |
 
