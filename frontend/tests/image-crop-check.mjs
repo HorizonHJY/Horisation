@@ -97,7 +97,7 @@ async function cropDialog(page, T, { drag = false, shot } = {}) {
   return dialog
 }
 
-/** Colour at the top and bottom centre of what a frame actually paints. */
+/** Colour at the top and bottom of what a frame actually paints, left of centre: a badge can reach the middle. */
 async function bandsOf(page, frame) {
   const png = (await frame.screenshot()).toString('base64')
   return page.evaluate(async (b64) => {
@@ -105,15 +105,15 @@ async function bandsOf(page, frame) {
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height
     const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0)
     const at = (fy) => {
-      const [r, g, b] = ctx.getImageData(img.width >> 1, Math.round(img.height * fy), 1, 1).data
+      const [r, g, b] = ctx.getImageData(Math.round(img.width / 3), Math.round(img.height * fy), 1, 1).data
       return r > 150 && g < 90 && b < 90 ? 'red' : b > 150 && r < 90 && g < 90 ? 'blue' : 'other'
     }
     return [at(0.06), at(0.94)]
   }, png)
 }
 
-/** One 16:9 cover frame: shape, whole photo vs fill, blurred copy, label on top. */
-async function checkCover(page, frame, expect, where, label) {
+/** One cover frame (16:9 unless `shape` says otherwise): shape, whole photo vs fill, blurred copy, label on top. */
+async function checkCover(page, frame, expect, where, label, shape = 16 / 9) {
   // Centred, so the sticky top bar is not in the frame's screenshot.
   await frame.evaluate(el => el.scrollIntoView({ block: 'center' }))
   await frame.evaluate((el) => {
@@ -132,7 +132,7 @@ async function checkCover(page, frame, expect, where, label) {
       filled: Math.abs(ir.width - r.width) < 1.5 && Math.abs(ir.height - r.height) < 1.5,
     }
   })
-  assert.ok(Math.abs(got.ratio - 16 / 9) < 0.02, `${where}: frame ratio ${got.ratio}`)
+  assert.ok(Math.abs(got.ratio - shape) < 0.02, `${where}: frame ratio ${got.ratio}`)
   assert.deepEqual({ fit: got.fit, bg: got.bg, blurred: got.blurred, inside: got.inside, filled: got.filled },
     { fit: expect, bg: expect === 'contain', blurred: expect === 'contain' ? true : null, inside: true, filled: true }, where)
   assert.deepEqual(await bandsOf(page, frame), ['red', 'blue'], `${where}: the top and bottom of the photo are both in the frame`)
@@ -185,14 +185,14 @@ async function covers(page, base, name, result) {
     if (key === 'square') await page.screenshot({ path: path.join(OUT, `${pre}-group-room-${name}.png`) })
   }
   // ── Places cards ──
-  await page.goto(base + '/places', { waitUntil: 'networkidle' })
+  await page.goto(base + '/places/c/restaurant', { waitUntil: 'networkidle' })
   await page.locator('.pl-card').nth(COVERS.length - 1).waitFor()
   for (const [i, [key, , expect]] of real.entries()) {
     const card = page.locator('.pl-card').nth(i)
-    await checkCover(page, card.locator('.pl-card__image'), expect, `place card ${key}`, card.locator('.pl-card__badge'))
+    await checkCover(page, card.locator('.pl-card__image'), expect, `place card ${key}`, card.locator('.pl-card__badge'), page.viewportSize().width <= 640 ? 4 / 3 : 16 / 9)
   }
   const plain = page.locator('.pl-card').nth(COVERS.length - 1).locator('.pl-card__image')
-  assert.deepEqual([await plain.locator('img').count(), await plain.locator('i').count()], [0, 1], 'place card without a cover keeps its icon')
+  assert.equal(await plain.locator('img').last().getAttribute('src'), '/places/restaurant.webp', 'place card without a cover shows its section')
   await noOverflow('places')
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.screenshot({ path: path.join(OUT, `${pre}-places-cards-${name}.png`), fullPage: true })

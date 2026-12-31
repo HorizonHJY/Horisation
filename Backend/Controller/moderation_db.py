@@ -12,7 +12,7 @@ Base = declarative_base()
 
 REPORT_TARGET_TYPES = (
     'listing', 'wanted', 'sublet', 'task', 'message', 'wall_post',
-    'private_message', 'group_message', 'review', 'user',
+    'private_message', 'group_message', 'review', 'place_comment', 'user',
 )
 REPORT_REASONS = (
     'spam', 'scam', 'harassment', 'sexual', 'violence', 'illegal', 'privacy', 'other',
