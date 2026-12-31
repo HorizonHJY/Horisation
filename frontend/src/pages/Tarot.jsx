@@ -388,9 +388,11 @@ export default function Tarot() {
   }, [revealedCount])
 
   // A button that was pressed can leave with its phase; the keyboard goes on from the next one.
+  // Only the keyboard: Safari focuses nothing on a tap, and would draw the focus ring then.
+  const keyboardRef = useRef(false)
   useEffect(() => {
     const next = { shuffling: '.tarot__grip', done: '.tarot__actions .tarot__btn' }[phase]
-    if (next && document.activeElement === document.body) document.querySelector(next)?.focus({ preventScroll: true })
+    if (next && keyboardRef.current && document.activeElement === document.body) document.querySelector(next)?.focus({ preventScroll: true })
   }, [phase])
 
   /** True when the card was taken: the ring then closes over its place. */
@@ -492,7 +494,7 @@ export default function Tarot() {
   const chosen = slots.filter(Boolean).length
 
   return (
-    <div className="tarot">
+    <div className="tarot" onClickCapture={(e) => { keyboardRef.current = !e.detail }}>
       <div className="tarot__inner">
         <div className="tarot-night tarot-table">
           <div className="tarot__head">
