@@ -66,9 +66,12 @@ Technical constraints future work must respect:
 - Feature visibility is gated twice: backend role permissions and the frontend `FEATURES` map in
   `frontend/src/features.js`.
 
-Decided 2026-12-30: appearance is light, dark or "follow the device", chosen in Settings, with
-"follow the device" as the default. Dark mode is therefore a product surface for everyone, guests
-included.
+Decided 2026-12-30: appearance is light, dark or "follow the device", chosen in Settings. Dark
+mode is therefore a product surface for everyone, guests included.
+
+Confirmed 2026-12-30 (Horizon), replacing that day's first default: anyone who never chose sees
+light, whatever their device uses, a visitor opening a shared link included. The choice, like the
+temperature unit, is saved on the account, so it is the same on every device.
 
 Confirmed 2026-09-07: the marketplace uses a two-step trade flow rather than a bare
 active/sold toggle. A buyer expresses interest, the seller accepts (the listing becomes

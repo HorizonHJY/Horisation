@@ -1,8 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
+import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { api, setLoginRequiredHandler } from './api'
-import { savedTheme, saveTheme } from './lib/theme'
+import { syncSettings, useSetting } from './lib/displaySettings'
 import { setUnread as setPwaBadge } from './pwa/badgeClient'
 
 import Layout from './components/Layout'
@@ -62,7 +62,7 @@ export const useTheme = () => useContext(ThemeContext)
 const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
 
 function ThemeProvider({ children }) {
-  const [theme, setThemeState] = useState(() => savedTheme())
+  const [theme, setTheme] = useSetting('theme')
   const [deviceDark, setDeviceDark] = useState(() => darkQuery().matches)
   const isDark = theme === 'system' ? deviceDark : theme === 'dark'
 
@@ -82,8 +82,6 @@ function ThemeProvider({ children }) {
     const meta = document.querySelector('meta[name="theme-color"]')
     if (meta) meta.setAttribute('content', isDark ? '#0f172a' : '#ffffff')
   }, [isDark])
-
-  const setTheme = (next) => { saveTheme(next); setThemeState(next) }
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, isDark }}>
@@ -357,6 +355,11 @@ function AuthProvider({ children }) {
       })
       .finally(() => setLoading(false))
   }, [])
+
+  // Appearance and temperature unit follow the account. Keyed on the values,
+  // not the object: pages put a copy of `user` back (Profile), and that must
+  // not undo a choice made since. Before paint, so no flash of the old look.
+  useLayoutEffect(() => { syncSettings(user) }, [user?.username, user?.theme, user?.temp_unit])
 
   const login = (userData) => {
     setUser(userData)

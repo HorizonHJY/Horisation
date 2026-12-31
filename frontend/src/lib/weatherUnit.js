@@ -1,35 +1,7 @@
-import { useSyncExternalStore } from 'react'
-export const TEMP_UNIT_KEY = 'archbay.weather.tempUnit'
-const listeners = new Set()
-let fallback
-export function readUnit() {
-  if (fallback) return fallback
-  try {
-    return localStorage.getItem(TEMP_UNIT_KEY) === 'f' ? 'f' : 'c'
-  } catch {
-    return 'c'
-  }
-}
-export function writeUnit(unit) {
-  try {
-    localStorage.setItem(TEMP_UNIT_KEY, unit)
-    fallback = undefined
-  } catch {
-    fallback = unit
-  }
-  listeners.forEach((fn) => fn())
-}
-function subscribe(fn) {
-  listeners.add(fn)
-  window.addEventListener('storage', fn)
-  return () => {
-    listeners.delete(fn)
-    window.removeEventListener('storage', fn)
-  }
-}
+import { useSetting } from './displaySettings.js'
 export function useTempUnit() {
-  const unit = useSyncExternalStore(subscribe, readUnit)
-  return [unit, () => writeUnit(unit === 'c' ? 'f' : 'c')]
+  const [unit, setUnit] = useSetting('temp_unit')
+  return [unit, () => setUnit(unit === 'c' ? 'f' : 'c')]
 }
 export const cToF = (c) => Math.round((c * 9) / 5 + 32)
 export const fToC = (f) => Math.round(((f - 32) * 5) / 9)
