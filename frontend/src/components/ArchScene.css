@@ -22,7 +22,8 @@
   --sun-x: 84%; --sun-y: 27%; --sun-w: 10.5%;
   --bolt-x: 53%;
   --water-y: 76.97%; --shine-x: -5.59%; --shine-w: 111.17%;
-  --boat-y: 79%; --boat-w: 78px; --boat-to: -25%; --boat-t: 50s;
+  /* Keep the ship faster than the ripples' peak (.wx-shine, 12.5px/s): under about 36s. */
+  --boat-y: 79%; --boat-w: 78px; --boat-to: -25%; --boat-t: 28s;
   --cloud-t: 40s; --bird-from: 6%; --bird-y: 41%; --bird-t: 17s;
 }
 .wx-stage :is(img, i, span, div) { position: absolute; display: block; }
