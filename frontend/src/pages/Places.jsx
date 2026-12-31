@@ -13,10 +13,11 @@ import { TabBar, Toast, useToast } from '../components/ModuleShell'
 import { usePageBack } from '../components/BackButton'
 import PlaceComments from '../components/PlaceComments'
 import Verdict from '../components/verdict/Verdict'
+import ScoreInput from '../components/ScoreInput'
 import StarRating, { StarInput } from '../components/StarRating'
 import { groupPlaces } from '../lib/placeGroups'
 import { mapsUrl } from '../lib/maps'
-import { weightedScore } from '../lib/rating'
+import { PARTS, weightedScore } from '../lib/rating'
 import './FunGroup.css'   // the sections are the same picture cards
 import './Places.css'
 
@@ -27,7 +28,6 @@ const NUM_FIELDS = {
   price_per_person: { min: 1, max: 9999, step: 1, inputMode: 'numeric' },
   distance_km: { min: 0, step: 'any' }, duration_min: { min: 0, max: 2147483647, step: 1 },
 }
-const PARTS = ['rating_value', 'rating_taste', 'rating_portion']
 const DISHES = 3, DISH_LIMIT = 60
 
 function Cover({ place, hero = false }) {
@@ -98,11 +98,9 @@ function PlaceRating({ place }) {
   return <section className="pl-rating" aria-label={t('places.section.rating')}>
     <div className="pl-rating__total">
       <span className="pl-rating__label" aria-hidden="true">{t('places.total')}</span>
-      <div>
-        <StarRating value={place.score} label={t('places.total')} />
-        <Verdict score={place.score} />
-      </div>
+      <StarRating value={place.score} label={t('places.total')} />
     </div>
+    <Verdict score={place.score} />
     {parts.length > 0 && <ul className="pl-rating__parts">
       {parts.map(key => <li key={key}>
         <span>{t(`places.part.${key}`)}</span>
@@ -216,10 +214,7 @@ function PlaceForm({ initial, category, categories, cuisines, weights, busy, onS
   </div>
   const restaurant = form.category === 'restaurant', trail = form.category === 'trail'
   const setValue = (key, value) => setForm(prev => ({ ...prev, [key]: value }))
-  const starField = (key, label, hint) => <StarInput key={key} id={`pl-${key}`} label={label} hint={hint}
-    value={form[key]} onChange={value => setValue(key, value)} />
   const legacy = initial?.category === 'restaurant' ? initial.rating : null
-  const parts = weightedScore(form, weights), total = parts ?? legacy
   const weightSum = PARTS.reduce((sum, key) => sum + (weights?.[key] ?? 0), 0)
   const section = (key, body) => <fieldset className="pl-fieldset" data-section={key}>
     <legend>{t(key === 'dishes' ? 'places.topDishes' : `places.section.${key}`)}</legend>{body}
@@ -256,18 +251,12 @@ function PlaceForm({ initial, category, categories, cuisines, weights, busy, onS
       </div>
     </>)}
     {section('rating', restaurant ? <>
-      {PARTS.map(key => starField(key, t(`places.part.${key}`), key === 'rating_value' ? t('places.valueHint') : null))}
-      <div className="pl-total">
-        <span className="pl-total__label" aria-hidden="true">{t('places.score')}</span>
-        <output htmlFor={PARTS.map(key => `pl-${key}`).join(' ')} aria-live="polite">
-          {total == null ? <span className="pl-total__none">{t('rating.none')}</span>
-            : <StarRating value={total} label={t('places.score')} />}
-        </output>
+      <ScoreInput id="pl" value={form} weights={weights} fallback={legacy} hints={{ rating_value: t('places.valueHint') }} onChange={setValue}>
         <p className="pl-hint">{t('places.totalHint', { weights: PARTS.map(key => t('places.weightItem', {
           label: t(`places.part.${key}`), n: fmt.number(Math.round(100 * (weights?.[key] ?? 0) / (weightSum || 1))),
-        })).join(' · ') })}{parts == null && legacy != null && ` ${t('places.legacyHint', { n: fmt.decimal(legacy) })}`}</p>
-      </div>
-    </> : starField('rating', t('places.field.rating')))}
+        })).join(' · ') })}{weightedScore(form, weights) == null && legacy != null && ` ${t('places.legacyHint', { n: fmt.decimal(legacy) })}`}</p>
+      </ScoreInput>
+    </> : <StarInput id="pl-rating" label={t('places.field.rating')} value={form.rating} onChange={value => setValue('rating', value)} />)}
     {restaurant && section('dishes', <>
       <p className="pl-hint" id="pl-dish-hint">{t('places.dishHint')}</p>
       {form.dishes.map((dish, n) => <div className="pl-dish" key={n}>
@@ -381,7 +370,7 @@ export default function Places() {
       </div>
       : placeId ? <>
         <PlaceDetail key={data.place.category} place={data.place} />
-        <PlaceComments placeId={placeId} comments={data.comments} showToast={showToast} onChange={result => setData(prev => ({ ...prev, ...result }))} />
+        <PlaceComments place={data.place} weights={data.rating_weights} comments={data.comments} showToast={showToast} onChange={result => setData(prev => ({ ...prev, ...result }))} />
       </>
       : !(section ? group : groups.length) ? <p className="pl-empty">{t('places.empty')}</p>
       : section ? <Section group={group} /> : <Sections groups={groups} />}

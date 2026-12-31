@@ -3,11 +3,14 @@ import { ChevronDown, ChevronUp, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { api } from '../api'
 import { useAuth } from '../App'
 import { errText, useI18n } from '../i18n'
+import { PARTS } from '../lib/rating'
 import { RowMenu } from './ChatParts'
 import Modal, { ConfirmDialog } from './Modal'
 import ReportDialog from './ReportDialog'
+import ScoreInput from './ScoreInput'
 import SellerAvatar from './SellerAvatar'
-import StarRating, { StarInput } from './StarRating'
+import StarRating from './StarRating'
+import Verdict from './verdict/Verdict'
 import './PlaceComments.css'
 
 const SHOWN = 3, LIMIT = 500
@@ -46,23 +49,28 @@ function VotesDialog({ comment, onClose }) {
 
 /**
  * A place's comments: the three most liked, the rest behind a button. One per
- * member, each with a score that counts in the place's total. The server sends
- * them in order; `onChange` takes what it answers (`{place, comments}`).
+ * member, each with a score that counts in the place's total (restaurants: from
+ * the three parts, weighted as Horizon's). The server sends them in order;
+ * `onChange` takes what it answers (`{place, comments}`).
  */
-export default function PlaceComments({ placeId, comments, onChange, showToast }) {
+export default function PlaceComments({ place, weights, comments, onChange, showToast }) {
   const { user } = useAuth()
   const { t, fmt } = useI18n()
-  const [draft, setDraft] = useState(null)     // {score, text} while writing
+  const [draft, setDraft] = useState(null)     // {score or the parts, text} while writing
   const [all, setAll] = useState(false)
   const [busy, setBusy] = useState(false)
   const [dialog, setDialog] = useState(null)   // {kind, comment}
   const isHorizon = user.role === 'horizon'
   const mine = comments.find(c => c.username === user.username)
-  const write = () => setDraft(d => d ?? { score: mine?.score ?? null, text: mine?.text ?? '' })
+  const keys = place.category === 'restaurant' ? PARTS : ['score']
+  // From before the parts: its score stays until all three are given.
+  const old = mine && keys === PARTS && mine.rating_taste == null ? mine.score : null
+  const scored = draft && (keys.every(key => draft[key] != null) || (old != null && keys.every(key => draft[key] == null)))
+  const write = () => setDraft(d => d ?? { ...Object.fromEntries(keys.map(key => [key, mine?.[key] ?? null])), text: mine?.text ?? '' })
   const close = () => setDialog(null)
   const writing = !!draft, wrote = useRef(false)
   useEffect(() => {   // focus follows the form as it opens and closes
-    if (writing || wrote.current) document.getElementById(writing ? 'pc-score' : 'pc-write').focus()
+    if (writing || wrote.current) document.getElementById(writing ? `pc-${keys[0]}` : 'pc-write').focus()
     wrote.current = writing
   }, [writing])
   const send = async (request, done) => {
@@ -74,7 +82,7 @@ export default function PlaceComments({ placeId, comments, onChange, showToast }
   }
   const save = e => {
     e.preventDefault()
-    send(api.put(`/api/places/${placeId}/comment`, draft), result => { onChange(result); setDraft(null); setAll(true) })
+    send(api.put(`/api/places/${place.id}/comment`, draft), result => { onChange(result); setDraft(null); setAll(true) })
   }
   const remove = () => send(api.delete(`/api/places/comments/${dialog.comment.id}`), result => {
     onChange(result); close()
@@ -97,12 +105,13 @@ export default function PlaceComments({ placeId, comments, onChange, showToast }
   return <section className="pc">
     <h2>{t('places.comments.title')} <span>{fmt.number(comments.length)}</span></h2>
     {draft ? <form className="pc-form" onSubmit={save}>
-      <StarInput id="pc-score" label={t('places.score')} value={draft.score} onChange={score => setDraft(d => ({ ...d, score }))} />
+      <ScoreInput id="pc" value={draft} weights={keys === PARTS ? weights : null} fallback={old} required={old == null}
+        onChange={(key, value) => setDraft(d => ({ ...d, [key]: value }))} />
       <textarea className="form-control" rows={4} maxLength={LIMIT} required aria-label={t('places.comments.title')} placeholder={t('places.comments.write')}
         value={draft.text} onChange={e => setDraft(d => ({ ...d, text: e.target.value }))} />
       <div className="pc-form__actions">
         <button type="button" className="pc-quiet" disabled={busy} onClick={() => setDraft(null)}>{t('common.cancel')}</button>
-        <button type="submit" className="btn btn-primary" disabled={busy || draft.score == null || !draft.text.trim()}>{t(mine ? 'common.save' : 'places.comments.post')}</button>
+        <button type="submit" className="btn btn-primary" disabled={busy || !scored || !draft.text.trim()}>{t(mine ? 'common.save' : 'places.comments.post')}</button>
       </div>
     </form> : <button type="button" id="pc-write" className="pc-write" onClick={write}>
       <Avatar person={user} /><span>{t(mine ? 'places.comments.editMine' : 'places.comments.write')}</span>
@@ -110,16 +119,18 @@ export default function PlaceComments({ placeId, comments, onChange, showToast }
     <ul>{(all ? comments : comments.slice(0, SHOWN)).map(c => <li key={c.id}>
       <Avatar person={c} />
       <div>
+        <Verdict score={c.score} />
         <div className="pc-head">
           <b>{c.display_name || t('common.member')}</b><time dateTime={c.created_at}>{fmt.date(c.created_at)}</time>
-          <RowMenu label={t('places.comments.more')} items={menu(c)} />
         </div>
         <StarRating value={c.score} label={t('places.score')} />
         <p>{c.text}</p>
         <div className="pc-votes-row">{VOTES.map(([value, key, count, Icon]) => <button key={key} type="button" aria-pressed={c.my_vote === value}
           aria-label={`${t(`places.comments.${key}`)} ${c[count]}`} disabled={c.username === user.username} onClick={() => vote(c, value)}>
           <Icon size={18} strokeWidth={1.75} aria-hidden="true" />{c[count] > 0 && fmt.number(c[count])}
-        </button>)}</div>
+        </button>)}
+          <RowMenu label={t('places.comments.more')} items={menu(c)} />
+        </div>
       </div>
     </li>)}</ul>
     {comments.length > SHOWN && <button type="button" className="pc-quiet pc-fold" aria-expanded={all} onClick={() => setAll(!all)}>

@@ -30,7 +30,7 @@ CUISINES = [
     ]
 ]
 
-# The restaurant total, in one place: change the weights here and nowhere else.
+# A restaurant's total, Horizon's and each member's: change the weights here and nowhere else.
 # Relative numbers, not fractions: parts left empty drop out and the rest are
 # re-weighted among themselves. The API hands them to the form's live preview.
 RATING_WEIGHTS = {'rating_value': 25, 'rating_taste': 50, 'rating_portion': 25}
@@ -87,6 +87,9 @@ class PlaceComment(Base):
     place_id = Column(String(36), nullable=False)
     username = Column(String(100), nullable=False)
     score = Column(Float, nullable=False)
+    rating_value = Column(Float)            # restaurants: what `score` was worked out from,
+    rating_taste = Column(Float)            # empty on comments from before 2026-12-31
+    rating_portion = Column(Float)
     text = Column(String(COMMENT_LIMIT), nullable=False)
     created_at = Column(DateTime, nullable=False, default=_now)
     updated_at = Column(DateTime, nullable=False, default=_now)
@@ -113,17 +116,21 @@ def init_places_db():
     _migrate_columns()
 
 
-NEW_COLUMNS = (('price_per_person', 'INTEGER'), ('rating_value', 'FLOAT'), ('rating_taste', 'FLOAT'),
-               ('rating_portion', 'FLOAT'), ('top_dishes', 'JSON'))
+NEW_COLUMNS = {
+    'places': (('price_per_person', 'INTEGER'), ('rating_value', 'FLOAT'), ('rating_taste', 'FLOAT'),
+               ('rating_portion', 'FLOAT'), ('top_dishes', 'JSON')),
+    'place_comments': (('rating_value', 'FLOAT'), ('rating_taste', 'FLOAT'), ('rating_portion', 'FLOAT')),
+}
 
 
 def _missing_columns(conn):
-    have = {c['name'] for c in inspect(conn).get_columns('places')}
-    return [(name, kind) for name, kind in NEW_COLUMNS if name not in have]
+    have = {(table, c['name']) for table in NEW_COLUMNS for c in inspect(conn).get_columns(table)}
+    return [(table, name, kind) for table, columns in NEW_COLUMNS.items()
+            for name, kind in columns if (table, name) not in have]
 
 
 def _migrate_columns():
-    """Add the 2026-12-25 columns to an older table. Only adds; safe to re-run."""
+    """Add the columns above to older tables. Only adds; safe to re-run."""
     with engine.connect() as conn:
         if not _missing_columns(conn):
             return   # The usual start: no write lock needed.
@@ -131,8 +138,8 @@ def _migrate_columns():
         # Several workers start at once: take the write lock, then look again.
         if conn.dialect.name == 'sqlite':
             conn.exec_driver_sql('BEGIN IMMEDIATE')
-        for name, kind in _missing_columns(conn):
-            conn.exec_driver_sql(f'ALTER TABLE places ADD COLUMN {name} {kind}')
+        for table, name, kind in _missing_columns(conn):
+            conn.exec_driver_sql(f'ALTER TABLE {table} ADD COLUMN {name} {kind}')
         conn.commit()
 
 
@@ -142,16 +149,18 @@ class PlaceError(Exception):
         self.code, self.status, self.params = code, status, params
 
 
+def _weighted(parts):
+    """Weighted mean of the filled parts, or None."""
+    filled = [(weight, parts[key]) for key, weight in RATING_WEIGHTS.items() if parts[key] is not None]
+    return sum(w * v for w, v in filled) / sum(w for w, _ in filled) if filled else None
+
+
 def host_score(place):
     """Horizon's own unrounded score, or None. Restaurants: weighted mean of the filled
     parts, falling back to the single rating given before parts existed.
     Trails and guides: their single rating."""
-    if place.category == 'restaurant':
-        parts = [(weight, getattr(place, key)) for key, weight in RATING_WEIGHTS.items()
-                 if getattr(place, key) is not None]
-        if parts:
-            return sum(w * v for w, v in parts) / sum(w for w, _ in parts)
-    return place.rating
+    parts = _weighted({key: getattr(place, key) for key in RATING_WEIGHTS}) if place.category == 'restaurant' else None
+    return place.rating if parts is None else parts
 
 
 def _crowd(s, place_id=None):
@@ -408,26 +417,43 @@ def list_comments(place_id, viewer):
                  .filter(PlaceComment.place_id == place_id).group_by(PlaceComment.id))
         query = exclude_for(viewer).query(query, 'place_comment', PlaceComment.id, PlaceComment.username)
         return [{'id': c.id, 'username': c.username, 'display_name': name or '', 'avatar_url': avatar,
-                 'score': c.score, 'text': c.text, 'created_at': _iso(c.created_at),
+                 'score': c.score, **{key: getattr(c, key) for key in RATING_WEIGHTS}, 'text': c.text, 'created_at': _iso(c.created_at),
                  'likes': likes, 'dislikes': dislikes, 'my_vote': mine}
                 for c, name, avatar, likes, dislikes, mine
                 in query.order_by(tally[0].desc(), PlaceComment.created_at.desc())]
 
 
+def _comment_score(place, own, payload):
+    """The score and parts to store, or None. A restaurant takes all three parts and works
+    out the score. Editing only the words keeps a score these rules would not take: one from
+    before the parts, or a restaurant's on a place that is now a trail or guide."""
+    restaurant = place.category == 'restaurant'
+    parts = {key: payload.get(key) if restaurant else None for key in RATING_WEIGHTS}
+    given = list(parts.values()) if restaurant else [payload.get('score')]
+    if all(_is_number(value, 0, 5, 0.5) for value in given):
+        return {'score': _weighted(parts) if restaurant else given[0], **parts}
+    if own and (given == [own.score] if not restaurant else
+                own.rating_taste is None and given == [None] * 3 and 'score' not in payload):
+        return {'score': own.score, **parts}
+
+
 def save_comment(place_id, username, payload, is_horizon=False):
     """Post, or edit, the member's one comment. The score comes with the words."""
-    score, text = payload.get('score'), payload.get('text')
+    text = payload.get('text')
     text = text.strip() if isinstance(text, str) else ''
-    if not _is_number(score, 0, 5, 0.5) or not 0 < len(text) <= COMMENT_LIMIT:
-        raise PlaceError('BAD_COMMENT', f'A comment needs a 0-5 score and 1-{COMMENT_LIMIT} characters.')
     with Session() as s:
-        _require_visible(s, place_id, is_horizon)
-        own = s.query(PlaceComment.id).filter_by(place_id=place_id, username=username).scalar()
-        if not exclude_for(username).allows('place_comment', own, username):
+        place = _require_visible(s, place_id, is_horizon)
+        own = s.query(PlaceComment).filter_by(place_id=place_id, username=username).one_or_none()
+        if not exclude_for(username).allows('place_comment', own and own.id, username):
             raise PlaceError('COMMENT_HIDDEN', 'Your comment was hidden, so it cannot be changed.', 403)
-        s.execute(insert(PlaceComment).values(place_id=place_id, username=username, score=score, text=text)
+        score = _comment_score(place, own, payload)
+        if not score or not 0 < len(text) <= COMMENT_LIMIT:
+            raise PlaceError('BAD_COMMENT', f'A comment needs a score (restaurants: all three parts) '
+                                            f'from 0 to 5 and 1-{COMMENT_LIMIT} characters.')
+        values = {**score, 'text': text}
+        s.execute(insert(PlaceComment).values(place_id=place_id, username=username, **values)
                   .on_conflict_do_update(index_elements=['place_id', 'username'],
-                                         set_={'score': score, 'text': text, 'updated_at': _now()}))
+                                         set_={**values, 'updated_at': _now()}))
         s.commit()
 
 

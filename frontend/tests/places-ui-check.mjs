@@ -49,7 +49,7 @@ const initial = [
   make('c2', 'restaurant', { rating: 3.5, price_per_person: 12 }),
   make('c1', 'restaurant', { rating_value: 4.5, rating_taste: 5, rating_portion: 4, price_per_person: 1250 }),
   make('c0', 'restaurant', { rating_value: 4, rating_taste: 5, price_per_person: 25, cover_url: cover,
-    comments: [comment(1, 3), comment(2, 2, { text: 'Two\nlines' }), comment(3, 1), comment(4, 0)],
+    comments: [comment(1, 3), comment(2, 2, { text: 'Two\nlines' }), comment(3, 1, { score: 4.5 }), comment(4, 0)],
     top_dishes: ['Soup dumplings', 'Dan dan noodles', 'A dish with a rather long English name that needs all sixty.'] }),
   make('j0', 'restaurant', { cuisine: 'japanese' }),
   make('draft', 'restaurant', { cuisine: 'other', published: 0 }),
@@ -109,9 +109,10 @@ async function setup(context, { lang, role }) {
       return reply(route, { ok: true, place: serve(row) })
     }
     if (action === 'comment') {
-      const mine = row.comments.find(c => c.username === me)
-      if (mine) Object.assign(mine, req.postDataJSON())
-      else row.comments.push(comment('mine', 0, { username: me, display_name: 'Reader', ...req.postDataJSON() }))
+      const mine = row.comments.find(c => c.username === me), sent = req.postDataJSON()
+      if (row.category === 'restaurant') sent.score = weightedScore(sent, rating_weights) ?? mine.score
+      if (mine) Object.assign(mine, sent)
+      else row.comments.push(comment('mine', 0, { username: me, display_name: 'Reader', ...sent }))
       return reply(route, { ok: true, place: serve(row), comments: row.comments })
     }
     if (method === 'GET') return reply(route, { ok: true, place: serve(row), comments: row.comments })
@@ -134,21 +135,30 @@ async function layout(page, label) {
       const hi = Math.max(luminance(fg), luminance(bg)), lo = Math.min(luminance(fg), luminance(bg))
       return (hi + .05) / (lo + .05)
     }
-    const text = [...document.querySelectorAll('.pl-page h1, .pl-page h2, .pl-count, .pl-filter .name, .pl-card__count, .pl-card__title, .pl-card__subtitle, .pl-card__badge, .pl-pill, .pl-subtitle, .pl-attributes, .pl-address, .stars__n, .star-input__n, .star-input__clear, .star-input small, .pl-rating__label, .pl-rating__parts li > span:first-child, .pl-rating__none, .verdict, .pc h2 span, .pc b, .pc time, .pc p, .pc button, .pl-dishes li, .pl-total__label, .pl-total__none, .pl-form legend, .pl-dish label span, .pl-summary, .pl-body, .pl-form label, .pl-hint, .pl-page .btn, .pl-form .btn')]
+    const text = [...document.querySelectorAll('.pl-page h1, .pl-page h2, .pl-count, .pl-filter .name, .pl-card__count, .pl-card__title, .pl-card__subtitle, .pl-card__badge, .pl-pill, .pl-subtitle, .pl-attributes, .pl-address, .stars__n, .star-input__n, .star-input__clear, .star-input small, .pl-rating__label, .pl-rating__parts li > span:first-child, .pl-rating__none, .pc h2 span, .pc b, .pc time, .pc p, .pc button, .pl-dishes li, .score-total__label, .score-total__none, .pl-form legend, .pl-dish label span, .pl-summary, .pl-body, .pl-form label, .pl-hint, .pl-page .btn, .pl-form .btn')]
       .filter(e => e.getClientRects().length && e.textContent.trim())
+    // Stamps hang over the column's edge on purpose: into the page margin, never off the screen.
+    const stamps = [...document.querySelectorAll('.verdict')]
+    const offScreen = stamps.filter(e => e.getClientRects().length && (e.getBoundingClientRect().right > innerWidth || e.getBoundingClientRect().left < 0)).map(e => e.alt)
+    const overflow = document.documentElement.scrollWidth > innerWidth + 1
+    for (const e of stamps) e.style.display = 'none'
     const hero = document.querySelector('.pl-hero'), detail = document.querySelector('.pl-detail')
-    return {
+    const measured = {
+      offScreen,
       heroWidth: hero?.getBoundingClientRect().width ?? null,
       detailWidth: detail?.clientWidth ?? null,
       root: !!document.querySelector('#root')?.textContent.trim(),
-      overflow: document.documentElement.scrollWidth > innerWidth + 1,
+      overflow,
       clipped: [...document.querySelectorAll('.pl-page, .pl-form, .pl-card')].filter(e => {
         const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 1
       }).map(e => e.className),
       lowContrast: text.map(e => ({ text: e.textContent.trim().slice(0, 50), ratio: +contrast(e).toFixed(2) })).filter(e => e.ratio < 4.5),
       columns: document.querySelector('.pl-shelves') ? getComputedStyle(document.querySelector('.pl-shelves')).gridTemplateColumns.split(' ').length : null,
     }
+    for (const e of stamps) e.style.display = ''
+    return measured
   })
+  assert.deepEqual(result.offScreen, [], `${label}: a stamp leaves the screen`)
   assert.ok(result.root && !result.overflow, `${label}: empty root / overflow ${JSON.stringify(result)}`)
   if (result.heroWidth !== null) {
     // clientWidth excludes the detail card's border, which the hero must fill.
@@ -230,14 +240,33 @@ async function run({ lang, width, role, theme }) {
   if (width === 390) {   // phone on its side: between the phone and desktop rating layouts
     await page.setViewportSize({ width: 660, height: 390 })
     await layout(page, `${tag}/detail-660`)
-    assert.deepEqual(await page.locator('.pl-rating, .pl-rating__parts li').evaluateAll(nodes => nodes.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className)), [], `${tag}: rating clipped at 660`)
+    assert.deepEqual(await page.locator('.pl-rating__parts, .pl-rating__parts li').evaluateAll(nodes => nodes.filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.closest('.pl-rating').getBoundingClientRect().right).map(e => e.className)), [], `${tag}: rating clipped at 660`)
     await page.setViewportSize({ width, height: 844 })
   }
   assert.equal(await page.locator('.pl-write').count(), role === 'horizon' ? 1 : 0)
   assert.equal(await page.locator('.pl-delete').count(), role === 'horizon' ? 1 : 0)
   await layout(page, `${tag}/detail`)
   // The verdict is Chinese only.
-  assert.deepEqual(await page.locator('.verdict').allInnerTexts(), lang === 'zh' ? [T.verdict[verdictTier(4.8)]] : [])
+  const stamps = scope => page.locator(`${scope} .verdict`).evaluateAll(nodes => nodes.map(e => [e.alt, e.complete && e.naturalWidth]))
+  const words = (...scores) => lang === 'zh' ? scores.map(n => [T.verdict[verdictTier(n)], 384]) : []
+  await page.waitForFunction(() => [...document.querySelectorAll('.verdict')].every(e => e.naturalWidth))
+  assert.deepEqual(await stamps('.pl-rating'), words(4.8))
+  assert.deepEqual(await stamps('.pc li'), words(5, 5, 4.5))
+  const covered = () => page.evaluate(() => {   // words or controls under a stamp, by the box of the words themselves
+    const hit = []
+    for (const stamp of document.querySelectorAll('.verdict')) {
+      const s = stamp.getBoundingClientRect(), card = stamp.closest('.pl-rating, .pc li, .score-total')
+      const inset = s.width * .14   // the corners of a tilted round stamp's box are empty
+      for (const e of card.querySelectorAll('b, time, p, button, .stars__svg, .stars__n, .star-input__row, .score-total__label, .pl-rating__label, li > span:not(.stars)')) {
+        const range = document.createRange(); range.selectNodeContents(e)
+        for (const r of e.matches('button, svg') ? [e.getBoundingClientRect()] : range.getClientRects()) {
+          if (r.width && r.right > s.left + inset && r.left < s.right - inset && r.bottom > s.top + inset && r.top < s.bottom - inset) hit.push(e.className || e.tagName)
+        }
+      }
+    }
+    return hit
+  })
+  assert.deepEqual(await covered(), [], `${tag}: a stamp covers something`)
   // Comments: three show, the rest fold; one vote each way, then none.
   const items = page.locator('.pc li'), C = T.comments
   assert.equal(await items.count(), 3)
@@ -254,7 +283,7 @@ async function run({ lang, width, role, theme }) {
   await vote(1).click(); await page.waitForFunction(() => !document.querySelector('.pc li [aria-pressed="true"]'))
   assert.deepEqual(await pressed(), ['false', 'false', '3', ''])
   // Report: a reason, then done. Only the host sees who voted, and can delete.
-  const open = async (item, icon) => { await item.locator('.fr-more__btn').click(); await page.locator('.fr-menu__item').filter({ has: page.locator(icon) }).click() }
+  const open = async (item, icon) => { const more = item.locator('.fr-more__btn'); await more.evaluate(e => e.scrollIntoView({ block: 'center' })); await more.click(); await page.locator('.fr-menu__item').filter({ has: page.locator(icon) }).click() }
   await items.first().locator('.fr-more__btn').click()
   assert.equal(await page.locator('.fr-menu__item').count(), role === 'horizon' ? 3 : 1)
   await page.keyboard.press('Escape')
@@ -274,14 +303,38 @@ async function run({ lang, width, role, theme }) {
   const post = page.locator('.pc-form .btn-primary')
   await page.locator('.pc-form textarea').fill('Worth the trip')
   assert.ok(await post.isDisabled(), `${tag}: no score, no post`)
-  await page.locator('.pc-form input[type="range"]').press('End')
+  await page.locator('#pc-rating_value').press('Home')
+  await page.locator('#pc-rating_taste').press('End')
+  assert.ok(await post.isDisabled(), `${tag}: a part is missing`)
+  assert.deepEqual(await stamps('.pc-form'), [])
+  await page.locator('#pc-rating_portion').press('End')
+  assert.equal(await page.locator('.pc-form output .stars__n').innerText(), '3.8')
+  // The press: at its largest it still fits the screen (or the page would jump sideways), and reduced motion has none.
+  const press = () => page.locator('.pc-form .verdict').evaluateAll(nodes => nodes.map(e => {
+    e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''
+    const [a] = e.getAnimations(); if (!a) return 'still'
+    a.pause(); a.currentTime = 0
+    const fits = document.documentElement.scrollWidth <= innerWidth
+    a.finish(); return fits ? 'fits' : 'too wide'
+  }))
+  assert.deepEqual(await press(), words(3.8).map(() => 'fits'), `${tag}: the press`)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.deepEqual(await press(), words(3.8).map(() => 'still'), `${tag}: the press, reduced motion`)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.waitForFunction(() => [...document.querySelectorAll('.verdict')].every(e => e.naturalWidth))
+  assert.deepEqual(await stamps('.pc-form'), words(3.8))
   await layout(page, `${tag}/comment-form`)
+  assert.deepEqual(await covered(), [], `${tag}: the form's stamp covers something`)
   await post.click()
   await page.locator('.pc-write').waitFor()
   assert.ok((await page.locator('.pc-write').innerText()).trim().endsWith(C.editMine))
   assert.equal((await page.locator('.pc h2 span').innerText()), '5')
   const mine = items.filter({ hasText: 'Worth the trip' })
   assert.ok(await mine.locator('.pc-votes-row button').first().isDisabled(), `${tag}: no vote on your own`)
+  const sent = JSON.parse(mocks.requests.find(r => r.suffix === '/c0/comment').body)
+  assert.deepEqual([sent.rating_value, sent.rating_taste, sent.rating_portion], [0, 5, 5])
+  assert.equal(await mine.locator('.stars__n').innerText(), '3.8')
+  assert.deepEqual(await stamps('.pc li:last-child'), words(3.8))
   await page.screenshot({ path: path.join(out, `${tag}-comments.png`), fullPage: true })
   await open(mine, '.fa-trash')
   await page.locator('[role="dialog"] .btn-danger').click()
@@ -332,7 +385,7 @@ async function run({ lang, width, role, theme }) {
     assert.equal(await page.locator('#pl-link_url, #pl-sort_order, #pl-rating').count(), 0)
     await page.locator('#pl-address').fill('8 Olive Blvd')
     await page.locator('#pl-price_per_person').fill('30')
-    const taste = page.locator('#pl-rating_taste'), total = page.locator('.pl-total output')
+    const taste = page.locator('#pl-rating_taste'), total = page.locator('.score-total output')
     const stars = key => page.locator('.star-input__stars').filter({ has: page.locator(`#pl-${key}`) })
     const click = async (key, value) => {   // the middle of that half star
       const box = await stars(key).boundingBox()

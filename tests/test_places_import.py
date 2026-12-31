@@ -48,7 +48,7 @@ def test_save_publishes_the_new_ones_and_a_repeat_adds_nothing(client):
     assert lulu['published'] == 1 and lulu['created_by'] == 'curator'
     assert lulu['score'] is None and lulu['cover_url'] is None and lulu['top_dishes'] == []
     # Not rated by Horizon yet: the total is the members' own mean.
-    rated = client.put(f"/api/places/{lulu['id']}/comment", json={'score': 4, 'text': 'Fresh crab'}).json['place']
+    rated = client.put(f"/api/places/{lulu['id']}/comment", json={**dict.fromkeys(db.RATING_WEIGHTS, 4), 'text': 'Fresh crab'}).json['place']
     assert (rated['score'], rated['host_score'], rated['comment_count']) == (4, None, 1)
     client.as_user('h')
     assert {x['status'] for x in send(client, TEXT, save=True).json['results']} == {'skipped', 'error'}

@@ -1,5 +1,8 @@
 export const STARS = 5
 
+/** What a restaurant is rated on, in the order shown. */
+export const PARTS = ['rating_value', 'rating_taste', 'rating_portion']
+
 /** Preview of the weighted total while a form is open. The weights come from
  *  the API (places_db.RATING_WEIGHTS) and the saved total is the server's:
  *  parts left empty (null) drop out and the rest are re-weighted. */
