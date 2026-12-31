@@ -344,9 +344,10 @@ class Memo(Base):
     # on every read.
     list_id      = Column(String(36), nullable=True, index=True)
     list_name    = Column(String(120), nullable=True)
-    # Repeat (Apple-Calendar style). kind: none | days | weekdays.
-    # interval: every N days (days) or every N weeks (weekdays).
-    # days: ISO weekdays as a sorted comma string ('1,3,5'), weekdays only.
+    # Repeat (Apple-Calendar style). kind: none | days | weekdays | months.
+    # interval: every N days, weeks (weekdays) or months (12 = yearly).
+    # days: ISO weekdays as a sorted comma string ('1,3,5'), or for months the
+    # one day of the month.
     # Completing a repeating memo marks this row done and inserts the next
     # occurrence (see complete_memo / Backend/Service/recurrence.py).
     repeat_kind     = Column(String(10), nullable=False, default='none', server_default='none')
@@ -2223,7 +2224,7 @@ def _memo_to_dict(memo: Memo) -> dict:
         'list_name':    memo.list_name,
         'repeat_kind':     memo.repeat_kind or 'none',
         'repeat_interval': memo.repeat_interval or 1,
-        'repeat_days':     parse_days(memo.repeat_days) if memo.repeat_kind == 'weekdays' else None,
+        'repeat_days':     parse_days(memo.repeat_days, memo.repeat_kind),
         'completed_at': memo.completed_at.isoformat() if memo.completed_at else None,
         'created_at':   memo.created_at.isoformat(),
         'updated_at':   memo.updated_at.isoformat(),
@@ -2449,14 +2450,14 @@ def complete_memo(memo_id: str, username: str) -> tuple:
             s.commit()
             return True, None
         nxt = None
-        if row.repeat_kind in ('days', 'weekdays') and row.due_date:
+        if row.repeat_kind in ('days', 'weekdays', 'months') and row.due_date:
             try:
                 due = _date_cls.fromisoformat(str(row.due_date)[:10])
             except ValueError:
                 due = None
             if due is not None:
                 next_due = advance_due(due, row.repeat_kind, row.repeat_interval or 1,
-                                       parse_days(row.repeat_days) or [], _chicago_today())
+                                       parse_days(row.repeat_days, row.repeat_kind) or [], _chicago_today())
                 nxt = Memo(
                     id=str(uuid.uuid4()),
                     username=row.username,
