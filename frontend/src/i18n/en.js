@@ -342,7 +342,7 @@ const en = {
     "dueTomorrow": "Tomorrow",
     "dueClear": "Clear",
     "view": {
-      "inbox": "Inbox",
+      "inbox": "To do",
       "today": "Today",
       "tomorrow": "Tomorrow",
       "week": "This Week",
@@ -377,7 +377,7 @@ const en = {
     "listName": "List name",
     "renameFailed": "Could not rename",
     "deleteList": "Delete list",
-    "deleteListConfirm": "Its memos move to Inbox.",
+    "deleteListConfirm": "Its memos move to “To do”.",
     "deleteFailed": "Could not delete",
     "deleteMemo": "Delete memo",
     "deleteMemoConfirm": "This memo will be removed.",
@@ -435,7 +435,7 @@ const en = {
       "nodate": "No date"
     },
     "empty": {
-      "inbox": "Inbox is empty.",
+      "inbox": "Nothing to do.",
       "today": "Nothing due today.",
       "tomorrow": "Nothing due tomorrow.",
       "week": "Nothing due this week.",

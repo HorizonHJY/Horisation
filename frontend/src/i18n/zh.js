@@ -342,7 +342,7 @@ const zh = {
     "dueTomorrow": "明天",
     "dueClear": "清除",
     "view": {
-      "inbox": "收件箱",
+      "inbox": "待办",
       "today": "今天",
       "tomorrow": "明天",
       "week": "本周",
@@ -377,7 +377,7 @@ const zh = {
     "listName": "清单名称",
     "renameFailed": "重命名失败",
     "deleteList": "删除清单",
-    "deleteListConfirm": "里面的备忘会移到收件箱。",
+    "deleteListConfirm": "里面的备忘会移到「待办」。",
     "deleteFailed": "删除失败",
     "deleteMemo": "删除备忘",
     "deleteMemoConfirm": "这条备忘会被删除。",
@@ -435,7 +435,7 @@ const zh = {
       "nodate": "无日期"
     },
     "empty": {
-      "inbox": "收件箱是空的。",
+      "inbox": "还没有待办。",
       "today": "今天没有到期的备忘。",
       "tomorrow": "明天没有到期的备忘。",
       "week": "本周没有到期的备忘。",

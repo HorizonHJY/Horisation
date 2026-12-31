@@ -25,7 +25,7 @@ const PRIORITIES = ['low', 'normal', 'high']
 // Left rail: the calendar views the backend already answers natively (today /
 // tomorrow / week / planned / inbox / completed), plus each user list.
 const SMART_VIEWS = [
-  { key: 'inbox',     icon: 'fa-inbox',       labelKey: 'memo.view.inbox' },
+  { key: 'inbox',     icon: 'fa-list-check',  labelKey: 'memo.view.inbox' },
   { key: 'today',     icon: 'fa-sun',         labelKey: 'memo.view.today' },
   { key: 'tomorrow',  icon: 'fa-calendar-day',labelKey: 'memo.view.tomorrow' },
   { key: 'week',      icon: 'fa-calendar-week',labelKey: 'memo.view.week' },
@@ -588,7 +588,7 @@ export default function Hormemo() {
             <LoadState of={list} />
           ) : memos.length === 0 ? (
             <div className="hm-empty">
-              <i className="fas fa-inbox" />
+              <i className="fas fa-list-check" />
               <div>{t(`memo.empty.${emptyKey}`)}</div>
             </div>
           ) : (
