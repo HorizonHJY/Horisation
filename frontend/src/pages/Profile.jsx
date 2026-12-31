@@ -1,9 +1,9 @@
 import React, { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import LegalLinks from '../components/LegalText'
-import { pageIcon } from '../nav'
 import PageShell from '../components/PageShell'
 import { TabBar } from '../components/ModuleShell'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ServerCog, UserCog } from 'lucide-react'
 import { useAuth } from '../App'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
@@ -29,8 +29,8 @@ const TABS = [
 ]
 const ADMIN_TAB = { key: 'Admin', labelKey: 'nav.admin' }   // web only: the app ships without the admin pages
 const ADMIN_PAGES = [
-  ['/admin',        'nav.userManagement'],
-  ['/admin/system', 'nav.system'],
+  ['/admin',        'nav.userManagement', UserCog],
+  ['/admin/system', 'nav.system',         ServerCog],
 ]
 
 // Keep in sync with Backend/Controller/market_db.py :: GENDERS.
@@ -554,7 +554,7 @@ export default function Profile() {
   const currentAvatar = avatarPreview ?? user.avatar_url
 
   return (
-    <PageShell title={t('profile.settingsTitle')} icon={pageIcon('/profile')} actions={user.username && (
+    <PageShell title={t('profile.settingsTitle')} actions={user.username && (
       <Link to={`/u/${user.username}`} className='btn btn-outline-secondary'>
         <i className='fas fa-id-card me-2' aria-hidden='true' />{t('shell.publicProfile')}
       </Link>
@@ -860,16 +860,13 @@ export default function Profile() {
         </>}
         {tab === 'Admin' && (
           <nav className='card settings-links' aria-label={t('nav.admin')}>
-            {ADMIN_PAGES.map(([to, labelKey]) => {
-              const Icon = pageIcon(to)
-              return (
-                <Link key={to} to={to} className='settings-links__row'>
-                  <Icon size={20} strokeWidth={1.75} aria-hidden='true' />
-                  <span>{t(labelKey)}</span>
-                  <i className='fas fa-chevron-right settings-links__chev' aria-hidden='true' />
-                </Link>
-              )
-            })}
+            {ADMIN_PAGES.map(([to, labelKey, Icon]) => (
+              <Link key={to} to={to} className='settings-links__row'>
+                <Icon size={20} strokeWidth={1.75} aria-hidden='true' />
+                <span>{t(labelKey)}</span>
+                <i className='fas fa-chevron-right settings-links__chev' aria-hidden='true' />
+              </Link>
+            ))}
           </nav>
         )}
         {tab === 'Account' && <>

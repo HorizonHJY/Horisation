@@ -17,12 +17,11 @@ export default function FunGroup({ group: key }) {
   return (
     <PageShell title={t(group.label)} className="fun-group">
       <div className="fun-cards">
-        {group.items.filter(i => navAllowed(i, user)).map(({ to, icon: Icon, label, card }) => (
+        {group.items.filter(i => navAllowed(i, user)).map(({ to, label, card }) => (
           <Link key={to} to={to} className="fun-card">
             <img src={`/fun/${card}.webp?v=2`} width="960" height="576" alt="" />
             <span className="fun-card__text">
               <span className="fun-card__name">
-                <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
                 <span>{t(label)}</span>
                 <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
               </span>

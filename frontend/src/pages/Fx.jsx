@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
-import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { TabBar, Toast, useToast } from '../components/ModuleShell'
 import { Link, useNavigate } from 'react-router-dom'
@@ -622,7 +621,7 @@ export default function Fx() {
   return (
     <div className="fx-page page-shell">
       <Toast toast={toast} assertive />
-      <PageHead title={t('fx.title')} icon={pageIcon('/fx')} />
+      <PageHead title={t('fx.title')} />
 
       <RateCard rate={rate} history={history} loading={rateLoading} onRefresh={loadRate} />
 
