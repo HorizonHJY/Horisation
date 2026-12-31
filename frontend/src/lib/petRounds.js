@@ -3,7 +3,7 @@ import { ONCE, SPEED } from './catClips.js'
 /**
  * What a member's cat does around the shell, as numbers only (components/PetCompanion.jsx draws it).
  * There is one cat: it naps on the navigation bar, wakes up, runs off its right end, comes into the
- * top bar from the left, runs there and goes back to its nap.
+ * top bar from the left, sits down halfway, runs on across and goes back to its nap.
  *
  * `x` is the place along the lane, 0 to 1. A step runs `to` a place or lasts `s` seconds.
  * Reaching 0 or 1 means running all the way out of sight.
@@ -15,7 +15,7 @@ const OUT = 2.6                       // cat units past the edge at which nothin
 
 const ROUNDS = {
   nav: [{ clip: 'run', to: PERCH }, { clip: 'sleep', s: NAP_S }, { clip: 'stretch', s: ONCE.stretch }, { clip: 'run', to: 1 }],
-  topbar: [{ clip: 'run', to: 1 }, { clip: 'run', to: 0.5 }, { clip: 'sit', s: 4 }, { clip: 'run', to: 0 }],
+  topbar: [{ clip: 'run', to: 0.5 }, { clip: 'sit', s: 4 }, { clip: 'run', to: 1 }],
 }
 const NAP = 1                         // the nap's place in the nav round
 const DOOR = { nav: 1, topbar: 0 }    // the end it comes in from
@@ -24,7 +24,7 @@ const other = (spot) => (spot === 'nav' ? 'topbar' : 'nav')
 /** Put the cat somewhere: asleep on the navigation bar, or coming into the top bar. */
 export const place = (cat, spot) => Object.assign(cat, spot === 'nav'
   ? { spot, i: NAP, x: PERCH, dir: 1, age: 0 }
-  : { spot, i: 0, x: DOOR[spot], dir: 1, age: 0 })
+  : { spot, i: 0, x: -0.15, dir: 1, age: 0 })   // out of sight, also on a phone
 
 export const newCat = () => ({ ...place({}, 'nav'), age: NAP_S - FIRST_NAP_S })
 

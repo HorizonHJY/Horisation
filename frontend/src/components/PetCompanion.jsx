@@ -22,7 +22,7 @@ const MIN_WIDTH = UNIT * 6     // a shorter lane has no room to run
 const LEAP = 44                // px from the end of the bar where it takes off
 const RUN_MS = 1000 / 30, NAP_MS = 1000 / 10, WAIT_MS = 500
 // The clips that repeat, as seconds and frames a round. Each frame is drawn once and
-// kept, so a cat asleep on every page costs next to nothing.
+// kept while it lasts, so a cat asleep on every page costs next to nothing.
 const LOOP = { sleep: [3.6, 36], run: [0.42, 14] }
 const FADE_S = { sleep: 0.9, stretch: 0.5 }
 
@@ -56,12 +56,12 @@ function Lane({ spot, breed, stage }) {
       if (!here || !open()) { pose = null; return WAIT_MS }
 
       const { clip } = stepOf(cat, alone), w = track.clientWidth, x = cat.x * w
-      if (key !== clip + cat.dir) { key = clip + cat.dir; from = pose }
+      if (key !== clip + cat.dir) { key = clip + cat.dir; from = pose; kept.clear() }
       const [s, n] = LOOP[clip] || [], i = Math.floor((cat.age % s) / s * n)
       const now = poseAt(clip, still.matches ? 1.2 : s ? i * s / n : cat.age, cat.dir), k = cat.age / (FADE_S[clip] || 0.28)
-      const fading = from && k < 1, px = UNIT * Math.min(3, Math.max(2, window.devicePixelRatio || 1))
+      const fading = from && k < 1 && !still.matches, px = UNIT * Math.min(3, Math.max(2, window.devicePixelRatio || 1))
       pose = fading ? mix(from, now, k * k * (3 - 2 * k)) : now
-      const id = !fading && s && !still.matches && `${key} ${i} ${px}`
+      const id = !fading && s && !still.matches && `${i} ${px}`
       let image = kept.get(id)
       if (!image) {
         image = render(pose, look, px)

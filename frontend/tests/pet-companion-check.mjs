@@ -7,7 +7,7 @@
 // - nothing for a guest (not even a request), a member without a cat, or on /pet;
 // - asleep on the bar at 390 and 1440, both themes and languages; one cat at a time;
 // - every control of the bars can still be hit, no sideways scroll, same top bar height;
-// - a holiday keeps the top bar; a closed sidebar sends the cat to the top bar;
+// - a holiday keeps the top bar; a closed sidebar and the swipe deck send the cat to the top bar;
 // - reduced motion: one still cat, asleep.
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -26,7 +26,7 @@ async function open({ width = 390, theme = 'light', lang = 'zh', breed = 'tuxedo
   let asked = 0
   await context.route('**/api/pet/me', (route) => {
     asked++
-    return json({ ok: true, pet: breed && { breed, name: 'Mochi', stage: 'adult', level: 4, hunger: 70, mood: 70, bond: 60, line: 'fine', today: {} } })(route)
+    return json({ ok: true, pet: breed && { breed, name: 'Mochi', stage: 'adult', level: 4, hunger: 70, mood: 70, bond: 60, today: {} } })(route)
   })
   const page = await context.newPage(), errors = collectErrors(page)
   await quietInit(page, lang, theme)
@@ -111,6 +111,7 @@ for (const [options, wait, expected, name] of [
   [{ holiday: 'christmas' }, 0, 'nav', 'holiday-390'],
   [{ width: 1440, holiday: 'springFestival' }, 0, 'nav', 'holiday-1440'],
   [{ width: 1440, nav: 'closed' }, 6000, 'topbar', 'sidebar-closed-1440'],
+  [{ to: '/market/swipe' }, 5000, 'topbar', 'swipe-390'],
 ]) {
   const { context, page } = await open(options)
   await sleep(wait)

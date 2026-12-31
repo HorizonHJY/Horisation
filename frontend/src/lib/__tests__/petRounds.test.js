@@ -39,6 +39,10 @@ test('it changes lanes only out of sight, and never strays further', () => {
   })
 })
 
+test('sent to the top bar at once, it still comes in from out of sight', () => {
+  assert.ok(place({}, 'topbar').x * 229 / 13 < -2.6)   // the narrowest lane, on a phone
+})
+
 test('with no top bar to go to it sleeps on, with no navigation bar it naps in the top bar', () => {
   assert.deepEqual(watch(newCat(), 200, true), ['nav sleep'])
   assert.deepEqual(watch(place({}, 'topbar'), 30, true), ['topbar run', 'topbar sleep'])

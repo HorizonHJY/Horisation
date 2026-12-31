@@ -271,19 +271,19 @@ export default function Pet() {
   const [pet, setPet] = useState(null)
   const [state, setState] = useState('loading')   // loading | ok | error
   const { user } = useAuth()
+  // The cat in the shell follows every change, also one that lands after this page is left.
+  const show = (next) => { setPet(next); setMyPet(user.username, next) }
 
   useEffect(() => {
     let cancelled = false
     api.get('/api/pet/me').then(d => {
       if (cancelled) return
       if (!d.ok) { setState('error'); return }
-      setPet(d.pet)
+      show(d.pet)
       setState('ok')
     })
     return () => { cancelled = true }
   }, [])
-  // The cat in the shell follows: adopted, renamed, another breed, given up.
-  useEffect(() => { if (state === 'ok') setMyPet(user.username, pet) }, [state, pet, user.username])
 
   if (state === 'loading') return <HandLoader fullPage />
 
@@ -291,8 +291,8 @@ export default function Pet() {
     <div className="pet-page page-shell page-shell--narrow">
       <PageHead title={t('nav.pet')} />
       {state === 'error' && <div className="alert alert-danger py-2">{t('pet.loadFailed')}</div>}
-      {state === 'ok' && !pet && <PetShop maxName={MAX_NAME} onAdopted={setPet} />}
-      {pet && (LOOKS[pet.breed] ? <Home pet={pet} setPet={setPet} /> : <Retired pet={pet} setPet={setPet} />)}
+      {state === 'ok' && !pet && <PetShop maxName={MAX_NAME} onAdopted={show} />}
+      {pet && (LOOKS[pet.breed] ? <Home pet={pet} setPet={show} /> : <Retired pet={pet} setPet={show} />)}
     </div>
   )
 }

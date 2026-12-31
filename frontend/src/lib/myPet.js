@@ -1,8 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { api } from '../api'
 
-/* The signed-in member's own cat, for the shell. Asked for once per sign-in;
-   the pet page writes every change here, so the shell never asks again. */
+/* The signed-in member's own cat, for the shell. Asked for once per page
+   load, again only after a failure; the pet page writes every change here. */
 let mine = { owner: null, pet: null }
 const listeners = new Set()
 const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn) }
@@ -20,7 +20,7 @@ export function useMyPet(username) {
     if (!username || mine.owner === username) return
     setMyPet(username, null)
     const asked = mine
-    api.get('/api/pet/me').then(d => { if (d.ok && d.pet && mine === asked) setMyPet(username, d.pet) })
+    api.get('/api/pet/me').then(d => { if (mine === asked) setMyPet(d.ok ? username : null, d.pet || null) })
   }, [username])
   return owner === username ? pet : null
 }
