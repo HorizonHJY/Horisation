@@ -3209,14 +3209,22 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .fr-act { position: fixed; inset: 0; z-index: 1070; touch-action: none; }
 .fr-act__menu {
-  position: absolute; max-width: calc(100vw - 16px); padding: 6px;
+  position: absolute; display: flex; flex-direction: column; max-width: calc(100vw - 16px); padding: 6px;
   background: var(--bg-surface); border: 1px solid var(--border-medium); border-radius: var(--radius-md);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .18); -webkit-user-select: none; user-select: none;
 }
 .fr-act__reacts { display: flex; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--border-soft); }
-.fr-act__reacts > button { flex: 1 1 auto; width: 44px; height: 44px; min-width: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; font-size: 1.4rem; line-height: 1; }
-.fr-act__reacts > button:hover { background: var(--bg-subtle); }
-.fr-act__reacts > button[aria-checked="true"] { background: var(--sidebar-active); }
+.fr-act__reacts > button, .fr-act__more > button { flex: 1 1 auto; width: 44px; height: 44px; min-width: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; font-size: 1.4rem; line-height: 1; }
+.fr-act__reacts > button:hover, .fr-act__more > button:hover { background: var(--bg-subtle); }
+.fr-act__menu button[aria-checked="true"], .fr-act__menu button[aria-expanded="true"] { background: var(--sidebar-active); }
+.fr-act__reacts > [aria-expanded] { color: var(--text-secondary); font-size: 1.1rem; }
+/* The + opens these in place of the actions, in the same eight columns. Five and a half rows: the cut one says it scrolls. */
+.fr-act__more {
+  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); min-height: 0; max-height: 244px;
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none;
+}
+.fr-act__more::-webkit-scrollbar { display: none; }
+.fr-act__more > button { width: auto; }
 @media (pointer: coarse) { .fr-act .fr-menu__item { min-height: var(--tap-min); font-size: .95rem; } }
 
 /* "↓ n new messages" — last child of .fr-msgs. Sticky to the scrollport's

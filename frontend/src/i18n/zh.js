@@ -644,6 +644,7 @@ const zh = {
       "quoteGone": "原消息已不可见",
       "quoteNotLoaded": "原消息比较早，往上翻就能看到。",
       "reactedBy": "{emoji}：{names}",
+      "moreReactions": "更多表情",
       "failed": "操作没有成功，请重试。",
       "react": {
         "like": "赞",

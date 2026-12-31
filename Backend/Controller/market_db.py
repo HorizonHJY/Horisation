@@ -2810,9 +2810,12 @@ def _group_card(s, g, username):
     return result
 
 
-# Shared with the site, which draws them. Ids are stored: add freely, never rename or drop.
-with open(os.path.join(BASE_DIR, 'frontend', 'src', 'lib', 'reactions.json'), encoding='utf-8') as _f:
-    REACTIONS = tuple(json.load(_f))
+# Shared with the site, which draws them: the seven by id, then the ones behind the +, stored
+# as the character itself. Both are stored: add freely, never rename or drop.
+REACTIONS = ()
+for _name in ('reactions.json', 'moreReactions.json'):
+    with open(os.path.join(BASE_DIR, 'frontend', 'src', 'lib', _name), encoding='utf-8') as _f:
+        REACTIONS += tuple(json.load(_f))
 
 
 def add_message_context(model, room, messages, allows, hidden_users=frozenset()):

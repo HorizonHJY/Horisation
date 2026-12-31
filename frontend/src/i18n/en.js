@@ -645,6 +645,7 @@ const en = {
       "quoteGone": "Original message is not available",
       "quoteNotLoaded": "That message is older. Scroll up to find it.",
       "reactedBy": "{emoji}: {names}",
+      "moreReactions": "More emoji",
       "failed": "That did not work. Try again.",
       "react": {
         "like": "Like",

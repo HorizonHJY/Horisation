@@ -438,7 +438,7 @@ Added 2026-12-30 by `gomoku_db.init_gomoku_db()`. The only record of points: a p
 | message_id | TEXT (UUID) | PK，私聊或群聊消息 |
 | username | TEXT | PK，一个人对一条消息只有一个反应 |
 | room | TEXT | `room_key` 或群 id，indexed；删群时一起删 |
-| emoji | TEXT | `frontend/src/lib/reactions.json` 里的 id，只加不改名 |
+| emoji | TEXT | `frontend/src/lib/reactions.json` 里的 id，或 `moreReactions.json` 里的字符（加号里的），只加不改名 |
 | created_at | DATETIME | UTC |
 
 > 2026-12-30 加，启动时自动建表。旧消息没有反应，也没有引用。
