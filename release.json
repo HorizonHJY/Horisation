@@ -1,8 +1,8 @@
 {
-  "version": "1.1.41",
-  "display": "1.1.41",
-  "git_sha": "08651168",
-  "released_at": "2026-12-31T05:37:58Z",
-  "summary_zh": "好去处支持批量导入，管理员可以一次添加多家餐厅。",
-  "summary_en": "Places now supports bulk import, so the curator can add many restaurants at once."
+  "version": "1.1.42",
+  "display": "1.1.42",
+  "git_sha": "f7d6b4b2",
+  "released_at": "2026-12-31T06:01:44Z",
+  "summary_zh": "好去处分成餐厅、步道和经验三个板块，餐厅按菜系分组；现在可以写评论、打分，还能给别人的评论点赞或踩。",
+  "summary_en": "Places now has separate sections for restaurants, trails and guides, with restaurants grouped by cuisine. You can write a comment with a score, and like or dislike other people's comments."
 }
