@@ -1,4 +1,7 @@
-/* The picture cards of /fun/tests, /fun/games and /fun/party. */
+/* The picture cards of /fun/tests, /fun/games and /fun/party.
+   The title sits close to its cards. */
+.fun-group .page-head { margin-bottom: 8px; }
+@media (max-width: 767.98px) { .fun-group { --page-shell-top: 0px; } }
 .fun-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .fun-cards:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .fun-card {
@@ -13,8 +16,7 @@
 .fun-card img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; object-fit: cover; }
 .fun-card__text { display: block; padding: 16px 16px 20px; }
 .fun-card__name { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; }
-.fun-card__name svg { flex: none; color: var(--accent-text); }
-.fun-card__name svg:last-child { margin-inline-start: auto; color: var(--text-muted); }
+.fun-card__name svg { flex: none; margin-inline-start: auto; color: var(--text-muted); }
 .fun-card__line { display: block; margin-top: 4px; color: var(--text-secondary); font-size: .88rem; line-height: 1.5; }
 
 /* Four pictures side by side need the width; before that, two rows of two. */

@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useI18n, usePageTitle } from '../i18n'
-import { pageIcon } from '../nav'
 import FramedPhoto from '../components/FramedPhoto'
 import { PageHead } from '../components/PageShell'
 import LoadState, { useLoad } from '../components/LoadState'
@@ -79,7 +78,7 @@ export default function TravelGuides() {
 
   return (
     <div className="page-shell">
-      <PageHead title={t('nav.travel')} icon={pageIcon('/travel')} />
+      <PageHead title={t('nav.travel')} />
       <TravelTabs />
       {countries.length > 0 && (
         <div className="tg-search" role="search" aria-label={t('travel.guides.search')}>

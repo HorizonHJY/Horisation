@@ -39,7 +39,7 @@ export function useScrollLock(enabled = true) {
       body.style.overflowY = 'scroll'
       restoreScroll = () => {
         Object.assign(body.style, prev)
-        window.scrollTo(0, y)
+        window.scrollTo({ top: y, behavior: 'instant' })      // Bootstrap makes it smooth, so the next lock would read 0
       }
     }
     // Modals and the loading overlay can finish in either order.
@@ -66,16 +66,16 @@ export default function Modal({
 }) {
   const { t } = useI18n()
   const dialogRef = useRef(null)
-  const restoreRef = useRef(null)
+  const restoreRef = useRef(globalThis.document?.activeElement)   // for an autoFocus field inside, which takes the focus before any effect runs
   const generatedId = useId()
   const titleId = titleIdProp || `modal-title-${generatedId}`
 
   useScrollLock()
 
-  // Remember what had focus, move focus into the dialog, put it back on close.
+  // Move focus into the dialog, put it back on close.
   useEffect(() => {
-    restoreRef.current = document.activeElement
     const node = dialogRef.current
+    if (!node?.contains(document.activeElement)) restoreRef.current = document.activeElement
     if (node) {
       const first = node.querySelector(FOCUSABLE)
       ;(first || node).focus({ preventScroll: true })

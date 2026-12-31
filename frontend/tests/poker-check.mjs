@@ -34,8 +34,8 @@ async function run(browser, base, { width, height, lang, theme }) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 })
   await mockApi(context)
   const FRIENDS = lang === 'zh'
-    ? [{ username: 'login_a', display_name: '小明', display_name_raw: '小明', avatar_url: null }, { username: 'login_b', display_name: '老周', display_name_raw: '老周', avatar_url: null }]
-    : [{ username: 'login_a', display_name: 'Amy', display_name_raw: 'Amy', avatar_url: null }, { username: 'login_b', display_name: 'Zed', display_name_raw: 'Zed', avatar_url: null }]
+    ? [{ username: 'login_a', display_name: '小明', display_name_raw: '小明', avatar_url: null }, { username: 'login_b', display_name: '老周', display_name_raw: '老周', remark: '牌友', avatar_url: null }]
+    : [{ username: 'login_a', display_name: 'Amy', display_name_raw: 'Amy', avatar_url: null }, { username: 'login_b', display_name: 'Zed', display_name_raw: 'Zed', remark: 'Card buddy', avatar_url: null }]
   await context.route('**/api/friends/list', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, friends: FRIENDS }) }))
   const page = await context.newPage()
   const errors = collectErrors(page)
@@ -67,7 +67,7 @@ async function run(browser, base, { width, height, lang, theme }) {
   const fill = async (locator, value) => { await locator.fill(String(value)) }
 
   check(`${tag} title`, (await text('h1.page-title'))[0] === tr('title'))
-  check(`${tag} title has the page icon`, !!(await page.$('h1.page-title svg')))
+  check(`${tag} title has no icon`, !(await page.$('h1.page-title svg')))
   check(`${tag} start is disabled with nobody at the table`, await page.locator('.pk-foot .pk-main').isDisabled())
   await shot('01-empty')
 
@@ -93,10 +93,20 @@ async function run(browser, base, { width, height, lang, theme }) {
   await page.locator('.pk-add__friends').click()
   await page.waitForSelector('#pk-friends .bill-friends__row')
   check(`${tag} friend list shows display names only`,
-    JSON.stringify(await text('#pk-friends .bill-friends__name')) === JSON.stringify(FRIENDS.map(f => f.display_name))
+    JSON.stringify(await text('#pk-friends .bill-friends__name')) === JSON.stringify(FRIENDS.map(f => f.remark || f.display_name))
     && !(await page.innerText('#pk-friends')).includes('login_'))
   await overflow('friend list')
   await shot('08-friends')
+  await page.locator('#pk-friends input[type=search]').fill(FRIENDS[0].display_name)
+  await overflow('friend search')
+  check(`${tag} a search narrows the friend list`, await page.locator('#pk-friends .bill-friends__row').count() === 1)
+  await page.locator('#pk-friends input[type=checkbox]').check()
+  for (const mine of [FRIENDS[1].remark, FRIENDS[1].display_name]) {
+    await page.locator('#pk-friends input[type=search]').fill(mine)
+    check(`${tag} a search finds a remark and the name behind it: ${mine}`, (await text('#pk-friends .bill-friends__name')).join() === FRIENDS[1].remark)
+  }
+  await page.locator('#pk-friends input[type=search]').fill('')
+  check(`${tag} a pick made in a search is kept`, await page.locator('#pk-friends input:checked').count() === 1)
   for (const box of await page.locator('#pk-friends input[type=checkbox]').all()) await box.check()
   await page.locator('#pk-friends .bill-friends__actions .btn-primary').click()
   check(`${tag} one friend seated, the name clash left out`,

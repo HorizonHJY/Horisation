@@ -177,3 +177,42 @@ def test_normalize_accepts_and_normalises():
         == (None, ('weekdays', 1, '1,4,5'))
     assert normalize_repeat({'repeat_kind': 'weekdays', 'repeat_days': '4', 'repeat_interval': 52},
                             '2026-12-10') == (None, ('weekdays', 52, '4'))
+
+
+# ── months: every N months on one day of the month ───────────────────────────
+
+@pytest.mark.parametrize('due, interval, day, today, expected', [
+    ('2026-12-10', 1, 10, '2026-12-10', '2027-01-10'),
+    # the 31st: a short month uses its last day, the next one goes back
+    ('2027-01-31', 1, 31, '2027-01-31', '2027-02-28'),
+    ('2027-02-28', 1, 31, '2027-02-28', '2027-03-31'),
+    ('2027-03-31', 1, 31, '2027-03-31', '2027-04-30'),
+    # yearly, and a leap day
+    ('2026-12-31', 12, 31, '2026-12-31', '2027-12-31'),
+    ('2028-02-29', 12, 29, '2028-02-29', '2029-02-28'),
+    ('2031-02-28', 12, 29, '2031-02-28', '2032-02-29'),
+    # three months late: the next one not in the past, today counts
+    ('2026-09-15', 1, 15, '2026-12-16', '2027-01-15'),
+    ('2026-09-15', 1, 15, '2026-12-15', '2026-12-15'),
+    # early
+    ('2026-12-20', 1, 20, '2026-12-01', '2027-01-20'),
+])
+def test_months_advance(due, interval, day, today, expected):
+    assert advance_due(D(due), 'months', interval, [day], D(today)) == D(expected)
+
+
+@pytest.mark.parametrize('days, due, stored', [
+    (None, '2026-12-31', '31'),        # new: anchored on its own date
+    ([31], '2027-02-28', '31'),        # editing the February one keeps the 31st
+    ([31], '2027-02-15', '15'),        # a moved date starts a new rhythm
+    ([1, 3], '2026-12-07', '7'),       # weekdays left over from a weekly rule
+    ('junk', '2026-12-07', '7'),
+])
+def test_months_anchor(days, due, stored):
+    payload = {'repeat_kind': 'months', 'repeat_interval': 1, 'repeat_days': days}
+    assert normalize_repeat(payload, due) == (None, ('months', 1, stored))
+
+
+def test_months_interval_limit():
+    assert normalize_repeat({'repeat_kind': 'months', 'repeat_interval': 13}, '2026-12-07')[0] == 'BAD_REPEAT_INTERVAL'
+    assert normalize_repeat({'repeat_kind': 'months'}, None)[0] == 'REPEAT_NEEDS_DATE'

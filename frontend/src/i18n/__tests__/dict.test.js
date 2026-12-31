@@ -195,6 +195,7 @@ const LINTED_FILES = [
   'pages/Friends.jsx',
   'pages/Groups.jsx',
   'pages/Places.jsx',
+  'components/PlacesImport.jsx',
   // Home i18n: Home page and its widgets.
   'pages/Home.jsx',
   'components/PushPromptBanner.jsx',
@@ -242,9 +243,12 @@ const LINTED_FILES = [
   'pages/Undercover.jsx',
   'pages/fun/Gomoku.jsx',
   'pages/fun/OnlineGomoku.jsx',
+  'components/gomoku/ComputerGame.jsx',
   'components/gomoku/Dialogs.jsx',
   'components/gomoku/GomokuBoard.jsx',
+  'components/gomoku/Leaderboard.jsx',
   'components/gomoku/PlayerBar.jsx',
+  'components/gomoku/Rank.jsx',
   'components/gomoku/Room.jsx',
 ]
 const USER_FACING_ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'label']
@@ -303,7 +307,7 @@ test('migrated PR-A/PR-C files contain no bare English UI strings', () => {
 test('Market browse/card/detail/seller surfaces contain no bare English UI copy', () => {
   const src = readFileSync(resolve(SRC_DIR, 'pages/Market.jsx'), 'utf8')
   const sections = [
-    ['function PriceDisplay(', '// ── Seller Avatar'],
+    ['function PriceDisplay(', '// ── Delivery badge'],
     ['function ListingCard(', '// ── Buyer Picker Modal'],
     ['function OnboardingModal(', 'export default function Market()'],
     ['<h1 className="page-title', '{/* ── Seller review prompt'],
@@ -426,7 +430,9 @@ const FOREIGN_CODES = [
                        'USERNAME_TAKEN', 'INVITE_REQUIRED', 'INVITE_INVALID', 'SIGNUP_FIELDS_REQUIRED', 'TERMS_REQUIRED', 'AI_CONSENT_REQUIRED',
                        'CREDENTIALS_REQUIRED', 'INVALID_ROLE', 'REGISTRATION_FAILED',
                        // Extend an invite code (auth_controller.py); text asserted in lib/__tests__/inviteDates.test.js.
-                       'INVITE_CODE_NOT_FOUND', 'INVITE_DATE_INVALID', 'INVITE_DATE_ORDER']
+                       'INVITE_CODE_NOT_FOUND', 'INVITE_DATE_INVALID', 'INVITE_DATE_ORDER',
+                       // Give a spare tarot card to a friend (tarot_controller.py) or name one (friends_controller.py).
+                       'NOT_FRIENDS', 'SPARE_GONE']
 
 function backendErrorCodes() {
   const codes = new Set(DYNAMIC_CODES)

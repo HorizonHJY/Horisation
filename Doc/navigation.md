@@ -30,7 +30,7 @@
 | `party` 聚会 | `/fun/party` | 真心话大冒险、谁是卧底、奶酪大盗、德州扑克计分 | 登录后 |
 
 - 每个玩法原来的地址都没变，新增的只有上面三个。
-- 卡片图片在 `frontend/public/fun/<card>.webp`（720 × 432），文案是 `nav.card.<card>`。
+- 卡片图片在 `frontend/public/fun/<card>.webp`（960 × 576），文案是 `nav.card.<card>`。换图时把 `FunGroup.jsx` 里图片地址的 `?v=` 加一，免得有人还看到缓存里的旧图。
 - 电脑左边宽 240px。窗口宽 1024px 以上默认打开，更窄默认收起；手动开关过的按 `localStorage['archbay.nav']` 里记的来。
 - 大类默认全部展开。手动折叠的记在 `localStorage['archbay.nav.folded']`；以前的 `archbay.nav.collapsed` 不再读取。
 - 左边不再有「最近」一栏（`recent.js` 已删）。
@@ -44,7 +44,7 @@
 
 `/profile` 是唯一的设置页，两个入口：右上角的头像，和侧边栏最底下（手机：底栏 logo 菜单最底下）的「设置」（`nav.js` 的 `SETTINGS_ITEM`）。手机和电脑一样，点头像直接打开设置。
 
-- 语言和外观：在「系统设置」标签的第一张卡（`DisplaySettings.jsx`），顶栏里没有。外观三选一：浅色、深色、跟随系统，没选过就跟随系统（`lib/theme.js`）。没登录的人没有设置页，语言留在顶栏「登录」旁边，外观跟随系统。
+- 语言和外观：在「系统设置」标签的第一张卡（`DisplaySettings.jsx`），顶栏里没有。外观三选一：浅色、深色、跟随系统，没选过就是浅色，选了存在账号上（`lib/displaySettings.js`）。没登录的人没有设置页，语言留在顶栏「登录」旁边，外观用这个浏览器上次留下的，没有就是浅色。
 
 - 公开资料：标题右边的按钮，打开 `/u/<用户名>`。
 - 管理：第四个标签，只有有 `admin` 权限的人看得到，App 壳里不显示。地址是 `/profile#admin`，里面是用户管理（`/admin`）和系统（`/admin/system`）两行，从那两页返回还停在这个标签；在这两页时侧边栏和手机菜单里亮的是「设置」。

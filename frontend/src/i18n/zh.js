@@ -86,18 +86,39 @@ const zh = {
     }
   },
   "places": {
+    "all": "全部",
     "add": "+ 新增",
     "edit": "编辑好去处",
-    "back": "返回好去处",
     "empty": "暂无好去处。",
     "notFound": "找不到这个好去处。",
     "draft": "未发布",
     "openMap": "在地图中打开（新窗口）",
     "perPerson": "人均 ${n}",
+    "oneColumn": "一行一个",
+    "twoColumns": "一行两个",
     "topDishes": "推荐菜",
     "total": "总分",
     "score": "评分",
-    "weight": "占 {n}%",
+    "verdict": {
+      "top": "夯",
+      "great": "顶级",
+      "good": "人上人",
+      "fair": "NPC",
+      "poor": "拉完了"
+    },
+    "comments": {
+      "title": "评论",
+      "write": "写评论",
+      "editMine": "修改我的评论",
+      "post": "发布",
+      "more": "更多",
+      "showAll": "展开全部 {n} 条",
+      "fold": "收起",
+      "like": "赞",
+      "dislike": "踩",
+      "votes": "谁点的赞和踩",
+      "deleteTitle": "删除这条评论？"
+    },
     "part": {
       "rating_value": "价格",
       "rating_taste": "味道",
@@ -129,6 +150,26 @@ const zh = {
     "deleted": "好去处已删除。",
     "deleteTitle": "删除好去处？",
     "deleteBody": "此条目及其封面将被永久删除。",
+    "import": {
+      "open": "批量导入",
+      "text": "店铺",
+      "preview": "预览",
+      "edit": "修改文字",
+      "create": "新建 {n} 家",
+      "done": "完成",
+      "line": "第 {n} 行",
+      "group": {
+        "error": "要改",
+        "skipped": "同名，跳过",
+        "new": "新建",
+        "added": "已新建"
+      },
+      "problem": {
+        "BAD_LINE": "要写成：店名 | 菜系 | 地址",
+        "BAD_CUISINE": "没有这个菜系",
+        "BAD_PLACE": "店名是空的或超过 80 字，或者地址超过 200 字"
+      }
+    },
     "field": {
       "category": "分类",
       "cuisine": "菜系",
@@ -168,6 +209,32 @@ const zh = {
       "hard": "困难"
     }
   },
+  "moderation": {
+    "report": {
+      "action": "举报",
+      "title": "举报这条内容",
+      "why": "它有什么问题？",
+      "submit": "提交举报",
+      "done": "举报已提交，谢谢。",
+      "already": "你已经举报过这条内容，我们收到了。",
+      "reasons": {
+        "spam": "垃圾信息或广告",
+        "scam": "诈骗",
+        "harassment": "骚扰或欺凌",
+        "sexual": "色情内容",
+        "violence": "暴力或威胁",
+        "illegal": "违法物品或行为",
+        "privacy": "泄露他人隐私",
+        "other": "其他"
+      },
+      "errors": {
+        "SELF_REPORT": "不能举报自己的内容。",
+        "TARGET_NOT_FOUND": "这条内容已经不在了。",
+        "INVALID_REPORT": "请选一个原因再试。",
+        "generic": "举报没有提交成功，请再试一次。"
+      }
+    }
+  },
   "rating": {
     "aria": "{label}：{n} 星，满分 5 星",
     "value": "{n} 星，满分 5 星",
@@ -176,7 +243,6 @@ const zh = {
     "clearAria": "清空：{label}"
   },
   "birthday": {
-    "title": "生日",
     "add": "+ 生日",
     "edit": "编辑",
     "delete": "删除",
@@ -209,7 +275,6 @@ const zh = {
     "cannotConvert": "无法换算日期",
     "empty": "还没有记录生日。",
     "loadingLeap": "正在查询闰月…",
-    "importHint": "下载 .ics 文件后，用「日历」打开并导入。农历生日包含未来 10 年，请重新导入以延长。",
     "sections": {
       "today": "今天",
       "week": "7 天内",
@@ -269,20 +334,55 @@ const zh = {
     }
   },
   "memo": {
-    "views": "备忘录视图",
-    "due": "截止",
-    "dueTime": "截止时间",
-    "pickDate": "选择日期",
-    "dueToday": "今天",
-    "dueTomorrow": "明天",
-    "dueClear": "清除",
+    "add": "添加",
+    "edit": "编辑备忘",
+    "save": "完成",
+    "whatToDo": "要做什么？",
+    "whatToBuy": "买什么？",
+    "due": "日期和时间",
+    "time": "时间",
+    "noTime": "不设",
+    "priority": "重要程度",
+    "tags": "标签",
+    "allTags": "全部",
+    "newTag": "新标签",
+    "project": "项目",
+    "projects": "项目",
+    "noProject": "不放项目",
+    "newProject": "新建项目",
+    "editProject": "编辑项目",
+    "projectName": "项目名称",
+    "color": "颜色 {n}",
+    "deleteProject": "删除项目",
+    "deleteProjectConfirm": "里面的备忘会留在「全部待办」。",
+    "projectDeleted": "项目已删除。",
+    "delete": "删除备忘",
+    "deleteConfirm": "这条备忘会被删除。",
+    "complete": "完成 {name}",
+    "done": "已完成 {n}",
+    "added": "备忘已添加！",
+    "updated": "备忘已更新。",
+    "deleted": "备忘已删除。",
+    "completedNext": "已完成，下一次：{date}",
+    "deleteFailed": "删除失败",
+    "deleteRepeatConfirm": "这条和它以后的重复都会删除。",
     "view": {
-      "inbox": "收件箱",
       "today": "今天",
       "tomorrow": "明天",
       "week": "本周",
-      "planned": "已计划",
-      "completed": "已完成"
+      "all": "全部待办",
+      "birthdays": "重要日子",
+      "shopping": "采买清单"
+    },
+    "date": {
+      "today": "今天",
+      "tomorrow": "明天",
+      "yesterday": "昨天",
+      "saturday": "周六",
+      "nextSaturday": "下周六",
+      "nextMonday": "下周一",
+      "prevMonth": "上个月",
+      "nextMonth": "下个月"
     },
     "types": {
       "general": "一般",
@@ -302,54 +402,16 @@ const zh = {
       "normal": "普通",
       "high": "高"
     },
-    "contentRequired": "内容不能为空。",
-    "added": "备忘已添加！",
-    "deleted": "备忘已删除。",
-    "updated": "备忘已更新。",
-    "completedNext": "已完成，下一次：{date}",
-    "createListFailed": "清单创建失败",
-    "renameList": "重命名清单",
-    "listName": "清单名称",
-    "renameFailed": "重命名失败",
-    "deleteList": "删除清单",
-    "deleteListConfirm": "里面的备忘会移到收件箱。",
-    "deleteFailed": "删除失败",
-    "deleteMemo": "删除备忘",
-    "deleteMemoConfirm": "这条备忘会被删除。",
-    "deleteRepeatConfirm": "只删除这一次，下一次会保留。",
-    "list": "清单",
-    "memos": "备忘",
-    "sections": {
-      "tasks": "任务",
-      "dates": "重要日子",
-      "shopping": "采买"
-    },
-    "shoppingList": "购物清单",
-    "addShoppingItem": "添加要买的东西…",
-    "movedToShopping": "已放进购物清单。",
-    "movedFromShopping": "已移出购物清单。",
-    "projects": "项目",
-    "rename": "重命名",
-    "renameAria": "重命名 {name}",
-    "deleteAria": "删除 {name}",
-    "newProject": "新项目…",
-    "newProjectAria": "新项目名称",
-    "createProject": "创建项目",
-    "addProject": "项目",
-    "active": "进行中",
-    "done": "已完成",
-    "addMemo": "添加备忘",
-    "addTask": "添加一条任务…",
-    "typeLabel": "类型",
-    "priorityLabel": "优先级",
-    "typeFilter": "类型",
-    "allTypes": "全部类型",
-    "clearFilter": "清除",
-    "markActive": "标记为进行中",
-    "complete": "完成",
     "repeat": {
       "title": "重复",
-      "none": "不重复",
+      "choice": {
+        "none": "无",
+        "daily": "每天",
+        "weekly": "每周",
+        "monthly": "每月",
+        "yearly": "每年",
+        "custom": "自定"
+      },
       "daily": "每天",
       "everyNDays": "每 N 天",
       "everyNDaysInput": "天数",
@@ -359,28 +421,28 @@ const zh = {
       "summaryWeekdays": "每{days}",
       "daySeparator": "、",
       "needsDays": "至少选一个星期。",
-      "hint": "重复的备忘需要截止日期；完成后会自动生成下一条。"
+      "monthly": "每月",
+      "yearly": "每年",
+      "summaryMonths": "每 {n} 个月"
     },
     "group": {
-      "overdue": "逾期",
+      "overdue": "已过期",
       "today": "今天",
       "tomorrow": "明天",
-      "week": "7 天内",
+      "week": "本周",
       "later": "以后",
-      "nodate": "无日期"
+      "nodate": "没有日期"
     },
     "empty": {
-      "inbox": "收件箱是空的。",
-      "today": "今天没有到期的备忘。",
-      "tomorrow": "明天没有到期的备忘。",
-      "week": "本周没有到期的备忘。",
-      "planned": "还没有排期的备忘。",
-      "completed": "还没有完成的备忘。",
-      "grocery": "购物清单是空的。",
-      "list": "这个项目还是空的。",
-      "filtered": "这里没有这个类型的备忘。"
+      "today": "今天没有待办。",
+      "tomorrow": "明天没有待办。",
+      "week": "本周没有待办。",
+      "all": "还没有待办。",
+      "shopping": "采买清单是空的。",
+      "project": "这个项目还是空的。"
     }
   },
+
   "errorBoundary": {
     "title": "页面出错了",
     "body": "这个页面遇到了错误，无法显示。刷新一般就能恢复。",
@@ -546,6 +608,7 @@ const zh = {
     }
   },
   "friends": {
+    "searchFriends": "搜索好友",
     "addMenu": {
       "aria": "添加",
       "friend": "加好友",
@@ -627,8 +690,12 @@ const zh = {
     "menu": {
       "moreFor": "关于 {name} 的更多操作",
       "viewProfile": "查看主页",
+      "remark": "设置备注",
       "removeFriend": "删除好友",
       "addFriend": "加好友"
+    },
+    "remark": {
+      "title": "好友备注"
     },
     "msg": {
       "actions": "消息操作",
@@ -644,6 +711,7 @@ const zh = {
       "quoteGone": "原消息已不可见",
       "quoteNotLoaded": "原消息比较早，往上翻就能看到。",
       "reactedBy": "{emoji}：{names}",
+      "moreReactions": "更多表情",
       "failed": "操作没有成功，请重试。",
       "react": {
         "like": "赞",
@@ -780,6 +848,7 @@ const zh = {
       "contactCard": "📇 联系方式卡片",
       "contactRequest": "📇 联系方式请求",
       "contactDeclined": "📇 联系方式请求已拒绝",
+      "tarotGift": "🎴 塔罗牌：{name}",
       "interested": "🛒 感兴趣：{title}",
       "photo": "📷 照片",
       "offer": "出价：{amount} · {title}"
@@ -1245,27 +1314,7 @@ const zh = {
     }
   },
   "home": {
-    "friend": "朋友",
-    "quickAccess": {
-      "title": "常用功能"
-    },
-    "features": {
-      "market": {
-        "title": "市场",
-        "descMember": "浏览并发布二手挂单。",
-        "descGuest": "浏览二手挂单。"
-      },
-      "messageBoard": {
-        "title": "留言板",
-        "descMember": "与大家聊天、分享。",
-        "descGuest": "看看社区的最新动态。"
-      },
-      "tarot": {
-        "title": "塔罗",
-        "descMember": "抽三张牌，问一个问题。",
-        "descGuest": "看看牌面和一次解读是怎么回事。"
-      }
-    }
+    "friend": "朋友"
   },
   "weather": {
     "loading": "天气加载中…",
@@ -1581,10 +1630,17 @@ const zh = {
         "no": "不议价"
       }
     },
+    "swipe": {
+      "skip": "跳过",
+      "save": "收藏",
+      "undo": "撤销上一张",
+      "more": "看更多",
+      "again": "再看一遍",
+      "toMarket": "去集市",
+      "saveFailed": "收藏没成功，请再试一次。"
+    },
     "rail": {
-      "title": "今日摊位",
-      "shuffle": "换一批",
-      "shuffleAria": "换一批轮换商品",
+      "title": "今日推荐",
       "all": "全部",
       "cardAria": "{title} — {price}"
     },
@@ -1848,6 +1904,7 @@ const zh = {
       "pause": "暂时下架",
       "restore": "恢复上架",
       "messageSeller": "联系卖家",
+      "favorite": "收藏",
       "share": "分享“{title}”",
       "deleteListing": "删除商品：{title}",
       "adminDelete": "以管理员身份删除：{title}",
@@ -1857,6 +1914,7 @@ const zh = {
       "open": "打开商品：{title}{status}",
       "sellerListings": "查看 {name} 的商品",
       "views": "{n} 次浏览",
+      "favorites": "{n} 次收藏",
       "reviews": "{n} 条评价",
       "reservedForYouAt": "已为你预留 · {amount}"
     },
@@ -1900,7 +1958,8 @@ const zh = {
         "wanted": "求购",
         "post": "发布商品",
         "myListings": "我的商品",
-        "meetup": "预约时间"
+        "meetup": "预约时间",
+        "favorites": "收藏"
       },
       "searchPlaceholder": "搜索商品…",
       "category": "分类",
@@ -1997,6 +2056,7 @@ const zh = {
       "noMatches": "没有符合搜索条件的商品。",
       "clearFilters": "清除筛选",
       "postListing": "发布商品",
+      "favorites": "还没有收藏。",
       "mine": "你还没有发布商品。",
       "browse": "暂时没有在售商品。"
     },
@@ -2066,21 +2126,9 @@ const zh = {
       "hiddenHint": "点击卡牌，翻开今天这一张。",
       "revealCta": "翻开",
       "revealAria": "翻开今天的塔罗牌",
-      "streakLabel": "🔥 连续 {days} 天",
-      "streakEmpty": "今天抽一张，开始记录",
-      "streakAria": "连续签到 {days} 天",
-      "streakAriaEmpty": "还没有连续记录",
-      "chatTitle": "追问今日一签",
-      "chatSubtitle": "就今天这张牌继续问（每天 3 条）",
       "chatCollapsedLabel": "追问今日一签",
-      "chatCollapsedCount": "还可问 {remaining} 次",
-      "chatCollapsedExhausted": "今日 3 次已用完",
-      "chatToggleExpand": "展开追问",
-      "chatToggleCollapse": "收起追问",
       "placeholder": "接着问今天这张牌…",
       "placeholderExhausted": "今天的追问已用完，明天再来",
-      "remaining": "今天还可以追问 {remaining} 次 / 共 {limit} 次。",
-      "exhausted": "今天的 3 次追问已用完，明天再来。",
       "sendError": "没有发出去，再试一次。",
       "starter1": "这张牌今天在提醒我什么？",
       "starter2": "今天该主动还是等？"
@@ -2163,26 +2211,28 @@ const zh = {
     },
     "faces": {
       "title": "牌组",
-      "subtitle": "收集新牌面，选每张牌用哪一面",
+      "album": "图鉴",
       "day": "第 {n} 天",
       "stepAria": "连续翻牌，这一轮的第 {n} 天",
-      "rule": "第一次翻牌送一张。连续翻牌的第 3、5、7 天各送一张，之后每 7 天再来一轮。中断了，已获得的也不会收回。",
       "short": "第 3、5、7 天都有",
-      "next": "再连续翻 {count} 天，送你一张新牌面",
-      "due": "翻开今天的牌，就送你一张新牌面",
-      "dueToday": "今天翻牌，送你一张新牌面",
-      "all": "新牌面已经全部集齐",
+      "dueToday": "今天翻牌，送你一张墨彩系列",
+      "all": "墨彩系列已经全部集齐",
       "goFlip": "去翻今天的牌",
-      "won": "已获得",
       "locked": "还没获得",
-      "empty": "还没有新牌面，翻开第一张牌就会送你一张。",
-      "upgraded": "新牌面",
-      "classic": "经典牌面",
-      "pickHint": "点一下就换。以后翻到这张牌，显示你选的这一面。",
-      "wonTitle": "送你 {count} 张新牌面",
-      "wonHint": "以后翻到，显示的就是新牌面。",
+      "upgraded": "墨彩系列",
+      "classic": "经典系列",
+      "wonTitle": "送你 {count} 张墨彩系列",
+      "wonAgain": "又抽到了「{name}」",
+      "give": "送给好友",
+      "giveTitle": "把「{name}」送给谁？",
+      "giveIt": "送出",
+      "giveNone": "还没有好友。",
+      "given": "已送给 {who}",
+      "giftGot": "送给你一张牌",
+      "giftSent": "你送出了一张牌",
       "keep": "收下",
-      "seeDeck": "去牌组看看"
+      "seeDeck": "去牌组看看",
+      "seeAlbum": "去图鉴看看"
     },
     "hist": {
       "notRated": "未评分",
@@ -2219,10 +2269,7 @@ const zh = {
       "pettedToday": "今天摸过了",
       "petIt": "摸一下",
       "failed": "无法摸摸它。",
-      "xpDelta": "+{delta} 经验",
-      "adoptHint": "领养一只小猫，每天陪它玩一会儿",
-      "kittenTitle": "一只小猫",
-      "adopt": "领养一只猫"
+      "xpDelta": "+{delta} 经验"
     },
     "account": {
       "bioPlaceholder": "写一句话介绍自己",
@@ -2463,6 +2510,7 @@ const zh = {
     "ANON_LIMIT_REACHED": "每天最多可发 {max} 条匿名留言。",
     "CONTENT_BLOCKED": "此内容已被屏蔽。",
     "BLOCKED": "暂时无法互动。",
+    "SPARE_GONE": "这张牌已经送出去了。",
     "BAD_BIRTHDAY": "请填写有效的公历生日和姓名。",
     "BAD_LUNAR_DATE": "请选择与出生农历年份相符的日期和闰月。",
     "BIRTHDAY_NOT_FOUND": "找不到此生日记录。",
@@ -2471,6 +2519,12 @@ const zh = {
     "COVER_UPLOAD_FAILED": "封面上传失败，请重试。",
     "BAD_PLACE": "请检查字段、长度限制和数值范围。",
     "PLACE_NOT_FOUND": "找不到这个好去处。",
+    "BAD_COMMENT": "请打分并写下 1 到 500 个字。",
+    "COMMENT_NOT_FOUND": "这条评论已经不在了。",
+    "COMMENT_HIDDEN": "你的评论已被隐藏，不能再改。",
+    "BAD_VOTE": "没点成功，请再试一次。",
+    "OWN_COMMENT": "不能给自己的评论点赞或踩。",
+    "BAD_IMPORT": "一次贴 1 到 {max} 行。",
     "BAD_CUISINE": "餐厅必须选择菜系，其他分类不设菜系。",
     "BAD_CATEGORY": "请选择有效分类。",
     "BAD_DUE_TIME": "时间必须是 HH:MM（24 小时制）。",
@@ -2483,6 +2537,7 @@ const zh = {
     "REPEAT_NEEDS_DATE": "重复的备忘需要截止日期。",
     "REPEAT_DATE_NOT_IN_DAYS": "截止日期必须落在所选的星期上。",
     "GENERIC": "出了点问题，请重试。",
+    "NOT_FRIENDS": "你们现在不是好友。",
     "LOGIN_REQUIRED": "请先登录。",
     "INVALID_SESSION": "登录已过期，请重新登录。",
     "SLUG_LABEL_REQUIRED": "slug 和英文名称不能为空。",
@@ -2648,7 +2703,6 @@ const zh = {
     "endsIn": "剩余 {time}",
     "ended": "投票已结束",
     "title": "功能投票",
-    "subtitle": "你的选择决定我们接下来做什么",
     "other": "其他",
     "otherPlaceholder": "写下你的想法（最多 80 字）",
     "otherHint": "你的想法会成为一个大家都能投的选项。",
@@ -3240,13 +3294,6 @@ const zh = {
       "black": "黑猫",
       "siamese": "暹罗"
     },
-    "line": {
-      "hungry": "肚子饿了，想吃饭",
-      "bored": "有点蔫，想玩一会儿",
-      "shy": "还在认生，多梳梳毛",
-      "purring": "吃饱了，正在打呼噜",
-      "fine": "今天状态不错"
-    },
     "meter": {
       "hunger": "饱食",
       "mood": "心情",
@@ -3263,14 +3310,7 @@ const zh = {
       "sign": "宠物店",
       "open": "打开{breed}的柜门",
       "meow": "喵",
-      "lead": {
-        "browse": "每人一只，点开柜门就能带一只回家。",
-        "pick": "{breed}看到你了，正朝你喵喵叫。",
-        "open": "柜门开了，它走出来了。",
-        "name": "给它起个名字，就能带回家。"
-      },
       "title": "带{breed}回家？",
-      "note": "它是 1 级的小猫，会慢慢长大。",
       "back": "再看看",
       "take": "带它回家"
     },
@@ -3284,10 +3324,8 @@ const zh = {
     "catName": "猫的名字",
     "rename": "改名",
     "changeBreed": "换品种",
-    "changeBreedLead": "点一下就换，等级、名字和亲密都保留。",
     "breedFailed": "没换成，请再试一次。",
     "retiredTitle": "给{name}选个新品种",
-    "retiredLead": "原来的品种下架了。选一只，等级、名字和亲密都保留。",
     "abandon": "弃养",
     "abandonTitle": "弃养{name}？",
     "abandonLead": "等级归零，{name}找不回来。之后可以重新领一只小猫，从 1 级开始。",
@@ -3297,7 +3335,6 @@ const zh = {
     "levelMax": "已经满级",
     "levelUp": "升到 {n} 级了",
     "doneToday": "今天已完成",
-    "allDone": "今天三件事都做完了，明天再来。",
     "loadFailed": "加载你的猫失败，请稍后再试。"
   },
   "travel": {
@@ -3935,6 +3972,10 @@ const zh = {
       "undo": "悔棋",
       "reset": "重置",
       "lastMove": "上一手：{stone}落在（{row}, {col}）",
+      "computer": {
+        "title": "人机对战",
+        "name": "电脑"
+      },
       "online": {
         "title": "在线五子棋",
         "defaultRoomName": "{name} 的对局",
@@ -3943,6 +3984,30 @@ const zh = {
         "create": "创建",
         "noRooms": "还没有房间，建一个叫朋友来吧。",
         "opening": "正在进入房间…",
+        "tabs": {
+          "rooms": "房间",
+          "ranks": "排行榜"
+        },
+        "mode": {
+          "label": "对局类型",
+          "ranked": "排位",
+          "casual": "娱乐"
+        },
+        "noPoints": "不计分",
+        "points": "{n} 分",
+        "record": "{wins} 胜 {losses} 负",
+        "place": "第 {n} 名",
+        "noPlace": "未上榜",
+        "rank": {
+          "bronze": "青铜",
+          "silver": "白银",
+          "gold": "黄金",
+          "platinum": "白金",
+          "emerald": "翡翠",
+          "diamond": "钻石",
+          "master": "大师",
+          "king": "王者"
+        },
         "vs": "对",
         "state": {
           "waiting": "等对手",
@@ -3950,6 +4015,7 @@ const zh = {
           "playing": "对局中"
         },
         "join": "加入",
+        "shareRoom": "分享房间",
         "watch": "观战",
         "reEnter": "回到房间",
         "backToGame": "回到对局",
@@ -3957,7 +4023,6 @@ const zh = {
         "mineRoom": "你在一个房间里有座位",
         "backWithin": "{time} 内回来接着下",
         "watchers": "{count} 人观战",
-        "stopWatching": "停止观战",
         "leaveRoom": "退出",
         "spectating": "你在观战",
         "kick": "请出",

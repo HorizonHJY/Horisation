@@ -28,7 +28,7 @@ async function mock(context) {
   await context.route('**/api/**', r => r.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }),
   }))
-  await context.route('**/api/market/rail*', r => r.fulfill({
+  await context.route('**/api/market/rail/deck', r => r.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify(RAIL),
   }))
   await context.route('**/api/weather/**', r => r.fulfill({
@@ -47,8 +47,8 @@ async function mock(context) {
 // the quick access heading from Home itself, so each language must show both
 // plus the weather card's feels-like line.
 const checks = {
-  zh: ['Horizon', '今日摊位', '常用功能', '市场', '留言板', '塔罗', '12月', '体感'],
-  en: ['Horizon', "Today's shelf", 'Quick Access', 'Market', 'Message Board', 'Tarot', 'Feels like'],
+  zh: ['Horizon', '今日推荐', '常用功能', '市场', '留言板', '塔罗', '12月', '体感'],
+  en: ['Horizon', "Today's picks", 'Quick Access', 'Market', 'Message Board', 'Tarot', 'Feels like'],
 }
 
 const browser = await chromium.launch({ headless: true, executablePath: EXE })

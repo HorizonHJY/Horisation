@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { pageIcon } from '../nav'
 import { PageHead } from '../components/PageShell'
 import { Toast, useToast } from '../components/ModuleShell'
 import LoadState, { useLoad } from '../components/LoadState'
@@ -553,7 +552,7 @@ export default function Feedback() {
       )}
 
       <PageHead
-        title={t('board.title')} icon={pageIcon('/feedback')}
+        title={t('board.title')}
         after={total > 0 && <span className="badge bg-secondary page-head__count" aria-label={t('board.total', { n: total })}>{total}</span>}
       />
 

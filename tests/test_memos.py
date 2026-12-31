@@ -513,6 +513,18 @@ def test_complete_month_end_and_leap_day(client, today):
     assert _complete(client, mid)['next_memo']['due_date'] == '2028-02-29'
 
 
+def test_complete_monthly_goes_back_to_the_31st_even_after_an_edit(client, today):
+    today(date(2027, 1, 31))
+    mid = _create(client, due_date='2027-01-31', repeat_kind='months')
+    feb = _complete(client, mid)['next_memo']
+    assert (feb['due_date'], feb['repeat_kind'], feb['repeat_days']) == ('2027-02-28', 'months', [31])
+    # The editor sends the whole row back, the date unchanged.
+    sent = {k: feb[k] for k in ('due_date', 'repeat_kind', 'repeat_interval', 'repeat_days')}
+    assert client.put(f"/api/memos/{feb['id']}", json={'content': 'rent', **sent}).status_code == 200
+    today(date(2027, 2, 28))
+    assert _complete(client, feb['id'])['next_memo']['due_date'] == '2027-03-31'
+
+
 def test_complete_weekday_set_walks_mon_wed_fri(client, today):
     today(date(2026, 12, 7))
     mid = _create(client, due_date=MON, repeat_kind='weekdays', repeat_days=[1, 3, 5])

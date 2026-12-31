@@ -16,13 +16,14 @@
 //         server), exactly one POST goes out, a second click sends none, and
 //         the unsent flip is parked in localStorage under the signed-in
 //         person's key so a reload (server still says face down) re-sends it
-//         once and shows the card face up.
+//         once and shows the card face up. The streak strip shows the step
+//         GET /daily gave and leads to /tarot/deck.
 //  gift   the flip that wins an upgraded face: the dialog opens with the won
-//         face, Esc closes it, and the home card wears that face with the
-//         countdown moved on.
+//         face, Esc closes it, and the home card wears that face. GET /daily
+//         answers as it did before the streak strip: none until the flip's answer.
 //
 //   npm run test:interaction
-//   PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/interaction-smoke.mjs [--only tarot,chat,boundary,daily,gift]
+//   PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/interaction-smoke.mjs [--only tarot,chat,boundary,daily,gift,deck]
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import en from '../src/i18n/en.js'
@@ -360,10 +361,10 @@ const daily = async ({ page, context, check, errs }) => {
   await context.route('**/api/tarot/daily', json({
     ok: true, cached: true,
     daily: { day: DAILY_DAY, card: { id: card.id, name: card.name, name_zh: card.name_zh, img: card.img, arcana: card.arcana },
-             upright: true, text: 'smoke: a short line for today.', source: 'fallback', revealed: false },
+             upright: true, text: 'smoke: a short line for today.', source: 'fallback', revealed: false,
+             faces: { due: false, step: 2, reward_days: [3, 5, 7] } },
   }))
   await context.route('**/api/tarot/daily/followups', json({ ok: true, day: DAILY_DAY, followups: [], quota: { used: 0, limit: 3, remaining: 3 } }))
-  await context.route('**/api/auth/xp', json({ ok: true, xp: 0, level: 1, streak_days: 1, week: [] }))
   await context.route('**/api/tarot/daily/reveal', (route) => {
     posts.push(route.request().method())
     route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'smoke: reveal down' }) })
@@ -392,6 +393,7 @@ const daily = async ({ page, context, check, errs }) => {
   check(posts.length === 1, `${posts.length} POST(s) after the first flip`)
   check(posts.every(m => m === 'POST'), `reveal methods: ${posts.join(',')}`)
   check(await page.locator('.tarot-flip.is-revealed').count() === 1, 'card not face up after the failed POST')
+  check(await page.locator('a.daily-streak[href="/tarot/deck"] .face-streak__day.is-on').count() === 2, 'the streak strip is not on day 2, or does not lead to the deck')
 
   // A second click on the face-up card is a no-op: no flip back, no POST.
   await page.locator('.tarot-flip').evaluate(el => el.click())
@@ -428,25 +430,80 @@ const daily = async ({ page, context, check, errs }) => {
 }
 
 // The flip that wins a face: the gift dialog comes up, Esc closes it, and the
-// card behind it now wears the new face with the countdown moved on.
+// card behind it now wears the new face. GET /daily answers as it did before the
+// streak strip (a deploy in progress): no strip, no crash, until the flip's answer.
 const gift = async ({ page, context, check }) => {
   const card = DECK[0]
   const day = (img, faces) => ({ day: DAILY_DAY, card: { ...card, img }, upright: true, text: 'smoke', source: 'fallback', revealed: img !== card.img, faces })
   const upgraded_img = `upgraded/${card.id}.jpg`
   await context.route('**/api/tarot/daily', json({ ok: true, daily: day(card.img, { due: true, next_in: 1 }) }))
   await context.route('**/api/tarot/daily/followups', json({ ok: true, day: DAILY_DAY, followups: [], quota: { used: 0, limit: 3, remaining: 3 } }))
-  await context.route('**/api/auth/xp', json({ ok: true, xp: 0, level: 1, streak_days: 1, week: [] }))
-  await context.route('**/api/tarot/daily/reveal', json({ ok: true, won: [{ ...card, upgraded_img }], daily: day(upgraded_img, { due: false, next_in: 2 }) }))
+  await context.route('**/api/tarot/daily/reveal', json({ ok: true, won: [{ ...card, upgraded_img }], daily: day(upgraded_img, { due: false, step: 3, reward_days: [3, 5, 7] }) }))
   await page.goto(server.base + '/home', { waitUntil: 'networkidle' })
   check(await page.locator('.daily-gift').count() === 1, 'no gift line on the face-down card')
   await page.locator('button.tarot-flip').evaluate(el => el.click())
+  check(await page.locator('.daily-ask__toggle').count() === 1 && await page.locator('.daily-streak').count() === 0, 'an answer without reward_days still draws a strip')
   await page.waitForSelector('.face-reward', { timeout: 5_000 })
   check(await page.locator(`.face-reward img[src$="${upgraded_img}"]`).count() === 1, 'won face not in the dialog')
   await page.keyboard.press('Escape')
   await page.waitForSelector('.face-reward', { state: 'detached', timeout: 3_000 })
   check(await page.locator(`button.tarot-flip img[src$="${upgraded_img}"]`).count() === 1, 'home card kept the classic face')
-  check((await page.locator('.streak-gift').innerText()).includes('2'), 'countdown did not move on')
-  return 'dialog, new face, countdown'
+  check(await page.locator('a.daily-streak[href="/tarot/deck"] .face-streak__day.is-on').count() === 3, 'the streak strip is not on day 3 after the flip')
+  return 'dialog, new face, streak strip'
+}
+
+// 牌组: a won card switches to its classic face; one not won yet offers only a
+// silhouette. 图鉴 lists both series, each with its own count, and ×2 on a card
+// with a spare, which can be given to one of many friends. The face not won is never loaded.
+const deck = async ({ page, context, check }) => {
+  const loaded = []
+  page.on('request', r => loaded.push(r.url()))
+  await context.route('**/api/tarot/faces/*', json({ ok: true }))
+  await context.route('**/api/tarot/spares/*/give', json({ ok: true }))
+  await context.route('**/api/friends/list', json({ ok: true, friends: Array.from({ length: 100 }, (_, i) => ({ username: `login_${i}`, display_name: `Friend ${i}` })) }))
+  await page.goto(server.base + '/tarot/deck', { waitUntil: 'networkidle' })
+  const tile = (i) => page.locator('.face-tile').nth(i)
+  check(await page.locator('.face-tile').count() === DECK.length, 'not every card is in the grid')
+  await tile(0).click()
+  await page.locator('.face-option').nth(1).click()
+  await page.locator('.face-option[aria-pressed="true"]').locator(`img[src="/tarot/${DECK[0].img}"]`).waitFor({ timeout: 3_000 })
+  await page.keyboard.press('Escape')
+  check(await tile(0).locator(`img[src="/tarot/${DECK[0].img}"]`).count() === 1, 'the grid kept the other face')
+  await tile(1).click()
+  check(await page.locator('.face-option').first().isDisabled(), 'a face not won can be chosen')
+  check(await page.locator(`.face-option img[src$="silhouette/${DECK[1].id}.webp"]`).count() === 1, 'no silhouette')
+  await page.keyboard.press('Escape')
+  await page.locator('a[href="/tarot/album"]').click()
+  await page.locator('.face-progress').nth(1).waitFor({ timeout: 3_000 })
+  const counts = (await page.locator('.face-group span').allInnerTexts()).join()
+  check(counts === `${DECK.length} / ${DECK.length},${Math.ceil(DECK.length / 3)} / ${DECK.length}`, `album counts ${counts}`)
+  check(await tile(DECK.length + 1).locator(`img[src$="silhouette/${DECK[1].id}.webp"]`).count() === 1, 'the album shows a face not won')
+  check((await page.locator('.face-tile__count').allInnerTexts()).join() === '×2', 'the spare is not marked')
+  await tile(DECK.length).click()
+  await page.locator('.face-picker__give').click()
+  await page.locator('.face-give').waitFor({ timeout: 3_000 })
+  check(await page.evaluate(() => parseInt(document.body.style.top)) < 0, 'the page jumped to the top behind the dialog')
+  const send = page.locator('.face-give .btn-primary')
+  const search = page.locator('.face-give input[type=search]')
+  const rows = page.locator('.face-give .bill-friends__row')
+  await rows.nth(99).waitFor({ timeout: 3_000 })
+  const at = await search.boundingBox()
+  const box = await send.boundingBox()
+  check(box.y + box.height <= page.viewportSize().height, 'a long friend list pushes the send button off the screen')
+  await search.fill('friend 57')
+  check((await rows.allInnerTexts()).join() === 'Friend 57', 'the search did not narrow the list')
+  check((await search.boundingBox()).y === at.y, 'the search box moved while typing')
+  await rows.first().click()
+  check(await send.isEnabled(), 'a friend found by search cannot be picked')
+  await search.fill('friend 58')
+  await search.fill('')
+  check(await send.isDisabled(), 'a friend the search hid would still get the card')
+  await search.fill('friend 58')
+  await rows.first().click()
+  const [sent] = await Promise.all([page.waitForRequest('**/api/tarot/spares/*/give'), send.click()])
+  check(sent.postDataJSON().to === 'login_58', `the card went to ${sent.postData()}`)
+  check(!loaded.some(u => u.includes(`upgraded/${DECK[1].id}`)), 'the hidden face was loaded')
+  return 'switch, silhouette, album, give, search'
 }
 
 try {
@@ -456,6 +513,7 @@ try {
     await scenario('boundary', width, boundary)
     await scenario('daily', width, daily)
     await scenario('gift', width, gift)
+    await scenario('deck', width, deck)
     for (const lang of ['en', 'zh']) {
       await scenario('weather', width, weather, lang)
       await scenario('offers-market', width, offersMarket, lang)

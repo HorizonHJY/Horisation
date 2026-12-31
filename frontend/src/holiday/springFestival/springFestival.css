@@ -60,46 +60,12 @@ html[data-holiday="springFestival"][data-theme="dark"] .sidebar {
   transform-origin: 50% 100%;
   will-change: transform;
 }
-.sf-lion__flip, .sf-lion__arc { width: 100%; height: 100%; }
 .sf-lion__art { display: block; width: 100%; height: 100%; overflow: visible; }
-.sf-head, .sf-jaw, .sf-leg, .sf-tail, .sf-chaser { transform-box: fill-box; }
-.sf-head { transform-origin: 20% 80%; }
-.sf-jaw { transform-origin: 0 0; }
-.sf-leg { transform-origin: 50% 0; }
-.sf-tail { transform-origin: 100% 100%; }
-.sf-chaser__spark { opacity: 0; transform-box: fill-box; transform-origin: center; }
-
-/* In the air: legs tucked, jaw open, the firecrackers swing and spit. */
-.sf-track[data-phase="hop"] .sf-leg { transform: scaleY(.72); transition: transform .14s ease-out; }
-.sf-track[data-phase="land"] .sf-leg { transform: scaleY(1); transition: transform .12s ease-in; }
-.sf-track[data-phase="hop"] .sf-jaw { transform: rotate(9deg); transition: transform .14s; }
-.sf-track[data-phase="land"] .sf-jaw { transform: none; transition: transform .12s; }
-.sf-track[data-phase="hop"] .sf-tail,
-.sf-track[data-phase="land"] .sf-tail { animation: sf-wag .3s ease-in-out infinite; }
-.sf-track[data-phase="hop"] .sf-chaser,
-.sf-track[data-phase="land"] .sf-chaser { animation: sf-chase .3s ease-in-out infinite; }
-.sf-track[data-phase="hop"] .sf-chaser__spark,
-.sf-track[data-phase="land"] .sf-chaser__spark { animation: sf-spark .2s steps(2, end) infinite; }
-/* At the far end: a shake of the head before turning back. */
-.sf-track[data-phase="greet"] .sf-head { animation: sf-greet .52s ease-in-out 4; }
-.sf-track[data-phase="greet"] .sf-tail { animation: sf-wag .3s ease-in-out 6; }
-
-@keyframes sf-wag {
-  0%, 100% { transform: rotate(0deg); }
-  50%      { transform: rotate(-16deg); }
-}
-@keyframes sf-chase {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  50%      { transform: translateY(-2.4px) rotate(5deg); }
-}
+.sf-chaser__spark { transform-box: fill-box; transform-origin: center; }
+.sf-track[data-phase="dance"] .sf-chaser__spark { animation: sf-spark .26s ease-out infinite; }
 @keyframes sf-spark {
   0%   { opacity: 1; transform: scale(.7) rotate(0deg); }
   100% { opacity: .2; transform: scale(1.25) rotate(40deg); }
-}
-@keyframes sf-greet {
-  0%, 100% { transform: rotate(0deg); }
-  30%      { transform: rotate(-9deg); }
-  70%      { transform: rotate(7deg); }
 }
 
 /* ── Lanterns: hang from the top edge and sway a little ───────────────────*/
@@ -111,7 +77,7 @@ html[data-holiday="springFestival"][data-theme="dark"] .sidebar {
   animation: sf-sway 3.6s ease-in-out infinite;
   will-change: transform;
 }
-.sf-lantern + .sf-lantern { animation-delay: -1.5s; }
+.sf-lantern + .sf-lantern { animation-duration: 4.1s; animation-delay: -1.5s; }
 .sf-lantern svg { display: block; width: 100%; height: auto; }
 @keyframes sf-sway {
   0%, 100% { transform: rotate(-3.5deg); }
@@ -139,8 +105,9 @@ html[data-holiday="springFestival"][data-theme="dark"] .sidebar {
   will-change: transform, opacity;
 }
 .sf-pop--1 { left: 10%;  bottom: -6%; }
-.sf-pop--2 { left: -34%; bottom: 22%; animation-delay: -.35s; }
-.sf-pop--3 { left: 52%;  bottom: 46%; animation-delay: -.7s; }
+.sf-pop--2 { left: -34%; bottom: 22%; animation-delay: -.23s; }
+.sf-pop--3 { left: 52%;  bottom: 46%; animation-delay: -.53s; }
+.sf-crackers--right .sf-pop { animation-duration: 1.27s; }
 @keyframes sf-pop {
   0%   { opacity: 0;   transform: scale(.2); }
   12%  { opacity: 1;   transform: scale(1); }

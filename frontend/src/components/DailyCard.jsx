@@ -5,6 +5,7 @@ import { useAuth } from '../App'
 import { useI18n } from '../i18n'
 import { pendingKey, readPending, writePending, clearPending, resolveRevealed } from '../lib/dailyReveal'
 import FaceReward from './FaceReward'
+import StreakDays from './StreakDays'
 import ReadingChat from './ReadingChat'
 import { useSocketEvent } from './SocketProvider'
 
@@ -12,7 +13,8 @@ import { useSocketEvent } from './SocketProvider'
  * Today's one card — a single card the server picked for this user today,
  * with two short sentences, linking into the full three-card spread.
  *
- * Under the card, an inline follow-up chat: three questions per day, same
+ * Once it is face up: the seven-day streak strip of /tarot/deck, then an
+ * inline follow-up chat that opens on request: three questions per day, same
  * screen/quota/background path as the bazi follow-up. The daily card itself
  * is already gated behind login, so a guest never sees the chat — the whole
  * card returns null on auth/API/AI failure, and the home page still works.
@@ -52,7 +54,7 @@ export default function DailyCard() {
       // Today's card finishes turning (.55s) before the gift comes up.
       setTimeout(() => {
         setWon(r.won)
-        setState({ loading: false, daily: r.daily, error: false })   // its face and the countdown may have changed
+        setState({ loading: false, daily: r.daily, error: false })   // its face may have changed
       }, 900)
     }).catch(() => { revealSent.current = false })
   }, [storage])
@@ -66,16 +68,13 @@ export default function DailyCard() {
     writePending(storage, pendingKey({ username, day: state.daily?.day, card: state.daily?.card?.id }))
     sendReveal()
   }
-  const [streak, setStreak] = useState(null)   // {streak_days, week} once /api/auth/xp answers
 
   // Inline follow-up chat state.
   const [turns, setTurns] = useState([])
   const [remaining, setRemaining] = useState(DAILY_FOLLOWUP_LIMIT)
   const [turnsLoaded, setTurnsLoaded] = useState(false)
-  // Always start collapsed — the follow-up block was dominating the card;
-  // Horizon wants the daily reading to breathe and the chat to be opt-in on
-  // every page load.
-  const [chatOpen, setChatOpen] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)   // opt-in on every page load
+  const chatId = useId()
   const timers = useRef({})
   const chatBusy = turns.some(t => t.state === 'pending')
 
@@ -98,10 +97,6 @@ export default function DailyCard() {
         if (side.revealed) setRevealed(true)
         if (!side.keepLocal) clearPending(storage)
         if (side.resync) sendReveal()
-        // After the draw, so today's dot is already lit and today's +5 is in.
-        api.get('/api/auth/xp').then((x) => {
-          if (!cancelled && x && x.ok) setStreak({ streak_days: x.streak_days, week: x.week || [] })
-        })
       } else {
         setState({ loading: false, daily: null, error: true })
       }
@@ -169,14 +164,12 @@ export default function DailyCard() {
   if (state.loading) return <DailyCardSkeleton />
   if (!state.daily) return null
 
-  const { card, upright, text } = state.daily
+  const { card, upright, text, faces } = state.daily
   const nameZh = card.name_zh || ''
   const orient = upright ? t('tarot.daily.upright') : t('tarot.daily.reversed')
 
   const exhausted = remaining <= 0 && !chatBusy
-  const limitLine = exhausted
-    ? t('tarot.daily.exhausted')
-    : t('tarot.daily.remaining', { remaining: Math.max(0, remaining), limit: DAILY_FOLLOWUP_LIMIT })
+  const chatLocked = chatOpen && chatBusy   // an answer on its way stays in view
 
   return (
     <div
@@ -188,12 +181,13 @@ export default function DailyCard() {
         overflow: 'hidden',
       }}
     >
-      <div className="card-body p-3 p-sm-4 tarot-night daily-night">
+      <div className="card-body p-3 p-sm-4 tarot-night daily-night daily-night--long">
+        <div className="daily-night__scene" aria-hidden="true" />
         <div
           className="d-flex align-items-center gap-2 mb-3"
           style={{ color: 'var(--text-muted)' }}
         >
-          <i className="fas fa-moon" style={{ color: 'var(--t-gilt)', fontSize: '.95rem' }} />
+          <img src="/home/tarot.webp" alt="" width="28" height="28" draggable="false" />
           <span style={{
             fontFamily: "'Playfair Display', serif",
             fontWeight: 700,
@@ -273,7 +267,7 @@ export default function DailyCard() {
                   margin: '4px 0 12px',
                 }}>
                   {t('tarot.daily.hiddenHint')}
-                  {state.daily.faces?.due && (
+                  {faces?.due && (
                     <strong className="daily-gift"><i className="fas fa-gift" aria-hidden="true" /> {t('tarot.faces.dueToday')}</strong>
                   )}
                 </p>
@@ -345,157 +339,45 @@ export default function DailyCard() {
             )}
           </div>
         </div>
+
+        {revealed && (
+          <>
+            {faces?.reward_days && (   // an answer from before the strip has none
+              <Link to="/tarot/deck" className="daily-streak">
+                <StreakDays step={faces.step} rewardDays={faces.reward_days} />
+              </Link>
+            )}
+            <div className="daily-ask">
+              <button
+                type="button"
+                className="daily-ask__toggle"
+                aria-expanded={chatOpen}
+                aria-controls={chatId}
+                aria-disabled={chatLocked || undefined}
+                onClick={() => { if (!chatLocked) setChatOpen(v => !v) }}
+              >
+                {t('tarot.daily.chatCollapsedLabel')}
+                <i className={`fas fa-chevron-${chatOpen ? 'up' : 'down'}`} aria-hidden="true" />
+              </button>
+              {chatOpen && (
+                <div id={chatId}>
+                  <ReadingChat
+                    inline
+                    plain
+                    turns={turns}
+                    onSend={sendQuestion}
+                    busy={chatBusy || exhausted}
+                    starterQuestions={exhausted || turns.length ? [] : starters}
+                    placeholder={exhausted ? t('tarot.daily.placeholderExhausted') : t('tarot.daily.placeholder')}
+                  />
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </div>
-
-      {revealed && (
-        <div className="px-3 px-sm-4 pb-3 pb-sm-4">
-          {streak && <StreakRow streak={streak} nextIn={state.daily.faces?.next_in} t={t} />}
-
-          {/* Inline follow-up chat, collapsed by default. The disclosure row
-              shows title + remaining count; the ReadingChat (starter chips,
-              input, messages) only renders once the reader opens it, so the
-              daily card is compact on the home feed. */}
-          <DailyChatDisclosure
-            open={chatOpen}
-            // Block the collapse while a question is still being answered so
-            // the pending state stays visible and the reader is not left
-            // wondering whether the reply is lost.
-            busy={chatBusy}
-            onToggle={() => {
-              if (chatOpen && chatBusy) return
-              setChatOpen(v => !v)
-            }}
-            label={t('tarot.daily.chatCollapsedLabel')}
-            countLine={exhausted
-              ? t('tarot.daily.chatCollapsedExhausted')
-              : t('tarot.daily.chatCollapsedCount', {
-                  remaining: Math.max(0, remaining),
-                  limit: DAILY_FOLLOWUP_LIMIT,
-                })}
-            toggleAria={chatOpen
-              ? t('tarot.daily.chatToggleCollapse')
-              : t('tarot.daily.chatToggleExpand')}
-          >
-            <ReadingChat
-              inline
-              title={t('tarot.daily.chatTitle')}
-              subtitle={t('tarot.daily.chatSubtitle')}
-              turns={turns}
-              onSend={sendQuestion}
-              busy={chatBusy || exhausted}
-              starterQuestions={exhausted ? [] : starters}
-              placeholder={exhausted ? t('tarot.daily.placeholderExhausted') : t('tarot.daily.placeholder')}
-              footnote={limitLine}
-            />
-          </DailyChatDisclosure>
-        </div>
-      )}
       {won && <FaceReward cards={won} onClose={() => setWon(null)} />}
     </div>
-  )
-}
-
-
-/** The compact disclosure row shown under the card. The ReadingChat body
- *  is only mounted when `open` is true, so starter chips, messages and the
- *  textarea stay out of the DOM until the reader asks for them. */
-function DailyChatDisclosure({ open, onToggle, label, countLine, toggleAria, busy = false, children }) {
-  // useId so two DailyCards on the same screen cannot both own `#daily-chat-panel`
-  // (which would break aria-controls for the second disclosure).
-  const panelId = useId()
-  const locked = open && busy
-  return (
-    <div className="daily-chat" style={{ marginTop: 14 }}>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        aria-controls={panelId}
-        aria-label={toggleAria}
-        aria-disabled={locked || undefined}
-        style={{
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          padding: '10px 12px',
-          background: 'var(--bg-subtle, rgba(139,95,191,0.06))',
-          border: '1px solid var(--border-soft)',
-          borderRadius: 10,
-          cursor: locked ? 'not-allowed' : 'pointer',
-          color: 'var(--text-primary)',
-          textAlign: 'left',
-          fontFamily: "'Noto Serif SC', serif",
-          opacity: locked ? 0.75 : 1,
-        }}
-      >
-        <i
-          className="fas fa-comment-dots"
-          aria-hidden="true"
-          style={{ color: '#8b5fbf', fontSize: '.9rem' }}
-        />
-        <span style={{ fontWeight: 600, fontSize: '.92rem', flex: '1 1 auto', minWidth: 0 }}>
-          {label}
-        </span>
-        <span
-          style={{
-            fontSize: '.78rem',
-            color: 'var(--text-muted)',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {countLine}
-        </span>
-        <i
-          className={open ? 'fas fa-chevron-up' : 'fas fa-chevron-down'}
-          aria-hidden="true"
-          style={{ color: 'var(--text-muted)', fontSize: '.78rem' }}
-        />
-      </button>
-      {open && (
-        <div id={panelId} style={{ marginTop: 10 }}>
-          {children}
-        </div>
-      )}
-    </div>
-  )
-}
-
-
-/** N-day drawing streak + the last seven days as dots (today rightmost).
- *  Someone with no streak gets an invitation instead of a zero. `nextIn` is
- *  how many days until the streak wins the next upgraded card face. */
-function StreakRow({ streak, nextIn, t }) {
-  const days = streak.streak_days || 0
-  const week = streak.week || []
-  const last = week.length - 1
-  const aria = days > 0
-    ? t('tarot.daily.streakAria', { days })
-    : t('tarot.daily.streakAriaEmpty')
-  return (
-    <>
-      <div className="xp-streak" aria-label={aria}>
-        {days > 0
-          ? <span className="xp-streak__label">{t('tarot.daily.streakLabel', { days })}</span>
-          : <span>{t('tarot.daily.streakEmpty')}</span>}
-        <span className="xp-streak__dots" aria-hidden="true">
-          {week.map((d, i) => (
-            <span
-              key={d.day}
-              className={'xp-dot' + (d.drawn ? ' xp-dot--on' : '') + (i === last ? ' xp-dot--today' : '')}
-              title={d.day}
-            />
-          ))}
-        </span>
-      </div>
-      {nextIn != null && (
-        <Link to="/tarot/deck" className="streak-gift">
-          <i className="fas fa-gift" aria-hidden="true" />
-          <span>{t('tarot.faces.next', { count: nextIn })}<small>{t('tarot.faces.short')}</small></span>
-          <i className="fas fa-chevron-right" aria-hidden="true" />
-        </Link>
-      )}
-    </>
   )
 }
 

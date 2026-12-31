@@ -416,7 +416,9 @@ GK_WIDTH=390 GK_LANG=zh GK_THEME=light SHOT_DIR=/abs/shots \
 PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/gomoku-live-check.mjs
 ```
 
-`GK_PART=timeout` checks the loss after a drop; start that server with a short
+`GK_PART=link` checks the shared link: signed in, signed out, by way of sign-up,
+a full room and a room that is gone (`GK_INVITE`, a valid invite code, adds a real
+sign-up). `GK_PART=timeout` checks the loss after a drop; start that server with a short
 `gomoku.GRACE_MS`. Runs in parallel need one server (database) each.
 
 # Chat actions check

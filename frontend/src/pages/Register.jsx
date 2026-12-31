@@ -252,7 +252,7 @@ export default function Register() {
 
             <p className="text-center mt-3 mb-0" style={{ fontSize: '.85rem', color: '#666' }}>
               {t('auth.haveAccount')}{' '}
-              <Link to="/login" style={{ color: 'var(--accent-text)', fontWeight: 600 }}>{t('auth.signIn')}</Link>
+              <Link to={{ pathname: '/login', search: location.search }} state={location.state} style={{ color: 'var(--accent-text)', fontWeight: 600 }}>{t('auth.signIn')}</Link>
             </p>
           </div>
         </div>

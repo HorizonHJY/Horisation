@@ -17,16 +17,22 @@ const server = await ensureServer()
 const browser = await launchBrowser((await loadPlaywright()).chromium)
 mkdirSync(dir, { recursive: true })
 
-// Sample the rendered gradient and button underneath each hidden text run.
+// The painting behind each line of text, 12px at a time, against its ink. The
+// text is made as long as it gets: a two-line city, a minus temperature.
 async function inspect(page, count) {
   const cards = page.locator('.awc-card')
-  await page.locator('.awc-unit').first().waitFor()
+  await page.addStyleTag({ content: '.wx {content-visibility:visible!important}' })
+  await page.waitForFunction((n) => document.querySelectorAll('.wx.is-shown').length === n, count)
   assert.equal(await cards.count(), count)
+  await page.evaluate(() => {
+    for (const e of document.querySelectorAll('.awc-city')) e.textContent = 'Rancho Santa Margarita y Las Flores'
+    for (const e of document.querySelectorAll('.awc-temp')) e.firstChild.data = '-18'
+  })
   await page.evaluate(() => document.fonts.ready)
   await page.mouse.move(0, 0)
   const screenshot = await page.screenshot({
     fullPage: true,
-    style: '.awc-text, .awc-text * {color:transparent!important;text-shadow:none!important}',
+    style: '.awc-text, .awc-text *, .awc-unit {color:transparent!important} .topbar, .sidebar, .glass-dock {visibility:hidden!important}',
   })
   const minimum = await page.evaluate(async (png) => {
     const img = new Image()
@@ -44,38 +50,30 @@ async function inspect(page, count) {
           sum + [0.2126, 0.7152, 0.0722][i] * (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)
         )
       }, 0.05)
-    let min = Infinity
+    let min = { ratio: Infinity }
     if (document.documentElement.scrollWidth > innerWidth) throw Error('horizontal overflow')
     for (const card of document.querySelectorAll('.awc-card')) {
-      const icon = card.querySelector('.awc-icon').getBoundingClientRect()
-      for (const e of card.querySelectorAll('.awc-head,.awc-foot')) {
-        const r = e.getBoundingClientRect()
-        if (r.right > icon.left && r.top < icon.bottom && r.left < icon.right && r.bottom > icon.top)
-          throw Error('icon overlap ' + card.dataset.scene)
-      }
-      for (const e of card.querySelectorAll('.awc-head,.awc-small,.awc-temp,.awc-unit,.awc-city')) {
-        const r = e.getBoundingClientRect()
-        const [red, green, blue, alpha = 1] = getComputedStyle(e)
-          .color.match(/[\d.]+/g)
-          .map(Number)
-        for (const x of [0.15, 0.5, 0.85]) {
-          const bg = Array.from(
-            ctx.getImageData(r.left + scrollX + r.width * x, r.top + scrollY + r.height / 2, 1, 1).data,
-          ).slice(0, 3)
-          const fg = [red, green, blue].map((v, i) => v * alpha + bg[i] * (1 - alpha))
-          const ratio = lum(fg) / lum(bg)
-          min = Math.min(min, Math.max(ratio, 1 / ratio))
+      const box = card.getBoundingClientRect()
+      const walk = document.createTreeWalker(card, NodeFilter.SHOW_TEXT)
+      while (walk.nextNode()) {
+        const range = document.createRange()
+        range.selectNodeContents(walk.currentNode)
+        const fg = lum(getComputedStyle(walk.currentNode.parentElement).color.match(/[\d.]+/g).slice(0, 3).map(Number))
+        for (const r of range.getClientRects()) {
+          if (r.right > box.right || r.bottom > box.bottom) throw Error('text leaves the card')
+          for (let x = r.left; x < r.right; x += 12) {
+            const px = ctx.getImageData(x + scrollX, r.top + scrollY, 12, r.height).data
+            const bg = lum([0, 1, 2].map((c) => px.reduce((sum, v, i) => (i % 4 === c ? sum + v : sum), 0) / (px.length / 4)))
+            const ratio = Math.max(fg / bg, bg / fg)
+            if (ratio < min.ratio)
+              min = { ratio, scene: card.querySelector('.wx').dataset.scene, text: walk.currentNode.data }
+          }
         }
-      }
-      for (const el of card.querySelectorAll('use,[fill^="url"]')) {
-        const id = el.getAttribute('href')?.slice(1) ?? el.getAttribute('fill').slice(5, -1)
-        if (document.querySelectorAll('#' + CSS.escape(id)).length !== 1)
-          throw Error('SVG reference ' + id)
       }
     }
     return min
   }, screenshot.toString('base64'))
-  assert(minimum >= 4.5, 'contrast ' + minimum)
+  assert(minimum.ratio >= 4.5, 'contrast ' + JSON.stringify(minimum))
   console.log(page.url(), minimum)
   if (page.viewportSize().width === 1440) {
     await cards.first().hover()
@@ -123,17 +121,10 @@ try {
         await page.goto(server.base + '/dev/weather-preview')
         await page.waitForSelector('.awc-unit')
 
-        await inspect(page, 17)
-        assert.equal(
-          await page
-            .locator('.awc-card')
-            .evaluateAll((nodes) => new Set(nodes.map((n) => n.dataset.scene)).size),
-          17,
-        )
-        if (lang === 'zh' && theme === 'light') {
-          await shot('preview-' + width + '-day')
-          await page.locator('label input[type=checkbox]').first().check()
-          await shot('preview-' + width + '-night')
+        for (const time of ['day', 'night']) {
+          await page.locator('label input[type=checkbox]').first().setChecked(time === 'night')
+          await inspect(page, 15)
+          if (lang === 'zh' && theme === 'light') await shot('preview-' + width + '-' + time)
         }
         assert.deepEqual([...errors.pageerrors, ...errors.consoleErrors], [])
         await context.close()

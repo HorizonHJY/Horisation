@@ -32,6 +32,7 @@
   --text-primary: var(--t-ink);
   --text-secondary: var(--t-ink-dim);
   --text-muted: var(--t-gilt);
+  --focus-outline: var(--t-gilt);
   background-size: cover, cover;
   background-position: center, right bottom;
 }
@@ -44,7 +45,6 @@
 
 .tarot-table { padding: 28px 32px 36px; }
 .tarot-table .tarot__title { color: var(--t-gilt); font-size: clamp(1.45rem, 3vw, 2rem); }
-.tarot-table .page-head__icon { color: inherit; }
 .tarot-table .tarot__head-link { background: #160d29c7; }
 .tarot-table .tarot__subtitle { margin-bottom: 16px; }
 .tarot-table .tarot__instruction { min-height: 60px; margin-bottom: 8px; }
@@ -110,37 +110,23 @@
   text-decoration: none !important;
 }
 .face-btn:hover { background: var(--t-ink); border-color: var(--t-ink); color: var(--t-night); }
-.face-btn:focus-visible, .face-tile:focus-visible, .face-option:focus-visible, .streak-gift:focus-visible {
+.face-btn:focus-visible, .face-tile:focus-visible, .face-option:focus-visible {
   outline: 2px solid var(--focus-outline);
   outline-offset: 4px;
 }
-.face-btn:focus-visible { outline-color: var(--t-gilt); }
 .face-btn--quiet { background: #160d29bf; border-color: var(--t-edge); color: var(--t-ink); }
 
-/* Home: what today's flip or the streak brings */
+/* Home: what today's flip brings */
 .daily-gift { display: block; margin-top: 4px; color: var(--t-gilt); font-weight: 600; }
-.streak-gift {
-  display: flex; align-items: center; gap: 12px;
-  min-height: 44px;
-  margin-top: 12px;
-  font-family: var(--font-serif-cn); font-size: .86rem;
-  color: var(--text-primary);
-  text-decoration: none;
-}
-.streak-gift:hover span { text-decoration: underline; }
-.streak-gift span { flex: 1; min-width: 0; line-height: 1.5; }
-.streak-gift small { display: block; color: var(--text-secondary); font-size: .78rem; }
-.streak-gift .fa-gift { color: var(--accent-text); }
-.streak-gift .fa-chevron-right { color: var(--text-muted); font-size: .72rem; }
 
 /* The seven-day path */
 .face-streak {
-  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center;
-  gap: 24px 48px;
-  margin-top: 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 24px;
+  margin-top: 32px;
   padding: 32px;
+  background-size: cover;
 }
-.face-streak__days { display: flex; margin: 0; padding: 0; list-style: none; }
+.face-streak__days { display: flex; width: 100%; margin: 0; padding: 0; list-style: none; }
 .face-streak__day {
   position: relative;
   flex: 1; min-width: 0;
@@ -151,7 +137,7 @@
 }
 .face-streak__day + .face-streak__day::before {    /* the thread between two days */
   content: '';
-  position: absolute; right: 50%; bottom: 42px;
+  position: absolute; right: 50%; bottom: 48px;
   width: 100%; height: 1px;
   background: var(--t-edge);
 }
@@ -175,33 +161,80 @@
 }
 .is-on .face-streak__mark { background: var(--t-gilt); border-color: var(--t-gilt); }
 .is-on.is-reward, .is-on { color: var(--t-ink); }
-.face-streak__next { margin: 0 0 8px; font: 600 1.1rem/1.5 var(--font-serif-cn); color: var(--t-gilt); }
-.face-streak__rule { margin: 0; font: .86rem/1.7 var(--font-serif-cn); color: var(--t-ink-dim); }
-.face-streak .face-btn { margin-top: 16px; }
+.face-streak__all { margin: 0; font: 600 1.1rem/1.5 var(--font-serif-cn); color: var(--t-gilt); }
+
+/* The river keeps its size and place whatever is open below it, then sinks into the night */
+.daily-night--long { background: linear-gradient(#1a122c 40%, #21153a); overflow: hidden; isolation: isolate; }
+.daily-night__scene {
+  position: absolute; top: 0; left: 0; right: 0; z-index: -1; height: 300px;
+  background: linear-gradient(#17102b38, #160d255e), url('./assets/tarot/river.webp') right bottom / cover;
+  -webkit-mask: linear-gradient(#000 62%, #0000); mask: linear-gradient(#000 62%, #0000);
+}
+@media (max-width: 767.98px) { .daily-night__scene { height: 288px; background-size: cover, auto 100%; } }
+
+/* Home: the same path on the daily card, then one quiet line that opens the questions */
+.daily-night .daily-streak { display: block; margin-top: 32px; color: inherit; border-radius: 8px; }
+.daily-night .daily-streak, .daily-night .daily-streak:hover { text-decoration: none !important; }
+.daily-ask { margin-top: 16px; text-align: center; }
+.daily-ask__toggle {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 16px;
+  border: 0; background: none;
+  font: .86rem var(--font-serif-cn);
+  color: var(--t-ink-dim);
+}
+.daily-ask__toggle i { font-size: .6rem; }
+.daily-ask__toggle[aria-disabled] { opacity: .6; cursor: default; }
+.daily-ask .rc { margin: 4px 0 0; padding-top: 4px; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; color: var(--t-ink); text-align: left; font-family: var(--font-serif-cn); }
+.daily-ask .rc__list { padding: 0 0 16px; }
+.daily-ask .rc__list:empty { display: none; }
+.daily-ask .rc__q { background: #ffda9426; color: var(--t-ink); }
+.daily-ask .rc__a { padding: 0; border: 0; border-radius: 0; background: none; color: var(--t-ink-dim); }
+.daily-ask .rc__a--err { margin: 12px 0 0; background: none; color: #ffb9a3; }
+.daily-ask .rc__form { padding: 0; border: 0; }
+.daily-ask .rc__starters { gap: 8px; margin-bottom: 12px; }
+.daily-ask .rc__starter { position: relative; min-height: 36px; padding: 4px 16px; border-color: var(--t-edge); background: none; color: var(--t-ink); font-size: .82rem; }
+.daily-ask .rc__starter::after { content: ''; position: absolute; left: 0; right: 0; top: -5px; bottom: -5px; }   /* 44px to touch, border included */
+.daily-ask .rc__starter:hover:not(:disabled) { background: #ffda941f; border-color: var(--t-gilt); }
+.daily-ask .rc__input { display: block; padding: 12px 16px; border-color: #d8af7466; background: #ffffff12; color: var(--t-ink); font-size: 16px; }
+.daily-ask .rc__input::placeholder { color: var(--t-ink-dim); opacity: .75; }
+.daily-ask .rc__input:focus { outline-color: var(--t-gilt); }
+.daily-ask .rc__row { justify-content: flex-end; margin-top: 12px; }
+.daily-ask .rc__send { min-height: 44px; padding: 8px 24px; background: var(--t-gilt); color: var(--t-night); font-weight: 500; }
+@media (min-width: 768px) { .daily-ask .rc { max-width: 640px; margin-left: auto; margin-right: auto; } }
 
 /* The collection */
-.face-group { margin: 40px 0 16px; font: 600 1.1rem var(--font-serif-cn); color: var(--text-primary); }
+.face-group { margin: 40px 0 8px; font: 600 1.1rem var(--font-serif-cn); color: var(--text-primary); }
 .face-group span { margin-left: 4px; font-size: .86rem; font-weight: 400; color: var(--text-secondary); }
-.face-empty { color: var(--text-secondary); font-family: var(--font-serif-cn); }
-.face-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 24px 20px; }
+.face-progress { height: 4px; margin-bottom: 20px; border-radius: 999px; background: var(--border-soft); overflow: hidden; }
+.face-progress i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #a8792f, #e6bf72); }
+.face-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 24px 20px; margin-top: 32px; }
+.face-grid--small { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 12px; margin-top: 0; }
+.face-grid--small .face-tile img { margin: 0; border-radius: 6px; box-shadow: 0 4px 12px #1a122c33; }
 .face-tile {
+  position: relative;
   display: flex; flex-direction: column; min-width: 0;
   padding: 0; border: 0; background: none;
   font-family: var(--font-serif-cn); font-size: .92rem;
   color: var(--text-primary);
   text-align: center;
 }
-.face-tile img, .face-tile__back {
+.face-tile img {
   width: 100%; aspect-ratio: 7 / 12;
   object-fit: cover;
   margin-bottom: 8px;
   border-radius: 8px;
   box-shadow: 0 8px 20px #1a122c40;
+  transition: transform .2s;
 }
-.face-tile__back { background: var(--t-back); opacity: .5; box-shadow: none; }
-.face-tile img { transition: transform .2s; }
-button.face-tile:hover img { transform: translateY(-4px); }
-.face-tile__state, .face-tile.is-locked { color: var(--text-secondary); font-size: .8rem; }
+.face-tile:hover img { transform: translateY(-4px); }
+.face-tile__count {
+  position: absolute; top: 4px; right: 4px; z-index: 1;
+  min-width: 28px; padding: 4px;
+  border: 1px solid #ffda94; border-radius: 999px;
+  background: #1a122ce0; color: #ffda94;
+  font: 600 .75rem/1 var(--font-body);      /* × is full width in a Chinese font */
+}
 
 /* Dialogs: the gift, and choosing a face */
 .face-dialog .modal-content { border: 0; border-radius: 18px; overflow-x: hidden; overflow-y: auto; }
@@ -211,19 +244,18 @@ button.face-tile:hover img { transform: translateY(-4px); }
   background-image: linear-gradient(#17102be6 72px, #160d255e 40%), url('./assets/tarot/river.webp');
 }
 .face-reward .face-dialog__title { color: var(--t-gilt); }
-.face-reward__cards { display: flex; justify-content: center; gap: 20px; margin: 24px 0 16px; }
+.face-reward__cards { display: flex; justify-content: center; gap: 20px; margin: 24px 0; }
 .face-reward__card { flex: 0 1 min(220px, 28vh); margin: 0; }
 .face-reward__card .tarot-flip { aspect-ratio: 7 / 12; }
 .face-reward__card .tarot-flip__inner { animation: face-turn .9s .35s cubic-bezier(.2, .7, .2, 1) backwards; }
 .face-reward__card img { width: 100%; height: 100%; object-fit: cover; }
 .face-reward__card figcaption { margin-top: 12px; font: 600 1.05rem var(--font-serif-cn); }
-.face-reward__hint { margin: 0 0 24px; font: .92rem/1.6 var(--font-serif-cn); color: var(--t-ink-dim); }
 .face-reward__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 @keyframes face-turn { from { transform: rotateY(0); } }
 
 .face-picker { padding: 24px; }
 .face-picker__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.face-picker__options { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0 16px; }
+.face-picker__options { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
 .face-option {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
   padding: 8px 8px 12px;
@@ -233,21 +265,44 @@ button.face-tile:hover img { transform: translateY(-4px); }
   font: .92rem var(--font-serif-cn);
 }
 .face-option img { width: 100%; aspect-ratio: 7 / 12; object-fit: cover; border-radius: 6px; }
+.face-option:disabled { border-style: dashed; color: var(--text-muted); cursor: default; }
 .face-option i { margin-right: 4px; color: var(--accent-text); }
 .face-option[aria-pressed="true"] { border-color: var(--accent-text); box-shadow: 0 0 0 1px var(--accent-text); color: var(--text-primary); font-weight: 600; }
-.face-picker__note { margin: 0; text-align: center; font: .86rem/1.6 var(--font-serif-cn); color: var(--text-secondary); }
+.face-picker__note { margin: 16px 0 0; text-align: center; font: .86rem/1.6 var(--font-serif-cn); color: var(--text-secondary); }
+.face-picker__give { display: block; width: 100%; min-height: 44px; margin-top: 16px; }
+
+/* A spare card for a friend: the dialog, and the card it leaves in the chat */
+.face-give { display: grid; justify-items: center; gap: 16px; text-align: center; }
+.face-give__card { width: 96px; aspect-ratio: 7 / 12; object-fit: cover; border-radius: 6px; box-shadow: 0 8px 24px #160d2940; }
+.face-give.is-given .face-give__card { width: 144px; }
+.face-give .bill-friends__panel { width: 100%; border: 0; padding: 0; text-align: left; }
+.face-give .bill-friends__list { --list-max: clamp(144px, 100dvh - 456px, 280px); }      /* 送出 stays in view on a short phone */
+.face-give .bill-friends__actions { margin-top: 16px; }
+.tarot-gift {
+  display: flex; align-items: center; gap: 16px;
+  min-width: 232px; padding: 12px 20px 12px 12px;
+  font-family: var(--font-serif-cn);
+  text-decoration: none !important;
+}
+.tarot-gift img { width: 64px; aspect-ratio: 7 / 12; object-fit: cover; border-radius: 4px; }
+.tarot-gift span { display: grid; gap: 4px; }
+.tarot-gift small { color: var(--t-ink-dim); font-size: .8rem; }
+.tarot-gift b { font-size: 1.05rem; }
+.tarot-gift em { margin-top: 8px; color: var(--t-gilt); font-size: .86rem; font-style: normal; }
+.tarot-gift:hover { color: var(--t-ink); }
+.tarot-gift:hover em { text-decoration: underline; }
 
 @media (max-width: 767.98px) {
   .tarot-table .tarot__head-links { margin: 0; }
   .tarot__head-links i { display: none; }
-  .face-streak { grid-template-columns: 1fr; padding: 24px 16px; }
+  .face-streak { padding: 24px 16px; }
   .face-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; }
+  .face-grid--small { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .face-reward__card .tarot-flip__inner { animation: none; }
   .face-tile img { transition: none; }
 }
-@supports not (aspect-ratio: 1) {     /* Safari 14: these two have no picture of their own to give them a height */
-  .face-tile__back { height: 180px; }
+@supports not (aspect-ratio: 1) {     /* Safari 14: this one has no picture of its own to give it a height */
   .face-reward__card .tarot-flip { height: 300px; }
 }

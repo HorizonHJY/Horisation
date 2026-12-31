@@ -1,10 +1,10 @@
 import React, { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
-import { LOOKS, lookOf } from '../lib/cat3d'
+import { LOOKS, lookOf, render } from '../lib/cat3d'
 import { mix, poseAt } from '../lib/catClips'
 import { useMyPet } from '../lib/myPet'
 import { advance, newCat, place, stepOf } from '../lib/petRounds'
-import { catCanvasStyle, catImage, putCat } from './CatCanvas'
+import { catCanvasStyle, putCat } from './CatCanvas'
 import './PetCompanion.css'
 
 /**
@@ -64,8 +64,8 @@ function Lane({ spot, breed, stage }) {
       const id = !fading && s && !still.matches && `${key} ${i} ${px}`
       let image = kept.get(id)
       if (!image) {
-        image = catImage(pose, look, px, !!id)
-        if (id) kept.set(id, image)
+        image = render(pose, look, px)
+        if (id) kept.set(id, image = { ...image, data: image.data.slice() })   // the renderer reuses its pixels
       }
       putCat(canvasRef.current, image)
       const end = Math.min(x, w - x)            // the bar on a phone has round ends: leap off them

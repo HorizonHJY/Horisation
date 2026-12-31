@@ -199,6 +199,31 @@ rules. Cover replacement commits its new key before cleaning the old R2 object;
 DB failure cleans the new object, and entry deletion cleans its stored cover.
 See [Places](places.md) for API, field limits and test instructions.
 
+### Tables: `place_comments`, `place_comment_votes`
+
+Same module, created by the same `create_all`. Rows go with their place or comment.
+
+`place_comments`: one per member and place, unique index `ux_place_comments_place_user(place_id, username)`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| id | VARCHAR(36) | UUID PK |
+| place_id | VARCHAR(36) NOT NULL | `places.id` |
+| username | VARCHAR(100) NOT NULL | Author |
+| score | REAL NOT NULL | 0–5; part of the place's total. Restaurants: weighted mean of the three below; trails and guides: typed, in 0.5 steps |
+| rating_value / rating_taste / rating_portion | REAL | Restaurants: 0–5, in 0.5 steps. NULL on trails, guides and comments from before 2026-12-31 (columns added at start-up by `_migrate_columns`) |
+| text | VARCHAR(500) NOT NULL | Plain text |
+| created_at / updated_at | DATETIME NOT NULL | UTC |
+
+`place_comment_votes`: PK `(comment_id, username)`.
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| comment_id | VARCHAR(36) | `place_comments.id` |
+| username | VARCHAR(100) | Voter. Only the `horizon` role can read it; everyone else gets counts |
+| value | INTEGER NOT NULL | 1 like, -1 dislike; taking it back deletes the row |
+| created_at | DATETIME NOT NULL | UTC |
+
 ---
 
 ### Table: `user`
@@ -291,6 +316,19 @@ both write endpoints accept an optional `label_zh`.
 
 ---
 
+### Table: `listing_favorites`
+
+A member's saved listings (the heart on a listing, a right swipe on `/market/swipe`). Who saved is private: only that member reads their rows. How many saved a listing is public: every listing dict carries `favorite_count` (`Listing.favorite_count`, a correlated count read in the listing's own SELECT).
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | PK, autoincrement |
+| username | TEXT | Who saved. `UNIQUE(username, listing_id)`, which is also its index |
+| listing_id | TEXT (UUID) | → listings.id, indexed. No FK: rows are deleted with the listing (`delete_listing`) and with the account (`db_delete_user`) |
+| created_at | DATETIME | UTC; the saved list is newest first |
+
+---
+
 ### Table: `messages` (Message Board)
 
 | Column | Type | Notes |
@@ -319,16 +357,16 @@ Public responses (including nested reply/quote shapes) scrub username/display na
 | id | TEXT (UUID) | PK |
 | username | TEXT | Indexed |
 | content | TEXT | Memo body |
-| type | TEXT | Fixed enum `market_db.MEMO_TYPES`: general / study / fitness / work / errand / grocery / bill / health / social / idea / reminder. `grocery` (added 2026-12-24, no migration) is the shopping list: `view=grocery` returns the open ones, `view=inbox` leaves them out, date and project views keep them. Unknown values are rejected with 400 `BAD_TYPE`; the retired `todo` was folded into `general` by `_migrate_memo_repeat` |
+| type | TEXT | Fixed enum `market_db.MEMO_TYPES`: general / study / fitness / work / errand / grocery / bill / health / social / idea / reminder. `grocery` (added 2026-12-24, no migration) is the shopping list: `view=grocery` returns the open ones, `view=inbox` leaves them out, date and project views keep them. Since 2026-12-31 the page no longer asks for a type: new rows are `general` or `grocery`, an older row's type is shown as a tag and is set to `general` only when that tag is removed. Unknown values are rejected with 400 `BAD_TYPE`; the retired `todo` was folded into `general` by `_migrate_memo_repeat` |
 | priority | TEXT | low / normal / high |
 | status | TEXT | active / completed |
 | tags | TEXT | JSON array |
 | due_date | TEXT | Optional `YYYY-MM-DD` (400 `BAD_DUE_DATE` otherwise). The today / tomorrow / week views compare it to the **America/Chicago** calendar date |
 | due_time | TEXT | Optional `HH:MM` wall-clock time, copied verbatim to the next occurrence of a repeating memo |
-| list_id / list_name | TEXT | Project the memo belongs to (`memo_lists.id`) + denormalised name; NULL = Inbox |
-| repeat_kind | TEXT | `none` (default) / `days` / `weekdays` — Apple-Calendar style repeat |
-| repeat_interval | INTEGER | `days`: every N days (1–365, N=1 is daily); `weekdays`: every N weeks (1–52, UI exposes 1). Normalised to 1 when `repeat_kind='none'` |
-| repeat_days | TEXT | `weekdays` only: sorted ISO weekdays as a comma string (`1,3,5`, 1=Mon … 7=Sun); NULL for other kinds. Returned to clients as a JSON list |
+| list_id / list_name | TEXT | Project the memo belongs to (`memo_lists.id`) + denormalised name; NULL = the To do view (待办, API value `inbox`) |
+| repeat_kind | TEXT | `none` (default) / `days` / `weekdays` / `months` — Apple-Calendar style repeat. `months` was added 2026-12-31 without a migration |
+| repeat_interval | INTEGER | `days`: every N days (1–365, N=1 is daily); `weekdays`: every N weeks (1–52, UI exposes 1); `months`: every N months (1–12, 12 = yearly). Normalised to 1 when `repeat_kind='none'` |
+| repeat_days | TEXT | `weekdays` only: sorted ISO weekdays as a comma string (`1,3,5`, 1=Mon … 7=Sun). `months`: the one day of the month it is anchored on (`31`), so a short month uses its last day and the next one goes back. NULL for the other kinds. Returned to clients as a JSON list |
 | completed_at | DATETIME | Set when status → completed |
 | created_at / updated_at | DATETIME | UTC |
 
@@ -366,6 +404,18 @@ Completing a repeating memo (`POST /api/memos/<id>/complete`) marks the row comp
 
 A lease, not a log: rows go away on disconnect, or by themselves after a crash. See `Doc/gomoku.md`.
 
+### Table: `gomoku_scores` (points of ranked gomoku games)
+
+| Column | Type | Description |
+|--------|------|-------------|
+| room_id, game_no, username | TEXT, INTEGER, TEXT | Primary key: one player's side of one game, so a game pays once |
+| opponent | TEXT | The other player; with `day` it counts the games of a pair |
+| day | TEXT | Chicago date on which the game started |
+| won | BOOLEAN | |
+| delta | INTEGER | Points gained or lost (0 for a win against someone who quit at once, or a loss at 0 points) |
+
+Added 2026-12-30 by `gomoku_db.init_gomoku_db()`. The only record of points: a person's total is the sum of their rows. Rows stay when the room is deleted. See `Doc/gomoku.md`.
+
 ---
 
 ### Table: `friend_requests`
@@ -389,6 +439,7 @@ A lease, not a log: rows go away on disconnect, or by themselves after a crash. 
 | user_a | TEXT | Lexicographically smaller username |
 | user_b | TEXT | Lexicographically larger username |
 | created_at | DATETIME | UTC |
+| remark_a / remark_b | VARCHAR(30), nullable | What `user_a` calls `user_b`, and the other way round. Private to the writer: read only through `get_friend_remarks(owner)`. They go with the row on unfriend; deleting an account clears both on its rows. |
 
 > `user_a <= user_b` always — use `_friend_pair(a, b)` helper to normalise before querying.
 
@@ -413,7 +464,7 @@ A lease, not a log: rows go away on disconnect, or by themselves after a crash. 
 | message_id | TEXT (UUID) | PK，私聊或群聊消息 |
 | username | TEXT | PK，一个人对一条消息只有一个反应 |
 | room | TEXT | `room_key` 或群 id，indexed；删群时一起删 |
-| emoji | TEXT | `frontend/src/lib/reactions.json` 里的 id，只加不改名 |
+| emoji | TEXT | `frontend/src/lib/reactions.json` 里的 id，或 `moreReactions.json` 里的字符（加号里的），只加不改名 |
 | created_at | DATETIME | UTC |
 
 > 2026-12-30 加，启动时自动建表。旧消息没有反应，也没有引用。
@@ -530,20 +581,41 @@ Index: `(username, created_at)`.
 ### Table: `tarot_faces` (塔罗升级版牌面)
 
 > Added 2026-12-30. Created at startup by `init_tarot_db()`；只新建这张表，不改旧表、不回填。
-> 一行 = 某人赢得的一张新牌面。没有行 = 显示经典牌面。发奖规则在 `tarot_controller.py`（`FACE_STREAK_DAYS`）。
+> 一行 = 某人赢得的一张墨彩系列牌面。没有行 = 显示经典牌面。发奖规则在 `tarot_controller.py`（`FACE_STREAK_DAYS`）。抽到已有的牌不写这里，写 `tarot_spares`。
 
 | Column | Type | Notes |
 |--------|------|-------|
 | id | INTEGER | PK |
 | username | TEXT | 所有者 |
 | card_id | TEXT | 牌 id，例 `m17`；图是 `frontend/public/tarot/upgraded/<card_id>.jpg` |
-| ref | TEXT | 因为什么得到：`first`（第一次翻牌）或连签当天 `YYYY-MM-DD`（America/Chicago） |
-| in_use | BOOLEAN | 用新牌面还是经典牌面，默认用新的，可在 `/tarot/deck` 改 |
+| ref | TEXT | 因为什么得到：`first`（第一次翻牌）、连签当天 `YYYY-MM-DD`（America/Chicago），或 `g<tarot_spares.id>`（好友送的） |
+| in_use | BOOLEAN | 用墨彩系列还是经典牌面，默认用墨彩，可在 `/tarot/deck` 和 `/tarot/album` 改 |
 | created_at | DATETIME | UTC |
 
-`UNIQUE(username, card_id)`：同一张不会送两次。`UNIQUE(username, ref)`：同一个理由只送一次，重复请求和并发都靠它挡。
+`UNIQUE(username, card_id)`：同一张不会送两次。`UNIQUE(username, ref)`：同一个理由只送一次。发奖和送牌都在 `BEGIN IMMEDIATE` 写锁里，两张表一起看 `ref`，重复请求和并发不会多给。
 
 **Managed by:** `Backend/Controller/tarot_db.py`；API 见 `POST /api/tarot/daily/reveal`（发奖）、`GET /api/tarot/faces`、`PUT /api/tarot/faces/<card_id>`。
+
+---
+
+### Table: `tarot_spares` (多出来的塔罗牌，可以送好友)
+
+> Created at startup by `init_tarot_db()`；新表，`tarot_faces` 不动、不回填。
+> 一行 = 一张多出来的牌：连签抽到了已有的牌，或好友送来一张已有的牌。送出后这一行留着，`given_to` 记下给了谁。
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | INTEGER | PK；送牌时用它指明是哪一张 |
+| username | TEXT | 抽到或收到这张的人 |
+| card_id | TEXT | 牌 id |
+| ref | TEXT | 同 `tarot_faces.ref` |
+| created_at | DATETIME | UTC |
+| given_to | TEXT | 送给了谁；NULL = 还在手里 |
+| given_at | DATETIME | UTC；NULL = 还在手里 |
+
+`UNIQUE(username, ref)`。好友还没有这张牌时，送出会给对方写一行 `tarot_faces`；已经有了就写一行 `tarot_spares`，对方可以再送。
+
+**Managed by:** `Backend/Controller/tarot_db.py`；API 见 `POST /api/tarot/spares/<id>/give`。
 
 ---
 
@@ -657,7 +729,9 @@ Backend/data/
 
 frontend/public/tarot/
 ├── *.jpg                ← 78 Rider–Waite–Smith scans, ~7.6 MB (git tracked, served by Nginx)
-└── upgraded/*.jpg       ← upgraded card faces by card id, 22 files, 5.3 MB (git tracked)
+├── upgraded/*.jpg       ← upgraded card faces by card id, 78 files, 20 MB (git tracked)
+├── silhouette/*.webp    ← the same 78 as grey silhouettes, 0.25 MB (git tracked)
+└── thumb/, thumb/upgraded/ ← small WebP copies of both series for /tarot/album, 156 files, 3.1 MB (git tracked)
 
 Cloudflare R2 bucket: horisation-market
 ├── listings/<id>/<img>.jpg

@@ -109,6 +109,10 @@ for (const { name, width, height, touch, theme, lang } of [
     await press(page.locator('.fr-sec--fold'))
     await page.locator('.fr-rail .search input').fill('周末')
     check(await page.locator('.fr-sec--fold').isDisabled(), 'the heading can be folded while searching, with nothing to see')
+    for (const q of ['攀岩', 'Leo']) {                 // my remark for a friend, and their own name
+      await page.locator('.fr-rail .search input').fill(q)
+      check(await page.locator('.fr-conv', { hasText: '攀岩搭子' }).count() === 1, `searching ${q} does not find the friend`)
+    }
     await page.locator('.fr-rail .search input').fill('')
 
     // ── A private chat ──
@@ -147,15 +151,59 @@ for (const { name, width, height, touch, theme, lang } of [
     if (touch) check(await page.locator('.fr-act button').evaluateAll(b => b.every(x => x.getBoundingClientRect().height >= 44)), 'a menu row is under 44px')
     await shot('4-menu')
     const faces = page.locator('.fr-act__reacts button')
-    check(await faces.count() === 7, 'not every reaction is offered')
+    check(await faces.count() === 8, 'not every reaction is offered, with the + after them')
     check(new Set(await faces.evaluateAll(b => b.map(x => x.getBoundingClientRect().top))).size === 1, 'the reactions wrap')
-    await press(faces.last())
+    // The + opens more emoji in the same menu, and closes them again.
+    const plus = page.locator('.fr-act__reacts [aria-expanded]')
+    const grid = page.locator('.fr-act__more')
+    const onScreen = () => page.evaluate(() => {
+      const m = document.querySelector('.fr-act__menu').getBoundingClientRect(), c = document.querySelector('.fr-msgs').getBoundingClientRect()
+      return m.left >= 0 && m.right <= innerWidth && m.top >= c.top && m.bottom <= c.bottom
+    })
+    await press(plus)
+    check(await grid.locator('button').count() % 8 === 0, 'the last row of emoji is not full')
+    check(await onScreen(), 'the emoji are partly off the screen')
+    check(await grid.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight > el.clientHeight), 'the emoji do not scroll up and down only')
+    check(new Set([...await faces.evaluateAll(b => b.map(x => Math.round(x.getBoundingClientRect().left))),
+      ...await grid.locator('button').evaluateAll(b => b.map(x => Math.round(x.getBoundingClientRect().left)))]).size === 8, 'the emoji do not line up with the row above')
+    await sleep(100)
+    await shot('4b-more')
+    if (BROWSER === 'chromium') {
+      const g = await grid.boundingBox()
+      if (touch) {
+        const cdp = await context.newCDPSession(page)
+        await cdp.send('Input.synthesizeScrollGesture', { x: g.x + 60, y: g.y + 180, yDistance: -120 })
+        await cdp.detach()
+      } else { await page.mouse.move(g.x + 60, g.y + 60); await page.mouse.wheel(0, 120) }
+      await page.waitForFunction(() => document.querySelector('.fr-act__more').scrollTop > 60)
+    }
+    await press(plus)
+    check(await grid.count() === 0 && await page.locator('.fr-act .fr-menu__item').count() === 2, 'the + does not close the emoji again')
+    await press(plus)
+    await press(grid.getByText('🎉', { exact: true }))
+    await page.waitForSelector('.fr-act', { state: 'detached' })
+    check(last()?.[1] === '/api/friends/messages/121/reaction' && last()[2].emoji === '🎉', `emoji not sent: ${last()}`)
+    await sleep(100)
+    check(await bubble(LONG).locator('.fr-react').allTextContents().then(x => x.join()) === '🎉', 'an emoji from the + does not show under the message')
+    await shot('4c-emoji')
+    await openMenu(LONG)
+    await press(faces.nth(6))
     await page.waitForSelector('.fr-act', { state: 'detached' })
     check(last()?.[1] === '/api/friends/messages/121/reaction' && last()[2].emoji === 'question', `reaction not sent: ${last()}`)
     await sleep(100)
     check(await bubble(LONG).locator('.fr-react').count() === 1, 'a second reaction does not replace the first')
     await press(bubble(LONG).locator('.fr-react'))
     check(last()[2].emoji === null, 'pressing your own reaction does not take it back')
+
+    // Low in the chat the menu is above the message; the + must not move away from the finger.
+    await openMenu(125)
+    const b = await plus.boundingBox()
+    await press(plus)
+    check(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[aria-expanded="true"]'), [b.x + b.width / 2, b.y + b.height / 2]), 'the + moves away when it is pressed')
+    check(await onScreen(), 'low in the chat the emoji are partly off the screen')
+    await shot('4d-more-low')
+    await page.keyboard.press('Escape')
+    await sleep(80)
 
     // Reply: the quote waits over the composer, then goes with the message.
     await openMenu(LONG)
@@ -186,6 +234,11 @@ for (const { name, width, height, touch, theme, lang } of [
     if (!touch) {
       await page.keyboard.press('Shift+Tab')
       check(await page.evaluate(() => document.activeElement.matches('.fr-act .fr-menu__item:last-child')), 'Tab leaves the menu')
+      await plus.focus()
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('ArrowDown')
+      check(await page.evaluate(() => document.activeElement === document.querySelectorAll('.fr-act__more button')[15]), 'the down arrow does not go down a row')
     }
     await page.keyboard.press('Escape')
     await sleep(80)
@@ -207,6 +260,8 @@ for (const { name, width, height, touch, theme, lang } of [
       await sleep(250)
       await openMenu(LONG)
       check(await inside(), 'with the keyboard up part of the menu is out of reach')
+      await press(plus)
+      check(await onScreen(), 'with the keyboard up the emoji are partly off the screen')
       await page.keyboard.press('Escape')
       await page.setViewportSize({ width, height })
       await sleep(150)
@@ -224,6 +279,11 @@ for (const { name, width, height, touch, theme, lang } of [
     await openMenu(1)
     check(await page.locator('.fr-act .fr-menu__item').count() === 2, "someone else's message can be recalled")
     check(await inside(), 'group: part of the menu is out of reach')
+    await press(plus)
+    check(await onScreen(), 'group: the emoji are partly off the screen')
+    await press(grid.locator('button').first())
+    check(last()[1].endsWith('/messages/1/reaction') && last()[2].emoji === '😀', `group: emoji not sent: ${last()}`)
+    await openMenu(1)
     await pick(0)
     await page.keyboard.type('OK 456')
     await page.keyboard.press('Enter')

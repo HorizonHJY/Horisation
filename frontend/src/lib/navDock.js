@@ -70,8 +70,10 @@ export const countIn = (entry, counts) =>
 
 /* Pages under another one that the nav map does not hold. */
 const UNDER = [
+  [/^\/tarot\/album/, '/tarot/deck', 'tarot.faces.title'],
   [/^\/tarot\/./, '/tarot', 'nav.tarot'],
   [/^\/places\/./, '/places', 'nav.places'],
+  [/^\/hormemo\/./, '/hormemo', 'nav.memo'],
   [/^\/travel\/guides\/./, '/travel/guides', 'travel.guides.tab'],
   [/^\/admin/, '/profile#admin', SETTINGS_ITEM.label],
 ]
@@ -82,7 +84,7 @@ const UNDER = [
  * group. `previous` means the page you came from, with `to` as the fallback.
  */
 export function parentOf(pathname) {
-  if (['/u', '/terms', '/privacy'].some(p => isUnder(pathname, p))) return { to: '/home', previous: true }
+  if (['/u', '/terms', '/privacy', '/market/swipe'].some(p => isUnder(pathname, p))) return { to: '/home', previous: true }
   const trip = pathname.match(/^(\/t\/[^/]+)\/journal/)
   if (trip) return { to: trip[1], label: 'nav.travel' }
   const hit = UNDER.find(([re]) => re.test(pathname))

@@ -1,30 +1,37 @@
 import React, { useCallback, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Eye, Plus } from 'lucide-react'
-import { pageIcon } from '../../nav'
+import { Bot, Eye, Plus } from 'lucide-react'
 import { useAuth } from '../../App'
 import { errText, useI18n } from '../../i18n'
 import { isImeEnter } from '../../lib/enterSubmit'
 import { clock, seated } from '../../lib/gomoku'
+import { LEVELS } from '../../lib/gomokuAi'
 import { PageHead } from '../../components/PageShell'
-import { Toast, useToast } from '../../components/ModuleShell'
+import { TabBar, Toast, useToast } from '../../components/ModuleShell'
 import Clock from '../../components/gomoku/Clock'
+import ComputerGame from '../../components/gomoku/ComputerGame'
+import Leaderboard from '../../components/gomoku/Leaderboard'
 import { Avatar } from '../../components/gomoku/PlayerBar'
+import { Mode, Rank } from '../../components/gomoku/Rank'
 import Room from '../../components/gomoku/Room'
 import { StoneDefs, StoneIcon } from '../../components/gomoku/Stone'
 import useGomoku from '../../components/gomoku/useGomoku'
 import './OnlineGomoku.css'
 
 /** /fun/gomoku-online: the lobby, and with `?room=<id>` one room. The room id
- *  is in the address so that a refresh comes back to the same game. */
+ *  is in the address so that a refresh comes back to the same game.
+ *  `?ai=<level>` is a game against the computer, all in this browser;
+ *  `?tab=ranks` is the leaderboard. */
 export default function OnlineGomoku() {
   const { user } = useAuth()
   const { t } = useI18n()
   const [params, setParams] = useSearchParams()
-  const roomId = params.get('room')
+  const roomId = params.get('room'), level = params.get('ai')
+  const tab = params.get('tab') === 'ranks' ? 'ranks' : 'rooms'
   const [toast, show] = useToast()
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
+  const [mode, setMode] = useState('ranked')
   const [busy, setBusy] = useState(false)
 
   const go = useCallback(id => setParams(id ? { room: id } : {}, { replace: !id }), [setParams])
@@ -54,14 +61,15 @@ export default function OnlineGomoku() {
     setName('')
     go(ack.room_id)
   }
-  const create = () => act('game_create', { name: name.trim() })
+  const create = () => act('game_create', { name: name.trim(), mode })
 
-  if (roomId) {
+  if (roomId || Object.keys(LEVELS).includes(level)) {
     return (
       <>
         <StoneDefs />
         <Toast toast={toast} />
-        {room ? <Room room={room} me={me} connected={connected} send={send} leaving={leaving} onExit={exit} say={say} />
+        {!roomId ? <ComputerGame key={level} user={user} level={level} leaving={leaving} onExit={exit} say={say} />
+          : room ? <Room room={room} me={me} connected={connected} send={send} leaving={leaving} onExit={exit} say={say} />
           : <div className="page-shell"><p className="gk-loading" role="status">{t('games.gomoku.online.opening')}</p></div>}
       </>
     )
@@ -76,20 +84,34 @@ export default function OnlineGomoku() {
       <StoneDefs />
       <Toast toast={toast} />
       <PageHead
-        title={t('games.gomoku.online.title')} icon={pageIcon('/fun/gomoku-online')}
+        title={t('games.gomoku.online.title')}
         actions={!mine && (
-          <button type="button" className="btn btn-primary" disabled={!connected} onClick={() => setCreating(true)}>
-            <Plus size={18} className="me-1" aria-hidden="true" />{t('games.gomoku.online.createRoom')}
-          </button>
+          <>
+            <button type="button" className="btn btn-primary" disabled={!connected} onClick={() => { setParams({}, { replace: true }); setCreating(true) }}>
+              <Plus size={18} className="me-1" aria-hidden="true" />{t('games.gomoku.online.createRoom')}
+            </button>
+            <button type="button" className="btn btn-outline-secondary" data-act="computer" onClick={() => setParams({ ai: 'easy' })}>
+              <Bot size={18} className="me-1" aria-hidden="true" />{t('games.gomoku.computer.title')}
+            </button>
+          </>
         )}
       />
 
-      {creating && !mine && (
+      <TabBar
+        name="gomoku-tab" label={t('games.gomoku.online.title')} value={tab} onChange={key => setParams(key === 'ranks' ? { tab: key } : {}, { replace: true })}
+        tabs={['rooms', 'ranks'].map(key => ({ key, label: t(`games.gomoku.online.tabs.${key}`) }))}
+      />
+
+      {creating && !mine && tab === 'rooms' && (
         <form className="gk-create" onSubmit={(e) => { e.preventDefault(); create() }}>
           <input
             className="form-control" autoFocus maxLength={50} value={name} aria-label={t('games.gomoku.online.roomName')}
             placeholder={t('games.gomoku.online.defaultRoomName', { name: user.display_name || t('common.member') })}
             onChange={e => setName(e.target.value)} onKeyDown={(e) => { if (isImeEnter(e)) e.preventDefault() }}
+          />
+          <TabBar
+            name="gomoku-mode" className="" label={t('games.gomoku.online.mode.label')} value={mode} onChange={setMode}
+            tabs={['ranked', 'casual'].map(key => ({ key, label: t(`games.gomoku.online.mode.${key}`) }))}
           />
           <button type="submit" className="btn btn-primary" disabled={busy || !connected}>{t('games.gomoku.online.create')}</button>
           <button type="button" className="btn btn-outline-secondary" onClick={() => setCreating(false)}>{t('common.cancel')}</button>
@@ -114,7 +136,8 @@ export default function OnlineGomoku() {
         </section>
       )}
 
-      {rooms === null ? <p className="gk-loading" role="status">{t('common.loading')}</p> : !others.length && !mine ? (
+      {tab === 'ranks' && <Leaderboard user={user} />}
+      {tab === 'rooms' && (rooms === null ? <p className="gk-loading" role="status">{t('common.loading')}</p> : !others.length && !mine ? (
         <div className="gk-empty">
           <div className="gk-empty__board" aria-hidden="true"><StoneIcon color="black" size={58} /><StoneIcon color="white" size={58} /></div>
           <p>{t('games.gomoku.online.noRooms')}</p>
@@ -128,6 +151,7 @@ export default function OnlineGomoku() {
               <li key={r.id} className={`gk-card is-${state}`} data-room={r.id}>
                 <div className="gk-card__top">
                   <h2>{r.name || t('games.gomoku.online.defaultRoomName', { name: nameOf(r, r.host) })}</h2>
+                  <Mode room={r} />
                   <span className="gk-card__state">{t(`games.gomoku.online.state.${state}`)}</span>
                 </div>
                 <div className="gk-card__seats">
@@ -136,7 +160,7 @@ export default function OnlineGomoku() {
                       {i > 0 && <span className="gk-card__vs" aria-hidden="true">{t('games.gomoku.online.vs')}</span>}
                       <span className={`gk-card__seat${u ? '' : ' is-empty'}`}>
                         {u ? <Avatar person={r.people[u]} name={nameOf(r, u)} size={34} /> : <span className="gk-avatar gk-avatar--empty" />}
-                        <span>{u ? nameOf(r, u) : t('games.gomoku.online.seatOpenShort')}</span>
+                        <span>{u ? nameOf(r, u) : t('games.gomoku.online.seatOpenShort')}<Rank person={r.people[u]} size={16} /></span>
                       </span>
                     </React.Fragment>
                   ))}
@@ -150,7 +174,7 @@ export default function OnlineGomoku() {
             )
           })}
         </ul>
-      )}
+      ))}
     </div>
   )
 }
