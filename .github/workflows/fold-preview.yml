@@ -1,0 +1,59 @@
+name: Fold preview
+on:
+  push:
+    branches: [ci/today-picks-fold]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+        shell: bash   # with pipefail
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Prepare the browser and Chinese fonts, and ffmpeg
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1 bootstrap@5.3.2 @fortawesome/fontawesome-free@6.4.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium webkit
+          sudo apt-get install -y fonts-noto-cjk ffmpeg
+      - name: Build with a mock socket and local copies of the CDN files
+        run: |
+          sed -i 's/^const FOLD = 0.4/const FOLD = window.__fold || 0.4/' src/components/StallStack.jsx
+          ./node_modules/.bin/vite build --config tests/vite.chatpill.config.js
+          cp "$RUNNER_TEMP"/pw/node_modules/bootstrap/dist/{css/bootstrap.min.css,js/bootstrap.bundle.min.js} dist/
+          cp -r "$RUNNER_TEMP/pw/node_modules/@fortawesome/fontawesome-free" dist/fa
+          sed -i -e 's|https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/[^/]*/|/|g' -e 's|https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/|/fa/|' dist/index.html
+      - name: Start the site
+        run: |
+          pw="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
+          {
+            echo "PLAYWRIGHT_MODULE=$pw"
+            echo "CHROME_PATH=$(node -e 'import(process.argv[1]).then(p => console.log(p.chromium.executablePath()))' "$pw")"
+            echo "TEST_URL=http://127.0.0.1:5197"
+            echo "SHOT_DIR=$RUNNER_TEMP/holiday"
+          } >> "$GITHUB_ENV"
+          nohup ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5197 --strictPort > /dev/null 2>&1 &
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5197 > /dev/null
+      - name: Preview
+        run: |
+          node tests/fold-preview.mjs
+          for d in "$SHOT_DIR"/*/; do
+            ffmpeg -v error -f concat -i "$d/frames.txt" -vf fps=60 -c:v libx264 -crf 18 -pix_fmt yuv420p -movflags +faststart "${d%/}.mp4"
+            rm -r "$d"
+          done
+      - name: Placement check
+        if: ${{ !cancelled() }}
+        run: node tests/home-rail-placement-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fold-preview
+          path: ${{ runner.temp }}/holiday
+          retention-days: 14

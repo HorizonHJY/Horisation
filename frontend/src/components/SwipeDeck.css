@@ -144,7 +144,7 @@
    One link to the swipe page: the top card upright, the others fanned out
    behind it around a point --fan-r under the cards (--n: steps right or left),
    so a strip of each one's photo shows. The bottom margin is how far the tilted
-   corners hang under the box. It lies squared up until it is first seen. */
+   corners hang under the box. It lies squared up while it is not .is-seen. */
 .stall-stack { --fan: 3deg; --fan-r: 400px; width: min(100% - 96px, 280px); height: 432px; margin: 24px auto 8px; }
 .stall-stack .swipe-card {
   inset: 0; cursor: pointer; pointer-events: auto;
