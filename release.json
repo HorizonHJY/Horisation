@@ -1,8 +1,8 @@
 {
-  "version": "1.1.46",
-  "display": "1.1.46",
-  "git_sha": "1b2cf008",
-  "released_at": "2026-12-31T17:03:47Z",
-  "summary_zh": "好去处的餐厅列表上也能看到评定的戳了，手机上点右上角的图标可以选一行两个或一行一个。",
-  "summary_en": "On your phone, tap the icon at the top right of the restaurant list in Places to show one or two restaurants per row."
+  "version": "1.1.47",
+  "display": "1.1.47",
+  "git_sha": "d56f0c54",
+  "released_at": "2026-12-31T17:46:00Z",
+  "summary_zh": "手机首页天气卡里的轮船开得快了一些。",
+  "summary_en": "The riverboat on the home page weather card now moves a little faster on phones."
 }
