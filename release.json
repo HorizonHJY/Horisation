@@ -1,8 +1,8 @@
 {
-  "version": "1.1.42",
-  "display": "1.1.42",
-  "git_sha": "f7d6b4b2",
-  "released_at": "2026-12-31T06:01:44Z",
-  "summary_zh": "好去处分成餐厅、步道和经验三个板块，餐厅按菜系分组；现在可以写评论、打分，还能给别人的评论点赞或踩。",
-  "summary_en": "Places now has separate sections for restaurants, trails and guides, with restaurants grouped by cuisine. You can write a comment with a score, and like or dislike other people's comments."
+  "version": "1.1.43",
+  "display": "1.1.43",
+  "git_sha": "8930d012",
+  "released_at": "2026-12-31T13:56:54Z",
+  "summary_zh": "备忘录里的「收件箱」改叫「待办」，里面的内容不变。",
+  "summary_en": "The memo “Inbox” is now called “To do”; everything in it stays the same."
 }
