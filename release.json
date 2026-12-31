@@ -1,8 +1,8 @@
 {
-  "version": "1.1.38",
-  "display": "1.1.38",
-  "git_sha": "ca13f3e8",
-  "released_at": "2026-12-31T04:30:37Z",
-  "summary_zh": "页面标题和玩乐卡片的名字前面不再放小图标，看起来更干净。",
-  "summary_en": "Page titles and the Fun cards no longer carry a small icon, for a cleaner look."
+  "version": "1.1.39",
+  "display": "1.1.39",
+  "git_sha": "c30c5005",
+  "released_at": "2026-12-31T05:21:30Z",
+  "summary_zh": "首页「今日摊位」改名「今日推荐」，一次看五件，看完可以看更多、再看一遍或者去集市；商品上能看到被收藏了多少次。",
+  "summary_en": "Today's shelf is now Today's picks: five at a time, then see more, look again or open Market, and listings show how many people saved them."
 }
