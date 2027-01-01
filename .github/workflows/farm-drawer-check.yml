@@ -28,12 +28,6 @@ jobs:
           - { name: ui-phases, script: farm-ui-check.mjs, only: phases }
           - { name: ui-focus, script: farm-ui-check.mjs, only: focus }
           - { name: ui-motion, script: farm-ui-check.mjs, only: motion }
-          - { name: main-zh-390, script: farm-ui-check.mjs, only: zh-390-light, ref: main }
-          - { name: main-en-390, script: farm-ui-check.mjs, only: en-390-dark, ref: main }
-          - { name: main-still, script: farm-ui-check.mjs, only: still, ref: main }
-          - { name: main-phases, script: farm-ui-check.mjs, only: phases, ref: main }
-          - { name: main-focus, script: farm-ui-check.mjs, only: focus, ref: main }
-          - { name: main-motion, script: farm-ui-check.mjs, only: motion, ref: main }
     defaults:
       run:
         working-directory: frontend
