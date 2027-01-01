@@ -1,8 +1,8 @@
 {
-  "version": "1.1.63",
-  "display": "1.1.63",
-  "git_sha": "54a98682",
-  "released_at": "2027-01-01T20:31:08Z",
-  "summary_zh": "个人主页的经验旁边多了一个感叹号，点开能看到每一级要多少经验、做什么能得经验。",
-  "summary_en": "Tap the ! next to your XP on My Profile to see what each level needs and what earns XP."
+  "version": "1.1.64",
+  "display": "1.1.64",
+  "git_sha": "4980f079",
+  "released_at": "2027-01-01T20:46:50Z",
+  "summary_zh": "聚会里多了「谁是猫猫王」，2 到 10 人，一人一部手机，同时出牌，收到猫头最少的人赢。",
+  "summary_en": "New in Party: Who's the Cat King, a card game for 2 to 10 people, one phone each. Everyone plays at once, and the fewest cat heads wins."
 }
