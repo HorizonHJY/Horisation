@@ -41,6 +41,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+from Backend.Controller.farm_config import CROPS
 from Backend.Service.ai.service import BUSINESS_TZ, today_key
 
 
@@ -148,8 +149,10 @@ def level_for(xp: int) -> dict:
 
 
 def level_table() -> list:
-    """LEVELS for a client that explains them."""
-    return [{'level': lv, 'name': zh, 'name_en': en, 'xp': xp} for lv, zh, en, xp in LEVELS]
+    """LEVELS for a client that explains them, each with the farm crops it unlocks."""
+    return [{'level': lv, 'name': zh, 'name_en': en, 'xp': xp,
+             'crops': [slug for slug, c in CROPS.items() if c['unlock_level'] == lv]}
+            for lv, zh, en, xp in LEVELS]
 
 
 def xp_sources() -> list:
@@ -242,7 +245,7 @@ def summary(username: str, created_at=None) -> dict:
     """The /api/auth/xp payload."""
     out = level_for(get_xp(username))
     out.update(streak_info(username))
-    out['hidden_tag'] = hidden_tag_for(created_at)
+    out.update(hidden_tag=hidden_tag_for(created_at), levels=level_table(), xp_sources=xp_sources())
     return out
 
 
