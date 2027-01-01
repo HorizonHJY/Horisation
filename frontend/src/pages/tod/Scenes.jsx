@@ -70,7 +70,7 @@ function Heart() {
   )
 }
 
-function CardArt({ dare }) {
+export function CardArt({ dare }) {
   if (dare) return (
     <span className="tod-storm" aria-hidden="true">
       <i className="tod-rain" />
@@ -88,27 +88,5 @@ function CardArt({ dare }) {
         </i>
       ))}
     </span>
-  )
-}
-
-export function Stage({ kind, prompt, flipped, left, reaction, t }) {
-  const dare = kind === 'dare'
-  return (
-    <>
-      {!flipped && <CardArt dare={dare} />}
-      <span className="tod-card__label">{t('games.truthOrDare.' + kind)}</span>
-      <span className="tod-card__front" aria-live="polite">
-        {flipped && <span className="tod-card__text">{prompt.text}</span>}
-      </span>
-      {reaction && <i aria-hidden="true" key={reaction.id} className={reaction.name} />}
-      {dare && left !== null && (
-        <span className={'tod-timer' + (left === 0 ? ' is-done' : '')}>
-          <i aria-hidden="true" style={{ transform: 'scaleX(' + left / prompt.timer + ')' }} />
-          <strong role={left === 0 ? 'status' : 'timer'}>
-            {left === 0 ? t('games.truthOrDare.timeUp') : t('games.truthOrDare.seconds', { n: left })}
-          </strong>
-        </span>
-      )}
-    </>
   )
 }

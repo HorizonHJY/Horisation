@@ -443,8 +443,9 @@ Login required. 2–10 players, one phone each. Rules, missed turns and states: 
 - `GET /prompts?level=` · `POST /draw` · `POST /rate` · `GET /stats`
 - `adult` 档在页面上写 18+；`random` 也会抽到它。每台设备第一次点这两个中的任何一个时确认一次（localStorage `archbay.tod.adult_ok`）
 - 表：`tod_draws`、`tod_ratings`；题库 `Backend/data/tod_prompts.json`（376 条，六个池各至少 60 条不重复；只有中文 `text`）。**旧 ID 不能改、不能换题意**：评分按 ID 存，`tests/fixtures/tod_legacy_prompts.json` 锁着最早的 128 条。意思相同的旧题用 `same_as` 指到同一条，抽题时算一道；新题不许用 `same_as`，重复就换掉
-- 抽题在 `frontend/src/lib/todDeal.js`（纯函数，测试 `todDeal.test.js`）：翻开才算用过；重新发牌、换难度都不清空；某一档的真心话或大冒险用完，只洗那一堆，并避开刚出过的。题库检查 `tests/test_tod_bank.py`
-- 页面 `/fun/truth-or-dare`
+- 抽题在 `frontend/src/lib/todDeal.js`（纯函数，测试 `todDeal.test.js`）：翻开才算用过，换牌、换难度都不清空；某一档的真心话或大冒险用完，只洗那一堆，并避开最近看过的一半。题库检查 `tests/test_tod_bank.py`
+- 页面 `/fun/truth-or-dare`（`pages/TruthOrDare.jsx` 选难度，`pages/tod/Table.jsx` 牌桌，爱心和雷雨是 `pages/tod/Scenes.jsx` 的 `CardArt`）：真心话在上、大冒险在下，翻一张另一张退场；点牌上的按钮完成，左滑丢掉换下一张，只有 `adult` 档限 3 次；完成后约三次里有一次出星星，不点也能继续。**牌以外不加按钮，哪里都不加说明文字**，能左滑靠牌自己动一下来表示。牌上所有尺寸用 `--u`；题目分行在 `lib/todLines.js`，一张牌最多 5 行、每行 10 个字
+- 改完跑 `frontend/tests/tod-deal-check.mjs`
 
 ### Farm `/api/farm/`
 
