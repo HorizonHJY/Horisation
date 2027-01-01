@@ -148,7 +148,7 @@ export default function Sidebar({ open, onCollapse }) {
         ))}
       </div>
 
-      <PetCompanion spot="nav" user={user} />
+      <HolidayDecor slot="nav"><PetCompanion spot="nav" user={user} /></HolidayDecor>
 
       {/* Footer: pinned under the scrollable map, so Settings never scrolls
           out of reach. The admin pages open from Settings, so it is lit there too. */}

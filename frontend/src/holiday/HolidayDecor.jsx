@@ -10,7 +10,8 @@ import { activeHoliday } from './active'
  * Renders nothing on an ordinary day and downloads nothing either: the
  * decoration module is imported only once a holiday is on. What it draws is
  * decoration only — no pointer events, hidden from assistive technology.
- * `children` are what the slot shows on an ordinary day.
+ * `children` are what the slot shows on an ordinary day; "nav" has nothing else: the
+ * member's cat on the navigation bars, which stays home during a holiday.
  */
 
 function currentHoliday() {
