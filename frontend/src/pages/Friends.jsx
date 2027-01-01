@@ -1200,7 +1200,9 @@ export default function Friends() {
     seenTail.current = { msg: history[history.length - 1] || null, len: history.length }
     setNewBelow(0)
   }
-  useEffect(() => {
+  // Layout effects: pin before a late scroll event, from clearing the last
+  // chat or from a taller card, can pass for the reader scrolling up.
+  useLayoutEffect(() => {
     const el = msgsRef.current
     if (!el) return
     // Loading older messages prepends rows: keep the viewport anchored to
@@ -1258,8 +1260,7 @@ export default function Friends() {
     return () => ro.disconnect()
   }, [activeChat?.username])
 
-  // Once the deals load, a review card gains its button and the bar appears
-  // above: pin before a late scroll event can take that for scrolling up.
+  // Once the deals load, a review card gains its button and the bar appears above.
   useLayoutEffect(() => {
     const el = msgsRef.current
     if (el && stickToBottom.current) el.scrollTop = el.scrollHeight
