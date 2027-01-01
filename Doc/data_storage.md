@@ -416,6 +416,23 @@ A lease, not a log: rows go away on disconnect, or by themselves after a crash. 
 
 Added 2026-12-30 by `gomoku_db.init_gomoku_db()`. The only record of points: a person's total is the sum of their rows. Rows stay when the room is deleted. See `Doc/gomoku.md`.
 
+### Table: `cat_clears` (Cats in Place: levels cleared)
+
+| Column | Type | Description |
+|--------|------|-------------|
+| username, level | TEXT, INTEGER | Primary key: a level counts once |
+| at | BIGINT | Epoch ms of the first clear; breaks ties on the leaderboard |
+
+### Table: `cat_dailies` (Cats in Place: the daily puzzle)
+
+| Column | Type | Description |
+|--------|------|-------------|
+| day, username | TEXT, TEXT | Primary key. Business day (Chicago) |
+| started_at | BIGINT | Epoch ms of the first opening, when the clock starts |
+| ms | BIGINT | Time of the first clear; NULL until then, never changed afterwards |
+
+Both added 2027-01-01 by `cat_puzzle_db.init_cat_puzzle_db()`. The puzzles are not in the database but in `Backend/data/cat_levels.json`. See `Doc/cat-puzzle.md`.
+
 ---
 
 ### Table: `friend_requests`

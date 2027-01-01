@@ -1,0 +1,108 @@
+/* 放猫咪: ink and watercolour. The board is painted (lib/catArt.js); everything
+   around it is drawn with the same pen. */
+.cp-page {
+  --cp-ink: #40342d; --cp-heart: #d4573f; --cp-miss: #b8331d;
+  --cp-cross: rgba(52, 40, 34, .68); --cp-shade: rgba(50, 40, 36, .3); --cp-hover: rgba(255, 252, 244, .3);
+  --cp-fill: linear-gradient(180deg, #f8d67f, #edb840 55%, #e2a52a);
+}
+[data-theme="dark"] .cp-page { --cp-ink: #cbbfae; --cp-heart: #d9654d; --cp-miss: #ffb19e; --cp-cross: rgba(250, 242, 226, .74); --cp-fill: linear-gradient(180deg, #e8bd5c, #cf962c 55%, #b9811f); }
+
+/* ── One puzzle ────────────────────────────────────────────── */
+.cp-play { --cp-size: min(100%, max(300px, 100vh - 424px)); display: grid; grid-template-columns: minmax(0, var(--cp-size)); justify-content: center; gap: 16px; }
+.cp-top { display: grid; gap: 12px; }
+.cp-head { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.cp-title { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; background: none; color: var(--text-primary); font-size: 1.35rem; font-weight: 700; line-height: 1.4; }
+button.cp-title { min-height: var(--tap-min); }
+.cp-clock { font-size: 1.25rem; font-weight: 600; color: var(--text-secondary); }
+.cp-hearts { display: flex; gap: 8px; margin-left: auto; }
+.cp-heart { width: 30px; height: 28px; overflow: visible; }
+.cp-heart path { fill: var(--cp-heart); stroke: var(--cp-ink); stroke-width: 2.2; stroke-linejoin: round; transition: fill .25s ease; }
+.cp-heart.is-gone { animation: cp-shake .4s ease; }
+.cp-heart.is-gone path { fill: transparent; stroke-dasharray: 5 3; opacity: .6; }
+
+.cp-progress { display: flex; align-items: center; gap: 12px; }
+.cp-progress > .cp-cat { width: 44px; height: 44px; }
+.cp-progress__bar { flex: 1; height: 16px; padding: 2px; border: 2px solid var(--cp-ink); border-radius: 10px 8px 11px 7px / 8px 11px 7px 10px; overflow: hidden; background: var(--bg-surface); }
+.cp-progress__bar span { display: block; height: 100%; border-radius: 5px; background: var(--cp-fill); transform-origin: left; transition: transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+.cp-progress strong { min-width: 32px; font-size: 1.1rem; text-align: right; }
+
+.cp-rules { display: flex; justify-content: space-between; gap: 16px; }
+.cp-rules .cp-board { flex: 0 1 88px; }
+.cp-foot { display: grid; }
+.cp-foot .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; font-weight: 600; }
+
+/* ── The board ─────────────────────────────────────────────── */
+.cp-board {
+  position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); aspect-ratio: 1;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+.cp-paper { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 3.2% 2.4% 3% 2.6% / 2.6% 3.2% 2.4% 3%; filter: drop-shadow(0 2px 3px var(--cp-shade)); }
+.cp-cell { position: relative; display: grid; place-items: center; min-width: 0; aspect-ratio: 1; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.cp-board--picture .cp-cell { cursor: default; }
+.cp-cell:focus-visible { z-index: 1; outline: 3px solid var(--text-primary); outline-offset: -6px; border-radius: 12px; }
+@media (hover: hover) { button.cp-cell:hover::before { content: ''; position: absolute; inset: 12%; border-radius: 30%; background: var(--cp-hover); } }
+.cp-cat { width: 78%; height: 78%; object-fit: contain; filter: drop-shadow(0 2px 2px var(--cp-shade)); pointer-events: none; }
+.cp-board:not(.cp-board--picture) .cp-cat { animation: cp-land .34s cubic-bezier(.3, 1.5, .5, 1); }
+.cp-cross { width: 46%; height: 46%; fill: var(--cp-cross); pointer-events: none; }
+.cp-board:not(.cp-board--picture) .cp-cross { animation: cp-ink .14s ease-out; }
+.cp-cross.is-miss { width: 62%; height: 62%; fill: var(--cp-miss); }
+.cp-board .cp-cross.is-miss { animation: cp-shake .4s ease; }
+.cp-paper, .cp-board .cp-cross, .cp-board .cp-cat { transition: opacity .3s ease, filter .3s ease; }
+.cp-board.is-lost .cp-paper { filter: saturate(.35) opacity(.75); }
+.cp-board.is-lost .cp-cell, .cp-board.is-solved .cp-cell { cursor: default; }
+.cp-board.is-solved .cp-cross { opacity: .22; }
+.cp-board.is-solved .cp-cat { animation: cp-hop .5s ease calc(var(--i) * 70ms) 2; }
+
+@keyframes cp-land { from { transform: scale(.3) translateY(-30%); opacity: 0; } }
+@keyframes cp-ink { from { transform: scale(1.5); opacity: 0; } }
+@keyframes cp-hop { 40% { transform: translateY(-16%) scale(1.06); } }
+@keyframes cp-shake { 25% { transform: translateX(-10%) rotate(-5deg); } 75% { transform: translateX(10%) rotate(5deg); } }
+
+/* The hand: two taps and a cat is there, then across the row and it is crossed. */
+.cp-demo { position: absolute; inset: 0; pointer-events: none; }
+.cp-demo .cp-cell { position: absolute; width: calc(100% / var(--n)); }
+.cp-board .cp-demo__cat .cp-cat, .cp-board .cp-demo__cross .cp-cross { animation: none; }
+.cp-demo__cat { animation: cp-demo-cat 6s infinite; }
+.cp-demo__cross { animation: cp-demo-cross 6s calc(var(--i) * 250ms) infinite backwards; }
+.cp-demo__hand { animation: cp-demo-hand 6s ease-in-out infinite; }
+.cp-demo__hand svg { width: 62%; margin: 62% 0 0 24%; overflow: visible; fill: var(--bg); stroke: var(--cp-ink); stroke-width: 2.4; stroke-linejoin: round; filter: drop-shadow(0 3px 3px var(--cp-shade)); animation: cp-demo-tap 6s ease-in-out infinite; transform-origin: 40% 0; }
+.cp-demo__hand .cp-demo__line { fill: none; stroke-width: 1.8; stroke-linecap: round; }
+@keyframes cp-demo-cat { 0%, 17% { opacity: 0; } 19%, 90% { opacity: .92; } 96%, 100% { opacity: 0; } }
+@keyframes cp-demo-cross { 0%, 42% { opacity: 0; } 44%, 76% { opacity: 1; } 82%, 100% { opacity: 0; } }
+@keyframes cp-demo-hand {
+  0% { transform: none; opacity: 0; } 6%, 34% { transform: none; opacity: 1; }
+  64%, 84% { transform: translateX(calc(var(--to) * 100%)); opacity: 1; }
+  92%, 100% { transform: translateX(calc(var(--to) * 100%)); opacity: 0; }
+}
+@keyframes cp-demo-tap { 0%, 9%, 14%, 19%, 30%, 70%, 100% { transform: none; } 11.5%, 17%, 34%, 66% { transform: scale(.84); } }
+
+/* ── Levels ────────────────────────────────────────────────── */
+.cp-levels { display: grid; gap: 24px; }
+.cp-group h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 1rem; font-weight: 700; }
+.cp-group h3 span { font-weight: 500; color: var(--text-secondary); }
+.cp-group h3 strong { margin-left: auto; font-weight: 600; color: var(--text-secondary); }
+.cp-group__levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.cp-level { display: grid; place-items: center; height: 48px; padding: 0; border: 1px solid var(--border-medium); border-radius: 10px; background: var(--bg-surface); color: var(--text-primary); font-weight: 600; transition: background .15s ease; }
+.cp-level:hover { background: var(--bg-subtle); }
+.cp-level .cp-cat { width: 36px; height: 36px; filter: none; }
+.cp-level[aria-current] { border-color: var(--accent-text); box-shadow: 0 0 0 1px var(--accent-text); }
+
+/* ── Before the daily puzzle, and an empty leaderboard ─────── */
+.cp-cover { display: grid; justify-items: center; gap: 24px; padding: 64px 0; text-align: center; }
+.cp-cover .cp-cat { width: 128px; height: 128px; }
+.cp-cover .btn { min-width: 200px; min-height: 48px; font-weight: 600; }
+.cp-cover p { margin: 0; color: var(--text-secondary); }
+.cp-ranks { display: grid; gap: 16px; }
+
+@media (min-width: 992px) {
+  .cp-play { --cp-size: max(420px, min(720px, 100vh - 232px)); grid-template-columns: var(--cp-size) minmax(320px, 440px); grid-template-rows: auto auto 1fr; gap: 24px 48px; }
+  .cp-stage { grid-area: 1 / 1 / 4 / 2; }
+  .cp-top { gap: 24px; }
+  aside.cp-levels { gap: 16px; align-content: start; }
+  aside .cp-group__levels { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+  aside .cp-level { height: 36px; font-size: .88rem; }
+  aside .cp-level .cp-cat { width: 28px; height: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cp-page *, .cp-page *::before { animation: none !important; transition: none !important; }
+}

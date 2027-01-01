@@ -26,6 +26,7 @@ import AdminUsers from './pages/AdminUsers'
 import SystemManagement from './pages/SystemManagement'
 import FunGroup from './pages/FunGroup'
 import OnlineGomoku from './pages/fun/OnlineGomoku'
+import CatPuzzle from './pages/fun/CatPuzzle'
 import Market from './pages/Market'
 import MarketSwipe from './pages/MarketSwipe'
 import Sublets from './pages/Sublets'
@@ -624,6 +625,7 @@ export default function App() {
             <Route path="/fun/games"         element={<PrivateRoute><FunGroup group="games" /></PrivateRoute>} />
             <Route path="/fun/party"         element={<PrivateRoute><FunGroup group="party" /></PrivateRoute>} />
             <Route path="/fun/gomoku-online" element={<PrivateRoute><OnlineGomoku /></PrivateRoute>} />
+            <Route path="/fun/cat-puzzle"    element={<PrivateRoute><CatPuzzle /></PrivateRoute>} />
             <Route path="/fun/truth-or-dare" element={<PrivateRoute><React.Suspense fallback={null}><TruthOrDare /></React.Suspense></PrivateRoute>} />
             <Route path="/fun/undercover" element={<PrivateRoute><Undercover /></PrivateRoute>} />
             <Route path="/fun/cheese-thief" element={<PrivateRoute><CheeseThief /></PrivateRoute>} />

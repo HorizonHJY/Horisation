@@ -3,7 +3,7 @@
    of the two pages opens. */
 
 /** The date shown on both documents. Change it when their meaning changes. */
-export const LEGAL_UPDATED = '2026-12-31'
+export const LEGAL_UPDATED = '2027-01-01'
 
 export const LEGAL_DOCS = ['terms', 'privacy']
 export const legalPath = doc => `/${doc}`
