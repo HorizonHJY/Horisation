@@ -5,7 +5,7 @@ chores a day, and a visitor's pat. Two tables:
 
   pets              — one row per owner. Name and breed can both change; it
                       stays the same cat. hunger / mood / bond are 0–100 and are stored as
-                      of `last_decay_day`: every read first rolls the meters
+                      of `last_decay_day`: the owner's every read first rolls the meters
                       forward by the days elapsed (DECAY per day each), so
                       there is no scheduler and a cat that nobody opened for a
                       month costs nothing until someone looks.
@@ -39,11 +39,12 @@ from datetime import date, datetime, timezone
 from typing import Optional
 
 from sqlalchemy import (
-    Column, DateTime, Integer, String, UniqueConstraint, create_engine, event, func,
+    Column, DateTime, Integer, String, UniqueConstraint, and_, case, create_engine, event, func,
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+from Backend.Controller import market_db, moderation_db
 from Backend.Service.ai.service import today_key
 
 
@@ -188,7 +189,7 @@ def _settle(s, row: Pet, day: str) -> None:
     s.commit()
 
 
-def _row_dict(s, row: Pet) -> dict:
+def _row_dict(row: Pet, points: int) -> dict:
     # Rows written when there was a third stage hold a 2: that cat is an adult.
     stage_idx = min(max(int(row.stage_max or 0), STAGE_INDEX[stage_for(row.bond)]), len(STAGES) - 1)
     out = {
@@ -197,7 +198,6 @@ def _row_dict(s, row: Pet) -> dict:
         'created_at': row.created_at.isoformat() if row.created_at else None,
     }
     out.update(_stage_dict(stage_idx))
-    points = s.query(func.count(PetInteraction.id)).filter(PetInteraction.owner == row.username).scalar()
     out['level'], out['level_left'] = level_for(points)
     return out
 
@@ -217,26 +217,35 @@ def get_pet(username: str, day: Optional[str] = None) -> Optional[dict]:
         if row is None:
             return None
         _settle(s, row, day)
-        out = _row_dict(s, row)
+        out = _row_dict(row, s.query(PetInteraction).filter_by(owner=username).count())
         done = _done_today(s, username, username, day)
         out['today'] = {k: (k in done) for k in CARE}
         out['day'] = day
         return out
 
 
-def public_card(owner: str, viewer: Optional[str] = None, day: Optional[str] = None) -> Optional[dict]:
-    """What a public profile shows: breed, name, stage, level, bond — and whether this
-    viewer has already touched it today. None if the person has no cat."""
-    day = day or today_key()
+def public_cards(owners, viewer: Optional[str] = None, day: Optional[str] = None) -> dict[str, dict]:
+    """What others see of these members' cats, by owner: breed, name, stage, level, and whether
+    this viewer has already touched it today. Nobody without a cat is in it."""
+    patted = and_(PetInteraction.actor == viewer, PetInteraction.kind == 'touch', PetInteraction.day == (day or today_key()))
     with Session() as s:
-        row = s.get(Pet, owner)
-        if row is None:
-            return None
-        _settle(s, row, day)
-        d = _row_dict(s, row)
-        out = {k: d[k] for k in ('breed', 'name', 'stage', 'stage_zh', 'stage_en', 'level', 'bond')}
-        out['touched_today'] = bool(viewer) and 'touch' in _done_today(s, owner, viewer, day)
-        return out
+        rows = s.query(Pet, func.count(PetInteraction.id), func.max(case((patted, 1), else_=0))).outerjoin(
+            PetInteraction, PetInteraction.owner == Pet.username).filter(Pet.username.in_(owners)).group_by(Pet.username)
+        cards = {row.username: (_row_dict(row, points), bool(touched)) for row, points, touched in rows}
+    return {name: {**{k: d[k] for k in ('breed', 'name', 'stage', 'stage_zh', 'stage_en', 'level')}, 'touched_today': touched}
+            for name, (d, touched) in cards.items()}
+
+
+def public_card(owner: str, viewer: Optional[str] = None, day: Optional[str] = None) -> Optional[dict]:
+    """One member's cat as others see it. None if the person has no cat."""
+    return public_cards([owner], viewer, day).get(owner)
+
+
+def friends_cats(viewer: str) -> list[dict]:
+    """The cats `viewer` may visit, each with its owner; the ones they can still pat today come first."""
+    cards = public_cards(moderation_db.visitable_friends(viewer), viewer)
+    friends = [{**who, 'pet': cards[name]} for name, who in market_db.identities(list(cards)).items()]
+    return sorted(friends, key=lambda f: (f['pet']['touched_today'], f['display_name'], f['username']))
 
 
 # ── Writes ───────────────────────────────────────────────────────────────────
