@@ -90,6 +90,8 @@ const stageShot = async (p, name) => {
   await p.page.locator('.pt-stage').scrollIntoViewIfNeeded()
   await p.page.evaluate(() => window.scrollTo(0, document.querySelector('.pt-stage').getBoundingClientRect().top + window.scrollY - 8))
   await sleep(120)
+  // At rest, not halfway through the evening's 2 s fade: two phones are photographed one after the other.
+  await p.page.evaluate(() => document.getAnimations().forEach(a => { if (a instanceof CSSTransition) a.finish() }))
   return shot(p, name)
 }
 
