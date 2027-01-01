@@ -4431,6 +4431,13 @@ def get_deal(deal_id: str) -> Optional[dict]:
         return _deal_to_dict(d) if d else None
 
 
+def get_open_deal(listing_id: str) -> Optional[dict]:
+    """The listing's deal that still waits for a review, if it has one."""
+    with Session() as s:
+        d = s.query(Deal).filter_by(listing_id=listing_id, status='open').first()
+        return _deal_to_dict(d) if d else None
+
+
 def get_pending_deals_for(username: str) -> list[dict]:
     """Deals where user is a party and has not yet posted their review."""
     with Session() as s:

@@ -7,7 +7,7 @@ import { reviewTagLabel } from '../lib/marketEnums'
  * dictionary text and the form submits the codes. The counterpart's name and
  * the listing title are user content and are never translated.
  */
-export default function ReviewComposer({ deal, tags, onCancel, onSubmit }) {
+export default function ReviewComposer({ deal, tags, titleId, onCancel, onSubmit }) {
   const { t } = useI18n()
   const [rating, setRating] = useState(5)
   const [picked, setPicked] = useState([])
@@ -36,11 +36,10 @@ export default function ReviewComposer({ deal, tags, onCancel, onSubmit }) {
 
   return (
     <form
-      className="mb-3 p-3"
-      style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-soft)', borderRadius: 10 }}
+      className="mk-review"
       onSubmit={handleSubmit}
     >
-      <div className="fw-semibold small mb-2">
+      <div className="fw-semibold small mb-2" id={titleId}>
         {t('market.review.title', { name: counterpart })}
         {deal.listing_title && (
           <span className="text-muted">{t('market.review.forListing', { title: deal.listing_title })}</span>
@@ -52,8 +51,7 @@ export default function ReviewComposer({ deal, tags, onCancel, onSubmit }) {
           <button
             key={n}
             type="button"
-            className="btn btn-link p-0"
-            style={{ fontSize: '1.4rem', lineHeight: 1, color: n <= rating ? '#d6a73a' : '#ddd', textDecoration: 'none' }}
+            className={`mk-review__star${n <= rating ? ' is-on' : ''}`}
             onClick={() => setRating(n)}
             aria-label={t('market.review.star', { count: n })}
           >★</button>
