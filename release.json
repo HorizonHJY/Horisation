@@ -1,8 +1,8 @@
 {
-  "version": "1.1.65",
-  "display": "1.1.65",
-  "git_sha": "75089012",
-  "released_at": "2027-01-01T21:06:22Z",
-  "summary_zh": "在宠物页就能去好友家看猫，每天可以摸一次。",
-  "summary_en": "Visit your friends' cats right from the pet page and pat each one once a day."
+  "version": "1.1.66",
+  "display": "1.1.66",
+  "git_sha": "a821ca16",
+  "released_at": "2027-01-01T21:24:48Z",
+  "summary_zh": "真心话大冒险换了新牌桌：上下两张大卡，点开翻牌，往左滑换一张。",
+  "summary_en": "Truth or Dare has a new table: two big cards, tap to flip one, swipe left to swap it."
 }

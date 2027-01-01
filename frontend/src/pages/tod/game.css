@@ -20,8 +20,8 @@
 .tod-page button:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 4px; }
 .tod-page button:disabled { cursor: default; }
 
-.tod-levels, .tod-table { display: grid; gap: var(--group); }
-.tod-page .tod-level, .tod-page .tod-card__inner {
+.tod-levels { display: grid; gap: var(--group); }
+.tod-page .tod-level {
   display: block;
   width: 100%;
   position: relative;
@@ -102,25 +102,6 @@
 @keyframes tod-flicker { to { transform: scale(1.009,1.04); } }
 @keyframes tod-spark { 0% { transform: translate(0,0); } 50% { transform: translate(var(--dx),-32px); } 100% { transform: translate(calc(var(--dx) * 1.6),0); opacity: 0; } }
 
-/* Card backs keep the 320 × 400 artwork separate from the live prompt. */
-.tod-table { grid-template-columns: repeat(2,minmax(0,1fr)); }
-.tod-card { min-width: 0; --tone: var(--ruby); }
-.tod-card--dare { --tone: var(--storm); }
-.tod-page .tod-card__inner {
-  height: clamp(264px, 42vw, 400px);
-  background: #fffaf7;
-  color: var(--ruby);
-}
-.tod-page .tod-card--dare .tod-card__inner {
-  color: white; background: var(--storm) url('./storm.webp') center / cover;
-}
-.tod-card__label {
-  position: absolute;
-  top: 82%; left: 0;
-  width: 100%; transform: translateY(-50%);
-  line-height: 1.25; font-size: clamp(16px, 2vw, 24px); font-weight: 500;
-}
-.tod-card:not(.tod-card--dare):not(.is-flipped) .tod-card__inner { animation: tod-beat 1.5s ease-in-out infinite; }
 .tod-heart { display: block; width: 100%; fill: #d84147; stroke: #ae3339; stroke-width: 1.8; }
 .tod-pulse { position: absolute; top: 44%; left: 50%; width: 28%; transform-origin: 0 0; animation: tod-beat 1.5s ease-in-out infinite; --peak: 1.16; }
 .tod-pulse .tod-heart { transform: translate(-50%,-50%) rotate(-7deg); }
@@ -159,73 +140,7 @@
 }
 @keyframes tod-unmask { 0%,16% { transform: translateY(100%); } 23%,100% { transform: none; } }
 @keyframes tod-flash { 0%,46%,54%,61%,100% { opacity: 0; } 49% { opacity: 1; } 56% { opacity: .25; } }
-.is-flipped .tod-card__label { top: 12%; font-size: 15px; }
-.tod-page .is-flipped .tod-card__inner { cursor: default; }
-.tod-page .is-flipped.tod-card--dare .tod-card__inner { background-color: var(--storm); background-image: linear-gradient(#151f3644,#151f36cc), url('./storm.webp'); }
-.tod-card__front { display: block; padding: 0 16px; color: var(--ink); font-size: clamp(16px, 1.7vw, 22px); line-height: 1.55; overflow-wrap: anywhere; }
-.tod-card--dare .tod-card__front { color: white; }
-.is-flipped .tod-card__text { display: block; animation: tod-say .3s ease; }
-.is-flipped.tod-card--dare .tod-card__text { animation: tod-reveal .3s ease; }
-.tod-relief, .tod-cheer { position: absolute; top: 35%; left: 50%; width: 5px; height: 5px; pointer-events: none; border-radius: 50%; box-shadow: -36px -25px var(--gold), 22px 30px #e48978, 37px -12px #72bdb1, -22px 25px var(--gold); opacity: 0; animation: tod-pop .52s ease-out; }
-.tod-relief { animation-name: tod-sweep; }
-@keyframes tod-pop { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
-@keyframes tod-sweep { from { transform: translateY(20px); opacity: .8; } to { transform: translateY(-35px); opacity: 0; } }
-@keyframes tod-say { from { opacity: 0; transform: scale(.84); } }
-@keyframes tod-reveal { from { opacity: 0; transform: scaleY(.82); } }
-.tod-timer {
-  position: absolute;
-  bottom: 4px;
-  left: 8%;
-  width: 84%;
-  display: grid;
-  align-items: center;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
-  line-height: 20px;
-  font-size: 16px;
-  color: white;
-  text-shadow: 0 1px 2px var(--ink);
-}
-.tod-timer i { display: block; position: relative; height: 4px; border-radius: 4px; background: var(--gold); transform-origin: left; transition: transform 1s linear; }
-.tod-timer i::after { content:""; position: absolute; right: 0; top: -3px; width: 10px; height: 10px; background: white; box-shadow: 0 0 8px var(--gold); border-radius: 50%; }
-.tod-timer.is-done { display: block; background: var(--ink); border-radius: 16px; animation: tod-say .35s; }
-.tod-timer.is-done i { display: none; }
-.tod-card__actions, .tod-foot, .tod-rate__tags, .tod-rate__stars {
-  display: grid;
-  grid-auto-flow: column;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-}
-.tod-card__actions { margin-top: 12px; }
-.tod-card:not(.is-flipped) { padding-bottom: 56px; }
-.tod-page .tod-mini, .tod-page .tod-tag, .tod-page .tod-reset, .tod-page .tod-submit {
-  padding: 8px 16px;
-  font-size: 14px;
-  border: 1px solid var(--border-medium);
-  border-radius: 40px;
-  background: var(--bg-surface);
-}
-.tod-page .tod-mini--done, .tod-page .tod-submit { background: var(--accent-solid); color: white; }
-.tod-page .tod-submit:disabled { opacity: .55; }
-.tod-page .tod-rate {
-  margin-top: 16px;
-  max-width: 400px;
-  padding: 16px;
-  border-radius: 20px;
-  background: var(--bg-surface);
-  text-align: center;
-}
-.tod-rate__stars { gap: 4px; }
-.tod-page .tod-star { color: var(--text-muted); min-width: 44px; font-size: 28px; }
-.tod-page .tod-star.is-on { color: #bf7100; }
-.tod-page .tod-tag.is-on { color: var(--accent-text); background: var(--accent-soft); border-color: var(--accent); }
-.tod-rate__tags { margin: 8px auto 12px; grid-auto-flow: row; grid-template-columns: repeat(auto-fit,minmax(88px,1fr)); }
-.tod-page .tod-tag { padding: 4px; }
-.tod-page .tod-submit { width: 100%; }
-.tod-foot { margin-top: var(--group); gap: 16px; }
-.tod-count, .tod-page .tod-back { color: var(--text-secondary); font-size: 14px; }
-.tod-page .tod-toast {
+.tod-toast {
   position: fixed;
   width: max-content;
   max-width: 90%;
@@ -245,23 +160,14 @@
   background-color: #222f36; color: #fff4de;
 }
 [data-theme="dark"] .tod-page .tod-breeze { color: #a8d68a; }
-[data-theme="dark"] .tod-page .tod-card:not(.tod-card--dare) .tod-card__inner {
-  background: #32242b; color: #ffaaa8; --ink: #fff6ed;
-}
 @media (max-width: 760px) {
   .tod-page { --group: 12px; }
   .tod-page .tod-level { border-radius: 18px; }
-  .tod-page .tod-card__inner { height: clamp(264px,60vw,320px); border-radius: 16px; }
-  .tod-page .tod-mini { padding: 8px 2px; }
-  .tod-card__actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .tod-card__front { padding: 0 10px; font-size: 15px; line-height: 1.45; }
-  .tod-rate { scroll-margin-bottom: 100px; }
 }
 .tod-page[data-paused="true"] *, .tod-page[data-paused="true"] *::before,
 .tod-page[data-paused="true"] *::after { animation-play-state: paused !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  .tod-page .tod-level:hover, .tod-page .tod-card:not(.is-flipped) .tod-card__inner:hover { transform: none; }
+  .tod-page .tod-level:hover { transform: none; }
   .tod-page, .tod-page *, .tod-page *::before, .tod-page *::after { animation: none !important; transition: none !important; }
   .tod-random .tod-volcano, .tod-random .tod-summer, .tod-bolt-alt, .tod-flash { display: none; }
-  .tod-bolt { opacity: .8; }
 }
