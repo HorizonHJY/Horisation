@@ -26,7 +26,7 @@ for (const [i, [name, width, height, theme, firstRole]] of runs.entries()) {
     await page.goto(`${base}/friends?with=${other}`)
     await page.locator('.fr-msgs .fr-msg').first().waitFor()
     const press = l => phone ? l.tap() : l.click()
-    return { role, zh: role === 'seller' ? '卖家' : '买家', page, context, press,
+    return { role, other, zh: role === 'seller' ? '卖家' : '买家', page, context, press,
       card: text => page.locator('.fr-msgs .fr-reserved-card', { hasText: text }),
       button: page.locator('.fr-reserved-card + .fr-interest-actions button'),
       shot: async n => { await sleep(500); await page.screenshot({ path: path.join(out, `${name}-${zh}-${n}.png`) }) },
@@ -55,7 +55,7 @@ for (const [i, [name, width, height, theme, firstRole]] of runs.entries()) {
   await second.shot(`4-双方都评价后-${second.zh}看到`)
   await first.shot(`5-双方都评价后-${first.zh}看到`)
   for (const s of [first, second]) {
-    await s.page.reload()
+    await s.page.goto(`${base}/friends?with=${s.other}`)
     await s.card('双方都已评价').waitFor()
     await sleep(500)
     assert.equal(await s.button.count(), 0, 'a button is back after a reload')
