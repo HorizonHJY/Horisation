@@ -158,6 +158,16 @@ for (const { name, width, height, touch, theme, lang } of [
     await shot('10-buyer')
 
     // Mia reviews first: her card opens the same form as the bar, until the sale is undone.
+    await page.evaluate(() => {
+      const el = document.querySelector('.fr-msgs'), t0 = performance.now(), log = window.__log = []
+      const put = (k) => log.push(`${Math.round(performance.now() - t0)}${k}:${Math.round(el.scrollTop)}/${el.scrollHeight - el.clientHeight}(${el.clientHeight})${document.querySelector('.fr-reserved-card + .fr-interest-actions button') ? 'B' : ''}${document.querySelector('.fr-deal') ? 'D' : ''}`)
+      put('start')
+      el.addEventListener('scroll', () => put('scroll'), true)
+      new ResizeObserver(() => put('size')).observe(el)
+      new MutationObserver(() => put('dom')).observe(document.querySelector('.fr-page') || document.body, { childList: true, subtree: true })
+      const d = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')
+      Object.defineProperty(el, 'scrollTop', { configurable: true, get() { return d.get.call(this) }, set(v) { d.set.call(this, v); put('set') } })
+    })
     await receive('chat_message', mock.theyReview(deal.id))
     await cardButton.waitFor()
     mock.restore('bike')
@@ -170,6 +180,7 @@ for (const { name, width, height, touch, theme, lang } of [
     if (touch) check((await cardButton.boundingBox()).height >= 44, 'the review button on the card is under 44px')
     await sleep(200)
     check(await cardButton.evaluate(el => el.getBoundingClientRect().bottom <= el.closest('.fr-msgs').getBoundingClientRect().bottom), 'the review button on the card is below the fold')
+    console.log(`::notice::${name} ${await page.evaluate(() => window.__log.join(' '))}`)
     await shot('11-they-reviewed')
     await press(cardButton)
     await reviewing()
