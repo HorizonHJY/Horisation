@@ -48,7 +48,7 @@ Every decision the sketch below left open, and how it went:
 | Where the art lives | **Bundled** in `frontend/public/tarot/` — 78 JPEGs, ~7.6 MB, from `metabismuth/tarot-json` (MIT). R2 was rejected: a manual upload step in deploy is a worse tax than 7.6 MB in a repo nobody clones twice. |
 | Card text | Waite's *Pictorial Key to the Tarot* (1911), public domain, taken from `ekelen/tarot-api` and merged onto the images by card name. Two names needed aliases to match: `Strength`→`Fortitude`, `Judgement`→`Last Judgment`. 78/78 matched. |
 | Reversed cards | **No** — owner's call. `tarot_deck.json` carries upright text only. |
-| Fan geometry | Rotating 78 cards about one distant origin makes a *wheel* that swallows the spread. Rewritten as horizontal spread + a parabola for the lift + a small tilt (`fanStyle` in `Tarot.jsx`). |
+| Deck geometry | Since 2026-12-31 a horizontal ring of all 78 cards seen from a little above; every card stands at one shared angle and only the front one turns square on (`lib/tarotRing.js`). It replaced the fan. |
 | Shuffle | Server-side, `secrets.randbelow`, and the response carries only the three drawn cards. |
 
 Verified: 78/78 deck rows point at a real image file; draws never repeat a card
