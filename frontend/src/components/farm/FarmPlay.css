@@ -25,11 +25,13 @@
 }
 
 /* ── A friend's farm: the owner's land, scene and bar. Only a tap differs: it opens the bubble. ── */
-.farm-visit-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
-.farm-visit-head > div { flex: 1; min-width: 0; }
+.farm-visit-head { min-height: 48px; margin-bottom: 12px; }
 .farm-ui .farm-visit-head h2 { display: -webkit-box; margin: 0; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .farm-ui .farm-visit-head p { margin: 0; }
-.farm-ui .farm-visit-head button { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 44px; }
+.farm-visit-wait { position: relative; }
+.farm-visit-wait > :last-child { position: absolute; top: 50%; left: 50%; z-index: 2; padding: 16px 24px; border-radius: 16px; background: var(--bg-surface); transform: translate(-50%, -50%); animation: farm-visit-wait .2s .2s both; } /* a quick answer shows no loader */
+.farm-visit-wait .farm-empty { padding: 0; text-align: center; }
+@keyframes farm-visit-wait { from { opacity: 0; } }
 .farm-land--peek .farm-ring { opacity: 1; }
 .farm-land.farm-land--peek .farm-plot-tip { display: grid; }
 /* Desktop: the button keeps the middle and its answer takes the right, so neither moves the other. */
