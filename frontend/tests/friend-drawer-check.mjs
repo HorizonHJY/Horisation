@@ -156,7 +156,7 @@ async function empty(lang, width, theme) {
 
 // The phone's back button while the steal is on its way: the answer is not told as a harvest of my own.
 async function backMidSteal() {
-  const { page, state, rows, shown, gone, at, home, done } = await open('zh', 390, 'light')
+  const { page, state, rows, shown, gone, at, home, done } = await open('zh', 390, 'light', { motion: 'no-preference' })
   await shown(); await rows.first().click(); await gone(); await at('Mia')
   state.slow = 800; state.requests.length = 0
   await page.locator('[data-steal-all]').click()
@@ -164,6 +164,7 @@ async function backMidSteal() {
   await page.locator('.farm-panel[aria-busy="false"]').waitFor()
   assert.ok(state.requests.includes('steal_all') && state.requests.includes('friends'), 'the list is read again before it is opened')
   assert.equal(await page.locator('.farm-harvest-all-result').count(), 0)
+  assert.equal(await page.locator('.farm-flight').count(), 0, 'her crops do not fly off my own land')
   await done()
 }
 

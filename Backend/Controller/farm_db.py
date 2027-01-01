@@ -997,7 +997,7 @@ def _open_to_theft(row, now, taken):
     """The plot has something for a friend; `taken` when they already had their share of this crop."""
     if plot_state(row, now) != 'ripe':
         return False
-    # An unsettled tree: its current fruit is whole, and ripened more than `fruit_every_hours` - protection ago.
+    # An unsettled tree: its current fruit is whole and a day old at least (WITHER_HOURS - fruit_every_hours), long past protection.
     if _missed_cycles(row, now):
         return True
     return (not taken and _ready(row) <= now - timedelta(minutes=cfg.PROTECT_MINUTES)

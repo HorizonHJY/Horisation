@@ -63,6 +63,8 @@ export default function Farm() {
   const effectId = useRef(0)
   const [now, setNow] = useState(Date.now())
   const guard = useRef(false)
+  const place = useRef(null)   // the farm on screen now, for an answer that comes after leaving
+  place.current = visiting
   const versions = useRef({})
   const alive = useRef(true)
   const crossed = useRef(new Set())
@@ -187,7 +189,7 @@ export default function Farm() {
         // A batch says everything in its own summary; only the flight and the bump play.
         if (isBatch) Object.assign(fx, { action: 'harvest', from: result.harvested || result.stolen })
         else if (result.farm_xp_awarded) fx.xp = t('farm.xp', { n: result.xp_delta })
-        if (fx.text || fx.xp || fx.from) setEffect(fx)
+        if (place.current === visiting && (fx.text || fx.xp || fx.from)) setEffect(fx)
         actionNotice = action === 'harvest' ? t('farm.gained', { n: result.gained, crop: t(`farm.crop.${result.crop}`) }) + (result.farm_xp_awarded ? ` · ${t('farm.xp', { n: result.xp_delta })}` : '') : action === 'sell' ? t('farm.sold', { n: result.coins_gained }) : isBatch ? '' : result.upgraded ? t('farm.upgraded', { soil: t(`farm.soil.${result.upgraded.soil}`) }) : t(result.replayed ? 'farm.purchaseReplayed' : 'farm.saved')
         if (action === 'sell' && tutorial === 'active' && step === 'sell' && body.items.some(item => item.crop === 'carrot' && item.quantity > 0)) {
           saveTutorial('done'); setTutorial('done')
@@ -199,7 +201,7 @@ export default function Farm() {
         // The plot is exactly as it was; the menu says why.
         if (menuRef.current != null && menuRef.current === body?.slot) setMenuError({ text: actionNotice, code: result.code, params: result.params })
       }
-      if (isBatch) setBatch({ ...result, action })
+      if (isBatch && place.current === visiting) setBatch({ ...result, action })
       // Never retry a write: reconcile stale/raced/ambiguous responses by reading.
       const refreshes = [read('shop')]
       if (!result.ok || !Array.isArray(result.plots) || result.farm_xp_awarded) refreshes.push(read('me'))
@@ -308,7 +310,7 @@ export default function Farm() {
             // Wild land of the same size, so nothing around the scene moves while the farm loads.
             : <div className="farm-visit-wait"><PlotGrid visitor plots={[]} now={now} pits={pits} locked={MAX_PLOTS} /><div>{unavailable('visitor')}</div></div>}
           <FriendDrawer friends={friends} error={failures.friends} current={visiting} disabled={busy} status={friend => friend.steal_count > 0 && t('farm.canSteal', { n: friend.steal_count })}
-            onOpen={() => read('friends')} onVisit={visit} onHome={() => goTab('my')} />
+            onOpen={() => { setFailures(prev => ({ ...prev, friends: '' })); read('friends') }} onVisit={visit} onHome={() => goTab('my')} />
         </FarmScene>
         {visiting ? <div className="farm-bar farm-bar--visit">{farm && <StealAll {...thief} cap={farm.steal_cap} note="farm-steal-note" busy={busy} result={batchOf('steal_all')} onSteal={() => act('steal_all', { owner: visiting })} onSell={goWarehouse} />}</div>
           : <div className="farm-bar">
