@@ -2,7 +2,8 @@
 // stands on (a tatami mat by day, a walnut table at night). Canvas only, no
 // image files; seeded, so the board has the same grain on every visit.
 
-function randomFrom(seed) {
+/** Seeded, so a drawing is the same on every visit. */
+export function randomFrom(seed) {
   let a = seed >>> 0
   return () => {
     a = (a + 0x6d2b79f5) >>> 0

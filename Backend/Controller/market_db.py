@@ -1046,7 +1046,8 @@ def db_update_user(username: str, **fields) -> bool:
 
 
 def db_delete_user(username: str) -> bool:
-    from .gomoku_db import GomokuScore   # these import this module
+    from .cat_puzzle_db import CatClear, CatDaily   # these import this module
+    from .gomoku_db import GomokuScore
     from .places_db import PlaceCommentVote
     with Session() as s:
         u = s.query(User).filter_by(username=username).first()
@@ -1055,7 +1056,8 @@ def db_delete_user(username: str) -> bool:
         s.query(UserSeenMark).filter_by(username=username).delete()
         s.query(Friendship).filter(or_(Friendship.user_a == username, Friendship.user_b == username)).update(
             {'remark_a': None, 'remark_b': None}, synchronize_session=False)
-        s.query(GomokuScore).filter_by(username=username).delete()   # whoever takes the name next starts at 0
+        for game in (GomokuScore, CatClear, CatDaily):   # whoever takes the name next starts at 0
+            s.query(game).filter_by(username=username).delete()
         s.query(ListingFavorite).filter_by(username=username).delete()
         s.query(PlaceCommentVote).filter_by(username=username).delete()
         s.delete(u)
