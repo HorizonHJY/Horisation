@@ -1,8 +1,8 @@
 {
-  "version": "1.1.53",
-  "display": "1.1.53",
-  "git_sha": "1a00a5b7",
-  "released_at": "2027-01-01T06:55:52Z",
-  "summary_zh": "塔罗抽牌换了新玩法：点一下牌组洗牌，78 张牌围成一圈，滑动转到你想要的那张，再点它抽出来。",
-  "summary_en": "Tarot has a new way to draw: tap the deck to shuffle, swipe the ring of all 78 cards, then tap the one in front of you to take it."
+  "version": "1.1.54",
+  "display": "1.1.54",
+  "git_sha": "070dc2df",
+  "released_at": "2027-01-01T17:31:21Z",
+  "summary_zh": "奶酪大盗夜里每个钟头只等 5 秒了；每只小老鼠有座位号，可以自己选座位、随机换形象，房主可以请人出去。",
+  "summary_en": "Cheese Thief nights now move at 5 seconds an hour. Every mouse has a numbered seat you can choose, a look you can shuffle, and the host can remove a player."
 }
