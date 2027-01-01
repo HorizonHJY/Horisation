@@ -3276,6 +3276,16 @@ def get_sent_requests(username: str) -> list:
         return [_req_to_dict(r) for r in rows]
 
 
+def identities(usernames) -> dict:
+    """{username: what others see of them}. Never the login in place of a blank name."""
+    if not usernames:
+        return {}
+    with Session() as s:
+        return {r.username: {'username': r.username, 'display_name': (r.display_name or '').strip() or 'Member',
+                             'avatar_url': r.avatar_url}
+                for r in s.query(User.username, User.display_name, User.avatar_url).filter(User.username.in_(usernames))}
+
+
 def get_friends(username: str) -> list:
     with Session() as s:
         rows = s.query(Friendship).filter(

@@ -158,6 +158,10 @@ picks one of the six on the next visit.
 Confirmed 2027-01-01: **the cat walks around the site only if its owner wants it, and never during a holiday theme.**
 The switch is on the pet page, on by default and saved on the account. A holiday does not change the switch.
 
+Confirmed 2027-01-01: **a friend's cat is visited on the pet page, not on their profile.** The drawer is the farm's.
+Only friends can pat; a profile shows the cat and nothing to press. Chosen by the builder, waiting for the owner's
+OK: the visitor's own cat comes along, and a friend without a cat is not in the drawer.
+
 Confirmed 2026-11-19: **The home shelf shows three faces a day, not a live feed.** The home page's
 market strip (`Today's picks · 今日推荐`) picks exactly three listings per local day — one by views
 (热门), one newest (上新), one least-shown-recently (轮换) — stays the same on refresh, and offers a

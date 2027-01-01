@@ -1,8 +1,8 @@
 {
-  "version": "1.1.64",
-  "display": "1.1.64",
-  "git_sha": "4980f079",
-  "released_at": "2027-01-01T20:46:50Z",
-  "summary_zh": "聚会里多了「谁是猫猫王」，2 到 10 人，一人一部手机，同时出牌，收到猫头最少的人赢。",
-  "summary_en": "New in Party: Who's the Cat King, a card game for 2 to 10 people, one phone each. Everyone plays at once, and the fewest cat heads wins."
+  "version": "1.1.65",
+  "display": "1.1.65",
+  "git_sha": "75089012",
+  "released_at": "2027-01-01T21:06:22Z",
+  "summary_zh": "在宠物页就能去好友家看猫，每天可以摸一次。",
+  "summary_en": "Visit your friends' cats right from the pet page and pat each one once a day."
 }
