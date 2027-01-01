@@ -1258,6 +1258,12 @@ export default function Friends() {
     return () => ro.disconnect()
   }, [activeChat?.username])
 
+  // A review card gains its button once the deals load: keep it in view.
+  useEffect(() => {
+    const el = msgsRef.current
+    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight
+  }, [pendingDeals])
+
   // Belt-and-braces for the panel transition: once the height animation
   // settles, make sure the last message is fully visible.
   const onPlusPanelSettled = (e) => {

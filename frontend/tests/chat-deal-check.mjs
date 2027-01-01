@@ -169,6 +169,7 @@ for (const { name, width, height, touch, theme, lang } of [
     check((await reviewCard.textContent()).includes(said.theirs), 'the card does not say that she reviewed')
     if (touch) check((await cardButton.boundingBox()).height >= 44, 'the review button on the card is under 44px')
     await sleep(200)
+    check(await cardButton.evaluate(el => el.getBoundingClientRect().bottom <= el.closest('.fr-msgs').getBoundingClientRect().bottom), 'the review button on the card is below the fold')
     await shot('11-they-reviewed')
     await press(cardButton)
     await reviewing()
