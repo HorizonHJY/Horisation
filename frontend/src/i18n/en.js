@@ -19,6 +19,7 @@ const en = {
     "mbti": "MBTI",
     "pet": "Pet",
     "gomoku": "Online Gomoku",
+    "catPuzzle": "Cats in Place",
     "truthOrDare": "Truth or Dare",
     "undercover": "Who Is Undercover",
     "cheeseThief": "Cheese Thief",
@@ -46,6 +47,7 @@ const en = {
       "pet": "Adopt a cat, then feed, play and brush every day",
       "farm": "Plant, harvest and visit your friends' farms",
       "gomoku": "Open a room and play a friend",
+      "cat-puzzle": "A cat in every colour, and no two may touch",
       "truth-or-dare": "Pick a level and take turns",
       "undercover": "Everyone gets a word; find the one that differs",
       "cheese-thief": "4 to 8 players, and someone took the cheese",
@@ -608,6 +610,11 @@ const en = {
       "post": "Post an exchange",
       "signInPost": "Sign in to post"
     }
+  },
+  "friendDrawer": {
+    "title": "Friends",
+    "home": "Back home",
+    "empty": "No friends yet"
   },
   "friends": {
     "searchFriends": "Search friends",
@@ -2524,6 +2531,7 @@ const en = {
     "PLAN_NOT_FOUND": "This trip was not found.",
     "ENTRY_NOT_FOUND": "This entry is no longer in the guide.",
     "BAD_DAY": "Pick a day the trip already has.",
+    "CAT_PUZZLE_WRONG": "That is not the solution, so it was not saved.",
     "GOMOKU_OFFLINE": "No connection. Try again in a moment.",
     "GOMOKU_ROOM_GONE": "That room is closed.",
     "ROOM_NOT_FOUND": "This room is gone.",
@@ -4111,6 +4119,46 @@ const en = {
       "undercoverWord": "Undercover word",
       "undercoverPlayer": "Undercover"
     },
+    "catPuzzle": {
+      "tab": {
+        "levels": "Levels",
+        "daily": "Daily",
+        "ranks": "Leaderboard"
+      },
+      "by": {
+        "daily": "Daily",
+        "levels": "Levels cleared"
+      },
+      "group": {
+        "start": "Starter",
+        "easy": "Easy",
+        "middle": "Medium",
+        "hard": "Hard",
+        "master": "Master"
+      },
+      "level": "Level {n}",
+      "levelDone": "Level {n}, cleared",
+      "choose": "Choose a level",
+      "next": "Next level",
+      "restart": "Restart",
+      "begin": "Start",
+      "cleared_one": "{count} level",
+      "cleared_other": "{count} levels",
+      "nobody": "Nobody is on the board yet",
+      "hearts": "Hearts left: {n}",
+      "board": "Board: arrow keys to move, Space for a cross, Enter for a cat",
+      "cell": {
+        "empty": "Row {row}, column {col}, colour {colour}, empty",
+        "cross": "Row {row}, column {col}, colour {colour}, crossed out",
+        "miss": "Row {row}, column {col}, colour {colour}, wrong guess",
+        "cat": "Row {row}, column {col}, colour {colour}, cat"
+      },
+      "rule": {
+        "colour": "One cat in each colour",
+        "line": "One cat in each row and column",
+        "touch": "Cats never touch, not even at a corner"
+      }
+    },
     "gomoku": {
       "title": "Gomoku",
       "subtitle": "Five in a Row — local 2-player",
@@ -4270,7 +4318,6 @@ const en = {
   "farm": {
     "tabs": {
       "my": "My Farm",
-      "friends": "Friends",
       "warehouse": "Warehouse",
       "shop": "Shop",
       "prices": "Prices",
@@ -4346,12 +4393,7 @@ const en = {
     "quantity": "Quantity",
     "sell": "Sell",
     "sellConfirm": "Sell everything in your warehouse for {n} coins at today’s prices?",
-    "emptyFriends": "Your friends’ farms will appear here.",
-    "friendRipe_one": "{n} ripe plot",
-    "friendRipe_other": "{n} ripe plots",
-    "friendGrowing": "Nothing ripe yet",
-    "visit": "Visit",
-    "backFriends": "Back to friends",
+    "canSteal": "{n} to take",
     "friendTitle": "{name}’s farm",
     "stealsToday": "Taken today: {n}/{cap}",
     "emptyLog": "No farm activity yet.",

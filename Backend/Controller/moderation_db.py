@@ -6,7 +6,7 @@ from datetime import datetime
 from sqlalchemy import Column, DateTime, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import declarative_base
 
-from Backend.Controller.market_db import engine, Session
+from Backend.Controller.market_db import engine, get_friends, Session
 
 Base = declarative_base()
 
@@ -140,6 +140,11 @@ def blocked_pairs(username):
         return frozenset(row.blocked if row.blocker == username else row.blocker
                          for row in db.query(Block).filter(
                              or_(Block.blocker == username, Block.blocked == username)).all())
+
+
+def visitable_friends(viewer):
+    """Whose farm or pet `viewer` may visit: friends, minus blocks either way, minus oneself."""
+    return set(get_friends(viewer)) - blocked_pairs(viewer) - {viewer}
 
 
 def hide(target_type, target_id, by, report_id=None):

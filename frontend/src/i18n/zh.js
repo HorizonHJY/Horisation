@@ -20,6 +20,7 @@ const zh = {
     "mbti": "MBTI",
     "pet": "宠物",
     "gomoku": "在线五子棋",
+    "catPuzzle": "猫猫归位",
     "truthOrDare": "真心话大冒险",
     "undercover": "谁是卧底",
     "cheeseThief": "奶酪大盗",
@@ -47,6 +48,7 @@ const zh = {
       "pet": "领养一只猫，每天喂食、陪玩、梳毛",
       "farm": "种菜、收菜，也能去好友的农场看看",
       "gomoku": "开一间房，和朋友下一盘",
+      "cat-puzzle": "每种颜色放一只猫，谁也不挨着谁",
       "truth-or-dare": "选好难度，轮流抽真心话或大冒险",
       "undercover": "每人一张词卡，找出词不一样的那个人",
       "cheese-thief": "4 到 8 人，夜里有人偷走了奶酪",
@@ -608,6 +610,11 @@ const zh = {
       "post": "发布换汇",
       "signInPost": "登录后发布"
     }
+  },
+  "friendDrawer": {
+    "title": "好友",
+    "home": "回我家",
+    "empty": "还没有好友"
   },
   "friends": {
     "searchFriends": "搜索好友",
@@ -2488,6 +2495,7 @@ const zh = {
     "PLAN_NOT_FOUND": "找不到这个行程。",
     "ENTRY_NOT_FOUND": "这个安排已经不在攻略里了。",
     "BAD_DAY": "请选择行程里已有的一天。",
+    "CAT_PUZZLE_WRONG": "这个摆法不对，没有记上。",
     "GOMOKU_OFFLINE": "连接断开了，稍后再试。",
     "GOMOKU_ROOM_GONE": "这个房间已经关了。",
     "ROOM_NOT_FOUND": "这个房间已经不在了。",
@@ -4051,6 +4059,45 @@ const zh = {
       "undercoverWord": "卧底词",
       "undercoverPlayer": "卧底"
     },
+    "catPuzzle": {
+      "tab": {
+        "levels": "闯关",
+        "daily": "每日挑战",
+        "ranks": "排行榜"
+      },
+      "by": {
+        "daily": "每日挑战",
+        "levels": "闯关数量"
+      },
+      "group": {
+        "start": "入门",
+        "easy": "简单",
+        "middle": "进阶",
+        "hard": "困难",
+        "master": "大师"
+      },
+      "level": "第 {n} 关",
+      "levelDone": "第 {n} 关，已通过",
+      "choose": "选关",
+      "next": "下一关",
+      "restart": "重来",
+      "begin": "开始",
+      "cleared": "{count} 关",
+      "nobody": "还没有人上榜",
+      "hearts": "还剩 {n} 颗心",
+      "board": "棋盘，方向键移动，空格打叉，回车放猫",
+      "cell": {
+        "empty": "第 {row} 行第 {col} 列，颜色 {colour}，空",
+        "cross": "第 {row} 行第 {col} 列，颜色 {colour}，打了叉",
+        "miss": "第 {row} 行第 {col} 列，颜色 {colour}，猜错了",
+        "cat": "第 {row} 行第 {col} 列，颜色 {colour}，猫"
+      },
+      "rule": {
+        "colour": "每种颜色只放一只猫",
+        "line": "每行每列只放一只猫",
+        "touch": "猫和猫不能挨着，斜着也不行"
+      }
+    },
     "gomoku": {
       "title": "五子棋",
       "subtitle": "五子连珠 — 本地双人",
@@ -4209,7 +4256,6 @@ const zh = {
   "farm": {
     "tabs": {
       "my": "我的农场",
-      "friends": "好友",
       "warehouse": "仓库",
       "shop": "商店",
       "prices": "行情",
@@ -4285,11 +4331,7 @@ const zh = {
     "quantity": "数量",
     "sell": "卖出",
     "sellConfirm": "按今日价格卖出仓库全部作物，获得 {n} 金币？",
-    "emptyFriends": "好友的农场会出现在这里。",
-    "friendRipe": "{n} 块地已成熟",
-    "friendGrowing": "暂时没有成熟作物",
-    "visit": "去看看",
-    "backFriends": "返回好友",
+    "canSteal": "能偷 {n} 块",
     "friendTitle": "{name}的农场",
     "stealsToday": "今日已偷 {n}/{cap}",
     "emptyLog": "还没有农场动态。",

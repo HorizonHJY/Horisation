@@ -30,7 +30,6 @@
 .farm-row-copy p { font-size: .85rem; }
 .farm-shop section + section { margin-top: 28px; }
 .farm-empty { padding: 24px 0; color: var(--text-secondary); }
-.farm-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
 .farm-log { padding: 0; list-style: none; }
 .farm-quantity { display: grid; gap: 4px; font-size: .8rem; }
 .farm-quantity input { width: 80px; padding: 8px; border: 1px solid var(--border-medium); border-radius: 8px; background: var(--bg-surface); color: var(--text-primary); }

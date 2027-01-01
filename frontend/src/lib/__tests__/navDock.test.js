@@ -23,7 +23,7 @@ test('the map: five sections, Home included', () => {
   assert.deepEqual(section('fun').items.map(i => i.to), GROUPS)
   assert.deepEqual(section('toolkit').items.map(i => i.to), ['/hormemo', '/travel', '/bill-split'])
   assert.deepEqual(group('tests').items.map(i => i.to), ['/tarot', '/bazi', '/mbti'])
-  assert.deepEqual(group('games').items.map(i => i.to), ['/pet', '/farm', '/fun/gomoku-online'])
+  assert.deepEqual(group('games').items.map(i => i.to), ['/pet', '/farm', '/fun/gomoku-online', '/fun/cat-puzzle'])
   assert.deepEqual(group('party').items.map(i => i.to), ['/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief', '/fun/cat-king', '/fun/poker'])
 })
 
@@ -131,7 +131,7 @@ test('entries the viewer may not open are dropped, by the sidebar gate', () => {
 test('Pet, Farm and Online Gomoku are open to every signed-in role, none to a guest', () => {
   const item = (to) => NAV_ITEMS.find(i => i.to === to)
   for (const role of ['horizon', 'admin', 'svip', 'vip', 'user']) {
-    for (const to of ['/pet', '/farm', '/fun/gomoku-online']) assert.ok(navAllowed(item(to), user(role)), `${role}: ${to}`)
+    for (const to of ['/pet', '/farm', '/fun/gomoku-online', '/fun/cat-puzzle']) assert.ok(navAllowed(item(to), user(role)), `${role}: ${to}`)
   }
   for (const to of ['/farm', '/fun/gomoku-online', '/pet']) assert.equal(navAllowed(item(to), null), false, to)
 })
