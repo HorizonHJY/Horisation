@@ -715,15 +715,33 @@ def mark_sold(listing_id):
             # each time, and one item must not be a +30 button.
             xp_db.award(seller, 'deal', listing_id)
             xp_db.award(buyer,  'deal', listing_id)
-            try:
-                from .socketio_instance import socketio
-                payload = {'deal_id': deal['id'], 'listing_id': listing_id,
-                           'seller': seller, 'buyer': buyer}
-                socketio.emit('deal_review_pending', payload, room=f'user_{seller}')
-                socketio.emit('deal_review_pending', payload, room=f'user_{buyer}')
-            except Exception:
-                pass
+            # Held for this buyer at an accepted offer: show the price they agreed on.
+            price = before.get('agreed_price') if before.get('reserved_for') == buyer else None
+            _notify_deal(deal, 'sold', _listing_card(before, seller, buyer, price, deal_id=deal['id']),
+                         f"{market_db.db_display_name(seller) or 'Someone'} marked \"{before['title']}\" as sold to you",
+                         'Open the chat to leave a review.')
     return jsonify({'ok': True, 'deal': deal})
+
+
+def _listing_card(listing, seller, buyer, price=None, **extra):
+    """What a reserved / sold chat card shows of the listing."""
+    return {'listing_id': listing['id'], 'title': listing['title'],
+            'price': listing.get('price') if price is None else price,
+            'thumb': (listing.get('images') or [{}])[0].get('url'),
+            'buyer': buyer, 'seller': seller, **extra}
+
+
+def _notify_deal(deal, kind, payload, title, body):
+    """A deal opened or was called off: both sides re-read their pending
+    reviews, and the pair's chat gets the card (nothing between blocked people)."""
+    from .socketio_instance import socketio
+    seller, buyer = deal['seller'], deal['buyer']
+    for username in (seller, buyer):
+        socketio.emit('deal_review_pending', {'deal_id': deal['id'], 'listing_id': deal['listing_id'],
+                                              'seller': seller, 'buyer': buyer}, room=f'user_{username}')
+    if buyer not in _exclusion().users:
+        _send_market_card(kind, seller, seller, buyer, payload)
+        _push_other_party(seller, buyer, title, body, f"market-deal-{deal['id']}")
 
 
 # ── Deals: candidate buyers / review / pending ─────────────────────────────
@@ -801,11 +819,18 @@ def list_pending_deals():
 @market_bp.route('/listings/<listing_id>/restore', methods=['POST'])
 @login_required
 def restore_listing(listing_id):
+    """Back on the shelf. An unfinished deal is called off, and its buyer is told."""
     seller = request.current_user['username']
+    deal   = market_db.get_open_deal(listing_id)
     ok     = market_db.restore_listing(listing_id, seller)
     if not ok:
         return _err('RESTORE_NOT_ALLOWED', 'Listing not found, not sold, or permission denied.', 404)
     listing = market_db.get_listing(listing_id)
+    if deal:
+        _notify_deal(deal, 'sold_update',
+                     {'deal_id': deal['id'], 'listing_id': listing_id, 'title': listing['title'], 'status': 'cancelled'},
+                     f"{market_db.db_display_name(seller) or 'Someone'} called off the sale of \"{listing['title']}\"",
+                     'The item is for sale again.')
     return jsonify({'ok': True, 'listing': listing})
 
 
@@ -1274,31 +1299,10 @@ def reserve_listing_route(listing_id):
     # Tell the buyer in chat, once per (listing, buyer): re-saving the same
     # hold must not spam the thread with a second card.
     if buyer and buyer != already_for:
-        import json as _json
-        thumb = (listing.get('images') or [{}])[0].get('url')
-        payload = {
-            'listing_id': listing['id'],
-            'title':      listing['title'],
-            'price':      listing.get('price'),
-            'thumb':      thumb,
-            'buyer':      buyer,
-            'seller':     me,
-        }
-        content  = f"[sys:reserved]{_json.dumps(payload, ensure_ascii=False)}"
-        ua, ub   = market_db._friend_pair(me, buyer)
-        msg      = market_db.save_chat_message(f'{ua}:{ub}', me, content)
-        from .socketio_instance import socketio
-        socketio.emit('chat_message', msg, room=f'user_{me}')
-        socketio.emit('chat_message', msg, room=f'user_{buyer}')
-        from Backend.Controller import online_registry
-        from Backend.Controller.friends_socket import _schedule_push
-        if not online_registry.is_online(buyer):
-            _schedule_push(buyer, {
-                'title': f"{market_db.db_display_name(me) or 'Someone'} reserved \"{listing['title']}\" for you",
-                'body':  'Open the chat to arrange pickup or delivery.',
-                'url':   f'/friends?with={me}',
-                'tag':   f"market-reserved-{listing['id']}",
-            }, sender=me)
+        _send_market_card('reserved', me, me, buyer, _listing_card(listing, me, buyer))
+        _push_other_party(me, buyer,
+                          f"{market_db.db_display_name(me) or 'Someone'} reserved \"{listing['title']}\" for you",
+                          'Open the chat to arrange pickup or delivery.', f"market-reserved-{listing['id']}")
     return jsonify({'ok': True, 'listing': updated})
 
 

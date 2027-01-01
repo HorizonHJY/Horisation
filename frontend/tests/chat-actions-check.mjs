@@ -10,7 +10,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import { ensureServer, launchBrowser, loadPlaywright, quietInit, sleep } from './smoke-lib.mjs'
-import { ME, chatApi } from './chat-fixtures.mjs'
+import { ME, mockChat } from './chat-fixtures.mjs'
 
 const BROWSER = process.env.BROWSER || 'chromium'
 const OUT = path.resolve(process.env.SHOT_DIR || path.join(os.tmpdir(), 'chat-actions'), BROWSER)
@@ -33,14 +33,7 @@ for (const { name, width, height, touch, theme, lang } of [
   const check = (ok, what) => { if (ok) passed++; else failures.push(`${BROWSER} ${name}: ${what}`) }
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1,
     serviceWorkers: 'block' })   // in WebKit, requests after the site's worker takes over skip the mock below
-  const mock = chatApi()
-  await context.route('**/api/**', (route) => {
-    const r = route.request()
-    const u = new URL(r.url())
-    let body = {}
-    try { body = r.postDataJSON() || {} } catch { /* not JSON */ }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mock.answer(r.method(), u.pathname + u.search, body)) })
-  })
+  const mock = await mockChat(context)
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
   const errors = []

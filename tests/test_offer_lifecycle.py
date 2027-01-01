@@ -25,7 +25,7 @@ from tests.test_horizon_listing_edit import _lift
 
 
 OFFER_HELPERS = ['_err', '_send_meetup_card', '_send_market_card', '_offer_payload', '_notify_offer_update',
-                 '_push_other_party', '_close_listing_offers']
+                 '_push_other_party', '_close_listing_offers', '_listing_card', '_notify_deal']
 OFFER_ROUTES = ['propose_offer', 'respond_offer', 'withdraw_offer', 'my_offers', 'listing_offers']
 
 

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom'
 import { api } from '../api'
 import AddFriendButton from '../components/AddFriendButton'
-import { useAuth } from '../App'
+import { useAuth, useNotifications } from '../App'
 import HandLoader from '../components/HandLoader'
 import { TabBar } from '../components/ModuleShell'
 import { fmtDateJoin } from '../utils'
@@ -20,6 +20,7 @@ import { LOOKS } from '../lib/cat3d'
 export default function UserProfile() {
   const { username }      = useParams()
   const { user: me }      = useAuth()
+  const { refreshPendingReviews } = useNotifications()
   const navigate          = useNavigate()
   const location          = useLocation()
   const { t, lang }       = useI18n()
@@ -107,6 +108,7 @@ export default function UserProfile() {
   async function submitReview(payload) {
     if (!rateFor) return
     const r = await api.post(`/api/market/deals/${rateFor.id}/review`, payload)
+    refreshPendingReviews()
     if (r.ok) {
       setRateFor(null)
       loadReviews()

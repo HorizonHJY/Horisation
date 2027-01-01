@@ -52,6 +52,9 @@ export function useScrollLock(enabled = true) {
   }, [enabled])
 }
 
+// Open dialogs, newest last: a key nobody has focus for belongs to the newest.
+const openDialogs = []
+
 export default function Modal({
   onClose,
   title,
@@ -80,7 +83,9 @@ export default function Modal({
       const first = node.querySelector(FOCUSABLE)
       ;(first || node).focus({ preventScroll: true })
     }
+    openDialogs.push(dialogRef)
     return () => {
+      openDialogs.splice(openDialogs.indexOf(dialogRef), 1)
       const prev = restoreRef.current
       if (prev && typeof prev.focus === 'function') prev.focus({ preventScroll: true })
     }
@@ -112,6 +117,18 @@ export default function Modal({
       first.focus()
     }
   }, [onClose])
+
+  // A focused button that gets disabled (sending...) drops the focus to the
+  // body; the keys still belong to the dialog, not to the page behind it.
+  useEffect(() => {
+    const onLost = (e) => {
+      if (e.target !== document.body || openDialogs[openDialogs.length - 1] !== dialogRef) return
+      e.stopImmediatePropagation()                       // or the dialog under it is next, once this one is gone
+      onKeyDown(e)
+    }
+    document.addEventListener('keydown', onLost)
+    return () => document.removeEventListener('keydown', onLost)
+  }, [onKeyDown])
 
   return (
     <div
@@ -170,11 +187,11 @@ export function ConfirmDialog({
           </div>
           <div className="modal-body">
             {itemName && (
-              <p className="mb-2" style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 600 }}>
+              <p className={message ? 'mb-2' : 'mb-0'} style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 600 }}>
                 {itemName}
               </p>
             )}
-            <p className="mb-0" style={{ color: 'var(--text-secondary)', fontSize: '.9rem' }}>{message}</p>
+            {message && <p className="mb-0" style={{ color: 'var(--text-secondary)', fontSize: '.9rem' }}>{message}</p>}
           </div>
           <div className="modal-footer">
             <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>

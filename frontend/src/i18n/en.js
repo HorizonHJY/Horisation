@@ -759,6 +759,9 @@ const en = {
       "askContact": "Ask contact"
     },
     "card": {
+      "youBought": "You bought this",
+      "youSold": "You sold this",
+      "saleUndone": "Sale undone",
       "reservedForYou": "Reserved for you",
       "youReservedFor": "You reserved this for @{name}",
       "youReserved": "You reserved this item",
@@ -770,16 +773,12 @@ const en = {
       "travelInvite": "Travel plan invite",
       "billInvite": "Bill split invite",
       "tapToJoin": "Tap to join →",
-      "replyToInterest": "Reply to interest",
       "alreadySold": "Already sold",
       "paused": "Listing is paused",
       "reservedFor": "Reserved for @{name}",
       "notAvailable": "Not available",
-      "reserveFailed": "Could not reserve.",
       "stillAvailableMsg": "Still available!",
       "stillAvailable": "Still available ✅",
-      "reserving": "Reserving…",
-      "reserveForThem": "Reserve for them 🔒",
       "offer": "Offer · {amount}",
       "offerUpdate": "Offer {amount} · {status}",
       "offerReservedForYou": "Reserved for you at {amount}",
@@ -843,7 +842,17 @@ const en = {
       "shareAnyway": "Share anyway",
       "addContact": "Add contact"
     },
+    "deal": {
+      "label": "Deals",
+      "all": "All {n} items",
+      "reserve": "Reserve",
+      "undo": "Undo sale",
+      "soldTitle": "Sold to {name}?",
+      "restoreTitle": "Undo the sale to {name}?"
+    },
     "preview": {
+      "sold": "🤝 Sold: {title}",
+      "saleUndone": "Sale undone: {title}",
       "reserved": "🔒 Reserved: {title}",
       "meetup": "📅 Meetup: {time}",
       "addressCard": "📍 Address card",

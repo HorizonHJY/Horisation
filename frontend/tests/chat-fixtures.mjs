@@ -1,6 +1,8 @@
 // A small chat backend in memory: two private chats and two groups, with quotes,
 // reactions, a recalled message and a card. `chatApi()` answers a request the way
 // friends_controller / groups_controller do, for the calls that the chat pages make.
+// Leo asked about two of my listings; `mock.sell()` / `mock.restore()` are what the
+// server does to a listing and its deal, also for a sale that someone else makes.
 export const ME = 'horizon'
 export const USER = { id: 1, username: ME, display_name: 'Horizon', role: 'horizon', lang: null, avatar_url: null }
 
@@ -13,7 +15,7 @@ export function chatApi() {
   const line = (id, sender, content, minAgo, more) => ({
     id, sender, content, created_at: at(minAgo), deleted_at: null, reply_to: null, reactions: [], ...more })
   const quote = (m) => ({ id: m.id, sender: m.sender, content: m.content })
-  const priv = (m) => ({ ...m, room_key: `${ME}:mia` })
+  const priv = (m, who = 'mia') => ({ ...m, room_key: `${ME}:${who}` })
 
   const mia = []
   for (let i = 0; i < 14; i++) {
@@ -25,7 +27,14 @@ export function chatApi() {
   mia.push(line(123, ME, '发错了', 57, { content: '', deleted_at: at(56) }))
   mia.push(line(124, ME, '我来订票，两张对吗？', 55, { reply_to: quote(mia.find(m => m.id === 121)) }))
   mia.push(line(125, 'mia', '对，两张。谢谢！', 54, { reply_to: { id: 124, sender: ME, content: '我来订票，两张对吗？' }, reactions: [{ username: ME, emoji: 'like' }] }))
-  const leo = [line(300, 'leo', '桌子还在吗？', 1500), line(301, ME, '还在，周末可以来看。', 1490)]
+  const listing = (id, title, price, more) => ({ id, title, price, status: 'active', seller_username: ME, reserved_for: null, agreed_price: null, images: [], negotiable: false, ...more })
+  const listings = Object.fromEntries([
+    listing('desk', '实木书桌', 80), listing('chair', '阅读椅', 35), listing('lamp', '落地灯', 20, { status: 'reserved', reserved_for: 'mia' }),
+    listing('bike', '城市自行车', 120, { seller_username: 'mia' }),
+  ].map(l => [l.id, l]))
+  const card = (kind, l, more) => `[sys:${kind}]` + JSON.stringify({ listing_id: l.id, title: l.title, price: l.price, thumb: null, seller: l.seller_username, ...more })
+  const leo = [line(296, 'leo', card('interest', listings.lamp), 1600), line(297, 'leo', card('interest', listings.chair), 1510),
+    line(298, 'leo', card('interest', listings.desk), 1501), line(300, 'leo', '桌子还在吗？', 1500), line(301, ME, '还在，周末可以来看。', 1490)]
 
   const g = (id, sender, content, minAgo, more) => ({ ...line(id, sender, content, minAgo, more), sender_display: NAMES[sender], sender_avatar: null })
   const gq = (m) => ({ ...quote(m), sender_display: m.sender_display })
@@ -66,6 +75,40 @@ export function chatApi() {
     return { ok: true, message: m }
   }
 
+  // ── Market: reserve, sell, undo, review ──
+  let deals = []         // open, waiting for my review
+  const note = (to, content) => { const m = { ...line(2000 + rooms[to].length, ME, content, 0), room_key: [ME, to].sort().join(':') }; rooms[to].push(m); return m }
+  const sell = (id, buyer) => {
+    const l = listings[id]
+    l.status = 'sold'
+    const deal = { id: `deal-${id}`, listing_id: id, seller: l.seller_username, buyer, status: 'open' }
+    const other = l.seller_username === ME ? buyer : l.seller_username
+    deals.push({ ...deal, other, my_role: other === buyer ? 'seller' : 'buyer', listing_title: l.title, listing_price: l.price })
+    return { deal, message: note(other, card('sold', l, { buyer, deal_id: deal.id })) }
+  }
+  const restore = (id) => {
+    const l = listings[id], deal = deals.find(d => d.listing_id === id)
+    Object.assign(l, { status: 'active', reserved_for: null })
+    deals = deals.filter(d => d !== deal)
+    return note(deal.other, card('sold_update', l, { deal_id: deal.id, status: 'cancelled' }))
+  }
+  const market = (method, path, body) => {
+    if (path === '/api/market/deals/pending') return { ok: true, deals }
+    let hit = path.match(/^\/api\/market\/deals\/([\w-]+)\/review$/)
+    if (hit) {
+      if (!deals.some(d => d.id === hit[1])) return { ok: false, code: 'ALREADY_REVIEWED', error: 'You have already reviewed this deal.' }
+      deals = deals.filter(d => d.id !== hit[1])
+      return { ok: true }
+    }
+    hit = path.match(/^\/api\/market\/listings\/(\w+)(?:\/(reserve|sold|restore))?$/)
+    const l = hit && listings[hit[1]]
+    if (!l) return null
+    if (hit[2] === 'sold') return l.status === 'sold' ? { ok: false, code: 'SOLD_NOT_ALLOWED', error: 'Only active or reserved listings can be marked sold.' } : { ok: true, deal: sell(l.id, body.buyer).deal }
+    if (hit[2] === 'restore') restore(l.id)
+    if (hit[2] === 'reserve') { Object.assign(l, { status: 'reserved', reserved_for: body.buyer }); note(body.buyer, card('reserved', l, { buyer: body.buyer })) }
+    return { ok: true, listing: { ...l } }
+  }
+
   const answer = (method, url, body = {}) => {
     const path = url.split('?')[0]
     if (method !== 'GET' && !path.endsWith('/read')) calls.push([method, path, body])
@@ -74,7 +117,7 @@ export function chatApi() {
     if (path === '/api/friends/notifications') return { ok: true, unread: { total: 0, by_friend: {}, by_group: { [GROUP]: 2 } }, friend_requests: [], contact_requests: [] }
     if (path === '/api/friends/conversations') return { ok: true, conversations: ['mia', 'leo'].map(convo) }
     if (path === '/api/friends/list') return { ok: true, friends: ['mia', 'leo', 'ana'].map(u => ({ username: u, display_name: NAMES[u], remark: u === 'leo' ? '攀岩搭子' : '', avatar_url: null, contact_access: false })) }
-    if ((hit = path.match(/^\/api\/friends\/(mia|leo)\/history$/))) return { ok: true, messages: rooms[hit[1]].map(priv), has_more: false }
+    if ((hit = path.match(/^\/api\/friends\/(mia|leo)\/history$/))) return { ok: true, messages: rooms[hit[1]].map(m => priv(m, hit[1])), has_more: false }
     if ((hit = path.match(/^\/api\/friends\/messages\/(\d+)(\/reaction)?$/))) {
       const r = change(rooms.mia, hit[1], method, path, body)
       return r.ok ? { ok: true, message: priv(r.message) } : r
@@ -90,7 +133,22 @@ export function chatApi() {
       return { ok: true, messages: list, message: list.at(-1) }
     }
     if ((hit = path.match(/^\/api\/groups\/([0-9a-f-]{36})\/messages\/(\d+)(\/reaction)?$/))) return change(chats[hit[1]], hit[2], method, path, body)
+    const sale = market(method, path, body)
+    if (sale) return sale
     return { ok: true, requests: [], friends: [], conversations: [], groups: [], messages: [], suggestions: [], users: [], online: [], deals: [], categories: [], items: [], result: null, count: 0, release: null }
   }
-  return { answer, calls }
+  return { answer, calls, listings, sell, restore }
+}
+
+/** The mock on every /api request of a browser context. */
+export async function mockChat(context) {
+  const mock = chatApi()
+  await context.route('**/api/**', (route) => {
+    const r = route.request()
+    const u = new URL(r.url())
+    let body = {}
+    try { body = r.postDataJSON() || {} } catch { /* not JSON */ }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mock.answer(r.method(), u.pathname + u.search, body)) })
+  })
+  return mock
 }
