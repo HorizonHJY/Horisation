@@ -68,14 +68,14 @@ def test_missed_cycle_table_and_pure_projection(social, hours, missed, state):
     assert db.get_me('a') == me  # settling again cannot skip another cycle
 
 
-@pytest.mark.parametrize(('hours', 'ripe_count'), [(48, 1), (95.99, 1), (96, 0), (120, 0), (240, 0)])
-def test_friends_overview_does_not_count_or_settle_missed_durian(social, hours, ripe_count):
+@pytest.mark.parametrize(('hours', 'steal_count'), [(48.5, 1), (95.99, 1), (96, 0), (120, 0), (240, 0)])
+def test_friends_overview_does_not_count_or_settle_missed_durian(social, hours, steal_count):
     tree()
     social['now'] += timedelta(hours=hours)
     with db.Session() as s:
         before = s.execute(select(db.FarmPlot.__table__)).all()
     friend = db.friends_overview('b')['friends'][0]
-    assert friend['ripe_count'] == ripe_count and friend['has_ripe'] == bool(ripe_count)
+    assert friend['steal_count'] == steal_count
     with db.Session() as s:
         assert s.execute(select(db.FarmPlot.__table__)).all() == before
 

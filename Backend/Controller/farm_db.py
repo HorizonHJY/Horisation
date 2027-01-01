@@ -841,9 +841,7 @@ def use_fertilizer(owner, slot):
 
 
 def _visible(viewer, owner):
-    return (isinstance(owner, str) and viewer != owner
-            and owner not in moderation_db.blocked_pairs(viewer)
-            and market_db.are_friends(viewer, owner))
+    return isinstance(owner, str) and owner in moderation_db.visitable_friends(viewer)
 
 
 def _require_visible(viewer, owner):
@@ -995,6 +993,13 @@ def list_log(owner, limit=50):
     return {'events': events}
 
 
+def _open_to_theft(row, now):
+    """The plot has something for a friend who took nothing of this crop yet."""
+    return (plot_state(row, now) == 'ripe'
+            and _ready(row) <= now - timedelta(minutes=cfg.PROTECT_MINUTES)
+            and row.yield_left - cfg.STEAL_AMOUNT >= math.ceil(row.yield_total * cfg.OWNER_KEEP_RATIO))
+
+
 def friend_farm(viewer, owner):
     _require_visible(viewer, owner)
     identity = _identities([owner]).get(owner, {'username': owner, 'display_name': 'Member'})
@@ -1011,10 +1016,7 @@ def friend_farm(viewer, owner):
             plot = _plot_dict(row, now)
             stolen = (row.slot, row.crop_seq) in taken
             plot['stolen_by_me'] = stolen
-            plot['stealable'] = bool(plot['state'] == 'ripe' and not stolen and has_space
-                and count < cfg.STEAL_DAILY_CAP
-                and _ready(row) <= now - timedelta(minutes=cfg.PROTECT_MINUTES)
-                and row.yield_left - cfg.STEAL_AMOUNT >= math.ceil(row.yield_total * cfg.OWNER_KEEP_RATIO))
+            plot['stealable'] = not stolen and has_space and count < cfg.STEAL_DAILY_CAP and _open_to_theft(row, now)
             for key in ('yield_left', 'yield_total', 'fertilizer_used'):
                 del plot[key]
             plots.append(plot)
@@ -1023,15 +1025,18 @@ def friend_farm(viewer, owner):
 
 
 def friends_overview(viewer):
-    names = set(market_db.get_friends(viewer)) - moderation_db.blocked_pairs(viewer) - {viewer}
+    """`steal_count`: plots the viewer can take from. Their own limits (day, warehouse) show on the farm itself."""
+    names = moderation_db.visitable_friends(viewer)
     identities = _identities(names)
     with Session() as s:
         now = _utcnow()
+        taken = set(s.execute(select(FarmSteal.owner, FarmSteal.slot, FarmSteal.crop_seq).where(
+            FarmSteal.thief == viewer, FarmSteal.owner.in_(names))).all())
         # One indexed IN query, rather than a separate farm query per friend.
         counts = dict.fromkeys(names, 0)
         for row in s.scalars(select(FarmPlot).where(FarmPlot.owner.in_(names)).order_by(FarmPlot.owner, FarmPlot.slot)):
-            if plot_state(row, now) == 'ripe' and not _missed_cycles(row, now):
+            if (row.owner, row.slot, row.crop_seq) not in taken and not _missed_cycles(row, now) and _open_to_theft(row, now):
                 counts[row.owner] += 1
         friends = [{**identities.get(name, {'username': name, 'display_name': 'Member', 'avatar_url': None}),
-                    'has_ripe': count > 0, 'ripe_count': count} for name, count in counts.items()]
-    return {'friends': sorted(friends, key=lambda r: (not r['has_ripe'], r['display_name'], r['username']))}
+                    'steal_count': count} for name, count in counts.items()]
+    return {'friends': sorted(friends, key=lambda r: (not r['steal_count'], r['display_name'], r['username']))}

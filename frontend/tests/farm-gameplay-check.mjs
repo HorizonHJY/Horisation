@@ -61,7 +61,7 @@ async function setup(context, lang, { twelve = false } = {}) {
       return reply({ crop, days, today: DAY, points: history(crop, days).slice(-({ wheat: 4, soybean: 1 }[crop] || days)) })
     }
     if (endpoint === 'warehouse') return reply({ items: [{ crop: 'wheat', quantity: me.warehouse_count - 12, today_price: 2, is_hot: true }, { crop: 'corn', quantity: 12, today_price: priceOn('corn', 0), is_hot: false }], total: me.warehouse_count, cap: 200 })
-    if (endpoint === 'friends') return reply({ friends: [{ username: 'pal', display_name: 'Pal', has_ripe: true, ripe_count: 1 }] })
+    if (endpoint === 'friends') return reply({ friends: [{ username: 'pal', display_name: 'Pal', steal_count: 1 }] })
     if (endpoint === 'u/pal') return reply({ owner: { username: 'pal', display_name: 'Pal' }, plots: [plot(0, 'carrot', 'ripe', { stealable: true, stolen_by_me: false }), ...[1, 2, 3, 4, 5].map(s => plot(s))], steals_today: 0, steal_cap: 10 })
     if (endpoint === 'log') return reply({ events: [] })
     if (endpoint === 'harvest_all') {
@@ -164,7 +164,7 @@ async function run(lang, width, theme) {
   state.me.plots[3] = plot(3)
   await page.reload(); await page.locator('.farm-land').first().waitFor()
   assert.equal(await button.count(), 0, `${tag}: no ripe plot, no button`)
-  await tab('friends'); await page.getByRole('button', { name: dict.visit, exact: true }).click()
+  await tab('my'); await page.locator('.friend-drawer-tab').click(); await page.locator('.friend-drawer li button').click()
   await page.locator('[data-steal-all]').waitFor()
   // Phone, tablet and desktop: the friend's button is centred under the field.
   const was = page.viewportSize()

@@ -180,7 +180,7 @@ Identity comes exclusively from `request.current_user`, never the request body.
 | POST | `/api/farm/use_item` | `{item_type:'fertilizer',slot}` → updated Me + `new_ready_at` |
 | POST | `/api/farm/upgrade_plot` | `{slot,soil}` (`soil` = the level the plot has now) → updated Me + `upgraded:{slot,soil},cost` |
 | POST | `/api/farm/uproot` | `{slot,crop_seq}` → updated Me + `uprooted:{slot,crop}`; growing crops only, nothing refunded |
-| GET | `/api/farm/friends` | `friends:[{username,display_name,avatar_url,has_ripe,ripe_count}]`, ripe first; no blocked pairs |
+| GET | `/api/farm/friends` | `friends:[{username,display_name,avatar_url,steal_count}]`, plots to take from first; no blocked pairs |
 | GET | `/api/farm/u/<username>` | `owner:{username,display_name},plots,steals_today,steal_cap`; friends only, no self |
 | GET | `/api/farm/log?limit=50` | Own `events:[{id,actor,actor_display,kind,slot,crop,amount,created_at}]`; newest first, 30-day window, limit clamped to 1–100 |
 
@@ -298,9 +298,11 @@ are Python datetime bind parameters.
 Self farm visits, strangers and either-direction blocks return the same
 404 `FARM_NOT_VISIBLE`; self-stealing is 403 `SELF_STEAL`. Friend plots omit
 `yield_total`, `yield_left` and `fertilizer_used`; add `stealable` and
-`stolen_by_me`. `has_ripe` is physical ripeness, including protected crops;
-`stealable` additionally checks the visitor's unique row, daily cap, storage,
-protection and owner's minimum. Names use display name or `Member`, never a
+`stolen_by_me`. `steal_count` in the friend list counts the plots that are ripe, past
+protection, above the owner's minimum and not yet taken from by the visitor
+(`_open_to_theft`); `stealable` on a farm additionally checks the visitor's daily cap
+and storage. Who may be visited is `moderation_db.visitable_friends`, one rule for the
+list and the farm itself. Names use display name or `Member`, never a
 login-name presentation fallback. Identity queries select only public fields.
 
 Additional errors: 400 `BAD_SLOT`, `NOTHING_TO_STEAL`, `PLOT_NOT_EMPTY`, `UNKNOWN_CROP`,
@@ -608,6 +610,23 @@ only) shows every crop and stage at 96px and 40px.
 Since 2026-12-25 a visit draws the same `FarmScene`, `PlotGrid` and `LandPlot` as
 My Farm (`visitor` prop); the text cards (`PlotCard`) are archived.
 
+Since 2027-01-01 there is no Friends tab. A button on the right edge of the scene opens
+the shared `FriendDrawer` (`components/FriendDrawer.jsx`): one row per friend (my remark,
+else the display name) with how many plots there are to take from. A tap closes the drawer
+and the same scene shows that farm; the drawer, the back button and the My Farm tab all
+lead home.
+
+- Who is visited is in the address, `/farm?u=<username>` (`lib/useVisit.js`), so a refresh
+  and the back button work. Home to a friend is one history step and friend to friend
+  replaces it. The server still decides: a stranger's or blocked name in the address gets
+  `FARM_NOT_VISIBLE`.
+- `FriendDrawer` takes only the friends, a `status(friend)` text and the callbacks; opening,
+  closing (outside, Escape, swipe right), focus and the scroll lock are its own, through
+  `Modal`. It is portalled to `body`, because the scene isolates its layers.
+- While a farm loads or fails, wild land of the same size stands in, so nothing around the
+  scene moves and the last friend's plots never show under the next one's name.
+- Browser check: `node tests/friend-drawer-check.mjs` (port 5206).
+
 - Nothing on the land says what can be taken. A tap opens the bubble a pointer gets
   on hover (crop, stage, times; "you took one" or the end of protection), never the
   plot menu. It never shows a yield: the payload has none and `plotDetails(…, visitor)`
@@ -772,8 +791,8 @@ PR5 verification and screenshots: [evidence](fix-shots/20261219-farm-pr5/verific
 Historical PR4 baseline; PR5 changes above supersede the corresponding UI layout.
 
 
-`frontend/src/pages/Farm.jsx` now owns six segmented views: My Farm, Friends,
-Warehouse, Shop, Prices and Log. The shared grid uses three columns on mobile and
+`frontend/src/pages/Farm.jsx` now owns five segmented views: My Farm,
+Warehouse, Shop, Prices and Log (Friends was the sixth until 2027-01-01). The shared grid uses three columns on mobile and
 six from 1024px; six starting plots can expand to twelve. All copy, crop
 names and farm API error codes have English and Chinese dictionary entries.
 No i18n budget increase is needed: the budget counts CJK source lines outside
@@ -790,8 +809,8 @@ the dictionaries, not the number of dictionary keys.
   the shared confirmation dialog, then sends one batch `/sell` request. Each
   product opens the same `PriceHistory` chart as Prices, under its Sell button;
   the day comes from `/me`.
-- Friends sorts ripe farms first, displays only display names (or translated
-  Member), and reuses the grid in visitor mode. Owner yields are never rendered,
+- The friend drawer lists farms with something to take first, displays only my remark or the
+  display name (or translated Member), and a visit reuses the grid in visitor mode. Owner yields are never rendered,
   even if accidentally included in a payload. Steal eligibility also requires
   the server `stealable` flag, remaining daily allowance and warehouse space.
   A failed friend read removes cached visitor data, including revoked access.

@@ -107,10 +107,10 @@ def test_wither_boundary_cannot_be_stolen(social):
     assert db.get_me('a')['plots'][0]['crop'] is None
 
 
-def test_friends_ripe_count_privacy_and_stolen_flag(client, social):
+def test_friends_steal_count_privacy_and_stolen_flag(client, social):
     ripe(social, slots=(0, 1))
     overview = db.friends_overview('b')['friends']
-    assert overview == [{'username': 'a', 'display_name': 'Member a', 'avatar_url': '/a.png', 'has_ripe': True, 'ripe_count': 2}]
+    assert overview == [{'username': 'a', 'display_name': 'Member a', 'avatar_url': '/a.png', 'steal_count': 2}]
     client.as_user('b')
     before = client.get('/api/farm/u/a').json
     assert before['owner'] == {'username': 'a', 'display_name': 'Member a'}
@@ -119,12 +119,25 @@ def test_friends_ripe_count_privacy_and_stolen_flag(client, social):
     db.steal('b', 'a', 0)
     after = client.get('/api/farm/u/a').json['plots'][0]
     assert not after['stealable'] and after['stolen_by_me']
+    assert [db.friends_overview(who)['friends'][0]['steal_count'] for who in 'bc'] == [1, 2]
     social['now'] += timedelta(hours=48)
-    assert not db.friends_overview('b')['friends'][0]['has_ripe']
+    assert not db.friends_overview('b')['friends'][0]['steal_count']
 
 
-@pytest.mark.parametrize(('offset', 'ripe_count'), [(-1, 2), (0, 0), (1, 0)])
-def test_friends_overview_projects_wither_without_writes(social, offset, ripe_count):
+def test_friends_steal_count_follows_protection_and_the_owners_half(social):
+    count = lambda who: db.friends_overview(who)['friends'][0]['steal_count']
+    db.plant('a', 0, 'carrot')
+    social['now'] += timedelta(seconds=60) + timedelta(minutes=30) - timedelta(microseconds=1)
+    assert count('b') == 0
+    social['now'] += timedelta(microseconds=1)
+    assert count('b') == 1
+    for thief in 'bcdef':
+        db.steal(thief, 'a', 0)
+    assert count('g') == 0
+
+
+@pytest.mark.parametrize(('offset', 'steal_count'), [(-1, 2), (0, 0), (1, 0)])
+def test_friends_overview_projects_wither_without_writes(social, offset, steal_count):
     db.get_me('a')
     with db._write_session() as s:
         s.execute(update(db.FarmPlot).where(db.FarmPlot.owner == 'a', db.FarmPlot.slot == 0).values(crop_seq=1))
@@ -142,7 +155,7 @@ def test_friends_overview_projects_wither_without_writes(social, offset, ripe_co
         friend = db.friends_overview('b')['friends'][0]
     finally:
         event.remove(db.engine, 'before_cursor_execute', record_sql)
-    assert friend['ripe_count'] == ripe_count and friend['has_ripe'] == bool(ripe_count)
+    assert friend['steal_count'] == steal_count
     assert statements and all(sql.lstrip().upper().startswith('SELECT') for sql in statements)
     with db.Session() as s:
         assert s.execute(select(db.FarmPlot.__table__)).all() == before
