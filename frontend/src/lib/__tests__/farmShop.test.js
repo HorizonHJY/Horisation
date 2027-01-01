@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { cropsByLevel, levelName, shopStatus } from '../farmShop.js'
+import { levelName, shopStatus } from '../farmShop.js'
 import { translate } from '../../i18n/dict.js'
 
 const levels = [{ level: 1, name: 'zh1', name_en: 'New', xp: 0 }, { level: 2, name: 'zh2', name_en: 'Old', xp: 100 }]
@@ -25,9 +25,6 @@ test('level names follow the language for rows and progress alike', () => {
   assert.equal(levelName(levels[1], 'zh'), 'zh2')
   assert.equal(levelName(progress, 'en'), 'New')
   assert.equal(levelName({ name: 'zh only' }, 'en'), 'zh only')
-})
-test('crops are listed under the level that unlocks them', () => {
-  assert.deepEqual(cropsByLevel([{ items: [{ slug: 'carrot', unlock_level: null }, { slug: 'fertilizer' }] }, { items: [{ slug: 'grape', unlock_level: 4 }] }]), { 4: ['grape'] })
 })
 test('every XP rule in xp_db.py has a name in both languages', () => {
   const source = readFileSync(new URL('../../../../Backend/Controller/xp_db.py', import.meta.url), 'utf8')

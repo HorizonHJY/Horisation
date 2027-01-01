@@ -42,6 +42,13 @@ def test_level_table_is_exact():
     assert mid['progress'] == 0.5
 
 
+def test_summary_carries_the_guide(db):
+    out = xp_db.summary('a')
+    assert {r['level']: r['crops'] for r in out['levels']} == {
+        1: [], 2: ['strawberry'], 3: ['watermelon'], 4: ['grape'], 5: ['mango'], 6: ['durian']}
+    assert out['xp_sources'] == xp_db.xp_sources()
+
+
 def test_same_ref_pays_once(db):
     assert xp_db.award('ann', 'listing', 'L1') is True
     assert xp_db.award('ann', 'listing', 'L1') is False
