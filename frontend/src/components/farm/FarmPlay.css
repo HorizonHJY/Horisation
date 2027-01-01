@@ -62,15 +62,6 @@
 .farm-ui .farm-shop-card button[aria-disabled="true"], .farm-ui .farm-shop-card button[aria-disabled="true"]:hover { background: var(--bg-subtle); color: var(--text-secondary); cursor: not-allowed; }
 .farm-ui .farm-shop-card > .farm-badge { justify-self: center; align-self: center; width: auto; margin-top: auto; }
 
-/* ── XP guide ── */
-.farm-xp-guide table { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
-.farm-xp-guide caption { caption-side: top; padding: 0 0 6px; color: var(--text-primary); font-weight: 650; }
-.farm-xp-guide th, .farm-xp-guide td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--border-medium); color: var(--text-primary); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
-.farm-xp-guide thead th { color: var(--text-secondary); font-size: .8rem; }
-.farm-xp-guide tbody th { font-weight: 500; }
-.farm-xp-guide [aria-current] { background: var(--accent-soft); }
-.farm-xp-guide .farm-badge { margin-inline-start: 8px; }
-
 /* ── Price history ── */
 .farm-price-row { cursor: pointer; }
 .farm-ui .farm-price-toggle { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; text-align: start; }

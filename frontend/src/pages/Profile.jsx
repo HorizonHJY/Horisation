@@ -3,7 +3,7 @@ import LegalLinks from '../components/LegalText'
 import PageShell from '../components/PageShell'
 import { TabBar } from '../components/ModuleShell'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ServerCog, UserCog } from 'lucide-react'
+import { CircleAlert, ServerCog, UserCog } from 'lucide-react'
 import { useAuth, useNotifications } from '../App'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
@@ -14,6 +14,7 @@ import { isNativeApp } from '../lib/platform'
 import { validatePassword } from '../utils'
 import PushToggle from '../components/PushToggle'
 import DisplaySettings from '../components/DisplaySettings'
+import XpGuide from '../components/XpGuide'
 import ZodiacPill from '../components/ZodiacPill'
 import { mbtiBadgeClass, mbtiLabel } from '../lib/mbti'
 import { shownVersion, sortReleasesDesc, summaryOf } from '../lib/release'
@@ -67,9 +68,11 @@ function pickLevelName(xp, lang, which = 'current') {
 }
 
 /** The level bar under the profile header: total XP, a bar, and the gap to
- *  the next title. At max level the bar is full and there is no gap line. */
+ *  the next title. At max level the bar is full and there is no gap line.
+ *  The ! opens the same guide as the farm shop. */
 function XpProgress({ xp }) {
   const { t, lang, fmt } = useI18n()
+  const [guide, setGuide] = useState(false)
   const full = xp.next_xp == null
   const pct  = Math.round((full ? 1 : xp.progress) * 100)
   const gap  = full ? 0 : Math.max(0, xp.next_xp - xp.xp)
@@ -80,7 +83,8 @@ function XpProgress({ xp }) {
   return (
     <div className='xp-card'>
       <div className='xp-card__row'>
-        <span><span className='xp-card__total'>{xpNum}</span> {t('profile.xp.suffix')}</span>
+        <span><span className='xp-card__total'>{xpNum}</span> {t('profile.xp.suffix')}
+          {xp.levels && <button type='button' className='xp-card__guide' aria-label={t('farm.xpGuide.open')} onClick={() => setGuide(true)}><CircleAlert size={16} aria-hidden='true' /></button>}</span>
         <span>{full ? t('profile.xp.maxLevel') : t('profile.xp.nextLevel', { name: nextName, xp: nextXpNum })}</span>
       </div>
       <div
@@ -97,6 +101,7 @@ function XpProgress({ xp }) {
           : <>{t('profile.xp.gapHintPrefix')}<strong>{gapNum}</strong>{t('profile.xp.gapHintSuffix')}</>}
         {xp.streak_days > 0 && <> · {t('profile.xp.streak', { count: xp.streak_days, n: fmt.number(xp.streak_days) })}</>}
       </div>
+      {guide && <XpGuide level={xp.level} levels={xp.levels} sources={xp.xp_sources} onClose={() => setGuide(false)} />}
     </div>
   )
 }
