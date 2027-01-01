@@ -1,8 +1,8 @@
 {
-  "version": "1.1.66",
-  "display": "1.1.66",
-  "git_sha": "a821ca16",
-  "released_at": "2027-01-01T21:24:48Z",
-  "summary_zh": "真心话大冒险换了新牌桌：上下两张大卡，点开翻牌，往左滑换一张。",
-  "summary_en": "Truth or Dare has a new table: two big cards, tap to flip one, swipe left to swap it."
+  "version": "1.1.67",
+  "display": "1.1.67",
+  "git_sha": "ae76f1a8",
+  "released_at": "2027-01-01T21:45:19Z",
+  "summary_zh": "五子棋有背景音乐了，点一下棋盘就会轻轻响起来，用原来的静音按钮关。",
+  "summary_en": "Gomoku now has background music. It starts softly with your first tap, and the mute button turns it off."
 }
