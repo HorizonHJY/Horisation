@@ -500,7 +500,7 @@ Login required. One cat at a time.
 | GET | `/friends` | `friends`: those of `moderation_db.visitable_friends` with a cat, as `{username, display_name, avatar_url, pet}` (`pet` as on a public page), still to pat today first |
 | POST | `/pet` | `{username}`: pat a friend's cat once a day: cat +1 bond, caller +1 XP. 403 own cat, 404 no cat or not a visitable friend |
 
-`GET /api/auth/users/<u>/public` carries `pet: {breed, name, stage, level, bond, touched_today}` when the person has one and the viewer is signed in.
+`GET /api/auth/users/<u>/public` carries `pet: {breed, name, stage, level, touched_today}` when the person has one and the viewer is signed in.
 
 ### Feedback `/api/feedback/`
 

@@ -204,9 +204,9 @@ def test_level_counts_care_and_pats_and_neglect_keeps_it(db):
 def test_touch_once_per_visitor_per_day_not_self(db):
     pet_db.adopt('a', 'calico', '布布', day='2026-11-01')
     card, err, applied = pet_db.touch('a', 'b', day='2026-11-01')
-    assert applied and card['bond'] == 21 and card['touched_today'] is True
+    assert applied and pet_db.get_pet('a', '2026-11-01')['bond'] == 21 and card['touched_today'] is True
     card, err, applied = pet_db.touch('a', 'b', day='2026-11-01')
-    assert applied is False and card['bond'] == 21
+    assert applied is False and pet_db.get_pet('a', '2026-11-01')['bond'] == 21
     card, err, applied = pet_db.touch('a', 'a', day='2026-11-01')
     assert card is None and err
     assert pet_db.touch('nobody', 'b', day='2026-11-01')[1]
@@ -248,7 +248,7 @@ def test_routes_pay_xp_once(client):
 
     client.as_user('tok-b')
     r = client.post('/api/pet/pet', json={'username': 'a'}).get_json()
-    assert r['applied'] and r['xp_added'] and r['pet']['bond'] == 33
+    assert r['applied'] and r['xp_added'] and pet_db.get_pet('a')['bond'] == 33
     r = client.post('/api/pet/pet', json={'username': 'a'}).get_json()
     assert r['applied'] is False and r['xp_added'] is False
     assert xp_db.get_xp('b') == 1

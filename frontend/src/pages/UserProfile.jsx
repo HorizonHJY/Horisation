@@ -32,7 +32,7 @@ export default function UserProfile() {
   const [loading, setLoading]   = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [mbti, setMbti]         = useState(null)
-  const [pet, setPet]           = useState(null)      // {breed,name,stage,level,bond} or null
+  const [pet, setPet]           = useState(null)      // {breed,name,stage,level} or null
 
   const [tab, setTab] = useState('reviews')
   // Read-only detail for the card someone tapped (guests included).

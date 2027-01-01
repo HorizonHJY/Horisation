@@ -315,9 +315,13 @@ export default function Pet() {
   const remarks = useFriendRemarks()
   const [friends, setFriends] = useState(null)      // those with a cat: {username, display_name, avatar_url, pet}
   const [failed, setFailed] = useState('')
-  const [petting, setPetting] = useState(false)
+  const [petting, setPetting] = useState(null)      // whose cat the pat is on its way to
   const [toast, flash] = useToast(2200)
   const stageRef = useRef(null)
+  const place = useRef(null)   // whose cat is on screen now, for an answer that comes after leaving
+  place.current = visiting
+  const reads = useRef(0)      // a late read cannot bring back the cat from before the pat
+  const onStage = visiting || LOOKS[pet?.breed]
   const friend = visiting && friends?.find(f => f.username === visiting)
   const shown = visiting ? friend?.pet : pet
   const nameOf = f => remarks[f.username] || f.display_name
@@ -337,7 +341,9 @@ export default function Pet() {
 
   const loadFriends = async () => {
     setFailed('')
+    const read = ++reads.current
     const d = await api.get('/api/pet/friends')
+    if (read !== reads.current) return
     if (d.ok) setFriends(d.friends)
     else setFailed(t('common.loadFailed'))
   }
@@ -347,12 +353,14 @@ export default function Pet() {
 
   const pat = async () => {
     if (petting || friend.pet.touched_today) return
-    setPetting(true)
+    setPetting(visiting)
     const d = await api.post('/api/pet/pet', { username: visiting })
-    setPetting(false)
-    if (!d.ok) { flash(t('pet.petFailed')); return }
+    setPetting(null)
+    const here = place.current === visiting
+    if (!d.ok) { if (here) { flash(t('pet.petFailed')); loadFriends() } return }
+    reads.current++
     setFriends(prev => prev.map(f => (f.username === visiting ? { ...f, pet: d.pet } : f)))
-    if (d.xp_added) flash(t('pet.xpAdded', { n: d.xp_delta }))
+    if (here && d.xp_added) flash(t('pet.xpAdded', { n: d.xp_delta }))
   }
 
   if (state === 'loading') return <HandLoader fullPage />
@@ -361,15 +369,15 @@ export default function Pet() {
     <div className="pet-page page-shell page-shell--narrow">
       <PageHead title={friend ? t('pet.visitTitle', { name: nameOf(friend) }) : t('nav.pet')} />
       {(visiting ? failed : state === 'error') && <div className="alert alert-danger py-2">{visiting ? failed : t('pet.loadFailed')}</div>}
-      {(visiting || state === 'ok') && <div className="pet-scene">
-        {visiting || LOOKS[pet?.breed] ? <Stage key={`${visiting}${shown?.breed}${shown?.stage}`} pet={shown} guest={visiting && pet} stageRef={stageRef} onPet={friend ? pat : undefined} />
+      {(visiting || state === 'ok') && <div className={`pet-scene${onStage ? ' has-stage' : ''}`}>
+        {onStage ? <Stage key={`${visiting}${shown?.breed}${shown?.stage}`} pet={shown} guest={visiting && pet} stageRef={stageRef} onPet={friend ? pat : undefined} />
           : pet ? <Retired pet={pet} setPet={show} />
           : <PetShop maxName={MAX_NAME} onAdopted={show} />}
         <FriendDrawer friends={friends?.map(f => ({ ...f, name: nameOf(f) }))} error={failed} current={visiting}
           empty={t('pet.noFriends')} status={f => !f.pet.touched_today && t('pet.canPet')}
           onOpen={loadFriends} onVisit={visit} onHome={goHome} />
       </div>}
-      {friend && <Visit pet={friend.pet} busy={petting} onHome={goHome} onPet={() => stageRef.current.querySelector('[data-cat-live]').click()} />}
+      {friend && <Visit pet={friend.pet} busy={petting === visiting} onHome={goHome} onPet={() => stageRef.current.querySelector('[data-cat-live]').click()} />}
       {!visiting && LOOKS[pet?.breed] && <Home pet={pet} setPet={show} flash={flash} />}
       {toast && <div className="pet-toast" role="status" aria-live="polite">{toast.msg}</div>}
     </div>
