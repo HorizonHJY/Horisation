@@ -8,14 +8,14 @@ the meters, the once-a-day constraint and the decay live in pet_db.
   PATCH /api/pet/me          {name?, breed?}   change the name, the breed or both
   DELETE /api/pet/me         abandon the cat; the next one starts at level 1
   POST  /api/pet/care        {action: feed|play|brush}
-  POST  /api/pet/pet         {username}         a visitor's pat, once a day
+  GET   /api/pet/friends     friends with a cat, and the cat
+  POST  /api/pet/pet         {username}         pat a friend's cat, once a day
 """
 
 from flask import Blueprint, jsonify, request
 
 from Backend.Controller.auth_controller import login_required
-from Backend.Controller import pet_db, xp_db
-from Backend.Service.visibility import exclude_for
+from Backend.Controller import moderation_db, pet_db, xp_db
 
 pet_bp = Blueprint('pet', __name__, url_prefix='/api/pet')
 
@@ -77,6 +77,12 @@ def care():
                     'xp_delta': xp_db.RULES[pet_db.XP_CARE][0] if xp_added else 0})
 
 
+@pet_bp.route('/friends', methods=['GET'])
+@login_required
+def friends():
+    return jsonify({'ok': True, 'friends': pet_db.friends_cats(_me())})
+
+
 @pet_bp.route('/pet', methods=['POST'])
 @login_required
 def touch():
@@ -87,7 +93,7 @@ def touch():
         return jsonify({'ok': False, 'error': 'Who?'}), 400
     if owner == actor:
         return jsonify({'ok': False, 'error': 'That is your own cat.'}), 403
-    if not exclude_for(actor).allows('user', owner, owner):      # blocked either way, or hidden
+    if owner not in moderation_db.visitable_friends(actor):
         return jsonify({'ok': False, 'error': 'User not found'}), 404
     card, err, applied = pet_db.touch(owner, actor)
     if err:

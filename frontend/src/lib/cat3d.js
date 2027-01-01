@@ -487,5 +487,6 @@ export const LOOKS = {
   },
 }
 
-/** The look of a breed at one stage of its life, for `render`. */
-export const lookOf = (breed, stage) => (stage === 'kitten' ? { ...LOOKS[breed], ...KITTEN } : LOOKS[breed])
+/** The look of a breed at one stage of its life, for `render`. A cat whose breed was taken off the list is
+ *  shown as the mascot until its owner picks another. */
+export const lookOf = (breed, stage) => ({ ...(LOOKS[breed] || LOOKS.tuxedo), ...(stage === 'kitten' && KITTEN) })

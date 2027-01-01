@@ -13,6 +13,10 @@ test('the breeds a member can pick are the ones the server takes, each with a na
   for (const dict of [zh, en]) assert.deepEqual(Object.keys(dict.pet.breed), Object.keys(LOOKS))
 })
 
+test('a cat of a breed taken off the list still has a look, at every age', () => {
+  for (const stage of ['kitten', 'adult']) assert.deepEqual(lookOf('ragdoll', stage), lookOf('tuxedo', stage))
+})
+
 for (const breed of Object.keys(LOOKS)) for (const stage of ['kitten', 'adult']) test(`${breed}, ${stage}: every clip draws a whole cat, both ways, that never touches the canvas edge`, () => {
   const look = lookOf(breed, stage)
   for (const clip of Object.keys(CLIPS)) for (const dir of [1, -1]) for (const share of [0, 0.3, 0.55, 0.8]) {
