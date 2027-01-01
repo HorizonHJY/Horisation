@@ -6,6 +6,8 @@ import KitchenScene from '../components/cheese/KitchenScene'
 import { ACCESSORIES, CheeseMark, Die, MouseHead } from '../components/cheese/MouseArt'
 import { api } from '../api'
 import { useAuth } from '../App'
+import AddFriendButton from '../components/AddFriendButton'
+import InviteFriends from '../components/InviteFriends'
 import ShareButton from '../components/ShareButton'
 import { useI18n } from '../i18n'
 import {
@@ -479,6 +481,7 @@ export default function CheeseThief() {
           <span className="ct-code__label">{tx('roomCode')}</span>
           <strong className="ct-code__value">{room.code}</strong>
           <div className="ct-code__actions">
+            {room.in_room && <InviteFriends className="ct-chip" game="cheese-thief" room={room.code} seats={room.max_players} people={players.map(p => p.username)} />}
             <ShareButton className="ct-chip" path={sharePath(room.code)} name={t('nav.cheeseThief')}
               icon={<Share2 size={15} strokeWidth={1.75} />} />
             <button type="button" className="ct-chip" onClick={copyCode}>
@@ -494,6 +497,7 @@ export default function CheeseThief() {
                 {head(p.username, 44)}
                 <span className="ct-seat__name">{p.display_name}{p.username === me ? t('games.you') : ''}</span>
                 {p.is_host && <span className="ct-tag"><Crown size={12} strokeWidth={2} /> {tx('hostTag')}</span>}
+                <AddFriendButton quiet className="ct-add" username={p.username} name={p.display_name} compact={p.is_host} showToast={setToast} />
               </li>
             ) : (
               <li className="ct-seat ct-seat--empty" key={`empty${i}`}><span className="ct-seat__hole" /><span className="ct-seat__name">{tx('emptySeat')}</span></li>

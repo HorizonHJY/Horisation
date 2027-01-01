@@ -421,6 +421,20 @@ a full room and a room that is gone (`GK_INVITE`, a valid invite code, adds a re
 sign-up). `GK_PART=timeout` checks the loss after a drop; start that server with a short
 `gomoku.GRACE_MS`. Runs in parallel need one server (database) each.
 
+## Game invites, live (`room-invite-live.mjs`)
+
+Four accounts on a **real** local backend, in this order in the JSON: the host, two
+friends of the host, and someone who is not a friend. Invites from the three room
+games and what the card says later (join, back, watch, started, gone), adding someone
+at the table, a contact request answered in Settings. Use a throw-away database: more
+than three runs in ten minutes reach the limit on invites to one friend.
+
+```bash
+TEST_URL=http://127.0.0.1:5411 RI_ACCOUNTS=/abs/accounts.json \
+RI_WIDTH=390 RI_LANG=zh RI_THEME=light SHOT_DIR=/abs/shots \
+PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/room-invite-live.mjs
+```
+
 # Chat actions check
 
 Groups and private chats in two sections, quotes, reactions, recall and the

@@ -33,6 +33,7 @@ Base = declarative_base()
 
 CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'   # no I/O/0/1
 MIN_PLAYERS = 3
+MAX_PLAYERS = 12
 
 
 class UCRoom(Base):
@@ -115,7 +116,7 @@ def join_room(code: str, username: str, display_name: str) -> tuple[dict | None,
             return state(room.code, username), None
         existing = s.query(UCPlayer).filter_by(room_code=room.code, username=username).first()
         if not existing:
-            if s.query(UCPlayer).filter_by(room_code=room.code).count() >= 12:
+            if s.query(UCPlayer).filter_by(room_code=room.code).count() >= MAX_PLAYERS:
                 return None, 'Room is full.'
             s.add(UCPlayer(room_code=room.code, username=username, display_name=display_name))
             s.commit()
@@ -199,6 +200,7 @@ def state(code: str, viewer: str) -> dict | None:
             'host': room.host,
             'status': room.status,
             'min_players': MIN_PLAYERS,
+            'max_players': MAX_PLAYERS,
             'players': [
                 {'username': p.username, 'display_name': p.display_name or p.username,
                  'is_host': p.username == room.host}

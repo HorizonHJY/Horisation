@@ -198,7 +198,7 @@ def notify_contact_request(to_user: str, req_dict: dict) -> None:
     _push_if_offline(to_user, {
         'title': f"{req_dict.get('from_display') or 'Someone'} 想交换联系方式",
         'body':  '发来了联系方式请求',
-        'url':   '/friends',
+        'url':   f'/friends?with={sender}',
         'tag':   f"contact-req-{req_dict.get('from_user', '')}-{to_user}",
     }, sender=sender)
 

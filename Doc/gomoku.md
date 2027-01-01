@@ -8,6 +8,7 @@ No history, no XP. A ranked game is worth points, see below. One person can also
 ## A game, from the players' side
 
 1. Create a room, *Ranked* or *Casual*; someone joins from the lobby
+   from the card that *Invite friends* puts in a friend's chat,
    or from the link that *Share room* gives while the seat is free. **Both press Ready**, then the
    start banner shows and the clock runs. Black moves first.
 2. You are always at the bottom, your opponent on top, each with a name and a

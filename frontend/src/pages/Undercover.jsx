@@ -1,8 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import AddFriendButton from '../components/AddFriendButton'
+import InviteFriends from '../components/InviteFriends'
 import { PageHead } from '../components/PageShell'
 import { api } from '../api'
 import { useAuth } from '../App'
-import { useI18n } from '../i18n'
+import { errText, useI18n } from '../i18n'
 
 /* Who is the Undercover — v1: a room, a deal, a reveal.
    Everyone joins, the host starts, each person flips their own card.
@@ -13,6 +16,7 @@ import { useI18n } from '../i18n'
 export default function Undercover() {
   const { user } = useAuth()
   const { t } = useI18n()
+  const [params, setParams]   = useSearchParams()
   const [room, setRoom]       = useState(null)
   const [code, setCode]       = useState('')
   const [loading, setLoading] = useState(false)
@@ -27,11 +31,37 @@ export default function Undercover() {
     return () => clearTimeout(id)
   }, [toast])
 
+  // An answer that arrives after leaving the page must not navigate back to it.
+  const mounted = useRef(true)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  const setUrl = useCallback((next) => { if (mounted.current) setParams(next, { replace: true }) }, [setParams])
+
   const load = useCallback(async (roomCode) => {
     const d = await api.get(`/api/undercover/rooms/${roomCode}`)
     if (d.ok) setRoom(d.room)
-    else setRoom(null)
-  }, [])
+    else if (d.status === 404) { setRoom(null); setUrl({}) }
+  }, [setUrl])
+
+  const enter = (next) => {
+    setRoom(next); setFlipped(false)
+    setUrl({ room: next.code })
+  }
+
+  // ?room= comes from an invite, or from a refresh: take the seat, or come back to it.
+  const wanted = params.get('room')
+  useEffect(() => {
+    if (!wanted || room?.code === wanted) return
+    let live = true
+    api.post(`/api/undercover/rooms/${encodeURIComponent(wanted)}/join`, {}).then(d => {
+      if (!live) return
+      if (d.ok) enter(d.room)
+      else {
+        flash(errText(d, t, 'games.undercover.joinFailed'))
+        if (d.code) setUrl({})                  // refused by the room, not a dropped connection
+      }
+    })
+    return () => { live = false }
+  }, [wanted]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Poll while in a room; the roster and the phase change on other people's
   // actions, and v1 has no socket channel for this.
@@ -46,7 +76,7 @@ export default function Undercover() {
     const d = await api.post('/api/undercover/rooms', {})
     setLoading(false)
     if (!d.ok) return flash(d.error || t('games.undercover.createFailed'))
-    setRoom(d.room); setFlipped(false)
+    enter(d.room)
   }
 
   const join = async () => {
@@ -55,8 +85,8 @@ export default function Undercover() {
     setLoading(true)
     const d = await api.post(`/api/undercover/rooms/${c}/join`, {})
     setLoading(false)
-    if (!d.ok) return flash(d.error || t('games.undercover.joinFailed'))
-    setRoom(d.room); setFlipped(false)
+    if (!d.ok) return flash(errText(d, t, 'games.undercover.joinFailed'))
+    enter(d.room)
   }
 
   const start = async () => {
@@ -73,7 +103,7 @@ export default function Undercover() {
 
   const leave = async () => {
     await api.post(`/api/undercover/rooms/${room.code}/leave`, {})
-    setRoom(null); setCode(''); setFlipped(false)
+    setRoom(null); setCode(''); setFlipped(false); setUrl({})
   }
 
   if (!room) {
@@ -117,6 +147,7 @@ export default function Undercover() {
           <button className="uc-mini" onClick={() => navigator.clipboard?.writeText(room.code).then(() => flash(t('games.undercover.copied')))}>
             {t('games.undercover.copy')}
           </button>
+          {room.status === 'waiting' && <InviteFriends className="uc-mini" game="undercover" room={room.code} seats={room.max_players} people={room.players.map(p => p.username)} />}
       </div>
 
       {room.status === 'waiting' && (
@@ -127,6 +158,7 @@ export default function Undercover() {
                 <span className="uc-player__dot" />
                 <span>{p.display_name}{p.username === user?.username ? t('games.you') : ''}</span>
                 {p.is_host && <span className="uc-tag">{t('games.undercover.hostTag')}</span>}
+                <AddFriendButton quiet className="uc-mini" username={p.username} name={p.display_name} showToast={flash} />
               </div>
             ))}
           </div>
@@ -160,6 +192,7 @@ export default function Undercover() {
             {room.players.map(p => (
               <span className="uc-chip" key={p.username}>
                 {p.display_name}{p.username === user?.username ? t('games.you') : ''}
+                <AddFriendButton quiet compact className="uc-chip__add" username={p.username} name={p.display_name} showToast={flash} />
               </span>
             ))}
           </div>

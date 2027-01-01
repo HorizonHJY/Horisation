@@ -4,7 +4,7 @@ import PageShell from '../components/PageShell'
 import { TabBar } from '../components/ModuleShell'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ServerCog, UserCog } from 'lucide-react'
-import { useAuth } from '../App'
+import { useAuth, useNotifications } from '../App'
 import { api } from '../api'
 import { useLoading } from '../components/LoadingOverlay'
 import ImageCropModal from '../components/ImageCropModal'
@@ -406,6 +406,9 @@ export default function Profile() {
     flash(next ? t('profile.badges.zodiacVisible') : t('profile.badges.zodiacHidden'))
   }
 
+  const { contactRequests, dismissContactRequest } = useNotifications()
+  const [answering, setAnswering] = useState(false)
+
   if (!user) return null
 
   const flash = (text, type = 'success') => {
@@ -471,6 +474,29 @@ export default function Profile() {
     allowed: p.allowed.includes(username) ? p.allowed : [...p.allowed, username],
   }))
   const revokeFriend = (username) => setPrivacy(p => ({ ...p, allowed: p.allowed.filter(v => v !== username) }))
+
+  // Someone waiting for an answer about my contact. Saying yes puts them on the
+  // list on the server at once, so the copy being edited here follows.
+  const answerContact = async (req, action) => {
+    if (action === 'approve' && !settings?.phone && !settings?.wechat) {      // nothing to share yet
+      flash(t('friends.contact.addFirstTitle'), 'warning')
+      return document.getElementById('contact-phone')?.focus()
+    }
+    setAnswering(true)
+    const d = await api.put(`/api/friends/contact/requests/${req.id}`, { action })
+    setAnswering(false)
+    if (!d.ok) return flash(d.error, 'danger')
+    dismissContactRequest(req.id)
+    if (action === 'approve') {
+      setPrivacy(p => ({
+        contact_visibility: p.contact_visibility === 'private' ? 'selected' : p.contact_visibility,
+        allowed: p.allowed.includes(req.from_user) ? p.allowed : [...p.allowed, req.from_user],
+      }))
+      const saved = await api.get('/api/auth/me/settings')
+      if (saved.ok) setSettings(saved)          // the "Saved:" line
+    }
+    flash(t(action === 'approve' ? 'friends.toast.contactShared' : 'friends.toast.requestDeclined'))
+  }
 
   const friendByName = Object.fromEntries(friends.map(f => [f.username, f]))
   // Someone on the list who is no longer a friend still shows (by username)
@@ -804,6 +830,31 @@ export default function Profile() {
                 </fieldset>
 
                 <div className='contact-access' aria-live='polite'>
+                  {contactRequests.length > 0 && (
+                    <div className='contact-access__list' id='contact-requests'>
+                      <h6 className='contact-access__title' id='asked-title'>
+                        {t('profile.contact.asked')} <span className='contact-access__count'>{contactRequests.length}</span>
+                      </h6>
+                      <ul className='list-unstyled mb-0' aria-labelledby='asked-title'>
+                        {contactRequests.map(r => {
+                          const who = friendByName[r.from_user] || { display_name: r.from_display, avatar_url: r.from_avatar }
+                          return (
+                            <li className='contact-access__row' key={r.id}>
+                              <PersonChip person={who} />
+                              <span className='d-flex gap-2 flex-shrink-0'>
+                                <button type='button' className='btn btn-sm btn-primary' disabled={answering}
+                                  aria-label={`${t('friends.requests.share')} · ${nameForMe(who)}`}
+                                  onClick={() => answerContact(r, 'approve')}>{t('friends.requests.share')}</button>
+                                <button type='button' className='btn btn-sm btn-outline-secondary' disabled={answering}
+                                  aria-label={`${t('friends.requests.notNow')} · ${nameForMe(who)}`}
+                                  onClick={() => answerContact(r, 'decline')}>{t('friends.requests.notNow')}</button>
+                              </span>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    </div>
+                  )}
                   {friendsError && <p role='alert' className='text-danger mb-0'>{friendsError}</p>}
                   {privacy.contact_visibility !== 'selected' && (
                     <p className='small text-muted mb-0'>

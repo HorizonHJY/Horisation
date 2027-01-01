@@ -8,6 +8,7 @@ import { ChatBubble, RecalledLine, ReplyBar, messageActions, useJumpToMessage } 
 import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import FriendRemark from '../components/FriendRemark'
+import GameInviteCard, { invitedGame } from '../components/GameInviteCard'
 import HandLoader from '../components/HandLoader'
 import LoadState from '../components/LoadState'
 import Modal, { ConfirmDialog } from '../components/Modal'
@@ -91,8 +92,9 @@ function parseImageMessage(text) {
 //   contact                — the owner's stored contact fields (a share, or an Accept)
 //   contact_request_update — a Deny, folded back into the request card
 //   tarot_gift             — a spare tarot card given to this friend
+//   game_invite            — "come into my game room", with the game and the room
 const SYS_KINDS = ['interest', 'reserved', 'offer_update', 'offer', 'meetup_update', 'meetup',
-                   'contact_request_update', 'contact_request', 'contact', 'tarot_gift']
+                   'contact_request_update', 'contact_request', 'contact', 'tarot_gift', 'game_invite']
 function parseSystemMessage(text) {
   if (typeof text !== 'string' || !text.startsWith('[sys:')) return null
   const kind = SYS_KINDS.find(k => text.startsWith(`[sys:${k}]`))
@@ -366,6 +368,9 @@ function renderMessageContent(content, isMe, navigate, ctx) {
   }
   if (sys && sys.kind === 'tarot_gift') {
     return <TarotGiftCard data={sys.data} mine={isMe} />
+  }
+  if (sys && sys.kind === 'game_invite') {
+    return <GameInviteCard data={sys.data} at={ctx?.at} />
   }
   if (sys && sys.kind === 'contact_request_update') {
     return <ContactDeclinedLine data={sys.data} me={ctx?.me} />
@@ -757,6 +762,7 @@ function sysPreview(sys, t, fmt, lang) {
     case 'contact_request':        return t('friends.preview.contactRequest')
     case 'contact_request_update': return t('friends.preview.contactDeclined')
     case 'tarot_gift':             return t('friends.preview.tarotGift', { name: pick(sys.data, lang, 'name') })
+    case 'game_invite':            return t('friends.preview.gameInvite', { game: t(invitedGame(sys.data)?.label || 'nav.fun') })
     default:                       return t('friends.preview.interested', { title: sys.data.title })
   }
 }
@@ -849,7 +855,7 @@ export default function Friends() {
   const { t, fmt, lang } = useI18n()
   const {
     clearUnread, groupUnread,
-    friendRequests: pending, contactRequests: contactReqs, groupRequests,
+    friendRequests: pending, groupRequests,
     dismissFriendRequest, dismissContactRequest, dismissGroupRequest, contactRequestFrom,
     refresh: refreshNotifications,
   } = useNotifications()
@@ -899,7 +905,6 @@ export default function Friends() {
   const [shareOpen, setShareOpen]         = useState(false)
   const [sharePick, setSharePick]         = useState([])
   const [shareBusy, setShareBusy]         = useState(false)
-  const [sharedContacts, setSharedContacts] = useState([])  // approved contact reqs where I am to_user
   // contactStatusMap: { [username]: 'pending' | 'approved' | 'declined' | 'hidden' }
   const [contactStatusMap, setContactStatusMap] = useState({})
   const [remarkFor, setRemarkFor] = useState(null)               // the friend whose remark is being written
@@ -1037,10 +1042,9 @@ export default function Friends() {
   useSocketEvent('group_join_request_resolved', loadGroups)
 
   async function loadFriends() {
-    const [fRes, cRes, sRes] = await Promise.all([
+    const [fRes, cRes] = await Promise.all([
       api.get('/api/friends/list'),
       api.get('/api/friends/contact/sent'),
-      api.get('/api/friends/contact/shared'),
     ])
     if (fRes.ok) setFriends(fRes.friends)
     if (cRes.ok) {
@@ -1055,15 +1059,6 @@ export default function Friends() {
       })
       setContactStatusMap(map)
     }
-    if (sRes.ok) setSharedContacts(sRes.requests)
-  }
-
-  async function loadPending() {
-    // Both request lists come from NotificationsProvider, which keeps them
-    // live over the socket; only "shared with" is local to this page.
-    const sRes = await api.get('/api/friends/contact/shared')
-    if (sRes.ok) setSharedContacts(sRes.requests)
-    refreshNotifications()
   }
 
   async function loadSentRequests() {
@@ -1081,7 +1076,7 @@ export default function Friends() {
   useEffect(() => {
     viewRef.current = view
     if (view === 'list')     loadList().finally(() => setLoading(false))
-    if (view === 'requests') loadPending()
+    if (view === 'requests') refreshNotifications()
     if (view === 'add')      loadSentRequests()
     else setSearchQuery('')
   }, [view])
@@ -1108,7 +1103,7 @@ export default function Friends() {
       if (document.visibilityState !== 'visible') return
       refreshOffers().catch(() => {})
       loadList()
-      if (viewRef.current === 'requests') loadPending()
+      if (viewRef.current === 'requests') refreshNotifications()
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
@@ -1204,12 +1199,9 @@ export default function Friends() {
       flash(message, 'danger')
     }
     // A contact request I sent was answered: flip the chip for that person.
-    // One I answered (here or in another tab): refresh who can see my contact.
     const onContactResolved = ({ action, responder, requester }) => {
       if (requester === user.username) {
         setContactStatusMap(prev => ({ ...prev, [responder]: action === 'approve' ? 'approved' : 'declined' }))
-      } else {
-        api.get('/api/friends/contact/shared').then(d => { if (d.ok) setSharedContacts(d.requests) })
       }
     }
 
@@ -1877,14 +1869,6 @@ export default function Friends() {
     else flash(d.error, 'danger')
   }
 
-  const revokeContact = async (reqId, fromUser) => {
-    const d = await api.put(`/api/friends/contact/requests/${reqId}`, { action: 'revoke' })
-    if (d.ok) {
-      setSharedContacts(prev => prev.filter(r => r.id !== reqId))
-      flash(t('friends.toast.revoked', { name: fromUser }))
-    } else flash(d.error, 'danger')
-  }
-
   const requestContact = async (username) => {
     const d = await api.post(`/api/friends/${username}/contact/request`)
     if (d.ok) {
@@ -1910,10 +1894,6 @@ export default function Friends() {
     }
     const d = await api.put(`/api/friends/contact/requests/${reqId}`, { action })
     if (d.ok) {
-      if (action === 'approve') {
-        const req = contactReqs.find(r => r.id === reqId)
-        if (req) setSharedContacts(prev => [...prev, req])
-      }
       mergeCard(fromUser, d.card)
       dismissContactRequest(reqId)
       if (action === 'approve' && d.no_contact) {
@@ -1950,7 +1930,6 @@ export default function Friends() {
   const requests = [
     ...pending.map(r => ({ ...r, line: 'friends.requests.friendLine' })),
     ...groupRequests.map(r => ({ ...r, line: 'friends.requests.groupLine' })),
-    ...contactReqs.map(r => ({ ...r, line: 'friends.requests.contactLine' })),
   ].sort((a, b) => parseTs(b.created_at) - parseTs(a.created_at))
 
   const requestSections = [
@@ -1962,13 +1941,6 @@ export default function Friends() {
       sub: r => <>{t('friends.requests.wantsToJoin', { group: r.group_name })}{r.message && <><br />{r.message}</>}</>,
       yes: 'groups.room.accept',       onYes: r => decideGroupRequest(r, 'accept'),
       no: 'groups.room.decline',       onNo: r => decideGroupRequest(r, 'decline') },
-    { title: 'friends.requests.contactSection', rows: contactReqs,
-      sub: () => t('friends.requests.askedContact'),
-      yes: 'friends.requests.share',   onYes: r => respondContact(r.id, 'approve', r.from_user),
-      no: 'friends.requests.notNow',   onNo: r => respondContact(r.id, 'decline', r.from_user) },
-    { title: 'friends.requests.sharedSection', rows: sharedContacts,
-      sub: () => t('friends.requests.canSee'),
-      no: 'friends.requests.stopSharing', onNo: r => revokeContact(r.id, senderOf(r)) },
   ]
 
   const matches = (...names) => names.join(' ').toLowerCase().includes(chatFilter.trim().toLowerCase())
@@ -2261,9 +2233,7 @@ export default function Friends() {
                         </span>
                       </span>
                       <span className="fr-row__acts">
-                        {s.yes && (
-                          <button type="button" className="btn btn-sm btn-primary" onClick={() => s.onYes(r)}>{t(s.yes)}</button>
-                        )}
+                        <button type="button" className="btn btn-sm btn-primary" onClick={() => s.onYes(r)}>{t(s.yes)}</button>
                         <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => s.onNo(r)}>{t(s.no)}</button>
                       </span>
                     </div>
@@ -2358,9 +2328,8 @@ export default function Friends() {
                 </div>
               )}
 
-              {/* Someone asked to see your contact details and is waiting. It used
-                  to live only in the Requests tab, so you could be mid-conversation
-                  with them and never know. Answerable right here. */}
+              {/* Someone asked to see your contact details and is waiting:
+                  answerable right here, and in Settings > Contact. */}
               {(() => {
                 const req = contactRequestFrom(activeChat.username)
                 if (!req) return null
@@ -2471,7 +2440,7 @@ export default function Friends() {
                     }
                     const sysMsg = parseSystemMessage(m.content)
                     const isCard = !!parseJoinUrl(m.content) ||
-                      (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update', 'tarot_gift'].includes(sysMsg.kind))
+                      (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update', 'tarot_gift', 'game_invite'].includes(sysMsg.kind))
                     const state  = m._state
                     const stateCls = state === 'sending' ? ' is-pending'
                                    : state === 'failed'  ? ' is-failed'
@@ -2489,7 +2458,7 @@ export default function Friends() {
                              onRecall: isMe && !sysMsg && (() => changeMessage(api.delete(`/api/friends/messages/${m.id}`))),
                            })}>
                         {renderMessageContent(m.content, isMe, navigate,
-                          { t, me: user.username, partner: activeChat?.username, sendText, flash, onMeetupRespond, meetupStatus,
+                          { t, me: user.username, at: m.created_at, partner: activeChat?.username, sendText, flash, onMeetupRespond, meetupStatus,
                             offerStatus, onOfferRespond, onOfferWithdraw: offer => updateOffer(offer, 'withdraw'),
                             onMeetupCancel: setMeetupCancelTarget, onMeetupReschedule: openMeetupPicker,
                             contactStatus, onContactRespond: respondContact })}
