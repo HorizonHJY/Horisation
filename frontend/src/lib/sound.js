@@ -14,7 +14,7 @@ export function saveOn(key, on) {
 }
 
 export function createSound({ key, cues, AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext }) {
-  let context = null, on = loadOn(key)
+  let context = null, on = loadOn(key), held = null
   return {
     get on() { return on },
     setOn(value) { on = !!value; saveOn(key, on) },
@@ -31,12 +31,12 @@ export function createSound({ key, cues, AudioContextClass = globalThis.AudioCon
     play(name, wait = 0) {
       const cue = cues[name]
       if (!on || !context || !cue) return false
-      if (context.state !== 'running') {           // the tap that unlocks is heard as well, as soon as it may
-        const asked = Date.now()
-        context.resume()?.then?.(() => context?.state === 'running' && Date.now() - asked < 300 && this.play(name, wait)).catch(() => {})
-        return false
-      }
       try {
+        if (context.state !== 'running') {         // the tap that unlocks is heard as well, as soon as it may; of several only the last
+          const asked = held = { at: Date.now() }
+          context.resume()?.then?.(() => held === asked && context?.state === 'running' && Date.now() - asked.at < 300 && this.play(name)).catch(() => {})
+          return false
+        }
         const start = context.currentTime + 0.01 + wait
         for (const [type, from, to, at, length, gain] of cue) {
           const oscillator = context.createOscillator(), envelope = context.createGain()

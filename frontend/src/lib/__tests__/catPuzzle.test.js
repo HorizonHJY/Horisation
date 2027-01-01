@@ -121,7 +121,7 @@ test('the tap that opens the sound is heard, later than that it is dropped', asy
     allow = null; played.length = 0
     const sound = createCatSound(Context)
     sound.unlock()
-    assert.equal(sound.play('cross'), false)
+    for (const _ of [1, 2, 3]) assert.equal(sound.play('cross'), false)          // a swipe: one cue when the finger lifts
     Date.now = () => now() + late
     allow(); await settle()
     Date.now = now

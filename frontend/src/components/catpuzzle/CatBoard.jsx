@@ -83,7 +83,7 @@ export default function CatBoard({ game, act, children }) {
     const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key]
     if (!type && !step) return
     e.preventDefault()
-    if (type) { act({ type, cell }); return }
+    if (type) { if (!e.repeat) act({ type, cell }); return }
     const row = r + step[0], col = c + step[1]
     if (Math.min(row, col) >= 0 && Math.max(row, col) < n) cells[row * n + col].focus()
   }

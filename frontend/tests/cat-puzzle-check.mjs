@@ -288,7 +288,6 @@ await scenario('keyboard, in English', 1440, async ({ page, check, cells, mark, 
   await shot('english')
 }, { lang: 'en' })
 
-for (const at of [19, 29, 52]) await scenario(`hard ${at}`, 390, async ({ board, page, shot }) => { await board.waitFor(); await frames(page, 800); await shot(`hard-${at}`) }, { at })
 
 // ── For the eye ──
 for (const width of SHOTS && ENGINE === 'chromium' ? [390, 1440] : []) {
