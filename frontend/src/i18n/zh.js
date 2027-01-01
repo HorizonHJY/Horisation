@@ -4053,7 +4053,13 @@ const zh = {
       "lastMove": "上一手：{stone}落在（{row}, {col}）",
       "computer": {
         "title": "人机对战",
-        "name": "电脑"
+        "name": "电脑",
+        "level": {
+          "label": "难度",
+          "easy": "简单",
+          "medium": "中等"
+        },
+        "start": "开始"
       },
       "online": {
         "title": "在线五子棋",
