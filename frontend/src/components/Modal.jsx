@@ -113,6 +113,14 @@ export default function Modal({
     }
   }, [onClose])
 
+  // A focused button that gets disabled (sending...) drops the focus to the
+  // body; the keys still belong to the dialog, not to the page behind it.
+  useEffect(() => {
+    const onLost = (e) => { if (e.target === document.body) onKeyDown(e) }
+    document.addEventListener('keydown', onLost)
+    return () => document.removeEventListener('keydown', onLost)
+  }, [onKeyDown])
+
   return (
     <div
       className={`modal show d-block ${backdropClassName}`}

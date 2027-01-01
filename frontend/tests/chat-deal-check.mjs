@@ -60,6 +60,7 @@ for (const { name, width, height, touch, theme, lang } of [
     await sleep(200)
     await shot('1-seller')
     await press(first.locator('.fr-deal__more'))
+    await bar.nth(1).waitFor()
     check(await bar.count() === 2, 'the other item does not show')
     check(!(await bar.allTextContents()).join().includes('落地灯'), 'an item held for someone else can be sold here')
     await shot('2-two-items')
@@ -144,6 +145,8 @@ for (const { name, width, height, touch, theme, lang } of [
     await page.waitForSelector('.mk-review .text-danger')
     check((await page.locator('.mk-review .text-danger').textContent()).length > 2, 'a second review says nothing')
     await page.keyboard.press('Escape')
+    await page.waitForSelector('.modal', { state: 'detached' })
+    check(await page.locator('.fr-msgs').isVisible(), 'Escape closes the chat behind the dialog')
     await page.waitForSelector('.fr-deal', { state: 'detached' })
   } catch (e) {
     failures.push(`${BROWSER} ${name}: stopped: ${e.message.split('\n')[0]}`)

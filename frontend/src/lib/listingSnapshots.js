@@ -4,7 +4,7 @@ import { api } from '../api'
 // What a listing in the chat is *now* (a card in the history is the moment it
 // was sent). One copy per listing, shared by every card and the deal bar, so a
 // change made from one of them shows on all.
-const FRESH_MS = 30_000
+const FRESH_MS = 3_000           // only so that cards mounting together ask once
 const snapshots = new Map()      // id -> { listing, at }
 const readers = new Set()
 
