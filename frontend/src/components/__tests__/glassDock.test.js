@@ -101,7 +101,7 @@ test('short names are used where the menu name is long, the full one is read out
 })
 
 test('the obstacle list names the chat, the batch bar and the game rooms', () => {
-  for (const sel of ['.fr-page.is-chat', '.market-bulk-bar', '.gk-room', '.ct-stage.is-round']) assert.ok(DOCK_OBSTACLES.includes(sel), sel)
+  for (const sel of ['.fr-page.is-chat', '.market-bulk-bar', '.gk-room', '.pt-stage.is-round']) assert.ok(DOCK_OBSTACLES.includes(sel), sel)
 })
 
 test('the stylesheet keeps its promises', () => {

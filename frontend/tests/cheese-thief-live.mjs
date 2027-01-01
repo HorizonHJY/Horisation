@@ -87,8 +87,8 @@ const api = (p, method, url, body) => p.page.evaluate(async ([m, u, b]) => {
 }, [method, url, body])
 const shot = (p, name, fullPage = false) => p.page.screenshot({ path: path.join(out, `${name}.png`), fullPage })
 const stageShot = async (p, name) => {
-  await p.page.locator('.ct-stage').scrollIntoViewIfNeeded()
-  await p.page.evaluate(() => window.scrollTo(0, document.querySelector('.ct-stage').getBoundingClientRect().top + window.scrollY - 8))
+  await p.page.locator('.pt-stage').scrollIntoViewIfNeeded()
+  await p.page.evaluate(() => window.scrollTo(0, document.querySelector('.pt-stage').getBoundingClientRect().top + window.scrollY - 8))
   await sleep(120)
   return shot(p, name)
 }
@@ -99,9 +99,9 @@ players.push(await open(0))
 const host = players[0]
 await host.page.goto(`${base}/fun/cheese-thief`, { waitUntil: 'networkidle' })
 await shot(host, '01-entry-390', true)
-await host.page.locator('.ct-btn--primary').click()
-await host.page.locator('.ct-code__value').waitFor()
-const code = (await host.page.locator('.ct-code__value').innerText()).trim()
+await host.page.locator('.pt-btn--primary').click()
+await host.page.locator('.pt-code__value').waitFor()
+const code = (await host.page.locator('.pt-code__value').innerText()).trim()
 assert.match(code, /^[A-Z2-9]{6}$/)
 assert.ok(host.page.url().includes(`room=${code}`), 'the room is in the address bar')
 const link = `${base}/fun/cheese-thief?room=${code}`
@@ -114,62 +114,62 @@ assert.ok(second.page.url().includes('/login'), 'a signed-out visitor is sent to
 await second.page.locator('input[autocomplete="username"]').fill(second.username)
 await second.page.locator('input[autocomplete="current-password"]').fill(second.password)
 await second.page.locator('form button[type="submit"]').click()
-await second.page.locator('.ct-code__value').waitFor({ timeout: 15000 })
-assert.equal((await second.page.locator('.ct-code__value').innerText()).trim(), code, 'login returns to the same room')
+await second.page.locator('.pt-code__value').waitFor({ timeout: 15000 })
+assert.equal((await second.page.locator('.pt-code__value').innerText()).trim(), code, 'login returns to the same room')
 
 for (let i = 2; i < N; i++) {
   const p = await open(i)
   players.push(p)
   await p.page.goto(link, { waitUntil: 'networkidle' })
-  await p.page.locator('.ct-code__value').waitFor()
+  await p.page.locator('.pt-code__value').waitFor()
 }
 const stateOf = async (p) => (await api(p, 'GET', `/api/cheese-thief/rooms/${code}`)).room
-await host.page.locator(`.ct-roster .ct-seat:not(.ct-seat--empty) >> nth=${N - 1}`).waitFor({ timeout: 8000 })
+await host.page.locator(`.pt-roster .pt-seat:not(.pt-seat--empty) >> nth=${N - 1}`).waitFor({ timeout: 8000 })
 // The bottom bar: there in the lobby, and the page's toast clears it.
 const dockIs = (p, want) => p.page.waitForFunction((up) => {
   const bar = document.querySelector('.glass-dock')
   return bar && bar.classList.contains('is-away') === !up && bar.hasAttribute('inert') === !up
 }, want === 'up', { timeout: 4000 }).catch(() => { throw new Error(`${p.username}: the bottom bar should be ${want}`) })
 await Promise.all(players.map(p => dockIs(p, 'up')))
-await players[2].page.locator('.ct-code__actions .ct-chip').last().click()
-await players[2].page.locator('.ct-toast').waitFor({ timeout: 3000 })
-const [toastEnd, dockTop] = await players[2].page.evaluate(() => [document.querySelector('.ct-toast').getBoundingClientRect().bottom, document.querySelector('.glass-dock').getBoundingClientRect().top])
+await players[2].page.locator('.pt-code__actions .pt-chip').last().click()
+await players[2].page.locator('.pt-toast').waitFor({ timeout: 3000 })
+const [toastEnd, dockTop] = await players[2].page.evaluate(() => [document.querySelector('.pt-toast').getBoundingClientRect().bottom, document.querySelector('.glass-dock').getBoundingClientRect().top])
 assert.ok(toastEnd <= dockTop, `the toast (${toastEnd}) ends above the bar (${dockTop})`)
 // The host lengthens the hour one step; a guest sees it and cannot change it.
-assert.equal(await players[2].page.locator('.ct-step').count(), 0, 'guests have no controls')
-assert.equal(await host.page.locator('.ct-step').count(), 3)
+assert.equal(await players[2].page.locator('.pt-step').count(), 0, 'guests have no controls')
+assert.equal(await host.page.locator('.pt-step').count(), 3)
 const before = (await api(host, 'GET', `/api/cheese-thief/rooms/${code}`)).room
-await host.page.locator('.ct-step').first().locator('button').last().click()
+await host.page.locator('.pt-step').first().locator('button').last().click()
 const hourWanted = before.settings.hour + before.limits.hour.step
 await host.page.waitForFunction(async ([c, want]) => {
   const r = await fetch(`/api/cheese-thief/rooms/${c}`, { credentials: 'include' }).then(x => x.json())
   return r.room.settings.hour === want
 }, [code, hourWanted], { timeout: 6000 })
-await players[2].page.locator('.ct-field__value', { hasText: String(hourWanted) }).first().waitFor({ timeout: 8000 })
+await players[2].page.locator('.pt-field__value', { hasText: String(hourWanted) }).first().waitFor({ timeout: 8000 })
 // Seats and looks: a guest moves to the last seat and changes its mouse.
 const mover = players[2]
 const rowOf = async (p, username) => (await stateOf(p)).players.find(x => x.username === username)
 const was = await rowOf(mover, mover.username)
 if (N < 8) {
-  await mover.page.locator('button.ct-seat').last().click()
-  await host.page.locator('.ct-roster > li').nth(7).locator('.ct-seat__kick').waitFor({ timeout: 8000 })
+  await mover.page.locator('button.pt-seat').last().click()
+  await host.page.locator('.pt-roster > li').nth(7).locator('.pt-seat__kick').waitFor({ timeout: 8000 })
   assert.equal((await rowOf(host, mover.username)).seat, 8, 'the guest sits in seat 8')
 }
-await mover.page.locator('.ct-roster__foot .ct-chip').click()
+await mover.page.locator('.pt-roster__foot .pt-chip').click()
 await mover.page.waitForFunction(async ([c, u, look]) => {
   const r = await fetch(`/api/cheese-thief/rooms/${c}`, { credentials: 'include' }).then(x => x.json())
   return r.room.players.find(x => x.username === u).look !== look
 }, [code, mover.username, was.look], { timeout: 6000 })
 // The host sends the last player out; that phone is back at the entry and can return.
 const out1 = players[N - 1]
-assert.equal(await mover.page.locator('.ct-seat__kick').count(), 0, 'guests cannot send anyone out')
+assert.equal(await mover.page.locator('.pt-seat__kick').count(), 0, 'guests cannot send anyone out')
 const outName = (await rowOf(host, out1.username)).display_name
-await host.page.locator('.ct-seat', { hasText: outName }).locator('.ct-seat__kick').click()
+await host.page.locator('.pt-seat', { hasText: outName }).locator('.pt-seat__kick').click()
 await host.page.locator('[role="dialog"] button').last().click()
-await out1.page.locator('.ct-entry__cards').waitFor({ timeout: 8000 })
+await out1.page.locator('.pt-entry__cards').waitFor({ timeout: 8000 })
 assert.ok(!out1.page.url().includes('room='), 'the room has left the address bar')
 await out1.page.goto(link, { waitUntil: 'networkidle' })
-await out1.page.locator('.ct-code__value').waitFor()
+await out1.page.locator('.pt-code__value').waitFor()
 await shot(host, '02-lobby-host-390', true)
 await shot(players[2], '02-lobby-guest-390', true)
 await host.page.setViewportSize({ width: 1440, height: 900 })
@@ -205,7 +205,7 @@ async function hold(p, name) {
   await p.page.locator('.ct-hold__back').waitFor({ timeout: 3000 })
 }
 
-await host.page.locator('.ct-hostbox .ct-btn--primary').click()
+await host.page.locator('.pt-hostbox .pt-btn--primary').click()
 await waitPhase('prep')
 await settle(players[1], '.ct-prep')
 await stageShot(players[1], '03-prep-390')
@@ -243,11 +243,11 @@ for (let hour = 1; hour <= 6; hour++) {
   if (awake.length) await stageShot(awake[0], `05-night-${hour}-awake-390`)
   if (!pair && awake.length && asleep.length) {
     const measure = (p) => p.page.evaluate(() => ({
-      tiles: [...document.querySelectorAll('.ct-tile')].map(t => { const r = t.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y - document.querySelector('.ct-stage').getBoundingClientRect().y), Math.round(r.width), Math.round(r.height)] }),
+      tiles: [...document.querySelectorAll('.ct-tile')].map(t => { const r = t.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y - document.querySelector('.pt-stage').getBoundingClientRect().y), Math.round(r.width), Math.round(r.height)] }),
       tileBg: getComputedStyle(document.querySelector('.ct-tile')).backgroundColor,
-      stageBg: getComputedStyle(document.querySelector('.ct-stage')).backgroundColor,
+      stageBg: getComputedStyle(document.querySelector('.pt-stage')).backgroundColor,
       noteBox: (() => { const r = document.querySelector('.ct-board__note').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })(),
-      buttons: document.querySelectorAll('.ct-stage__panel button').length,
+      buttons: document.querySelectorAll('.pt-stage__panel button').length,
     }))
     const [a, b] = [await measure(asleep[0]), await measure(awake[0])]
     assert.deepEqual(a.tiles, b.tiles, 'asleep and awake tiles sit in the same places')
@@ -318,13 +318,13 @@ await shot(host, '08-discuss-host-390', true)
 await hold(aSleepy, '08-discuss-memo-held-390')
 // One more minute, once, then the host calls the vote.
 const talkEnd = (await stateOf(host)).phase.ends_at
-await host.page.locator('.ct-talk__host .ct-btn').first().click()
+await host.page.locator('.ct-talk__host .pt-btn').first().click()
 await host.page.waitForFunction(async (c) => {
   const r = await fetch(`/api/cheese-thief/rooms/${c}`, { credentials: 'include' }).then(x => x.json())
   return r.room.extend.used === 60
 }, code, { timeout: 6000 })
 assert.equal((await stateOf(players[1])).phase.ends_at, talkEnd + 60, 'a minute was added for everyone')
-await host.page.locator('.ct-talk__host .ct-btn--primary').click()
+await host.page.locator('.ct-talk__host .pt-btn--primary').click()
 
 await waitPhase('vote')
 await everyone(p => settle(p, '.ct-tiles--vote .ct-tile'))
@@ -335,7 +335,7 @@ await stageShot(players[thief === players[1] ? 2 : 1], '09-vote-390')
 await everyone(async (p) => {
   const target = p === thief ? p.page.locator('.ct-tile').first() : p.page.locator('.ct-tile', { hasText: thiefName })
   await target.click()
-  await p.page.locator('.ct-votepanel .ct-btn--primary').click()
+  await p.page.locator('.ct-votepanel .pt-btn--primary').click()
 })
 
 // ── result ───────────────────────────────────────────────────────────────────
@@ -356,10 +356,10 @@ await shot(host, '10-result-1440', true)
 await host.page.setViewportSize(PHONE.viewport)
 
 // Same table again, no rejoining.
-await host.page.locator('.ct-result .ct-btn--primary').click()
-await host.page.locator('.ct-code__value').waitFor({ timeout: 6000 })
-await players[3].page.locator('.ct-code__value').waitFor({ timeout: 8000 })
-assert.equal(await players[3].page.locator('.ct-roster .ct-seat:not(.ct-seat--empty)').count(), N)
+await host.page.locator('.ct-result .pt-btn--primary').click()
+await host.page.locator('.pt-code__value').waitFor({ timeout: 6000 })
+await players[3].page.locator('.pt-code__value').waitFor({ timeout: 8000 })
+assert.equal(await players[3].page.locator('.pt-roster .pt-seat:not(.pt-seat--empty)').count(), N)
 
 // ── asleep next to awake ─────────────────────────────────────────────────────
 assert.ok(pair, 'no hour had both an asleep and an awake player to compare')

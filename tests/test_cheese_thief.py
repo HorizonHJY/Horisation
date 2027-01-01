@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
 
-from Backend.Controller import auth_controller, ct_controller, ct_db   # noqa: E402
+from Backend.Controller import auth_controller, ct_controller, ct_db, party_rooms   # noqa: E402
 from Backend.Service import cheese_thief as rules                      # noqa: E402
 import ct_simulate                                                     # noqa: E402
 
@@ -1185,6 +1185,7 @@ def test_the_last_one_leaving_behind_their_own_tap_finds_no_room(db, monkeypatch
             ct_db.leave_room(code, 'ann')
         return real(sql)
     monkeypatch.setattr(ct_db, 'text', leave_first)
+    monkeypatch.setattr(party_rooms, 'text', leave_first)
     assert call(code) == (None, 'ROOM_NOT_FOUND')
 
 

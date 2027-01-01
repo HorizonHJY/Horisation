@@ -24,7 +24,7 @@ test('the map: five sections, Home included', () => {
   assert.deepEqual(section('toolkit').items.map(i => i.to), ['/hormemo', '/travel', '/bill-split'])
   assert.deepEqual(group('tests').items.map(i => i.to), ['/tarot', '/bazi', '/mbti'])
   assert.deepEqual(group('games').items.map(i => i.to), ['/pet', '/farm', '/fun/gomoku-online'])
-  assert.deepEqual(group('party').items.map(i => i.to), ['/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief', '/fun/poker'])
+  assert.deepEqual(group('party').items.map(i => i.to), ['/fun/truth-or-dare', '/fun/undercover', '/fun/cheese-thief', '/fun/cat-king', '/fun/poker'])
 })
 
 test('the rules of the map: at most five sections, five entries in each, five pages in a group; every section has an icon', () => {

@@ -90,6 +90,9 @@ init_uc_db()
 from Backend.Controller.ct_db import init_ct_db
 init_ct_db()
 
+from Backend.Controller.ck_db import init_ck_db
+init_ck_db()
+
 # The AI layer owns its own table (ai_usage). See Doc/ai_service.md.
 from Backend.Service.ai import init_ai_db
 init_ai_db()
@@ -108,6 +111,7 @@ from Backend.Controller.farm_controller import farm_bp
 from Backend.Controller.tod_controller import tod_bp
 from Backend.Controller.uc_controller import uc_bp
 from Backend.Controller.ct_controller import ct_bp
+from Backend.Controller.ck_controller import ck_bp
 from Backend.Controller.game_invite_controller import game_invites_bp
 from Backend.Controller.push_controller import push_bp, init_push_db
 init_push_db()
@@ -226,6 +230,7 @@ app.register_blueprint(farm_bp)
 app.register_blueprint(tod_bp)
 app.register_blueprint(uc_bp)
 app.register_blueprint(ct_bp)
+app.register_blueprint(ck_bp)
 app.register_blueprint(game_invites_bp)
 app.register_blueprint(push_bp)
 
