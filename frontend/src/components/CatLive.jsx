@@ -12,6 +12,9 @@ import { catCanvasStyle, paintCat } from './CatCanvas'
  * writes `transform` on the wrapper: no layout work per frame. The loop skips while
  * `document.hidden`, holds one still pose under `prefers-reduced-motion: reduce`, and clamps
  * the cat inside its stage.
+ *
+ * Two cats can share a stage: `at` is where across it one begins, `onPet` hears each tap on it, and
+ * only a cat that `follows` walks to where the stage is tapped.
  */
 const RESTS = ['idle', 'sit', 'lie']
 const TRICKS = ['groom', 'play', 'stretch', 'roll', 'spin', 'pounce', 'meow']
@@ -22,7 +25,7 @@ const MAX_PX = 64           // canvas pixels per cat unit, at best …
 const MIN_PX = 36           // … and at worst, which is also where a cold start begins
 const oneOf = (list) => list[Math.floor(Math.random() * list.length)]
 
-export default function CatLive({ breed, stage, stageRef, size = 140 }) {
+export default function CatLive({ breed, stage, stageRef, size = 140, at = 0.5, follows = true, onPet }) {
   const wrapRef = useRef(null)
   const modeRef = useRef('idle')
   // Position in stage pixels (top-left of the cat box).
@@ -46,6 +49,7 @@ export default function CatLive({ breed, stage, stageRef, size = 140 }) {
     const p = posRef.current
     if (wrapRef.current) {
       const depth = 0.8 + 0.25 * (p.y + boxRef.current.catH) / p.stageH
+      wrapRef.current.style.zIndex = Math.round(p.y)      // the nearer cat is in front
       wrapRef.current.style.transform = `translate3d(${p.x}px, ${p.y}px, 0) scale(${depth})`
     }
   }
@@ -110,7 +114,7 @@ export default function CatLive({ breed, stage, stageRef, size = 140 }) {
     // Start near the centre.
     const { w, h } = stageBox()
     const p = posRef.current
-    Object.assign(p, clampTarget(w / 2 - catW / 2, h / 2 - catH / 2))
+    Object.assign(p, clampTarget(w * at - catW / 2, h / 2 - catH / 2))
     p.tx = p.x
     p.ty = p.y
     applyTransform()
@@ -216,7 +220,7 @@ export default function CatLive({ breed, stage, stageRef, size = 140 }) {
   // Stage click: walk toward the click point (cat clicks are stopped below).
   useEffect(() => {
     const stage = stageRef.current
-    if (!stage) return
+    if (!stage || !follows) return
     const onStageClick = (e) => {
       if (reducedRef.current) return
       if (e.target.closest('[data-cat-live]')) return
@@ -240,6 +244,7 @@ export default function CatLive({ breed, stage, stageRef, size = 140 }) {
 
   const onCatPointer = (e) => {
     e.stopPropagation()
+    onPet?.()
     if (reducedRef.current) return
     const now = performance.now()
     timeRef.current.lastInteract = now

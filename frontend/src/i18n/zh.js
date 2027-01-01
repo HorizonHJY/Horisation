@@ -2282,12 +2282,6 @@ const zh = {
     "ratingCount": "{count}条",
     "signInPrompt": "登录后可联系 {name} 或发表评价。",
     "signIn": "登录",
-    "pet": {
-      "pettedToday": "今天摸过了",
-      "petIt": "摸一下",
-      "failed": "无法摸摸它。",
-      "xpDelta": "+{delta} 经验"
-    },
     "account": {
       "bioPlaceholder": "写一句话介绍自己",
       "title": "账号信息",
@@ -3350,6 +3344,12 @@ const zh = {
     "breedFailed": "没换成，请再试一次。",
     "retiredTitle": "给{name}选个新品种",
     "roam": "到处跑",
+    "visitTitle": "{name}的猫",
+    "petIt": "摸一下",
+    "pettedToday": "今天摸过了",
+    "petFailed": "没摸到，请再试一次。",
+    "canPet": "能摸",
+    "noFriends": "还没有好友养猫",
     "abandon": "弃养",
     "abandonTitle": "弃养{name}？",
     "abandonLead": "等级归零，{name}找不回来。之后可以重新领一只小猫，从 1 级开始。",
