@@ -20,7 +20,7 @@ const SWAPS = 3             // cards an 18+ table may throw away
 const TURN = 850            // ms until a card lies face up, as in table.css
 const RATE_CHANCE = 1 / 3   // of the finished cards ask for stars
 
-/* The line around a timed dare. It starts right of the number and runs
+/* The line around a card with a timer. It starts right of the number and runs
    clockwise; GAP keeps both ends clear of it. */
 const ROPE = 'M177 16H326A12 12 0 0 1 338 28V554A12 12 0 0 1 326 566H28A12 12 0 0 1 16 554V28A12 12 0 0 1 28 16Z'
 const GAP = 30
@@ -53,8 +53,7 @@ function Fuse({ seconds, live }) {
   return (
     <>
       <svg className="tod-fuse" viewBox="0 0 354 582" aria-hidden="true">
-        <path ref={rope} d={ROPE} />
-        {left > 0 && <circle ref={spark} r="5" />}
+        {left > 0 && <><path ref={rope} d={ROPE} /><circle ref={spark} r="5" /></>}
       </svg>
       <span className={'tod-tag' + (left ? '' : ' is-out')} role={left ? 'timer' : 'status'}
             aria-label={left ? t('games.truthOrDare.seconds', { n: left }) : t('games.truthOrDare.timeUp')}>

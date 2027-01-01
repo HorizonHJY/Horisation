@@ -169,5 +169,5 @@
 @media (prefers-reduced-motion: reduce) {
   .tod-page .tod-level:hover { transform: none; }
   .tod-page, .tod-page *, .tod-page *::before, .tod-page *::after { animation: none !important; transition: none !important; }
-  .tod-random .tod-volcano, .tod-random .tod-summer { display: none; }
+  .tod-random .tod-volcano, .tod-random .tod-summer, .tod-bolt-alt, .tod-flash { display: none; }
 }

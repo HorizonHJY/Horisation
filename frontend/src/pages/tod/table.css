@@ -24,18 +24,20 @@
 
 /* The two kinds of card. The heart and the storm themselves are in game.css. */
 .tod-page .tod-truth, .tod-page .tod-dare {
-  box-sizing: border-box;
   border: 2px solid var(--ruby);
   border-radius: calc(var(--u) * 24);
   background: #fffaf7;
   color: var(--ruby);
+  --line: var(--ruby);
   box-shadow: var(--shade);
 }
-.tod-page .tod-dare { border-color: #33436d; background: var(--storm) url('./storm.webp') center / cover; color: white; --ink: white; }
+.tod-page .tod-dare { border-color: #33436d; background: var(--storm) url('./storm.webp') center / cover; color: white; --ink: white; --line: var(--gold); }
 .tod-hearts, .tod-storm { overflow: hidden; border-radius: calc(var(--u) * 24 - 2px); }
 /* A back stands still: one heart, or one bolt in the rain. */
 .tod-back * { animation: none !important; }
 .tod-back :is(.tod-bolt-alt, .tod-flash) { display: none; }
+/* So does a card nobody sees. */
+:is(.is-away, .is-turned, .is-thrown, .is-closed .tod-face) * { animation-play-state: paused; }
 
 /* ── Face down: two landscape cards ── */
 .tod-page .tod-land {
@@ -76,6 +78,7 @@
   z-index: 2;
   outline: 0;
   touch-action: pan-y;
+  user-select: none; -webkit-user-select: none;
   cursor: grab;
   transform: translateX(calc(var(--dx) * 1px)) rotate(calc(var(--dx) * .047deg));
   transition: transform .5s cubic-bezier(.2, 1.5, .4, 1);
@@ -126,7 +129,6 @@
   font-family: var(--font-serif-cn); font-weight: 700;
   font-size: calc(var(--u) * 28); line-height: calc(var(--u) * 44);
   white-space: nowrap;
-  user-select: none; -webkit-user-select: none;
 }
 .tod-q i { display: inline-block; width: 0; font-style: normal; }
 .tod-page .tod-done {
@@ -148,14 +150,14 @@
 }
 .tod-page .tod-skip:focus-visible { opacity: 1; pointer-events: auto; }
 
-/* ── The timer of a dare: a gold line that burns down around the card ── */
+/* ── The timer some prompts have: a line that burns down around the card ── */
 .tod-fuse { position: absolute; top: -2px; left: -2px; width: calc(var(--u) * 354); height: calc(var(--u) * 582); overflow: visible; }
-.tod-fuse path { fill: none; stroke: var(--gold); stroke-width: 4; stroke-linecap: round; }
-.tod-fuse circle { fill: white; filter: drop-shadow(0 0 4px var(--gold)) drop-shadow(0 0 4px var(--gold)); }
+.tod-fuse path { fill: none; stroke: var(--line); stroke-width: 4; stroke-linecap: round; }
+.tod-fuse circle { fill: white; stroke: var(--line); filter: drop-shadow(0 0 4px var(--line)) drop-shadow(0 0 4px var(--line)); }
 .tod-tag {
-  position: absolute; top: calc(var(--u) * 16 - 2px); left: calc(50% - var(--u) * 32);
-  width: calc(var(--u) * 64); margin-top: calc(var(--u) * -16);
-  color: white; text-align: center;
+  position: absolute; top: -2px; left: calc(50% - var(--u) * 32);
+  width: calc(var(--u) * 64);
+  text-align: center;
   font: 700 calc(var(--u) * 24)/calc(var(--u) * 32) var(--font-display);
   font-variant-numeric: lining-nums tabular-nums;
 }
@@ -164,9 +166,9 @@
 
 /* ── 18+: three cards to throw away ── */
 .tod-spares { position: absolute; right: 0; bottom: calc(100% + 24px); display: flex; gap: 8px; }
-.tod-spares span { width: 32px; height: 40px; border-radius: 8px; }
-.tod-spares i { display: block; height: 100%; border: 2px solid #eb6640; border-radius: inherit; background: #fffefa url('./volcano.webp') 0 100% / auto 100%; }
-.tod-spares :is(.is-top, .is-spent) { outline: 1px dashed var(--text-muted); outline-offset: -1px; }
+.tod-spares span { width: 32px; height: 40px; border: 1px dashed transparent; border-radius: 8px; }
+.tod-spares i { display: block; height: 40px; margin: -1px; border: 2px solid #eb6640; border-radius: inherit; background: #fffefa url('./volcano.webp') 0 100% / auto 100%; }
+.tod-spares :is(.is-top, .is-spent) { border-color: var(--text-muted); }
 .tod-spares .is-top i { transform: translate(calc(var(--pull, 0) * -4px), calc(var(--pull, 0) * 8px)) rotate(calc(var(--pull, 0) * -12deg)) scale(calc(1 + var(--pull, 0) * .12)); }
 .tod-spares .is-spent i { opacity: 0; animation: tod-drop .5s ease-in; }
 @keyframes tod-drop { from { opacity: 1; transform: translate(-4px, 8px) rotate(-12deg) scale(1.12); } to { opacity: 0; transform: translate(-24px, 80px) rotate(-36deg) scale(.92); } }
@@ -185,7 +187,7 @@
 }
 .tod-stars--dare { top: calc(var(--u) * 535); }
 .tod-page .tod-star { width: calc(var(--u) * 44); height: calc(var(--u) * 44); min-height: 0; color: var(--text-muted); font-size: calc(var(--u) * 34); line-height: 1; }
-.tod-star:not(.is-on) { opacity: .5; }
+.tod-star:not(.is-on) { opacity: .6; }
 .tod-page .tod-star.is-on { color: var(--gold); animation: tod-light .3s ease-out; }
 .tod-stars.is-rated { visibility: hidden; pointer-events: none; animation: tod-leave .35s ease-in 1s both; }
 @keyframes tod-arrive { from { opacity: 0; visibility: hidden; transform: translateY(14px) scale(.7); } }
@@ -210,4 +212,3 @@
   .tod-spares { right: calc((var(--u) * 354 - 100vw + 36px) / 2); }   /* the page's edge */
 }
 @media (max-width: 340px) { .tod-spares { gap: 4px; } }
-@media (prefers-reduced-motion: reduce) { .tod-page :is(.tod-bolt-alt, .tod-flash) { display: none; } }
