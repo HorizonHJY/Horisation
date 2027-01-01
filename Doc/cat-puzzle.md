@@ -25,9 +25,9 @@ can choose, skip or go back.
 - **Starter**, five 5×5 boards. They do not count on the leaderboard.
 - **100 levels**, 6×6 to 9×9, sizes mixed: small boards mostly early, big ones mostly late,
   never four of a size in a row. *Level n* is the number of counted clears plus one.
-- Five of the 100 can be cleared every six hours (0:00, 6:00, 12:00 and 18:00 in Chicago).
+- Twenty of the 100 can be cleared every six hours (0:00, 6:00, 12:00 and 18:00 in Chicago).
   Then the page says when the next ones open, and shows the next level by itself at that time.
-  Starter levels and the daily puzzle do not use any of the five.
+  Starter levels and the daily puzzle do not use any of the twenty.
 
 `Backend/data/cat_levels.json` holds them: `start` by number, `levels` in playing order from
 number 101, and `daily` (366 puzzles, 7×7). A puzzle is a string with one letter per cell.
@@ -63,7 +63,7 @@ All need a login. `cats` is the column of the cat in each row.
 
 | Call | Answer |
 |---|---|
-| `GET /api/cat-puzzle/level` | The level I am at: `level`, `regions`, `number` (and `of` for a starter one). After five: `limit`, `opens_at` (epoch ms). After the last: nothing |
+| `GET /api/cat-puzzle/level` | The level I am at: `level`, `regions`, `number` (and `of` for a starter one). After twenty: `limit`, `opens_at` (epoch ms). After the last: nothing |
 | `POST /api/cat-puzzle/level/<level>` `{cats}` | The same, after the clear |
 | `GET /api/cat-puzzle/daily` | the same as below when today's puzzle was opened, else nothing |
 | `POST /api/cat-puzzle/daily` | `day`, `regions`, `elapsed`, `ms` (null until cleared); the first call starts the clock |
@@ -82,6 +82,6 @@ A wrong answer, or a level I am not at, is 400 `CAT_PUZZLE_WRONG`.
 | `frontend/src/lib/catSound.js` | The five cues, synthesised by `lib/sound.js`; no audio files |
 | `frontend/src/components/catpuzzle/` | The board, and one puzzle with its hearts and progress |
 | `frontend/src/pages/fun/CatPuzzle.jsx` | The three tabs |
-| `tests/test_cat_puzzle.py` | Server: answers, whose level it is, five in six hours, clock, leaderboards |
+| `tests/test_cat_puzzle.py` | Server: answers, whose level it is, twenty in six hours, clock, leaderboards |
 | `frontend/src/lib/__tests__/catPuzzle.test.js` | Every puzzle has one solution and needs no guess, every level is hard enough; the game state and its cues |
 | `frontend/tests/cat-puzzle-check.mjs` | The page in Chromium and WebKit, in CI; leaves screenshots and recordings |

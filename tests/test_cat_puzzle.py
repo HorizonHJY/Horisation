@@ -1,5 +1,5 @@
 """猫猫归位: the server checks the answer and keeps the clock; the first clear of a day stands.
-It also says which level a person is at, and opens five every six hours.
+It also says which level a person is at, and opens twenty every six hours.
 
 The puzzles themselves (one solution each, hard enough) are checked in
 frontend/src/lib/__tests__/catPuzzle.test.js, next to the solver.
@@ -115,21 +115,21 @@ def test_everybody_gets_the_level_they_are_at_and_no_other(client):
 @pytest.mark.parametrize('now, opens', [
     ('2027-01-01T14:00', '2027-01-01T18:00'), ('2027-01-01T23:59', '2027-01-02T00:00'), ('2027-01-02T00:00', '2027-01-02T06:00'),
     ('2027-03-14T00:30', '2027-03-14T06:00'), ('2027-11-07T00:30', '2027-11-07T06:00')])      # a night of five hours, one of seven
-def test_five_levels_every_six_hours(client, now, opens):
+def test_twenty_levels_every_six_hours(client, now, opens):
     client.now['ms'] = chicago(now)
-    for _ in range(len(db.START) + 4):                                     # learning is free
+    for _ in range(len(db.START) + 19):                                     # learning is free
         client.clear('a')
     client('a', 'POST', '/daily')
     client('a', 'POST', '/daily/clear', day='2027-01-01', cats=answer(client('a', 'GET', '/daily')[1]['regions']))
-    used_up = {'ok': True, 'limit': 5, 'opens_at': chicago(opens)}
+    used_up = {'ok': True, 'limit': 20, 'opens_at': chicago(opens)}
     assert client.clear('a') == client('a', 'GET', '/level')[1] == used_up
-    sixth = db.FIRST + 5
-    assert client('a', 'POST', f'/level/{sixth}', cats=answer(db.PUZZLES[sixth]))[0] == 400
+    after = db.FIRST + 20
+    assert client('a', 'POST', f'/level/{after}', cats=answer(db.PUZZLES[after]))[0] == 400
     client.now['ms'] = chicago(opens) - 1
     assert client('a', 'GET', '/level')[1] == used_up
     client.now['ms'] += 1
-    assert client('a', 'GET', '/level')[1]['level'] == sixth
-    assert [client.clear('a').get('limit') for _ in range(5)] == [None] * 4 + [5]
+    assert client('a', 'GET', '/level')[1]['level'] == after
+    assert [client.clear('a').get('limit') for _ in range(20)] == [None] * 19 + [20]
 
 
 def test_clears_of_the_first_release_are_kept(client):

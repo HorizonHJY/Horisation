@@ -27,7 +27,7 @@ START, LEVELS, DAILY = _SET['start'], _SET['levels'], _SET['daily']
 # 1.1.60: their clears are kept, and those above 20 still count on the leaderboard.
 FIRST, COUNTS_ABOVE = 101, 20
 PUZZLES = {**{int(n): regions for n, regions in START.items()}, **dict(enumerate(LEVELS, FIRST))}
-LIMIT, LEADERS = 5, 100
+LIMIT, LEADERS = 20, 100
 
 
 class CatClear(Base):

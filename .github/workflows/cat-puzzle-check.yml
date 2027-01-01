@@ -53,6 +53,13 @@ jobs:
           trap 'kill $!' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$TEST_URL" >/dev/null
           ENGINE=${{ matrix.engine }} SHOT_DIR="$RUNNER_TEMP/cat-puzzle" node tests/cat-puzzle-check.mjs
+      - name: Small copies of the stills in the log
+        if: always() && matrix.engine == 'chromium'
+        run: |
+          sudo apt-get install -y webp >/dev/null
+          cd "$RUNNER_TEMP/cat-puzzle"
+          for f in *6-twenty-cleared.png; do cwebp -quiet -q 90 "$f" -o "${f%.png}.webp"; echo "@@${f%.png}.webp"; base64 -w 4000 "${f%.png}.webp"; done
+          echo "@@end"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
