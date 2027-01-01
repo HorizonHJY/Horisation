@@ -1,6 +1,6 @@
 // The games' background music in a real browser (mocked API), at 390 and 1440:
-// silent and not downloaded before a tap, quieter than the cues, mute, a page
-// in the background, leaving, a file that fails, and the seam of the loop.
+// silent and not downloaded before a tap, a low level, mute, a page in the
+// background, leaving, a file that fails, and the seam of the loop.
 //
 //   PLAYWRIGHT_MODULE=… [ENGINE=webkit] node tests/game-bgm-check.mjs
 import { ensureServer, collectErrors, launchBrowser, loadPlaywright, mockApi, printTable, quietInit, sleep } from './smoke-lib.mjs'
@@ -55,6 +55,7 @@ for (const game of GAMES) {
       await until(async () => await music() > 0.001, 'no music after a tap')
       await sleep(800)
       const loud = await music()
+      check(loud < 0.05, 'the music is too loud')
       await page.locator(game.go).click()
       await until(() => page.locator(game.drew).count(), 'the game does not go on')
       check(files.length === 1, `${files.length} downloads`)

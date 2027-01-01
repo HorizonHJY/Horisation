@@ -25,7 +25,8 @@ export function createBgm({ src, seconds, gain }, AudioContextClass) {
     const own = context
     try {
       const file = await (await fetch(src)).arrayBuffer()
-      const buffer = await new Promise((resolve, reject) => own.decodeAudioData(file, resolve, reject)) // Safari 14 has no promise form
+      if (own !== context) return
+      const buffer = await new Promise((resolve, reject) => quiet(own.decodeAudioData(file, resolve, reject))) // Safari 14 has no promise form
       if (own !== context) return
       const track = own.createBufferSource()
       Object.assign(track, { buffer, loop: true, loopStart: PAD, loopEnd: PAD + seconds })

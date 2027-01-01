@@ -17,9 +17,14 @@ class Context {
   async resume() { this.state = 'running' }
   async suspend() { this.state = 'suspended' }
   async close() { this.state = 'closed' }
-  decodeAudioData(file, done, failed) { if (file === 'broken') failed(new Error('not audio')); else done({ file }) }
+  decodeAudioData(file, done, failed) {                                                        // calls back and returns a promise, as browsers do
+    this.decoded = true
+    if (file !== 'broken') return Promise.resolve(done({ file }))
+    failed(new Error('not audio'))
+    return Promise.reject(new Error('not audio'))
+  }
   createGain() {
-    const gain = { value: 1, setValueAtTime(v) { gain.value = v }, setTargetAtTime(v) { gain.value = v }, exponentialRampToValueAtTime() {} }
+    const gain = { value: 1, setValueAtTime(v) { gain.value = v; gain.faded = false }, setTargetAtTime(v) { gain.value = v; gain.faded = true }, exponentialRampToValueAtTime() {} }
     this.levels.push(gain)
     return { gain, connect: node => node }
   }
@@ -47,18 +52,21 @@ test('nothing loads before a tap; then one track loops over exactly its own leng
   const [track] = music().tracks
   assert.equal(track.loop, true)
   assert.ok(Math.abs(track.loopEnd - track.loopStart - MUSIC.seconds) < 1e-9)
+  assert.equal(track.loopStart, 0.1, 'what the files carry on each side')
   assert.deepEqual(track.started, [0, track.loopStart])
-  assert.equal(music().levels[0].value, MUSIC.gain)
+  assert.deepEqual([music().levels[0].value, music().levels[0].faded], [MUSIC.gain, true])
 })
 test('the mute button stops it after the fade and starts the same track again', async () => {
   const sound = make()
   sound.unlock(); await settle()
   sound.setOn(false)
-  assert.deepEqual([music().levels[0].value, music().state], [0, 'running'])
+  assert.deepEqual([music().levels[0].value, music().levels[0].faded, music().state], [0, true, 'running'])
   mock.timers.tick(1000)
   assert.equal(music().state, 'suspended')
   sound.setOn(true); sound.unlock(); mock.timers.tick(1000)
   assert.deepEqual([music().levels[0].value, music().state, music().tracks.length, fetched.length], [MUSIC.gain, 'running', 1, 1])
+  sound.setOn(false); mock.timers.tick(300); sound.setOn(true); sound.unlock(); mock.timers.tick(1000)
+  assert.equal(music().state, 'running', 'a quick off and on')
 })
 test('a muted player downloads nothing', async () => {
   store.set('k', 'off')
@@ -74,7 +82,7 @@ test('a hidden page pauses at once and goes on when it is back, unless muted', a
   const sound = make()
   sound.unlock(); await settle()
   hide(true)
-  assert.equal(music().state, 'suspended')
+  assert.deepEqual([music().state, music().levels[0].faded], ['suspended', false])
   hide(false)
   assert.deepEqual([music().state, music().levels[0].value], ['running', MUSIC.gain])
   sound.setOn(false); mock.timers.tick(1000); hide(true); hide(false); mock.timers.tick(1000)
@@ -90,10 +98,17 @@ test('a tap brings it back after the system stopped it', async () => {
 test('leaving closes it for good, also in the middle of loading', async () => {
   const sound = make()
   sound.unlock(); await settle(); sound.close(); mock.timers.tick(1000)
-  assert.deepEqual([music().state, music().levels[0].value, listeners.size], ['closed', 0, 0])
+  assert.deepEqual([music().state, music().levels[0].value, music().levels[0].faded, listeners.size], ['closed', 0, true, 0])
   contexts = []
   sound.unlock(); sound.close(); await settle()
-  assert.equal(music().tracks.length, 0)
+  assert.deepEqual([music().tracks.length, music().decoded], [0, undefined])
+  contexts = []
+  sound.unlock(); sound.close(); sound.unlock(); await settle()
+  assert.deepEqual(contexts.map(c => c.tracks.length), [0, 0, 0, 1], 'opened again while loading: one copy')
+  sound.close(); sound.unlock()
+  assert.equal(contexts.at(-1).levels[0].value, 0, 'the next one waits for its own track')
+  await settle(); sound.setOn(false); sound.close(); mock.timers.tick(2000)
+  assert.equal(contexts.at(-1).state, 'closed', 'muted, then left')
 })
 test('a track that does not load or decode leaves the cues alone', async () => {
   for (const bad of [() => { throw new Error('offline') }, () => ({ arrayBuffer: async () => 'broken' })]) {
