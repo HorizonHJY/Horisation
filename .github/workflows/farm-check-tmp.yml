@@ -1,0 +1,51 @@
+# Temporary: runs the farm browser check once on this branch, then goes away.
+name: Farm check (temporary)
+on:
+  push:
+    branches: [feat/farm-warehouse-history]
+permissions:
+  contents: read
+jobs:
+  farm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Prepare the browser and Chinese fonts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1 bootstrap@5.3.2 @fortawesome/fontawesome-free@6.4.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Build with a mock socket and local copies of the CDN files
+        run: |
+          ./node_modules/.bin/vite build --config tests/vite.chatpill.config.js
+          cp "$RUNNER_TEMP"/pw/node_modules/bootstrap/dist/{css/bootstrap.min.css,js/bootstrap.bundle.min.js} dist/
+          cp -r "$RUNNER_TEMP/pw/node_modules/@fortawesome/fontawesome-free" dist/fa
+          sed -i -e 's|https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/[^/]*/|/|g' -e '/fonts.googleapis.com/d' -e 's|https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/|/fa/|' dist/index.html
+      - name: Check
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
+          export CHROME_PATH="$(node -e 'import(process.argv[1]).then(p => console.log(p.chromium.executablePath()))' "$PLAYWRIGHT_MODULE")"
+          export TEST_URL=http://127.0.0.1:5197 SHOT_DIR="$RUNNER_TEMP/farm"
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5197 --strictPort > /dev/null &
+          trap 'kill $!' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$TEST_URL" > /dev/null
+          result=0
+          node tests/farm-gameplay-check.mjs > "$RUNNER_TEMP/log" 2>&1 || result=$?
+          cat "$RUNNER_TEMP/log"
+          echo "::notice::$(tail -c 3500 "$RUNNER_TEMP/log" | sed -e 's/%/%25/g' | sed -z -e 's/\n/%0A/g')"
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: farm-screenshots
+          path: ${{ runner.temp }}/farm
+          retention-days: 14
