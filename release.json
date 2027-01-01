@@ -1,8 +1,8 @@
 {
-  "version": "1.1.52",
-  "display": "1.1.52",
-  "git_sha": "1ea6de43",
-  "released_at": "2026-12-31T22:09:49Z",
-  "summary_zh": "你养的小猫会趴在导航栏上睡觉，平时还会去顶栏跑一圈。",
-  "summary_en": "Your cat now naps on the navigation bar, and on ordinary days it runs through the top bar."
+  "version": "1.1.53",
+  "display": "1.1.53",
+  "git_sha": "1a00a5b7",
+  "released_at": "2027-01-01T06:55:52Z",
+  "summary_zh": "塔罗抽牌换了新玩法：点一下牌组洗牌，78 张牌围成一圈，滑动转到你想要的那张，再点它抽出来。",
+  "summary_en": "Tarot has a new way to draw: tap the deck to shuffle, swipe the ring of all 78 cards, then tap the one in front of you to take it."
 }
