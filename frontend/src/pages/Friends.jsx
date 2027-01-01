@@ -136,9 +136,9 @@ function renderMessageContent(content, isMe, navigate, ctx) {
   if (sys?.kind === 'sold_update') return <div className="fr-deal-note">{ctx.t('friends.preview.saleUndone', { title: sys.data.title })}</div>
   if (sys && ['reserved', 'sold', 'reviewed'].includes(sys.kind)) {
     const d = sys.data
-    const undone = sys.kind === 'sold' && ctx.undoneDeals.has(d.deal_id)
+    const undone = ctx.undoneDeals.has(d.deal_id)
     const due = sys.kind === 'reviewed' && !isMe && ctx.pendingDeals.find(p => p.id === d.deal_id)   // my review is still to come
-    const icon = sys.kind === 'reserved' ? 'fa-lock' : sys.kind === 'reviewed' ? 'fa-star' : undone ? 'fa-rotate-left' : 'fa-circle-check'
+    const icon = sys.kind === 'reserved' ? 'fa-lock' : undone ? 'fa-rotate-left' : sys.kind === 'reviewed' ? 'fa-star' : 'fa-circle-check'
     const tone = undone ? 'neutral' : 'good'
     const price = typeof d.price === 'number' ? `$${d.price.toFixed(2).replace(/\.00$/, '')}` : null
     const href = `/market/l/${encodeURIComponent(d.listing_id)}`

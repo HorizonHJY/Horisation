@@ -103,7 +103,7 @@ export default function DealBar({ partner, partnerName, listingIds, review, setR
                        confirmLabel={t(ask.action === 'sold' ? 'market.card.markSold' : 'friends.deal.undo')}
                        destructive={false} busy={busy}
                        onConfirm={() => act(ask.row, ask.action)} onClose={() => setAsk(null)} />, document.body)}
-      {review && createPortal(
+      {[review?.seller, review?.buyer].includes(partner) && createPortal(
         <Modal title={partnerName} dismissOnBackdrop={false} onClose={() => setReview(null)}>
           {({ titleId }) => (
             <ReviewComposer deal={{ ...review, counterpart: { display_name: partnerName } }} tags={REVIEW_TAG_CODES}
