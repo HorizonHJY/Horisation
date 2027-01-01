@@ -14,25 +14,30 @@ from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from Backend.Controller import auth_controller, pet_controller, pet_db, xp_db   # noqa: E402
-from Backend.Service.visibility import Exclusion   # noqa: E402
+from Backend.Controller import auth_controller, market_db, moderation_db, pet_controller, pet_db, xp_db   # noqa: E402
 
 
 @pytest.fixture
 def db(tmp_path, monkeypatch):
     engine = create_engine(f'sqlite:///{tmp_path}/t.db')
-    for mod in (pet_db, xp_db):
+    for mod in (pet_db, xp_db, market_db, moderation_db):
         monkeypatch.setattr(mod, 'engine', engine)
         monkeypatch.setattr(mod, 'Session', sessionmaker(bind=engine))
     pet_db.init_pet_db()
     xp_db.init_xp_db()
+    market_db.Base.metadata.create_all(engine, tables=[market_db.User.__table__, market_db.Friendship.__table__])
+    moderation_db.Base.metadata.create_all(engine, tables=[moderation_db.Block.__table__])
+    # a's friends: b, c, d and the one a blocked; e is nobody's.
+    with market_db.Session.begin() as s:
+        s.add_all(market_db.User(username=n, password='x', display_name=f'Member {n}') for n in ('a', 'b', 'c', 'd', 'e', 'blocked'))
+        s.add_all(market_db.Friendship(user_a='a', user_b=n) for n in ('b', 'c', 'd', 'blocked'))
+    moderation_db.block('a', 'blocked')
     return engine
 
 
 @pytest.fixture
 def client(db, monkeypatch):
     users = {'tok-a': {'username': 'a', 'role': 'user'}, 'tok-b': {'username': 'b', 'role': 'user'}}
-    monkeypatch.setattr(pet_controller, 'exclude_for', lambda viewer: Exclusion(frozenset({'blocker'}), {}))
     monkeypatch.setattr(auth_controller.user_manager, 'validate_session', users.get)
     monkeypatch.setattr(pet_db, 'today_key', lambda: '2026-11-11')
     app = Flask(__name__)
@@ -284,7 +289,23 @@ def test_abandoning_never_pays_the_same_chore_or_pat_twice(client):
     assert client.get('/api/pet/me').get_json()['pet']['name'] == '灰灰'
 
 
-def test_a_blocked_member_cannot_pat(client):
-    pet_db.adopt('blocker', 'blue', '灰灰')
-    assert client.post('/api/pet/pet', json={'username': 'blocker'}).status_code == 404
+def test_only_a_friend_with_no_block_either_way_sees_and_pats(client):
+    for owner in ('c', 'b', 'e', 'blocked'):                         # d is a friend without a cat
+        pet_db.adopt(owner, 'blue', f'cat {owner}')
+    friends = lambda: client.get('/api/pet/friends').get_json()['friends']       # noqa: E731
+    pat = lambda who: client.post('/api/pet/pet', json={'username': who})        # noqa: E731
+
+    assert [f['username'] for f in friends()] == ['b', 'c']
+    assert friends()[0]['display_name'] == 'Member b'
+    assert friends()[0]['pet']['name'] == 'cat b' and friends()[0]['pet']['touched_today'] is False
+
+    for refused in ('e', 'blocked', 'd', 'ghost'):
+        assert pat(refused).status_code == 404
     assert xp_db.get_xp('a') == 0
+    assert pat('b').status_code == 200
+    assert [(f['username'], f['pet']['touched_today']) for f in friends()] == [('c', False), ('b', True)]
+
+    moderation_db.block('c', 'a')                                    # the other way round counts too
+    assert [f['username'] for f in friends()] == ['b'] and pat('c').status_code == 404
+    client.as_user('none')
+    assert client.get('/api/pet/friends').status_code == 401

@@ -6,12 +6,15 @@ import Cat from '../components/CatArt'
 import CatLive from '../components/CatLive'
 import PetShop from '../components/PetShop'
 import Switch from '../components/Switch'
+import FriendDrawer from '../components/FriendDrawer'
+import { usePageBack } from '../components/BackButton'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import { useToast } from '../components/ModuleShell'
 import { useI18n } from '../i18n'
 import { LOOKS } from '../lib/cat3d'
 import { useSetting } from '../lib/displaySettings'
 import { setMyPet } from '../lib/myPet'
+import { useFriendRemarks, useVisit } from '../lib/useVisit'
 import { useAuth } from '../App'
 
 /**
@@ -20,7 +23,8 @@ import { useAuth } from '../App'
  * Two states: no cat yet (the pet shop, components/PetShop.jsx) and a cat (the
  * big drawing, three meters, three chores). Name and breed can both change
  * later; the level and everything else stay with the cat until its owner
- * abandons it, which leads back to adoption and a kitten at level 1. Every
+ * abandons it, which leads back to adoption and a kitten at level 1. A friend's
+ * cat (`?u=`) is on the same stage, with a pat in place of the care. Every
  * number on this page comes from the server — the decay is computed there
  * on read — so a reload is always the truth.
  */
@@ -135,26 +139,61 @@ function Meter({ label, value }) {
   )
 }
 
-function Home({ pet, setPet }) {
+/** Where the cats walk about: mine alone, or on a visit the friend's and mine, which came along. */
+function Stage({ pet, guest, stageRef, onPet }) {
+  const [size, setSize] = useState(140)
+  useEffect(() => {
+    const pick = () => setSize(window.innerWidth < 576 ? 118 : 150)
+    pick()
+    window.addEventListener('resize', pick)
+    return () => window.removeEventListener('resize', pick)
+  }, [])
+  return (
+    <div className="pet-stage" data-stage={pet?.stage} ref={stageRef} aria-hidden="true">
+      {pet && <CatLive breed={pet.breed} stage={pet.stage} stageRef={stageRef} size={size} at={guest ? 0.7 : 0.5} follows={!guest} onPet={onPet} />}
+      {pet && guest && <CatLive breed={guest.breed} stage={guest.stage} stageRef={stageRef} size={size} at={0.3} />}
+    </div>
+  )
+}
+
+function Tags({ pet }) {
   const { t, lang } = useI18n()
+  return (
+    <>
+      <span className="pet-pill">Lv.{pet.level} · {stageLabel(pet, lang)}</span>
+      {LOOKS[pet.breed] && <span className="pet-title__breed">{t(`pet.breed.${pet.breed}`)}</span>}
+    </>
+  )
+}
+
+/** A friend's cat. The button is a tap on the cat, so the cat answers both alike. */
+function Visit({ pet, busy, onPet, onHome }) {
+  const { t } = useI18n()
+  usePageBack(onHome, 'nav.pet')
+  return (
+    <section className="pet-home" aria-labelledby="pet-name-title">
+      <div className="pet-title">
+        <h2 id="pet-name-title" className="pet-title__name">{pet.name}</h2>
+        <div className="pet-title__meta"><Tags pet={pet} /></div>
+      </div>
+      <button type="button" className="pet-touch" disabled={busy || pet.touched_today} onClick={onPet}>
+        <i className="fas fa-hand" aria-hidden="true" />
+        <span>{t(pet.touched_today ? 'pet.pettedToday' : 'pet.petIt')}</span>
+      </button>
+    </section>
+  )
+}
+
+function Home({ pet, setPet, flash }) {
+  const { t } = useI18n()
   const [busy, setBusy] = useState(null)       // action key while saving
-  const [toast, flash] = useToast(2200)
   const [roam, setRoam] = useSetting('pet_roam')
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(pet.name)
   const [nameErr, setNameErr] = useState('')
   const [choosing, setChoosing] = useState(false)   // the breed dialog
   const [leaving, setLeaving] = useState(false)     // the abandon dialog
-  const [stageSize, setStageSize] = useState(140)
   const editRef = useRef(null)
-  const stageRef = useRef(null)
-
-  useEffect(() => {
-    const pick = () => setStageSize(window.innerWidth < 576 ? 118 : 150)
-    pick()
-    window.addEventListener('resize', pick)
-    return () => window.removeEventListener('resize', pick)
-  }, [])
 
   const care = async (action) => {
     if (busy || pet.today?.[action]) return
@@ -189,10 +228,6 @@ function Home({ pet, setPet }) {
 
   return (
     <section className="pet-home" aria-labelledby="pet-name-title">
-      <div className="pet-stage" data-stage={pet.stage} ref={stageRef} aria-hidden="true">
-        <CatLive key={pet.breed + pet.stage} breed={pet.breed} stage={pet.stage} stageRef={stageRef} size={stageSize} />
-      </div>
-
       <div className="pet-title">
         {editing ? (
           <form className="pet-title__edit" onSubmit={saveName}>
@@ -218,8 +253,7 @@ function Home({ pet, setPet }) {
         )}
         {nameErr && <div className="pet-error" role="alert">{nameErr}</div>}
         <div className="pet-title__meta">
-          <span className="pet-pill">Lv.{pet.level} · {stageLabel(pet, lang)}</span>
-          <span className="pet-title__breed">{t(`pet.breed.${pet.breed}`)}</span>
+          <Tags pet={pet} />
           <button type="button" className="pet-title__swap" onClick={() => setChoosing(true)}>{t('pet.changeBreed')}</button>
         </div>
       </div>
@@ -268,7 +302,6 @@ function Home({ pet, setPet }) {
         />
       )}
       {choosing && <BreedDialog pet={pet} setPet={setPet} onClose={() => setChoosing(false)} />}
-      {toast && <div className="pet-toast" role="status" aria-live="polite">{toast.msg}</div>}
     </section>
   )
 }
@@ -278,6 +311,16 @@ export default function Pet() {
   const [pet, setPet] = useState(null)
   const [state, setState] = useState('loading')   // loading | ok | error
   const { user } = useAuth()
+  const { visiting, visit, goHome } = useVisit(user.username)
+  const remarks = useFriendRemarks()
+  const [friends, setFriends] = useState(null)      // those with a cat: {username, display_name, avatar_url, pet}
+  const [failed, setFailed] = useState('')
+  const [petting, setPetting] = useState(false)
+  const [toast, flash] = useToast(2200)
+  const stageRef = useRef(null)
+  const friend = visiting && friends?.find(f => f.username === visiting)
+  const shown = visiting ? friend?.pet : pet
+  const nameOf = f => remarks[f.username] || f.display_name
   // The cat in the shell follows every change, also one that lands after this page is left.
   const show = (next) => { setPet(next); setMyPet(user.username, next) }
 
@@ -292,14 +335,43 @@ export default function Pet() {
     return () => { cancelled = true }
   }, [])
 
+  const loadFriends = async () => {
+    setFailed('')
+    const d = await api.get('/api/pet/friends')
+    if (d.ok) setFriends(d.friends)
+    else setFailed(t('common.loadFailed'))
+  }
+  useEffect(() => { if (visiting) loadFriends() }, [visiting])
+  // Not a friend (any more), or the cat is gone.
+  useEffect(() => { if (visiting && friends && !friend) goHome() }, [visiting, friends, friend])
+
+  const pat = async () => {
+    if (petting || friend.pet.touched_today) return
+    setPetting(true)
+    const d = await api.post('/api/pet/pet', { username: visiting })
+    setPetting(false)
+    if (!d.ok) { flash(t('pet.petFailed')); return }
+    setFriends(prev => prev.map(f => (f.username === visiting ? { ...f, pet: d.pet } : f)))
+    if (d.xp_added) flash(t('pet.xpAdded', { n: d.xp_delta }))
+  }
+
   if (state === 'loading') return <HandLoader fullPage />
 
   return (
     <div className="pet-page page-shell page-shell--narrow">
-      <PageHead title={t('nav.pet')} />
-      {state === 'error' && <div className="alert alert-danger py-2">{t('pet.loadFailed')}</div>}
-      {state === 'ok' && !pet && <PetShop maxName={MAX_NAME} onAdopted={show} />}
-      {pet && (LOOKS[pet.breed] ? <Home pet={pet} setPet={show} /> : <Retired pet={pet} setPet={show} />)}
+      <PageHead title={friend ? t('pet.visitTitle', { name: nameOf(friend) }) : t('nav.pet')} />
+      {(visiting ? failed : state === 'error') && <div className="alert alert-danger py-2">{visiting ? failed : t('pet.loadFailed')}</div>}
+      {(visiting || state === 'ok') && <div className="pet-scene">
+        {visiting || LOOKS[pet?.breed] ? <Stage key={`${visiting}${shown?.breed}${shown?.stage}`} pet={shown} guest={visiting && pet} stageRef={stageRef} onPet={friend ? pat : undefined} />
+          : pet ? <Retired pet={pet} setPet={show} />
+          : <PetShop maxName={MAX_NAME} onAdopted={show} />}
+        <FriendDrawer friends={friends?.map(f => ({ ...f, name: nameOf(f) }))} error={failed} current={visiting}
+          empty={t('pet.noFriends')} status={f => !f.pet.touched_today && t('pet.canPet')}
+          onOpen={loadFriends} onVisit={visit} onHome={goHome} />
+      </div>}
+      {friend && <Visit pet={friend.pet} busy={petting} onHome={goHome} onPet={() => stageRef.current.querySelector('[data-cat-live]').click()} />}
+      {!visiting && LOOKS[pet?.breed] && <Home pet={pet} setPet={show} flash={flash} />}
+      {toast && <div className="pet-toast" role="status" aria-live="polite">{toast.msg}</div>}
     </div>
   )
 }

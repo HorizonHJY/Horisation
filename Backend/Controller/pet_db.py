@@ -44,6 +44,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+from Backend.Controller import market_db, moderation_db
 from Backend.Service.ai.service import today_key
 
 
@@ -237,6 +238,16 @@ def public_card(owner: str, viewer: Optional[str] = None, day: Optional[str] = N
         out = {k: d[k] for k in ('breed', 'name', 'stage', 'stage_zh', 'stage_en', 'level', 'bond')}
         out['touched_today'] = bool(viewer) and 'touch' in _done_today(s, owner, viewer, day)
         return out
+
+
+def friends_cats(viewer: str, day: Optional[str] = None) -> list[dict]:
+    """The cats `viewer` may visit, each with its owner; the ones they can still pat today come first."""
+    names = moderation_db.visitable_friends(viewer)
+    with Session() as s:
+        owners = [name for name, in s.query(Pet.username).filter(Pet.username.in_(names))]
+    friends = [{**who, 'pet': card} for name, who in market_db.identities(owners).items()
+               if (card := public_card(name, viewer, day))]
+    return sorted(friends, key=lambda f: (f['pet']['touched_today'], f['display_name'], f['username']))
 
 
 # ── Writes ───────────────────────────────────────────────────────────────────

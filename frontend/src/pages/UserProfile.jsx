@@ -32,9 +32,7 @@ export default function UserProfile() {
   const [loading, setLoading]   = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [mbti, setMbti]         = useState(null)
-  const [pet, setPet]           = useState(null)      // {breed,name,stage,bond,touched_today} or null
-  const [petting, setPetting]   = useState(false)
-  const [petNote, setPetNote]   = useState('')
+  const [pet, setPet]           = useState(null)      // {breed,name,stage,level,bond} or null
 
   const [tab, setTab] = useState('reviews')
   // Read-only detail for the card someone tapped (guests included).
@@ -137,17 +135,6 @@ export default function UserProfile() {
   async function removeWall(id) {
     const r = await api.delete(`/api/auth/users/${username}/wall/${id}`)
     if (r.ok) loadWall()
-  }
-
-  async function touchPet() {
-    if (petting || !pet || pet.touched_today) return
-    setPetting(true)
-    setPetNote('')
-    const r = await api.post('/api/pet/pet', { username })
-    setPetting(false)
-    if (!r.ok) { setPetNote(r.error || t('profile.pet.failed')); return }
-    setPet(r.pet)
-    if (r.applied) setPetNote(r.xp_added ? t('profile.pet.xpDelta', { delta: r.xp_delta }) : '')
   }
 
   if (loading) return <HandLoader fullPage />
@@ -287,19 +274,7 @@ export default function UserProfile() {
               <span className="pet-pill pet-pill--sm">Lv.{pet.level} · {lang === 'zh' ? pet.stage_zh : pet.stage_en}</span>
             </div>
             {LOOKS[pet.breed] && <div className="pet-visit__breed">{t(`pet.breed.${pet.breed}`)}</div>}
-            {petNote && <div className="pet-visit__note" role="status">{petNote}</div>}
           </div>
-          {!isMe && (
-            <button
-              type="button"
-              className={'pet-touch' + (pet.touched_today ? ' is-done' : '')}
-              disabled={petting || pet.touched_today}
-              onClick={touchPet}
-            >
-              <i className="fas fa-hand" aria-hidden="true" />
-              <span>{pet.touched_today ? t('profile.pet.pettedToday') : t('profile.pet.petIt')}</span>
-            </button>
-          )}
         </div>
       )}
 

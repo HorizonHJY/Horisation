@@ -2315,12 +2315,6 @@ const en = {
     "ratingCount": "{count}",
     "signInPrompt": "Sign in to contact {name} or write a review.",
     "signIn": "Sign in",
-    "pet": {
-      "pettedToday": "Petted today",
-      "petIt": "Pet it",
-      "failed": "Could not pet it.",
-      "xpDelta": "+{delta} XP"
-    },
     "account": {
       "bioPlaceholder": "Write a one-liner about yourself",
       "title": "Account Info",
@@ -3392,6 +3386,12 @@ const en = {
     "breedFailed": "Could not change the breed. Try again.",
     "retiredTitle": "Pick a new breed for {name}",
     "roam": "Roams the site",
+    "visitTitle": "{name}’s cat",
+    "petIt": "Pet it",
+    "pettedToday": "Petted today",
+    "petFailed": "That did not work. Try again.",
+    "canPet": "Can pet",
+    "noFriends": "None of your friends has a cat yet",
     "abandon": "Abandon",
     "abandonTitle": "Abandon {name}?",
     "abandonLead": "The level is lost and {name} cannot come back. You can then adopt a new kitten, starting at level 1.",
