@@ -17,6 +17,9 @@ from Backend.Controller import uc_db
 
 uc_bp = Blueprint('undercover', __name__, url_prefix='/api/undercover')
 
+JOIN_CODES = {'Room not found.': 'ROOM_NOT_FOUND', 'Room is full.': 'ROOM_FULL',
+              'This game already started.': 'GAME_STARTED'}
+
 
 def _me():
     u = request.current_user
@@ -37,7 +40,7 @@ def join_room(code):
     username, display = _me()
     room, err = uc_db.join_room(code, username, display)
     if err:
-        return jsonify({'ok': False, 'error': err}), 400
+        return jsonify({'ok': False, 'error': err, 'code': JOIN_CODES[err]}), 400
     return jsonify({'ok': True, 'room': room})
 
 

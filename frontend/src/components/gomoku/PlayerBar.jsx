@@ -3,6 +3,7 @@ import { Crown, UserPlus, WifiOff } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { clock } from '../../lib/gomoku'
 import { COMPUTER } from '../../lib/gomokuLocal'
+import AddFriendButton from '../AddFriendButton'
 import Clock from './Clock'
 import { Rank } from './Rank'
 import { Bowl, StoneIcon } from './Stone'
@@ -56,6 +57,9 @@ export default function PlayerBar({ room, side, name, isMe, place, onKick }) {
           {status}
         </div>
       </div>
+      {!isMe && !playing && username && username !== COMPUTER && (
+        <AddFriendButton quiet compact className="gk-btn gk-btn--quiet gk-btn--small" username={username} name={name} />
+      )}
       {onKick && <button type="button" className="gk-btn gk-btn--quiet gk-btn--small" onClick={onKick}>{t('games.gomoku.online.kick')}</button>}
       {username && (playing || room.status === 'finished') && (
         <div className="gk-player__clocks tnum">

@@ -6,6 +6,7 @@ import { cellName, clock, colorOfMove, lostSeat, outcome, seated, sides } from '
 import { brushTexture, tableTexture } from '../../lib/gomokuArt'
 import { createGomokuSound } from '../../lib/gomokuSound'
 import { ConfirmDialog } from '../Modal'
+import InviteFriends from '../InviteFriends'
 import ShareButton from '../ShareButton'
 import Clock from './Clock'
 import { LeaveDialog, ResultDialog } from './Dialogs'
@@ -115,8 +116,11 @@ export default function Room({ room, me, connected, send, leaving, onExit, say }
     actions = <p className="gk-hint"><Eye size={16} aria-hidden="true" /> {t('games.gomoku.online.spectating')}</p>
   } else if (!playing) {
     actions = !opponent ? (
-      <ShareButton path={`/fun/gomoku-online?room=${room.id}`} name={roomName} className="gk-btn gk-btn--main gk-btn--wide" data-act="share"
-        icon={<Share2 size={18} aria-hidden="true" />}>{t('games.gomoku.online.shareRoom')}</ShareButton>
+      <>
+        <InviteFriends className="gk-btn gk-btn--main gk-btn--wide" game="gomoku" room={room.id} seats={2} people={[me]} />
+        <ShareButton path={`/fun/gomoku-online?room=${room.id}`} name={roomName} className="gk-btn" data-act="share"
+          icon={<Share2 size={18} aria-hidden="true" />}>{t('games.gomoku.online.shareRoom')}</ShareButton>
+      </>
     ) : room.status === 'waiting' ? (
       <p className="gk-hint">{t(iAmReady ? 'games.gomoku.online.waitReady' : 'games.gomoku.online.pressReady', { name: nameOf(opponent) })}</p>
     ) : (

@@ -6469,6 +6469,8 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-size: 12px; color: var(--text-secondary);
   border: 1px solid var(--border-soft); border-radius: 999px; padding: 5px 11px;
 }
+.uc-chip__add { border: 0; padding: 0; margin: -4px -4px -4px 4px; background: transparent; color: var(--accent-text); }
+.uc-chip__add:disabled { color: var(--text-muted); }
 .uc-reveal {
   display: flex; flex-direction: column; gap: 10px;
   max-width: 380px; margin: 22px auto 0; padding: 16px 18px;
@@ -6729,6 +6731,27 @@ button.fr-chip:hover { filter: brightness(.96); }
 .bill-friends__hint { font-size: .8rem; color: var(--text-secondary); margin: 8px 0 12px; }
 .bill-friends__actions { display: flex; justify-content: flex-end; gap: 8px; }
 .bill-friends__actions .btn { min-width: 104px; min-height: var(--tap-min, 44px); }
+
+/* Ask friends into a game room: the same picker as a dialog, and the card it
+   leaves in the chat (InviteFriends.jsx, GameInviteCard.jsx). */
+.invite-dialog .modal-content { padding: 24px; border: 0; border-radius: 16px; background: var(--bg-surface); color: var(--text-primary); }
+.invite-dialog h2 { margin: 0 0 16px; font-size: 1.15rem; }
+.invite-dialog .bill-friends__panel { border: 0; padding: 0; }
+.invite-dialog .bill-friends__actions { margin-top: 16px; }
+.invite-card {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; width: 248px; max-width: 100%; overflow: hidden;
+  border: 1px solid var(--border-medium); border-radius: 14px; background: var(--bg-surface);
+  color: var(--text-primary); text-decoration: none !important; box-shadow: 0 4px 16px rgba(26, 26, 26, .06);
+}
+.invite-card img { grid-column: 1 / -1; display: block; width: 100%; aspect-ratio: 2; object-fit: cover; }
+.invite-card__text { display: grid; gap: 4px; padding: 12px 8px 12px 16px; min-width: 0; }
+.invite-card__text b { font-size: 1rem; line-height: 1.3; }
+.invite-card__text small { font-family: var(--font-mono, ui-monospace, monospace); font-size: .82rem; letter-spacing: .12em; color: var(--text-secondary); }
+.invite-card__act { padding-right: 16px; font-size: .9rem; font-weight: 600; color: var(--accent-text); }
+.invite-card:hover .invite-card__act { text-decoration: underline; }
+.invite-card.is-over { box-shadow: none; }
+.invite-card.is-over img { filter: grayscale(1); opacity: .55; }
+.invite-card.is-over .invite-card__act { color: var(--text-muted); font-weight: 400; text-decoration: none; }
 
 /* Balance cards open their own arithmetic: paid, share, and every expense
    behind the difference. */

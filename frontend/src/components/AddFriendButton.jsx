@@ -27,7 +27,9 @@ function loadRelationships(viewer) {
   return reads.get(viewer)
 }
 
-export default function AddFriendButton({ username, compact = false,
+/** `quiet` is for a roster: nothing shows while the state loads, when it did not
+ *  load, or for a friend. `name` is what a screen reader says instead of the username. */
+export default function AddFriendButton({ username, name = username, compact = false, quiet = false,
   className = 'btn btn-sm btn-outline-primary', onStatusChange, showToast }) {
   const { user } = useAuth()
   const { t } = useI18n()
@@ -86,6 +88,7 @@ export default function AddFriendButton({ username, compact = false,
   }
 
   if (!viewer || !username || viewer === username) return null
+  if (quiet && ['loading', 'error', 'friend'].includes(state)) return null
   const label = t(`friends.addBtn.${state}`)
   const errorText = !error ? '' : typeof error === 'string' ? t(error) : error.text
   return (
@@ -93,7 +96,7 @@ export default function AddFriendButton({ username, compact = false,
       <button type="button" className={className} onClick={addFriend}
         disabled={!['available', 'error'].includes(state)}
         aria-busy={state === 'loading' || state === 'sending'}
-        aria-label={label + ' · ' + username} title={label}
+        aria-label={label + ' · ' + name} title={label}
         style={{ minWidth: 24, minHeight: 24 }}>
         <i className={'fas ' + (state === 'friend' ? 'fa-user-check' : ['sent', 'incoming', 'pending'].includes(state) ? 'fa-clock' : 'fa-user-plus')} aria-hidden="true" />
         {!compact && <span className="ms-1">{label}</span>}

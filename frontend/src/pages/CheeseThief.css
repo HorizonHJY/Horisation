@@ -238,11 +238,21 @@
 }
 .ct-seat .ct-numbered { grid-row: span 2; }
 .ct-seat__name { font-size: 14.5px; font-weight: 600; color: var(--ct-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: end; }
-.ct-seat:not(:has(.ct-tag, .ct-seat__kick)) .ct-seat__name { grid-row: span 2; align-self: center; }
+.ct-seat__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; align-self: start; min-width: 0; }
+.ct-seat__row:empty { display: none; }
+.ct-seat:not(:has(.ct-seat__row > *)) .ct-seat__name { grid-row: span 2; align-self: center; }
 .ct-tag {
   justify-self: start; align-self: start; display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px;
   background: var(--ct-cheese); color: var(--ct-cheese-ink); font-size: 11.5px; font-weight: 700;
 }
+.ct-add {
+  position: relative; z-index: 1;      /* above the send-out button's wide tap area */
+  min-height: 32px; margin: 0 0 -4px -8px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent;
+  color: var(--ct-cheese); font-size: 12.5px; white-space: nowrap; cursor: pointer;
+}
+.ct-add:disabled { color: var(--ct-text-2); cursor: default; }
+.ct-add:disabled .fas:has(+ .ms-1) { display: none; }
+.ct-add:disabled .ms-1 { margin-left: 0 !important; }
 .ct-seat--empty { background: transparent; border-style: dashed; }
 .ct-seat--empty .ct-seat__name { color: var(--ct-text-2); font-weight: 500; grid-row: auto; }
 .ct-seat__hole {
