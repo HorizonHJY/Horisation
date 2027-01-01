@@ -5,10 +5,12 @@ import HandLoader from '../components/HandLoader'
 import Cat from '../components/CatArt'
 import CatLive from '../components/CatLive'
 import PetShop from '../components/PetShop'
+import Switch from '../components/Switch'
 import Modal, { ConfirmDialog } from '../components/Modal'
 import { useToast } from '../components/ModuleShell'
 import { useI18n } from '../i18n'
 import { LOOKS } from '../lib/cat3d'
+import { useSetting } from '../lib/displaySettings'
 import { setMyPet } from '../lib/myPet'
 import { useAuth } from '../App'
 
@@ -137,6 +139,7 @@ function Home({ pet, setPet }) {
   const { t, lang } = useI18n()
   const [busy, setBusy] = useState(null)       // action key while saving
   const [toast, flash] = useToast(2200)
+  const [roam, setRoam] = useSetting('pet_roam')
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(pet.name)
   const [nameErr, setNameErr] = useState('')
@@ -247,6 +250,10 @@ function Home({ pet, setPet }) {
       <p className="pet-done">
         {pet.level_left ? t('pet.levelNext', { n: pet.level_left, level: pet.level + 1 }) : t('pet.levelMax')}
       </p>
+
+      <div className="pet-roam">
+        <Switch checked={roam === 'on'} onClick={() => setRoam(roam === 'on' ? 'off' : 'on')} label={t('pet.roam')} />
+      </div>
 
       <button type="button" className="pet-abandon" onClick={() => setLeaving(true)}>{t('pet.abandon')}</button>
 

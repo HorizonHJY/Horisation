@@ -50,6 +50,7 @@ class User(Base):
     lang            = Column(String(2), nullable=False, default='', server_default='')
     theme           = Column(String(6), nullable=False, default='', server_default='')
     temp_unit       = Column(String(1), nullable=False, default='', server_default='')
+    pet_roam        = Column(String(3), nullable=False, default='', server_default='')
     display_name    = Column(String(100), default='')
     is_active       = Column(Boolean, default=True)
     avatar_url      = Column(String(500), nullable=True)
@@ -526,6 +527,7 @@ def _migrate_columns():
         "ALTER TABLE user ADD COLUMN lang VARCHAR(2) NOT NULL DEFAULT ''",
         "ALTER TABLE user ADD COLUMN theme VARCHAR(6) NOT NULL DEFAULT ''",
         "ALTER TABLE user ADD COLUMN temp_unit VARCHAR(1) NOT NULL DEFAULT ''",
+        "ALTER TABLE user ADD COLUMN pet_roam VARCHAR(3) NOT NULL DEFAULT ''",
         "ALTER TABLE user ADD COLUMN contact_hidden BOOLEAN DEFAULT 0",
         "ALTER TABLE user ADD COLUMN contact_visibility VARCHAR(16) NOT NULL DEFAULT 'private'",
         "ALTER TABLE user ADD COLUMN address2 VARCHAR(200) NOT NULL DEFAULT ''",
@@ -885,6 +887,7 @@ def _user_to_dict(u: User) -> dict:
         'lang':            u.lang,
         'theme':           u.theme,
         'temp_unit':       u.temp_unit,
+        'pet_roam':        u.pet_roam,
         'display_name':    u.display_name or u.username,
         'is_active':       u.is_active,
         'suspended_until': u.suspended_until,
@@ -1103,7 +1106,8 @@ def db_recent_online(limit: int = 10) -> List[dict]:
 
 CONTACT_FIELDS = {'phone': 50, 'wechat': 200, 'address': 200, 'address2': 200, 'postal_code': 20}
 # Settings picked from a fixed list and saved on the account; '' = never chosen.
-CHOICE_FIELDS = {'lang': ('en', 'zh'), 'theme': ('light', 'dark', 'system'), 'temp_unit': ('c', 'f')}
+CHOICE_FIELDS = {'lang': ('en', 'zh'), 'theme': ('light', 'dark', 'system'), 'temp_unit': ('c', 'f'),
+                 'pet_roam': ('on', 'off')}
 
 
 def get_contact_settings(username: str) -> dict:

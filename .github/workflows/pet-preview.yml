@@ -8,13 +8,16 @@ on:
       - frontend/src/components/CatCanvas.jsx
       - frontend/src/components/GlassDock.*
       - frontend/src/components/Sidebar.*
+      - frontend/src/components/Switch.jsx
       - frontend/src/components/Topbar.*
       - frontend/src/holiday/HolidayDecor.jsx
       - frontend/src/lib/cat3d.js
+      - frontend/src/lib/displaySettings.js
       - frontend/src/lib/catClips.js
       - frontend/src/lib/petRounds.js
       - frontend/src/lib/myPet.js
       - frontend/src/pages/MarketSwipe.jsx
+      - frontend/src/pages/Pet.jsx
       - frontend/tests/pet-companion-check.mjs
       - frontend/tests/smoke-lib.mjs
       - .github/workflows/pet-preview.yml

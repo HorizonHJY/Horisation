@@ -361,10 +361,10 @@ function AuthProvider({ children }) {
       .finally(() => setLoading(false))
   }, [])
 
-  // Appearance and temperature unit follow the account. Keyed on the values,
+  // Appearance, temperature unit and the cat's roaming follow the account. Keyed on the values,
   // not the object: pages put a copy of `user` back (Profile), and that must
   // not undo a choice made since. Before paint, so no flash of the old look.
-  useLayoutEffect(() => { syncSettings(user) }, [user?.username, user?.theme, user?.temp_unit])
+  useLayoutEffect(() => { syncSettings(user) }, [user?.username, user?.theme, user?.temp_unit, user?.pet_roam])
 
   const login = (userData) => {
     setUser(userData)

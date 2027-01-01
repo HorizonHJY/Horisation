@@ -155,6 +155,9 @@ starts at level 1. 经验 already earned stays, and no chore or pat pays twice o
 builder, waiting for the owner's OK: a cat of a retired breed keeps its name, level and bond, and its owner
 picks one of the six on the next visit.
 
+Confirmed 2027-01-01: **the cat walks around the site only if its owner wants it, and never during a holiday theme.**
+The switch is on the pet page, on by default and saved on the account. A holiday does not change the switch.
+
 Confirmed 2026-11-19: **The home shelf shows three faces a day, not a live feed.** The home page's
 market strip (`Today's picks · 今日推荐`) picks exactly three listings per local day — one by views
 (热门), one newest (上新), one least-shown-recently (轮换) — stays the same on refresh, and offers a

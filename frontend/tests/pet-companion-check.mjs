@@ -7,11 +7,12 @@
 // - nothing for a guest (not even a request), a member without a cat, or on /pet;
 // - asleep on the bar at 390 and 1440, both themes and languages; one cat at a time;
 // - every control of the bars can still be hit, no sideways scroll, same top bar height;
-// - a holiday keeps the top bar; a closed sidebar and the swipe deck send the cat to the top bar;
+// - nothing during a holiday, or with the switch on /pet off; the switch saves on the account;
+// - a closed sidebar and the swipe deck send the cat to the top bar;
 // - reduced motion: one still cat, asleep.
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { VIEWPORTS, collectErrors, ensureServer, json, launchBrowser, loadPlaywright, mockApi, quietInit, sleep } from './smoke-lib.mjs'
+import { USER, VIEWPORTS, collectErrors, ensureServer, json, launchBrowser, loadPlaywright, mockApi, quietInit, sleep } from './smoke-lib.mjs'
 
 const OUT = process.env.SHOT_DIR
 if (OUT) await fs.mkdir(OUT, { recursive: true })
@@ -20,9 +21,15 @@ const browser = await launchBrowser((await loadPlaywright()).chromium)
 let failed = 0
 const check = (name, ok, extra = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${ok ? '' : extra}`) }
 
-async function open({ width = 390, theme = 'light', lang = 'zh', breed = 'tuxedo', loggedIn = true, nav = 'open', holiday = 'none', to = '/home', motion = 'no-preference' } = {}) {
+async function open({ width = 390, theme = 'light', lang = 'zh', breed = 'tuxedo', loggedIn = true, nav = 'open', holiday = 'none', to = '/home', motion = 'no-preference', roam = '' } = {}) {
   const context = await browser.newContext({ viewport: VIEWPORTS[width], deviceScaleFactor: width === 390 ? 3 : 2, reducedMotion: motion })
-  await mockApi(context, { loggedIn })
+  await mockApi(context, { loggedIn, user: { ...USER, pet_roam: roam } })
+  const saved = []
+  await context.route('**/api/auth/me/settings', (route) => {
+    const { pet_roam } = route.request().postDataJSON() || {}
+    if (pet_roam) saved.push(pet_roam)
+    return json({ ok: true })(route)
+  })
   let asked = 0
   await context.route('**/api/pet/me', (route) => {
     asked++
@@ -36,7 +43,7 @@ async function open({ width = 390, theme = 'light', lang = 'zh', breed = 'tuxedo
   }, [nav, !loggedIn])
   await page.goto(`${server.base}${to}?holiday=${holiday}`, { waitUntil: 'networkidle' })
   await sleep(700)
-  return { context, page, errors, asked: () => asked }
+  return { context, page, errors, saved, asked: () => asked }
 }
 
 const look = (page) => page.evaluate(() => {
@@ -62,6 +69,8 @@ const shot = (page, name) => OUT && page.screenshot({ path: path.join(OUT, `${na
 async function nobody(name, options, requests) {
   const { context, page, asked } = await open(options), s = await look(page)
   check(`${name}: nothing`, s.bar > 0 && s.lanes === 0, `${s.bar} ${s.lanes}`)
+  if (options.holiday) check(`${name}: the holiday has the top bar`, await page.locator('.topbar .holiday-decor').count() === 1)
+  await shot(page, name.replaceAll(/\W+/g, '-'))
   if (requests !== undefined) check(`${name}: ${requests} request`, asked() === requests, asked())
   await context.close()
   return s
@@ -98,7 +107,23 @@ async function nap(options, name) {
 const none = await nobody('no cat 390', { breed: null }, 1)
 await nobody('no cat 1440', { breed: null, width: 1440 })
 await nobody('guest', { loggedIn: false, to: '/market' }, 0)
-await nobody('/pet', { to: '/pet' })
+for (const [name, options] of [['390-light', {}], ['390-dark', { theme: 'dark', lang: 'en' }], ['1440-light', { width: 1440 }], ['1440-dark', { width: 1440, theme: 'dark' }]]) {
+  await nobody(`off ${name}`, { ...options, roam: 'off' })
+  await nobody(`holiday ${name}`, { ...options, roam: 'on', holiday: options.width ? 'springFestival' : 'christmas' })
+  const { context, page, saved } = await open({ ...options, to: '/pet' }), knob = page.locator('.pet-roam [role=switch]')
+  const now = () => knob.getAttribute('aria-checked')
+  check(`/pet ${name}: no cat in the shell, roaming is on`, (await look(page)).lanes === 0 && await now() === 'true', await now())
+  await knob.scrollIntoViewIfNeeded()
+  await shot(page, `switch-on-${name}`)
+  await knob.click()
+  await sleep(300)
+  check(`/pet ${name}: switched off and saved`, await now() === 'false' && saved.join() === 'off', saved.join())
+  await shot(page, `switch-off-${name}`)
+  await page.evaluate(() => { history.pushState({}, '', '/home'); dispatchEvent(new PopStateEvent('popstate')) })
+  await sleep(700)
+  check(`/pet ${name}: the cat stays there`, (await look(page)).lanes === 0)
+  await context.close()
+}
 const [phone] = await Promise.all([
   nap({}, '390-light-zh'),
   nap({ width: 1440, theme: 'dark', lang: 'en', breed: 'golden' }, '1440-dark-en'),
@@ -108,16 +133,13 @@ await Promise.all([
   nap({ width: 1440 }, '1440-light-zh'),
 ])
 for (const [options, wait, expected, name] of [
-  [{ holiday: 'christmas' }, 0, 'nav', 'holiday-390'],
-  [{ width: 1440, holiday: 'springFestival' }, 0, 'nav', 'holiday-1440'],
   [{ width: 1440, nav: 'closed' }, 6000, 'topbar', 'sidebar-closed-1440'],
   [{ to: '/market/swipe' }, 5000, 'topbar', 'swipe-390'],
 ]) {
   const { context, page } = await open(options)
   await sleep(wait)
-  const s = await look(page), decor = await page.locator('.topbar .holiday-decor').count()
+  const s = await look(page)
   check(`${name}: in the right place`, s.cats === expected, s.cats)
-  check(`${name}: the holiday has the top bar`, options.holiday ? decor === 1 && s.lanes === 1 : decor === 0, `${decor} ${s.lanes}`)
   await shot(page, name)
   await context.close()
 }
