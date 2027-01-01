@@ -539,7 +539,8 @@ Plan and full contract: [plan](plans/2026-12-24-farm-harvest-all-prices.md).
   from `xp_db.RULES` / `LEVELS`. Every locked card names its requirement, what the
   player has and how much is missing. A blocked button is `aria-disabled` with
   `aria-describedby` on that text, so it stays focusable; it sends nothing.
-  `XpGuide.jsx` is the shared `Modal`. A new XP rule needs a `farm.xpGuide.kind.*`
+  `components/XpGuide.jsx` is the shared `Modal`; My Profile opens the same one from
+  `/api/auth/xp`, which carries the same `levels` and `xp_sources`. A new XP rule needs a `farm.xpGuide.kind.*`
   text in both languages (unit-tested).
 - **Price history.** `GET /prices/history` reads stored rows and computes the days
   nobody opened the farm with the same pure `daily_prices(day)`, without writing.

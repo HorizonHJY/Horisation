@@ -32,7 +32,10 @@ export default function ComputerGame({ user, level, leaving, onExit, say }) {
 
   useEffect(() => {
     if (game.turn !== COMPUTER) return undefined
-    const timer = setTimeout(() => setGame(g => move(g, COMPUTER, chooseMove(level, g.moves), performance.now())), game.moves.length ? THINK_MS : OPENING_MS)
+    const timer = setTimeout(() => {
+      const index = chooseMove(level, game.moves)   // here, as React may run an updater twice
+      setGame(g => move(g, COMPUTER, index, performance.now()))
+    }, game.moves.length ? THINK_MS : OPENING_MS)
     return () => clearTimeout(timer)
   }, [game, level])
 
@@ -49,6 +52,6 @@ export default function ComputerGame({ user, level, leaving, onExit, say }) {
     return { ok: true }
   }, [me, level, game.status, onExit])
 
-  const room = useMemo(() => ({ ...game, name: t('games.gomoku.computer.title'), people: { [me]: user, [COMPUTER]: { display_name: t('games.gomoku.computer.name') } } }), [game, me, user, t])
+  const room = useMemo(() => ({ ...game, name: `${t('games.gomoku.computer.title')} · ${t(`games.gomoku.computer.level.${level}`)}`, people: { [me]: user, [COMPUTER]: { display_name: t('games.gomoku.computer.name') } } }), [game, level, me, user, t])
   return <Room room={room} me={me} connected send={send} leaving={leaving} onExit={onExit} say={say} />
 }
