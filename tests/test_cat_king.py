@@ -348,6 +348,8 @@ def test_when_the_hosts_phone_is_gone_the_result_page_is_not_a_dead_end(db):
     assert ck_db.play_again(code, 'stranger', now=opens + 1) == (None, 'HOST_ONLY')
     again = ok(ck_db.play_again(code, 'bo', now=opens + 1))
     assert again['status'] == 'lobby' and again['host'] == 'bo' and len(again['players']) == 3
+    for late in ('cy', 'ann'):                                            # tapped the same button a moment later
+        assert ok(ck_db.play_again(code, late, now=opens + 1.5))['host'] == 'bo'
 
 
 def test_a_tap_that_arrives_late_does_not_count_for_the_next_turn(db):

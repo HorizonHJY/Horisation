@@ -110,6 +110,7 @@ assert.equal(await players[1].page.locator('.pt-step').count(), 0, 'guests have 
 await players[1].page.locator('.pt-field__value', { hasText: '33' }).waitFor({ timeout: 8000 })
 await Promise.all([fits(host, 'lobby'), shot(host, '02-lobby', { full: true }), shot(players[1], '02-lobby', { full: true })])
 await host.page.locator('.pt-hostbox .pt-btn--primary').click()
+await host.page.locator('.ck-hand').waitFor()
 
 // ── the match ────────────────────────────────────────────────────────────────
 const quitter = players[N > 2 ? 2 : 1]                     // goes offline for turns 2 and 3 of the first round
@@ -118,7 +119,7 @@ const online = () => players.filter(p => !p.offline)
 
 async function measure(p) {
   await p.page.setViewportSize(SAFARI); await sleep(200)
-  await p.page.locator('.ck-table').evaluate(e => e.scrollIntoView({ block: 'start' }))
+  await p.page.locator('.pt-stage').evaluate(e => e.scrollIntoView({ block: 'start' }))
   await sleep(350)
   const m = await p.page.evaluate(() => {
     const box = s => [...document.querySelectorAll(s)].map(e => e.getBoundingClientRect())

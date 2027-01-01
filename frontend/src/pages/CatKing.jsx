@@ -53,7 +53,7 @@ export default function CatKing() {
 
   // A match starts: on a phone the table goes up under the top bar, so the hand and the button are in view.
   const tableRef = useRef(null)
-  useEffect(() => { if (window.innerWidth < 960) tableRef.current?.scrollIntoView({ block: 'start' }) }, [room?.round, !match])
+  useEffect(() => { if (window.innerWidth < 960) tableRef.current?.closest('.pt-stage').scrollIntoView({ block: 'start' }) }, [room?.round, !match])
 
   const name = (u) => nameOf(players, u)
   const turn = match ? `${room.round}:${match.round}:${match.turn}:${phaseName}` : ''

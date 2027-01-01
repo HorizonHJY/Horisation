@@ -207,12 +207,15 @@ def start_game(code, username, now=None):
 
 def play_again(code, username, now=None):
     """Back to the waiting room, without the ones who left during the match.
-    When the host's phone is gone, whoever asks after a pause is the new host."""
+    When the host's phone is gone, whoever asks after a pause is the new host;
+    the next one to ask finds the waiting room open."""
     def finished(room):
         return json.loads(room.match_json)['stage'] == 'over'
     code = (code or '').upper()
     with Session() as s:
         room = s.get(CKRoom, code)
+        if room and room.status == 'lobby' and username in [p.username for p in _rooms.players(s, code)]:
+            return state(code, username, now), None
         m = json.loads(room.match_json) if room and room.status == 'playing' else {'left': []}
         left = m['left']
         if username in m.get('users', []) and rules.again_at(m) and _now(now) >= rules.again_at(m):
