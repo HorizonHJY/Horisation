@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import Modal from './Modal'
+import Switch from './Switch'
 import { useI18n } from '../i18n'
 import {
   normalizeValue, emptyValue, countActive, activeChips, toggleOption, removeChip, isAllDefault,
@@ -83,17 +84,7 @@ function FilterSection({ section, value, onToggle }) {
     return (
       <fieldset className="filter-sheet__section" data-filter-section={section.key}>
         <legend className="filter-sheet__legend" id={legendId}>{section.title}</legend>
-        <button type="button" role="switch" aria-checked={value === true} className="filter-switch"
-                onClick={() => onToggle(true)}>
-          <span className="filter-switch__text">
-            <span className="filter-switch__label">
-              {opt.icon && <i className={`fas ${opt.icon} me-2`} aria-hidden="true" />}
-              {opt.label}
-            </span>
-            {opt.hint && <span className="filter-switch__hint">{opt.hint}</span>}
-          </span>
-          <span className="filter-switch__track" aria-hidden="true" />
-        </button>
+        <Switch checked={value === true} onClick={() => onToggle(true)} {...opt} />
       </fieldset>
     )
   }

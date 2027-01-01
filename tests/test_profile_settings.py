@@ -193,11 +193,12 @@ class ProfileSettingsTest(unittest.TestCase):
             self.assertTrue(response.get_json()['logged_in'])
             self.assertEqual(response.get_json()['user']['lang'], lang)
             self.assertNotIn('password', response.get_json()['user'])
-        db.update_contact_settings('owner', {'theme': 'system', 'temp_unit': 'f'})
+        db.update_contact_settings('owner', {'theme': 'system', 'temp_unit': 'f', 'pet_roam': 'off'})
         for response in (self.client.post('/api/auth/login', json={'username': 'owner', 'password': 'secret-password'}),
                          self.client.get('/api/auth/check-session')):
             self.assertEqual(response.get_json()['user']['theme'], 'system')
             self.assertEqual(response.get_json()['user']['temp_unit'], 'f')
+            self.assertEqual(response.get_json()['user']['pet_roam'], 'off')
 
     def test_language_migration_existing_row_twice(self):
         with self.engine.begin() as connection:
@@ -225,7 +226,8 @@ class ProfileSettingsTest(unittest.TestCase):
             ))
         self.assertEqual((db.db_get_user('raw-user')['theme'], db.db_get_user('raw-user')['temp_unit']), ('', ''))
         before = db.get_contact_settings('owner')
-        for key, values in (('theme', ('light', 'dark', 'system', '')), ('temp_unit', ('c', 'f', ''))):
+        for key, values in (('theme', ('light', 'dark', 'system', '')), ('temp_unit', ('c', 'f', '')),
+                            ('pet_roam', ('on', 'off', ''))):
             for value in values:
                 with self.subTest(key=key, value=value):
                     response = self.save({key: value})
@@ -235,28 +237,30 @@ class ProfileSettingsTest(unittest.TestCase):
         self.save({'theme': 'dark', 'temp_unit': 'f'})
         before = db.get_contact_settings('owner')
         for key, value in [('theme', v) for v in ('Dark', 'auto', ' dark', None, 1, True, [], {})] + \
-                          [('temp_unit', v) for v in ('k', 'C', 'cf', None, 0, [], {})]:
+                          [('temp_unit', v) for v in ('k', 'C', 'cf', None, 0, [], {})] + \
+                          [('pet_roam', v) for v in ('On', 'yes', None, True, 0)]:
             with self.subTest(key=key, value=value):
                 other = 'temp_unit' if key == 'theme' else 'theme'
                 response = self.save({key: value, other: '', 'lang': 'zh', 'phone': 'changed'})
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(db.get_contact_settings('owner'), before)
         for viewer in (None, 'stranger', 'friend', 'owner'):
-            self.assertFalse({'theme', 'temp_unit', 'lang'} & set(self.public(viewer)))
+            self.assertFalse({'theme', 'temp_unit', 'pet_roam', 'lang'} & set(self.public(viewer)))
 
     def test_display_settings_migration_keeps_existing_rows(self):
-        # The user table as it is on the server today: no theme, no temp_unit.
+        # The user table as it is on the server today: none of the three.
         with self.engine.begin() as connection:
             connection.execute(text('ALTER TABLE user DROP COLUMN theme'))
             connection.execute(text('ALTER TABLE user DROP COLUMN temp_unit'))
+            connection.execute(text('ALTER TABLE user DROP COLUMN pet_roam'))
             before = connection.execute(text('SELECT * FROM user ORDER BY id')).mappings().all()
         for _ in range(2):
             db._migrate_columns()
             with self.engine.connect() as connection:
                 after = connection.execute(text('SELECT * FROM user ORDER BY id')).mappings().all()
                 columns = {c['name']: c for c in connection.execute(text('PRAGMA table_info(user)')).mappings()}
-            self.assertEqual(after, [{**row, 'theme': '', 'temp_unit': ''} for row in before])
-            for name in ('theme', 'temp_unit'):
+            self.assertEqual(after, [{**row, 'theme': '', 'temp_unit': '', 'pet_roam': ''} for row in before])
+            for name in ('theme', 'temp_unit', 'pet_roam'):
                 self.assertEqual((columns[name]['notnull'], columns[name]['dflt_value']), (1, "''"))
         db.update_contact_settings('owner', {'theme': 'dark', 'temp_unit': 'f'})
         db._migrate_columns()

@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import { LOOKS, lookOf, render } from '../lib/cat3d'
 import { mix, poseAt } from '../lib/catClips'
+import { useSetting } from '../lib/displaySettings'
 import { useMyPet } from '../lib/myPet'
 import { advance, newCat, place, stepOf } from '../lib/petRounds'
 import { catCanvasStyle, putCat } from './CatCanvas'
@@ -11,11 +12,12 @@ import './PetCompanion.css'
  * A member's own cat, out in the shell.
  *
  *   <PetCompanion spot="nav" user={user} />      // on the navigation bar: Sidebar, GlassDock
- *   <PetCompanion spot="topbar" user={user} />   // in the top bar, on a day without a holiday
+ *   <PetCompanion spot="topbar" user={user} />   // in the top bar
  *
  * One cat shared by both lanes, so it is never in two places; lib/petRounds.js says what it does.
  * Decoration only: hidden from assistive technology, no pointer events. Nothing at all for a
- * guest or a member without a cat, and on /pet, where the cat itself is.
+ * guest, a member without a cat or one who switched roaming off on /pet, and on /pet itself,
+ * where the cat is. Each one stands inside a HolidayDecor: a holiday theme keeps the cat home.
  */
 const UNIT = 13                // CSS px per cat unit: about 40 px tall on its feet
 const MIN_WIDTH = UNIT * 6     // a shorter lane has no room to run
@@ -99,7 +101,8 @@ function Lane({ spot, breed, stage }) {
 
 export default function PetCompanion({ spot, user }) {
   const { pathname } = useLocation()
-  const pet = useMyPet(user?.username, pathname)
+  const [roam] = useSetting('pet_roam')
+  const pet = useMyPet(roam === 'on' ? user?.username : null, pathname)
   if (!pet || !LOOKS[pet.breed] || pathname === '/pet') return null
   return <Lane spot={spot} breed={pet.breed} stage={pet.stage} />
 }
