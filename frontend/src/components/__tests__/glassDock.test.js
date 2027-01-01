@@ -25,12 +25,14 @@ const vite = await createServer({
 after(() => vite.close())
 const { default: GlassDock, DOCK_OBSTACLES } = await vite.ssrLoadModule('/src/components/GlassDock.jsx')
 const { LangProvider } = await vite.ssrLoadModule('/src/i18n/index.jsx')
+const { AuthContext } = await vite.ssrLoadModule('/src/App.jsx')
 
 const HORIZON = { username: 'horizon', role: 'horizon' }
 const render = (path, props = {}) => renderToStaticMarkup(
   React.createElement(StaticRouter, { location: path },
-    React.createElement(LangProvider, { user: null },
-      React.createElement(GlassDock, { user: HORIZON, ...props }))),
+    React.createElement(AuthContext.Provider, { value: {} },
+      React.createElement(LangProvider, { user: null },
+        React.createElement(GlassDock, { user: HORIZON, ...props })))),
 )
 // the bar comes first in the markup, then the menu its logo raises
 const parts = (html) => { const at = html.indexOf('<nav id="dock-menu"'); return { bar: html.slice(0, at), menu: html.slice(at) } }
