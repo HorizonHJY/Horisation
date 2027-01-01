@@ -29,9 +29,10 @@ export default function OnlineGomoku() {
   const roomId = params.get('room'), level = params.get('ai')
   const tab = params.get('tab') === 'ranks' ? 'ranks' : 'rooms'
   const [toast, show] = useToast()
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState(null)   // the open form: 'room' | 'computer'
   const [name, setName] = useState('')
   const [mode, setMode] = useState('ranked')
+  const [rival, setRival] = useState('easy')
   const [busy, setBusy] = useState(false)
 
   const go = useCallback(id => setParams(id ? { room: id } : {}, { replace: !id }), [setParams])
@@ -57,11 +58,16 @@ export default function OnlineGomoku() {
     const ack = await send(event, data)
     setBusy(false)
     if (!ack.ok) { say(ack); return }
-    setCreating(false)
+    setCreating(null)
     setName('')
     go(ack.room_id)
   }
-  const create = () => act('game_create', { name: name.trim(), mode })
+  const open = (form) => { setParams({}, { replace: true }); setCreating(form) }
+  const create = () => {
+    if (creating === 'room') { act('game_create', { name: name.trim(), mode }); return }
+    setCreating(null)
+    setParams({ ai: rival })
+  }
 
   if (roomId || Object.keys(LEVELS).includes(level)) {
     return (
@@ -87,10 +93,10 @@ export default function OnlineGomoku() {
         title={t('games.gomoku.online.title')}
         actions={!mine && (
           <>
-            <button type="button" className="btn btn-primary" disabled={!connected} onClick={() => { setParams({}, { replace: true }); setCreating(true) }}>
+            <button type="button" className="btn btn-primary" disabled={!connected} onClick={() => open('room')}>
               <Plus size={18} className="me-1" aria-hidden="true" />{t('games.gomoku.online.createRoom')}
             </button>
-            <button type="button" className="btn btn-outline-secondary" data-act="computer" onClick={() => setParams({ ai: 'easy' })}>
+            <button type="button" className="btn btn-outline-secondary" data-act="computer" onClick={() => open('computer')}>
               <Bot size={18} className="me-1" aria-hidden="true" />{t('games.gomoku.computer.title')}
             </button>
           </>
@@ -104,17 +110,29 @@ export default function OnlineGomoku() {
 
       {creating && !mine && tab === 'rooms' && (
         <form className="gk-create" onSubmit={(e) => { e.preventDefault(); create() }}>
-          <input
-            className="form-control" autoFocus maxLength={50} value={name} aria-label={t('games.gomoku.online.roomName')}
-            placeholder={t('games.gomoku.online.defaultRoomName', { name: user.display_name || t('common.member') })}
-            onChange={e => setName(e.target.value)} onKeyDown={(e) => { if (isImeEnter(e)) e.preventDefault() }}
-          />
-          <TabBar
-            name="gomoku-mode" className="" label={t('games.gomoku.online.mode.label')} value={mode} onChange={setMode}
-            tabs={['ranked', 'casual'].map(key => ({ key, label: t(`games.gomoku.online.mode.${key}`) }))}
-          />
-          <button type="submit" className="btn btn-primary" disabled={busy || !connected}>{t('games.gomoku.online.create')}</button>
-          <button type="button" className="btn btn-outline-secondary" onClick={() => setCreating(false)}>{t('common.cancel')}</button>
+          {creating === 'room' ? (
+            <>
+              <input
+                className="form-control" autoFocus maxLength={50} value={name} aria-label={t('games.gomoku.online.roomName')}
+                placeholder={t('games.gomoku.online.defaultRoomName', { name: user.display_name || t('common.member') })}
+                onChange={e => setName(e.target.value)} onKeyDown={(e) => { if (isImeEnter(e)) e.preventDefault() }}
+              />
+              <TabBar
+                name="gomoku-mode" className="" label={t('games.gomoku.online.mode.label')} value={mode} onChange={setMode}
+                tabs={['ranked', 'casual'].map(key => ({ key, label: t(`games.gomoku.online.mode.${key}`) }))}
+              />
+              <button type="submit" className="btn btn-primary" disabled={busy || !connected}>{t('games.gomoku.online.create')}</button>
+            </>
+          ) : (
+            <>
+              <TabBar
+                name="gomoku-level" className="" label={t('games.gomoku.computer.level.label')} value={rival} onChange={setRival}
+                tabs={Object.keys(LEVELS).map(key => ({ key, label: t(`games.gomoku.computer.level.${key}`) }))}
+              />
+              <button type="submit" className="btn btn-primary" autoFocus>{t('games.gomoku.computer.start')}</button>
+            </>
+          )}
+          <button type="button" className="btn btn-outline-secondary" onClick={() => setCreating(null)}>{t('common.cancel')}</button>
         </form>
       )}
 

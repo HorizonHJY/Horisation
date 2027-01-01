@@ -121,7 +121,8 @@ before.
 
 ## Playing the computer
 
-The second button in the lobby (`?ai=easy`). The whole game runs in the browser:
+The second button in the lobby asks for a level, easy or medium
+(`?ai=<level>`). The whole game runs in the browser:
 no room on the server, no game event, no LLM call.
 
 - `lib/gomokuLocal.js` keeps the room in the shape the server sends, so `Room`,
@@ -131,10 +132,17 @@ no room on the server, no game event, no LLM call.
 - `lib/gomokuAi.js` picks the move by scoring. For every free crossing it reads
   the line through it in four directions, once with a stone of its own and once
   with one of the other side: five, open four, four or open three, down to a
-  lone two. Its own shapes count full, the other side's half, and the highest
-  crossing wins; equal ones are drawn at random. So it takes a win first, then
-  blocks a four, then an open three. It looks no move ahead.
-- `LEVELS` maps a level to its function; `?ai=<level>` accepts its keys.
+  lone two. Its own shapes count full, the other side's a part (`defence`).
+- **Easy** plays the highest crossing and looks no move ahead; equal ones are
+  drawn at random. So it takes a win first, then blocks a four, then an open
+  three.
+- **Medium** tries the eight highest (`width`) and looks three moves ahead
+  (`depth`, negamax with alpha-beta). The answer to a four does not count as
+  a move, and a line that ends under an open threat is played on a little. Among
+  moves within `slack` points of the best it draws one.
+- `LEVELS` holds these numbers for each level; `?ai=<level>` and the lobby's
+  choice follow its keys. A stronger level is another row, plus what it needs
+  in `search`.
 - The game is kept in `sessionStorage` (`gomoku.computer.v1.<level>`): a
   refresh or a walk back to the lobby does not lose it (only the running turn's
   clock starts again), closing the tab does.
@@ -144,6 +152,6 @@ no room on the server, no game event, no LLM call.
 - `tests/test_gomoku_rules.py`, `tests/test_gomoku_rank.py`, `tests/test_gomoku_online.py` (real Socket.IO
   test clients, races, migration from the old table).
 - `frontend/src/lib/__tests__/gomoku.test.js`; `gomokuAi.test.js` (wins, blocks,
-  edges, full board, speed) and `gomokuLocal.test.js` for the computer.
+  edges, full board, medium against easy) and `gomokuLocal.test.js` for the computer.
 - `frontend/tests/gomoku-live-check.mjs`: two players and a watcher in separate
   browser sessions against a running local server; see `frontend/tests/README.md`.
