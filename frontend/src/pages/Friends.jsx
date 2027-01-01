@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { PageHead } from '../components/PageShell'
 import { SearchBox, Toast, useToast } from '../components/ModuleShell'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -1258,8 +1258,9 @@ export default function Friends() {
     return () => ro.disconnect()
   }, [activeChat?.username])
 
-  // A review card gains its button once the deals load: keep it in view.
-  useEffect(() => {
+  // Once the deals load, a review card gains its button and the bar appears
+  // above: pin before a late scroll event can take that for scrolling up.
+  useLayoutEffect(() => {
     const el = msgsRef.current
     if (el && stickToBottom.current) el.scrollTop = el.scrollHeight
   }, [pendingDeals])
