@@ -30,7 +30,7 @@ import json
 import os
 import random
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     Column, DateTime, Float, Integer, String, Text, UniqueConstraint,
@@ -38,6 +38,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+from Backend.Controller.party_rooms import PartyRooms, utcnow
 from Backend.Service import cheese_thief as rules
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -48,8 +49,6 @@ event.listen(engine, 'connect', lambda c, _: c.execute('PRAGMA journal_mode=WAL'
 Session = sessionmaker(bind=engine)
 Base = declarative_base()
 
-CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'   # no I/O/0/1
-STALE_AFTER = timedelta(days=1)
 LOOKS = 64            # 8 coats x 8 accessories (MouseArt.jsx): coat = look % 8
 VOTE_LEAD_IN = 3.0     # seconds between the host's "vote now" and the ballot opening
 
@@ -125,22 +124,12 @@ def _now(now=None) -> float:
     return time.time() if now is None else float(now)
 
 
-def _touch(s, code: str):
-    s.execute(text('UPDATE ct_rooms SET updated_at = :t WHERE code = :c'),
-              {'t': datetime.now(timezone.utc).replace(tzinfo=None), 'c': code})
-
-
 def _dice(p) -> tuple:
     return tuple(d for d in (p.die1, p.die2) if d)
 
 
 def _dice_map(players) -> dict:
     return {p.username: _dice(p) for p in players}
-
-
-def _players(s, code):
-    return (s.query(CTPlayer).filter_by(room_code=code)
-            .order_by(CTPlayer.seat).all())
 
 
 def _phase(room, now: float) -> dict:
@@ -171,24 +160,6 @@ def _accomplices(room, players):
 
 # ── Rooms ────────────────────────────────────────────────────────────────────
 
-def _new_code(s) -> str:
-    for _ in range(20):
-        code = ''.join(_rng.choice(CODE_ALPHABET) for _ in range(6))
-        if not s.get(CTRoom, code):
-            return code
-    raise RuntimeError('Could not allocate a room code')
-
-
-def purge_stale(s, now_dt=None):
-    """Rooms nobody has touched for a day go when someone opens a new one."""
-    cutoff = ((now_dt or datetime.now(timezone.utc)) - STALE_AFTER).replace(tzinfo=None)
-    old = [r.code for r in s.query(CTRoom.code).filter(CTRoom.updated_at < cutoff).all()]
-    if old:
-        s.query(CTPlayer).filter(CTPlayer.room_code.in_(old)).delete(synchronize_session=False)
-        s.query(CTRoom).filter(CTRoom.code.in_(old)).delete(synchronize_session=False)
-    return len(old)
-
-
 # A random look for :u in room :c: a coat nobody else there wears, so no two
 # mice look alike, and not the look :u has now. An accessory nobody wears comes
 # first: the night tiles draw no coat.
@@ -201,110 +172,12 @@ _NEW_LOOK = (
     'RANDOM() LIMIT 1)')
 
 
-def create_room(host: str, display_name: str, now=None) -> dict:
-    with Session() as s:
-        purge_stale(s)
-        code = _new_code(s)
-        s.add(CTRoom(code=code, host=host, status='lobby'))
-        s.add(CTPlayer(room_code=code, username=host, display_name=display_name, seat=1,
-                       look=_rng.randrange(LOOKS)))
-        s.commit()
-    return state(code, host, now)
-
-
-def join_room(code: str, username: str, display_name: str, now=None):
-    code = (code or '').upper()
-    with Session() as s:
-        room = s.get(CTRoom, code)
-        if not room:
-            return None, 'ROOM_NOT_FOUND'
-        if s.query(CTPlayer).filter_by(room_code=code, username=username).first():
-            return state(code, username, now), None      # a reload, mid-round included
-        if room.status != 'lobby':
-            return None, 'GAME_STARTED'
-        # One statement: the seat is taken only while the room is still in the
-        # lobby and not full, so a join cannot slip in behind a start. The
-        # number is the lowest free one.
-        done = s.execute(text(
-            'INSERT INTO ct_players (room_code, username, display_name, joined_at, seat, look) '
-            'SELECT :c, :u, :d, :t, (SELECT MIN(f) FROM '
-            '(SELECT 1 AS f UNION SELECT seat + 1 FROM ct_players WHERE room_code = :c) '
-            'WHERE f NOT IN (SELECT seat FROM ct_players WHERE room_code = :c)), '
-            f'{_NEW_LOOK} WHERE '
-            "(SELECT status FROM ct_rooms WHERE code = :c) = 'lobby' AND "
-            '(SELECT COUNT(*) FROM ct_players WHERE room_code = :c) < :cap AND '
-            'NOT EXISTS (SELECT 1 FROM ct_players WHERE room_code = :c AND username = :u)'
-        ), {'c': code, 'u': username, 'd': display_name, 'cap': rules.MAX_PLAYERS,
-            't': datetime.now(timezone.utc).replace(tzinfo=None)})
-        _touch(s, code)
-        s.commit()
-        if not done.rowcount:
-            s.expire_all()
-            if s.query(CTPlayer).filter_by(room_code=code, username=username).first():
-                return state(code, username, now), None
-            room = s.get(CTRoom, code)
-            return None, ('GAME_STARTED' if room and room.status != 'lobby' else 'ROOM_FULL')
-    return state(code, username, now), None
-
-
-def leave_room(code: str, username: str) -> bool:
-    """Only from the waiting room. Once a round is on, a phone that goes away
-    is just a player who stopped tapping; the round carries on."""
-    code = (code or '').upper()
-    with Session() as s:
-        room = s.get(CTRoom, code)
-        if not room or room.status != 'lobby':
-            return False
-        gone = s.execute(text(
-            'DELETE FROM ct_players WHERE room_code = :c AND username = :u AND '
-            "(SELECT status FROM ct_rooms WHERE code = :c) = 'lobby'"), {'c': code, 'u': username})
-        if not gone.rowcount:
-            s.rollback()
-            return False
-        left = _players(s, code)
-        if not left:
-            s.delete(room)
-        elif room.host == username:
-            room.host = min(left, key=lambda p: (p.joined_at, p.id)).username
-        s.commit()
-        return True
-
-
-def _refused(s, code, otherwise):
-    """Why a waiting-room write matched nothing. The room may be gone by now:
-    its last player can leave behind their own tap."""
-    s.rollback()
-    room = s.get(CTRoom, code)
-    if not room:
-        return 'ROOM_NOT_FOUND'
-    return 'WRONG_PHASE' if room.status != 'lobby' else otherwise
-
-
-def take_seat(code: str, username: str, seat, now=None):
-    """Move to an empty seat while the room is waiting. Two people tapping the
-    same one: one UPDATE finds it empty, the other is told it is taken."""
-    code = (code or '').upper()
-    if type(seat) is not int or not 1 <= seat <= rules.MAX_PLAYERS:
-        return None, 'BAD_REQUEST'
-    with Session() as s:
-        room = s.get(CTRoom, code)
-        if not room:
-            return None, 'ROOM_NOT_FOUND'
-        me = s.query(CTPlayer).filter_by(room_code=code, username=username).first()
-        if not me:
-            return None, 'NOT_IN_ROOM'
-        if me.seat == seat:
-            return state(code, username, now), None
-        done = s.execute(text(
-            'UPDATE ct_players SET seat = :n WHERE room_code = :c AND username = :u AND '
-            "(SELECT status FROM ct_rooms WHERE code = :c) = 'lobby' AND "
-            'NOT EXISTS (SELECT 1 FROM ct_players WHERE room_code = :c AND seat = :n)'),
-            {'n': seat, 'c': code, 'u': username})
-        if not done.rowcount:
-            return None, _refused(s, code, 'SEAT_TAKEN')
-        _touch(s, code)
-        s.commit()
-    return state(code, username, now), None
+# The waiting room is the one every party game shares (party_rooms.py).
+_rooms = PartyRooms(CTRoom, CTPlayer, lambda: Session(), lambda *a: state(*a), rules.MAX_PLAYERS,
+                    fresh={'look': _NEW_LOOK})
+_players, _touch, _refused = _rooms.players, _rooms.touch, _rooms.refused
+create_room, join_room, leave_room = _rooms.create, _rooms.join, _rooms.leave
+take_seat, kick = _rooms.take_seat, _rooms.kick
 
 
 def new_look(code: str, username: str, now=None):
@@ -325,59 +198,16 @@ def new_look(code: str, username: str, now=None):
     return state(code, username, now), None
 
 
-def kick(code: str, username: str, target, now=None):
-    """The host sends someone out of the waiting room. Not a ban: the code
-    still lets them back in. Already gone counts as done."""
-    code = (code or '').upper()
-    if not isinstance(target, str) or target == username:
-        return None, 'BAD_TARGET'
-    with Session() as s:
-        room = s.get(CTRoom, code)
-        if not room:
-            return None, 'ROOM_NOT_FOUND'
-        if room.host != username:
-            return None, 'HOST_ONLY'
-        gone = s.execute(text(
-            'DELETE FROM ct_players WHERE room_code = :c AND username = :x AND EXISTS '
-            "(SELECT 1 FROM ct_rooms WHERE code = :c AND status = 'lobby' AND host = :h)"),
-            {'c': code, 'x': target, 'h': username})
-        if not gone.rowcount:
-            err = _refused(s, code, None)
-            if err:
-                return None, err
-        else:
-            _touch(s, code)
-            s.commit()
-    return state(code, username, now), None
-
-
 # ── The round ────────────────────────────────────────────────────────────────
 
 def set_settings(code: str, username: str, changes, now=None):
     """The host sets the pace before a round: seconds per hour, talk time,
     voting time. Waiting room only, so a round in play keeps the lengths it
     started with."""
-    code = (code or '').upper()
-    with Session() as s:
-        room = s.get(CTRoom, code)
-        if not room:
-            return None, 'ROOM_NOT_FOUND'
-        if room.host != username:
-            return None, 'HOST_ONLY'
-        if room.status != 'lobby':
-            return None, 'WRONG_PHASE'
+    def clean(room, changes):
         wanted = rules.clean_settings(_settings(room), changes)
-        if wanted is None:
-            return None, 'BAD_SETTINGS'
-        done = s.execute(text(
-            "UPDATE ct_rooms SET settings_json = :j, updated_at = :u "
-            "WHERE code = :c AND status = 'lobby' AND host = :h"),
-            {'j': json.dumps(wanted), 'u': datetime.now(timezone.utc).replace(tzinfo=None),
-             'c': code, 'h': username})
-        s.commit()
-        if not done.rowcount:
-            return None, 'WRONG_PHASE'
-    return state(code, username, now), None
+        return wanted and json.dumps(wanted)
+    return _rooms.set_settings(code, username, changes, clean, now)
 
 
 def start_game(code: str, username: str, now=None):
@@ -414,7 +244,7 @@ def start_game(code: str, username: str, now=None):
             "WHERE code = :c AND status = 'lobby' AND round = :r AND "
             '(SELECT COUNT(*) FROM ct_players WHERE room_code = :c) = :n'
         ), {'t': now, 'd': json.dumps(d), 'n': n, 'thief': thief, 'fb': json.dumps(fallback),
-            'u': datetime.now(timezone.utc).replace(tzinfo=None),
+            'u': utcnow(),
             'c': code, 'r': room.round})
         # Same head count is not the same people: someone may have been sent out
         # and someone else (or the same person again) let in since `players` was read.
@@ -585,25 +415,8 @@ def cast_vote(code: str, username: str, target, now=None):
 
 
 def play_again(code: str, username: str, now=None):
-    """Back to the waiting room with the same people; the host starts the
-    next round from there. Only once the result is on the table."""
-    code = (code or '').upper()
     now = _now(now)
-    with Session() as s:
-        room = s.get(CTRoom, code)
-        if not room:
-            return None, 'ROOM_NOT_FOUND'
-        if room.host != username:
-            return None, 'HOST_ONLY'
-        if room.status == 'playing':
-            if _phase(room, now)['name'] != 'result':
-                return None, 'WRONG_PHASE'
-            s.execute(text(
-                "UPDATE ct_rooms SET status = 'lobby', updated_at = :u "
-                "WHERE code = :c AND status = 'playing' AND round = :r"),
-                {'u': datetime.now(timezone.utc).replace(tzinfo=None), 'c': code, 'r': room.round})
-            s.commit()
-    return state(code, username, now), None
+    return _rooms.reopen(code, username, lambda room: _phase(room, now)['name'] == 'result', now)
 
 
 # ── What one person may see ──────────────────────────────────────────────────

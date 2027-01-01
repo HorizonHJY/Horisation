@@ -52,6 +52,7 @@ async function scenario(name, width, fn, { theme = 'light', lang = 'zh', video, 
   const page = await context.newPage()
   page.setDefaultTimeout(10_000)
   await quietInit(page, lang, theme)
+  await page.addInitScript(() => { let last = 0; addEventListener('pointerup', (e) => { window.tapGap = e.timeStamp - last; last = e.timeStamp }, true) })
   if (width === 1024) await page.addInitScript(() => localStorage.setItem('archbay.nav', 'open'))
   if (video) await page.addInitScript(() => addEventListener('pointerdown', (e) => {          // a finger to see in the recording
     const dot = Object.assign(document.createElement('i'), { style: 'position:fixed;z-index:9999;width:38px;height:38px;margin:-19px;border-radius:50%;background:rgba(40,40,60,.28);border:2px solid rgba(255,255,255,.85);pointer-events:none;transition:opacity .25s' })
@@ -65,12 +66,22 @@ async function scenario(name, width, fn, { theme = 'light', lang = 'zh', video, 
   const cdp = ENGINE === 'chromium' ? await context.newCDPSession(page) : null
   const board = page.locator('.cp-stage .cp-board'), cells = board.locator('button.cp-cell')
   const middle = async (i) => { const b = await cells.nth(i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
+  const press = (at) => (view.hasTouch ? page.touchscreen.tap(...at) : page.mouse.click(...at))
   const hand = {
     board, cells, posts, server: server_,
     shot: tag => SHOTS && page.screenshot({ path: path.join(SHOTS, `${ENGINE === 'chromium' ? '' : `${ENGINE}-`}${width}-${theme}-${tag}.png`) }),
     mark: i => cells.nth(i).getAttribute('data-mark'),
-    async tap(i) { const at = await middle(i); await (view.hasTouch ? page.touchscreen.tap(...at) : page.mouse.click(...at)) },
-    async cat(i) { await hand.tap(i); await sleep(60); await hand.tap(i); await sleep(400) },
+    async tap(i) { await press(await middle(i)) },
+    /** Two quick taps. Where the browser itself took longer than the page's 320 ms between them they
+     *  were two single taps, which undo each other: tap again. */
+    async cat(i) {
+      const at = await middle(i)
+      for (let tries = 0; tries < 6; tries++) {
+        await Promise.all([press(at), sleep(60).then(() => press(at))])
+        await sleep(400)
+        if (await page.evaluate(() => window.tapGap) < 320) return
+      }
+    },
     /** A finger along these cells on the phone (Chromium), the mouse elsewhere. */
     async swipe(path_, pause = 12) {
       const points = await Promise.all(path_.map(middle)), line = points.slice(1).flatMap(([x, y], k) => Array.from({ length: 8 }, (_, s) => [points[k][0] + (x - points[k][0]) * (s + 1) / 8, points[k][1] + (y - points[k][1]) * (s + 1) / 8]))

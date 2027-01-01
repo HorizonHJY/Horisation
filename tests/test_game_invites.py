@@ -15,11 +15,12 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from Backend.Controller import (auth_controller, ct_db, friends_socket, game_invite_controller as ctl,   # noqa: E402
+from Backend.Controller import (auth_controller, ck_db, ct_db, friends_socket, game_invite_controller as ctl,   # noqa: E402
                                 gomoku_db, market_db, moderation_db, uc_controller, uc_db)
 
 ROOMS = {
     'cheese-thief': (lambda u: ct_db.create_room(u, u)['code'], lambda r, u: ct_db.join_room(r, u, u)),
+    'cat-king': (lambda u: ck_db.create_room(u, u)['code'], lambda r, u: ck_db.join_room(r, u, u)),
     'undercover':   (lambda u: uc_db.create_room(u, u)['code'], lambda r, u: uc_db.join_room(r, u, u)),
     'gomoku':       (lambda u: gomoku_db.create_room('', u)[0], gomoku_db.sit),
 }
@@ -29,10 +30,10 @@ ROOMS = {
 def site(tmp_path, monkeypatch):
     """ann is friends with bob and cat; eve is a stranger. site(user) is a signed-in browser."""
     engine = create_engine(f'sqlite:///{tmp_path}/t.db', connect_args={'check_same_thread': False})
-    for db in (market_db, moderation_db, ct_db, uc_db, gomoku_db):
+    for db in (market_db, moderation_db, ck_db, ct_db, uc_db, gomoku_db):
         monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine))
     monkeypatch.setattr(gomoku_db, 'engine', engine)
-    for base in (market_db.Base, moderation_db.Base, ct_db.Base, uc_db.Base):
+    for base in (market_db.Base, moderation_db.Base, ck_db.Base, ct_db.Base, uc_db.Base):
         base.metadata.create_all(engine)
     gomoku_db.init_gomoku_db()
     with market_db.Session() as s:

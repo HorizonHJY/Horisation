@@ -82,7 +82,7 @@
 
 ## 后端
 
-照 `uc_controller.py` / `uc_db.py` 的写法，没有改它们。
+房间码、座位、请出、房主接手、设置检查和等人页的接口在共用层 `party_rooms.py`、`party_routes.py`、`Backend/Service/party_settings.py`，和「谁是猫猫王」一起用。
 
 | 文件 | 内容 |
 |---|---|
@@ -127,10 +127,11 @@
 
 | 文件 | 内容 |
 |---|---|
-| `frontend/src/pages/CheeseThief.jsx` / `.css` | 页面：取状态、校时、各阶段面板、等人页的设置、夜里和选同伙的格子、口令、屏幕常亮 |
+| `frontend/src/pages/CheeseThief.jsx` / `.css` | 页面：各阶段面板、夜里和选同伙的格子、口令、屏幕常亮 |
 | `frontend/src/components/cheese/KitchenScene.jsx` | 厨房：一张 SVG，按白天的颜色画，夜色是一层罩在上面的蒙版（窗玻璃镂空）；月亮按钟点走，天亮换天色 |
 | `frontend/src/components/cheese/MouseArt.jsx` | 八种毛色、八种配件的小老鼠（睡着的全身、头像）、骰子、奶酪 |
-| `frontend/src/lib/cheeseThief.js` | 算术：取状态的间隔、校时、倒计时、画面该显示什么、现在是哪一句口令、设置的加减、链接 |
+| `frontend/src/components/party/PartyRoom.jsx` / `.css`、`lib/usePartyRoom.js`、`lib/partyRoom.js` | 和「谁是猫猫王」共用：入口、等人页、设置、倒计时条、再来一局、取状态、校时、链接 |
+| `frontend/src/lib/cheeseThief.js` | 算术：取状态的间隔、画面该显示什么、现在是哪一句口令 |
 | `frontend/src/lib/cheeseSound.js` | 铃声（Web Audio）和朗读（`speechSynthesis`）；`call()` 是唯一出声的口令入口 |
 
 - 等人、讨论、结果每 3 秒取一次状态，其余每 1 秒。倒计时用服务器时间：取往返最短的那次响应算偏差。
@@ -140,7 +141,7 @@
 
 ## 测试
 
-- `tests/test_cheese_thief.py`：124 项。时间表、口令三段、每个钟头等长（没人醒也一样）、设置的上下限和权限、改设置后各阶段时间、设置沿用到下一局、加一分钟（权限、连点只加一次、上限、窗口）、座位（换、抢、补列）、形象不重复、请出、房主接手、发牌、4–8 人每种同伙规则、奶酪哪个钟头消失、偷看的全部限制、并列、弃票、每个阶段每种身份不泄密、并发、每条路由未登录 401、HTTP 走完一局。
+- `tests/test_cheese_thief.py`：128 项。时间表、口令三段、每个钟头等长（没人醒也一样）、设置的上下限和权限、改设置后各阶段时间、设置沿用到下一局、加一分钟（权限、连点只加一次、上限、窗口）、座位（换、抢、补列）、形象不重复、请出、房主接手、发牌、4–8 人每种同伙规则、奶酪哪个钟头消失、偷看的全部限制、并列、弃票、每个阶段每种身份不泄密、并发、每条路由未登录 401、HTTP 走完一局。
 - `scripts/ct_simulate.py [N]`：4、5、6、7、8 人各 N 局（默认 200）走到结果，每局随机一组设置、随机加时，输赢和脚本里另写的一套判定对比。pytest 里同一段只跑每种 25 局（`CT_SIM_GAMES` 可调）。
 - `frontend/src/lib/__tests__/cheeseThief.test.js`：10 项，在 `npm test` 清单里。
 - `frontend/tests/cheese-thief-live.mjs`：真账号、真浏览器走一局（只接受本地地址）：房主改设置、客人看到；换座位、换形象、请出再进来；每个阶段截图；只有房主的手机说话且 16 句齐全；睡着的手机点不动格子；加一分钟；底栏在一局中让开；两屏比较。截图默认写到系统临时目录（`SHOT_DIR` 可改），不进仓库。
