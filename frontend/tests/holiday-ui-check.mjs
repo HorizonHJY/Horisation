@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { HOLIDAYS } from '../src/holiday/config.js'
-import { ensureServer, mockApi, quietInit, collectErrors, VIEWPORTS, printTable, sleep } from './smoke-lib.mjs'
+import { ensureServer, mockApi, quietInit, collectErrors, json, USER, VIEWPORTS, printTable, sleep } from './smoke-lib.mjs'
 
 if (!process.env.CHROME_PATH || !process.env.PLAYWRIGHT_MODULE) {
   throw new Error('Set CHROME_PATH to full Chromium and PLAYWRIGHT_MODULE to the installed Playwright module')
@@ -231,6 +231,59 @@ if (ids.includes('springFestival')) {
     await context.close()
   })
 }
+
+// ── The theme Horizon sets for the whole site: read at start, switched in System → Configuration ──
+const themed = async ({ site, loggedIn = true, width = 1440, route, day }) => {
+  const context = await browser.newContext({ viewport: VIEWPORTS[width] })
+  await mockApi(context, { loggedIn })
+  await context.route('**/api/auth/check-session', json({ ok: loggedIn, logged_in: loggedIn, user: loggedIn ? USER : undefined, site_theme: site }))
+  const puts = []
+  let refuse = false
+  await context.route('**/api/auth/site-theme', r => {
+    puts.push(r.request().postDataJSON().theme)
+    return refuse ? json({ ok: false, code: 'HORIZON_REQUIRED' }, 403)(r) : json({ ok: true })(r)
+  })
+  const page = await context.newPage()
+  if (day) await page.clock.setFixedTime(new Date(day))
+  const urls = []
+  page.on('request', r => urls.push(r.url()))
+  await quietInit(page, 'en', 'light')
+  await page.goto(base + route, { waitUntil: 'networkidle' })
+  return { context, page, puts, urls, refuse: () => { refuse = true }, on: () => page.evaluate(() => document.documentElement.dataset.holiday) }
+}
+for (const site of ids) await check(`site theme ${site}: sign-in page and home`, async () => {
+  for (const at of [{ loggedIn: false, route: '/login' }, { route: '/home' }]) {
+    const { context, page, on } = await themed({ site, ...at })
+    await page.waitForSelector('.holiday-decor', { state: 'attached' })
+    assert.equal(await on(), site)
+    await context.close()
+  }
+})
+await check('site theme none on Christmas Day: no holiday, nothing downloaded', async () => {
+  const { context, urls, on } = await themed({ site: 'none', route: '/home', day: '2026-12-25T18:00:00Z' })
+  assert.equal(await on(), undefined)
+  assert.deepEqual(holidayRequests(urls), [])
+  await context.close()
+})
+for (const width of [390, 1440]) await check(`site theme: switching in System at ${width}`, async () => {
+  const { context, page, puts, refuse, on } = await themed({ site: 'none', width, route: '/admin/system#config' })
+  const section = page.getByTestId('theme-section')
+  const option = key => section.locator('input').nth(['auto', 'none', ...HOLIDAYS.map(h => h.id)].indexOf(key))
+  assert.ok(await option('none').isChecked())
+  for (const id of ids) {
+    await option(id).click({ force: true })
+    await page.waitForFunction(v => document.documentElement.dataset.holiday === v, id)
+  }
+  await option('none').click({ force: true })
+  await page.waitForFunction(() => !document.documentElement.dataset.holiday)
+  assert.deepEqual(puts, [...ids, 'none'])
+  refuse()                                    // a refused switch changes nothing
+  await option(ids[0]).click({ force: true })
+  await page.waitForSelector('.alert-danger')
+  assert.ok(await option('none').isChecked())
+  assert.equal(await on(), undefined)
+  await context.close()
+})
 
 await browser.close()
 await server.stop()
