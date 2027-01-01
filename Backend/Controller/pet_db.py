@@ -5,7 +5,7 @@ chores a day, and a visitor's pat. Two tables:
 
   pets              — one row per owner. Name and breed can both change; it
                       stays the same cat. hunger / mood / bond are 0–100 and are stored as
-                      of `last_decay_day`: every read first rolls the meters
+                      of `last_decay_day`: the owner's every read first rolls the meters
                       forward by the days elapsed (DECAY per day each), so
                       there is no scheduler and a cat that nobody opened for a
                       month costs nothing until someone looks.

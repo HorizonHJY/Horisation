@@ -116,7 +116,7 @@ function BreedDialog({ pet, setPet, onClose }) {
 function Retired({ pet, setPet }) {
   const { t } = useI18n()
   return (
-    <section aria-labelledby="pet-retired-title">
+    <section className="pet-retired" aria-labelledby="pet-retired-title">
       <h2 id="pet-retired-title" className="pet-h">{t('pet.retiredTitle', { name: pet.name })}</h2>
       <BreedChange pet={pet} setPet={setPet} />
     </section>
@@ -315,7 +315,7 @@ export default function Pet() {
   const remarks = useFriendRemarks()
   const [friends, setFriends] = useState(null)      // those with a cat: {username, display_name, avatar_url, pet}
   const [failed, setFailed] = useState('')
-  const [petting, setPetting] = useState(null)      // whose cat the pat is on its way to
+  const [petting, setPetting] = useState(false)     // a pat is on its way
   const [toast, flash] = useToast(2200)
   const stageRef = useRef(null)
   const place = useRef(null)   // whose cat is on screen now, for an answer that comes after leaving
@@ -353,9 +353,9 @@ export default function Pet() {
 
   const pat = async () => {
     if (petting || friend.pet.touched_today) return
-    setPetting(visiting)
+    setPetting(true)
     const d = await api.post('/api/pet/pet', { username: visiting })
-    setPetting(null)
+    setPetting(false)
     const here = place.current === visiting
     if (!d.ok) { if (here) { flash(t('pet.petFailed')); loadFriends() } return }
     reads.current++
@@ -377,8 +377,8 @@ export default function Pet() {
           empty={t('pet.noFriends')} status={f => !f.pet.touched_today && t('pet.canPet')}
           onOpen={loadFriends} onVisit={visit} onHome={goHome} />
       </div>}
-      {friend && <Visit pet={friend.pet} busy={petting === visiting} onHome={goHome} onPet={() => stageRef.current.querySelector('[data-cat-live]').click()} />}
-      {!visiting && LOOKS[pet?.breed] && <Home pet={pet} setPet={show} flash={flash} />}
+      {friend && <Visit pet={friend.pet} busy={petting} onHome={goHome} onPet={() => stageRef.current.querySelector('[data-cat-live]').click()} />}
+      {!visiting && LOOKS[pet?.breed] && <Home pet={pet} setPet={show} flash={msg => { if (!place.current) flash(msg) }} />}
       {toast && <div className="pet-toast" role="status" aria-live="polite">{toast.msg}</div>}
     </div>
   )
