@@ -56,3 +56,12 @@ jobs:
           name: cat-puzzle-${{ matrix.engine }}
           path: ${{ runner.temp }}/cat-puzzle
           retention-days: 14
+      - name: Small copies of the stills in the log
+        if: always()
+        run: |
+          sudo apt-get install -y webp >/dev/null
+          cd "$RUNNER_TEMP/cat-puzzle"
+          for f in *.png; do cwebp -quiet -q 80 "$f" -o "${f%.png}.webp"; done
+          shopt -s nullglob
+          for f in *.webp *.webm; do echo "@@$f"; base64 -w 4000 "$f"; done
+          echo "@@end"
