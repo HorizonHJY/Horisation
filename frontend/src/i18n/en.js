@@ -4111,7 +4111,13 @@ const en = {
       "lastMove": "Last move: {stone} at ({row}, {col})",
       "computer": {
         "title": "Vs Computer",
-        "name": "Computer"
+        "name": "Computer",
+        "level": {
+          "label": "Level",
+          "easy": "Easy",
+          "medium": "Medium"
+        },
+        "start": "Start"
       },
       "online": {
         "title": "Online Gomoku",
