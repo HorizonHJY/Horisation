@@ -424,7 +424,7 @@ sign-up). `GK_PART=timeout` checks the loss after a drop; start that server with
 ## Cats in Place (`cat-puzzle-check.mjs`)
 
 Plays the puzzle with a mocked API at 390 and 1440, light and dark: taps, double
-taps, a swipe, hearts, a cleared level, the daily clock with a failed save, both
+taps, a swipe, hearts, a cleared level, the wait after twenty, the daily clock with a failed save, both
 leaderboards, the keyboard. CI runs it in Chromium and WebKit on every pull request
 that touches the game (`cat-puzzle-check.yml`) and keeps the stills and recordings
 as artifacts.

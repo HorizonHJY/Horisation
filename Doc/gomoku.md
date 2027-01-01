@@ -81,7 +81,7 @@ deactivated accounts are left out.
 | `frontend/src/lib/gomoku.js` | Cell names, clock text, sides, nearest crossing |
 | `frontend/src/lib/bgm.js`, `assets/gomoku-bgm.mp3` | The music of a room, from the first tap on; it follows the mute button |
 | `frontend/src/lib/gomokuArt.js` | The bamboo, tatami, walnut and the ink brush, drawn on canvas; no image files |
-| `frontend/src/lib/sound.js`, `gomokuSound.js` | Synthesised sounds; `sound.js` is shared with the farm. Mute is kept per browser |
+| `frontend/src/lib/sound.js`, `gomokuSound.js` | Synthesised sounds; `sound.js` is shared with the farm and Cats in Place. Mute is kept per browser |
 
 ### Socket events
 

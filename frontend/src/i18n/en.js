@@ -1572,6 +1572,8 @@ const en = {
   },
   "common": {
     "anonymous": "Anonymous",
+    "soundOn": "Turn sound on",
+    "soundOff": "Turn sound off",
     "close": "Close",
     "cancel": "Cancel",
     "delete": "Delete",
@@ -4118,16 +4120,10 @@ const en = {
         "daily": "Daily",
         "levels": "Levels cleared"
       },
-      "group": {
-        "start": "Starter",
-        "easy": "Easy",
-        "middle": "Medium",
-        "hard": "Hard",
-        "master": "Master"
-      },
+      "start": "Starter {n}/{of}",
       "level": "Level {n}",
-      "levelDone": "Level {n}, cleared",
-      "choose": "Choose a level",
+      "pause": "{n} levels done, more at {time}",
+      "all": "Every level cleared",
       "next": "Next level",
       "restart": "Restart",
       "begin": "Start",
@@ -4225,8 +4221,6 @@ const en = {
         "kick": "Remove",
         "host": "Host",
         "me": "You",
-        "soundOn": "Turn sound on",
-        "soundOff": "Turn sound off",
         "seatOpen": "Waiting for an opponent",
         "seatOpenShort": "Open seat",
         "waitingJoin": "Waiting for an opponent to join",
@@ -4463,7 +4457,6 @@ const en = {
     "plantedCount": "Planted on {n}",
     "stolenBubble": "{name} took {n}",
     "stolenBubbleMany": "{count} people, including {name}, took {n}",
-    "sound": { "on": "Sound on. Mute farm sounds", "off": "Sound off. Turn farm sounds on" },
     "fertilizerOwned": "Fertilizer: {n} · Use once per crop or fruit cycle",
     "harvestAll": {
       "button": "Harvest all ({n})",

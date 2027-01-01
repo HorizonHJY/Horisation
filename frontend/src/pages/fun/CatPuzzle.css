@@ -11,8 +11,7 @@
 .cp-play { display: grid; grid-template-columns: minmax(0, var(--cp-size)); gap: 16px; }
 .cp-top { display: grid; gap: 12px; }
 .cp-head { display: flex; align-items: center; gap: 12px; min-height: 44px; }
-.cp-title { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; background: none; color: var(--text-primary); font-family: inherit; font-size: 1.35rem; font-weight: 700; line-height: 1.4; }
-button.cp-title { min-height: var(--tap-min); }
+.cp-title { margin: 0; font-family: inherit; font-size: 1.35rem; font-weight: 700; line-height: 1.4; }
 .cp-day { display: flex; align-items: baseline; gap: 12px; }
 .cp-clock { font-size: 1.25rem; font-weight: 600; color: var(--text-secondary); }
 .cp-hearts { display: flex; gap: 8px; margin-left: auto; }
@@ -29,8 +28,9 @@ button.cp-title { min-height: var(--tap-min); }
 
 .cp-rules { display: flex; justify-content: space-between; gap: 16px; }
 .cp-rules .cp-board { flex: 0 1 var(--cp-rule, 88px); }
-.cp-foot { display: grid; }
+.cp-foot { display: grid; grid-template-columns: 1fr 48px; gap: 8px; }
 .cp-foot .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; font-weight: 600; }
+.cp-foot .btn:last-child { padding: 0; }
 
 /* ── The board ─────────────────────────────────────────────── */
 .cp-board {
@@ -78,18 +78,7 @@ button.cp-title { min-height: var(--tap-min); }
 }
 @keyframes cp-demo-tap { 0%, 9%, 14%, 19%, 30%, 70%, 100% { transform: none; } 11.5%, 17%, 34%, 66% { transform: scale(.84); } }
 
-/* ── Levels ────────────────────────────────────────────────── */
-.cp-levels { display: grid; gap: 24px; }
-.cp-group h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-family: inherit; font-size: 1rem; font-weight: 700; }
-.cp-group h3 span { font-weight: 500; color: var(--text-secondary); }
-.cp-group h3 strong { margin-left: auto; font-weight: 600; color: var(--text-secondary); }
-.cp-group__levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.cp-level { display: grid; place-items: center; height: 48px; padding: 0; border: 1px solid var(--border-medium); border-radius: 10px; background: var(--bg-surface); color: var(--text-primary); font-weight: 600; transition: background .15s ease; }
-.cp-level:hover { background: var(--bg-subtle); }
-.cp-level .cp-cat { width: 36px; height: 36px; filter: none; }
-.cp-level[aria-current] { border-color: var(--accent-text); box-shadow: 0 0 0 1px var(--accent-text); }
-
-/* ── Before the daily puzzle, and an empty leaderboard ─────── */
+/* ── Before the daily puzzle, between levels, an empty leaderboard ─ */
 .cp-cover { display: grid; justify-items: center; gap: 24px; padding: 64px 0; text-align: center; }
 .cp-cover .cp-cat { width: 128px; height: 128px; }
 .cp-cover .btn { min-width: 200px; min-height: 48px; font-weight: 600; }
@@ -128,14 +117,6 @@ button.cp-title { min-height: var(--tap-min); }
   .cp-stage { grid-area: 1 / 1 / 4 / 2; align-self: start; }
   .cp-top { gap: 24px; }
   .cp-rules { justify-content: flex-start; gap: 24px; }
-  aside.cp-levels { gap: 16px; align-content: start; }
-  aside .cp-group__levels { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
-  aside .cp-level { height: 36px; font-size: .88rem; }
-  aside .cp-level .cp-cat { width: 28px; height: 28px; }
-}
-@media (min-width: 992px) and (pointer: coarse) {
-  aside .cp-group__levels { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  aside .cp-level { height: var(--tap-min); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cp-page *, .cp-page *::before { animation: none !important; transition: none !important; }

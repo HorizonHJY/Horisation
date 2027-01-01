@@ -1565,6 +1565,8 @@ const zh = {
   },
   "common": {
     "anonymous": "匿名",
+    "soundOn": "打开声音",
+    "soundOff": "关闭声音",
     "close": "关闭",
     "cancel": "取消",
     "delete": "删除",
@@ -4057,16 +4059,10 @@ const zh = {
         "daily": "每日挑战",
         "levels": "闯关数量"
       },
-      "group": {
-        "start": "入门",
-        "easy": "简单",
-        "middle": "进阶",
-        "hard": "困难",
-        "master": "大师"
-      },
+      "start": "入门 {n}/{of}",
       "level": "第 {n} 关",
-      "levelDone": "第 {n} 关，已通过",
-      "choose": "选关",
+      "pause": "这 {n} 关闯完了，{time} 再来",
+      "all": "全部闯完了",
       "next": "下一关",
       "restart": "重来",
       "begin": "开始",
@@ -4162,8 +4158,6 @@ const zh = {
         "kick": "请出",
         "host": "房主",
         "me": "我",
-        "soundOn": "打开声音",
-        "soundOff": "关闭声音",
         "seatOpen": "等对手加入",
         "seatOpenShort": "空位",
         "waitingJoin": "等对手加入",
@@ -4400,7 +4394,6 @@ const zh = {
     "plantedCount": "已种 {n} 块",
     "stolenBubble": "{name}拿走了 {n} 个",
     "stolenBubbleMany": "{name}等 {count} 人拿走了 {n} 个",
-    "sound": { "on": "音效已开，点击静音", "off": "已静音，点击打开音效" },
     "fertilizerOwned": "化肥 {n} 份 · 每株作物或每茬果实限用一次",
     "harvestAll": {
       "button": "一键采收 ({n})",

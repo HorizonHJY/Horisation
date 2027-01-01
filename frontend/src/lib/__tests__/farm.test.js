@@ -235,6 +235,6 @@ test('a bubble for several thieves counts everyone once in both languages', () =
   assert.equal(translate('en', 'farm.stolenBubble', { name: 'Bo', n: 1 }), 'Bo took 1')
 })
 test('every new farm string exists in both languages', () => {
-  const keys = 'farm.stage.sprout farm.stage.growing farm.stage.ripe farm.detail.tapEmpty farm.detail.toNext farm.detail.toRipe farm.detail.witherIn farm.detail.wilting farm.menu.checking farm.locked.label farm.stolenBubble farm.stolenBubbleMany farm.sound.on farm.sound.off farm.scene.dusk farm.fx.uproot farm.fx.unlock farm.soil.1 farm.soil.2 farm.soil.3 farm.upgraded farm.menu.upgrade farm.menu.upgradeShort farm.menu.upgradeYes farm.menu.upgradeConfirm farm.menu.upgradeFaster farm.menu.upgradeNext farm.menu.upgradeFinal errors.PLOT_CHANGED'.split(' ')
+  const keys = 'farm.stage.sprout farm.stage.growing farm.stage.ripe farm.detail.tapEmpty farm.detail.toNext farm.detail.toRipe farm.detail.witherIn farm.detail.wilting farm.menu.checking farm.locked.label farm.stolenBubble farm.stolenBubbleMany common.soundOn common.soundOff farm.scene.dusk farm.fx.uproot farm.fx.unlock farm.soil.1 farm.soil.2 farm.soil.3 farm.upgraded farm.menu.upgrade farm.menu.upgradeShort farm.menu.upgradeYes farm.menu.upgradeConfirm farm.menu.upgradeFaster farm.menu.upgradeNext farm.menu.upgradeFinal errors.PLOT_CHANGED'.split(' ')
   for (const lang of ['en', 'zh']) for (const key of keys) assert.notEqual(translate(lang, key), key, lang + ' ' + key)
 })
