@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chicagoDay, holidayOn, previewOverride, activeHoliday, PREVIEW_KEY } from '../active.js'
 import { HOLIDAYS } from '../config.js'
+import en from '../../i18n/en.js'
+import zh from '../../i18n/zh.js'
 
 const TABLE = [
   { id: 'christmas', yearly: ['12-21', '12-27'] },
@@ -90,6 +92,21 @@ test('no storage and no query means the calendar decides', () => {
   assert.equal(activeHoliday({ now: new Date('2026-11-24T18:00:00Z'), holidays: TABLE }), null)
 })
 
+test('the site setting beats the calendar and loses to the preview', () => {
+  const june = new Date('2026-06-15T18:00:00Z'), xmas = new Date('2026-12-25T18:00:00Z')
+  const on = (now, site, search = '') => activeHoliday({ now, site, search, storage: memoryStorage(), holidays: TABLE })
+  assert.equal(on(june, 'moving'), 'moving')
+  assert.equal(on(xmas, 'moving'), 'moving')
+  assert.equal(on(xmas, 'none'), null)
+  assert.equal(on(xmas, 'moving', '?holiday=none'), null)
+  assert.equal(on(june, 'none', '?holiday=christmas'), 'christmas')
+  // Auto, a holiday since removed from the table, a setting that could not be read.
+  for (const site of ['auto', 'gone', undefined]) {
+    assert.equal(on(june, site), null)
+    assert.equal(on(xmas, site), 'christmas')
+  }
+})
+
 test('every holiday in the table is well formed', () => {
   const ids = new Set()
   for (const h of HOLIDAYS) {
@@ -97,6 +114,7 @@ test('every holiday in the table is well formed', () => {
     assert.equal(ids.has(h.id), false, `duplicate id ${h.id}`)
     ids.add(h.id)
     assert.equal(typeof h.load, 'function')
+    assert.ok(en.system.theme[h.id] && zh.system.theme[h.id], `${h.id} has no name for System → Configuration`)
     assert.ok(h.yearly || h.dates, `${h.id} has no dates`)
     if (h.yearly) for (const d of h.yearly) assert.match(d, /^\d{2}-\d{2}$/)
     for (const [year, range] of Object.entries(h.dates || {})) {

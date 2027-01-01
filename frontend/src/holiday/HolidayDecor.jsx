@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useReducer } from 'react'
+import { useAuth } from '../App'
 import { HOLIDAYS } from './config'
 import { activeHoliday } from './active'
 
@@ -13,12 +14,12 @@ import { activeHoliday } from './active'
  * `children` are what the slot shows on an ordinary day.
  */
 
-function currentHoliday() {
+function currentHoliday(site) {
   if (typeof window === 'undefined') return null
   let storage = null
   try { storage = window.sessionStorage || null } catch { /* blocked */ }
   // A test may render the shell with a bare `window`: no location, no storage.
-  return activeHoliday({ search: window.location?.search || '', storage, holidays: HOLIDAYS })
+  return activeHoliday({ search: window.location?.search || '', storage, site, holidays: HOLIDAYS })
 }
 
 // Read the preview parameter as the app starts: the first redirect (to the
@@ -42,25 +43,23 @@ function loadHoliday(id) {
 const RECHECK_MS = 15 * 60 * 1000
 
 export default function HolidayDecor({ slot, children = null }) {
-  const [id, setId] = useState(currentHoliday)
-  const [mod, setMod] = useState(() => (id ? modules.get(id) || null : null))
+  const { siteTheme } = useAuth()
+  const [, redraw] = useReducer(n => n + 1, 0)
+  const id = currentHoliday(siteTheme)
+  const mod = modules.get(id)
 
   // The day can change while the tab stays open: look again when the tab
   // comes back and now and then while it is in front.
   useEffect(() => {
-    const check = () => { if (!document.hidden) setId(currentHoliday()) }
+    const check = () => { if (!document.hidden) redraw() }
     const timer = setInterval(check, RECHECK_MS)
     document.addEventListener('visibilitychange', check)
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check) }
   }, [])
 
   useEffect(() => {
-    if (!id) { setMod(null); return undefined }
-    if (modules.has(id)) { setMod(modules.get(id)); return undefined }
-    let alive = true
-    loadHoliday(id).then((m) => { if (alive) setMod(m) })
-    return () => { alive = false }
-  }, [id])
+    if (id && !mod) loadHoliday(id).then(redraw)
+  }, [id, mod])
 
   // A holiday may restyle the three decorated surfaces; this is its hook.
   useEffect(() => {
@@ -70,7 +69,7 @@ export default function HolidayDecor({ slot, children = null }) {
   }, [id, mod])
 
   if (!id) return children
-  const Part = id && mod ? mod[slot] : null
+  const Part = mod?.[slot]
   if (!Part) return null
   return (
     <div

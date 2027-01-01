@@ -1,7 +1,7 @@
 # Home feature voting / 首页功能投票
 
 One poll at a time on the Home page. Horizon publishes it from System
-Management; every signed-in member can vote once.
+Management → Announcements (`/admin/system#notices`); every signed-in member can vote once.
 
 ## Rules
 

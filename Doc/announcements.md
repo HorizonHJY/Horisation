@@ -1,6 +1,6 @@
 # Site announcements
 
-Horizon curates plain-text notices in **System → Site announcements**. At least one
+Horizon curates plain-text notices in **System → Announcements** (`/admin/system#notices`). At least one
 Chinese/English title and one body are required; each reader sees their language,
 falling back to the other. Line breaks are preserved; HTML and Markdown are never
 rendered. Guests can read the Home card, but receive no banner or read state.

@@ -35,7 +35,7 @@ export const PAGES = [
   ['fun-tests', '/fun/tests'], ['fun-games', '/fun/games'], ['fun-party', '/fun/party'], ['truth-or-dare', '/fun/truth-or-dare'], ['undercover', '/fun/undercover'],
   ['friends', '/friends'], ['tarot', '/tarot'], ['hormemo', '/hormemo'], ['travel', '/travel'], ['travel-guides', '/travel/guides'],
   ['bill-split', '/bill-split'], ['gomoku', '/fun/gomoku-online'], ['profile', '/profile'], ['tarot-history', '/tarot/history'], ['tarot-deck', '/tarot/deck'], ['tarot-album', '/tarot/album'],
-  ['admin', '/admin'], ['system', '/admin/system'],
+  ['admin', '/admin'], ['system', '/admin/system'], ['system-notices', '/admin/system#notices'], ['system-config', '/admin/system#config'],
 ]
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null
 

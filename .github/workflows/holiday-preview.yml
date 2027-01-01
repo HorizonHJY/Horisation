@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - frontend/src/holiday/**
+      - frontend/src/pages/SystemManagement.jsx
       - frontend/tests/holiday-*.mjs
       - .github/workflows/holiday-preview.yml
 permissions:

@@ -342,6 +342,8 @@ function AuthProvider({ children }) {
   // Reported by check-session whether or not anyone is signed in, so the
   // local-instance marker is already correct on the login page.
   const [backendLocal, setBackendLocal] = useState(false)
+  // The holiday theme Horizon set for the whole site; 'auto' = by the calendar.
+  const [siteTheme, setSiteTheme] = useState('auto')
 
   useEffect(() => {
     api.get('/api/auth/check-session')
@@ -353,6 +355,7 @@ function AuthProvider({ children }) {
           setGuest(false)
         }
         setBackendLocal(Boolean(data.local_dev))
+        setSiteTheme(data.site_theme || 'auto')
       })
       .finally(() => setLoading(false))
   }, [])
@@ -417,6 +420,7 @@ function AuthProvider({ children }) {
       user, login, logout,
       guest, continueAsGuest,
       requireAuth, signUpPrompt, dismissSignUpPrompt,
+      siteTheme, setSiteTheme,
     }}>
       <LangProvider user={user} updateUser={setUser}>
         <EnvRibbon backendLocal={backendLocal} />

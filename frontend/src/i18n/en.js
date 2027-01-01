@@ -1389,6 +1389,18 @@ const en = {
     "allowInSettings": "Allow notifications in your browser settings."
   },
   "system": {
+    "tabs": {
+      "info": "Info",
+      "notices": "Announcements",
+      "config": "Configuration"
+    },
+    "theme": {
+      "heading": "Site theme",
+      "auto": "Auto",
+      "none": "Default",
+      "christmas": "Christmas",
+      "springFestival": "Spring Festival"
+    },
     "announcements": {
       "heading": "Site announcements",
       "create": "New announcement",
