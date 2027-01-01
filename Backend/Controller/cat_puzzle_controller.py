@@ -1,7 +1,7 @@
 """/api/cat-puzzle/* : 猫猫归位. Rules, clock and storage are in cat_puzzle_db.
 
-  GET  /levels             every level (region letters) + the ones I cleared
-  POST /levels/<n>         {cats}        clear a level
+  GET  /level              the level I have reached, or when the next ones open
+  POST /level/<n>          {cats}        clear it; the answer is the next one
   GET  /daily              today's puzzle, only once I have opened it
   POST /daily              open today's puzzle; the first time starts the clock
   POST /daily/clear        {day, cats}   the first clear sets the time
@@ -32,18 +32,18 @@ def _wrong():
     return jsonify({'ok': False, 'code': 'CAT_PUZZLE_WRONG', 'error': 'That is not the solution.'}), 400
 
 
-@cat_puzzle_bp.route('/levels', methods=['GET'])
+@cat_puzzle_bp.route('/level', methods=['GET'])
 @login_required
-def levels():
-    return jsonify({'ok': True, 'levels': db.LEVELS, 'cleared': db.cleared(_me())})
+def level():
+    return jsonify({'ok': True, **db.reached(_me())})
 
 
-@cat_puzzle_bp.route('/levels/<int:level>', methods=['POST'])
+@cat_puzzle_bp.route('/level/<int:n>', methods=['POST'])
 @login_required
-def clear_level(level):
-    if not 1 <= level <= len(db.LEVELS) or not db.clear_level(_me(), level, _body().get('cats')):
+def clear_level(n):
+    if not db.clear_level(_me(), n, _body().get('cats')):
         return _wrong()
-    return jsonify({'ok': True, 'cleared': db.cleared(_me())})
+    return jsonify({'ok': True, **db.reached(_me())})
 
 
 @cat_puzzle_bp.route('/daily', methods=['GET', 'POST'])

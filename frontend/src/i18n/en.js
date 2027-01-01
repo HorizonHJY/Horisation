@@ -4065,16 +4065,10 @@ const en = {
         "daily": "Daily",
         "levels": "Levels cleared"
       },
-      "group": {
-        "start": "Starter",
-        "easy": "Easy",
-        "middle": "Medium",
-        "hard": "Hard",
-        "master": "Master"
-      },
+      "start": "Starter {n}/{of}",
       "level": "Level {n}",
-      "levelDone": "Level {n}, cleared",
-      "choose": "Choose a level",
+      "pause": "{n} levels done, more at {time}",
+      "all": "Every level cleared",
       "next": "Next level",
       "restart": "Restart",
       "begin": "Start",

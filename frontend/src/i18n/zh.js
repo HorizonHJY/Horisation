@@ -4008,16 +4008,10 @@ const zh = {
         "daily": "每日挑战",
         "levels": "闯关数量"
       },
-      "group": {
-        "start": "入门",
-        "easy": "简单",
-        "middle": "进阶",
-        "hard": "困难",
-        "master": "大师"
-      },
+      "start": "入门 {n}/{of}",
       "level": "第 {n} 关",
-      "levelDone": "第 {n} 关，已通过",
-      "choose": "选关",
+      "pause": "这 {n} 关闯完了，{time} 再来",
+      "all": "全部闯完了",
       "next": "下一关",
       "restart": "重来",
       "begin": "开始",

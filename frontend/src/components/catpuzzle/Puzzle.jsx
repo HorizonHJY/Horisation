@@ -46,7 +46,7 @@ function Demo({ n, answer }) {
 /** One puzzle from the first mark to the last cat. Give it a `key`: another
  *  puzzle is another game. `onSolved(cats)` gets the column of the cat in each
  *  row. `next` takes the place of Restart once it is solved. */
-export default function Puzzle({ puzzle, head, onSolved, next, demo, children }) {
+export default function Puzzle({ puzzle, head, onSolved, next, demo }) {
   const { t } = useI18n()
   const [game, act] = useReducer(play, puzzle, start)
   const [touched, setTouched] = useState(false)
@@ -84,7 +84,6 @@ export default function Puzzle({ puzzle, head, onSolved, next, demo, children })
           </button>
         )}
       </div>
-      {children}
     </div>
   )
 }

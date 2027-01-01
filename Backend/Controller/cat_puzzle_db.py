@@ -2,13 +2,15 @@
 
 The puzzles are Backend/data/cat_levels.json, written by scripts/build-cat-levels.mjs,
 which proves that each has exactly one solution. So `solved` needs only the rules.
+Everybody is given the level they have reached: five to learn with, then the rest,
+of which LIMIT may be cleared every six hours.
 
   cat_clears   one row per person and level they cleared
   cat_dailies  one row per person and day they opened the daily puzzle; `ms` is how
                long the first clear took, and nothing changes it afterwards
 """
 
-from datetime import date
+from datetime import date, datetime, timedelta
 import json
 from pathlib import Path
 import time
@@ -17,11 +19,15 @@ from sqlalchemy import BigInteger, Column, Integer, String, func
 from sqlalchemy.dialects.sqlite import insert
 
 from Backend.Controller.market_db import Base, Session, User, engine
-from Backend.Service.ai.service import today_key
+from Backend.Service.ai.service import BUSINESS_TZ, today_key
 
 _SET = json.loads((Path(__file__).resolve().parents[1] / 'data' / 'cat_levels.json').read_text())
-LEVELS, DAILY = _SET['levels'], _SET['daily']
-LEADERS = 100
+START, LEVELS, DAILY = _SET['start'], _SET['levels'], _SET['daily']
+# By number, in the order they are played. The other numbers up to 100 were puzzles in
+# 1.1.60: their clears are kept, and those above 20 still count on the leaderboard.
+FIRST, COUNTS_ABOVE = 101, 20
+PUZZLES = {**{int(n): regions for n, regions in START.items()}, **dict(enumerate(LEVELS, FIRST))}
+LIMIT, LEADERS = 5, 100
 
 
 class CatClear(Base):
@@ -68,13 +74,37 @@ def solved(regions: str, cats) -> bool:
 
 # ── Levels ────────────────────────────────────────────────────────────────────
 
-def cleared(username) -> list:
+def _window() -> tuple:
+    """Start and end (epoch ms) of the running six hours: 0:00, 6:00, 12:00, 18:00 in Chicago."""
+    now = datetime.fromtimestamp(now_ms() / 1000, BUSINESS_TZ)
+    start = now.replace(hour=now.hour // 6 * 6, minute=0, second=0, microsecond=0)
+    return tuple(int(at.timestamp() * 1000) for at in (start, start + timedelta(hours=6)))
+
+
+def _clears(username) -> dict:
     with Session() as s:
-        return [n for n, in s.query(CatClear.level).filter_by(username=username).order_by(CatClear.level)]
+        return dict(s.query(CatClear.level, CatClear.at).filter_by(username=username).all())
+
+
+def reached(username) -> dict:
+    """The level this person is at, or when the next ones open, or nothing when all are cleared."""
+    clears = _clears(username)
+    level = next((n for n in PUZZLES if n not in clears), None)
+    if level is None:
+        return {}
+    if level < FIRST:
+        return {'level': level, 'regions': PUZZLES[level], 'number': list(PUZZLES).index(level) + 1, 'of': len(START)}
+    since, until = _window()
+    if sum(n >= FIRST and at >= since for n, at in clears.items()) >= LIMIT:
+        return {'limit': LIMIT, 'opens_at': until}
+    return {'level': level, 'regions': PUZZLES[level], 'number': sum(n > COUNTS_ABOVE for n in clears) + 1}
 
 
 def clear_level(username, level: int, cats) -> bool:
-    if not solved(LEVELS[level - 1], cats):
+    """Only the level they are at. One they already have is fine too: the answer may have got lost."""
+    if level not in PUZZLES or not solved(PUZZLES[level], cats):
+        return False
+    if level not in _clears(username) and reached(username).get('level') != level:
         return False
     with Session() as s:
         s.execute(insert(CatClear).values(username=username, level=level, at=now_ms()).on_conflict_do_nothing())
@@ -140,4 +170,5 @@ def levels_board(username) -> dict:
     count = func.count(CatClear.level).label('cleared')
     return _board(username, lambda s: s.query(*_WHO, count)
                   .join(CatClear, CatClear.username == User.username)
+                  .filter(CatClear.level > COUNTS_ABOVE)
                   .group_by(User.username).order_by(count.desc(), func.max(CatClear.at)))

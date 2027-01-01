@@ -1,10 +1,12 @@
 """猫猫归位: the server checks the answer and keeps the clock; the first clear of a day stands.
+It also says which level a person is at, and opens five every six hours.
 
-The puzzles themselves (one solution each, harder and harder) are checked in
+The puzzles themselves (one solution each, hard enough) are checked in
 frontend/src/lib/__tests__/catPuzzle.test.js, next to the solver.
 """
 import os
 import sys
+from datetime import datetime
 from itertools import permutations
 
 import pytest
@@ -33,6 +35,17 @@ def answer(regions):
     return place([])
 
 
+def chicago(at):
+    return int(datetime.fromisoformat(at).replace(tzinfo=db.BUSINESS_TZ).timestamp() * 1000)
+
+
+def keep(user, levels, at=0):
+    """Levels cleared earlier on."""
+    with db.Session() as s:
+        s.add_all(db.CatClear(username=user, level=n, at=at) for n in levels)
+        s.commit()
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     engine = create_engine(f'sqlite:///{tmp_path}/t.db')
@@ -47,7 +60,7 @@ def client(tmp_path, monkeypatch):
         s.add_all(market_db.User(username=u, password='x', role='user', display_name=u.upper()) for u in 'abc')
         s.commit()
     monkeypatch.setattr(auth_controller.user_manager, 'validate_session', lambda tok: tok and {'username': tok, 'role': 'user'})
-    now = {'ms': 1_000_000, 'day': '2027-01-01'}
+    now = {'ms': chicago('2027-01-01T14:00'), 'day': '2027-01-01'}
     monkeypatch.setattr(db, 'now_ms', lambda: now['ms'])
     monkeypatch.setattr(db, 'today_key', lambda: now['day'])
     app = Flask(__name__)
@@ -60,7 +73,11 @@ def client(tmp_path, monkeypatch):
             s['session_token'] = user
         r = c.open(f'/api/cat-puzzle{path}', method=method, json=body or None)
         return r.status_code, r.get_json()
-    call.now = now
+    def clear(user):
+        """Solves the level this person is at; the answer is where that leads."""
+        level = db.reached(user)['level']
+        return call(user, 'POST', f'/level/{level}', cats=answer(db.PUZZLES[level]))[1]
+    call.now, call.clear = now, clear
     return call
 
 
@@ -78,21 +95,60 @@ def test_solved_agrees_with_the_rules_on_every_arrangement():
 @pytest.mark.parametrize('cats', [None, 'abcde', [], [0, 1, 2, 3], [0, 0, 0, 0, 0], [0, 2, 4, 1, 9], [0, 2, 4, 1, -1],
                                   [0.0, 2, 4, 1, 3], [True, 2, 4, 1, 3], {'0': 1}, [[0], 2, 4, 1, 3]])
 def test_anything_else_is_wrong_not_an_error(client, cats):
-    status, body = client('a', 'POST', '/levels/1', cats=cats)
+    status, body = client('a', 'POST', '/level/1', cats=cats)
     assert (status, body['code']) == (400, 'CAT_PUZZLE_WRONG')
 
 
-def test_a_cleared_level_counts_once_and_only_for_its_owner(client):
-    assert client('a', 'GET', '/levels') == (200, {'ok': True, 'levels': db.LEVELS, 'cleared': []})
-    for level in (1, 1, 100):
-        assert client('a', 'POST', f'/levels/{level}', cats=answer(db.LEVELS[level - 1]))[0] == 200
-    assert client('a', 'GET', '/levels')[1]['cleared'] == [1, 100]
-    assert client('b', 'GET', '/levels')[1]['cleared'] == []
-    assert client('a', 'POST', '/levels/0', cats=[])[0] == client('a', 'POST', '/levels/101', cats=[])[0] == 400
+def test_everybody_gets_the_level_they_are_at_and_no_other(client):
+    first = {'ok': True, 'level': 1, 'regions': db.START['1'], 'number': 1, 'of': 5}
+    assert client('a', 'GET', '/level') == (200, first)
+    for ahead in (10, db.FIRST, 999):                                      # later, a regular one, none at all
+        assert client('a', 'POST', f'/level/{ahead}', cats=answer(db.PUZZLES.get(ahead, db.START['1'])))[0] == 400
+    assert client.clear('a')['number'] == 2
+    for _ in range(2):                                                     # sent again: same answer, one clear
+        assert client('a', 'POST', '/level/1', cats=answer(db.START['1']))[1]['number'] == 2
+    assert client('b', 'GET', '/level') == (200, first)
+    assert [client.clear('a').get('of') for _ in range(4)] == [5, 5, 5, None]
+    assert client('a', 'GET', '/level')[1] == {'ok': True, 'level': db.FIRST, 'regions': db.LEVELS[0], 'number': 1}
+
+
+@pytest.mark.parametrize('now, opens', [
+    ('2027-01-01T14:00', '2027-01-01T18:00'), ('2027-01-01T23:59', '2027-01-02T00:00'), ('2027-01-02T00:00', '2027-01-02T06:00'),
+    ('2027-03-14T00:30', '2027-03-14T06:00'), ('2027-11-07T00:30', '2027-11-07T06:00')])      # a night of five hours, one of seven
+def test_five_levels_every_six_hours(client, now, opens):
+    client.now['ms'] = chicago(now)
+    for _ in range(len(db.START) + 4):                                     # learning is free
+        client.clear('a')
+    client('a', 'POST', '/daily')
+    client('a', 'POST', '/daily/clear', day='2027-01-01', cats=answer(client('a', 'GET', '/daily')[1]['regions']))
+    used_up = {'ok': True, 'limit': 5, 'opens_at': chicago(opens)}
+    assert client.clear('a') == client('a', 'GET', '/level')[1] == used_up
+    sixth = db.FIRST + 5
+    assert client('a', 'POST', f'/level/{sixth}', cats=answer(db.PUZZLES[sixth]))[0] == 400
+    client.now['ms'] = chicago(opens) - 1
+    assert client('a', 'GET', '/level')[1] == used_up
+    client.now['ms'] += 1
+    assert client('a', 'GET', '/level')[1]['level'] == sixth
+    assert [client.clear('a').get('limit') for _ in range(5)] == [None] * 4 + [5]
+
+
+def test_clears_of_the_first_release_are_kept(client):
+    keep('a', range(1, 41))                                                # 20 to learn with, 20 that count
+    keep('b', [1, 2])
+    assert client('a', 'GET', '/level')[1] == {'ok': True, 'level': db.FIRST, 'regions': db.LEVELS[0], 'number': 21}
+    assert client('b', 'GET', '/level')[1]['level'] == 10
+    client.clear('a')
+    board = client('b', 'GET', '/leaderboard/levels')[1]
+    assert [(r['username'], r['cleared']) for r in board['rows']] == [('a', 21)] and board['me'] is None
+
+
+def test_after_the_last_level_there_is_nothing_left(client):
+    keep('a', db.PUZZLES)
+    assert client('a', 'GET', '/level') == (200, {'ok': True})
 
 
 def test_members_only(client):
-    for method, path in [('GET', '/levels'), ('POST', '/levels/1'), ('POST', '/daily'), ('POST', '/daily/clear'), ('GET', '/leaderboard/daily')]:
+    for method, path in [('GET', '/level'), ('POST', '/level/1'), ('POST', '/daily'), ('POST', '/daily/clear'), ('GET', '/leaderboard/daily')]:
         assert client('', method, path)[0] == 401
 
 
@@ -137,9 +193,11 @@ def test_daily_board_is_fastest_first(client):
 
 
 def test_levels_board_ties_go_to_who_got_there_first_and_a_deleted_account_is_gone(client):
-    for user, level in [('a', 1), ('b', 1), ('b', 2), ('a', 2), ('c', 3)]:
+    for user in 'abc':
+        keep(user, map(int, db.START))
+    for user in 'abbac':
         client.now['ms'] += 1
-        client(user, 'POST', f'/levels/{level}', cats=answer(db.LEVELS[level - 1]))
+        client.clear(user)
     _, board = client('a', 'GET', '/leaderboard/levels')
     assert [(r['username'], r['cleared']) for r in board['rows']] == [('b', 2), ('a', 2), ('c', 1)]
     assert board['me']['place'] == 2
