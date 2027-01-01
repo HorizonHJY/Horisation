@@ -84,7 +84,7 @@ function XpProgress({ xp }) {
     <div className='xp-card'>
       <div className='xp-card__row'>
         <span><span className='xp-card__total'>{xpNum}</span> {t('profile.xp.suffix')}
-          <button type='button' className='xp-card__guide' aria-label={t('farm.xpGuide.open')} onClick={() => setGuide(true)}><CircleAlert size={16} aria-hidden='true' /></button></span>
+          {xp.levels && <button type='button' className='xp-card__guide' aria-label={t('farm.xpGuide.open')} onClick={() => setGuide(true)}><CircleAlert size={16} aria-hidden='true' /></button>}</span>
         <span>{full ? t('profile.xp.maxLevel') : t('profile.xp.nextLevel', { name: nextName, xp: nextXpNum })}</span>
       </div>
       <div

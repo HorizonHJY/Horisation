@@ -30,7 +30,7 @@ export default function XpGuide({ level, levels, sources, onClose }) {
           <tbody>{levels.map(row => <tr key={row.level} aria-current={row.level === level || undefined}>
             <th scope="row">{row.level} · {levelName(row, lang)}{row.level === level && <span className="xp-guide__here">{t('farm.xpGuide.here')}</span>}</th>
             <td>{row.xp}</td>
-            <td>{row.crops.map(slug => t(`farm.crop.${slug}`)).join(t('farm.fx.listJoin')) || '—'}</td>
+            <td>{row.crops?.map(slug => t(`farm.crop.${slug}`)).join(t('farm.fx.listJoin')) || '—'}</td>
           </tr>)}</tbody>
         </table>
       </div>

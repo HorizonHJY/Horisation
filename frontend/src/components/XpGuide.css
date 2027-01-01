@@ -1,3 +1,4 @@
+.xp-guide > p { margin: 5px 0; }
 .xp-guide table { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .xp-guide caption { caption-side: top; padding: 0 0 6px; color: var(--text-primary); font-weight: 650; }
 .xp-guide th, .xp-guide td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--border-medium); color: var(--text-primary); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
