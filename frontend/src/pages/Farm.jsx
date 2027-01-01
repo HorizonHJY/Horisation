@@ -74,10 +74,8 @@ export default function Farm() {
     if (!alive.current || versions.current[key] !== version) return
     setFailures(prev => ({ ...prev, [key]: result.ok ? '' : errText(result, t) }))
     if (result.ok) setData(prev => ({ ...prev, [key]: result }))
-    else {
-      setNotice(errText(result, t))
-      if (key === 'visitor') setData(prev => ({ ...prev, visitor: null }))
-    }
+    else if (key === 'visitor') setData(prev => ({ ...prev, visitor: null }))
+    else if (key !== 'friends') setNotice(errText(result, t)) // these two say it where they stand
     return result
   }, [t])
 
@@ -90,7 +88,7 @@ export default function Farm() {
     if (READS.includes(view)) read(view)
   }, [view, read])
   useEffect(() => {
-    setBatch(null); setFailures(prev => ({ ...prev, visitor: '' }))
+    setBatch(null); setNotice(''); setFailures(prev => ({ ...prev, visitor: '' }))
     if (visiting) read('visitor', `u/${encodeURIComponent(visiting)}`)
     return () => { versions.current.visitor = (versions.current.visitor || 0) + 1 }
   }, [visiting, read])
@@ -201,11 +199,12 @@ export default function Farm() {
         // The plot is exactly as it was; the menu says why.
         if (menuRef.current != null && menuRef.current === body?.slot) setMenuError({ text: actionNotice, code: result.code, params: result.params })
       }
-      if (isBatch) setBatch(result)
+      if (isBatch) setBatch({ ...result, action })
       // Never retry a write: reconcile stale/raced/ambiguous responses by reading.
       const refreshes = [read('shop')]
       if (!result.ok || !Array.isArray(result.plots) || result.farm_xp_awarded) refreshes.push(read('me'))
       if (visiting) refreshes.push(read('visitor', `u/${encodeURIComponent(visiting)}`))
+      if (action === 'steal_all') refreshes.push(read('friends'))
       if (READS.includes(view)) refreshes.push(read(view))
       if (view !== 'warehouse' && ['harvest', 'harvest_all', 'steal_all', 'sell'].includes(action)) refreshes.push(read('warehouse'))
       await Promise.all(refreshes)
@@ -270,6 +269,8 @@ export default function Farm() {
   const crops = (data.shop?.categories || []).flatMap(c => c.items).filter(c => c.seed != null)
   const unavailable = key => failures[key] ? <div className="farm-empty"><p role="alert">{failures[key]}</p><button disabled={busy} onClick={() => read(key, key === 'visitor' ? `u/${encodeURIComponent(visiting)}` : key)}>{t('farm.retry')}</button></div> : <HandLoader />
   const goTab = key => { if (visiting) goHome(); setTab(key) }
+  // The phone's back button can change farms before the answer is in.
+  const batchOf = action => batch?.action === action ? batch : null
   const goWarehouse = () => { setMenuSlot(null); setMenuError(null); setNotice(''); setBatch(null); goTab('warehouse') }
   const goShop = item => { setNotice(''); setShopFocus(item); setTab('shop') }
   const toggleSound = () => { const on = !soundOn; sound.current.setOn(on); setSoundOn(on); if (on) { sound.current.unlock(); sound.current.play('plant') } }
@@ -298,7 +299,7 @@ export default function Farm() {
     {!me ? unavailable('me') : <div className="farm-panel" aria-busy={busy}>
       {/* One scene for both: going to a friend changes what stands on the land, and the drawer's button stays where it is. */}
       {onField && <section>
-        {visiting ? <FriendHead farm={farm} name={remarks[visiting]} block={thief?.block} onHome={goHome} /> : <h2 className="visually-hidden">{t('farm.tabs.my')}</h2>}
+        {visiting ? <FriendHead farm={farm} name={remarks[visiting]} block={thief?.block} onHome={() => goTab('my')} /> : <h2 className="visually-hidden">{t('farm.tabs.my')}</h2>}
         <FarmScene now={now} orchard={pits.length > 0}>
           {!visiting ? <PlotGrid effect={effect} highlightSlot={step === 'plant' || step === 'harvest' ? tutorialPlot?.slot : null} plots={me.plots || []} now={now} busy={busy || !data.shop}
             menuSlot={menuPlot ? menuSlot : null} pendingSlot={pendingSlot} bubbles={bubbles} onOpen={openMenu} locked={Math.max(0, MAX_PLOTS - fieldPlots(me.plots).length)} onLocked={() => goShop('plot')}
@@ -307,11 +308,11 @@ export default function Farm() {
             // Wild land of the same size, so nothing around the scene moves while the farm loads.
             : <div className="farm-visit-wait"><PlotGrid visitor plots={[]} now={now} pits={pits} locked={MAX_PLOTS} /><div>{unavailable('visitor')}</div></div>}
           <FriendDrawer friends={friends} error={failures.friends} current={visiting} disabled={busy} status={friend => friend.steal_count > 0 && t('farm.canSteal', { n: friend.steal_count })}
-            onOpen={() => read('friends')} onVisit={visit} onHome={goHome} />
+            onOpen={() => read('friends')} onVisit={visit} onHome={() => goTab('my')} />
         </FarmScene>
-        {visiting ? <div className="farm-bar farm-bar--visit">{farm && <StealAll {...thief} cap={farm.steal_cap} note="farm-steal-note" busy={busy} result={batch} onSteal={() => act('steal_all', { owner: visiting })} onSell={goWarehouse} />}</div>
+        {visiting ? <div className="farm-bar farm-bar--visit">{farm && <StealAll {...thief} cap={farm.steal_cap} note="farm-steal-note" busy={busy} result={batchOf('steal_all')} onSteal={() => act('steal_all', { owner: visiting })} onSell={goWarehouse} />}</div>
           : <div className="farm-bar">
-            <HarvestAll count={ripePlots(me.plots, now).length} busy={busy} result={batch} free={me.warehouse_cap - me.warehouse_count} onHarvest={() => act('harvest_all', {})} onSell={goWarehouse} />
+            <HarvestAll count={ripePlots(me.plots, now).length} busy={busy} result={batchOf('harvest_all')} free={me.warehouse_cap - me.warehouse_count} onHarvest={() => act('harvest_all', {})} onSell={goWarehouse} />
             <p className="farm-hint farm-scene-note">{t('farm.fertilizerOwned', { n: me.items?.fertilizer })}</p>
           </div>}
         {!visiting && failures.shop && unavailable('shop')}

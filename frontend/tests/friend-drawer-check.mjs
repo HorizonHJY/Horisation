@@ -36,6 +36,7 @@ async function open(lang, width, theme, { friends = FRIENDS, motion = 'reduce', 
     if (endpoint === 'log') return reply({ events: [] })
     if (endpoint === 'warehouse') return reply({ items: [], total: 23, cap: 200 })
     if (endpoint === 'friends') return state.failList ? reply({ code: 'RATE_LIMITED' }, 429) : reply({ friends })
+    if (endpoint === 'steal_all') { await new Promise(r => setTimeout(r, state.slow)); return reply({ stolen: [{ slot: 0, crop: 'carrot', gained: 1 }], gained: 1, skipped: [] }) }
     if (endpoint.startsWith('u/')) {
       if (state.slow) await new Promise(r => setTimeout(r, state.slow))
       const friend = friends.find(f => f.username === decodeURIComponent(endpoint.slice(2)))
@@ -131,6 +132,7 @@ async function refused(lang, width) {
   assert.equal(await page.locator('.farm-land[data-slot], [data-steal-all]').count(), 0)
   await shown(); await drawer.getByText(dict.friendDrawer.home, { exact: true }).click(); await home()
   assert.equal(where(), '/farm'); assert.ok(await button.isVisible())
+  assert.equal((await page.locator('.farm-notice').innerText()).trim(), '', 'the refusal does not follow you home')
   await done()
 }
 
@@ -143,6 +145,19 @@ async function empty(lang, width, theme) {
   state.failList = false
   await drawer.getByRole('button', { name: dict.common.retry }).click(); await drawer.getByText(dict.friendDrawer.empty).waitFor()
   assert.equal(await rows.count(), 0)
+  await done()
+}
+
+// The phone's back button while the steal is on its way: the answer is not told as a harvest of my own.
+async function backMidSteal() {
+  const { page, state, rows, shown, gone, at, home, done } = await open('zh', 390, 'light')
+  await shown(); await rows.first().click(); await gone(); await at('Mia')
+  state.slow = 800; state.requests.length = 0
+  await page.locator('[data-steal-all]').click()
+  await page.goBack(); await home()
+  await page.locator('.farm-panel[aria-busy="false"]').waitFor()
+  assert.ok(state.requests.includes('steal_all') && state.requests.includes('friends'), 'the list is read again before it is opened')
+  assert.equal(await page.locator('.farm-harvest-all-result').count(), 0)
   await done()
 }
 
@@ -185,6 +200,7 @@ try {
     for (const theme of ['light', 'dark']) await part(`${lang}-${width}-${theme}`, async () => { await walk(lang, width, theme); await empty(lang, width, theme) })
     await part(`refused-${lang}-${width}`, () => refused(lang, width))
   }
+  await part('back-mid-steal', backMidSteal)
   await part('swipe', swipe)
   if (out && process.env.RECORD) for (const [width, theme] of [[390, 'light'], [1440, 'dark']]) await part(`record-${width}`, () => record(width, theme))
 } finally { await browser.close(); await server.stop() }

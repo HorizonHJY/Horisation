@@ -993,10 +993,14 @@ def list_log(owner, limit=50):
     return {'events': events}
 
 
-def _open_to_theft(row, now):
-    """The plot has something for a friend who took nothing of this crop yet."""
-    return (plot_state(row, now) == 'ripe'
-            and _ready(row) <= now - timedelta(minutes=cfg.PROTECT_MINUTES)
+def _open_to_theft(row, now, taken):
+    """The plot has something for a friend; `taken` when they already had their share of this crop."""
+    if plot_state(row, now) != 'ripe':
+        return False
+    # An unsettled tree: its current fruit is whole, and ripened more than `fruit_every_hours` - protection ago.
+    if _missed_cycles(row, now):
+        return True
+    return (not taken and _ready(row) <= now - timedelta(minutes=cfg.PROTECT_MINUTES)
             and row.yield_left - cfg.STEAL_AMOUNT >= math.ceil(row.yield_total * cfg.OWNER_KEEP_RATIO))
 
 
@@ -1016,7 +1020,7 @@ def friend_farm(viewer, owner):
             plot = _plot_dict(row, now)
             stolen = (row.slot, row.crop_seq) in taken
             plot['stolen_by_me'] = stolen
-            plot['stealable'] = not stolen and has_space and count < cfg.STEAL_DAILY_CAP and _open_to_theft(row, now)
+            plot['stealable'] = has_space and count < cfg.STEAL_DAILY_CAP and _open_to_theft(row, now, stolen)
             for key in ('yield_left', 'yield_total', 'fertilizer_used'):
                 del plot[key]
             plots.append(plot)
@@ -1035,7 +1039,7 @@ def friends_overview(viewer):
         # One indexed IN query, rather than a separate farm query per friend.
         counts = dict.fromkeys(names, 0)
         for row in s.scalars(select(FarmPlot).where(FarmPlot.owner.in_(names)).order_by(FarmPlot.owner, FarmPlot.slot)):
-            if (row.owner, row.slot, row.crop_seq) not in taken and not _missed_cycles(row, now) and _open_to_theft(row, now):
+            if _open_to_theft(row, now, (row.owner, row.slot, row.crop_seq) in taken):
                 counts[row.owner] += 1
         friends = [{**identities.get(name, {'username': name, 'display_name': 'Member', 'avatar_url': None}),
                     'steal_count': count} for name, count in counts.items()]

@@ -68,8 +68,8 @@ def test_missed_cycle_table_and_pure_projection(social, hours, missed, state):
     assert db.get_me('a') == me  # settling again cannot skip another cycle
 
 
-@pytest.mark.parametrize(('hours', 'steal_count'), [(48.5, 1), (95.99, 1), (96, 0), (120, 0), (240, 0)])
-def test_friends_overview_does_not_count_or_settle_missed_durian(social, hours, steal_count):
+@pytest.mark.parametrize(('hours', 'steal_count'), [(48.1, 0), (48.5, 1), (95.99, 1), (96, 1), (120, 1), (215.99, 1), (240, 0)])
+def test_friends_overview_counts_what_the_farm_allows_without_settling(social, hours, steal_count):
     tree()
     social['now'] += timedelta(hours=hours)
     with db.Session() as s:
@@ -78,6 +78,7 @@ def test_friends_overview_does_not_count_or_settle_missed_durian(social, hours, 
     assert friend['steal_count'] == steal_count
     with db.Session() as s:
         assert s.execute(select(db.FarmPlot.__table__)).all() == before
+    assert sum(plot['stealable'] for plot in db.friend_farm('b', 'a')['plots']) == steal_count
 
 
 def test_friend_can_steal_each_cycle_and_half_keep_remains(social):

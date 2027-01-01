@@ -32,4 +32,7 @@
 @keyframes friend-drawer-out { to { opacity: 0; } }
 @keyframes friend-drawer-in { from { transform: translateX(100%); } }
 @keyframes friend-drawer-away { to { transform: translateX(100%); } }
-@media (prefers-reduced-motion: reduce) { .friend-drawer-backdrop, .friend-drawer__panel { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .friend-drawer-backdrop, .friend-drawer__panel { animation: none !important; }
+  .friend-drawer-backdrop.is-closing { visibility: hidden; }
+}
