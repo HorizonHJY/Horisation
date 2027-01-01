@@ -14,6 +14,8 @@ import Modal, { ConfirmDialog } from '../components/Modal'
 import MeetupTimePicker, { fmtMeetupAt, meetupStatusLabel, MEETUP_STATUS_TONE } from '../components/MeetupTimePicker'
 import { pick, useI18n, usePageTitle, errText } from '../i18n'
 import OfferSheet from '../components/OfferSheet'
+import DealBar from '../components/DealBar'
+import { publishListing, refreshListing, useListings } from '../lib/listingSnapshots'
 import { isOfferExpired } from '../lib/offers'
 import { nameForMe } from '../lib/friendName'
 import { parseTs } from '../i18n/fmt'
@@ -86,12 +88,13 @@ function parseImageMessage(text) {
 // card in the history is always something the server decided to say.
 //   interest               — a buyer tapped "Message seller" about a listing
 //   reserved               — the seller held a listing for this buyer
+//   sold / sold_update     — the seller sold it to this buyer / took that back
 //   meetup / meetup_update — a proposed time and its answer
 //   contact_request        — "may I see your contact?" with Accept / Deny
 //   contact                — the owner's stored contact fields (a share, or an Accept)
 //   contact_request_update — a Deny, folded back into the request card
 //   tarot_gift             — a spare tarot card given to this friend
-const SYS_KINDS = ['interest', 'reserved', 'offer_update', 'offer', 'meetup_update', 'meetup',
+const SYS_KINDS = ['interest', 'reserved', 'sold_update', 'sold', 'offer_update', 'offer', 'meetup_update', 'meetup',
                    'contact_request_update', 'contact_request', 'contact', 'tarot_gift']
 function parseSystemMessage(text) {
   if (typeof text !== 'string' || !text.startsWith('[sys:')) return null
@@ -100,110 +103,45 @@ function parseSystemMessage(text) {
   try {
     const data = JSON.parse(text.slice(`[sys:${kind}]`.length))
     if (!data || typeof data !== 'object') return null
-    if ((kind === 'interest' || kind === 'reserved') && !data.listing_id) return null
+    if (['interest', 'reserved', 'sold', 'sold_update'].includes(kind) && !data.listing_id) return null
     if ((kind === 'offer' || kind === 'offer_update') && (!data.offer_id || !data.listing_id)) return null
     return { kind, data }
   } catch (_) { return null }
 }
 
-// Live listing state for the chat cards. Interest cards are a snapshot of
-// the moment the buyer tapped; the seller's buttons under it must reflect
-// what the listing is *now* (sold? paused? already held for someone else?).
-// One fetch per listing per page load, shared across every card for it, and
-// a reserve from one card updates all of them.
-const listingSnapshots = new Map()      // id -> { loading, listing }
-const snapshotListeners = new Set()
-function publishSnapshot(id, entry) {
-  listingSnapshots.set(id, entry)
-  snapshotListeners.forEach(fn => fn())
-}
-function useListingSnapshot(id) {
-  const [, bump] = useState(0)
-  useEffect(() => {
-    const fn = () => bump(n => n + 1)
-    snapshotListeners.add(fn)
-    return () => snapshotListeners.delete(fn)
-  }, [])
-  useEffect(() => {
-    if (!id || listingSnapshots.has(id)) return
-    publishSnapshot(id, { loading: true, listing: null })
-    api.get(`/api/market/listings/${encodeURIComponent(id)}?track=0`)
-      .then(d => publishSnapshot(id, { loading: false, listing: d.ok ? d.listing : null }))
-      .catch(() => publishSnapshot(id, { loading: false, listing: null }))
-  }, [id])
-  return listingSnapshots.get(id) || { loading: true, listing: null }
-}
-
-// Seller-side quick replies under a received interest card. Two taps cover
-// the two things a seller actually says back: "still here" and "it's yours".
-function InterestSellerActions({ listingId, me, partner, sendText, flash }) {
+// Under a received interest card: the seller's one-tap answer, or why the item
+// is no longer up for it. Reserving and selling are in the DealBar on top.
+function InterestSellerActions({ listingId, me, sendText }) {
   const { t } = useI18n()
-  const { loading, listing } = useListingSnapshot(listingId)
-  const [busy, setBusy] = useState(false)
-  if (loading || !listing) return null
-  if (listing.seller_username !== me) return null   // not my item: nothing to offer
+  const [listing] = useListings([listingId])
+  if (listing?.seller_username !== me) return null   // not my item: nothing to offer
 
-  const btn = {
-    fontSize: '.74rem', padding: '3px 9px', borderRadius: 999, lineHeight: 1.3,
-    border: '1px solid var(--border-medium)', background: 'var(--surface-soft, transparent)',
-    color: 'var(--text-primary)', cursor: 'pointer',
-  }
-  const note = { fontSize: '.72rem', color: 'var(--text-muted)' }
-  const heldForPartner = listing.status === 'reserved' && listing.reserved_for === partner
-
-  let reason = null
-  if (listing.status === 'sold')   reason = t('friends.card.alreadySold')
-  else if (listing.status === 'paused') reason = t('friends.card.paused')
-  else if (listing.status === 'reserved' && listing.reserved_for && !heldForPartner)
-    reason = t('market.enum.status.reserved')
-  else if (listing.status !== 'active' && listing.status !== 'reserved') reason = t('friends.card.notAvailable')
-
-  const reserve = async () => {
-    setBusy(true)
-    try {
-      const d = await api.put(`/api/market/listings/${encodeURIComponent(listingId)}/reserve`, { buyer: partner })
-      if (d.ok) publishSnapshot(listingId, { loading: false, listing: d.listing })
-      else flash(d.error || t('friends.card.reserveFailed'), 'danger')
-    } catch (_) { flash(t('friends.card.reserveFailed'), 'danger') }
-    setBusy(false)
-  }
-
+  const note = listing.status === 'sold' ? t('friends.card.alreadySold')
+    : listing.status === 'paused' ? t('friends.card.paused')
+    : listing.status === 'reserved' && listing.reserved_for ? t('market.enum.status.reserved')
+    : !['active', 'reserved'].includes(listing.status) ? t('friends.card.notAvailable') : null
   return (
-    <div className="fr-interest-actions" role="group" aria-label={t('friends.card.replyToInterest')}
-         style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
-      {reason ? (
-        <span style={note}><i className="fas fa-lock me-1" aria-hidden="true" />{reason}</span>
-      ) : heldForPartner ? (
-        <button type="button" style={{ ...btn, cursor: 'default', opacity: .75,
-                                        background: 'var(--badge-good-bg)', borderColor: 'transparent',
-                                        color: 'var(--badge-good-fg)' }} disabled aria-disabled="true">
-          <i className="fas fa-lock me-1" aria-hidden="true" />{t('market.enum.status.reserved')}
-        </button>
-      ) : (
-        <>
-          <button type="button" style={btn} disabled={busy}
-                  onClick={() => sendText(t('friends.card.stillAvailableMsg'))}>
-            {t('friends.card.stillAvailable')}
-          </button>
-          <button type="button" style={btn} disabled={busy} onClick={reserve}>
-            {busy ? t('friends.card.reserving') : t('friends.card.reserveForThem')}
-          </button>
-        </>
-      )}
+    <div className="fr-interest-actions">
+      {note ? <span><i className="fas fa-lock me-1" aria-hidden="true" />{note}</span>
+            : <button type="button" onClick={() => sendText(t('friends.card.stillAvailableMsg'))}>{t('friends.card.stillAvailable')}</button>}
     </div>
   )
 }
 
 function renderMessageContent(content, isMe, navigate, ctx) {
   const sys = parseSystemMessage(content)
-  if (sys && sys.kind === 'reserved') {
+  if (sys?.kind === 'sold_update') return <div className="fr-deal-note">{ctx.t('friends.preview.saleUndone', { title: sys.data.title })}</div>
+  if (sys && (sys.kind === 'reserved' || sys.kind === 'sold')) {
     const d = sys.data
+    const undone = sys.kind === 'sold' && ctx.undoneDeals.has(d.deal_id)
+    const icon = sys.kind === 'reserved' ? 'fa-lock' : undone ? 'fa-rotate-left' : 'fa-circle-check'
+    const tone = undone ? 'neutral' : 'good'
     const price = typeof d.price === 'number' ? `$${d.price.toFixed(2).replace(/\.00$/, '')}` : null
     const href = `/market/l/${encodeURIComponent(d.listing_id)}`
     const iAmBuyer = ctx?.me && d.buyer === ctx.me
-    const headline = iAmBuyer
-      ? ctx.t('friends.card.reservedForYou')
-      : ctx.t('friends.card.youReserved')
+    const headline = ctx.t(undone ? 'friends.card.saleUndone'
+      : sys.kind === 'sold' ? (iAmBuyer ? 'friends.card.youBought' : 'friends.card.youSold')
+      : iAmBuyer ? 'friends.card.reservedForYou' : 'friends.card.youReserved')
     return (
       <a href={href} className="fr-reserved-card"
          onClick={(e) => {
@@ -215,7 +153,7 @@ function renderMessageContent(content, isMe, navigate, ctx) {
          style={{ textDecoration: 'none', display: 'block', minWidth: 220 }}>
         <div style={{
           display: 'flex', gap: 10, alignItems: 'center',
-          background: 'var(--badge-good-bg)', border: '1px solid var(--badge-good-fg)',
+          background: `var(--badge-${tone}-bg)`, border: `1px solid var(--badge-${tone}-fg)`,
           borderRadius: 10, padding: '8px 10px',
         }}>
           {d.thumb
@@ -224,12 +162,12 @@ function renderMessageContent(content, isMe, navigate, ctx) {
                    onError={e => { e.currentTarget.style.display = 'none' }} />
             : <span aria-hidden="true" style={{ width: 44, height: 44, borderRadius: 8, flexShrink: 0,
                                                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                                                background: 'rgba(0,0,0,.06)', color: 'var(--badge-good-fg)' }}>
-                <i className="fas fa-lock" /></span>}
+                                                background: 'rgba(0,0,0,.06)', color: `var(--badge-${tone}-fg)` }}>
+                <i className={`fas ${icon}`} /></span>}
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: '.68rem', textTransform: 'uppercase', letterSpacing: '.08em',
-                          color: 'var(--badge-good-fg)', fontWeight: 700, marginBottom: 2 }}>
-              <i className="fas fa-lock me-1" aria-hidden="true" />{headline}
+                          color: `var(--badge-${tone}-fg)`, fontWeight: 700, marginBottom: 2 }}>
+              <i className={`fas ${icon} me-1`} aria-hidden="true" />{headline}
             </div>
             <div style={{ fontWeight: 700, fontSize: '.9rem', color: 'var(--text-primary)', lineHeight: 1.3 }}>
               {d.title}
@@ -282,8 +220,7 @@ function renderMessageContent(content, isMe, navigate, ctx) {
         </a>
         {/* Only the receiving side (the seller) gets the quick replies. */}
         {!isMe && ctx?.me && ctx?.partner && (
-          <InterestSellerActions listingId={d.listing_id} me={ctx.me} partner={ctx.partner}
-                                 sendText={ctx.sendText} flash={ctx.flash} />
+          <InterestSellerActions listingId={d.listing_id} me={ctx.me} sendText={ctx.sendText} />
         )}
       </>
     )
@@ -749,6 +686,8 @@ function ContactDeclinedLine({ data, me }) {
 function sysPreview(sys, t, fmt, lang) {
   switch (sys.kind) {
     case 'reserved':               return t('friends.preview.reserved', { title: sys.data.title })
+    case 'sold':                   return t('friends.preview.sold', { title: sys.data.title })
+    case 'sold_update':            return t('friends.preview.saleUndone', { title: sys.data.title })
     case 'offer':
     case 'offer_update':           return t('friends.preview.offer', { amount: fmt.money(sys.data.amount), title: sys.data.title || sys.data.listing_title || '' })
     case 'meetup':
@@ -1153,12 +1092,8 @@ export default function Friends() {
       const sys = parseSystemMessage(msg.content)
       if (sys && (sys.kind === 'offer' || sys.kind === 'offer_update')) {
         setOfferStates(previous => mergeOfferRows(previous, [sys.data]))
-        if (sys.data.status === 'accepted' || ['listing_fixed', 'listing_unavailable'].includes(sys.data.decline_reason)) {
-          api.get(`/api/market/listings/${encodeURIComponent(sys.data.listing_id)}?track=0`)
-            .then(d => publishSnapshot(sys.data.listing_id, { loading: false, listing: d.ok ? d.listing : null }))
-            .catch(() => {})
-        }
       }
+      if (sys && ['offer_update', 'reserved', 'sold', 'sold_update'].includes(sys.kind)) refreshListing(sys.data.listing_id)
       const chat = activeChatRef.current
       const [sa, sb] = msg.room_key.split(':')
       const other = sa === user.username ? sb : sa
@@ -1689,7 +1624,7 @@ export default function Friends() {
       throw new Error(errText(res, t, 'friends.card.offerActionFailed'))
     }
     if (res.offer) setOfferStates(previous => mergeOfferRows(previous, [res.offer]))
-    if (res.listing) publishSnapshot(offer.listing_id, { loading: false, listing: res.listing })
+    if (res.listing) publishListing(offer.listing_id, res.listing)
     await refreshOffers().catch(() => {})
     flash(t(action === 'accept' ? 'market.offer.accepted' : action === 'decline' ? 'market.offer.declined' : 'market.offer.withdrawn'))
   }
@@ -1697,7 +1632,7 @@ export default function Friends() {
     if (action === 'accept') {
       const res = await api.get(`/api/market/listings/${encodeURIComponent(offer.listing_id)}?track=0`)
       if (!res.ok || !res.listing) throw new Error(errText(res, t, 'friends.card.offerActionFailed'))
-      publishSnapshot(offer.listing_id, { loading: false, listing: res.listing })
+      publishListing(offer.listing_id, res.listing)
       if (res.listing.status === 'reserved' && res.listing.reserved_for && res.listing.reserved_for !== offer.buyer) {
         setOfferAcceptTarget({ ...offer, held_for_display: res.listing.reserved_for_display || t('common.member') })
         return
@@ -1738,26 +1673,18 @@ export default function Friends() {
   // same picker (default now + 1 h). The server supersedes the old slot.
   const openMeetupPicker = () => setMeetupPickerOpen(true)
 
-  // Prefer the attached draft, then the latest listing-related card in this room.
-  const chatListingId = () => {
-    if (interestDraft?.listingId) return interestDraft.listingId
-    for (let i = chatHistory.length - 1; i >= 0; i--) {
-      const sys = parseSystemMessage(chatHistory[i].content)
-      if (sys && ['meetup', 'meetup_update', 'offer', 'offer_update', 'interest', 'reserved'].includes(sys.kind) && sys.data.listing_id) {
-        return sys.data.listing_id
-      }
-    }
-    return null
-  }
+  // The listings this chat is about: the attached draft, then the cards, latest first.
+  const chatListingIds = [...new Set([interestDraft?.listingId,
+    ...chatHistory.map(m => parseSystemMessage(m.content)?.data.listing_id).reverse()].filter(Boolean))]
 
-  const { listing: offerListing } = useListingSnapshot(activeChat ? chatListingId() : null)
+  const [offerListing] = useListings(chatListingIds.slice(0, 1))
   const canMakeOffer = !!(activeChat && offerListing?.negotiable && offerListing.seller_username === activeChat.username &&
     offerListing.seller_username !== user.username && ['active', 'reserved'].includes(offerListing.status))
 
   // Returns false to keep the picker open on failure.
   const proposeMeetup = async (atUtc) => {
     if (!activeChat) return false
-    const listing_id = chatListingId()
+    const [listing_id] = chatListingIds
     if (!listing_id) {
       flash(t('friends.toast.noListing'), 'danger')
       return false
@@ -2378,6 +2305,9 @@ export default function Friends() {
                 )
               })()}
 
+              <DealBar key={activeChat.username} partner={activeChat.username} partnerName={nameOf(activeChat)}
+                       listingIds={chatListingIds} flash={flash} />
+
               {/* Upcoming accepted meetup banner */}
               {(() => {
                 // The latest update per meetup wins: an accepted slot that was
@@ -2444,9 +2374,11 @@ export default function Friends() {
                   const meetupStatus = {}
                   const offerStatus = { ...offerStates }
                   const contactStatus = {}
+                  const undoneDeals = new Set()
                   for (const mm of chatHistory) {
                     const ss = parseSystemMessage(mm.content)
                     if (!ss) continue
+                    if (ss.kind === 'sold_update') undoneDeals.add(ss.data.deal_id)
                     if (ss.kind === 'offer_update') offerStatus[ss.data.offer_id] = ss.data
                     if (ss.kind === 'meetup_update' && ss.data?.meetup_id) {
                       meetupStatus[ss.data.meetup_id] = ss.data.status
@@ -2471,7 +2403,7 @@ export default function Friends() {
                     }
                     const sysMsg = parseSystemMessage(m.content)
                     const isCard = !!parseJoinUrl(m.content) ||
-                      (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update', 'tarot_gift'].includes(sysMsg.kind))
+                      (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update', 'tarot_gift', 'reserved', 'sold', 'sold_update'].includes(sysMsg.kind))
                     const state  = m._state
                     const stateCls = state === 'sending' ? ' is-pending'
                                    : state === 'failed'  ? ' is-failed'
@@ -2492,7 +2424,7 @@ export default function Friends() {
                           { t, me: user.username, partner: activeChat?.username, sendText, flash, onMeetupRespond, meetupStatus,
                             offerStatus, onOfferRespond, onOfferWithdraw: offer => updateOffer(offer, 'withdraw'),
                             onMeetupCancel: setMeetupCancelTarget, onMeetupReschedule: openMeetupPicker,
-                            contactStatus, onContactRespond: respondContact })}
+                            contactStatus, undoneDeals, onContactRespond: respondContact })}
                         <small>
                           {fmt.time(m.created_at)}
                           {state === 'sending' && <> · <i className="fas fa-clock" aria-hidden="true" /> {t('friends.pane.sending')}</>}

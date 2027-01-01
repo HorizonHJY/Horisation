@@ -3136,6 +3136,43 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .fr-newpill__btn:hover { background: var(--accent-solid-hover); }
 .fr-newpill__btn > i { font-size: .8rem; }
+/* Deal bar: the item this chat is about and the next step for me, between the
+   chat head and the messages (DealBar.jsx). */
+.fr-deals { flex: 0 0 auto; max-height: 40vh; overflow-y: auto; background: var(--bg-surface); border-bottom: 1px solid var(--border-soft); }
+.fr-deal { display: flex; align-items: center; gap: 8px; padding: 8px 16px; }
+.fr-deal + .fr-deal { border-top: 1px solid var(--border-soft); }
+.fr-deal > .btn { flex: 0 0 auto; min-height: 36px; padding-inline: 8px; }
+.fr-deal__item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
+.fr-deal__img {
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: var(--radius-sm); object-fit: cover;
+  display: flex; align-items: center; justify-content: center; background: var(--bg-subtle); color: var(--text-muted);
+}
+.fr-deal__text { min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: .78rem; color: var(--text-muted); }
+.fr-deal__text > b { font-size: .88rem; font-weight: 600; line-height: 1.2; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-deal__text > span { display: flex; align-items: center; gap: 8px; line-height: 1.2; white-space: nowrap; overflow: hidden; }
+.fr-deal__text .fr-chip--xs { margin: 0; padding: 0 8px; }
+.fr-deal__more {
+  flex: 0 0 auto; min-width: var(--tap-min); min-height: var(--tap-min); margin: 0 -12px 0 -4px; padding: 0 4px;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  border: 0; background: none; color: var(--text-muted); font-size: .78rem;
+}
+@media (hover: none), (max-width: 1023.98px) { .fr-deal > .btn { min-height: var(--tap-min); } }
+@media (max-width: 359.98px) { .fr-deal__img { display: none; } }   /* the title needs the room */
+.fr-deal-note { font-size: .78rem; color: var(--text-muted); }
+/* Under a received interest card: the seller's quick answer, or why the item is gone. */
+.fr-interest-actions { margin-top: 8px; font-size: .78rem; color: var(--text-muted); }
+.fr-interest-actions button {
+  min-height: 32px; padding: 4px 12px; border: 1px solid var(--border-medium); border-radius: 999px;
+  background: var(--bg-surface); color: var(--text-primary); font-weight: 600;
+}
+@media (pointer: coarse) { .fr-interest-actions button, .mk-review .btn { min-height: var(--tap-min); } }
+
+/* The review form: a card on the Market and profile pages, the whole sheet in a dialog. */
+.mk-review { margin-bottom: 16px; padding: 16px; background: var(--bg-surface); border: 1px solid var(--border-soft); border-radius: var(--radius-md); }
+.modal-content > .mk-review { margin: 0; border: 0; overflow-y: auto; }
+.mk-review__star { min-width: 40px; min-height: var(--tap-min); padding: 0; border: 0; background: none; font-size: 1.5rem; line-height: 1; color: var(--border-medium); }
+.mk-review__star.is-on { color: #d6a73a; }
+
 /* Interest draft: a listing attached to the next outgoing message, shown
    above the composer so the user can preview, click through to the item, or
    cancel. Not sent until the send button fires. */

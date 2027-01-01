@@ -50,6 +50,9 @@ jobs:
       - name: Sections, quotes, reactions, recall, long press (WebKit)
         if: ${{ !cancelled() }}
         run: BROWSER=webkit node tests/chat-actions-check.mjs
+      - name: Reserve, sold, undo, review (Chromium, then WebKit)
+        if: ${{ !cancelled() }}
+        run: node tests/chat-deal-check.mjs && BROWSER=webkit node tests/chat-deal-check.mjs
       - name: New-message pill
         if: ${{ !cancelled() }}
         run: node tests/chat-new-pill-check.mjs
