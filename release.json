@@ -1,8 +1,8 @@
 {
-  "version": "1.1.59",
-  "display": "1.1.59",
-  "git_sha": "87d80537",
-  "released_at": "2027-01-01T19:53:10Z",
-  "summary_zh": "农场的好友换成了右侧抽屉，点一下头像就到他家，看下一家不用先回来。",
-  "summary_en": "Friends on the farm now open in a drawer on the right, so one tap takes you to a friend's farm and on to the next."
+  "version": "1.1.60",
+  "display": "1.1.60",
+  "git_sha": "592b7b38",
+  "released_at": "2027-01-01T20:02:27Z",
+  "summary_zh": "玩乐里多了第四个游戏「猫猫归位」：100 关猫猫逻辑题，每天一道限时挑战，还有两个排行榜。",
+  "summary_en": "A fourth game in Fun: Cats in Place, with 100 levels, a daily puzzle against the clock and two leaderboards."
 }
