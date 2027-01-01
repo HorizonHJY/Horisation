@@ -4176,7 +4176,13 @@ const en = {
       "lastMove": "Last move: {stone} at ({row}, {col})",
       "computer": {
         "title": "Vs Computer",
-        "name": "Computer"
+        "name": "Computer",
+        "level": {
+          "label": "Level",
+          "easy": "Easy",
+          "medium": "Medium"
+        },
+        "start": "Start"
       },
       "online": {
         "title": "Online Gomoku",
@@ -4500,7 +4506,7 @@ const en = {
     "xpGuide": {
       "open": "How to earn XP",
       "title": "How to earn XP",
-      "intro": "XP comes from using Arch Bay, and it raises your level everywhere, including here. Daily limits reset at midnight in Chicago.",
+      "intro": "XP comes from using Arch Bay, and it raises your level everywhere, including the farm. Daily limits reset at midnight in Chicago.",
       "sources": "What earns XP",
       "action": "Action",
       "xp": "XP",

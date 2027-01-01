@@ -25,7 +25,7 @@ const ROWS = [ // slug, category, hours, base price, seed, coin unlock, level (f
   ['strawberry', 'fruit', 3, 4, 4, null, 2], ['watermelon', 'fruit', 6, 9, 15, null, 3], ['grape', 'fruit', 10, 16, 25, null, 4], ['mango', 'fruit', 20, 33, 50, null, 5], ['durian', 'fruit', 48, 60, 500, null, 6],
 ]
 const LEVELS = [[1, '新村民', 'New Villager', 0], [2, '老村民', 'Villager', 100], [3, '村民代表', 'Village Rep', 450], [4, '村委委员', 'Council Member', 1500], [5, '村支书', 'Village Elder', 4000], [6, '村长', 'Village Head', 30000]]
-  .map(([level, name, name_en, xp]) => ({ level, name, name_en, xp }))
+  .map(([level, name, name_en, xp]) => ({ level, name, name_en, xp, crops: ROWS.filter(r => r[6] === level).map(r => r[0]) }))
 const SOURCES = [['daily_sign', 5, 1], ['listing', 10, 3], ['deal', 30, null], ['review', 10, null], ['wall', 2, 3], ['streak7', 20, null], ['pet_care', 2, 3], ['pet_touch', 1, 3], ['farm_daily', 5, 1], ['tod_rate', 2, 5]]
   .map(([kind, xp, per_day]) => ({ kind, xp, per_day })).concat({ kind: 'review_recv', xp: 10, per_day: null, by_rating: { 5: 10, 4: 5, 3: 2 } })
 const priceOn = (slug, back) => { // stable, with a hot-sale spike now and then
@@ -97,11 +97,11 @@ async function sane(page, label) {
       const css = getComputedStyle(el), fg = blend(rgb(el.closest('svg') ? css.fill : css.color), bg)
       return (Math.max(lum(fg), lum(bg)) + .05) / (Math.min(lum(fg), lum(bg)) + .05)
     }
-    const texts = [...document.querySelectorAll('.farm-harvest-all button, .farm-harvest-all p, .farm-shop p, .farm-shop button, .farm-unlock *, .farm-xp-guide *, .farm-history *, .farm-price-toggle, .farm-price-toggle span')]
+    const texts = [...document.querySelectorAll('.farm-harvest-all button, .farm-harvest-all p, .farm-shop p, .farm-shop button, .farm-unlock *, .xp-guide *, .farm-history *, .farm-price-toggle, .farm-price-toggle span')]
       .filter(e => e.getClientRects().length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
     return {
       overflow: document.documentElement.scrollWidth > innerWidth + 1,
-      clipped: [...document.querySelectorAll('.farm-unlock, .farm-shop-status, .farm-harvest-all, .farm-history, .farm-stock, .farm-xp-guide, .farm-prices td, .farm-prices th')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className || e.tagName),
+      clipped: [...document.querySelectorAll('.farm-unlock, .farm-shop-status, .farm-harvest-all, .farm-history, .farm-stock, .xp-guide, .farm-prices td, .farm-prices th')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className || e.tagName),
       faint: texts.map(e => ({ text: e.textContent.trim().slice(0, 50), ratio: +ratio(e).toFixed(2) })).filter(e => e.ratio < 4.5),
       placeholders: document.querySelector('.farm-page').innerText.match(/\{\w+\}|farm\.[a-zA-Z]+\.[a-zA-Z.]+/g),
     }
@@ -220,6 +220,7 @@ async function run(lang, width, theme) {
   const listing = await dialog.locator('[data-xp-source="listing"]').innerText()
   assert.ok(listing.includes('+10') && listing.includes(t('farm.xpGuide.perDay', { count: 3 })), listing)
   assert.ok((await dialog.locator('[aria-current]').innerText()).includes(LEVELS[1][name]))
+  assert.ok((await dialog.locator('table').last().innerText()).includes(dict.crop.durian))
   await sane(page, `${tag} guide`); await shot('xp-guide')
   await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'detached' })
   assert.ok(await guides.last().evaluate(e => e === document.activeElement), `${tag}: focus returns`)

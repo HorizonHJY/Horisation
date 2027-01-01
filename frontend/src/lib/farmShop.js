@@ -18,10 +18,3 @@ export const levelName = (row, lang) => {
   const zh = row?.name ?? row?.level_name, en = row?.name_en ?? row?.level_name_en
   return (lang === 'zh' ? zh || en : en || zh) || ''
 }
-
-/** Crops each platform level unlocks: { 2: ['strawberry'], … }. */
-export function cropsByLevel(categories = []) {
-  const out = {}
-  for (const item of categories.flatMap(c => c.items)) if (item.unlock_level != null) (out[item.unlock_level] ||= []).push(item.slug)
-  return out
-}
