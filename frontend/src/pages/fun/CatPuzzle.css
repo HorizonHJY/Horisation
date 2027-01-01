@@ -1,4 +1,4 @@
-/* 放猫咪: ink and watercolour. The board is painted (lib/catArt.js); everything
+/* 猫猫归位: ink and watercolour. The board is painted (lib/catArt.js); everything
    around it is drawn with the same pen. */
 .cp-page {
   --cp-ink: #40342d; --cp-heart: #d4573f; --cp-miss: #b8331d;
@@ -8,7 +8,7 @@
 [data-theme="dark"] .cp-page { --cp-ink: #cbbfae; --cp-heart: #d9654d; --cp-miss: #ffb19e; --cp-cross: rgba(250, 242, 226, .74); --cp-fill: linear-gradient(180deg, #e8bd5c, #cf962c 55%, #b9811f); }
 
 /* ── One puzzle ────────────────────────────────────────────── */
-.cp-play { --cp-size: min(100%, max(300px, 100vh - 424px)); display: grid; grid-template-columns: minmax(0, var(--cp-size)); justify-content: center; gap: 16px; }
+.cp-play { --cp-size: min(100%, max(260px, 100vh - 458px)); --cp-size: min(100%, max(260px, 100dvh - 458px)); display: grid; grid-template-columns: minmax(0, var(--cp-size)); justify-content: center; gap: 16px; }
 .cp-top { display: grid; gap: 12px; }
 .cp-head { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .cp-title { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; background: none; color: var(--text-primary); font-size: 1.35rem; font-weight: 700; line-height: 1.4; }
@@ -94,9 +94,31 @@ button.cp-title { min-height: var(--tap-min); }
 .cp-cover p { margin: 0; color: var(--text-secondary); }
 .cp-ranks { display: grid; gap: 16px; }
 
+/* A phone: the whole puzzle on the screen, since a swipe on the board cannot scroll it. */
+@media (max-width: 991.98px) {
+  .cp-page { --page-shell-top: 0px; margin-top: -16px; }
+  .cp-page .page-head { margin-bottom: 8px; }
+  .cp-page > .radio-inputs { margin-bottom: 12px !important; }
+  .cp-top { gap: 8px; }
+  .cp-rules .cp-board { flex-basis: 72px; }
+}
+@media (max-width: 991.98px) and (max-height: 760px) {
+  .cp-page .page-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  .cp-play { --cp-size: min(100%, max(260px, 100vh - 314px)); --cp-size: min(100%, max(260px, 100dvh - 314px)); gap: 12px; }
+  .cp-top { grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; }
+  .cp-head { display: contents; }
+  .cp-hearts { grid-area: 1 / 4; gap: 4px; }
+  .cp-heart { width: 24px; }
+  .cp-progress { grid-area: 1 / 3; gap: 4px; }
+  .cp-progress > .cp-cat { width: 36px; height: 36px; }
+  .cp-title { font-size: 1.1rem; }
+  .cp-clock { font-size: 1rem; }
+  .cp-rules { grid-column: 1 / -1; }
+  .cp-rules .cp-board { flex-basis: 48px; }
+}
 @media (min-width: 992px) {
-  .cp-play { --cp-size: max(420px, min(720px, 100vh - 232px)); grid-template-columns: var(--cp-size) minmax(320px, 440px); grid-template-rows: auto auto 1fr; gap: 24px 48px; }
-  .cp-stage { grid-area: 1 / 1 / 4 / 2; }
+  .cp-play { --cp-size: max(420px, min(720px, 100vh - 288px)); grid-template-columns: var(--cp-size) minmax(320px, 440px); grid-template-rows: auto auto 1fr; gap: 24px 48px; }
+  .cp-stage { grid-area: 1 / 1 / 4 / 2; align-self: start; }
   .cp-top { gap: 24px; }
   aside.cp-levels { gap: 16px; align-content: start; }
   aside .cp-group__levels { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }

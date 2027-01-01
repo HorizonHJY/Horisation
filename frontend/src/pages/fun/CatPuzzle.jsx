@@ -68,7 +68,7 @@ function Levels({ of: { data: { levels, cleared }, setData }, level, setLevel, s
                 <h2 className="cp-title d-none d-lg-block">{title}</h2>
               </>}
               onSolved={cats => save(`/levels/${level}`, { cats }, d => setData(all => ({ ...all, cleared: d.cleared })))}
-              next={retry || (level < levels.length && <button type="button" className="btn btn-primary" onClick={() => setLevel(level + 1)}>{t('games.catPuzzle.next')}</button>)}>
+              next={retry || (level < levels.length && <button type="button" className="btn btn-primary" disabled={!cleared.includes(level)} onClick={() => setLevel(level + 1)}>{t('games.catPuzzle.next')}</button>)}>
         <aside className="cp-levels d-none d-lg-block">{grid}</aside>
       </Puzzle>
       {choosing && <Modal title={t('games.catPuzzle.choose')} onClose={() => setChoosing(false)}><div className="cp-levels">{grid}</div></Modal>}
@@ -77,26 +77,26 @@ function Levels({ of: { data: { levels, cleared }, setData }, level, setLevel, s
 }
 
 /** The clock starts with the first opening, so opening is a button of its own. */
-function Daily({ opened, onOpen, onRanks, show }) {
+function Daily({ onRanks, show }) {
   const { t, fmt } = useI18n()
-  const today = useLoad(d => ({ ...d, at: performance.now() }), show)
+  const today = useLoad(d => ({ ...d, at: Date.now() }), show)
   const { load, data, setData } = today
   const [save, retry] = useSave(show)
-  useEffect(() => { if (opened) load(`${API}/daily`, () => api.post(`${API}/daily`)) }, [opened, load])
+  useEffect(() => { load(`${API}/daily`) }, [load])
 
-  if (!opened) return (
+  if (!data) return <LoadState of={today} />
+  if (!data.day) return (
     <div className="cp-cover">
       <CatHead mood="peek" />
-      <button type="button" className="btn btn-primary" onClick={onOpen}>{t('games.catPuzzle.begin')}</button>
+      <button type="button" className="btn btn-primary" onClick={() => load(`${API}/daily`, () => api.post(`${API}/daily`))}>{t('games.catPuzzle.begin')}</button>
     </div>
   )
-  if (!data) return <LoadState of={today} />
   const { day, regions, ms, elapsed, at } = data
   return (
     <Puzzle key={day} puzzle={board(regions)}
             head={<>
               <h2 className="cp-title">{fmt.monthDay(day)}</h2>
-              <Clock ms={ms ?? elapsed} at={at} running={ms === null}>{now => <span className="cp-clock tnum" role="timer">{clock(now)}</span>}</Clock>
+              <Clock ms={ms ?? elapsed} at={at} running={ms === null} now={Date.now}>{now => <span className="cp-clock tnum" role="timer">{clock(now)}</span>}</Clock>
             </>}
             onSolved={cats => ms === null && save('/daily/clear', { day, cats }, d => setData(old => ({ ...old, ms: d.ms })))}
             next={retry || <button type="button" className="btn btn-primary" onClick={onRanks}>{t('games.catPuzzle.tab.ranks')}</button>} />
@@ -144,7 +144,7 @@ export default function CatPuzzle() {
       {tab === 'ranks' ? <Ranks show={show} />
         : !data ? <LoadState of={all} />
         : tab === 'levels' ? <Levels of={all} level={level} setLevel={setLevel} show={show} />
-        : <Daily opened={data.daily_opened} onOpen={() => setData(d => ({ ...d, daily_opened: true }))} onRanks={() => go('ranks')} show={show} />}
+        : <Daily onRanks={() => go('ranks')} show={show} />}
     </PageShell>
   )
 }

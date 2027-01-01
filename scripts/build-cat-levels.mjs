@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Writes Backend/data/cat_levels.json, the puzzles of 放猫咪. Run it again only
+/** Writes Backend/data/cat_levels.json, the puzzles of 猫猫归位. Run it again only
  *  to replace every level: people's progress is kept by level number.
  *
  *    node scripts/build-cat-levels.mjs

@@ -1,4 +1,4 @@
-"""放猫咪: the puzzles, who cleared which level, and the clock of the daily one.
+"""猫猫归位: the puzzles, who cleared which level, and the clock of the daily one.
 
 The puzzles are Backend/data/cat_levels.json, written by scripts/build-cat-levels.mjs,
 which proves that each has exactly one solution. So `solved` needs only the rules.
@@ -88,9 +88,11 @@ def _daily_view(row) -> dict:
     return {'day': row.day, 'regions': daily_puzzle(row.day), 'ms': row.ms, 'elapsed': now_ms() - row.started_at}
 
 
-def daily_opened(username) -> bool:
+def daily(username) -> dict:
+    """Today's puzzle as this person left it, or nothing when they have not opened it."""
     with Session() as s:
-        return s.get(CatDaily, (today_key(), username)) is not None
+        row = s.get(CatDaily, (today_key(), username))
+        return _daily_view(row) if row else {}
 
 
 def open_daily(username) -> dict:

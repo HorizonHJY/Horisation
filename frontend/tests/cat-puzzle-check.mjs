@@ -36,9 +36,9 @@ async function scenario(name, width, fn, { theme = 'light', lang = 'zh', video, 
     return server_.down ? json({ ok: false, error: 'x' }, 500)(route) : json({ ok: true, ...body(route, post) })(route)
   })
   const today = () => ({ day: '2027-01-01', regions: daily[0], ms: server_.ms, elapsed: 65_000 })
-  await api('levels', () => ({ levels, cleared: server_.cleared, daily_opened: server_.opened }))
+  await api('levels', () => ({ levels, cleared: server_.cleared }))
   await api('levels/*', (route) => { server_.cleared.push(Number(route.request().url().split('/').pop())); return { cleared: server_.cleared } })
-  await api('daily', () => { server_.opened = true; return today() })
+  await api('daily', (route, post) => { if (post) server_.opened = true; return server_.opened ? today() : {} })
   await api('daily/clear', () => { server_.ms = 83_000; return today() })
   await api('leaderboard/daily', () => ({ rows: PEOPLE.map((p, i) => ({ ...p, ms: 71_000 + i * 23_400 })), me: null }))
   await api('leaderboard/levels', () => {
@@ -195,18 +195,25 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
     await page.locator('.cp-ranks .cat-chip').nth(1).click()
     await page.locator('.rank-list .is-me').waitFor()
     await shot('11-level-ranks')
+    s.opened = false; s.ms = null                                                  // the next day
+    const sent = posts.length
+    await page.locator('.radio-inputs .radio').nth(1).click()
+    await begin.waitFor()
+    check(posts.length === sent, 'a new day started its clock without Start')
   }, { theme, tab: 'daily' })
 }
 
 // ── What fits on the screen without scrolling ──
 for (const [width, height] of [[390, 844], [390, 664], [1440, 900]]) {
-  await scenario(`fits ${height}`, width, async ({ page, board, shot }) => {
+  await scenario(`fits ${height}`, width, async ({ page, board, shot, check }) => {
+    await board.waitFor()
     const { bottom, foot, edge } = await page.evaluate(() => {
       const box = s => document.querySelector(s)?.getBoundingClientRect()
       const bar = [...document.querySelectorAll('nav, .dock, .glass-dock')].map(e => e.getBoundingClientRect()).filter(b => b.top > innerHeight / 2 && b.width > innerWidth / 2)
       return { bottom: box('.cp-stage').bottom, foot: box('.cp-foot').bottom, edge: Math.min(innerHeight, ...bar.map(b => b.top)) }
     })
     await shot(`fit-${height}`)
+    check(Math.max(foot, width < 992 ? 0 : bottom) <= edge, 'the puzzle does not fit the screen')
     return `board ends ${Math.round(bottom)}, button ${Math.round(foot)}, free to ${Math.round(edge)}, board ${Math.round((await board.boundingBox()).width)} wide`
   }, { height, cleared: [1, 2] })
 }

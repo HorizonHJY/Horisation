@@ -9,6 +9,7 @@ cat in every row, every column and every colour; no two cats touch, corners incl
 - Two taps put a cat there. A right one stays. A wrong one leaves a red cross and costs
   one of two hearts; without hearts the puzzle starts again with the same button as *Restart*.
 - A finger or the mouse drawn over cells crosses all of them. The board never scrolls or zooms.
+- On a phone the whole puzzle fits the screen and the bottom bar steps aside.
 - Keyboard: arrow keys move, Space crosses, Enter places a cat.
 - The rules are three small pictures above the button. On a first visit a hand on the board
   shows the two taps and the swipe until the first touch.
@@ -29,7 +30,6 @@ without a guess. Inside a size the levels are ordered by how many steps of reaso
 | 81–100 | 9×9 |
 
 All levels are open from the start. The page opens on the first one not cleared.
-The order of the file is the number of the level: new ones go at the end.
 
 ## Daily puzzle and leaderboards
 
@@ -48,8 +48,9 @@ All need a login. `cats` is the column of the cat in each row.
 
 | Call | Answer |
 |---|---|
-| `GET /api/cat-puzzle/levels` | `levels`, `cleared`, `daily_opened` |
+| `GET /api/cat-puzzle/levels` | `levels`, `cleared` |
 | `POST /api/cat-puzzle/levels/<n>` `{cats}` | `cleared` |
+| `GET /api/cat-puzzle/daily` | the same as below when today's puzzle was opened, else nothing |
 | `POST /api/cat-puzzle/daily` | `day`, `regions`, `elapsed`, `ms` (null until cleared); the first call starts the clock |
 | `POST /api/cat-puzzle/daily/clear` `{day, cats}` | the same, with `ms` |
 | `GET /api/cat-puzzle/leaderboard/daily` or `/levels` | `rows`, `me` |

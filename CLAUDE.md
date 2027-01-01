@@ -404,6 +404,18 @@ Login required. Cheese Thief, Undercover and online Gomoku (`GAMES` in `game_inv
 - `POST` `{game, room, to: [username]}`: a `[sys:game_invite]` card into each friend's chat. Only from someone sitting in a room that is open, only to friends. A friend already in the room, behind a block, asked into this room in the last 10 minutes, or sent 10 invites in that time is skipped and the answer is still ok. 404 `ROOM_NOT_FOUND`, 403 `NOT_IN_ROOM` / `NOT_FRIENDS`, 409 `ROOM_FULL` / `GAME_STARTED`.
 - `GET /<game>/<room>` → `{status: open|full|started, in_room}` and nothing else about the room. Tests: `tests/test_game_invites.py`.
 
+### Cats in Place `/api/cat-puzzle/` (猫猫归位)
+
+Login required. `cats` is the column of the cat in each row. Details: `Doc/cat-puzzle.md`.
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| GET | `/levels` | All levels and the ones I cleared |
+| POST | `/levels/<n>` | `{cats}`: clear a level |
+| GET / POST | `/daily` | Today's puzzle if I opened it / open it, which starts the clock |
+| POST | `/daily/clear` | `{day, cats}`: the first clear sets the time |
+| GET | `/leaderboard/<daily\|levels>` | Top 100 and me |
+
 ### Cheese Thief `/api/cheese-thief/` (奶酪大盗)
 Login required. 4–8 players, one phone each. Full rules, fields and error codes: [Doc/cheese-thief.md](Doc/cheese-thief.md).
 - `POST /rooms` · `POST /rooms/<code>/join` · `GET /rooms/<code>` · `POST /rooms/<code>/settings|seat|look|kick|start|night|pick|extend|vote-now|vote|again|leave`

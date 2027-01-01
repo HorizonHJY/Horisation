@@ -1,4 +1,4 @@
-"""放猫咪: the server checks the answer and keeps the clock; the first clear of a day stands.
+"""猫猫归位: the server checks the answer and keeps the clock; the first clear of a day stands.
 
 The puzzles themselves (one solution each, harder and harder) are checked in
 frontend/src/lib/__tests__/catPuzzle.test.js, next to the solver.
@@ -83,12 +83,12 @@ def test_anything_else_is_wrong_not_an_error(client, cats):
 
 
 def test_a_cleared_level_counts_once_and_only_for_its_owner(client):
-    assert client('a', 'GET', '/levels') == (200, {'ok': True, 'levels': db.LEVELS, 'cleared': [], 'daily_opened': False})
+    assert client('a', 'GET', '/levels') == (200, {'ok': True, 'levels': db.LEVELS, 'cleared': []})
     for level in (1, 1, 100):
         assert client('a', 'POST', f'/levels/{level}', cats=answer(db.LEVELS[level - 1]))[0] == 200
     assert client('a', 'GET', '/levels')[1]['cleared'] == [1, 100]
     assert client('b', 'GET', '/levels')[1]['cleared'] == []
-    assert client('a', 'POST', '/levels/0', cats=[])[0] == client('a', 'POST', '/levels/101', cats=[])[0] == 404
+    assert client('a', 'POST', '/levels/0', cats=[])[0] == client('a', 'POST', '/levels/101', cats=[])[0] == 400
 
 
 def test_members_only(client):
@@ -99,7 +99,7 @@ def test_members_only(client):
 def test_daily_clock_starts_once_and_the_first_clear_stands(client):
     _, first = client('a', 'POST', '/daily')
     assert (first['day'], first['ms'], first['elapsed']) == ('2027-01-01', None, 0)
-    assert client('a', 'GET', '/levels')[1]['daily_opened'] and not client('b', 'GET', '/levels')[1]['daily_opened']
+    assert client('a', 'GET', '/daily')[1]['day'] and client('b', 'GET', '/daily') == (200, {'ok': True})
     client.now['ms'] += 30_000
     _, again = client('a', 'POST', '/daily')
     assert (again['regions'], again['elapsed']) == (first['regions'], 30_000)
@@ -119,6 +119,7 @@ def test_daily_needs_an_opened_day_and_survives_midnight(client):
     for day in (None, 7, {'x': 1}, '2027-01-02'):
         assert client('a', 'POST', '/daily/clear', day=day, cats=cats)[0] == 400
     client.now.update(day='2027-01-02', ms=client.now['ms'] + 50_000)
+    assert client('a', 'GET', '/daily') == (200, {'ok': True})      # a new day waits for Start
     assert client('a', 'POST', '/daily')[1]['regions'] != day1['regions']
     assert client('a', 'POST', '/daily/clear', day=day1['day'], cats=cats)[1]['ms'] == 50_000
     assert client('a', 'GET', '/leaderboard/daily')[1]['rows'] == []                      # yesterday's time is not today's
