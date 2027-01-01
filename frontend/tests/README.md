@@ -472,6 +472,10 @@ that touches `frontend/`, and keeps the screenshots for 14 days. The iOS app sho
 the live site, so this is what keeps a web change from breaking the chat there.
 It does not replace a look on a real iPhone.
 
+`market-review-check.mjs` runs there too, with the same mocks: on Market, My
+Listings, the review form opens right after a sale, and a skipped one waits under
+the to-review chip until it is written.
+
 # The cat in the shell (`pet-companion-check.mjs`)
 
 A member's cat on the navigation bar and in the top bar, at 390 and 1440; what it

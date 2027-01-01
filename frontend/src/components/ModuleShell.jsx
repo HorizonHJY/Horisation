@@ -107,7 +107,7 @@ export function SortToggle({ value, onChange }) {
 }
 
 // ── Filter chips ──────────────────────────────────────────────────────────────
-/** One row of pick-one filter pills. `options` is [{ key, label, icon? }]. */
+/** One row of pick-one filter pills. `options` is [{ key, label, icon?, badge? }]. */
 export function Chips({ label, options, value, onChange, className = '' }) {
   return (
     <div className={`cat-chips ${className}`} role="group" aria-label={label}>
@@ -115,6 +115,7 @@ export function Chips({ label, options, value, onChange, className = '' }) {
         <button key={o.key} type="button" className={`cat-chip${value === o.key ? ' is-on' : ''}`}
                 aria-pressed={value === o.key} onClick={() => onChange(o.key)}>
           {o.icon && <i className={`fas ${o.icon}`} aria-hidden="true" />}{o.label}
+          {o.badge > 0 && <span className="radio-inputs__badge">{o.badge}</span>}
         </button>
       ))}
     </div>

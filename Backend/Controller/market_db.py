@@ -4505,6 +4505,7 @@ def get_pending_deals_for(username: str) -> list[dict]:
                 'my_role':       'seller' if d.seller == username else 'buyer',
                 'listing_title': listing.title if listing else None,
                 'listing_price': listing.price if listing else None,
+                'thumb':         listing.images[0].r2_url if listing and listing.images else None,
             })
         return out
 

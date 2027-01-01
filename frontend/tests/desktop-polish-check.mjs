@@ -162,7 +162,7 @@ try {
       await page.goto(server.base + '/market?tab=mylistings', { waitUntil: 'networkidle' })
       const actions = page.locator('.market-mine-bar__actions button')
       await actions.first().waitFor()
-      const filter = await box(page.locator('.market-mine-bar__filter'))
+      const sort = await box(page.locator('.market-mine-bar .sort-toggle'))
       const sizes = []
       for (let i = 0; i < 3; i++) {
         const b = await box(actions.nth(i))
@@ -171,7 +171,7 @@ try {
         sizes.push({ h: b.height, font })
         if (desktop) {
           check(b.height >= 40 && font >= 14, `action ${i}: ${b.height}px / ${font}px`)
-          check(Math.abs(b.height - filter.height) < 0.6 && Math.abs(b.y - filter.y) < 0.6, 'actions match the filter pill')
+          check(Math.abs(b.height - sort.height) < 0.6 && Math.abs(b.y - sort.y) < 0.6, 'actions match the sort pill')
           check(lbl.x > icon.x + icon.width - 1 && Math.abs((icon.y + icon.height / 2) - (lbl.y + lbl.height / 2)) < 3, 'icon and label in one row')
         } else check(lbl.y >= icon.y + icon.height - 1, 'phone keeps the label under the icon')
       }
