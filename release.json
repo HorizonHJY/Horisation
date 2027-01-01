@@ -1,8 +1,8 @@
 {
-  "version": "1.1.55",
-  "display": "1.1.55",
-  "git_sha": "5b546918",
-  "released_at": "2027-01-01T17:47:39Z",
-  "summary_zh": "聊天里就能把一单走完：聊天顶部可以预留、标记已售，卖出后双方直接互相评价，点错了也能撤销。",
-  "summary_en": "Finish a sale right in the chat: reserve an item or mark it sold from the bar at the top, then review each other, and undo a sale marked by mistake."
+  "version": "1.1.56",
+  "display": "1.1.56",
+  "git_sha": "3920e96b",
+  "released_at": "2027-01-01T18:02:27Z",
+  "summary_zh": "在奶酪大盗、谁是卧底和在线五子棋的房间里，可以直接把邀请发到好友聊天，也能把同桌的人加为好友。",
+  "summary_en": "Invite friends to a Cheese Thief, Undercover or Gomoku room right in their chat, and add the people you play with as friends."
 }
