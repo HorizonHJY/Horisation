@@ -166,7 +166,7 @@ export default function Room({ room, me, connected, send, leaving, onExit, say }
   )
 
   return (
-    <div className="gk-room page-shell" data-status={room.status} style={{ '--gk-table': `url("${tableTexture(isDark)}")` }} onPointerDownCapture={() => sound.unlock()}>
+    <div className="gk-room page-shell" data-status={room.status} style={{ '--gk-table': `url("${tableTexture(isDark)}")` }} onPointerDownCapture={() => sound.unlock()} onPointerUpCapture={() => sound.unlock()}>
       <header className="gk-head">
         <h1 className="gk-head__name">{roomName}</h1>
         <Mode room={room} />
