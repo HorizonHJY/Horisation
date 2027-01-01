@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 
 from flask import Blueprint, jsonify, request
 
-from Backend.Controller import ct_db, friends_socket, gomoku_db, market_db, moderation_db, uc_db
+from Backend.Controller import ck_db, ct_db, friends_socket, gomoku_db, market_db, moderation_db, uc_db
 from Backend.Controller.auth_controller import login_required
 from Backend.Service import gomoku
 
@@ -65,6 +65,7 @@ def _gomoku(room_id):
 # game -> (read(room id) -> (id, usernames in it, status) or None, name, Chinese name)
 GAMES = {
     'cheese-thief': (_by_code(ct_db), 'Cheese Thief', '奶酪大盗'),
+    'cat-king': (_by_code(ck_db), "Who's the Cat King", '谁是猫猫王'),
     'undercover':   (_by_code(uc_db), 'Who Is the Undercover', '谁是卧底'),
     'gomoku':       (_gomoku, 'Gomoku', '五子棋'),
 }

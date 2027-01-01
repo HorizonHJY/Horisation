@@ -1,28 +1,22 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { Check, Copy, Crown, Dices, Eye, LogOut, Minus, Moon, Plus, Share2, Volume2, VolumeX } from 'lucide-react'
-import { PageHead } from '../components/PageShell'
-import { ConfirmDialog } from '../components/Modal'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, Dices, Eye, Moon, Plus, Volume2, VolumeX } from 'lucide-react'
+import { AgainButton, HowTo, PartyEntry, PartyLobby, PartyPage, PhaseBar } from '../components/party/PartyRoom'
 import KitchenScene from '../components/cheese/KitchenScene'
 import { ACCESSORIES, CheeseMark, Die, MouseHead } from '../components/cheese/MouseArt'
 import { api } from '../api'
-import { useAuth } from '../App'
-import AddFriendButton from '../components/AddFriendButton'
-import InviteFriends from '../components/InviteFriends'
-import ShareButton from '../components/ShareButton'
 import { useI18n } from '../i18n'
-import {
-  SETTING_KEYS, betterSample, cleanCode, clockSample, cueFor, fmtClock, fmtSetting, iWon, lookOf, nameOf, phaseProgress,
-  pollMs, sceneFor, secondsLeft, sharePath, stepAt, stepValue, tapKey,
-} from '../lib/cheeseThief'
+import { SETTING_KEYS, cueFor, fmtSetting, iWon, lookOf, pollMs, sceneFor, stepAt, tapKey } from '../lib/cheeseThief'
+import { fmtClock, nameOf } from '../lib/partyRoom'
+import usePartyRoom from '../lib/usePartyRoom'
 import * as sound from '../lib/cheeseSound'
 import './CheeseThief.css'
 
 /* Cheese Thief — 4 to 8 people at one table, a phone each.
 
    The server owns the round: the deal, the clock and what each player may
-   know right now (ct_db.state). This page asks for that state on a timer,
-   draws it, and sends taps. It never works out a role, a die or a phase.
+   know right now (ct_db.state). usePartyRoom asks for that state on a timer
+   and sends taps; the frame, the entry and the waiting room are
+   components/party. This page draws the round.
 
    The night is led by a voice: the host's phone calls each hour ("three
    o'clock mice, open your eyes … close your eyes"). People asleep keep their
@@ -30,9 +24,8 @@ import './CheeseThief.css'
    asleep or awake the board is the same tiles in the same places on the same
    background; the two differ only in small marks and two small lines of text.
 
-   Copy: games.cheeseThief.*; names and the room code come from the server. */
+   Copy: games.cheeseThief.* over games.party.*; names and the room code come from the server. */
 
-const K = 'games.cheeseThief.'
 const EMPTY_TAP = { key: '', targets: [], sent: false, peek: null }
 const DEMO_MICE = [0, 1, 2, 3, 4].map(i => ({ key: `demo${i}`, coat: i, accessory: i, no: i + 1, awake: false }))
 
@@ -40,7 +33,7 @@ const DEMO_MICE = [0, 1, 2, 3, 4].map(i => ({ key: `demo${i}`, coat: i, accessor
 function NumberedHead({ player, ...rest }) {
   const { coat, accessory } = lookOf(player?.look)
   return (
-    <span className="ct-numbered">
+    <span className="pt-numbered">
       <MouseHead coat={coat} accessory={ACCESSORIES[accessory]} {...rest} />
       <b className="tnum">{player?.seat}</b>
     </span>
@@ -76,163 +69,20 @@ function HoldCard({ label, hint, compact = false, children }) {
   )
 }
 
-function PhaseBar({ title, left, progress, quiet = false }) {
-  return (
-    <div className={`ct-bar${quiet ? ' ct-bar--quiet' : ''}`}>
-      <div className="ct-bar__row">
-        <h2 className="ct-bar__title">{title}</h2>
-        {left != null && <span className="ct-bar__time tnum" aria-live="off">{left}</span>}
-      </div>
-      <div className="ct-bar__track" aria-hidden="true"><span style={{ transform: `scaleX(${1 - progress})` }} /></div>
-    </div>
-  )
-}
-
 export default function CheeseThief() {
-  const { user } = useAuth()
   const { t, lang } = useI18n()
-  const me = user?.username
-  const [params, setParams] = useSearchParams()
-  const [room, setRoom] = useState(null)
-  const [code, setCode] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState(null)
-  const [now, setNow] = useState(() => Date.now())
+  const p = usePartyRoom({ game: 'cheese-thief', copy: 'cheeseThief', done: 'result', pollMs })
+  const { me, room, roomCode, phase, phaseName, offset, now, live, awake, left, progress, players, isHost, busy, tx, fail, send, setToast } = p
   const [tap, setTap] = useState(EMPTY_TAP)
   const [ballot, setBallot] = useState(null)
   const [muted, setMuted] = useState(() => sound.isMuted())
   const [soundOn, setSoundOn] = useState(() => sound.isUnlocked())
-  const [awake, setAwake] = useState(null)          // screen wake lock: true / false / null (not asked)
-  const sample = useRef(null)
-  const asked = useRef('')
   const spoken = useRef('')
-  const inside = useRef(null)                       // the room on screen, for answers that come back late
-  const [kicking, setKicking] = useState(null)
 
-  const tx = useCallback((key, vars) => t(K + key, vars), [t])
-  const fail = useCallback((d, fallback) => {
-    const key = d?.code ? `${K}err.${d.code}` : null
-    const text = key ? t(key) : null
-    setToast(text && text !== key ? text : (d?.error || tx(fallback)))
-  }, [t, tx])
-
-  useEffect(() => {
-    if (!toast) return
-    const id = setTimeout(() => setToast(null), 2800)
-    return () => clearTimeout(id)
-  }, [toast])
-
-  const accept = useCallback((next, sentAt) => {
-    if (next?.now && sentAt) {
-      sample.current = betterSample(sample.current, clockSample(next.now, sentAt, Date.now()), Date.now())
-    }
-    setRoom(next)
-  }, [])
-
-  const sync = useCallback(async (roomCode) => {
-    const sentAt = Date.now()
-    const d = await api.get(`/api/cheese-thief/rooms/${roomCode}`)
-    if (inside.current !== roomCode) return
-    if (d.ok && d.room.in_room) return accept(d.room, sentAt)
-    if (d.ok) setToast(tx('notInRoom'))                // the host sent this player out
-    if (d.ok || d.status === 404) { setRoom(null); setParams({}, { replace: true }) }
-  }, [accept, setParams, tx])
-
-  const roomCode = room?.code
-  inside.current = roomCode
-  const phase = room?.phase
-  const phaseName = phase?.name || 'lobby'
-  const offset = sample.current?.offset || 0
-
-  // Ask on a timer; faster while the clock is doing the talking.
-  useEffect(() => {
-    if (!roomCode) return
-    const id = setInterval(() => sync(roomCode), pollMs(phaseName))
-    return () => clearInterval(id)
-  }, [roomCode, phaseName, sync])
-
-  // A local tick for the countdown, and one extra fetch the moment a phase ends.
-  useEffect(() => {
-    if (!roomCode || room?.status !== 'playing') return
-    const id = setInterval(() => setNow(Date.now()), 250)
-    return () => clearInterval(id)
-  }, [roomCode, room?.status])
-  useEffect(() => {
-    if (!roomCode || phase?.ends_at == null) return
-    const mark = `${roomCode}:${room.round}:${phase.ends_at}`
-    if ((now + offset) / 1000 >= phase.ends_at && asked.current !== mark) {
-      asked.current = mark
-      sync(roomCode)
-    }
-  }, [now, offset, roomCode, room?.round, phase?.ends_at, sync])
-
-  // A link with ?room= seats you (or brings you back to your seat).
-  const wanted = cleanCode(params.get('room'))
-  useEffect(() => {
-    if (!wanted || roomCode === wanted) return
-    let dead = false
-    ;(async () => {
-      const sentAt = Date.now()
-      const d = await api.post(`/api/cheese-thief/rooms/${wanted}/join`, {})
-      if (dead) return
-      if (d.ok) accept(d.room, sentAt)
-      else { fail(d, 'joinFailed'); setParams({}, { replace: true }) }
-    })()
-    return () => { dead = true }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wanted])
-
-  const enter = (next, sentAt) => {
-    accept(next, sentAt)
-    setParams({ room: next.code }, { replace: true })
-  }
-
-  const post = async (path, body, fallback) => {
-    const sentAt = Date.now()
-    const d = await api.post(`/api/cheese-thief/rooms/${roomCode}/${path}`, body || {})
-    if (!d.ok) { fail(d, fallback); return null }
-    if (d.room && inside.current === roomCode) accept(d.room, sentAt)
-    return d
-  }
-
-  const create = async () => {
-    setBusy(true)
-    const sentAt = Date.now()
-    const d = await api.post('/api/cheese-thief/rooms', {})
-    setBusy(false)
-    if (!d.ok) return fail(d, 'createFailed')
-    enter(d.room, sentAt)
-  }
-  const join = async () => {
-    const c = cleanCode(code)
-    if (!c) return setToast(tx('needCode'))
-    setBusy(true)
-    const sentAt = Date.now()
-    const d = await api.post(`/api/cheese-thief/rooms/${c}/join`, {})
-    setBusy(false)
-    if (!d.ok) return fail(d, 'joinFailed')
-    enter(d.room, sentAt)
-  }
-  const leave = async () => {
-    setRoom(null); setCode(''); setParams({}, { replace: true })
-    if (room?.status === 'lobby') await api.post(`/api/cheese-thief/rooms/${roomCode}/leave`, {})
-  }
-  const start = async () => {
+  const start = () => {
     setSoundOn(sound.unlock())                       // inside the tap, or the browser stays silent
-    setBusy(true)
-    await post('start', {}, 'startFailed')
-    setBusy(false)
+    send('start', {}, 'startFailed')
   }
-  const send = async (path, body) => {
-    setBusy(true)
-    await post(path, body, 'tapFailed')
-    setBusy(false)
-  }
-  const kick = async () => {
-    await send('kick', { target: kicking.username })
-    setKicking(null)
-  }
-  const copyCode = () => navigator.clipboard?.writeText(room.code).then(() => setToast(tx('codeCopied')), () => setToast(tx('copyFailed')))
 
   // ── the peek and the thief's choice: the only taps of the night ──
   const key = tapKey(room)
@@ -256,16 +106,10 @@ export default function CheeseThief() {
     const d = await api.post(`/api/cheese-thief/rooms/${roomCode}/pick`, { targets })
     if (!d.ok) { setTap(EMPTY_TAP); fail(d, 'tapFailed') }
   }
-  const castVote = async () => {
-    if (!ballot) return
-    setBusy(true)
-    await post('vote', { target: ballot }, 'voteFailed')
-    setBusy(false)
-  }
+  const castVote = () => ballot && send('vote', { target: ballot }, 'voteFailed')
   useEffect(() => { setBallot(null) }, [room?.round, phaseName])
 
   // ── the host's phone leads the night ──
-  const isHost = room?.host === me
   const step = stepAt(phase, offset, now)
   const cue = room?.status === 'playing' ? cueFor(phase, step) : null
   useEffect(() => {
@@ -283,36 +127,14 @@ export default function CheeseThief() {
   useEffect(() => { if (room?.status !== 'playing') spoken.current = '' }, [room?.status])
   useEffect(() => () => sound.stopSpeech(), [])
 
-  // ── keep the screen on while a round runs ──
-  const live = room?.status === 'playing' && phaseName !== 'result'
-  useEffect(() => {
-    if (!live) return
-    if (!('wakeLock' in navigator)) { setAwake(false); return }
-    let lock = null, dead = false
-    const hold = async () => {
-      try {
-        lock = await navigator.wakeLock.request('screen')
-        if (dead) lock.release().catch(() => {})
-        else setAwake(true)
-      } catch { if (!dead) setAwake(false) }
-    }
-    const again = () => { if (document.visibilityState === 'visible') hold() }
-    hold()
-    document.addEventListener('visibilitychange', again)
-    return () => { dead = true; document.removeEventListener('visibilitychange', again); lock?.release().catch(() => {}) }
-  }, [live])
-
   // ── derived ──
-  const players = room?.players || []
   const others = useMemo(() => players.filter(p => p.username !== me), [players, me])
   const name = (u) => nameOf(players, u)
   const names = (list) => (list || []).map(name).join(tx('sep'))
   const scene = sceneFor(room?.status === 'playing' ? phase : null)
-  const left = secondsLeft(phase?.ends_at, offset, now)
-  const progress = phaseProgress(phase, offset, now)
   const result = room?.result
   const mice = room
-    ? players.map(p => ({ key: p.username, ...lookOf(p.look), no: p.seat, awake: scene.awake }))
+    ? players.map(x => ({ key: x.username, ...lookOf(x.look), no: x.seat, awake: scene.awake }))
     : DEMO_MICE
   const sceneLabel = scene.time === 'night' && phaseName === 'night' ? tx('scene.hour', { n: phase.hour })
     : phaseName === 'dusk' ? tx('scene.dusk')
@@ -461,24 +283,7 @@ export default function CheeseThief() {
 
   if (!room) {
     panel = (
-      <div className="ct-entry">
-        <div className="ct-entry__cards">
-          <section className="ct-card">
-            <h2>{tx('createTitle')}</h2>
-            <button type="button" className="ct-btn ct-btn--primary" onClick={create} disabled={busy}>{tx('createBtn')}</button>
-          </section>
-          <section className="ct-card">
-            <h2>{tx('joinTitle')}</h2>
-            <div className="ct-joinrow">
-              <input className="ct-input" value={code} maxLength={8} inputMode="text" autoCapitalize="characters"
-                     autoComplete="off" spellCheck={false} aria-label={tx('roomCode')}
-                     onChange={e => setCode(cleanCode(e.target.value))}
-                     onKeyDown={e => { if (e.key === 'Enter' && code) join() }}
-                     placeholder={tx('joinPlaceholder')} />
-              <button type="button" className="ct-btn" onClick={join} disabled={busy || !code}>{tx('joinBtn')}</button>
-            </div>
-          </section>
-        </div>
+      <PartyEntry p={p}>
         <section className="ct-pace">
           <h2>{tx('pace.title')}</h2>
           <ol>
@@ -487,107 +292,30 @@ export default function CheeseThief() {
             ))}
           </ol>
         </section>
-      </div>
+      </PartyEntry>
     )
   } else if (room.status !== 'playing' || !room.in_room) {
-    const n = players.length
-    const enough = n >= room.min_players
-    const limits = room.limits || {}
+    const showSetting = (k) => (value) => { const s = fmtSetting(k, value); return tx(`settings.${s.unit}`, { n: s.n }) }
     panel = (
-      <div className="ct-lobby">
-        <div className="ct-code">
-          <span className="ct-code__label">{tx('roomCode')}</span>
-          <strong className="ct-code__value">{room.code}</strong>
-          <div className="ct-code__actions">
-            {room.in_room && <InviteFriends className="ct-chip" game="cheese-thief" room={room.code} seats={room.max_players} people={players.map(p => p.username)} />}
-            <ShareButton className="ct-chip" path={sharePath(room.code)} name={t('nav.cheeseThief')}
-              icon={<Share2 size={15} strokeWidth={1.75} />} />
-            <button type="button" className="ct-chip" onClick={copyCode}>
-              <Copy size={15} strokeWidth={1.75} /> {tx('copyCode')}
-            </button>
-          </div>
-        </div>
-        <ul className="ct-roster">
-          {Array.from({ length: room.max_players }, (_, i) => i + 1).map(seat => {
-            const p = players.find(x => x.seat === seat)
-            return p ? (
-              <li className="ct-seat" key={p.username}>
-                {head(p.username, 44)}
-                <span className="ct-seat__name">{p.display_name}{p.username === me ? t('games.you') : ''}</span>
-                <span className="ct-seat__row">
-                  {p.is_host && <span className="ct-tag"><Crown size={12} strokeWidth={2} /> {tx('hostTag')}</span>}
-                  <AddFriendButton quiet className="ct-add" username={p.username} name={p.display_name} compact={isHost || p.is_host} showToast={setToast} />
-                  {isHost && !p.is_host && (
-                    <button type="button" className="ct-seat__kick" disabled={busy} aria-label={tx('kickName', { name: p.display_name })}
-                            onClick={() => setKicking(p)}>{tx('kick')}</button>
-                  )}
-                </span>
-              </li>
-            ) : (
-              <li key={`empty${seat}`}>
-                <button type="button" className="ct-seat ct-seat--empty" disabled={busy || !room.in_room}
-                        onClick={() => send('seat', { seat })}>
-                  <b className="ct-seat__hole tnum">{seat}</b>
-                  <span className="ct-seat__name">{tx('takeSeat')}</span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-        <div className="ct-roster__foot">
-          <p className="ct-count">{tx('seated', { n, max: room.max_players })}</p>
-          {room.in_room && (
-            <button type="button" className="ct-chip" disabled={busy} onClick={() => send('look')}>
-              <Dices size={15} strokeWidth={1.75} /> {tx('newLook')}
-            </button>
-          )}
-        </div>
-        <section className="ct-pacebox" aria-label={tx('settings.title')}>
-          <h2>{tx('settings.title')}</h2>
-          {SETTING_KEYS.filter(k => limits[k]).map(k => {
-            const value = room.settings[k]
-            const label = tx(`settings.${k}`)
-            const shown = fmtSetting(k, value)
-            return (
-              <div className="ct-field" key={k}>
-                <span className="ct-field__label">{label}</span>
-                {isHost ? (
-                  <span className="ct-step">
-                    <button type="button" aria-label={tx('settings.less', { name: label })} disabled={busy || stepValue(limits[k], value, -1) == null}
-                            onClick={() => send('settings', { [k]: stepValue(limits[k], value, -1) })}><Minus size={16} strokeWidth={2} /></button>
-                    <output className="tnum" aria-live="polite">{tx(`settings.${shown.unit}`, { n: shown.n })}</output>
-                    <button type="button" aria-label={tx('settings.more', { name: label })} disabled={busy || stepValue(limits[k], value, 1) == null}
-                            onClick={() => send('settings', { [k]: stepValue(limits[k], value, 1) })}><Plus size={16} strokeWidth={2} /></button>
-                  </span>
-                ) : (
-                  <b className="ct-field__value tnum">{tx(`settings.${shown.unit}`, { n: shown.n })}</b>
-                )}
-              </div>
-            )
-          })}
-          <p className="ct-fine">{tx(isHost ? 'settings.hostNote' : 'settings.guestNote')}</p>
-        </section>
-        {isHost ? (
-          <div className="ct-hostbox">
-            <button type="button" className="ct-btn ct-btn--primary ct-btn--big" disabled={!enough || busy}
-                    onClick={start}>
-              {enough ? tx('start', { n }) : tx('needMore', { n: room.min_players - n, count: room.min_players - n })}
-            </button>
-            <p className="ct-fine">{muted ? tx('soundOffNote') : tx('soundNote')}</p>
-          </div>
-        ) : (
-          <p className="ct-wait">{room.status === 'playing' ? tx('err.GAME_STARTED') : tx('waitingHost')}</p>
-        )}
-        {!('wakeLock' in navigator) && <p className="ct-fine">{tx('noWakeLock')}</p>}
-      </div>
+      <PartyLobby p={p} face={x => head(x.username, 44)} onStart={start}
+                  settings={SETTING_KEYS.map(k => [k, showSetting(k)])}
+                  settingsNote={tx(isHost ? 'settings.hostNote' : 'settings.guestNote')}
+                  startNote={tx(muted ? 'soundOffNote' : 'soundNote')}
+                  foot={(
+                    <button type="button" className="pt-chip" disabled={busy} onClick={() => send('look')}>
+                      <Dices size={15} strokeWidth={1.75} /> {tx('newLook')}
+                    </button>
+                  )}>
+        {!('wakeLock' in navigator) && <p className="pt-fine">{tx('noWakeLock')}</p>}
+      </PartyLobby>
     )
   } else if (phaseName === 'prep') {
     panel = (
       <div className="ct-prep">
         <PhaseBar title={tx('prep.title')} left={left} progress={progress} />
         <p className="ct-prep__n tnum">{left}</p>
-        <p className="ct-lead">{tx('prep.body')}</p>
-        {awake === false && <p className="ct-fine">{tx('noWakeLock')}</p>}
+        <p className="pt-lead">{tx('prep.body')}</p>
+        {awake === false && <p className="pt-fine">{tx('noWakeLock')}</p>}
       </div>
     )
   } else if (phaseName === 'dusk' || phaseName === 'dawn') {
@@ -595,7 +323,7 @@ export default function CheeseThief() {
       <div className="ct-prep">
         <PhaseBar title={tx(`${phaseName}.title`)} left={left} progress={progress} />
         <p className="ct-cue ct-cue--big" aria-live="polite">{tx(`say.${phaseName}`)}</p>
-        <p className="ct-lead">{tx(`${phaseName}.body`)}</p>
+        <p className="pt-lead">{tx(`${phaseName}.body`)}</p>
       </div>
     )
   } else if (phaseName === 'role' || phaseName === 'recheck') {
@@ -605,7 +333,7 @@ export default function CheeseThief() {
         <HoldCard label={tx('hold.label')} hint={tx('hold.hint')}>
           {mine && roleFace({ role: mine.role, dice: mine.dice, know: phaseName === 'recheck' ? mine.know : null })}
         </HoldCard>
-        <p className="ct-lead">{tx(`${phaseName}.body`)}</p>
+        <p className="pt-lead">{tx(`${phaseName}.body`)}</p>
       </div>
     )
   } else if (phaseName === 'night') {
@@ -626,19 +354,19 @@ export default function CheeseThief() {
     panel = (
       <div className="ct-talk">
         <PhaseBar title={tx('discuss.title')} left={fmtClock(left)} progress={progress} />
-        <p className="ct-lead">{tx('discuss.body')}</p>
+        <p className="pt-lead">{tx('discuss.body')}</p>
         <HoldCard compact label={tx('hold.memo')} hint={tx('hold.hint')}>
           {mine?.memo && memoFace(mine.memo)}
         </HoldCard>
         {isHost ? (
           <div className="ct-talk__host">
-            <button type="button" className="ct-btn" disabled={busy || room.extend.used >= room.extend.max}
-                    onClick={async () => { setBusy(true); await post('extend', { seen: room.extend.used }, 'tapFailed'); setBusy(false) }}>
+            <button type="button" className="pt-btn" disabled={busy || room.extend.used >= room.extend.max}
+                    onClick={() => send('extend', { seen: room.extend.used })}>
               <Plus size={16} strokeWidth={2} /> {tx('discuss.addMinute')}
             </button>
-            <button type="button" className="ct-btn ct-btn--primary" onClick={() => post('vote-now', {}, 'tapFailed')}>{tx('discuss.voteNow')}</button>
+            <button type="button" className="pt-btn pt-btn--primary" onClick={() => send('vote-now')}>{tx('discuss.voteNow')}</button>
           </div>
-        ) : <p className="ct-wait">{tx('discuss.hostCanVote')}</p>}
+        ) : <p className="pt-wait">{tx('discuss.hostCanVote')}</p>}
       </div>
     )
   } else if (phaseName === 'vote') {
@@ -649,7 +377,7 @@ export default function CheeseThief() {
         {voted ? (
           <div className="ct-voted">
             {head(voted, 64)}
-            <p className="ct-lead">{tx('vote.youVoted', { name: name(voted) })}</p>
+            <p className="pt-lead">{tx('vote.youVoted', { name: name(voted) })}</p>
           </div>
         ) : (
           <>
@@ -663,12 +391,12 @@ export default function CheeseThief() {
                 </button>
               ))}
             </div>
-            <button type="button" className="ct-btn ct-btn--primary ct-btn--big" disabled={!ballot || busy} onClick={castVote}>
+            <button type="button" className="pt-btn pt-btn--primary pt-btn--big" disabled={!ballot || busy} onClick={castVote}>
               {ballot ? tx('vote.confirm', { name: name(ballot) }) : tx('vote.choose')}
             </button>
           </>
         )}
-        <p className="ct-count">{tx('vote.progress', { n: room.votes_in ?? 0, total: players.length })}</p>
+        <p className="pt-count">{tx('vote.progress', { n: room.votes_in ?? 0, total: players.length })}</p>
       </div>
     )
   } else if (phaseName === 'result' && result) {
@@ -687,7 +415,7 @@ export default function CheeseThief() {
         </div>
 
         <section className="ct-flips" aria-label={tx('result.flipped')}>
-          {result.flipped.length === 0 && <p className="ct-wait">{tx('result.noFlip')}</p>}
+          {result.flipped.length === 0 && <p className="pt-wait">{tx('result.noFlip')}</p>}
           {result.flipped.map((u, i) => {
             const row = result.players.find(p => p.username === u)
             return (
@@ -706,7 +434,7 @@ export default function CheeseThief() {
           })}
         </section>
 
-        <section className="ct-block">
+        <section className="pt-block">
           <h3>{tx('result.everyone')}</h3>
           <ul className="ct-table">
             {result.players.map(row => (
@@ -722,33 +450,24 @@ export default function CheeseThief() {
               </li>
             ))}
           </ul>
-          <p className="ct-fine">{how}</p>
+          <p className="pt-fine">{how}</p>
         </section>
 
-        {isHost
-          ? <button type="button" className="ct-btn ct-btn--primary ct-btn--big" onClick={() => post('again', {}, 'tapFailed')}>{tx('result.again')}</button>
-          : <p className="ct-wait">{tx('result.waitHost')}</p>}
+        <AgainButton p={p} />
       </div>
     )
   } else {
-    panel = <p className="ct-wait">{tx('loading')}</p>
+    panel = <p className="pt-wait">{tx('loading')}</p>
   }
 
   // Under the kitchen: the rules while people gather, who is who during a
   // round, and the night told hour by hour once it is over.
   let aside
   if (!room || room.status !== 'playing' || !room.in_room) {
-    aside = (
-      <section className="ct-how">
-        <h2>{tx('how.title')}</h2>
-        <ol>
-          {[1, 2, 3, 4, 5].map(i => <li key={i}><span className="ct-how__n">{i}</span><span>{tx(`how.s${i}`)}</span></li>)}
-        </ol>
-      </section>
-    )
+    aside = <HowTo p={p} />
   } else if (phaseName === 'result' && result) {
     aside = (
-      <section className="ct-block">
+      <section className="pt-block">
         <h3>{tx('result.lastNight')}</h3>
         <ol className="ct-nightlog">
           {result.night.map(h => (
@@ -766,7 +485,6 @@ export default function CheeseThief() {
           ))}
         </ol>
       </section>
-
     )
   } else {
     aside = (
@@ -779,27 +497,12 @@ export default function CheeseThief() {
     )
   }
 
-  const stageMode = !room ? 'entry' : room.status !== 'playing' || !room.in_room ? 'lobby' : phaseName
-  // From the deal to the last vote the phone's bottom bar steps aside
-  // (DOCK_OBSTACLES in GlassDock.jsx looks for this class).
-  const inRound = live && room.in_room
-
   return (
-    <div className="ct page-shell">
-      <PageHead
-        title={tx('title')}
-        actions={room && (
-          <div className="ct-headactions">
-            <button type="button" className="ct-iconbtn ct-iconbtn--text" onClick={leave}>
-              <LogOut size={16} strokeWidth={1.75} /> {tx(room.status === 'lobby' ? 'leaveRoom' : 'exit')}
-            </button>
-          </div>
-        )}
-      />
-      <div className={`ct-stage ct-stage--${stageMode}${inRound ? ' is-round' : ''}`} data-time={scene.time}>
-        <div className="ct-stage__scene">
+    <PartyPage p={p} className="ct" data-time={scene.time} aside={aside}
+      scene={(
+        <>
           <KitchenScene time={scene.time} hour={scene.hour} cheese={scene.cheese} mice={mice}
-                        thiefAt={result ? players.findIndex(p => p.username === result.thief) : -1} />
+                        thiefAt={result ? players.findIndex(x => x.username === result.thief) : -1} />
           <span className="ct-stage__when">{sceneLabel}</span>
           {room && isHost && (
             <button type="button" className="ct-stage__sound" onClick={toggleMute} aria-pressed={!muted}
@@ -807,22 +510,17 @@ export default function CheeseThief() {
               {muted ? <VolumeX size={18} strokeWidth={1.75} /> : <Volume2 size={18} strokeWidth={1.75} />}
             </button>
           )}
-        </div>
-        <div className="ct-stage__panel">
+        </>
+      )}
+      panel={(
+        <>
           {isHost && live && !muted && !soundOn && (
-            <button type="button" className="ct-chip ct-chip--warn" onClick={() => setSoundOn(sound.unlock())}>
+            <button type="button" className="pt-chip pt-chip--warn" onClick={() => setSoundOn(sound.unlock())}>
               <Volume2 size={15} strokeWidth={1.75} /> {tx('soundResume')}
             </button>
           )}
           {panel}
-        </div>
-        <div className="ct-stage__aside">{aside}</div>
-      </div>
-      {kicking && (
-        <ConfirmDialog title={tx('kickTitle')} itemName={kicking.display_name} confirmLabel={tx('kick')} busy={busy}
-                       onConfirm={kick} onClose={() => setKicking(null)} />
-      )}
-      {toast && <div className="ct-toast" role="status">{toast}</div>}
-    </div>
+        </>
+      )} />
   )
 }

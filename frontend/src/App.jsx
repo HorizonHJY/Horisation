@@ -51,6 +51,7 @@ import Farm from './pages/Farm'
 const TruthOrDare = React.lazy(() => import('./pages/TruthOrDare'))
 import Undercover from './pages/Undercover'
 import CheeseThief from './pages/CheeseThief'
+import CatKing from './pages/CatKing'
 import Poker from './pages/Poker'
 
 const WeatherPreview = import.meta.env.DEV ? React.lazy(() => import('./pages/dev/WeatherPreview')) : null
@@ -633,6 +634,7 @@ export default function App() {
             <Route path="/fun/truth-or-dare" element={<PrivateRoute><React.Suspense fallback={null}><TruthOrDare /></React.Suspense></PrivateRoute>} />
             <Route path="/fun/undercover" element={<PrivateRoute><Undercover /></PrivateRoute>} />
             <Route path="/fun/cheese-thief" element={<PrivateRoute><CheeseThief /></PrivateRoute>} />
+            <Route path="/fun/cat-king"     element={<PrivateRoute><CatKing /></PrivateRoute>} />
             <Route path="/fun/poker" element={<PrivateRoute><Poker /></PrivateRoute>} />
             <Route path="/friends"           element={<PrivateRoute><Friends /></PrivateRoute>} />
             <Route path="/groups"            element={<PrivateRoute><ToChat /></PrivateRoute>} />

@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { pollMs, sceneFor, stepAt, cueFor, fmtSetting, lookOf, iWon, tapKey } from '../cheeseThief.js'
 import {
-  ROUTE, pollMs, clockSample, betterSample, secondsLeft, phaseProgress, fmtClock,
-  sceneFor, stepAt, cueFor, stepValue, fmtSetting, lookOf, nameOf, sharePath, cleanCode, iWon, tapKey,
-} from '../cheeseThief.js'
+  betterSample, cleanCode, clockSample, fmtClock, nameOf, phaseProgress, secondsLeft, sharePath, stepValue,
+} from '../partyRoom.js'
 
 test('polling: 3 s while waiting, talking and on the result; 1 s otherwise', () => {
   for (const p of ['lobby', 'discuss', 'result']) assert.equal(pollMs(p), 3000)
@@ -95,7 +95,7 @@ test('roster helpers, link and code', () => {
   assert.equal(nameOf(players, 'a'), 'Ann')
   assert.equal(nameOf(players, 'b'), 'b')
   assert.equal(nameOf(players, 'gone'), 'gone')
-  assert.equal(sharePath('AB12'), `${ROUTE}?room=AB12`)
+  assert.equal(sharePath('/fun/cheese-thief', 'AB12'), '/fun/cheese-thief?room=AB12')
   assert.equal(cleanCode(' kg-l2 ea!'), 'KGL2EA')
 })
 
