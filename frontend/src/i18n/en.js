@@ -607,6 +607,11 @@ const en = {
       "signInPost": "Sign in to post"
     }
   },
+  "friendDrawer": {
+    "title": "Friends",
+    "home": "Back home",
+    "empty": "No friends yet"
+  },
   "friends": {
     "searchFriends": "Search friends",
     "addMenu": {
@@ -4206,7 +4211,6 @@ const en = {
   "farm": {
     "tabs": {
       "my": "My Farm",
-      "friends": "Friends",
       "warehouse": "Warehouse",
       "shop": "Shop",
       "prices": "Prices",
@@ -4282,12 +4286,7 @@ const en = {
     "quantity": "Quantity",
     "sell": "Sell",
     "sellConfirm": "Sell everything in your warehouse for {n} coins at today’s prices?",
-    "emptyFriends": "Your friends’ farms will appear here.",
-    "friendRipe_one": "{n} ripe plot",
-    "friendRipe_other": "{n} ripe plots",
-    "friendGrowing": "Nothing ripe yet",
-    "visit": "Visit",
-    "backFriends": "Back to friends",
+    "canSteal": "{n} to take",
     "friendTitle": "{name}’s farm",
     "stealsToday": "Taken today: {n}/{cap}",
     "emptyLog": "No farm activity yet.",

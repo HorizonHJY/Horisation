@@ -6,7 +6,8 @@ import { errText, useI18n, usePageTitle } from '../i18n'
 import { useAuth } from '../App'
 import { useSocketEvent } from '../components/SocketProvider'
 import HandLoader from '../components/HandLoader'
-import HarvestAll from '../components/farm/HarvestAll'
+import FriendDrawer from '../components/FriendDrawer'
+import HarvestAll, { StealAll } from '../components/farm/HarvestAll'
 import PlotGrid from '../components/farm/PlotGrid'
 import FarmScene from '../components/farm/FarmScene'
 import FarmEffects, { Celebration, HarvestFlight, WalletCoins } from '../components/farm/FarmEffects'
@@ -14,17 +15,18 @@ import TutorialOverlay, { loadTutorial, saveTutorial } from '../components/farm/
 import PlotMenu from '../components/farm/PlotMenu'
 import ShopPanel from '../components/farm/ShopPanel'
 import WarehousePanel from '../components/farm/WarehousePanel'
-import FriendFarmList from '../components/farm/FriendFarmList'
-import FriendFarm from '../components/farm/FriendFarm'
+import { FriendHead, FriendPlots, stealState } from '../components/farm/FriendFarm'
 import FarmLog from '../components/farm/FarmLog'
 import PriceBoard from '../components/farm/PriceBoard'
 import { fieldPlots, fmtDuration, MAX_PLOTS, secondsLeft, stolenBubbles, tutorialStep } from '../lib/farm'
 import { ripePlots } from '../lib/farmHarvest'
 import { purchaseDone, purchaseToken } from '../lib/farmPurchase'
 import { createFarmSound } from '../lib/farmSound'
+import { useFriendRemarks, useVisit } from '../lib/useVisit'
 import './Farm.css'
 
-const TABS = ['my', 'friends', 'warehouse', 'shop', 'prices', 'log']
+const TABS = ['my', 'warehouse', 'shop', 'prices', 'log']
+const READS = ['warehouse', 'prices', 'log'] // the tabs with a read of their own
 const SOUNDS = { plant: 'plant', harvest: 'harvest', harvest_all: 'harvest', steal_all: 'harvest', uproot: 'uproot', sell: 'sell' }
 const STOLEN_KEY = 'farm.stolenSeen.v1'
 export default function Farm() {
@@ -32,9 +34,11 @@ export default function Farm() {
   const { t } = useI18n()
   const { user } = useAuth() || {}
   const [tab, setTab] = useState('my')
+  const { visiting, visit, goHome } = useVisit(user?.username)
+  const view = visiting ? 'friend' : tab
+  const remarks = useFriendRemarks()
   const [data, setData] = useState({})
   const [failures, setFailures] = useState({})
-  const [visiting, setVisiting] = useState(null)
   const [menuSlot, setMenuSlot] = useState(null)
   const [menuError, setMenuError] = useState(null)
   const [pendingSlot, setPendingSlot] = useState(null)
@@ -59,6 +63,8 @@ export default function Farm() {
   const effectId = useRef(0)
   const [now, setNow] = useState(Date.now())
   const guard = useRef(false)
+  const place = useRef(null)   // the farm on screen now, for an answer that comes after leaving
+  place.current = visiting
   const versions = useRef({})
   const alive = useRef(true)
   const crossed = useRef(new Set())
@@ -70,10 +76,8 @@ export default function Farm() {
     if (!alive.current || versions.current[key] !== version) return
     setFailures(prev => ({ ...prev, [key]: result.ok ? '' : errText(result, t) }))
     if (result.ok) setData(prev => ({ ...prev, [key]: result }))
-    else {
-      setNotice(errText(result, t))
-      if (key === 'visitor') setData(prev => ({ ...prev, visitor: null }))
-    }
+    else if (key === 'visitor') setData(prev => ({ ...prev, visitor: null }))
+    else if (key !== 'friends') setNotice(errText(result, t)) // these two say it where they stand
     return result
   }, [t])
 
@@ -83,9 +87,10 @@ export default function Farm() {
     return () => { alive.current = false }
   }, [read])
   useEffect(() => {
-    if (['friends', 'warehouse', 'prices', 'log'].includes(tab)) read(tab)
-  }, [tab, read])
+    if (READS.includes(view)) read(view)
+  }, [view, read])
   useEffect(() => {
+    setBatch(null); setNotice(''); setFailures(prev => ({ ...prev, visitor: '' }))
     if (visiting) read('visitor', `u/${encodeURIComponent(visiting)}`)
     return () => { versions.current.visitor = (versions.current.visitor || 0) + 1 }
   }, [visiting, read])
@@ -96,13 +101,15 @@ export default function Farm() {
       if (guard.current || document.hidden) return
       read('me'); read('shop')
       if (visiting) read('visitor', `u/${encodeURIComponent(visiting)}`)
-      if (['friends', 'warehouse', 'prices', 'log'].includes(tab)) read(tab)
+      if (READS.includes(view)) read(view)
     }, 30000)
     return () => { clearInterval(tick); clearInterval(refresh) }
-  }, [read, visiting, tab])
+  }, [read, visiting, view])
+  // The last friend's farm is never shown under the next one's name.
+  const farm = data.visitor?.owner.username === visiting ? data.visitor : null
   useEffect(() => {
     if (busy) return
-    for (const [key, snapshot] of [['me', data.me], ['visitor', visiting && data.visitor]]) {
+    for (const [key, snapshot] of [['me', data.me], ['visitor', farm]]) {
       const due = (snapshot?.plots || []).some(plot => {
         const deadlines = plot.state === 'growing' ? [plot.durian?.next_fruit_at || plot.ready_at] : [plot.wither_at, ...(key === 'visitor' ? [plot.protected_until] : [])]
         return deadlines.some(deadline => {
@@ -114,7 +121,7 @@ export default function Farm() {
       })
       if (due) read(key, key === 'visitor' ? `u/${encodeURIComponent(visiting)}` : 'me')
     }
-  }, [now, data.me, data.visitor, visiting, read, busy])
+  }, [now, data.me, farm, visiting, read, busy])
 
   // Thefts since the last visit, read from the existing log; each is shown once.
   const stolenKey = `${STOLEN_KEY}:${user?.username || ''}`
@@ -130,7 +137,7 @@ export default function Farm() {
     setBubbles(Object.fromEntries(fresh.map(b => [b.slot, t(b.count > 1 ? 'farm.stolenBubbleMany' : 'farm.stolenBubble', { name: b.name || t('common.member'), count: b.count, n: b.amount })])))
   }, [stolenKey, t])
   // Only while My Farm is on screen, so the bubble is seen and not spent in the background.
-  useEffect(() => { if (tab === 'my' && !paused) checkStolen() }, [checkStolen, tab, paused])
+  useEffect(() => { if (view === 'my' && !paused) checkStolen() }, [checkStolen, view, paused])
   useEffect(() => {
     if (!Object.keys(bubbles).length) return
     const timer = setTimeout(() => setBubbles({}), 8000)
@@ -182,7 +189,7 @@ export default function Farm() {
         // A batch says everything in its own summary; only the flight and the bump play.
         if (isBatch) Object.assign(fx, { action: 'harvest', from: result.harvested || result.stolen })
         else if (result.farm_xp_awarded) fx.xp = t('farm.xp', { n: result.xp_delta })
-        if (fx.text || fx.xp || fx.from) setEffect(fx)
+        if (place.current === visiting && (fx.text || fx.xp || fx.from)) setEffect(fx)
         actionNotice = action === 'harvest' ? t('farm.gained', { n: result.gained, crop: t(`farm.crop.${result.crop}`) }) + (result.farm_xp_awarded ? ` · ${t('farm.xp', { n: result.xp_delta })}` : '') : action === 'sell' ? t('farm.sold', { n: result.coins_gained }) : isBatch ? '' : result.upgraded ? t('farm.upgraded', { soil: t(`farm.soil.${result.upgraded.soil}`) }) : t(result.replayed ? 'farm.purchaseReplayed' : 'farm.saved')
         if (action === 'sell' && tutorial === 'active' && step === 'sell' && body.items.some(item => item.crop === 'carrot' && item.quantity > 0)) {
           saveTutorial('done'); setTutorial('done')
@@ -194,13 +201,14 @@ export default function Farm() {
         // The plot is exactly as it was; the menu says why.
         if (menuRef.current != null && menuRef.current === body?.slot) setMenuError({ text: actionNotice, code: result.code, params: result.params })
       }
-      if (isBatch) setBatch(result)
+      if (isBatch && place.current === visiting) setBatch({ ...result, action })
       // Never retry a write: reconcile stale/raced/ambiguous responses by reading.
       const refreshes = [read('shop')]
       if (!result.ok || !Array.isArray(result.plots) || result.farm_xp_awarded) refreshes.push(read('me'))
       if (visiting) refreshes.push(read('visitor', `u/${encodeURIComponent(visiting)}`))
-      if (['friends', 'warehouse', 'prices', 'log'].includes(tab)) refreshes.push(read(tab))
-      if (tab !== 'warehouse' && ['harvest', 'harvest_all', 'steal_all', 'sell'].includes(action)) refreshes.push(read('warehouse'))
+      if (action === 'steal_all') refreshes.push(read('friends'))
+      if (READS.includes(view)) refreshes.push(read(view))
+      if (view !== 'warehouse' && ['harvest', 'harvest_all', 'steal_all', 'sell'].includes(action)) refreshes.push(read('warehouse'))
       await Promise.all(refreshes)
       if (alive.current) { setNotice(actionNotice); if (buying) setBuyResult(actionNotice) }
       return result.ok
@@ -245,8 +253,8 @@ export default function Farm() {
   useEffect(() => {
     // `step` is null while a write is out; that is not leaving the plant step.
     if (step !== 'plant') { if (!busy) autoOpened.current = false; return }
-    if (tab === 'my' && data.shop && menuSlot == null && !autoOpened.current && tutorialPlot) { autoOpened.current = true; setMenuSlot(tutorialPlot.slot) }
-  }, [step, busy, tab, data.shop, menuSlot, tutorialPlot])
+    if (view === 'my' && data.shop && menuSlot == null && !autoOpened.current && tutorialPlot) { autoOpened.current = true; setMenuSlot(tutorialPlot.slot) }
+  }, [step, busy, view, data.shop, menuSlot, tutorialPlot])
   useEffect(() => {
     if (tab !== 'shop' || !shopFocus || !data.shop) return
     const card = document.querySelector(`[data-shop-item="${shopFocus}"]`)
@@ -257,20 +265,24 @@ export default function Farm() {
   const skipTutorial = () => { saveTutorial('skipped'); setTutorial('skipped') }
   const nextTutorial = () => {
     setBatch(null)
-    if (step === 'sell') setTab('warehouse')
-    else { setTab('my'); if (step === 'plant') setMenuSlot(tutorialPlot?.slot ?? 0) }
+    if (step === 'sell') goTab('warehouse')
+    else { goTab('my'); if (step === 'plant') setMenuSlot(tutorialPlot?.slot ?? 0) }
   }
   const crops = (data.shop?.categories || []).flatMap(c => c.items).filter(c => c.seed != null)
   const unavailable = key => failures[key] ? <div className="farm-empty"><p role="alert">{failures[key]}</p><button disabled={busy} onClick={() => read(key, key === 'visitor' ? `u/${encodeURIComponent(visiting)}` : key)}>{t('farm.retry')}</button></div> : <HandLoader />
-  const visit = username => { setBatch(null); setData(prev => ({ ...prev, visitor: null })); setVisiting(username) }
-  const back = () => { setBatch(null); setVisiting(null); read('friends') }
-  const goWarehouse = () => { setMenuSlot(null); setMenuError(null); setNotice(''); setBatch(null); setVisiting(null); setTab('warehouse') }
+  const goTab = key => { if (visiting) goHome(); setTab(key) }
+  // The phone's back button can change farms before the answer is in.
+  const batchOf = action => batch?.action === action ? batch : null
+  const goWarehouse = () => { setMenuSlot(null); setMenuError(null); setNotice(''); setBatch(null); goTab('warehouse') }
   const goShop = item => { setNotice(''); setShopFocus(item); setTab('shop') }
   const toggleSound = () => { const on = !soundOn; sound.current.setOn(on); setSoundOn(on); if (on) { sound.current.unlock(); sound.current.play('plant') } }
   const openMenu = slot => { setNotice(''); setBatch(null); setMenuError(null); setMenuSlot(slot) }
-  const menuPlot = tab === 'my' && menuSlot != null ? me?.plots?.find(plot => plot.slot === menuSlot) : null
+  const menuPlot = view === 'my' && menuSlot != null ? me?.plots?.find(plot => plot.slot === menuSlot) : null
   // My farm and a friend's farm are laid out alike.
-  const onField = tab === 'my' || (tab === 'friends' && !!visiting)
+  const onField = view === 'my' || !!visiting
+  const pits = me?.tree_pits || []
+  const friends = data.friends?.friends.map(friend => ({ ...friend, name: remarks[friend.username] || friend.display_name?.trim() }))
+  const thief = farm && stealState(farm, me)
   const celebrationText = celebration?.text || ''
   return <div className={`farm-page farm-ui${onField ? ' farm-page--field' : ''}`} data-paused={paused || undefined}>
     <header className="farm-header"><h1>{t('nav.farm')}</h1>
@@ -278,30 +290,39 @@ export default function Farm() {
         <button type="button" className="farm-sound" aria-pressed={soundOn} aria-label={t(soundOn ? 'farm.sound.on' : 'farm.sound.off')} title={t(soundOn ? 'farm.sound.on' : 'farm.sound.off')} onClick={toggleSound}>{soundOn ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}</button></div>}
     </header>
     <TabBar name="farm-tab" label={t('nav.farm')} disabled={busy} className={effect?.action === 'harvest' ? 'farm-tabs--catch' : ''}
-      tabs={TABS.map(key => ({ key, label: t(`farm.tabs.${key}`) }))} value={tab}
-      onChange={key => { setTab(key); setNotice(''); setBatch(null); if (key !== 'friends') setVisiting(null) }} />
+      tabs={TABS.map(key => ({ key, label: t(`farm.tabs.${key}`) }))} value={view}
+      onChange={key => { goTab(key); setNotice(''); setBatch(null) }} />
     <div className="farm-notice" role="status" aria-live="polite">{notice}</div>
     <FarmEffects effect={effect} />
     <HarvestFlight effect={effect} />
     <Celebration celebration={celebration} />
     <div className="visually-hidden" role="status" aria-live="polite">{celebrationText}</div>
-    {step && step !== 'complete' && <TutorialOverlay step={step} tab={tab} countdown={fmtDuration(secondsLeft(tutorialPlot?.ready_at, now))} busy={busy} onNext={nextTutorial} onSkip={skipTutorial} />}
+    {step && step !== 'complete' && <TutorialOverlay step={step} tab={view} countdown={fmtDuration(secondsLeft(tutorialPlot?.ready_at, now))} busy={busy} onNext={nextTutorial} onSkip={skipTutorial} />}
     {!me ? unavailable('me') : <div className="farm-panel" aria-busy={busy}>
-      {tab === 'my' && <section><h2 className="visually-hidden">{t('farm.tabs.my')}</h2>
-        <FarmScene now={now} orchard={(me.tree_pits || []).length > 0}><PlotGrid effect={effect} highlightSlot={step === 'plant' || step === 'harvest' ? tutorialPlot?.slot : null} plots={me.plots || []} now={now} busy={busy || !data.shop}
-          menuSlot={menuPlot ? menuSlot : null} pendingSlot={pendingSlot} bubbles={bubbles} onOpen={openMenu} locked={Math.max(0, MAX_PLOTS - fieldPlots(me.plots).length)} onLocked={() => goShop('plot')}
-          pits={me.tree_pits || []} onLockedPit={pit => setNotice(t('farm.pit.lockedNotice', { level: pit.level, crop: pit.crops.map(crop => t(`farm.crop.${crop}`)).join(' / ') }))} /></FarmScene>
-        <div className="farm-bar">
-          <HarvestAll count={ripePlots(me.plots, now).length} busy={busy} result={batch} free={me.warehouse_cap - me.warehouse_count} onHarvest={() => act('harvest_all', {})} onSell={goWarehouse} />
-          <p className="farm-hint farm-scene-note">{t('farm.fertilizerOwned', { n: me.items?.fertilizer })}</p>
-        </div>
-        {failures.shop && unavailable('shop')}
+      {/* One scene for both: going to a friend changes what stands on the land, and the drawer's button stays where it is. */}
+      {onField && <section>
+        {visiting ? <FriendHead farm={farm} name={remarks[visiting]} block={thief?.block} onHome={() => goTab('my')} /> : <h2 className="visually-hidden">{t('farm.tabs.my')}</h2>}
+        <FarmScene now={now} orchard={pits.length > 0}>
+          {!visiting ? <PlotGrid effect={effect} highlightSlot={step === 'plant' || step === 'harvest' ? tutorialPlot?.slot : null} plots={me.plots || []} now={now} busy={busy || !data.shop}
+            menuSlot={menuPlot ? menuSlot : null} pendingSlot={pendingSlot} bubbles={bubbles} onOpen={openMenu} locked={Math.max(0, MAX_PLOTS - fieldPlots(me.plots).length)} onLocked={() => goShop('plot')}
+            pits={pits} onLockedPit={pit => setNotice(t('farm.pit.lockedNotice', { level: pit.level, crop: pit.crops.map(crop => t(`farm.crop.${crop}`)).join(' / ') }))} />
+            : farm ? <FriendPlots key={visiting} farm={farm} pits={pits} now={now} busy={busy} />
+            // Wild land of the same size, so nothing around the scene moves while the farm loads.
+            : <div className="farm-visit-wait"><PlotGrid visitor plots={[]} now={now} pits={pits} locked={MAX_PLOTS} /><div>{unavailable('visitor')}</div></div>}
+          <FriendDrawer friends={friends} error={failures.friends} current={visiting} disabled={busy} status={friend => friend.steal_count > 0 && t('farm.canSteal', { n: friend.steal_count })}
+            onOpen={() => { setFailures(prev => ({ ...prev, friends: '' })); read('friends') }} onVisit={visit} onHome={() => goTab('my')} />
+        </FarmScene>
+        {visiting ? <div className="farm-bar farm-bar--visit">{farm && <StealAll {...thief} cap={farm.steal_cap} note="farm-steal-note" busy={busy} result={batchOf('steal_all')} onSteal={() => act('steal_all', { owner: visiting })} onSell={goWarehouse} />}</div>
+          : <div className="farm-bar">
+            <HarvestAll count={ripePlots(me.plots, now).length} busy={busy} result={batchOf('harvest_all')} free={me.warehouse_cap - me.warehouse_count} onHarvest={() => act('harvest_all', {})} onSell={goWarehouse} />
+            <p className="farm-hint farm-scene-note">{t('farm.fertilizerOwned', { n: me.items?.fertilizer })}</p>
+          </div>}
+        {!visiting && failures.shop && unavailable('shop')}
       </section>}
-      {tab === 'shop' && (data.shop ? <ShopPanel shop={data.shop} me={me} busy={busy} result={buyResult} onBuy={body => act('buy', body)} /> : unavailable('shop'))}
-      {tab === 'warehouse' && (data.warehouse ? <WarehousePanel warehouse={data.warehouse} day={me.today} busy={busy} notice={notice} onPrepare={() => setNotice('')} onSell={items => act('sell', { items })} /> : unavailable('warehouse'))}
-      {tab === 'prices' && (data.prices ? <PriceBoard board={data.prices} /> : unavailable('prices'))}
-      {tab === 'log' && (data.log ? <FarmLog events={data.log.events || []} now={now} /> : unavailable('log'))}
-      {tab === 'friends' && (visiting ? data.visitor ? <FriendFarm key={visiting} farm={data.visitor} me={me} busy={busy} now={now} result={batch} onBack={back} onStealAll={() => act('steal_all', { owner: visiting })} onSell={goWarehouse} /> : <><button disabled={busy} onClick={back}>{t('farm.backFriends')}</button>{unavailable('visitor')}</> : data.friends ? <FriendFarmList friends={data.friends.friends || []} busy={busy} onVisit={visit} /> : unavailable('friends'))}
+      {view === 'shop' && (data.shop ? <ShopPanel shop={data.shop} me={me} busy={busy} result={buyResult} onBuy={body => act('buy', body)} /> : unavailable('shop'))}
+      {view === 'warehouse' && (data.warehouse ? <WarehousePanel warehouse={data.warehouse} day={me.today} busy={busy} notice={notice} onPrepare={() => setNotice('')} onSell={items => act('sell', { items })} /> : unavailable('warehouse'))}
+      {view === 'prices' && (data.prices ? <PriceBoard board={data.prices} /> : unavailable('prices'))}
+      {view === 'log' && (data.log ? <FarmLog events={data.log.events || []} now={now} /> : unavailable('log'))}
     </div>}
     {menuPlot && data.shop && <PlotMenu plot={menuPlot} me={me} crops={crops} now={now} busy={busy} error={menuError} lastCrop={lastCrops[menuSlot]} notice={effect && effect.slot === menuSlot ? effect.text : null}
       guide={step === 'plant' ? 'plant' : step === 'harvest' && tutorialPlot?.slot === menuSlot ? 'harvest' : null}

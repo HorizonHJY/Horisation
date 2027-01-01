@@ -1,0 +1,38 @@
+/* The button: a tab on the right edge of the scene. The class is doubled to win over a page's own button style (.farm-ui button). */
+.friend-drawer-tab.friend-drawer-tab { position: absolute; right: -1px; bottom: 32px; z-index: 3; display: grid; justify-items: center; align-content: center; gap: 4px; width: 48px; min-height: 72px; padding: 8px 4px; border: 1px solid var(--border-medium); border-right: 0; border-radius: 16px 0 0 16px; background: var(--bg-surface); box-shadow: -2px 4px 16px rgba(26, 26, 26, .18); color: var(--accent-text); font-size: .75rem; font-weight: 600; line-height: 1.2; touch-action: manipulation; }
+.friend-drawer-tab.friend-drawer-tab:hover:not(:disabled) { background: var(--bg-subtle); }
+.friend-drawer-tab.friend-drawer-tab:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 2px; }
+
+.modal.friend-drawer-backdrop { overflow: hidden; background: rgba(0, 0, 0, .4); animation: friend-drawer-fade .28s ease-out; }
+.modal-dialog.friend-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(320px, 84vw); max-width: none; min-height: 0; margin: 0; transform: none; }
+.friend-drawer .modal-content { height: 100%; border: 0; background: none; box-shadow: none; }
+.friend-drawer__panel { display: flex; flex-direction: column; height: 100%; padding: calc(16px + env(safe-area-inset-top, 0px)) env(safe-area-inset-right, 0px) 0 0; border-radius: 24px 0 0 24px; background: var(--bg-surface); box-shadow: -12px 0 40px rgba(26, 26, 26, .2); color: var(--text-primary); touch-action: pan-y; animation: friend-drawer-in .28s cubic-bezier(.2, .85, .25, 1); }
+.friend-drawer__panel button { touch-action: pan-y; }
+.friend-drawer__panel header { display: flex; align-items: center; justify-content: space-between; padding: 0 12px 12px 24px; }
+.friend-drawer__panel h2 { margin: 0; font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; }
+.friend-drawer__close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); }
+.friend-drawer__close:hover { background: var(--bg-subtle); }
+.friend-drawer__panel ul { flex: 1; min-height: 0; margin: 0; padding: 4px 12px calc(24px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.friend-drawer__row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 12px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: start; }
+.friend-drawer__row:hover { background: var(--bg-subtle); }
+.friend-drawer__row[aria-current] { background: var(--accent-soft); }
+.friend-drawer__panel button:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: -2px; }
+.friend-drawer__row img, .friend-drawer__icon { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: var(--bg-subtle); }
+.friend-drawer__icon { display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
+.friend-drawer__home { flex: none; width: auto; margin: 0 12px 8px; }
+.friend-drawer__name { display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; font-weight: 600; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.friend-drawer__status { flex: none; padding: 4px 8px; border-radius: 999px; background: var(--accent-solid); color: #fff; font-size: .75rem; font-weight: 600; line-height: 16px; white-space: nowrap; }
+.friend-drawer__note { display: grid; justify-items: center; gap: 12px; margin: 0; padding: 32px 24px; color: var(--text-secondary); text-align: center; }
+.friend-drawer__note p { margin: 0; }
+
+.friend-drawer-backdrop.is-closing * { pointer-events: none; }
+.friend-drawer-backdrop.is-closing { pointer-events: none; animation: friend-drawer-out .22s ease-in forwards; }
+.friend-drawer-backdrop.is-closing .friend-drawer__panel { animation: friend-drawer-away .22s ease-in forwards; }
+@keyframes friend-drawer-fade { from { background-color: rgba(0, 0, 0, 0); } }
+@keyframes friend-drawer-out { to { background-color: rgba(0, 0, 0, 0); } }
+@keyframes friend-drawer-in { from { transform: translateX(120%); } }
+@keyframes friend-drawer-away { to { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) {
+  .friend-drawer-backdrop, .friend-drawer__panel { animation: none !important; }
+  .friend-drawer-backdrop.is-closing { visibility: hidden; }
+}
