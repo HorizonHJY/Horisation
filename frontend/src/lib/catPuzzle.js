@@ -53,17 +53,24 @@ export const isSolved = game => catsOn(game) === game.n
 export const isLost = game => !game.hearts
 
 /** Returns the next state. `{ type: 'toggle', cell }` sets or clears a cross,
- *  `{ type: 'wipe', cells }` only adds crosses, `{ type: 'cat', cell }` says the cat
- *  is here: a wrong one costs a heart; `{ type: 'restart' }`. */
-export function play(game, { type, cell, cells = [cell] }) {
+ *  `{ type: 'wipe', cells, clear }` adds crosses or takes them away, `{ type: 'cat', cell }`
+ *  says the cat is here: a wrong one costs a heart; `{ type: 'restart' }`. */
+export function play(game, { type, cell, cells = [cell], clear }) {
   if (type === 'restart') return start(game)
   if (isSolved(game) || isLost(game)) return game
   const open = i => !['cat', 'miss'].includes(game.marks[i])
   const put = (at, mark) => game.marks.map((m, i) => at.includes(i) && open(i) ? mark : m)
   if (type === 'toggle') return { ...game, marks: put(cells, game.marks[cell] ? '' : 'cross') }
-  if (type === 'wipe') return { ...game, marks: put(cells, 'cross') }
+  if (type === 'wipe') return { ...game, marks: put(cells, clear ? '' : 'cross') }
   if (!open(cell)) return game
   const [r, c] = xy(game.n, cell)
   if (game.answer[r] === c) return { ...game, marks: put(cells, 'cat') }
   return { ...game, marks: put(cells, 'miss'), hearts: game.hearts - 1 }
+}
+
+/** What changed from one state to the next, a name for each cell: 'cross', 'clear',
+ *  'cat' ('done' for the last one) or 'miss'. Starting again is no change. */
+export function changes(was, now) {
+  if (was.answer !== now.answer) return []
+  return now.marks.flatMap((mark, i) => mark === was.marks[i] ? [] : [mark === 'cat' && isSolved(now) ? 'done' : mark || 'clear'])
 }

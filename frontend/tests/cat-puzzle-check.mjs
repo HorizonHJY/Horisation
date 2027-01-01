@@ -1,5 +1,5 @@
 // The cat puzzle in a real browser (mocked API), at 390 and 1440, light and
-// dark: taps, double taps, a finger drawn over cells, hearts, a cleared level,
+// dark: taps, double taps, a finger drawn over cells and back, the cues, hearts, a cleared level,
 // the wait after five, the daily clock, the leaderboards, and a page that neither
 // scrolls nor zooms under the finger.
 //
@@ -58,6 +58,17 @@ async function scenario(name, width, fn, { theme = 'light', lang = 'zh', video, 
   const page = await context.newPage()
   page.setDefaultTimeout(10_000)
   await quietInit(page, lang, theme)
+  await page.addInitScript((cues) => {                                                       // a player that writes down what it plays
+    window.cues = []
+    const param = { setValueAtTime() {}, exponentialRampToValueAtTime() {} }
+    window.AudioContext = class {
+      state = 'suspended'; currentTime = 0
+      async resume() { this.state = 'running' }
+      createOscillator() { return { frequency: { ...param, setValueAtTime(hz) { if (cues[hz]) window.cues.push(cues[hz]) } }, connect: node => node, start() {}, stop() {} } }
+      createGain() { return { gain: param, connect: node => node } }
+      close() {}
+    }
+  }, { 1900: 'cross', 1500: 'clear', 2350: 'cat', 440: 'miss', 523: 'done' })                 // a note only that cue has
   if (width === 1024) await page.addInitScript(() => localStorage.setItem('archbay.nav', 'open'))
   if (video) await page.addInitScript(() => addEventListener('pointerdown', (e) => {          // a finger to see in the recording
     const dot = Object.assign(document.createElement('i'), { style: 'position:fixed;z-index:9999;width:38px;height:38px;margin:-19px;border-radius:50%;background:rgba(40,40,60,.28);border:2px solid rgba(255,255,255,.85);pointer-events:none;transition:opacity .25s' })
@@ -77,8 +88,10 @@ async function scenario(name, width, fn, { theme = 'light', lang = 'zh', video, 
     mark: i => cells.nth(i).getAttribute('data-mark'),
     async tap(i, times = 1) {
       const at = await middle(i), once = () => view.hasTouch ? page.touchscreen.tap(...at) : page.mouse.click(...at)
-      for (await once(); --times;) { await sleep(60); await once() }
+      await Promise.all(Array.from({ length: times }, (_, k) => sleep(k * 60).then(once)))      // on time, however long the page takes to draw the first
     },
+    /** The cues since the last call. */
+    cues: () => page.evaluate(() => window.cues.splice(0).join(' ')),
     async cat(i) { await hand.tap(i, 2); await sleep(400) },
     /** A finger along these cells on the phone (Chromium), the mouse elsewhere. */
     async swipe(path_, pause = 12) {
@@ -120,7 +133,8 @@ const FIRST = FIVE[0], N = 5, RIGHT = answerOf(FIRST)
 const WRONG = [0, 1, 2, 3, 4].filter(c => c !== RIGHT[0])
 
 for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
-  await scenario('a level', width, async ({ page, check, shot, tap, cat, swipe, solve, mark, state, hearts, posts, cells, board }) => {
+  await scenario('a level', width, async ({ page, check, shot, tap, cat, swipe, solve, mark, state, hearts, posts, cells, board, cues }) => {
+    const heard = async (want) => { const got = await cues(); check(got === want, `heard "${got}", not "${want}"`) }
     await board.waitFor()
     check(await page.locator('.cp-demo').count() === 1, 'no hand on a first visit')
     await page.waitForFunction(() => getComputedStyle([...document.querySelectorAll('.cp-demo__cross')].pop()).opacity > .9, null, { timeout: 12000 })
@@ -131,6 +145,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
     check(await page.locator('.cp-demo').count() === 0, 'the hand stays after a touch')
     await sleep(500); await tap(WRONG[0])
     check(await mark(WRONG[0]) === '', 'a second, later tap does not clear it')
+    await heard('cross clear')
     await sleep(500)
 
     const before = await page.evaluate(() => [scrollY, visualViewport.scale])
@@ -138,21 +153,33 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
     const column = [0, 1, 2, 3, 4, 9, 14, 19, 24]
     check((await Promise.all(column.map(mark))).every(m => m === 'cross'), 'a drawn line left cells open')
     check(await mark(6) === '', 'it crossed a cell beside the line')
+    await heard(Array(9).fill('cross').join(' '))
     check(String(await page.evaluate(() => [scrollY, visualViewport.scale])) === String(before), 'the page moved under the finger')
+    await swipe([4, 0])
+    check((await Promise.all([0, 1, 2, 3, 4].map(mark))).every(m => !m) && await mark(9) === 'cross', 'a line from a cross on does not clear')
+    await heard(Array(5).fill('clear').join(' '))
 
     const wrong = N + [0, 1, 2, 3, 4].find(c => c !== RIGHT[1])
     await cat(wrong)
+    await heard('cross miss')
     check(await mark(wrong) === 'miss' && await hearts() === 1, 'a wrong cat costs no heart')
     await cat(RIGHT[0])
     check(await mark(RIGHT[0]) === 'cat', 'two taps are no cat')
+    await heard('cross cat')
     await cat(2 * N + RIGHT[2])
     await shot('2-half-way')
+    const sound = page.locator('.cp-foot .btn').last()
+    await sound.click()
+    check(await sound.getAttribute('aria-pressed') === 'false', 'the sound stays on')
+    await cues(); await cat(N + RIGHT[1]); await heard('')
+    await sound.click()
     await solve(FIRST)
+    check((await cues()).endsWith('done'), 'no cue for a cleared level')
     check(await state() === 'solved', 'five right cats do not solve it')
     await sleep(1500)
     check(JSON.stringify(posts.at(-1)) === JSON.stringify(['level/*', { cats: RIGHT }]), `sent ${JSON.stringify(posts.at(-1))}`)
     await shot('3-cleared')
-    await page.locator('.cp-foot .btn').click()
+    await page.locator('.cp-foot .btn').first().click()
     await page.waitForFunction(() => document.querySelectorAll('.cp-stage .cp-cat').length === 0)
     check(await page.locator('.cp-title').innerText() === '入门 2/5', 'the next level is not the second')
     check(await cells.count() === 25 && await hearts() === 2, 'the next level is not fresh')
@@ -164,7 +191,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
     await tap(12)
     check(await mark(12) === '', 'the board still takes marks')
     await shot('4-out-of-hearts')
-    await page.locator('.cp-foot .btn').click()
+    await page.locator('.cp-foot .btn').first().click()
     check(await state() === 'playing' && await page.locator('.cp-stage .cp-cross').count() === 0, 'restart leaves marks')
   }, { theme })
 
@@ -178,7 +205,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
 
   await scenario('five cleared', width, async ({ page, board, check, shot, solve, server: s }) => {
     await solve(LEVELS[9])
-    await page.locator('.cp-foot .btn').click()
+    await page.locator('.cp-foot .btn').first().click()
     const cover = page.locator('.cp-cover')
     await cover.waitFor()
     const says = (await cover.innerText()).trim()
@@ -210,7 +237,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
     check(posts.length === tries + 1 && posts.at(-1)[1].day === '2027-01-01', 'the answer was not sent again')
     await page.locator('.app-toast').waitFor({ state: 'detached' })
     await shot('9-daily-cleared')
-    await page.locator('.cp-foot .btn').click()
+    await page.locator('.cp-foot .btn').first().click()
     await page.locator('.rank-list li').first().waitFor()
     check(await page.locator('.rank-list__score strong').first().innerText() === '1:11', 'the fastest time is not first')
     await sleep(400)
@@ -267,7 +294,7 @@ for (const width of SHOTS && ENGINE === 'chromium' ? [390, 1440] : []) {
       if (r === 1) { await cat(4 * n + [0, 1, 2, 3, 4].find(c => c !== RIGHT[4] && c !== RIGHT[0] && c !== RIGHT[1])); await sleep(700) }
     }
     await sleep(2600)
-    await page.locator('.cp-foot .btn').click()
+    await page.locator('.cp-foot .btn').first().click()
     await sleep(1500)
   }, { video: true })
 }

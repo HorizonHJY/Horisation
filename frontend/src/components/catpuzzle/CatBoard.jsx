@@ -42,7 +42,7 @@ export function Picture({ puzzle, marks, label }) {
 }
 
 /** One tap is a cross (again: none), two quick taps are a cat, a finger drawn
- *  over cells crosses them all. Keys: arrows, Space, Enter. */
+ *  over cells crosses them all, or from a cross on, clears them. Keys: arrows, Space, Enter. */
 export default function CatBoard({ game, act, children }) {
   const { t } = useI18n()
   const { n, marks } = game
@@ -57,15 +57,16 @@ export default function CatBoard({ game, act, children }) {
   const down = (e) => {
     if (!e.isPrimary || e.button) return
     e.currentTarget.setPointerCapture(e.pointerId)
-    stroke.current = at(e)
+    const from = at(e)
+    stroke.current = { ...from, clear: marks[from.cell] === 'cross' }
   }
   const move = (e) => {
     const from = stroke.current
     if (!from || !e.isPrimary) return
     const now = at(e)
     if (!from.swiping && Math.hypot(now.x - from.x, now.y - from.y) < SWIPE_FROM) return
-    act({ type: 'wipe', cells: [from.cell, ...between(n, from.cell, now.cell)] })
-    stroke.current = { ...now, swiping: true }
+    act({ type: 'wipe', cells: [from.cell, ...between(n, from.cell, now.cell)], clear: from.clear })
+    stroke.current = { ...from, ...now, swiping: true }
   }
   const up = (e) => {
     const from = stroke.current

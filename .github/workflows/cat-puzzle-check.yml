@@ -9,6 +9,9 @@ on:
       - frontend/src/components/gomoku/Clock.jsx
       - frontend/src/lib/catArt.js
       - frontend/src/lib/catPuzzle.js
+      - frontend/src/lib/catSound.js
+      - frontend/src/lib/sound.js
+      - frontend/src/components/SoundButton.jsx
       - frontend/src/lib/gomokuArt.js
       - Backend/data/cat_levels.json
       - frontend/tests/cat-puzzle-check.mjs
@@ -65,3 +68,11 @@ jobs:
           shopt -s nullglob
           for f in *.webp *.webm; do echo "@@$f"; base64 -w 4000 "$f"; done
           echo "@@end"
+      - name: Farm header
+        if: always() && matrix.engine == 'chromium'
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
+          export CHROME_PATH="$(ls $HOME/.cache/ms-playwright/chromium-*/chrome-linux*/chrome | head -1)"
+          SHOT_DIR="$RUNNER_TEMP/farm" node tests/farm-ui-check.mjs 2>&1 | tail -40 | cut -c1-300 || true

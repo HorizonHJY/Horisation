@@ -2,7 +2,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { HEARTS, between, catsOn, clash, isLost, isSolved, play, solutions, start } from '../catPuzzle.js'
+import { HEARTS, between, catsOn, changes, clash, isLost, isSolved, play, solutions, start } from '../catPuzzle.js'
+import { CUES, SOUND_KEY, createCatSound } from '../catSound.js'
+import { cueSeconds } from '../sound.js'
 import { SIZES, connected, fits, reason } from '../../../../scripts/build-cat-levels.mjs'
 
 const { start: starters, levels, daily } = JSON.parse(readFileSync(new URL('../../../../Backend/data/cat_levels.json', import.meta.url)))
@@ -63,7 +65,7 @@ test('a game: crosses, cats, hearts', () => {
   move({ type: 'cat', cell: right[0] })
   assert.equal(catsOn(game), 1)
   move({ type: 'toggle', cell: right[0] }, { type: 'wipe', cells: [right[0], wrong[1], wrong[1]] }, { type: 'cat', cell: right[0] })
-  assert.deepEqual([game.marks[right[0]], game.marks[wrong[1]], game.hearts], ['cat', 'cross', HEARTS])   // a cat stays; a wipe never clears
+  assert.deepEqual([game.marks[right[0]], game.marks[wrong[1]], game.hearts], ['cat', 'cross', HEARTS])   // a cat stays under a wipe
 
   move({ type: 'cat', cell: wrong[0] })
   move({ type: 'toggle', cell: wrong[0] }, { type: 'cat', cell: wrong[0] })                                  // a miss stays, and costs once
@@ -76,4 +78,55 @@ test('a game: crosses, cats, hearts', () => {
 
   move({ type: 'restart' }, ...right.map(cell => ({ type: 'cat', cell })))
   assert.ok(isSolved(game) && !isLost(game))
+})
+
+test('a wipe from a cross on clears crosses, never a cat or a miss', () => {
+  const first = start(board(starters[1])), n = first.n, cat = first.answer[0], miss = (cat + 1) % n, row = [...Array(n).keys()]
+  const played = [{ type: 'cat', cell: cat }, { type: 'cat', cell: miss }, { type: 'wipe', cells: row }].reduce(play, first)
+  assert.deepEqual(played.marks.slice(0, n), row.map(c => c === cat ? 'cat' : c === miss ? 'miss' : 'cross'))
+  const cleared = play(played, { type: 'wipe', cells: row, clear: true })
+  assert.deepEqual(cleared.marks.slice(0, n), row.map(c => c === cat ? 'cat' : c === miss ? 'miss' : ''))
+  assert.deepEqual(changes(played, cleared), Array(n - 2).fill('clear'))
+})
+
+test('a sound for every cell that changes, and for no other', () => {
+  let game = start(board(starters[1]))
+  const cell = r => r * game.n + game.answer[r], wrong = (game.answer[0] + 1) % game.n
+  const hear = (move) => { const was = game; game = play(game, move); return changes(was, game) }
+  assert.deepEqual(hear({ type: 'wipe', cells: [20, 21, 22] }), ['cross', 'cross', 'cross'])
+  assert.deepEqual(hear({ type: 'wipe', cells: [21, 22, 23] }), ['cross'])
+  assert.deepEqual(hear({ type: 'wipe', cells: [20, 21] }), [])
+  assert.deepEqual(hear({ type: 'toggle', cell: 20 }), ['clear'])
+  assert.deepEqual(hear({ type: 'cat', cell: wrong }), ['miss'])
+  assert.deepEqual(hear({ type: 'cat', cell: wrong }), [])
+  assert.deepEqual(hear({ type: 'restart' }), [])
+  for (let r = 0; r < game.n; r++) assert.deepEqual(hear({ type: 'cat', cell: cell(r) }), [r < game.n - 1 ? 'cat' : 'done'])
+  for (const cue of ['cross', 'clear']) assert.ok(cueSeconds(CUES[cue]) < .1, cue)
+})
+
+test('the tap that opens the sound is heard, later than that it is dropped', async () => {
+  const store = new Map(), played = []
+  globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
+  const param = { setValueAtTime() {}, exponentialRampToValueAtTime() {} }
+  let allow
+  class Context {
+    state = 'suspended'; currentTime = 0
+    resume() { return new Promise((done) => { const before = allow; allow = () => { before?.(); this.state = 'running'; done() } }) }
+    createOscillator() { played.push(1); return { frequency: param, connect: node => node, start() {}, stop() {} } }
+    createGain() { return { gain: param, connect: node => node } }
+    close() {}
+  }
+  const now = Date.now, settle = () => new Promise(setImmediate)
+  for (const [late, heard] of [[0, CUES.cross.length], [500, 0]]) {
+    allow = null; played.length = 0
+    const sound = createCatSound(Context)
+    sound.unlock()
+    assert.equal(sound.play('cross'), false)
+    Date.now = () => now() + late
+    allow(); await settle()
+    Date.now = now
+    assert.equal(played.length, heard)
+  }
+  createCatSound(Context).setOn(false)
+  assert.equal(store.get(SOUND_KEY), 'off')
 })

@@ -8,7 +8,10 @@ cat in every row, every column and every colour; no two cats touch, corners incl
 - One tap (or click) marks a cell with a cross, another takes the cross away.
 - Two taps put a cat there. A right one stays. A wrong one leaves a red cross and costs
   one of two hearts; without hearts the puzzle starts again with the same button as *Restart*.
-- A finger or the mouse drawn over cells crosses all of them. The board never scrolls or zooms.
+- A finger or the mouse drawn over cells crosses all of them. Started on a cross it takes the
+  crosses away instead. Cats and red crosses stay. The board never scrolls or zooms.
+- Every cell that changes is heard: a cross, a cross taken away, a cat, a wrong cat, the last
+  cat. The button beside *Restart* turns the sound off, kept per browser.
 - On a phone the whole puzzle fits the screen and the bottom bar steps aside.
 - Keyboard: arrow keys move, Space crosses, Enter places a cat.
 - The rules are three small pictures above the button. On a first visit a hand on the board
@@ -76,8 +79,9 @@ A wrong answer, or a level I am not at, is 400 `CAT_PUZZLE_WRONG`.
 | `Backend/Controller/cat_puzzle_db.py`, `cat_puzzle_controller.py` | Tables `cat_clears` and `cat_dailies` (`Doc/data_storage.md`), API |
 | `frontend/src/lib/catPuzzle.js` | Solver and game state; the generator uses the same solver |
 | `frontend/src/lib/catArt.js` | Paints the board on a canvas |
+| `frontend/src/lib/catSound.js` | The five cues, synthesised by `lib/sound.js`; no audio files |
 | `frontend/src/components/catpuzzle/` | The board, and one puzzle with its hearts and progress |
 | `frontend/src/pages/fun/CatPuzzle.jsx` | The three tabs |
 | `tests/test_cat_puzzle.py` | Server: answers, whose level it is, five in six hours, clock, leaderboards |
-| `frontend/src/lib/__tests__/catPuzzle.test.js` | Every puzzle has one solution and needs no guess, every level is hard enough; the game state |
+| `frontend/src/lib/__tests__/catPuzzle.test.js` | Every puzzle has one solution and needs no guess, every level is hard enough; the game state and its cues |
 | `frontend/tests/cat-puzzle-check.mjs` | The page in Chromium and WebKit, in CI; leaves screenshots and recordings |

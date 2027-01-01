@@ -28,8 +28,9 @@
 
 .cp-rules { display: flex; justify-content: space-between; gap: 16px; }
 .cp-rules .cp-board { flex: 0 1 var(--cp-rule, 88px); }
-.cp-foot { display: grid; }
+.cp-foot { display: grid; grid-template-columns: 1fr 48px; gap: 8px; }
 .cp-foot .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; font-weight: 600; }
+.cp-foot .btn:last-child { padding: 0; }
 
 /* ── The board ─────────────────────────────────────────────── */
 .cp-board {

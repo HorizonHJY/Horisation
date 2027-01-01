@@ -27,11 +27,17 @@ export function createSound({ key, cues, AudioContextClass = globalThis.AudioCon
         if (context.state !== 'running' && context.state !== 'closed') context.resume()?.catch?.(() => {})
       } catch { context = null }
     },
-    play(name) {
+    /** `wait` seconds from now. */
+    play(name, wait = 0) {
       const cue = cues[name]
-      if (!on || !context || !cue || context.state !== 'running') return false
+      if (!on || !context || !cue) return false
+      if (context.state !== 'running') {           // the tap that unlocks is heard as well, as soon as it may
+        const asked = Date.now()
+        context.resume()?.then?.(() => context?.state === 'running' && Date.now() - asked < 300 && this.play(name, wait)).catch(() => {})
+        return false
+      }
       try {
-        const start = context.currentTime + 0.01
+        const start = context.currentTime + 0.01 + wait
         for (const [type, from, to, at, length, gain] of cue) {
           const oscillator = context.createOscillator(), envelope = context.createGain()
           oscillator.type = type
