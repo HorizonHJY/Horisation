@@ -1,8 +1,8 @@
 {
-  "version": "1.1.67",
-  "display": "1.1.67",
-  "git_sha": "ae76f1a8",
-  "released_at": "2027-01-01T21:45:19Z",
-  "summary_zh": "五子棋有背景音乐了，点一下棋盘就会轻轻响起来，用原来的静音按钮关。",
-  "summary_en": "Gomoku now has background music. It starts softly with your first tap, and the mute button turns it off."
+  "version": "1.1.68",
+  "display": "1.1.68",
+  "git_sha": "614f292e",
+  "released_at": "2027-01-01T21:56:45Z",
+  "summary_zh": "猫猫归位的闯关换成 100 道更难的新题，一关接一关自动出，每 6 小时最多闯 20 关；加了音效，从叉上再划一次就能擦掉。",
+  "summary_en": "Cats in Place has 100 new, harder levels, handed out one after another, twenty every six hours. It now has sound, and swiping from a cross clears crosses."
 }
