@@ -115,7 +115,7 @@ export default function CatPuzzle() {
   const go = key => setParams(key === TABS[0] ? {} : { tab: key }, { replace: true })
   const [toast, show] = useToast()
   const [sound] = useState(createCatSound)
-  useEffect(() => () => sound.close(), [sound])
+  useEffect(() => () => sound.close(), [sound, tab === 'ranks'])                              // the ranks are not the game: no music there
 
   return (
     <PageShell title={t('nav.catPuzzle')} className="cp-page">

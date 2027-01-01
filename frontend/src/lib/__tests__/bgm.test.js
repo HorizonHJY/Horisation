@@ -2,6 +2,7 @@ import { beforeEach, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { createSound } from '../sound.js'
+import { createCatSound } from '../catSound.js'
 import { createGomokuSound } from '../gomokuSound.js'
 
 const MUSIC = { src: '/loop.mp3', seconds: 8, gain: 0.2 }
@@ -119,7 +120,8 @@ test('a track that does not load or decode leaves the cues alone', async () => {
     sound.close()
   }
 })
-test('the gomoku track is in the repository', async () => {
-  createGomokuSound(Context).unlock(); await settle()
-  assert.ok(existsSync(new URL(fetched[0])))
+test('both games have their own track in the repository', async () => {
+  createGomokuSound(Context).unlock(); createCatSound(Context).unlock(); await settle()
+  assert.equal(new Set(fetched).size, 2)
+  for (const src of fetched) assert.ok(existsSync(new URL(src)), src)
 })

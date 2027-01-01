@@ -60,13 +60,14 @@ async function scenario(name, width, fn, { theme = 'light', lang = 'zh', video, 
   await quietInit(page, lang, theme)
   await page.addInitScript((cues) => {                                                       // a player that writes down what it plays
     window.cues = []
-    const param = { setValueAtTime() {}, exponentialRampToValueAtTime() {} }
+    const param = { setValueAtTime() {}, setTargetAtTime() {}, exponentialRampToValueAtTime() {} }
     window.AudioContext = class {
       state = 'suspended'; currentTime = 0
       async resume() { this.state = 'running' }
       createOscillator() { return { frequency: { ...param, setValueAtTime(hz) { if (cues[hz]) window.cues.push(cues[hz]) } }, connect: node => node, start() {}, stop() {} } }
       createGain() { return { gain: param, connect: node => node } }
-      close() {}
+      async suspend() {}
+      async close() {}
     }
   }, { 1900: 'cross', 1500: 'clear', 2350: 'cat', 440: 'miss', 523: 'done' })                 // a note only that cue has
   await page.addInitScript(() => { let last = 0; addEventListener('pointerup', (e) => { window.tapGap = e.timeStamp - last; last = e.timeStamp }, true) })
