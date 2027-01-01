@@ -71,6 +71,12 @@ await guest.call('POST', `/api/cheese-thief/rooms/${room.code}/join`, {})
 await host.page.goto(`${base}/fun/cheese-thief?room=${room.code}`)
 await host.page.locator('.ct-add').waitFor()
 assert.equal(await host.page.locator('.ct-add').count(), 1, 'only the one who is not a friend')
+// The host has both buttons in one seat: inside the card, not on each other
+// (side by side, or one under the other where the word is long).
+assert.ok(await host.page.locator('.ct-seat', { has: host.page.locator('.ct-add') }).evaluate(seat => {
+  const [s, add, kick] = [seat, seat.querySelector('.ct-add'), seat.querySelector('.ct-seat__kick')].map(e => e.getBoundingClientRect())
+  return (add.right <= kick.left || add.bottom <= kick.top + 1) && Math.max(add.right, kick.right) <= s.right && Math.max(add.bottom, kick.bottom) <= s.bottom
+}), 'add and send out fit in the seat')
 await shot(host, '01-cheese-room'); await wide(host, 'cheese room')
 await host.page.locator('.ct-add').click()
 await host.page.locator('.ct-add:disabled').waitFor()

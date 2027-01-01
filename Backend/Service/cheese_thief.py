@@ -27,14 +27,14 @@ HOURS = (1, 2, 3, 4, 5, 6)
 # look and act) and `close` ("close your eyes"). The accomplice step has the
 # same three parts. An hour nobody wakes in is exactly as long as any other.
 DEFAULT_DURATIONS = {
-    'prep': 5, 'role': 15, 'dusk': 6, 'call': 5, 'hour': 15, 'close': 4,
+    'prep': 5, 'role': 15, 'dusk': 6, 'call': 5, 'hour': 5, 'close': 4,
     'pick': 12, 'dawn': 5, 'recheck': 8, 'discuss': 300, 'vote': 30,
 }
 
 # What the host may change in the waiting room. Defined here and nowhere
 # else: the API hands this table to the page.
 SETTINGS = {
-    'hour':    {'min': 10,  'max': 30,  'step': 5,  'default': 15},
+    'hour':    {'min': 5,   'max': 30,  'step': 5,  'default': 5},
     'discuss': {'min': 120, 'max': 600, 'step': 60, 'default': 300},
     'vote':    {'min': 15,  'max': 60,  'step': 15, 'default': 30},
 }

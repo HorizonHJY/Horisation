@@ -19,9 +19,9 @@ import { ACCESSORIES, INK, SleepingMouse } from './MouseArt'
      cheese   'open'    wedge on the dish, lid beside it
               'covered' lid on
               'gone'    lid off, crumbs
-              'stolen'  the wedge travels to `thiefSeat`
-     mice     [{ key, coat, accessory, awake }] in seat order
-     thiefSeat index into `mice`, for 'stolen' */
+              'stolen'  the wedge travels to `thiefAt`
+     mice     [{ key, coat, accessory, no, awake }] in seat order; `no` is the number
+     thiefAt index into `mice`, for 'stolen' */
 
 const SLOTS = [
   { x: 104, y: 199, s: 0.8 },
@@ -71,7 +71,7 @@ function Wedge() {
   )
 }
 
-export default function KitchenScene({ time = 'evening', hour = 0, cheese = 'open', mice = [], thiefSeat = -1, className = '' }) {
+export default function KitchenScene({ time = 'evening', hour = 0, cheese = 'open', mice = [], thiefAt = -1, className = '' }) {
   const id = useId().replace(/:/g, '')
   const u = (name) => `${id}-${name}`
   const moon = moonAt(hour)
@@ -79,7 +79,7 @@ export default function KitchenScene({ time = 'evening', hour = 0, cheese = 'ope
   const placed = mice.map((m, i) => ({ ...m, ...slots[i], i })).filter(m => m.x != null)
   const back = placed.filter(m => m.y < 205)
   const front = placed.filter(m => m.y >= 205).sort((a, b) => a.y - b.y)
-  const thief = placed.find(m => m.i === thiefSeat)
+  const thief = placed.find(m => m.i === thiefAt)
   const loot = thief ? { x: thief.x + (thief.flip ? -30 : 30) * thief.s, y: thief.y - 2 } : null
 
   const renderMouse = (m) => (
@@ -315,7 +315,12 @@ export default function KitchenScene({ time = 'evening', hour = 0, cheese = 'ope
       <rect className="ct-warm" width="400" height="250" fill="#ffb469" />
       <rect className="ct-vignette" width="400" height="250" fill={`url(#${u('vignette')})`} />
 
-      {/* sleep, above the tint so it stays readable */}
+      {/* numbers and sleep, above the tint so they stay readable */}
+      {placed.map(m => (
+        <g key={m.key} className="ct-no" transform={`translate(${m.x + (m.flip ? 14 : -14) * m.s} ${m.y - 8 * m.s})`}>
+          <circle r="7.5" /><text y="3.6" textAnchor="middle">{m.no}</text>
+        </g>
+      ))}
       <g className="ct-zzz">
         {placed.filter(m => !m.awake).map((m, k) => (
           <g key={m.key} transform={`translate(${m.x + (m.flip ? -20 : 20) * m.s} ${m.y - 30 * m.s})`}>

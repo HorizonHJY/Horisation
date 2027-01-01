@@ -3710,11 +3710,11 @@ const zh = {
     },
     "cheeseThief": {
       "pace": {
-        "title": "一局大约 9 分钟",
+        "title": "一局大约 8 分钟",
         "r1": "看身份",
         "t1": "15 秒",
         "r2": "夜里 1 点到 6 点，手机报时",
-        "t2": "每个钟头约 24 秒",
+        "t2": "每个钟头约 14 秒",
         "r3": "小偷挑同伙，天亮再看一眼身份",
         "t3": "半分钟",
         "r4": "讨论（房主可加时或提前投票）",
@@ -3735,7 +3735,12 @@ const zh = {
       "codeCopied": "房间码已复制",
       "copyFailed": "复制不了，请手动抄一下房间码。",
       "hostTag": "房主",
-      "emptySeat": "空位",
+      "takeSeat": "坐这里",
+      "newLook": "换个形象",
+      "kick": "请出",
+      "kickName": "请出 {name}",
+      "kickTitle": "请出房间？",
+      "notInRoom": "你已经不在这个房间了。",
       "seated": "已到 {n} 人，最多 {max} 人",
       "start": "开始（{n} 人）",
       "needMore": "还差 {n} 人",
@@ -3898,6 +3903,7 @@ const zh = {
         "dawn": "天亮了，大家请睁眼，先看自己的身份"
       },
       "err": {
+        "SEAT_TAKEN": "这个座位刚有人坐下。",
         "ROOM_NOT_FOUND": "没有这个房间。",
         "NOT_IN_ROOM": "你不在这个房间里。",
         "GAME_STARTED": "这一局已经开始，等下一局再进。",

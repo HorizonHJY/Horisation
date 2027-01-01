@@ -17,6 +17,8 @@
 //
 // What it asserts
 //   • a signed-out visitor who opens the room link logs in and lands in the room
+//   • a guest changes seat and look, the host sends a player out and the
+//     player comes back with the link
 //   • the host's pace settings reach every phone and the round keeps to them
 //   • every player sees every phase, in order, without a page error
 //   • only the host's phone speaks, and it speaks the sixteen calls in order
@@ -121,6 +123,7 @@ for (let i = 2; i < N; i++) {
   await p.page.goto(link, { waitUntil: 'networkidle' })
   await p.page.locator('.ct-code__value').waitFor()
 }
+const stateOf = async (p) => (await api(p, 'GET', `/api/cheese-thief/rooms/${code}`)).room
 await host.page.locator(`.ct-roster .ct-seat:not(.ct-seat--empty) >> nth=${N - 1}`).waitFor({ timeout: 8000 })
 // The bottom bar: there in the lobby, and the page's toast clears it.
 const dockIs = (p, want) => p.page.waitForFunction((up) => {
@@ -132,17 +135,41 @@ await players[2].page.locator('.ct-code__actions .ct-chip').last().click()
 await players[2].page.locator('.ct-toast').waitFor({ timeout: 3000 })
 const [toastEnd, dockTop] = await players[2].page.evaluate(() => [document.querySelector('.ct-toast').getBoundingClientRect().bottom, document.querySelector('.glass-dock').getBoundingClientRect().top])
 assert.ok(toastEnd <= dockTop, `the toast (${toastEnd}) ends above the bar (${dockTop})`)
-// The host shortens the hour one step; a guest sees it and cannot change it.
+// The host lengthens the hour one step; a guest sees it and cannot change it.
 assert.equal(await players[2].page.locator('.ct-step').count(), 0, 'guests have no controls')
 assert.equal(await host.page.locator('.ct-step').count(), 3)
 const before = (await api(host, 'GET', `/api/cheese-thief/rooms/${code}`)).room
-await host.page.locator('.ct-step').first().locator('button').first().click()
-const hourWanted = before.settings.hour - before.limits.hour.step
+await host.page.locator('.ct-step').first().locator('button').last().click()
+const hourWanted = before.settings.hour + before.limits.hour.step
 await host.page.waitForFunction(async ([c, want]) => {
   const r = await fetch(`/api/cheese-thief/rooms/${c}`, { credentials: 'include' }).then(x => x.json())
   return r.room.settings.hour === want
 }, [code, hourWanted], { timeout: 6000 })
 await players[2].page.locator('.ct-field__value', { hasText: String(hourWanted) }).first().waitFor({ timeout: 8000 })
+// Seats and looks: a guest moves to the last seat and changes its mouse.
+const mover = players[2]
+const rowOf = async (p, username) => (await stateOf(p)).players.find(x => x.username === username)
+const was = await rowOf(mover, mover.username)
+if (N < 8) {
+  await mover.page.locator('button.ct-seat').last().click()
+  await host.page.locator('.ct-roster > li').nth(7).locator('.ct-seat__kick').waitFor({ timeout: 8000 })
+  assert.equal((await rowOf(host, mover.username)).seat, 8, 'the guest sits in seat 8')
+}
+await mover.page.locator('.ct-roster__foot .ct-chip').click()
+await mover.page.waitForFunction(async ([c, u, look]) => {
+  const r = await fetch(`/api/cheese-thief/rooms/${c}`, { credentials: 'include' }).then(x => x.json())
+  return r.room.players.find(x => x.username === u).look !== look
+}, [code, mover.username, was.look], { timeout: 6000 })
+// The host sends the last player out; that phone is back at the entry and can return.
+const out1 = players[N - 1]
+assert.equal(await mover.page.locator('.ct-seat__kick').count(), 0, 'guests cannot send anyone out')
+const outName = (await rowOf(host, out1.username)).display_name
+await host.page.locator('.ct-seat', { hasText: outName }).locator('.ct-seat__kick').click()
+await host.page.locator('[role="dialog"] button').last().click()
+await out1.page.locator('.ct-entry__cards').waitFor({ timeout: 8000 })
+assert.ok(!out1.page.url().includes('room='), 'the room has left the address bar')
+await out1.page.goto(link, { waitUntil: 'networkidle' })
+await out1.page.locator('.ct-code__value').waitFor()
 await shot(host, '02-lobby-host-390', true)
 await shot(players[2], '02-lobby-guest-390', true)
 await host.page.setViewportSize({ width: 1440, height: 900 })
@@ -151,7 +178,6 @@ await shot(host, '02-lobby-host-1440', true)
 await host.page.setViewportSize(PHONE.viewport)
 
 // ── follow the server's clock ────────────────────────────────────────────────
-const stateOf = async (p) => (await api(p, 'GET', `/api/cheese-thief/rooms/${code}`)).room
 const seen = []
 async function waitPhase(name, hour = null, timeout = 240000) {
   const until = Date.now() + timeout

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   ROUTE, pollMs, clockSample, betterSample, secondsLeft, phaseProgress, fmtClock,
-  sceneFor, stepAt, cueFor, stepValue, fmtSetting, seatOf, nameOf, sharePath, cleanCode, iWon, tapKey,
+  sceneFor, stepAt, cueFor, stepValue, fmtSetting, lookOf, nameOf, sharePath, cleanCode, iWon, tapKey,
 } from '../cheeseThief.js'
 
 test('polling: 3 s while waiting, talking and on the result; 1 s otherwise', () => {
@@ -76,10 +76,10 @@ test('sixteen calls, chosen by the clock alone', () => {
 })
 
 test('settings step inside the limits the server sent', () => {
-  const hour = { min: 10, max: 30, step: 5, default: 15 }
+  const hour = { min: 5, max: 30, step: 5, default: 5 }
   assert.equal(stepValue(hour, 15, 1), 20)
   assert.equal(stepValue(hour, 15, -1), 10)
-  assert.equal(stepValue(hour, 10, -1), null)
+  assert.equal(stepValue(hour, 5, -1), null)
   assert.equal(stepValue(hour, 30, 1), null)
   assert.equal(stepValue(undefined, 15, 1), null)
   assert.deepEqual(fmtSetting('discuss', 300), { n: 5, unit: 'minutes' })
@@ -89,8 +89,9 @@ test('settings step inside the limits the server sent', () => {
 
 test('roster helpers, link and code', () => {
   const players = [{ username: 'a', display_name: 'Ann' }, { username: 'b', display_name: '' }]
-  assert.equal(seatOf(players, 'b'), 1)
-  assert.equal(seatOf(players, 'zz'), 0)
+  assert.deepEqual(lookOf(0), { coat: 0, accessory: 0 })
+  assert.deepEqual(lookOf(26), { coat: 2, accessory: 3 })
+  assert.deepEqual(lookOf(63), { coat: 7, accessory: 7 })
   assert.equal(nameOf(players, 'a'), 'Ann')
   assert.equal(nameOf(players, 'b'), 'b')
   assert.equal(nameOf(players, 'gone'), 'gone')

@@ -6,6 +6,9 @@ Cheese Thief (奶酪大盗) — a party game for 4 to 8 phones at one table.
   POST /api/cheese-thief/rooms/<code>/join       take a seat, or come back to yours
   GET  /api/cheese-thief/rooms/<code>            state: only what you may see right now
   POST /api/cheese-thief/rooms/<code>/settings   host, waiting room {hour?, discuss?, vote?}
+  POST /api/cheese-thief/rooms/<code>/seat       waiting room       {seat: 1–8}
+  POST /api/cheese-thief/rooms/<code>/look       waiting room, a random other mouse
+  POST /api/cheese-thief/rooms/<code>/kick       host, waiting room {target}
   POST /api/cheese-thief/rooms/<code>/start      host, 4–8 seated
   POST /api/cheese-thief/rooms/<code>/night      the peek           {hour, target}
   POST /api/cheese-thief/rooms/<code>/pick       the thief's choice {targets: [...]}
@@ -33,6 +36,7 @@ ERRORS = {
     'NOT_IN_ROOM':    (403, 'You are not in this room.'),
     'GAME_STARTED':   (409, 'This round has already started.'),
     'ROOM_FULL':      (409, 'This room is full.'),
+    'SEAT_TAKEN':     (409, 'Someone is already sitting there.'),
     'HOST_ONLY':      (403, 'Only the host can do that.'),
     'NEED_PLAYERS':   (400, 'Need at least 4 players.'),
     'WRONG_PHASE':    (409, 'Not now.'),
@@ -102,6 +106,36 @@ def start(code):
 def settings(code):
     username, _ = _me()
     room, err = ct_db.set_settings(code, username, _body())
+    if err:
+        return _fail(err)
+    return jsonify({'ok': True, 'room': room})
+
+
+@ct_bp.route('/rooms/<code>/seat', methods=['POST'])
+@login_required
+def seat(code):
+    username, _ = _me()
+    room, err = ct_db.take_seat(code, username, _body().get('seat'))
+    if err:
+        return _fail(err)
+    return jsonify({'ok': True, 'room': room})
+
+
+@ct_bp.route('/rooms/<code>/look', methods=['POST'])
+@login_required
+def look(code):
+    username, _ = _me()
+    room, err = ct_db.new_look(code, username)
+    if err:
+        return _fail(err)
+    return jsonify({'ok': True, 'room': room})
+
+
+@ct_bp.route('/rooms/<code>/kick', methods=['POST'])
+@login_required
+def kick(code):
+    username, _ = _me()
+    room, err = ct_db.kick(code, username, _body().get('target'))
     if err:
         return _fail(err)
     return jsonify({'ok': True, 'room': room})
