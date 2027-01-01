@@ -60,6 +60,16 @@ test('a tap while signed in is saved on the account, that setting only', () => {
   assert.deepEqual(sent, [patch({ temp_unit: 'f' })])
 })
 
+test('the cat roams until its owner switches it off, saved like the others', () => {
+  browser()
+  syncSettings(user('a'))
+  assert.equal(readSetting('pet_roam'), 'on')
+  writeSetting('pet_roam', 'off')
+  assert.deepEqual(sent, [patch({ pet_roam: 'off' })])
+  syncSettings({ ...user('a'), pet_roam: 'on' })
+  assert.equal(readSetting('pet_roam'), 'on')
+})
+
 test('the account wins over this browser', () => {
   const data = browser({ [THEME]: 'dark', [UNIT]: 'f' })
   syncSettings(user('a', 'system', 'c'))
@@ -154,9 +164,9 @@ test('a stale copy of the same user does not undo a tap, a signed-in object with
   assert.deepEqual(sent, [patch({ theme: 'dark' }), patch({ theme: 'dark' })])
 })
 
-test('App lines the browser up with the signed-in user, keyed on the three values', () => {
+test('App lines the browser up with the signed-in user, keyed on every value', () => {
   const app = readFileSync(new URL('../../App.jsx', import.meta.url), 'utf8')
-  assert.match(app, /useLayoutEffect\(\(\) => \{ syncSettings\(user\) \}, \[user\?\.username, user\?\.theme, user\?\.temp_unit\]\)/)
+  assert.match(app, /useLayoutEffect\(\(\) => \{ syncSettings\(user\) \}, \[user\?\.username, user\?\.theme, user\?\.temp_unit, user\?\.pet_roam\]\)/)
 })
 
 test('the first-frame script in index.html agrees with readSetting', () => {

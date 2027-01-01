@@ -5,8 +5,8 @@ import { api } from '../api.js'
 export const THEMES = ['light', 'dark', 'system']
 
 /* How the site looks, per person. A choice is kept in this browser and, when
-   signed in, on the account (user.theme / user.temp_unit), so another device
-   shows the same. Someone who never chose has '' on the account and nothing
+   signed in, on the account (user.theme, user.temp_unit, user.pet_roam), so
+   another device shows the same. Someone who never chose has '' on the account and nothing
    here, and sees the fallback. `key + '.by'` is the account a stored choice
    belongs to; none for a guest's choice.
    Older builds kept `theme` and wrote 'light' there for everyone, so only its
@@ -14,6 +14,7 @@ export const THEMES = ['light', 'dark', 'system']
 const SETTINGS = {
   theme: { key: 'archbay.theme', values: THEMES, fallback: 'light', old: 'theme' },
   temp_unit: { key: 'archbay.weather.tempUnit', values: ['c', 'f'], fallback: 'c' },
+  pet_roam: { key: 'archbay.pet.roam', values: ['on', 'off'], fallback: 'on' }, // the cat walks around the site
 }
 
 const listeners = new Set()
@@ -86,5 +87,6 @@ function subscribe(fn) {
 }
 
 export function useSetting(name) {
-  return [useSyncExternalStore(subscribe, () => readSetting(name)), (value) => writeSetting(name, value)]
+  const read = () => readSetting(name)
+  return [useSyncExternalStore(subscribe, read, read), (value) => writeSetting(name, value)]
 }
