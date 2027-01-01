@@ -10,11 +10,16 @@ on:
       - frontend/src/lib/catArt.js
       - frontend/src/lib/catPuzzle.js
       - frontend/src/lib/catSound.js
-      - frontend/src/lib/sound.js
       - frontend/src/components/SoundButton.jsx
       - frontend/src/lib/gomokuArt.js
       - Backend/data/cat_levels.json
       - frontend/tests/cat-puzzle-check.mjs
+      - frontend/tests/game-bgm-check.mjs
+      - frontend/src/lib/bgm.js
+      - frontend/src/lib/gomokuSound.js
+      - frontend/src/lib/sound.js
+      - frontend/src/components/gomoku/Room.jsx
+      - frontend/src/assets/*-bgm.mp3
       - .github/workflows/cat-puzzle-check.yml
 permissions:
   contents: read
@@ -52,6 +57,7 @@ jobs:
           ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5197 --strictPort &
           trap 'kill $!' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS "$TEST_URL" >/dev/null
+          ENGINE=${{ matrix.engine }} node tests/game-bgm-check.mjs
           ENGINE=${{ matrix.engine }} SHOT_DIR="$RUNNER_TEMP/cat-puzzle" node tests/cat-puzzle-check.mjs
       - uses: actions/upload-artifact@v4
         if: always()

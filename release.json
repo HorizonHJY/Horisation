@@ -1,8 +1,8 @@
 {
-  "version": "1.1.65",
-  "display": "1.1.65",
-  "git_sha": "75089012",
-  "released_at": "2027-01-01T21:06:22Z",
-  "summary_zh": "在宠物页就能去好友家看猫，每天可以摸一次。",
-  "summary_en": "Visit your friends' cats right from the pet page and pat each one once a day."
+  "version": "1.1.67",
+  "display": "1.1.67",
+  "git_sha": "ae76f1a8",
+  "released_at": "2027-01-01T21:45:19Z",
+  "summary_zh": "五子棋有背景音乐了，点一下棋盘就会轻轻响起来，用原来的静音按钮关。",
+  "summary_en": "Gomoku now has background music. It starts softly with your first tap, and the mute button turns it off."
 }
