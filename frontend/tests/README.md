@@ -421,6 +421,18 @@ a full room and a room that is gone (`GK_INVITE`, a valid invite code, adds a re
 sign-up). `GK_PART=timeout` checks the loss after a drop; start that server with a short
 `gomoku.GRACE_MS`. Runs in parallel need one server (database) each.
 
+## Cats in Place (`cat-puzzle-check.mjs`)
+
+Plays the puzzle with a mocked API at 390 and 1440, light and dark: taps, double
+taps, a swipe, hearts, a cleared level, the daily clock with a failed save, both
+leaderboards, the keyboard. CI runs it in Chromium and WebKit on every pull request
+that touches the game (`cat-puzzle-check.yml`) and keeps the stills and recordings
+as artifacts.
+
+```bash
+SHOT_DIR=/abs/shots PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/cat-puzzle-check.mjs
+```
+
 ## Game invites, live (`room-invite-live.mjs`)
 
 Four accounts on a **real** local backend, in this order in the JSON: the host, two

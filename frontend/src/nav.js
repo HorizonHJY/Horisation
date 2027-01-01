@@ -22,6 +22,7 @@ import {
   KeyRound,
   Banknote,
   Megaphone,
+  PawPrint,
   MessageSquare,
   UserRound,
   MapPin,
@@ -93,6 +94,7 @@ export const NAV_SECTIONS = [
           { to: '/pet',               icon: Cat,    label: 'nav.pet',    card: 'pet' },
           { to: '/farm',              icon: Sprout, label: 'nav.farm',   card: 'farm' },
           { to: '/fun/gomoku-online', icon: Globe,  label: 'nav.gomoku', card: 'gomoku' },
+          { to: '/fun/cat-puzzle',    icon: PawPrint, label: 'nav.catPuzzle', card: 'cat-puzzle' },
         ],
       },
       {

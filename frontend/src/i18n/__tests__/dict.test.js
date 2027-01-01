@@ -243,6 +243,10 @@ const LINTED_FILES = [
   'pages/Undercover.jsx',
   'pages/fun/Gomoku.jsx',
   'pages/fun/OnlineGomoku.jsx',
+  'pages/fun/CatPuzzle.jsx',
+  'components/RankList.jsx',
+  'components/catpuzzle/CatBoard.jsx',
+  'components/catpuzzle/Puzzle.jsx',
   'components/gomoku/ComputerGame.jsx',
   'components/gomoku/Dialogs.jsx',
   'components/gomoku/GomokuBoard.jsx',
@@ -439,7 +443,7 @@ function backendErrorCodes() {
   for (const file of ['market_controller.py', 'market_db.py', 'feedback_controller.py', 'r2_manager.py', 'poll_controller.py', 'poll_db.py', 'memos_controller.py', 'places_controller.py', 'places_db.py',
                       'birthdays_controller.py', 'birthdays_db.py', 'farm_controller.py', 'farm_db.py',
                       'announcement_controller.py', 'announcement_db.py', 'travel_controller.py', 'travel_db.py', 'travel_guide_db.py', 'mbti_controller.py', 'market_task_controller.py',
-                      '../Service/recurrence.py', '../Service/gomoku.py', 'gomoku_db.py', 'game_controller.py', 'game_invite_controller.py']) {
+                      '../Service/recurrence.py', '../Service/gomoku.py', 'gomoku_db.py', 'game_controller.py', 'game_invite_controller.py', 'cat_puzzle_controller.py']) {
     const src = readFileSync(resolve(BACKEND_DIR, file), 'utf8')
     for (const m of src.matchAll(/_err\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])
     for (const m of src.matchAll(/_bad\(\s*'([A-Z][A-Z_]+)'/g)) codes.add(m[1])

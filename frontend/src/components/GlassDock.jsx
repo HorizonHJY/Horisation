@@ -28,6 +28,7 @@ export const DOCK_OBSTACLES = [
   '.fr-page.is-chat',     // Chats: an open conversation is fixed to the screen
   '.market-bulk-bar',     // Market > My Listings: batch actions, fixed bottom on a phone
   '.gk-room',             // Gomoku: the Confirm button is at the bottom of the board
+  '.cp-play',             // Cats in Place: the board reaches the bottom of a phone
   '.ct-stage.is-round',   // Cheese Thief: a timed round; a stray tap must not leave the table
 ].join(', ')
 
