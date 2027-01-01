@@ -63,7 +63,7 @@ def test_prices_api_returns_board_without_initializing_prices(client, farm):
 
 
 def test_legacy_market_log_rows_remain_readable(client, monkeypatch):
-    monkeypatch.setattr(db, '_identities', lambda users: {})
+    monkeypatch.setattr(db.market_db, 'identities', lambda users: {})
     with db._write_session() as s:
         s.execute(insert(db.FarmLog).values(owner='a', actor='a', kind='market_click', amount=0,
                                            created_at=db._utcnow()))

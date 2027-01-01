@@ -13,7 +13,7 @@ from time import monotonic
 from flask import Blueprint, current_app, jsonify, request
 
 from Backend.Controller.auth_controller import login_required
-from Backend.Controller import farm_config as cfg, farm_db, xp_db
+from Backend.Controller import farm_config as cfg, farm_db, market_db, xp_db
 from Backend.Controller.friends_socket import _push_if_offline
 from Backend.Controller.socketio_instance import socketio
 
@@ -214,7 +214,7 @@ def _finish_theft(thief, owner, result, slot, crop):
     # A notification failure must not turn an already committed theft into a 500.
     try:
         if farm_db.should_notify_stolen(owner, thief, now, log_id):
-            identity = farm_db._identities([thief]).get(thief, {})
+            identity = market_db.identities([thief]).get(thief, {})
             display, count = identity.get('display_name', 'Member'), result['gained']
             socketio.emit('farm_stolen', {'thief': thief, 'thief_display': display, 'count': count,
                           'slot': slot, 'crop': crop}, room=f'user_{owner}')
