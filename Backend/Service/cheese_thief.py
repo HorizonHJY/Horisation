@@ -15,6 +15,8 @@ stores those three and asks this module what they mean right now.
     8 players   the thief picks 2; all three know each other
 """
 
+from Backend.Service import party_settings
+
 MIN_PLAYERS = 4
 MAX_PLAYERS = 8
 HOURS = (1, 2, 3, 4, 5, 6)
@@ -53,24 +55,11 @@ def accomplice_count(n: int) -> int:
 
 
 def default_settings() -> dict:
-    return {k: v['default'] for k, v in SETTINGS.items()}
+    return party_settings.defaults(SETTINGS)
 
 
 def clean_settings(current: dict, changes) -> dict | None:
-    """`current` with `changes` applied, or None when a change is not a known
-    key or not a whole number inside its limits. Nothing is clamped: a value
-    out of range is a mistake to report, not to guess at."""
-    if not isinstance(changes, dict) or not changes:
-        return None
-    out = {**default_settings(), **(current or {})}
-    for key, value in changes.items():
-        lim = SETTINGS.get(key)
-        if lim is None or isinstance(value, bool) or not isinstance(value, int):
-            return None
-        if not lim['min'] <= value <= lim['max']:
-            return None
-        out[key] = value
-    return out
+    return party_settings.clean(SETTINGS, current, changes)
 
 
 def durations(settings=None) -> dict:

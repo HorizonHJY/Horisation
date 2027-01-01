@@ -44,6 +44,7 @@ import {
   Wrench,
   Gamepad2,
   PartyPopper,
+  Crown,
 } from 'lucide-react'
 
 /* `guest` says whether a signed-out visitor can open this page. The sidebar
@@ -103,6 +104,7 @@ export const NAV_SECTIONS = [
           { to: '/fun/truth-or-dare', icon: Sparkles,     label: 'nav.truthOrDare', card: 'truth-or-dare' },
           { to: '/fun/undercover',    icon: VenetianMask, label: 'nav.undercover',  card: 'undercover' },
           { to: '/fun/cheese-thief',  icon: Rat,          label: 'nav.cheeseThief', card: 'cheese-thief' },
+          { to: '/fun/cat-king',      icon: Crown,        label: 'nav.catKing',     card: 'cat-king' },
           { to: '/fun/poker',         icon: Spade,        label: 'nav.poker',       card: 'poker' },
         ],
       },

@@ -23,6 +23,7 @@ const en = {
     "truthOrDare": "Truth or Dare",
     "undercover": "Who Is Undercover",
     "cheeseThief": "Cheese Thief",
+    "catKing": "Cat King",
     "poker": "Poker Chips",
     "memo": "Memo",
     "travel": "Travel Planner",
@@ -50,6 +51,7 @@ const en = {
       "truth-or-dare": "Pick a level and take turns",
       "undercover": "Everyone gets a word; find the one that differs",
       "cheese-thief": "4 to 8 players, and someone took the cheese",
+      "cat-king": "2 to 10 players, and nobody wants the cat heads",
       "poker": "Keep the chip count for a game at a real table"
     },
     "dock": {
@@ -3795,6 +3797,111 @@ const en = {
       "redeal": "Deal again",
       "usedCount": "{n} used this game"
     },
+    "catKing": {
+      "title": "Who's the Cat King",
+      "away": "Away",
+      "picked": "Card played",
+      "back": "I'm back, I'll play my own cards",
+      "cardLabel_one": "{n}, {heads} cat head",
+      "cardLabel_other": "{n}, {heads} cat heads",
+      "rowHeads_one": "{n} cat head in this row",
+      "rowHeads_other": "{n} cat heads in this row",
+      "how": {
+        "title": "How to play",
+        "s1": "Everyone holds 10 cards, numbered from 1 to 104, each with a few cat heads on it. Four more cards start the four rows on the table.",
+        "s2": "Everyone picks one card in secret. They all turn over together and go to the table, lowest first.",
+        "s3": "A card joins the row whose last card is lower than it and closest to it.",
+        "s4": "Play the sixth card of a row and the five before it are yours, cat heads and all. A card lower than every row takes a row you choose.",
+        "s5": "Ten cards make a round. Once someone's cat heads reach the limit, whoever has the fewest is the Cat King."
+      },
+      "settings": {
+        "title": "This table",
+        "turn": "Time to pick a card",
+        "goal": "Last round at",
+        "heads": "{n} heads"
+      },
+      "choose": {
+        "title": "Pick a card {turn}/{turns}",
+        "none": "Pick a card",
+        "play": "Play {n}",
+        "swap": "Play {n} instead",
+        "done": "{n} is played"
+      },
+      "reveal": {
+        "title": "Cards on the table"
+      },
+      "take": {
+        "you": "Lowest card: take a row",
+        "wait": "{name} is choosing a row",
+        "none": "Choose a row",
+        "row_one": "Take row {row}, {n} cat head",
+        "row_other": "Take row {row}, {n} cat heads"
+      },
+      "round": {
+        "title": "Round {n} is over",
+        "next": "Next round"
+      },
+      "over": {
+        "king": "{name} is the Cat King",
+        "you": "You are the Cat King",
+        "shared": "{names} share the crown"
+      },
+      "sep": ", ",
+      "waitHost": "Waiting for the host to start another match.",
+      "err": {
+        "ROOM_FULL": "This room is full (10 at most).",
+        "NEED_PLAYERS": "At least 2 players are needed.",
+        "NOT_YOUR_CARD": "That card is not in your hand."
+      }
+    },
+    "party": {
+      "createTitle": "Open a table",
+      "createBtn": "Create room",
+      "joinTitle": "Join a table",
+      "joinPlaceholder": "e.g. K7M2QX",
+      "joinBtn": "Join",
+      "needCode": "Enter a room code first.",
+      "roomCode": "Room code",
+      "copyCode": "Copy code",
+      "codeCopied": "Code copied",
+      "copyFailed": "Could not copy. Read the code out instead.",
+      "hostTag": "Host",
+      "takeSeat": "Sit here",
+      "kick": "Remove",
+      "kickName": "Remove {name}",
+      "kickTitle": "Remove from the room?",
+      "notInRoom": "You are no longer in this room.",
+      "seated": "{n} here, up to {max}",
+      "start": "Start ({n} players)",
+      "needMore_one": "{n} more player needed",
+      "needMore_other": "{n} more players needed",
+      "waitingHost": "Waiting for the host to start…",
+      "noWakeLock": "This phone cannot keep its screen on by itself. Please do not lock it during a round.",
+      "leaveRoom": "Leave room",
+      "exit": "Exit",
+      "loading": "Loading…",
+      "createFailed": "Could not create the room. Try again.",
+      "joinFailed": "Could not join.",
+      "startFailed": "Could not start.",
+      "tapFailed": "That tap did not go through. Try again.",
+      "again": "Play again",
+      "waitHost": "Waiting for the host to start the next round.",
+      "settings": {
+        "seconds": "{n} s",
+        "less": "Less: {name}",
+        "more": "More: {name}"
+      },
+      "err": {
+        "SEAT_TAKEN": "Someone just took that seat.",
+        "ROOM_NOT_FOUND": "There is no such room.",
+        "NOT_IN_ROOM": "You are not in this room.",
+        "GAME_STARTED": "This round has started. Join for the next one.",
+        "HOST_ONLY": "Only the host can do that.",
+        "WRONG_PHASE": "Not right now.",
+        "BAD_SETTINGS": "That length is out of range.",
+        "BAD_REQUEST": "Bad request."
+      }
+    },
     "cheeseThief": {
       "pace": {
         "title": "A round takes about 8 minutes",
@@ -3811,44 +3918,15 @@ const en = {
       },
       "legend": "At the table",
       "title": "Cheese Thief",
-      "createTitle": "Open a table",
-      "createBtn": "Create room",
-      "joinTitle": "Join a table",
-      "joinPlaceholder": "e.g. K7M2QX",
-      "joinBtn": "Join",
-      "needCode": "Enter a room code first.",
-      "roomCode": "Room code",
-      "copyCode": "Copy code",
-      "codeCopied": "Code copied",
-      "copyFailed": "Could not copy. Read the code out instead.",
-      "hostTag": "Host",
-      "takeSeat": "Sit here",
       "newLook": "New look",
-      "kick": "Remove",
-      "kickName": "Remove {name}",
-      "kickTitle": "Remove from the room?",
-      "notInRoom": "You are no longer in this room.",
-      "seated": "{n} here, up to {max}",
-      "start": "Start ({n} players)",
-      "needMore_one": "{n} more player needed",
-      "needMore_other": "{n} more players needed",
       "soundNote": "Your phone leads the night: a bell, then each hour's call to open and close eyes. Turn it up and put it in the middle of the table.",
       "soundOffNote": "Sound is off; turn it on at the top right of the picture. While it is off, someone has to read the large line on screen aloud.",
       "soundOn": "Turn sound on",
       "soundOff": "Turn sound off",
       "soundResume": "Tap to bring the sound back",
-      "waitingHost": "Waiting for the host to start…",
-      "noWakeLock": "This phone cannot keep its screen on by itself. Please do not lock it during a round.",
-      "leaveRoom": "Leave room",
-      "exit": "Exit",
-      "loading": "Loading…",
       "sep": ", ",
       "stop": " · ",
       "dieLabel": "Die showing {n}",
-      "createFailed": "Could not create the room. Try again.",
-      "joinFailed": "Could not join.",
-      "startFailed": "Could not start.",
-      "tapFailed": "That tap did not go through. Try again.",
       "voteFailed": "Your vote did not go through.",
       "how": {
         "title": "How to play",
@@ -3963,8 +4041,6 @@ const en = {
         "nobodyUp": "nobody awake",
         "took": "{name} took the cheese",
         "peeked": "{by} peeked at {name}'s die ({n})",
-        "again": "Play again",
-        "waitHost": "Waiting for the host to start the next round.",
         "noAccompliceFour": "No accomplice in a four-player round.",
         "noAccomplice": "Nobody saw the thief, so there was no accomplice.",
         "how": {
@@ -3993,30 +4069,19 @@ const en = {
         "dawn": "Morning. Everyone, open your eyes and check your role."
       },
       "err": {
-        "SEAT_TAKEN": "Someone just took that seat.",
-        "ROOM_NOT_FOUND": "There is no such room.",
-        "NOT_IN_ROOM": "You are not in this room.",
-        "GAME_STARTED": "This round has started. Join for the next one.",
         "ROOM_FULL": "The room is full (8 at most).",
-        "HOST_ONLY": "Only the host can do that.",
         "NEED_PLAYERS": "You need at least 4 players.",
-        "WRONG_PHASE": "Not right now.",
         "BAD_TARGET": "Tap someone else.",
         "NO_SELF_VOTE": "You cannot vote for yourself.",
         "CANNOT_LEAVE": "You cannot leave the room once a round is on.",
-        "BAD_SETTINGS": "That length is out of range.",
-        "EXTEND_LIMIT": "No more time can be added.",
-        "BAD_REQUEST": "Bad request."
+        "EXTEND_LIMIT": "No more time can be added."
       },
       "settings": {
         "title": "Pace of this table",
         "hour": "Each hour",
         "discuss": "Talk",
         "vote": "Vote",
-        "seconds": "{n} s",
         "minutes": "{n} min",
-        "less": "Less: {name}",
-        "more": "More: {name}",
         "hostNote": "Only the host can change these. They are fixed when you tap Start and kept for the next round.",
         "guestNote": "The host can change these until the round starts."
       },
