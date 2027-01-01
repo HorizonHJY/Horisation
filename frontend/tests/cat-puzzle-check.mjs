@@ -114,8 +114,8 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
   await scenario('a level', width, async ({ page, check, shot, tap, cat, swipe, solve, mark, state, hearts, posts, cells, board }) => {
     await board.waitFor()
     check(await page.locator('.cp-demo').count() === 1, 'no hand on a first visit')
-    await frames(page, 4000)
-    check(Number(await page.locator('.cp-demo__cross').last().evaluate(e => getComputedStyle(e).opacity)) > .5, 'the hand draws no crosses')
+    await page.waitForFunction(() => getComputedStyle([...document.querySelectorAll('.cp-demo__cross')].pop()).opacity > .9, null, { timeout: 12000 })
+      .catch(() => check(false, 'the hand draws no crosses'))
     await shot('1-first-visit')
     await tap(WRONG[0])
     check(await mark(WRONG[0]) === 'cross', 'a tap is no cross')
