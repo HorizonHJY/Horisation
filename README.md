@@ -26,6 +26,7 @@ A private web platform for close friends — tools, community, and games in one 
 | **Pet** | Open to every signed-in member: adopt one of six kittens (British Blue, Van, Calico, Golden, Black, Siamese) at the pet shop, watch it walk, play and sleep on the page, look after it once a day, level it up, or give it up and start over with a new kitten. On the other pages it naps on the navigation bar and runs through the top bar |
 | **[MBTI](Doc/mbti.md)** | 25 or 60 statements on a five-point scale, scored to four letters plus A / T; earlier results stay in a list |
 | **[Cheese Thief](Doc/cheese-thief.md)** | Party game for 4–8 people at one table, one phone each: secret roles and dice, a night of six hours led by the host phone's voice (eyes open only in your hour), host-adjustable pace, the thief's accomplices, a simultaneous vote and a card flip |
+| **[Who's the Cat King](Doc/cat-king.md)** | Party card game for 2–10 people, one phone each, no talking needed: everyone plays a card at the same moment, the cards line up in four rows, whoever lays a sixth card takes the row and its cat heads, fewest heads wins. Cards of a missing player are played for them until they are back |
 | **[Poker Chips](Doc/poker.md)** | Scoreboard for Texas Hold'em played at a real table, on one phone: starting chips and blinds, hand counter with dealer and blinds rotation, recorded loans from the bank, and at the end who won, who lost and who gives whom how many chips. Chips only: no cards dealt, no money |
 | **[Online Gomoku](Doc/gomoku.md)** | Five in a Row with a friend on a bamboo board: both get ready, pick then confirm, thinking clocks, one undo by agreement, resign, two minutes to come back after a drop, results and a rematch with colours swapped; others can watch. Ranked games win points, eight ranks and a leaderboard; casual ones do not. Or play the computer |
 | **[Cats in Place](Doc/cat-puzzle.md)** | A logic puzzle with the site's cat: one cat in every row, column and colour, none touching. 100 levels from 5×5 to 9×9 that never need a guess, a daily puzzle against the clock, and two leaderboards |
@@ -95,6 +96,7 @@ Pulls latest code, installs deps, builds frontend, restarts service.
 | [Doc/gomoku.md](Doc/gomoku.md) | Online Gomoku: rules, socket events, files and tests |
 | [Doc/cat-puzzle.md](Doc/cat-puzzle.md) | Cats in Place: rules, how the levels are made, API, files and tests |
 | [Doc/cheese-thief.md](Doc/cheese-thief.md) | Cheese Thief party game: flow, rules, no-leak API, tables and tests |
+| [Doc/cat-king.md](Doc/cat-king.md) | Who's the Cat King: rules, missed turns, secrecy, API, files and tests |
 | [Doc/poker.md](Doc/poker.md) | Poker chip scorer: rules, storage, files and tests |
 | [Doc/farm.md](Doc/farm.md) | Farm page, growing rules, schema and economy API |
 | [Doc/mbti.md](Doc/mbti.md) | MBTI test: scoring rules, item table, item source and licence |

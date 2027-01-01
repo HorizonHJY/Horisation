@@ -1,8 +1,8 @@
 {
-  "version": "1.1.62",
-  "display": "1.1.62",
-  "git_sha": "42fca1e8",
-  "released_at": "2027-01-01T20:23:40Z",
-  "summary_zh": "五子棋人机对战可以选难度了，新增中等：电脑会往前想几步，比简单难赢得多。",
-  "summary_en": "You can now pick a level when playing Gomoku against the computer, with a new Medium that thinks a few moves ahead and is much harder to beat than Easy."
+  "version": "1.1.64",
+  "display": "1.1.64",
+  "git_sha": "4980f079",
+  "released_at": "2027-01-01T20:46:50Z",
+  "summary_zh": "聚会里多了「谁是猫猫王」，2 到 10 人，一人一部手机，同时出牌，收到猫头最少的人赢。",
+  "summary_en": "New in Party: Who's the Cat King, a card game for 2 to 10 people, one phone each. Everyone plays at once, and the fewest cat heads wins."
 }
