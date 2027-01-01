@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
@@ -14,16 +14,17 @@ import ReviewComposer from './ReviewComposer'
  * On top of a private chat: the listing the two of you are dealing in and the
  * next step for me. Reserve -> sold -> both review, without leaving the chat.
  * Renders nothing when no step is mine. `listingIds`: what the chat's cards
- * are about, latest first. Mount it with key={partner}.
+ * are about, latest first. `review` is the deal being reviewed: a card in the
+ * chat opens the same form. Mount it with key={partner}.
  */
-export default function DealBar({ partner, partnerName, listingIds, flash }) {
+export default function DealBar({ partner, partnerName, listingIds, review, setReview, flash }) {
   const { t, fmt } = useI18n()
   const { user } = useAuth()
   const { pendingDeals, refreshPendingReviews } = useNotifications()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [ask, setAsk] = useState(null)          // { row, action: 'sold' | 'restore' }
-  const [review, setReview] = useState(null)    // the deal being reviewed
+  useEffect(() => () => setReview(null), [setReview])      // another chat: the form goes with this one
 
   const ids = [...new Set([...pendingDeals.filter(d => d.other === partner).map(d => d.listing_id), ...listingIds])]
   const listings = useListings(ids)

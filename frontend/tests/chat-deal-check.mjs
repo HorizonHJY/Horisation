@@ -35,6 +35,10 @@ for (const { name, width, height, touch, theme, lang } of [
   const press = (sel) => touch ? sel.tap() : sel.click()
   const bar = page.locator('.fr-deal')
   const first = bar.first()
+  const reviewCard = page.locator('.fr-msg', { has: page.locator('.fr-reserved-card .fa-star') }).last()
+  const cardButton = page.locator('.fr-reserved-card + .fr-interest-actions button')
+  const said = lang === 'zh' ? { mine: '你已评价对方', theirs: '对方已评价你', both: '双方都已评价', preview: '已评价：' }
+    : { mine: 'You left a review', theirs: 'You got a review', both: 'Both reviewed', preview: 'Reviewed: ' }
   const button = (n) => first.locator('.btn').nth(n)
   const confirm = () => press(page.locator('.modal-footer .btn').last())
   const done = (action) => mock.calls.filter(c => c[1].endsWith(`/${action}`))
@@ -133,6 +137,13 @@ for (const { name, width, height, touch, theme, lang } of [
     await page.waitForSelector('.modal', { state: 'detached' })
     check(done('review').length === 1 && done('review')[0][2].rating === 4, 'the review is not sent')
     await page.waitForSelector('.fr-deal', { state: 'detached' })
+    await receive('chat_message', mock.answer('GET', '/api/friends/leo/history').messages.at(-1))
+    await reviewCard.waitFor()
+    check((await reviewCard.textContent()).includes(said.mine) && await cardButton.count() === 0, 'my review shows no card, or asks me for another one')
+    await sleep(200)
+    await shot('9-i-reviewed')
+    if (width < 1024) await press(page.locator('.fr-back:visible'))
+    check((await page.locator('.fr-conv', { hasText: '攀岩搭子' }).last().textContent()).includes(said.preview), 'the chat list does not name the review')
 
     // ── Buyer: Mia marks her bike sold to me while the chat is open ──
     await open('Mia')
@@ -144,10 +155,41 @@ for (const { name, width, height, touch, theme, lang } of [
     await first.waitFor()
     check((await first.textContent()).includes('城市自行车') && await first.locator('.btn').count() === 1, 'the buyer does not get just the review button')
     await sleep(200)
-    await shot('9-buyer')
+    await shot('10-buyer')
+
+    // Mia reviews first: her card opens the same form as the bar, until the sale is undone.
+    await receive('chat_message', mock.theyReview(deal.id))
+    await cardButton.waitFor()
+    mock.restore('bike')
+    await receive('deal_review_pending', { deal_id: deal.id })
+    await cardButton.waitFor({ state: 'detached' })
+    mock.sell('bike', 'horizon')
+    await receive('deal_review_pending', { deal_id: deal.id })
+    await cardButton.waitFor()
+    check((await reviewCard.textContent()).includes(said.theirs), 'the card does not say that she reviewed')
+    if (touch) check((await cardButton.boundingBox()).height >= 44, 'the review button on the card is under 44px')
+    await sleep(200)
+    await shot('11-they-reviewed')
+    await press(cardButton)
+    await reviewing()
+    await press(page.locator('.mk-review button[type=submit]'))
+    await page.waitForSelector('.modal', { state: 'detached' })
+    check(done('review').at(-1)[1].includes(deal.id), 'the card reviews another deal')
+    await page.waitForSelector('.fr-deal', { state: 'detached' })
+    check(await cardButton.count() === 0, 'her card still asks for the review I left')
+    await receive('chat_message', mock.answer('GET', '/api/friends/mia/history').messages.at(-1))
+    await page.waitForFunction(text => [...document.querySelectorAll('.fr-reserved-card')].at(-1).textContent.includes(text), said.both)
+    await sleep(200)
+    await shot('12-both-reviewed')
+
+    // Another sale, reviewed on another device while the form is open.
+    mock.listings.bike.status = 'active'
+    const again = mock.sell('bike', 'horizon').deal
+    await receive('deal_review_pending', { deal_id: again.id })
+    await first.waitFor()
     await press(button(0))
     await reviewing()
-    mock.answer('POST', `/api/market/deals/${deal.id}/review`, {})    // reviewed on another device
+    mock.answer('POST', `/api/market/deals/${again.id}/review`, {})    // reviewed on another device
     await press(page.locator('.mk-review button[type=submit]'))
     await page.waitForSelector('.mk-review .text-danger')
     check((await page.locator('.mk-review .text-danger').textContent()).length > 2, 'a second review says nothing')

@@ -354,6 +354,7 @@ Failed responses from the category, listing, review, wanted and meetup routes ar
 | DELETE | `/listings/<id>` | login | Delete + R2 cleanup (seller only) |
 | POST | `/listings/<id>/sold` | login | Mark as sold; a `buyer` opens the deal both sides review, and posts `[sys:sold]` in their chat |
 | POST | `/listings/<id>/restore` | login | Restore sold → active; a deal still waiting for a review is called off (`[sys:sold_update]`) |
+| POST | `/deals/<id>/review` | login | Buyer or seller reviews the deal, once (409 `ALREADY_REVIEWED`); posts `[sys:reviewed]` in their chat, without rating, tags or note: reviews are blind until both are in or 7 days passed |
 | GET | `/my` | login | Current user's listings |
 | GET | `/export-card.png` | login | Share card PNG of own active listings; `lang`, optional `ids` (own + active only, ≤ `BULK_MAX_IDS`). Dated filename, `X-Export-Count`. 400 `NO_ACTIVE_LISTINGS` |
 | GET | `/export-listings.pdf` | login | The same listings as a PDF: a cover and one page per listing with its photos, full description and one link each; `lang`, optional `ids`, `contacts=address,phone,wechat` (ticked profile details for the cover, default none), `filename` (cleaned; empty = default). `private, no-store`, `Content-Disposition` with `filename*=UTF-8''…`, `X-Export-Pages`, `X-Export-Count`, `X-Export-Photos-Missing`. 400 `NO_ACTIVE_LISTINGS` / `BULK_TOO_MANY` |
@@ -648,6 +649,8 @@ to reserve, mark sold, undo a sale and review: reserve → sold → both review 
 review needs a deal, and only a sale to a named buyer opens one). Which items it
 shows is `lib/chatDeals.js`; what a listing is *now*, for the bar and the cards,
 is `lib/listingSnapshots.js`. New chat cards go out through `_send_market_card`.
+The `[sys:reviewed]` card comes from whoever reviewed; its Review button opens
+the bar's form and shows only while that deal is still in `pendingDeals`.
 
 ---
 
