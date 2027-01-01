@@ -7433,11 +7433,11 @@ label.hm-when { margin-top: 8px; }
 .filter-opt.is-on { background: var(--accent-solid); border-color: var(--accent-solid); color: #fff; }
 .filter-opt.is-on > i { color: inherit; }
 .switch-row {
-  width: 100%; min-height: var(--tap-min); display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  padding: 6px 0; border: 0; background: transparent; text-align: left;
+  width: 100%; min-height: var(--tap-min); display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 4px 0; border: 0; background: transparent; text-align: left;
   color: var(--text-primary);
 }
-.switch-row__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.switch-row__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .switch-row__label { font-size: .92rem; font-weight: 500; }
 .switch-row__label > i { color: var(--text-muted); }
 .switch-row__hint { font-size: .78rem; color: var(--text-muted); }

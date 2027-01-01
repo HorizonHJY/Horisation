@@ -26,11 +26,13 @@ after(() => vite.close())
 const { default: GlassDock, DOCK_OBSTACLES } = await vite.ssrLoadModule('/src/components/GlassDock.jsx')
 const { LangProvider } = await vite.ssrLoadModule('/src/i18n/index.jsx')
 const { AuthContext } = await vite.ssrLoadModule('/src/App.jsx')
+const { setMyPet } = await vite.ssrLoadModule('/src/lib/myPet.js')
+const { writeSetting } = await vite.ssrLoadModule('/src/lib/displaySettings.js')
 
 const HORIZON = { username: 'horizon', role: 'horizon' }
-const render = (path, props = {}) => renderToStaticMarkup(
+const render = (path, props = {}, siteTheme) => renderToStaticMarkup(
   React.createElement(StaticRouter, { location: path },
-    React.createElement(AuthContext.Provider, { value: {} },
+    React.createElement(AuthContext.Provider, { value: { siteTheme } },
       React.createElement(LangProvider, { user: null },
         React.createElement(GlassDock, { user: HORIZON, ...props })))),
 )
@@ -95,6 +97,19 @@ test('a role without Bill Split gets the other two tools; a guest gets no Settin
   assert.deepEqual(inBar(html).map(l => l.href), ['/hormemo', '/travel'])
   assert.match(html, /--dock-slots:2/)
   assert.ok(!inMenu(render('/market', { user: null })).some(l => l.href === '/profile'))
+})
+
+test('the cat: on the dock, not on its own page, not during a holiday, not when switched off', () => {
+  const cat = (path, siteTheme) => render(path, {}, siteTheme).includes('pet-lane--nav')
+  globalThis.window = {}                       // a holiday is only looked up in a browser
+  setMyPet('horizon', { breed: 'tuxedo', stage: 'adult' })
+  assert.deepEqual([cat('/home', 'none'), cat('/pet', 'none'), cat('/home', 'christmas')], [true, false, false])
+  writeSetting('pet_roam', 'off')
+  assert.deepEqual([cat('/home', 'none'), cat('/home', 'christmas')], [false, false])
+  writeSetting('pet_roam', 'on')
+  assert.ok(cat('/home', 'none'))
+  setMyPet(null, null)
+  delete globalThis.window
 })
 
 test('short names are used where the menu name is long, the full one is read out', () => {
