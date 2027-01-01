@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n'
 import { groupShop } from '../../lib/farm'
 import { levelName, shopStatus } from '../../lib/farmShop'
 import CropArt from './CropArt'
-import XpGuide from './XpGuide'
+import XpGuide from '../XpGuide'
 import './FarmPlay.css'
 
 // How this item is unlocked or paid for, and how far the player is from it.
@@ -65,6 +65,6 @@ export default function ShopPanel({ shop, me, busy, result, onBuy }) {
         </div>
       })}</div>
     </section>)}
-    {guide && <XpGuide shop={shop} onClose={() => setGuide(false)} />}
+    {guide && <XpGuide level={progress.level} levels={levels} sources={shop.xp_sources} onClose={() => setGuide(false)} />}
   </div>
 }

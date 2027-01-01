@@ -5834,6 +5834,15 @@ button.fr-chip:hover { filter: brightness(.96); }
   font-size: .84rem; color: var(--text-muted);
 }
 .xp-card__total { font-family: var(--font-display); font-weight: 700; color: var(--text-primary); }
+/* A 16px mark in a 44px tap area that takes no room from the line. */
+.xp-card__guide {
+  position: relative; z-index: 1;   /* above the bar it overlaps */
+  display: inline-grid; place-items: center; vertical-align: middle;
+  width: var(--tap-min); height: var(--tap-min); margin: -12px -14px -12px -10px; padding: 0;   /* the mark itself stands 4px from the word */
+  border: 0; border-radius: 50%; background: none; color: var(--text-muted);
+}
+.xp-card__guide:hover { color: var(--accent-text); }
+.xp-card__guide:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: -8px; }
 .xp-bar {
   position: relative; height: 8px; margin: 8px 0 6px; border-radius: 999px;
   background: var(--bg-subtle); overflow: hidden;
