@@ -4435,7 +4435,7 @@ const en = {
     "xpGuide": {
       "open": "How to earn XP",
       "title": "How to earn XP",
-      "intro": "XP comes from using Arch Bay, and it raises your level everywhere, including here. Daily limits reset at midnight in Chicago.",
+      "intro": "XP comes from using Arch Bay, and it raises your level everywhere, including the farm. Daily limits reset at midnight in Chicago.",
       "sources": "What earns XP",
       "action": "Action",
       "xp": "XP",
