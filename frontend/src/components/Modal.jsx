@@ -52,6 +52,9 @@ export function useScrollLock(enabled = true) {
   }, [enabled])
 }
 
+// Open dialogs, newest last: a key nobody has focus for belongs to the newest.
+const openDialogs = []
+
 export default function Modal({
   onClose,
   title,
@@ -80,7 +83,9 @@ export default function Modal({
       const first = node.querySelector(FOCUSABLE)
       ;(first || node).focus({ preventScroll: true })
     }
+    openDialogs.push(dialogRef)
     return () => {
+      openDialogs.splice(openDialogs.indexOf(dialogRef), 1)
       const prev = restoreRef.current
       if (prev && typeof prev.focus === 'function') prev.focus({ preventScroll: true })
     }
@@ -116,7 +121,11 @@ export default function Modal({
   // A focused button that gets disabled (sending...) drops the focus to the
   // body; the keys still belong to the dialog, not to the page behind it.
   useEffect(() => {
-    const onLost = (e) => { if (e.target === document.body) onKeyDown(e) }
+    const onLost = (e) => {
+      if (e.target !== document.body || openDialogs[openDialogs.length - 1] !== dialogRef) return
+      e.stopImmediatePropagation()                       // or the dialog under it is next, once this one is gone
+      onKeyDown(e)
+    }
     document.addEventListener('keydown', onLost)
     return () => document.removeEventListener('keydown', onLost)
   }, [onKeyDown])
