@@ -1,8 +1,8 @@
 {
-  "version": "1.1.61",
-  "display": "1.1.61",
-  "git_sha": "545e1cd9",
-  "released_at": "2027-01-01T20:17:25Z",
-  "summary_zh": "宠物页可以选让不让小猫在网站里到处跑；有节日主题时，小猫待在宠物页。",
-  "summary_en": "Choose on the pet page whether your cat roams the site; during a holiday theme it stays on the pet page."
+  "version": "1.1.62",
+  "display": "1.1.62",
+  "git_sha": "42fca1e8",
+  "released_at": "2027-01-01T20:23:40Z",
+  "summary_zh": "五子棋人机对战可以选难度了，新增中等：电脑会往前想几步，比简单难赢得多。",
+  "summary_en": "You can now pick a level when playing Gomoku against the computer, with a new Medium that thinks a few moves ahead and is much harder to beat than Easy."
 }
