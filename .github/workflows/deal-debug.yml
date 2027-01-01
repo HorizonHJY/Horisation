@@ -43,4 +43,4 @@ jobs:
           } >> "$GITHUB_ENV"
           nohup ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5197 --strictPort > /dev/null 2>&1 &
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:5197 > /dev/null
-      - run: for i in 1 2; do BROWSER=webkit node tests/chat-deal-check.mjs || true; done
+      - run: for i in 1 2 3 4 5 6; do BROWSER=webkit node tests/chat-deal-check.mjs || true; done
