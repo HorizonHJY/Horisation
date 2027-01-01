@@ -270,6 +270,16 @@ def leave_room(code: str, username: str) -> bool:
         return True
 
 
+def _refused(s, code, otherwise):
+    """Why a waiting-room write matched nothing. The room may be gone by now:
+    its last player can leave behind their own tap."""
+    s.rollback()
+    room = s.get(CTRoom, code)
+    if not room:
+        return 'ROOM_NOT_FOUND'
+    return 'WRONG_PHASE' if room.status != 'lobby' else otherwise
+
+
 def take_seat(code: str, username: str, seat, now=None):
     """Move to an empty seat while the room is waiting. Two people tapping the
     same one: one UPDATE finds it empty, the other is told it is taken."""
@@ -291,9 +301,7 @@ def take_seat(code: str, username: str, seat, now=None):
             'NOT EXISTS (SELECT 1 FROM ct_players WHERE room_code = :c AND seat = :n)'),
             {'n': seat, 'c': code, 'u': username})
         if not done.rowcount:
-            s.rollback()
-            s.refresh(room)
-            return None, ('WRONG_PHASE' if room.status != 'lobby' else 'SEAT_TAKEN')
+            return None, _refused(s, code, 'SEAT_TAKEN')
         _touch(s, code)
         s.commit()
     return state(code, username, now), None
@@ -311,9 +319,7 @@ def new_look(code: str, username: str, now=None):
             f'UPDATE ct_players SET look = {_NEW_LOOK} WHERE room_code = :c AND username = :u AND '
             "(SELECT status FROM ct_rooms WHERE code = :c) = 'lobby'"), {'c': code, 'u': username})
         if not done.rowcount:
-            s.rollback()
-            s.refresh(room)
-            return None, ('WRONG_PHASE' if room.status != 'lobby' else 'NOT_IN_ROOM')
+            return None, _refused(s, code, 'NOT_IN_ROOM')
         _touch(s, code)
         s.commit()
     return state(code, username, now), None
@@ -336,10 +342,9 @@ def kick(code: str, username: str, target, now=None):
             "(SELECT 1 FROM ct_rooms WHERE code = :c AND status = 'lobby' AND host = :h)"),
             {'c': code, 'x': target, 'h': username})
         if not gone.rowcount:
-            s.rollback()
-            s.refresh(room)
-            if room.status != 'lobby':
-                return None, 'WRONG_PHASE'
+            err = _refused(s, code, None)
+            if err:
+                return None, err
         else:
             _touch(s, code)
             s.commit()
@@ -413,9 +418,10 @@ def start_game(code: str, username: str, now=None):
             'c': code, 'r': room.round})
         # Same head count is not the same people: someone may have been sent out
         # and someone else (or the same person again) let in since `players` was read.
-        seated = {tuple(row) for row in s.execute(
-            text('SELECT id, username FROM ct_players WHERE room_code = :c'), {'c': code})}
-        if not won.rowcount or seated != {(p.id, p.username) for p in players}:
+        # By time of joining, not id: SQLite hands a deleted last id out again.
+        seated = {tuple(row) for row in s.query(
+            CTPlayer.username, CTPlayer.joined_at).filter_by(room_code=code)}
+        if not won.rowcount or seated != {(p.username, p.joined_at) for p in players}:
             s.rollback()
             return state(code, username, now), None
         for p in players:

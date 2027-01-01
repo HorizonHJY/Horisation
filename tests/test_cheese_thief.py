@@ -1153,20 +1153,39 @@ def test_a_kick_racing_the_start_never_deals_to_someone_who_is_gone(db):
             assert all(p.die1 for p in rows)
 
 
-@pytest.mark.parametrize('back', ['fay', 'bo'])
-def test_a_swap_behind_the_start_deals_nothing(db, monkeypatch, back):
+@pytest.mark.parametrize('out, back', [('bo', 'fay'), ('bo', 'bo'), ('LAST', 'LAST')])
+def test_a_swap_behind_the_start_deals_nothing(db, monkeypatch, out, back):
     """One out, one in while the deal is being prepared: same head count,
-    someone else or the same person in a new row."""
-    code, _ = lobby(5)
+    someone else or the same person in a new row. The last one in gets their
+    old id back."""
+    code, names = lobby(5)
+    out, back = (names[-1] if x == 'LAST' else x for x in (out, back))
     real = rules.durations
 
     def swap(settings=None):
-        ct_db.kick(code, 'ann', 'bo', now=T0)
+        ct_db.kick(code, 'ann', out, now=T0)
         ct_db.join_room(code, back, back.title(), now=T0)
         return real(settings)
     monkeypatch.setattr(rules, 'durations', swap)
     st, err = ct_db.start_game(code, 'ann', now=T0)
     assert err is None and st['status'] == 'lobby' and st['round'] == 0
+
+
+@pytest.mark.parametrize('call', [
+    lambda code: ct_db.take_seat(code, 'ann', 5, now=T0),
+    lambda code: ct_db.new_look(code, 'ann', now=T0),
+    lambda code: ct_db.kick(code, 'ann', 'bo', now=T0),
+])
+def test_the_last_one_leaving_behind_their_own_tap_finds_no_room(db, monkeypatch, call):
+    code = ct_db.create_room('ann', 'Ann', now=T0)['code']
+    real = ct_db.text
+
+    def leave_first(sql):
+        if sql.startswith(('UPDATE ct_players SET', 'DELETE FROM ct_players WHERE room_code = :c AND username = :x')):
+            ct_db.leave_room(code, 'ann')
+        return real(sql)
+    monkeypatch.setattr(ct_db, 'text', leave_first)
+    assert call(code) == (None, 'ROOM_NOT_FOUND')
 
 
 # ── Whole rounds against the independent check ───────────────────────────────
