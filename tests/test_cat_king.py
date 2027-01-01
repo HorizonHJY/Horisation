@@ -352,6 +352,24 @@ def test_when_the_hosts_phone_is_gone_the_result_page_is_not_a_dead_end(db):
         assert ok(ck_db.play_again(code, late, now=opens + 1.5))['host'] == 'bo'
 
 
+def test_two_players_open_the_waiting_room_at_the_same_moment(db, monkeypatch):
+    code, names = table(3)
+    edit(code, lambda m: m.update(turn=10, scores={u: 70 for u in names},
+                                  hands={u: m['hands'][u][:1] for u in names}))
+    for u in names:
+        ok(ck_db.play_card(code, u, stored(code)['hands'][u][0], now=T0 + 1))
+    opens = see(code, 'bo', settle_over(code))['match']['again_at']
+    reopen = ck_db._rooms.reopen
+
+    def cy_first(*args):
+        monkeypatch.setattr(ck_db._rooms, 'reopen', reopen)
+        assert ok(ck_db.play_again(code, 'cy', now=opens + 1))['host'] == 'cy'
+        return reopen(*args)
+    monkeypatch.setattr(ck_db._rooms, 'reopen', cy_first)
+    again = ok(ck_db.play_again(code, 'bo', now=opens + 1))
+    assert again['status'] == 'lobby' and again['host'] == 'cy'
+
+
 def test_a_tap_that_arrives_late_does_not_count_for_the_next_turn(db):
     code, (a, b) = table(2)
     see(code, a, T0 + 32)

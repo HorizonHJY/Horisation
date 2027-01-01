@@ -211,11 +211,14 @@ def play_again(code, username, now=None):
     the next one to ask finds the waiting room open."""
     def finished(room):
         return json.loads(room.match_json)['stage'] == 'over'
+    def reopened():
+        st = state(code, username, now)
+        return st if st and st['status'] == 'lobby' and st['in_room'] else None
     code = (code or '').upper()
+    if st := reopened():
+        return st, None
     with Session() as s:
         room = s.get(CKRoom, code)
-        if room and room.status == 'lobby' and username in [p.username for p in _rooms.players(s, code)]:
-            return state(code, username, now), None
         m = json.loads(room.match_json) if room and room.status == 'playing' else {'left': []}
         left = m['left']
         if username in m.get('users', []) and rules.again_at(m) and _now(now) >= rules.again_at(m):
@@ -227,6 +230,8 @@ def play_again(code, username, now=None):
             if u != username:
                 _rooms.leave(code, u)
         out = state(code, username, now)
+    elif err == 'HOST_ONLY' and (st := reopened()):        # someone else's tap got in between
+        return st, None
     return out, err
 
 

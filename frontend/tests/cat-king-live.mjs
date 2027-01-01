@@ -187,7 +187,7 @@ for (;;) {
     const who = online()
     const first = who.slice(0, 2)
     await Promise.all(who.slice(2).map(p => choose(p, round * 7 + turn * 3 + p.i * 5)))
-    if (turn === 3 || N === 2) {
+    if (turn === 5) {
       await first[0].page.locator('.ck-hand .ck-card').nth(2).click()                  // lifted, not sent
       await Promise.all(first.map(p => shot(p, '05-choose')))
       await first[0].page.locator('.ck-hand .ck-card').nth(2).click()                  // and put back

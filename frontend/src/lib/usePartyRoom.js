@@ -32,7 +32,8 @@ export default function usePartyRoom({ game, copy, done, pollMs }) {
   const sample = useRef(null)
   const asked = useRef('')
   const inside = useRef(null)                       // the room on screen, for answers that come back late
-  const tapped = useRef(0)                          // when the last tap was answered: a poll sent before that is old news
+  const asks = useRef(0)                            // every question and every answered tap takes the next number
+  const shown = useRef(0)                           // the number on screen: an answer with a lower one is old news
   const rooms = `/api/${game}/rooms`
 
   const tx = useCallback((key, vars) => {
@@ -59,9 +60,10 @@ export default function usePartyRoom({ game, copy, done, pollMs }) {
   }, [])
 
   const sync = useCallback(async (roomCode) => {
-    const sentAt = Date.now()
+    const sentAt = Date.now(), ask = ++asks.current
     const d = await api.get(`${rooms}/${roomCode}`)
-    if (inside.current !== roomCode || sentAt < tapped.current) return
+    if (inside.current !== roomCode || ask < shown.current) return
+    shown.current = ask
     if (d.ok && d.room.in_room) return accept(d.room, sentAt)
     if (d.ok) setToast(tx('notInRoom'))                // the host sent this player out
     if (d.ok || d.status === 404) { setRoom(null); setParams({}, { replace: true }) }
@@ -116,7 +118,7 @@ export default function usePartyRoom({ game, copy, done, pollMs }) {
     const sentAt = Date.now()
     const d = await api.post(`${rooms}/${roomCode}/${path}`, body || {})
     if (!d.ok) { fail(d, fallback); return null }
-    tapped.current = Date.now()
+    shown.current = ++asks.current
     if (d.room && inside.current === roomCode) accept(d.room, sentAt)
     return d
   }
