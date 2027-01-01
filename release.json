@@ -1,8 +1,8 @@
 {
-  "version": "1.1.56",
-  "display": "1.1.56",
-  "git_sha": "3920e96b",
-  "released_at": "2027-01-01T18:02:27Z",
-  "summary_zh": "在奶酪大盗、谁是卧底和在线五子棋的房间里，可以直接把邀请发到好友聊天，也能把同桌的人加为好友。",
-  "summary_en": "Invite friends to a Cheese Thief, Undercover or Gomoku room right in their chat, and add the people you play with as friends."
+  "version": "1.1.57",
+  "display": "1.1.57",
+  "git_sha": "f4557cc5",
+  "released_at": "2027-01-01T18:09:31Z",
+  "summary_zh": "农场仓库里的每个产品都能点开看价格走势，和行情页是同一张图。",
+  "summary_en": "Every product in the farm warehouse now opens its price history, the same chart as on the Market page."
 }
