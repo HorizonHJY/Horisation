@@ -3,10 +3,15 @@
 // background, leaving, a file that fails, and the seam of the loop.
 //
 //   PLAYWRIGHT_MODULE=… [ENGINE=webkit] node tests/game-bgm-check.mjs
-import { ensureServer, collectErrors, launchBrowser, loadPlaywright, mockApi, printTable, quietInit, sleep } from './smoke-lib.mjs'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { REPO, ensureServer, collectErrors, launchBrowser, loadPlaywright, json, mockApi, printTable, quietInit, sleep } from './smoke-lib.mjs'
 
+const [level, regions] = Object.entries(JSON.parse(readFileSync(path.join(REPO, 'Backend/data/cat_levels.json'), 'utf8')).start)[0]
 const GAMES = [
   { name: 'gomoku', url: '/fun/gomoku-online?ai=easy', file: 'gomoku-bgm', key: 'gomoku.sound.v1', seconds: 84, field: '.gk-board__svg', mute: '.gk-head [aria-pressed]', leave: '[data-act="leave"]', go: '[data-act="confirm"]', drew: '.gk-piece' },
+  { name: 'cats', url: '/fun/cat-puzzle', file: 'cat-bgm', seconds: 640 / 9, key: 'cat-puzzle.sound.v1', field: '.cp-stage .cp-cell', mute: '.cp-foot [aria-pressed]', leave: '[data-tab="ranks"]', left: '.cp-ranks .cp-cover', go: '.cp-stage .cp-cell >> nth=1', drew: '.cp-stage [data-mark="cross"] >> nth=1',
+    mock: ['**/api/cat-puzzle/**', json({ ok: true, level: Number(level), regions, number: 1, of: 5, rows: [] })] },
 ]
 const VIEWS = { 390: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, 1440: { viewport: { width: 1440, height: 900 } } }
 
@@ -17,6 +22,7 @@ const rows = []
 async function scenario(game, name, width, fn, { muted, broken } = {}) {
   const context = await browser.newContext({ ...VIEWS[width], serviceWorkers: 'block' })
   await mockApi(context)
+  if (game.mock) await context.route(...game.mock)
   const page = await context.newPage(), files = [], problems = []
   page.setDefaultTimeout(10_000)
   page.on('request', r => r.url().includes('-bgm') && files.push(r.url()))
@@ -34,12 +40,12 @@ async function scenario(game, name, width, fn, { muted, broken } = {}) {
   const errs = collectErrors(page), check = (ok, msg) => { if (!ok) problems.push(msg) }
   const states = () => page.evaluate(() => window.heard.map(c => c.state))
   const until = async (what, msg, ms = 6000) => { const end = Date.now() + ms; while (!(await what())) { if (Date.now() > end) { problems.push(`${msg} (${await states()})`); return } await sleep(100) } }
-  const tap = async () => { const b = await page.locator(game.field).boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2]; return width === 390 ? page.touchscreen.tap(...at) : page.mouse.click(...at) }
+  const tap = async () => { const b = await page.locator(game.field).first().boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2]; return width === 390 ? page.touchscreen.tap(...at) : page.mouse.click(...at) }
   const music = () => page.evaluate(() => window.level(1))
   let detail = ''
   try {
     await page.goto(server.base + game.url, { waitUntil: 'networkidle' })
-    await page.locator(game.field).waitFor()
+    await page.locator(game.field).first().waitFor()
     detail = await fn({ page, check, until, tap, music, states, files }) || ''
     check(!errs.pageerrors.length, `pageerror: ${errs.pageerrors[0]}`)
   } catch (e) { problems.push(String(e).split('\n')[0]) }
@@ -55,7 +61,7 @@ for (const game of GAMES) {
       await until(async () => await music() > 0.001, 'no music after a tap')
       await sleep(800)
       const loud = await music()
-      check(loud < 0.05, 'the music is too loud')
+      check(loud < 0.02, 'the music is too loud')
       await page.locator(game.go).click()
       await until(() => page.locator(game.drew).count(), 'the game does not go on')
       check(files.length === 1, `${files.length} downloads`)
@@ -74,6 +80,7 @@ for (const game of GAMES) {
       check(files.length === 1, 'it was downloaded again')
 
       await page.locator(game.leave).click()
+      if (game.left) await page.locator(game.left).waitFor()
       await until(async () => (await states()).every(s => s === 'closed'), 'it plays on after leaving', 3000)
       return `rms ${(20 * Math.log10(loud)).toFixed(1)} dBFS`
     })

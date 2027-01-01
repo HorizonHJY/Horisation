@@ -79,7 +79,7 @@ A wrong answer, or a level I am not at, is 400 `CAT_PUZZLE_WRONG`.
 | `Backend/Controller/cat_puzzle_db.py`, `cat_puzzle_controller.py` | Tables `cat_clears` and `cat_dailies` (`Doc/data_storage.md`), API |
 | `frontend/src/lib/catPuzzle.js` | Solver and game state; the generator uses the same solver |
 | `frontend/src/lib/catArt.js` | Paints the board on a canvas |
-| `frontend/src/lib/catSound.js` | The five cues, synthesised by `lib/sound.js`; no audio files |
+| `frontend/src/lib/catSound.js`, `assets/cat-bgm.mp3` | The five cues, synthesised by `lib/sound.js`, and the music (`lib/bgm.js`), which starts with the first tap, follows the sound button and stops wherever there is no board |
 | `frontend/src/components/catpuzzle/` | The board, and one puzzle with its hearts and progress |
 | `frontend/src/pages/fun/CatPuzzle.jsx` | The three tabs |
 | `tests/test_cat_puzzle.py` | Server: answers, whose level it is, twenty in six hours, clock, leaderboards |

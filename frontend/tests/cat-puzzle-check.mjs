@@ -59,14 +59,16 @@ async function scenario(name, width, fn, { theme = 'light', lang = 'zh', video, 
   page.setDefaultTimeout(10_000)
   await quietInit(page, lang, theme)
   await page.addInitScript((cues) => {                                                       // a player that writes down what it plays
-    window.cues = []
-    const param = { setValueAtTime() {}, exponentialRampToValueAtTime() {} }
+    window.cues = []; window.players = 0
+    const param = { setValueAtTime() {}, setTargetAtTime() {}, exponentialRampToValueAtTime() {} }
     window.AudioContext = class {
       state = 'suspended'; currentTime = 0
+      constructor() { window.players++ }
       async resume() { this.state = 'running' }
       createOscillator() { return { frequency: { ...param, setValueAtTime(hz) { if (cues[hz]) window.cues.push(cues[hz]) } }, connect: node => node, start() {}, stop() {} } }
       createGain() { return { gain: param, connect: node => node } }
-      close() {}
+      async suspend() {}
+      async close() { window.players-- }
     }
   }, { 1900: 'cross', 1500: 'clear', 2350: 'cat', 440: 'miss', 523: 'done' })                 // a note only that cue has
   await page.addInitScript(() => { let last = 0; addEventListener('pointerup', (e) => { window.tapGap = e.timeStamp - last; last = e.timeStamp }, true) })
@@ -191,6 +193,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
     await page.waitForFunction(() => document.querySelectorAll('.cp-stage .cp-cat').length === 0)
     check(await page.locator('.cp-title').innerText() === '入门 2/5', 'the next level is not the second')
     check(await cells.count() === 25 && await hearts() === 2, 'the next level is not fresh')
+    check(await page.evaluate(() => window.players) === 2, 'the music does not go on to the next level')
   }, { theme })
 
   await scenario('out of hearts', width, async ({ page, check, cat, shot, state, tap, mark }) => {
@@ -218,6 +221,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
     await cover.waitFor()
     const says = (await cover.innerText()).trim()
     check(await board.count() === 0 && says === '这 20 关闯完了，18:00 再来', `it says ${says}`)
+    await page.waitForFunction(() => window.players === 0, null, { timeout: 3000 }).catch(() => check(false, 'the music plays on without a board'))
     await shot('6-twenty-cleared')
     s.rest = null
     await board.waitFor({ timeout: 20_000 })                                       // the page asks again by itself

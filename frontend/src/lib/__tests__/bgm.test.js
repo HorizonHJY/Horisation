@@ -2,6 +2,7 @@ import { beforeEach, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { createSound } from '../sound.js'
+import { createCatSound } from '../catSound.js'
 import { createGomokuSound } from '../gomokuSound.js'
 
 const MUSIC = { src: '/loop.mp3', seconds: 8, gain: 0.2 }
@@ -55,6 +56,19 @@ test('nothing loads before a tap; then one track loops over exactly its own leng
   assert.equal(track.loopStart, 0.1, 'what the files carry on each side')
   assert.deepEqual(track.started, [0, track.loopStart])
   assert.deepEqual([music().levels[0].value, music().levels[0].faded], [MUSIC.gain, true])
+})
+test('the first tap, before the browser allows sound: its cue is heard once and the music starts once', async () => {
+  const heard = [], waiting = []
+  class Locked extends Context {
+    resume() { return new Promise(done => waiting.push(() => { this.state = 'running'; done() })) }
+    createOscillator() { heard.push(contexts.indexOf(this)); return { frequency: { setValueAtTime() {} }, connect: node => node, start() {}, stop() {} } }
+  }
+  const sound = createSound({ key: 'k', cues: { hit: [['sine', 440, 440, 0, 0.1, 0.1]] }, music: MUSIC, AudioContextClass: Locked })
+  sound.unlock(); sound.play('hit'); sound.unlock()
+  await settle()
+  assert.deepEqual([heard, contexts.length], [[], 2])
+  waiting.forEach(allow => allow()); await settle()
+  assert.deepEqual([heard, contexts.length, music().tracks.length, music().state, music().levels[0].value], [[0], 2, 1, 'running', MUSIC.gain])
 })
 test('the mute button stops it after the fade and starts the same track again', async () => {
   const sound = make()
@@ -119,7 +133,8 @@ test('a track that does not load or decode leaves the cues alone', async () => {
     sound.close()
   }
 })
-test('the gomoku track is in the repository', async () => {
-  createGomokuSound(Context).unlock(); await settle()
-  assert.ok(existsSync(new URL(fetched[0])))
+test('both games have their own track in the repository', async () => {
+  createGomokuSound(Context).unlock(); createCatSound(Context).unlock(); await settle()
+  assert.equal(new Set(fetched).size, 2)
+  for (const src of fetched) assert.ok(existsSync(new URL(src)), src)
 })
