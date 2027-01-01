@@ -562,27 +562,46 @@ def check_session():
         # Reported whether or not anyone is signed in, because the client needs
         # to badge a local instance before login too.
         local_dev = bool(current_app.config.get('LOCAL_DEV', False))
+        # The sign-in page and a guest wear the site's holiday theme too.
+        from .market_db import get_site_theme
+        site_theme = get_site_theme()
 
         session_token = session.get('session_token')
         if not session_token:
             return jsonify({'ok': False, 'logged_in': False, 'error': 'No session',
-                            'local_dev': local_dev})
+                            'local_dev': local_dev, 'site_theme': site_theme})
 
         user_info = user_manager.validate_session(session_token)
         if not user_info:
             session.pop('session_token', None)
             return jsonify({'ok': False, 'logged_in': False, 'error': 'Invalid session',
-                            'local_dev': local_dev})
+                            'local_dev': local_dev, 'site_theme': site_theme})
 
         return jsonify({
             'ok': True,
             'logged_in': True,
             'user': user_info,
-            'local_dev': local_dev
+            'local_dev': local_dev,
+            'site_theme': site_theme
         })
 
     except Exception as e:
         return jsonify({'ok': False, 'error': f'Session check failed: {str(e)}'}), 500
+
+@auth_bp.route('/site-theme', methods=['PUT'])
+@horizon_required
+def update_site_theme():
+    """Switch the holiday theme for everyone: 'auto', 'none' or a holiday's id.
+    The ids live in frontend/src/holiday/config.js; the client treats one it
+    does not know as 'auto'."""
+    from .market_db import set_site_theme
+    body = request.get_json(silent=True)
+    theme = body.get('theme') if isinstance(body, dict) else None
+    if not isinstance(theme, str) or not re.fullmatch(r'[A-Za-z0-9]{1,50}', theme):
+        return jsonify(ok=False, code='INVALID_FIELDS', error='Invalid theme'), 400
+    set_site_theme(theme)
+    return jsonify(ok=True, site_theme=theme)
+
 
 @auth_bp.route('/users', methods=['GET'])
 @admin_required

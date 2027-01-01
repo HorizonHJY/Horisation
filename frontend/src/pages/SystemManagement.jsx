@@ -1,10 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { PageHead } from '../components/PageShell'
 import { useAuth } from '../App'
 import { useI18n, errText } from '../i18n/index.jsx'
 import { summaryOf, dateOf, sortReleasesDesc } from '../lib/release.js'
 import { api } from '../api'
 import { ConfirmDialog } from '../components/Modal'
+import { TabBar } from '../components/ModuleShell'
+import { HOLIDAYS } from '../holiday/config'
 
 // Predefined icon options for category picker. The label is a dictionary key
 // so the picker reads in the active language.
@@ -59,18 +62,105 @@ function Toast({ toast }) {
 export default function SystemManagement() {
   const { user } = useAuth()
   const { t } = useI18n()
-  const [categories, setCategories]   = useState([])
-  const [loading, setLoading]         = useState(true)
-  const [saving, setSaving]           = useState(null)
-  const [deleting, setDeleting]       = useState(null)
-  const [toast, setToast]             = useState(null)
-  const [newRow, setNewRow]           = useState({ slug: '', label: '', label_zh: '', order: 0, active: true, icon: 'fa-tag' })
-  const [addingNew, setAddingNew]     = useState(false)
+  const navigate = useNavigate()
+  const { hash } = useLocation()
+  const [toast, setToast] = useState(null)
+  const isHorizon = user?.role === 'horizon'
+  // A tab with nothing in it for this role is left out. The tab lives in the address, as in Settings.
+  const tabs = ['info', ...(isHorizon ? ['notices'] : []), 'config']
+  const tab = tabs.find(key => '#' + key === hash) ?? 'info'
 
   function showToast(msg, type = 'success') {
     setToast({ msg, type })
     setTimeout(() => setToast(null), 2800)
   }
+
+  return (
+    <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '900px' }}>
+      <Toast toast={toast} />
+
+      <PageHead title={t('system.heading')} />
+
+      <TabBar name="system-tab" label={t('system.heading')} value={tab}
+              onChange={key => navigate({ hash: key }, { replace: true })}
+              tabs={tabs.map(key => ({ key, label: t(`system.tabs.${key}`) }))} />
+
+      {tab === 'info' && <>
+        <div className="card shadow-sm mb-4" data-testid="version-section">
+          <div className="card-header py-2">
+            <SystemVersionHeading />
+          </div>
+          <div className="card-body">
+            <ReleasesSection />
+          </div>
+        </div>
+        {/* Admin + horizon; the server gates the route. */}
+        {(user?.role === 'admin' || isHorizon) && <ActivitySection />}
+      </>}
+
+      {tab === 'notices' && <>
+        <PollsSection showToast={showToast} />
+        <AnnouncementsSection showToast={showToast} />
+      </>}
+
+      {tab === 'config' && <>
+        {isHorizon && <ThemeSection showToast={showToast} />}
+        <CategoriesSection showToast={showToast} />
+        <div className="card shadow-sm mt-4">
+          <div className="card-header py-2">
+            <span className="fw-semibold">
+              <i className="fas fa-database me-2 text-success" />{t('system.db.heading')}
+            </span>
+          </div>
+          <div className="card-body">
+            <DatabaseSection />
+          </div>
+        </div>
+      </>}
+    </div>
+  )
+}
+
+/** The holiday theme everyone sees from their next visit on. Horizon only, here
+ *  and on the server. A holiday added to holiday/config.js shows up by itself. */
+function ThemeSection({ showToast }) {
+  const { siteTheme, setSiteTheme } = useAuth()
+  const { t } = useI18n()
+  const [busy, setBusy] = useState(false)
+
+  async function choose(theme) {
+    setBusy(true)
+    const d = await api.put('/api/auth/site-theme', { theme })
+    setBusy(false)
+    if (d.ok) setSiteTheme(theme)
+    else showToast(errText(d, t), 'danger')
+  }
+
+  return (
+    <section className="card shadow-sm mb-4" data-testid="theme-section">
+      <div className="card-header py-2">
+        <span className="fw-semibold">
+          <i className="fas fa-palette me-2 text-primary" aria-hidden="true" />
+          {t('system.theme.heading')}
+        </span>
+      </div>
+      <div className="card-body">
+        <TabBar name="site-theme" label={t('system.theme.heading')} className="" disabled={busy}
+                value={siteTheme} onChange={choose}
+                tabs={['auto', 'none', ...HOLIDAYS.map(h => h.id)].map(key => ({ key, label: t(`system.theme.${key}`) }))} />
+      </div>
+    </section>
+  )
+}
+
+function CategoriesSection({ showToast }) {
+  const { t } = useI18n()
+  const [categories, setCategories]   = useState([])
+  const [loading, setLoading]         = useState(true)
+  const [saving, setSaving]           = useState(null)
+  const [deleting, setDeleting]       = useState(null)
+  const [newRow, setNewRow]           = useState({ slug: '', label: '', label_zh: '', order: 0, active: true, icon: 'fa-tag' })
+  const [addingNew, setAddingNew]     = useState(false)
 
   async function loadCategories() {
     setLoading(true)
@@ -124,236 +214,200 @@ export default function SystemManagement() {
   }
 
   return (
-    <div className="page-shell page-shell--narrow" style={{ '--page-body-max': '900px' }}>
-      <Toast toast={toast} />
-
-      <PageHead title={t('system.heading')} />
-
-      {/* ── Version history ── */}
-      <div className="card shadow-sm mb-4" data-testid="version-section">
-        <div className="card-header py-2">
-          <SystemVersionHeading />
-        </div>
-        <div className="card-body">
-          <ReleasesSection />
-        </div>
+    <div className="card shadow-sm">
+      <div className="card-header d-flex align-items-center justify-content-between py-2">
+        <span className="fw-semibold">
+          <i className="fas fa-tags me-2 text-primary" />{t('system.categories.heading')}
+        </span>
+        <button
+          className="btn btn-sm btn-primary"
+          onClick={() => setAddingNew(v => !v)}
+        >
+          <i className={`fas ${addingNew ? 'fa-times' : 'fa-plus'} me-1`} />
+          {addingNew ? t('common.cancel') : t('system.categories.add')}
+        </button>
       </div>
 
-      {/* ── Activity (admin + horizon; the server gates the route) ── */}
-      {(user?.role === 'admin' || user?.role === 'horizon') && <ActivitySection />}
-
-      {/* ── Feature voting (horizon only) ── */}
-      {user?.role === 'horizon' && <PollsSection showToast={showToast} />}
-      {user?.role === 'horizon' && <AnnouncementsSection showToast={showToast} />}
-
-      {/* ── Categories ── */}
-      <div className="card shadow-sm">
-        <div className="card-header d-flex align-items-center justify-content-between py-2">
-          <span className="fw-semibold">
-            <i className="fas fa-tags me-2 text-primary" />{t('system.categories.heading')}
-          </span>
-          <button
-            className="btn btn-sm btn-primary"
-            onClick={() => setAddingNew(v => !v)}
-          >
-            <i className={`fas ${addingNew ? 'fa-times' : 'fa-plus'} me-1`} />
-            {addingNew ? t('common.cancel') : t('system.categories.add')}
-          </button>
-        </div>
-
-        <div className="card-body p-0">
-          {/* New row form */}
-          {addingNew && (
-            <div className="p-3 border-bottom bg-light">
-              <div className="row g-2 align-items-end">
-                <div className="col-12 col-sm-3">
-                  <label className="form-label small fw-medium mb-1">{t('system.categories.slug')} <span className="text-danger">*</span></label>
-                  <input
-                    className="form-control form-control-sm font-monospace"
-                    placeholder={t('system.categories.slugPlaceholder')}
-                    value={newRow.slug}
-                    onChange={e => setNewRow(r => ({ ...r, slug: e.target.value.toLowerCase().replace(/\s/g, '_') }))}
-                  />
-                </div>
-                <div className="col-12 col-sm-2">
-                  <label className="form-label small fw-medium mb-1">{t('system.categories.labelEn')} <span className="text-danger">*</span></label>
-                  <input
-                    className="form-control form-control-sm"
-                    placeholder={t('system.categories.labelEnPlaceholder')}
-                    value={newRow.label}
-                    onChange={e => setNewRow(r => ({ ...r, label: e.target.value }))}
-                  />
-                </div>
-                <div className="col-12 col-sm-2">
-                  <label className="form-label small fw-medium mb-1">{t('system.categories.labelZh')} <span className="text-muted">({t('common.optional')})</span></label>
-                  <input
-                    className="form-control form-control-sm"
-                    placeholder={t('system.categories.labelZhPlaceholder')}
-                    value={newRow.label_zh}
-                    onChange={e => setNewRow(r => ({ ...r, label_zh: e.target.value }))}
-                  />
-                </div>
-                <div className="col-12 col-sm-3">
-                  <label className="form-label small fw-medium mb-1">{t('system.categories.icon')}</label>
-                  <div className="d-flex align-items-center gap-2">
-                    <i className={`fas ${newRow.icon || 'fa-tag'} text-muted`} style={{ width: 16, textAlign: 'center' }} />
-                    <div className="flex-grow-1">
-                      <IconSelect
-                        value={newRow.icon || 'fa-tag'}
-                        onChange={v => setNewRow(r => ({ ...r, icon: v }))}
-                        id="new-icon"
-                      />
-                    </div>
-                  </div>
-                </div>
-                <div className="col-4 col-sm-1">
-                  <label className="form-label small fw-medium mb-1">{t('system.categories.order')}</label>
-                  <input
-                    type="number" className="form-control form-control-sm"
-                    value={newRow.order}
-                    onChange={e => setNewRow(r => ({ ...r, order: e.target.value }))}
-                  />
-                </div>
-                <div className="col-4 col-sm-1 d-flex align-items-center pt-3">
-                  <div className="form-check form-switch mb-0">
-                    <input
-                      className="form-check-input" type="checkbox"
-                      checked={newRow.active}
-                      onChange={e => setNewRow(r => ({ ...r, active: e.target.checked }))}
-                      id="new-active"
+      <div className="card-body p-0">
+        {/* New row form */}
+        {addingNew && (
+          <div className="p-3 border-bottom bg-light">
+            <div className="row g-2 align-items-end">
+              <div className="col-12 col-sm-3">
+                <label className="form-label small fw-medium mb-1">{t('system.categories.slug')} <span className="text-danger">*</span></label>
+                <input
+                  className="form-control form-control-sm font-monospace"
+                  placeholder={t('system.categories.slugPlaceholder')}
+                  value={newRow.slug}
+                  onChange={e => setNewRow(r => ({ ...r, slug: e.target.value.toLowerCase().replace(/\s/g, '_') }))}
+                />
+              </div>
+              <div className="col-12 col-sm-2">
+                <label className="form-label small fw-medium mb-1">{t('system.categories.labelEn')} <span className="text-danger">*</span></label>
+                <input
+                  className="form-control form-control-sm"
+                  placeholder={t('system.categories.labelEnPlaceholder')}
+                  value={newRow.label}
+                  onChange={e => setNewRow(r => ({ ...r, label: e.target.value }))}
+                />
+              </div>
+              <div className="col-12 col-sm-2">
+                <label className="form-label small fw-medium mb-1">{t('system.categories.labelZh')} <span className="text-muted">({t('common.optional')})</span></label>
+                <input
+                  className="form-control form-control-sm"
+                  placeholder={t('system.categories.labelZhPlaceholder')}
+                  value={newRow.label_zh}
+                  onChange={e => setNewRow(r => ({ ...r, label_zh: e.target.value }))}
+                />
+              </div>
+              <div className="col-12 col-sm-3">
+                <label className="form-label small fw-medium mb-1">{t('system.categories.icon')}</label>
+                <div className="d-flex align-items-center gap-2">
+                  <i className={`fas ${newRow.icon || 'fa-tag'} text-muted`} style={{ width: 16, textAlign: 'center' }} />
+                  <div className="flex-grow-1">
+                    <IconSelect
+                      value={newRow.icon || 'fa-tag'}
+                      onChange={v => setNewRow(r => ({ ...r, icon: v }))}
+                      id="new-icon"
                     />
-                    <label className="form-check-label small" htmlFor="new-active">{t('system.categories.active')}</label>
                   </div>
-                </div>
-                <div className="col-4 col-sm-1">
-                  <button className="btn btn-sm btn-success w-100" onClick={handleAddNew}>
-                    <i className="fas fa-check me-1" />{t('common.save')}
-                  </button>
                 </div>
               </div>
+              <div className="col-4 col-sm-1">
+                <label className="form-label small fw-medium mb-1">{t('system.categories.order')}</label>
+                <input
+                  type="number" className="form-control form-control-sm"
+                  value={newRow.order}
+                  onChange={e => setNewRow(r => ({ ...r, order: e.target.value }))}
+                />
+              </div>
+              <div className="col-4 col-sm-1 d-flex align-items-center pt-3">
+                <div className="form-check form-switch mb-0">
+                  <input
+                    className="form-check-input" type="checkbox"
+                    checked={newRow.active}
+                    onChange={e => setNewRow(r => ({ ...r, active: e.target.checked }))}
+                    id="new-active"
+                  />
+                  <label className="form-check-label small" htmlFor="new-active">{t('system.categories.active')}</label>
+                </div>
+              </div>
+              <div className="col-4 col-sm-1">
+                <button className="btn btn-sm btn-success w-100" onClick={handleAddNew}>
+                  <i className="fas fa-check me-1" />{t('common.save')}
+                </button>
+              </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {loading ? (
-            <div className="text-center py-5 text-muted">{t('common.loading')}</div>
-          ) : (
-            <div className="table-responsive">
-              <table className="table table-hover mb-0" style={{ fontSize: '.85rem' }}>
-                <thead className="table-light">
-                  <tr>
-                    <th style={{ width: 36 }}></th>
-                    <th style={{ width: 120 }}>{t('system.categories.slug')}</th>
-                    <th style={{ minWidth: 110 }}>{t('system.categories.labelEn')}</th>
-                    <th style={{ minWidth: 100 }}>{t('system.categories.labelZh')}</th>
-                    <th style={{ minWidth: 160 }}>{t('system.categories.icon')}</th>
-                    <th style={{ width: 72 }}>{t('system.categories.order')}</th>
-                    <th style={{ width: 72 }}>{t('system.categories.active')}</th>
-                    <th style={{ width: 96 }}></th>
+        {loading ? (
+          <div className="text-center py-5 text-muted">{t('common.loading')}</div>
+        ) : (
+          <div className="table-responsive">
+            <table className="table table-hover mb-0" style={{ fontSize: '.85rem' }}>
+              <thead className="table-light">
+                <tr>
+                  <th style={{ width: 36 }}></th>
+                  <th style={{ width: 120 }}>{t('system.categories.slug')}</th>
+                  <th style={{ minWidth: 110 }}>{t('system.categories.labelEn')}</th>
+                  <th style={{ minWidth: 100 }}>{t('system.categories.labelZh')}</th>
+                  <th style={{ minWidth: 160 }}>{t('system.categories.icon')}</th>
+                  <th style={{ width: 72 }}>{t('system.categories.order')}</th>
+                  <th style={{ width: 72 }}>{t('system.categories.active')}</th>
+                  <th style={{ width: 96 }}></th>
+                </tr>
+              </thead>
+              <tbody>
+                {categories.map(cat => (
+                  <tr key={cat.slug} style={{ opacity: cat.active ? 1 : 0.5 }}>
+                    <td className="text-center align-middle text-muted">
+                      <i className={`fas ${cat.icon || 'fa-tag'}`} />
+                    </td>
+                    <td className="align-middle">
+                      <code style={{ fontSize: '.78rem' }}>{cat.slug}</code>
+                    </td>
+                    <td className="align-middle">
+                      <input
+                        className="form-control form-control-sm"
+                        aria-label={t('system.categories.labelEnFor', { slug: cat.slug })}
+                        value={cat.label}
+                        onChange={e => updateLocal(cat.slug, 'label', e.target.value)}
+                      />
+                    </td>
+                    <td className="align-middle">
+                      <input
+                        className="form-control form-control-sm"
+                        aria-label={t('system.categories.labelZhFor', { slug: cat.slug })}
+                        placeholder="—"
+                        value={cat.label_zh || ''}
+                        onChange={e => updateLocal(cat.slug, 'label_zh', e.target.value)}
+                      />
+                    </td>
+                    <td className="align-middle">
+                      <IconSelect
+                        value={cat.icon || 'fa-tag'}
+                        onChange={v => updateLocal(cat.slug, 'icon', v)}
+                        id={`icon-${cat.slug}`}
+                      />
+                    </td>
+                    <td className="align-middle">
+                      <input
+                        type="number"
+                        className="form-control form-control-sm"
+                        value={cat.order}
+                        onChange={e => updateLocal(cat.slug, 'order', e.target.value)}
+                        style={{ width: 56 }}
+                      />
+                    </td>
+                    <td className="align-middle">
+                      <div className="form-check form-switch mb-0">
+                        <input
+                          className="form-check-input" type="checkbox"
+                          checked={cat.active}
+                          onChange={e => updateLocal(cat.slug, 'active', e.target.checked)}
+                          id={`active-${cat.slug}`}
+                        />
+                        <label className="form-check-label" htmlFor={`active-${cat.slug}`} />
+                      </div>
+                    </td>
+                    <td className="align-middle">
+                      <div className="d-flex gap-1">
+                        <button
+                          className="btn btn-xs btn-primary"
+                          style={{ fontSize: '.72rem', padding: '2px 8px' }}
+                          disabled={saving === cat.slug}
+                          onClick={() => handleSave(cat)}
+                        >
+                          {saving === cat.slug
+                            ? <span className="spinner-border spinner-border-sm" />
+                            : <><i className="fas fa-save me-1" />{t('common.save')}</>
+                          }
+                        </button>
+                        <button
+                          className="btn btn-xs btn-outline-danger"
+                          style={{ fontSize: '.72rem', padding: '2px 8px' }}
+                          disabled={deleting === cat.slug}
+                          onClick={() => handleDelete(cat)}
+                        >
+                          {deleting === cat.slug
+                            ? <span className="spinner-border spinner-border-sm" />
+                            : <i className="fas fa-trash" />
+                          }
+                        </button>
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {categories.map(cat => (
-                    <tr key={cat.slug} style={{ opacity: cat.active ? 1 : 0.5 }}>
-                      <td className="text-center align-middle text-muted">
-                        <i className={`fas ${cat.icon || 'fa-tag'}`} />
-                      </td>
-                      <td className="align-middle">
-                        <code style={{ fontSize: '.78rem' }}>{cat.slug}</code>
-                      </td>
-                      <td className="align-middle">
-                        <input
-                          className="form-control form-control-sm"
-                          aria-label={t('system.categories.labelEnFor', { slug: cat.slug })}
-                          value={cat.label}
-                          onChange={e => updateLocal(cat.slug, 'label', e.target.value)}
-                        />
-                      </td>
-                      <td className="align-middle">
-                        <input
-                          className="form-control form-control-sm"
-                          aria-label={t('system.categories.labelZhFor', { slug: cat.slug })}
-                          placeholder="—"
-                          value={cat.label_zh || ''}
-                          onChange={e => updateLocal(cat.slug, 'label_zh', e.target.value)}
-                        />
-                      </td>
-                      <td className="align-middle">
-                        <IconSelect
-                          value={cat.icon || 'fa-tag'}
-                          onChange={v => updateLocal(cat.slug, 'icon', v)}
-                          id={`icon-${cat.slug}`}
-                        />
-                      </td>
-                      <td className="align-middle">
-                        <input
-                          type="number"
-                          className="form-control form-control-sm"
-                          value={cat.order}
-                          onChange={e => updateLocal(cat.slug, 'order', e.target.value)}
-                          style={{ width: 56 }}
-                        />
-                      </td>
-                      <td className="align-middle">
-                        <div className="form-check form-switch mb-0">
-                          <input
-                            className="form-check-input" type="checkbox"
-                            checked={cat.active}
-                            onChange={e => updateLocal(cat.slug, 'active', e.target.checked)}
-                            id={`active-${cat.slug}`}
-                          />
-                          <label className="form-check-label" htmlFor={`active-${cat.slug}`} />
-                        </div>
-                      </td>
-                      <td className="align-middle">
-                        <div className="d-flex gap-1">
-                          <button
-                            className="btn btn-xs btn-primary"
-                            style={{ fontSize: '.72rem', padding: '2px 8px' }}
-                            disabled={saving === cat.slug}
-                            onClick={() => handleSave(cat)}
-                          >
-                            {saving === cat.slug
-                              ? <span className="spinner-border spinner-border-sm" />
-                              : <><i className="fas fa-save me-1" />{t('common.save')}</>
-                            }
-                          </button>
-                          <button
-                            className="btn btn-xs btn-outline-danger"
-                            style={{ fontSize: '.72rem', padding: '2px 8px' }}
-                            disabled={deleting === cat.slug}
-                            onClick={() => handleDelete(cat)}
-                          >
-                            {deleting === cat.slug
-                              ? <span className="spinner-border spinner-border-sm" />
-                              : <i className="fas fa-trash" />
-                            }
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <div className="card-footer text-muted small">
-          <i className="fas fa-info-circle me-1" />
-          {t('system.categories.footer')}
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
-      {/* ── Database Management ── */}
-      <div className="card shadow-sm mt-4">
-        <div className="card-header py-2">
-          <span className="fw-semibold">
-            <i className="fas fa-database me-2 text-success" />{t('system.db.heading')}
-          </span>
-        </div>
-        <div className="card-body">
-          <DatabaseSection />
-        </div>
+      <div className="card-footer text-muted small">
+        <i className="fas fa-info-circle me-1" />
+        {t('system.categories.footer')}
       </div>
     </div>
   )

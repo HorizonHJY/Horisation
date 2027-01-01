@@ -1385,6 +1385,18 @@ const zh = {
     "allowInSettings": "请在浏览器设置里允许通知。"
   },
   "system": {
+    "tabs": {
+      "info": "系统信息",
+      "notices": "系统公告",
+      "config": "系统配置"
+    },
+    "theme": {
+      "heading": "全站主题",
+      "auto": "自动",
+      "none": "默认",
+      "christmas": "圣诞",
+      "springFestival": "春节"
+    },
     "announcements": {
       "heading": "网站公告",
       "create": "新建公告",
