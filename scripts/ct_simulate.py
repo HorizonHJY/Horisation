@@ -87,7 +87,7 @@ def oracle_pool(n, thief, dice):
 # ── One round ────────────────────────────────────────────────────────────────
 
 # The host's choices, written out again here on purpose (see the top of the file).
-PACE = {'hour': {'min': 10, 'max': 30, 'step': 5},
+PACE = {'hour': {'min': 5, 'max': 30, 'step': 5},
         'discuss': {'min': 120, 'max': 600, 'step': 60},
         'vote': {'min': 15, 'max': 60, 'step': 15}}
 
