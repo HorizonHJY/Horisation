@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n'
 import { sellTotal } from '../../lib/farm'
 import CropArt from './CropArt'
 import PriceHistory from './PriceHistory'
+import './FarmPlay.css'
 
 function StockHistory({ crop, day }) {
   const { t } = useI18n()

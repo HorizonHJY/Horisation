@@ -78,10 +78,12 @@
 .farm-price-toggle::after { content: ""; flex-shrink: 0; width: 8px; height: 8px; margin: 0 5px 4px; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .farm-price-toggle[aria-expanded="true"]::after { margin-bottom: -4px; transform: rotate(225deg); }
 .farm-prices .farm-price-detail > td { padding: 14px 12px 18px; text-align: start; }
-.farm-stock > .farm-price-toggle { justify-content: center; gap: 8px; }
+.farm-ui .farm-stock > .farm-price-toggle { justify-content: center; gap: 8px; }
 .farm-stock > .farm-price-toggle:hover { text-decoration: underline; text-underline-offset: 3px; }
-/* An open card grows alone; the cards beside it keep their height. */
-.farm-stock-grid:has(.farm-history) { align-items: start; }
+/* An open card grows alone. Side by side, every card keeps room for the hot-sale
+   badge, so the cards line up and no button moves when one opens. */
+.farm-stock-grid { align-items: start; }
+@media (min-width: 576px) { .farm-stock .farm-row-copy { min-height: 5.5rem; } }
 .farm-history { max-width: 760px; margin-inline: auto; font-size: .9rem; font-variant-numeric: tabular-nums; text-align: start; }
 .farm-history-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
 .farm-history-ranges { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg-subtle); }
