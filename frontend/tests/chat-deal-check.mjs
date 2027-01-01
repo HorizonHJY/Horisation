@@ -44,6 +44,11 @@ for (const { name, width, height, touch, theme, lang } of [
     await press(page.locator('.fr-conv', { hasText: who }).last())
     await page.waitForSelector('.fr-msgs .fr-msg')
   }
+  // Title, item and buttons only, and the item has the same space above and below.
+  const plain = (what) => page.locator('.modal-body').evaluate(body => {
+    const [b, p] = [body, body.firstElementChild].map(el => el.getBoundingClientRect())
+    return { only: body.children.length === 1, above: p.top - b.top, below: b.bottom - p.bottom }
+  }).then(({ only, above, below }) => check(only && Math.abs(above - below) <= 1, `the ${what} dialog has more than the item, or a gap under it (${above} / ${below})`))
   const reviewing = () => page.waitForSelector('.modal .mk-review')
 
   try {
@@ -77,6 +82,7 @@ for (const { name, width, height, touch, theme, lang } of [
     // Sold: asks first, and a cancelled question changes nothing.
     await press(button(0))
     await page.waitForSelector('.modal-footer')
+    await plain('sold')
     await shot('4-confirm-sold')
     await page.keyboard.press('Escape')
     check(done('sold').length === 0, 'Escape sold the item')
@@ -99,6 +105,7 @@ for (const { name, width, height, touch, theme, lang } of [
     // A sale by mistake.
     await press(button(0))
     await page.waitForSelector('.modal-footer')
+    await plain('undo')
     await shot('7-confirm-undo')
     await confirm()
     await page.waitForFunction(() => !document.querySelector('.modal') && !document.querySelector('.fr-deal .fr-chip'))

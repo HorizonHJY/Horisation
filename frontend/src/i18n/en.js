@@ -848,9 +848,7 @@ const en = {
       "reserve": "Reserve",
       "undo": "Undo sale",
       "soldTitle": "Sold to {name}?",
-      "soldMessage": "{name} is notified, and other offers on this item close.",
-      "restoreTitle": "Undo the sale to {name}?",
-      "restoreMessage": "The item goes back on sale, and {name} is notified."
+      "restoreTitle": "Undo the sale to {name}?"
     },
     "preview": {
       "sold": "🤝 Sold: {title}",

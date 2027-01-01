@@ -178,11 +178,11 @@ export function ConfirmDialog({
           </div>
           <div className="modal-body">
             {itemName && (
-              <p className="mb-2" style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 600 }}>
+              <p className={message ? 'mb-2' : 'mb-0'} style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 600 }}>
                 {itemName}
               </p>
             )}
-            <p className="mb-0" style={{ color: 'var(--text-secondary)', fontSize: '.9rem' }}>{message}</p>
+            {message && <p className="mb-0" style={{ color: 'var(--text-secondary)', fontSize: '.9rem' }}>{message}</p>}
           </div>
           <div className="modal-footer">
             <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>

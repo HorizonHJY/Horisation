@@ -99,7 +99,6 @@ export default function DealBar({ partner, partnerName, listingIds, flash }) {
       {/* On the body: on a phone the chat pane is a layer under the top bar. */}
       {ask && createPortal(
         <ConfirmDialog title={t(`friends.deal.${ask.action}Title`, { name: partnerName })} itemName={ask.row.title}
-                       message={t(`friends.deal.${ask.action}Message`, { name: partnerName })}
                        confirmLabel={t(ask.action === 'sold' ? 'market.card.markSold' : 'friends.deal.undo')}
                        destructive={false} busy={busy}
                        onConfirm={() => act(ask.row, ask.action)} onClose={() => setAsk(null)} />, document.body)}

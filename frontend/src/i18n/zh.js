@@ -846,9 +846,7 @@ const zh = {
       "reserve": "预留",
       "undo": "撤销已售",
       "soldTitle": "卖给 {name}？",
-      "soldMessage": "会通知 {name}，这件商品的其他出价会关闭。",
-      "restoreTitle": "撤销卖给 {name}？",
-      "restoreMessage": "商品会重新上架，并通知 {name}。"
+      "restoreTitle": "撤销卖给 {name}？"
     },
     "preview": {
       "sold": "🤝 已成交：{title}",
