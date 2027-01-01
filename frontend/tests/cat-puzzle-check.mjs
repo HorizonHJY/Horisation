@@ -75,8 +75,11 @@ async function scenario(name, width, fn, { theme = 'light', lang = 'zh', video, 
     board, cells, posts, server: server_,
     shot: tag => SHOTS && page.screenshot({ path: path.join(SHOTS, `${ENGINE === 'chromium' ? '' : `${ENGINE}-`}${width}-${theme}-${tag}.png`) }),
     mark: i => cells.nth(i).getAttribute('data-mark'),
-    async tap(i) { const at = await middle(i); await (view.hasTouch ? page.touchscreen.tap(...at) : page.mouse.click(...at)) },
-    async cat(i) { await hand.tap(i); await sleep(60); await hand.tap(i); await sleep(400) },
+    async tap(i, times = 1) {
+      const at = await middle(i), once = () => view.hasTouch ? page.touchscreen.tap(...at) : page.mouse.click(...at)
+      for (await once(); --times;) { await sleep(60); await once() }
+    },
+    async cat(i) { await hand.tap(i, 2); await sleep(400) },
     /** A finger along these cells on the phone (Chromium), the mouse elsewhere. */
     async swipe(path_, pause = 12) {
       const points = await Promise.all(path_.map(middle)), line = points.slice(1).flatMap(([x, y], k) => Array.from({ length: 8 }, (_, s) => [points[k][0] + (x - points[k][0]) * (s + 1) / 8, points[k][1] + (y - points[k][1]) * (s + 1) / 8]))
@@ -178,10 +181,11 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
     await page.locator('.cp-foot .btn').click()
     const cover = page.locator('.cp-cover')
     await cover.waitFor()
-    check(await board.count() === 0 && await cover.innerText() === '这 5 关闯完了，18:00 再来', `it says ${await cover.innerText()}`)
+    const says = (await cover.innerText()).trim()
+    check(await board.count() === 0 && says === '这 5 关闯完了，18:00 再来', `it says ${says}`)
     await shot('6-five-cleared')
     s.rest = null
-    await board.waitFor()                                                          // the page asks again by itself
+    await board.waitFor({ timeout: 20_000 })                                       // the page asks again by itself
     check(await page.locator('.cp-title').innerText() === '第 6 关', 'the sixth level does not follow')
   }, { theme, at: 10, rest: 11 })
 

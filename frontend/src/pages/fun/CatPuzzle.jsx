@@ -40,8 +40,8 @@ function Levels({ show }) {
   useEffect(() => { load(`${API}/level`) }, [load])
   useEffect(() => {
     if (!data?.opens_at) return undefined
-    const wait = setTimeout(() => load(`${API}/level`), Math.max(data.opens_at - Date.now(), 0) + 5000)
-    return () => clearTimeout(wait)
+    const wait = setInterval(() => Date.now() > data.opens_at && load(`${API}/level`), 15_000)
+    return () => clearInterval(wait)
   }, [data, load])
 
   if (!data) return <LoadState of={mine} />
