@@ -298,7 +298,7 @@ export default function Farm() {
         {failures.shop && unavailable('shop')}
       </section>}
       {tab === 'shop' && (data.shop ? <ShopPanel shop={data.shop} me={me} busy={busy} result={buyResult} onBuy={body => act('buy', body)} /> : unavailable('shop'))}
-      {tab === 'warehouse' && (data.warehouse ? <WarehousePanel warehouse={data.warehouse} busy={busy} notice={notice} onPrepare={() => setNotice('')} onSell={items => act('sell', { items })} /> : unavailable('warehouse'))}
+      {tab === 'warehouse' && (data.warehouse ? <WarehousePanel warehouse={data.warehouse} day={me.today} busy={busy} notice={notice} onPrepare={() => setNotice('')} onSell={items => act('sell', { items })} /> : unavailable('warehouse'))}
       {tab === 'prices' && (data.prices ? <PriceBoard board={data.prices} /> : unavailable('prices'))}
       {tab === 'log' && (data.log ? <FarmLog events={data.log.events || []} now={now} /> : unavailable('log'))}
       {tab === 'friends' && (visiting ? data.visitor ? <FriendFarm key={visiting} farm={data.visitor} me={me} busy={busy} now={now} result={batch} onBack={back} onStealAll={() => act('steal_all', { owner: visiting })} onSell={goWarehouse} /> : <><button disabled={busy} onClick={back}>{t('farm.backFriends')}</button>{unavailable('visitor')}</> : data.friends ? <FriendFarmList friends={data.friends.friends || []} busy={busy} onVisit={visit} /> : unavailable('friends'))}

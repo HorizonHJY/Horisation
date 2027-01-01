@@ -787,7 +787,9 @@ the dictionaries, not the number of dictionary keys.
   unlocks, level-only fruits, the next plot and fertilizer use `/buy`.
   Durian explains seven fruit cycles and the one-time free L6 sapling.
 - Warehouse has integer quantity inputs and per-row selling. Sell all requires
-  the shared confirmation dialog, then sends one batch `/sell` request.
+  the shared confirmation dialog, then sends one batch `/sell` request. Each
+  product opens the same `PriceHistory` chart as Prices, under its Sell button;
+  the day comes from `/me`.
 - Friends sorts ripe farms first, displays only display names (or translated
   Member), and reuses the grid in visitor mode. Owner yields are never rendered,
   even if accidentally included in a payload. Steal eligibility also requires

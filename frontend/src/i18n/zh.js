@@ -4349,6 +4349,7 @@ const zh = {
     },
     "history": {
       "hint": "点作物看价格走势",
+      "open": "价格走势",
       "title": "{crop}价格走势",
       "chart": "{crop}每日价格",
       "range": "时间范围",

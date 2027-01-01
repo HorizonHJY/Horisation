@@ -4411,6 +4411,7 @@ const en = {
     },
     "history": {
       "hint": "Tap a crop for its price history",
+      "open": "Price history",
       "title": "{crop} price history",
       "chart": "{crop} price, day by day",
       "range": "Period",
