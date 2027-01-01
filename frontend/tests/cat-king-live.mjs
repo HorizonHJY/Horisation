@@ -209,7 +209,7 @@ for (;;) {
     if (p.offline) continue
     await p.page.locator('button.ck-row').first().waitFor({ timeout: 5000 })
     const other = online().find(x => x !== p)
-    assert.equal(await other.page.locator('button.ck-row').count(), 0, 'only the taker can take')
+    if (other) assert.equal(await other.page.locator('button.ck-row').count(), 0, 'only the taker can take')
     await p.page.locator('button.ck-row').nth((turn + p.i) % 4).click()
     await p.page.locator('.ck-row.is-lifted').waitFor()
     await shot(p, '08-choose-a-row', { wide: false })
