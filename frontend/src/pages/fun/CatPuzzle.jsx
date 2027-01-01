@@ -69,9 +69,15 @@ function Levels({ of: { data: { levels, cleared }, setData }, level, setLevel, s
               </>}
               onSolved={cats => save(`/levels/${level}`, { cats }, d => setData(all => ({ ...all, cleared: d.cleared })))}
               next={retry || (level < levels.length && <button type="button" className="btn btn-primary" disabled={!cleared.includes(level)} onClick={() => setLevel(level + 1)}>{t('games.catPuzzle.next')}</button>)}>
-        <aside className="cp-levels d-none d-lg-block">{grid}</aside>
+        <aside className="cp-levels d-none d-lg-grid">{grid}</aside>
       </Puzzle>
-      {choosing && <Modal title={t('games.catPuzzle.choose')} onClose={() => setChoosing(false)}><div className="cp-levels">{grid}</div></Modal>}
+      {choosing && <Modal title={t('games.catPuzzle.choose')} onClose={() => setChoosing(false)}>{({ titleId }) => <>
+        <div className="modal-header">
+          <h5 className="modal-title" id={titleId}>{t('games.catPuzzle.choose')}</h5>
+          <button type="button" className="btn-close" aria-label={t('common.close')} onClick={() => setChoosing(false)} />
+        </div>
+        <div className="modal-body cp-levels">{grid}</div>
+      </>}</Modal>}
     </>
   )
 }
@@ -94,10 +100,10 @@ function Daily({ onRanks, show }) {
   const { day, regions, ms, elapsed, at } = data
   return (
     <Puzzle key={day} puzzle={board(regions)}
-            head={<>
+            head={<div className="cp-day">
               <h2 className="cp-title">{fmt.monthDay(day)}</h2>
               <Clock ms={ms ?? elapsed} at={at} running={ms === null} now={Date.now}>{now => <span className="cp-clock tnum" role="timer">{clock(now)}</span>}</Clock>
-            </>}
+            </div>}
             onSolved={cats => ms === null && save('/daily/clear', { day, cats }, d => setData(old => ({ ...old, ms: d.ms })))}
             next={retry || <button type="button" className="btn btn-primary" onClick={onRanks}>{t('games.catPuzzle.tab.ranks')}</button>} />
   )

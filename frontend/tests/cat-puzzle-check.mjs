@@ -91,7 +91,8 @@ async function scenario(name, width, fn, { theme = 'light', lang = 'zh', video, 
     detail = await fn({ page, check, ...hand }) || ''
     check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page scrolls sideways')
     check(!errs.pageerrors.length, `pageerror: ${errs.pageerrors[0]}`)
-    check(!errs.consoleErrors.length, `console: ${errs.consoleErrors[0]}`)
+    const logged = errs.consoleErrors.filter(e => !e.includes('interactive-widget'))          // WebKit does not know that viewport key
+    check(!logged.length, `console: ${logged[0]}`)
   } catch (e) {
     problems.push(`threw: ${String(e.message || e).split('\n')[0]} ${errs.pageerrors[0] || ''}`)
     await hand.shot(`${name}-failure`)?.catch(() => {})
@@ -186,11 +187,12 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
     await page.locator('.cp-foot .btn-primary').click()                            // Try again
     await page.waitForFunction(() => document.querySelector('.cp-clock').textContent === '1:23')
     check(posts.length === tries + 1 && posts.at(-1)[1].day === '2027-01-01', 'the answer was not sent again')
-    await sleep(1200)
+    await page.locator('.app-toast').waitFor({ state: 'detached' })
     await shot('9-daily-cleared')
     await page.locator('.cp-foot .btn').click()
     await page.locator('.rank-list li').first().waitFor()
     check(await page.locator('.rank-list__score strong').first().innerText() === '1:11', 'the fastest time is not first')
+    await sleep(400)
     await shot('10-daily-ranks')
     await page.locator('.cp-ranks .cat-chip').nth(1).click()
     await page.locator('.rank-list .is-me').waitFor()
@@ -204,17 +206,19 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
 }
 
 // ── What fits on the screen without scrolling ──
-for (const [width, height] of [[390, 844], [390, 664], [1440, 900]]) {
+for (const [width, height] of [[390, 844], [390, 750], [390, 664], [1440, 900]]) {
   await scenario(`fits ${height}`, width, async ({ page, board, shot, check }) => {
     await board.waitFor()
+    await sleep(1000)
+    const probe = await page.evaluate(() => new Promise(done => { let n = 0; const f = () => { n++; requestAnimationFrame(f) }; f(); setTimeout(() => { const d = document.querySelector('.glass-dock'); done(`frames ${n} ${document.visibilityState} ${d?.className} ${d && getComputedStyle(d).opacity}`) }, 1000) }))
     const { bottom, foot, edge } = await page.evaluate(() => {
       const box = s => document.querySelector(s)?.getBoundingClientRect()
       const bar = [...document.querySelectorAll('nav, .dock, .glass-dock')].map(e => e.getBoundingClientRect()).filter(b => b.top > innerHeight / 2 && b.width > innerWidth / 2)
       return { bottom: box('.cp-stage').bottom, foot: box('.cp-foot').bottom, edge: Math.min(innerHeight, ...bar.map(b => b.top)) }
     })
     await shot(`fit-${height}`)
-    check(Math.max(foot, width < 992 ? 0 : bottom) <= edge, 'the puzzle does not fit the screen')
-    return `board ends ${Math.round(bottom)}, button ${Math.round(foot)}, free to ${Math.round(edge)}, board ${Math.round((await board.boundingBox()).width)} wide`
+    check(Math.max(foot, width < 992 ? 0 : bottom) <= edge, `does not fit: ${foot} ${bottom} ${edge} ${probe}`)
+    return `${probe} board ends ${Math.round(bottom)}, button ${Math.round(foot)}, free to ${Math.round(edge)}, board ${Math.round((await board.boundingBox()).width)} wide`
   }, { height, cleared: [1, 2] })
 }
 
