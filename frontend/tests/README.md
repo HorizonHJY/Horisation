@@ -428,6 +428,7 @@ long press. Two API-shaped chats and two groups come from `chat-fixtures.mjs`.
 
 ```sh
 BROWSER=chromium node tests/chat-actions-check.mjs   # or BROWSER=webkit
+BROWSER=chromium node tests/chat-deal-check.mjs      # the deal bar: reserve, sold, undo, review
 ```
 
 Takes `PLAYWRIGHT_MODULE`, `CHROME_PATH`, `TEST_URL` and `SHOT_DIR` like the two

@@ -117,7 +117,7 @@ function NotificationsProvider({ children }) {
   // New-listing counter for the sidebar Market item. Reset on login/logout
   // and whenever the viewer actually visits /market (see clearMarketNew).
   const [marketNew, setMarketNew]           = useState(0)
-  const [pendingReviews, setPendingReviews] = useState(0)
+  const [pendingDeals, setPendingDeals] = useState([])   // my deals without my review
 
   // The viewer's current path, read inside the socket handler so it never
   // sees a stale value: a listing that lands while the user is on /market
@@ -156,9 +156,9 @@ function NotificationsProvider({ children }) {
   }, [user])
 
   const refreshPendingReviews = useCallback(async () => {
-    if (!user) { setPendingReviews(0); return }
+    if (!user) { setPendingDeals([]); return }
     const d = await api.get('/api/market/deals/pending')
-    if (d.ok) setPendingReviews((d.deals || []).length)
+    if (d.ok) setPendingDeals(d.deals || [])
   }, [user])
 
   useEffect(() => {
@@ -166,7 +166,7 @@ function NotificationsProvider({ children }) {
       setUnreadMap({}); setFriendRequests([]); setContactRequests([])
       setGroupUnread({}); setGroupRequests([])
       setMarketNew(0)
-      setPendingReviews(0)
+      setPendingDeals([])
       return
     }
     refresh()
@@ -306,7 +306,7 @@ function NotificationsProvider({ children }) {
       unreadMap, groupUnread, total, badgeTotal,
       friendRequests, contactRequests, groupRequests,
       marketNew, clearMarketNew,
-      pendingReviews, refreshPendingReviews,
+      pendingDeals, refreshPendingReviews,
       refresh, clearUnread, bumpUnread, clearGroupUnread,
       dismissContactRequest, dismissFriendRequest, dismissGroupRequest, contactRequestFrom,
     }}>

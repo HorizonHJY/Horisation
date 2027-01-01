@@ -757,6 +757,9 @@ const zh = {
       "askContact": "索要联系方式"
     },
     "card": {
+      "youBought": "你买下了",
+      "youSold": "你卖出了",
+      "saleUndone": "成交已撤销",
       "reservedForYou": "为你预留",
       "youReservedFor": "你为 @{name} 预留了这件",
       "youReserved": "你已为买家预留这件",
@@ -768,16 +771,12 @@ const zh = {
       "travelInvite": "旅行计划邀请",
       "billInvite": "分账邀请",
       "tapToJoin": "点击加入 →",
-      "replyToInterest": "回复询问",
       "alreadySold": "已售出",
       "paused": "商品已暂停",
       "reservedFor": "已为 @{name} 预留",
       "notAvailable": "暂不可用",
-      "reserveFailed": "预留失败。",
       "stillAvailableMsg": "还在！",
       "stillAvailable": "还在 ✅",
-      "reserving": "预留中…",
-      "reserveForThem": "为 TA 预留 🔒",
       "offer": "出价 · {amount}",
       "offerUpdate": "出价 {amount} · {status}",
       "offerReservedForYou": "已按 {amount} 为你预留",
@@ -841,7 +840,19 @@ const zh = {
       "shareAnyway": "仍然分享",
       "addContact": "去填写"
     },
+    "deal": {
+      "label": "交易",
+      "all": "全部 {n} 件",
+      "reserve": "预留",
+      "undo": "撤销已售",
+      "soldTitle": "卖给 {name}？",
+      "soldMessage": "会通知 {name}，这件商品的其他出价会关闭。",
+      "restoreTitle": "撤销卖给 {name}？",
+      "restoreMessage": "商品会重新上架，并通知 {name}。"
+    },
     "preview": {
+      "sold": "🤝 已成交：{title}",
+      "saleUndone": "已撤销成交：{title}",
       "reserved": "🔒 已预留：{title}",
       "meetup": "📅 见面：{time}",
       "addressCard": "📍 地址卡片",
