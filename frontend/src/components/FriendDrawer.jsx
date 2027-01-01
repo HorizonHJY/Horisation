@@ -18,8 +18,9 @@ export default function FriendDrawer({ friends, status, error, current, disabled
   const { t } = useI18n()
   const [phase, setPhase] = useState(null)   // null | 'open' | 'closing'
   const panel = useRef(null), drag = useRef(null)
+  const at = useRef(null)   // where they were when it opened: the list must not change under the closing slide
   const close = () => setPhase('closing')
-  const open = () => { setPhase('open'); onOpen() }
+  const open = () => { at.current = current; setPhase('open'); onOpen() }
   const go = action => { close(); action() }
 
   useEffect(() => {
@@ -50,7 +51,7 @@ export default function FriendDrawer({ friends, status, error, current, disabled
     if (!friends.length) return <p className="friend-drawer__note">{t('friendDrawer.empty')}</p>
     return <ul>{friends.map(friend => {
       const note = status(friend)
-      return <li key={friend.username}><button type="button" className="friend-drawer__row" aria-current={friend.username === current || undefined}
+      return <li key={friend.username}><button type="button" className="friend-drawer__row" aria-current={friend.username === at.current || undefined}
         onClick={() => go(() => friend.username !== current && onVisit(friend.username))}>
         <img src={friend.avatar_url || '/avatars/fox.svg'} alt="" />
         <span className="friend-drawer__name">{friend.name || t('common.member')}</span>
@@ -67,7 +68,7 @@ export default function FriendDrawer({ friends, status, error, current, disabled
       className="friend-drawer" backdropClassName={`friend-drawer-backdrop${phase === 'closing' ? ' is-closing' : ''}`}>
       {({ titleId }) => <div className="friend-drawer__panel" ref={panel} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
         <header><h2 id={titleId}>{t('friendDrawer.title')}</h2><button type="button" className="friend-drawer__close" aria-label={t('common.close')} onClick={close}><X size={20} aria-hidden="true" /></button></header>
-        {current && <button type="button" className="friend-drawer__row friend-drawer__home" onClick={() => go(onHome)}><span className="friend-drawer__icon"><House size={20} aria-hidden="true" /></span><span className="friend-drawer__name">{t('friendDrawer.home')}</span></button>}
+        {at.current && <button type="button" className="friend-drawer__row friend-drawer__home" onClick={() => go(onHome)}><span className="friend-drawer__icon"><House size={20} aria-hidden="true" /></span><span className="friend-drawer__name">{t('friendDrawer.home')}</span></button>}
         {list()}
       </div>}
     </Modal>, document.body)}

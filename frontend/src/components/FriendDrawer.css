@@ -28,10 +28,10 @@
 .friend-drawer-backdrop.is-closing * { pointer-events: none; }
 .friend-drawer-backdrop.is-closing { pointer-events: none; animation: friend-drawer-out .22s ease-in forwards; }
 .friend-drawer-backdrop.is-closing .friend-drawer__panel { animation: friend-drawer-away .22s ease-in forwards; }
-@keyframes friend-drawer-fade { from { opacity: 0; } }
-@keyframes friend-drawer-out { to { opacity: 0; } }
-@keyframes friend-drawer-in { from { transform: translateX(100%); } }
-@keyframes friend-drawer-away { to { transform: translateX(100%); } }
+@keyframes friend-drawer-fade { from { background-color: rgba(0, 0, 0, 0); } }
+@keyframes friend-drawer-out { to { background-color: rgba(0, 0, 0, 0); } }
+@keyframes friend-drawer-in { from { transform: translateX(120%); } }
+@keyframes friend-drawer-away { to { transform: translateX(120%); } }
 @media (prefers-reduced-motion: reduce) {
   .friend-drawer-backdrop, .friend-drawer__panel { animation: none !important; }
   .friend-drawer-backdrop.is-closing { visibility: hidden; }

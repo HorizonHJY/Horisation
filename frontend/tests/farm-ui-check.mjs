@@ -415,7 +415,7 @@ async function run(lang,width,theme) {
     await page.waitForFunction(text=>document.querySelector('.farm-harvest-all-result')?.textContent.includes(text),took);await settled()
     assert.deepEqual(mock.requests.filter(r=>r.endpoint==='steal_all').map(r=>r.body),[{owner:FRIEND}],'one guarded request')
     assert.equal(await stealAll.isDisabled(),true)
-    const answer=await page.evaluate(()=>{const box=q=>document.querySelector(q)?.getBoundingClientRect(),r=box('.farm-harvest-all-result'),d=box('.glass-dock');return{top:r.top,bottom:r.bottom,scene:box('.farm-scene').bottom,limit:Math.min(innerHeight,d?.height?d.top:innerHeight),y:scrollY,tall:document.documentElement.scrollHeight,lock:document.body.style.cssText,of:[getComputedStyle(document.documentElement).overflow,getComputedStyle(document.body).overflow],sm:getComputedStyle(document.querySelector('.farm-harvest-all [role=status]')).scrollMargin,rects:['.page-content','.farm-page'].map(q=>{const e=document.querySelector(q);return e&&[e.scrollTop,e.scrollHeight,e.clientHeight,getComputedStyle(e).overflowY]})}})
+    const answer=await page.evaluate(()=>{const box=q=>document.querySelector(q)?.getBoundingClientRect(),r=box('.farm-harvest-all-result'),d=box('.glass-dock');return{top:r.top,bottom:r.bottom,scene:box('.farm-scene').bottom,limit:Math.min(innerHeight,d?.height?d.top:innerHeight)}})
     assert.ok(answer.top>=answer.scene&&answer.bottom<=answer.limit,`${tag}: the answer is off the land and in view ${JSON.stringify(answer)}`)
     assert.ok((await page.locator('#farm-steal-note').innerText()).includes(D.errors.NOTHING_TO_STEAL),'the note says why the button is off')
     await layout(page,tag+'-visitor-after');await shot('visitor-after')

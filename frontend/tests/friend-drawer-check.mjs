@@ -97,7 +97,13 @@ async function walk(lang, width, theme) {
   // Three farms in a row without going home, then one step back is home.
   const names = ['Mia', '攀岩搭子', LONG]
   for (const [i, name] of names.entries()) {
-    await shown(); await rows.nth(i).click(); await gone(); await at(name)
+    await shown()
+    assert.deepEqual(await rows.nth(i).evaluate(async e => {
+      const { top } = e.getBoundingClientRect()
+      e.click(); await new Promise(requestAnimationFrame)
+      return [!!e.closest('.is-closing'), e.getBoundingClientRect().top - top]
+    }), [true, 0], `${tag}: the list stands still while it slides away`)
+    await gone(); await at(name)
     assert.equal(where(), `/farm?u=u_${i}`)
     await page.locator('.farm-land[data-slot]').first().waitFor()
     if (i === 0) { await page.locator('[data-steal-all]').waitFor(); await shot('visiting') }

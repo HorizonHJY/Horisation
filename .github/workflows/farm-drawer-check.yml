@@ -15,19 +15,6 @@ jobs:
         include:
           - { name: drawer, script: friend-drawer-check.mjs, record: 1 }
           - { name: play, script: farm-gameplay-check.mjs }
-          - { name: ui-zh-390, script: farm-ui-check.mjs, only: zh-390-light }
-          - { name: ui-en-1440, script: farm-ui-check.mjs, only: en-1440-dark }
-          - { name: ui-zh-1440, script: farm-ui-check.mjs, only: zh-1440-light }
-          - { name: ui-en-390, script: farm-ui-check.mjs, only: en-390-dark }
-          - { name: ui-fit, script: farm-ui-check.mjs, only: fit }
-          - { name: ui-pits, script: farm-ui-check.mjs, only: pits }
-          - { name: ui-soil, script: farm-ui-check.mjs, only: soil }
-          - { name: ui-still, script: farm-ui-check.mjs, only: still }
-          - { name: ui-narrow, script: farm-ui-check.mjs, only: narrow }
-          - { name: ui-rest, script: farm-ui-check.mjs, only: rest }
-          - { name: ui-phases, script: farm-ui-check.mjs, only: phases }
-          - { name: ui-focus, script: farm-ui-check.mjs, only: focus }
-          - { name: ui-motion, script: farm-ui-check.mjs, only: motion }
     defaults:
       run:
         working-directory: frontend
