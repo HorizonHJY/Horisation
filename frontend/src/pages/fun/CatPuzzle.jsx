@@ -59,6 +59,7 @@ function Levels({ of: { data: { levels, cleared }, setData }, level, setLevel, s
   const [choosing, setChoosing] = useState(false)
   const [save, retry] = useSave(show)
   const title = t('games.catPuzzle.level', { n: level })
+  useEffect(() => { if (choosing) document.querySelector('.modal-body .cp-level[aria-current]').scrollIntoView({ block: 'center' }) }, [choosing])
   const grid = <LevelGrid levels={levels} cleared={cleared} level={level} onPick={(l) => { setLevel(l); setChoosing(false) }} />
   return (
     <>
@@ -105,7 +106,7 @@ function Daily({ onRanks, show }) {
               <Clock ms={ms ?? elapsed} at={at} running={ms === null} now={Date.now}>{now => <span className="cp-clock tnum" role="timer">{clock(now)}</span>}</Clock>
             </div>}
             onSolved={cats => ms === null && save('/daily/clear', { day, cats }, d => setData(old => ({ ...old, ms: d.ms })))}
-            next={retry || <button type="button" className="btn btn-primary" onClick={onRanks}>{t('games.catPuzzle.tab.ranks')}</button>} />
+            next={retry || <button type="button" className="btn btn-primary" disabled={ms === null} onClick={onRanks}>{t('games.catPuzzle.tab.ranks')}</button>} />
   )
 }
 

@@ -2,10 +2,10 @@
    around it is drawn with the same pen. */
 .cp-page {
   --cp-ink: #40342d; --cp-heart: #d4573f; --cp-miss: #b8331d;
-  --cp-cross: rgba(52, 40, 34, .68); --cp-shade: rgba(50, 40, 36, .3); --cp-hover: rgba(255, 252, 244, .3);
+  --cp-cross: rgba(52, 40, 34, .68); --cp-shade: rgba(50, 40, 36, .3); --cp-hover: rgba(255, 252, 244, .3); --cp-halo: #fff6e4;
   --cp-fill: linear-gradient(180deg, #f8d67f, #edb840 55%, #e2a52a);
 }
-[data-theme="dark"] .cp-page { --cp-ink: #cbbfae; --cp-heart: #d9654d; --cp-miss: #ffb19e; --cp-cross: rgba(250, 242, 226, .74); --cp-fill: linear-gradient(180deg, #e8bd5c, #cf962c 55%, #b9811f); }
+[data-theme="dark"] .cp-page { --cp-ink: #cbbfae; --cp-heart: #d9654d; --cp-miss: #ffb19e; --cp-halo: #2a130d; --cp-cross: rgba(250, 242, 226, .88); --cp-fill: linear-gradient(180deg, #e8bd5c, #cf962c 55%, #b9811f); }
 
 /* ── One puzzle ────────────────────────────────────────────── */
 .cp-play { display: grid; grid-template-columns: minmax(0, var(--cp-size)); gap: 16px; }
@@ -39,14 +39,15 @@ button.cp-title { min-height: var(--tap-min); }
 }
 .cp-paper { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 3.2% 2.4% 3% 2.6% / 2.6% 3.2% 2.4% 3%; filter: drop-shadow(0 2px 3px var(--cp-shade)); }
 .cp-cell { position: relative; display: grid; place-items: center; min-width: 0; aspect-ratio: 1; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; }
+.cp-board--picture { touch-action: auto; }
 .cp-board--picture .cp-cell { cursor: default; }
 .cp-cell:focus-visible { z-index: 1; outline: 3px solid var(--text-primary); outline-offset: -6px; border-radius: 12px; }
-@media (hover: hover) { button.cp-cell:hover::before { content: ''; position: absolute; inset: 12%; border-radius: 30%; background: var(--cp-hover); } }
+@media (hover: hover) { .cp-board:not(.is-lost):not(.is-solved) button.cp-cell:not([data-mark="cat"]):hover::before { content: ''; position: absolute; inset: 12%; border-radius: 30%; background: var(--cp-hover); } }
 .cp-cat { width: 78%; height: 78%; object-fit: contain; filter: drop-shadow(0 2px 2px var(--cp-shade)); pointer-events: none; }
 .cp-board:not(.cp-board--picture) .cp-cat { animation: cp-land .34s cubic-bezier(.3, 1.5, .5, 1); }
 .cp-cross { width: 46%; height: 46%; fill: var(--cp-cross); pointer-events: none; }
 .cp-board:not(.cp-board--picture) .cp-cross { animation: cp-ink .14s ease-out; }
-.cp-cross.is-miss { width: 62%; height: 62%; fill: var(--cp-miss); }
+.cp-cross.is-miss { width: 62%; height: 62%; fill: var(--cp-miss); filter: drop-shadow(0 0 1px var(--cp-halo)) drop-shadow(0 0 1px var(--cp-halo)); overflow: visible; }
 .cp-board .cp-cross.is-miss { animation: cp-shake .4s ease; }
 .cp-paper, .cp-board .cp-cross, .cp-board .cp-cat { transition: opacity .3s ease, filter .3s ease; }
 .cp-board.is-lost .cp-paper { filter: saturate(.35) opacity(.75); }
@@ -123,13 +124,18 @@ button.cp-title { min-height: var(--tap-min); }
   .cp-page { --cp-head: 0px; }
 }
 @media (min-width: 992px) {
-  .cp-play { --cp-size: max(420px, min(720px, 100vh - 288px)); grid-template-columns: var(--cp-size) minmax(320px, 560px); grid-template-rows: auto auto 1fr; gap: 24px 48px; }
+  .cp-play { --cp-size: min(720px, 100vh - 288px, 100% - 368px); grid-template-columns: var(--cp-size) minmax(320px, 560px); grid-template-rows: auto auto 1fr; gap: 24px 48px; }
   .cp-stage { grid-area: 1 / 1 / 4 / 2; align-self: start; }
   .cp-top { gap: 24px; }
+  .cp-rules { justify-content: flex-start; gap: 24px; }
   aside.cp-levels { gap: 16px; align-content: start; }
   aside .cp-group__levels { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
   aside .cp-level { height: 36px; font-size: .88rem; }
   aside .cp-level .cp-cat { width: 28px; height: 28px; }
+}
+@media (min-width: 992px) and (pointer: coarse) {
+  aside .cp-group__levels { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  aside .cp-level { height: var(--tap-min); }
 }
 @media (prefers-reduced-motion: reduce) {
   .cp-page *, .cp-page *::before { animation: none !important; transition: none !important; }

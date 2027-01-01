@@ -15,6 +15,7 @@ const SHOTS = process.env.SHOT_DIR, ENGINE = process.env.ENGINE || 'chromium'
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 const VIEWS = {
   390: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true },
+  1024: { viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2, hasTouch: true },                 // an iPad on its side, sidebar open
   1440: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
 }
 const { levels, daily } = JSON.parse(readFileSync(path.join(REPO, 'Backend/data/cat_levels.json'), 'utf8'))
@@ -51,6 +52,7 @@ async function scenario(name, width, fn, { theme = 'light', lang = 'zh', video, 
   const page = await context.newPage()
   page.setDefaultTimeout(10_000)
   await quietInit(page, lang, theme)
+  if (width === 1024) await page.addInitScript(() => localStorage.setItem('archbay.nav', 'open'))
   if (video) await page.addInitScript(() => addEventListener('pointerdown', (e) => {          // a finger to see in the recording
     const dot = Object.assign(document.createElement('i'), { style: 'position:fixed;z-index:9999;width:38px;height:38px;margin:-19px;border-radius:50%;background:rgba(40,40,60,.28);border:2px solid rgba(255,255,255,.85);pointer-events:none;transition:opacity .25s' })
     const at = (m) => { dot.style.left = `${m.clientX}px`; dot.style.top = `${m.clientY}px` }
@@ -210,7 +212,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
 }
 
 // ── What fits on the screen without scrolling ──
-for (const [width, height] of [[390, 844], [390, 750], [390, 664], [1440, 900]]) {
+for (const [width, height] of [[390, 844], [390, 750], [390, 664], [1024, 768], [1440, 900]]) {
   await scenario(`fits ${height}`, width, async ({ page, board, shot, check }) => {
     await board.waitFor()
     await frames(page, 600)

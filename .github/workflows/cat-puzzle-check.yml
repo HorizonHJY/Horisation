@@ -5,6 +5,8 @@ on:
       - frontend/src/pages/fun/CatPuzzle.*
       - frontend/src/components/catpuzzle/**
       - frontend/src/components/RankList.*
+      - frontend/src/components/GlassDock.*
+      - frontend/src/components/gomoku/Clock.jsx
       - frontend/src/lib/catArt.js
       - frontend/src/lib/catPuzzle.js
       - frontend/src/lib/gomokuArt.js
