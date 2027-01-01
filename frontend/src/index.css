@@ -6015,6 +6015,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 /* The stage or the shop, with the friends' button on its right edge. */
 .pet-scene { position: relative; }
 .pet-scene:has(> .pet-stage) { max-width: 640px; margin-bottom: 16px; }
+.pet-scene:not(:has(> .pet-stage)) > .friend-drawer-tab { bottom: 100%; }   /* beside the title: nothing in the shop to cover */
 .pet-stage {
   position: relative;
   width: 100%; height: 380px;
@@ -6043,7 +6044,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .pet-title__pencil:hover { background: var(--bg-subtle); color: var(--text-primary); }
 .pet-title__edit { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; }
 .pet-title__input { width: 200px; min-height: 40px; text-align: center; font-family: var(--font-display); font-weight: 700; }
-.pet-title__meta { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pet-title__meta { display: flex; min-height: var(--tap-min); justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; }
 .pet-title__breed { font-size: .84rem; color: var(--text-muted); }
 .pet-title__swap {
   min-height: var(--tap-min); padding: 0 4px; border: 0; background: transparent;
