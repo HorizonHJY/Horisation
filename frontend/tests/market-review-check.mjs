@@ -85,7 +85,10 @@ for (const { name, width, height, touch, theme, lang } of [
     await press(chips.nth(3))
     await rows.nth(1).waitFor()
     check(await page.locator('.market-card, .market-mine-bar').count() === 0, 'the listings still show under the to-review list')
-    check(await rows.locator('img').evaluateAll(i => i.length === 2 && i.every(x => x.naturalWidth > 0)), 'a photo does not show')
+    await page.waitForFunction(() => {
+      const i = [...document.querySelectorAll('.card > .fr-deal img')]
+      return i.length === 2 && i.every(x => x.naturalWidth > 0)
+    })
     if (touch) check(await rows.locator('.btn').evaluateAll(b => b.every(x => x.getBoundingClientRect().height >= 44)), 'a review button is under 44px')
     await fits('the to-review list')
     await shot('3-to-review')
@@ -102,8 +105,10 @@ for (const { name, width, height, touch, theme, lang } of [
     await page.locator('.market-card').first().waitFor()
     check(await chips.count() === 3 && await chips.first().evaluate(c => c.classList.contains('is-on')), 'after the last review the page does not go back to all listings')
 
-    // And a sale reviewed on the spot leaves nothing waiting.
+    // And a sale reviewed on the spot leaves nothing waiting, and the listings where they were.
     await sell('阅读椅')
+    await chips.nth(3).waitFor()
+    check(await page.locator('.market-card').count() > 0, 'a new sale opens the to-review list by itself')
     await press(form.locator('button[type=submit]'))
     await closed()
     await sleep(300)

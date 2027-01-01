@@ -2487,7 +2487,9 @@ export default function Market() {
   async function loadPendingReviews() {
     if (!user) return
     const d = await api.get('/api/market/deals/pending')
-    if (d.ok) setPendingReviews(d.deals || [])
+    if (!d.ok) return
+    setPendingReviews(d.deals || [])
+    if (!d.deals?.length) setMineStatus(s => s === 'review' ? 'all' : s)   // the list goes with its last deal
   }
 
   // After any listing mutation, re-fetch the current tab and whatever overlay is open.
@@ -2994,12 +2996,10 @@ export default function Market() {
   // newest or oldest first; the grouping never flips. The status chips below
   // narrow the same list; counts always describe the full set.
   // Order and date rules live in lib/myListings.js so node:test can prove them.
-  // The review list goes with its last deal.
-  const mineView = mineStatus === 'review' && !pendingReviews.length ? 'all' : mineStatus
-  const showReviews = tab === 'mylistings' && mineView === 'review'
+  const showReviews = tab === 'mylistings' && mineStatus === 'review'
   const mineVisible = useMemo(
-    () => sortMyListings(filterMyListings(myListings, mineView), mineSort),
-    [myListings, mineView, mineSort],
+    () => sortMyListings(filterMyListings(myListings, mineStatus), mineSort),
+    [myListings, mineStatus, mineSort],
   )
 
   const shownList   = tab === 'mylistings' ? mine : tab === 'favorites' ? favorites : browse
@@ -3270,8 +3270,8 @@ export default function Market() {
           )}
 
           {/* ── My Listings: what to show. Not while picking rows, which is its own mode. ── */}
-          {tab === 'mylistings' && !selectMode && (myListings.length > 0 || pendingReviews.length > 0) && (
-            <Chips className="mb-3" label={t('market.mine.filterMy')} value={mineView} onChange={setMineStatus}
+          {tab === 'mylistings' && !selectMode && mine.data && (myListings.length > 0 || pendingReviews.length > 0) && (
+            <Chips className="mb-3" label={t('market.mine.filterMy')} value={mineStatus} onChange={setMineStatus}
                    options={[
                      ...['all', 'active', 'sold'].map(key => ({
                        key, label: `${enumLabel(t, 'status', key)} ${fmt.number(filterMyListings(myListings, key).length)}`,
@@ -3286,7 +3286,7 @@ export default function Market() {
             <div className="card py-2">
               {pendingReviews.map(d => (
                 <div key={d.id} className="fr-deal">
-                  <DealItem thumb={d.thumb} title={d.listing_title || d.listing_id}>
+                  <DealItem thumb={d.thumb} title={d.listing_title || t('market.meetups.listingRemoved')}>
                     {d.my_role === 'seller' ? t('market.review.youSold') : t('market.review.youBought')} · {d.other_display || t('common.member')}
                   </DealItem>
                   <button type="button" className="btn btn-sm btn-primary" onClick={() => setReviewDeal(d)}>{t('market.review.review')}</button>
