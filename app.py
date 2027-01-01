@@ -108,6 +108,7 @@ from Backend.Controller.farm_controller import farm_bp
 from Backend.Controller.tod_controller import tod_bp
 from Backend.Controller.uc_controller import uc_bp
 from Backend.Controller.ct_controller import ct_bp
+from Backend.Controller.game_invite_controller import game_invites_bp
 from Backend.Controller.push_controller import push_bp, init_push_db
 init_push_db()
 
@@ -225,6 +226,7 @@ app.register_blueprint(farm_bp)
 app.register_blueprint(tod_bp)
 app.register_blueprint(uc_bp)
 app.register_blueprint(ct_bp)
+app.register_blueprint(game_invites_bp)
 app.register_blueprint(push_bp)
 
 from Backend.Controller.release_controller import release_bp

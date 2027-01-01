@@ -294,8 +294,9 @@ function NotificationsProvider({ children }) {
 
   const total = [...Object.values(unreadMap), ...Object.values(groupUnread)].reduce((a, b) => a + b, 0)
   // What the sidebar shows: messages you have not read plus people waiting on
-  // an answer from you. A pending request is as actionable as a message.
-  const badgeTotal = total + friendRequests.length + contactRequests.length + groupRequests.length
+  // an answer from you. A contact request is not added: it came as a message
+  // in the chat, and that is where it counts.
+  const badgeTotal = total + friendRequests.length + groupRequests.length
 
   // Mirror the in-app badge to the OS app icon when installed as a PWA.
   // No-op in a browser tab on platforms that don't honor the Badging API.

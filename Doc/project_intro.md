@@ -88,7 +88,7 @@ Images are stored in Cloudflare R2; only the public URL is kept in the database.
 | Hormemo | `/hormemo` | All | Personal memo / task tracker (CRUD, priority, tags) |
 | Market | `/market` | All | Second-hand trading — browse, post listings with images, Reach Out to sellers, seller profile modal. My Listings can be exported as one tall image, or its `/u/<username>` page link copied (that page still needs login — the site is invite-only). Categories (slug/label/order/active) stored in DB and configurable via System Management. Currency: USD ($). |
 | Message Board | `/feedback` | All | Community message board, all users can post |
-| Chats | `/friends` | All | People and groups in one list, two panes on desktop. Covers non-friends too (Market Reach Out), friend / group-join / contact requests, contact sharing with approval, finding and making groups. `/groups` redirects here. See `Doc/groups.md` |
+| Chats | `/friends` | All | People and groups in one list, two panes on desktop. Covers non-friends too (Market Reach Out), friend / group-join requests, contact sharing with approval, game invites, finding and making groups. `/groups` redirects here. See `Doc/groups.md` |
 | Tasks | `/tasks` | All | Bounty / task board |
 | Tarot | `/tarot` | All | 78-card Rider–Waite–Smith deck: shuffle, choose your own three, past / present / future, tap a card to look closer, then an optional AI reading of the three together (DeepSeek; user 1 / vip 3 / admin ∞ per Chicago day) with a 1–5 fit rating. Server-side shuffle; the AI reads the spread the server drew, by id. `horizon`-only 09-08 → 09-10, open to everyone since |
 | Profile | `/profile` | All | Update display name, email, password, avatar, contact info (with hide toggle) |

@@ -7,6 +7,8 @@ import KitchenScene from '../components/cheese/KitchenScene'
 import { ACCESSORIES, CheeseMark, Die, MouseHead } from '../components/cheese/MouseArt'
 import { api } from '../api'
 import { useAuth } from '../App'
+import AddFriendButton from '../components/AddFriendButton'
+import InviteFriends from '../components/InviteFriends'
 import ShareButton from '../components/ShareButton'
 import { useI18n } from '../i18n'
 import {
@@ -497,6 +499,7 @@ export default function CheeseThief() {
           <span className="ct-code__label">{tx('roomCode')}</span>
           <strong className="ct-code__value">{room.code}</strong>
           <div className="ct-code__actions">
+            {room.in_room && <InviteFriends className="ct-chip" game="cheese-thief" room={room.code} seats={room.max_players} people={players.map(p => p.username)} />}
             <ShareButton className="ct-chip" path={sharePath(room.code)} name={t('nav.cheeseThief')}
               icon={<Share2 size={15} strokeWidth={1.75} />} />
             <button type="button" className="ct-chip" onClick={copyCode}>
@@ -511,11 +514,14 @@ export default function CheeseThief() {
               <li className="ct-seat" key={p.username}>
                 {head(p.username, 44)}
                 <span className="ct-seat__name">{p.display_name}{p.username === me ? t('games.you') : ''}</span>
-                {p.is_host && <span className="ct-tag"><Crown size={12} strokeWidth={2} /> {tx('hostTag')}</span>}
-                {isHost && !p.is_host && (
-                  <button type="button" className="ct-seat__kick" disabled={busy} aria-label={tx('kickName', { name: p.display_name })}
-                          onClick={() => setKicking(p)}>{tx('kick')}</button>
-                )}
+                <span className="ct-seat__row">
+                  {p.is_host && <span className="ct-tag"><Crown size={12} strokeWidth={2} /> {tx('hostTag')}</span>}
+                  <AddFriendButton quiet className="ct-add" username={p.username} name={p.display_name} compact={isHost || p.is_host} showToast={setToast} />
+                  {isHost && !p.is_host && (
+                    <button type="button" className="ct-seat__kick" disabled={busy} aria-label={tx('kickName', { name: p.display_name })}
+                            onClick={() => setKicking(p)}>{tx('kick')}</button>
+                  )}
+                </span>
               </li>
             ) : (
               <li key={`empty${seat}`}>
