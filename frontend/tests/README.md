@@ -447,6 +447,23 @@ RI_WIDTH=390 RI_LANG=zh RI_THEME=light SHOT_DIR=/abs/shots \
 PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/room-invite-live.mjs
 ```
 
+## Who's the Cat King, live (`cat-king-live.mjs`)
+
+A whole match on a **real** local backend, one browser per player at 390 × 844: one
+phone goes offline and comes back, one closes the page and opens it again. What it
+asserts is at the top of the file. `live-server.py` makes the instance and the
+accounts on an empty database, for this script and the Cheese Thief one.
+
+```bash
+python frontend/tests/live-server.py /abs/accounts.json 10 5411 &
+TEST_URL=http://127.0.0.1:5411 CK_ACCOUNTS=/abs/accounts.json CK_PLAYERS=6 CK_LANG=zh \
+SHOT_DIR=/abs/shots PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/cat-king-live.mjs
+```
+
+`.github/workflows/party-live.yml` plays it with 2, 6 and 10 players, and one round of
+Cheese Thief with 5, when the shared rooms or either game change. Pictures and a
+recording of one phone are kept for 14 days.
+
 # Chat actions check
 
 Groups and private chats in two sections, quotes, reactions, recall and the

@@ -24,6 +24,7 @@ const zh = {
     "truthOrDare": "真心话大冒险",
     "undercover": "谁是卧底",
     "cheeseThief": "奶酪大盗",
+    "catKing": "谁是猫猫王",
     "poker": "德州扑克计分",
     "memo": "备忘录",
     "travel": "旅行计划",
@@ -51,6 +52,7 @@ const zh = {
       "truth-or-dare": "选好难度，轮流抽真心话或大冒险",
       "undercover": "每人一张词卡，找出词不一样的那个人",
       "cheese-thief": "4 到 8 人，夜里有人偷走了奶酪",
+      "cat-king": "2 到 10 人，谁的猫头最少谁当王",
       "poker": "线下打德扑，用手机记筹码和借款"
     },
     "dock": {
@@ -3740,6 +3742,107 @@ const zh = {
       "redeal": "重新发牌",
       "usedCount": "本局已用 {n} 条"
     },
+    "catKing": {
+      "title": "谁是猫猫王",
+      "away": "暂时离开",
+      "picked": "已出牌",
+      "back": "我回来了，自己出牌",
+      "cardLabel": "{n}，{heads} 个猫头",
+      "rowHeads": "这一行有 {n} 个猫头",
+      "how": {
+        "title": "怎么玩",
+        "s1": "每人 10 张牌，数字从 1 到 104，每张画着几个猫头。桌上另放 4 张，各开一行。",
+        "s2": "大家各挑一张扣着出。到齐了一起翻开，从小到大放上桌。",
+        "s3": "一张牌接在末尾比它小、又离它最近的那一行。",
+        "s4": "谁放下一行的第 6 张，前面 5 张连同猫头就归谁。比四行都小的牌，由出牌的人挑一行收走。",
+        "s5": "出完 10 张是一轮。有人的猫头攒到上限，这一轮就是最后一轮，猫头最少的人当猫猫王。"
+      },
+      "settings": {
+        "title": "这一桌的设定",
+        "turn": "挑牌时间",
+        "goal": "猫头上限",
+        "heads": "{n} 个"
+      },
+      "choose": {
+        "title": "挑一张牌 {turn}/{turns}",
+        "none": "挑一张牌",
+        "play": "出 {n}",
+        "swap": "换成 {n}",
+        "done": "已出 {n}"
+      },
+      "reveal": {
+        "title": "翻牌"
+      },
+      "take": {
+        "you": "你的牌最小，挑一行收走",
+        "wait": "等 {name} 挑一行",
+        "none": "挑一行",
+        "row": "收走第 {row} 行，{n} 个猫头"
+      },
+      "round": {
+        "title": "第 {n} 轮结束",
+        "next": "下一轮"
+      },
+      "over": {
+        "king": "{name} 是猫猫王",
+        "you": "你是猫猫王",
+        "shared": "{names} 一起当猫猫王"
+      },
+      "sep": "、",
+      "waitHost": "等房主再开一局。",
+      "err": {
+        "ROOM_FULL": "房间满了，最多 10 人。",
+        "NEED_PLAYERS": "至少要 2 个人。",
+        "NOT_YOUR_CARD": "这张牌不在你手里。"
+      }
+    },
+    "party": {
+      "createTitle": "开一桌",
+      "createBtn": "创建房间",
+      "joinTitle": "加入一桌",
+      "joinPlaceholder": "如 K7M2QX",
+      "joinBtn": "加入",
+      "needCode": "先输入房间码。",
+      "roomCode": "房间码",
+      "copyCode": "复制房间码",
+      "codeCopied": "房间码已复制",
+      "copyFailed": "复制不了，请手动抄一下房间码。",
+      "hostTag": "房主",
+      "takeSeat": "坐这里",
+      "kick": "请出",
+      "kickName": "请出 {name}",
+      "kickTitle": "请出房间？",
+      "notInRoom": "你已经不在这个房间了。",
+      "seated": "已到 {n} 人，最多 {max} 人",
+      "start": "开始（{n} 人）",
+      "needMore": "还差 {n} 人",
+      "waitingHost": "等房主开始…",
+      "noWakeLock": "这部手机不能自动保持常亮，游戏中请别锁屏。",
+      "leaveRoom": "离开房间",
+      "exit": "退出",
+      "loading": "加载中…",
+      "createFailed": "房间没建成，再试一次。",
+      "joinFailed": "没能加入。",
+      "startFailed": "没能开始。",
+      "tapFailed": "没点上，再试一次。",
+      "again": "再来一局",
+      "waitHost": "等房主开下一局。",
+      "settings": {
+        "seconds": "{n} 秒",
+        "less": "{name}减少",
+        "more": "{name}增加"
+      },
+      "err": {
+        "SEAT_TAKEN": "这个座位刚有人坐下。",
+        "ROOM_NOT_FOUND": "没有这个房间。",
+        "NOT_IN_ROOM": "你不在这个房间里。",
+        "GAME_STARTED": "这一局已经开始，等下一局再进。",
+        "HOST_ONLY": "只有房主能这么做。",
+        "WRONG_PHASE": "现在不是时候。",
+        "BAD_SETTINGS": "这个时长超出范围了。",
+        "BAD_REQUEST": "请求有误。"
+      }
+    },
     "cheeseThief": {
       "pace": {
         "title": "一局大约 8 分钟",
@@ -3756,43 +3859,15 @@ const zh = {
       },
       "legend": "桌上的老鼠",
       "title": "奶酪大盗",
-      "createTitle": "开一桌",
-      "createBtn": "创建房间",
-      "joinTitle": "加入一桌",
-      "joinPlaceholder": "如 K7M2QX",
-      "joinBtn": "加入",
-      "needCode": "先输入房间码。",
-      "roomCode": "房间码",
-      "copyCode": "复制房间码",
-      "codeCopied": "房间码已复制",
-      "copyFailed": "复制不了，请手动抄一下房间码。",
-      "hostTag": "房主",
-      "takeSeat": "坐这里",
       "newLook": "换个形象",
-      "kick": "请出",
-      "kickName": "请出 {name}",
-      "kickTitle": "请出房间？",
-      "notInRoom": "你已经不在这个房间了。",
-      "seated": "已到 {n} 人，最多 {max} 人",
-      "start": "开始（{n} 人）",
-      "needMore": "还差 {n} 人",
       "soundNote": "夜里由你的手机带大家走：响铃，念出每个钟点谁睁眼、谁闭眼。把音量开大，放在桌子中间。",
       "soundOffNote": "报时已静音，画面右上角可以打开。静音时得有人照着屏幕上的大字念。",
       "soundOn": "打开报时",
       "soundOff": "关掉报时",
       "soundResume": "点一下，恢复报时声音",
-      "waitingHost": "等房主开始…",
-      "noWakeLock": "这部手机不能自动保持常亮，游戏中请别锁屏。",
-      "leaveRoom": "离开房间",
-      "exit": "退出",
-      "loading": "加载中…",
       "sep": "、",
       "stop": " · ",
       "dieLabel": "骰子 {n} 点",
-      "createFailed": "房间没建成，再试一次。",
-      "joinFailed": "没能加入。",
-      "startFailed": "没能开始。",
-      "tapFailed": "没点上，再试一次。",
       "voteFailed": "这一票没投上。",
       "how": {
         "title": "怎么玩",
@@ -3905,8 +3980,6 @@ const zh = {
         "nobodyUp": "没人醒",
         "took": "{name} 拿走了奶酪",
         "peeked": "{by} 偷看了 {name} 的骰子（{n} 点）",
-        "again": "再来一局",
-        "waitHost": "等房主开下一局。",
         "noAccompliceFour": "4 人局没有同伙。",
         "noAccomplice": "没人看见小偷，这局没有同伙。",
         "how": {
@@ -3935,30 +4008,19 @@ const zh = {
         "dawn": "天亮了，大家请睁眼，先看自己的身份"
       },
       "err": {
-        "SEAT_TAKEN": "这个座位刚有人坐下。",
-        "ROOM_NOT_FOUND": "没有这个房间。",
-        "NOT_IN_ROOM": "你不在这个房间里。",
-        "GAME_STARTED": "这一局已经开始，等下一局再进。",
         "ROOM_FULL": "房间满了（最多 8 人）。",
-        "HOST_ONLY": "只有房主能这么做。",
         "NEED_PLAYERS": "至少要 4 个人。",
-        "WRONG_PHASE": "现在不是时候。",
         "BAD_TARGET": "换一个人点。",
         "NO_SELF_VOTE": "不能投自己。",
         "CANNOT_LEAVE": "游戏开始后不能离开房间。",
-        "BAD_SETTINGS": "这个时长超出范围了。",
-        "EXTEND_LIMIT": "不能再加时了。",
-        "BAD_REQUEST": "请求有误。"
+        "EXTEND_LIMIT": "不能再加时了。"
       },
       "settings": {
         "title": "这一桌的节奏",
         "hour": "每个钟头",
         "discuss": "讨论",
         "vote": "投票",
-        "seconds": "{n} 秒",
         "minutes": "{n} 分钟",
-        "less": "{name}减少",
-        "more": "{name}增加",
         "hostNote": "只有房主能改，点「开始」时定下来，下一局沿用。",
         "guestNote": "房主可以调整，点「开始」时定下来。"
       },

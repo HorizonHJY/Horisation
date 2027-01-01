@@ -1,0 +1,92 @@
+# The party games whose rooms share one layer, played for real: the Flask app,
+# the built page, and a browser session for every player. Screenshots and a
+# recording are kept for two weeks to look at before a merge.
+name: Party games, live
+on:
+  pull_request:
+    paths:
+      - Backend/Controller/party_*.py
+      - Backend/Controller/ck_*.py
+      - Backend/Controller/ct_*.py
+      - Backend/Service/cat_king.py
+      - Backend/Service/cheese_thief.py
+      - Backend/Service/party_settings.py
+      - frontend/src/components/party/**
+      - frontend/src/lib/usePartyRoom.js
+      - frontend/src/lib/partyRoom.js
+      - frontend/src/lib/cat*.js
+      - frontend/src/lib/cheese*.js
+      - frontend/src/components/cheese/**
+      - frontend/src/pages/CatKing.*
+      - frontend/src/pages/CheeseThief.*
+      - frontend/tests/cat-king-live.mjs
+      - frontend/tests/cheese-thief-live.mjs
+      - frontend/tests/live-server.py
+      - .github/workflows/party-live.yml
+permissions:
+  contents: read
+jobs:
+  play:
+    name: ${{ matrix.game }}, ${{ matrix.players }} players
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { game: cat-king, players: 2, lang: en }
+          - { game: cat-king, players: 6, lang: zh }
+          - { game: cat-king, players: 10, lang: zh }
+          - { game: cheese-thief, players: 5, lang: zh }
+    defaults:
+      run:
+        shell: bash   # with pipefail
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Build the page
+        working-directory: frontend
+        run: npm ci && ./node_modules/.bin/vite build
+      - name: Prepare the browser and Chinese fonts, and ffmpeg
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.56.1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk ffmpeg
+      - name: Play a whole match
+        env:
+          GAME: ${{ matrix.game }}
+          PLAYERS: ${{ matrix.players }}
+          CK_LANG: ${{ matrix.lang }}
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
+          export CHROME_PATH="$(node -e 'import(process.argv[1]).then(p => console.log(p.chromium.executablePath()))' "$PLAYWRIGHT_MODULE")"
+          export TEST_URL=http://127.0.0.1:5411 SHOT_DIR="$RUNNER_TEMP/live"
+          export CK_ACCOUNTS="$RUNNER_TEMP/accounts.json" CK_PLAYERS="$PLAYERS" CT_ACCOUNTS="$RUNNER_TEMP/accounts.json" CT_PLAYERS="$PLAYERS"
+          mkdir -p "$SHOT_DIR"
+          python frontend/tests/live-server.py "$CK_ACCOUNTS" 10 5411 > "$SHOT_DIR/server.log" 2>&1 &
+          trap 'kill $!' EXIT
+          curl --retry 40 --retry-connrefused --retry-delay 1 -fsS "$TEST_URL" > /dev/null
+          result=0
+          node "frontend/tests/$GAME-live.mjs" > "$SHOT_DIR/run.log" 2>&1 || result=$?
+          cat "$SHOT_DIR/run.log"
+          # The outcome in one line on the run's page.
+          if [ "$result" = 0 ]; then echo "::notice title=$GAME $PLAYERS::$(grep -m1 '^OK' "$SHOT_DIR/run.log")"
+          else echo "::error title=$GAME $PLAYERS::$(grep -m1 -A3 -E 'Error' "$SHOT_DIR/run.log" | tr '\n' ' ' | cut -c1-900)"; fi
+          for v in "$SHOT_DIR"/video/*.webm; do
+            [ -f "$v" ] && ffmpeg -v error -i "$v" -pix_fmt yuv420p "$SHOT_DIR/match.mp4" && rm -r "$SHOT_DIR/video"
+          done
+          exit "$result"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.game }}-${{ matrix.players }}-players
+          path: ${{ runner.temp }}/live
+          retention-days: 14

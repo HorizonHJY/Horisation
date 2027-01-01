@@ -1,0 +1,200 @@
+/* Who's the Cat King — /fun/cat-king
+   The frame, the entry cards and the waiting room are components/party. This
+   file has the palette, the wooden table, the cards and the throne. Paper and
+   wood are painted tiles in public/fun/cat-king-*.webp; the cat is drawn by
+   lib/catFace.js and arrives as --ck-cat. */
+
+.ck {
+  --pt-ink: #4a2f22;
+  --pt-accent: #f2bd4b;
+  --pt-accent-deep: #d8912a;
+  --pt-accent-ink: #3b2408;
+  --pt-bg: #f5e9d2;
+  --pt-raised: #fffaf0;
+  --pt-tile: #fff3da;
+  --pt-line: rgba(92, 58, 36, 0.24);
+  --pt-text: #3a271b;
+  --pt-text-2: #76604f;
+  --ck-paper: url('/fun/cat-king-paper.webp');
+  --ck-pip: url('/fun/cat-king-pip.webp');
+  --ck-shade: rgba(74, 38, 14, 0.06);
+  --ck-wall: #7fa5a4;
+  --ck-mark: #9a5410;
+  --ck-gap: 4px;
+  --ck-card: 50 / 43;
+}
+[data-theme="dark"] .ck {
+  --pt-ink: #0c1a21;
+  --pt-accent: #f0bf58;
+  --pt-accent-deep: #c98a2c;
+  --pt-bg: #17303a;
+  --pt-raised: #20404c;
+  --pt-tile: #294e5b;
+  --pt-line: rgba(214, 232, 232, 0.2);
+  --pt-text: #f7eddb;
+  --pt-text-2: #b6c8c7;
+  --ck-shade: rgba(8, 18, 32, 0.56);
+  --ck-wall: #2c5560;
+  --ck-mark: var(--pt-accent);
+}
+.ck .pt-stage { scroll-margin-top: calc(var(--topbar-h) + 8px); background: var(--ck-paper), var(--pt-bg); background-blend-mode: multiply; }
+.ck :is(.pt-code__value, .pt-bar__time, .pt-add:not(:disabled), .pt-chip--warn) { color: var(--ck-mark); }
+.ck .pt-stage__scene { display: grid; background: none; }
+.ck .pt-stage__panel { gap: 16px; }
+/* A round on a phone: the four rows, the hand and the button fit under the top bar. */
+.ck .is-round .pt-stage__panel { padding: 12px 16px 16px; gap: 12px; }
+.ck .is-round .pt-bar__track { margin-top: 8px; }
+.ck .is-round .pt-btn--big { min-height: 48px; }
+.ck-cover { display: block; width: 100%; height: 100%; aspect-ratio: 5 / 3; object-fit: cover; }
+
+/* ── a player's cat ── */
+.ck-face {
+  display: block; width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--pt-ink);
+  background: #f3cf8b 50% 116% / 96% auto no-repeat;
+}
+
+/* ── cat heads ── */
+.ck-pips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5px; width: calc(5 * var(--pip) + 3px); }
+.ck-card--7 .ck-pips { width: calc(4 * var(--pip) + 2px); }
+.ck-pips i, .ck-sum i { display: block; background: var(--ck-pip) center / contain no-repeat; }
+.ck-pips i { width: var(--pip); height: var(--pip); }
+.ck-sum { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-weight: 700; line-height: 1; }
+.ck-sum i { width: 1.25em; height: 1.25em; flex: none; }
+
+/* ── a card: painted paper, a number, its cat heads, and the cat looking over the edge ── */
+.ck-card {
+  --from: #fffaf0; --to: #f1e0bd; --pip: 8px;
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  min-width: 0; aspect-ratio: var(--ck-card); padding: 2px 0 0; overflow: hidden;
+  border: 1.5px solid #4a2f22; border-radius: 8px; color: #3a2116;
+  background: var(--ck-paper), linear-gradient(170deg, var(--from), var(--to)); background-blend-mode: multiply;
+  box-shadow: inset 0 0 0 2px rgba(255, 252, 240, 0.7), 0 2px 4px rgba(40, 18, 6, 0.4);
+  font: inherit; text-align: center;
+}
+.ck-card b { font: 700 20px/1 var(--font-display); }
+.ck-card--2 { --from: #fff3cb; --to: #f0cd80; }
+.ck-card--3 { --from: #ffe6c6; --to: #eea869; }
+.ck-card--5 { --from: #ffd4bd; --to: #dd7557; }
+.ck-card--7 { --from: #ffe79a; --to: #d99a2b; }
+.ck-card__cat {
+  flex: 1; align-self: stretch; min-height: 0; margin-top: 1px;
+  background: var(--ck-cat) 50% 0 / 62% auto no-repeat;
+}
+.ck-card--back {
+  --from: #3f7d80; --to: #23525c;
+  box-shadow: inset 0 0 0 3px #f6ead0, inset 0 0 0 4px #4a2f22, 0 2px 4px rgba(40, 18, 6, 0.4);
+}
+.ck-card--back::after { content: ''; position: absolute; inset: 24%; background: var(--ck-pip) center / contain no-repeat; }
+
+/* ── the table ── */
+.ck-table {
+  display: grid; gap: var(--ck-gap); align-content: center; padding: 8px;
+  background: linear-gradient(var(--ck-shade), var(--ck-shade)), url('/fun/cat-king-table.webp') center / 560px auto;
+  box-shadow: inset 0 0 40px rgba(40, 16, 4, 0.45);
+}
+.ck-row {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; width: 100%; padding: 3px;
+  border: 1.5px solid rgba(52, 24, 8, 0.5); border-radius: 12px; background: rgba(40, 18, 6, 0.24); color: inherit;
+  box-shadow: inset 0 2px 6px rgba(30, 12, 2, 0.4); transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+button.ck-row { cursor: pointer; border-color: var(--pt-accent); -webkit-tap-highlight-color: transparent; }
+button.ck-row:hover, .ck-row.is-lifted { background: rgba(255, 206, 102, 0.36); }
+.ck-row.is-lifted { border-color: #fff1c4; box-shadow: 0 0 0 2px var(--pt-accent); }
+.ck-row.is-taking { border-color: #ffb39b; background: rgba(214, 76, 46, 0.42); }
+.ck-slot { display: grid; place-items: center; border: 1.5px dashed rgba(255, 236, 200, 0.28); border-radius: 8px; aspect-ratio: var(--ck-card); }
+.ck-slot--sum { border-color: rgba(255, 226, 160, 0.6); color: #fff3d8; font-size: 15px; text-shadow: 0 1px 2px rgba(30, 10, 0, 0.7); }
+.ck-card.is-new { animation: ck-land 0.36s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
+.is-taking .ck-card { animation: ck-taken 0.9s ease-in forwards; }
+.is-taking .ck-card.is-new { animation: ck-land 0.36s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
+@keyframes ck-land { from { opacity: 0; transform: translateY(40px) scale(1.24) rotate(-5deg); } }
+@keyframes ck-taken { 0%, 45% { transform: none; } 60% { transform: translateY(-4px) rotate(2deg); } 100% { opacity: 0; transform: translateY(-28px) scale(0.84) rotate(-6deg); } }
+
+/* ── who is at the table, and what they have ── */
+.ck-strip { display: flex; justify-content: center; gap: 4px; margin: 0 0 4px; padding: 0; list-style: none; }
+.ck-strip li { position: relative; flex: 0 1 72px; min-width: 0; display: grid; justify-items: center; gap: 2px; color: #fff6e2; text-shadow: 0 1px 2px rgba(30, 10, 0, 0.8); }
+.pt-seat .ck-face { width: 44px; height: 44px; }
+.ck-strip .ck-face { width: 28px; height: 28px; }
+.ck-strip .ck-sum { font-size: 13px; }
+.ck-strip__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.3; }
+.ck-strip--many .ck-strip__name { display: none; }
+.ck-strip--many .ck-sum i { display: none; }
+.ck-strip .is-me .ck-face { box-shadow: 0 0 0 2px var(--pt-accent); }
+.ck-strip .is-up .ck-face { box-shadow: 0 0 0 3px #ff9d7c; }
+.ck-strip .is-away .ck-face { filter: grayscale(1) brightness(0.7); }
+.ck-strip__mark {
+  position: absolute; top: -4px; left: calc(50% + 6px); width: 18px; height: 18px; padding: 2px; border-radius: 50%;
+  background: #2f7d54; color: #fff; border: 1.5px solid #fff3d8;
+}
+.is-away .ck-strip__mark { background: #55606e; }
+
+/* ── the hand, and the cards of this turn: the same ten places ── */
+.ck-hand, .ck-plays { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 4px 0 0; list-style: none; }
+.ck-hand .ck-card, .ck-plays .ck-card { --pip: 10px; --ck-card: 50 / 48; padding-top: 4px; border-radius: 10px; }
+.ck-hand .ck-card b, .ck-plays .ck-card b { font-size: 24px; }
+.ck-hand .ck-card { cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform 0.14s ease, box-shadow 0.14s ease; }
+.ck-hand .ck-card:hover { transform: translateY(-2px); }
+.ck-hand .ck-card.is-lifted { transform: translateY(-8px); box-shadow: 0 0 0 3px var(--pt-accent), 0 12px 16px -4px rgba(40, 18, 6, 0.5); }
+.ck-hand .ck-card.is-picked { box-shadow: 0 0 0 3px #2f7d54, 0 6px 12px -2px rgba(40, 18, 6, 0.5); }
+.ck-hand .ck-card:focus-visible, .ck-row:focus-visible { outline: 3px solid var(--pt-accent); outline-offset: 2px; }
+.ck-plays li { display: grid; gap: 4px; min-width: 0; transition: opacity 0.3s ease; }
+.ck-plays .is-placed { opacity: 0.42; }
+.ck-plays .is-up .ck-card { box-shadow: 0 0 0 3px #ff9d7c; }
+.ck-plays__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 12px; line-height: 1.3; color: var(--pt-text-2); }
+.ck-card.is-turned { animation: ck-turn 0.34s ease-out backwards; }
+@keyframes ck-turn { from { transform: rotateY(90deg); } }
+
+/* ── the score ── */
+.ck-scores { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ck-scores li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 56px; align-items: center; gap: 4px 12px; padding: 4px 8px; border-radius: 12px; }
+.ck-scores .is-me { background: var(--pt-raised); box-shadow: inset 0 0 0 1.5px var(--pt-line); }
+.ck-scores .pt-numbered { grid-row: span 2; }
+.ck-scores__name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ck-scores__add { font-size: 13px; color: var(--pt-text-2); }
+.ck-scores .ck-sum { justify-content: end; font-size: 17px; }
+.ck-scores__bar { grid-column: 2 / -1; height: 6px; border-radius: 999px; overflow: hidden; background: var(--pt-line); }
+.ck-scores__bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--pt-accent), #dd7557); }
+
+/* ── the end ── */
+.ck-crown { display: block; width: 24px; aspect-ratio: 240 / 172; flex: none; background: url('/fun/cat-king-crown.webp') center / contain no-repeat; }
+.ck-throne {
+  position: relative; display: flex; justify-content: center; align-items: flex-end; gap: 4%; min-height: 248px; padding: 24px 16px 48px;
+  background: radial-gradient(ellipse at 50% 46%, rgba(255, 214, 140, 0.85), transparent 62%), var(--ck-paper), var(--ck-wall);
+  background-blend-mode: normal, multiply, normal;
+}
+.ck-throne::after {
+  content: ''; position: absolute; inset: auto 0 0; height: 48px;
+  border-top: 2px solid #4a2f22; background: url('/fun/cat-king-table.webp') center / 560px auto;
+}
+.ck-throne__cat { position: relative; flex: 0 1 200px; min-width: 0; }
+.ck-throne__cat img { display: block; width: 100%; }
+.ck-throne__cat .ck-crown { position: relative; z-index: 1; width: 56%; margin: 0 auto -12%; transform: rotate(-3deg); animation: ck-crowned 0.7s 0.2s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+@keyframes ck-crowned { from { opacity: 0; transform: translateY(-64px) rotate(12deg); } }
+.ck-verdict { margin: 0; text-align: center; font: 700 26px/1.3 var(--font-display); color: var(--pt-text); }
+
+@media (min-width: 960px) {
+  .ck { --ck-gap: 12px; --ck-card: 50 / 58; }
+  .ck .pt-stage:not(.pt-stage--entry):not(.pt-stage--lobby) { grid-template-rows: 1fr auto; }      /* the scene is as tall as the panel */
+  .ck .pt-stage__panel, .ck .is-round .pt-stage__panel { gap: 24px; padding: 32px; }
+  .ck .is-round .pt-btn--big { min-height: 56px; }
+  .ck-table { padding: 24px; }
+  .ck-row { gap: 8px; padding: 8px; }
+  .ck-row .ck-card { --pip: 13px; padding-top: 8px; gap: 4px; }
+  .ck-row .ck-card b { font-size: 30px; }
+  .ck-slot--sum { font-size: 22px; }
+  .ck-strip { gap: 8px; margin-bottom: 8px; }
+  .ck-strip .ck-face { width: 44px; height: 44px; }
+  .ck-strip__mark { left: calc(50% + 12px); }
+  .ck-strip--many .ck-strip__name { display: block; }
+  .ck-strip .ck-sum { font-size: 15px; }
+  .ck-strip--many .ck-sum i { display: block; }
+  .ck-hand .ck-card, .ck-plays .ck-card { --pip: 14px; --ck-card: 50 / 58; padding-top: 8px; gap: 4px; }
+  .ck-hand .ck-card b, .ck-plays .ck-card b { font-size: 32px; }
+  .ck-verdict { font-size: 32px; }
+  .ck-throne__cat { flex-basis: 320px; }
+}
+@media (min-width: 600px) and (max-width: 959px) {
+  .ck .pt-stage { max-width: 560px; margin-inline: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ck-card, .ck-card.is-new, .is-taking .ck-card, .is-taking .ck-card.is-new, .ck-throne__cat .ck-crown { animation: none; transition: none; }
+}

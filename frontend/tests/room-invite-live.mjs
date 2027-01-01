@@ -69,17 +69,17 @@ await host.call('PATCH', '/api/auth/me/settings', { contact_visibility: 'private
 let { room } = await host.call('POST', '/api/cheese-thief/rooms', {})
 await guest.call('POST', `/api/cheese-thief/rooms/${room.code}/join`, {})
 await host.page.goto(`${base}/fun/cheese-thief?room=${room.code}`)
-await host.page.locator('.ct-add').waitFor()
-assert.equal(await host.page.locator('.ct-add').count(), 1, 'only the one who is not a friend')
+await host.page.locator('.pt-add').waitFor()
+assert.equal(await host.page.locator('.pt-add').count(), 1, 'only the one who is not a friend')
 // The host has both buttons in one seat: inside the card, not on each other
 // (side by side, or one under the other where the word is long).
-assert.ok(await host.page.locator('.ct-seat', { has: host.page.locator('.ct-add') }).evaluate(seat => {
-  const [s, add, kick] = [seat, seat.querySelector('.ct-add'), seat.querySelector('.ct-seat__kick')].map(e => e.getBoundingClientRect())
+assert.ok(await host.page.locator('.pt-seat', { has: host.page.locator('.pt-add') }).evaluate(seat => {
+  const [s, add, kick] = [seat, seat.querySelector('.pt-add'), seat.querySelector('.pt-seat__kick')].map(e => e.getBoundingClientRect())
   return (add.right <= kick.left || add.bottom <= kick.top + 1) && Math.max(add.right, kick.right) <= s.right && Math.max(add.bottom, kick.bottom) <= s.bottom
 }), 'add and send out fit in the seat')
 await shot(host, '01-cheese-room'); await wide(host, 'cheese room')
-await host.page.locator('.ct-add').click()
-await host.page.locator('.ct-add:disabled').waitFor()
+await host.page.locator('.pt-add').click()
+await host.page.locator('.pt-add:disabled').waitFor()
 await shot(host, '02-cheese-friend-asked')
 await host.page.locator('[data-act="invite"]').click()
 await host.page.locator('.invite-dialog .bill-friends__row').first().waitFor()
@@ -96,7 +96,7 @@ await shot(one, '05-friend-chat-card'); await wide(one, 'chat')
 await chat(host, one); await reads(host, 'back')
 await shot(host, '06-host-chat-card')
 await lastCard(one).click()
-await one.page.locator('.ct-seat', { hasText: list.friends[row(one)].display_name }).waitFor()
+await one.page.locator('.pt-seat', { hasText: list.friends[row(one)].display_name }).waitFor()
 assert.ok((await host.call('GET', `/api/cheese-thief/rooms/${room.code}`)).room.players.some(p => p.username === one.username))
 await shot(one, '07-friend-in-room')
 ok('tapping the card seats the friend')

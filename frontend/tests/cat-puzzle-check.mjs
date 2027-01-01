@@ -69,6 +69,7 @@ async function scenario(name, width, fn, { theme = 'light', lang = 'zh', video, 
       close() {}
     }
   }, { 1900: 'cross', 1500: 'clear', 2350: 'cat', 440: 'miss', 523: 'done' })                 // a note only that cue has
+  await page.addInitScript(() => { let last = 0; addEventListener('pointerup', (e) => { window.tapGap = e.timeStamp - last; last = e.timeStamp }, true) })
   if (width === 1024) await page.addInitScript(() => localStorage.setItem('archbay.nav', 'open'))
   if (video) await page.addInitScript(() => addEventListener('pointerdown', (e) => {          // a finger to see in the recording
     const dot = Object.assign(document.createElement('i'), { style: 'position:fixed;z-index:9999;width:38px;height:38px;margin:-19px;border-radius:50%;background:rgba(40,40,60,.28);border:2px solid rgba(255,255,255,.85);pointer-events:none;transition:opacity .25s' })
@@ -82,17 +83,24 @@ async function scenario(name, width, fn, { theme = 'light', lang = 'zh', video, 
   const cdp = ENGINE === 'chromium' ? await context.newCDPSession(page) : null
   const board = page.locator('.cp-stage .cp-board'), cells = board.locator('button.cp-cell')
   const middle = async (i) => { const b = await cells.nth(i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
+  const press = (at) => (view.hasTouch ? page.touchscreen.tap(...at) : page.mouse.click(...at))
   const hand = {
     board, cells, posts, server: server_,
     shot: tag => SHOTS && page.screenshot({ path: path.join(SHOTS, `${ENGINE === 'chromium' ? '' : `${ENGINE}-`}${width}-${theme}-${tag}.png`) }),
     mark: i => cells.nth(i).getAttribute('data-mark'),
-    async tap(i, times = 1) {
-      const at = await middle(i), once = () => view.hasTouch ? page.touchscreen.tap(...at) : page.mouse.click(...at)
-      await Promise.all(Array.from({ length: times }, (_, k) => sleep(k * 60).then(once)))      // on time, however long the page takes to draw the first
-    },
+    async tap(i) { await press(await middle(i)) },
     /** The cues since the last call. */
     cues: () => page.evaluate(() => window.cues.splice(0).join(' ')),
-    async cat(i) { await hand.tap(i, 2); await sleep(400) },
+    /** Two quick taps. Where the browser itself took longer than the page's 320 ms between them they
+     *  were two single taps, which undo each other: tap again. */
+    async cat(i) {
+      const at = await middle(i)
+      for (let tries = 0; tries < 6; tries++) {
+        await Promise.all([press(at), sleep(60).then(() => press(at))])
+        await sleep(400)
+        if (await page.evaluate(() => window.tapGap) < 320) return
+      }
+    },
     /** A finger along these cells on the phone (Chromium), the mouse elsewhere. */
     async swipe(path_, pause = 12) {
       const points = await Promise.all(path_.map(middle)), line = points.slice(1).flatMap(([x, y], k) => Array.from({ length: 8 }, (_, s) => [points[k][0] + (x - points[k][0]) * (s + 1) / 8, points[k][1] + (y - points[k][1]) * (s + 1) / 8]))
@@ -134,7 +142,7 @@ const WRONG = [0, 1, 2, 3, 4].filter(c => c !== RIGHT[0])
 
 for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
   await scenario('a level', width, async ({ page, check, shot, tap, cat, swipe, solve, mark, state, hearts, posts, cells, board, cues }) => {
-    const heard = async (want) => { const got = await cues(); check(got === want, `heard "${got}", not "${want}"`) }
+    const heard = async (want) => { const got = (await cues()).replace(/^(cross clear )+/, '') /* two taps that came too slowly */; check(got === want, `heard "${got}", not "${want}"`) }
     await board.waitFor()
     check(await page.locator('.cp-demo').count() === 1, 'no hand on a first visit')
     await page.waitForFunction(() => getComputedStyle([...document.querySelectorAll('.cp-demo__cross')].pop()).opacity > .9, null, { timeout: 12000 })
