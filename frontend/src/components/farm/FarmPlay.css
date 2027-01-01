@@ -6,7 +6,7 @@
 .farm-harvest-all-result { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 8px 14px; border: 1px solid var(--border-medium); border-radius: 12px; background: var(--bg-surface); color: var(--text-primary); font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere; }
 .farm-ui .farm-harvest-all-result p { margin: 0; }
 .farm-harvest-all-result button { flex-shrink: 0; }
-.farm-harvest-all [role="status"] { scroll-margin: 24px; }
+.farm-harvest-all [role="status"] { scroll-margin: 24px 24px var(--dock-clear, 24px); }
 .farm-harvest-all [role="status"]:focus:not(:focus-visible) { outline: none; }
 .farm-ui .farm-harvest-all .farm-sell-all { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 26px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Desktop: one row that is always this tall, so the scene, which fills the rest of

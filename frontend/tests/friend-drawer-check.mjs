@@ -34,6 +34,7 @@ async function open(lang, width, theme, { friends = FRIENDS, motion = 'reduce', 
     if (endpoint === 'me') return reply({ plots: CROPS.map((crop, i) => plot(i, crop, i % 2 ? 'growing' : 'ripe')), coins: 1240, level: 3, warehouse_count: 23, warehouse_cap: 200, unlocked: CROPS, free_seeds: { durian: 0 }, items: { fertilizer: 2 }, steals_today: 0, steal_cap: 10, today: '2027-01-01' })
     if (endpoint === 'shop') return reply({ categories: [], prices_day: '2027-01-01' })
     if (endpoint === 'log') return reply({ events: [] })
+    if (endpoint === 'warehouse') return reply({ items: [], total: 23, cap: 200 })
     if (endpoint === 'friends') return state.failList ? reply({ code: 'RATE_LIMITED' }, 429) : reply({ friends })
     if (endpoint.startsWith('u/')) {
       if (state.slow) await new Promise(r => setTimeout(r, state.slow))
