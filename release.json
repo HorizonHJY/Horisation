@@ -1,8 +1,8 @@
 {
-  "version": "1.1.62",
-  "display": "1.1.62",
-  "git_sha": "42fca1e8",
-  "released_at": "2027-01-01T20:23:40Z",
-  "summary_zh": "五子棋人机对战可以选难度了，新增中等：电脑会往前想几步，比简单难赢得多。",
-  "summary_en": "You can now pick a level when playing Gomoku against the computer, with a new Medium that thinks a few moves ahead and is much harder to beat than Easy."
+  "version": "1.1.63",
+  "display": "1.1.63",
+  "git_sha": "54a98682",
+  "released_at": "2027-01-01T20:31:08Z",
+  "summary_zh": "个人主页的经验旁边多了一个感叹号，点开能看到每一级要多少经验、做什么能得经验。",
+  "summary_en": "Tap the ! next to your XP on My Profile to see what each level needs and what earns XP."
 }
