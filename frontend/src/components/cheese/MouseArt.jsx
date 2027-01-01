@@ -7,8 +7,8 @@ import React from 'react'
    <Die>            one die face
    <Crumb>          the mark on a witness tile
 
-   Every player keeps one coat and one accessory for the whole sitting (seat
-   order in the room), so "the one with the red scarf" means the same mouse on
+   Every player keeps one coat and one accessory for the whole round (the look
+   in the room's state), so "the one with the red scarf" means the same mouse on
    the table, in the roster and on the result card. One outline colour and one
    stroke width throughout. Original artwork: nothing here is traced from the
    board game. */

@@ -8,7 +8,9 @@ Cheese Thief (奶酪大盗) — rooms, players, and what each of them may see.
                 and the talk time the host added. `settings_json` is what the
                 host chose in the waiting room; Start copies it into the
                 round, and it stays for the next one.
-  ct_players  — one row per (room, person): dice, the one peek, the vote.
+  ct_players  — one row per (room, person): seat number, look, dice, the one
+                peek, the vote. The seat decides the order on screen; who
+                inherits the room still goes by who came first.
 
 The phase is never stored. A round is `started_at` plus the phase lengths, and
 every read works out where the clock is (Backend/Service/cheese_thief.py). No
@@ -48,6 +50,7 @@ Base = declarative_base()
 
 CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'   # no I/O/0/1
 STALE_AFTER = timedelta(days=1)
+LOOKS = 64            # 8 coats x 8 accessories (MouseArt.jsx): coat = look % 8
 VOTE_LEAD_IN = 3.0     # seconds between the host's "vote now" and the ballot opening
 
 _rng = random.SystemRandom()
@@ -81,6 +84,8 @@ class CTPlayer(Base):
     username     = Column(String(100), nullable=False)
     display_name = Column(String(100), nullable=True)
     joined_at    = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    seat         = Column(Integer, nullable=True)      # 1 to 8
+    look         = Column(Integer, nullable=True)      # 0 to LOOKS - 1
     die1         = Column(Integer, nullable=True)
     die2         = Column(Integer, nullable=True)      # four-player rounds only
     peek_target  = Column(String(100), nullable=True)
@@ -93,6 +98,27 @@ class CTPlayer(Base):
 
 def init_ct_db():
     Base.metadata.create_all(engine)
+    _migrate_columns()
+
+
+def _migrate_columns():
+    """Additive and idempotent, the same pattern as travel_db: rooms with
+    people from before these columns (open during the release, or joined while
+    an older version ran) get seats in the order people came in, and the mouse
+    that used to follow that order."""
+    with engine.begin() as conn:
+        conn.execute(text('BEGIN IMMEDIATE'))   # several workers boot at once
+        cols = {row[1] for row in conn.execute(text('PRAGMA table_info(ct_players)'))}
+        for col in {'seat', 'look'} - cols:
+            conn.execute(text(f'ALTER TABLE ct_players ADD COLUMN {col} INTEGER'))
+        conn.execute(text(
+            'UPDATE ct_players SET seat = (SELECT COUNT(*) FROM ct_players p '
+            'WHERE p.room_code = ct_players.room_code AND '
+            '(p.joined_at, p.id) <= (ct_players.joined_at, ct_players.id)) '
+            'WHERE room_code IN (SELECT room_code FROM ct_players WHERE seat IS NULL)'))
+        conn.execute(text(
+            'UPDATE ct_players SET look = (seat - 1) % 8 * 9 '
+            'WHERE room_code IN (SELECT room_code FROM ct_players WHERE look IS NULL)'))
 
 
 def _now(now=None) -> float:
@@ -114,7 +140,7 @@ def _dice_map(players) -> dict:
 
 def _players(s, code):
     return (s.query(CTPlayer).filter_by(room_code=code)
-            .order_by(CTPlayer.joined_at, CTPlayer.id).all())
+            .order_by(CTPlayer.seat).all())
 
 
 def _phase(room, now: float) -> dict:
@@ -163,12 +189,25 @@ def purge_stale(s, now_dt=None):
     return len(old)
 
 
+# A random look for :u in room :c: a coat nobody else there wears, so no two
+# mice look alike, and not the look :u has now. An accessory nobody wears comes
+# first: the night tiles draw no coat.
+_NEW_LOOK = (
+    f'(WITH RECURSIVE k(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM k WHERE n < {LOOKS - 1}) '
+    'SELECT n FROM k WHERE '
+    'n % 8 NOT IN (SELECT look % 8 FROM ct_players WHERE room_code = :c AND username <> :u) AND '
+    'n NOT IN (SELECT look FROM ct_players WHERE room_code = :c AND username = :u) '
+    'ORDER BY n / 8 IN (SELECT look / 8 FROM ct_players WHERE room_code = :c AND username <> :u), '
+    'RANDOM() LIMIT 1)')
+
+
 def create_room(host: str, display_name: str, now=None) -> dict:
     with Session() as s:
         purge_stale(s)
         code = _new_code(s)
         s.add(CTRoom(code=code, host=host, status='lobby'))
-        s.add(CTPlayer(room_code=code, username=host, display_name=display_name))
+        s.add(CTPlayer(room_code=code, username=host, display_name=display_name, seat=1,
+                       look=_rng.randrange(LOOKS)))
         s.commit()
     return state(code, host, now)
 
@@ -184,10 +223,14 @@ def join_room(code: str, username: str, display_name: str, now=None):
         if room.status != 'lobby':
             return None, 'GAME_STARTED'
         # One statement: the seat is taken only while the room is still in the
-        # lobby and not full, so a join cannot slip in behind a start.
+        # lobby and not full, so a join cannot slip in behind a start. The
+        # number is the lowest free one.
         done = s.execute(text(
-            'INSERT INTO ct_players (room_code, username, display_name, joined_at) '
-            'SELECT :c, :u, :d, :t WHERE '
+            'INSERT INTO ct_players (room_code, username, display_name, joined_at, seat, look) '
+            'SELECT :c, :u, :d, :t, (SELECT MIN(f) FROM '
+            '(SELECT 1 AS f UNION SELECT seat + 1 FROM ct_players WHERE room_code = :c) '
+            'WHERE f NOT IN (SELECT seat FROM ct_players WHERE room_code = :c)), '
+            f'{_NEW_LOOK} WHERE '
             "(SELECT status FROM ct_rooms WHERE code = :c) = 'lobby' AND "
             '(SELECT COUNT(*) FROM ct_players WHERE room_code = :c) < :cap AND '
             'NOT EXISTS (SELECT 1 FROM ct_players WHERE room_code = :c AND username = :u)'
@@ -222,9 +265,90 @@ def leave_room(code: str, username: str) -> bool:
         if not left:
             s.delete(room)
         elif room.host == username:
-            room.host = left[0].username
+            room.host = min(left, key=lambda p: (p.joined_at, p.id)).username
         s.commit()
         return True
+
+
+def _refused(s, code, otherwise):
+    """Why a waiting-room write matched nothing. The room may be gone by now:
+    its last player can leave behind their own tap."""
+    s.rollback()
+    room = s.get(CTRoom, code)
+    if not room:
+        return 'ROOM_NOT_FOUND'
+    return 'WRONG_PHASE' if room.status != 'lobby' else otherwise
+
+
+def take_seat(code: str, username: str, seat, now=None):
+    """Move to an empty seat while the room is waiting. Two people tapping the
+    same one: one UPDATE finds it empty, the other is told it is taken."""
+    code = (code or '').upper()
+    if type(seat) is not int or not 1 <= seat <= rules.MAX_PLAYERS:
+        return None, 'BAD_REQUEST'
+    with Session() as s:
+        room = s.get(CTRoom, code)
+        if not room:
+            return None, 'ROOM_NOT_FOUND'
+        me = s.query(CTPlayer).filter_by(room_code=code, username=username).first()
+        if not me:
+            return None, 'NOT_IN_ROOM'
+        if me.seat == seat:
+            return state(code, username, now), None
+        done = s.execute(text(
+            'UPDATE ct_players SET seat = :n WHERE room_code = :c AND username = :u AND '
+            "(SELECT status FROM ct_rooms WHERE code = :c) = 'lobby' AND "
+            'NOT EXISTS (SELECT 1 FROM ct_players WHERE room_code = :c AND seat = :n)'),
+            {'n': seat, 'c': code, 'u': username})
+        if not done.rowcount:
+            return None, _refused(s, code, 'SEAT_TAKEN')
+        _touch(s, code)
+        s.commit()
+    return state(code, username, now), None
+
+
+def new_look(code: str, username: str, now=None):
+    """Roll another mouse while the room is waiting. It stays yours through
+    a change of seat and the rounds that follow."""
+    code = (code or '').upper()
+    with Session() as s:
+        room = s.get(CTRoom, code)
+        if not room:
+            return None, 'ROOM_NOT_FOUND'
+        done = s.execute(text(
+            f'UPDATE ct_players SET look = {_NEW_LOOK} WHERE room_code = :c AND username = :u AND '
+            "(SELECT status FROM ct_rooms WHERE code = :c) = 'lobby'"), {'c': code, 'u': username})
+        if not done.rowcount:
+            return None, _refused(s, code, 'NOT_IN_ROOM')
+        _touch(s, code)
+        s.commit()
+    return state(code, username, now), None
+
+
+def kick(code: str, username: str, target, now=None):
+    """The host sends someone out of the waiting room. Not a ban: the code
+    still lets them back in. Already gone counts as done."""
+    code = (code or '').upper()
+    if not isinstance(target, str) or target == username:
+        return None, 'BAD_TARGET'
+    with Session() as s:
+        room = s.get(CTRoom, code)
+        if not room:
+            return None, 'ROOM_NOT_FOUND'
+        if room.host != username:
+            return None, 'HOST_ONLY'
+        gone = s.execute(text(
+            'DELETE FROM ct_players WHERE room_code = :c AND username = :x AND EXISTS '
+            "(SELECT 1 FROM ct_rooms WHERE code = :c AND status = 'lobby' AND host = :h)"),
+            {'c': code, 'x': target, 'h': username})
+        if not gone.rowcount:
+            err = _refused(s, code, None)
+            if err:
+                return None, err
+        else:
+            _touch(s, code)
+            s.commit()
+    return state(code, username, now), None
 
 
 # ── The round ────────────────────────────────────────────────────────────────
@@ -292,7 +416,12 @@ def start_game(code: str, username: str, now=None):
         ), {'t': now, 'd': json.dumps(d), 'n': n, 'thief': thief, 'fb': json.dumps(fallback),
             'u': datetime.now(timezone.utc).replace(tzinfo=None),
             'c': code, 'r': room.round})
-        if not won.rowcount:
+        # Same head count is not the same people: someone may have been sent out
+        # and someone else (or the same person again) let in since `players` was read.
+        # By time of joining, not id: SQLite hands a deleted last id out again.
+        seated = {tuple(row) for row in s.query(
+            CTPlayer.username, CTPlayer.joined_at).filter_by(room_code=code)}
+        if not won.rowcount or seated != {(p.username, p.joined_at) for p in players}:
             s.rollback()
             return state(code, username, now), None
         for p in players:
@@ -571,7 +700,7 @@ def state(code: str, viewer: str, now=None) -> dict | None:
             'extend': {'step': rules.EXTEND_STEP, 'max': rules.EXTEND_MAX,
                        'used': (room.discuss_extra or 0) if room.status == 'playing' else 0},
             'players': [{'username': p.username, 'display_name': p.display_name or p.username,
-                         'is_host': p.username == room.host} for p in players],
+                         'seat': p.seat, 'look': p.look, 'is_host': p.username == room.host} for p in players],
             'in_room': me is not None,
             'phase': {'name': 'lobby', 'hour': None, 'starts_at': None, 'ends_at': None},
             'config': None,

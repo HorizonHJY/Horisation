@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Check, Copy, Crown, Eye, LogOut, Minus, Moon, Plus, Share2, Volume2, VolumeX } from 'lucide-react'
+import { Check, Copy, Crown, Dices, Eye, LogOut, Minus, Moon, Plus, Share2, Volume2, VolumeX } from 'lucide-react'
 import { PageHead } from '../components/PageShell'
+import { ConfirmDialog } from '../components/Modal'
 import KitchenScene from '../components/cheese/KitchenScene'
 import { ACCESSORIES, CheeseMark, Die, MouseHead } from '../components/cheese/MouseArt'
 import { api } from '../api'
@@ -9,8 +10,8 @@ import { useAuth } from '../App'
 import ShareButton from '../components/ShareButton'
 import { useI18n } from '../i18n'
 import {
-  SETTING_KEYS, betterSample, cleanCode, clockSample, cueFor, fmtClock, fmtSetting, iWon, nameOf, phaseProgress,
-  pollMs, sceneFor, seatOf, secondsLeft, sharePath, stepAt, stepValue, tapKey,
+  SETTING_KEYS, betterSample, cleanCode, clockSample, cueFor, fmtClock, fmtSetting, iWon, lookOf, nameOf, phaseProgress,
+  pollMs, sceneFor, secondsLeft, sharePath, stepAt, stepValue, tapKey,
 } from '../lib/cheeseThief'
 import * as sound from '../lib/cheeseSound'
 import './CheeseThief.css'
@@ -31,9 +32,18 @@ import './CheeseThief.css'
 
 const K = 'games.cheeseThief.'
 const EMPTY_TAP = { key: '', targets: [], sent: false, peek: null }
-const DEMO_MICE = [0, 1, 2, 3, 4].map(i => ({ key: `demo${i}`, coat: i, accessory: i, awake: false }))
+const DEMO_MICE = [0, 1, 2, 3, 4].map(i => ({ key: `demo${i}`, coat: i, accessory: i, no: i + 1, awake: false }))
 
-function accessoryOf(seat) { return ACCESSORIES[seat % ACCESSORIES.length] }
+/** A player's mouse, wearing its seat number. */
+function NumberedHead({ player, ...rest }) {
+  const { coat, accessory } = lookOf(player?.look)
+  return (
+    <span className="ct-numbered">
+      <MouseHead coat={coat} accessory={ACCESSORIES[accessory]} {...rest} />
+      <b className="tnum">{player?.seat}</b>
+    </span>
+  )
+}
 
 /** Press and hold to look; let go and it is covered again. Nothing secret is
  *  in the DOM while the card is face down. */
@@ -94,6 +104,8 @@ export default function CheeseThief() {
   const sample = useRef(null)
   const asked = useRef('')
   const spoken = useRef('')
+  const inside = useRef(null)                       // the room on screen, for answers that come back late
+  const [kicking, setKicking] = useState(null)
 
   const tx = useCallback((key, vars) => t(K + key, vars), [t])
   const fail = useCallback((d, fallback) => {
@@ -118,11 +130,14 @@ export default function CheeseThief() {
   const sync = useCallback(async (roomCode) => {
     const sentAt = Date.now()
     const d = await api.get(`/api/cheese-thief/rooms/${roomCode}`)
-    if (d.ok) accept(d.room, sentAt)
-    else if (d.status === 404) { setRoom(null); setParams({}, { replace: true }) }
-  }, [accept, setParams])
+    if (inside.current !== roomCode) return
+    if (d.ok && d.room.in_room) return accept(d.room, sentAt)
+    if (d.ok) setToast(tx('notInRoom'))                // the host sent this player out
+    if (d.ok || d.status === 404) { setRoom(null); setParams({}, { replace: true }) }
+  }, [accept, setParams, tx])
 
   const roomCode = room?.code
+  inside.current = roomCode
   const phase = room?.phase
   const phaseName = phase?.name || 'lobby'
   const offset = sample.current?.offset || 0
@@ -174,7 +189,7 @@ export default function CheeseThief() {
     const sentAt = Date.now()
     const d = await api.post(`/api/cheese-thief/rooms/${roomCode}/${path}`, body || {})
     if (!d.ok) { fail(d, fallback); return null }
-    if (d.room) accept(d.room, sentAt)
+    if (d.room && inside.current === roomCode) accept(d.room, sentAt)
     return d
   }
 
@@ -197,8 +212,8 @@ export default function CheeseThief() {
     enter(d.room, sentAt)
   }
   const leave = async () => {
-    if (room?.status === 'lobby') await api.post(`/api/cheese-thief/rooms/${roomCode}/leave`, {})
     setRoom(null); setCode(''); setParams({}, { replace: true })
+    if (room?.status === 'lobby') await api.post(`/api/cheese-thief/rooms/${roomCode}/leave`, {})
   }
   const start = async () => {
     setSoundOn(sound.unlock())                       // inside the tap, or the browser stays silent
@@ -206,10 +221,14 @@ export default function CheeseThief() {
     await post('start', {}, 'startFailed')
     setBusy(false)
   }
-  const setPace = async (key, value) => {
+  const send = async (path, body) => {
     setBusy(true)
-    await post('settings', { [key]: value }, 'tapFailed')
+    await post(path, body, 'tapFailed')
     setBusy(false)
+  }
+  const kick = async () => {
+    await send('kick', { target: kicking.username })
+    setKicking(null)
   }
   const copyCode = () => navigator.clipboard?.writeText(room.code).then(() => setToast(tx('codeCopied')), () => setToast(tx('copyFailed')))
 
@@ -291,7 +310,7 @@ export default function CheeseThief() {
   const progress = phaseProgress(phase, offset, now)
   const result = room?.result
   const mice = room
-    ? players.map((p, i) => ({ key: p.username, coat: i, accessory: i, awake: scene.awake }))
+    ? players.map(p => ({ key: p.username, ...lookOf(p.look), no: p.seat, awake: scene.awake }))
     : DEMO_MICE
   const sceneLabel = scene.time === 'night' && phaseName === 'night' ? tx('scene.hour', { n: phase.hour })
     : phaseName === 'dusk' ? tx('scene.dusk')
@@ -305,7 +324,7 @@ export default function CheeseThief() {
   }
 
   const head = (u, size = 40, extra = {}) => (
-    <MouseHead coat={seatOf(players, u)} accessory={accessoryOf(seatOf(players, u))} size={size} {...extra} />
+    <NumberedHead player={players.find(p => p.username === u)} size={size} {...extra} />
   )
 
   // ── what a role card says ──
@@ -472,7 +491,6 @@ export default function CheeseThief() {
     const n = players.length
     const enough = n >= room.min_players
     const limits = room.limits || {}
-    const seats = Array.from({ length: Math.max(room.min_players, Math.min(room.max_players, n + 1)) })
     panel = (
       <div className="ct-lobby">
         <div className="ct-code">
@@ -487,20 +505,37 @@ export default function CheeseThief() {
           </div>
         </div>
         <ul className="ct-roster">
-          {seats.map((_, i) => {
-            const p = players[i]
+          {Array.from({ length: room.max_players }, (_, i) => i + 1).map(seat => {
+            const p = players.find(x => x.seat === seat)
             return p ? (
               <li className="ct-seat" key={p.username}>
                 {head(p.username, 44)}
                 <span className="ct-seat__name">{p.display_name}{p.username === me ? t('games.you') : ''}</span>
                 {p.is_host && <span className="ct-tag"><Crown size={12} strokeWidth={2} /> {tx('hostTag')}</span>}
+                {isHost && !p.is_host && (
+                  <button type="button" className="ct-seat__kick" disabled={busy} aria-label={tx('kickName', { name: p.display_name })}
+                          onClick={() => setKicking(p)}>{tx('kick')}</button>
+                )}
               </li>
             ) : (
-              <li className="ct-seat ct-seat--empty" key={`empty${i}`}><span className="ct-seat__hole" /><span className="ct-seat__name">{tx('emptySeat')}</span></li>
+              <li key={`empty${seat}`}>
+                <button type="button" className="ct-seat ct-seat--empty" disabled={busy || !room.in_room}
+                        onClick={() => send('seat', { seat })}>
+                  <b className="ct-seat__hole tnum">{seat}</b>
+                  <span className="ct-seat__name">{tx('takeSeat')}</span>
+                </button>
+              </li>
             )
           })}
         </ul>
-        <p className="ct-count">{tx('seated', { n, max: room.max_players })}</p>
+        <div className="ct-roster__foot">
+          <p className="ct-count">{tx('seated', { n, max: room.max_players })}</p>
+          {room.in_room && (
+            <button type="button" className="ct-chip" disabled={busy} onClick={() => send('look')}>
+              <Dices size={15} strokeWidth={1.75} /> {tx('newLook')}
+            </button>
+          )}
+        </div>
         <section className="ct-pacebox" aria-label={tx('settings.title')}>
           <h2>{tx('settings.title')}</h2>
           {SETTING_KEYS.filter(k => limits[k]).map(k => {
@@ -513,10 +548,10 @@ export default function CheeseThief() {
                 {isHost ? (
                   <span className="ct-step">
                     <button type="button" aria-label={tx('settings.less', { name: label })} disabled={busy || stepValue(limits[k], value, -1) == null}
-                            onClick={() => setPace(k, stepValue(limits[k], value, -1))}><Minus size={16} strokeWidth={2} /></button>
+                            onClick={() => send('settings', { [k]: stepValue(limits[k], value, -1) })}><Minus size={16} strokeWidth={2} /></button>
                     <output className="tnum" aria-live="polite">{tx(`settings.${shown.unit}`, { n: shown.n })}</output>
                     <button type="button" aria-label={tx('settings.more', { name: label })} disabled={busy || stepValue(limits[k], value, 1) == null}
-                            onClick={() => setPace(k, stepValue(limits[k], value, 1))}><Plus size={16} strokeWidth={2} /></button>
+                            onClick={() => send('settings', { [k]: stepValue(limits[k], value, 1) })}><Plus size={16} strokeWidth={2} /></button>
                   </span>
                 ) : (
                   <b className="ct-field__value tnum">{tx(`settings.${shown.unit}`, { n: shown.n })}</b>
@@ -758,7 +793,7 @@ export default function CheeseThief() {
       <div className={`ct-stage ct-stage--${stageMode}${inRound ? ' is-round' : ''}`} data-time={scene.time}>
         <div className="ct-stage__scene">
           <KitchenScene time={scene.time} hour={scene.hour} cheese={scene.cheese} mice={mice}
-                        thiefSeat={result ? seatOf(players, result.thief) : -1} />
+                        thiefAt={result ? players.findIndex(p => p.username === result.thief) : -1} />
           <span className="ct-stage__when">{sceneLabel}</span>
           {room && isHost && (
             <button type="button" className="ct-stage__sound" onClick={toggleMute} aria-pressed={!muted}
@@ -777,6 +812,10 @@ export default function CheeseThief() {
         </div>
         <div className="ct-stage__aside">{aside}</div>
       </div>
+      {kicking && (
+        <ConfirmDialog title={tx('kickTitle')} itemName={kicking.display_name} confirmLabel={tx('kick')} busy={busy}
+                       onConfirm={kick} onClose={() => setKicking(null)} />
+      )}
       {toast && <div className="ct-toast" role="status">{toast}</div>}
     </div>
   )

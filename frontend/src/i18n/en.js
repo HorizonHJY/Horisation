@@ -3761,11 +3761,11 @@ const en = {
     },
     "cheeseThief": {
       "pace": {
-        "title": "A round takes about 9 minutes",
+        "title": "A round takes about 8 minutes",
         "r1": "Look at your role",
         "t1": "15 s",
         "r2": "Night, 1 to 6 a.m., called by the phone",
-        "t2": "about 24 s an hour",
+        "t2": "about 14 s an hour",
         "r3": "The thief picks; one more look at dawn",
         "t3": "30 s",
         "r4": "Talk (the host can add time or vote early)",
@@ -3786,7 +3786,12 @@ const en = {
       "codeCopied": "Code copied",
       "copyFailed": "Could not copy. Read the code out instead.",
       "hostTag": "Host",
-      "emptySeat": "Empty seat",
+      "takeSeat": "Sit here",
+      "newLook": "New look",
+      "kick": "Remove",
+      "kickName": "Remove {name}",
+      "kickTitle": "Remove from the room?",
+      "notInRoom": "You are no longer in this room.",
       "seated": "{n} here, up to {max}",
       "start": "Start ({n} players)",
       "needMore_one": "{n} more player needed",
@@ -3952,6 +3957,7 @@ const en = {
         "dawn": "Morning. Everyone, open your eyes and check your role."
       },
       "err": {
+        "SEAT_TAKEN": "Someone just took that seat.",
         "ROOM_NOT_FOUND": "There is no such room.",
         "NOT_IN_ROOM": "You are not in this room.",
         "GAME_STARTED": "This round has started. Join for the next one.",

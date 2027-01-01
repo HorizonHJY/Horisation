@@ -13,7 +13,7 @@ import threading
 
 import pytest
 from flask import Flask
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -103,7 +103,7 @@ def test_schedule_skips_the_pick_for_four_and_keeps_it_from_five():
     head, tail = [('prep', None), ('role', None), ('dusk', None)], [('dawn', None), ('recheck', None), ('discuss', None)]
     assert four == [*head, *hours, *tail]
     assert five == [*head, *hours, ('pick', None), *tail]
-    assert d['role'] == 15 and d['hour'] == 15 and d['pick'] == 12 and d['recheck'] == 8
+    assert d['role'] == 15 and d['hour'] == 5 and d['pick'] == 12 and d['recheck'] == 8
     assert d['discuss'] == 300 and d['vote'] == 30
 
 
@@ -200,16 +200,16 @@ def test_early_vote_and_early_result_only_move_boundaries_earlier():
 def test_defaults_and_limits_come_from_one_table(db):
     code, _ = lobby(4)
     st = see(code, 'bo', T0)                              # everybody sees them, not only the host
-    assert st['settings'] == {'hour': 15, 'discuss': 300, 'vote': 30}
+    assert st['settings'] == {'hour': 5, 'discuss': 300, 'vote': 30}
     assert st['limits'] == rules.SETTINGS
-    assert st['limits']['hour'] == {'min': 10, 'max': 30, 'step': 5, 'default': 15}
+    assert st['limits']['hour'] == {'min': 5, 'max': 30, 'step': 5, 'default': 5}
     assert st['limits']['discuss'] == {'min': 120, 'max': 600, 'step': 60, 'default': 300}
     assert st['limits']['vote'] == {'min': 15, 'max': 60, 'step': 15, 'default': 30}
     assert st['extend'] == {'step': 60, 'max': 300, 'used': 0}
 
 
 @pytest.mark.parametrize('changes', [
-    {'hour': 9}, {'hour': 31}, {'discuss': 119}, {'discuss': 601}, {'vote': 14}, {'vote': 61},
+    {'hour': 4}, {'hour': 31}, {'discuss': 119}, {'discuss': 601}, {'vote': 14}, {'vote': 61},
     {'hour': 15.5}, {'hour': '20'}, {'hour': True}, {'hour': None}, {'nap': 20}, {},
     {'hour': 20, 'vote': 500}, 'fast', None, [20],
 ])
@@ -220,7 +220,7 @@ def test_settings_outside_the_limits_are_refused_whole(db, changes):
 
 
 @pytest.mark.parametrize('changes', [
-    {'hour': 10}, {'hour': 30}, {'discuss': 120}, {'discuss': 600}, {'vote': 15}, {'vote': 60},
+    {'hour': 5}, {'hour': 30}, {'discuss': 120}, {'discuss': 600}, {'vote': 15}, {'vote': 60},
     {'hour': 20, 'discuss': 420, 'vote': 45},
 ])
 def test_settings_inside_the_limits_are_kept(db, changes):
@@ -381,6 +381,132 @@ def test_leaving_the_waiting_room_hands_the_host_on_and_empties_out(db):
     assert ct_db.state(code, 'bo', now=T0)['host'] == 'bo'
     assert ct_db.leave_room(code, 'bo') is True
     assert ct_db.state(code, 'bo', now=T0) is None
+
+
+# ── Seats, and the host's say in who sits ────────────────────────────────────
+
+def seats(st):
+    return {p['username']: p['seat'] for p in st['players']}
+
+
+def test_joining_takes_the_lowest_free_seat(db):
+    code, _ = lobby(4)
+    assert seats(see(code, 'di', T0)) == {'ann': 1, 'bo': 2, 'cy': 3, 'di': 4}
+    ct_db.leave_room(code, 'bo')
+    ct_db.join_room(code, 'eve', 'Eve', now=T0)
+    assert seats(see(code, 'eve', T0))['eve'] == 2
+    ct_db.take_seat(code, 'ann', 8, now=T0)
+    st, _ = ct_db.join_room(code, 'fay', 'Fay', now=T0)
+    assert seats(st) == {'fay': 1, 'eve': 2, 'cy': 3, 'di': 4, 'ann': 8}
+    assert [p['seat'] for p in st['players']] == [1, 2, 3, 4, 8]
+
+
+def test_moving_to_an_empty_seat(db):
+    code, _ = lobby(4)
+    st, err = ct_db.take_seat(code.lower(), 'bo', 7, now=T0)
+    assert err is None and seats(st)['bo'] == 7
+    assert ct_db.take_seat(code, 'bo', 7, now=T0)[1] is None            # already there
+    assert ct_db.take_seat(code, 'cy', 7, now=T0) == (None, 'SEAT_TAKEN')
+    assert ct_db.take_seat(code, 'cy', 2, now=T0)[1] is None            # bo's old one
+    for bad in (0, 9, -1, '3', 2.0, True, None):
+        assert ct_db.take_seat(code, 'cy', bad, now=T0) == (None, 'BAD_REQUEST')
+    assert ct_db.take_seat(code, 'hal', 5, now=T0) == (None, 'NOT_IN_ROOM')
+    assert ct_db.take_seat('ZZZZZZ', 'cy', 5, now=T0) == (None, 'ROOM_NOT_FOUND')
+    ct_db.start_game(code, 'ann', now=T0)
+    assert ct_db.take_seat(code, 'cy', 5, now=T0) == (None, 'WRONG_PHASE')
+
+
+def test_seats_stay_for_the_next_round(db):
+    code, names = lobby(4)
+    ct_db.take_seat(code, 'bo', 6, now=T0)
+    ct_db.start_game(code, 'ann', now=T0)
+    assert seats(see(code, 'bo', T0))['bo'] == 6
+    st, err = ct_db.play_again(code, 'ann', now=vote_time(code) + 31)
+    assert err is None and seats(st)['bo'] == 6
+
+
+def looks(st):
+    return {p['username']: p['look'] for p in st['players']}
+
+
+@pytest.mark.parametrize('n', [4, 7, 8])
+def test_a_new_look_is_random_and_no_two_mice_match(db, n):
+    code, names = lobby(n)
+    seen = set()
+    for i in range(60):
+        u = names[i % n]
+        before = looks(see(code, u, T0))
+        st, err = ct_db.new_look(code.lower(), u, now=T0)
+        after = looks(st)
+        assert err is None and after[u] != before[u] and 0 <= after[u] < ct_db.LOOKS
+        assert {k: v for k, v in after.items() if k != u} == {k: v for k, v in before.items() if k != u}
+        assert len({v % 8 for v in after.values()}) == n                 # every coat is worn once
+        assert n == 8 or len({v // 8 for v in after.values()}) == n      # and every accessory: night tiles have no coat
+        seen.add(after[u])
+    assert len(seen) > 15
+
+
+def test_a_look_stays_with_its_player(db):
+    code, _ = lobby(4)
+    mine = looks(ct_db.new_look(code, 'bo', now=T0)[0])['bo']
+    assert looks(ct_db.take_seat(code, 'bo', 8, now=T0)[0])['bo'] == mine
+    assert ct_db.new_look(code, 'hal', now=T0) == (None, 'NOT_IN_ROOM')
+    assert ct_db.new_look('ZZZZZZ', 'bo', now=T0) == (None, 'ROOM_NOT_FOUND')
+    ct_db.start_game(code, 'ann', now=T0)
+    assert ct_db.new_look(code, 'bo', now=T0) == (None, 'WRONG_PHASE')
+    assert looks(ct_db.play_again(code, 'ann', now=vote_time(code) + 31)[0])['bo'] == mine
+
+
+def test_the_room_passes_to_whoever_came_first_not_to_seat_one(db):
+    code, _ = lobby(4)
+    ct_db.take_seat(code, 'bo', 8, now=T0)
+    ct_db.leave_room(code, 'ann')
+    ct_db.take_seat(code, 'di', 1, now=T0)
+    assert see(code, 'bo', T0)['host'] == 'bo'
+
+
+def test_the_host_sends_someone_out_and_the_code_lets_them_back(db):
+    code, _ = lobby(5)
+    assert ct_db.kick(code, 'bo', 'cy', now=T0) == (None, 'HOST_ONLY')
+    for bad in ('ann', None, 3):
+        assert ct_db.kick(code, 'ann', bad, now=T0) == (None, 'BAD_TARGET')
+    assert ct_db.kick('ZZZZZZ', 'ann', 'cy', now=T0) == (None, 'ROOM_NOT_FOUND')
+    st, err = ct_db.kick(code.lower(), 'ann', 'cy', now=T0)
+    assert err is None and 'cy' not in seats(st)
+    assert ct_db.kick(code, 'ann', 'cy', now=T0)[1] is None             # gone is gone
+    assert see(code, 'cy', T0)['in_room'] is False
+    st, err = ct_db.join_room(code, 'cy', 'Cy', now=T0)
+    assert err is None and seats(st)['cy'] == 3
+    ct_db.start_game(code, 'ann', now=T0)
+    assert ct_db.kick(code, 'ann', 'cy', now=T0) == (None, 'WRONG_PHASE')
+    assert see(code, 'cy', T0)['in_room'] is True
+
+
+def test_a_room_open_during_the_release_gets_its_seats(db):
+    code, _ = lobby(4)
+    other, _ = lobby(3)
+    with db.begin() as conn:
+        conn.execute(text('ALTER TABLE ct_players DROP COLUMN seat'))
+        conn.execute(text('ALTER TABLE ct_players DROP COLUMN look'))
+    ct_db.init_ct_db()
+    assert seats(see(code, 'ann', T0)) == {'ann': 1, 'bo': 2, 'cy': 3, 'di': 4}
+    assert seats(see(other, 'ann', T0)) == {'ann': 1, 'bo': 2, 'cy': 3}
+    assert looks(see(code, 'ann', T0)) == {'ann': 0, 'bo': 9, 'cy': 18, 'di': 27}   # coat n, accessory n
+    ct_db.take_seat(code, 'ann', 5, now=T0)
+    ct_db.init_ct_db()                                                   # the next boot moves nobody
+    assert seats(see(code, 'ann', T0))['ann'] == 5
+
+
+def test_a_room_joined_while_an_older_version_ran_is_repaired_at_the_next_boot(db):
+    code, _ = lobby(4)
+    other, _ = lobby(4)
+    ct_db.take_seat(other, 'ann', 8, now=T0)
+    with db.begin() as conn:
+        conn.execute(text("UPDATE ct_players SET seat = NULL, look = NULL WHERE room_code = :c AND username = 'di'"), {'c': code})
+    ct_db.init_ct_db()
+    assert seats(see(code, 'ann', T0)) == {'ann': 1, 'bo': 2, 'cy': 3, 'di': 4}
+    assert looks(see(code, 'ann', T0)) == {'ann': 0, 'bo': 9, 'cy': 18, 'di': 27}
+    assert seats(see(other, 'ann', T0))['ann'] == 8                      # nobody else moves
 
 
 def test_old_rooms_go_when_a_new_one_is_made(db):
@@ -788,7 +914,7 @@ def test_before_the_result_the_public_part_carries_no_game_secret(db, n, dice):
     if n > 4:
         moments.insert(9, ('pick', None))
     stamps = [when(code, name, hour, into) for name, hour in moments
-              for into in ((1.0, 8.0, 21.0) if name == 'night' else (1.0,))] + [vote_time(code)]
+              for into in ((1.0, 7.0, 12.0) if name == 'night' else (1.0,))] + [vote_time(code)]
     ct_db.cast_vote(code, 'bo', 'ann', now=stamps[-1])
     for now in stamps:
         shapes = set()
@@ -797,7 +923,7 @@ def test_before_the_result_the_public_part_carries_no_game_secret(db, n, dice):
             pub = public_part(st)
             assert st['result'] is None
             assert not (set(keys_in(pub)) & SECRET_KEYS), (st['phase'], set(keys_in(pub)) & SECRET_KEYS)
-            assert all(set(p) == {'username', 'display_name', 'is_host'} for p in st['players'])
+            assert all(set(p) == {'username', 'display_name', 'seat', 'look', 'is_host'} for p in st['players'])
             shapes.add(json.dumps(pub, sort_keys=True))
         assert len(shapes) == 1, 'the public part must be identical for every player'
 
@@ -995,6 +1121,73 @@ def test_a_join_racing_the_start_is_either_dealt_in_or_turned_away(db):
             assert len(rows) == 5 and out[0][1] is None
 
 
+def test_one_seat_holds_one_person_however_they_arrive(db):
+    for _ in range(8):
+        code, _ = lobby(4)
+        out = together(*[lambda u=u: ct_db.take_seat(code, u, 5, now=T0) for u in ('bo', 'cy', 'di')],
+                       lambda: ct_db.join_room(code, 'eve', 'Eve', now=T0))
+        taken = list(seats(see(code, 'ann', T0)).values())
+        assert len(taken) == len(set(taken)) == 5
+        assert all(err in (None, 'SEAT_TAKEN') for _, err in out)
+
+
+def test_looks_rolled_at_once_never_match(db):
+    for _ in range(8):
+        code, names = lobby(7)
+        together(*[lambda u=u: ct_db.new_look(code, u, now=T0) for u in names],
+                 lambda: ct_db.join_room(code, 'hal', 'Hal', now=T0))
+        assert sorted(v % 8 for v in looks(see(code, 'ann', T0)).values()) == list(range(8))
+
+
+def test_a_kick_racing_the_start_never_deals_to_someone_who_is_gone(db):
+    for _ in range(8):
+        code, _ = lobby(5)
+        together(lambda: ct_db.start_game(code, 'ann', now=T0),
+                 lambda: ct_db.kick(code, 'ann', 'bo', now=T0),
+                 lambda: ct_db.join_room(code, 'fay', 'Fay', now=T0))
+        with ct_db.Session() as s:
+            room = s.get(ct_db.CTRoom, code)
+            rows = s.query(ct_db.CTPlayer).filter_by(room_code=code).all()
+        if room.status == 'playing':
+            assert room.n_players == len(rows) and room.thief in {p.username for p in rows}
+            assert all(p.die1 for p in rows)
+
+
+@pytest.mark.parametrize('out, back', [('bo', 'fay'), ('bo', 'bo'), ('LAST', 'LAST')])
+def test_a_swap_behind_the_start_deals_nothing(db, monkeypatch, out, back):
+    """One out, one in while the deal is being prepared: same head count,
+    someone else or the same person in a new row. The last one in gets their
+    old id back."""
+    code, names = lobby(5)
+    out, back = (names[-1] if x == 'LAST' else x for x in (out, back))
+    real = rules.durations
+
+    def swap(settings=None):
+        ct_db.kick(code, 'ann', out, now=T0)
+        ct_db.join_room(code, back, back.title(), now=T0)
+        return real(settings)
+    monkeypatch.setattr(rules, 'durations', swap)
+    st, err = ct_db.start_game(code, 'ann', now=T0)
+    assert err is None and st['status'] == 'lobby' and st['round'] == 0
+
+
+@pytest.mark.parametrize('call', [
+    lambda code: ct_db.take_seat(code, 'ann', 5, now=T0),
+    lambda code: ct_db.new_look(code, 'ann', now=T0),
+    lambda code: ct_db.kick(code, 'ann', 'bo', now=T0),
+])
+def test_the_last_one_leaving_behind_their_own_tap_finds_no_room(db, monkeypatch, call):
+    code = ct_db.create_room('ann', 'Ann', now=T0)['code']
+    real = ct_db.text
+
+    def leave_first(sql):
+        if sql.startswith(('UPDATE ct_players SET', 'DELETE FROM ct_players WHERE room_code = :c AND username = :x')):
+            ct_db.leave_room(code, 'ann')
+        return real(sql)
+    monkeypatch.setattr(ct_db, 'text', leave_first)
+    assert call(code) == (None, 'ROOM_NOT_FOUND')
+
+
 # ── Whole rounds against the independent check ───────────────────────────────
 
 @pytest.mark.parametrize('n', [4, 5, 6, 7, 8])
@@ -1038,7 +1231,7 @@ def test_every_route_needs_a_login(db):
     base = '/api/cheese-thief/rooms'
     assert c.post(base).status_code == 401
     assert c.get(f'{base}/ABC234').status_code == 401
-    for action in ('join', 'settings', 'start', 'night', 'pick', 'extend', 'vote-now', 'vote', 'again', 'leave'):
+    for action in ('join', 'seat', 'look', 'kick', 'settings', 'start', 'night', 'pick', 'extend', 'vote-now', 'vote', 'again', 'leave'):
         r = c.post(f'{base}/ABC234/{action}', json={})
         assert r.status_code == 401 and r.get_json()['code'] == 'LOGIN_REQUIRED'
 
@@ -1059,6 +1252,16 @@ def test_a_round_over_http(client):
     assert client.post(f'{base}/{code}/settings').get_json()['code'] == 'BAD_SETTINGS'
     client.as_user('bo')
     assert client.post(f'{base}/{code}/settings', json={'discuss': 120}).get_json()['code'] == 'HOST_ONLY'
+    assert client.post(f'{base}/{code}/seat', json={'seat': 8}).get_json()['room']['players'][-1]['username'] == 'bo'
+    assert client.post(f'{base}/{code}/look').get_json()['ok'] is True
+    r = client.post(f'{base}/{code}/seat', json={'seat': 1})
+    assert r.status_code == 409 and r.get_json()['code'] == 'SEAT_TAKEN'
+    assert client.post(f'{base}/{code}/seat', json={'seat': 2}).get_json()['ok'] is True
+    assert client.post(f'{base}/{code}/kick', json={'target': 'cy'}).status_code == 403
+    client.as_user('ann')
+    assert len(client.post(f'{base}/{code}/kick', json={'target': 'cy'}).get_json()['room']['players']) == 4
+    client.as_user('cy')
+    assert client.post(f'{base}/{code}/join').get_json()['ok'] is True
     client.as_user('ann')
     assert client.post(f'{base}/{code}/settings', json={'discuss': 120, 'hour': 20}).get_json()['room']['settings'] == {
         'hour': 20, 'discuss': 120, 'vote': 30}
