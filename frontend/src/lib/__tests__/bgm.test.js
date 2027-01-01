@@ -57,6 +57,19 @@ test('nothing loads before a tap; then one track loops over exactly its own leng
   assert.deepEqual(track.started, [0, track.loopStart])
   assert.deepEqual([music().levels[0].value, music().levels[0].faded], [MUSIC.gain, true])
 })
+test('the first tap, before the browser allows sound: its cue is heard once and the music starts once', async () => {
+  const heard = [], waiting = []
+  class Locked extends Context {
+    resume() { return new Promise(done => waiting.push(() => { this.state = 'running'; done() })) }
+    createOscillator() { heard.push(contexts.indexOf(this)); return { frequency: { setValueAtTime() {} }, connect: node => node, start() {}, stop() {} } }
+  }
+  const sound = createSound({ key: 'k', cues: { hit: [['sine', 440, 440, 0, 0.1, 0.1]] }, music: MUSIC, AudioContextClass: Locked })
+  sound.unlock(); sound.play('hit'); sound.unlock()
+  await settle()
+  assert.deepEqual([heard, contexts.length], [[], 2])
+  waiting.forEach(allow => allow()); await settle()
+  assert.deepEqual([heard, contexts.length, music().tracks.length, music().state, music().levels[0].value], [[0], 2, 1, 'running', MUSIC.gain])
+})
 test('the mute button stops it after the fade and starts the same track again', async () => {
   const sound = make()
   sound.unlock(); await settle()

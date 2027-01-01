@@ -10,7 +10,7 @@ import { REPO, ensureServer, collectErrors, launchBrowser, loadPlaywright, json,
 const [level, regions] = Object.entries(JSON.parse(readFileSync(path.join(REPO, 'Backend/data/cat_levels.json'), 'utf8')).start)[0]
 const GAMES = [
   { name: 'gomoku', url: '/fun/gomoku-online?ai=easy', file: 'gomoku-bgm', key: 'gomoku.sound.v1', seconds: 84, field: '.gk-board__svg', mute: '.gk-head [aria-pressed]', leave: '[data-act="leave"]', go: '[data-act="confirm"]', drew: '.gk-piece' },
-  { name: 'cats', url: '/fun/cat-puzzle', file: 'cat-bgm', seconds: 640 / 9, key: 'cat-puzzle.sound.v1', field: '.cp-stage .cp-cell', mute: '.cp-foot [aria-pressed]', leave: '[data-tab="ranks"]', go: '.cp-stage .cp-cell >> nth=1', drew: '.cp-stage [data-mark="cross"]',
+  { name: 'cats', url: '/fun/cat-puzzle', file: 'cat-bgm', seconds: 640 / 9, key: 'cat-puzzle.sound.v1', field: '.cp-stage .cp-cell', mute: '.cp-foot [aria-pressed]', leave: '[data-tab="ranks"]', go: '.cp-stage .cp-cell >> nth=1', drew: '.cp-stage [data-mark="cross"] >> nth=1',
     mock: ['**/api/cat-puzzle/level', json({ ok: true, level: Number(level), regions, number: 1, of: 5 })] },
 ]
 const VIEWS = { 390: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, 1440: { viewport: { width: 1440, height: 900 } } }

@@ -17,6 +17,7 @@ on:
       - frontend/tests/game-bgm-check.mjs
       - frontend/src/lib/bgm.js
       - frontend/src/lib/gomokuSound.js
+      - frontend/src/lib/sound.js
       - frontend/src/components/gomoku/Room.jsx
       - frontend/src/assets/*-bgm.mp3
       - .github/workflows/cat-puzzle-check.yml
