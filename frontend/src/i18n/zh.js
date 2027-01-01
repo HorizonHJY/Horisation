@@ -609,6 +609,11 @@ const zh = {
       "signInPost": "登录后发布"
     }
   },
+  "friendDrawer": {
+    "title": "好友",
+    "home": "回我家",
+    "empty": "还没有好友"
+  },
   "friends": {
     "searchFriends": "搜索好友",
     "addMenu": {
@@ -4189,7 +4194,6 @@ const zh = {
   "farm": {
     "tabs": {
       "my": "我的农场",
-      "friends": "好友",
       "warehouse": "仓库",
       "shop": "商店",
       "prices": "行情",
@@ -4265,11 +4269,7 @@ const zh = {
     "quantity": "数量",
     "sell": "卖出",
     "sellConfirm": "按今日价格卖出仓库全部作物，获得 {n} 金币？",
-    "emptyFriends": "好友的农场会出现在这里。",
-    "friendRipe": "{n} 块地已成熟",
-    "friendGrowing": "暂时没有成熟作物",
-    "visit": "去看看",
-    "backFriends": "返回好友",
+    "canSteal": "能偷 {n} 块",
     "friendTitle": "{name}的农场",
     "stealsToday": "今日已偷 {n}/{cap}",
     "emptyLog": "还没有农场动态。",
