@@ -1,8 +1,8 @@
 {
-  "version": "1.1.58",
-  "display": "1.1.58",
-  "git_sha": "51e511fd",
-  "released_at": "2027-01-01T18:54:33Z",
-  "summary_zh": "节日主题现在可以由站长给全站切换，系统管理页也分成了系统信息、系统公告、系统配置三个标签。",
-  "summary_en": "The site owner can now switch the holiday theme for everyone, and System Management is split into Info, Announcements and Configuration tabs."
+  "version": "1.1.60",
+  "display": "1.1.60",
+  "git_sha": "592b7b38",
+  "released_at": "2027-01-01T20:02:27Z",
+  "summary_zh": "玩乐里多了第四个游戏「猫猫归位」：100 关猫猫逻辑题，每天一道限时挑战，还有两个排行榜。",
+  "summary_en": "A fourth game in Fun: Cats in Place, with 100 levels, a daily puzzle against the clock and two leaderboards."
 }

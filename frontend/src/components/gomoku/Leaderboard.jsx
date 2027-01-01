@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react'
 import { useI18n } from '../../i18n'
 import LoadState, { useLoad } from '../LoadState'
+import RankList from '../RankList'
 import { Avatar } from './PlayerBar'
 import { Rank, RankStone } from './Rank'
 
@@ -13,7 +14,6 @@ export default function Leaderboard({ user }) {
   if (!board.data) return <LoadState of={board} />
 
   const { rows, me } = board.data
-  const nameOf = p => p.display_name || t('common.member')
   const record = p => t('games.gomoku.online.record', { wins: p.wins, losses: p.losses })
   return (
     <div className="gk-ranks">
@@ -26,22 +26,8 @@ export default function Leaderboard({ user }) {
         <strong className="tnum">{t('games.gomoku.online.points', { n: me.points })}</strong>
       </section>
       {rows.length > 0 && (
-        <ol className="gk-board-list">
-          {rows.map(p => (
-            <li key={p.username} className={`${p.place <= 3 ? 'is-top' : ''} ${p.username === user.username ? 'is-me' : ''}`.trim()} data-place={p.place}>
-              <span className="gk-board-list__place tnum">{p.place}</span>
-              <Avatar person={p} name={nameOf(p)} />
-              <div className="gk-board-list__who">
-                <span>{nameOf(p)}</span>
-                <Rank person={p} />
-              </div>
-              <div className="gk-board-list__score tnum">
-                <strong>{p.points}</strong>
-                <span>{record(p)}</span>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <RankList rows={rows} me={user.username} score={p => [p.points, record(p)]}
+                  face={(p, name) => <Avatar person={p} name={name} />} under={p => <Rank person={p} />} />
       )}
     </div>
   )
