@@ -90,10 +90,9 @@ export function fmtSetting(key, seconds) {
   return key === 'discuss' ? { n: seconds / 60, unit: 'minutes' } : { n: seconds, unit: 'seconds' }
 }
 
-/** Seat number (order in the roster) decides coat and accessory. */
-export function seatOf(players, username) {
-  const i = (players || []).findIndex(p => p.username === username)
-  return i < 0 ? 0 : i
+/** A player's look (0 to 63) as the coat and accessory to draw. */
+export function lookOf(look = 0) {
+  return { coat: look % 8, accessory: Math.floor(look / 8) }
 }
 
 export function nameOf(players, username) {
