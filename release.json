@@ -1,8 +1,8 @@
 {
-  "version": "1.1.57",
-  "display": "1.1.57",
-  "git_sha": "f4557cc5",
-  "released_at": "2027-01-01T18:09:31Z",
-  "summary_zh": "农场仓库里的每个产品都能点开看价格走势，和行情页是同一张图。",
-  "summary_en": "Every product in the farm warehouse now opens its price history, the same chart as on the Market page."
+  "version": "1.1.58",
+  "display": "1.1.58",
+  "git_sha": "51e511fd",
+  "released_at": "2027-01-01T18:54:33Z",
+  "summary_zh": "节日主题现在可以由站长给全站切换，系统管理页也分成了系统信息、系统公告、系统配置三个标签。",
+  "summary_en": "The site owner can now switch the holiday theme for everyone, and System Management is split into Info, Announcements and Configuration tabs."
 }

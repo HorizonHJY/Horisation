@@ -270,7 +270,7 @@ try {
         } else if (method === 'DELETE') rows = rows.filter(row => row.id !== 'created')
         return json({ ok: true, announcement: rows.find(row => row.id === 'created') })(route)
       })
-      await page.goto(server.base + '/admin/system', { waitUntil: 'networkidle' })
+      await page.goto(server.base + '/admin/system#notices', { waitUntil: 'networkidle' })
       const section = page.getByTestId('announcements-section'), form = page.getByTestId('announcement-form')
       await section.waitFor()
       for (const status of ['visible', 'scheduled', 'expired', 'archived']) {

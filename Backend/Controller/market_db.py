@@ -23,7 +23,7 @@ from sqlalchemy import (
     UniqueConstraint, Index, or_, and_, case, select, union_all, inspect,
 )
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import aliased, column_property, declarative_base, selectinload, sessionmaker, relationship
 
 from Backend.Service.recurrence import advance_due, parse_days
@@ -312,6 +312,14 @@ class Category(Base):
     icon     = Column(String(50),  nullable=False, default='fa-tag')
 
 
+class SiteSetting(Base):
+    """One value for the whole site, by name. No row = the default."""
+    __tablename__ = 'site_settings'
+
+    key   = Column(String(50),  primary_key=True)
+    value = Column(String(200), nullable=False)
+
+
 # Fixed memo types (slug -> Font Awesome icon). The slug is what the `type`
 # column stores; labels live in the frontend dictionary. `todo` was folded
 # into `general` by _migrate_memo_repeat, so it is not in this list.
@@ -408,7 +416,15 @@ class MarketMeetup(Base):
 
 def init_db():
     """Create tables if they don't exist. Called once at app startup."""
-    Base.metadata.create_all(engine)
+    # create_all looks first and creates second: a worker that loses the race for
+    # a new table looks again (as in poll_db).
+    for attempt in range(5):
+        try:
+            Base.metadata.create_all(engine)
+            break
+        except OperationalError as exc:
+            if 'already exists' not in str(exc).lower() or attempt == 4:
+                raise
     _migrate_columns()
     _migrate_memo_due_time()
     _migrate_memo_repeat()
@@ -917,6 +933,23 @@ def db_create_user(username: str, password: str, role: str,
         s.commit()
         s.refresh(u)
         return _user_to_dict(u)
+
+
+def get_site_theme() -> str:
+    """The holiday theme Horizon chose for everyone; 'auto' follows the calendar,
+    also when it can't be read: check-session must not fail over a decoration."""
+    try:
+        with Session() as s:
+            row = s.get(SiteSetting, 'site_theme')
+            return row.value if row else 'auto'
+    except OperationalError:
+        return 'auto'
+
+
+def set_site_theme(theme: str) -> None:
+    with Session() as s:
+        s.merge(SiteSetting(key='site_theme', value=theme))
+        s.commit()
 
 
 def db_get_user(username: str) -> Optional[dict]:

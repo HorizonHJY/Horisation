@@ -1,8 +1,9 @@
 /**
  * The holiday table: the one place a holiday is declared.
  *
- * To add a holiday, add one entry here and one folder with its decorations.
- * Nothing else changes — `active.js` decides, `HolidayDecor.jsx` mounts.
+ * To add a holiday, add one entry here, one folder with its decorations and its
+ * name in the two dictionaries (`system.theme.<id>`). Nothing else changes —
+ * `active.js` decides, `HolidayDecor.jsx` mounts, System → Configuration lists it.
  *
  *   id      also the value of the preview parameter (?holiday=<id>)
  *   yearly  ['MM-DD', 'MM-DD'], first and last day, the same every year

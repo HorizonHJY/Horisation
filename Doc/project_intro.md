@@ -97,7 +97,7 @@ Images are stored in Cloudflare R2; only the public URL is kept in the database.
 | Travel Planner | `/travel` | All (vip+ until 2026-09-20) | Multi-day itinerary planner, shareable 6-char plan id; public guides anyone can browse and members can copy from ([travel.md](travel.md)) |
 | Bill Split | `/bill-split` | horizon, admin, svip, vip | Bill splitting, shareable 6-char bill id |
 | Admin | `/admin` | admin permission | User management (create, edit, reset password, delete, role) + invite code management: create, extend, delete (horizon only) |
-| System Management | `/admin/system` | admin permission | Manage market category list (slug, label, order, active toggle) |
+| System Management | `/admin/system` | admin permission | Three tabs, kept in the address: `#info` (version, activity), `#notices` (feature poll, site announcements; horizon only), `#config` (site theme, horizon only; market category list; database download) |
 
 > `Gomoku.jsx` (local 2-player) exists under `pages/fun/` but has **no route and no
 > nav entry** — it is currently unreachable. It used to be listed here as

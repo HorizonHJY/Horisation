@@ -279,6 +279,17 @@ via `user_manager.py` public API.
 
 ---
 
+### Table: `site_settings`
+
+One row per setting of the whole site.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| key | VARCHAR(50) | PK — `site_theme` |
+| value | VARCHAR(200) | For `site_theme`: `auto`, `none` or a holiday id. No row = `auto`. See [holidays.md](holidays.md) |
+
+---
+
 ### Table: `categories`
 
 | Column | Type | Notes |
