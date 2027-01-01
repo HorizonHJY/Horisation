@@ -124,7 +124,7 @@ button.cp-title { min-height: var(--tap-min); }
   .cp-page { --cp-head: 0px; }
 }
 @media (min-width: 992px) {
-  .cp-play { --cp-size: min(720px, 100vh - 288px, 100% - 368px); grid-template-columns: var(--cp-size) minmax(320px, 560px); grid-template-rows: auto auto 1fr; gap: 24px 48px; }
+  .cp-play { --cp-size: min(720px, max(420px, 100vh - 288px), 100% - 368px); grid-template-columns: var(--cp-size) minmax(320px, 560px); grid-template-rows: auto auto 1fr; gap: 24px 48px; }
   .cp-stage { grid-area: 1 / 1 / 4 / 2; align-self: start; }
   .cp-top { gap: 24px; }
   .cp-rules { justify-content: flex-start; gap: 24px; }
