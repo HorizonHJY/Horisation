@@ -1,0 +1,194 @@
+/* Truth or Dare, the table (Table.jsx). --u is 1/354 of a card's width: every
+   size on a card is a number of them, so the whole table scales as one. It is
+   as wide as the page, and on a short screen as tall as the room between the
+   top bar and the dock. */
+.tod-page.tod-table {
+  --bleed: 36px;
+  --room: calc(100vh - var(--topbar-h) - 188px);
+  --u: max(.9px, min(1.2px, calc(var(--room) / 582)));
+  width: auto;
+  margin: 0 calc(-1 * var(--bleed));
+  padding-right: var(--bleed);
+  padding-left: var(--bleed);
+  padding-bottom: 32px;
+  overflow: hidden;   /* cards leave sideways */
+}
+.tod-table .page-head { justify-content: flex-start; flex-wrap: nowrap; }
+.tod-table .page-head__actions { order: -1; }
+.tod-stack {
+  position: relative;
+  width: calc(var(--u) * 354);
+  height: calc(var(--u) * 582);
+  --shade: 0 2px 8px rgba(61, 40, 20, .2);
+  --ink: #2b1a14;
+}
+.tod-stack img { display: block; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+.tod-fill { width: 100%; height: 100%; }
+
+/* ── Face down: two landscape cards ── */
+.tod-page .tod-land {
+  --y: 0px; --turn: 0deg; --size: 1;
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: calc(var(--u) * 283);
+  border-radius: calc(var(--u) * 20);
+  box-shadow: var(--shade);
+  transform: perspective(1300px) translateY(var(--y)) rotateY(var(--turn)) scale(var(--size));
+  transition: transform .43s ease-out .43s, opacity .1s .43s;
+}
+.tod-page .tod-land--dare { top: calc(var(--u) * 299); }
+.tod-title { position: absolute; top: calc(var(--u) * 28); left: calc(var(--u) * 16); width: calc(var(--u) * 168); }
+.tod-page .tod-land.is-turned {
+  --y: calc(var(--u) * 149.5); --turn: 90deg; --size: 1.12;
+  z-index: 3; visibility: hidden;
+  transition: transform .43s ease-in, visibility 0s .43s;
+}
+.tod-page .tod-land--dare.is-turned { --y: calc(var(--u) * -149.5); }
+.tod-page .tod-land.is-away {
+  opacity: 0; pointer-events: none;
+  transform: translate(calc(var(--u) * 430), calc(var(--u) * 20)) rotate(9deg);
+  transition: transform .45s ease-in .05s, opacity .2s ease-in .3s;
+}
+.tod-page .tod-land:active { --size: .98; }
+
+/* ── Face up: one portrait card over the whole stack ── */
+.tod-hand, .tod-face, .tod-pile, .tod-rise {
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: 100%;
+  border-radius: calc(var(--u) * 20);
+}
+.tod-hand {
+  --dx: 0;
+  z-index: 2;
+  outline: 0;
+  touch-action: pan-y;
+  cursor: grab;
+  transform: translateX(calc(var(--dx) * 1px)) rotate(calc(var(--dx) * .047deg));
+  transition: transform .5s cubic-bezier(.2, 1.5, .4, 1);
+}
+.tod-hand.is-held { cursor: grabbing; transition: none; animation: none; }
+.tod-hand.is-thrown {
+  z-index: 3; visibility: hidden; pointer-events: none; opacity: 0;
+  transform: translate(calc(var(--dx) * 1px - var(--u) * 420), calc(var(--u) * 30)) rotate(-20deg);
+  transition: transform .34s ease-out, opacity .14s ease-in .2s, visibility 0s .34s;
+}
+.tod-hand.is-closed { z-index: 4; pointer-events: none; }
+/* Until somebody has swiped, the card shows by itself that it slides. */
+.tod-hand.is-open.is-cue:not(.is-held) { animation: tod-cue 1s ease-in-out 1.5s; }
+@keyframes tod-cue { 50% { transform: translateX(calc(var(--u) * -34)) rotate(-2.2deg); } }
+
+.tod-face, .tod-pile, .tod-rise { box-shadow: var(--shade); }
+.tod-hand { --from: calc(var(--u) * -149.5); }
+.tod-hand--dare { --from: calc(var(--u) * 149.5); }
+.tod-face { animation: tod-open .43s ease-out .42s both; }
+.tod-face.is-next { animation: tod-up .35s ease-out .44s both; }
+.tod-rise { transform: perspective(1300px) rotateY(90deg); animation: tod-down .35s ease-in .1s both; }
+.is-closed .tod-face {
+  visibility: hidden;
+  transform: perspective(1300px) translateY(var(--from)) rotateY(-90deg) scale(.545);
+  animation: tod-close .43s ease-in both;
+}
+@keyframes tod-open { from { transform: perspective(1300px) translateY(var(--from)) rotateY(-90deg) scale(.545); } to { transform: perspective(1300px) translateY(0) rotateY(0deg) scale(1); } }
+@keyframes tod-close { from { visibility: visible; transform: perspective(1300px) translateY(0) rotateY(0deg) scale(1); } }
+@keyframes tod-up { from { transform: perspective(1300px) rotateY(-90deg); } }
+@keyframes tod-down { from { transform: perspective(1300px) rotateY(0deg); } }
+
+/* The two backs underneath slide out once the card lies flat. */
+.tod-pile { z-index: 1; visibility: hidden; transition: transform .16s, visibility 0s .16s; }
+.tod-pile.is-out { visibility: visible; transition: transform .4s ease-out .85s, visibility 0s .85s; }
+.tod-pile--0.is-out { transform: translateX(calc(var(--u) * 3)) rotate(1.4deg); }
+.tod-pile--1.is-out { transform: translateX(calc(var(--u) * -2)) rotate(-1.5deg); }
+
+.tod-mark { position: absolute; top: calc(var(--u) * 48); left: calc(var(--u) * 119); width: calc(var(--u) * 116); filter: drop-shadow(calc(var(--u) * 5) calc(var(--u) * 6) 0 #6a1a1b2e); }
+.tod-hand--dare .tod-mark { top: calc(var(--u) * 56); left: calc(var(--u) * 142); width: calc(var(--u) * 70); filter: drop-shadow(calc(var(--u) * 5) calc(var(--u) * 6) 0 #0f1a3633); }
+.tod-q {
+  position: absolute; top: calc(var(--u) * 176); left: calc(var(--u) * 32);
+  width: calc(var(--u) * 290); height: calc(var(--u) * 248);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-serif-cn); font-weight: 700;
+  font-size: calc(var(--u) * 28); line-height: calc(var(--u) * 44);
+  white-space: nowrap;
+  user-select: none; -webkit-user-select: none;
+}
+.tod-q i { display: inline-block; width: 0; font-style: normal; }
+.tod-page .tod-seal {
+  position: absolute; top: calc(var(--u) * 440); left: calc(var(--u) * 129);
+  width: calc(var(--u) * 96); height: calc(var(--u) * 96);
+  border-radius: 50%;
+  transition: transform .14s;
+}
+.tod-page .tod-seal:active { transform: scale(.88); }
+.tod-seal img { width: 100%; filter: drop-shadow(calc(var(--u) * 3) calc(var(--u) * 4) 0 #2b1a1426); }
+/* The swipe for a keyboard or a screen reader: on screen only while focused. */
+.tod-page .tod-skip {
+  position: absolute; right: calc(var(--u) * 32); bottom: calc(var(--u) * 32);
+  padding: 0 12px; border-radius: 24px;
+  background: var(--ink); color: #fdf8ec;
+  opacity: 0; pointer-events: none;
+}
+.tod-page .tod-skip:focus-visible { opacity: 1; pointer-events: auto; }
+
+/* ── The fuse of a timed dare ── */
+.tod-fuse { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: visible; }
+.tod-tag {
+  position: absolute; top: calc(var(--u) * -16); left: calc(var(--u) * 145);
+  width: calc(var(--u) * 64); height: calc(var(--u) * 64);
+  display: grid; place-items: center;
+}
+.tod-tag > * { grid-area: 1 / 1; }
+.tod-tag img { width: 100%; }
+.tod-tag b { position: relative; color: var(--ink); font: 700 calc(var(--u) * 24)/1 var(--font-display); font-variant-numeric: lining-nums tabular-nums; }
+.tod-tag.is-out { animation: tod-ring .7s ease-out; }
+@keyframes tod-ring { 15%, 45%, 75% { transform: rotate(-9deg) scale(1.16); } 30%, 60%, 90% { transform: rotate(9deg) scale(1.16); } }
+
+/* ── 18+: three cards to throw away ── */
+.tod-spares { position: absolute; right: 0; bottom: calc(100% + 24px); display: flex; gap: 8px; }
+.tod-spares span { position: relative; display: block; width: 32px; height: 41px; }
+.tod-spares img { position: absolute; top: 0; left: 0; width: 100%; opacity: 0; }
+.tod-spares img:last-child { z-index: 1; opacity: 1; }
+.tod-spares .is-top img:last-child { transform: translate(calc(var(--pull, 0) * -4px), calc(var(--pull, 0) * 8px)) rotate(calc(var(--pull, 0) * -12deg)) scale(calc(1 + var(--pull, 0) * .12)); }
+.tod-spares :is(.is-top, .is-spent) img:first-child { opacity: 1; }
+.tod-spares .is-spent img:last-child { opacity: 0; animation: tod-drop .5s ease-in; }
+@keyframes tod-drop { from { opacity: 1; transform: translate(-4px, 8px) rotate(-12deg) scale(1.12); } to { opacity: 0; transform: translate(-24px, 80px) rotate(-36deg) scale(.92); } }
+.tod-spares.is-empty { animation: tod-shake .5s ease-out; }
+@keyframes tod-shake { 15%, 55% { transform: translateX(-4px); } 35%, 75% { transform: translateX(4px); } }
+
+/* ── Stars on the finished card ── */
+.tod-ribbon {
+  position: absolute; z-index: 5; top: calc(var(--u) * 236); left: calc(var(--u) * 39);
+  width: calc(var(--u) * 276); height: calc(var(--u) * 60);
+  padding: calc(var(--u) * 8) calc(var(--u) * 28);
+  display: flex;
+  filter: drop-shadow(0 2px 4px rgba(43, 26, 20, .3));
+  animation: tod-arrive .45s cubic-bezier(.2, 1.5, .4, 1) 1.1s both;
+}
+.tod-ribbon--dare { top: calc(var(--u) * 535); }
+.tod-ribbon .tod-fill { position: absolute; top: 0; left: 0; }
+.tod-page .tod-star { position: relative; width: calc(var(--u) * 44); height: calc(var(--u) * 44); min-height: 0; }
+.tod-star img { position: absolute; top: 0; left: 0; width: 100%; }
+.tod-star img + img { animation: tod-light .3s ease-out; }
+.tod-ribbon.is-rated { visibility: hidden; pointer-events: none; animation: tod-leave .35s ease-in 1s both; }
+@keyframes tod-arrive { from { opacity: 0; visibility: hidden; transform: translateY(14px) scale(.7); } }
+@keyframes tod-leave { from { visibility: visible; } to { opacity: 0; transform: translateY(10px); } }
+@keyframes tod-light { from { opacity: 0; transform: scale(1.5); } }
+
+[data-theme="dark"] .tod-stack { --shade: 0 2px 8px rgba(0, 0, 0, .5); }
+[data-theme="dark"] .tod-spares :is(.is-top, .is-spent) img:first-child { opacity: 0; }
+[data-theme="dark"] .tod-spares :is(.is-top, .is-spent) img:nth-child(2) { opacity: 1; }
+
+@media (max-width: 767.98px) {
+  .tod-page.tod-table {
+    --bleed: 18px;
+    --room: calc(100vh - var(--topbar-h) - 114px - var(--dock-clear, 88px));
+    --u: min(calc((100vw - 36px) / 354), max(.68px, calc(var(--room) / 582)));
+    margin-bottom: -38px;   /* the dock's spacer follows; 16px stay for the ribbon */
+    padding-bottom: 16px;
+  }
+  /* The room that is there while the browser shows its bars, so nothing jumps. */
+  @supports (height: 1svh) { .tod-page.tod-table { --room: calc(100svh - var(--topbar-h) - 114px - var(--dock-clear, 88px)); } }
+  .tod-table .page-head__actions { display: none; }
+  .tod-spares { right: calc((var(--u) * 354 - 100vw + 36px) / 2); }   /* the page's edge */
+}
+@media (max-width: 340px) { .tod-spares { gap: 4px; } }
+@media (prefers-reduced-motion: reduce) { .tod-spark { display: none; } }
