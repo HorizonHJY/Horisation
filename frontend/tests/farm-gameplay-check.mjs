@@ -60,7 +60,7 @@ async function setup(context, lang, { twelve = false } = {}) {
       if (state.failHistory) { state.failHistory = false; return reply({ ok: false, code: 'RATE_LIMITED' }, 429) }
       return reply({ crop, days, today: DAY, points: history(crop, days).slice(-({ wheat: 4, soybean: 1 }[crop] || days)) })
     }
-    if (endpoint === 'warehouse') return reply({ items: [{ crop: 'wheat', quantity: me.warehouse_count, today_price: 2, is_hot: true }], total: me.warehouse_count, cap: 200 })
+    if (endpoint === 'warehouse') return reply({ items: [{ crop: 'wheat', quantity: me.warehouse_count - 12, today_price: 2, is_hot: true }, { crop: 'corn', quantity: 12, today_price: priceOn('corn', 0), is_hot: false }], total: me.warehouse_count, cap: 200 })
     if (endpoint === 'friends') return reply({ friends: [{ username: 'pal', display_name: 'Pal', has_ripe: true, ripe_count: 1 }] })
     if (endpoint === 'u/pal') return reply({ owner: { username: 'pal', display_name: 'Pal' }, plots: [plot(0, 'carrot', 'ripe', { stealable: true, stolen_by_me: false }), ...[1, 2, 3, 4, 5].map(s => plot(s))], steals_today: 0, steal_cap: 10 })
     if (endpoint === 'log') return reply({ events: [] })
@@ -97,11 +97,11 @@ async function sane(page, label) {
       const css = getComputedStyle(el), fg = blend(rgb(el.closest('svg') ? css.fill : css.color), bg)
       return (Math.max(lum(fg), lum(bg)) + .05) / (Math.min(lum(fg), lum(bg)) + .05)
     }
-    const texts = [...document.querySelectorAll('.farm-harvest-all button, .farm-harvest-all p, .farm-shop p, .farm-shop button, .farm-unlock *, .farm-xp-guide *, .farm-history *, .farm-price-toggle span')]
+    const texts = [...document.querySelectorAll('.farm-harvest-all button, .farm-harvest-all p, .farm-shop p, .farm-shop button, .farm-unlock *, .farm-xp-guide *, .farm-history *, .farm-price-toggle, .farm-price-toggle span')]
       .filter(e => e.getClientRects().length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
     return {
       overflow: document.documentElement.scrollWidth > innerWidth + 1,
-      clipped: [...document.querySelectorAll('.farm-unlock, .farm-shop-status, .farm-harvest-all, .farm-history, .farm-xp-guide, .farm-prices td, .farm-prices th')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className || e.tagName),
+      clipped: [...document.querySelectorAll('.farm-unlock, .farm-shop-status, .farm-harvest-all, .farm-history, .farm-stock, .farm-xp-guide, .farm-prices td, .farm-prices th')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className || e.tagName),
       faint: texts.map(e => ({ text: e.textContent.trim().slice(0, 50), ratio: +ratio(e).toFixed(2) })).filter(e => e.ratio < 4.5),
       placeholders: document.querySelector('.farm-page').innerText.match(/\{\w+\}|farm\.[a-zA-Z]+\.[a-zA-Z.]+/g),
     }
@@ -283,6 +283,28 @@ async function run(lang, width, theme) {
   await toggle('soybean').click()
   assert.equal(await page.locator('.farm-price-detail').count(), 0)
   assert.equal(await page.locator('.farm-history, .farm-history *').evaluateAll(els => els.filter(e => getComputedStyle(e).animationName !== 'none').length), 0)
+
+  // ── Warehouse: the same chart under each product ──
+  await tab('warehouse')
+  const stock = slug => page.locator(`.farm-stock:has(#farm-qty-${slug})`), opener = slug => stock(slug).locator('.farm-price-toggle')
+  const cardHeight = slug => stock(slug).evaluate(e => Math.round(e.getBoundingClientRect().height))
+  await opener('corn').waitFor(); await settle(page)
+  await sane(page, `${tag} stock`); await shot('stock')
+  const closed = await cardHeight('wheat')
+  await opener('corn').click(); await stock('corn').locator('[role="slider"]').waitFor(); await settle(page)
+  assert.equal(await opener('corn').getAttribute('aria-expanded'), 'true')
+  const week = history('corn', 7).map(p => p.price)
+  assert.deepEqual((await stock('corn').locator('.farm-history-stats dd').allInnerTexts()).slice(0, 3).map(Number), [week.at(-1), Math.min(...week), Math.max(...week)], `${tag}: same numbers as the price board`)
+  assert.equal(await cardHeight('wheat'), closed, `${tag}: the card beside an open one keeps its height`)
+  await sane(page, `${tag} stock open`); await shot('stock-open')
+  await stock('corn').locator('[data-days="30"]').click()
+  await page.waitForFunction(() => document.querySelector('.farm-stock [role="slider"]')?.getAttribute('aria-valuemax') === '29')
+  await stock('corn').locator('summary').click(); await sane(page, `${tag} stock table`)
+  await opener('wheat').click(); await stock('wheat').locator('[role="slider"]').waitFor()
+  assert.equal(await page.locator('.farm-stock .farm-history').count(), 2, `${tag}: products open one by one`)
+  await opener('corn').click(); await opener('wheat').click()
+  assert.equal(await page.locator('.farm-stock .farm-history').count(), 0)
+  assert.equal(state.requests.filter(r => r.endpoint === 'sell').length, 0, `${tag}: looking at a price sells nothing`)
   await done(tag)
   console.log('PASS', tag)
 }
