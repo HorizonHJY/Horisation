@@ -55,7 +55,7 @@ Browser → Cloudflare → Nginx → Gunicorn (port 8000) → Flask (API only)
 | `Backend/Controller/friends_socket.py` | **The app's only `connect`/`disconnect` handler** plus private chat and the push helpers. python-socketio keys handlers by event name, so a second `@socketio.on('connect')` anywhere would silently replace this one — put per-connection work here instead. |
 | `Backend/Controller/socketio_instance.py` | Shared `socketio` object and the sid→user registry that the single connect handler fills (`user_for_sid`) |
 | `Backend/Service/gomoku.py` / `Backend/Controller/gomoku_db.py` / `game_controller.py` | **Online Gomoku.** Pure rules (state machine, server clock passed in; points and ranks in `gomoku_rank.py`) / storage under `BEGIN IMMEDIATE` with `game_presence` leases and the additive `game_rooms` migration; the write that ends a ranked game also pays it (`gomoku_scores`, the only record of points) / thin `game_*` Socket.IO events plus a one-second deadline worker. One HTTP route: `GET /api/game/leaderboard`. Disconnects arrive through `socketio_instance.on_disconnect`, never a second handler. Rules, events and tests: `Doc/gomoku.md`. |
-| `Backend/Controller/cat_puzzle_db.py` / `cat_puzzle_controller.py` | **Cats in Place** (`/api/cat-puzzle/*`). Puzzles from `Backend/data/cat_levels.json` (5 starter, 100 levels, 366 daily; levels written by `scripts/build-cat-levels.mjs`, never by hand), tables `cat_clears` and `cat_dailies`, answers checked, the level each person is at, five levels every six hours, the daily clock, both leaderboards. See `Doc/cat-puzzle.md`. |
+| `Backend/Controller/cat_puzzle_db.py` / `cat_puzzle_controller.py` | **Cats in Place** (`/api/cat-puzzle/*`). Puzzles from `Backend/data/cat_levels.json` (5 starter, 100 levels, 366 daily; levels written by `scripts/build-cat-levels.mjs`, never by hand), tables `cat_clears` and `cat_dailies`, answers checked, the level each person is at, twenty levels every six hours, the daily clock, both leaderboards. See `Doc/cat-puzzle.md`. |
 | `Backend/Controller/travel_controller.py` / `travel_db.py` / `travel_guide_db.py` | `/api/travel/*` — multi-day itinerary planner, shareable 6-char plan id (**it edits: never expose it publicly**). **Public guides** (`travel_guides`): a snapshot of one trip, published by its creator, browsed by anyone, found through country and city dropdowns that list only places with a guide; members copy the whole guide, one day or one entry through `copy_from`. The public fields are the lists in `_card` / `_snapshot`. A trip has an optional place (`travel_plans.country` / `city`, checked by `travel_guide_db.check_place`; US → a state) and an optional `intro`, separate from its guide's. Its members are its bill's members: `bill_db` keeps `travel_plan_members` in step. See `Doc/travel.md`. |
 | `Backend/Controller/public_pages.py` / `Backend/Service/place_names.py` / `site_intro.py` | **What a reader without JavaScript gets, and the preview card of a shared link** (`/u/<name>`, `/market`, `/market/l/<id>`, `/t/<id>`; card pictures are full addresses, PNG or JPEG, so a new preset avatar needs `scripts/build_avatar_png.sh`). `/` and `/home` (the site's introduction in zh and en, `site_intro.py`: short and general on purpose), `/travel/guides` and `/travel/guides/:id` are `index.html` with the page's head tags and its escaped text inside `#root` (hidden once scripts run, replaced by React), the same for every visitor; `/sitemap.xml`, `/robots.txt`, `/llms.txt`. Everything is read as a visitor: guides through `travel_guide_db`, whose field lists decide; a profile, a listing and a trip (name and number of days, for whoever has the link) show only the fields named in their function. Training crawlers: `NO_TRAINING_BOTS`. See `Doc/travel.md`. |
 | `frontend/src/pages/BillSplit.jsx` / `frontend/src/components/BillMembersPanel.jsx` (also the travel planner's Members tab) / `BillMembersTable.jsx` | Members, expenses and settlement. Use `members_view` for accounts and guests, with legacy fallback in `lib/billMembers.js`. |
@@ -412,7 +412,7 @@ Login required. `cats` is the column of the cat in each row. Details: `Doc/cat-p
 
 | Method | Path | What it does |
 |--------|------|--------------|
-| GET | `/level` | The level I am at, or when the next ones open (five every six hours) |
+| GET | `/level` | The level I am at, or when the next ones open (twenty every six hours) |
 | POST | `/level/<level>` | `{cats}`: clear it, answers with the next |
 | GET / POST | `/daily` | Today's puzzle if I opened it / open it, which starts the clock |
 | POST | `/daily/clear` | `{day, cats}`: the first clear sets the time |
@@ -444,8 +444,9 @@ Login required. 2–10 players, one phone each. Rules, missed turns and states: 
 - `GET /prompts?level=` · `POST /draw` · `POST /rate` · `GET /stats`
 - `adult` 档在页面上写 18+；`random` 也会抽到它。每台设备第一次点这两个中的任何一个时确认一次（localStorage `archbay.tod.adult_ok`）
 - 表：`tod_draws`、`tod_ratings`；题库 `Backend/data/tod_prompts.json`（376 条，六个池各至少 60 条不重复；只有中文 `text`）。**旧 ID 不能改、不能换题意**：评分按 ID 存，`tests/fixtures/tod_legacy_prompts.json` 锁着最早的 128 条。意思相同的旧题用 `same_as` 指到同一条，抽题时算一道；新题不许用 `same_as`，重复就换掉
-- 抽题在 `frontend/src/lib/todDeal.js`（纯函数，测试 `todDeal.test.js`）：翻开才算用过；重新发牌、换难度都不清空；某一档的真心话或大冒险用完，只洗那一堆，并避开刚出过的。题库检查 `tests/test_tod_bank.py`
-- 页面 `/fun/truth-or-dare`
+- 抽题在 `frontend/src/lib/todDeal.js`（纯函数，测试 `todDeal.test.js`）：翻开才算用过，换牌、换难度都不清空；某一档的真心话或大冒险用完，只洗那一堆，并避开最近看过的一半。题库检查 `tests/test_tod_bank.py`
+- 页面 `/fun/truth-or-dare`（`pages/TruthOrDare.jsx` 选难度，`pages/tod/Table.jsx` 牌桌，爱心和雷雨是 `pages/tod/Scenes.jsx` 的 `CardArt`）：真心话在上、大冒险在下，翻一张另一张退场；点牌上的按钮完成，左滑丢掉换下一张，只有 `adult` 档限 3 次；完成后约三次里有一次出星星，不点也能继续。**牌以外不加按钮，哪里都不加说明文字**，能左滑靠牌自己动一下来表示。牌上所有尺寸用 `--u`；题目分行在 `lib/todLines.js`，一张牌最多 5 行、每行 10 个字
+- 改完跑 `frontend/tests/tod-deal-check.mjs`
 
 ### Farm `/api/farm/`
 

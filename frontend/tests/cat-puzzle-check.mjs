@@ -1,6 +1,6 @@
 // The cat puzzle in a real browser (mocked API), at 390 and 1440, light and
 // dark: taps, double taps, a finger drawn over cells and back, the cues, hearts, a cleared level,
-// the wait after five, the daily clock, the leaderboards, and a page that neither
+// the wait after twenty, the daily clock, the leaderboards, and a page that neither
 // scrolls nor zooms under the finger.
 //
 //   PLAYWRIGHT_MODULE=… [ENGINE=webkit] [SHOT_DIR=…] node tests/cat-puzzle-check.mjs
@@ -23,7 +23,7 @@ const answerOf = regions => solutions({ n: Math.sqrt(regions.length), regions },
 const FIVE = Object.values(start), LEVELS = [...FIVE, ...levels]
 /** The nth level somebody plays, as the server gives it. Numbers start at 101 after the five. */
 const nth = n => ({ level: n > 5 ? 95 + n : Number(Object.keys(start)[n - 1]), regions: LEVELS[n - 1], ...(n > 5 ? { number: n - 5 } : { number: n, of: 5 }) })
-const REST = { limit: 5, opens_at: Date.parse('2027-01-01T00:00:00Z') }                         // 18:00 in Chicago, and past
+const REST = { limit: 20, opens_at: Date.parse('2027-01-01T00:00:00Z') }                         // 18:00 in Chicago, and past
 const BIG = LEVELS.findIndex(l => l.length === 81) + 1
 const PEOPLE = ['Mia', 'Leo', 'Ana', 'Kai', 'Zoe'].map((display_name, i) => ({ username: display_name.toLowerCase(), display_name, avatar_url: null, place: i + 1 }))
 
@@ -212,18 +212,18 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
     await shot('5-nine-by-nine')
   }, { theme, at: BIG })
 
-  await scenario('five cleared', width, async ({ page, board, check, shot, solve, server: s }) => {
-    await solve(LEVELS[9])
+  await scenario('twenty cleared', width, async ({ page, board, check, shot, solve, server: s }) => {
+    await solve(LEVELS[24])
     await page.locator('.cp-foot .btn').first().click()
     const cover = page.locator('.cp-cover')
     await cover.waitFor()
     const says = (await cover.innerText()).trim()
-    check(await board.count() === 0 && says === '这 5 关闯完了，18:00 再来', `it says ${says}`)
-    await shot('6-five-cleared')
+    check(await board.count() === 0 && says === '这 20 关闯完了，18:00 再来', `it says ${says}`)
+    await shot('6-twenty-cleared')
     s.rest = null
     await board.waitFor({ timeout: 20_000 })                                       // the page asks again by itself
-    check(await page.locator('.cp-title').innerText() === '第 6 关', 'the sixth level does not follow')
-  }, { theme, at: 10, rest: 11 })
+    check(await page.locator('.cp-title').innerText() === '第 21 关', 'the next level does not follow')
+  }, { theme, at: 25, rest: 26 })
 
   await scenario('the daily puzzle', width, async ({ page, check, shot, solve, posts, server: s }) => {
     const begin = page.locator('.cp-cover .btn')

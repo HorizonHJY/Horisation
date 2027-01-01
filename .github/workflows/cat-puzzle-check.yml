@@ -10,7 +10,6 @@ on:
       - frontend/src/lib/catArt.js
       - frontend/src/lib/catPuzzle.js
       - frontend/src/lib/catSound.js
-      - frontend/src/lib/sound.js
       - frontend/src/components/SoundButton.jsx
       - frontend/src/lib/gomokuArt.js
       - Backend/data/cat_levels.json

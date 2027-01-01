@@ -1,8 +1,8 @@
 {
-  "version": "1.1.65",
-  "display": "1.1.65",
-  "git_sha": "75089012",
-  "released_at": "2027-01-01T21:06:22Z",
-  "summary_zh": "在宠物页就能去好友家看猫，每天可以摸一次。",
-  "summary_en": "Visit your friends' cats right from the pet page and pat each one once a day."
+  "version": "1.1.68",
+  "display": "1.1.68",
+  "git_sha": "614f292e",
+  "released_at": "2027-01-01T21:56:45Z",
+  "summary_zh": "猫猫归位的闯关换成 100 道更难的新题，一关接一关自动出，每 6 小时最多闯 20 关；加了音效，从叉上再划一次就能擦掉。",
+  "summary_en": "Cats in Place has 100 new, harder levels, handed out one after another, twenty every six hours. It now has sound, and swiping from a cross clears crosses."
 }
