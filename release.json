@@ -1,8 +1,8 @@
 {
-  "version": "1.1.60",
-  "display": "1.1.60",
-  "git_sha": "592b7b38",
-  "released_at": "2027-01-01T20:02:27Z",
-  "summary_zh": "玩乐里多了第四个游戏「猫猫归位」：100 关猫猫逻辑题，每天一道限时挑战，还有两个排行榜。",
-  "summary_en": "A fourth game in Fun: Cats in Place, with 100 levels, a daily puzzle against the clock and two leaderboards."
+  "version": "1.1.61",
+  "display": "1.1.61",
+  "git_sha": "545e1cd9",
+  "released_at": "2027-01-01T20:17:25Z",
+  "summary_zh": "宠物页可以选让不让小猫在网站里到处跑；有节日主题时，小猫待在宠物页。",
+  "summary_en": "Choose on the pet page whether your cat roams the site; during a holiday theme it stays on the pet page."
 }
