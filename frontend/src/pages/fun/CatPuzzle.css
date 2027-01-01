@@ -79,7 +79,7 @@ button.cp-title { min-height: var(--tap-min); }
 
 /* ── Levels ────────────────────────────────────────────────── */
 .cp-levels { display: grid; gap: 24px; }
-.cp-group h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 1rem; font-weight: 700; }
+.cp-group h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-family: inherit; font-size: 1rem; font-weight: 700; }
 .cp-group h3 span { font-weight: 500; color: var(--text-secondary); }
 .cp-group h3 strong { margin-left: auto; font-weight: 600; color: var(--text-secondary); }
 .cp-group__levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
@@ -107,7 +107,7 @@ button.cp-title { min-height: var(--tap-min); }
     --cp-size: min(100%, max(260px, var(--cp-free) - var(--cp-rule)));
     justify-content: center; gap: 12px;
   }
-  .cp-top { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  .cp-top { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 44px auto; align-items: center; }
   .cp-head { display: contents; }
   .cp-title, .cp-clock { font-size: 1.1rem; }
   .cp-day { gap: 8px; }

@@ -60,5 +60,6 @@ jobs:
           sudo apt-get install -y webp >/dev/null
           cd "$RUNNER_TEMP/cat-puzzle"
           for f in *.png; do cwebp -quiet -q 80 "$f" -o "${f%.png}.webp"; done
+          shopt -s nullglob
           for f in *.webp *.webm; do echo "@@$f"; base64 -w 4000 "$f"; done
           echo "@@end"

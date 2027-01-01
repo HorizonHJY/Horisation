@@ -21,6 +21,9 @@ const { levels, daily } = JSON.parse(readFileSync(path.join(REPO, 'Backend/data/
 const answerOf = regions => solutions({ n: Math.sqrt(regions.length), regions }, 1)[0]
 const PEOPLE = ['Mia', 'Leo', 'Ana', 'Kai', 'Zoe'].map((display_name, i) => ({ username: display_name.toLowerCase(), display_name, avatar_url: null, place: i + 1 }))
 
+/** Waits with frames running: an idle headless WebKit draws none, so nothing would move. */
+const frames = (page, ms) => page.evaluate(ms => new Promise(done => { const end = performance.now() + ms, f = () => performance.now() < end ? requestAnimationFrame(f) : done(); f() }), ms)
+
 const server = await ensureServer()
 const browser = await launchBrowser((await loadPlaywright())[ENGINE])
 const rows = []
@@ -109,7 +112,8 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
   await scenario('a level', width, async ({ page, check, shot, tap, cat, swipe, solve, mark, state, hearts, posts, cells, board }) => {
     await board.waitFor()
     check(await page.locator('.cp-demo').count() === 1, 'no hand on a first visit')
-    await sleep(3600)
+    await frames(page, 4000)
+    check(Number(await page.locator('.cp-demo__cross').last().evaluate(e => getComputedStyle(e).opacity)) > .5, 'the hand draws no crosses')
     await shot('1-first-visit')
     await tap(WRONG[0])
     check(await mark(WRONG[0]) === 'cross', 'a tap is no cross')
@@ -209,16 +213,15 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark']) {
 for (const [width, height] of [[390, 844], [390, 750], [390, 664], [1440, 900]]) {
   await scenario(`fits ${height}`, width, async ({ page, board, shot, check }) => {
     await board.waitFor()
-    await sleep(1000)
-    const probe = await page.evaluate(() => new Promise(done => { let n = 0; const f = () => { n++; requestAnimationFrame(f) }; f(); setTimeout(() => { const d = document.querySelector('.glass-dock'); done(`frames ${n} ${document.visibilityState} ${d?.className} ${d && getComputedStyle(d).opacity}`) }, 1000) }))
+    await frames(page, 600)
     const { bottom, foot, edge } = await page.evaluate(() => {
       const box = s => document.querySelector(s)?.getBoundingClientRect()
       const bar = [...document.querySelectorAll('nav, .dock, .glass-dock')].map(e => e.getBoundingClientRect()).filter(b => b.top > innerHeight / 2 && b.width > innerWidth / 2)
       return { bottom: box('.cp-stage').bottom, foot: box('.cp-foot').bottom, edge: Math.min(innerHeight, ...bar.map(b => b.top)) }
     })
     await shot(`fit-${height}`)
-    check(Math.max(foot, width < 992 ? 0 : bottom) <= edge, `does not fit: ${foot} ${bottom} ${edge} ${probe}`)
-    return `${probe} board ends ${Math.round(bottom)}, button ${Math.round(foot)}, free to ${Math.round(edge)}, board ${Math.round((await board.boundingBox()).width)} wide`
+    check(Math.max(foot, width < 992 ? 0 : bottom) <= edge, 'the puzzle does not fit the screen')
+    return `board ends ${Math.round(bottom)}, button ${Math.round(foot)}, free to ${Math.round(edge)}, board ${Math.round((await board.boundingBox()).width)} wide`
   }, { height, cleared: [1, 2] })
 }
 
