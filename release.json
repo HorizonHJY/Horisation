@@ -1,8 +1,8 @@
 {
-  "version": "1.1.59",
-  "display": "1.1.59",
-  "git_sha": "87d80537",
-  "released_at": "2027-01-01T19:53:10Z",
-  "summary_zh": "农场的好友换成了右侧抽屉，点一下头像就到他家，看下一家不用先回来。",
-  "summary_en": "Friends on the farm now open in a drawer on the right, so one tap takes you to a friend's farm and on to the next."
+  "version": "1.1.61",
+  "display": "1.1.61",
+  "git_sha": "545e1cd9",
+  "released_at": "2027-01-01T20:17:25Z",
+  "summary_zh": "宠物页可以选让不让小猫在网站里到处跑；有节日主题时，小猫待在宠物页。",
+  "summary_en": "Choose on the pet page whether your cat roams the site; during a holiday theme it stays on the pet page."
 }

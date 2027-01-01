@@ -3393,6 +3393,7 @@ const en = {
     "changeBreed": "Change breed",
     "breedFailed": "Could not change the breed. Try again.",
     "retiredTitle": "Pick a new breed for {name}",
+    "roam": "Roams the site",
     "abandon": "Abandon",
     "abandonTitle": "Abandon {name}?",
     "abandonLead": "The level is lost and {name} cannot come back. You can then adopt a new kitten, starting at level 1.",

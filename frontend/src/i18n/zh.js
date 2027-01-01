@@ -3349,6 +3349,7 @@ const zh = {
     "changeBreed": "换品种",
     "breedFailed": "没换成，请再试一次。",
     "retiredTitle": "给{name}选个新品种",
+    "roam": "到处跑",
     "abandon": "弃养",
     "abandonTitle": "弃养{name}？",
     "abandonLead": "等级归零，{name}找不回来。之后可以重新领一只小猫，从 1 级开始。",

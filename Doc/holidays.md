@@ -47,10 +47,11 @@ Order: `?holiday=` preview in this tab, then the site setting, then the calendar
 |---|---|
 | `frontend/src/holiday/config.js` | **The table.** One entry per holiday: `id`, its days (`yearly` or `dates` by year) and `load`, a dynamic import of its decoration module. |
 | `frontend/src/holiday/active.js` | **The one decision.** `activeHoliday()` takes the site setting and returns the id that is on now, or `null`. Pure functions, no React. |
-| `frontend/src/holiday/HolidayDecor.jsx` | `<HolidayDecor slot="topbar" />` (also `sidebar`, `login`). On an ordinary day it renders its `children`, if any (in the top bar, the member's cat, `PetCompanion.jsx`). On a holiday it imports the module and renders the part for its slot inside a wrapper with `aria-hidden` and no pointer events. It also sets `data-holiday="<id>"` on `<html>`. |
+| `frontend/src/holiday/HolidayDecor.jsx` | `<HolidayDecor slot="topbar" />` (also `sidebar`, `login`). On an ordinary day it renders its `children`, if any (the member's cat, `PetCompanion.jsx`, in the top bar and, as slot `nav`, on the navigation bars: during a holiday the cat stays on `/pet`). On a holiday it imports the module and renders the part for its slot inside a wrapper with `aria-hidden` and no pointer events. It also sets `data-holiday="<id>"` on `<html>`. |
 | `frontend/src/holiday/<id>/` | The drawings and their CSS. The module exports any of `topbar`, `sidebar`, `login`. |
 
-The mount points are one line each in `Topbar.jsx`, `Sidebar.jsx` and `Login.jsx`.
+The mount points are one line each in `Topbar.jsx`, `Sidebar.jsx` and `Login.jsx`,
+plus the cat's `nav` slot in `Sidebar.jsx` and `GlassDock.jsx`.
 
 On an ordinary day no decoration file is downloaded: each holiday is its own
 chunk (Christmas: about 16 kB of JS and 6 kB of CSS before gzip).
