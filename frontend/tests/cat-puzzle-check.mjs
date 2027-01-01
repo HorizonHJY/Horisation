@@ -65,12 +65,14 @@ async function scenario(name, width, fn, { theme = 'light', lang = 'zh', video, 
   const cdp = ENGINE === 'chromium' ? await context.newCDPSession(page) : null
   const board = page.locator('.cp-stage .cp-board'), cells = board.locator('button.cp-cell')
   const middle = async (i) => { const b = await cells.nth(i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
+  const press = (at) => (view.hasTouch ? page.touchscreen.tap(...at) : page.mouse.click(...at))
   const hand = {
     board, cells, posts, server: server_,
     shot: tag => SHOTS && page.screenshot({ path: path.join(SHOTS, `${ENGINE === 'chromium' ? '' : `${ENGINE}-`}${width}-${theme}-${tag}.png`) }),
     mark: i => cells.nth(i).getAttribute('data-mark'),
-    async tap(i) { const at = await middle(i); await (view.hasTouch ? page.touchscreen.tap(...at) : page.mouse.click(...at)) },
-    async cat(i) { await hand.tap(i); await sleep(60); await hand.tap(i); await sleep(400) },
+    async tap(i) { await press(await middle(i)) },
+    /** The second tap leaves 60 ms after the first, however slow the machine: a double tap has 320 ms. */
+    async cat(i) { const at = await middle(i); await Promise.all([press(at), sleep(60).then(() => press(at))]); await sleep(400) },
     /** A finger along these cells on the phone (Chromium), the mouse elsewhere. */
     async swipe(path_, pause = 12) {
       const points = await Promise.all(path_.map(middle)), line = points.slice(1).flatMap(([x, y], k) => Array.from({ length: 8 }, (_, s) => [points[k][0] + (x - points[k][0]) * (s + 1) / 8, points[k][1] + (y - points[k][1]) * (s + 1) / 8]))
