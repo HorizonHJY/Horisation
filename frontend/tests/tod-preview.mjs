@@ -42,7 +42,7 @@ async function capture(width, dark, movie) {
     await page.mouse.up()
     await page.waitForTimeout(1400)
   }
-  const seal = () => page.locator('.tod-hand.is-open .tod-seal').click()
+  const finish = () => page.locator('.tod-hand.is-open .tod-done').click()
 
   await shot('1-levels')
   await page.locator('.tod-level.tod-adult').click()
@@ -53,7 +53,7 @@ async function capture(width, dark, movie) {
   await page.locator('.tod-land--truth').click()
   await shot('4-truth')
   await swipe('5-swipe')
-  await seal()
+  await finish()
   await shot('6-stars')
   await page.locator('.tod-star').nth(4).click()
   await shot('7-rated', 500)

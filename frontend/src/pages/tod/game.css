@@ -3,6 +3,8 @@
   --group: 16px;
   --ink: #283830;
   --gold: #ffc448;
+  --ruby: #bd4646;
+  --storm: #151f36;
   --lift: 0 6px 16px #3d33220d;
   padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
@@ -39,7 +41,8 @@
 .tod-ice, .tod-random { --tone: #4f9c6a; --halo: #4f9c6a44; }
 .tod-normal { --tone: #efb935; --halo: #f3bc3770; }
 .tod-adult { --tone: #eb6640; --halo: #eb664044; }
-.tod-level__name, .tod-weather, .tod-weather::before, .tod-fire, .tod-fire::after {
+.tod-level__name, .tod-weather, .tod-weather::before, .tod-fire, .tod-fire::after,
+.tod-bolt, .tod-bolt i, .tod-flash, .tod-hearts, .tod-storm {
   position: absolute; top: 0; right: 0; bottom: 0; left: 0;
   width: 100%; height: 100%; pointer-events: none;
 }
@@ -99,6 +102,44 @@
 @keyframes tod-flicker { to { transform: scale(1.009,1.04); } }
 @keyframes tod-spark { 0% { transform: translate(0,0); } 50% { transform: translate(var(--dx),-32px); } 100% { transform: translate(calc(var(--dx) * 1.6),0); opacity: 0; } }
 
+.tod-heart { display: block; width: 100%; fill: #d84147; stroke: #ae3339; stroke-width: 1.8; }
+.tod-pulse { position: absolute; top: 44%; left: 50%; width: 28%; transform-origin: 0 0; animation: tod-beat 1.5s ease-in-out infinite; --peak: 1.16; }
+.tod-pulse .tod-heart { transform: translate(-50%,-50%) rotate(-7deg); }
+.tod-drop { position: absolute; top: -5%; width: 4.5%; height: 100%; opacity: 0; animation: tod-fall 1.5s linear infinite; }
+.tod-drop:nth-child(odd) { width: 3.4%; --sway: -8px; }
+.tod-drop:nth-child(4), .tod-drop:nth-child(5) { height: 50%; }
+@keyframes tod-beat {
+  0%, 20%, 38%, 100% { transform: none; }
+  10% { transform: translateY(-2px) scale(var(--peak, 1.028)); }
+  26% { transform: translateY(-1px) scale(1.014); }
+}
+@keyframes tod-fall {
+  0% { opacity: .62; transform: translateY(0); }
+  55% { opacity: .40; transform: translate(var(--sway, 8px),44%); }
+  100% { opacity: 0; transform: translate(0,78%); }
+}
+.tod-storm { background: linear-gradient(transparent 58%, #0f192ee6); }
+.tod-rain {
+  position: absolute; top: -100%; left: -20%; width: 150%; height: 200%;
+  background: url('./rain.svg') repeat;
+  transform: skewX(-15deg);
+  animation: tod-rain .82s linear infinite;
+}
+.tod-bolt { overflow: hidden; animation: tod-strike 6s linear infinite; }
+.tod-bolt i { background: url('./bolt0.svg') center / 100% 100%; filter: drop-shadow(0 0 5px #aeacff); animation: tod-unmask 6s linear infinite; }
+.tod-bolt-alt, .tod-bolt-alt i { animation-delay: -3s; }
+.tod-bolt-alt i { background-image: url('./bolt1.svg'); }
+.tod-flash { background: radial-gradient(ellipse at 52% 36%, #d4dfff99, transparent 65%); animation: tod-flash 3s linear infinite; }
+@keyframes tod-rain { to { transform: skewX(-15deg) translateY(180px); } }
+/* Equal and opposite translations uncover the bolt from its tip down. */
+@keyframes tod-strike {
+  0%,16% { transform: translateY(-100%); opacity: .75; }
+  23% { transform: none; opacity: .75; }
+  24% { opacity: 1; }
+  40%,100% { transform: none; opacity: 0; }
+}
+@keyframes tod-unmask { 0%,16% { transform: translateY(100%); } 23%,100% { transform: none; } }
+@keyframes tod-flash { 0%,46%,54%,61%,100% { opacity: 0; } 49% { opacity: 1; } 56% { opacity: .25; } }
 .tod-toast {
   position: fixed;
   width: max-content;

@@ -54,7 +54,7 @@ async function run(browser, base, { width, height, lang, theme }) {
   }
   const text = () => page.$eval(`${OPEN} .tod-q`, e => e.textContent)
   const pick = async (land) => { await click(land); await page.waitForSelector(OPEN); return text() }
-  const done = async () => { await click(`${OPEN} .tod-seal`); await page.waitForSelector(OPEN, { state: 'detached' }) }
+  const done = async () => { await click(`${OPEN} .tod-done`); await page.waitForSelector(OPEN, { state: 'detached' }) }
   const spent = () => page.locator('.tod-spares .is-spent').count()
   const toast = () => page.evaluate(() => document.querySelector('.tod-toast')?.textContent || null)
   const settle = () => page.waitForTimeout(1000)   // the card is down and the piles are out
@@ -128,7 +128,7 @@ async function run(browser, base, { width, height, lang, theme }) {
   // The stars: not every card, one tap, and never in the way of the next card.
   await page.evaluate(() => { window.luck = .9 })
   await done()
-  check(`${tag} most cards end without stars`, await page.locator('.tod-ribbon').count() === 0)
+  check(`${tag} most cards end without stars`, await page.locator('.tod-stars').count() === 0)
   await page.evaluate(() => { window.luck = .1 })
   const asked = await pick(DARE)
   await done()
@@ -141,12 +141,14 @@ async function run(browser, base, { width, height, lang, theme }) {
   await pick(TRUTH)
   await done()
   await pick(DARE)
-  check(`${tag} the next card goes on without them`, await page.locator('.tod-ribbon').count() === 0)
+  check(`${tag} the next card goes on without them`, await page.locator('.tod-stars').count() === 0)
   await done()
   await page.evaluate(() => { window.luck = null })
 
-  // The whole ice pile of truths, a visit to another level in the middle.
-  await back()
+  // The whole ice pile of truths, a visit to another level in the middle. A
+  // new game: an 18+ card above may ask the same as an ice one (`same_as`).
+  await page.reload()
+  await page.waitForSelector('.tod-level')
   await enter('ice')
   const pile = new Set(BANK.filter(p => p.level === 'ice' && p.kind === 'truth').map(p => p.same_as || p.id)).size
   const seen = []
