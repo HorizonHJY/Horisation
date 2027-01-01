@@ -31,6 +31,9 @@ function useSave(show) {
   return [save, again && <button type="button" className="btn btn-primary" onClick={again}>{t('common.retry')}</button>]
 }
 
+/** Sound belongs to a board: the other screens have no button to turn it off. */
+const useBoardSound = (sound, board) => useEffect(() => board ? () => sound.close() : undefined, [sound, board])
+
 /** The server says which level it is; clearing it brings the next one. */
 function Levels({ show, sound }) {
   const { t, fmt } = useI18n()
@@ -38,6 +41,7 @@ function Levels({ show, sound }) {
   const { load, data, setData } = mine
   const [save, retry] = useSave(show)
   const [then, setThen] = useState(null)
+  useBoardSound(sound, !!data?.level)
   useEffect(() => { load(`${API}/level`) }, [load])
   useEffect(() => {
     if (!data?.opens_at) return undefined
@@ -67,6 +71,7 @@ function Daily({ onRanks, show, sound }) {
   const today = useLoad(d => ({ ...d, at: Date.now() }), show)
   const { load, data, setData } = today
   const [save, retry] = useSave(show)
+  useBoardSound(sound, !!data?.day)
   useEffect(() => { load(`${API}/daily`) }, [load])
 
   if (!data) return <LoadState of={today} />
@@ -115,7 +120,6 @@ export default function CatPuzzle() {
   const go = key => setParams(key === TABS[0] ? {} : { tab: key }, { replace: true })
   const [toast, show] = useToast()
   const [sound] = useState(createCatSound)
-  useEffect(() => () => sound.close(), [sound, tab === 'ranks'])                              // the ranks are not the game: no music there
 
   return (
     <PageShell title={t('nav.catPuzzle')} className="cp-page">

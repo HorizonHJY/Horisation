@@ -10,8 +10,8 @@ import { REPO, ensureServer, collectErrors, launchBrowser, loadPlaywright, json,
 const [level, regions] = Object.entries(JSON.parse(readFileSync(path.join(REPO, 'Backend/data/cat_levels.json'), 'utf8')).start)[0]
 const GAMES = [
   { name: 'gomoku', url: '/fun/gomoku-online?ai=easy', file: 'gomoku-bgm', key: 'gomoku.sound.v1', seconds: 84, field: '.gk-board__svg', mute: '.gk-head [aria-pressed]', leave: '[data-act="leave"]', go: '[data-act="confirm"]', drew: '.gk-piece' },
-  { name: 'cats', url: '/fun/cat-puzzle', file: 'cat-bgm', seconds: 640 / 9, key: 'cat-puzzle.sound.v1', field: '.cp-stage .cp-cell', mute: '.cp-foot [aria-pressed]', leave: '[data-tab="ranks"]', go: '.cp-stage .cp-cell >> nth=1', drew: '.cp-stage [data-mark="cross"] >> nth=1',
-    mock: ['**/api/cat-puzzle/level', json({ ok: true, level: Number(level), regions, number: 1, of: 5 })] },
+  { name: 'cats', url: '/fun/cat-puzzle', file: 'cat-bgm', seconds: 640 / 9, key: 'cat-puzzle.sound.v1', field: '.cp-stage .cp-cell', mute: '.cp-foot [aria-pressed]', leave: '[data-tab="ranks"]', left: '.cp-ranks .cp-cover', go: '.cp-stage .cp-cell >> nth=1', drew: '.cp-stage [data-mark="cross"] >> nth=1',
+    mock: ['**/api/cat-puzzle/**', json({ ok: true, level: Number(level), regions, number: 1, of: 5, rows: [] })] },
 ]
 const VIEWS = { 390: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, 1440: { viewport: { width: 1440, height: 900 } } }
 
@@ -61,7 +61,7 @@ for (const game of GAMES) {
       await until(async () => await music() > 0.001, 'no music after a tap')
       await sleep(800)
       const loud = await music()
-      check(loud < 0.05, 'the music is too loud')
+      check(loud < 0.02, 'the music is too loud')
       await page.locator(game.go).click()
       await until(() => page.locator(game.drew).count(), 'the game does not go on')
       check(files.length === 1, `${files.length} downloads`)
@@ -80,6 +80,7 @@ for (const game of GAMES) {
       check(files.length === 1, 'it was downloaded again')
 
       await page.locator(game.leave).click()
+      if (game.left) await page.locator(game.left).waitFor()
       await until(async () => (await states()).every(s => s === 'closed'), 'it plays on after leaving', 3000)
       return `rms ${(20 * Math.log10(loud)).toFixed(1)} dBFS`
     })
