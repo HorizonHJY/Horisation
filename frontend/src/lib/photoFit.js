@@ -7,7 +7,7 @@
 // Defaults are the listing card: a 4:5 frame that may hide a third (a
 // landscape shot or a very long screenshot is shown whole). Group and place
 // covers pass their own: a 16:9 frame that may hide a tenth, so a 4:3, square
-// or portrait cover is whole and one cut by the upload crop still fills.
+// or portrait cover is whole and one cut to 16:9 at upload still fills.
 
 export const FRAME_ASPECT = 4 / 5
 export const MAX_CROPPED = 1 / 3
