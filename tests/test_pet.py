@@ -71,7 +71,7 @@ def test_name_limits(db):
     assert pet_db.adopt('a', 'blue', '', day='2026-11-01')[1]
     assert pet_db.adopt('a', 'blue', 'x' * 13, day='2026-11-01')[1]
     assert pet_db.adopt('a', 'blue', 'x' * 12, day='2026-11-01')[1] is None
-    for gone in ('unicorn', 'ragdoll'):                              # never on the list, taken off it
+    for gone in ('unicorn', 'silver'):                              # never on the list, taken off it
         assert pet_db.adopt('b', gone, 'x', day='2026-11-01')[1]
 
 
@@ -133,7 +133,7 @@ def test_change_breed_keeps_everything_else(db, monkeypatch):
     assert before['level'] == 2
     after, err = pet_db.update('a', breed='calico')
     assert err is None and after == {**before, 'breed': 'calico'}
-    for bad in ('unicorn', 'ragdoll', '', ['blue']):
+    for bad in ('unicorn', 'silver', '', ['blue']):
         assert pet_db.update('a', breed=bad)[1]
     assert pet_db.update('a', name='x' * 13, breed='blue')[1]       # all or nothing
     assert pet_db.get_pet('a')['breed'] == 'calico'
@@ -144,10 +144,10 @@ def test_a_cat_of_a_retired_breed_keeps_everything_until_its_owner_picks_another
     pet_db.adopt('a', 'blue', '布偶', day='2026-11-01')
     pet_db.care('a', 'feed', day='2026-11-01')
     with pet_db.Session() as s:                                      # adopted before the list got shorter
-        s.query(pet_db.Pet).update({'breed': 'ragdoll'})
+        s.query(pet_db.Pet).update({'breed': 'silver'})
         s.commit()
     before = pet_db.get_pet('a', '2026-11-01')
-    assert before['breed'] == 'ragdoll' and pet_db.public_card('a', 'b')['breed'] == 'ragdoll'
+    assert before['breed'] == 'silver' and pet_db.public_card('a', 'b')['breed'] == 'silver'
     assert pet_db.care('a', 'play', day='2026-11-01')[2] and pet_db.touch('a', 'b', day='2026-11-01')[2]
     after, err = pet_db.update('a', breed='tuxedo')
     assert err is None and after['breed'] == 'tuxedo' and after['name'] == '布偶'

@@ -3318,7 +3318,10 @@ const zh = {
       "calico": "三花",
       "golden": "金渐层",
       "black": "黑猫",
-      "siamese": "暹罗"
+      "siamese": "暹罗",
+      "mainecoon": "缅因",
+      "tabby": "狸花",
+      "ragdoll": "布偶"
     },
     "meter": {
       "hunger": "饱食",

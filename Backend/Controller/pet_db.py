@@ -1,6 +1,6 @@
 """
 pet_db.py
-电子猫 (the virtual cat). One cat at a time, six breeds, three meters, three
+电子猫 (the virtual cat). One cat at a time, nine breeds, three meters, three
 chores a day, and a visitor's pat. Two tables:
 
   pets              — one row per owner. Name and breed can both change; it
@@ -52,7 +52,7 @@ from Backend.Service.ai.service import today_key
 # The breeds a member can choose; names live in the dictionaries (pet.breed.<slug>)
 # and drawings in cat3d.js :: LOOKS. A cat of a breed taken off this list keeps its row
 # as it was until its owner picks another.
-BREEDS = ('blue', 'tuxedo', 'calico', 'golden', 'black', 'siamese')
+BREEDS = ('blue', 'tuxedo', 'calico', 'golden', 'black', 'siamese', 'mainecoon', 'tabby', 'ragdoll')
 
 MAX_NAME_CHARS = 12
 

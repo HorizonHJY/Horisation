@@ -3362,7 +3362,10 @@ const en = {
       "calico": "Calico",
       "golden": "Golden",
       "black": "Black",
-      "siamese": "Siamese"
+      "siamese": "Siamese",
+      "mainecoon": "Maine Coon",
+      "tabby": "Li Hua",
+      "ragdoll": "Ragdoll"
     },
     "meter": {
       "hunger": "Full",
