@@ -6,7 +6,7 @@
 
 打开一个账本后有三个标签：
 
-- **成员**：能打开账本的账号，和参与分摊的人。创建者默认就在里面。可以手动填名字，也可以从好友里一次选几个。
+- **成员**：能打开账本的账号，和参与分摊的人。创建者默认就在里面。可以手动填名字，也可以从好友里一次选几个，或者发邀请让好友自己加入。
 - **账单**：按类别和按付款人的图表、总计、账单列表；在这里记账、改账、删账。
 - **结算**：每个人的余额，以及谁该付给谁。付款人标记「已付」，收款人确认；全部确认后创建者可以关闭账本，关闭后不能再改账。
 
@@ -16,6 +16,8 @@
 - **同名访客不合并**：账本里已有和创建者同名的手写访客时，访客和他的账都不动，创建者以「名字 (2)」加入，成员表里写明「账单里显示为…」。旧账单里还提到、但成员已删掉的名字同样避开，否则那几笔账会重新算进结算。1.0.84 及更早的版本每次启动都会把同名访客自动关联到创建者，那时已关联的行无法区分，保持原样。
 - **旅行账本不补**：它们从一开始就带创建者；没有，说明有人在旅行页把他移除了。
 - **从好友添加**：一次请求加几个人。名字已属于另一个账号的人不加，页面写出是谁，其他人照常加入。手写访客和所选好友同名时，沿用原规则关联到这位好友。
+- **邀请好友**：账本里的人都能发，只能发给好友，关闭后不能发。好友在私聊里收到一张卡片，写着账本名，不写金额；点「加入」就能打开账本，也进分摊名单（名字已属于账本里另一个账号时只给访问权）。之前记的账不重新分。规则和游戏房间邀请共用。
+- **谁能打开页面**：入口只给 `vip` 以上（`features.js`）；拿到 `?join=` 链接或卡片的人，不论等级都能打开那个账本。
 
 ## 账单列表：按月分组和时间筛选
 
@@ -38,12 +40,15 @@
 | `frontend/src/components/ExpenseDateGroups.jsx` | 可折叠的分组列表，`by="month"` 或按天 |
 | `frontend/src/lib/billGroups.js` | 筛选起点、是否在范围内、分组和小计 |
 | `frontend/src/components/ExpenseForm.jsx`、`ExpensePie.jsx`、`SettlementList.jsx`、`MemberChips.jsx` | 记账表单、图表、结算、账号列表 |
+| `frontend/src/components/InviteFriends.jsx`、`InviteCard.jsx`、`BillInviteCard.jsx` | 邀请按钮和弹窗、聊天里的卡片 |
+| `Backend/Controller/chat_invites.py` | 发邀请卡片，和游戏房间共用 |
 | `Backend/Controller/bill_controller.py`、`bill_db.py` | 接口、数据表和结算计算 |
 
 ## 测试
 
 - 前端单元测试（`npm test`）：`billGroups.test.js`、`expenseDateGroups.test.js`。
 - 浏览器检查，接口是模拟的：`frontend/tests/bill-groups-check.mjs`、`frontend/tests/bill-friend-picker-check.mjs`、`frontend/tests/bill-members-check.mjs`。
-- 后端：`tests/test_travel_bill.py`、`tests/test_bill_friends.py`、`tests/test_bill_members_table.py`、`tests/test_bill_creator.py`。
+- 浏览器检查，真实后端：`frontend/tests/bill-invite-live.mjs`。
+- 后端：`tests/test_travel_bill.py`、`tests/test_bill_friends.py`、`tests/test_bill_members_table.py`、`tests/test_bill_creator.py`、`tests/test_bill_invites.py`。
 
-计划：[按月折叠和筛选](plans/2026-12-24-bill-month-groups.md)、[从好友添加成员](plans/2026-12-23-bill-friend-picker.md)、[创建者默认分摊和好友多选](plans/2026-12-25-bill-creator-multiselect.md)。
+计划：[按月折叠和筛选](plans/2026-12-24-bill-month-groups.md)、[从好友添加成员](plans/2026-12-23-bill-friend-picker.md)、[创建者默认分摊和好友多选](plans/2026-12-25-bill-creator-multiselect.md)、[邀请卡片](plans/2027-01-02-bill-invite.md)。

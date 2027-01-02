@@ -7,7 +7,7 @@ anyone with the ID can view and edit.
 
 from flask import Blueprint, request, jsonify
 from Backend.Controller.auth_controller import login_required
-from Backend.Controller import bill_db
+from Backend.Controller import bill_db, chat_invites
 
 bill_bp = Blueprint('bill', __name__, url_prefix='/api/bill')
 
@@ -32,6 +32,11 @@ def _parse_spent_at(value):
         return date.fromisoformat(str(value)[:10])
     except ValueError:
         return date.today()
+
+
+def _ledger_name(username):
+    from Backend.Controller.market_db import db_display_name
+    return (db_display_name(username) or '').strip() or PARTICIPANT_FALLBACK_NAME
 
 
 # ── Bills ─────────────────────────────────────────────────────────────────────
@@ -66,11 +71,64 @@ def get_bill(bill_id):
 @bill_bp.route('/bills/<bill_id>/join', methods=['POST'])
 @login_required
 def join_bill(bill_id):
-    """Join a shared bill so it stays in my list. Idempotent."""
-    bill = bill_db.add_bill_member(bill_id, request.current_user['username'])
+    """Join a shared bill so it stays in my list. Idempotent.
+
+    `{split: true}`, from an invite card, also gives me a name to split on. On
+    a closed bill, or when that name is another account's, I only get access."""
+    me = request.current_user['username']
+    body = request.get_json(silent=True)
+    if isinstance(body, dict) and body.get('split'):
+        bill_db.add_accounts(bill_id, [(me, _ledger_name(me))])
+    bill = bill_db.add_bill_member(bill_id, me)
     if not bill:
         return jsonify({'ok': False, 'error': 'Bill not found.'}), 404
     return jsonify({'ok': True, 'bill': bill})
+
+
+INVITE_ERRORS = {
+    'INVALID_FIELDS':  (400, 'Bad request.'),
+    'BILL_NOT_FOUND':  (404, 'Bill not found.'),
+    'NOT_ON_BILL':     (403, 'You are not on this bill.'),
+    'BILL_CLOSED':     (409, 'This bill is closed.'),
+    'NOT_FRIENDS':     (403, 'You can only invite a friend.'),
+}
+
+
+def _err(code):
+    status, message = INVITE_ERRORS[code]
+    return jsonify({'ok': False, 'code': code, 'error': message}), status
+
+
+@bill_bp.route('/bills/<bill_id>/invites', methods=['GET'])
+@login_required
+def invite_status(bill_id):
+    """What an invite card needs to know now, and nothing about the money."""
+    bill = bill_db.bill_gate(bill_id, request.current_user['username'])
+    if not bill:
+        return _err('BILL_NOT_FOUND')
+    return jsonify({'ok': True, 'closed': bill['closed'], 'joined': bill['joined']})
+
+
+@bill_bp.route('/bills/<bill_id>/invites', methods=['POST'])
+@login_required
+def invite_friends(bill_id):
+    """Ask friends onto this bill with a card in the chat. `{to: [username]}`."""
+    body = request.get_json(silent=True)
+    to = body.get('to') if isinstance(body, dict) else None
+    if not chat_invites.valid_to(to):
+        return _err('INVALID_FIELDS')
+    bill = bill_db.bill_gate(bill_id, request.current_user['username'])
+    if not bill:
+        return _err('BILL_NOT_FOUND')
+    if not bill['joined']:
+        return _err('NOT_ON_BILL')
+    if bill['closed']:
+        return _err('BILL_CLOSED')
+    if not chat_invites.send(request.current_user, to, 'bill_invite', {'bill': bill['id'], 'name': bill['name']},
+                             bill['id'], bill['people'],
+                             f'Invited you to the bill {bill["name"][:60]}', f'邀你加入账单「{bill["name"][:60]}」'):
+        return _err('NOT_FRIENDS')
+    return jsonify({'ok': True})
 
 
 @bill_bp.route('/bills/<bill_id>', methods=['PUT'])
@@ -142,7 +200,7 @@ def add_friend_participant(bill_id):
     another account on the bill is refused (`PARTICIPANT_NAME_TAKEN`) rather
     than merged into that person's balance.
     """
-    from Backend.Controller.market_db import are_friends, db_display_name, db_get_user
+    from Backend.Controller.market_db import are_friends, db_get_user
     data  = request.get_json() or {}
     batch = 'usernames' in data
     names = data.get('usernames') if batch else [data.get('username') or '']
@@ -165,8 +223,7 @@ def add_friend_participant(bill_id):
         if not known or not db_get_user(username):
             failed.append({'username': username, 'name': None, 'code': 'NOT_A_FRIEND'})
         else:
-            people.append((username, (db_display_name(username) or '').strip()
-                                     or PARTICIPANT_FALLBACK_NAME))
+            people.append((username, _ledger_name(username)))
 
     res = bill_db.add_accounts(bill_id, people)
     if res == 'nobill':

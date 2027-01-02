@@ -8,6 +8,7 @@ import { ChatBubble, RecalledLine, ReplyBar, messageActions, useJumpToMessage } 
 import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import FriendRemark from '../components/FriendRemark'
+import BillInviteCard from '../components/BillInviteCard'
 import GameInviteCard, { invitedGame } from '../components/GameInviteCard'
 import HandLoader from '../components/HandLoader'
 import LoadState from '../components/LoadState'
@@ -98,8 +99,9 @@ function parseImageMessage(text) {
 //   contact_request_update — a Deny, folded back into the request card
 //   tarot_gift             — a spare tarot card given to this friend
 //   game_invite            — "come into my game room", with the game and the room
+//   bill_invite            — "join my bill", with its id and name
 const SYS_KINDS = ['interest', 'reserved', 'reviewed', 'sold_update', 'sold', 'offer_update', 'offer', 'meetup_update', 'meetup',
-                   'contact_request_update', 'contact_request', 'contact', 'tarot_gift', 'game_invite']
+                   'contact_request_update', 'contact_request', 'contact', 'tarot_gift', 'game_invite', 'bill_invite']
 function parseSystemMessage(text) {
   if (typeof text !== 'string' || !text.startsWith('[sys:')) return null
   const kind = SYS_KINDS.find(k => text.startsWith(`[sys:${k}]`))
@@ -257,7 +259,7 @@ function renderMessageContent(content, isMe, navigate, ctx) {
       </a>
     )
   }
-  const join = parseJoinUrl(content)
+  const join = sys ? null : parseJoinUrl(content)
   if (join) {
     const isTravel = join.type === 'travel'
     const label = ctx.t(isTravel ? 'friends.card.travelInvite' : 'friends.card.billInvite')
@@ -315,6 +317,9 @@ function renderMessageContent(content, isMe, navigate, ctx) {
   }
   if (sys && sys.kind === 'game_invite') {
     return <GameInviteCard data={sys.data} at={ctx?.at} />
+  }
+  if (sys && sys.kind === 'bill_invite') {
+    return <BillInviteCard data={sys.data} />
   }
   if (sys && sys.kind === 'contact_request_update') {
     return <ContactDeclinedLine data={sys.data} me={ctx?.me} />
@@ -710,6 +715,7 @@ function sysPreview(sys, t, fmt, lang) {
     case 'contact_request_update': return t('friends.preview.contactDeclined')
     case 'tarot_gift':             return t('friends.preview.tarotGift', { name: pick(sys.data, lang, 'name') })
     case 'game_invite':            return t('friends.preview.gameInvite', { game: t(invitedGame(sys.data)?.label || 'nav.fun') })
+    case 'bill_invite':            return t('friends.preview.billInvite', { name: sys.data.name })
     default:                       return t('friends.preview.interested', { title: sys.data.title })
   }
 }
@@ -2444,7 +2450,7 @@ export default function Friends() {
                     }
                     const sysMsg = parseSystemMessage(m.content)
                     const isCard = !!parseJoinUrl(m.content) ||
-                      (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update', 'tarot_gift', 'game_invite', 'reserved', 'sold', 'sold_update', 'reviewed'].includes(sysMsg.kind))
+                      (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update', 'tarot_gift', 'game_invite', 'bill_invite', 'reserved', 'sold', 'sold_update', 'reviewed'].includes(sysMsg.kind))
                     const state  = m._state
                     const stateCls = state === 'sending' ? ' is-pending'
                                    : state === 'failed'  ? ' is-failed'
