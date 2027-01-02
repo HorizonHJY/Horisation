@@ -23,6 +23,20 @@ import { SearchBox } from './ModuleShell'
 export const friendLabel = (f, fallback) =>
   ((f?.display_name_raw ?? f?.display_name) || '').trim() || fallback
 
+/** The search box and the rows it finds (`children`), out of `total`. */
+export function PickRows({ legend, query, onSearch, placeholder, total, children }) {
+  const { t } = useI18n()
+  return (
+    <fieldset className="bill-friends__pick">
+      {legend && <legend className="bill-friends__legend">{legend}</legend>}
+      <SearchBox value={query} onChange={onSearch} placeholder={placeholder} />
+      <ul className="bill-friends__list" style={{ '--rows': total }}>
+        {children.length ? children : <li className="bill-friends__none"><span role="status">{t('friends.chats.noMatch')}</span></li>}
+      </ul>
+    </fieldset>
+  )
+}
+
 export default function FriendPickList({
   id, taken = [], max = Infinity, single = false, action, busy = false, emptyText, hint, onAdd, onClose,
 }) {
@@ -59,26 +73,22 @@ export default function FriendPickList({
       {state === 'error' && <p className="bill-friends__msg" role="alert">{t('bill.members.friendsError')}</p>}
       {state === 'ready' && eligible.length === 0 && <p className="bill-friends__msg" role="status">{emptyText}</p>}
       {state === 'ready' && eligible.length > 0 && (
-        <fieldset className="bill-friends__pick">
-          {!single && <legend className="bill-friends__legend">{t('bill.members.pickFriends')}</legend>}
-          <SearchBox value={query} onChange={search} placeholder={t('friends.searchFriends')} />
-          <ul className="bill-friends__list" style={{ '--rows': eligible.length }}>
-            {!shown.length && <li className="bill-friends__none"><span role="status">{t('friends.chats.noMatch')}</span></li>}
-            {shown.map(f => {
-              const on = selected.includes(f.username)
-              return (
-                <li key={f.username}>
-                  <label className="bill-friends__row">
-                    <input type={single ? 'radio' : 'checkbox'} name={single ? 'friend' : undefined} checked={on}
-                           disabled={!on && full} onChange={() => toggle(f.username)} />
-                    <img className="bill-friends__avatar" src={f.avatar_url || '/avatars/fox.svg'} alt="" />
-                    <span className="bill-friends__name">{f.remark || nameOf(f)}</span>
-                  </label>
-                </li>
-              )
-            })}
-          </ul>
-        </fieldset>
+        <PickRows legend={!single && t('bill.members.pickFriends')} query={query} onSearch={search}
+                  placeholder={t('friends.searchFriends')} total={eligible.length}>
+          {shown.map(f => {
+            const on = selected.includes(f.username)
+            return (
+              <li key={f.username}>
+                <label className="bill-friends__row">
+                  <input type={single ? 'radio' : 'checkbox'} name={single ? 'friend' : undefined} checked={on}
+                         disabled={!on && full} onChange={() => toggle(f.username)} />
+                  <img className="bill-friends__avatar" src={f.avatar_url || '/avatars/fox.svg'} alt="" />
+                  <span className="bill-friends__name">{f.remark || nameOf(f)}</span>
+                </label>
+              </li>
+            )
+          })}
+        </PickRows>
       )}
       {hint && <p className="bill-friends__hint">{hint}</p>}
       <div className="bill-friends__actions">

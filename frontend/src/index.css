@@ -3185,7 +3185,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fr-deal__text { min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: .78rem; color: var(--text-muted); }
 .fr-deal__text > b { font-size: .88rem; font-weight: 600; line-height: 1.2; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fr-deal__text > span { display: flex; align-items: center; gap: 8px; line-height: 1.2; white-space: nowrap; overflow: hidden; }
-.fr-deal__text .fr-chip--xs { margin: 0; padding: 0 8px; }
+:is(.fr-deal__text, .invite-card) .fr-chip--xs { margin: 0; padding: 0 8px; }
 .fr-deal__more {
   flex: 0 0 auto; min-width: var(--tap-min); min-height: var(--tap-min); margin: 0 -12px 0 -4px; padding: 0 4px;
   display: flex; align-items: center; justify-content: center; gap: 4px;
@@ -6773,6 +6773,7 @@ button.fr-chip:hover { filter: brightness(.96); }
   display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 4px;
   cursor: pointer; font-size: .92rem;
 }
+.bill-friends__row .fr-deal__img { width: 40px; height: 40px; margin-block: -2px; }   /* 8px between photos in the same 48px row */
 @media (hover: hover) { .bill-friends__row:hover { background: var(--bg-subtle); } }
 .bill-friends__row input { width: 18px; height: 18px; flex: none; margin: 0; }
 .bill-friends__row:has(input:checked) .bill-friends__name { font-weight: 600; }
@@ -6816,7 +6817,8 @@ button.fr-chip:hover { filter: brightness(.96); }
 .invite-card__act { padding-right: 16px; font-size: .9rem; font-weight: 600; color: var(--accent-text); }
 .invite-card:hover .invite-card__act { text-decoration: underline; }
 .invite-card.is-over { box-shadow: none; }
-.invite-card.is-over img { filter: grayscale(1); opacity: .55; }
+.invite-card img.is-square { aspect-ratio: auto; height: 246px; }
+.invite-card.is-over img, .invite-card .is-off { filter: grayscale(1); opacity: .55; }
 .invite-card.is-over .invite-card__act { color: var(--text-muted); font-weight: 400; text-decoration: none; }
 
 /* Balance cards open their own arithmetic: paid, share, and every expense
@@ -7378,7 +7380,6 @@ label.hm-when { margin-top: 8px; }
 }
 .fr-plus-menu {
   display: grid;
-  /* Four actions: Photos, Meetup, Share my contact, Their contact. */
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px 8px;
   padding: 14px 16px 10px;

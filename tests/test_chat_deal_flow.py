@@ -14,7 +14,7 @@ from tests.test_meetup_lifecycle import Recorder
 
 class ChatDealFlowTest(_RouteCase):
     ROUTES = ['_send_meetup_card', '_send_market_card', '_push_other_party', '_listing_card', '_notify_deal', '_notify_review',
-              '_offer_payload', '_notify_offer_update', 'reserve_listing_route', 'mark_sold', 'restore_listing',
+              '_offer_payload', '_notify_offer_update', 'share_listing_route', 'reserve_listing_route', 'mark_sold', 'restore_listing',
               'post_deal_review', 'list_pending_deals', 'propose_offer', 'respond_offer', '_redact_reserved_for']
 
     def setUp(self):
@@ -169,3 +169,39 @@ class ChatDealFlowTest(_RouteCase):
         card, = self.cards('reserved')
         self.assertEqual(sorted(card), ['buyer', 'listing_id', 'price', 'seller', 'thumb', 'title'])
         self.assertEqual(self.rec.pushes, [])
+
+    def share(self, to='buyer', as_user='seller'):
+        return self.post(f'listings/{self.lid}/share', {'to': to}, as_user=as_user)
+
+    def test_sharing_my_listing_puts_one_card_in_the_chat(self):
+        res = self.share()
+        self.assertEqual(res.status_code, 201)
+        card, = self.cards('listing')
+        self.assertEqual(self.cards('listing', 'seller'), [card])
+        self.assertEqual(card, {'listing_id': self.lid, 'title': 'Desk lamp', 'price': 12.0, 'thumb': None,
+                                'buyer': 'buyer', 'seller': 'seller'})
+        self.assertEqual((res.get_json()['message']['sender'], [u for u, _ in self.rec.pushes]), ('seller', ['buyer']))
+        self.assertEqual(db.get_listing(self.lid)['status'], 'active')
+        self.assertEqual(db.get_candidate_buyers('seller', self.lid), [])      # shown it, did not ask about it
+        self.rec.online.add('buyer')
+        self.share()
+        self.assertEqual(len(self.rec.pushes), 1)
+
+    def test_only_the_owner_shares_and_only_what_is_for_sale(self):
+        self.assertCoded(self.share('other', as_user='buyer'), 403, 'SELLER_ONLY')
+        for to in ('nobody', 'seller', None, ['buyer']):
+            self.assertCoded(self.share(to), 400, 'USER_NOT_FOUND')
+        self.assertCoded(self.post('listings/missing/share', {'to': 'buyer'}), 404, 'LISTING_NOT_FOUND')
+        for status in ('reserved', 'paused', 'sold'):
+            db.set_listing_status(self.lid, status)
+            self.assertCoded(self.share(), 400, 'LISTING_UNAVAILABLE')
+        self.assertEqual((self.rec.emits, self.rec.pushes), ([], []))
+
+    def test_a_listing_is_not_shared_with_blocked_people_or_when_hidden(self):
+        moderation_db.block('buyer', 'seller')
+        self.assertCoded(self.share(), 403, 'BLOCKED')
+        with moderation_db.Session() as s:
+            s.add(moderation_db.HiddenContent(target_type='listing', target_id=self.lid, hidden_by='horizon'))
+            s.commit()
+        self.assertCoded(self.share('other'), 404, 'LISTING_NOT_FOUND')
+        self.assertEqual((self.rec.emits, self.rec.pushes), ([], []))

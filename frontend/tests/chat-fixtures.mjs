@@ -100,6 +100,7 @@ export function chatApi() {
   }
   const market = (method, path, body) => {
     if (path === '/api/market/deals/pending') return { ok: true, deals }
+    if (path === '/api/market/my') return { ok: true, listings: Object.values(listings).filter(l => l.seller_username === ME) }
     let hit = path.match(/^\/api\/market\/deals\/([\w-]+)\/review$/)
     if (hit) {
       const deal = deals.find(d => d.id === hit[1])
@@ -108,10 +109,11 @@ export function chatApi() {
       reviewed(deal, ME)
       return { ok: true }
     }
-    hit = path.match(/^\/api\/market\/listings\/(\w+)(?:\/(reserve|sold|restore))?$/)
+    hit = path.match(/^\/api\/market\/listings\/(\w+)(?:\/(reserve|sold|restore|share))?$/)
     const l = hit && listings[hit[1]]
     if (!l) return null
     if (hit[2] === 'sold') return l.status === 'sold' ? { ok: false, code: 'SOLD_NOT_ALLOWED', error: 'Only active or reserved listings can be marked sold.' } : { ok: true, deal: sell(l.id, body.buyer).deal }
+    if (hit[2] === 'share') return l.status === 'active' ? { ok: true, message: note(body.to, card('listing', l, { buyer: body.to })) } : { ok: false, code: 'LISTING_UNAVAILABLE', error: 'This listing is no longer available.' }
     if (hit[2] === 'restore') restore(l.id)
     if (hit[2] === 'reserve') { Object.assign(l, { status: 'reserved', reserved_for: body.buyer }); note(body.buyer, card('reserved', l, { buyer: body.buyer })) }
     return { ok: true, listing: { ...l } }

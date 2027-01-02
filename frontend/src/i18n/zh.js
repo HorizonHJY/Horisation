@@ -757,6 +757,8 @@ const zh = {
       "send": "发送",
       "photos": "照片",
       "meetupAction": "约见面",
+      "shareListing": "分享商品",
+      "nothingForSale": "没有在售的商品。",
       "shareContact": "分享我的联系方式",
       "theirContact": "对方联系方式",
       "askContact": "索要联系方式"
@@ -857,6 +859,7 @@ const zh = {
       "restoreTitle": "撤销卖给 {name}？"
     },
     "preview": {
+      "listing": "🏷️ 商品：{title}",
       "sold": "🤝 已成交：{title}",
       "saleUndone": "已撤销成交：{title}",
       "reviewed": "⭐ 已评价：{title}",

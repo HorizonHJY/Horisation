@@ -759,6 +759,8 @@ const en = {
       "send": "Send",
       "photos": "Photos",
       "meetupAction": "Meetup",
+      "shareListing": "Share a listing",
+      "nothingForSale": "Nothing for sale.",
       "shareContact": "Share my contact",
       "theirContact": "Their contact",
       "askContact": "Ask contact"
@@ -859,6 +861,7 @@ const en = {
       "restoreTitle": "Undo the sale to {name}?"
     },
     "preview": {
+      "listing": "🏷️ Listing: {title}",
       "sold": "🤝 Sold: {title}",
       "saleUndone": "Sale undone: {title}",
       "reviewed": "⭐ Reviewed: {title}",

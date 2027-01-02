@@ -1,5 +1,6 @@
 // The bar on top of a private chat: reserve, mark sold, review, undo a sale; as
-// the seller and as the buyer, on a phone and a desktop, light and dark.
+// the seller and as the buyer; then sharing one of my listings. On a phone and
+// a desktop, light and dark.
 // Mocked API (chat-fixtures.mjs) and socket (fake-socket-io.js).
 // Env: PLAYWRIGHT_MODULE, TEST_URL, SHOT_DIR as in smoke-lib.mjs; BROWSER=chromium|webkit
 import fs from 'node:fs/promises'
@@ -198,6 +199,55 @@ for (const { name, width, height, touch, theme, lang } of [
     await page.waitForSelector('.modal', { state: 'detached' })
     check(await page.locator('.fr-msgs').isVisible(), 'Escape closes the chat behind the dialog')
     await page.waitForSelector('.fr-deal', { state: 'detached' })
+
+    // ── I put one of my listings in the chat ──
+    const shared = page.locator('.fr-msg .invite-card')
+    const pick = async () => {
+      await press(page.locator('.fr-compose__plus'))
+      await page.waitForSelector('.fr-plus-wrap.is-open')
+      await sleep(350)
+      await shot('13-menu')
+      await press(page.locator('.fr-plus-menu__item', { has: page.locator('.fa-tag') }))
+      await page.waitForSelector('.invite-dialog :is(.bill-friends__row, .bill-friends__msg)')
+    }
+    for (const id of ['desk', 'chair']) mock.listings[id].status = 'active'
+    await pick()
+    const offered = await page.locator('.invite-dialog .bill-friends__row').allTextContents()
+    check(offered.length === 2 && !offered.join().includes('落地灯'), `the picker offers more than what is for sale: ${offered}`)
+    const send = page.locator('.invite-dialog .btn-primary')
+    check(await send.isDisabled(), 'nothing is picked and it can be sent')
+    await press(page.locator('.invite-dialog .bill-friends__row').first())
+    await shot('14-pick')
+    mock.listings.desk.status = mock.listings.chair.status = 'sold'      // sold on another device
+    await press(send)
+    await page.waitForSelector('.invite-dialog [role=alert]')
+    mock.listings.desk.status = mock.listings.chair.status = 'active'
+    await press(send)
+    await page.waitForSelector('.invite-dialog', { state: 'detached' })
+    const [, path_, sent] = done('share').at(-1)
+    check(sent.to === 'mia' && await shared.count() === 1, 'the card is not sent to Mia, or not shown once')
+    const id = path_.split('/').at(-2), item = mock.listings[id]
+    await receive('chat_message', mock.answer('GET', '/api/friends/mia/history').messages.at(-1))
+    await sleep(200)
+    check(await shared.count() === 1, 'the echo shows the card twice')
+    check((await shared.textContent()).includes(item.title) && await shared.getAttribute('href') === `/market/l/${id}`, 'the card does not name the listing or open it')
+    check((await first.textContent()).includes(item.title), 'the bar does not pick up the shared listing')
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'the card makes the page wider than the screen')
+    await shot('15-shared')
+    item.status = 'sold'
+    await sleep(3200)                                                   // it asks again after 3 s at the earliest
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await shared.locator('.is-off').waitFor()
+    await sleep(200)
+    await shot('16-shared-sold')
+    for (const l of Object.values(mock.listings)) l.status = 'sold'
+    await pick()
+    check(await page.locator('.invite-dialog a[href="/market?tab=create"]').count() === 1, 'with nothing for sale there is no way to post')
+    await shot('17-none')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('.invite-dialog', { state: 'detached' })
+    if (width < 1024) await press(page.locator('.fr-back:visible'))
+    check((await page.locator('.fr-conv', { hasText: 'Mia' }).allTextContents()).some(row => row.includes(item.title)), 'the chat list does not name the shared listing')
   } catch (e) {
     failures.push(`${BROWSER} ${name}: stopped: ${e.message.split('\n')[0]}`)
     await shot('failed').catch(() => {})
