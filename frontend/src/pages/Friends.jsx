@@ -1135,7 +1135,7 @@ export default function Friends() {
       if (sys && (sys.kind === 'offer' || sys.kind === 'offer_update')) {
         setOfferStates(previous => mergeOfferRows(previous, [sys.data]))
       }
-      if (sys && ['offer_update', 'reserved', 'sold', 'sold_update'].includes(sys.kind)) refreshListing(sys.data.listing_id)
+      if (sys && ['listing', 'offer_update', 'reserved', 'sold', 'sold_update'].includes(sys.kind)) refreshListing(sys.data.listing_id)
       const chat = activeChatRef.current
       const [sa, sb] = msg.room_key.split(':')
       const other = sa === user.username ? sb : sa
@@ -2126,7 +2126,7 @@ export default function Friends() {
                       onSent={msg => { setShareListingOpen(false); mergeCard(activeChat.username, msg) }} />
       )}
       {offerSheetOpen && canMakeOffer && (
-        <OfferSheet listing={offerListing} onClose={() => setOfferSheetOpen(false)}
+        <OfferSheet key={offerListing.id} listing={offerListing} onClose={() => setOfferSheetOpen(false)}
                     onSent={() => { setInterestDraft(null); refreshOffers().catch(() => {}); flash(t('market.offer.sent')) }} />
       )}
       {offerAcceptTarget && (
