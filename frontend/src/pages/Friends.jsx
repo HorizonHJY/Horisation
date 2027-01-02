@@ -9,6 +9,7 @@ import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import FriendRemark from '../components/FriendRemark'
 import BillInviteCard from '../components/BillInviteCard'
+import GroupInviteCard from '../components/GroupInviteCard'
 import GameInviteCard, { invitedGame } from '../components/GameInviteCard'
 import HandLoader from '../components/HandLoader'
 import LoadState from '../components/LoadState'
@@ -100,8 +101,9 @@ function parseImageMessage(text) {
 //   tarot_gift             — a spare tarot card given to this friend
 //   game_invite            — "come into my game room", with the game and the room
 //   bill_invite            — "join my bill", with its id and name
+//   group_invite           — "come into my group", with its id and name
 const SYS_KINDS = ['interest', 'reserved', 'reviewed', 'sold_update', 'sold', 'offer_update', 'offer', 'meetup_update', 'meetup',
-                   'contact_request_update', 'contact_request', 'contact', 'tarot_gift', 'game_invite', 'bill_invite']
+                   'contact_request_update', 'contact_request', 'contact', 'tarot_gift', 'game_invite', 'bill_invite', 'group_invite']
 function parseSystemMessage(text) {
   if (typeof text !== 'string' || !text.startsWith('[sys:')) return null
   const kind = SYS_KINDS.find(k => text.startsWith(`[sys:${k}]`))
@@ -320,6 +322,9 @@ function renderMessageContent(content, isMe, navigate, ctx) {
   }
   if (sys && sys.kind === 'bill_invite') {
     return <BillInviteCard data={sys.data} />
+  }
+  if (sys && sys.kind === 'group_invite') {
+    return <GroupInviteCard data={sys.data} onOpen={ctx?.onOpenGroup} flash={ctx?.flash} />
   }
   if (sys && sys.kind === 'contact_request_update') {
     return <ContactDeclinedLine data={sys.data} me={ctx?.me} />
@@ -716,6 +721,7 @@ function sysPreview(sys, t, fmt, lang) {
     case 'tarot_gift':             return t('friends.preview.tarotGift', { name: pick(sys.data, lang, 'name') })
     case 'game_invite':            return t('friends.preview.gameInvite', { game: t(invitedGame(sys.data)?.label || 'nav.fun') })
     case 'bill_invite':            return t('friends.preview.billInvite', { name: sys.data.name })
+    case 'group_invite':           return t('friends.preview.groupInvite', { name: sys.data.name })
     default:                       return t('friends.preview.interested', { title: sys.data.title })
   }
 }
@@ -2450,7 +2456,7 @@ export default function Friends() {
                     }
                     const sysMsg = parseSystemMessage(m.content)
                     const isCard = !!parseJoinUrl(m.content) ||
-                      (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update', 'tarot_gift', 'game_invite', 'bill_invite', 'reserved', 'sold', 'sold_update', 'reviewed'].includes(sysMsg.kind))
+                      (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update', 'tarot_gift', 'game_invite', 'bill_invite', 'group_invite', 'reserved', 'sold', 'sold_update', 'reviewed'].includes(sysMsg.kind))
                     const state  = m._state
                     const stateCls = state === 'sending' ? ' is-pending'
                                    : state === 'failed'  ? ' is-failed'
@@ -2471,7 +2477,8 @@ export default function Friends() {
                           { t, me: user.username, at: m.created_at, partner: activeChat?.username, sendText, flash, onMeetupRespond, meetupStatus,
                             offerStatus, onOfferRespond, onOfferWithdraw: offer => updateOffer(offer, 'withdraw'),
                             onMeetupCancel: setMeetupCancelTarget, onMeetupReschedule: openMeetupPicker,
-                            contactStatus, undoneDeals, pendingDeals, onReview: setReviewDeal, onContactRespond: respondContact })}
+                            contactStatus, undoneDeals, pendingDeals, onReview: setReviewDeal, onContactRespond: respondContact,
+                            onOpenGroup: gid => { loadGroups(); openGroupById(gid) } })}
                         <small>
                           {fmt.time(m.created_at)}
                           {state === 'sending' && <> · <i className="fas fa-clock" aria-hidden="true" /> {t('friends.pane.sending')}</>}

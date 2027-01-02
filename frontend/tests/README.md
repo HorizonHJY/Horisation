@@ -454,6 +454,14 @@ The first three accounts of the same JSON; it makes them friends, so run it befo
 the card later says open, closed or expired. Settings as above
 (both read `invite-live-lib.mjs`); accounts of the `user` role are right, they must get in too.
 
+## Group invites, live (`group-invite-live.mjs`)
+
+Adding friends to a group both ways: straight in, or a card they tap in the chat; then the card
+after joining, after being removed and when the group is full, and the other default in a group of
+more than 50. It needs 58 accounts (`live-server.py ACCOUNTS.json 60`). Settings as above;
+`BROWSER=webkit` runs either invite check in Safari's engine.
+`.github/workflows/invite-live.yml` runs both and keeps the screenshots.
+
 ## Who's the Cat King, live (`cat-king-live.mjs`)
 
 A whole match on a **real** local backend, one browser per player at 390 × 844: one

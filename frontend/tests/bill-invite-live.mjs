@@ -4,15 +4,12 @@
 // app) and three test accounts on it: the host and two people it makes friends.
 // Its settings are in invite-live-lib.mjs.
 import assert from 'node:assert/strict'
-import { accounts, base, browser, lang, ok, open, problems, shot, wide } from './invite-live-lib.mjs'
+import { accounts, base, befriend, browser, lang, ok, open, problems, shot, wide } from './invite-live-lib.mjs'
 
 const words = { zh: { join: '加入', open: '打开', closed: '已关闭', gone: '已失效', name: '芝加哥周末' },
                 en: { join: 'Join', open: 'Open', closed: 'Closed', gone: 'Expired', name: 'Chicago weekend' } }[lang]
 const [host, one, two] = await Promise.all(accounts.slice(0, 3).map(open))
-for (const p of [one, two]) {
-  await host.call('POST', '/api/friends/requests', { to_user: p.username })
-  for (const r of (await p.call('GET', '/api/friends/requests/pending')).requests) await p.call('PUT', `/api/friends/requests/${r.id}`, { action: 'accept' })
-}
+await befriend(host, [one, two])
 const { friends } = await host.call('GET', '/api/friends/list')
 const row = p => friends.findIndex(f => f.username === p.username)
 assert.ok(row(one) >= 0 && row(two) >= 0, 'the host needs both as friends')

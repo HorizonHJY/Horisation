@@ -1,6 +1,6 @@
 # Horisation — Groups（群组）设计文档
 
-Last updated: 2026-12-28
+Last updated: 2027-01-02
 
 ---
 
@@ -67,10 +67,30 @@ Last updated: 2026-12-28
 | GET | `/api/groups/<id>/messages` | 群聊历史 | 成员 |
 | POST | `/api/groups/<id>/messages` | 发消息 `{content}` | 成员 |
 | POST | `/api/groups/<id>/members` | 拉人 `{username}` | owner |
+| POST | `/api/groups/<id>/invites` | 给好友发进群邀请 `{to: [username]}`（最多 12 人） | owner |
+| GET | `/api/groups/<id>/invites` | 邀请卡片要的现状 `{joined, full, name, cover_url, member_count}`；其他人、被归档或解散的群一律 404 `GROUP_NOT_FOUND` | 成员、被邀请的人 |
+| POST | `/api/groups/<id>/join` | 加入 `{message?, invited?}`；被群主邀请过的人直接进，不看群是否私密、仅限邀请 | 登录 |
 | POST | `/api/groups/<id>/read` | 标记这个群已读（`group_members.last_read_at`） | 成员 |
 | DELETE | `/api/groups/<id>/members/<username>` | 踢人 / 退出 | owner 踢人；本人可退出 |
 
 入参校验：群名非空且 ≤50；消息非空且 ≤1000；username 必须存在且非本人（拉人）。
+
+---
+
+## 拉人的两种方式（2027-01-02）
+
+群主在「邀请好友」里自己选，默认按人数定，都能改：
+
+| 方式 | 默认用在 | 走的接口 | 对方 |
+|------|------|------|------|
+| 直接拉进群 | 50 人以内（含 50） | `POST /members` | 马上在群里，可以自己退 |
+| 发送邀请 | 超过 50 人 | `POST /invites` | 私聊里收到 `[sys:group_invite]` 卡片，点「加入」才进群 |
+
+- 邀请记在 `group_join_requests`，`status='invited'`；进了群就用掉（改成 `accepted`），被移出的人要重新邀请。重复邀请不会多一条记录。
+- 加入时服务器重新查：真的有邀请、群还在、没满、双方没有拉黑。卡片加入时带 `invited: true`，邀请用过了就回 404，不会变成一条普通的入群申请。之后解除好友不影响已发的邀请。
+- 卡片只存群 id 和当时的群名，显示时再问现状：加入 / 打开 / 人满了 / 已失效。加入只能靠点卡片，不能靠链接，否则一个网址就能把人拉进群。
+- 卡片和分账、游戏房间的邀请共用 `chat_invites.py` 和 `InviteCard.jsx`。
+- 浏览器检查：`frontend/tests/group-invite-live.mjs`，由 `.github/workflows/invite-live.yml` 跑。
 
 ---
 

@@ -549,6 +549,18 @@ Both added 2027-01-01 by `cat_puzzle_db.init_cat_puzzle_db()`. The puzzles are n
 | created_at | DATETIME | UTC |
 | reply_to_id | TEXT | 引用的那条消息，空 = 没有引用。2026-12-30 加 |
 
+### Table: `group_join_requests`
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | TEXT (UUID) | PK |
+| group_id | TEXT (UUID) | FK → groups.id (cascade delete), indexed |
+| username | TEXT | 要进群的人, indexed |
+| message | TEXT | 申请时的留言, max 200 |
+| status | TEXT | `pending` 申请中 / `invited` 群主邀请了、还没点加入 / `accepted` / `declined` |
+| created_at | DATETIME | UTC |
+| decided_by, decided_at | TEXT, DATETIME | 谁处理的、什么时候；`invited` 时 `decided_by` 是邀请人 |
+
 **Managed by:** `Backend/Controller/market_db.py` group helpers + `Backend/Controller/groups_controller.py` (`/api/groups`).
 See `Doc/groups.md` for API design.
 

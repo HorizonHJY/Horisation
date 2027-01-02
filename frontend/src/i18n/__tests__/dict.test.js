@@ -438,7 +438,9 @@ const FOREIGN_CODES = [
                        // Give a spare tarot card to a friend (tarot_controller.py) or name one (friends_controller.py).
                        'NOT_FRIENDS', 'SPARE_GONE',
                        // Invite friends onto a bill (bill_controller.py, INVITE_ERRORS).
-                       'BILL_NOT_FOUND', 'NOT_ON_BILL', 'BILL_CLOSED']
+                       'BILL_NOT_FOUND', 'NOT_ON_BILL', 'BILL_CLOSED',
+                       // What a group invite card reads (groups_controller.py).
+                       'GROUP_NOT_FOUND']
 
 function backendErrorCodes() {
   const codes = new Set(DYNAMIC_CODES)
