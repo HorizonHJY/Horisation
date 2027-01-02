@@ -10,6 +10,18 @@ import { REVIEW_TAG_CODES } from '../lib/marketEnums'
 import Modal, { ConfirmDialog } from './Modal'
 import ReviewComposer from './ReviewComposer'
 
+/** One row's listing: photo, title, and a line under it. Also in Market's to-review list. */
+export function DealItem({ as: Tag = 'span', thumb, title, children, ...rest }) {
+  return (
+    <Tag className="fr-deal__item" {...rest}>
+      {thumb
+        ? <img src={thumb} alt="" className="fr-deal__img" />
+        : <span className="fr-deal__img" aria-hidden="true"><i className="fas fa-tag" /></span>}
+      <span className="fr-deal__text"><b>{title}</b><span>{children}</span></span>
+    </Tag>
+  )
+}
+
 /**
  * On top of a private chat: the listing the two of you are dealing in and the
  * next step for me. Reserve -> sold -> both review, without leaving the chat.
@@ -59,18 +71,10 @@ export default function DealBar({ partner, partnerName, listingIds, flash }) {
         <div className="fr-deals" role="group" aria-label={t('friends.deal.label')}>
           {(open ? rows : rows.slice(0, 1)).map((row, i) => (
             <div key={row.id} className="fr-deal">
-              <Link to={`/market/l/${encodeURIComponent(row.id)}`} className="fr-deal__item">
-                {row.thumb
-                  ? <img src={row.thumb} alt="" className="fr-deal__img" />
-                  : <span className="fr-deal__img" aria-hidden="true"><i className="fas fa-tag" /></span>}
-                <span className="fr-deal__text">
-                  <b>{row.title}</b>
-                  <span>
-                    {!row.deal && fmt.money(row.price)}
-                    {(row.deal || row.held) && <span className="fr-chip fr-chip--xs fr-chip--good">{t(`market.enum.status.${row.deal ? 'sold' : 'reserved'}`)}</span>}
-                  </span>
-                </span>
-              </Link>
+              <DealItem as={Link} to={`/market/l/${encodeURIComponent(row.id)}`} thumb={row.thumb} title={row.title}>
+                {!row.deal && fmt.money(row.price)}
+                {(row.deal || row.held) && <span className="fr-chip fr-chip--xs fr-chip--good">{t(`market.enum.status.${row.deal ? 'sold' : 'reserved'}`)}</span>}
+              </DealItem>
               {row.deal ? <>
                 {row.deal.my_role === 'seller' && (
                   <button type="button" className="btn btn-sm btn-outline-secondary" disabled={busy}

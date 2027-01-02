@@ -12,11 +12,12 @@ import { saveImage, isStandalone } from '../utils/saveImage'
 import MarketWanted from './MarketWanted'
 import MarketMeetups from './MarketMeetups'
 import ReviewComposer from '../components/ReviewComposer'
+import { DealItem } from '../components/DealBar'
 import OfferSheet from '../components/OfferSheet'
 import { groupOffers } from '../lib/offers'
 import { parseTs } from '../i18n/fmt'
 import FilterSheet, { FilterTrigger, FilterChips } from '../components/FilterSheet'
-import ModuleShell, { useToast, SearchBox, SortToggle } from '../components/ModuleShell'
+import ModuleShell, { useToast, SearchBox, SortToggle, Chips } from '../components/ModuleShell'
 import ShareButton from '../components/ShareButton'
 import { useI18n, usePageTitle, errText } from '../i18n'
 import {
@@ -2191,8 +2192,6 @@ export default function Market() {
   // Date order inside each status group. Deliberately not persisted: the
   // owner comes back to "what is new", not to last week's choice.
   const [mineSort, setMineSort]     = useState(MINE_SORT_DEFAULT)
-  const [mineFilterOpen, setMineFilterOpen] = useState(false)
-  const mineSheetRef = useRef(null)
   const [filterOpen, setFilterOpen] = useState(false)
   const [myFunnels, setMyFunnels]   = useState({})
   // Survives closing/reopening the modal while this Market page stays mounted.
@@ -2232,9 +2231,8 @@ export default function Market() {
   const [deleting, setDeleting]       = useState(false)
   const [soldPicker, setSoldPicker]   = useState(null)
   const [soldSaving, setSoldSaving]   = useState(false)
-  const [reviewDeal,  setReviewDeal]  = useState(null)   // deal awaiting seller review right after mark sold
+  const [reviewDeal,  setReviewDeal]  = useState(null)   // deal being reviewed: just sold, or picked from the list
   const [pendingReviews, setPendingReviews] = useState([])  // all deals pending our review
-  const [pendingRateFor, setPendingRateFor] = useState(null)  // pending deal being rated from the banner
   const [exportingBoards, setExportingBoards] = useState(false)
   const [showBoardsRange, setShowBoardsRange] = useState(false)
 
@@ -2475,7 +2473,7 @@ export default function Market() {
       const [d, funnelData] = await Promise.all([
         api.get('/api/market/my'),
         api.get('/api/market/my/funnel'),
-        loadPendingReviews(),   // its banner sits above the list, so they show together
+        loadPendingReviews(),   // its chip sits above the list, so they show together
       ])
       if (funnelData.ok) setMyFunnels(funnelData.funnels)
       if (d.ok) {
@@ -2489,7 +2487,9 @@ export default function Market() {
   async function loadPendingReviews() {
     if (!user) return
     const d = await api.get('/api/market/deals/pending')
-    if (d.ok) setPendingReviews(d.deals || [])
+    if (!d.ok) return
+    setPendingReviews(d.deals || [])
+    if (!d.deals?.length) setMineStatus(s => s === 'review' ? 'all' : s)   // the list goes with its last deal
   }
 
   // After any listing mutation, re-fetch the current tab and whatever overlay is open.
@@ -2727,6 +2727,7 @@ export default function Market() {
         const listing = [...myListings, ...listings].find(l => l.id === deal.listing_id)
         setReviewDeal({
           id: deal.id,
+          justSold: true,
           listing_title: listing?.title || null,
           my_role: 'seller',
           counterpart: {
@@ -2749,19 +2750,6 @@ export default function Market() {
     const r = await api.post(`/api/market/deals/${reviewDeal.id}/review`, payload)
     if (r.ok) {
       setReviewDeal(null)
-      loadPendingReviews()
-      refreshPendingReviewsGlobal?.()
-      showToast(t('market.review.submitted'))
-      return true
-    }
-    return errText(r, t, 'market.review.submitFailed')
-  }
-
-  async function submitPendingReview(payload) {
-    if (!pendingRateFor) return t('market.review.noDeal')
-    const r = await api.post(`/api/market/deals/${pendingRateFor.id}/review`, payload)
-    if (r.ok) {
-      setPendingRateFor(null)
       loadPendingReviews()
       refreshPendingReviewsGlobal?.()
       showToast(t('market.review.submitted'))
@@ -3008,18 +2996,11 @@ export default function Market() {
   // newest or oldest first; the grouping never flips. The status chips below
   // narrow the same list; counts always describe the full set.
   // Order and date rules live in lib/myListings.js so node:test can prove them.
-  useEffect(() => {
-    if (mineFilterOpen) mineSheetRef.current?.focus()
-  }, [mineFilterOpen])
+  const showReviews = tab === 'mylistings' && mineStatus === 'review'
   const mineVisible = useMemo(
     () => sortMyListings(filterMyListings(myListings, mineStatus), mineSort),
     [myListings, mineStatus, mineSort],
   )
-  const mineCounts = useMemo(() => {
-    const out = { all: myListings.length, active: 0, reserved: 0, paused: 0, sold: 0, removed: 0 }
-    for (const l of myListings) if (out[l.status] != null) out[l.status] += 1
-    return out
-  }, [myListings])
 
   const shownList   = tab === 'mylistings' ? mine : tab === 'favorites' ? favorites : browse
   const displayList = tab === 'mylistings' ? mineVisible : tab === 'favorites' ? (favorites.data || NONE) : filteredBrowse
@@ -3133,6 +3114,26 @@ export default function Market() {
         />
       )}
 
+      {reviewDeal && (
+        <Modal title={t('market.review.review')} dismissOnBackdrop={false} onClose={() => setReviewDeal(null)}>
+          {({ titleId }) => (
+            <>
+              {reviewDeal.justSold && (
+                <div className="modal-header">
+                  <h5 className="modal-title fw-semibold">
+                    <i className="fas fa-circle-check me-2" style={{ color: 'var(--badge-good-fg)' }} aria-hidden="true" />{t('market.enum.status.sold')}
+                  </h5>
+                  <button type="button" className="btn-close" aria-label={t('common.close')} onClick={() => setReviewDeal(null)} />
+                </div>
+              )}
+              <ReviewComposer deal={reviewDeal} tags={REVIEW_TAG_CODES} titleId={titleId}
+                              cancelLabel={reviewDeal.justSold && t('common.skip')}
+                              onCancel={() => setReviewDeal(null)} onSubmit={submitMarketReview} />
+            </>
+          )}
+        </Modal>
+      )}
+
       <div className="page-head">
         <h1 className="page-title">{t('nav.market')}</h1>
         <div className="page-head__actions">
@@ -3173,7 +3174,7 @@ export default function Market() {
           { key: 'browse',     label: t('market.browse.tabs.browse') },
           { key: 'wanted',     label: t('market.browse.tabs.wanted') },
           user && { key: 'create',     label: t('market.browse.tabs.post') },
-          user && { key: 'mylistings', label: t('market.browse.tabs.myListings'), badge: (() => { const ids = new Set(pendingReviews.map(d => d.id)); if (reviewDeal && !ids.has(reviewDeal.id)) ids.add(reviewDeal.id); return (ids.size + pendingOfferTotal) || null })() },
+          user && { key: 'mylistings', label: t('market.browse.tabs.myListings'), badge: (pendingReviews.length + pendingOfferTotal) || null },
           user && { key: 'favorites',  label: t('market.browse.tabs.favorites') },
           user && { key: 'meetup',     label: t('market.browse.tabs.meetup') },
         ].filter(Boolean)}
@@ -3268,56 +3269,33 @@ export default function Market() {
             </div>
           )}
 
-          {/* ── Seller review prompt: shown immediately after Mark Sold ─────── */}
-          {tab === 'mylistings' && reviewDeal && (
-            <div className="cream-panel mb-3 p-3">
-              <div className="fw-semibold small mb-2">
-                <i className="fas fa-star me-1" style={{ color: '#d6a73a' }} aria-hidden="true" />
-                {t('market.review.dealDone', { name: reviewDeal.counterpart?.display_name || reviewDeal.counterpart?.username })}
-                {reviewDeal.listing_title && <span className="text-muted"> · {reviewDeal.listing_title}</span>}
-              </div>
-              <ReviewComposer
-                deal={reviewDeal}
-                tags={REVIEW_TAG_CODES}
-                onCancel={() => setReviewDeal(null)}
-                onSubmit={submitMarketReview}
-              />
+          {/* ── My Listings: what to show. Not while picking rows, which is its own mode. ── */}
+          {tab === 'mylistings' && !selectMode && mine.data && (myListings.length > 0 || pendingReviews.length > 0) && (
+            <Chips className="mb-3" label={t('market.mine.filterMy')} value={mineStatus} onChange={setMineStatus}
+                   options={[
+                     ...['all', 'active', 'sold'].map(key => ({
+                       key, label: `${enumLabel(t, 'status', key)} ${fmt.number(filterMyListings(myListings, key).length)}`,
+                     })),
+                     pendingReviews.length > 0 && {
+                       key: 'review', label: t('market.review.pendingTitle', { count: pendingReviews.length }), badge: pendingReviews.length,
+                     },
+                   ].filter(Boolean)} />
+          )}
+
+          {showReviews && (
+            <div className="card py-2">
+              {pendingReviews.map(d => (
+                <div key={d.id} className="fr-deal">
+                  <DealItem thumb={d.thumb} title={d.listing_title || t('market.meetups.listingRemoved')}>
+                    {d.my_role === 'seller' ? t('market.review.youSold') : t('market.review.youBought')} · {d.other_display || t('common.member')}
+                  </DealItem>
+                  <button type="button" className="btn btn-sm btn-primary" onClick={() => setReviewDeal(d)}>{t('market.review.review')}</button>
+                </div>
+              ))}
             </div>
           )}
 
-          {/* ── Pending reviews banner: buyer + seller deals awaiting review ── */}
-          {tab === 'mylistings' && !reviewDeal && pendingReviews.length > 0 && (
-            <div className="cream-panel mb-3 p-3">
-              <div className="fw-semibold small mb-2">
-                <i className="fas fa-pen-to-square me-1" aria-hidden="true" />
-                {t('market.review.pendingTitle', { count: pendingReviews.length })}
-              </div>
-              {pendingRateFor ? (
-                <ReviewComposer
-                  deal={pendingRateFor}
-                  tags={REVIEW_TAG_CODES}
-                  onCancel={() => setPendingRateFor(null)}
-                  onSubmit={submitPendingReview}
-                />
-              ) : (
-                pendingReviews.map(d => (
-                  <div key={d.id} className="d-flex align-items-center justify-content-between gap-2 py-1">
-                    <span className="small" style={{ minWidth: 0, flex: 1 }}>
-                      <i className="fas fa-box me-1 text-muted" aria-hidden="true" />
-                      {d.listing_title || d.listing_id}
-                      <span className="text-muted ms-1">· {d.my_role === 'seller' ? t('market.review.youSold') : t('market.review.youBought')} · {d.other_display || t('common.member')}</span>
-                    </span>
-                    <button
-                      className="btn btn-primary btn-sm"
-                      onClick={() => setPendingRateFor(d)}
-                    >{t('market.review.review')}</button>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-
-          {tab === 'mylistings' && myListings.length > 0 && (
+          {tab === 'mylistings' && !showReviews && myListings.length > 0 && (
             <div className="market-mine-bar mb-3">
               {selectMode ? (
                 <>
@@ -3332,19 +3310,7 @@ export default function Market() {
                 </>
               ) : (
                 <>
-                  {/* Status and sort share one row that pans rather than
-                      wraps, so a long label can never push the actions onto
-                      a second line on a phone. */}
-                  <div className="market-mine-bar__group">
-                    <button type="button" className="market-mine-bar__filter"
-                            onClick={() => setMineFilterOpen(true)}
-                            aria-haspopup="dialog" aria-expanded={mineFilterOpen}>
-                      <i className="fas fa-sliders" aria-hidden="true" />
-                      <span>{enumLabel(t, 'status', mineStatus)}</span>
-                      <span className="market-mine-bar__count tnum">{fmt.number(mineCounts[mineStatus])}</span>
-                    </button>
-                    <SortToggle value={mineSort} onChange={setMineSort} />
-                  </div>
+                  <SortToggle value={mineSort} onChange={setMineSort} />
                   <div className="market-mine-bar__actions">
                     <button type="button" title={t('market.mine.selectListings')} aria-label={t('market.mine.selectListings')}
                             onClick={() => setSelectMode(true)}>
@@ -3363,31 +3329,6 @@ export default function Market() {
                   </div>
                 </>
               )}
-            </div>
-          )}
-
-          {tab === 'mylistings' && mineFilterOpen && (
-            <div className="mine-filter-backdrop" role="presentation" onClick={() => setMineFilterOpen(false)}>
-              <div className="mine-filter-sheet" role="dialog" aria-modal="true" aria-label={t('market.mine.filterMy')}
-                   ref={mineSheetRef} tabIndex={-1}
-                   onClick={e => e.stopPropagation()}>
-                <div className="mine-filter-sheet__head">
-                  <span>{t('market.mine.filterTitle')}</span>
-                  <button type="button" aria-label={t('common.close')} onClick={() => setMineFilterOpen(false)}>
-                    <i className="fas fa-times" aria-hidden="true" />
-                  </button>
-                </div>
-                {LISTING_STATUS_CODES.map(key => (
-                  <button key={key} type="button"
-                          className={`mine-filter-option ${mineStatus === key ? 'is-active' : ''}`}
-                          aria-pressed={mineStatus === key}
-                          onClick={() => { setMineStatus(key); setMineFilterOpen(false) }}>
-                    <span>{enumLabel(t, 'status', key)}</span>
-                    <span className="tnum">{fmt.number(mineCounts[key])}</span>
-                    {mineStatus === key && <i className="fas fa-check" aria-hidden="true" />}
-                  </button>
-                ))}
-              </div>
             </div>
           )}
 
@@ -3450,7 +3391,7 @@ export default function Market() {
             </div>
           )}
 
-          {!shownList.data ? (
+          {showReviews ? null : !shownList.data ? (
             <LoadState of={shownList} />
           ) : displayList.length === 0 ? (
             <div className="text-center py-5" style={{ color: 'var(--text-muted)' }}>

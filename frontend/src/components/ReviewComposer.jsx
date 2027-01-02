@@ -7,7 +7,7 @@ import { reviewTagLabel } from '../lib/marketEnums'
  * dictionary text and the form submits the codes. The counterpart's name and
  * the listing title are user content and are never translated.
  */
-export default function ReviewComposer({ deal, tags, titleId, onCancel, onSubmit }) {
+export default function ReviewComposer({ deal, tags, titleId, cancelLabel, onCancel, onSubmit }) {
   const { t } = useI18n()
   const [rating, setRating] = useState(5)
   const [picked, setPicked] = useState([])
@@ -88,7 +88,7 @@ export default function ReviewComposer({ deal, tags, titleId, onCancel, onSubmit
 
       <div className="d-flex justify-content-end gap-2 mt-2">
         <button type="button" className="btn btn-outline-secondary btn-sm" onClick={onCancel} disabled={busy}>
-          {t('common.cancel')}
+          {cancelLabel || t('common.cancel')}
         </button>
         <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
           {busy ? t('market.review.submitting') : t('market.review.submit')}
