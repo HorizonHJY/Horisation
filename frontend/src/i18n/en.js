@@ -764,6 +764,9 @@ const en = {
       "youBought": "You bought this",
       "youSold": "You sold this",
       "saleUndone": "Sale undone",
+      "youReviewed": "You left a review",
+      "reviewedYou": "You got a review",
+      "bothReviewed": "Both reviewed",
       "reservedForYou": "Reserved for you",
       "youReservedFor": "You reserved this for @{name}",
       "youReserved": "You reserved this item",
@@ -855,6 +858,7 @@ const en = {
     "preview": {
       "sold": "🤝 Sold: {title}",
       "saleUndone": "Sale undone: {title}",
+      "reviewed": "⭐ Reviewed: {title}",
       "reserved": "🔒 Reserved: {title}",
       "meetup": "📅 Meetup: {time}",
       "addressCard": "📍 Address card",

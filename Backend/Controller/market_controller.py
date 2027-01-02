@@ -731,17 +731,35 @@ def _listing_card(listing, seller, buyer, price=None, **extra):
             'buyer': buyer, 'seller': seller, **extra}
 
 
-def _notify_deal(deal, kind, payload, title, body):
-    """A deal opened or was called off: both sides re-read their pending
-    reviews, and the pair's chat gets the card (nothing between blocked people)."""
+def _notify_deal(deal, kind, payload, title, body, sender=None):
+    """A deal opened, was reviewed by `sender` or was called off (by the seller):
+    both sides re-read their pending reviews, and the pair's chat gets the card
+    (nothing between blocked people)."""
     from .socketio_instance import socketio
     seller, buyer = deal['seller'], deal['buyer']
     for username in (seller, buyer):
         socketio.emit('deal_review_pending', {'deal_id': deal['id'], 'listing_id': deal['listing_id'],
                                               'seller': seller, 'buyer': buyer}, room=f'user_{username}')
-    if buyer not in _exclusion().users:
-        _send_market_card(kind, seller, seller, buyer, payload)
-        _push_other_party(seller, buyer, title, body, f"market-deal-{deal['id']}")
+    sender = sender or seller
+    other = seller if sender == buyer else buyer
+    if other not in _exclusion().users:
+        _send_market_card(kind, sender, seller, buyer, payload)
+        _push_other_party(sender, other, title, body, f"market-deal-{deal['id']}")
+
+
+def _notify_review(deal_id, me):
+    """Tell the other side in chat that `me` reviewed, and never what the review
+    says: it stays blind until both did (market_db._review_visible)."""
+    deal    = market_db.get_deal(deal_id)
+    listing = market_db.get_listing(deal['listing_id'])
+    if not listing:
+        return
+    both = deal['status'] == 'rated'
+    card = _listing_card(listing, deal['seller'], deal['buyer'], deal_id=deal_id, both=both)
+    del card['price']        # the agreed price may have been another one
+    _notify_deal(deal, 'reviewed', card,
+                 f"{market_db.db_display_name(me) or 'Someone'} reviewed your deal on \"{listing['title']}\"",
+                 'You have both left a review.' if both else 'Open the chat to leave yours.', sender=me)
 
 
 # ── Deals: candidate buyers / review / pending ─────────────────────────────
@@ -804,6 +822,10 @@ def post_deal_review(deal_id):
     # The author still earns their own +10 for writing the review. This is
     # paid immediately, not at reveal: it is not a signal of the other side.
     xp_db.award(me, 'review', deal_id)
+    try:
+        _notify_review(deal_id, me)
+    except Exception:
+        pass        # best-effort: the review itself is saved
     return jsonify({'ok': True, 'review': review}), 201
 
 
