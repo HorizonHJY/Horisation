@@ -6,13 +6,16 @@ const SLACK = 10      // px a resting finger may drift; more is a scroll
 /** Props for a button with a second act behind a long press (Shift+Enter on a
  *  keyboard). Without `onHold` it is a plain button. */
 export function useHold(onClick, onHold) {
-  const press = useRef({}), hold = useRef(onHold)
+  const press = useRef({}), hold = useRef(onHold), { current: drop } = useRef(() => clearTimeout(press.current.timer))
   hold.current = onHold
-  const drop = () => clearTimeout(press.current.timer)
-  useEffect(() => drop, [])
+  useEffect(() => {
+    const second = e => { if (!e.isPrimary) drop() }   // a second finger anywhere is a pinch
+    window.addEventListener('pointerdown', second)
+    return () => { window.removeEventListener('pointerdown', second); drop() }
+  }, [])
   return {
     onPointerDown: e => {
-      drop()   // a second finger is a pinch
+      drop()
       if (!e.isPrimary) return
       press.current = !onHold || e.button ? {} : { x: e.clientX, y: e.clientY, timer: setTimeout(() => { press.current.held = true; hold.current?.() }, HOLD_MS) }
     },
@@ -21,7 +24,8 @@ export function useHold(onClick, onHold) {
     onContextMenu: e => { if (press.current.timer) e.preventDefault() },
     // The release of a long press is not a click as well. A key press has no detail.
     onClick: e => { const held = press.current.held && e.detail; press.current = {}; if (!held) onClick(e) },
-    onKeyDown: e => { if (onHold && e.shiftKey && e.key === 'Enter') { e.preventDefault(); if (!e.repeat) onHold() } },
+    // Keys held down repeat; the repeats are neither a second planting nor a click.
+    onKeyDown: e => { if (e.shiftKey && e.key === 'Enter' && (onHold || e.repeat)) { e.preventDefault(); if (!e.repeat) onHold() } },
     'aria-keyshortcuts': onHold ? 'Shift+Enter' : undefined,
   }
 }

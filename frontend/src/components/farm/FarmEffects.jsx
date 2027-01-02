@@ -3,14 +3,12 @@ import { createPortal } from 'react-dom'
 import { Coins, PartyPopper, Sparkles } from 'lucide-react'
 import { plantArt } from '../../lib/farmArt'
 import CropArt from './CropArt'
-import TreeArt from './TreeArt'
 
 // The accessible status is owned by Farm; these are decorations of that response.
-const Plant = ({ crop }) => { const src = plantArt(crop, 'growing'); return src ? <img src={src} alt="" /> : <TreeArt crop={crop} stage="growing" /> }
 export default function FarmEffects({ effect, plot = false }) {
   if (!effect || (!plot && !effect.text && !effect.xp)) return null
   return <div key={effect.id} className={`farm-fx farm-fx--${plot ? 'plot' : 'banner'} farm-fx--${effect.action}`} aria-hidden="true">
-    {plot && effect.action === 'uproot' && effect.crop && <><Plant crop={effect.crop} /><span className="farm-dirt">{[0, 1, 2, 3, 4, 5].map(n => <i key={n} style={{ '--n': n }} />)}</span></>}
+    {plot && effect.action === 'uproot' && effect.crop && <><img src={plantArt(effect.crop, 'growing')} alt="" /><span className="farm-dirt">{[0, 1, 2, 3, 4, 5].map(n => <i key={n} style={{ '--n': n }} />)}</span></>}
     {plot && effect.action === 'help' && <span className="farm-feed">{[0, 1, 2, 3, 4, 5, 6, 7].map(n => <i key={n} style={{ '--n': n }} />)}</span>}
     {effect.action === 'sell' && <div className="farm-coin-burst">{[0, 1, 2, 3, 4].map(n => <Coins key={n} size={24} style={{ '--coin': n }} />)}</div>}
     {effect.text && <strong>{effect.text}</strong>}

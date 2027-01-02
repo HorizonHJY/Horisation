@@ -422,16 +422,14 @@ standing on a field tile looks wrong, so trees get one or two places of their ow
   that is still locked and say at which level it opens.
 - **Page.** `PlotGrid` places the two trees beside the field, four tenths of a tile clear of its back
   edges. A tree stands on the lawn, not on a soil tile (Horizon 2026-12-24: no small field under the
-  tree): `TreeGround` draws its shadow, a ring of turned earth and the grass around it, `TreeArt`
-  the tree itself (bark trunk and branches, a crown of scalloped leaf masses in three tones with single
-  leaves over them, fruit on stalks; durian fruit hangs under the branch tiers and shows green between
-  fruit cycles). Stages: a shoot, a staked sapling, a young tree, the full tree. The shop icon keeps
-  the small `CropArt` drawing. The tap area is one tile at the tree's foot plus its crown. An empty
-  place is a bed of earth with a tagged stake. With the trees there, the scene leaves out the apple
+  tree): `LandPlot.jsx` `Pit` is the round bed in the grass (`pit-empty`, `pit-planted`) with the tree's
+  shadow, `FieldCrop.jsx` `Tree` the tree itself, one picture per stage (`sown`, `sprout`, `growing`,
+  `mature`, `ripe`; durian shows `mature` between fruit cycles). The tap area is one tile at the
+  tree's foot plus its crown. With the trees there, the scene leaves out the apple
   tree that stood on that spot and moves the sheep clear. Position: one on each side of the back corner on a phone, both off the back right
   edge on a desktop. They come after the field in the DOM (Tab walks the field first) and are placed
   under it with `z-index: -1`. An open pit is a normal `LandPlot`; a pit still locked is `LockedPit`
-  (a bed in the lawn, a sign with the level; a tap says which level opens it, no menu). `menuModel` offers a
+  (the empty bed with a sign and its level, `Sign`; a tap says which level opens it, no menu). `menuModel` offers a
   pit only its own tree and never offers a tree on a field plot. Labels say "Tree pit", not a plot
   number. The Shop line for a crop reads "Planted on N" and, for a tree, where it grows.
 - **Trees already standing in the field** (planted before this change) are left alone: they keep
@@ -446,14 +444,15 @@ Plan: [plan](plans/2026-12-24-farm-crops-in-soil.md). Frontend only; no API, tab
 
 - The planted mound and its crop "sticker" are gone. A plot's soil top is always the same ridged ground;
   what stands on it comes from `lib/cropField.js`: `cropField(crop, stage)` returns where each plant
-  stands (on a ridge crest, inside the diamond, sorted back to front), its size, and whether it is a
+  stands (in its row, inside the diamond, sorted back to front), its size, and whether it is a
   tree. Numbers only, unit-tested (`cropField.test.js`).
 - `components/farm/FieldCrop.jsx` puts one picture per plant on those points (see
   [Pictures](#pictures-2027-01-02)).
 - `LandPlot.jsx` `Soil` draws a soft shadow and a tight contact shadow for each plant on the soil
   itself, on the side away from the sun. Order in a plot: soil, shadows, plants, glints, ring.
 - **First stage is the same for every crop.** `lib/farm.js` `fieldStage(plot, now)` adds `sown` for
-  the first `SOWN_SHARE` (10%) of the growth time: six dark seeds in a patch of turned soil. After
+  the first `SOWN_SHARE` (10%) of the growth time: a few seeds on the soil (`sown`), where the
+  seedlings will come up. After
   that every crop shows the same six seedlings until `growing`. `artStage` is unchanged (cards and
   the friend view still use it); `GROWTH_STAGES` and the server are untouched.
 - A grown field nearly fills its tile and leans over the tile behind. **The tile's diamond is the
@@ -488,14 +487,14 @@ and re-measures on resize, scroll and when the tile or the scene changes size. T
 Soil, crops, their icons and the seed packets are WebP pictures in `frontend/src/assets/farm/`, not SVG.
 
 - `lib/farmArt.js` finds a picture by its name, so a new file is used as soon as it is in the folder:
-  `soil-<level>`, `sprout` and `withered` (shared by every crop), `<crop>-growing`, `<crop>-ripe`,
-  `icon-<crop>` (the produce), `seed-<crop>` (the packet in the shop and the plot menu).
+  `soil-<level>`, `<crop>-<stage>` or the one every crop shares (`sown`, `sprout`, `withered`),
+  `icon-<crop>` (the produce), `seed-<crop>` (the packet in the shop and the plot menu), `pit-empty`,
+  `pit-planted`, `pit-sign`, `land-wild`, `land-wild-sign`. The level on a pit's sign is page text.
 - A plant stands on a square canvas with its root at 50% / 83%; `cropField` sizes it, so a crop has the
   same size on the page as the drawing it replaced.
 - `loadField` decodes what the plots show before the field appears (2.5 s at most on a slow network);
-  the ripe pictures follow in the background. All files are about 1 MB together, a field loads only its own.
-- Still drawn as SVG until a picture comes: mango and durian (`TreeArt`, their icons in `CropArt`), the
-  tree pits, wild land with its sign, and the seeds of a plot just sown (`Soil`).
+  its later stages and the next soil level follow in the background. All files are about 1.5 MB
+  together, a field loads only its own.
 
 ## Plant all (2027-01-02)
 
@@ -504,7 +503,7 @@ field plot. `POST /plant_all` decides everything on the server: the crop is the 
 bought seeds for last (carrot on a farm that never did), plots go in slot order through `farm_db._plant`,
 the same step as a single planting, inside one `BEGIN IMMEDIATE`. When the coins run out the rest stays
 empty and is reported in `skipped`; a repeated call finds no empty plot and pays nothing. Tree pits are
-left out. Moving the finger, a second finger or a scroll cancels the press, and a tap still opens the plot
+left out. Moving the finger, a second finger anywhere on the page or a scroll cancels the press, and a tap still opens the plot
 menu. Browser check: `FARM_ONLY=hold` in `farm-ui-check.mjs`; backend: `tests/test_farm_plant_all.py`.
 
 ## Soil levels (2026-12-29)
@@ -641,7 +640,7 @@ tip with crop, stage, time to the next stage and time to ripe; a ripe plot
 shows its yield and the time left before it withers. Every plot not bought yet
 is drawn as a grassy patch (`WastePlot`; since 2026-12-24, before that only the next one); tapping it opens Shop on the plot
 item, and nothing is drawn once all `MAX_PLOTS` are owned. `/dev/farm-preview` (development builds
-only) shows every crop and stage at 96px and 40px.
+only) shows every crop's stages, icon and seed packet.
 
 ### A friend's farm
 

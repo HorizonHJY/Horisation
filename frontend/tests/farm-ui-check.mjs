@@ -921,7 +921,12 @@ async function holdCase() {
       await press(5,80);await menu(page).waitFor();await page.keyboard.press('Escape');await menu(page).waitFor({state:'detached'})
       await press(5,700,60);await page.waitForTimeout(200)
       if (await menu(page).count()) {await page.keyboard.press('Escape');await menu(page).waitFor({state:'detached'})}
-      assert.equal(sent(),0,`${tag}: neither a tap nor a moving finger plants`);assert.equal(await empty(),8)
+      if(touch){ // two fingers down: a pinch, not a press
+        const b=await land(5).boundingBox(),one={id:0,x:b.x+b.width/2,y:b.y+b.height/2}
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[one]});await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[one,{id:1,x:one.x,y:one.y-200}]})
+        await page.waitForTimeout(700);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      }
+      assert.equal(sent(),0,`${tag}: no tap, moving finger or pinch plants`);assert.equal(await empty(),8);assert.equal(await menu(page).count(),0)
       await press(5,700)
       await answer([t('farm.plantAll.done',{count:6,crop:T.crop.wheat,cost:6}),t('farm.plantAll.skipped',{count:2})].join('|'));await settled()
       assert.equal(sent(),1,`${tag}: one press, one request`);assert.equal(await empty(),2);assert.equal(await menu(page).count(),0,`${tag}: letting go does not open the menu`)
@@ -929,7 +934,7 @@ async function holdCase() {
       await layout(page,tag);await page.screenshot({path:path.join(out,`${tag}-short.png`),fullPage:true})
       await press(10,700);await answer(t('errors.INSUFFICIENT_COINS',{need:1,have:0}));await settled();assert.equal(await empty(),2)
       mock.setCoins(5000)
-      await land(10).locator('.farm-plot-tap').focus();await page.keyboard.press('Shift+Enter')
+      await land(10).locator('.farm-plot-tap').focus();await page.keyboard.down('Shift');await page.keyboard.down('Enter');await page.keyboard.down('Enter');await page.keyboard.up('Enter');await page.keyboard.up('Shift') // held: the second down is a repeat
       await answer(t('farm.plantAll.done',{count:2,crop:T.crop.wheat,cost:2}));await settled()
       assert.equal(sent(),3);assert.equal(await empty(),0);assert.equal(await menu(page).count(),0)
       assert.equal(await page.evaluate(()=>document.activeElement?.closest('.farm-land')?.dataset.slot),'10',`${tag}: focus stays on the plot`)

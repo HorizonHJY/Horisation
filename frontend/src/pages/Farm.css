@@ -137,13 +137,14 @@
 .farm-grid--land .farm-land.farm-land--pit { z-index: -1; left: calc(var(--px) * 100%); top: calc(var(--py) * var(--tilt) / (var(--tilt) + .045) * 100%); }
 .farm-land--pit0 { --px: .157; --py: -.129; }
 .farm-land--pit1 { --px: .7; --py: -.129; }
-/* A fruit tree and the spot of lawn under it: a 100 x 115 drawing whose trunk enters the ground at the middle of the pit's tile. */
-.farm-land .farm-plot-tap > .farm-tree, .farm-land .farm-plot-tap > .farm-tree-ground { --k: .98; position: absolute; left: calc(50% - var(--k) * 50%); top: calc(50% - var(--k) * 110% / var(--tilt)); width: calc(var(--k) * 100%); height: calc(var(--k) * 115% / var(--tilt)); overflow: visible; pointer-events: none; transform-origin: 50% 95.6%; }
+/* A fruit tree: a 100 x 115 picture whose trunk enters the ground at the middle of the pit's tile. */
+.farm-land .farm-plot-tap > .farm-tree { --k: .98; position: absolute; left: calc(50% - var(--k) * 50%); top: calc(50% - var(--k) * 110% / var(--tilt)); width: calc(var(--k) * 100%); height: calc(var(--k) * 115% / var(--tilt)); pointer-events: none; transform-origin: 50% 95.6%; }
+.farm-tree .farm-crop-plant { transform-origin: 50% 95.6%; }
 .farm-hit.farm-hit--tree { inset: auto; left: 10%; bottom: 50%; width: 80%; height: calc(92% / var(--tilt)); clip-path: ellipse(50% 50%); }
 .farm-hit.farm-hit--young { left: 22%; width: 56%; height: calc(64% / var(--tilt)); }
-.farm-scene--dusk .farm-land .farm-tree, .farm-scene--dusk .farm-land .farm-tree-ground { filter: brightness(.86) sepia(.18); }
-.farm-scene--night .farm-land .farm-tree, .farm-scene--night .farm-land .farm-tree-ground { filter: brightness(.6) saturate(.8) hue-rotate(8deg); }
-.farm-land--pending .farm-tree { opacity: .55; }
+.farm-scene--dusk .farm-land .farm-tree { filter: brightness(.86) sepia(.18); }
+.farm-scene--night .farm-land .farm-tree { filter: brightness(.6) saturate(.8) hue-rotate(8deg); }
+.farm-land--pending .farm-plot-tap > .farm-tree { opacity: .55; }
 .farm-hit { position: absolute; inset: 0; pointer-events: auto; cursor: pointer; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .farm-plot-tap[aria-disabled="true"] .farm-hit { cursor: progress; }
 /* Height without aspect-ratio (Safari 14): every child is absolutely placed, so the padding box is the height. */
@@ -156,10 +157,14 @@
 /* The tile fills the cell with its side faces hanging below. Each plant stands with its foot on its own point of the diamond (--x, --y from lib/cropField) and keeps its shape whatever the tilt; --k is its width over the tile's. A plant's picture is square, its root at 50% / 83%. */
 .farm-land .farm-soil, .farm-land .farm-shade { position: absolute; left: 0; top: 0; width: 100%; height: 128%; overflow: visible; pointer-events: none; }
 .farm-land .farm-shade { height: 100%; }
+.farm-land .farm-pit { left: 29%; top: calc(50% - 10.9% / var(--tilt)); width: 42%; height: calc(21.8% / var(--tilt)); }
 .farm-land .farm-plot-tap > .farm-crop { position: absolute; left: calc(var(--x) - var(--k) * 50%); top: calc(var(--y) - var(--k) * 83% / var(--tilt)); width: calc(var(--k) * 100%); height: calc(var(--k) * 100% / var(--tilt)); pointer-events: none; transform-origin: 50% 83%; }
-.farm-crop-plant { display: block; width: 100%; height: 100%; }
-.farm-fx--uproot > img, .farm-fx--uproot > svg { width: 72px; height: 72px; }
-.farm-land .farm-weeds, .farm-land .farm-glints { position: absolute; left: 10%; top: calc(57% - 66.67% / var(--tilt)); width: 80%; height: calc(80% / var(--tilt)); pointer-events: none; }
+.farm-crop-plant { display: block; width: 100%; height: 100%; transform-origin: 50% 83%; }
+.farm-fx--uproot > img { width: 72px; height: 72px; object-fit: contain; }
+.farm-land .farm-glints { position: absolute; left: 10%; top: calc(57% - 66.67% / var(--tilt)); width: 80%; height: calc(80% / var(--tilt)); pointer-events: none; }
+.farm-land--pit .farm-glints { top: calc(57% - 96% / var(--tilt)); }
+.farm-land .farm-sign { position: absolute; left: 33%; top: calc(56% - 25.8% / var(--tilt)); width: 34%; height: calc(25.8% / var(--tilt)); pointer-events: none; }
+.farm-land--pit .farm-sign { top: calc(50% - 34% / var(--tilt)); } /* behind the pit */
 /* One highlight for hover, keyboard focus, the guide and the open menu: a band along the tile's own edge, light with a dark inner line so it shows on soil and on grass. The plot menu draws the same element over its backdrop (PlotMenu). */
 .farm-ring { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .farm-ring::before, .farm-ring::after { content: ''; position: absolute; inset: 0; }
@@ -170,19 +175,18 @@
 /* On its own line: a browser that does not know :focus-visible (Safari before 15.4) drops the whole rule it is in. */
 .farm-plot-tap:focus-visible .farm-ring { opacity: 1; }
 .farm-glints { opacity: .85; }
-.farm-glints path, .farm-seeds { transform-box: fill-box; transform-origin: center; }
-[data-theme="dark"] .farm-land .farm-soil, [data-theme="dark"] .farm-seeds { filter: brightness(.82); }
-.farm-scene--dusk .farm-land .farm-soil, .farm-scene--dusk .farm-seeds, .farm-scene--dusk .farm-weeds { filter: brightness(.88) sepia(.22); }
+.farm-glints path { transform-box: fill-box; transform-origin: center; }
+[data-theme="dark"] .farm-land .farm-soil { filter: brightness(.82); }
+.farm-scene--dusk .farm-land .farm-soil, .farm-scene--dusk .farm-sign { filter: brightness(.88) sepia(.22); }
 .farm-scene--dusk .farm-land .farm-crop { filter: brightness(.94) sepia(.1); }
 /* At night the field sits in the same light as the scene; crops stay a step brighter so they read. */
-.farm-scene--night .farm-land .farm-soil, .farm-scene--night .farm-seeds { filter: brightness(.6) saturate(.8) hue-rotate(-8deg); }
+.farm-scene--night .farm-land .farm-soil { filter: brightness(.6) saturate(.8) hue-rotate(-8deg); }
 .farm-scene--night .farm-land .farm-crop { filter: brightness(.78) saturate(.9); }
 .farm-land.farm-tutorial-target { outline: 0; }
 .farm-land--pending .farm-crop { opacity: .55; }
 .farm-pending { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-primary); pointer-events: none; }
 .farm-pending svg { padding: 5px; box-sizing: content-box; border-radius: 50%; background: var(--bg-surface); border: 1px solid var(--border-medium); }
-.farm-land--locked .farm-weeds { opacity: .9; }
-.farm-scene--night .farm-land--locked .farm-weeds { filter: brightness(.6) saturate(.8); }
+.farm-scene--night .farm-sign { filter: brightness(.6) saturate(.8); }
 .farm-plot-tip { display: none; position: absolute; left: calc(var(--f) * 100%); bottom: calc(100% - 14px); transform: translateX(calc(var(--f) * -100%)); z-index: 3; width: max-content; max-width: 210px; gap: 2px; padding: 8px 10px; border: 1px solid var(--border-medium); border-radius: 12px; background: var(--bg-surface); color: var(--text-primary); box-shadow: 0 6px 18px var(--border-medium); text-align: start; font-size: .78rem; line-height: 1.35; font-variant-numeric: tabular-nums; pointer-events: none; }
 /* Keyboard focus only: a plot that gets focus back from the closed menu after a tap keeps quiet. Separate rule so a browser without :focus-visible keeps the hover one. */
 @media (hover: hover) { .farm-land:hover:not(.farm-land--active) .farm-plot-tip { display: grid; } }
@@ -219,7 +223,7 @@
 .farm-ui .farm-menu .farm-menu-btn:hover { background: var(--bg-surface); border-color: var(--accent-text); }
 .farm-ui .farm-menu-btn:active { transform: scale(.9); }
 .farm-ui .farm-menu .farm-menu-btn[aria-disabled="true"], .farm-ui .farm-menu .farm-menu-btn[aria-disabled="true"]:hover { background: linear-gradient(var(--bg-subtle), var(--bg-subtle)) var(--bg-surface); color: var(--text-secondary); border-color: var(--border-medium); box-shadow: none; cursor: not-allowed; }
-.farm-menu-btn[aria-disabled="true"] svg { opacity: .5; }
+.farm-menu-btn[aria-disabled="true"] svg, .farm-menu-btn[aria-disabled="true"] .farm-crop { opacity: .5; }
 .farm-menu-btn[aria-disabled="true"] .farm-crop { filter: grayscale(1); }
 .farm-menu-seed .farm-crop { width: 30px; height: 30px; margin-top: -2px; }
 .farm-menu-price { font-size: .66rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -296,14 +300,14 @@
   .farm-land[data-stage="growing"] .farm-crop { animation: farm-sway 4.6s ease-in-out calc(var(--farm-i, 0) * -.71s + var(--n, 0) * -.47s) infinite alternate; }
   .farm-land[data-stage="ripe"] .farm-crop { animation: farm-bob 1.1s ease-in-out calc(var(--farm-i, 0) * -.37s + var(--n, 0) * -.23s) infinite alternate; }
   .farm-glints path { animation: farm-glint 1.5s ease-in-out calc(var(--n, 0) * -.5s) infinite alternate; }
-  .farm-land .farm-tree { animation: farm-tree-sway 6.4s ease-in-out calc(var(--farm-i, 0) * -.9s) infinite alternate; }
-  .farm-land.farm-land--grew .farm-tree, .farm-land.farm-land--fx-plant .farm-tree { animation: farm-grow .6s ease-out both; }
+  .farm-plot-tap > .farm-tree { animation: farm-tree-sway 6.4s ease-in-out calc(var(--farm-i, 0) * -.9s) infinite alternate; }
+  .farm-land--grew .farm-plot-tap > .farm-tree, .farm-land--fx-plant .farm-plot-tap > .farm-tree { animation: farm-grow .6s ease-out both; }
   .farm-land.farm-land--grew .farm-crop, .farm-land.farm-land--fx-plant .farm-crop, .farm-land--fx-plant .farm-seeds { animation: farm-grow .6s ease-out both; }
   .farm-sparks i { animation: farm-spark .6s ease-out calc(var(--n) * 40ms) both; }
   .farm-feed i { animation: farm-feed .55s ease-in calc(var(--n) * 30ms) both; }
   .farm-land.farm-land--fx-help[data-stage] .farm-crop { animation: farm-stretch .5s ease-out .5s both; }
   .farm-dirt i { animation: farm-dirt .5s ease-out calc(var(--n) * 25ms) both; }
-  .farm-fx--uproot > img, .farm-fx--uproot > svg { animation: farm-uproot .55s ease-in both; }
+  .farm-fx--uproot > img { animation: farm-uproot .55s ease-in both; }
   .farm-flight span { animation: farm-fly .85s cubic-bezier(.35, 0, .55, 1) calc(var(--n) * 75ms) both; }
   .farm-wallet .farm-bump, .farm-tabs--catch [data-tab="warehouse"] { animation: farm-bump .45s ease-out .8s; }
   .farm-pending svg { animation: farm-spin .9s linear infinite; }
