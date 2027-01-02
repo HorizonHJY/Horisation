@@ -29,6 +29,12 @@
   --bg-surface:     #ffffff;          /* card / sidebar / topbar */
   --bg-subtle:      #efeae0;          /* hover / muted block */
   --chat-bg:        var(--bg-subtle);  /* message column — must differ from --bg and --bg-surface */
+  /* What is painted on it: the weather card's riverfront, washed out with the
+     column's own colour so that text set straight on it keeps 4.5:1. */
+  --chat-wash:      linear-gradient(rgba(239, 234, 224, .92), rgba(239, 234, 224, .84) 35%, rgba(239, 234, 224, .70) 75%, rgba(239, 234, 224, .70));
+  --chat-ground:    url(/weather/wide-ground-day.webp);
+  --chat-clouds:    url(/weather/wide-back-day.webp);
+  --chat-sky:       linear-gradient(#efeae0, #a9cfe2 55%, #f5e2b9 85%);
 
   /* Text — every value here clears WCAG AA (4.5:1) on --bg-surface,
      --bg-page and --bg-subtle, so muted text is never below the floor. */
@@ -1659,6 +1665,10 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   --bg-page:        #0f172a;
   --bg-surface:     #1e293b;
   --bg-subtle:      #2d3f56;          /* --chat-bg follows it: the column is a lighter slate, bubbles sit darker on it */
+  --chat-wash:      linear-gradient(rgba(45, 63, 86, .80), rgba(45, 63, 86, .70) 35%, rgba(45, 63, 86, .50) 75%, rgba(45, 63, 86, .50));
+  --chat-ground:    url(/weather/wide-ground-night.webp);
+  --chat-clouds:    url(/weather/wide-stars.webp);
+  --chat-sky:       url(/weather/wide-sky-night.webp);
   --text-primary:   #e2e8f0;
   --text-secondary: #c8d3e1;
   --text-muted:     #a3b1c6;   /* 4.94:1 on subtle — #94a3b8 was 4.19 */
@@ -2895,16 +2905,23 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
 .fr-rail__back { border: 0; color: var(--text-secondary); }
 .fr-list { overflow: auto; overflow-x: hidden; padding: 4px 8px 8px; flex: 1; min-height: 0; }
 .fr-sec { padding: 10px 12px 4px; color: var(--text-muted); font-size: .7rem; font-weight: 600;  }
-/* A section heading that folds what is under it; the whole line is the button. */
+/* A section heading that folds what is under it, with room for one action on
+   the right; the rest of the line is the fold button. */
+.fr-sec__head { display: flex; align-items: center; margin-top: 16px; }
 .fr-sec--fold {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 12px;
+  display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 32px; padding: 4px 12px;
   border: 0; border-radius: var(--radius-md); background: none; text-align: left;
 }
 .fr-sec--fold:enabled:hover { background: var(--bg-subtle); }
 .fr-sec--fold > i { width: 12px; transition: transform .15s ease-out; }
 .fr-sec--fold[aria-expanded="false"] > i { transform: rotate(-90deg); }
 .fr-sec--fold > .fr-conv__count { margin-left: auto; }
-@media (pointer: coarse) { .fr-sec--fold { min-height: var(--tap-min); } }
+.fr-sec__act {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 12px;
+  border: 0; border-radius: var(--radius-md); background: none; color: var(--text-secondary); font-size: .75rem; font-weight: 600;
+}
+.fr-sec__act:hover { background: var(--bg-subtle); color: var(--danger-text); }
+@media (pointer: coarse) { .fr-sec--fold, .fr-sec__act { min-height: var(--tap-min); } }
 
 /* avatar with presence dot */
 .fr-av { position: relative; display: inline-flex; flex: none; }
@@ -2933,6 +2950,28 @@ textarea.form-control { height: auto; padding: .55rem .85rem; line-height: 1.55;
   min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
   background: var(--danger); color: #fff; font-size: .7rem; font-weight: 600;
   display: flex; align-items: center; justify-content: center;
+}
+
+/* A row with an action (SwipeRow). Under a finger the button lies beneath the
+   row, on the side the row slides away from; with a mouse it is an icon at the
+   end of the row, over the time. touch-action leaves up and down to the list. */
+.fr-swipe { position: relative; overflow: hidden; border-radius: var(--radius-md); }
+.fr-swipe__row { position: relative; background: var(--bg-surface); touch-action: pan-y; transition: transform .2s ease-out; }
+.fr-swipe__act {
+  position: absolute; top: 0; bottom: 0; right: 0; width: 72px; border: 0; background: var(--danger); color: #fff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: .75rem; font-weight: 600;
+  visibility: hidden; transition: visibility .2s;
+}
+.fr-swipe.is-left .fr-swipe__act { right: auto; left: 0; }
+.fr-swipe.is-open .fr-swipe__act { visibility: visible; transition: none; }
+@media (hover: hover) and (pointer: fine) {
+  .fr-swipe__act {
+    z-index: 1; top: 50%; bottom: auto; right: 8px; width: 32px; height: 32px; margin-top: -16px; border: 1px solid var(--border-medium); border-radius: 8px;
+    background: var(--bg-surface); color: var(--text-secondary); font-size: .875rem; visibility: visible; opacity: 0;
+  }
+  .fr-swipe:hover .fr-swipe__act, .fr-swipe__act:focus-visible { opacity: 1; }
+  .fr-swipe__act:hover { color: var(--danger-text); background: var(--bg-subtle); }
+  .fr-swipe__act > span { display: none; }
 }
 
 /* friend / request / search row */
@@ -3005,7 +3044,7 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fr-empty p { margin: 0; }
 .fr-empty--pane { flex: 1; }
 .fr-empty--pane > i { font-size: 4rem; opacity: .18; margin-bottom: 10px; }
-.fr-empty--pane > p { font-size: 1.02rem; color: var(--text-secondary); }
+.fr-empty--pane > p { font-size: 1.02rem; }
 
 /* chat pane */
 /* flex-wrap + min-width:0 keep the chat header from dictating the pane's
@@ -3031,9 +3070,24 @@ button.fr-chip:hover { filter: brightness(.96); }
 .fr-banner__btn { background: var(--bg-surface); color: var(--badge-warn-fg); border: 1px solid transparent; white-space: nowrap; }
 /* The column is its own surface (--chat-bg), never the page colour: on a
    phone the pane fills the screen, and a field the same tone as the page
-   around it read as a card lost on the page rather than a conversation. */
-.fr-msgs { flex: 1; min-height: 0; overflow: auto; padding: 16px; background: var(--chat-bg); display: flex; flex-direction: column; gap: 8px; }
-.fr-day { align-self: center; font-size: .7rem; color: var(--text-muted); background: var(--bg-surface); border: 1px solid var(--border-soft); padding: 2px 10px; border-radius: 999px; margin: 4px 0; user-select: none; }
+   around it read as a card lost on the page rather than a conversation.
+   The painting belongs to the pane and not to the messages, so it stays put
+   while they scroll and nothing is painted again; the Arch keeps to the
+   middle of a phone and right of the middle on a wide pane. */
+.fr-msgs, .fr-empty--pane {
+  background:
+    var(--chat-wash),
+    var(--chat-ground) 69% 100% / max(1360px, 160%) auto no-repeat,
+    var(--chat-clouds) 45% 24px / max(1360px, 160%) auto no-repeat,
+    var(--chat-sky) 0 0 / 100% 100% no-repeat,
+    var(--chat-bg);
+}
+/* Words set straight on the painting, with no bubble behind them. */
+.fr-msgs .fr-from > div > b, .fr-msgs .fr-msg--card > small, .fr-msgs .fr-msg__more,
+.fr-msgs .fr-empty, .fr-empty--pane, .fr-empty--pane > p { color: var(--text-primary); }
+.fr-msgs { flex: 1; min-height: 0; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+/* A date, or who took a message back. */
+.fr-day, .fr-recalled { align-self: center; font-size: .7rem; color: var(--text-muted); background: var(--bg-surface); border: 1px solid var(--border-soft); padding: 4px 12px; border-radius: 999px; margin: 4px 0; user-select: none; }
 .fr-msg {
   max-width: 68%; padding: 8px 12px; border-radius: 14px 14px 14px 4px;
   background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-soft);
@@ -3074,8 +3128,6 @@ button.fr-chip:hover { filter: brightness(.96); }
 }
 .fr-react::after { content: ''; position: absolute; inset: -10px -4px; }   /* a thumb's worth of target */
 .fr-react[aria-pressed="true"] { border-color: var(--accent-solid); background: var(--sidebar-active); }
-
-.fr-recalled { align-self: center; margin: 4px 0; font-size: .75rem; color: var(--text-muted); text-align: center; }
 
 /* A message's menu. With a mouse a ··· shows beside the bubble. On touch a long
    press opens it, so the browser must not start marking text or preview a link

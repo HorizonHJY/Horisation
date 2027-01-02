@@ -661,8 +661,7 @@ const en = {
       "groupsSection": "Groups",
       "privateSection": "Private chats",
       "repliedToYou": "[Replied to you]",
-      "noMessagesSection": "Friends without messages",
-      "sayHello": "Say hello",
+      "friendsSection": "Friends",
       "search": "Search friends and groups",
       "noMatch": "No matches.",
       "from": "{name}: "
@@ -869,6 +868,16 @@ const en = {
       "offer": "Offer: {amount} on {title}"
     },
     "pageTitle": "Friends",
+    "clear": {
+      "do": "Clear",
+      "menu": "Clear chat",
+      "one": "Clear the chat with {name}",
+      "all": "Clear all private chats",
+      "title": "Clear the chat with {name}?",
+      "message": "Every message goes from your side. They keep theirs.",
+      "allTitle": "Clear all private chats?",
+      "allMessage": "Every private message goes from your side. The other people keep theirs, and your groups stay as they are."
+    },
     "unfriend": {
       "title": "Remove friend?",
       "message": "{name} will no longer see you as a friend. Your messages stay.",

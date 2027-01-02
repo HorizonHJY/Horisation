@@ -1,5 +1,5 @@
-// Chats: the list's two sections, quotes, reactions, recall and the long press,
-// on an iPhone-sized touch page and on a desktop, light and dark. The iOS app is
+// Chats: the list's three sections, clearing a private chat, quotes, reactions,
+// recall and the long press, on an iPhone-sized touch page and on a desktop, light and dark. The iOS app is
 // the same site in a WebView, so this runs in Chromium and in WebKit (CI:
 // .github/workflows/chat-check.yml); it is the gate for "a web change must not
 // break the chat in the app". A real iPhone is still a separate check.
@@ -79,29 +79,60 @@ for (const { name, width, height, touch, theme, lang } of [
   }
   const pick = (n) => press(page.locator('.fr-act .fr-menu__item').nth(n))    // reply, copy, recall
   const last = () => mock.calls.at(-1)
+  const [GROUPS, PRIVATE, FRIENDS] = [0, 1, 2].map(n => page.locator('.fr-sec--fold').nth(n))
+  /** A finger across a row by `dx`. Real input in Chromium, pointer events in WebKit (see `finger`). */
+  const swipe = async (row, dx) => {
+    const b = await row.boundingBox()
+    const x = b.x + b.width / 2, y = b.y + b.height / 2
+    const steps = [1, 2, 3, 4].map(n => x + dx * n / 4)
+    if (BROWSER === 'chromium') {
+      const cdp = await context.newCDPSession(page)
+      const send = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: at, y }] })
+      await send('touchStart', x)
+      for (const at of steps) await send('touchMove', at)
+      await send('touchEnd')
+      await cdp.detach()
+    } else {
+      const send = (type, at) => row.evaluate((el, [type, clientX, clientY]) =>
+        el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', clientX, clientY })), [type, at, y])
+      await send('pointerdown', x)
+      for (const at of steps) { await send('pointermove', at); await sleep(20) }
+      await send('pointerup', x + dx)
+    }
+    await sleep(300)
+  }
 
   try {
     // ── The list ──
     await page.goto(base + '/friends', { waitUntil: 'networkidle' })
-    await page.waitForSelector('.fr-sec--fold')
+    await page.waitForSelector('.fr-swipe')
     const rows = () => page.locator('.fr-list .fr-conv__name').allTextContents()
     let r = await rows()
     check(r.indexOf('读书会') < r.indexOf('Mia') && r.indexOf('周末爬山') < r.indexOf('读书会'), `groups are not above private chats: ${r}`)
     check(await page.locator('.fr-conv__reply').count() === 1, 'the group where someone replied to you does not say so')
-    if (touch) check((await page.locator('.fr-sec--fold').boundingBox()).height >= 44, 'the section heading is under 44px')
+    if (touch) check((await GROUPS.boundingBox()).height >= 44 && (await page.locator('.fr-sec__act').boundingBox()).height >= 44, 'the section heading is under 44px')
     await fits('list')
     await shot('1-list')
-    await press(page.locator('.fr-sec--fold'))
+    await press(GROUPS)
     r = await rows()
     check(!r.includes('周末爬山') && r.includes('Mia'), `folding does not hide just the groups: ${r}`)
-    check(await page.locator('.fr-sec--fold .fr-conv__count').textContent() === '2', 'a folded section hides its unread count')
+    check(await GROUPS.locator('.fr-conv__count').textContent() === '2', 'a folded section hides its unread count')
     await shot('2-list-folded')
     await page.reload({ waitUntil: 'networkidle' })
-    await page.waitForSelector('.fr-sec--fold')
+    await page.waitForSelector('.fr-swipe')
     check(!(await rows()).includes('周末爬山'), 'the fold is forgotten after a reload')
-    await press(page.locator('.fr-sec--fold'))
+    await press(GROUPS)
+    await press(PRIVATE)
+    r = await rows()
+    check(await page.locator('.fr-swipe').count() === 0 && r.includes('周末爬山') && r.includes('Ana'), `folding private chats does not hide just them: ${r}`)
+    await press(FRIENDS)
+    check(!(await rows()).includes('Ana'), 'friends do not fold')
+    await press(PRIVATE)
+    await press(FRIENDS)
+    r = await rows()
+    check(r.filter(n => n === 'Mia').length === 2 && r.includes('Ana'), `not every friend is under Friends: ${r}`)
     await page.locator('.fr-rail .search input').fill('周末')
-    check(await page.locator('.fr-sec--fold').isDisabled(), 'the heading can be folded while searching, with nothing to see')
+    check(await GROUPS.isDisabled(), 'the heading can be folded while searching, with nothing to see')
     for (const q of ['攀岩', 'Leo']) {                 // my remark for a friend, and their own name
       await page.locator('.fr-rail .search input').fill(q)
       check(await page.locator('.fr-conv', { hasText: '攀岩搭子' }).count() === 1, `searching ${q} does not find the friend`)
@@ -283,6 +314,54 @@ for (const { name, width, height, touch, theme, lang } of [
     await page.waitForFunction(() => document.body.textContent.includes('OK 456'))
     const g = mock.calls.find(c => c[0] === 'POST' && c[1].endsWith('/messages'))
     check(g?.[2].reply_to === 1, `group reply sent without its quote: ${JSON.stringify(g)}`)
+
+    // ── Clearing private chats ──
+    if (width < 1024) await press(page.locator('.fr-back:visible'))
+    const chats = page.locator('.fr-swipe')
+    const row = chats.filter({ hasText: 'Mia' })
+    const act = row.locator('.fr-swipe__act')
+    const dialog = page.locator('.modal-footer .btn')
+    const cleared = () => mock.calls.filter(c => c[0] === 'DELETE' && /history$|conversations$/.test(c[1])).map(c => c[1])
+    const gone = async (left, what) => check(await page.waitForFunction(n => document.querySelectorAll('.fr-swipe').length === n && !document.querySelector('.modal-footer'), left, { timeout: 3000 }).then(() => true, () => false), what)
+    await row.waitFor()
+    if (touch) {
+      await swipe(row, -30)
+      check(await page.locator('.fr-swipe.is-open').count() === 0, 'a short swipe opens the row')
+      for (const dx of [90, -90]) {
+        await swipe(row, dx)
+        check(await act.isVisible(), `a swipe by ${dx} does not show the button`)
+        if (dx < 0) { await fits('swipe'); await shot('8-swipe') }
+        check(await dialog.count() === 0 && cleared().length === 0, 'the swipe alone clears')
+        const b = await row.boundingBox()
+        await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
+        await sleep(300)
+        check(await page.locator('.fr-swipe.is-open').count() === 0 && await page.locator('.fr-compose:visible').count() === 0, 'a tap on an open row does not just close it')
+      }
+      await swipe(row, -90)
+    } else {
+      await row.hover()
+      await sleep(100)
+      check(await act.evaluate(el => getComputedStyle(el).opacity) === '1', 'the button does not show on hover')
+      await shot('8-hover')
+    }
+    await press(act)
+    await sleep(200)
+    await shot('9-confirm')
+    await press(dialog.first())
+    await sleep(100)
+    check(cleared().length === 0 && await chats.count() === 2, 'Cancel clears the chat')
+    if (touch) await swipe(row, -90); else await row.hover()
+    await press(act)
+    await press(dialog.last())
+    await gone(1, 'the cleared chat stays in the list')
+    check(cleared().join() === '/api/friends/mia/history', `clearing one chat sent ${cleared()}`)
+    await press(page.locator('.fr-sec__act'))
+    await press(dialog.last())
+    await gone(0, 'clearing all leaves a chat in the list')
+    check(cleared()[1] === '/api/friends/conversations', `clearing all sent ${cleared()}`)
+    r = await rows()
+    check(['周末爬山', 'Mia', 'Ana', '攀岩搭子'].every(n => r.includes(n)), `clearing took a group or a friend with it: ${r}`)
+    await shot('10-cleared')
   } catch (e) {
     failures.push(`${BROWSER} ${name}: stopped: ${e.message.split('\n')[0]}`)
     await shot('failed').catch(() => {})

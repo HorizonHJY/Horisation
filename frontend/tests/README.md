@@ -466,7 +466,8 @@ recording of one phone are kept for 14 days.
 
 # Chat actions check
 
-Groups and private chats in two sections, quotes, reactions, recall and the
+Groups, private chats and friends in three sections that fold, clearing a private
+chat (swipe, hover button, menu, all at once), quotes, reactions, recall and the
 long press. Two API-shaped chats and two groups come from `chat-fixtures.mjs`.
 
 ```sh

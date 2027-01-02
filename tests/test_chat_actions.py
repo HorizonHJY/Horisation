@@ -274,3 +274,44 @@ def test_old_messages_survive_the_new_columns(monkeypatch, tmp_path):
     old, = market_db.get_chat_history('alice', 'bob')['messages']
     assert (old['content'], old['reply_to'], old['reactions'], old['deleted_at']) == ('Hi', None, [], None)
     engine.dispose()
+
+
+# ── clearing a private chat ───────────────────────────────────────────────────
+
+def chats(api, user='alice'):
+    return [c['username'] for c in api('GET', '/api/friends/conversations', user=user).json['conversations']]
+
+
+def test_clearing_a_chat_empties_my_side_only(api):
+    old = say('bob', 'Before')
+    assert api('DELETE', '/api/friends/bob/history').json == {'ok': True}
+    assert history(api) == {} and chats(api) == [] and market_db.get_unread_counts('alice') == {}
+    assert list(history(api, 'bob', 'alice')) == [old['id']] and chats(api, 'bob') == ['alice']
+    with market_db.Session() as s:   # kept for a report
+        assert s.get(market_db.PrivateChatMessage, old['id']).content == 'Before'
+    new = say('bob', 'After')
+    assert list(history(api)) == [new['id']] and chats(api) == ['bob']
+    assert market_db.get_unread_counts('alice') == {'bob': 1}
+    assert api('GET', f"/api/friends/bob/history?before={new['id']}").json['messages'] == []
+
+
+def test_clearing_all_chats_takes_every_room_of_mine_and_no_other(api):
+    say('bob', 'One')
+    market_db.save_chat_message('alice:carol', 'alice', 'Two')
+    market_db.save_chat_message('bob:carol', 'bob', 'Theirs')
+    assert api('DELETE', '/api/friends/conversations').json == {'ok': True}
+    assert chats(api) == [] and market_db.get_unread_counts('alice') == {}
+    assert sorted(chats(api, 'bob')) == ['alice', 'carol']
+    assert api('DELETE', '/api/friends/conversations').json == {'ok': True}   # nothing left is fine
+
+
+def test_a_name_with_an_underscore_has_only_its_own_rooms(api):
+    market_db.save_chat_message('alice:bob', 'alice', 'Not yours')
+    market_db.save_chat_message('a_b:carol', 'carol', 'Yours')
+    market_db.save_chat_message('axb:carol', 'carol', 'Not yours either')
+    assert market_db.get_unread_counts('a_b') == {'carol': 1}
+
+
+def test_clearing_needs_a_login(api):
+    for path in ('/api/friends/bob/history', '/api/friends/conversations'):
+        assert api('DELETE', path, user=None).status_code == 401
