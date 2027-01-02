@@ -36,6 +36,7 @@ const useBoardSound = (sound, board) => useEffect(() => board ? () => sound.clos
 
 /** The server says which level it is; clearing it brings the next one. */
 function Levels({ show, sound }) {
+  const { user } = useAuth()
   const { t, fmt } = useI18n()
   const mine = useLoad(d => d)
   const { load, data, setData } = mine
@@ -58,7 +59,7 @@ function Levels({ show, sound }) {
     </div>
   )
   return (
-    <Puzzle key={level} puzzle={board(regions)} sound={sound} demo={level === 1}
+    <Puzzle key={level} puzzle={board(regions)} sound={sound} demo={level === 1} kept={`cat-puzzle.game.v1:${user.username}`}
             head={<h2 className="cp-title">{t(of ? 'games.catPuzzle.start' : 'games.catPuzzle.level', { n: number, of })}</h2>}
             onSolved={cats => save(`/level/${level}`, { cats }, setThen)}
             next={retry || <button type="button" className="btn btn-primary" disabled={!then} onClick={() => { setData(then); setThen(null) }}>{t('games.catPuzzle.next')}</button>} />

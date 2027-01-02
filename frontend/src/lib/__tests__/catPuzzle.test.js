@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { HEARTS, between, catsOn, changes, clash, isLost, isSolved, play, solutions, start } from '../catPuzzle.js'
+import { HEARTS, WAYS, between, catsOn, changes, clash, isLost, isSolved, keep, play, resume, solutions, start, turned, wait } from '../catPuzzle.js'
 import { CUES, SOUND_KEY, createCatSound } from '../catSound.js'
 import { cueSeconds } from '../sound.js'
 import { SIZES, connected, fits, reason } from '../../../../scripts/build-cat-levels.mjs'
@@ -27,6 +27,23 @@ test('every puzzle has n joined-up colours, exactly one solution, and needs no g
     assert.equal(solutions(puzzle, 2).length, 1, regions)
     assert.ok(reason(puzzle), regions)
   }
+})
+
+test('a level turned or mirrored is another board with the same one solution', () => {
+  const seen = new Set()
+  for (const regions of [...Object.values(starters), ...levels]) {
+    const puzzle = board(regions), { n } = puzzle
+    const cats = solutions(puzzle, 1)[0].map((c, r) => r * n + c), cells = { n, regions: String.fromCharCode(...Array(n * n).keys()) }
+    for (const way of WAYS) {
+      const other = turned(puzzle, way), found = solutions(other, 2)
+      seen.add(other.regions)
+      assert.equal(found.length, 1, other.regions)
+      assert.ok(reason(other), other.regions)
+      const from = turned(cells, way).regions                              // where each cell of the turned board came from
+      assert.deepEqual(found[0].map((c, r) => from.charCodeAt(r * n + c)).sort((a, b) => a - b), cats)
+    }
+  }
+  assert.equal(seen.size, 8 * (Object.keys(starters).length + levels.length))
 })
 
 test('every level after the five is hard enough, and never four of a size in a row', () => {
@@ -102,6 +119,37 @@ test('a sound for every cell that changes, and for no other', () => {
   assert.deepEqual(hear({ type: 'restart' }), [])
   for (let r = 0; r < game.n; r++) assert.deepEqual(hear({ type: 'cat', cell: cell(r) }), [r < game.n - 1 ? 'cat' : 'done'])
   for (const cue of ['cross', 'clear']) assert.ok(cueSeconds(CUES[cue]) < .1, cue)
+})
+
+test('after a wrong cat: the board turns, Restart waits longer and longer, and a reload changes nothing', () => {
+  const store = new Map()
+  globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }
+  const puzzle = board(starters[1]), right = game => game.answer[0], waits = []
+  const seen = []
+  let game = play(play(start(puzzle), { type: 'cat', cell: right(start(puzzle)) }), { type: 'restart', turn: true })
+  assert.deepEqual(game, start(puzzle))                                          // no wrong cat: the same board, nothing counted
+  for (let time = 1000; time < 10_000; time += 1000) {
+    game = play(game, { type: 'cat', cell: (right(game) + 1) % game.n, time })
+    waits.push(wait(game) / 1000)
+    assert.equal(game.missed, time)
+    keep(game, 'k')
+    assert.deepEqual(resume(puzzle, 'k'), game)
+    seen.push(game.regions)
+    assert.equal(play(game, { type: 'restart' }).regions, game.regions)          // the daily puzzle
+    game = play(game, { type: 'restart', turn: true })
+    assert.deepEqual([game.hearts, wait(game), catsOn(game)], [HEARTS, 0, 0])
+  }
+  assert.equal(new Set(seen.slice(0, 8)).size, 8)
+  assert.equal(seen[8], seen[0])
+  assert.deepEqual(waits, [0, 0, 0, 5, 10, 20, 40, 60, 60])
+  assert.ok(!store.get('k').includes('answer'))
+  const next = board(levels[0])
+  assert.deepEqual(resume(next, 'k'), start(next))   // another level starts clean
+  keep({ ...game, missed: Date.now() + 1e9 }, 'k')                               // the clock was ahead
+  assert.ok(resume(puzzle, 'k').missed <= Date.now())
+  keep({ ...game, marks: [] }, 'k')
+  assert.deepEqual(resume(puzzle, 'k'), start(puzzle))
+  for (const junk of ['{', 'null', '{}']) { store.set('k', junk); assert.deepEqual(resume(puzzle, 'k'), start(puzzle)) }
 })
 
 test('the tap that opens the sound is heard, later than that it is dropped', async () => {
