@@ -608,6 +608,19 @@ def add_bill_member(bill_id, username):
         return get_bill(bill.id)
 
 
+def bill_gate(bill_id, username):
+    """A bill without its money, for an invite: what it is called, whether it
+    is closed, who can open it, and whether `username` is one of them."""
+    with Session() as s:
+        bill = s.get(Bill, bill_id.upper())
+        if not bill:
+            return None
+        out = {'id': bill.id, 'name': bill.name, 'closed': bool(bill.closed_at)}
+    out['people'] = [m['username'] for m in bill_members(out['id'])]
+    out['joined'] = username in out['people']
+    return out
+
+
 def update_bill_name(bill_id, name):
     with Session() as s:
         bill = s.get(Bill, bill_id.upper())
@@ -690,6 +703,7 @@ def add_accounts(bill_id, people):
     'closed'.
     """
     with Session() as s:
+        s.execute(text('BEGIN IMMEDIATE'))   # two joins at once must not add one person twice
         bill = s.get(Bill, bill_id.upper())
         if not bill:
             return 'nobill'

@@ -1,9 +1,8 @@
-import React, { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { api } from '../api'
+import React from 'react'
 import { useI18n } from '../i18n'
 import { parseTs } from '../i18n/fmt'
 import { NAV_ITEMS } from '../nav'
+import InviteCard, { useInviteState } from './InviteCard'
 
 const OVER_MS = 24 * 3600 * 1000      // no game room is meant to last longer
 
@@ -18,43 +17,20 @@ export function inviteState(d, game) {
   return game === 'gomoku' ? 'watch' : d.status
 }
 
-/** An invite into a game room, in a chat. The message says which room; how the
- *  room is now is asked when the card is shown and when the page is back in view. */
+/** An invite into a game room, in a chat. The message says which room. */
 export default function GameInviteCard({ data, at }) {
   const { t } = useI18n()
   const game = invitedGame(data)
   const over = !game || Date.now() - parseTs(at) > OVER_MS
-  const [state, setState] = useState('')        // '' until the server has answered
-
-  useEffect(() => {
-    if (over) return undefined
-    let live = true
-    const read = async () => {
-      if (document.visibilityState !== 'visible') return
-      const d = await api.get(`/api/game-invites/${data.game}/${encodeURIComponent(data.room)}`)
-      if (!live) return
-      if (d.ok) setState(inviteState(d, data.game))
-      else if (d.code === 'ROOM_NOT_FOUND') setState('gone')
-      else setState(s => s || 'join')           // no answer: let the room itself say
-    }
-    read()
-    document.addEventListener('visibilitychange', read)
-    return () => { live = false; document.removeEventListener('visibilitychange', read) }
-  }, [over, data.game, data.room])
-
+  const room = encodeURIComponent(data.room)
+  const state = useInviteState(!over && `/api/game-invites/${data.game}/${room}`,
+    d => inviteState(d, data.game), 'ROOM_NOT_FOUND')
   const now = over ? 'gone' : state
-  const open = ['join', 'back', 'watch'].includes(now)
-  const body = (
-    <>
-      {game && <img src={`/fun/${data.game}.webp?v=2`} alt="" draggable="false" />}
-      <span className="invite-card__text">
-        <b>{t(game?.label || 'games.invite.title')}</b>
-        {data.game !== 'gomoku' && <small>{data.room}</small>}
-      </span>
-      <span className="invite-card__act">{now && t(`games.invite.${now}`)}</span>
-    </>
+  return (
+    <InviteCard to={['join', 'back', 'watch'].includes(now) ? `${game.to}?room=${room}` : null}
+                art={game && <img src={`/fun/${data.game}.webp?v=2`} alt="" draggable="false" />}
+                title={t(game?.label || 'games.invite.title')}
+                sub={data.game !== 'gomoku' && <small>{data.room}</small>}
+                act={now && t(`games.invite.${now}`)} />
   )
-  return open
-    ? <Link className="invite-card" to={`${game.to}?room=${encodeURIComponent(data.room)}`}>{body}</Link>
-    : <div className={`invite-card${now ? ' is-over' : ''}`}>{body}</div>
 }

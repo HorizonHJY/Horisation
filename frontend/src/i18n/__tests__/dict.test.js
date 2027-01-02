@@ -436,7 +436,9 @@ const FOREIGN_CODES = [
                        // Extend an invite code (auth_controller.py); text asserted in lib/__tests__/inviteDates.test.js.
                        'INVITE_CODE_NOT_FOUND', 'INVITE_DATE_INVALID', 'INVITE_DATE_ORDER',
                        // Give a spare tarot card to a friend (tarot_controller.py) or name one (friends_controller.py).
-                       'NOT_FRIENDS', 'SPARE_GONE']
+                       'NOT_FRIENDS', 'SPARE_GONE',
+                       // Invite friends onto a bill (bill_controller.py, INVITE_ERRORS).
+                       'BILL_NOT_FOUND', 'NOT_ON_BILL', 'BILL_CLOSED']
 
 function backendErrorCodes() {
   const codes = new Set(DYNAMIC_CODES)
