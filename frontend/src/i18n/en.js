@@ -764,6 +764,9 @@ const en = {
       "youBought": "You bought this",
       "youSold": "You sold this",
       "saleUndone": "Sale undone",
+      "youReviewed": "You left a review",
+      "reviewedYou": "You got a review",
+      "bothReviewed": "Both reviewed",
       "reservedForYou": "Reserved for you",
       "youReservedFor": "You reserved this for @{name}",
       "youReserved": "You reserved this item",
@@ -855,6 +858,7 @@ const en = {
     "preview": {
       "sold": "🤝 Sold: {title}",
       "saleUndone": "Sale undone: {title}",
+      "reviewed": "⭐ Reviewed: {title}",
       "reserved": "🔒 Reserved: {title}",
       "meetup": "📅 Meetup: {time}",
       "addressCard": "📍 Address card",
@@ -863,6 +867,7 @@ const en = {
       "contactDeclined": "📇 Contact request declined",
       "tarotGift": "🎴 Tarot card: {name}",
       "gameInvite": "🎮 Invite: {game}",
+      "billInvite": "🧾 Bill invite: {name}",
       "interested": "🛒 Interested in: {title}",
       "photo": "📷 Photo",
       "offer": "Offer: {amount} on {title}"
@@ -2537,6 +2542,9 @@ const en = {
     "CAT_PUZZLE_WRONG": "That is not the solution, so it was not saved.",
     "GOMOKU_OFFLINE": "No connection. Try again in a moment.",
     "GOMOKU_ROOM_GONE": "That room is closed.",
+    "BILL_NOT_FOUND": "This bill is gone.",
+    "NOT_ON_BILL": "You are not on this bill.",
+    "BILL_CLOSED": "This bill is closed.",
     "ROOM_NOT_FOUND": "This room is gone.",
     "NOT_IN_ROOM": "You are not in this room.",
     "ROOM_FULL": "This room is full.",
@@ -2947,6 +2955,7 @@ const en = {
       "planHeading_other": "Simplest settlement ({n} transfers)",
       "allEven": "Everyone is even. No transfers needed!"
     },
+    "invite": { "join": "Join", "open": "Open", "closed": "Closed", "gone": "Expired" },
     "list": {
       "created": "\"{name}\" created",
       "notFoundCode": "No bill found. Check the share code.",

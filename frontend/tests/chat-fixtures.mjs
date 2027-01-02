@@ -77,7 +77,7 @@ export function chatApi() {
 
   // ── Market: reserve, sell, undo, review ──
   let deals = []         // open, waiting for my review
-  const note = (to, content) => { const m = { ...line(2000 + rooms[to].length, ME, content, 0), room_key: [ME, to].sort().join(':') }; rooms[to].push(m); return m }
+  const note = (to, content, from = ME) => { const m = { ...line(2000 + rooms[to].length, from, content, 0), room_key: [ME, to].sort().join(':') }; rooms[to].push(m); return m }
   const sell = (id, buyer) => {
     const l = listings[id]
     l.status = 'sold'
@@ -92,12 +92,20 @@ export function chatApi() {
     deals = deals.filter(d => d !== deal)
     return note(deal.other, card('sold_update', l, { deal_id: deal.id, status: 'cancelled' }))
   }
+  const done = new Set()     // deals with a first review
+  const reviewed = (deal, from) => {
+    const message = note(deal.other, card('reviewed', { ...listings[deal.listing_id], price: undefined }, { buyer: deal.buyer, deal_id: deal.id, both: done.has(deal.id) }), from)
+    done.add(deal.id)
+    return message
+  }
   const market = (method, path, body) => {
     if (path === '/api/market/deals/pending') return { ok: true, deals }
     let hit = path.match(/^\/api\/market\/deals\/([\w-]+)\/review$/)
     if (hit) {
-      if (!deals.some(d => d.id === hit[1])) return { ok: false, code: 'ALREADY_REVIEWED', error: 'You have already reviewed this deal.' }
-      deals = deals.filter(d => d.id !== hit[1])
+      const deal = deals.find(d => d.id === hit[1])
+      if (!deal) return { ok: false, code: 'ALREADY_REVIEWED', error: 'You have already reviewed this deal.' }
+      deals = deals.filter(d => d !== deal)
+      reviewed(deal, ME)
       return { ok: true }
     }
     hit = path.match(/^\/api\/market\/listings\/(\w+)(?:\/(reserve|sold|restore))?$/)
@@ -143,7 +151,7 @@ export function chatApi() {
     if (sale) return sale
     return { ok: true, requests: [], friends: [], conversations: [], groups: [], messages: [], suggestions: [], users: [], online: [], deals: [], categories: [], items: [], result: null, count: 0, release: null }
   }
-  return { answer, calls, listings, sell, restore }
+  return { answer, calls, listings, sell, restore, theyReview: (id) => { const deal = deals.find(d => d.id === id); return reviewed(deal, deal.other) } }
 }
 
 /** The mock on every /api request of a browser context. */

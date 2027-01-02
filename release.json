@@ -1,8 +1,8 @@
 {
-  "version": "1.1.73",
-  "display": "1.1.73",
-  "git_sha": "7332926f",
-  "released_at": "2027-01-02T14:51:13Z",
-  "summary_zh": "猫猫归位加到 1000 关，难度有起有伏，偶尔会冒出一关特别难的；每日挑战也更难了。",
-  "summary_en": "Cats in Place now has 1,000 levels that go up and down in difficulty, with a really hard one now and then, and the daily puzzle is harder too."
+  "version": "1.1.75",
+  "display": "1.1.75",
+  "git_sha": "a6216e17",
+  "released_at": "2027-01-02T16:51:02Z",
+  "summary_zh": "分账可以邀请好友了：在账单的成员页选好友，对方在聊天里点一下就加入。",
+  "summary_en": "You can now invite friends to a bill: pick them on the bill's Members tab, and one tap in the chat adds them."
 }

@@ -762,6 +762,9 @@ const zh = {
       "youBought": "你买下了",
       "youSold": "你卖出了",
       "saleUndone": "成交已撤销",
+      "youReviewed": "你已评价对方",
+      "reviewedYou": "对方已评价你",
+      "bothReviewed": "双方都已评价",
       "reservedForYou": "为你预留",
       "youReservedFor": "你为 @{name} 预留了这件",
       "youReserved": "你已为买家预留这件",
@@ -853,6 +856,7 @@ const zh = {
     "preview": {
       "sold": "🤝 已成交：{title}",
       "saleUndone": "已撤销成交：{title}",
+      "reviewed": "⭐ 已评价：{title}",
       "reserved": "🔒 已预留：{title}",
       "meetup": "📅 见面：{time}",
       "addressCard": "📍 地址卡片",
@@ -861,6 +865,7 @@ const zh = {
       "contactDeclined": "📇 联系方式请求已拒绝",
       "tarotGift": "🎴 塔罗牌：{name}",
       "gameInvite": "🎮 {game}邀请",
+      "billInvite": "🧾 分账邀请：{name}",
       "interested": "🛒 感兴趣：{title}",
       "photo": "📷 照片",
       "offer": "出价：{amount} · {title}"
@@ -2501,6 +2506,9 @@ const zh = {
     "CAT_PUZZLE_WRONG": "这个摆法不对，没有记上。",
     "GOMOKU_OFFLINE": "连接断开了，稍后再试。",
     "GOMOKU_ROOM_GONE": "这个房间已经关了。",
+    "BILL_NOT_FOUND": "找不到这个账单。",
+    "NOT_ON_BILL": "你不在这个账单里。",
+    "BILL_CLOSED": "这个账单已经关闭。",
     "ROOM_NOT_FOUND": "这个房间已经不在了。",
     "NOT_IN_ROOM": "你不在这个房间里。",
     "ROOM_FULL": "房间满了。",
@@ -2904,6 +2912,7 @@ const zh = {
       "planHeading": "最简结算方案（{n} 笔转账）",
       "allEven": "大家已经平衡，无需转账！"
     },
+    "invite": { "join": "加入", "open": "打开", "closed": "已关闭", "gone": "已失效" },
     "list": {
       "created": "「{name}」已创建",
       "notFoundCode": "找不到该账单，请检查分享码",

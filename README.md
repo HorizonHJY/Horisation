@@ -32,7 +32,7 @@ A private web platform for close friends — tools, community, and games in one 
 | **[Cats in Place](Doc/cat-puzzle.md)** | A logic puzzle with the site's cat: one cat in every row, column and colour, none touching. 1000 levels up to 9×9 in five tiers of difficulty that never need a guess, twenty every six hours, a daily puzzle against the clock, and two leaderboards |
 | **[Travel Planner](Doc/travel.md)** | Multi-day itineraries with a shareable plan id; public guides that anyone can browse by country and city and members can copy from; each guide's text is in the page source, with a sitemap, for search engines and AI assistants |
 | **Memo** | Personal memo & task tracker: Today, Tomorrow, This week and all to-dos, birthdays, a shopping list and your own projects; due date and time, priority, tags and repeats are set from the bar above the keyboard |
-| **[Bill Split](Doc/bill.md)** | Split a bill, shareable by id; expenses fold by month with a time filter, balances always count everything; members (accounts and guests) in one table, with rename and access control |
+| **[Bill Split](Doc/bill.md)** | Split a bill, shareable by id; expenses fold by month with a time filter, balances always count everything; members (accounts and guests) in one table, with rename and access control; invite friends with a card in the chat |
 | **CSV Workspace** | Upload, preview, and summarise CSV / Excel files |
 | **Profile / Admin** | Profile editing; user management and market categories for admins |
 

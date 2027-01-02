@@ -13,7 +13,7 @@ from tests.test_meetup_lifecycle import Recorder
 
 
 class ChatDealFlowTest(_RouteCase):
-    ROUTES = ['_send_meetup_card', '_send_market_card', '_push_other_party', '_listing_card', '_notify_deal',
+    ROUTES = ['_send_meetup_card', '_send_market_card', '_push_other_party', '_listing_card', '_notify_deal', '_notify_review',
               '_offer_payload', '_notify_offer_update', 'reserve_listing_route', 'mark_sold', 'restore_listing',
               'post_deal_review', 'list_pending_deals', 'propose_offer', 'respond_offer', '_redact_reserved_for']
 
@@ -117,6 +117,40 @@ class ChatDealFlowTest(_RouteCase):
         self.assertEqual(self.post(review, {'rating': 4}, as_user='buyer').status_code, 201)
         self.post(f'listings/{self.lid}/restore')
         self.assertEqual(self.cards('sold_update'), [])
+
+    def test_a_review_posts_one_card_from_its_author_without_what_it_says(self):
+        for first, second in (('seller', 'buyer'), ('buyer', 'seller')):
+            with self.subTest(first=first):
+                deal = self.sell().get_json()['deal']
+                review = f"deals/{deal['id']}/review"
+                for me, other, both in ((first, second, False), (second, first, True)):
+                    self.rec.emits.clear()
+                    self.rec.pushes.clear()
+                    said = {'rating': 2, 'tags': ['onTime'], 'note': 'never in the chat'}
+                    self.assertEqual(self.post(review, said, as_user=me).status_code, 201)
+                    self.assertEqual(self.post(review, said, as_user=me).status_code, 409)
+                    card, = self.cards('reviewed', other)
+                    self.assertEqual(self.cards('reviewed', me), [card])
+                    self.assertEqual(card, {'deal_id': deal['id'], 'listing_id': self.lid, 'title': 'Desk lamp', 'thumb': None,
+                                            'buyer': 'buyer', 'seller': 'seller', 'both': both})
+                    self.assertEqual({m['sender'] for e, _, m in self.rec.emits if e == 'chat_message'}, {me})
+                    self.assertEqual([u for u, _ in self.rec.pushes], [other])
+                    sent = json.dumps([self.rec.emits, self.rec.pushes], default=str)
+                    for word in ('rating', 'tags', 'note', 'onTime', 'never in the chat'):
+                        self.assertNotIn(word, sent)
+                self.post(f'listings/{self.lid}/restore')
+
+    def test_a_review_between_blocked_people_or_with_a_broken_chat_is_still_saved(self):
+        deal = self.sell().get_json()['deal']
+        review = f"deals/{deal['id']}/review"
+        moderation_db.block('seller', 'buyer')
+        self.rec.pushes.clear()
+        self.assertEqual(self.post(review, {'rating': 5}, as_user='buyer').status_code, 201)
+        self.assertEqual((self.cards('reviewed', 'seller'), self.rec.pushes), ([], []))
+        moderation_db.unblock('seller', 'buyer')
+        with patch.dict(self.scope, {'_send_market_card': lambda *a: 1 / 0}):
+            self.assertEqual(self.post(review, {'rating': 5}).status_code, 201)
+        self.assertEqual(self.pending('seller') + self.pending('buyer'), [])
 
     def test_sold_without_a_buyer_posts_nothing(self):
         self.assertIsNone(self.sell(None).get_json()['deal'])

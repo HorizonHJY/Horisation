@@ -489,9 +489,12 @@ function WebOnlyRoute({ children }) {
   return isNativeApp() ? <Navigate to="/home" replace /> : children
 }
 
+/* A link to one shared thing (?join=…) opens for whoever it was given to: an
+   invite card must not send a friend without the feature back to Home. */
 function FeatureRoute({ feature, children }) {
   const allowed = useFeature(feature)
-  if (!allowed) return <Navigate to="/home" replace />
+  const invited = new URLSearchParams(useLocation().search).get('join')
+  if (!allowed && !invited) return <Navigate to="/home" replace />
   return children
 }
 

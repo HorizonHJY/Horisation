@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { PageHead } from '../components/PageShell'
 import { SearchBox, Toast, useToast } from '../components/ModuleShell'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -8,6 +8,7 @@ import { ChatBubble, RecalledLine, ReplyBar, messageActions, useJumpToMessage } 
 import AddFriendButton from '../components/AddFriendButton'
 import { useSocket, useSocketEvent } from '../components/SocketProvider'
 import FriendRemark from '../components/FriendRemark'
+import BillInviteCard from '../components/BillInviteCard'
 import GameInviteCard, { invitedGame } from '../components/GameInviteCard'
 import HandLoader from '../components/HandLoader'
 import LoadState from '../components/LoadState'
@@ -91,14 +92,16 @@ function parseImageMessage(text) {
 //   interest               — a buyer tapped "Message seller" about a listing
 //   reserved               — the seller held a listing for this buyer
 //   sold / sold_update     — the seller sold it to this buyer / took that back
+//   reviewed               — the sender reviewed that sale (never what it says); `both`: so has the other
 //   meetup / meetup_update — a proposed time and its answer
 //   contact_request        — "may I see your contact?" with Accept / Deny
 //   contact                — the owner's stored contact fields (a share, or an Accept)
 //   contact_request_update — a Deny, folded back into the request card
 //   tarot_gift             — a spare tarot card given to this friend
 //   game_invite            — "come into my game room", with the game and the room
-const SYS_KINDS = ['interest', 'reserved', 'sold_update', 'sold', 'offer_update', 'offer', 'meetup_update', 'meetup',
-                   'contact_request_update', 'contact_request', 'contact', 'tarot_gift', 'game_invite']
+//   bill_invite            — "join my bill", with its id and name
+const SYS_KINDS = ['interest', 'reserved', 'reviewed', 'sold_update', 'sold', 'offer_update', 'offer', 'meetup_update', 'meetup',
+                   'contact_request_update', 'contact_request', 'contact', 'tarot_gift', 'game_invite', 'bill_invite']
 function parseSystemMessage(text) {
   if (typeof text !== 'string' || !text.startsWith('[sys:')) return null
   const kind = SYS_KINDS.find(k => text.startsWith(`[sys:${k}]`))
@@ -106,7 +109,7 @@ function parseSystemMessage(text) {
   try {
     const data = JSON.parse(text.slice(`[sys:${kind}]`.length))
     if (!data || typeof data !== 'object') return null
-    if (['interest', 'reserved', 'sold', 'sold_update'].includes(kind) && !data.listing_id) return null
+    if (['interest', 'reserved', 'reviewed', 'sold', 'sold_update'].includes(kind) && !data.listing_id) return null
     if ((kind === 'offer' || kind === 'offer_update') && (!data.offer_id || !data.listing_id)) return null
     return { kind, data }
   } catch (_) { return null }
@@ -134,18 +137,21 @@ function InterestSellerActions({ listingId, me, sendText }) {
 function renderMessageContent(content, isMe, navigate, ctx) {
   const sys = parseSystemMessage(content)
   if (sys?.kind === 'sold_update') return <div className="fr-deal-note">{ctx.t('friends.preview.saleUndone', { title: sys.data.title })}</div>
-  if (sys && (sys.kind === 'reserved' || sys.kind === 'sold')) {
+  if (sys && ['reserved', 'sold', 'reviewed'].includes(sys.kind)) {
     const d = sys.data
-    const undone = sys.kind === 'sold' && ctx.undoneDeals.has(d.deal_id)
-    const icon = sys.kind === 'reserved' ? 'fa-lock' : undone ? 'fa-rotate-left' : 'fa-circle-check'
+    const undone = ctx.undoneDeals.has(d.deal_id)
+    const due = sys.kind === 'reviewed' && !isMe && ctx.pendingDeals.find(p => p.id === d.deal_id)   // my review is still to come
+    const icon = sys.kind === 'reserved' ? 'fa-lock' : undone ? 'fa-rotate-left' : sys.kind === 'reviewed' ? 'fa-star' : 'fa-circle-check'
     const tone = undone ? 'neutral' : 'good'
     const price = typeof d.price === 'number' ? `$${d.price.toFixed(2).replace(/\.00$/, '')}` : null
     const href = `/market/l/${encodeURIComponent(d.listing_id)}`
     const iAmBuyer = ctx?.me && d.buyer === ctx.me
     const headline = ctx.t(undone ? 'friends.card.saleUndone'
+      : sys.kind === 'reviewed' ? (d.both ? 'friends.card.bothReviewed' : isMe ? 'friends.card.youReviewed' : 'friends.card.reviewedYou')
       : sys.kind === 'sold' ? (iAmBuyer ? 'friends.card.youBought' : 'friends.card.youSold')
       : iAmBuyer ? 'friends.card.reservedForYou' : 'friends.card.youReserved')
     return (
+      <>
       <a href={href} className="fr-reserved-card"
          onClick={(e) => {
            if (e.defaultPrevented || e.button !== 0) return
@@ -181,6 +187,8 @@ function renderMessageContent(content, isMe, navigate, ctx) {
           </div>
         </div>
       </a>
+      {due && <div className="fr-interest-actions"><button type="button" onClick={() => ctx.onReview(due)}>{ctx.t('market.review.review')}</button></div>}
+      </>
     )
   }
   if (sys && sys.kind === 'interest') {
@@ -251,7 +259,7 @@ function renderMessageContent(content, isMe, navigate, ctx) {
       </a>
     )
   }
-  const join = parseJoinUrl(content)
+  const join = sys ? null : parseJoinUrl(content)
   if (join) {
     const isTravel = join.type === 'travel'
     const label = ctx.t(isTravel ? 'friends.card.travelInvite' : 'friends.card.billInvite')
@@ -309,6 +317,9 @@ function renderMessageContent(content, isMe, navigate, ctx) {
   }
   if (sys && sys.kind === 'game_invite') {
     return <GameInviteCard data={sys.data} at={ctx?.at} />
+  }
+  if (sys && sys.kind === 'bill_invite') {
+    return <BillInviteCard data={sys.data} />
   }
   if (sys && sys.kind === 'contact_request_update') {
     return <ContactDeclinedLine data={sys.data} me={ctx?.me} />
@@ -693,6 +704,7 @@ function sysPreview(sys, t, fmt, lang) {
   switch (sys.kind) {
     case 'reserved':               return t('friends.preview.reserved', { title: sys.data.title })
     case 'sold':                   return t('friends.preview.sold', { title: sys.data.title })
+    case 'reviewed':               return t('friends.preview.reviewed', { title: sys.data.title })
     case 'sold_update':            return t('friends.preview.saleUndone', { title: sys.data.title })
     case 'offer':
     case 'offer_update':           return t('friends.preview.offer', { amount: fmt.money(sys.data.amount), title: sys.data.title || sys.data.listing_title || '' })
@@ -703,6 +715,7 @@ function sysPreview(sys, t, fmt, lang) {
     case 'contact_request_update': return t('friends.preview.contactDeclined')
     case 'tarot_gift':             return t('friends.preview.tarotGift', { name: pick(sys.data, lang, 'name') })
     case 'game_invite':            return t('friends.preview.gameInvite', { game: t(invitedGame(sys.data)?.label || 'nav.fun') })
+    case 'bill_invite':            return t('friends.preview.billInvite', { name: sys.data.name })
     default:                       return t('friends.preview.interested', { title: sys.data.title })
   }
 }
@@ -824,12 +837,13 @@ export default function Friends() {
     clearUnread, groupUnread,
     friendRequests: pending, groupRequests,
     dismissFriendRequest, dismissContactRequest, dismissGroupRequest, contactRequestFrom,
-    refresh: refreshNotifications,
+    refresh: refreshNotifications, pendingDeals,
   } = useNotifications()
   usePageTitle('nav.chats')
   const { socket } = useSocket()
   const location      = useLocation()
   const navigate      = useNavigate()
+  const [reviewDeal, setReviewDeal] = useState(null)    // the deal being reviewed, from the bar or a card
   const msgsRef       = useRef(null)
   const inputRef      = useRef(null)
   const activeChatRef = useRef(null)   // mirror of activeChat for socket handler
@@ -1218,7 +1232,9 @@ export default function Friends() {
     seenTail.current = { msg: history[history.length - 1] || null, len: history.length }
     setNewBelow(0)
   }
-  useEffect(() => {
+  // Layout effects: pin before a late scroll event, from clearing the last
+  // chat or from a taller card, can pass for the reader scrolling up.
+  useLayoutEffect(() => {
     const el = msgsRef.current
     if (!el) return
     // Loading older messages prepends rows: keep the viewport anchored to
@@ -1275,6 +1291,12 @@ export default function Friends() {
     ro.observe(el)
     return () => ro.disconnect()
   }, [activeChat?.username])
+
+  // Once the deals load, a review card gains its button and the bar appears above.
+  useLayoutEffect(() => {
+    const el = msgsRef.current
+    if (el && stickToBottom.current) el.scrollTop = el.scrollHeight
+  }, [pendingDeals])
 
   // Belt-and-braces for the panel transition: once the height animation
   // settles, make sure the last message is fully visible.
@@ -1706,8 +1728,9 @@ export default function Friends() {
   const openMeetupPicker = () => setMeetupPickerOpen(true)
 
   // The listings this chat is about: the attached draft, then the cards, latest first.
+  // A review comes after the trade, when the talk may be about another item.
   const chatListingIds = [...new Set([interestDraft?.listingId,
-    ...chatHistory.map(m => parseSystemMessage(m.content)?.data.listing_id).reverse()].filter(Boolean))]
+    ...chatHistory.map(m => parseSystemMessage(m.content)).map(s => s?.kind !== 'reviewed' && s?.data.listing_id).reverse()].filter(Boolean))]
 
   const [offerListing] = useListings(chatListingIds.slice(0, 1))
   const canMakeOffer = !!(activeChat && offerListing?.negotiable && offerListing.seller_username === activeChat.username &&
@@ -2330,7 +2353,7 @@ export default function Friends() {
               })()}
 
               <DealBar key={activeChat.username} partner={activeChat.username} partnerName={nameOf(activeChat)}
-                       listingIds={chatListingIds} flash={flash} />
+                       listingIds={chatListingIds} review={reviewDeal} setReview={setReviewDeal} flash={flash} />
 
               {/* Upcoming accepted meetup banner */}
               {(() => {
@@ -2427,7 +2450,7 @@ export default function Friends() {
                     }
                     const sysMsg = parseSystemMessage(m.content)
                     const isCard = !!parseJoinUrl(m.content) ||
-                      (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update', 'tarot_gift', 'game_invite', 'reserved', 'sold', 'sold_update'].includes(sysMsg.kind))
+                      (sysMsg && ['offer', 'offer_update', 'meetup', 'meetup_update', 'contact', 'contact_request', 'contact_request_update', 'tarot_gift', 'game_invite', 'bill_invite', 'reserved', 'sold', 'sold_update', 'reviewed'].includes(sysMsg.kind))
                     const state  = m._state
                     const stateCls = state === 'sending' ? ' is-pending'
                                    : state === 'failed'  ? ' is-failed'
@@ -2448,7 +2471,7 @@ export default function Friends() {
                           { t, me: user.username, at: m.created_at, partner: activeChat?.username, sendText, flash, onMeetupRespond, meetupStatus,
                             offerStatus, onOfferRespond, onOfferWithdraw: offer => updateOffer(offer, 'withdraw'),
                             onMeetupCancel: setMeetupCancelTarget, onMeetupReschedule: openMeetupPicker,
-                            contactStatus, undoneDeals, onContactRespond: respondContact })}
+                            contactStatus, undoneDeals, pendingDeals, onReview: setReviewDeal, onContactRespond: respondContact })}
                         <small>
                           {fmt.time(m.created_at)}
                           {state === 'sending' && <> · <i className="fas fa-clock" aria-hidden="true" /> {t('friends.pane.sending')}</>}

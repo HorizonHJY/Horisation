@@ -447,6 +447,13 @@ RI_WIDTH=390 RI_LANG=zh RI_THEME=light SHOT_DIR=/abs/shots \
 PLAYWRIGHT_MODULE=… CHROME_PATH=… node tests/room-invite-live.mjs
 ```
 
+## Bill invites, live (`bill-invite-live.mjs`)
+
+The first three accounts of the same JSON; it makes them friends, so run it before
+`room-invite-live.mjs`. A bill member invites two friends, one tap in the chat joins the bill, and
+the card later says open, closed or expired. Settings as above
+(both read `invite-live-lib.mjs`); accounts of the `user` role are right, they must get in too.
+
 ## Who's the Cat King, live (`cat-king-live.mjs`)
 
 A whole match on a **real** local backend, one browser per player at 390 × 844: one
@@ -472,7 +479,7 @@ long press. Two API-shaped chats and two groups come from `chat-fixtures.mjs`.
 
 ```sh
 BROWSER=chromium node tests/chat-actions-check.mjs   # or BROWSER=webkit
-BROWSER=chromium node tests/chat-deal-check.mjs      # the deal bar: reserve, sold, undo, review
+BROWSER=chromium node tests/chat-deal-check.mjs      # the deal bar and its cards: reserve, sold, undo, review
 ```
 
 Takes `PLAYWRIGHT_MODULE`, `CHROME_PATH`, `TEST_URL` and `SHOT_DIR` like the two
