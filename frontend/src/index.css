@@ -5999,10 +5999,10 @@ button.fr-chip:hover { filter: brightness(.96); }
 .pet-shop { max-width: none; --night: #b3a08c; --wall: linear-gradient(#efe3cb, #dcc9a6); }
 [data-theme="dark"] .pet-shop { --night: #46548a; --wall: linear-gradient(#262d45, #1a2036); }
 [data-theme="dark"] .pet-shop:not(.is-browse) { --night: #3c4678; }
-.pet-shop__frame { position: relative; margin: 0 auto; }
+.pet-shop__frame { position: relative; margin: 0 auto; overflow: hidden; }   /* the cats' canvases are wider than the shop */
 [data-theme="dark"] .pet-shop__frame:not(.is-near) { background: radial-gradient(closest-side, rgba(255, 196, 120, .16), transparent); }
 .pet-shop__frame.is-near {
-  overflow: hidden; border-radius: 24px; background: var(--wall);
+  border-radius: 24px; background: var(--wall);
   box-shadow: 0 0 0 2px #4a3222, 0 16px 40px rgba(50, 28, 12, .22);
 }
 .pet-shop__scene { position: relative; transform-origin: 0 0; opacity: 0; transition: transform .9s cubic-bezier(.3, 0, .2, 1), opacity .3s ease; }

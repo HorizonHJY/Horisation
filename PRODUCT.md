@@ -155,6 +155,10 @@ starts at level 1. 经验 already earned stays, and no chore or pat pays twice o
 builder, waiting for the owner's OK: a cat of a retired breed keeps its name, level and bond, and its owner
 picks one of the six on the next visit.
 
+Confirmed 2027-01-02: **three more cats, nine in all: 缅因, 狸花, 布偶**, drawn the new way. Chosen by the builder,
+waiting for the owner's OK: 狸花 and 布偶 keep their old database names, so a member who still holds one from before
+the six simply sees the same breed in the new drawing; 银渐层 and 橘猫 stay retired.
+
 Confirmed 2027-01-01: **the cat walks around the site only if its owner wants it, and never during a holiday theme.**
 The switch is on the pet page, on by default and saved on the account. A holiday does not change the switch.
 
