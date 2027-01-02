@@ -881,6 +881,8 @@ async function soilCase() {
       await button.click();await page.waitForTimeout(600);await button.click();await button.waitFor({state:'detached'})
       assert.deepEqual(sent(),[{slot:1,soil:0},{slot:3,soil:1},{slot:3,soil:2}])
       assert.ok(await page.evaluate(()=>document.querySelector('.farm-menu').contains(document.activeElement)),'focus stays in the menu')
+      // While the answer is still being read back the menu stays open, whatever is pressed.
+      await page.locator('.farm-menu [data-tool="close"]:not([aria-disabled])').waitFor()
       await page.keyboard.press('Escape');await menu(page).waitFor({state:'detached'})
       assert.deepEqual(errors,[])
       console.log('PASS soil',lang,width,theme)
